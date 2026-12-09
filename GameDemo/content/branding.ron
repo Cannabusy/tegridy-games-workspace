@@ -1,0 +1,8 @@
+Branding(
+    title: "Project Wasteland",
+    subtitle: "gameplay test build",
+    logo: "branding/logo.png",
+    accent: (230, 120, 40),
+    version_label: "0.1 dev",
+    default_server: "127.0.0.1:7777",
+)

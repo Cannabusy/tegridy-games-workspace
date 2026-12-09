@@ -1,0 +1,14 @@
+Settings(
+    server: "127.0.0.1:7777",
+    username: "test",
+    mouse_sensitivity: 1.0,
+    show_debug: false,
+    invert_y: false,
+    fov: 70.0,
+    shadows: true,
+    fullscreen: false,
+    vsync: true,
+    brightness: -0.1,
+    saturation: 1.15,
+    contrast: 1.0,
+)

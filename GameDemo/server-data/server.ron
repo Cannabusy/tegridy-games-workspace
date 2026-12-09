@@ -1,0 +1,16 @@
+ServerConfig(
+    world_name: "World 1",
+    port: 7777,
+    max_players: 500,
+    save_interval_s: 30,
+    auto_register: true,
+    stress_npcs: 0,
+    stress_npc: 2,
+    overload_share: 0.9,
+    backup_every_h: 6.0,
+    backup_keep: 8,
+    backup_keep_days: 14,
+    logins_per_minute: 20,
+    wrong_passwords: 5,
+    dev_commands: true,
+)
