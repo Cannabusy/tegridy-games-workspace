@@ -371,6 +371,11 @@ for 10 s" and "monsters don't stack".
 - **Boss rooms**: a boss guarding a lair or a dungeon boss chamber only targets players inside the room
   (`terrain::in_room`, `LAIR_HALF`), never leaves it, and being shot from outside doesn't pull it.
   Out of combat it regenerates, so plinking from the door doesn't work.
+- **Residents path round walls too** (`Brain::steer`): when the way ahead is walled, they follow
+  the same A* (`Scratch::nav`, shared, `PATHS_PER_TICK` a tick) toward a point 20 tiles along where
+  they want to go. Monsters re-plan at once when they reach a waypoint or a step gets them nowhere
+  (`Monster::stuck`). Residents' hunting points are on open ground, never in lairs. Test:
+  `nobody_stays_jammed_in_arena_corners`.
 - **Minimap turns with the camera**, with an N marker on its rim; boss lairs show as red dots.
 - Protocol 8: the welcome's camp tier byte is 1-10, `LAIR_MARK` (255) for a lair.
 

@@ -289,6 +289,8 @@ pub struct Monster {
     /// Where it is walking to get around a wall, when `way_on`; see `kernel::nav`.
     pub way: V2,
     pub way_on: bool,
+    /// Its last step got it nowhere (a wall or corner): plan a way round at once.
+    pub stuck: bool,
     /// Could it see its target (no wall between) when it last looked?
     pub sees: bool,
 }
@@ -333,7 +335,7 @@ pub const V_WEAPON: u8 = 8;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, way: home, way_on: false, sees: true };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, way: home, way_on: false, stuck: false, sees: true };
         m.hp = m.max_hp(content);
         m
     }
@@ -537,7 +539,9 @@ impl World {
             let r = roll(cfg.seed, k, P_CAMP);
             let tier = 1 + below(r, MAX_TIER as u32) as u8;
             let dist = inner + band * (tier as i32 - 1) + below(roll(cfg.seed, k, P_CAMP + 1), band as u32) as Fx;
-            camps.push(Camp { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), tier, boss: false });
+            // On open ground, never in a lair or against a wall: residents walk to these.
+            let pos = find_spot(&terrain, tier, roll(cfg.seed, k, P_CAMP + 2), &[]).unwrap_or_else(|| realm.step((r & 0xFFFF) as Angle, dist as i64));
+            camps.push(Camp { pos, tier, boss: false });
         }
         // Boss lairs: the boss in the middle of its arena, two guards with it. The further out
         // the lair, the later in the list of lair bosses its boss comes from.
@@ -1086,7 +1090,9 @@ impl World {
             // it follows a path round (re-planned every `PATH_EVERY` ticks, staggered).
             let walk_r = def.radius().min(tenths(3));
             let dest = if m.target != NONE { self.chars[m.target as usize].pos } else { m.home };
-            if (tick + i as u32) % PATH_EVERY == 0 && m.pos.dist2(dest) > sq(ONE / 2) {
+            let reached = m.way_on && m.pos.dist2(m.way) < sq(ONE / 4);
+            if ((tick + i as u32) % PATH_EVERY == 0 || reached || m.stuck) && m.pos.dist2(dest) > sq(ONE / 2) {
+                m.stuck = false;
                 if m.target != NONE {
                     m.sees = self.terrain.line_open(m.pos, dest, 0, false);
                 }
@@ -1106,6 +1112,9 @@ impl World {
             let walk = |m: &mut Monster, a: Angle, speed: Fx, map: &Terrain| {
                 let to = move_step(m.pos, Some(a), speed, map);
                 if in_room(to, -ONE / 2) || !in_room(m.pos, -ONE / 2) {
+                    // Hardly moving for all its trying: pressed into a wall or a corner. Plan a
+                    // way round next tick instead of waiting for the next planning turn.
+                    m.stuck = to.dist2(m.pos) < sq(speed / 3);
                     m.pos = to;
                 }
             };
@@ -2266,6 +2275,11 @@ impl Senses<'_> {
     }
 
     /// Can this spot be walked on? The map is static data every client holds.
+    /// The map: static data every client holds too.
+    pub fn terrain(&self) -> &Terrain {
+        &self.0.terrain
+    }
+
     pub fn walkable(&self, p: V2) -> bool {
         !terrain::blocked(self.0.terrain.at(p))
     }

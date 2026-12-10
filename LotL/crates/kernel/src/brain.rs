@@ -70,6 +70,10 @@ pub struct Scratch {
     pub bullets: Vec<BulletView>,
     pub commands: Vec<Command>,
     pub crowd: Vec<(u32, V2)>,
+    /// Path search buffers, shared by every brain (see `kernel::nav`).
+    pub nav: crate::nav::Nav,
+    /// The tick `nav.used` counts searches for: at most `PATHS_PER_TICK` a tick.
+    pub nav_tick: u32,
 }
 
 pub struct Brain {
@@ -100,6 +104,10 @@ pub struct Brain {
     /// While getting round an obstacle: which way we turn (+1 left, -1 right) and until when.
     detour: i8,
     detour_until: u32,
+    /// Where we are walking to get round a wall (see `steer`), and until which tick that
+    /// holds before it is planned again.
+    way: V2,
+    way_until: u32,
 }
 
 /// A skill grows with practice from a third of its talent toward the full talent.
@@ -193,6 +201,8 @@ impl Brain {
             stuck: 0,
             detour: 1,
             detour_until: 0,
+            way: V2::new(0, 0),
+            way_until: 0,
         }
     }
 
@@ -646,6 +656,33 @@ impl Brain {
         let pos = me.pos;
         let moved = pos.dist2(self.last_pos);
         self.last_pos = pos;
+
+        // Walls in the way: find a way round them (the same path search monsters use) toward
+        // a point far along where we want to go, and follow it. Re-planned twice a second, or
+        // as soon as the waypoint is reached.
+        if sc.nav_tick != tick {
+            (sc.nav_tick, sc.nav.used) = (tick, 0);
+        }
+        let mv = mv.map(|want| {
+            let mut a = want;
+            let ahead = pos.step(want, tiles(4) as i64);
+            let map = s.terrain();
+            if tick < self.way_until && pos.dist2(self.way) > sq(ONE / 3) {
+                a = pos.angle_to(self.way);
+            } else if sc.nav.used < PATHS_PER_TICK && !map.line_open(pos, ahead, tenths(3), true) {
+                let goal = pos.step(want, tiles(20) as i64);
+                match sc.nav.route(map, pos, goal, tenths(3)) {
+                    Some(w) => {
+                        (self.way, self.way_until) = (w, tick + 15);
+                        a = pos.angle_to(w);
+                    }
+                    None => self.way_until = 0,
+                }
+            } else {
+                self.way_until = 0;
+            }
+            a
+        });
 
         // Personal space: every neighbour closer than PERSONAL_SPACE pushes us away, harder
         // the closer it is.
