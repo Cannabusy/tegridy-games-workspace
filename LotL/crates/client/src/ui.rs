@@ -14,7 +14,7 @@ use lw_protocol::{EntityRec, MONSTER_BIT, SELF_COMBAT, SELF_PVP};
 use lw_shared::class::*;
 use lw_shared::dungeon;
 use lw_shared::fx::ONE;
-use lw_shared::item::{self, AT_BAG, AT_PACK};
+use lw_shared::item::{self, Gear, AT_BAG, AT_PACK, AT_QUICK, PACK_SLOTS};
 use lw_shared::terrain::TILE_NAMES;
 
 pub const BG: u32 = 0x04080D;
@@ -170,14 +170,28 @@ pub struct Hud {
 pub enum Act {
     Move(u8, u8),
     Use(u8),
+    /// The Smith: upgrade the worn weapon (false) or reroll its enchantments (true).
+    Forge(bool),
+    /// Drink from a quick slot: 0 health, 1 mana.
+    Drink(u8),
 }
 
-fn held(g: &Game, at: u8) -> u8 {
+/// What is in a slot. A quick slot shows its potion while it holds any.
+fn held(g: &Game, at: u8) -> Gear {
     match at {
         0..AT_PACK => g.equip[at as usize],
         AT_PACK..AT_BAG => g.pack[(at - AT_PACK) as usize],
-        _ => g.bag_here().map_or(0, |b| b.items[(at - AT_BAG) as usize]),
+        AT_BAG..AT_QUICK => g.bag_here().map_or(0, |b| b.items[(at - AT_BAG) as usize]),
+        _ => {
+            let k = (at - AT_QUICK) as usize & 1;
+            if g.quick[k] > 0 { (item::HEALTH_POTION + k as u8) as Gear } else { 0 }
+        }
     }
+}
+
+/// A slot's border: the rarity of what is in it.
+fn rarity_edge(g: Gear) -> Option<u32> {
+    item::item(g).filter(|i| i.mods.rarity > 0).map(|i| i.rarity_color())
 }
 
 /// The in-game display: the sidebar (map, vitals, stats, what you wear and carry, loot), and
@@ -193,7 +207,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     c.fill(x0, 0, 1, h, LINE);
 
     // The map around you, north up: ground, camps and lairs, portals, who is near.
-    let (mw, mh, my) = (w, 168, 12);
+    let (mw, mh, my) = (w, 150, 12);
     let p = g.me_at(1.0);
     for by in 0..mh / 2 {
         for bx in 0..mw / 2 {
@@ -279,39 +293,67 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
 
     // What you wear, what you carry, and the loot bag underfoot. Drag between slots, drag
     // out onto the world to drop, double-click to wear, take or use.
+    // Slots are 46 px on a 50 px pitch: four worn, twelve carried (three rows), and the bag.
+    // The two potion quick slots sit at the foot of the sidebar, beside the ability.
+    const S: i32 = 46;
+    const PITCH: i32 = 50;
     let bag = g.bag_here().is_some();
+    let quick_y = h - 50;
     let slot_at = |at: u8| -> (i32, i32) {
         let (col, row, base) = match at {
             0..AT_PACK => (at as i32, 0, y),
-            AT_PACK..AT_BAG => ((at - AT_PACK) as i32 % 4, (at - AT_PACK) as i32 / 4, y + 66),
-            _ => ((at - AT_BAG) as i32 % 4, (at - AT_BAG) as i32 / 4, y + 208),
+            AT_PACK..AT_BAG => ((at - AT_PACK) as i32 % 4, (at - AT_PACK) as i32 / 4, y + 56),
+            AT_BAG..AT_QUICK => ((at - AT_BAG) as i32 % 4, (at - AT_BAG) as i32 / 4, y + 56 + 3 * PITCH + 18),
+            _ => return (x + (at - AT_QUICK) as i32 * PITCH, quick_y),
         };
-        (x + col * 58, base + row * 58)
+        (x + col * PITCH, base + row * PITCH)
     };
-    let slots: Vec<u8> = (0..4).chain(AT_PACK..AT_PACK + 8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).collect();
+    let slots: Vec<u8> = (0..4).chain(AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(AT_QUICK..AT_QUICK + 2).collect();
     if bag {
-        c.text(small, x, y + 188, "LOOT", RESIN);
+        c.text(small, x, y + 56 + 3 * PITCH + 2, "LOOT", RESIN);
     }
     let hover = slots.iter().copied().find(|&at| {
         let (sx, sy) = slot_at(at);
-        inside(ev, sx, sy, 52, 52)
+        inside(ev, sx, sy, S, S)
     });
     for &at in &slots {
         let (sx, sy) = slot_at(at);
         let id = held(g, at);
-        c.fill(sx, sy, 52, 52, if at >= AT_BAG { 0x1A1608 } else { 0x060B11 });
-        c.outline(sx, sy, 52, 52, if hover == Some(at) { ACCENT } else if at >= AT_BAG { 0x5A4A1C } else { LINE });
+        let quick = at >= AT_QUICK;
+        c.fill(sx, sy, S, S, if quick { 0x0B1420 } else if at >= AT_BAG { 0x1A1608 } else { 0x060B11 });
+        let edge = if hover == Some(at) { ACCENT } else { rarity_edge(id).unwrap_or(if at >= AT_BAG && !quick { 0x5A4A1C } else { LINE }) };
+        c.outline(sx, sy, S, S, edge);
+        if rarity_edge(id).is_some() && hover != Some(at) {
+            c.outline(sx + 1, sy + 1, S - 2, S - 2, edge);
+        }
         if at < AT_PACK && id == 0 {
             let name = item::SLOT_NAMES[at as usize];
-            c.text(small, sx + (52 - small.width(name)) / 2, sy + 18, name, 0x2C3E50);
+            c.text(small, sx + (S - small.width(name)) / 2, sy + 15, name, 0x2C3E50);
+        }
+        if quick {
+            let k = (at - AT_QUICK) as usize;
+            let key = ["F", "V"][k];
+            c.text(small, sx + 3, sy + 1, key, MUTE);
+            let n = g.quick[k].to_string();
+            if st.drag != Some(at) {
+                if let Some(sprite) = art.icon((item::HEALTH_POTION + k as u8) as Gear) {
+                    c.blit(sprite, sx + S / 2, sy + S / 2, &Look { alpha: if g.quick[k] > 0 { 256 } else { 70 }, ..Look::PLAIN });
+                }
+            }
+            c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, if g.quick[k] > 0 { FROST } else { MUTE });
+            continue;
         }
         if st.drag == Some(at) {
             continue;
         }
         if let (Some(sprite), Some(it)) = (art.icon(id), item::item(id)) {
-            c.blit(sprite, sx + 26, sy + 26, &Look::PLAIN);
-            if it.slot != item::KEY {
-                c.text(small, sx + 4, sy + 34, &format!("T{}", it.tier), SOFT);
+            c.blit(sprite, sx + S / 2, sy + S / 2, &Look::PLAIN);
+            if it.slot <= item::RING {
+                c.text(small, sx + 3, sy + S - 17, &format!("T{}", it.tier), SOFT);
+                // One pip a filled enchantment slot, in the rarity's colour.
+                for k in 0..it.mods.rarity as i32 {
+                    c.fill(sx + S - 7 - k * 6, sy + 4, 4, 4, it.rarity_color());
+                }
             }
         }
     }
@@ -320,14 +362,22 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let released = st.was_down && !ev.lmb;
     st.was_down = ev.lmb;
     if ev.click {
-        if let Some(at) = hover.filter(|&at| held(g, at) != 0) {
+        if let Some(at) = hover.filter(|&at| at >= AT_QUICK) {
+            // A click on a quick slot drinks; dragging still takes one out.
+            if held(g, at) != 0 {
+                acts.push(Act::Drink(at - AT_QUICK));
+                st.drag = Some(at);
+                st.last_click = (255, 0.0);
+            }
+        } else if let Some(at) = hover.filter(|&at| held(g, at) != 0) {
             if st.last_click.0 == at && now - st.last_click.1 < 0.35 {
                 let it = item::item(held(g, at));
                 let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
                 match (at, it) {
-                    (AT_PACK..AT_BAG, Some(it)) if it.slot == item::KEY => acts.push(Act::Use(at - AT_PACK)),
+                    (AT_PACK..AT_BAG, Some(it)) if it.slot == item::KEY || it.slot == item::POTION => acts.push(Act::Use(at - AT_PACK)),
+                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION && g.quick[it.kind as usize & 1] < item::QUICK_MAX => acts.push(Act::Move(at, AT_QUICK + (it.kind & 1))),
                     (AT_PACK..AT_BAG, Some(it)) if it.fits(g.class, it.slot) => acts.push(Act::Move(at, it.slot)),
-                    (0..AT_PACK, _) | (AT_BAG.., _) => acts.extend(free.map(|to| Act::Move(at, to))),
+                    (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => acts.extend(free.map(|to| Act::Move(at, to))),
                     _ => {}
                 }
                 st.last_click = (255, 0.0);
@@ -340,7 +390,19 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if released {
         if let Some(from) = st.drag.take() {
             match hover {
-                Some(to) if to != from => acts.push(Act::Move(from, to)),
+                // A potion dropped on a quick slot of the wrong kind goes to the right one.
+                Some(to) if to >= AT_QUICK && from < AT_QUICK => {
+                    if let Some(it) = item::item(held(g, from)).filter(|i| i.slot == item::POTION) {
+                        acts.push(Act::Move(from, AT_QUICK + (it.kind & 1)));
+                    }
+                }
+                // Out of a quick slot: one potion, into an empty pack or bag slot.
+                Some(to) if from >= AT_QUICK && to < AT_QUICK => {
+                    if held(g, to) == 0 && to >= AT_PACK {
+                        acts.push(Act::Move(from, to));
+                    }
+                }
+                Some(to) if to != from && to < AT_QUICK => acts.push(Act::Move(from, to)),
                 // Let go over the world: onto the ground, into the bag here or a new one.
                 None if ev.mouse.0 < x0 && from < AT_BAG => {
                     let spot = g.bag_here().and_then(|b| b.items.iter().position(|&i| i == 0)).unwrap_or(0);
@@ -352,13 +414,37 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
     st.busy = ev.mouse.0 >= x0 || st.drag.is_some();
 
-    // Potions and the ability, at the foot of the sidebar.
+    // The Smith, in the lobby: upgrade or reroll the worn weapon, paid in gold.
+    if g.in_lobby() && !bag {
+        if let Some(wpn) = item::item(g.equip[0]) {
+            let sy = y + 56 + 3 * PITCH + 4;
+            c.text(small, x, sy, "SMITH", RESIN);
+            let gold = me.gold as i64;
+            let up = (wpn.tier < lw_shared::class::MAX_WEAPON).then(|| item::forge_cost(wpn.tier, false));
+            let re = (wpn.mods.rarity > 0).then(|| item::forge_cost(wpn.tier, true));
+            for (k, (label, cost)) in [("Upgrade weapon", up), ("Reroll enchants", re)].into_iter().enumerate() {
+                let (bx, by, bw, bh) = (x, sy + 18 + k as i32 * 30, w, 26);
+                let can = cost.is_some_and(|f| gold >= f);
+                let over = inside(ev, bx, by, bw, bh);
+                c.fill(bx, by, bw, bh, if over && can { 0x23384A } else { 0x0E1823 });
+                c.outline(bx, by, bw, bh, if over && can { ACCENT } else { LINE });
+                let price = cost.map_or("-".to_string(), |f| format!("{f} g"));
+                c.text(small, bx + 8, by + 5, label, if can { FROST } else { MUTE });
+                c.text(small, bx + bw - small.width(&price) - 8, by + 5, &price, if can { 0xFFD24A } else { MUTE });
+                if over && ev.click && can {
+                    acts.push(Act::Forge(k == 1));
+                }
+            }
+        }
+    }
+
+    // The ability, then the potion quick slots, at the foot of the sidebar.
     let a = &def.ability;
-    let ready = g.ability_cd == 0 && me.mp >= a.cost && g.equip[1] != 0;
-    bar(c, small, x, h - 62, w, 22, (a.cooldown - g.ability_cd.min(a.cooldown)) as u32, a.cooldown as u32, if ready { 0x1F5F86 } else { 0x1A2733 }, &format!("Space  {}  {} MP", a.name, a.cost));
-    c.text(small, x, h - 30, &format!("F  Potion x{}", me.potions), SOFT);
-    let tag = if autofire { "T  auto-attack on" } else { "" };
-    c.text(small, x + w - small.width(tag), h - 30, tag, HAZE);
+    let (cost, cooldown) = item::ability_cost(g.class, g.equip[1]);
+    let ready = g.ability_cd == 0 && me.mp >= cost && g.equip[1] != 0;
+    bar(c, small, x, h - 80, w, 22, (cooldown - g.ability_cd.min(cooldown)) as u32, cooldown as u32, if ready { 0x1F5F86 } else { 0x1A2733 }, &format!("Space  {}  {} MP", a.name, cost));
+    let tag = if autofire { "T  auto-attack" } else { "" };
+    c.text(small, x + 2 * PITCH + 6, h - 34, tag, HAZE);
 
     // Over the world: only what the moment needs.
     let (vw, vh) = (x0, h);
@@ -426,15 +512,20 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if let Some(it) = hover.filter(|_| st.drag.is_none()).and_then(|at| item::item(held(g, at))) {
         // A key is named for the dungeon it opens, which is content.
         let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
-        let what = it.describe();
-        let wrong = it.slot != item::KEY && !it.fits(g.class, it.slot);
-        let tw = body.width(&name).max(small.width(&what)).max(if wrong { small.width("Another class wears this") } else { 0 }) + 24;
-        let (tx, ty) = ((ev.mouse.0 - tw - 14).max(4), (ev.mouse.1 - 20).clamp(4, h - 80));
-        c.panel(tx, ty, tw, if wrong { 70 } else { 52 }, PANEL_2, ACCENT);
-        c.text(body, tx + 12, ty + 6, &name, FROST);
-        c.text(small, tx + 12, ty + 28, &what, SOFT);
-        if wrong {
-            c.text(small, tx + 12, ty + 46, "Another class wears this", EMBER);
+        let mut lines: Vec<(String, u32)> = vec![(it.describe(), SOFT)];
+        for (i, l) in it.enchant_lines().into_iter().enumerate() {
+            lines.push((l, if i == 0 { it.rarity_color() } else { 0xB8E0FF }));
+        }
+        if it.slot <= item::RING && !it.fits(g.class, it.slot) {
+            lines.push(("Another class wears this".to_string(), EMBER));
+        }
+        let tw = lines.iter().map(|(l, _)| small.width(l)).max().unwrap_or(0).max(body.width(&name)) + 24;
+        let th = 34 + lines.len() as i32 * 18;
+        let (tx, ty) = ((ev.mouse.0 - tw - 14).max(4), (ev.mouse.1 - 20).clamp(4, (h - th - 4).max(4)));
+        c.panel(tx, ty, tw, th, PANEL_2, if it.mods.rarity > 0 { it.rarity_color() } else { ACCENT });
+        c.text(body, tx + 12, ty + 6, &name, if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
+        for (i, (l, col)) in lines.iter().enumerate() {
+            c.text(small, tx + 12, ty + 30 + i as i32 * 18, l, *col);
         }
     }
     if let Some(sprite) = st.drag.and_then(|at| art.icon(held(g, at))) {

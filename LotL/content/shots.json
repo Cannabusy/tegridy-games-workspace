@@ -14,7 +14,7 @@
     "id": "sword-slash",
     "name": "Sword slash",
     "speed": 11,
-    "life_ticks": 10,
+    "life_ticks": 12,
     "radius": 0.4,
     "shape": "slash",
     "color": "#DDE6F0",

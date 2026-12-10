@@ -10,7 +10,7 @@
 pub mod auth;
 pub mod ws;
 
-pub const PROTOCOL: u8 = 6;
+pub const PROTOCOL: u8 = 7;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -24,9 +24,11 @@ pub const S_WELCOME: u8 = 1;
 pub const S_SNAP: u8 = 2;
 pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
-/// `op, worn[4], pack[8], bags, then per bag: x, y (u16, 1/16 tile), items[8]`.
+/// `op, worn[4], pack[12], health potions (u16), mana potions (u16), bags, then per bag:
+/// x, y (u16, 1/16 tile), items[8]`. Every item is a u32 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
-pub const BAG_BYTES: usize = 12;
+pub const INV_HEAD: usize = 1 + 4 * (4 + 12) + 2 + 2;
+pub const BAG_BYTES: usize = 4 + 4 * 8;
 /// The dungeon portals near the player, once a second.
 /// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
 /// players inside, and the seed (u32) the instance's map is generated from`.
@@ -47,12 +49,15 @@ pub const ACT_RECALL: u8 = 2;
 pub const ACT_ENTER: u8 = 3;
 /// Use the item in pack slot `a`.
 pub const ACT_USE: u8 = 4;
+/// The Smith, in the lobby: `a` 0 upgrades the worn weapon, 1 rerolls its enchantments.
+pub const ACT_FORGE: u8 = 5;
 pub const ACTION_BYTES: usize = 5;
 
 pub const IN_MOVE: u8 = 1;
 pub const IN_FIRE: u8 = 2;
 pub const IN_POTION: u8 = 4;
 pub const IN_ABILITY: u8 = 8;
+pub const IN_MANA: u8 = 16;
 
 pub const SELF_DEAD: u8 = 1;
 pub const SELF_SAFE: u8 = 2;
@@ -72,6 +77,9 @@ pub const VF_HOSTILE: u8 = 1;
 pub const VF_PIERCE: u8 = 2;
 /// Not bullets: a healing ring that grows by `speed` a tick for `life` ticks.
 pub const VF_HEAL: u8 = 4;
+/// Bits 3-5: a weapon's range enchantment, in tenths of extra shot life (`stretched_life`).
+pub const VF_FAR_SHIFT: u8 = 3;
+pub const VF_FAR_MASK: u8 = 7;
 
 pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
@@ -336,7 +344,8 @@ mod tests {
         // describing it. A loot bag is a position and eight items; a portal a position, a
         // dungeon and its seconds left.
         assert_eq!(ACTION_BYTES, 5);
-        assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8, 2 + 2 + 1 + 1 + 1 + 1 + 4));
+        assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8 * 4, 2 + 2 + 1 + 1 + 1 + 1 + 4));
+        assert_eq!(INV_HEAD, 69);
 
         b.clear();
         write_entity(&mut b, 1, 2, 3, char_bits(31, 3, 2, 0xFE00));

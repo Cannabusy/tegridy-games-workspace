@@ -159,6 +159,18 @@ impl Sprite {
         Sprite { w: w as i32, h: h as i32, ax, ay, rows, spans, px }
     }
 
+    /// How far right of its anchor the middle of its mass is, in its own pixels: the mean
+    /// column of every pixel drawn, outline excepted. A body that leans or holds a weapon out
+    /// to one side has its mass off the anchor; drawing it this much further left centres it.
+    pub fn mass_x(&self) -> f32 {
+        let (mut sum, mut n) = (0.0f64, 0u64);
+        for s in self.spans.iter().filter(|s| s.kind != EDGE) {
+            sum += s.len as f64 * (s.x as f64 + (s.len as f64 - 1.0) / 2.0);
+            n += s.len as u64;
+        }
+        if n == 0 { 0.0 } else { (sum / n as f64) as f32 - self.ax as f32 }
+    }
+
     /// The same sprite with every pixel's colour multiplied by `tint` (256 = unchanged).
     /// Built once per class and frame, so drawing a tinted character costs what a plain one does.
     pub fn tinted(&self, tint: [u32; 3]) -> Sprite {

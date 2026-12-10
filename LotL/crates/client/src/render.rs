@@ -64,10 +64,12 @@ enum Draw<'a> {
 
 /// Which bag a loot bag is drawn as, from the best thing inside (as Realm of the Mad God
 /// does): brown for common, then pink, purple, cyan, blue, white; gold holds a dungeon key.
-pub fn bag_kind(items: &[u8]) -> usize {
+pub fn bag_kind(items: &[lw_shared::item::Gear]) -> usize {
     use crate::props::*;
     let mut best = BAG_BROWN;
     for it in items.iter().filter_map(|&id| lw_shared::item::item(id)) {
+        // Rarity lifts a bag too: a Legendary always shows white, a Rare at least cyan.
+        best = best.max([BAG_BROWN, BAG_PURPLE, BAG_CYAN, BAG_WHITE][it.mods.rarity as usize & 3]);
         let k = if it.slot == lw_shared::item::KEY {
             BAG_GOLD
         } else if it.slot == lw_shared::item::RING {
@@ -201,14 +203,23 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let p = art.atlas.pose(skin, g.moving, g.heading, attacking.then_some(g.aim), (swing < 1.0).then_some(swing), (cast < 1.0).then_some(cast), now, v.angle);
                 // The position is the middle of the body: the sprite hangs around it, and the
                 // ring shows the hit circle.
-                let mid = art.atlas.body_mid(skin);
+                let (dx, mid) = art.atlas.body_offset(skin, p.torso.map_or(p.turn, |t| t.0));
                 c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 60);
                 if hit_ring {
                     c.ring(sx as f32, sy as f32, HIT_RADIUS * v.tile, 1.5, 0x5FD4FF, 110);
                 }
                 let hurt = ((1.0 - (now - g.hurt_at) / 0.15).clamp(0.0, 1.0) * 180.0) as u32;
+                // A potion glows as it is drunk: a ring that swells and fades (sparkles are a vfx).
+                let since = now - g.drank.0;
+                let glow = (since < 0.9).then(|| [0xFF4A4A, 0x4A9BFF][g.drank.1 as usize & 1]);
+                if let Some(col) = glow {
+                    let t = (since / 0.9) as f32;
+                    let fade = ((1.0 - t) * 200.0) as u32;
+                    c.disc(sx as f32, sy as f32, (0.5 + 0.4 * t) * v.tile, col, fade / 3);
+                    c.ring(sx as f32, (sy + mid) as f32, (0.3 + 0.9 * t) * v.tile, 2.0, col, fade);
+                }
                 // You are always drawn solid: the opacity setting only fades other players.
-                art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { white: hurt, ..Look::PLAIN });
+                art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), ..Look::PLAIN });
             }
             Draw::Char(e, id) => {
                 let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
@@ -216,10 +227,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let attacking = past - e.last_shot < 15.0;
                 let swing = ((past - e.last_shot) / 9.0) as f32;
                 let p = art.atlas.pose(skin, e.walking(past), e.heading, attacking.then_some(r.aim()), (swing < 1.0).then_some(swing), None, now + *id as f64 * 0.37, v.angle);
-                let mid = art.atlas.body_mid(skin);
+                let (dx, mid) = art.atlas.body_offset(skin, p.torso.map_or(p.turn, |t| t.0));
                 c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 50);
                 let faded = if g.ally(*id) { 256 } else { player_alpha };
-                let top = art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { alpha: faded, ..Look::PLAIN });
+                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { alpha: faded, ..Look::PLAIN });
                 if r.hp31() < 31 {
                     health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, r.hp31(), 0x58D36E);
                 }

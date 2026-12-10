@@ -16,7 +16,6 @@ pub enum VfxKind {
 
 pub const WARP_COLOR: u32 = 0x7FE4FF;
 pub const HEALTH_COLOR: u32 = 0xFF5A6A;
-#[allow(dead_code)]
 pub const MANA_COLOR: u32 = 0x5A9CFF;
 
 #[derive(Clone, Copy, Debug)]

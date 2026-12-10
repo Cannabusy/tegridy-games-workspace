@@ -82,6 +82,8 @@ fn bullets_are_pure_functions() {
         live: 31,
         flags: 0,
         stun: 0,
+        life: 60,
+        far: 0,
         pierced: [NONE; 6],
     };
     // The middle bullet of a fan flies along the base angle.
@@ -269,6 +271,69 @@ fn lobby_realm_and_equipment() {
     assert_eq!(me(&w).pack[5], item::weapon(ARCHER, 3));
 }
 
+/// Potions stack in two quick slots, the pack holds twelve, and the Smith upgrades a weapon
+/// without losing its enchantments.
+#[test]
+fn quick_slots_pack_and_the_smith() {
+    use lw_kernel::class::*;
+    use lw_kernel::item::{self, Ench, Mods};
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 22, KNIGHT);
+    w.set_online(id, true);
+    let me = |w: &World| w.chars[id as usize];
+    assert_eq!(me(&w).pack.len(), 12);
+    let (hp0, mp0) = (me(&w).inv[POTION], me(&w).mana_pots);
+
+    // A potion in the last pack slot goes onto its stack when used; another moves there by drag.
+    w.chars[id as usize].pack[11] = item::HEALTH_POTION as item::Gear;
+    w.chars[id as usize].pack[10] = item::MANA_POTION as item::Gear;
+    w.command(id, Command::UseItem { slot: 11 });
+    w.command(id, Command::MoveItem { from: item::AT_PACK + 10, to: item::AT_QUICK + 1 });
+    w.step();
+    assert_eq!((me(&w).pack[11], me(&w).pack[10], me(&w).inv[POTION], me(&w).mana_pots), (0, 0, hp0 + 1, mp0 + 1));
+    // The wrong kind is refused; taking one out puts a potion item back in the pack.
+    w.chars[id as usize].pack[9] = item::MANA_POTION as item::Gear;
+    w.command(id, Command::MoveItem { from: item::AT_PACK + 9, to: item::AT_QUICK });
+    w.command(id, Command::MoveItem { from: item::AT_QUICK, to: item::AT_PACK + 8 });
+    w.step();
+    assert_eq!((me(&w).pack[9], me(&w).pack[8], me(&w).inv[POTION]), (item::MANA_POTION as item::Gear, item::HEALTH_POTION as item::Gear, hp0));
+
+    // Drinking: health and mana each from their own stack.
+    w.command(id, Command::EnterRealm);
+    w.step();
+    w.chars[id as usize].hp = 10;
+    w.chars[id as usize].mp = 0;
+    w.command(id, Command::UsePotion);
+    w.command(id, Command::UseMana);
+    w.step();
+    assert!(me(&w).hp > 10 && me(&w).mp > 0);
+    assert_eq!((me(&w).inv[POTION], me(&w).mana_pots), (hp0 - 1, mp0));
+    w.command(id, Command::Recall);
+    w.step();
+
+    // The Smith: an upgrade raises the tier and keeps the enchantments, for gold.
+    let m = Mods { rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default()] };
+    w.chars[id as usize].equip[0] = item::weapon(KNIGHT, 0) | m.pack();
+    w.chars[id as usize].recompute();
+    w.chars[id as usize].gold += 1000;
+    w.ledger.gold_minted += 1000;
+    let att = me(&w).stats[ATT];
+    let gold = me(&w).gold + me(&w).bank;
+    w.command(id, Command::Forge { reroll: false });
+    w.step();
+    let it = item::item(me(&w).equip[0]).unwrap();
+    assert_eq!(it.tier, 1);
+    assert!(it.mods.rarity >= 2 && it.mods.iter().any(|e| e.kind == 1) && it.mods.iter().any(|e| e.kind == 12));
+    assert!(me(&w).stats[ATT] >= att && att > stats_at(KNIGHT, 22, 1)[ATT], "the weapon's Mighty enchantment still counts");
+    assert_eq!(me(&w).gold + me(&w).bank, gold - item::forge_cost(0, false));
+    w.command(id, Command::Forge { reroll: true });
+    w.step();
+    assert_eq!(item::item(me(&w).equip[0]).unwrap().mods.rarity, it.mods.rarity);
+    assert_eq!(me(&w).gold + me(&w).bank, gold - item::forge_cost(0, false) - item::forge_cost(1, true));
+    w.audit().expect("potions moved in and out of quick slots are all accounted for");
+}
+
 /// Dungeons: a key opens a portal, the portal leads to a private pocket of the map, portals
 /// run out, and an abandoned or expired instance closes and frees its pocket.
 #[test]
@@ -393,7 +458,7 @@ fn spawned_enemies_follow_the_content_they_are_given() {
     // Killed, it stays dead: nothing spawned by hand comes back.
     w.monsters[m].hp = 1;
     let sword = w.content.player_shots[1];
-    w.volleys.push(Volley { origin: pos, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, pierced: [NONE; 6] });
+    w.volleys.push(Volley { origin: pos, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6] });
     for _ in 0..secs(30) {
         w.step();
     }

@@ -117,7 +117,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     for s in persist::load(&save_path) {
         let ch = new_visitor(&mut h, &mut accounts, &mut acks, &s.name, s.class);
         owners.of.insert(ch, s.account.clone());
-        h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack);
+        h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack, s.mana);
         if !s.extra.is_empty() {
             extras.insert(ch, s.extra);
         }
@@ -167,7 +167,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             // The character's last state goes to deleted.tsv, then it is gone
                             // from the roster and the saves. Its seat in the world stays empty.
                             let c = &h.world.chars[ch as usize];
-                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, extra: extras.remove(&ch).unwrap_or_default() }));
+                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, extra: extras.remove(&ch).unwrap_or_default() }));
                             accounts.remove(&key);
                             owners.of.remove(&ch);
                             save_now = true;
@@ -221,6 +221,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 };
                 if msg.flags & IN_POTION != 0 {
                     h.world.command(ch, Command::UsePotion);
+                }
+                if msg.flags & IN_MANA != 0 {
+                    h.world.command(ch, Command::UseMana);
                 }
                 let (c, map) = (&mut h.world.chars[ch as usize], &h.world.terrain);
                 if k + 1 < take && !p.queue.is_empty() && c.alive() {
@@ -332,7 +335,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, extra: extras.get(&ch).cloned().unwrap_or_default() });
+                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, extra: extras.get(&ch).cloned().unwrap_or_default() });
             }
             let _ = saver.send(text);
         }
@@ -379,6 +382,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_RECALL => h.world.command(ch, Command::Recall),
         ACT_ENTER => h.world.command(ch, Command::EnterRealm),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
+        ACT_FORGE => h.world.command(ch, Command::Forge { reroll: a != 0 }),
         _ => {}
     }
 }

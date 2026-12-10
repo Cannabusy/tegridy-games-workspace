@@ -9,7 +9,7 @@ use crate::content::Content;
 use crate::dungeon::{self, MINIONS};
 use crate::fx::*;
 use crate::grid::Grid;
-use crate::item::{self, AT_BAG, AT_PACK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS};
+use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX};
 use crate::market::{Fill, Market, Order, Refund, Side};
 use crate::monster::{deg_x10, Aim, Attack, Move};
 use crate::rng::{below, mix, roll, StateHash};
@@ -41,6 +41,11 @@ pub struct Input {
 #[derive(Clone, Copy, Debug)]
 pub enum Command {
     UsePotion,
+    /// Drink a mana potion from its quick slot.
+    UseMana,
+    /// The Smith, in town: upgrade the worn weapon a tier (keeping and growing its
+    /// enchantments), or reroll its enchantments. Paid in gold.
+    Forge { reroll: bool },
     Deposit,
     Craft { potions: u32 },
     Upgrade,
@@ -50,9 +55,11 @@ pub enum Command {
     Recall,
     /// Step through a portal: the lobby's into the realm, or a dungeon's where one stands.
     EnterRealm,
-    /// Use up an item in the pack: a key opens a portal to its dungeon where you stand.
+    /// Use up an item in the pack: a key opens a portal to its dungeon where you stand; a
+    /// potion goes into its quick slot.
     UseItem { slot: u8 },
-    /// Swap two slots: worn (0..4), pack (4..12), or the loot bag underfoot (16..24).
+    /// Swap two slots: worn (0..4), pack (4..16), or the loot bag underfoot (16..24). A potion
+    /// moved onto a quick slot (24 health, 25 mana) joins its stack; one moved off leaves it.
     MoveItem { from: u8, to: u8 },
 }
 
@@ -77,8 +84,14 @@ pub struct Character {
     pub bank: i64,
     pub inv: [u32; ITEM_COUNT],
     /// Worn: weapon, ability, armour, ring. 0 is an empty slot.
-    pub equip: [u8; EQUIP_SLOTS],
-    pub pack: [u8; PACK_SLOTS],
+    pub equip: [Gear; EQUIP_SLOTS],
+    pub pack: [Gear; PACK_SLOTS],
+    /// Mana potions in the second quick slot. (Health potions are `inv[POTION]`, which the
+    /// market and the brewers trade.)
+    pub mana_pots: u32,
+    pub mana_cd: u16,
+    /// Ticks until the armour's Second Wind can fire again.
+    pub wind_cd: u16,
     /// Goes up whenever worn items, the pack or this character's loot bags change.
     pub inv_rev: u32,
     /// Where this character stepped into the dungeon it is in: where leaving returns it to.
@@ -125,7 +138,17 @@ impl Character {
     }
 
     pub fn fire_period(&self) -> u16 {
-        fire_period_q8(self.stats[DEX], self.weapon_def().rate_pct)
+        fire_period_q8(self.stats[DEX], self.fire_spec().rate_pct)
+    }
+
+    /// How the worn weapon fires, its enchantments included.
+    pub fn fire_spec(&self) -> item::FireSpec {
+        item::fire_spec(self.class, self.equip[0])
+    }
+
+    /// The worn weapon's enchantments.
+    pub fn weapon_mods(&self) -> item::Mods {
+        item::item(self.equip[0]).map_or(item::Mods::default(), |i| i.mods)
     }
 
     pub fn can_fire(&self) -> bool {
@@ -134,8 +157,8 @@ impl Character {
 
     /// Expected damage per second against no Defence, for a resident's planning.
     pub fn dps(&self) -> i64 {
-        let w = self.weapon_def();
-        weapon_damage_avg(self.class, self.weapon, self.stats[ATT]) as i64 * w.shots as i64 * 256 * TICK_HZ as i64
+        let w = self.fire_spec();
+        weapon_damage_avg(self.class, self.weapon, self.stats[ATT]) as i64 * (100 + self.weapon_mods().sum(Effect::Damage)) as i64 / 100 * w.shots as i64 * 256 * TICK_HZ as i64
             / self.fire_period() as i64
     }
 
@@ -183,7 +206,7 @@ pub struct Camp {
 #[derive(Clone, Copy, Debug)]
 pub struct Bag {
     pub pos: V2,
-    pub items: [u8; BAG_SLOTS],
+    pub items: [Gear; BAG_SLOTS],
     pub owner: u32,
     pub expires: u32,
 }
@@ -259,6 +282,10 @@ pub struct Volley {
     pub flags: u8,
     /// Ticks a monster hit by this volley is stunned for.
     pub stun: u16,
+    /// How long its bullets live, in ticks: the shot type's life, stretched by a weapon's
+    /// range enchantment. `far` is that stretch in tenths, for clients (see `VF_FAR_SHIFT`).
+    pub life: u16,
+    pub far: u8,
     /// For piercing volleys: the last two monsters each of the first three bullets passed
     /// through, so a bullet does not hit the same monster on every tick it overlaps it.
     pub pierced: [u32; 6],
@@ -270,6 +297,8 @@ pub const V_PIERCE: u8 = 1;
 pub const V_EVENT: u8 = 2;
 /// Not bullets at all: a healing ring, for clients to draw.
 pub const V_HEAL: u8 = 4;
+/// A weapon's attack: the weapon's on-hit enchantments apply.
+pub const V_WEAPON: u8 = 8;
 
 impl Monster {
     pub fn max_hp(&self, content: &Content) -> i32 {
@@ -557,7 +586,10 @@ impl World {
             inv,
             equip: item::starter(class_id),
             // One key to start with, to the dungeon no monster or site leads to.
-            pack: [if kind == Kind::Visitor { item::key(3) } else { 0 }, 0, 0, 0, 0, 0, 0, 0],
+            pack: std::array::from_fn(|i| if i == 0 && kind == Kind::Visitor { item::key(3) } else { 0 }),
+            mana_pots: if kind == Kind::Visitor { START_POTIONS } else { 0 },
+            mana_cd: 0,
+            wind_cd: 0,
             inv_rev: 1,
             return_to: V2::new(0, 0),
             input: Input::default(),
@@ -598,7 +630,7 @@ impl World {
     /// Put a saved character back as it was. The ledger is adjusted by the difference from
     /// what the character holds now, so the conservation audit still balances.
     #[allow(clippy::too_many_arguments)]
-    pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [u8; EQUIP_SLOTS], pack: [u8; PACK_SLOTS]) {
+    pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [Gear; EQUIP_SLOTS], pack: [Gear; PACK_SLOTS], mana_pots: u32) {
         let c = &mut self.chars[id as usize];
         let delta = (gold + bank) - (c.gold + c.bank);
         if delta >= 0 {
@@ -621,6 +653,7 @@ impl World {
             c.equip[slot] = if item::item(id).is_some_and(|i| i.fits(c.class, slot as u8)) { id } else { 0 };
         }
         c.pack = pack.map(|id| if item::item(id).is_some() { id } else { 0 });
+        c.mana_pots = mana_pots;
         c.inv_rev += 1;
         c.refresh();
     }
@@ -714,6 +747,8 @@ impl World {
             c.fire_cd = c.fire_cd.saturating_sub(256);
             c.ability_cd = c.ability_cd.saturating_sub(1);
             c.potion_cd = c.potion_cd.saturating_sub(1);
+            c.mana_cd = c.mana_cd.saturating_sub(1);
+            c.wind_cd = c.wind_cd.saturating_sub(1);
             c.pos = move_step(c.pos, c.input.mv, c.speed(), &self.terrain);
             let safe = in_safe(town, c.pos);
 
@@ -737,23 +772,28 @@ impl World {
             // the next period, so the average rate is exact.
             if c.input.fire && c.can_fire() && !safe && c.equip[0] != 0 {
                 let w = c.weapon_def();
+                let spec = c.fire_spec();
                 let shot_id = w.shot_in(&content);
                 c.fire_cd += c.fire_period();
                 c.shots += 1;
                 c.shot_count = c.shot_count.wrapping_add(1);
+                let sharp = 100 + c.weapon_mods().sum(Effect::Damage);
+                let far = ((spec.life_pct - 100) / 10).min(7) as u8;
                 let shot = Volley {
                     origin: c.pos,
                     start: tick,
                     base: c.input.aim,
-                    spread: ring_spread(w.shots, w.spread),
-                    count: w.shots,
+                    spread: ring_spread(spec.shots, spec.spread),
+                    count: spec.shots,
                     shot: shot_id,
-                    dmg: weapon_damage(c.class, c.weapon, c.stats[ATT], roll(c.seed, tick, P_DMG)),
+                    dmg: weapon_damage(c.class, c.weapon, c.stats[ATT], roll(c.seed, tick, P_DMG)) * sharp / 100,
                     owner: c.id,
                     hostile: false,
-                    live: live_mask(w.shots),
-                    flags: if content.shot(shot_id).pierce { V_PIERCE } else { 0 },
+                    live: live_mask(spec.shots),
+                    flags: V_WEAPON | if content.shot(shot_id).pierce || spec.pierce { V_PIERCE } else { 0 },
                     stun: 0,
+                    life: crate::shot::stretched_life(content.shot(shot_id).life, far),
+                    far,
                     pierced: [NONE; 6],
                 };
                 self.volleys.push(shot);
@@ -764,11 +804,13 @@ impl World {
             // Ability: needs its item worn, costs mana, has its own cooldown, and scales with
             // the item's tier and Wisdom. Attack does not touch it.
             let a = &class(c.class).ability;
-            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= a.cost as i32, c.ability_tier()) {
-                c.mp -= a.cost as i32;
-                c.ability_cd = a.cooldown;
+            let (cost, cooldown) = item::ability_cost(c.class, c.equip[1]);
+            let potency = 100 + item::item(c.equip[1]).map_or(0, |i| i.mods.sum(Effect::Potency));
+            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32, c.ability_tier()) {
+                c.mp -= cost as i32;
+                c.ability_cd = cooldown;
                 if a.heal > 0 {
-                    self.heals.push((c.pos, a.heal_radius, ability_heal(c.class, c.stats[WIS], tier)));
+                    self.heals.push((c.pos, a.heal_radius, ability_heal(c.class, c.stats[WIS], tier) * potency / 100));
                     // A ring for clients to draw.
                     self.new_volleys.push(Volley {
                         origin: c.pos,
@@ -783,6 +825,8 @@ impl World {
                         live: 0,
                         flags: V_EVENT | V_HEAL,
                         stun: 0,
+                        life: 10,
+                        far: 0,
                         pierced: [NONE; 6],
                     });
                 }
@@ -794,12 +838,14 @@ impl World {
                         spread: ring_spread(a.shots, a.spread),
                         count: a.shots,
                         shot: a.shot_in(&content),
-                        dmg: ability_damage(c.class, c.level, c.stats[WIS], tier),
+                        dmg: ability_damage(c.class, c.level, c.stats[WIS], tier) * potency / 100,
                         owner: c.id,
                         hostile: false,
                         live: live_mask(a.shots),
                         flags: V_EVENT | if content.shot(a.shot_in(&content)).pierce { V_PIERCE } else { 0 },
                         stun: a.stun,
+                        life: content.shot(a.shot_in(&content)).life,
+                        far: 0,
                         pierced: [NONE; 6],
                     };
                     self.volleys.push(cast);
@@ -941,7 +987,7 @@ impl World {
             let v = self.volleys[i];
             let sd = content.shot(v.shot);
             let age = tick - v.start;
-            if age > sd.life as u32 || v.live == 0 {
+            if age > v.life as u32 || v.live == 0 {
                 self.volleys.swap_remove(i);
                 continue;
             }
@@ -983,7 +1029,7 @@ impl World {
                             vel: V2::new(p1.x - p0.x, p1.y - p0.y),
                             radius: sd.radius(),
                             age: age as u16,
-                            life: sd.life,
+                            life: v.life,
                         });
                     }
                 } else {
@@ -1005,7 +1051,7 @@ impl World {
                         } else {
                             live &= !bit;
                         }
-                        self.hurt_monster(hit, v.owner, v.dmg, v.stun);
+                        self.hurt_monster(hit, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
                         if let Some(o) = self.chars.get_mut(v.owner as usize) {
                             o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
                         }
@@ -1133,6 +1179,8 @@ impl World {
             live: live_mask(a.count),
             flags: 0,
             stun: 0,
+            life: self.content.shot(a.shot).life,
+            far: 0,
             pierced: [NONE; 6],
         };
         self.volleys.push(volley);
@@ -1153,6 +1201,14 @@ impl World {
         c.last_hit = tick;
         c.combat_until = tick + TELEPORT_CALM;
         c.hits_taken += 1;
+        // Second Wind: armour that catches its wearer when a hit leaves them low.
+        if c.hp > 0 && c.wind_cd == 0 && c.hp * 100 < c.max_hp() * 30 {
+            let wind = item::item(c.equip[2]).map_or(0, |i| i.mods.sum(Effect::SecondWind));
+            if wind > 0 {
+                c.hp = (c.hp + c.max_hp() * wind / 100).min(c.max_hp());
+                c.wind_cd = item::SECOND_WIND_REST;
+            }
+        }
         if c.hp > 0 {
             return;
         }
@@ -1183,10 +1239,42 @@ impl World {
         self.stats.deaths += 1;
     }
 
-    fn hurt_monster(&mut self, idx: u32, owner: u32, dmg: i32, stun: u16) {
+    fn hurt_monster(&mut self, idx: u32, owner: u32, dmg: i32, stun: u16, weapon: bool) {
         let tick = self.tick;
         let seed = self.cfg.seed;
         let content = self.content.clone();
+        let (mut dmg, mut stun) = (dmg, stun);
+        // The weapon's on-hit enchantments, and a ring's. Each hit rolls its own chances.
+        let mods = if weapon { self.chars.get(owner as usize).map(|c| (c.weapon_mods(), item::item(c.equip[3]).map_or(item::Mods::default(), |i| i.mods))) } else { None };
+        if let Some((wm, rm)) = mods {
+            let m = &self.monsters[idx as usize];
+            let def = content.monster(m.kind);
+            let sum = |e: Effect| wm.sum(e) + rm.sum(e);
+            let r = roll(seed ^ ((idx as u64) << 20) ^ owner as u64, tick, P_DMG + 7);
+            let mut pct = 100;
+            if m.hp * 100 < m.max_hp(&content) * 30 {
+                pct += sum(Effect::Execute);
+            }
+            if def.boss {
+                pct += sum(Effect::Slayer);
+            }
+            if (below(r, 100) as i32) < sum(Effect::Crit) {
+                pct *= 2;
+            }
+            dmg = dmg * pct / 100;
+            if (below(mix(r), 100) as i32) < sum(Effect::Stun) {
+                stun = stun.max(TICK_HZ as u16);
+            }
+            let dealt = after_defense(dmg, monster_def(m.tier)).min(m.hp.max(0));
+            let c = &mut self.chars[owner as usize];
+            let (steal, leech) = (sum(Effect::LifeSteal), sum(Effect::ManaLeech));
+            if steal > 0 && dealt > 0 {
+                c.hp = (c.hp + (dealt * steal / 100).max(1)).min(c.max_hp());
+            }
+            if leech > 0 {
+                c.mp = (c.mp + leech).min(c.max_mp());
+            }
+        }
         let m = &mut self.monsters[idx as usize];
         let def = content.monster(m.kind);
         m.hp -= after_defense(dmg, monster_def(m.tier));
@@ -1238,7 +1326,15 @@ impl World {
                 self.drop_item(owner, at, id);
             } else if let Some(found) = item::item(id) {
                 let slot = found.slot as usize;
-                if found.fits(c.class, found.slot) && item::item(c.equip[slot]).map_or(true, |worn| found.tier > worn.tier) {
+                if found.slot == item::POTION {
+                    // A resident drinks from the same stacks, and does not sort loot.
+                    if found.kind == 0 {
+                        c.inv[POTION] += 1;
+                        self.ledger.minted[POTION] += 1;
+                    } else {
+                        c.mana_pots += 1;
+                    }
+                } else if found.fits(c.class, found.slot) && item::item(c.equip[slot]).map_or(true, |worn| found.tier > worn.tier || found.tier == worn.tier && found.mods.rarity > worn.mods.rarity) {
                     c.equip[slot] = id;
                     c.recompute();
                 }
@@ -1347,7 +1443,7 @@ impl World {
 
     /// Put an item on the ground for `owner`: into their bag at this spot if one has room,
     /// otherwise a new bag. Each owner has a few bags at most; the oldest gives way.
-    fn drop_item(&mut self, owner: u32, at: V2, id: u8) {
+    fn drop_item(&mut self, owner: u32, at: V2, id: Gear) {
         let expires = self.tick + BAG_TTL;
         self.chars[owner as usize].inv_rev += 1;
         if let Some(bag) = self.bags.iter_mut().find(|b| b.owner == owner && b.pos.dist2(at) <= sq(ONE * 3 / 2) && b.items.contains(&0)) {
@@ -1377,9 +1473,12 @@ impl World {
         if from == to {
             return;
         }
+        if from >= AT_QUICK || to >= AT_QUICK {
+            return self.move_quick(id, from, to);
+        }
         let bag = self.bag_under(id);
         let class = self.chars[id as usize].class;
-        let read = |w: &World, at: u8| -> Option<u8> {
+        let read = |w: &World, at: u8| -> Option<Gear> {
             let c = &w.chars[id as usize];
             match at {
                 0..AT_PACK => Some(c.equip[at as usize]),
@@ -1389,7 +1488,7 @@ impl World {
             }
         };
         let (Some(a), Some(b)) = (read(self, from), read(self, to)) else { return };
-        let wearable = |at: u8, what: u8| at >= AT_PACK || what == 0 || item::item(what).is_some_and(|i| i.fits(class, at));
+        let wearable = |at: u8, what: Gear| at >= AT_PACK || what == 0 || item::item(what).is_some_and(|i| i.fits(class, at));
         if a == 0 && b == 0 || !wearable(to, a) || !wearable(from, b) {
             return;
         }
@@ -1422,6 +1521,86 @@ impl World {
         let c = &mut self.chars[id as usize];
         c.inv_rev += 1;
         c.recompute();
+    }
+
+    /// Potions to and from the quick slots. Onto one: a potion of its kind joins the stack
+    /// (up to `QUICK_MAX`) and leaves the slot it came from. Off one: a single potion comes out
+    /// as an item, into the pack or the bag.
+    fn move_quick(&mut self, id: u32, from: u8, to: u8) {
+        let bag = self.bag_under(id);
+        let quick = |at: u8| (AT_QUICK..AT_QUICK + item::QUICK_SLOTS as u8).contains(&at).then(|| (at - AT_QUICK) as usize);
+        let c = &self.chars[id as usize];
+        let count = |c: &Character, q: usize| if q == 0 { c.inv[POTION] } else { c.mana_pots };
+        let item_at = |w: &World, at: u8| -> Option<Gear> {
+            let c = &w.chars[id as usize];
+            match at {
+                AT_PACK..AT_BAG => c.pack.get((at - AT_PACK) as usize).copied(),
+                AT_BAG..AT_QUICK => Some(bag.map_or(0, |b| w.bags[b].items[(at - AT_BAG) as usize])),
+                _ => None,
+            }
+        };
+        let potion = |q: usize| (item::HEALTH_POTION + q as u8) as Gear;
+        match (quick(from), quick(to)) {
+            (None, Some(q)) => {
+                let Some(what) = item_at(self, from) else { return };
+                if item::base(what) as Gear != potion(q) || count(c, q) >= QUICK_MAX {
+                    return;
+                }
+                self.put(id, bag, from, 0);
+                self.add_potion(id, q, 1);
+            }
+            (Some(q), None) => {
+                if count(c, q) == 0 || item_at(self, to) != Some(0) {
+                    return;
+                }
+                let bag = if bag.is_none() && to >= AT_BAG {
+                    let pos = self.chars[id as usize].pos;
+                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: 0 });
+                    Some(self.bags.len() - 1)
+                } else {
+                    bag
+                };
+                self.add_potion(id, q, -1);
+                self.put(id, bag, to, potion(q));
+            }
+            _ => {}
+        }
+        self.chars[id as usize].inv_rev += 1;
+    }
+
+    /// Write one pack or bag slot.
+    fn put(&mut self, id: u32, bag: Option<usize>, at: u8, what: Gear) {
+        match at {
+            AT_PACK..AT_BAG => self.chars[id as usize].pack[(at - AT_PACK) as usize] = what,
+            AT_BAG..AT_QUICK => {
+                if let Some(i) = bag {
+                    self.bags[i].items[(at - AT_BAG) as usize] = what;
+                    self.bags[i].expires = self.tick + BAG_TTL;
+                    if self.bags[i].items == [0; BAG_SLOTS] {
+                        self.bags.swap_remove(i);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Change a quick slot's stack. Health potions are a ledgered good: a potion item becoming
+    /// one is minted, and one leaving the stack as an item is burned.
+    fn add_potion(&mut self, id: u32, q: usize, n: i32) {
+        let c = &mut self.chars[id as usize];
+        if q == 0 {
+            if n > 0 {
+                c.inv[POTION] += n as u32;
+                self.ledger.minted[POTION] += n as u64;
+            } else {
+                c.inv[POTION] -= (-n) as u32;
+                self.ledger.burned[POTION] += (-n) as u64;
+            }
+        } else {
+            c.mana_pots = (c.mana_pots as i64 + n as i64).max(0) as u32;
+        }
+        c.inv_rev += 1;
     }
 
     fn apply(&mut self, id: u32, cmd: Command) {
@@ -1465,6 +1644,10 @@ impl World {
             Command::UseItem { slot } => {
                 let c = self.chars[id as usize];
                 let held = c.pack.get(slot as usize).and_then(|&i| item::item(i));
+                // A potion goes onto its quick slot's stack.
+                if let Some(item::Item { slot: item::POTION, kind, .. }) = held {
+                    return self.move_quick(id, AT_PACK + slot, AT_QUICK + kind);
+                }
                 // A key opens its dungeon where you stand: not in the lobby, not inside another.
                 if let Some(item::Item { slot: item::KEY, kind, .. }) = held {
                     if !in_town && self.terrain.pocket_at(c.pos).is_none() && self.open_instance(kind, c.pos, dungeon::KEYED_SECS, 0) {
@@ -1486,7 +1669,36 @@ impl World {
                     self.ledger.burned[POTION] += 1;
                     c.hp = (c.hp + max * POTION_HEAL_PCT / 100).min(max);
                     c.potion_cd = POTION_CD;
+                    c.inv_rev += 1;
                 }
+            }
+            Command::UseMana => {
+                let max = c.max_mp();
+                if c.mana_pots > 0 && c.mana_cd == 0 && c.mp < max {
+                    c.mana_pots -= 1;
+                    c.mp = (c.mp + max * POTION_MANA_PCT / 100).min(max);
+                    c.mana_cd = POTION_CD;
+                    c.inv_rev += 1;
+                }
+            }
+            Command::Forge { reroll } if in_town => {
+                let Some(w) = item::item(c.equip[0]) else { return };
+                if !reroll && w.tier >= MAX_WEAPON || reroll && w.mods.rarity == 0 {
+                    return;
+                }
+                let fee = item::forge_cost(w.tier, reroll);
+                if c.gold + c.bank < fee {
+                    return;
+                }
+                // Carried gold first, then the bank.
+                let from_gold = fee.min(c.gold);
+                c.gold -= from_gold;
+                c.bank -= fee - from_gold;
+                self.ledger.gold_burned += fee;
+                let r = roll(c.seed ^ c.equip[0] as u64, tick, P_GEAR + 99);
+                c.equip[0] = if reroll { item::reroll(c.equip[0], r) } else { item::smith_upgrade(c.equip[0], item::weapon(c.class, w.tier + 1), r) };
+                c.inv_rev += 1;
+                c.recompute();
             }
             Command::Deposit if in_town => {
                 c.bank += c.gold;
@@ -1507,8 +1719,10 @@ impl World {
                     c.bank -= fee;
                     // The smith reworks what is worn: weapon and armour both go up a tier.
                     let weapon = c.weapon + 1;
-                    c.equip[0] = item::weapon(c.class, weapon);
-                    c.equip[2] = item::armor(c.class, weapon.max(item::item(c.equip[2]).map_or(0, |i| i.tier)));
+                    // Enchantments are kept, and the weapon's grow (see `item::smith_upgrade`).
+                    c.equip[0] = item::smith_upgrade(c.equip[0], item::weapon(c.class, weapon), roll(c.seed, tick, P_GEAR + 98));
+                    let armour = weapon.max(item::item(c.equip[2]).map_or(0, |i| i.tier));
+                    c.equip[2] = item::with_base(c.equip[2], item::armor(c.class, armour));
                     c.inv_rev += 1;
                     c.recompute();
                     self.ledger.burned[ORE] += ore as u64;
@@ -1612,7 +1826,10 @@ impl World {
             for &q in &c.inv {
                 h.put(q as u64);
             }
-            h.put(u32::from_le_bytes(c.equip) as u64 | (u64::from_le_bytes(c.pack) << 32) ^ u64::from_le_bytes(c.pack) >> 32);
+            for &g in c.equip.iter().chain(&c.pack) {
+                h.put(g as u64);
+            }
+            h.put(c.mana_pots as u64);
         }
         for m in &self.monsters {
             h.put(m.pos.x as u32 as u64 | (m.pos.y as u32 as u64) << 32);

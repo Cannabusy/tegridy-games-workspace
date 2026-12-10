@@ -23,8 +23,15 @@ pub const TICK_HZ: u32 = 30;
 
 /// A character's hit circle, in tenths of a tile, around its position. The position is the
 /// middle of the body (the client draws the sprite around it), so the circle covers the body,
-/// not the feet. The kernel's `CHAR_RADIUS` is this.
-pub const CHAR_HIT_X10: i32 = 6;
+/// not the feet. The kernel's `CHAR_RADIUS` is this. 0.4 tiles is the width of a body's
+/// torso (the class sprites are about 0.8 tiles across without their weapons), so a bullet
+/// that visibly misses the body misses. The client draws each sprite centred on it at every
+/// facing (`Atlas::body_offset`), so it stays centred however the character or camera turns.
+pub const CHAR_HIT_X10: i32 = 4;
+
+/// A health potion restores this share of maximum health; a mana potion this share of mana.
+pub const POTION_HEAL_PCT: i32 = 40;
+pub const POTION_MANA_PCT: i32 = 50;
 pub const CHAR_HIT_TILES: f32 = CHAR_HIT_X10 as f32 / 10.0;
 
 /// Player-versus-player combat past the Wilderness Ditch. Off: players' shots pass through

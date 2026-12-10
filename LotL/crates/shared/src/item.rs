@@ -1,12 +1,31 @@
-//! Equipment. Four worn slots (weapon, ability, armour, ring) and an eight-slot pack.
+//! Equipment. Four worn slots (weapon, ability, armour, ring), a twelve-slot pack, and two
+//! quick slots for potions.
 //!
-//! An item is one byte. Its slot, kind, tier, name and bonuses are all computed from that
-//! byte, so there is no item table to keep in step between server and client.
+//! An item's *base* is one byte. Its slot, kind, tier and name are all computed from that
+//! byte, so there is no item table to keep in step between server and client, and saved ids
+//! never change. What sits in a slot is a `Gear` (a u32): the base in the low byte, and above
+//! it the item's rarity and enchantments, the way Realm of the Mad God's rarity update works:
+//!
+//! - **Rarity** (Common, Uncommon, Rare, Legendary) is how many enchantment slots it has, 0-3.
+//!   It is rolled when the item drops; bosses roll better.
+//! - **Enchantments** are modifiers, each with a grade I-IV: more damage, faster fire, longer
+//!   range, critical hits, life steal, stuns, extra stats, cheaper abilities, and on Legendary
+//!   items a rare *unique* one (a second projectile, piercing shots, a second wind). An item
+//!   has at most one of each kind. The highest grade an item can hold rises with its tier.
+//! - **The Smith** in town upgrades a worn weapon a tier, which keeps its enchantments and
+//!   grows one of them a grade (sometimes adding a slot), and rerolls enchantments for gold.
+//!
+//! Gear layout: bits 0-7 base id, bits 8-9 rarity, then three enchantments of 7 bits each
+//! (5 bits kind, 0 = empty; 2 bits grade - 1). An old save's plain byte is a Common item.
 
 use crate::class::*;
+use crate::rng::{below, mix};
+
+/// What is in a slot: a base item id and its rarity and enchantments. 0 is empty.
+pub type Gear = u32;
 
 pub const EQUIP_SLOTS: usize = 4;
-pub const PACK_SLOTS: usize = 8;
+pub const PACK_SLOTS: usize = 12;
 pub const BAG_SLOTS: usize = 8;
 pub const WEAPON: u8 = 0;
 pub const ABILITY: u8 = 1;
@@ -14,12 +33,19 @@ pub const ARMOR: u8 = 2;
 pub const RING: u8 = 3;
 /// Not worn: a dungeon key, used up to open a portal.
 pub const KEY: u8 = 4;
+/// Not worn: a potion, drunk from a quick slot.
+pub const POTION: u8 = 5;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
-/// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot.
+/// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
+/// then the two potion quick slots (health, mana).
 pub const AT_EQUIP: u8 = 0;
 pub const AT_PACK: u8 = 4;
 pub const AT_BAG: u8 = 16;
+pub const AT_QUICK: u8 = 24;
+pub const QUICK_SLOTS: usize = 2;
+/// The most potions a quick slot takes from loot (bought ones may stack higher).
+pub const QUICK_MAX: u32 = 6;
 
 pub const MAX_TIER: u8 = 6;
 const WEAPON_BASE: u8 = 1;
@@ -27,11 +53,15 @@ const ABILITY_BASE: u8 = 33;
 const ARMOR_BASE: u8 = 65;
 const RING_BASE: u8 = 89;
 const KEY_BASE: u8 = 121;
-const END: u8 = KEY_BASE + crate::dungeon::MAX_DUNGEONS as u8;
+const KEY_END: u8 = KEY_BASE + crate::dungeon::MAX_DUNGEONS as u8;
+/// Consumables. A potion on the ground or in the pack is an item; in a quick slot it is a count.
+pub const HEALTH_POTION: u8 = 140;
+pub const MANA_POTION: u8 = 141;
+const POTION_END: u8 = 142;
 
 /// The key to a dungeon.
-pub const fn key(dungeon: u8) -> u8 {
-    KEY_BASE + dungeon
+pub const fn key(dungeon: u8) -> Gear {
+    (KEY_BASE + dungeon) as Gear
 }
 
 const WEAPON_KINDS: [&str; 4] = ["Wand", "Sword", "Rifle", "Bow"];
@@ -40,20 +70,219 @@ const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 const TIER_WORDS: [&str; 7] = ["Worn", "Iron", "Steel", "Runed", "Gilded", "Storm", "Ancient"];
 const RING_WORDS: [&str; 4] = ["Copper", "Silver", "Gold", "Star"];
 
+// ---- Rarity and enchantments -------------------------------------------------------------
+
+pub const RARITY_NAMES: [&str; 4] = ["Common", "Uncommon", "Rare", "Legendary"];
+/// For names, borders and glows: grey-white, green, blue, orange.
+pub const RARITY_COLORS: [u32; 4] = [0xC9D3DC, 0x5FD46A, 0x4FA3FF, 0xFFA43A];
+pub const MAX_ENCHANTS: usize = 3;
+
+/// What an enchantment does. Values are per grade, I to IV.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Effect {
+    /// Weapon damage, percent.
+    Damage,
+    /// Attacks a second, percent.
+    FireRate,
+    /// Shots fly longer, percent of their life.
+    Range,
+    /// Chance in percent that a hit does double damage.
+    Crit,
+    /// Heal this percent of the damage each hit does.
+    LifeSteal,
+    /// Mana back per hit.
+    ManaLeech,
+    /// Chance in percent that a hit stuns for a second.
+    Stun,
+    /// Extra damage, percent, to enemies under 30% health.
+    Execute,
+    /// Extra damage, percent, to bosses.
+    Slayer,
+    /// One more projectile (unique).
+    Twin,
+    /// Shots pass through enemies (unique).
+    Pierce,
+    /// A flat bonus to a stat.
+    Stat(usize),
+    /// Ability damage and healing, percent.
+    Potency,
+    /// Ability mana cost, percent less.
+    Thrift,
+    /// Ability cooldown, percent less.
+    Haste,
+    /// Hit below 30% health: heal this percent of maximum health, then rest 20 s (unique).
+    SecondWind,
+}
+
+pub struct Enchant {
+    pub name: &'static str,
+    pub effect: Effect,
+    pub values: [i16; 4],
+    /// Which worn slots can roll it: bit 1 << WEAPON etc.
+    pub slots: u8,
+    /// Rarer and stronger: only on Legendary items, one at most.
+    pub unique: bool,
+}
+
+const W: u8 = 1 << WEAPON;
+const AB: u8 = 1 << ABILITY;
+const AR: u8 = 1 << ARMOR;
+const R: u8 = 1 << RING;
+
+/// Every enchantment, by kind number. Kind 0 is "none". Never renumber: saves hold these.
+pub const ENCHANTS: [Enchant; 24] = [
+    Enchant { name: "", effect: Effect::Damage, values: [0; 4], slots: 0, unique: false },
+    Enchant { name: "Sharp", effect: Effect::Damage, values: [5, 10, 15, 20], slots: W, unique: false },
+    Enchant { name: "Swift", effect: Effect::FireRate, values: [5, 10, 15, 20], slots: W, unique: false },
+    Enchant { name: "Farshot", effect: Effect::Range, values: [10, 20, 30, 40], slots: W, unique: false },
+    Enchant { name: "Keen", effect: Effect::Crit, values: [5, 10, 15, 20], slots: W | R, unique: false },
+    Enchant { name: "Vampiric", effect: Effect::LifeSteal, values: [2, 4, 6, 8], slots: W | R, unique: false },
+    Enchant { name: "Siphoning", effect: Effect::ManaLeech, values: [1, 2, 3, 4], slots: W | AB, unique: false },
+    Enchant { name: "Concussive", effect: Effect::Stun, values: [4, 7, 10, 13], slots: W, unique: false },
+    Enchant { name: "Executioner's", effect: Effect::Execute, values: [20, 35, 50, 65], slots: W, unique: false },
+    Enchant { name: "Slayer's", effect: Effect::Slayer, values: [10, 20, 30, 40], slots: W | R, unique: false },
+    Enchant { name: "Twin", effect: Effect::Twin, values: [1, 1, 1, 1], slots: W, unique: true },
+    Enchant { name: "Piercing", effect: Effect::Pierce, values: [1, 1, 1, 1], slots: W, unique: true },
+    Enchant { name: "Mighty", effect: Effect::Stat(ATT), values: [1, 2, 3, 4], slots: W | R, unique: false },
+    Enchant { name: "Nimble", effect: Effect::Stat(DEX), values: [1, 2, 3, 4], slots: W | R, unique: false },
+    Enchant { name: "Wise", effect: Effect::Stat(WIS), values: [1, 2, 3, 4], slots: W | AB | R, unique: false },
+    Enchant { name: "Guarded", effect: Effect::Stat(DEF), values: [2, 4, 6, 8], slots: AB | AR | R, unique: false },
+    Enchant { name: "Hale", effect: Effect::Stat(HP), values: [10, 20, 30, 40], slots: AR | R, unique: false },
+    Enchant { name: "Arcane", effect: Effect::Stat(MP), values: [10, 20, 30, 40], slots: AB | R, unique: false },
+    Enchant { name: "Fleet", effect: Effect::Stat(SPD), values: [1, 2, 3, 4], slots: AR | R, unique: false },
+    Enchant { name: "Vital", effect: Effect::Stat(VIT), values: [1, 2, 3, 4], slots: AR | R, unique: false },
+    Enchant { name: "Potent", effect: Effect::Potency, values: [8, 16, 24, 32], slots: AB, unique: false },
+    Enchant { name: "Thrifty", effect: Effect::Thrift, values: [5, 10, 15, 20], slots: AB, unique: false },
+    Enchant { name: "Hasted", effect: Effect::Haste, values: [5, 10, 15, 20], slots: AB, unique: false },
+    Enchant { name: "Undying", effect: Effect::SecondWind, values: [15, 20, 25, 30], slots: AR, unique: true },
+];
+
+/// The ticks Second Wind rests after it fires.
+pub const SECOND_WIND_REST: u16 = 20 * crate::class::TICK_HZ as u16;
+
+const GRADE_WORDS: [&str; 4] = ["I", "II", "III", "IV"];
+
+/// One enchantment on an item: its kind (an index into `ENCHANTS`) and grade, 1 to 4.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Ench {
+    pub kind: u8,
+    pub grade: u8,
+}
+
+impl Ench {
+    pub fn def(&self) -> &'static Enchant {
+        &ENCHANTS[self.kind as usize % ENCHANTS.len()]
+    }
+
+    pub fn value(&self) -> i32 {
+        self.def().values[(self.grade.clamp(1, 4) - 1) as usize] as i32
+    }
+
+    /// "Sharp II: +10% damage", for a tooltip.
+    pub fn describe(&self) -> String {
+        let v = self.value();
+        let what = match self.def().effect {
+            Effect::Damage => format!("+{v}% damage"),
+            Effect::FireRate => format!("+{v}% rate of fire"),
+            Effect::Range => format!("+{v}% range"),
+            Effect::Crit => format!("{v}% chance of a double-damage hit"),
+            Effect::LifeSteal => format!("Heals {v}% of damage dealt"),
+            Effect::ManaLeech => format!("+{v} MP per hit"),
+            Effect::Stun => format!("{v}% chance to stun for 1 s"),
+            Effect::Execute => format!("+{v}% damage to enemies under 30% health"),
+            Effect::Slayer => format!("+{v}% damage to bosses"),
+            Effect::Twin => "Fires one more projectile".to_string(),
+            Effect::Pierce => "Shots pass through enemies".to_string(),
+            Effect::Stat(s) => format!("+{v} {}", STAT_NAMES[s]),
+            Effect::Potency => format!("+{v}% ability power"),
+            Effect::Thrift => format!("-{v}% ability mana cost"),
+            Effect::Haste => format!("-{v}% ability cooldown"),
+            Effect::SecondWind => format!("Under 30% health: heal {v}% (rests 20 s)"),
+        };
+        if self.def().unique {
+            format!("{} (unique): {what}", self.def().name)
+        } else {
+            format!("{} {}: {what}", self.def().name, GRADE_WORDS[(self.grade.clamp(1, 4) - 1) as usize])
+        }
+    }
+}
+
+/// An item's rarity and enchantments.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Mods {
+    pub rarity: u8,
+    pub ench: [Ench; MAX_ENCHANTS],
+}
+
+impl Mods {
+    pub fn unpack(g: Gear) -> Mods {
+        let mut m = Mods { rarity: (g >> 8 & 3) as u8, ench: [Ench::default(); MAX_ENCHANTS] };
+        for (i, e) in m.ench.iter_mut().enumerate() {
+            let bits = g >> (10 + 7 * i) & 127;
+            let kind = (bits & 31) as u8;
+            if kind != 0 && (kind as usize) < ENCHANTS.len() {
+                *e = Ench { kind, grade: (bits >> 5) as u8 + 1 };
+            }
+        }
+        m
+    }
+
+    /// The high bits of a `Gear`.
+    pub fn pack(&self) -> Gear {
+        let mut g = (self.rarity as Gear & 3) << 8;
+        for (i, e) in self.ench.iter().enumerate().filter(|(_, e)| e.kind != 0) {
+            g |= ((e.kind as Gear & 31) | ((e.grade.clamp(1, 4) - 1) as Gear) << 5) << (10 + 7 * i);
+        }
+        g
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Ench> {
+        self.ench.iter().filter(|e| e.kind != 0)
+    }
+
+    /// The summed value of every enchantment with this effect.
+    pub fn sum(&self, effect: Effect) -> i32 {
+        self.iter().filter(|e| e.def().effect == effect).map(|e| e.value()).sum()
+    }
+
+    pub fn has(&self, effect: Effect) -> bool {
+        self.iter().any(|e| e.def().effect == effect)
+    }
+}
+
+/// The base id of what is in a slot.
+#[inline]
+pub const fn base(g: Gear) -> u8 {
+    g as u8
+}
+
+/// The same rarity and enchantments on another base: what the Smith does to a weapon.
+pub const fn with_base(g: Gear, base: Gear) -> Gear {
+    (g & !0xFF) | (base & 0xFF)
+}
+
+/// The best grade an item of this tier can hold: I at tier 0, IV from tier 5.
+pub const fn max_grade(tier: u8) -> u8 {
+    let g = 1 + (tier + 1) / 2;
+    if g > 4 { 4 } else { g }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Item {
+    /// The base id.
     pub id: u8,
     pub slot: u8,
     pub kind: u8,
     pub tier: u8,
+    pub mods: Mods,
 }
 
-pub const fn weapon(class: u8, tier: u8) -> u8 {
-    WEAPON_BASE + (class & 3) * 8 + tier
+pub const fn weapon(class: u8, tier: u8) -> Gear {
+    (WEAPON_BASE + (class & 3) * 8 + tier) as Gear
 }
 
-pub const fn ability(class: u8, tier: u8) -> u8 {
-    ABILITY_BASE + (class & 3) * 8 + tier
+pub const fn ability(class: u8, tier: u8) -> Gear {
+    (ABILITY_BASE + (class & 3) * 8 + tier) as Gear
 }
 
 /// Priests wear robes, knights plate, archers and soldiers leather.
@@ -65,40 +294,59 @@ pub const fn armor_kind(class: u8) -> u8 {
     }
 }
 
-pub const fn armor(class: u8, tier: u8) -> u8 {
-    ARMOR_BASE + armor_kind(class) * 8 + tier
+pub const fn armor(class: u8, tier: u8) -> Gear {
+    (ARMOR_BASE + armor_kind(class) * 8 + tier) as Gear
 }
 
-pub const fn ring(stat: u8, tier: u8) -> u8 {
-    RING_BASE + (stat & 7) * 4 + (tier & 3)
+pub const fn ring(stat: u8, tier: u8) -> Gear {
+    (RING_BASE + (stat & 7) * 4 + (tier & 3)) as Gear
 }
 
-pub fn item(id: u8) -> Option<Item> {
+/// What is in a slot, if it is anything. Takes a plain base id or a whole `Gear`.
+pub fn item(g: impl Into<Gear>) -> Option<Item> {
+    let g: Gear = g.into();
+    let id = base(g);
     let (slot, base, per) = match id {
         WEAPON_BASE..ABILITY_BASE => (WEAPON, WEAPON_BASE, 8),
         ABILITY_BASE..ARMOR_BASE => (ABILITY, ABILITY_BASE, 8),
         ARMOR_BASE..RING_BASE => (ARMOR, ARMOR_BASE, 8),
         RING_BASE..KEY_BASE => (RING, RING_BASE, 4),
-        KEY_BASE..END => return Some(Item { id, slot: KEY, kind: id - KEY_BASE, tier: 0 }),
+        KEY_BASE..KEY_END => return Some(Item { id, slot: KEY, kind: id - KEY_BASE, tier: 0, mods: Mods::default() }),
+        HEALTH_POTION..POTION_END => return Some(Item { id, slot: POTION, kind: id - HEALTH_POTION, tier: 0, mods: Mods::default() }),
         _ => return None,
     };
     let (kind, tier) = ((id - base) / per, (id - base) % per);
-    (slot == RING || tier <= MAX_TIER).then_some(Item { id, slot, kind, tier })
+    (slot == RING || tier <= MAX_TIER).then_some(Item { id, slot, kind, tier, mods: Mods::unpack(g) })
 }
 
 impl Item {
+    /// The whole slot value: base and mods.
+    pub fn gear(&self) -> Gear {
+        self.id as Gear | self.mods.pack()
+    }
+
     pub fn name(&self) -> String {
-        match self.slot {
+        let plain = match self.slot {
             WEAPON => format!("{} {}", TIER_WORDS[self.tier as usize], WEAPON_KINDS[self.kind as usize]),
             ABILITY => format!("{} {}", TIER_WORDS[self.tier as usize], ABILITY_KINDS[self.kind as usize]),
             ARMOR => format!("{} {}", TIER_WORDS[self.tier as usize], ARMOR_KINDS[self.kind as usize]),
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize], STAT_NAMES[self.kind as usize]),
+            POTION => ["Health Potion", "Mana Potion"][self.kind as usize & 1].to_string(),
             // Which dungeon a key opens is content: whoever shows it adds that name.
             _ => "Key".to_string(),
+        };
+        // A unique enchantment names the item, as a legendary's title.
+        match self.mods.iter().find(|e| e.def().unique) {
+            Some(u) => format!("{} {plain}", u.def().name),
+            None => plain,
         }
     }
 
-    /// What it adds to each stat while worn.
+    pub fn rarity_color(&self) -> u32 {
+        RARITY_COLORS[self.mods.rarity as usize & 3]
+    }
+
+    /// What it adds to each stat while worn, enchantments included.
     pub fn bonus(&self) -> [i16; STAT_COUNT] {
         let t = self.tier as i16;
         let mut b = [0i16; STAT_COUNT];
@@ -119,23 +367,44 @@ impl Item {
             (RING, k) => b[k as usize] = if k as usize <= MP { 20 << t } else { 2 * (t + 1) },
             _ => {}
         }
+        for e in self.mods.iter() {
+            if let Effect::Stat(s) = e.def().effect {
+                b[s] += e.value() as i16;
+            }
+        }
         b
     }
 
-    /// What it does, for a tooltip.
+    /// What its base does, for a tooltip's first line.
     pub fn describe(&self) -> String {
         match self.slot {
             WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),
-            _ => self.bonus().iter().enumerate().filter(|(_, &v)| v != 0).map(|(i, v)| format!("+{} {}", v, STAT_NAMES[i])).collect::<Vec<_>>().join("  "),
+            POTION if self.kind == 0 => format!("Restores {}% health. Goes in a quick slot (F)", crate::class::POTION_HEAL_PCT),
+            POTION => format!("Restores {}% mana. Goes in a quick slot (V)", crate::class::POTION_MANA_PCT),
+            _ => {
+                // The base's own bonuses only: enchantments get their own lines.
+                let plain = Item { mods: Mods::default(), ..*self };
+                plain.bonus().iter().enumerate().filter(|(_, &v)| v != 0).map(|(i, v)| format!("+{} {}", v, STAT_NAMES[i])).collect::<Vec<_>>().join("  ")
+            }
         }
+    }
+
+    /// Its rarity and each enchantment, one line each, for a tooltip.
+    pub fn enchant_lines(&self) -> Vec<String> {
+        if self.slot > RING {
+            return Vec::new();
+        }
+        let mut lines = vec![format!("{} ({} enchant slot{})", RARITY_NAMES[self.mods.rarity as usize & 3], self.mods.rarity, if self.mods.rarity == 1 { "" } else { "s" })];
+        lines.extend(self.mods.iter().map(|e| e.describe()));
+        lines
     }
 
     /// May this class wear it in this worn slot?
     pub fn fits(&self, class: u8, slot: u8) -> bool {
         self.slot == slot
-            && self.slot != KEY
+            && self.slot <= RING
             && match self.slot {
                 WEAPON | ABILITY => self.kind == class & 3,
                 ARMOR => self.kind == armor_kind(class),
@@ -145,21 +414,146 @@ impl Item {
 }
 
 /// What a new character wears.
-pub fn starter(class: u8) -> [u8; EQUIP_SLOTS] {
+pub fn starter(class: u8) -> [Gear; EQUIP_SLOTS] {
     [weapon(class, 0), ability(class, 0), armor(class, 0), 0]
 }
 
+/// Roll rarity and enchantments for an item of `slot` and `tier`. Cumulative odds, as in
+/// RotMG: a Common item rolls on to Uncommon 40% of the time, then Rare 35%, then Legendary
+/// 25% (bosses: 70%, 50%, 35%).
+pub fn roll_mods(slot: u8, tier: u8, boss: bool, r: u64) -> Mods {
+    let mut m = Mods::default();
+    if slot > RING {
+        return m;
+    }
+    let odds: [u32; 3] = if boss { [70, 50, 35] } else { [40, 35, 25] };
+    let mut rr = r;
+    for o in odds {
+        rr = mix(rr);
+        if below(rr, 100) >= o {
+            break;
+        }
+        m.rarity += 1;
+    }
+    for i in 0..m.rarity as usize {
+        rr = mix(rr ^ i as u64);
+        if let Some(e) = new_enchant(slot, tier, &m, m.rarity == 3, rr) {
+            m.ench[i] = e;
+        }
+    }
+    m
+}
+
+/// A fresh enchantment this item may take: one it does not have yet, of its slot; a unique
+/// only on a Legendary and only if it has none.
+fn new_enchant(slot: u8, tier: u8, m: &Mods, legendary: bool, r: u64) -> Option<Ench> {
+    let has_unique = m.iter().any(|e| e.def().unique);
+    let pool: Vec<u8> = (1..ENCHANTS.len() as u8)
+        .filter(|&k| {
+            let d = &ENCHANTS[k as usize];
+            d.slots & (1 << slot) != 0 && !m.iter().any(|e| e.kind == k) && (!d.unique || legendary && !has_unique)
+        })
+        .collect();
+    if pool.is_empty() {
+        return None;
+    }
+    // Uniques are rare even on a Legendary: one draw in four may pick from them.
+    let uniques: Vec<u8> = pool.iter().copied().filter(|&k| ENCHANTS[k as usize].unique).collect();
+    let plain: Vec<u8> = pool.iter().copied().filter(|&k| !ENCHANTS[k as usize].unique).collect();
+    let from = if !uniques.is_empty() && (below(mix(r ^ 0x0E), 4) == 0 || plain.is_empty()) { &uniques } else { &plain };
+    let kind = from[below(r, from.len() as u32) as usize];
+    // Grades lean low: the lesser of two rolls up to the tier's cap.
+    let cap = max_grade(tier) as u32;
+    let grade = 1 + below(mix(r ^ 0x6A), cap).min(below(mix(r ^ 0x6B), cap)) as u8;
+    Some(Ench { kind, grade })
+}
+
+/// The Smith's upgrade: the weapon goes up a tier, keeps its enchantments, and grows. One
+/// enchantment below the new tier's cap gains a grade; one time in four (or always when
+/// there is nothing to grow) the item gains a rarity and a new enchantment.
+pub fn smith_upgrade(g: Gear, new_base: Gear, r: u64) -> Gear {
+    let Some(it) = item(with_base(g, new_base)) else { return g };
+    let mut m = it.mods;
+    let cap = max_grade(it.tier);
+    let growable: Vec<usize> = (0..MAX_ENCHANTS).filter(|&i| m.ench[i].kind != 0 && !m.ench[i].def().unique && m.ench[i].grade < cap).collect();
+    if m.rarity < 3 && (growable.is_empty() || below(mix(r ^ 0x5A), 4) == 0) {
+        m.rarity += 1;
+        if let (Some(free), Some(e)) = (m.ench.iter().position(|e| e.kind == 0), new_enchant(it.slot, it.tier, &m, m.rarity == 3, mix(r))) {
+            m.ench[free] = e;
+        }
+    } else if !growable.is_empty() {
+        m.ench[growable[below(r, growable.len() as u32) as usize]].grade += 1;
+    }
+    it.id as Gear | m.pack()
+}
+
+/// The Smith's reroll: the same rarity, new enchantments.
+pub fn reroll(g: Gear, r: u64) -> Gear {
+    let Some(it) = item(g) else { return g };
+    let mut m = Mods { rarity: it.mods.rarity, ..Mods::default() };
+    for i in 0..m.rarity as usize {
+        if let Some(e) = new_enchant(it.slot, it.tier, &m, m.rarity == 3, mix(r ^ (i as u64 + 1) * 0x9E37)) {
+            m.ench[i] = e;
+        }
+    }
+    it.id as Gear | m.pack()
+}
+
+/// The Smith's price in gold: to upgrade a weapon from `tier`, or to reroll one of `tier`.
+pub fn forge_cost(tier: u8, reroll: bool) -> i64 {
+    if reroll { 80 * (tier as i64 + 1) } else { 150 * (tier as i64 + 1) * (tier as i64 + 1) }
+}
+
 /// What a monster of this tier drops when it drops anything: a random slot, for a random
-/// class, at the tier's level of gear or one below. Bosses drop one tier better.
-pub fn drop_for(tier: u8, boss: bool, r: u64) -> u8 {
+/// class, at the tier's level of gear or one below, with rolled rarity and enchantments.
+/// Bosses drop one tier better and roll rarer. Some drops are potions.
+pub fn drop_for(tier: u8, boss: bool, r: u64) -> Gear {
     let t = ((tier.max(1) - 1) + boss as u8 + (r >> 20 & 1) as u8).min(MAX_TIER);
     let class = crate::class::PLAYABLE[(r >> 8) as usize % crate::class::PLAYABLE.len()];
-    match r % 10 {
+    let base = match r % 14 {
         0..=3 => weapon(class, t),
         4..=5 => ability(class, t.min(5)),
-        6..=8 => ARMOR_BASE + ((r >> 12) % 3) as u8 * 8 + t,
-        _ => ring((r >> 14 & 7) as u8, (t / 2).min(3)),
+        6..=8 => (ARMOR_BASE + ((r >> 12) % 3) as u8 * 8 + t) as Gear,
+        9 => ring((r >> 14 & 7) as u8, (t / 2).min(3)),
+        10..=11 => return HEALTH_POTION as Gear,
+        _ => return MANA_POTION as Gear,
+    };
+    let it = item(base).expect("dropped items exist");
+    base | roll_mods(it.slot, it.tier, boss, mix(r ^ 0x00D5)).pack()
+}
+
+/// Everything a weapon does when fired, from its class and its enchantments. The server
+/// fires with this and the client predicts with it, so both agree.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FireSpec {
+    pub shots: u8,
+    pub spread: crate::fx::Angle,
+    pub rate_pct: u32,
+    /// Shot life, in percent of the shot type's own.
+    pub life_pct: u32,
+    pub pierce: bool,
+}
+
+pub fn fire_spec(class_id: u8, worn_weapon: Gear) -> FireSpec {
+    let w = &crate::class::class(class_id).weapon;
+    let m = item(worn_weapon).map_or(Mods::default(), |i| i.mods);
+    let twin = m.has(Effect::Twin);
+    FireSpec {
+        shots: w.shots + twin as u8,
+        spread: if twin && w.spread == 0 { (8 * 65536 / 360) as crate::fx::Angle } else { w.spread },
+        rate_pct: w.rate_pct * (100 + m.sum(Effect::FireRate) as u32) / 100,
+        life_pct: 100 + m.sum(Effect::Range) as u32,
+        pierce: m.has(Effect::Pierce),
     }
+}
+
+/// An ability's mana cost and cooldown after the worn ability item's enchantments.
+pub fn ability_cost(class_id: u8, worn_ability: Gear) -> (u16, u16) {
+    let a = &crate::class::class(class_id).ability;
+    let m = item(worn_ability).map_or(Mods::default(), |i| i.mods);
+    let cost = a.cost as u32 * (100 - m.sum(Effect::Thrift).min(60) as u32) / 100;
+    let cd = a.cooldown as u32 * (100 - m.sum(Effect::Haste).min(60) as u32) / 100;
+    (cost as u16, cd.max(1) as u16)
 }
 
 #[cfg(test)]
@@ -183,11 +577,92 @@ mod tests {
         // Saved characters hold these numbers. They are never renumbered: new items take new ids.
         assert_eq!((weapon(0, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (1, 33, 65, 89, 121));
         assert_eq!((weapon(3, 6), ability(3, 5), armor(3, 6), ring(7, 3), key(4)), (31, 62, 87, 120, 125));
-        assert_eq!(item(0), None);
-        assert_eq!(item(200), None);
+        assert_eq!((HEALTH_POTION, MANA_POTION), (140, 141));
+        assert_eq!(item(0u8), None);
+        assert_eq!(item(200u8), None);
         assert_eq!(item(ring(ATT as u8, 2)).unwrap().bonus()[ATT], 6);
+        let pot = item(HEALTH_POTION).unwrap();
+        assert!(pot.slot == POTION && !pot.fits(1, WEAPON));
         for r in 0..2000u64 {
             assert!(item(drop_for((r % 5) as u8 + 1, r % 7 == 0, crate::rng::mix(r))).is_some());
         }
+    }
+
+    #[test]
+    fn mods_pack_and_unpack() {
+        let m = Mods { rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }] };
+        let g = weapon(1, 6) | m.pack();
+        assert_eq!(base(g), weapon(1, 6) as u8);
+        assert_eq!(item(g).unwrap().mods, m);
+        assert_eq!(item(g).unwrap().gear(), g);
+        assert!(g < 1 << 31);
+        // An old save's plain byte is a Common item with nothing on it.
+        assert_eq!(item(weapon(1, 2)).unwrap().mods, Mods::default());
+    }
+
+    #[test]
+    fn rolls_respect_slots_rarity_and_caps() {
+        let mut seen_rarity = [0; 4];
+        let mut seen_unique = false;
+        for r in 0..20_000u64 {
+            let g = drop_for((r % 5) as u8 + 1, r % 5 == 0, crate::rng::mix(r));
+            let it = item(g).unwrap();
+            if it.slot > RING {
+                continue;
+            }
+            seen_rarity[it.mods.rarity as usize] += 1;
+            assert_eq!(it.mods.iter().count(), it.mods.rarity as usize, "every slot rolls an enchantment");
+            let mut kinds: Vec<u8> = it.mods.iter().map(|e| e.kind).collect();
+            kinds.dedup();
+            assert_eq!(kinds.len(), it.mods.rarity as usize);
+            assert!(it.mods.iter().filter(|e| e.def().unique).count() <= 1);
+            for e in it.mods.iter() {
+                assert!(e.def().slots & (1 << it.slot) != 0);
+                assert!(e.grade >= 1 && e.grade <= max_grade(it.tier));
+                assert!(!e.def().unique || it.mods.rarity == 3);
+                seen_unique |= e.def().unique;
+            }
+        }
+        assert!(seen_rarity.iter().all(|&n| n > 0), "{seen_rarity:?}");
+        assert!(seen_rarity[0] > seen_rarity[1] && seen_rarity[1] > seen_rarity[3]);
+        assert!(seen_unique);
+    }
+
+    #[test]
+    fn the_smith_keeps_and_grows_enchantments() {
+        let m = Mods { rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default()] };
+        let mut g = weapon(1, 2) | m.pack();
+        for t in 3..=MAX_TIER {
+            let before = item(g).unwrap().mods;
+            g = smith_upgrade(g, weapon(1, t), crate::rng::mix(t as u64));
+            let after = item(g).unwrap();
+            assert_eq!(after.tier, t);
+            assert!(after.mods.rarity >= before.rarity);
+            assert!(after.mods.iter().map(|e| e.grade as u32).sum::<u32>() > before.iter_grades());
+            assert!(after.mods.iter().any(|e| e.kind == 1), "keeps what it had");
+        }
+        let rr = reroll(g, 99);
+        assert_eq!(item(rr).unwrap().mods.rarity, item(g).unwrap().mods.rarity);
+        assert_eq!(base(rr), base(g));
+    }
+
+    impl Mods {
+        fn iter_grades(&self) -> u32 {
+            self.iter().map(|e| e.grade as u32).sum()
+        }
+    }
+
+    #[test]
+    fn enchantments_change_how_a_weapon_fires() {
+        let plain = fire_spec(1, weapon(1, 3));
+        let m = Mods { rarity: 3, ench: [Ench { kind: 2, grade: 4 }, Ench { kind: 3, grade: 2 }, Ench { kind: 10, grade: 1 }] };
+        let fancy = fire_spec(1, weapon(1, 3) | m.pack());
+        assert_eq!(fancy.shots, plain.shots + 1);
+        assert!(fancy.spread > 0);
+        assert_eq!(fancy.rate_pct, plain.rate_pct * 120 / 100);
+        assert_eq!(fancy.life_pct, 120);
+        let thrift = Mods { rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default()] };
+        let (cost, _) = ability_cost(1, ability(1, 0) | thrift.pack());
+        assert_eq!(cost, crate::class::class(1).ability.cost * 80 / 100);
     }
 }
