@@ -47,6 +47,9 @@ ZIPS = {
     "fx_ssi1": "SmallScaleInt 2D Projectiles Character Pack 1.zip",
     "fx_hd1": "Projectiles - 2D HD Character pack 1.zip",
     "fx_ssi2": "Projectiles Character Pack 2.zip",
+    "hs_knights": "herosmith-unlimited-knights-sprites.zip",
+    "hs_survivors": "herosmith-unlimited-survivors-sprites.zip",
+    "hs_zombies": "herosmith-unlimited-zombies-sprites.zip",
 }
 
 # The game's clip names, and the role each plays (see ROLES in crates/shared/src/content.rs).
@@ -65,6 +68,23 @@ TOPDOWN = {"Idle": ["Idle"], "Walk": ["Walk"], "Run": ["Run"], "Attack": ["Attac
            "AttackRun": ["Run Attack"], "Cast": ["Attack 2"], "Hurt": ["TakeDamage 1", "TakeDamage"], "Die": ["Die 1", "Die"]}
 SIMPLE = {"Idle": ["Idle"], "Walk": ["Walk", "Run"], "Run": ["Run"], "Attack": ["Attack1"], "Cast": ["Attack2"],
           "Hurt": ["TakeDamage"], "Die": ["Die"]}
+# Herosmith "Unlimited" packs (knights, survivors, zombies): <name>/<name>_iso_<Clip>.png.
+HS_SWORD = {"Idle": ["Sword_Idle", "Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Sword_Regular_A"],
+            "Cast": ["Sword_Heavy_A"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+HS_TWOHAND = {"Idle": ["TwoHanded_Idle_Loop"], "Walk": ["TwoHanded_Walk_Loop"], "Run": ["TwoHanded_Run_Loop"], "Attack": ["TwoHanded_Swing"],
+              "Cast": ["TwoHanded_Overhead"], "Hurt": ["TwoHanded_Hit", "Hit_Chest"], "Die": ["Death01"]}
+HS_RIFLE = {"Idle": ["Rifle_Idle_Loop"], "Walk": ["Rifle_Walk_Loop"], "Run": ["Rifle_Run_Loop"], "Attack": ["Rifle_Shoot"],
+            "Cast": ["Rifle_Reload"], "Hurt": ["Rifle_Hit"], "Die": ["Rifle_Death"]}
+HS_PISTOL = {"Idle": ["Pistol_Idle_Loop"], "Walk": ["Pistol_Walk_Loop"], "Run": ["Pistol_Run_Loop"], "Attack": ["Pistol_Shoot"],
+             "Cast": ["Pistol_Reload"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+# Shamblers walk and slam; runners sprint and lunge.
+HS_SHAMBLER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Walk_Fwd_Loop"], "Run": ["Zombie_Walk_Fwd_Loop"], "Attack": ["Zombie_Scratch"],
+               "Cast": ["Zombie_Slam", "Zombie_Bite"], "Hurt": ["Hit_Chest"], "Die": ["Death02", "Death01"]}
+HS_RUNNER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Run_Fwd_Loop"], "Run": ["Zombie_Run_Fwd_Loop"], "Attack": ["Zombie_Scratch"],
+             "Cast": ["Zombie_Lunge"], "Hurt": ["Hit_Chest"], "Die": ["Death01", "Death02"]}
+HS_K = "Herosmith Knights sprites/"
+HS_S = "Herosmith Survivors sprites/"
+HS_Z = "Herosmith Zombies sprites/"
 HERO = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Fwd_Loop"], "Run": ["Jog_Fwd_Loop"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
 
 # Every skin: where its art is, and how tall it stands, in tiles, facing the viewer at rest.
@@ -115,6 +135,23 @@ CHARS = [
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),
+    # New player classes (Herosmith Unlimited): fantasy and modern.
+    dict(id="class-paladin", zip="hs_knights", kind="hero", src=HS_K + "paladin/paladin_iso_", clips=HS_SWORD, tall=1.6),
+    dict(id="class-deathknight", zip="hs_knights", kind="hero", src=HS_K + "death-knight/death-knight_iso_", clips=HS_TWOHAND, tall=1.65),
+    dict(id="class-arbalest", zip="hs_knights", kind="hero", src=HS_K + "arbalester/arbalester_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="class-gunslinger", zip="hs_survivors", kind="hero", src=HS_S + "sheriff/sheriff_iso_", clips=HS_PISTOL, tall=1.6),
+    dict(id="class-riot", zip="hs_survivors", kind="hero", src=HS_S + "riot-cop/riot-cop_iso_", clips=HS_SWORD, tall=1.6),
+    # The undead, for the modern-ruin rings (Herosmith Zombies).
+    dict(id="zombie-shambler", zip="hs_zombies", kind="hero", src=HS_Z + "neighbour/neighbour_iso_", clips=HS_SHAMBLER, tall=1.55),
+    dict(id="zombie-nurse", zip="hs_zombies", kind="hero", src=HS_Z + "nurse/nurse_iso_", clips=HS_RUNNER, tall=1.55),
+    dict(id="zombie-officer", zip="hs_zombies", kind="hero", src=HS_Z + "patrol-officer/patrol-officer_iso_", clips=HS_RUNNER, tall=1.6),
+    dict(id="zombie-jogger", zip="hs_zombies", kind="hero", src=HS_Z + "jogger/jogger_iso_", clips=HS_RUNNER, tall=1.55),
+    dict(id="zombie-hazmat", zip="hs_zombies", kind="hero", src=HS_Z + "hazmat-worker/hazmat-worker_iso_", clips=HS_SHAMBLER, tall=1.6),
+    dict(id="zombie-bloater", zip="hs_zombies", kind="hero", src=HS_Z + "bloater/bloater_iso_", clips=HS_SHAMBLER, tall=1.8),
+    dict(id="zombie-clown", zip="hs_zombies", kind="hero", src=HS_Z + "clown/clown_iso_", clips=HS_SHAMBLER, tall=1.55),
+    dict(id="zombie-butcher", zip="hs_zombies", kind="hero", src=HS_Z + "butcher/butcher_iso_", clips=HS_SHAMBLER, tall=1.8),
+    dict(id="zombie-brute", zip="hs_zombies", kind="hero", src=HS_Z + "prison-brute/prison-brute_iso_", clips=HS_SHAMBLER, tall=2.0),
+    dict(id="zombie-hulk", zip="hs_zombies", kind="hero", src=HS_Z + "construction-hulk/construction-hulk_iso_", clips=HS_SHAMBLER, tall=2.1),
 ]
 
 # Projectiles: (output name, zip, folder of frames). Art points right.
