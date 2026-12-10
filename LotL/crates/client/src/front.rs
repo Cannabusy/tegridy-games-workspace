@@ -222,6 +222,15 @@ impl Front {
         }
     }
 
+    /// From the game to the character screen of the world named `name` (to join a friend).
+    /// False if there is no such world in the list.
+    pub fn switch_world(&mut self, name: &str, now: f64) -> bool {
+        let Some(i) = self.worlds().iter().position(|w| w.name == name) else { return false };
+        self.world = i;
+        self.back_to_characters(now);
+        true
+    }
+
     pub fn logout(&mut self) {
         self.link = None;
         self.linked_world = None;

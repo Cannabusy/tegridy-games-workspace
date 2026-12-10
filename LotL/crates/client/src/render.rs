@@ -472,3 +472,55 @@ fn health_bar(c: &mut Canvas, cx: i32, y: i32, w: i32, hp31: u8, color: u32) {
     c.fill(cx - w / 2 - 1, y - 1, w + 2, 6, 0x05080C);
     c.fill(cx - w / 2, y, w * hp31 as i32 / 31, 4, color);
 }
+
+/// Seconds a chat bubble stays over a speaker's head.
+const BUBBLE_SECS: f64 = 6.0;
+
+/// Chat bubbles: what each player nearby said last, small and see-through over their head.
+pub fn bubbles(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64, filter: bool) {
+    use lw_protocol::chat::KIND_WORLD;
+    let past = g.past_tick(now);
+    let font = &art.tag;
+    let mut done: Vec<u16> = Vec::new();
+    for l in g.chat.iter().rev().take_while(|l| now - l.at < BUBBLE_SECS) {
+        if l.kind != KIND_WORLD || done.contains(&l.id) {
+            continue;
+        }
+        done.push(l.id);
+        let (x, y) = if l.id == g.id {
+            g.me_at(alpha)
+        } else if let Some(e) = g.ents.get(&l.id) {
+            e.at(past)
+        } else {
+            continue;
+        };
+        if !v.sees(x, y) {
+            continue;
+        }
+        let (sx, sy) = v.at(x, y);
+        let text = if filter { crate::chat::mask(&l.text) } else { l.text.clone() };
+        let mut rows = crate::chat::wrap(font, "", &text, 150);
+        if rows.len() > 3 {
+            rows.truncate(3);
+            rows[2].push_str("...");
+        }
+        let w = rows.iter().map(|r| font.width(r)).max().unwrap_or(0) + 10;
+        let h = rows.len() as i32 * font.line + 6;
+        let (bx, by) = (sx as i32 - w / 2, (sy - 1.45 * v.tile) as i32 - h);
+        // Fades in its last half second.
+        let fade = ((BUBBLE_SECS - (now - l.at)) / 0.5).clamp(0.0, 1.0);
+        let a = (170.0 * fade) as u32;
+        c.shade(bx + 1, by, w - 2, h, 0xF4F1E8, a);
+        c.shade(bx, by + 1, 1, h - 2, 0xF4F1E8, a);
+        c.shade(bx + w - 1, by + 1, 1, h - 2, 0xF4F1E8, a);
+        // The tail, pointing down at the speaker.
+        for k in 0..4 {
+            c.shade(sx as i32 - 3 + k, by + h + k, 7 - 2 * k, 1, 0xF4F1E8, a);
+        }
+        if fade > 0.3 {
+            for (i, r) in rows.iter().enumerate() {
+                c.text(font, bx + 5, by + 3 + i as i32 * font.line, r, 0x14181F);
+            }
+        }
+    }
+}

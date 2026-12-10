@@ -18,6 +18,7 @@ mod game;
 mod net;
 mod persist;
 mod petframe;
+mod social;
 mod users;
 mod worlds;
 
@@ -127,6 +128,6 @@ fn main() {
         }
     };
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
-    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), data, worlds: world_list, here };
+    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), accounts_dir: users_path.parent().map_or_else(|| PathBuf::from("."), |p| p.to_path_buf()), data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
 }

@@ -235,6 +235,8 @@ pub struct Game {
     pub vfx: Vec<crate::vfx::Vfx>,
     /// Chat heard on this world, oldest first (see `chat.rs`).
     pub chat: Vec<crate::chat::Line>,
+    /// The friends list, as the server last sent it.
+    pub friends: Vec<lw_protocol::chat::Friend>,
     pub equip: [Gear; EQUIP_SLOTS],
     pub pack: [Gear; PACK_SLOTS],
     /// Potions in the two quick slots: health, mana.
@@ -316,7 +318,8 @@ impl Game {
             corpses: Vec::new(),
             floats: Vec::new(),
             vfx: Vec::new(),
-            chat: vec![crate::chat::Line { name: String::new(), class: 0, text: "Press Enter to chat.".into(), at: 0.0, system: true }],
+            chat: vec![crate::chat::Line::notice("Press Enter to chat.", 0.0)],
+            friends: Vec::new(),
             equip: [0; EQUIP_SLOTS],
             pack: [0; PACK_SLOTS],
             quick: [0; 2],
@@ -479,13 +482,16 @@ impl Game {
                 self.routes.extend(self.portals.iter().map(|p| (p.slot, (p.seed, p.dungeon))));
             }
             Some(&lw_protocol::chat::S_CHAT) => {
-                if let Some((class, name, text)) = lw_protocol::chat::decode_line(b) {
-                    // A line from nobody is the world's own news.
-                    let system = name.is_empty();
-                    self.chat.push(crate::chat::Line { name, class, text, at: arrival, system });
+                if let Some(l) = lw_protocol::chat::decode_line(b) {
+                    self.chat.push(crate::chat::Line { name: l.name, class: l.class, text: l.text, at: arrival, kind: l.kind, id: l.id });
                     if self.chat.len() > crate::chat::KEEP {
                         self.chat.remove(0);
                     }
+                }
+            }
+            Some(&lw_protocol::chat::S_FRIENDS) => {
+                if let Some(list) = lw_protocol::chat::decode_friends(b) {
+                    self.friends = list;
                 }
             }
             Some(&S_PETBOOK) | Some(&S_PETS) => {

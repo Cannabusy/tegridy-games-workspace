@@ -11,6 +11,7 @@ use crate::skin;
 use crate::ui::{inside, MUTE, RESIN};
 use lw_draw::gfx::{Canvas, Font};
 use lw_draw::platform::{Events, KEY_BACK, KEY_ENTER, KEY_ESC};
+use lw_protocol::chat::{KIND_FROM, KIND_NOTICE, KIND_TO, NOBODY};
 
 /// Lines kept.
 pub const KEEP: usize = 100;
@@ -25,9 +26,25 @@ pub struct Line {
     pub class: u8,
     pub text: String,
     pub at: f64,
-    /// From the game, not a player: tips and notices.
-    pub system: bool,
+    /// Said aloud, whispered to you, whispered by you, or a notice (`lw_protocol::chat::KIND_*`).
+    pub kind: u8,
+    /// The speaker's entity on this world (`NOBODY` if not here): their chat bubble.
+    pub id: u16,
 }
+
+impl Line {
+    pub fn notice(text: &str, at: f64) -> Line {
+        Line { name: String::new(), class: 0, text: text.into(), at, kind: KIND_NOTICE, id: NOBODY }
+    }
+
+    /// From the game, not a player: tips and notices.
+    pub fn system(&self) -> bool {
+        self.kind == KIND_NOTICE
+    }
+}
+
+/// Whispers are pink, like a private word should be.
+const WHISPER: u32 = 0xF08CE0;
 
 #[derive(Default)]
 pub struct Chat {
@@ -79,6 +96,13 @@ impl Chat {
         send
     }
 
+    /// Open the line with `text` already in it (a whisper to someone, a command to finish).
+    pub fn start(&mut self, text: &str) {
+        self.typing = true;
+        self.back = 0;
+        self.draft = text.to_string();
+    }
+
     /// The mouse wheel over the box scrolls it. True if it took the wheel.
     pub fn wheel(&mut self, ev: &Events, lines: usize) -> bool {
         let (x, y, w, h) = self.rect;
@@ -108,9 +132,13 @@ impl Chat {
             if alpha == 0 {
                 break;
             }
-            let text = if filter && !l.system { mask(&l.text) } else { l.text.clone() };
-            let (head, head_col) = if l.system { (String::new(), RESIN) } else { (format!("{}: ", l.name), CLASS_COLOR[l.class as usize & 7]) };
-            let body_col = if l.system { RESIN } else { 0xF2F6FA };
+            let text = if filter && !l.system() { mask(&l.text) } else { l.text.clone() };
+            let (head, head_col, body_col) = match l.kind {
+                KIND_NOTICE => (String::new(), RESIN, RESIN),
+                KIND_FROM => (format!("From {}: ", l.name), WHISPER, WHISPER),
+                KIND_TO => (format!("To {}: ", l.name), WHISPER, WHISPER),
+                _ => (format!("{}: ", l.name), CLASS_COLOR[l.class as usize & 7], 0xF2F6FA),
+            };
             let mut wrapped = wrap(small, &head, &text, w - 16);
             // Colour the name part of the first row.
             let first = wrapped.remove(0);
@@ -155,7 +183,7 @@ impl Chat {
             let shown = tail(small, &self.draft, w - 30);
             c.text(small, x + 8, iy + 2, &format!("{shown}{caret}"), 0xF2F6FA);
             if self.draft.is_empty() {
-                c.text(small, x + 14, iy + 2, "Say something. Enter sends, Esc cancels.", MUTE);
+                c.text(small, x + 14, iy + 2, "Say something. /w name to whisper. Enter sends, Esc cancels.", MUTE);
             }
         }
         self.rect = (x, y - 4, w, h + 4 + 34 - 12);
@@ -180,7 +208,7 @@ fn tail(font: &Font, s: &str, w: i32) -> String {
 
 /// `head` then `text`, broken into rows at spaces to fit `w` pixels. The first row starts
 /// with `head`.
-fn wrap(font: &Font, head: &str, text: &str, w: i32) -> Vec<String> {
+pub fn wrap(font: &Font, head: &str, text: &str, w: i32) -> Vec<String> {
     let mut rows = vec![head.to_string()];
     for word in text.split(' ') {
         let cur = rows.last_mut().unwrap();

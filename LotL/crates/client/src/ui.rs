@@ -179,6 +179,10 @@ pub struct Hud {
     on_bag: bool,
     /// A short tip to show by the mouse this frame.
     tip: Option<&'static str>,
+    /// The right button was down last frame (a right-click is its press).
+    rmb_was: bool,
+    /// The menu open on a friend: their entry, and where it was opened.
+    friend_menu: Option<(lw_protocol::chat::Friend, i32, i32)>,
 }
 
 /// The side panel's pages, picked with the icon buttons under the health bars.
@@ -223,6 +227,12 @@ pub enum Act {
     Use(u8),
     /// Drink from a quick slot: 0 health, 1 mana.
     Drink(u8),
+    /// Open the chat line with this already typed (a whisper to a friend, `/add `).
+    Prompt(String),
+    /// Send this chat line (a command such as `/del name`).
+    Say(String),
+    /// Go to the character screen of this world (to join a friend there).
+    JoinWorld(String),
 }
 
 /// What is in a slot. A quick slot shows its potion while it holds any.
@@ -474,34 +484,93 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(small, x, ly, &clip_text(small, &hp, w), SOFT);
         }
         Tab::Social => {
+            use lw_protocol::chat::{FRIENDS_MAX, FRIEND_AWAY, FRIEND_HERE};
+            let right_click = ev.rmb && !st.rmb_was;
             let mut ly = top;
             c.text(body, x, ly, "Friends", FROST);
-            ly += 24;
-            for l in ["No friends yet.", "Friends and clans are on the way:", "you'll add players from here."] {
-                c.text(small, x, ly, l, MUTE);
+            let count = format!("{}/{}", g.friends.len(), FRIENDS_MAX);
+            c.text(small, x + body.width("Friends") + 8, ly + 4, &count, MUTE);
+            if button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Add", st.friend_menu.is_none()) {
+                acts.push(Act::Prompt("/add ".into()));
+            }
+            ly += 30;
+            // Online first (here, then elsewhere), then offline, each by name.
+            let mut list: Vec<&lw_protocol::chat::Friend> = g.friends.iter().collect();
+            list.sort_by_key(|f| (match f.state { FRIEND_HERE => 0, FRIEND_AWAY => 1, _ => 2 }, f.name.to_ascii_lowercase()));
+            let rows = ((h - 60 - ly - 40) / 22).max(1) as usize;
+            if list.is_empty() {
+                for l in ["No friends yet. Press Add and type", "a player's name, or type /add name", "in chat."] {
+                    c.text(small, x, ly, l, MUTE);
+                    ly += 18;
+                }
+            }
+            for f in list.iter().take(rows) {
+                let over = st.friend_menu.is_none() && inside(ev, x - 4, ly - 2, w + 8, 22);
+                if over {
+                    c.shade(x - 4, ly - 2, w + 8, 22, 0x2C4458, 200);
+                }
+                let (dot, place, place_col) = match f.state {
+                    FRIEND_HERE => (0x58D36E, "Here".to_string(), HAZE),
+                    FRIEND_AWAY => (0xFFB648, f.world.clone(), RESIN),
+                    _ => (0x4A5866, "Offline".to_string(), MUTE),
+                };
+                c.disc((x + 5) as f32, (ly + 9) as f32, 4.0, dot, 256);
+                let name_w = w - 20 - small.width(&place) - 6;
+                c.text(small, x + 16, ly + 1, &clip_text(small, &f.name, name_w), if f.state == lw_protocol::chat::FRIEND_OFF { MUTE } else { FROST });
+                c.text(small, x + w - small.width(&place), ly + 1, &place, place_col);
+                if over && ev.click {
+                    acts.push(Act::Prompt(format!("/w {} ", f.name)));
+                }
+                if over && right_click {
+                    st.friend_menu = Some(((*f).clone(), ev.mouse.0, ev.mouse.1));
+                }
+                ly += 22;
+            }
+            if list.len() > rows {
+                c.text(small, x, ly, &format!("and {} more", list.len() - rows), MUTE);
                 ly += 18;
             }
-            ly += 10;
-            c.text(body, x, ly, "Talking lately", FROST);
-            ly += 24;
-            let mut seen: Vec<&str> = Vec::new();
-            for line in g.chat.iter().rev().filter(|l| !l.system) {
-                if !seen.contains(&line.name.as_str()) {
-                    seen.push(&line.name);
-                }
-                if seen.len() >= 8 {
-                    break;
+            if !list.is_empty() {
+                ly += 6;
+                for l in ["Click a friend to message them.", "Right-click for more."] {
+                    c.text(small, x, ly, l, MUTE);
+                    ly += 18;
                 }
             }
-            if seen.is_empty() {
-                c.text(small, x, ly, "Nobody yet. Press Enter to talk.", MUTE);
+            // The menu on a friend: message, join their world, remove.
+            if let Some((f, mx, my)) = st.friend_menu.clone() {
+                let mut items: Vec<(String, Act)> = vec![(format!("Message {}", f.name), Act::Prompt(format!("/w {} ", f.name)))];
+                if f.state == FRIEND_AWAY {
+                    items.push((format!("Join {}", f.world), Act::JoinWorld(f.world.clone())));
+                }
+                items.push((format!("Remove {}", f.name), Act::Say(format!("/del {}", f.name))));
+                let mw = items.iter().map(|(t, _)| small.width(t)).max().unwrap_or(0) + 20;
+                let mh = items.len() as i32 * 22 + 6;
+                let mx = mx.min(c.w as i32 - mw - 4);
+                skin::get().frame(c, Frame::Button, mx, my, mw, mh);
+                let mut picked = None;
+                for (i, (label, _)) in items.iter().enumerate() {
+                    let iy = my + 3 + i as i32 * 22;
+                    let over = inside(ev, mx, iy, mw, 22);
+                    if over {
+                        c.shade(mx + 3, iy, mw - 6, 22, 0x2C4458, 230);
+                    }
+                    c.text(small, mx + 10, iy + 3, label, if over { FROST } else { SOFT });
+                    if over && ev.click {
+                        picked = Some(i);
+                    }
+                }
+                if let Some(i) = picked {
+                    acts.push(items.swap_remove(i).1);
+                    st.friend_menu = None;
+                } else if (ev.click || right_click) && !inside(ev, mx, my, mw, mh) {
+                    st.friend_menu = None;
+                }
             }
-            for name in seen {
-                c.text(small, x, ly, name, SOFT);
-                ly += 18;
-            }
+            let _ = ly;
         }
     }
+    st.rmb_was = ev.rmb;
     let hover = slots.iter().copied().find(|&at| {
         let (sx, sy) = slot_at(at);
         inside(ev, sx, sy, S, S)
@@ -750,11 +819,13 @@ pub struct Settings {
     pub cursor: u32,
     /// Mask rude words in chat.
     pub chat_filter: bool,
+    /// What players say shows in a bubble over their heads.
+    pub chat_bubbles: bool,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true }
     }
 }
 
@@ -775,6 +846,7 @@ impl Settings {
                 "zoom" => s.zoom = num.unwrap_or(s.zoom).clamp(16, 36),
                 "cursor" => s.cursor = num.unwrap_or(s.cursor).min(32),
                 "chat_filter" => s.chat_filter = v == "1" || v == "true",
+                "chat_bubbles" => s.chat_bubbles = v == "1" || v == "true",
                 _ => {}
             }
         }
@@ -783,8 +855,8 @@ impl Settings {
 
     pub fn save(&self, path: &std::path::Path) {
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8
         );
         let _ = std::fs::write(path, text);
     }
@@ -857,7 +929,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             }
         }
         Page::Settings => {
-            let (w, ph) = (440, 600);
+            let (w, ph) = (440, 650);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("SETTINGS") / 2, y + 12, "SETTINGS", ACCENT);
@@ -904,6 +976,11 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             let d = stepper(c, "Chat profanity filter", if s.chat_filter { "On" } else { "Off" }.into(), row);
             if d != 0 {
                 s.chat_filter = d > 0;
+            }
+            row += 50;
+            let d = stepper(c, "Chat bubbles", if s.chat_bubbles { "On" } else { "Off" }.into(), row);
+            if d != 0 {
+                s.chat_bubbles = d > 0;
             }
             c.text(small, x + 24, y + ph - 80, "Saved as you change them, in settings.cfg next to the game.", MUTE);
             if button(c, body, ev, cx - 90, y + ph - 56, 180, 40, "Back", true) {

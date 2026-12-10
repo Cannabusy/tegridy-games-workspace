@@ -189,7 +189,8 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
 /// Keyboard and mouse into one tick's controls. Movement and aim are relative to the screen,
 /// so they are turned by the camera's angle to get world directions.
 #[allow(clippy::too_many_arguments)]
-fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool, potion: bool, mana: bool, at_portal: bool) -> Controls {
+/// `rmb_ok`: the right button is the ability (not when it is over the side panel).
+fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool, potion: bool, mana: bool, at_portal: bool, rmb_ok: bool) -> Controls {
     let dx = ev.down(b'D') as i32 - ev.down(b'A') as i32;
     let dy = ev.down(b'S') as i32 - ev.down(b'W') as i32;
     let (ax, ay) = (ev.mouse.0 as f32 - centre.0, ev.mouse.1 as f32 - centre.1);
@@ -199,7 +200,7 @@ fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool,
         reach: (ax.hypot(ay) / tile * 4.0).min(255.0) as u8,
         fire,
         // Space steps through a portal when standing at one; anywhere else it is the ability.
-        ability: (ev.down(KEY_SPACE) && !at_portal) || ev.rmb,
+        ability: (ev.down(KEY_SPACE) && !at_portal) || (ev.rmb && rmb_ok),
         potion,
         mana,
     }
@@ -270,6 +271,9 @@ fn main() {
     let mut stations = trade::Trade::default();
     let mut anvil = anvil::Anvil::default();
     let mut talk = chat::Chat::default();
+    let mut last_said = 0.0;
+    // A friend's world picked from the friends list: go there once this frame is drawn.
+    let mut join_world: Option<String> = None;
     let settings_path = beside("settings.cfg");
     let mut settings = ui::Settings::load(&settings_path);
     let mut page = match args.menu.as_deref() {
@@ -351,8 +355,12 @@ fn main() {
                 link.send(&lw_protocol::chat::encode_say(&text));
             }
             if args.headless && g.have_state && g.ticks > 30 {
-                if let Some(text) = args.say.take() {
-                    link.send(&lw_protocol::chat::encode_say(&text));
+                // Several lines split by "||", a second apart (the server's chat limit).
+                if let Some(text) = args.say.take_if(|_| now - last_said > 1.0) {
+                    let (first, rest) = text.split_once("||").map_or((text.as_str(), None), |(a, b)| (a, Some(b.to_string())));
+                    link.send(&lw_protocol::chat::encode_say(first.trim()));
+                    args.say = rest;
+                    last_said = now;
                 }
             }
             if let Some(t) = args.tab.as_deref() {
@@ -439,7 +447,7 @@ fn main() {
                     }
                     c
                 } else {
-                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, potion, mana, at_portal || at_station)
+                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, potion, mana, at_portal || at_station, !hud.busy)
                 };
                 (potion, mana) = (false, false);
                 if !g.tick(c, link) {
@@ -455,6 +463,9 @@ fn main() {
             let me = g.me_at(alpha);
             let view = render::View::new(me.0, me.1, tile, view_w as f32, canvas.h as f32, camera);
             render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring, settings.pet_alpha(), settings.shot_alpha());
+            if settings.chat_bubbles {
+                render::bubbles(&mut canvas, &art, g, &view, now, alpha, settings.chat_filter);
+            }
             meter.sprites = g.ents.len() + 1;
             meter.bullets = g.vols.iter().map(|v| v.live.count_ones() as usize).sum();
             for act in ui::hud(&mut canvas, &art, g, &ev, &meter, &mut hud, &view, now, autofire) {
@@ -462,6 +473,11 @@ fn main() {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
                     ui::Act::ToBank(slot) => g.trade_req(link, &stations.drop_into_bank(slot)),
+                    ui::Act::Prompt(text) => talk.start(&text),
+                    ui::Act::Say(text) => {
+                        link.send(&lw_protocol::chat::encode_say(&text));
+                    }
+                    ui::Act::JoinWorld(name) => join_world = Some(name),
                     ui::Act::Drink(k) => {
                         if k == 0 {
                             potion = true;
@@ -494,6 +510,10 @@ fn main() {
                 hud.tab = ui::Tab::Inventory;
             }
             let mut left = false;
+            if let Some(name) = join_world.take() {
+                front.error.clear();
+                left = front.switch_world(&name, now);
+            }
             match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {
                 Some(ui::MenuAct::SwitchCharacter) => {
                     left = true;

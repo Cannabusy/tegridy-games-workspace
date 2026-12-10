@@ -71,7 +71,8 @@ pub struct Shared {
 pub struct ChatLog {
     /// The number of the newest line (0: none yet).
     pub seq: u64,
-    pub lines: std::collections::VecDeque<(u64, Arc<Vec<u8>>)>,
+    /// Each line, and the one character it is for (whispers, friends lists), if not everyone.
+    pub lines: std::collections::VecDeque<(u64, Option<u32>, Arc<Vec<u8>>)>,
 }
 
 impl ChatLog {
@@ -79,8 +80,12 @@ impl ChatLog {
     pub const KEEP: usize = 64;
 
     pub fn push(&mut self, msg: Vec<u8>) {
+        self.push_to(None, msg);
+    }
+
+    pub fn push_to(&mut self, to: Option<u32>, msg: Vec<u8>) {
         self.seq += 1;
-        self.lines.push_back((self.seq, Arc::new(msg)));
+        self.lines.push_back((self.seq, to, Arc::new(msg)));
         while self.lines.len() > Self::KEEP {
             self.lines.pop_front();
         }
@@ -95,6 +100,8 @@ pub struct Config {
     /// The world list players are shown, and which entry this server is.
     pub worlds: Vec<WorldEntry>,
     pub here: u8,
+    /// The accounts folder every world on this machine shares (friends, who is on where).
+    pub accounts_dir: std::path::PathBuf,
 }
 
 /// A player's inputs waiting their turn. The server applies one a tick, in order, so every
@@ -145,6 +152,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let save_path = cfg.data.join("accounts.tsv");
     // Fields of a saved character that this version does not know, kept to be written back.
     let mut extras: HashMap<u32, String> = HashMap::new();
+    let mut social = crate::social::Social::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
+    let mut social_due = false;
     let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), ..Owners::default() };
     // Set when characters are made or deleted, so the change is on disk at once.
     let mut save_now = false;
@@ -194,6 +203,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     save_now |= accounts.len() != made;
                     if let Reply::Joined { ch, .. } = reply {
                         pilots.insert(ch, Pilot::default());
+                        social.joined(ch);
+                        social_due = true;
                     }
                     let _ = replies[worker].send(reply);
                 }
@@ -234,13 +245,24 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 Cmd::Action { ch, kind, item, qty } => act(&mut h, ch, kind, item, qty as u8),
                 Cmd::Trade { ch, req } => trade(&mut h, ch, req),
                 Cmd::Chat { ch, text } => {
-                    // Said under the character's name (its account's username).
-                    let c = &h.world.chars[ch as usize];
-                    if c.online && c.kind == Kind::Visitor {
-                        let class = c.class;
-                        if let Some(key) = accounts.iter().find(|(_, &v)| v == ch).map(|(k, _)| k) {
-                            let name = key.rsplit_once('#').map_or(key.as_str(), |(n, _)| n);
-                            shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(class, name, &text));
+                    // Said under the character's name (its account's username), or a command:
+                    // a whisper, or a change to the friends list.
+                    use lw_protocol::chat::{command, encode_line, Command, KIND_NOTICE, KIND_WORLD, NOBODY};
+                    let online = online_players(&h, &accounts, &owners);
+                    if let Some(who) = online.iter().find(|o| o.ch == ch) {
+                        let out = match command(&text) {
+                            None => {
+                                shared.chat.lock().unwrap().push(encode_line(KIND_WORLD, who.class, ch as u16, &who.name, &text));
+                                Vec::new()
+                            }
+                            Some(Command::Whisper(name, said)) => social.whisper(who, name, said, &online),
+                            Some(Command::Add(name)) => social.change(who, name, true, &online),
+                            Some(Command::Remove(name)) => social.change(who, name, false, &online),
+                            Some(Command::Unknown) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /add name, /del name."))],
+                        };
+                        let mut log = shared.chat.lock().unwrap();
+                        for (to, msg) in out {
+                            log.push_to(Some(to), msg);
                         }
                     }
                 }
@@ -310,7 +332,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         h.world.step();
         // The world's news (the realm closing, elites falling) is a chat line from nobody.
         for text in h.world.news.drain(..) {
-            shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(0, "", &text));
+            shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &text));
         }
         let t2 = Instant::now();
         h.director.run(&mut h.world);
@@ -389,6 +411,23 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             *shared.status.lock().unwrap() = status;
         }
 
+        // Friends: every few seconds, who is on where; whispers from other worlds twice a second.
+        let full = h.world.tick % (TICK_HZ * 3) == 0 || std::mem::take(&mut social_due);
+        let half = h.world.tick % (TICK_HZ / 2) == 0;
+        if full || half {
+            let online = online_players(&h, &accounts, &owners);
+            let mut out = if half { social.mail(&online) } else { Vec::new() };
+            if full {
+                out.extend(social.refresh(&online));
+            }
+            if !out.is_empty() {
+                let mut log = shared.chat.lock().unwrap();
+                for (to, msg) in out {
+                    log.push_to(Some(to), msg);
+                }
+            }
+        }
+
         // Every 20 seconds, hand the saver thread a snapshot of every account. No disk here.
         if (h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty()) || std::mem::take(&mut save_now) {
             let mut rows: Vec<(u32, &str)> = accounts.iter().map(|(key, &ch)| (ch, crate::characters::name_of(key))).collect();
@@ -430,6 +469,18 @@ fn pets_field(world: &lw_kernel::world::World, ch: u32) -> String {
 /// A name and a class together are one character: the same name can play all four.
 fn account_key(name: &str, class: u8) -> String {
     format!("{name}#{class}")
+}
+
+/// The real players on this world now, with their accounts and names.
+fn online_players(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners) -> Vec<crate::social::Online> {
+    accounts
+        .iter()
+        .filter(|(_, &ch)| h.world.chars[ch as usize].online)
+        .filter_map(|(key, &ch)| {
+            let account = owners.of.get(&ch)?.clone();
+            Some(crate::social::Online { name: crate::characters::name_of(key).to_string(), class: h.world.chars[ch as usize].class, ch, account })
+        })
+        .collect()
 }
 
 fn new_visitor(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, name: &str, class: u8) -> u32 {

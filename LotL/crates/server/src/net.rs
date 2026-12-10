@@ -70,6 +70,8 @@ struct Conn {
     trade_rev: u32,
     /// The last chat line sent to this connection, and when it last spoke.
     chat_seen: u64,
+    /// Lines for this character alone count from here (its join).
+    chat_mine_after: u64,
     chat_at: Option<std::time::Instant>,
 }
 
@@ -126,6 +128,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 pet_rev: 0,
                 trade_rev: 0,
                 chat_seen: 0,
+                chat_mine_after: 0,
                 chat_at: None,
             });
         }
@@ -147,6 +150,8 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                         // Someone joining sees the last few lines said.
                         let log = shared.chat.lock().unwrap();
                         c.chat_seen = log.seq.saturating_sub(8);
+                        // Lines meant for whoever had this character before are not ours.
+                        c.chat_mine_after = log.seq;
                     }
                     c.ch = ch;
                     c.last_snap = frame.tick;
@@ -197,8 +202,8 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if c.ch.is_some() {
                     let log = shared.chat.lock().unwrap();
                     if log.seq > c.chat_seen {
-                        let seen = c.chat_seen;
-                        for (_, line) in log.lines.iter().filter(|(n, _)| *n > seen) {
+                        let (seen, mine_after, ch) = (c.chat_seen, c.chat_mine_after, c.ch);
+                        for (_, _, line) in log.lines.iter().filter(|(n, to, _)| *n > seen && to.is_none_or(|to| Some(to) == ch && *n > mine_after)) {
                             ws::write_frame(&mut c.out, ws::OP_BINARY, line, None);
                         }
                         c.chat_seen = log.seq;
