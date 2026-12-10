@@ -1,6 +1,6 @@
 //! Barebones world server: one world, one process.
 //!
-//!   server [--port 7777] [--seats 300] [--seed N] [--web web] [--data data] [--content content] [--workers N] [--mature]
+//!   server [--port 7777] [--seats 210] [--seed N] [--web web] [--data data] [--content content] [--workers N] [--mature]
 //!
 //! Threads: the kernel thread (this one) owns the world and ticks at 30 Hz; network workers
 //! own the sockets and build each client's snapshot from the shared tick frame; one acceptor.
@@ -22,7 +22,7 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let number = |name: &str, default: u64| value(name).and_then(|v| v.parse().ok()).unwrap_or(default);
     let port = number("--port", 7777);
-    let seats = number("--seats", 300) as u32;
+    let seats = number("--seats", 210) as u32;
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     let workers = (number("--workers", (cores as u64).saturating_sub(1).clamp(1, 4)) as usize).max(1);
     let web = PathBuf::from(value("--web").unwrap_or_else(|| "web".into()));

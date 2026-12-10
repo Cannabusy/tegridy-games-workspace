@@ -47,7 +47,7 @@ Install Rust from https://rustup.rs (1.84 or newer). In the source folder:
 
 | On Windows | What it does |
 |---|---|
-| `run.bat` | Builds and starts the server (1,500 seats, a new realm each start) |
+| `run.bat` | Builds and starts the server (1,050 seats, a new realm each start) |
 | `play.bat` | Builds the client into `dist\` and opens it |
 | `editor.bat` | Builds and opens the editor |
 | `bots.bat` | Load test: 200 bot players for a minute, then PASS/FAIL |
@@ -55,7 +55,7 @@ Install Rust from https://rustup.rs (1.84 or newer). In the source folder:
 On any system:
 
 ```
-cargo run --release --bin server -- --seats 1500 --mature   # server; http://localhost:7777/status
+cargo run --release --bin server -- --seats 1050 --mature   # server; http://localhost:7777/status
 cargo run --release --bin livingworld                       # client (window on Windows only)
 cargo run --release --bin livingworld-editor                # editor (window on Windows only)
 cargo test --release                                        # all tests
@@ -274,8 +274,9 @@ Any rig with both `legs` and `torso` roles gets the split automatically (see `At
 9. **Monsters don't stack.** Each monster is pushed out of neighbours closer than 0.9 tiles
    (`World::spread`, `MON_SPACING`). Uses the existing spatial grid; the 300-bot load test
    still runs at 2.5 ms per tick (budget 8 ms).
-10. **Players are 45% transparent** (all player characters, yours included, drawn at 55%
-    opacity; their outline stays solid so they're still easy to spot). Changeable in Settings.
+10. **Other players are 45% transparent** (drawn at 55% opacity, outline solid). You are always
+    drawn solid. Friends and clan members will be too once the social system exists: hook
+    `Game::ally` in client/src/game.rs. Changeable in Settings ("Other players opacity").
 11. **Esc menu:** Resume, Settings (player opacity, zoom, camera turn speed, hit circle,
     performance panel; saved to `settings.cfg`), Shop (placeholder page), Switch character
     (back to the class screen), Log out (back to login, name forgotten), Quit game.
@@ -283,6 +284,19 @@ Any rig with both `legs` and `torso` roles gets the split automatically (see `At
 
 Tests: all pass (`cargo test --release`), including new ones for "no PvP but teleport blocked
 for 10 s" and "monsters don't stack".
+
+### 2026-12-10: bots and world size
+
+- Default seats (resident bots) cut 30%: 1,500 -> 1,050 in the launchers, server default 300 -> 210.
+- Bigger realm: side = sqrt(seats) x 34 tiles (was 24), `TILES_PER_ROOT_SEAT` in config.rs.
+  Monster camps scale with the land (`CAMP_AREA`, one per 832 square tiles), so monsters are
+  as dense as before and players spread out more. 1,050 seats: 1,088 tiles across, ~1,420 camps.
+- Residents walk to the lobby portal and step through it instead of teleporting from where they
+  stand, and idle in town for at most ~10 s after errands (was up to 42 s).
+- Resident steering (`Brain::steer`): keep `PERSONAL_SPACE` (1 tile) from other characters,
+  look a tile ahead and turn toward open ground at walls, and take a 1-2 s detour when walking
+  gets them nowhere (corners). Uses a new all-characters grid (`World::crowd_grid`) through
+  `Senses::chars_near`. Residents only; real players are never pushed (prediction stays exact).
 
 ## 8. Known issues and limits
 

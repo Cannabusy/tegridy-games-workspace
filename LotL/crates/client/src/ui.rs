@@ -484,7 +484,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
 /// `key=value` a line; a missing or unknown line is left at its default.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Settings {
-    /// How solid other players and you are drawn, in percent. 55 = 45% transparent.
+    /// How solid other players are drawn, in percent. 55 = 45% transparent. You (and, once
+    /// there is a social system, your friends and clan) are always drawn solid.
     pub player_opacity: u32,
     /// Show the ring around you that is your hit circle.
     pub hit_ring: bool,
@@ -600,7 +601,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 let plus = button(c, body, ev, x + w - 60, row, 38, 36, "+", true);
                 plus as i32 - minus as i32
             };
-            let d = stepper(c, "Player opacity", format!("{}%", s.player_opacity), row);
+            let d = stepper(c, "Other players opacity", format!("{}%", s.player_opacity), row);
             s.player_opacity = (s.player_opacity as i32 + d * 5).clamp(20, 100) as u32;
             row += 50;
             let d = stepper(c, "Zoom", format!("{} tiles", s.zoom), row);

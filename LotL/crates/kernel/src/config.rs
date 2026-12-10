@@ -121,6 +121,9 @@ pub const WIND_DOWN_DEADLINE: u32 = secs(120);
 /// A resident back from a break is not picked for another one for this long.
 pub const REST_GRACE: u32 = secs(300);
 pub const VISITOR_CAP_PCT: u32 = 70;
+/// Residents keep at least this far from other characters (centre to centre) instead of
+/// standing inside one another.
+pub const PERSONAL_SPACE: Fx = tenths(10);
 
 // Roll purposes: one number per kind of decision, so rolls never collide.
 pub const P_CAMP: u32 = 100;
@@ -138,10 +141,16 @@ pub const P_DMG: u32 = 1000;
 pub const P_CAST: u32 = 1100;
 pub const P_LAND: u32 = 1200;
 pub const P_GEAR: u32 = 1300;
+pub const P_DETOUR: u32 = 1400;
 
 /// How long a loot bag lies on the ground.
 pub const BAG_TTL: u32 = secs(60);
 pub const BAGS_PER_OWNER: usize = 6;
+
+/// The realm's side is this many tiles per square root of the seat count.
+pub const TILES_PER_ROOT_SEAT: i32 = 34;
+/// One monster camp per this many square tiles of realm (what the old 24-tile sizing gave).
+pub const CAMP_AREA: u32 = 832;
 
 #[derive(Clone, Copy, Debug)]
 pub struct WorldConfig {
@@ -152,9 +161,12 @@ pub struct WorldConfig {
 }
 
 impl WorldConfig {
-    /// A world sized so that character density stays constant as seats grow.
+    /// A world sized so that character density stays constant as seats grow. The realm is
+    /// roomy: `TILES_PER_ROOT_SEAT` was 24, and camps grow with the land so monsters stay as
+    /// thick on the ground as before while the characters spread out more.
     pub fn for_seats(seed: u64, seats: u32) -> Self {
-        let side_tiles = (seats.isqrt() as i32 * 24).max(160);
-        Self { seed, seats, side_tiles, camps: (seats * 2 / 3).max(8) }
+        let side_tiles = (seats.isqrt() as i32 * TILES_PER_ROOT_SEAT).max(160);
+        let camps = (side_tiles as u32 * side_tiles as u32 / CAMP_AREA).max(seats * 2 / 3).max(8);
+        Self { seed, seats, side_tiles, camps }
     }
 }

@@ -363,6 +363,13 @@ impl Game {
 
     /// Where to draw yourself: between the last two predicted positions, plus what is left
     /// of any correction.
+    /// Is this other player one of yours (a friend or clan member)? They are drawn solid like
+    /// you instead of at the "other players" opacity. Nobody is yet: the social system (chat,
+    /// friends, clans) will answer this from its lists.
+    pub fn ally(&self, _id: u16) -> bool {
+        false
+    }
+
     pub fn me_at(&self, alpha: f64) -> (f32, f32) {
         let a = alpha as f32;
         (

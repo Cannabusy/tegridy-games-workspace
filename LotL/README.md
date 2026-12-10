@@ -15,20 +15,20 @@ Needs Rust 1.84 or newer (https://rustup.rs). Nothing else: no crates are downlo
 
 | File | What it does |
 |---|---|
-| `run.bat` | Builds and starts the server: 1,500 seats, a new realm each start. Leave it open |
+| `run.bat` | Builds and starts the server: 1,050 seats, a new realm each start. Leave it open |
 | `build.bat` | Builds the client into `dist\`: `LivingWorld.exe` and a copy of `content\` |
 | `play.bat` | Builds the client (so it always matches) and opens it |
 | `editor.bat` | Builds and opens the editor on `content\`. Needs no server |
 | `bots.bat` | Load test: 200 bot players for a minute. `bots.bat --count 1000` for more |
 | `package.bat` | Builds the Windows package: `release\LivingWorld\` and `release\LivingWorld-windows.zip` (see below) |
 
-`run.bat --seats 3000 --mature` runs a bigger world. http://localhost:7777 shows the server's
+`run.bat --seats 2100 --mature` runs a bigger world. http://localhost:7777 shows the server's
 numbers while it runs.
 
 On any system:
 
 ```
-cargo run --release --bin server -- --seats 1500 --mature
+cargo run --release --bin server -- --seats 1050 --mature
 cargo run --release --bin livingworld                      # the client (window: Windows only, for now)
 cargo run --release --bin livingworld -- --headless --frames 900 --shot frame.png
 cargo run --release --bin bots -- --count 500              # load test with a verdict

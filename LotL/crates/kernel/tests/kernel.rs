@@ -482,3 +482,38 @@ fn monsters_do_not_stack() {
         }
     }
 }
+
+/// Residents walk to the lobby's portal and step through it (no teleporting from wherever
+/// they stand), and a crowd dropped on one spot spreads out instead of staying stacked.
+#[test]
+fn residents_walk_to_the_portal_and_keep_apart() {
+    let mut h = small(21, 40, 0);
+    let town = h.world.town;
+    for c in h.world.chars.iter_mut() {
+        c.pos = town;
+    }
+    let portal = h.world.terrain.portal();
+    let reach = lw_kernel::terrain::PORTAL_RADIUS + tiles(1);
+    let mut was: Vec<V2> = h.world.chars.iter().map(|c| c.pos).collect();
+    let (mut through, mut spread_checked) = (0, false);
+    for tick in 1..=secs(40) {
+        h.step();
+        for (i, c) in h.world.chars.iter().enumerate() {
+            if h.world.in_town(was[i]) && !h.world.in_town(c.pos) && c.dead_until == 0 {
+                assert!(was[i].dist2(portal) <= sq(reach), "a resident left town {} tiles from the portal", (was[i].dist2(portal) as f64).sqrt() / ONE as f64);
+                through += 1;
+            }
+            was[i] = c.pos;
+        }
+        if tick == secs(3) {
+            // Everyone started on one spot; by now nobody in town is still inside anyone else.
+            let inside: Vec<V2> = h.world.chars.iter().filter(|c| h.world.in_town(c.pos)).map(|c| c.pos).collect();
+            let close = inside.iter().enumerate().flat_map(|(i, a)| inside[i + 1..].iter().map(move |b| a.dist2(*b))).filter(|&d| d < sq(tenths(4))).count();
+            assert!(inside.len() > 10, "most residents should still be in town at 3 s");
+            assert_eq!(close, 0, "{close} pairs of residents are still stacked");
+            spread_checked = true;
+        }
+    }
+    assert!(spread_checked);
+    assert!(through >= 20, "only {through} residents went through the portal");
+}

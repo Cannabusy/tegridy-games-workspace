@@ -379,6 +379,8 @@ pub struct World {
     pub new_volleys: Vec<Volley>,
     commands: Vec<(u32, Command)>,
     char_grid: Grid,
+    /// Every living online character, town included: what residents steer around.
+    crowd_grid: Grid,
     mon_grid: Grid,
     bullet_grid: Grid,
     bullets: Vec<BulletView>,
@@ -515,6 +517,7 @@ impl World {
             new_volleys: Vec::new(),
             commands: Vec::new(),
             char_grid: Grid::new(side, 2),
+            crowd_grid: Grid::new(side, 2),
             mon_grid: Grid::new(side, 2),
             bullet_grid: Grid::new(side, 3),
             bullets: Vec::new(),
@@ -815,6 +818,13 @@ impl World {
             }
         }
         self.char_grid.rebuild(&self.entries);
+        self.entries.clear();
+        for c in &self.chars {
+            if c.online && c.dead_until == 0 {
+                self.entries.push((c.id, c.pos));
+            }
+        }
+        self.crowd_grid.rebuild(&self.entries);
 
         // Heals cast this tick reach the caster and every ally in range.
         for k in 0..self.heals.len() {
@@ -1668,6 +1678,29 @@ impl Senses<'_> {
 
     pub fn in_town(&self, p: V2) -> bool {
         self.0.in_town(p)
+    }
+
+    /// Where the lobby's portal to the realm stands.
+    pub fn portal(&self) -> V2 {
+        self.0.terrain.portal()
+    }
+
+    /// Can this spot be walked on? The map is static data every client holds.
+    pub fn walkable(&self, p: V2) -> bool {
+        !terrain::blocked(self.0.terrain.at(p))
+    }
+
+    /// Living characters within `radius` of `pos`, other than `me`, as (id, position): who a
+    /// client would see standing there.
+    pub fn chars_near(&self, me: u32, pos: V2, radius: Fx, out: &mut Vec<(u32, V2)>) {
+        out.clear();
+        let (w, r2) = (self.0, sq(radius));
+        w.crowd_grid.around(pos, radius, |id| {
+            let c = &w.chars[id as usize];
+            if id != me && c.pos.dist2(pos) <= r2 {
+                out.push((id, c.pos));
+            }
+        });
     }
 
     /// The map is static data both sides hold, so camps are known without being in view.

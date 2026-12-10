@@ -159,7 +159,8 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
                     c.ring(sx as f32, sy as f32, HIT_RADIUS * v.tile, 1.5, 0x5FD4FF, 110);
                 }
                 let hurt = ((1.0 - (now - g.hurt_at) / 0.15).clamp(0.0, 1.0) * 180.0) as u32;
-                art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { white: hurt, alpha: player_alpha, ..Look::PLAIN });
+                // You are always drawn solid: the opacity setting only fades other players.
+                art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { white: hurt, ..Look::PLAIN });
             }
             Draw::Char(e, id) => {
                 let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
@@ -169,7 +170,8 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
                 let p = art.atlas.pose(skin, e.walking(past), e.heading, attacking.then_some(r.aim()), (swing < 1.0).then_some(swing), None, now + *id as f64 * 0.37, v.angle);
                 let mid = art.atlas.body_mid(skin);
                 c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 50);
-                let top = art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { alpha: player_alpha, ..Look::PLAIN });
+                let faded = if g.ally(*id) { 256 } else { player_alpha };
+                let top = art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { alpha: faded, ..Look::PLAIN });
                 if r.hp31() < 31 {
                     health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, r.hp31(), 0x58D36E);
                 }

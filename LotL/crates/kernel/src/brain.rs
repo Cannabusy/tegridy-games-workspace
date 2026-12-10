@@ -12,6 +12,7 @@
 use crate::class::*;
 use crate::config::*;
 use crate::fx::*;
+use crate::terrain::PORTAL_RADIUS;
 use crate::market::Side;
 use crate::rng::{below, chance, mix, roll, StateHash};
 use crate::world::{BulletView, Character, Command, Input, MonsterView, Senses, NONE};
@@ -68,6 +69,7 @@ pub struct Scratch {
     pub monsters: Vec<MonsterView>,
     pub bullets: Vec<BulletView>,
     pub commands: Vec<Command>,
+    pub crowd: Vec<(u32, V2)>,
 }
 
 pub struct Brain {
@@ -92,6 +94,12 @@ pub struct Brain {
     strafe: bool,
     empty_looks: u8,
     last_mv: Option<Angle>,
+    /// Where the last tick left us, and for how many ticks walking has got us nowhere.
+    last_pos: V2,
+    stuck: u8,
+    /// While getting round an obstacle: which way we turn (+1 left, -1 right) and until when.
+    detour: i8,
+    detour_until: u32,
 }
 
 /// A skill grows with practice from a third of its talent toward the full talent.
@@ -181,6 +189,10 @@ impl Brain {
             strafe: false,
             empty_looks: 0,
             last_mv: None,
+            last_pos: V2::new(0, 0),
+            stuck: 0,
+            detour: 1,
+            detour_until: 0,
         }
     }
 
@@ -263,7 +275,7 @@ impl Brain {
                 } else if tick >= self.until {
                     self.pick_hunt(me, s, tick);
                 }
-                Input::default()
+                self.stand(me, s, sc, tick)
             }
             Activity::LogOut => Input::default(),
             Activity::Bank => {
@@ -275,23 +287,24 @@ impl Brain {
                         self.enter_workshop(me, sc, tick);
                     }
                 }
-                Input::default()
+                self.stand(me, s, sc, tick)
             }
             Activity::Workshop => {
                 if tick >= self.until {
                     self.enter_trade(me, s, sc, tick);
                 }
-                Input::default()
+                self.stand(me, s, sc, tick)
             }
             Activity::Trade => {
                 if tick >= self.until {
                     // Orders may have filled while we stood here: try the upgrade once more.
                     sc.commands.push(Command::Upgrade);
                     self.activity = Activity::Idle;
+                    // A short chat in town at most, then off to the portal again.
                     let lazy = self.persona.sociability as u32 * (255 - self.persona.diligence as u32) / 255;
-                    self.until = tick + secs(2) + lazy * secs(40) / 255;
+                    self.until = tick + secs(2) + lazy * secs(8) / 255;
                 }
-                Input::default()
+                self.stand(me, s, sc, tick)
             }
             Activity::ToTown | Activity::Retreat => {
                 // Home is one recall away, exactly as it is for a player with a hand on the key.
@@ -305,9 +318,15 @@ impl Brain {
             }
             Activity::ToHunt => {
                 if in_town && !self.wind_down {
-                    // Through the portal first; the walk to the camp starts from the glade.
-                    sc.commands.push(Command::EnterRealm);
-                    return Input::default();
+                    // Walk to the portal and step through, as a player would; the walk to the
+                    // camp starts from the glade.
+                    let portal = s.portal();
+                    if me.pos.dist2(portal) <= sq(PORTAL_RADIUS) {
+                        sc.commands.push(Command::EnterRealm);
+                        return Input::default();
+                    }
+                    let mv = self.steer(me, s, sc, tick, Some(me.pos.angle_to(portal)));
+                    return Input { mv, ..Input::default() };
                 }
                 let camp = s.camps()[self.camp as usize].pos;
                 if tactical && (self.wind_down || self.must_flee(me, hp_pct)) {
@@ -583,6 +602,7 @@ impl Brain {
                 best_move(me.pos, desired, me.speed(), &sc.bullets)
             };
         }
+        let mv = self.steer(me, s, sc, tick, mv);
         self.last_mv = mv;
 
         let mut input = Input { mv, ..Input::default() };
@@ -611,6 +631,83 @@ impl Brain {
             }
         }
         input
+    }
+
+    // ---- Steering: personal space, walls, corners --------------------------------------------
+
+    /// Standing still, apart from stepping out of anyone we are standing on.
+    fn stand(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32) -> Input {
+        Input { mv: self.steer(me, s, sc, tick, None), ..Input::default() }
+    }
+
+    /// Turn a wanted move into one that keeps out of other characters, steers round walls
+    /// and gets out of corners. Sees only what a client sees: nearby characters and the map.
+    fn steer(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32, mv: Option<Angle>) -> Option<Angle> {
+        let pos = me.pos;
+        let moved = pos.dist2(self.last_pos);
+        self.last_pos = pos;
+
+        // Personal space: every neighbour closer than PERSONAL_SPACE pushes us away, harder
+        // the closer it is.
+        s.chars_near(me.id, pos, PERSONAL_SPACE, &mut sc.crowd);
+        let want = PERSONAL_SPACE as i64;
+        let (mut px, mut py) = (0i64, 0i64);
+        for &(id, p) in &sc.crowd {
+            let (dx, dy) = ((pos.x - p.x) as i64, (pos.y - p.y) as i64);
+            let d = (dx * dx + dy * dy).isqrt();
+            if d == 0 {
+                // Exactly on top of each other: part along a direction picked from the ids.
+                let a = (mix((me.id as u64) << 32 | id as u64) & 0xFFFF) as Angle;
+                let v = V2::new(0, 0).step(a, want);
+                (px, py) = (px + v.x as i64, py + v.y as i64);
+            } else if d < want {
+                (px, py) = (px + dx * (want - d) / d, py + dy * (want - d) / d);
+            }
+        }
+        let crowded = px * px + py * py > sq(PERSONAL_SPACE / 4);
+        let mut out = match mv {
+            Some(a) if px != 0 || py != 0 => {
+                let v = V2::new(0, 0).step(a, ONE as i64);
+                let (x, y) = (v.x as i64 + px * 2, v.y as i64 + py * 2);
+                Some(if x == 0 && y == 0 { a } else { atan2(y as Fx, x as Fx) })
+            }
+            Some(a) => Some(a),
+            None if crowded => Some(atan2(py as Fx, px as Fx)),
+            None => None,
+        };
+        let Some(mut a) = out else {
+            self.stuck = 0;
+            return None;
+        };
+
+        // Stuck: trying to walk but hardly moving, so we are pressed into a wall or a corner.
+        // Pick a side and go round for a while.
+        if moved < sq(me.speed() / 4) {
+            self.stuck = self.stuck.saturating_add(1);
+        } else {
+            self.stuck = 0;
+        }
+        if self.stuck >= 8 && tick >= self.detour_until {
+            self.detour = if chance(roll(self.seed, tick, P_DETOUR), 512) { 1 } else { -1 };
+            self.detour_until = tick + secs(1) + below(roll(self.seed, tick, P_DETOUR + 1), secs(1));
+            self.stuck = 0;
+        }
+        if tick < self.detour_until {
+            a = a.wrapping_add((self.detour as i32 * (QUARTER as i32 + QUARTER as i32 / 2)) as Angle);
+        }
+
+        // Walls: look a tile ahead and turn toward the nearest open way, on the detour side
+        // first.
+        let open = |a: Angle| s.walkable(pos.step(a, (ONE / 2) as i64)) && s.walkable(pos.step(a, ONE as i64));
+        if !open(a) {
+            let side = self.detour as i32;
+            let found = (1..=12).flat_map(|k| [side * k, -side * k]).map(|k| a.wrapping_add((k * 2048) as Angle)).find(|&c| open(c));
+            if let Some(c) = found {
+                a = c;
+            }
+        }
+        out = Some(a);
+        out
     }
 
     pub fn hash_into(&self, h: &mut StateHash) {
