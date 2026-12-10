@@ -176,7 +176,7 @@ impl Art {
         self.tile_px = tile_px;
         self.atlas.rescale(tile_px);
         if self.shots_read {
-            self.shots = self.shots.resized(&self.content, tile_px);
+            self.shots.rescale(&self.content, tile_px);
         } else {
             // The first time only: read the shots' pictures and build every skin the game can
             // show at every size the atlas keeps. Zooming after this rebuilds nothing.

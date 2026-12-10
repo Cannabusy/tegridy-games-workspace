@@ -383,7 +383,7 @@ impl Arena {
                     continue;
                 }
                 let turn = if d.spin { ((now * 2.2).fract() * 65536.0) as u16 } else if pos == next { v.angle(i) } else { pos.angle_to(next) };
-                c.blit(shots.get_at(content, v.shot, v.hostile, turn, age as f32 / 30.0), sx as i32, sy as i32, &Look::PLAIN);
+                shots.draw(c, content, v.shot, v.hostile, turn, age as f32 / 30.0, sx as i32, sy as i32, &Look::PLAIN);
                 if self.sizes {
                     c.ring(sx, sy, tiles_f(d.radius()) * tile, 1.0, 0xFFFFFF, 200);
                 }
