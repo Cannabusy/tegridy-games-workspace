@@ -196,10 +196,11 @@ it before `build.bat`/`package.bat`). `--server host:port` still overrides it fo
 The screens' backdrop is `space.rs`: a random nebula (blue or red) with drifting planets and
 asteroids from `content/sprites/space/` (`tools/import_space.py`).
 
-**Worlds.** `worlds.cfg` lists the worlds (heading | name | address | seats | note). The server you
+**Worlds.** `worlds.cfg` lists the worlds (region | name | address | seats | note). The server you
 start (run.bat) is World 1 and starts every other local world in the list as a child process
 (`--child`), each saving to `data/<world-slug>/`. The client asks each world's `/status` for its
-player count and ping. Headings fold open and shut on the world screen.
+player count (players and residents, out of 450) and ping. Worlds are named for their region
+(US East 1, US East 2); the list has no headings or descriptions.
 
 **Saving.** Characters are saved every 20 seconds (and at once when one is made or deleted) to
 `data/accounts.tsv` (per world), one line each, as named `key=value` fields, so adding features

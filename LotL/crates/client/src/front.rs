@@ -11,7 +11,7 @@ use crate::assets::{Art, CLASS_COLOR};
 use crate::game::Game;
 use crate::net;
 use crate::skin;
-use crate::ui::{self, button, inside, ACCENT, BG, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use crate::ui::{self, button, inside, ACCENT, BG, EMBER, FROST, HAZE, LINE, MUTE, PANEL, RESIN, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::*;
@@ -19,7 +19,7 @@ use lw_protocol::auth::*;
 use lw_protocol::*;
 use lw_shared::class::{class, playable, PLAYABLE};
 use lw_shared::content::{Content, IDLE, RUN};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -77,7 +77,6 @@ pub struct Front {
     pub world: usize,
     linked_world: Option<usize>,
     pub last_world: String,
-    folded: BTreeSet<String>,
     status: Arc<Mutex<HashMap<String, Status>>>,
     polled: f64,
     pub chars: Vec<CharEntry>,
@@ -117,7 +116,6 @@ impl Front {
             world: 0,
             linked_world: None,
             last_world,
-            folded: BTreeSet::new(),
             status: Arc::new(Mutex::new(HashMap::new())),
             polled: -100.0,
             chars: Vec::new(),
@@ -620,90 +618,59 @@ impl Front {
         }
         c.fill(lx + 1, top + 32, lw - 2, 1, LINE);
 
+        // One row per world, named for its region (US East 1, ...). No headings, no notes.
         let status = self.status.lock().unwrap().clone();
-        let mut groups: Vec<String> = Vec::new();
-        for wd in self.worlds() {
-            if !groups.contains(&wd.group) {
-                groups.push(wd.group.clone());
-            }
-        }
         let mut y = top + 40;
         let mut enter = None;
-        for g in groups {
-            let open = !self.folded.contains(&g);
-            let members: Vec<usize> = (0..self.worlds().len()).filter(|&i| self.worlds()[i].group == g).collect();
-            let online: u32 = members.iter().filter_map(|&i| status.get(&self.address(i))).map(|s| s.players).sum();
-            // The heading: click to fold the group open or shut.
-            let hot = inside(ev, lx + 8, y, lw - 16, 32);
-            c.fill(lx + 8, y, lw - 16, 32, if hot { 0x13222F } else { PANEL_2 });
-            chevron(c, lx + 24, y + 16, open, if hot { FROST } else { ACCENT });
-            c.text(&art.body, lx + 44, y + 6, &g, FROST);
-            let sum = format!("{} world{}  |  {online} playing", members.len(), if members.len() == 1 { "" } else { "s" });
-            c.text(&art.small, lx + lw - 24 - art.small.width(&sum), y + 9, &sum, MUTE);
+        for i in 0..self.worlds().len() {
+            if y > bottom - 50 {
+                break;
+            }
+            let wd = self.worlds()[i].clone();
+            let st = status.get(&self.address(i)).copied();
+            let chosen = self.world == i;
+            let hot = inside(ev, lx + 8, y, lw - 16, 44);
+            c.fill(lx + 8, y, lw - 16, 44, if chosen { 0x10263A } else if hot { 0x0D1823 } else { 0x081019 });
+            if chosen {
+                c.outline(lx + 8, y, lw - 16, 44, ACCENT);
+            }
+            // A light: green when the world answers, red when it does not, grey until known.
+            let light = match st {
+                Some(s) if s.online => HAZE,
+                Some(_) => EMBER,
+                None => MUTE,
+            };
+            c.disc((lx + 30) as f32, (y + 22) as f32, 5.0, light, 256);
+            let nw = c.text(&art.body, lx + 44, y + 12, &wd.name, if chosen { FROST } else { SOFT });
+            if wd.name == self.last_world {
+                c.text(&art.small, lx + 56 + nw, y + 15, "last played", MUTE);
+            }
+            // Everyone in the world (players and residents) against what it holds, as a bar.
+            let (bx, bw) = (lx + lw - 286, 150);
+            match st {
+                Some(s) if s.online => {
+                    c.fill(bx, y + 26, bw, 6, 0x060B11);
+                    let fill = (bw as u64 * s.players.min(s.cap) as u64 / s.cap.max(1) as u64) as i32;
+                    let col = if s.players * 10 >= s.cap * 9 { EMBER } else if s.players * 2 >= s.cap { RESIN } else { HAZE };
+                    c.fill(bx, y + 26, fill.max(if s.players > 0 { 2 } else { 0 }), 6, col);
+                    c.text(&art.small, bx, y + 6, &format!("{} / {}", s.players, s.cap), SOFT);
+                    let ping = format!("{} ms", s.ping_ms);
+                    c.text(&art.small, lx + lw - 110, y + 14, &ping, if s.ping_ms < 80 { HAZE } else if s.ping_ms < 200 { RESIN } else { EMBER });
+                }
+                Some(_) => {
+                    c.text(&art.small, bx, y + 14, "Offline", EMBER);
+                }
+                None => {
+                    c.text(&art.small, bx, y + 14, "...", MUTE);
+                }
+            }
             if hot && ev.click {
-                if open {
-                    self.folded.insert(g.clone());
-                } else {
-                    self.folded.remove(&g);
+                self.world = i;
+                if self.double(i as i32, now) {
+                    enter = Some(i);
                 }
             }
-            y += 38;
-            if !open {
-                continue;
-            }
-            for i in members {
-                if y > bottom - 50 {
-                    break;
-                }
-                let wd = self.worlds()[i].clone();
-                let st = status.get(&self.address(i)).copied();
-                let chosen = self.world == i;
-                let hot = inside(ev, lx + 8, y, lw - 16, 44);
-                c.fill(lx + 8, y, lw - 16, 44, if chosen { 0x10263A } else if hot { 0x0D1823 } else { 0x081019 });
-                if chosen {
-                    c.outline(lx + 8, y, lw - 16, 44, ACCENT);
-                }
-                // A light: green when the world answers, red when it does not, grey until known.
-                let light = match st {
-                    Some(s) if s.online => HAZE,
-                    Some(_) => EMBER,
-                    None => MUTE,
-                };
-                c.disc((lx + 30) as f32, (y + 22) as f32, 5.0, light, 256);
-                c.text(&art.body, lx + 44, y + 4, &wd.name, if chosen { FROST } else { SOFT });
-                let mut sub = wd.note.clone();
-                if wd.name == self.last_world {
-                    sub = if sub.is_empty() { "Last played".into() } else { format!("{sub}  -  last played") };
-                }
-                c.text(&art.small, lx + 44, y + 25, &sub, MUTE);
-                // Players against the cap, as a bar.
-                let (bx, bw) = (lx + lw - 286, 150);
-                match st {
-                    Some(s) if s.online => {
-                        c.fill(bx, y + 26, bw, 6, 0x060B11);
-                        let fill = (bw as u64 * s.players as u64 / s.cap.max(1) as u64) as i32;
-                        let col = if s.players * 10 >= s.cap * 9 { EMBER } else if s.players * 2 >= s.cap { RESIN } else { HAZE };
-                        c.fill(bx, y + 26, fill.max(if s.players > 0 { 2 } else { 0 }), 6, col);
-                        c.text(&art.small, bx, y + 6, &format!("{} / {}", s.players, s.cap), SOFT);
-                        let ping = format!("{} ms", s.ping_ms);
-                        c.text(&art.small, lx + lw - 110, y + 14, &ping, if s.ping_ms < 80 { HAZE } else if s.ping_ms < 200 { RESIN } else { EMBER });
-                    }
-                    Some(_) => {
-                        c.text(&art.small, bx, y + 14, "Offline", EMBER);
-                    }
-                    None => {
-                        c.text(&art.small, bx, y + 14, "...", MUTE);
-                    }
-                }
-                if hot && ev.click {
-                    self.world = i;
-                    if self.double(i as i32, now) {
-                        enter = Some(i);
-                    }
-                }
-                y += 50;
-            }
-            y += 4;
+            y += 50;
         }
         if self.worlds().is_empty() {
             c.text(&art.body, lx + 30, top + 60, "This server lists no worlds.", MUTE);
@@ -900,8 +867,9 @@ pub fn probe(addr: &str) -> Status {
     let mut text = String::new();
     let _ = s.read_to_string(&mut text);
     let num = |key: &str| text.split(&format!("\"{key}\":")).nth(1).and_then(|v| v.split(|c: char| !c.is_ascii_digit()).next()).and_then(|v| v.parse::<u32>().ok());
-    match (num("visitors"), num("visitorCap")) {
-        (Some(players), Some(cap)) => Status { online: true, players, cap, ping_ms: t.elapsed().as_millis() as u32 },
+    // Everyone in the world counts, residents (bots) as well as players, out of all its seats.
+    match (num("visitors"), num("residentsAwake"), num("seats")) {
+        (Some(players), Some(bots), Some(cap)) => Status { online: true, players: players + bots, cap, ping_ms: t.elapsed().as_millis() as u32 },
         _ => Status::default(),
     }
 }
@@ -923,17 +891,6 @@ fn message(c: &mut Canvas, art: &Art, cx: i32, y: i32, error: &str, notice: &str
         let tw = art.body.width(text);
         c.shade(cx - tw / 2 - 12, y - 4, tw + 24, art.body.line + 8, 0x000000, 150);
         c.text(&art.body, cx - tw / 2, y, text, col);
-    }
-}
-
-/// A small triangle: pointing down when open, right when shut.
-fn chevron(c: &mut Canvas, x: i32, y: i32, open: bool, col: u32) {
-    for i in 0..5 {
-        if open {
-            c.fill(x - 5 + i, y - 2 + i, 11 - 2 * i, 1, col);
-        } else {
-            c.fill(x - 2 + i, y - 5 + i, 1, 11 - 2 * i, col);
-        }
     }
 }
 
