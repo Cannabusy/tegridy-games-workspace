@@ -5,6 +5,7 @@
 
 use crate::assets::{Art, CLASS_COLOR, TILE_COLOR};
 use crate::game::{Game, Here};
+use crate::skin::{self, Frame};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Font, Look};
 use lw_draw::platform::*;
@@ -39,27 +40,20 @@ pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
 /// A button. Returns true on the frame it is clicked.
 pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
     let hot = enabled && inside(ev, x, y, w, h);
-    c.fill(x, y, w, h, if hot { 0x163247 } else { PANEL_2 });
-    c.outline(x, y, w, h, if hot { ACCENT } else { LINE });
+    skin::get().frame(c, if !enabled { Frame::ButtonOff } else if hot { Frame::ButtonHot } else { Frame::Button }, x, y, w, h);
     c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2, label, if !enabled { 0x3D4E5E } else if hot { FROST } else { SOFT });
     hot && ev.click
 }
 
 fn bar(c: &mut Canvas, font: &Font, x: i32, y: i32, w: i32, h: i32, value: u32, max: u32, color: u32, label: &str) {
-    c.fill(x, y, w, h, 0x060B11);
-    c.fill(x, y, (w as i64 * value.min(max) as i64 / max.max(1) as i64) as i32, h, color);
-    c.outline(x, y, w, h, LINE);
-    if !label.is_empty() {
-        c.label(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2, label, FROST);
-    }
+    skin::get().bar(c, font, x, y, w, h, value, max, color, label);
 }
 
 // ---- Login -----------------------------------------------------------------------------------
 
 pub fn field(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, label: &str, value: &str, focused: bool, now: f64) -> bool {
     c.text(&art.small, x, y, label, MUTE);
-    c.fill(x, y + 20, w, 34, 0x060B11);
-    c.outline(x, y + 20, w, 34, if focused { ACCENT } else { LINE });
+    skin::slot(c, x, y + 20, w, 34, focused);
     let tw = c.text(&art.body, x + 10, y + 26, value, FROST);
     if focused && (now * 2.0) as i64 % 2 == 0 {
         c.fill(x + 12 + tw, y + 27, 2, 20, ACCENT);
@@ -120,8 +114,7 @@ pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8
         .enumerate()
         {
             let ry = y + 206 + row as i32 * 44;
-            c.fill(x + 12, ry, 38, 38, 0x060B11);
-            c.outline(x + 12, ry, 38, 38, LINE);
+            skin::slot(c, x + 12, ry, 38, 38, false);
             if let Some(sprite) = art.icon(icon) {
                 c.blit(sprite, x + 31, ry + 19, &Look::PLAIN);
             }
@@ -204,13 +197,14 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let (x0, h) = (c.w as i32 - SIDEBAR, c.h as i32);
     let (x, w) = (x0 + 12, SIDEBAR - 24);
     c.fill(x0, 0, SIDEBAR, h, PANEL);
-    c.fill(x0, 0, 1, h, LINE);
+    skin::panel(c, x0, 0, SIDEBAR, h);
 
     // The map around you, turned with the camera so up on the map is up on the screen:
     // ground, boss lairs, portals, who is near. A small N on its rim points north.
     let (mw, mh, my) = (w, 150, 12);
     let p = g.me_at(1.0);
     let (cos, sin) = (view.cos, view.sin);
+    skin::slot(c, x - 4, my - 4, mw + 8, mh + 8, false);
     for by in 0..mh / 2 {
         for bx in 0..mw / 2 {
             let (sx, sy) = ((bx - mw / 4) as f32 + 0.5, (by - mh / 4) as f32 + 0.5);
@@ -241,8 +235,19 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
     let gate = g.inside().map_or(g.map.portal(), |slot| g.map.pockets[slot].entrance);
     dot(c, gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32, 6, ACCENT);
-    c.fill(x + mw / 2 - 2, my + mh / 2 - 2, 4, 4, 0xFFFFFF);
-    c.outline(x, my, mw, mh, LINE);
+    // You: an arrow pointing where you face.
+    {
+        let a = g.heading as f32 / 65536.0 * std::f32::consts::TAU;
+        let (fx, fy) = (a.cos(), a.sin());
+        let (u, v) = (fx * cos + fy * sin, -fx * sin + fy * cos);
+        let (cx, cy) = ((x + mw / 2) as f32, (my + mh / 2) as f32);
+        for k in 0..6 {
+            let t = k as f32;
+            c.fill((cx + u * (t - 2.0)) as i32 - 1, (cy + v * (t - 2.0)) as i32 - 1, 3, 3, if k == 5 { 0xFFE066 } else { 0xFFFFFF });
+        }
+        c.fill(cx as i32 - 2, cy as i32 - 2, 4, 4, 0x05080C);
+        c.fill(cx as i32 - 1, cy as i32 - 1, 2, 2, 0xFFFFFF);
+    }
     let place = if g.in_lobby() { "Lobby".to_string() } else if g.in_dungeon() { g.dungeon.map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_name.clone() };
     c.label(small, x + 6, my + 4, &place, FROST);
     if !g.in_lobby() && !g.in_dungeon() {
@@ -337,11 +342,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let (sx, sy) = slot_at(at);
         let id = held(g, at);
         let quick = at >= AT_QUICK;
-        c.fill(sx, sy, S, S, if quick { 0x0B1420 } else if at >= AT_BAG { 0x1A1608 } else { 0x060B11 });
-        let edge = if hover == Some(at) { ACCENT } else { rarity_edge(id).unwrap_or(if at >= AT_BAG && !quick { 0x5A4A1C } else { LINE }) };
-        c.outline(sx, sy, S, S, edge);
-        if rarity_edge(id).is_some() && hover != Some(at) {
-            c.outline(sx + 1, sy + 1, S - 2, S - 2, edge);
+        let frame = if hover == Some(at) { Frame::SlotHot } else if at >= AT_BAG && !quick { Frame::SlotLoot } else { Frame::Slot };
+        skin::get().frame(c, frame, sx, sy, S, S);
+        // Rarer gear glows in its rarity's colour inside the slot's rim.
+        if let Some(edge) = rarity_edge(id).filter(|_| hover != Some(at)) {
+            c.outline(sx + 3, sy + 3, S - 6, S - 6, edge);
+            c.shade(sx + 4, sy + 4, S - 8, S - 8, edge, 28);
         }
         if at < AT_PACK && id == 0 {
             let name = item::SLOT_NAMES[at as usize];
@@ -481,7 +487,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         };
         if let Some(text) = prompt {
             let tw = body.width(&text) + 28;
-            c.panel((vw - tw) / 2, vh - 96, tw, 36, PANEL, ACCENT);
+            skin::boxed(c, (vw - tw) / 2, vh - 96, tw, 36);
             c.text(body, (vw - tw) / 2 + 14, vh - 90, &text, FROST);
         }
         if !g.in_lobby() {
@@ -500,7 +506,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let d = g.content.monster(r.kind());
         let (bw, bx) = (420.min(vw - 40), (vw - 420.min(vw - 40)) / 2);
         let phase = d.phase_at(r.hp31() as i32 * 100 / 31) + 1;
-        c.panel(bx - 8, 10, bw + 16, 50, PANEL, LINE);
+        skin::boxed(c, bx - 8, 8, bw + 16, 54);
         c.text(body, bx, 13, &d.name, FROST);
         let tag = format!("Phase {} of {}", phase, d.phases.len());
         c.text(small, bx + bw - small.width(&tag), 17, &tag, RESIN);
@@ -519,7 +525,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             format!("world: {} seats, {} known nearby, camera {:.0} deg", g.seats, g.ents.len(), view.angle as f32 * 360.0 / 65536.0),
         ];
         let lw = lines.iter().map(|l| small.width(l)).max().unwrap_or(0) + 20;
-        c.panel(12, 70, lw, lines.len() as i32 * 18 + 12, PANEL, LINE);
+        skin::boxed(c, 12, 70, lw, lines.len() as i32 * 18 + 12);
         for (i, l) in lines.iter().enumerate() {
             c.text(small, 22, 76 + i as i32 * 18, l, SOFT);
         }
@@ -539,7 +545,10 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let tw = lines.iter().map(|(l, _)| small.width(l)).max().unwrap_or(0).max(body.width(&name)) + 24;
         let th = 34 + lines.len() as i32 * 18;
         let (tx, ty) = ((ev.mouse.0 - tw - 14).max(4), (ev.mouse.1 - 20).clamp(4, (h - th - 4).max(4)));
-        c.panel(tx, ty, tw, th, PANEL_2, if it.mods.rarity > 0 { it.rarity_color() } else { ACCENT });
+        skin::boxed(c, tx, ty, tw, th);
+        if it.mods.rarity > 0 {
+            c.fill(tx + 5, ty + 3, tw - 10, 2, it.rarity_color());
+        }
         c.text(body, tx + 12, ty + 6, &name, if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
         for (i, (l, col)) in lines.iter().enumerate() {
             c.text(small, tx + 12, ty + 30 + i as i32 * 18, l, *col);
@@ -645,7 +654,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             let items = ["Resume", "Settings", "Shop", "Switch character", "Log out", "Quit game"];
             let ph = 70 + items.len() as i32 * 54;
             let y = (h - ph) / 2;
-            c.panel(x, y, w, ph, PANEL, ACCENT);
+            skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("MENU") / 2, y + 12, "MENU", ACCENT);
             for (i, label) in items.iter().enumerate() {
                 if button(c, body, ev, x + 30, y + 64 + i as i32 * 54, w - 60, 44, label, true) {
@@ -663,7 +672,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
         Page::Settings => {
             let (w, ph) = (440, 400);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
-            c.panel(x, y, w, ph, PANEL, ACCENT);
+            skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("SETTINGS") / 2, y + 12, "SETTINGS", ACCENT);
             let mut row = y + 74;
             // A row: name on the left, value in the middle, - and + (or a toggle) on the right.
@@ -700,15 +709,14 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
         Page::Shop => {
             let (w, ph) = (560, 420);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
-            c.panel(x, y, w, ph, PANEL, ACCENT);
+            skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("SHOP") / 2, y + 12, "SHOP", ACCENT);
             let note = "Coming soon: skins, pets and other cosmetics.";
             c.text(body, cx - body.width(note) / 2, y + 64, note, SOFT);
             let names = ["Class skin", "Weapon skin", "Pet", "Name colour", "Emote", "Pack slot"];
             for (i, name) in names.iter().enumerate() {
                 let (bx, by) = (x + 24 + (i as i32 % 3) * 176, y + 104 + (i as i32 / 3) * 124);
-                c.fill(bx, by, 160, 110, 0x060B11);
-                c.outline(bx, by, 160, 110, LINE);
+                skin::slot(c, bx, by, 160, 110, false);
                 c.disc((bx + 80) as f32, (by + 42) as f32, 24.0, 0x1C2D3D, 256);
                 c.text(body, bx + 80 - body.width("?") / 2, by + 30, "?", MUTE);
                 c.text(small, bx + 80 - small.width(name) / 2, by + 74, name, SOFT);

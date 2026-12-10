@@ -10,6 +10,7 @@
 use crate::assets::{Art, CLASS_COLOR};
 use crate::game::Game;
 use crate::net;
+use crate::skin;
 use crate::ui::{self, button, inside, ACCENT, BG, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look};
@@ -429,7 +430,7 @@ impl Front {
         let (pw, ph) = (440, if self.creating { 470 } else { 400 });
         let (px, py) = ((w - pw) / 2, ((h - ph) / 2 + 40).max(150));
         title(c, art, w / 2, py - 128, now);
-        c.panel(px, py, pw, ph, PANEL, LINE);
+        skin::panel(c, px, py, pw, ph);
         c.fill(px, py, pw, 2, ACCENT);
 
         // Two tabs: sign in, or make an account.
@@ -517,7 +518,7 @@ impl Front {
         }
         let (lw, lx) = (680.min(w - 40), (w - 680.min(w - 40)) / 2);
         let (top, bottom) = (110, h - 96);
-        c.panel(lx, top, lw, bottom - top, PANEL, LINE);
+        skin::panel(c, lx, top, lw, bottom - top);
         // Column heads.
         let cols = [(lx + 44, "WORLD"), (lx + lw - 286, "PLAYERS"), (lx + lw - 110, "PING")];
         for (x, t) in cols {
@@ -672,8 +673,7 @@ impl Front {
                     let what = format!("Level {} {}", ce.level, class(ce.class).name);
                     c.text(&art.small, x + (cw - art.small.width(&what)) / 2, y + 164, &what, col);
                     // What it carries: its weapon, and its gold.
-                    c.fill(x + 16, y + 186, 36, 36, 0x060B11);
-                    c.outline(x + 16, y + 186, 36, 36, LINE);
+                    skin::slot(c, x + 16, y + 186, 36, 36, false);
                     if let Some(sprite) = art.icon(ce.weapon as u32) {
                         c.blit(sprite, x + 34, y + 204, &Look::PLAIN);
                     }

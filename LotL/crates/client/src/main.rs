@@ -24,6 +24,7 @@
 mod assets;
 mod front;
 mod props;
+mod skin;
 mod vfx;
 mod game;
 mod net;
