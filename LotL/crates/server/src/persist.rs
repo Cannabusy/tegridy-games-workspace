@@ -1,0 +1,193 @@
+//! Saved characters: one line each in `data/accounts.tsv`.
+//!
+//! The format is built so that the game can grow without ever costing a player their
+//! character:
+//!
+//! - **Fields are named.** A line is tab-separated `key=value` pairs, in any order. A field
+//!   this version does not write is given its default when read, so adding one never
+//!   invalidates an old save.
+//! - **Unknown fields are kept.** A field this version does not know (written by a newer one)
+//!   is carried through and written back untouched, so rolling the server back loses nothing.
+//! - **Older formats are read, not rejected.** Version 2 and 3 files (positional columns) are
+//!   converted as they load, and the old file is copied to `accounts.tsv.vN.bak` first.
+//! - **Item numbers never change.** Worn and carried items are saved as their ids, which are
+//!   pinned by a test in `lw_shared::item`: new items take new numbers.
+//! - **Nothing is trusted.** What is read is checked by the kernel as it is restored: an item
+//!   that no longer exists, or that the class cannot wear, comes off rather than breaking.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Sender};
+
+const VERSION: u32 = 4;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Saved {
+    pub name: String,
+    pub class: u8,
+    pub level: u16,
+    pub xp: u32,
+    pub gold: i64,
+    pub bank: i64,
+    pub inv: [u32; 4],
+    pub equip: [u8; 4],
+    pub pack: [u8; 8],
+    /// Fields this version does not know, exactly as read: `\tkey=value` repeated.
+    pub extra: String,
+}
+
+fn list<T: ToString>(v: &[T]) -> String {
+    v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
+}
+
+fn parse_list<T: std::str::FromStr + Default + Copy, const N: usize>(v: &str) -> [T; N] {
+    let mut out = [T::default(); N];
+    for (slot, part) in out.iter_mut().zip(v.split(',')) {
+        *slot = part.parse().unwrap_or_default();
+    }
+    out
+}
+
+pub fn line(s: &Saved) -> String {
+    format!(
+        "name={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}{}\n",
+        s.name.replace(['\t', '\n', '\r'], " "),
+        s.class,
+        s.level,
+        s.xp,
+        s.gold,
+        s.bank,
+        list(&s.inv),
+        list(&s.equip),
+        list(&s.pack),
+        s.extra
+    )
+}
+
+pub fn header() -> String {
+    format!("# livingworld accounts v{VERSION}: one character per line, tab-separated key=value. Unknown keys are kept.\n")
+}
+
+/// Read one line of any version this server has ever written.
+fn parse(l: &str) -> Option<Saved> {
+    let f: Vec<&str> = l.split('\t').collect();
+    let n = |i: usize| f.get(i)?.parse::<i64>().ok();
+    if l.starts_with("name=") {
+        let mut s = Saved { level: 1, ..Saved::default() };
+        for field in f {
+            let (key, value) = field.split_once('=')?;
+            match key {
+                "name" => s.name = value.to_string(),
+                "class" => s.class = value.parse().ok()?,
+                "level" => s.level = value.parse().ok()?,
+                "xp" => s.xp = value.parse().unwrap_or(0),
+                "gold" => s.gold = value.parse().unwrap_or(0),
+                "bank" => s.bank = value.parse().unwrap_or(0),
+                "mats" => s.inv = parse_list(value),
+                "worn" => s.equip = parse_list(value),
+                "pack" => s.pack = parse_list(value),
+                _ => s.extra += &format!("\t{field}"),
+            }
+        }
+        return (!s.name.is_empty()).then_some(s);
+    }
+    match f.len() {
+        // Version 3: name class level xp gold bank mats(4) worn(4) pack(8).
+        22 => Some(Saved {
+            name: f[0].to_string(),
+            class: n(1)? as u8,
+            level: n(2)? as u16,
+            xp: n(3)? as u32,
+            gold: n(4)?,
+            bank: n(5)?,
+            inv: std::array::from_fn(|i| n(6 + i).unwrap_or(0) as u32),
+            equip: std::array::from_fn(|i| n(10 + i).unwrap_or(0) as u8),
+            pack: std::array::from_fn(|i| n(14 + i).unwrap_or(0) as u8),
+            extra: String::new(),
+        }),
+        // Version 2, before equipment: name class level xp weapon gold bank mats(4). The
+        // weapon tier it had becomes the class's weapon, ability and armour of that tier.
+        11 => {
+            let (class, tier) = (n(1)? as u8, (n(4)? as u8).min(lw_kernel::item::MAX_TIER));
+            Some(Saved {
+                name: f[0].to_string(),
+                class,
+                level: n(2)? as u16,
+                xp: n(3)? as u32,
+                gold: n(5)?,
+                bank: n(6)?,
+                inv: std::array::from_fn(|i| n(7 + i).unwrap_or(0) as u32),
+                equip: [lw_kernel::item::weapon(class, tier), lw_kernel::item::ability(class, (tier / 2).min(5)), lw_kernel::item::armor(class, tier), 0],
+                pack: [0; 8],
+                extra: String::new(),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Load every saved character. A file from an older version is backed up before it is ever
+/// overwritten, and lines that cannot be read are reported, never silently dropped.
+pub fn load(path: &Path) -> Vec<Saved> {
+    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+    let current = text.lines().next().is_some_and(|h| h.contains(&format!("accounts v{VERSION}:")));
+    if !current && !text.trim().is_empty() {
+        let from = text.lines().next().and_then(|h| h.split("accounts v").nth(1)).and_then(|v| v.split(':').next()).unwrap_or("old").to_string();
+        let backup = path.with_extension(format!("tsv.v{from}.bak"));
+        match std::fs::copy(path, &backup) {
+            Ok(_) => println!("  saves are from format v{from}: converting, original kept at {}", backup.display()),
+            Err(e) => println!("  could not back up old saves ({e}); they will still be converted"),
+        }
+    }
+    let mut out = Vec::new();
+    for l in text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+        match parse(l) {
+            Some(s) => out.push(s),
+            None => println!("  a saved line could not be read and was skipped: {:.60}", l),
+        }
+    }
+    out
+}
+
+/// Start the saver thread. Send it the whole file's text; the newest text wins.
+pub fn saver(path: PathBuf) -> Sender<String> {
+    let (tx, rx) = channel::<String>();
+    std::thread::Builder::new()
+        .name("saver".into())
+        .spawn(move || {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let tmp = path.with_extension("tmp");
+            while let Ok(mut text) = rx.recv() {
+                while let Ok(newer) = rx.try_recv() {
+                    text = newer;
+                }
+                if std::fs::write(&tmp, &text).and_then(|_| std::fs::rename(&tmp, &path)).is_err() {
+                    eprintln!("could not save accounts to {}", path.display());
+                }
+            }
+        })
+        .expect("spawn saver");
+    tx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saves_survive_new_fields_old_versions_and_round_trips() {
+        let s = Saved { name: "Austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9], extra: String::new() };
+        assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
+        // A field from a newer version is kept and written back; a missing one is defaulted.
+        let newer = parse("name=Austin\tclass=2\tlevel=7\tfame=900\tpets=3,4").unwrap();
+        assert_eq!((newer.level, newer.pack, newer.extra.as_str()), (7, [0; 8], "\tfame=900\tpets=3,4"));
+        assert!(line(&newer).contains("\tfame=900\tpets=3,4\n"));
+        // Version 3 and version 2 lines still load.
+        let v3 = parse("Austin\t2\t7\t40\t12\t300\t1\t2\t3\t4\t18\t50\t66\t0\t124\t0\t0\t0\t0\t0\t0\t9").unwrap();
+        assert_eq!(v3, s);
+        let v2 = parse("Austin\t1\t7\t40\t3\t12\t300\t1\t2\t3\t4").unwrap();
+        assert_eq!(v2.equip, [lw_kernel::item::weapon(1, 3), lw_kernel::item::ability(1, 1), lw_kernel::item::armor(1, 3), 0]);
+        assert_eq!(parse("garbage"), None);
+    }
+}

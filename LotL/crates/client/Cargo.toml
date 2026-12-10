@@ -1,0 +1,14 @@
+[package]
+name = "lw-client"
+description = "The game client: a native window, a software renderer, and exactly the code needed to play."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "livingworld"
+path = "src/main.rs"
+
+[dependencies]
+lw-shared = { path = "../shared" }
+lw-draw = { path = "../draw" }
+lw-protocol = { path = "../protocol" }

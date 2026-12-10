@@ -1,0 +1,388 @@
+//! Replication frames.
+//!
+//! After every tick the kernel thread builds one `TickFrame`: every entity encoded once, sorted
+//! by area-of-interest cell, plus the volley events of the last few ticks. Network workers then
+//! assemble each client's snapshot by copying from the cells around that client. An entity's
+//! bytes are never built per viewer, so cost per client does not grow with the size of the world.
+//!
+//! Only what changed is sent. Inside each cell the entities that changed most recently come
+//! first. A client normally receives just that part (a delta). Once a second per cell, and
+//! whenever the client crosses into a new cell, it receives the whole cell (a keyframe) and
+//! forgets anything it knew there that the keyframe does not list. A monster standing idle
+//! therefore costs 8 bytes a second per viewer instead of 120.
+//!
+//! Distance sets the rate. The 3 x 3 cells round a client (24 tiles across: what can hurt it)
+//! update at 15 Hz. The ring outside that, to 40 tiles across, updates at 7.5 Hz.
+
+use lw_kernel::class::*;
+use lw_kernel::config::*;
+use lw_kernel::fx::*;
+use lw_kernel::world::{Kind, Volley, World, V_HEAL, V_PIERCE};
+use lw_protocol::*;
+
+/// Area-of-interest cells are 8 tiles across. A client is sent the 5 x 5 around it.
+pub const AOI_SHIFT: u32 = FX_SHIFT + 3;
+pub const CELL_TILES: i32 = 8;
+/// Dungeon instances rely on this: nobody is sent anything farther away than the rock
+/// between one instance and the next.
+const _: () = assert!(3 * CELL_TILES - 1 <= lw_kernel::dungeon::VIEW_REACH);
+/// Crowd control: at most this many entity records in one snapshot, nearest ring first.
+/// 320 records of 8 bytes at 15 Hz is 38 KB a second: the most a client is ever sent, in the
+/// thickest crowd. What the cap cuts is rotated, so everything in view still updates.
+pub const VIEW_CAP: usize = 320;
+/// How many ticks of volley events a frame carries, so a client that misses a tick loses none.
+pub const VOLLEY_TICKS: usize = 4;
+/// A cell is sent whole every this many snapshots (one second at 15 Hz), staggered by cell.
+const KEYFRAME_EVERY: u64 = 15;
+
+/// Marks a tracked entity as gone, so its removal is announced once and then forgotten.
+const GONE: u64 = 1 << 63;
+
+pub struct TickFrame {
+    pub tick: u32,
+    side: i32,
+    /// Per cell: where its records start, where those changed in the last 2 ticks end (`near`),
+    /// and where those changed in the last 4 ticks end (`far`). The rest did not change.
+    start: Vec<u32>,
+    near: Vec<u32>,
+    far: Vec<u32>,
+    ents: Vec<u8>,
+    vol_start: Vec<u32>,
+    vols: Vec<u8>,
+    pub selfs: Vec<SelfState>,
+    /// Each online visitor's inventory message, ready to send: (revision, start, length) by
+    /// character, into `inv_bytes`.
+    inv_at: Vec<(u32, u32, u32)>,
+    inv_bytes: Vec<u8>,
+    /// Every portal standing this tick: position and its wire record.
+    portals: Vec<(V2, [u8; PORTAL_BYTES])>,
+}
+
+/// One entity for this tick's frame: (cell, age class, id, packed record).
+/// Age class 0 changed within 2 ticks, 1 within 4, 2 is unchanged.
+type Row = (u32, u8, u16, u64);
+
+/// What each entity looked like on the wire last tick, so the next frame knows what changed.
+#[derive(Default)]
+pub struct Tracker {
+    chars: Vec<(u64, u32)>,
+    monsters: Vec<(u64, u32)>,
+    rows: Vec<Row>,
+}
+
+#[inline]
+fn cell_of(side: i32, x: Fx, y: Fx) -> usize {
+    let cx = (x >> AOI_SHIFT).clamp(0, side - 1);
+    let cy = (y >> AOI_SHIFT).clamp(0, side - 1);
+    (cy * side + cx) as usize
+}
+
+#[inline]
+fn wire(v: Fx) -> u16 {
+    (v >> 8).clamp(0, 65535) as u16
+}
+
+/// An entity's record as one number: x, y in 1/16 tile, then its 16 state bits.
+#[inline]
+fn pack(pos: V2, bits: u16) -> u64 {
+    wire(pos.x) as u64 | (wire(pos.y) as u64) << 16 | (bits as u64) << 32
+}
+
+/// Health in 31sts, rounded up, so only the dead read as zero.
+#[inline]
+fn hp31(hp: i32, max: i32) -> u8 {
+    ((hp.max(0) * 31 + max - 1) / max.max(1)).clamp(1, 31) as u8
+}
+
+#[inline]
+fn cell_of_packed(side: i32, rec: u64) -> u32 {
+    cell_of(side, ((rec & 0xFFFF) as Fx) << 8, ((rec >> 16 & 0xFFFF) as Fx) << 8) as u32
+}
+
+/// Track one entity for this tick. Emits a row if it is present, or if it just went away:
+/// a record with zero health, which tells clients to remove it.
+fn note(slot: &mut (u64, u32), rows: &mut Vec<Row>, side: i32, tick: u32, id: u16, now: Option<u64>) {
+    match now {
+        Some(rec) => {
+            if slot.0 != rec {
+                *slot = (rec, tick);
+            }
+            let class = match tick.wrapping_sub(slot.1) {
+                0..=1 => 0,
+                2..=3 => 1,
+                _ => 2,
+            };
+            rows.push((cell_of_packed(side, rec), class, id, rec));
+        }
+        None => {
+            if slot.0 != 0 && slot.0 & GONE == 0 {
+                // Keep the last position, zero the health, and remember when it left.
+                *slot = ((slot.0 & 0xFFFF_FFFF) | GONE, tick);
+            }
+            if slot.0 & GONE != 0 && tick.wrapping_sub(slot.1) <= 3 {
+                let rec = slot.0 & 0xFFFF_FFFF;
+                rows.push((cell_of_packed(side, rec), (tick.wrapping_sub(slot.1) > 1) as u8, id, rec));
+            }
+        }
+    }
+}
+
+impl Tracker {
+    pub fn build(&mut self, world: &World, acks: &[(u16, u8)], recent: &[Vec<Volley>; VOLLEY_TICKS]) -> TickFrame {
+        let side = (world.side >> AOI_SHIFT) + 1;
+        let cells = (side * side) as usize;
+        let tick = world.tick;
+        self.chars.resize(world.chars.len(), (0, 0));
+        self.monsters.resize(world.monsters.len(), (0, 0));
+        self.rows.clear();
+
+        for (c, slot) in world.chars.iter().zip(self.chars.iter_mut()) {
+            let now = (c.online && c.alive()).then(|| {
+                pack(c.pos, char_bits(hp31(c.hp, c.max_hp()), c.class, c.shot_count, c.input.aim))
+            });
+            note(slot, &mut self.rows, side, tick, c.id as u16, now);
+        }
+        for (i, (m, slot)) in world.monsters.iter().zip(self.monsters.iter_mut()).enumerate() {
+            let now = (m.respawn_at == 0).then(|| {
+                let target = world.chars.get(m.target as usize);
+                let facing = target.map_or(0, |t| m.pos.angle_to(t.pos));
+                pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), m.kind, target.is_some(), tick < m.stun_until, facing))
+            });
+            note(slot, &mut self.rows, side, tick, MONSTER_BIT | i as u16, now);
+        }
+
+        // Counting sort by cell, most recently changed first within each cell.
+        let mut start = vec![0u32; cells + 1];
+        let mut class_count = vec![[0u32; 2]; cells];
+        for &(cell, class, ..) in &self.rows {
+            start[cell as usize + 1] += 1;
+            if class < 2 {
+                class_count[cell as usize][class as usize] += 1;
+            }
+        }
+        for i in 1..=cells {
+            start[i] += start[i - 1];
+        }
+        let near: Vec<u32> = (0..cells).map(|c| start[c] + class_count[c][0]).collect();
+        let far: Vec<u32> = (0..cells).map(|c| near[c] + class_count[c][1]).collect();
+        let mut cursors = [start[..cells].to_vec(), near.clone(), far.clone()];
+        let mut ents = vec![0u8; self.rows.len() * ENTITY_BYTES];
+        let mut rec = Vec::with_capacity(VOLLEY_BYTES);
+        for &(cell, class, id, r) in &self.rows {
+            let cursor = &mut cursors[class as usize][cell as usize];
+            rec.clear();
+            write_entity(&mut rec, id, r as u16, (r >> 16) as u16, (r >> 32) as u16);
+            let at = *cursor as usize * ENTITY_BYTES;
+            ents[at..at + ENTITY_BYTES].copy_from_slice(&rec);
+            *cursor += 1;
+        }
+
+        // Volley events from the last few ticks, sorted the same way.
+        let mut vol_start = vec![0u32; cells + 1];
+        for v in recent.iter().flatten() {
+            vol_start[cell_of(side, v.origin.x, v.origin.y) + 1] += 1;
+        }
+        for i in 1..=cells {
+            vol_start[i] += vol_start[i - 1];
+        }
+        let mut cursor: Vec<u32> = vol_start[..cells].to_vec();
+        let mut vols = vec![0u8; vol_start[cells] as usize * VOLLEY_BYTES];
+        for v in recent.iter().flatten() {
+            rec.clear();
+            VolleyMsg {
+                x: wire(v.origin.x),
+                y: wire(v.origin.y),
+                age: tick.wrapping_sub(v.start) as u8,
+                count: v.count,
+                base: v.base,
+                spread: v.spread,
+                shot: v.shot,
+                flags: v.hostile as u8 * VF_HOSTILE
+                    | (v.flags & V_PIERCE != 0) as u8 * VF_PIERCE
+                    | (v.flags & V_HEAL != 0) as u8 * VF_HEAL,
+                who: if v.hostile { 0 } else { world.chars.get(v.owner as usize).map_or(0, |c| c.class + 1) },
+            }
+            .encode(&mut rec);
+            let cell = cell_of(side, v.origin.x, v.origin.y);
+            let at = cursor[cell] as usize * VOLLEY_BYTES;
+            vols[at..at + VOLLEY_BYTES].copy_from_slice(&rec);
+            cursor[cell] += 1;
+        }
+
+        let selfs = world
+            .chars
+            .iter()
+            .map(|c| SelfState {
+                x: c.pos.x,
+                y: c.pos.y,
+                hp: c.hp.max(0) as u16,
+                max_hp: c.max_hp() as u16,
+                level: c.level as u8,
+                weapon: c.weapon,
+                potions: c.inv[POTION].min(255) as u8,
+                flags: (if c.alive() { 0 } else { SELF_DEAD })
+                    | (if world.in_town(c.pos) { SELF_SAFE } else { 0 })
+                    | (if world.tick < c.combat_until && world.terrain.in_wilderness(c.pos) { SELF_COMBAT } else { 0 })
+                    | (if world.tick < c.foe_until { SELF_PVP } else { 0 })
+                    | (if world.terrain.in_wilderness(c.pos) { (c.combat_until.saturating_sub(world.tick).div_ceil(TICK_HZ)).min(15) as u8 } else { 0 }) << SELF_CALM_SHIFT,
+                gold: (c.gold + c.bank).clamp(0, u32::MAX as i64) as u32,
+                xp_pct: if c.level >= MAX_LEVEL { 100 } else { (c.xp * 100 / xp_need(c.level)).min(100) as u8 },
+                ack: acks.get(c.id as usize).map_or(0, |a| a.0),
+                queue: acks.get(c.id as usize).map_or(0, |a| a.1),
+                mp: c.mp.max(0) as u16,
+                max_mp: c.max_mp() as u16,
+                class: c.class,
+                stats: [ATT, DEF, SPD, DEX, VIT, WIS].map(|i| c.stats[i].min(255) as u8),
+            })
+            .collect();
+
+        // Inventories: worn items, the pack, and the owner's loot bags. Bags are grouped by
+        // owner once, so this stays linear however many there are.
+        let mut by_owner: Vec<usize> = (0..world.bags.len()).collect();
+        by_owner.sort_by_key(|&i| world.bags[i].owner);
+        let mut inv_at = vec![(0u32, 0u32, 0u32); world.chars.len()];
+        let mut inv_bytes = Vec::new();
+        for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
+            let from = inv_bytes.len();
+            inv_bytes.push(S_INV);
+            inv_bytes.extend_from_slice(&c.equip);
+            inv_bytes.extend_from_slice(&c.pack);
+            let first = by_owner.partition_point(|&i| world.bags[i].owner < c.id);
+            let mine = by_owner[first..].iter().take_while(|&&i| world.bags[i].owner == c.id);
+            inv_bytes.push(mine.clone().count() as u8);
+            for &i in mine {
+                let bag = &world.bags[i];
+                inv_bytes.extend_from_slice(&wire(bag.pos.x).to_le_bytes());
+                inv_bytes.extend_from_slice(&wire(bag.pos.y).to_le_bytes());
+                inv_bytes.extend_from_slice(&bag.items);
+            }
+            inv_at[c.id as usize] = (c.inv_rev, from as u32, (inv_bytes.len() - from) as u32);
+        }
+
+        let mut inside = vec![0u8; world.instances.len()];
+        for c in world.chars.iter().filter(|c| c.online) {
+            if let Some(slot) = world.terrain.pocket_at(c.pos) {
+                inside[slot] = inside[slot].saturating_add(1);
+            }
+        }
+        let portals = world
+            .portals
+            .iter()
+            .map(|p| {
+                let (x, y) = (wire(p.pos.x).to_le_bytes(), wire(p.pos.y).to_le_bytes());
+                let seed = world.instances[p.pocket as usize].seed.to_le_bytes();
+                let secs = (p.expires.saturating_sub(tick) / TICK_HZ).min(255) as u8;
+                (p.pos, [x[0], x[1], y[0], y[1], p.dungeon, secs, p.pocket, inside[p.pocket as usize], seed[0], seed[1], seed[2], seed[3]])
+            })
+            .collect();
+
+        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals }
+    }
+}
+
+impl TickFrame {
+    pub fn empty() -> Self {
+        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new() }
+    }
+
+    /// The portals within sight of a character, as one message.
+    pub fn portals_msg(&self, ch: u32, out: &mut Vec<u8>) {
+        let me = self.selfs.get(ch as usize).map_or(V2::new(0, 0), |s| V2::new(s.x, s.y));
+        out.extend_from_slice(&[S_PORTALS, 0]);
+        for (_, rec) in self.portals.iter().filter(|(pos, _)| pos.dist2(me) <= sq(tiles(40))).take(40) {
+            out.extend_from_slice(rec);
+            out[1] += 1;
+        }
+    }
+
+    /// A character's inventory message and its revision, if it is an online visitor.
+    pub fn inv(&self, ch: u32) -> Option<(u32, &[u8])> {
+        let &(rev, at, len) = self.inv_at.get(ch as usize)?;
+        (len > 0).then(|| (rev, &self.inv_bytes[at as usize..(at + len) as usize]))
+    }
+
+    /// Append one client's snapshot to `out`.
+    ///
+    /// `since` is the tick of the last snapshot this client was sent, so only newer volleys go
+    /// out. `home` is the cell the client was in then: a different cell now means keyframes all
+    /// round. `serial` staggers the once-a-second keyframes. Returns true if the crowd cap cut
+    /// anything.
+    pub fn assemble(&self, ch: u32, since: u32, home: &mut Option<(i32, i32)>, serial: u64, out: &mut Vec<u8>, volleys: &mut Vec<u8>) -> bool {
+        let Some(me) = self.selfs.get(ch as usize) else { return false };
+        let head = out.len();
+        write_snap_head(out, self.tick, me, 0, 0);
+        out.push(0);
+        let cx = (me.x >> AOI_SHIFT).clamp(0, self.side - 1);
+        let cy = (me.y >> AOI_SHIFT).clamp(0, self.side - 1);
+        let moved_cell = *home != Some((cx, cy));
+        volleys.clear();
+        *home = Some((cx, cy));
+
+        // Nearest ring first, so in a crowd it is the far cells the cap cuts. Within a ring the
+        // starting cell rotates every snapshot, so what is cut still gets its turn: under load
+        // far entities update less often instead of not at all. The outer ring is only visited
+        // on every other snapshot.
+        let turn = (self.tick >> 1) as u64 + serial;
+        let outer_turn = turn % 2 == 0;
+        let (mut ents, mut segs, mut vols, mut trimmed) = (0usize, 0u8, 0usize, false);
+        for ring in 0..=2i32 {
+            let width = 2 * ring + 1;
+            let offset = (turn % (width * width) as u64) as i32;
+            for step in 0..width * width {
+                {
+                    let at = (step + offset) % (width * width);
+                    let (dx, dy) = (at % width - ring, at / width - ring);
+                    let (x, y) = (cx + dx, cy + dy);
+                    if dx.abs().max(dy.abs()) != ring || x < 0 || y < 0 || x >= self.side || y >= self.side {
+                        continue;
+                    }
+                    let cell = (y * self.side + x) as usize;
+
+                    // Volleys from every cell in range, every snapshot: they are never rate-limited.
+                    // Byte 4 is the volley's age: send it only if it started after the last snapshot.
+                    let (a, b) = (self.vol_start[cell] as usize, self.vol_start[cell + 1] as usize);
+                    for rec in self.vols[a * VOLLEY_BYTES..b * VOLLEY_BYTES].chunks_exact(VOLLEY_BYTES) {
+                        if self.tick.wrapping_sub(rec[4] as u32) > since {
+                            volleys.extend_from_slice(rec);
+                            vols += 1;
+                        }
+                    }
+
+                    let key = moved_cell || ((self.tick >> 1) as u64 + cell as u64 + serial) % KEYFRAME_EVERY == 0;
+                    if ring == 2 && !outer_turn && !key {
+                        continue;
+                    }
+                    let a = self.start[cell] as usize;
+                    let b = if key {
+                        self.start[cell + 1]
+                    } else if ring == 2 {
+                        self.far[cell]
+                    } else {
+                        self.near[cell]
+                    } as usize;
+                    if a == b && !key {
+                        continue;
+                    }
+                    let take = (b - a).min(VIEW_CAP - ents);
+                    let partial = take < b - a;
+                    trimmed |= partial;
+                    out.extend_from_slice(&[x as u8, y as u8, key as u8 * SEG_KEY | partial as u8 * SEG_PARTIAL]);
+                    out.extend_from_slice(&(take as u16).to_le_bytes());
+                    // When the cap cuts a cell short, start somewhere new each snapshot, so every
+                    // entity in it is sent in turn instead of the same ones every time.
+                    let first = if partial { a + (turn as usize * take.max(1)) % (b - a) } else { a };
+                    let run = take.min(b - first);
+                    out.extend_from_slice(&self.ents[first * ENTITY_BYTES..(first + run) * ENTITY_BYTES]);
+                    out.extend_from_slice(&self.ents[a * ENTITY_BYTES..(a + take - run) * ENTITY_BYTES]);
+                    ents += take;
+                    segs += 1;
+                }
+            }
+        }
+        out.extend_from_slice(volleys);
+        out[head + 28..head + 30].copy_from_slice(&(ents as u16).to_le_bytes());
+        out[head + 30..head + 32].copy_from_slice(&(vols as u16).to_le_bytes());
+        out[head + SNAP_HEAD] = segs;
+        trimmed
+    }
+}

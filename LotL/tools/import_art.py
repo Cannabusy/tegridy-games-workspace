@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+"""Turn the purchased art packs into this engine's content pack art.
+
+    python tools/import_art.py --packs "D:/art"                 # folder holding the pack zips
+    python tools/import_art.py --packs D:/art --zip 2classes=D:/other/2classes.zip
+    python tools/import_art.py --packs D:/art --skin class-soldier     # rebuild one skin, keep the rest
+
+A "zip" may also be a folder (the Soldier is read from the sprite-viewer's export folder).
+
+Reads the zips directly (nothing to unpack) and writes:
+
+    content/sprites/chars/<skin>/<Clip>.png   one sheet per clip: a row per facing, a column per frame
+    content/sprites/fx/<Name>.png             a projectile: its frames side by side, pointing right
+    content/tiles/ground.png                  (only with --only ground; the game no longer reads it)
+    content/skins.json                        rigs and skins for every character below
+
+It does not touch enemies.json, shots.json or world.json, which say which skin and which
+projectile each thing uses. Needs Python 3.9+, Pillow and numpy.
+
+The tables below are the whole mapping from pack art to game art. To try another creature,
+change its source here and run again.
+"""
+
+import argparse
+import io
+import json
+import os
+import re
+import sys
+import zipfile
+
+import numpy as np
+from PIL import Image
+
+# Zip files, by a short name. Override any with --zip name=path.
+ZIPS = {
+    "2classes": "2classes.zip",
+    # A folder, not a zip: the Herosmith "Layers" export of the Soldier (sprite-viewer project).
+    "soldier": "sprite-viewer/assets/Soldier",
+    "cp1": "2D Character pack 1.zip",
+    "hdenemy": "2D HD Enemy pack 1.zip",
+    "orcs": "2D Orcs and Goblins - TopDown - V1.0.zip",
+    "demons": "2D Demons - TopDown assetpack v1.1.zip",
+    "animals": "2D Animals mega Pack 1 V2.zip",
+    "tiles": "Fantasy tileset - 2D Isometric V1.1.zip",
+    "fx_barb": "Projectiles - Barbarian pack HD.zip",
+    "fx_ssi1": "SmallScaleInt 2D Projectiles Character Pack 1.zip",
+    "fx_hd1": "Projectiles - 2D HD Character pack 1.zip",
+    "fx_ssi2": "Projectiles Character Pack 2.zip",
+}
+
+# The game's clip names, and the role each plays (see ROLES in crates/shared/src/content.rs).
+ROLE_OF = {"Idle": "idle", "Walk": "walk", "Run": "run", "Back": "back", "Left": "left", "Right": "right",
+           "Attack": "attack", "AttackRun": "attack_run", "Cast": "cast", "Hurt": "hurt", "Die": "die"}
+FPS = {"Idle": 12, "Walk": 15, "Run": 20, "Back": 20, "Left": 20, "Right": 20,
+       "Attack": 22, "AttackRun": 22, "Cast": 20, "Hurt": 22, "Die": 15}
+LOOPS = {"Idle", "Walk", "Run", "Back", "Left", "Right"}
+
+# Source clip names for each kind of pack. The first name that exists wins.
+SSI_CHAR = {"Idle": ["Idle"], "Walk": ["Walk"], "Run": ["Run"], "Back": ["RunBackwards"], "Left": ["StrafeLeft"],
+            "Right": ["StrafeRight"], "Hurt": ["TakeDamage"], "Die": ["Die"]}
+# Creatures turn to face where they go rather than strafe: their strafe clips would cost a
+# third more memory for little.
+TOPDOWN = {"Idle": ["Idle"], "Walk": ["Walk"], "Run": ["Run"], "Attack": ["Attack 1"],
+           "AttackRun": ["Run Attack"], "Cast": ["Attack 2"], "Hurt": ["TakeDamage 1", "TakeDamage"], "Die": ["Die 1", "Die"]}
+SIMPLE = {"Idle": ["Idle"], "Walk": ["Walk", "Run"], "Run": ["Run"], "Attack": ["Attack1"], "Cast": ["Attack2"],
+          "Hurt": ["TakeDamage"], "Die": ["Die"]}
+HERO = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Fwd_Loop"], "Run": ["Jog_Fwd_Loop"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+
+# Every skin: where its art is, and how tall it stands, in tiles, facing the viewer at rest.
+# Each pack draws its figures at a different size in its cells, so the script measures the
+# figure and sizes it to this height: a Knight and an orc look the same scale whatever the pack.
+#   kind "sheet":  a folder of grid sheets, rows E, SE, S, SW, W, NW, N, NE (SmallScaleInt)
+#   kind "frames": a folder of clips, each a folder per facing of single frames (HD Enemy pack)
+#   kind "hero":   HeroSmith exports: <prefix>_<Clip>.png + .json, rows S, SW, W, NW, N, NE, E, SE
+CHARS = [
+    # Player classes, in class order: Priest, Knight, Wizard, Archer.
+    dict(id="class-priest", zip="cp1", kind="sheet", src="2D Character pack 1/Spritesheets/Shadowless/4Paladin", suffix="_Shadowless",
+         clips={**SSI_CHAR, "Attack": ["Melee"], "AttackRun": ["MeleeRun"], "Cast": ["CastSpell"]}, tall=1.6),
+    dict(id="class-knight", zip="2classes", kind="hero", src="Knight/Knight_Isometric_",
+         clips={**HERO, "Attack": ["Sword_Regular_A"], "Cast": ["Shield_OneShot"]}, tall=1.6),
+    dict(id="class-wizard", zip="cp1", kind="sheet", src="2D Character pack 1/Spritesheets/Shadowless/3Wizard", suffix="_Shadowless",
+         clips={**SSI_CHAR, "Attack": ["QuickShot"], "AttackRun": ["AttackRun"], "Cast": ["CastSpell"]}, tall=1.6),
+    dict(id="class-archer", zip="2classes", kind="hero", src="Archer/Yeoman_Isometric_",
+         clips={**HERO, "Attack": ["Bow_RapidShoot_Loop"], "Cast": ["Bow_Shoot"]}, tall=1.6),
+    # The Soldier takes the Wizard's class slot (class id 2). Its upper/lower split for
+    # shooting on the run is made from the layer images by tools/make_split.py.
+    dict(id="class-soldier", zip="soldier", kind="hero", src="Soldier_Isometric_",
+         clips={"Idle": ["Rifle_Idle_Loop"], "Walk": ["Rifle_Walk_Loop"], "Run": ["Rifle_Run_Loop"], "Attack": ["Rifle_Shoot"],
+                "Cast": ["Rifle_Pump"], "Hurt": ["Rifle_Hit"], "Die": ["Rifle_Death"]}, tall=1.6),
+    # Realm tier 1: beasts.
+    dict(id="grey-wolf", zip="animals", kind="sheet", src="2D Animals mega Pack 1/Spritesheets/Shadowless/Grey Wolf", suffix="_Shadowless", clips=SIMPLE, tall=1.1),
+    dict(id="hyena", zip="animals", kind="sheet", src="2D Animals mega Pack 1/Spritesheets/Shadowless/Hayena", suffix="_Shadowless",
+         clips={"Idle": ["Hyena idle"], "Walk": ["Hyena Fast walk"], "Run": ["Hyena run"], "Attack": ["Hyena Attacking"],
+                "Cast": ["Hyena Jump attack"], "Hurt": ["Hyena TakeDamage"], "Die": ["Hyena Die"]}, tall=1.1),
+    # Tier 2: goblins.
+    dict(id="goblin-scout", zip="orcs", kind="sheet", src="2D Orcs and Goblins - TopDown - V1.0/Combined/Goblin 01", clips=TOPDOWN, tall=1.3),
+    dict(id="goblin-lancer", zip="orcs", kind="sheet", src="2D Orcs and Goblins - TopDown - V1.0/Combined/Goblin 05", clips=TOPDOWN, tall=1.3),
+    # Tier 3: orcs.
+    dict(id="orc-warrior", zip="orcs", kind="sheet", src="2D Orcs and Goblins - TopDown - V1.0/Combined/Orc 01", clips=TOPDOWN, tall=1.7),
+    dict(id="orc-berserker", zip="orcs", kind="sheet", src="2D Orcs and Goblins - TopDown - V1.0/Combined/Orc 06", clips=TOPDOWN, tall=1.7),
+    # Tier 4: renegades.
+    dict(id="renegade-soldier", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/3Footsoldier", clips=SIMPLE, tall=1.6),
+    dict(id="renegade-caster", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/10Caster", clips=SIMPLE, tall=1.6),
+    # Tier 5: demons.
+    dict(id="demon-spawn", zip="demons", kind="sheet", src="Combined/Demon Spawn 3", clips=TOPDOWN, tall=1.7),
+    dict(id="hellbeast", zip="demons", kind="sheet", src="Combined/Demon Beast 1", clips=TOPDOWN, tall=2.0),
+    # Lair and dungeon bosses.
+    dict(id="old-grizzly", zip="animals", kind="sheet", src="2D Animals mega Pack 1/Spritesheets/Shadowless/Grizzly", suffix="_Shadowless", clips=SIMPLE, tall=2.8),
+    dict(id="orc-warlord", zip="orcs", kind="sheet", src="2D Orcs and Goblins - TopDown - V1.0/Combined/Orc 12", clips=TOPDOWN, tall=3.0),
+    dict(id="renegade-commander", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/9Commander", clips=SIMPLE, tall=2.8),
+    dict(id="demon-lord", zip="demons", kind="sheet", src="Combined/Demon Elite 2", clips=TOPDOWN, tall=3.2),
+    # In the pack for the editor, not spawned yet.
+    dict(id="imp", zip="demons", kind="sheet", src="Combined/Imp 1", clips=TOPDOWN, tall=1.2),
+    dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
+    dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
+    dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),
+]
+
+# Projectiles: (output name, zip, folder of frames). Art points right.
+FX = [
+    # (name, zip, folder, first frame, last frame, anchor). Frames first..last loop while it
+    # flies. Anchor "head": the shot's position is the front of a streak; "center": its middle.
+    ("HolySpell", "fx_ssi1", "Projectiles Character Pack 1/Spell Sprites/HolySpell", 4, 10, "head"),
+    ("LightArcSpell", "fx_ssi1", "Projectiles Character Pack 1/Spell Sprites/LightArcSpell", 5, 12, "head"),
+    ("FireSpell", "fx_hd1", "Projectiles - 2D HD Character pack 1/Spells/FireSpell", 4, 14, "head"),
+    ("Arrow", "fx_barb", "Arrows/Arrow", 3, 14, "head"),
+    ("FireArrow", "fx_barb", "Arrows/FireArrow", 3, 14, "head"),
+    ("SwordAoE", "fx_barb", "AoE/SwordAoE", 3, 9, "center"),
+    ("DeathSpell", "fx_ssi1", "Projectiles Character Pack 1/Spell Sprites/DeathSpell", 2, 12, "center"),
+    ("MagicArrow", "fx_ssi1", "Projectiles Character Pack 1/Arrow Sprites/MagicArrow", 3, 14, "head"),
+    ("PoisonSpell", "fx_barb", "Spells/PoisonSpell", 4, 14, "head"),
+    ("DeathBolt", "fx_hd1", "Projectiles - 2D HD Character pack 1/Spells/DeathSpell", 4, 14, "head"),
+    ("Fireball", "fx_barb", "Spells/FireSpell", 3, 11, "head"),
+    ("IceSpell", "fx_barb", "Spells/IceSpell", 3, 14, "head"),
+    ("MeleeAoe", "fx_ssi1", "Projectiles Character Pack 1/AoE Sprites/MeleeAoe", 8, 12, "center"),
+    ("SphereAoe", "fx_ssi1", "Projectiles Character Pack 1/AoE Sprites/SphereAoe", 9, 12, "center"),
+    ("SunAoE", "fx_hd1", "Projectiles - 2D HD Character pack 1/AoE/FireAoE", 5, 9, "center"),
+    ("SmallFire", "fx_ssi1", "Projectiles Character Pack 1/Spell Sprites/FireSpell", 3, 14, "head"),
+    ("ClawArc", "fx_hd1", "Projectiles - 2D HD Character pack 1/AoE/SwordAoE", 3, 10, "center"),
+    ("NatureSpell", "fx_ssi2", "Projectiles Character Pack 2/Spells/NatureSpell", 3, 14, "head"),
+    ("PoisonAoE", "fx_barb", "AoE/PoisonAoE", 4, 8, "center"),
+    ("ArcSpell", "fx_barb", "Spells/ArcSpell", 3, 14, "head"),
+]
+FX_MAX = 160  # longest side of a projectile frame, in pixels, after cropping
+
+# Ground: for each tile kind (in the order of TILE_NAMES in crates/shared/src/terrain.rs),
+# four variants, each a list of tileset tiles laid on top of each other, and a colour pass.
+# Tiles are the "_S" views from Environment/; only their flat top is used.
+G = "Fantasy tileset - 2D Isometric/Environment/Ground "
+GROUND = [
+    ("Ocean", [["water"]] * 4, "ocean"),
+    ("Shallows", [["water"]] * 4, "shallow"),
+    ("Sand", [["A1"], ["A1", "E14"], ["A1", "E12"], ["A1", "E15"]], "sand"),
+    ("Grassland", [["A2"], ["A2", "A8"], ["A2", "A9"], ["A2", "A7"]], None),
+    ("Forest", [["A2", "A18", "A10"], ["A2", "A18", "A11"], ["A2", "A18", "A12"], ["A2", "A18", "A11", "A12"]], None),
+    ("Swamp", [["A2", "A18", "A10"], ["A2", "A18", "A11"], ["A2", "A18", "A12"], ["A2", "A18", "A11", "A12"]], "swamp"),
+    ("Snowfield", [["A1"], ["A1", "E10"], ["A1", "E13"], ["A1", "E11"]], "snow"),
+    ("Stone", [["D2"], ["D3"], ["D2", "E10"], ["D3", "E13"]], None),
+    ("Lobby", [["H1"], ["H4"], ["H1"], ["H4"]], None),
+    ("Landing glade", [["A2", "J8"], ["A2", "A6"], ["A2", "J7"], ["A2"]], "glade"),
+    ("Rock", [["D2"], ["D3"], ["D2"], ["D3"]], "wall"),
+    ("Dungeon floor", [["A1", "E1"], ["A1", "E4"], ["A1", "E7"], ["A1", "B1"]], "floor"),
+]
+TEX = 64
+
+DIRS_E_FIRST = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
+
+
+class Packs:
+    def __init__(self, folder, overrides):
+        self.paths = {k: overrides.get(k, os.path.join(folder, v)) for k, v in ZIPS.items()}
+        self.open = {}
+
+    def zip(self, name):
+        if name not in self.open:
+            path = self.paths[name]
+            if not os.path.exists(path):
+                sys.exit(f"missing pack '{name}': {path} (pass --zip {name}=PATH)")
+            if os.path.isdir(path):
+                names = {os.path.relpath(os.path.join(d, f), path).replace(os.sep, "/") for d, _, fs in os.walk(path) for f in fs}
+                self.open[name] = (path, names)
+            else:
+                z = zipfile.ZipFile(path)
+                self.open[name] = (z, set(z.namelist()))
+        return self.open[name]
+
+    def read(self, name, member):
+        z, _ = self.zip(name)
+        if isinstance(z, str):
+            with open(os.path.join(z, member), "rb") as f:
+                return f.read()
+        return z.read(member)
+
+    def image(self, name, member):
+        return Image.open(io.BytesIO(self.read(name, member))).convert("RGBA")
+
+    def text(self, name, member):
+        return self.read(name, member).decode("utf-8")
+
+    def names(self, name):
+        return self.zip(name)[1]
+
+
+def pick(available, wanted):
+    for w in wanted:
+        if w in available:
+            return w
+    return None
+
+
+def load_clip(packs, ch, src_clip):
+    """One clip as frames[dir][frame] (Images, all one cell size), dirs in the source's order."""
+    z, kind = ch["zip"], ch["kind"]
+    if kind == "sheet":
+        sheet = packs.image(z, f"{ch['src']}/{src_clip}{ch.get('suffix', '')}.png")
+        cell = sheet.height // 8
+        n = sheet.width // cell
+        return [[sheet.crop((f * cell, d * cell, (f + 1) * cell, (d + 1) * cell)) for f in range(n)] for d in range(8)]
+    if kind == "frames":
+        names = packs.names(z)
+        out = []
+        for d in DIRS_E_FIRST:
+            pre = f"{ch['src']}/{src_clip}/{d}/"
+            files = sorted(n for n in names if n.startswith(pre) and n.endswith(".png"))
+            out.append([packs.image(z, f) for f in files])
+        n = min(len(r) for r in out)
+        return [r[:n] for r in out]
+    if kind == "hero":
+        sheet = packs.image(z, f"{ch['src']}{src_clip}.png")
+        meta = json.loads(packs.text(z, f"{ch['src']}{src_clip}.json"))
+        n = int(meta["clips"][src_clip]["frames"]) if src_clip in meta.get("clips", {}) else sheet.width // 128
+        cell = sheet.height // 8
+        return [[sheet.crop((f * cell, d * cell, (f + 1) * cell, (d + 1) * cell)) for f in range(n)] for d in range(8)]
+    raise ValueError(kind)
+
+
+def available_clips(packs, ch):
+    names = packs.names(ch["zip"])
+    if ch["kind"] == "sheet":
+        pre, suf = ch["src"] + "/", ch.get("suffix", "") + ".png"
+        return {n[len(pre):-len(suf)] for n in names if n.startswith(pre) and n.endswith(suf) and "/" not in n[len(pre):]}
+    if ch["kind"] == "frames":
+        pre = ch["src"] + "/"
+        return {n[len(pre):].split("/")[0] for n in names if n.startswith(pre) and n.count("/") > pre.count("/")}
+    pre = ch["src"]
+    return {n[len(pre):-4] for n in names if n.startswith(pre) and n.endswith(".png")}
+
+
+# A figure's size is the square root of its solid area (a Knight standing 1.6 tiles tall has
+# about 0.6 x 1.6 tiles of it): unlike its height, that compares a figure drawn from above with
+# one drawn from the side.
+MASS_PER_TALL = 0.6
+
+
+def mass(frames):
+    """Square root of the solid area of the idle clip, averaged over every facing."""
+    areas = [(np.asarray(f)[:, :, 3] >= 160).sum() for row in frames for f in row[::3]]
+    return float(np.sqrt(np.mean(areas)))
+
+
+def feet(frames, south):
+    """Where the feet are in a cell, and how tall the figure stands above them: from the idle
+    clip facing the viewer (row `south`)."""
+    cell = frames[0][0].width
+    top, bottom = cell, 0
+    for f in frames[south][:: max(1, len(frames[south]) // 5)]:
+        a = np.asarray(f)[:, :, 3]
+        rows = np.where((a >= 200).any(axis=1))[0]
+        if len(rows):
+            top, bottom = min(top, int(rows[0])), max(bottom, int(rows[-1]))
+    foot = max(cell // 2, bottom - cell // 40)
+    return (cell // 2, foot), max(1, foot - top)
+
+
+def build_chars(packs, out_dir, only=None):
+    rigs, skins = [], []
+    for ch in CHARS:
+        if only and ch["id"] not in only:
+            continue
+        have = available_clips(packs, ch)
+        folder = f"chars/{ch['id']}"
+        os.makedirs(os.path.join(out_dir, "sprites", folder), exist_ok=True)
+        clips, anchor, cell, height = [], None, None, None
+        south = 0 if ch["kind"] == "hero" else 2
+        for name, wanted in ch["clips"].items():
+            src = pick(have, wanted)
+            if src is None:
+                print(f"  {ch['id']}: no {name} clip (looked for {wanted})")
+                continue
+            frames = load_clip(packs, ch, src)
+            cell = frames[0][0].width
+            n = len(frames[0])
+            sheet = Image.new("RGBA", (cell * n, cell * 8))
+            for d in range(8):
+                for f in range(n):
+                    sheet.paste(frames[d][f], (f * cell, d * cell))
+            # Some packs leave nearly invisible specks all over the cell (alpha under 8): they
+            # make every frame as big as its cell for nothing. Clear them.
+            px = np.array(sheet)
+            px[px[:, :, 3] < 8] = 0
+            sheet = Image.fromarray(px, "RGBA")
+            sheet.save(os.path.join(out_dir, "sprites", folder, name + ".png"), optimize=True)
+            if name == "Idle":
+                anchor, height = feet(frames, south)
+                size = mass(frames)
+            clips.append({"name": name, "file": name + ".png", "frames": n, "fps": FPS[name], "loop": name in LOOPS})
+        if cell is None:
+            sys.exit(f"{ch['id']}: found none of its clips in {ch['src']}")
+        hero = ch["kind"] == "hero"
+        # How many sheet pixels make a tile, so the figure is the size of a `tall` Knight.
+        # Height alone makes figures drawn from above too big, area alone makes slim ones too
+        # big: take the middle of the two.
+        tile_px = max(1, round(np.sqrt(size / (MASS_PER_TALL * ch["tall"]) * height / ch["tall"])))
+        rigs.append({
+            "id": ch["id"], "cell": [cell, cell], "anchor": list(anchor), "dirs": 8,
+            "first_faces_deg": 90 if hero else 0, "clockwise": True, "tile_px": tile_px,
+            # HeroSmith art is pixel art: resize it by whole pixels, never blur it.
+            "smooth": cell >= 96 and not hero,
+            "roles": {ROLE_OF[c["name"]]: c["name"] for c in clips},
+            "clips": clips,
+        })
+        skins.append({"id": ch["id"], "rig": ch["id"], "scale": 1,
+                      "layers": [{"folder": folder, "tint": "#FFFFFF", "gain": 1}]})
+        print(f"  {ch['id']}: {len(clips)} clips, {cell}px cells, feet at {anchor}, {height}px tall, {tile_px}px a tile")
+    if only:
+        # Rebuild only these: keep every other rig and skin as it is, in its place.
+        with open(os.path.join(out_dir, "skins.json")) as f:
+            old = json.load(f)
+        for key, new in (("rigs", rigs), ("skins", skins)):
+            for item in new:
+                at = next((i for i, o in enumerate(old[key]) if o["id"] == item["id"]), None)
+                if at is None:
+                    old[key].append(item)
+                else:
+                    old[key][at] = item
+        rigs, skins = old["rigs"], old["skins"]
+    with open(os.path.join(out_dir, "skins.json"), "w") as f:
+        json.dump({"rigs": rigs, "skins": skins}, f, indent=2)
+        f.write("\n")
+
+
+def build_fx(packs, out_dir):
+    os.makedirs(os.path.join(out_dir, "sprites", "fx"), exist_ok=True)
+    report = {}
+    for name, z, folder, first, last, anchor in FX:
+        files = sorted(n for n in packs.names(z) if n.startswith(folder + "/") and n.endswith(".png") and n.count("/") == folder.count("/") + 1)
+        frames = [packs.image(z, f) for f in files[first:last + 1]]
+        boxes = [f.getbbox() for f in frames if f.getbbox()]
+        size = frames[0].size
+        frames = [f.resize(size) if f.size != size else f for f in frames]
+        x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+        x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+        # Keep the crop centred vertically on the source's middle line, so the flight line stays put.
+        mid = size[1] / 2
+        half = max(mid - y0, y1 - mid)
+        y0, y1 = int(max(0, mid - half)), int(min(size[1], mid + half + 0.5))
+        crops = [f.crop((x0, y0, x1, y1)) for f in frames]
+        w, h = crops[0].size
+        k = min(1.0, FX_MAX / max(w, h))
+        w2, h2 = max(1, round(w * k)), max(1, round(h * k))
+        strip = Image.new("RGBA", (w2 * len(crops), h2))
+        for i, c in enumerate(crops):
+            strip.paste(c.resize((w2, h2), Image.LANCZOS), (i * w2, 0))
+        strip.save(os.path.join(out_dir, "sprites", "fx", name + ".png"), optimize=True)
+        ax = w2 / 2 if anchor == "center" else max(w2 / 2, w2 - h2 / 2)
+        report[name] = {"file": f"fx/{name}.png", "frames": len(crops), "w": w2, "h": h2, "anchor": [round(ax), round(h2 / 2)]}
+        print(f"  fx {name}: {len(crops)} frames of {w2} x {h2}")
+    with open(os.path.join(out_dir, "sprites", "fx", "index.json"), "w") as f:
+        json.dump(report, f, indent=1)
+        f.write("\n")
+    return report
+
+
+def unproject_top(im, n=TEX):
+    """The flat top of an isometric ground tile (a 128 x 64 diamond at y 176 in a 256 cell) as a square."""
+    a = np.asarray(im).astype(np.float32)
+    u = (np.arange(n) + 0.5) / n
+    U, V = np.meshgrid(u, u)
+    # Stay a little inside the diamond: its rim is an outline and the block's sides.
+    k = 0.93
+    x = 128 + (U - V) * 64 * k - 0.5
+    y = 208 + (U + V - 1) * 32 * k - 0.5
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = (x - x0)[..., None], (y - y0)[..., None]
+    H, W = a.shape[:2]
+    g = lambda yy, xx: a[np.clip(yy, 0, H - 1), np.clip(xx, 0, W - 1)]
+    out = g(y0, x0) * (1 - fx) * (1 - fy) + g(y0, x0 + 1) * fx * (1 - fy) + g(y0 + 1, x0) * (1 - fx) * fy + g(y0 + 1, x0 + 1) * fx * fy
+    return out
+
+
+def water(variant, deep):
+    """There is no water ground in the tileset: paint one in its palette, with soft ripples."""
+    rng = np.random.default_rng(17 + variant * 7 + deep)
+    base = np.array([28, 74, 110] if deep else [56, 132, 150], np.float32)
+    y, x = np.mgrid[0:TEX, 0:TEX].astype(np.float32)
+    waves = np.sin((x * 2 + y) / TEX * np.pi * 4 + variant) * 0.5 + np.sin((x - y * 2) / TEX * np.pi * 2 + variant * 2) * 0.5
+    noise = rng.normal(0, 1, (TEX, TEX))
+    shade = waves * 7 + noise * 3
+    crest = (waves > 0.85).astype(np.float32) * 26
+    rgb = base[None, None, :] + (shade + crest)[..., None]
+    return np.concatenate([rgb, np.full((TEX, TEX, 1), 255, np.float32)], axis=2)
+
+
+def grade(rgba, how):
+    """Recolour a texture: tileset dirt into sand, snow, mud and so on."""
+    rgb = rgba[..., :3]
+    lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    lum_n = (lum - lum.mean()) / max(1.0, lum.std())
+    def ramp(color, spread):
+        return np.array(color, np.float32)[None, None, :] + lum_n[..., None] * spread
+    if how == "sand":
+        rgb = ramp([214, 190, 128], 14)
+    elif how == "snow":
+        rgb = ramp([222, 232, 240], 9)
+    elif how == "swamp":
+        rgb = rgb * np.array([0.62, 0.72, 0.62], np.float32) + np.array([8, 14, 10], np.float32)
+    elif how == "glade":
+        rgb = rgb * 1.12 + np.array([6, 10, 0], np.float32)
+    elif how == "wall":
+        rgb = rgb * 0.42
+    elif how == "floor":
+        rgb = rgb * 0.78
+    return np.concatenate([np.clip(rgb, 0, 255), rgba[..., 3:]], axis=2)
+
+
+def build_ground(packs, out_dir):
+    os.makedirs(os.path.join(out_dir, "tiles"), exist_ok=True)
+    sheet = np.zeros((TEX * len(GROUND), TEX * 4, 4), np.float32)
+    for k, (kind, variants, how) in enumerate(GROUND):
+        for v, layers in enumerate(variants):
+            if layers == ["water"]:
+                tex = water(v, how == "ocean")
+            else:
+                tex = np.zeros((TEX, TEX, 4), np.float32)
+                for t in layers:
+                    top = unproject_top(packs.image("tiles", G + t + "_S.png"))
+                    al = top[..., 3:] / 255.0
+                    tex[..., :3] = tex[..., :3] * (1 - al) + top[..., :3] * al
+                    tex[..., 3:] = np.maximum(tex[..., 3:], top[..., 3:])
+                tex[..., 3] = 255
+                if how:
+                    tex = grade(tex, how)
+            sheet[k * TEX:(k + 1) * TEX, v * TEX:(v + 1) * TEX] = tex
+    Image.fromarray(np.clip(sheet, 0, 255).astype(np.uint8), "RGBA").save(os.path.join(out_dir, "tiles", "ground.png"), optimize=True)
+    print(f"  ground: {len(GROUND)} kinds x 4 variants of {TEX} x {TEX}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--packs", required=True, help="folder holding the pack zips")
+    ap.add_argument("--zip", action="append", default=[], help="name=path for a zip kept elsewhere or renamed")
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content"))
+    ap.add_argument("--only", choices=["chars", "fx", "ground"], help="build one part")
+    ap.add_argument("--skin", action="append", default=[], help="rebuild only this character skin (repeatable); others are kept")
+    a = ap.parse_args()
+    overrides = dict(z.split("=", 1) for z in a.zip)
+    packs = Packs(a.packs, overrides)
+    if a.skin:
+        print("characters: " + ", ".join(a.skin))
+        build_chars(packs, a.out, set(a.skin))
+        print("now run tools/make_split.py for these skins: a rebuilt skin loses its legs/torso split")
+        return
+    if a.only in (None, "chars"):
+        print("characters")
+        build_chars(packs, a.out)
+    if a.only in (None, "fx"):
+        print("projectiles")
+        build_fx(packs, a.out)
+    # The game paints its ground in code now (crates/draw/src/ground.rs); ground.png is only
+    # built when asked for by name, for reference.
+    if a.only == "ground":
+        print("ground")
+        build_ground(packs, a.out)
+
+
+if __name__ == "__main__":
+    main()

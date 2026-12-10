@@ -1,0 +1,20 @@
+//! Rules the server and the client both run.
+//!
+//! Anything here is computed identically on both sides: fixed-point math, the counter-based
+//! random rolls, the eight stats and what they do, the four classes, and one step of movement.
+//! That is what lets a client predict its own character and be right, instead of guessing and
+//! being corrected. Nothing secret lives here: no world state, no resident AI, no economy.
+//!
+//! It also reads the content pack (`content`): the shots, enemies, skins and dungeons that
+//! make one game out of the engine. Those are files, not code.
+
+pub mod class;
+pub mod content;
+pub mod dungeon;
+pub mod fx;
+pub mod item;
+pub mod json;
+pub mod monster;
+pub mod rng;
+pub mod shot;
+pub mod terrain;

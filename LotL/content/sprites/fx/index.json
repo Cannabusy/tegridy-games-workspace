@@ -1,0 +1,202 @@
+{
+ "HolySpell": {
+  "file": "fx/HolySpell.png",
+  "frames": 7,
+  "w": 100,
+  "h": 20,
+  "anchor": [
+   90,
+   10
+  ]
+ },
+ "LightArcSpell": {
+  "file": "fx/LightArcSpell.png",
+  "frames": 8,
+  "w": 160,
+  "h": 89,
+  "anchor": [
+   116,
+   44
+  ]
+ },
+ "FireSpell": {
+  "file": "fx/FireSpell.png",
+  "frames": 11,
+  "w": 160,
+  "h": 30,
+  "anchor": [
+   145,
+   15
+  ]
+ },
+ "Arrow": {
+  "file": "fx/Arrow.png",
+  "frames": 12,
+  "w": 160,
+  "h": 8,
+  "anchor": [
+   156,
+   4
+  ]
+ },
+ "FireArrow": {
+  "file": "fx/FireArrow.png",
+  "frames": 12,
+  "w": 160,
+  "h": 15,
+  "anchor": [
+   152,
+   8
+  ]
+ },
+ "SwordAoE": {
+  "file": "fx/SwordAoE.png",
+  "frames": 7,
+  "w": 160,
+  "h": 129,
+  "anchor": [
+   80,
+   64
+  ]
+ },
+ "DeathSpell": {
+  "file": "fx/DeathSpell.png",
+  "frames": 11,
+  "w": 62,
+  "h": 40,
+  "anchor": [
+   31,
+   20
+  ]
+ },
+ "MagicArrow": {
+  "file": "fx/MagicArrow.png",
+  "frames": 12,
+  "w": 160,
+  "h": 15,
+  "anchor": [
+   152,
+   8
+  ]
+ },
+ "PoisonSpell": {
+  "file": "fx/PoisonSpell.png",
+  "frames": 11,
+  "w": 160,
+  "h": 46,
+  "anchor": [
+   137,
+   23
+  ]
+ },
+ "DeathBolt": {
+  "file": "fx/DeathBolt.png",
+  "frames": 11,
+  "w": 160,
+  "h": 16,
+  "anchor": [
+   152,
+   8
+  ]
+ },
+ "Fireball": {
+  "file": "fx/Fireball.png",
+  "frames": 9,
+  "w": 160,
+  "h": 78,
+  "anchor": [
+   121,
+   39
+  ]
+ },
+ "IceSpell": {
+  "file": "fx/IceSpell.png",
+  "frames": 12,
+  "w": 160,
+  "h": 12,
+  "anchor": [
+   154,
+   6
+  ]
+ },
+ "MeleeAoe": {
+  "file": "fx/MeleeAoe.png",
+  "frames": 5,
+  "w": 153,
+  "h": 160,
+  "anchor": [
+   76,
+   80
+  ]
+ },
+ "SphereAoe": {
+  "file": "fx/SphereAoe.png",
+  "frames": 4,
+  "w": 112,
+  "h": 160,
+  "anchor": [
+   56,
+   80
+  ]
+ },
+ "SunAoE": {
+  "file": "fx/SunAoE.png",
+  "frames": 5,
+  "w": 160,
+  "h": 118,
+  "anchor": [
+   80,
+   59
+  ]
+ },
+ "SmallFire": {
+  "file": "fx/SmallFire.png",
+  "frames": 12,
+  "w": 58,
+  "h": 14,
+  "anchor": [
+   51,
+   7
+  ]
+ },
+ "ClawArc": {
+  "file": "fx/ClawArc.png",
+  "frames": 8,
+  "w": 160,
+  "h": 129,
+  "anchor": [
+   80,
+   64
+  ]
+ },
+ "NatureSpell": {
+  "file": "fx/NatureSpell.png",
+  "frames": 12,
+  "w": 160,
+  "h": 21,
+  "anchor": [
+   150,
+   10
+  ]
+ },
+ "PoisonAoE": {
+  "file": "fx/PoisonAoE.png",
+  "frames": 5,
+  "w": 145,
+  "h": 160,
+  "anchor": [
+   72,
+   80
+  ]
+ },
+ "ArcSpell": {
+  "file": "fx/ArcSpell.png",
+  "frames": 12,
+  "w": 160,
+  "h": 39,
+  "anchor": [
+   140,
+   20
+  ]
+ }
+}

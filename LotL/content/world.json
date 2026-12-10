@@ -1,0 +1,141 @@
+{
+  "realm": {
+    "tiers": [
+      { "plain": "grey-wolf", "harsh": "hyena" },
+      { "plain": "goblin-scout", "harsh": "goblin-lancer" },
+      { "plain": "orc-warrior", "harsh": "orc-berserker" },
+      { "plain": "renegade-soldier", "harsh": "renegade-caster" },
+      { "plain": "demon-spawn", "harsh": "hellbeast" }
+    ],
+    "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord"]
+  },
+  "dungeons": [
+    {
+      "id": "wolf-den",
+      "name": "Wolf Den",
+      "tier": 2,
+      "minion": "grey-wolf",
+      "boss": "old-grizzly",
+      "dropped_by": ["grey-wolf", "hyena"],
+      "drop_per_1000": 15,
+      "in_world": false,
+      "color": "#B58A5A"
+    },
+    {
+      "id": "goblin-warren",
+      "name": "Goblin Warren",
+      "tier": 3,
+      "minion": "goblin-scout",
+      "boss": "orc-warlord",
+      "dropped_by": ["goblin-scout", "goblin-lancer"],
+      "drop_per_1000": 15,
+      "in_world": false,
+      "color": "#C9A15A"
+    },
+    {
+      "id": "orc-stronghold",
+      "name": "Orc Stronghold",
+      "tier": 3,
+      "minion": "orc-berserker",
+      "boss": "orc-warlord",
+      "dropped_by": [],
+      "drop_per_1000": 0,
+      "in_world": true,
+      "color": "#7FB04A"
+    },
+    {
+      "id": "renegade-keep",
+      "name": "Renegade Keep",
+      "tier": 4,
+      "minion": "renegade-soldier",
+      "boss": "renegade-commander",
+      "dropped_by": [],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "color": "#8E9AB0"
+    },
+    {
+      "id": "demon-pit",
+      "name": "Demon Pit",
+      "tier": 5,
+      "minion": "demon-spawn",
+      "boss": "demon-lord",
+      "dropped_by": ["demon-spawn", "hellbeast"],
+      "drop_per_1000": 20,
+      "in_world": true,
+      "color": "#E0402E"
+    }
+  ],
+  "pois": [
+    {
+      "id": "gas-station",
+      "name": "Ruined Gas Station",
+      "rings": [1, 2],
+      "count": 3,
+      "rows": [
+        "...........",
+        ".ccccccccc.",
+        ".c#c#c#c#c.",
+        ".ccccccccc.",
+        ".=========.",
+        ".=========.",
+        ".###.##ccc.",
+        ".#cc.Mc#cc.",
+        ".#ccccc#cc.",
+        ".#######...",
+        "..........."
+      ]
+    },
+    {
+      "id": "survivor-camp",
+      "name": "Abandoned Survivor Camp",
+      "rings": [1, 3],
+      "count": 3,
+      "rows": ["..ddddddd..", ".dd#ddd#dd.", "dd##ddd##dd", "dddddMddddd", "dd##ddd##dd", ".dd#ddd#dd.", "..ddddddd.."]
+    },
+    {
+      "id": "strip-mall",
+      "name": "Collapsed Strip Mall",
+      "rings": [2, 4],
+      "count": 2,
+      "rows": [
+        "################",
+        "#cccc#cccc#cccc#",
+        "#cccc#ccMc#cccc#",
+        "#cccc#cccc#cccc#",
+        "##.####.####.###",
+        "cccccccccccccccc",
+        "================",
+        "================",
+        "cccccccccccccccc",
+        "c##c..c##c..c##c"
+      ]
+    },
+    {
+      "id": "military-outpost",
+      "name": "Military Outpost",
+      "rings": [4, 5],
+      "count": 2,
+      "rows": [
+        "###.......###",
+        "#ddddd=ddddd#",
+        "#d#d#d=d#d#d#",
+        ".ddddd=ddddd.",
+        ".dcccc=ccccd.",
+        "======M======",
+        ".dcccc=ccccd.",
+        ".ddddd=ddddd.",
+        "#d#d#d=d#d#d#",
+        "#ddddd=ddddd#",
+        "###.......###"
+      ]
+    },
+    {
+      "id": "irradiated-bunker",
+      "name": "Irradiated Bunker",
+      "rings": [5, 5],
+      "count": 2,
+      "rows": ["..rrrrrrr..", ".rr#####rr.", "rr##ccc##rr", "r##cccMc##r", "r#cccccccc.", "r##ccccc##r", "rr##c.c##rr", ".rr#c.c#rr.", "..rr...rr.."]
+    }
+  ]
+}

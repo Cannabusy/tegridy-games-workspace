@@ -1,0 +1,804 @@
+//! The client's picture of the world, and the netcode that keeps it honest.
+//!
+//! Three timelines are drawn in one frame, and keeping them apart is what stops things
+//! appearing to disagree:
+//!
+//! - **Yourself, now.** Every tick the client sends one numbered input and moves its own
+//!   character with the same `move_step`, over the same generated map, that the server will
+//!   run on that input. Each snapshot says which input the server has reached and where that
+//!   left you; the client replays the inputs sent since from there. Same code, same map, same
+//!   answer: nothing moves. A mismatch is counted and shown, not hidden.
+//! - **Hostile bullets, at the moment your input lands.** A bullet is a pure function of its
+//!   volley and the tick (`shot_pos`, shared with the server), whatever path it flies. It is
+//!   drawn for the server tick on which your newest input will be applied.
+//! - **Everyone else, a little in the past.** Other characters and monsters are drawn about a
+//!   tenth of a second behind, between two positions the server actually sent, never guessed.
+
+use crate::net::Link;
+use lw_protocol::*;
+use lw_shared::class::*;
+use lw_shared::content::Content;
+use lw_shared::dungeon;
+use lw_shared::fx::*;
+use lw_shared::item::{BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS};
+use lw_shared::shot::{shot_pos, ShotDef};
+use lw_shared::terrain::{self, move_step, Terrain};
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+
+pub const TICK_SECS: f64 = 1.0 / TICK_HZ as f64;
+/// How far behind the server other entities are drawn, in ticks.
+const DELAY: f64 = 3.5;
+const UNITS: f32 = ONE as f32;
+
+#[derive(Clone, Copy, Default)]
+pub struct Controls {
+    pub mv: Option<u16>,
+    pub aim: u16,
+    pub reach: u8,
+    pub fire: bool,
+    pub ability: bool,
+    pub potion: bool,
+}
+
+pub struct Ent {
+    pub bits: u16,
+    /// The last three positions the server sent: (tick, x, y) in tiles, newest last.
+    samples: [(f64, f32, f32); 3],
+    count: usize,
+    cell: (u8, u8),
+    seen: u32,
+    /// Tick of its last attack, on the delayed timeline.
+    pub last_shot: f64,
+    /// When it was last hurt, in seconds: for the white flash.
+    pub hit_at: f64,
+    pub heading: u16,
+    pub moving: bool,
+}
+
+impl Ent {
+    /// Where to draw it at `tick`: between two real samples, or holding the newest.
+    pub fn at(&self, tick: f64) -> (f32, f32) {
+        let s = &self.samples;
+        let (a, b) = if self.count >= 3 && tick < s[1].0 { (s[0], s[1]) } else if self.count >= 2 { (s[1], s[2]) } else { (s[2], s[2]) };
+        if b.0 <= a.0 {
+            return (b.1, b.2);
+        }
+        let t = ((tick - a.0) / (b.0 - a.0)).clamp(0.0, 1.0) as f32;
+        (a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
+    }
+
+    /// Walking, as of `tick`: an entity nothing has been heard about lately is standing.
+    pub fn walking(&self, tick: f64) -> bool {
+        self.moving && tick - self.samples[2].0 < 4.0
+    }
+
+    fn push(&mut self, tick: f64, x: f32, y: f32) {
+        let last = self.samples[2];
+        if tick <= last.0 {
+            return;
+        }
+        // A jump of many tiles is a teleport (a portal, a recall): start afresh, do not glide.
+        if (x - last.1).abs() + (y - last.2).abs() > 6.0 {
+            self.samples = [(tick, x, y); 3];
+            self.count = 1;
+            return;
+        }
+        // No record means no change: if this entity was quiet for a while, it stood where it
+        // was until the snapshot before this one. Without this it would drift over the gap.
+        if last.0 < tick - 4.0 {
+            self.samples = [self.samples[2], (tick - 2.0, last.1, last.2), (tick, x, y)];
+            self.count = 3;
+        } else {
+            self.samples = [self.samples[1], last, (tick, x, y)];
+            self.count = (self.count + 1).min(3);
+        }
+        let (dx, dy) = (x - self.samples[1].1, y - self.samples[1].2);
+        self.moving = dx * dx + dy * dy > 0.0004;
+        if self.moving {
+            self.heading = angle_of(dy, dx);
+        }
+    }
+}
+
+pub fn angle_of(dy: f32, dx: f32) -> u16 {
+    ((dy.atan2(dx) / std::f32::consts::TAU).rem_euclid(1.0) * 65536.0) as u32 as u16
+}
+
+/// A volley being drawn. Its bullets' positions come from the shared `shot_pos`.
+pub struct Vol {
+    pub origin: V2,
+    pub start: f64,
+    pub base: u16,
+    pub spread: u16,
+    pub count: u8,
+    pub shot: u8,
+    pub flags: u8,
+    pub live: u64,
+    /// Drawn on the delayed timeline, with the characters it came from.
+    pub delayed: bool,
+    pub mine: bool,
+}
+
+impl Vol {
+    pub fn angle(&self, i: u8) -> u16 {
+        self.base.wrapping_add(((2 * i as i32 - (self.count as i32 - 1)) * self.spread as i32 / 2) as u16)
+    }
+
+    /// Bullet `i` at a fractional age: exact on every tick, and a straight line between ticks.
+    pub fn bullet(&self, d: &ShotDef, i: u8, age: f32) -> (f32, f32) {
+        let (whole, part) = (age.max(0.0) as u32, age.max(0.0).fract());
+        let (a, b) = (shot_pos(d, self.origin, self.angle(i), i, whole), shot_pos(d, self.origin, self.angle(i), i, whole + 1));
+        ((a.x as f32 + (b.x - a.x) as f32 * part) / UNITS, (a.y as f32 + (b.y - a.y) as f32 * part) / UNITS)
+    }
+
+    pub fn life(&self, content: &Content) -> f32 {
+        if self.flags & VF_HEAL != 0 { 10.0 } else { content.shot(self.shot).life as f32 }
+    }
+}
+
+pub struct Corpse {
+    pub x: f32,
+    pub y: f32,
+    /// Which skin fell.
+    pub skin: usize,
+    pub heading: u16,
+    pub at: f64,
+}
+
+pub struct Float {
+    pub x: f32,
+    pub y: f32,
+    pub text: String,
+    pub color: u32,
+    pub at: f64,
+}
+
+pub struct Bag {
+    pub x: f32,
+    pub y: f32,
+    pub items: [u8; BAG_SLOTS],
+}
+
+pub struct Portal {
+    pub x: f32,
+    pub y: f32,
+    pub dungeon: u8,
+    pub secs: u8,
+    /// The instance it leads to: its slot, how many are inside, and its map's seed.
+    pub slot: u8,
+    pub players: u8,
+    pub seed: u32,
+}
+
+/// What stepping through here would do.
+pub enum Here {
+    /// The lobby's portal, into the realm.
+    Realm,
+    /// A dungeon's portal: which dungeon, seconds left, players inside.
+    Dungeon { kind: u8, secs: u8, players: u8 },
+    /// The way out of the dungeon you are in.
+    Exit,
+}
+
+#[derive(Default)]
+pub struct NetStats {
+    pub snapshots: u64,
+    pub records: u64,
+    /// Times the server's answer differed from what was predicted, and by how much at worst.
+    pub corrections: u32,
+    pub worst_error: f32,
+    pub inputs: u64,
+    pub last_gap_ms: f32,
+    pub worst_gap_ms: f32,
+    last_arrival: f64,
+}
+
+pub struct Game {
+    /// The content pack: the same one the server runs, checked at the welcome.
+    pub content: Arc<Content>,
+    pub name: String,
+    pub id: u16,
+    pub class: u8,
+    pub map: Terrain,
+    pub realm_name: String,
+    pub camps: Vec<(f32, f32, u8)>,
+    pub seats: u16,
+    pub me: SelfState,
+    pub have_state: bool,
+    /// Predicted position after the newest input, and after the one before it.
+    pub pos: V2,
+    pub prev: V2,
+    /// What is left of a correction, in tiles, eased away over a few frames.
+    pub nudge: (f32, f32),
+    pending: VecDeque<(u16, Option<u16>)>,
+    seq: u16,
+    pub ticks: u64,
+    was_dead: bool,
+    pub ents: HashMap<u16, Ent>,
+    pub vols: Vec<Vol>,
+    pub corpses: Vec<Corpse>,
+    pub floats: Vec<Float>,
+    pub equip: [u8; EQUIP_SLOTS],
+    pub pack: [u8; PACK_SLOTS],
+    pub bags: Vec<Bag>,
+    pub portals: Vec<Portal>,
+    /// Every instance a portal has told us about: slot -> (its map's seed, which dungeon).
+    routes: HashMap<u8, (u32, u8)>,
+    /// The instance whose map is carved here now: (slot, seed).
+    carved: Option<(u8, u32)>,
+    /// Which dungeon that is.
+    pub dungeon: Option<u8>,
+    /// Server time: seconds on the local clock at which server tick 0 would have arrived.
+    clock: Option<f64>,
+    /// Server tick the newest local input lands on, minus the local tick count.
+    lead: Option<f64>,
+    serial: u32,
+    fire_cd: u16,
+    pub ability_cd: u16,
+    /// Local tick of the last attack and the last ability, for animation.
+    pub last_shot: f64,
+    pub last_cast: f64,
+    pub aim: u16,
+    pub heading: u16,
+    pub moving: bool,
+    casts: Vec<(f64, f32, f32)>,
+    pub hurt_at: f64,
+    pub stats: NetStats,
+}
+
+fn tiles_f(v: Fx) -> f32 {
+    v as f32 / UNITS
+}
+
+impl Game {
+    /// Build the world from the welcome: the realm is generated here from the seed it carries.
+    pub fn new(welcome: &[u8], name: &str, content: Arc<Content>) -> Result<Game, String> {
+        if welcome.len() < WELCOME_HEAD || welcome[0] != S_WELCOME || welcome[1] != PROTOCOL {
+            return Err("The server speaks another version of the protocol. Update the client.".into());
+        }
+        // Both sides simulate from the content pack, so they must hold the same one.
+        if welcome[20..28] != content.hash.to_le_bytes() {
+            return Err("This client's content folder is not the server's. Copy the server's content folder beside the client.".into());
+        }
+        let u = |i: usize| u16::from_le_bytes([welcome[i], welcome[i + 1]]);
+        let seed = u64::from_le_bytes(welcome[10..18].try_into().unwrap_or_default());
+        let map = Terrain::generate(seed, u(5) as i32, &content.pois);
+        let camps = welcome[WELCOME_HEAD..].chunks_exact(CAMP_BYTES).map(|c| (u16::from_le_bytes([c[0], c[1]]) as f32, u16::from_le_bytes([c[2], c[3]]) as f32, c[4])).collect();
+        let home = map.lobby();
+        Ok(Game {
+            content,
+            name: name.to_string(),
+            id: u(2),
+            class: welcome[9],
+            realm_name: terrain::realm_name(seed),
+            map,
+            camps,
+            seats: u(7),
+            me: SelfState::default(),
+            have_state: false,
+            pos: home,
+            prev: home,
+            nudge: (0.0, 0.0),
+            pending: VecDeque::new(),
+            seq: 0,
+            ticks: 0,
+            was_dead: false,
+            ents: HashMap::new(),
+            vols: Vec::new(),
+            corpses: Vec::new(),
+            floats: Vec::new(),
+            equip: [0; EQUIP_SLOTS],
+            pack: [0; PACK_SLOTS],
+            bags: Vec::new(),
+            portals: Vec::new(),
+            routes: HashMap::new(),
+            carved: None,
+            dungeon: None,
+            clock: None,
+            lead: None,
+            serial: 0,
+            fire_cd: 0,
+            ability_cd: 0,
+            last_shot: -1000.0,
+            last_cast: -1000.0,
+            aim: 0,
+            heading: 16384,
+            moving: false,
+            casts: Vec::new(),
+            hurt_at: -1000.0,
+            stats: NetStats::default(),
+        })
+    }
+
+    pub fn alive(&self) -> bool {
+        self.me.flags & SELF_DEAD == 0
+    }
+
+    pub fn in_lobby(&self) -> bool {
+        self.map.in_lobby(self.pos)
+    }
+
+    pub fn in_dungeon(&self) -> bool {
+        self.map.pocket_at(self.pos).is_some()
+    }
+
+    /// Seconds before R can take you home: in the Wilderness, the server counts down from the
+    /// last hit given or taken (`TELEPORT_CALM`). 0 when you can go now.
+    pub fn teleport_wait(&self) -> u8 {
+        if self.in_lobby() || self.in_dungeon() || !self.map.in_wilderness(self.pos) {
+            return 0;
+        }
+        self.me.flags >> SELF_CALM_SHIFT
+    }
+
+    pub fn dex(&self) -> u16 {
+        self.me.stats[3] as u16
+    }
+
+    fn speed(&self) -> Fx {
+        move_speed(self.me.stats[2] as u16)
+    }
+
+    /// Ticks between this character's attacks.
+    pub fn fire_period(&self) -> f64 {
+        fire_period_q8(self.dex(), class(self.class).weapon.rate_pct) as f64 / 256.0
+    }
+
+    /// The delayed timeline: the server tick other entities are drawn at.
+    pub fn past_tick(&self, now: f64) -> f64 {
+        self.clock.map_or(0.0, |c| (now - c) / TICK_SECS - DELAY)
+    }
+
+    /// The server tick the newest input lands on.
+    fn landing_tick(&self) -> f64 {
+        self.lead.unwrap_or(0.0) + self.ticks as f64
+    }
+
+    /// The present timeline: the server tick that matches where you are drawn right now,
+    /// which is between the previous input's result and the newest one's.
+    pub fn present_tick(&self, alpha: f64) -> f64 {
+        self.landing_tick() - 1.0 + alpha
+    }
+
+    /// Where to draw yourself: between the last two predicted positions, plus what is left
+    /// of any correction.
+    pub fn me_at(&self, alpha: f64) -> (f32, f32) {
+        let a = alpha as f32;
+        (
+            tiles_f(self.prev.x) + (tiles_f(self.pos.x) - tiles_f(self.prev.x)) * a + self.nudge.0,
+            tiles_f(self.prev.y) + (tiles_f(self.pos.y) - tiles_f(self.prev.y)) * a + self.nudge.1,
+        )
+    }
+
+    /// The bag underfoot, if any: the nearest of yours within reach.
+    pub fn bag_here(&self) -> Option<&Bag> {
+        let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+        self.bags.iter().filter(|b| (b.x - x).hypot(b.y - y) <= 2.0).min_by(|a, b| (a.x - x).hypot(a.y - y).total_cmp(&(b.x - x).hypot(b.y - y)))
+    }
+
+    /// The instance this character is inside, if any.
+    pub fn inside(&self) -> Option<usize> {
+        self.map.pocket_at(self.pos)
+    }
+
+    fn portal_in_reach(&self) -> Option<&Portal> {
+        let (x, y, reach) = (tiles_f(self.pos.x), tiles_f(self.pos.y), tiles_f(dungeon::PORTAL_REACH));
+        self.portals.iter().find(|p| (p.x - x).hypot(p.y - y) <= reach)
+    }
+
+    /// What stepping through here would do, if there is anything to step through.
+    pub fn portal_here(&self) -> Option<Here> {
+        if self.in_lobby() {
+            return (self.pos.dist2(self.map.portal()) <= sq(dungeon::PORTAL_REACH)).then_some(Here::Realm);
+        }
+        if let Some(slot) = self.inside() {
+            return (self.pos.dist2(self.map.pockets[slot].entrance) <= sq(dungeon::PORTAL_REACH)).then_some(Here::Exit);
+        }
+        self.portal_in_reach().map(|p| Here::Dungeon { kind: p.dungeon, secs: p.secs, players: p.players })
+    }
+
+    // ---- Messages from the server ---------------------------------------------------------
+
+    pub fn on_message(&mut self, b: &[u8], arrival: f64) {
+        match b.first() {
+            Some(&S_SNAP) => self.on_snapshot(b, arrival),
+            Some(&S_INV) if b.len() >= 14 => {
+                self.equip.copy_from_slice(&b[1..5]);
+                self.pack.copy_from_slice(&b[5..13]);
+                self.bags = b[14..]
+                    .chunks_exact(BAG_BYTES)
+                    .take(b[13] as usize)
+                    .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: r[4..12].try_into().unwrap_or([0; 8]) })
+                    .collect();
+            }
+            Some(&S_PORTALS) if b.len() >= 2 => {
+                self.portals = b[2..]
+                    .chunks_exact(PORTAL_BYTES)
+                    .take(b[1] as usize)
+                    .map(|r| Portal { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, dungeon: r[4], secs: r[5], slot: r[6], players: r[7], seed: u32::from_le_bytes([r[8], r[9], r[10], r[11]]) })
+                    .collect();
+                self.routes.extend(self.portals.iter().map(|p| (p.slot, (p.seed, p.dungeon))));
+            }
+            _ => {}
+        }
+    }
+
+    fn on_snapshot(&mut self, b: &[u8], arrival: f64) {
+        let Some((tick, me, _, volleys)) = read_snap_head(b) else { return };
+        let t = tick as f64;
+        self.serial += 1;
+        self.stats.snapshots += 1;
+        if self.stats.last_arrival > 0.0 {
+            self.stats.last_gap_ms = ((arrival - self.stats.last_arrival) * 1000.0) as f32;
+            if self.stats.snapshots > 30 {
+                self.stats.worst_gap_ms = self.stats.worst_gap_ms.max(self.stats.last_gap_ms);
+            }
+        }
+        self.stats.last_arrival = arrival;
+
+        // Server time: the earliest a tick has ever arrived, relative to its number, is the
+        // best estimate of zero delay. It creeps later very slowly so clock drift is followed.
+        let candidate = arrival - t * TICK_SECS;
+        self.clock = Some(self.clock.map_or(candidate, |c| (c + 0.0002).min(candidate)));
+
+        self.reconcile(&me, arrival);
+
+        // The tick the newest input lands on: one input a tick after the acknowledged one.
+        let ahead = self.seq.wrapping_sub(me.ack).min(30) as f64;
+        let target = t + ahead - self.ticks as f64;
+        self.lead = Some(match self.lead {
+            Some(l) if (l - target).abs() < 4.0 => l + (target - l) * 0.1,
+            _ => target,
+        });
+
+        // Entity records, cell by cell.
+        let mut keyed: Vec<(u8, u8)> = Vec::new();
+        let segs = b.get(SNAP_HEAD).copied().unwrap_or(0);
+        let mut at = SNAP_HEAD + 1;
+        for _ in 0..segs {
+            if b.len() < at + SEG_HEAD {
+                return;
+            }
+            let (cell, flags) = ((b[at], b[at + 1]), b[at + 2]);
+            let n = u16::from_le_bytes([b[at + 3], b[at + 4]]) as usize;
+            at += SEG_HEAD;
+            if b.len() < at + n * ENTITY_BYTES {
+                return;
+            }
+            for rec in b[at..at + n * ENTITY_BYTES].chunks_exact(ENTITY_BYTES) {
+                self.on_entity(read_entity(rec), cell, t, arrival);
+            }
+            self.stats.records += n as u64;
+            at += n * ENTITY_BYTES;
+            if flags & SEG_KEY != 0 && flags & SEG_PARTIAL == 0 {
+                keyed.push(cell);
+            }
+        }
+        // A keyframe lists everything in its cell: whatever it did not list has gone.
+        if !keyed.is_empty() {
+            let serial = self.serial;
+            self.ents.retain(|_, e| e.seen == serial || !keyed.contains(&e.cell));
+        }
+        // And anything far outside the area the server sends is forgotten.
+        let (mx, my) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+        self.ents.retain(|_, e| (e.samples[2].1 - mx).abs() < 30.0 && (e.samples[2].2 - my).abs() < 30.0);
+
+        for rec in b[at.min(b.len())..].chunks_exact(VOLLEY_BYTES).take(volleys) {
+            let v = VolleyMsg::decode(rec);
+            let (x, y) = (v.x as f32 / 16.0, v.y as f32 / 16.0);
+            let hostile = v.flags & VF_HOSTILE != 0;
+            // An ability this client already drew when the key was pressed.
+            if !hostile && v.who == self.class + 1 {
+                if let Some(i) = self.casts.iter().position(|c| (c.1 - x).abs() < 1.5 && (c.2 - y).abs() < 1.5) {
+                    self.casts.swap_remove(i);
+                    continue;
+                }
+            }
+            // An enemy's volley is also its attack: whoever stands where it came from swings.
+            if hostile {
+                let near = self.ents.iter_mut().filter(|(id, _)| **id & MONSTER_BIT != 0).map(|(_, e)| ((e.samples[2].1 - x).hypot(e.samples[2].2 - y), e)).filter(|(d, _)| *d < 1.5).min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, e)) = near {
+                    e.last_shot = t - v.age as f64;
+                }
+            }
+            self.vols.push(Vol {
+                origin: V2::new((v.x as Fx) << 8, (v.y as Fx) << 8),
+                start: t - v.age as f64,
+                base: v.base,
+                spread: v.spread,
+                count: v.count,
+                shot: v.shot,
+                flags: v.flags,
+                live: if v.count >= 64 { !0 } else { (1u64 << v.count) - 1 },
+                delayed: !hostile,
+                mine: false,
+            });
+        }
+        self.casts.retain(|c| arrival - c.0 < 1.5);
+    }
+
+    /// Compare the server's answer with what was predicted, and replay what it has not seen.
+    fn reconcile(&mut self, me: &SelfState, now: f64) {
+        let before = self.me;
+        let first = !self.have_state;
+        self.me = *me;
+        self.have_state = true;
+        self.class = me.class;
+        let dead = me.flags & SELF_DEAD != 0;
+        while self.pending.front().is_some_and(|p| me.ack.wrapping_sub(p.0) < 32768) {
+            self.pending.pop_front();
+        }
+        let speed = self.speed();
+        let mut p = V2::new(me.x, me.y);
+        // Arriving in an instance: its map does not exist here until now. It is generated
+        // from the seed its portal carried, the same way the server generated it on opening.
+        if let Some(slot) = self.map.pocket_at(p) {
+            let route = self.routes.get(&(slot as u8)).copied();
+            if let Some((seed, kind)) = route.filter(|&(seed, _)| self.carved != Some((slot as u8, seed))) {
+                self.map.carve(slot, seed as u64);
+                (self.carved, self.dungeon) = (Some((slot as u8, seed)), Some(kind));
+            }
+        }
+        if !dead {
+            for &(_, mv) in &self.pending {
+                p = move_step(p, mv, speed, &self.map);
+            }
+        }
+        if p != self.pos {
+            let (ex, ey) = (tiles_f(self.pos.x) - tiles_f(p.x), tiles_f(self.pos.y) - tiles_f(p.y));
+            let err = ex.hypot(ey);
+            // Dying, respawning, portals, recalling and the first snapshot move the character
+            // on purpose: those are not mispredictions, and nothing glides across the map.
+            let moved_on_purpose = first || dead || self.was_dead || err >= 3.0;
+            if !moved_on_purpose {
+                self.stats.corrections += 1;
+                self.stats.worst_error = self.stats.worst_error.max(err);
+                self.nudge = (self.nudge.0 + ex, self.nudge.1 + ey);
+            }
+            self.prev = V2::new(self.prev.x + p.x - self.pos.x, self.prev.y + p.y - self.pos.y);
+            self.pos = p;
+            if moved_on_purpose {
+                self.prev = p;
+                self.nudge = (0.0, 0.0);
+                if err >= 3.0 {
+                    self.vols.clear();
+                    self.ents.clear();
+                }
+            }
+        }
+        if !first {
+            let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+            let delta = me.hp as i32 - before.hp as i32;
+            if dead && !self.was_dead {
+                self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize & 3] as usize, heading: self.heading, at: now });
+            } else if delta < 0 && !dead {
+                self.hurt_at = now;
+                self.floats.push(Float { x, y, text: format!("{delta}"), color: 0xFF6A4A, at: now });
+            } else if delta >= 12 && !self.was_dead && me.level == before.level && me.max_hp == before.max_hp {
+                self.floats.push(Float { x, y, text: format!("+{delta}"), color: 0x9DFF7A, at: now });
+            }
+            if me.level > before.level {
+                self.floats.push(Float { x, y, text: format!("Level {}", me.level), color: 0xFFE066, at: now });
+            }
+        }
+        self.was_dead = dead;
+    }
+
+    fn on_entity(&mut self, r: EntityRec, cell: (u8, u8), tick: f64, now: f64) {
+        if r.id == self.id {
+            return;
+        }
+        let (x, y) = (r.x as f32 / 16.0, r.y as f32 / 16.0);
+        if r.hp31() == 0 {
+            if let Some(e) = self.ents.remove(&r.id) {
+                let old = EntityRec { bits: e.bits, ..r };
+                let (skin, heading) = if r.is_monster() { (self.content.monster(old.kind()).skin, old.facing()) } else { (self.content.class_skins[old.class() as usize & 3], e.heading) };
+                self.corpses.push(Corpse { x, y, skin: skin as usize, heading, at: now });
+            }
+            return;
+        }
+        let serial = self.serial;
+        let e = self.ents.entry(r.id).or_insert_with(|| Ent {
+            bits: r.bits,
+            samples: [(tick, x, y); 3],
+            count: 1,
+            cell,
+            seen: serial,
+            last_shot: -1000.0,
+            hit_at: -1000.0,
+            heading: 16384,
+            moving: false,
+        });
+        e.push(tick, x, y);
+        (e.cell, e.seen) = (cell, serial);
+        let old = EntityRec { bits: e.bits, ..r };
+        e.bits = r.bits;
+        if r.hp31() < old.hp31() {
+            e.hit_at = now;
+        }
+        if !r.is_monster() && r.shots() != old.shots() {
+            // Its attack counter moved: draw the volley, from where and when it was fired.
+            e.last_shot = tick;
+            let w = &class(r.class()).weapon;
+            self.vols.push(Vol {
+                origin: V2::new((r.x as Fx) << 8, (r.y as Fx) << 8),
+                start: tick,
+                base: r.aim(),
+                spread: ring_spread(w.shots, w.spread),
+                count: w.shots,
+                shot: w.shot_in(&self.content),
+                flags: self.content.shot(w.shot_in(&self.content)).pierce as u8 * VF_PIERCE,
+                live: (1u64 << w.shots) - 1,
+                delayed: true,
+                mine: false,
+            });
+        }
+    }
+
+    // ---- The local tick ---------------------------------------------------------------------
+
+    /// One simulation tick: send one input, and predict what the server will do with it.
+    pub fn tick(&mut self, c: Controls, link: &mut Link) -> bool {
+        self.ticks += 1;
+        let alive = self.alive() && self.have_state;
+        self.seq = self.seq.wrapping_add(1);
+        let mut msg = InputMsg { seq: self.seq, flags: 0, mv: 0, aim: c.aim, reach: c.reach };
+        if alive {
+            if let Some(mv) = c.mv {
+                msg.flags |= IN_MOVE;
+                msg.mv = mv;
+            }
+            msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY | c.potion as u8 * IN_POTION;
+        }
+        let mut b = Vec::with_capacity(INPUT_BYTES);
+        msg.encode(&mut b);
+        self.stats.inputs += 1;
+        let sent = link.send(&b);
+
+        let mv = (msg.flags & IN_MOVE != 0).then_some(msg.mv);
+        self.pending.push_back((self.seq, mv));
+        if self.pending.len() > 120 {
+            self.pending.pop_front();
+        }
+        self.prev = self.pos;
+        self.aim = c.aim;
+        self.moving = mv.is_some();
+        if let Some(mv) = mv {
+            self.heading = mv;
+        }
+        if !alive {
+            return sent;
+        }
+        self.pos = move_step(self.pos, mv, self.speed(), &self.map);
+
+        // The same attack and ability timing the server runs, so they show the instant they
+        // are pressed. These bullets are for the eye: the server alone decides what was hit.
+        let safe = self.in_lobby();
+        let now_tick = self.landing_tick();
+        self.fire_cd = self.fire_cd.saturating_sub(256);
+        self.ability_cd = self.ability_cd.saturating_sub(1);
+        let def = class(self.class);
+        if c.fire && self.fire_cd < 256 && !safe && self.equip[0] != 0 {
+            let w = &def.weapon;
+            self.fire_cd += fire_period_q8(self.dex(), w.rate_pct);
+            self.last_shot = self.ticks as f64;
+            self.vols.push(Vol {
+                origin: self.pos,
+                start: now_tick,
+                base: c.aim,
+                spread: ring_spread(w.shots, w.spread),
+                count: w.shots,
+                shot: w.shot_in(&self.content),
+                flags: self.content.shot(w.shot_in(&self.content)).pierce as u8 * VF_PIERCE,
+                live: (1u64 << w.shots) - 1,
+                delayed: false,
+                mine: true,
+            });
+        }
+        let a = &def.ability;
+        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= a.cost && self.equip[1] != 0 {
+            self.ability_cd = a.cooldown;
+            self.me.mp -= a.cost;
+            self.last_cast = self.ticks as f64;
+            let origin = ability_origin(self.class, self.pos, c.aim, c.reach);
+            self.casts.push((self.stats.last_arrival, tiles_f(origin.x), tiles_f(origin.y)));
+            let heal = a.heal > 0;
+            self.vols.push(Vol {
+                origin,
+                start: now_tick,
+                base: c.aim,
+                spread: ring_spread(a.shots, a.spread),
+                count: a.shots,
+                shot: a.shot_in(&self.content),
+                flags: heal as u8 * VF_HEAL | self.content.shot(a.shot_in(&self.content)).pierce as u8 * VF_PIERCE,
+                live: if heal { 0 } else { (1u64 << a.shots) - 1 },
+                delayed: false,
+                mine: true,
+            });
+        }
+        sent
+    }
+
+    /// Once a frame: age out effects, and stop cosmetic bullets where they visibly hit.
+    pub fn frame(&mut self, now: f64, alpha: f64, dt: f32) {
+        let fade = (1.0 - dt * 14.0).max(0.0);
+        self.nudge = (self.nudge.0 * fade, self.nudge.1 * fade);
+        self.corpses.retain(|c| now - c.at < 2.5);
+        self.floats.retain(|f| now - f.at < 1.0);
+
+        let (past, present) = (self.past_tick(now), self.present_tick(alpha));
+        let me = self.me_at(alpha);
+        let alive = self.alive();
+        let monsters: Vec<(u16, f32, f32, f32)> = self
+            .ents
+            .iter()
+            .filter(|(id, _)| **id & MONSTER_BIT != 0)
+            .map(|(id, e)| {
+                let p = e.at(past);
+                (*id, p.0, p.1, tiles_f(self.content.monster((e.bits >> 5 & 31) as u8).radius()))
+            })
+            .collect();
+        // Other players, for bullets in the Wilderness, where players can hit each other.
+        let my_id = self.id;
+        let players: Vec<(u16, f32, f32)> = self.ents.iter().filter(|(id, _)| **id & MONSTER_BIT == 0 && **id != my_id).map(|(id, e)| {
+            let p = e.at(past);
+            (*id, p.0, p.1)
+        }).collect();
+        let wild = |map: &Terrain, x: f32, y: f32| map.in_wilderness(V2::new((x * ONE as f32) as i32, (y * ONE as f32) as i32));
+        let mut flashed: Vec<u16> = Vec::new();
+        let (map, content) = (&self.map, self.content.clone());
+        self.vols.retain_mut(|v| {
+            let age = ((if v.delayed { past } else { present }) - v.start) as f32;
+            if age > v.life(&content) {
+                return false;
+            }
+            if age <= 0.0 || v.flags & VF_HEAL != 0 {
+                return true;
+            }
+            let hostile = v.flags & VF_HOSTILE != 0;
+            let def = content.shot(v.shot);
+            let radius = tiles_f(def.radius());
+            for i in 0..v.count.min(64) {
+                if v.live & 1 << i == 0 {
+                    continue;
+                }
+                let (bx, by) = v.bullet(def, i, age);
+                if map.tile(bx as i32, by as i32) == terrain::WALL {
+                    v.live &= !(1 << i);
+                } else if hostile {
+                    if alive && (bx - me.0).hypot(by - me.1) < radius + lw_shared::class::CHAR_HIT_TILES {
+                        v.live &= !(1 << i);
+                    }
+                } else if let Some(m) = monsters.iter().find(|m| (bx - m.1).hypot(by - m.2) < radius + m.3) {
+                    if v.mine {
+                        flashed.push(m.0);
+                    }
+                    if v.flags & VF_PIERCE == 0 {
+                        v.live &= !(1 << i);
+                    }
+                } else if lw_shared::class::PVP_ENABLED && wild(map, bx, by) {
+                    let near = |x: f32, y: f32| (bx - x).hypot(by - y) < radius + lw_shared::class::CHAR_HIT_TILES;
+                    if v.mine {
+                        if let Some(p) = players.iter().find(|p| near(p.1, p.2) && wild(map, p.1, p.2)) {
+                            flashed.push(p.0);
+                            v.live &= !(1 << i);
+                        }
+                    } else if (alive && near(me.0, me.1) && wild(map, me.0, me.1)) || players.iter().any(|p| near(p.1, p.2) && wild(map, p.1, p.2)) {
+                        v.live &= !(1 << i);
+                    }
+                }
+            }
+            v.live != 0 || age < 1.0
+        });
+        for id in flashed {
+            if let Some(e) = self.ents.get_mut(&id) {
+                e.hit_at = now;
+            }
+        }
+    }
+
+    pub fn action(&mut self, link: &mut Link, kind: u8, a: u8, b: u8) {
+        link.send(&[C_ACTION, kind, a, b, 0]);
+    }
+}

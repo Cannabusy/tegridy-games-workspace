@@ -1,0 +1,309 @@
+//! The eight stats, what each one does, and the four classes.
+//!
+//! The stat formulas are the ones Realm of the Mad God uses (RealmEye wiki, "Character Stats"):
+//!
+//! | Stat | Effect |
+//! |---|---|
+//! | HP, MP | Maximum health and mana |
+//! | ATT | Weapon damage x (0.5 + ATT / 50). Abilities ignore it |
+//! | DEF | Each point removes 1 damage from a hit, never more than 90% of it |
+//! | SPD | 4 + 5.6 x SPD / 75 tiles a second |
+//! | DEX | 1.5 + 6.5 x DEX / 75 attacks a second, times the weapon's rate of fire |
+//! | VIT | 2 + 0.2407 x VIT health a second |
+//! | WIS | 0.5 + 0.12 x WIS mana a second, and stronger abilities past 50 |
+//!
+//! The classes, their numbers, weapons and abilities are this game's own.
+
+use crate::fx::*;
+use crate::rng::{below, mix};
+use crate::content::Content;
+use crate::shot::*;
+
+pub const TICK_HZ: u32 = 30;
+
+/// A character's hit circle, in tenths of a tile, around its position. The position is the
+/// middle of the body (the client draws the sprite around it), so the circle covers the body,
+/// not the feet. The kernel's `CHAR_RADIUS` is this.
+pub const CHAR_HIT_X10: i32 = 6;
+pub const CHAR_HIT_TILES: f32 = CHAR_HIT_X10 as f32 / 10.0;
+
+/// Player-versus-player combat past the Wilderness Ditch. Off: players' shots pass through
+/// each other everywhere. The one-on-one lock and the PvP gold drop stay in the code, ready
+/// to switch back on (server and client must agree, so it lives in this shared crate).
+pub const PVP_ENABLED: bool = false;
+
+/// Seconds without fighting before a character in the Wilderness may teleport home. The
+/// kernel's `TELEPORT_CALM` is this, in ticks.
+pub const TELEPORT_CALM_SECS: u32 = 10;
+pub const MAX_LEVEL: u16 = 20;
+pub const MAX_WEAPON: u8 = 6;
+
+pub const STAT_COUNT: usize = 8;
+pub const HP: usize = 0;
+pub const MP: usize = 1;
+pub const ATT: usize = 2;
+pub const DEF: usize = 3;
+pub const SPD: usize = 4;
+pub const DEX: usize = 5;
+pub const VIT: usize = 6;
+pub const WIS: usize = 7;
+pub const STAT_NAMES: [&str; STAT_COUNT] = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"];
+pub type Stats = [u16; STAT_COUNT];
+
+pub const CLASS_COUNT: usize = 4;
+pub const PRIEST: u8 = 0;
+pub const KNIGHT: u8 = 1;
+/// Class slot 2 was the Wizard; the Soldier has it now (the wire has two bits for a class,
+/// and item ids are per slot, so a new class takes a free slot rather than a fifth one).
+pub const SOLDIER: u8 = 2;
+pub const ARCHER: u8 = 3;
+
+const fn deg(d: i32) -> Angle {
+    (d * 65536 / 360) as Angle
+}
+
+/// What a class's weapon type does. The equipped weapon's tier scales the damage; the shot
+/// type (see `shot.rs`) says how the projectile flies and looks.
+pub struct Weapon {
+    pub name: &'static str,
+    pub shot: u8,
+    pub shots: u8,
+    /// Angle between neighbouring shots.
+    pub spread: Angle,
+    /// Damage of one shot at weapon tier 0, before Attack: a roll between these, inclusive.
+    pub dmg: (i32, i32),
+    pub rate_pct: u32,
+}
+
+impl Weapon {
+    /// `shot` is one of `shot::PLAYER_SHOTS`; this is where it is in the content pack.
+    pub fn shot_in(&self, content: &Content) -> u8 {
+        content.player_shots[self.shot as usize % content.player_shots.len()]
+    }
+
+    pub fn range(&self, content: &Content) -> Fx {
+        content.shot(self.shot_in(content)).range()
+    }
+}
+
+impl Ability {
+    pub fn shot_in(&self, content: &Content) -> u8 {
+        content.player_shots[self.shot as usize % content.player_shots.len()]
+    }
+}
+
+/// What a class's ability item does. The equipped item's tier scales its power.
+pub struct Ability {
+    pub name: &'static str,
+    pub item: &'static str,
+    pub what: &'static str,
+    pub cost: u16,
+    pub cooldown: u16,
+    /// Health restored to the caster and to allies within `heal_radius`: `heal + 3 x WIS`.
+    pub heal: i32,
+    pub heal_radius: Fx,
+    /// The volley it fires, if `shots` is not zero.
+    pub shot: u8,
+    pub shots: u8,
+    /// Angle between neighbouring shots; 0 with several shots is a full ring.
+    pub spread: Angle,
+    pub dmg: i32,
+    pub dmg_per_level: i32,
+    /// Ticks a monster it hits is stunned for.
+    pub stun: u16,
+    /// How far from the caster the volley may start, toward the cursor. 0: at the caster.
+    pub reach: Fx,
+}
+
+const NO_ABILITY: Ability =
+    Ability { name: "", item: "", what: "", cost: 0, cooldown: 0, heal: 0, heal_radius: 0, shot: 0, shots: 0, spread: 0, dmg: 0, dmg_per_level: 0, stun: 0, reach: 0 };
+
+pub struct ClassDef {
+    pub name: &'static str,
+    pub blurb: &'static str,
+    /// Stats at level 1.
+    pub base: Stats,
+    /// Gained on each level: a roll between these, inclusive.
+    pub gain: [(u8, u8); STAT_COUNT],
+    pub weapon: Weapon,
+    pub ability: Ability,
+}
+
+pub const CLASSES: [ClassDef; CLASS_COUNT] = [
+    ClassDef {
+        name: "Priest",
+        blurb: "Keeps the party standing. Long reach, light damage.",
+        //      HP   MP   ATT DEF SPD DEX VIT WIS
+        base: [100, 120, 10, 0, 14, 12, 8, 20],
+        gain: [(18, 26), (6, 12), (0, 2), (0, 1), (1, 2), (0, 2), (0, 1), (1, 3)],
+        weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (18, 28), rate_pct: 100 },
+        ability: Ability { name: "Mend", item: "Tome", what: "Heals all nearby", cost: 35, cooldown: 45, heal: 40, heal_radius: tiles(5), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Knight",
+        blurb: "Heavy armour and a heavy blade. Fights up close.",
+        base: [160, 80, 12, 8, 10, 10, 14, 8],
+        gain: [(24, 32), (2, 6), (1, 2), (1, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
+        weapon: Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
+        ability: Ability { name: "Shield Bash", item: "Shield", what: "A cone that stuns", cost: 30, cooldown: 60, shot: SHIELD_WAVE, shots: 5, spread: deg(12), dmg: 55, dmg_per_level: 6, stun: 75, ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Soldier",
+        blurb: "A rifle that fires fast and far. Shoots on the run.",
+        base: [130, 90, 12, 4, 13, 14, 10, 10],
+        gain: [(20, 28), (3, 8), (1, 3), (0, 2), (0, 2), (1, 2), (0, 2), (0, 2)],
+        weapon: Weapon { name: "Rifle", shot: RIFLE_ROUND, shots: 1, spread: 0, dmg: (12, 18), rate_pct: 170 },
+        ability: Ability { name: "Frag Grenade", item: "Grenade", what: "A blast where you aim", cost: 35, cooldown: 45, shot: FRAG_SHARD, shots: 14, spread: 0, dmg: 40, dmg_per_level: 5, reach: tiles(7), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Archer",
+        blurb: "Three arrows that pass through. Quick on its feet.",
+        base: [120, 90, 12, 2, 14, 14, 10, 10],
+        gain: [(20, 28), (3, 8), (1, 3), (0, 1), (1, 2), (1, 2), (0, 2), (0, 2)],
+        weapon: Weapon { name: "Bow", shot: ARROW, shots: 3, spread: deg(7), dmg: (8, 13), rate_pct: 100 },
+        ability: Ability { name: "Longshot", item: "Quiver", what: "A heavy piercing arrow", cost: 30, cooldown: 45, shot: HEAVY_ARROW, shots: 1, dmg: 110, dmg_per_level: 12, ..NO_ABILITY },
+    },
+];
+
+pub fn class(id: u8) -> &'static ClassDef {
+    &CLASSES[id as usize % CLASS_COUNT]
+}
+
+/// The classes that can be played now. The Priest is set aside (its numbers stay, so items
+/// and saves keep their meaning) until it has art and a place.
+pub const PLAYABLE: [u8; 3] = [KNIGHT, SOLDIER, ARCHER];
+
+pub fn playable(id: u8) -> bool {
+    PLAYABLE.contains(&id)
+}
+
+/// The class a seeded character plays: how residents come to be a mix of the playable ones.
+pub fn seeded_class(seed: u64) -> u8 {
+    PLAYABLE[below(mix(seed ^ 0xC1A5_5E5), PLAYABLE.len() as u32) as usize]
+}
+
+/// A character's stats are a pure function of class, seed and level: each level's gains are
+/// rolled from the seed, so two characters of one class differ a little, for life, and the
+/// stats never need saving.
+pub fn stats_at(class_id: u8, seed: u64, level: u16) -> Stats {
+    let def = class(class_id);
+    let mut s = def.base;
+    for lv in 2..=level.clamp(1, MAX_LEVEL) {
+        for (i, &(lo, hi)) in def.gain.iter().enumerate() {
+            let r = mix(seed ^ 0x57A7_0000 ^ ((lv as u64) << 8) ^ i as u64);
+            s[i] += lo as u16 + below(r, (hi - lo) as u32 + 1) as u16;
+        }
+    }
+    s
+}
+
+// ---- What each stat does ----------------------------------------------------------------------
+
+/// SPD: distance per tick. 4 + 5.6 x SPD / 75 tiles a second.
+pub fn move_speed(spd: u16) -> Fx {
+    (ONE as i64 * (3000 + 56 * spd as i64) / (750 * TICK_HZ as i64)) as Fx
+}
+
+/// DEX: ticks between attacks, in 1/256 of a tick so no rate is rounded away.
+/// 1.5 + 6.5 x DEX / 75 attacks a second, times the weapon's rate of fire.
+pub fn fire_period_q8(dex: u16, rate_pct: u32) -> u16 {
+    let milli_aps = (4500 + 260 * dex as u64) / 3 * rate_pct as u64 / 100;
+    (TICK_HZ as u64 * 256 * 1000 / milli_aps.max(1)).clamp(256, 65535) as u16
+}
+
+/// ATT: weapon damage in percent. 0.5 + ATT / 50.
+pub fn attack_pct(att: u16) -> i32 {
+    50 + 2 * att as i32
+}
+
+/// DEF: one point off per point of defence, but a tenth of the hit always lands.
+pub fn after_defense(dmg: i32, def: i32) -> i32 {
+    (dmg - def).max((dmg + 9) / 10).max(1)
+}
+
+/// VIT: health per second, in thousandths. 2 + 0.2407 x VIT.
+pub fn hp_regen_milli(vit: u16) -> u32 {
+    2000 + 2407 * vit as u32 / 10
+}
+
+/// WIS: mana per second, in thousandths. 0.5 + 0.12 x WIS.
+pub fn mp_regen_milli(wis: u16) -> u32 {
+    500 + 120 * wis as u32
+}
+
+/// WIS past 50 strengthens abilities by 1% a point.
+pub fn wis_pct(wis: u16) -> i32 {
+    100 + (wis as i32 - 50).max(0)
+}
+
+/// Damage of one weapon volley: the weapon's roll, raised 35% per weapon tier, times Attack.
+pub fn weapon_damage(class_id: u8, tier: u8, att: u16, r: u64) -> i32 {
+    let (lo, hi) = class(class_id).weapon.dmg;
+    let base = lo + below(r, (hi - lo + 1) as u32) as i32;
+    (base * (100 + 35 * tier as i32) / 100 * attack_pct(att) / 100).max(1)
+}
+
+/// The middle of the weapon's damage roll, for estimates.
+pub fn weapon_damage_avg(class_id: u8, tier: u8, att: u16) -> i32 {
+    let (lo, hi) = class(class_id).weapon.dmg;
+    ((lo + hi) / 2 * (100 + 35 * tier as i32) / 100 * attack_pct(att) / 100).max(1)
+}
+
+/// An ability's damage: its base and level growth, Wisdom past 50, and 20% a tier of the item.
+pub fn ability_damage(class_id: u8, level: u16, wis: u16, tier: u8) -> i32 {
+    let a = &class(class_id).ability;
+    (a.dmg + a.dmg_per_level * level as i32) * wis_pct(wis) / 100 * (100 + 20 * tier as i32) / 100
+}
+
+pub fn ability_heal(class_id: u8, wis: u16, tier: u8) -> i32 {
+    let a = &class(class_id).ability;
+    (a.heal + 3 * wis as i32) * wis_pct(wis) / 100 * (100 + 20 * tier as i32) / 100
+}
+
+/// The angle between neighbouring bullets: a spread of 0 with several bullets is a full ring.
+pub fn ring_spread(count: u8, spread: Angle) -> Angle {
+    if spread == 0 && count > 1 { (65536 / count as u32) as Angle } else { spread }
+}
+
+/// Where an ability's volley starts: at the caster, or up to `reach` toward the cursor.
+/// `reach_q` is the cursor's distance in quarter tiles, as the input message carries it.
+pub fn ability_origin(class_id: u8, pos: V2, aim: Angle, reach_q: u8) -> V2 {
+    let a = &class(class_id).ability;
+    if a.reach == 0 {
+        return pos;
+    }
+    pos.step(aim, (reach_q as i64 * (ONE / 4) as i64).min(a.reach as i64))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stat_formulas_match_the_reference() {
+        // 75 SPD is 9.6 tiles a second; 0 is 4.
+        assert_eq!(move_speed(0), ONE * 4 / 30);
+        assert_eq!(move_speed(75), ONE * 96 / 300);
+        // 0 DEX is 1.5 attacks a second: 20 ticks. 75 DEX is 8: 3.75 ticks.
+        assert_eq!(fire_period_q8(0, 100), 20 * 256);
+        assert_eq!(fire_period_q8(75, 100), 960);
+        assert_eq!(attack_pct(0), 50);
+        assert_eq!(attack_pct(50), 150);
+        assert_eq!(after_defense(100, 30), 70);
+        assert_eq!(after_defense(100, 500), 10);
+        assert_eq!(hp_regen_milli(0), 2000);
+        assert_eq!(mp_regen_milli(50), 6500);
+    }
+
+    #[test]
+    fn stats_are_a_pure_function_and_grow() {
+        for c in 0..CLASS_COUNT as u8 {
+            assert_eq!(stats_at(c, 7, 1), class(c).base);
+            let (a, b) = (stats_at(c, 7, 20), stats_at(c, 7, 20));
+            assert_eq!(a, b);
+            assert!(a[HP] > class(c).base[HP] + 19 * class(c).gain[HP].0 as u16 - 1);
+            assert!(a.iter().all(|&v| v < 1000));
+        }
+        assert_ne!(stats_at(SOLDIER, 1, 20), stats_at(SOLDIER, 2, 20));
+    }
+}

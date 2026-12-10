@@ -1,0 +1,12 @@
+[package]
+name = "lw-bots"
+description = "Load test: bot players that are real protocol clients."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "bots"
+path = "src/main.rs"
+
+[dependencies]
+lw-protocol = { path = "../protocol" }

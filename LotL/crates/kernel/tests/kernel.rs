@@ -1,0 +1,484 @@
+//! Kernel guarantees, checked without a client or a network.
+
+use lw_kernel::config::*;
+use lw_kernel::fx::*;
+use lw_kernel::grid::Grid;
+use lw_kernel::harness::Harness;
+use lw_kernel::market::{Market, Order, Side};
+use lw_kernel::rng::{below, mix};
+use lw_kernel::world::{Kind, Volley, World, NONE};
+
+fn pack() -> std::sync::Arc<lw_kernel::content::Content> {
+    std::sync::Arc::new(lw_kernel::content::Content::shipped())
+}
+
+fn small(seed: u64, seats: u32, visitors: u32) -> Harness {
+    let mut h = Harness::new(WorldConfig::for_seats(seed, seats), pack(), visitors);
+    h.audit = true;
+    h
+}
+
+/// Rule 9: the same seed and inputs give the same world, bit for bit.
+#[test]
+fn same_seed_same_world() {
+    let (mut a, mut b) = (small(7, 60, 30), small(7, 60, 30));
+    for tick in 1..=secs(240) {
+        a.step();
+        b.step();
+        if tick % 600 == 0 {
+            assert_eq!(a.state_hash(), b.state_hash(), "worlds diverged by tick {tick}");
+        }
+    }
+    let mut c = small(8, 60, 30);
+    for _ in 0..secs(240) {
+        c.step();
+    }
+    assert_ne!(a.state_hash(), c.state_hash(), "a different seed must give a different world");
+}
+
+/// Rule 8: visitors plus awake residents always equals the seat count, through heavy churn.
+/// `audit` asserts the invariant every tick; this test adds short sessions to force churn.
+#[test]
+fn seats_stay_full_under_churn() {
+    let mut h = small(11, 50, 60);
+    h.script.session = (secs(20), secs(90));
+    h.script.away = (secs(5), secs(40));
+    for _ in 0..secs(900) {
+        h.step();
+        assert!(h.seats.visitors_online <= h.seats.visitor_cap);
+    }
+    let s = h.seats.stats;
+    assert!(s.logins > 100, "expected heavy churn, saw {} logins", s.logins);
+    assert!(s.logouts > 50);
+    assert_eq!(s.logins - s.logouts, h.seats.visitors_online);
+}
+
+/// Rule 11: no gold or item appears or vanishes outside the ledger.
+#[test]
+fn ledger_conserves_value() {
+    let mut h = small(3, 80, 20);
+    for _ in 0..secs(1200) {
+        h.step();
+    }
+    h.world.audit().expect("conservation");
+    let trades: u64 = h.world.market.books.iter().map(|b| b.trades).sum();
+    assert!(trades > 0, "the market should have traded in 20 minutes");
+    assert!(h.world.ledger.gold_burned > 0, "sinks should have burned some gold");
+}
+
+/// Rule 10: a bullet's position is a pure function of its volley and the tick.
+#[test]
+fn bullets_are_pure_functions() {
+    let v = Volley {
+        origin: V2::new(tiles(50), tiles(50)),
+        start: 0,
+        base: 8192,
+        spread: 1820,
+        count: 5,
+        shot: pack().shots.iter().position(|s| s.id == "fireball").unwrap() as u8,
+        dmg: 1,
+        owner: NONE,
+        hostile: true,
+        live: 31,
+        flags: 0,
+        stun: 0,
+        pierced: [NONE; 6],
+    };
+    // The middle bullet of a fan flies along the base angle.
+    assert_eq!(v.angle(2), v.base);
+    // Evaluating at any age gives the same point no matter what was evaluated before.
+    let direct = v.bullet_at(&pack(), 4, 30);
+    for age in 0..30 {
+        let _ = v.bullet_at(&pack(), 4, age);
+    }
+    assert_eq!(v.bullet_at(&pack(), 4, 30), direct);
+    // A fireball flies straight at 9 tiles per second: after 30 ticks it is 9 tiles out.
+    let d2 = direct.dist2(v.origin);
+    assert!((d2 - sq(tiles(9))).abs() < sq(tiles(9)) / 500, "distance off: {d2}");
+}
+
+/// The trig tables are the one place floats touch the simulation. Pin them.
+#[test]
+fn trig_tables_are_pinned() {
+    assert_eq!(dir(0), (16384, 0));
+    assert_eq!(dir(QUARTER), (0, 16384));
+    assert_eq!(dir(HALF), (-16384, 0));
+    assert_eq!(atan2(tiles(1), tiles(1)), 8192);
+    assert_eq!(atan2(0, -tiles(3)), HALF);
+    assert_eq!(atan2(-tiles(2), 0), 49152);
+    assert_eq!(table_hash(), EXPECTED_TABLE_HASH, "trig tables differ on this platform");
+}
+const EXPECTED_TABLE_HASH: u64 = 15062677493121245183;
+
+#[test]
+fn grid_matches_brute_force() {
+    let side = tiles(128);
+    let mut grid = Grid::new(side, 2);
+    let pts: Vec<(u32, V2)> = (0..500u32)
+        .map(|i| {
+            let r = mix(i as u64);
+            (i, V2::new(below(r, side as u32) as Fx, below(mix(r), side as u32) as Fx))
+        })
+        .collect();
+    grid.rebuild(&pts);
+    for probe in 0..50u64 {
+        let r = mix(probe ^ 0xABCD);
+        let c = V2::new(below(r, side as u32) as Fx, below(mix(r), side as u32) as Fx);
+        let radius = tiles(9);
+        let mut found: Vec<u32> = Vec::new();
+        grid.around(c, radius, |id| {
+            if pts[id as usize].1.dist2(c) <= sq(radius) {
+                found.push(id);
+            }
+        });
+        found.sort_unstable();
+        let brute: Vec<u32> = pts.iter().filter(|p| p.1.dist2(c) <= sq(radius)).map(|p| p.0).collect();
+        assert_eq!(found, brute);
+    }
+}
+
+#[test]
+fn market_price_time_priority() {
+    let mut m = Market::default();
+    m.fills = vec![[0; ITEM_COUNT * 2]; 4];
+    let mut fills = Vec::new();
+    let order = |who, qty, price, placed| Order { who, qty, price, placed };
+    // Two asks at the same price: the older one fills first. A cheaper ask beats both.
+    m.place(ORE, Side::Sell, order(0, 5, 10, 1), &mut fills);
+    m.place(ORE, Side::Sell, order(1, 5, 10, 2), &mut fills);
+    m.place(ORE, Side::Sell, order(2, 5, 8, 3), &mut fills);
+    assert!(fills.is_empty());
+    m.place(ORE, Side::Buy, order(3, 8, 10, 4), &mut fills);
+    let got: Vec<(u32, u32, i64)> = fills.iter().map(|f| (f.seller, f.qty, f.price)).collect();
+    assert_eq!(got, vec![(2, 5, 8), (0, 3, 10)]);
+    assert_eq!(m.books[ORE].last, 10);
+    assert_eq!(m.escrow_items(ORE), 7);
+    // A bid below the best ask rests instead of trading.
+    fills.clear();
+    m.place(ORE, Side::Buy, order(3, 2, 9, 5), &mut fills);
+    assert!(fills.is_empty());
+    assert_eq!(m.best_bid(ORE), 9);
+    assert_eq!(m.escrow_gold(), 18);
+}
+
+/// Rule 7 in practice: commands are refused when the rules say no, whoever sends them.
+#[test]
+fn commands_are_validated() {
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(1, 20), pack());
+    let id = w.add_character(Kind::Visitor, 99, 0);
+    w.set_online(id, true);
+    // Selling goods you do not hold, and buying with gold you do not have, both do nothing.
+    w.command(id, Command::Place { item: ESSENCE, side: Side::Sell, qty: 50, price: 1 });
+    w.command(id, Command::Place { item: ESSENCE, side: Side::Buy, qty: 50, price: 1_000_000 });
+    w.command(id, Command::Upgrade);
+    w.step();
+    assert!(w.market.books[ESSENCE].asks.is_empty());
+    assert!(w.market.books[ESSENCE].bids.is_empty());
+    assert_eq!(w.chars[id as usize].weapon, 0);
+    w.audit().expect("conservation");
+}
+
+/// The stats do what the reference formulas say, inside the running world.
+#[test]
+fn stats_drive_speed_fire_rate_and_defence() {
+    use lw_kernel::class::*;
+    use lw_kernel::world::{Input, V_EVENT};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let knight = w.add_character(Kind::Visitor, 11, KNIGHT);
+    let soldier = w.add_character(Kind::Visitor, 12, SOLDIER);
+    for id in [knight, soldier] {
+        w.set_online(id, true);
+        // The landing glade: outside the lobby, on open ground, out of reach of every camp.
+        w.chars[id as usize].pos = V2::new(w.realm.x - tiles(8), w.realm.y);
+    }
+    let start = w.chars[soldier as usize].pos;
+    for id in [knight, soldier] {
+        w.set_input(id, Input { mv: Some(0), aim: 0, fire: true, ..Input::default() });
+    }
+    for _ in 0..60 {
+        w.step();
+    }
+    // Speed: two seconds of walking east covers 2 x (4 + 5.6 x SPD / 75) tiles.
+    let c = w.chars[soldier as usize];
+    assert_eq!(c.pos.x - start.x, 60 * move_speed(c.stats[SPD]));
+    // Dexterity: two seconds of holding fire is 2 x (1.5 + 6.5 x DEX / 75) attacks, within one.
+    let expect = (60 * 256 / c.fire_period() as u32) as i64;
+    assert!((c.shots as i64 - expect).abs() <= 1, "shots {} expected {}", c.shots, expect);
+    assert!(c.shots as i64 >= 2 * (1500 + 6500 * c.stats[DEX] as i64 / 75) / 1000 - 1);
+    // Defence: every point comes straight off a hit. The knight has 8 and 3 from worn plate;
+    // the soldier has 4 and 2 from worn leather.
+    assert_eq!(after_defense(20, w.chars[knight as usize].stats[DEF] as i32), 9);
+    assert_eq!(after_defense(20, w.chars[soldier as usize].stats[DEF] as i32), 14);
+    // An ability spends mana and starts its cooldown.
+    let mp = w.chars[soldier as usize].mp;
+    w.set_input(soldier, Input { aim: 0, ability: true, reach: 16, ..Input::default() });
+    w.step();
+    assert_eq!(w.chars[soldier as usize].mp, mp - class(SOLDIER).ability.cost as i32);
+    assert!(w.volleys.iter().any(|v| v.count == 14 && v.flags & V_EVENT != 0));
+}
+
+/// The lobby and the realm, equipment, and loot: the rules a player meets first.
+#[test]
+fn lobby_realm_and_equipment() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 21, KNIGHT);
+    w.set_online(id, true);
+    let me = |w: &World| w.chars[id as usize];
+    // A new character stands in the lobby wearing its class's starting gear.
+    assert!(w.in_town(me(&w).pos));
+    assert_eq!(me(&w).equip, item::starter(KNIGHT));
+    let bare_def = stats_at(KNIGHT, 21, 1)[DEF];
+    assert_eq!(me(&w).stats[DEF], bare_def + 3, "worn plate adds its Defence");
+
+    // The portal leads to the glade; recalling leads back.
+    w.command(id, Command::EnterRealm);
+    w.step();
+    assert!(!w.in_town(me(&w).pos) && me(&w).pos.dist2(w.realm) < sq(tiles(22)));
+    w.command(id, Command::Recall);
+    w.step();
+    assert!(w.in_town(me(&w).pos));
+
+    // Taking armour off loses its bonus; a knight cannot wear a bow; rings go in the ring slot.
+    w.command(id, Command::MoveItem { from: 2, to: item::AT_PACK + 3 });
+    w.step();
+    assert_eq!((me(&w).equip[2], me(&w).pack[3], me(&w).stats[DEF]), (0, item::armor(KNIGHT, 0), bare_def));
+    // A key is not armour: swapping it into a worn slot is refused.
+    w.command(id, Command::MoveItem { from: item::AT_PACK, to: 2 });
+    w.step();
+    assert_eq!((me(&w).equip[2], me(&w).pack[0]), (0, item::key(3)));
+    w.chars[id as usize].pack[1] = item::weapon(ARCHER, 3);
+    w.chars[id as usize].pack[2] = item::ring(ATT as u8, 1);
+    w.command(id, Command::MoveItem { from: item::AT_PACK + 1, to: 0 });
+    w.command(id, Command::MoveItem { from: item::AT_PACK + 2, to: 3 });
+    w.step();
+    assert_eq!(me(&w).equip[0], item::weapon(KNIGHT, 0), "the bow stays in the pack");
+    assert_eq!(me(&w).equip[3], item::ring(ATT as u8, 1));
+    assert_eq!(me(&w).stats[ATT], stats_at(KNIGHT, 21, 1)[ATT] + 4);
+
+    // Dropping an item makes a bag only its owner holds; picking it up empties the bag away.
+    w.command(id, Command::MoveItem { from: item::AT_PACK + 1, to: item::AT_BAG });
+    w.step();
+    assert_eq!((w.bags.len(), w.bags[0].owner, w.bags[0].items[0]), (1, id, item::weapon(ARCHER, 3)));
+    w.command(id, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK + 5 });
+    w.step();
+    assert!(w.bags.is_empty());
+    assert_eq!(me(&w).pack[5], item::weapon(ARCHER, 3));
+}
+
+/// Dungeons: a key opens a portal, the portal leads to a private pocket of the map, portals
+/// run out, and an abandoned or expired instance closes and frees its pocket.
+#[test]
+fn dungeon_portals_open_lead_somewhere_and_expire() {
+    use lw_kernel::dungeon::*;
+    use lw_kernel::item;
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 31, 1);
+    w.set_online(id, true);
+    assert_eq!(w.chars[id as usize].pack[0], item::key(3), "a new character starts with one key");
+    // A key does nothing in the lobby.
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    assert!(w.portals.is_empty());
+    // In the realm it opens a portal where the character stands, and is used up.
+    w.command(id, Command::EnterRealm);
+    w.step();
+    let stood = w.chars[id as usize].pos;
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    assert_eq!((w.portals.len(), w.portals[0].pos, w.portals[0].dungeon), (1, stood, 3));
+    let reachable = |w: &World, pocket: usize| w.portals.iter().any(|p| p.pocket as usize == pocket);
+    assert_eq!(w.chars[id as usize].pack[0], 0);
+    let pocket = w.portals[0].pocket as usize;
+    let first = w.instances[pocket].first as usize;
+    assert!(w.instances[pocket].open);
+    assert_eq!(w.monsters[first + MINIONS].kind, pack().dungeon(3).boss);
+    assert!(w.monsters[first..=first + MINIONS].iter().all(|m| m.respawn_at == 0 && m.tier == pack().dungeon(3).tier));
+    // Stepping through leads to that pocket's entrance.
+    w.command(id, Command::EnterRealm);
+    w.step();
+    assert_eq!(w.terrain.pocket_at(w.chars[id as usize].pos), Some(pocket));
+    // The instance is not part of the realm: from the realm, its ground does not exist.
+    let inside = w.chars[id as usize].pos;
+    assert_eq!(w.terrain.seen(inside.x >> 12, inside.y >> 12, None), lw_kernel::terrain::OCEAN);
+    assert_eq!(w.players_in(pocket), 1);
+    // The way out leads back to where the portal stood, and the portal leads back in.
+    w.command(id, Command::EnterRealm);
+    w.step();
+    assert_eq!(w.chars[id as usize].pos, stood);
+    w.command(id, Command::EnterRealm);
+    w.step();
+    assert_eq!(w.terrain.pocket_at(w.chars[id as usize].pos), Some(pocket));
+    // A full instance turns the next player away.
+    let late = w.add_character(Kind::Visitor, 32, 2);
+    w.set_online(late, true);
+    w.chars[late as usize].pos = stood;
+    let crowd: Vec<u32> = (0..PLAYER_CAP as u64 - 1).map(|k| w.add_character(Kind::Visitor, 100 + k, 0)).collect();
+    for &c in &crowd {
+        w.set_online(c, true);
+        w.chars[c as usize].pos = inside;
+    }
+    w.command(late, Command::EnterRealm);
+    w.step();
+    assert_eq!(w.terrain.pocket_at(w.chars[late as usize].pos), None, "fifty are inside already");
+    for &c in &crowd {
+        w.set_online(c, false);
+    }
+    w.set_online(late, false);
+    // The portal runs out, but the instance stays while someone is inside.
+    for _ in 0..secs(KEYED_SECS + 2) {
+        w.chars[id as usize].hp = 9999;
+        w.step();
+    }
+    assert!(!reachable(&w, pocket) && w.instances[pocket].open);
+    // When the instance closes, whoever is inside is put back where they came in.
+    w.instances[pocket].close_at = w.tick;
+    for _ in 0..secs(2) {
+        w.step();
+    }
+    assert_eq!(w.chars[id as usize].pos, stood);
+    // Recalling still leads to the lobby, from anywhere.
+    w.command(id, Command::Recall);
+    w.step();
+    assert!(w.in_town(w.chars[id as usize].pos));
+    // (A standing portal's site may claim the freed pocket at once, as a different dungeon.)
+    let inst = w.instances[pocket];
+    assert!(!inst.open || inst.dungeon != 3);
+    assert!(inst.open || w.monsters[first..=first + MINIONS].iter().all(|m| m.respawn_at == u32::MAX));
+    // Standing portals appear at the sites the seed chose.
+    assert!(!w.sites.is_empty());
+    for _ in 0..secs(30) {
+        w.step();
+    }
+    assert!(w.portals.iter().any(|p| w.sites.iter().any(|s| s.pos == p.pos && s.dungeon == p.dungeon)));
+}
+
+/// What the editor's arena relies on: an enemy can be put into a running world, it fights
+/// with the content the world holds, and that content can be swapped between ticks.
+#[test]
+fn spawned_enemies_follow_the_content_they_are_given() {
+    use lw_kernel::content::Content;
+    let mut content = Content::shipped();
+    let mut w = World::new(WorldConfig { seed: 7, seats: 0, side_tiles: 160, camps: 0 }, std::sync::Arc::new(content.clone()));
+    w.sites.clear();
+    let id = w.add_character(Kind::Visitor, 1, 1);
+    w.set_online(id, true);
+    w.chars[id as usize].pos = w.realm;
+    let kind = content.monsters.iter().position(|m| m.id == "the-bruiser").unwrap() as u8;
+    let before = w.monsters.len();
+    let m = w.spawn_monster(kind, 3, V2::new(w.realm.x, w.realm.y - tiles(3))) as usize;
+    assert_eq!((w.monsters.len(), w.monsters[m].kind), (before + 1, kind));
+    for _ in 0..secs(4) {
+        w.step();
+        w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+    }
+    assert!(w.monsters[m].target == id && w.monsters[m].volleys > 0, "it noticed the player and attacked");
+    // Edit it: it now stands still and fires nothing. The same monster obeys at once.
+    let def = &mut content.monsters[kind as usize];
+    def.phases[0].movement = lw_kernel::monster::Move::Still;
+    def.phases[0].attacks.clear();
+    content.link().unwrap();
+    w.content = std::sync::Arc::new(content);
+    w.volleys.clear();
+    let (pos, fired) = (w.monsters[m].pos, w.monsters[m].volleys);
+    for _ in 0..secs(3) {
+        w.step();
+        w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+    }
+    assert_eq!((w.monsters[m].pos, w.monsters[m].volleys), (pos, fired));
+    // Killed, it stays dead: nothing spawned by hand comes back.
+    w.monsters[m].hp = 1;
+    let sword = w.content.player_shots[1];
+    w.volleys.push(Volley { origin: pos, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, pierced: [NONE; 6] });
+    for _ in 0..secs(30) {
+        w.step();
+    }
+    assert_ne!(w.monsters[m].respawn_at, 0);
+}
+
+/// The Wilderness: PvP is off everywhere (`PVP_ENABLED`), but past the ditch nobody
+/// teleports home within `TELEPORT_CALM` (10 seconds) of a fight.
+#[test]
+fn wilderness_has_no_pvp_but_blocks_teleport_in_combat() {
+    use lw_kernel::class::*;
+    use lw_kernel::world::{Command, Input};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let ids: Vec<u32> = (0..3).map(|i| w.add_character(Kind::Visitor, 40 + i, ARCHER)).collect();
+    let (a, b, c) = (ids[0], ids[1], ids[2]);
+    for &id in &ids {
+        w.set_online(id, true);
+    }
+    // No monsters: this is about players.
+    for m in &mut w.monsters {
+        m.respawn_at = u32::MAX;
+    }
+    let realm = w.realm;
+    let put = |w: &mut World, id: u32, p: V2| {
+        let ch = &mut w.chars[id as usize];
+        ch.pos = p;
+        ch.hp = ch.max_hp();
+    };
+    let fire_at = |w: &mut World, from: u32, to: u32| {
+        let (p, q) = (w.chars[from as usize].pos, w.chars[to as usize].pos);
+        w.set_input(from, Input { aim: p.angle_to(q), fire: true, ..Input::default() });
+        for _ in 0..secs(1) {
+            for &id in &[a, b, c] {
+                w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+            }
+            w.step();
+        }
+        w.set_input(from, Input::default());
+    };
+
+    // Inside the ditch: shots pass through other players.
+    let inside = V2::new(realm.x + w.terrain.ditch - tiles(10), realm.y);
+    put(&mut w, a, inside);
+    put(&mut w, b, V2::new(inside.x + tiles(3), inside.y));
+    assert!(!w.terrain.in_wilderness(inside));
+    fire_at(&mut w, a, b);
+    assert_eq!(w.chars[b as usize].foe, NONE);
+
+    // Past it: PvP is switched off (PVP_ENABLED), so shots still pass through players.
+    let wild = V2::new(realm.x + w.terrain.ditch + tiles(4), realm.y);
+    assert!(w.terrain.in_wilderness(wild));
+    put(&mut w, a, wild);
+    put(&mut w, b, V2::new(wild.x + tiles(3), wild.y));
+    put(&mut w, c, V2::new(wild.x + tiles(3), wild.y + tiles(3)));
+    let hits = w.chars[b as usize].hits_taken;
+    fire_at(&mut w, a, b);
+    assert_eq!(w.chars[b as usize].foe, NONE);
+    assert_eq!(w.chars[b as usize].hits_taken, hits);
+
+    // B cannot teleport home within TELEPORT_CALM (10 s) of a fight (a monster's hit, say)...
+    w.chars[b as usize].combat_until = w.tick + TELEPORT_CALM;
+    w.command(b, Command::Recall);
+    w.step();
+    assert!(!w.in_town(w.chars[b as usize].pos));
+    assert_eq!(TELEPORT_CALM, secs(10));
+    // ...but can once the timer has run out.
+    w.chars[b as usize].combat_until = w.tick;
+    w.command(b, Command::Recall);
+    w.step();
+    assert!(w.in_town(w.chars[b as usize].pos));
+}
+
+/// Monsters put in one spot spread out instead of stacking into one sprite.
+#[test]
+fn monsters_do_not_stack() {
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let spot = V2::new(w.realm.x + tiles(10), w.realm.y + tiles(10));
+    let ids: Vec<u32> = (0..6).map(|_| w.spawn_monster(0, 1, spot)).collect();
+    for _ in 0..secs(10) {
+        w.step();
+    }
+    for (i, &a) in ids.iter().enumerate() {
+        for &b in &ids[i + 1..] {
+            let d2 = w.monsters[a as usize].pos.dist2(w.monsters[b as usize].pos);
+            assert!(d2 >= sq(tiles(1) / 2), "monsters {a} and {b} are still on top of each other");
+        }
+    }
+}

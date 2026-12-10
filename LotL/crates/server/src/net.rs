@@ -1,0 +1,374 @@
+//! Network workers: sockets in, snapshots out.
+//!
+//! Each worker owns a share of the connections and never touches world state. It reads what
+//! arrived, turns it into commands for the kernel thread, and assembles each client's snapshot
+//! from the shared tick frame.
+//!
+//! This is the std-only version: non-blocking sockets polled when a frame is published or a
+//! short timeout passes. It is portable and has no dependencies, at the cost of one read call
+//! per connection per pass. The production transport replaces this file, not the design.
+
+use crate::frame::TickFrame;
+use crate::game::{Cmd, Reply, Shared};
+use lw_protocol::ws::{self, Parsed};
+use lw_protocol::*;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
+use std::time::Duration;
+
+/// A client this far behind has its snapshots skipped until it catches up.
+const SLOW_SKIP: usize = 256 * 1024;
+/// A client this far behind is disconnected instead of eating server memory.
+const SLOW_KICK: usize = 4 * 1024 * 1024;
+const MAX_REQUEST: usize = 8 * 1024;
+const MAX_MESSAGE: usize = 256;
+/// Inputs accepted per connection per tick. More are dropped: sending faster gains nothing.
+const INPUTS_PER_TICK: u32 = 4;
+const FLOOD_PER_SECOND: u32 = 300;
+
+#[derive(PartialEq)]
+enum State {
+    Http,
+    Ws,
+    /// Flush what is queued, then close.
+    Closing,
+}
+
+struct Conn {
+    id: u64,
+    sock: TcpStream,
+    inb: Vec<u8>,
+    out: Vec<u8>,
+    out_pos: usize,
+    state: State,
+    ch: Option<u32>,
+    joining: bool,
+    last_snap: u32,
+    /// The area-of-interest cell this client was in at its last snapshot.
+    home: Option<(i32, i32)>,
+    inputs: u32,
+    flood: u32,
+    dead: bool,
+    /// The inventory revision this client was last sent.
+    inv_rev: u32,
+}
+
+pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
+    for (n, sock) in listener.incoming().flatten().enumerate() {
+        if sock.set_nonblocking(true).is_ok() {
+            let _ = sock.set_nodelay(true);
+            let _ = workers[n % workers.len()].send(sock);
+        }
+    }
+}
+
+pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>, cmd: Sender<Cmd>, shared: Arc<Shared>, web: PathBuf) {
+    let mut conns: Vec<Conn> = Vec::new();
+    let mut serial = 0u64;
+    let mut seen = 0u32;
+    let (mut scratch, mut volleys) = (Vec::with_capacity(4096), Vec::with_capacity(1024));
+    loop {
+        // Wake for a new frame, or after a short wait to service sockets anyway.
+        let frame: Arc<TickFrame> = {
+            let mut guard = shared.frame.lock().unwrap();
+            if guard.tick == seen {
+                guard = shared.fresh.wait_timeout(guard, Duration::from_millis(12)).unwrap().0;
+            }
+            guard.clone()
+        };
+        let fresh = frame.tick != seen;
+        if fresh && frame.tick % 30 == 0 {
+            conns.iter_mut().for_each(|c| c.flood = 0);
+        }
+        seen = frame.tick;
+
+        while let Ok(sock) = new_rx.try_recv() {
+            serial += 1;
+            shared.net.conns.fetch_add(1, Relaxed);
+            conns.push(Conn {
+                id: (idx as u64) << 48 | serial,
+                sock,
+                inb: Vec::new(),
+                out: Vec::new(),
+                out_pos: 0,
+                state: State::Http,
+                ch: None,
+                joining: false,
+                last_snap: 0,
+                home: None,
+                inputs: 0,
+                flood: 0,
+                dead: false,
+                inv_rev: 0,
+            });
+        }
+
+        while let Ok(reply) = reply_rx.try_recv() {
+            let (id, payload, ch) = match reply {
+                Reply::Joined { conn, ch, welcome } => (conn, welcome, Some(ch)),
+                Reply::Refused { conn, reason } => (conn, vec![S_REFUSED, reason], None),
+            };
+            match conns.iter_mut().find(|c| c.id == id && !c.dead) {
+                Some(c) => {
+                    c.joining = false;
+                    c.ch = ch;
+                    c.last_snap = frame.tick;
+                    ws::write_frame(&mut c.out, ws::OP_BINARY, &payload, None);
+                }
+                // The socket closed while the login was in flight: give the seat back.
+                None => {
+                    if let Some(ch) = ch {
+                        let _ = cmd.send(Cmd::Leave { ch });
+                    }
+                }
+            }
+        }
+
+        let mut inputs = Vec::new();
+        for c in conns.iter_mut() {
+            c.read(&shared);
+            c.process(idx, &cmd, &shared, &web, &mut inputs);
+            if fresh {
+                c.inputs = 0;
+                c.snapshot(&frame, &shared, &mut scratch, &mut volleys);
+                // Portals near the player, once a second.
+                if let (Some(ch), true) = (c.ch, (frame.tick / 2) % 15 == 0) {
+                    scratch.clear();
+                    frame.portals_msg(ch, &mut scratch);
+                    ws::write_frame(&mut c.out, ws::OP_BINARY, &scratch, None);
+                }
+                // The inventory goes out only when it has changed since this client last saw it.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.inv(ch)) {
+                    if rev != c.inv_rev {
+                        c.inv_rev = rev;
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+            }
+            c.write(&shared);
+        }
+        if !inputs.is_empty() {
+            let _ = cmd.send(Cmd::Inputs(inputs));
+        }
+
+        conns.retain(|c| {
+            if c.dead {
+                shared.net.conns.fetch_sub(1, Relaxed);
+                if let Some(ch) = c.ch {
+                    let _ = cmd.send(Cmd::Leave { ch });
+                }
+            }
+            !c.dead
+        });
+    }
+}
+
+impl Conn {
+    fn read(&mut self, shared: &Shared) {
+        let mut buf = [0u8; 4096];
+        for _ in 0..8 {
+            match self.sock.read(&mut buf) {
+                Ok(0) => {
+                    self.dead = true;
+                    return;
+                }
+                Ok(n) => {
+                    shared.net.bytes_in.fetch_add(n as u64, Relaxed);
+                    self.inb.extend_from_slice(&buf[..n]);
+                }
+                Err(e) if e.kind() == ErrorKind::WouldBlock => return,
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(_) => {
+                    self.dead = true;
+                    return;
+                }
+            }
+        }
+    }
+
+    fn write(&mut self, shared: &Shared) {
+        while self.out_pos < self.out.len() {
+            match self.sock.write(&self.out[self.out_pos..]) {
+                Ok(0) => {
+                    self.dead = true;
+                    return;
+                }
+                Ok(n) => {
+                    shared.net.bytes_out.fetch_add(n as u64, Relaxed);
+                    self.out_pos += n;
+                }
+                Err(e) if e.kind() == ErrorKind::WouldBlock => return,
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(_) => {
+                    self.dead = true;
+                    return;
+                }
+            }
+        }
+        self.out.clear();
+        self.out_pos = 0;
+        if self.state == State::Closing {
+            let _ = self.sock.shutdown(std::net::Shutdown::Both);
+            self.dead = true;
+        }
+    }
+
+    fn snapshot(&mut self, frame: &TickFrame, shared: &Shared, scratch: &mut Vec<u8>, volleys: &mut Vec<u8>) {
+        let Some(ch) = self.ch else { return };
+        // Half the clients each tick: 15 Hz snapshots, with the work spread evenly.
+        if self.state != State::Ws || (frame.tick as u64 + self.id) % 2 != 0 {
+            return;
+        }
+        let backlog = self.out.len() - self.out_pos;
+        if backlog > SLOW_KICK {
+            shared.net.kicked.fetch_add(1, Relaxed);
+            self.dead = true;
+            return;
+        }
+        if backlog > SLOW_SKIP {
+            shared.net.skipped.fetch_add(1, Relaxed);
+            return;
+        }
+        scratch.clear();
+        let trimmed = frame.assemble(ch, self.last_snap, &mut self.home, self.id, scratch, volleys);
+        ws::write_frame(&mut self.out, ws::OP_BINARY, scratch, None);
+        self.last_snap = frame.tick;
+        shared.net.snaps.fetch_add(1, Relaxed);
+        if trimmed {
+            shared.net.trimmed.fetch_add(1, Relaxed);
+        }
+    }
+
+    fn process(&mut self, worker: usize, cmd: &Sender<Cmd>, shared: &Shared, web: &PathBuf, inputs: &mut Vec<(u32, InputMsg)>) {
+        match self.state {
+            State::Http => self.http(shared, web),
+            State::Ws => self.frames(worker, cmd, shared, inputs),
+            State::Closing => self.inb.clear(),
+        }
+    }
+
+    /// One HTTP request: either the WebSocket upgrade, the status document, or a static file.
+    fn http(&mut self, shared: &Shared, web: &PathBuf) {
+        let Some(end) = self.inb.windows(4).position(|w| w == b"\r\n\r\n") else {
+            self.dead |= self.inb.len() > MAX_REQUEST;
+            return;
+        };
+        let head = String::from_utf8_lossy(&self.inb[..end]).into_owned();
+        self.inb.drain(..end + 4);
+        let mut lines = head.lines();
+        let mut first = lines.next().unwrap_or("").split_whitespace();
+        let (method, target) = (first.next().unwrap_or(""), first.next().unwrap_or("/"));
+        let path = target.split('?').next().unwrap_or("/");
+        let key = lines.filter_map(|l| l.split_once(':')).find(|(k, _)| k.eq_ignore_ascii_case("sec-websocket-key")).map(|(_, v)| v);
+
+        if let (Some(key), "/ws") = (key, path) {
+            let reply = format!(
+                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n",
+                ws::accept_key(key)
+            );
+            self.out.extend_from_slice(reply.as_bytes());
+            self.state = State::Ws;
+            return;
+        }
+
+        let (code, kind, body): (&str, &str, Vec<u8>) = if method != "GET" {
+            ("405 Method Not Allowed", "text/plain", b"GET only".to_vec())
+        } else if path == "/status" {
+            ("200 OK", "application/json", shared.status.lock().unwrap().clone().into_bytes())
+        } else {
+            let rel = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
+            let safe = !rel.contains("..") && !rel.contains('\\') && !rel.starts_with('/') && !rel.contains(':');
+            match safe.then(|| std::fs::read(web.join(rel)).ok()).flatten() {
+                Some(bytes) => {
+                    let kind = match rel.rsplit('.').next() {
+                        Some("html") => "text/html; charset=utf-8",
+                        Some("js") => "text/javascript; charset=utf-8",
+                        Some("css") => "text/css; charset=utf-8",
+                        Some("png") => "image/png",
+                        Some("json") => "application/json",
+                        _ => "application/octet-stream",
+                    };
+                    ("200 OK", kind, bytes)
+                }
+                None => ("404 Not Found", "text/plain", b"not found".to_vec()),
+            }
+        };
+        let head = format!(
+            "HTTP/1.1 {code}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        self.out.extend_from_slice(head.as_bytes());
+        self.out.extend_from_slice(&body);
+        self.state = State::Closing;
+    }
+
+    /// Game messages. Everything a client sends is checked; nothing it sends is trusted.
+    fn frames(&mut self, worker: usize, cmd: &Sender<Cmd>, shared: &Shared, inputs: &mut Vec<(u32, InputMsg)>) {
+        let mut pos = 0;
+        loop {
+            match ws::parse(&self.inb[pos..], MAX_MESSAGE) {
+                Parsed::Incomplete => break,
+                Parsed::Invalid => {
+                    self.dead = true;
+                    break;
+                }
+                Parsed::Frame { opcode, fin, start, len, mask, used } => {
+                    let payload = &mut self.inb[pos + start..pos + start + len];
+                    // Browsers always mask; an unmasked client frame is a protocol error.
+                    let Some(mask) = mask else {
+                        self.dead = true;
+                        break;
+                    };
+                    ws::unmask(payload, mask);
+                    self.flood += 1;
+                    if !fin || opcode == ws::OP_CLOSE || self.flood > FLOOD_PER_SECOND {
+                        if self.flood > FLOOD_PER_SECOND {
+                            shared.net.kicked.fetch_add(1, Relaxed);
+                        }
+                        self.dead = true;
+                        break;
+                    }
+                    match (opcode, payload.first().copied()) {
+                        (ws::OP_PING, _) => {
+                            let echo = payload.to_vec();
+                            ws::write_frame(&mut self.out, ws::OP_PONG, &echo, None);
+                        }
+                        (ws::OP_BINARY, Some(C_JOIN)) if self.ch.is_none() && !self.joining && len >= 3 => {
+                            if payload[1] != PROTOCOL {
+                                ws::write_frame(&mut self.out, ws::OP_BINARY, &[S_REFUSED, REFUSED_VERSION], None);
+                            } else {
+                                self.joining = true;
+                                let name = String::from_utf8_lossy(&payload[3..]).into_owned();
+                                let _ = cmd.send(Cmd::Join { name, class: payload[2], worker, conn: self.id });
+                            }
+                        }
+                        (ws::OP_BINARY, Some(C_INPUT)) => {
+                            if let (Some(ch), Some(msg)) = (self.ch, InputMsg::decode(payload)) {
+                                self.inputs += 1;
+                                if self.inputs <= INPUTS_PER_TICK {
+                                    inputs.push((ch, msg));
+                                }
+                            }
+                        }
+                        (ws::OP_BINARY, Some(C_ACTION)) if len == ACTION_BYTES => {
+                            if let Some(ch) = self.ch {
+                                self.inputs += 1;
+                                if self.inputs <= INPUTS_PER_TICK {
+                                    let qty = u16::from_le_bytes([payload[3], payload[4]]);
+                                    let _ = cmd.send(Cmd::Action { ch, kind: payload[1], item: payload[2], qty });
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    pos += used;
+                }
+            }
+        }
+        self.inb.drain(..pos);
+    }
+}

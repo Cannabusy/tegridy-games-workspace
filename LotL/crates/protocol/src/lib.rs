@@ -1,0 +1,366 @@
+//! The game wire protocol: every message a client and the world server exchange.
+//!
+//! All numbers are little-endian. Positions in snapshots are 1/16 of a tile in a u16; a
+//! client's own position is sent exactly, in kernel fixed-point (4096 units per tile).
+//! There are no developer messages here, and there never will be: tooling has its own protocol.
+//!
+//! Sizes are part of the contract and pinned by tests. Every byte on a common message is
+//! multiplied by everyone in view, every snapshot, for every player.
+
+pub mod ws;
+
+pub const PROTOCOL: u8 = 5;
+
+// Client to server.
+pub const C_JOIN: u8 = 1;
+pub const C_INPUT: u8 = 2;
+pub const C_ACTION: u8 = 3;
+
+// Server to client.
+pub const S_WELCOME: u8 = 1;
+pub const S_SNAP: u8 = 2;
+pub const S_REFUSED: u8 = 3;
+/// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
+/// `op, worn[4], pack[8], bags, then per bag: x, y (u16, 1/16 tile), items[8]`.
+pub const S_INV: u8 = 4;
+pub const BAG_BYTES: usize = 12;
+/// The dungeon portals near the player, once a second.
+/// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
+/// players inside, and the seed (u32) the instance's map is generated from`.
+pub const S_PORTALS: u8 = 5;
+pub const PORTAL_BYTES: usize = 12;
+
+pub const REFUSED_FULL: u8 = 1;
+pub const REFUSED_ONLINE: u8 = 2;
+pub const REFUSED_BUSY: u8 = 3;
+pub const REFUSED_VERSION: u8 = 4;
+
+/// Town actions: `C_ACTION, kind, item, quantity (u16)`. The server checks every one.
+/// Swap two item slots: `a` and `b` are slot addresses (see `lw_shared::item`).
+pub const ACT_MOVE: u8 = 1;
+/// Leave for the lobby.
+pub const ACT_RECALL: u8 = 2;
+/// Step through the portal you are standing at.
+pub const ACT_ENTER: u8 = 3;
+/// Use the item in pack slot `a`.
+pub const ACT_USE: u8 = 4;
+pub const ACTION_BYTES: usize = 5;
+
+pub const IN_MOVE: u8 = 1;
+pub const IN_FIRE: u8 = 2;
+pub const IN_POTION: u8 = 4;
+pub const IN_ABILITY: u8 = 8;
+
+pub const SELF_DEAD: u8 = 1;
+pub const SELF_SAFE: u8 = 2;
+/// In the Wilderness and fought within `TELEPORT_CALM` (10 seconds): cannot teleport.
+pub const SELF_COMBAT: u8 = 4;
+/// The top four bits of the flags: whole seconds (rounded up, at most 15) until teleporting
+/// home is allowed again. 0 when it is allowed (or outside the Wilderness).
+pub const SELF_CALM_SHIFT: u8 = 4;
+/// Locked in a one-on-one fight with another player.
+pub const SELF_PVP: u8 = 8;
+
+/// Entity ids with this bit set are monsters; without it, characters. The wire never says
+/// whether a character is a resident or a visitor.
+pub const MONSTER_BIT: u16 = 0x8000;
+
+pub const VF_HOSTILE: u8 = 1;
+pub const VF_PIERCE: u8 = 2;
+/// Not bullets: a healing ring that grows by `speed` a tick for `life` ticks.
+pub const VF_HEAL: u8 = 4;
+
+pub const INPUT_BYTES: usize = 9;
+pub const ENTITY_BYTES: usize = 8;
+pub const VOLLEY_BYTES: usize = 13;
+pub const SNAP_HEAD: usize = 44;
+pub const WELCOME_HEAD: usize = 28;
+/// After the snapshot head comes one byte, the number of cell segments. Each segment is
+/// `cell x, cell y, flags, record count (u16)` followed by its entity records.
+pub const SEG_HEAD: usize = 5;
+/// The segment lists every entity in its cell: forget any other entity known there.
+pub const SEG_KEY: u8 = 1;
+/// The crowd cap cut this segment short: do not forget anything on its account.
+pub const SEG_PARTIAL: u8 = 2;
+pub const CAMP_BYTES: usize = 5;
+
+/// One tick of a player's intent. The client sends exactly one per simulation tick, numbered.
+/// The server applies each one once, in order, one per tick, and reports the number of the
+/// last one it applied (`ack`) beside the position that resulted. The client replays whatever
+/// it has sent since through the same movement code, so its own character is never eased or
+/// guessed: it is computed.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct InputMsg {
+    pub seq: u16,
+    pub flags: u8,
+    pub mv: u16,
+    pub aim: u16,
+    /// Distance to the cursor in quarter tiles: where a placed ability lands.
+    pub reach: u8,
+}
+
+impl InputMsg {
+    pub fn encode(&self, out: &mut Vec<u8>) {
+        out.push(C_INPUT);
+        out.extend_from_slice(&self.seq.to_le_bytes());
+        out.push(self.flags);
+        out.extend_from_slice(&self.mv.to_le_bytes());
+        out.extend_from_slice(&self.aim.to_le_bytes());
+        out.push(self.reach);
+    }
+
+    pub fn decode(b: &[u8]) -> Option<Self> {
+        (b.len() == INPUT_BYTES && b[0] == C_INPUT).then(|| Self {
+            seq: u16::from_le_bytes([b[1], b[2]]),
+            flags: b[3],
+            mv: u16::from_le_bytes([b[4], b[5]]),
+            aim: u16::from_le_bytes([b[6], b[7]]),
+            reach: b[8],
+        })
+    }
+}
+
+/// `C_JOIN, protocol, class, name`. A name and a class together are one character.
+pub fn encode_join(out: &mut Vec<u8>, name: &str, class: u8) {
+    out.push(C_JOIN);
+    out.push(PROTOCOL);
+    out.push(class);
+    out.extend_from_slice(name.as_bytes());
+}
+
+/// A player's own state, sent in full with every snapshot.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct SelfState {
+    pub x: i32,
+    pub y: i32,
+    pub hp: u16,
+    pub max_hp: u16,
+    pub level: u8,
+    pub weapon: u8,
+    pub potions: u8,
+    pub flags: u8,
+    pub gold: u32,
+    pub xp_pct: u8,
+    /// Number of the last input the server applied; `x, y` is where that left the character.
+    pub ack: u16,
+    pub mp: u16,
+    pub max_mp: u16,
+    pub class: u8,
+    /// ATT, DEF, SPD, DEX, VIT, WIS. (Maximum HP and MP are above.)
+    pub stats: [u8; 6],
+    /// Inputs waiting on the server: its jitter buffer for this player.
+    pub queue: u8,
+}
+
+pub fn write_snap_head(out: &mut Vec<u8>, tick: u32, s: &SelfState, entities: u16, volleys: u16) {
+    out.push(S_SNAP);
+    out.extend_from_slice(&tick.to_le_bytes());
+    out.extend_from_slice(&s.ack.to_le_bytes());
+    out.extend_from_slice(&s.x.to_le_bytes());
+    out.extend_from_slice(&s.y.to_le_bytes());
+    out.extend_from_slice(&s.hp.to_le_bytes());
+    out.extend_from_slice(&s.max_hp.to_le_bytes());
+    out.extend_from_slice(&[s.level, s.weapon, s.potions, s.flags]);
+    out.extend_from_slice(&s.gold.to_le_bytes());
+    out.push(s.xp_pct);
+    out.extend_from_slice(&entities.to_le_bytes());
+    out.extend_from_slice(&volleys.to_le_bytes());
+    out.extend_from_slice(&s.mp.to_le_bytes());
+    out.extend_from_slice(&s.max_mp.to_le_bytes());
+    out.push(s.class);
+    out.extend_from_slice(&s.stats);
+    out.push(s.queue);
+}
+
+/// Returns (tick, own state, entity count, volley count).
+pub fn read_snap_head(b: &[u8]) -> Option<(u32, SelfState, usize, usize)> {
+    if b.len() < SNAP_HEAD || b[0] != S_SNAP {
+        return None;
+    }
+    let u16at = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
+    let i32at = |i: usize| i32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+    let s = SelfState {
+        ack: u16at(5),
+        x: i32at(7),
+        y: i32at(11),
+        hp: u16at(15),
+        max_hp: u16at(17),
+        level: b[19],
+        weapon: b[20],
+        potions: b[21],
+        flags: b[22],
+        gold: i32at(23) as u32,
+        xp_pct: b[27],
+        mp: u16at(32),
+        max_mp: u16at(34),
+        class: b[36],
+        stats: [b[37], b[38], b[39], b[40], b[41], b[42]],
+        queue: b[43],
+    };
+    Some((i32at(1) as u32, s, u16at(28) as usize, u16at(30) as usize))
+}
+
+/// Walk a snapshot's entity records, across all of its cell segments.
+pub fn for_each_entity(snap: &[u8], mut f: impl FnMut(EntityRec)) -> usize {
+    let Some(&segs) = snap.get(SNAP_HEAD) else { return SNAP_HEAD };
+    let mut at = SNAP_HEAD + 1;
+    for _ in 0..segs {
+        if snap.len() < at + SEG_HEAD {
+            break;
+        }
+        let n = u16::from_le_bytes([snap[at + 3], snap[at + 4]]) as usize;
+        at += SEG_HEAD;
+        for rec in snap[at..].chunks_exact(ENTITY_BYTES).take(n) {
+            f(read_entity(rec));
+        }
+        at += n * ENTITY_BYTES;
+    }
+    at.min(snap.len())
+}
+
+/// One entity in view, 8 bytes: id, position in 1/16 tile, and 16 bits of state.
+///
+/// The low 5 bits are health in 31sts, rounded up; 0 means the entity is gone: remove it.
+/// A character then has class (2 bits), a wrapping count of its attacks (2 bits: a client
+/// draws one volley each time it changes), and its aim in 128ths of a turn (7 bits).
+/// A monster has tier (3 bits), has-a-target, stunned, and facing in 16ths of a turn (4 bits).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EntityRec {
+    pub id: u16,
+    pub x: u16,
+    pub y: u16,
+    pub bits: u16,
+}
+
+pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
+    (hp31 as u16 & 31) | (class as u16 & 3) << 5 | (shots as u16 & 3) << 7 | (aim >> 9) << 9
+}
+
+pub fn monster_bits(hp31: u8, kind: u8, target: bool, stunned: bool, facing: u16) -> u16 {
+    (hp31 as u16 & 31) | (kind as u16 & 31) << 5 | (target as u16) << 10 | (stunned as u16) << 11 | (facing >> 12) << 12
+}
+
+impl EntityRec {
+    pub fn is_monster(&self) -> bool {
+        self.id & MONSTER_BIT != 0
+    }
+    pub fn hp31(&self) -> u8 {
+        (self.bits & 31) as u8
+    }
+    pub fn class(&self) -> u8 {
+        (self.bits >> 5 & 3) as u8
+    }
+    pub fn shots(&self) -> u8 {
+        (self.bits >> 7 & 3) as u8
+    }
+    pub fn aim(&self) -> u16 {
+        (self.bits >> 9) << 9
+    }
+    /// Which monster definition it is.
+    pub fn kind(&self) -> u8 {
+        (self.bits >> 5 & 31) as u8
+    }
+    pub fn has_target(&self) -> bool {
+        self.bits & 1 << 10 != 0
+    }
+    pub fn stunned(&self) -> bool {
+        self.bits & 1 << 11 != 0
+    }
+    pub fn facing(&self) -> u16 {
+        (self.bits >> 12) << 12
+    }
+}
+
+/// Append one entity record.
+pub fn write_entity(out: &mut Vec<u8>, id: u16, x: u16, y: u16, bits: u16) {
+    out.extend_from_slice(&id.to_le_bytes());
+    out.extend_from_slice(&x.to_le_bytes());
+    out.extend_from_slice(&y.to_le_bytes());
+    out.extend_from_slice(&bits.to_le_bytes());
+}
+
+pub fn read_entity(b: &[u8]) -> EntityRec {
+    EntityRec {
+        id: u16::from_le_bytes([b[0], b[1]]),
+        x: u16::from_le_bytes([b[2], b[3]]),
+        y: u16::from_le_bytes([b[4], b[5]]),
+        bits: u16::from_le_bytes([b[6], b[7]]),
+    }
+}
+
+/// One volley event. The receiver computes every bullet from it:
+/// bullet i at age t is `origin + dir(base + (2i - (count-1)) * spread / 2) * speed * t`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VolleyMsg {
+    pub x: u16,
+    pub y: u16,
+    /// Ticks since the volley started, as of the snapshot's tick.
+    pub age: u8,
+    pub count: u8,
+    pub base: u16,
+    pub spread: u16,
+    /// Which shot type: speed, life, size, path and look all come from the shared table.
+    pub shot: u8,
+    pub flags: u8,
+    /// Who fired it, for colour: 0 a monster, otherwise class + 1.
+    pub who: u8,
+}
+
+impl VolleyMsg {
+    pub fn encode(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.x.to_le_bytes());
+        out.extend_from_slice(&self.y.to_le_bytes());
+        out.push(self.age);
+        out.push(self.count);
+        out.extend_from_slice(&self.base.to_le_bytes());
+        out.extend_from_slice(&self.spread.to_le_bytes());
+        out.extend_from_slice(&[self.shot, self.flags, self.who]);
+    }
+
+    pub fn decode(b: &[u8]) -> Self {
+        let u = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
+        Self { x: u(0), y: u(2), age: b[4], count: b[5], base: u(6), spread: u(8), shot: b[10], flags: b[11], who: b[12] }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The byte budget. A change here is a protocol change: bump `PROTOCOL` with it.
+    #[test]
+    fn message_sizes_are_pinned() {
+        let mut b = Vec::new();
+        InputMsg { seq: 7, flags: IN_MOVE | IN_FIRE, mv: 100, aim: 200, reach: 9 }.encode(&mut b);
+        assert_eq!(b.len(), INPUT_BYTES);
+        assert_eq!(InputMsg::decode(&b).unwrap().aim, 200);
+        // A town action is op, kind, item and a 16-bit quantity. The town message is its
+        // op, four inventory counts, the upgrade cost, and bid, ask and last for four items.
+        assert_eq!(ACTION_BYTES, 1 + 1 + 1 + 2);
+        // An action is op, kind and two operands. A volley names its shot type instead of
+        // describing it. A loot bag is a position and eight items; a portal a position, a
+        // dungeon and its seconds left.
+        assert_eq!(ACTION_BYTES, 5);
+        assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8, 2 + 2 + 1 + 1 + 1 + 1 + 4));
+
+        b.clear();
+        write_entity(&mut b, 1, 2, 3, char_bits(31, 3, 2, 0xFE00));
+        assert_eq!(b.len(), ENTITY_BYTES);
+        let e = read_entity(&b);
+        assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 3, 2, 0xFE00));
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 29, true, true, 0xF000) };
+        assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 29, true, true, 0xF000));
+
+        b.clear();
+        let v = VolleyMsg { x: 1, y: 2, age: 0, count: 5, base: 3, spread: 4, shot: 11, flags: VF_HOSTILE, who: 0 };
+        v.encode(&mut b);
+        assert_eq!(b.len(), VOLLEY_BYTES);
+        assert_eq!(VolleyMsg::decode(&b), v);
+
+        b.clear();
+        let me = SelfState { x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 1234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };
+        write_snap_head(&mut b, 4242, &me, 12, 3);
+        assert_eq!(b.len(), SNAP_HEAD);
+        assert_eq!(read_snap_head(&b), Some((4242, me, 12, 3)));
+    }
+}

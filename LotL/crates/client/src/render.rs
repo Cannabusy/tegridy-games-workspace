@@ -1,0 +1,257 @@
+//! Drawing the world: the ground under a turning camera, then characters, creatures, loot,
+//! portals, bullets and effects.
+
+use crate::assets::*;
+use crate::game::{Ent, Game};
+use lw_draw::atlas::At;
+use lw_draw::gfx::{Canvas, Ground, Look};
+use lw_protocol::{EntityRec, MONSTER_BIT, VF_HEAL, VF_HOSTILE};
+use lw_shared::content::{ATTACK, DIE};
+use lw_shared::dungeon;
+use lw_shared::fx::ONE;
+
+/// The character hit circle, in tiles (kernel `CHAR_RADIUS`).
+const HIT_RADIUS: f32 = lw_shared::class::CHAR_HIT_TILES;
+
+pub const TIER_COLOR: [u32; 6] = [0x58B368, 0xC9A15A, 0x8E939C, 0x8F6AD8, 0xC8452F, 0xFFE066];
+
+
+/// The camera: where it looks, how far it is turned, and the part of the canvas it draws to.
+pub struct View {
+    pub cx: f32,
+    pub cy: f32,
+    pub tile: f32,
+    /// Size of the world's part of the canvas, and the screen point the camera looks at.
+    pub w: f32,
+    pub h: f32,
+    /// The camera's turn, as a binary angle and as its cosine and sine.
+    pub angle: u16,
+    pub cos: f32,
+    pub sin: f32,
+}
+
+impl View {
+    pub fn new(cx: f32, cy: f32, tile: f32, w: f32, h: f32, angle: u16) -> View {
+        let a = angle as f32 / 65536.0 * std::f32::consts::TAU;
+        View { cx, cy, tile, w, h, angle, cos: a.cos(), sin: a.sin() }
+    }
+
+    /// World (tiles) to screen (pixels).
+    #[inline]
+    pub fn at(&self, x: f32, y: f32) -> (f32, f32) {
+        let (dx, dy) = (x - self.cx, y - self.cy);
+        (self.w * 0.5 + (dx * self.cos + dy * self.sin) * self.tile, self.h * 0.5 + (-dx * self.sin + dy * self.cos) * self.tile)
+    }
+
+    /// Can something at this world point be on screen? A circle test, so it holds at any turn.
+    #[inline]
+    pub fn sees(&self, x: f32, y: f32) -> bool {
+        (x - self.cx).hypot(y - self.cy) < self.w.hypot(self.h) * 0.5 / self.tile + 3.0
+    }
+}
+
+enum Draw<'a> {
+    Me,
+    Char(&'a Ent, u16),
+    Monster(&'a Ent, u16),
+    Corpse(usize),
+    Bag,
+}
+
+/// A portal: turning rings in its colour, a bright heart.
+fn portal(c: &mut Canvas, v: &View, x: f32, y: f32, color: u32, now: f64) {
+    let (sx, sy) = v.at(x, y);
+    let r = 0.9 * v.tile;
+    c.disc(sx, sy, r, 0x05080C, 150);
+    for k in 0..3 {
+        let pulse = ((now * 2.0 + k as f64 * 0.33).fract()) as f32;
+        c.ring(sx, sy, r * (1.0 - pulse * 0.8), 3.0, color, (230.0 * (1.0 - pulse)) as u32);
+    }
+    c.ring(sx, sy, r, 3.0, color, 256);
+    c.disc(sx, sy, r * 0.22, 0xFFFFFF, 200);
+}
+
+pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64, player_alpha: u32, hit_ring: bool) {
+    let past = g.past_tick(now);
+    let present = g.present_tick(alpha);
+
+    let (bounds, outside) = g.map.bounds(g.inside());
+    c.ground(&Ground { tiles: &g.map.tiles, side: g.map.side, texels: &art.texels, warp: &art.warp, drift: (now * 3.0) as i32, bounds, outside }, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
+
+    // Camp rings and boss lairs in the realm, the portals, then healing rings on the ground.
+    if let Some(slot) = g.inside() {
+        let e = g.map.pockets[slot].entrance;
+        let (x, y) = (e.x as f32 / ONE as f32, e.y as f32 / ONE as f32);
+        portal(c, v, x, y, 0xE8F4FC, now);
+        let (sx, sy) = v.at(x, y);
+        c.label(&art.small, sx as i32 - art.small.width("Way out") / 2, (sy - 1.5 * v.tile) as i32, "Way out", 0xE8F4FC);
+    }
+    for &(x, y, tier) in g.camps.iter().filter(|_| g.inside().is_none()) {
+        if v.sees(x, y) {
+            let (sx, sy) = v.at(x + 0.5, y + 0.5);
+            c.ring(sx, sy, if tier == 6 { 6.5 } else { 4.5 } * v.tile, 2.0, TIER_COLOR[(tier as usize).clamp(1, 6) - 1], if tier == 6 { 130 } else { 60 });
+        }
+    }
+    let gate = g.map.portal();
+    let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
+    if v.sees(gate.0, gate.1) {
+        portal(c, v, gate.0, gate.1, 0x5FD4FF, now);
+        let (sx, sy) = v.at(gate.0, gate.1);
+        let label = format!("Realm of {}", g.realm_name);
+        c.label(&art.body, sx as i32 - art.body.width(&label) / 2, (sy - 1.9 * v.tile) as i32, &label, 0xE8F4FC);
+    }
+    for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
+        let d = g.content.dungeon(p.dungeon);
+        portal(c, v, p.x, p.y, d.color, now);
+        let (sx, sy) = v.at(p.x, p.y);
+        let label = format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::PLAYER_CAP);
+        c.label(&art.small, sx as i32 - art.small.width(&label) / 2, (sy - 1.5 * v.tile) as i32, &label, if p.secs <= 10 { 0xFF5A2A } else { 0xE8F4FC });
+    }
+    for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL != 0) {
+        let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
+        if age > 0.0 {
+            let fade = (1.0 - age / 10.0).clamp(0.0, 1.0);
+            let (sx, sy) = v.at(vol.origin.x as f32 / ONE as f32, vol.origin.y as f32 / ONE as f32);
+            c.ring(sx, sy, 0.5 * age * v.tile, 5.0, 0x9DFF7A, (200.0 * fade) as u32);
+            c.disc(sx, sy, 0.5 * age * v.tile, 0x9DFF7A, (40.0 * fade) as u32);
+        }
+    }
+
+    // Everything that stands up, back to front as the camera sees it.
+    let me = g.me_at(alpha);
+    let mut order: Vec<(f32, f32, Draw)> = Vec::with_capacity(g.ents.len() + 8);
+    for (&id, e) in &g.ents {
+        let (x, y) = e.at(past);
+        if v.sees(x, y) {
+            let (sx, sy) = v.at(x, y);
+            order.push((sx, sy, if id & MONSTER_BIT != 0 { Draw::Monster(e, id) } else { Draw::Char(e, id) }));
+        }
+    }
+    for (i, corpse) in g.corpses.iter().enumerate() {
+        let (sx, sy) = v.at(corpse.x, corpse.y);
+        order.push((sx, sy - 1.0, Draw::Corpse(i)));
+    }
+    for bag in g.bags.iter().filter(|b| v.sees(b.x, b.y)) {
+        let (sx, sy) = v.at(bag.x, bag.y);
+        order.push((sx, sy - 2.0, Draw::Bag));
+    }
+    if g.alive() && g.have_state {
+        let (sx, sy) = v.at(me.0, me.1);
+        order.push((sx, sy, Draw::Me));
+    }
+    order.sort_by(|a, b| a.1.total_cmp(&b.1));
+
+    let local = g.ticks as f64 + alpha;
+    for (fx, fy, what) in &order {
+        let (sx, sy) = (fx.round() as i32, fy.round() as i32);
+        match what {
+            Draw::Me => {
+                let skin = art.class_skin(g.class);
+                let attacking = local - g.last_shot < 15.0;
+                let swing = ((local - g.last_shot) / g.fire_period().max(1.0)) as f32;
+                let cast = ((local - g.last_cast) / 12.0) as f32;
+                let p = art.atlas.pose(skin, g.moving, g.heading, attacking.then_some(g.aim), (swing < 1.0).then_some(swing), (cast < 1.0).then_some(cast), now, v.angle);
+                // The position is the middle of the body: the sprite hangs around it, and the
+                // ring shows the hit circle.
+                let mid = art.atlas.body_mid(skin);
+                c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 60);
+                if hit_ring {
+                    c.ring(sx as f32, sy as f32, HIT_RADIUS * v.tile, 1.5, 0x5FD4FF, 110);
+                }
+                let hurt = ((1.0 - (now - g.hurt_at) / 0.15).clamp(0.0, 1.0) * 180.0) as u32;
+                art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { white: hurt, alpha: player_alpha, ..Look::PLAIN });
+            }
+            Draw::Char(e, id) => {
+                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
+                let skin = art.class_skin(r.class());
+                let attacking = past - e.last_shot < 15.0;
+                let swing = ((past - e.last_shot) / 9.0) as f32;
+                let p = art.atlas.pose(skin, e.walking(past), e.heading, attacking.then_some(r.aim()), (swing < 1.0).then_some(swing), None, now + *id as f64 * 0.37, v.angle);
+                let mid = art.atlas.body_mid(skin);
+                c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 50);
+                let top = art.atlas.draw_pose(c, skin, &p, sx, sy + mid, &Look { alpha: player_alpha, ..Look::PLAIN });
+                if r.hp31() < 31 {
+                    health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, r.hp31(), 0x58D36E);
+                }
+            }
+            Draw::Monster(e, id) => {
+                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
+                let def = g.content.monster(r.kind());
+                let skin = def.skin as usize;
+                let bob_tiles = g.content.skins.get(skin).map_or(0.0, |k| k.bob_x100 as f32 / 100.0);
+                let bob = if r.stunned() { 0.0 } else { ((now * 3.0 + *id as f64).sin() as f32) * bob_tiles * v.tile };
+                let flash = ((1.0 - (now - e.hit_at) / 0.12).clamp(0.0, 1.0) * 220.0) as u32;
+                // An enemy faces what it is fighting; its attack clip plays from each volley.
+                let swing = ((past - e.last_shot) / (art.atlas.seconds(skin, ATTACK) as f64 * 30.0)) as f32;
+                let aiming = (r.has_target() || swing < 1.0).then_some(r.facing());
+                let p = art.atlas.pose(skin, e.walking(past) && !r.stunned(), e.heading, aiming, (swing < 1.0).then_some(swing), None, now + *id as f64 * 0.37, v.angle);
+                let reach = def.radius_x10 as f32 / 10.0 * v.tile;
+                let mid = art.atlas.body_mid(skin);
+                c.disc(sx as f32, (sy + mid) as f32, reach * 0.7, 0x000000, 50);
+                let top = sy + mid - art.atlas.draw_pose(c, skin, &p, sx, sy + mid + bob as i32, &Look { white: flash, ..Look::PLAIN }) - (0.25 * v.tile) as i32;
+                if r.hp31() < 31 && !def.boss {
+                    health_bar(c, sx, top, (reach * 1.6) as i32, r.hp31(), 0xE0483C);
+                    c.label(&art.small, sx - art.small.width(&def.name) / 2, top - art.small.line - 1, &def.name, 0xE8F4FC);
+                }
+                if r.stunned() {
+                    let spin = (now * 6.0) as f32;
+                    for k in 0..3 {
+                        let a = spin + k as f32 * 2.094;
+                        c.disc(sx as f32 + a.cos() * 0.35 * v.tile, top as f32 - 6.0 + a.sin() * 0.12 * v.tile, 3.0, 0xFFE066, 256);
+                    }
+                }
+            }
+            Draw::Corpse(i) => {
+                // Whatever fell plays its death clip once and fades. Art with no death clip
+                // draws nothing here: it simply goes.
+                let corpse = &g.corpses[*i];
+                let age = now - corpse.at;
+                let fade = ((2.5 - age as f32) / 1.0).clamp(0.0, 1.0);
+                let mid = art.atlas.body_mid(corpse.skin);
+                art.atlas.draw(c, corpse.skin, DIE, corpse.heading.wrapping_sub(v.angle), At::Time(age), sx, sy + mid, &Look { alpha: (fade * 256.0) as u32, edge: (fade * 256.0) as u32, ..Look::PLAIN });
+            }
+            Draw::Bag => c.blit(&art.bag, sx, sy + 2, &Look::PLAIN),
+        }
+    }
+
+    // Bullets, over everything. Each shot type has its own shape, turned to face the way it
+    // is flying (taken from where it will be a moment later, so curving paths point right).
+    for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL == 0) {
+        let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
+        let d = g.content.shot(vol.shot);
+        if age <= 0.0 || age > d.life as f32 {
+            continue;
+        }
+        let hostile = vol.flags & VF_HOSTILE != 0;
+        let look = Look { alpha: (((d.life as f32 - age) / 2.0).clamp(0.0, 1.0) * 256.0) as u32, ..Look::PLAIN };
+        for i in 0..vol.count.min(64) {
+            if vol.live & 1 << i == 0 {
+                continue;
+            }
+            let (bx, by) = vol.bullet(d, i, age);
+            if !v.sees(bx, by) {
+                continue;
+            }
+            let (sx, sy) = v.at(bx, by);
+            let turn = if d.spin {
+                ((now * 2.2).fract() * 65536.0) as u16
+            } else {
+                let (nx, ny) = vol.bullet(d, i, age + 0.5);
+                let (tx, ty) = v.at(nx, ny);
+                if (tx - sx).abs() + (ty - sy).abs() < 0.01 { vol.angle(i).wrapping_sub(v.angle) } else { crate::game::angle_of(ty - sy, tx - sx) }
+            };
+            c.blit(art.shots.get_at(&g.content, vol.shot, hostile, turn, age / 30.0), sx as i32, sy as i32, &look);
+        }
+    }
+
+    for f in &g.floats {
+        let age = (now - f.at) as f32;
+        let (sx, sy) = v.at(f.x, f.y);
+        c.label(&art.body, sx as i32 - art.body.width(&f.text) / 2, (sy - 1.8 * v.tile - age * 28.0) as i32, &f.text, f.color);
+    }
+}
+
+fn health_bar(c: &mut Canvas, cx: i32, y: i32, w: i32, hp31: u8, color: u32) {
+    c.fill(cx - w / 2 - 1, y - 1, w + 2, 6, 0x05080C);
+    c.fill(cx - w / 2, y, w * hp31 as i32 / 31, 4, color);
+}

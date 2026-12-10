@@ -1,0 +1,323 @@
+# Livingworld: handoff
+
+Everything someone (you, or a new Claude thread) needs to pick this game up and keep going.
+Paste this file into a new project, or upload it with `livingworld-src.zip`.
+
+Last updated 2026-12-10.
+
+---
+
+## 1. What this is
+
+A top-down 2D pixel-art online action RPG: a bullet-hell shooter in the spirit of Realm of the
+Mad God, with an Old School RuneScape feel (tight content, a real economy, a dangerous
+Wilderness at the edge of the map). Players fight monsters in a big generated realm, level up,
+find gear, run dungeons, and trade.
+
+It is written entirely in **Rust**, with **no downloaded libraries at all** (the original build
+machine could not download crates), so the window, the renderer, the PNG decoder and the
+network code are all hand-written in this repository.
+
+It is a real client/server game:
+
+- The **server** owns the world. It runs the rules 30 times a second ("ticks") and tells each
+  player what they can see. Players cannot cheat by editing their client, because the client
+  only sends *intentions* (I'm pressing W, I'm aiming here, I'm clicking) and the server
+  decides what happens.
+- The **client** is the game window. It draws the world, sends inputs, and *predicts* your own
+  movement with the exact same code the server runs, so your character never lags.
+- The **editor** is a separate program for making content (enemies, projectiles, sprites,
+  prefab places). It has no network code; it just edits files in `content/`.
+- **Residents** are AI players that live in the world and fill empty seats, so the world
+  always feels full. A resident steps aside when a real player logs in.
+
+## 2. How to run it
+
+### The quick way (Windows, no Rust needed)
+
+Unzip `LivingWorld-windows.zip`, then:
+
+1. `1 Start server.bat` (leave it open)
+2. `2 Play.bat`
+3. `3 Editor.bat` to edit content (restart the server afterwards)
+
+### From source (any computer with Rust)
+
+Install Rust from https://rustup.rs (1.84 or newer). In the source folder:
+
+| On Windows | What it does |
+|---|---|
+| `run.bat` | Builds and starts the server (1,500 seats, a new realm each start) |
+| `play.bat` | Builds the client into `dist\` and opens it |
+| `editor.bat` | Builds and opens the editor |
+| `bots.bat` | Load test: 200 bot players for a minute, then PASS/FAIL |
+
+On any system:
+
+```
+cargo run --release --bin server -- --seats 1500 --mature   # server; http://localhost:7777/status
+cargo run --release --bin livingworld                       # client (window on Windows only)
+cargo run --release --bin livingworld-editor                # editor (window on Windows only)
+cargo test --release                                        # all tests
+cargo run --release --bin bots -- --count 300 --seconds 40  # load test against a running server
+```
+
+The client also runs **headless** (no window, it plays itself and saves a screenshot), which
+is how it is tested on Linux:
+
+```
+livingworld --headless --frames 1300 --shot out.png --class 2 --name Tester 127.0.0.1:7777
+livingworld --headless --idle --frames 120 --shot menu.png --menu settings 127.0.0.1:7777
+```
+
+`--class`: 1 Knight, 2 Soldier, 3 Archer. `--menu main|settings|shop` opens the Esc menu.
+
+### Building the Windows package (the .exe files are not in Git)
+
+The `.exe` files and `LivingWorld-windows.zip` are build output and are left out of Git by
+`.gitignore` (along with `target/`, `dist/`, `release/`, `data/` saves and `settings.cfg`).
+Rebuild them on demand:
+
+| Where | Command | Makes |
+|---|---|---|
+| Windows | `package.bat` | `release\LivingWorld\` and `release\LivingWorld-windows.zip` |
+| Linux | `./package.sh` | the same, cross-compiled |
+
+The package holds `server.exe`, `LivingWorld.exe`, `LivingWorld-editor.exe`, `content\`,
+`web\`, `server.txt` and the launchers `1 Start server.bat`, `2 Play.bat`, `3 Editor.bat`
+(kept in `packaging/windows/`). `package.sh` needs, once:
+
+```
+rustup target add x86_64-pc-windows-gnu
+sudo apt-get install gcc-mingw-w64-x86-64 zip
+```
+
+Tip for cloud/Claude sessions: build with `CARGO_TARGET_DIR` outside the shared project folder
+(that mount cannot run programs).
+
+## 3. Controls
+
+| Key | Does |
+|---|---|
+| W A S D | Move (relative to the screen) |
+| Mouse | Aim |
+| Left click (hold), or T to toggle | Attack |
+| Right click, or Space | Class ability (Space steps through a portal when you stand at one) |
+| R | Teleport to the lobby (in the Wilderness: only 10 s after your last fight) |
+| F | Drink a potion |
+| Q / E, Z | Turn the camera, straighten it |
+| Wheel | Zoom |
+| F3 | Performance panel |
+| Esc | Menu: Resume, Settings, Shop, Switch character, Log out, Quit |
+
+## 4. How the code is organised
+
+```
+Cargo.toml            the workspace: nine crates (a crate is a Rust library or program)
+crates/shared         rules both server and client run: classes and stats, items, shots,
+                      terrain generation, the content pack reader/writer
+crates/kernel         THE GAME RULES: the deterministic world simulation (world.rs), AI
+                      residents (brain.rs), market, seats. No network, no files, no clock
+crates/protocol       the exact bytes sent over the network, and WebSocket framing
+crates/server         runs the kernel on a thread, sends each player what they can see
+                      (frame.rs), network workers (net.rs), saving characters (persist.rs)
+crates/draw           window (Win32), software renderer (gfx.rs), sprite atlas (atlas.rs),
+                      painted shapes and projectile sprites (paint.rs), ground (ground.rs)
+crates/client         the game: login screen and HUD and Esc menu (ui.rs), drawing the world
+                      (render.rs), network state and prediction (game.rs), main loop (main.rs)
+crates/editor         the content editor, with a live test arena
+crates/bots           load tester: fake players that speak the real protocol
+crates/worldd         benchmarks and determinism checks for the kernel
+content/              THE GAME'S CONTENT, as JSON + PNG (see section 6)
+packaging/windows/    the launchers package.bat / package.sh copy into the Windows zip
+tools/import_art.py   turns the purchased art pack zips into content/sprites + skins.json
+tools/make_split.py   makes the upper/lower body sheets for shooting on the run
+tools/bake_font.py    turned fonts into assets/font-*.bin
+docs/ENGINE-RULES.md  performance rules and budgets: read before touching kernel/protocol/server
+web/index.html        a page the server serves at http://localhost:7777
+```
+
+### The most important files
+
+| File | What's in it |
+|---|---|
+| `crates/shared/src/class.rs` | The classes (Knight, Soldier, Archer, Priest), their stats, weapons, abilities; `PLAYABLE`; `PVP_ENABLED`; hit radius; teleport timer seconds |
+| `crates/kernel/src/config.rs` | Balance numbers: XP curve, monster HP/damage, drops, respawns, `TELEPORT_CALM`, `MON_SPACING` |
+| `crates/kernel/src/world.rs` | The tick: movement, firing, monster AI, bullets hitting things, death, loot, dungeons, commands |
+| `crates/kernel/src/brain.rs` | How residents (AI players) decide what to do |
+| `crates/shared/src/terrain.rs` | Realm generation (rings, biomes, roads, prefab places, dungeon caves), `blocked`, `move_step` |
+| `crates/shared/src/item.rs` | Items: an item is one byte, ids never change |
+| `crates/client/src/render.rs` | Draws ground, characters (with outlines, transparency, body-centred), bullets |
+| `crates/draw/src/atlas.rs` | Picks which animation a body shows (`pose`), draws the legs/torso split (`draw_pose`) |
+| `crates/client/src/ui.rs` | Login/class screen, sidebar HUD, Wilderness banner, Esc menu, Settings |
+| `crates/server/src/frame.rs` | What each player is sent each snapshot |
+
+## 5. The systems, in plain words
+
+**Ticks.** The world updates 30 times a second. Everything (movement, shots, AI) happens in
+whole ticks, with whole-number maths only, so the server and every client compute exactly the
+same result. That is what makes prediction exact.
+
+**Prediction.** Your client moves you instantly with the same `move_step` function the server
+uses, numbers every input, and when the server's answer arrives it replays whatever the server
+has not seen yet. Other players are drawn a tenth of a second in the past, smoothly between
+two known positions.
+
+**Bullets are maths, not objects.** A volley (one trigger pull) is sent once; each bullet's
+position at any moment is a formula of its start, angle and age. Clients draw thousands of
+bullets without the server sending any of them again.
+
+**Interest management.** The map is cut into 8x8-tile cells; a player is only sent the cells
+around them. That is how one server holds 1,500 players.
+
+**Content is data.** Enemies, shots, sprites and dungeons live in `content/`. The server
+checks the whole pack at start and refuses a broken one, naming the file and entry. The
+server sends a hash of the rules; a client with different rules is told it is out of date.
+
+**The realm.** Generated from a seed each server start: an island, a landing glade in the
+middle, five danger rings outward (camps get harder), biomes from noise, roads to prefab
+points of interest, boss lairs. The fifth ring starts at the red Wilderness Ditch.
+
+**Saving.** Characters are saved every 20 seconds to `data/accounts.tsv`, one line each, as
+named `key=value` fields, so adding features never breaks old saves. A name + class is one
+character; there are no passwords yet.
+
+**Economy.** Every coin and item is created ("minted") and destroyed ("burned") through a
+ledger, and a test checks nothing appears from nowhere (anti-dupe). Residents trade on an
+order-book market.
+
+**Dungeons.** Instances: separate pockets of the map, opened by portals that monsters drop,
+standing portals, or keys. 50 players per instance.
+
+## 6. Content and art
+
+```
+content/shots.json    projectiles: speed, life, size, shape, colour, path, optional sprite strip
+content/enemies.json  enemies and bosses: skin, health, phases with movement and attacks
+content/skins.json    rigs (sheet layouts: cell size, feet anchor, facings, clips, roles) and
+                      skins (layers of sheet folders on a rig)
+content/world.json    what lives in each ring, lair bosses, dungeons, prefab places ("pois")
+content/sprites/      chars/<skin>/<Clip>.png (a row per facing, a column per frame), fx/*.png
+```
+
+Art comes from purchased packs (SmallScaleInt character/enemy/orc/demon/animal packs, the
+projectile packs, and Herosmith exports for the classes). Rebuild everything with:
+
+```
+python tools/import_art.py --packs "D:/art"                    # folder with the pack zips
+python tools/import_art.py --packs "D:/art" --skin class-soldier  # one skin only, keep the rest
+```
+
+The Knight and Archer come from `2classes.zip` (Herosmith exports, Archer files named
+"Yeoman"). The Soldier comes from the Herosmith **Layers** export folder
+`sprite-viewer/assets/Soldier` (read straight from the folder; the script accepts folders
+as well as zips). Herosmith export settings: 128x128 cells, 8 directions, pivot (0.5, 0.75),
+untrimmed grid; for the run-and-gun split turn **Layers** on.
+
+### Shooting while running (the upper/lower split)
+
+Like a 3D engine layering an upper-body animation over the legs: when you attack while moving,
+the client draws two sheets, each on its own clock:
+
+- `Legs.png`: the run cycle from the waist down. Plays at the run's speed; backwards if you
+  move away from where you aim.
+- `Torso.png`: the attack from the waist up, arms and weapon included. Plays the attack.
+- `torso_bob` in the rig (skins.json): for every facing and legs frame, how far to move the
+  torso so it rides the hips as they bounce.
+
+`tools/make_split.py` makes them:
+
+```
+python tools/make_split.py --skin class-knight          # from the finished frames
+python tools/make_split.py --skin class-archer
+python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/assets/Soldier \
+    --prefix Soldier_Isometric_ --run-src Rifle_Run_Loop --attack-src Rifle_Shoot
+```
+
+- **Soldier (layers):** exact. The legs are the Shadow/Legs/Feet layers plus clothing below the
+  trousers' top; the torso is everything else from the shoot clip; halves line up on the shirt
+  hem (the same method as the sprite-viewer's `split.rs`).
+- **Knight, Archer (silhouette):** their exports have no layers, so the waist is guessed at 52%
+  of the figure's height (`--waist` to change it). Below the waist only the columns the feet
+  and shins use are kept (so the run's swinging hands drop out); each attack frame is pinned
+  at its own waist so a lunge bends the torso, not the legs. It looks right in most frames;
+  the Knight's big lunging sword swing can look odd for a frame or two. Re-exporting Knight and
+  Archer from Herosmith with Layers on and running the layers mode would make them exact.
+
+Any rig with both `legs` and `torso` roles gets the split automatically (see `Atlas::pose`).
+
+## 7. What changed in this round (2026-12-09)
+
+1. **Soldier class** (class id 2, replacing the disabled Wizard's slot): Rifle (fast,
+   long-range single rounds, `rifle-round` shot), Frag Grenade ability (a ring of 14 shards
+   where you aim, `frag-shard`), wears Leather. Playable: Knight, Soldier, Archer.
+2. **Shooting while running** for all three classes (section 6).
+3. **Hitboxes are the body, not the feet.** A character's position is now the middle of its
+   body: sprites are drawn hanging around it (`Atlas::body_mid`), and the hit circle grew from
+   0.4 to 0.6 tiles (`CHAR_HIT_X10` in class.rs). A faint ring shows yours (toggle in Settings).
+   Monsters are drawn the same way, so their existing hit sizes now sit on their bodies.
+4. **Much faster levelling:** XP needed per level is a quarter of before (10 x level²) and XP per
+   kill is almost 4x (30 x tier²). About 10 easy kills to level 5; a test character reached
+   level 4 in under a minute. Tune `xp_need` / `xp_per_kill` in config.rs.
+5. **No PvP.** `PVP_ENABLED = false` in class.rs: shots pass through players everywhere. The
+   1v1 lock and PvP gold drop code is still there behind the switch.
+6. **Teleport rule kept, cut to 10 s, with a countdown.** In the Wilderness, R does nothing until
+   10 s after your last hit given or taken. The server sends the seconds left (top 4 bits of the
+   snapshot's self flags); the banner counts down with a bar, the bottom-left hint shows it, and
+   pressing R early says how long is left.
+7. **No blocking geometry in the realm.** Prefab walls are stamped as stone ground. Only dungeon
+   walls and the sea (the world's edge) block. Shallow water still slows. Monsters now slide
+   along walls with the same `move_step` as players instead of freezing.
+8. **Outlines** (1 px) on every character, monster and projectile: dark for players and their
+   shots, dark red for monsters, bright red for enemy shots. Built into the sprites once
+   (`Sprite::outlined`), so it costs nothing per frame.
+9. **Monsters don't stack.** Each monster is pushed out of neighbours closer than 0.9 tiles
+   (`World::spread`, `MON_SPACING`). Uses the existing spatial grid; the 300-bot load test
+   still runs at 2.5 ms per tick (budget 8 ms).
+10. **Players are 45% transparent** (all player characters, yours included, drawn at 55%
+    opacity; their outline stays solid so they're still easy to spot). Changeable in Settings.
+11. **Esc menu:** Resume, Settings (player opacity, zoom, camera turn speed, hit circle,
+    performance panel; saved to `settings.cfg`), Shop (placeholder page), Switch character
+    (back to the class screen), Log out (back to login, name forgotten), Quit game.
+12. Protocol version 4 -> 5 (old clients are refused with a clear message).
+
+Tests: all pass (`cargo test --release`), including new ones for "no PvP but teleport blocked
+for 10 s" and "monsters don't stack".
+
+## 8. Known issues and limits
+
+- The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
+  DLLs, but were not run on a Windows PC before shipping. Headless runs on Linux work.
+- The Knight/Archer split is a silhouette guess (see section 6).
+- The Esc menu's Shop is a placeholder. There is no currency for it yet.
+- Soldier gets its rifle rounds as painted shapes (no projectile art yet).
+- A character's class is 2 bits on the wire: four class slots (0 Priest, 1 Knight, 2 Soldier,
+  3 Archer). A fifth class needs a protocol change (see `char_bits` in protocol/src/lib.rs).
+- Enemy kinds are 5 bits on the wire: 32 per content pack at most.
+- No passwords: a name is an account. Keep the server on a trusted network.
+- The realm and residents are new every server start; only player characters are saved.
+- The window is Windows-only (other systems: headless only). The renderer is software (CPU).
+- Old saves of a Wizard character load as a Soldier (same slot, items renamed Staff -> Rifle).
+
+## 9. Ideas for next steps
+
+1. Play-test the new feel: Soldier balance (`class.rs`), XP pace (`config.rs`), monster spacing.
+2. Re-export Knight and Archer from Herosmith with Layers for an exact split.
+3. Real projectile art for the rifle and grenade (`content/shots.json` "sprite").
+4. Accounts with passwords, and a character list per account (Switch character already exists
+   in the menu; the class screen is the character picker today).
+5. Shop: decide the currency (gold, or a premium one) and what it sells (the planned tradeable
+   skins), then fill the Shop page (`ui::menu`, `Page::Shop`).
+6. Draw prefab places as raised isometric blocks again, purely visual (they no longer block).
+7. Make the modern post-apocalyptic theme real: more Herosmith classes in the Soldier's style,
+   enemies to match.
+8. A GPU renderer (replace `crates/draw` only) when the art needs effects.
+
+## 10. Rules worth knowing before changing things
+
+- Read `docs/ENGINE-RULES.md`. The kernel must stay deterministic: integers only, no random
+  number generator except the seeded `roll`/`mix`, no hash maps with random order, no clocks.
+- Don't renumber items (`item.rs`): saves store item ids.
+- Anything both server and client compute lives in `crates/shared`, so they can never disagree.
+- After changing anything that affects rules or the wire, bump `PROTOCOL` in protocol/src/lib.rs.
+- `cargo test --release` before and after; `bots` against a running server for performance.

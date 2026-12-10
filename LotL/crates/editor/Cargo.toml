@@ -1,0 +1,14 @@
+[package]
+name = "lw-editor"
+description = "The editor: a separate program that edits the content pack and previews it on the real simulation. It has no network code and the game client has none of this."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "livingworld-editor"
+path = "src/main.rs"
+
+[dependencies]
+lw-shared = { path = "../shared" }
+lw-kernel = { path = "../kernel" }
+lw-draw = { path = "../draw" }

@@ -1,0 +1,1716 @@
+//! The authoritative world: all game rules and the 30 Hz tick.
+//!
+//! The world knows nothing about sockets or AI. Everything that acts in it, resident or
+//! visitor, does so through `set_input` and `command`, and perceives it through `Senses`.
+
+use crate::class::*;
+use crate::config::*;
+use crate::content::Content;
+use crate::dungeon::{self, MINIONS};
+use crate::fx::*;
+use crate::grid::Grid;
+use crate::item::{self, AT_BAG, AT_PACK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS};
+use crate::market::{Fill, Market, Order, Refund, Side};
+use crate::monster::{deg_x10, Aim, Attack, Move};
+use crate::rng::{below, mix, roll, StateHash};
+use crate::shot::shot_pos;
+use std::sync::Arc;
+use crate::terrain::{self, move_step, Terrain};
+
+pub const NONE: u32 = u32::MAX;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Resident,
+    Visitor,
+}
+
+/// The unreliable input stream: latest value wins, one per tick.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Input {
+    pub mv: Option<Angle>,
+    pub aim: Angle,
+    pub fire: bool,
+    /// Use the class ability, aimed along `aim`.
+    pub ability: bool,
+    /// How far away the cursor is, in quarter tiles: where a placed ability lands.
+    pub reach: u8,
+}
+
+/// The reliable request stream, applied in submission order at the start of the next tick.
+#[derive(Clone, Copy, Debug)]
+pub enum Command {
+    UsePotion,
+    Deposit,
+    Craft { potions: u32 },
+    Upgrade,
+    CancelOrders,
+    Place { item: usize, side: Side, qty: u32, price: i64 },
+    /// Leave the realm for the lobby, at once, from anywhere.
+    Recall,
+    /// Step through a portal: the lobby's into the realm, or a dungeon's where one stands.
+    EnterRealm,
+    /// Use up an item in the pack: a key opens a portal to its dungeon where you stand.
+    UseItem { slot: u8 },
+    /// Swap two slots: worn (0..4), pack (4..12), or the loot bag underfoot (16..24).
+    MoveItem { from: u8, to: u8 },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Character {
+    pub id: u32,
+    pub kind: Kind,
+    pub seed: u64,
+    pub online: bool,
+    pub pos: V2,
+    pub class: u8,
+    /// The eight stats at this level. `stats[HP]` and `stats[MP]` are the maximums.
+    pub stats: Stats,
+    pub hp: i32,
+    pub mp: i32,
+    pub level: u16,
+    pub xp: u32,
+    pub weapon: u8,
+    /// Carried gold, at risk on death.
+    pub gold: i64,
+    /// Banked gold, safe, and what the market and upgrades draw on.
+    pub bank: i64,
+    pub inv: [u32; ITEM_COUNT],
+    /// Worn: weapon, ability, armour, ring. 0 is an empty slot.
+    pub equip: [u8; EQUIP_SLOTS],
+    pub pack: [u8; PACK_SLOTS],
+    /// Goes up whenever worn items, the pack or this character's loot bags change.
+    pub inv_rev: u32,
+    /// Where this character stepped into the dungeon it is in: where leaving returns it to.
+    pub return_to: V2,
+    pub input: Input,
+    /// Until the next attack, in 1/256 of a tick: below 256 means ready.
+    pub fire_cd: u16,
+    pub ability_cd: u16,
+    pub potion_cd: u16,
+    /// Thousandths of a point of regeneration not yet paid out.
+    pub hp_milli: u16,
+    pub mp_milli: u16,
+    /// Counts attacks, wrapping: lets a client draw another character's shots on time.
+    pub shot_count: u8,
+    /// 0 while alive, otherwise the tick of respawn.
+    pub dead_until: u32,
+    pub last_hit: u32,
+    /// Fighting (hitting or being hit) until this tick: in the Wilderness, no teleport before it.
+    pub combat_until: u32,
+    /// The one player this character is locked in a fight with, until `foe_until`.
+    pub foe: u32,
+    pub foe_until: u32,
+    pub kills: u32,
+    pub deaths: u32,
+    pub shots: u32,
+    pub hits_taken: u32,
+}
+
+impl Character {
+    pub fn max_hp(&self) -> i32 {
+        self.stats[HP] as i32
+    }
+
+    pub fn max_mp(&self) -> i32 {
+        self.stats[MP] as i32
+    }
+
+    pub fn speed(&self) -> Fx {
+        move_speed(self.stats[SPD])
+    }
+
+    pub fn weapon_def(&self) -> &'static Weapon {
+        &class(self.class).weapon
+    }
+
+    pub fn fire_period(&self) -> u16 {
+        fire_period_q8(self.stats[DEX], self.weapon_def().rate_pct)
+    }
+
+    pub fn can_fire(&self) -> bool {
+        self.fire_cd < 256
+    }
+
+    /// Expected damage per second against no Defence, for a resident's planning.
+    pub fn dps(&self) -> i64 {
+        let w = self.weapon_def();
+        weapon_damage_avg(self.class, self.weapon, self.stats[ATT]) as i64 * w.shots as i64 * 256 * TICK_HZ as i64
+            / self.fire_period() as i64
+    }
+
+    /// Tier of the worn ability item, or None with the slot empty.
+    pub fn ability_tier(&self) -> Option<u8> {
+        item::item(self.equip[item::ABILITY as usize]).map(|i| i.tier)
+    }
+
+    /// Stats from class, seed and level, plus what is worn. Health and mana keep their
+    /// values, capped at the new maximums.
+    pub fn recompute(&mut self) {
+        let mut s = stats_at(self.class, self.seed, self.level);
+        for worn in self.equip.iter().filter_map(|&id| item::item(id)) {
+            for (stat, bonus) in s.iter_mut().zip(worn.bonus()) {
+                *stat = (*stat as i32 + bonus as i32).clamp(0, 9999) as u16;
+            }
+        }
+        self.stats = s;
+        self.weapon = item::item(self.equip[0]).map_or(0, |i| i.tier);
+        self.hp = self.hp.min(self.max_hp());
+        self.mp = self.mp.min(self.max_mp());
+    }
+
+    /// Recompute stats, and fill health and mana.
+    fn refresh(&mut self) {
+        self.recompute();
+        self.hp = self.max_hp();
+        self.mp = self.max_mp();
+    }
+
+    pub fn alive(&self) -> bool {
+        self.dead_until == 0
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Camp {
+    pub pos: V2,
+    pub tier: u8,
+    /// A boss lives here.
+    pub boss: bool,
+}
+
+/// Loot on the ground. Only the character whose kill it came from can see or open it.
+#[derive(Clone, Copy, Debug)]
+pub struct Bag {
+    pub pos: V2,
+    pub items: [u8; BAG_SLOTS],
+    pub owner: u32,
+    pub expires: u32,
+}
+
+/// A way into a dungeon instance. It does not last.
+#[derive(Clone, Copy, Debug)]
+pub struct Portal {
+    pub pos: V2,
+    pub dungeon: u8,
+    pub pocket: u8,
+    pub expires: u32,
+}
+
+/// One dungeon instance: a pocket of the map, its monsters, and whether it is in use.
+#[derive(Clone, Copy, Debug)]
+pub struct Instance {
+    pub open: bool,
+    pub dungeon: u8,
+    pub close_at: u32,
+    /// Index of its first monster: twelve minions, then the boss.
+    pub first: u32,
+    /// What its map was generated from. Clients are told it by the portal.
+    pub seed: u32,
+}
+
+/// A place the realm's seed chose for a standing portal, which reopens after a rest.
+#[derive(Clone, Copy, Debug)]
+pub struct Site {
+    pub pos: V2,
+    pub dungeon: u8,
+    pub next: u32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Monster {
+    pub camp: u32,
+    /// The dungeon pocket it belongs to, or 255 for the open realm.
+    pub pocket: u8,
+    /// Which of the content pack's enemies it is.
+    pub kind: u8,
+    /// Its current phase, and ticks spent fighting in it: attacks are timed off this clock.
+    pub phase: u8,
+    pub clock: u32,
+    pub tier: u8,
+    pub home: V2,
+    pub pos: V2,
+    pub hp: i32,
+    pub target: u32,
+    pub fire_cd: u16,
+    pub volleys: u32,
+    /// 0 while alive, otherwise the tick of respawn.
+    pub respawn_at: u32,
+    /// Stunned until this tick: no moving, no firing.
+    pub stun_until: u32,
+}
+
+/// One firing event. Every bullet in it is a pure function of these fields and the tick,
+/// so a client that receives the volley can draw and collide all of its bullets by itself.
+#[derive(Clone, Copy, Debug)]
+pub struct Volley {
+    pub origin: V2,
+    pub start: u32,
+    pub base: Angle,
+    pub spread: Angle,
+    pub count: u8,
+    /// Which of the content pack's shots its bullets are: speed, life, size and path.
+    pub shot: u8,
+    pub dmg: i32,
+    pub owner: u32,
+    pub hostile: bool,
+    /// Bit i is set while bullet i has not hit anything.
+    pub live: u64,
+    pub flags: u8,
+    /// Ticks a monster hit by this volley is stunned for.
+    pub stun: u16,
+    /// For piercing volleys: the last two monsters each of the first three bullets passed
+    /// through, so a bullet does not hit the same monster on every tick it overlaps it.
+    pub pierced: [u32; 6],
+}
+
+/// The bullets carry on through what they hit.
+pub const V_PIERCE: u8 = 1;
+/// Sent to clients as an event even though a character fired it: an ability.
+pub const V_EVENT: u8 = 2;
+/// Not bullets at all: a healing ring, for clients to draw.
+pub const V_HEAL: u8 = 4;
+
+impl Monster {
+    pub fn max_hp(&self, content: &Content) -> i32 {
+        (monster_hp(self.tier) as i64 * content.monster(self.kind).hp_pct as i64 / 100) as i32
+    }
+}
+
+impl Volley {
+    #[inline]
+    pub fn angle(&self, i: u8) -> Angle {
+        let offset = (2 * i as i32 - (self.count as i32 - 1)) * self.spread as i32 / 2;
+        self.base.wrapping_add(offset as u16)
+    }
+
+    /// Position of bullet `i` at `age` ticks after the volley started.
+    #[inline]
+    pub fn bullet_at(&self, content: &Content, i: u8, age: u32) -> V2 {
+        shot_pos(content.shot(self.shot), self.origin, self.angle(i), i, age)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct MonsterView {
+    pub id: u32,
+    pub pos: V2,
+    pub hp: i32,
+    pub tier: u8,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct BulletView {
+    pub pos: V2,
+    /// Displacement per tick.
+    pub vel: V2,
+    pub radius: Fx,
+    pub age: u16,
+    pub life: u16,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Quote {
+    pub bid: i64,
+    pub ask: i64,
+    pub last: i64,
+}
+
+/// Every unit of gold and every item is minted and burned here. Nothing else creates value.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Ledger {
+    pub gold_minted: i64,
+    pub gold_burned: i64,
+    pub minted: [u64; ITEM_COUNT],
+    pub burned: [u64; ITEM_COUNT],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Milestone {
+    Level(u16),
+    TierKill(u8),
+    Weapon(u8),
+}
+
+/// A world first. The chronicle is the raw material for history, criers and chatter.
+#[derive(Clone, Copy, Debug)]
+pub struct ChronicleEntry {
+    pub tick: u32,
+    pub who: u32,
+    pub what: Milestone,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TickStats {
+    pub bullets: u32,
+    pub volleys: u32,
+    pub engaged: u32,
+    pub deaths: u32,
+}
+
+pub struct World {
+    pub cfg: WorldConfig,
+    /// The content pack this world runs: its shots, enemies and dungeons. Swapping it for
+    /// another between ticks is allowed (the editor does), as long as every monster's kind
+    /// still exists in the new one.
+    pub content: Arc<Content>,
+    pub tick: u32,
+    pub side: Fx,
+    pub terrain: Terrain,
+    /// The lobby's centre: the one safe place, where characters appear and return to.
+    pub town: V2,
+    /// The middle of the realm, where the portal lands you.
+    pub realm: V2,
+    pub bags: Vec<Bag>,
+    pub portals: Vec<Portal>,
+    pub instances: Vec<Instance>,
+    pub sites: Vec<Site>,
+    pub chars: Vec<Character>,
+    pub camps: Vec<Camp>,
+    pub monsters: Vec<Monster>,
+    pub volleys: Vec<Volley>,
+    pub market: Market,
+    pub ledger: Ledger,
+    pub chronicle: Vec<ChronicleEntry>,
+    pub stats: TickStats,
+    /// Origins of the volleys created this tick: what replication would send as events.
+    pub spawned: Vec<V2>,
+    /// The volleys created this tick, in full: replication sends each one once as an event.
+    pub new_volleys: Vec<Volley>,
+    commands: Vec<(u32, Command)>,
+    char_grid: Grid,
+    mon_grid: Grid,
+    bullet_grid: Grid,
+    bullets: Vec<BulletView>,
+    entries: Vec<(u32, V2)>,
+    fills: Vec<Fill>,
+    refunds: Vec<Refund>,
+    heals: Vec<(V2, Fx, i32)>,
+    level_seen: [bool; MAX_LEVEL as usize + 1],
+    tier_seen: [bool; MAX_TIER as usize + 1],
+    weapon_seen: [bool; MAX_WEAPON as usize + 1],
+}
+
+/// One bit per bullet of a volley.
+#[inline]
+fn live_mask(count: u8) -> u64 {
+    if count >= 64 { !0 } else { (1u64 << count) - 1 }
+}
+
+#[inline]
+fn in_safe(town: V2, p: V2) -> bool {
+    p.dist2(town) <= sq(TOWN_RADIUS)
+}
+
+/// Swept test: does the segment p0..p1 pass within `r` of `c`? Stops fast bullets tunnelling.
+#[inline]
+fn seg_hit(p0: V2, p1: V2, c: V2, r: Fx) -> bool {
+    let (dx, dy) = ((p1.x - p0.x) as i64, (p1.y - p0.y) as i64);
+    let (fx, fy) = ((c.x - p0.x) as i64, (c.y - p0.y) as i64);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 == 0 { 0 } else { ((fx * dx + fy * dy) * 4096 / len2).clamp(0, 4096) };
+    let (qx, qy) = (fx - dx * t / 4096, fy - dy * t / 4096);
+    qx * qx + qy * qy <= r as i64 * r as i64
+}
+
+impl World {
+    pub fn new(cfg: WorldConfig, content: Arc<Content>) -> World {
+        let terrain = Terrain::generate(cfg.seed, cfg.side_tiles, &content.pois);
+        let side = tiles(terrain.side);
+        let (town, realm) = (terrain.lobby(), terrain.realm());
+        // The danger rings are the terrain's: the fifth, the deadliest, lies past the Wilderness Ditch.
+        let inner = terrain::RING_INNER;
+        let band = terrain::ring_band(cfg.side_tiles);
+
+        // Camps sit in rings around the landing glade: the further out, the higher the tier.
+        // What lives in a camp depends on the ground it stands on, and one camp in twelve of
+        // the third ring or beyond is a boss's lair.
+        let mut camps = Vec::new();
+        let mut monsters = Vec::new();
+        for k in 0..cfg.camps {
+            let r = roll(cfg.seed, k, P_CAMP);
+            let tier: u8 = match below(r, 100) {
+                0..=29 => 1,
+                30..=54 => 2,
+                55..=74 => 3,
+                75..=89 => 4,
+                _ => 5,
+            };
+            let dist = inner + band * (tier as i32 - 1) + below(roll(cfg.seed, k, P_CAMP + 1), band as u32) as Fx;
+            let pos = realm.step((r & 0xFFFF) as Angle, dist as i64);
+            let harsh = matches!(terrain.at(pos), terrain::SAND | terrain::SNOW | terrain::SWAMP);
+            let boss = tier >= 3 && k % 12 == 11;
+            let pack = if boss { 3 } else { 3 + below(roll(cfg.seed, k, P_CAMP + 2), 3) };
+            for j in 0..pack {
+                let rr = roll(cfg.seed, k * 8 + j, P_CAMP + 3);
+                let lair = boss && j == 0;
+                let kind = if lair { content.lairs[(r >> 24) as usize % content.lairs.len()] } else { content.kind_for(tier, harsh) };
+                let home = if lair { pos } else { pos.step((rr & 0xFFFF) as Angle, (tiles(1) + below(rr, tiles(3) as u32) as Fx) as i64) };
+                let mut m = Monster { camp: k, pocket: 255, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0 };
+                m.hp = m.max_hp(&content);
+                monsters.push(m);
+            }
+            camps.push(Camp { pos, tier, boss });
+        }
+        // Points of interest hold camps of their own, as dangerous as the ring they stand in.
+        for (s, site) in terrain.pois.iter().enumerate() {
+            let Some(def) = content.pois.get(site.def as usize) else { continue };
+            for (j, &(cx, cy)) in def.camps.iter().enumerate() {
+                let k = camps.len() as u32;
+                let pos = V2::new(tiles(site.corner.0 + cx as i32) + ONE / 2, tiles(site.corner.1 + cy as i32) + ONE / 2);
+                let tier = site.ring.clamp(1, MAX_TIER);
+                for m in 0..4u32 {
+                    let rr = roll(cfg.seed ^ 0x9015, (s as u32) << 8 | (j as u32) << 3 | m, P_CAMP + 3);
+                    let mut home = pos.step((rr & 0xFFFF) as Angle, (ONE / 2 + below(rr, tiles(2) as u32) as Fx) as i64);
+                    if terrain::blocked(terrain.at(home)) {
+                        home = pos;
+                    }
+                    let mut mon = Monster { camp: k, pocket: 255, kind: content.kind_for(tier, false), phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0 };
+                    mon.hp = mon.max_hp(&content);
+                    monsters.push(mon);
+                }
+                camps.push(Camp { pos, tier, boss: false });
+            }
+        }
+
+        // Every dungeon pocket has its monsters from the start, dormant until a portal opens it.
+        let mut instances = Vec::new();
+        for (i, p) in terrain.pockets.iter().enumerate() {
+            instances.push(Instance { open: false, dungeon: 0, close_at: 0, first: monsters.len() as u32, seed: 0 });
+            for &home in p.homes.iter().chain(std::iter::once(&p.boss)) {
+                monsters.push(Monster { camp: 0, pocket: i as u8, kind: 0, phase: 0, clock: 0, tier: 1, home, pos: home, hp: 1, target: NONE, fire_cd: 0, volleys: 0, respawn_at: u32::MAX, stun_until: 0 });
+            }
+        }
+        // Standing portals: a few sites per dungeon that has them, placed by the seed.
+        let mut sites = Vec::new();
+        for (d, def) in content.dungeons.iter().enumerate().filter(|(_, def)| def.in_world) {
+            for k in 0..(cfg.camps / 40).max(2) {
+                let r = roll(cfg.seed ^ 0x517E, d as u32 * 64 + k, P_CAMP);
+                let dist = inner + band * (def.tier as i32 - 1).min(MAX_TIER as i32 - 1) + below(r >> 16, band as u32) as Fx;
+                sites.push(Site { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), dungeon: d as u8, next: secs(5 + 9 * k) });
+            }
+        }
+
+        World {
+            cfg,
+            content,
+            tick: 0,
+            side,
+            terrain,
+            town,
+            realm,
+            bags: Vec::new(),
+            portals: Vec::new(),
+            instances,
+            sites,
+            chars: Vec::new(),
+            camps,
+            monsters,
+            volleys: Vec::new(),
+            market: Market::default(),
+            ledger: Ledger::default(),
+            chronicle: Vec::new(),
+            stats: TickStats::default(),
+            spawned: Vec::new(),
+            new_volleys: Vec::new(),
+            commands: Vec::new(),
+            char_grid: Grid::new(side, 2),
+            mon_grid: Grid::new(side, 2),
+            bullet_grid: Grid::new(side, 3),
+            bullets: Vec::new(),
+            entries: Vec::new(),
+            fills: Vec::new(),
+            refunds: Vec::new(),
+            heals: Vec::new(),
+            level_seen: [false; MAX_LEVEL as usize + 1],
+            tier_seen: [false; MAX_TIER as usize + 1],
+            weapon_seen: [false; MAX_WEAPON as usize + 1],
+        }
+    }
+
+    // ---- The public surface every session uses, resident or visitor -------------------------
+
+    pub fn add_character(&mut self, kind: Kind, seed: u64, class_id: u8) -> u32 {
+        let id = self.chars.len() as u32;
+        let mut inv = [0; ITEM_COUNT];
+        inv[POTION] = START_POTIONS;
+        self.ledger.gold_minted += START_GOLD;
+        self.ledger.minted[POTION] += START_POTIONS as u64;
+        self.chars.push(Character {
+            id,
+            kind,
+            seed,
+            online: false,
+            pos: self.spawn_point(id),
+            class: class_id % CLASS_COUNT as u8,
+            stats: class(class_id).base,
+            hp: class(class_id).base[HP] as i32,
+            mp: class(class_id).base[MP] as i32,
+            level: 1,
+            xp: 0,
+            weapon: 0,
+            gold: 0,
+            bank: START_GOLD,
+            inv,
+            equip: item::starter(class_id),
+            // One key to start with, to the dungeon no monster or site leads to.
+            pack: [if kind == Kind::Visitor { item::key(3) } else { 0 }, 0, 0, 0, 0, 0, 0, 0],
+            inv_rev: 1,
+            return_to: V2::new(0, 0),
+            input: Input::default(),
+            fire_cd: 0,
+            ability_cd: 0,
+            potion_cd: 0,
+            hp_milli: 0,
+            mp_milli: 0,
+            shot_count: 0,
+            dead_until: 0,
+            last_hit: 0,
+            combat_until: 0,
+            foe: NONE,
+            foe_until: 0,
+            kills: 0,
+            deaths: 0,
+            shots: 0,
+            hits_taken: 0,
+        });
+        self.market.fills.push([0; ITEM_COUNT * 2]);
+        self.chars[id as usize].refresh();
+        id
+    }
+
+    /// Benchmark helper: start a character part-way through its career.
+    pub fn grant_maturity(&mut self, id: u32, level: u16, weapon: u8) {
+        let c = &mut self.chars[id as usize];
+        c.level = level.clamp(1, MAX_LEVEL);
+        let tier = weapon.min(MAX_WEAPON);
+        c.equip = [item::weapon(c.class, tier), item::ability(c.class, (tier / 2).min(5)), item::armor(c.class, tier), 0];
+        c.refresh();
+        c.bank += 300;
+        c.inv[POTION] += 5;
+        self.ledger.gold_minted += 300;
+        self.ledger.minted[POTION] += 5;
+    }
+
+    /// Put a saved character back as it was. The ledger is adjusted by the difference from
+    /// what the character holds now, so the conservation audit still balances.
+    #[allow(clippy::too_many_arguments)]
+    pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [u8; EQUIP_SLOTS], pack: [u8; PACK_SLOTS]) {
+        let c = &mut self.chars[id as usize];
+        let delta = (gold + bank) - (c.gold + c.bank);
+        if delta >= 0 {
+            self.ledger.gold_minted += delta;
+        } else {
+            self.ledger.gold_burned -= delta;
+        }
+        for item in 0..ITEM_COUNT {
+            if inv[item] >= c.inv[item] {
+                self.ledger.minted[item] += (inv[item] - c.inv[item]) as u64;
+            } else {
+                self.ledger.burned[item] += (c.inv[item] - inv[item]) as u64;
+            }
+        }
+        c.level = level.clamp(1, MAX_LEVEL);
+        c.xp = xp;
+        (c.gold, c.bank, c.inv) = (gold.max(0), bank.max(0), inv);
+        // Only what exists, and only what this class can wear, goes back on.
+        for (slot, &id) in equip.iter().enumerate() {
+            c.equip[slot] = if item::item(id).is_some_and(|i| i.fits(c.class, slot as u8)) { id } else { 0 };
+        }
+        c.pack = pack.map(|id| if item::item(id).is_some() { id } else { 0 });
+        c.inv_rev += 1;
+        c.refresh();
+    }
+
+    /// Put one more enemy into the realm at `pos`, belonging to no camp: it does not come
+    /// back when killed. For tools and tests; the game itself spawns from camps and dungeons.
+    pub fn spawn_monster(&mut self, kind: u8, tier: u8, pos: V2) -> u32 {
+        let mut m = Monster { camp: NONE, pocket: 255, kind, phase: 0, clock: 0, tier: tier.clamp(1, MAX_TIER), home: pos, pos, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0 };
+        m.hp = m.max_hp(&self.content);
+        self.monsters.push(m);
+        self.monsters.len() as u32 - 1
+    }
+
+    pub fn set_online(&mut self, id: u32, on: bool) {
+        let spawn = self.spawn_point(id);
+        let c = &mut self.chars[id as usize];
+        c.online = on;
+        c.input = Input::default();
+        if on {
+            c.pos = spawn;
+            c.dead_until = 0;
+            c.refresh();
+        }
+    }
+
+    pub fn set_input(&mut self, id: u32, input: Input) {
+        self.chars[id as usize].input = input;
+    }
+
+    pub fn command(&mut self, id: u32, cmd: Command) {
+        self.commands.push((id, cmd));
+    }
+
+    pub fn senses(&self) -> Senses<'_> {
+        Senses(self)
+    }
+
+    pub fn in_town(&self, p: V2) -> bool {
+        in_safe(self.town, p)
+    }
+
+    fn spawn_point(&self, id: u32) -> V2 {
+        let r = mix(self.cfg.seed ^ ((id as u64) << 20) ^ P_SPAWN as u64);
+        // Anywhere in the southern two thirds of the lobby: the portal's end is kept clear.
+        let angle = (4096 + below(r >> 20, 24576)) as Angle;
+        self.town.step(angle, (tiles(1) + below(r, tiles(7) as u32) as Fx) as i64)
+    }
+
+    /// Where the portal sets a character down: somewhere in the glade, different each time.
+    fn landing(&self, id: u32) -> V2 {
+        let r = roll(self.cfg.seed ^ ((id as u64) << 20), self.tick, P_LAND);
+        self.realm.step((r & 0xFFFF) as Angle, (tiles(3) + below(r >> 16, (terrain::GLADE_RADIUS - tiles(8)) as u32) as Fx) as i64)
+    }
+
+    // ---- The tick --------------------------------------------------------------------------
+
+    pub fn step(&mut self) {
+        self.tick += 1;
+        let tick = self.tick;
+        let content = self.content.clone();
+        let town = self.town;
+        self.spawned.clear();
+        self.new_volleys.clear();
+        self.stats = TickStats::default();
+
+        // 1. Commands, in submission order.
+        let mut cmds = std::mem::take(&mut self.commands);
+        for (id, cmd) in cmds.drain(..) {
+            self.apply(id, cmd);
+        }
+        self.commands = cmds;
+
+        // 2. Characters: respawn, cooldowns, movement, regeneration, attacks, abilities.
+        let side = self.side;
+        self.heals.clear();
+        for i in 0..self.chars.len() {
+            let mut c = self.chars[i];
+            if !c.online {
+                continue;
+            }
+            if c.dead_until != 0 {
+                if tick >= c.dead_until {
+                    c.dead_until = 0;
+                    c.pos = self.spawn_point(c.id);
+                    c.hp = c.max_hp();
+                    c.mp = c.max_mp();
+                }
+                self.chars[i] = c;
+                continue;
+            }
+            c.fire_cd = c.fire_cd.saturating_sub(256);
+            c.ability_cd = c.ability_cd.saturating_sub(1);
+            c.potion_cd = c.potion_cd.saturating_sub(1);
+            c.pos = move_step(c.pos, c.input.mv, c.speed(), &self.terrain);
+            let safe = in_safe(town, c.pos);
+
+            // Regeneration, five times a second, staggered so the cost is spread over ticks.
+            // Town restores a tenth of both bars a second; elsewhere it is Vitality and Wisdom.
+            if (tick + c.id) % 6 == 0 {
+                let (max_hp, max_mp) = (c.max_hp(), c.max_mp());
+                if safe {
+                    c.hp = (c.hp + max_hp / 50 + 1).min(max_hp);
+                    c.mp = (c.mp + max_mp / 50 + 1).min(max_mp);
+                } else {
+                    let hp = c.hp_milli as u32 + hp_regen_milli(c.stats[VIT]) / 5;
+                    let mp = c.mp_milli as u32 + mp_regen_milli(c.stats[WIS]) / 5;
+                    c.hp = (c.hp + (hp / 1000) as i32).min(max_hp);
+                    c.mp = (c.mp + (mp / 1000) as i32).min(max_mp);
+                    (c.hp_milli, c.mp_milli) = ((hp % 1000) as u16, (mp % 1000) as u16);
+                }
+            }
+
+            // Attack: Dexterity sets the period. The fraction of a tick left over carries into
+            // the next period, so the average rate is exact.
+            if c.input.fire && c.can_fire() && !safe && c.equip[0] != 0 {
+                let w = c.weapon_def();
+                let shot_id = w.shot_in(&content);
+                c.fire_cd += c.fire_period();
+                c.shots += 1;
+                c.shot_count = c.shot_count.wrapping_add(1);
+                let shot = Volley {
+                    origin: c.pos,
+                    start: tick,
+                    base: c.input.aim,
+                    spread: ring_spread(w.shots, w.spread),
+                    count: w.shots,
+                    shot: shot_id,
+                    dmg: weapon_damage(c.class, c.weapon, c.stats[ATT], roll(c.seed, tick, P_DMG)),
+                    owner: c.id,
+                    hostile: false,
+                    live: live_mask(w.shots),
+                    flags: if content.shot(shot_id).pierce { V_PIERCE } else { 0 },
+                    stun: 0,
+                    pierced: [NONE; 6],
+                };
+                self.volleys.push(shot);
+                self.new_volleys.push(shot);
+                self.spawned.push(c.pos);
+            }
+
+            // Ability: needs its item worn, costs mana, has its own cooldown, and scales with
+            // the item's tier and Wisdom. Attack does not touch it.
+            let a = &class(c.class).ability;
+            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= a.cost as i32, c.ability_tier()) {
+                c.mp -= a.cost as i32;
+                c.ability_cd = a.cooldown;
+                if a.heal > 0 {
+                    self.heals.push((c.pos, a.heal_radius, ability_heal(c.class, c.stats[WIS], tier)));
+                    // A ring for clients to draw.
+                    self.new_volleys.push(Volley {
+                        origin: c.pos,
+                        start: tick,
+                        base: 0,
+                        spread: 0,
+                        count: 0,
+                        shot: 0,
+                        dmg: 0,
+                        owner: c.id,
+                        hostile: false,
+                        live: 0,
+                        flags: V_EVENT | V_HEAL,
+                        stun: 0,
+                        pierced: [NONE; 6],
+                    });
+                }
+                if a.shots > 0 {
+                    let cast = Volley {
+                        origin: ability_origin(c.class, c.pos, c.input.aim, c.input.reach),
+                        start: tick,
+                        base: c.input.aim,
+                        spread: ring_spread(a.shots, a.spread),
+                        count: a.shots,
+                        shot: a.shot_in(&content),
+                        dmg: ability_damage(c.class, c.level, c.stats[WIS], tier),
+                        owner: c.id,
+                        hostile: false,
+                        live: live_mask(a.shots),
+                        flags: V_EVENT | if content.shot(a.shot_in(&content)).pierce { V_PIERCE } else { 0 },
+                        stun: a.stun,
+                        pierced: [NONE; 6],
+                    };
+                    self.volleys.push(cast);
+                    self.new_volleys.push(cast);
+                    self.spawned.push(cast.origin);
+                }
+            }
+            self.chars[i] = c;
+        }
+
+        // 3. Character grid: only those who can be shot.
+        self.entries.clear();
+        for c in &self.chars {
+            if c.online && c.dead_until == 0 && !in_safe(town, c.pos) {
+                self.entries.push((c.id, c.pos));
+            }
+        }
+        self.char_grid.rebuild(&self.entries);
+
+        // Heals cast this tick reach the caster and every ally in range.
+        for k in 0..self.heals.len() {
+            let (pos, radius, amount) = self.heals[k];
+            let chars = &mut self.chars;
+            self.char_grid.around(pos, radius, |id| {
+                let c = &mut chars[id as usize];
+                if c.pos.dist2(pos) <= sq(radius) {
+                    c.hp = (c.hp + amount).min(c.stats[HP] as i32);
+                }
+            });
+        }
+
+        // 4. Monsters: respawn, target, then whatever their current phase says: move and attack.
+        for i in 0..self.monsters.len() {
+            let mut m = self.monsters[i];
+            let def = content.monster(m.kind);
+            let max_hp = m.max_hp(&content);
+            if m.respawn_at != 0 {
+                if tick >= m.respawn_at {
+                    m.respawn_at = 0;
+                    m.pos = m.home;
+                    m.hp = max_hp;
+                    m.target = NONE;
+                    (m.phase, m.clock) = (0, 0);
+                }
+                self.monsters[i] = m;
+                continue;
+            }
+            if m.target != NONE {
+                let t = &self.chars[m.target as usize];
+                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + def.aggro()) {
+                    m.target = NONE;
+                }
+            }
+            if tick < m.stun_until {
+                self.monsters[i] = m;
+                continue;
+            }
+            if m.target == NONE && (tick + i as u32) % 10 == 0 {
+                let (mut best, mut best_d) = (NONE, sq(def.aggro()));
+                let (pos, chars) = (m.pos, &self.chars);
+                self.char_grid.around(pos, def.aggro(), |id| {
+                    let d = chars[id as usize].pos.dist2(pos);
+                    if d < best_d {
+                        best_d = d;
+                        best = id;
+                    }
+                });
+                m.target = best;
+            }
+            if m.target != NONE {
+                self.stats.engaged += 1;
+                // Losing health moves it to its next phase, and each phase starts its own clock.
+                let phase = def.phase_at(m.hp * 100 / max_hp);
+                if phase != m.phase as usize {
+                    (m.phase, m.clock) = (phase as u8, 0);
+                }
+                let ph = &def.phases[phase];
+                m.clock += 1;
+                let tp = self.chars[m.target as usize].pos;
+                let aim = m.pos.angle_to(tp);
+                let d2 = m.pos.dist2(tp);
+                let heading = match ph.movement {
+                    Move::Chase(keep) => (d2 > sq(tiles(keep))).then_some(aim),
+                    Move::Circle(keep) => Some(if d2 > sq(tiles(keep + 1)) {
+                        aim
+                    } else if d2 < sq(tiles(keep - 1)) {
+                        aim.wrapping_add(HALF)
+                    } else {
+                        aim.wrapping_add(QUARTER)
+                    }),
+                    Move::Still => None,
+                };
+                if let Some(a) = heading {
+                    // The same walking rule as characters: slide along a dungeon wall, never stick.
+                    m.pos = move_step(m.pos, Some(a), MON_SPEED * ph.speed_pct as Fx / 100, &self.terrain);
+                }
+                m.pos = self.spread(i as u32, m.pos, def.radius());
+                for attack in &ph.attacks {
+                    if (m.clock + attack.offset as u32) % attack.period as u32 == 0 {
+                        self.monster_attack(&m, attack, aim);
+                        m.volleys += 1;
+                    }
+                }
+            } else {
+                m.clock = 0;
+                if m.pos.dist2(m.home) > sq(ONE) {
+                    m.pos = move_step(m.pos, Some(m.pos.angle_to(m.home)), MON_SPEED * 2, &self.terrain);
+                }
+                if (tick + i as u32) % 10 == 0 {
+                    m.pos = self.spread(i as u32, m.pos, def.radius());
+                }
+                if tick % TICK_HZ == 0 {
+                    m.hp = (m.hp + max_hp / 10).min(max_hp);
+                }
+            }
+            self.monsters[i] = m;
+        }
+
+        // 5. Monster grid.
+        self.entries.clear();
+        for (i, m) in self.monsters.iter().enumerate() {
+            if m.respawn_at == 0 {
+                self.entries.push((i as u32, m.pos));
+            }
+        }
+        self.mon_grid.rebuild(&self.entries);
+
+        // 6. Volleys: every bullet is recomputed from its volley, swept, and tested.
+        self.bullets.clear();
+        let mut i = 0;
+        while i < self.volleys.len() {
+            let v = self.volleys[i];
+            let sd = content.shot(v.shot);
+            let age = tick - v.start;
+            if age > sd.life as u32 || v.live == 0 {
+                self.volleys.swap_remove(i);
+                continue;
+            }
+            if age == 0 {
+                self.stats.bullets += v.live.count_ones();
+                i += 1;
+                continue;
+            }
+            let mut live = v.live;
+            let mut pierced = v.pierced;
+            for b in 0..v.count {
+                let bit = 1u64 << b;
+                if live & bit == 0 {
+                    continue;
+                }
+                let (p0, p1) = (shot_pos(sd, v.origin, v.angle(b), b, age - 1), shot_pos(sd, v.origin, v.angle(b), b, age));
+                if p1.x < 0 || p1.y < 0 || p1.x >= side || p1.y >= side || self.terrain.at(p1) == terrain::WALL {
+                    live &= !bit;
+                    continue;
+                }
+                let reach = sd.radius() + if v.hostile { CHAR_RADIUS } else { tenths(14) };
+                let min = V2::new(p0.x.min(p1.x) - reach, p0.y.min(p1.y) - reach);
+                let max = V2::new(p0.x.max(p1.x) + reach, p0.y.max(p1.y) + reach);
+                let mut hit = NONE;
+                if v.hostile {
+                    let chars = &self.chars;
+                    self.char_grid.query(min, max, |id| {
+                        let c = &chars[id as usize];
+                        if hit == NONE && c.dead_until == 0 && seg_hit(p0, p1, c.pos, reach) {
+                            hit = id;
+                        }
+                    });
+                    if hit != NONE {
+                        live &= !bit;
+                        self.hurt_character(hit, v.dmg);
+                    } else {
+                        self.bullets.push(BulletView {
+                            pos: p1,
+                            vel: V2::new(p1.x - p0.x, p1.y - p0.y),
+                            radius: sd.radius(),
+                            age: age as u16,
+                            life: sd.life,
+                        });
+                    }
+                } else {
+                    let pierce = v.flags & V_PIERCE != 0 && b < 3;
+                    let slot = 2 * b as usize % 6;
+                    let skip = if pierce { (pierced[slot], pierced[slot + 1]) } else { (NONE, NONE) };
+                    let mons = &self.monsters;
+                    self.mon_grid.query(min, max, |id| {
+                        let m = &mons[id as usize];
+                        // The query reaches far enough for a boss; each monster is tested at its own size.
+                        let reach = sd.radius() + content.monster(m.kind).radius();
+                        if hit == NONE && id != skip.0 && id != skip.1 && m.respawn_at == 0 && seg_hit(p0, p1, m.pos, reach) {
+                            hit = id;
+                        }
+                    });
+                    if hit != NONE {
+                        if pierce {
+                            (pierced[slot], pierced[slot + 1]) = (hit, pierced[slot]);
+                        } else {
+                            live &= !bit;
+                        }
+                        self.hurt_monster(hit, v.owner, v.dmg, v.stun);
+                        if let Some(o) = self.chars.get_mut(v.owner as usize) {
+                            o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
+                        }
+                    } else if v.flags & V_HEAL == 0 {
+                        // The Wilderness: a player's bullet hits another player there, one on one.
+                        let reach = sd.radius() + CHAR_RADIUS;
+                        let (chars, terrain) = (&self.chars, &self.terrain);
+                        if let Some(o) = chars.get(v.owner as usize).filter(|o| PVP_ENABLED && o.alive() && terrain.in_wilderness(o.pos)) {
+                            let free = |c: &Character, other: u32| c.foe == NONE || c.foe == other || tick >= c.foe_until;
+                            self.char_grid.query(min, max, |id| {
+                                let c = &chars[id as usize];
+                                if hit == NONE && id != o.id && c.alive() && free(c, o.id) && free(o, id) && terrain.in_wilderness(c.pos) && seg_hit(p0, p1, c.pos, reach) {
+                                    hit = id;
+                                }
+                            });
+                        }
+                        if hit != NONE {
+                            live &= !bit;
+                            for (a, b) in [(v.owner, hit), (hit, v.owner)] {
+                                let c = &mut self.chars[a as usize];
+                                (c.foe, c.foe_until) = (b, tick + PVP_LOCK);
+                                c.combat_until = tick + TELEPORT_CALM;
+                            }
+                            self.hurt_character_by(hit, v.dmg, v.owner);
+                        }
+                    }
+                }
+            }
+            self.stats.bullets += live.count_ones();
+            self.volleys[i].live = live;
+            self.volleys[i].pierced = pierced;
+            i += 1;
+        }
+        self.stats.volleys = self.volleys.len() as u32;
+
+        // 7. Index hostile bullets so residents can sense what a client would be drawing.
+        self.entries.clear();
+        for (i, b) in self.bullets.iter().enumerate() {
+            self.entries.push((i as u32, b.pos));
+        }
+        self.bullet_grid.rebuild(&self.entries);
+
+        // 8. Housekeeping, once per second: dungeons, loot bags, market orders.
+        if tick % TICK_HZ == 0 {
+            self.tend_dungeons();
+            let mut i = 0;
+            while i < self.bags.len() {
+                if self.bags[i].expires <= tick {
+                    self.chars[self.bags[i].owner as usize].inv_rev += 1;
+                    self.bags.swap_remove(i);
+                } else {
+                    i += 1;
+                }
+            }
+            let mut refunds = std::mem::take(&mut self.refunds);
+            self.market.expire(tick, ORDER_TTL, &mut refunds);
+            for r in refunds.drain(..) {
+                self.refund(r);
+            }
+            self.refunds = refunds;
+        }
+    }
+
+    /// Push a monster out of any neighbour it overlaps, so a pack spreads around its target
+    /// instead of stacking on one spot. Uses last tick's monster grid (cheap, and the order is
+    /// fixed, so it stays deterministic). Neighbours are seen at last tick's positions; each
+    /// pushes at most half the overlap, so two monsters part over a few ticks without jitter.
+    fn spread(&self, me: u32, pos: V2, radius: Fx) -> V2 {
+        let reach = MON_SPACING.max(radius);
+        let (mut px, mut py) = (0i64, 0i64);
+        let (mons, content) = (&self.monsters, &self.content);
+        self.mon_grid.around(pos, reach * 2, |id| {
+            if id == me {
+                return;
+            }
+            let o = &mons[id as usize];
+            if o.respawn_at != 0 {
+                return;
+            }
+            let want = reach.max(content.monster(o.kind).radius()) as i64;
+            let (dx, dy) = ((pos.x - o.pos.x) as i64, (pos.y - o.pos.y) as i64);
+            let d2 = dx * dx + dy * dy;
+            if d2 >= want * want {
+                return;
+            }
+            let d = d2.isqrt();
+            if d == 0 {
+                // Exactly on top of each other: part along a direction picked from the ids.
+                let a = (mix((me as u64) << 32 | id as u64) & 0xFFFF) as Angle;
+                let v = V2::new(0, 0).step(a, (want / 2) as i64);
+                (px, py) = (px + v.x as i64, py + v.y as i64);
+            } else {
+                let push = (want - d) / 2;
+                (px, py) = (px + dx * push / d, py + dy * push / d);
+            }
+        });
+        if px == 0 && py == 0 {
+            return pos;
+        }
+        // Never more than a step a tick, and never into rock.
+        let cap = MON_SPEED as i64 * 2;
+        let len = (px * px + py * py).isqrt().max(1);
+        let (px, py) = if len > cap { (px * cap / len, py * cap / len) } else { (px, py) };
+        let to = V2::new(pos.x + px as Fx, pos.y + py as Fx);
+        if terrain::blocked(self.terrain.at(to)) { pos } else { to }
+    }
+
+    /// Fire one attack of a monster's phase. Aimed attacks point at the target; spinning ones
+    /// turn a little further every time they fire, which is what draws spirals and sweeps.
+    fn monster_attack(&mut self, m: &Monster, a: &Attack, aim: Angle) {
+        let base = match a.aim {
+            Aim::Target(offset) => aim.wrapping_add(deg_x10(offset)),
+            Aim::Spin(rate) => ((m.clock / a.period as u32) as i64 * (rate as i64 * 65536 / 3600)) as u16,
+        };
+        let volley = Volley {
+            origin: m.pos,
+            start: self.tick,
+            base,
+            spread: ring_spread(a.count, a.spread()),
+            count: a.count,
+            shot: a.shot,
+            dmg: monster_dmg(m.tier) * a.dmg_pct as i32 / 100,
+            owner: NONE,
+            hostile: true,
+            live: live_mask(a.count),
+            flags: 0,
+            stun: 0,
+            pierced: [NONE; 6],
+        };
+        self.volleys.push(volley);
+        self.new_volleys.push(volley);
+        self.spawned.push(m.pos);
+    }
+
+    fn hurt_character(&mut self, id: u32, dmg: i32) {
+        self.hurt_character_by(id, dmg, NONE);
+    }
+
+    /// Damage a character; `by` is the player who fired, or NONE for a monster. A player who
+    /// kills another takes the gold the victim drops.
+    fn hurt_character_by(&mut self, id: u32, dmg: i32, by: u32) {
+        let tick = self.tick;
+        let c = &mut self.chars[id as usize];
+        c.hp -= after_defense(dmg, c.stats[DEF] as i32);
+        c.last_hit = tick;
+        c.combat_until = tick + TELEPORT_CALM;
+        c.hits_taken += 1;
+        if c.hp > 0 {
+            return;
+        }
+        // Death: respawn in town later, lose part of what was carried, pay for gear repair.
+        c.deaths += 1;
+        c.dead_until = tick + RESPAWN;
+        c.input = Input::default();
+        let lost = c.gold * DEATH_GOLD_PCT / 100;
+        c.gold -= lost;
+        (c.foe, c.foe_until, c.combat_until) = (NONE, 0, 0);
+        let repair = repair_fee(c.weapon).min(c.bank);
+        c.bank -= repair;
+        self.ledger.gold_burned += repair;
+        match self.chars.get_mut(by as usize) {
+            Some(k) if by != NONE => {
+                k.gold += lost;
+                k.kills += 1;
+                (k.foe, k.foe_until) = (NONE, 0);
+            }
+            _ => self.ledger.gold_burned += lost,
+        }
+        let c = &mut self.chars[id as usize];
+        for item in [HERB, ORE, ESSENCE] {
+            let l = c.inv[item] / 2;
+            c.inv[item] -= l;
+            self.ledger.burned[item] += l as u64;
+        }
+        self.stats.deaths += 1;
+    }
+
+    fn hurt_monster(&mut self, idx: u32, owner: u32, dmg: i32, stun: u16) {
+        let tick = self.tick;
+        let seed = self.cfg.seed;
+        let content = self.content.clone();
+        let m = &mut self.monsters[idx as usize];
+        let def = content.monster(m.kind);
+        m.hp -= after_defense(dmg, monster_def(m.tier));
+        // Bosses shrug most of a stun off.
+        if stun > 0 {
+            m.stun_until = tick + if def.boss { stun as u32 / 5 } else { stun as u32 };
+        }
+        if m.target == NONE {
+            m.target = owner;
+        }
+        if m.hp > 0 {
+            return;
+        }
+        // In the realm monsters come back. In a dungeon they stay dead until it is opened anew.
+        m.respawn_at = if m.pocket != 255 || m.camp == NONE { u32::MAX } else { tick + if def.boss { MON_RESPAWN * 6 } else { MON_RESPAWN } };
+        m.target = NONE;
+        m.stun_until = 0;
+        let (tier, at, kind, pocket) = (m.tier, m.pos, m.kind, m.pocket);
+
+        // Faucets: gold, materials and experience go to whoever landed the last hit.
+        let c = &mut self.chars[owner as usize];
+        c.kills += 1;
+        let gold = monster_gold(tier) * def.reward_pct as i64 / 100;
+        c.gold += gold;
+        self.ledger.gold_minted += gold;
+        let (herb, ore, essence) = DROPS[tier as usize - 1];
+        let r = roll(seed ^ ((idx as u64) << 8), tick, P_LOOT);
+        for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r))), (POTION, 10, mix(r ^ 0x9071))] {
+            if below(rr, 100) < pct {
+                c.inv[item] += 1;
+                self.ledger.minted[item] += 1;
+            }
+        }
+        c.xp += xp_per_kill(tier) * def.reward_pct / 100;
+        let before = c.level;
+        while c.level < MAX_LEVEL && c.xp >= xp_need(c.level) {
+            c.xp -= xp_need(c.level);
+            c.level += 1;
+            c.refresh();
+        }
+        let after = c.level;
+
+        // Gear. A boss always drops some; anything else sometimes. A visitor finds it in a
+        // bag where the monster fell. A resident puts it on if it is better than what it wears.
+        let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
+        if def.boss || below(g, 100) < 5 + 3 * tier as u32 {
+            let id = item::drop_for(tier, def.boss, mix(g));
+            if c.kind == Kind::Visitor {
+                self.drop_item(owner, at, id);
+            } else if let Some(found) = item::item(id) {
+                let slot = found.slot as usize;
+                if found.fits(c.class, found.slot) && item::item(c.equip[slot]).map_or(true, |worn| found.tier > worn.tier) {
+                    c.equip[slot] = id;
+                    c.recompute();
+                }
+            }
+        }
+
+        for level in before + 1..=after {
+            if !self.level_seen[level as usize] {
+                self.level_seen[level as usize] = true;
+                self.chronicle.push(ChronicleEntry { tick, who: owner, what: Milestone::Level(level) });
+            }
+        }
+        if !self.tier_seen[tier as usize] {
+            self.tier_seen[tier as usize] = true;
+            self.chronicle.push(ChronicleEntry { tick, who: owner, what: Milestone::TierKill(tier) });
+        }
+
+        // Dungeons. A cleared boss closes its instance soon after. Out in the realm, some
+        // monsters rarely leave a portal to their dungeon where they fell: two pockets are
+        // always held back from these, so a key can still be used.
+        if pocket != 255 {
+            if def.boss {
+                let inst = &mut self.instances[pocket as usize];
+                inst.close_at = inst.close_at.min(tick + secs(dungeon::CLEARED_SECS));
+            }
+            return;
+        }
+        for (d, dd) in content.dungeons.iter().enumerate() {
+            if dd.dropped_by.contains(&kind) && below(roll(seed ^ ((idx as u64) << 8), tick, P_GEAR + 1 + d as u32), 1000) < dd.drop_per_1000 {
+                self.open_instance(d as u8, at, dungeon::DROPPED_SECS, 2);
+            }
+        }
+    }
+
+    /// Open a dungeon: wake a free pocket's monsters as this dungeon's, and stand a portal at
+    /// `at`. Fails when no more than `reserve` pockets are free.
+    pub fn open_instance(&mut self, kind: u8, at: V2, life_secs: u32, reserve: usize) -> bool {
+        if self.instances.iter().filter(|i| !i.open).count() <= reserve {
+            return false;
+        }
+        let Some(i) = self.instances.iter().position(|i| !i.open) else { return false };
+        let content = self.content.clone();
+        let (tick, d) = (self.tick, content.dungeon(kind));
+        let first = self.instances[i].first as usize;
+        // A map of its own, generated for this opening and no other.
+        let layout = (roll(self.cfg.seed ^ 0xD0_0D, tick, i as u32) >> 16) as u32;
+        self.terrain.carve(i, layout as u64);
+        self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(dungeon::LIMIT_SECS), first: first as u32, seed: layout };
+        let pocket = &self.terrain.pockets[i];
+        for (j, m) in self.monsters[first..=first + MINIONS].iter_mut().enumerate() {
+            m.kind = if j == MINIONS { d.boss } else { d.minion };
+            m.home = if j == MINIONS { pocket.boss } else { pocket.homes[j] };
+            (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until) = (d.tier, m.home, NONE, 0, 0, 0, 0);
+            m.hp = m.max_hp(&content);
+        }
+        self.portals.push(Portal { pos: at, dungeon: kind, pocket: i as u8, expires: tick + secs(life_secs) });
+        true
+    }
+
+    /// How many characters are inside an instance.
+    pub fn players_in(&self, slot: usize) -> usize {
+        self.chars.iter().filter(|c| c.online && self.terrain.pocket_at(c.pos) == Some(slot)).count()
+    }
+
+    /// Close a dungeon: its monsters sleep, and anyone still inside is put back where they
+    /// came in.
+    fn close_instance(&mut self, i: usize) {
+        let first = self.instances[i].first as usize;
+        for m in &mut self.monsters[first..=first + MINIONS] {
+            (m.respawn_at, m.target) = (u32::MAX, NONE);
+        }
+        for k in 0..self.chars.len() {
+            if self.chars[k].online && self.terrain.pocket_at(self.chars[k].pos) == Some(i) {
+                self.chars[k].pos = self.chars[k].return_to;
+            }
+        }
+        self.portals.retain(|p| p.pocket as usize != i);
+        self.instances[i].open = false;
+    }
+
+    /// Once a second: portals run out, finished or abandoned instances close, sites reopen.
+    fn tend_dungeons(&mut self) {
+        let tick = self.tick;
+        self.portals.retain(|p| p.expires > tick);
+        let mut occupied = vec![false; self.instances.len()];
+        for c in self.chars.iter().filter(|c| c.online) {
+            if let Some(i) = self.terrain.pocket_at(c.pos) {
+                occupied[i] = true;
+            }
+        }
+        for i in 0..self.instances.len() {
+            let inst = self.instances[i];
+            let reachable = self.portals.iter().any(|p| p.pocket as usize == i);
+            if inst.open && (tick >= inst.close_at || !reachable && !occupied[i]) {
+                self.close_instance(i);
+            }
+        }
+        for k in 0..self.sites.len() {
+            let site = self.sites[k];
+            if tick >= site.next {
+                let opened = self.open_instance(site.dungeon, site.pos, dungeon::STANDING_SECS, 1);
+                self.sites[k].next = tick + if opened { secs(dungeon::STANDING_SECS + dungeon::SITE_REST_SECS) } else { secs(10) };
+            }
+        }
+    }
+
+    /// Put an item on the ground for `owner`: into their bag at this spot if one has room,
+    /// otherwise a new bag. Each owner has a few bags at most; the oldest gives way.
+    fn drop_item(&mut self, owner: u32, at: V2, id: u8) {
+        let expires = self.tick + BAG_TTL;
+        self.chars[owner as usize].inv_rev += 1;
+        if let Some(bag) = self.bags.iter_mut().find(|b| b.owner == owner && b.pos.dist2(at) <= sq(ONE * 3 / 2) && b.items.contains(&0)) {
+            let free = bag.items.iter().position(|&i| i == 0).unwrap_or(0);
+            bag.items[free] = id;
+            bag.expires = expires;
+            return;
+        }
+        if self.bags.iter().filter(|b| b.owner == owner).count() >= BAGS_PER_OWNER {
+            if let Some(oldest) = (0..self.bags.len()).filter(|&i| self.bags[i].owner == owner).min_by_key(|&i| self.bags[i].expires) {
+                self.bags.swap_remove(oldest);
+            }
+        }
+        let mut items = [0; BAG_SLOTS];
+        items[0] = id;
+        self.bags.push(Bag { pos: at, items, owner, expires });
+    }
+
+    /// The bag a character is standing on, if any.
+    fn bag_under(&self, id: u32) -> Option<usize> {
+        let pos = self.chars[id as usize].pos;
+        (0..self.bags.len()).filter(|&i| self.bags[i].owner == id && self.bags[i].pos.dist2(pos) <= sq(tiles(2))).min_by_key(|&i| self.bags[i].pos.dist2(pos))
+    }
+
+    /// Swap the contents of two slots, if what would end up worn may be worn.
+    fn move_item(&mut self, id: u32, from: u8, to: u8) {
+        if from == to {
+            return;
+        }
+        let bag = self.bag_under(id);
+        let class = self.chars[id as usize].class;
+        let read = |w: &World, at: u8| -> Option<u8> {
+            let c = &w.chars[id as usize];
+            match at {
+                0..AT_PACK => Some(c.equip[at as usize]),
+                AT_PACK..AT_BAG if ((at - AT_PACK) as usize) < PACK_SLOTS => Some(c.pack[(at - AT_PACK) as usize]),
+                AT_BAG.. if ((at - AT_BAG) as usize) < BAG_SLOTS => Some(bag.map_or(0, |b| w.bags[b].items[(at - AT_BAG) as usize])),
+                _ => None,
+            }
+        };
+        let (Some(a), Some(b)) = (read(self, from), read(self, to)) else { return };
+        let wearable = |at: u8, what: u8| at >= AT_PACK || what == 0 || item::item(what).is_some_and(|i| i.fits(class, at));
+        if a == 0 && b == 0 || !wearable(to, a) || !wearable(from, b) {
+            return;
+        }
+        // Putting something down where there is no bag makes one.
+        let bag = if bag.is_none() && (from >= AT_BAG || to >= AT_BAG) {
+            let pos = self.chars[id as usize].pos;
+            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: 0 });
+            Some(self.bags.len() - 1)
+        } else {
+            bag
+        };
+        let expires = self.tick + BAG_TTL;
+        for (at, what) in [(from, b), (to, a)] {
+            match at {
+                0..AT_PACK => self.chars[id as usize].equip[at as usize] = what,
+                AT_PACK..AT_BAG => self.chars[id as usize].pack[(at - AT_PACK) as usize] = what,
+                _ => {
+                    if let Some(i) = bag {
+                        self.bags[i].items[(at - AT_BAG) as usize] = what;
+                        self.bags[i].expires = expires;
+                    }
+                }
+            }
+        }
+        if let Some(i) = bag {
+            if self.bags[i].items == [0; BAG_SLOTS] {
+                self.bags.swap_remove(i);
+            }
+        }
+        let c = &mut self.chars[id as usize];
+        c.inv_rev += 1;
+        c.recompute();
+    }
+
+    fn apply(&mut self, id: u32, cmd: Command) {
+        let tick = self.tick;
+        let in_town = self.in_town(self.chars[id as usize].pos);
+        if !self.chars[id as usize].online || self.chars[id as usize].dead_until != 0 {
+            return;
+        }
+        // The lobby and the realm are joined by the portal one way and by recalling the other.
+        match cmd {
+            Command::Recall if !in_town => {
+                // In the Wilderness, home is out of reach until TELEPORT_CALM after the last fight.
+                let c = &self.chars[id as usize];
+                if self.terrain.in_wilderness(c.pos) && tick < c.combat_until {
+                    return;
+                }
+                self.chars[id as usize].pos = self.spawn_point(id);
+                return;
+            }
+            Command::EnterRealm if in_town => {
+                self.chars[id as usize].pos = self.landing(id);
+                return;
+            }
+            Command::EnterRealm => {
+                let pos = self.chars[id as usize].pos;
+                if let Some(inside) = self.terrain.pocket_at(pos) {
+                    // The way out is where you came in: back to the spot the portal stood.
+                    if pos.dist2(self.terrain.pockets[inside].entrance) <= sq(dungeon::PORTAL_REACH) {
+                        self.chars[id as usize].pos = self.chars[id as usize].return_to;
+                    }
+                } else if let Some(p) = self.portals.iter().filter(|p| p.pos.dist2(pos) <= sq(dungeon::PORTAL_REACH)).min_by_key(|p| p.pos.dist2(pos)).copied() {
+                    // An instance holds fifty. The portal turns the fifty-first away.
+                    if self.players_in(p.pocket as usize) < dungeon::PLAYER_CAP {
+                        let c = &mut self.chars[id as usize];
+                        c.return_to = p.pos;
+                        c.pos = self.terrain.pockets[p.pocket as usize].entrance;
+                    }
+                }
+                return;
+            }
+            Command::UseItem { slot } => {
+                let c = self.chars[id as usize];
+                let held = c.pack.get(slot as usize).and_then(|&i| item::item(i));
+                // A key opens its dungeon where you stand: not in the lobby, not inside another.
+                if let Some(item::Item { slot: item::KEY, kind, .. }) = held {
+                    if !in_town && self.terrain.pocket_at(c.pos).is_none() && self.open_instance(kind, c.pos, dungeon::KEYED_SECS, 0) {
+                        self.chars[id as usize].pack[slot as usize] = 0;
+                        self.chars[id as usize].inv_rev += 1;
+                    }
+                }
+                return;
+            }
+            Command::MoveItem { from, to } => return self.move_item(id, from, to),
+            _ => {}
+        }
+        let c = &mut self.chars[id as usize];
+        match cmd {
+            Command::UsePotion => {
+                let max = c.max_hp();
+                if c.inv[POTION] > 0 && c.potion_cd == 0 && c.hp < max {
+                    c.inv[POTION] -= 1;
+                    self.ledger.burned[POTION] += 1;
+                    c.hp = (c.hp + max * POTION_HEAL_PCT / 100).min(max);
+                    c.potion_cd = POTION_CD;
+                }
+            }
+            Command::Deposit if in_town => {
+                c.bank += c.gold;
+                c.gold = 0;
+            }
+            Command::Craft { potions } if in_town => {
+                let n = potions.min(c.inv[HERB] / HERBS_PER_POTION);
+                c.inv[HERB] -= HERBS_PER_POTION * n;
+                c.inv[POTION] += n;
+                self.ledger.burned[HERB] += (HERBS_PER_POTION * n) as u64;
+                self.ledger.minted[POTION] += n as u64;
+            }
+            Command::Upgrade if in_town && c.weapon < MAX_WEAPON => {
+                let (ore, essence, fee) = upgrade_cost(c.weapon);
+                if c.inv[ORE] >= ore && c.inv[ESSENCE] >= essence && c.bank >= fee {
+                    c.inv[ORE] -= ore;
+                    c.inv[ESSENCE] -= essence;
+                    c.bank -= fee;
+                    // The smith reworks what is worn: weapon and armour both go up a tier.
+                    let weapon = c.weapon + 1;
+                    c.equip[0] = item::weapon(c.class, weapon);
+                    c.equip[2] = item::armor(c.class, weapon.max(item::item(c.equip[2]).map_or(0, |i| i.tier)));
+                    c.inv_rev += 1;
+                    c.recompute();
+                    self.ledger.burned[ORE] += ore as u64;
+                    self.ledger.burned[ESSENCE] += essence as u64;
+                    self.ledger.gold_burned += fee;
+                    if !self.weapon_seen[weapon as usize] {
+                        self.weapon_seen[weapon as usize] = true;
+                        self.chronicle.push(ChronicleEntry { tick, who: id, what: Milestone::Weapon(weapon) });
+                    }
+                }
+            }
+            Command::CancelOrders if in_town => {
+                let mut refunds = std::mem::take(&mut self.refunds);
+                self.market.cancel_all(id, &mut refunds);
+                for r in refunds.drain(..) {
+                    self.refund(r);
+                }
+                self.refunds = refunds;
+            }
+            Command::Place { item, side, qty, price } if in_town && qty > 0 && price > 0 && item < ITEM_COUNT => {
+                // Escrow first, so an order can never promise what its owner does not have.
+                match side {
+                    Side::Buy => {
+                        let cost = price * qty as i64;
+                        if c.bank < cost {
+                            return;
+                        }
+                        c.bank -= cost;
+                    }
+                    Side::Sell => {
+                        if c.inv[item] < qty {
+                            return;
+                        }
+                        c.inv[item] -= qty;
+                    }
+                }
+                let mut fills = std::mem::take(&mut self.fills);
+                fills.clear();
+                self.market.place(item, side, Order { who: id, qty, price, placed: tick }, &mut fills);
+                for f in &fills {
+                    let value = f.price * f.qty as i64;
+                    let tax = value * TAX_PCT / 100;
+                    self.ledger.gold_burned += tax;
+                    self.chars[f.seller as usize].bank += value - tax;
+                    let buyer = &mut self.chars[f.buyer as usize];
+                    buyer.inv[item] += f.qty;
+                    if side == Side::Buy {
+                        // The incoming bid paid its limit into escrow; return the difference.
+                        buyer.bank += (price - f.price) * f.qty as i64;
+                    }
+                }
+                self.fills = fills;
+            }
+            _ => {}
+        }
+    }
+
+    fn refund(&mut self, r: Refund) {
+        let c = &mut self.chars[r.who as usize];
+        match r.side {
+            Side::Buy => c.bank += r.price * r.qty as i64,
+            Side::Sell => c.inv[r.item] += r.qty,
+        }
+    }
+
+    // ---- Integrity -------------------------------------------------------------------------
+
+    /// Conservation check: holdings plus escrow must equal minted minus burned.
+    /// A failure means value was created or destroyed outside the ledger: a dupe bug.
+    pub fn audit(&self) -> Result<(), String> {
+        let gold: i64 = self.chars.iter().map(|c| c.gold + c.bank).sum::<i64>() + self.market.escrow_gold();
+        let expect = self.ledger.gold_minted - self.ledger.gold_burned;
+        if gold != expect {
+            return Err(format!("gold: holdings {gold} != ledger {expect}"));
+        }
+        for item in 0..ITEM_COUNT {
+            let held: u64 = self.chars.iter().map(|c| c.inv[item] as u64).sum::<u64>() + self.market.escrow_items(item);
+            let expect = self.ledger.minted[item] - self.ledger.burned[item];
+            if held != expect {
+                return Err(format!("{}: holdings {held} != ledger {expect}", ITEM_NAMES[item]));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn money_supply(&self) -> i64 {
+        self.ledger.gold_minted - self.ledger.gold_burned
+    }
+
+    /// Hash of everything that defines the world. Two runs agree on this or determinism broke.
+    pub fn state_hash(&self) -> u64 {
+        let mut h = StateHash::new();
+        h.put(self.tick as u64);
+        for c in &self.chars {
+            h.put(c.online as u64 | (c.level as u64) << 8 | (c.weapon as u64) << 24 | (c.xp as u64) << 32);
+            h.put(c.pos.x as u32 as u64 | (c.pos.y as u32 as u64) << 32);
+            h.put(c.hp as u32 as u64 | (c.dead_until as u64) << 32);
+            h.put(c.mp as u32 as u64 | (c.class as u64) << 32 | (c.fire_cd as u64) << 40);
+            h.put(c.gold as u64);
+            h.put(c.bank as u64);
+            for &q in &c.inv {
+                h.put(q as u64);
+            }
+            h.put(u32::from_le_bytes(c.equip) as u64 | (u64::from_le_bytes(c.pack) << 32) ^ u64::from_le_bytes(c.pack) >> 32);
+        }
+        for m in &self.monsters {
+            h.put(m.pos.x as u32 as u64 | (m.pos.y as u32 as u64) << 32);
+            h.put(m.hp as u32 as u64 | (m.target as u64) << 32);
+            h.put(m.respawn_at as u64 | (m.fire_cd as u64) << 32);
+            h.put(m.stun_until as u64 | (m.phase as u64) << 32 | (m.clock as u64 & 0xFFFF) << 40);
+        }
+        for v in &self.volleys {
+            h.put(v.origin.x as u32 as u64 | (v.origin.y as u32 as u64) << 32);
+            h.put(v.start as u64 | (v.base as u64) << 32 | (v.count as u64) << 48);
+            h.put(v.live);
+        }
+        for book in &self.market.books {
+            for o in book.bids.iter().chain(book.asks.iter()) {
+                h.put(o.who as u64 | (o.qty as u64) << 32);
+                h.put(o.price as u64);
+            }
+            h.put(book.last as u64);
+            h.put(book.volume);
+        }
+        h.put(self.ledger.gold_minted as u64);
+        h.put(self.ledger.gold_burned as u64);
+        h.0
+    }
+
+    /// For bandwidth estimates: (characters, monsters, live bullets) within view of `pos`.
+    pub fn count_in_view(&self, pos: V2) -> (u32, u32, u32) {
+        let r2 = sq(VIEW_RADIUS);
+        let chars = self.chars.iter().filter(|c| c.online && c.pos.dist2(pos) <= r2).count() as u32;
+        let (mut mons, mut bullets) = (0, 0);
+        self.mon_grid.around(pos, VIEW_RADIUS, |id| {
+            let m = &self.monsters[id as usize];
+            mons += (m.respawn_at == 0 && m.pos.dist2(pos) <= r2) as u32;
+        });
+        self.bullet_grid.around(pos, VIEW_RADIUS, |i| {
+            bullets += (self.bullets[i as usize].pos.dist2(pos) <= r2) as u32;
+        });
+        // Characters' own shots are not in the hostile-bullet index: count them directly.
+        for v in self.volleys.iter().filter(|v| !v.hostile && v.live != 0) {
+            bullets += (v.bullet_at(&self.content, 0, self.tick - v.start).dist2(pos) <= r2) as u32;
+        }
+        (chars, mons, bullets)
+    }
+}
+
+/// Everything a session may perceive. A resident's brain receives only this, never `&World`:
+/// the same area-of-interest data replication would send a client in the same position.
+pub struct Senses<'a>(&'a World);
+
+impl Senses<'_> {
+    pub fn tick(&self) -> u32 {
+        self.0.tick
+    }
+
+    pub fn town(&self) -> V2 {
+        self.0.town
+    }
+
+    /// The content pack: what a weapon's shot is, as any client knows.
+    pub fn content(&self) -> &Content {
+        &self.0.content
+    }
+
+    pub fn in_town(&self, p: V2) -> bool {
+        self.0.in_town(p)
+    }
+
+    /// The map is static data both sides hold, so camps are known without being in view.
+    pub fn camps(&self) -> &[Camp] {
+        &self.0.camps
+    }
+
+    pub fn monsters_near(&self, pos: V2, out: &mut Vec<MonsterView>) {
+        out.clear();
+        let (w, r2) = (self.0, sq(VIEW_RADIUS));
+        w.mon_grid.around(pos, VIEW_RADIUS, |id| {
+            let m = &w.monsters[id as usize];
+            if m.respawn_at == 0 && m.pos.dist2(pos) <= r2 {
+                out.push(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier });
+            }
+        });
+    }
+
+    /// A monster by id, if it is alive and within view of `from`.
+    pub fn monster(&self, id: u32, from: V2) -> Option<MonsterView> {
+        let m = self.0.monsters.get(id as usize)?;
+        (m.respawn_at == 0 && m.pos.dist2(from) <= sq(VIEW_RADIUS))
+            .then_some(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier })
+    }
+
+    pub fn bullets_near(&self, pos: V2, out: &mut Vec<BulletView>) {
+        out.clear();
+        let (w, r2) = (self.0, sq(DANGER_RADIUS));
+        w.bullet_grid.around(pos, DANGER_RADIUS, |i| {
+            let b = w.bullets[i as usize];
+            if b.pos.dist2(pos) <= r2 {
+                out.push(b);
+            }
+        });
+    }
+
+    pub fn quote(&self, item: usize) -> Quote {
+        let m = &self.0.market;
+        Quote { bid: m.best_bid(item), ask: m.best_ask(item), last: m.books[item].last }
+    }
+
+    /// Cumulative fills for a character: `[bought per item.., sold per item..]`.
+    pub fn fills(&self, who: u32) -> [u32; ITEM_COUNT * 2] {
+        self.0.market.fills[who as usize]
+    }
+}

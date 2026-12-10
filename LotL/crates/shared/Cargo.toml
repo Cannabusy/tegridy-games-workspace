@@ -1,0 +1,7 @@
+[package]
+name = "lw-shared"
+description = "Rules the server and the client must agree on exactly: fixed-point math, stats, classes, movement."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

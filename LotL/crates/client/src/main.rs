@@ -1,0 +1,518 @@
+//! The livingworld game client.
+//!
+//! A native window, a software renderer, and exactly the code needed to play: connect, send
+//! inputs, draw what the server says. There is no editor, console or developer switch in
+//! here, and nothing in it can change the world except by playing.
+//!
+//!     livingworld                      open the window
+//!     livingworld --server host:port   skip the address on the login screen
+//!     livingworld --headless --frames 600 --shot out.png [--class 2] [--name X]
+//!                                      run with no window, play automatically, write a frame
+//!     ... --dungeon                    the automatic player uses its key and goes in
+//!     ... --angle 40                   turn the camera this many degrees
+//!     ... --idle                       stand still;  --busiest  keep the busiest frame
+//!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
+//!     livingworld --headless --frames 0 --shot login.png
+//!                                      write a picture of the login screen
+
+// A release build on Windows is a windowed program: no console appears behind it.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod assets;
+mod game;
+mod net;
+mod render;
+mod ui;
+
+use game::{Controls, Game, TICK_SECS};
+use lw_protocol::*;
+use lw_shared::class::{class, CLASS_COUNT};
+use lw_shared::fx::ONE;
+use lw_shared::item;
+use lw_draw::platform::*;
+use lw_draw::{gfx, png};
+use lw_shared::content::Content;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+struct Args {
+    headless: bool,
+    frames: u64,
+    shot: Option<String>,
+    name: Option<String>,
+    class: Option<u8>,
+    server: Option<String>,
+    size: (usize, usize),
+    idle: bool,
+    busiest: bool,
+    dungeon: bool,
+    angle: f32,
+    /// Headless: zoom in and out every frame, and report the slowest frame.
+    zoom_sweep: bool,
+    content: Option<String>,
+    menu: Option<String>,
+}
+
+fn args() -> Args {
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None };
+    let mut it = std::env::args().skip(1);
+    while let Some(flag) = it.next() {
+        match flag.as_str() {
+            "--headless" => a.headless = true,
+            "--idle" => a.idle = true,
+            "--busiest" => a.busiest = true,
+            "--zoom-sweep" => a.zoom_sweep = true,
+            "--dungeon" => a.dungeon = true,
+            "--content" => a.content = it.next(),
+            "--menu" => a.menu = it.next(),
+            "--frames" => a.frames = it.next().and_then(|v| v.parse().ok()).unwrap_or(600),
+            "--angle" => a.angle = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.0),
+            "--shot" => a.shot = it.next(),
+            "--name" => a.name = it.next(),
+            "--class" => a.class = it.next().and_then(|v| v.parse().ok()),
+            "--server" => a.server = it.next(),
+            "--size" => {
+                if let Some((w, h)) = it.next().as_deref().and_then(|v| v.split_once('x')) {
+                    a.size = (w.parse().unwrap_or(1280), h.parse().unwrap_or(720));
+                }
+            }
+            other if !other.starts_with('-') => a.server = Some(other.to_string()),
+            _ => {}
+        }
+    }
+    a
+}
+
+/// Files that live beside the executable: the server address, and what was typed last time.
+fn beside(file: &str) -> std::path::PathBuf {
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(file))).unwrap_or_else(|| file.into())
+}
+
+/// Plays the game by itself, for testing: through the portal, hunt the nearest monster in
+/// the way its class should, use the ability, drink when hurt. Returns the controls and any
+/// action to send.
+fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Option<(u8, u8)>) {
+    let me = g.me_at(1.0);
+    let past = g.past_tick(now);
+    let def = class(g.class);
+    let range = def.weapon.range(&g.content) as f32 / ONE as f32;
+    let mut c = Controls::default();
+    let toward = |x: f32, y: f32| game::angle_of(y - me.1, x - me.0);
+    if g.in_lobby() {
+        // Walk to the portal and step through.
+        let gate = g.map.portal();
+        c.mv = Some(toward(gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32));
+        return (c, g.portal_here().map(|_| (ACT_ENTER, 0)));
+    }
+    if dungeon && !g.in_dungeon() {
+        // Use the key once out in the realm, then take the portal it opens.
+        if matches!(g.portal_here(), Some(game::Here::Dungeon { .. })) {
+            return (c, Some((ACT_ENTER, 0)));
+        }
+        if let Some(p) = g.portals.iter().min_by(|a, b| (a.x - me.0).hypot(a.y - me.1).total_cmp(&(b.x - me.0).hypot(b.y - me.1))) {
+            c.mv = Some(toward(p.x, p.y));
+            return (c, None);
+        }
+        if let (false, Some(slot)) = (keyed, g.pack.iter().position(|&i| item::item(i).is_some_and(|i| i.slot == item::KEY))) {
+            return (c, Some((ACT_USE, slot as u8)));
+        }
+    }
+    let nearest = g
+        .ents
+        .iter()
+        .filter(|(id, _)| **id & MONSTER_BIT != 0)
+        .map(|(_, e)| (e.at(past), g.content.monster((e.bits >> 5 & 31) as u8).boss))
+        .map(|(p, boss)| (p, (p.0 - me.0).hypot(p.1 - me.1), boss))
+        .min_by(|a, b| a.1.total_cmp(&b.1));
+    match nearest {
+        Some((p, d, _)) if d < 14.0 => {
+            let to = toward(p.0, p.1);
+            c.aim = to;
+            c.reach = (d * 4.0).min(255.0) as u8;
+            c.fire = d < range;
+            c.ability = d < range && g.me.mp >= def.ability.cost;
+            let side = if (now / 2.5) as i64 % 2 == 0 { 16384 } else { 49152u16 };
+            c.mv = Some(if d > range * 0.75 { to } else if d < range * 0.4 { to.wrapping_add(32768) } else { to.wrapping_add(side) });
+        }
+        _ if g.in_dungeon() => {
+            // Deeper in: toward the boss's chamber.
+            if let Some(p) = g.map.pocket_at(g.pos).map(|i| &g.map.pockets[i]) {
+                c.mv = Some(toward(p.boss.x as f32 / ONE as f32, p.boss.y as f32 / ONE as f32));
+            }
+        }
+        _ => {
+            // Walk to the nearest of the easiest camps.
+            let camp = g.camps.iter().filter(|c| c.2 == 1).min_by(|a, b| (a.0 - me.0).hypot(a.1 - me.1).total_cmp(&(b.0 - me.0).hypot(b.1 - me.1)));
+            if let Some(&(x, y, _)) = camp {
+                c.mv = Some(toward(x, y));
+            }
+        }
+    }
+    c.aim = if c.fire || c.ability { c.aim } else { c.mv.unwrap_or(0) };
+    c.potion = (g.me.hp as u32) * 100 < g.me.max_hp as u32 * 35 && g.me.potions > 0;
+    (c, None)
+}
+
+/// Keyboard and mouse into one tick's controls. Movement and aim are relative to the screen,
+/// so they are turned by the camera's angle to get world directions.
+fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool, potion: bool, at_portal: bool) -> Controls {
+    let dx = ev.down(b'D') as i32 - ev.down(b'A') as i32;
+    let dy = ev.down(b'S') as i32 - ev.down(b'W') as i32;
+    let (ax, ay) = (ev.mouse.0 as f32 - centre.0, ev.mouse.1 as f32 - centre.1);
+    Controls {
+        mv: (dx != 0 || dy != 0).then(|| game::angle_of(dy as f32, dx as f32).wrapping_add(camera)),
+        aim: game::angle_of(ay, ax).wrapping_add(camera),
+        reach: (ax.hypot(ay) / tile * 4.0).min(255.0) as u8,
+        fire,
+        // Space steps through a portal when standing at one; anywhere else it is the ability.
+        ability: (ev.down(KEY_SPACE) && !at_portal) || ev.rmb,
+        potion,
+    }
+}
+
+fn main() {
+    let args = args();
+    // The content pack: beside the executable in a tester's copy, or in the working folder
+    // when run from the source tree.
+    let dir = args.content.clone().map(std::path::PathBuf::from).unwrap_or_else(|| if beside("content").is_dir() { beside("content") } else { "content".into() });
+    let content = match Content::load(&dir) {
+        Ok(c) => Arc::new(c),
+        Err(e) => {
+            eprintln!("The content folder ({}) cannot be used:\n  {e}", dir.display());
+            return;
+        }
+    };
+    let mut art = assets::Art::load(&dir, content.clone());
+    let mut window = match Window::open("Livingworld", args.size.0, args.size.1, args.headless) {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("{e}");
+            return;
+        }
+    };
+    let mut ev = Events::new(args.size.0, args.size.1);
+    let mut canvas = gfx::Canvas::new(args.size.0, args.size.1);
+
+    // What was typed last time, and the address a tester's copy was given.
+    let saved = std::fs::read_to_string(beside("livingworld.cfg")).unwrap_or_default();
+    let mut saved = saved.lines();
+    let mut login = ui::Login {
+        name: args.name.clone().or_else(|| saved.next().map(str::to_string)).unwrap_or_default(),
+        class: args.class.or_else(|| saved.next().and_then(|v| v.parse().ok())).map(|c| c % CLASS_COUNT as u8).filter(|&c| lw_shared::class::playable(c)).unwrap_or(lw_shared::class::KNIGHT),
+        server: args
+            .server
+            .clone()
+            .or_else(|| std::fs::read_to_string(beside("server.txt")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
+            .unwrap_or_else(|| "127.0.0.1:7777".into()),
+        focus: 0,
+        error: String::new(),
+    };
+    if args.headless && login.name.is_empty() {
+        login.name = "Tester".into();
+    }
+
+    let start = Instant::now();
+    let mut session: Option<(Game, net::Link)> = None;
+    let mut joining: Option<(net::Link, f64)> = None;
+    let (mut acc, mut last) = (0.0f64, 0.0f64);
+    let (mut autofire, mut potion) = (false, false);
+    let mut hud = ui::Hud::default();
+    let settings_path = beside("settings.cfg");
+    let mut settings = ui::Settings::load(&settings_path);
+    let mut page = match args.menu.as_deref() {
+        Some("settings") => ui::Page::Settings,
+        Some("shop") => ui::Page::Shop,
+        Some(_) => ui::Page::Main,
+        None => ui::Page::Closed,
+    };
+    // The camera's turn, in turns: 0 is north up. Q and E turn it; Z sets it straight.
+    let mut turn = args.angle / 360.0;
+    let mut tiles_across = settings.zoom as f32;
+    let mut quit = false;
+    let (mut sweep_frame, mut worst_zoom_ms, mut worst_frame_ms) = (0u32, 0f64, 0f64);
+    let mut meter = ui::Meter { fps: 0.0, frame_ms: 0.0, worst_ms: 0.0, kbps: 0.0, sprites: 0, bullets: 0 };
+    let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy, mut bytes_before) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64, 0u64);
+    let (mut busiest, mut busiest_px) = (0usize, Vec::new());
+    let (mut keyed, mut last_act, mut seen) = (false, 0.0f64, [false; 3]);
+
+    loop {
+        window.poll(&mut ev);
+        let now = start.elapsed().as_secs_f64();
+        let dt = (now - last).min(0.25);
+        last = now;
+        if ev.quit {
+            break;
+        }
+
+        // The picture is drawn at the window's size, or at half of it on very large screens.
+        let shrink = if ev.size.0 > 2048 { 2 } else { 1 };
+        canvas.resize((ev.size.0 / shrink).max(640), (ev.size.1 / shrink).max(360));
+        let mouse = ev.mouse;
+        ev.mouse = (mouse.0 / shrink as i32, mouse.1 / shrink as i32);
+        let view_w = canvas.w as i32 - ui::SIDEBAR;
+        if ev.wheel != 0 && session.is_some() && page == ui::Page::Closed {
+            tiles_across = (tiles_across - ev.wheel as f32 * 2.0).clamp(16.0, 36.0);
+            settings.zoom = tiles_across as u32;
+        }
+        tiles_across = settings.zoom as f32;
+        let before = settings;
+        if args.zoom_sweep && session.is_some() {
+            tiles_across = 26.0 + 10.0 * (sweep_frame as f32 * 0.37).sin();
+            sweep_frame += 1;
+        }
+        let zoom_t = Instant::now();
+        art.rescale(((view_w as f32 / tiles_across) as i32).clamp(20, 110));
+        let zoom_ms = zoom_t.elapsed().as_secs_f64() * 1000.0;
+        // The first rescale reads and builds every sprite: that is loading, not zooming.
+        if sweep_frame > 1 {
+            worst_zoom_ms = worst_zoom_ms.max(zoom_ms);
+        }
+        let t0 = Instant::now();
+
+        // A join in progress: wait for the welcome or a refusal.
+        if let Some((link, since)) = joining.take() {
+            let mut keep = Some((link, since));
+            while let Some((link, _)) = &keep {
+                match link.rx.try_recv() {
+                    Ok(net::Msg::Data(b, _)) if b.first() == Some(&S_WELCOME) => {
+                        let (link, _) = keep.take().unwrap();
+                        match Game::new(&b, &login.name, content.clone()) {
+                            Ok(g) => {
+                                if args.headless {
+                                    println!("joined as {} the {}, realm of {}", login.name, class(g.class).name, g.realm_name);
+                                }
+                                let _ = std::fs::write(beside("livingworld.cfg"), format!("{}\n{}\n", login.name, login.class));
+                                session = Some((g, link));
+                                acc = 0.0;
+                            }
+                            Err(e) => login.error = e,
+                        }
+                    }
+                    Ok(net::Msg::Data(b, _)) if b.first() == Some(&S_REFUSED) => {
+                        login.error = match b.get(1) {
+                            Some(&REFUSED_FULL) => "The world is full.",
+                            Some(&REFUSED_ONLINE) => "That character is already in the world.",
+                            Some(&REFUSED_BUSY) => "The server is too busy to take logins right now.",
+                            _ => "The server refused: this client and the server are different versions.",
+                        }
+                        .into();
+                        keep = None;
+                    }
+                    Ok(net::Msg::Data(..)) => {}
+                    Ok(net::Msg::Closed) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        login.error = "The server closed the connection.".into();
+                        keep = None;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {
+                        if now - since > 5.0 {
+                            login.error = "The server did not answer.".into();
+                            keep = None;
+                        }
+                        break;
+                    }
+                }
+            }
+            joining = keep;
+        }
+
+        let mut lost = false;
+        if let Some((g, link)) = &mut session {
+            loop {
+                match link.rx.try_recv() {
+                    Ok(net::Msg::Data(b, at)) => g.on_message(&b, at.duration_since(start).as_secs_f64()),
+                    Ok(net::Msg::Closed) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        lost = true;
+                        break;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                }
+            }
+
+            // Keys that are not held controls.
+            if ev.hit(b'T') {
+                autofire = !autofire;
+            }
+            if ev.hit(KEY_F3) {
+                settings.perf = !settings.perf;
+            }
+            hud.detail = settings.perf;
+            if ev.hit(KEY_ESC) {
+                page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
+            }
+            let menu_open = page != ui::Page::Closed;
+            potion |= ev.hit(b'F') && !menu_open;
+            if ev.hit(b'R') && !g.in_lobby() && !menu_open {
+                // In the Wilderness the server refuses until the combat timer runs out; say so.
+                if g.teleport_wait() > 0 {
+                    hud.denied_at = now;
+                } else {
+                    g.action(link, ACT_RECALL, 0, 0);
+                }
+            }
+            let at_portal = g.portal_here().is_some();
+            if ev.hit(KEY_SPACE) && at_portal {
+                g.action(link, ACT_ENTER, 0, 0);
+            }
+            turn += (ev.down(b'E') as i32 - ev.down(b'Q') as i32) as f32 * dt as f32 * 0.33 * settings.turn_speed as f32 / 100.0;
+            if ev.hit(b'Z') {
+                turn = 0.0;
+            }
+            let camera = (turn.rem_euclid(1.0) * 65536.0) as u32 as u16;
+            let tile = art.tile_px as f32;
+            let centre = (view_w as f32 * 0.5, canvas.h as f32 * 0.5);
+
+            // Fixed 30 Hz simulation, however fast frames are drawn. After a stall (the
+            // window being dragged, say) the backlog is dropped, not sent as a burst.
+            acc += dt;
+            if acc > 5.0 * TICK_SECS {
+                acc = TICK_SECS;
+            }
+            while acc >= TICK_SECS {
+                acc -= TICK_SECS;
+                let c = if args.idle || (menu_open && !args.headless) {
+                    Controls::default()
+                } else if args.headless {
+                    let (c, act) = autopilot(g, now, args.dungeon, keyed);
+                    if let (Some((kind, a)), true) = (act, now - last_act > 0.5) {
+                        last_act = now;
+                        keyed |= kind == ACT_USE;
+                        g.action(link, kind, a, 0);
+                    }
+                    c
+                } else {
+                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy, potion, at_portal)
+                };
+                potion = false;
+                if !g.tick(c, link) {
+                    lost = true;
+                }
+            }
+            let alpha = acc / TICK_SECS;
+            g.frame(now, alpha, dt as f32);
+
+            let me = g.me_at(alpha);
+            let view = render::View::new(me.0, me.1, tile, view_w as f32, canvas.h as f32, camera);
+            render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring);
+            meter.sprites = g.ents.len() + 1;
+            meter.bullets = g.vols.iter().map(|v| v.live.count_ones() as usize).sum();
+            for act in ui::hud(&mut canvas, &art, g, &ev, &meter, &mut hud, &view, now, autofire) {
+                match act {
+                    ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
+                    ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
+                }
+            }
+            let mut left = false;
+            match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {
+                Some(ui::MenuAct::SwitchCharacter) => left = true,
+                Some(ui::MenuAct::Logout) => {
+                    left = true;
+                    login.name.clear();
+                    login.focus = 0;
+                    let _ = std::fs::write(beside("livingworld.cfg"), format!("\n{}\n", login.class));
+                }
+                Some(ui::MenuAct::Quit) => quit = true,
+                None => {}
+            }
+            if left {
+                lost = true;
+                login.error.clear();
+                page = ui::Page::Closed;
+            } else if lost {
+                login.error = "The connection to the server was lost.".into();
+            }
+            window_bytes = link.bytes_in.load(std::sync::atomic::Ordering::Relaxed);
+            seen = [seen[0] || g.in_lobby(), seen[1] || !g.in_lobby() && !g.in_dungeon(), seen[2] || g.in_dungeon()];
+            if args.busiest {
+                // Monsters near the middle of the view, bosses most of all, and bullets in the air.
+                let past = g.past_tick(now);
+                let near = g.ents.iter().filter(|(id, e)| **id & MONSTER_BIT != 0 && (e.at(past).0 - me.0).hypot(e.at(past).1 - me.1) < 8.0);
+                let score = near.map(|(_, e)| if g.content.monster((e.bits >> 5 & 31) as u8).boss { 400 } else { 20 }).sum::<usize>() + meter.bullets + args.dungeon as usize * g.in_dungeon() as usize * 1000;
+                if score > busiest {
+                    busiest = score;
+                    busiest_px = canvas.px.clone();
+                }
+            }
+        } else {
+            let go = ui::login(&mut canvas, &art, &ev, &mut login, now);
+            if joining.is_some() {
+                let msg = "Connecting...";
+                canvas.text(&art.body, (canvas.w as i32 - art.body.width(msg)) / 2, canvas.h as i32 - 56, msg, ui::RESIN);
+            } else if go || (args.headless && args.frames > 0) {
+                login.error.clear();
+                match net::connect(&login.server) {
+                    Ok(mut link) => {
+                        let mut join = Vec::new();
+                        encode_join(&mut join, &login.name, login.class);
+                        link.send(&join);
+                        joining = Some((link, now));
+                    }
+                    Err(e) => login.error = e,
+                }
+            }
+            if args.headless && !login.error.is_empty() {
+                eprintln!("{}", login.error);
+                std::process::exit(1);
+            }
+        }
+        if lost {
+            session = None;
+            page = ui::Page::Closed;
+        }
+        if settings != before {
+            settings.save(&settings_path);
+        }
+        ev.mouse = mouse;
+        if quit {
+            break;
+        }
+
+        // Frame time is measured before the frame is handed to the system.
+        let spent = t0.elapsed().as_secs_f64();
+        busy += spent;
+        meter.worst_ms = meter.worst_ms.max(spent as f32 * 1000.0);
+        if sweep_frame > 1 {
+            worst_frame_ms = worst_frame_ms.max(spent * 1000.0 + zoom_ms);
+        }
+        window.present(&canvas);
+        frames += 1;
+        window_frames += 1;
+        if now - window_start >= 0.5 {
+            let before = std::mem::replace(&mut bytes_before, window_bytes);
+            meter.fps = window_frames as f32 / (now - window_start) as f32;
+            meter.frame_ms = (busy / window_frames as f64 * 1000.0) as f32;
+            meter.kbps = (window_bytes.saturating_sub(before)) as f32 / 1024.0 / (now - window_start) as f32;
+            (window_frames, window_start, busy) = (0, now, 0.0);
+            if frames % 4 == 0 {
+                meter.worst_ms = 0.0;
+            }
+        }
+
+        if args.headless && frames >= args.frames {
+            if let Some((g, _)) = &session {
+                println!("played {} ticks as a level {} {}: hp {}/{}, mp {}/{}", g.ticks, g.me.level, class(g.class).name, g.me.hp, g.me.max_hp, g.me.mp, g.me.max_mp);
+                println!("visited: lobby {}, realm {}, dungeon {}", seen[0], seen[1], seen[2]);
+                let names = |ids: &[u8]| ids.iter().filter_map(|&i| item::item(i)).map(|i| i.name()).collect::<Vec<_>>().join(", ");
+                println!("wearing: {}.  carrying: {}.  loot bags: {}", names(&g.equip), names(&g.pack), g.bags.len());
+                println!("prediction: {} inputs sent, {} corrections, worst {:.3} tiles", g.stats.inputs, g.stats.corrections, g.stats.worst_error);
+                println!("network: {} snapshots, {:.1} records each, worst gap {:.0} ms, {:.1} KB/s", g.stats.snapshots, g.stats.records as f64 / g.stats.snapshots.max(1) as f64, g.stats.worst_gap_ms, meter.kbps);
+                if args.zoom_sweep {
+                    println!("zoom sweep: {sweep_frame} zoom changes, slowest rescale {worst_zoom_ms:.2} ms, slowest frame drawn {worst_frame_ms:.2} ms");
+                }
+                println!("drawing: {:.2} ms a frame at {} x {}, {} sprites and {} bullets in the last one", meter.frame_ms, canvas.w, canvas.h, meter.sprites, meter.bullets);
+            }
+            if let Some(path) = &args.shot {
+                let px = if args.busiest && busiest_px.len() == canvas.px.len() { &busiest_px } else { &canvas.px };
+                let _ = std::fs::write(path, png::encode_rgb(canvas.w, canvas.h, px));
+                println!("wrote {path}");
+            }
+            break;
+        }
+
+        // Up to 144 frames a second; the rest of each frame's time is given back.
+        let target = if args.headless { 1.0 / 60.0 } else { 1.0 / 144.0 };
+        let used = start.elapsed().as_secs_f64() - now;
+        if used < target {
+            std::thread::sleep(Duration::from_secs_f64(target - used));
+        }
+    }
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Livingworld server</title>
+<link rel="icon" href="data:,">
+<style>
+  body { background: #04080d; color: #b6cad8; font: 15px/1.6 system-ui, sans-serif; margin: 48px auto; max-width: 640px; padding: 0 20px; }
+  h1 { color: #5fd4ff; font-size: 22px; letter-spacing: 2px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+  td { border-bottom: 1px solid #1c2d3d; padding: 6px 4px; }
+  td:last-child { color: #e8f4fc; text-align: right; font-variant-numeric: tabular-nums; }
+  p { color: #7f97aa; }
+</style>
+<h1>LIVINGWORLD SERVER</h1>
+<p>This server is running. The game is played with the native client: run <b>play.bat</b>, or
+<b>dist\LivingWorld.exe</b> after <b>build.bat</b>. This page only shows the server's numbers.</p>
+<table id="t"></table>
+<script>
+  const rows = (s) => [
+    ['Seats', s.seats], ['Players online', s.visitors], ['Residents awake', s.residentsAwake], ['Residents resting', s.resting],
+    ['Monsters', s.world.monsters], ['Bullets in the air', s.world.bullets],
+    ['Tick, mean', s.tickMs.mean.toFixed(2) + ' ms'], ['Tick, 99th percentile', s.tickMs.p99.toFixed(2) + ' ms of ' + s.budgetMs.toFixed(1)],
+    ['Late ticks', s.lateTicks], ['Sent', s.net.outKBps.toFixed(1) + ' KB/s'], ['Connections', s.net.conns],
+  ];
+  async function tick() {
+    try {
+      const s = await (await fetch('/status')).json();
+      document.getElementById('t').innerHTML = rows(s).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+    } catch (e) {}
+  }
+  tick(); setInterval(tick, 1000);
+</script>

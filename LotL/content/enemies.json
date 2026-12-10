@@ -1,0 +1,494 @@
+[
+  {
+    "id": "grey-wolf",
+    "name": "Grey Wolf",
+    "skin": "grey-wolf",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          { "shot": "slime-blob", "count": 3, "spread": 14, "every_ticks": 44, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hyena",
+    "name": "Hyena",
+    "skin": "hyena",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          { "shot": "sand-spit", "count": 2, "spread": 10, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "goblin-scout",
+    "name": "Goblin Scout",
+    "skin": "goblin-scout",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.5,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 100,
+        "attacks": [
+          { "shot": "dagger", "count": 3, "spread": 9, "every_ticks": 38, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "goblin-lancer",
+    "name": "Goblin Lancer",
+    "skin": "goblin-lancer",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.5,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          { "shot": "frost-shard", "count": 1, "spread": 0, "every_ticks": 17, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 70 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "orc-warrior",
+    "name": "Orc Warrior",
+    "skin": "orc-warrior",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 100,
+        "attacks": [
+          { "shot": "boulder", "count": 1, "spread": 0, "every_ticks": 46, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 180 },
+          { "shot": "slime-blob", "count": 8, "spread": 0, "every_ticks": 138, "delay_ticks": 20, "aim": "spin", "angle": 22, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "orc-berserker",
+    "name": "Orc Berserker",
+    "skin": "orc-berserker",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 100,
+        "attacks": [
+          { "shot": "boulder", "count": 3, "spread": 22, "every_ticks": 62, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "renegade-soldier",
+    "name": "Renegade Soldier",
+    "skin": "renegade-soldier",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.5,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          { "shot": "wisp", "count": 4, "spread": 16, "every_ticks": 42, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "wisp", "count": 10, "spread": 0, "every_ticks": 126, "delay_ticks": 60, "aim": "spin", "angle": 18, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "renegade-caster",
+    "name": "Renegade Caster",
+    "skin": "renegade-caster",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.5,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          { "shot": "whirl-blade", "count": 2, "spread": 26, "every_ticks": 54, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130 },
+          { "shot": "wisp", "count": 2, "spread": 30, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "demon-spawn",
+    "name": "Demon Spawn",
+    "skin": "demon-spawn",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          { "shot": "fireball", "count": 7, "spread": 10, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "ember-star", "count": 14, "spread": 0, "every_ticks": 120, "delay_ticks": 50, "aim": "spin", "angle": 13, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hellbeast",
+    "name": "Hellbeast",
+    "skin": "hellbeast",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.7,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 7,
+        "speed": 100,
+        "attacks": [
+          { "shot": "frost-shard", "count": 5, "spread": 8, "every_ticks": 24, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 },
+          { "shot": "arc-orb", "count": 2, "spread": 0, "every_ticks": 9, "delay_ticks": 0, "aim": "spin", "angle": 23, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "old-grizzly",
+    "name": "Old Grizzly",
+    "skin": "old-grizzly",
+    "boss": true,
+    "hp": 1400,
+    "reward": 1500,
+    "radius": 1.4,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 60,
+        "attacks": [
+          { "shot": "slime-blob", "count": 5, "spread": 12, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "slime-blob", "count": 12, "spread": 0, "every_ticks": 90, "delay_ticks": 30, "aim": "spin", "angle": 15, "damage": 100 }
+        ]
+      },
+      {
+        "below": 60,
+        "move": "circle",
+        "distance": 7,
+        "speed": 110,
+        "attacks": [
+          { "shot": "sand-spit", "count": 3, "spread": 0, "every_ticks": 6, "delay_ticks": 0, "aim": "spin", "angle": 17, "damage": 90 },
+          { "shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 220 }
+        ]
+      },
+      {
+        "below": 25,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          { "shot": "slime-blob", "count": 4, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 100 },
+          { "shot": "arc-orb", "count": 4, "spread": 0, "every_ticks": 11, "delay_ticks": 0, "aim": "spin", "angle": -29, "damage": 110 },
+          { "shot": "great-orb", "count": 6, "spread": 0, "every_ticks": 100, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 200 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "orc-warlord",
+    "name": "Orc Warlord",
+    "skin": "orc-warlord",
+    "boss": true,
+    "hp": 1400,
+    "reward": 1500,
+    "radius": 1.3,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 90,
+        "attacks": [
+          { "shot": "boulder", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 170 },
+          { "shot": "dagger", "count": 5, "spread": 7, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      },
+      {
+        "below": 55,
+        "move": "chase",
+        "distance": 3,
+        "speed": 150,
+        "attacks": [
+          { "shot": "whirl-blade", "count": 4, "spread": 20, "every_ticks": 44, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140 },
+          { "shot": "boulder", "count": 10, "spread": 0, "every_ticks": 96, "delay_ticks": 48, "aim": "spin", "angle": 18, "damage": 160 }
+        ]
+      },
+      {
+        "below": 20,
+        "move": "circle",
+        "distance": 5,
+        "speed": 180,
+        "attacks": [
+          { "shot": "dagger", "count": 2, "spread": 0, "every_ticks": 4, "delay_ticks": 0, "aim": "spin", "angle": 31, "damage": 90 },
+          { "shot": "boulder", "count": 14, "spread": 0, "every_ticks": 80, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 170 },
+          { "shot": "whirl-blade", "count": 6, "spread": 16, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "renegade-commander",
+    "name": "Renegade Commander",
+    "skin": "renegade-commander",
+    "boss": true,
+    "hp": 1400,
+    "reward": 1500,
+    "radius": 1.2,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 8,
+        "speed": 100,
+        "attacks": [
+          { "shot": "wisp", "count": 6, "spread": 12, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "arc-orb", "count": 2, "spread": 0, "every_ticks": 10, "delay_ticks": 0, "aim": "spin", "angle": 19, "damage": 90 }
+        ]
+      },
+      {
+        "below": 65,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          { "shot": "wisp", "count": 16, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 100 },
+          { "shot": "wisp", "count": 16, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -11, "damage": 100 },
+          { "shot": "great-orb", "count": 3, "spread": 30, "every_ticks": 90, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200 }
+        ]
+      },
+      {
+        "below": 30,
+        "move": "circle",
+        "distance": 6,
+        "speed": 160,
+        "attacks": [
+          { "shot": "ember-star", "count": 5, "spread": 0, "every_ticks": 7, "delay_ticks": 0, "aim": "spin", "angle": 21, "damage": 100 },
+          { "shot": "whirl-blade", "count": 3, "spread": 24, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "arc-orb", "count": 12, "spread": 0, "every_ticks": 75, "delay_ticks": 20, "aim": "spin", "angle": 15, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "demon-lord",
+    "name": "Demon Lord",
+    "skin": "demon-lord",
+    "boss": true,
+    "hp": 1400,
+    "reward": 1500,
+    "radius": 1.4,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 7,
+        "speed": 80,
+        "attacks": [
+          { "shot": "fireball", "count": 9, "spread": 9, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "ember-star", "count": 16, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 11, "damage": 90 }
+        ]
+      },
+      {
+        "below": 60,
+        "move": "circle",
+        "distance": 9,
+        "speed": 140,
+        "attacks": [
+          { "shot": "fireball", "count": 3, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 14, "damage": 90 },
+          { "shot": "great-orb", "count": 2, "spread": 24, "every_ticks": 64, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 220 }
+        ]
+      },
+      {
+        "below": 25,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          { "shot": "fireball", "count": 6, "spread": 0, "every_ticks": 6, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 90 },
+          { "shot": "ember-star", "count": 6, "spread": 0, "every_ticks": 13, "delay_ticks": 0, "aim": "spin", "angle": -17, "damage": 100 },
+          { "shot": "great-orb", "count": 8, "spread": 0, "every_ticks": 120, "delay_ticks": 0, "aim": "spin", "angle": 22, "damage": 220 },
+          { "shot": "frost-shard", "count": 3, "spread": 6, "every_ticks": 20, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "imp",
+    "name": "Imp",
+    "skin": "imp",
+    "hp": 140,
+    "reward": 140,
+    "radius": 0.5,
+    "aggro": 10,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 55,
+        "attacks": [
+          { "shot": "claw", "count": 1, "spread": 0, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "arcane-elemental",
+    "name": "Arcane Elemental",
+    "skin": "arcane-elemental",
+    "hp": 70,
+    "reward": 70,
+    "radius": 0.5,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 170,
+        "attacks": [
+          { "shot": "claw", "count": 1, "spread": 0, "every_ticks": 22, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80 }
+        ]
+      },
+      {
+        "below": 40,
+        "move": "circle",
+        "distance": 2,
+        "speed": 200,
+        "attacks": [
+          { "shot": "claw", "count": 2, "spread": 30, "every_ticks": 18, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bandit-shooter",
+    "name": "Bandit Shooter",
+    "skin": "bandit-shooter",
+    "hp": 90,
+    "reward": 90,
+    "radius": 0.5,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          { "shot": "bile", "count": 3, "spread": 16, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "spore-cloud", "count": 1, "spread": 0, "every_ticks": 150, "delay_ticks": 75, "aim": "target", "angle": 0, "damage": 60 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-bruiser",
+    "name": "The Bruiser",
+    "skin": "the-bruiser",
+    "boss": true,
+    "hp": 1600,
+    "reward": 1800,
+    "radius": 1,
+    "aggro": 13,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 70,
+        "attacks": [
+          { "shot": "claw", "count": 3, "spread": 28, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160 },
+          { "shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 75, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 180 }
+        ]
+      },
+      {
+        "below": 60,
+        "move": "chase",
+        "distance": 3,
+        "speed": 120,
+        "attacks": [
+          { "shot": "meat-hook", "count": 3, "spread": 24, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 170 },
+          { "shot": "bone-shard", "count": 14, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 13, "damage": 90 }
+        ]
+      },
+      {
+        "below": 25,
+        "move": "circle",
+        "distance": 4,
+        "speed": 170,
+        "attacks": [
+          { "shot": "bone-shard", "count": 3, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 23, "damage": 80 },
+          { "shot": "meat-hook", "count": 5, "spread": 18, "every_ticks": 48, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 170 },
+          { "shot": "bile", "count": 10, "spread": 0, "every_ticks": 120, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 110 }
+        ]
+      }
+    ]
+  }
+]

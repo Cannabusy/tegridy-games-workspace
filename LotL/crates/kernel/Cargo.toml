@@ -1,0 +1,8 @@
+[package]
+name = "lw-kernel"
+description = "Deterministic world simulation kernel: no sockets, no files, no clocks."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lw-shared = { path = "../shared" }

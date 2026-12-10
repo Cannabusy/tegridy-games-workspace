@@ -1,0 +1,408 @@
+//! Skins from the content pack, as sprites ready to draw.
+//!
+//! A skin is a rig (a sheet layout and its clips) and layers (folders of sheets, each with a
+//! tint). The atlas reads a layer's sheet the first time something draws it, cuts it into
+//! frames, tints and resizes them for the screen, and keeps the result. Layers are kept
+//! apart and drawn stacked, so a thousand differently dressed characters share the same few
+//! layers, and changing what one wears costs nothing.
+//!
+//! Three caches, each feeding the next:
+//! - `sheets`: a file, decoded and cut into frames. Survives zooming and content edits.
+//! - `built`:  those frames tinted and resized for one tile size. Cleared on zoom.
+//! - `table`:  for each skin, layer and clip, which built set to draw. Rebuilt when the
+//!   content changes. This is the only one the drawing path touches, and it is a plain index.
+
+use crate::gfx::{scale_nearest, scale_rgba, Canvas, Look, Sprite};
+use crate::png;
+use lw_shared::content::{Content, Rig, ATTACK, ATTACK_RUN, BACK, CAST, IDLE, LEFT, LEGS, RIGHT, RUN, TORSO};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// One frame, cut down to the pixels that are not empty.
+struct Source {
+    w: usize,
+    h: usize,
+    /// Where the cut-down frame's corner sits relative to the anchor.
+    ox: i32,
+    oy: i32,
+    rgba: Vec<u8>,
+}
+
+type Frames = Arc<Vec<Sprite>>;
+
+/// Where in a clip to draw from.
+#[derive(Clone, Copy)]
+pub enum At {
+    /// Seconds: the clip plays at its own speed, looping or holding its last frame.
+    Time(f64),
+    /// A share of the way through, 0 to 1: for an action with a length of its own.
+    Part(f32),
+    /// Seconds, played backwards: legs backpedalling under a torso that aims ahead.
+    Reverse(f64),
+}
+
+/// What a body is doing: which role's clip, facing which way on screen, and where in it.
+pub struct Pose {
+    pub role: usize,
+    pub turn: u16,
+    pub at: At,
+    /// Upper/lower split: the role above is the legs (`LEGS`), and this is the torso's
+    /// facing and where in the attack it is. Drawn over the legs, riding their bob.
+    pub torso: Option<(u16, At)>,
+}
+
+/// Outline colours: player characters, everything else.
+pub const PLAYER_EDGE: u32 = 0x05080C;
+pub const MONSTER_EDGE: u32 = 0x2A0505;
+
+pub struct Atlas {
+    root: PathBuf,
+    content: Arc<Content>,
+    tile_px: i32,
+    /// A sheet, cut: or why it could not be (`None` if the file is simply not there).
+    sheets: Mutex<HashMap<String, Result<Arc<Vec<Source>>, Option<String>>>>,
+    built: Mutex<HashMap<(String, u32, u16, u32, bool), Option<Frames>>>,
+    table: Vec<Vec<Vec<[OnceLock<Option<Frames>>; LEVELS.len()]>>>,
+}
+
+/// The tile sizes sprites are built at. Drawing at any other zoom resizes the nearest larger
+/// one as it is drawn, so zooming costs nothing: nothing is rebuilt.
+const LEVELS: [i32; 2] = [24, 44];
+
+fn level_for(tile_px: i32) -> usize {
+    LEVELS.iter().position(|&l| l as f32 >= tile_px as f32 * 0.85).unwrap_or(LEVELS.len() - 1)
+}
+
+fn cut(img: &png::Image, rig: &Rig, frames: usize) -> Result<Vec<Source>, String> {
+    let (cw, ch, dirs) = (rig.cell.0 as usize, rig.cell.1 as usize, rig.dirs as usize);
+    if img.w != cw * frames || img.h != ch * dirs {
+        return Err(format!("is {} x {}, but {} frames of {} x {} in {} facings need {} x {}", img.w, img.h, frames, cw, ch, dirs, cw * frames, ch * dirs));
+    }
+    let mut out = Vec::with_capacity(frames * dirs);
+    for dir in 0..dirs {
+        for frame in 0..frames {
+            let (cx, cy) = (frame * cw, dir * ch);
+            let alpha = |x: usize, y: usize| img.rgba[((cy + y) * img.w + cx + x) * 4 + 3];
+            let (mut x0, mut y0, mut x1, mut y1) = (cw, ch, 0, 0);
+            for y in 0..ch {
+                for x in 0..cw {
+                    if alpha(x, y) != 0 {
+                        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+                    }
+                }
+            }
+            if x0 >= x1 {
+                (x0, y0, x1, y1) = (0, 0, 1, 1);
+            }
+            let (w, h) = (x1 - x0, y1 - y0);
+            let mut rgba = Vec::with_capacity(w * h * 4);
+            for y in y0..y1 {
+                let at = ((cy + y) * img.w + cx + x0) * 4;
+                rgba.extend_from_slice(&img.rgba[at..at + w * 4]);
+            }
+            out.push(Source { w, h, ox: x0 as i32 - rig.anchor.0 as i32, oy: y0 as i32 - rig.anchor.1 as i32, rgba });
+        }
+    }
+    Ok(out)
+}
+
+impl Atlas {
+    /// `root` is the folder the skins' layer folders are in: `content/sprites`.
+    pub fn new(root: PathBuf, content: Arc<Content>, tile_px: i32) -> Atlas {
+        let mut atlas = Atlas { root, content: content.clone(), tile_px, sheets: Mutex::default(), built: Mutex::default(), table: Vec::new() };
+        atlas.set_content(content);
+        atlas
+    }
+
+    pub fn tile_px(&self) -> i32 {
+        self.tile_px
+    }
+
+    /// Sheets that are there but could not be used, and why: unreadable, or not the size the
+    /// rig's cell, facings and frame count call for.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out: Vec<String> = self.sheets.lock().unwrap().iter().filter_map(|(key, v)| v.as_ref().err().and_then(|e| e.as_ref()).map(|e| format!("{}: {e}", key.split('#').next().unwrap_or(key)))).collect();
+        out.sort();
+        out
+    }
+
+    /// Follow a changed content pack. What was read from disk is kept; what failed is
+    /// tried again, since the change may be what fixes it.
+    pub fn set_content(&mut self, content: Arc<Content>) {
+        self.sheets.lock().unwrap().retain(|_, v| v.is_ok());
+        self.built.lock().unwrap().retain(|_, v| v.is_some());
+        self.table = content
+            .skins
+            .iter()
+            .map(|k| {
+                let clips = content.rigs.get(k.rig as usize).map_or(0, |r| r.clips.len());
+                k.layers.iter().map(|_| (0..clips).map(|_| std::array::from_fn(|_| OnceLock::new())).collect()).collect()
+            })
+            .collect();
+        self.content = content;
+    }
+
+    /// Draw at a new tile size. Nothing is rebuilt: sprites built for the nearest level are
+    /// resized as they are drawn, and a level not drawn before is built on first use.
+    pub fn rescale(&mut self, tile_px: i32) {
+        self.tile_px = tile_px;
+    }
+
+    /// Read every sheet again: art changed on disk.
+    pub fn reload(&mut self) {
+        self.sheets.lock().unwrap().clear();
+        self.built.lock().unwrap().clear();
+        self.set_content(self.content.clone());
+    }
+
+    fn sheet(&self, rig: &Rig, folder: &str, file: &str, frames: usize) -> Option<Arc<Vec<Source>>> {
+        // How a sheet is cut depends on the rig, so the rig's layout is part of what it is.
+        let key = format!("{folder}/{file}#{}x{}x{}x{}@{},{}", rig.cell.0, rig.cell.1, frames, rig.dirs, rig.anchor.0, rig.anchor.1);
+        if let Some(hit) = self.sheets.lock().unwrap().get(&key) {
+            return hit.as_ref().ok().cloned();
+        }
+        // Read outside the lock, so sheets load side by side when the atlas is warmed.
+        let path = self.root.join(folder).join(file);
+        let sheet = match std::fs::read(&path) {
+            // A layer need not have every clip: a muzzle flash has no idle. A file that is
+            // simply not there is not a problem; one that is there and wrong is.
+            Err(_) => Err(None),
+            Ok(bytes) => png::decode(&bytes).map_err(str::to_string).and_then(|img| cut(&img, rig, frames)).map(Arc::new).map_err(Some),
+        };
+        self.sheets.lock().unwrap().entry(key).or_insert(sheet).as_ref().ok().cloned()
+    }
+
+    fn build(&self, skin: usize, layer: usize, clip: usize, level: usize) -> Option<Frames> {
+        let k = self.content.skins.get(skin)?;
+        let rig = self.content.rigs.get(k.rig as usize)?;
+        let (l, c) = (k.layers.get(layer)?, rig.clips.get(clip)?);
+        let scale = LEVELS[level] as f32 / rig.tile_px.max(1) as f32 * k.scale_pct as f32 / 100.0;
+        // Every character is outlined so it reads against any ground; only the bottom layer
+        // gets it, so stacked layers do not outline each other.
+        let edge = if layer > 0 { None } else if self.content.class_skins.contains(&(skin as u16)) { Some(PLAYER_EDGE) } else { Some(MONSTER_EDGE) };
+        let key = (format!("{}/{}#{}x{}x{}x{}@{},{}~{:?}", l.folder, c.file, rig.cell.0, rig.cell.1, c.frames, rig.dirs, rig.anchor.0, rig.anchor.1, edge), l.tint, l.gain_pct, (scale * 1000.0) as u32, rig.smooth);
+        if let Some(hit) = self.built.lock().unwrap().get(&key) {
+            return hit.clone();
+        }
+        let frames = self.sheet(rig, &l.folder, &c.file, c.frames as usize).map(|sources| {
+            let mul = [(l.tint >> 16 & 255) * l.gain_pct as u32, (l.tint >> 8 & 255) * l.gain_pct as u32, (l.tint & 255) * l.gain_pct as u32];
+            let plain = l.tint & 0xFFFFFF == 0xFFFFFF && l.gain_pct == 100;
+            Arc::new(
+                sources
+                    .iter()
+                    .map(|f| {
+                        let mut rgba = f.rgba.clone();
+                        if !plain {
+                            for p in rgba.chunks_exact_mut(4) {
+                                for ch in 0..3 {
+                                    p[ch] = (p[ch] as u32 * mul[ch] / 25500).min(255) as u8;
+                                }
+                            }
+                        }
+                        let (rgba, w, h) = if rig.smooth { scale_rgba(&rgba, f.w, f.h, scale) } else { scale_nearest(&rgba, f.w, f.h, scale) };
+                        let (ax, ay) = (-(f.ox as f32 * scale).round() as i32, -(f.oy as f32 * scale).round() as i32);
+                        match edge {
+                            Some(color) => Sprite::outlined(&rgba, w, h, ax, ay, color),
+                            None => Sprite::from_rgba(&rgba, w, h, ax, ay),
+                        }
+                    })
+                    .collect::<Vec<Sprite>>(),
+            )
+        });
+        self.built.lock().unwrap().entry(key).or_insert(frames).clone()
+    }
+
+    fn frames(&self, skin: usize, layer: usize, clip: usize, level: usize) -> Option<&Vec<Sprite>> {
+        self.table.get(skin)?.get(layer)?.get(clip)?[level].get_or_init(|| self.build(skin, layer, clip, level)).as_deref()
+    }
+
+    /// Build everything these skins can show, at every size the atlas keeps, on every core:
+    /// so that nothing is read or resized in the middle of play, zooming included. Each sheet
+    /// is read, built at every size and let go, one at a time.
+    pub fn warm(&self, skins: &[usize]) {
+        let jobs: Vec<(usize, usize, usize)> = skins
+            .iter()
+            .flat_map(|&s| self.table.get(s).into_iter().flat_map(move |layers| layers.iter().enumerate().flat_map(move |(l, clips)| (0..clips.len()).map(move |c| (s, l, c)))))
+            .collect();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get()).min(8) {
+                scope.spawn(|| loop {
+                    let Some(&(s, l, c)) = jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) else { break };
+                    for v in 0..LEVELS.len() {
+                        self.frames(s, l, c, v);
+                    }
+                    // Every size is built from this sheet: let the decoded sheet go, or the
+                    // whole pack sits in memory at full size.
+                    self.drop_sheet(s, l, c);
+                });
+            }
+        });
+    }
+
+    fn drop_sheet(&self, skin: usize, layer: usize, clip: usize) {
+        let Some(k) = self.content.skins.get(skin) else { return };
+        let Some(rig) = self.content.rigs.get(k.rig as usize) else { return };
+        let (Some(l), Some(c)) = (k.layers.get(layer), rig.clips.get(clip)) else { return };
+        let key = format!("{}/{}#{}x{}x{}x{}@{},{}", l.folder, c.file, rig.cell.0, rig.cell.1, c.frames, rig.dirs, rig.anchor.0, rig.anchor.1);
+        let mut sheets = self.sheets.lock().unwrap();
+        if matches!(sheets.get(&key), Some(Ok(_))) {
+            sheets.remove(&key);
+        }
+    }
+
+    /// Memory held by built sprites, in bytes, by skin folder and clip file.
+    pub fn report(&self) -> Vec<(String, usize)> {
+        let built = self.built.lock().unwrap();
+        let mut by: std::collections::BTreeMap<String, usize> = Default::default();
+        for (k, v) in built.iter() {
+            if let Some(f) = v {
+                *by.entry(k.0.split('#').next().unwrap_or("").to_string()).or_default() += f.iter().map(|s| s.bytes()).sum::<usize>();
+            }
+        }
+        by.into_iter().collect()
+    }
+
+    /// Let go of the decoded sheets once everything is built from them: they are the bulk of
+    /// the memory, and only a content change (which reads them again) needs them.
+    pub fn forget_sheets(&self) {
+        self.sheets.lock().unwrap().retain(|_, v| v.is_err());
+    }
+
+    /// The frame of a clip to show.
+    fn frame(frames: usize, fps: u16, looping: bool, at: At) -> usize {
+        match at {
+            At::Time(t) if looping => (t.max(0.0) * fps as f64) as usize % frames.max(1),
+            At::Time(t) => ((t.max(0.0) * fps as f64) as usize).min(frames.saturating_sub(1)),
+            At::Part(p) => ((p.clamp(0.0, 1.0) * frames as f32) as usize).min(frames.saturating_sub(1)),
+            At::Reverse(t) => frames.max(1) - 1 - (t.max(0.0) * fps as f64) as usize % frames.max(1),
+        }
+    }
+
+    /// Draw a skin doing `role`, facing `turn` (a binary angle on screen: 0 right, clockwise),
+    /// with its anchor at (x, y). Returns how far above the anchor the drawing reaches, for
+    /// placing a name or a health bar; 0 if the skin has nothing for the role.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw(&self, c: &mut Canvas, skin: usize, role: usize, turn: u16, at: At, x: i32, y: i32, look: &Look) -> i32 {
+        let Some(k) = self.content.skins.get(skin) else { return 0 };
+        let Some(rig) = self.content.rigs.get(k.rig as usize) else { return 0 };
+        match k.clip(rig, role) {
+            Some(clip) => self.draw_clip(c, skin, clip, turn, at, x, y, look),
+            None => 0,
+        }
+    }
+
+    /// Draw one clip of a skin by its place in the rig's list. The editor previews with this.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_clip(&self, c: &mut Canvas, skin: usize, clip: usize, turn: u16, at: At, x: i32, y: i32, look: &Look) -> i32 {
+        let Some(k) = self.content.skins.get(skin) else { return 0 };
+        let Some(rig) = self.content.rigs.get(k.rig as usize) else { return 0 };
+        let Some(def) = rig.clips.get(clip) else { return 0 };
+        let at = rig.row(turn) * def.frames as usize + Atlas::frame(def.frames as usize, def.fps, def.looping, at);
+        let level = level_for(self.tile_px);
+        let zoom = self.tile_px as f32 / LEVELS[level] as f32;
+        let mut top = 0;
+        for layer in 0..k.layers.len() {
+            if let Some(sprite) = self.frames(skin, layer, clip, level).and_then(|f| f.get(at)) {
+                c.blit_scaled(sprite, x, y, zoom, look);
+                top = top.max((sprite.ay as f32 * zoom) as i32);
+            }
+        }
+        top
+    }
+
+    /// Draw a pose: one clip, or for an upper/lower split the legs and then the torso, the
+    /// torso moved by the rig's `torso_bob` for the legs' frame so it rides the hips.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_pose(&self, c: &mut Canvas, skin: usize, p: &Pose, x: i32, y: i32, look: &Look) -> i32 {
+        let top = self.draw(c, skin, p.role, p.turn, p.at, x, y, look);
+        let Some((turn, at)) = p.torso else { return top };
+        let (Some(k), Some(rig)) = (self.content.skins.get(skin), self.content.skins.get(skin).and_then(|k| self.content.rigs.get(k.rig as usize))) else { return top };
+        let (dx, dy) = match k.clip(rig, LEGS).and_then(|l| rig.clips.get(l)) {
+            Some(def) => {
+                let frame = Atlas::frame(def.frames as usize, def.fps, def.looping, p.at);
+                rig.torso_bob.get(rig.row(p.turn)).and_then(|row| row.get(frame)).copied().unwrap_or((0, 0))
+            }
+            None => (0, 0),
+        };
+        // Bob is in cell pixels: scale it to the screen.
+        let px = self.tile_px as f32 / rig.tile_px.max(1) as f32 * k.scale_pct as f32 / 100.0;
+        let t = self.draw(c, skin, TORSO, turn, at, x + (dx as f32 * px).round() as i32, y + (dy as f32 * px).round() as i32, look);
+        top.max(t)
+    }
+
+    /// How far above its feet a skin's body is centred, in screen pixels at the current zoom:
+    /// half its standing height. Bodies are drawn this much lower than their position, so the
+    /// position (and the hit circle around it) is the middle of the body, not the feet.
+    pub fn body_mid(&self, skin: usize) -> i32 {
+        let level = level_for(self.tile_px);
+        let zoom = self.tile_px as f32 / LEVELS[level] as f32;
+        let Some(k) = self.content.skins.get(skin) else { return 0 };
+        let Some(rig) = self.content.rigs.get(k.rig as usize) else { return 0 };
+        let Some(clip) = k.clip(rig, IDLE) else { return 0 };
+        // The frame facing the viewer, first frame.
+        let at = rig.row(16384) * rig.clips[clip].frames as usize;
+        self.frames(skin, 0, clip, level).and_then(|f| f.get(at)).map_or(0, |s| ((s.ay - 1) as f32 * zoom * 0.5) as i32)
+    }
+
+    /// Choose what a body shows. Legs always match the ground: with strafing and backpedal
+    /// clips, a body faces its aim and uses the cycle that fits the angle between that and
+    /// where it is going; without them it turns to face the way it walks. An attack plays
+    /// while moving only if there is a running attack; otherwise the legs win. Nothing
+    /// slides. `heading` and `aiming` are world angles; `camera` is how far the view is
+    /// turned. `swing` and `cast` are how far through an attack or an ability it is.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pose(&self, skin: usize, moving: bool, heading: u16, aiming: Option<u16>, swing: Option<f32>, cast: Option<f32>, cycle: f64, camera: u16) -> Pose {
+        let strafes = self.has(skin, LEFT) && self.has(skin, RIGHT) && self.has(skin, BACK);
+        let facing = if moving && !strafes { heading } else { aiming.unwrap_or(heading) };
+        let turn = facing.wrapping_sub(camera);
+        if moving {
+            // Attacking on the move: face the aim and play the running attack, or the
+            // standing one where the art has no running attack. The attack always shows.
+            if let (Some(p), Some(aim)) = (swing, aiming) {
+                let turn = aim.wrapping_sub(camera);
+                // Split art: legs run on their own clock (backwards when moving away from the
+                // aim), the torso plays the attack.
+                if self.has(skin, LEGS) && self.has(skin, TORSO) {
+                    let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
+                    return Pose { role: LEGS, turn, at: if back { At::Reverse(cycle) } else { At::Time(cycle) }, torso: Some((turn, At::Part(p))) };
+                }
+                let role = if self.has(skin, ATTACK_RUN) { ATTACK_RUN } else { ATTACK };
+                return Pose { role, turn, at: At::Part(p), torso: None };
+            }
+            let rel = heading.wrapping_sub(facing) as i16 as i32;
+            let role = if rel.abs() <= 8192 {
+                match swing {
+                    Some(p) if aiming.is_some() && self.has(skin, ATTACK_RUN) => return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None },
+                    _ => RUN,
+                }
+            } else if rel.abs() >= 24576 {
+                BACK
+            } else if rel > 0 {
+                RIGHT
+            } else {
+                LEFT
+            };
+            return Pose { role, turn, at: At::Time(cycle), torso: None };
+        }
+        if let Some(p) = cast {
+            return Pose { role: CAST, turn, at: At::Part(p), torso: None };
+        }
+        if let Some(p) = swing {
+            return Pose { role: ATTACK, turn, at: At::Part(p), torso: None };
+        }
+        Pose { role: IDLE, turn, at: At::Time(cycle), torso: None }
+    }
+
+    /// Does this skin have a clip for the role itself (not a stand-in)?
+    pub fn has(&self, skin: usize, role: usize) -> bool {
+        self.content.skins.get(skin).is_some_and(|k| k.roles[role].is_some() || self.content.rigs.get(k.rig as usize).is_some_and(|r| r.roles[role].is_some()))
+    }
+
+    /// How long a role's clip takes to play once, in seconds.
+    pub fn seconds(&self, skin: usize, role: usize) -> f32 {
+        let clip = self.content.skins.get(skin).and_then(|k| self.content.rigs.get(k.rig as usize).and_then(|r| k.clip(r, role).map(|c| &r.clips[c])));
+        clip.map_or(0.5, |c| c.frames as f32 / c.fps.max(1) as f32)
+    }
+}

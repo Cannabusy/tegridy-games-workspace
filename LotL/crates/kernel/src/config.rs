@@ -1,0 +1,160 @@
+//! Balance values and tuning constants live here, not in code.
+
+use crate::fx::{tenths, tiles, Fx, ONE};
+
+pub use crate::class::{MAX_LEVEL, MAX_WEAPON, TICK_HZ};
+
+pub const fn secs(s: u32) -> u32 {
+    s * TICK_HZ
+}
+
+// Items --------------------------------------------------------------------------------------
+pub const ITEM_COUNT: usize = 4;
+pub const HERB: usize = 0;
+pub const ORE: usize = 1;
+pub const ESSENCE: usize = 2;
+pub const POTION: usize = 3;
+pub const ITEM_NAMES: [&str; ITEM_COUNT] = ["herb", "ore", "essence", "potion"];
+
+pub const MAX_TIER: u8 = 5;
+
+// World geometry -----------------------------------------------------------------------------
+/// The safe zone is the lobby: see `lw_shared::terrain`.
+pub const TOWN_RADIUS: Fx = crate::terrain::LOBBY_RADIUS + ONE;
+/// What a client is sent, and therefore all a resident may perceive.
+pub const VIEW_RADIUS: Fx = tiles(14);
+/// How far out a resident tracks hostile bullets.
+pub const DANGER_RADIUS: Fx = tiles(6);
+
+// Characters ---------------------------------------------------------------------------------
+// Speed, rate of fire, damage and range come from stats and class: see `lw_shared::class`.
+/// The hit circle around a character's position, which is the middle of its body.
+pub const CHAR_RADIUS: Fx = tenths(crate::class::CHAR_HIT_X10);
+pub const POTION_CD: u16 = 150;
+pub const POTION_HEAL_PCT: i32 = 40;
+pub const RESPAWN: u32 = secs(6);
+/// In the Wilderness, teleporting home needs this long without fighting (hitting a monster
+/// or being hit). The client shows it counting down.
+pub const TELEPORT_CALM: u32 = secs(crate::class::TELEPORT_CALM_SECS);
+/// Players fight one on one: after a player hits another, both are locked to each other
+/// this long, and nobody else can hit either of them.
+pub const PVP_LOCK: u32 = secs(10);
+pub const START_GOLD: i64 = 300;
+pub const START_POTIONS: u32 = 5;
+pub const DEATH_GOLD_PCT: i64 = 15;
+
+// Monsters -----------------------------------------------------------------------------------
+pub const MON_RADIUS: Fx = tenths(6);
+pub const MON_SPEED: Fx = ONE / 15;
+pub const AGGRO: Fx = tiles(9);
+pub const LEASH: Fx = tiles(16);
+pub const MON_RESPAWN: u32 = secs(20);
+/// Drop chance per kill in percent for (herb, ore, essence), by tier.
+pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] =
+    [(45, 30, 0), (30, 45, 8), (20, 55, 18), (12, 60, 30), (8, 60, 45)];
+pub const HERBS_PER_POTION: u32 = 3;
+
+/// Gold dropped by a monster of this tier: the main faucet.
+pub fn monster_gold(tier: u8) -> i64 {
+    10 + 20 * tier as i64
+}
+
+pub fn monster_hp(tier: u8) -> i32 {
+    50 + 40 * tier as i32 * tier as i32
+}
+
+/// Damage of one monster bullet, before the target's Defence.
+pub fn monster_dmg(tier: u8) -> i32 {
+    10 + 9 * tier as i32
+}
+
+/// Monsters have Defence too: it blunts weapons that fire many light shots.
+pub fn monster_def(tier: u8) -> i32 {
+    3 * (tier as i32 - 1)
+}
+
+pub fn monster_fire_cd(tier: u8) -> u16 {
+    45 - 3 * tier as u16
+}
+
+/// Experience to go from `level` to the next. Was 40 x level squared; levelling is now much
+/// faster (a quarter of the need, and see `XP_PER_KILL`): about 10 easy kills to level 5, and
+/// the whole climb to 20 in well under an hour of hunting at the right danger ring.
+pub fn xp_need(level: u16) -> u32 {
+    10 * level as u32 * level as u32
+}
+
+/// Experience for a kill of this tier, before the enemy's reward percentage. Was 8 x tier
+/// squared.
+pub fn xp_per_kill(tier: u8) -> u32 {
+    30 * tier as u32 * tier as u32
+}
+
+/// Monsters keep this far apart (centre to centre, at least): they spread around a target
+/// instead of piling into one sprite.
+pub const MON_SPACING: Fx = tenths(9);
+
+/// Level a character should have before hunting a tier.
+pub fn tier_level(tier: u8) -> u16 {
+    4 * (tier as u16 - 1) + 1
+}
+
+/// Cost of the next weapon upgrade as (ore, essence, gold fee).
+pub fn upgrade_cost(weapon: u8) -> (u32, u32, i64) {
+    let w = weapon as u32;
+    (6 * (w + 1), 2 * w, 250 * ((w + 1) * (w + 1)) as i64)
+}
+
+/// Gear repair after a death: a tenth of all upgrade fees paid so far. A sink that scales
+/// with how far a character has progressed.
+pub fn repair_fee(weapon: u8) -> i64 {
+    (0..weapon).map(|w| upgrade_cost(w).2).sum::<i64>() / 10
+}
+
+// Economy ------------------------------------------------------------------------------------
+pub const TAX_PCT: i64 = 2;
+pub const ORDER_TTL: u32 = secs(600);
+
+// Residents ----------------------------------------------------------------------------------
+pub const TACTICAL_EVERY: u32 = 15; // 2 Hz
+pub const WIND_DOWN_DEADLINE: u32 = secs(120);
+/// A resident back from a break is not picked for another one for this long.
+pub const REST_GRACE: u32 = secs(300);
+pub const VISITOR_CAP_PCT: u32 = 70;
+
+// Roll purposes: one number per kind of decision, so rolls never collide.
+pub const P_CAMP: u32 = 100;
+pub const P_LOOT: u32 = 200;
+pub const P_SPAWN: u32 = 300;
+pub const P_PICK: u32 = 400;
+pub const P_DODGE: u32 = 500;
+pub const P_AIM: u32 = 501;
+pub const P_STRAFE: u32 = 502;
+pub const P_PRICE: u32 = 600;
+pub const P_SEAT: u32 = 700;
+pub const P_VISIT: u32 = 800;
+pub const P_IDLE: u32 = 900;
+pub const P_DMG: u32 = 1000;
+pub const P_CAST: u32 = 1100;
+pub const P_LAND: u32 = 1200;
+pub const P_GEAR: u32 = 1300;
+
+/// How long a loot bag lies on the ground.
+pub const BAG_TTL: u32 = secs(60);
+pub const BAGS_PER_OWNER: usize = 6;
+
+#[derive(Clone, Copy, Debug)]
+pub struct WorldConfig {
+    pub seed: u64,
+    pub seats: u32,
+    pub side_tiles: i32,
+    pub camps: u32,
+}
+
+impl WorldConfig {
+    /// A world sized so that character density stays constant as seats grow.
+    pub fn for_seats(seed: u64, seats: u32) -> Self {
+        let side_tiles = (seats.isqrt() as i32 * 24).max(160);
+        Self { seed, seats, side_tiles, camps: (seats * 2 / 3).max(8) }
+    }
+}

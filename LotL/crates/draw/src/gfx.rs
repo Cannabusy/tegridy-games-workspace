@@ -1,0 +1,606 @@
+//! The software renderer: a framebuffer, run-length sprites, shapes and bitmap text.
+//!
+//! Pixels are `0x00RRGGBB`. Sprites are stored as runs, so transparent pixels cost nothing and
+//! fully opaque runs are copied a row at a time; only soft edges and shadows are blended.
+
+pub struct Canvas {
+    pub w: usize,
+    pub h: usize,
+    pub px: Vec<u32>,
+}
+
+/// Blend `src` over `dst` with alpha 0..=256.
+#[inline]
+pub fn mix(dst: u32, src: u32, a: u32) -> u32 {
+    let rb = (((src & 0xFF00FF) * a + (dst & 0xFF00FF) * (256 - a)) >> 8) & 0xFF00FF;
+    let g = (((src & 0x00FF00) * a + (dst & 0x00FF00) * (256 - a)) >> 8) & 0x00FF00;
+    rb | g
+}
+
+/// How a sprite is altered as it is drawn.
+#[derive(Clone, Copy)]
+pub struct Look {
+    /// Per-channel multiplier, 256 = unchanged. Class colours on shared art.
+    pub tint: [u32; 3],
+    /// Overall opacity, 256 = solid.
+    pub alpha: u32,
+    /// Blend toward white, 0..=256: the flash when something is hit.
+    pub white: u32,
+    /// Opacity of the sprite's outline (see `Sprite::outlined`), 256 = solid. Kept apart from
+    /// `alpha` so a see-through body can keep a solid edge.
+    pub edge: u32,
+}
+
+impl Look {
+    pub const PLAIN: Look = Look { tint: [256; 3], alpha: 256, white: 0, edge: 256 };
+
+    #[inline]
+    fn plain(&self) -> bool {
+        self.tint == [256; 3] && self.alpha == 256 && self.white == 0
+    }
+
+    /// Draw an outline pixel of colour `c` over `d`.
+    #[inline]
+    fn edge_px(&self, d: u32, c: u32) -> u32 {
+        if self.edge >= 256 { c } else { mix(d, c, self.edge) }
+    }
+
+    #[inline]
+    fn apply(&self, c: u32) -> u32 {
+        let r = ((c >> 16 & 255) * self.tint[0] >> 8).min(255);
+        let g = ((c >> 8 & 255) * self.tint[1] >> 8).min(255);
+        let b = ((c & 255) * self.tint[2] >> 8).min(255);
+        mix(r << 16 | g << 8 | b, 0xFFFFFF, self.white)
+    }
+}
+
+struct Span {
+    x: u16,
+    len: u16,
+    off: u32,
+    /// `BLEND`, `SOLID` or `EDGE` (an outline pixel: solid colour, drawn with `Look::edge`).
+    kind: u8,
+}
+
+const BLEND: u8 = 0;
+const SOLID: u8 = 1;
+const EDGE: u8 = 2;
+
+/// An image stored as runs of pixels per row. `ax, ay` is where its anchor (a character's
+/// feet, a bullet's centre) sits inside it.
+pub struct Sprite {
+    pub w: i32,
+    pub h: i32,
+    pub ax: i32,
+    pub ay: i32,
+    rows: Vec<u32>,
+    spans: Vec<Span>,
+    /// Solid runs hold `0x00RRGGBB`; blended runs hold `0xAARRGGBB`.
+    px: Vec<u32>,
+}
+
+impl Sprite {
+    /// Memory this sprite holds, in bytes.
+    pub fn bytes(&self) -> usize {
+        self.px.len() * 4 + self.spans.len() * std::mem::size_of::<Span>() + self.rows.len() * 4
+    }
+
+    pub fn from_rgba(rgba: &[u8], w: usize, h: usize, ax: i32, ay: i32) -> Sprite {
+        Sprite::build(rgba, w, h, ax, ay, None)
+    }
+
+    /// The same, with a one-pixel outline of `color` around every opaque shape: the image
+    /// grows a pixel on each side. Outline pixels are drawn solid whatever the body's
+    /// opacity (see `Look::edge`), so a see-through character keeps a crisp edge.
+    pub fn outlined(rgba: &[u8], w: usize, h: usize, ax: i32, ay: i32, color: u32) -> Sprite {
+        let (ow, oh) = (w + 2, h + 2);
+        let mut out = vec![0u8; ow * oh * 4];
+        for y in 0..h {
+            out[((y + 1) * ow + 1) * 4..((y + 1) * ow + 1 + w) * 4].copy_from_slice(&rgba[y * w * 4..(y + 1) * w * 4]);
+        }
+        let solid = |x: i32, y: i32| x >= 0 && y >= 0 && x < ow as i32 && y < oh as i32 && out[(y as usize * ow + x as usize) * 4 + 3] >= 96;
+        let mut edge = vec![false; ow * oh];
+        for y in 0..oh as i32 {
+            for x in 0..ow as i32 {
+                if out[(y as usize * ow + x as usize) * 4 + 3] < 96 && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) {
+                    edge[y as usize * ow + x as usize] = true;
+                }
+            }
+        }
+        for (i, &e) in edge.iter().enumerate() {
+            if e {
+                out[i * 4..i * 4 + 4].copy_from_slice(&[(color >> 16) as u8, (color >> 8) as u8, color as u8, 255]);
+            }
+        }
+        Sprite::build(&out, ow, oh, ax + 1, ay + 1, Some(&edge))
+    }
+
+    fn build(rgba: &[u8], w: usize, h: usize, ax: i32, ay: i32, edge: Option<&[bool]>) -> Sprite {
+        let kind_at = |i: usize| -> u8 {
+            match rgba[i * 4 + 3] {
+                0 => 255,
+                _ if edge.is_some_and(|e| e[i]) => EDGE,
+                255 => SOLID,
+                _ => BLEND,
+            }
+        };
+        let (mut rows, mut spans, mut px) = (Vec::with_capacity(h + 1), Vec::new(), Vec::new());
+        for y in 0..h {
+            rows.push(spans.len() as u32);
+            let mut x = 0;
+            while x < w {
+                let kind = kind_at(y * w + x);
+                if kind == 255 {
+                    x += 1;
+                    continue;
+                }
+                let (start, off) = (x, px.len() as u32);
+                while x < w && kind_at(y * w + x) == kind {
+                    let p = &rgba[(y * w + x) * 4..(y * w + x) * 4 + 4];
+                    let c = (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32;
+                    px.push(if kind == BLEND { (p[3] as u32) << 24 | c } else { c });
+                    x += 1;
+                }
+                spans.push(Span { x: start as u16, len: (x - start) as u16, off, kind });
+            }
+        }
+        rows.push(spans.len() as u32);
+        Sprite { w: w as i32, h: h as i32, ax, ay, rows, spans, px }
+    }
+
+    /// The same sprite with every pixel's colour multiplied by `tint` (256 = unchanged).
+    /// Built once per class and frame, so drawing a tinted character costs what a plain one does.
+    pub fn tinted(&self, tint: [u32; 3]) -> Sprite {
+        let look = Look { tint, alpha: 256, white: 0, edge: 256 };
+        Sprite {
+            w: self.w,
+            h: self.h,
+            ax: self.ax,
+            ay: self.ay,
+            rows: self.rows.clone(),
+            spans: self.spans.iter().map(|s| Span { x: s.x, len: s.len, off: s.off, kind: s.kind }).collect(),
+            px: self.px.iter().map(|&c| (c & 0xFF00_0000) | look.apply(c & 0xFF_FFFF)).collect(),
+        }
+    }
+}
+
+/// Resize straight-alpha RGBA with bilinear filtering, weighting colour by alpha so that
+/// transparent pixels do not darken the edges.
+pub fn scale_rgba(src: &[u8], sw: usize, sh: usize, scale: f32) -> (Vec<u8>, usize, usize) {
+    let (dw, dh) = (((sw as f32 * scale).round() as usize).max(1), ((sh as f32 * scale).round() as usize).max(1));
+    if dw == sw && dh == sh {
+        return (src.to_vec(), sw, sh);
+    }
+    let mut out = vec![0u8; dw * dh * 4];
+    let at = |x: usize, y: usize| -> [f32; 4] {
+        let p = &src[(y.min(sh - 1) * sw + x.min(sw - 1)) * 4..];
+        let a = p[3] as f32;
+        [p[0] as f32 * a, p[1] as f32 * a, p[2] as f32 * a, a]
+    };
+    for y in 0..dh {
+        let fy = ((y as f32 + 0.5) / scale - 0.5).max(0.0);
+        let (y0, ty) = (fy as usize, fy.fract());
+        for x in 0..dw {
+            let fx = ((x as f32 + 0.5) / scale - 0.5).max(0.0);
+            let (x0, tx) = (fx as usize, fx.fract());
+            let (p00, p10, p01, p11) = (at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1));
+            let mut v = [0f32; 4];
+            for k in 0..4 {
+                v[k] = (p00[k] * (1.0 - tx) + p10[k] * tx) * (1.0 - ty) + (p01[k] * (1.0 - tx) + p11[k] * tx) * ty;
+            }
+            let o = &mut out[(y * dw + x) * 4..(y * dw + x) * 4 + 4];
+            if v[3] > 0.5 {
+                o[0] = (v[0] / v[3]).min(255.0) as u8;
+                o[1] = (v[1] / v[3]).min(255.0) as u8;
+                o[2] = (v[2] / v[3]).min(255.0) as u8;
+                o[3] = v[3].min(255.0) as u8;
+            }
+        }
+    }
+    (out, dw, dh)
+}
+
+/// Resize keeping pixels hard: each output pixel is the nearest source pixel. For pixel art.
+pub fn scale_nearest(src: &[u8], sw: usize, sh: usize, scale: f32) -> (Vec<u8>, usize, usize) {
+    let (dw, dh) = (((sw as f32 * scale).round() as usize).max(1), ((sh as f32 * scale).round() as usize).max(1));
+    if dw == sw && dh == sh {
+        return (src.to_vec(), sw, sh);
+    }
+    let mut out = vec![0u8; dw * dh * 4];
+    for y in 0..dh {
+        let sy = (y * sh / dh).min(sh - 1);
+        for x in 0..dw {
+            let sx = (x * sw / dw).min(sw - 1);
+            out[(y * dw + x) * 4..(y * dw + x) * 4 + 4].copy_from_slice(&src[(sy * sw + sx) * 4..(sy * sw + sx) * 4 + 4]);
+        }
+    }
+    (out, dw, dh)
+}
+
+/// A baked bitmap font: see `tools/bake_font.py` for the file layout.
+pub struct Font {
+    pub line: i32,
+    glyphs: Vec<(u8, u8, u8, i8, i8, u32)>,
+    cover: &'static [u8],
+}
+
+impl Font {
+    pub fn new(data: &'static [u8]) -> Font {
+        let glyphs = (0..95)
+            .map(|i| {
+                let g = &data[2 + i * 9..2 + i * 9 + 9];
+                (g[0], g[1], g[2], g[3] as i8, g[4] as i8, u32::from_le_bytes([g[5], g[6], g[7], g[8]]))
+            })
+            .collect();
+        Font { line: data[0] as i32, glyphs, cover: &data[2 + 95 * 9..] }
+    }
+
+    pub fn width(&self, s: &str) -> i32 {
+        s.bytes().map(|b| self.glyphs[(b.clamp(32, 126) - 32) as usize].0 as i32).sum()
+    }
+}
+
+impl Canvas {
+    pub fn new(w: usize, h: usize) -> Canvas {
+        Canvas { w, h, px: vec![0; w * h] }
+    }
+
+    pub fn resize(&mut self, w: usize, h: usize) {
+        if (w, h) != (self.w, self.h) {
+            (self.w, self.h) = (w, h);
+            self.px = vec![0; w * h];
+        }
+    }
+
+    /// Clip a rectangle to the canvas: (x0, y0, x1, y1), or None if nothing is left.
+    #[inline]
+    fn clip(&self, x: i32, y: i32, w: i32, h: i32) -> Option<(usize, usize, usize, usize)> {
+        let (x0, y0) = (x.max(0), y.max(0));
+        let (x1, y1) = ((x + w).min(self.w as i32), (y + h).min(self.h as i32));
+        (x0 < x1 && y0 < y1).then_some((x0 as usize, y0 as usize, x1 as usize, y1 as usize))
+    }
+
+    pub fn fill(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+        if let Some((x0, y0, x1, y1)) = self.clip(x, y, w, h) {
+            for row in y0..y1 {
+                self.px[row * self.w + x0..row * self.w + x1].fill(color);
+            }
+        }
+    }
+
+    /// A translucent rectangle. `alpha` is 0..=256.
+    pub fn shade(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32, alpha: u32) {
+        if let Some((x0, y0, x1, y1)) = self.clip(x, y, w, h) {
+            for row in y0..y1 {
+                for p in &mut self.px[row * self.w + x0..row * self.w + x1] {
+                    *p = mix(*p, color, alpha);
+                }
+            }
+        }
+    }
+
+    pub fn outline(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+        self.fill(x, y, w, 1, color);
+        self.fill(x, y + h - 1, w, 1, color);
+        self.fill(x, y, 1, h, color);
+        self.fill(x + w - 1, y, 1, h, color);
+    }
+
+    /// A panel in the house style: dark fill, thin border.
+    pub fn panel(&mut self, x: i32, y: i32, w: i32, h: i32, fill: u32, border: u32) {
+        self.shade(x, y, w, h, fill, 226);
+        self.outline(x, y, w, h, border);
+    }
+
+    /// A filled circle with a one-pixel soft edge.
+    pub fn disc(&mut self, cx: f32, cy: f32, r: f32, color: u32, alpha: u32) {
+        let Some((x0, y0, x1, y1)) = self.clip((cx - r - 1.0) as i32, (cy - r - 1.0) as i32, (2.0 * r + 3.0) as i32, (2.0 * r + 3.0) as i32) else { return };
+        for y in y0..y1 {
+            let dy = y as f32 + 0.5 - cy;
+            for x in x0..x1 {
+                let dx = x as f32 + 0.5 - cx;
+                let edge = r - (dx * dx + dy * dy).sqrt();
+                if edge > -0.5 {
+                    let a = if edge >= 0.5 { alpha } else { ((edge + 0.5) * alpha as f32) as u32 };
+                    let p = &mut self.px[y * self.w + x];
+                    *p = mix(*p, color, a);
+                }
+            }
+        }
+    }
+
+    /// A circle outline `thick` pixels wide. Only the two arcs of each row are visited, so
+    /// a ring that fills the screen costs its outline, not its area.
+    pub fn ring(&mut self, cx: f32, cy: f32, r: f32, thick: f32, color: u32, alpha: u32) {
+        let (inner, outer) = ((r - thick * 0.5).max(0.0), r + thick * 0.5);
+        let (y0, y1) = (((cy - outer - 1.0).floor() as i32).max(0), ((cy + outer + 2.0) as i32).min(self.h as i32));
+        for y in y0..y1 {
+            let dy = y as f32 + 0.5 - cy;
+            let reach = (outer + 1.0) * (outer + 1.0) - dy * dy;
+            if reach <= 0.0 {
+                continue;
+            }
+            let far = reach.sqrt();
+            let hole = (inner - 1.0).max(0.0);
+            let near = if dy.abs() < hole { (hole * hole - dy * dy).sqrt() } else { 0.0 };
+            for (a, b) in [(cx - far, cx - near), (cx + near, cx + far)] {
+                let (xa, xb) = ((a.floor() as i32).max(0), ((b.ceil() as i32) + 1).min(self.w as i32));
+                for x in xa..xb {
+                    let dx = x as f32 + 0.5 - cx;
+                    let d = (dx * dx + dy * dy).sqrt();
+                    let edge = (d - inner).min(outer - d);
+                    if edge > -0.5 {
+                        let cover = if edge >= 0.5 { alpha } else { ((edge + 0.5) * alpha as f32) as u32 };
+                        let p = &mut self.px[y as usize * self.w + x as usize];
+                        *p = mix(*p, color, cover);
+                    }
+                }
+                if near == 0.0 {
+                    break;
+                }
+            }
+        }
+    }
+
+    pub fn text(&mut self, font: &Font, x: i32, y: i32, s: &str, color: u32) -> i32 {
+        let mut pen = x;
+        for b in s.bytes() {
+            let (adv, w, h, xo, yo, off) = font.glyphs[(b.clamp(32, 126) - 32) as usize];
+            for gy in 0..h as i32 {
+                let py = y + yo as i32 + gy;
+                if py < 0 || py >= self.h as i32 {
+                    continue;
+                }
+                for gx in 0..w as i32 {
+                    let px = pen + xo as i32 + gx;
+                    let c = font.cover[off as usize + (gy * w as i32 + gx) as usize] as u32;
+                    if c > 0 && px >= 0 && px < self.w as i32 {
+                        let p = &mut self.px[py as usize * self.w + px as usize];
+                        *p = mix(*p, color, c * 256 / 255);
+                    }
+                }
+            }
+            pen += adv as i32;
+        }
+        pen - x
+    }
+
+    /// Text with a dark drop shadow: readable over the world.
+    pub fn label(&mut self, font: &Font, x: i32, y: i32, s: &str, color: u32) -> i32 {
+        self.text(font, x + 1, y + 1, s, 0x05080C);
+        self.text(font, x, y, s, color)
+    }
+
+    /// Draw a sprite with its anchor at (x, y).
+    pub fn blit(&mut self, s: &Sprite, x: i32, y: i32, look: &Look) {
+        let (left, top) = (x - s.ax, y - s.ay);
+        if left >= self.w as i32 || top >= self.h as i32 || left + s.w <= 0 || top + s.h <= 0 {
+            return;
+        }
+        let plain = look.plain();
+        let (cw, ch) = (self.w as i32, self.h as i32);
+        for row in (-top).max(0)..s.h.min(ch - top) {
+            let line = (top + row) as usize * self.w;
+            for span in &s.spans[s.rows[row as usize] as usize..s.rows[row as usize + 1] as usize] {
+                let sx = left + span.x as i32;
+                let (a, b) = (sx.max(0), (sx + span.len as i32).min(cw));
+                if a >= b {
+                    continue;
+                }
+                let src = &s.px[span.off as usize + (a - sx) as usize..span.off as usize + (b - sx) as usize];
+                let dst = &mut self.px[line + a as usize..line + b as usize];
+                if span.kind == EDGE {
+                    for (d, &c) in dst.iter_mut().zip(src) {
+                        *d = look.edge_px(*d, c);
+                    }
+                } else if span.kind == SOLID && plain {
+                    dst.copy_from_slice(src);
+                } else if span.kind == SOLID {
+                    for (d, &c) in dst.iter_mut().zip(src) {
+                        *d = mix(*d, look.apply(c), look.alpha);
+                    }
+                } else if plain {
+                    for (d, &c) in dst.iter_mut().zip(src) {
+                        *d = mix(*d, c & 0xFFFFFF, (c >> 24) * 256 / 255);
+                    }
+                } else {
+                    for (d, &c) in dst.iter_mut().zip(src) {
+                        *d = mix(*d, look.apply(c & 0xFFFFFF), (c >> 24) * look.alpha / 255);
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Canvas {
+    /// Draw a sprite resized by `k` (nearest pixel), its anchor at (x, y). The atlas builds
+    /// each sprite at a few fixed sizes and this covers the zoom in between, so zooming
+    /// never rebuilds anything.
+    pub fn blit_scaled(&mut self, s: &Sprite, x: i32, y: i32, k: f32, look: &Look) {
+        if (k - 1.0).abs() < 0.004 {
+            return self.blit(s, x, y, look);
+        }
+        let (dw, dh) = ((s.w as f32 * k).ceil() as i32, (s.h as f32 * k).ceil() as i32);
+        let (left, top) = (x - (s.ax as f32 * k).round() as i32, y - (s.ay as f32 * k).round() as i32);
+        if left >= self.w as i32 || top >= self.h as i32 || left + dw <= 0 || top + dh <= 0 {
+            return;
+        }
+        let inv = 1.0 / k;
+        let plain = look.plain();
+        let (cw, ch) = (self.w as i32, self.h as i32);
+        for row in (-top).max(0)..dh.min(ch - top) {
+            let sr = (((row as f32 + 0.5) * inv) as i32).min(s.h - 1);
+            let line = (top + row) as usize * self.w;
+            for span in &s.spans[s.rows[sr as usize] as usize..s.rows[sr as usize + 1] as usize] {
+                let x0 = left + (span.x as f32 * k).round() as i32;
+                let x1 = left + ((span.x + span.len) as f32 * k).round() as i32;
+                for dx in x0.max(0)..x1.min(cw) {
+                    let i = ((((dx - left) as f32 + 0.5) * inv) as i32 - span.x as i32).clamp(0, span.len as i32 - 1);
+                    let c = s.px[span.off as usize + i as usize];
+                    let d = &mut self.px[line + dx as usize];
+                    if span.kind == EDGE {
+                        *d = look.edge_px(*d, c);
+                        continue;
+                    }
+                    *d = match (span.kind == SOLID, plain) {
+                        (true, true) => c,
+                        (true, false) => mix(*d, look.apply(c), look.alpha),
+                        (false, true) => mix(*d, c & 0xFFFFFF, (c >> 24) * 256 / 255),
+                        (false, false) => mix(*d, look.apply(c & 0xFFFFFF), (c >> 24) * look.alpha / 255),
+                    };
+                }
+            }
+        }
+    }
+}
+
+/// Texels across one ground tile, and its log2.
+pub const GROUND_TEX: usize = 64;
+pub const GROUND_TEX_BITS: u32 = 6;
+/// Ground textures are `GROUND_PERIOD` texels square, eight tiles, and laid over the world
+/// continuously, so they have no seams at tile edges.
+pub const GROUND_PERIOD: usize = 512;
+pub const GROUND_PERIOD_BITS: u32 = 9;
+/// Tile kinds that keep hard edges instead of blending into their neighbours: walls and floors.
+pub const GROUND_HARD: [u8; 2] = [10, 11];
+
+/// The ground as a rotated tile map: what tile is where, one `GROUND_PERIOD` square texture
+/// for each kind of tile, and a warp field that makes the edges between kinds wander.
+pub struct Ground<'a> {
+    pub tiles: &'a [u8],
+    pub side: i32,
+    pub texels: &'a [Vec<u32>],
+    /// `GROUND_PERIOD` squared offsets: x in the low byte, y in the next, each biased by 128.
+    pub warp: &'a [u32],
+    /// Shifts water texels over time, so the sea moves.
+    pub drift: i32,
+    /// The part of the map that exists for this player, in tiles (x0, y0, x1, y1), and the
+    /// kind of tile drawn everywhere outside it.
+    pub bounds: (i32, i32, i32, i32),
+    pub outside: u8,
+}
+
+impl Ground<'_> {
+    #[inline]
+    fn kind(&self, tx: i32, ty: i32) -> usize {
+        let (x0, y0, x1, y1) = self.bounds;
+        if tx < x0 || ty < y0 || tx >= x1 || ty >= y1 { self.outside as usize } else { self.tiles[(ty * self.side + tx) as usize] as usize }
+    }
+
+    #[inline]
+    fn texel(&self, kind: usize, tu: i32, tv: i32) -> u32 {
+        let m = GROUND_PERIOD as i32 - 1;
+        let (su, sv) = if kind <= 1 { (tu + self.drift, tv + self.drift / 2) } else { (tu, tv) };
+        self.texels[kind % self.texels.len()][((sv & m) << GROUND_PERIOD_BITS | (su & m)) as usize]
+    }
+
+    /// The kinds of the four tiles whose centres surround texel (tu, tv), and how to mix
+    /// them: 0 all the same, 1 a hard edge (walls, floors), 2 blended.
+    #[inline]
+    fn corners(&self, bx: i32, by: i32) -> ([usize; 4], u8) {
+        let k = [self.kind(bx, by), self.kind(bx + 1, by), self.kind(bx, by + 1), self.kind(bx + 1, by + 1)];
+        let mode = if k[0] == k[1] && k[0] == k[2] && k[0] == k[3] {
+            0
+        } else if k.iter().any(|&x| GROUND_HARD.contains(&(x as u8))) {
+            1
+        } else {
+            2
+        };
+        (k, mode)
+    }
+
+    /// The colour at texel (tu, tv) of the world. Inside a tile whose neighbours are all
+    /// the same kind it is that kind's texture; near an edge the kinds of the four nearest
+    /// tile centres are mixed, with the mix sharpened and pushed about by the warp field so
+    /// the border is a clean wandering line rather than a blur or a staircase.
+    #[inline]
+    pub fn color(&self, tu: i32, tv: i32) -> u32 {
+        let half = GROUND_TEX as i32 / 2;
+        let (bx, by) = ((tu - half) >> GROUND_TEX_BITS, (tv - half) >> GROUND_TEX_BITS);
+        let (k, mode) = self.corners(bx, by);
+        self.mixed(tu, tv, &k, mode)
+    }
+
+    #[inline]
+    fn mixed(&self, tu: i32, tv: i32, k: &[usize; 4], mode: u8) -> u32 {
+        if mode == 0 {
+            return self.texel(k[0], tu, tv);
+        }
+        let half = GROUND_TEX as i32 / 2;
+        let (hu, hv) = (tu - half, tv - half);
+        if mode == 1 {
+            // Hard: whichever of the four tiles the texel is in.
+            let (fx, fy) = ((hu & (GROUND_TEX as i32 - 1)) >= half, (hv & (GROUND_TEX as i32 - 1)) >= half);
+            return self.texel(k[fx as usize + 2 * fy as usize], tu, tv);
+        }
+        let m = GROUND_PERIOD as i32 - 1;
+        let w = self.warp[((tv & m) << GROUND_PERIOD_BITS | (tu & m)) as usize];
+        let (wx, wy) = ((w & 255) as i32 - 128, (w >> 8 & 255) as i32 - 128);
+        let mask = GROUND_TEX as i32 - 1;
+        let sharp = |f: i32| ((f - half) * 2 + half).clamp(0, GROUND_TEX as i32);
+        let (fx, fy) = (sharp((hu & mask) + wx), sharp((hv & mask) + wy));
+        let n = GROUND_TEX as i32;
+        let wt = [(n - fx) * (n - fy), fx * (n - fy), (n - fx) * fy, fx * fy];
+        let (mut r, mut g, mut b) = (0i32, 0i32, 0i32);
+        for i in 0..4 {
+            if wt[i] == 0 {
+                continue;
+            }
+            let c = self.texel(k[i], tu, tv);
+            r += (c >> 16 & 255) as i32 * wt[i];
+            g += (c >> 8 & 255) as i32 * wt[i];
+            b += (c & 255) as i32 * wt[i];
+        }
+        let sh = 2 * GROUND_TEX_BITS;
+        ((r >> sh) as u32) << 16 | ((g >> sh) as u32) << 8 | (b >> sh) as u32
+    }
+}
+
+impl Canvas {
+    /// Fill a `w` pixel wide strip of the canvas with the ground, seen from a camera at world
+    /// position (`cx`, `cy`) turned by the angle whose cosine and sine are given, with
+    /// `tile` pixels to a tile and the camera at screen point (`ox`, `oy`).
+    ///
+    /// Every pixel is mapped back to a texel, so any rotation costs the same as none. Rows
+    /// are shared out over the machine's cores.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ground(&mut self, g: &Ground, w: usize, cx: f32, cy: f32, cos: f32, sin: f32, tile: f32, ox: f32, oy: f32) {
+        let w = w.min(self.w);
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+        let band = self.h.div_ceil(threads).max(1);
+        let stride = self.w;
+        // World position in texels, 16.16 fixed point, as a function of the pixel.
+        let t = GROUND_TEX as f32;
+        let k = t * 65536.0 / tile;
+        let (dux, dvx) = ((cos * k) as i64, (sin * k) as i64);
+        let (u0, v0) = ((cx as f64 * t as f64 * 65536.0) as i64, (cy as f64 * t as f64 * 65536.0) as i64);
+        std::thread::scope(|scope| {
+            for (b, rows) in self.px.chunks_mut(stride * band).enumerate() {
+                scope.spawn(move || {
+                    for (r, row) in rows.chunks_mut(stride).enumerate() {
+                        let dy = (b * band + r) as f32 + 0.5 - oy;
+                        let dx = 0.5 - ox;
+                        let mut u = u0 + (dx * cos * k) as i64 + (dy * -sin * k) as i64;
+                        let mut v = v0 + (dx * sin * k) as i64 + (dy * cos * k) as i64;
+                        // The four corner kinds change only every few dozen pixels: keep them.
+                        let half = GROUND_TEX as i32 / 2;
+                        let mut at = (i32::MIN, i32::MIN);
+                        let mut corners = ([0usize; 4], 0u8);
+                        for p in &mut row[..w] {
+                            let (tu, tv) = ((u >> 16) as i32, (v >> 16) as i32);
+                            let b = ((tu - half) >> GROUND_TEX_BITS, (tv - half) >> GROUND_TEX_BITS);
+                            if b != at {
+                                at = b;
+                                corners = g.corners(b.0, b.1);
+                            }
+                            *p = g.mixed(tu, tv, &corners.0, corners.1);
+                            u += dux;
+                            v += dvx;
+                        }
+                    }
+                });
+            }
+        });
+    }
+}

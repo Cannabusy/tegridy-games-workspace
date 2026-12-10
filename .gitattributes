@@ -1,2 +1,7 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Windows batch files must keep CRLF line endings or cmd.exe can misread them.
+*.bat text eol=crlf
+*.sh  text eol=lf
+# Art and binary data: never touch line endings.
+*.png binary
+*.bin binary
+*.zip binary

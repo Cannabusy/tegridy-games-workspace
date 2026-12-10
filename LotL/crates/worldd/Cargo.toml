@@ -1,0 +1,12 @@
+[package]
+name = "lw-worldd"
+description = "Headless world runner: benchmarks, soak runs and determinism checks."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "worldd"
+path = "src/main.rs"
+
+[dependencies]
+lw-kernel = { path = "../kernel" }

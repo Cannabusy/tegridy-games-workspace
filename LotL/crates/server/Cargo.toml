@@ -1,0 +1,13 @@
+[package]
+name = "lw-server"
+description = "Barebones world server: kernel thread, replication, WebSocket sessions, static files."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "server"
+path = "src/main.rs"
+
+[dependencies]
+lw-kernel = { path = "../kernel" }
+lw-protocol = { path = "../protocol" }

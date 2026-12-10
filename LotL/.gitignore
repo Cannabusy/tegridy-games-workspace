@@ -1,0 +1,25 @@
+# Build output: rebuilt by cargo, build.bat, package.bat / package.sh. Never committed.
+target/
+dist/
+release/
+*.exe
+*.pdb
+LivingWorld-windows.zip
+livingworld-src.zip
+
+# Local play state: saves, settings and backups on this machine only.
+data/
+settings.cfg
+*.bak
+
+# Editor and OS clutter.
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python caches from tools/.
+__pycache__/
+*.pyc

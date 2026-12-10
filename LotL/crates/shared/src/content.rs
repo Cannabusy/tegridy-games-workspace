@@ -1,0 +1,859 @@
+//! The content pack: everything about a game that is data, not engine.
+//!
+//! Shots, enemies and their phases, skins (how things look), dungeons and what lives where
+//! are read from the `content/` folder: `shots.json`, `enemies.json`, `skins.json` and
+//! `world.json`. The server, the client and the editor all read the same files through this
+//! module; the editor also writes them. Nothing here is compiled in, so a different game is a
+//! different folder.
+//!
+//! In the files, things refer to each other by id (`"shot": "bile"`). In memory they refer by
+//! position in their list, which is also what goes over the wire. A pack is checked as it is
+//! read, and an error says which file and which entry.
+
+use crate::dungeon::{DungeonDef, MAX_DUNGEONS};
+use crate::json::Json;
+use crate::monster::*;
+use crate::shot::*;
+use crate::terrain::PoiDef;
+use std::path::Path as FsPath;
+
+// ---- Skins ---------------------------------------------------------------------------------
+
+/// What a body can be doing. A rig says which of its clips plays for each; a skin may
+/// override that (a shambler walks where a runner runs).
+pub const ROLES: [&str; 13] = ["idle", "walk", "run", "back", "left", "right", "attack", "attack_run", "cast", "hurt", "die", "legs", "torso"];
+pub const IDLE: usize = 0;
+pub const WALK: usize = 1;
+pub const RUN: usize = 2;
+pub const BACK: usize = 3;
+pub const LEFT: usize = 4;
+pub const RIGHT: usize = 5;
+pub const ATTACK: usize = 6;
+pub const ATTACK_RUN: usize = 7;
+pub const CAST: usize = 8;
+pub const HURT: usize = 9;
+pub const DIE: usize = 10;
+/// Upper/lower split ("run and gun"): the legs of the run cycle alone, and the upper body
+/// of the attack alone. A body that moves while attacking draws both, each on its own clock,
+/// the way an engine layers an upper-body animation over locomotion. Made by
+/// `tools/make_split.py`; `Rig::torso_bob` keeps the torso riding on the hips.
+pub const LEGS: usize = 11;
+pub const TORSO: usize = 12;
+pub type Roles = [Option<u8>; ROLES.len()];
+
+/// One animation: a sheet file with a row for each facing and a column for each frame.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Clip {
+    pub name: String,
+    pub file: String,
+    pub frames: u16,
+    pub fps: u16,
+    pub looping: bool,
+}
+
+/// A sheet layout shared by a family of art: the cell size, where the feet are in a cell, how
+/// many facings and which way they run, how big a tile is in its pixels, and its clips.
+/// Every layer folder drawn with a rig holds one file per clip, laid out the same way.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Rig {
+    pub id: String,
+    pub cell: (u16, u16),
+    pub anchor: (i16, i16),
+    pub dirs: u8,
+    /// Which way row 0 faces, in degrees on screen: 0 is right, 90 is down (toward the viewer).
+    pub first_deg: i32,
+    pub clockwise: bool,
+    /// How many of its pixels make one tile at a skin scale of 100%.
+    pub tile_px: u16,
+    /// Blend pixels when resizing (painted or rendered art) or keep them hard (pixel art).
+    pub smooth: bool,
+    pub clips: Vec<Clip>,
+    pub roles: Roles,
+    /// For the upper/lower split: for each facing (sheet row), for each frame of the `legs`
+    /// clip, how far (dx, dy in cell pixels) the torso is moved so it rides the hips' bob.
+    pub torso_bob: Vec<Vec<(i8, i8)>>,
+}
+
+/// One sheet folder of a skin, multiplied by a colour. Grey art takes its colour from the
+/// tint; `gain_pct` above 100 brightens.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Layer {
+    pub folder: String,
+    pub tint: u32,
+    pub gain_pct: u16,
+}
+
+/// How something looks: a rig, and layers drawn bottom to top. A character's clothes and
+/// weapon are layers; so is a shadow.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Skin {
+    pub id: String,
+    pub rig: u16,
+    pub layers: Vec<Layer>,
+    pub scale_pct: u16,
+    /// Hundredths of a tile it floats up and down, for art with no animation of its own.
+    pub bob_x100: u16,
+    /// Clips that replace the rig's choice for a role.
+    pub roles: Roles,
+}
+
+impl Rig {
+    pub fn new(id: &str) -> Rig {
+        Rig { id: id.into(), cell: (128, 128), anchor: (64, 96), dirs: 8, first_deg: 0, clockwise: true, tile_px: 46, smooth: false, clips: Vec::new(), roles: [None; ROLES.len()], torso_bob: Vec::new() }
+    }
+
+    /// The row of a sheet that faces `turn` (a binary angle on screen, 0 right, clockwise).
+    pub fn row(&self, turn: u16) -> usize {
+        let dirs = self.dirs.max(1) as i64;
+        let rel = (turn.wrapping_sub((self.first_deg as i64 * 65536 / 360) as u16)) as i64;
+        let step = (rel * dirs + 32768) / 65536 % dirs;
+        (if self.clockwise { step } else { (dirs - step) % dirs }) as usize
+    }
+}
+
+impl Skin {
+    pub fn new(id: &str, rig: u16) -> Skin {
+        Skin { id: id.into(), rig, layers: Vec::new(), scale_pct: 100, bob_x100: 0, roles: [None; ROLES.len()] }
+    }
+
+    /// The clip to play for a role, falling back to the nearest thing the art has: no
+    /// backpedal means run, no run means walk, no attack-while-running means run, and so on.
+    /// `None` means the art has nothing at all for it.
+    pub fn clip(&self, rig: &Rig, role: usize) -> Option<usize> {
+        const FALLBACK: [&[usize]; ROLES.len()] = [&[IDLE], &[WALK, RUN, IDLE], &[RUN, WALK, IDLE], &[BACK], &[LEFT], &[RIGHT], &[ATTACK, CAST, IDLE], &[ATTACK_RUN], &[CAST, ATTACK, IDLE], &[HURT], &[DIE], &[LEGS], &[TORSO]];
+        FALLBACK[role % ROLES.len()].iter().find_map(|&r| self.roles[r].or(rig.roles[r])).map(|c| c as usize).filter(|&c| c < rig.clips.len())
+    }
+}
+
+/// The skins the player classes name in code, until characters are dressed by their gear.
+pub const CLASS_SKINS: [&str; 4] = ["class-priest", "class-knight", "class-soldier", "class-archer"];
+
+// ---- The pack ------------------------------------------------------------------------------
+
+/// The four files of a pack, as text.
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
+pub struct Files {
+    pub shots: String,
+    pub enemies: String,
+    pub skins: String,
+    pub world: String,
+}
+
+pub const FILE_NAMES: [&str; 4] = ["shots.json", "enemies.json", "skins.json", "world.json"];
+
+/// The most enemy kinds a pack may hold: an entity record on the wire has five bits for it.
+pub const MAX_ENEMIES: usize = 32;
+
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Content {
+    pub shots: Vec<ShotDef>,
+    pub monsters: Vec<MonsterDef>,
+    pub rigs: Vec<Rig>,
+    pub skins: Vec<Skin>,
+    pub dungeons: Vec<DungeonDef>,
+    /// What lives in the realm's rings, innermost first: the ordinary kind, and the kind on
+    /// harsh ground (sand, snow, swamp).
+    pub tiers: Vec<[u8; 2]>,
+    /// The bosses that may hold a lair in the realm.
+    pub lairs: Vec<u8>,
+    /// Prefab points of interest the realm generator places and joins with roads.
+    pub pois: Vec<PoiDef>,
+    /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
+    pub player_shots: [u8; PLAYER_SHOTS.len()],
+    pub class_skins: [u16; CLASS_SKINS.len()],
+    /// Identifies the rules of this pack (shots, enemies, world): a client and a server must
+    /// agree on it, since both simulate from it. Art is not part of it.
+    pub hash: u64,
+}
+
+fn slug(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+    }
+    out.trim_end_matches('-').to_string()
+}
+
+/// An id made from a name, that nothing in `taken` has yet.
+pub fn fresh_id<'a>(name: &str, taken: impl Iterator<Item = &'a str> + Clone) -> String {
+    let base = if slug(name).is_empty() { "new".to_string() } else { slug(name) };
+    let mut id = base.clone();
+    let mut n = 2;
+    while taken.clone().any(|t| t == id) {
+        id = format!("{base}-{n}");
+        n += 1;
+    }
+    id
+}
+
+// ---- Reading -------------------------------------------------------------------------------
+
+fn text(o: &Json, key: &str) -> Result<String, String> {
+    o.get(key).and_then(Json::str).map(str::to_string).ok_or_else(|| format!("needs \"{key}\" (text)"))
+}
+
+fn number(o: &Json, key: &str, default: Option<f64>) -> Result<f64, String> {
+    match o.get(key) {
+        Some(v) => v.num().ok_or_else(|| format!("\"{key}\" must be a number")),
+        None => default.ok_or_else(|| format!("needs \"{key}\" (a number)")),
+    }
+}
+
+/// A number, times `scale`, as an integer within `range`.
+fn int(o: &Json, key: &str, scale: f64, default: Option<i64>, range: (i64, i64)) -> Result<i64, String> {
+    let v = (number(o, key, default.map(|d| d as f64 / scale))? * scale).round() as i64;
+    if v < range.0 || v > range.1 {
+        return Err(format!("\"{key}\" must be between {} and {}", range.0 as f64 / scale, range.1 as f64 / scale));
+    }
+    Ok(v)
+}
+
+fn flag(o: &Json, key: &str) -> bool {
+    o.get(key).and_then(Json::bool).unwrap_or(false)
+}
+
+fn color(o: &Json, key: &str, default: u32) -> Result<u32, String> {
+    match o.get(key).and_then(Json::str) {
+        Some(s) => u32::from_str_radix(s.trim_start_matches('#'), 16).ok().filter(|_| s.len() == 7).ok_or_else(|| format!("\"{key}\" must look like \"#FF8800\"")),
+        None => Ok(default),
+    }
+}
+
+fn one_of(o: &Json, key: &str, names: &[&str], default: Option<usize>) -> Result<usize, String> {
+    match o.get(key).and_then(Json::str) {
+        Some(s) => names.iter().position(|n| *n == s).ok_or_else(|| format!("\"{key}\" is \"{s}\"; it must be one of: {}", names.join(", "))),
+        None => default.ok_or_else(|| format!("needs \"{key}\": one of {}", names.join(", "))),
+    }
+}
+
+/// Find an id in a list of ids.
+fn find(ids: &[&str], o: &Json, key: &str, what: &str) -> Result<usize, String> {
+    let id = text(o, key)?;
+    ids.iter().position(|i| *i == id).ok_or_else(|| format!("\"{key}\": there is no {what} called \"{id}\""))
+}
+
+fn find_id(ids: &[&str], v: &Json, what: &str) -> Result<usize, String> {
+    let id = v.str().ok_or_else(|| format!("expected the id of a {what}"))?;
+    ids.iter().position(|i| *i == id).ok_or_else(|| format!("there is no {what} called \"{id}\""))
+}
+
+fn unique(ids: &[&str], what: &str) -> Result<(), String> {
+    for (i, id) in ids.iter().enumerate() {
+        if id.is_empty() || ids[..i].contains(id) {
+            return Err(format!("two {what} are both called \"{id}\", or one has no id"));
+        }
+    }
+    Ok(())
+}
+
+fn read_shot(o: &Json) -> Result<ShotDef, String> {
+    let path = o.get("path").cloned().unwrap_or(Json::Obj(vec![("kind".into(), Json::Str("straight".into()))]));
+    let path = match one_of(&path, "kind", &PATH_NAMES, Some(0))? {
+        1 => Path::Wave { amp_x100: int(&path, "width", 100.0, None, (0, 1000))? as i32, period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16 },
+        2 => Path::Boomerang,
+        3 => Path::Accel { x10: int(&path, "tiles_per_s2", 10.0, None, (-2000, 2000))? as i32 },
+        4 => Path::Curve { deg_x10: int(&path, "deg_per_s", 10.0, None, (-7200, 7200))? as i32 },
+        _ => Path::Straight,
+    };
+    Ok(ShotDef {
+        id: text(o, "id")?,
+        name: text(o, "name")?,
+        speed_x10: int(o, "speed", 10.0, None, (1, 600))? as i32,
+        life: int(o, "life_ticks", 1.0, None, (1, 600))? as u16,
+        radius_x10: int(o, "radius", 10.0, None, (1, 50))? as i32,
+        path,
+        pierce: flag(o, "pierce"),
+        shape: SHAPES[one_of(o, "shape", &SHAPE_NAMES, Some(0))?],
+        color: color(o, "color", 0xFFFFFF)?,
+        spin: flag(o, "spin"),
+        sprite: match o.get("sprite") {
+            None | Some(Json::Null) => None,
+            Some(sp) => {
+                let at = |e: String| format!("sprite: {e}");
+                let anchor = match sp.get("anchor") {
+                    Some(Json::Arr(a)) if a.len() == 2 => (a[0].num().unwrap_or(0.0) as i16, a[1].num().unwrap_or(0.0) as i16),
+                    _ => return Err(at("needs \"anchor\": [x, y]".into())),
+                };
+                Some(ShotSprite {
+                    file: text(sp, "file").map_err(at)?,
+                    frames: int(sp, "frames", 1.0, Some(1), (1, 256)).map_err(at)? as u16,
+                    anchor,
+                    length_x100: int(sp, "length", 100.0, Some(100), (5, 2000)).map_err(at)? as u16,
+                    fps: int(sp, "fps", 1.0, Some(20), (1, 120)).map_err(at)? as u16,
+                })
+            }
+        },
+    })
+}
+
+fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, String> {
+    let mut phases = Vec::new();
+    for (i, p) in o.get("phases").map(Json::items).unwrap_or(&[]).iter().enumerate() {
+        let at = |e: String| format!("phase {}: {e}", i + 1);
+        let mut attacks = Vec::new();
+        for (j, a) in p.get("attacks").map(Json::items).unwrap_or(&[]).iter().enumerate() {
+            let at = |e: String| format!("phase {} attack {}: {e}", i + 1, j + 1);
+            let angle = int(a, "angle", 10.0, Some(0), (-3600, 3600)).map_err(at)? as i32;
+            attacks.push(Attack {
+                shot: find(shots, a, "shot", "shot").map_err(at)? as u8,
+                count: int(a, "count", 1.0, Some(1), (1, 64)).map_err(at)? as u8,
+                spread_x10: int(a, "spread", 10.0, Some(0), (0, 3600)).map_err(at)? as i32,
+                period: int(a, "every_ticks", 1.0, None, (1, 6000)).map_err(at)? as u16,
+                offset: int(a, "delay_ticks", 1.0, Some(0), (0, 6000)).map_err(at)? as u16,
+                aim: if one_of(a, "aim", &AIM_NAMES, Some(0)).map_err(at)? == 0 { Aim::Target(angle) } else { Aim::Spin(angle) },
+                dmg_pct: int(a, "damage", 1.0, Some(100), (0, 5000)).map_err(at)? as u16,
+            });
+        }
+        phases.push(Phase {
+            below_pct: int(p, "below", 1.0, None, (1, 100)).map_err(at)? as u8,
+            movement: Move::of(one_of(p, "move", &MOVE_NAMES, Some(0)).map_err(at)?, int(p, "distance", 1.0, Some(4), (0, 40)).map_err(at)? as i32),
+            speed_pct: int(p, "speed", 1.0, Some(100), (0, 1000)).map_err(at)? as u16,
+            attacks,
+        });
+    }
+    let def = MonsterDef {
+        id: text(o, "id")?,
+        name: text(o, "name")?,
+        skin: find(skins, o, "skin", "skin")? as u16,
+        boss: flag(o, "boss"),
+        hp_pct: int(o, "hp", 1.0, Some(100), (1, 1_000_000))? as u32,
+        reward_pct: int(o, "reward", 1.0, Some(100), (0, 1_000_000))? as u32,
+        radius_x10: int(o, "radius", 10.0, Some(6), (1, 60))? as i32,
+        aggro: int(o, "aggro", 1.0, Some(9), (1, 40))? as i32,
+        phases,
+    };
+    def.check(shots.len())?;
+    Ok(def)
+}
+
+fn read_roles(o: Option<&Json>, clips: &[Clip]) -> Result<Roles, String> {
+    let mut roles = [None; ROLES.len()];
+    if let Some(Json::Obj(fields)) = o {
+        for (role, clip) in fields {
+            let r = ROLES.iter().position(|n| n == role).ok_or_else(|| format!("\"{role}\" is not a role; the roles are: {}", ROLES.join(", ")))?;
+            let name = clip.str().unwrap_or_default();
+            roles[r] = Some(clips.iter().position(|c| c.name == name).ok_or_else(|| format!("role \"{role}\": the rig has no clip called \"{name}\""))? as u8);
+        }
+    }
+    Ok(roles)
+}
+
+fn pair(o: &Json, key: &str, range: (i64, i64)) -> Result<(i64, i64), String> {
+    match o.get(key).map(Json::items) {
+        Some([a, b]) => match (a.num(), b.num()) {
+            (Some(a), Some(b)) if a >= range.0 as f64 && a <= range.1 as f64 && b >= range.0 as f64 && b <= range.1 as f64 => Ok((a as i64, b as i64)),
+            _ => Err(format!("\"{key}\" must be two numbers between {} and {}", range.0, range.1)),
+        },
+        _ => Err(format!("needs \"{key}\": [x, y]")),
+    }
+}
+
+fn read_rig(o: &Json) -> Result<Rig, String> {
+    let mut clips = Vec::new();
+    for c in o.get("clips").map(Json::items).unwrap_or(&[]) {
+        let name = text(c, "name")?;
+        let at = |e: String| format!("clip \"{name}\": {e}");
+        clips.push(Clip {
+            file: c.get("file").and_then(Json::str).map(str::to_string).unwrap_or_else(|| format!("{name}.png")),
+            frames: int(c, "frames", 1.0, None, (1, 256)).map_err(at)? as u16,
+            fps: int(c, "fps", 1.0, Some(12), (1, 60)).map_err(at)? as u16,
+            looping: c.get("loop").and_then(Json::bool).unwrap_or(true),
+            name: name.clone(),
+        });
+    }
+    let (cell, anchor) = (pair(o, "cell", (1, 1024))?, pair(o, "anchor", (-1024, 2048))?);
+    Ok(Rig {
+        id: text(o, "id")?,
+        cell: (cell.0 as u16, cell.1 as u16),
+        anchor: (anchor.0 as i16, anchor.1 as i16),
+        dirs: int(o, "dirs", 1.0, Some(8), (1, 32))? as u8,
+        first_deg: int(o, "first_faces_deg", 1.0, Some(0), (0, 359))? as i32,
+        clockwise: o.get("clockwise").and_then(Json::bool).unwrap_or(true),
+        tile_px: int(o, "tile_px", 1.0, None, (1, 1024))? as u16,
+        smooth: flag(o, "smooth"),
+        roles: read_roles(o.get("roles"), &clips)?,
+        clips,
+        torso_bob: o
+            .get("torso_bob")
+            .map(Json::items)
+            .unwrap_or(&[])
+            .iter()
+            .map(|row| row.items().chunks_exact(2).map(|p| (p[0].num().unwrap_or(0.0).clamp(-127.0, 127.0) as i8, p[1].num().unwrap_or(0.0).clamp(-127.0, 127.0) as i8)).collect())
+            .collect(),
+    })
+}
+
+fn read_skin(o: &Json, rigs: &[Rig]) -> Result<Skin, String> {
+    let ids: Vec<&str> = rigs.iter().map(|r| r.id.as_str()).collect();
+    let rig = find(&ids, o, "rig", "rig")?;
+    let mut layers = Vec::new();
+    for l in o.get("layers").map(Json::items).unwrap_or(&[]) {
+        layers.push(Layer { folder: text(l, "folder")?, tint: color(l, "tint", 0xFFFFFF)?, gain_pct: int(l, "gain", 100.0, Some(100), (0, 400))? as u16 });
+    }
+    Ok(Skin {
+        id: text(o, "id")?,
+        rig: rig as u16,
+        layers,
+        scale_pct: int(o, "scale", 100.0, Some(100), (5, 2000))? as u16,
+        bob_x100: int(o, "bob", 100.0, Some(0), (0, 200))? as u16,
+        roles: read_roles(o.get("roles"), &rigs[rig].clips)?,
+    })
+}
+
+fn read_poi(o: &Json) -> Result<PoiDef, String> {
+    let id = text(o, "id")?;
+    let mut p = PoiDef::new(&id);
+    p.name = o.get("name").and_then(Json::str).unwrap_or(&id).to_string();
+    let rows: Vec<&str> = o.get("rows").map(Json::items).unwrap_or(&[]).iter().filter_map(Json::str).collect();
+    p.set_rows(&rows)?;
+    let rings = o.get("rings").map(Json::items).unwrap_or(&[]);
+    let ring = |i: usize, d: f64| rings.get(i).and_then(Json::num).unwrap_or(d).clamp(1.0, 5.0) as u8;
+    p.rings = (ring(0, 1.0), ring(1, 5.0));
+    if p.rings.1 < p.rings.0 {
+        return Err("rings: the second must not be below the first".into());
+    }
+    p.count = int(o, "count", 1.0, Some(1), (0, 50))? as u8;
+    Ok(p)
+}
+
+fn read_dungeon(o: &Json, enemies: &[&str]) -> Result<DungeonDef, String> {
+    let mut dropped_by = Vec::new();
+    for v in o.get("dropped_by").map(Json::items).unwrap_or(&[]) {
+        dropped_by.push(find_id(enemies, v, "enemy")? as u8);
+    }
+    Ok(DungeonDef {
+        id: text(o, "id")?,
+        name: text(o, "name")?,
+        tier: int(o, "tier", 1.0, None, (1, 5))? as u8,
+        minion: find(enemies, o, "minion", "enemy")? as u8,
+        boss: find(enemies, o, "boss", "enemy")? as u8,
+        dropped_by,
+        drop_per_1000: int(o, "drop_per_1000", 1.0, Some(0), (0, 1000))? as u32,
+        in_world: flag(o, "in_world"),
+        color: color(o, "color", 0xFFFFFF)?,
+    })
+}
+
+/// Read each item of a file's list, saying which item an error is in.
+fn each<T>(file: &str, list: &Json, mut read: impl FnMut(&Json) -> Result<T, String>) -> Result<Vec<T>, String> {
+    list.items()
+        .iter()
+        .enumerate()
+        .map(|(i, o)| {
+            read(o).map_err(|e| {
+                let who = o.get("id").and_then(Json::str).map_or(format!("entry {}", i + 1), |id| format!("\"{id}\""));
+                format!("{file}: {who}: {e}")
+            })
+        })
+        .collect()
+}
+
+fn fnv(text: &str, mut h: u64) -> u64 {
+    for b in text.bytes() {
+        h = (h ^ b as u64).wrapping_mul(0x100_0000_01B3);
+    }
+    h
+}
+
+impl Content {
+    pub fn parse(files: &Files) -> Result<Content, String> {
+        let doc = |name: &str, text: &str| Json::parse(text).map_err(|e| format!("{name}: {e}"));
+        let (shots_doc, enemies_doc, skins_doc, world) = (doc("shots.json", &files.shots)?, doc("enemies.json", &files.enemies)?, doc("skins.json", &files.skins)?, doc("world.json", &files.world)?);
+
+        let shots = each("shots.json", &shots_doc, read_shot)?;
+        let shot_ids: Vec<&str> = shots.iter().map(|s| s.id.as_str()).collect();
+        let rigs = each("skins.json", skins_doc.get("rigs").unwrap_or(&Json::Null), read_rig)?;
+        let skins = each("skins.json", skins_doc.get("skins").unwrap_or(&Json::Null), |o| read_skin(o, &rigs))?;
+        let skin_ids: Vec<&str> = skins.iter().map(|s| s.id.as_str()).collect();
+        let monsters = each("enemies.json", &enemies_doc, |o| read_enemy(o, &shot_ids, &skin_ids))?;
+        let enemy_ids: Vec<&str> = monsters.iter().map(|m| m.id.as_str()).collect();
+        let dungeons = each("world.json", world.get("dungeons").unwrap_or(&Json::Null), |o| read_dungeon(o, &enemy_ids))?;
+
+        let realm = world.get("realm").ok_or("world.json: needs \"realm\"")?;
+        let mut tiers = Vec::new();
+        for (i, t) in realm.get("tiers").map(Json::items).unwrap_or(&[]).iter().enumerate() {
+            let at = |e: String| format!("world.json: realm tier {}: {e}", i + 1);
+            tiers.push([find(&enemy_ids, t, "plain", "enemy").map_err(at)? as u8, find(&enemy_ids, t, "harsh", "enemy").map_err(at)? as u8]);
+        }
+        let mut lairs = Vec::new();
+        for v in realm.get("lairs").map(Json::items).unwrap_or(&[]) {
+            lairs.push(find_id(&enemy_ids, v, "enemy").map_err(|e| format!("world.json: realm lairs: {e}"))? as u8);
+        }
+
+        let pois = each("world.json", world.get("pois").unwrap_or(&Json::Null), read_poi)?;
+
+        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, ..Content::default() };
+        content.link()?;
+        Ok(content)
+    }
+
+    /// Check the pack as a whole and work out what is derived from it. Call after any change.
+    pub fn link(&mut self) -> Result<(), String> {
+        unique(&self.shots.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "shots")?;
+        unique(&self.monsters.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "enemies")?;
+        unique(&self.rigs.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "rigs")?;
+        unique(&self.skins.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "skins")?;
+        unique(&self.dungeons.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "dungeons")?;
+        unique(&self.pois.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "points of interest")?;
+        if self.pois.len() > 255 {
+            return Err("a pack may hold 255 points of interest at most".into());
+        }
+        if self.shots.is_empty() || self.shots.len() > 256 {
+            return Err("a pack needs between 1 and 256 shots".into());
+        }
+        if self.monsters.is_empty() || self.monsters.len() > MAX_ENEMIES {
+            return Err(format!("a pack needs between 1 and {MAX_ENEMIES} enemies"));
+        }
+        if self.dungeons.len() > MAX_DUNGEONS {
+            return Err(format!("a pack may hold {MAX_DUNGEONS} dungeons at most"));
+        }
+        if self.tiers.len() != 5 || self.lairs.is_empty() {
+            return Err("world.json: the realm needs exactly 5 tiers and at least one lair boss".into());
+        }
+        for m in &self.monsters {
+            m.check(self.shots.len()).map_err(|e| format!("enemy \"{}\": {e}", m.id))?;
+            if m.skin as usize >= self.skins.len() {
+                return Err(format!("enemy \"{}\": its skin does not exist", m.id));
+            }
+        }
+        for s in &self.skins {
+            if s.rig as usize >= self.rigs.len() {
+                return Err(format!("skin \"{}\": its rig does not exist", s.id));
+            }
+        }
+        let enemies = self.monsters.len();
+        let known = |k: u8| (k as usize) < enemies;
+        if !self.tiers.iter().flatten().chain(&self.lairs).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().all(|&k| known(k))) {
+            return Err("world.json names an enemy that does not exist".into());
+        }
+        for (i, id) in PLAYER_SHOTS.iter().enumerate() {
+            self.player_shots[i] = self.shots.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a shot called \"{id}\""))? as u8;
+        }
+        for (i, id) in CLASS_SKINS.iter().enumerate() {
+            self.class_skins[i] = self.skins.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a skin called \"{id}\""))? as u16;
+        }
+        let files = self.to_files();
+        self.hash = fnv(&files.world, fnv(&files.enemies, fnv(&files.shots, 0xCBF2_9CE4_8422_2325)));
+        Ok(())
+    }
+
+    /// Read a pack from a folder.
+    pub fn load(dir: &FsPath) -> Result<Content, String> {
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).map_err(|e| format!("{}: {e}", dir.join(name).display()));
+        Content::parse(&Files { shots: read(FILE_NAMES[0])?, enemies: read(FILE_NAMES[1])?, skins: read(FILE_NAMES[2])?, world: read(FILE_NAMES[3])? })
+    }
+
+    /// Write a pack to a folder. Each file is written beside the old one and then swapped in,
+    /// so a crash cannot leave half a file.
+    pub fn save(&self, dir: &FsPath) -> Result<(), String> {
+        let files = self.to_files();
+        for (name, text) in FILE_NAMES.iter().zip([&files.shots, &files.enemies, &files.skins, &files.world]) {
+            let (path, tmp) = (dir.join(name), dir.join(format!("{name}.tmp")));
+            std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        Ok(())
+    }
+
+    /// The pack in this source tree. For tests and tools run from it.
+    pub fn shipped() -> Content {
+        let dir = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        Content::load(&dir).unwrap_or_else(|e| panic!("the shipped content pack is broken: {e}"))
+    }
+
+    #[inline]
+    pub fn shot(&self, id: u8) -> &ShotDef {
+        &self.shots[id as usize % self.shots.len()]
+    }
+
+    #[inline]
+    pub fn monster(&self, kind: u8) -> &MonsterDef {
+        &self.monsters[kind as usize % self.monsters.len()]
+    }
+
+    #[inline]
+    pub fn dungeon(&self, kind: u8) -> &DungeonDef {
+        &self.dungeons[kind as usize % self.dungeons.len().max(1)]
+    }
+
+    /// The ordinary kind for a tier, by whether the ground is harsh (sand, snow or swamp).
+    pub fn kind_for(&self, tier: u8, harsh: bool) -> u8 {
+        self.tiers[(tier.clamp(1, 5) - 1) as usize][harsh as usize]
+    }
+
+    // ---- Editing ----
+    //
+    // Entries refer to each other by position, so taking one out means checking nothing
+    // still uses it and moving every later reference down by one. Each of these refuses, and
+    // says who the user is, rather than leave something pointing at nothing.
+
+    pub fn remove_shot(&mut self, i: usize) -> Result<(), String> {
+        if let Some(m) = self.monsters.iter().find(|m| m.phases.iter().flat_map(|p| &p.attacks).any(|a| a.shot as usize == i)) {
+            return Err(format!("enemy \"{}\" fires it", m.id));
+        }
+        if PLAYER_SHOTS.contains(&self.shots[i].id.as_str()) {
+            return Err("a player class fires it".into());
+        }
+        self.shots.remove(i);
+        for a in self.monsters.iter_mut().flat_map(|m| &mut m.phases).flat_map(|p| &mut p.attacks) {
+            a.shot -= (a.shot as usize > i) as u8;
+        }
+        Ok(())
+    }
+
+    pub fn remove_enemy(&mut self, i: usize) -> Result<(), String> {
+        let k = i as u8;
+        if self.tiers.iter().flatten().chain(&self.lairs).any(|&e| e == k) {
+            return Err("it lives in the realm (world.json)".into());
+        }
+        if let Some(d) = self.dungeons.iter().find(|d| d.minion == k || d.boss == k || d.dropped_by.contains(&k)) {
+            return Err(format!("the dungeon \"{}\" uses it", d.id));
+        }
+        self.monsters.remove(i);
+        let down = |e: &mut u8| *e -= (*e > k) as u8;
+        self.tiers.iter_mut().flatten().chain(&mut self.lairs).for_each(down);
+        for d in &mut self.dungeons {
+            down(&mut d.minion);
+            down(&mut d.boss);
+            d.dropped_by.iter_mut().for_each(down);
+        }
+        Ok(())
+    }
+
+    pub fn remove_skin(&mut self, i: usize) -> Result<(), String> {
+        if let Some(m) = self.monsters.iter().find(|m| m.skin as usize == i) {
+            return Err(format!("enemy \"{}\" wears it", m.id));
+        }
+        if CLASS_SKINS.contains(&self.skins[i].id.as_str()) {
+            return Err("a player class wears it".into());
+        }
+        self.skins.remove(i);
+        for m in &mut self.monsters {
+            m.skin -= (m.skin as usize > i) as u16;
+        }
+        Ok(())
+    }
+
+    pub fn remove_rig(&mut self, i: usize) -> Result<(), String> {
+        if let Some(k) = self.skins.iter().find(|k| k.rig as usize == i) {
+            return Err(format!("skin \"{}\" is built on it", k.id));
+        }
+        self.rigs.remove(i);
+        for k in &mut self.skins {
+            k.rig -= (k.rig as usize > i) as u16;
+        }
+        Ok(())
+    }
+
+    // ---- Writing ----
+
+    pub fn to_files(&self) -> Files {
+        let obj = |fields: Vec<(&str, Json)>| Json::Obj(fields.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
+        let s = |t: &str| Json::Str(t.to_string());
+        let n = |v: f64| Json::Num(v);
+        let hex = |c: u32| Json::Str(format!("#{:06X}", c & 0xFFFFFF));
+
+        let shots = Json::Arr(
+            self.shots
+                .iter()
+                .map(|d| {
+                    let path = match d.path {
+                        Path::Straight => obj(vec![("kind", s("straight"))]),
+                        Path::Wave { amp_x100, period } => obj(vec![("kind", s("wave")), ("width", n(amp_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))]),
+                        Path::Boomerang => obj(vec![("kind", s("boomerang"))]),
+                        Path::Accel { x10 } => obj(vec![("kind", s("accel")), ("tiles_per_s2", n(x10 as f64 / 10.0))]),
+                        Path::Curve { deg_x10 } => obj(vec![("kind", s("curve")), ("deg_per_s", n(deg_x10 as f64 / 10.0))]),
+                    };
+                    let mut f = vec![("id", s(&d.id)), ("name", s(&d.name)), ("speed", n(d.speed_x10 as f64 / 10.0)), ("life_ticks", n(d.life as f64)), ("radius", n(d.radius_x10 as f64 / 10.0))];
+                    f.extend([("shape", s(SHAPE_NAMES[SHAPES.iter().position(|x| *x == d.shape).unwrap_or(0)])), ("color", hex(d.color)), ("path", path)]);
+                    if d.pierce {
+                        f.push(("pierce", Json::Bool(true)));
+                    }
+                    if d.spin {
+                        f.push(("spin", Json::Bool(true)));
+                    }
+                    if let Some(sp) = &d.sprite {
+                        f.push((
+                            "sprite",
+                            obj(vec![
+                                ("file", s(&sp.file)),
+                                ("frames", n(sp.frames as f64)),
+                                ("anchor", Json::Arr(vec![n(sp.anchor.0 as f64), n(sp.anchor.1 as f64)])),
+                                ("length", n(sp.length_x100 as f64 / 100.0)),
+                                ("fps", n(sp.fps as f64)),
+                            ]),
+                        ));
+                    }
+                    obj(f)
+                })
+                .collect(),
+        );
+
+        let shot_id = |i: u8| s(&self.shots[i as usize % self.shots.len().max(1)].id);
+        let enemy_id = |i: u8| s(self.monsters.get(i as usize).map_or("", |m| m.id.as_str()));
+        let enemies = Json::Arr(
+            self.monsters
+                .iter()
+                .map(|m| {
+                    let phases = m
+                        .phases
+                        .iter()
+                        .map(|p| {
+                            let attacks = p
+                                .attacks
+                                .iter()
+                                .map(|a| {
+                                    let (aim, angle) = match a.aim {
+                                        Aim::Target(d) => ("target", d),
+                                        Aim::Spin(d) => ("spin", d),
+                                    };
+                                    let fields = vec![("shot", shot_id(a.shot)), ("count", n(a.count as f64)), ("spread", n(a.spread_x10 as f64 / 10.0)), ("every_ticks", n(a.period as f64)), ("delay_ticks", n(a.offset as f64)), ("aim", s(aim)), ("angle", n(angle as f64 / 10.0)), ("damage", n(a.dmg_pct as f64))];
+                                    obj(fields)
+                                })
+                                .collect();
+                            obj(vec![("below", n(p.below_pct as f64)), ("move", s(MOVE_NAMES[p.movement.index()])), ("distance", n(p.movement.distance() as f64)), ("speed", n(p.speed_pct as f64)), ("attacks", Json::Arr(attacks))])
+                        })
+                        .collect();
+                    let skin = s(self.skins.get(m.skin as usize).map_or("", |k| k.id.as_str()));
+                    let mut f = vec![("id", s(&m.id)), ("name", s(&m.name)), ("skin", skin)];
+                    if m.boss {
+                        f.push(("boss", Json::Bool(true)));
+                    }
+                    f.extend([("hp", n(m.hp_pct as f64)), ("reward", n(m.reward_pct as f64)), ("radius", n(m.radius_x10 as f64 / 10.0)), ("aggro", n(m.aggro as f64)), ("phases", Json::Arr(phases))]);
+                    obj(f)
+                })
+                .collect(),
+        );
+
+        let roles = |roles: &Roles, clips: &[Clip]| Json::Obj(roles.iter().enumerate().filter_map(|(r, c)| c.and_then(|c| clips.get(c as usize)).map(|c| (ROLES[r].to_string(), s(&c.name)))).collect());
+        let rigs = self
+            .rigs
+            .iter()
+            .map(|r| {
+                let clips = r.clips.iter().map(|c| obj(vec![("name", s(&c.name)), ("file", s(&c.file)), ("frames", n(c.frames as f64)), ("fps", n(c.fps as f64)), ("loop", Json::Bool(c.looping))])).collect();
+                let pair = |a: f64, b: f64| Json::Arr(vec![n(a), n(b)]);
+                let head = vec![("id", s(&r.id)), ("cell", pair(r.cell.0 as f64, r.cell.1 as f64)), ("anchor", pair(r.anchor.0 as f64, r.anchor.1 as f64)), ("dirs", n(r.dirs as f64)), ("first_faces_deg", n(r.first_deg as f64)), ("clockwise", Json::Bool(r.clockwise)), ("tile_px", n(r.tile_px as f64)), ("smooth", Json::Bool(r.smooth))];
+                let mut tail = vec![("roles", roles(&r.roles, &r.clips)), ("clips", Json::Arr(clips))];
+                if !r.torso_bob.is_empty() {
+                    tail.push(("torso_bob", Json::Arr(r.torso_bob.iter().map(|row| Json::Arr(row.iter().flat_map(|&(x, y)| [n(x as f64), n(y as f64)]).collect())).collect())));
+                }
+                obj(head.into_iter().chain(tail).collect())
+            })
+            .collect();
+        let skins = self
+            .skins
+            .iter()
+            .map(|k| {
+                let rig = self.rigs.get(k.rig as usize);
+                let layers = k.layers.iter().map(|l| obj(vec![("folder", s(&l.folder)), ("tint", hex(l.tint)), ("gain", n(l.gain_pct as f64 / 100.0))])).collect();
+                let mut f = vec![("id", s(&k.id)), ("rig", s(rig.map_or("", |r| r.id.as_str()))), ("scale", n(k.scale_pct as f64 / 100.0))];
+                if k.bob_x100 > 0 {
+                    f.push(("bob", n(k.bob_x100 as f64 / 100.0)));
+                }
+                if k.roles.iter().any(Option::is_some) {
+                    f.push(("roles", roles(&k.roles, rig.map_or(&[][..], |r| &r.clips))));
+                }
+                f.push(("layers", Json::Arr(layers)));
+                obj(f)
+            })
+            .collect();
+        let skins = obj(vec![("rigs", Json::Arr(rigs)), ("skins", Json::Arr(skins))]);
+
+        let tiers = self.tiers.iter().map(|t| obj(vec![("plain", enemy_id(t[0])), ("harsh", enemy_id(t[1]))])).collect();
+        let dungeons = self
+            .dungeons
+            .iter()
+            .map(|d| {
+                let dropped = Json::Arr(d.dropped_by.iter().map(|&k| enemy_id(k)).collect());
+                let head = vec![("id", s(&d.id)), ("name", s(&d.name)), ("tier", n(d.tier as f64)), ("minion", enemy_id(d.minion)), ("boss", enemy_id(d.boss))];
+                obj(head.into_iter().chain([("dropped_by", dropped), ("drop_per_1000", n(d.drop_per_1000 as f64)), ("in_world", Json::Bool(d.in_world)), ("color", hex(d.color))]).collect())
+            })
+            .collect();
+        let realm = obj(vec![("tiers", Json::Arr(tiers)), ("lairs", Json::Arr(self.lairs.iter().map(|&k| enemy_id(k)).collect()))]);
+        let pois = self
+            .pois
+            .iter()
+            .map(|p| {
+                let rows = Json::Arr(p.rows().iter().map(|r| s(r)).collect());
+                obj(vec![("id", s(&p.id)), ("name", s(&p.name)), ("rings", Json::Arr(vec![n(p.rings.0 as f64), n(p.rings.1 as f64)])), ("count", n(p.count as f64)), ("rows", rows)])
+            })
+            .collect();
+        let world = obj(vec![("realm", realm), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois))]);
+
+        Files { shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shipped_pack_reads_and_writes_back_the_same() {
+        let a = Content::shipped();
+        let files = a.to_files();
+        let b = Content::parse(&files).expect("what was written must read");
+        assert_eq!(a, b);
+        assert_eq!(b.to_files(), files, "writing is stable: a save with no edits changes nothing");
+        assert!(a.monsters.iter().any(|m| m.boss && m.phases.len() >= 3));
+        // The hash follows the rules, not the art.
+        let mut c = a.clone();
+        c.skins[0].scale_pct += 10;
+        c.link().unwrap();
+        assert_eq!(c.hash, a.hash);
+        c.monsters[0].hp_pct += 1;
+        c.link().unwrap();
+        assert_ne!(c.hash, a.hash);
+    }
+
+    #[test]
+    fn a_broken_pack_says_where() {
+        let good = Content::shipped().to_files();
+        let bad = Files { enemies: good.enemies.replacen("\"shot\": \"", "\"shot\": \"no-such-", 1), ..good.clone() };
+        let e = Content::parse(&bad).unwrap_err();
+        assert!(e.starts_with("enemies.json: \"") && e.contains("phase 1 attack 1") && e.contains("no-such-"), "{e}");
+        let bad = Files { shots: good.shots.replacen("\"speed\": ", "\"speed\": 9", 1), ..good.clone() };
+        assert!(Content::parse(&bad).unwrap_err().contains("\"speed\" must be between"));
+        let mut c = Content::shipped();
+        c.monsters[0].phases[0].below_pct = 90;
+        assert!(c.link().unwrap_err().contains("100%"));
+    }
+
+    #[test]
+    fn removing_keeps_every_reference_true() {
+        let mut c = Content::shipped();
+        let names = |c: &Content| c.monsters.iter().map(|m| (m.id.clone(), c.skins[m.skin as usize].id.clone(), m.phases[0].attacks.iter().map(|a| c.shots[a.shot as usize].id.clone()).collect::<Vec<_>>())).collect::<Vec<_>>();
+        let before = names(&c);
+        // In use: refused, and nothing moved.
+        assert!(c.remove_shot(c.player_shots[0] as usize).is_err());
+        assert!(c.remove_enemy(0).unwrap_err().contains("realm"));
+        assert!(c.remove_skin(c.monsters[0].skin as usize).is_err() && c.remove_rig(0).is_err());
+        assert_eq!(names(&c), before);
+        // Not in use: gone, and everything that pointed past it still points at the same thing.
+        let spare = c.shots.len();
+        c.shots.insert(1, ShotDef::new("spare", "Spare"));
+        for a in c.monsters.iter_mut().flat_map(|m| &mut m.phases).flat_map(|p| &mut p.attacks) {
+            a.shot += (a.shot >= 1) as u8;
+        }
+        c.remove_shot(1).unwrap();
+        assert_eq!((c.shots.len(), names(&c)), (spare, before.clone()));
+        let walker = c.monsters.iter().position(|m| m.id == "imp").unwrap();
+        c.remove_enemy(walker).unwrap();
+        c.link().unwrap();
+        assert_eq!(names(&c), before.into_iter().filter(|b| b.0 != "imp").collect::<Vec<_>>());
+        assert_eq!(c.monster(c.dungeon(0).boss).id, "old-grizzly");
+    }
+
+    #[test]
+    fn rows_follow_the_facing() {
+        let knight = Rig::new("eight");
+        assert_eq!((knight.row(0), knight.row(16384), knight.row(32768), knight.row(65535)), (0, 2, 4, 0));
+        let hero = Rig { dirs: 16, first_deg: 90, ..Rig::new("sixteen") };
+        assert_eq!((hero.row(16384), hero.row(0), hero.row(32768)), (0, 12, 4));
+        let ids = ["walker", "walker-2"];
+        assert_eq!(fresh_id("Walker!", ids.iter().copied()), "walker-3");
+    }
+}

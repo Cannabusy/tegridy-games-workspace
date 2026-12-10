@@ -1,0 +1,13 @@
+[package]
+name = "lw-draw"
+description = "The window, the software renderer and the sprite atlas, shared by the game client and the editor."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lw-shared = { path = "../shared" }
+
+# `RUSTFLAGS="--cfg lw_wincheck" cargo check -p lw-draw` type-checks the Windows window code
+# on any system, so it cannot rot unseen on a machine that never compiles it.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(lw_wincheck)'] }

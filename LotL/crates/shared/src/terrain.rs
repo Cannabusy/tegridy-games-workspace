@@ -1,0 +1,647 @@
+//! The map: a lobby, and a realm generated from a seed.
+//!
+//! The server picks a new seed every time it starts and sends the seed, not the map: the
+//! client generates the same realm with this same code. Generation uses only integers, so
+//! the two always agree, and so does movement over it.
+//!
+//! The realm is an island. In the middle is the landing glade where the portal drops you;
+//! difficulty rises toward the coast; biomes, ponds and the coastline come from noise.
+//! The lobby is a marble platform out at sea, reachable only by portal and by recalling.
+
+use crate::dungeon::{COLUMNS, ISOLATION, MINIONS, POCKET, POCKET_PITCH, STRIP};
+use crate::fx::*;
+use crate::rng::mix;
+
+pub const OCEAN: u8 = 0;
+pub const SHALLOW: u8 = 1;
+pub const SAND: u8 = 2;
+pub const GRASS: u8 = 3;
+pub const FOREST: u8 = 4;
+pub const SWAMP: u8 = 5;
+pub const SNOW: u8 = 6;
+pub const ROCK: u8 = 7;
+pub const MARBLE: u8 = 8;
+pub const GLADE: u8 = 9;
+/// Dungeon rock: cannot be walked through, and stops bullets.
+pub const WALL: u8 = 10;
+pub const FLOOR: u8 = 11;
+/// Asphalt: the roads that join the middle to the points of interest.
+pub const ROAD: u8 = 12;
+/// The Wilderness Ditch: a band of red earth. Beyond it is the Wilderness, where players may fight.
+pub const DITCH: u8 = 13;
+pub const CONCRETE: u8 = 14;
+/// Bare earth: the scorched ground of the Wilderness, and the yards of ruins.
+pub const DIRT: u8 = 15;
+pub const TILE_KINDS: usize = 16;
+pub const TILE_NAMES: [&str; TILE_KINDS] = ["Ocean", "Shallows", "Sand", "Grassland", "Forest", "Swamp", "Snowfield", "Stone", "Lobby", "Safe zone", "Wall", "Dungeon floor", "Road", "Wilderness Ditch", "Concrete", "Dirt"];
+
+/// The lobby's centre, in tiles from the map's corner, and its radius.
+const LOBBY_AT: i32 = 14;
+pub const LOBBY_RADIUS: Fx = tiles(10);
+/// The portal stands this far north of the lobby's centre.
+const PORTAL_NORTH: Fx = tiles(6);
+pub const PORTAL_RADIUS: Fx = ONE * 3 / 2;
+/// Nothing spawns this close to the middle of the realm.
+pub const GLADE_RADIUS: Fx = tiles(22);
+/// Camps reach this far from the middle; the coast is beyond it.
+pub const fn camp_reach(side_tiles: i32) -> Fx {
+    tiles(side_tiles / 2 - 24)
+}
+
+/// Danger comes in five rings around the middle, from just outside the landing glade out to
+/// where camps stop. Ring `t` (1..=5) starts at `ring_start(island, t)`.
+pub const RINGS: i32 = 5;
+pub const RING_INNER: Fx = GLADE_RADIUS + tiles(6);
+pub const fn ring_band(island: i32) -> Fx {
+    let b = (camp_reach(island) - RING_INNER) / RINGS;
+    if b > tiles(4) { b } else { tiles(4) }
+}
+pub const fn ring_start(island: i32, ring: i32) -> Fx {
+    RING_INNER + ring_band(island) * (ring - 1)
+}
+/// The Wilderness Ditch runs where the last ring starts: everything beyond it is the Wilderness.
+pub const fn ditch_radius(island: i32) -> Fx {
+    ring_start(island, RINGS)
+}
+
+/// A prefab point of interest, made in the editor: a little grid of tiles stamped onto the
+/// realm by the generator, which joins each one to the middle by road.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PoiDef {
+    pub id: String,
+    pub name: String,
+    pub w: u8,
+    pub h: u8,
+    /// `w * h` tiles, row by row: a tile kind, or `POI_KEEP` to leave the ground as it is.
+    pub cells: Vec<u8>,
+    /// Monster camps inside it, in tiles from its corner.
+    pub camps: Vec<(u8, u8)>,
+    /// The danger rings (1..=5) it may stand in, and how many the generator tries to place.
+    pub rings: (u8, u8),
+    pub count: u8,
+}
+
+pub const POI_KEEP: u8 = 255;
+pub const POI_MAX_SIDE: u8 = 40;
+/// How a prefab's rows are written: one character a tile. `M` is a camp on dirt.
+pub const POI_LEGEND: [(char, u8); 11] = [
+    ('.', POI_KEEP),
+    ('#', WALL),
+    ('=', ROAD),
+    ('c', CONCRETE),
+    ('d', DIRT),
+    ('g', GRASS),
+    ('f', FOREST),
+    ('s', SAND),
+    ('w', SHALLOW),
+    ('r', ROCK),
+    ('M', DIRT),
+];
+
+impl PoiDef {
+    pub fn new(id: &str) -> PoiDef {
+        PoiDef { id: id.into(), name: id.into(), w: 9, h: 7, cells: vec![POI_KEEP; 63], camps: Vec::new(), rings: (1, 5), count: 2 }
+    }
+
+    pub fn cell(&self, x: i32, y: i32) -> u8 {
+        self.cells[(y * self.w as i32 + x) as usize]
+    }
+
+    /// The prefab as rows of legend characters, camps marked `M`.
+    pub fn rows(&self) -> Vec<String> {
+        (0..self.h as i32)
+            .map(|y| {
+                (0..self.w as i32)
+                    .map(|x| {
+                        if self.camps.contains(&(x as u8, y as u8)) {
+                            return 'M';
+                        }
+                        let t = self.cell(x, y);
+                        POI_LEGEND.iter().find(|l| l.1 == t && l.0 != 'M').map_or('.', |l| l.0)
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Read rows of legend characters. Unknown characters are refused.
+    pub fn set_rows(&mut self, rows: &[&str]) -> Result<(), String> {
+        let h = rows.len();
+        let w = rows.iter().map(|r| r.chars().count()).max().unwrap_or(0);
+        if w == 0 || h == 0 || w > POI_MAX_SIDE as usize || h > POI_MAX_SIDE as usize {
+            return Err(format!("a point of interest is 1 to {POI_MAX_SIDE} tiles on a side"));
+        }
+        let (mut cells, mut camps) = (vec![POI_KEEP; w * h], Vec::new());
+        for (y, row) in rows.iter().enumerate() {
+            for (x, ch) in row.chars().enumerate() {
+                let t = POI_LEGEND.iter().find(|l| l.0 == ch).ok_or_else(|| format!("row {}: '{ch}' is not a tile (use {})", y + 1, POI_LEGEND.iter().map(|l| l.0).collect::<String>()))?.1;
+                cells[y * w + x] = t;
+                if ch == 'M' {
+                    camps.push((x as u8, y as u8));
+                }
+            }
+        }
+        (self.w, self.h, self.cells, self.camps) = (w as u8, h as u8, cells, camps);
+        Ok(())
+    }
+}
+
+/// Where the generator put a point of interest.
+#[derive(Clone, Copy, Debug)]
+pub struct PoiSite {
+    pub def: u8,
+    /// Its top-left tile.
+    pub corner: (i32, i32),
+    pub ring: u8,
+}
+
+impl PoiSite {
+    pub fn center(&self, defs: &[PoiDef]) -> V2 {
+        let d = &defs[self.def as usize];
+        V2::new(tiles(self.corner.0) + tiles(d.w as i32) / 2, tiles(self.corner.1) + tiles(d.h as i32) / 2)
+    }
+}
+
+/// One dungeon instance's place on the map: where you arrive, where things live.
+pub struct Pocket {
+    pub entrance: V2,
+    pub boss: V2,
+    pub homes: Vec<V2>,
+    /// Its square on the map, in tiles: (x, y) of the corner.
+    pub corner: (i32, i32),
+}
+
+pub struct Terrain {
+    pub seed: u64,
+    /// The whole map's side in tiles: the island's square plus the strip of dungeon pockets.
+    pub side: i32,
+    /// The island's square.
+    pub island: i32,
+    pub tiles: Vec<u8>,
+    pub pockets: Vec<Pocket>,
+    pub pois: Vec<PoiSite>,
+    /// Beyond this distance from the middle is the Wilderness.
+    pub ditch: Fx,
+}
+
+/// Can this tile be stood on? Only the sea (the edge of the world) and dungeon walls block:
+/// the realm has no walls (prefab walls are stamped as stone), so nothing out there can snag
+/// a player, a resident or a monster. Shallows only slow (see `move_step`).
+#[inline]
+pub fn blocked(tile: u8) -> bool {
+    tile == OCEAN || tile == WALL
+}
+
+fn hash(seed: u64, x: i32, y: i32) -> u32 {
+    (mix(seed ^ (x as u32 as u64) << 32 ^ y as u32 as u64) >> 40) as u32 & 255
+}
+
+/// Smooth value noise, 0..=255, with features about `cell` tiles across.
+fn noise(seed: u64, x: i32, y: i32, cell: i32) -> i32 {
+    let (gx, gy) = (x.div_euclid(cell), y.div_euclid(cell));
+    let ease = |f: i32| f * f * (3 * 256 - 2 * f) / 65536;
+    let (fx, fy) = (ease(x.rem_euclid(cell) * 256 / cell), ease(y.rem_euclid(cell) * 256 / cell));
+    let v = |dx: i32, dy: i32| hash(seed, gx + dx, gy + dy) as i32;
+    let top = v(0, 0) * (256 - fx) + v(1, 0) * fx;
+    let bottom = v(0, 1) * (256 - fx) + v(1, 1) * fx;
+    (top * (256 - fy) + bottom * fy) >> 16
+}
+
+/// How far the coast is from the middle in each direction: noise around the circle.
+fn coast(seed: u64, angle: Angle, near: i32, far: i32) -> i32 {
+    const LOBES: u32 = 40;
+    let at = angle as u32 * LOBES;
+    let (i, f) = ((at >> 16) as i32, ((at & 0xFFFF) >> 8) as i32);
+    let v = |k: i32| hash(seed ^ 0xC0A57, k.rem_euclid(LOBES as i32), 0) as i32;
+    near + (far - near) * (v(i) * (256 - f) + v(i + 1) * f) / 65536
+}
+
+impl Terrain {
+    /// Generate the map for an island `island` tiles square.
+    pub fn generate(seed: u64, island: i32, pois: &[PoiDef]) -> Terrain {
+        let total = island + STRIP;
+        let side = island;
+        let mut map = vec![OCEAN; (total * total) as usize];
+        let mid = side / 2;
+        let reach = side / 2 - 24;
+        let glade = GLADE_RADIUS >> FX_SHIFT;
+        let ditch = ditch_radius(island) >> FX_SHIFT;
+        let lobby_r = LOBBY_RADIUS >> FX_SHIFT;
+        for y in 0..side {
+            for x in 0..side {
+                let (dx, dy) = (x - mid, y - mid);
+                let d = ((dx * dx + dy * dy) as u32).isqrt() as i32;
+                let (lx, ly) = (x - LOBBY_AT, y - LOBBY_AT);
+                let tile = if lx * lx + ly * ly <= lobby_r * lobby_r {
+                    MARBLE
+                } else if d > side / 2 {
+                    OCEAN
+                } else {
+                    let shore = coast(seed, atan2(tiles(dy), tiles(dx)), reach + 6, side / 2 - 4);
+                    if d > shore + 2 {
+                        OCEAN
+                    } else if d > shore {
+                        SHALLOW
+                    } else if d > shore - 3 {
+                        SAND
+                    } else if d < glade {
+                        GLADE
+                    } else {
+                        let wet = noise(seed ^ 1, x, y, 26);
+                        let warm = noise(seed ^ 2, x, y, 34);
+                        // Past the ditch the land is scorched: green ground turns to dirt.
+                        let wild = d > ditch + 1 && noise(seed ^ 5, x, y, 7) < 200;
+                        if noise(seed ^ 3, x, y, 11) > 206 {
+                            SHALLOW
+                        } else if noise(seed ^ 4, x, y, 9) > 205 {
+                            ROCK
+                        } else if warm > 158 && wet < 120 {
+                            SAND
+                        } else if warm < 72 {
+                            SNOW
+                        } else if wet > 168 {
+                            SWAMP
+                        } else if wild {
+                            DIRT
+                        } else if wet > 124 {
+                            FOREST
+                        } else {
+                            GRASS
+                        }
+                    }
+                };
+                map[(y * total + x) as usize] = tile;
+            }
+        }
+        let sites = place_pois(&mut map, seed, island, total, pois);
+
+        // Instance space: a strip of solid rock beside the island's square, never part of the
+        // realm. Each slot gets a cave now so its monsters have somewhere to sleep; a new cave
+        // is carved over it, from a new seed, every time an instance opens there.
+        for y in 0..total {
+            for x in island..total {
+                map[(y * total + x) as usize] = WALL;
+            }
+        }
+        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois: sites, ditch: ditch_radius(island) };
+        for slot in 0..(COLUMNS * (total / POCKET_PITCH)) as usize {
+            terrain.pockets.push(Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0) });
+            terrain.carve(slot, seed ^ slot as u64);
+        }
+        terrain
+    }
+
+    /// Carve a fresh cave into an instance slot, from `seed`: an entrance chamber at the
+    /// bottom, four chambers winding upward, and a boss chamber at the top, joined by
+    /// corridors. The server does this when an instance opens; a client does it, with the
+    /// seed its portal carried, as it steps through.
+    pub fn carve(&mut self, slot: usize, seed: u64) {
+        if slot >= self.pockets.len() {
+            return;
+        }
+        let (total, i) = (self.side, slot as i32);
+        let (px, py) = (self.island + ISOLATION + (i % COLUMNS) * POCKET_PITCH, (i / COLUMNS) * POCKET_PITCH + ISOLATION / 2);
+        let map = &mut self.tiles;
+        for y in py..py + POCKET {
+            for x in px..px + POCKET {
+                map[(y * total + x) as usize] = WALL;
+            }
+        }
+        let mut rooms = vec![(20, 35, 4)];
+        for k in 1..=4 {
+            rooms.push((7 + (hash(seed ^ 0xD06, i, k) % 26) as i32, 35 - k * 6, 3 + (hash(seed ^ 0xD07, i, k) % 2) as i32));
+        }
+        rooms.push((20, 7, 6));
+        let mut dig = |cx: i32, cy: i32, r: i32| {
+            for y in (cy - r).max(1)..=(cy + r).min(POCKET - 2) {
+                for x in (cx - r).max(1)..=(cx + r).min(POCKET - 2) {
+                    if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + 1 {
+                        map[((py + y) * total + px + x) as usize] = FLOOR;
+                    }
+                }
+            }
+        };
+        for w in rooms.windows(2) {
+            let ((ax, ay, _), (bx, by, _)) = (w[0], w[1]);
+            for x in ax.min(bx)..=ax.max(bx) {
+                dig(x, ay, 1);
+            }
+            for y in ay.min(by)..=ay.max(by) {
+                dig(bx, y, 1);
+            }
+        }
+        for &(cx, cy, r) in &rooms {
+            dig(cx, cy, r);
+        }
+        let at = |x: i32, y: i32| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
+        let homes = (0..MINIONS as i32).map(|m| {
+            let (cx, cy, _) = rooms[1 + (m % 4) as usize];
+            at(cx + (m / 4 - 1), cy + (m % 3 - 1))
+        });
+        self.pockets[slot] = Pocket { entrance: at(20, 35), boss: at(20, 7), homes: homes.collect(), corner: (px, py) };
+    }
+
+    /// The tile a player in `inside` (an instance slot, or the realm) can see at (x, y).
+    /// From the realm, instance space does not exist; from inside an instance, nothing else does.
+    pub fn seen(&self, x: i32, y: i32, inside: Option<usize>) -> u8 {
+        match inside.and_then(|slot| self.pockets.get(slot)) {
+            Some(p) if x >= p.corner.0 && y >= p.corner.1 && x < p.corner.0 + POCKET && y < p.corner.1 + POCKET => self.tile(x, y),
+            Some(_) => WALL,
+            None if x >= self.island => OCEAN,
+            None => self.tile(x, y),
+        }
+    }
+
+    /// The part of the map a player in `inside` can see, as (x0, y0, x1, y1) in tiles, and
+    /// what lies beyond it.
+    pub fn bounds(&self, inside: Option<usize>) -> ((i32, i32, i32, i32), u8) {
+        match inside.and_then(|slot| self.pockets.get(slot)) {
+            Some(p) => ((p.corner.0, p.corner.1, p.corner.0 + POCKET, p.corner.1 + POCKET), WALL),
+            None => ((0, 0, self.island, self.island), OCEAN),
+        }
+    }
+
+
+    /// Which instance slot a position is inside, if any.
+    pub fn pocket_at(&self, p: V2) -> Option<usize> {
+        let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
+        (x >= self.island && y >= 0)
+            .then(|| ((y / POCKET_PITCH) * COLUMNS + ((x - self.island) / POCKET_PITCH).min(COLUMNS - 1)) as usize)
+            .filter(|&i| i < self.pockets.len())
+    }
+
+    #[inline]
+    pub fn tile(&self, x: i32, y: i32) -> u8 {
+        if x < 0 || y < 0 || x >= self.side || y >= self.side {
+            OCEAN
+        } else {
+            self.tiles[(y * self.side + x) as usize]
+        }
+    }
+
+    #[inline]
+    pub fn at(&self, p: V2) -> u8 {
+        self.tile(p.x >> FX_SHIFT, p.y >> FX_SHIFT)
+    }
+
+    pub fn lobby(&self) -> V2 {
+        V2::new(tiles(LOBBY_AT) + ONE / 2, tiles(LOBBY_AT) + ONE / 2)
+    }
+
+    pub fn portal(&self) -> V2 {
+        let l = self.lobby();
+        V2::new(l.x, l.y - PORTAL_NORTH)
+    }
+
+    pub fn realm(&self) -> V2 {
+        V2::new(tiles(self.island / 2), tiles(self.island / 2))
+    }
+
+    /// Is this spot in the Wilderness, past the ditch, where players may fight each other?
+    pub fn in_wilderness(&self, p: V2) -> bool {
+        self.pocket_at(p).is_none() && !self.in_lobby(p) && p.dist2(self.realm()) > sq(self.ditch + ONE)
+    }
+
+    /// The danger ring (1..=5) of a spot in the realm: 0 in the landing glade.
+    pub fn ring(&self, p: V2) -> u8 {
+        let d = ((p.dist2(self.realm()) as u64).isqrt()) as Fx;
+        if d < RING_INNER {
+            0
+        } else {
+            (1 + (d - RING_INNER) / ring_band(self.island)).min(RINGS) as u8
+        }
+    }
+
+    /// The point of interest this spot is inside, if any.
+    pub fn poi_at<'a>(&self, p: V2, defs: &'a [PoiDef]) -> Option<&'a PoiDef> {
+        let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
+        self.pois.iter().find_map(|s| {
+            let d = defs.get(s.def as usize)?;
+            (x >= s.corner.0 && y >= s.corner.1 && x < s.corner.0 + d.w as i32 && y < s.corner.1 + d.h as i32).then_some(d)
+        })
+    }
+
+    pub fn in_lobby(&self, p: V2) -> bool {
+        p.dist2(self.lobby()) <= sq(LOBBY_RADIUS + ONE)
+    }
+}
+
+/// Place the points of interest, join them to the middle with roads, dig the Wilderness
+/// Ditch, and stamp the prefabs. Integers only, like the rest of generation.
+fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef]) -> Vec<PoiSite> {
+    let mid = island / 2;
+    let dist = |x: i32, y: i32| (((x - mid) * (x - mid) + (y - mid) * (y - mid)) as u32).isqrt() as i32;
+    let ditch = ditch_radius(island) >> FX_SHIFT;
+    let get = |map: &[u8], x: i32, y: i32| if x < 0 || y < 0 || x >= island || y >= island { OCEAN } else { map[(y * total + x) as usize] };
+
+    // Sites: each prefab `count` times, in one of its rings, on dry land, apart from the others
+    // and clear of the ditch.
+    let mut sites: Vec<PoiSite> = Vec::new();
+    for (d, def) in defs.iter().enumerate().take(255) {
+        let (w, h) = (def.w as i32, def.h as i32);
+        let (lo, hi) = (def.rings.0.clamp(1, RINGS as u8) as i32, def.rings.1.clamp(def.rings.0.max(1), RINGS as u8) as i32);
+        for k in 0..def.count as u32 {
+            for attempt in 0..16u32 {
+                let r = mix(seed ^ 0x9015_0000 ^ (d as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
+                let ring = lo + (r % (hi - lo + 1) as u64) as i32;
+                let band = ring_band(island) >> FX_SHIFT;
+                let at = (ring_start(island, ring) >> FX_SHIFT) + w.max(h) / 2 + 1 + ((r >> 8) % (band - w.max(h) / 2).max(1) as u64) as i32;
+                let (cx, cy) = angle_step(mid, mid, ((r >> 24) & 0xFFFF) as Angle, at);
+                let (x0, y0) = (cx - w / 2, cy - h / 2);
+                let land = (y0..y0 + h).all(|y| (x0..x0 + w).all(|x| !matches!(get(map, x, y), OCEAN | MARBLE)));
+                let clear = (dist(cx, cy) - ditch).abs() > w.max(h) / 2 + 3;
+                let apart = sites.iter().all(|s| {
+                    let o = &defs[s.def as usize];
+                    x0 + w + 6 <= s.corner.0 || s.corner.0 + o.w as i32 + 6 <= x0 || y0 + h + 6 <= s.corner.1 || s.corner.1 + o.h as i32 + 6 <= y0
+                });
+                if land && clear && apart && dist(cx, cy) > (GLADE_RADIUS >> FX_SHIFT) + w.max(h) {
+                    sites.push(PoiSite { def: d as u8, corner: (x0, y0), ring: ring as u8 });
+                    break;
+                }
+            }
+        }
+    }
+
+    // Roads: nearest to the middle first, each joins the closest place already on the network
+    // (the middle, or a site nearer the middle), so the roads branch outward like a tree.
+    let centre = |s: &PoiSite| (s.corner.0 + defs[s.def as usize].w as i32 / 2, s.corner.1 + defs[s.def as usize].h as i32 / 2);
+    let mut order: Vec<usize> = (0..sites.len()).collect();
+    order.sort_by_key(|&i| {
+        let (x, y) = centre(&sites[i]);
+        dist(x, y)
+    });
+    let mut joined: Vec<(i32, i32)> = vec![(mid, mid)];
+    for (n, &i) in order.iter().enumerate() {
+        let (bx, by) = centre(&sites[i]);
+        let &(ax, ay) = joined.iter().min_by_key(|&&(x, y)| (x - bx) * (x - bx) + (y - by) * (y - by)).unwrap();
+        lay_road(map, seed ^ n as u64, island, total, (ax, ay), (bx, by));
+        joined.push((bx, by));
+    }
+
+    // The ditch: two tiles of red earth on the ring where the Wilderness starts.
+    for y in 0..island {
+        for x in 0..island {
+            let d = dist(x, y);
+            let t = &mut map[(y * total + x) as usize];
+            if (d == ditch || d == ditch + 1) && !matches!(*t, OCEAN | MARBLE) {
+                *t = DITCH;
+            }
+        }
+    }
+
+    // The prefabs themselves, over everything.
+    for s in &sites {
+        let def = &defs[s.def as usize];
+        for y in 0..def.h as i32 {
+            for x in 0..def.w as i32 {
+                let t = def.cell(x, y);
+                let (mx, my) = (s.corner.0 + x, s.corner.1 + y);
+                if t != POI_KEEP && mx >= 0 && my >= 0 && mx < island && my < island {
+                    // Out in the realm nothing blocks: a prefab's walls become stone ground
+                    // (they were meant to be drawn as raised blocks, never to trap anyone).
+                    // Walls block only in dungeons.
+                    map[(my * total + mx) as usize] = if t == WALL { ROCK } else { t };
+                }
+            }
+        }
+    }
+    sites
+}
+
+/// Integer step from (x, y) by `r` tiles at `angle`.
+fn angle_step(x: i32, y: i32, angle: Angle, r: i32) -> (i32, i32) {
+    let p = V2::new(tiles(x), tiles(y)).step(angle, tiles(r) as i64);
+    (p.x >> FX_SHIFT, p.y >> FX_SHIFT)
+}
+
+/// A road from a to b, three tiles wide, wandering gently to the side and back.
+fn lay_road(map: &mut [u8], seed: u64, island: i32, total: i32, a: (i32, i32), b: (i32, i32)) {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len = ((dx * dx + dy * dy) as u32).isqrt() as i32;
+    if len == 0 {
+        return;
+    }
+    let steps = len * 2;
+    for s in 0..=steps {
+        // Sideways wander: smooth noise along the road, fading to nothing at both ends.
+        let along = s * 128 / steps.max(1);
+        let fade = along * (128 - along) / 32;
+        let side = (noise(seed ^ 0x40AD, s, 0, 24) - 128) * fade / 128 * len / 160;
+        let x = a.0 + (dx * s - dy * side / 16) / steps;
+        let y = a.1 + (dy * s + dx * side / 16) / steps;
+        for (ox, oy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (px, py) = (x + ox, y + oy);
+            if px < 0 || py < 0 || px >= island || py >= island {
+                continue;
+            }
+            let t = &mut map[(py * total + px) as usize];
+            if !matches!(*t, OCEAN | MARBLE | WALL) {
+                *t = ROAD;
+            }
+        }
+    }
+}
+
+/// A realm's name, from its seed.
+pub fn realm_name(seed: u64) -> String {
+    const A: [&str; 12] = ["Ash", "Bryn", "Cal", "Dun", "Eld", "Fen", "Gal", "Hol", "Ith", "Mor", "Sel", "Vor"];
+    const B: [&str; 10] = ["a", "en", "ar", "os", "il", "um", "eth", "or", "an", "is"];
+    const C: [&str; 10] = ["dale", "mere", "reach", "holm", "wick", "moor", "fall", "garde", "stead", "vale"];
+    let r = mix(seed ^ 0x4E414D45);
+    format!("{}{}{}", A[(r % 12) as usize], B[(r >> 8) as usize % 10], C[(r >> 16) as usize % 10])
+}
+
+/// One tick of walking. The server and the predicting client both call exactly this.
+/// Shallow water slows; ocean and rock cannot be entered, and a blocked step slides along them.
+#[inline]
+pub fn move_step(pos: V2, mv: Option<Angle>, speed: Fx, map: &Terrain) -> V2 {
+    let Some(angle) = mv else { return pos };
+    let speed = if map.at(pos) == SHALLOW { speed * 3 / 5 } else { speed };
+    let to = pos.step(angle, speed as i64);
+    if !blocked(map.at(to)) {
+        return to;
+    }
+    let (along_x, along_y) = (V2::new(to.x, pos.y), V2::new(pos.x, to.y));
+    if !blocked(map.at(along_x)) {
+        along_x
+    } else if !blocked(map.at(along_y)) {
+        along_y
+    } else {
+        pos
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_seed_is_a_world_and_different_seeds_differ() {
+        let (a, b, c) = (Terrain::generate(7, 200, &crate::content::Content::shipped().pois), Terrain::generate(7, 200, &crate::content::Content::shipped().pois), Terrain::generate(8, 200, &crate::content::Content::shipped().pois));
+        assert_eq!(a.tiles, b.tiles);
+        assert_ne!(a.tiles, c.tiles);
+        // The lobby and the landing glade are where they should be, and the edge is sea.
+        assert_eq!(a.at(a.lobby()), MARBLE);
+        assert_eq!(a.at(a.portal()), MARBLE);
+        assert!(matches!(a.at(a.realm()), GLADE | ROAD), "roads meet in the landing glade");
+        // Points of interest stand on the map, joined by road; the ditch rings the Wilderness.
+        let defs = crate::content::Content::shipped().pois;
+        assert!(a.pois.len() >= 6);
+        for s in &a.pois {
+            assert!(a.poi_at(s.center(&defs), &defs).is_some());
+        }
+        assert!(a.tiles.iter().filter(|&&t| t == ROAD).count() > 200);
+        let east = |r: Fx| V2::new(a.realm().x + r, a.realm().y);
+        assert!(!a.in_wilderness(a.realm()) && !a.in_wilderness(east(a.ditch - ONE)) && a.in_wilderness(east(a.ditch + tiles(3))));
+        assert!(!a.in_wilderness(a.lobby()));
+        assert_eq!((a.ring(a.realm()), a.ring(east(a.ditch + ONE))), (0, 5));
+        assert_eq!(a.tile(100, 0), OCEAN);
+        // Carving a slot again from another seed gives another cave, and the same seed the same.
+        let mut d = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);
+        d.carve(0, 99);
+        assert_ne!(d.tiles, a.tiles);
+        d.carve(0, 7);
+        assert_eq!(d.tiles, a.tiles);
+        assert_eq!((a.seen(a.island + 10, 10, None), a.seen(5, 5, Some(0))), (OCEAN, WALL));
+        // Every instance slot has a floor to arrive on, a boss chamber, and a way between them.
+        assert!(!a.pockets.is_empty());
+        for p in &a.pockets {
+            assert_eq!((a.at(p.entrance), a.at(p.boss)), (FLOOR, FLOOR));
+            assert!(p.homes.len() == MINIONS && p.homes.iter().all(|&h| a.at(h) == FLOOR));
+            assert_eq!(a.pocket_at(p.entrance), a.pocket_at(p.boss));
+            assert_eq!(a.pocket_at(V2::new(tiles(p.corner.0), tiles(p.corner.1))), a.pocket_at(p.boss));
+            let mut at = p.entrance;
+            for _ in 0..2000 {
+                at = move_step(at, Some(at.angle_to(p.boss)), ONE / 4, &a);
+            }
+            assert!(at.dist2(p.entrance) > sq(tiles(3)), "the way out of the entrance must be open");
+        }
+        // An instance is a place of its own: farther from every other slot and from the realm,
+        // on one axis or the other, than anything is ever replicated.
+        assert!(a.pockets.len() >= 2 * COLUMNS as usize);
+        let apart = |(ax, ay): (i32, i32), (bx, by): (i32, i32)| (ax - bx).abs().max((ay - by).abs()) - POCKET;
+        for (i, p) in a.pockets.iter().enumerate() {
+            assert_eq!(a.pocket_at(p.entrance), Some(i));
+            assert!(p.corner.0 - a.island > crate::dungeon::VIEW_REACH);
+            assert!(a.pockets.iter().enumerate().all(|(j, q)| i == j || apart(p.corner, q.corner) > crate::dungeon::VIEW_REACH));
+        }
+        // Every direction from the middle is land as far as camps reach.
+        for k in 0..64u32 {
+            let p = a.realm().step((k * 1024) as u16, camp_reach(200) as i64 + tiles(4) as i64);
+            assert_ne!(a.at(p), OCEAN, "camps must stand on land");
+        }
+        assert_ne!(realm_name(7), realm_name(8));
+    }
+
+    #[test]
+    fn the_sea_cannot_be_walked_into_and_shallows_slow() {
+        let t = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);
+        // Walk west off the lobby: the character stops at the edge of the marble.
+        let mut p = t.lobby();
+        for _ in 0..400 {
+            p = move_step(p, Some(HALF), ONE / 5, &t);
+        }
+        assert_eq!(t.at(p), MARBLE);
+        assert!(t.lobby().x - p.x >= LOBBY_RADIUS - ONE);
+    }
+}

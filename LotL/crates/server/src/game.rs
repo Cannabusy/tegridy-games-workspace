@@ -1,0 +1,392 @@
+//! The kernel thread: the only writer of world state.
+//!
+//! Each tick it drains what the network workers queued (logins, logouts, inputs), steps the
+//! world, lets resident brains think, applies the seat rule, builds the replication frame and
+//! publishes it. It never touches a socket and never waits for one.
+
+use crate::frame::{TickFrame, Tracker, VOLLEY_TICKS};
+use crate::persist;
+use lw_kernel::config::*;
+use lw_kernel::fx::FX_SHIFT;
+use lw_kernel::harness::Harness;
+use lw_kernel::rng::mix;
+use lw_kernel::class::CLASS_COUNT;
+use lw_kernel::terrain::move_step;
+use lw_kernel::world::{Command, Input, Kind, Volley, V_EVENT};
+use lw_protocol::*;
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+pub enum Cmd {
+    Join { name: String, class: u8, worker: usize, conn: u64 },
+    Leave { ch: u32 },
+    /// Every input a network worker read in one pass over its sockets: one channel send
+    /// for the lot instead of one each.
+    Inputs(Vec<(u32, InputMsg)>),
+    Action { ch: u32, kind: u8, item: u8, qty: u16 },
+}
+
+pub enum Reply {
+    Joined { conn: u64, ch: u32, welcome: Vec<u8> },
+    Refused { conn: u64, reason: u8 },
+}
+
+#[derive(Default)]
+pub struct NetStats {
+    pub conns: AtomicI64,
+    pub bytes_out: AtomicU64,
+    pub bytes_in: AtomicU64,
+    pub snaps: AtomicU64,
+    pub skipped: AtomicU64,
+    pub kicked: AtomicU64,
+    pub trimmed: AtomicU64,
+}
+
+pub struct Shared {
+    pub frame: Mutex<Arc<TickFrame>>,
+    pub fresh: Condvar,
+    pub status: Mutex<String>,
+    pub net: NetStats,
+}
+
+pub struct Config {
+    pub world: WorldConfig,
+    pub content: Arc<lw_kernel::content::Content>,
+    pub mature: bool,
+    pub data: std::path::PathBuf,
+}
+
+/// A player's inputs waiting their turn. The server applies one a tick, in order, so every
+/// input moves the character exactly once and the client can replay them and agree.
+#[derive(Default)]
+struct Pilot {
+    queue: VecDeque<InputMsg>,
+    /// What the character is doing when no input has arrived for a tick: aiming and firing
+    /// carry on, walking does not (the late input will walk when it lands).
+    held: Input,
+    /// Smallest queue depth seen this second. Two or more means lag has piled inputs up.
+    low: usize,
+}
+
+/// More waiting inputs than this and the oldest are dropped: the player has lagged badly,
+/// and replaying a quarter-second of stale movement would be worse than a correction.
+const QUEUE_MAX: usize = 6;
+
+/// Logins are refused once the tick uses this share of its budget, so players already
+/// online never feel the newcomers.
+const LOGIN_LOAD_PCT: f64 = 90.0;
+
+fn percentile(sorted: &[f64], p: f64) -> f64 {
+    if sorted.is_empty() {
+        0.0
+    } else {
+        sorted[((sorted.len() - 1) as f64 * p).round() as usize]
+    }
+}
+
+pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
+    let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
+    if cfg.mature {
+        h.mature();
+    }
+    let mut accounts: HashMap<String, u32> = HashMap::new();
+    let mut acks: Vec<(u16, u8)> = vec![(0, 0); h.world.chars.len()];
+    let mut pilots: HashMap<u32, Pilot> = HashMap::new();
+
+    // Visitors saved by an earlier run come back as they were.
+    let save_path = cfg.data.join("accounts.tsv");
+    // Fields of a saved character that this version does not know, kept to be written back.
+    let mut extras: HashMap<u32, String> = HashMap::new();
+    for s in persist::load(&save_path) {
+        let ch = new_visitor(&mut h, &mut accounts, &mut acks, &s.name, s.class);
+        h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack);
+        if !s.extra.is_empty() {
+            extras.insert(ch, s.extra);
+        }
+    }
+    if !accounts.is_empty() {
+        println!("  loaded {} saved characters from {}", accounts.len(), save_path.display());
+    }
+    let saver = persist::saver(save_path);
+    let mut recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
+    let mut tracker = Tracker::default();
+
+    let tick_len = Duration::from_nanos(1_000_000_000 / TICK_HZ as u64);
+    let budget_ms = tick_len.as_secs_f64() * 1000.0;
+    let mut next = Instant::now() + tick_len;
+    // Rolling ten seconds of tick timings, in milliseconds.
+    let mut window: Vec<[f64; 4]> = Vec::with_capacity(TICK_HZ as usize * 10);
+    let (mut late, mut worst_p99, mut load_pct) = (0u64, 0.0f64, 0.0f64);
+    let (mut last_out, mut last_in, mut last_snaps) = (0u64, 0u64, 0u64);
+
+    loop {
+        let t0 = Instant::now();
+
+        // 1. Everything the network queued since the last tick, in arrival order.
+        while let Ok(cmd) = rx.try_recv() {
+            match cmd {
+                Cmd::Join { name, class, worker, conn } => {
+                    let reply = join(&mut h, &mut accounts, &mut acks, &name, class, load_pct, conn);
+                    if let Reply::Joined { ch, .. } = reply {
+                        pilots.insert(ch, Pilot::default());
+                    }
+                    let _ = replies[worker].send(reply);
+                }
+                Cmd::Leave { ch } => {
+                    pilots.remove(&ch);
+                    if h.world.chars[ch as usize].online {
+                        h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
+                    }
+                }
+                Cmd::Action { ch, kind, item, qty } => act(&mut h, ch, kind, item, qty as u8),
+                Cmd::Inputs(batch) => {
+                    for (ch, msg) in batch {
+                        if let Some(p) = pilots.get_mut(&ch) {
+                            p.queue.push_back(msg);
+                            if p.queue.len() > QUEUE_MAX {
+                                p.queue.pop_front();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // One input per player per tick. With none waiting the character stands for a tick
+        // and the input walks when it arrives, so the path is the same, only later. Once a
+        // second, a queue that never emptied gives up one input early to shed built-up lag.
+        let tick = h.world.tick;
+        for (&ch, p) in pilots.iter_mut() {
+            p.low = p.low.min(p.queue.len());
+            let mut take = 1;
+            if tick % TICK_HZ == ch % TICK_HZ {
+                if p.low >= 2 {
+                    take = 2;
+                }
+                p.low = usize::MAX;
+            }
+            let mut applied = false;
+            for k in 0..take {
+                let Some(msg) = p.queue.pop_front() else { break };
+                let input = Input {
+                    mv: (msg.flags & IN_MOVE != 0).then_some(msg.mv),
+                    aim: msg.aim,
+                    fire: msg.flags & IN_FIRE != 0,
+                    ability: msg.flags & IN_ABILITY != 0,
+                    reach: msg.reach,
+                };
+                if msg.flags & IN_POTION != 0 {
+                    h.world.command(ch, Command::UsePotion);
+                }
+                let (c, map) = (&mut h.world.chars[ch as usize], &h.world.terrain);
+                if k + 1 < take && !p.queue.is_empty() && c.alive() {
+                    // The extra input of a catch-up tick walks here; the tick walks the next.
+                    c.pos = move_step(c.pos, input.mv, c.speed(), map);
+                }
+                h.world.set_input(ch, input);
+                p.held = Input { mv: None, ability: false, ..input };
+                acks[ch as usize].0 = msg.seq;
+                applied = true;
+            }
+            if !applied {
+                h.world.set_input(ch, p.held);
+            }
+            acks[ch as usize].1 = p.queue.len() as u8;
+        }
+
+        // 2. The world, then the residents, then the seat rule.
+        let t1 = Instant::now();
+        h.world.step();
+        let t2 = Instant::now();
+        h.director.run(&mut h.world);
+        h.seats.update(&mut h.world, &mut h.director);
+        let t3 = Instant::now();
+
+        // 3. One frame for everyone, published to the network workers.
+        let slot = h.world.tick as usize % VOLLEY_TICKS;
+        recent[slot].clear();
+        // Only what a client cannot work out for itself is an event: monsters' volleys and
+        // abilities. A character's ordinary attacks ride on its record's attack counter.
+        recent[slot].extend(h.world.new_volleys.iter().filter(|v| v.hostile || v.flags & V_EVENT != 0));
+        let frame: Arc<TickFrame> = Arc::new(tracker.build(&h.world, &acks, &recent));
+        *shared.frame.lock().unwrap() = frame;
+        shared.fresh.notify_all();
+        let t4 = Instant::now();
+
+        let ms = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1000.0;
+        if window.len() == window.capacity() {
+            window.remove(0);
+        }
+        window.push([ms(t0, t4), ms(t1, t2), ms(t2, t3), ms(t3, t4)]);
+
+        // 4. Once a second: the status document.
+        if h.world.tick % TICK_HZ == 0 {
+            let mut totals: Vec<f64> = window.iter().map(|w| w[0]).collect();
+            totals.sort_by(|a, b| a.total_cmp(b));
+            let n = window.len() as f64;
+            let mean = |i: usize| window.iter().map(|w| w[i]).sum::<f64>() / n;
+            let p99 = percentile(&totals, 0.99);
+            worst_p99 = worst_p99.max(p99);
+            load_pct = p99 / budget_ms * 100.0;
+            let (out, inn, snaps) =
+                (shared.net.bytes_out.load(Relaxed), shared.net.bytes_in.load(Relaxed), shared.net.snaps.load(Relaxed));
+            let awake = h.world.chars.iter().filter(|c| c.kind == Kind::Resident && c.online).count();
+            let status = format!(
+                concat!(
+                    "{{\"tick\":{},\"seats\":{},\"visitors\":{},\"visitorCap\":{},\"residentsAwake\":{},\"resting\":{},\"winding\":{},",
+                    "\"tickMs\":{{\"mean\":{:.3},\"p50\":{:.3},\"p99\":{:.3},\"max\":{:.3},\"worstP99\":{:.3}}},",
+                    "\"phaseMs\":{{\"sim\":{:.3},\"brains\":{:.3},\"frame\":{:.3}}},",
+                    "\"budgetMs\":{:.2},\"loadPct\":{:.1},\"lateTicks\":{},",
+                    "\"world\":{{\"monsters\":{},\"engaged\":{},\"bullets\":{},\"volleys\":{}}},",
+                    "\"net\":{{\"conns\":{},\"outKBps\":{:.1},\"inKBps\":{:.1},\"snapsPerSec\":{},\"skipped\":{},\"kicked\":{},\"trimmed\":{}}}}}"
+                ),
+                h.world.tick,
+                h.seats.cap,
+                h.seats.visitors_online,
+                h.seats.visitor_cap,
+                awake,
+                h.seats.resting(),
+                h.seats.winding(),
+                mean(0),
+                percentile(&totals, 0.5),
+                p99,
+                totals.last().copied().unwrap_or(0.0),
+                worst_p99,
+                mean(1),
+                mean(2),
+                mean(3),
+                budget_ms,
+                load_pct,
+                late,
+                h.world.monsters.len(),
+                h.world.stats.engaged,
+                h.world.stats.bullets,
+                h.world.stats.volleys,
+                shared.net.conns.load(Relaxed),
+                (out - last_out) as f64 / 1024.0,
+                (inn - last_in) as f64 / 1024.0,
+                snaps - last_snaps,
+                shared.net.skipped.load(Relaxed),
+                shared.net.kicked.load(Relaxed),
+                shared.net.trimmed.load(Relaxed),
+            );
+            (last_out, last_in, last_snaps) = (out, inn, snaps);
+            *shared.status.lock().unwrap() = status;
+        }
+
+        // Every 20 seconds, hand the saver thread a snapshot of every account. No disk here.
+        if h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty() {
+            let mut rows: Vec<(u32, &str)> = accounts.iter().map(|(key, &ch)| (ch, key.split('#').next().unwrap_or(""))).collect();
+            rows.sort_unstable();
+            let mut text = persist::header();
+            for (ch, name) in rows {
+                let c = &h.world.chars[ch as usize];
+                // Goods and gold held in open market orders still belong to the player: the
+                // world starts fresh next run, so they are saved as if the orders were cancelled.
+                let (mut bank, mut inv) = (c.bank, c.inv);
+                for (item, book) in h.world.market.books.iter().enumerate() {
+                    bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
+                    inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
+                }
+                text += &persist::line(&persist::Saved { name: name.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, extra: extras.get(&ch).cloned().unwrap_or_default() });
+            }
+            let _ = saver.send(text);
+        }
+
+        // 5. Sleep until the next tick. An overrun slides the schedule instead of catching up,
+        //    and there is always a gap, so sockets and logins get time even under overload.
+        let now = Instant::now();
+        if now + tick_len / 10 <= next {
+            std::thread::sleep(next - now);
+            next += tick_len;
+        } else {
+            late += 1;
+            std::thread::sleep(tick_len / 10);
+            next = Instant::now() + tick_len;
+        }
+    }
+}
+
+/// A name and a class together are one character: the same name can play all four.
+fn account_key(name: &str, class: u8) -> String {
+    format!("{name}#{class}")
+}
+
+fn new_visitor(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, name: &str, class: u8) -> u32 {
+    let key = account_key(name, class);
+    let seed = key.bytes().fold(h.world.cfg.seed, |s, b| mix(s ^ b as u64));
+    let ch = h.world.add_character(Kind::Visitor, seed, class);
+    h.director.add(seed);
+    h.director.manual[ch as usize] = true;
+    acks.push((0, 0));
+    accounts.insert(key, ch);
+    ch
+}
+
+/// A visitor's request. Each becomes an ordinary kernel command, so the kernel's own checks
+/// (in the lobby, may wear this, standing on the bag) apply exactly as they do to residents.
+fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
+    let c = &h.world.chars[ch as usize];
+    if !c.online || c.kind != Kind::Visitor {
+        return;
+    }
+    match kind {
+        ACT_MOVE => h.world.command(ch, Command::MoveItem { from: a, to: b }),
+        ACT_RECALL => h.world.command(ch, Command::Recall),
+        ACT_ENTER => h.world.command(ch, Command::EnterRealm),
+        ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
+        _ => {}
+    }
+}
+
+fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, name: &str, class: u8, load_pct: f64, conn: u64) -> Reply {
+    let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').take(16).collect();
+    if name.is_empty() || class as usize >= CLASS_COUNT {
+        return Reply::Refused { conn, reason: REFUSED_VERSION };
+    }
+    // A class that is set aside plays as a Knight.
+    let class = if lw_kernel::class::playable(class) { class } else { lw_kernel::class::KNIGHT };
+    if load_pct > LOGIN_LOAD_PCT {
+        return Reply::Refused { conn, reason: REFUSED_BUSY };
+    }
+    if !h.seats.has_room() {
+        return Reply::Refused { conn, reason: REFUSED_FULL };
+    }
+    // Phase 1 has no accounts service: a name is an account, created on first use.
+    let ch = match accounts.get(&account_key(&name, class)) {
+        Some(&ch) => ch,
+        None => new_visitor(h, accounts, acks, &name, class),
+    };
+    acks[ch as usize] = (0, 0);
+    if h.world.chars[ch as usize].online {
+        return Reply::Refused { conn, reason: REFUSED_ONLINE };
+    }
+    h.seats.visitor_login(&mut h.world, &mut h.director, ch);
+
+    // The static map goes out once, at login. Nothing static is ever in a snapshot.
+    // The seed, not the map: the client generates the same realm with the same code.
+    let w = &h.world;
+    let tile = |v: i32| ((v >> FX_SHIFT) as u16).to_le_bytes();
+    let mut b = Vec::with_capacity(WELCOME_HEAD + w.camps.len() * CAMP_BYTES);
+    b.extend_from_slice(&[S_WELCOME, PROTOCOL]);
+    b.extend_from_slice(&(ch as u16).to_le_bytes());
+    b.push(TICK_HZ as u8);
+    b.extend_from_slice(&(w.cfg.side_tiles as u16).to_le_bytes());
+    b.extend_from_slice(&(h.seats.cap as u16).to_le_bytes());
+    b.push(class);
+    b.extend_from_slice(&w.cfg.seed.to_le_bytes());
+    b.extend_from_slice(&(w.camps.len() as u16).to_le_bytes());
+    // Which content pack this server runs: a client simulating from another must not play.
+    b.extend_from_slice(&w.content.hash.to_le_bytes());
+    debug_assert_eq!(b.len(), WELCOME_HEAD);
+    for c in &w.camps {
+        b.extend_from_slice(&tile(c.pos.x));
+        b.extend_from_slice(&tile(c.pos.y));
+        // 6 marks a boss's lair.
+        b.push(if c.boss { 6 } else { c.tier });
+    }
+    Reply::Joined { conn, ch, welcome: b }
+}

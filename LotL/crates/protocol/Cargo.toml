@@ -1,0 +1,7 @@
+[package]
+name = "lw-protocol"
+description = "Game wire protocol and the WebSocket transport used by the browser test client."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

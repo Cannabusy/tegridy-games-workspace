@@ -1,0 +1,216 @@
+//! What the client draws with: the content pack's skins and shots (through `lw_draw`), the
+//! ground's texels, item icons and fonts.
+
+use lw_draw::atlas::Atlas;
+use lw_draw::gfx::{Font, Sprite};
+use lw_draw::paint::{darken, lighten, Paint, Shots};
+use lw_shared::content::Content;
+use lw_shared::item::{self, Item};
+use lw_shared::terrain::*;
+use std::cell::OnceCell;
+use std::path::Path;
+use std::sync::Arc;
+
+pub const CLASS_COLOR: [u32; 4] = [0xFFE9A0, 0xDDE6F0, 0xD8C27A, 0x9DFF7A];
+
+pub struct Art {
+    pub content: Arc<Content>,
+    pub tile_px: i32,
+    /// Characters and enemies: the content pack's skins.
+    pub atlas: Atlas,
+    pub shots: Shots,
+    /// Item icons by item id, made the first time each is drawn.
+    icons: Vec<OnceCell<Sprite>>,
+    pub bag: Sprite,
+    /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
+    pub texels: Vec<Vec<u32>>,
+    pub warp: Vec<u32>,
+    /// The content pack's `sprites` folder.
+    sprites: std::path::PathBuf,
+    shots_read: bool,
+    pub small: Font,
+    pub body: Font,
+    pub title: Font,
+}
+
+
+/// The colour of each kind of ground on the minimap.
+pub const TILE_COLOR: [u32; TILE_KINDS] = [
+    0x22445A, 0x4A7C84, 0xC6B080, 0x5E7940, 0x3A5732, 0x4A553A, 0xD8DFE3, 0x7D7A74, 0xA7A49C, 0x6D8A4F, 0x343238, 0x544E5C, 0x434446, 0xA3241C, 0x93918A, 0x76603F,
+];
+
+const TIER_COLOR: [u32; 7] = [0x8C8F96, 0xB7BDC6, 0x6FA8DC, 0xA98CFF, 0xFFD24A, 0x5FE8FF, 0xFF6A4A];
+
+/// Paint an item's icon: a silhouette for what it is, coloured by its tier.
+fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
+    let mut p = Paint::new(n);
+    let c = if it.slot == item::KEY { content.dungeon(it.kind).color } else { TIER_COLOR[(it.tier as usize).min(6)] };
+    let (dark, light, wood) = (darken(c, 120), lighten(c, 130), 0x8A6238);
+    let seg = |x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32, w: f32| {
+        let (dx, dy) = (bx - ax, by - ay);
+        let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+        (x - ax - dx * t).hypot(y - ay - dy * t) < w
+    };
+    match (it.slot, it.kind) {
+        (item::WEAPON, 0) => {
+            p.fill(wood, |x, y| seg(x, y, 0.25, 0.8, 0.68, 0.32, 0.05));
+            p.fill(c, |x, y| (x - 0.74).hypot(y - 0.26) < 0.13);
+            p.fill(light, |x, y| (x - 0.71).hypot(y - 0.23) < 0.05);
+        }
+        (item::WEAPON, 1) => {
+            p.fill(c, |x, y| seg(x, y, 0.36, 0.64, 0.8, 0.2, 0.065));
+            p.fill(light, |x, y| seg(x, y, 0.4, 0.6, 0.78, 0.22, 0.02));
+            p.fill(dark, |x, y| seg(x, y, 0.24, 0.52, 0.48, 0.76, 0.045));
+            p.fill(wood, |x, y| seg(x, y, 0.2, 0.8, 0.33, 0.67, 0.05));
+        }
+        (item::WEAPON, 2) => {
+            // A rifle: stock, body, barrel, magazine.
+            p.fill(wood, |x, y| seg(x, y, 0.12, 0.62, 0.32, 0.52, 0.07));
+            p.fill(dark, |x, y| seg(x, y, 0.3, 0.52, 0.66, 0.38, 0.065));
+            p.fill(c, |x, y| seg(x, y, 0.3, 0.5, 0.64, 0.37, 0.04));
+            p.fill(dark, |x, y| seg(x, y, 0.64, 0.38, 0.92, 0.27, 0.025));
+            p.fill(dark, |x, y| seg(x, y, 0.5, 0.46, 0.56, 0.66, 0.045));
+            p.fill(light, |x, y| seg(x, y, 0.36, 0.47, 0.6, 0.38, 0.012));
+        }
+        (item::WEAPON, _) => {
+            p.fill(c, |x, y| {
+                let d = (x - 0.62).hypot(y - 0.5);
+                d < 0.42 && d > 0.34 && x < 0.62
+            });
+            p.fill(0xE8F4FC, |x, y| seg(x, y, 0.62, 0.1, 0.62, 0.9, 0.015));
+            p.fill(wood, |x, y| seg(x, y, 0.2, 0.5, 0.8, 0.5, 0.025));
+            p.fill(light, |x, y| x > 0.74 && x < 0.9 && (y - 0.5).abs() < (0.9 - x) * 0.6);
+        }
+        (item::ABILITY, 0) => {
+            p.fill(dark, |x, y| x > 0.2 && x < 0.8 && y > 0.16 && y < 0.84);
+            p.fill(c, |x, y| x > 0.26 && x < 0.8 && y > 0.16 && y < 0.78);
+            p.fill(light, |x, y| (x - 0.53).abs() < 0.035 && (y - 0.47).abs() < 0.17 || (x - 0.53).abs() < 0.12 && (y - 0.42).abs() < 0.035);
+        }
+        (item::ABILITY, 1) => {
+            p.fill(dark, |x, y| y > 0.14 && (x - 0.5).abs() < 0.36 * (1.0 - ((y - 0.3).max(0.0) / 0.62).powi(2)));
+            p.fill(c, |x, y| y > 0.2 && (x - 0.5).abs() < 0.29 * (1.0 - ((y - 0.3).max(0.0) / 0.55).powi(2)));
+            p.fill(light, |x, y| (x - 0.5).hypot(y - 0.42) < 0.09);
+        }
+        (item::ABILITY, 2) => {
+            // A grenade: body, lever, pin ring.
+            p.fill(dark, |x, y| ((x - 0.5) / 0.27).powi(2) + ((y - 0.6) / 0.31).powi(2) < 1.0);
+            p.fill(c, |x, y| ((x - 0.5) / 0.22).powi(2) + ((y - 0.6) / 0.26).powi(2) < 1.0);
+            p.fill(dark, |x, y| (y - 0.6).abs() < 0.025 && (x - 0.5).abs() < 0.22 || (x - 0.5).abs() < 0.025 && (y - 0.6).abs() < 0.26);
+            p.fill(0x6A6F76, |x, y| x > 0.42 && x < 0.6 && y > 0.22 && y < 0.34);
+            p.fill(0x9AA0A8, |x, y| seg(x, y, 0.58, 0.26, 0.74, 0.44, 0.03));
+            p.fill(light, |x, y| {
+                let d = (x - 0.34).hypot(y - 0.24);
+                d < 0.08 && d > 0.045
+            });
+        }
+        (item::ABILITY, _) => {
+            p.fill(wood, |x, y| x > 0.3 && x < 0.66 && y > 0.3 && y < 0.88);
+            p.fill(dark, |x, y| x > 0.3 && x < 0.66 && y > 0.3 && y < 0.4);
+            for k in 0..3 {
+                let ax = 0.38 + k as f32 * 0.1;
+                p.fill(c, move |x, y| seg(x, y, ax, 0.12, ax, 0.32, 0.03));
+            }
+        }
+        (item::ARMOR, kind) => {
+            let body = move |x: f32, y: f32, grow: f32| y > 0.2 - grow && y < 0.86 + grow && (x - 0.5).abs() < (if y < 0.4 { 0.38 } else { 0.26 }) + grow;
+            p.fill(dark, |x, y| body(x, y, 0.04));
+            p.fill(if kind == 2 { wood } else { c }, |x, y| body(x, y, 0.0));
+            p.fill(if kind == 0 { light } else { dark }, |x, y| (x - 0.5).abs() < 0.03 && y > 0.3 && y < 0.82);
+            if kind == 1 {
+                p.fill(light, |x, y| (y - 0.34).abs() < 0.03 && (x - 0.5).abs() < 0.3);
+            } else if kind == 2 {
+                p.fill(c, |x, y| (y - 0.6).abs() < 0.035 && (x - 0.5).abs() < 0.26);
+            }
+        }
+        (item::RING, _) => {
+            p.fill(0xD9B44A, |x, y| {
+                let d = (x - 0.5).hypot(y - 0.58);
+                d < 0.26 && d > 0.17
+            });
+            p.fill(dark, |x, y| (x - 0.5).hypot(y - 0.28) < 0.14);
+            p.fill(c, |x, y| (x - 0.5).hypot(y - 0.28) < 0.1);
+            p.fill(light, |x, y| (x - 0.47).hypot(y - 0.25) < 0.035);
+        }
+        _ => {
+            p.fill(dark, |x, y| (x - 0.3).hypot(y - 0.34) < 0.2);
+            p.fill(c, |x, y| {
+                let d = (x - 0.3).hypot(y - 0.34);
+                d < 0.16 && d > 0.07
+            });
+            p.fill(c, |x, y| seg(x, y, 0.42, 0.46, 0.82, 0.86, 0.045));
+            p.fill(c, |x, y| seg(x, y, 0.7, 0.74, 0.8, 0.64, 0.035) || seg(x, y, 0.6, 0.64, 0.68, 0.56, 0.035));
+        }
+    }
+    p.sprite()
+}
+
+impl Art {
+    /// `dir` is the content folder: the pack's files and its `sprites` folder.
+    pub fn load(dir: &Path, content: Arc<Content>) -> Art {
+        let fonts = lw_draw::Fonts::load();
+        let mut art = Art {
+            atlas: Atlas::new(dir.join("sprites"), content.clone(), 0),
+            shots: Shots::new(&content, 0),
+            content,
+            tile_px: 0,
+            icons: (0..256).map(|_| OnceCell::new()).collect(),
+            bag: Sprite::from_rgba(&[0; 4], 1, 1, 0, 0),
+            texels: Vec::new(),
+            warp: Vec::new(),
+            sprites: dir.join("sprites"),
+            shots_read: false,
+            small: fonts.small,
+            body: fonts.body,
+            title: fonts.title,
+        };
+        (art.texels, art.warp) = lw_draw::ground::textures();
+        art.rescale(46);
+        art
+    }
+
+    /// Draw at a new tile size. Cheap: sprites are kept at a few sizes and resized as drawn.
+    pub fn rescale(&mut self, tile_px: i32) {
+        if tile_px == self.tile_px {
+            return;
+        }
+        self.tile_px = tile_px;
+        self.atlas.rescale(tile_px);
+        if self.shots_read {
+            self.shots = self.shots.resized(&self.content, tile_px);
+        } else {
+            // The first time only: read the shots' pictures and build every skin the game can
+            // show at every size the atlas keeps. Zooming after this rebuilds nothing.
+            self.shots = Shots::with_art(&self.content, tile_px, Some(&self.sprites));
+            self.shots_read = true;
+            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).collect();
+            skins.sort_unstable();
+            skins.dedup();
+            self.atlas.warm(&skins);
+            if std::env::var_os("LW_ATLAS_REPORT").is_some() {
+                let r = self.atlas.report();
+                let total: usize = r.iter().map(|x| x.1).sum();
+                for (k, b) in r.iter().filter(|x| x.1 > 4 << 20) {
+                    eprintln!("atlas {k}: {} MB", b >> 20);
+                }
+                eprintln!("atlas total: {} MB", total >> 20);
+            }
+        }
+        // A loot bag: a tied sack.
+        let mut bag = Paint::new((tile_px as usize * 3 / 4).max(8));
+        bag.fill(0x3A2A18, |x, y| (x - 0.5).hypot(y - 0.62) < 0.36 || (x - 0.5).abs() < 0.16 && y > 0.12 && y < 0.4);
+        bag.fill(0xB8894A, |x, y| (x - 0.5).hypot(y - 0.62) < 0.3 || (x - 0.5).abs() < 0.1 && y > 0.16 && y < 0.4);
+        bag.fill(0xE8C27A, |x, y| (x - 0.42).hypot(y - 0.54) < 0.09);
+        bag.fill(0x7A4E22, |x, y| (y - 0.34).abs() < 0.035 && (x - 0.5).abs() < 0.14);
+        self.bag = bag.sprite();
+    }
+
+    /// The skin a class is drawn with.
+    pub fn class_skin(&self, class: u8) -> usize {
+        self.content.class_skins[class as usize & 3] as usize
+    }
+
+    pub fn icon(&self, id: u8) -> Option<&Sprite> {
+        let it = item::item(id)?;
+        Some(self.icons[id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))
+    }
+}
