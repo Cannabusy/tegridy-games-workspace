@@ -372,21 +372,22 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         st.tab = Tab::Inventory;
     }
     st.on_bag = bag;
-    let (tw, th) = (w / 4, 40);
+    // Small square buttons, the icons drawn at their own size.
+    let (tw, th) = (38, 32);
     for (k, tab) in Tab::ALL.iter().enumerate() {
         let tx = x + k as i32 * tw;
         let on = st.tab == *tab;
         let over = inside(ev, tx, y, tw - 2, th);
         skin::get().frame(c, if on || over { Frame::ButtonHot } else { Frame::Button }, tx, y, tw - 2, th);
         if on {
-            c.fill(tx + 6, y + th - 5, tw - 14, 2, RESIN);
+            c.fill(tx + 5, y + th - 4, tw - 12, 2, RESIN);
         }
         if let Some(icon) = art.tab_icons.get(k) {
             c.blit(icon, tx + (tw - 2) / 2, y + th / 2, &Look { alpha: if on || over { 256 } else { 170 }, ..Look::PLAIN });
         }
         // A pip on the inventory tab when loot lies underfoot and another tab is open.
         if *tab == Tab::Inventory && bag && !on {
-            c.fill(tx + tw - 12, y + 4, 6, 6, RESIN);
+            c.fill(tx + tw - 9, y + 3, 5, 5, RESIN);
         }
         if over && (ev.click || st.drag.is_some()) {
             st.tab = *tab;
@@ -395,6 +396,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             st.tip = Some(tab.name());
         }
     }
+    // The open tab's name beside the buttons.
+    let label = match st.tab {
+        Tab::Social => "Friends",
+        t => t.name(),
+    };
+    c.text(small, x + 4 * tw + 4, y + (th - small.line) / 2, label, SOFT);
     y += th + 8;
     let top = y;
 

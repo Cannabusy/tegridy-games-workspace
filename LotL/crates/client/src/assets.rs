@@ -260,7 +260,7 @@ impl Art {
             decor: crate::decor::Decor::load(&dir.join("sprites")),
             cursors: crate::cursor::Cursors::load(&dir.join("sprites")),
             icon_art: read_icons(&dir.join("sprites").join("items")),
-            tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 18, 2.0),
+            tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 26, 1.0),
             texels: Vec::new(),
             warp: Vec::new(),
             wall_side: Vec::new(),

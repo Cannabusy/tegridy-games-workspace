@@ -669,90 +669,66 @@ def make_cursors():
     return out
 
 
-def make_tab_icons():
-    """Side-panel tab icons, 18 x 18: inventory (a satchel), equipment (sword over a shield),
-    stats (rising bars), social (two figures)."""
-    N = 18
+TAB_ICON = 26
+
+
+def make_tab_icons(src):
+    """Side-panel tab icons, TAB_ICON px, drawn at 1x: inventory (a backpack), equipment (the
+    iron helm from the 96 px armour pack), stats (rising bars), social (two people). Each is
+    painted at 4x and scaled down, so it reads as smooth as the item art."""
+    from PIL import ImageDraw
+    B = TAB_ICON * 4
+
+    def finish(big):
+        im = big.resize((TAB_ICON, TAB_ICON), Image.LANCZOS)
+        a = np.array(im)
+        a[a[:, :, 3] < 40] = 0
+        a[:, :, 3] = np.where(a[:, :, 3] > 0, np.maximum(a[:, :, 3], 200), 0)
+        return outline(Image.fromarray(a), 0x05080C)
+
+    def canvas():
+        im = Image.new("RGBA", (B, B))
+        return im, ImageDraw.Draw(im)
+
     out = []
+    # A backpack: body, flap, pocket, buckle and straps.
+    im, d = canvas()
+    d.rounded_rectangle((18, 26, 86, 98), 16, fill=(122, 78, 44, 255), outline=(62, 36, 20, 255), width=4)
+    d.rounded_rectangle((24, 30, 50, 94), 10, fill=(146, 96, 56, 255))
+    d.rounded_rectangle((30, 62, 74, 92), 8, fill=(104, 64, 34, 255), outline=(62, 36, 20, 255), width=3)
+    d.pieslice((16, 10, 88, 66), 180, 360, fill=(150, 98, 54, 255), outline=(62, 36, 20, 255), width=4)
+    d.rectangle((18, 36, 86, 44), fill=(150, 98, 54, 255))
+    d.line((18, 42, 86, 42), fill=(62, 36, 20, 255), width=4)
+    d.rounded_rectangle((44, 34, 60, 52), 4, fill=(232, 190, 80, 255), outline=(120, 84, 24, 255), width=3)
+    d.arc((34, 2, 70, 30), 180, 360, fill=(84, 52, 28, 255), width=6)
+    out.append(("inventory", finish(im)))
 
-    def grid(rows, palette):
-        a = np.zeros((N, N, 4), np.uint8)
-        for y, row in enumerate(rows):
-            for x, ch in enumerate(row):
-                if ch in palette and 1 <= x < N - 1 and 1 <= y < N - 1:
-                    a[y, x] = rgba(palette[ch])
-        return outline(Image.fromarray(a, "RGBA"), 0x05080C)
+    # Equipment: Austin's iron helm.
+    helm = Image.open(os.path.join(src.folder, "RPG-Armor-Shields-Icons-96px-FREE-Sample/RPG-Armor-Shields-Icons-96px-FREE-Sample/sprites/1x/02_iron_helm.png")).convert("RGBA")
+    helm = helm.crop(helm.getbbox())
+    k = (B - 6) / max(helm.size)
+    helm = helm.resize((round(helm.width * k), round(helm.height * k)), Image.LANCZOS)
+    im = Image.new("RGBA", (B, B))
+    im.alpha_composite(helm, ((B - helm.width) // 2, (B - helm.height) // 2))
+    out.append(("equipment", finish(im)))
 
-    bag = [
-        "",
-        "      dddddd",
-        "     d......d",
-        "     d.    .d",
-        "   bbbbbbbbbbbb",
-        "  bBBBBBBBBBBBBb",
-        "  bBLLLLLLLLLLBb",
-        "  bBLLLLggLLLLBb",
-        "  bBLLLLggLLLLBb",
-        "  bBBBBBBBBBBBBb",
-        "  bBLLLLLLLLLLBb",
-        "  bBLLLLLLLLLLBb",
-        "  bBLLLLLLLLLLBb",
-        "  bBBBBBBBBBBBBb",
-        "   bbbbbbbbbbbb",
-    ]
-    out.append(("Inventory", grid(bag, {"d": 0x6A4424, ".": 0x8A5A30, "b": 0x4A2E18, "B": 0x7A4E26, "L": 0xA8703A, "g": 0xFFD24A})))
-    gear = [
-        "              ww",
-        "             wWw",
-        "  sssssss   wWw",
-        "  sSSSSSs  wWw",
-        "  sSRRRSs wWw",
-        "  sSRRRSswWw",
-        "  sSRRRSWWw",
-        "  sSSRSWWw",
-        "  sSSSWWw",
-        "   sSgSs",
-        "    gsgg",
-        "   ggsSgg",
-        "  gg  sSs",
-        "  g     s",
-    ]
-    out.append(("Equipment", grid(gear, {"s": 0x3A4A5E, "S": 0x6A84A0, "R": 0xC8463A, "w": 0x8A9AAA, "W": 0xE8F0F8, "g": 0xC89A4A})))
-    bars = [
-        "",
-        "             GG",
-        "            GHHG",
-        "             GG",
-        "        BB",
-        "       BCCB",
-        "  AA   BCCB  GG",
-        " ACCA  BCCB GHHG",
-        " ACCA  BCCB GHHG",
-        " ACCA  BCCB GHHG",
-        " ACCA  BCCB GHHG",
-        " ACCA  BCCB GHHG",
-        " ACCA  BCCB GHHG",
-        "kkkkkkkkkkkkkkkkk",
-    ]
-    out.append(("Stats", grid(bars, {"A": 0xC8382E, "B": 0x2E6FC8, "C": 0xFFFFFF, "G": 0x4AA83A, "H": 0x9DFF7A, "k": 0x8A9AAA})))
-    people = [
-        "",
-        "    hhh",
-        "   hHHHh   ppp",
-        "   hHHHh  pPPPp",
-        "   hHHHh  pPPPp",
-        "    hhh   pPPPp",
-        "  ccccccc  ppp",
-        " cCCCCCCCcqqqqqq",
-        " cCCCCCCCcQQQQQq",
-        " cCCCCCCCcQQQQQq",
-        " cCCCCCCCcQQQQQq",
-        " cCCCCCCCcQQQQQq",
-        " ccccccccc qqqqq",
-    ]
-    out.append(("Social", grid(people, {"h": 0x8A5A3A, "H": 0xF0C8A0, "c": 0x1E4A7A, "C": 0x4A8AD8, "p": 0x6A4A2A, "P": 0xE0B080, "q": 0x7A2A2A, "Q": 0xD85A4A})))
+    # Stats: three rising bars over a base line.
+    im, d = canvas()
+    for i, (h, c, dark) in enumerate([(34, (210, 70, 60), (120, 30, 26)), (58, (70, 140, 230), (30, 70, 130)), (82, (110, 210, 90), (50, 110, 40))]):
+        x = 12 + i * 28
+        d.rounded_rectangle((x, 94 - h, x + 22, 94), 4, fill=c + (255,), outline=dark + (255,), width=4)
+        d.rectangle((x + 5, 98 - h, x + 9, 90), fill=tuple(min(255, v + 70) for v in c) + (255,))
+    d.rectangle((6, 94, 98, 100), fill=(220, 200, 150, 255))
+    out.append(("stats", finish(im)))
+
+    # Social: two people, one behind the other.
+    im, d = canvas()
+    for (cx, cy, body, skin, dark) in [(64, 30, (60, 110, 200), (236, 196, 160), (24, 50, 100)), (40, 40, (210, 150, 50), (244, 206, 170), (110, 70, 20))]:
+        d.pieslice((cx - 26, cy + 28, cx + 26, cy + 92), 180, 360, fill=body + (255,), outline=dark + (255,), width=4)
+        d.rectangle((cx - 26, cy + 58, cx + 26, cy + 66), fill=body + (255,))
+        d.ellipse((cx - 15, cy - 6, cx + 15, cy + 26), fill=skin + (255,), outline=dark + (255,), width=4)
+    out.append(("social", finish(im)))
     return out
-
 
 def coin_pile(src, n):
     """The coin pack draws at 4x on a 256 px canvas: take it back to its own pixels."""
@@ -880,7 +856,7 @@ def main():
         save(strip(frames), "fx", f"{out_name}.png")
 
     # Side-panel tab icons: one strip in the order of `ui::Tab`.
-    save(strip([im for _, im in make_tab_icons()]), "ui", "tabs.png")
+    save(strip([im for _, im in make_tab_icons(src)]), "ui", "tabs.png")
 
     # Projectiles for the Soldier.
     save(strip(make_rifle_round()), "fx", "RifleRound.png")
