@@ -79,6 +79,10 @@ pub const BANK_EXPANSION_TIER: u8 = 9;
 pub const FURY_TINCTURE: u8 = BANK_EXPANSION + 1;
 pub const WARD_TINCTURE: u8 = BANK_EXPANSION + 2;
 const TINCTURE_END: u8 = WARD_TINCTURE + 1;
+/// Used from the pack: 1 to 100 gold. Any monster anywhere may drop one, one kill in
+/// `GOLD_POUCH_ODDS`: the only gold that comes from fighting.
+pub const GOLD_POUCH: u8 = TINCTURE_END;
+pub const GOLD_POUCH_ODDS: u32 = 500_000;
 
 /// The item id of quick slot `q`'s consumable.
 pub const fn quick_item(q: usize) -> Gear {
@@ -396,6 +400,7 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         KEY_BASE..KEY_END => return Some(Item { id, slot: KEY, kind: id - KEY_BASE, tier: 0, mods: Mods::default() }),
         HEALTH_POTION..POTION_END => return Some(Item { id, slot: POTION, kind: id - HEALTH_POTION, tier: 0, mods: Mods::default() }),
         BANK_EXPANSION => return Some(Item { id, slot: TOKEN, kind: 0, tier: 0, mods: Mods::default() }),
+        GOLD_POUCH => return Some(Item { id, slot: TOKEN, kind: 1, tier: 0, mods: Mods::default() }),
         FURY_TINCTURE..TINCTURE_END => return Some(Item { id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
@@ -421,6 +426,7 @@ impl Item {
             ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][self.tier as usize & 7].to_string(),
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
+            TOKEN if self.kind == 1 => "Gold Pouch".to_string(),
             TOKEN => "Bank Expansion".to_string(),
             // Which dungeon a key opens is content: whoever shows it adds that name.
             _ => "Key".to_string(),
@@ -484,6 +490,7 @@ impl Item {
             WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),
+            TOKEN if self.kind == 1 => "Double-click to open: 1 to 100 gold".to_string(),
             TOKEN => "Double-click: eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health. Goes in a quick slot (F)", crate::class::POTION_HEAL_PCT),
             POTION if self.kind == 1 => format!("Restores {}% mana. Goes in a quick slot (V)", crate::class::POTION_MANA_PCT),

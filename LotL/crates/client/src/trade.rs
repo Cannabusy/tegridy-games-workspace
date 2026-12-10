@@ -185,8 +185,8 @@ fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
 }
 
 /// What a sensible price is when nothing has traded yet: the default worth (`town::default_price`).
-fn fallback_price(code: u64) -> u32 {
-    town::default_price(code).clamp(1, u32::MAX as i64) as u32
+fn fallback_price(g: &Game, code: u64) -> u32 {
+    town::price_in(code, &g.content.dungeons).clamp(1, u32::MAX as i64) as u32
 }
 
 impl Trade {
@@ -562,13 +562,14 @@ impl Trade {
                 c.blit(sprite, x + 32, ry + 18, &Look::PLAIN);
             }
             c.text(&art.body, x + 58, ry + 7, &code_name(g, code), FROST);
-            let price = gold_text(line.price as u64);
+            let each = town::shop_price(line, &g.content.dungeons);
+            let price = gold_text(each as u64);
             coin(c, art, x + w - 230, ry + 18);
             c.text(&art.body, x + w - 216, ry + 7, &price, RESIN);
-            if button(c, &art.small, ev, x + w - 140, ry + 4, 58, 28, "Buy", bank >= line.price) {
+            if button(c, &art.small, ev, x + w - 140, ry + 4, 58, 28, "Buy", bank >= each) {
                 out.push(TradeReq { op: TR_SHOP_BUY, a: i as u8, qty: 1, ..TradeReq::default() });
             }
-            if line.goods == Goods::Potion && button(c, &art.small, ev, x + w - 76, ry + 4, 58, 28, "x10", bank >= line.price * 10) {
+            if line.goods == Goods::Potion && button(c, &art.small, ev, x + w - 76, ry + 4, 58, 28, "x10", bank >= each * 10) {
                 out.push(TradeReq { op: TR_SHOP_BUY, a: i as u8, qty: 10, ..TradeReq::default() });
             }
         }
@@ -757,7 +758,7 @@ impl Trade {
         // The guide price: what it last sold for, else the best offer, else a fair guess. Filled in
         // once, when the quote arrives; after that the price is the player's.
         let guide = q.map_or(0, |q| if q.last > 0 { q.last } else if buy && q.ask > 0 { q.ask } else if !buy && q.bid > 0 { q.bid } else { q.ask.max(q.bid) });
-        let guide = if guide > 0 { guide } else { fallback_price(code) };
+        let guide = if guide > 0 { guide } else { fallback_price(g, code) };
         if self.ex.priced != code && (q.is_some() || self.ex.price == 0) {
             self.ex.price = guide;
             if q.is_some() {

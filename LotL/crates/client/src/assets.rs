@@ -192,12 +192,21 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
 }
 
 /// The key an item's picture has in `sprites/items/index.json`: "<Kind>/<tier>" (its kind
-/// name: "Iron Sword" -> "Sword/1", "Riot Shield/2"), "Ring/<tier>", or "Key". Keys not in the
-/// index fall back to the painted icon, so new items show something until they get art.
-pub fn icon_key(it: &Item) -> String {
+/// name: "Iron Sword" -> "Sword/1", "Riot Shield/2"), "Ring/<tier>", "Key/<grade>" (a plainer
+/// key for an easier dungeon), "scroll" or "pouch". Keys not in the index fall back to the
+/// painted icon, so new items show something until they get art.
+pub fn icon_key(it: &Item, content: &Content) -> String {
     match it.slot {
         item::RING => format!("Ring/{}", it.tier),
-        item::KEY => "Key".to_string(),
+        item::KEY => {
+            let grade = match content.dungeon(it.kind).tier {
+                0..=2 => 0,
+                3..=4 => 1,
+                _ => 2,
+            };
+            format!("Key/{grade}")
+        }
+        item::TOKEN => if it.kind == 1 { "pouch" } else { "scroll" }.to_string(),
         item::POTION => ["potion-hp", "potion-mp", "tincture-fury", "tincture-ward"][it.kind as usize & 3].to_string(),
         _ => format!("{}/{}", it.kind_name(), it.tier),
     }
@@ -326,7 +335,7 @@ impl Art {
     /// By base id: enchantments do not change the picture (the slot's border shows rarity).
     pub fn icon(&self, g: item::Gear) -> Option<&Sprite> {
         let it = item::item(g)?;
-        if let Some(s) = self.icon_art.get(&icon_key(&it)) {
+        if let Some(s) = self.icon_art.get(&icon_key(&it, &self.content)) {
             return Some(s);
         }
         Some(self.icons[it.id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))

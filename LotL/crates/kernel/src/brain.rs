@@ -489,8 +489,7 @@ impl Brain {
         let (mut tier, mut best_score) = (1, i64::MIN);
         for t in 1..=cap {
             let (herb, ore, essence) = DROPS[t as usize - 1];
-            let loot = monster_gold(t)
-                + (herb as i64 * mid(HERB) + ore as i64 * mid(ORE) + essence as i64 * mid(ESSENCE)) / 100;
+            let loot = (herb as i64 * mid(HERB) + ore as i64 * mid(ORE) + essence as i64 * mid(ESSENCE)) / 100;
             let xp = 80 * t as i64 * t as i64;
             let ticks = monster_hp(t) as i64 * TICK_HZ as i64 / me.dps().max(1) + 60;
             let score = (greed * loot + (255 - greed) * xp) / ticks;
@@ -611,7 +610,7 @@ impl Brain {
         let greed = self.persona.greed as i64;
         let ask = |code: u64, n: u32| {
             let q = s.market(code);
-            let base = if q.last > 0 { q.last } else { town::default_price(code) };
+            let base = if q.last > 0 { q.last } else { s.price(code) };
             let u = below(roll(self.seed, tick, P_PRICE + 40 + n), 31) as i64;
             (base * (95 + u + greed * 25 / 255) / 100).max(1)
         };

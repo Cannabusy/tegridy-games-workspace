@@ -144,8 +144,9 @@ pub const SHOP_LINES: [ShopLine; 9] = [
     ShopLine { goods: Goods::Gear { slot: item::WEAPON, tier: 2 }, price: 900 },
     ShopLine { goods: Goods::Gear { slot: item::ABILITY, tier: 2 }, price: 750 },
     ShopLine { goods: Goods::Gear { slot: item::ARMOR, tier: 2 }, price: 750 },
-    ShopLine { goods: Goods::Key(3), price: 600 },
-    ShopLine { goods: Goods::Key(0), price: 1500 },
+    // Key prices come from the dungeon (`shop_price`); these are only what they work out to.
+    ShopLine { goods: Goods::Key(0), price: 600 },
+    ShopLine { goods: Goods::Key(3), price: 3600 },
 ];
 
 /// The item id a shop line gives a character of this class (0 for a potion).
@@ -169,6 +170,32 @@ pub const RING_PRICES: [i64; 4] = [300, 1_200, 3_500, 9_000];
 /// Per cent of the plain price, by rarity (common, rare, epic, legendary).
 pub const RARITY_PRICE_PCT: [i64; 4] = [100, 150, 250, 400];
 
+/// What a dungeon's key is worth: by the dungeon's difficulty (its tier, which sets what its
+/// monsters and boss drop), and half as much again for a dungeon whose portal no monster
+/// leaves in the realm (its key is the only way in).
+pub fn key_price(d: &crate::dungeon::DungeonDef) -> i64 {
+    let t = d.tier.max(1) as i64;
+    let base = 100 * t * t;
+    if d.drop_per_1000 == 0 { base * 3 / 2 } else { base }
+}
+
+/// What something is worth by default, with keys priced by their dungeon.
+pub fn price_in(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> i64 {
+    match item::item(code).filter(|it| code & STACKABLE == 0 && it.slot == item::KEY) {
+        Some(it) => dungeons.get(it.kind as usize).map_or(default_price(code), key_price),
+        None => default_price(code),
+    }
+}
+
+/// What the shop asks for a line: keys at half again their worth (rounded to 50), so the
+/// Market is always the cheaper way to buy one; the rest as listed.
+pub fn shop_price(line: &ShopLine, dungeons: &[crate::dungeon::DungeonDef]) -> i64 {
+    match line.goods {
+        Goods::Key(d) => dungeons.get(d as usize).map_or(line.price, |d| (key_price(d) * 3 / 2 + 49) / 50 * 50),
+        _ => line.price,
+    }
+}
+
 /// What something is worth by default, in gold: the Market's guide before anything has sold,
 /// and the price residents start from when they buy and sell. The shop never buys anything
 /// back; gold only changes hands between players (and residents, who play like them).
@@ -183,6 +210,7 @@ pub fn default_price(code: u64) -> i64 {
     let Some(it) = item::item(code) else { return 0 };
     let plain = match it.slot {
         item::KEY => 450,
+        item::TOKEN if it.kind == 1 => 60,
         item::TOKEN => 50_000,
         item::POTION => 20,
         item::RING => RING_PRICES[it.tier as usize & 3],
@@ -272,7 +300,7 @@ mod tests {
                 let id = shop_item(line.goods, class);
                 assert!(line.goods == Goods::Potion || item::item(id).is_some());
                 // What it goes for on the Market is always under the shop's price.
-                assert!(line.goods == Goods::Potion || default_price(id) < line.price);
+                assert!(matches!(line.goods, Goods::Potion | Goods::Key(_)) || default_price(id) < line.price);
             }
         }
         // The chests sit inside the room, apart from each other and from the door.

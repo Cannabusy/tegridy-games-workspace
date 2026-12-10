@@ -124,6 +124,12 @@ for k, n in enumerate(range(24, 48)):
     ICONS[f"crossbow/{k}"] = ("bow", n)
 for k, n in enumerate(range(36, 48)):
     ICONS[f"amulet/{k}"] = ("shield", n)
+# Dungeon keys by difficulty: rusty iron for the easy dungeons, silver, then jewelled gold.
+ICONS["Key/0"] = ("icon", 17)
+ICONS["Key/1"] = ("icon", 18)
+ICONS["Key/2"] = ("icon", 19)
+# The Gold Pouch: the gold loot bag at twice its size.
+ICONS["pouch"] = ("bag", "gold")
 
 
 def rgba(c, a=255):
@@ -164,6 +170,10 @@ class Src:
             return Image.open(self.path("bows", f"Icon{which + 1}.png")).convert("RGBA")
         if kind == "shield":
             return Image.open(self.path("shields", f"Icon{which + 1}.png")).convert("RGBA")
+        if kind == "bag":
+            _, c, g = next(b for b in BAGS if b[0] == which)
+            im = make_bag(c, gem=g)
+            return im.resize((im.width * 2, im.height * 2), Image.NEAREST)
         if kind == "icon":
             return Image.open(self.path("icons", f"icon{which}.png")).convert("RGBA")
         if kind == "potion":

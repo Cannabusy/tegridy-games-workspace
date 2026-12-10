@@ -155,6 +155,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut social = crate::social::Social::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     let mut social_due = false;
     let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), ..Owners::default() };
+    owners.load_daily(cfg.data.join("daily.tsv"));
     // Set when characters are made or deleted, so the change is on disk at once.
     let mut save_now = false;
     for s in persist::load(&save_path) {
@@ -602,6 +603,11 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
         }
     }
     h.seats.visitor_login(&mut h.world, &mut h.director, ch);
+    // Logging in pays the account its daily gold, once per calendar day (UTC) on this world.
+    let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86_400);
+    if owners.claim_daily(account, today) {
+        h.world.grant_daily(ch);
+    }
 
     // The static map goes out once, at login. Nothing static is ever in a snapshot.
     // The seed, not the map: the client generates the same realm with the same code.

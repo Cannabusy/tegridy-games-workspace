@@ -19,6 +19,47 @@ pub struct Owners {
     pub here: u8,
     /// Where deleted characters are written, one save line each, in case one must come back.
     pub graveyard: PathBuf,
+    /// Account (lowercase) to the last day number (days since 1970, UTC) its login gold was paid.
+    pub daily: HashMap<String, u64>,
+    /// Where `daily` is kept: one `account<TAB>day` line each.
+    pub daily_file: PathBuf,
+}
+
+impl Owners {
+    /// Reads who has had today's login gold.
+    pub fn load_daily(&mut self, file: PathBuf) {
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            for line in text.lines() {
+                if let Some((a, d)) = line.split_once('\t') {
+                    if let Ok(d) = d.trim().parse() {
+                        self.daily.insert(a.to_string(), d);
+                    }
+                }
+            }
+        }
+        self.daily_file = file;
+    }
+
+    /// True once a day per account: the account has not been paid its login gold today.
+    /// Writes the record at once, so a restart cannot pay twice.
+    pub fn claim_daily(&mut self, account: &str, today: u64) -> bool {
+        let key = account.to_lowercase();
+        if self.daily.get(&key).is_some_and(|&d| d >= today) {
+            return false;
+        }
+        self.daily.insert(key, today);
+        let mut out = String::new();
+        for (a, d) in &self.daily {
+            out.push_str(&format!("{a}\t{d}\n"));
+        }
+        if !self.daily_file.as_os_str().is_empty() {
+            let tmp = self.daily_file.with_extension("tmp");
+            if std::fs::write(&tmp, out).is_ok() {
+                let _ = std::fs::rename(&tmp, &self.daily_file);
+            }
+        }
+        true
+    }
 }
 
 pub fn name_of(key: &str) -> &str {

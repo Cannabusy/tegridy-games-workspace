@@ -915,6 +915,15 @@ impl World {
         self.move_pets(from, to);
     }
 
+    /// The daily reward for logging in: `DAILY_GOLD` into the bank. The server decides when
+    /// an account has earned it (once a day); residents get theirs once a day of uptime.
+    pub fn grant_daily(&mut self, id: u32) {
+        let Some(c) = self.chars.get_mut(id as usize) else { return };
+        c.bank += DAILY_GOLD;
+        self.ledger.gold_minted += DAILY_GOLD;
+        self.exchange.rev[id as usize] += 1;
+    }
+
     /// A character made on an account that already has one: the account had its starting
     /// gold already, so this one gives its own back.
     pub fn forfeit_start_gold(&mut self, id: u32) {
@@ -1449,6 +1458,14 @@ impl World {
         if tick % TICK_HZ == 0 {
             self.tend_dungeons();
             self.tend_realm();
+            // Residents' daily reward: once a day of uptime, each awake resident.
+            if tick > 0 && tick % secs(86_400) == 0 {
+                for i in 0..self.chars.len() as u32 {
+                    if self.chars[i as usize].kind == Kind::Resident && self.chars[i as usize].online {
+                        self.grant_daily(i);
+                    }
+                }
+            }
             // Carried gold goes to the bank by itself once its owner is somewhere safe.
             for i in 0..self.chars.len() {
                 let c = self.chars[i];
@@ -1684,13 +1701,9 @@ impl World {
         // Faucets: gold, materials and experience go to whoever landed the last hit.
         let c = &mut self.chars[owner as usize];
         c.kills += 1;
-        // Monsters pay gold to residents only. A player's gold comes from the Market, from
-        // what they buy with real money and (later) from battle pass rewards.
-        if c.kind == Kind::Resident {
-            let gold = monster_gold(tier) * def.reward_pct as i64 / 100;
-            c.gold += gold;
-            self.ledger.gold_minted += gold;
-        }
+        // Monsters pay no gold, to anyone. Gold comes from the daily login reward, the rare
+        // Gold Pouch, real-money purchases and (later) the battle pass, and moves between
+        // players and residents at the Market.
         let (herb, ore, essence) = DROPS[tier as usize - 1];
         let r = roll(seed ^ ((idx as u64) << 8), tick, P_LOOT);
         for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
@@ -1716,7 +1729,11 @@ impl World {
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
         let ring = (tier as usize).clamp(1, 10) - 1;
         let boost = if pocket != 255 { 150 } else { 100 };
-        let mut drops: [item::Gear; 4] = [0; 4];
+        let mut drops: [item::Gear; 5] = [0; 5];
+        // Any monster, anywhere: once in a long while, a pouch of gold.
+        if below(mix(g ^ 0x9017), item::GOLD_POUCH_ODDS) == 0 {
+            drops[4] = item::GOLD_POUCH as item::Gear;
+        }
         // The rarest thing in the game: the hardest bosses, one kill in a million.
         if def.boss && tier >= item::BANK_EXPANSION_TIER && below(mix(g ^ 0xBA4C), item::BANK_EXPANSION_ODDS) == 0 {
             drops[3] = item::BANK_EXPANSION as item::Gear;
@@ -2298,6 +2315,17 @@ impl World {
                 if let Some(item::Item { slot: item::POTION, kind, .. }) = held {
                     return self.move_quick(id, AT_PACK + slot, AT_QUICK + kind);
                 }
+                // A gold pouch: 1 to 100 gold, wherever you are.
+                if let Some(item::Item { slot: item::TOKEN, kind: 1, .. }) = held {
+                    let gold = 1 + below(roll(c.seed, self.tick, P_GEAR + 97), 100) as i64;
+                    let c = &mut self.chars[id as usize];
+                    c.pack[slot as usize] = 0;
+                    c.inv_rev += 1;
+                    c.bank += gold;
+                    self.ledger.gold_minted += gold;
+                    self.exchange.rev[id as usize] += 1;
+                    return;
+                }
                 // A bank expansion: eight more slots, wherever you are.
                 if let Some(item::Item { slot: item::TOKEN, .. }) = held {
                     if self.vaults[id as usize].len() + VAULT_STEP <= VAULT_MAX {
@@ -2531,7 +2559,7 @@ impl World {
             Command::ShopBuy { line, qty } => {
                 let Some(l) = town::SHOP_LINES.get(line as usize) else { return };
                 let qty = if l.goods == Goods::Potion { qty.clamp(1, 100) } else { 1 };
-                let cost = l.price * qty as i64;
+                let cost = town::shop_price(l, &self.content.dungeons) * qty as i64;
                 let c = &mut self.chars[i];
                 if c.bank < cost {
                     return;
@@ -2860,6 +2888,11 @@ impl Senses<'_> {
             }
         }
         n
+    }
+
+    /// What something is worth by default (keys by their dungeon).
+    pub fn price(&self, code: u64) -> i64 {
+        town::price_in(code, &self.0.content.dungeons)
     }
 
     /// The Market for anything, by its code.

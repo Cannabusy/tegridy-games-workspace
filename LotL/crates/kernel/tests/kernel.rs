@@ -1087,3 +1087,52 @@ fn a_full_realm_opens_the_next() {
     assert_eq!(w.terrain.realm_of(w.chars[last as usize].pos), Some(1), "through the second portal, into the second realm");
     assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }
+
+/// Austin's rule: gold comes from logging in, the rare Gold Pouch and trade; never from monsters.
+#[test]
+fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
+    use lw_kernel::item;
+    use lw_kernel::town;
+    use lw_kernel::world::Command;
+    let mut h = small(7, 40, 0);
+    h.step();
+    let minted = h.world.ledger.gold_minted;
+    for _ in 0..secs(300) {
+        h.step();
+    }
+    let kills: u32 = h.world.chars.iter().map(|c| c.kills).sum();
+    assert!(kills > 0, "residents should have hunted");
+    assert_eq!(h.world.ledger.gold_minted, minted, "{kills} kills minted gold");
+    h.world.audit().expect("conservation");
+
+    // The daily login reward, and the Gold Pouch: 1 to 100 gold, then it is gone.
+    let w = &mut h.world;
+    let a = (0..w.chars.len() as u32).find(|&i| w.chars[i as usize].online).unwrap();
+    let bank = w.chars[a as usize].bank;
+    w.grant_daily(a);
+    assert_eq!(w.chars[a as usize].bank, bank + DAILY_GOLD);
+    let slot = w.chars[a as usize].pack.iter().position(|&g| g == 0).unwrap();
+    w.chars[a as usize].pack[slot] = item::GOLD_POUCH as item::Gear;
+    let bank = w.chars[a as usize].bank;
+    w.command(a, Command::UseItem { slot: slot as u8 });
+    w.step();
+    let got = w.chars[a as usize].bank - bank;
+    assert!((1..=100).contains(&got), "pouch gave {got}");
+    assert_eq!(w.chars[a as usize].pack[slot], 0, "the pouch is used up");
+    w.audit().expect("conservation");
+
+    // Keys cost more the harder the dungeon, and the shop asks more than the Market's guide.
+    let ds = &w.content.dungeons;
+    let keyed: Vec<_> = ds.iter().filter(|d| d.tier < 10).collect();
+    for pair in keyed.windows(2) {
+        if pair[1].tier > pair[0].tier {
+            assert!(town::key_price(pair[1]) > town::key_price(pair[0]), "{} vs {}", pair[1].name, pair[0].name);
+        }
+    }
+    for line in &town::SHOP_LINES {
+        if let town::Goods::Key(d) = line.goods {
+            let worth = town::key_price(&ds[d as usize]);
+            assert!(town::shop_price(line, ds) > worth);
+        }
+    }
+}

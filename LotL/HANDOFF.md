@@ -503,7 +503,7 @@ for 10 s" and "monsters don't stack".
   not touch them. Strength = base x quality x rarity x level.
 - **Pet Sitter** (walk up to her or the incubator and press **Space** or click the prompt; no
   global hotkey, the window closes when you walk away): buy eggs, incubate, Level up (to 10, gold), Reroll
-  all abilities (gold), Release. Follow me / Send home is in the same window. Gold spent there is burned (a sink); Fortune's extra gold is minted on the ledger.
+  all abilities (gold), Release. Follow me / Send home is in the same window. Gold spent there is burned (a sink).
 - How it works: rules and encodings in `shared/src/pet.rs`; the kernel side in
   `kernel/src/pets.rs` (a child module of `world.rs`: `World::pets` holds each character's
   `Book`; hooks are one line each in `step`, `hurt_monster`, `hurt_character_by` and `apply`).
@@ -526,7 +526,12 @@ for 10 s" and "monsters don't stack".
 
 - **Gold** is the one currency (coins), and it is the **account's**, not a character's. Players
   get gold only from the Market (other players), and later from real-money purchases and
-  battle pass rewards. Monsters, pets' Fortune and PvP kills pay gold to residents only. Each
+  battle pass rewards. Monsters, pets and PvP kills pay **no gold to anyone** (residents
+  included, round 6). The other gold sources: **25 gold a day** for logging in
+  (`config::DAILY_GOLD`, `World::grant_daily`; the server pays each account once per UTC day per
+  world on join, recorded in `data/<world>/daily.tsv`; residents get it once per day of
+  uptime), and the **Gold Pouch** (`item::GOLD_POUCH`, id 209, slot `TOKEN` kind 1): any kill
+  drops one 1 in `GOLD_POUCH_ODDS` (500,000), double-click mints 1-100 gold into the bank. Each
   account gets the 300 starting gold once (`World::forfeit_start_gold` on later characters).
   The counter is top-left of the view (small, no background); coins coming in float up as "+N".
 - **Buying gold**: Esc > Shop (or "Buy gold" in the Shop stall) opens Purchase Gold, six
@@ -581,8 +586,13 @@ for 10 s" and "monsters don't stack".
   Residents find pet eggs now, to sell. Potion bids stay under the shop's price.
 - **Default prices** (`town::default_price`): stackables `STACK_PRICES` (herb 5, ore 10,
   essence 50, potion 20), weapons by tier `WEAPON_PRICES` (40 to 15,000; abilities and armour
-  4/5 of that), rings `RING_PRICES`, times `RARITY_PRICE_PCT`, x2 for a unique; keys 450,
-  bank token 50,000, eggs 4/5 of the Pet Sitter's price. Shop prices stay above these.
+  4/5 of that), rings `RING_PRICES`, times `RARITY_PRICE_PCT`, x2 for a unique; keys by dungeon (`town::key_price`: 100 x tier^2, x1.5 when monsters
+  never drop that dungeon's portal; `town::price_in`), pouch 60, bank token 50,000, eggs 4/5 of the Pet Sitter's price. Shop prices stay above these; shop keys ask
+  1.5x the key's worth (`town::shop_price`): Wolf Den 400 worth / 600 shop, Goblin Warren 900,
+  Orc Stronghold 1350, Renegade Keep 2400 / 3600, Demon Pit 2500.
+- **Key icons by difficulty**: `Key/0` rusty iron (dungeon tier 1-2), `Key/1` silver (3-4),
+  `Key/2` jewelled gold (5+), from Austin's Icons pack (icon17-19); `pouch` is the gold loot bag
+  at 2x (`tools/make_props.py`, client `assets::icon_key`).
 - **Pet eggs on the Market**: code `town::egg_code(rarity)` (`STACKABLE | 16 + rarity`);
   selling takes eggs of that rarity from the basket, collecting puts them back (up to
   `MAX_EGGS`), with a fresh look. Market "Eggs" tab.
@@ -671,7 +681,7 @@ for 10 s" and "monsters don't stack".
   with 25% one lower and 10% one higher. Gear drops 5% of kills in ring 1 rising to 11% in
   ring 10; potions 6-9%; dungeons x1.5. Bosses: one piece always, a second 50%, a potion,
   and +1 tier with better rarity. 40% of gear is for the killer's class. Slots: weapon 35,
-  armour 30, ability 20, ring 15. Players get no gold from monsters (only residents do).
+  armour 30, ability 20, ring 15. Nobody gets gold from monsters.
 - **Attack audit** (`content/enemies.json`, script logic in the commit message): every
   aimed fan either is narrow enough to step out of (under 2.2 tiles wide at 4 tiles) or
   leaves 1.1-tile gaps between bullets at 4 tiles; rings are capped so gaps stay 1.1 tiles;

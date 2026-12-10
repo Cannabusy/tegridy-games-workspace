@@ -41,6 +41,8 @@ pub const TELEPORT_CALM: u32 = secs(crate::class::TELEPORT_CALM_SECS);
 /// this long, and nobody else can hit either of them.
 pub const PVP_LOCK: u32 = secs(10);
 pub const START_GOLD: i64 = 300;
+/// Gold everyone gets once a day for logging in (residents: once a day of uptime).
+pub const DAILY_GOLD: i64 = 25;
 pub const START_POTIONS: u32 = 5;
 pub const DEATH_GOLD_PCT: i64 = 15;
 
