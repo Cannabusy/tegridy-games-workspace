@@ -375,42 +375,29 @@ impl Atlas {
         let facing = if moving && !strafes { heading } else { aiming.unwrap_or(heading) };
         let turn = facing.wrapping_sub(camera);
         if moving {
-            // Attacking on the move: face the aim and play the running attack, or the
-            // standing one where the art has no running attack. The attack always shows.
-            if let (Some(p), Some(aim)) = (swing, aiming) {
+            // Attacking or casting on the move: the plain run, turned to face the aim (played
+            // backwards when moving away from it); the shots and muzzle flash show the attack.
+            // Austin (2026-12-10): no halves cut from flat art until layered exports arrive, and
+            // the full attack only standing still. Layered art (the Soldier: Legs + Torso)
+            // still splits, and a creature's one-shot running attack still plays.
+            if let (true, Some(aim)) = (swing.is_some() || cast.is_some(), aiming) {
                 let turn = aim.wrapping_sub(camera);
-                // Split art: legs run on their own clock (backwards when moving away from the
-                // aim), the torso plays the attack.
-                if self.has(skin, LEGS) && self.has(skin, TORSO) {
-                    let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
-                    return Pose { role: LEGS, turn, at: if back { At::Reverse(cycle) } else { At::Time(cycle) }, torso: Some((turn, At::Part(p))) };
-                }
-                // A running attack drawn as one piece, if the art has one. A looping one is
-                // baked from the run (tools/make_runshoot.py: the run's legs, the attack's upper
-                // body riding them frame by frame), so it plays on the run's own clock,
-                // backwards when moving away from the aim: the legs never stop, and the top
-                // cannot drift from the bottom. A one-shot one (a creature's) plays the attack.
-                if self.has(skin, ATTACK_RUN) {
-                    if self.looping(skin, ATTACK_RUN) {
-                        let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
-                        return Pose { role: ATTACK_RUN, turn, at: if back { At::Reverse(cycle) } else { At::Time(cycle) }, torso: None };
+                let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
+                let at = if back { At::Reverse(cycle) } else { At::Time(cycle) };
+                if let Some(p) = swing {
+                    if self.has(skin, LEGS) && self.has(skin, TORSO) {
+                        return Pose { role: LEGS, turn, at, torso: Some((turn, At::Part(p))) };
                     }
-                    return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None };
+                    if self.has(skin, ATTACK_RUN) && !self.looping(skin, ATTACK_RUN) {
+                        return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None };
+                    }
                 }
-                // Otherwise the whole body plays the standing attack, facing the aim, as it
-                // glides (Realm of the Mad God style). Halves cut out of flat art never line
-                // up (2026-12-10: only layered exports split cleanly), and showing the run
-                // instead hid the attack (Austin wants to see it).
-                return Pose { role: ATTACK, turn, at: At::Part(p), torso: None };
-            }
-            // An ability on the move shows too, facing where it was aimed.
-            if let (Some(p), Some(aim)) = (cast, aiming) {
-                return Pose { role: CAST, turn: aim.wrapping_sub(camera), at: At::Part(p), torso: None };
+                return Pose { role: RUN, turn, at, torso: None };
             }
             let rel = heading.wrapping_sub(facing) as i16 as i32;
             let role = if rel.abs() <= 8192 {
                 match swing {
-                    Some(p) if aiming.is_some() && self.has(skin, ATTACK_RUN) => return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None },
+                    Some(p) if aiming.is_some() && self.has(skin, ATTACK_RUN) && !self.looping(skin, ATTACK_RUN) => return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None },
                     _ => RUN,
                 }
             } else if rel.abs() >= 24576 {
