@@ -1231,7 +1231,8 @@ impl World {
             if c.input.fire && c.can_fire() && status::can_fire(c.smask()) && !safe && c.equip[0] != 0 {
                 let w = c.weapon_def();
                 let spec = c.fire_spec();
-                let shot_id = w.shot_in(&content);
+                // The weapon's own look (`Content::weapon_shot`): it flies like the family's shot.
+                let shot_id = content.weapon_shot(c.equip[0], w.shot_in(&content));
                 c.fire_cd += c.fire_period();
                 c.shots += 1;
                 c.shot_count = c.shot_count.wrapping_add(1);

@@ -164,6 +164,8 @@ pub struct Content {
     /// Who lives in each kind of region (indexed by `zones::THEME_IDS`): the enemies that
     /// roam there, and the boss of its lairs. Empty: the ring's own `tiers` and `lairs`.
     pub regions: Vec<RegionDef>,
+    /// Which projectile each weapon fires (`WeaponFx`), in order: the first that matches.
+    pub weapon_fx: Vec<WeaponFx>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u8; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -414,6 +416,37 @@ fn read_skin(o: &Json, rigs: &[Rig]) -> Result<Skin, String> {
     })
 }
 
+/// world.json's `weapon_fx`: which projectile a weapon fires, by its family, tier and
+/// enchantments. Only the look differs: a rule's shot must fly exactly like its family's own
+/// (speed, life, size, path, piercing), so balance never depends on it. The first rule that
+/// matches wins; a weapon no rule matches fires its family's shot.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct WeaponFx {
+    /// Weapon family: an index into `item::WEAPON_KINDS`.
+    pub family: u8,
+    /// Tiers it applies to, inclusive.
+    pub tiers: (u8, u8),
+    /// An enchantment the weapon must carry (an index into `item::ENCHANTS`).
+    pub enchant: Option<u8>,
+    pub shot: u8,
+}
+
+fn read_weapon_fx(o: &Json, shots: &[&str]) -> Result<WeaponFx, String> {
+    let fam = text(o, "weapon")?;
+    let family = crate::item::WEAPON_KINDS.iter().position(|k| k.eq_ignore_ascii_case(&fam)).ok_or_else(|| format!("no weapon family \"{fam}\" (one of {:?})", crate::item::WEAPON_KINDS))? as u8;
+    let tiers = match o.get("tiers") {
+        Some(Json::Arr(a)) if a.len() == 2 => (a[0].num().unwrap_or(0.0) as u8, a[1].num().unwrap_or(0.0) as u8),
+        None | Some(Json::Null) => (0, u8::MAX),
+        _ => return Err("\"tiers\" is [lowest, highest]".into()),
+    };
+    let enchant = match o.get("enchant").and_then(Json::str) {
+        None => None,
+        Some(name) => Some(crate::item::ENCHANTS.iter().position(|e| !e.name.is_empty() && e.name.eq_ignore_ascii_case(name)).ok_or_else(|| format!("no enchantment \"{name}\""))? as u8),
+    };
+    let shot = find(shots, o, "shot", "shot")? as u8;
+    Ok(WeaponFx { family, tiers, enchant, shot })
+}
+
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct RegionDef {
     pub enemies: Vec<u8>,
@@ -543,7 +576,8 @@ impl Content {
         let pois = each("world.json", world.get("pois").unwrap_or(&Json::Null), |o| read_poi(o, &enemy_ids))?;
 
         let regions = read_regions(world.get("regions"), &enemy_ids)?;
-        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, ..Content::default() };
+        let weapon_fx = each("world.json", world.get("weapon_fx").unwrap_or(&Json::Null), |o| read_weapon_fx(o, &shot_ids))?;
+        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -590,6 +624,15 @@ impl Content {
         for (i, id) in PLAYER_SHOTS.iter().enumerate() {
             self.player_shots[i] = self.shots.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a shot called \"{id}\""))? as u8;
         }
+        // A weapon's look may not change how its shots fly.
+        for (i, fx) in self.weapon_fx.iter().enumerate() {
+            let Some(class) = (0..8u8).find(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family) else { return Err(format!("world.json: weapon_fx {}: no class uses that weapon family", i + 1)) };
+            let own = self.shot(self.player_shots[crate::class::class(class).weapon.shot as usize % PLAYER_SHOTS.len()]);
+            let s = self.shots.get(fx.shot as usize).ok_or("world.json: weapon_fx names a shot that does not exist")?;
+            if (s.speed_x10, s.life, s.radius_x10, s.path, s.pierce) != (own.speed_x10, own.life, own.radius_x10, own.path, own.pierce) {
+                return Err(format!("world.json: weapon_fx {}: shot \"{}\" must fly like \"{}\" (speed, life_ticks, radius, path, pierce)", i + 1, s.id, own.id));
+            }
+        }
         for (i, id) in CLASS_SKINS.iter().enumerate() {
             self.class_skins[i] = self.skins.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a skin called \"{id}\""))? as u16;
         }
@@ -624,6 +667,16 @@ impl Content {
     #[inline]
     pub fn shot(&self, id: u8) -> &ShotDef {
         &self.shots[id as usize % self.shots.len()]
+    }
+
+    /// The shot a worn weapon fires: the first `weapon_fx` rule it matches, else `own` (its
+    /// family's shot, from the class).
+    pub fn weapon_shot(&self, weapon: crate::item::Gear, own: u8) -> u8 {
+        let Some(it) = crate::item::item(weapon).filter(|it| it.slot == crate::item::WEAPON) else { return own };
+        self.weapon_fx
+            .iter()
+            .find(|fx| fx.family == it.kind && (fx.tiers.0..=fx.tiers.1).contains(&it.tier) && fx.enchant.is_none_or(|e| it.mods.ench.iter().any(|x| x.kind == e)))
+            .map_or(own, |fx| fx.shot)
     }
 
     #[inline]
@@ -663,7 +716,13 @@ impl Content {
         if PLAYER_SHOTS.contains(&self.shots[i].id.as_str()) {
             return Err("a player class fires it".into());
         }
+        if self.weapon_fx.iter().any(|fx| fx.shot as usize == i) {
+            return Err("a weapon fires it (world.json weapon_fx)".into());
+        }
         self.shots.remove(i);
+        for fx in &mut self.weapon_fx {
+            fx.shot -= (fx.shot as usize > i) as u8;
+        }
         for a in self.monsters.iter_mut().flat_map(|m| &mut m.phases).flat_map(|p| &mut p.attacks) {
             a.shot -= (a.shot as usize > i) as u8;
         }
@@ -902,7 +961,22 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois))]);
+        let weapon_fx = self
+            .weapon_fx
+            .iter()
+            .map(|fx| {
+                let mut f = vec![("weapon", s(crate::item::WEAPON_KINDS[fx.family as usize & 7]))];
+                if fx.tiers != (0, u8::MAX) {
+                    f.push(("tiers", Json::Arr(vec![n(fx.tiers.0 as f64), n(fx.tiers.1 as f64)])));
+                }
+                if let Some(e) = fx.enchant {
+                    f.push(("enchant", s(crate::item::ENCHANTS[e as usize % crate::item::ENCHANTS.len()].name)));
+                }
+                f.push(("shot", s(&self.shots[fx.shot as usize % self.shots.len()].id)));
+                obj(f)
+            })
+            .collect();
+        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois))]);
 
         Files { shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }
@@ -959,6 +1033,9 @@ mod tests {
         for a in c.monsters.iter_mut().flat_map(|m| &mut m.phases).flat_map(|p| &mut p.attacks) {
             a.shot += (a.shot >= 1) as u8;
         }
+        for fx in &mut c.weapon_fx {
+            fx.shot += (fx.shot >= 1) as u8;
+        }
         c.remove_shot(1).unwrap();
         assert_eq!((c.shots.len(), names(&c)), (spare, before.clone()));
         let walker = c.monsters.iter().position(|m| m.id == "arcane-elemental").unwrap();
@@ -983,5 +1060,34 @@ mod tests {
         assert_eq!((hero.row(16384), hero.row(0), hero.row(32768)), (0, 12, 4));
         let ids = ["walker", "walker-2"];
         assert_eq!(fresh_id("Walker!", ids.iter().copied()), "walker-3");
+    }
+}
+
+#[cfg(test)]
+mod weapon_fx_tests {
+    use super::*;
+    use crate::item;
+
+    /// A weapon's look comes from world.json's `weapon_fx`, first match first; it never
+    /// changes how the shot flies; and the pack survives a save and reload with it.
+    #[test]
+    fn weapons_pick_their_own_projectiles() {
+        let c = Content::shipped();
+        assert!(!c.weapon_fx.is_empty());
+        let rifle = c.player_shots[RIFLE_ROUND as usize];
+        let id = |s: u8| c.shot(s).id.as_str();
+        // Soldier rifles: brass for the old guns, the plain tracer mid-way, a Gauss slug at the top.
+        assert_eq!(id(c.weapon_shot(item::weapon(2, 0), rifle)), "brass-round");
+        assert_eq!(id(c.weapon_shot(item::weapon(2, 3), rifle)), "rifle-round");
+        assert_eq!(id(c.weapon_shot(item::weapon(2, 6), rifle)), "heavy-round");
+        // An enchantment's look wins over the tier's.
+        let hex = item::ENCHANTS.iter().position(|e| e.name == "Hexing").unwrap() as u8;
+        let mods = item::Mods { rarity: 1, ench: [item::Ench { kind: hex, grade: 1 }, item::Ench::default(), item::Ench::default(), item::Ench::default()] };
+        assert_eq!(id(c.weapon_shot(mods.pack() | item::weapon(2, 6), rifle)), "rifle-hex-round");
+        // Not a weapon: its own shot.
+        assert_eq!(c.weapon_shot(item::armor(2, 3), rifle), rifle);
+        // Round trip.
+        let again = Content::parse(&c.to_files()).unwrap();
+        assert_eq!(again.weapon_fx, c.weapon_fx);
     }
 }

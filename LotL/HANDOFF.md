@@ -1023,3 +1023,22 @@ for 10 s" and "monsters don't stack".
 - enemies.json: no ordinary monster paralyzes or stuns any more (the Dune Stalker slows,
   the Iron Warden lost its first-phase stun). Only bosses' last phases do, 0.8 s: Iron Warden
   and Gatekeeper Vorthak stun, Drakhar (its slow great orbs) and Malgrath paralyze.
+
+### Weapon projectile looks (`weapon_fx`, 2026-12-10)
+
+- Austin: every weapon should be able to have its own projectile FX (by gun, tier and
+  enchantment), RotMG-style, so reskinned drops are possible. world.json `weapon_fx` is an
+  ordered list of rules `{ "weapon": "<family>", "tiers": [lo, hi]?, "enchant": "<name>"?,
+  "shot": "<shot id>" }`; the first match wins (`Content::weapon_shot`, used by the kernel's
+  fire and the client's prediction). A rule's shot must fly exactly like its family's own
+  (speed, life_ticks, radius, path, pierce; `Content::link` refuses otherwise), so looks never
+  change balance and the wire is unchanged.
+- Shipped looks: rifles brass (T0-1) / plain tracer / green tracer (T4-5) / .50 (T6), pistols
+  lead ball (T0-1) / plain / magnum (T5-6), bows ember arrows (T5-6); Crippling, Hexing and
+  Rending guns fire frost, hex and rend rounds; awakened Full Auto, Dead Eye, Hail of Arrows
+  and Skewer have their own. Tracer art: `make_tracer` in tools/make_props.py (fx/*Round.png).
+- Other players' shots still draw their family's default (the client does not know what
+  they wield); sending the look needs a byte in the entity record.
+- Gun names now match their icons: rifles Martini-Henry, Winchester 1873, AK-47, IMI Galil,
+  M4A1 Carbine, FN F2000, Barrett M82; pistols (family renamed from Revolver) Flintlock, S&W
+  Model 3, Mauser C96, Luger P08, Colt M1911, .357 Magnum, Desert Eagle.

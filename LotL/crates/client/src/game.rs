@@ -896,7 +896,7 @@ impl Game {
                 base: c.aim,
                 spread: ring_spread(spec.shots, spec.spread),
                 count: spec.shots,
-                shot: w.shot_in(&self.content),
+                shot: self.content.weapon_shot(self.equip[0], w.shot_in(&self.content)),
                 flags: (self.content.shot(w.shot_in(&self.content)).pierce || spec.pierce) as u8 * VF_PIERCE | far << VF_FAR_SHIFT,
                 live: (1u64 << spec.shots) - 1,
                 delayed: false,

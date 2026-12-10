@@ -201,7 +201,7 @@ pub const fn key(dungeon: u8) -> Gear {
 }
 
 /// A weapon's or ability's kind is its class. Slot 0's were the Priest's Wand and Tome.
-const WEAPON_KINDS: [&str; 8] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton"];
+pub const WEAPON_KINDS: [&str; 8] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton"];
 const ABILITY_KINDS: [&str; 8] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield"];
 const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 /// Every weapon, ability and armour has a name of its own, by family and tier: the real thing
@@ -212,10 +212,11 @@ const WEAPON_NAMES: [[&str; 8]; 8] = [
     ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade"],
     ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper"],
     // Soldier: rifles, each named for exactly the gun its icon shows (tools/make_props.py).
+    // Tiers go to `MAX_TIER` (6); the eighth name waits for a seventh tier.
     ["Martini-Henry", "Winchester 1873", "AK-47", "IMI Galil", "M4A1 Carbine", "FN F2000", "Barrett M82", "Gauss Rifle"],
     ["Shortbow", "Hunting Bow", "Flatbow", "Recurve Bow", "Composite Bow", "Longbow", "Warbow", "Horizon Bow"],
     // Gunslinger: handguns, oldest to newest, each named for the gun its icon shows.
-    ["Flintlock Pistol", "Smith & Wesson Model 3", "Mauser C96", "Luger P08", "Colt M1911", ".357 Magnum", "Glock 17", "Desert Eagle"],
+    ["Flintlock Pistol", "Smith & Wesson Model 3", "Mauser C96", "Luger P08", "Colt M1911", ".357 Magnum", "Desert Eagle", "Glock 17"],
     ["Greatsword", "Claymore", "Montante", "Flamberge", "Zweihander", "Executioner's Sword", "Doomblade", "Gravecleaver"],
     ["Hand Crossbow", "Stirrup Crossbow", "Goat's-Foot Crossbow", "Repeating Crossbow", "Cranequin Crossbow", "Windlass Crossbow", "Siege Arbalest", "Starbolt Arbalest"],
     ["Truncheon", "Billy Club", "Nightstick", "Side-Handle Baton", "Telescopic Baton", "Stun Baton", "Shock Baton", "Peacebreaker"],
