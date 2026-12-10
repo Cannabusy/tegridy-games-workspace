@@ -9,6 +9,7 @@ use crate::content::Content;
 use crate::dungeon;
 use crate::fx::*;
 use crate::grid::Grid;
+use crate::status;
 use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX};
 use crate::exchange::Exchange;
 use crate::market::{Market, Refund, Side};
@@ -123,10 +124,13 @@ pub struct Character {
     /// market and the brewers trade.)
     pub mana_pots: u32,
     pub mana_cd: u16,
-    /// Tinctures of Fury and of Warding in the third and fourth quick slots, and the ticks
-    /// each one drunk has left to run.
+    /// Tinctures of Fury and of Warding in the third and fourth quick slots.
     pub tinctures: [u32; 2],
-    pub buff: [u16; 2],
+    /// Status effects, ticks left of each (`status::*`).
+    pub status: status::Statuses,
+    /// Where it stood at the end of its last step: a jump from there is a teleport, after
+    /// which it is Invincible for a moment.
+    pub last_pos: V2,
     /// Ticks until the armour's Second Wind can fire again.
     pub wind_cd: u16,
     /// Goes up whenever worn items, the pack or this character's loot bags change.
@@ -166,8 +170,25 @@ impl Character {
         self.stats[MP] as i32
     }
 
+    /// Status effects on it, one bit each.
+    pub fn smask(&self) -> u32 {
+        status::mask(&self.status)
+    }
+
     pub fn speed(&self) -> Fx {
-        move_speed(self.stats[SPD])
+        let m = self.smask();
+        status::move_speed(move_speed(status::spd(self.stats[SPD], m)), m)
+    }
+
+    /// Every worn item's enchantments with this effect, summed.
+    pub fn worn_sum(&self, e: Effect) -> i32 {
+        self.equip.iter().filter_map(|&g| item::item(g)).map(|i| i.mods.sum(e)).sum()
+    }
+
+    /// Wisdom as abilities see it: raised by Attuned enchantments (RotMG's stat-mod
+    /// multiplier).
+    pub fn ability_wis(&self) -> u16 {
+        (self.stats[WIS] as i32 * (100 + self.worn_sum(Effect::StatMod)) / 100).clamp(0, 9999) as u16
     }
 
     pub fn weapon_def(&self) -> &'static Weapon {
@@ -175,7 +196,8 @@ impl Character {
     }
 
     pub fn fire_period(&self) -> u16 {
-        fire_period_q8(self.stats[DEX], self.fire_spec().rate_pct)
+        let (dex, rate) = status::fire(self.stats[DEX], self.fire_spec().rate_pct, self.smask());
+        fire_period_q8(dex, rate)
     }
 
     /// How the worn weapon fires, its enchantments included.
@@ -208,10 +230,30 @@ impl Character {
     /// values, capped at the new maximums.
     pub fn recompute(&mut self) {
         let mut s = stats_at(self.class, self.seed, self.level);
+        // What worn gear adds, then the enchantments that work on that: more of a stat's
+        // gear bonus (Relative), or part of one stat's bonus turned into another (Convert).
+        let mut gear = [0i32; STAT_COUNT];
         for worn in self.equip.iter().filter_map(|&id| item::item(id)) {
-            for (stat, bonus) in s.iter_mut().zip(worn.bonus()) {
-                *stat = (*stat as i32 + bonus as i32).clamp(0, 9999) as u16;
+            for (g, bonus) in gear.iter_mut().zip(worn.bonus()) {
+                *g += bonus as i32;
             }
+        }
+        let base = gear;
+        for worn in self.equip.iter().filter_map(|&id| item::item(id)) {
+            for (e, v) in worn.mods.effects() {
+                match e {
+                    Effect::Relative(st) => gear[st] += base[st].max(0) * v / 100,
+                    Effect::Convert(a, b) => {
+                        let moved = base[a].max(0) * v / 100;
+                        gear[a] -= moved;
+                        gear[b] += moved * item::stat_unit(b) / item::stat_unit(a);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for (stat, g) in s.iter_mut().zip(gear) {
+            *stat = (*stat as i32 + g).clamp(0, 9999) as u16;
         }
         self.stats = s;
         self.weapon = item::item(self.equip[0]).map_or(0, |i| i.tier);
@@ -302,6 +344,8 @@ pub struct Monster {
     pub respawn_at: u32,
     /// Stunned until this tick: no moving, no firing.
     pub stun_until: u32,
+    /// Status effects, ticks left of each (`status::*`): what players' hits put on it.
+    pub status: status::Statuses,
     /// Where it is walking to get around a wall, when `way_on`; see `kernel::nav`.
     pub way: V2,
     pub way_on: bool,
@@ -337,6 +381,10 @@ pub struct Volley {
     /// For piercing volleys: the last two monsters each of the first three bullets passed
     /// through, so a bullet does not hit the same monster on every tick it overlaps it.
     pub pierced: [u32; 6],
+    /// A status effect its bullets give what they hit (`status::*`; `u8::MAX`: none), for
+    /// this many tenths of a second.
+    pub inflict: u8,
+    pub inflict_x10: u8,
 }
 
 /// The bullets carry on through what they hit.
@@ -351,7 +399,7 @@ pub const V_WEAPON: u8 = 8;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, way: home, way_on: false, stuck: false, sees: true };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true };
         m.hp = m.max_hp(content);
         m
     }
@@ -492,7 +540,9 @@ pub struct World {
     bullets: Vec<BulletView>,
     entries: Vec<(u32, V2)>,
     refunds: Vec<Refund>,
-    heals: Vec<(V2, Fx, i32)>,
+    /// Heals cast this tick: where, how far, how much, and a status they give (or `u8::MAX`)
+    /// for how many ticks.
+    heals: Vec<(V2, Fx, i32, u8, u16)>,
     /// Where the visitors in the realm are this tick: nothing spawns within sight of them.
     hide: Vec<V2>,
     /// Which `WARM_CHUNK`-tile squares have a character within `WARM_REACH` squares this tick.
@@ -746,7 +796,8 @@ impl World {
             mana_pots: if kind == Kind::Visitor { START_POTIONS } else { 0 },
             mana_cd: 0,
             tinctures: [0; 2],
-            buff: [0; 2],
+            status: [0; status::COUNT],
+            last_pos: V2::new(0, 0),
             wind_cd: 0,
             inv_rev: 1,
             return_to: V2::new(0, 0),
@@ -990,8 +1041,13 @@ impl World {
             c.potion_cd = c.potion_cd.saturating_sub(1);
             c.mana_cd = c.mana_cd.saturating_sub(1);
             c.wind_cd = c.wind_cd.saturating_sub(1);
-            c.buff = c.buff.map(|b| b.saturating_sub(1));
+            status::step(&mut c.status);
+            // Arriving somewhere new (a portal, the realm, a recall): two seconds untouchable.
+            if c.pos.dist2(c.last_pos) > sq(tiles(3)) {
+                status::give(&mut c.status, status::INVINCIBLE, status::ticks(20));
+            }
             c.pos = move_step(c.pos, c.input.mv, c.speed(), &self.terrain);
+            c.last_pos = c.pos;
             let safe = in_safe(town, c.pos);
 
             // Regeneration, five times a second, staggered so the cost is spread over ticks.
@@ -1002,17 +1058,33 @@ impl World {
                     c.hp = (c.hp + max_hp / 50 + 1).min(max_hp);
                     c.mp = (c.mp + max_mp / 50 + 1).min(max_mp);
                 } else {
-                    let hp = c.hp_milli as u32 + hp_regen_milli(c.stats[VIT]) / 5;
-                    let mp = c.mp_milli as u32 + mp_regen_milli(c.stats[WIS]) / 5;
+                    // Vitality and Wisdom, enchantments' flat regeneration, and Healing and
+                    // Energized; Sick stops all of the health, Quiet all of the mana, and
+                    // Bleeding stops Vitality and drains 20 a second (never the last point).
+                    let m = c.smask();
+                    let mut hp_milli = if status::has(m, status::BLEEDING) { 0 } else { hp_regen_milli(c.stats[VIT]) };
+                    hp_milli += 1000 * c.worn_sum(Effect::RegenHp).max(0) as u32 + if status::has(m, status::HEALING) { 20_000 } else { 0 };
+                    if status::has(m, status::SICK) {
+                        hp_milli = 0;
+                    }
+                    let mut mp_milli = mp_regen_milli(c.stats[WIS]) + 1000 * c.worn_sum(Effect::RegenMp).max(0) as u32 + if status::has(m, status::ENERGIZED) { 10_000 } else { 0 };
+                    if status::has(m, status::QUIET) {
+                        mp_milli = 0;
+                    }
+                    let hp = c.hp_milli as u32 + hp_milli / 5;
+                    let mp = c.mp_milli as u32 + mp_milli / 5;
                     c.hp = (c.hp + (hp / 1000) as i32).min(max_hp);
                     c.mp = (c.mp + (mp / 1000) as i32).min(max_mp);
                     (c.hp_milli, c.mp_milli) = ((hp % 1000) as u16, (mp % 1000) as u16);
+                    if status::has(m, status::BLEEDING) {
+                        c.hp = (c.hp - 4).max(c.hp.min(1));
+                    }
                 }
             }
 
             // Attack: Dexterity sets the period. The fraction of a tick left over carries into
             // the next period, so the average rate is exact.
-            if c.input.fire && c.can_fire() && !safe && c.equip[0] != 0 {
+            if c.input.fire && c.can_fire() && status::can_fire(c.smask()) && !safe && c.equip[0] != 0 {
                 let w = c.weapon_def();
                 let spec = c.fire_spec();
                 let shot_id = w.shot_in(&content);
@@ -1020,7 +1092,9 @@ impl World {
                 c.shots += 1;
                 c.shot_count = c.shot_count.wrapping_add(1);
                 let sharp = 100 + c.weapon_mods().sum(Effect::Damage);
-                let far = ((spec.life_pct - 100) / 10).min(7) as u8;
+                let far = status::far(((spec.life_pct - 100) / 10).min(7) as u8, c.smask());
+                // Weak: Attack counts for nothing. Damaging: a quarter more.
+                let (att, damaging) = status::attack(c.stats[ATT], c.smask());
                 let shot = Volley {
                     origin: c.pos,
                     start: tick,
@@ -1028,7 +1102,7 @@ impl World {
                     spread: ring_spread(spec.shots, spec.spread),
                     count: spec.shots,
                     shot: shot_id,
-                    dmg: weapon_damage(c.class, c.weapon, c.stats[ATT], roll(c.seed, tick, P_DMG)) * sharp / 100,
+                    dmg: weapon_damage(c.class, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100,
                     owner: c.id,
                     hostile: false,
                     live: live_mask(spec.shots),
@@ -1036,7 +1110,7 @@ impl World {
                     stun: 0,
                     life: crate::shot::stretched_life(content.shot(shot_id).life, far),
                     far,
-                    pierced: [NONE; 6],
+                    pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0,
                 };
                 self.volleys.push(shot);
                 self.new_volleys.push(shot);
@@ -1048,11 +1122,24 @@ impl World {
             let a = &class(c.class).ability;
             let (cost, cooldown) = item::ability_cost(c.class, c.equip[1]);
             let potency = 100 + item::item(c.equip[1]).map_or(0, |i| i.mods.sum(Effect::Potency));
-            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32, c.ability_tier()) {
+            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()), c.ability_tier()) {
                 c.mp -= cost as i32;
                 c.ability_cd = cooldown;
+                // What the ability and its item's enchantments (Rallying, Bracing) give you.
+                if a.on_self.0 != NO_STATUS {
+                    status::give(&mut c.status, a.on_self.0, status::ticks(a.on_self.1 as u32));
+                }
+                if let Some(it) = item::item(c.equip[1]) {
+                    for (e, v) in it.mods.effects() {
+                        if let Effect::OnAbility(st) = e {
+                            status::give(&mut c.status, st, status::ticks(10 * v as u32));
+                        }
+                    }
+                }
+                let wis = c.ability_wis();
                 if a.heal > 0 {
-                    self.heals.push((c.pos, a.heal_radius, ability_heal(c.class, c.stats[WIS], tier) * potency / 100));
+                    let (st, x10) = a.on_allies;
+                    self.heals.push((c.pos, a.heal_radius, ability_heal(c.class, wis, tier) * potency / 100, st, status::ticks(x10 as u32)));
                     // A ring for clients to draw.
                     self.new_volleys.push(Volley {
                         origin: c.pos,
@@ -1069,7 +1156,7 @@ impl World {
                         stun: 0,
                         life: 10,
                         far: 0,
-                        pierced: [NONE; 6],
+                        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0,
                     });
                 }
                 if a.shots > 0 {
@@ -1080,7 +1167,7 @@ impl World {
                         spread: ring_spread(a.shots, a.spread),
                         count: a.shots,
                         shot: a.shot_in(&content),
-                        dmg: ability_damage(c.class, c.level, c.stats[WIS], tier) * potency / 100,
+                        dmg: ability_damage(c.class, c.level, wis, tier) * potency / 100,
                         owner: c.id,
                         hostile: false,
                         live: live_mask(a.shots),
@@ -1089,6 +1176,8 @@ impl World {
                         life: content.shot(a.shot_in(&content)).life,
                         far: 0,
                         pierced: [NONE; 6],
+                        inflict: a.on_hit.0,
+                        inflict_x10: a.on_hit.1,
                     };
                     self.volleys.push(cast);
                     self.new_volleys.push(cast);
@@ -1117,12 +1206,18 @@ impl World {
 
         // Heals cast this tick reach the caster and every ally in range.
         for k in 0..self.heals.len() {
-            let (pos, radius, amount) = self.heals[k];
+            let (pos, radius, amount, st, ticks) = self.heals[k];
             let chars = &mut self.chars;
             self.char_grid.around(pos, radius, |id| {
                 let c = &mut chars[id as usize];
                 if c.pos.dist2(pos) <= sq(radius) {
-                    c.hp = (c.hp + amount).min(c.stats[HP] as i32);
+                    // Sick: no healing takes.
+                    if !status::has(c.smask(), status::SICK) {
+                        c.hp = (c.hp + amount).min(c.stats[HP] as i32);
+                    }
+                    if st != NO_STATUS {
+                        status::give(&mut c.status, st, ticks);
+                    }
                 }
             });
         }
@@ -1212,6 +1307,7 @@ impl World {
                     }
                 }
             }
+            status::step(&mut m.status);
             if tick < m.stun_until {
                 self.monsters[i] = m;
                 continue;
@@ -1290,7 +1386,10 @@ impl World {
                 };
                 if let Some(a) = heading {
                     // The same walking rule as characters: slide along a wall, never stick.
-                    walk(&mut m, a, MON_SPEED * ph.speed_pct as Fx / 100, &self.terrain);
+                    // Slowed: half speed. Paralyzed: none.
+                    let mask = status::mask(&m.status);
+                    let slow = if status::has(mask, status::PARALYZED) { 0 } else if status::has(mask, status::SLOWED) { 50 } else { 100 };
+                    walk(&mut m, a, MON_SPEED * ph.speed_pct as Fx / 100 * slow / 100, &self.terrain);
                 }
                 let before = m.pos;
                 m.pos = self.spread(i as u32, m.pos, def.radius());
@@ -1383,6 +1482,9 @@ impl World {
                     if hit != NONE {
                         live &= !bit;
                         self.hurt_character(hit, v.dmg);
+                        if v.inflict != u8::MAX && self.chars[hit as usize].smask() & 1 << status::INVINCIBLE == 0 {
+                            status::give(&mut self.chars[hit as usize].status, v.inflict, status::ticks(v.inflict_x10 as u32));
+                        }
                     } else {
                         self.bullets.push(BulletView {
                             pos: p1,
@@ -1412,6 +1514,9 @@ impl World {
                             live &= !bit;
                         }
                         self.hurt_monster(hit, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
+                        if v.inflict != u8::MAX {
+                            self.inflict_monster(hit, v.inflict, v.inflict_x10 as u32);
+                        }
                         if let Some(o) = self.chars.get_mut(v.owner as usize) {
                             o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
                         }
@@ -1543,22 +1648,28 @@ impl World {
             Aim::Target(offset) => aim.wrapping_add(deg_x10(offset)),
             Aim::Spin(rate) => ((m.clock / a.period as u32) as i64 * (rate as i64 * 65536 / 3600)) as u16,
         };
+        // Dazed: half the bullets. Weak: a tenth less damage.
+        let mask = status::mask(&m.status);
+        let count = if status::has(mask, status::DAZED) { a.count.div_ceil(2) } else { a.count };
+        let weak = if status::has(mask, status::WEAK) { 90 } else { 100 };
         let volley = Volley {
             origin: m.pos,
             start: self.tick,
             base,
-            spread: ring_spread(a.count, a.spread()),
-            count: a.count,
+            spread: ring_spread(count, a.spread()),
+            count,
             shot: a.shot,
-            dmg: monster_dmg(m.tier) * a.dmg_pct as i32 / 100,
+            dmg: monster_dmg(m.tier) * a.dmg_pct as i32 / 100 * weak / 100,
             owner: NONE,
             hostile: true,
-            live: live_mask(a.count),
+            live: live_mask(count),
             flags: 0,
             stun: 0,
             life: self.content.shot(a.shot).life,
             far: 0,
             pierced: [NONE; 6],
+            inflict: a.inflict,
+            inflict_x10: a.inflict_x10,
         };
         self.volleys.push(volley);
         self.new_volleys.push(volley);
@@ -1575,9 +1686,8 @@ impl World {
         let tick = self.tick;
         let dmg = self.pet_guard(id, dmg);
         let c = &mut self.chars[id as usize];
-        // A Tincture of Warding takes the edge off every hit while it lasts.
-        let dmg = if c.buff[1] > 0 { dmg * (100 - WARD_PCT) / 100 } else { dmg };
-        c.hp -= after_defense(dmg, c.stats[DEF] as i32);
+        // Defence, and Armored, Armor Broken, Exposed, Cursed and Invincible.
+        c.hp -= status::damage_taken(dmg, c.stats[DEF] as i32, status::mask(&c.status));
         c.last_hit = tick;
         c.combat_until = tick + TELEPORT_CALM;
         c.hits_taken += 1;
@@ -1624,15 +1734,21 @@ impl World {
         self.stats.deaths += 1;
     }
 
+    /// Put a status effect on a monster, unless it is a boss and immune to that one.
+    fn inflict_monster(&mut self, idx: u32, which: u8, secs_x10: u32) {
+        let content = self.content.clone();
+        let m = &mut self.monsters[idx as usize];
+        if m.respawn_at != 0 || content.monster(m.kind).boss && status::boss_immune(which) {
+            return;
+        }
+        status::give(&mut m.status, which, status::ticks(secs_x10));
+    }
+
     fn hurt_monster(&mut self, idx: u32, owner: u32, dmg: i32, stun: u16, weapon: bool) {
         let tick = self.tick;
         let seed = self.cfg.seed;
         let content = self.content.clone();
         let (mut dmg, mut stun) = (dmg, stun);
-        // A Tincture of Fury: every hit harder while it lasts.
-        if self.chars.get(owner as usize).is_some_and(|c| c.buff[0] > 0) {
-            dmg = dmg * (100 + FURY_PCT) / 100;
-        }
         // The weapon's on-hit enchantments, and a ring's. Each hit rolls its own chances.
         let mods = if weapon { self.chars.get(owner as usize).map(|c| (c.weapon_mods(), item::item(c.equip[3]).map_or(item::Mods::default(), |i| i.mods))) } else { None };
         if let Some((wm, rm)) = mods {
@@ -1654,7 +1770,19 @@ impl World {
             if (below(mix(r), 100) as i32) < sum(Effect::Stun) {
                 stun = stun.max(TICK_HZ as u16);
             }
-            let dealt = after_defense(dmg, monster_def(m.tier)).min(m.hp.max(0));
+            // On-hit status procs (Rending, Crippling, Hexing, and awakened signatures).
+            let mut procs: Vec<(u8, i32)> = Vec::new();
+            for (e, v) in wm.effects().chain(rm.effects()) {
+                if let Effect::Inflict(st) = e {
+                    procs.push((st, v));
+                }
+            }
+            let dealt = status::damage_taken(dmg, monster_def(m.tier), status::mask(&m.status)).min(m.hp.max(0));
+            for (k, (st, chance)) in procs.into_iter().enumerate() {
+                if (below(mix(r ^ (k as u64 + 1) * 0x51), 100) as i32) < chance {
+                    self.inflict_monster(idx, st, item::inflict_secs_x10(st));
+                }
+            }
             let c = &mut self.chars[owner as usize];
             let (steal, leech) = (sum(Effect::LifeSteal), sum(Effect::ManaLeech));
             if steal > 0 && dealt > 0 {
@@ -1666,7 +1794,7 @@ impl World {
         }
         let m = &mut self.monsters[idx as usize];
         let def = content.monster(m.kind);
-        m.hp -= after_defense(dmg, monster_def(m.tier));
+        m.hp -= status::damage_taken(dmg, monster_def(m.tier), status::mask(&m.status)).max(1);
         // Bosses shrug most of a stun off.
         if stun > 0 {
             m.stun_until = tick + if def.boss { stun as u32 / 5 } else { stun as u32 };
@@ -1699,6 +1827,7 @@ impl World {
         self.pets_on_kill(owner, idx, tier, def.boss);
 
         // Faucets: gold, materials and experience go to whoever landed the last hit.
+        let lucky = 100 + self.chars[owner as usize].worn_sum(Effect::Loot).max(0) as u32;
         let c = &mut self.chars[owner as usize];
         c.kills += 1;
         // Monsters pay no gold, to anyone. Gold comes from the daily login reward, the rare
@@ -1712,7 +1841,7 @@ impl World {
                 self.ledger.minted[item] += 1;
             }
         }
-        c.xp += xp_per_kill(tier) * def.reward_pct / 100;
+        c.xp += xp_per_kill(tier) * def.reward_pct / 100 * (100 + c.worn_sum(Effect::Xp).max(0) as u32) / 100;
         let before = c.level;
         while c.level < MAX_LEVEL && c.xp >= xp_need(c.level) {
             c.xp -= xp_need(c.level);
@@ -1749,7 +1878,7 @@ impl World {
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
         } else {
-            if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 {
+            if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100 {
                 drops[0] = item::drop_for(tier, false, Some(c.class), def.loot, mix(g));
             }
             if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
@@ -1897,6 +2026,7 @@ impl World {
             };
             m.home = if j == boss_at { pocket.boss } else { pocket.homes[j] };
             (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until, m.way_on) = (d.tier, m.home, NONE, 0, 0, 0, 0, false);
+            m.status = [0; status::COUNT];
             m.hp = m.max_hp(&content);
         }
         Some(i)
@@ -2384,7 +2514,7 @@ impl World {
         match cmd {
             Command::UsePotion => {
                 let max = c.max_hp();
-                if c.inv[POTION] > 0 && c.potion_cd == 0 && c.hp < max {
+                if c.inv[POTION] > 0 && c.potion_cd == 0 && c.hp < max && !status::has(c.smask(), status::SICK) {
                     c.inv[POTION] -= 1;
                     self.ledger.burned[POTION] += 1;
                     c.hp = (c.hp + max * POTION_HEAL_PCT / 100).min(max);
@@ -2395,9 +2525,10 @@ impl World {
             // A tincture: one at a time of each kind.
             Command::UseTincture(k) => {
                 let k = k as usize & 1;
-                if c.tinctures[k] > 0 && c.buff[k] == 0 {
+                let which = [status::DAMAGING, status::ARMORED][k];
+                if c.tinctures[k] > 0 && c.status[which as usize] == 0 {
                     c.tinctures[k] -= 1;
-                    c.buff[k] = secs(TINCTURE_SECS) as u16;
+                    status::give(&mut c.status, which, secs(TINCTURE_SECS) as u16);
                     c.inv_rev += 1;
                 }
             }
@@ -2731,7 +2862,7 @@ impl World {
                 h.put(g as u64);
             }
             h.put(c.mana_pots as u64 | (c.tinctures[0] as u64) << 32);
-            h.put(c.tinctures[1] as u64 | (c.buff[0] as u64) << 32 | (c.buff[1] as u64) << 48);
+            h.put(c.tinctures[1] as u64 | (c.smask() as u64) << 32);
         }
         for m in &self.monsters {
             h.put(m.pos.x as u32 as u64 | (m.pos.y as u32 as u64) << 32);

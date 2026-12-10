@@ -14,7 +14,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 20;
+pub const PROTOCOL: u8 = 21;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -31,8 +31,8 @@ pub const S_REFUSED: u8 = 3;
 /// `op, worn[4], pack[12], health potions (u16), mana potions (u16), bags, then per bag:
 /// x, y (u16, 1/16 tile), items[8]`. Every item is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
-/// Then each quick slot's count (u16 x4) and the seconds each tincture has left (u8 x2).
-pub const INV_HEAD: usize = 1 + 8 * (4 + 12) + 2 * 4 + 2;
+/// Then each quick slot's count (u16 x4).
+pub const INV_HEAD: usize = 1 + 8 * (4 + 12) + 2 * 4;
 pub const BAG_BYTES: usize = 4 + 8 * 8;
 /// The dungeon portals near the player, once a second.
 /// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
@@ -109,7 +109,7 @@ pub const VF_PET: u8 = 0x40;
 pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
 pub const VOLLEY_BYTES: usize = 13;
-pub const SNAP_HEAD: usize = 44;
+pub const SNAP_HEAD: usize = 48;
 pub const WELCOME_HEAD: usize = 28;
 /// After the snapshot head comes one byte, the number of cell segments. Each segment is
 /// `cell x, cell y, flags, record count (u16)` followed by its entity records.
@@ -180,6 +180,8 @@ pub struct SelfState {
     pub stats: [u8; 6],
     /// Inputs waiting on the server: its jitter buffer for this player.
     pub queue: u8,
+    /// Status effects on the player, one bit each (`lw_shared::status`).
+    pub status: u32,
 }
 
 pub fn write_snap_head(out: &mut Vec<u8>, tick: u32, s: &SelfState, entities: u16, volleys: u16) {
@@ -200,6 +202,7 @@ pub fn write_snap_head(out: &mut Vec<u8>, tick: u32, s: &SelfState, entities: u1
     out.push(s.class);
     out.extend_from_slice(&s.stats);
     out.push(s.queue);
+    out.extend_from_slice(&s.status.to_le_bytes());
 }
 
 /// Returns (tick, own state, entity count, volley count).
@@ -226,6 +229,7 @@ pub fn read_snap_head(b: &[u8]) -> Option<(u32, SelfState, usize, usize)> {
         class: b[36],
         stats: [b[37], b[38], b[39], b[40], b[41], b[42]],
         queue: b[43],
+        status: i32at(44) as u32,
     };
     Some((i32at(1) as u32, s, u16at(28) as usize, u16at(30) as usize))
 }
@@ -378,7 +382,7 @@ mod tests {
         // dungeon and its seconds left.
         assert_eq!(ACTION_BYTES, 5);
         assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8 * 8, 2 + 2 + 1 + 1 + 1 + 1 + 4));
-        assert_eq!(INV_HEAD, 139);
+        assert_eq!(INV_HEAD, 137);
 
         b.clear();
         write_entity(&mut b, 1, 2, 3, char_bits(31, 6, 2, 0xFC00));
@@ -399,7 +403,7 @@ mod tests {
         assert_eq!(VolleyMsg::decode(&b), v);
 
         b.clear();
-        let me = SelfState { x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 1234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };
+        let me = SelfState { status: 0x8_0401, x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 1234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };
         write_snap_head(&mut b, 4242, &me, 12, 3);
         assert_eq!(b.len(), SNAP_HEAD);
         assert_eq!(read_snap_head(&b), Some((4242, me, 12, 3)));

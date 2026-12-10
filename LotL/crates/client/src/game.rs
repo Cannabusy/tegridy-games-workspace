@@ -20,6 +20,7 @@ use lw_shared::class::*;
 use lw_shared::content::Content;
 use lw_shared::dungeon;
 use lw_shared::fx::*;
+use lw_shared::status;
 use lw_shared::item::{self, Gear, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_SLOTS};
 use lw_shared::shot::{shot_pos, ShotDef};
 use lw_shared::terrain::{self, move_step, Terrain};
@@ -245,8 +246,7 @@ pub struct Game {
     pub pack: [Gear; PACK_SLOTS],
     /// Potions in the two quick slots: health, mana.
     pub quick: [u32; QUICK_SLOTS],
-    /// Seconds each tincture drunk (Fury, Warding) has left.
-    pub buff: [u8; 2],
+
     /// When a potion was last drunk, in seconds, and which (0 health, 1 mana): for the glow.
     pub drank: (f64, u8),
     /// Local tick a drink was last asked for, per quick slot: a stack that shrinks soon after
@@ -337,7 +337,7 @@ impl Game {
             quick: [0; QUICK_SLOTS],
             drank: (-1000.0, 0),
             asked_drink: [0; QUICK_SLOTS],
-            buff: [0; 2],
+
             bags: Vec::new(),
             trade: None,
             portals: Vec::new(),
@@ -388,13 +388,25 @@ impl Game {
         self.me.stats[3] as u16
     }
 
+    /// Status effects on this character, as the last snapshot had them.
+    pub fn smask(&self) -> u32 {
+        self.me.status
+    }
+
     fn speed(&self) -> Fx {
-        move_speed(self.me.stats[2] as u16)
+        let m = self.smask();
+        status::move_speed(move_speed(status::spd(self.me.stats[2] as u16, m)), m)
+    }
+
+    /// Dexterity and rate of fire after Berserk and Dazed.
+    fn fire_q8(&self, rate_pct: u32) -> u16 {
+        let (dex, rate) = status::fire(self.dex(), rate_pct, self.smask());
+        fire_period_q8(dex, rate)
     }
 
     /// Ticks between this character's attacks.
     pub fn fire_period(&self) -> f64 {
-        fire_period_q8(self.dex(), item::fire_spec(self.class, self.equip[0]).rate_pct) as f64 / 256.0
+        self.fire_q8(item::fire_spec(self.class, self.equip[0]).rate_pct) as f64 / 256.0
     }
 
     /// The delayed timeline: the server tick other entities are drawn at.
@@ -481,7 +493,6 @@ impl Game {
                 self.pack = std::array::from_fn(|i| gear(1 + 8 * (EQUIP_SLOTS + i)));
                 let q = 1 + 8 * (EQUIP_SLOTS + PACK_SLOTS);
                 let quick: [u32; QUICK_SLOTS] = std::array::from_fn(|k| u16::from_le_bytes([b[q + 2 * k], b[q + 2 * k + 1]]) as u32);
-                self.buff = [b[q + 2 * QUICK_SLOTS], b[q + 2 * QUICK_SLOTS + 1]];
                 // One fewer in a stack soon after asking to drink: a potion was drunk.
                 for k in 0..QUICK_SLOTS {
                     if quick[k] + 1 == self.quick[k] && self.ticks.saturating_sub(self.asked_drink[k]) < 45 {
@@ -854,13 +865,13 @@ impl Game {
         self.fire_cd = self.fire_cd.saturating_sub(256);
         self.ability_cd = self.ability_cd.saturating_sub(1);
         let def = class(self.class);
-        if c.fire && self.fire_cd < 256 && !safe && self.equip[0] != 0 {
+        if c.fire && self.fire_cd < 256 && !safe && self.equip[0] != 0 && status::can_fire(self.smask()) {
             let w = &def.weapon;
             let spec = item::fire_spec(self.class, self.equip[0]);
-            self.fire_cd += fire_period_q8(self.dex(), spec.rate_pct);
+            self.fire_cd += self.fire_q8(spec.rate_pct);
             self.last_shot = self.ticks as f64;
             self.struck = c.aim;
-            let far = ((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8;
+            let far = status::far(((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8, self.smask());
             self.vols.push(Vol {
                 origin: self.pos,
                 start: now_tick,
@@ -879,7 +890,7 @@ impl Game {
         }
         let a = &def.ability;
         let (cost, cooldown) = item::ability_cost(self.class, self.equip[1]);
-        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 {
+        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 && status::can_cast(self.smask()) {
             self.ability_cd = cooldown;
             self.me.mp -= cost;
             self.last_cast = self.ticks as f64;

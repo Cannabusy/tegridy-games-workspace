@@ -199,7 +199,7 @@ impl Arena {
             // A fan of five toward the test character, harmless, to show how the shot flies.
             let origin = self.centre();
             let pierce = content.shot(shot).pierce as u8;
-            let v = Volley { origin, start: self.world.tick, base: origin.angle_to(self.world.chars[p].pos), spread: ring_spread(5, 2200), count: 5, shot, dmg: 0, owner: NONE, hostile: true, live: 31, flags: pierce, stun: 0, life: content.shot(shot).life, far: 0, pierced: [NONE; 6] };
+            let v = Volley { origin, start: self.world.tick, base: origin.angle_to(self.world.chars[p].pos), spread: ring_spread(5, 2200), count: 5, shot, dmg: 0, owner: NONE, hostile: true, live: 31, flags: pierce, stun: 0, life: content.shot(shot).life, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0 };
             self.world.volleys.push(v);
         }
         let before = self.world.chars[p];

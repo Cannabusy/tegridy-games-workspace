@@ -217,7 +217,7 @@ pub fn default_price(code: u64) -> i64 {
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(6)],
         _ => WEAPON_PRICES[(it.tier as usize).min(6)] * 4 / 5,
     };
-    let unique = it.mods.iter().any(|e| e.def().unique);
+    let unique = it.mods.iter().any(|e| e.def().unique());
     plain * RARITY_PRICE_PCT[it.mods.rarity as usize & 3] / 100 * if unique { 2 } else { 1 }
 }
 

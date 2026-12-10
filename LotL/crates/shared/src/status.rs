@@ -1,0 +1,204 @@
+//! Status effects: timed conditions on a character or a monster, loosely after RotMG's.
+//!
+//! Each is a countdown in ticks, one slot per status. The rules live here so the server and
+//! the client (which predicts its own movement and fire) apply them the same way; the
+//! client learns its own from a bit mask in the snapshot.
+
+use crate::class::TICK_HZ;
+
+pub const COUNT: usize = 20;
+pub type Statuses = [u16; COUNT];
+
+// Positive.
+/// Defence counts half again in damage taken.
+pub const ARMORED: u8 = 0;
+/// Attacks a quarter faster.
+pub const BERSERK: u8 = 1;
+/// Weapon hits a quarter harder.
+pub const DAMAGING: u8 = 2;
+/// +10 MP a second.
+pub const ENERGIZED: u8 = 3;
+/// +20 HP a second.
+pub const HEALING: u8 = 4;
+/// Moves half again as fast.
+pub const SPEEDY: u8 = 5;
+/// Weapon shots fly a fifth further.
+pub const INSPIRED: u8 = 6;
+/// Shots pass through harmlessly (a moment after arriving somewhere new).
+pub const INVINCIBLE: u8 = 7;
+// Negative.
+/// Defence counts for nothing (overrides Armored).
+pub const ARMOR_BROKEN: u8 = 8;
+/// Loses 20 HP a second (never the last point) and Vitality stops healing.
+pub const BLEEDING: u8 = 9;
+/// Takes a quarter more damage, after Defence.
+pub const CURSED: u8 = 10;
+/// Dexterity counts for nothing when attacking (overrides Berserk). Monsters: half the shots.
+pub const DAZED: u8 = 11;
+/// 20 less Defence, which can go below zero.
+pub const EXPOSED: u8 = 12;
+/// No mana comes back.
+pub const QUIET: u8 = 13;
+/// No health comes back, from anything.
+pub const SICK: u8 = 14;
+/// No ability.
+pub const SILENCED: u8 = 15;
+/// Speed counts for nothing (overrides Speedy). Monsters: half speed.
+pub const SLOWED: u8 = 16;
+/// No weapon. (Monsters keep their own stun timer.)
+pub const STUNNED: u8 = 17;
+/// Attack counts for nothing. Monsters: a tenth less damage.
+pub const WEAK: u8 = 18;
+/// Cannot move.
+pub const PARALYZED: u8 = 19;
+
+pub const NAMES: [&str; COUNT] = [
+    "Armored", "Berserk", "Damaging", "Energized", "Healing", "Speedy", "Inspired", "Invincible", "Armor Broken", "Bleeding", "Cursed", "Dazed", "Exposed", "Quiet", "Sick", "Silenced", "Slowed",
+    "Stunned", "Weak", "Paralyzed",
+];
+/// For the HUD: good ones cool, bad ones warm.
+pub const COLORS: [u32; COUNT] = [
+    0xB8C8DC, 0xFF6A3A, 0xFF3A6A, 0x7AD7FF, 0x6AFF8A, 0xFFE15A, 0xC9A8FF, 0xFFFFFF, 0xA86AFF, 0xFF4040, 0x9A3AFF, 0xD0C060, 0xFF9AC0, 0x7A8AA0, 0x80C040, 0x6070A0, 0x60A0FF,
+    0xE0E070, 0x909090, 0xFFF07A,
+];
+/// The ids content files use (`"inflict": "slowed"`).
+pub const IDS: [&str; COUNT] = [
+    "armored", "berserk", "damaging", "energized", "healing", "speedy", "inspired", "invincible", "armor-broken", "bleeding", "cursed", "dazed", "exposed", "quiet", "sick", "silenced", "slowed",
+    "stunned", "weak", "paralyzed",
+];
+
+pub const fn positive(s: u8) -> bool {
+    s < ARMOR_BROKEN
+}
+
+/// What bosses shrug off (RotMG's "Immune"): nothing that would stop or slow them.
+pub const fn boss_immune(s: u8) -> bool {
+    matches!(s, STUNNED | PARALYZED | SLOWED | DAZED)
+}
+
+/// Seconds to ticks.
+pub const fn ticks(secs_x10: u32) -> u16 {
+    (secs_x10 * TICK_HZ / 10) as u16
+}
+
+/// Start or refresh a status: the longer of what is left and what is new.
+pub fn give(s: &mut Statuses, which: u8, ticks: u16) {
+    if let Some(t) = s.get_mut(which as usize) {
+        *t = (*t).max(ticks);
+    }
+}
+
+pub fn step(s: &mut Statuses) {
+    for t in s.iter_mut() {
+        *t = t.saturating_sub(1);
+    }
+}
+
+/// Which are on, one bit each.
+pub fn mask(s: &Statuses) -> u32 {
+    s.iter().enumerate().filter(|(_, &t)| t > 0).fold(0, |m, (i, _)| m | 1 << i)
+}
+
+#[inline]
+pub const fn has(mask: u32, s: u8) -> bool {
+    mask & 1 << s != 0
+}
+
+// ---- What they do (shared by server and client) ------------------------------------------
+
+/// The Speed a character moves with.
+pub fn spd(spd: u16, mask: u32) -> u16 {
+    if has(mask, SLOWED) { 0 } else { spd }
+}
+
+/// A move speed after Speedy and Paralyzed.
+pub fn move_speed(base: crate::fx::Fx, mask: u32) -> crate::fx::Fx {
+    if has(mask, PARALYZED) {
+        0
+    } else if has(mask, SPEEDY) && !has(mask, SLOWED) {
+        base * 3 / 2
+    } else {
+        base
+    }
+}
+
+/// Dexterity for the fire rate, and the rate itself in percent.
+pub fn fire(dex: u16, rate_pct: u32, mask: u32) -> (u16, u32) {
+    if has(mask, DAZED) {
+        (0, rate_pct)
+    } else if has(mask, BERSERK) {
+        (dex, rate_pct * 5 / 4)
+    } else {
+        (dex, rate_pct)
+    }
+}
+
+/// Weapon shots' extra range, in tenths (the volley's `far`), after Inspired.
+pub fn far(far: u8, mask: u32) -> u8 {
+    if has(mask, INSPIRED) { (far + 2).min(7) } else { far }
+}
+
+pub fn can_fire(mask: u32) -> bool {
+    !has(mask, STUNNED)
+}
+
+pub fn can_cast(mask: u32) -> bool {
+    !has(mask, SILENCED)
+}
+
+/// Attack for weapon damage, and the percent the hit is scaled by.
+pub fn attack(att: u16, mask: u32) -> (u16, i32) {
+    if has(mask, WEAK) {
+        (0, 100)
+    } else if has(mask, DAMAGING) {
+        (att, 125)
+    } else {
+        (att, 100)
+    }
+}
+
+/// Damage taken by something with `def` Defence: Armored, Armor Broken, Exposed and Cursed,
+/// then a tenth always lands. Invincible takes nothing.
+pub fn damage_taken(dmg: i32, def: i32, mask: u32) -> i32 {
+    if has(mask, INVINCIBLE) {
+        return 0;
+    }
+    let mut d = def;
+    if has(mask, ARMOR_BROKEN) {
+        d = d.min(0);
+    } else if has(mask, ARMORED) {
+        d = d * 3 / 2;
+    }
+    if has(mask, EXPOSED) {
+        d -= 20;
+    }
+    let after = (dmg - d).max((dmg + 9) / 10).max(1);
+    if has(mask, CURSED) { after * 5 / 4 } else { after }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn statuses_do_what_they_say() {
+        let m = |s: &[u8]| s.iter().fold(0u32, |m, &x| m | 1 << x);
+        assert_eq!(damage_taken(60, 20, 0), 40);
+        assert_eq!(damage_taken(60, 20, m(&[ARMORED])), 30);
+        assert_eq!(damage_taken(60, 20, m(&[ARMORED, ARMOR_BROKEN])), 60);
+        assert_eq!(damage_taken(60, 20, m(&[EXPOSED])), 60);
+        assert_eq!(damage_taken(60, 20, m(&[CURSED])), 50);
+        assert_eq!(damage_taken(60, 20, m(&[INVINCIBLE, CURSED])), 0);
+        assert_eq!(damage_taken(60, 90, 0), 6);
+        assert_eq!(fire(50, 100, m(&[BERSERK])), (50, 125));
+        assert_eq!(fire(50, 100, m(&[BERSERK, DAZED])), (0, 100));
+        assert_eq!(move_speed(100, m(&[SPEEDY])), 150);
+        assert_eq!(move_speed(100, m(&[SPEEDY, SLOWED])), 100);
+        assert_eq!(move_speed(100, m(&[PARALYZED])), 0);
+        let mut s = [0; COUNT];
+        give(&mut s, WEAK, 30);
+        give(&mut s, WEAK, 10);
+        assert_eq!(s[WEAK as usize], 30);
+        assert_eq!(mask(&s), 1 << WEAK);
+    }
+}

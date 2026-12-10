@@ -74,11 +74,15 @@ pub struct Attack {
     pub aim: Aim,
     /// Damage as a percentage of the standard for the enemy's tier.
     pub dmg_pct: u16,
+    /// A status effect a hit gives (`status::*`, or `class::NO_STATUS`), for this many
+    /// tenths of a second.
+    pub inflict: u8,
+    pub inflict_x10: u8,
 }
 
 impl Attack {
     pub fn new(shot: u8) -> Attack {
-        Attack { shot, count: 1, spread_x10: 0, period: 40, offset: 0, aim: Aim::Target(0), dmg_pct: 100 }
+        Attack { shot, count: 1, spread_x10: 0, period: 40, offset: 0, aim: Aim::Target(0), dmg_pct: 100, inflict: crate::class::NO_STATUS, inflict_x10: 0 }
     }
 
     #[inline]

@@ -251,6 +251,7 @@ impl Tracker {
                 max_mp: c.max_mp() as u16,
                 class: c.class,
                 stats: [ATT, DEF, SPD, DEX, VIT, WIS].map(|i| c.stats[i].min(255) as u8),
+                status: c.smask(),
             })
             .collect();
 
@@ -270,9 +271,6 @@ impl Tracker {
             inv_bytes.extend_from_slice(&(c.mana_pots.min(u16::MAX as u32) as u16).to_le_bytes());
             for n in c.tinctures {
                 inv_bytes.extend_from_slice(&(n.min(u16::MAX as u32) as u16).to_le_bytes());
-            }
-            for b in c.buff {
-                inv_bytes.push(b.div_ceil(TICK_HZ as u16) as u8);
             }
             let first = by_owner.partition_point(|&i| world.bags[i].owner < c.id);
             let mine = by_owner[first..].iter().take_while(|&&i| world.bags[i].owner == c.id);

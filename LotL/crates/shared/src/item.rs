@@ -179,6 +179,49 @@ pub enum Effect {
     Haste,
     /// Hit below 30% health: heal this percent of maximum health, then rest 20 s (unique).
     SecondWind,
+    /// A smaller flat bonus to two stats (the value is in the first stat's units).
+    Dual(usize, usize),
+    /// A larger bonus to the second stat for a smaller loss to the first.
+    Tradeoff(usize, usize),
+    /// This percent more of a stat's bonus from worn gear.
+    Relative(usize),
+    /// This percent of the first stat's gear bonus becomes the second stat.
+    Convert(usize, usize),
+    /// Abilities scale as if their stat (Wisdom) were this percent higher.
+    StatMod,
+    /// Health a second, flat.
+    RegenHp,
+    /// Mana a second, flat.
+    RegenMp,
+    /// Experience, percent more.
+    Xp,
+    /// Chance of gear from kills, percent more.
+    Loot,
+    /// Chance in percent that a weapon hit gives the enemy this status (`status::*`).
+    Inflict(u8),
+    /// Using the ability gives you this status for this many seconds.
+    OnAbility(u8),
+    /// Several effects at fixed strength: a unique's big swing or an awakened item's
+    /// signature (see `COMPOSITES`).
+    Composite(u8),
+}
+
+/// Which enchantments may share an item (RotMG's labels): at most one of each of these
+/// categories; any number of `Other`, though never the same enchantment twice.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Cat {
+    None,
+    /// A flat bonus to one stat.
+    Single,
+    /// Two stats, or a tradeoff between two.
+    Pair,
+    /// Weapon damage or rate of fire.
+    Weapon,
+    /// Purple: strong, with a cost. Legendary and Divine only.
+    Unique,
+    /// A Divine weapon's signature, in its fourth slot.
+    Awakened,
+    Other,
 }
 
 pub struct Enchant {
@@ -187,8 +230,14 @@ pub struct Enchant {
     pub values: [i16; 4],
     /// Which worn slots can roll it: bit 1 << WEAPON etc.
     pub slots: u8,
-    /// Rarer and stronger: only on Legendary items, one at most.
-    pub unique: bool,
+    pub cat: Cat,
+}
+
+impl Enchant {
+    /// Unique or awakened: one per item, named on the item, shown in purple.
+    pub const fn unique(&self) -> bool {
+        matches!(self.cat, Cat::Unique | Cat::Awakened)
+    }
 }
 
 const W: u8 = 1 << WEAPON;
@@ -196,33 +245,149 @@ const AB: u8 = 1 << ABILITY;
 const AR: u8 = 1 << ARMOR;
 const R: u8 = 1 << RING;
 
+/// How many points of a stat one "unit" of an enchantment is: health and mana come in tens,
+/// Defence in twos, the rest in ones.
+pub const fn stat_unit(s: usize) -> i32 {
+    match s {
+        HP | MP => 10,
+        DEF => 2,
+        _ => 1,
+    }
+}
+
+use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, CURSED, DAMAGING, ENERGIZED, EXPOSED, HEALING, INSPIRED, SLOWED, SPEEDY, WEAK};
+
+const fn e(name: &'static str, effect: Effect, values: [i16; 4], slots: u8, cat: Cat) -> Enchant {
+    Enchant { name, effect, values, slots, cat }
+}
+use Effect::*;
+const UNITS: [i16; 4] = [1, 2, 3, 4];
+const SMALL: [i16; 4] = [1, 1, 2, 3];
+const PCT: [i16; 4] = [10, 15, 20, 25];
+
 /// Every enchantment, by kind number. Kind 0 is "none". Never renumber: saves hold these.
-pub const ENCHANTS: [Enchant; 24] = [
-    Enchant { name: "", effect: Effect::Damage, values: [0; 4], slots: 0, unique: false },
-    Enchant { name: "Sharp", effect: Effect::Damage, values: [5, 10, 15, 20], slots: W, unique: false },
-    Enchant { name: "Swift", effect: Effect::FireRate, values: [5, 10, 15, 20], slots: W, unique: false },
-    Enchant { name: "Farshot", effect: Effect::Range, values: [10, 20, 30, 40], slots: W, unique: false },
-    Enchant { name: "Keen", effect: Effect::Crit, values: [5, 10, 15, 20], slots: W | R, unique: false },
-    Enchant { name: "Vampiric", effect: Effect::LifeSteal, values: [2, 4, 6, 8], slots: W | R, unique: false },
-    Enchant { name: "Siphoning", effect: Effect::ManaLeech, values: [1, 2, 3, 4], slots: W | AB, unique: false },
-    Enchant { name: "Concussive", effect: Effect::Stun, values: [4, 7, 10, 13], slots: W, unique: false },
-    Enchant { name: "Executioner's", effect: Effect::Execute, values: [20, 35, 50, 65], slots: W, unique: false },
-    Enchant { name: "Slayer's", effect: Effect::Slayer, values: [10, 20, 30, 40], slots: W | R, unique: false },
-    Enchant { name: "Twin", effect: Effect::Twin, values: [1, 1, 1, 1], slots: W, unique: true },
-    Enchant { name: "Piercing", effect: Effect::Pierce, values: [1, 1, 1, 1], slots: W, unique: true },
-    Enchant { name: "Mighty", effect: Effect::Stat(ATT), values: [1, 2, 3, 4], slots: W | R, unique: false },
-    Enchant { name: "Nimble", effect: Effect::Stat(DEX), values: [1, 2, 3, 4], slots: W | R, unique: false },
-    Enchant { name: "Wise", effect: Effect::Stat(WIS), values: [1, 2, 3, 4], slots: W | AB | R, unique: false },
-    Enchant { name: "Guarded", effect: Effect::Stat(DEF), values: [2, 4, 6, 8], slots: AB | AR | R, unique: false },
-    Enchant { name: "Hale", effect: Effect::Stat(HP), values: [10, 20, 30, 40], slots: AR | R, unique: false },
-    Enchant { name: "Arcane", effect: Effect::Stat(MP), values: [10, 20, 30, 40], slots: AB | R, unique: false },
-    Enchant { name: "Fleet", effect: Effect::Stat(SPD), values: [1, 2, 3, 4], slots: AR | R, unique: false },
-    Enchant { name: "Vital", effect: Effect::Stat(VIT), values: [1, 2, 3, 4], slots: AR | R, unique: false },
-    Enchant { name: "Potent", effect: Effect::Potency, values: [8, 16, 24, 32], slots: AB, unique: false },
-    Enchant { name: "Thrifty", effect: Effect::Thrift, values: [5, 10, 15, 20], slots: AB, unique: false },
-    Enchant { name: "Hasted", effect: Effect::Haste, values: [5, 10, 15, 20], slots: AB, unique: false },
-    Enchant { name: "Undying", effect: Effect::SecondWind, values: [15, 20, 25, 30], slots: AR, unique: true },
+pub const ENCHANTS: [Enchant; 72] = [
+    e("", Damage, [0; 4], 0, Cat::None),
+    // 1-23: the first set.
+    e("Sharp", Damage, [5, 10, 15, 20], W, Cat::Weapon),
+    e("Swift", FireRate, [5, 10, 15, 20], W, Cat::Weapon),
+    e("Farshot", Range, [10, 20, 30, 40], W, Cat::Other),
+    e("Keen", Crit, [5, 10, 15, 20], W | R, Cat::Other),
+    e("Vampiric", LifeSteal, [2, 4, 6, 8], W | R, Cat::Other),
+    e("Siphoning", ManaLeech, [1, 2, 3, 4], W | AB, Cat::Other),
+    e("Concussive", Stun, [4, 7, 10, 13], W, Cat::Other),
+    e("Executioner's", Execute, [20, 35, 50, 65], W, Cat::Other),
+    e("Slayer's", Slayer, [10, 20, 30, 40], W | R, Cat::Other),
+    e("Twin", Twin, [1; 4], W, Cat::Unique),
+    e("Piercing", Pierce, [1; 4], W, Cat::Unique),
+    e("Mighty", Stat(ATT), UNITS, W | R, Cat::Single),
+    e("Nimble", Stat(DEX), UNITS, W | R, Cat::Single),
+    e("Wise", Stat(WIS), UNITS, W | AB | R, Cat::Single),
+    e("Guarded", Stat(DEF), [2, 4, 6, 8], AB | AR | R, Cat::Single),
+    e("Hale", Stat(HP), [10, 20, 30, 40], AR | R, Cat::Single),
+    e("Arcane", Stat(MP), [10, 20, 30, 40], AB | R, Cat::Single),
+    e("Fleet", Stat(SPD), UNITS, AR | R, Cat::Single),
+    e("Vital", Stat(VIT), UNITS, AR | R, Cat::Single),
+    e("Potent", Potency, [8, 16, 24, 32], AB, Cat::Other),
+    e("Thrifty", Thrift, [5, 10, 15, 20], AB, Cat::Other),
+    e("Hasted", Haste, [5, 10, 15, 20], AB, Cat::Other),
+    e("Undying", SecondWind, [15, 20, 25, 30], AR, Cat::Unique),
+    // 24-31: two stats at once, smaller.
+    e("Duelist's", Dual(ATT, DEX), SMALL, W | R, Cat::Pair),
+    e("Bulwark", Dual(HP, DEF), SMALL, AR | R, Cat::Pair),
+    e("Sage's", Dual(MP, WIS), SMALL, AB | R, Cat::Pair),
+    e("Skirmisher's", Dual(SPD, DEX), SMALL, AR | R, Cat::Pair),
+    e("Hardy", Dual(HP, VIT), SMALL, AR | R, Cat::Pair),
+    e("Raider's", Dual(ATT, SPD), SMALL, W | R, Cat::Pair),
+    e("Warden's", Dual(DEF, VIT), SMALL, AB | AR, Cat::Pair),
+    e("Zealot's", Dual(ATT, WIS), SMALL, AB | R, Cat::Pair),
+    // 32-37: tradeoffs (count as two-stat).
+    e("Reckless", Tradeoff(DEF, ATT), [2, 3, 4, 6], W | R, Cat::Pair),
+    e("Frenzied", Tradeoff(VIT, DEX), [2, 3, 4, 6], W | R, Cat::Pair),
+    e("Stalwart", Tradeoff(SPD, DEF), [2, 3, 4, 6], AR, Cat::Pair),
+    e("Unburdened", Tradeoff(DEF, SPD), [2, 3, 4, 6], AR | R, Cat::Pair),
+    e("Ascetic", Tradeoff(HP, WIS), [2, 3, 4, 6], AB | R, Cat::Pair),
+    e("Bloodthirsty", Tradeoff(WIS, VIT), [2, 3, 4, 6], AR | R, Cat::Pair),
+    // 38-45: more of what your gear already gives.
+    e("Honed", Relative(ATT), PCT, W | R, Cat::Other),
+    e("Fortified", Relative(DEF), PCT, AR | R, Cat::Other),
+    e("Quickened", Relative(DEX), PCT, W | R, Cat::Other),
+    e("Enduring", Relative(VIT), PCT, AR | R, Cat::Other),
+    e("Enlightened", Relative(WIS), PCT, AB | R, Cat::Other),
+    e("Windswept", Relative(SPD), PCT, AR | R, Cat::Other),
+    e("Robust", Relative(HP), PCT, AR | R, Cat::Other),
+    e("Deep", Relative(MP), PCT, AB | R, Cat::Other),
+    // 46-49: one stat's gear bonus turned into another.
+    e("Ironblood", Convert(DEF, ATT), PCT, AR | R, Cat::Other),
+    e("Lifeweave", Convert(HP, MP), PCT, AR | R, Cat::Other),
+    e("Restless", Convert(VIT, WIS), PCT, AR | R, Cat::Other),
+    e("Windborne", Convert(SPD, DEX), PCT, AR | R, Cat::Other),
+    // 50-54: ability scaling, regeneration, rewards.
+    e("Attuned", StatMod, [5, 10, 15, 20], AB | R, Cat::Other),
+    e("Regenerating", RegenHp, [2, 4, 6, 8], AR | R, Cat::Other),
+    e("Channeling", RegenMp, [1, 2, 3, 4], AB | R, Cat::Other),
+    e("Scholar's", Xp, [5, 10, 15, 20], AR | R, Cat::Other),
+    e("Fortunate", Loot, [3, 6, 9, 12], R, Cat::Other),
+    // 55-59: procs.
+    e("Rending", Inflict(ARMOR_BROKEN), [4, 6, 8, 10], W, Cat::Other),
+    e("Crippling", Inflict(SLOWED), [4, 6, 8, 10], W, Cat::Other),
+    e("Hexing", Inflict(CURSED), [4, 6, 8, 10], W, Cat::Other),
+    e("Rallying", OnAbility(BERSERK), [2, 3, 4, 5], AB, Cat::Other),
+    e("Bracing", OnAbility(ARMORED), [2, 3, 4, 5], AB, Cat::Other),
+    // 60-63: more uniques, big swings.
+    e("Juggernaut", Composite(0), [1; 4], AR, Cat::Unique),
+    e("Glass Cannon", Composite(1), [1; 4], W, Cat::Unique),
+    e("Bloodpact", Composite(2), [1; 4], R, Cat::Unique),
+    e("Overcharged", Composite(3), [1; 4], AB, Cat::Unique),
+    // 64-71: awakened signatures, one per weapon family (Divine weapons only).
+    e("Dawnbreak", Composite(4), [1; 4], 0, Cat::Awakened),
+    e("Oathbound", Composite(5), [1; 4], 0, Cat::Awakened),
+    e("Full Auto", Composite(6), [1; 4], 0, Cat::Awakened),
+    e("Hail of Arrows", Composite(7), [1; 4], 0, Cat::Awakened),
+    e("Dead Eye", Composite(8), [1; 4], 0, Cat::Awakened),
+    e("Soul Harvest", Composite(9), [1; 4], 0, Cat::Awakened),
+    e("Skewer", Composite(10), [1; 4], 0, Cat::Awakened),
+    e("Crowd Control", Composite(11), [1; 4], 0, Cat::Awakened),
 ];
+
+/// The awakened enchantment of each weapon family: kind 64 + family.
+pub const AWAKENED_BASE: u8 = 64;
+
+/// What each composite enchantment adds up to: (effect, value).
+pub const COMPOSITES: [&[(Effect, i16)]; 12] = [
+    &[(Stat(DEF), 14), (Stat(SPD), -4)],
+    &[(Damage, 30), (Stat(DEF), -10)],
+    &[(LifeSteal, 8), (Stat(HP), -40)],
+    &[(Potency, 40), (Thrift, -25)],
+    // Paladin's blade: holy light that passes through and mends.
+    &[(Pierce, 1), (LifeSteal, 5), (Inflict(WEAK), 10)],
+    // Knight's sword: a sworn blow that staggers.
+    &[(Stun, 15), (Damage, 10)],
+    // Soldier's rifle.
+    &[(FireRate, 25), (Inflict(EXPOSED), 10)],
+    // Archer's bow.
+    &[(Twin, 1), (Range, 20)],
+    // Gunslinger's revolver.
+    &[(Crit, 20), (Execute, 40)],
+    // Death Knight's greatsword.
+    &[(ManaLeech, 6), (LifeSteal, 6), (Inflict(CURSED), 10)],
+    // Arbalest's crossbow.
+    &[(Pierce, 1), (Slayer, 25), (Inflict(ARMOR_BROKEN), 10)],
+    // Riot Officer's baton.
+    &[(Stun, 25), (Inflict(SLOWED), 15)],
+];
+
+/// Statuses the ability enchantments and tinctures may give are all positive; these are the
+/// ones `Inflict` may put on an enemy, and for how long (tenths of a second).
+pub const fn inflict_secs_x10(status: u8) -> u32 {
+    match status {
+        SLOWED => 20,
+        _ => 30,
+    }
+}
+
+// Keep the imports of statuses used only by data honest.
+const _: [u8; 4] = [DAMAGING, ENERGIZED, HEALING, SPEEDY + INSPIRED];
 
 /// The ticks Second Wind rests after it fires.
 pub const SECOND_WIND_REST: u16 = 20 * crate::class::TICK_HZ as u16;
@@ -236,6 +401,43 @@ pub struct Ench {
     pub grade: u8,
 }
 
+/// One effect in words, for a tooltip.
+fn effect_words(effect: Effect, v: i32) -> String {
+    let sign = |v: i32| if v < 0 { format!("{v}") } else { format!("+{v}") };
+    let st = |s: usize| STAT_NAMES[s];
+    match effect {
+        Damage => format!("{}% damage", sign(v)),
+        FireRate => format!("{}% rate of fire", sign(v)),
+        Range => format!("{}% range", sign(v)),
+        Crit => format!("{v}% chance of a double-damage hit"),
+        LifeSteal => format!("Heals {v}% of damage dealt"),
+        ManaLeech => format!("+{v} MP per hit"),
+        Stun => format!("{v}% chance to stun for 1 s"),
+        Execute => format!("+{v}% damage to enemies under 30% health"),
+        Slayer => format!("+{v}% damage to bosses"),
+        Twin => "Fires one more projectile".to_string(),
+        Pierce => "Shots pass through enemies".to_string(),
+        Stat(s) => format!("{} {}", sign(v), st(s)),
+        Potency => format!("{}% ability power", sign(v)),
+        Thrift if v < 0 => format!("+{}% ability mana cost", -v),
+        Thrift => format!("-{v}% ability mana cost"),
+        Haste => format!("-{v}% ability cooldown"),
+        SecondWind => format!("Under 30% health: heal {v}% (rests 20 s)"),
+        Dual(a, b) => format!("+{} {}, +{} {}", v * stat_unit(a), st(a), v * stat_unit(b), st(b)),
+        Tradeoff(a, b) => format!("+{} {}, -{} {}", v * stat_unit(b), st(b), (v + 1) / 2 * stat_unit(a), st(a)),
+        Relative(s) => format!("+{v}% of your gear's {}", st(s)),
+        Convert(a, b) => format!("{v}% of your gear's {} becomes {}", st(a), st(b)),
+        StatMod => format!("Abilities scale as if WIS were {v}% higher"),
+        RegenHp => format!("+{v} HP a second"),
+        RegenMp => format!("+{v} MP a second"),
+        Xp => format!("+{v}% experience"),
+        Loot => format!("+{v}% chance of gear from kills"),
+        Inflict(s) => format!("{v}% chance a hit makes an enemy {} ({} s)", crate::status::NAMES[s as usize], inflict_secs_x10(s) / 10),
+        OnAbility(s) => format!("Your ability makes you {} for {v} s", crate::status::NAMES[s as usize]),
+        Composite(i) => COMPOSITES[i as usize % COMPOSITES.len()].iter().map(|&(e, v)| effect_words(e, v as i32)).collect::<Vec<_>>().join("; "),
+    }
+}
+
 impl Ench {
     pub fn def(&self) -> &'static Enchant {
         &ENCHANTS[self.kind as usize % ENCHANTS.len()]
@@ -245,31 +447,22 @@ impl Ench {
         self.def().values[(self.grade.clamp(1, 4) - 1) as usize] as i32
     }
 
+    /// Each effect it has and its strength: one, or a composite's several.
+    pub fn effects(&self) -> impl Iterator<Item = (Effect, i32)> {
+        let (one, many): (Option<(Effect, i32)>, &'static [(Effect, i16)]) = match self.def().effect {
+            Composite(i) => (None, COMPOSITES[i as usize % COMPOSITES.len()]),
+            e => (Some((e, self.value())), &[]),
+        };
+        one.into_iter().chain(many.iter().map(|&(e, v)| (e, v as i32)))
+    }
+
     /// "Sharp II: +10% damage", for a tooltip.
     pub fn describe(&self) -> String {
-        let v = self.value();
-        let what = match self.def().effect {
-            Effect::Damage => format!("+{v}% damage"),
-            Effect::FireRate => format!("+{v}% rate of fire"),
-            Effect::Range => format!("+{v}% range"),
-            Effect::Crit => format!("{v}% chance of a double-damage hit"),
-            Effect::LifeSteal => format!("Heals {v}% of damage dealt"),
-            Effect::ManaLeech => format!("+{v} MP per hit"),
-            Effect::Stun => format!("{v}% chance to stun for 1 s"),
-            Effect::Execute => format!("+{v}% damage to enemies under 30% health"),
-            Effect::Slayer => format!("+{v}% damage to bosses"),
-            Effect::Twin => "Fires one more projectile".to_string(),
-            Effect::Pierce => "Shots pass through enemies".to_string(),
-            Effect::Stat(s) => format!("+{v} {}", STAT_NAMES[s]),
-            Effect::Potency => format!("+{v}% ability power"),
-            Effect::Thrift => format!("-{v}% ability mana cost"),
-            Effect::Haste => format!("-{v}% ability cooldown"),
-            Effect::SecondWind => format!("Under 30% health: heal {v}% (rests 20 s)"),
-        };
-        if self.def().unique {
-            format!("{} (unique): {what}", self.def().name)
-        } else {
-            format!("{} {}: {what}", self.def().name, GRADE_WORDS[(self.grade.clamp(1, 4) - 1) as usize])
+        let what = effect_words(self.def().effect, self.value());
+        match self.def().cat {
+            Cat::Unique => format!("{} (unique): {what}", self.def().name),
+            Cat::Awakened => format!("{} (awakened): {what}", self.def().name),
+            _ => format!("{} {}: {what}", self.def().name, GRADE_WORDS[(self.grade.clamp(1, 4) - 1) as usize]),
         }
     }
 }
@@ -311,13 +504,18 @@ impl Mods {
         self.ench.iter().filter(|e| e.kind != 0)
     }
 
+    /// Every effect of every enchantment, composites spread out.
+    pub fn effects(&self) -> impl Iterator<Item = (Effect, i32)> + '_ {
+        self.iter().flat_map(|e| e.effects())
+    }
+
     /// The summed value of every enchantment with this effect.
     pub fn sum(&self, effect: Effect) -> i32 {
-        self.iter().filter(|e| e.def().effect == effect).map(|e| e.value()).sum()
+        self.effects().filter(|&(e, _)| e == effect).map(|(_, v)| v).sum()
     }
 
     pub fn has(&self, effect: Effect) -> bool {
-        self.iter().any(|e| e.def().effect == effect)
+        self.effects().any(|(e, _)| e == effect)
     }
 }
 
@@ -432,7 +630,7 @@ impl Item {
             _ => "Key".to_string(),
         };
         // A unique enchantment names the item, as a legendary's title.
-        match self.mods.iter().find(|e| e.def().unique) {
+        match self.mods.iter().find(|e| e.def().unique()) {
             Some(u) => format!("{} {plain}", u.def().name),
             None => plain,
         }
@@ -476,9 +674,18 @@ impl Item {
             (RING, k) => b[k as usize] = if k as usize <= MP { 20 << t } else { 2 * (t + 1) },
             _ => {}
         }
-        for e in self.mods.iter() {
-            if let Effect::Stat(s) = e.def().effect {
-                b[s] += e.value() as i16;
+        for (e, v) in self.mods.effects() {
+            match e {
+                Stat(s) => b[s] += v as i16,
+                Dual(x, y) => {
+                    b[x] += (v * stat_unit(x)) as i16;
+                    b[y] += (v * stat_unit(y)) as i16;
+                }
+                Tradeoff(minus, plus) => {
+                    b[plus] += (v * stat_unit(plus)) as i16;
+                    b[minus] -= ((v + 1) / 2 * stat_unit(minus)) as i16;
+                }
+                _ => {}
             }
         }
         b
@@ -494,8 +701,8 @@ impl Item {
             TOKEN => "Double-click: eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health. Goes in a quick slot (F)", crate::class::POTION_HEAL_PCT),
             POTION if self.kind == 1 => format!("Restores {}% mana. Goes in a quick slot (V)", crate::class::POTION_MANA_PCT),
-            POTION if self.kind == 2 => format!("+{}% damage for {} s. Goes in a quick slot (G)", crate::class::FURY_PCT, crate::class::TINCTURE_SECS),
-            POTION => format!("-{}% damage taken for {} s. Goes in a quick slot (B)", crate::class::WARD_PCT, crate::class::TINCTURE_SECS),
+            POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%. Quick slot (G)", crate::class::TINCTURE_SECS),
+            POTION => format!("Armored for {} s: Defence counts half again. Quick slot (B)", crate::class::TINCTURE_SECS),
             _ => {
                 // The base's own bonuses only: enchantments get their own lines.
                 let plain = Item { mods: Mods::default(), ..*self };
@@ -509,7 +716,8 @@ impl Item {
         if self.slot > RING {
             return Vec::new();
         }
-        let mut lines = vec![format!("{} ({} enchant slot{})", RARITY_NAMES[self.mods.rarity as usize & 3], self.mods.rarity, if self.mods.rarity == 1 { "" } else { "s" })];
+        let r = (self.mods.rarity as usize).min(MAX_RARITY as usize);
+        let mut lines = vec![format!("{} ({} enchant slot{})", RARITY_NAMES[r], r, if r == 1 { "" } else { "s" })];
         lines.extend(self.mods.iter().map(|e| e.describe()));
         lines
     }
@@ -545,16 +753,21 @@ pub fn starter(class: u8) -> [Gear; EQUIP_SLOTS] {
 /// RotMG: a Common item rolls on to Uncommon 40% of the time, then Rare 35%, then Legendary
 /// 25% (bosses: 70%, 50%, 35%).
 pub fn roll_mods(slot: u8, tier: u8, boss: bool, r: u64) -> Mods {
-    roll_mods_from(slot, tier, if boss { [70, 50, 35] } else { [40, 35, 25] }, 0, r)
+    roll_mods_from(slot, tier, if boss { [70, 50, 35, 6] } else { [40, 35, 25, 2] }, 0, r)
 }
 
-/// `roll_mods` with its own odds, starting from rarity `least`.
-fn roll_mods_from(slot: u8, tier: u8, odds: [u32; 3], least: u8, r: u64) -> Mods {
+/// `roll_mods` with its own odds (Uncommon, Rare, Legendary, Divine), starting from rarity
+/// `least`. A Divine weapon's fourth enchantment is its family's awakened signature.
+fn roll_mods_from(slot: u8, tier: u8, odds: [u32; 4], least: u8, r: u64) -> Mods {
+    roll_mods_for(None, slot, tier, odds, least, r)
+}
+
+fn roll_mods_for(family: Option<u8>, slot: u8, tier: u8, odds: [u32; 4], least: u8, r: u64) -> Mods {
     let mut m = Mods::default();
     if slot > RING {
         return m;
     }
-    m.rarity = least.min(3);
+    m.rarity = least.min(MAX_RARITY);
     let mut rr = r;
     for &o in &odds[m.rarity as usize..] {
         rr = mix(rr);
@@ -563,31 +776,43 @@ fn roll_mods_from(slot: u8, tier: u8, odds: [u32; 3], least: u8, r: u64) -> Mods
         }
         m.rarity += 1;
     }
-    for i in 0..m.rarity as usize {
+    // An awakened weapon's signature is its one unique: the other three are plain.
+    let awaken = m.rarity == MAX_RARITY && slot == WEAPON && family.is_some();
+    let plain = if awaken { 3 } else { m.rarity as usize };
+    for i in 0..plain {
         rr = mix(rr ^ i as u64);
-        if let Some(e) = new_enchant(slot, tier, &m, m.rarity == 3, rr) {
+        if let Some(e) = new_enchant(slot, tier, &m, m.rarity >= 3 && !awaken, rr) {
             m.ench[i] = e;
         }
+    }
+    if awaken {
+        m.ench[3] = Ench { kind: AWAKENED_BASE + family.unwrap_or(0) % 8, grade: 4 };
     }
     m
 }
 
-/// A fresh enchantment this item may take: one it does not have yet, of its slot; a unique
-/// only on a Legendary and only if it has none.
+/// May an item with these enchantments take one more of kind `k`? Not twice the same, and
+/// at most one of each category but `Other`.
+fn allowed(m: &Mods, k: u8) -> bool {
+    let d = &ENCHANTS[k as usize];
+    !m.iter().any(|e| e.kind == k || (d.cat != Cat::Other && (e.def().cat == d.cat || d.unique() && e.def().unique())))
+}
+
+/// A fresh enchantment this item may take: one of its slot that `allowed` lets it have; a
+/// unique only on a Legendary or Divine.
 fn new_enchant(slot: u8, tier: u8, m: &Mods, legendary: bool, r: u64) -> Option<Ench> {
-    let has_unique = m.iter().any(|e| e.def().unique);
     let pool: Vec<u8> = (1..ENCHANTS.len() as u8)
         .filter(|&k| {
             let d = &ENCHANTS[k as usize];
-            d.slots & (1 << slot) != 0 && !m.iter().any(|e| e.kind == k) && (!d.unique || legendary && !has_unique)
+            d.slots & (1 << slot) != 0 && d.cat != Cat::Awakened && (d.cat != Cat::Unique || legendary) && allowed(m, k)
         })
         .collect();
     if pool.is_empty() {
         return None;
     }
     // Uniques are rare even on a Legendary: one draw in four may pick from them.
-    let uniques: Vec<u8> = pool.iter().copied().filter(|&k| ENCHANTS[k as usize].unique).collect();
-    let plain: Vec<u8> = pool.iter().copied().filter(|&k| !ENCHANTS[k as usize].unique).collect();
+    let uniques: Vec<u8> = pool.iter().copied().filter(|&k| ENCHANTS[k as usize].unique()).collect();
+    let plain: Vec<u8> = pool.iter().copied().filter(|&k| !ENCHANTS[k as usize].unique()).collect();
     let from = if !uniques.is_empty() && (below(mix(r ^ 0x0E), 4) == 0 || plain.is_empty()) { &uniques } else { &plain };
     let kind = from[below(r, from.len() as u32) as usize];
     // Grades lean low: the lesser of two rolls up to the tier's cap.
@@ -603,10 +828,10 @@ pub fn smith_upgrade(g: Gear, new_base: Gear, r: u64) -> Gear {
     let Some(it) = item(with_base(g, new_base)) else { return g };
     let mut m = it.mods;
     let cap = max_grade(it.tier);
-    let growable: Vec<usize> = (0..MAX_ENCHANTS).filter(|&i| m.ench[i].kind != 0 && !m.ench[i].def().unique && m.ench[i].grade < cap).collect();
+    let growable: Vec<usize> = (0..MAX_ENCHANTS).filter(|&i| m.ench[i].kind != 0 && !m.ench[i].def().unique() && m.ench[i].grade < cap).collect();
     if m.rarity < 3 && (growable.is_empty() || below(mix(r ^ 0x5A), 4) == 0) {
         m.rarity += 1;
-        if let (Some(free), Some(e)) = (m.ench.iter().position(|e| e.kind == 0), new_enchant(it.slot, it.tier, &m, m.rarity == 3, mix(r))) {
+        if let (Some(free), Some(e)) = (m.ench.iter().position(|e| e.kind == 0), new_enchant(it.slot, it.tier, &m, m.rarity >= 3, mix(r))) {
             m.ench[free] = e;
         }
     } else if !growable.is_empty() {
@@ -619,8 +844,13 @@ pub fn smith_upgrade(g: Gear, new_base: Gear, r: u64) -> Gear {
 pub fn reroll(g: Gear, r: u64) -> Gear {
     let Some(it) = item(g) else { return g };
     let mut m = Mods { rarity: it.mods.rarity, ..Mods::default() };
-    for i in 0..m.rarity as usize {
-        if let Some(e) = new_enchant(it.slot, it.tier, &m, m.rarity == 3, mix(r ^ (i as u64 + 1) * 0x9E37)) {
+    // An awakened signature stays where it is; the rest roll again.
+    let keep: Vec<usize> = (0..MAX_ENCHANTS).filter(|&i| it.mods.ench[i].kind != 0 && it.mods.ench[i].def().cat == Cat::Awakened).collect();
+    for &i in &keep {
+        m.ench[i] = it.mods.ench[i];
+    }
+    for i in (0..m.rarity as usize).filter(|i| !keep.contains(i)) {
+        if let Some(e) = new_enchant(it.slot, it.tier, &m, m.rarity >= 3, mix(r ^ (i as u64 + 1) * 0x9E37)) {
             m.ench[i] = e;
         }
     }
@@ -715,7 +945,8 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
     let class = themed_class(for_class, bias, 40, r);
     let base = piece(class, t, bias.slots, r);
     let it = item(base).expect("dropped items exist");
-    base | roll_mods(it.slot, it.tier, boss, mix(r ^ 0x00D5)).pack()
+    let family = (it.slot == WEAPON).then_some(it.kind);
+    base | roll_mods_for(family, it.slot, it.tier, if boss { [70, 50, 35, 6] } else { [40, 35, 25, 2] }, 0, mix(r ^ 0x00D5)).pack()
 }
 
 /// Whose gear: the killer's `own_pct` of the time, else the theme's classes two times in
@@ -757,12 +988,12 @@ fn piece(class: u8, t: u8, slots: [u32; 4], r: u64) -> Gear {
 pub fn drop_final_boss(for_class: Option<u8>, r: u64) -> [Gear; 3] {
     let bias = &LOOT_BIAS[LOOT_ANY as usize];
     let mut out = [0; 3];
-    for (i, (own_pct, least, odds)) in [(100, 2, [100, 100, 50]), (0, 1, [100, 50, 35]), (100, 1, [100, 50, 35])].into_iter().enumerate() {
+    for (i, (own_pct, least, odds)) in [(100, 2, [100, 100, 50, 25]), (0, 1, [100, 50, 35, 10]), (100, 1, [100, 50, 35, 10])].into_iter().enumerate() {
         let rr = mix(r ^ (0xF1A1 + i as u64 * 0x9E37));
         let class = themed_class(for_class, bias, own_pct, rr);
         let base = piece(class, MAX_TIER, bias.slots, rr);
         let it = item(base).expect("dropped items exist");
-        out[i] = base | roll_mods_from(it.slot, it.tier, odds, least, mix(rr ^ 0x00D5)).pack();
+        out[i] = base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, odds, least, mix(rr ^ 0x00D5)).pack();
     }
     out
 }
@@ -888,6 +1119,36 @@ mod tests {
     }
 
     #[test]
+    fn enchantment_kinds_add_up() {
+        let mk = |kinds: &[(u8, u8)]| {
+            let mut m = Mods { rarity: kinds.len() as u8, ..Mods::default() };
+            for (i, &(kind, grade)) in kinds.iter().enumerate() {
+                m.ench[i] = Ench { kind, grade };
+            }
+            m
+        };
+        // Bulwark II (+1 unit HP and DEF) and Reckless IV (+6 ATT, -3 units of DEF) on a ring.
+        let it = item(ring(ATT as u8, 0) | mk(&[(25, 2), (32, 4)]).pack()).unwrap();
+        let plain = item(ring(ATT as u8, 0)).unwrap().bonus();
+        let b = it.bonus();
+        assert_eq!((b[HP] - plain[HP], b[DEF] - plain[DEF], b[ATT] - plain[ATT]), (10, 2 - 6, 6));
+        // A composite spreads out: Glass Cannon is +30% damage and -10 DEF.
+        let gc = mk(&[(61, 1)]);
+        assert_eq!((gc.sum(Effect::Damage), gc.sum(Effect::Stat(DEF))), (30, -10));
+        assert!(item(weapon(KNIGHT, 3) | gc.pack()).unwrap().name().starts_with("Glass Cannon"));
+        // Divine: four slots, and a fourth enchantment survives the trip through a Gear.
+        let d = Mods { rarity: 4, ench: [Ench { kind: 1, grade: 2 }, Ench { kind: 38, grade: 3 }, Ench { kind: 55, grade: 1 }, Ench { kind: AWAKENED_BASE + 1, grade: 4 }] };
+        let g = weapon(KNIGHT, 6) | d.pack();
+        assert_eq!(item(g).unwrap().mods, d);
+        assert_eq!(g & 1 << 31, 0, "bit 31 stays free for the Market");
+        assert!(item(g).unwrap().enchant_lines()[0].starts_with("Divine (4"));
+        // Every enchantment can describe itself.
+        for k in 1..ENCHANTS.len() as u8 {
+            assert!(!Ench { kind: k, grade: 2 }.describe().is_empty());
+        }
+    }
+
+    #[test]
     fn loot_fits_the_monster() {
         assert_eq!(loot_theme_for("grey-wolf"), 1);
         assert_eq!(loot_theme_for("orc-warlord"), 2);
@@ -945,7 +1206,8 @@ mod tests {
 
     #[test]
     fn rolls_respect_slots_rarity_and_caps() {
-        let mut seen_rarity = [0; 4];
+        let mut seen_rarity = [0; 5];
+        let mut awakened = 0;
         let mut seen_unique = false;
         for r in 0..20_000u64 {
             let g = drop_for((r % 10) as u8 + 1, r % 5 == 0, None, (r % 7) as u8, crate::rng::mix(r));
@@ -958,14 +1220,25 @@ mod tests {
             let mut kinds: Vec<u8> = it.mods.iter().map(|e| e.kind).collect();
             kinds.dedup();
             assert_eq!(kinds.len(), it.mods.rarity as usize);
-            assert!(it.mods.iter().filter(|e| e.def().unique).count() <= 1);
+            assert!(it.mods.iter().filter(|e| e.def().unique()).count() <= 1);
+            // At most one of each category but Other.
+            for c in [Cat::Single, Cat::Pair, Cat::Weapon] {
+                assert!(it.mods.iter().filter(|e| e.def().cat == c).count() <= 1, "{:?}", it.enchant_lines());
+            }
             for e in it.mods.iter() {
+                if e.def().cat == Cat::Awakened {
+                    // A Divine weapon's fourth slot: its own family's signature.
+                    assert!(it.slot == WEAPON && it.mods.rarity == 4 && e.kind == AWAKENED_BASE + it.kind);
+                    awakened += 1;
+                    continue;
+                }
                 assert!(e.def().slots & (1 << it.slot) != 0);
                 assert!(e.grade >= 1 && e.grade <= max_grade(it.tier));
-                assert!(!e.def().unique || it.mods.rarity == 3);
-                seen_unique |= e.def().unique;
+                assert!(!e.def().unique() || it.mods.rarity >= 3);
+                seen_unique |= e.def().unique();
             }
         }
+        assert!(awakened > 0);
         assert!(seen_rarity.iter().all(|&n| n > 0), "{seen_rarity:?}");
         assert!(seen_rarity[0] > seen_rarity[1] && seen_rarity[1] > seen_rarity[3]);
         assert!(seen_unique);

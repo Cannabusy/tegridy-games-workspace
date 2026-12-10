@@ -722,6 +722,18 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             skin::boxed(c, (vw - tw) / 2, vh - 96, tw, 36);
             c.text(body, (vw - tw) / 2 + 14, vh - 90, &text, FROST);
         }
+        // Status effects on you: a small chip each, top left under the gold. Good ones first.
+        let m = g.smask();
+        let mut sy = 44;
+        for st in (0..lw_shared::status::COUNT as u8).filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE) {
+            let name = lw_shared::status::NAMES[st as usize];
+            let col = lw_shared::status::COLORS[st as usize];
+            let tw = small.width(name) + 16;
+            c.shade(10, sy, tw, 20, 0x0A0E14, 170);
+            c.fill(10, sy, 3, 20, col);
+            c.label(small, 18, sy + 1, name, col);
+            sy += 23;
+        }
         // R is listed under Esc > Settings > Controls; the view only says so while it waits.
         if now - st.denied_at < 1.6 && g.teleport_wait() > 0 {
             let msg = format!("R - Teleport to Safety in {} s", g.teleport_wait());
@@ -764,8 +776,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         // A key is named for the dungeon it opens, which is content.
         let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
         let mut lines: Vec<(String, u32)> = vec![(it.describe(), SOFT)];
+        // Unique and awakened enchantments are purple, as in RotMG.
+        let uniques: Vec<bool> = it.mods.iter().map(|e| e.def().unique()).collect();
         for (i, l) in it.enchant_lines().into_iter().enumerate() {
-            lines.push((l, if i == 0 { it.rarity_color() } else { 0xB8E0FF }));
+            let col = if i == 0 { it.rarity_color() } else if uniques.get(i - 1) == Some(&true) { item::UNIQUE_COLOR } else { 0xB8E0FF };
+            lines.push((l, col));
         }
         // Who can wear it: gear families are shared (all plate wearers share plate).
         if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) {

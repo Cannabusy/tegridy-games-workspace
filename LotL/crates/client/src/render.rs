@@ -328,15 +328,19 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     c.disc(sx as f32, sy as f32, (0.5 + 0.4 * t) * v.tile, col, fade / 3);
                     c.ring(sx as f32, (sy + mid) as f32, (0.3 + 0.9 * t) * v.tile, 2.0, col, fade);
                 }
-                // A tincture at work: a slow pulse in its colour for as long as it lasts.
-                for (k, col) in [(0, crate::vfx::FURY_COLOR), (1, crate::vfx::WARD_COLOR)] {
-                    if g.buff[k] > 0 {
+                // A status at work (a tincture's, an ability's): a slow pulse in its colour.
+                for (k, st) in [lw_shared::status::DAMAGING, lw_shared::status::ARMORED, lw_shared::status::BERSERK, lw_shared::status::HEALING].into_iter().enumerate() {
+                    let col = lw_shared::status::COLORS[st as usize];
+                    if lw_shared::status::has(g.smask(), st) {
                         let pulse = 0.5 + 0.5 * (now * 4.0 + k as f64 * 1.6).sin() as f32;
                         c.ring(sx as f32, (sy + mid) as f32, (0.55 + 0.08 * pulse) * v.tile, 1.5, col, 90 + (70.0 * pulse) as u32);
                     }
                 }
                 // You are always drawn solid: the opacity setting only fades other players.
-                art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), ..Look::PLAIN });
+                // Under a fifth of your health you blink red, as a warning.
+                let low = g.alive() && (g.me.hp as u32) * 5 < g.me.max_hp as u32;
+                let tint = if low && (now * 4.0).fract() < 0.5 { [256, 120, 120] } else { [256, 256, 256] };
+                art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, ..Look::PLAIN });
             }
             Draw::Char(e, id) => {
                 let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };

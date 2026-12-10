@@ -313,6 +313,8 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, St
                 offset: int(a, "delay_ticks", 1.0, Some(0), (0, 6000)).map_err(at)? as u16,
                 aim: if one_of(a, "aim", &AIM_NAMES, Some(0)).map_err(at)? == 0 { Aim::Target(angle) } else { Aim::Spin(angle) },
                 dmg_pct: int(a, "damage", 1.0, Some(100), (0, 5000)).map_err(at)? as u16,
+                inflict: if a.get("inflict").is_some() { one_of(a, "inflict", &crate::status::IDS, None).map_err(at)? as u8 } else { crate::class::NO_STATUS },
+                inflict_x10: int(a, "inflict_secs", 10.0, Some(30), (0, 200)).map_err(at)? as u8,
             });
         }
         phases.push(Phase {
@@ -790,6 +792,11 @@ impl Content {
                                         Aim::Spin(d) => ("spin", d),
                                     };
                                     let fields = vec![("shot", shot_id(a.shot)), ("count", n(a.count as f64)), ("spread", n(a.spread_x10 as f64 / 10.0)), ("every_ticks", n(a.period as f64)), ("delay_ticks", n(a.offset as f64)), ("aim", s(aim)), ("angle", n(angle as f64 / 10.0)), ("damage", n(a.dmg_pct as f64))];
+                                    let mut fields = fields;
+                                    if let Some(id) = crate::status::IDS.get(a.inflict as usize) {
+                                        fields.push(("inflict", s(id)));
+                                        fields.push(("inflict_secs", n(a.inflict_x10 as f64 / 10.0)));
+                                    }
                                     obj(fields)
                                 })
                                 .collect();

@@ -897,3 +897,35 @@ for 10 s" and "monsters don't stack".
 - Anything both server and client compute lives in `crates/shared`, so they can never disagree.
 - After changing anything that affects rules or the wire, bump `PROTOCOL` in protocol/src/lib.rs.
 - `cargo test --release` before and after; `bots` against a running server for performance.
+
+### 2026-12-10: Divine items, enchantment categories, status effects (protocol 21)
+
+- **Gear is u64** (protocol 20): bank slots, Market codes and trade messages too. The low
+  32 bits keep the old layout (old saves and offers read unchanged; bit 31 stays the Market's
+  `STACKABLE`); bit 32 is rarity's third bit, 33-44 the high kind bits, 45-51 enchantment 4.
+- **Rarity** Common/Uncommon/Rare/Legendary/Divine = 0-4 enchantment slots. Divine rolls
+  2% of normal drops that reach Legendary (6% bosses; final boss 25%/10%). A Divine weapon's
+  fourth slot is its family's **awakened** signature (`AWAKENED_BASE + family`, a
+  `Composite` of effects: Dawnbreak, Oathbound, Full Auto, Hail of Arrows, Dead Eye, Soul
+  Harvest, Skewer, Crowd Control); the Smith's reroll keeps it.
+- **Enchantments** (`item::ENCHANTS`, 72 kinds; never renumber) have a `Cat`: Single (flat
+  stat), Pair (two stats, or a tradeoff), Weapon (damage or rate), Unique and Awakened (purple,
+  one per item), Other. At most one of each but Other (`allowed`). New kinds: Dual, Tradeoff,
+  Relative (% of gear's stat), Convert (part of one gear stat into another), StatMod (Attuned:
+  abilities see more WIS), RegenHp/RegenMp, Xp, Loot, Inflict (on-hit status), OnAbility
+  (status on cast), Composite (uniques Juggernaut, Glass Cannon, Bloodpact, Overcharged).
+  `Mods::effects()` spreads composites; `Character::worn_sum` sums any effect over worn gear;
+  Relative/Convert apply in `recompute`.
+- **Status effects** (`shared/src/status.rs`, 20, RotMG-like): Armored, Berserk, Damaging,
+  Energized, Healing, Speedy, Inspired, Invincible; Armor Broken, Bleeding, Cursed, Dazed,
+  Exposed, Quiet, Sick, Silenced, Slowed, Stunned, Weak, Paralyzed. Characters and monsters
+  carry `status: Statuses` (ticks left); the rules (`damage_taken`, `move_speed`, `fire`,
+  `attack`, `far`, `can_fire`, `can_cast`) are shared so the client predicts with them from
+  `SelfState::status` (snapshot head 48 bytes). Bosses are immune to stun, paralyze, slow and
+  daze. Sources: class abilities (`Ability::on_self/on_allies/on_hit`), enemy attacks
+  (`"inflict": "slowed", "inflict_secs": 2` in enemies.json; 35 enemies have one), weapon
+  procs, tinctures (Fury = Damaging, Warding = Armored), and 2 s Invincible after any teleport
+  (a jump from `last_pos`). HUD: a chip per status top left; red blink under 20% HP.
+- Stats already follow RotMG's formulas (ATT 0.5 + ATT/50, DEF with a 10% floor, SPD, DEX,
+  VIT, WIS); StatMod is WIS past 50 at 1% a point, raised by Attuned. No summons exist yet,
+  so Summon Power waits for a summoner class.

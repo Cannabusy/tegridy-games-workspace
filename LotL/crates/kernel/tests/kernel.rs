@@ -91,7 +91,7 @@ fn bullets_are_pure_functions() {
         stun: 0,
         life: 60,
         far: 0,
-        pierced: [NONE; 6],
+        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0,
     };
     // The middle bullet of a fan flies along the base angle.
     assert_eq!(v.angle(2), v.base);
@@ -327,7 +327,7 @@ fn quick_slots_pack_and_the_smith() {
     w.command(id, Command::UseTincture(1));
     w.step();
     assert_eq!(me(&w).tinctures, [0, 0]);
-    assert!(me(&w).buff[0] > 0 && me(&w).buff[1] > 0);
+    assert!(me(&w).status[lw_kernel::status::DAMAGING as usize] > 0 && me(&w).status[lw_kernel::status::ARMORED as usize] > 0);
     w.command(id, Command::Recall);
     w.step();
 
@@ -482,7 +482,7 @@ fn spawned_enemies_follow_the_content_they_are_given() {
     // Killed, it stays dead: nothing spawned by hand comes back.
     w.monsters[m].hp = 1;
     let sword = w.content.player_shots[1];
-    w.volleys.push(Volley { origin: pos, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6] });
+    w.volleys.push(Volley { origin: pos, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0 });
     for _ in 0..secs(30) {
         w.step();
     }
@@ -1135,4 +1135,38 @@ fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
             assert!(town::shop_price(line, ds) > worth);
         }
     }
+}
+
+#[test]
+fn hits_bring_status_effects() {
+    use lw_kernel::class::{move_speed, KNIGHT};
+    use lw_kernel::status;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 22, KNIGHT);
+    w.set_online(id, true);
+    let at = w.terrain.realm();
+    (w.chars[id as usize].pos, w.chars[id as usize].last_pos) = (at, at);
+    for m in &mut w.monsters {
+        m.respawn_at = u32::MAX;
+    }
+    let normal = w.chars[id as usize].speed();
+    // An enemy bullet that slows: it lands, and for two seconds Speed counts for nothing.
+    let shot = w.content.shots.iter().position(|s| s.id == "fireball").unwrap() as u8;
+    w.volleys.push(Volley { origin: V2::new(at.x - tiles(1), at.y), start: w.tick, base: 0, spread: 0, count: 1, shot, dmg: 10, owner: NONE, hostile: true, live: 1, flags: 0, stun: 0, pierced: [NONE; 6], inflict: status::SLOWED, inflict_x10: 20, life: w.content.shot(shot).life, far: 0 });
+    for _ in 0..10 {
+        w.step();
+    }
+    let c = w.chars[id as usize];
+    assert!(c.status[status::SLOWED as usize] > 0);
+    assert!(c.speed() < normal && c.speed() == move_speed(0));
+    for _ in 0..70 {
+        w.step();
+    }
+    assert_eq!(w.chars[id as usize].status[status::SLOWED as usize], 0, "it wears off");
+
+    // Arriving somewhere new: a moment of Invincible.
+    let far = V2::new(at.x + tiles(20), at.y);
+    w.chars[id as usize].pos = far;
+    w.step();
+    assert!(w.chars[id as usize].status[status::INVINCIBLE as usize] > 0);
 }

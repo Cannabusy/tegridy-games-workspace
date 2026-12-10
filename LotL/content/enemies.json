@@ -34,7 +34,7 @@
         "distance": 5,
         "speed": 100,
         "attacks": [
-          { "shot": "sand-spit", "count": 2, "spread": 10, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80 }
+          { "shot": "sand-spit", "count": 2, "spread": 10, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80, "inflict": "bleeding", "inflict_secs": 2 }
         ]
       }
     ]
@@ -115,7 +115,7 @@
         "distance": 4,
         "speed": 100,
         "attacks": [
-          { "shot": "boulder", "count": 3, "spread": 31, "every_ticks": 62, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 }
+          { "shot": "boulder", "count": 3, "spread": 31, "every_ticks": 62, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "inflict": "weak", "inflict_secs": 2 }
         ]
       }
     ]
@@ -156,7 +156,7 @@
         "distance": 5,
         "speed": 100,
         "attacks": [
-          { "shot": "whirl-blade", "count": 2, "spread": 26, "every_ticks": 54, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130 },
+          { "shot": "whirl-blade", "count": 2, "spread": 26, "every_ticks": 54, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130, "inflict": "quiet", "inflict_secs": 2 },
           { "shot": "wisp", "count": 2, "spread": 30, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 }
         ]
       }
@@ -199,7 +199,7 @@
         "speed": 100,
         "attacks": [
           { "shot": "frost-shard", "count": 5, "spread": 22, "every_ticks": 39, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 },
-          { "shot": "arc-orb", "count": 2, "spread": 0, "every_ticks": 15, "delay_ticks": 0, "aim": "spin", "angle": 23, "damage": 80 }
+          { "shot": "arc-orb", "count": 2, "spread": 0, "every_ticks": 15, "delay_ticks": 0, "aim": "spin", "angle": 23, "damage": 80, "inflict": "weak", "inflict_secs": 2 }
         ]
       }
     ]
@@ -350,7 +350,7 @@
         "distance": 7,
         "speed": 80,
         "attacks": [
-          { "shot": "fireball", "count": 5, "spread": 25, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "fireball", "count": 5, "spread": 25, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "cursed", "inflict_secs": 2 },
           { "shot": "ember-star", "count": 14, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 11, "damage": 90 }
         ]
       },
@@ -413,7 +413,7 @@
         "distance": 1,
         "speed": 170,
         "attacks": [
-          { "shot": "claw", "count": 1, "spread": 0, "every_ticks": 22, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80 }
+          { "shot": "claw", "count": 1, "spread": 0, "every_ticks": 22, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80, "inflict": "dazed", "inflict_secs": 2 }
         ]
       },
       {
@@ -527,7 +527,7 @@
         "distance": 6,
         "speed": 100,
         "attacks": [
-          { "shot": "rifle-round", "count": 3, "spread": 6, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 }
+          { "shot": "rifle-round", "count": 3, "spread": 6, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "slowed", "inflict_secs": 2 }
         ]
       }
     ]
@@ -568,7 +568,7 @@
         "distance": 5,
         "speed": 110,
         "attacks": [
-          { "shot": "bile", "count": 5, "spread": 25, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "bile", "count": 5, "spread": 25, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3 },
           { "shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 23, "damage": 80 }
         ]
       }
@@ -610,7 +610,7 @@
         "distance": 4,
         "speed": 150,
         "attacks": [
-          { "shot": "dagger", "count": 3, "spread": 8, "every_ticks": 22, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 }
+          { "shot": "dagger", "count": 3, "spread": 8, "every_ticks": 22, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90, "inflict": "bleeding", "inflict_secs": 2 }
         ]
       }
     ]
@@ -630,7 +630,7 @@
         "distance": 3,
         "speed": 90,
         "attacks": [
-          { "shot": "meat-hook", "count": 2, "spread": 16, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "meat-hook", "count": 2, "spread": 16, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "armor-broken", "inflict_secs": 2 },
           { "shot": "bone-shard", "count": 12, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 15, "damage": 80 }
         ]
       }
@@ -672,7 +672,7 @@
         "distance": 2,
         "speed": 90,
         "attacks": [
-          { "shot": "boulder", "count": 4, "spread": 31, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "boulder", "count": 4, "spread": 31, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "armor-broken", "inflict_secs": 2 },
           { "shot": "great-orb", "count": 6, "spread": 0, "every_ticks": 140, "delay_ticks": 70, "aim": "spin", "angle": 30, "damage": 130 }
         ]
       }
@@ -693,7 +693,7 @@
         "distance": 8,
         "speed": 100,
         "attacks": [
-          { "shot": "heavy-arrow", "count": 1, "spread": 0, "every_ticks": 24, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "heavy-arrow", "count": 1, "spread": 0, "every_ticks": 24, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "inflict": "exposed", "inflict_secs": 3 },
           { "shot": "rifle-round", "count": 3, "spread": 4, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 100 }
         ]
       }
@@ -758,7 +758,7 @@
         "distance": 5,
         "speed": 80,
         "attacks": [
-          { "shot": "shield-wave", "count": 4, "spread": 28, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "shield-wave", "count": 4, "spread": 28, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "stunned", "inflict_secs": 1 },
           { "shot": "whirl-blade", "count": 14, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 11, "damage": 90 }
         ]
       },
@@ -841,7 +841,7 @@
         "distance": 3,
         "speed": 140,
         "attacks": [
-          { "shot": "claw", "count": 2, "spread": 20, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "claw", "count": 2, "spread": 20, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "bleeding", "inflict_secs": 2 },
           { "shot": "slime-blob", "count": 6, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 25, "damage": 80 }
         ]
       }
@@ -863,7 +863,7 @@
         "distance": 7,
         "speed": 100,
         "attacks": [
-          { "shot": "heavy-arrow", "count": 2, "spread": 8, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 }
+          { "shot": "heavy-arrow", "count": 2, "spread": 8, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "bleeding", "inflict_secs": 2 }
         ]
       }
     ]
@@ -883,7 +883,7 @@
         "distance": 6,
         "speed": 90,
         "attacks": [
-          { "shot": "wisp", "count": 3, "spread": 20, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 },
+          { "shot": "wisp", "count": 3, "spread": 20, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90, "inflict": "cursed", "inflict_secs": 2 },
           { "shot": "spore-cloud", "count": 6, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 30, "damage": 70 }
         ]
       }
@@ -971,7 +971,7 @@
         "speed": 90,
         "attacks": [
           { "shot": "bone-shard", "count": 3, "spread": 18, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
-          { "shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "target", "angle": 0, "damage": 150 }
+          { "shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "target", "angle": 0, "damage": 150, "inflict": "cursed", "inflict_secs": 2 }
         ]
       }
     ]
@@ -991,7 +991,7 @@
         "distance": 2,
         "speed": 85,
         "attacks": [
-          { "shot": "boulder", "count": 3, "spread": 30, "every_ticks": 48, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "boulder", "count": 3, "spread": 30, "every_ticks": 48, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "inflict": "armor-broken", "inflict_secs": 2 },
           { "shot": "shield-wave", "count": 8, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 22, "damage": 90 }
         ]
       }
@@ -1063,7 +1063,7 @@
         "speed": 100,
         "attacks": [
           { "shot": "bile", "count": 3, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
-          { "shot": "spore-cloud", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 80 }
+          { "shot": "spore-cloud", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 80, "inflict": "quiet", "inflict_secs": 2 }
         ]
       }
     ]
@@ -1084,7 +1084,7 @@
         "speed": 70,
         "attacks": [
           { "shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 90 },
-          { "shot": "bile", "count": 2, "spread": 30, "every_ticks": 45, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 110 }
+          { "shot": "bile", "count": 2, "spread": 30, "every_ticks": 45, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 110, "inflict": "sick", "inflict_secs": 3 }
         ]
       }
     ]
@@ -1235,7 +1235,7 @@
         "distance": 1,
         "speed": 80,
         "attacks": [
-          { "shot": "claw", "count": 2, "spread": 30, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130 },
+          { "shot": "claw", "count": 2, "spread": 30, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130, "inflict": "bleeding", "inflict_secs": 2 },
           { "shot": "sand-spit", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 80 }
         ]
       }
@@ -1320,7 +1320,7 @@
         "distance": 2,
         "speed": 90,
         "attacks": [
-          { "shot": "claw", "count": 3, "spread": 28, "every_ticks": 38, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120 },
+          { "shot": "claw", "count": 3, "spread": 28, "every_ticks": 38, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "inflict": "slowed", "inflict_secs": 2 },
           { "shot": "frost-shard", "count": 8, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 20, "damage": 80 }
         ]
       }
@@ -1342,7 +1342,7 @@
         "distance": 3,
         "speed": 160,
         "attacks": [
-          { "shot": "frost-shard", "count": 2, "spread": 12, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 }
+          { "shot": "frost-shard", "count": 2, "spread": 12, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90, "inflict": "slowed", "inflict_secs": 2 }
         ]
       }
     ]
@@ -1383,7 +1383,7 @@
         "distance": 2,
         "speed": 85,
         "attacks": [
-          { "shot": "boulder", "count": 3, "spread": 30, "every_ticks": 46, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "boulder", "count": 3, "spread": 30, "every_ticks": 46, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "inflict": "slowed", "inflict_secs": 2 },
           { "shot": "frost-shard", "count": 12, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 15, "damage": 90 }
         ]
       }
@@ -1570,7 +1570,7 @@
         "distance": 7,
         "speed": 80,
         "attacks": [
-          { "shot": "wisp", "count": 7, "spread": 15, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "wisp", "count": 7, "spread": 15, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 2 },
           { "shot": "ember-star", "count": 20, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 9, "damage": 90 }
         ]
       },
@@ -1645,7 +1645,7 @@
         "distance": 7,
         "speed": 95,
         "attacks": [
-          { "shot": "bone-shard", "count": 2, "spread": 6, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 }
+          { "shot": "bone-shard", "count": 2, "spread": 6, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "bleeding", "inflict_secs": 2 }
         ]
       }
     ]
@@ -1688,7 +1688,7 @@
         "distance": 8,
         "speed": 105,
         "attacks": [
-          { "shot": "heavy-arrow", "count": 1, "spread": 0, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140 },
+          { "shot": "heavy-arrow", "count": 1, "spread": 0, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "inflict": "paralyzed", "inflict_secs": 1 },
           { "shot": "heavy-arrow", "count": 3, "spread": 10, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 100 }
         ]
       }
@@ -1711,7 +1711,7 @@
         "distance": 5,
         "speed": 80,
         "attacks": [
-          { "shot": "bone-shard", "count": 5, "spread": 18, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "bone-shard", "count": 5, "spread": 18, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 2 },
           { "shot": "sand-spit", "count": 14, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 13, "damage": 90 }
         ]
       },
@@ -1849,7 +1849,7 @@
         "distance": 6,
         "speed": 90,
         "attacks": [
-          { "shot": "frost-shard", "count": 4, "spread": 15, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "frost-shard", "count": 4, "spread": 15, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "slowed", "inflict_secs": 2 },
           { "shot": "frost-shard", "count": 10, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 18, "damage": 80 }
         ]
       }
@@ -1871,7 +1871,7 @@
         "distance": 6,
         "speed": 100,
         "attacks": [
-          { "shot": "wisp", "count": 3, "spread": 18, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "wisp", "count": 3, "spread": 18, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "quiet", "inflict_secs": 2 },
           { "shot": "bone-shard", "count": 12, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 15, "damage": 80 }
         ]
       }
@@ -1893,7 +1893,7 @@
         "distance": 6,
         "speed": 95,
         "attacks": [
-          { "shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160 },
+          { "shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160, "inflict": "cursed", "inflict_secs": 2 },
           { "shot": "wisp", "count": 6, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 30, "damage": 80 }
         ]
       }
@@ -1959,7 +1959,7 @@
         "distance": 6,
         "speed": 95,
         "attacks": [
-          { "shot": "spore-cloud", "count": 2, "spread": 30, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "spore-cloud", "count": 2, "spread": 30, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 2 },
           { "shot": "wisp", "count": 3, "spread": 15, "every_ticks": 36, "delay_ticks": 18, "aim": "target", "angle": 0, "damage": 90 }
         ]
       }
@@ -2002,7 +2002,7 @@
         "distance": 7,
         "speed": 120,
         "attacks": [
-          { "shot": "wisp", "count": 3, "spread": 8, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120 },
+          { "shot": "wisp", "count": 3, "spread": 8, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "inflict": "dazed", "inflict_secs": 2 },
           { "shot": "ember-star", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 20, "damage": 90 }
         ]
       }
@@ -2025,7 +2025,7 @@
         "distance": 5,
         "speed": 95,
         "attacks": [
-          { "shot": "fireball", "count": 5, "spread": 30, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "fireball", "count": 5, "spread": 30, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 2 },
           { "shot": "ember-star", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 13, "damage": 90 }
         ]
       },
@@ -2091,7 +2091,7 @@
         "distance": 6,
         "speed": 120,
         "attacks": [
-          { "shot": "wisp", "count": 4, "spread": 24, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105 },
+          { "shot": "wisp", "count": 4, "spread": 24, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105, "inflict": "silenced", "inflict_secs": 2 },
           { "shot": "wisp", "count": 12, "spread": 0, "every_ticks": 96, "delay_ticks": 48, "aim": "spin", "angle": 15, "damage": 90 }
         ]
       },

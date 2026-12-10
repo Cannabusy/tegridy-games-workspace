@@ -33,8 +33,7 @@ pub const CHAR_HIT_X10: i32 = 4;
 pub const POTION_HEAL_PCT: i32 = 40;
 /// Tinctures: how long they last, and what they do.
 pub const TINCTURE_SECS: u32 = 8;
-pub const FURY_PCT: i32 = 25;
-pub const WARD_PCT: i32 = 30;
+
 pub const POTION_MANA_PCT: i32 = 50;
 pub const CHAR_HIT_TILES: f32 = CHAR_HIT_X10 as f32 / 10.0;
 
@@ -131,10 +130,38 @@ pub struct Ability {
     pub stun: u16,
     /// How far from the caster the volley may start, toward the cursor. 0: at the caster.
     pub reach: Fx,
+    /// Status effects it gives (`status::*`, or `NO_STATUS`) and for how long, in tenths
+    /// of a second: to the caster, to allies within `heal_radius` (the caster included), and
+    /// to enemies its volley hits.
+    pub on_self: (u8, u8),
+    pub on_allies: (u8, u8),
+    pub on_hit: (u8, u8),
 }
 
-const NO_ABILITY: Ability =
-    Ability { name: "", item: "", what: "", cost: 0, cooldown: 0, heal: 0, heal_radius: 0, shot: 0, shots: 0, spread: 0, dmg: 0, dmg_per_level: 0, stun: 0, reach: 0 };
+pub const NO_STATUS: u8 = 255;
+const NONE_FOR: (u8, u8) = (NO_STATUS, 0);
+
+use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, CURSED, DAMAGING, EXPOSED, PARALYZED};
+
+const NO_ABILITY: Ability = Ability {
+    name: "",
+    item: "",
+    what: "",
+    cost: 0,
+    cooldown: 0,
+    heal: 0,
+    heal_radius: 0,
+    shot: 0,
+    shots: 0,
+    spread: 0,
+    dmg: 0,
+    dmg_per_level: 0,
+    stun: 0,
+    reach: 0,
+    on_self: NONE_FOR,
+    on_allies: NONE_FOR,
+    on_hit: NONE_FOR,
+};
 
 pub struct ClassDef {
     pub name: &'static str,
@@ -155,7 +182,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [130, 110, 10, 4, 12, 11, 10, 18],
         gain: [(20, 28), (5, 10), (0, 2), (0, 2), (0, 2), (0, 2), (0, 2), (1, 3)],
         weapon: Weapon { name: "Blade", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (20, 30), rate_pct: 100 },
-        ability: Ability { name: "Mend", item: "Relic", what: "Heals all nearby", cost: 35, cooldown: 45, heal: 40, heal_radius: tiles(5), ..NO_ABILITY },
+        ability: Ability { name: "Mend", item: "Relic", what: "Heals all nearby and makes them Damaging", cost: 35, cooldown: 45, heal: 40, heal_radius: tiles(5), on_allies: (DAMAGING, 40), ..NO_ABILITY },
     },
     ClassDef {
         name: "Knight",
@@ -171,7 +198,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [130, 90, 12, 4, 13, 14, 10, 10],
         gain: [(20, 28), (3, 8), (1, 3), (0, 2), (0, 2), (1, 2), (0, 2), (0, 2)],
         weapon: Weapon { name: "Rifle", shot: RIFLE_ROUND, shots: 1, spread: 0, dmg: (12, 18), rate_pct: 170 },
-        ability: Ability { name: "Frag Grenade", item: "Grenade", what: "A blast where you aim", cost: 35, cooldown: 45, shot: FRAG_SHARD, shots: 14, spread: 0, dmg: 40, dmg_per_level: 5, reach: tiles(7), ..NO_ABILITY },
+        ability: Ability { name: "Frag Grenade", item: "Grenade", what: "A blast where you aim; leaves enemies Exposed", cost: 35, cooldown: 45, shot: FRAG_SHARD, shots: 14, spread: 0, dmg: 40, dmg_per_level: 5, reach: tiles(7), on_hit: (EXPOSED, 40), ..NO_ABILITY },
     },
     ClassDef {
         name: "Archer",
@@ -179,7 +206,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [120, 90, 12, 2, 14, 14, 10, 10],
         gain: [(20, 28), (3, 8), (1, 3), (0, 1), (1, 2), (1, 2), (0, 2), (0, 2)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 3, spread: deg(7), dmg: (8, 13), rate_pct: 100 },
-        ability: Ability { name: "Longshot", item: "Quiver", what: "A heavy piercing arrow", cost: 30, cooldown: 45, shot: HEAVY_ARROW, shots: 1, dmg: 110, dmg_per_level: 12, ..NO_ABILITY },
+        ability: Ability { name: "Longshot", item: "Quiver", what: "A heavy piercing arrow that pins (Paralyzed)", cost: 30, cooldown: 45, shot: HEAVY_ARROW, shots: 1, dmg: 110, dmg_per_level: 12, on_hit: (PARALYZED, 15), ..NO_ABILITY },
     },
     ClassDef {
         name: "Gunslinger",
@@ -187,7 +214,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [115, 90, 13, 2, 15, 15, 9, 10],
         gain: [(18, 26), (3, 8), (1, 3), (0, 1), (1, 2), (1, 2), (0, 2), (0, 2)],
         weapon: Weapon { name: "Revolver", shot: PISTOL_ROUND, shots: 2, spread: deg(4), dmg: (9, 14), rate_pct: 140 },
-        ability: Ability { name: "Fan the Hammer", item: "Speedloader", what: "Six rounds in a fan", cost: 30, cooldown: 40, shot: PISTOL_ROUND, shots: 6, spread: deg(9), dmg: 42, dmg_per_level: 5, ..NO_ABILITY },
+        ability: Ability { name: "Fan the Hammer", item: "Speedloader", what: "Six rounds in a fan; you go Berserk", cost: 30, cooldown: 40, shot: PISTOL_ROUND, shots: 6, spread: deg(9), dmg: 42, dmg_per_level: 5, on_self: (BERSERK, 40), ..NO_ABILITY },
     },
     ClassDef {
         name: "Death Knight",
@@ -195,7 +222,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [170, 80, 14, 7, 10, 8, 13, 8],
         gain: [(26, 34), (2, 6), (1, 3), (1, 2), (0, 1), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Greatsword", shot: GREAT_CLEAVE, shots: 3, spread: deg(16), dmg: (30, 44), rate_pct: 75 },
-        ability: Ability { name: "Soul Reap", item: "Skull", what: "A ring of souls; heals you", cost: 35, cooldown: 60, heal: 25, heal_radius: tiles(1), shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 45, dmg_per_level: 5, ..NO_ABILITY },
+        ability: Ability { name: "Soul Reap", item: "Skull", what: "A ring of souls; heals you, Curses enemies", cost: 35, cooldown: 60, heal: 25, heal_radius: tiles(1), shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 45, dmg_per_level: 5, on_hit: (CURSED, 40), ..NO_ABILITY },
     },
     ClassDef {
         name: "Arbalest",
@@ -203,7 +230,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [125, 90, 14, 3, 12, 10, 10, 10],
         gain: [(20, 28), (3, 8), (1, 3), (0, 1), (0, 2), (0, 2), (0, 2), (0, 2)],
         weapon: Weapon { name: "Crossbow", shot: CROSSBOW_BOLT, shots: 1, spread: 0, dmg: (36, 52), rate_pct: 70 },
-        ability: Ability { name: "Bolt Storm", item: "Bolt Case", what: "Five piercing bolts", cost: 35, cooldown: 50, shot: CROSSBOW_BOLT, shots: 5, spread: deg(8), dmg: 70, dmg_per_level: 7, ..NO_ABILITY },
+        ability: Ability { name: "Bolt Storm", item: "Bolt Case", what: "Five piercing bolts that break armour", cost: 35, cooldown: 50, shot: CROSSBOW_BOLT, shots: 5, spread: deg(8), dmg: 70, dmg_per_level: 7, on_hit: (ARMOR_BROKEN, 30), ..NO_ABILITY },
     },
     ClassDef {
         name: "Riot Officer",
@@ -211,7 +238,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [180, 70, 10, 10, 11, 11, 15, 6],
         gain: [(26, 34), (2, 5), (0, 2), (1, 3), (0, 2), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Baton", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (30, 44), rate_pct: 110 },
-        ability: Ability { name: "Shield Charge", item: "Riot Shield", what: "A wide cone that stuns", cost: 30, cooldown: 55, shot: SHIELD_WAVE, shots: 7, spread: deg(12), dmg: 45, dmg_per_level: 5, stun: 90, ..NO_ABILITY },
+        ability: Ability { name: "Shield Charge", item: "Riot Shield", what: "A wide cone that stuns; you are Armored", cost: 30, cooldown: 55, shot: SHIELD_WAVE, shots: 7, spread: deg(12), dmg: 45, dmg_per_level: 5, stun: 90, on_self: (ARMORED, 40), ..NO_ABILITY },
     },
 ];
 
