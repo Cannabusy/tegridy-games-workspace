@@ -476,10 +476,10 @@ impl Game {
         match b.first() {
             Some(&S_SNAP) => self.on_snapshot(b, arrival),
             Some(&S_INV) if b.len() > INV_HEAD => {
-                let gear = |at: usize| u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
-                self.equip = std::array::from_fn(|i| gear(1 + 4 * i));
-                self.pack = std::array::from_fn(|i| gear(1 + 4 * (EQUIP_SLOTS + i)));
-                let q = 1 + 4 * (EQUIP_SLOTS + PACK_SLOTS);
+                let gear = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
+                self.equip = std::array::from_fn(|i| gear(1 + 8 * i));
+                self.pack = std::array::from_fn(|i| gear(1 + 8 * (EQUIP_SLOTS + i)));
+                let q = 1 + 8 * (EQUIP_SLOTS + PACK_SLOTS);
                 let quick: [u32; QUICK_SLOTS] = std::array::from_fn(|k| u16::from_le_bytes([b[q + 2 * k], b[q + 2 * k + 1]]) as u32);
                 self.buff = [b[q + 2 * QUICK_SLOTS], b[q + 2 * QUICK_SLOTS + 1]];
                 // One fewer in a stack soon after asking to drink: a potion was drunk.
@@ -494,7 +494,7 @@ impl Game {
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
                     .take(b[INV_HEAD] as usize)
-                    .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: std::array::from_fn(|i| u32::from_le_bytes([r[4 + 4 * i], r[5 + 4 * i], r[6 + 4 * i], r[7 + 4 * i]])) })
+                    .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: std::array::from_fn(|i| u64::from_le_bytes(r[4 + 8 * i..12 + 8 * i].try_into().unwrap())) })
                     .collect();
             }
             Some(&S_TRADE) => {

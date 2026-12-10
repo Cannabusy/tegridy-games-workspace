@@ -34,14 +34,14 @@ pub struct Saved {
     pub inv: [u32; 4],
     /// Worn and carried items as whole `Gear` values (base id and enchantments). Old saves
     /// hold plain base ids, which read as Common items.
-    pub equip: [u32; 4],
-    pub pack: [u32; lw_kernel::item::PACK_SLOTS],
+    pub equip: [u64; 4],
+    pub pack: [u64; lw_kernel::item::PACK_SLOTS],
     /// Mana potions in the quick slot (health potions are `inv[3]`).
     pub mana: u32,
     /// Tinctures of Fury and of Warding in the third and fourth quick slots.
     pub tinct: [u32; 2],
     /// The bank chests, slot by slot (empty when there is nothing banked).
-    pub vault: Vec<u32>,
+    pub vault: Vec<u64>,
     /// Market offers, by slot: they keep their place and what waits in them.
     pub offers: Vec<(usize, lw_kernel::exchange::Offer)>,
     /// Fields this version does not know, exactly as read: `\tkey=value` repeated.
@@ -162,8 +162,8 @@ fn parse(l: &str) -> Option<Saved> {
             gold: n(4)?,
             bank: n(5)?,
             inv: std::array::from_fn(|i| n(6 + i).unwrap_or(0) as u32),
-            equip: std::array::from_fn(|i| n(10 + i).unwrap_or(0) as u32),
-            pack: std::array::from_fn(|i| if i < 8 { n(14 + i).unwrap_or(0) as u32 } else { 0 }),
+            equip: std::array::from_fn(|i| n(10 + i).unwrap_or(0) as u64),
+            pack: std::array::from_fn(|i| if i < 8 { n(14 + i).unwrap_or(0) as u64 } else { 0 }),
             mana: 0,
             ..Saved::default()
         }),

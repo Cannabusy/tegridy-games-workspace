@@ -5,9 +5,9 @@
 //! has changed: banked gold, the bank chests, the offer slots, the price of the thing the
 //! player is looking at, and the board of the busiest things on the market.
 
-/// `C_TRADE, op, a, b, code (u32), quantity (u32), price (u32)`.
+/// `C_TRADE, op, a, b, code (u64), quantity (u32), price (u32)`.
 pub const C_TRADE: u8 = 4;
-pub const TRADE_BYTES: usize = 16;
+pub const TRADE_BYTES: usize = 20;
 /// Swap bank slot `a` (0..48: chest a/8, place a%8) with pack slot `b`.
 pub const TR_VAULT: u8 = 1;
 /// Buy `qty` of shop line `a`.
@@ -36,7 +36,7 @@ pub struct TradeReq {
     pub op: u8,
     pub a: u8,
     pub b: u8,
-    pub code: u32,
+    pub code: u64,
     pub qty: u32,
     pub price: u32,
 }
@@ -51,13 +51,14 @@ impl TradeReq {
 
     pub fn decode(b: &[u8]) -> Option<Self> {
         let u = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
-        (b.len() == TRADE_BYTES && b[0] == C_TRADE).then(|| Self { op: b[1], a: b[2], b: b[3], code: u(4), qty: u(8), price: u(12) })
+        let code = |i: usize| u(i) as u64 | (u(i + 4) as u64) << 32;
+        (b.len() == TRADE_BYTES && b[0] == C_TRADE).then(|| Self { op: b[1], a: b[2], b: b[3], code: code(4), qty: u(12), price: u(16) })
     }
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct OfferRec {
-    pub code: u32,
+    pub code: u64,
     pub buy: bool,
     pub aborted: bool,
     pub qty: u32,
@@ -70,7 +71,7 @@ pub struct OfferRec {
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct QuoteRec {
-    pub code: u32,
+    pub code: u64,
     pub bid: u32,
     pub bid_qty: u32,
     pub ask: u32,
@@ -82,14 +83,15 @@ pub struct QuoteRec {
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct TradeState {
     pub bank: u64,
-    pub vault: Vec<u32>,
+    pub vault: Vec<u64>,
     pub offers: Vec<OfferRec>,
     pub quote: QuoteRec,
     pub board: Vec<QuoteRec>,
 }
 
 fn put_quote(out: &mut Vec<u8>, q: &QuoteRec) {
-    for v in [q.code, q.bid, q.bid_qty, q.ask, q.ask_qty, q.last, q.volume] {
+    out.extend_from_slice(&q.code.to_le_bytes());
+    for v in [q.bid, q.bid_qty, q.ask, q.ask_qty, q.last, q.volume] {
         out.extend_from_slice(&v.to_le_bytes());
     }
 }
@@ -112,7 +114,7 @@ impl Reader<'_> {
         self.take::<8>().map(u64::from_le_bytes)
     }
     fn quote(&mut self) -> Option<QuoteRec> {
-        Some(QuoteRec { code: self.u32()?, bid: self.u32()?, bid_qty: self.u32()?, ask: self.u32()?, ask_qty: self.u32()?, last: self.u32()?, volume: self.u32()? })
+        Some(QuoteRec { code: self.u64()?, bid: self.u32()?, bid_qty: self.u32()?, ask: self.u32()?, ask_qty: self.u32()?, last: self.u32()?, volume: self.u32()? })
     }
 }
 
@@ -149,11 +151,11 @@ impl TradeState {
         }
         let bank = r.u64()?;
         let n = r.u8()?;
-        let vault = (0..n).map(|_| r.u32()).collect::<Option<_>>()?;
+        let vault = (0..n).map(|_| r.u64()).collect::<Option<_>>()?;
         let n = r.u8()?;
         let mut offers = Vec::new();
         for _ in 0..n {
-            let code = r.u32()?;
+            let code = r.u64()?;
             let flags = r.u8()?;
             offers.push(OfferRec { code, buy: flags & 1 != 0, aborted: flags & 2 != 0, qty: r.u32()?, done: r.u32()?, price: r.u32()?, value: r.u64()?, gold: r.u64()?, items: r.u32()? });
         }

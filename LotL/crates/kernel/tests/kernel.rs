@@ -332,7 +332,7 @@ fn quick_slots_pack_and_the_smith() {
     w.step();
 
     // The Smith: an upgrade raises the tier and keeps the enchantments, for gold.
-    let m = Mods { rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default()] };
+    let m = Mods { rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
     w.chars[id as usize].equip[0] = item::weapon(KNIGHT, 0) | m.pack();
     w.chars[id as usize].recompute();
     w.chars[id as usize].gold += 1000;
@@ -768,12 +768,12 @@ fn hideout_bank_shop_and_exchange() {
     assert_eq!(w.chars[a as usize].pack[0], key, "past the end of an 8-slot bank");
     run(&mut w, a, Command::Vault { slot: 7, pack: 0 });
     run(&mut w, a, Command::VaultSwap { a: 7, b: 3 });
-    assert_eq!((w.chars[a as usize].pack[0], w.vaults[a as usize][3]), (0, key as u32));
+    assert_eq!((w.chars[a as usize].pack[0], w.vaults[a as usize][3]), (0, key as u64));
     // 255 means the first free slot: out to the pack and back in again.
     run(&mut w, a, Command::Vault { slot: 3, pack: 255 });
     assert_eq!(w.chars[a as usize].pack[0], key);
     run(&mut w, a, Command::Vault { slot: 255, pack: 0 });
-    assert_eq!(w.vaults[a as usize][0], key as u32);
+    assert_eq!(w.vaults[a as usize][0], key as u64);
     run(&mut w, a, Command::Vault { slot: 0, pack: 0 });
     run(&mut w, a, Command::Vault { slot: 3, pack: 0 });
     // Eight more slots for 500 gold (burned), and a bank expansion token gives eight more.
@@ -788,7 +788,7 @@ fn hideout_bank_shop_and_exchange() {
     run(&mut w, a, Command::UseItem { slot: 5 });
     assert_eq!((w.vaults[a as usize].len(), w.chars[a as usize].pack[5]), (24, 0));
     let key_slot = 3;
-    assert_eq!(w.vaults[a as usize][key_slot], key as u32);
+    assert_eq!(w.vaults[a as usize][key_slot], key as u64);
     // Recall from the hideout lands in the lobby.
     run(&mut w, a, Command::Recall);
     assert!(w.terrain.in_lobby(w.chars[a as usize].pos));
@@ -819,10 +819,10 @@ fn hideout_bank_shop_and_exchange() {
     assert_eq!((w.chars[b as usize].gold, w.chars[b as usize].bank), (0, bb + 5000));
 
     // The Grand Exchange: a sells the sword at 200, b bids 260 for it and pays 200.
-    run(&mut w, a, Command::Offer { slot: 0, code: sword as u32, buy: false, qty: 1, price: 200 });
+    run(&mut w, a, Command::Offer { slot: 0, code: sword as u64, buy: false, qty: 1, price: 200 });
     assert_eq!(w.chars[a as usize].pack[0], 0, "the sword is held by the exchange");
     let bb = w.chars[b as usize].bank;
-    run(&mut w, b, Command::Offer { slot: 2, code: sword as u32, buy: true, qty: 1, price: 260 });
+    run(&mut w, b, Command::Offer { slot: 2, code: sword as u64, buy: true, qty: 1, price: 260 });
     assert_eq!(w.chars[b as usize].bank, bb - 260);
     run(&mut w, b, Command::Collect { slot: 2 });
     assert_eq!(w.chars[b as usize].bank, bb - 200);
@@ -840,7 +840,7 @@ fn hideout_bank_shop_and_exchange() {
     assert_eq!(w.chars[a as usize].inv[POTION], p - 2);
     // Offers you cannot back are refused.
     run(&mut w, a, Command::Offer { slot: 3, code: town::stackable(POTION), buy: false, qty: 999, price: 1 });
-    run(&mut w, a, Command::Offer { slot: 3, code: sword as u32, buy: true, qty: 1, price: 1_000_000_000 });
+    run(&mut w, a, Command::Offer { slot: 3, code: sword as u64, buy: true, qty: 1, price: 1_000_000_000 });
     assert_eq!(w.exchange.offers[a as usize][3].code, 0);
     w.exchange.check().unwrap();
     // You can buy your own listing: the trade goes through and the tax is still taken.

@@ -172,7 +172,7 @@ pub const RARITY_PRICE_PCT: [i64; 4] = [100, 150, 250, 400];
 /// What something is worth by default, in gold: the Market's guide before anything has sold,
 /// and the price residents start from when they buy and sell. The shop never buys anything
 /// back; gold only changes hands between players (and residents, who play like them).
-pub fn default_price(code: u32) -> i64 {
+pub fn default_price(code: u64) -> i64 {
     if let Some(r) = egg_of(code) {
         // A little under what the Pet Sitter asks for one.
         return crate::pet::EGG_PRICE[r as usize] * 4 / 5;
@@ -208,25 +208,25 @@ pub const MAX_QTY: u32 = 10_000;
 
 /// Things traded on the exchange are named by a code. Gear is its gear number (the low
 /// byte is the item id). Stackable goods (herbs, ore, essence, potions) set the top bit.
-pub const STACKABLE: u32 = 1 << 31;
+pub const STACKABLE: u64 = 1 << 31;
 pub const STACK_NAMES: [&str; 4] = ["Herb", "Ore", "Essence", "Healing Draught"];
 
-pub const fn stackable(k: usize) -> u32 {
-    STACKABLE | k as u32
+pub const fn stackable(k: usize) -> u64 {
+    STACKABLE | k as u64
 }
 
 /// Pet eggs trade on the Market by rarity: `STACKABLE | EGG_BASE + rarity`. An egg sold
 /// leaves its owner's egg basket; one bought arrives there (with a fresh look).
-pub const EGG_BASE: u32 = 16;
+pub const EGG_BASE: u64 = 16;
 
-pub const fn egg_code(rarity: u8) -> u32 {
-    STACKABLE | (EGG_BASE + rarity as u32)
+pub const fn egg_code(rarity: u8) -> u64 {
+    STACKABLE | (EGG_BASE + rarity as u64)
 }
 
 /// The rarity of the egg this code names, if it names one.
-pub fn egg_of(code: u32) -> Option<u8> {
+pub fn egg_of(code: u64) -> Option<u8> {
     let k = code & !STACKABLE;
-    (code & STACKABLE != 0 && k >= EGG_BASE && k < EGG_BASE + crate::pet::RARITIES as u32).then(|| (k - EGG_BASE) as u8)
+    (code & STACKABLE != 0 && k >= EGG_BASE && k < EGG_BASE + crate::pet::RARITIES as u64).then(|| (k - EGG_BASE) as u8)
 }
 
 /// The tax on selling `qty` at `price` each.
@@ -235,9 +235,9 @@ pub fn tax(price: i64, qty: u32) -> i64 {
 }
 
 /// Can this code be traded at all?
-pub fn tradeable(code: u32) -> bool {
+pub fn tradeable(code: u64) -> bool {
     if code & STACKABLE != 0 {
-        (code & !STACKABLE) < STACK_NAMES.len() as u32 || egg_of(code).is_some()
+        (code & !STACKABLE) < STACK_NAMES.len() as u64 || egg_of(code).is_some()
     } else {
         item::item(code).is_some()
     }
@@ -245,8 +245,8 @@ pub fn tradeable(code: u32) -> bool {
 
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
-pub fn catalogue() -> Vec<u32> {
-    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u32).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION))).collect()
+pub fn catalogue() -> Vec<u64> {
+    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION))).collect()
 }
 
 #[cfg(test)]

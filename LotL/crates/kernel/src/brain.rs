@@ -609,7 +609,7 @@ impl Brain {
     fn trade_goods(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32, placed: usize) {
         let mut free = town::OFFER_SLOTS.saturating_sub(placed);
         let greed = self.persona.greed as i64;
-        let ask = |code: u32, n: u32| {
+        let ask = |code: u64, n: u32| {
             let q = s.market(code);
             let base = if q.last > 0 { q.last } else { town::default_price(code) };
             let u = below(roll(self.seed, tick, P_PRICE + 40 + n), 31) as i64;

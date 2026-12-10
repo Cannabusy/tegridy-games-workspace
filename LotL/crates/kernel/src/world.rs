@@ -88,12 +88,12 @@ pub enum Command {
     VaultUpgrade,
     /// Sell what is in a pack slot to the shop.
     /// Place a Market offer in an empty slot.
-    Offer { slot: u8, code: u32, buy: bool, qty: u32, price: i64 },
+    Offer { slot: u8, code: u64, buy: bool, qty: u32, price: i64 },
     AbortOffer { slot: u8 },
     /// Take what waits in an offer slot: coins to the bank, goods to the pack.
     Collect { slot: u8 },
     /// Look up the market for one thing: it is reported back with the trade state.
-    Quote { code: u32 },
+    Quote { code: u64 },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -471,9 +471,9 @@ pub struct World {
     /// Each character's bank: six chests of eight slots, kept in their hideout.
     /// Each character's bank: its length is how many slots it has (`town::VAULT_START` and
     /// up, a multiple of `town::VAULT_STEP`).
-    pub vaults: Vec<Vec<u32>>,
+    pub vaults: Vec<Vec<Gear>>,
     /// What each character last looked up on the exchange.
-    pub watching: Vec<u32>,
+    pub watching: Vec<u64>,
     pub ledger: Ledger,
     pub chronicle: Vec<ChronicleEntry>,
     /// Each character's eggs and pets, by character id (shorter when the last have none).
@@ -865,7 +865,7 @@ impl World {
 
     /// Put a saved bank and saved exchange offers back. Gold and goods the offers hold are
     /// minted through the ledger, like everything else a restore brings back.
-    pub fn restore_trade(&mut self, id: u32, vault: &[u32], offers: &[(usize, crate::exchange::Offer)]) {
+    pub fn restore_trade(&mut self, id: u32, vault: &[Gear], offers: &[(usize, crate::exchange::Offer)]) {
         // A saved bank keeps its size (old saves had six chests of eight: 48 slots).
         let size = vault.len().div_ceil(VAULT_STEP).clamp(1, VAULT_MAX / VAULT_STEP) * VAULT_STEP;
         let size = size.max(self.vaults[id as usize].len());
@@ -2863,7 +2863,7 @@ impl Senses<'_> {
     }
 
     /// The Market for anything, by its code.
-    pub fn market(&self, code: u32) -> crate::exchange::Quote {
+    pub fn market(&self, code: u64) -> crate::exchange::Quote {
         self.0.exchange.quote(code)
     }
 

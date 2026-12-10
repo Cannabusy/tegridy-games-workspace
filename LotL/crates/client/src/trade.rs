@@ -43,14 +43,14 @@ enum Mode {
 struct Ex {
     mode: Mode,
     slot: u8,
-    code: u32,
+    code: u64,
     qty: u32,
     price: u32,
     /// 1: typing the quantity, 2: typing the price.
     focus: u8,
     tab: u8,
     /// The quote last asked for, so the guide price is filled in once when it arrives.
-    priced: u32,
+    priced: u64,
 }
 
 #[derive(Default)]
@@ -103,7 +103,7 @@ pub fn gold_text(n: u64) -> String {
 }
 
 /// What a trade code is called.
-pub fn code_name(g: &Game, code: u32) -> String {
+pub fn code_name(g: &Game, code: u64) -> String {
     if let Some(r) = town::egg_of(code) {
         return format!("{} Egg", lw_shared::pet::RARITY_NAMES[r as usize]);
     }
@@ -117,7 +117,7 @@ pub fn code_name(g: &Game, code: u32) -> String {
     }
 }
 
-fn code_icon(art: &Art, code: u32) -> Option<&Sprite> {
+fn code_icon(art: &Art, code: u64) -> Option<&Sprite> {
     if let Some(r) = town::egg_of(code) {
         return art.pets.egg(lw_shared::pet::egg_look(r, 0), 0);
     }
@@ -132,7 +132,7 @@ fn code_icon(art: &Art, code: u32) -> Option<&Sprite> {
 }
 
 /// A slot box with an icon (or nothing), and a count in the corner.
-fn slot_box(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, code: u32, count: u32, hot_border: u32) -> bool {
+fn slot_box(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, code: u64, count: u32, hot_border: u32) -> bool {
     let hot = inside(ev, x, y, s, s);
     c.fill(x, y, s, s, 0x060B11);
     c.outline(x, y, s, s, if hot { hot_border } else { LINE });
@@ -152,7 +152,7 @@ fn slot_box(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, code
     hot && ev.click
 }
 
-fn code_name_short(code: u32) -> String {
+fn code_name_short(code: u64) -> String {
     if town::egg_of(code).is_some() {
         return "Egg".into();
     }
@@ -185,7 +185,7 @@ fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
 }
 
 /// What a sensible price is when nothing has traded yet: the default worth (`town::default_price`).
-fn fallback_price(code: u32) -> u32 {
+fn fallback_price(code: u64) -> u32 {
     town::default_price(code).clamp(1, u32::MAX as i64) as u32
 }
 
@@ -552,7 +552,7 @@ impl Trade {
         for (i, line) in town::SHOP_LINES.iter().enumerate() {
             let ry = y + 66 + i as i32 * 40;
             let id = town::shop_item(line.goods, g.class);
-            let code = if line.goods == Goods::Potion { town::stackable(3) } else { id as u32 };
+            let code = if line.goods == Goods::Potion { town::stackable(3) } else { id as u64 };
             let known = line.goods == Goods::Potion || matches!(line.goods, Goods::Key(d) if (d as usize) < g.content.dungeons.len()) || matches!(line.goods, Goods::Gear { .. });
             if !known {
                 continue;
@@ -691,7 +691,7 @@ impl Trade {
     #[allow(clippy::too_many_arguments)]
     fn ex_pick(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32, buy: bool, out: &mut Vec<TradeReq>) {
         c.text(&art.body, x + 16, y + 44, if buy { "What do you want to buy?" } else { "What do you want to sell?" }, FROST);
-        let mut choices: Vec<(u32, u32)> = Vec::new();
+        let mut choices: Vec<(u64, u32)> = Vec::new();
         if buy {
             const TABS: [&str; 7] = ["Goods", "Weapons", "Abilities", "Armour", "Rings", "Keys", "Eggs"];
             for (i, t) in TABS.iter().enumerate() {

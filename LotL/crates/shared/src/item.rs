@@ -22,7 +22,12 @@ use crate::class::*;
 use crate::rng::{below, mix};
 
 /// What is in a slot: a base item id and its rarity and enchantments. 0 is empty.
-pub type Gear = u32;
+///
+/// Bits: 0-7 base id; 8-9 rarity (low bits); 10-30 enchantments 1-3, seven bits each (low
+/// five bits of the kind, then grade - 1). Those are the old 32-bit layout, so old saves
+/// read unchanged. Bit 31 is never set (the Market's `STACKABLE`). 32: rarity's third bit
+/// (Divine); 33-44: the high three bits of each of the four kinds; 45-51: enchantment 4.
+pub type Gear = u64;
 
 pub const EQUIP_SLOTS: usize = 4;
 pub const PACK_SLOTS: usize = 12;
@@ -123,10 +128,17 @@ pub const POTION_NAMES: [&str; 4] = ["Healing Draught", "Mana Draught", "Tinctur
 
 // ---- Rarity and enchantments -------------------------------------------------------------
 
-pub const RARITY_NAMES: [&str; 4] = ["Common", "Uncommon", "Rare", "Legendary"];
-/// For names, borders and glows: grey-white, green, blue, orange.
-pub const RARITY_COLORS: [u32; 4] = [0xC9D3DC, 0x5FD46A, 0x4FA3FF, 0xFFA43A];
-pub const MAX_ENCHANTS: usize = 3;
+/// Rarity is how many enchantment slots an item has: Uncommon 1, Rare 2, Legendary 3,
+/// Divine 4 (as in RotMG's remaster).
+pub const RARITY_NAMES: [&str; 5] = ["Common", "Uncommon", "Rare", "Legendary", "Divine"];
+/// For names, borders and glows: grey-white, green, blue, orange, radiant white-gold.
+pub const RARITY_COLORS: [u32; 5] = [0xC9D3DC, 0x5FD46A, 0x4FA3FF, 0xFFA43A, 0xFFF2B0];
+/// Unique enchantments are shown in this purple.
+pub const UNIQUE_COLOR: u32 = 0xC07CFF;
+pub const MAX_RARITY: u8 = 4;
+pub const MAX_ENCHANTS: usize = 4;
+/// Where each enchantment's low seven bits sit in a `Gear`.
+const ENCH_AT: [u32; MAX_ENCHANTS] = [10, 17, 24, 45];
 
 /// What an enchantment does. Values are per grade, I to IV.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -267,22 +279,26 @@ pub struct Mods {
 
 impl Mods {
     pub fn unpack(g: Gear) -> Mods {
-        let mut m = Mods { rarity: (g >> 8 & 3) as u8, ench: [Ench::default(); MAX_ENCHANTS] };
+        let mut m = Mods { rarity: ((g >> 8 & 3) | (g >> 32 & 1) << 2) as u8, ench: [Ench::default(); MAX_ENCHANTS] };
         for (i, e) in m.ench.iter_mut().enumerate() {
-            let bits = g >> (10 + 7 * i) & 127;
-            let kind = (bits & 31) as u8;
+            let bits = g >> ENCH_AT[i] & 127;
+            let kind = ((bits & 31) | (g >> (33 + 3 * i) & 7) << 5) as u8;
             if kind != 0 && (kind as usize) < ENCHANTS.len() {
                 *e = Ench { kind, grade: (bits >> 5) as u8 + 1 };
             }
         }
+        m.rarity = m.rarity.min(MAX_RARITY);
         m
     }
 
     /// The high bits of a `Gear`.
     pub fn pack(&self) -> Gear {
-        let mut g = (self.rarity as Gear & 3) << 8;
+        let r = self.rarity.min(MAX_RARITY) as Gear;
+        let mut g = (r & 3) << 8 | (r >> 2 & 1) << 32;
         for (i, e) in self.ench.iter().enumerate().filter(|(_, e)| e.kind != 0) {
-            g |= ((e.kind as Gear & 31) | ((e.grade.clamp(1, 4) - 1) as Gear) << 5) << (10 + 7 * i);
+            let k = e.kind as Gear;
+            g |= ((k & 31) | ((e.grade.clamp(1, 4) - 1) as Gear) << 5) << ENCH_AT[i];
+            g |= (k >> 5 & 7) << (33 + 3 * i);
         }
         g
     }
@@ -430,7 +446,7 @@ impl Item {
     }
 
     pub fn rarity_color(&self) -> u32 {
-        RARITY_COLORS[self.mods.rarity as usize & 3]
+        RARITY_COLORS[(self.mods.rarity as usize).min(4)]
     }
 
     /// What it adds to each stat while worn, enchantments included.
@@ -910,7 +926,7 @@ mod tests {
 
     #[test]
     fn mods_pack_and_unpack() {
-        let m = Mods { rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }] };
+        let m = Mods { rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }, Ench::default()] };
         let g = weapon(1, 6) | m.pack();
         assert_eq!(base(g), weapon(1, 6) as u8);
         assert_eq!(item(g).unwrap().mods, m);
@@ -950,7 +966,7 @@ mod tests {
 
     #[test]
     fn the_smith_keeps_and_grows_enchantments() {
-        let m = Mods { rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default()] };
+        let m = Mods { rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] };
         let mut g = weapon(1, 2) | m.pack();
         for t in 3..=MAX_TIER {
             let before = item(g).unwrap().mods;
@@ -975,13 +991,13 @@ mod tests {
     #[test]
     fn enchantments_change_how_a_weapon_fires() {
         let plain = fire_spec(1, weapon(1, 3));
-        let m = Mods { rarity: 3, ench: [Ench { kind: 2, grade: 4 }, Ench { kind: 3, grade: 2 }, Ench { kind: 10, grade: 1 }] };
+        let m = Mods { rarity: 3, ench: [Ench { kind: 2, grade: 4 }, Ench { kind: 3, grade: 2 }, Ench { kind: 10, grade: 1 }, Ench::default()] };
         let fancy = fire_spec(1, weapon(1, 3) | m.pack());
         assert_eq!(fancy.shots, plain.shots + 1);
         assert!(fancy.spread > 0);
         assert_eq!(fancy.rate_pct, plain.rate_pct * 120 / 100);
         assert_eq!(fancy.life_pct, 120);
-        let thrift = Mods { rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default()] };
+        let thrift = Mods { rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default(), Ench::default()] };
         let (cost, _) = ability_cost(1, ability(1, 0) | thrift.pack());
         assert_eq!(cost, crate::class::class(1).ability.cost * 80 / 100);
     }

@@ -14,7 +14,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 19;
+pub const PROTOCOL: u8 = 20;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -29,11 +29,11 @@ pub const S_SNAP: u8 = 2;
 pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
 /// `op, worn[4], pack[12], health potions (u16), mana potions (u16), bags, then per bag:
-/// x, y (u16, 1/16 tile), items[8]`. Every item is a u32 `Gear`: base id and enchantments.
+/// x, y (u16, 1/16 tile), items[8]`. Every item is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
 /// Then each quick slot's count (u16 x4) and the seconds each tincture has left (u8 x2).
-pub const INV_HEAD: usize = 1 + 4 * (4 + 12) + 2 * 4 + 2;
-pub const BAG_BYTES: usize = 4 + 4 * 8;
+pub const INV_HEAD: usize = 1 + 8 * (4 + 12) + 2 * 4 + 2;
+pub const BAG_BYTES: usize = 4 + 8 * 8;
 /// The dungeon portals near the player, once a second.
 /// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
 /// players inside, and the seed (u32) the instance's map is generated from`; then each
@@ -377,8 +377,8 @@ mod tests {
         // describing it. A loot bag is a position and eight items; a portal a position, a
         // dungeon and its seconds left.
         assert_eq!(ACTION_BYTES, 5);
-        assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8 * 4, 2 + 2 + 1 + 1 + 1 + 1 + 4));
-        assert_eq!(INV_HEAD, 75);
+        assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8 * 8, 2 + 2 + 1 + 1 + 1 + 1 + 4));
+        assert_eq!(INV_HEAD, 139);
 
         b.clear();
         write_entity(&mut b, 1, 2, 3, char_bits(31, 6, 2, 0xFC00));

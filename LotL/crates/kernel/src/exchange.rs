@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Offer {
     /// What is traded (see `town::STACKABLE`); 0 is an empty slot.
-    pub code: u32,
+    pub code: u64,
     pub buy: bool,
     /// How many were asked for, and how many have traded.
     pub qty: u32,
@@ -75,7 +75,7 @@ pub struct Book {
 /// A summary of one thing's market, for the price guide and the board.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Quote {
-    pub code: u32,
+    pub code: u64,
     pub bid: i64,
     pub bid_qty: u32,
     pub ask: i64,
@@ -88,7 +88,7 @@ pub struct Quote {
 pub struct Exchange {
     /// Every character's offer slots, by character id.
     pub offers: Vec<[Offer; OFFER_SLOTS]>,
-    books: BTreeMap<u32, Book>,
+    books: BTreeMap<u64, Book>,
     /// Goes up whenever a character's offers change: what they are sent follows it.
     pub rev: Vec<u32>,
     /// Goes up whenever any book changes.
@@ -138,7 +138,7 @@ impl Exchange {
 
     /// Place an offer in an empty slot. Its escrow must already have been taken. Matches at
     /// once as far as it can; the rest rests in the book.
-    pub fn place(&mut self, who: u32, slot: usize, code: u32, buy: bool, qty: u32, price: i64) -> Result<(), Refusal> {
+    pub fn place(&mut self, who: u32, slot: usize, code: u64, buy: bool, qty: u32, price: i64) -> Result<(), Refusal> {
         if slot >= OFFER_SLOTS || self.offers[who as usize][slot].code != 0 {
             return Err(Refusal::SlotInUse);
         }
@@ -238,7 +238,7 @@ impl Exchange {
 
     /// Take what waits in a slot: up to `room` goods, and all the coins. A finished offer with
     /// nothing left waiting frees its slot. Returns (code, coins, goods).
-    pub fn collect(&mut self, who: u32, slot: usize, room: u32) -> (u32, i64, u32) {
+    pub fn collect(&mut self, who: u32, slot: usize, room: u32) -> (u64, i64, u32) {
         let Some(o) = self.offers.get_mut(who as usize).and_then(|s| s.get_mut(slot)) else { return (0, 0, 0) };
         let (gold, items) = (o.gold, o.items.min(room));
         o.gold = 0;
@@ -251,7 +251,7 @@ impl Exchange {
         (code, gold, items)
     }
 
-    pub fn quote(&self, code: u32) -> Quote {
+    pub fn quote(&self, code: u64) -> Quote {
         let Some(b) = self.books.get(&code) else { return Quote { code, ..Quote::default() } };
         let sum = |side: &[Resting], price: i64| side.iter().filter(|r| r.price == price).map(|r| self.left(r)).sum();
         let (bid, ask) = (b.bids.first().map_or(0, |r| r.price), b.asks.first().map_or(0, |r| r.price));
@@ -318,7 +318,7 @@ pub fn offer_parse(s: &str) -> Option<Offer> {
     if f.len() != 9 || f.iter().any(|&v| v < 0) {
         return None;
     }
-    let o = Offer { code: f[0] as u32, buy: f[1] != 0, qty: f[2] as u32, done: f[3] as u32, price: f[4], value: f[5], gold: f[6], items: f[7] as u32, aborted: f[8] != 0 };
+    let o = Offer { code: f[0] as u64, buy: f[1] != 0, qty: f[2] as u32, done: f[3] as u32, price: f[4], value: f[5], gold: f[6], items: f[7] as u32, aborted: f[8] != 0 };
     (o.code != 0 && o.done <= o.qty && o.price <= MAX_PRICE && o.qty <= MAX_QTY).then_some(o)
 }
 
