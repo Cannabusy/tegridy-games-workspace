@@ -263,7 +263,13 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
 - **Soldier (layers):** exact. The legs are the Shadow/Legs/Feet layers plus clothing below the
   trousers' top; the torso is everything else from the shoot clip; halves line up on the shirt
   hem (the same method as the sprite-viewer's `split.rs`).
-- **Every other class: a baked run-and-attack clip (2026-12-10, round 3).** Two sheets on two
+- **Every other class, now (2026-12-10, late): no split.** Austin dropped the baked halves
+  until layered Herosmith exports arrive: attacking or casting on the move plays the plain Run
+  turned to the aim (backwards when moving away), with the muzzle flash and tip shots; the full
+  Attack/Cast only plays standing still. `Atlas::pose` ignores looping `attack_run` clips (the
+  AttackRun.png files are left in place, unused). When the layered exports come, redo every
+  class with Legs/Torso like the Soldier.
+- *Previously:* **a baked run-and-attack clip (2026-12-10, round 3).** Two sheets on two
   clocks lined up by a bob table drifted apart on flat art, so `tools/make_runshoot.py --all`
   bakes `AttackRun.png` instead: for each run frame, the run's legs (below the belt, minus bare
   skin and thin weapon bits) with an attack frame's upper body placed so its belt sits exactly on
