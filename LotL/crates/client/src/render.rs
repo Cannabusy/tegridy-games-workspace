@@ -116,7 +116,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (x, y) = (e.x as f32 / ONE as f32, e.y as f32 / ONE as f32);
         portal(c, art, v, x, y, 0xE8F4FC, now);
         let (sx, sy) = v.at(x, y);
-        c.label(&art.small, sx as i32 - art.small.width("Way out") / 2, (sy - 1.5 * v.tile) as i32, "Way out", 0xE8F4FC);
+        art.tag(c, sx as i32, (sy - 1.5 * v.tile) as i32, "Way out", 0xFFFFFF);
     }
     let gate = g.map.portal();
     let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
@@ -124,7 +124,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         portal(c, art, v, gate.0, gate.1, 0x5FD4FF, now);
         let (sx, sy) = v.at(gate.0, gate.1);
         let label = format!("Realm of {}", g.realm_name);
-        c.label(&art.body, sx as i32 - art.body.width(&label) / 2, (sy - 1.9 * v.tile) as i32, &label, 0xE8F4FC);
+        art.tag(c, sx as i32, (sy - 1.9 * v.tile) as i32, &label, 0xFFFFFF);
     }
     crate::trade::draw_world(c, art, g, v, now);
     crate::anvil::draw_world(c, art, g, v, now);
@@ -133,7 +133,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         portal(c, art, v, p.x, p.y, d.color, now);
         let (sx, sy) = v.at(p.x, p.y);
         let label = format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::PLAYER_CAP);
-        c.label(&art.small, sx as i32 - art.small.width(&label) / 2, (sy - 1.5 * v.tile) as i32, &label, if p.secs <= 10 { 0xFF5A2A } else { 0xE8F4FC });
+        art.tag(c, sx as i32, (sy - 1.5 * v.tile) as i32, &label, if p.secs <= 10 { 0xFF5A2A } else { 0xFFFFFF });
     }
     for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL != 0) {
         let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
@@ -260,7 +260,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let top = sy + mid - art.atlas.draw_pose(c, skin, &p, sx, sy + mid + bob as i32, &Look { white: flash, ..Look::PLAIN }) - (0.25 * v.tile) as i32;
                 if r.hp31() < 31 && !def.boss {
                     health_bar(c, sx, top, (reach * 1.6) as i32, r.hp31(), 0xE0483C);
-                    c.label(&art.small, sx - art.small.width(&def.name) / 2, top - art.small.line - 1, &def.name, 0xE8F4FC);
+                    art.tag(c, sx, top - art.tag.line - 1, &def.name, 0xFFFFFF);
                 }
                 if r.stunned() {
                     let spin = (now * 6.0) as f32;

@@ -137,7 +137,7 @@ CHARS = [
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),
     # New player classes (Herosmith Unlimited): fantasy and modern.
-    dict(id="class-paladin", zip="hs_knights", kind="hero", src=HS_K + "paladin/paladin_iso_", clips=HS_SWORD, tall=1.6),
+    dict(id="class-paladin", zip="hs_knights", kind="hero", src=HS_K + "sun-knight/sun-knight_iso_", clips=HS_SWORD, tall=1.6),
     dict(id="class-deathknight", zip="hs_knights", kind="hero", src=HS_K + "death-knight/death-knight_iso_", clips=HS_TWOHAND, tall=1.65),
     dict(id="class-arbalest", zip="hs_knights", kind="hero", src=HS_K + "arbalester/arbalester_iso_", clips=HS_RIFLE, tall=1.6),
     dict(id="class-gunslinger", zip="hs_survivors", kind="hero", src=HS_S + "sheriff/sheriff_iso_", clips=HS_PISTOL, tall=1.6),

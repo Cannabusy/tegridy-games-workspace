@@ -16,11 +16,13 @@ pub mod paint;
 pub mod platform;
 pub mod png;
 
-/// The three sizes of text, baked from the fonts in `assets/`.
+/// The sizes of text, baked from the fonts in `assets/`.
 pub struct Fonts {
     pub small: gfx::Font,
     pub body: gfx::Font,
     pub title: gfx::Font,
+    /// Small hard-pixel text for names over the world, drawn outlined.
+    pub tag: gfx::Font,
 }
 
 impl Fonts {
@@ -29,6 +31,7 @@ impl Fonts {
             small: gfx::Font::new(include_bytes!("../../../assets/font-small.bin")),
             body: gfx::Font::new(include_bytes!("../../../assets/font-body.bin")),
             title: gfx::Font::new(include_bytes!("../../../assets/font-title.bin")),
+            tag: gfx::Font::new(include_bytes!("../../../assets/font-tag.bin")),
         }
     }
 }

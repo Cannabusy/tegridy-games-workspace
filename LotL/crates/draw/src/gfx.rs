@@ -395,6 +395,14 @@ impl Canvas {
         self.text(font, x, y, s, color)
     }
 
+    /// Text with a 1 px black outline all round: names over the world.
+    pub fn outlined(&mut self, font: &Font, x: i32, y: i32, s: &str, color: u32) -> i32 {
+        for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+            self.text(font, x + dx, y + dy, s, 0x000000);
+        }
+        self.text(font, x, y, s, color)
+    }
+
     /// Draw a sprite with its anchor at (x, y).
     pub fn blit(&mut self, s: &Sprite, x: i32, y: i32, look: &Look) {
         let (left, top) = (x - s.ax, y - s.ay);

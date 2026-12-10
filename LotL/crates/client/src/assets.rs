@@ -38,6 +38,8 @@ pub struct Art {
     pub small: Font,
     pub body: Font,
     pub title: Font,
+    /// Small hard-pixel text for names over the world: draw it with `Art::tag`.
+    pub tag: Font,
     /// Cats, birds, eggs and the incubator.
     pub pets: crate::pets::PetArt,
 }
@@ -244,6 +246,7 @@ impl Art {
             small: fonts.small,
             body: fonts.body,
             title: fonts.title,
+            tag: fonts.tag,
         };
         crate::skin::init(&dir.join("sprites"));
         (art.texels, art.warp) = lw_draw::ground::textures();
@@ -302,6 +305,12 @@ impl Art {
             return Some(s);
         }
         Some(self.icons[it.id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))
+    }
+
+    /// A name over the world (a portal, a station, a monster): small white text with a black
+    /// outline, centred on `cx`, its top at `y`.
+    pub fn tag(&self, c: &mut lw_draw::gfx::Canvas, cx: i32, y: i32, s: &str, color: u32) {
+        c.outlined(&self.tag, cx - self.tag.width(s) / 2, y, s, color);
     }
 
     /// A named icon that is not an item: "coin", "potion-hp", "potion-mp", "scroll", ...

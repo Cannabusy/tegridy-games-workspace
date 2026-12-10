@@ -43,10 +43,20 @@ SRC = {
     "icons": "Icons",              # icon1.png .. icon32.png: potions, keys, rings, coin
     "potions": "All_Potions",      # <Colour> potions/*.png, 48 x 48 sheets of 16 px frames
     "coins": "Coins6mat/Coins6mat",  # coinN.png, 256 px canvas, art drawn 4x
+    # Second round of uploads (unpacked into the same --src folder).
+    "guns": "Deymoons_Pixel_Guns_Pack_-_Pixel_Art__Gun_Assets/Guns",  # <Group>/Png/<Name>.png, side views
+    "mags": "RezokPixelGuns/RezokPixelGuns",  # <Gun>/<Gun>Mag.png
+    "armor": "20set",              # 1024 x 1344 sheets of 64 px icons; column 2 is chest armour
 }
+
+# The chest-armour column of the three 20set sheets, in this order: index = sheet * 21 + row.
+ARMOR_SHEETS = [("20setHermit", "20setHermit.png"), ("20set", "20set.png"), ("20setsSpearmen", "20setsSpearmen.png")]
 
 # Swords: the sheets in order, each cut into 30 icons; a sword is "sheet:index".
 SWORD_SHEETS = ["File.png", "File (1).png", "File (2).png", "Hedgys_Swordtember_2026_File.png", "File_2023.png", "File_2024.png", "File_2025.png"]
+
+# Icon cells: 44 px, room for a rifle drawn at 1x; the 32 px icons sit in the middle.
+ICON_CELL = 44
 
 # Every icon: key -> (source, which). Tiers run Worn, Iron, Steel, Runed, Gilded, Storm, Ancient.
 ICONS = {}
@@ -73,6 +83,20 @@ for t, n in enumerate([24, 29, 22, 15, 28, 27, 26]):
     ICONS[f"Riot Shield/{t}"] = ("shield", n)
 for t, n in enumerate([21, 23, 34, 35, 30, 32, 31]):
     ICONS[f"Skull/{t}"] = ("shield", n)
+# Guns (side views drawn at 1x, so the cells are 44 px; pistols are doubled).
+for t, n in enumerate(["SMG's/MP5", "SMG's/Kriss Vector", "SMG's/ThompsonM1", "Rifles/F2000", "Rifles/M4A1", "Shotguns/SPAS 12", "Others/Granade Launcher"]):
+    ICONS[f"Rifle/{t}"] = ("gun", n)
+for t, n in enumerate(["Pistols/Flintlock", "Pistols/Luger", "Pistols/SmithWesson", "Pistols/C96", "Pistols/Magnum", "Pistols/DesertEagle", "Shotguns/Sawed off Shotgun"]):
+    ICONS[f"Revolver/{t}"] = ("pistol", n)
+for t, n in enumerate(["M1911A1/M1911A1", "G17/G17", "SCAR-H/SCARH", "M16A1/M16A1", "FAL/FAL", "M4A1/M4A1", "MP5/MP5"]):
+    ICONS[f"Speedloader/{t}"] = ("mag", n)
+# Body armour, from the chest column of the 20set sheets (0-20 robes, 21-41 samurai, 42-62 spearmen).
+for t, n in enumerate([1, 3, 6, 9, 13, 16, 19]):
+    ICONS[f"Robe/{t}"] = ("armor", n)
+for t, n in enumerate([25, 34, 45, 36, 40, 33, 59]):
+    ICONS[f"Plate/{t}"] = ("armor", n)
+for t, n in enumerate([42, 11, 21, 14, 8, 31, 41]):
+    ICONS[f"Leather/{t}"] = ("armor", n)
 ICONS["Key"] = ("icon", 19)
 ICONS["potion-hp"] = ("potion", "Red")
 ICONS["potion-mp"] = ("potion", "Blue")
@@ -141,7 +165,47 @@ class Src:
             sheet = Image.open(os.path.join(d, full[0])).convert("RGBA")
             frame = sheet.crop((0, 0, 16, 16))
             return frame.resize((32, 32), Image.NEAREST)
+        if kind == "gun":
+            g, name = which.split("/")
+            return pop(Image.open(self.path("guns", f"{g}/Png/{name}.png")).convert("RGBA"))
+        if kind == "pistol":
+            g, name = which.split("/")
+            im = Image.open(self.path("guns", f"{g}/Png/{name}.png")).convert("RGBA")
+            return pop(im.resize((im.width * 2, im.height * 2), Image.NEAREST))
+        if kind == "mag":
+            return pop(Image.open(self.path("mags", f"{which}Mag.png")).convert("RGBA"), lift=0.3)
+        if kind == "armor":
+            folder, name = ARMOR_SHEETS[which // 21]
+            sheet = Image.open(os.path.join(self.folder, folder, name)).convert("RGBA")
+            r = which % 21
+            return half(sheet.crop((128, r * 64, 192, r * 64 + 64)))
         sys.exit(f"unknown icon source {kind}")
+
+
+def pop(im, lift=0.55):
+    """Gun art is dark gunmetal with no outline, which vanishes on a dark slot: lift the darks
+    (keeping the hue) and add the dark outline the other icons have."""
+    a = np.asarray(im, dtype=np.float32) / 255.0
+    rgb = a[..., :3]
+    rgb = 1.0 - (1.0 - rgb) ** (1.0 + lift * 1.6)
+    out = np.zeros((a.shape[0] + 2, a.shape[1] + 2, 4), dtype=np.uint8)
+    out[1:-1, 1:-1, :3] = np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
+    out[1:-1, 1:-1, 3] = np.where(a[..., 3] > 0.3, 255, 0)
+    return outline(Image.fromarray(out, "RGBA"), 0x0C0A12)
+
+
+def half(im):
+    """64 px pixel art to 32 px: average each 2 x 2 block, then snap alpha so edges stay crisp."""
+    a = np.asarray(im, dtype=np.float32) / 255.0
+    h, w = a.shape[0] // 2, a.shape[1] // 2
+    blocks = a[: h * 2, : w * 2].reshape(h, 2, w, 2, 4)
+    alpha = blocks[..., 3].mean(axis=(1, 3))
+    weight = blocks[..., 3:4]
+    rgb = (blocks[..., :3] * weight).sum(axis=(1, 3)) / np.maximum(weight.sum(axis=(1, 3)), 1e-6)
+    out = np.zeros((h, w, 4), dtype=np.uint8)
+    out[..., :3] = np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
+    out[..., 3] = np.where(alpha >= 0.4, 255, 0)
+    return Image.fromarray(out, "RGBA")
 
 
 # ---- Pixel art drawn here ---------------------------------------------------------------------
@@ -586,18 +650,20 @@ def main():
     keys = list(ICONS)
     cols = 16
     rows = (len(keys) + cols - 1) // cols
-    sheet = Image.new("RGBA", (cols * 32, rows * 32))
+    cell = ICON_CELL
+    sheet = Image.new("RGBA", (cols * cell, rows * cell))
     index = {}
     for i, k in enumerate(keys):
         kind, which = ICONS[k]
         im = src.icon(kind, which)
-        if im.size != (32, 32):
-            im = im.resize((32, 32), Image.NEAREST)
-        sheet.paste(im, ((i % cols) * 32, (i // cols) * 32))
+        if im.width > cell or im.height > cell:
+            sys.exit(f"{k}: {im.size} does not fit a {cell} px cell")
+        # Centred: the game draws every icon about its cell's middle.
+        sheet.paste(im, ((i % cols) * cell + (cell - im.width) // 2, (i // cols) * cell + (cell - im.height) // 2))
         index[k] = i
     save(sheet, "items", "icons.png")
     with open(os.path.join(OUT, "items", "index.json"), "w") as f:
-        json.dump({"cell": 32, "cols": cols, "icons": index}, f, indent=1)
+        json.dump({"cell": cell, "cols": cols, "icons": index}, f, indent=1)
 
     # Props.
     props = {}
