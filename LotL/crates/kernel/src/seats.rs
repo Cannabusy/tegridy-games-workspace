@@ -1,13 +1,16 @@
 //! The fixed-population rule.
 //!
-//! A world has `cap` seats and they are always full:
+//! A world has `residents` residents and `FREE_SLOTS` more slots for players: `cap` in all.
+//! The first `FREE_SLOTS` visitors take the free slots; each one past that takes a resident's
+//! place, since players come first:
 //!
 //! ```text
-//! online visitors + awake residents - residents winding down == cap
+//! awake residents - residents winding down == residents - max(0, online visitors - FREE_SLOTS)
 //! ```
 //!
-//! A visitor login sends an idle resident on break. If none is idle, one resident is asked to
-//! wind down: it finishes what it is doing, returns to town and logs out like a player would.
+//! A visitor who needs a resident's place sends an idle resident on break. If none is idle,
+//! one resident is asked to wind down: it finishes what it is doing, returns to town and logs
+//! out like a player would.
 
 use crate::brain::Activity;
 use crate::config::*;
@@ -35,6 +38,7 @@ struct Winding {
 
 pub struct Seats {
     pub cap: u32,
+    pub residents: u32,
     pub visitor_cap: u32,
     pub visitors_online: u32,
     pub stats: SeatStats,
@@ -43,10 +47,12 @@ pub struct Seats {
 }
 
 impl Seats {
-    pub fn new(cap: u32) -> Self {
+    pub fn new(residents: u32) -> Self {
+        let cap = residents + FREE_SLOTS;
         Self {
             cap,
-            visitor_cap: cap * VISITOR_CAP_PCT / 100,
+            residents,
+            visitor_cap: cap,
             visitors_online: 0,
             stats: SeatStats::default(),
             winding: Vec::new(),
@@ -73,6 +79,9 @@ impl Seats {
         dir.brains[visitor as usize].wake(tick);
         self.visitors_online += 1;
         self.stats.logins += 1;
+        if self.visitors_online <= FREE_SLOTS {
+            return;
+        }
 
         // Residents holding a seat who have not already been asked to leave. One who has only
         // just come back from a break is passed over, so breaks are shared around.
@@ -107,6 +116,9 @@ impl Seats {
         world.set_online(visitor, false);
         self.visitors_online -= 1;
         self.stats.logouts += 1;
+        if self.visitors_online < FREE_SLOTS {
+            return;
+        }
         if let Some(w) = self.winding.pop() {
             // Someone was still on their way out: they can stay after all.
             let brain = &mut dir.brains[w.resident as usize];
@@ -153,14 +165,14 @@ impl Seats {
         self.resting.push(resident);
     }
 
-    /// Seats claimed right now. Must always equal `cap`.
+    /// Residents holding a seat right now (awake and not on their way out).
     pub fn claimed(&self, world: &World) -> u32 {
         let awake = world.chars.iter().filter(|c| c.kind == Kind::Resident && c.online).count() as u32;
-        self.visitors_online + awake - self.winding.len() as u32
+        awake - self.winding.len() as u32
     }
 
     pub fn assert_invariant(&self, world: &World) {
         let claimed = self.claimed(world);
-        assert_eq!(claimed, self.cap, "seat invariant broken at tick {}", world.tick);
+        assert_eq!(claimed, self.residents - self.visitors_online.saturating_sub(FREE_SLOTS), "seat invariant broken at tick {}", world.tick);
     }
 }

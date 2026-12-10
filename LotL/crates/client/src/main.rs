@@ -132,7 +132,8 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
     let toward = |x: f32, y: f32| game::angle_of(y - me.1, x - me.0);
     if g.in_lobby() {
         // Walk to the portal and step through.
-        let gate = g.map.portal();
+        let k = (0..lw_shared::terrain::REALMS).find(|&k| g.realm_state(k)[0] & 1 != 0 && g.realm_state(k)[0] & 2 == 0 && g.realm_state(k)[4] == 0).unwrap_or(0);
+        let gate = g.map.realm_portal(k);
         c.mv = Some(toward(gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32));
         return (c, g.portal_here().map(|_| (ACT_ENTER, 0)));
     }

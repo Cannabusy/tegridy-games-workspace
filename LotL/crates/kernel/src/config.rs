@@ -174,7 +174,17 @@ pub const BAGS_PER_OWNER: usize = 6;
 /// a warning, `CLOSE_WARNING_SECS` to get ready, then every player in it is dragged into the
 /// legendary dungeon (the Abyssal Throne). It stays shut until that is over, at most
 /// `REALM_SHUT_SECS`.
-pub const ELITES_TO_CLOSE: u32 = 8;
+pub const ELITES_TO_CLOSE: u32 = 20;
+/// Only elites from this ring out count toward a collapse: the easy ones near the glade don't.
+pub const ELITE_RING: u8 = 2;
+/// A dungeon boss fights whoever is within this of its home on either axis: its arena.
+pub const DUNGEON_ROOM_HALF: Fx = tiles(14);
+/// A realm holds this many before the next one opens beside it in Pocket Dim.
+pub const REALM_CAP: usize = 85;
+/// A second or third realm closes after standing empty this long.
+pub const REALM_IDLE_SECS: u32 = 120;
+/// Bytes of each realm's state on the wire (`World::realm_status`).
+pub const REALM_STATE: usize = 6;
 pub const CLOSE_WARNING_SECS: u32 = 30;
 pub const REALM_SHUT_SECS: u32 = 900;
 
@@ -183,9 +193,12 @@ pub const REALM_SHUT_SECS: u32 = 900;
 pub const WARM_CHUNK: i32 = 16;
 pub const WARM_REACH: i32 = 3;
 pub const TILES_PER_ROOT_SEAT: i32 = 80;
-/// The most characters one world holds, players and residents together (Austin, 2026-12-10).
-/// The realm is sized for this many: at 150 seats a 960-tile island.
+/// A world's residents at most (`--seats`), and the slots it keeps for players besides: 150
+/// and 50 make 200 (Austin, 2026-12-10). The first `FREE_SLOTS` players take empty slots;
+/// each one after that takes a resident's place (players come first). Each realm is sized
+/// for the residents: at 150 seats a 960-tile island.
 pub const MAX_SEATS: u32 = 150;
+pub const FREE_SLOTS: u32 = 50;
 /// One monster camp per this many square tiles of realm (what the old 24-tile sizing gave).
 pub const CAMP_AREA: u32 = 1200;
 

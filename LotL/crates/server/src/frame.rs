@@ -466,6 +466,13 @@ mod tests {
     /// Two players in the hideout are never sent to each other; trade state is sent only in
     /// a safe place.
     #[test]
+    fn realm_state_matches_the_wire() {
+        assert_eq!(lw_kernel::config::REALM_CAP, lw_protocol::REALM_CAP);
+        assert_eq!(lw_kernel::config::REALM_STATE, lw_protocol::REALM_STATE);
+        assert_eq!(lw_kernel::config::REALM_STATE * lw_kernel::terrain::REALMS, lw_protocol::REALM_BYTES);
+    }
+
+    #[test]
     fn the_hideout_is_private_and_trade_state_stays_in_town() {
         let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
         let mut w = World::new(WorldConfig::for_seats(3, 16), content);
@@ -488,7 +495,7 @@ mod tests {
         let st = TradeState::decode(f.trade(a).unwrap().1).unwrap();
         assert_eq!((st.vault.len(), st.offers.len()), (lw_kernel::town::VAULT_START, lw_kernel::town::OFFER_SLOTS));
         // Out in the realm: no trade state, and the player is replicated again.
-        w.chars[a as usize].pos = w.realm;
+        w.chars[a as usize].pos = w.terrain.realm();
         w.step();
         let f = t.build(&w, &[], &recent);
         assert!(f.trade(a).is_none());

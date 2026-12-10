@@ -86,7 +86,7 @@ fn an_active_pet_heals_guards_and_fights() {
     let (mut w, id) = world();
     // Mend heals a hurt owner out in the realm.
     w.restore_pets(id, Book { pets: vec![pet_with(MEND)], active: Some(0), ..Book::default() }, 0);
-    w.chars[id as usize].pos = w.realm;
+    w.chars[id as usize].pos = w.terrain.realm();
     for m in &mut w.monsters {
         m.respawn_at = u32::MAX;
     }
@@ -104,7 +104,7 @@ fn an_active_pet_heals_guards_and_fights() {
         if guarded {
             w.restore_pets(id, Book { pets: vec![pet_with(GUARD)], active: Some(0), ..Book::default() }, 0);
         }
-        let at = w.realm;
+        let at = w.terrain.realm();
         w.chars[id as usize].pos = at;
         for m in &mut w.monsters {
             m.respawn_at = u32::MAX;
@@ -124,7 +124,7 @@ fn an_active_pet_heals_guards_and_fights() {
     for kind in [POUNCE, VOLLEY] {
         let (mut w, id) = world();
         w.restore_pets(id, Book { pets: vec![pet_with(kind)], active: Some(0), ..Book::default() }, 0);
-        let realm = w.realm;
+        let realm = w.terrain.realm();
         w.chars[id as usize].pos = realm;
         for m in &mut w.monsters {
             m.respawn_at = u32::MAX;

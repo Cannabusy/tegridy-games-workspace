@@ -8043,6 +8043,54 @@
           "gain": 1
         }
       ]
+    },
+    {
+      "id": "pit-fiend",
+      "rig": "demon-lord",
+      "scale": 0.8,
+      "layers": [
+        {
+          "folder": "chars/demon-lord",
+          "tint": "#FF8070",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "brimstone-colossus",
+      "rig": "hellbeast",
+      "scale": 1.7,
+      "layers": [
+        {
+          "folder": "chars/hellbeast",
+          "tint": "#FFB070",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "void-herald",
+      "rig": "death-lord",
+      "scale": 1.3,
+      "layers": [
+        {
+          "folder": "chars/death-lord",
+          "tint": "#B090FF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "cinder-matriarch",
+      "rig": "imp",
+      "scale": 2.0,
+      "layers": [
+        {
+          "folder": "chars/imp",
+          "tint": "#FFD080",
+          "gain": 1
+        }
+      ]
     }
   ]
 }

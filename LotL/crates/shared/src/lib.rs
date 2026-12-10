@@ -8,6 +8,7 @@
 //! It also reads the content pack (`content`): the shots, enemies, skins and dungeons that
 //! make one game out of the engine. Those are files, not code.
 
+pub mod abyss;
 pub mod class;
 pub mod content;
 pub mod dungeon;

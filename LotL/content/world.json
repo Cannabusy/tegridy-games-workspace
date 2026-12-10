@@ -93,6 +93,7 @@
       "in_world": false,
       "color": "#7A3FB0",
       "minions": ["demon-spawn", "abyssal-knight", "abyssal-shade"],
+      "elites": ["cinder-matriarch", "pit-fiend"],
       "legendary": true,
       "next": "abyss-halls"
     },
@@ -107,6 +108,7 @@
       "in_world": false,
       "color": "#C0452A",
       "minions": ["hellbeast", "abyssal-knight"],
+      "elites": ["brimstone-colossus", "pit-fiend"],
       "legendary": true,
       "next": "abyss-throne"
     },
@@ -121,6 +123,7 @@
       "in_world": false,
       "color": "#3A1F5C",
       "minions": ["infernal-knight", "hellbeast", "abyssal-shade", "dread-knight"],
+      "elites": ["void-herald", "brimstone-colossus"],
       "legendary": true
     }
   ],

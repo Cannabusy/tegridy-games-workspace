@@ -121,7 +121,7 @@ impl Arena {
     }
 
     pub fn centre(&self) -> V2 {
-        self.world.realm
+        self.world.terrain.realm()
     }
 
     /// Put the test character back, healed and geared for the arena's tier.

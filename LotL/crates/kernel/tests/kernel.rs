@@ -198,7 +198,7 @@ fn stats_drive_speed_fire_rate_and_defence() {
     for id in [knight, soldier] {
         w.set_online(id, true);
         // The landing glade: outside the lobby, on open ground, out of reach of every camp.
-        w.chars[id as usize].pos = V2::new(w.realm.x - tiles(8), w.realm.y);
+        w.chars[id as usize].pos = V2::new(w.terrain.realm().x - tiles(8), w.terrain.realm().y);
     }
     let start = w.chars[soldier as usize].pos;
     for id in [knight, soldier] {
@@ -245,7 +245,7 @@ fn lobby_realm_and_equipment() {
     // The portal leads to the glade; recalling leads back.
     w.command(id, Command::EnterRealm);
     w.step();
-    assert!(!w.in_town(me(&w).pos) && me(&w).pos.dist2(w.realm) < sq(tiles(22)));
+    assert!(!w.in_town(me(&w).pos) && me(&w).pos.dist2(w.terrain.realm()) < sq(tiles(22)));
     w.command(id, Command::Recall);
     w.step();
     assert!(w.in_town(me(&w).pos));
@@ -456,10 +456,10 @@ fn spawned_enemies_follow_the_content_they_are_given() {
     w.sites.clear();
     let id = w.add_character(Kind::Visitor, 1, 1);
     w.set_online(id, true);
-    w.chars[id as usize].pos = w.realm;
+    w.chars[id as usize].pos = w.terrain.realm();
     let kind = content.monsters.iter().position(|m| m.id == "the-bruiser").unwrap() as u8;
     let before = w.monsters.len();
-    let m = w.spawn_monster(kind, 3, V2::new(w.realm.x, w.realm.y - tiles(3))) as usize;
+    let m = w.spawn_monster(kind, 3, V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(3))) as usize;
     assert_eq!((w.monsters.len(), w.monsters[m].kind), (before + 1, kind));
     for _ in 0..secs(4) {
         w.step();
@@ -505,7 +505,7 @@ fn wilderness_has_no_pvp_but_blocks_teleport_in_combat() {
     for m in &mut w.monsters {
         m.respawn_at = u32::MAX;
     }
-    let realm = w.realm;
+    let realm = w.terrain.realm();
     let put = |w: &mut World, id: u32, p: V2| {
         let ch = &mut w.chars[id as usize];
         ch.pos = p;
@@ -559,7 +559,7 @@ fn wilderness_has_no_pvp_but_blocks_teleport_in_combat() {
 #[test]
 fn monsters_do_not_stack() {
     let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
-    let spot = V2::new(w.realm.x + tiles(10), w.realm.y + tiles(10));
+    let spot = V2::new(w.terrain.realm().x + tiles(10), w.terrain.realm().y + tiles(10));
     let ids: Vec<u32> = (0..6).map(|_| w.spawn_monster(0, 1, spot)).collect();
     // Somebody near enough to see it (out of their aggro range): unwatched monsters just rest.
     let watcher = w.add_character(Kind::Visitor, 7, 0);
@@ -650,7 +650,7 @@ fn monsters_respawn_out_of_sight_across_their_ring() {
         assert_eq!(w.terrain.ring(m.pos), 2);
     }
     // They do not all come back where they were: spots are picked across the ring.
-    let spread = back.iter().map(|m| (m.pos.angle_to(w.realm) >> 12) as u8).collect::<std::collections::BTreeSet<_>>();
+    let spread = back.iter().map(|m| (m.pos.angle_to(w.terrain.realm()) >> 12) as u8).collect::<std::collections::BTreeSet<_>>();
     assert!(spread.len() >= 8, "spawns should spread round the ring, saw {} sixteenths", spread.len());
 }
 
@@ -707,7 +707,7 @@ fn monsters_path_around_walls() {
         m.respawn_at = u32::MAX;
     }
     // A clearing with a long wall across it.
-    let (x0, y0) = ((w.realm.x >> FX_SHIFT) + 30, (w.realm.y >> FX_SHIFT) - 15);
+    let (x0, y0) = ((w.terrain.realm().x >> FX_SHIFT) + 30, (w.terrain.realm().y >> FX_SHIFT) - 15);
     let side = w.terrain.side;
     for y in y0..y0 + 30 {
         for x in x0..x0 + 30 {
@@ -878,7 +878,7 @@ fn hideout_bank_shop_and_exchange() {
     w.set_online(a, true);
     // Away from safety, nothing trades, but bought gold arrives anywhere (no payment backend
     // yet: it is simply granted).
-    w.chars[a as usize].pos = w.realm;
+    w.chars[a as usize].pos = w.terrain.realm();
     let ab = w.chars[a as usize].bank;
     run(&mut w, a, Command::BuyGold { pack: 2 });
     assert_eq!(w.chars[a as usize].bank, ab + town::GOLD_PACKS[2].gold);
@@ -940,11 +940,12 @@ fn nobody_stays_jammed_in_arena_corners() {
 }
 
 /// Enough elites fall, the realm collapses and everyone in it, players and residents alike,
-/// is dragged into the Abyss: one long dungeon whose stage bosses clear the way on. The realm's
-/// portal takes nobody meanwhile. The boss on the throne rewards everyone inside, and then
-/// the realm opens again.
+/// is dragged into its Abyss: set-piece arenas whose stage bosses open the gates on. The
+/// realm's portal takes nobody meanwhile. The boss on the throne rewards everyone inside, and
+/// then the realm opens again.
 #[test]
 fn the_realm_closes_into_the_abyss() {
+    use lw_kernel::config::{ELITES_TO_CLOSE, ELITE_RING};
     use lw_kernel::world::Command;
     use lw_shared::terrain::ABYSS;
     let mut w = World::new(WorldConfig::for_seats(9, 400), pack());
@@ -952,7 +953,7 @@ fn the_realm_closes_into_the_abyss() {
     ids.push(w.add_character(Kind::Resident, 90, 0));
     for &id in &ids {
         w.set_online(id, true);
-        w.chars[id as usize].pos = V2::new(w.realm.x + tiles(3), w.realm.y + tiles(2));
+        w.chars[id as usize].pos = V2::new(w.terrain.realm().x + tiles(3), w.terrain.realm().y + tiles(2));
     }
     let keep_alive = |w: &mut World| {
         for &id in &ids {
@@ -960,25 +961,31 @@ fn the_realm_closes_into_the_abyss() {
             c.hp = c.max_hp();
         }
     };
-    let elites: Vec<usize> = (0..w.monsters.len()).filter(|&i| w.monsters[i].pocket == 255 && w.monsters[i].camp != NONE && w.content.monster(w.monsters[i].kind).boss).collect();
-    assert!(!elites.is_empty(), "the realm has elites");
-    for k in 0..lw_kernel::config::ELITES_TO_CLOSE as usize {
-        assert_eq!(w.realm_status()[0] as usize, k);
+    let elite = |w: &World, i: usize, ring_ok: bool| w.monsters[i].pocket == 255 && w.monsters[i].camp != NONE && w.content.monster(w.monsters[i].kind).boss && w.terrain.realm_of(w.monsters[i].pos) == Some(0) && (w.terrain.ring(w.monsters[i].pos) >= ELITE_RING) == ring_ok;
+    // An easy elite near the glade does not count.
+    let easy = (0..w.monsters.len()).find(|&i| elite(&w, i, false)).expect("an elite in the first rings");
+    w.strike(easy as u32, ids[0], 10_000_000);
+    assert_eq!(w.elites[0], 0, "inner elites don't count");
+    let elites: Vec<usize> = (0..w.monsters.len()).filter(|&i| elite(&w, i, true)).collect();
+    assert!(elites.len() >= 10, "the realm has elites");
+    for k in 0..ELITES_TO_CLOSE as usize {
+        assert_eq!(w.realm_status()[2] as usize, k);
         let i = elites[k % elites.len()];
         w.monsters[i].respawn_at = 0;
         w.strike(i as u32, ids[0], 10_000_000);
     }
-    assert!(w.closing_at != 0, "the realm is collapsing");
-    assert!(w.realm_status()[2] > 0, "and everyone is shown the countdown");
+    assert!(w.closing_at[0] != 0, "the realm is collapsing");
+    assert!(w.realm_status()[4] > 0, "and everyone is shown the countdown");
     // Its portal takes nobody from the moment it starts to collapse.
     let late = w.add_character(Kind::Visitor, 77, 0);
     let bot = w.add_character(Kind::Resident, 78, 0);
     for id in [late, bot] {
         w.set_online(id, true);
+        w.chars[id as usize].pos = w.terrain.realm_portal(0);
         w.command(id, Command::EnterRealm);
     }
     w.step();
-    while w.closing_at != 0 {
+    while w.closing_at[0] != 0 {
         keep_alive(&mut w);
         w.step();
     }
@@ -987,9 +994,9 @@ fn the_realm_closes_into_the_abyss() {
         assert_eq!(w.terrain.pocket_at(w.chars[id as usize].pos), Some(ABYSS), "{id} dragged into the Abyss");
     }
     assert!(w.content.dungeon(w.instances[ABYSS].dungeon).legendary);
-    assert_eq!(w.realm_status()[3], 1, "the realm is shut");
+    assert_eq!(w.realm_status()[0] & 2, 2, "the realm is shut");
     let p = &w.terrain.pockets[ABYSS];
-    assert!(p.size.0 > lw_kernel::dungeon::POCKET && p.size.1 >= lw_kernel::dungeon::POCKET && p.stages.len() == 3, "one great pocket in three stages");
+    assert!(p.size.0 > lw_kernel::dungeon::POCKET && p.size.1 >= 150 && p.stages.len() == 3 && p.gates.len() == 2, "the great Abyss, three stages, two gates");
     // Still nobody gets in, player or resident.
     for id in [late, bot] {
         w.command(id, Command::EnterRealm);
@@ -999,8 +1006,10 @@ fn the_realm_closes_into_the_abyss() {
         assert!(w.in_town(w.chars[id as usize].pos), "the realm's portal is closed");
     }
 
-    // The stage bosses wait at the end of their stages; beating them closes nothing.
+    // Elite demons stand guard in every stage.
     let (first, count) = (w.instances[ABYSS].first as usize, w.instances[ABYSS].count as usize);
+    let guards = w.terrain.pockets[ABYSS].elites.clone();
+    assert!(guards.len() >= 9 && guards.iter().all(|&j| w.content.monster(w.monsters[first + j].kind).boss), "elites in every stage");
     let chain: Vec<u8> = {
         let mut c = vec![w.instances[ABYSS].dungeon];
         while let Some(n) = w.content.dungeon(*c.last().unwrap()).next {
@@ -1009,16 +1018,20 @@ fn the_realm_closes_into_the_abyss() {
         c
     };
     assert_eq!(chain.len(), 3);
+    // Each stage boss's death opens the gate out of its arena; it closes nothing.
     for s in 0..2 {
         let boss = first + w.terrain.pockets[ABYSS].stages[s].1;
         assert_eq!(w.monsters[boss].kind, w.content.dungeon(chain[s]).boss, "stage {s}'s boss");
-        assert!(w.content.monster(w.monsters[boss].kind).boss);
+        let (x0, y0, ..) = w.terrain.pockets[ABYSS].gates[s];
+        assert_eq!(w.terrain.tile(x0, y0), lw_shared::terrain::WALL, "gate {s} shut");
         w.strike(boss as u32, ids[0], 100_000_000);
+        assert_ne!(w.terrain.tile(x0, y0), lw_shared::terrain::WALL, "gate {s} open");
+        assert_eq!(w.realm_status()[5] >> s & 1, 1);
         for _ in 0..secs(lw_kernel::dungeon::CLEARED_SECS + 2) {
             keep_alive(&mut w);
             w.step();
         }
-        assert!(w.instances[ABYSS].open && w.closed_until != 0, "a stage boss clears the way on, not the Abyss");
+        assert!(w.instances[ABYSS].open && w.closed_until[0] != 0, "a stage boss clears the way on, not the Abyss");
     }
     let last = first + count - 1;
     assert_eq!(w.monsters[last].kind, w.content.dungeon(chain[2]).boss, "on the throne");
@@ -1031,11 +1044,46 @@ fn the_realm_closes_into_the_abyss() {
         keep_alive(&mut w);
         w.step();
     }
-    assert_eq!((w.closed_until, w.elites), (0, 0), "the realm is open again");
+    assert_eq!((w.closed_until[0], w.elites[0]), (0, 0), "the realm is open again");
     for &id in &ids {
         assert!(w.in_town(w.chars[id as usize].pos), "home in Pocket Dim");
     }
     w.command(late, Command::EnterRealm);
     w.step();
     assert!(!w.in_town(w.chars[late as usize].pos), "the portal is open again");
+}
+
+/// A world has three realms. The first is always up; when it fills, a second opens beside it
+/// in Pocket Dim, and a third after that. Each is a place of its own.
+#[test]
+fn a_full_realm_opens_the_next() {
+    use lw_kernel::config::REALM_CAP;
+    use lw_kernel::world::Command;
+    use lw_shared::terrain::REALMS;
+    let mut w = World::new(WorldConfig::for_seats(4, 100), pack());
+    assert_eq!(w.realm_up, [true, false, false]);
+    for k in 0..REALMS {
+        assert_eq!(w.terrain.realm_of(w.terrain.realm_center(k)), Some(k));
+        assert_eq!(w.terrain.ring(w.terrain.realm_center(k)), 0, "realm {k}'s glade");
+        assert!(w.camps.iter().any(|c| c.realm as usize == k), "realm {k} has hunting grounds");
+    }
+    assert!(w.terrain.realm_center(1).dist2(w.terrain.realm_center(0)) > sq(tiles(w.terrain.island)));
+    let ids: Vec<u32> = (0..REALM_CAP as u32 + 1).map(|k| w.add_character(Kind::Visitor, 1000 + k as u64, 0)).collect();
+    for &id in &ids[..REALM_CAP] {
+        w.set_online(id, true);
+        w.chars[id as usize].pos = w.terrain.realm_portal(0);
+        w.command(id, Command::EnterRealm);
+    }
+    for _ in 0..secs(2) {
+        w.step();
+    }
+    assert_eq!(w.realm_population(0), REALM_CAP);
+    assert!(w.realm_up[1], "the first realm is full: the second opens");
+    let last = ids[REALM_CAP];
+    w.set_online(last, true);
+    w.chars[last as usize].pos = w.terrain.realm_portal(1);
+    w.command(last, Command::EnterRealm);
+    w.step();
+    assert_eq!(w.terrain.realm_of(w.chars[last as usize].pos), Some(1), "through the second portal, into the second realm");
+    assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }

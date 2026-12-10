@@ -88,6 +88,7 @@ pub struct Lair {
     /// Its top-left tile.
     pub corner: (i32, i32),
     pub ring: u8,
+    pub realm: u8,
 }
 
 impl Lair {
@@ -194,6 +195,7 @@ pub struct PoiSite {
     /// Its top-left tile.
     pub corner: (i32, i32),
     pub ring: u8,
+    pub realm: u8,
 }
 
 impl PoiSite {
@@ -218,11 +220,16 @@ pub struct Pocket {
     /// The way through, entrance to boss, as points joined by straight corridors: how a
     /// resident (or the headless client) walks it.
     pub path: Vec<V2>,
+    /// Homes of elite guards (the Abyss's): each gets one of its stage's `elites`.
+    pub elites: Vec<usize>,
+    /// Gates (map tiles x0, y0, x1, y1, inclusive): gate `g` is wall until stage `g`'s boss
+    /// falls (`Terrain::set_gate`).
+    pub gates: Vec<(i32, i32, i32, i32)>,
 }
 
 impl Pocket {
     fn empty() -> Pocket {
-        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new() }
+        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new(), elites: Vec::new(), gates: Vec::new() }
     }
 
     pub fn contains_tile(&self, x: i32, y: i32) -> bool {
@@ -265,13 +272,32 @@ pub struct Terrain {
     pub zones: Vec<u8>,
     /// Beyond this distance from the middle is the Wilderness.
     pub ditch: Fx,
-    /// How many rows of the pocket grid the Abyss (slot `ABYSS`) takes up.
+    /// How many rows of the pocket grid each Abyss takes up.
     pub abyss_rows: i32,
 }
 
-/// The slot of the Abyss: one great pocket across the first rows of the strip, where the
-/// realm goes when it collapses.
+/// How many realms a world has: islands side by side, opened one after another as they fill.
+pub const REALMS: usize = 3;
+/// Open sea between two realms' squares: more than anyone sees, so they never meet.
+pub const REALM_GAP: i32 = 64;
+
+/// The slot of the first Abyss: one great pocket across the first rows of the strip, where
+/// the realm goes when it collapses. Realm `k`'s Abyss is slot `ABYSS + k`.
 pub const ABYSS: usize = 0;
+
+/// Realm `k`'s square: its top-left tile.
+pub const fn realm_origin(island: i32, k: usize) -> (i32, i32) {
+    match k {
+        0 => (0, 0),
+        1 => (island + REALM_GAP, 0),
+        _ => (0, island + REALM_GAP),
+    }
+}
+
+/// Realm `k`'s seed: the first is the world's own.
+pub fn realm_seed(seed: u64, k: usize) -> u64 {
+    if k == 0 { seed } else { mix(seed ^ 0x5EA1_0000 ^ k as u64) }
+}
 
 /// Can this tile be stood on? The sea (the edge of the world) and walls block: dungeon rock,
 /// and out in the realm the raised walls of prefabs, lairs and ruins. Shallows only slow (see
@@ -306,9 +332,32 @@ fn coast(seed: u64, angle: Angle, near: i32, far: i32) -> i32 {
 }
 
 impl Terrain {
-    /// Generate the map for an island `island` tiles square.
+    /// Generate the map: `REALMS` islands, each `island` tiles square with open sea between
+    /// them (Pocket Dim stands off the first one's corner), and the strip of dungeon pockets
+    /// east of them all.
     pub fn generate(seed: u64, island: i32, pois: &[PoiDef]) -> Terrain {
-        let total = island + STRIP;
+        let strip_x = 2 * island + REALM_GAP;
+        let total = strip_x + STRIP;
+        let mut map = vec![OCEAN; (total * total) as usize];
+        let (mut zones, mut sites, mut lairs) = (Vec::new(), Vec::new(), Vec::new());
+        for k in 0..REALMS {
+            let (tiles_k, zones_k, sites_k, lairs_k) = Self::island_map(realm_seed(seed, k), island, pois, k == 0);
+            let (ox, oy) = realm_origin(island, k);
+            for y in 0..island {
+                let row = ((oy + y) * total + ox) as usize;
+                map[row..row + island as usize].copy_from_slice(&tiles_k[(y * island) as usize..((y + 1) * island) as usize]);
+            }
+            zones.extend(zones_k);
+            sites.extend(sites_k.into_iter().map(|s| PoiSite { corner: (s.corner.0 + ox, s.corner.1 + oy), realm: k as u8, ..s }));
+            lairs.extend(lairs_k.into_iter().map(|l| Lair { corner: (l.corner.0 + ox, l.corner.1 + oy), realm: k as u8, ..l }));
+        }
+        Self::finish(seed, island, map, zones, sites, lairs)
+    }
+
+    /// One realm's island, `island` tiles square, with Pocket Dim off its corner if `lobby`:
+    /// its tiles (row by row), regions, points of interest and lairs.
+    fn island_map(seed: u64, island: i32, pois: &[PoiDef], lobby: bool) -> (Vec<u8>, Vec<u8>, Vec<PoiSite>, Vec<Lair>) {
+        let total = island;
         let side = island;
         let mut map = vec![OCEAN; (total * total) as usize];
         let mid = side / 2;
@@ -328,7 +377,9 @@ impl Terrain {
                 let (dx, dy) = (x - mid, y - mid);
                 let d = ((dx * dx + dy * dy) as u32).isqrt() as i32;
                 let (lx, ly) = (x - LOBBY_AT, y - LOBBY_AT);
-                let tile = if lx * lx + ly * ly <= lobby_r * lobby_r {
+                let tile = if !lobby && lx * lx + ly * ly <= (lobby_r + LOBBY_MOAT) * (lobby_r + LOBBY_MOAT) {
+                    OCEAN
+                } else if lx * lx + ly * ly <= lobby_r * lobby_r {
                     crate::town::lobby_tile(lx, ly, lobby_r)
                 } else if lx * lx + ly * ly <= (lobby_r + LOBBY_MOAT) * (lobby_r + LOBBY_MOAT) || d > side / 2 {
                     OCEAN
@@ -373,20 +424,25 @@ impl Terrain {
             }
         }
         let (sites, lairs) = place_pois(&mut map, seed, island, total, pois, &zones);
+        (map, zones, sites, lairs)
+    }
 
-        // Instance space: a strip of solid rock beside the island's square, never part of the
-        // realm. Each slot gets a cave now so its monsters have somewhere to sleep; a new cave
-        // is carved over it, from a new seed, every time an instance opens there.
+    fn finish(seed: u64, island: i32, mut map: Vec<u8>, zones: Vec<u8>, pois: Vec<PoiSite>, lairs: Vec<Lair>) -> Terrain {
+        let strip_x = 2 * island + REALM_GAP;
+        let total = strip_x + STRIP;
+        // Instance space: a strip of solid rock beside the islands, never part of a realm.
+        // Each slot gets a cave now so its monsters have somewhere to sleep; a new cave is
+        // carved over it, from a new seed, every time an instance opens there.
         for y in 0..total {
-            for x in island..total {
+            for x in strip_x..total {
                 map[(y * total + x) as usize] = WALL;
             }
         }
-        // The Abyss takes the first rows (a fifth of them, up to five); the other slots are
-        // ordinary dungeons, and the last of those is the hideout.
-        let abyss_rows = (total / POCKET_PITCH / 5).clamp(1, 5);
-        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois: sites, lairs, zones, ditch: ditch_radius(island), abyss_rows };
-        for slot in 0..1 + (COLUMNS * (total / POCKET_PITCH - abyss_rows)) as usize {
+        // The Abysses (one for each realm) take the first rows; the other slots are ordinary
+        // dungeons, and the last of those is the hideout.
+        let abyss_rows = (total / POCKET_PITCH / 2 / REALMS as i32).clamp(1, 4);
+        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois, lairs, zones, ditch: ditch_radius(island), abyss_rows };
+        for slot in 0..REALMS + (COLUMNS * (total / POCKET_PITCH - REALMS as i32 * abyss_rows)) as usize {
             terrain.pockets.push(Pocket::empty());
             terrain.carve(slot, seed ^ slot as u64);
         }
@@ -445,8 +501,8 @@ impl Terrain {
         if slot >= self.pockets.len() || (slot == self.hideout_slot() && self.pockets[slot].entrance.x != 0) {
             return;
         }
-        if slot == ABYSS {
-            return self.carve_abyss(seed);
+        if slot < REALMS {
+            return self.carve_abyss(slot, seed);
         }
         let (total, i) = (self.side, slot as i32);
         let (px, py) = self.slot_corner(slot);
@@ -488,104 +544,49 @@ impl Terrain {
             at(cx + (m / 4 - 1), cy + (m % 3 - 1))
         });
         let path = rooms.windows(2).flat_map(|w| [at(w[0].0, w[0].1), at(w[1].0, w[0].1)]).chain([at(20, 7)]).collect();
-        self.pockets[slot] = Pocket { entrance: at(20, 35), boss: at(20, 7), homes: homes.collect(), corner: (px, py), size: (POCKET, POCKET), stages: vec![(0, MINIONS)], path };
+        self.pockets[slot] = Pocket { entrance: at(20, 35), boss: at(20, 7), homes: homes.collect(), corner: (px, py), size: (POCKET, POCKET), stages: vec![(0, MINIONS)], path, ..Pocket::empty() };
     }
 
-    /// The grid cell a slot starts in: the Abyss covers the first `abyss_rows` rows.
+    /// The grid cell a slot starts in: the Abysses (one for each realm) cover the first rows,
+    /// `abyss_rows` each.
     fn slot_corner(&self, slot: usize) -> (i32, i32) {
-        let g = if slot == ABYSS { 0 } else { COLUMNS * self.abyss_rows + slot as i32 - 1 };
-        (self.island + ISOLATION + (g % COLUMNS) * POCKET_PITCH, (g / COLUMNS) * POCKET_PITCH + ISOLATION / 2)
+        let g = if slot < REALMS { COLUMNS * self.abyss_rows * slot as i32 } else { COLUMNS * self.abyss_rows * REALMS as i32 + (slot - REALMS) as i32 };
+        (self.strip_x() + ISOLATION + (g % COLUMNS) * POCKET_PITCH, (g / COLUMNS) * POCKET_PITCH + ISOLATION / 2)
     }
 
-    /// Carve the Abyss: one long way that snakes back and forth from the entrance at the
-    /// bottom to the throne at the top, chamber after chamber, in three stages. Each of the
-    /// first two ends in a great chamber with its stage boss; the throne room ends the last.
-    fn carve_abyss(&mut self, seed: u64) {
-        let (px, py) = self.slot_corner(ABYSS);
+    /// Carve Abyss `k` (`abyss.rs`): the great set-piece dungeon on a full-sized map, a small
+    /// one on a small map. Its gates start shut.
+    fn carve_abyss(&mut self, k: usize, seed: u64) {
+        let (px, py) = self.slot_corner(k);
         let (w, h) = (POCKET + (COLUMNS - 1) * POCKET_PITCH, POCKET + (self.abyss_rows - 1) * POCKET_PITCH);
+        let l = if h >= 150 { crate::abyss::layout(seed, w, h) } else { crate::abyss::small(seed, w, h) };
         let total = self.side;
-        for y in py..py + h {
-            for x in px..px + w {
-                self.tiles[(y * total + x) as usize] = WALL;
-            }
+        for y in 0..h {
+            let row = ((py + y) * total + px) as usize;
+            self.tiles[row..row + w as usize].copy_from_slice(&l.tiles[(y * w) as usize..((y + 1) * w) as usize]);
         }
-        // Rows of chambers, bottom to top, each walked the other way from the last.
-        const STAGES: usize = 3;
-        let per = ((h - 40) / 30).clamp(1, 3) as usize;
-        let rows = STAGES * per;
-        let across = if w >= 100 { 4 } else { 3 };
-        let (bottom, top) = (h - 8, if h >= 120 { 30 } else { 8 });
-        let mut rooms: Vec<(i32, i32, i32)> = Vec::new();
-        let mut ends = Vec::new();
-        for r in 0..rows {
-            let y = bottom - (bottom - top) * r as i32 / (rows as i32 - 1).max(1);
-            for k in 0..across {
-                let col = if r % 2 == 0 { k } else { across - 1 - k };
-                let jx = hash(seed ^ 0xAB1, r as i32, k) as i32 % 9 - 4;
-                let jy = hash(seed ^ 0xAB2, r as i32, k) as i32 % 7 - 3;
-                let x = 10 + (w - 20) * col / (across - 1);
-                let first = r == 0 && k == 0;
-                let last_of_stage = k == across - 1 && r % per == per - 1;
-                let size = if first { 6 } else if last_of_stage { 8 } else { 3 + hash(seed ^ 0xAB3, r as i32, k) as i32 % 3 };
-                rooms.push(if first { (x, y, size) } else { (x + jx, y + jy, size) });
-                if last_of_stage {
-                    ends.push(rooms.len() - 1);
-                }
-            }
-        }
-        // The last stage's end is the throne room, up in the middle.
-        let throne = (w / 2, top.min(14).max(10), if h >= 120 { 11 } else { 7 });
-        ends.pop();
-        rooms.push(throne);
-        let map = &mut self.tiles;
-        let mut dig = |cx: i32, cy: i32, r: i32| {
-            for y in (cy - r).max(1)..=(cy + r).min(h - 2) {
-                for x in (cx - r).max(1)..=(cx + r).min(w - 2) {
-                    if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + 1 {
-                        map[((py + y) * total + px + x) as usize] = FLOOR;
-                    }
-                }
-            }
+        let at = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
+        self.pockets[k] = Pocket {
+            entrance: at(l.entrance),
+            boss: at(l.boss),
+            homes: l.homes.iter().map(|&p| at(p)).collect(),
+            corner: (px, py),
+            size: (w, h),
+            stages: l.stages,
+            path: l.path.iter().map(|&p| at(p)).collect(),
+            elites: l.elites,
+            gates: l.gates.iter().map(|&(x0, y0, x1, y1)| (px + x0, py + y0, px + x1, py + y1)).collect(),
         };
-        // Corridors seven wide: a whole realm walks this way.
-        for pair in rooms.windows(2) {
-            let ((ax, ay, _), (bx, by, _)) = (pair[0], pair[1]);
-            for x in ax.min(bx)..=ax.max(bx) {
-                dig(x, ay, 3);
-            }
-            for y in ay.min(by)..=ay.max(by) {
-                dig(bx, y, 3);
-            }
-        }
-        for &(cx, cy, r) in &rooms {
-            dig(cx, cy, r);
-        }
-        let at = |x: i32, y: i32| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
-        let floor = |t: &Terrain, x: i32, y: i32| t.tiles[((py + y) * total + px + x) as usize] == FLOOR;
-        // Minions fill each stage's chambers (none in the entrance hall, none in the throne
-        // room but the boss); a stage's boss waits in its last chamber.
-        let minions = if h >= 120 { 60 } else { 8 };
-        let (mut homes, mut stages) = (Vec::new(), Vec::new());
-        for s in 0..STAGES {
-            let lo = s * per * across as usize;
-            let hi = ((s + 1) * per * across as usize).min(rooms.len() - 1);
-            let chambers: Vec<usize> = (lo..hi).filter(|&k| k != 0 && !ends.contains(&k)).collect();
-            let start = homes.len();
-            for m in 0..minions {
-                let (cx, cy, r) = rooms[chambers[m % chambers.len()]];
-                let a = (m / chambers.len()) as i32;
-                let (ox, oy) = ((a * 7 % (2 * r - 1)) - r + 1, (a * 3 % (2 * r - 1)) - r + 1);
-                let (x, y) = if floor(self, cx + ox, cy + oy) { (cx + ox, cy + oy) } else { (cx, cy) };
-                homes.push(at(x, y));
-            }
-            stages.push((start, homes.len()));
-            if let Some(&e) = ends.get(s) {
-                homes.push(at(rooms[e].0, rooms[e].1));
+    }
+
+    /// Open or shut gate `g` of pocket `slot`.
+    pub fn set_gate(&mut self, slot: usize, g: usize, open: bool) {
+        let Some(&(x0, y0, x1, y1)) = self.pockets.get(slot).and_then(|p| p.gates.get(g)) else { return };
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                self.tiles[(y * self.side + x) as usize] = if open { FLOOR } else { WALL };
             }
         }
-        let path = rooms.windows(2).flat_map(|p| [at(p[0].0, p[0].1), at(p[1].0, p[0].1)]).chain([at(throne.0, throne.1)]).collect();
-        let (ex, ey, _) = rooms[0];
-        self.pockets[ABYSS] = Pocket { entrance: at(ex, ey), boss: at(throne.0, throne.1), homes, corner: (px, py), size: (w, h), stages, path };
     }
 
     /// The tile a player in `inside` (an instance slot, or the realm) can see at (x, y).
@@ -594,7 +595,7 @@ impl Terrain {
         match inside.and_then(|slot| self.pockets.get(slot)) {
             Some(p) if p.contains_tile(x, y) => self.tile(x, y),
             Some(_) => WALL,
-            None if x >= self.island => OCEAN,
+            None if x >= self.strip_x() => OCEAN,
             None => self.tile(x, y),
         }
     }
@@ -604,7 +605,7 @@ impl Terrain {
     pub fn bounds(&self, inside: Option<usize>) -> ((i32, i32, i32, i32), u8) {
         match inside.and_then(|slot| self.pockets.get(slot)) {
             Some(p) => ((p.corner.0, p.corner.1, p.corner.0 + p.size.0, p.corner.1 + p.size.1), WALL),
-            None => ((0, 0, self.island, self.island), OCEAN),
+            None => ((0, 0, self.strip_x(), self.strip_x()), OCEAN),
         }
     }
 
@@ -612,10 +613,10 @@ impl Terrain {
     /// Which instance slot a position is inside, if any.
     pub fn pocket_at(&self, p: V2) -> Option<usize> {
         let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
-        let first = COLUMNS * self.abyss_rows;
-        (x >= self.island && y >= 0)
-            .then(|| (y / POCKET_PITCH) * COLUMNS + ((x - self.island) / POCKET_PITCH).min(COLUMNS - 1))
-            .map(|g| if g < first { ABYSS } else { (g - first + 1) as usize })
+        let per = COLUMNS * self.abyss_rows;
+        (x >= self.strip_x() && y >= 0)
+            .then(|| (y / POCKET_PITCH) * COLUMNS + ((x - self.strip_x()) / POCKET_PITCH).min(COLUMNS - 1))
+            .map(|g| if g < per * REALMS as i32 { (g / per) as usize } else { (g - per * REALMS as i32) as usize + REALMS })
             .filter(|&i| i < self.pockets.len())
     }
 
@@ -642,18 +643,58 @@ impl Terrain {
         V2::new(l.x, l.y - PORTAL_NORTH)
     }
 
+    /// Where realm `k`'s portal stands in Pocket Dim: the first straight north, the others
+    /// either side of it.
+    pub fn realm_portal(&self, k: usize) -> V2 {
+        let p = self.portal();
+        match k {
+            0 => p,
+            1 => V2::new(p.x - tiles(5), p.y + tiles(1)),
+            _ => V2::new(p.x + tiles(5), p.y + tiles(1)),
+        }
+    }
+
+    /// The middle of the first realm.
     pub fn realm(&self) -> V2 {
-        V2::new(tiles(self.island / 2), tiles(self.island / 2))
+        self.realm_center(0)
+    }
+
+    /// The middle of realm `k`: its landing glade.
+    pub fn realm_center(&self, k: usize) -> V2 {
+        let (ox, oy) = realm_origin(self.island, k);
+        V2::new(tiles(ox + self.island / 2), tiles(oy + self.island / 2))
+    }
+
+    /// Where the dungeon strip starts: everything west of it is realms (and Pocket Dim).
+    pub fn strip_x(&self) -> i32 {
+        2 * self.island + REALM_GAP
+    }
+
+    /// Which realm's square a tile is in, if any.
+    pub fn realm_of_tile(&self, x: i32, y: i32) -> Option<usize> {
+        (0..REALMS).find(|&k| {
+            let (ox, oy) = realm_origin(self.island, k);
+            x >= ox && y >= oy && x < ox + self.island && y < oy + self.island
+        })
+    }
+
+    /// Which realm a spot is in, if any (Pocket Dim counts as none).
+    pub fn realm_of(&self, p: V2) -> Option<usize> {
+        if self.in_lobby(p) {
+            return None;
+        }
+        self.realm_of_tile(p.x >> FX_SHIFT, p.y >> FX_SHIFT)
     }
 
     /// Is this spot in the Wilderness, past the ditch, where players may fight each other?
     pub fn in_wilderness(&self, p: V2) -> bool {
-        self.pocket_at(p).is_none() && !self.in_lobby(p) && p.dist2(self.realm()) > sq(self.ditch + ONE)
+        self.realm_of(p).is_some_and(|k| p.dist2(self.realm_center(k)) > sq(self.ditch + ONE))
     }
 
-    /// The danger ring (1..=5) of a spot in the realm: 0 in the landing glade.
+    /// The danger ring (1..=10) of a spot in a realm: 0 in the landing glade, or outside.
     pub fn ring(&self, p: V2) -> u8 {
-        let d = ((p.dist2(self.realm()) as u64).isqrt()) as Fx;
+        let Some(k) = self.realm_of(p) else { return 0 };
+        let d = ((p.dist2(self.realm_center(k)) as u64).isqrt()) as Fx;
         if d < RING_INNER {
             0
         } else {
@@ -700,8 +741,18 @@ impl Terrain {
     /// The lair whose room `p` is inside, if any.
     /// The region (`zones::*`) a spot of the realm is in.
     pub fn zone(&self, p: V2) -> u8 {
-        let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
-        if x < 0 || y < 0 || x >= self.island || y >= self.island { crate::zones::WILDS } else { self.zones[(y * self.island + x) as usize] }
+        self.zone_tile(p.x >> FX_SHIFT, p.y >> FX_SHIFT)
+    }
+
+    /// The region of a tile: `zones::WILDS` outside every realm.
+    pub fn zone_tile(&self, x: i32, y: i32) -> u8 {
+        match self.realm_of_tile(x, y) {
+            Some(k) => {
+                let (ox, oy) = realm_origin(self.island, k);
+                self.zones[(k as i32 * self.island * self.island + (y - oy) * self.island + x - ox) as usize]
+            }
+            None => crate::zones::WILDS,
+        }
     }
 
     pub fn lair_at(&self, p: V2) -> Option<usize> {
@@ -746,7 +797,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
                 let r = mix(seed ^ 0x9015_0000 ^ (d as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
                 let ring = lo + (r % (hi - lo + 1) as u64) as i32;
                 if let Some((x0, y0)) = spot(map, &taken, r, ring, w, h) {
-                    sites.push(PoiSite { def: d as u8, corner: (x0, y0), ring: ring as u8 });
+                    sites.push(PoiSite { def: d as u8, corner: (x0, y0), ring: ring as u8, realm: 0 });
                     taken.push((x0, y0, w, h));
                     break;
                 }
@@ -764,7 +815,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
             for attempt in 0..48u32 {
                 let r = mix(seed ^ 0x1A12_0000 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
                 if let Some(corner) = spot(map, &taken, r, ring, LAIR_SIDE, LAIR_SIDE) {
-                    lairs.push(Lair { corner, ring: ring as u8 });
+                    lairs.push(Lair { corner, ring: ring as u8, realm: 0 });
                     taken.push((corner.0, corner.1, LAIR_SIDE, LAIR_SIDE));
                     break;
                 }
@@ -950,23 +1001,51 @@ mod tests {
         panic!("stuck at {:?} on the way from {:?} to {:?}", (at.x >> FX_SHIFT, at.y >> FX_SHIFT), p.entrance, p.boss);
     }
 
-    /// On a full-sized map the Abyss is one great pocket: rows of chambers in three stages,
-    /// each of the first two ending in its boss, and a long way through from the bottom to
-    /// the throne.
+    /// On a full-sized map each realm's Abyss is one great pocket in three stages: arenas
+    /// for the stage bosses, whose gates open the way on, elites standing guard, and a way
+    /// through from the entrance hall to the throne.
     #[test]
     fn the_abyss_is_one_long_dungeon() {
-        let mut a = Terrain::generate(42, 1300, &crate::content::Content::shipped().pois);
-        a.carve(ABYSS, 5);
+        let mut a = Terrain::generate(42, 960, &crate::content::Content::shipped().pois);
+        for k in 0..REALMS {
+            a.carve(ABYSS + k, 5 + k as u64);
+            let p = &a.pockets[ABYSS + k];
+            assert!(p.size.0 >= 160 && p.size.1 >= 160, "{:?}", p.size);
+            assert_eq!((p.stages.len(), p.gates.len(), p.elites.len()), (3, 2, 12));
+            assert!(p.homes.len() >= 3 * 50 + 2 && p.homes.iter().all(|&h| !blocked(a.at(h)) && a.pocket_at(h) == Some(ABYSS + k)));
+            assert!(a.pocket_at(p.entrance) == Some(ABYSS + k) && a.pocket_at(p.boss) == Some(ABYSS + k));
+        }
+        // Shut, the gates bar the way; open, it goes through to the throne.
         let p = &a.pockets[ABYSS];
-        assert!(p.size.0 >= 160 && p.size.1 >= 200, "{:?}", p.size);
-        assert_eq!(p.stages.len(), 3);
-        assert!(p.homes.len() >= 3 * 50 + 2 && p.homes.iter().all(|&h| a.at(h) == FLOOR && a.pocket_at(h) == Some(ABYSS)));
-        assert!(p.path.len() > 30, "a long way through");
-        walks_through(&a, p);
-        // The next slot sits clear of it.
-        let q = &a.pockets[1];
-        assert!(q.corner.1 >= p.corner.1 + p.size.1 + ISOLATION, "{:?} {:?}", q.corner, (p.corner, p.size));
-        assert_eq!(a.pocket_at(q.entrance), Some(1));
+        let (x0, y0, ..) = p.gates[0];
+        assert_eq!(a.tile(x0, y0), WALL);
+        for g in 0..2 {
+            a.set_gate(ABYSS, g, true);
+        }
+        walks_through(&a, &a.pockets[ABYSS]);
+        // The first ordinary slot sits clear of the last Abyss.
+        let (q, last) = (&a.pockets[REALMS], &a.pockets[REALMS - 1]);
+        assert!(q.corner.1 >= last.corner.1 + last.size.1 + ISOLATION, "{:?} {:?}", q.corner, (last.corner, last.size));
+        assert_eq!(a.pocket_at(q.entrance), Some(REALMS));
+    }
+
+    /// Three realms, each an island of its own with sea between, rings and regions measured
+    /// from its own middle; Pocket Dim off the first one's corner.
+    #[test]
+    fn three_realms_side_by_side() {
+        let a = Terrain::generate(3, 300, &crate::content::Content::shipped().pois);
+        for k in 0..REALMS {
+            let c = a.realm_center(k);
+            assert_eq!(a.realm_of(c), Some(k));
+            assert_eq!(a.ring(c), 0);
+            assert!(matches!(a.at(c), GLADE | ROAD));
+            assert!(a.ring(V2::new(c.x + tiles(100), c.y)) > 0);
+        }
+        assert_eq!(a.realm_of(a.lobby()), None);
+        assert!(a.lairs.iter().any(|l| l.realm == 2) && a.pois.iter().any(|p| p.realm == 1));
+        // Between two realms is open sea.
+        let gap = a.island + REALM_GAP / 2;
+        assert!((0..a.island).all(|y| a.tile(gap, y) == OCEAN));
     }
 
     #[test]
@@ -1005,7 +1084,7 @@ mod tests {
         assert!(!a.pockets.is_empty());
         for (i, p) in a.pockets[..a.hideout_slot()].iter().enumerate() {
             assert_eq!((a.at(p.entrance), a.at(p.boss)), (FLOOR, FLOOR));
-            assert!((i == ABYSS || p.homes.len() == MINIONS) && p.homes.iter().all(|&h| a.at(h) == FLOOR));
+            assert!((i < REALMS || p.homes.len() == MINIONS) && p.homes.iter().all(|&h| !blocked(a.at(h))));
             assert_eq!(a.pocket_at(p.entrance), Some(i));
             assert_eq!(a.pocket_at(p.boss), Some(i));
             assert_eq!(a.pocket_at(V2::new(tiles(p.corner.0), tiles(p.corner.1))), Some(i));

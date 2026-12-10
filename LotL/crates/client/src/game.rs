@@ -187,8 +187,8 @@ pub struct Portal {
 
 /// What stepping through here would do.
 pub enum Here {
-    /// The lobby's portal, into the realm.
-    Realm,
+    /// A realm's portal in Pocket Dim.
+    Realm(usize),
     /// A dungeon's portal: which dungeon, seconds left, players inside.
     Dungeon { kind: u8, secs: u8, players: u8 },
     /// The way out of the dungeon you are in.
@@ -216,6 +216,8 @@ pub struct Game {
     pub class: u8,
     pub map: Terrain,
     pub realm_name: String,
+    /// Every realm's name, by index (the first is `realm_name`).
+    pub realm_names: Vec<String>,
     pub camps: Vec<(f32, f32, u8)>,
     pub seats: u16,
     pub me: SelfState,
@@ -310,6 +312,7 @@ impl Game {
             id: u(2),
             class: welcome[9],
             realm_name: terrain::realm_name(seed),
+            realm_names: (0..terrain::REALMS).map(|k| terrain::realm_name(terrain::realm_seed(seed, k))).collect(),
             map,
             camps,
             seats: u(7),
@@ -338,7 +341,7 @@ impl Game {
             bags: Vec::new(),
             trade: None,
             portals: Vec::new(),
-            realm: [0, 0, 0, 0],
+            realm: [0; lw_protocol::REALM_BYTES],
             routes: HashMap::new(),
             carved: None,
             dungeon: None,
@@ -434,6 +437,19 @@ impl Game {
     }
 
     /// The instance this character is inside, if any.
+    /// Realm `k`'s state from the server: flags (1 up, 2 shut), population, elites slain,
+    /// elites that collapse it, seconds to collapse, Abyss gates open.
+    pub fn realm_state(&self, k: usize) -> [u8; lw_protocol::REALM_STATE] {
+        let mut out = [0; lw_protocol::REALM_STATE];
+        out.copy_from_slice(&self.realm[k * lw_protocol::REALM_STATE..(k + 1) * lw_protocol::REALM_STATE]);
+        out
+    }
+
+    /// The name of the realm you are in (or the first, elsewhere).
+    pub fn realm_here(&self) -> &str {
+        &self.realm_names[self.map.realm_of(self.pos).unwrap_or(0)]
+    }
+
     pub fn inside(&self) -> Option<usize> {
         self.map.pocket_at(self.pos)
     }
@@ -446,7 +462,7 @@ impl Game {
     /// What stepping through here would do, if there is anything to step through.
     pub fn portal_here(&self) -> Option<Here> {
         if self.in_lobby() {
-            return (self.pos.dist2(self.map.portal()) <= sq(dungeon::PORTAL_REACH)).then_some(Here::Realm);
+            return (0..terrain::REALMS).filter(|&k| self.realm_state(k)[0] & 1 != 0 || k == 0).find(|&k| self.pos.dist2(self.map.realm_portal(k)) <= sq(dungeon::PORTAL_REACH)).map(Here::Realm);
         }
         if let Some(slot) = self.inside() {
             return (self.pos.dist2(self.map.pockets[slot].entrance) <= sq(dungeon::PORTAL_REACH)).then_some(Here::Exit);
@@ -496,6 +512,13 @@ impl Game {
                 let at = 2 + b[1] as usize * PORTAL_BYTES;
                 if let Some(r) = b.get(at..at + lw_protocol::REALM_BYTES) {
                     self.realm.copy_from_slice(r);
+                    // The Abyss gates its bosses' deaths have opened (or a new Abyss's shut).
+                    for k in 0..terrain::REALMS {
+                        let open = self.realm_state(k)[5];
+                        for gate in 0..2 {
+                            self.map.set_gate(k, gate, open >> gate & 1 != 0);
+                        }
+                    }
                 }
             }
             Some(&lw_protocol::chat::S_CHAT) => {

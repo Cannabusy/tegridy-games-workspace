@@ -17,7 +17,7 @@ use crate::monster::{deg_x10, Aim, Attack, Move};
 use crate::rng::{below, mix, roll, StateHash};
 use crate::shot::shot_pos;
 use std::sync::Arc;
-use crate::terrain::{self, move_step, Terrain};
+use crate::terrain::{self, move_step, Terrain, REALMS};
 use crate::nav::Nav;
 
 /// Pets: eggs, the incubator, and the companions that follow and help their owners.
@@ -235,6 +235,8 @@ impl Character {
 pub struct Camp {
     pub pos: V2,
     pub tier: u8,
+    /// Which realm it is in.
+    pub realm: u8,
     /// A boss lives here.
     pub boss: bool,
 }
@@ -435,11 +437,17 @@ pub struct World {
     /// For screenshots and tests: where the realm portal drops everyone (in tiles), instead
     /// of the landing glade. The server sets it from `LOTL_LANDING=x,y`.
     pub landing_at: Option<(i32, i32)>,
-    /// The realm-close event: elites slain since the realm last opened, the tick it closes
-    /// (0 while it is not closing) and the tick it opens again (0 while it is open).
-    pub elites: u32,
-    pub closing_at: u32,
-    pub closed_until: u32,
+    /// Each realm's collapse: elites slain since it last opened, the tick it collapses (0
+    /// while it is not collapsing) and the tick it opens again (0 while it is open).
+    pub elites: [u32; REALMS],
+    pub closing_at: [u32; REALMS],
+    pub closed_until: [u32; REALMS],
+    /// Which realms are up. The first always is; another opens when those before it fill
+    /// (`REALM_CAP`), and closes again after standing empty for `REALM_IDLE_SECS`.
+    pub realm_up: [bool; REALMS],
+    pub realm_empty_since: [u32; REALMS],
+    /// The Abyss gates standing open, a bit for each, by realm.
+    pub gates_open: [u8; REALMS],
     /// The content pack this world runs: its shots, enemies and dungeons. Swapping it for
     /// another between ticks is allowed (the editor does), as long as every monster's kind
     /// still exists in the new one.
@@ -449,8 +457,6 @@ pub struct World {
     pub terrain: Terrain,
     /// The lobby's centre: the one safe place, where characters appear and return to.
     pub town: V2,
-    /// The middle of the realm, where the portal lands you.
-    pub realm: V2,
     pub bags: Vec<Bag>,
     pub portals: Vec<Portal>,
     pub instances: Vec<Instance>,
@@ -528,8 +534,8 @@ fn harsh(tile: u8) -> bool {
 /// A random spot in danger ring `tier` for a monster to appear: open ground, not hard against
 /// a wall, not in a boss lair, and out of sight of everyone in `hide`. A few tries from roll
 /// `r`; None when they all fail (the caller tries again later).
-fn find_spot(map: &Terrain, tier: u8, r: u64, hide: &[V2]) -> Option<V2> {
-    let (island, realm) = (map.island, map.realm());
+fn find_spot(map: &Terrain, realm_k: usize, tier: u8, r: u64, hide: &[V2]) -> Option<V2> {
+    let (island, realm) = (map.island, map.realm_center(realm_k));
     let band = terrain::ring_band(island);
     for attempt in 0..12u64 {
         let rr = mix(r ^ attempt.wrapping_mul(0x9E37_79B9));
@@ -552,7 +558,7 @@ impl World {
     pub fn new(cfg: WorldConfig, content: Arc<Content>) -> World {
         let terrain = Terrain::generate(cfg.seed, cfg.side_tiles, &content.pois);
         let side = tiles(terrain.side);
-        let (town, realm) = (terrain.lobby(), terrain.realm());
+        let town = terrain.lobby();
         // The danger rings are the terrain's: the fifth, the deadliest, lies past the Wilderness Ditch.
         let inner = terrain::RING_INNER;
         let band = terrain::ring_band(cfg.side_tiles);
@@ -561,13 +567,17 @@ impl World {
         // tied to them; the monsters roam whole rings (below).
         let mut camps = Vec::new();
         let mut monsters = Vec::new();
-        for k in 0..cfg.camps {
-            let r = roll(cfg.seed, k, P_CAMP);
-            let tier = 1 + below(r, MAX_TIER as u32) as u8;
-            let dist = inner + band * (tier as i32 - 1) + below(roll(cfg.seed, k, P_CAMP + 1), band as u32) as Fx;
-            // On open ground, never in a lair or against a wall: residents walk to these.
-            let pos = find_spot(&terrain, tier, roll(cfg.seed, k, P_CAMP + 2), &[]).unwrap_or_else(|| realm.step((r & 0xFFFF) as Angle, dist as i64));
-            camps.push(Camp { pos, tier, boss: false });
+        for rk in 0..REALMS {
+            let realm = terrain.realm_center(rk);
+            for k in 0..cfg.camps {
+                let k = k + rk as u32 * 1_000_003;
+                let r = roll(cfg.seed, k, P_CAMP);
+                let tier = 1 + below(r, MAX_TIER as u32) as u8;
+                let dist = inner + band * (tier as i32 - 1) + below(roll(cfg.seed, k, P_CAMP + 1), band as u32) as Fx;
+                // On open ground, never in a lair or against a wall: residents walk to these.
+                let pos = find_spot(&terrain, rk, tier, roll(cfg.seed, k, P_CAMP + 2), &[]).unwrap_or_else(|| realm.step((r & 0xFFFF) as Angle, dist as i64));
+                camps.push(Camp { pos, tier, boss: false, realm: rk as u8 });
+            }
         }
         // Boss lairs: the boss in the middle of its arena, two guards with it. The further out
         // the lair, the later in the list of lair bosses its boss comes from.
@@ -585,7 +595,7 @@ impl World {
                 let home = V2::new(pos.x + if g == 0 { -tiles(3) } else { tiles(3) }, pos.y + tiles(2));
                 monsters.push(Monster::new(k, 255, content.kind_in(tier, zone, false, mix(r ^ g)), tier, home, &content));
             }
-            camps.push(Camp { pos, tier, boss: true });
+            camps.push(Camp { pos, tier, boss: true, realm: lair.realm });
         }
         // Points of interest hold camps of their own, as dangerous as the ring they stand in,
         // of the enemies the prefab names (or the ring's own).
@@ -604,20 +614,24 @@ impl World {
                     let kind = if def.kinds.is_empty() { content.kind_in(tier, terrain.zone(home), false, mix(rr ^ 7)) } else { def.kinds[below(mix(rr), def.kinds.len() as u32) as usize] };
                     monsters.push(Monster::new(k, 255, kind, tier, home, &content));
                 }
-                camps.push(Camp { pos, tier, boss: false });
+                camps.push(Camp { pos, tier, boss: false, realm: site.realm });
             }
         }
         // Roamers: every danger ring holds monsters in proportion to its land, scattered over
         // the whole ring. Each comes back somewhere new in its ring when killed.
         let island = cfg.side_tiles;
-        for tier in 1..=MAX_TIER {
+        for (rk, tier) in (0..REALMS).flat_map(|rk| (1..=MAX_TIER).map(move |t| (rk, t))) {
+            let realm = terrain.realm_center(rk);
             let (r0, r1) = ((terrain::ring_start(island, tier as i32) >> FX_SHIFT) as i64, ((terrain::ring_start(island, tier as i32) + band) >> FX_SHIFT) as i64);
             let area = 355 * (r1 * r1 - r0 * r0) / 113;
-            let count = (area * ROAMERS_PER_MTILE as i64 / 1_000_000) as u32;
+            // The first rings, where everyone starts, are kept busier than their land alone
+            // would make them.
+            let busy = [0, 300, 250, 200, 150, 120, 100, 100, 100, 100, 100][tier as usize];
+            let count = (area * ROAMERS_PER_MTILE as i64 * busy / 100 / 1_000_000) as u32;
             for j in 0..count {
-                let r = roll(cfg.seed ^ 0x40A3 ^ (tier as u64) << 40, j, P_CAMP + 5);
+                let r = roll(cfg.seed ^ 0x40A3 ^ (tier as u64) << 40 ^ (rk as u64) << 48, j, P_CAMP + 5);
                 let mut m = Monster::new(ROAMER, 255, content.kind_for(tier, false), tier, realm, &content);
-                match find_spot(&terrain, tier, r, &[]) {
+                match find_spot(&terrain, rk, tier, r, &[]) {
                     Some(at) => {
                         (m.home, m.pos) = (at, at);
                         m.kind = content.kind_in(tier, terrain.zone(at), harsh(terrain.at(at)), mix(r ^ 0x4B));
@@ -643,9 +657,10 @@ impl World {
         }
         // Standing portals: a few sites per dungeon that has them, placed by the seed.
         let mut sites = Vec::new();
-        for (d, def) in content.dungeons.iter().enumerate().filter(|(_, def)| def.in_world) {
+        for (rk, (d, def)) in (0..REALMS).flat_map(|rk| content.dungeons.iter().enumerate().filter(|(_, def)| def.in_world).map(move |x| (rk, x))) {
+            let realm = terrain.realm_center(rk);
             for k in 0..(cfg.camps / 40).max(2) {
-                let r = roll(cfg.seed ^ 0x517E, d as u32 * 64 + k, P_CAMP);
+                let r = roll(cfg.seed ^ 0x517E ^ (rk as u64) << 40, d as u32 * 64 + k, P_CAMP);
                 let dist = inner + band * (def.tier as i32 - 1).min(MAX_TIER as i32 - 1) + below(r >> 16, band as u32) as Fx;
                 sites.push(Site { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), dungeon: d as u8, next: secs(5 + 9 * k) });
             }
@@ -653,16 +668,18 @@ impl World {
 
         World {
             landing_at: None,
-            elites: 0,
-            closing_at: 0,
-            closed_until: 0,
+            elites: [0; REALMS],
+            closing_at: [0; REALMS],
+            closed_until: [0; REALMS],
+            realm_up: [true, false, false],
+            realm_empty_since: [0; REALMS],
+            gates_open: [0; REALMS],
             cfg,
             content,
             tick: 0,
             side,
             terrain,
             town,
-            realm,
             bags: Vec::new(),
             portals: Vec::new(),
             instances,
@@ -914,12 +931,12 @@ impl World {
     }
 
     /// Where the portal sets a character down: somewhere in the glade, different each time.
-    fn landing(&self, id: u32) -> V2 {
+    fn landing(&self, id: u32, k: usize) -> V2 {
         if let Some((x, y)) = self.landing_at {
             return V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);
         }
         let r = roll(self.cfg.seed ^ ((id as u64) << 20), self.tick, P_LAND);
-        self.realm.step((r & 0xFFFF) as Angle, (tiles(3) + below(r >> 16, (terrain::GLADE_RADIUS - tiles(8)) as u32) as Fx) as i64)
+        self.terrain.realm_center(k).step((r & 0xFFFF) as Angle, (tiles(3) + below(r >> 16, (terrain::GLADE_RADIUS - tiles(8)) as u32) as Fx) as i64)
     }
 
     // ---- The tick --------------------------------------------------------------------------
@@ -1131,7 +1148,7 @@ impl World {
                     if m.camp == ROAMER {
                         // Back somewhere else in its ring, out of everyone's sight.
                         let r = roll(self.cfg.seed ^ (i as u64) << 24, tick, P_SPAWN + 7);
-                        match find_spot(&self.terrain, m.tier, r, &self.hide) {
+                        match find_spot(&self.terrain, self.terrain.realm_of(m.home).unwrap_or(0), m.tier, r, &self.hide) {
                             Some(at) => {
                                 m.home = at;
                                 m.kind = content.kind_in(m.tier, self.terrain.zone(at), harsh(self.terrain.at(at)), mix(r ^ 0x4B));
@@ -1170,8 +1187,10 @@ impl World {
             }
             // A boss guarding a room (a lair, or a dungeon's boss chamber) only fights whoever
             // comes into the room, and never leaves it: it cannot be pulled through walls.
+            // (A dungeon boss's room is its arena: bigger than a lair's.)
             let room = (def.boss && m.camp != NONE).then_some(m.home);
-            let in_room = |p: V2, slack: Fx| room.map_or(true, |c| terrain::in_room(c, terrain::LAIR_HALF + slack, p));
+            let half = if m.pocket == 255 { terrain::LAIR_HALF } else { DUNGEON_ROOM_HALF };
+            let in_room = |p: V2, slack: Fx| room.map_or(true, |c| terrain::in_room(c, half + slack, p));
             if m.target != NONE {
                 let t = &self.chars[m.target as usize];
                 if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + def.aggro()) || !in_room(t.pos, ONE) {
@@ -1637,7 +1656,8 @@ impl World {
         // Hit from afar it turns on whoever hit it, unless it is a boss guarding a room and
         // the shooter is outside it (see the boss room rule in `step`).
         let guards_room = def.boss && m.camp != NONE;
-        if m.target == NONE && (!guards_room || terrain::in_room(m.home, terrain::LAIR_HALF, self.chars[owner as usize].pos)) {
+        let half = if m.pocket == 255 { terrain::LAIR_HALF } else { DUNGEON_ROOM_HALF };
+        if m.target == NONE && (!guards_room || terrain::in_room(m.home, half, self.chars[owner as usize].pos)) {
             m.target = owner;
         }
         if m.hp > 0 {
@@ -1656,7 +1676,7 @@ impl World {
         let final_boss = stage.is_some() && last;
         // Out in the realm, a boss with a home (a lair's) is one of the realm's elites.
         if def.boss && pocket == 255 && camp != NONE {
-            self.elite_slain();
+            self.elite_slain(at, tier);
         }
         self.pets_on_kill(owner, idx, tier, def.boss);
 
@@ -1768,6 +1788,14 @@ impl World {
                 let inst = &mut self.instances[pocket as usize];
                 inst.close_at = inst.close_at.min(tick + secs(dungeon::CLEARED_SECS));
             }
+            // A stage boss of the Abyss opens the gate out of its arena, for everyone.
+            if let Some(inst) = inst.filter(|_| (pocket as usize) < REALMS && def.boss) {
+                let j = (idx - inst.first) as usize;
+                if let Some(gate) = self.terrain.pockets[pocket as usize].stages.iter().position(|&(_, end)| end == j) {
+                    self.terrain.set_gate(pocket as usize, gate, true);
+                    self.gates_open[pocket as usize] |= 1 << gate;
+                }
+            }
             if let Some(d) = stage {
                 self.legendary_stage_cleared(pocket as usize, d, owner, at, g);
             }
@@ -1787,7 +1815,7 @@ impl World {
         if self.content.dungeon(kind).legendary {
             return false;
         }
-        match self.open_pocket(kind, reserve) {
+        match self.open_pocket(kind, reserve, None) {
             Some(i) if i != terrain::ABYSS => {
                 self.portals.push(Portal { pos: at, dungeon: kind, pocket: i as u8, expires: self.tick + secs(life_secs) });
                 true
@@ -1812,12 +1840,12 @@ impl World {
     /// when no more than `reserve` pockets are free.
     /// The legendary dungeon always goes to the Abyss's great pocket, everything else to the
     /// ordinary ones.
-    fn open_pocket(&mut self, kind: u8, reserve: usize) -> Option<usize> {
+    fn open_pocket(&mut self, kind: u8, reserve: usize, abyss: Option<usize>) -> Option<usize> {
         let legendary = self.content.dungeon(kind).legendary;
         let i = if legendary {
-            Some(terrain::ABYSS).filter(|&a| !self.instances[a].open)?
+            abyss.filter(|&a| a < REALMS && !self.instances[a].open)?
         } else {
-            let free = |(k, i): &(usize, &Instance)| *k != terrain::ABYSS && !i.open;
+            let free = |(k, i): &(usize, &Instance)| *k >= REALMS && !i.open;
             if self.instances.iter().enumerate().filter(free).count() <= reserve {
                 return None;
             }
@@ -1839,7 +1867,16 @@ impl World {
             let s = pocket.stages.iter().position(|&(a, b)| j >= a && j <= b).unwrap_or(0);
             let (from, to) = pocket.stages.get(s).copied().unwrap_or((0, 0));
             let d = content.dungeon(chain[s.min(chain.len() - 1)]);
-            m.kind = if j == boss_at { content.dungeon(*chain.last().unwrap()).boss } else if j == to { d.boss } else { d.minion_at(j - from) };
+            let elite = pocket.elites.iter().position(|&e| e == j).filter(|_| !d.elites.is_empty());
+            m.kind = if j == boss_at {
+                content.dungeon(*chain.last().unwrap()).boss
+            } else if j == to {
+                d.boss
+            } else if let Some(n) = elite {
+                d.elites[n % d.elites.len()]
+            } else {
+                d.minion_at(j - from)
+            };
             m.home = if j == boss_at { pocket.boss } else { pocket.homes[j] };
             (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until, m.way_on) = (d.tier, m.home, NONE, 0, 0, 0, 0, false);
             m.hp = m.max_hp(&content);
@@ -1863,7 +1900,9 @@ impl World {
                 }
             }
         }
-        self.closed_until = self.closed_until.min(tick + secs(dungeon::CLEARED_SECS));
+        if slot < REALMS {
+            self.closed_until[slot] = self.closed_until[slot].min(tick + secs(dungeon::CLEARED_SECS));
+        }
     }
 
     /// The first stage of the legendary dungeon: legendary, and no stage leads to it.
@@ -1872,65 +1911,95 @@ impl World {
         (0..ds.len()).find(|&d| ds[d].legendary && !ds.iter().any(|o| o.next == Some(d as u8))).map(|d| d as u8)
     }
 
-    /// An elite of the realm has fallen: a step toward the realm closing. Nothing is
-    /// announced: everyone sees the count on screen (`realm_status`).
-    fn elite_slain(&mut self) {
-        if self.closing_at != 0 || self.closed_until != 0 || self.legendary_entry().is_none() {
+    /// An elite of a realm has fallen at `at`: one from `ELITE_RING` out is a step toward that
+    /// realm's collapse. Nothing is announced: everyone sees the count (`realm_status`).
+    fn elite_slain(&mut self, at: V2, ring: u8) {
+        let Some(k) = self.terrain.realm_of(at) else { return };
+        if ring < ELITE_RING || self.closing_at[k] != 0 || self.closed_until[k] != 0 || self.legendary_entry().is_none() {
             return;
         }
-        self.elites += 1;
-        if self.elites >= ELITES_TO_CLOSE {
-            self.closing_at = self.tick + secs(CLOSE_WARNING_SECS);
+        self.elites[k] += 1;
+        if self.elites[k] >= ELITES_TO_CLOSE {
+            self.closing_at[k] = self.tick + secs(CLOSE_WARNING_SECS);
         }
     }
 
-    /// The realm's state as everyone is shown it: elites slain, how many close it, seconds
-    /// until it collapses (0 when it is not collapsing), and whether it is shut.
-    pub fn realm_status(&self) -> [u8; 4] {
-        let closing = if self.closing_at == 0 { 0 } else { (self.closing_at.saturating_sub(self.tick) / TICK_HZ + 1).min(255) as u8 };
-        [self.elites.min(255) as u8, ELITES_TO_CLOSE.min(255) as u8, closing, (self.closed_until != 0) as u8]
+    /// Characters in realm `k` (online, alive or not).
+    pub fn realm_population(&self, k: usize) -> usize {
+        self.chars.iter().filter(|c| c.online && self.terrain.realm_of(c.pos) == Some(k)).count()
     }
 
-    /// Once a second: close the realm when its time has come, and open it again after.
+    /// Can realm `k`'s portal be taken: up, and neither collapsing nor shut.
+    pub fn realm_open(&self, k: usize) -> bool {
+        k < REALMS && self.realm_up[k] && self.closing_at[k] == 0 && self.closed_until[k] == 0
+    }
+
+    /// The realm a resident should head for: the first open one with room, else the emptiest
+    /// open one. None while every realm is shut.
+    pub fn realm_for_resident(&self) -> Option<usize> {
+        let open: Vec<usize> = (0..REALMS).filter(|&k| self.realm_open(k)).collect();
+        open.iter().copied().find(|&k| self.realm_population(k) < REALM_CAP).or_else(|| open.iter().copied().min_by_key(|&k| self.realm_population(k)))
+    }
+
+    /// Every realm's state as everyone is shown it, `REALM_STATE` bytes each: flags (1 up,
+    /// 2 shut), its population, elites slain, elites that collapse it, seconds until it
+    /// collapses (0 when it is not), and the Abyss gates standing open.
+    pub fn realm_status(&self) -> [u8; REALMS * REALM_STATE] {
+        let mut out = [0; REALMS * REALM_STATE];
+        for k in 0..REALMS {
+            let closing = if self.closing_at[k] == 0 { 0 } else { (self.closing_at[k].saturating_sub(self.tick) / TICK_HZ + 1).min(255) as u8 };
+            let flags = self.realm_up[k] as u8 | ((self.closed_until[k] != 0) as u8) << 1;
+            out[k * REALM_STATE..(k + 1) * REALM_STATE].copy_from_slice(&[flags, self.realm_population(k).min(255) as u8, self.elites[k].min(255) as u8, ELITES_TO_CLOSE.min(255) as u8, closing, self.gates_open[k]]);
+        }
+        out
+    }
+
+    /// Once a second: realms open as the ones before them fill and close when left empty;
+    /// each collapses when its time has come, and opens again after.
     fn tend_realm(&mut self) {
         let tick = self.tick;
-        if self.closing_at != 0 && tick >= self.closing_at {
-            self.close_realm();
-        }
-        if self.closed_until != 0 {
-            let abyss_open = self.instances[terrain::ABYSS].open;
-            if tick >= self.closed_until || !abyss_open {
-                (self.closed_until, self.elites) = (0, 0);
+        for k in 0..REALMS {
+            let pop = self.realm_population(k);
+            if k > 0 && !self.realm_up[k] && (0..k).all(|j| self.realm_up[j] && (!self.realm_open(j) || self.realm_population(j) >= REALM_CAP)) {
+                (self.realm_up[k], self.realm_empty_since[k]) = (true, tick);
+            }
+            if pop > 0 || self.closed_until[k] != 0 {
+                self.realm_empty_since[k] = tick;
+            } else if k > 0 && self.realm_up[k] && tick >= self.realm_empty_since[k] + secs(REALM_IDLE_SECS) && (k + 1..REALMS).all(|j| !self.realm_up[j]) {
+                self.realm_up[k] = false;
+                self.elites[k] = 0;
+            }
+            if self.closing_at[k] != 0 && tick >= self.closing_at[k] {
+                self.close_realm(k);
+            }
+            if self.closed_until[k] != 0 && (tick >= self.closed_until[k] || !self.instances[terrain::ABYSS + k].open) {
+                (self.closed_until[k], self.elites[k]) = (0, 0);
             }
         }
     }
 
-    /// Shut the realm: everyone in it, players and residents alike, is dragged into the Abyss,
-    /// and the realm's portal takes nobody until it is over. Leaving the Abyss (or its
+    /// Collapse realm `k`: everyone in it, players and residents alike, is dragged into its
+    /// Abyss, and its portal takes nobody until it is over. Leaving the Abyss (or its
     /// closing) puts you in Pocket Dim.
-    pub fn close_realm(&mut self) {
+    pub fn close_realm(&mut self, k: usize) {
         let tick = self.tick;
-        self.closing_at = 0;
-        self.closed_until = tick + secs(REALM_SHUT_SECS);
+        self.closing_at[k] = 0;
+        self.closed_until[k] = tick + secs(REALM_SHUT_SECS);
         let Some(d) = self.legendary_entry() else { return };
-        let inside: Vec<u32> = self
-            .chars
-            .iter()
-            .filter(|c| c.online && c.dead_until == 0 && !self.in_town(c.pos) && self.terrain.pocket_at(c.pos).is_none())
-            .map(|c| c.id)
-            .collect();
-        let Some(slot) = self.open_pocket(d, 0) else {
+        let inside: Vec<u32> = self.chars.iter().filter(|c| c.online && c.dead_until == 0 && self.terrain.realm_of(c.pos) == Some(k)).map(|c| c.id).collect();
+        let Some(slot) = self.open_pocket(d, 0, Some(terrain::ABYSS + k)) else {
             for id in inside {
                 self.chars[id as usize].pos = self.spawn_point(id);
             }
             return;
         };
+        self.gates_open[k] = 0;
         let entrance = self.terrain.pockets[slot].entrance;
         // The way back out, at the entrance (and how clients learn the map).
         self.portals.push(Portal { pos: entrance, dungeon: d, pocket: slot as u8, expires: tick + secs(REALM_SHUT_SECS) });
-        for (k, &id) in inside.iter().enumerate() {
+        for (n, &id) in inside.iter().enumerate() {
             // Spread over the entrance hall, clear of the way out.
-            let r = mix(self.cfg.seed ^ 0xAB55 ^ ((k as u64) << 8));
+            let r = mix(self.cfg.seed ^ 0xAB55 ^ ((n as u64) << 8));
             let spot = entrance.step((r & 0xFFFF) as Angle, (tiles(2) + below(r >> 16, tiles(3) as u32) as Fx) as i64);
             let at = if terrain::blocked(self.terrain.at(spot)) { entrance } else { spot };
             let home = self.spawn_point(id);
@@ -2188,10 +2257,14 @@ impl World {
                 return;
             }
             Command::EnterRealm if in_town && !self.terrain.in_hideout(self.chars[id as usize].pos) => {
-                // While the realm is collapsing or shut, its portal takes nobody: players and
-                // residents alike wait in Pocket Dim until it opens again.
-                if self.closing_at == 0 && self.closed_until == 0 {
-                    self.chars[id as usize].pos = self.landing(id);
+                // The realm whose portal you stand at. While it is collapsing or shut, its portal
+                // takes nobody: players and residents alike wait in Pocket Dim. A full realm
+                // still takes players (they come first); residents go where there is room.
+                let pos = self.chars[id as usize].pos;
+                let Some(k) = (0..REALMS).filter(|&k| self.realm_up[k]).min_by_key(|&k| self.terrain.realm_portal(k).dist2(pos)) else { return };
+                let resident = self.chars[id as usize].kind == Kind::Resident;
+                if self.realm_open(k) && (!resident || self.realm_population(k) < REALM_CAP || self.realm_for_resident() == Some(k)) {
+                    self.chars[id as usize].pos = self.landing(id, k);
                 }
                 return;
             }
@@ -2697,9 +2770,15 @@ impl Senses<'_> {
         self.0.in_town(p)
     }
 
-    /// Whether the realm's portal takes anyone: not while the realm collapses or is shut.
-    pub fn realm_open(&self) -> bool {
-        self.0.closing_at == 0 && self.0.closed_until == 0
+    /// The portal in Pocket Dim a resident should take, if any realm is open: see
+    /// `World::realm_for_resident`.
+    pub fn realm_portal(&self) -> Option<V2> {
+        self.0.realm_for_resident().map(|k| self.0.terrain.realm_portal(k))
+    }
+
+    /// Which realm a spot is in.
+    pub fn realm_of(&self, p: V2) -> Option<usize> {
+        self.0.terrain.realm_of(p)
     }
 
     /// Where the lobby's portal to the realm stands.

@@ -18,7 +18,7 @@ fn main() {
     println!("{} points of interest", t.pois.len());
     // One open spot deep inside each region, for `LOTL_LANDING=x,y` screenshots.
     for theme in 0..lw_shared::zones::THEMES as u8 {
-        let deep = |x: i32, y: i32| (-6..=6).all(|d: i32| t.zones[((y + d) * t.island + x) as usize] == theme && t.zones[(y * t.island + x + d) as usize] == theme);
+        let deep = |x: i32, y: i32| (-6..=6).all(|d: i32| t.zone_tile(x, y + d) == theme && t.zone_tile(x + d, y) == theme);
         let spot = (0..t.island * t.island).map(|i| (i * 7919) % (t.island * t.island)).map(|i| (i % t.island, i / t.island)).find(|&(x, y)| x > 8 && y > 8 && x < t.island - 8 && y < t.island - 8 && !blocked(t.tile(x, y)) && deep(x, y));
         println!("  {}: {:?}", lw_shared::zones::THEME_NAMES[theme as usize], spot);
     }

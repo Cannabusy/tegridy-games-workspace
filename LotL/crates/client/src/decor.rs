@@ -53,10 +53,10 @@ impl Decor {
 
     /// The prop standing on tile (x, y), if any, and where in the tile (in tiles, 0..1).
     pub fn at(&self, map: &Terrain, x: i32, y: i32) -> Option<(usize, f32, f32)> {
-        if x < 1 || y < 1 || x >= map.island - 1 || y >= map.island - 1 {
+        if map.realm_of_tile(x, y).is_none() {
             return None;
         }
-        let theme = map.zones[(y * map.island + x) as usize] as usize;
+        let theme = map.zone_tile(x, y) as usize;
         let (every, list) = self.themes.get(theme)?;
         if *every == 0 || list.is_empty() {
             return None;

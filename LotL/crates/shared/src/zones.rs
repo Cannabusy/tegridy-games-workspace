@@ -213,11 +213,20 @@ pub fn ground(theme: u8, n: &dyn Fn(u64, i32) -> i32, wilds: u8) -> u8 {
 pub fn build(map: &mut [u8], seed: u64, island: i32, total: i32, zones: &[u8], free: &dyn Fn(&[u8], i32, i32) -> bool) {
     const BLOCK: i32 = 20;
     let zone = |x: i32, y: i32| if x < 0 || y < 0 || x >= island || y >= island { WILDS } else { zones[(y * island + x) as usize] };
-    let town = |x: i32, y: i32| matches!(zone(x, y), RUINED_TOWN | DEAD_CITY);
-    // Streets: a grid of cracked roads through every town.
+    // Towns stand in patches of their region, not over all of it, and their streets bend: a
+    // straight grid over the whole region read as graph paper from afar.
+    let core = |x: i32, y: i32| crate::terrain::noise(seed ^ 0x70_C0, x, y, 37) > if zone(x, y) == DEAD_CITY { 112 } else { 136 };
+    let town = |x: i32, y: i32| matches!(zone(x, y), RUINED_TOWN | DEAD_CITY) && core(x, y);
+    // Streets: cracked roads on a warped grid, some stretches gone to rubble and weeds.
     for y in 0..island {
         for x in 0..island {
-            if town(x, y) && (x.rem_euclid(BLOCK) < 3 || y.rem_euclid(BLOCK) < 3) && free(map, x, y) {
+            if !town(x, y) {
+                continue;
+            }
+            let (wx, wy) = (x + (crate::terrain::noise(seed ^ 0x51, x, y, 23) - 128) / 7, y + (crate::terrain::noise(seed ^ 0x52, x, y, 23) - 128) / 7);
+            let street = wx.rem_euclid(BLOCK) < 3 || wy.rem_euclid(BLOCK) < 3;
+            let broken = crate::terrain::noise(seed ^ 0x53, x, y, 9) > 178;
+            if street && !broken && free(map, x, y) {
                 map[(y * total + x) as usize] = ROAD;
             }
         }
@@ -227,7 +236,9 @@ pub fn build(map: &mut [u8], seed: u64, island: i32, total: i32, zones: &[u8], f
     for by in 0..island / BLOCK + 1 {
         for bx in 0..island / BLOCK + 1 {
             for q in 0..4 {
-                let (qx, qy) = (bx * BLOCK + 3 + (q % 2) * 9, by * BLOCK + 3 + (q / 2) * 9);
+                let (gx, gy) = (bx * BLOCK + 3 + (q % 2) * 9, by * BLOCK + 3 + (q / 2) * 9);
+                // On the same bent grid as the streets.
+                let (qx, qy) = (gx - (crate::terrain::noise(seed ^ 0x51, gx, gy, 23) - 128) / 7, gy - (crate::terrain::noise(seed ^ 0x52, gx, gy, 23) - 128) / 7);
                 let r = hash(seed ^ 0x40_05E, qx, qy);
                 let city = zone(qx + 4, qy + 4) == DEAD_CITY;
                 if !town(qx + 4, qy + 4) || (r % 100) as u32 >= if city { 88 } else { 62 } {

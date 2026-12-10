@@ -324,7 +324,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.fill(cx as i32 - 2, cy as i32 - 2, 4, 4, 0x05080C);
         c.fill(cx as i32 - 1, cy as i32 - 1, 2, 2, 0xFFFFFF);
     }
-    let place = if g.in_lobby() { "Pocket Dim".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map(|k| abyss_stage(g, k)).map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_name.clone() };
+    let place = if g.in_lobby() { "Pocket Dim".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map(|k| abyss_stage(g, k)).map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_here().to_string() };
     c.label(small, x + 6, my + 4, &place, FROST);
     if !g.in_lobby() && !g.in_dungeon() {
         let here = g.map.poi_at(g.pos, &g.content.pois).map_or(lw_shared::zones::THEME_NAMES[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES], |p| p.name.as_str());
@@ -332,8 +332,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
     // The realm's state, quietly in the corner: elites slain toward its collapse, then the
     // countdown, then that it is shut.
-    if !g.in_dungeon() && g.realm[1] > 0 {
-        let [slain, needed, secs, shut] = g.realm;
+    if let Some([_, _, slain, needed, secs, _]) = g.map.realm_of(g.pos).filter(|_| !g.in_dungeon()).map(|k| g.realm_state(k)).filter(|s| s[3] > 0) {
+        let shut = 0;
         let (text, color) = if shut != 0 { ("Realm collapsed".to_string(), EMBER) } else if secs > 0 { (format!("Collapsing {secs} s"), EMBER) } else { (format!("Elites {slain}/{needed}"), SOFT) };
         c.label(small, x + 6, my + 20, &text, color);
     }
@@ -708,9 +708,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.label(body, (vw - body.width(msg)) / 2, vh / 2, msg, FROST);
     } else {
         let prompt = match g.portal_here() {
-            Some(Here::Realm) if g.realm[3] != 0 => Some("The realm has collapsed. Its portal is closed".to_string()),
-            Some(Here::Realm) if g.realm[2] != 0 => Some(format!("The realm is collapsing. Its portal is closed ({} s)", g.realm[2])),
-            Some(Here::Realm) => Some(format!("Space   Enter the realm of {}", g.realm_name)),
+            Some(Here::Realm(k)) if g.realm_state(k)[0] & 2 != 0 => Some(format!("{} has collapsed. Its portal is closed", g.realm_names[k])),
+            Some(Here::Realm(k)) if g.realm_state(k)[4] != 0 => Some(format!("{} is collapsing. Its portal is closed ({} s)", g.realm_names[k], g.realm_state(k)[4])),
+            Some(Here::Realm(k)) => Some(format!("Space   Enter {}", g.realm_names[k])),
             Some(Here::Dungeon { kind, players, .. }) if players as usize >= dungeon::PLAYER_CAP => Some(format!("{} is full ({} inside)", g.content.dungeon(kind).name, players)),
             Some(Here::Dungeon { kind, secs, players }) => Some(format!("Space   Enter {}   ({} s left, {}/{} inside)", g.content.dungeon(kind).name, secs, players, dungeon::PLAYER_CAP)),
             Some(Here::Exit) => Some("Space   Leave, back to where you came in".to_string()),

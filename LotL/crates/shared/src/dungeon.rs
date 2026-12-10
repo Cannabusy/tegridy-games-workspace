@@ -23,6 +23,8 @@ pub struct DungeonDef {
     pub color: u32,
     /// More kinds that fill it alongside `minion`, taking turns.
     pub minions: Vec<u8>,
+    /// Elite demons standing guard in the Abyss's stages (each a boss of its own).
+    pub elites: Vec<u8>,
     /// A stage of the legendary dungeon the realm closes into: no key, portal or site leads
     /// here, only the realm closing (see `World::close_realm`). Beating its boss opens the
     /// way to the `next` stage; the last stage's boss is the final boss.

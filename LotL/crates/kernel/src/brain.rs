@@ -352,7 +352,7 @@ impl Brain {
                 Input::default()
             }
             Activity::ToHunt => {
-                if in_town && !self.wind_down && !s.realm_open() {
+                if in_town && !self.wind_down && s.realm_portal().is_none() {
                     // The realm has collapsed: wait about Pocket Dim, as a player would, and
                     // look again in a while.
                     self.activity = Activity::Idle;
@@ -362,7 +362,7 @@ impl Brain {
                 if in_town && !self.wind_down {
                     // Walk to the portal and step through, as a player would; the walk to the
                     // camp starts from the glade.
-                    let portal = s.portal();
+                    let portal = s.realm_portal().unwrap_or(s.portal());
                     if me.pos.dist2(portal) <= sq(PORTAL_RADIUS) {
                         sc.commands.push(Command::EnterRealm);
                         return Input::default();
@@ -371,6 +371,11 @@ impl Brain {
                     return Input { mv, ..Input::default() };
                 }
                 let camp = s.camps()[self.camp as usize].pos;
+                if s.realm_of(camp) != s.realm_of(me.pos) {
+                    // Landed in another realm than the one this hunt was planned for.
+                    self.pick_hunt(me, s, tick);
+                    return Input::default();
+                }
                 if tactical && (self.wind_down || self.must_flee(me, hp_pct)) {
                     self.activity = if self.wind_down { Activity::ToTown } else { Activity::Retreat };
                 } else if me.pos.dist2(camp) < sq(tiles(9)) {
@@ -497,7 +502,14 @@ impl Brain {
         if tier > 1 && chance(r, 100) {
             tier -= 1; // an easy run now and then
         }
-        let camps = s.camps();
+        // Hunting grounds in the realm it is in, or is about to take the portal to.
+        let realm = if s.in_town(me.pos) { s.realm_portal().and_then(|p| (0..crate::terrain::REALMS).find(|&k| s.terrain().realm_portal(k) == p)) } else { s.realm_of(me.pos) }.unwrap_or(0) as u8;
+        let all = s.camps();
+        let mut ids: Vec<u32> = (0..all.len() as u32).filter(|&i| all[i as usize].realm == realm).collect();
+        if ids.is_empty() {
+            ids = (0..all.len() as u32).collect();
+        }
+        let camps: Vec<&crate::world::Camp> = ids.iter().map(|&i| &all[i as usize]).collect();
         let n = camps.len() as u32;
         let mut best = NONE;
         let mut best_d = i64::MAX;
@@ -514,7 +526,7 @@ impl Brain {
             let start = below(r, n);
             best = (0..n).map(|i| (start + i) % n).find(|&i| camps[i as usize].tier == tier).unwrap_or(start);
         }
-        self.camp = best;
+        self.camp = ids[best as usize];
         self.target = NONE;
         self.empty_looks = 0;
         self.activity = Activity::ToHunt;

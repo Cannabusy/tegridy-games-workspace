@@ -2007,5 +2007,137 @@
         ]
       }
     ]
+  },
+  {
+    "id": "pit-fiend",
+    "name": "Ur'Khal the Pit Fiend",
+    "skin": "pit-fiend",
+    "boss": true,
+    "hp": 900,
+    "reward": 900,
+    "radius": 1.0,
+    "aggro": 10,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 95,
+        "attacks": [
+          { "shot": "fireball", "count": 5, "spread": 30, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "ember-star", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 13, "damage": 90 }
+        ]
+      },
+      {
+        "below": 50,
+        "move": "circle",
+        "distance": 7,
+        "speed": 150,
+        "attacks": [
+          { "shot": "fireball", "count": 2, "spread": 0, "every_ticks": 6, "delay_ticks": 0, "aim": "spin", "angle": 17, "damage": 95 },
+          { "shot": "great-orb", "count": 3, "spread": 28, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "brimstone-colossus",
+    "name": "Brimstone Colossus",
+    "skin": "brimstone-colossus",
+    "boss": true,
+    "hp": 1100,
+    "reward": 1000,
+    "radius": 1.2,
+    "aggro": 9,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 70,
+        "attacks": [
+          { "shot": "great-cleave", "count": 3, "spread": 36, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "arc-orb", "count": 4, "spread": 0, "every_ticks": 20, "delay_ticks": 0, "aim": "spin", "angle": 21, "damage": 90 }
+        ]
+      },
+      {
+        "below": 40,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          { "shot": "ember-star", "count": 8, "spread": 0, "every_ticks": 10, "delay_ticks": 0, "aim": "spin", "angle": -11, "damage": 95 },
+          { "shot": "great-orb", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 210 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "void-herald",
+    "name": "Herald of the Void",
+    "skin": "void-herald",
+    "boss": true,
+    "hp": 1000,
+    "reward": 1000,
+    "radius": 0.9,
+    "aggro": 11,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 120,
+        "attacks": [
+          { "shot": "wisp", "count": 4, "spread": 24, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105 },
+          { "shot": "wisp", "count": 12, "spread": 0, "every_ticks": 96, "delay_ticks": 48, "aim": "spin", "angle": 15, "damage": 90 }
+        ]
+      },
+      {
+        "below": 55,
+        "move": "chase",
+        "distance": 4,
+        "speed": 135,
+        "attacks": [
+          { "shot": "wisp", "count": 3, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 19, "damage": 90 },
+          { "shot": "heavy-arrow", "count": 3, "spread": 8, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cinder-matriarch",
+    "name": "Cinder Matriarch",
+    "skin": "cinder-matriarch",
+    "boss": true,
+    "hp": 800,
+    "reward": 850,
+    "radius": 0.9,
+    "aggro": 10,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 8,
+        "speed": 130,
+        "attacks": [
+          { "shot": "fireball", "count": 3, "spread": 18, "every_ticks": 22, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "ember-star", "count": 14, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 9, "damage": 85 }
+        ]
+      },
+      {
+        "below": 45,
+        "move": "chase",
+        "distance": 6,
+        "speed": 150,
+        "attacks": [
+          { "shot": "fireball", "count": 4, "spread": 0, "every_ticks": 7, "delay_ticks": 0, "aim": "spin", "angle": 23, "damage": 90 },
+          { "shot": "frost-shard", "count": 5, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      }
+    ]
   }
 ]

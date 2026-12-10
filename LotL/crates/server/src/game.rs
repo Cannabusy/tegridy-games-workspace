@@ -332,7 +332,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // 2. The world, then the residents, then the seat rule.
         let t1 = Instant::now();
         if close_at == Some(h.world.tick) {
-            h.world.closing_at = h.world.tick + 2;
+            for k in (0..lw_kernel::terrain::REALMS).filter(|&k| h.world.realm_up[k]) {
+                h.world.closing_at[k] = h.world.tick + 2;
+            }
         }
         h.world.step();
         let t2 = Instant::now();

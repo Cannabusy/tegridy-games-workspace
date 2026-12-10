@@ -136,17 +136,22 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(x, y);
         art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, "Way out", 0xFFFFFF);
     }
-    let gate = g.map.portal();
-    let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
-    if v.sees(gate.0, gate.1) {
+    // One portal for each realm that is up, side by side: a new one opens as the others fill.
+    for k in (0..lw_shared::terrain::REALMS).filter(|&k| k == 0 || g.realm_state(k)[0] & 1 != 0) {
+        let gate = g.map.realm_portal(k);
+        let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
+        if !v.sees(gate.0, gate.1) {
+            continue;
+        }
+        let st = g.realm_state(k);
         // A collapsed realm has no portal: the dimension, and its way in, are gone for now.
         let (sx, sy) = v.at(gate.0, gate.1);
-        let (label, color) = if g.realm[3] != 0 || g.realm[2] != 0 {
+        let (label, color) = if st[0] & 2 != 0 || st[4] != 0 {
             c.disc(sx, sy, 0.9 * v.tile, 0x000000, 90);
-            (format!("Realm of {} - collapsed", g.realm_name), 0x9A9A9A)
+            (format!("{} - collapsed", g.realm_names[k]), 0x9A9A9A)
         } else {
             portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x4FE05A, now);
-            (format!("Realm of {}", g.realm_name), 0xFFFFFF)
+            (format!("{}  {}/{}", g.realm_names[k], st[1], lw_protocol::REALM_CAP), 0xFFFFFF)
         };
         art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, color);
     }
