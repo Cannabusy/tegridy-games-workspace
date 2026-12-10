@@ -96,6 +96,19 @@ def legs_of(cell, start):
     return ok
 
 
+def head(mask):
+    """The top of the head and its middle (x): the first row at least 5 pixels wide (so a
+    blade or barrel held up over the head is not taken for it), and the median x of the eight
+    rows from there. The head rides the body exactly, frame by frame."""
+    w = mask.sum(axis=1)
+    rows = np.where(w >= 5)[0]
+    if not len(rows):
+        return None
+    t = int(rows[0])
+    xs = np.nonzero(mask[t:t + 8])[1]
+    return t, float(np.median(xs))
+
+
 def hips(mask, waist):
     """The middle (x) of a figure's hips: its pixels from the belt to a little below it."""
     xs = np.nonzero(mask[max(0, waist - 2):waist + 7])[1]
@@ -121,29 +134,52 @@ def torso_of(att, waist, hip):
     return np.where(keep[..., None], att, 0).astype(np.uint8)
 
 
+def whole(mask):
+    """Drop small loose bits (a swinging hand or gun cut off below the belt): keep the pieces
+    at least a quarter the size of the biggest, which are the legs."""
+    left = mask.copy()
+    parts = []
+    while left.any():
+        seed = np.zeros_like(mask)
+        y, x = np.argwhere(left)[0]
+        seed[y, x] = True
+        part = ms.flood(left, seed, 0)
+        parts.append(part)
+        left &= ~part
+    if not parts:
+        return mask
+    big = max(p.sum() for p in parts)
+    keep = np.zeros_like(mask)
+    for p in parts:
+        if p.sum() * 4 >= big:
+            keep |= p
+    return keep
+
+
 def bake(run, att, idle, waist_share):
     dirs, rf, cell = run.shape[0], run.shape[1], run.shape[2]
     na = att.shape[1]
     out = np.zeros_like(run)
+    pick = [(k * na) // rf for k in range(rf)]
     for d in range(dirs):
         tb = ms.rows_of(idle[d, 0, :, :, 3] >= ms.SOLID)
         hip = int(round((tb[1] - tb[0]) * waist_share)) if tb else int(cell * 0.3)
-        # Each attack frame's upper body and where its head and chest are.
-        tops = []
-        for g in range(na):
-            mg = measure(att[d, g], hip)
-            tops.append((torso_of(att[d, g], mg[1], hip), mg) if mg else None)
+        # Where each head is (run frames and attack frames), and each attack frame's upper body.
+        rh = [head(run[d, k, :, :, 3] >= ms.SOLID) for k in range(rf)]
+        ah = [head(att[d, g, :, :, 3] >= ms.SOLID) for g in range(na)]
+        tops = [torso_of(att[d, g], ah[g][0] + hip, hip) if ah[g] else None for g in range(na)]
+        legs_k = []
         for k in range(rf):
-            mk = measure(run[d, k], hip)
-            if mk is None:
+            if rh[k] is None:
+                legs_k.append(None)
                 continue
-            top, waist, mid = mk
+            waist = rh[k][0] + hip
             # Legs: from a little above the waist, so the seam is covered by the shirt.
             legs = legs_of(run[d, k], waist - 4)
-            # A leg kicked up behind reaches above the belt: grow the legs up into the 14 rows
-            # above the cut through the run's own (non-skin) pixels joined to them, so no thigh
-            # is left floating. The attack's upper body is drawn over whatever of the run's
-            # waist this brings along.
+            # A leg kicked up behind reaches above the belt: grow the legs up into the rows
+            # above the cut through the run's own pixels joined to them, so no thigh is left
+            # floating. The attack's upper body is drawn over whatever of the run's waist this
+            # brings along.
             solid = run[d, k, :, :, 3] >= ms.SOLID
             key = ms.pack_rgb(run[d, k])
             share = np.vectorize(lambda v: ms.COLOURS.get(v, 0.5), otypes=[float])(key)
@@ -154,23 +190,27 @@ def bake(run, att, idle, waist_share):
             told = (low & (share >= ms.LOW)).sum() >= 0.6 * max(1, low.sum())
             band = solid & ((share >= ms.LOW) if told else (share > 0.12))
             band[: max(0, waist - 18)] = False
-            legs = legs | ms.flood(band, legs & solid, max(0, waist - 18))
-            t = tops[(k * na) // rf] or next((x for x in tops if x), None)
-            frame = np.where(legs[..., None], run[d, k], 0).astype(np.uint8)
-            if t is None:
+            legs_k.append(whole(legs | ms.flood(band, legs & solid, max(0, waist - 18))))
+        # The top follows the bottom: the attack's belt goes exactly on this run frame's belt
+        # (the top rows of its legs, above where the thighs part, so a leg reaching back does
+        # not drag it), and its head rises and falls with the run's head.
+        def belt(mask, waist):
+            xs = np.nonzero(mask[max(0, waist - 4):waist + 1])[1]
+            return float(np.median(xs)) if len(xs) else None
+        rb = [belt(legs_k[k], rh[k][0] + hip) if rh[k] and legs_k[k] is not None else None for k in range(rf)]
+        ab = [belt(tops[g][:, :, 3] >= ms.SOLID, ah[g][0] + hip) if ah[g] and tops[g] is not None else None for g in range(na)]
+        for k in range(rf):
+            g = pick[k]
+            if rh[k] is None or ah[g] is None or tops[g] is None:
                 out[d, k] = run[d, k]
                 continue
-            img, (ttop, twaist, tmid) = t
-            # The top follows the bottom: the attack's head and belt go where this run frame
-            # has them, and its hips over this run frame's hips (the middle of the legs just
-            # under the belt: the run's swinging arms or the attack's reaching ones would
-            # shift a chest measurement from frame to frame).
-            hip_run = hips(legs & (run[d, k, :, :, 3] >= ms.SOLID), waist)
-            hip_att = hips(att[d, (k * na) // rf, :, :, 3] >= ms.SOLID, twaist)
-            if hip_run is not None and hip_att is not None:
-                mid, tmid = hip_run, hip_att
-            dx, dy = int(round(mid - tmid)), int(waist - twaist)
-            ms.over(frame, ms.shift(img, dx, dy))
+            frame = np.where(legs_k[k][..., None], run[d, k], 0).astype(np.uint8)
+            if rb[k] is None or ab[g] is None:
+                out[d, k] = run[d, k]
+                continue
+            dx = int(round(rb[k] - ab[g]))
+            dy = rh[k][0] - ah[g][0]
+            ms.over(frame, ms.shift(tops[g], dx, dy))
             out[d, k] = frame
     return out
 

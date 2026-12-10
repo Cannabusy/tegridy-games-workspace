@@ -266,8 +266,10 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
 - **Every other class: a baked run-and-attack clip (2026-12-10, round 3).** Two sheets on two
   clocks lined up by a bob table drifted apart on flat art, so `tools/make_runshoot.py --all`
   bakes `AttackRun.png` instead: for each run frame, the run's legs (below the belt, minus bare
-  skin and thin weapon bits) with an attack frame's upper body placed on that frame's head,
-  belt and chest. The attack's frames are spread over the run cycle. It is the rig's looping
+  skin and thin weapon bits) with an attack frame's upper body placed so its belt sits exactly on
+  that run frame's belt (x: median of the legs' top 5 rows, above where the thighs part, so a
+  leg reaching back cannot drag the top; y: the run's head bob). Loose leg bits under a quarter
+  of the biggest piece are dropped. The attack's frames are spread over the run cycle. It is the rig's looping
   `attack_run` clip, with the run's frames and speed; `Atlas::pose` plays it on the run's clock
   (backwards when moving away from the aim), so the legs never stop and the top cannot drift.
   The belt is measured from the head on the standing Idle frame (52% of its height), since a
