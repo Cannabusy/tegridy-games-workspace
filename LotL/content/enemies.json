@@ -1608,5 +1608,404 @@
         ]
       }
     ]
+  },
+  {
+    "id": "skeleton-warrior",
+    "name": "Sunbleached Skeleton",
+    "skin": "skeleton-warrior",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.55,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 100,
+        "attacks": [
+          { "shot": "bone-shard", "count": 3, "spread": 22, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "claw", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "skeleton-archer",
+    "name": "Bone Archer",
+    "skin": "skeleton-archer",
+    "hp": 80,
+    "reward": 80,
+    "radius": 0.5,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 7,
+        "speed": 95,
+        "attacks": [
+          { "shot": "bone-shard", "count": 2, "spread": 6, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sand-nomad",
+    "name": "Sand Nomad",
+    "skin": "sand-nomad",
+    "hp": 110,
+    "reward": 110,
+    "radius": 0.55,
+    "aggro": 10,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 115,
+        "attacks": [
+          { "shot": "dagger", "count": 3, "spread": 18, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "sand-spit", "count": 6, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 25, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune-stalker",
+    "name": "Dune Stalker",
+    "skin": "bowman",
+    "hp": 85,
+    "reward": 85,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 8,
+        "speed": 105,
+        "attacks": [
+          { "shot": "heavy-arrow", "count": 1, "spread": 0, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140 },
+          { "shot": "heavy-arrow", "count": 3, "spread": 10, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tomb-king",
+    "name": "Ankhareth the Tomb King",
+    "skin": "tomb-king",
+    "boss": true,
+    "hp": 1550,
+    "reward": 1700,
+    "radius": 1.1,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 80,
+        "attacks": [
+          { "shot": "bone-shard", "count": 5, "spread": 18, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "sand-spit", "count": 14, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 13, "damage": 90 }
+        ]
+      },
+      {
+        "below": 60,
+        "move": "circle",
+        "distance": 7,
+        "speed": 130,
+        "attacks": [
+          { "shot": "bone-shard", "count": 3, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 90 },
+          { "shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 64, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200 }
+        ]
+      },
+      {
+        "below": 25,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          { "shot": "sand-spit", "count": 6, "spread": 0, "every_ticks": 8, "delay_ticks": 0, "aim": "spin", "angle": 10, "damage": 90 },
+          { "shot": "bone-shard", "count": 6, "spread": 0, "every_ticks": 16, "delay_ticks": 0, "aim": "spin", "angle": -17, "damage": 100 },
+          { "shot": "heavy-arrow", "count": 3, "spread": 6, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rimebound-reaver",
+    "name": "Rimebound Reaver",
+    "skin": "rimebound-reaver",
+    "hp": 120,
+    "reward": 120,
+    "radius": 0.6,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 120,
+        "attacks": [
+          { "shot": "frost-shard", "count": 3, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "claw", "count": 2, "spread": 30, "every_ticks": 44, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frostborn-barbarian",
+    "name": "Frostborn Barbarian",
+    "skin": "barbarian",
+    "hp": 140,
+    "reward": 140,
+    "radius": 0.6,
+    "aggro": 9,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 110,
+        "attacks": [
+          { "shot": "great-cleave", "count": 1, "spread": 0, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140 },
+          { "shot": "frost-shard", "count": 5, "spread": 16, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frostborn-huntress",
+    "name": "Frostborn Huntress",
+    "skin": "tribal-archer",
+    "hp": 85,
+    "reward": 85,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 7,
+        "speed": 110,
+        "attacks": [
+          { "shot": "heavy-arrow", "count": 2, "spread": 8, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frostborn-berserker",
+    "name": "Frostborn Berserker",
+    "skin": "tribal-berserker",
+    "hp": 130,
+    "reward": 130,
+    "radius": 0.6,
+    "aggro": 10,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 140,
+        "attacks": [
+          { "shot": "claw", "count": 3, "spread": 28, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      },
+      {
+        "below": 40,
+        "move": "chase",
+        "distance": 1,
+        "speed": 175,
+        "attacks": [
+          { "shot": "claw", "count": 4, "spread": 24, "every_ticks": 20, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frostborn-shaman",
+    "name": "Frostborn Shaman",
+    "skin": "tribal-shaman",
+    "hp": 90,
+    "reward": 90,
+    "radius": 0.55,
+    "aggro": 11,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 90,
+        "attacks": [
+          { "shot": "frost-shard", "count": 4, "spread": 15, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "frost-shard", "count": 10, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 18, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "necromancer",
+    "name": "Blightmire Necromancer",
+    "skin": "necromancer",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.55,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          { "shot": "wisp", "count": 3, "spread": 18, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "bone-shard", "count": 12, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 15, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bone-sorcerer",
+    "name": "Bone Sorcerer",
+    "skin": "skeleton-mage",
+    "hp": 90,
+    "reward": 90,
+    "radius": 0.55,
+    "aggro": 11,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          { "shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160 },
+          { "shot": "wisp", "count": 6, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 30, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ossuary-brute",
+    "name": "Ossuary Brute",
+    "skin": "bone-brute",
+    "hp": 190,
+    "reward": 190,
+    "radius": 0.8,
+    "aggro": 9,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 85,
+        "attacks": [
+          { "shot": "boulder", "count": 3, "spread": 30, "every_ticks": 46, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "bone-shard", "count": 14, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 13, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dread-knight",
+    "name": "Dread Knight",
+    "skin": "dread-knight",
+    "hp": 150,
+    "reward": 150,
+    "radius": 0.6,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 105,
+        "attacks": [
+          { "shot": "great-cleave", "count": 2, "spread": 30, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130 },
+          { "shot": "wisp", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gloomroot-witchdoctor",
+    "name": "Gloomroot Witchdoctor",
+    "skin": "witchdoctor",
+    "hp": 90,
+    "reward": 90,
+    "radius": 0.55,
+    "aggro": 11,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          { "shot": "spore-cloud", "count": 2, "spread": 30, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "wisp", "count": 3, "spread": 15, "every_ticks": 36, "delay_ticks": 18, "aim": "target", "angle": 0, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bloodrock-golem",
+    "name": "Bloodrock Golem",
+    "skin": "golem",
+    "hp": 220,
+    "reward": 220,
+    "radius": 0.85,
+    "aggro": 8,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 70,
+        "attacks": [
+          { "shot": "boulder", "count": 4, "spread": 26, "every_ticks": 52, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "boulder", "count": 8, "spread": 0, "every_ticks": 130, "delay_ticks": 65, "aim": "spin", "angle": 22, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "abyssal-shade",
+    "name": "Abyssal Shade",
+    "skin": "abyssal-shade",
+    "hp": 120,
+    "reward": 120,
+    "radius": 0.55,
+    "aggro": 13,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 7,
+        "speed": 120,
+        "attacks": [
+          { "shot": "wisp", "count": 3, "spread": 8, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120 },
+          { "shot": "ember-star", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 20, "damage": 90 }
+        ]
+      }
+    ]
   }
 ]

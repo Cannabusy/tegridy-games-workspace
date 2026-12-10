@@ -60,7 +60,7 @@ pub struct Ent {
 impl Ent {
     /// Which enemy it is, if it is one (see `lw_protocol::monster_bits`).
     pub fn kind(&self) -> u8 {
-        (self.bits >> 5 & 63) as u8
+        (self.bits >> 5 & 127) as u8
     }
 
     /// Where to draw it at `tick`: between two real samples, or holding the newest.

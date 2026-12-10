@@ -454,6 +454,17 @@ for 10 s" and "monsters don't stack".
 - Testing aids: `LOTL_CLOSE_REALM=N server ...` closes the realm N seconds after start;
   `World::strike` hurts a monster as a player would (tests). Test: `the_realm_closes_into_the_abyss`.
 - Protocol 14.
+- **Skeletons, a real troll and the tribes** (from Austin's `Spritesheets.zip`, the undead pack,
+  and `Spritesheets 2.zip`, the tribes pack; the "... 2.zip" Herosmith and Fantasy Dungeon
+  uploads are byte-identical copies of the earlier ones): Sunscorch Dunes gets Sunbleached
+  Skeletons, Bone Archers, Sand Nomads and Dune Stalkers, with Ankhareth the Tomb King (the death
+  lord, sand-tinted) as its boss; Frostfang Reach gets the Frost Troll (now the ogre, ice-tinted),
+  Rimebound Reavers (ice skeletons) and the Frostborn barbarians, huntresses, berserkers and
+  shamans; the Blightmire gets necromancers, bone sorcerers, Ossuary Brutes and Dread Knights;
+  Gloomroot Forest a witchdoctor, the badlands the Bloodrock Golem, the Abyss Abyssal Shades.
+  77 enemy kinds. Kharza the Sun Tyrant is no longer a region boss (kept in the pack).
+- Protocol 15: enemy kind is 7 bits (128 kinds). The stunned flag moved into the facing bits
+  (`monster_bits`): a stunned monster is sent without its target.
 
 ### 2026-12-10: pets, eggs and the incubator
 

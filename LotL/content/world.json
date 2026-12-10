@@ -16,15 +16,15 @@
   },
   "regions": [
     { "id": "wilds", "enemies": ["grey-wolf", "tuskback-boar", "bramble-bear"], "boss": "old-grizzly" },
-    { "id": "goblin-woods", "enemies": ["goblin-scout", "goblin-lancer", "goblin-quillshot", "goblin-hexer", "hobgoblin-brute", "gloomfang-wolf"], "boss": "king-grubnak" },
-    { "id": "orc-badlands", "enemies": ["orc-warrior", "orc-berserker", "orc-bonecaller", "orc-skullcrusher", "war-rhino"], "boss": "orc-warlord" },
+    { "id": "goblin-woods", "enemies": ["goblin-scout", "goblin-lancer", "goblin-quillshot", "goblin-hexer", "hobgoblin-brute", "gloomfang-wolf", "gloomroot-witchdoctor"], "boss": "king-grubnak" },
+    { "id": "orc-badlands", "enemies": ["orc-warrior", "orc-berserker", "orc-bonecaller", "orc-skullcrusher", "war-rhino", "bloodrock-golem"], "boss": "orc-warlord" },
     { "id": "renegade-wastes", "enemies": ["renegade-soldier", "renegade-caster", "bandit-shooter", "renegade-assassin", "dust-raider"], "boss": "renegade-commander" },
     { "id": "ruined-town", "enemies": ["zombie-shambler", "zombie-cop", "zombie-soldier", "zombie-sprinter", "zombie-nurse"], "boss": "zombie-general" },
-    { "id": "cursed-land", "enemies": ["toxic-zombie", "zombie-abomination", "arcane-elemental", "grave-knight", "zombie-bloater"], "boss": "sir-mordrake" },
+    { "id": "cursed-land", "enemies": ["toxic-zombie", "zombie-abomination", "arcane-elemental", "grave-knight", "zombie-bloater", "necromancer", "bone-sorcerer", "ossuary-brute", "dread-knight"], "boss": "sir-mordrake" },
     { "id": "hellscape", "enemies": ["demon-spawn", "imp", "hellbeast", "infernal-knight"], "boss": "demon-lord" },
     { "id": "dead-city", "enemies": ["zombie-hulk", "renegade-hammer", "renegade-crusader", "renegade-sniper", "zombie-brute"], "boss": "iron-warden" },
-    { "id": "dune-sea", "enemies": ["hyena", "sunmane-lion", "mirefang-croc", "dust-raider"], "boss": "kharza" },
-    { "id": "frostlands", "enemies": ["rimeclaw-bear", "frostbite-hound", "zombie-frostbitten", "frost-troll"], "boss": "old-tuskfrost" }
+    { "id": "dune-sea", "enemies": ["hyena", "sunmane-lion", "mirefang-croc", "skeleton-warrior", "skeleton-archer", "sand-nomad", "dune-stalker"], "boss": "tomb-king" },
+    { "id": "frostlands", "enemies": ["rimeclaw-bear", "frostbite-hound", "frost-troll", "rimebound-reaver", "zombie-frostbitten", "frostborn-barbarian", "frostborn-huntress", "frostborn-berserker", "frostborn-shaman"], "boss": "old-tuskfrost" }
   ],
   "dungeons": [
     {
@@ -92,7 +92,7 @@
       "drop_per_1000": 0,
       "in_world": false,
       "color": "#7A3FB0",
-      "minions": ["demon-spawn", "abyssal-knight"],
+      "minions": ["demon-spawn", "abyssal-knight", "abyssal-shade"],
       "legendary": true,
       "next": "abyss-halls"
     },
@@ -120,7 +120,7 @@
       "drop_per_1000": 0,
       "in_world": false,
       "color": "#3A1F5C",
-      "minions": ["infernal-knight", "hellbeast"],
+      "minions": ["infernal-knight", "hellbeast", "abyssal-shade", "dread-knight"],
       "legendary": true
     }
   ],

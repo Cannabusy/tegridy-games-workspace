@@ -52,6 +52,10 @@ ZIPS = {
     "hs_survivors": "herosmith-unlimited-survivors-sprites.zip",
     "hs_zombies": "herosmith-unlimited-zombies-sprites.zip",
     "hs_orcs": "herosmith-unlimited-orcs-goblins-sprites.zip",
+    # Two packs that both unpack to "Spritesheets/": the undead (skeletons, death lord,
+    # necromancer) and the tribes (ogre, golem, barbarians, witchdoctor).
+    "undead": "Spritesheets.zip",
+    "tribes": "Spritesheets 2.zip",
 }
 
 # The game's clip names, and the role each plays (see ROLES in crates/shared/src/content.rs).
@@ -190,13 +194,38 @@ CHARS += [
     dict(id="goblin-king", zip="hs_orcs", kind="hero", src=HS_O + "goblin-king/goblin-king_iso_", clips=HS_CASTER, tall=2.2),
     dict(id="orc-shaman", zip="hs_orcs", kind="hero", src=HS_O + "orc-shaman/orc-shaman_iso_", clips=HS_CASTER, tall=1.75),
     dict(id="orc-brute", zip="hs_orcs", kind="hero", src=HS_O + "orc-brute-2/orc-brute-2_iso_", clips=HS_TWOHAND, tall=1.95),
-    dict(id="frost-troll", zip="hs_orcs", kind="hero", src=HS_O + "orc-brute-1/orc-brute-1_iso_", clips=HS_TWOHAND, tall=2.2),
     dict(id="grave-knight", zip="hs_knights", kind="hero", src=HS_K + "grave-knight/grave-knight_iso_", clips=HS_SWORD, tall=1.7),
     dict(id="black-knight", zip="hs_knights", kind="hero", src=HS_K + "black-knight/black-knight_iso_", clips=HS_TWOHAND, tall=1.75),
     dict(id="flame-knight", zip="hs_knights", kind="hero", src=HS_K + "flame-knight/flame-knight_iso_", clips=HS_TWOHAND, tall=1.75),
     dict(id="dragon-knight", zip="hs_knights", kind="hero", src=HS_K + "dragon-knight/dragon-knight_iso_", clips=HS_TWOHAND, tall=2.4),
     dict(id="winter-walker", zip="hs_zombies", kind="hero", src=HS_Z + "winter-walker/winter-walker_iso_", clips=HS_SHAMBLER, tall=1.6),
     dict(id="dust-raider", zip="hs_survivors", kind="hero", src=HS_S + "biker/biker_iso_", clips=HS_RIFLE, tall=1.6),
+]
+
+# Skeletons, a death lord, an ogre for the trolls, a golem and the northern and desert tribes.
+SS = "Spritesheets/Shadowless/"
+SS_FIGHT = {"Idle": ["Idle"], "Walk": ["Walk"], "Run": ["Run"], "Attack": ["Attack1"], "AttackRun": ["AttackRun"],
+            "Cast": ["CastSpell", "Attack2"], "Hurt": ["TakeDamage"], "Die": ["Die"]}
+SS_SHOOT = {**SS_FIGHT, "Attack": ["QuickShot", "Attack1"]}
+CHARS += [
+    dict(id="skeleton-warrior", zip="undead", kind="sheet", src=SS + "6Warrior", suffix="_Shadowless", clips=SS_FIGHT, tall=1.6),
+    dict(id="skeleton-archer", zip="undead", kind="sheet", src=SS + "5Archer", suffix="_Shadowless", clips=SS_SHOOT, tall=1.6),
+    dict(id="skeleton-berserker", zip="undead", kind="sheet", src=SS + "4Berserker", suffix="_Shadowless", clips=SS_FIGHT, tall=1.65),
+    dict(id="skeleton-mage", zip="undead", kind="sheet", src=SS + "9Wizard", suffix="_Shadowless", clips=SS_FIGHT, tall=1.6),
+    dict(id="bone-brute", zip="undead", kind="sheet", src=SS + "1Brute", suffix="_Shadowless", clips=SS_FIGHT, tall=2.2),
+    dict(id="death-lord", zip="undead", kind="sheet", src=SS + "2DeathLord", suffix="_Shadowless", clips=SS_FIGHT, tall=2.7),
+    dict(id="dread-knight", zip="undead", kind="sheet", src=SS + "3DarkKnight", suffix="_Shadowless", clips=SS_FIGHT, tall=1.7),
+    dict(id="shade-archer", zip="undead", kind="sheet", src=SS + "7DarkArcher", suffix="_Shadowless", clips=SS_SHOOT, tall=1.6),
+    dict(id="necromancer", zip="undead", kind="sheet", src=SS + "8Necromancer", suffix="_Shadowless", clips=SS_FIGHT, tall=1.65),
+    dict(id="ogre", zip="tribes", kind="sheet", src=SS + "1Ogre", suffix="_Shadowless", clips=SS_FIGHT, tall=2.3),
+    dict(id="golem", zip="tribes", kind="sheet", src=SS + "2Golem", suffix="_Shadowless", clips=SS_FIGHT, tall=2.2),
+    dict(id="sand-nomad", zip="tribes", kind="sheet", src=SS + "3Nomad", suffix="_Shadowless", clips=SS_FIGHT, tall=1.65),
+    dict(id="tribal-berserker", zip="tribes", kind="sheet", src=SS + "4Berserker", suffix="_Shadowless", clips=SS_FIGHT, tall=1.7),
+    dict(id="tribal-archer", zip="tribes", kind="sheet", src=SS + "5BarbArcher", suffix="_Shadowless", clips=SS_SHOOT, tall=1.6),
+    dict(id="barbarian", zip="tribes", kind="sheet", src=SS + "6Barbarian", suffix="_Shadowless", clips=SS_FIGHT, tall=1.75),
+    dict(id="bowman", zip="tribes", kind="sheet", src=SS + "7BowMan", suffix="_Shadowless", clips=SS_SHOOT, tall=1.6),
+    dict(id="witchdoctor", zip="tribes", kind="sheet", src=SS + "8Witchdoctor", suffix="_Shadowless", clips=SS_FIGHT, tall=1.6),
+    dict(id="tribal-shaman", zip="tribes", kind="sheet", src=SS + "9Shaman", suffix="_Shadowless", clips=SS_FIGHT, tall=1.6),
 ]
 
 # Projectiles: (output name, zip, folder of frames). Art points right.

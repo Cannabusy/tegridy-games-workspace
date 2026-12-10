@@ -142,8 +142,8 @@ pub struct Files {
 
 pub const FILE_NAMES: [&str; 4] = ["shots.json", "enemies.json", "skins.json", "world.json"];
 
-/// The most enemy kinds a pack may hold: an entity record on the wire has six bits for it.
-pub const MAX_ENEMIES: usize = 64;
+/// The most enemy kinds a pack may hold: an entity record on the wire has seven bits for it.
+pub const MAX_ENEMIES: usize = 128;
 /// One entry in world.json's realm tiers per danger ring.
 pub const REALM_TIERS: usize = crate::terrain::RINGS as usize;
 
