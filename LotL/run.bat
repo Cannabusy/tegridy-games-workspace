@@ -11,7 +11,7 @@ cargo build --release --bin server
 if errorlevel 1 goto failed
 
 echo.
-echo Server starting: World 1 with 150 seats, plus the other worlds listed in worlds.cfg.
+echo Server starting: US East 1 (150 residents, room for 450 in all), plus the other worlds listed in worlds.cfg.
 echo Play with play.bat. Server numbers: http://localhost:7777
 echo Close this window to stop the server.
 echo.
