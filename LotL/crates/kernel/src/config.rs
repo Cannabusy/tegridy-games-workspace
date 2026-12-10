@@ -31,7 +31,7 @@ pub const DANGER_RADIUS: Fx = tiles(6);
 /// The hit circle around a character's position, which is the middle of its body.
 pub const CHAR_RADIUS: Fx = tenths(crate::class::CHAR_HIT_X10);
 pub const POTION_CD: u16 = 150;
-pub const POTION_HEAL_PCT: i32 = 40;
+pub use crate::class::{POTION_HEAL_PCT, POTION_MANA_PCT};
 pub const RESPAWN: u32 = secs(6);
 /// In the Wilderness, teleporting home needs this long without fighting (hitting a monster
 /// or being hit). The client shows it counting down.

@@ -346,6 +346,23 @@ impl Atlas {
         self.frames(skin, 0, clip, level).and_then(|f| f.get(at)).map_or(0, |s| ((s.ay - 1) as f32 * zoom * 0.5) as i32)
     }
 
+    /// Where to put a skin's anchor, relative to the character's position, so the body is
+    /// centred on it facing `turn` (on screen): down by half its standing height (`body_mid`),
+    /// and sideways by however far that facing's standing frame carries its mass off the
+    /// anchor. The hit circle is round and centred on the position, so this keeps the body
+    /// inside it the same way at every facing and every camera angle.
+    pub fn body_offset(&self, skin: usize, turn: u16) -> (i32, i32) {
+        let level = level_for(self.tile_px);
+        let zoom = self.tile_px as f32 / LEVELS[level] as f32;
+        let mid = self.body_mid(skin);
+        let Some(k) = self.content.skins.get(skin) else { return (0, mid) };
+        let Some(rig) = self.content.rigs.get(k.rig as usize) else { return (0, mid) };
+        let Some(clip) = k.clip(rig, IDLE) else { return (0, mid) };
+        let at = rig.row(turn) * rig.clips[clip].frames as usize;
+        let dx = self.frames(skin, 0, clip, level).and_then(|f| f.get(at)).map_or(0.0, |s| s.mass_x() * zoom);
+        (-dx.round() as i32, mid)
+    }
+
     /// Choose what a body shows. Legs always match the ground: with strafing and backpedal
     /// clips, a body faces its aim and uses the cycle that fits the angle between that and
     /// where it is going; without them it turns to face the way it walks. An attack plays

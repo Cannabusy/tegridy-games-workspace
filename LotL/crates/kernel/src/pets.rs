@@ -210,6 +210,8 @@ impl World {
                                 flags: V_EVENT | V_HEAL | V_PET,
                                 stun: 0,
                                 pierced: [NONE; 6],
+                                life: 10,
+                                far: 0,
                             });
                         }
                         now < max
@@ -242,6 +244,8 @@ impl World {
                                 flags: V_EVENT | V_PET | if content.shot(shot).pierce { V_PIERCE } else { 0 },
                                 stun: 0,
                                 pierced: [NONE; 6],
+                                life: content.shot(shot).life,
+                                far: 0,
                             };
                             self.volleys.push(v);
                             self.new_volleys.push(v);

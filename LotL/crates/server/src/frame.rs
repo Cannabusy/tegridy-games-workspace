@@ -202,6 +202,7 @@ impl Tracker {
                 flags: v.hostile as u8 * VF_HOSTILE
                     | (v.flags & V_PIERCE != 0) as u8 * VF_PIERCE
                     | (v.flags & V_HEAL != 0) as u8 * VF_HEAL
+                    | (v.far & VF_FAR_MASK) << VF_FAR_SHIFT
                     | (v.flags & lw_kernel::world::pets::V_PET != 0) as u8 * VF_PET,
                 who: if v.hostile { 0 } else { world.chars.get(v.owner as usize).map_or(0, |c| c.class + 1) },
             }
@@ -248,8 +249,11 @@ impl Tracker {
         for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
             let from = inv_bytes.len();
             inv_bytes.push(S_INV);
-            inv_bytes.extend_from_slice(&c.equip);
-            inv_bytes.extend_from_slice(&c.pack);
+            for g in c.equip.iter().chain(&c.pack) {
+                inv_bytes.extend_from_slice(&g.to_le_bytes());
+            }
+            inv_bytes.extend_from_slice(&(c.inv[POTION].min(u16::MAX as u32) as u16).to_le_bytes());
+            inv_bytes.extend_from_slice(&(c.mana_pots.min(u16::MAX as u32) as u16).to_le_bytes());
             let first = by_owner.partition_point(|&i| world.bags[i].owner < c.id);
             let mine = by_owner[first..].iter().take_while(|&&i| world.bags[i].owner == c.id);
             inv_bytes.push(mine.clone().count() as u8);
@@ -257,7 +261,9 @@ impl Tracker {
                 let bag = &world.bags[i];
                 inv_bytes.extend_from_slice(&wire(bag.pos.x).to_le_bytes());
                 inv_bytes.extend_from_slice(&wire(bag.pos.y).to_le_bytes());
-                inv_bytes.extend_from_slice(&bag.items);
+                for g in &bag.items {
+                    inv_bytes.extend_from_slice(&g.to_le_bytes());
+                }
             }
             inv_at[c.id as usize] = (c.inv_rev, from as u32, (inv_bytes.len() - from) as u32);
         }

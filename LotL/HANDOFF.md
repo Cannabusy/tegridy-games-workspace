@@ -104,7 +104,7 @@ Tip for cloud/Claude sessions: build with `CARGO_TARGET_DIR` outside the shared 
 | Left click (hold), or T to toggle | Attack |
 | Right click, or Space | Class ability (Space steps through a portal when you stand at one) |
 | R | Teleport to the lobby (in the Wilderness: only 10 s after your last fight) |
-| F | Drink a potion |
+| F / V | Drink a health / mana potion from its quick slot (or click the slot) |
 | Q / E, Z | Turn the camera, straighten it |
 | Wheel | Zoom |
 | F3 | Performance panel |
@@ -314,6 +314,35 @@ for 10 s" and "monsters don't stack".
   look a tile ahead and turn toward open ground at walls, and take a 1-2 s detour when walking
   gets them nowhere (corners). Uses a new all-characters grid (`World::crowd_grid`) through
   `Senses::chars_near`. Residents only; real players are never pushed (prediction stays exact).
+
+### 2026-12-10: combat, items and weapon modifiers
+
+- **Items carry modifiers** (`crates/shared/src/item.rs`), modelled on Realm of the Mad God's
+  rarity/enchantment update. A slot holds a `Gear` (u32): the old one-byte base id in the low
+  byte (never renumbered), then rarity (Common/Uncommon/Rare/Legendary = 0-3 enchant slots)
+  and up to three enchantments (kind + grade I-IV). 23 enchantments: Sharp (damage), Swift
+  (fire rate), Farshot (range), Keen (crits), Vampiric (life steal), Siphoning (mana per hit),
+  Concussive (stun), Executioner's, Slayer's (bosses), stat ones (ATT/DEX/WIS/DEF/HP/MP/SPD/VIT),
+  ability ones (Potent, Thrifty, Hasted), and uniques on Legendaries only (Twin: +1 projectile,
+  Piercing, Undying: a second wind). Max grade rises with tier. Rolled on drop; bosses roll
+  better. Old saves' plain bytes load as Common items.
+- **The Smith** (lobby sidebar): Upgrade weapon (gold, `item::forge_cost`) raises the tier,
+  keeps the enchantments and grows one a grade (1 in 4: gains a rarity + new enchantment);
+  Reroll enchants keeps rarity, new enchantments. Residents' material upgrade keeps mods too.
+- **Firing comes from `item::fire_spec`** (shots, spread, rate, range, pierce) and ability
+  cost/cooldown from `item::ability_cost`, used by both server and client prediction. Range
+  stretches a volley's life (`shot::stretched_life`), sent in volley flag bits 3-5.
+  Other players' weapon volleys are still drawn from class defaults (cosmetic only).
+- **Pack is 12 slots** (AT_PACK 4..16). **Potion quick slots** (RotMG-style): AT_QUICK 24
+  health (`inv[POTION]`, still the market good) and 25 mana (`Character::mana_pots`). Potions
+  drop as items in loot bags; double-click or drag onto a quick slot stacks them (max 6 from
+  loot); drag one out to get an item back. F / V or clicking a slot drinks; the player glows
+  and sparkles. Mana potions restore 50% (`POTION_MANA_PCT`).
+- **Hit circle 0.6 -> 0.4 tiles** (`CHAR_HIT_X10`), and sprites are centred on it at every
+  facing by their mass (`Atlas::body_offset`, `Sprite::mass_x`), not their anchor.
+- Melee: sword slash lives 12 ticks (was 10): +20% reach.
+- Protocol 6 -> 7: S_INV carries u32 gear and both potion counts (`INV_HEAD`), `IN_MANA`,
+  `ACT_FORGE`, bags are 36 bytes. Saves add `mana=` and 12-slot `pack=`.
 
 ### 2026-12-10: pets, eggs and the incubator
 

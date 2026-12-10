@@ -32,8 +32,12 @@ pub struct Saved {
     pub gold: i64,
     pub bank: i64,
     pub inv: [u32; 4],
-    pub equip: [u8; 4],
-    pub pack: [u8; 8],
+    /// Worn and carried items as whole `Gear` values (base id and enchantments). Old saves
+    /// hold plain base ids, which read as Common items.
+    pub equip: [u32; 4],
+    pub pack: [u32; lw_kernel::item::PACK_SLOTS],
+    /// Mana potions in the quick slot (health potions are `inv[3]`).
+    pub mana: u32,
     /// Fields this version does not know, exactly as read: `\tkey=value` repeated.
     pub extra: String,
 }
@@ -52,7 +56,7 @@ fn parse_list<T: std::str::FromStr + Default + Copy, const N: usize>(v: &str) ->
 
 pub fn line(s: &Saved) -> String {
     format!(
-        "name={}\taccount={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}{}\n",
+        "name={}\taccount={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}\tmana={}{}\n",
         s.name.replace(['\t', '\n', '\r'], " "),
         s.account.replace(['\t', '\n', '\r'], " "),
         s.class,
@@ -63,6 +67,7 @@ pub fn line(s: &Saved) -> String {
         list(&s.inv),
         list(&s.equip),
         list(&s.pack),
+        s.mana,
         s.extra
     )
 }
@@ -110,6 +115,7 @@ fn parse(l: &str) -> Option<Saved> {
                 "mats" => s.inv = parse_list(value),
                 "worn" => s.equip = parse_list(value),
                 "pack" => s.pack = parse_list(value),
+                "mana" => s.mana = value.parse().unwrap_or(0),
                 _ => s.extra += &format!("\t{field}"),
             }
         }
@@ -129,8 +135,9 @@ fn parse(l: &str) -> Option<Saved> {
             gold: n(4)?,
             bank: n(5)?,
             inv: std::array::from_fn(|i| n(6 + i).unwrap_or(0) as u32),
-            equip: std::array::from_fn(|i| n(10 + i).unwrap_or(0) as u8),
-            pack: std::array::from_fn(|i| n(14 + i).unwrap_or(0) as u8),
+            equip: std::array::from_fn(|i| n(10 + i).unwrap_or(0) as u32),
+            pack: std::array::from_fn(|i| if i < 8 { n(14 + i).unwrap_or(0) as u32 } else { 0 }),
+            mana: 0,
             extra: String::new(),
         }),
         // Version 2, before equipment: name class level xp weapon gold bank mats(4). The
@@ -147,7 +154,8 @@ fn parse(l: &str) -> Option<Saved> {
                 bank: n(6)?,
                 inv: std::array::from_fn(|i| n(7 + i).unwrap_or(0) as u32),
                 equip: [lw_kernel::item::weapon(class, tier), lw_kernel::item::ability(class, (tier / 2).min(5)), lw_kernel::item::armor(class, tier), 0],
-                pack: [0; 8],
+                pack: [0; lw_kernel::item::PACK_SLOTS],
+                mana: 0,
                 extra: String::new(),
             })
         }
@@ -207,11 +215,14 @@ mod tests {
 
     #[test]
     fn saves_survive_new_fields_old_versions_and_round_trips() {
-        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9], extra: String::new() };
+        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0], mana: 0, extra: String::new() };
         assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
+        // Enchanted gear, a full pack and mana potions round-trip.
+        let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; 12], mana: 4, ..s.clone() };
+        assert_eq!(parse(line(&rich).trim_end_matches('\n')), Some(rich));
         // A field from a newer version is kept and written back; a missing one is defaulted.
         let newer = parse("name=Austin\tclass=2\tlevel=7\tfame=900\tpets=3,4").unwrap();
-        assert_eq!((newer.level, newer.pack, newer.extra.as_str()), (7, [0; 8], "\tfame=900\tpets=3,4"));
+        assert_eq!((newer.level, newer.pack, newer.extra.as_str()), (7, [0; 12], "\tfame=900\tpets=3,4"));
         assert!(line(&newer).contains("\tfame=900\tpets=3,4\n"));
         // Version 3 and version 2 lines still load.
         let v3 = parse("Austin\t2\t7\t40\t12\t300\t1\t2\t3\t4\t18\t50\t66\t0\t124\t0\t0\t0\t0\t0\t0\t9").unwrap();

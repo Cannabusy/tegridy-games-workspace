@@ -52,7 +52,13 @@ const TIER_COLOR: [u32; 7] = [0x8C8F96, 0xB7BDC6, 0x6FA8DC, 0xA98CFF, 0xFFD24A, 
 /// Paint an item's icon: a silhouette for what it is, coloured by its tier.
 fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
     let mut p = Paint::new(n);
-    let c = if it.slot == item::KEY { content.dungeon(it.kind).color } else { TIER_COLOR[(it.tier as usize).min(6)] };
+    let c = if it.slot == item::KEY {
+        content.dungeon(it.kind).color
+    } else if it.slot == item::POTION {
+        [0xE0483C, 0x3E7BE8][it.kind as usize & 1]
+    } else {
+        TIER_COLOR[(it.tier as usize).min(6)]
+    };
     let (dark, light, wood) = (darken(c, 120), lighten(c, 130), 0x8A6238);
     let seg = |x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32, w: f32| {
         let (dx, dy) = (bx - ax, by - ay);
@@ -130,6 +136,15 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
                 p.fill(c, |x, y| (y - 0.6).abs() < 0.035 && (x - 0.5).abs() < 0.26);
             }
         }
+        (item::POTION, _) => {
+            // A round flask: glass, the liquid, a cork, a glint.
+            let glass = 0xBFD6E6;
+            p.fill(glass, |x, y| (x - 0.5).hypot(y - 0.62) < 0.27 || (x - 0.5).abs() < 0.09 && y > 0.2 && y < 0.45);
+            p.fill(c, |x, y| (x - 0.5).hypot(y - 0.62) < 0.22 && y > 0.5);
+            p.fill(dark, |x, y| (x - 0.5).hypot(y - 0.62) < 0.22 && y > 0.78);
+            p.fill(0x8A6238, |x, y| (x - 0.5).abs() < 0.1 && y > 0.12 && y < 0.22);
+            p.fill(0xFFFFFF, |x, y| (x - 0.4).hypot(y - 0.56) < 0.04);
+        }
         (item::RING, _) => {
             p.fill(0xD9B44A, |x, y| {
                 let d = (x - 0.5).hypot(y - 0.58);
@@ -159,6 +174,7 @@ pub fn icon_key(it: &Item) -> String {
     match it.slot {
         item::RING => format!("Ring/{}", it.tier),
         item::KEY => "Key".to_string(),
+        item::POTION => ["potion-hp", "potion-mp"][it.kind as usize & 1].to_string(),
         _ => {
             let name = it.name();
             format!("{}/{}", name.rsplit(' ').next().unwrap_or(""), it.tier)
@@ -265,12 +281,13 @@ impl Art {
     }
 
     /// An item's icon: its picture from `sprites/items` if there is one, else a painted shape.
-    pub fn icon(&self, id: u8) -> Option<&Sprite> {
-        let it = item::item(id)?;
+    /// By base id: enchantments do not change the picture (the slot's border shows rarity).
+    pub fn icon(&self, g: item::Gear) -> Option<&Sprite> {
+        let it = item::item(g)?;
         if let Some(s) = self.icon_art.get(&icon_key(&it)) {
             return Some(s);
         }
-        Some(self.icons[id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))
+        Some(self.icons[it.id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))
     }
 
     /// A named icon that is not an item: "coin", "potion-hp", "potion-mp", "scroll", ...

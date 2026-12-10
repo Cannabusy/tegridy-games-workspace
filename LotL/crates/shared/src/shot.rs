@@ -138,6 +138,12 @@ impl ShotDef {
     }
 }
 
+/// A shot's life in ticks, stretched by `far` tenths: a weapon's range enchantment. Server
+/// and client both use this, so a longer-ranged volley ends on the same tick for both.
+pub fn stretched_life(life: u16, far: u8) -> u16 {
+    (life as u32 * (10 + far as u32) / 10).min(u16::MAX as u32) as u16
+}
+
 /// Where bullet `index` of a volley is, `age` ticks after it was fired from `origin` along
 /// `angle`. A pure function in fixed point: the server and every client compute the same.
 pub fn shot_pos(d: &ShotDef, origin: V2, angle: Angle, index: u8, age: u32) -> V2 {

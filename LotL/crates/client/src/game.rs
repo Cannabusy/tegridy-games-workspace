@@ -20,7 +20,7 @@ use lw_shared::class::*;
 use lw_shared::content::Content;
 use lw_shared::dungeon;
 use lw_shared::fx::*;
-use lw_shared::item::{BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS};
+use lw_shared::item::{self, Gear, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS};
 use lw_shared::shot::{shot_pos, ShotDef};
 use lw_shared::terrain::{self, move_step, Terrain};
 use std::collections::{HashMap, VecDeque};
@@ -39,6 +39,7 @@ pub struct Controls {
     pub fire: bool,
     pub ability: bool,
     pub potion: bool,
+    pub mana: bool,
 }
 
 pub struct Ent {
@@ -133,7 +134,7 @@ impl Vol {
     }
 
     pub fn life(&self, content: &Content) -> f32 {
-        if self.flags & VF_HEAL != 0 { 10.0 } else { content.shot(self.shot).life as f32 }
+        if self.flags & VF_HEAL != 0 { 10.0 } else { lw_shared::shot::stretched_life(content.shot(self.shot).life, self.flags >> VF_FAR_SHIFT & VF_FAR_MASK) as f32 }
     }
 }
 
@@ -157,7 +158,7 @@ pub struct Float {
 pub struct Bag {
     pub x: f32,
     pub y: f32,
-    pub items: [u8; BAG_SLOTS],
+    pub items: [Gear; BAG_SLOTS],
 }
 
 pub struct Portal {
@@ -221,8 +222,15 @@ pub struct Game {
     pub floats: Vec<Float>,
     /// Warp beams and sparkles (see `vfx.rs`).
     pub vfx: Vec<crate::vfx::Vfx>,
-    pub equip: [u8; EQUIP_SLOTS],
-    pub pack: [u8; PACK_SLOTS],
+    pub equip: [Gear; EQUIP_SLOTS],
+    pub pack: [Gear; PACK_SLOTS],
+    /// Potions in the two quick slots: health, mana.
+    pub quick: [u32; 2],
+    /// When a potion was last drunk, in seconds, and which (0 health, 1 mana): for the glow.
+    pub drank: (f64, u8),
+    /// Local tick a drink was last asked for, per quick slot: a stack that shrinks soon after
+    /// was drunk from (and not dragged out of).
+    asked_drink: [u64; 2],
     pub bags: Vec<Bag>,
     pub portals: Vec<Portal>,
     /// Every instance a portal has told us about: slot -> (its map's seed, which dungeon).
@@ -295,6 +303,9 @@ impl Game {
             vfx: Vec::new(),
             equip: [0; EQUIP_SLOTS],
             pack: [0; PACK_SLOTS],
+            quick: [0; 2],
+            drank: (-1000.0, 0),
+            asked_drink: [0; 2],
             bags: Vec::new(),
             portals: Vec::new(),
             routes: HashMap::new(),
@@ -348,7 +359,7 @@ impl Game {
 
     /// Ticks between this character's attacks.
     pub fn fire_period(&self) -> f64 {
-        fire_period_q8(self.dex(), class(self.class).weapon.rate_pct) as f64 / 256.0
+        fire_period_q8(self.dex(), item::fire_spec(self.class, self.equip[0]).rate_pct) as f64 / 256.0
     }
 
     /// The delayed timeline: the server tick other entities are drawn at.
@@ -416,13 +427,25 @@ impl Game {
     pub fn on_message(&mut self, b: &[u8], arrival: f64) {
         match b.first() {
             Some(&S_SNAP) => self.on_snapshot(b, arrival),
-            Some(&S_INV) if b.len() >= 14 => {
-                self.equip.copy_from_slice(&b[1..5]);
-                self.pack.copy_from_slice(&b[5..13]);
-                self.bags = b[14..]
+            Some(&S_INV) if b.len() > INV_HEAD => {
+                let gear = |at: usize| u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
+                self.equip = std::array::from_fn(|i| gear(1 + 4 * i));
+                self.pack = std::array::from_fn(|i| gear(1 + 4 * (EQUIP_SLOTS + i)));
+                let q = 1 + 4 * (EQUIP_SLOTS + PACK_SLOTS);
+                let quick = [u16::from_le_bytes([b[q], b[q + 1]]) as u32, u16::from_le_bytes([b[q + 2], b[q + 3]]) as u32];
+                // One fewer in a stack soon after asking to drink: a potion was drunk.
+                for k in 0..2 {
+                    if quick[k] + 1 == self.quick[k] && self.ticks.saturating_sub(self.asked_drink[k]) < 45 {
+                        self.drank = (arrival, k as u8);
+                        let color = if k == 0 { crate::vfx::HEALTH_COLOR } else { crate::vfx::MANA_COLOR };
+                        self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Sparkle(color), arrival));
+                    }
+                }
+                self.quick = quick;
+                self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
-                    .take(b[13] as usize)
-                    .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: r[4..12].try_into().unwrap_or([0; 8]) })
+                    .take(b[INV_HEAD] as usize)
+                    .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: std::array::from_fn(|i| u32::from_le_bytes([r[4 + 4 * i], r[5 + 4 * i], r[6 + 4 * i], r[7 + 4 * i]])) })
                     .collect();
             }
             Some(&S_PORTALS) if b.len() >= 2 => {
@@ -610,9 +633,6 @@ impl Game {
             } else if delta >= 12 && !self.was_dead && me.level == before.level && me.max_hp == before.max_hp {
                 self.floats.push(Float { x, y, text: format!("+{delta}"), color: 0x9DFF7A, at: now });
             }
-            if me.potions < before.potions && !dead {
-                self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Sparkle(crate::vfx::HEALTH_COLOR), now));
-            }
             if dead != self.was_dead && !dead {
                 self.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::WarpIn, x, y, now));
             }
@@ -699,7 +719,12 @@ impl Game {
                 msg.flags |= IN_MOVE;
                 msg.mv = mv;
             }
-            msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY | c.potion as u8 * IN_POTION;
+            msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY | c.potion as u8 * IN_POTION | c.mana as u8 * IN_MANA;
+            for (k, asked) in [c.potion, c.mana].into_iter().enumerate() {
+                if asked {
+                    self.asked_drink[k] = self.ticks;
+                }
+            }
         }
         let mut b = Vec::with_capacity(INPUT_BYTES);
         msg.encode(&mut b);
@@ -731,25 +756,28 @@ impl Game {
         let def = class(self.class);
         if c.fire && self.fire_cd < 256 && !safe && self.equip[0] != 0 {
             let w = &def.weapon;
-            self.fire_cd += fire_period_q8(self.dex(), w.rate_pct);
+            let spec = item::fire_spec(self.class, self.equip[0]);
+            self.fire_cd += fire_period_q8(self.dex(), spec.rate_pct);
             self.last_shot = self.ticks as f64;
+            let far = ((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8;
             self.vols.push(Vol {
                 origin: self.pos,
                 start: now_tick,
                 base: c.aim,
-                spread: ring_spread(w.shots, w.spread),
-                count: w.shots,
+                spread: ring_spread(spec.shots, spec.spread),
+                count: spec.shots,
                 shot: w.shot_in(&self.content),
-                flags: self.content.shot(w.shot_in(&self.content)).pierce as u8 * VF_PIERCE,
-                live: (1u64 << w.shots) - 1,
+                flags: (self.content.shot(w.shot_in(&self.content)).pierce || spec.pierce) as u8 * VF_PIERCE | far << VF_FAR_SHIFT,
+                live: (1u64 << spec.shots) - 1,
                 delayed: false,
                 mine: true,
             });
         }
         let a = &def.ability;
-        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= a.cost && self.equip[1] != 0 {
-            self.ability_cd = a.cooldown;
-            self.me.mp -= a.cost;
+        let (cost, cooldown) = item::ability_cost(self.class, self.equip[1]);
+        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 {
+            self.ability_cd = cooldown;
+            self.me.mp -= cost;
             self.last_cast = self.ticks as f64;
             let origin = ability_origin(self.class, self.pos, c.aim, c.reach);
             self.casts.push((self.stats.last_arrival, tiles_f(origin.x), tiles_f(origin.y)));

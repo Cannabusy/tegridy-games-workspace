@@ -165,12 +165,14 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
     }
     c.aim = if c.fire || c.ability { c.aim } else { c.mv.unwrap_or(0) };
     c.potion = (g.me.hp as u32) * 100 < g.me.max_hp as u32 * 35 && g.me.potions > 0;
+    c.mana = (g.me.mp as u32) * 100 < g.me.max_mp as u32 * 20 && g.quick[1] > 0;
     (c, None)
 }
 
 /// Keyboard and mouse into one tick's controls. Movement and aim are relative to the screen,
 /// so they are turned by the camera's angle to get world directions.
-fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool, potion: bool, at_portal: bool) -> Controls {
+#[allow(clippy::too_many_arguments)]
+fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool, potion: bool, mana: bool, at_portal: bool) -> Controls {
     let dx = ev.down(b'D') as i32 - ev.down(b'A') as i32;
     let dy = ev.down(b'S') as i32 - ev.down(b'W') as i32;
     let (ax, ay) = (ev.mouse.0 as f32 - centre.0, ev.mouse.1 as f32 - centre.1);
@@ -182,6 +184,7 @@ fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool,
         // Space steps through a portal when standing at one; anywhere else it is the ability.
         ability: (ev.down(KEY_SPACE) && !at_portal) || ev.rmb,
         potion,
+        mana,
     }
 }
 
@@ -239,7 +242,7 @@ fn main() {
     let start = Instant::now();
     let mut session: Option<(Game, net::Link)> = None;
     let (mut acc, mut last) = (0.0f64, 0.0f64);
-    let (mut autofire, mut potion) = (false, false);
+    let (mut autofire, mut potion, mut mana) = (false, false, false);
     let mut hud = ui::Hud::default();
     let settings_path = beside("settings.cfg");
     let mut settings = ui::Settings::load(&settings_path);
@@ -324,6 +327,7 @@ fn main() {
             }
             let menu_open = page != ui::Page::Closed;
             potion |= ev.hit(b'F') && !menu_open;
+            mana |= ev.hit(b'V') && !menu_open;
             if ev.hit(b'R') && !g.in_lobby() && !menu_open {
                 // In the Wilderness the server refuses until the combat timer runs out; say so.
                 if g.teleport_wait() > 0 {
@@ -363,9 +367,9 @@ fn main() {
                     }
                     c
                 } else {
-                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy, potion, at_portal)
+                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy, potion, mana, at_portal)
                 };
-                potion = false;
+                (potion, mana) = (false, false);
                 if !g.tick(c, link) {
                     lost = true;
                 }
@@ -385,6 +389,14 @@ fn main() {
                 match act {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
+                    ui::Act::Forge(reroll) => g.action(link, ACT_FORGE, reroll as u8, 0),
+                    ui::Act::Drink(k) => {
+                        if k == 0 {
+                            potion = true;
+                        } else {
+                            mana = true;
+                        }
+                    }
                 }
             }
             let (pet_act, over_pets) = pets::window(&mut canvas, &art, g, &ev, view_w, now);
@@ -476,7 +488,7 @@ fn main() {
             if let Some((g, _)) = &session {
                 println!("played {} ticks as a level {} {}: hp {}/{}, mp {}/{}", g.ticks, g.me.level, class(g.class).name, g.me.hp, g.me.max_hp, g.me.mp, g.me.max_mp);
                 println!("visited: lobby {}, realm {}, dungeon {}", seen[0], seen[1], seen[2]);
-                let names = |ids: &[u8]| ids.iter().filter_map(|&i| item::item(i)).map(|i| i.name()).collect::<Vec<_>>().join(", ");
+                let names = |ids: &[item::Gear]| ids.iter().filter_map(|&i| item::item(i)).map(|i| i.name()).collect::<Vec<_>>().join(", ");
                 println!("wearing: {}.  carrying: {}.  loot bags: {}", names(&g.equip), names(&g.pack), g.bags.len());
                 println!("prediction: {} inputs sent, {} corrections, worst {:.3} tiles", g.stats.inputs, g.stats.corrections, g.stats.worst_error);
                 println!("network: {} snapshots, {:.1} records each, worst gap {:.0} ms, {:.1} KB/s", g.stats.snapshots, g.stats.records as f64 / g.stats.snapshots.max(1) as f64, g.stats.worst_gap_ms, meter.kbps);
