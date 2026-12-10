@@ -428,6 +428,8 @@ pub struct WeaponFx {
     pub tiers: (u8, u8),
     /// An enchantment the weapon must carry (an index into `item::ENCHANTS`).
     pub enchant: Option<u8>,
+    /// A variant the weapon must be (`item::WEAPON_VARIANTS`, its number within the family).
+    pub variant: Option<u8>,
     pub shot: u8,
 }
 
@@ -443,8 +445,16 @@ fn read_weapon_fx(o: &Json, shots: &[&str]) -> Result<WeaponFx, String> {
         None => None,
         Some(name) => Some(crate::item::ENCHANTS.iter().position(|e| !e.name.is_empty() && e.name.eq_ignore_ascii_case(name)).ok_or_else(|| format!("no enchantment \"{name}\""))? as u8),
     };
+    let variant = match o.get("variant").and_then(Json::str) {
+        None => None,
+        Some(name) => Some(
+            (1..=crate::item::WEAPON_VARIANTS.len() as u8)
+                .find(|&v| crate::item::variant_def(family, v).is_some_and(|d| d.2.eq_ignore_ascii_case(name)))
+                .ok_or_else(|| format!("{fam} has no variant \"{name}\""))?,
+        ),
+    };
     let shot = find(shots, o, "shot", "shot")? as u8;
-    Ok(WeaponFx { family, tiers, enchant, shot })
+    Ok(WeaponFx { family, tiers, enchant, variant, shot })
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -675,7 +685,11 @@ impl Content {
         let Some(it) = crate::item::item(weapon).filter(|it| it.slot == crate::item::WEAPON) else { return own };
         self.weapon_fx
             .iter()
-            .find(|fx| fx.family == it.kind && (fx.tiers.0..=fx.tiers.1).contains(&it.tier) && fx.enchant.is_none_or(|e| it.mods.ench.iter().any(|x| x.kind == e)))
+            .find(|fx| {
+                fx.family == it.kind
+                    && (fx.tiers.0..=fx.tiers.1).contains(&it.tier) && fx.enchant.is_none_or(|e| it.mods.ench.iter().any(|x| x.kind == e))
+                    && fx.variant.is_none_or(|v| v == it.mods.variant)
+            })
             .map_or(own, |fx| fx.shot)
     }
 
@@ -969,6 +983,9 @@ impl Content {
                 if fx.tiers != (0, u8::MAX) {
                     f.push(("tiers", Json::Arr(vec![n(fx.tiers.0 as f64), n(fx.tiers.1 as f64)])));
                 }
+                if let Some(d) = fx.variant.and_then(|v| crate::item::variant_def(fx.family, v)) {
+                    f.push(("variant", s(d.2)));
+                }
                 if let Some(e) = fx.enchant {
                     f.push(("enchant", s(crate::item::ENCHANTS[e as usize % crate::item::ENCHANTS.len()].name)));
                 }
@@ -1082,8 +1099,12 @@ mod weapon_fx_tests {
         assert_eq!(id(c.weapon_shot(item::weapon(2, 6), rifle)), "heavy-round");
         // An enchantment's look wins over the tier's.
         let hex = item::ENCHANTS.iter().position(|e| e.name == "Hexing").unwrap() as u8;
-        let mods = item::Mods { rarity: 1, ench: [item::Ench { kind: hex, grade: 1 }, item::Ench::default(), item::Ench::default(), item::Ench::default()] };
+        let mods = item::Mods { variant: 0, rarity: 1, ench: [item::Ench { kind: hex, grade: 1 }, item::Ench::default(), item::Ench::default(), item::Ench::default()] };
         assert_eq!(id(c.weapon_shot(mods.pack() | item::weapon(2, 6), rifle)), "rifle-hex-round");
+        // A reskinned drop fires its own look, whatever the tier rule says.
+        let awp = (1..=8).find(|&v| item::variant_def(2, v).is_some_and(|d| d.2 == "AWP")).unwrap();
+        let m = item::Mods { variant: awp, ..item::Mods::default() };
+        assert_eq!(id(c.weapon_shot(m.pack() | item::weapon(2, 6), rifle)), "awp-round");
         // Not a weapon: its own shot.
         assert_eq!(c.weapon_shot(item::armor(2, 3), rifle), rifle);
         // Round trip.

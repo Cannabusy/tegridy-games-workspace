@@ -15,6 +15,14 @@
     "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord", "zombie-general", "iron-warden"]
   },
   "weapon_fx": [
+    { "weapon": "Rifle", "variant": "Karabiner 98k", "shot": "kar-round" },
+    { "weapon": "Rifle", "variant": "FAMAS", "shot": "famas-round" },
+    { "weapon": "Rifle", "variant": "SCAR-L", "shot": "scar-round" },
+    { "weapon": "Rifle", "variant": "HK417", "shot": "hk-round" },
+    { "weapon": "Rifle", "variant": "AWP", "shot": "awp-round" },
+    { "weapon": "Pistol", "variant": "Flare Gun", "shot": "flare-round" },
+    { "weapon": "Pistol", "variant": "AP-9", "shot": "ap9-round" },
+    { "weapon": "Pistol", "variant": "Desert Eagle Mark XIX", "shot": "gold-round" },
     { "weapon": "Rifle", "enchant": "Full Auto", "shot": "full-auto-round" },
     { "weapon": "Pistol", "enchant": "Dead Eye", "shot": "dead-eye-round" },
     { "weapon": "Bow", "enchant": "Hail of Arrows", "shot": "hail-arrow" },

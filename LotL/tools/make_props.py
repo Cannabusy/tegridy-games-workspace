@@ -54,6 +54,13 @@ SRC = {
     # Fourth round: Austin's portal sheets, 8 x 3 cells of 64 px (idle loop, opening, closing).
     "portals": "Portals",
     "craft": "Crafting-Resources-Icons-48px-FREE-Sample/sprites/1x",  # 01_iron_ore.png .., 48 px
+    # Fifth round: more guns (weapon variants, item::WEAPON_VARIANTS) and grenades.
+    "gunpack3": "Gun pack 3/Single Images",      # Karabiner 98k big.png, SCAR-L.png, ...
+    "gunpack4": "Single Images",                 # AP-9.png, FMG-9.png, ...
+    "sixguns": "6PixelGuns",                     # <Gun>/<Gun>_00.png animation frames
+    "pixelguns2": "PixelGuns2/Spritesheets",     # Flare Gun.png: frames stacked, 60 x 40
+    "freeguns": "free-guns-pixel-art",           # Grenade-1.png .. 3, 32 px
+    "grenade": "grenade-v1",                     # grenade-v1-ad77e6ad.png: 10 x 13 frames of 300 x 200
     "dark": "DarkSpells/DarkSpells",     # DarkSpell_01/DarkSpell_01_spritesheet.png              # 1024 x 1344 sheets of 64 px icons; column 2 is chest armour
 }
 
@@ -107,6 +114,21 @@ for t, n in enumerate([25, 34, 45, 36, 40, 33, 59]):
     ICONS[f"Plate/{t}"] = ("armor", n)
 for t, n in enumerate([42, 11, 21, 14, 8, 31, 41]):
     ICONS[f"Leather/{t}"] = ("armor", n)
+# Weapon variants (item::WEAPON_VARIANTS): "<pack>:<file>[:<crop x,y,w,h>]".
+ICONS["Rifle/v1"] = ("fit", "gunpack3:Karabiner 98k big.png")
+ICONS["Rifle/v2"] = ("fit", "sixguns:FAMAS/FAMAS_00.png")
+ICONS["Rifle/v3"] = ("fit", "gunpack3:SCAR-L.png")
+ICONS["Rifle/v4"] = ("fit", "sixguns:417/417_00.png")
+ICONS["Rifle/v5"] = ("fit", "sixguns:AWP/AWP_00.png")
+ICONS["Pistol/v1"] = ("fit", "pixelguns2:Flare Gun.png:0,0,60,40")
+ICONS["Pistol/v2"] = ("fit", "gunpack4:AP-9.png")
+ICONS["Pistol/v3"] = ("fit", "sixguns:Desert Eagle/DEagle_0.png")
+# Grenades: the Mills bomb and pineapple are the segmented one, the concussion grenade the
+# banded cylinder, the thermite grenade the olive one (tiers 0-2 keep painted icons).
+ICONS["Grenade/3"] = ("fit", "freeguns:Grenade-2.png")
+ICONS["Grenade/4"] = ("fit", "freeguns:Grenade-2.png")
+ICONS["Grenade/5"] = ("fit", "freeguns:Grenade-3.png")
+ICONS["Grenade/6"] = ("fit", "freeguns:Grenade-1.png")
 ICONS["Key"] = ("icon", 19)
 ICONS["potion-hp"] = ("potion", "Red")
 ICONS["potion-mp"] = ("potion", "Blue")
@@ -199,6 +221,18 @@ class Src:
                 k = (ICON_CELL - 4) / im.width
                 im = snap_alpha(im.resize((ICON_CELL - 4, max(1, round(im.height * k))), Image.BOX))
             return pop(im)
+        if kind == "fit":
+            # Any picture from the fifth round of packs, cropped, trimmed and shrunk to fit a cell.
+            key, name, *crop = which.split(":")
+            im = Image.open(self.path(key, name)).convert("RGBA")
+            if crop:
+                x, y, w, h = (int(v) for v in crop[0].split(","))
+                im = im.crop((x, y, x + w, y + h))
+            im = im.crop(im.getbbox())
+            k = min(1.0, (ICON_CELL - 6) / im.width, (ICON_CELL - 6) / im.height)
+            if k < 1.0:
+                im = snap_alpha(im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.BOX))
+            return im
         if kind == "rezok":
             # Rezok's guns are drawn at twice the scale of Deymoons' doubled pistols: halve them.
             return half(Image.open(self.path("mags", f"{which}/{which}FullRightFace.png")).convert("RGBA"))
@@ -624,7 +658,38 @@ def weapon_fx_art():
         "MagnumRound": make_tracer(0x7A3A10, 0xFFA040, 0xFFF8E0, length=18, thick=2),
         "DeadEyeRound": make_tracer(0x5A0A1A, 0xFF3A5A, 0xFFE0E8, length=22, thick=2, frames=3, crackle=0xFF8AA0, seed=13),
         "BallRound": make_ball_round(),
+        # Weapon variants (item::WEAPON_VARIANTS), each with a look of its own.
+        "KarRound": make_tracer(0x4A3A2A, 0xB8B0A0, 0xFFFFF0, length=16),
+        "FamasRound": make_tracer(0x10306A, 0x4A8AFF, 0xE0F0FF, length=20),
+        "ScarRound": make_tracer(0x5A4A20, 0xE0C060, 0xFFFFE0, length=22, thick=2),
+        "HkRound": make_tracer(0x5A5A5A, 0xE8E8E8, 0xFFFFFF, length=24, thick=2, frames=3, crackle=0xFFFFFF, seed=17),
+        "AwpRound": make_tracer(0x0A2A3A, 0x5AE0E0, 0xFFFFFF, length=32, thick=2, frames=3, crackle=0xA0FFFF, seed=19),
+        "FlareRound": make_flare_round(),
+        "Ap9Round": make_tracer(0x0A3A3A, 0x3AE0C0, 0xE0FFF8, length=12, frames=3, crackle=0x8AFFE0, seed=23),
+        "GoldRound": make_tracer(0x6A4A00, 0xFFD040, 0xFFFFE0, length=20, thick=2, frames=3, crackle=0xFFE890, seed=29),
     }
+
+
+def make_flare_round(frames=3):
+    """A burning flare: a hot red-orange ball with a smoky, sparking trail, 20 x 9."""
+    import random
+    out = []
+    for f in range(frames):
+        rnd = random.Random(31 + f)
+        img = Image.new("RGBA", (20, 9))
+        px = img.load()
+        for x in range(14):
+            a = int(30 + 120 * x / 13)
+            px[x, 4 + rnd.choice([-1, 0, 0, 1])] = rgba(0xFF5A2A if x > 8 else 0x8A3A2A, a)
+        for _ in range(4):
+            px[rnd.randrange(2, 14), rnd.choice([2, 3, 5, 6])] = rgba(0xFFC060, 200)
+        for dx in range(-2, 3):
+            for dy in range(-2, 3):
+                d = dx * dx + dy * dy
+                if d <= 5:
+                    px[16 + dx, 4 + dy] = rgba(0xFFFFE0 if d == 0 else 0xFFB040 if d <= 2 else 0xFF4A1A, 255 if d <= 2 else 200 - 40 * f)
+        out.append(img)
+    return out
 
 
 def make_frag_shard(frames=4):
@@ -941,6 +1006,11 @@ def main():
         sheet = Image.open(os.path.join(src.folder, SRC[key], path)).convert("RGBA")
         frames = [sheet.crop((k * fw, 0, k * fw + fw, sheet.height)) for k in range(sheet.width // fw)]
         prop(name, frames, anchor, fps=fps)
+    # The grenade blast (props::GRENADE_BLAST): the explosion half of the pack's throw (frames
+    # 49-118 of 127, every second one), cropped round where the grenade lands.
+    sheet = Image.open(os.path.join(src.folder, SRC["grenade"], "grenade-v1-ad77e6ad.png")).convert("RGBA")
+    blast = [sheet.crop(((k % 10) * 300 + 60, (k // 10) * 200 + 40, (k % 10) * 300 + 300, (k // 10) * 200 + 200)) for k in range(49, 119, 2)]
+    prop("grenade-blast", blast, [118, 128], fps=30)
     with open(os.path.join(OUT, "props", "index.json"), "w") as f:
         json.dump(props, f, indent=1)
 

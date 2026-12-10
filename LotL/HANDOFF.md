@@ -1078,3 +1078,14 @@ for 10 s" and "monsters don't stack".
 - Gun names now match their icons: rifles Martini-Henry, Winchester 1873, AK-47, IMI Galil,
   M4A1 Carbine, FN F2000, Barrett M82; pistols (family renamed from Revolver) Flintlock, S&W
   Model 3, Mauser C96, Luger P08, Colt M1911, .357 Magnum, Desert Eagle.
+- Reskinned drops (`item::WEAPON_VARIANTS`, Gear bits 52-55 = `Mods.variant`): another gun
+  of the same family and tier with its own name, icon (`Rifle/v1`..) and look (rule field
+  `"variant": "<name>"`, listed first in weapon_fx). Same stats. One weapon drop in
+  `VARIANT_ODDS` (8) is a variant where its tier has one; rerolls keep it, the Smith's upgrade
+  makes the gun standard. Rifles: Karabiner 98k (T1), FAMAS (T3), SCAR-L (T4), HK417 (T5),
+  AWP (T6); pistols: Flare Gun (T0), AP-9 (T4), Desert Eagle Mark XIX (T6). Never reorder a
+  family's entries (saves store the index). Icons come from Austin's Gun pack 3/4,
+  6PixelGuns and PixelGuns2 via `"fit"` in make_props ICONS.
+- Grenades: Grenade/3-6 icons from free-guns-pixel-art; the Frag Grenade (and enemy bombs
+  that throw `frag-shard`) plays `props::GRENADE_BLAST` where it lands (client game.rs),
+  cut from the vfxsmith grenade sheet (MIT, frames 49-118).

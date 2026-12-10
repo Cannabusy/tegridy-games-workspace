@@ -127,13 +127,15 @@ pub struct Props {
 }
 
 /// Spell bursts: prop name, height in tiles, seconds it plays.
-pub const BURSTS: [(&str, f32, f32); 6] = [("holy-nova", 2.6, 0.55), ("heal", 1.9, 0.66), ("smite", 1.5, 0.5), ("holy-shield", 2.0, 0.6), ("dark-burst", 3.2, 0.56), ("heavens-fury", 4.0, 0.75)];
+pub const BURSTS: [(&str, f32, f32); 7] = [("holy-nova", 2.6, 0.55), ("heal", 1.9, 0.66), ("smite", 1.5, 0.5), ("holy-shield", 2.0, 0.6), ("dark-burst", 3.2, 0.56), ("heavens-fury", 4.0, 0.75), ("grenade-blast", 4.2, 1.15)];
 pub const HOLY_NOVA: u8 = 0;
 pub const HEAL: u8 = 1;
 pub const SMITE: u8 = 2;
 pub const HOLY_SHIELD: u8 = 3;
 pub const DARK_BURST: u8 = 4;
 pub const HEAVENS_FURY: u8 = 5;
+/// A grenade going off: flash, fireball, smoke (the Frag Grenade, and bombs that throw shards).
+pub const GRENADE_BLAST: u8 = 6;
 
 impl Props {
     /// `dir` is the content pack's `sprites` folder.

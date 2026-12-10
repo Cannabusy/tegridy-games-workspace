@@ -211,6 +211,18 @@
   "Pistol/5": 86,
   "Pistol/6": 87,
   "Rifle/7": 208,
-  "Pistol/7": 209
+  "Pistol/7": 209,
+  "Rifle/v1": 210,
+  "Rifle/v2": 211,
+  "Rifle/v3": 212,
+  "Rifle/v4": 213,
+  "Rifle/v5": 214,
+  "Pistol/v1": 215,
+  "Pistol/v2": 216,
+  "Pistol/v3": 217,
+  "Grenade/3": 218,
+  "Grenade/4": 219,
+  "Grenade/5": 220,
+  "Grenade/6": 221
  }
 }

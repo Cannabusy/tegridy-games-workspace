@@ -345,7 +345,7 @@ fn quick_slots_pack_and_the_smith() {
     w.step();
 
     // The Smith: an upgrade raises the tier and keeps the enchantments, for gold.
-    let m = Mods { rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
+    let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
     w.chars[id as usize].equip[0] = item::weapon(KNIGHT, 0) | m.pack();
     w.chars[id as usize].recompute();
     w.chars[id as usize].gold += 1000;

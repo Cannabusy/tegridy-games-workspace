@@ -993,6 +993,13 @@ impl Game {
                 return true;
             }
             let radius = tiles_f(def.radius());
+            // A grenade going off where it lands, whoever threw it.
+            if !v.flashed && def.id == "frag-shard" {
+                v.flashed = true;
+                if age < 3.0 {
+                    sparks.push(Vfx::new(VfxKind::Burst(crate::props::GRENADE_BLAST), tiles_f(v.origin.x), tiles_f(v.origin.y), now));
+                }
+            }
             // The attack leaving its owner: a muzzle flash for guns, a ring for the rest.
             if !v.flashed {
                 v.flashed = true;

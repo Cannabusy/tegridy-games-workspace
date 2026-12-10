@@ -238,6 +238,11 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
         item::POTION => ["potion-hp", "potion-mp", "tincture-fury", "tincture-ward"][it.kind as usize & 3].to_string(),
         // Herb and ore are painted; essence is the gem the Market already shows for it.
         item::MATERIAL => ["herb", "ore", "gem"][(it.kind as usize).min(2)].to_string(),
+        // A reskinned gun has a picture of its own.
+        item::WEAPON if it.mods.variant > 0 => match item::variant_def(it.kind, it.mods.variant) {
+            Some(d) => d.3.to_string(),
+            None => format!("{}/{}", it.kind_name(), it.tier),
+        },
         _ => format!("{}/{}", it.kind_name(), it.tier),
     }
 }
