@@ -1,0 +1,637 @@
+//! Pets on the client: the art (cats, birds, eggs, the incubator), what the server says about
+//! your pets and the pets around you, the companions trotting after their owners, the Pet
+//! Sitter in the lobby, and the Pets window (P).
+//!
+//! A pet has no position on the server: it acts from its owner's. Here it is a follower that
+//! eases after its owner, so it moves like an animal and not like a cursor, and it leaps or
+//! hops whenever one of its volleys arrives.
+
+use crate::assets::Art;
+use crate::game::Game;
+use crate::render::View;
+use crate::ui::{button, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use lw_draw::atlas::At;
+use lw_draw::gfx::{Canvas, Look, Sprite};
+use lw_draw::platform::Events;
+use lw_protocol::*;
+use lw_shared::content::{Content, IDLE};
+use lw_shared::fx::{ONE, V2};
+use lw_shared::pet::{self, Book, Egg, Look as PetLook};
+use std::collections::HashMap;
+use std::path::Path;
+
+// The kernel's pet requests (`lw_kernel::world::pets::PET_*`).
+pub const PET_BUY: u8 = 1;
+pub const PET_INCUBATE: u8 = 2;
+pub const PET_ACTIVE: u8 = 3;
+pub const PET_UPGRADE: u8 = 4;
+pub const PET_REROLL: u8 = 5;
+pub const PET_RELEASE: u8 = 6;
+
+/// The skin the Pet Sitter wears.
+const SITTER_SKIN: &str = "renegade-caster";
+const OUTLINE: u32 = 0x05080C;
+
+// ---- Art ---------------------------------------------------------------------------------------
+
+/// One cat's clips, facing right and flipped to face left.
+struct CatArt {
+    idle: Vec<[Sprite; 2]>,
+    walk: Vec<[Sprite; 2]>,
+    run: Vec<[Sprite; 2]>,
+    sit: Vec<[Sprite; 2]>,
+    meow: Vec<[Sprite; 2]>,
+}
+
+pub struct PetArt {
+    cats: Vec<CatArt>,
+    /// Bird rows, four facings each: front-left, front-right, back-right, back-left.
+    birds: Vec<[Sprite; 4]>,
+    /// Egg designs: the whole egg, then five frames of hatching.
+    eggs: Vec<Vec<Sprite>>,
+    /// Box, nest, cover, lamp, beam.
+    incubator: Vec<Sprite>,
+    loaded: bool,
+}
+
+fn crop(img: &lw_draw::png::Image, x: usize, y: usize, w: usize, h: usize) -> Vec<u8> {
+    let mut out = vec![0u8; w * h * 4];
+    for row in 0..h {
+        for col in 0..w {
+            let (sx, sy) = (x + col, y + row);
+            if sx < img.w && sy < img.h {
+                let s = (sy * img.w + sx) * 4;
+                out[(row * w + col) * 4..(row * w + col) * 4 + 4].copy_from_slice(&img.rgba[s..s + 4]);
+            }
+        }
+    }
+    out
+}
+
+fn flip(rgba: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let mut out = vec![0u8; rgba.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let (a, b) = ((y * w + x) * 4, (y * w + w - 1 - x) * 4);
+            out[b..b + 4].copy_from_slice(&rgba[a..a + 4]);
+        }
+    }
+    out
+}
+
+fn read(dir: &Path, file: &str) -> Option<lw_draw::png::Image> {
+    lw_draw::png::decode(&std::fs::read(dir.join(file)).ok()?).ok()
+}
+
+impl PetArt {
+    pub fn load(sprites: &Path) -> PetArt {
+        let dir = sprites.join("pets");
+        let mut art = PetArt { cats: Vec::new(), birds: Vec::new(), eggs: Vec::new(), incubator: Vec::new(), loaded: false };
+        // A cat clip: 50 px frames in a row, the feet on row 32, facing right.
+        let clip = |name: &str| -> Vec<[Sprite; 2]> {
+            let Some(img) = read(&dir, name) else { return Vec::new() };
+            (0..img.w / 50)
+                .map(|f| {
+                    let px = crop(&img, f * 50, 0, 50, 50);
+                    [Sprite::outlined(&px, 50, 50, 25, 32, OUTLINE), Sprite::outlined(&flip(&px, 50, 50), 50, 50, 25, 32, OUTLINE)]
+                })
+                .collect()
+        };
+        for n in 1..=6 {
+            art.cats.push(CatArt {
+                idle: clip(&format!("cat-{n}-idle.png")),
+                walk: clip(&format!("cat-{n}-walk.png")),
+                run: clip(&format!("cat-{n}-run.png")),
+                sit: clip(&format!("cat-{n}-sit.png")),
+                meow: clip(&format!("cat-{n}-meow.png")),
+            });
+        }
+        if let Some(img) = read(&dir, "birds.png") {
+            for row in 0..img.h / 8 {
+                art.birds.push(std::array::from_fn(|col| Sprite::outlined(&crop(&img, col * 8, row * 8, 8, 8), 8, 8, 4, 8, OUTLINE)));
+            }
+        }
+        if let Some(img) = read(&dir, "eggs.png") {
+            for row in 0..img.h / 16 {
+                art.eggs.push((0..6).map(|col| Sprite::outlined(&crop(&img, col * 16, row * 16, 16, 16), 16, 16, 8, 15, OUTLINE)).collect());
+            }
+        }
+        if let Some(img) = read(&dir, "incubator.png") {
+            for i in 0..5 {
+                art.incubator.push(Sprite::from_rgba(&crop(&img, i * 26, 0, 26, 26), 26, 26, 13, 26));
+            }
+        }
+        art.loaded = !art.cats.iter().any(|c| c.idle.is_empty()) && art.birds.len() >= 37 && art.eggs.len() >= 32 && art.incubator.len() == 5;
+        if !art.loaded {
+            eprintln!("pet art is missing from {} (run tools/import_pets.py): pets are drawn as dots", dir.display());
+        }
+        art
+    }
+
+    fn egg(&self, look: u8, frame: usize) -> Option<&Sprite> {
+        self.eggs.get(look as usize).and_then(|e| e.get(frame.min(5)))
+    }
+}
+
+/// The skin index of the Pet Sitter, for warming the atlas.
+pub fn sitter_skin(content: &Content) -> Option<usize> {
+    content.skins.iter().position(|s| s.id == SITTER_SKIN)
+}
+
+// ---- State -------------------------------------------------------------------------------------
+
+/// A pet drawn following its owner, in tiles.
+pub struct Follower {
+    x: f32,
+    y: f32,
+    /// Its speed last frame, tiles a second, and which way it last faced on screen.
+    speed: f32,
+    left: bool,
+    /// Bird facing column.
+    col: usize,
+    still_since: f64,
+    /// When it last attacked, and toward where.
+    attack_at: f64,
+    attack_to: (f32, f32),
+    species: u8,
+    rarity: u8,
+    seen: f64,
+}
+
+#[derive(Default)]
+pub struct Pets {
+    pub book: Book,
+    /// Seconds the incubating egg still needed when the book arrived, and when that was.
+    hatch_secs: u16,
+    book_at: f64,
+    have_book: bool,
+    /// Pets near you: owner id -> (species, rarity, level).
+    near: HashMap<u16, (u8, u8, u8)>,
+    followers: HashMap<u16, Follower>,
+    pub open: bool,
+    selected: usize,
+    /// A line for the window: what just happened.
+    note: Option<(String, u32, f64)>,
+}
+
+impl Pets {
+    /// A pet message. Returns what to announce over your head: (text, colour).
+    pub fn on_message(&mut self, b: &[u8], now: f64) -> Vec<(String, u32)> {
+        let mut say = Vec::new();
+        match b.first() {
+            Some(&S_PETBOOK) => {
+                let Some((book, secs)) = Book::decode(b) else { return say };
+                if self.have_book {
+                    if book.eggs.len() > self.book.eggs.len() {
+                        let e = book.eggs[book.eggs.len() - 1];
+                        say.push((format!("{} egg!", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES]), pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
+                    }
+                    if book.pets.len() > self.book.pets.len() && book.incubating.is_none() && self.book.incubating.is_some() {
+                        let p = book.pets[book.pets.len() - 1];
+                        let text = format!("Hatched: {} {}!", pet::RARITY_NAMES[p.rarity as usize % pet::RARITIES], p.name());
+                        self.note = Some((text.clone(), pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES], now));
+                        self.selected = book.pets.len() - 1;
+                        say.push((text, pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES]));
+                    }
+                }
+                self.book = book;
+                (self.hatch_secs, self.book_at, self.have_book) = (secs, now, true);
+                self.selected = self.selected.min(self.book.pets.len().saturating_sub(1));
+            }
+            Some(&S_PETS) if b.len() >= 2 => {
+                self.near = b[2..].chunks_exact(PET_BYTES).take(b[1] as usize).map(|r| (u16::from_le_bytes([r[0], r[1]]), (r[2], r[3] >> 4, r[3] & 15))).collect();
+            }
+            _ => {}
+        }
+        say
+    }
+
+    /// Seconds until the egg in the incubator hatches, counting down between messages.
+    pub fn hatch_left(&self, now: f64) -> f32 {
+        (self.hatch_secs as f64 - (now - self.book_at)).max(0.0) as f32
+    }
+
+    /// A volley arrived: if a pet made it, the nearest pet to where it started springs.
+    pub fn on_volley(&mut self, x: f32, y: f32, flags: u8, aim: u16, now: f64) {
+        if flags & VF_PET == 0 || flags & VF_HEAL != 0 {
+            return;
+        }
+        let a = aim as f32 / 65536.0 * std::f32::consts::TAU;
+        if let Some(f) = self.followers.values_mut().filter(|f| (f.x - x).hypot(f.y - y) < 4.0).min_by(|a, b| (a.x - x).hypot(a.y - y).total_cmp(&(b.x - x).hypot(b.y - y))) {
+            f.attack_at = now;
+            f.attack_to = (x + a.cos() * 1.2, y + a.sin() * 1.2);
+        }
+    }
+
+    /// Once a frame: every pet eases after its owner.
+    pub fn frame(&mut self, g: &Game, now: f64, alpha: f64, dt: f32) {
+        let past = g.past_tick(now);
+        let mut owners: Vec<(u16, (f32, f32), u16, (u8, u8))> = Vec::new();
+        if let (Some(p), true) = (self.book.active_pet(), g.alive() && g.have_state) {
+            owners.push((g.id, g.me_at(alpha), g.heading, (p.species, p.rarity)));
+        }
+        for (&id, &(species, rarity, _)) in &self.near {
+            if id == g.id {
+                continue;
+            }
+            if let Some(e) = g.ents.get(&id) {
+                owners.push((id, e.at(past), e.heading, (species, rarity)));
+            }
+        }
+        for &(id, (ox, oy), heading, (species, rarity)) in &owners {
+            // Behind and a little to the side of where the owner is heading.
+            let h = heading as f32 / 65536.0 * std::f32::consts::TAU;
+            let side = if id % 2 == 0 { 1.0 } else { -1.0 };
+            let (tx, ty) = (ox - h.cos() * 0.9 - h.sin() * 0.6 * side, oy - h.sin() * 0.9 + h.cos() * 0.6 * side);
+            let f = self.followers.entry(id).or_insert(Follower { x: tx, y: ty, speed: 0.0, left: false, col: 0, still_since: now, attack_at: -10.0, attack_to: (tx, ty), species, rarity, seen: now });
+            (f.species, f.rarity, f.seen) = (species, rarity, now);
+            let (dx, dy) = (tx - f.x, ty - f.y);
+            let d = dx.hypot(dy);
+            if d > 10.0 {
+                (f.x, f.y) = (tx, ty);
+            }
+            // Ease in, never faster than a sprint; stand still when close enough.
+            let step = if d < 0.35 { 0.0 } else { (d * 4.0).min(12.0) * dt };
+            let (mx, my) = if d > 0.0 { (dx / d * step.min(d), dy / d * step.min(d)) } else { (0.0, 0.0) };
+            f.x += mx;
+            f.y += my;
+            f.speed = if dt > 0.0 { step / dt } else { 0.0 };
+            if f.speed < 0.3 {
+                if now - f.still_since > 1000.0 {
+                    f.still_since = now;
+                }
+            } else {
+                f.still_since = now + 1000.0;
+            }
+            if f.speed >= 0.3 {
+                // Which way it faces is decided on screen, where left and right mean something.
+                f.left = mx < 0.0;
+                f.col = if my >= 0.0 { if mx < 0.0 { 0 } else { 1 } } else if mx >= 0.0 { 2 } else { 3 };
+            }
+        }
+        self.followers.retain(|id, f| now - f.seen < 0.5 && owners.iter().any(|o| o.0 == *id));
+    }
+
+    /// Where every pet stands, for the world's back-to-front drawing.
+    pub fn followers(&self) -> impl Iterator<Item = (u16, f32, f32)> + '_ {
+        self.followers.iter().map(|(&id, f)| (id, f.x, f.y))
+    }
+}
+
+// ---- Drawing in the world ----------------------------------------------------------------------
+
+/// Pixels of pet art to a tile, for cats and birds.
+const CAT_PX: f32 = 18.0;
+const BIRD_PX: f32 = 9.0;
+
+/// Draw one owner's pet, its feet at (sx, sy).
+pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: u16, sx: i32, sy: i32) {
+    let Some(f) = g.pets.followers.get(&owner) else { return };
+    let pa = &art.pets;
+    let since = (now - f.attack_at) as f32;
+    // A pounce: out to the enemy and back in a quarter second.
+    let (mut sx, mut sy) = (sx as f32, sy as f32);
+    if since < 0.3 {
+        let k = (since / 0.3 * std::f32::consts::PI).sin();
+        let (ax, ay) = v.at(f.attack_to.0, f.attack_to.1);
+        sx += (ax - sx) * k * 0.6;
+        sy += (ay - sy) * k * 0.6 - k * 0.3 * v.tile;
+    }
+    let ring = pet::RARITY_COLOR[f.rarity as usize % pet::RARITIES];
+    c.disc(sx, sy, 0.28 * v.tile, 0x000000, 60);
+    if f.rarity >= 2 {
+        // Rare and better pets glow faintly in their rarity's colour.
+        c.ring(sx, sy - 0.05 * v.tile, 0.34 * v.tile, 1.5, ring, 70 + 30 * f.rarity as u32);
+    }
+    if !pa.loaded {
+        c.disc(sx, sy - 0.3 * v.tile, 0.25 * v.tile, ring, 256);
+        return;
+    }
+    let screen_left = {
+        // The follower's facing in world terms, turned by the camera.
+        let (a, b) = (v.at(f.x, f.y), v.at(f.x + if f.left { -1.0 } else { 1.0 }, f.y));
+        b.0 < a.0
+    };
+    match pet::species(f.species).look {
+        PetLook::Cat(n) => {
+            let cat = &pa.cats[(n as usize).saturating_sub(1) % pa.cats.len()];
+            let (clip, fps) = if since < 0.3 {
+                (&cat.run, 16.0)
+            } else if f.speed > 4.0 {
+                (&cat.run, 14.0)
+            } else if f.speed >= 0.3 {
+                (&cat.walk, 10.0)
+            } else if since < 1.2 {
+                (&cat.meow, 8.0)
+            } else if now - f.still_since > 4.0 {
+                (&cat.sit, 1.0)
+            } else {
+                (&cat.idle, 8.0)
+            };
+            if clip.is_empty() {
+                return;
+            }
+            let frame = ((now + owner as f64 * 0.31) * fps) as usize % clip.len();
+            let s = &clip[frame][screen_left as usize];
+            c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / CAT_PX, &Look::PLAIN);
+        }
+        PetLook::Bird(row) => {
+            let Some(b) = pa.birds.get(row as usize) else { return };
+            // Facing: the follower's world direction seen through the camera.
+            let col = {
+                let (a, b2) = (v.at(f.x, f.y), v.at(f.x + if f.col == 0 || f.col == 3 { -1.0 } else { 1.0 }, f.y + if f.col <= 1 { 1.0 } else { -1.0 }));
+                let (dx, dy) = (b2.0 - a.0, b2.1 - a.1);
+                if dy >= 0.0 { if dx < 0.0 { 0 } else { 1 } } else if dx >= 0.0 { 2 } else { 3 }
+            };
+            let t = now + owner as f64 * 0.43;
+            let hop = if since < 0.35 {
+                (since / 0.35 * std::f32::consts::PI).sin() * 0.45
+            } else if f.speed >= 0.3 {
+                ((t * 9.0).sin().abs() as f32) * 0.18
+            } else {
+                // Now and then a little hop on the spot.
+                let k = (t * 0.7).fract() as f32;
+                if k < 0.12 { (k / 0.12 * std::f32::consts::PI).sin() * 0.12 } else { 0.0 }
+            };
+            c.blit_scaled(&b[col], sx as i32, (sy - hop * v.tile) as i32, v.tile / BIRD_PX, &Look::PLAIN);
+        }
+    }
+    let _ = g;
+}
+
+/// The Pet Sitter: she stands at her place in the lobby, turned to face you.
+pub fn draw_sitter(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, sx: i32, sy: i32) {
+    let Some(skin) = sitter_skin(&g.content) else { return };
+    let mid = art.atlas.body_mid(skin);
+    c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 60);
+    let at = pet::sitter(g.map.lobby());
+    let (mx, my) = g.me_at(1.0);
+    let face = crate::game::angle_of(my - at.y as f32 / ONE as f32, mx - at.x as f32 / ONE as f32);
+    let top = art.atlas.draw(c, skin, IDLE, face.wrapping_sub(v.angle), At::Time(now), sx, sy + mid, &Look::PLAIN);
+    let name = "Pet Sitter";
+    let y = sy + mid - top - art.small.line - 2;
+    c.label(&art.small, sx - art.small.width(name) / 2, y, name, 0xFF8FC8);
+    if g.at_sitter() && !g.pets.open {
+        let hint = "P  Pets";
+        c.label(&art.small, sx - art.small.width(hint) / 2, y - art.small.line - 2, hint, RESIN);
+    }
+}
+
+/// The incubator beside her: a straw nest in a crate under a warm lamp. Your own egg sits in
+/// it while it hatches, cracking more as the time runs down.
+pub fn draw_incubator(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, sx: i32, sy: i32) {
+    let pa = &art.pets;
+    if !pa.loaded {
+        return;
+    }
+    let k = v.tile / 22.0;
+    let (sx, sy) = (sx as f32, sy as f32);
+    let px = |n: f32| (n * k) as i32;
+    c.disc(sx, sy, 0.6 * v.tile, 0x000000, 70);
+    // A post and an arm the lamp hangs from.
+    c.fill(sx as i32 + px(11.0), sy as i32 - px(64.0), px(2.0).max(2), px(64.0), 0x5A3A20);
+    c.fill(sx as i32 - px(1.0), sy as i32 - px(64.0), px(14.0), px(2.0).max(2), 0x5A3A20);
+    c.blit_scaled(&pa.incubator[0], sx as i32, sy as i32, k, &Look::PLAIN);
+    c.blit_scaled(&pa.incubator[1], sx as i32, sy as i32 - px(4.0), k, &Look::PLAIN);
+    let (egg, progress) = match g.pets.book.incubating {
+        Some(e) => (Some(e), 1.0 - g.pets.hatch_left(now) / pet::HATCH_SECS as f32),
+        None => (None, 0.0),
+    };
+    if let Some(e) = egg {
+        // Cracks show in the last part of the wait; it rocks a little as it gets close.
+        let frame = if progress < 0.5 { 0 } else { 1 + ((progress - 0.5) / 0.5 * 4.0) as usize };
+        let rock = if progress > 0.6 { ((now * 9.0).sin() as f32 * progress * 2.0) as i32 } else { 0 };
+        if let Some(s) = pa.egg(e.look, frame) {
+            c.blit_scaled(s, sx as i32 + rock, sy as i32 - px(11.0), k, &Look::PLAIN);
+        }
+    }
+    c.blit_scaled(&pa.incubator[2], sx as i32, sy as i32 - px(4.0), k, &Look::PLAIN);
+    let lamp_y = sy as i32 - px(30.0);
+    let glow = (200.0 + 40.0 * (now * 2.0).sin()) as u32;
+    c.blit_scaled(&pa.incubator[4], sx as i32, lamp_y + px(22.0), k, &Look { alpha: if egg.is_some() { glow / 2 } else { 50 }, ..Look::PLAIN });
+    c.blit_scaled(&pa.incubator[3], sx as i32, lamp_y, k, &Look::PLAIN);
+    if egg.is_some() {
+        let left = g.pets.hatch_left(now).ceil() as i32;
+        let t = if left > 0 { format!("{left}s") } else { "Hatching...".into() };
+        c.label(&art.small, sx as i32 - art.small.width(&t) / 2, lamp_y - px(30.0), &t, RESIN);
+    }
+}
+
+// ---- The Pets window ---------------------------------------------------------------------------
+
+fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
+    ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
+}
+
+/// A pet's picture standing in a box, for the window.
+fn portrait(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, foot: i32, scale: f32, now: f64) {
+    let pa = &art.pets;
+    if !pa.loaded {
+        c.disc(cx as f32, foot as f32 - 10.0, 10.0, pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES], 256);
+        return;
+    }
+    match pet::species(p.species).look {
+        PetLook::Cat(n) => {
+            let cat = &pa.cats[(n as usize).saturating_sub(1) % pa.cats.len()];
+            let frame = (now * 8.0) as usize % cat.idle.len().max(1);
+            if let Some(s) = cat.idle.get(frame) {
+                c.blit_scaled(&s[0], cx, foot, scale, &Look::PLAIN);
+            }
+        }
+        PetLook::Bird(row) => {
+            if let Some(b) = pa.birds.get(row as usize) {
+                c.blit_scaled(&b[1], cx, foot, scale * 2.0, &Look::PLAIN);
+            }
+        }
+    }
+}
+
+fn egg_icon(c: &mut Canvas, art: &Art, e: Egg, cx: i32, foot: i32, scale: f32, frame: usize) {
+    if let Some(s) = art.pets.egg(e.look, frame) {
+        c.blit_scaled(s, cx, foot, scale, &Look::PLAIN);
+    } else {
+        c.disc(cx as f32, foot as f32 - 8.0 * scale, 7.0 * scale, pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES], 256);
+    }
+}
+
+fn wrap(c: &mut Canvas, font: &lw_draw::gfx::Font, x: i32, mut y: i32, w: i32, text: &str, color: u32) -> i32 {
+    let mut line = String::new();
+    for word in text.split(' ') {
+        if !line.is_empty() && font.width(&line) + font.width(word) + 4 > w {
+            c.text(font, x, y, line.trim_end(), color);
+            y += font.line;
+            line.clear();
+        }
+        line += word;
+        line.push(' ');
+    }
+    if !line.trim().is_empty() {
+        c.text(font, x, y, line.trim_end(), color);
+        y += font.line;
+    }
+    y
+}
+
+/// The Pets window, over the world. Returns a request to send (`ACT_PET`, op, arg), and
+/// whether the mouse is over it (so a click here does not also attack).
+pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32, now: f64) -> (Option<(u8, u8)>, bool) {
+    if !g.pets.open {
+        return (None, false);
+    }
+    let (small, body) = (&art.small, &art.body);
+    let (at_sitter, gold, level) = (g.at_sitter(), g.me.gold as i64, g.me.level as u16);
+    let st = &mut g.pets;
+    let (w, h) = (680.min(view_w - 20), 486);
+    let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2);
+    let hover = inside(ev, x, y, w, h);
+    c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
+    c.fill(x, y, w, h, PANEL);
+    c.outline(x, y, w, h, LINE);
+    c.fill(x, y, w, 3, 0xFF8FC8);
+    c.text(body, x + 14, y + 12, "Pets", FROST);
+    let where_ = if at_sitter { "At the Pet Sitter" } else { "Visit the Pet Sitter in the lobby to buy, hatch and train" };
+    c.text(small, x + 70, y + 16, where_, if at_sitter { HAZE } else { MUTE });
+    let gold_s = format!("{gold} gold");
+    c.text(small, x + w - 48 - small.width(&gold_s), y + 16, &gold_s, RESIN);
+    let mut act = None;
+    if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
+        st.open = false;
+    }
+
+    // Your pets: eight places.
+    let (gx, gy, cell) = (x + 14, y + 46, 70);
+    c.text(small, gx, gy, &format!("YOUR PETS  {}/{}", st.book.pets.len(), pet::MAX_PETS), MUTE);
+    for i in 0..pet::MAX_PETS {
+        let (cx, cy) = (gx + (i as i32 % 4) * (cell + 6), gy + 20 + (i as i32 / 4) * (cell + 6));
+        let p = st.book.pets.get(i);
+        let chosen = p.is_some() && st.selected == i;
+        let hot = p.is_some() && inside(ev, cx, cy, cell, cell);
+        c.fill(cx, cy, cell, cell, if chosen { 0x10202E } else { PANEL_2 });
+        let edge = p.map_or(LINE, |p| pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES]);
+        c.outline(cx, cy, cell, cell, if chosen || hot { edge } else { LINE });
+        if let Some(p) = p {
+            portrait(c, art, p, cx + cell / 2, cy + cell - 14, 1.6, now);
+            c.text(small, cx + 4, cy + cell - 16, &format!("Lv{}", p.level), SOFT);
+            if st.book.active == Some(i as u8) {
+                c.fill(cx + cell - 12, cy + 4, 8, 8, HAZE);
+            }
+            if hot && ev.click {
+                st.selected = i;
+            }
+        }
+    }
+
+    // The chosen pet.
+    // Beside the pets and the incubator, as tall as both.
+    let (dx, dy, dw, dh) = (gx + 4 * (cell + 6) + 8, y + 46, w - (4 * (cell + 6) + 8) - 28, 300);
+    c.fill(dx, dy, dw, dh, PANEL_2);
+    c.outline(dx, dy, dw, dh, LINE);
+    if let Some(&p) = st.book.pets.get(st.selected) {
+        let rc = pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES];
+        c.text(body, dx + 10, dy + 8, p.name(), rc);
+        let sub = format!("{}  Level {}/{}", pet::RARITY_NAMES[p.rarity as usize % pet::RARITIES], p.level, pet::MAX_LEVEL);
+        c.text(small, dx + 10, dy + 32, &sub, SOFT);
+        let mut ty = dy + 54;
+        for s in p.skills.iter().filter(|s| s.kind != pet::NO_ABILITY) {
+            let def = pet::ability(s.kind);
+            c.fill(dx + 10, ty + 4, 6, 6, def.color);
+            c.text(small, dx + 22, ty, &format!("{}  ({}% roll)", def.name, s.quality), def.color);
+            ty = wrap(c, small, dx + 22, ty + small.line, dw - 32, &pet::describe(s, p.rarity, p.level, level), SOFT) + 4;
+        }
+        let i = st.selected as u8;
+        let (bw, by) = ((dw - 30) / 2, dy + dh - 64);
+        let following = st.book.active == Some(i);
+        if button(c, small, ev, dx + 10, by, bw, 24, if following { "Send home" } else { "Follow me" }, true) {
+            act = Some((PET_ACTIVE, if following { 255 } else { i }));
+        }
+        let up = pet::upgrade_price(p.rarity, p.level);
+        let up_label = if p.level >= pet::MAX_LEVEL { "Max level".to_string() } else { format!("Level up  {up}g") };
+        if button(c, small, ev, dx + 20 + bw, by, bw, 24, &up_label, at_sitter && p.level < pet::MAX_LEVEL && gold >= up) {
+            act = Some((PET_UPGRADE, i));
+        }
+        let rr = pet::reroll_price(p.rarity);
+        if button(c, small, ev, dx + 10, by + 30, bw, 24, &format!("Reroll  {rr}g"), at_sitter && gold >= rr) {
+            act = Some((PET_REROLL, i));
+        }
+        if button(c, small, ev, dx + 20 + bw, by + 30, bw, 24, "Release", at_sitter) {
+            act = Some((PET_RELEASE, i));
+        }
+    } else {
+        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Eggs drop from monsters (bosses often), or buy one from the Pet Sitter below, then hatch it in her incubator. Every pet hatches with random abilities: healing, mana, close or ranged attacks, protection, more gold, experience or eggs.", SOFT);
+    }
+
+    // The incubator and your eggs.
+    let iy = y + 46 + 2 * (cell + 6) + 30;
+    c.text(small, gx, iy, "INCUBATOR", MUTE);
+    c.fill(gx, iy + 20, 110, 96, PANEL_2);
+    c.outline(gx, iy + 20, 110, 96, LINE);
+    match st.book.incubating {
+        Some(e) => {
+            let left = st.hatch_left(now);
+            let progress = 1.0 - left / pet::HATCH_SECS as f32;
+            let frame = if progress < 0.5 { 0 } else { 1 + ((progress - 0.5) / 0.5 * 4.0) as usize };
+            egg_icon(c, art, e, gx + 55, iy + 82, 3.0, frame);
+            let bar = (100.0 * progress.clamp(0.0, 1.0)) as i32;
+            c.fill(gx + 5, iy + 100, 100, 6, 0x060B11);
+            c.fill(gx + 5, iy + 100, bar, 6, RESIN);
+            let t = if left > 0.0 { format!("{}s", left.ceil() as i32) } else { "Hatching".into() };
+            c.text(small, gx + 55 - small.width(&t) / 2, iy + 24, &t, RESIN);
+        }
+        None => {
+            c.text(small, gx + 55 - small.width("Empty") / 2, iy + 58, "Empty", MUTE);
+        }
+    }
+    // Your eggs: three by two beside the incubator. Click one to put it in.
+    let ex = gx + 124;
+    let egg_at = |i: usize| (ex + (i as i32 % 3) * 60, iy + 20 + (i as i32 / 3) * 50);
+    let hovered = st.book.eggs.iter().enumerate().find(|(i, _)| inside(ev, egg_at(*i).0, egg_at(*i).1, 54, 46)).map(|(_, e)| *e);
+    let egg_title = match hovered {
+        Some(e) => format!("{} egg", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES]),
+        None => format!("EGGS  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
+    };
+    c.text(small, ex, iy, &egg_title, hovered.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
+    for i in 0..pet::MAX_EGGS {
+        let (cx, cy) = egg_at(i);
+        let e = st.book.eggs.get(i).copied();
+        let can = e.is_some() && at_sitter && st.book.incubating.is_none();
+        let hot = can && inside(ev, cx, cy, 54, 46);
+        c.fill(cx, cy, 54, 46, PANEL_2);
+        c.outline(cx, cy, 54, 46, if hot { ACCENT } else { e.map_or(LINE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]) });
+        if let Some(e) = e {
+            egg_icon(c, art, e, cx + 27, cy + 42, 2.25, 0);
+            if hot && ev.click {
+                act = Some((PET_INCUBATE, i as u8));
+            }
+        }
+    }
+
+    // The Pet Sitter's eggs for sale.
+    let sy = iy + 128;
+    c.text(small, gx, sy, "BUY AN EGG", MUTE);
+    let bw = (w - 28 - 4 * 8) / 5;
+    for r in 0..pet::RARITIES {
+        let price = pet::EGG_PRICE[r];
+        let bx = gx + r as i32 * (bw + 8);
+        let ok = at_sitter && gold >= price && st.book.eggs.len() < pet::MAX_EGGS;
+        c.fill(bx, sy + 20, bw, 4, pet::RARITY_COLOR[r]);
+        if button(c, small, ev, bx, sy + 24, bw, 40, "", ok) {
+            act = Some((PET_BUY, r as u8));
+        }
+        egg_icon(c, art, Egg { rarity: r as u8, look: pet::EGG_LOOKS[r][0] }, bx + 18, sy + 58, 2.0, 0);
+        c.text(small, bx + 34, sy + 28, pet::RARITY_NAMES[r], if ok { pet::RARITY_COLOR[r] } else { MUTE });
+        c.text(small, bx + 34, sy + 44, &format!("{price}g"), if ok { RESIN } else { MUTE });
+    }
+
+    if let Some((text, color, at)) = &st.note {
+        if now - at < 4.0 {
+            c.label(body, x + (w - body.width(text)) / 2, y + h - 34, text, *color);
+        }
+    }
+    (act, hover)
+}
+
+/// Where the Pet Sitter and the incubator stand, in tiles.
+pub fn places(g: &Game) -> [(f32, f32); 2] {
+    let to = |p: V2| (p.x as f32 / ONE as f32, p.y as f32 / ONE as f32);
+    [to(pet::sitter(g.map.lobby())), to(pet::incubator(g.map.lobby()))]
+}

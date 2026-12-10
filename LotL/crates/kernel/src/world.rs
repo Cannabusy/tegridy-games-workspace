@@ -17,6 +17,10 @@ use crate::shot::shot_pos;
 use std::sync::Arc;
 use crate::terrain::{self, move_step, Terrain};
 
+/// Pets: eggs, the incubator, and the companions that follow and help their owners.
+#[path = "pets.rs"]
+pub mod pets;
+
 pub const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -54,6 +58,8 @@ pub enum Command {
     UseItem { slot: u8 },
     /// Swap two slots: worn (0..4), pack (4..12), or the loot bag underfoot (16..24).
     MoveItem { from: u8, to: u8 },
+    /// Something at the Pet Sitter, or choosing which pet follows: see `pets::PET_*`.
+    Pet { op: u8, arg: u8 },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -372,6 +378,8 @@ pub struct World {
     pub market: Market,
     pub ledger: Ledger,
     pub chronicle: Vec<ChronicleEntry>,
+    /// Each character's eggs and pets, by character id (shorter when the last have none).
+    pub pets: Vec<crate::pet::Book>,
     pub stats: TickStats,
     /// Origins of the volleys created this tick: what replication would send as events.
     pub spawned: Vec<V2>,
@@ -512,6 +520,7 @@ impl World {
             market: Market::default(),
             ledger: Ledger::default(),
             chronicle: Vec::new(),
+            pets: Vec::new(),
             stats: TickStats::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
@@ -809,6 +818,7 @@ impl World {
             }
             self.chars[i] = c;
         }
+        self.pets_step();
 
         // 3. Character grid: only those who can be shot.
         self.entries.clear();
@@ -1148,6 +1158,7 @@ impl World {
     /// kills another takes the gold the victim drops.
     fn hurt_character_by(&mut self, id: u32, dmg: i32, by: u32) {
         let tick = self.tick;
+        let dmg = self.pet_guard(id, dmg);
         let c = &mut self.chars[id as usize];
         c.hp -= after_defense(dmg, c.stats[DEF] as i32);
         c.last_hit = tick;
@@ -1205,6 +1216,7 @@ impl World {
         m.target = NONE;
         m.stun_until = 0;
         let (tier, at, kind, pocket) = (m.tier, m.pos, m.kind, m.pocket);
+        self.pets_on_kill(owner, idx, tier, def.boss);
 
         // Faucets: gold, materials and experience go to whoever landed the last hit.
         let c = &mut self.chars[owner as usize];
@@ -1475,6 +1487,7 @@ impl World {
                 return;
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
+            Command::Pet { op, arg } => return self.pet_command(id, op, arg),
             _ => {}
         }
         let c = &mut self.chars[id as usize];

@@ -67,6 +67,26 @@ pub fn header() -> String {
     format!("# livingworld accounts v{VERSION}: one character per line, tab-separated key=value. Unknown keys are kept.\n")
 }
 
+/// Take a field this version keeps among the unknown ones out of `extra`: the value of the
+/// first `\tkey=value` there, removed. Lets a feature save itself without a column here.
+pub fn take_field(extra: &mut String, key: &str) -> Option<String> {
+    let mut found = None;
+    let kept: String = extra
+        .split('\t')
+        .filter(|f| !f.is_empty())
+        .filter(|f| match f.split_once('=') {
+            Some((k, v)) if k == key && found.is_none() => {
+                found = Some(v.to_string());
+                false
+            }
+            _ => true,
+        })
+        .map(|f| format!("\t{f}"))
+        .collect();
+    *extra = kept;
+    found
+}
+
 /// Read one line of any version this server has ever written.
 fn parse(l: &str) -> Option<Saved> {
     let f: Vec<&str> = l.split('\t').collect();
@@ -189,5 +209,9 @@ mod tests {
         let v2 = parse("Austin\t1\t7\t40\t3\t12\t300\t1\t2\t3\t4").unwrap();
         assert_eq!(v2.equip, [lw_kernel::item::weapon(1, 3), lw_kernel::item::ability(1, 1), lw_kernel::item::armor(1, 3), 0]);
         assert_eq!(parse("garbage"), None);
+        // A feature's own field comes out of the unknown ones, the rest stay.
+        let mut extra = newer.extra.clone();
+        assert_eq!(take_field(&mut extra, "pets").as_deref(), Some("3,4"));
+        assert_eq!(extra, "\tfame=900");
     }
 }

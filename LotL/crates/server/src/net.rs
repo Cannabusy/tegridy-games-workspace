@@ -55,6 +55,8 @@ struct Conn {
     dead: bool,
     /// The inventory revision this client was last sent.
     inv_rev: u32,
+    /// The pet book revision this client was last sent.
+    pet_rev: u32,
 }
 
 pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
@@ -104,6 +106,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 flood: 0,
                 dead: false,
                 inv_rev: 0,
+                pet_rev: 0,
             });
         }
 
@@ -140,6 +143,18 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     scratch.clear();
                     frame.portals_msg(ch, &mut scratch);
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &scratch, None);
+                    if let Some(me) = frame.selfs.get(ch as usize) {
+                        scratch.clear();
+                        frame.pets.near_msg(lw_kernel::fx::V2::new(me.x, me.y), &mut scratch);
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, &scratch, None);
+                    }
+                }
+                // The pet book, like the inventory, only when it has changed.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.book(ch)) {
+                    if rev != c.pet_rev {
+                        c.pet_rev = rev;
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
                 }
                 // The inventory goes out only when it has changed since this client last saw it.
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.inv(ch)) {

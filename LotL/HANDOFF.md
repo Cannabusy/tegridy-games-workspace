@@ -298,6 +298,33 @@ for 10 s" and "monsters don't stack".
   gets them nowhere (corners). Uses a new all-characters grid (`World::crowd_grid`) through
   `Senses::chars_near`. Residents only; real players are never pushed (prediction stays exact).
 
+### 2026-12-10: pets, eggs and the incubator
+
+- **Eggs** drop from kills (0.7% at danger 1 up to 1.9% at danger 5, 25% from bosses; better
+  rarities deeper in) or are bought from the **Pet Sitter** in the lobby (west of the centre):
+  Common 150, Uncommon 450, Rare 1,200, Epic 3,000, Legendary 7,500 gold. Up to 6 eggs.
+- **Incubator** beside her: one egg at a time, hatches in `HATCH_SECS` = 60 s (testing value,
+  `shared/src/pet.rs`), keeps counting while you are away, and the time left is saved.
+- **Pets** (up to 8): 30 species, 6 animated cats (Pet Cats Pack) and 24 birds (Birds by
+  Onocentaur), each tied to a rarity. A hatch is the egg's rarity, 1 in 12 one better. Rarity
+  gives 1/2/2/3/3 random abilities, each with a 0-100% quality roll: Mend (heal), Focus
+  (mana), Pounce (close attack), Volley (ranged attack), Guard (less damage taken), Fortune
+  (gold), Insight (XP), Forager (more eggs). Strength = base x quality x rarity x level.
+- **Pet Sitter** (stand by her, press **P**): buy eggs, incubate, Level up (to 10, gold), Reroll
+  all abilities (gold), Release. Choosing which pet follows you (Follow me / Send home) works
+  anywhere. Gold spent there is burned (a sink); Fortune's extra gold is minted on the ledger.
+- How it works: rules and encodings in `shared/src/pet.rs`; the kernel side in
+  `kernel/src/pets.rs` (a child module of `world.rs`: `World::pets` holds each character's
+  `Book`; hooks are one line each in `step`, `hurt_monster`, `hurt_character_by` and `apply`).
+  A pet has no body on the server: its attacks are volleys from its owner flagged `V_PET`, so
+  hits, kills and loot are the owner's. The client draws a follower easing after each owner
+  (`client/src/pets.rs`), plus the Pet Sitter (the `renegade-caster` skin for now) and the
+  incubator. Wire: `S_PETBOOK` (your book, on change), `S_PETS` (pets near you, once a second),
+  `ACT_PET`, `VF_PET`. Saved as one `pets=` field on the character line, read through
+  `persist::take_field`, so `persist::Saved` has no column for it.
+- Art: `python tools/import_pets.py --packs <folder with the pack zips>` rebuilds
+  `content/sprites/pets/`. Tests: `kernel/tests/pets.rs` and `shared/src/pet.rs`.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows

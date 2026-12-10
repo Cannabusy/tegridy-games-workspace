@@ -33,6 +33,8 @@ pub struct Art {
     pub small: Font,
     pub body: Font,
     pub title: Font,
+    /// Cats, birds, eggs and the incubator.
+    pub pets: crate::pets::PetArt,
 }
 
 
@@ -161,6 +163,7 @@ impl Art {
             warp: Vec::new(),
             wall_side: Vec::new(),
             sprites: dir.join("sprites"),
+            pets: crate::pets::PetArt::load(&dir.join("sprites")),
             shots_read: false,
             small: fonts.small,
             body: fonts.body,
@@ -186,7 +189,7 @@ impl Art {
             // show at every size the atlas keeps. Zooming after this rebuilds nothing.
             self.shots = Shots::with_art(&self.content, tile_px, Some(&self.sprites));
             self.shots_read = true;
-            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).collect();
+            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).chain(crate::pets::sitter_skin(&self.content)).collect();
             skins.sort_unstable();
             skins.dedup();
             self.atlas.warm(&skins);

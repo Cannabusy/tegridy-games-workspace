@@ -21,6 +21,7 @@
 mod assets;
 mod game;
 mod net;
+mod pets;
 mod render;
 mod ui;
 
@@ -222,6 +223,7 @@ fn main() {
     let mut page = match args.menu.as_deref() {
         Some("settings") => ui::Page::Settings,
         Some("shop") => ui::Page::Shop,
+        Some("pets") => ui::Page::Closed,
         Some(_) => ui::Page::Main,
         None => ui::Page::Closed,
     };
@@ -332,6 +334,9 @@ fn main() {
             if ev.hit(b'T') {
                 autofire = !autofire;
             }
+            if (ev.hit(b'P') && page == ui::Page::Closed) || (args.menu.as_deref() == Some("pets") && g.have_state && !g.pets.open && g.ticks < 40) {
+                g.pets.open = !g.pets.open;
+            }
             if ev.hit(KEY_F3) {
                 settings.perf = !settings.perf;
             }
@@ -389,6 +394,9 @@ fn main() {
             }
             let alpha = acc / TICK_SECS;
             g.frame(now, alpha, dt as f32);
+            let mut pets = std::mem::take(&mut g.pets);
+            pets.frame(g, now, alpha, dt as f32);
+            g.pets = pets;
 
             let me = g.me_at(alpha);
             let view = render::View::new(me.0, me.1, tile, view_w as f32, canvas.h as f32, camera);
@@ -401,6 +409,11 @@ fn main() {
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
                 }
             }
+            let (pet_act, over_pets) = pets::window(&mut canvas, &art, g, &ev, view_w, now);
+            if let Some((op, arg)) = pet_act {
+                g.action(link, ACT_PET, op, arg);
+            }
+            hud.busy |= over_pets;
             let mut left = false;
             match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {
                 Some(ui::MenuAct::SwitchCharacter) => left = true,

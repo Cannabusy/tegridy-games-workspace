@@ -59,6 +59,10 @@ enum Draw<'a> {
     Monster(&'a Ent, u16),
     Corpse(usize),
     Bag,
+    /// A pet, by its owner's id; the Pet Sitter; her incubator.
+    Pet(u16),
+    Sitter,
+    Incubator,
 }
 
 /// A portal: turning rings in its colour, a bright heart.
@@ -117,8 +121,10 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         if age > 0.0 {
             let fade = (1.0 - age / 10.0).clamp(0.0, 1.0);
             let (sx, sy) = v.at(vol.origin.x as f32 / ONE as f32, vol.origin.y as f32 / ONE as f32);
-            c.ring(sx, sy, 0.5 * age * v.tile, 5.0, 0x9DFF7A, (200.0 * fade) as u32);
-            c.disc(sx, sy, 0.5 * age * v.tile, 0x9DFF7A, (40.0 * fade) as u32);
+            // A pet's ring is smaller, and blue when it restores mana.
+            let (size, color) = if vol.flags & lw_protocol::VF_PET != 0 { (0.18, if vol.shot == 2 { 0x5FB4FF } else { 0x9DFF7A }) } else { (0.5, 0x9DFF7A) };
+            c.ring(sx, sy, size * age * v.tile, 4.0, color, (200.0 * fade) as u32);
+            c.disc(sx, sy, size * age * v.tile, color, (40.0 * fade) as u32);
         }
     }
 
@@ -143,6 +149,14 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if g.alive() && g.have_state {
         let (sx, sy) = v.at(me.0, me.1);
         order.push((sx, sy, Draw::Me));
+    }
+    for (owner, x, y) in g.pets.followers().filter(|p| v.sees(p.1, p.2)) {
+        let (sx, sy) = v.at(x, y);
+        order.push((sx, sy, Draw::Pet(owner)));
+    }
+    for (k, (x, y)) in crate::pets::places(g).into_iter().enumerate().filter(|(_, p)| g.inside().is_none() && v.sees(p.0, p.1)) {
+        let (sx, sy) = v.at(x, y);
+        order.push((sx, sy, if k == 0 { Draw::Sitter } else { Draw::Incubator }));
     }
     order.sort_by(|a, b| a.1.total_cmp(&b.1));
 
@@ -230,6 +244,9 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 art.atlas.draw(c, corpse.skin, DIE, corpse.heading.wrapping_sub(v.angle), At::Time(age), sx, sy + mid, &Look { alpha: (fade * 256.0) as u32, edge: (fade * 256.0) as u32, ..Look::PLAIN });
             }
             Draw::Bag => c.blit(&art.bag, sx, sy + 2, &Look::PLAIN),
+            Draw::Pet(owner) => crate::pets::draw_pet(c, art, g, v, now, *owner, sx, sy),
+            Draw::Sitter => crate::pets::draw_sitter(c, art, g, v, now, sx, sy),
+            Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
         }
     }
 }

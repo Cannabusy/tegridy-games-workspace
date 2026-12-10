@@ -56,6 +56,8 @@ pub struct TickFrame {
     inv_bytes: Vec<u8>,
     /// Every portal standing this tick: position and its wire record.
     portals: Vec<(V2, [u8; PORTAL_BYTES])>,
+    /// Pet books to send, and the pets following characters.
+    pub pets: crate::petframe::PetFrame,
 }
 
 /// One entity for this tick's frame: (cell, age class, id, packed record).
@@ -199,7 +201,8 @@ impl Tracker {
                 shot: v.shot,
                 flags: v.hostile as u8 * VF_HOSTILE
                     | (v.flags & V_PIERCE != 0) as u8 * VF_PIERCE
-                    | (v.flags & V_HEAL != 0) as u8 * VF_HEAL,
+                    | (v.flags & V_HEAL != 0) as u8 * VF_HEAL
+                    | (v.flags & lw_kernel::world::pets::V_PET != 0) as u8 * VF_PET,
                 who: if v.hostile { 0 } else { world.chars.get(v.owner as usize).map_or(0, |c| c.class + 1) },
             }
             .encode(&mut rec);
@@ -276,13 +279,13 @@ impl Tracker {
             })
             .collect();
 
-        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals }
+        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, pets: crate::petframe::build(world) }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new() }
+        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), pets: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.

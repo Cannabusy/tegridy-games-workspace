@@ -10,6 +10,7 @@ mod frame;
 mod game;
 mod net;
 mod persist;
+mod petframe;
 
 use lw_kernel::config::WorldConfig;
 use std::net::TcpListener;

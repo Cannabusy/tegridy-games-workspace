@@ -1,0 +1,480 @@
+//! Pets: eggs, the incubator, and the companions that hatch from them.
+//!
+//! Rules both ends need live here: the species and their looks, the five rarities, the eight
+//! abilities a pet can roll and how strong each is, what the Pet Sitter charges, and the two
+//! encodings of a character's pets (the save line and the wire message). The kernel owns the
+//! rolls and the effects (`lw_kernel::pets`); the client draws and explains.
+//!
+//! A pet is a species (only its look), a rarity (how many abilities and how strong), a level
+//! (raised at the Pet Sitter) and up to three abilities, each a kind and a quality roll. Eggs
+//! drop from monsters (more often from strong ones and bosses) or are bought from the Pet
+//! Sitter, and hatch in the incubator beside her.
+
+use crate::fx::{tiles, tenths, Fx, V2};
+use crate::rng::{below, mix};
+
+// ---- Rarity ------------------------------------------------------------------------------------
+
+pub const RARITIES: usize = 5;
+pub const RARITY_NAMES: [&str; RARITIES] = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
+pub const RARITY_COLOR: [u32; RARITIES] = [0xC9CED6, 0x7FE07A, 0x5FB4FF, 0xC48BFF, 0xFFC93A];
+/// Abilities a pet of each rarity hatches with.
+pub const RARITY_SLOTS: [usize; RARITIES] = [1, 2, 2, 3, 3];
+/// Strength of every ability, in percent, by rarity.
+pub const RARITY_PCT: [i32; RARITIES] = [100, 120, 145, 175, 210];
+/// What the Pet Sitter asks for an egg of each rarity.
+pub const EGG_PRICE: [i64; RARITIES] = [150, 450, 1200, 3000, 7500];
+/// Egg looks (rows of the egg sheet) for each rarity.
+pub const EGG_LOOKS: [[u8; 4]; RARITIES] = [[1, 13, 21, 3], [8, 11, 15, 22], [9, 17, 5, 27], [16, 24, 20, 29], [18, 26, 31, 12]];
+
+// ---- Species -----------------------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Look {
+    /// One of the pet cat sheets (`pets/cat-N-<clip>.png`): side-on, animated.
+    Cat(u8),
+    /// A row of the bird sheet (`pets/birds.png`): four facings, hops.
+    Bird(u8),
+}
+
+pub struct Species {
+    pub name: &'static str,
+    /// The lowest rarity it hatches at. Eggs of that rarity or one above can hold it.
+    pub rarity: u8,
+    pub look: Look,
+}
+
+const fn bird(name: &'static str, rarity: u8, row: u8) -> Species {
+    Species { name, rarity, look: Look::Bird(row) }
+}
+
+const fn cat(name: &'static str, rarity: u8, n: u8) -> Species {
+    Species { name, rarity, look: Look::Cat(n) }
+}
+
+/// Every species, by id. Ids are saved: add new ones at the end, never reorder.
+pub const SPECIES: [Species; 30] = [
+    bird("Chick", 0, 12),
+    bird("Sparrow", 0, 14),
+    bird("Pigeon", 0, 26),
+    bird("Duck", 0, 4),
+    bird("Robin", 0, 5),
+    cat("Ginger Cat", 0, 1),
+    cat("Tabby Cat", 0, 6),
+    bird("Blue Jay", 1, 10),
+    bird("Cardinal", 1, 20),
+    bird("Parakeet", 1, 7),
+    bird("Gosling", 1, 9),
+    cat("Shadow Cat", 1, 2),
+    bird("Red Hen", 1, 1),
+    bird("Toucan", 2, 25),
+    bird("Cockatiel", 2, 32),
+    bird("Lovebird", 2, 27),
+    bird("Baby Penguin", 2, 17),
+    bird("Barn Owl", 2, 36),
+    cat("Siamese Cat", 2, 3),
+    bird("Hawk", 3, 18),
+    bird("Crow", 3, 34),
+    bird("Peacock", 3, 11),
+    bird("Flamingo", 3, 3),
+    cat("Snowpuff Cat", 3, 5),
+    bird("Bald Eagle", 4, 15),
+    bird("Shoebill", 4, 29),
+    bird("Cassowary", 4, 31),
+    bird("Swan", 4, 19),
+    cat("Sphynx Cat", 4, 4),
+    bird("Woodpecker", 3, 16),
+];
+
+pub fn species(id: u8) -> &'static Species {
+    &SPECIES[id as usize % SPECIES.len()]
+}
+
+// ---- Abilities ---------------------------------------------------------------------------------
+
+pub const NO_ABILITY: u8 = 0;
+pub const MEND: u8 = 1;
+pub const FOCUS: u8 = 2;
+pub const POUNCE: u8 = 3;
+pub const VOLLEY: u8 = 4;
+pub const GUARD: u8 = 5;
+pub const FORTUNE: u8 = 6;
+pub const INSIGHT: u8 = 7;
+pub const FORAGER: u8 = 8;
+pub const ABILITY_KINDS: u8 = 8;
+
+pub struct AbilityDef {
+    pub name: &'static str,
+    /// What it does, with `{}` where its strength goes.
+    pub text: &'static str,
+    /// Base strength before quality, rarity and level.
+    pub base: i32,
+    /// Ticks between uses (0: always on).
+    pub period: u16,
+    pub color: u32,
+}
+
+pub const ABILITIES: [AbilityDef; ABILITY_KINDS as usize + 1] = [
+    AbilityDef { name: "", text: "", base: 0, period: 0, color: 0 },
+    AbilityDef { name: "Mend", text: "Heals you {}% of your health every 5 s when hurt", base: 40, period: 150, color: 0x9DFF7A },
+    AbilityDef { name: "Focus", text: "Restores {}% of your mana every 5 s", base: 50, period: 150, color: 0x5FB4FF },
+    AbilityDef { name: "Pounce", text: "Strikes a close enemy for {} every second", base: 100, period: 30, color: 0xFF9A3A },
+    AbilityDef { name: "Volley", text: "Shoots an enemy up to 8 tiles away for {} every 1.5 s", base: 80, period: 45, color: 0xFFE066 },
+    AbilityDef { name: "Guard", text: "Takes {}% off every hit you take", base: 50, period: 0, color: 0xB6CAD8 },
+    AbilityDef { name: "Fortune", text: "Kills give {}% more gold", base: 100, period: 0, color: 0xFFC93A },
+    AbilityDef { name: "Insight", text: "Kills give {}% more experience", base: 100, period: 0, color: 0xC48BFF },
+    AbilityDef { name: "Forager", text: "Eggs drop {}% more often", base: 400, period: 0, color: 0xFF8FC8 },
+];
+
+pub fn ability(kind: u8) -> &'static AbilityDef {
+    &ABILITIES[(kind as usize).min(ABILITY_KINDS as usize)]
+}
+
+pub const MAX_ABILITIES: usize = 3;
+pub const MAX_LEVEL: u8 = 10;
+pub const MAX_PETS: usize = 8;
+pub const MAX_EGGS: usize = 6;
+/// Seconds an egg takes in the incubator. 60 while the feature is being tried out.
+pub const HATCH_SECS: u32 = 60;
+/// A close enemy for Pounce, and how far Volley reaches, from the owner.
+pub const POUNCE_REACH: Fx = tenths(30);
+pub const VOLLEY_REACH: Fx = tiles(8);
+/// How near the Pet Sitter one must stand to deal with her.
+pub const SITTER_REACH: Fx = tenths(35);
+
+/// The Pet Sitter's place in the lobby: on the west side, clear of the portal north of the
+/// centre and of the landing spots south of it.
+pub fn sitter(lobby: V2) -> V2 {
+    V2::new(lobby.x - tiles(5), lobby.y)
+}
+
+/// Where her incubator stands, beside her.
+pub fn incubator(lobby: V2) -> V2 {
+    V2::new(lobby.x - tenths(68), lobby.y - tenths(4))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Egg {
+    pub rarity: u8,
+    /// Which picture: a row of the egg sheet.
+    pub look: u8,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Skill {
+    pub kind: u8,
+    /// Quality, 0..=100: how good this roll of the ability is.
+    pub quality: u8,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Pet {
+    pub species: u8,
+    pub rarity: u8,
+    pub level: u8,
+    pub skills: [Skill; MAX_ABILITIES],
+}
+
+impl Pet {
+    pub fn name(&self) -> &'static str {
+        species(self.species).name
+    }
+
+    /// How strong ability `kind` is on this pet: the sum over its skills of that kind (a pet
+    /// never rolls a kind twice, so it is one skill or none), as `base x quality x rarity x
+    /// level`, in the ability's own units (tenths of a percent, or damage before the owner's
+    /// level is added). 0 when it does not have it.
+    pub fn power(&self, kind: u8) -> i32 {
+        self.skills.iter().filter(|s| s.kind == kind && kind != NO_ABILITY).map(|s| skill_power(s, self.rarity, self.level)).sum()
+    }
+
+    pub fn skill_count(&self) -> usize {
+        self.skills.iter().filter(|s| s.kind != NO_ABILITY).count()
+    }
+}
+
+/// `base x (50 + quality)% x rarity% x (100 + 10 per level above 1)%`.
+pub fn skill_power(s: &Skill, rarity: u8, level: u8) -> i32 {
+    let base = ability(s.kind).base as i64;
+    let q = 50 + s.quality.min(100) as i64;
+    let r = RARITY_PCT[(rarity as usize).min(RARITIES - 1)] as i64;
+    let l = 100 + 10 * (level.max(1) as i64 - 1);
+    (base * q * r * l / 1_000_000) as i32
+}
+
+/// The damage of Pounce or Volley for an owner of this level.
+pub fn strike_damage(power: i32, owner_level: u16) -> i32 {
+    // Power is in tenths; the owner's level adds a little so a pet keeps up with its hunter.
+    (power / 10 + owner_level as i32).max(1)
+}
+
+/// A percentage ability (Mend, Focus, Guard, Fortune, Insight, Forager) in whole percent.
+pub fn percent(power: i32) -> i32 {
+    power / 10
+}
+
+/// The words for one skill, with its number in, for a pet of this rarity and level.
+pub fn describe(s: &Skill, rarity: u8, level: u8, owner_level: u16) -> String {
+    let def = ability(s.kind);
+    let p = skill_power(s, rarity, level);
+    let n = match s.kind {
+        POUNCE | VOLLEY => strike_damage(p, owner_level).to_string(),
+        GUARD => percent(p).min(GUARD_CAP).to_string(),
+        _ => percent(p).to_string(),
+    };
+    def.text.replacen("{}", &n, 1)
+}
+
+/// Guard never takes off more than this, in percent.
+pub const GUARD_CAP: i32 = 30;
+
+/// Gold to raise a pet from `level` to the next.
+pub fn upgrade_price(rarity: u8, level: u8) -> i64 {
+    40 * (level as i64 * level as i64) * (rarity as i64 + 1)
+}
+
+/// Gold to roll all of a pet's abilities again.
+pub fn reroll_price(rarity: u8) -> i64 {
+    150 * (rarity as i64 + 1) * (rarity as i64 + 1)
+}
+
+/// Hatch an egg: which species, at which rarity, with which abilities. A pure function of
+/// the egg and a roll, so the kernel can hatch deterministically.
+pub fn hatch(egg: Egg, r: u64) -> Pet {
+    // One in twelve hatch a rarity better than their egg.
+    let rarity = (egg.rarity + (below(r, 12) == 0) as u8).min(RARITIES as u8 - 1);
+    let pool: Vec<u8> = (0..SPECIES.len() as u8).filter(|&i| species(i).rarity == rarity || species(i).rarity + 1 == rarity).collect();
+    let pool = if pool.is_empty() { vec![0] } else { pool };
+    let species = pool[below(mix(r ^ 0x5EED), pool.len() as u32) as usize];
+    let mut pet = Pet { species, rarity, level: 1, skills: [Skill::default(); MAX_ABILITIES] };
+    roll_skills(&mut pet, mix(r ^ 0xAB1));
+    pet
+}
+
+/// Roll a pet's abilities afresh: as many as its rarity gives, all different kinds.
+pub fn roll_skills(pet: &mut Pet, mut r: u64) {
+    let n = RARITY_SLOTS[(pet.rarity as usize).min(RARITIES - 1)];
+    pet.skills = [Skill::default(); MAX_ABILITIES];
+    for i in 0..n {
+        loop {
+            r = mix(r);
+            let kind = 1 + below(r, ABILITY_KINDS as u32) as u8;
+            if pet.skills[..i].iter().all(|s| s.kind != kind) {
+                pet.skills[i] = Skill { kind, quality: below(mix(r ^ 0x9A), 101) as u8 };
+                break;
+            }
+        }
+    }
+}
+
+/// The rarity of an egg found on a kill: stronger monsters, and bosses, find better eggs.
+pub fn found_rarity(tier: u8, boss: bool, r: u64) -> u8 {
+    let x = below(r, 1000) + 60 * tier as u32 + if boss { 300 } else { 0 };
+    match x {
+        0..=699 => 0,
+        700..=899 => 1,
+        900..=1019 => 2,
+        1020..=1099 => 3,
+        _ => 4,
+    }
+}
+
+/// Chance of an egg on a kill, per 10,000, before Forager.
+pub fn egg_chance(tier: u8, boss: bool) -> u32 {
+    if boss { 2500 } else { 40 + 30 * tier as u32 }
+}
+
+pub fn egg_look(rarity: u8, r: u64) -> u8 {
+    let looks = &EGG_LOOKS[(rarity as usize).min(RARITIES - 1)];
+    looks[below(r, looks.len() as u32) as usize]
+}
+
+// ---- A character's pets ------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Book {
+    pub eggs: Vec<Egg>,
+    /// The egg in the incubator, and the tick it hatches on.
+    pub incubating: Option<Egg>,
+    pub hatch_at: u32,
+    pub pets: Vec<Pet>,
+    /// Which pet follows its owner, if any.
+    pub active: Option<u8>,
+    /// Goes up whenever anything here changes: the client is sent the book again.
+    pub rev: u32,
+    /// Ticks until each of the active pet's abilities can act again (not saved).
+    pub cd: [u16; MAX_ABILITIES],
+}
+
+impl Book {
+    pub fn active_pet(&self) -> Option<&Pet> {
+        self.active.and_then(|i| self.pets.get(i as usize))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.eggs.is_empty() && self.incubating.is_none() && self.pets.is_empty()
+    }
+
+    /// The save field's value: `active;incubator;eggs;pets`, nothing but digits and
+    /// punctuation. `secs_left` is how long the incubating egg still needs.
+    pub fn save(&self, secs_left: u32) -> String {
+        let active = self.active.map_or(String::new(), |a| a.to_string());
+        let inc = self.incubating.map_or(String::new(), |e| format!("{}.{}.{}", e.rarity, e.look, secs_left));
+        let eggs: Vec<String> = self.eggs.iter().map(|e| format!("{}.{}", e.rarity, e.look)).collect();
+        let pets: Vec<String> = self
+            .pets
+            .iter()
+            .map(|p| {
+                let mut s = format!("{}.{}.{}", p.species, p.rarity, p.level);
+                for k in &p.skills {
+                    s += &format!(".{}.{}", k.kind, k.quality);
+                }
+                s
+            })
+            .collect();
+        format!("1;{active};{inc};{};{}", eggs.join(","), pets.join(","))
+    }
+
+    /// Read a save field back; returns the book and the seconds its incubating egg still
+    /// needs. Anything that does not make sense is dropped rather than trusted.
+    pub fn load(v: &str) -> (Book, u32) {
+        let mut b = Book::default();
+        let mut secs = 0;
+        let parts: Vec<&str> = v.split(';').collect();
+        if parts.len() < 5 || parts[0] != "1" {
+            return (b, 0);
+        }
+        let nums = |s: &str| -> Vec<u32> { s.split('.').map(|x| x.parse().unwrap_or(0)).collect() };
+        let egg = |n: &[u32]| Egg { rarity: (n[0] as u8).min(RARITIES as u8 - 1), look: (n[1] as u8).min(31) };
+        if !parts[2].is_empty() {
+            let n = nums(parts[2]);
+            if n.len() >= 3 {
+                b.incubating = Some(egg(&n));
+                secs = n[2].min(HATCH_SECS);
+            }
+        }
+        for e in parts[3].split(',').filter(|s| !s.is_empty()).take(MAX_EGGS) {
+            let n = nums(e);
+            if n.len() >= 2 {
+                b.eggs.push(egg(&n));
+            }
+        }
+        for p in parts[4].split(',').filter(|s| !s.is_empty()).take(MAX_PETS) {
+            let n = nums(p);
+            if n.len() < 3 + 2 * MAX_ABILITIES {
+                continue;
+            }
+            let mut pet = Pet { species: (n[0] as usize % SPECIES.len()) as u8, rarity: (n[1] as u8).min(RARITIES as u8 - 1), level: (n[2] as u8).clamp(1, MAX_LEVEL), skills: [Skill::default(); MAX_ABILITIES] };
+            for (i, s) in pet.skills.iter_mut().enumerate() {
+                let kind = n[3 + 2 * i] as u8;
+                if kind <= ABILITY_KINDS {
+                    *s = Skill { kind, quality: (n[4 + 2 * i] as u8).min(100) };
+                }
+            }
+            b.pets.push(pet);
+        }
+        b.active = parts[1].parse::<u8>().ok().filter(|&a| (a as usize) < b.pets.len());
+        (b, secs)
+    }
+
+    /// The owner's pet message: `op, active (255 none), incubating rarity (255 none), its
+    /// look, seconds left (u16), egg count, eggs (rarity, look), pet count, pets (species,
+    /// rarity, level, then kind and quality of three abilities)`.
+    pub fn encode(&self, op: u8, secs_left: u16, out: &mut Vec<u8>) {
+        out.push(op);
+        out.push(self.active.unwrap_or(255));
+        let inc = self.incubating.map_or([255, 0], |e| [e.rarity, e.look]);
+        out.extend_from_slice(&inc);
+        out.extend_from_slice(&secs_left.to_le_bytes());
+        out.push(self.eggs.len() as u8);
+        for e in &self.eggs {
+            out.extend_from_slice(&[e.rarity, e.look]);
+        }
+        out.push(self.pets.len() as u8);
+        for p in &self.pets {
+            out.extend_from_slice(&[p.species, p.rarity, p.level]);
+            for s in &p.skills {
+                out.extend_from_slice(&[s.kind, s.quality]);
+            }
+        }
+    }
+
+    /// Read the owner's pet message. Returns the book and the seconds its egg still needs.
+    pub fn decode(b: &[u8]) -> Option<(Book, u16)> {
+        let mut book = Book::default();
+        let get = |i: usize| b.get(i).copied();
+        book.active = Some(get(1)?).filter(|&a| a != 255);
+        let (r, look) = (get(2)?, get(3)?);
+        if r != 255 {
+            book.incubating = Some(Egg { rarity: r, look });
+        }
+        let secs = u16::from_le_bytes([get(4)?, get(5)?]);
+        let mut at = 6;
+        for _ in 0..get(at)? {
+            book.eggs.push(Egg { rarity: get(at + 1)?, look: get(at + 2)? });
+            at += 2;
+        }
+        at += 1;
+        for _ in 0..get(at)? {
+            let mut pet = Pet { species: get(at + 1)?, rarity: get(at + 2)?, level: get(at + 3)?, skills: Default::default() };
+            for i in 0..MAX_ABILITIES {
+                pet.skills[i] = Skill { kind: get(at + 4 + 2 * i)?, quality: get(at + 5 + 2 * i)? };
+            }
+            book.pets.push(pet);
+            at += 3 + 2 * MAX_ABILITIES;
+        }
+        Some((book, secs))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn species_cover_every_rarity_and_hatching_is_sane() {
+        for r in 0..RARITIES as u8 {
+            assert!(SPECIES.iter().any(|s| s.rarity == r), "no species at rarity {r}");
+        }
+        for seed in 0..2000u64 {
+            let egg = Egg { rarity: (seed % 5) as u8, look: 0 };
+            let pet = hatch(egg, mix(seed));
+            assert!(pet.rarity >= egg.rarity && pet.rarity <= egg.rarity + 1);
+            assert_eq!(pet.skill_count(), RARITY_SLOTS[pet.rarity as usize]);
+            let kinds: Vec<u8> = pet.skills.iter().map(|s| s.kind).filter(|&k| k != 0).collect();
+            let mut d = kinds.clone();
+            d.dedup();
+            assert_eq!(kinds.len(), d.len());
+            assert!(species(pet.species).rarity <= pet.rarity);
+        }
+    }
+
+    #[test]
+    fn books_round_trip_through_the_save_and_the_wire() {
+        let mut b = Book::default();
+        b.eggs = vec![Egg { rarity: 2, look: 9 }, Egg { rarity: 0, look: 1 }];
+        b.incubating = Some(Egg { rarity: 4, look: 18 });
+        b.pets = vec![hatch(Egg { rarity: 3, look: 16 }, 77), hatch(Egg { rarity: 0, look: 1 }, 5)];
+        b.pets[1].level = 7;
+        b.active = Some(1);
+        let (back, secs) = Book::load(&b.save(42));
+        assert_eq!((back.eggs.clone(), back.incubating, back.pets.clone(), back.active, secs), (b.eggs.clone(), b.incubating, b.pets.clone(), b.active, 42));
+        let mut wire = Vec::new();
+        b.encode(33, 17, &mut wire);
+        let (w, s) = Book::decode(&wire).unwrap();
+        assert_eq!((w.eggs, w.incubating, w.pets, w.active, s), (b.eggs, b.incubating, b.pets, b.active, 17));
+        // Junk loads as nothing rather than as nonsense.
+        assert!(Book::load("garbage").0.is_empty());
+        assert!(Book::load("1;9;;;").0.active.is_none());
+    }
+
+    #[test]
+    fn strength_grows_with_quality_rarity_and_level() {
+        let s = Skill { kind: POUNCE, quality: 50 };
+        let base = skill_power(&s, 0, 1);
+        assert_eq!(base, 100);
+        assert!(skill_power(&s, 4, 1) > base && skill_power(&s, 0, 10) > base);
+        assert!(skill_power(&Skill { kind: POUNCE, quality: 100 }, 0, 1) > base);
+        assert!(describe(&Skill { kind: MEND, quality: 50 }, 0, 1, 1).contains("4%"));
+    }
+}

@@ -103,6 +103,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     for s in persist::load(&save_path) {
         let ch = new_visitor(&mut h, &mut accounts, &mut acks, &s.name, s.class);
         h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack);
+        let mut s = s;
+        if let Some(saved) = persist::take_field(&mut s.extra, "pets") {
+            let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
+            h.world.restore_pets(ch, book, secs_left);
+        }
         if !s.extra.is_empty() {
             extras.insert(ch, s.extra);
         }
@@ -291,7 +296,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, extra: extras.get(&ch).cloned().unwrap_or_default() });
+                text += &persist::line(&persist::Saved { name: name.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) });
             }
             let _ = saver.send(text);
         }
@@ -308,6 +313,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             next = Instant::now() + tick_len;
         }
     }
+}
+
+/// A character's pets as a save field (`\tpets=...`), or nothing if it has never had any.
+fn pets_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    world.pet_book(ch).filter(|b| !b.is_empty()).map_or(String::new(), |b| format!("\tpets={}", b.save(world.pet_hatch_secs(ch))))
 }
 
 /// A name and a class together are one character: the same name can play all four.
@@ -338,6 +348,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_RECALL => h.world.command(ch, Command::Recall),
         ACT_ENTER => h.world.command(ch, Command::EnterRealm),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
+        ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),
         _ => {}
     }
 }

@@ -1,0 +1,157 @@
+//! Pets: the Pet Sitter's services, hatching, and what an active pet does in a fight.
+
+use lw_kernel::class::*;
+use lw_kernel::config::*;
+use lw_kernel::fx::*;
+use lw_kernel::pet::{self, Book, Egg, Pet, Skill, GUARD, MEND, POUNCE, VOLLEY};
+use lw_kernel::world::pets::*;
+use lw_kernel::world::{Command, Kind, Volley, World, NONE};
+
+fn world() -> (World, u32) {
+    let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content);
+    let id = w.add_character(Kind::Visitor, 21, KNIGHT);
+    w.set_online(id, true);
+    (w, id)
+}
+
+/// Gold through the ledger, so the conservation audit still balances.
+fn give(w: &mut World, id: u32, gold: i64) {
+    w.chars[id as usize].bank += gold;
+    w.ledger.gold_minted += gold;
+}
+
+fn pet_with(kind: u8) -> Pet {
+    Pet { species: 5, rarity: 2, level: 3, skills: [Skill { kind, quality: 80 }, Skill::default(), Skill::default()] }
+}
+
+#[test]
+fn eggs_are_bought_at_the_sitter_and_hatch_after_a_minute() {
+    let (mut w, id) = world();
+    give(&mut w, id, 1000 - START_GOLD);
+    // Away from the sitter, she sells nothing.
+    w.command(id, Command::Pet { op: PET_BUY, arg: 0 });
+    w.step();
+    assert!(w.pet_book(id).map_or(true, |b| b.eggs.is_empty()));
+    assert!(!w.at_sitter(id));
+
+    w.chars[id as usize].pos = pet::sitter(w.town);
+    assert!(w.at_sitter(id));
+    let before = w.money_supply();
+    w.command(id, Command::Pet { op: PET_BUY, arg: 1 });
+    w.step();
+    let b = w.pet_book(id).unwrap();
+    assert_eq!((b.eggs.len(), b.eggs[0].rarity), (1, 1));
+    assert_eq!(w.chars[id as usize].bank + w.chars[id as usize].gold, 1000 - pet::EGG_PRICE[1]);
+    assert_eq!(w.money_supply(), before - pet::EGG_PRICE[1], "the price is burned");
+    w.audit().expect("conservation");
+    // Too dear: refused.
+    w.command(id, Command::Pet { op: PET_BUY, arg: 4 });
+    w.step();
+    assert_eq!(w.pet_book(id).unwrap().eggs.len(), 1);
+
+    w.command(id, Command::Pet { op: PET_INCUBATE, arg: 0 });
+    w.step();
+    assert!(w.pet_book(id).unwrap().incubating.is_some());
+    assert_eq!(w.pet_hatch_secs(id), pet::HATCH_SECS);
+    for _ in 0..secs(pet::HATCH_SECS) - 2 {
+        w.step();
+    }
+    assert!(w.pet_book(id).unwrap().pets.is_empty(), "not before the minute is up");
+    for _ in 0..4 {
+        w.step();
+    }
+    let b = w.pet_book(id).unwrap();
+    assert_eq!((b.pets.len(), b.incubating, b.active), (1, None, Some(0)), "hatched, and following its owner");
+    assert!(b.pets[0].rarity >= 1 && b.pets[0].skill_count() >= 2);
+
+    // Level up and reroll cost gold; release lets it go.
+    let lv = b.pets[0].level;
+    give(&mut w, id, 10_000);
+    w.command(id, Command::Pet { op: PET_UPGRADE, arg: 0 });
+    w.command(id, Command::Pet { op: PET_REROLL, arg: 0 });
+    w.step();
+    assert_eq!(w.pet_book(id).unwrap().pets[0].level, lv + 1);
+    w.command(id, Command::Pet { op: PET_ACTIVE, arg: 255 });
+    w.step();
+    assert_eq!(w.pet_book(id).unwrap().active, None);
+    w.command(id, Command::Pet { op: PET_RELEASE, arg: 0 });
+    w.step();
+    assert!(w.pet_book(id).unwrap().pets.is_empty());
+    w.audit().expect("conservation");
+}
+
+#[test]
+fn an_active_pet_heals_guards_and_fights() {
+    let (mut w, id) = world();
+    // Mend heals a hurt owner out in the realm.
+    w.restore_pets(id, Book { pets: vec![pet_with(MEND)], active: Some(0), ..Book::default() }, 0);
+    w.chars[id as usize].pos = w.realm;
+    for m in &mut w.monsters {
+        m.respawn_at = u32::MAX;
+    }
+    w.step();
+    let max = w.chars[id as usize].max_hp();
+    w.chars[id as usize].hp = max / 2;
+    for _ in 0..10 {
+        w.step();
+    }
+    assert!(w.chars[id as usize].hp > max / 2, "mend heals");
+
+    // Guard takes some off every hit: the same bullet hurts less with a guarding pet.
+    let hurt = |guarded: bool| {
+        let (mut w, id) = world();
+        if guarded {
+            w.restore_pets(id, Book { pets: vec![pet_with(GUARD)], active: Some(0), ..Book::default() }, 0);
+        }
+        let at = w.realm;
+        w.chars[id as usize].pos = at;
+        for m in &mut w.monsters {
+            m.respawn_at = u32::MAX;
+        }
+        let shot = w.content.shots.iter().position(|s| s.id == "fireball").unwrap() as u8;
+        w.volleys.push(Volley { origin: V2::new(at.x - tiles(1), at.y), start: w.tick, base: 0, spread: 0, count: 1, shot, dmg: 200, owner: NONE, hostile: true, live: 1, flags: 0, stun: 0, pierced: [NONE; 6] });
+        let before = w.chars[id as usize].hp;
+        for _ in 0..10 {
+            w.step();
+        }
+        before - w.chars[id as usize].hp
+    };
+    let (plain, guarded) = (hurt(false), hurt(true));
+    assert!(plain > 0 && guarded < plain, "guard: {guarded} taken against {plain}");
+
+    // Pounce and Volley kill a monster standing by the owner, and the kill is the owner's.
+    for kind in [POUNCE, VOLLEY] {
+        let (mut w, id) = world();
+        w.restore_pets(id, Book { pets: vec![pet_with(kind)], active: Some(0), ..Book::default() }, 0);
+        let realm = w.realm;
+        w.chars[id as usize].pos = realm;
+        for m in &mut w.monsters {
+            m.respawn_at = u32::MAX;
+        }
+        let m = w.spawn_monster(0, 1, V2::new(realm.x + tiles(if kind == POUNCE { 2 } else { 5 }), realm.y));
+        w.monsters[m as usize].stun_until = u32::MAX;
+        let kills = w.chars[id as usize].kills;
+        for _ in 0..secs(60) {
+            w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+            w.step();
+            if w.monsters[m as usize].respawn_at != 0 {
+                break;
+            }
+        }
+        assert!(w.monsters[m as usize].respawn_at != 0, "the pet's {} killed the monster", pet::ability(kind).name);
+        assert_eq!(w.chars[id as usize].kills, kills + 1, "the kill is the owner's");
+        w.audit().expect("conservation");
+    }
+}
+
+#[test]
+fn pets_and_the_incubator_survive_a_save() {
+    let (mut w, id) = world();
+    let book = Book { eggs: vec![Egg { rarity: 3, look: 16 }], incubating: Some(Egg { rarity: 0, look: 1 }), pets: vec![pet_with(POUNCE)], active: Some(0), ..Book::default() };
+    w.restore_pets(id, book.clone(), 25);
+    assert_eq!(w.pet_hatch_secs(id), 25);
+    let saved = w.pet_book(id).unwrap().save(w.pet_hatch_secs(id));
+    let (back, secs_left) = Book::load(&saved);
+    assert_eq!((back.eggs, back.incubating, back.pets, back.active, secs_left), (book.eggs, book.incubating, book.pets, book.active, 25));
+}

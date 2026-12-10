@@ -245,6 +245,8 @@ pub struct Game {
     casts: Vec<(f64, f32, f32)>,
     pub hurt_at: f64,
     pub stats: NetStats,
+    /// Your eggs and pets, the pets around you, and the Pets window.
+    pub pets: crate::pets::Pets,
 }
 
 fn tiles_f(v: Fx) -> f32 {
@@ -308,6 +310,7 @@ impl Game {
             casts: Vec::new(),
             hurt_at: -1000.0,
             stats: NetStats::default(),
+            pets: Default::default(),
         })
     }
 
@@ -427,8 +430,19 @@ impl Game {
                     .collect();
                 self.routes.extend(self.portals.iter().map(|p| (p.slot, (p.seed, p.dungeon))));
             }
+            Some(&S_PETBOOK) | Some(&S_PETS) => {
+                let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+                for (text, color) in self.pets.on_message(b, arrival) {
+                    self.floats.push(Float { x, y, text, color, at: arrival });
+                }
+            }
             _ => {}
         }
+    }
+
+    /// Standing by the Pet Sitter in the lobby: where eggs are bought, hatched and pets trained.
+    pub fn at_sitter(&self) -> bool {
+        self.in_lobby() && self.pos.dist2(lw_shared::pet::sitter(self.map.lobby())) <= sq(lw_shared::pet::SITTER_REACH)
     }
 
     fn on_snapshot(&mut self, b: &[u8], arrival: f64) {
@@ -496,7 +510,8 @@ impl Game {
             let (x, y) = (v.x as f32 / 16.0, v.y as f32 / 16.0);
             let hostile = v.flags & VF_HOSTILE != 0;
             // An ability this client already drew when the key was pressed.
-            if !hostile && v.who == self.class + 1 {
+            self.pets.on_volley(x, y, v.flags, v.base, arrival);
+            if !hostile && v.who == self.class + 1 && v.flags & VF_PET == 0 {
                 if let Some(i) = self.casts.iter().position(|c| (c.1 - x).abs() < 1.5 && (c.2 - y).abs() < 1.5) {
                     self.casts.swap_remove(i);
                     continue;

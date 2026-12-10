@@ -22,4 +22,4 @@ pub mod market;
 pub mod seats;
 pub mod world;
 
-pub use lw_shared::{class, content, dungeon, fx, item, monster, rng, shot, terrain};
+pub use lw_shared::{class, content, dungeon, fx, item, monster, pet, rng, shot, terrain};

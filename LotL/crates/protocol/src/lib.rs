@@ -29,6 +29,12 @@ pub const BAG_BYTES: usize = 12;
 /// players inside, and the seed (u32) the instance's map is generated from`.
 pub const S_PORTALS: u8 = 5;
 pub const PORTAL_BYTES: usize = 12;
+/// Pets near the player, once a second: `op, count, then per pet: owner id (u16), species,
+/// rarity << 4 | level`. Only characters with a pet following them are listed.
+pub const S_PETS: u8 = 0x20;
+pub const PET_BYTES: usize = 4;
+/// The player's own eggs, incubator and pets, sent when they change: see `lw_shared::pet::Book::encode`.
+pub const S_PETBOOK: u8 = 0x21;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
@@ -44,6 +50,8 @@ pub const ACT_RECALL: u8 = 2;
 pub const ACT_ENTER: u8 = 3;
 /// Use the item in pack slot `a`.
 pub const ACT_USE: u8 = 4;
+/// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
+pub const ACT_PET: u8 = 0x20;
 pub const ACTION_BYTES: usize = 5;
 
 pub const IN_MOVE: u8 = 1;
@@ -69,6 +77,8 @@ pub const VF_HOSTILE: u8 = 1;
 pub const VF_PIERCE: u8 = 2;
 /// Not bullets: a healing ring that grows by `speed` a tick for `life` ticks.
 pub const VF_HEAL: u8 = 4;
+/// A pet's attack or ring: drawn from the pet, a ring coloured by `shot` (1 health, 2 mana).
+pub const VF_PET: u8 = 0x40;
 
 pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
