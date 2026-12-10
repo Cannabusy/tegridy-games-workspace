@@ -99,6 +99,16 @@ pub struct Brain {
     pending: [u8; ITEM_COUNT],
     strafe: bool,
     empty_looks: u8,
+    /// The boss lair camp this resident has joined a party for (`NONE` when not in one), the
+    /// boss itself, and until when the party holds before it gives up waiting.
+    pub party: u32,
+    pub party_boss: u32,
+    pub party_until: u32,
+    /// The party has gathered and gone in.
+    pub party_in: bool,
+    /// Herbs, ore and essence carried when it last set out: errands are due when this much
+    /// more has been gathered, not counting what it keeps for its next upgrade.
+    left_with: u32,
     last_mv: Option<Angle>,
     /// Where the last tick left us, and for how many ticks walking has got us nowhere.
     last_pos: V2,
@@ -195,6 +205,11 @@ impl Brain {
             pending: [0; ITEM_COUNT],
             strafe: false,
             empty_looks: 0,
+            party: NONE,
+            party_boss: NONE,
+            party_until: 0,
+            party_in: false,
+            left_with: 0,
             last_mv: None,
             last_pos: V2::new(0, 0),
             stuck: 0,
@@ -303,6 +318,17 @@ impl Brain {
             return self.act(me, s, sc, tick, desired, seen);
         }
 
+        if self.party != NONE {
+            if in_town || matches!(self.activity, Activity::ToTown | Activity::Retreat | Activity::Bank) || tick >= self.party_until || !s.monster_alive(self.party_boss) {
+                self.party = NONE;
+                if !in_town && matches!(self.activity, Activity::Hunt | Activity::ToHunt) {
+                    self.pick_hunt(me, s, tick);
+                }
+            } else {
+                return self.raid(me, s, sc, tick, hp_pct, tactical);
+            }
+        }
+
         match self.activity {
             Activity::Idle => {
                 if self.wind_down {
@@ -364,6 +390,7 @@ impl Brain {
                     // camp starts from the glade.
                     let portal = s.realm_portal().unwrap_or(s.portal());
                     if me.pos.dist2(portal) <= sq(PORTAL_RADIUS) {
+                        self.left_with = me.inv[HERB] + me.inv[ORE] + me.inv[ESSENCE];
                         sc.commands.push(Command::EnterRealm);
                         return Input::default();
                     }
@@ -417,7 +444,9 @@ impl Brain {
     }
 
     fn errands_due(&self, me: &Character, hp_pct: i32) -> bool {
-        let carried = me.inv[HERB] + me.inv[ORE] + me.inv[ESSENCE];
+        // What it brought out with it (kept for an upgrade, say) doesn't count: only what it
+        // has gathered since. Otherwise a resident saving ore would turn back at once.
+        let carried = (me.inv[HERB] + me.inv[ORE] + me.inv[ESSENCE]).saturating_sub(self.left_with);
         carried >= self.carry_cap() || (me.inv[POTION] == 0 && hp_pct < 70)
     }
 
@@ -425,7 +454,8 @@ impl Brain {
         s.monsters_near(me.pos, &mut sc.monsters);
         // Walls hide monsters from residents as they do from players: only what is in sight.
         let map = s.terrain();
-        sc.monsters.retain(|m| map.line_open(me.pos, m.pos, 0, false));
+        // A boss lair is for a party: alone, a resident leaves it be, as a sensible player would.
+        sc.monsters.retain(|m| !m.lair && map.line_open(me.pos, m.pos, 0, false));
         let nearest = sc.monsters.iter().min_by_key(|m| (m.pos.dist2(me.pos), m.id));
         match nearest {
             Some(m) => {
@@ -447,6 +477,45 @@ impl Brain {
         if chance(roll(self.seed, tick, P_STRAFE), 256) {
             self.strafe = !self.strafe;
         }
+    }
+
+    /// In a party for a boss lair: gather outside its room until enough of the party is there
+    /// (or someone has already gone in), then go in together and fight what is in there.
+    fn raid(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32, hp_pct: i32, tactical: bool) -> Input {
+        if tactical && self.must_flee(me, hp_pct) {
+            (self.party, self.activity, self.target) = (NONE, Activity::Retreat, NONE);
+            return Input::default();
+        }
+        self.activity = Activity::Hunt;
+        let lair = s.camps()[self.party as usize].pos;
+        let room = crate::terrain::LAIR_HALF;
+        let inside = |p: V2| (p.x - lair.x).abs() <= room && (p.y - lair.y).abs() <= room;
+        let rally = lair.step(lair.angle_to(me.pos), (room + tiles(3)) as i64 * 14 / 10);
+        if tactical {
+            let map = s.terrain();
+            // Ready: the party has gathered here, or the fight has already started.
+            s.chars_near(me.id, lair, room * 2 + tiles(6), &mut sc.crowd);
+            let started = sc.crowd.iter().any(|&(_, p)| inside(p));
+            let ready = started || sc.crowd.len() + 1 >= PARTY_MIN;
+            s.monsters_near(me.pos, &mut sc.monsters);
+            let fight = |m: &MonsterView| map.line_open(me.pos, m.pos, 0, false) && (ready || !m.lair) && m.pos.dist2(me.pos) <= sq(tiles(9));
+            if self.target == NONE || s.monster(self.target, me.pos).is_none_or(|m| !fight(&m)) {
+                self.target = sc.monsters.iter().filter(|m| fight(m)).min_by_key(|m| (!m.lair as u8, m.pos.dist2(me.pos), m.id)).map_or(NONE, |m| m.id);
+            }
+            if ready && self.target == NONE && inside(me.pos) {
+                // In the room and nothing left to fight here but the boss out of sight: on to it.
+                self.target = if s.monster(self.party_boss, me.pos).is_some() { self.party_boss } else { NONE };
+            }
+            self.party_in |= ready;
+        }
+        let seen = if self.target != NONE { s.monster(self.target, me.pos) } else { None };
+        let going_in = self.party_in;
+        let desired = match seen {
+            Some(m) => Some(self.keep_range(me, m.pos, s.content())),
+            None if going_in => (me.pos.dist2(lair) > sq(tiles(2))).then(|| me.pos.angle_to(lair)),
+            None => (me.pos.dist2(rally) > sq(ONE)).then(|| me.pos.angle_to(rally)),
+        };
+        self.act(me, s, sc, tick, desired, seen)
     }
 
     /// Close in, back off, or circle, depending on this resident's preferred range.
@@ -504,7 +573,7 @@ impl Brain {
         // Hunting grounds in the realm it is in, or is about to take the portal to.
         let realm = if s.in_town(me.pos) { s.realm_portal().and_then(|p| (0..crate::terrain::REALMS).find(|&k| s.terrain().realm_portal(k) == p)) } else { s.realm_of(me.pos) }.unwrap_or(0) as u8;
         let all = s.camps();
-        let mut ids: Vec<u32> = (0..all.len() as u32).filter(|&i| all[i as usize].realm == realm).collect();
+        let mut ids: Vec<u32> = (0..all.len() as u32).filter(|&i| all[i as usize].realm == realm && !all[i as usize].boss).collect();
         if ids.is_empty() {
             ids = (0..all.len() as u32).collect();
         }
@@ -834,6 +903,7 @@ impl Brain {
 
     pub fn hash_into(&self, h: &mut StateHash) {
         h.put(self.activity as u64 | (self.until as u64) << 8 | (self.camp as u64) << 40);
+        h.put(self.party as u64 | (self.party_until as u64) << 32);
         h.put(self.shots as u64 | (self.exposure as u64) << 32);
         for &(lo, hi) in &self.belief {
             h.put(lo as u64 ^ (hi as u64) << 32);

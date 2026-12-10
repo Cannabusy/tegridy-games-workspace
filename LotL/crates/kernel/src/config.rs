@@ -77,11 +77,11 @@ pub fn monster_gold(tier: u8) -> i64 {
     10 + 20 * tier as i64
 }
 
-/// Up to tier 5 health grows with the square of the tier; past it, by 300 a tier, so the
-/// outer rings are tougher without turning into sponges.
+/// Up to tier 5 health grows with the square of the tier; past it, by 150 a tier (was 300: Austin found
+/// ring 7+ near impossible solo at level 20), so the outer rings are tougher without turning into sponges.
 pub fn monster_hp(tier: u8) -> i32 {
     let t = tier as i32;
-    if t <= 5 { 50 + 40 * t * t } else { 1050 + 300 * (t - 5) }
+    if t <= 5 { 50 + 40 * t * t } else { 1050 + 150 * (t - 5) }
 }
 
 /// Damage of one monster bullet, before the target's Defence.
@@ -93,7 +93,7 @@ pub fn monster_dmg(tier: u8) -> i32 {
 /// Monsters have Defence too: it blunts weapons that fire many light shots.
 pub fn monster_def(tier: u8) -> i32 {
     let t = tier as i32;
-    if t <= 5 { 3 * (t - 1) } else { 12 + 2 * (t - 5) }
+    if t <= 5 { 3 * (t - 1) } else { 12 + (t - 5) }
 }
 
 pub fn monster_fire_cd(tier: u8) -> u16 {
@@ -178,9 +178,17 @@ pub const BAGS_PER_OWNER: usize = 6;
 /// a warning, `CLOSE_WARNING_SECS` to get ready, then every player in it is dragged into the
 /// legendary dungeon (the Abyssal Throne). It stays shut until that is over, at most
 /// `REALM_SHUT_SECS`.
-pub const ELITES_TO_CLOSE: u32 = 20;
+pub const ELITES_TO_CLOSE: u32 = 90;
 /// Only elites from this ring out count toward a collapse: the easy ones near the glade don't.
 pub const ELITE_RING: u8 = 2;
+/// Residents take on a boss lair in parties of this many to `PARTY_MAX` (Austin, 2026-12-10):
+/// the director gathers residents hunting near a living boss, and they go in together.
+pub const PARTY_MIN: usize = 5;
+pub const PARTY_MAX: usize = 10;
+/// How far from a lair the director looks for residents to party up, and how long a party
+/// waits for enough of itself to gather before it gives up.
+pub const PARTY_REACH: i32 = 48;
+pub const PARTY_WAIT_SECS: u32 = 150;
 /// A dungeon boss fights whoever is within this of its home on either axis: its arena.
 pub const DUNGEON_ROOM_HALF: Fx = tiles(14);
 /// A realm holds this many (players and residents) before the next one opens beside it in

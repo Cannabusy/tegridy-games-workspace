@@ -538,6 +538,8 @@ pub struct MonsterView {
     pub pos: V2,
     pub hp: i32,
     pub tier: u8,
+    /// It guards a boss lair (the boss or its guards): one to take on in a group.
+    pub lair: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -3223,7 +3225,7 @@ impl Senses<'_> {
         w.mon_grid.around(pos, VIEW_RADIUS, |id| {
             let m = &w.monsters[id as usize];
             if m.respawn_at == 0 && m.pos.dist2(pos) <= r2 {
-                out.push(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier });
+                out.push(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier, lair: w.camps.get(m.camp as usize).is_some_and(|c| c.boss) && m.pocket == 255 });
             }
         });
     }
@@ -3232,7 +3234,12 @@ impl Senses<'_> {
     pub fn monster(&self, id: u32, from: V2) -> Option<MonsterView> {
         let m = self.0.monsters.get(id as usize)?;
         (m.respawn_at == 0 && m.pos.dist2(from) <= sq(VIEW_RADIUS))
-            .then_some(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier })
+            .then_some(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier, lair: self.0.camps.get(m.camp as usize).is_some_and(|c| c.boss) && m.pocket == 255 })
+    }
+
+    /// Is this monster alive, wherever it is: a party knows whether its boss still stands.
+    pub fn monster_alive(&self, id: u32) -> bool {
+        self.0.monsters.get(id as usize).is_some_and(|m| m.respawn_at == 0)
     }
 
     pub fn bullets_near(&self, pos: V2, out: &mut Vec<BulletView>) {

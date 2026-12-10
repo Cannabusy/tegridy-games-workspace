@@ -23,7 +23,55 @@ impl Director {
         self.manual.push(false);
     }
 
+    /// Every few seconds: for each living lair boss, gather the residents hunting near it into
+    /// a party of `PARTY_MIN` to `PARTY_MAX`, as players would call out "boss here, group up".
+    fn form_parties(&mut self, world: &World) {
+        use crate::config::*;
+        use crate::fx::*;
+        let content = &world.content;
+        for (bid, m) in world.monsters.iter().enumerate() {
+            if m.respawn_at != 0 || m.pocket != 255 || !content.monster(m.kind).boss {
+                continue;
+            }
+            let Some(camp) = world.camps.get(m.camp as usize).filter(|c| c.boss) else { continue };
+            let realm = world.terrain.realm_of(camp.pos);
+            let mut have = 0;
+            let mut free: Vec<(i64, usize)> = Vec::new();
+            for (id, c) in world.chars.iter().enumerate() {
+                if !c.online || self.manual[id] || !c.alive() || c.kind != crate::world::Kind::Resident {
+                    continue;
+                }
+                let b = &self.brains[id];
+                if b.party == m.camp {
+                    have += 1;
+                    continue;
+                }
+                let d = c.pos.dist2(camp.pos);
+                if b.party == crate::world::NONE
+                    && matches!(b.activity, crate::brain::Activity::Hunt | crate::brain::Activity::ToHunt)
+                    && d <= sq(tiles(PARTY_REACH))
+                    && world.terrain.pocket_at(c.pos).is_none()
+                    && world.terrain.realm_of(c.pos) == realm
+                    && c.level + 3 >= tier_level(camp.tier)
+                {
+                    free.push((d, id));
+                }
+            }
+            if have + free.len() < PARTY_MIN {
+                continue;
+            }
+            free.sort_unstable();
+            for &(_, id) in free.iter().take(PARTY_MAX.saturating_sub(have)) {
+                let b = &mut self.brains[id];
+                (b.party, b.party_boss, b.party_until, b.party_in) = (m.camp, bid as u32, world.tick + secs(PARTY_WAIT_SECS), false);
+            }
+        }
+    }
+
     pub fn run(&mut self, world: &mut World) {
+        if world.tick % crate::config::secs(5) == 3 {
+            self.form_parties(world);
+        }
         for id in 0..world.chars.len() {
             let me = world.chars[id];
             if !me.online || self.manual[id] {

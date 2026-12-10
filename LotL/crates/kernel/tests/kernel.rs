@@ -1269,3 +1269,29 @@ fn materials_drop_in_the_bag_and_stack() {
     assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, 99), item::material(1, 21), 120, 2));
     w.audit().expect("a restore balances the ledger");
 }
+
+/// Austin (2026-12-10): residents don't idle in Pocket Dim, and take bosses on in parties of
+/// 5 to 10.
+#[test]
+fn residents_hunt_and_raid_lairs_in_parties() {
+    let mut h = small(42, 150, 0);
+    let mut biggest = 0;
+    for t in 0..secs(360) {
+        h.step();
+        if t % secs(5) == 4 {
+            let mut by_camp = std::collections::BTreeMap::new();
+            for b in h.director.brains.iter().filter(|b| b.party != NONE) {
+                *by_camp.entry(b.party).or_insert(0usize) += 1;
+            }
+            for &n in by_camp.values() {
+                assert!(n <= PARTY_MAX, "a party of {n}");
+                biggest = biggest.max(n);
+            }
+        }
+    }
+    let w = &h.world;
+    let town = w.chars.iter().filter(|c| c.online && c.kind == Kind::Resident && w.in_town(c.pos)).count();
+    assert!(town < 45, "{town} residents standing about Pocket Dim");
+    assert!(biggest >= PARTY_MIN, "no party formed");
+    assert!(w.elites.iter().sum::<u32>() > 0, "no lair boss fell");
+}

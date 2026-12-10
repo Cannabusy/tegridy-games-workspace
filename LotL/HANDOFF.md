@@ -869,6 +869,25 @@ for 10 s" and "monsters don't stack".
   `realm_state_matches_the_wire` (server). Protocol 19. `LOTL_CLOSE_REALM=N` collapses every
   open realm.
 
+### 2026-12-10: residents raid lairs in parties, stop idling in Pocket Dim, softer outer rings
+
+- **Parties**: every 5 seconds the director (`Director::form_parties`) looks at each living
+  lair boss and gathers residents hunting within `PARTY_REACH` (48 tiles), level within 3 of
+  the ring, into a party of `PARTY_MIN` (5) to `PARTY_MAX` (10). The party gathers outside the
+  lair room, goes in together once 5 are there (or someone is already fighting inside), and
+  breaks up when the boss dies, after `PARTY_WAIT_SECS` (150), or when members head home
+  (`Brain::raid`). Alone, residents leave lair monsters be (`MonsterView::lair`) and don't pick
+  boss camps as hunting grounds.
+- **No more crowds in Pocket Dim**: residents turned back at once when they carried ore saved
+  for their next upgrade (errands were due on the whole load). Errands now count only what was
+  gathered since stepping through the portal (`Brain::left_with`). About 20 of 150 residents
+  are in Pocket Dim at a time now (banking, trading), not 80.
+- **Realm collapse**: with parties killing bosses, `ELITES_TO_CLOSE` is 90 (ring 2 out), about
+  40 to 45 minutes with residents alone.
+- **Monster health** past ring 5 grows by 150 a ring, not 300 (ring 7: 1,350 not 1,650; ring
+  10: 1,800 not 2,550), and their Defence by 1 a ring, not 2.
+- Test: `residents_hunt_and_raid_lairs_in_parties`.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
