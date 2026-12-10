@@ -324,11 +324,20 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.fill(cx as i32 - 2, cy as i32 - 2, 4, 4, 0x05080C);
         c.fill(cx as i32 - 1, cy as i32 - 1, 2, 2, 0xFFFFFF);
     }
-    let place = if g.in_lobby() { "Lobby".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_name.clone() };
+    let place = if g.in_lobby() { "Pocket Dim".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map(|k| abyss_stage(g, k)).map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_name.clone() };
     c.label(small, x + 6, my + 4, &place, FROST);
     if !g.in_lobby() && !g.in_dungeon() {
         let here = g.map.poi_at(g.pos, &g.content.pois).map_or(lw_shared::zones::THEME_NAMES[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES], |p| p.name.as_str());
         c.label(small, x + 6, my + mh - 20, here, SOFT);
+    }
+    // The realm's state, quietly in the corner: elites slain toward its collapse, then the
+    // countdown, then that it is shut.
+    if !g.in_dungeon() && g.realm[1] > 0 {
+        let [slain, needed, secs, shut] = g.realm;
+        let (text, color) = if shut != 0 { ("Realm collapsed".to_string(), EMBER) } else if secs > 0 { (format!("Collapsing {secs} s"), EMBER) } else { (format!("Elites {slain}/{needed}"), SOFT) };
+        c.label(small, x + 6, my + 20, &text, color);
+    }
+    if !g.in_lobby() && !g.in_dungeon() {
         let ring = g.map.ring(g.pos);
         if ring > 0 {
             let danger = format!("Danger {ring}/{}", lw_shared::terrain::RINGS);
@@ -695,10 +704,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if !g.alive() {
         c.shade(0, 0, vw, vh, 0x200404, 110);
         c.label(&art.title, (vw - art.title.width("YOU FELL")) / 2, vh / 2 - 60, "YOU FELL", EMBER);
-        let msg = "Waking in the lobby...";
+        let msg = "Waking in Pocket Dim...";
         c.label(body, (vw - body.width(msg)) / 2, vh / 2, msg, FROST);
     } else {
         let prompt = match g.portal_here() {
+            Some(Here::Realm) if g.realm[3] != 0 => Some("The realm has collapsed. Its portal is closed".to_string()),
+            Some(Here::Realm) if g.realm[2] != 0 => Some(format!("The realm is collapsing. Its portal is closed ({} s)", g.realm[2])),
             Some(Here::Realm) => Some(format!("Space   Enter the realm of {}", g.realm_name)),
             Some(Here::Dungeon { kind, players, .. }) if players as usize >= dungeon::PLAYER_CAP => Some(format!("{} is full ({} inside)", g.content.dungeon(kind).name, players)),
             Some(Here::Dungeon { kind, secs, players }) => Some(format!("Space   Enter {}   ({} s left, {}/{} inside)", g.content.dungeon(kind).name, secs, players, dungeon::PLAYER_CAP)),
@@ -1045,4 +1056,22 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
         Page::Closed => {}
     }
     act
+}
+
+/// In the Abyss, which of its stages (the legendary chain from `first`) you stand in: the
+/// stage of the nearest place a monster lives. Anywhere else, the dungeon itself.
+fn abyss_stage(g: &Game, first: u8) -> u8 {
+    let Some(p) = g.map.pocket_at(g.pos).filter(|&s| s == lw_shared::terrain::ABYSS).map(|s| &g.map.pockets[s]) else { return first };
+    let Some(near) = (0..p.homes.len()).min_by_key(|&k| p.homes[k].dist2(g.pos)) else { return first };
+    let stage = p.stages.iter().position(|&(a, b)| near >= a && near <= b).unwrap_or(0);
+    let mut d = first;
+    for _ in 0..stage {
+        d = g.content.dungeon(d).next.unwrap_or(d);
+    }
+    if p.boss.dist2(g.pos) < p.homes[near].dist2(g.pos) {
+        while let Some(n) = g.content.dungeon(d).next {
+            d = n;
+        }
+    }
+    d
 }

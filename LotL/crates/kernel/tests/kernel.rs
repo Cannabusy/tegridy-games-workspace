@@ -921,14 +921,17 @@ fn nobody_stays_jammed_in_arena_corners() {
     assert_eq!(jammed, 0, "{jammed} monsters never got out of their arena corner");
 }
 
-/// Enough elites fall, the realm closes and everyone in it is dragged into the legendary
-/// dungeon; its stages lead one to the next, the last boss rewards everyone in the room, and
-/// then the realm opens again.
+/// Enough elites fall, the realm collapses and everyone in it, players and residents alike,
+/// is dragged into the Abyss: one long dungeon whose stage bosses clear the way on. The realm's
+/// portal takes nobody meanwhile. The boss on the throne rewards everyone inside, and then
+/// the realm opens again.
 #[test]
 fn the_realm_closes_into_the_abyss() {
     use lw_kernel::world::Command;
+    use lw_shared::terrain::ABYSS;
     let mut w = World::new(WorldConfig::for_seats(9, 400), pack());
-    let ids: Vec<u32> = (0..2).map(|k| w.add_character(Kind::Visitor, 40 + k, 0)).collect();
+    let mut ids: Vec<u32> = (0..2).map(|k| w.add_character(Kind::Visitor, 40 + k, 0)).collect();
+    ids.push(w.add_character(Kind::Resident, 90, 0));
     for &id in &ids {
         w.set_online(id, true);
         w.chars[id as usize].pos = V2::new(w.realm.x + tiles(3), w.realm.y + tiles(2));
@@ -942,62 +945,79 @@ fn the_realm_closes_into_the_abyss() {
     let elites: Vec<usize> = (0..w.monsters.len()).filter(|&i| w.monsters[i].pocket == 255 && w.monsters[i].camp != NONE && w.content.monster(w.monsters[i].kind).boss).collect();
     assert!(!elites.is_empty(), "the realm has elites");
     for k in 0..lw_kernel::config::ELITES_TO_CLOSE as usize {
+        assert_eq!(w.realm_status()[0] as usize, k);
         let i = elites[k % elites.len()];
         w.monsters[i].respawn_at = 0;
         w.strike(i as u32, ids[0], 10_000_000);
     }
-    assert!(w.closing_at != 0, "the realm is closing");
-    assert!(w.news.iter().any(|n| n.contains("Abyss")));
+    assert!(w.closing_at != 0, "the realm is collapsing");
+    assert!(w.realm_status()[2] > 0, "and everyone is shown the countdown");
+    // Its portal takes nobody from the moment it starts to collapse.
+    let late = w.add_character(Kind::Visitor, 77, 0);
+    let bot = w.add_character(Kind::Resident, 78, 0);
+    for id in [late, bot] {
+        w.set_online(id, true);
+        w.command(id, Command::EnterRealm);
+    }
+    w.step();
     while w.closing_at != 0 {
         keep_alive(&mut w);
         w.step();
     }
-    // Everyone was in the realm: now they are all in the Abyss's first stage, together.
-    let slot = w.terrain.pocket_at(w.chars[ids[0] as usize].pos).expect("dragged into the Abyss");
-    assert_eq!(w.terrain.pocket_at(w.chars[ids[1] as usize].pos), Some(slot));
-    assert!(w.content.dungeon(w.instances[slot].dungeon).legendary);
-    // The realm's portal leads nowhere meanwhile.
-    let late = w.add_character(Kind::Visitor, 77, 0);
-    w.set_online(late, true);
-    w.command(late, Command::EnterRealm);
-    w.step();
-    assert!(w.in_town(w.chars[late as usize].pos), "the realm is shut");
-
-    // Stage by stage: the boss falls, a portal opens where it fell, and in they go.
-    let mut slot = slot;
-    let mut stages = 1;
-    loop {
-        let d = w.instances[slot].dungeon;
-        let boss = w.instances[slot].first as usize + lw_kernel::dungeon::MINIONS;
-        assert_eq!(w.monsters[boss].kind, w.content.dungeon(d).boss);
-        let bags_before = w.bags.iter().filter(|b| b.owner == ids[1]).count();
-        let at = w.monsters[boss].pos;
-        w.strike(boss as u32, ids[0], 100_000_000);
-        if w.content.dungeon(d).next.is_none() {
-            // The final boss: the one who did not land the blow is rewarded too.
-            assert!(w.bags.iter().filter(|b| b.owner == ids[1]).count() > bags_before, "everyone in the throne room gets loot");
-            break;
-        }
-        for &id in &ids {
-            w.chars[id as usize].pos = at;
-            w.command(id, Command::EnterRealm);
-        }
-        keep_alive(&mut w);
-        w.step();
-        let next = w.terrain.pocket_at(w.chars[ids[0] as usize].pos).expect("still in the Abyss");
-        assert_ne!(next, slot, "on to the next stage");
-        assert_eq!(w.instances[next].dungeon, w.content.dungeon(d).next.unwrap());
-        slot = next;
-        stages += 1;
+    // Everyone who was in the realm, the resident too, is in the Abyss together.
+    for &id in &ids {
+        assert_eq!(w.terrain.pocket_at(w.chars[id as usize].pos), Some(ABYSS), "{id} dragged into the Abyss");
     }
-    assert_eq!(stages, 3);
-    // Soon after, the Abyss closes, everyone is home in the lobby, and the realm opens.
+    assert!(w.content.dungeon(w.instances[ABYSS].dungeon).legendary);
+    assert_eq!(w.realm_status()[3], 1, "the realm is shut");
+    let p = &w.terrain.pockets[ABYSS];
+    assert!(p.size.0 > lw_kernel::dungeon::POCKET && p.size.1 >= lw_kernel::dungeon::POCKET && p.stages.len() == 3, "one great pocket in three stages");
+    // Still nobody gets in, player or resident.
+    for id in [late, bot] {
+        w.command(id, Command::EnterRealm);
+    }
+    w.step();
+    for id in [late, bot] {
+        assert!(w.in_town(w.chars[id as usize].pos), "the realm's portal is closed");
+    }
+
+    // The stage bosses wait at the end of their stages; beating them closes nothing.
+    let (first, count) = (w.instances[ABYSS].first as usize, w.instances[ABYSS].count as usize);
+    let chain: Vec<u8> = {
+        let mut c = vec![w.instances[ABYSS].dungeon];
+        while let Some(n) = w.content.dungeon(*c.last().unwrap()).next {
+            c.push(n);
+        }
+        c
+    };
+    assert_eq!(chain.len(), 3);
+    for s in 0..2 {
+        let boss = first + w.terrain.pockets[ABYSS].stages[s].1;
+        assert_eq!(w.monsters[boss].kind, w.content.dungeon(chain[s]).boss, "stage {s}'s boss");
+        assert!(w.content.monster(w.monsters[boss].kind).boss);
+        w.strike(boss as u32, ids[0], 100_000_000);
+        for _ in 0..secs(lw_kernel::dungeon::CLEARED_SECS + 2) {
+            keep_alive(&mut w);
+            w.step();
+        }
+        assert!(w.instances[ABYSS].open && w.closed_until != 0, "a stage boss clears the way on, not the Abyss");
+    }
+    let last = first + count - 1;
+    assert_eq!(w.monsters[last].kind, w.content.dungeon(chain[2]).boss, "on the throne");
+    let bags_before = w.bags.iter().filter(|b| b.owner == ids[1]).count();
+    w.strike(last as u32, ids[0], 100_000_000);
+    // The one who did not land the blow is rewarded too.
+    assert!(w.bags.iter().filter(|b| b.owner == ids[1]).count() > bags_before, "everyone in the Abyss gets loot");
+    // Soon after, the Abyss closes, everyone is home in Pocket Dim, and the realm opens.
     for _ in 0..secs(lw_kernel::dungeon::CLEARED_SECS + 2) {
         keep_alive(&mut w);
         w.step();
     }
     assert_eq!((w.closed_until, w.elites), (0, 0), "the realm is open again");
     for &id in &ids {
-        assert!(w.in_town(w.chars[id as usize].pos), "home in the lobby");
+        assert!(w.in_town(w.chars[id as usize].pos), "home in Pocket Dim");
     }
+    w.command(late, Command::EnterRealm);
+    w.step();
+    assert!(!w.in_town(w.chars[late as usize].pos), "the portal is open again");
 }

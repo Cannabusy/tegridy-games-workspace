@@ -252,6 +252,9 @@ pub struct Game {
     asked_drink: [u64; QUICK_SLOTS],
     pub bags: Vec<Bag>,
     pub portals: Vec<Portal>,
+    /// The realm's state, from the server once a second: elites slain, elites that close it,
+    /// seconds until it collapses (0: not collapsing), and 1 while it is shut.
+    pub realm: [u8; lw_protocol::REALM_BYTES],
     /// Bank, offers and market prices, while in a safe place (see `trade.rs`).
     pub trade: Option<TradeState>,
     /// Every instance a portal has told us about: slot -> (its map's seed, which dungeon).
@@ -333,6 +336,7 @@ impl Game {
             bags: Vec::new(),
             trade: None,
             portals: Vec::new(),
+            realm: [0, 0, 0, 0],
             routes: HashMap::new(),
             carved: None,
             dungeon: None,
@@ -486,6 +490,10 @@ impl Game {
                     .map(|r| Portal { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, dungeon: r[4], secs: r[5], slot: r[6], players: r[7], seed: u32::from_le_bytes([r[8], r[9], r[10], r[11]]) })
                     .collect();
                 self.routes.extend(self.portals.iter().map(|p| (p.slot, (p.seed, p.dungeon))));
+                let at = 2 + b[1] as usize * PORTAL_BYTES;
+                if let Some(r) = b.get(at..at + lw_protocol::REALM_BYTES) {
+                    self.realm.copy_from_slice(r);
+                }
             }
             Some(&lw_protocol::chat::S_CHAT) => {
                 if let Some(l) = lw_protocol::chat::decode_line(b) {

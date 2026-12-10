@@ -278,6 +278,30 @@ impl Brain {
             sc.commands.push(Command::UsePotion);
         }
 
+        // Inside a dungeon (the Abyss the realm collapsed into, above all): fight what is
+        // close, otherwise walk the way on toward the boss, as a player in there would.
+        if let Some(slot) = s.terrain().pocket_at(me.pos).filter(|_| !matches!(self.activity, Activity::ToTown | Activity::Retreat)) {
+            if tactical && self.must_flee(me, hp_pct) {
+                self.activity = Activity::Retreat;
+                self.target = NONE;
+                return Input::default();
+            }
+            self.activity = Activity::Hunt;
+            if tactical {
+                s.monsters_near(me.pos, &mut sc.monsters);
+                let near = sc.monsters.iter().filter(|m| m.pos.dist2(me.pos) <= sq(tiles(9))).min_by_key(|m| (m.pos.dist2(me.pos), m.id));
+                if self.target == NONE || s.monster(self.target, me.pos).is_none() {
+                    self.target = near.map_or(NONE, |m| m.id);
+                }
+            }
+            let seen = if self.target != NONE { s.monster(self.target, me.pos) } else { None };
+            let desired = match seen {
+                Some(m) => Some(self.keep_range(me, m.pos, s.content())),
+                None => s.terrain().pockets.get(slot).and_then(|p| p.onward(me.pos)).filter(|&to| to.dist2(me.pos) > sq(ONE / 2)).map(|to| me.pos.angle_to(to)),
+            };
+            return self.act(me, s, sc, tick, desired, seen);
+        }
+
         match self.activity {
             Activity::Idle => {
                 if self.wind_down {
@@ -327,6 +351,13 @@ impl Brain {
                 Input::default()
             }
             Activity::ToHunt => {
+                if in_town && !self.wind_down && !s.realm_open() {
+                    // The realm has collapsed: wait about Pocket Dim, as a player would, and
+                    // look again in a while.
+                    self.activity = Activity::Idle;
+                    self.until = tick + secs(20);
+                    return self.stand(me, s, sc, tick);
+                }
                 if in_town && !self.wind_down {
                     // Walk to the portal and step through, as a player would; the walk to the
                     // camp starts from the glade.

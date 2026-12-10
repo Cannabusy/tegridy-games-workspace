@@ -335,10 +335,6 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             h.world.closing_at = h.world.tick + 2;
         }
         h.world.step();
-        // The world's news (the realm closing, elites falling) is a chat line from nobody.
-        for text in h.world.news.drain(..) {
-            shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &text));
-        }
         let t2 = Instant::now();
         h.director.run(&mut h.world);
         h.seats.update(&mut h.world, &mut h.director);

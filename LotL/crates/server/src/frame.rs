@@ -59,6 +59,8 @@ pub struct TickFrame {
     /// Where each portal stands, whether everyone hears of it wherever they are (the
     /// legendary dungeon's: players are moved into it with no portal in sight), and its record.
     portals: Vec<(V2, bool, [u8; PORTAL_BYTES])>,
+    /// The realm's state, sent after the portals.
+    realm: [u8; lw_protocol::REALM_BYTES],
     /// Pet books to send, and the pets following characters.
     pub pets: crate::petframe::PetFrame,
     /// Each visitor's trade state while they are somewhere safe: (revision, message).
@@ -333,13 +335,13 @@ impl Tracker {
         }
         let trades = self.trades.clone();
 
-        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, trades, pets: crate::petframe::build(world) }
+        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), trades, pets: crate::petframe::build(world) }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), trades: Vec::new(), pets: Default::default() }
+        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], trades: Vec::new(), pets: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.
@@ -350,6 +352,7 @@ impl TickFrame {
             out.extend_from_slice(rec);
             out[1] += 1;
         }
+        out.extend_from_slice(&self.realm);
     }
 
     /// A visitor's trade state and its revision, while they are somewhere safe.

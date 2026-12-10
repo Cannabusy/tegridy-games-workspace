@@ -14,7 +14,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 17;
+pub const PROTOCOL: u8 = 18;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -36,9 +36,12 @@ pub const INV_HEAD: usize = 1 + 4 * (4 + 12) + 2 * 4 + 2;
 pub const BAG_BYTES: usize = 4 + 4 * 8;
 /// The dungeon portals near the player, once a second.
 /// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
-/// players inside, and the seed (u32) the instance's map is generated from`.
+/// players inside, and the seed (u32) the instance's map is generated from`; then the realm's
+/// state (`REALM_BYTES`): elites slain, elites that close it, seconds until it collapses
+/// (0: not collapsing), and 1 while it is shut.
 pub const S_PORTALS: u8 = 5;
 pub const PORTAL_BYTES: usize = 12;
+pub const REALM_BYTES: usize = 4;
 /// Pets near the player, once a second: `op, count, then per pet: owner id (u16), species,
 /// rarity << 4 | level`. Only characters with a pet following them are listed.
 pub const S_PETS: u8 = 0x20;

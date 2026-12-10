@@ -125,10 +125,16 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let gate = g.map.portal();
     let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
     if v.sees(gate.0, gate.1) {
-        portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x4FE05A, now);
+        // A collapsed realm has no portal: the dimension, and its way in, are gone for now.
         let (sx, sy) = v.at(gate.0, gate.1);
-        let label = format!("Realm of {}", g.realm_name);
-        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, 0xFFFFFF);
+        let (label, color) = if g.realm[3] != 0 || g.realm[2] != 0 {
+            c.disc(sx, sy, 0.9 * v.tile, 0x000000, 90);
+            (format!("Realm of {} - collapsed", g.realm_name), 0x9A9A9A)
+        } else {
+            portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x4FE05A, now);
+            (format!("Realm of {}", g.realm_name), 0xFFFFFF)
+        };
+        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, color);
     }
     crate::trade::draw_world(c, art, g, v, now);
     crate::anvil::draw_world(c, art, g, v, now);

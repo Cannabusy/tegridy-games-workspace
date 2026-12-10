@@ -167,9 +167,10 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
             c.mv = Some(if d > range * 0.75 { to } else if d < range * 0.4 { to.wrapping_add(32768) } else { to.wrapping_add(side) });
         }
         _ if g.in_dungeon() => {
-            // Deeper in: toward the boss's chamber.
+            // Deeper in: along the way on, toward the boss's chamber.
             if let Some(p) = g.map.pocket_at(g.pos).map(|i| &g.map.pockets[i]) {
-                c.mv = Some(toward(p.boss.x as f32 / ONE as f32, p.boss.y as f32 / ONE as f32));
+                let to = p.onward(g.pos).unwrap_or(p.boss);
+                c.mv = Some(toward(to.x as f32 / ONE as f32, to.y as f32 / ONE as f32));
             }
         }
         _ => {
@@ -609,7 +610,7 @@ fn main() {
         if args.headless && frames >= args.frames {
             if let Some((g, _)) = &session {
                 println!("played {} ticks as a level {} {}: hp {}/{}, mp {}/{}", g.ticks, g.me.level, class(g.class).name, g.me.hp, g.me.max_hp, g.me.mp, g.me.max_mp);
-                println!("visited: lobby {}, realm {}, dungeon {}", seen[0], seen[1], seen[2]);
+                println!("visited: Pocket Dim {}, realm {}, dungeon {}", seen[0], seen[1], seen[2]);
                 let names = |ids: &[item::Gear]| ids.iter().filter_map(|&i| item::item(i)).map(|i| i.name()).collect::<Vec<_>>().join(", ");
                 println!("wearing: {}.  carrying: {}.  loot bags: {}", names(&g.equip), names(&g.pack), g.bags.len());
                 println!("prediction: {} inputs sent, {} corrections, worst {:.3} tiles", g.stats.inputs, g.stats.corrections, g.stats.worst_error);

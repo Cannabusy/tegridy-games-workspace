@@ -6,7 +6,7 @@
 use crate::class::*;
 use crate::config::*;
 use crate::content::Content;
-use crate::dungeon::{self, MINIONS};
+use crate::dungeon;
 use crate::fx::*;
 use crate::grid::Grid;
 use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX};
@@ -263,8 +263,10 @@ pub struct Instance {
     pub open: bool,
     pub dungeon: u8,
     pub close_at: u32,
-    /// Index of its first monster: twelve minions, then the boss.
+    /// Index of its first monster, and how many it has: the minions (and the Abyss's stage
+    /// bosses) at the pocket's homes, then the boss.
     pub first: u32,
+    pub count: u32,
     /// What its map was generated from. Clients are told it by the portal.
     pub seed: u32,
 }
@@ -438,9 +440,6 @@ pub struct World {
     pub elites: u32,
     pub closing_at: u32,
     pub closed_until: u32,
-    /// News for everyone on the world, to be read and cleared by the server (it sends each
-    /// as a chat line from nobody). Not part of the simulation's state.
-    pub news: Vec<String>,
     /// The content pack this world runs: its shots, enemies and dungeons. Swapping it for
     /// another between ticks is allowed (the editor does), as long as every monster's kind
     /// still exists in the new one.
@@ -636,7 +635,7 @@ impl World {
         for (i, p) in terrain.pockets.iter().enumerate() {
             // The hideout's slot is never free for a dungeon: it is held open for good.
             let hideout = i == terrain.hideout_slot();
-            instances.push(Instance { open: hideout, dungeon: 0, close_at: if hideout { u32::MAX } else { 0 }, first: monsters.len() as u32, seed: 0 });
+            instances.push(Instance { open: hideout, dungeon: 0, close_at: if hideout { u32::MAX } else { 0 }, first: monsters.len() as u32, count: p.homes.len() as u32 + 1, seed: 0 });
             for &home in p.homes.iter().chain(std::iter::once(&p.boss)) {
                 let mut m = Monster::new(0, i as u8, 0, 1, home, &content);
                 (m.hp, m.respawn_at) = (1, u32::MAX);
@@ -658,7 +657,6 @@ impl World {
             elites: 0,
             closing_at: 0,
             closed_until: 0,
-            news: Vec::new(),
             cfg,
             content,
             tick: 0,
@@ -1651,13 +1649,16 @@ impl World {
         m.respawn_at = if m.pocket != 255 || m.camp == NONE { u32::MAX } else { tick + if def.boss { MON_RESPAWN * 6 } else { MON_RESPAWN } };
         m.target = NONE;
         m.stun_until = 0;
-        let (tier, at, kind, pocket) = (m.tier, m.pos, m.kind, m.pocket);
-        // A stage boss of the legendary dungeon, and whether it is the last.
-        let stage = (pocket != 255 && def.boss).then(|| self.instances[pocket as usize].dungeon).filter(|&d| content.dungeon(d).legendary);
-        let final_boss = stage.is_some_and(|d| content.dungeon(d).next.is_none());
+        let (tier, at, kind, pocket, camp) = (m.tier, m.pos, m.kind, m.pocket, m.camp);
+        // A boss of the Abyss (the legendary dungeon): which stage's, and whether it is the
+        // last, the one on the throne.
+        let inst = (pocket != 255).then(|| self.instances[pocket as usize]);
+        let last = inst.is_some_and(|i| idx + 1 == i.first + i.count);
+        let stage = inst.filter(|i| def.boss && content.dungeon(i.dungeon).legendary).map(|i| if last { self.legendary_chain(i.dungeon).last().copied().unwrap_or(i.dungeon) } else { self.legendary_chain(i.dungeon).into_iter().find(|&d| content.dungeon(d).boss == kind).unwrap_or(i.dungeon) });
+        let final_boss = stage.is_some() && last;
         // Out in the realm, a boss with a home (a lair's) is one of the realm's elites.
-        if def.boss && pocket == 255 && m.camp != NONE {
-            self.elite_slain(&def.name);
+        if def.boss && pocket == 255 && camp != NONE {
+            self.elite_slain();
         }
         self.pets_on_kill(owner, idx, tier, def.boss);
 
@@ -1755,12 +1756,13 @@ impl World {
         // monsters rarely leave a portal to their dungeon where they fell: two pockets are
         // always held back from these, so a key can still be used.
         if pocket != 255 {
-            if def.boss {
+            // (In the Abyss only the one on the throne: its stage bosses just clear the way.)
+            if def.boss && (stage.is_none() || final_boss) {
                 let inst = &mut self.instances[pocket as usize];
                 inst.close_at = inst.close_at.min(tick + secs(dungeon::CLEARED_SECS));
             }
             if let Some(d) = stage {
-                self.legendary_stage_cleared(pocket as usize, d, owner, at, &def.name, g);
+                self.legendary_stage_cleared(pocket as usize, d, owner, at, g);
             }
             return;
         }
@@ -1779,65 +1781,82 @@ impl World {
             return false;
         }
         match self.open_pocket(kind, reserve) {
-            Some(i) => {
+            Some(i) if i != terrain::ABYSS => {
                 self.portals.push(Portal { pos: at, dungeon: kind, pocket: i as u8, expires: self.tick + secs(life_secs) });
                 true
             }
-            None => false,
+            _ => false,
         }
+    }
+
+    /// The legendary dungeon's stages, from `first` on.
+    fn legendary_chain(&self, first: u8) -> Vec<u8> {
+        let mut chain = vec![first];
+        while let Some(n) = self.content.dungeon(*chain.last().unwrap()).next {
+            if chain.contains(&n) || chain.len() > 8 {
+                break;
+            }
+            chain.push(n);
+        }
+        chain
     }
 
     /// Wake a free pocket as a fresh instance of dungeon `kind`, with no way in yet. Fails
     /// when no more than `reserve` pockets are free.
+    /// The legendary dungeon always goes to the Abyss's great pocket, everything else to the
+    /// ordinary ones.
     fn open_pocket(&mut self, kind: u8, reserve: usize) -> Option<usize> {
-        if self.instances.iter().filter(|i| !i.open).count() <= reserve {
-            return None;
-        }
-        let i = self.instances.iter().position(|i| !i.open)?;
+        let legendary = self.content.dungeon(kind).legendary;
+        let i = if legendary {
+            Some(terrain::ABYSS).filter(|&a| !self.instances[a].open)?
+        } else {
+            let free = |(k, i): &(usize, &Instance)| *k != terrain::ABYSS && !i.open;
+            if self.instances.iter().enumerate().filter(free).count() <= reserve {
+                return None;
+            }
+            self.instances.iter().enumerate().find(free)?.0
+        };
         let content = self.content.clone();
-        let (tick, d) = (self.tick, content.dungeon(kind));
-        let first = self.instances[i].first as usize;
+        let tick = self.tick;
+        let (first, count) = (self.instances[i].first as usize, self.instances[i].count as usize);
         // A map of its own, generated for this opening and no other.
         let layout = (roll(self.cfg.seed ^ 0xD0_0D, tick, i as u32) >> 16) as u32;
         self.terrain.carve(i, layout as u64);
-        self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(dungeon::LIMIT_SECS), first: first as u32, seed: layout };
+        let life = if legendary { REALM_SHUT_SECS } else { dungeon::LIMIT_SECS };
+        self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout };
+        // Stage by stage: the Abyss's stages are the legendary chain's dungeons in turn.
+        let chain = self.legendary_chain(kind);
         let pocket = &self.terrain.pockets[i];
-        for (j, m) in self.monsters[first..=first + MINIONS].iter_mut().enumerate() {
-            m.kind = if j == MINIONS { d.boss } else { d.minion_at(j) };
-            m.home = if j == MINIONS { pocket.boss } else { pocket.homes[j] };
+        let boss_at = count - 1;
+        for (j, m) in self.monsters[first..first + count].iter_mut().enumerate() {
+            let s = pocket.stages.iter().position(|&(a, b)| j >= a && j <= b).unwrap_or(0);
+            let (from, to) = pocket.stages.get(s).copied().unwrap_or((0, 0));
+            let d = content.dungeon(chain[s.min(chain.len() - 1)]);
+            m.kind = if j == boss_at { content.dungeon(*chain.last().unwrap()).boss } else if j == to { d.boss } else { d.minion_at(j - from) };
+            m.home = if j == boss_at { pocket.boss } else { pocket.homes[j] };
             (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until, m.way_on) = (d.tier, m.home, NONE, 0, 0, 0, 0, false);
             m.hp = m.max_hp(&content);
         }
         Some(i)
     }
 
-    /// A stage boss of the legendary dungeon died at `at`: open the way to the next stage
-    /// there, or, after the last, reward everyone in the room and let the realm open again.
-    fn legendary_stage_cleared(&mut self, slot: usize, d: u8, killer: u32, at: V2, name: &str, g: u64) {
+    /// A boss of the Abyss died at `at`. A stage boss only clears the way on; the one on
+    /// the throne rewards everyone inside, and the realm opens again soon after.
+    fn legendary_stage_cleared(&mut self, slot: usize, d: u8, killer: u32, at: V2, g: u64) {
+        if self.content.dungeon(d).next.is_some() {
+            return;
+        }
         let tick = self.tick;
-        let content = self.content.clone();
-        match content.dungeon(d).next {
-            Some(next) => match self.open_pocket(next, 0) {
-                Some(to) => {
-                    self.portals.push(Portal { pos: at, dungeon: next, pocket: to as u8, expires: tick + secs(dungeon::CLEARED_SECS) });
-                    self.news.push(format!("{name} is beaten! The way to {} stands open.", content.dungeon(next).name));
+        let here: Vec<u32> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && c.id != killer && self.terrain.pocket_at(c.pos) == Some(slot)).map(|c| c.id).collect();
+        for (k, &id) in here.iter().enumerate() {
+            let class = self.chars[id as usize].class;
+            for gear in item::drop_final_boss(Some(class), mix(g ^ (k as u64 + 1) << 16)) {
+                if gear != 0 {
+                    self.drop_item(id, at, gear);
                 }
-                None => self.news.push(format!("{name} is beaten, but the way on is blocked.")),
-            },
-            None => {
-                let here: Vec<u32> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && c.id != killer && self.terrain.pocket_at(c.pos) == Some(slot)).map(|c| c.id).collect();
-                for (k, &id) in here.iter().enumerate() {
-                    let class = self.chars[id as usize].class;
-                    for gear in item::drop_final_boss(Some(class), mix(g ^ (k as u64 + 1) << 16)) {
-                        if gear != 0 {
-                            self.drop_item(id, at, gear);
-                        }
-                    }
-                }
-                self.closed_until = self.closed_until.min(tick + secs(dungeon::CLEARED_SECS));
-                self.news.push(format!("{name} is vanquished! The realm will open again."));
             }
         }
+        self.closed_until = self.closed_until.min(tick + secs(dungeon::CLEARED_SECS));
     }
 
     /// The first stage of the legendary dungeon: legendary, and no stage leads to it.
@@ -1846,40 +1865,42 @@ impl World {
         (0..ds.len()).find(|&d| ds[d].legendary && !ds.iter().any(|o| o.next == Some(d as u8))).map(|d| d as u8)
     }
 
-    /// An elite of the realm has fallen: a step toward the realm closing.
-    fn elite_slain(&mut self, name: &str) {
+    /// An elite of the realm has fallen: a step toward the realm closing. Nothing is
+    /// announced: everyone sees the count on screen (`realm_status`).
+    fn elite_slain(&mut self) {
         if self.closing_at != 0 || self.closed_until != 0 || self.legendary_entry().is_none() {
             return;
         }
         self.elites += 1;
         if self.elites >= ELITES_TO_CLOSE {
             self.closing_at = self.tick + secs(CLOSE_WARNING_SECS);
-            self.news.push(format!("{name} has fallen, and the realm cannot hold. In {CLOSE_WARNING_SECS} seconds the Abyss takes everyone in it!"));
-        } else {
-            self.news.push(format!("{name} has fallen. The realm trembles ({} of {ELITES_TO_CLOSE} elites slain).", self.elites));
         }
+    }
+
+    /// The realm's state as everyone is shown it: elites slain, how many close it, seconds
+    /// until it collapses (0 when it is not collapsing), and whether it is shut.
+    pub fn realm_status(&self) -> [u8; 4] {
+        let closing = if self.closing_at == 0 { 0 } else { (self.closing_at.saturating_sub(self.tick) / TICK_HZ + 1).min(255) as u8 };
+        [self.elites.min(255) as u8, ELITES_TO_CLOSE.min(255) as u8, closing, (self.closed_until != 0) as u8]
     }
 
     /// Once a second: close the realm when its time has come, and open it again after.
     fn tend_realm(&mut self) {
         let tick = self.tick;
-        if self.closing_at != 0 && tick + secs(10) == self.closing_at {
-            self.news.push("Ten seconds until the realm falls into the Abyss.".into());
-        }
         if self.closing_at != 0 && tick >= self.closing_at {
             self.close_realm();
         }
         if self.closed_until != 0 {
-            let abyss_open = self.instances.iter().any(|i| i.open && self.content.dungeon(i.dungeon).legendary);
+            let abyss_open = self.instances[terrain::ABYSS].open;
             if tick >= self.closed_until || !abyss_open {
                 (self.closed_until, self.elites) = (0, 0);
-                self.news.push("The realm opens again.".into());
             }
         }
     }
 
-    /// Shut the realm: every player in it goes into the legendary dungeon, fifty to an
-    /// instance, and leaving it (or its closing) takes them to the lobby.
+    /// Shut the realm: everyone in it, players and residents alike, is dragged into the Abyss,
+    /// and the realm's portal takes nobody until it is over. Leaving the Abyss (or its
+    /// closing) puts you in Pocket Dim.
     pub fn close_realm(&mut self) {
         let tick = self.tick;
         self.closing_at = 0;
@@ -1888,32 +1909,27 @@ impl World {
         let inside: Vec<u32> = self
             .chars
             .iter()
-            .filter(|c| c.online && c.kind == Kind::Visitor && c.dead_until == 0 && !self.in_town(c.pos) && self.terrain.pocket_at(c.pos).is_none())
+            .filter(|c| c.online && c.dead_until == 0 && !self.in_town(c.pos) && self.terrain.pocket_at(c.pos).is_none())
             .map(|c| c.id)
             .collect();
-        let mut sent = 0;
-        for group in inside.chunks(dungeon::PLAYER_CAP) {
-            match self.open_pocket(d, 0) {
-                Some(slot) => {
-                    let entrance = self.terrain.pockets[slot].entrance;
-                    // The way back out, at the entrance (and how clients learn the map).
-                    self.portals.push(Portal { pos: entrance, dungeon: d, pocket: slot as u8, expires: tick + secs(dungeon::LIMIT_SECS) });
-                    for &id in group {
-                        let home = self.spawn_point(id);
-                        let c = &mut self.chars[id as usize];
-                        (c.return_to, c.pos) = (home, entrance);
-                        sent += 1;
-                    }
-                }
-                None => {
-                    for &id in group {
-                        self.chars[id as usize].pos = self.spawn_point(id);
-                    }
-                }
+        let Some(slot) = self.open_pocket(d, 0) else {
+            for id in inside {
+                self.chars[id as usize].pos = self.spawn_point(id);
             }
+            return;
+        };
+        let entrance = self.terrain.pockets[slot].entrance;
+        // The way back out, at the entrance (and how clients learn the map).
+        self.portals.push(Portal { pos: entrance, dungeon: d, pocket: slot as u8, expires: tick + secs(REALM_SHUT_SECS) });
+        for (k, &id) in inside.iter().enumerate() {
+            // Spread over the entrance hall, clear of the way out.
+            let r = mix(self.cfg.seed ^ 0xAB55 ^ ((k as u64) << 8));
+            let spot = entrance.step((r & 0xFFFF) as Angle, (tiles(2) + below(r >> 16, tiles(3) as u32) as Fx) as i64);
+            let at = if terrain::blocked(self.terrain.at(spot)) { entrance } else { spot };
+            let home = self.spawn_point(id);
+            let c = &mut self.chars[id as usize];
+            (c.return_to, c.pos) = (home, at);
         }
-        let name = self.content.dungeon(d).name.clone();
-        self.news.push(format!("The realm collapses into the Abyss! {sent} champions are dragged before {name}."));
     }
 
     /// How many characters are inside an instance.
@@ -1925,7 +1941,8 @@ impl World {
     /// came in.
     fn close_instance(&mut self, i: usize) {
         let first = self.instances[i].first as usize;
-        for m in &mut self.monsters[first..=first + MINIONS] {
+        let count = self.instances[i].count as usize;
+        for m in &mut self.monsters[first..first + count] {
             (m.respawn_at, m.target) = (u32::MAX, NONE);
         }
         for k in 0..self.chars.len() {
@@ -2164,9 +2181,9 @@ impl World {
                 return;
             }
             Command::EnterRealm if in_town && !self.terrain.in_hideout(self.chars[id as usize].pos) => {
-                // While the realm is closing or shut, its portal takes no players (the residents
-                // live there, and go on coming and going).
-                if self.closing_at == 0 && self.closed_until == 0 || self.chars[id as usize].kind == Kind::Resident {
+                // While the realm is collapsing or shut, its portal takes nobody: players and
+                // residents alike wait in Pocket Dim until it opens again.
+                if self.closing_at == 0 && self.closed_until == 0 {
                     self.chars[id as usize].pos = self.landing(id);
                 }
                 return;
@@ -2618,6 +2635,11 @@ impl Senses<'_> {
 
     pub fn in_town(&self, p: V2) -> bool {
         self.0.in_town(p)
+    }
+
+    /// Whether the realm's portal takes anyone: not while the realm collapses or is shut.
+    pub fn realm_open(&self) -> bool {
+        self.0.closing_at == 0 && self.0.closed_until == 0
     }
 
     /// Where the lobby's portal to the realm stands.

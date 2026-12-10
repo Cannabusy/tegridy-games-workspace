@@ -103,7 +103,7 @@ Tip for cloud/Claude sessions: build with `CARGO_TARGET_DIR` outside the shared 
 | Mouse | Aim |
 | Left click (hold), or T to toggle | Attack |
 | Right click, or Space | Class ability (Space steps through a portal when you stand at one) |
-| R | Teleport to the lobby (in the Wilderness: only 10 s after your last fight) |
+| R | Teleport to Pocket Dim (in the Wilderness: only 10 s after your last fight) |
 | F / V / G / B | Drink from a quick slot: health, mana, Tincture of Fury, Tincture of Warding (or click the slot) |
 | Q / E, Z | Turn the camera, straighten it |
 | Wheel | Zoom |
@@ -728,6 +728,40 @@ for 10 s" and "monsters don't stack".
   lands, a pillar of light (Heavens Fury) when you level up. Enemy frost shards, bile, sand
   spit and wisps use the new Fires pack balls (`fx/IceBall`, `PoisonBall`, `FireBall2`,
   `ShadowBall`).
+
+### 2026-12-10: the Abyss as one long dungeon, the realm collapsing, Pocket Dim
+
+- **The lobby is now called Pocket Dim** in everything a player sees (UI, tile names). The code
+  still says "lobby"/"town" (`in_lobby`, `town.rs`).
+- **The Abyss is one great pocket**, slot `terrain::ABYSS` (0), across the first rows of the
+  dungeon strip (`Terrain::abyss_rows`: a fifth of the rows, up to five; about 168 x 296 tiles on
+  a full world). Ordinary dungeons use the slots after it; the hideout is still the last.
+  `Terrain::carve_abyss` digs rows of chambers that snake back and forth from the entrance hall at
+  the bottom to the throne room at the top, joined by corridors seven wide, in three stages (the
+  legendary chain Gate, Halls of Cinder, Hollow Throne). `Pocket` gained `size`, `stages` (minion
+  ranges into `homes`; the Abyss's stage bosses stand at `homes[end]`) and `path` (the way
+  through; `Pocket::onward` says where to walk next). `Instance` gained `count` (monsters in it).
+  The Abyss holds 60 minions a stage plus the two stage bosses and Malgrath on the throne. Stage
+  bosses close nothing; Malgrath's death rewards every player inside and the realm reopens
+  `CLEARED_SECS` later. The Abyss lasts `REALM_SHUT_SECS` at most.
+- **Everyone is dragged in**: `close_realm` moves every online character in the realm, players
+  and residents alike, into the one Abyss, spread over the entrance hall. Residents in any
+  dungeon fight what is within 9 tiles and otherwise follow `Pocket::onward` (brain.rs), so the
+  realm's population marches through it like players would.
+- **The portal closes**: from the moment the realm starts collapsing until it reopens,
+  EnterRealm from Pocket Dim takes nobody, residents included (`Senses::realm_open`; residents
+  wait about Pocket Dim). The client draws no realm portal then, only "Realm of X - collapsed".
+- **No chat spam**: `World::news` is gone. The realm's state goes out after the portals in the
+  once-a-second S_PORTALS message (`World::realm_status`, `REALM_BYTES`: elites slain, elites
+  needed, seconds to collapse, shut). The minimap corner shows "Elites 3/8", "Collapsing 12 s" or
+  "Realm collapsed" (not shown in dungeons); in the Abyss the place name follows your stage.
+- **Worlds per server**: `worlds.cfg` lists the realm worlds the server runs (World 1 and World 2
+  now); add or remove lines to keep 1 to 3. Pocket Dim, the hideout and dungeons are inside each
+  world and don't count.
+- Props no longer draw over a character standing in front of them: everything that stands sorts
+  by where its feet touch the ground (render.rs).
+- Tests: `the_realm_closes_into_the_abyss` (kernel), `the_abyss_is_one_long_dungeon` (terrain).
+  Protocol 18.
 
 ## 8. Known issues and limits
 
