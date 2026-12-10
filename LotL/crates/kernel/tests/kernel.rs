@@ -207,9 +207,15 @@ fn stats_drive_speed_fire_rate_and_defence() {
     for _ in 0..60 {
         w.step();
     }
-    // Speed: two seconds of walking east covers 2 x (4 + 5.6 x SPD / 75) tiles.
+    // Speed: two seconds of walking east covers 2 x (4 + 5.6 x SPD / 75) tiles, half as much
+    // again where it is on a road.
     let c = w.chars[soldier as usize];
-    assert_eq!(c.pos.x - start.x, 60 * move_speed(c.stats[SPD]));
+    let mut p = start;
+    for _ in 0..60 {
+        p = lw_kernel::terrain::walk_step(p, Some(0), move_speed(c.stats[SPD]), &w.terrain);
+    }
+    assert_eq!(c.pos, p);
+    assert!(c.pos.x - start.x >= 60 * move_speed(c.stats[SPD]));
     // Dexterity: two seconds of holding fire is 2 x (1.5 + 6.5 x DEX / 75) attacks, within one.
     let expect = (60 * 256 / c.fire_period() as u32) as i64;
     assert!((c.shots as i64 - expect).abs() <= 1, "shots {} expected {}", c.shots, expect);

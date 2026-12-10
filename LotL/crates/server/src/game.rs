@@ -13,7 +13,7 @@ use lw_kernel::fx::FX_SHIFT;
 use lw_kernel::harness::Harness;
 use lw_kernel::rng::mix;
 use lw_kernel::class::CLASS_COUNT;
-use lw_kernel::terrain::move_step;
+use lw_kernel::terrain::walk_step;
 use lw_kernel::world::{Command, Input, Kind, Volley, V_EVENT};
 use lw_protocol::*;
 use std::collections::{HashMap, VecDeque};
@@ -339,7 +339,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 let (c, map) = (&mut h.world.chars[ch as usize], &h.world.terrain);
                 if k + 1 < take && !p.queue.is_empty() && c.alive() {
                     // The extra input of a catch-up tick walks here; the tick walks the next.
-                    c.pos = move_step(c.pos, input.mv, c.speed(), map);
+                    c.pos = walk_step(c.pos, input.mv, c.speed(), map);
                 }
                 h.world.set_input(ch, input);
                 p.held = Input { mv: None, ability: false, ..input };

@@ -4,7 +4,7 @@
 //! appearing to disagree:
 //!
 //! - **Yourself, now.** Every tick the client sends one numbered input and moves its own
-//!   character with the same `move_step`, over the same generated map, that the server will
+//!   character with the same `walk_step`, over the same generated map, that the server will
 //!   run on that input. Each snapshot says which input the server has reached and where that
 //!   left you; the client replays the inputs sent since from there. Same code, same map, same
 //!   answer: nothing moves. A mismatch is counted and shown, not hidden.
@@ -23,7 +23,7 @@ use lw_shared::fx::*;
 use lw_shared::status;
 use lw_shared::item::{self, Gear, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_SLOTS};
 use lw_shared::shot::{shot_pos, ShotDef};
-use lw_shared::terrain::{self, move_step, Terrain};
+use lw_shared::terrain::{self, walk_step, Terrain};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
@@ -703,7 +703,7 @@ impl Game {
         }
         if !dead {
             for &(_, mv) in &self.pending {
-                p = move_step(p, mv, speed, &self.map);
+                p = walk_step(p, mv, speed, &self.map);
             }
         }
         if p != self.pos {
@@ -874,7 +874,7 @@ impl Game {
         if !alive {
             return sent;
         }
-        self.pos = move_step(self.pos, mv, self.speed(), &self.map);
+        self.pos = walk_step(self.pos, mv, self.speed(), &self.map);
 
         // The same attack and ability timing the server runs, so they show the instant they
         // are pressed. These bullets are for the eye: the server alone decides what was hit.

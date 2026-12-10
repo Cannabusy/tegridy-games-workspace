@@ -909,6 +909,15 @@ for 10 s" and "monsters don't stack".
   10: 1,800 not 2,550), and their Defence by 1 a ring, not 2.
 - Test: `residents_hunt_and_raid_lairs_in_parties`.
 
+### 2026-12-10: roads are faster
+
+- Players and residents move half as fast again on ROAD tiles (realm roads and town streets):
+  `terrain::walk_step` (`ROAD_SPEED_PCT` 150), used by the kernel, the server and the client's
+  prediction. Monsters still use `move_step` and don't speed up. Protocol 24.
+- Parties: a resident that logs off or outwaits `PARTY_WAIT_SECS` leaves its party at the next
+  gathering pass, and dead members still count, so a party never grows past 10.
+- Test: `roads_are_faster_for_characters` (terrain).
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
