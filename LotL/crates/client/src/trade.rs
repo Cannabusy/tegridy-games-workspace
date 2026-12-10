@@ -62,6 +62,8 @@ pub struct Trade {
     /// A chest closed with Esc stays closed until you step away from it.
     shut: Option<u8>,
     last_gold: Option<u32>,
+    /// The tooltip of the bank item under the mouse, drawn last in the frame.
+    pub tip: Option<crate::ui::Tip>,
     /// Coins picked up: when, and how many, for the "+N" that floats up.
     pops: Vec<(f64, i64)>,
     note: Option<(String, f64)>,
@@ -300,6 +302,7 @@ impl Trade {
         self.now = now;
         let was_bank = matches!(self.open, Some(Window::Bank(_)));
         self.bank_rect = None;
+        self.tip = None;
 
         // Windows follow where you stand: walking away closes them; a chest opens by itself.
         let here = station(g);
@@ -326,8 +329,8 @@ impl Trade {
         }
         self.last_gold = Some(gold);
         let text = gold_text(gold as u64);
-        coin_at(c, art, 22, 24, 0.55);
-        c.outlined(&art.small, 34, 16, &text, RESIN);
+        coin_at(c, art, 14, 12, 0.55);
+        c.outlined(&art.small, 26, 4, &text, RESIN);
         self.pops.retain(|&(t, _)| now - t < 1.4);
         let (cx, cy) = (view_w / 2, c.h as i32 / 2);
         for &(t, n) in &self.pops {
@@ -519,7 +522,7 @@ impl Trade {
         }
         c.text(&art.small, x + 16, y + h - 26, "Drag items between your bank and your inventory. Double-click to take out.", MUTE);
         if let Some(code) = hover.map(|k| st.vault[k]).filter(|&v| v != 0 && self.bank_drag.is_none()) {
-            Self::tooltip(c, art, ev, &[(code_name(g, code), FROST)]);
+            self.tip = crate::ui::item_tip(g, code);
         }
     }
 

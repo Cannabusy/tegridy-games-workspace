@@ -40,10 +40,13 @@ pub struct Look {
     /// Opacity of the sprite's outline (see `Sprite::outlined`), 256 = solid. Kept apart from
     /// `alpha` so a see-through body can keep a solid edge.
     pub edge: u32,
+    /// Colour the outline toward this (0xRRGGBB), by `glow_k` (0..=256): a status glow.
+    pub glow: u32,
+    pub glow_k: u32,
 }
 
 impl Look {
-    pub const PLAIN: Look = Look { tint: [256; 3], alpha: 256, white: 0, edge: 256 };
+    pub const PLAIN: Look = Look { tint: [256; 3], alpha: 256, white: 0, edge: 256, glow: 0, glow_k: 0 };
 
     #[inline]
     fn plain(&self) -> bool {
@@ -53,6 +56,7 @@ impl Look {
     /// Draw an outline pixel of colour `c` over `d`.
     #[inline]
     fn edge_px(&self, d: u32, c: u32) -> u32 {
+        let c = if self.glow_k > 0 { mix(c, self.glow, self.glow_k.min(256)) } else { c };
         if self.edge >= 256 { c } else { mix(d, c, self.edge) }
     }
 
@@ -174,7 +178,7 @@ impl Sprite {
     /// The same sprite with every pixel's colour multiplied by `tint` (256 = unchanged).
     /// Built once per class and frame, so drawing a tinted character costs what a plain one does.
     pub fn tinted(&self, tint: [u32; 3]) -> Sprite {
-        let look = Look { tint, alpha: 256, white: 0, edge: 256 };
+        let look = Look { tint, ..Look::PLAIN };
         Sprite {
             w: self.w,
             h: self.h,

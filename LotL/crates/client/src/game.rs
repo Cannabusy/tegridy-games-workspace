@@ -165,6 +165,8 @@ pub struct Float {
     pub text: String,
     pub color: u32,
     pub at: f64,
+    /// Small print (a status landing on you), not the big numbers.
+    pub small: bool,
 }
 
 pub struct Bag {
@@ -548,7 +550,7 @@ impl Game {
             Some(&S_PETBOOK) | Some(&S_PETS) => {
                 let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
                 for (text, color) in self.pets.on_message(b, arrival) {
-                    self.floats.push(Float { x, y, text, color, at: arrival });
+                    self.floats.push(Float { x, y, text, color, at: arrival, small: false });
                 }
             }
             _ => {}
@@ -671,7 +673,18 @@ impl Game {
         // A level gained: a pillar of light, and the news over your head.
         if !first && me.level > before.level && me.class == before.class {
             self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Burst(crate::props::HEAVENS_FURY), now));
-            self.floats.push(Float { x: tiles_f(me.x), y: tiles_f(me.y), text: format!("Level {}!", me.level), color: 0xFFE066, at: now });
+            self.floats.push(Float { x: tiles_f(me.x), y: tiles_f(me.y), text: format!("Level {}!", me.level), color: 0xFFE066, at: now, small: false });
+        }
+        // A status landing on you: its name, small, over your head (each new one a little
+        // higher, so two at once do not overlap).
+        if !first {
+            let fresh = me.status & !before.status;
+            let mut n = 0;
+            for st in (0..lw_shared::status::COUNT as u8).filter(|&s| fresh >> s & 1 != 0 && s != lw_shared::status::INVINCIBLE) {
+                let col = if lw_shared::status::positive(st) { 0x9DFF7A } else { 0xFF5A4A };
+                self.floats.push(Float { x: tiles_f(me.x), y: tiles_f(me.y), text: lw_shared::status::NAMES[st as usize].to_string(), color: col, at: now + n as f64 * 0.25, small: true });
+                n += 1;
+            }
         }
         let dead = me.flags & SELF_DEAD != 0;
         while self.pending.front().is_some_and(|p| me.ack.wrapping_sub(p.0) < 32768) {
@@ -729,9 +742,9 @@ impl Game {
                 self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize & 7] as usize, heading: self.heading, at: now });
             } else if delta < 0 && !dead {
                 self.hurt_at = now;
-                self.floats.push(Float { x, y, text: format!("{delta}"), color: 0xFF6A4A, at: now });
+                self.floats.push(Float { x, y, text: format!("{delta}"), color: 0xFF6A4A, at: now, small: false });
             } else if delta >= 12 && !self.was_dead && me.level == before.level && me.max_hp == before.max_hp {
-                self.floats.push(Float { x, y, text: format!("+{delta}"), color: 0x9DFF7A, at: now });
+                self.floats.push(Float { x, y, text: format!("+{delta}"), color: 0x9DFF7A, at: now, small: false });
             }
             if dead != self.was_dead && !dead {
                 self.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::WarpIn, x, y, now));

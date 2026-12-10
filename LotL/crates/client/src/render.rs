@@ -340,7 +340,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 // Under a fifth of your health you blink red, as a warning.
                 let low = g.alive() && (g.me.hp as u32) * 5 < g.me.max_hp as u32;
                 let tint = if low && (now * 4.0).fract() < 0.5 { [256, 120, 120] } else { [256, 256, 256] };
-                art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, ..Look::PLAIN });
+                // Under any debuff, the outline pulses red.
+                let bad = (lw_shared::status::ARMOR_BROKEN..lw_shared::status::COUNT as u8).any(|s| lw_shared::status::has(g.smask(), s));
+                let glow_k = if bad { 110 + (146.0 * (0.5 + 0.5 * (now * 5.0).sin())) as u32 } else { 0 };
+                art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, ..Look::PLAIN });
             }
             Draw::Char(e, id) => {
                 let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
@@ -509,8 +512,13 @@ fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
 
     for f in &g.floats {
         let age = (now - f.at) as f32;
+        if age < 0.0 {
+            continue;
+        }
         let (sx, sy) = v.at(f.x, f.y);
-        c.label(&art.body, sx as i32 - art.body.width(&f.text) / 2, (sy - 1.8 * v.tile - age * 28.0) as i32, &f.text, f.color);
+        let font = if f.small { &art.small } else { &art.body };
+        let lift = if f.small { 1.4 } else { 1.8 };
+        c.label(font, sx as i32 - font.width(&f.text) / 2, (sy - lift * v.tile - age * 28.0) as i32, &f.text, f.color);
     }
 }
 

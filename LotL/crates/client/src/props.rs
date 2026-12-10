@@ -91,7 +91,7 @@ impl Prop {
 
 /// A colour as a `Look` tint, so white art takes that colour.
 pub fn tint(color: u32, alpha: u32) -> Look {
-    Look { tint: [(color >> 16 & 255) * 257 >> 8, (color >> 8 & 255) * 257 >> 8, (color & 255) * 257 >> 8], alpha, white: 0, edge: alpha }
+    Look { tint: [(color >> 16 & 255) * 257 >> 8, (color >> 8 & 255) * 257 >> 8, (color & 255) * 257 >> 8], alpha, white: 0, edge: alpha, ..Look::PLAIN }
 }
 
 /// Bag colours, best item inside first: what `bag_kind` returns indexes the bag sheet.

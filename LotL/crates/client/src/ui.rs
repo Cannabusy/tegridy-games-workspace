@@ -179,6 +179,8 @@ pub struct Hud {
     on_bag: bool,
     /// A short tip to show by the mouse this frame.
     tip: Option<&'static str>,
+    /// The tooltip of the item under the mouse this frame, drawn last (`draw_tips`).
+    pub item_tip: Option<Tip>,
     /// The right button was down last frame (a right-click is its press).
     rmb_was: bool,
     /// The menu open on a friend: their entry, and where it was opened.
@@ -812,17 +814,24 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             skin::boxed(c, (vw - tw) / 2, vh - 96, tw, 36);
             c.text(body, (vw - tw) / 2 + 14, vh - 90, &text, FROST);
         }
-        // Status effects on you: a small chip each, top left under the gold. Good ones first.
+        // Status effects on you: a chip each in a row at the bottom middle of the view, good
+        // ones first, debuffs red-edged.
         let m = g.smask();
-        let mut sy = 44;
-        for st in (0..lw_shared::status::COUNT as u8).filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE) {
-            let name = lw_shared::status::NAMES[st as usize];
-            let col = lw_shared::status::COLORS[st as usize];
-            let tw = small.width(name) + 16;
-            c.shade(10, sy, tw, 20, 0x0A0E14, 170);
-            c.fill(10, sy, 3, 20, col);
-            c.label(small, 18, sy + 1, name, col);
-            sy += 23;
+        let on: Vec<u8> = (0..lw_shared::status::COUNT as u8).filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE).collect();
+        if !on.is_empty() {
+            let ws: Vec<i32> = on.iter().map(|&s| small.width(lw_shared::status::NAMES[s as usize]) + 18).collect();
+            let total: i32 = ws.iter().sum::<i32>() + 6 * (ws.len() as i32 - 1);
+            let (mut sx, sy) = ((vw - total) / 2, vh - 34);
+            for (&st, &tw) in on.iter().zip(&ws) {
+                let name = lw_shared::status::NAMES[st as usize];
+                let col = lw_shared::status::COLORS[st as usize];
+                let bad = !lw_shared::status::positive(st);
+                c.shade(sx, sy, tw, 22, 0x0A0E14, 190);
+                c.outline(sx, sy, tw, 22, if bad { 0xC83A2E } else { 0x3A6A4A });
+                c.fill(sx + 2, sy + 2, 3, 18, col);
+                c.label(small, sx + 10, sy + 2, name, col);
+                sx += tw + 6;
+            }
         }
         // R is listed under Esc > Settings > Controls; the view only says so while it waits.
         if now - st.denied_at < 1.6 && g.teleport_wait() > 0 {
@@ -861,40 +870,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
     }
 
-    // The item under the mouse explains itself; the item being carried follows the mouse.
-    if let Some(it) = hover.filter(|_| st.drag.is_none()).and_then(|at| item::item(held(g, at))) {
-        // A key is named for the dungeon it opens, which is content.
-        let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
-        let mut lines: Vec<(String, u32)> = vec![(it.describe(), SOFT)];
-        // Unique and awakened enchantments are purple, as in RotMG.
-        let uniques: Vec<bool> = it.mods.iter().map(|e| e.def().unique()).collect();
-        for (i, l) in it.enchant_lines().into_iter().enumerate() {
-            let col = if i == 0 { it.rarity_color() } else if uniques.get(i - 1) == Some(&true) { item::UNIQUE_COLOR } else { 0xB8E0FF };
-            lines.push((l, col));
-        }
-        // Who can wear it: gear families are shared (all plate wearers share plate).
-        if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) {
-            let who = it.wearers();
-            let names = |v: &[u8]| v.iter().map(|&c| lw_shared::class::class(c).name).collect::<Vec<_>>().join(", ");
-            if !it.fits(g.class, it.slot) {
-                lines.push((format!("For: {}", names(&who)), EMBER));
-            } else if who.len() > 1 {
-                let others: Vec<u8> = who.into_iter().filter(|&c| c != g.class & 7).collect();
-                lines.push((format!("Also worn by: {}", names(&others)), SOFT));
-            }
-        }
-        let tw = lines.iter().map(|(l, _)| small.width(l)).max().unwrap_or(0).max(body.width(&name)) + 24;
-        let th = 34 + lines.len() as i32 * 18;
-        let (tx, ty) = ((ev.mouse.0 - tw - 14).max(4), (ev.mouse.1 - 20).clamp(4, (h - th - 4).max(4)));
-        skin::boxed(c, tx, ty, tw, th);
-        if it.mods.rarity > 0 {
-            c.fill(tx + 5, ty + 3, tw - 10, 2, it.rarity_color());
-        }
-        c.text(body, tx + 12, ty + 6, &name, if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
-        for (i, (l, col)) in lines.iter().enumerate() {
-            c.text(small, tx + 12, ty + 30 + i as i32 * 18, l, *col);
-        }
-    }
+    // The item under the mouse explains itself; the tooltip is drawn last in the frame
+    // (`draw_tips`), over every window.
+    st.item_tip = hover.filter(|_| st.drag.is_none()).and_then(|at| item_tip(g, held(g, at)));
     if let Some(tip) = st.tip {
         let tw = small.width(tip) + 16;
         let (tx, ty) = ((ev.mouse.0 - tw / 2).min(c.w as i32 - tw - 4), ev.mouse.1 + 22);
@@ -929,6 +907,91 @@ pub fn quick_move(g: &Game, at: u8) -> Option<Act> {
         }
         (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => free.map(|to| Act::Move(at, to)),
         _ => None,
+    }
+}
+
+/// An item's tooltip: its name, then lines.
+#[derive(Clone, Debug)]
+pub struct Tip {
+    pub name: String,
+    pub name_col: u32,
+    /// The rarity colour band along the top, if any.
+    pub band: Option<u32>,
+    pub lines: Vec<(String, u32)>,
+}
+
+/// The tooltip for an item code (gear, or a bank stack or egg): what it is, what it does,
+/// who can use it and what it is worth.
+pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
+    use lw_shared::{class, town};
+    if code == 0 {
+        return None;
+    }
+    let price = town::price_in(code, &g.content.dungeons).max(0);
+    let price_line = (format!("Base price: {} gold", crate::trade::gold_text(price as u64)), 0xE8C060);
+    let Some(it) = item::item(code).filter(|_| code & town::STACKABLE == 0 && town::egg_of(code).is_none()) else {
+        // Bank stacks and eggs: a name and a price.
+        let what = if town::egg_of(code).is_some() { "Hatch it in your hideout's incubator" } else { "Crafting material; sells at the Market" };
+        return Some(Tip { name: crate::trade::code_name(g, code), name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT), price_line] });
+    };
+    let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
+    let mut lines: Vec<(String, u32)> = Vec::new();
+    let who = if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) { it.wearers() } else { Vec::new() };
+    // What it does, from the class that uses it.
+    if let Some(&c0) = who.first() {
+        let cd = class::class(c0);
+        match it.slot {
+            item::WEAPON => {
+                let w = &cd.weapon;
+                let shots = if w.shots == 1 { "1 shot".to_string() } else { format!("{} shots", w.shots) };
+                lines.push((format!("{}: fires {} of {}-{} damage, plus the tier bonus", it.kind_name(), shots, w.dmg.0, w.dmg.1), FROST));
+            }
+            item::ABILITY => {
+                let a = &cd.ability;
+                lines.push((format!("{}: {}", a.name, a.what), FROST));
+                lines.push((format!("Costs {} mana", a.cost), SOFT));
+            }
+            item::ARMOR => lines.push((format!("{} armour: worn for Defence and stats", it.kind_name()), FROST)),
+            _ => {}
+        }
+    }
+    lines.push((it.describe(), SOFT));
+    let uniques: Vec<bool> = it.mods.iter().map(|e| e.def().unique()).collect();
+    for (i, l) in it.enchant_lines().into_iter().enumerate() {
+        let col = if i == 0 { it.rarity_color() } else if uniques.get(i - 1) == Some(&true) { item::UNIQUE_COLOR } else { 0xB8E0FF };
+        lines.push((l, col));
+    }
+    // Who can use it: gear families are shared (all plate wearers share plate).
+    if !who.is_empty() {
+        let names = who.iter().map(|&c| class::class(c).name).collect::<Vec<_>>().join(", ");
+        let col = if it.fits(g.class, it.slot) { 0x9DFF7A } else { EMBER };
+        lines.push((format!("Class: {names}"), col));
+    } else if it.slot == item::RING {
+        lines.push(("Class: any".to_string(), 0x9DFF7A));
+    }
+    lines.push(price_line);
+    let band = (it.mods.rarity > 0).then(|| it.rarity_color());
+    Some(Tip { name, name_col: band.unwrap_or(FROST), band, lines })
+}
+
+/// The tooltips of this frame (the sidebar's, or a window's), over everything else. Called
+/// last in the frame, with `draw_drag`.
+pub fn draw_tips(c: &mut Canvas, art: &Art, ev: &Events, tips: &[Option<&Tip>]) {
+    let Some(t) = tips.iter().flatten().next() else { return };
+    let (small, body) = (&art.small, &art.body);
+    let tw = t.lines.iter().map(|(l, _)| small.width(l)).max().unwrap_or(0).max(body.width(&t.name)) + 24;
+    let th = 34 + t.lines.len() as i32 * 18;
+    let h = c.h as i32;
+    // Left of the mouse when there is room (the sidebar is on the right), else right of it.
+    let tx = if ev.mouse.0 - tw - 14 >= 4 { ev.mouse.0 - tw - 14 } else { (ev.mouse.0 + 18).min(c.w as i32 - tw - 4) };
+    let ty = (ev.mouse.1 - 20).clamp(4, (h - th - 4).max(4));
+    skin::boxed(c, tx, ty, tw, th);
+    if let Some(col) = t.band {
+        c.fill(tx + 5, ty + 3, tw - 10, 2, col);
+    }
+    c.text(body, tx + 12, ty + 6, &t.name, t.name_col);
+    for (i, (l, col)) in t.lines.iter().enumerate() {
+        c.text(small, tx + 12, ty + 30 + i as i32 * 18, l, *col);
     }
 }
 

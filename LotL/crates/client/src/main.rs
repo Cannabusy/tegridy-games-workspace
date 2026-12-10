@@ -562,6 +562,7 @@ fn main() {
                 None => {}
             }
             // The item being carried, over every window.
+            ui::draw_tips(&mut canvas, &art, &ev, &[stations.tip.as_ref(), hud.item_tip.as_ref()]);
             ui::draw_drag(&mut canvas, &art, g, &ev, &hud);
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
