@@ -5611,6 +5611,1678 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "beast-boar",
+      "cell": [
+        84,
+        84
+      ],
+      "anchor": [
+        42,
+        59
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 21,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "beast-brown-bear",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        45
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 17,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "dire-wolf",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        64
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 24,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "war-rhino",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        71
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 25,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "dune-lion",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        67
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 27,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "oasis-croc",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        54
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 29,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "frost-bear",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        71
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 28,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "frost-hound",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        43
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 14,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "tuskfrost",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        107
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 20,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "goblin-archer",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        97
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 31,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 38,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 10,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 38,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "goblin-shaman",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        96
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 29,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 30,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 60,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hobgoblin",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 33,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 13,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 7,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 11,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "goblin-king",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        97
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 24,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 30,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 60,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "orc-shaman",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 34,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 30,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 60,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "orc-brute",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        105
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 47,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "frost-troll",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        103
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 37,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "grave-knight",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        101
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 37,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 13,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 7,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 11,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "black-knight",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 39,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "flame-knight",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 37,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "dragon-knight",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 27,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "winter-walker",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        101
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 28,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 23,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "dust-raider",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 38,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 13,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 10,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 36,
+          "fps": 15,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -6150,6 +7822,342 @@
         {
           "folder": "chars/iron-warden",
           "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "beast-boar",
+      "rig": "beast-boar",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/beast-boar",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "beast-brown-bear",
+      "rig": "beast-brown-bear",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/beast-brown-bear",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "dire-wolf",
+      "rig": "dire-wolf",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/dire-wolf",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "war-rhino",
+      "rig": "war-rhino",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/war-rhino",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "dune-lion",
+      "rig": "dune-lion",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/dune-lion",
+          "tint": "#E8C488",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "oasis-croc",
+      "rig": "oasis-croc",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/oasis-croc",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "frost-bear",
+      "rig": "frost-bear",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/frost-bear",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "frost-hound",
+      "rig": "frost-hound",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/frost-hound",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "tuskfrost",
+      "rig": "tuskfrost",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/tuskfrost",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "goblin-archer",
+      "rig": "goblin-archer",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/goblin-archer",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "goblin-shaman",
+      "rig": "goblin-shaman",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/goblin-shaman",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hobgoblin",
+      "rig": "hobgoblin",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hobgoblin",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "goblin-king",
+      "rig": "goblin-king",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/goblin-king",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "orc-shaman",
+      "rig": "orc-shaman",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/orc-shaman",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "orc-brute",
+      "rig": "orc-brute",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/orc-brute",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "frost-troll",
+      "rig": "frost-troll",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/frost-troll",
+          "tint": "#A8C8F0",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "grave-knight",
+      "rig": "grave-knight",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/grave-knight",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "black-knight",
+      "rig": "black-knight",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/black-knight",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "flame-knight",
+      "rig": "flame-knight",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/flame-knight",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "dragon-knight",
+      "rig": "dragon-knight",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/dragon-knight",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "winter-walker",
+      "rig": "winter-walker",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/winter-walker",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "dust-raider",
+      "rig": "dust-raider",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/dust-raider",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "mordrake",
+      "rig": "black-knight",
+      "scale": 1.45,
+      "layers": [
+        {
+          "folder": "chars/black-knight",
+          "tint": "#B8D6A0",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "kharza",
+      "rig": "dune-lion",
+      "scale": 2.2,
+      "layers": [
+        {
+          "folder": "chars/dune-lion",
+          "tint": "#FFD890",
+          "gain": 1.1
+        }
+      ]
+    },
+    {
+      "id": "abyssal-knight",
+      "rig": "black-knight",
+      "scale": 1.05,
+      "layers": [
+        {
+          "folder": "chars/black-knight",
+          "tint": "#C8A8F0",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "vorthak",
+      "rig": "black-knight",
+      "scale": 1.6,
+      "layers": [
+        {
+          "folder": "chars/black-knight",
+          "tint": "#F0A090",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "drakhar",
+      "rig": "dragon-knight",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "chars/dragon-knight",
+          "tint": "#FFC0A0",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "malgrath",
+      "rig": "demon-lord",
+      "scale": 0.9,
+      "layers": [
+        {
+          "folder": "chars/demon-lord",
+          "tint": "#B890E8",
           "gain": 1
         }
       ]

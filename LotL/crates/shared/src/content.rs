@@ -142,8 +142,8 @@ pub struct Files {
 
 pub const FILE_NAMES: [&str; 4] = ["shots.json", "enemies.json", "skins.json", "world.json"];
 
-/// The most enemy kinds a pack may hold: an entity record on the wire has five bits for it.
-pub const MAX_ENEMIES: usize = 32;
+/// The most enemy kinds a pack may hold: an entity record on the wire has six bits for it.
+pub const MAX_ENEMIES: usize = 64;
 /// One entry in world.json's realm tiers per danger ring.
 pub const REALM_TIERS: usize = crate::terrain::RINGS as usize;
 
@@ -458,16 +458,24 @@ fn read_dungeon(o: &Json, enemies: &[&str]) -> Result<DungeonDef, String> {
     for v in o.get("dropped_by").map(Json::items).unwrap_or(&[]) {
         dropped_by.push(find_id(enemies, v, "enemy")? as u8);
     }
+    let mut minions = Vec::new();
+    for v in o.get("minions").map(Json::items).unwrap_or(&[]) {
+        minions.push(find_id(enemies, v, "enemy")? as u8);
+    }
     Ok(DungeonDef {
         id: text(o, "id")?,
         name: text(o, "name")?,
-        tier: int(o, "tier", 1.0, None, (1, 5))? as u8,
+        tier: int(o, "tier", 1.0, None, (1, crate::terrain::RINGS as i64))? as u8,
         minion: find(enemies, o, "minion", "enemy")? as u8,
         boss: find(enemies, o, "boss", "enemy")? as u8,
         dropped_by,
         drop_per_1000: int(o, "drop_per_1000", 1.0, Some(0), (0, 1000))? as u32,
         in_world: flag(o, "in_world"),
         color: color(o, "color", 0xFFFFFF)?,
+        minions,
+        legendary: flag(o, "legendary"),
+        // Joined up by id once every dungeon is read (see `read_dungeons`' caller).
+        next: None,
     })
 }
 
@@ -504,7 +512,14 @@ impl Content {
         let skin_ids: Vec<&str> = skins.iter().map(|s| s.id.as_str()).collect();
         let monsters = each("enemies.json", &enemies_doc, |o| read_enemy(o, &shot_ids, &skin_ids))?;
         let enemy_ids: Vec<&str> = monsters.iter().map(|m| m.id.as_str()).collect();
-        let dungeons = each("world.json", world.get("dungeons").unwrap_or(&Json::Null), |o| read_dungeon(o, &enemy_ids))?;
+        let mut dungeons = each("world.json", world.get("dungeons").unwrap_or(&Json::Null), |o| read_dungeon(o, &enemy_ids))?;
+        let dungeon_ids: Vec<String> = dungeons.iter().map(|d| d.id.clone()).collect();
+        for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {
+            if let Some(next) = o.get("next").and_then(Json::str) {
+                let i = dungeon_ids.iter().position(|id| id == next).ok_or_else(|| format!("world.json: dungeon \"{}\": next: no dungeon \"{next}\"", d.id))?;
+                d.next = Some(i as u8);
+            }
+        }
 
         let realm = world.get("realm").ok_or("world.json: needs \"realm\"")?;
         let mut tiers = Vec::new();
@@ -561,7 +576,7 @@ impl Content {
         }
         let enemies = self.monsters.len();
         let known = |k: u8| (k as usize) < enemies;
-        if !self.tiers.iter().flatten().chain(&self.lairs).chain(self.pois.iter().flat_map(|p| &p.kinds)).chain(self.regions.iter().flat_map(|r| r.enemies.iter().chain(&r.boss))).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().all(|&k| known(k))) {
+        if !self.tiers.iter().flatten().chain(&self.lairs).chain(self.pois.iter().flat_map(|p| &p.kinds)).chain(self.regions.iter().flat_map(|r| r.enemies.iter().chain(&r.boss))).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().chain(&d.minions).all(|&k| known(k))) {
             return Err("world.json names an enemy that does not exist".into());
         }
         for (i, id) in PLAYER_SHOTS.iter().enumerate() {
@@ -658,7 +673,7 @@ impl Content {
         if let Some(t) = self.regions.iter().position(|r| r.enemies.contains(&k) || r.boss == Some(k)) {
             return Err(format!("the region \"{}\" uses it", crate::zones::THEME_IDS[t]));
         }
-        if let Some(d) = self.dungeons.iter().find(|d| d.minion == k || d.boss == k || d.dropped_by.contains(&k)) {
+        if let Some(d) = self.dungeons.iter().find(|d| d.minion == k || d.boss == k || d.dropped_by.contains(&k) || d.minions.contains(&k)) {
             return Err(format!("the dungeon \"{}\" uses it", d.id));
         }
         self.monsters.remove(i);
@@ -672,6 +687,7 @@ impl Content {
             down(&mut d.minion);
             down(&mut d.boss);
             d.dropped_by.iter_mut().for_each(down);
+            d.minions.iter_mut().for_each(down);
         }
         Ok(())
     }
@@ -826,7 +842,17 @@ impl Content {
             .map(|d| {
                 let dropped = Json::Arr(d.dropped_by.iter().map(|&k| enemy_id(k)).collect());
                 let head = vec![("id", s(&d.id)), ("name", s(&d.name)), ("tier", n(d.tier as f64)), ("minion", enemy_id(d.minion)), ("boss", enemy_id(d.boss))];
-                obj(head.into_iter().chain([("dropped_by", dropped), ("drop_per_1000", n(d.drop_per_1000 as f64)), ("in_world", Json::Bool(d.in_world)), ("color", hex(d.color))]).collect())
+                let mut f: Vec<(&str, Json)> = head.into_iter().chain([("dropped_by", dropped), ("drop_per_1000", n(d.drop_per_1000 as f64)), ("in_world", Json::Bool(d.in_world)), ("color", hex(d.color))]).collect();
+                if !d.minions.is_empty() {
+                    f.push(("minions", Json::Arr(d.minions.iter().map(|&k| enemy_id(k)).collect())));
+                }
+                if d.legendary {
+                    f.push(("legendary", Json::Bool(true)));
+                }
+                if let Some(next) = d.next {
+                    f.push(("next", s(&self.dungeons[next as usize].id)));
+                }
+                obj(f)
             })
             .collect();
         let realm = obj(vec![("tiers", Json::Arr(tiers)), ("lairs", Json::Arr(self.lairs.iter().map(|&k| enemy_id(k)).collect()))]);

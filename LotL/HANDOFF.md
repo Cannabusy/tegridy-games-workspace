@@ -417,6 +417,41 @@ for 10 s" and "monsters don't stack".
   Run the server with `--child` for load tests so it doesn't also start the other worlds.
 - Protocol 13: terrain generation changed (regions, new tiles), so old clients would draw a different map.
 
+### 2026-12-10: biome enemies, lore names and the Abyssal Throne
+
+- **Two more regions** (`zones.rs`, now 10): Sunscorch Dunes (desert: hyenas, lions, crocodiles,
+  dust raiders; boss Kharza the Sun Tyrant) and Frostfang Reach (snow: bears, frost hounds, the
+  frostbitten dead, frost trolls; boss Old Tuskfrost). Every region now has its own list and lair
+  boss in `world.json` `regions`, and the old ones gained members (goblin archers, hexers and
+  hobgoblins with dire wolves in Gloomroot Forest, orc shamans, brutes and war rhinos in the
+  badlands, grave knights in the Blightmire, infernal knights in the Burning Scar, ...). Region
+  names on the minimap are lore names (`zones::THEME_NAMES`).
+- **30 new enemies (60 of 64)**: enemy kind is 6 bits on the wire now (`monster_bits`; facing
+  went to 3 bits, which is all 8-way rigs use). 22 new rigs from the Herosmith orcs/goblins,
+  knights, zombies and survivors packs and the animals mega pack (`tools/import_art.py`, the
+  `CHARS +=` block). Bosses reuse rigs as tinted, scaled skins (`mordrake`, `kharza`, `vorthak`,
+  `drakhar`, `malgrath`, `abyssal-knight` in skins.json). No skeleton or troll art was in the
+  packs: the Frost Troll is a tinted orc brute.
+- **Every enemy has a lore name** (ids unchanged): Ashpelt Wolf, Goblin Cutthroat, Warlord Gorrak,
+  Azgoroth the Demon Lord, General Rotgut, ...
+- **The realm closes**: each lair boss killed in the realm is an elite (`World::elite_slain`);
+  at `ELITES_TO_CLOSE` (8) the world is warned in chat, and `CLOSE_WARNING_SECS` (30) later every
+  player in the realm (not the lobby, not in a dungeon) is pulled into the **Abyssal Throne**,
+  fifty to an instance (`World::close_realm`). Players can't enter the realm until it is over
+  (`REALM_SHUT_SECS` at most); residents still can. News goes out as chat lines with no name
+  (`World::news`, drained by the server; the client shows them as system lines).
+- **The Abyssal Throne** is three legendary dungeon stages chained by `"next"` in world.json
+  (`DungeonDef::legendary`, `next`, and `minions` for a mix of kinds): The Abyssal Gate (boss
+  Vorthak, Keeper of the Gate), Halls of Cinder (Drakhar the Ashen Champion), The Hollow Throne
+  (Malgrath, the Hollow King: four phases). A stage boss's death opens a portal where it fell to
+  the next stage for `CLEARED_SECS`; leaving (or the instance closing) goes to the lobby. Malgrath
+  drops `item::drop_final_boss` loot for **everyone** in the room, not only the killer. No key,
+  site or drop leads to these dungeons. Legendary portals are sent to every client wherever it
+  is, so clients can carve the map they are dragged into.
+- Testing aids: `LOTL_CLOSE_REALM=N server ...` closes the realm N seconds after start;
+  `World::strike` hurts a monster as a player would (tests). Test: `the_realm_closes_into_the_abyss`.
+- Protocol 14.
+
 ### 2026-12-10: pets, eggs and the incubator
 
 - **Eggs** drop from kills (0.7% at danger 1 up to 1.9% at danger 5, 25% from bosses; better

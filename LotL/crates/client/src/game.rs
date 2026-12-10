@@ -58,6 +58,11 @@ pub struct Ent {
 }
 
 impl Ent {
+    /// Which enemy it is, if it is one (see `lw_protocol::monster_bits`).
+    pub fn kind(&self) -> u8 {
+        (self.bits >> 5 & 63) as u8
+    }
+
     /// Where to draw it at `tick`: between two real samples, or holding the newest.
     pub fn at(&self, tick: f64) -> (f32, f32) {
         let s = &self.samples;
@@ -475,7 +480,9 @@ impl Game {
             }
             Some(&lw_protocol::chat::S_CHAT) => {
                 if let Some((class, name, text)) = lw_protocol::chat::decode_line(b) {
-                    self.chat.push(crate::chat::Line { name, class, text, at: arrival, system: false });
+                    // A line from nobody is the world's own news.
+                    let system = name.is_empty();
+                    self.chat.push(crate::chat::Line { name, class, text, at: arrival, system });
                     if self.chat.len() > crate::chat::KEEP {
                         self.chat.remove(0);
                     }
@@ -860,7 +867,7 @@ impl Game {
             .filter(|(id, _)| **id & MONSTER_BIT != 0)
             .map(|(id, e)| {
                 let p = e.at(past);
-                (*id, p.0, p.1, tiles_f(self.content.monster((e.bits >> 5 & 31) as u8).radius()))
+                (*id, p.0, p.1, tiles_f(self.content.monster(e.kind()).radius()))
             })
             .collect();
         // Other players, for bullets in the Wilderness, where players can hit each other.

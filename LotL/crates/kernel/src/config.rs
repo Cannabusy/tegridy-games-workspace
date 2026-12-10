@@ -170,6 +170,14 @@ pub const BAG_TTL: u32 = secs(60);
 pub const BAGS_PER_OWNER: usize = 6;
 
 /// The realm's side is this many tiles per square root of the seat count.
+/// The realm closes once this many of its elites (lair bosses) have fallen since it opened:
+/// a warning, `CLOSE_WARNING_SECS` to get ready, then every player in it is dragged into the
+/// legendary dungeon (the Abyssal Throne). It stays shut until that is over, at most
+/// `REALM_SHUT_SECS`.
+pub const ELITES_TO_CLOSE: u32 = 8;
+pub const CLOSE_WARNING_SECS: u32 = 30;
+pub const REALM_SHUT_SECS: u32 = 900;
+
 /// Monsters idle without a turn where no character is within `WARM_REACH` squares of
 /// `WARM_CHUNK` tiles: at least 32 tiles off, well past anyone's screen and any aggro range.
 pub const WARM_CHUNK: i32 = 16;

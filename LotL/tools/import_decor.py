@@ -53,6 +53,8 @@ THEMES = {
     "cursed-land": (GRAVES * 2 + DEAD + BONES[:3], 14),
     "hellscape": (FLESH + HELL_RUINS, 16),
     "dead-city": (RUINS + BONES[:3] + ROCKS[:2], 40),
+    "dune-sea": (BONES * 2 + ROCKS + SNAGS[:2] + RUINS[:2], 26),
+    "frostlands": (ROCKS * 2 + DEAD + SNAGS[:3], 20),
 }
 
 

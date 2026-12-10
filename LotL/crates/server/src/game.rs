@@ -128,6 +128,8 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
     let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
     // A testing aid: drop everyone who enters the realm at one spot, to look at it.
+    // Another: `LOTL_CLOSE_REALM=N` closes the realm N seconds after the server starts.
+    let close_at = std::env::var("LOTL_CLOSE_REALM").ok().and_then(|v| v.trim().parse::<u32>().ok()).map(|s| s * TICK_HZ);
     h.world.landing_at = std::env::var("LOTL_LANDING").ok().and_then(|v| {
         let (x, y) = v.split_once(',')?;
         Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
@@ -302,7 +304,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
 
         // 2. The world, then the residents, then the seat rule.
         let t1 = Instant::now();
+        if close_at == Some(h.world.tick) {
+            h.world.closing_at = h.world.tick + 2;
+        }
         h.world.step();
+        // The world's news (the realm closing, elites falling) is a chat line from nobody.
+        for text in h.world.news.drain(..) {
+            shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(0, "", &text));
+        }
         let t2 = Instant::now();
         h.director.run(&mut h.world);
         h.seats.update(&mut h.world, &mut h.director);

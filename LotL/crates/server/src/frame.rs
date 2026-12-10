@@ -56,7 +56,9 @@ pub struct TickFrame {
     inv_at: Vec<(u32, u32, u32)>,
     inv_bytes: Vec<u8>,
     /// Every portal standing this tick: position and its wire record.
-    portals: Vec<(V2, [u8; PORTAL_BYTES])>,
+    /// Where each portal stands, whether everyone hears of it wherever they are (the
+    /// legendary dungeon's: players are moved into it with no portal in sight), and its record.
+    portals: Vec<(V2, bool, [u8; PORTAL_BYTES])>,
     /// Pet books to send, and the pets following characters.
     pub pets: crate::petframe::PetFrame,
     /// Each visitor's trade state while they are somewhere safe: (revision, message).
@@ -288,7 +290,8 @@ impl Tracker {
                 let (x, y) = (wire(p.pos.x).to_le_bytes(), wire(p.pos.y).to_le_bytes());
                 let seed = world.instances[p.pocket as usize].seed.to_le_bytes();
                 let secs = (p.expires.saturating_sub(tick) / TICK_HZ).min(255) as u8;
-                (p.pos, [x[0], x[1], y[0], y[1], p.dungeon, secs, p.pocket, inside[p.pocket as usize], seed[0], seed[1], seed[2], seed[3]])
+                let everywhere = world.content.dungeon(p.dungeon).legendary;
+                (p.pos, everywhere, [x[0], x[1], y[0], y[1], p.dungeon, secs, p.pocket, inside[p.pocket as usize], seed[0], seed[1], seed[2], seed[3]])
             })
             .collect();
 
@@ -337,7 +340,7 @@ impl TickFrame {
     pub fn portals_msg(&self, ch: u32, out: &mut Vec<u8>) {
         let me = self.selfs.get(ch as usize).map_or(V2::new(0, 0), |s| V2::new(s.x, s.y));
         out.extend_from_slice(&[S_PORTALS, 0]);
-        for (_, rec) in self.portals.iter().filter(|(pos, _)| pos.dist2(me) <= sq(tiles(40))).take(40) {
+        for (_, _, rec) in self.portals.iter().filter(|(pos, everywhere, _)| *everywhere || pos.dist2(me) <= sq(tiles(40))).take(40) {
             out.extend_from_slice(rec);
             out[1] += 1;
         }

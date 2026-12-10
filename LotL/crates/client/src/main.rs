@@ -153,7 +153,7 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
         .ents
         .iter()
         .filter(|(id, _)| **id & MONSTER_BIT != 0)
-        .map(|(_, e)| (e.at(past), g.content.monster((e.bits >> 5 & 31) as u8).boss))
+        .map(|(_, e)| (e.at(past), g.content.monster(e.kind()).boss))
         .map(|(p, boss)| (p, (p.0 - me.0).hypot(p.1 - me.1), boss))
         .min_by(|a, b| a.1.total_cmp(&b.1));
     match nearest {
@@ -527,7 +527,7 @@ fn main() {
                 // Monsters near the middle of the view, bosses most of all, bullets in the air and flashes.
                 let past = g.past_tick(now);
                 let near = g.ents.iter().filter(|(id, e)| **id & MONSTER_BIT != 0 && (e.at(past).0 - me.0).hypot(e.at(past).1 - me.1) < 8.0);
-                let score = near.map(|(_, e)| if g.content.monster((e.bits >> 5 & 31) as u8).boss { 400 } else { 20 }).sum::<usize>() + meter.bullets + g.vfx.iter().filter(|f| f.overlay()).count() * 30 + args.dungeon as usize * g.in_dungeon() as usize * 1000;
+                let score = near.map(|(_, e)| if g.content.monster(e.kind()).boss { 400 } else { 20 }).sum::<usize>() + meter.bullets + g.vfx.iter().filter(|f| f.overlay()).count() * 30 + args.dungeon as usize * g.in_dungeon() as usize * 1000;
                 if score > busiest {
                     busiest = score;
                     busiest_px = canvas.px.clone();

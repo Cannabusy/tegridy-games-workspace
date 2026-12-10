@@ -21,6 +21,20 @@ pub struct DungeonDef {
     /// The realm's seed places standing portals to it.
     pub in_world: bool,
     pub color: u32,
+    /// More kinds that fill it alongside `minion`, taking turns.
+    pub minions: Vec<u8>,
+    /// A stage of the legendary dungeon the realm closes into: no key, portal or site leads
+    /// here, only the realm closing (see `World::close_realm`). Beating its boss opens the
+    /// way to the `next` stage; the last stage's boss is the final boss.
+    pub legendary: bool,
+    pub next: Option<u8>,
+}
+
+impl DungeonDef {
+    /// Which enemy stands at minion place `j` (0..MINIONS).
+    pub fn minion_at(&self, j: usize) -> u8 {
+        if self.minions.is_empty() { self.minion } else { [self.minion].iter().chain(&self.minions).nth(j % (self.minions.len() + 1)).copied().unwrap_or(self.minion) }
+    }
 }
 
 /// A dungeon's key is an item, and items are saved by id: so a content pack may hold this

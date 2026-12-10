@@ -51,6 +51,7 @@ ZIPS = {
     "hs_knights": "herosmith-unlimited-knights-sprites.zip",
     "hs_survivors": "herosmith-unlimited-survivors-sprites.zip",
     "hs_zombies": "herosmith-unlimited-zombies-sprites.zip",
+    "hs_orcs": "herosmith-unlimited-orcs-goblins-sprites.zip",
 }
 
 # The game's clip names, and the role each plays (see ROLES in crates/shared/src/content.rs).
@@ -83,6 +84,12 @@ HS_SHAMBLER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Walk_Fwd_Loop"], "
                "Cast": ["Zombie_Slam", "Zombie_Bite"], "Hurt": ["Hit_Chest"], "Die": ["Death02", "Death01"]}
 HS_RUNNER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Run_Fwd_Loop"], "Run": ["Zombie_Run_Fwd_Loop"], "Attack": ["Zombie_Scratch"],
              "Cast": ["Zombie_Lunge"], "Hurt": ["Hit_Chest"], "Die": ["Death01", "Death02"]}
+# Casters with no weapon clips (shamans, kings): they gesture to cast.
+HS_CASTER = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Interact", "Yes"],
+             "Cast": ["Celebration", "Idle_Talking_Loop"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+HS_BOW = {"Idle": ["Bow_Aim_Neutral", "Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Bow_Shoot"],
+          "Cast": ["Bow_Notch"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+HS_O = "Herosmith Orcs & Goblins sprites/"
 HS_K = "Herosmith Knights sprites/"
 HS_S = "Herosmith Survivors sprites/"
 HS_Z = "Herosmith Zombies sprites/"
@@ -162,6 +169,34 @@ CHARS = [
     # Their lair bosses: big, but not so big the art blurs.
     dict(id="zombie-general", zip="zombies", kind="sheet", src="Spritesheets/Shadowless/ZombieGeneral1", suffix="_Shadowless", clips=SIMPLE, tall=2.3),
     dict(id="iron-warden", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/12Guard", clips=SIMPLE, tall=2.3),
+]
+
+# Biomes and the Abyss (2026-12-10): beasts of the wilds, snow and sand; goblin and orc
+# warbands; dark knights for the cursed lands, the hellscape and the Abyssal Throne.
+AN = "2D Animals mega Pack 1/Spritesheets/Shadowless/"
+CHARS += [
+    dict(id="beast-boar", zip="animals", kind="sheet", src=AN + "Boar", suffix="_Shadowless", clips=SIMPLE, tall=1.1),
+    dict(id="beast-brown-bear", zip="animals", kind="sheet", src=AN + "Brown Bear", suffix="_Shadowless", clips=SIMPLE, tall=1.5),
+    dict(id="dire-wolf", zip="animals", kind="sheet", src=AN + "ELITE Wolf", suffix="_Shadowless", clips=SIMPLE, tall=1.3),
+    dict(id="war-rhino", zip="animals", kind="sheet", src=AN + "Rhino", suffix="_Shadowless", clips=SIMPLE, tall=1.6),
+    dict(id="dune-lion", zip="animals", kind="sheet", src=AN + "Lion", suffix="_Shadowless", clips=SIMPLE, tall=1.3),
+    dict(id="oasis-croc", zip="animals", kind="sheet", src=AN + "Crocodile", suffix="_Shadowless", clips=SIMPLE, tall=0.9),
+    dict(id="frost-bear", zip="animals", kind="sheet", src=AN + "Polar Bear", suffix="_Shadowless", clips=SIMPLE, tall=1.6),
+    dict(id="frost-hound", zip="animals", kind="sheet", src=AN + "Husky", suffix="_Shadowless", clips=SIMPLE, tall=1.1),
+    dict(id="tuskfrost", zip="animals", kind="sheet", src=AN + "Mammoth", suffix="_Shadowless", clips=SIMPLE, tall=3.0),
+    dict(id="goblin-archer", zip="hs_orcs", kind="hero", src=HS_O + "goblin-archer/goblin-archer_iso_", clips=HS_BOW, tall=1.3),
+    dict(id="goblin-shaman", zip="hs_orcs", kind="hero", src=HS_O + "goblin-shaman/goblin-shaman_iso_", clips=HS_CASTER, tall=1.3),
+    dict(id="hobgoblin", zip="hs_orcs", kind="hero", src=HS_O + "hobgoblin/hobgoblin_iso_", clips=HS_SWORD, tall=1.75),
+    dict(id="goblin-king", zip="hs_orcs", kind="hero", src=HS_O + "goblin-king/goblin-king_iso_", clips=HS_CASTER, tall=2.2),
+    dict(id="orc-shaman", zip="hs_orcs", kind="hero", src=HS_O + "orc-shaman/orc-shaman_iso_", clips=HS_CASTER, tall=1.75),
+    dict(id="orc-brute", zip="hs_orcs", kind="hero", src=HS_O + "orc-brute-2/orc-brute-2_iso_", clips=HS_TWOHAND, tall=1.95),
+    dict(id="frost-troll", zip="hs_orcs", kind="hero", src=HS_O + "orc-brute-1/orc-brute-1_iso_", clips=HS_TWOHAND, tall=2.2),
+    dict(id="grave-knight", zip="hs_knights", kind="hero", src=HS_K + "grave-knight/grave-knight_iso_", clips=HS_SWORD, tall=1.7),
+    dict(id="black-knight", zip="hs_knights", kind="hero", src=HS_K + "black-knight/black-knight_iso_", clips=HS_TWOHAND, tall=1.75),
+    dict(id="flame-knight", zip="hs_knights", kind="hero", src=HS_K + "flame-knight/flame-knight_iso_", clips=HS_TWOHAND, tall=1.75),
+    dict(id="dragon-knight", zip="hs_knights", kind="hero", src=HS_K + "dragon-knight/dragon-knight_iso_", clips=HS_TWOHAND, tall=2.4),
+    dict(id="winter-walker", zip="hs_zombies", kind="hero", src=HS_Z + "winter-walker/winter-walker_iso_", clips=HS_SHAMBLER, tall=1.6),
+    dict(id="dust-raider", zip="hs_survivors", kind="hero", src=HS_S + "biker/biker_iso_", clips=HS_RIFLE, tall=1.6),
 ]
 
 # Projectiles: (output name, zip, folder of frames). Art points right.

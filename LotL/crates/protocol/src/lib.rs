@@ -14,7 +14,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 13;
+pub const PROTOCOL: u8 = 14;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -256,7 +256,7 @@ pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
 }
 
 pub fn monster_bits(hp31: u8, kind: u8, target: bool, stunned: bool, facing: u16) -> u16 {
-    (hp31 as u16 & 31) | (kind as u16 & 31) << 5 | (target as u16) << 10 | (stunned as u16) << 11 | (facing >> 12) << 12
+    (hp31 as u16 & 31) | (kind as u16 & 63) << 5 | (target as u16) << 11 | (stunned as u16) << 12 | (facing >> 13) << 13
 }
 
 impl EntityRec {
@@ -277,16 +277,17 @@ impl EntityRec {
     }
     /// Which monster definition it is.
     pub fn kind(&self) -> u8 {
-        (self.bits >> 5 & 31) as u8
+        (self.bits >> 5 & 63) as u8
     }
     pub fn has_target(&self) -> bool {
-        self.bits & 1 << 10 != 0
-    }
-    pub fn stunned(&self) -> bool {
         self.bits & 1 << 11 != 0
     }
+    pub fn stunned(&self) -> bool {
+        self.bits & 1 << 12 != 0
+    }
+    /// Eight ways: every enemy rig has eight facings.
     pub fn facing(&self) -> u16 {
-        (self.bits >> 12) << 12
+        (self.bits >> 13) << 13
     }
 }
 
@@ -368,8 +369,8 @@ mod tests {
         assert_eq!(b.len(), ENTITY_BYTES);
         let e = read_entity(&b);
         assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 6, 2, 0xFC00));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 29, true, true, 0xF000) };
-        assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 29, true, true, 0xF000));
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 61, true, true, 0xE000) };
+        assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 61, true, true, 0xE000));
 
         b.clear();
         let v = VolleyMsg { x: 1, y: 2, age: 0, count: 5, base: 3, spread: 4, shot: 11, flags: VF_HOSTILE, who: 0 };

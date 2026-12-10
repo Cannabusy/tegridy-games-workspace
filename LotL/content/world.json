@@ -15,14 +15,16 @@
     "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord", "zombie-general", "iron-warden"]
   },
   "regions": [
-    { "id": "wilds", "enemies": [], "boss": "old-grizzly" },
-    { "id": "goblin-woods", "enemies": ["goblin-scout", "goblin-lancer"], "boss": "orc-warlord" },
-    { "id": "orc-badlands", "enemies": ["orc-warrior", "orc-berserker", "hyena"], "boss": "orc-warlord" },
-    { "id": "renegade-wastes", "enemies": ["renegade-soldier", "renegade-caster", "bandit-shooter", "renegade-assassin"], "boss": "renegade-commander" },
-    { "id": "ruined-town", "enemies": ["zombie-shambler", "zombie-cop", "zombie-soldier"], "boss": "zombie-general" },
-    { "id": "cursed-land", "enemies": ["toxic-zombie", "zombie-abomination", "arcane-elemental"], "boss": "the-bruiser" },
-    { "id": "hellscape", "enemies": ["demon-spawn", "imp", "hellbeast"], "boss": "demon-lord" },
-    { "id": "dead-city", "enemies": ["zombie-hulk", "renegade-hammer", "renegade-crusader", "renegade-sniper"], "boss": "iron-warden" }
+    { "id": "wilds", "enemies": ["grey-wolf", "tuskback-boar", "bramble-bear"], "boss": "old-grizzly" },
+    { "id": "goblin-woods", "enemies": ["goblin-scout", "goblin-lancer", "goblin-quillshot", "goblin-hexer", "hobgoblin-brute", "gloomfang-wolf"], "boss": "king-grubnak" },
+    { "id": "orc-badlands", "enemies": ["orc-warrior", "orc-berserker", "orc-bonecaller", "orc-skullcrusher", "war-rhino"], "boss": "orc-warlord" },
+    { "id": "renegade-wastes", "enemies": ["renegade-soldier", "renegade-caster", "bandit-shooter", "renegade-assassin", "dust-raider"], "boss": "renegade-commander" },
+    { "id": "ruined-town", "enemies": ["zombie-shambler", "zombie-cop", "zombie-soldier", "zombie-sprinter", "zombie-nurse"], "boss": "zombie-general" },
+    { "id": "cursed-land", "enemies": ["toxic-zombie", "zombie-abomination", "arcane-elemental", "grave-knight", "zombie-bloater"], "boss": "sir-mordrake" },
+    { "id": "hellscape", "enemies": ["demon-spawn", "imp", "hellbeast", "infernal-knight"], "boss": "demon-lord" },
+    { "id": "dead-city", "enemies": ["zombie-hulk", "renegade-hammer", "renegade-crusader", "renegade-sniper", "zombie-brute"], "boss": "iron-warden" },
+    { "id": "dune-sea", "enemies": ["hyena", "sunmane-lion", "mirefang-croc", "dust-raider"], "boss": "kharza" },
+    { "id": "frostlands", "enemies": ["rimeclaw-bear", "frostbite-hound", "zombie-frostbitten", "frost-troll"], "boss": "old-tuskfrost" }
   ],
   "dungeons": [
     {
@@ -79,6 +81,47 @@
       "drop_per_1000": 20,
       "in_world": true,
       "color": "#E0402E"
+    },
+    {
+      "id": "abyss-gate",
+      "name": "The Abyssal Gate",
+      "tier": 10,
+      "minion": "imp",
+      "boss": "gatekeeper-vorthak",
+      "dropped_by": [],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "color": "#7A3FB0",
+      "minions": ["demon-spawn", "abyssal-knight"],
+      "legendary": true,
+      "next": "abyss-halls"
+    },
+    {
+      "id": "abyss-halls",
+      "name": "Halls of Cinder",
+      "tier": 10,
+      "minion": "infernal-knight",
+      "boss": "drakhar",
+      "dropped_by": [],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "color": "#C0452A",
+      "minions": ["hellbeast", "abyssal-knight"],
+      "legendary": true,
+      "next": "abyss-throne"
+    },
+    {
+      "id": "abyss-throne",
+      "name": "The Hollow Throne",
+      "tier": 10,
+      "minion": "abyssal-knight",
+      "boss": "malgrath",
+      "dropped_by": [],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "color": "#3A1F5C",
+      "minions": ["infernal-knight", "hellbeast"],
+      "legendary": true
     }
   ],
   "pois": [

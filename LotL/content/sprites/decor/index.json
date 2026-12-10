@@ -883,6 +883,62 @@
     "rock_shadow1_1",
     "rock_shadow1_4"
    ]
+  },
+  "dune-sea": {
+   "every": 26,
+   "props": [
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "rock_shadow2_4",
+    "rock_shadow3_3",
+    "rock_shadow3_1",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5",
+    "ruin_shadow1_3",
+    "ruin_shadow1_4"
+   ]
+  },
+  "frostlands": {
+   "every": 20,
+   "props": [
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "rock_shadow2_4",
+    "rock_shadow3_3",
+    "rock_shadow3_1",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "rock_shadow2_4",
+    "rock_shadow3_3",
+    "rock_shadow3_1",
+    "dead_tree_shadow1_1",
+    "dead_tree_shadow1_2",
+    "dead_tree_shadow1_3",
+    "dead_tree_shadow3_3",
+    "dead_arm_shadow1_1",
+    "dead_arm_shadow1_3",
+    "pile_sculls_shadow1",
+    "crystal_shadow1_2",
+    "crystal_shadow1_3",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5",
+    "broken_tree_shadow1_2"
+   ]
   }
  }
 }

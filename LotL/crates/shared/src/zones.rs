@@ -1,7 +1,8 @@
 //! The realm's regions: each part of the land belongs to a faction's territory, and the
 //! ground, the buildings and the monsters there follow from it. Near the landing glade it is
-//! open wilds and goblin woods; further out come orc badlands, renegade wastes and the ruined
-//! towns of the dead; at the edge, cursed land, hellscapes and dead cities.
+//! open wilds and goblin woods; further out come orc badlands, desert dunes, renegade wastes
+//! and the ruined towns of the dead, then the frozen north; at the edge, cursed land,
+//! hellscapes and dead cities.
 //!
 //! A region is a cell of a jittered grid (a Voronoi diagram with wandering borders), and what
 //! it is depends on the danger ring its centre stands in and on the seed. Integers only, so
@@ -18,15 +19,30 @@ pub const RUINED_TOWN: u8 = 4;
 pub const CURSED_LAND: u8 = 5;
 pub const HELLSCAPE: u8 = 6;
 pub const DEAD_CITY: u8 = 7;
-pub const THEMES: usize = 8;
+pub const DUNE_SEA: u8 = 8;
+pub const FROSTLANDS: u8 = 9;
+pub const THEMES: usize = 10;
 
 /// The ids `world.json` names regions by (its `regions` list says who lives in each).
-pub const THEME_IDS: [&str; THEMES] = ["wilds", "goblin-woods", "orc-badlands", "renegade-wastes", "ruined-town", "cursed-land", "hellscape", "dead-city"];
-pub const THEME_NAMES: [&str; THEMES] = ["The Wilds", "Goblin Woods", "Orc Badlands", "Renegade Wastes", "Ruined Town", "Cursed Land", "Hellscape", "Dead City"];
+pub const THEME_IDS: [&str; THEMES] =
+    ["wilds", "goblin-woods", "orc-badlands", "renegade-wastes", "ruined-town", "cursed-land", "hellscape", "dead-city", "dune-sea", "frostlands"];
+/// What players see (the minimap names the region they stand in).
+pub const THEME_NAMES: [&str; THEMES] = [
+    "The Greenreach",
+    "Gloomroot Forest",
+    "Bloodrock Badlands",
+    "Renegade Wastes",
+    "Ruins of Hollowmere",
+    "The Blightmire",
+    "The Burning Scar",
+    "The Dead City",
+    "Sunscorch Dunes",
+    "Frostfang Reach",
+];
 
 /// Where each kind of region may lie, as danger rings (first, last), and how common it is
 /// there. Each is commonest in the middle of its span.
-const SPAN: [(i32, i32, u32); THEMES] = [(1, 4, 7), (2, 5, 5), (3, 7, 5), (4, 8, 5), (4, 8, 4), (6, 10, 5), (5, 10, 5), (8, 10, 3)];
+const SPAN: [(i32, i32, u32); THEMES] = [(1, 4, 7), (2, 5, 5), (3, 7, 4), (4, 8, 4), (4, 8, 4), (6, 10, 5), (5, 10, 5), (8, 10, 3), (3, 7, 4), (5, 9, 4)];
 
 /// Regions are about this many tiles across.
 pub const ZONE_CELL: i32 = 88;
@@ -162,6 +178,28 @@ pub fn ground(theme: u8, n: &dyn Fn(u64, i32) -> i32, wilds: u8) -> u8 {
                 DIRT
             } else {
                 CONCRETE
+            }
+        }
+        DUNE_SEA => {
+            if n(4, 9) > 214 {
+                ROCK
+            } else if n(28, 15) > 196 && wet > 150 {
+                SHALLOW
+            } else if n(22, 13) > 178 {
+                DIRT
+            } else {
+                SAND
+            }
+        }
+        FROSTLANDS => {
+            if n(4, 9) > 200 {
+                ROCK
+            } else if n(29, 14) > 205 {
+                SHALLOW
+            } else if wet > 176 {
+                FOREST
+            } else {
+                SNOW
             }
         }
         _ => wilds,
