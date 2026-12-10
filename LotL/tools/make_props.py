@@ -8,7 +8,7 @@ listed in SRC below). Writes:
 
     content/sprites/items/icons.png    32 x 32 item icons in a grid, 16 to a row
     content/sprites/items/index.json   {"Sword/3": 12, "potion-hp": 40, ...}: key -> cell
-    content/sprites/props/*.png        loot bags, chest, portal ring and swirl, warp beam,
+    content/sprites/props/*.png        loot bags, chest, portals, warp beam,
                                        sparkles, coin pile: pixel art drawn by this script
     content/sprites/props/index.json   frame counts and anchors
     content/sprites/fx/RifleRound.png, FragShard.png   projectile strips (see shots.json)
@@ -51,6 +51,8 @@ SRC = {
     "fires": "Fires",                    # <Kind>ball_<w>x9.png: 10 x 6 frames of w x 9, head on the left
     "fires-black": "Fires-Black",
     "holy": "PixelHolyEffectsPack01_v1_1",   # <Effect>/Spritesheet/<Effect>_spritesheet.png
+    # Fourth round: Austin's portal sheets, 8 x 3 cells of 64 px (idle loop, opening, closing).
+    "portals": "Portals",
     "dark": "DarkSpells/DarkSpells",     # DarkSpell_01/DarkSpell_01_spritesheet.png              # 1024 x 1344 sheets of 64 px icons; column 2 is chest armour
 }
 
@@ -429,74 +431,6 @@ def make_chest(open_):
         px[9, 6] = rgba(gold[4])
         px[13, 6] = rgba(gold[3])
     return outline(img)
-
-
-def make_portal_ring():
-    """The standing stone ring a portal swirls inside: 40 x 40, seen from above at a slant."""
-    w = h = 40
-    img = Image.new("RGBA", (w, h))
-    px = img.load()
-    stone = ramp(0x7A7486)
-    cx, cy = 20.0, 21.0
-    for y in range(h):
-        for x in range(w):
-            dx, dy = (x + 0.5 - cx), (y + 0.5 - cy) / 0.86
-            d = math.hypot(dx, dy)
-            if 14.2 < d < 18.6:
-                a = math.atan2(dy, dx)
-                # Separate stones: dark mortar every 30 degrees.
-                seg = (a / (math.pi * 2) * 14) % 1.0
-                lit = -math.sin(a + 0.6)  # top-left lit
-                k = 2 + int(round(lit * 1.4))
-                if d < 15.2:
-                    k -= 1
-                if d > 17.6:
-                    k -= 1
-                if seg < 0.09:
-                    k = 0
-                px[x, y] = rgba(stone[max(0, min(4, k))])
-    # Rune notches that glow (tinted at runtime: drawn white).
-    for k in range(8):
-        a = k / 8 * math.pi * 2 + 0.2
-        x, y = cx + math.cos(a) * 16.4, cy + math.sin(a) * 16.4 * 0.86
-        px[int(x), int(y)] = rgba(0xFFFFFF)
-    return outline(img)
-
-
-def make_portal_swirl(frames=8):
-    """The vortex, white and grey so the client can tint it per portal: 40 x 40 frames."""
-    out = []
-    w = h = 40
-    cx, cy = 20.0, 21.0
-    for f in range(frames):
-        img = Image.new("RGBA", (w, h))
-        px = img.load()
-        phase = f / frames * math.pi * 2
-        for y in range(h):
-            for x in range(w):
-                dx, dy = (x + 0.5 - cx), (y + 0.5 - cy) / 0.86
-                d = math.hypot(dx, dy)
-                if d >= 14.6:
-                    continue
-                a = math.atan2(dy, dx)
-                # Two spiral arms turning inward.
-                s = math.sin(a * 2 + d * 0.55 - phase * 2)
-                v = 0.45 + 0.35 * s + 0.55 * max(0, 1 - d / 5.0)
-                v -= 0.25 * max(0, (d - 11.5) / 3.0)
-                bayer = [[0, 2], [3, 1]][y % 2][x % 2] / 4.0 - 0.375
-                k = int(max(0, min(4, v * 4.6 + bayer)))
-                shade = [0x2A2A38, 0x5A5A70, 0x9A9AB4, 0xD0D0E4, 0xFFFFFF][k]
-                px[x, y] = rgba(shade, 235)
-        # Specks drawn inward.
-        for s in range(6):
-            t = ((f / frames) + s / 6) % 1.0
-            a = s * 1.7 + t * 3.0
-            d = 13.0 * (1 - t)
-            x, y = int(cx + math.cos(a) * d), int(cy + math.sin(a) * d * 0.86)
-            if 0 <= x < w and 0 <= y < h:
-                px[x, y] = rgba(0xFFFFFF)
-        out.append(img)
-    return out
 
 
 def make_warp(frames=12):
@@ -882,8 +816,19 @@ def main():
     prop("chest", [make_chest(False), make_chest(True)], [11, 18])
     prop("stall-market", list(make_stall((0xC8464A, 0xF2E2C0), 0x2F6E6A, [(18, 0xD84A3A), (24, 0xE0A84A), (40, 0x7AC85A), (46, 0xD84A3A)])), [32, 60])
     prop("stall-shop", list(make_stall((0x3E7A4E, 0xF2E2C0), 0x6A3A6A, [(17, 0xE04A5A), (22, 0x4A8AE0), (42, 0x8AD86A), (47, 0xE0C04A)])), [32, 60])
-    prop("portal-ring", [make_portal_ring()], [20, 21])
-    prop("portal-swirl", make_portal_swirl(), [20, 21], fps=10)
+    # Portals: the idle loop of Austin's green (realm) and purple (hideout) sheets, and a
+    # white copy of the purple one that the client tints for each dungeon.
+    for name, sheet in [("portal-green", "Green_Portal_Sprite_Sheet.png"), ("portal-purple", "Purple_Portal_Sprite_Sheet.png")]:
+        im = Image.open(os.path.join(src.folder, SRC["portals"], sheet)).convert("RGBA")
+        idle = [im.crop((k * 64, 0, k * 64 + 64, 64)) for k in range(8)]
+        prop(name, idle, [32, 54], fps=10)
+        if name == "portal-purple":
+            white = []
+            for f in idle:
+                r, g, b, a = f.split()
+                lum = Image.merge("RGB", (r, g, b)).convert("L").point(lambda v: min(255, int(v * 1.9 + 40)))
+                white.append(Image.merge("RGBA", (lum, lum, lum, a)))
+            prop("portal-white", white, [32, 54], fps=10)
     prop("warp", make_warp(), [12, 52], fps=20)
     prop("sparkle", make_sparkle(), [16, 30], fps=18)
     coins = [coin_pile(src, n) for n in (24, 38, 52, 66, 80)]

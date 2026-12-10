@@ -209,6 +209,8 @@ impl Trade {
             "exchange" | "market" => town::station_at(l, town::EXCHANGE),
             // Stand back from the stalls without opening anything, to look at them.
             "stalls" => town::station_at(l, (1, 6)),
+            // Stand south of the realm gate, to look at it.
+            "gate" => lw_shared::fx::V2::new(g.map.portal().x, g.map.portal().y + ONE * 3),
             _ => return (None, None),
         };
         if g.pos.dist2(target) <= lw_shared::fx::sq(ONE) {
@@ -981,11 +983,11 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
     let (x, y) = (hp.x as f32 / ONE as f32, hp.y as f32 / ONE as f32);
     if v.sees(x, y) {
         let (sx, sy) = v.at(x, y);
-        if !art.props.portal(c, sx, sy, v.tile, 0xB57CFF, now) {
+        if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now) {
             c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
             c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
         }
-        tag(c, art, sx, (sy - 1.9 * v.tile) as i32, "Hideout");
+        tag(c, art, sx, (sy - 2.2 * v.tile) as i32, "Hideout");
     }
     stall(c, art, v, town::station_at(l, town::EXCHANGE), 0, "Market");
     stall(c, art, v, town::station_at(l, town::SHOP), 1, "Shop");

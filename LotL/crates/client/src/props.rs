@@ -103,11 +103,19 @@ pub const BAG_BLUE: usize = 4;
 pub const BAG_WHITE: usize = 5;
 pub const BAG_GOLD: usize = 6;
 
+/// Which portal art: Austin's green and purple sheets, or the white one in a dungeon's colour.
+#[derive(Clone, Copy)]
+pub enum Portal {
+    Realm,
+    Hideout,
+    Tint(u32),
+}
+
 pub struct Props {
     pub bags: Option<Prop>,
     pub chest: Option<Prop>,
-    pub ring: Option<Prop>,
-    pub swirl: Option<Prop>,
+    /// Portals: green (the realm), purple (the hideout), white (tinted per dungeon).
+    pub portals: [Option<Prop>; 3],
     pub warp: Option<Prop>,
     pub sparkle: Option<Prop>,
     pub coins: Option<Prop>,
@@ -135,8 +143,7 @@ impl Props {
         Props {
             bags: read("bags", 0.85),
             chest: read("chest", 1.0),
-            ring: read("portal-ring", 2.0),
-            swirl: read("portal-swirl", 2.0),
+            portals: [read("portal-green", 3.2), read("portal-purple", 3.2), read("portal-white", 3.2)],
             warp: read("warp", 2.9),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
@@ -147,24 +154,28 @@ impl Props {
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
-        for p in [&mut self.bags, &mut self.chest, &mut self.ring, &mut self.swirl, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.stall_market, &mut self.stall_shop].into_iter().flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.stall_market, &mut self.stall_shop].into_iter().flatten() {
             p.rescale(tile_px);
         }
-        for p in self.bursts.iter_mut().flatten() {
+        for p in self.bursts.iter_mut().chain(self.portals.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
     }
 
-    /// A portal: the stone ring, the vortex in its colour turning inside. False if there is
-    /// no art (the caller paints one).
-    pub fn portal(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, color: u32, now: f64) -> bool {
-        let (Some(ring), Some(swirl)) = (&self.ring, &self.swirl) else { return false };
+    /// A standing portal at (x, y), its foot, turning in its loop. False if there is no art
+    /// (the caller paints one).
+    pub fn portal(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, kind: Portal, now: f64) -> bool {
+        let (i, look, glow) = match kind {
+            Portal::Realm => (0, Look::PLAIN, 0x4FE05A),
+            Portal::Hideout => (1, Look::PLAIN, 0xB57CFF),
+            Portal::Tint(color) => (2, tint(color, 256), color),
+        };
+        let Some(p) = &self.portals[i] else { return false };
         let (x, y) = (x.round() as i32, y.round() as i32);
         // A soft glow on the ground under it.
         let pulse = 0.85 + 0.15 * (now * 2.4).sin() as f32;
-        c.disc(x as f32, y as f32 + tile * 0.05, tile * 1.05 * pulse, color, 46);
-        swirl.draw(c, swirl.frame_at(now), x, y, tile, 1.0, &tint(color, 256));
-        ring.draw(c, 0, x, y, tile, 1.0, &Look::PLAIN);
+        c.disc(x as f32, y as f32, tile * 0.8 * pulse, glow, 40);
+        p.draw(c, p.frame_at(now), x, y, tile, 1.0, &look);
         true
     }
 

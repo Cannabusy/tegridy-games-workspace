@@ -52,25 +52,36 @@
   ],
   "fps": 0
  },
- "portal-ring": {
-  "file": "props/portal-ring.png",
-  "frames": 1,
-  "w": 40,
-  "h": 40,
-  "anchor": [
-   20,
-   21
-  ],
-  "fps": 0
- },
- "portal-swirl": {
-  "file": "props/portal-swirl.png",
+ "portal-green": {
+  "file": "props/portal-green.png",
   "frames": 8,
-  "w": 40,
-  "h": 40,
+  "w": 64,
+  "h": 64,
   "anchor": [
-   20,
-   21
+   32,
+   54
+  ],
+  "fps": 10
+ },
+ "portal-purple": {
+  "file": "props/portal-purple.png",
+  "frames": 8,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
+  ],
+  "fps": 10
+ },
+ "portal-white": {
+  "file": "props/portal-white.png",
+  "frames": 8,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
   ],
   "fps": 10
  },

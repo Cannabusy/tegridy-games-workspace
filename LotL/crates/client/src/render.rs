@@ -1,6 +1,7 @@
 //! Drawing the world: the ground under a turning camera, then characters, creatures, loot,
 //! portals, bullets and effects.
 
+use crate::props::Portal;
 use crate::assets::*;
 use crate::game::{Ent, Game};
 use lw_draw::atlas::At;
@@ -89,9 +90,9 @@ pub fn bag_kind(items: &[lw_shared::item::Gear]) -> usize {
 
 /// A portal: a stone ring with a vortex in its colour (pixel art), or, with no art, turning
 /// rings in its colour and a bright heart.
-fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, color: u32, now: f64) {
+fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, kind: Portal, color: u32, now: f64) {
     let (sx, sy) = v.at(x, y);
-    if art.props.portal(c, sx, sy, v.tile, color, now) {
+    if art.props.portal(c, sx, sy, v.tile, kind, now) {
         return;
     }
     let r = 0.9 * v.tile;
@@ -117,26 +118,26 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if let Some(slot) = g.inside() {
         let e = g.map.pockets[slot].entrance;
         let (x, y) = (e.x as f32 / ONE as f32, e.y as f32 / ONE as f32);
-        portal(c, art, v, x, y, 0xE8F4FC, now);
+        portal(c, art, v, x, y, Portal::Realm, 0x4FE05A, now);
         let (sx, sy) = v.at(x, y);
-        art.tag(c, sx as i32, (sy - 1.5 * v.tile) as i32, "Way out", 0xFFFFFF);
+        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, "Way out", 0xFFFFFF);
     }
     let gate = g.map.portal();
     let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
     if v.sees(gate.0, gate.1) {
-        portal(c, art, v, gate.0, gate.1, 0x5FD4FF, now);
+        portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x4FE05A, now);
         let (sx, sy) = v.at(gate.0, gate.1);
         let label = format!("Realm of {}", g.realm_name);
-        art.tag(c, sx as i32, (sy - 1.9 * v.tile) as i32, &label, 0xFFFFFF);
+        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, 0xFFFFFF);
     }
     crate::trade::draw_world(c, art, g, v, now);
     crate::anvil::draw_world(c, art, g, v, now);
     for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
         let d = g.content.dungeon(p.dungeon);
-        portal(c, art, v, p.x, p.y, d.color, now);
+        portal(c, art, v, p.x, p.y, Portal::Tint(d.color), d.color, now);
         let (sx, sy) = v.at(p.x, p.y);
         let label = format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::PLAYER_CAP);
-        art.tag(c, sx as i32, (sy - 1.5 * v.tile) as i32, &label, if p.secs <= 10 { 0xFF5A2A } else { 0xFFFFFF });
+        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, if p.secs <= 10 { 0xFF5A2A } else { 0xFFFFFF });
     }
     for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL != 0) {
         let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
