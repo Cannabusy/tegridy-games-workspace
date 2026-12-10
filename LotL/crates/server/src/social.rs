@@ -76,6 +76,16 @@ impl Social {
         users.lines().filter_map(|l| l.split('\t').find_map(|f| f.strip_prefix("user="))).find(|u| u.eq_ignore_ascii_case(name)).map(String::from)
     }
 
+    /// Is `name` on `account`'s friends list?
+    pub fn is_friend(&mut self, account: &str, name: &str) -> bool {
+        self.list(account).iter().any(|n| n.eq_ignore_ascii_case(name))
+    }
+
+    /// The world another server says this player is on, if any.
+    pub fn world_of(&self, name: &str) -> Option<String> {
+        self.away.get(&name.to_ascii_lowercase()).map(|(_, w)| w.clone())
+    }
+
     /// A character came online: send its friends list.
     pub fn joined(&mut self, ch: u32) {
         self.sent.remove(&ch);

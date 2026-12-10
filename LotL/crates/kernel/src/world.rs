@@ -72,6 +72,9 @@ pub enum Command {
     Place { item: usize, side: Side, qty: u32, price: i64 },
     /// Leave the realm for the lobby, at once, from anywhere.
     Recall,
+    /// To where another character stands, if they are out in an open realm and you are not
+    /// in a dungeon (nor in a fight in the Wilderness). The server only sends it for friends.
+    TeleportTo { target: u32 },
     /// Step through a portal: the lobby's into the realm, or a dungeon's where one stands.
     EnterRealm,
     /// Use up an item in the pack: a key opens a portal to its dungeon where you stand; a
@@ -2229,6 +2232,31 @@ impl World {
     }
 
     /// Can realm `k`'s portal be taken: up, and neither collapsing nor shut.
+    /// Where `id` would land teleporting to `target`, or why not: see `Command::TeleportTo`.
+    pub fn teleport_check(&self, id: u32, target: u32) -> Result<V2, &'static str> {
+        let (Some(me), Some(them)) = (self.chars.get(id as usize), self.chars.get(target as usize)) else { return Err("They are not online.") };
+        if !them.online || id == target {
+            return Err("They are not online.");
+        }
+        let Some(k) = self.terrain.realm_of(them.pos).filter(|_| self.terrain.pocket_at(them.pos).is_none()) else {
+            return Err("They are not out in a realm right now.");
+        };
+        if !self.realm_open(k) {
+            return Err("Their realm is closing.");
+        }
+        if self.terrain.pocket_at(me.pos).is_some() && !self.terrain.in_hideout(me.pos) {
+            return Err("Leave the dungeon first.");
+        }
+        if self.terrain.in_wilderness(me.pos) && self.tick < me.combat_until {
+            return Err("You are in a fight in the Wilderness.");
+        }
+        Ok(them.pos)
+    }
+
+    fn teleport_spot(&self, id: u32, target: u32) -> Option<V2> {
+        self.teleport_check(id, target).ok()
+    }
+
     pub fn realm_open(&self, k: usize) -> bool {
         k < REALMS && self.realm_up[k] && self.closing_at[k] == 0 && self.closed_until[k] == 0
     }
@@ -2586,6 +2614,12 @@ impl World {
         }
         // The lobby and the realm are joined by the portal one way and by recalling the other.
         match cmd {
+            Command::TeleportTo { target } => {
+                if let Some(to) = self.teleport_spot(id, target) {
+                    self.chars[id as usize].pos = to;
+                }
+                return;
+            }
             Command::Recall if self.terrain.in_hideout(self.chars[id as usize].pos) => {
                 self.chars[id as usize].pos = self.spawn_point(id);
                 return;

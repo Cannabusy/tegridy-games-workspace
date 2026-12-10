@@ -755,7 +755,11 @@ for 10 s" and "monsters don't stack".
 - **Friends** (Social tab; `server/src/social.rs`, protocol 15): add with the Add button (it
   opens the chat line with `/add `) or by typing `/add name` / `/del name`. Each friend shows
   Here, the world they are on, or Offline. Click a friend to whisper; right-click for
-  Message, Join <world> (goes to that world's character screen) and Remove.
+  Message, Teleport to (same world: `/tp name`), Hop to (other world: signs in there,
+  enters as a character of the same class or the highest level one, then `/tp`s to the
+  friend) and Remove. Teleport (`Command::TeleportTo`, checks in `World::teleport_check`):
+  friends only, to someone out in an open realm, not from inside a dungeon nor mid-fight in
+  the Wilderness, once every 10 s (server-side cooldown).
 - **Whispers:** `/w name text` (also `/msg`, `/t`), pink in the chat box. Worlds on one
   machine share the accounts folder (where `users.tsv` is) and use files there:
   `friends/<account>.txt`, `presence/<world>.tsv` (who is on, rewritten every 3 s) and

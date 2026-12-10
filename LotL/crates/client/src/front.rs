@@ -97,6 +97,9 @@ pub struct Front {
     /// Where the remembered key is kept.
     pub remember_file: Option<std::path::PathBuf>,
     pub space: Option<crate::space::Space>,
+    /// Hopping worlds to join a friend: their name, the class to play if there is one, and
+    /// whether a character has been picked for it yet.
+    hop: Option<(String, u8, bool)>,
 }
 
 impl Front {
@@ -132,6 +135,7 @@ impl Front {
             saved_key: None,
             remember_file: None,
             space: None,
+            hop: None,
         }
     }
 
@@ -229,7 +233,47 @@ impl Front {
         true
     }
 
+    /// From the game to a friend's world: sign in there, enter as a character of the same
+    /// class (or the highest level one), and the game then teleports to the friend.
+    pub fn hop_to(&mut self, world: &str, friend: &str, class: u8, now: f64) -> bool {
+        if !self.switch_world(world, now) {
+            self.error = format!("{world} is not in the world list.");
+            return false;
+        }
+        self.hop = Some((friend.to_string(), class, false));
+        self.notice = format!("Hopping to {world} to join {friend}...");
+        true
+    }
+
+    /// The friend to teleport to, once in the world after a hop.
+    pub fn take_hop(&mut self) -> Option<String> {
+        self.hop.take().map(|h| h.0)
+    }
+
+    /// On the character screen after a hop: pick the character and go in.
+    fn hop_in(&mut self, now: f64) {
+        let Some((friend, class, false)) = self.hop.clone() else { return };
+        if self.screen != Screen::Characters || self.waiting.is_some() || self.linked_world != Some(self.world) {
+            return;
+        }
+        let pick = self.chars.iter().position(|c| c.class == class).or_else(|| (0..self.chars.len()).max_by_key(|&i| self.chars[i].level));
+        match pick {
+            Some(i) => {
+                self.hop = Some((friend, class, true));
+                self.picked = i;
+                let ce = self.chars[i].clone();
+                self.play(PLAY_EXISTING, ce.class, &ce.name, now);
+            }
+            None => {
+                // No character here yet: make one, and the teleport still follows.
+                self.hop = Some((friend.clone(), class, true));
+                self.notice = format!("Make a character on {} to join {friend}.", self.worlds_name());
+            }
+        }
+    }
+
     pub fn logout(&mut self) {
+        self.hop = None;
         self.link = None;
         self.linked_world = None;
         self.key = None;
@@ -401,6 +445,7 @@ impl Front {
             return entered;
         }
         self.automate(now);
+        self.hop_in(now);
         match self.screen {
             Screen::Login => self.login_screen(c, art, ev, now),
             Screen::Worlds => self.world_screen(c, art, ev, now),
@@ -703,6 +748,7 @@ impl Front {
         header(c, art, w, "CHOOSE A CHARACTER", &format!("{world}  -  {} of {} slots used", self.chars.len(), self.slots));
         if button(c, &art.body, ev, 22, 22, 128, 38, "Worlds", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none()) {
             self.screen = Screen::Worlds;
+            self.hop = None;
             self.error.clear();
             self.notice.clear();
             return;

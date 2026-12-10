@@ -124,6 +124,9 @@ const QUEUE_MAX: usize = 6;
 /// online never feel the newcomers.
 const LOGIN_LOAD_PCT: f64 = 90.0;
 
+/// How often a player may teleport to a friend.
+const TP_COOLDOWN: Duration = Duration::from_secs(10);
+
 fn percentile(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
         0.0
@@ -154,6 +157,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut extras: HashMap<u32, String> = HashMap::new();
     let mut social = crate::social::Social::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     let mut social_due = false;
+    // When each character may next teleport to a friend.
+    let mut tp_ready: HashMap<u32, Instant> = HashMap::new();
     let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), ..Owners::default() };
     owners.load_daily(cfg.data.join("daily.tsv"));
     // Set when characters are made or deleted, so the change is on disk at once.
@@ -259,7 +264,29 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             Some(Command::Whisper(name, said)) => social.whisper(who, name, said, &online),
                             Some(Command::Add(name)) => social.change(who, name, true, &online),
                             Some(Command::Remove(name)) => social.change(who, name, false, &online),
-                            Some(Command::Unknown) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /add name, /del name."))],
+                            Some(Command::Teleport(name)) => {
+                                // To a friend out in a realm of this world, once every TP_COOLDOWN.
+                                let say = |t: String| vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &t))];
+                                let here = online.iter().find(|o| o.account.eq_ignore_ascii_case(name) || o.name.eq_ignore_ascii_case(name));
+                                let wait = tp_ready.get(&ch).map_or(0, |t: &Instant| t.saturating_duration_since(Instant::now()).as_secs());
+                                match here {
+                                    _ if !social.is_friend(&who.account, name) => say(format!("You can only teleport to friends. Add {name} first.")),
+                                    _ if wait > 0 => say(format!("You can teleport again in {} s.", wait + 1)),
+                                    Some(to) => match h.world.teleport_check(ch, to.ch) {
+                                        Ok(_) => {
+                                            h.world.command(ch, lw_kernel::world::Command::TeleportTo { target: to.ch });
+                                            tp_ready.insert(ch, Instant::now() + TP_COOLDOWN);
+                                            say(format!("Teleporting to {}.", to.name))
+                                        }
+                                        Err(why) => say(format!("Can't teleport to {}: {why}", to.name)),
+                                    },
+                                    None => match social.world_of(name) {
+                                        Some(world) => say(format!("{name} is on {world}. Use Hop to in your friends list.")),
+                                        None => say(format!("{name} is not online.")),
+                                    },
+                                }
+                            }
+                            Some(Command::Unknown) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /add name, /del name, /tp friend."))],
                         };
                         let mut log = shared.chat.lock().unwrap();
                         for (to, msg) in out {
