@@ -261,10 +261,13 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
 - **Soldier (layers):** exact. The legs are the Shadow/Legs/Feet layers plus clothing below the
   trousers' top; the torso is everything else from the shoot clip; halves line up on the shirt
   hem (the same method as the sprite-viewer's `split.rs`).
-- **Knight, Archer (silhouette):** their exports have no layers, so the waist is guessed at 52%
-  of the figure's height (`--waist` to change it). Below the waist only the columns the feet
-  and shins use are kept (so the run's swinging hands drop out); each attack frame is pinned
-  at its own waist so a lunge bends the torso, not the legs. It looks right in most frames;
+- **Knight, Archer and the Herosmith classes (silhouette):** their exports have no layers, so
+  the waist is guessed at 52% of the figure's height (`--waist` to change it). The legs are
+  the solid pixels below the waist that join up with the feet (grown from the bottom rows),
+  plus the faint shadow, so both legs stay whole when backpedalling and no lifted foot floats
+  free (2026-12-10; the old column cut dropped a leg in some facings). The torso is the attack
+  frame minus the attack's own legs; each attack frame is pinned at its own waist so a lunge
+  bends the torso, not the legs. It looks right in most frames;
   the Knight's big lunging sword swing can look odd for a frame or two. Re-exporting Knight and
   Archer from Herosmith with Layers on and running the layers mode would make them exact.
 
@@ -645,6 +648,32 @@ for 10 s" and "monsters don't stack".
   Archer, Gunslinger and Arbalest. Weapons and abilities are one family per class for now.
   A new class shares gear by pointing at an existing family (no new ids); `fits`, drops and
   the tooltip ("For: ..." / "Also worn by: ...") follow automatically.
+
+### 2026-12-10: friends, whispers, chat bubbles, portals, small tabs
+
+- **Friends** (Social tab; `server/src/social.rs`, protocol 15): add with the Add button (it
+  opens the chat line with `/add `) or by typing `/add name` / `/del name`. Each friend shows
+  Here, the world they are on, or Offline. Click a friend to whisper; right-click for
+  Message, Join <world> (goes to that world's character screen) and Remove.
+- **Whispers:** `/w name text` (also `/msg`, `/t`), pink in the chat box. Worlds on one
+  machine share the accounts folder (where `users.tsv` is) and use files there:
+  `friends/<account>.txt`, `presence/<world>.tsv` (who is on, rewritten every 3 s) and
+  `mail/<world>/*.msg` (cross-world whispers, read twice a second). Worlds on other machines
+  can't see each other's players.
+- **Wire:** `S_CHAT` = kind (world / whisper from / whisper to / notice), class, speaker id,
+  name, text. `S_FRIENDS` = the list, sent when it changes. Lines meant for one player sit in
+  the same `ChatLog` with a recipient; a connection gets only its own (and none from before
+  it joined). The world's news uses kind notice.
+- **Chat bubbles:** what a player says floats over them for 6 s, small and see-through
+  (`render::bubbles`). Settings `chat_bubbles=` turns them off.
+- **Portals:** Austin's sheets (`Portals/*_Portal_Sprite_Sheet.png` under make_props'
+  `--src`): green for the realm gate and the way out of a dungeon, purple for the hideout, a
+  white copy tinted per dungeon (`props::Portal`). Only the idle row is used; rows 2 and 3
+  (opening, closing) are unused so far. Headless `--station gate` looks at the realm gate.
+- **Tabs:** 38 x 32 buttons with 26 px icons drawn at 1x (backpack, the armour pack's iron
+  helm, bars, two people); the open tab's name sits beside them.
+- Right-click over the side panel no longer fires the ability. Headless `--say "a||b"` sends
+  several lines a second apart.
 
 ### 2026-12-10: side-panel tabs, chat, spell effects
 
