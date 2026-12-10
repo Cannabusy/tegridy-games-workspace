@@ -170,6 +170,47 @@ pub struct Hud {
     pub busy: bool,
     /// When R was last pressed while the combat timer still ran.
     pub denied_at: f64,
+    /// The side panel's open tab.
+    pub tab: Tab,
+    /// Standing on a loot bag last frame (stepping onto one opens the inventory).
+    on_bag: bool,
+    /// A short tip to show by the mouse this frame.
+    tip: Option<&'static str>,
+}
+
+/// The side panel's pages, picked with the icon buttons under the health bars.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Tab {
+    #[default]
+    Inventory,
+    Equipment,
+    Stats,
+    Social,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 4] = [Tab::Inventory, Tab::Equipment, Tab::Stats, Tab::Social];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Tab::Inventory => "Inventory",
+            Tab::Equipment => "Equipment",
+            Tab::Stats => "Stats",
+            Tab::Social => "Friends and clan",
+        }
+    }
+}
+
+/// `s` cut to fit `w` pixels, with an ellipsis if it had to be cut.
+pub fn clip_text(font: &Font, s: &str, w: i32) -> String {
+    if font.width(s) <= w {
+        return s.to_string();
+    }
+    let mut out = s.to_string();
+    while !out.is_empty() && font.width(&out) + font.width("...") > w {
+        out.pop();
+    }
+    out + "..."
 }
 
 pub enum Act {
@@ -201,6 +242,7 @@ fn rarity_edge(g: Gear) -> Option<u32> {
 /// over the world only what the moment needs: a portal prompt, a boss's health, death.
 pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut Hud, view: &View, now: f64, autofire: bool) -> Vec<Act> {
     let mut acts = Vec::new();
+    st.tip = None;
     let (small, body) = (&art.small, &art.body);
     let me = &g.me;
     let def = class(g.class);
@@ -307,7 +349,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
 
     // Who you are, and the three bars.
-    let mut y = my + mh + 12;
+    let mut y = my + mh + 10;
     c.text(body, x, y, &g.name, FROST);
     let who = format!("{}  Lv {}", def.name, me.level);
     c.text(small, x + w - small.width(&who), y + 4, &who, CLASS_COLOR[g.class as usize & 7]);
@@ -315,34 +357,137 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     bar(c, small, x, y, w, 6, me.xp_pct as u32, 100, RESIN, "");
     bar(c, small, x, y + 10, w, 18, me.hp as u32, me.max_hp as u32, 0xC8382E, &format!("{} / {}", me.hp, me.max_hp));
     bar(c, small, x, y + 32, w, 18, me.mp as u32, me.max_mp as u32, 0x2E6FC8, &format!("{} / {}", me.mp, me.max_mp));
-    y += 60;
-    for (k, name) in STAT_NAMES[2..].iter().enumerate() {
-        let (sx, sy) = (x + (k as i32 % 3) * 78, y + (k as i32 / 3) * 20);
-        c.text(small, sx, sy, name, MUTE);
-        c.text(small, sx + 34, sy, &me.stats[k].to_string(), FROST);
-    }
-    y += 50;
+    y += 58;
 
-    // What you wear, what you carry, and the loot bag underfoot. Drag between slots, drag
-    // out onto the world to drop, double-click to wear, take or use.
-    // Slots are 46 px on a 50 px pitch: four worn, twelve carried (three rows), and the bag.
-    // The two potion quick slots sit at the foot of the sidebar, beside the ability.
+    // The tabs: inventory, equipment, stats, social, like a backpack page or a side panel.
+    // Stepping onto loot opens the inventory; carrying an item over a tab opens it.
+    let bag = g.bag_here().is_some();
+    if bag && !st.on_bag {
+        st.tab = Tab::Inventory;
+    }
+    st.on_bag = bag;
+    let (tw, th) = (w / 4, 40);
+    for (k, tab) in Tab::ALL.iter().enumerate() {
+        let tx = x + k as i32 * tw;
+        let on = st.tab == *tab;
+        let over = inside(ev, tx, y, tw - 2, th);
+        skin::get().frame(c, if on || over { Frame::ButtonHot } else { Frame::Button }, tx, y, tw - 2, th);
+        if on {
+            c.fill(tx + 6, y + th - 5, tw - 14, 2, RESIN);
+        }
+        if let Some(icon) = art.tab_icons.get(k) {
+            c.blit(icon, tx + (tw - 2) / 2, y + th / 2, &Look { alpha: if on || over { 256 } else { 170 }, ..Look::PLAIN });
+        }
+        // A pip on the inventory tab when loot lies underfoot and another tab is open.
+        if *tab == Tab::Inventory && bag && !on {
+            c.fill(tx + tw - 12, y + 4, 6, 6, RESIN);
+        }
+        if over && (ev.click || st.drag.is_some()) {
+            st.tab = *tab;
+        }
+        if over && st.drag.is_none() {
+            st.tip = Some(tab.name());
+        }
+    }
+    y += th + 8;
+    let top = y;
+
+    // Slots are 46 px on a 50 px pitch. The two potion quick slots sit at the foot of the
+    // panel, beside the ability, and show whatever tab is open.
     const S: i32 = 46;
     const PITCH: i32 = 50;
-    let bag = g.bag_here().is_some();
     let quick_y = h - 50;
+    let tab = st.tab;
     let slot_at = |at: u8| -> (i32, i32) {
         let (col, row, base) = match at {
-            0..AT_PACK => (at as i32, 0, y),
-            AT_PACK..AT_BAG => ((at - AT_PACK) as i32 % 4, (at - AT_PACK) as i32 / 4, y + 56),
-            AT_BAG..AT_QUICK => ((at - AT_BAG) as i32 % 4, (at - AT_BAG) as i32 / 4, y + 56 + 3 * PITCH + 18),
+            0..AT_PACK => (at as i32, 0, top + 18),
+            AT_PACK..AT_BAG => ((at - AT_PACK) as i32 % 4, (at - AT_PACK) as i32 / 4, top),
+            AT_BAG..AT_QUICK => ((at - AT_BAG) as i32 % 4, (at - AT_BAG) as i32 / 4, top + 3 * PITCH + 18),
             _ => return (x + (at - AT_QUICK) as i32 * PITCH, quick_y),
         };
         (x + col * PITCH, base + row * PITCH)
     };
-    let slots: Vec<u8> = (0..4).chain(AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(AT_QUICK..AT_QUICK + 2).collect();
-    if bag {
-        c.text(small, x, y + 56 + 3 * PITCH + 2, "LOOT", RESIN);
+    let slots: Vec<u8> = match tab {
+        Tab::Inventory => (AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(AT_QUICK..AT_QUICK + 2).collect(),
+        Tab::Equipment => (0..4).chain(AT_QUICK..AT_QUICK + 2).collect(),
+        _ => (AT_QUICK..AT_QUICK + 2).collect(),
+    };
+    match tab {
+        Tab::Inventory => {
+            if bag {
+                c.text(small, x, top + 3 * PITCH + 2, "LOOT", RESIN);
+            }
+        }
+        Tab::Equipment => {
+            c.text(small, x, top, "WORN", MUTE);
+            // What each worn thing is, under the slots.
+            let mut ly = top + 18 + PITCH + 8;
+            for k in 0..4 {
+                let (name, col) = match item::item(g.equip[k]) {
+                    Some(it) => (it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST }),
+                    None => (format!("No {}", item::SLOT_NAMES[k].to_lowercase()), MUTE),
+                };
+                c.text(small, x, ly, item::SLOT_NAMES[k], MUTE);
+                c.text(small, x + 62, ly, &clip_text(small, &name, w - 62), col);
+                ly += 20;
+            }
+            ly += 6;
+            let wpn = &def.weapon;
+            let spec = item::fire_spec(g.class, g.equip[0]);
+            for line in [
+                format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, wpn.range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
+                format!("Ability: {} ({} MP)", def.ability.name, item::ability_cost(g.class, g.equip[1]).0),
+            ] {
+                c.text(small, x, ly, &clip_text(small, &line, w), SOFT);
+                ly += 18;
+            }
+        }
+        Tab::Stats => {
+            let worn: [i32; 8] = std::array::from_fn(|k| g.equip.iter().filter_map(|&e| item::item(e)).map(|it| it.bonus()[k] as i32).sum());
+            let full = ["Health", "Magic", "Attack", "Defense", "Speed", "Dexterity", "Vitality", "Wisdom"];
+            let what = ["", "", "Damage you deal", "Damage taken off each hit", "How fast you move", "How fast you attack", "Health you regain", "Magic you regain"];
+            let mut ly = top;
+            c.text(small, x, ly, &format!("Level {}   {}% to the next", me.level, me.xp_pct), RESIN);
+            ly += 22;
+            for k in 2..8 {
+                let v = me.stats[k - 2] as i32;
+                c.text(small, x, ly, full[k], FROST);
+                let num = if worn[k] != 0 { format!("{v}  ({:+})", worn[k]) } else { v.to_string() };
+                c.text(small, x + w - small.width(&num), ly, &num, if worn[k] > 0 { HAZE } else { FROST });
+                c.text(small, x, ly + 16, what[k], MUTE);
+                ly += 38;
+            }
+            let hp = format!("Health {} / {}   Magic {} / {}", me.hp, me.max_hp, me.mp, me.max_mp);
+            c.text(small, x, ly, &clip_text(small, &hp, w), SOFT);
+        }
+        Tab::Social => {
+            let mut ly = top;
+            c.text(body, x, ly, "Friends", FROST);
+            ly += 24;
+            for l in ["No friends yet.", "Friends and clans are on the way:", "you'll add players from here."] {
+                c.text(small, x, ly, l, MUTE);
+                ly += 18;
+            }
+            ly += 10;
+            c.text(body, x, ly, "Talking lately", FROST);
+            ly += 24;
+            let mut seen: Vec<&str> = Vec::new();
+            for line in g.chat.iter().rev().filter(|l| !l.system) {
+                if !seen.contains(&line.name.as_str()) {
+                    seen.push(&line.name);
+                }
+                if seen.len() >= 8 {
+                    break;
+                }
+            }
+            if seen.is_empty() {
+                c.text(small, x, ly, "Nobody yet. Press Enter to talk.", MUTE);
+            }
+            for name in seen {
+                c.text(small, x, ly, name, SOFT);
+                ly += 18;
+            }
+        }
     }
     let hover = slots.iter().copied().find(|&at| {
         let (sx, sy) = slot_at(at);
@@ -540,6 +685,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(small, tx + 12, ty + 30 + i as i32 * 18, l, *col);
         }
     }
+    if let Some(tip) = st.tip {
+        let tw = small.width(tip) + 16;
+        let (tx, ty) = ((ev.mouse.0 - tw / 2).min(c.w as i32 - tw - 4), ev.mouse.1 + 22);
+        skin::boxed(c, tx, ty, tw, 24);
+        c.text(small, tx + 8, ty + 3, tip, FROST);
+    }
     if let Some(sprite) = st.drag.and_then(|at| art.icon(held(g, at))) {
         c.blit(sprite, ev.mouse.0, ev.mouse.1, &Look::PLAIN);
     }
@@ -570,11 +721,13 @@ pub struct Settings {
     pub zoom: u32,
     /// Which mouse cursor: 0 the system's, 1 and up the game's own (see `cursor.rs`).
     pub cursor: u32,
+    /// Mask rude words in chat.
+    pub chat_filter: bool,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1 }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true }
     }
 }
 
@@ -594,6 +747,7 @@ impl Settings {
                 "turn_speed" => s.turn_speed = num.unwrap_or(s.turn_speed).clamp(25, 300),
                 "zoom" => s.zoom = num.unwrap_or(s.zoom).clamp(16, 36),
                 "cursor" => s.cursor = num.unwrap_or(s.cursor).min(32),
+                "chat_filter" => s.chat_filter = v == "1" || v == "true",
                 _ => {}
             }
         }
@@ -602,8 +756,8 @@ impl Settings {
 
     pub fn save(&self, path: &std::path::Path) {
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8
         );
         let _ = std::fs::write(path, text);
     }
@@ -676,7 +830,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             }
         }
         Page::Settings => {
-            let (w, ph) = (440, 550);
+            let (w, ph) = (440, 600);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("SETTINGS") / 2, y + 12, "SETTINGS", ACCENT);
@@ -719,6 +873,11 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             let d = stepper(c, "Cursor", art.cursors.name(s.cursor).into(), row);
             s.cursor = ((s.cursor + n) as i32 + d) as u32 % n;
             art.cursors.draw(c, s.cursor, x + 24 + body.width("Cursor") + 34, row + 18);
+            row += 50;
+            let d = stepper(c, "Chat profanity filter", if s.chat_filter { "On" } else { "Off" }.into(), row);
+            if d != 0 {
+                s.chat_filter = d > 0;
+            }
             c.text(small, x + 24, y + ph - 80, "Saved as you change them, in settings.cfg next to the game.", MUTE);
             if button(c, body, ev, cx - 90, y + ph - 56, 180, 40, "Back", true) {
                 *page = Page::Main;

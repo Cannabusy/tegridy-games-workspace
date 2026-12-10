@@ -228,6 +228,8 @@ pub struct Game {
     pub floats: Vec<Float>,
     /// Warp beams and sparkles (see `vfx.rs`).
     pub vfx: Vec<crate::vfx::Vfx>,
+    /// Chat heard on this world, oldest first (see `chat.rs`).
+    pub chat: Vec<crate::chat::Line>,
     pub equip: [Gear; EQUIP_SLOTS],
     pub pack: [Gear; PACK_SLOTS],
     /// Potions in the two quick slots: health, mana.
@@ -309,6 +311,7 @@ impl Game {
             corpses: Vec::new(),
             floats: Vec::new(),
             vfx: Vec::new(),
+            chat: vec![crate::chat::Line { name: String::new(), class: 0, text: "Press Enter to chat.".into(), at: 0.0, system: true }],
             equip: [0; EQUIP_SLOTS],
             pack: [0; PACK_SLOTS],
             quick: [0; 2],
@@ -469,6 +472,14 @@ impl Game {
                     .map(|r| Portal { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, dungeon: r[4], secs: r[5], slot: r[6], players: r[7], seed: u32::from_le_bytes([r[8], r[9], r[10], r[11]]) })
                     .collect();
                 self.routes.extend(self.portals.iter().map(|p| (p.slot, (p.seed, p.dungeon))));
+            }
+            Some(&lw_protocol::chat::S_CHAT) => {
+                if let Some((class, name, text)) = lw_protocol::chat::decode_line(b) {
+                    self.chat.push(crate::chat::Line { name, class, text, at: arrival, system: false });
+                    if self.chat.len() > crate::chat::KEEP {
+                        self.chat.remove(0);
+                    }
+                }
             }
             Some(&S_PETBOOK) | Some(&S_PETS) => {
                 let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));

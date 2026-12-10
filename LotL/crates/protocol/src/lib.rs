@@ -8,12 +8,13 @@
 //! multiplied by everyone in view, every snapshot, for every player.
 
 pub mod auth;
+pub mod chat;
 pub mod trade;
 pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 11;
+pub const PROTOCOL: u8 = 12;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.

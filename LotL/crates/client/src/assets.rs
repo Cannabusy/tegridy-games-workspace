@@ -29,6 +29,8 @@ pub struct Art {
     pub cursors: crate::cursor::Cursors,
     /// Item icon art (`sprites/items`): key -> 32 px icon. See `icon_key`.
     icon_art: std::collections::BTreeMap<String, Sprite>,
+    /// The side panel's tab icons, in the order of `ui::Tab`, at 2x.
+    pub tab_icons: Vec<Sprite>,
     /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
     pub texels: Vec<Vec<u32>>,
     pub warp: Vec<u32>,
@@ -200,6 +202,21 @@ pub fn icon_key(it: &Item) -> String {
 }
 
 /// Read the icon sheet: 32 px cells, anchored in their middle.
+/// A strip of square `cell` px pictures, each scaled by `k` and anchored at its middle.
+fn read_strip(path: &Path, cell: usize, k: f32) -> Vec<Sprite> {
+    let Some(img) = std::fs::read(path).ok().and_then(|b| lw_draw::png::decode(&b).ok()) else { return Vec::new() };
+    (0..img.w / cell)
+        .map(|i| {
+            let mut px = Vec::with_capacity(cell * cell * 4);
+            for y in 0..cell.min(img.h) {
+                px.extend_from_slice(&img.rgba[(y * img.w + i * cell) * 4..(y * img.w + i * cell + cell) * 4]);
+            }
+            let (big, w, h) = lw_draw::gfx::scale_nearest(&px, cell, cell.min(img.h), k);
+            Sprite::from_rgba(&big, w, h, w as i32 / 2, h as i32 / 2)
+        })
+        .collect()
+}
+
 fn read_icons(dir: &Path) -> std::collections::BTreeMap<String, Sprite> {
     let mut out = std::collections::BTreeMap::new();
     let (Some(index), Some(img)) = (
@@ -240,6 +257,7 @@ impl Art {
             props: crate::props::Props::load(&dir.join("sprites")),
             cursors: crate::cursor::Cursors::load(&dir.join("sprites")),
             icon_art: read_icons(&dir.join("sprites").join("items")),
+            tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 18, 2.0),
             texels: Vec::new(),
             warp: Vec::new(),
             wall_side: Vec::new(),

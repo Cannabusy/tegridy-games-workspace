@@ -68,6 +68,9 @@ struct Conn {
     pet_rev: u32,
     /// The trade state revision this client was last sent.
     trade_rev: u32,
+    /// The last chat line sent to this connection, and when it last spoke.
+    chat_seen: u64,
+    chat_at: Option<std::time::Instant>,
 }
 
 pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
@@ -122,6 +125,8 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 inv_rev: 0,
                 pet_rev: 0,
                 trade_rev: 0,
+                chat_seen: 0,
+                chat_at: None,
             });
         }
 
@@ -137,6 +142,11 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     c.authing = false;
                     if account.is_some() {
                         c.account = account;
+                    }
+                    if ch.is_some() {
+                        // Someone joining sees the last few lines said.
+                        let log = shared.chat.lock().unwrap();
+                        c.chat_seen = log.seq.saturating_sub(8);
                     }
                     c.ch = ch;
                     c.last_snap = frame.tick;
@@ -181,6 +191,17 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     if rev != c.inv_rev {
                         c.inv_rev = rev;
                         ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+                // Chat said since this connection last heard.
+                if c.ch.is_some() {
+                    let log = shared.chat.lock().unwrap();
+                    if log.seq > c.chat_seen {
+                        let seen = c.chat_seen;
+                        for (_, line) in log.lines.iter().filter(|(n, _)| *n > seen) {
+                            ws::write_frame(&mut c.out, ws::OP_BINARY, line, None);
+                        }
+                        c.chat_seen = log.seq;
                     }
                 }
                 // So does the trade state, and only in a safe place.
@@ -426,6 +447,14 @@ impl Conn {
                                 if self.inputs <= INPUTS_PER_TICK {
                                     let _ = cmd.send(Cmd::Trade { ch, req });
                                 }
+                            }
+                        }
+                        (ws::OP_BINARY, Some(lw_protocol::chat::C_CHAT)) => {
+                            let now = std::time::Instant::now();
+                            let quiet = self.chat_at.is_none_or(|t| now.duration_since(t).as_secs_f64() >= lw_protocol::chat::CHAT_GAP_SECS);
+                            if let (Some(ch), Some(text), true) = (self.ch, lw_protocol::chat::decode_say(payload), quiet) {
+                                self.chat_at = Some(now);
+                                let _ = cmd.send(Cmd::Chat { ch, text });
                             }
                         }
                         (ws::OP_BINARY, Some(C_ACTION)) if len == ACTION_BYTES => {

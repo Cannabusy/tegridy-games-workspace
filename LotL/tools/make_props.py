@@ -730,6 +730,91 @@ def make_cursors():
     return out
 
 
+def make_tab_icons():
+    """Side-panel tab icons, 18 x 18: inventory (a satchel), equipment (sword over a shield),
+    stats (rising bars), social (two figures)."""
+    N = 18
+    out = []
+
+    def grid(rows, palette):
+        a = np.zeros((N, N, 4), np.uint8)
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch in palette and 1 <= x < N - 1 and 1 <= y < N - 1:
+                    a[y, x] = rgba(palette[ch])
+        return outline(Image.fromarray(a, "RGBA"), 0x05080C)
+
+    bag = [
+        "",
+        "      dddddd",
+        "     d......d",
+        "     d.    .d",
+        "   bbbbbbbbbbbb",
+        "  bBBBBBBBBBBBBb",
+        "  bBLLLLLLLLLLBb",
+        "  bBLLLLggLLLLBb",
+        "  bBLLLLggLLLLBb",
+        "  bBBBBBBBBBBBBb",
+        "  bBLLLLLLLLLLBb",
+        "  bBLLLLLLLLLLBb",
+        "  bBLLLLLLLLLLBb",
+        "  bBBBBBBBBBBBBb",
+        "   bbbbbbbbbbbb",
+    ]
+    out.append(("Inventory", grid(bag, {"d": 0x6A4424, ".": 0x8A5A30, "b": 0x4A2E18, "B": 0x7A4E26, "L": 0xA8703A, "g": 0xFFD24A})))
+    gear = [
+        "              ww",
+        "             wWw",
+        "  sssssss   wWw",
+        "  sSSSSSs  wWw",
+        "  sSRRRSs wWw",
+        "  sSRRRSswWw",
+        "  sSRRRSWWw",
+        "  sSSRSWWw",
+        "  sSSSWWw",
+        "   sSgSs",
+        "    gsgg",
+        "   ggsSgg",
+        "  gg  sSs",
+        "  g     s",
+    ]
+    out.append(("Equipment", grid(gear, {"s": 0x3A4A5E, "S": 0x6A84A0, "R": 0xC8463A, "w": 0x8A9AAA, "W": 0xE8F0F8, "g": 0xC89A4A})))
+    bars = [
+        "",
+        "             GG",
+        "            GHHG",
+        "             GG",
+        "        BB",
+        "       BCCB",
+        "  AA   BCCB  GG",
+        " ACCA  BCCB GHHG",
+        " ACCA  BCCB GHHG",
+        " ACCA  BCCB GHHG",
+        " ACCA  BCCB GHHG",
+        " ACCA  BCCB GHHG",
+        " ACCA  BCCB GHHG",
+        "kkkkkkkkkkkkkkkkk",
+    ]
+    out.append(("Stats", grid(bars, {"A": 0xC8382E, "B": 0x2E6FC8, "C": 0xFFFFFF, "G": 0x4AA83A, "H": 0x9DFF7A, "k": 0x8A9AAA})))
+    people = [
+        "",
+        "    hhh",
+        "   hHHHh   ppp",
+        "   hHHHh  pPPPp",
+        "   hHHHh  pPPPp",
+        "    hhh   pPPPp",
+        "  ccccccc  ppp",
+        " cCCCCCCCcqqqqqq",
+        " cCCCCCCCcQQQQQq",
+        " cCCCCCCCcQQQQQq",
+        " cCCCCCCCcQQQQQq",
+        " cCCCCCCCcQQQQQq",
+        " ccccccccc qqqqq",
+    ]
+    out.append(("Social", grid(people, {"h": 0x8A5A3A, "H": 0xF0C8A0, "c": 0x1E4A7A, "C": 0x4A8AD8, "p": 0x6A4A2A, "P": 0xE0B080, "q": 0x7A2A2A, "Q": 0xD85A4A})))
+    return out
+
+
 def coin_pile(src, n):
     """The coin pack draws at 4x on a 256 px canvas: take it back to its own pixels."""
     p = os.path.join(src.folder, SRC["coins"], f"coin{n}.png")
@@ -820,6 +905,9 @@ def main():
     save(strip([im for _, im, _ in cursors]), "ui", "cursors.png")
     with open(os.path.join(OUT, "ui", "cursors.json"), "w") as f:
         json.dump({"cell": cursors[0][1].width, "cursors": [{"name": n, "hot": list(h)} for n, _, h in cursors]}, f, indent=1)
+
+    # Side-panel tab icons: one strip in the order of `ui::Tab`.
+    save(strip([im for _, im in make_tab_icons()]), "ui", "tabs.png")
 
     # Projectiles for the Soldier.
     save(strip(make_rifle_round()), "fx", "RifleRound.png")

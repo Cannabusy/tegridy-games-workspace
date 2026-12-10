@@ -46,6 +46,7 @@ fn main() {
         fresh: Condvar::new(),
         status: Mutex::new("{}".into()),
         net: game::NetStats::default(),
+        chat: Mutex::new(game::ChatLog::default()),
     });
 
     let (cmd_tx, cmd_rx) = channel();

@@ -35,6 +35,8 @@ pub enum Cmd {
     Action { ch: u32, kind: u8, item: u8, qty: u16 },
     /// A bank, shop or Market request.
     Trade { ch: u32, req: TradeReq },
+    /// A line of chat, already cleaned and rate-limited by the network worker.
+    Chat { ch: u32, text: String },
 }
 
 pub enum Reply {
@@ -60,6 +62,29 @@ pub struct Shared {
     pub fresh: Condvar,
     pub status: Mutex<String>,
     pub net: NetStats,
+    pub chat: Mutex<ChatLog>,
+}
+
+/// The world's recent chat, numbered, ready to send. Network workers send each connection
+/// the lines it has not had yet, so none are lost between ticks.
+#[derive(Default)]
+pub struct ChatLog {
+    /// The number of the newest line (0: none yet).
+    pub seq: u64,
+    pub lines: std::collections::VecDeque<(u64, Arc<Vec<u8>>)>,
+}
+
+impl ChatLog {
+    /// Lines kept for players who join later or whose worker fell behind.
+    pub const KEEP: usize = 64;
+
+    pub fn push(&mut self, msg: Vec<u8>) {
+        self.seq += 1;
+        self.lines.push_back((self.seq, Arc::new(msg)));
+        while self.lines.len() > Self::KEEP {
+            self.lines.pop_front();
+        }
+    }
 }
 
 pub struct Config {
@@ -201,6 +226,17 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 }
                 Cmd::Action { ch, kind, item, qty } => act(&mut h, ch, kind, item, qty as u8),
                 Cmd::Trade { ch, req } => trade(&mut h, ch, req),
+                Cmd::Chat { ch, text } => {
+                    // Said under the character's name (its account's username).
+                    let c = &h.world.chars[ch as usize];
+                    if c.online && c.kind == Kind::Visitor {
+                        let class = c.class;
+                        if let Some(key) = accounts.iter().find(|(_, &v)| v == ch).map(|(k, _)| k) {
+                            let name = key.rsplit_once('#').map_or(key.as_str(), |(n, _)| n);
+                            shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(class, name, &text));
+                        }
+                    }
+                }
                 Cmd::Inputs(batch) => {
                     for (ch, msg) in batch {
                         if let Some(p) = pilots.get_mut(&ch) {

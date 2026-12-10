@@ -14,6 +14,7 @@
 //!     ... --dungeon                    the automatic player uses its key and goes in
 //!     ... --angle 40                   turn the camera this many degrees
 //!     ... --idle                       stand still;  --busiest  keep the busiest frame
+//!     ... --say TEXT                   say it in chat;  --tab inventory|equipment|stats|social
 //!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
 //!     livingworld --headless --frames 0 --shot login.png
 //!                                      write a picture of the sign-in screen
@@ -23,6 +24,7 @@
 
 mod anvil;
 mod assets;
+mod chat;
 mod cursor;
 mod front;
 mod props;
@@ -68,10 +70,14 @@ struct Args {
     stop: Option<String>,
     /// Headless: walk to a station (shop, exchange, bank, pets) and open it.
     station: Option<String>,
+    /// Headless: say this in chat once in the world.
+    say: Option<String>,
+    /// Headless: open this side-panel tab (inventory, equipment, stats, social).
+    tab: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -83,6 +89,8 @@ fn args() -> Args {
             "--content" => a.content = it.next(),
             "--menu" => a.menu = it.next(),
             "--station" => a.station = it.next(),
+            "--say" => a.say = it.next(),
+            "--tab" => a.tab = it.next(),
             "--frames" => a.frames = it.next().and_then(|v| v.parse().ok()).unwrap_or(600),
             "--angle" => a.angle = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.0),
             "--shot" => a.shot = it.next(),
@@ -196,7 +204,7 @@ fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool,
 }
 
 fn main() {
-    let args = args();
+    let mut args = args();
     // The content pack: beside the executable in a tester's copy, or in the working folder
     // when run from the source tree.
     let dir = args.content.clone().map(std::path::PathBuf::from).unwrap_or_else(|| if beside("content").is_dir() { beside("content") } else { "content".into() });
@@ -253,6 +261,7 @@ fn main() {
     let mut hud = ui::Hud::default();
     let mut stations = trade::Trade::default();
     let mut anvil = anvil::Anvil::default();
+    let mut talk = chat::Chat::default();
     let settings_path = beside("settings.cfg");
     let mut settings = ui::Settings::load(&settings_path);
     let mut page = match args.menu.as_deref() {
@@ -286,6 +295,12 @@ fn main() {
         let mouse = ev.mouse;
         ev.mouse = (mouse.0 / shrink as i32, mouse.1 / shrink as i32);
         let view_w = canvas.w as i32 - ui::SIDEBAR;
+        // The wheel over the chat box scrolls the chat, not the camera.
+        if let Some((g, _)) = &session {
+            if talk.wheel(&ev, g.chat.len()) {
+                ev.wheel = 0;
+            }
+        }
         if ev.wheel != 0 && session.is_some() && page == ui::Page::Closed {
             tiles_across = (tiles_across - ev.wheel as f32 * 2.0).clamp(16.0, 36.0);
             settings.zoom = tiles_across as u32;
@@ -317,6 +332,25 @@ fn main() {
                     }
                     Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 }
+            }
+
+            // Chat first: while a line is being typed, the keys are the chat's alone.
+            let can_talk = page == ui::Page::Closed && stations.open.is_none() && !anvil.open && !g.pets.open && g.have_state;
+            if let Some(text) = talk.keys(&mut ev, can_talk) {
+                link.send(&lw_protocol::chat::encode_say(&text));
+            }
+            if args.headless && g.have_state && g.ticks > 30 {
+                if let Some(text) = args.say.take() {
+                    link.send(&lw_protocol::chat::encode_say(&text));
+                }
+            }
+            if let Some(t) = args.tab.as_deref() {
+                hud.tab = match t {
+                    "equipment" => ui::Tab::Equipment,
+                    "stats" => ui::Tab::Stats,
+                    "social" => ui::Tab::Social,
+                    _ => ui::Tab::Inventory,
+                };
             }
 
             // Keys that are not held controls.
@@ -425,6 +459,7 @@ fn main() {
                     }
                 }
             }
+            talk.draw(&mut canvas, &art, &ev, &g.chat, view_w, now, settings.chat_filter);
             if pets::prompt(&mut canvas, &art, g, &ev, view_w) && page == ui::Page::Closed {
                 g.pets.open = true;
             }
