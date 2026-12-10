@@ -219,7 +219,7 @@ impl PetArt {
 
     /// An egg design's frame: 0 whole, 1-4 cracking, 5 the cap, 6 the open bottom. Half the
     /// designs crack in the sheet's second pattern (columns 7-12).
-    fn egg(&self, look: u8, frame: usize) -> Option<&Sprite> {
+    pub(crate) fn egg(&self, look: u8, frame: usize) -> Option<&Sprite> {
         let frame = frame.min(6);
         let col = if look % 2 == 1 && frame > 0 { frame + 6 } else { frame };
         self.eggs.get(look as usize).and_then(|e| e.get(col))

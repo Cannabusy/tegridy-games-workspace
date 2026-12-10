@@ -13,7 +13,9 @@ use crate::class::*;
 use crate::config::*;
 use crate::fx::*;
 use crate::terrain::PORTAL_RADIUS;
+use crate::item;
 use crate::market::Side;
+use crate::town;
 use crate::rng::{below, chance, mix, roll, StateHash};
 use crate::world::{BulletView, Character, Command, Input, MonsterView, Senses, NONE};
 
@@ -173,12 +175,9 @@ fn best_move(pos: V2, desired: Option<Angle>, speed: Fx, bullets: &[BulletView])
 impl Brain {
     pub fn new(seed: u64) -> Self {
         let jitter = |item: usize, base: i64| base * (75 + below(mix(seed ^ (77 + item as u64)), 51) as i64) / 100;
-        let belief = [
-            (jitter(HERB, 20), jitter(HERB, 60)),
-            (jitter(ORE, 40), jitter(ORE, 120)),
-            (jitter(ESSENCE, 200), jitter(ESSENCE, 600)),
-            (jitter(POTION, 90), jitter(POTION, 240)),
-        ];
+        // Everyone starts from the default prices (`town::STACK_PRICES`), give or take.
+        let d = |item: usize| town::STACK_PRICES[item];
+        let belief = [HERB, ORE, ESSENCE, POTION].map(|item| (jitter(item, d(item) * 6 / 10).max(1), jitter(item, d(item) * 14 / 10).max(2)));
         Self {
             seed,
             persona: Persona::from_seed(seed),
@@ -575,13 +574,51 @@ impl Brain {
             if needs[item] == 0 || self.pending[item] != 0 {
                 continue;
             }
-            let price = self.price(item, Side::Buy, tick);
+            let mut price = self.price(item, Side::Buy, tick);
+            if item == POTION {
+                // Nobody pays more for a potion than the shop asks.
+                price = price.min(town::SHOP_LINES[0].price - 1);
+            }
             let qty = needs[item].min((budget / price) as u32);
             if qty > 0 {
                 budget -= price * qty as i64;
                 sc.commands.push(Command::Place { item, side: Side::Buy, qty, price });
                 self.pending[item] = 1;
             }
+        }
+        let placed = self.pending.iter().filter(|&&p| p != 0).count();
+        self.trade_goods(me, s, sc, tick, placed);
+    }
+
+    /// Goods at the Market. Residents never buy gear (they wear what they loot); they bring
+    /// the realm's goods to market for players: loot from their pack they have no use for
+    /// (realm drops, old gear, keys, bank tokens) and pet eggs, each at what it last sold for
+    /// or else its default price, a little more for the greedy.
+    fn trade_goods(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32, placed: usize) {
+        let mut free = town::OFFER_SLOTS.saturating_sub(placed);
+        let greed = self.persona.greed as i64;
+        let ask = |code: u32, n: u32| {
+            let q = s.market(code);
+            let base = if q.last > 0 { q.last } else { town::default_price(code) };
+            let u = below(roll(self.seed, tick, P_PRICE + 40 + n), 31) as i64;
+            (base * (95 + u + greed * 25 / 255) / 100).max(1)
+        };
+        for (r, &n) in s.eggs(me.id).iter().enumerate() {
+            if free > 0 && n > 0 {
+                let code = town::egg_code(r as u8);
+                sc.commands.push(Command::Offer { slot: 255, code, buy: false, qty: n, price: ask(code, 20 + r as u32) });
+                free -= 1;
+            }
+        }
+        for (k, &code) in me.pack.iter().enumerate() {
+            if free == 0 {
+                break;
+            }
+            if item::item(code).is_none() || !town::tradeable(code) {
+                continue;
+            }
+            sc.commands.push(Command::Offer { slot: 255, code, buy: false, qty: 1, price: ask(code, k as u32) });
+            free -= 1;
         }
     }
 

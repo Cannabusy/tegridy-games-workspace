@@ -563,8 +563,25 @@ for 10 s" and "monsters don't stack".
   capped at 5M), and it is burned: the gold sink. Gear is listed by its full `Gear` value (each
   enchantment combo is its own listing); herbs/ore/essence/health potions are stackables
   (`town::STACKABLE`). The board ("Recent sales") lists only what has sold, with its last sale
-  price; waiting offers are not shown. The price guide says "Last sold for". Residents do not
-  trade here yet.
+  price; waiting offers are not shown. The price guide says "Last sold for".
+- **Residents on the Market** (Austin's rule): residents are the world's civilization and
+  bring goods to market; players buy and sell there. Residents never buy gear: they wear the
+  best of their realm loot (`World::wear_best_from_pack`) and keep realm drops they can't use
+  in their pack (dungeon drops are left alone). Each town visit (`Command::CancelOrders`
+  -> `World::settle_offers`) stops and collects their offers, then `Brain::enter_trade`
+  places new ones: herbs/ore/essence/potions both ways (`Command::Place` now goes to the
+  Market; the old resident-only `market.rs` book is unused), and `Brain::trade_goods` sells
+  pack loot, keys, tokens and pet eggs at what each last sold for, else `town::default_price`.
+  Residents find pet eggs now, to sell. Potion bids stay under the shop's price.
+- **Default prices** (`town::default_price`): stackables `STACK_PRICES` (herb 5, ore 10,
+  essence 50, potion 20), weapons by tier `WEAPON_PRICES` (40 to 15,000; abilities and armour
+  4/5 of that), rings `RING_PRICES`, times `RARITY_PRICE_PCT`, x2 for a unique; keys 450,
+  bank token 50,000, eggs 4/5 of the Pet Sitter's price. Shop prices stay above these.
+- **Pet eggs on the Market**: code `town::egg_code(rarity)` (`STACKABLE | 16 + rarity`);
+  selling takes eggs of that rarity from the basket, collecting puts them back (up to
+  `MAX_EGGS`), with a fresh look. Market "Eggs" tab.
+- The server samples the board's revision once a second (`Tracker::board_seen`), so resident
+  trading doesn't resend S_TRADE every tick.
 - Wire: `C_TRADE` (16 bytes, `protocol/src/trade.rs`) for every bank/shop/market request
   (op 3, selling to the shop, is retired); `S_TRADE` (bank, chests, offers, a quote and the
   board) sent only in a safe place and only when it changes. Saves gain `vault=` and

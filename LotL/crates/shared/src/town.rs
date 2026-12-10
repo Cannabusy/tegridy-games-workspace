@@ -159,16 +159,38 @@ pub fn shop_item(goods: Goods, class: u8) -> item::Gear {
     }
 }
 
-/// A rough worth for an item: the Market's starting suggestion for something that has never
-/// sold. The shop never buys anything back; gold only changes hands between players.
-pub fn base_value(id: item::Gear) -> i64 {
-    match item::item(id) {
-        Some(it) if it.slot == item::KEY => 60,
-        Some(it) if it.slot == item::TOKEN => 50_000,
-        Some(it) if it.slot == item::POTION => 5,
-        Some(it) => 6 * (it.tier as i64 + 1) * (it.tier as i64 + 1),
-        None => 0,
+/// What the stackables are worth by default: herb, ore, essence, health potion. A potion is
+/// worth a bit less than the shop asks, and three herbs (one brewed potion) less than that.
+pub const STACK_PRICES: [i64; 4] = [5, 10, 50, 20];
+/// A weapon by tier; abilities and armour go for four fifths of it. Tiers 1 and 2 stay under
+/// what the shop asks for them.
+pub const WEAPON_PRICES: [i64; 7] = [40, 200, 700, 1_800, 4_000, 8_000, 15_000];
+pub const RING_PRICES: [i64; 4] = [300, 1_200, 3_500, 9_000];
+/// Per cent of the plain price, by rarity (common, rare, epic, legendary).
+pub const RARITY_PRICE_PCT: [i64; 4] = [100, 150, 250, 400];
+
+/// What something is worth by default, in gold: the Market's guide before anything has sold,
+/// and the price residents start from when they buy and sell. The shop never buys anything
+/// back; gold only changes hands between players (and residents, who play like them).
+pub fn default_price(code: u32) -> i64 {
+    if let Some(r) = egg_of(code) {
+        // A little under what the Pet Sitter asks for one.
+        return crate::pet::EGG_PRICE[r as usize] * 4 / 5;
     }
+    if code & STACKABLE != 0 {
+        return STACK_PRICES.get((code & !STACKABLE) as usize).copied().unwrap_or(0);
+    }
+    let Some(it) = item::item(code) else { return 0 };
+    let plain = match it.slot {
+        item::KEY => 450,
+        item::TOKEN => 50_000,
+        item::POTION => 20,
+        item::RING => RING_PRICES[it.tier as usize & 3],
+        item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(6)],
+        _ => WEAPON_PRICES[(it.tier as usize).min(6)] * 4 / 5,
+    };
+    let unique = it.mods.iter().any(|e| e.def().unique);
+    plain * RARITY_PRICE_PCT[it.mods.rarity as usize & 3] / 100 * if unique { 2 } else { 1 }
 }
 
 // ---- The Market ---------------------------------------------------------------------
@@ -193,6 +215,20 @@ pub const fn stackable(k: usize) -> u32 {
     STACKABLE | k as u32
 }
 
+/// Pet eggs trade on the Market by rarity: `STACKABLE | EGG_BASE + rarity`. An egg sold
+/// leaves its owner's egg basket; one bought arrives there (with a fresh look).
+pub const EGG_BASE: u32 = 16;
+
+pub const fn egg_code(rarity: u8) -> u32 {
+    STACKABLE | (EGG_BASE + rarity as u32)
+}
+
+/// The rarity of the egg this code names, if it names one.
+pub fn egg_of(code: u32) -> Option<u8> {
+    let k = code & !STACKABLE;
+    (code & STACKABLE != 0 && k >= EGG_BASE && k < EGG_BASE + crate::pet::RARITIES as u32).then(|| (k - EGG_BASE) as u8)
+}
+
 /// The tax on selling `qty` at `price` each.
 pub fn tax(price: i64, qty: u32) -> i64 {
     (price * EXCHANGE_TAX_PCT / 100).min(EXCHANGE_TAX_CAP) * qty as i64
@@ -201,7 +237,7 @@ pub fn tax(price: i64, qty: u32) -> i64 {
 /// Can this code be traded at all?
 pub fn tradeable(code: u32) -> bool {
     if code & STACKABLE != 0 {
-        (code & !STACKABLE) < STACK_NAMES.len() as u32
+        (code & !STACKABLE) < STACK_NAMES.len() as u32 || egg_of(code).is_some()
     } else {
         item::item(code).is_some()
     }
@@ -210,7 +246,7 @@ pub fn tradeable(code: u32) -> bool {
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
 pub fn catalogue() -> Vec<u32> {
-    (0..STACK_NAMES.len()).map(stackable).chain((1..=255u32).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION))).collect()
+    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u32).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION))).collect()
 }
 
 #[cfg(test)]
@@ -235,8 +271,8 @@ mod tests {
             for class in crate::class::PLAYABLE {
                 let id = shop_item(line.goods, class);
                 assert!(line.goods == Goods::Potion || item::item(id).is_some());
-                // The rough worth is always under the shop's price.
-                assert!(line.goods == Goods::Potion || base_value(id) < line.price);
+                // What it goes for on the Market is always under the shop's price.
+                assert!(line.goods == Goods::Potion || default_price(id) < line.price);
             }
         }
         // The chests sit inside the room, apart from each other and from the door.

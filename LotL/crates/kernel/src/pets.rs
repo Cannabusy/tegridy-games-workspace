@@ -46,7 +46,7 @@ impl World {
         self.pets.get(id as usize)
     }
 
-    fn book_mut(&mut self, id: u32) -> &mut Book {
+    pub(super) fn book_mut(&mut self, id: u32) -> &mut Book {
         if self.pets.len() <= id as usize {
             self.pets.resize(id as usize + 1, Book::default());
         }
@@ -290,10 +290,8 @@ impl World {
         if insight > 0 {
             self.chars[owner as usize].xp += xp_per_kill(tier) * insight as u32 / 100;
         }
-        // Eggs are for players: residents have no use for them.
-        if c.kind != Kind::Visitor {
-            return;
-        }
+        // Residents find eggs too: they sell them at the Market (`Brain::trade_goods`).
+        let _ = c;
         let r = roll(self.cfg.seed ^ ((monster as u64) << 8), self.tick, P_PET_FIND);
         if below(r, 10_000) < pet::egg_chance(tier, boss) * (100 + forager as u32) / 100 && self.pet_book(owner).map_or(0, |b| b.eggs.len()) < MAX_EGGS {
             let rarity = pet::found_rarity(tier, boss, mix(r));

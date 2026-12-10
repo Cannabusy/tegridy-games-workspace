@@ -76,6 +76,9 @@ type Row = (u32, u8, u16, u64);
 pub struct Tracker {
     /// The last trade message built for each character, and the revision it was built at.
     trades: Vec<Option<(u32, Arc<Vec<u8>>)>>,
+    /// The market board's revision, sampled once a second: residents trade all the time, and
+    /// the board and price quotes need not be fresher than that.
+    board_seen: u32,
     chars: Vec<(u64, u32)>,
     monsters: Vec<(u64, u32)>,
     rows: Vec<Row>,
@@ -307,6 +310,9 @@ impl Tracker {
         // market they watch has changed; otherwise the last message is shared, not copied.
         self.trades.resize(world.chars.len(), None);
         let ex = &world.exchange;
+        if tick % TICK_HZ == 0 {
+            self.board_seen = ex.board_rev;
+        }
         for c in world.chars.iter() {
             let slot = &mut self.trades[c.id as usize];
             if !(c.online && c.kind == Kind::Visitor && world.in_town(c.pos)) {
@@ -314,7 +320,7 @@ impl Tracker {
                 continue;
             }
             let i = c.id as usize;
-            let rev = ex.rev[i].wrapping_mul(0x9E37_79B9) ^ ex.board_rev.wrapping_mul(0x85EB_CA6B) ^ (c.bank as u32).wrapping_mul(0xC2B2_AE35);
+            let rev = ex.rev[i].wrapping_mul(0x9E37_79B9) ^ self.board_seen.wrapping_mul(0x85EB_CA6B) ^ (c.bank as u32).wrapping_mul(0xC2B2_AE35);
             if slot.as_ref().is_some_and(|(r, _)| *r == rev) {
                 continue;
             }

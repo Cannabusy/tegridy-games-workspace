@@ -104,6 +104,9 @@ pub fn gold_text(n: u64) -> String {
 
 /// What a trade code is called.
 pub fn code_name(g: &Game, code: u32) -> String {
+    if let Some(r) = town::egg_of(code) {
+        return format!("{} Egg", lw_shared::pet::RARITY_NAMES[r as usize]);
+    }
     if code & STACKABLE != 0 {
         return STACK_NAMES.get((code & !STACKABLE) as usize).unwrap_or(&"?").to_string();
     }
@@ -115,6 +118,9 @@ pub fn code_name(g: &Game, code: u32) -> String {
 }
 
 fn code_icon(art: &Art, code: u32) -> Option<&Sprite> {
+    if let Some(r) = town::egg_of(code) {
+        return art.pets.egg(lw_shared::pet::egg_look(r, 0), 0);
+    }
     if code & STACKABLE != 0 {
         return match code & !STACKABLE {
             2 => art.named_icon("gem"),
@@ -147,6 +153,9 @@ fn slot_box(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, code
 }
 
 fn code_name_short(code: u32) -> String {
+    if town::egg_of(code).is_some() {
+        return "Egg".into();
+    }
     STACK_NAMES.get((code & !STACKABLE) as usize).map_or("?".into(), |n| n[..n.len().min(4)].to_string())
 }
 
@@ -175,12 +184,9 @@ fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     }
 }
 
-/// What a sensible price is when nothing has traded yet.
+/// What a sensible price is when nothing has traded yet: the default worth (`town::default_price`).
 fn fallback_price(code: u32) -> u32 {
-    if code & STACKABLE != 0 {
-        return [5, 8, 20, 25][(code & !STACKABLE) as usize % 4];
-    }
-    (town::base_value(code) * 5).max(10) as u32
+    town::default_price(code).clamp(1, u32::MAX as i64) as u32
 }
 
 impl Trade {
@@ -687,14 +693,14 @@ impl Trade {
         c.text(&art.body, x + 16, y + 44, if buy { "What do you want to buy?" } else { "What do you want to sell?" }, FROST);
         let mut choices: Vec<(u32, u32)> = Vec::new();
         if buy {
-            const TABS: [&str; 6] = ["Goods", "Weapons", "Abilities", "Armour", "Rings", "Keys"];
+            const TABS: [&str; 7] = ["Goods", "Weapons", "Abilities", "Armour", "Rings", "Keys", "Eggs"];
             for (i, t) in TABS.iter().enumerate() {
-                if button(c, &art.small, ev, x + 16 + i as i32 * 108, y + 72, 100, 28, t, self.ex.tab != i as u8) {
+                if button(c, &art.small, ev, x + 16 + i as i32 * 94, y + 72, 88, 28, t, self.ex.tab != i as u8) {
                     self.ex.tab = i as u8;
                 }
             }
             for code in town::catalogue() {
-                let tab = if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if it.slot == item::TOKEN { 0 } else { it.slot + 1 }) };
+                let tab = if town::egg_of(code).is_some() { 6 } else if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if it.slot == item::TOKEN { 0 } else { it.slot + 1 }) };
                 let keyed = code & STACKABLE == 0 && item::item(code).is_some_and(|it| it.slot == item::KEY && it.kind as usize >= g.content.dungeons.len());
                 if tab == self.ex.tab && !keyed {
                     choices.push((code, 0));
@@ -710,8 +716,14 @@ impl Trade {
             if g.me.potions > 0 {
                 choices.push((town::stackable(3), g.me.potions as u32));
             }
+            for r in 0..lw_shared::pet::RARITIES as u8 {
+                let n = g.pets.book.eggs.iter().filter(|e| e.rarity == r).count() as u32;
+                if n > 0 {
+                    choices.push((town::egg_code(r), n));
+                }
+            }
             if choices.is_empty() {
-                c.text(&art.small, x + 16, y + 110, "Your pack is empty. Gear you carry can be sold here.", SOFT);
+                c.text(&art.small, x + 16, y + 110, "Nothing to sell. Gear you carry, potions and pet eggs can be sold here.", SOFT);
             }
         }
         let (s, per) = (48, ((w - 32) / 54) as usize);
@@ -754,6 +766,8 @@ impl Trade {
         }
         let held = if buy {
             u32::MAX
+        } else if let Some(r) = town::egg_of(code) {
+            g.pets.book.eggs.iter().filter(|e| e.rarity == r).count() as u32
         } else if code & STACKABLE != 0 {
             g.me.potions as u32
         } else {

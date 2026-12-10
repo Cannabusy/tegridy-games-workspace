@@ -61,8 +61,15 @@ fn ledger_conserves_value() {
         h.step();
     }
     h.world.audit().expect("conservation");
-    let trades: u64 = h.world.market.books.iter().map(|b| b.trades).sum();
+    // Residents trade on the players' Market: goods, and gear they looted.
+    let board = h.world.exchange.board(1000);
+    let trades: u64 = board.iter().map(|q| q.volume).sum();
     assert!(trades > 0, "the market should have traded in 20 minutes");
+    let listed = h.world.exchange.offers.iter().flatten().filter(|o| o.code != 0).count();
+    let gear = h.world.exchange.offers.iter().flatten().any(|o| o.code != 0 && o.code & lw_kernel::town::STACKABLE == 0);
+    eprintln!("market: {} things traded {trades} times; {listed} offers open; gear offered: {gear}", board.len());
+    assert!(gear, "residents should offer gear");
+    h.world.exchange.check().unwrap();
     assert!(h.world.ledger.gold_burned > 0, "sinks should have burned some gold");
 }
 
@@ -175,8 +182,7 @@ fn commands_are_validated() {
     w.command(id, Command::Place { item: ESSENCE, side: Side::Buy, qty: 50, price: 1_000_000 });
     w.command(id, Command::Upgrade);
     w.step();
-    assert!(w.market.books[ESSENCE].asks.is_empty());
-    assert!(w.market.books[ESSENCE].bids.is_empty());
+    assert!(w.exchange.offers[id as usize].iter().all(|o| o.code == 0));
     assert_eq!(w.chars[id as usize].weapon, 0);
     w.audit().expect("conservation");
 }
@@ -845,6 +851,18 @@ fn hideout_bank_shop_and_exchange() {
     run(&mut w, a, Command::Collect { slot: 4 });
     run(&mut w, a, Command::Collect { slot: 5 });
     assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (ab - 2, p));
+    // Pet eggs trade by rarity: out of the seller's basket, into the buyer's.
+    let book = lw_kernel::pet::Book { eggs: vec![lw_kernel::pet::Egg { rarity: 2, look: 0 }], ..Default::default() };
+    w.restore_pets(a, book, 0);
+    run(&mut w, a, Command::Offer { slot: 4, code: town::egg_code(2), buy: false, qty: 1, price: 900 });
+    assert_eq!(w.pet_book(a).unwrap().eggs.len(), 0);
+    w.chars[b as usize].bank += 900;
+    w.ledger.gold_minted += 900;
+    run(&mut w, b, Command::Offer { slot: 4, code: town::egg_code(2), buy: true, qty: 1, price: 900 });
+    run(&mut w, b, Command::Collect { slot: 4 });
+    run(&mut w, a, Command::Collect { slot: 4 });
+    assert_eq!(w.pet_book(b).unwrap().eggs.iter().filter(|e| e.rarity == 2).count(), 1);
+    assert_eq!(w.exchange.offers[a as usize][4].code, 0);
     // One purse per account: a's gold, chests and offers move to b, and nothing is made.
     run(&mut w, a, Command::Offer { slot: 6, code: town::stackable(POTION), buy: true, qty: 1, price: 7 });
     let (total, chest) = (w.chars[a as usize].bank + w.chars[b as usize].bank, w.vaults[a as usize][3]);

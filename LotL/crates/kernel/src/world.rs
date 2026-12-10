@@ -11,7 +11,7 @@ use crate::fx::*;
 use crate::grid::Grid;
 use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX};
 use crate::exchange::Exchange;
-use crate::market::{Fill, Market, Order, Refund, Side};
+use crate::market::{Market, Refund, Side};
 use crate::town::{self, Goods, Station, OFFER_SLOTS, VAULT_MAX, VAULT_START, VAULT_STEP};
 use crate::monster::{deg_x10, Aim, Attack, Move};
 use crate::rng::{below, mix, roll, StateHash};
@@ -485,7 +485,6 @@ pub struct World {
     bullet_grid: Grid,
     bullets: Vec<BulletView>,
     entries: Vec<(u32, V2)>,
-    fills: Vec<Fill>,
     refunds: Vec<Refund>,
     heals: Vec<(V2, Fx, i32)>,
     /// Where the visitors in the realm are this tick: nothing spawns within sight of them.
@@ -689,7 +688,6 @@ impl World {
             bullet_grid: Grid::new(side, 3),
             bullets: Vec::new(),
             entries: Vec::new(),
-            fills: Vec::new(),
             refunds: Vec::new(),
             heals: Vec::new(),
             hide: Vec::new(),
@@ -861,7 +859,7 @@ impl World {
             }
             self.exchange.restore(id, slot, o);
             self.ledger.gold_minted += o.held_gold();
-            if o.code & town::STACKABLE != 0 {
+            if o.code & town::STACKABLE != 0 && town::egg_of(o.code).is_none() {
                 self.ledger.minted[(o.code & !town::STACKABLE) as usize] += o.held_items() as u64;
             }
         }
@@ -1735,8 +1733,17 @@ impl World {
                         c.mana_pots += 1;
                     }
                 } else if found.fits(c.class, found.slot) && item::item(c.equip[slot]).map_or(true, |worn| found.tier > worn.tier || found.tier == worn.tier && found.mods.rarity > worn.mods.rarity) {
+                    // What it wore goes in the pack, to be sold at the Market.
+                    let old = c.equip[slot];
                     c.equip[slot] = id;
                     c.recompute();
+                    if let Some(free) = c.pack.iter().position(|&x| x == 0).filter(|_| old != 0) {
+                        c.pack[free] = old;
+                    }
+                } else if let Some(free) = c.pack.iter().position(|&x| x == 0).filter(|_| pocket == 255) {
+                    // Realm loot it cannot use is kept to sell at the Market. (Dungeon loot
+                    // is left for players to bring to market.)
+                    c.pack[free] = id;
                 }
             }
         }
@@ -2239,6 +2246,20 @@ impl World {
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
+            // Residents trade on the same Market as players: what they want to sell and buy
+            // goes in as Market offers, and each visit to town collects what came of the last.
+            Command::CancelOrders => {
+                if in_town {
+                    self.settle_offers(id);
+                }
+                return;
+            }
+            Command::Place { item, side, qty, price } => {
+                if in_town && item < ITEM_COUNT {
+                    self.trade(id, Command::Offer { slot: 255, code: town::stackable(item), buy: side == Side::Buy, qty, price });
+                }
+                return;
+            }
             Command::BuyGold { pack } => {
                 let Some(p) = town::GOLD_PACKS.get(pack as usize) else { return };
                 if self.chars[id as usize].kind != Kind::Visitor {
@@ -2341,49 +2362,55 @@ impl World {
                     }
                 }
             }
-            Command::CancelOrders if in_town => {
-                let mut refunds = std::mem::take(&mut self.refunds);
-                self.market.cancel_all(id, &mut refunds);
-                for r in refunds.drain(..) {
-                    self.refund(r);
-                }
-                self.refunds = refunds;
-            }
-            Command::Place { item, side, qty, price } if in_town && qty > 0 && price > 0 && item < ITEM_COUNT => {
-                // Escrow first, so an order can never promise what its owner does not have.
-                match side {
-                    Side::Buy => {
-                        let cost = price * qty as i64;
-                        if c.bank < cost {
-                            return;
-                        }
-                        c.bank -= cost;
-                    }
-                    Side::Sell => {
-                        if c.inv[item] < qty {
-                            return;
-                        }
-                        c.inv[item] -= qty;
-                    }
-                }
-                let mut fills = std::mem::take(&mut self.fills);
-                fills.clear();
-                self.market.place(item, side, Order { who: id, qty, price, placed: tick }, &mut fills);
-                for f in &fills {
-                    let value = f.price * f.qty as i64;
-                    let tax = value * TAX_PCT / 100;
-                    self.ledger.gold_burned += tax;
-                    self.chars[f.seller as usize].bank += value - tax;
-                    let buyer = &mut self.chars[f.buyer as usize];
-                    buyer.inv[item] += f.qty;
-                    if side == Side::Buy {
-                        // The incoming bid paid its limit into escrow; return the difference.
-                        buyer.bank += (price - f.price) * f.qty as i64;
-                    }
-                }
-                self.fills = fills;
-            }
             _ => {}
+        }
+    }
+
+    /// Stop every Market offer this character has, and collect what they brought in: what a
+    /// resident does on each visit to town before deciding again. What was bought or sold is
+    /// counted in `market.fills`, which residents learn prices from; gear bought goes on if
+    /// it is better than what is worn.
+    fn settle_offers(&mut self, id: u32) {
+        let i = id as usize;
+        for slot in 0..OFFER_SLOTS {
+            let o = self.exchange.offers[i][slot];
+            if o.code == 0 {
+                continue;
+            }
+            self.exchange.abort(id, slot);
+            if o.code & town::STACKABLE != 0 && o.done > 0 {
+                let k = (o.code & !town::STACKABLE) as usize;
+                if k < ITEM_COUNT {
+                    let at = if o.buy { k } else { ITEM_COUNT + k };
+                    self.market.fills[i][at] = self.market.fills[i][at].wrapping_add(o.done);
+                }
+            }
+            self.trade(id, Command::Collect { slot: slot as u8 });
+        }
+        if self.chars[i].kind == Kind::Resident {
+            self.wear_best_from_pack(id);
+        }
+    }
+
+    /// A resident puts on anything in its pack that beats what it wears.
+    fn wear_best_from_pack(&mut self, id: u32) {
+        let c = &mut self.chars[id as usize];
+        let better = |found: &item::Item, worn: Gear| item::item(worn).map_or(true, |w| found.tier > w.tier || found.tier == w.tier && found.mods.rarity > w.mods.rarity);
+        let mut changed = false;
+        for k in 0..PACK_SLOTS {
+            let Some(found) = item::item(c.pack[k]) else { continue };
+            if found.slot > item::RING || !found.fits(c.class, found.slot) {
+                continue;
+            }
+            let slot = found.slot as usize;
+            if better(&found, c.equip[slot]) {
+                (c.equip[slot], c.pack[k]) = (c.pack[k], c.equip[slot]);
+                changed = true;
+            }
+        }
+        if changed {
+            c.inv_rev += 1;
+            c.recompute();
         }
     }
 
@@ -2455,11 +2482,31 @@ impl World {
                 self.exchange.rev[i] += 1;
             }
             Command::Offer { slot, code, buy, qty, price } => {
-                let slot = slot as usize;
+                // 255: the first free slot.
+                let slot = if slot == 255 { self.exchange.offers[i].iter().position(|o| o.code == 0).unwrap_or(OFFER_SLOTS) } else { slot as usize };
                 if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 || !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {
                     return;
                 }
                 // Escrow first, so an offer never promises what its owner does not have.
+                // Eggs leave the seller's basket.
+                if let (false, Some(r)) = (buy, town::egg_of(code)) {
+                    let have = self.pet_book(id).map_or(0, |b| b.eggs.iter().filter(|e| e.rarity == r).count());
+                    if (have as u32) < qty {
+                        return;
+                    }
+                    let b = self.book_mut(id);
+                    for _ in 0..qty {
+                        if let Some(k) = b.eggs.iter().position(|e| e.rarity == r) {
+                            b.eggs.remove(k);
+                        }
+                    }
+                    b.rev += 1;
+                    let taxed = self.exchange.taxed;
+                    let _ = self.exchange.place(id, slot, code, buy, qty, price);
+                    self.ledger.gold_burned += self.exchange.taxed - taxed;
+                    self.watching[i] = code;
+                    return;
+                }
                 let c = &mut self.chars[i];
                 let stack = (code & town::STACKABLE != 0).then(|| (code & !town::STACKABLE) as usize);
                 if buy {
@@ -2494,6 +2541,19 @@ impl World {
             Command::AbortOffer { slot } => self.exchange.abort(id, slot as usize),
             Command::Collect { slot } => {
                 let Some(o) = self.exchange.offers[i].get(slot as usize).copied() else { return };
+                // Eggs go to the basket, as many as it has room for.
+                if let Some(r) = town::egg_of(o.code) {
+                    let room = crate::pet::MAX_EGGS.saturating_sub(self.pet_book(id).map_or(0, |b| b.eggs.len())) as u32;
+                    let (_, gold, items) = self.exchange.collect(id, slot as usize, room);
+                    self.chars[i].bank += gold;
+                    let seed = self.chars[i].seed ^ self.tick as u64;
+                    let b = self.book_mut(id);
+                    for n in 0..items {
+                        b.eggs.push(crate::pet::Egg { rarity: r, look: crate::pet::egg_look(r, mix(seed ^ n as u64)) });
+                    }
+                    b.rev += 1;
+                    return;
+                }
                 let stack = (o.code & town::STACKABLE != 0).then(|| (o.code & !town::STACKABLE) as usize);
                 let room = if stack.is_some() { u32::MAX } else { self.chars[i].pack.iter().filter(|&&x| x == 0).count() as u32 };
                 let (code, gold, items) = self.exchange.collect(id, slot as usize, room);
@@ -2704,9 +2764,27 @@ impl Senses<'_> {
         });
     }
 
+    /// The Market for a stackable good (herb, ore, essence, potion): best bid, best ask, and
+    /// what it last sold for.
     pub fn quote(&self, item: usize) -> Quote {
-        let m = &self.0.market;
-        Quote { bid: m.best_bid(item), ask: m.best_ask(item), last: m.books[item].last }
+        let q = self.0.exchange.quote(town::stackable(item));
+        Quote { bid: q.bid, ask: q.ask, last: q.last }
+    }
+
+    /// How many eggs of each rarity a character has in its basket.
+    pub fn eggs(&self, who: u32) -> [u32; crate::pet::RARITIES] {
+        let mut n = [0; crate::pet::RARITIES];
+        for e in self.0.pet_book(who).map_or(&[][..], |b| &b.eggs[..]) {
+            if let Some(k) = n.get_mut(e.rarity as usize) {
+                *k += 1;
+            }
+        }
+        n
+    }
+
+    /// The Market for anything, by its code.
+    pub fn market(&self, code: u32) -> crate::exchange::Quote {
+        self.0.exchange.quote(code)
     }
 
     /// Cumulative fills for a character: `[bought per item.., sold per item..]`.
