@@ -53,6 +53,7 @@ SRC = {
     "holy": "PixelHolyEffectsPack01_v1_1",   # <Effect>/Spritesheet/<Effect>_spritesheet.png
     # Fourth round: Austin's portal sheets, 8 x 3 cells of 64 px (idle loop, opening, closing).
     "portals": "Portals",
+    "craft": "Crafting-Resources-Icons-48px-FREE-Sample/sprites/1x",  # 01_iron_ore.png .., 48 px
     "dark": "DarkSpells/DarkSpells",     # DarkSpell_01/DarkSpell_01_spritesheet.png              # 1024 x 1344 sheets of 64 px icons; column 2 is chest armour
 }
 
@@ -91,10 +92,12 @@ for t, n in enumerate([24, 29, 22, 15, 28, 27, 26]):
 for t, n in enumerate([21, 23, 34, 35, 30, 32, 31]):
     ICONS[f"Skull/{t}"] = ("shield", n)
 # Guns (side views drawn at 1x, so the cells are 44 px; pistols are doubled).
-for t, n in enumerate(["SMG's/MP5", "SMG's/Kriss Vector", "SMG's/ThompsonM1", "Rifles/F2000", "Rifles/M4A1", "Shotguns/SPAS 12", "Others/Granade Launcher"]):
+# Each tier's picture is the gun its name says (item::WEAPON_NAMES): rifles from a single-shot
+# Martini-Henry up to a Gauss rifle, handguns from a flintlock to the Desert Eagle.
+for t, n in enumerate(["Sniper Rifles/Martini Henry", "Rifles/Winchester", "Rifles/AK47", "Rifles/IMI Galil", "Rifles/M4A1", "Rifles/F2000", "Sniper Rifles/M82 Barrett", "Others/Gauss Gun"]):
     ICONS[f"Rifle/{t}"] = ("gun", n)
-for t, n in enumerate(["Pistols/Flintlock", "Pistols/Luger", "Pistols/SmithWesson", "Pistols/C96", "Pistols/Magnum", "Pistols/DesertEagle", "Shotguns/Sawed off Shotgun"]):
-    ICONS[f"Revolver/{t}"] = ("pistol", n)
+for t, n in enumerate(["Pistols/Flintlock", "Pistols/SmithWesson", "Pistols/C96", "Pistols/Luger", "rezok:M1911A1", "Pistols/Magnum", "Pistols/DesertEagle", "rezok:G17"]):
+    ICONS[f"Pistol/{t}"] = ("rezok", n[6:]) if n.startswith("rezok:") else ("pistol", n)
 for t, n in enumerate(["M1911A1/M1911A1", "G17/G17", "SCAR-H/SCARH", "M16A1/M16A1", "FAL/FAL", "M4A1/M4A1", "MP5/MP5"]):
     ICONS[f"Speedloader/{t}"] = ("mag", n)
 # Body armour, from the chest column of the 20set sheets (0-20 robes, 21-41 samurai, 42-62 spearmen).
@@ -113,6 +116,9 @@ ICONS["potion-yellow"] = ("potion", "Yellow")
 ICONS["coin"] = ("icon", 20)
 ICONS["scroll"] = ("icon", 24)
 ICONS["gem"] = ("icon", 6)
+# Crafting materials: herb (the green leaf), ore (iron ore, shrunk from 48 px); essence is "gem".
+ICONS["herb"] = ("icon", 21)
+ICONS["ore"] = ("craft", "01_iron_ore")
 # Spare swords and staffs, for unique items and the item thread's rarer drops.
 for k, n in enumerate([0, 1, 4, 6, 21, 49, 97, 109, 114, 116, 121, 138, 157, 180, 200]):
     ICONS[f"sword-extra/{k}"] = ("sword", n)
@@ -174,6 +180,9 @@ class Src:
             _, c, g = next(b for b in BAGS if b[0] == which)
             im = make_bag(c, gem=g)
             return im.resize((im.width * 2, im.height * 2), Image.NEAREST)
+        if kind == "craft":
+            im = Image.open(self.path("craft", f"{which}.png")).convert("RGBA")
+            return im.resize((32, 32), Image.BOX)
         if kind == "icon":
             return Image.open(self.path("icons", f"icon{which}.png")).convert("RGBA")
         if kind == "potion":
@@ -184,7 +193,15 @@ class Src:
             return frame.resize((32, 32), Image.NEAREST)
         if kind == "gun":
             g, name = which.split("/")
-            return pop(Image.open(self.path("guns", f"{g}/Png/{name}.png")).convert("RGBA"))
+            im = Image.open(self.path("guns", f"{g}/Png/{name}.png")).convert("RGBA")
+            # Long guns wider than a cell are shrunk to fit (box filter, crisp alpha).
+            if im.width > ICON_CELL - 4:
+                k = (ICON_CELL - 4) / im.width
+                im = snap_alpha(im.resize((ICON_CELL - 4, max(1, round(im.height * k))), Image.BOX))
+            return pop(im)
+        if kind == "rezok":
+            # Rezok's guns are drawn at twice the scale of Deymoons' doubled pistols: halve them.
+            return half(Image.open(self.path("mags", f"{which}/{which}FullRightFace.png")).convert("RGBA"))
         if kind == "pistol":
             g, name = which.split("/")
             im = Image.open(self.path("guns", f"{g}/Png/{name}.png")).convert("RGBA")
@@ -209,6 +226,12 @@ def pop(im, lift=0.55):
     out[1:-1, 1:-1, :3] = np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
     out[1:-1, 1:-1, 3] = np.where(a[..., 3] > 0.3, 255, 0)
     return outline(Image.fromarray(out, "RGBA"), 0x0C0A12)
+
+
+def snap_alpha(im):
+    a = np.array(im.convert("RGBA"))
+    a[..., 3] = np.where(a[..., 3] >= 100, 255, 0)
+    return Image.fromarray(a, "RGBA")
 
 
 def half(im):
@@ -541,6 +564,69 @@ def make_rifle_round(frames=2):
     return out
 
 
+def make_tracer(tail, mid, head, length=20, thick=1, frames=2, crackle=None, seed=1):
+    """A tracer pointing right: a tail fading in from `tail` through `mid` to a white-hot
+    `head`. `thick` widens the core (1, 2 or 3 rows each side lit); `crackle`, a colour, adds
+    flickering sparks around it (electric or burning rounds). Height 9 so wide ones fit."""
+    import random
+    out = []
+    for f in range(frames):
+        rnd = random.Random(seed * 100 + f)
+        img = Image.new("RGBA", (length, 9))
+        px = img.load()
+        for x in range(length):
+            t = x / (length - 1)
+            col = tail if t < 0.35 else mid if t < 0.8 else head
+            a = int(50 + 205 * t)
+            px[x, 4] = rgba(col, a)
+            for k in range(1, thick + 1):
+                if t > 0.25 + 0.18 * k + 0.04 * f:
+                    px[x, 4 - k] = rgba(mid, a * (thick + 1 - k) // (thick + 1))
+                    px[x, 4 + k] = rgba(mid, a * (thick + 1 - k) // (thick + 1))
+        px[length - 1, 4] = rgba(0xFFFFFF)
+        for k in range(1, thick + 1):
+            px[length - 1 - k, 4 - 1] = rgba(head)
+            px[length - 1 - k, 4 + 1] = rgba(head)
+        if crackle is not None:
+            for _ in range(5):
+                x, y = rnd.randrange(length // 3, length), rnd.choice([1, 2, 6, 7])
+                px[x, y] = rgba(crackle, 220)
+        out.append(img)
+    return out
+
+
+def make_ball_round(frames=2):
+    """A lead ball from a flintlock: a grey ball with a puff of smoke behind it, 16 x 9."""
+    out = []
+    for f in range(frames):
+        img = Image.new("RGBA", (16, 9))
+        px = img.load()
+        for x in range(11):
+            a = int(25 + 70 * x / 10) - 10 * f
+            for y in (3, 4, 5) if x > 3 else (4,):
+                px[x, y + (1 if (x + f) % 4 == 0 else 0) - (1 if (x + f) % 4 == 2 else 0)] = rgba(0xB8B4AC, max(0, a))
+        for (x, y), c in {(12, 3): 0x8C8C90, (13, 3): 0xA8A8AE, (11, 4): 0x6E6E74, (12, 4): 0xC8C8D0, (13, 4): 0xE8E8F0, (14, 4): 0xA8A8AE, (12, 5): 0x6E6E74, (13, 5): 0x8C8C90}.items():
+            px[x, y] = rgba(c)
+        out.append(img)
+    return out
+
+
+# Weapon projectile looks (world.json `weapon_fx`): file name -> frames.
+def weapon_fx_art():
+    return {
+        "BrassRound": make_tracer(0x6A4A1A, 0xC8A040, 0xFFE6A0, length=14),
+        "GreenTracer": make_tracer(0x1A5A2A, 0x4AE06A, 0xD8FFD0, length=22),
+        "HeavyRound": make_tracer(0x7A1A10, 0xFF6A3A, 0xFFF0D0, length=28, thick=2),
+        "FullAutoRound": make_tracer(0x7A4A00, 0xFFC020, 0xFFFFE0, length=24, thick=2, frames=3, crackle=0xFFE070, seed=3),
+        "FrostRound": make_tracer(0x1A4A6A, 0x7AE0FF, 0xF0FFFF, length=20, frames=3, crackle=0xD0F8FF, seed=5),
+        "HexRound": make_tracer(0x3A1A5A, 0xB070FF, 0xF0E0FF, length=20, frames=3, crackle=0xD8A8FF, seed=9),
+        "RendRound": make_tracer(0x5A0A0A, 0xE03A3A, 0xFFD0D0, length=20, frames=2, crackle=0xFF7070, seed=11),
+        "MagnumRound": make_tracer(0x7A3A10, 0xFFA040, 0xFFF8E0, length=18, thick=2),
+        "DeadEyeRound": make_tracer(0x5A0A1A, 0xFF3A5A, 0xFFE0E8, length=22, thick=2, frames=3, crackle=0xFF8AA0, seed=13),
+        "BallRound": make_ball_round(),
+    }
+
+
 def make_frag_shard(frames=4):
     """A spinning hot metal shard, 9 x 9."""
     out = []
@@ -871,6 +957,8 @@ def main():
     # Projectiles for the Soldier.
     save(strip(make_rifle_round()), "fx", "RifleRound.png")
     save(strip(make_frag_shard()), "fx", "FragShard.png")
+    for name, frames in weapon_fx_art().items():
+        save(strip(frames), "fx", f"{name}.png")
     print(f"{len(keys)} icons, {len(props)} props")
 
 

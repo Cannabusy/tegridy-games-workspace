@@ -339,8 +339,8 @@ pub enum Act {
     Prompt(String),
     /// Send this chat line (a command such as `/del name`).
     Say(String),
-    /// Go to the character screen of this world (to join a friend there).
-    JoinWorld(String),
+    /// Hop to this world (the first name) and teleport to this friend (the second) there.
+    HopTo(String, String),
 }
 
 /// What is in a slot. A quick slot shows its potion while it holds any.
@@ -651,8 +651,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // The menu on a friend: message, join their world, remove.
             if let Some((f, mx, my)) = st.friend_menu.clone() {
                 let mut items: Vec<(String, Act)> = vec![(format!("Message {}", f.name), Act::Prompt(format!("/w {} ", f.name)))];
+                if f.state == FRIEND_HERE {
+                    items.push((format!("Teleport to {}", f.name), Act::Say(format!("/tp {}", f.name))));
+                }
                 if f.state == FRIEND_AWAY {
-                    items.push((format!("Join {}", f.world), Act::JoinWorld(f.world.clone())));
+                    items.push((format!("Hop to {} ({})", f.name, f.world), Act::HopTo(f.world.clone(), f.name.clone())));
                 }
                 items.push((format!("Remove {}", f.name), Act::Say(format!("/del {}", f.name))));
                 let mw = items.iter().map(|(t, _)| small.width(t)).max().unwrap_or(0) + 20;

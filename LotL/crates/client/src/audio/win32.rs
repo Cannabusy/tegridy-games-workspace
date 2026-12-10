@@ -112,7 +112,7 @@ fn effects(rx: Receiver<Cmd>, sounds: HashMap<String, Vec<f32>>, volumes: Volume
     loop {
         loop {
             match rx.try_recv() {
-                Ok(Cmd::Play { name, or, ch, gain, vary }) => mixer.play(&name, or, ch, gain, vary),
+                Ok(Cmd::Play { name, or, ch, gain, vary }) => mixer.play(&name, &or, ch, gain, vary),
                 Ok(Cmd::Volumes(v)) => mixer.volumes = v,
                 Ok(Cmd::Music(..)) => {}
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,

@@ -84,7 +84,7 @@ pub enum Channel {
 
 pub(crate) enum Cmd {
     /// A sound by name; `or` is played if there is none by that name.
-    Play { name: String, or: &'static str, ch: Channel, gain: f32, vary: bool },
+    Play { name: String, or: String, ch: Channel, gain: f32, vary: bool },
     Volumes(Volumes),
     /// Crossfade to this track (none: silence) over this many seconds.
     Music(Option<Track>, f32),
@@ -149,26 +149,29 @@ pub fn set_volumes(v: Volumes) {
     send(Cmd::Volumes(v));
 }
 
-/// Your own attack, by the shot it fires.
-pub fn attack(shot: &str) {
-    send(Cmd::Play { name: shot.to_string(), or: "attack", ch: Channel::Effects, gain: 1.0, vary: true });
+/// Your own attack, by the shot it fires; `family` is the weapon family's usual shot, whose
+/// sound plays when that shot has none of its own.
+pub fn attack(shot: &str, family: &str) {
+    if OUT.get().is_some() {
+        send(Cmd::Play { name: shot.to_string(), or: family.to_string(), ch: Channel::Effects, gain: 1.0, vary: true });
+    }
 }
 
 /// Your own ability: `cast-<shot id>`, or `cast-heal` for one that fires nothing.
 pub fn cast(shot: Option<&str>) {
     let name = shot.map_or("cast-heal".to_string(), |s| format!("cast-{s}"));
-    send(Cmd::Play { name, or: "attack", ch: Channel::Effects, gain: 1.0, vary: false });
+    send(Cmd::Play { name, or: "attack".into(), ch: Channel::Effects, gain: 1.0, vary: false });
 }
 
 /// An interface sound.
 pub fn ui(name: &'static str) {
-    send(Cmd::Play { name: name.to_string(), or: "", ch: Channel::Ui, gain: 1.0, vary: false });
+    send(Cmd::Play { name: name.to_string(), or: String::new(), ch: Channel::Ui, gain: 1.0, vary: false });
 }
 
 /// A voice line, `content/sounds/voice/<name>.wav`.
 #[allow(dead_code)]
 pub fn voice(name: &str) {
-    send(Cmd::Play { name: format!("voice/{name}"), or: "", ch: Channel::Voice, gain: 1.0, vary: false });
+    send(Cmd::Play { name: format!("voice/{name}"), or: String::new(), ch: Channel::Voice, gain: 1.0, vary: false });
 }
 
 // ---- Music --------------------------------------------------------------------------------

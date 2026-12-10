@@ -311,8 +311,10 @@ fn main() {
     let mut anvil = anvil::Anvil::default();
     let mut talk = chat::Chat::default();
     let mut last_said = 0.0;
-    // A friend's world picked from the friends list: go there once this frame is drawn.
-    let mut join_world: Option<String> = None;
+    // A friend's world picked from the friends list: (world, friend, the class played now).
+    let mut join_world: Option<(String, String, u8)> = None;
+    // After hopping to a friend's world: whom to teleport to, and when.
+    let mut tp_after: Option<(String, f64)> = None;
     let settings_path = beside("settings.cfg");
     let mut settings = ui::Settings::load(&settings_path);
     let mut page = match args.menu.as_deref() {
@@ -539,11 +541,17 @@ fn main() {
                     ui::Act::Say(text) => {
                         link.send(&lw_protocol::chat::encode_say(&text));
                     }
-                    ui::Act::JoinWorld(name) => join_world = Some(name),
+                    ui::Act::HopTo(world, friend) => join_world = Some((world, friend, g.class)),
                     ui::Act::Drink(k) => drink[k as usize % QUICK_SLOTS] = true,
                 }
             }
             talk.draw(&mut canvas, &art, &ev, &g.chat, view_w, now, settings.chat_filter);
+            if let Some((friend, at)) = tp_after.clone() {
+                if now >= at {
+                    link.send(&lw_protocol::chat::encode_say(&format!("/tp {friend}")));
+                    tp_after = None;
+                }
+            }
             if pets::prompt(&mut canvas, &art, g, &ev, view_w) && page == ui::Page::Closed {
                 g.pets.open = true;
             }
@@ -584,9 +592,9 @@ fn main() {
                 hud.tab = ui::Tab::Inventory;
             }
             let mut left = false;
-            if let Some(name) = join_world.take() {
+            if let Some((world, friend, class)) = join_world.take() {
                 front.error.clear();
-                left = front.switch_world(&name, now);
+                left = front.hop_to(&world, &friend, class, now);
             }
             match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {
                 Some(ui::MenuAct::SwitchCharacter) => {
@@ -639,6 +647,8 @@ fn main() {
                 }
                 front.last_world = front.worlds_name();
                 remember(&front);
+                // Hopped worlds to join a friend: teleport to them once in.
+                tp_after = front.take_hop().map(|friend| (friend, now + 1.0));
                 session = Some((g, link));
                 acc = 0.0;
             }

@@ -890,7 +890,10 @@ impl Game {
             self.last_shot = self.ticks as f64;
             self.struck = c.aim;
             // Your own attacks only: nobody else's ever make a sound.
-            crate::audio::attack(&self.content.shot(w.shot_in(&self.content)).id);
+            // Its own shot's sound (weapons with their own projectile look have their own slot),
+            // else the family's.
+            let own = w.shot_in(&self.content);
+            crate::audio::attack(&self.content.shot(self.content.weapon_shot(self.equip[0], own)).id, &self.content.shot(own).id);
             let far = status::far(((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8, self.smask());
             self.vols.push(Vol {
                 origin: self.pos,
@@ -898,7 +901,7 @@ impl Game {
                 base: c.aim,
                 spread: ring_spread(spec.shots, spec.spread),
                 count: spec.shots,
-                shot: w.shot_in(&self.content),
+                shot: self.content.weapon_shot(self.equip[0], w.shot_in(&self.content)),
                 flags: (self.content.shot(w.shot_in(&self.content)).pierce || spec.pierce) as u8 * VF_PIERCE | far << VF_FAR_SHIFT,
                 live: (1u64 << spec.shots) - 1,
                 delayed: false,

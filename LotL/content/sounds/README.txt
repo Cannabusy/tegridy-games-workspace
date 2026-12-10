@@ -8,7 +8,8 @@ same name replaces one (16-bit or float PCM, any rate, mono or stereo).
                        cast-heavy-arrow, cast-pistol-round, cast-soul-spark,
                        cast-crossbow-bolt
   cast-heal.wav        an ability that only heals (the Paladin's Mend)
-  attack.wav           any attack with no sound of its own
+  attack.wav           any attack with no sound of its own (a weapon whose own projectile
+                       has no sound plays its family's usual shot sound first)
   click.wav            a button
   voice/<name>.wav     voice lines (the Voice volume); none yet
 

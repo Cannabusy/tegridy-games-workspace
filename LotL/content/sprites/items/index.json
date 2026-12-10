@@ -83,13 +83,6 @@
   "Rifle/4": 78,
   "Rifle/5": 79,
   "Rifle/6": 80,
-  "Revolver/0": 81,
-  "Revolver/1": 82,
-  "Revolver/2": 83,
-  "Revolver/3": 84,
-  "Revolver/4": 85,
-  "Revolver/5": 86,
-  "Revolver/6": 87,
   "Speedloader/0": 88,
   "Speedloader/1": 89,
   "Speedloader/2": 90,
@@ -207,6 +200,17 @@
   "Key/0": 202,
   "Key/1": 203,
   "Key/2": 204,
-  "pouch": 205
+  "pouch": 205,
+  "herb": 206,
+  "ore": 207,
+  "Pistol/0": 81,
+  "Pistol/1": 82,
+  "Pistol/2": 83,
+  "Pistol/3": 84,
+  "Pistol/4": 85,
+  "Pistol/5": 86,
+  "Pistol/6": 87,
+  "Rifle/7": 208,
+  "Pistol/7": 209
  }
 }

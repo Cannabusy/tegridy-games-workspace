@@ -14,6 +14,24 @@
     ],
     "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord", "zombie-general", "iron-warden"]
   },
+  "weapon_fx": [
+    { "weapon": "Rifle", "enchant": "Full Auto", "shot": "full-auto-round" },
+    { "weapon": "Pistol", "enchant": "Dead Eye", "shot": "dead-eye-round" },
+    { "weapon": "Bow", "enchant": "Hail of Arrows", "shot": "hail-arrow" },
+    { "weapon": "Crossbow", "enchant": "Skewer", "shot": "skewer-bolt" },
+    { "weapon": "Rifle", "enchant": "Crippling", "shot": "rifle-frost-round" },
+    { "weapon": "Rifle", "enchant": "Hexing", "shot": "rifle-hex-round" },
+    { "weapon": "Rifle", "enchant": "Rending", "shot": "rifle-rend-round" },
+    { "weapon": "Pistol", "enchant": "Crippling", "shot": "pistol-frost-round" },
+    { "weapon": "Pistol", "enchant": "Hexing", "shot": "pistol-hex-round" },
+    { "weapon": "Pistol", "enchant": "Rending", "shot": "pistol-rend-round" },
+    { "weapon": "Rifle", "tiers": [0, 1], "shot": "brass-round" },
+    { "weapon": "Rifle", "tiers": [4, 5], "shot": "green-tracer-round" },
+    { "weapon": "Rifle", "tiers": [6, 6], "shot": "heavy-round" },
+    { "weapon": "Pistol", "tiers": [0, 1], "shot": "ball-round" },
+    { "weapon": "Pistol", "tiers": [5, 6], "shot": "magnum-round" },
+    { "weapon": "Bow", "tiers": [5, 6], "shot": "ember-arrow" }
+  ],
   "regions": [
     { "id": "wilds", "enemies": ["grey-wolf", "tuskback-boar", "bramble-bear"], "boss": "old-grizzly" },
     { "id": "goblin-woods", "enemies": ["goblin-scout", "goblin-lancer", "goblin-quillshot", "goblin-hexer", "hobgoblin-brute", "gloomfang-wolf", "gloomroot-witchdoctor"], "boss": "king-grubnak" },

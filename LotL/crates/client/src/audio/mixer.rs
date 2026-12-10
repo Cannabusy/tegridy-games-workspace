@@ -37,7 +37,7 @@ impl Mixer {
     /// Start a sound by name (or `or` when there is none by that name). `vary` plays it a
     /// touch higher or lower each time, so repeats do not sound machine-made.
     pub fn play(&mut self, name: &str, or: &str, ch: Channel, gain: f32, vary: bool) {
-        let Some((key, pcm)) = self.sounds.get_key_value(name).or_else(|| self.sounds.get_key_value(or)).map(|(k, p)| (k.clone(), p.clone())) else { return };
+        let Some((key, pcm)) = self.sounds.get_key_value(name).or_else(|| self.sounds.get_key_value(or)).or_else(|| self.sounds.get_key_value("attack").filter(|_| ch == Channel::Effects)).map(|(k, p)| (k.clone(), p.clone())) else { return };
         if self.started.get(&key).is_some_and(|&at| self.clock.saturating_sub(at) < RETRIGGER) {
             return;
         }

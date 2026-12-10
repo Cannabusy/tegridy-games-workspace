@@ -100,6 +100,8 @@ pub enum Command<'a> {
     Add(&'a str),
     /// `/del name`, `/remove name`, `/unfriend name`.
     Remove(&'a str),
+    /// `/tp name`, `/teleport name`: to a friend out in a realm of this world.
+    Teleport(&'a str),
     /// A command nobody knows: the server says so rather than saying it aloud.
     Unknown,
 }
@@ -112,6 +114,7 @@ pub fn command(text: &str) -> Option<Command<'_>> {
         "w" | "msg" | "whisper" | "t" | "tell" if !name.is_empty() && !tail.trim().is_empty() => Command::Whisper(name, tail.trim()),
         "add" | "friend" if !name.is_empty() => Command::Add(name),
         "del" | "remove" | "unfriend" if !name.is_empty() => Command::Remove(name),
+        "tp" | "teleport" if !name.is_empty() => Command::Teleport(name),
         _ => Command::Unknown,
     })
 }
