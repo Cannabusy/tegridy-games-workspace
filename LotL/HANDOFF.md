@@ -84,7 +84,7 @@ Rebuild them on demand:
 | Linux | `./package.sh` | the same, cross-compiled |
 
 The package holds `server.exe`, `LivingWorld.exe`, `LivingWorld-editor.exe`, `content\`,
-`web\`, `server.txt` and the launchers `1 Start server.bat`, `2 Play.bat`, `3 Editor.bat`
+`web\`, `worlds.cfg` and the launchers `1 Start server.bat`, `2 Play.bat`, `3 Editor.bat`
 (kept in `packaging/windows/`). `package.sh` needs, once:
 
 ```
@@ -188,6 +188,13 @@ password never leaves the client, only a SHA-256 "login key" of it). Five wrong 
 name for a minute. Accounts are shared by every world on the machine; characters belong to one
 world (8 slots per account per world). Characters have no names of their own: a new one takes
 the account's username, so an account has at most one character of each class on a world. Deleting a character writes its last state to `data/deleted.tsv` first.
+
+**Sign-in screen.** "Remember me" keeps the account's login key (not the password) in
+`login.dat` beside the game, masked; a wrong-password answer deletes it. There is no server
+field: the address is built in at compile time from `LOTL_SERVER` (default 127.0.0.1:7777; set
+it before `build.bat`/`package.bat`). `--server host:port` still overrides it for development.
+The screens' backdrop is `space.rs`: a random nebula (blue or red) with drifting planets and
+asteroids from `content/sprites/space/` (`tools/import_space.py`).
 
 **Worlds.** `worlds.cfg` lists the worlds (heading | name | address | seats | note). The server you
 start (run.bat) is World 1 and starts every other local world in the list as a child process

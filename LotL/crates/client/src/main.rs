@@ -35,6 +35,7 @@ mod game;
 mod net;
 mod pets;
 mod render;
+mod space;
 mod trade;
 mod ui;
 
@@ -227,13 +228,19 @@ fn main() {
     let mut ev = Events::new(args.size.0, args.size.1);
     let mut canvas = gfx::Canvas::new(args.size.0, args.size.1);
 
-    // The username and world from last time (never the password), and the address a tester's
-    // copy was given.
+    // The username and world from last time (never the password). The server's address is built
+    // in (set LOTL_SERVER=host:port when building to change it); --server overrides it for
+    // development.
     let saved = std::fs::read_to_string(beside("livingworld.cfg")).unwrap_or_default();
     let mut saved = saved.lines().map(str::trim);
-    let server = args.server.clone().or_else(|| std::fs::read_to_string(beside("server.txt")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())).unwrap_or_else(|| "127.0.0.1:7777".into());
+    let server = args.server.clone().unwrap_or_else(|| option_env!("LOTL_SERVER").unwrap_or("127.0.0.1:7777").to_string());
     let user = args.user.clone().or_else(|| saved.next().map(str::to_string)).unwrap_or_default();
     let mut front = front::Front::new(user, server, saved.next().unwrap_or("").to_string());
+    front.space = space::Space::load(&dir);
+    if !args.headless {
+        front.remember_file = Some(beside("login.dat"));
+        front.load_remembered();
+    }
     if args.headless {
         if front.user.is_empty() {
             front.user = "Tester".into();
