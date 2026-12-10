@@ -3,7 +3,7 @@ use lw_shared::content::Content;
 use lw_shared::terrain::*;
 
 const C: [u32; TILE_KINDS] = [
-    0x22445A, 0x4A7C84, 0xC6B080, 0x5E7940, 0x3A5732, 0x4A553A, 0xD8DFE3, 0x7D7A74, 0xA7A49C, 0x6D8A4F, 0x202024, 0x544E5C, 0x2A2B2D, 0xE0261C, 0x93918A, 0x76603F,
+    0x22445A, 0x4A7C84, 0xC6B080, 0x5E7940, 0x3A5732, 0x4A553A, 0xD8DFE3, 0x7D7A74, 0xA7A49C, 0x6D8A4F, 0x202024, 0x544E5C, 0x2A2B2D, 0xE0261C, 0x93918A, 0x76603F, 0x4A4542, 0xE0561A, 0x553852, 0x6E6A62,
 ];
 
 fn main() {
@@ -16,6 +16,12 @@ fn main() {
     let px: Vec<u32> = (0..side * side).map(|i| C[t.tile(i % side, i / side) as usize]).collect();
     std::fs::write(&out, lw_draw::png::encode_rgb(side as usize, side as usize, &px)).unwrap();
     println!("{} points of interest", t.pois.len());
+    // One open spot deep inside each region, for `LOTL_LANDING=x,y` screenshots.
+    for theme in 0..lw_shared::zones::THEMES as u8 {
+        let deep = |x: i32, y: i32| (-6..=6).all(|d: i32| t.zones[((y + d) * t.island + x) as usize] == theme && t.zones[(y * t.island + x + d) as usize] == theme);
+        let spot = (0..t.island * t.island).map(|i| (i * 7919) % (t.island * t.island)).map(|i| (i % t.island, i / t.island)).find(|&(x, y)| x > 8 && y > 8 && x < t.island - 8 && y < t.island - 8 && !blocked(t.tile(x, y)) && deep(x, y));
+        println!("  {}: {:?}", lw_shared::zones::THEME_NAMES[theme as usize], spot);
+    }
     // Close-ups of the ground as the game draws it: `views` are (x, y) in tiles.
     let (texels, warp) = lw_draw::ground::textures();
     let views: Vec<(f32, f32)> = a.get(4).map(|v| v.split(';').filter_map(|p| p.split_once(',')).map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())).collect()).unwrap_or_default();

@@ -20,3 +20,4 @@ pub mod rng;
 pub mod shot;
 pub mod terrain;
 pub mod town;
+pub mod zones;

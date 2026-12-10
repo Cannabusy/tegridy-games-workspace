@@ -170,9 +170,13 @@ pub const BAG_TTL: u32 = secs(60);
 pub const BAGS_PER_OWNER: usize = 6;
 
 /// The realm's side is this many tiles per square root of the seat count.
-pub const TILES_PER_ROOT_SEAT: i32 = 34;
+/// Monsters idle without a turn where no character is within `WARM_REACH` squares of
+/// `WARM_CHUNK` tiles: at least 32 tiles off, well past anyone's screen and any aggro range.
+pub const WARM_CHUNK: i32 = 16;
+pub const WARM_REACH: i32 = 3;
+pub const TILES_PER_ROOT_SEAT: i32 = 52;
 /// One monster camp per this many square tiles of realm (what the old 24-tile sizing gave).
-pub const CAMP_AREA: u32 = 832;
+pub const CAMP_AREA: u32 = 2000;
 
 #[derive(Clone, Copy, Debug)]
 pub struct WorldConfig {

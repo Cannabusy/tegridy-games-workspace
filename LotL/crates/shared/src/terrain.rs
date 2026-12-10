@@ -32,8 +32,16 @@ pub const DITCH: u8 = 13;
 pub const CONCRETE: u8 = 14;
 /// Bare earth: the scorched ground of the Wilderness, and the yards of ruins.
 pub const DIRT: u8 = 15;
-pub const TILE_KINDS: usize = 16;
-pub const TILE_NAMES: [&str; TILE_KINDS] = ["Ocean", "Shallows", "Sand", "Grassland", "Forest", "Swamp", "Snowfield", "Stone", "Lobby", "Safe zone", "Wall", "Dungeon floor", "Road", "Wilderness Ditch", "Concrete", "Dirt"];
+/// Grey ash: the ground of hellscapes.
+pub const ASH: u8 = 16;
+/// Molten rock: cannot be walked on (bullets fly over it).
+pub const LAVA: u8 = 17;
+/// Blighted purple earth: cursed land.
+pub const CURSED: u8 = 18;
+/// Broken floor and debris: the insides of ruined buildings, dead cities.
+pub const RUBBLE: u8 = 19;
+pub const TILE_KINDS: usize = 20;
+pub const TILE_NAMES: [&str; TILE_KINDS] = ["Ocean", "Shallows", "Sand", "Grassland", "Forest", "Swamp", "Snowfield", "Stone", "Lobby", "Safe zone", "Wall", "Dungeon floor", "Road", "Wilderness Ditch", "Concrete", "Dirt", "Ash", "Lava", "Cursed earth", "Rubble"];
 
 /// The lobby's centre, in tiles from the map's corner, and its radius.
 const LOBBY_AT: i32 = 18;
@@ -215,6 +223,8 @@ pub struct Terrain {
     pub pois: Vec<PoiSite>,
     /// Boss lairs out in the realm.
     pub lairs: Vec<Lair>,
+    /// Which region (`zones::WILDS`, `zones::HELLSCAPE`, ...) each tile of the island is in.
+    pub zones: Vec<u8>,
     /// Beyond this distance from the middle is the Wilderness.
     pub ditch: Fx,
 }
@@ -224,7 +234,7 @@ pub struct Terrain {
 /// `move_step`). Monsters find their way around walls with `kernel::nav`.
 #[inline]
 pub fn blocked(tile: u8) -> bool {
-    tile == OCEAN || tile == WALL
+    tile == OCEAN || tile == WALL || tile == LAVA
 }
 
 fn hash(seed: u64, x: i32, y: i32) -> u32 {
@@ -232,7 +242,7 @@ fn hash(seed: u64, x: i32, y: i32) -> u32 {
 }
 
 /// Smooth value noise, 0..=255, with features about `cell` tiles across.
-fn noise(seed: u64, x: i32, y: i32, cell: i32) -> i32 {
+pub(crate) fn noise(seed: u64, x: i32, y: i32, cell: i32) -> i32 {
     let (gx, gy) = (x.div_euclid(cell), y.div_euclid(cell));
     let ease = |f: i32| f * f * (3 * 256 - 2 * f) / 65536;
     let (fx, fy) = (ease(x.rem_euclid(cell) * 256 / cell), ease(y.rem_euclid(cell) * 256 / cell));
@@ -262,6 +272,13 @@ impl Terrain {
         let glade = GLADE_RADIUS >> FX_SHIFT;
         let ditch = ditch_radius(island) >> FX_SHIFT;
         let lobby_r = LOBBY_RADIUS >> FX_SHIFT;
+        let mut zones = vec![crate::zones::WILDS; (island * island) as usize];
+        for y in 0..side {
+            for x in 0..side {
+                let wander = (noise(seed ^ 0x70, x, y, 29) - 128, noise(seed ^ 0x71, x, y, 29) - 128);
+                zones[(y * island + x) as usize] = crate::zones::theme_at(seed, island, x, y, wander);
+            }
+        }
         for y in 0..side {
             for x in 0..side {
                 let (dx, dy) = (x - mid, y - mid);
@@ -286,7 +303,9 @@ impl Terrain {
                         let warm = noise(seed ^ 2, x, y, 34);
                         // Past the ditch the land is scorched: green ground turns to dirt.
                         let wild = d > ditch + 1 && noise(seed ^ 5, x, y, 7) < 200;
-                        if noise(seed ^ 3, x, y, 11) > 206 {
+                        let n = |salt: u64, cell: i32| noise(seed ^ salt, x, y, cell);
+                        let theme = zones[(y * island + x) as usize];
+                        let wilds = if noise(seed ^ 3, x, y, 11) > 206 {
                             SHALLOW
                         } else if noise(seed ^ 4, x, y, 9) > 205 {
                             ROCK
@@ -302,13 +321,14 @@ impl Terrain {
                             FOREST
                         } else {
                             GRASS
-                        }
+                        };
+                        crate::zones::ground(theme, &n, wilds)
                     }
                 };
                 map[(y * total + x) as usize] = tile;
             }
         }
-        let (sites, lairs) = place_pois(&mut map, seed, island, total, pois);
+        let (sites, lairs) = place_pois(&mut map, seed, island, total, pois, &zones);
 
         // Instance space: a strip of solid rock beside the island's square, never part of the
         // realm. Each slot gets a cave now so its monsters have somewhere to sleep; a new cave
@@ -318,7 +338,7 @@ impl Terrain {
                 map[(y * total + x) as usize] = WALL;
             }
         }
-        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois: sites, lairs, ditch: ditch_radius(island) };
+        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois: sites, lairs, zones, ditch: ditch_radius(island) };
         for slot in 0..(COLUMNS * (total / POCKET_PITCH)) as usize {
             terrain.pockets.push(Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0) });
             terrain.carve(slot, seed ^ slot as u64);
@@ -528,6 +548,12 @@ impl Terrain {
     }
 
     /// The lair whose room `p` is inside, if any.
+    /// The region (`zones::*`) a spot of the realm is in.
+    pub fn zone(&self, p: V2) -> u8 {
+        let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
+        if x < 0 || y < 0 || x >= self.island || y >= self.island { crate::zones::WILDS } else { self.zones[(y * self.island + x) as usize] }
+    }
+
     pub fn lair_at(&self, p: V2) -> Option<usize> {
         self.lairs.iter().position(|l| in_room(l.center(), LAIR_HALF, p))
     }
@@ -536,7 +562,7 @@ impl Terrain {
 /// Place the points of interest and boss lairs, join them to the middle with roads, dig the
 /// Wilderness Ditch, stamp the prefabs and lairs, and scatter ruined walls over the open land.
 /// Integers only, like the rest of generation.
-fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef]) -> (Vec<PoiSite>, Vec<Lair>) {
+fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef], zones: &[u8]) -> (Vec<PoiSite>, Vec<Lair>) {
     let mid = island / 2;
     let dist = |x: i32, y: i32| (((x - mid) * (x - mid) + (y - mid) * (y - mid)) as u32).isqrt() as i32;
     let ditch = ditch_radius(island) >> FX_SHIFT;
@@ -553,7 +579,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         let at = (ring_start(island, ring) >> FX_SHIFT) + w.max(h) / 2 + 1 + ((r >> 8) % (band - w.max(h) / 2).max(1) as u64) as i32;
         let (cx, cy) = angle_step(mid, mid, ((r >> 24) & 0xFFFF) as Angle, at);
         let (x0, y0) = (cx - w / 2, cy - h / 2);
-        let land = (y0..y0 + h).all(|y| (x0..x0 + w).all(|x| !matches!(get(map, x, y), OCEAN | MARBLE)));
+        let land = (y0..y0 + h).all(|y| (x0..x0 + w).all(|x| !matches!(get(map, x, y), OCEAN | MARBLE | LAVA)));
         let clear = (dist(cx, cy) - ditch).abs() > w.max(h) / 2 + 3;
         (land && clear && apart(taken, x0, y0, w, h, 6) && dist(cx, cy) > (GLADE_RADIUS >> FX_SHIFT) + w.max(h)).then_some((x0, y0))
     };
@@ -653,9 +679,20 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         }
     }
 
+    // Towns of ruined houses, hellish spires: each region's own buildings.
+    {
+        let glade = (GLADE_RADIUS >> FX_SHIFT) + 4;
+        let free = |map: &[u8], x: i32, y: i32| {
+            dist(x, y) > glade
+                && !matches!(get(map, x, y), OCEAN | SHALLOW | MARBLE | WALL | ROAD | DITCH | LAVA | GLADE)
+                && apart(&taken, x - 1, y - 1, 3, 3, 0)
+        };
+        crate::zones::build(map, seed, island, total, zones, &free);
+    }
+
     // Ruins: short broken walls over the open land, never touching another wall (so they can
     // never close a space off), never on a road, and never in the landing glade.
-    let ruins = island * island / 900;
+    let ruins = island * island / 600;
     for k in 0..ruins {
         let r = mix(seed ^ 0x2B1A_0000 ^ k as u64);
         let (x, y) = ((r % island as u64) as i32, ((r >> 16) % island as u64) as i32);
@@ -670,7 +707,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
             cells.extend((1..3).map(|i| if horiz { (ex, ey + i) } else { (ex + i, ey) }));
         }
         let free = cells.iter().all(|&(cx, cy)| {
-            (cy - 2..=cy + 2).all(|yy| (cx - 2..=cx + 2).all(|xx| !matches!(get(map, xx, yy), OCEAN | SHALLOW | MARBLE | WALL | ROAD | DITCH | GLADE)))
+            (cy - 2..=cy + 2).all(|yy| (cx - 2..=cx + 2).all(|xx| !matches!(get(map, xx, yy), OCEAN | SHALLOW | MARBLE | WALL | ROAD | DITCH | GLADE | LAVA)))
         });
         if free {
             for &(cx, cy) in &cells {

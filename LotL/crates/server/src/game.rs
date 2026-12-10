@@ -127,6 +127,11 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 
 pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
     let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
+    // A testing aid: drop everyone who enters the realm at one spot, to look at it.
+    h.world.landing_at = std::env::var("LOTL_LANDING").ok().and_then(|v| {
+        let (x, y) = v.split_once(',')?;
+        Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+    });
     if cfg.mature {
         h.mature();
     }

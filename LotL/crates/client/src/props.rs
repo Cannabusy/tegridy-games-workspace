@@ -26,7 +26,7 @@ pub struct Prop {
 }
 
 impl Prop {
-    fn read(dir: &Path, index: &Json, name: &str, tiles: f32) -> Option<Prop> {
+    pub(crate) fn read(dir: &Path, index: &Json, name: &str, tiles: f32) -> Option<Prop> {
         let d = index.get(name)?;
         let file = d.get("file")?.str()?;
         let n = d.get("frames")?.num()? as usize;
@@ -60,7 +60,7 @@ impl Prop {
         tile_px * self.tiles / self.h as f32
     }
 
-    fn rescale(&mut self, tile_px: i32) {
+    pub(crate) fn rescale(&mut self, tile_px: i32) {
         let k = (self.zoom(tile_px as f32).ceil() as usize).clamp(1, 12);
         if k == self.scale {
             return;

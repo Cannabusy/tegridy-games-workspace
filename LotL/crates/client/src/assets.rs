@@ -25,6 +25,8 @@ pub struct Art {
     pub bag: Sprite,
     /// Pixel-art props and effects (see `props.rs`).
     pub props: crate::props::Props,
+    /// Scenery by region (see `decor.rs`).
+    pub decor: crate::decor::Decor,
     /// The mouse cursors to pick from in Settings.
     pub cursors: crate::cursor::Cursors,
     /// Item icon art (`sprites/items`): key -> 32 px icon. See `icon_key`.
@@ -51,7 +53,7 @@ pub struct Art {
 
 /// The colour of each kind of ground on the minimap.
 pub const TILE_COLOR: [u32; TILE_KINDS] = [
-    0x22445A, 0x4A7C84, 0xC6B080, 0x5E7940, 0x3A5732, 0x4A553A, 0xD8DFE3, 0x7D7A74, 0xA7A49C, 0x6D8A4F, 0x343238, 0x544E5C, 0x434446, 0xA3241C, 0x93918A, 0x76603F,
+    0x22445A, 0x4A7C84, 0xC6B080, 0x5E7940, 0x3A5732, 0x4A553A, 0xD8DFE3, 0x7D7A74, 0xA7A49C, 0x6D8A4F, 0x343238, 0x544E5C, 0x434446, 0xA3241C, 0x93918A, 0x76603F, 0x4A4542, 0xE0561A, 0x553852, 0x6E6A62,
 ];
 
 const TIER_COLOR: [u32; 7] = [0x8C8F96, 0xB7BDC6, 0x6FA8DC, 0xA98CFF, 0xFFD24A, 0x5FE8FF, 0xFF6A4A];
@@ -255,6 +257,7 @@ impl Art {
             icons: (0..256).map(|_| OnceCell::new()).collect(),
             bag: Sprite::from_rgba(&[0; 4], 1, 1, 0, 0),
             props: crate::props::Props::load(&dir.join("sprites")),
+            decor: crate::decor::Decor::load(&dir.join("sprites")),
             cursors: crate::cursor::Cursors::load(&dir.join("sprites")),
             icon_art: read_icons(&dir.join("sprites").join("items")),
             tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 18, 2.0),
@@ -284,6 +287,7 @@ impl Art {
         self.tile_px = tile_px;
         self.atlas.rescale(tile_px);
         self.props.rescale(tile_px);
+        self.decor.rescale(tile_px);
         if self.shots_read {
             self.shots.rescale(&self.content, tile_px);
         } else {

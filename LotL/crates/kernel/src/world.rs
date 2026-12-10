@@ -420,6 +420,9 @@ pub struct TickStats {
 
 pub struct World {
     pub cfg: WorldConfig,
+    /// For screenshots and tests: where the realm portal drops everyone (in tiles), instead
+    /// of the landing glade. The server sets it from `LOTL_LANDING=x,y`.
+    pub landing_at: Option<(i32, i32)>,
     /// The content pack this world runs: its shots, enemies and dungeons. Swapping it for
     /// another between ticks is allowed (the editor does), as long as every monster's kind
     /// still exists in the new one.
@@ -468,6 +471,9 @@ pub struct World {
     heals: Vec<(V2, Fx, i32)>,
     /// Where the visitors in the realm are this tick: nothing spawns within sight of them.
     hide: Vec<V2>,
+    /// Which `WARM_CHUNK`-tile squares have a character within `WARM_REACH` squares this tick.
+    /// A monster idling anywhere else is out of everyone's sight and reach: it skips its turn.
+    warm: Vec<bool>,
     nav: Nav,
     level_seen: [bool; MAX_LEVEL as usize + 1],
     tier_seen: [bool; MAX_TIER as usize + 1],
@@ -553,10 +559,13 @@ impl World {
             let r = roll(cfg.seed ^ 0x1A12, n as u32, P_CAMP);
             let span = (terrain::RINGS - 2).max(1) as usize;
             let pick = ((tier as usize).saturating_sub(3) * content.lairs.len() / span + (r & 1) as usize).min(content.lairs.len() - 1);
-            monsters.push(Monster::new(k, 255, content.lairs[pick], tier, pos, &content));
-            for g in 0..2 {
+            // A region with a boss of its own keeps its lairs for it: demon lords in hellscapes.
+            let zone = terrain.zone(pos);
+            let boss = content.regions.get(zone as usize).and_then(|reg| reg.boss).unwrap_or(content.lairs[pick]);
+            monsters.push(Monster::new(k, 255, boss, tier, pos, &content));
+            for g in 0..2u64 {
                 let home = V2::new(pos.x + if g == 0 { -tiles(3) } else { tiles(3) }, pos.y + tiles(2));
-                monsters.push(Monster::new(k, 255, content.kind_for(tier, false), tier, home, &content));
+                monsters.push(Monster::new(k, 255, content.kind_in(tier, zone, false, mix(r ^ g)), tier, home, &content));
             }
             camps.push(Camp { pos, tier, boss: true });
         }
@@ -574,7 +583,7 @@ impl World {
                     if terrain::blocked(terrain.at(home)) || !terrain.line_open(pos, home, 0, true) {
                         home = pos;
                     }
-                    let kind = if def.kinds.is_empty() { content.kind_for(tier, false) } else { def.kinds[below(mix(rr), def.kinds.len() as u32) as usize] };
+                    let kind = if def.kinds.is_empty() { content.kind_in(tier, terrain.zone(home), false, mix(rr ^ 7)) } else { def.kinds[below(mix(rr), def.kinds.len() as u32) as usize] };
                     monsters.push(Monster::new(k, 255, kind, tier, home, &content));
                 }
                 camps.push(Camp { pos, tier, boss: false });
@@ -593,7 +602,7 @@ impl World {
                 match find_spot(&terrain, tier, r, &[]) {
                     Some(at) => {
                         (m.home, m.pos) = (at, at);
-                        m.kind = content.kind_for(tier, harsh(terrain.at(at)));
+                        m.kind = content.kind_in(tier, terrain.zone(at), harsh(terrain.at(at)), mix(r ^ 0x4B));
                         m.hp = m.max_hp(&content);
                     }
                     None => m.respawn_at = SPAWN_RETRY,
@@ -625,6 +634,7 @@ impl World {
         }
 
         World {
+            landing_at: None,
             cfg,
             content,
             tick: 0,
@@ -661,6 +671,7 @@ impl World {
             refunds: Vec::new(),
             heals: Vec::new(),
             hide: Vec::new(),
+            warm: Vec::new(),
             nav: Nav::default(),
             level_seen: [false; MAX_LEVEL as usize + 1],
             tier_seen: [false; MAX_TIER as usize + 1],
@@ -872,6 +883,9 @@ impl World {
 
     /// Where the portal sets a character down: somewhere in the glade, different each time.
     fn landing(&self, id: u32) -> V2 {
+        if let Some((x, y)) = self.landing_at {
+            return V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);
+        }
         let r = roll(self.cfg.seed ^ ((id as u64) << 20), self.tick, P_LAND);
         self.realm.step((r & 0xFFFF) as Angle, (tiles(3) + below(r >> 16, (terrain::GLADE_RADIUS - tiles(8)) as u32) as Fx) as i64)
     }
@@ -1060,6 +1074,21 @@ impl World {
             self.hide.push(c.pos);
         }
         self.nav.used = 0;
+        let chunks = (self.terrain.side + WARM_CHUNK - 1) / WARM_CHUNK;
+        self.warm.clear();
+        self.warm.resize((chunks * chunks) as usize, false);
+        for c in self.chars.iter().filter(|c| c.online && c.dead_until == 0) {
+            let (cx, cy) = (c.pos.x / tiles(WARM_CHUNK), c.pos.y / tiles(WARM_CHUNK));
+            for y in (cy - WARM_REACH).max(0)..=(cy + WARM_REACH).min(chunks - 1) {
+                for x in (cx - WARM_REACH).max(0)..=(cx + WARM_REACH).min(chunks - 1) {
+                    self.warm[(y * chunks + x) as usize] = true;
+                }
+            }
+        }
+        let warm = |p: V2, warm: &[bool]| {
+            let (x, y) = (p.x / tiles(WARM_CHUNK), p.y / tiles(WARM_CHUNK));
+            x < 0 || y < 0 || x >= chunks || y >= chunks || warm[(y * chunks + x) as usize]
+        };
         for i in 0..self.monsters.len() {
             let mut m = self.monsters[i];
             let def = content.monster(m.kind);
@@ -1072,7 +1101,7 @@ impl World {
                         match find_spot(&self.terrain, m.tier, r, &self.hide) {
                             Some(at) => {
                                 m.home = at;
-                                m.kind = content.kind_for(m.tier, harsh(self.terrain.at(at)));
+                                m.kind = content.kind_in(m.tier, self.terrain.zone(at), harsh(self.terrain.at(at)), mix(r ^ 0x4B));
                             }
                             None => m.respawn_at = tick + SPAWN_RETRY,
                         }
@@ -1088,6 +1117,21 @@ impl World {
                     m.target = NONE;
                     (m.phase, m.clock, m.way_on, m.sees) = (0, 0, false, true);
                 }
+                self.monsters[i] = m;
+                continue;
+            }
+            if m.target == NONE && !warm(m.pos, &self.warm) {
+                // Nobody anywhere near: it stands where it is and heals, and only its strolls go
+                // on (so it heads somewhere new once someone comes by). Most of a big realm is this.
+                if m.camp == ROAMER && (tick + i as u32 * 37) % STROLL_EVERY == 0 {
+                    let r = roll(self.cfg.seed ^ (i as u64) << 24, tick, P_SPAWN + 8);
+                    let to = m.home.step((r & 0xFFFF) as Angle, (tiles(2) + below(r >> 16, tiles(4) as u32) as Fx) as i64);
+                    let walk_r = def.radius().min(tenths(3));
+                    if self.terrain.ring(to) == m.tier && !terrain::blocked(self.terrain.at(to)) && self.terrain.line_open(m.home, to, walk_r, true) {
+                        m.home = to;
+                    }
+                }
+                (m.hp, m.clock, m.way_on, m.stuck) = (max_hp, 0, false, false);
                 self.monsters[i] = m;
                 continue;
             }

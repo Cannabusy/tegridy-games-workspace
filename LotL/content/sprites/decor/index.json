@@ -1,0 +1,888 @@
+{
+ "props": {
+  "tree_shadow1_1": {
+   "file": "decor/tree_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    29,
+    72
+   ],
+   "tiles": 1.85
+  },
+  "tree_shadow2_1": {
+   "file": "decor/tree_shadow2_1.png",
+   "frames": 1,
+   "anchor": [
+    29,
+    72
+   ],
+   "tiles": 1.85
+  },
+  "tree_shadow3_1": {
+   "file": "decor/tree_shadow3_1.png",
+   "frames": 1,
+   "anchor": [
+    29,
+    72
+   ],
+   "tiles": 1.85
+  },
+  "tree_shadow1_2": {
+   "file": "decor/tree_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    24,
+    61
+   ],
+   "tiles": 1.57
+  },
+  "tree_shadow2_3": {
+   "file": "decor/tree_shadow2_3.png",
+   "frames": 1,
+   "anchor": [
+    16,
+    39
+   ],
+   "tiles": 1.02
+  },
+  "tree_shadow3_2": {
+   "file": "decor/tree_shadow3_2.png",
+   "frames": 1,
+   "anchor": [
+    24,
+    61
+   ],
+   "tiles": 1.57
+  },
+  "plant_shadow1_2": {
+   "file": "decor/plant_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    21,
+    35
+   ],
+   "tiles": 0.93
+  },
+  "plant_shadow1_3": {
+   "file": "decor/plant_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    26
+   ],
+   "tiles": 0.7
+  },
+  "plant_shadow2_2": {
+   "file": "decor/plant_shadow2_2.png",
+   "frames": 1,
+   "anchor": [
+    21,
+    35
+   ],
+   "tiles": 0.93
+  },
+  "plant_shadow2_3": {
+   "file": "decor/plant_shadow2_3.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    26
+   ],
+   "tiles": 0.7
+  },
+  "plant_shadow3_1": {
+   "file": "decor/plant_shadow3_1.png",
+   "frames": 1,
+   "anchor": [
+    32,
+    56
+   ],
+   "tiles": 1.45
+  },
+  "plant_shadow3_3": {
+   "file": "decor/plant_shadow3_3.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    26
+   ],
+   "tiles": 0.7
+  },
+  "rock_shadow1_1": {
+   "file": "decor/rock_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    28,
+    54
+   ],
+   "tiles": 1.4
+  },
+  "rock_shadow1_4": {
+   "file": "decor/rock_shadow1_4.png",
+   "frames": 1,
+   "anchor": [
+    13,
+    25
+   ],
+   "tiles": 0.68
+  },
+  "rock_shadow2_2": {
+   "file": "decor/rock_shadow2_2.png",
+   "frames": 1,
+   "anchor": [
+    22,
+    42
+   ],
+   "tiles": 1.1
+  },
+  "broken_tree_shadow1_4": {
+   "file": "decor/broken_tree_shadow1_4.png",
+   "frames": 1,
+   "anchor": [
+    20,
+    29
+   ],
+   "tiles": 0.78
+  },
+  "broken_tree_shadow1_5": {
+   "file": "decor/broken_tree_shadow1_5.png",
+   "frames": 1,
+   "anchor": [
+    21,
+    24
+   ],
+   "tiles": 0.65
+  },
+  "rock_shadow2_4": {
+   "file": "decor/rock_shadow2_4.png",
+   "frames": 1,
+   "anchor": [
+    13,
+    25
+   ],
+   "tiles": 0.68
+  },
+  "rock_shadow3_3": {
+   "file": "decor/rock_shadow3_3.png",
+   "frames": 1,
+   "anchor": [
+    17,
+    31
+   ],
+   "tiles": 0.82
+  },
+  "rock_shadow3_1": {
+   "file": "decor/rock_shadow3_1.png",
+   "frames": 1,
+   "anchor": [
+    28,
+    54
+   ],
+   "tiles": 1.4
+  },
+  "bones_shadow1_3": {
+   "file": "decor/bones_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    12,
+    20
+   ],
+   "tiles": 0.55
+  },
+  "bones_shadow1_4": {
+   "file": "decor/bones_shadow1_4.png",
+   "frames": 1,
+   "anchor": [
+    16,
+    27
+   ],
+   "tiles": 0.72
+  },
+  "bones_shadow1_6": {
+   "file": "decor/bones_shadow1_6.png",
+   "frames": 1,
+   "anchor": [
+    24,
+    46
+   ],
+   "tiles": 1.2
+  },
+  "bones_shadow1_9": {
+   "file": "decor/bones_shadow1_9.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    62
+   ],
+   "tiles": 1.6
+  },
+  "bones_shadow1_15": {
+   "file": "decor/bones_shadow1_15.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    29
+   ],
+   "tiles": 0.78
+  },
+  "bones_shadow2_7": {
+   "file": "decor/bones_shadow2_7.png",
+   "frames": 1,
+   "anchor": [
+    17,
+    33
+   ],
+   "tiles": 0.88
+  },
+  "broken_tree_shadow1_2": {
+   "file": "decor/broken_tree_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    11,
+    30
+   ],
+   "tiles": 0.8
+  },
+  "broken_tree_shadow2_4": {
+   "file": "decor/broken_tree_shadow2_4.png",
+   "frames": 1,
+   "anchor": [
+    20,
+    29
+   ],
+   "tiles": 0.78
+  },
+  "broken_tree_shadow1_3": {
+   "file": "decor/broken_tree_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    27
+   ],
+   "tiles": 0.72
+  },
+  "thorn_plant_shadow1_4": {
+   "file": "decor/thorn_plant_shadow1_4.png",
+   "frames": 1,
+   "anchor": [
+    29,
+    44
+   ],
+   "tiles": 1.15
+  },
+  "thorn_plant_shadow1_5": {
+   "file": "decor/thorn_plant_shadow1_5.png",
+   "frames": 1,
+   "anchor": [
+    17,
+    25
+   ],
+   "tiles": 0.68
+  },
+  "thorn_plant_shadow1_3": {
+   "file": "decor/thorn_plant_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    12,
+    21
+   ],
+   "tiles": 0.57
+  },
+  "thorn_plant_shadow3_4": {
+   "file": "decor/thorn_plant_shadow3_4.png",
+   "frames": 1,
+   "anchor": [
+    29,
+    44
+   ],
+   "tiles": 1.15
+  },
+  "ruin_shadow1_3": {
+   "file": "decor/ruin_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    27,
+    52
+   ],
+   "tiles": 1.35
+  },
+  "ruin_shadow1_4": {
+   "file": "decor/ruin_shadow1_4.png",
+   "frames": 1,
+   "anchor": [
+    23,
+    44
+   ],
+   "tiles": 1.15
+  },
+  "ruin_shadow1_5": {
+   "file": "decor/ruin_shadow1_5.png",
+   "frames": 1,
+   "anchor": [
+    14,
+    20
+   ],
+   "tiles": 0.55
+  },
+  "ruin_shadow2_3": {
+   "file": "decor/ruin_shadow2_3.png",
+   "frames": 1,
+   "anchor": [
+    27,
+    52
+   ],
+   "tiles": 1.35
+  },
+  "ruin_shadow2_4": {
+   "file": "decor/ruin_shadow2_4.png",
+   "frames": 1,
+   "anchor": [
+    23,
+    44
+   ],
+   "tiles": 1.15
+  },
+  "ruin_shadow3_5": {
+   "file": "decor/ruin_shadow3_5.png",
+   "frames": 1,
+   "anchor": [
+    14,
+    20
+   ],
+   "tiles": 0.55
+  },
+  "grave_shadow1_1": {
+   "file": "decor/grave_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    8,
+    16
+   ],
+   "tiles": 0.45
+  },
+  "grave_shadow1_2": {
+   "file": "decor/grave_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    7,
+    16
+   ],
+   "tiles": 0.45
+  },
+  "grave_shadow1_3": {
+   "file": "decor/grave_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    8,
+    17
+   ],
+   "tiles": 0.47
+  },
+  "grave_shadow1_5": {
+   "file": "decor/grave_shadow1_5.png",
+   "frames": 1,
+   "anchor": [
+    6,
+    16
+   ],
+   "tiles": 0.45
+  },
+  "grave_shadow1_7": {
+   "file": "decor/grave_shadow1_7.png",
+   "frames": 1,
+   "anchor": [
+    7,
+    15
+   ],
+   "tiles": 0.42
+  },
+  "grave_shadow1_9": {
+   "file": "decor/grave_shadow1_9.png",
+   "frames": 1,
+   "anchor": [
+    8,
+    26
+   ],
+   "tiles": 0.7
+  },
+  "grave_shadow1_11": {
+   "file": "decor/grave_shadow1_11.png",
+   "frames": 1,
+   "anchor": [
+    12,
+    21
+   ],
+   "tiles": 0.57
+  },
+  "grave_shadow1_13": {
+   "file": "decor/grave_shadow1_13.png",
+   "frames": 1,
+   "anchor": [
+    9,
+    18
+   ],
+   "tiles": 0.5
+  },
+  "grave_shadow1_15": {
+   "file": "decor/grave_shadow1_15.png",
+   "frames": 1,
+   "anchor": [
+    10,
+    19
+   ],
+   "tiles": 0.53
+  },
+  "grave_shadow1_17": {
+   "file": "decor/grave_shadow1_17.png",
+   "frames": 1,
+   "anchor": [
+    9,
+    22
+   ],
+   "tiles": 0.6
+  },
+  "dead_tree_shadow1_1": {
+   "file": "decor/dead_tree_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    31,
+    87
+   ],
+   "tiles": 2.23
+  },
+  "dead_tree_shadow1_2": {
+   "file": "decor/dead_tree_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    29,
+    67
+   ],
+   "tiles": 1.73
+  },
+  "dead_tree_shadow1_3": {
+   "file": "decor/dead_tree_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    23,
+    43
+   ],
+   "tiles": 1.12
+  },
+  "dead_tree_shadow3_3": {
+   "file": "decor/dead_tree_shadow3_3.png",
+   "frames": 1,
+   "anchor": [
+    23,
+    43
+   ],
+   "tiles": 1.12
+  },
+  "dead_arm_shadow1_1": {
+   "file": "decor/dead_arm_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    30,
+    60
+   ],
+   "tiles": 1.55
+  },
+  "dead_arm_shadow1_3": {
+   "file": "decor/dead_arm_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    51
+   ],
+   "tiles": 1.32
+  },
+  "pile_sculls_shadow1": {
+   "file": "decor/pile_sculls_shadow1.png",
+   "frames": 1,
+   "anchor": [
+    35,
+    49
+   ],
+   "tiles": 1.27
+  },
+  "crystal_shadow1_2": {
+   "file": "decor/crystal_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    19,
+    34
+   ],
+   "tiles": 0.9
+  },
+  "crystal_shadow1_3": {
+   "file": "decor/crystal_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    13,
+    23
+   ],
+   "tiles": 0.62
+  },
+  "eye_plant_shadow1_1": {
+   "file": "decor/eye_plant_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    25,
+    54
+   ],
+   "tiles": 1.4
+  },
+  "eye_plant_shadow1_2": {
+   "file": "decor/eye_plant_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    19,
+    55
+   ],
+   "tiles": 1.43
+  },
+  "meat_flower_shadow1_2": {
+   "file": "decor/meat_flower_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    30,
+    54
+   ],
+   "tiles": 1.4
+  },
+  "meat_flower_shadow1_3": {
+   "file": "decor/meat_flower_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    20,
+    36
+   ],
+   "tiles": 0.95
+  },
+  "tentacle_plant_shadow1_3": {
+   "file": "decor/tentacle_plant_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    25,
+    54
+   ],
+   "tiles": 1.4
+  },
+  "many_eyes_plant_shadow1_1": {
+   "file": "decor/many_eyes_plant_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    22,
+    60
+   ],
+   "tiles": 1.55
+  },
+  "pustules_shadow1_1": {
+   "file": "decor/pustules_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    19,
+    32
+   ],
+   "tiles": 0.85
+  },
+  "pustules_shadow1_2": {
+   "file": "decor/pustules_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    26
+   ],
+   "tiles": 0.7
+  },
+  "rock_eyes_shadow1_2": {
+   "file": "decor/rock_eyes_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    27,
+    47
+   ],
+   "tiles": 1.23
+  },
+  "rock1_shadow1_2": {
+   "file": "decor/rock1_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    25,
+    57
+   ],
+   "tiles": 1.48
+  },
+  "rock2_shadow2_3": {
+   "file": "decor/rock2_shadow2_3.png",
+   "frames": 1,
+   "anchor": [
+    19,
+    37
+   ],
+   "tiles": 0.97
+  },
+  "rock3_shadow1_3": {
+   "file": "decor/rock3_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    26,
+    54
+   ],
+   "tiles": 1.4
+  },
+  "tubular_plant_shadow1_1": {
+   "file": "decor/tubular_plant_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    13,
+    32
+   ],
+   "tiles": 0.85
+  },
+  "bones_shadow1_2": {
+   "file": "decor/bones_shadow1_2.png",
+   "frames": 1,
+   "anchor": [
+    20,
+    36
+   ],
+   "tiles": 0.95
+  },
+  "bones_shadow1_5": {
+   "file": "decor/bones_shadow1_5.png",
+   "frames": 1,
+   "anchor": [
+    20,
+    27
+   ],
+   "tiles": 0.72
+  },
+  "jaws_plant_shadow1_1": {
+   "file": "decor/jaws_plant_shadow1_1.png",
+   "frames": 1,
+   "anchor": [
+    54,
+    125
+   ],
+   "tiles": 3.17
+  },
+  "ruins_shadow1_3": {
+   "file": "decor/ruins_shadow1_3.png",
+   "frames": 1,
+   "anchor": [
+    32,
+    53
+   ],
+   "tiles": 1.38
+  },
+  "ruins_shadow1_4": {
+   "file": "decor/ruins_shadow1_4.png",
+   "frames": 1,
+   "anchor": [
+    32,
+    53
+   ],
+   "tiles": 1.38
+  },
+  "ruins_shadow2_3": {
+   "file": "decor/ruins_shadow2_3.png",
+   "frames": 1,
+   "anchor": [
+    32,
+    53
+   ],
+   "tiles": 1.38
+  }
+ },
+ "themes": {
+  "wilds": {
+   "every": 22,
+   "props": [
+    "tree_shadow1_1",
+    "tree_shadow2_1",
+    "tree_shadow3_1",
+    "tree_shadow1_2",
+    "tree_shadow2_3",
+    "tree_shadow3_2",
+    "plant_shadow1_2",
+    "plant_shadow1_3",
+    "plant_shadow2_2",
+    "plant_shadow2_3",
+    "plant_shadow3_1",
+    "plant_shadow3_3",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2"
+   ]
+  },
+  "goblin-woods": {
+   "every": 12,
+   "props": [
+    "tree_shadow1_1",
+    "tree_shadow2_1",
+    "tree_shadow3_1",
+    "tree_shadow1_2",
+    "tree_shadow2_3",
+    "tree_shadow3_2",
+    "tree_shadow1_1",
+    "tree_shadow2_1",
+    "tree_shadow3_1",
+    "tree_shadow1_2",
+    "tree_shadow2_3",
+    "tree_shadow3_2",
+    "plant_shadow1_2",
+    "plant_shadow1_3",
+    "plant_shadow2_2",
+    "plant_shadow2_3",
+    "plant_shadow3_1",
+    "plant_shadow3_3",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5"
+   ]
+  },
+  "orc-badlands": {
+   "every": 26,
+   "props": [
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "rock_shadow2_4",
+    "rock_shadow3_3",
+    "rock_shadow3_1",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5",
+    "broken_tree_shadow1_2",
+    "broken_tree_shadow2_4",
+    "broken_tree_shadow1_3",
+    "thorn_plant_shadow1_4",
+    "thorn_plant_shadow1_5"
+   ]
+  },
+  "renegade-wastes": {
+   "every": 30,
+   "props": [
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "rock_shadow2_4",
+    "rock_shadow3_3",
+    "rock_shadow3_1",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "thorn_plant_shadow1_4",
+    "thorn_plant_shadow1_5",
+    "thorn_plant_shadow1_3",
+    "thorn_plant_shadow3_4",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5"
+   ]
+  },
+  "ruined-town": {
+   "every": 30,
+   "props": [
+    "ruin_shadow1_3",
+    "ruin_shadow1_4",
+    "ruin_shadow1_5",
+    "ruin_shadow2_3",
+    "ruin_shadow2_4",
+    "ruin_shadow3_5",
+    "plant_shadow1_2",
+    "plant_shadow1_3",
+    "plant_shadow2_2",
+    "plant_shadow2_3",
+    "plant_shadow3_1",
+    "plant_shadow3_3",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5",
+    "broken_tree_shadow1_2",
+    "rock_shadow1_1",
+    "rock_shadow1_4"
+   ]
+  },
+  "cursed-land": {
+   "every": 14,
+   "props": [
+    "grave_shadow1_1",
+    "grave_shadow1_2",
+    "grave_shadow1_3",
+    "grave_shadow1_5",
+    "grave_shadow1_7",
+    "grave_shadow1_9",
+    "grave_shadow1_11",
+    "grave_shadow1_13",
+    "grave_shadow1_15",
+    "grave_shadow1_17",
+    "grave_shadow1_1",
+    "grave_shadow1_2",
+    "grave_shadow1_3",
+    "grave_shadow1_5",
+    "grave_shadow1_7",
+    "grave_shadow1_9",
+    "grave_shadow1_11",
+    "grave_shadow1_13",
+    "grave_shadow1_15",
+    "grave_shadow1_17",
+    "dead_tree_shadow1_1",
+    "dead_tree_shadow1_2",
+    "dead_tree_shadow1_3",
+    "dead_tree_shadow3_3",
+    "dead_arm_shadow1_1",
+    "dead_arm_shadow1_3",
+    "pile_sculls_shadow1",
+    "crystal_shadow1_2",
+    "crystal_shadow1_3",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6"
+   ]
+  },
+  "hellscape": {
+   "every": 16,
+   "props": [
+    "eye_plant_shadow1_1",
+    "eye_plant_shadow1_2",
+    "meat_flower_shadow1_2",
+    "meat_flower_shadow1_3",
+    "tentacle_plant_shadow1_3",
+    "many_eyes_plant_shadow1_1",
+    "pustules_shadow1_1",
+    "pustules_shadow1_2",
+    "rock_eyes_shadow1_2",
+    "rock1_shadow1_2",
+    "rock2_shadow2_3",
+    "rock3_shadow1_3",
+    "tubular_plant_shadow1_1",
+    "bones_shadow1_2",
+    "bones_shadow1_5",
+    "jaws_plant_shadow1_1",
+    "ruins_shadow1_3",
+    "ruins_shadow1_4",
+    "ruins_shadow2_3"
+   ]
+  },
+  "dead-city": {
+   "every": 40,
+   "props": [
+    "ruin_shadow1_3",
+    "ruin_shadow1_4",
+    "ruin_shadow1_5",
+    "ruin_shadow2_3",
+    "ruin_shadow2_4",
+    "ruin_shadow3_5",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "rock_shadow1_1",
+    "rock_shadow1_4"
+   ]
+  }
+ }
+}

@@ -28,6 +28,7 @@ mod chat;
 mod cursor;
 mod front;
 mod props;
+mod decor;
 mod skin;
 mod vfx;
 mod game;

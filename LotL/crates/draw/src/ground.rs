@@ -29,6 +29,10 @@ const TILE_RANGE: [(u32, u32); TILE_KINDS] = [
     (0x6A1A14, 0xA82E22),
     (0x7E7C76, 0xA6A49C),
     (0x5E4B31, 0x8A7050),
+    (0x34302E, 0x58524C),
+    (0x9A2A0A, 0xFF8A24),
+    (0x3A2638, 0x5E4058),
+    (0x55514B, 0x837D73),
 ];
 
 /// Value noise that repeats every `GROUND_PERIOD` texels, 0..1, with features `cell` across.
@@ -118,6 +122,45 @@ fn texture(kind: usize) -> Vec<u32> {
                     c = shade(c, 1.0 + tone * 0.08);
                     if x % slab == 0 || y % slab == 0 {
                         c = shade(c, 0.72);
+                    }
+                }
+                ASH => {
+                    // Cinders: a few embers glowing in the grey.
+                    if h % 173 == 0 {
+                        c = mix_color(c, 0xFF6A20, 0.7);
+                    } else if h % 37 == 0 {
+                        c = shade(c, 0.7);
+                    }
+                }
+                LAVA => {
+                    // A dark cooling crust over the glow, in veins.
+                    let crust = tiled_noise(seed ^ 12, x, y, 16) * 0.6 + tiled_noise(seed ^ 13, x, y, 8) * 0.4;
+                    if crust > 0.58 {
+                        c = mix_color(0x2A1410, 0x4A2014, (crust - 0.58) * 3.0);
+                    } else if crust > 0.53 {
+                        c = shade(c, 1.2);
+                    }
+                }
+                CURSED => {
+                    // Dark veins through the blighted earth.
+                    let vein = tiled_noise(seed ^ 14, x, y, 32) * 0.6 + tiled_noise(seed ^ 15, x, y, 16) * 0.4;
+                    if (vein - 0.5).abs() < 0.012 {
+                        c = mix_color(c, 0x7A1E3A, 0.6);
+                    }
+                    if h % 89 == 0 {
+                        c = shade(c, 1.25);
+                    }
+                }
+                RUBBLE => {
+                    // Broken slabs and loose chunks.
+                    let slab = 32;
+                    let tone = (hash((x / slab) as u32, (y / slab) as u32, seed) % 100) as f32 / 100.0 - 0.5;
+                    c = shade(c, 1.0 + tone * 0.16);
+                    if (x % slab == 0 || y % slab == 0) && tiled_noise(seed ^ 16, x, y, 16) > 0.45 {
+                        c = shade(c, 0.7);
+                    }
+                    if h % 53 < 2 {
+                        c = shade(c, if h % 2 == 0 { 0.6 } else { 1.3 });
                     }
                 }
                 WALL => {

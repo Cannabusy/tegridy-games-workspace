@@ -14,6 +14,16 @@
     ],
     "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord", "zombie-general", "iron-warden"]
   },
+  "regions": [
+    { "id": "wilds", "enemies": [], "boss": "old-grizzly" },
+    { "id": "goblin-woods", "enemies": ["goblin-scout", "goblin-lancer"], "boss": "orc-warlord" },
+    { "id": "orc-badlands", "enemies": ["orc-warrior", "orc-berserker", "hyena"], "boss": "orc-warlord" },
+    { "id": "renegade-wastes", "enemies": ["renegade-soldier", "renegade-caster", "bandit-shooter", "renegade-assassin"], "boss": "renegade-commander" },
+    { "id": "ruined-town", "enemies": ["zombie-shambler", "zombie-cop", "zombie-soldier"], "boss": "zombie-general" },
+    { "id": "cursed-land", "enemies": ["toxic-zombie", "zombie-abomination", "arcane-elemental"], "boss": "the-bruiser" },
+    { "id": "hellscape", "enemies": ["demon-spawn", "imp", "hellbeast"], "boss": "demon-lord" },
+    { "id": "dead-city", "enemies": ["zombie-hulk", "renegade-hammer", "renegade-crusader", "renegade-sniper"], "boss": "iron-warden" }
+  ],
   "dungeons": [
     {
       "id": "wolf-den",

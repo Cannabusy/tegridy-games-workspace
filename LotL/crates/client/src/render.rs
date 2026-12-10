@@ -53,6 +53,8 @@ impl View {
 }
 
 enum Draw<'a> {
+    /// A piece of scenery (`decor.rs`).
+    Decor(usize),
     Me,
     Char(&'a Ent, u16),
     Monster(&'a Ent, u16),
@@ -177,6 +179,21 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if g.alive() && g.have_state {
         let (sx, sy) = v.at(me.0, me.1);
         order.push((sx, sy, Draw::Me));
+    }
+    // Scenery out in the realm, on the tiles in view.
+    if g.inside().is_none() && !g.in_lobby() {
+        let r = (v.w.hypot(v.h) * 0.5 / v.tile) as i32 + 3;
+        let (tx, ty) = (v.cx.floor() as i32, v.cy.floor() as i32);
+        for y in ty - r..=ty + r {
+            for x in tx - r..=tx + r {
+                if let Some((k, ox, oy)) = art.decor.at(&g.map, x, y) {
+                    let (sx, sy) = v.at(x as f32 + ox, y as f32 + oy);
+                    if sx > -4.0 * v.tile && sx < v.w + 4.0 * v.tile && sy > -v.tile && sy < v.h + 6.0 * v.tile {
+                        order.push((sx, sy, Draw::Decor(k)));
+                    }
+                }
+            }
+        }
     }
     for (owner, x, y) in g.pets.followers().filter(|p| v.sees(p.1, p.2)) {
         let (sx, sy) = v.at(x, y);
@@ -311,6 +328,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 }
             }
             Draw::Pet(_) => {}
+            Draw::Decor(k) => art.decor.draw(c, *k, sx, sy, v.tile),
             Draw::Sitter => crate::pets::draw_sitter(c, art, g, v, now, sx, sy),
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
         }

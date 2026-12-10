@@ -161,6 +161,9 @@ pub struct Content {
     pub lairs: Vec<u8>,
     /// Prefab points of interest the realm generator places and joins with roads.
     pub pois: Vec<PoiDef>,
+    /// Who lives in each kind of region (indexed by `zones::THEME_IDS`): the enemies that
+    /// roam there, and the boss of its lairs. Empty: the ring's own `tiers` and `lairs`.
+    pub regions: Vec<RegionDef>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u8; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -407,6 +410,29 @@ fn read_skin(o: &Json, rigs: &[Rig]) -> Result<Skin, String> {
     })
 }
 
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct RegionDef {
+    pub enemies: Vec<u8>,
+    pub boss: Option<u8>,
+}
+
+/// world.json's `regions`: one entry per kind of region that has its own inhabitants.
+fn read_regions(v: Option<&Json>, enemies: &[&str]) -> Result<Vec<RegionDef>, String> {
+    let mut out = vec![RegionDef::default(); crate::zones::THEMES];
+    for o in v.map(Json::items).unwrap_or(&[]) {
+        let id = text(o, "id")?;
+        let at = |e: String| format!("world.json: region \"{id}\": {e}");
+        let t = crate::zones::THEME_IDS.iter().position(|&t| t == id).ok_or_else(|| at(format!("no such region (there are {})", crate::zones::THEME_IDS.join(", "))))?;
+        for e in o.get("enemies").map(Json::items).unwrap_or(&[]) {
+            out[t].enemies.push(find_id(enemies, e, "enemy").map_err(at)? as u8);
+        }
+        if let Some(b) = o.get("boss") {
+            out[t].boss = Some(find_id(enemies, b, "enemy").map_err(at)? as u8);
+        }
+    }
+    Ok(out)
+}
+
 fn read_poi(o: &Json, enemies: &[&str]) -> Result<PoiDef, String> {
     let id = text(o, "id")?;
     let mut p = PoiDef::new(&id);
@@ -492,7 +518,8 @@ impl Content {
 
         let pois = each("world.json", world.get("pois").unwrap_or(&Json::Null), |o| read_poi(o, &enemy_ids))?;
 
-        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, ..Content::default() };
+        let regions = read_regions(world.get("regions"), &enemy_ids)?;
+        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -533,7 +560,7 @@ impl Content {
         }
         let enemies = self.monsters.len();
         let known = |k: u8| (k as usize) < enemies;
-        if !self.tiers.iter().flatten().chain(&self.lairs).chain(self.pois.iter().flat_map(|p| &p.kinds)).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().all(|&k| known(k))) {
+        if !self.tiers.iter().flatten().chain(&self.lairs).chain(self.pois.iter().flat_map(|p| &p.kinds)).chain(self.regions.iter().flat_map(|r| r.enemies.iter().chain(&r.boss))).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().all(|&k| known(k))) {
             return Err("world.json names an enemy that does not exist".into());
         }
         for (i, id) in PLAYER_SHOTS.iter().enumerate() {
@@ -585,6 +612,15 @@ impl Content {
         &self.dungeons[kind as usize % self.dungeons.len().max(1)]
     }
 
+    /// What roams a spot of danger ring `tier` in region `theme`: one of the region's own
+    /// enemies (picked by `r`), or the ring's ordinary kind for that ground.
+    pub fn kind_in(&self, tier: u8, theme: u8, harsh: bool, r: u64) -> u8 {
+        match self.regions.get(theme as usize) {
+            Some(reg) if !reg.enemies.is_empty() => reg.enemies[(r % reg.enemies.len() as u64) as usize],
+            _ => self.kind_for(tier, harsh),
+        }
+    }
+
     /// The ordinary kind for a tier, by whether the ground is harsh (sand, snow or swamp).
     pub fn kind_for(&self, tier: u8, harsh: bool) -> u8 {
         self.tiers[(tier.clamp(1, REALM_TIERS as u8) - 1) as usize][harsh as usize]
@@ -618,12 +654,19 @@ impl Content {
         if let Some(p) = self.pois.iter().find(|p| p.kinds.contains(&k)) {
             return Err(format!("the point of interest \"{}\" uses it", p.id));
         }
+        if let Some(t) = self.regions.iter().position(|r| r.enemies.contains(&k) || r.boss == Some(k)) {
+            return Err(format!("the region \"{}\" uses it", crate::zones::THEME_IDS[t]));
+        }
         if let Some(d) = self.dungeons.iter().find(|d| d.minion == k || d.boss == k || d.dropped_by.contains(&k)) {
             return Err(format!("the dungeon \"{}\" uses it", d.id));
         }
         self.monsters.remove(i);
         let down = |e: &mut u8| *e -= (*e > k) as u8;
         self.tiers.iter_mut().flatten().chain(&mut self.lairs).for_each(down);
+        self.pois.iter_mut().flat_map(|p| &mut p.kinds).for_each(down);
+        for r in &mut self.regions {
+            r.enemies.iter_mut().chain(&mut r.boss).for_each(down);
+        }
         for d in &mut self.dungeons {
             down(&mut d.minion);
             down(&mut d.boss);
@@ -795,7 +838,20 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois))]);
+        let regions = self
+            .regions
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| !r.enemies.is_empty() || r.boss.is_some())
+            .map(|(t, r)| {
+                let mut f = vec![("id", s(crate::zones::THEME_IDS[t])), ("enemies", Json::Arr(r.enemies.iter().map(|&k| enemy_id(k)).collect()))];
+                if let Some(b) = r.boss {
+                    f.push(("boss", enemy_id(b)));
+                }
+                obj(f)
+            })
+            .collect();
+        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois))]);
 
         Files { shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }
@@ -855,7 +911,14 @@ mod tests {
         c.remove_shot(1).unwrap();
         assert_eq!((c.shots.len(), names(&c)), (spare, before.clone()));
         let walker = c.monsters.iter().position(|m| m.id == "arcane-elemental").unwrap();
+        assert!(c.remove_enemy(walker).unwrap_err().contains("region"));
+        let haunt = |c: &Content| c.regions.iter().map(|r| r.enemies.iter().map(|&e| c.monster(e).id.clone()).collect::<Vec<_>>()).collect::<Vec<_>>();
+        for r in &mut c.regions {
+            r.enemies.retain(|&e| e as usize != walker);
+        }
+        let kept = haunt(&c);
         c.remove_enemy(walker).unwrap();
+        assert_eq!(haunt(&c), kept);
         c.link().unwrap();
         assert_eq!(names(&c), before.into_iter().filter(|b| b.0 != "arcane-elemental").collect::<Vec<_>>());
         assert_eq!(c.monster(c.dungeon(0).boss).id, "old-grizzly");

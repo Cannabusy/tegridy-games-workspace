@@ -542,7 +542,11 @@ fn monsters_do_not_stack() {
     let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
     let spot = V2::new(w.realm.x + tiles(10), w.realm.y + tiles(10));
     let ids: Vec<u32> = (0..6).map(|_| w.spawn_monster(0, 1, spot)).collect();
+    // Somebody near enough to see it (out of their aggro range): unwatched monsters just rest.
+    let watcher = w.add_character(Kind::Visitor, 7, 0);
+    w.set_online(watcher, true);
     for _ in 0..secs(10) {
+        w.chars[watcher as usize].pos = V2::new(spot.x + tiles(24), spot.y);
         w.step();
     }
     for (i, &a) in ids.iter().enumerate() {

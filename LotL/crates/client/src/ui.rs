@@ -16,7 +16,6 @@ use lw_shared::class::*;
 use lw_shared::dungeon;
 use lw_shared::fx::ONE;
 use lw_shared::item::{self, Gear, AT_BAG, AT_PACK, AT_QUICK, PACK_SLOTS};
-use lw_shared::terrain::TILE_NAMES;
 
 pub const BG: u32 = 0x04080D;
 pub const PANEL: u32 = 0x0A121A;
@@ -303,7 +302,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let place = if g.in_lobby() { "Lobby".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_name.clone() };
     c.label(small, x + 6, my + 4, &place, FROST);
     if !g.in_lobby() && !g.in_dungeon() {
-        let here = g.map.poi_at(g.pos, &g.content.pois).map_or(TILE_NAMES[g.map.at(g.pos) as usize % TILE_NAMES.len()], |p| p.name.as_str());
+        let here = g.map.poi_at(g.pos, &g.content.pois).map_or(lw_shared::zones::THEME_NAMES[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES], |p| p.name.as_str());
         c.label(small, x + 6, my + mh - 20, here, SOFT);
         let ring = g.map.ring(g.pos);
         if ring > 0 {

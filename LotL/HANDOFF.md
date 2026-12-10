@@ -379,6 +379,36 @@ for 10 s" and "monsters don't stack".
 - **Minimap turns with the camera**, with an N marker on its rim; boss lairs show as red dots.
 - Protocol 8: the welcome's camp tier byte is 1-10, `LAIR_MARK` (255) for a lair.
 
+### 2026-12-10: bigger realm, themed regions and ruined towns
+
+- **About 2.3x the land**: `TILES_PER_ROOT_SEAT` 34 -> 52 (1050 seats: a 1664-tile island). Hunting
+  points (`CAMP_AREA` 2000) stay as before; roamers grow with the land.
+- **Regions** (`shared/src/zones.rs`): the island is split into themed pockets (warped Voronoi cells
+  of `ZONE_CELL` tiles). Each theme has a span of danger rings it can appear in, so they get harsher
+  outward: The Wilds (middle), Goblin Woods, Orc Badlands, Renegade Wastes, Ruined Town, Cursed Land,
+  Hellscape, Dead City. Each has its own ground (`zones::ground`; new tiles ASH, LAVA (blocks like
+  a wall), CURSED, RUBBLE in terrain.rs and ground.rs), and `Terrain.zones` holds the region per tile.
+- **Who lives where**: `world.json` `"regions"` lists each theme's enemies and lair boss. Roamers,
+  respawns, POI guards and lair bosses pick from the region's list at their tier (`Content::kind_in`),
+  falling back to the ring's `tiers` list (The Wilds has no list, so it uses the ring tiers).
+- **Ruined towns**: Ruined Town and Dead City get a street grid (ROAD) and blocks of broken houses
+  (WALL outlines with a door and fallen gaps, RUBBLE/CONCRETE floors), built by `zones::build`.
+  Hellscape gets lone wall spires and lava pools.
+- **Scenery props** (client only, no collision): `tools/import_decor.py` cuts the Undead and Cursed Land
+  tilesets (uploads, zips in project files) into `content/sprites/decor/` with an `index.json` saying
+  which props each theme scatters and how often. `client/src/decor.rs` places them by hash of the tile,
+  so everyone sees the same ones. The minimap shows the region name.
+- **Performance at 1000+**: the spatial grids now hash cells into a table sized by the number of
+  entities (`kernel/src/grid.rs`); the old grid cleared and summed every cell of the map each tick,
+  which on the bigger map cost more than the monsters. Monsters with no target and nobody within
+  `WARM_REACH` chunks (32+ tiles) skip their turn except strolling and healing. Stress test (1500
+  seats, 1050 bot clients + 450 residents, ~14,300 monsters, one 4-core box running both): tick
+  mean 5.1 ms, p99 7.9 ms of 33 ms, world step 1.8 ms (was 2.2 ms on the small map, 4.6 ms on the big
+  one before the grid fix).
+- Testing aid: `LOTL_LANDING=x,y server ...` drops everyone who enters the realm at that tile;
+  `cargo run --release -p lw-draw --example overview -- SEED SIDE out.png` prints a spot per region.
+  Run the server with `--child` for load tests so it doesn't also start the other worlds.
+
 ### 2026-12-10: pets, eggs and the incubator
 
 - **Eggs** drop from kills (0.7% at danger 1 up to 1.9% at danger 5, 25% from bosses; better
