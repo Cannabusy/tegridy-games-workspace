@@ -33,8 +33,12 @@ pub const EGG_LOOKS: [[u8; 4]; RARITIES] = [[1, 13, 21, 3], [8, 11, 15, 22], [9,
 pub enum Look {
     /// One of the pet cat sheets (`pets/cat-N-<clip>.png`): side-on, animated.
     Cat(u8),
-    /// One of the dinosaurs (`pets/dino-<DINOS[n]>-<clip>.png`): eight facings, animated.
-    Dino(u8),
+    /// An eight-facing animal (`pets/<BEASTS[n]>-<clip>.png`): the dinosaurs and the animals
+    /// of the mega pack. Clips idle, walk, run, attack.
+    Beast(u8),
+    /// A side-on animal (`pets/side-<SIDES[n].0>-<clip>.png`), facing right, flipped for left:
+    /// bunnies and the otter. Clips idle and run, sometimes sleep.
+    Side(u8),
     /// A species no longer hatched (the old low-resolution birds). Saved pets of it are
     /// turned into a live species of the same rarity when they load (`live`).
     Retired,
@@ -55,19 +59,37 @@ const fn cat(name: &'static str, rarity: u8, n: u8) -> Species {
     Species { name, rarity, look: Look::Cat(n) }
 }
 
-const fn dino(name: &'static str, rarity: u8, n: u8) -> Species {
-    Species { name, rarity, look: Look::Dino(n) }
+const fn beast(name: &'static str, rarity: u8, n: u8) -> Species {
+    Species { name, rarity, look: Look::Beast(n) }
 }
 
-/// The dinosaur sheets, by `Look::Dino` number: `pets/dino-<name>-idle|walk|run|attack.png`.
-pub const DINOS: [&str; 14] = [
-    "gallimimus", "green-raptor", "velociraptor", "crocodile", "parasaurolophus", "blue-raptor", "dilophosaurus",
-    "stegosaurus", "red-raptor", "triceratops", "brachiosaurus", "t-rex", "armored-t-rex", "armored-triceratops",
+const fn side(name: &'static str, rarity: u8, n: u8) -> Species {
+    Species { name, rarity, look: Look::Side(n) }
+}
+
+/// Side-on sheets by `Look::Side` number: name, and whether it has a sleep clip.
+pub const SIDES: [(&str, bool); 8] = [
+    ("brown-bunny", false), ("grey-bunny", false), ("white-bunny", false), ("black-bunny", false),
+    ("patchy-bunny", false), ("fae-bunny", false), ("demon-bunny", false), ("otter", true),
+];
+
+/// The eight-facing sheets, by `Look::Beast` number: `pets/<name>-idle|walk|run|attack.png`.
+/// Add at the end.
+pub const BEASTS: [&str; 44] = [
+    "dino-gallimimus", "dino-green-raptor", "dino-velociraptor", "dino-crocodile", "dino-parasaurolophus", "dino-blue-raptor",
+    "dino-dilophosaurus", "dino-stegosaurus", "dino-red-raptor", "dino-triceratops", "dino-brachiosaurus", "dino-t-rex",
+    "dino-armored-t-rex", "dino-armored-triceratops",
+    // 14 on: the mega pack.
+    "beast-pig", "beast-sheep", "beast-penguin", "beast-turtle", "beast-monkey", "beast-husky",
+    "beast-golden-retriever", "beast-shepherd-dog", "beast-boar", "beast-deer", "beast-alpaca", "beast-ram", "beast-ostrich",
+    "beast-grey-wolf", "beast-brown-bear", "beast-chimp", "beast-stag", "beast-lioness", "beast-jaguar", "beast-zebra",
+    "beast-tiger", "beast-lion", "beast-polar-bear", "beast-grizzly", "beast-rhino", "beast-arabian-horse", "beast-white-tiger",
+    "beast-dire-wolf", "beast-mammoth", "beast-elephant",
 ];
 
 /// Every species, by id. Ids are saved: add new ones at the end, never reorder. The first
 /// thirty were mostly birds, now retired.
-pub const SPECIES: [Species; 44] = [
+pub const SPECIES: [Species; 82] = [
     retired("Chick", 0),
     retired("Sparrow", 0),
     retired("Pigeon", 0),
@@ -98,20 +120,58 @@ pub const SPECIES: [Species; 44] = [
     retired("Swan", 4),
     cat("Sphynx Cat", 4, 4),
     retired("Woodpecker", 3),
-    dino("Gallimimus", 0, 0),
-    dino("Green Raptor", 0, 1),
-    dino("Velociraptor", 1, 2),
-    dino("Crocodile", 1, 3),
-    dino("Parasaurolophus", 1, 4),
-    dino("Blue Raptor", 2, 5),
-    dino("Dilophosaurus", 2, 6),
-    dino("Stegosaurus", 2, 7),
-    dino("Red Raptor", 3, 8),
-    dino("Triceratops", 3, 9),
-    dino("Brachiosaurus", 3, 10),
-    dino("T-Rex", 4, 11),
-    dino("Armored T-Rex", 4, 12),
-    dino("Armored Triceratops", 4, 13),
+    beast("Gallimimus", 0, 0),
+    beast("Green Raptor", 0, 1),
+    beast("Velociraptor", 1, 2),
+    beast("Crocodile", 1, 3),
+    beast("Parasaurolophus", 1, 4),
+    beast("Blue Raptor", 2, 5),
+    beast("Dilophosaurus", 2, 6),
+    beast("Stegosaurus", 2, 7),
+    beast("Red Raptor", 3, 8),
+    beast("Triceratops", 3, 9),
+    beast("Brachiosaurus", 3, 10),
+    beast("T-Rex", 4, 11),
+    beast("Armored T-Rex", 4, 12),
+    beast("Armored Triceratops", 4, 13),
+    beast("Piglet", 0, 14),
+    beast("Lamb", 0, 15),
+    beast("Penguin", 0, 16),
+    beast("Turtle", 0, 17),
+    beast("Monkey", 0, 18),
+    side("Brown Bunny", 0, 0),
+    side("Grey Bunny", 0, 1),
+    side("White Bunny", 0, 2),
+    side("Black Bunny", 0, 3),
+    beast("Husky", 1, 19),
+    beast("Golden Retriever", 1, 20),
+    beast("Shepherd Dog", 1, 21),
+    beast("Boar", 1, 22),
+    beast("Deer", 1, 23),
+    beast("Alpaca", 1, 24),
+    beast("Ram", 1, 25),
+    beast("Ostrich", 1, 26),
+    side("Otter", 1, 7),
+    side("Patchy Bunny", 1, 4),
+    beast("Grey Wolf", 2, 27),
+    beast("Brown Bear", 2, 28),
+    beast("Chimp", 2, 29),
+    beast("Stag", 2, 30),
+    beast("Lioness", 2, 31),
+    beast("Jaguar", 2, 32),
+    beast("Zebra", 2, 33),
+    side("Fae Bunny", 2, 5),
+    beast("Tiger", 3, 34),
+    beast("Lion", 3, 35),
+    beast("Polar Bear", 3, 36),
+    beast("Grizzly", 3, 37),
+    beast("Rhino", 3, 38),
+    beast("Arabian Horse", 3, 39),
+    side("Demon Bunny", 3, 6),
+    beast("White Tiger", 4, 40),
+    beast("Dire Wolf", 4, 41),
+    beast("Mammoth", 4, 42),
+    beast("Elephant", 4, 43),
 ];
 
 /// A species that still hatches in place of `id`: itself, or for a retired one a live
@@ -504,6 +564,20 @@ mod tests {
     }
 
     #[test]
+    fn every_look_has_its_sheet_and_every_sheet_is_used() {
+        let mut beasts = vec![false; BEASTS.len()];
+        let mut sides = vec![false; SIDES.len()];
+        for s in &SPECIES {
+            match s.look {
+                Look::Beast(n) => beasts[n as usize] = true,
+                Look::Side(n) => sides[n as usize] = true,
+                _ => {}
+            }
+        }
+        assert!(beasts.iter().all(|&b| b) && sides.iter().all(|&b| b));
+    }
+
+    #[test]
     fn retired_birds_load_as_a_live_species_of_their_rarity() {
         for id in 0..SPECIES.len() as u8 {
             let l = live(id);
@@ -515,7 +589,7 @@ mod tests {
         }
         let (b, _) = Book::load("1;0;;;0.0.3.1.50.0.0.0.0");
         assert_eq!(b.pets[0].species, live(0));
-        assert!(matches!(species(b.pets[0].species).look, Look::Cat(_) | Look::Dino(_)));
+        assert!(matches!(species(b.pets[0].species).look, Look::Cat(_) | Look::Beast(_) | Look::Side(_)));
     }
 
     #[test]

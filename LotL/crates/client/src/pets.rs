@@ -43,19 +43,56 @@ struct CatArt {
     meow: Vec<[Sprite; 2]>,
 }
 
-/// One dinosaur's clips: eight facings (rows E, SE, S, SW, W, NW, N, NE on screen), eight
+/// One eight-facing animal's clips (a dinosaur or a mega-pack animal): eight facings (rows E, SE, S, SW, W, NW, N, NE on screen), eight
 /// frames each.
-pub struct DinoArt {
+pub struct BeastArt {
     idle: Vec<Vec<Sprite>>,
     walk: Vec<Vec<Sprite>>,
     run: Vec<Vec<Sprite>>,
     attack: Vec<Vec<Sprite>>,
+    /// How big the animal is drawn in its idle clip, in pixels (its longer side), for fitting
+    /// it in a box.
+    size: f32,
+}
+
+/// A side-on animal's clips, facing right and flipped to face left. `sleep` may be empty.
+pub struct SideArt {
+    idle: Vec<[Sprite; 2]>,
+    run: Vec<[Sprite; 2]>,
+    sleep: Vec<[Sprite; 2]>,
+    size: f32,
+}
+
+/// The longer side of what is drawn in the frames of row `row` (cells of `c` pixels).
+fn extent(img: &lw_draw::png::Image, c: usize, row: usize) -> f32 {
+    let (mut x0, mut y0, mut x1, mut y1) = (c, c, 0, 0);
+    for y in row * c..((row + 1) * c).min(img.h) {
+        for x in 0..img.w {
+            if img.rgba[(y * img.w + x) * 4 + 3] > 0 {
+                let (fx, fy) = (x % c, y % c);
+                (x0, y0, x1, y1) = (x0.min(fx), y0.min(fy), x1.max(fx), y1.max(fy));
+            }
+        }
+    }
+    (x1.saturating_sub(x0)).max(y1.saturating_sub(y0)).max(8) as f32
+}
+
+/// The lowest drawn line within a sheet's cells of height `c`: where the feet are.
+fn foot_of(img: &lw_draw::png::Image, c: usize) -> usize {
+    let mut foot = 0;
+    for y in 0..img.h {
+        if (0..img.w).any(|x| img.rgba[(y * img.w + x) * 4 + 3] > 0) {
+            foot = foot.max(y % c);
+        }
+    }
+    foot
 }
 
 pub struct PetArt {
     cats: Vec<CatArt>,
-    /// The dinosaurs, read the first time one is drawn (they are big sheets).
-    dinos: Vec<std::cell::OnceCell<Option<DinoArt>>>,
+    /// The eight-facing animals and the side-on ones, each read the first time it is drawn.
+    beasts: Vec<std::cell::OnceCell<Option<BeastArt>>>,
+    sides: Vec<std::cell::OnceCell<Option<SideArt>>>,
     dir: std::path::PathBuf,
     /// Egg designs: the whole egg, then five frames of hatching.
     eggs: Vec<Vec<Sprite>>,
@@ -96,8 +133,9 @@ fn read(dir: &Path, file: &str) -> Option<lw_draw::png::Image> {
 impl PetArt {
     pub fn load(sprites: &Path) -> PetArt {
         let dir = sprites.join("pets");
-        let dinos = (0..pet::DINOS.len()).map(|_| std::cell::OnceCell::new()).collect();
-        let mut art = PetArt { cats: Vec::new(), dinos, dir: dir.clone(), eggs: Vec::new(), incubator: Vec::new(), loaded: false };
+        let beasts = (0..pet::BEASTS.len()).map(|_| std::cell::OnceCell::new()).collect();
+        let sides = (0..pet::SIDES.len()).map(|_| std::cell::OnceCell::new()).collect();
+        let mut art = PetArt { cats: Vec::new(), beasts, sides, dir: dir.clone(), eggs: Vec::new(), incubator: Vec::new(), loaded: false };
         // A cat clip: 50 px frames in a row, the feet on row 32, facing right.
         let clip = |name: &str| -> Vec<[Sprite; 2]> {
             let Some(img) = read(&dir, name) else { return Vec::new() };
@@ -127,32 +165,54 @@ impl PetArt {
                 art.incubator.push(Sprite::from_rgba(&crop(&img, i * 26, 0, 26, 26), 26, 26, 13, 26));
             }
         }
-        art.loaded = !art.cats.iter().any(|c| c.idle.is_empty()) && pet::DINOS.iter().all(|d| dir.join(format!("dino-{d}-idle.png")).exists()) && art.eggs.len() >= 32 && art.incubator.len() == 5;
+        art.loaded = !art.cats.iter().any(|c| c.idle.is_empty()) && pet::BEASTS.iter().all(|d| dir.join(format!("{d}-idle.png")).exists()) && art.eggs.len() >= 32 && art.incubator.len() == 5;
         if !art.loaded {
             eprintln!("pet art is missing from {} (run tools/import_pets.py): pets are drawn as dots", dir.display());
         }
         art
     }
 
-    /// A dinosaur's art, read on first use.
-    fn dino(&self, n: u8) -> Option<&DinoArt> {
-        let cell = self.dinos.get(n as usize)?;
+    /// An eight-facing animal's art, read on first use.
+    fn beast(&self, n: u8) -> Option<&BeastArt> {
+        let cell = self.beasts.get(n as usize)?;
         cell.get_or_init(|| {
-            let name = pet::DINOS[n as usize];
+            let name = pet::BEASTS[n as usize];
             // A clip: eight square frames a row, eight rows of facings. The feet sit on the
             // lowest drawn line of the sheet's cells.
             let clip = |what: &str| -> Option<Vec<Vec<Sprite>>> {
-                let img = read(&self.dir, &format!("dino-{name}-{what}.png"))?;
+                let img = read(&self.dir, &format!("{name}-{what}.png"))?;
                 let c = img.w / 8;
-                let mut foot = 0;
-                for y in 0..img.h {
-                    if (0..img.w).any(|x| img.rgba[(y * img.w + x) * 4 + 3] > 0) {
-                        foot = foot.max(y % c);
-                    }
-                }
+                let foot = foot_of(&img, c);
                 Some((0..8).map(|row| (0..8).map(|f| Sprite::outlined(&crop(&img, f * c, row * c, c, c), c, c, (c / 2) as i32, foot as i32, OUTLINE)).collect()).collect())
             };
-            Some(DinoArt { idle: clip("idle")?, walk: clip("walk")?, run: clip("run")?, attack: clip("attack")? })
+            let size = read(&self.dir, &format!("{name}-idle.png")).map_or(48.0, |img| extent(&img, img.w / 8, 1));
+            Some(BeastArt { idle: clip("idle")?, walk: clip("walk")?, run: clip("run")?, attack: clip("attack")?, size })
+        })
+        .as_ref()
+    }
+
+    /// A side-on animal's art, read on first use.
+    fn side(&self, n: u8) -> Option<&SideArt> {
+        let cell = self.sides.get(n as usize)?;
+        cell.get_or_init(|| {
+            let (name, sleeps) = pet::SIDES[n as usize];
+            // Square frames in a row, facing right.
+            let clip = |what: &str| -> Option<Vec<[Sprite; 2]>> {
+                let img = read(&self.dir, &format!("side-{name}-{what}.png"))?;
+                let c = img.h;
+                let foot = foot_of(&img, c) as i32;
+                Some(
+                    (0..img.w / c)
+                        .map(|f| {
+                            let px = crop(&img, f * c, 0, c, c);
+                            [Sprite::outlined(&px, c, c, c as i32 / 2, foot, OUTLINE), Sprite::outlined(&flip(&px, c, c), c, c, c as i32 / 2, foot, OUTLINE)]
+                        })
+                        .collect(),
+                )
+            };
+            let sleep = if sleeps { clip("sleep")? } else { Vec::new() };
+            let size = read(&self.dir, &format!("side-{name}-idle.png")).map_or(32.0, |img| extent(&img, img.h, 0));
+            Some(SideArt { idle: clip("idle")?, run: clip("run")?, sleep, size })
         })
         .as_ref()
     }
@@ -309,9 +369,14 @@ impl Pets {
 
 // ---- Drawing in the world ----------------------------------------------------------------------
 
-/// Pixels of pet art to a tile, for cats and dinosaurs.
-const CAT_PX: f32 = 18.0;
-const DINO_PX: f32 = 16.0;
+/// Pixels of cat art to a tile.
+const CAT_PX: f32 = 27.0;
+
+/// How many tiles across an animal `size` pixels across in its art is drawn: bigger animals
+/// are bigger pets, but only a little, so a mammoth still trots at your heels.
+fn drawn_tiles(size: f32) -> f32 {
+    (0.55 + 0.012 * size).min(1.5)
+}
 
 /// Which of a dinosaur's eight facing rows shows a screen direction (x right, y down):
 /// 0 east, then clockwise.
@@ -372,8 +437,8 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
             let s = &clip[frame][screen_left as usize];
             c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / CAT_PX, &look);
         }
-        PetLook::Dino(n) => {
-            let Some(d) = pa.dino(n) else { return };
+        PetLook::Beast(n) => {
+            let Some(d) = pa.beast(n) else { return };
             let (clip, fps) = if since < 0.45 {
                 (&d.attack, 18.0)
             } else if f.speed > 4.0 {
@@ -389,8 +454,23 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
             let row = dino_row(b.0 - a.0, b.1 - a.1);
             let frame = if since < 0.45 { ((since * fps as f32) as usize).min(7) } else { ((now + owner as f64 * 0.31) * fps) as usize % 8 };
             if let Some(s) = clip.get(row).and_then(|r| r.get(frame)) {
-                c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / DINO_PX, &look);
+                c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, drawn_tiles(d.size) * v.tile / d.size, &look);
             }
+        }
+        PetLook::Side(n) => {
+            let Some(a) = pa.side(n) else { return };
+            let (clip, fps) = if since < 0.3 || f.speed >= 0.3 {
+                (&a.run, 12.0)
+            } else if now - f.still_since > 6.0 && !a.sleep.is_empty() {
+                (&a.sleep, 3.0)
+            } else {
+                (&a.idle, 8.0)
+            };
+            if clip.is_empty() {
+                return;
+            }
+            let frame = ((now + owner as f64 * 0.31) * fps) as usize % clip.len();
+            c.blit_scaled(&clip[frame][screen_left as usize], sx as i32, sy as i32 + (0.05 * v.tile) as i32, drawn_tiles(a.size) * v.tile / a.size, &look);
         }
         PetLook::Retired => {}
     }
@@ -471,11 +551,20 @@ fn portrait(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, foot: i32, scale: 
                 c.blit_scaled(&s[0], cx, foot, scale, &Look::PLAIN);
             }
         }
-        PetLook::Dino(n) => {
+        PetLook::Side(n) => {
+            if let Some(a) = pa.side(n) {
+                if let Some(s) = a.idle.get((now * 8.0) as usize % a.idle.len().max(1)) {
+                    c.blit_scaled(&s[0], cx, foot, (28.0 * scale / a.size).clamp(0.4, 3.0), &Look::PLAIN);
+                }
+            }
+        }
+        PetLook::Beast(n) => {
             // Three-quarter view, facing down and right, at about a cat's size in the box.
-            if let Some(s) = pa.dino(n).and_then(|d| d.idle.get(1)).and_then(|r| r.get((now * 7.0) as usize % 8)) {
-                let fit = scale * 0.7 * 64.0 / s.w.max(64) as f32;
-                c.blit_scaled(s, cx, foot + 4, fit, &Look::PLAIN);
+            if let Some(d) = pa.beast(n) {
+                let fit = (30.0 * scale / d.size).clamp(0.4, 3.0);
+                if let Some(s) = d.idle.get(1).and_then(|r| r.get((now * 7.0) as usize % 8)) {
+                    c.blit_scaled(s, cx, foot + 4, fit, &Look::PLAIN);
+                }
             }
         }
         PetLook::Retired => {}

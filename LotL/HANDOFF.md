@@ -386,8 +386,12 @@ for 10 s" and "monsters don't stack".
   Common 150, Uncommon 450, Rare 1,200, Epic 3,000, Legendary 7,500 gold. Up to 6 eggs.
 - **Incubator** beside her: one egg at a time, hatches in `HATCH_SECS` = 60 s (testing value,
   `shared/src/pet.rs`), keeps counting while you are away, and the time left is saved.
-- **Pets** (up to 8): 6 animated cats (Pet Cats Pack) and 14 dinosaurs (2D Dinosaurs Pack 1,
-  eight facings), each tied to a rarity. The old 8 px birds are retired (Austin: too low-res):
+- **Pets** (up to 8): 58 species, each tied to a rarity: 6 cats (Pet Cats Pack, side-on), 14
+  dinosaurs (2D Dinosaurs Pack 1) and 30 animals from the 2D Animals mega Pack (both eight
+  facings, `Look::Beast`, `pet::BEASTS`), and 7 bunnies plus an otter (side-on, `Look::Side`,
+  `pet::SIDES`). The mega pack's chicken (8 px) and the free dog pack (one idle row) were
+  left out as too small or too bare. Drawn size grows only a little with the animal
+  (`drawn_tiles` in client/src/pets.rs: about 0.8 tiles for a dog, 1.3 for an elephant). The old 8 px birds are retired (Austin: too low-res):
   their ids stay in `SPECIES` as `Look::Retired`, never hatch, and a saved one loads as a live
   species of the same rarity (`pet::live`). A hatch is the egg's rarity, 1 in 12 one better. Rarity
   gives 1/2/2/3/3 random abilities, each with a 0-100% quality roll: Mend (heal), Focus
@@ -410,7 +414,8 @@ for 10 s" and "monsters don't stack".
   players' shots" (default 60%, 0 hides): `Vol::other` marks other players' and their pets'
   volleys; enemy shots and your own stay solid.
 - Art: `python tools/import_pets.py --packs <folder with the pack zips and the dinosaur .rar>`
-  rebuilds `content/sprites/pets/` (dinosaurs: every other frame, 8 a row, rows E SE S SW W NW
+  rebuilds `content/sprites/pets/` (the mega pack is read from its zip, which has 73k files;
+  dinosaurs and mega-pack animals: every other frame, 8 a row, rows E SE S SW W NW
   N NE; read lazily by the client). Headless check: `--station pets`. Tests: `kernel/tests/pets.rs` and `shared/src/pet.rs`.
 
 ### 2026-12-10: safezone, hideout, bank, gold, shop and Market
