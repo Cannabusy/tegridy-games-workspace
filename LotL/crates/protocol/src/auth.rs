@@ -176,6 +176,7 @@ pub const MAX_PASSWORD: usize = 64;
 /// `C_LOGIN, protocol, mode, username length, username, key[32]`.
 pub const C_LOGIN: u8 = 20;
 /// `C_PLAY, mode, class, name`: enter the world as one of your characters on this world.
+/// A new character (`PLAY_NEW`) takes the account's name; the name sent is ignored.
 pub const C_PLAY: u8 = 21;
 /// `C_DELETE, class, name`: delete one of your characters on this world.
 pub const C_DELETE: u8 = 22;
@@ -219,7 +220,7 @@ pub fn account_message(code: u8) -> &'static str {
         ACC_BAD_NAME => "Usernames are 3 to 16 letters, digits, _ or -, starting with a letter.",
         ACC_LOCKED => "Too many wrong passwords. Wait a minute and try again.",
         ACC_VERSION => "This client and the server are different versions.",
-        ACC_CHAR_TAKEN => "Another player already uses that name.",
+        ACC_CHAR_TAKEN => "You already have a character of that class on this world.",
         ACC_SLOTS => "No free character slot on this world.",
         ACC_CHAR_BAD_NAME => "Names are 3 to 16 letters, digits, _ or -, starting with a letter.",
         ACC_NO_CHAR => "That character is not on this account.",

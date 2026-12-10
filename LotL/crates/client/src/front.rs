@@ -85,7 +85,6 @@ pub struct Front {
     picked: usize,
     delete_armed: Option<(usize, f64)>,
     pub new_class: u8,
-    pub new_name: String,
     link: Option<net::Link>,
     waiting: Option<(Wait, f64)>,
     last_click: (i32, f64),
@@ -119,7 +118,6 @@ impl Front {
             picked: 0,
             delete_armed: None,
             new_class: lw_shared::class::KNIGHT,
-            new_name: String::new(),
             link: None,
             waiting: None,
             last_click: (-1, 0.0),
@@ -240,8 +238,14 @@ impl Front {
         if let Some(link) = &mut self.link {
             link.send(&b);
         }
-        self.last_char = name.to_string();
+        // A new character takes the account's name (the server sees to that).
+        self.last_char = if mode == PLAY_EXISTING { name.to_string() } else { self.chars.iter().find(|c| c.class == class).map_or_else(|| self.account(), |c| c.name.clone()) };
         self.waiting = Some((Wait::Welcome, now));
+    }
+
+    /// The account's name as it was made: every new character's name.
+    fn account(&self) -> String {
+        self.roster.as_ref().map_or_else(|| self.user.clone(), |r| r.account.clone())
     }
 
     fn take_roster(&mut self, r: Roster) {
@@ -669,17 +673,18 @@ impl Front {
                     }
                     ui::shadow(c, art, x + cw / 2, y + 130);
                     art.atlas.draw(c, art.class_skin(ce.class), if chosen { RUN } else { IDLE }, 16384, At::Time(now + slot as f64 * 0.37), x + cw / 2, y + 128, &Look::PLAIN);
-                    c.text(&art.body, x + (cw - art.body.width(&ce.name)) / 2, y + 140, &ce.name, FROST);
-                    let what = format!("Level {} {}", ce.level, class(ce.class).name);
-                    c.text(&art.small, x + (cw - art.small.width(&what)) / 2, y + 164, &what, col);
-                    // What it carries: its weapon, and its gold.
+                    // Every character carries the account's name, so the card leads with the class.
+                    let cname = class(ce.class).name;
+                    c.text(&art.body, x + (cw - art.body.width(cname)) / 2, y + 140, cname, col);
+                    let what = if ce.name.eq_ignore_ascii_case(&self.account()) { format!("Level {}", ce.level) } else { format!("Level {}  -  {}", ce.level, ce.name) };
+                    c.text(&art.small, x + (cw - art.small.width(&what)) / 2, y + 164, &what, SOFT);
+                    // What it wields.
                     skin::slot(c, x + 16, y + 186, 36, 36, false);
                     if let Some(sprite) = art.icon(ce.weapon as u32) {
                         c.blit(sprite, x + 34, y + 204, &Look::PLAIN);
                     }
                     let weapon = lw_shared::item::item(ce.weapon).map_or("Bare hands".to_string(), |i| i.name());
-                    c.text(&art.small, x + 60, y + 188, &clip(art, &weapon, cw - 70), SOFT);
-                    c.text(&art.small, x + 60, y + 205, &format!("{} gold", ce.gold), RESIN);
+                    c.text(&art.small, x + 60, y + 196, &clip(art, &weapon, cw - 70), SOFT);
                     if hot && ev.click {
                         self.picked = slot;
                         self.delete_armed = None;
@@ -755,8 +760,11 @@ impl Front {
         self.screen = Screen::Create;
         self.error.clear();
         self.notice.clear();
-        if self.new_name.is_empty() && !self.chars.iter().any(|c| c.name.eq_ignore_ascii_case(&self.user)) {
-            self.new_name = self.user.clone();
+        // Start on a class the account does not have here yet.
+        if self.chars.iter().any(|c| c.class == self.new_class) {
+            if let Some(&free) = PLAYABLE.iter().find(|&&k| !self.chars.iter().any(|c| c.class == k)) {
+                self.new_class = free;
+            }
         }
     }
 
@@ -765,37 +773,25 @@ impl Front {
     fn create_screen(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) {
         let (w, h) = (c.w as i32, c.h as i32);
         let world = self.worlds().get(self.world).map_or("World".to_string(), |w| w.name.clone());
-        header(c, art, w, "NEW CHARACTER", &format!("on {world}"));
+        header(c, art, w, "NEW CHARACTER", &format!("{} on {world}", self.account()));
         if button(c, &art.body, ev, 22, 22, 128, 38, "Back", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none()) {
             self.screen = Screen::Characters;
             self.error.clear();
             return;
         }
-        for &ch in &ev.text {
-            if (ch.is_ascii_alphanumeric() || ch == '_' || ch == '-') && self.new_name.len() < 16 {
-                self.new_name.push(ch);
-            }
-        }
-        if ev.hit(KEY_BACK) {
-            self.new_name.pop();
-        }
-        let fw = 320;
-        ui::field(c, art, ev, (w - fw) / 2, 82, fw, "NAME", &self.new_name, true, now);
-        let top = 150;
+        let top = 110;
         ui::class_cards(c, art, ev, &mut self.new_class, top, now);
-        let ready = valid_name(&self.new_name) && self.waiting.is_none() && playable(self.new_class);
+        // One character of each class per world: they all go by the account's name.
+        let owned = self.chars.iter().any(|ch| ch.class == self.new_class);
+        let ready = !owned && self.waiting.is_none() && playable(self.new_class);
         let by = (top + 412).min(h - 80);
         if button(c, &art.body, ev, w / 2 - 130, by, 260, 46, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
-            let (class, name) = (self.new_class, self.new_name.clone());
+            let (class, name) = (self.new_class, self.account());
             self.play(PLAY_NEW, class, &name, now);
         }
-        if !self.new_name.is_empty() && !valid_name(&self.new_name) {
-            self.error = account_message(ACC_CHAR_BAD_NAME).into();
-        } else if self.error == account_message(ACC_CHAR_BAD_NAME) {
-            self.error.clear();
-        }
-        message(c, art, w / 2, by + 58, &self.error, &self.notice);
-        let _ = PLAYABLE;
+        let note = if owned { format!("You already have a {} on {world}.", class(self.new_class).name) } else { String::new() };
+        message(c, art, w / 2, by + 58, if self.error.is_empty() { &note } else { &self.error }, &self.notice);
+        let _ = now;
     }
 }
 

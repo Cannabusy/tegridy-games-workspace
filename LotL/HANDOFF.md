@@ -186,8 +186,8 @@ points of interest, boss lairs. The fifth ring starts at the red Wilderness Ditc
 character. Accounts live in `data/users.tsv` (salted PBKDF2-HMAC-SHA256, 12,000 rounds; the
 password never leaves the client, only a SHA-256 "login key" of it). Five wrong passwords lock a
 name for a minute. Accounts are shared by every world on the machine; characters belong to one
-world (8 slots per account per world). A character name belongs to one account; that account may
-use it for each class. Deleting a character writes its last state to `data/deleted.tsv` first.
+world (8 slots per account per world). Characters have no names of their own: a new one takes
+the account's username, so an account has at most one character of each class on a world. Deleting a character writes its last state to `data/deleted.tsv` first.
 
 **Worlds.** `worlds.cfg` lists the worlds (heading | name | address | seats | note). The server you
 start (run.bat) is World 1 and starts every other local world in the list as a child process

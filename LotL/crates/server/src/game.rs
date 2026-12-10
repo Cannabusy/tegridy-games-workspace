@@ -445,6 +445,12 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
     if !h.seats.has_room() {
         return Reply::Refused { conn, reason: REFUSED_FULL };
     }
+    // A new character is named after the account: the username is the player's name, so an
+    // account has at most one character of each class on a world. (Characters saved before
+    // this keep their names.)
+    let display = owners.display.get(account).cloned().unwrap_or_else(|| account.to_string());
+    let name = if mode == PLAY_EXISTING { name.to_string() } else { owners.mine(accounts, account).into_iter().map(|(_, n)| n).find(|n| accounts.get(&account_key(n, class)).is_some()).unwrap_or(display) };
+    let name = name.as_str();
     let ch = match (accounts.get(&account_key(name, class)).copied(), mode) {
         (Some(ch), PLAY_EXISTING | PLAY_ANY) if owners.of.get(&ch).is_some_and(|a| a == account) => ch,
         (Some(ch), PLAY_EXISTING) if owners.of.get(&ch).is_some_and(|a| a != account) => return refuse(owners, h, accounts, ACC_NO_CHAR),
