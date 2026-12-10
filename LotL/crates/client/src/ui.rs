@@ -161,6 +161,10 @@ pub struct Meter {
 pub struct Hud {
     /// The slot an item is being dragged from.
     drag: Option<u8>,
+    /// The slot under the mouse this frame, if any.
+    pub hover: Option<u8>,
+    /// The open bank window: a pack item let go over it goes into the bank.
+    pub drop_zone: Option<(i32, i32, i32, i32)>,
     was_down: bool,
     last_click: (u8, f64),
     /// The performance panel is showing.
@@ -214,6 +218,8 @@ pub fn clip_text(font: &Font, s: &str, w: i32) -> String {
 
 pub enum Act {
     Move(u8, u8),
+    /// Put pack slot n into the open bank.
+    ToBank(u8),
     Use(u8),
     /// Drink from a quick slot: 0 health, 1 mana.
     Drink(u8),
@@ -240,6 +246,7 @@ fn rarity_edge(g: Gear) -> Option<u32> {
 /// The in-game display: the sidebar (map, vitals, stats, what you wear and carry, loot), and
 /// over the world only what the moment needs: a portal prompt, a boss's health, death.
 pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut Hud, view: &View, now: f64, autofire: bool) -> Vec<Act> {
+    st.hover = None;
     let mut acts = Vec::new();
     st.tip = None;
     let (small, body) = (&art.small, &art.body);
@@ -492,6 +499,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let (sx, sy) = slot_at(at);
         inside(ev, sx, sy, S, S)
     });
+    st.hover = hover;
     for &at in &slots {
         let (sx, sy) = slot_at(at);
         let id = held(g, at);
@@ -580,6 +588,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     }
                 }
                 Some(to) if to != from && to < AT_QUICK => acts.push(Act::Move(from, to)),
+                // Let go over the open bank: into it.
+                None if from >= AT_PACK && from < AT_BAG && st.drop_zone.is_some_and(|(zx, zy, zw, zh)| ev.mouse.0 >= zx && ev.mouse.0 < zx + zw && ev.mouse.1 >= zy && ev.mouse.1 < zy + zh) => {
+                    acts.push(Act::ToBank(from - AT_PACK));
+                }
+                None if st.drop_zone.is_some_and(|(zx, zy, zw, zh)| ev.mouse.0 >= zx && ev.mouse.0 < zx + zw && ev.mouse.1 >= zy && ev.mouse.1 < zy + zh) => {}
                 // Let go over the world: onto the ground, into the bag here or a new one.
                 None if ev.mouse.0 < x0 && from < AT_BAG => {
                     let spot = g.bag_here().and_then(|b| b.items.iter().position(|&i| i == 0)).unwrap_or(0);

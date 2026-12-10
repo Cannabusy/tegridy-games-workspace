@@ -61,18 +61,21 @@ pub fn lobby_tile(x: i32, y: i32, r: i32) -> u8 {
 
 // ---- The hideout ----------------------------------------------------------------------------
 
-/// Bank chests in the hideout, and slots in each.
-pub const VAULT_CHESTS: usize = 6;
-pub const CHEST_SLOTS: usize = 8;
-pub const VAULT_SLOTS: usize = VAULT_CHESTS * CHEST_SLOTS;
+/// The bank: one chest in the hideout. It starts with `VAULT_START` slots and grows by
+/// `VAULT_STEP` for `VAULT_UPGRADE_PRICE` gold (or a bank expansion token), up to `VAULT_MAX`.
+pub const VAULT_CHESTS: usize = 1;
+pub const VAULT_STEP: usize = 8;
+pub const VAULT_START: usize = 8;
+pub const VAULT_MAX: usize = 160;
+pub const VAULT_UPGRADE_PRICE: i64 = 500;
 
 /// The hideout room inside its pocket, in tiles from the pocket's corner: x0, y0, x1, y1
 /// (inclusive floor).
 pub const ROOM: (i32, i32, i32, i32) = (9, 11, 31, 33);
 /// Where you arrive, and the way back out.
 pub const HIDEOUT_DOOR: (i32, i32) = (20, 31);
-/// The six bank chests along the north wall, in two groups of three.
-pub const CHESTS: [(i32, i32); VAULT_CHESTS] = [(11, 13), (14, 13), (17, 13), (23, 13), (26, 13), (29, 13)];
+/// The bank chest, against the north wall at the top of the runner.
+pub const CHESTS: [(i32, i32); VAULT_CHESTS] = [(20, 13)];
 
 /// The hideout's ground, at (x, y) tiles from its pocket's corner: a walled room with a
 /// marble runner from the door up to the chests, and four pillars.
@@ -161,6 +164,7 @@ pub fn shop_item(goods: Goods, class: u8) -> item::Gear {
 pub fn base_value(id: item::Gear) -> i64 {
     match item::item(id) {
         Some(it) if it.slot == item::KEY => 60,
+        Some(it) if it.slot == item::TOKEN => 50_000,
         Some(it) if it.slot == item::POTION => 5,
         Some(it) => 6 * (it.tier as i64 + 1) * (it.tier as i64 + 1),
         None => 0,

@@ -308,6 +308,9 @@ fn main() {
             if talk.wheel(&ev, g.chat.len()) {
                 ev.wheel = 0;
             }
+            if stations.wheel(&ev) {
+                ev.wheel = 0;
+            }
         }
         if ev.wheel != 0 && session.is_some() && page == ui::Page::Closed {
             tiles_across = (tiles_across - ev.wheel as f32 * 2.0).clamp(16.0, 36.0);
@@ -458,6 +461,7 @@ fn main() {
                 match act {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
+                    ui::Act::ToBank(slot) => g.trade_req(link, &stations.drop_into_bank(slot)),
                     ui::Act::Drink(k) => {
                         if k == 0 {
                             potion = true;
@@ -481,8 +485,13 @@ fn main() {
                 g.action(link, ACT_FORGE, reroll as u8, 0);
             }
             hud.busy |= over_anvil;
+            stations.pack_hover = hud.hover.filter(|&at| (lw_shared::item::AT_PACK..lw_shared::item::AT_BAG).contains(&at)).map(|at| at - lw_shared::item::AT_PACK);
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
                 g.trade_req(link, &req);
+            }
+            hud.drop_zone = stations.bank_rect;
+            if stations.bank_opened {
+                hud.tab = ui::Tab::Inventory;
             }
             let mut left = false;
             match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {

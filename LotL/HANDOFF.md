@@ -476,15 +476,22 @@ for 10 s" and "monsters don't stack".
 - **Safezone**: the lobby is bigger (radius 14, `LOBBY_RADIUS`/`LOBBY_AT` in terrain.rs) with
   a sea moat so no coast can ever touch it, a garden ring, a fountain, and stations laid out in
   `shared/src/town.rs`: realm portal north, **Hideout** portal west, **Market** stall east,
-  **Shop** stall south-west, the smith's anvil north-west, and a free pad south-east (`town::PET_SITTER`; the Pet Sitter itself is in the Hideout).
+  **Shop** stall south-west (stalls have no keeper), the smith's anvil north-west, and a free pad south-east (`town::PET_SITTER`; the Pet Sitter itself is in the Hideout).
   Stand at a station and press Space. Names over stations are small white text with a black
   outline (`Art::tag`). The Market and Shop are striped stalls with a keeper inside
   (`stall-market` / `stall-shop` from `tools/make_props.py`, drawn by `trade::stall`).
 - **Hideout**: the last dungeon pocket is never a dungeon; it is a walled room every player has
   to themselves (`terrain.hideout_slot()`): the server sends nobody inside it to anybody
-  (`frame.rs`), so one room serves everyone. Six **bank chests** of 8 slots (`town::CHESTS`,
-  `World::vaults`, full `Gear` values so enchantments survive). A chest opens when you walk up.
-  R or the way out takes you back to the lobby.
+  (`frame.rs`), so one room serves everyone. One **bank chest** at the top of the room
+  (`town::CHESTS`): the bank starts at 8 slots (`World::vaults[ch]`, a Vec whose length is
+  its size; full `Gear` values so enchantments survive) and grows 8 at a time up to 160, for
+  500 gold (burned, `Command::VaultUpgrade`) or by using a **Bank Expansion** token
+  (`item::BANK_EXPANSION`, id 206, slot `TOKEN`), which only bosses of tier 9+ drop, one kill
+  in a million. The bank window is a scrolling 8-wide grid with a locked row at the end;
+  items move by dragging between it and the sidebar inventory (`ui::Hud::drop_zone` /
+  `Act::ToBank`, `Trade::pack_hover`), or within it (`VaultSwap`); double-click takes one
+  out. A `Vault` slot or pack of 255 means "the first free one". Old saves with 48 slots keep
+  48. R or the way out takes you back to the lobby.
 - **Shop** (`town::SHOP_LINES`): potions, tier 1-2 gear for your class, two dungeon keys. It
   never buys anything (`town::base_value` is only the Market's first price suggestion). Also
   reachable from Esc > Shop in a safe place.

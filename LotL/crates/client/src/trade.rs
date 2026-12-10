@@ -10,14 +10,12 @@ use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
 use crate::ui::{button, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
-use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look, Sprite};
-use lw_shared::content::IDLE;
 use lw_draw::platform::*;
 use lw_protocol::*;
 use lw_shared::fx::ONE;
 use lw_shared::item;
-use lw_shared::town::{self, Goods, Station, CHEST_SLOTS, OFFER_SLOTS, STACKABLE, STACK_NAMES};
+use lw_shared::town::{self, Goods, Station, OFFER_SLOTS, STACKABLE, STACK_NAMES};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Window {
@@ -67,7 +65,22 @@ pub struct Trade {
     /// Coins picked up: when, and how many, for the "+N" that floats up.
     pops: Vec<(f64, i64)>,
     note: Option<(String, f64)>,
+    /// The bank: the first row showing, the slot being dragged, the mouse last frame, the
+    /// last click (slot, when) for double-clicks, and where the window was drawn.
+    bank_top: usize,
+    bank_drag: Option<usize>,
+    bank_down: bool,
+    bank_click: (usize, f64),
+    pub bank_rect: Option<(i32, i32, i32, i32)>,
+    /// The bank slot under the mouse, for an item dropped there from the inventory.
+    bank_hover: Option<usize>,
+    /// The inventory pack slot under the mouse (from the sidebar), for an item dragged out.
+    pub pack_hover: Option<u8>,
+    /// The bank window just opened: the sidebar shows the inventory.
+    pub bank_opened: bool,
+    now: f64,
 }
+
 
 /// The station within reach of the player, if any.
 pub fn station(g: &Game) -> Option<Station> {
@@ -235,7 +248,24 @@ impl Trade {
         }
     }
 
-    /// The Esc menu's Shop: opens the shop window if you are somewhere safe.
+    /// The mouse wheel over the bank scrolls it. True if it took the wheel.
+    pub fn wheel(&mut self, ev: &Events) -> bool {
+        match self.bank_rect {
+            Some((x, y, w, h)) if ev.wheel != 0 && inside(ev, x, y, w, h) => {
+                self.bank_top = (self.bank_top as i32 - ev.wheel.signum()).max(0) as usize;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// An item from inventory pack slot `pack` was let go over the bank window: into the
+    /// bank slot under the mouse, or the first free one.
+    pub fn drop_into_bank(&self, pack: u8) -> TradeReq {
+        let slot = self.bank_hover.map_or(255, |k| k as u8);
+        TradeReq { op: TR_VAULT, a: slot, b: pack, ..TradeReq::default() }
+    }
+
     /// The Esc menu's Shop: gold packages, from anywhere.
     pub fn open_gold(&mut self) {
         self.open = Some(Window::Gold);
@@ -245,6 +275,9 @@ impl Trade {
     pub fn frame(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, now: f64) -> Vec<TradeReq> {
         let mut out = Vec::new();
         self.busy = false;
+        self.now = now;
+        let was_bank = matches!(self.open, Some(Window::Bank(_)));
+        self.bank_rect = None;
 
         // Windows follow where you stand: walking away closes them; a chest opens by itself.
         let here = station(g);
@@ -305,8 +338,13 @@ impl Trade {
             }
         }
 
+        self.bank_opened = !was_bank && matches!(self.open, Some(Window::Bank(_)));
+        if !matches!(self.open, Some(Window::Bank(_))) {
+            self.bank_drag = None;
+            self.bank_hover = None;
+        }
         match self.open {
-            Some(Window::Bank(k)) => self.bank(c, art, g, ev, view_w, k, &mut out),
+            Some(Window::Bank(_)) => self.bank(c, art, g, ev, view_w, &mut out),
             Some(Window::Shop) => self.shop(c, art, g, ev, view_w, &mut out),
             Some(Window::Exchange) => self.exchange(c, art, g, ev, view_w, &mut out),
             Some(Window::Gold) => self.gold(c, art, ev, view_w, &mut out),
@@ -331,21 +369,6 @@ impl Trade {
         c.text(&art.small, x + 22, y + 1, &format!("{} gold in the bank", gold_text(bank)), RESIN);
     }
 
-    /// Your pack, eight slots a row. Returns the slot clicked and the slot under the mouse.
-    fn pack_row(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, s: i32) -> (Option<usize>, Option<usize>) {
-        let (mut hit, mut over) = (None, None);
-        for (i, &id) in g.pack.iter().enumerate() {
-            let (sx, sy) = (x + (i % 8) as i32 * (s + 6), y + (i / 8) as i32 * (s + 6));
-            if slot_box(c, art, ev, sx, sy, s, id, 1, ACCENT) && id != 0 {
-                hit = Some(i);
-            }
-            if id != 0 && inside(ev, sx, sy, s, s) {
-                over = Some(i);
-            }
-        }
-        (hit, over)
-    }
-
     fn tooltip(c: &mut Canvas, art: &Art, ev: &Events, lines: &[(String, u32)]) {
         let w = lines.iter().map(|(l, _)| art.small.width(l)).max().unwrap_or(0) + 20;
         let (x, y) = ((ev.mouse.0 + 16).min(c.w as i32 - w - 4), (ev.mouse.1 + 12).min(c.h as i32 - 20 * lines.len() as i32 - 12));
@@ -357,9 +380,17 @@ impl Trade {
 
     // ---- The bank ---------------------------------------------------------------------------
 
-    fn bank(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, k: u8, out: &mut Vec<TradeReq>) {
-        let (w, h, s) = (8 * 58 + 26, 300 + 58 * ((g.pack.len() as i32 - 1) / 8), 52);
-        let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, &format!("Bank chest {} of {}", k + 1, town::VAULT_CHESTS));
+    fn bank(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
+        const COLS: usize = 8;
+        const ROWS: usize = 5;
+        let s = 52;
+        let pitch = s + 6;
+        // As tall as the rows it shows (the bank's, plus a locked one), up to ROWS.
+        let size_now = g.trade.as_ref().map_or(town::VAULT_START, |t| t.vault.len());
+        let shown = (size_now.div_ceil(COLS) + (size_now < town::VAULT_MAX) as usize).clamp(1, ROWS);
+        let (w, h) = (COLS as i32 * pitch + 46, 72 + shown as i32 * pitch + 96);
+        let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Bank");
+        self.bank_rect = Some((x, y, w, h));
         if close {
             self.esc();
             return;
@@ -369,39 +400,95 @@ impl Trade {
             c.text(&art.small, x + 16, y + 80, "Opening...", MUTE);
             return;
         };
-        let base = k as usize * CHEST_SLOTS;
-        let chest: Vec<u32> = (0..CHEST_SLOTS).map(|i| st.vault.get(base + i).copied().unwrap_or(0)).collect();
-        let free_pack = g.pack.iter().position(|&i| i == 0);
-        let free_chest = chest.iter().position(|&i| i == 0);
+        let size = st.vault.len();
+        let used = st.vault.iter().filter(|&&v| v != 0).count();
+        let t = format!("{used} / {size}");
+        c.text(&art.small, x + w - 56 - art.small.width(&t), y + 44, &t, if used == size { EMBER } else { SOFT });
+
+        // The slots, eight a row, scrolled a row at a time. One locked row shows past the end
+        // while there is room to grow, as a reminder that the bank can be expanded.
+        let rows = size.div_ceil(COLS) + (size < town::VAULT_MAX) as usize;
+        let top_max = rows.saturating_sub(ROWS);
+        self.bank_top = self.bank_top.min(top_max);
+        let (gx, gy) = (x + 16, y + 72);
         let mut hover = None;
-        c.text(&art.small, x + 16, y + 68, "IN THIS CHEST  (click to take)", MUTE);
-        for (i, &v) in chest.iter().enumerate() {
-            let (sx, sy) = (x + 16 + i as i32 * 58, y + 88);
-            if slot_box(c, art, ev, sx, sy, s, v, 1, ACCENT) && v != 0 {
-                if let Some(p) = free_pack {
-                    out.push(TradeReq { op: TR_VAULT, a: (base + i) as u8, b: p as u8, ..TradeReq::default() });
+        for r in 0..shown {
+            let row = self.bank_top + r;
+            if row >= rows {
+                break;
+            }
+            let sy = gy + r as i32 * pitch;
+            if row * COLS >= size {
+                c.fill(gx, sy, COLS as i32 * pitch - 6, s, 0x0A1016);
+                c.outline(gx, sy, COLS as i32 * pitch - 6, s, LINE);
+                let lt = "Locked";
+                c.text(&art.small, gx + (COLS as i32 * pitch - 6 - art.small.width(lt)) / 2, sy + s / 2 - 8, lt, MUTE);
+                continue;
+            }
+            for col in 0..COLS {
+                let k = row * COLS + col;
+                let sx = gx + col as i32 * pitch;
+                let v = if self.bank_drag == Some(k) { 0 } else { st.vault[k] };
+                slot_box(c, art, ev, sx, sy, s, v, 1, ACCENT);
+                if inside(ev, sx, sy, s, s) {
+                    hover = Some(k);
                 }
             }
-            if inside(ev, sx, sy, s, s) && v != 0 {
-                hover = Some(v);
+        }
+        // The scroll bar, when there is more than one screen of rows.
+        if top_max > 0 {
+            let (bx, by, bh) = (x + w - 22, gy, ROWS as i32 * pitch - 6);
+            c.fill(bx, by, 8, bh, 0x0A1016);
+            let thumb = (bh * ROWS as i32 / rows as i32).max(16);
+            let ty = by + (bh - thumb) * self.bank_top as i32 / top_max as i32;
+            c.fill(bx, ty, 8, thumb, if inside(ev, bx - 4, by, 16, bh) { ACCENT } else { LINE });
+            if ev.lmb && inside(ev, bx - 4, by, 16, bh) && self.bank_drag.is_none() {
+                self.bank_top = (((ev.mouse.1 - by) * rows as i32 / bh.max(1)) as usize).saturating_sub(ROWS / 2).min(top_max);
             }
         }
-        c.text(&art.small, x + 16, y + 154, "YOUR PACK  (click to bank)", MUTE);
-        let (hit, over) = Self::pack_row(c, art, g, ev, x + 16, y + 174, s);
-        if let (Some(i), Some(f)) = (hit, free_chest) {
-            out.push(TradeReq { op: TR_VAULT, a: (base + f) as u8, b: i as u8, ..TradeReq::default() });
+        self.bank_hover = hover;
+
+        // Mouse: drag within the bank to rearrange, onto your inventory to take out;
+        // double-click takes out to the first free pack slot.
+        let released = self.bank_down && !ev.lmb;
+        self.bank_down = ev.lmb;
+        if ev.click {
+            if let Some(k) = hover.filter(|&k| st.vault[k] != 0) {
+                if self.bank_click.0 == k && self.now - self.bank_click.1 < 0.35 {
+                    out.push(TradeReq { op: TR_VAULT, a: k as u8, b: 255, ..TradeReq::default() });
+                    self.bank_click = (usize::MAX, 0.0);
+                } else {
+                    self.bank_drag = Some(k);
+                    self.bank_click = (k, self.now);
+                }
+            }
         }
-        if let Some(i) = over {
-            hover = Some(g.pack[i]);
+        if released {
+            if let Some(from) = self.bank_drag.take() {
+                match (hover, self.pack_hover) {
+                    (Some(to), _) if to != from => out.push(TradeReq { op: TR_VAULT_SWAP, a: from as u8, b: to as u8, ..TradeReq::default() }),
+                    (None, Some(p)) => out.push(TradeReq { op: TR_VAULT, a: from as u8, b: p, ..TradeReq::default() }),
+                    _ => {}
+                }
+            }
         }
-        // The other chests at a glance.
-        let mut tx = x + 16;
-        for j in 0..town::VAULT_CHESTS {
-            let used = (0..CHEST_SLOTS).filter(|&i| st.vault.get(j * CHEST_SLOTS + i).is_some_and(|&v| v != 0)).count();
-            let t = format!("#{}: {}/{}", j + 1, used, CHEST_SLOTS);
-            tx += c.text(&art.small, tx, y + h - 30, &t, if j == k as usize { FROST } else { MUTE }) + 8;
+        self.busy |= self.bank_drag.is_some();
+        if let Some(sprite) = self.bank_drag.and_then(|k| code_icon(art, st.vault[k])) {
+            c.blit(sprite, ev.mouse.0, ev.mouse.1, &Look::PLAIN);
         }
-        if let Some(code) = hover {
+
+        // Growing the bank.
+        let fy = gy + shown as i32 * pitch + 6;
+        if size < town::VAULT_MAX {
+            let label = format!("Upgrade: {} more slots for {} gold", town::VAULT_STEP, gold_text(town::VAULT_UPGRADE_PRICE as u64));
+            if button(c, &art.body, ev, x + 16, fy, w - 32, 36, &label, st.bank as i64 >= town::VAULT_UPGRADE_PRICE) {
+                out.push(TradeReq { op: TR_VAULT_UPGRADE, ..TradeReq::default() });
+            }
+        } else {
+            c.text(&art.small, x + 16, fy + 10, "Your bank is as big as it gets.", SOFT);
+        }
+        c.text(&art.small, x + 16, y + h - 26, "Drag items between your bank and your inventory. Double-click to take out.", MUTE);
+        if let Some(code) = hover.map(|k| st.vault[k]).filter(|&v| v != 0 && self.bank_drag.is_none()) {
             Self::tooltip(c, art, ev, &[(code_name(g, code), FROST)]);
         }
     }
@@ -605,7 +692,7 @@ impl Trade {
                 }
             }
             for code in town::catalogue() {
-                let tab = if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| it.slot + 1) };
+                let tab = if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if it.slot == item::TOKEN { 0 } else { it.slot + 1 }) };
                 let keyed = code & STACKABLE == 0 && item::item(code).is_some_and(|it| it.slot == item::KEY && it.kind as usize >= g.content.dungeons.len());
                 if tab == self.ex.tab && !keyed {
                     choices.push((code, 0));
@@ -812,17 +899,13 @@ impl Trade {
 
 // ---- In the world ----------------------------------------------------------------------------
 
-fn skin(art: &Art, id: &str) -> Option<usize> {
-    art.content.skins.iter().position(|s| s.id == id)
-}
-
 /// A name over something in the world: small white text with a black outline, centred.
 fn tag(c: &mut Canvas, art: &Art, sx: f32, y: i32, text: &str) {
     art.tag(c, sx as i32, y, text, 0xFFFFFF);
 }
 
-/// A market stall at a station (0 the Market's, 1 the Shop's) with its keeper, and its name above.
-fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str, now: f64) {
+/// A market stall at a station (0 the Market's, 1 the Shop's), and its name above.
+fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str) {
     let (x, y) = (at.x as f32 / ONE as f32, at.y as f32 / ONE as f32);
     if !v.sees(x, y) {
         return;
@@ -830,16 +913,12 @@ fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usiz
     let (sx, sy) = v.at(x, y);
     let t = v.tile;
     let stall = if frame == 0 { art.props.stall_market.as_ref() } else { art.props.stall_shop.as_ref() };
-    let keeper = skin(art, if frame == 0 { "class-paladin" } else { "renegade-commander" });
     match stall {
         Some(st) => {
-            // The back (posts and awning), the keeper behind the counter, then the counter.
+            // The back (posts and awning), then the counter. Nobody stands in it.
             let (bx, by) = (sx as i32, (sy + 0.35 * t) as i32);
             c.disc(sx, sy + 0.3 * t, 1.3 * t, 0x000000, 60);
             st.draw(c, 0, bx, by, t, 1.0, &Look::PLAIN);
-            if let Some(k) = keeper {
-                art.atlas.draw(c, k, IDLE, 16384u16.wrapping_sub(v.angle), At::Time(now), sx as i32, (sy - 0.5 * t) as i32, &Look::PLAIN);
-            }
             st.draw(c, 1, bx, by, t, 1.0, &Look::PLAIN);
         }
         None => {
@@ -876,7 +955,7 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
                     c.outline((sx - 0.45 * v.tile) as i32, (sy - 0.6 * v.tile) as i32, (0.9 * v.tile) as i32, (0.6 * v.tile) as i32, 0xFFD24A);
                 }
             }
-            tag(c, art, sx, (sy - 1.3 * v.tile) as i32, &format!("Chest {}", k + 1));
+            tag(c, art, sx, (sy - 1.3 * v.tile) as i32, "Bank");
         }
         return;
     }
@@ -908,6 +987,6 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         }
         tag(c, art, sx, (sy - 1.9 * v.tile) as i32, "Hideout");
     }
-    stall(c, art, v, town::station_at(l, town::EXCHANGE), 0, "Market", now);
-    stall(c, art, v, town::station_at(l, town::SHOP), 1, "Shop", now);
+    stall(c, art, v, town::station_at(l, town::EXCHANGE), 0, "Market");
+    stall(c, art, v, town::station_at(l, town::SHOP), 1, "Shop");
 }

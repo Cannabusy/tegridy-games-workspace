@@ -35,6 +35,8 @@ pub const RING: u8 = 3;
 pub const KEY: u8 = 4;
 /// Not worn: a potion, drunk from a quick slot.
 pub const POTION: u8 = 5;
+/// Not worn: a token, used up from the pack for what it grants (a bank expansion).
+pub const TOKEN: u8 = 6;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
@@ -62,6 +64,11 @@ const POTION_END: u8 = 142;
 /// ability tiers).
 const CLASS2_BASE: u8 = 142;
 const CLASS2_END: u8 = CLASS2_BASE + 4 * 16;
+/// Used from the pack: eight more bank slots. Only the hardest bosses drop it, very rarely.
+pub const BANK_EXPANSION: u8 = CLASS2_END;
+/// One in this many kills of a boss of `BANK_EXPANSION_TIER` or above drops one (0.0001%).
+pub const BANK_EXPANSION_ODDS: u32 = 1_000_000;
+pub const BANK_EXPANSION_TIER: u8 = 9;
 
 /// The key to a dungeon.
 pub const fn key(dungeon: u8) -> Gear {
@@ -336,6 +343,7 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         RING_BASE..KEY_BASE => (RING, RING_BASE, 4),
         KEY_BASE..KEY_END => return Some(Item { id, slot: KEY, kind: id - KEY_BASE, tier: 0, mods: Mods::default() }),
         HEALTH_POTION..POTION_END => return Some(Item { id, slot: POTION, kind: id - HEALTH_POTION, tier: 0, mods: Mods::default() }),
+        BANK_EXPANSION => return Some(Item { id, slot: TOKEN, kind: 0, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
             let (slot, tier) = (if off % 16 < 8 { WEAPON } else { ABILITY }, off % 8);
@@ -360,6 +368,7 @@ impl Item {
             ARMOR => format!("{} {}", TIER_WORDS[self.tier as usize], ARMOR_KINDS[self.kind as usize]),
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 1].to_string(),
+            TOKEN => "Bank Expansion".to_string(),
             // Which dungeon a key opens is content: whoever shows it adds that name.
             _ => "Key".to_string(),
         };
@@ -378,6 +387,7 @@ impl Item {
             ARMOR => ARMOR_KINDS[(self.kind as usize).min(2)],
             RING => "Ring",
             POTION => "Potion",
+            TOKEN => "Token",
             _ => "Key",
         }
     }
@@ -421,6 +431,7 @@ impl Item {
             WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),
+            TOKEN => "Double-click: eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health. Goes in a quick slot (F)", crate::class::POTION_HEAL_PCT),
             POTION => format!("Restores {}% mana. Goes in a quick slot (V)", crate::class::POTION_MANA_PCT),
             _ => {

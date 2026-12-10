@@ -24,6 +24,10 @@ pub const TR_COLLECT: u8 = 6;
 pub const TR_QUOTE: u8 = 7;
 /// Buy gold package `a` (`town::GOLD_PACKS`); a placeholder that grants it, anywhere.
 pub const TR_BUY_GOLD: u8 = 8;
+/// Swap bank slots `a` and `b`.
+pub const TR_VAULT_SWAP: u8 = 9;
+/// Buy eight more bank slots.
+pub const TR_VAULT_UPGRADE: u8 = 10;
 
 pub const S_TRADE: u8 = 6;
 

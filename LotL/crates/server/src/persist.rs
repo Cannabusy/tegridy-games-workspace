@@ -60,7 +60,7 @@ fn parse_list<T: std::str::FromStr + Default + Copy, const N: usize>(v: &str) ->
 
 pub fn line(s: &Saved) -> String {
     let mut trade = String::new();
-    if s.vault.iter().any(|&v| v != 0) {
+    if s.vault.iter().any(|&v| v != 0) || s.vault.len() > lw_kernel::town::VAULT_START {
         trade += &format!("\tvault={}", list(&s.vault));
     }
     if !s.offers.is_empty() {
@@ -129,7 +129,7 @@ fn parse(l: &str) -> Option<Saved> {
                 "worn" => s.equip = parse_list(value),
                 "pack" => s.pack = parse_list(value),
                 "mana" => s.mana = value.parse().unwrap_or(0),
-                "vault" => s.vault = value.split(',').map(|v| v.parse().unwrap_or(0)).take(lw_kernel::town::VAULT_SLOTS).collect(),
+                "vault" => s.vault = value.split(',').map(|v| v.parse().unwrap_or(0)).take(lw_kernel::town::VAULT_MAX).collect(),
                 "offers" => {
                     s.offers = value
                         .split(';')

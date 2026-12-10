@@ -468,7 +468,7 @@ mod tests {
         for_each_entity(&out, |e| seen.push(e.id));
         assert!(!seen.contains(&(b as u16)) && !seen.contains(&(a as u16)), "nobody in the hideout is replicated");
         let st = TradeState::decode(f.trade(a).unwrap().1).unwrap();
-        assert_eq!((st.vault.len(), st.offers.len()), (lw_kernel::town::VAULT_SLOTS, lw_kernel::town::OFFER_SLOTS));
+        assert_eq!((st.vault.len(), st.offers.len()), (lw_kernel::town::VAULT_START, lw_kernel::town::OFFER_SLOTS));
         // Out in the realm: no trade state, and the player is replicated again.
         w.chars[a as usize].pos = w.realm;
         w.step();

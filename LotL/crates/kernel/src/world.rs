@@ -12,7 +12,7 @@ use crate::grid::Grid;
 use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX};
 use crate::exchange::Exchange;
 use crate::market::{Fill, Market, Order, Refund, Side};
-use crate::town::{self, Goods, Station, OFFER_SLOTS, VAULT_SLOTS};
+use crate::town::{self, Goods, Station, OFFER_SLOTS, VAULT_MAX, VAULT_START, VAULT_STEP};
 use crate::monster::{deg_x10, Aim, Attack, Move};
 use crate::rng::{below, mix, roll, StateHash};
 use crate::shot::shot_pos;
@@ -80,6 +80,10 @@ pub enum Command {
     /// A gold package from the Esc menu's Shop (`town::GOLD_PACKS`). No payment backend yet:
     /// the gold is simply granted, anywhere.
     BuyGold { pack: u8 },
+    /// Swap two bank slots (dragging within the bank).
+    VaultSwap { a: u8, b: u8 },
+    /// Eight more bank slots for `town::VAULT_UPGRADE_PRICE` gold.
+    VaultUpgrade,
     /// Sell what is in a pack slot to the shop.
     /// Place a Market offer in an empty slot.
     Offer { slot: u8, code: u32, buy: bool, qty: u32, price: i64 },
@@ -446,7 +450,9 @@ pub struct World {
     /// The players' Market (the residents' commodity market is `market`).
     pub exchange: Exchange,
     /// Each character's bank: six chests of eight slots, kept in their hideout.
-    pub vaults: Vec<[u32; VAULT_SLOTS]>,
+    /// Each character's bank: its length is how many slots it has (`town::VAULT_START` and
+    /// up, a multiple of `town::VAULT_STEP`).
+    pub vaults: Vec<Vec<u32>>,
     /// What each character last looked up on the exchange.
     pub watching: Vec<u32>,
     pub ledger: Ledger,
@@ -730,7 +736,7 @@ impl World {
         });
         self.market.fills.push([0; ITEM_COUNT * 2]);
         self.exchange.add_trader();
-        self.vaults.push([0; VAULT_SLOTS]);
+        self.vaults.push(vec![0; VAULT_START]);
         self.watching.push(0);
         self.chars[id as usize].refresh();
         id
@@ -821,9 +827,10 @@ impl World {
     /// Put a saved bank and saved exchange offers back. Gold and goods the offers hold are
     /// minted through the ledger, like everything else a restore brings back.
     pub fn restore_trade(&mut self, id: u32, vault: &[u32], offers: &[(usize, crate::exchange::Offer)]) {
-        for (slot, &v) in self.vaults[id as usize].iter_mut().zip(vault) {
-            *slot = if item::item(v).is_some() { v } else { 0 };
-        }
+        // A saved bank keeps its size (old saves had six chests of eight: 48 slots).
+        let size = vault.len().div_ceil(VAULT_STEP).clamp(1, VAULT_MAX / VAULT_STEP) * VAULT_STEP;
+        let size = size.max(self.vaults[id as usize].len());
+        self.vaults[id as usize] = (0..size).map(|k| vault.get(k).copied().filter(|&v| item::item(v).is_some()).unwrap_or(0)).collect();
         for &(slot, o) in offers {
             if slot >= OFFER_SLOTS || self.exchange.offers[id as usize][slot].code != 0 || !town::tradeable(o.code) {
                 continue;
@@ -847,7 +854,10 @@ impl World {
         let gold = self.chars[from as usize].gold + self.chars[from as usize].bank;
         (self.chars[from as usize].gold, self.chars[from as usize].bank) = (0, 0);
         self.chars[to as usize].bank += gold;
-        for k in 0..town::VAULT_SLOTS {
+        // The bigger bank of the two is the account's.
+        let size = self.vaults[from as usize].len().max(self.vaults[to as usize].len());
+        self.vaults[to as usize].resize(size, 0);
+        for k in 0..self.vaults[from as usize].len() {
             let v = self.vaults[from as usize][k];
             if v == 0 {
                 continue;
@@ -1645,7 +1655,11 @@ impl World {
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
         let ring = (tier as usize).clamp(1, 10) - 1;
         let boost = if pocket != 255 { 150 } else { 100 };
-        let mut drops: [item::Gear; 3] = [0; 3];
+        let mut drops: [item::Gear; 4] = [0; 4];
+        // The rarest thing in the game: the hardest bosses, one kill in a million.
+        if def.boss && tier >= item::BANK_EXPANSION_TIER && below(mix(g ^ 0xBA4C), item::BANK_EXPANSION_ODDS) == 0 {
+            drops[3] = item::BANK_EXPANSION as item::Gear;
+        }
         if def.boss {
             drops[0] = item::drop_for(tier, true, Some(c.class), def.loot, mix(g));
             if below(mix(g ^ 2), 100) < 50 {
@@ -2001,6 +2015,17 @@ impl World {
                 if let Some(item::Item { slot: item::POTION, kind, .. }) = held {
                     return self.move_quick(id, AT_PACK + slot, AT_QUICK + kind);
                 }
+                // A bank expansion: eight more slots, wherever you are.
+                if let Some(item::Item { slot: item::TOKEN, .. }) = held {
+                    if self.vaults[id as usize].len() + VAULT_STEP <= VAULT_MAX {
+                        let n = self.vaults[id as usize].len() + VAULT_STEP;
+                        self.vaults[id as usize].resize(n, 0);
+                        self.chars[id as usize].pack[slot as usize] = 0;
+                        self.chars[id as usize].inv_rev += 1;
+                        self.exchange.rev[id as usize] += 1;
+                    }
+                    return;
+                }
                 // A key opens its dungeon where you stand: not in the lobby, not inside another.
                 if let Some(item::Item { slot: item::KEY, kind, .. }) = held {
                     if !in_town && self.terrain.pocket_at(c.pos).is_none() && self.open_instance(kind, c.pos, dungeon::KEYED_SECS, 0) {
@@ -2022,7 +2047,7 @@ impl World {
                 self.exchange.rev[id as usize] += 1;
                 return;
             }
-            Command::Vault { .. } | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
+            Command::Vault { .. } | Command::VaultSwap { .. } | Command::VaultUpgrade | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
                 if in_town {
                     self.trade(id, cmd);
                 }
@@ -2157,9 +2182,13 @@ impl World {
         let free_pack = |c: &Character| c.pack.iter().position(|&x| x == 0);
         match cmd {
             Command::Vault { slot, pack } => {
-                let (slot, pack) = (slot as usize, pack as usize);
-                let at_chest = self.terrain.station_near(self.chars[i].pos) == Some(Station::Chest((slot / town::CHEST_SLOTS) as u8));
-                if slot >= VAULT_SLOTS || pack >= PACK_SLOTS || !at_chest {
+                // 255 for either side means "the first free one there".
+                if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
+                    return;
+                }
+                let slot = if slot == 255 { self.vaults[i].iter().position(|&v| v == 0).unwrap_or(usize::MAX) } else { slot as usize };
+                let pack = if pack == 255 { free_pack(&self.chars[i]).unwrap_or(usize::MAX) } else { pack as usize };
+                if slot >= self.vaults[i].len() || pack >= PACK_SLOTS {
                     return;
                 }
                 let c = &mut self.chars[i];
@@ -2167,6 +2196,24 @@ impl World {
                 self.vaults[i][slot] = c.pack[pack];
                 c.pack[pack] = banked;
                 c.inv_rev += 1;
+                self.exchange.rev[i] += 1;
+            }
+            Command::VaultSwap { a, b } => {
+                let (a, b, n) = (a as usize, b as usize, self.vaults[i].len());
+                if a < n && b < n && matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
+                    self.vaults[i].swap(a, b);
+                    self.exchange.rev[i] += 1;
+                }
+            }
+            Command::VaultUpgrade => {
+                let c = &mut self.chars[i];
+                if self.vaults[i].len() + VAULT_STEP > VAULT_MAX || c.bank < town::VAULT_UPGRADE_PRICE {
+                    return;
+                }
+                c.bank -= town::VAULT_UPGRADE_PRICE;
+                self.ledger.gold_burned += town::VAULT_UPGRADE_PRICE;
+                let n = self.vaults[i].len() + VAULT_STEP;
+                self.vaults[i].resize(n, 0);
                 self.exchange.rev[i] += 1;
             }
             Command::ShopBuy { line, qty } => {

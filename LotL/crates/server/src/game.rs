@@ -473,6 +473,8 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         TR_COLLECT => Command::Collect { slot: r.a },
         TR_QUOTE => Command::Quote { code: r.code },
         TR_BUY_GOLD => Command::BuyGold { pack: r.a },
+        TR_VAULT_SWAP => Command::VaultSwap { a: r.a, b: r.b },
+        TR_VAULT_UPGRADE => Command::VaultUpgrade,
         _ => return,
     };
     h.world.command(ch, cmd);

@@ -740,12 +740,36 @@ fn hideout_bank_shop_and_exchange() {
     // A chest: what is in the pack goes in, and comes back out; only at that chest.
     let key = w.chars[a as usize].pack[0];
     assert_ne!(key, 0);
+    run(&mut w, a, Command::Vault { slot: 3, pack: 0 });
+    assert_eq!(w.chars[a as usize].pack[0], key, "not standing at the chest");
+    w.chars[a as usize].pos = w.terrain.chest(0);
+    assert_eq!(w.terrain.station_near(w.chars[a as usize].pos), Some(Station::Chest(0)));
+    assert_eq!(w.vaults[a as usize].len(), town::VAULT_START);
     run(&mut w, a, Command::Vault { slot: 9, pack: 0 });
-    assert_eq!(w.chars[a as usize].pack[0], key, "not standing at chest 1");
-    w.chars[a as usize].pos = w.terrain.chest(1);
-    assert_eq!(w.terrain.station_near(w.chars[a as usize].pos), Some(Station::Chest(1)));
-    run(&mut w, a, Command::Vault { slot: 9, pack: 0 });
-    assert_eq!((w.chars[a as usize].pack[0], w.vaults[a as usize][9]), (0, key as u32));
+    assert_eq!(w.chars[a as usize].pack[0], key, "past the end of an 8-slot bank");
+    run(&mut w, a, Command::Vault { slot: 7, pack: 0 });
+    run(&mut w, a, Command::VaultSwap { a: 7, b: 3 });
+    assert_eq!((w.chars[a as usize].pack[0], w.vaults[a as usize][3]), (0, key as u32));
+    // 255 means the first free slot: out to the pack and back in again.
+    run(&mut w, a, Command::Vault { slot: 3, pack: 255 });
+    assert_eq!(w.chars[a as usize].pack[0], key);
+    run(&mut w, a, Command::Vault { slot: 255, pack: 0 });
+    assert_eq!(w.vaults[a as usize][0], key as u32);
+    run(&mut w, a, Command::Vault { slot: 0, pack: 0 });
+    run(&mut w, a, Command::Vault { slot: 3, pack: 0 });
+    // Eight more slots for 500 gold (burned), and a bank expansion token gives eight more.
+    let bank = w.chars[a as usize].bank;
+    run(&mut w, a, Command::VaultUpgrade);
+    assert_eq!(w.vaults[a as usize].len(), town::VAULT_START, "300 gold is not enough");
+    w.chars[a as usize].bank += 500;
+    w.ledger.gold_minted += 500;
+    run(&mut w, a, Command::VaultUpgrade);
+    assert_eq!((w.vaults[a as usize].len(), w.chars[a as usize].bank), (16, bank));
+    w.chars[a as usize].pack[5] = item::BANK_EXPANSION as item::Gear;
+    run(&mut w, a, Command::UseItem { slot: 5 });
+    assert_eq!((w.vaults[a as usize].len(), w.chars[a as usize].pack[5]), (24, 0));
+    let key_slot = 3;
+    assert_eq!(w.vaults[a as usize][key_slot], key as u32);
     // Recall from the hideout lands in the lobby.
     run(&mut w, a, Command::Recall);
     assert!(w.terrain.in_lobby(w.chars[a as usize].pos));
@@ -810,12 +834,13 @@ fn hideout_bank_shop_and_exchange() {
     assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (ab - 2, p));
     // One purse per account: a's gold, chests and offers move to b, and nothing is made.
     run(&mut w, a, Command::Offer { slot: 6, code: town::stackable(POTION), buy: true, qty: 1, price: 7 });
-    let (total, chest) = (w.chars[a as usize].bank + w.chars[b as usize].bank, w.vaults[a as usize][9]);
+    let (total, chest) = (w.chars[a as usize].bank + w.chars[b as usize].bank, w.vaults[a as usize][3]);
     w.set_online(a, false);
     w.move_purse(a, b);
     w.audit().expect("conservation");
     assert_eq!((w.chars[a as usize].bank, w.chars[b as usize].bank), (0, total));
     assert!(w.vaults[b as usize].contains(&chest) && w.vaults[a as usize].iter().all(|&v| v == 0));
+    assert_eq!(w.vaults[b as usize].len(), 24, "the bigger bank is the account's");
     assert!(w.exchange.offers[a as usize].iter().all(|o| o.code == 0));
     assert!(w.exchange.offers[b as usize].iter().any(|o| o.code == town::stackable(POTION) && o.price == 7));
     w.exchange.check().unwrap();
