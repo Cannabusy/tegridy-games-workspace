@@ -2082,11 +2082,17 @@ impl World {
         k < REALMS && self.realm_up[k] && self.closing_at[k] == 0 && self.closed_until[k] == 0
     }
 
-    /// The realm a resident should head for: the first open one with room, else the emptiest
-    /// open one. None while every realm is shut.
+    /// Residents online in realm `k`.
+    pub fn realm_residents(&self, k: usize) -> usize {
+        self.chars.iter().filter(|c| c.online && c.kind == Kind::Resident && self.terrain.realm_of(c.pos) == Some(k)).count()
+    }
+
+    /// The realm a resident should head for: the first open one with room under its share of
+    /// residents (`RESIDENT_SHARE`), else the open one with the fewest residents. None while
+    /// every realm is shut.
     pub fn realm_for_resident(&self) -> Option<usize> {
         let open: Vec<usize> = (0..REALMS).filter(|&k| self.realm_open(k)).collect();
-        open.iter().copied().find(|&k| self.realm_population(k) < REALM_CAP).or_else(|| open.iter().copied().min_by_key(|&k| self.realm_population(k)))
+        open.iter().copied().find(|&k| self.realm_residents(k) < RESIDENT_SHARE && self.realm_population(k) < REALM_CAP).or_else(|| open.iter().copied().min_by_key(|&k| self.realm_residents(k)))
     }
 
     /// Every realm's state as everyone is shown it, `REALM_STATE` bytes each: flags (1 up,
@@ -2106,9 +2112,12 @@ impl World {
     /// each collapses when its time has come, and opens again after.
     fn tend_realm(&mut self) {
         let tick = self.tick;
+        // Residents need a realm per `RESIDENT_SHARE` of them; players open the rest by filling.
+        let residents = self.chars.iter().filter(|c| c.online && c.kind == Kind::Resident).count();
         for k in 0..REALMS {
             let pop = self.realm_population(k);
-            if k > 0 && !self.realm_up[k] && (0..k).all(|j| self.realm_up[j] && (!self.realm_open(j) || self.realm_population(j) >= REALM_CAP)) {
+            let full = (0..k).all(|j| !self.realm_open(j) || self.realm_population(j) >= REALM_CAP);
+            if k > 0 && !self.realm_up[k] && (0..k).all(|j| self.realm_up[j]) && (full || residents > RESIDENT_SHARE * k) {
                 (self.realm_up[k], self.realm_empty_since[k]) = (true, tick);
             }
             if pop > 0 || self.closed_until[k] != 0 {
@@ -2407,11 +2416,11 @@ impl World {
             Command::EnterRealm if in_town && !self.terrain.in_hideout(self.chars[id as usize].pos) => {
                 // The realm whose portal you stand at. While it is collapsing or shut, its portal
                 // takes nobody: players and residents alike wait in Pocket Dim. A full realm
-                // still takes players (they come first); residents go where there is room.
+                // still takes players (they come first); residents go where their share has room.
                 let pos = self.chars[id as usize].pos;
                 let Some(k) = (0..REALMS).filter(|&k| self.realm_up[k]).min_by_key(|&k| self.terrain.realm_portal(k).dist2(pos)) else { return };
                 let resident = self.chars[id as usize].kind == Kind::Resident;
-                if self.realm_open(k) && (!resident || self.realm_population(k) < REALM_CAP || self.realm_for_resident() == Some(k)) {
+                if self.realm_open(k) && (!resident || self.realm_for_resident() == Some(k)) {
                     self.chars[id as usize].pos = self.landing(id, k);
                 }
                 return;

@@ -181,8 +181,12 @@ pub const ELITES_TO_CLOSE: u32 = 20;
 pub const ELITE_RING: u8 = 2;
 /// A dungeon boss fights whoever is within this of its home on either axis: its arena.
 pub const DUNGEON_ROOM_HALF: Fx = tiles(14);
-/// A realm holds this many before the next one opens beside it in Pocket Dim.
-pub const REALM_CAP: usize = 85;
+/// A realm holds this many (players and residents) before the next one opens beside it in
+/// Pocket Dim (Austin, 2026-12-10: 150 per realm, 450 per world).
+pub const REALM_CAP: usize = 150;
+/// Residents settle at most this many to a realm, so a realm is half players and bots spread
+/// out: 150 residents fill two realms, and the third opens as players fill those.
+pub const RESIDENT_SHARE: usize = 75;
 /// A second or third realm closes after standing empty this long.
 pub const REALM_IDLE_SECS: u32 = 120;
 /// Bytes of each realm's state on the wire (`World::realm_status`).
@@ -196,11 +200,11 @@ pub const WARM_CHUNK: i32 = 16;
 pub const WARM_REACH: i32 = 3;
 pub const TILES_PER_ROOT_SEAT: i32 = 80;
 /// A world's residents at most (`--seats`), and the slots it keeps for players besides: 150
-/// and 50 make 200 (Austin, 2026-12-10). The first `FREE_SLOTS` players take empty slots;
+/// and 300 make 450, three full realms (Austin, 2026-12-10). The first `FREE_SLOTS` players take empty slots;
 /// each one after that takes a resident's place (players come first). Each realm is sized
 /// for the residents: at 150 seats a 960-tile island.
 pub const MAX_SEATS: u32 = 150;
-pub const FREE_SLOTS: u32 = 50;
+pub const FREE_SLOTS: u32 = 300;
 /// One monster camp per this many square tiles of realm (what the old 24-tile sizing gave).
 pub const CAMP_AREA: u32 = 1200;
 
