@@ -646,7 +646,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 let it = item::item(held(g, at));
                 let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
                 match (at, it) {
-                    (AT_PACK..AT_BAG, Some(it)) if it.slot == item::KEY || it.slot == item::POTION => acts.push(Act::Use(at - AT_PACK)),
+                    (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => acts.push(Act::Use(at - AT_PACK)),
                     (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION && g.quick[it.kind as usize & 3] < item::QUICK_MAX => acts.push(Act::Move(at, AT_QUICK + (it.kind & 3))),
                     (AT_PACK..AT_BAG, Some(it)) if it.fits(g.class, it.slot) => acts.push(Act::Move(at, it.slot)),
                     (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => acts.extend(free.map(|to| Act::Move(at, to))),

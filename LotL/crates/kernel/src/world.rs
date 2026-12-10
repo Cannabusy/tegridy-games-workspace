@@ -2456,6 +2456,18 @@ impl World {
                     self.exchange.rev[id as usize] += 1;
                     return;
                 }
+                // A pet egg goes into the egg basket, for the incubator, if there is room.
+                if let Some(r) = held.and_then(|it| it.egg_rarity()) {
+                    if self.pet_book(id).map_or(0, |b| b.eggs.len()) < crate::pet::MAX_EGGS {
+                        let look = crate::pet::egg_look(r, roll(c.seed, self.tick, P_GEAR + 98));
+                        let b = self.book_mut(id);
+                        b.eggs.push(crate::pet::Egg { rarity: r, look });
+                        b.rev += 1;
+                        self.chars[id as usize].pack[slot as usize] = 0;
+                        self.chars[id as usize].inv_rev += 1;
+                    }
+                    return;
+                }
                 // A bank expansion: eight more slots, wherever you are.
                 if let Some(item::Item { slot: item::TOKEN, .. }) = held {
                     if self.vaults[id as usize].len() + VAULT_STEP <= VAULT_MAX {

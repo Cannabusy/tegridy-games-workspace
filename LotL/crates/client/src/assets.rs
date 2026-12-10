@@ -206,10 +206,30 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
             };
             format!("Key/{grade}")
         }
-        item::TOKEN => if it.kind == 1 { "pouch" } else { "scroll" }.to_string(),
+        item::TOKEN => match it.kind {
+            0 => "scroll",
+            1 => "pouch",
+            _ => "egg",
+        }
+        .to_string(),
         item::POTION => ["potion-hp", "potion-mp", "tincture-fury", "tincture-ward"][it.kind as usize & 3].to_string(),
         _ => format!("{}/{}", it.kind_name(), it.tier),
     }
+}
+
+/// A pet egg's icon: the first design of its rarity (`pet::EGG_LOOKS`) from `pets/eggs.png`.
+fn egg_icon(sprites: &Path, rarity: u8) -> Option<Sprite> {
+    let img = lw_draw::png::decode(&std::fs::read(sprites.join("pets").join("eggs.png")).ok()?).ok()?;
+    let row = lw_shared::pet::EGG_LOOKS[(rarity as usize).min(lw_shared::pet::RARITIES - 1)][0] as usize;
+    if (row + 1) * 16 > img.h {
+        return None;
+    }
+    let mut px = Vec::with_capacity(16 * 16 * 4);
+    for y in row * 16..row * 16 + 16 {
+        px.extend_from_slice(&img.rgba[y * img.w * 4..(y * img.w + 16) * 4]);
+    }
+    let (big, w, h) = lw_draw::gfx::scale_nearest(&px, 16, 16, 2.25);
+    Some(Sprite::from_rgba(&big, w, h, w as i32 / 2, h as i32 / 2))
 }
 
 /// Read the icon sheet: 32 px cells, anchored in their middle.
@@ -337,6 +357,10 @@ impl Art {
         let it = item::item(g)?;
         if let Some(s) = self.icon_art.get(&icon_key(&it, &self.content)) {
             return Some(s);
+        }
+        // A pet egg: its rarity's first egg design from the pet art, scaled up.
+        if let Some(r) = it.egg_rarity() {
+            return Some(self.icons[it.id as usize].get_or_init(|| egg_icon(&self.sprites, r).unwrap_or_else(|| paint_icon(it, 36, &self.content))));
         }
         Some(self.icons[it.id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))
     }

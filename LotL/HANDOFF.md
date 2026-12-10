@@ -498,6 +498,11 @@ for 10 s" and "monsters don't stack".
   Static (zaps all around, 1 in 4 stuns), Rising Fury (charges while you stand still, blasts
   when you move), Guard (less damage taken), Insight (XP), Forager (more eggs). Fortune
   (gold) is retired since kills give no gold: a saved Fortune loads as Static.
+- **Eggs are loot**: a player's egg drops in the loot bag as an item (`item::egg_item(rarity)`,
+  TOKEN kind 2+rarity, icon from pets/eggs.png); double-clicking it in the pack puts it in the
+  egg basket (max 6) for the incubator. Residents' eggs still go straight to their basket (they
+  sell them at the Market by `town::egg_code`). Double-click now uses any token (pouch, bank
+  expansion, egg).
 - Pets are the **account's**, like gold: `World::move_pets` (called from `move_purse` when a
   character joins) moves eggs, incubator and pets to whichever character plays. Death does
   not touch them. Strength = base x quality x rarity x level.

@@ -344,7 +344,9 @@ impl World {
         best
     }
 
-    /// A kill by `owner`: its pet's Insight pays out, and an egg may turn up.
+    /// A kill by `owner`: its pet's Insight pays out, and an egg may turn up. A player's egg
+    /// drops in the loot bag, like all loot; a resident's goes straight into its basket (it
+    /// sells eggs at the Market, `Brain::trade_goods`).
     pub(super) fn pets_on_kill(&mut self, owner: u32, monster: u32, tier: u8, boss: bool) {
         let Some(c) = self.chars.get(owner as usize).copied() else { return };
         let p = self.pet_book(owner).and_then(|b| b.active_pet()).copied();
@@ -356,11 +358,16 @@ impl World {
         // Residents find eggs too: they sell them at the Market (`Brain::trade_goods`).
         let _ = c;
         let r = roll(self.cfg.seed ^ ((monster as u64) << 8), self.tick, P_PET_FIND);
-        if below(r, 10_000) < pet::egg_chance(tier, boss) * (100 + forager as u32) / 100 && self.pet_book(owner).map_or(0, |b| b.eggs.len()) < MAX_EGGS {
+        if below(r, 10_000) < pet::egg_chance(tier, boss) * (100 + forager as u32) / 100 {
             let rarity = pet::found_rarity(tier, boss, mix(r));
-            let b = self.book_mut(owner);
-            b.eggs.push(Egg { rarity, look: pet::egg_look(rarity, mix(r ^ 0xE66)) });
-            b.rev += 1;
+            if c.kind == Kind::Visitor {
+                let at = self.monsters[monster as usize].pos;
+                self.drop_item(owner, at, crate::item::egg_item(rarity));
+            } else if self.pet_book(owner).map_or(0, |b| b.eggs.len()) < MAX_EGGS {
+                let b = self.book_mut(owner);
+                b.eggs.push(Egg { rarity, look: pet::egg_look(rarity, mix(r ^ 0xE66)) });
+                b.rev += 1;
+            }
         }
     }
 

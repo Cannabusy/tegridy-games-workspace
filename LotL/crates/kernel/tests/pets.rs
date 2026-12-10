@@ -194,3 +194,18 @@ fn pets_and_the_incubator_survive_a_save() {
     let (back, secs_left) = Book::load(&saved);
     assert_eq!((back.eggs, back.incubating, back.pets, back.active, secs_left), (book.eggs, book.incubating, book.pets, book.active, 25));
 }
+
+#[test]
+fn eggs_are_loot_items_that_go_in_the_basket_when_used() {
+    use lw_kernel::item;
+    let (mut w, id) = world();
+    let egg = item::egg_item(3);
+    let it = item::item(egg).unwrap();
+    assert_eq!((it.egg_rarity(), it.name().as_str()), (Some(3), "Legendary Egg"));
+    w.chars[id as usize].pack[2] = egg;
+    w.command(id, Command::UseItem { slot: 2 });
+    w.step();
+    assert_eq!(w.chars[id as usize].pack[2], 0, "used up");
+    let b = w.pet_book(id).unwrap();
+    assert_eq!(b.eggs.iter().map(|e| e.rarity).collect::<Vec<_>>(), vec![3]);
+}
