@@ -458,7 +458,7 @@ fn main() {
             }
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
-                stations.open_shop(g, now);
+                stations.open_gold();
             }
             if left {
                 lost = true;

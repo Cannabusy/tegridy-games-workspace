@@ -77,6 +77,9 @@ pub enum Command {
     Vault { slot: u8, pack: u8 },
     /// Buy from the shop, in a safe place.
     ShopBuy { line: u8, qty: u32 },
+    /// A gold package from the Esc menu's Shop (`town::GOLD_PACKS`). No payment backend yet:
+    /// the gold is simply granted, anywhere.
+    BuyGold { pack: u8 },
     /// Sell what is in a pack slot to the shop.
     /// Place a Market offer in an empty slot.
     Offer { slot: u8, code: u32, buy: bool, qty: u32, price: i64 },
@@ -1945,6 +1948,16 @@ impl World {
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
+            Command::BuyGold { pack } => {
+                let Some(p) = town::GOLD_PACKS.get(pack as usize) else { return };
+                if self.chars[id as usize].kind != Kind::Visitor {
+                    return;
+                }
+                self.chars[id as usize].bank += p.gold;
+                self.ledger.gold_minted += p.gold;
+                self.exchange.rev[id as usize] += 1;
+                return;
+            }
             Command::Vault { .. } | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
                 if in_town {
                     self.trade(id, cmd);

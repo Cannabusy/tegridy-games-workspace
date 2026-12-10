@@ -419,7 +419,11 @@ for 10 s" and "monsters don't stack".
   get gold only from the Market (other players), and later from real-money purchases and
   battle pass rewards. Monsters, pets' Fortune and PvP kills pay gold to residents only. Each
   account gets the 300 starting gold once (`World::forfeit_start_gold` on later characters).
-  The counter is top-left of the view; coins coming in float up as "+N".
+  The counter is top-left of the view (small, no background); coins coming in float up as "+N".
+- **Buying gold**: Esc > Shop (or "Buy gold" in the Shop stall) opens Purchase Gold, six
+  packages from $5 to $100 (`town::GOLD_PACKS`). No payment backend yet: Buy sends
+  `TR_BUY_GOLD` and the kernel's `Command::BuyGold` simply mints the gold into the bank,
+  anywhere. Replace that with a real purchase check before any public test.
 - **One purse per account** (per world: every world is its own server): when a character
   joins, the server moves its offline siblings' gold, bank chests and Market offers to it
   (`World::move_purse`, `Exchange::hand_over`, `server/src/game.rs` `join`). Nothing is minted,

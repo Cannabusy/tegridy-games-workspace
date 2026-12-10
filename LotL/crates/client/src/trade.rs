@@ -24,6 +24,8 @@ pub enum Window {
     Bank(u8),
     Shop,
     Exchange,
+    /// Buying gold with real money (a placeholder: no payment backend yet).
+    Gold,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -139,6 +141,17 @@ fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
     ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
 }
 
+/// The coin icon, centred on (x, y), `k` times its size.
+fn coin_at(c: &mut Canvas, art: &Art, x: i32, y: i32, k: f32) {
+    match art.named_icon("coin") {
+        Some(s) => c.blit_scaled(s, x, y, k, &Look::PLAIN),
+        None => {
+            c.disc(x as f32, y as f32, 7.0 * k, 0x8A5A10, 256);
+            c.disc(x as f32, y as f32, 5.0 * k, 0xFFD24A, 256);
+        }
+    }
+}
+
 fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     match art.named_icon("coin") {
         Some(s) => c.blit(s, x, y, &Look::PLAIN),
@@ -223,12 +236,9 @@ impl Trade {
     }
 
     /// The Esc menu's Shop: opens the shop window if you are somewhere safe.
-    pub fn open_shop(&mut self, g: &Game, now: f64) {
-        if g.me.flags & SELF_SAFE != 0 {
-            self.open = Some(Window::Shop);
-        } else {
-            self.note = Some(("The shop is in the lobby: press R to go back.".into(), now));
-        }
+    /// The Esc menu's Shop: gold packages, from anywhere.
+    pub fn open_gold(&mut self) {
+        self.open = Some(Window::Gold);
     }
 
     /// Draw the gold counter, any open window, and return what the player asked for.
@@ -243,6 +253,7 @@ impl Trade {
             (Some(Window::Bank(_)), Some(Station::Chest(_))) => {}
             (Some(Window::Shop), _) if g.me.flags & SELF_SAFE != 0 && here != Some(Station::Exchange) => {}
             (Some(Window::Exchange), Some(Station::Exchange)) => {}
+            (Some(Window::Gold), _) => {}
             (_, Some(Station::Chest(k))) if self.shut != Some(k) => self.open = Some(Window::Bank(k)),
             (Some(_), _) => self.open = None,
             _ => {}
@@ -260,10 +271,8 @@ impl Trade {
         }
         self.last_gold = Some(gold);
         let text = gold_text(gold as u64);
-        let w = art.body.width(&text) + 44;
-        c.panel(12, 12, w, 32, PANEL, LINE);
-        coin(c, art, 30, 28);
-        c.text(&art.body, 44, 16, &text, RESIN);
+        coin_at(c, art, 22, 24, 0.55);
+        c.outlined(&art.small, 34, 16, &text, RESIN);
         self.pops.retain(|&(t, _)| now - t < 1.4);
         let (cx, cy) = (view_w / 2, c.h as i32 / 2);
         for &(t, n) in &self.pops {
@@ -300,6 +309,7 @@ impl Trade {
             Some(Window::Bank(k)) => self.bank(c, art, g, ev, view_w, k, &mut out),
             Some(Window::Shop) => self.shop(c, art, g, ev, view_w, &mut out),
             Some(Window::Exchange) => self.exchange(c, art, g, ev, view_w, &mut out),
+            Some(Window::Gold) => self.gold(c, art, ev, view_w, &mut out),
             None => {}
         }
         out
@@ -396,6 +406,39 @@ impl Trade {
         }
     }
 
+    // ---- Buying gold ------------------------------------------------------------------------
+
+    fn gold(&mut self, c: &mut Canvas, art: &Art, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
+        let (cw, ch, gap) = (196, 196, 14);
+        let (w, h) = (cw * 3 + gap * 4, 56 + (ch + gap + 14) * 2 + 30);
+        let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Purchase Gold");
+        if close {
+            self.open = None;
+            return;
+        }
+        for (i, p) in town::GOLD_PACKS.iter().enumerate() {
+            let (bx, by) = (x + gap + (i as i32 % 3) * (cw + gap), y + 62 + (i as i32 / 3) * (ch + gap + 14));
+            let hot = inside(ev, bx, by, cw, ch);
+            c.panel(bx, by, cw, ch, if hot { 0x16283A } else { PANEL_2 }, if p.badge.is_empty() { LINE } else { RESIN });
+            if !p.badge.is_empty() {
+                let bw = art.small.width(p.badge) + 20;
+                c.panel(bx + (cw - bw) / 2, by - 12, bw, 22, 0x2A1E08, RESIN);
+                c.text(&art.small, bx + (cw - art.small.width(p.badge)) / 2, by - 9, p.badge, RESIN);
+            }
+            c.text(&art.body, bx + (cw - art.body.width(p.name)) / 2, by + 16, p.name, 0xFFD24A);
+            // Bigger packages, bigger coins.
+            coin_at(c, art, bx + cw / 2, by + 72, 1.9 + 0.2 * i as f32);
+            let amount = gold_text(p.gold as u64);
+            c.text(&art.body, bx + (cw - art.body.width(&amount)) / 2, by + 106, &amount, FROST);
+            c.text(&art.small, bx + (cw - art.small.width("Gold")) / 2, by + 128, "Gold", MUTE);
+            let price = format!("${}.{:02}", p.cents / 100, p.cents % 100);
+            if button(c, &art.body, ev, bx + 30, by + ch - 44, cw - 60, 34, &price, true) {
+                out.push(TradeReq { op: TR_BUY_GOLD, a: i as u8, ..TradeReq::default() });
+            }
+        }
+        c.text(&art.small, x + 16, y + h - 26, "Test build: no payment is taken, the gold is simply added to your account.", MUTE);
+    }
+
     // ---- The shop ---------------------------------------------------------------------------
 
     fn shop(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
@@ -406,6 +449,10 @@ impl Trade {
             return;
         }
         Self::gold_line(c, art, g, x + 16, y + 40);
+        if button(c, &art.small, ev, x + w - 160, y + 36, 110, 26, "Buy gold", true) {
+            self.open = Some(Window::Gold);
+            return;
+        }
         let bank = g.trade.as_ref().map_or(g.me.gold as u64, |t| t.bank) as i64;
         for (i, line) in town::SHOP_LINES.iter().enumerate() {
             let ry = y + 66 + i as i32 * 40;

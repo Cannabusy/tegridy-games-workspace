@@ -431,6 +431,7 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         }
         TR_COLLECT => Command::Collect { slot: r.a },
         TR_QUOTE => Command::Quote { code: r.code },
+        TR_BUY_GOLD => Command::BuyGold { pack: r.a },
         _ => return,
     };
     h.world.command(ch, cmd);
