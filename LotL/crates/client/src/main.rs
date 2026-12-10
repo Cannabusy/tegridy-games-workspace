@@ -203,6 +203,7 @@ fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool,
         ability: (ev.down(KEY_SPACE) && !at_portal) || (ev.rmb && rmb_ok),
         potion,
         mana,
+        tinct: [false; 2],
     }
 }
 
@@ -267,6 +268,7 @@ fn main() {
     let mut session: Option<(Game, net::Link)> = None;
     let (mut acc, mut last) = (0.0f64, 0.0f64);
     let (mut autofire, mut potion, mut mana) = (false, false, false);
+    let mut tinct = [false; 2];
     let mut hud = ui::Hud::default();
     let mut stations = trade::Trade::default();
     let mut anvil = anvil::Anvil::default();
@@ -389,6 +391,8 @@ fn main() {
             let menu_open = page != ui::Page::Closed;
             potion |= ev.hit(b'F') && !menu_open;
             mana |= ev.hit(b'V') && !menu_open;
+            tinct[0] |= ev.hit(b'G') && !menu_open;
+            tinct[1] |= ev.hit(b'B') && !menu_open;
             if ev.hit(b'R') && !g.in_lobby() && !menu_open {
                 // In the Wilderness the server refuses until the combat timer runs out; say so.
                 if g.teleport_wait() > 0 {
@@ -447,9 +451,9 @@ fn main() {
                     }
                     c
                 } else {
-                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, potion, mana, at_portal || at_station, !hud.busy)
+                    Controls { tinct, ..controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, potion, mana, at_portal || at_station, !hud.busy) }
                 };
-                (potion, mana) = (false, false);
+                (potion, mana, tinct) = (false, false, [false; 2]);
                 if !g.tick(c, link) {
                     lost = true;
                 }
@@ -478,13 +482,11 @@ fn main() {
                         link.send(&lw_protocol::chat::encode_say(&text));
                     }
                     ui::Act::JoinWorld(name) => join_world = Some(name),
-                    ui::Act::Drink(k) => {
-                        if k == 0 {
-                            potion = true;
-                        } else {
-                            mana = true;
-                        }
-                    }
+                    ui::Act::Drink(k) => match k {
+                        0 => potion = true,
+                        1 => mana = true,
+                        _ => tinct[k as usize & 1] = true,
+                    },
                 }
             }
             talk.draw(&mut canvas, &art, &ev, &g.chat, view_w, now, settings.chat_filter);

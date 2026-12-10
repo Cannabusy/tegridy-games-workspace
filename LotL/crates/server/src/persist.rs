@@ -38,6 +38,8 @@ pub struct Saved {
     pub pack: [u32; lw_kernel::item::PACK_SLOTS],
     /// Mana potions in the quick slot (health potions are `inv[3]`).
     pub mana: u32,
+    /// Tinctures of Fury and of Warding in the third and fourth quick slots.
+    pub tinct: [u32; 2],
     /// The bank chests, slot by slot (empty when there is nothing banked).
     pub vault: Vec<u32>,
     /// Market offers, by slot: they keep their place and what waits in them.
@@ -60,6 +62,9 @@ fn parse_list<T: std::str::FromStr + Default + Copy, const N: usize>(v: &str) ->
 
 pub fn line(s: &Saved) -> String {
     let mut trade = String::new();
+    if s.tinct != [0; 2] {
+        trade += &format!("\ttinct={}", list(&s.tinct));
+    }
     if s.vault.iter().any(|&v| v != 0) || s.vault.len() > lw_kernel::town::VAULT_START {
         trade += &format!("\tvault={}", list(&s.vault));
     }
@@ -129,6 +134,7 @@ fn parse(l: &str) -> Option<Saved> {
                 "worn" => s.equip = parse_list(value),
                 "pack" => s.pack = parse_list(value),
                 "mana" => s.mana = value.parse().unwrap_or(0),
+                "tinct" => s.tinct = parse_list(value),
                 "vault" => s.vault = value.split(',').map(|v| v.parse().unwrap_or(0)).take(lw_kernel::town::VAULT_MAX).collect(),
                 "offers" => {
                     s.offers = value
@@ -239,7 +245,7 @@ mod tests {
         let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0], mana: 0, ..Saved::default() };
         assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
         // Enchanted gear, a full pack and mana potions round-trip.
-        let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; 12], mana: 4, ..s.clone() };
+        let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; 12], mana: 4, tinct: [2, 5], ..s.clone() };
         assert_eq!(parse(line(&rich).trim_end_matches('\n')), Some(rich));
         // A field from a newer version is kept and written back; a missing one is defaulted.
         let newer = parse("name=Austin\tclass=2\tlevel=7\tfame=900\tpets=3,4").unwrap();

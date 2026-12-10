@@ -64,7 +64,7 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
     let c = if it.slot == item::KEY {
         content.dungeon(it.kind).color
     } else if it.slot == item::POTION {
-        [0xE0483C, 0x3E7BE8][it.kind as usize & 1]
+        [0xE0483C, 0x3E7BE8, 0xF08A24, 0xB8C4D4][it.kind as usize & 3]
     } else {
         TIER_COLOR[(it.tier as usize).min(6)]
     };
@@ -198,7 +198,7 @@ pub fn icon_key(it: &Item) -> String {
     match it.slot {
         item::RING => format!("Ring/{}", it.tier),
         item::KEY => "Key".to_string(),
-        item::POTION => ["potion-hp", "potion-mp"][it.kind as usize & 1].to_string(),
+        item::POTION => ["potion-hp", "potion-mp", "tincture-fury", "tincture-ward"][it.kind as usize & 3].to_string(),
         _ => format!("{}/{}", it.kind_name(), it.tier),
     }
 }

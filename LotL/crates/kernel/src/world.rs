@@ -53,6 +53,8 @@ pub enum Command {
     UsePotion,
     /// Drink a mana potion from its quick slot.
     UseMana,
+    /// Drink a tincture from its quick slot: 0 Fury, 1 Warding.
+    UseTincture(u8),
     /// The Smith, in town: upgrade the worn weapon a tier (keeping and growing its
     /// enchantments), or reroll its enchantments. Paid in gold.
     Forge { reroll: bool },
@@ -121,6 +123,10 @@ pub struct Character {
     /// market and the brewers trade.)
     pub mana_pots: u32,
     pub mana_cd: u16,
+    /// Tinctures of Fury and of Warding in the third and fourth quick slots, and the ticks
+    /// each one drunk has left to run.
+    pub tinctures: [u32; 2],
+    pub buff: [u16; 2],
     /// Ticks until the armour's Second Wind can fire again.
     pub wind_cd: u16,
     /// Goes up whenever worn items, the pack or this character's loot bags change.
@@ -726,6 +732,8 @@ impl World {
             pack: std::array::from_fn(|i| if i == 0 && kind == Kind::Visitor { item::key(3) } else { 0 }),
             mana_pots: if kind == Kind::Visitor { START_POTIONS } else { 0 },
             mana_cd: 0,
+            tinctures: [0; 2],
+            buff: [0; 2],
             wind_cd: 0,
             inv_rev: 1,
             return_to: V2::new(0, 0),
@@ -770,7 +778,7 @@ impl World {
     /// Put a saved character back as it was. The ledger is adjusted by the difference from
     /// what the character holds now, so the conservation audit still balances.
     #[allow(clippy::too_many_arguments)]
-    pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [Gear; EQUIP_SLOTS], pack: [Gear; PACK_SLOTS], mana_pots: u32) {
+    pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [Gear; EQUIP_SLOTS], pack: [Gear; PACK_SLOTS], mana_pots: u32, tinctures: [u32; 2]) {
         let c = &mut self.chars[id as usize];
         let delta = (gold + bank) - (c.gold + c.bank);
         if delta >= 0 {
@@ -794,6 +802,7 @@ impl World {
         }
         c.pack = pack.map(|id| if item::item(id).is_some() { id } else { 0 });
         c.mana_pots = mana_pots;
+        c.tinctures = tinctures;
         c.inv_rev += 1;
         c.refresh();
     }
@@ -958,6 +967,7 @@ impl World {
             c.potion_cd = c.potion_cd.saturating_sub(1);
             c.mana_cd = c.mana_cd.saturating_sub(1);
             c.wind_cd = c.wind_cd.saturating_sub(1);
+            c.buff = c.buff.map(|b| b.saturating_sub(1));
             c.pos = move_step(c.pos, c.input.mv, c.speed(), &self.terrain);
             let safe = in_safe(town, c.pos);
 
@@ -1532,6 +1542,8 @@ impl World {
         let tick = self.tick;
         let dmg = self.pet_guard(id, dmg);
         let c = &mut self.chars[id as usize];
+        // A Tincture of Warding takes the edge off every hit while it lasts.
+        let dmg = if c.buff[1] > 0 { dmg * (100 - WARD_PCT) / 100 } else { dmg };
         c.hp -= after_defense(dmg, c.stats[DEF] as i32);
         c.last_hit = tick;
         c.combat_until = tick + TELEPORT_CALM;
@@ -1584,6 +1596,10 @@ impl World {
         let seed = self.cfg.seed;
         let content = self.content.clone();
         let (mut dmg, mut stun) = (dmg, stun);
+        // A Tincture of Fury: every hit harder while it lasts.
+        if self.chars.get(owner as usize).is_some_and(|c| c.buff[0] > 0) {
+            dmg = dmg * (100 + FURY_PCT) / 100;
+        }
         // The weapon's on-hit enchantments, and a ring's. Each hit rolls its own chances.
         let mods = if weapon { self.chars.get(owner as usize).map(|c| (c.weapon_mods(), item::item(c.equip[3]).map_or(item::Mods::default(), |i| i.mods))) } else { None };
         if let Some((wm, rm)) = mods {
@@ -1694,13 +1710,13 @@ impl World {
             if below(mix(g ^ 2), 100) < 50 {
                 drops[1] = item::drop_for(tier, true, Some(c.class), def.loot, mix(g ^ 3));
             }
-            drops[2] = item::potion_drop(mix(g ^ 4));
+            drops[2] = item::potion_drop(tier, mix(g ^ 4));
         } else {
             if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 {
                 drops[0] = item::drop_for(tier, false, Some(c.class), def.loot, mix(g));
             }
             if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
-                drops[2] = item::potion_drop(mix(g ^ 6));
+                drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
         for id in drops.into_iter().filter(|&id| id != 0) {
@@ -1714,7 +1730,7 @@ impl World {
                     if found.kind == 0 {
                         c.inv[POTION] += 1;
                         self.ledger.minted[POTION] += 1;
-                    } else {
+                    } else if found.kind == 1 {
                         c.mana_pots += 1;
                     }
                 } else if found.fits(c.class, found.slot) && item::item(c.equip[slot]).map_or(true, |worn| found.tier > worn.tier || found.tier == worn.tier && found.mods.rarity > worn.mods.rarity) {
@@ -2038,7 +2054,11 @@ impl World {
         let bag = self.bag_under(id);
         let quick = |at: u8| (AT_QUICK..AT_QUICK + item::QUICK_SLOTS as u8).contains(&at).then(|| (at - AT_QUICK) as usize);
         let c = &self.chars[id as usize];
-        let count = |c: &Character, q: usize| if q == 0 { c.inv[POTION] } else { c.mana_pots };
+        let count = |c: &Character, q: usize| match q {
+            0 => c.inv[POTION],
+            1 => c.mana_pots,
+            _ => c.tinctures[q & 1],
+        };
         let item_at = |w: &World, at: u8| -> Option<Gear> {
             let c = &w.chars[id as usize];
             match at {
@@ -2047,7 +2067,7 @@ impl World {
                 _ => None,
             }
         };
-        let potion = |q: usize| (item::HEALTH_POTION + q as u8) as Gear;
+        let potion = item::quick_item;
         match (quick(from), quick(to)) {
             (None, Some(q)) => {
                 let Some(what) = item_at(self, from) else { return };
@@ -2105,8 +2125,10 @@ impl World {
                 c.inv[POTION] -= (-n) as u32;
                 self.ledger.burned[POTION] += (-n) as u64;
             }
-        } else {
+        } else if q == 1 {
             c.mana_pots = (c.mana_pots as i64 + n as i64).max(0) as u32;
+        } else {
+            c.tinctures[q & 1] = (c.tinctures[q & 1] as i64 + n as i64).max(0) as u32;
         }
         c.inv_rev += 1;
     }
@@ -2227,6 +2249,15 @@ impl World {
                     self.ledger.burned[POTION] += 1;
                     c.hp = (c.hp + max * POTION_HEAL_PCT / 100).min(max);
                     c.potion_cd = POTION_CD;
+                    c.inv_rev += 1;
+                }
+            }
+            // A tincture: one at a time of each kind.
+            Command::UseTincture(k) => {
+                let k = k as usize & 1;
+                if c.tinctures[k] > 0 && c.buff[k] == 0 {
+                    c.tinctures[k] -= 1;
+                    c.buff[k] = secs(TINCTURE_SECS) as u16;
                     c.inv_rev += 1;
                 }
             }
@@ -2520,7 +2551,8 @@ impl World {
             for &g in c.equip.iter().chain(&c.pack) {
                 h.put(g as u64);
             }
-            h.put(c.mana_pots as u64);
+            h.put(c.mana_pots as u64 | (c.tinctures[0] as u64) << 32);
+            h.put(c.tinctures[1] as u64 | (c.buff[0] as u64) << 32 | (c.buff[1] as u64) << 48);
         }
         for m in &self.monsters {
             h.put(m.pos.x as u32 as u64 | (m.pos.y as u32 as u64) << 32);

@@ -31,6 +31,10 @@ pub const CHAR_HIT_X10: i32 = 4;
 
 /// A health potion restores this share of maximum health; a mana potion this share of mana.
 pub const POTION_HEAL_PCT: i32 = 40;
+/// Tinctures: how long they last, and what they do.
+pub const TINCTURE_SECS: u32 = 8;
+pub const FURY_PCT: i32 = 25;
+pub const WARD_PCT: i32 = 30;
 pub const POTION_MANA_PCT: i32 = 50;
 pub const CHAR_HIT_TILES: f32 = CHAR_HIT_X10 as f32 / 10.0;
 

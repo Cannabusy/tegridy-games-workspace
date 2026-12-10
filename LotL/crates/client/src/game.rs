@@ -20,7 +20,7 @@ use lw_shared::class::*;
 use lw_shared::content::Content;
 use lw_shared::dungeon;
 use lw_shared::fx::*;
-use lw_shared::item::{self, Gear, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS};
+use lw_shared::item::{self, Gear, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_SLOTS};
 use lw_shared::shot::{shot_pos, ShotDef};
 use lw_shared::terrain::{self, move_step, Terrain};
 use std::collections::{HashMap, VecDeque};
@@ -40,6 +40,8 @@ pub struct Controls {
     pub ability: bool,
     pub potion: bool,
     pub mana: bool,
+    /// Drink a Tincture of Fury, of Warding.
+    pub tinct: [bool; 2],
 }
 
 pub struct Ent {
@@ -240,12 +242,14 @@ pub struct Game {
     pub equip: [Gear; EQUIP_SLOTS],
     pub pack: [Gear; PACK_SLOTS],
     /// Potions in the two quick slots: health, mana.
-    pub quick: [u32; 2],
+    pub quick: [u32; QUICK_SLOTS],
+    /// Seconds each tincture drunk (Fury, Warding) has left.
+    pub buff: [u8; 2],
     /// When a potion was last drunk, in seconds, and which (0 health, 1 mana): for the glow.
     pub drank: (f64, u8),
     /// Local tick a drink was last asked for, per quick slot: a stack that shrinks soon after
     /// was drunk from (and not dragged out of).
-    asked_drink: [u64; 2],
+    asked_drink: [u64; QUICK_SLOTS],
     pub bags: Vec<Bag>,
     pub portals: Vec<Portal>,
     /// Bank, offers and market prices, while in a safe place (see `trade.rs`).
@@ -322,9 +326,10 @@ impl Game {
             friends: Vec::new(),
             equip: [0; EQUIP_SLOTS],
             pack: [0; PACK_SLOTS],
-            quick: [0; 2],
+            quick: [0; QUICK_SLOTS],
             drank: (-1000.0, 0),
-            asked_drink: [0; 2],
+            asked_drink: [0; QUICK_SLOTS],
+            buff: [0; 2],
             bags: Vec::new(),
             trade: None,
             portals: Vec::new(),
@@ -452,12 +457,13 @@ impl Game {
                 self.equip = std::array::from_fn(|i| gear(1 + 4 * i));
                 self.pack = std::array::from_fn(|i| gear(1 + 4 * (EQUIP_SLOTS + i)));
                 let q = 1 + 4 * (EQUIP_SLOTS + PACK_SLOTS);
-                let quick = [u16::from_le_bytes([b[q], b[q + 1]]) as u32, u16::from_le_bytes([b[q + 2], b[q + 3]]) as u32];
+                let quick: [u32; QUICK_SLOTS] = std::array::from_fn(|k| u16::from_le_bytes([b[q + 2 * k], b[q + 2 * k + 1]]) as u32);
+                self.buff = [b[q + 2 * QUICK_SLOTS], b[q + 2 * QUICK_SLOTS + 1]];
                 // One fewer in a stack soon after asking to drink: a potion was drunk.
-                for k in 0..2 {
+                for k in 0..QUICK_SLOTS {
                     if quick[k] + 1 == self.quick[k] && self.ticks.saturating_sub(self.asked_drink[k]) < 45 {
                         self.drank = (arrival, k as u8);
-                        let color = if k == 0 { crate::vfx::HEALTH_COLOR } else { crate::vfx::MANA_COLOR };
+                        let color = crate::vfx::DRINK_COLORS[k];
                         self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Sparkle(color), arrival));
                     }
                 }
@@ -771,8 +777,8 @@ impl Game {
                 msg.flags |= IN_MOVE;
                 msg.mv = mv;
             }
-            msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY | c.potion as u8 * IN_POTION | c.mana as u8 * IN_MANA;
-            for (k, asked) in [c.potion, c.mana].into_iter().enumerate() {
+            msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY | c.potion as u8 * IN_POTION | c.mana as u8 * IN_MANA | c.tinct[0] as u8 * IN_FURY | c.tinct[1] as u8 * IN_WARD;
+            for (k, asked) in [c.potion, c.mana, c.tinct[0], c.tinct[1]].into_iter().enumerate() {
                 if asked {
                     self.asked_drink[k] = self.ticks;
                 }

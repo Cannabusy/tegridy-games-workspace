@@ -14,7 +14,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 16;
+pub const PROTOCOL: u8 = 17;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -31,7 +31,8 @@ pub const S_REFUSED: u8 = 3;
 /// `op, worn[4], pack[12], health potions (u16), mana potions (u16), bags, then per bag:
 /// x, y (u16, 1/16 tile), items[8]`. Every item is a u32 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
-pub const INV_HEAD: usize = 1 + 4 * (4 + 12) + 2 + 2;
+/// Then each quick slot's count (u16 x4) and the seconds each tincture has left (u8 x2).
+pub const INV_HEAD: usize = 1 + 4 * (4 + 12) + 2 * 4 + 2;
 pub const BAG_BYTES: usize = 4 + 4 * 8;
 /// The dungeon portals near the player, once a second.
 /// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
@@ -70,6 +71,9 @@ pub const IN_FIRE: u8 = 2;
 pub const IN_POTION: u8 = 4;
 pub const IN_ABILITY: u8 = 8;
 pub const IN_MANA: u8 = 16;
+/// Drink from the third and fourth quick slots: a Tincture of Fury, of Warding.
+pub const IN_FURY: u8 = 32;
+pub const IN_WARD: u8 = 64;
 
 pub const SELF_DEAD: u8 = 1;
 pub const SELF_SAFE: u8 = 2;
@@ -367,7 +371,7 @@ mod tests {
         // dungeon and its seconds left.
         assert_eq!(ACTION_BYTES, 5);
         assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8 * 4, 2 + 2 + 1 + 1 + 1 + 1 + 4));
-        assert_eq!(INV_HEAD, 69);
+        assert_eq!(INV_HEAD, 75);
 
         b.clear();
         write_entity(&mut b, 1, 2, 3, char_bits(31, 6, 2, 0xFC00));

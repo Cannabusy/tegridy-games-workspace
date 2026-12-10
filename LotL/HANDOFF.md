@@ -104,7 +104,7 @@ Tip for cloud/Claude sessions: build with `CARGO_TARGET_DIR` outside the shared 
 | Left click (hold), or T to toggle | Attack |
 | Right click, or Space | Class ability (Space steps through a portal when you stand at one) |
 | R | Teleport to the lobby (in the Wilderness: only 10 s after your last fight) |
-| F / V | Drink a health / mana potion from its quick slot (or click the slot) |
+| F / V / G / B | Drink from a quick slot: health, mana, Tincture of Fury, Tincture of Warding (or click the slot) |
 | Q / E, Z | Turn the camera, straighten it |
 | Wheel | Zoom |
 | F3 | Performance panel |
@@ -649,9 +649,11 @@ for 10 s" and "monsters don't stack".
   and rings, Death Knight/Paladin), arcane (rings and abilities). The killer's class still gets
   40%; of the rest, two in three go to the theme's classes. New enemies need no field if their
   id says what they are ("skeleton-...", "troll-...", "hyena-...").
-- **Names**: tiers Scavenged, Salvaged, Tempered, Riftforged, Voidtouched, Starfallen,
-  Worldbreaker; rings Scrap-wire, Shardglass, Riftstone, Starheart; potions Lifeblood Tonic and
-  Aether Tonic (`POTION_NAMES`). Names only: icons go by `kind_name` and tier, saves by id.
+- **Names** (`WEAPON_NAMES`, `ABILITY_NAMES`, `ARMOR_NAMES`, by family and tier): real
+  historical names where they exist (Gladius, Longsword, Brown Bess-era muskets to assault
+  rifles, Brigandine, Milanese Plate, Mills Bomb, Kapala...), lore names only where history
+  has none (the eighth tier, unused for now). Rings Bronze/Silver/Gold/Signet; Healing and
+  Mana Draughts. Names only: icons go by `kind_name` and tier, saves by id.
 - **Final boss** (`item::drop_final_boss(for_class, r) -> [Gear; 3]`): for the realm-close
   dungeon's last boss. All top tier: one for the killer's class (Rare or better, Legendary
   half the time), one for any class (Uncommon+), one more for the killer's class (Uncommon+).
@@ -661,6 +663,14 @@ for 10 s" and "monsters don't stack".
   Archer, Gunslinger and Arbalest. Weapons and abilities are one family per class for now.
   A new class shares gear by pointing at an existing family (no new ids); `fits`, drops and
   the tooltip ("For: ..." / "Also worn by: ...") follow automatically.
+- **Four quick slots** (`QUICK_SLOTS = 4`, protocol 17): F health, V mana, G Tincture of
+  Fury (+25% damage for 8 s), B Tincture of Warding (-30% damage taken for 8 s); RotMG's
+  tinctures/effusions. Ids `FURY_TINCTURE`/`WARD_TINCTURE` (207, 208, potion kinds 2-3),
+  `item::quick_item(q)`; kernel `Character::tinctures` and `buff` (ticks left),
+  `Command::UseTincture`, inputs `IN_FURY`/`IN_WARD`; saved as `tinct=`. S_INV carries four
+  counts and the seconds each tincture has left (`INV_HEAD` 75); the client pulses a ring in
+  the tincture's colour while it lasts. Loot: 1 in 20 potion drops is Fury, 1 in 20 Warding
+  from ring 4 (`potion_drop`). Residents ignore tinctures for now.
 
 ### 2026-12-10: merged inventory, cleaner view
 

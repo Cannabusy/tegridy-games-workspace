@@ -26,6 +26,10 @@ pub enum VfxKind {
 pub const WARP_COLOR: u32 = 0x7FE4FF;
 pub const HEALTH_COLOR: u32 = 0xFF5A6A;
 pub const MANA_COLOR: u32 = 0x5A9CFF;
+pub const FURY_COLOR: u32 = 0xFF9A2A;
+pub const WARD_COLOR: u32 = 0xC8D6E8;
+/// What each quick slot's drink sparkles in.
+pub const DRINK_COLORS: [u32; 4] = [HEALTH_COLOR, MANA_COLOR, FURY_COLOR, WARD_COLOR];
 
 #[derive(Clone, Copy, Debug)]
 pub struct Vfx {

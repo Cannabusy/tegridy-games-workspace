@@ -309,6 +309,19 @@ fn quick_slots_pack_and_the_smith() {
     w.step();
     assert!(me(&w).hp > 10 && me(&w).mp > 0);
     assert_eq!((me(&w).inv[POTION], me(&w).mana_pots), (hp0 - 1, mp0));
+
+    // Tinctures: into the third and fourth quick slots, drunk one of a kind at a time.
+    w.chars[id as usize].pack[7] = item::FURY_TINCTURE as item::Gear;
+    w.chars[id as usize].pack[6] = item::WARD_TINCTURE as item::Gear;
+    w.command(id, Command::UseItem { slot: 7 });
+    w.command(id, Command::MoveItem { from: item::AT_PACK + 6, to: item::AT_QUICK + 3 });
+    w.step();
+    assert_eq!((me(&w).pack[7], me(&w).pack[6], me(&w).tinctures), (0, 0, [1, 1]));
+    w.command(id, Command::UseTincture(0));
+    w.command(id, Command::UseTincture(1));
+    w.step();
+    assert_eq!(me(&w).tinctures, [0, 0]);
+    assert!(me(&w).buff[0] > 0 && me(&w).buff[1] > 0);
     w.command(id, Command::Recall);
     w.step();
 

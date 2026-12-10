@@ -233,7 +233,7 @@ pub enum Act {
     /// Put pack slot n into the open bank.
     ToBank(u8),
     Use(u8),
-    /// Drink from a quick slot: 0 health, 1 mana.
+    /// Drink from a quick slot: 0 health, 1 mana, 2 Fury, 3 Warding.
     Drink(u8),
     /// Open the chat line with this already typed (a whisper to a friend, `/add `).
     Prompt(String),
@@ -250,8 +250,8 @@ fn held(g: &Game, at: u8) -> Gear {
         AT_PACK..AT_BAG => g.pack[(at - AT_PACK) as usize],
         AT_BAG..AT_QUICK => g.bag_here().map_or(0, |b| b.items[(at - AT_BAG) as usize]),
         _ => {
-            let k = (at - AT_QUICK) as usize & 1;
-            if g.quick[k] > 0 { (item::HEALTH_POTION + k as u8) as Gear } else { 0 }
+            let k = (at - AT_QUICK) as usize & 3;
+            if g.quick[k] > 0 { item::quick_item(k) } else { 0 }
         }
     }
 }
@@ -599,7 +599,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(small, sx + 3, sy + 1, key, MUTE);
             let n = g.quick[k].to_string();
             if st.drag != Some(at) {
-                if let Some(sprite) = art.icon((item::HEALTH_POTION + k as u8) as Gear) {
+                if let Some(sprite) = art.icon(item::quick_item(k)) {
                     c.blit(sprite, sx + S / 2, sy + S / 2, &Look { alpha: if g.quick[k] > 0 { 256 } else { 70 }, ..Look::PLAIN });
                 }
             }
@@ -638,7 +638,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
                 match (at, it) {
                     (AT_PACK..AT_BAG, Some(it)) if it.slot == item::KEY || it.slot == item::POTION => acts.push(Act::Use(at - AT_PACK)),
-                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION && g.quick[it.kind as usize & 1] < item::QUICK_MAX => acts.push(Act::Move(at, AT_QUICK + (it.kind & 1))),
+                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION && g.quick[it.kind as usize & 3] < item::QUICK_MAX => acts.push(Act::Move(at, AT_QUICK + (it.kind & 3))),
                     (AT_PACK..AT_BAG, Some(it)) if it.fits(g.class, it.slot) => acts.push(Act::Move(at, it.slot)),
                     (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => acts.extend(free.map(|to| Act::Move(at, to))),
                     _ => {}
@@ -656,7 +656,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 // A potion dropped on a quick slot of the wrong kind goes to the right one.
                 Some(to) if to >= AT_QUICK && from < AT_QUICK => {
                     if let Some(it) = item::item(held(g, from)).filter(|i| i.slot == item::POTION) {
-                        acts.push(Act::Move(from, AT_QUICK + (it.kind & 1)));
+                        acts.push(Act::Move(from, AT_QUICK + (it.kind & 3)));
                     }
                 }
                 // Out of a quick slot: one potion, into an empty pack or bag slot.
@@ -688,7 +688,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let ready = g.ability_cd == 0 && me.mp >= cost && g.equip[1] != 0;
     bar(c, small, x, h - 80, w, 22, (cooldown - g.ability_cd.min(cooldown)) as u32, cooldown as u32, if ready { 0x1F5F86 } else { 0x1A2733 }, &format!("Space  {}  {} MP", a.name, cost));
     let tag = if autofire { "T  auto-attack" } else { "" };
-    c.text(small, x + 2 * PITCH + 6, h - 34, tag, HAZE);
+    c.text(small, x + w - small.width(tag), h - 100, tag, HAZE);
 
     // Over the world: only what the moment needs.
     let (vw, vh) = (x0, h);
@@ -999,6 +999,8 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 ("Space at a portal", "Step through (or use a station)"),
                 ("F", "Drink a health potion"),
                 ("V", "Drink a mana potion"),
+                ("G", "Drink a Tincture of Fury"),
+                ("B", "Drink a Tincture of Warding"),
                 ("R", "Teleport to Safety"),
                 ("Q / E", "Turn the camera"),
                 ("Z", "Camera back to north"),

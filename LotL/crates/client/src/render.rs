@@ -260,12 +260,19 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let hurt = ((1.0 - (now - g.hurt_at) / 0.15).clamp(0.0, 1.0) * 180.0) as u32;
                 // A potion glows as it is drunk: a ring that swells and fades (sparkles are a vfx).
                 let since = now - g.drank.0;
-                let glow = (since < 0.9).then(|| [0xFF4A4A, 0x4A9BFF][g.drank.1 as usize & 1]);
+                let glow = (since < 0.9).then(|| [0xFF4A4A, 0x4A9BFF, 0xFF9A2A, 0xC8D6E8][g.drank.1 as usize & 3]);
                 if let Some(col) = glow {
                     let t = (since / 0.9) as f32;
                     let fade = ((1.0 - t) * 200.0) as u32;
                     c.disc(sx as f32, sy as f32, (0.5 + 0.4 * t) * v.tile, col, fade / 3);
                     c.ring(sx as f32, (sy + mid) as f32, (0.3 + 0.9 * t) * v.tile, 2.0, col, fade);
+                }
+                // A tincture at work: a slow pulse in its colour for as long as it lasts.
+                for (k, col) in [(0, crate::vfx::FURY_COLOR), (1, crate::vfx::WARD_COLOR)] {
+                    if g.buff[k] > 0 {
+                        let pulse = 0.5 + 0.5 * (now * 4.0 + k as f64 * 1.6).sin() as f32;
+                        c.ring(sx as f32, (sy + mid) as f32, (0.55 + 0.08 * pulse) * v.tile, 1.5, col, 90 + (70.0 * pulse) as u32);
+                    }
                 }
                 // You are always drawn solid: the opacity setting only fades other players.
                 art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), ..Look::PLAIN });

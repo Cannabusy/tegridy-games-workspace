@@ -187,7 +187,7 @@ pub const MAX_QTY: u32 = 10_000;
 /// Things traded on the exchange are named by a code. Gear is its gear number (the low
 /// byte is the item id). Stackable goods (herbs, ore, essence, potions) set the top bit.
 pub const STACKABLE: u32 = 1 << 31;
-pub const STACK_NAMES: [&str; 4] = ["Herb", "Ore", "Essence", "Lifeblood Tonic"];
+pub const STACK_NAMES: [&str; 4] = ["Herb", "Ore", "Essence", "Healing Draught"];
 
 pub const fn stackable(k: usize) -> u32 {
     STACKABLE | k as u32

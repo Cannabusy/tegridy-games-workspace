@@ -40,12 +40,12 @@ pub const TOKEN: u8 = 6;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
-/// then the two potion quick slots (health, mana).
+/// then the four quick slots (health, mana, Tincture of Fury, Tincture of Warding).
 pub const AT_EQUIP: u8 = 0;
 pub const AT_PACK: u8 = 4;
 pub const AT_BAG: u8 = 16;
 pub const AT_QUICK: u8 = 24;
-pub const QUICK_SLOTS: usize = 2;
+pub const QUICK_SLOTS: usize = 4;
 /// The most potions a quick slot takes from loot (bought ones may stack higher).
 pub const QUICK_MAX: u32 = 6;
 
@@ -69,6 +69,16 @@ pub const BANK_EXPANSION: u8 = CLASS2_END;
 /// One in this many kills of a boss of `BANK_EXPANSION_TIER` or above drops one (0.0001%).
 pub const BANK_EXPANSION_ODDS: u32 = 1_000_000;
 pub const BANK_EXPANSION_TIER: u8 = 9;
+/// Tinctures, the third and fourth quick slots (potion kinds 2 and 3): for a few seconds,
+/// more damage dealt (Fury) or less taken (Warding). Like RotMG's tinctures and effusions.
+pub const FURY_TINCTURE: u8 = BANK_EXPANSION + 1;
+pub const WARD_TINCTURE: u8 = BANK_EXPANSION + 2;
+const TINCTURE_END: u8 = WARD_TINCTURE + 1;
+
+/// The item id of quick slot `q`'s consumable.
+pub const fn quick_item(q: usize) -> Gear {
+    (if q < 2 { HEALTH_POTION + q as u8 } else { FURY_TINCTURE + ((q as u8 - 2) & 1) }) as Gear
+}
 
 /// The key to a dungeon.
 pub const fn key(dungeon: u8) -> Gear {
@@ -79,11 +89,37 @@ pub const fn key(dungeon: u8) -> Gear {
 const WEAPON_KINDS: [&str; 8] = ["Blade", "Sword", "Rifle", "Bow", "Revolver", "Greatsword", "Crossbow", "Baton"];
 const ABILITY_KINDS: [&str; 8] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield"];
 const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
-/// Tier words, from what survivors scrape out of the ruins to what is forged where worlds
-/// tear open. Names only: icons and saves go by id and `kind_name`, never by these.
-const TIER_WORDS: [&str; 7] = ["Scavenged", "Salvaged", "Tempered", "Riftforged", "Voidtouched", "Starfallen", "Worldbreaker"];
-const RING_WORDS: [&str; 4] = ["Scrap-wire", "Shardglass", "Riftstone", "Starheart"];
-pub const POTION_NAMES: [&str; 2] = ["Lifeblood Tonic", "Aether Tonic"];
+/// Every weapon, ability and armour has a name of its own, by family and tier: the real thing
+/// where history has one (a gladius, a Brown Bess, a brigandine), and a name from the lore
+/// where it does not. Names only: icons go by `kind_name` and tier, saves by id.
+const WEAPON_NAMES: [[&str; 8]; 8] = [
+    // Paladin: short holy blades.
+    ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade"],
+    ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper"],
+    ["Matchlock Musket", "Flintlock Musket", "Rifled Musket", "Lever-Action Rifle", "Bolt-Action Rifle", "Battle Rifle", "Assault Rifle", "Rift Carbine"],
+    ["Shortbow", "Hunting Bow", "Flatbow", "Recurve Bow", "Composite Bow", "Longbow", "Warbow", "Horizon Bow"],
+    ["Pepperbox Pistol", "Cap-and-Ball Revolver", "Navy Revolver", "Peacemaker", "Schofield Revolver", "Double-Action Revolver", "Magnum Revolver", "Last Word"],
+    ["Greatsword", "Claymore", "Montante", "Flamberge", "Zweihander", "Executioner's Sword", "Doomblade", "Gravecleaver"],
+    ["Hand Crossbow", "Stirrup Crossbow", "Goat's-Foot Crossbow", "Repeating Crossbow", "Cranequin Crossbow", "Windlass Crossbow", "Siege Arbalest", "Starbolt Arbalest"],
+    ["Truncheon", "Billy Club", "Nightstick", "Side-Handle Baton", "Telescopic Baton", "Stun Baton", "Shock Baton", "Peacebreaker"],
+];
+const ABILITY_NAMES: [[&str; 8]; 8] = [
+    ["Rosary", "Pilgrim's Ampulla", "Phial of Holy Water", "Reliquary", "Saint's Bone", "Gilded Icon", "Monstrance", "Shard of the First Light"],
+    ["Buckler", "Targe", "Round Shield", "Heater Shield", "Kite Shield", "Pavise", "Tower Shield", "Aegis"],
+    ["Clay Grenade", "Black-Powder Bomb", "Stick Grenade", "Mills Bomb", "Pineapple Grenade", "Frag Grenade", "Thermite Grenade", "Rift Charge"],
+    ["Hip Quiver", "Back Quiver", "Quiver of Bodkins", "Quiver of Broadheads", "Scythian Gorytos", "Mongol Quiver", "Quiver of Fire Arrows", "Quiver of Starlight"],
+    ["Paper Cartridges", "Cartridge Box", "Bandolier", "Speed Strip", "Moon Clip", "Speedloader", "Gunfighter's Rig", "Dead Man's Hand"],
+    ["Bleached Skull", "Memento Mori", "Ossuary Skull", "Kapala", "Crystal Skull", "Plague Skull", "Lich Skull", "Skull of the Fallen King"],
+    ["Bolt Pouch", "Quarrel Case", "Case of Bodkin Quarrels", "Case of Broadhead Quarrels", "Case of Fire Quarrels", "Case of Barbed Quarrels", "Case of Siege Bolts", "Case of Starbolts"],
+    ["Wicker Shield", "Plywood Shield", "Steel Riot Shield", "Polycarbonate Shield", "Ballistic Shield", "Shock Shield", "Bulwark Shield", "Last Line"],
+];
+const ARMOR_NAMES: [[&str; 8]; 3] = [
+    ["Cassock", "Monk's Habit", "Vestments", "Chasuble", "Cope", "Magister's Robe", "Archon's Robe", "Robe of the Veil"],
+    ["Mail Hauberk", "Brigandine", "Coat of Plates", "Lamellar", "Plate Harness", "Gothic Plate", "Milanese Plate", "Maximilian Plate"],
+    ["Leather Jerkin", "Buff Coat", "Cuir Bouilli", "Studded Leather", "Duster", "Flak Jacket", "Kevlar Vest", "Plate Carrier"],
+];
+const RING_WORDS: [&str; 4] = ["Bronze", "Silver", "Gold", "Signet"];
+pub const POTION_NAMES: [&str; 4] = ["Healing Draught", "Mana Draught", "Tincture of Fury", "Tincture of Warding"];
 
 // ---- Rarity and enchantments -------------------------------------------------------------
 
@@ -344,6 +380,7 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         KEY_BASE..KEY_END => return Some(Item { id, slot: KEY, kind: id - KEY_BASE, tier: 0, mods: Mods::default() }),
         HEALTH_POTION..POTION_END => return Some(Item { id, slot: POTION, kind: id - HEALTH_POTION, tier: 0, mods: Mods::default() }),
         BANK_EXPANSION => return Some(Item { id, slot: TOKEN, kind: 0, tier: 0, mods: Mods::default() }),
+        FURY_TINCTURE..TINCTURE_END => return Some(Item { id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
             let (slot, tier) = (if off % 16 < 8 { WEAPON } else { ABILITY }, off % 8);
@@ -363,11 +400,11 @@ impl Item {
 
     pub fn name(&self) -> String {
         let plain = match self.slot {
-            WEAPON => format!("{} {}", TIER_WORDS[self.tier as usize], WEAPON_KINDS[self.kind as usize]),
-            ABILITY => format!("{} {}", TIER_WORDS[self.tier as usize], ABILITY_KINDS[self.kind as usize]),
-            ARMOR => format!("{} {}", TIER_WORDS[self.tier as usize], ARMOR_KINDS[self.kind as usize]),
-            RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize], STAT_NAMES[self.kind as usize]),
-            POTION => POTION_NAMES[self.kind as usize & 1].to_string(),
+            WEAPON => WEAPON_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+            ABILITY => ABILITY_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+            ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][self.tier as usize & 7].to_string(),
+            RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
+            POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
             TOKEN => "Bank Expansion".to_string(),
             // Which dungeon a key opens is content: whoever shows it adds that name.
             _ => "Key".to_string(),
@@ -433,7 +470,9 @@ impl Item {
             KEY => "Double-click to open a portal".to_string(),
             TOKEN => "Double-click: eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health. Goes in a quick slot (F)", crate::class::POTION_HEAL_PCT),
-            POTION => format!("Restores {}% mana. Goes in a quick slot (V)", crate::class::POTION_MANA_PCT),
+            POTION if self.kind == 1 => format!("Restores {}% mana. Goes in a quick slot (V)", crate::class::POTION_MANA_PCT),
+            POTION if self.kind == 2 => format!("+{}% damage for {} s. Goes in a quick slot (G)", crate::class::FURY_PCT, crate::class::TINCTURE_SECS),
+            POTION => format!("-{}% damage taken for {} s. Goes in a quick slot (B)", crate::class::WARD_PCT, crate::class::TINCTURE_SECS),
             _ => {
                 // The base's own bonuses only: enchantments get their own lines.
                 let plain = Item { mods: Mods::default(), ..*self };
@@ -705,9 +744,16 @@ pub fn drop_final_boss(for_class: Option<u8>, r: u64) -> [Gear; 3] {
     out
 }
 
-/// A potion for the loot bag: health two times in three.
-pub fn potion_drop(r: u64) -> Gear {
-    if below(r, 3) < 2 { HEALTH_POTION as Gear } else { MANA_POTION as Gear }
+/// A consumable for the loot bag: of twenty, eleven healing draughts, six mana draughts, and
+/// one or two tinctures (Fury and Warding; the second only from the fourth ring out).
+pub fn potion_drop(tier: u8, r: u64) -> Gear {
+    match below(r, 20) {
+        0..=10 => HEALTH_POTION as Gear,
+        11..=16 => MANA_POTION as Gear,
+        17 => FURY_TINCTURE as Gear,
+        18 if tier >= 4 => WARD_TINCTURE as Gear,
+        _ => HEALTH_POTION as Gear,
+    }
 }
 
 /// Everything a weapon does when fired, from its class and its enchantments. The server
@@ -857,8 +903,9 @@ mod tests {
                 assert_eq!(it.tier, top);
             }
         }
-        assert_eq!(item(HEALTH_POTION as Gear).unwrap().name(), "Lifeblood Tonic");
-        assert!(item(weapon(KNIGHT, 6)).unwrap().name().starts_with("Worldbreaker"));
+        assert_eq!(item(HEALTH_POTION as Gear).unwrap().name(), "Healing Draught");
+        assert_eq!(item(weapon(KNIGHT, 2)).unwrap().name(), "Longsword");
+        assert_eq!(item(armor(RIOT, 1)).unwrap().name(), "Brigandine");
     }
 
     #[test]
