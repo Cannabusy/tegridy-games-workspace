@@ -480,7 +480,7 @@ pub const COMPOSITES: [&[(Effect, i16)]; 12] = [
     &[(Crit, 20), (Execute, 40)],
     // Death Knight's greatsword.
     &[(ManaLeech, 6), (LifeSteal, 6), (Inflict(CURSED), 10)],
-    // Arbalest's crossbow.
+    // Hunter's crossbow.
     &[(Pierce, 1), (Slayer, 25), (Inflict(ARMOR_BROKEN), 10)],
     // Riot Officer's baton.
     &[(Stun, 25), (Inflict(SLOWED), 15)],
@@ -699,7 +699,9 @@ pub struct Item {
 // so shared gear is wanted by everyone who can wear it.
 
 /// Which weapon family each class wields (an index into `WEAPON_KINDS`).
-pub const WEAPON_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+/// Austin: Paladins and Death Knights share their swords, so both wield greatswords. The old
+/// Blade family drops no more; saved blades load as the greatsword of their tier (`item`).
+pub const WEAPON_FAMILY: [u8; 8] = [5, 1, 2, 3, 4, 5, 6, 7];
 /// Which ability family each class uses (an index into `ABILITY_KINDS`).
 pub const ABILITY_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 /// Which armour each class wears (an index into `ARMOR_KINDS`): Paladins, Knights, Death
@@ -733,6 +735,10 @@ pub const fn ring(stat: u8, tier: u8) -> Gear {
 pub fn item(g: impl Into<Gear>) -> Option<Item> {
     let g: Gear = g.into();
     let id = base(g);
+    // A Paladin's old blade (family 0) is now the greatsword of its tier.
+    if id >= WEAPON_BASE && id < WEAPON_BASE + 8 && id - WEAPON_BASE <= MAX_TIER {
+        return item(with_base(g, (CLASS2_BASE + 16 + (id - WEAPON_BASE)) as Gear));
+    }
     let (slot, base, per) = match id {
         WEAPON_BASE..ABILITY_BASE => (WEAPON, WEAPON_BASE, 8),
         ABILITY_BASE..ARMOR_BASE => (ABILITY, ABILITY_BASE, 8),
@@ -1044,11 +1050,11 @@ pub struct LootBias {
     pub classes: &'static [u8],
 }
 
-use crate::class::{ARBALEST, ARCHER, DEATH_KNIGHT, GUNSLINGER, KNIGHT, PALADIN, RIOT, SOLDIER};
+use crate::class::{ARCHER, DEATH_KNIGHT, GUNSLINGER, HUNTER, KNIGHT, PALADIN, RIOT, SOLDIER};
 pub const LOOT_BIAS: [LootBias; 7] = [
     LootBias { slots: [35, 30, 20, 15], classes: &[] },
     // Hides and teeth: leather, bows and charms.
-    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER, ARBALEST] },
+    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER, HUNTER] },
     // Goblins, orcs and trolls: crude blades and plate.
     LootBias { slots: [45, 30, 15, 10], classes: &[KNIGHT, DEATH_KNIGHT, PALADIN] },
     // Renegades, bandits and soldiers: guns, grenades, riot gear.
@@ -1255,7 +1261,12 @@ mod tests {
         }
         // Saved characters hold these numbers. They are never renumbered: new items take new ids.
         // (Slot 0 is the Paladin now, in plate: robes, from 65, are no class's any more.)
-        assert_eq!((weapon(0, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (1, 33, 73, 89, 121));
+        assert_eq!((weapon(5, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (158, 33, 73, 89, 121));
+        // Paladins and Death Knights share greatswords; an old blade (id 1..) loads as one.
+        assert_eq!(weapon(0, 3), weapon(5, 3));
+        let old = item(4u8 as Gear | Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] }.pack()).unwrap();
+        assert_eq!((old.id as Gear, old.mods.rarity), (weapon(5, 3), 1));
+        assert!(old.fits(0, WEAPON) && old.fits(5, WEAPON));
         assert_eq!((weapon(4, 0), ability(4, 0), weapon(7, 6), ability(7, 6)), (142, 150, 196, 204));
         assert_eq!((weapon(3, 6), ability(3, 5), armor(3, 6), ring(7, 3), key(4)), (31, 62, 87, 120, 125));
         assert_eq!((HEALTH_POTION, MANA_POTION), (140, 141));
@@ -1305,7 +1316,7 @@ mod tests {
             }
         }
         assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT, RIOT]);
-        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, ARBALEST]);
+        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, HUNTER]);
         assert_eq!(item(weapon(ARCHER, 3)).unwrap().wearers(), vec![ARCHER]);
     }
 
@@ -1369,9 +1380,9 @@ mod tests {
     #[test]
     fn the_last_boss_pays_well() {
         for r in 0..500u64 {
-            let d = drop_final_boss(Some(ARBALEST), crate::rng::mix(r));
+            let d = drop_final_boss(Some(HUNTER), crate::rng::mix(r));
             let its: Vec<Item> = d.iter().map(|&g| item(g).unwrap()).collect();
-            assert!(its[0].fits(ARBALEST, its[0].slot) && its[2].fits(ARBALEST, its[2].slot));
+            assert!(its[0].fits(HUNTER, its[0].slot) && its[2].fits(HUNTER, its[2].slot));
             assert!(its[0].mods.rarity >= 2 && its[1].mods.rarity >= 1 && its[2].mods.rarity >= 1);
             for it in &its {
                 let top = match it.slot { RING => 3, ABILITY => MAX_TIER - 1, _ => MAX_TIER };
