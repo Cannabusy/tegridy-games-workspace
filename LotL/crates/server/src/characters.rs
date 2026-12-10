@@ -1,0 +1,64 @@
+//! Who owns which character on this world, and the roster a signed-in player is shown.
+//!
+//! A character is a name and a class (`name#class`, as before accounts). A name belongs to one
+//! account: nobody else may take it in any class, while its owner may use it for each class.
+//! Each account has `SLOTS` characters on each world.
+
+use lw_kernel::harness::Harness;
+use lw_protocol::auth::*;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+#[derive(Default)]
+pub struct Owners {
+    /// Character id to its account (lowercase).
+    pub of: HashMap<u32, String>,
+    /// Account (lowercase) to its name as typed, for the roster's greeting.
+    pub display: HashMap<String, String>,
+    pub worlds: Vec<WorldEntry>,
+    pub here: u8,
+    /// Where deleted characters are written, one save line each, in case one must come back.
+    pub graveyard: PathBuf,
+}
+
+pub fn name_of(key: &str) -> &str {
+    key.rsplit_once('#').map_or(key, |(n, _)| n)
+}
+
+impl Owners {
+    /// The account's characters here, oldest first.
+    pub fn mine(&self, accounts: &HashMap<String, u32>, account: &str) -> Vec<(u32, String)> {
+        let mut v: Vec<(u32, String)> = accounts.iter().filter(|(_, ch)| self.of.get(ch).is_some_and(|a| a == account)).map(|(k, &ch)| (ch, name_of(k).to_string())).collect();
+        v.sort_unstable();
+        v
+    }
+
+    /// Someone other than `account` already has a character by this name (any class, any case).
+    pub fn name_taken(&self, accounts: &HashMap<String, u32>, account: &str, name: &str) -> bool {
+        accounts.iter().any(|(k, ch)| name_of(k).eq_ignore_ascii_case(name) && self.of.get(ch).is_some_and(|a| a != account))
+    }
+
+    /// `S_ACCOUNT, code, roster`.
+    pub fn roster(&self, h: &Harness, accounts: &HashMap<String, u32>, account: &str, code: u8) -> Vec<u8> {
+        let chars = self
+            .mine(accounts, account)
+            .into_iter()
+            .map(|(ch, name)| {
+                let c = &h.world.chars[ch as usize];
+                CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: c.equip[0], gold: c.gold.clamp(0, u32::MAX as i64) as u32 }
+            })
+            .collect();
+        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8 };
+        let mut out = vec![S_ACCOUNT, code];
+        r.encode(&mut out);
+        out
+    }
+
+    pub fn bury(&self, line: &str) {
+        use std::io::Write;
+        if let Some(dir) = self.graveyard.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::OpenOptions::new().create(true).append(true).open(&self.graveyard).and_then(|mut f| f.write_all(line.as_bytes()));
+    }
+}

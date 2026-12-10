@@ -149,7 +149,11 @@ web/index.html        a page the server serves at http://localhost:7777
 | `crates/shared/src/item.rs` | Items: an item is one byte, ids never change |
 | `crates/client/src/render.rs` | Draws ground, characters (with outlines, transparency, body-centred), bullets |
 | `crates/draw/src/atlas.rs` | Picks which animation a body shows (`pose`), draws the legs/torso split (`draw_pose`) |
-| `crates/client/src/ui.rs` | Login/class screen, sidebar HUD, Wilderness banner, Esc menu, Settings |
+| `crates/client/src/front.rs` | The way in: sign in / create account, world list, character select, new character |
+| `crates/client/src/ui.rs` | Class cards (new character), sidebar HUD, Wilderness banner, Esc menu, Settings |
+| `crates/protocol/src/auth.rs` | SHA-256/PBKDF2, login key, login/play/delete messages, the roster (world list + characters) |
+| `crates/server/src/users.rs` | Accounts (`users.tsv`) and the sign-in thread |
+| `crates/server/src/worlds.rs` | `worlds.cfg`: the world list, and starting the other local worlds |
 | `crates/server/src/frame.rs` | What each player is sent each snapshot |
 
 ## 5. The systems, in plain words
@@ -178,9 +182,22 @@ server sends a hash of the rules; a client with different rules is told it is ou
 middle, five danger rings outward (camps get harder), biomes from noise, roads to prefab
 points of interest, boss lairs. The fifth ring starts at the red Wilderness Ditch.
 
-**Saving.** Characters are saved every 20 seconds to `data/accounts.tsv`, one line each, as
-named `key=value` fields, so adding features never breaks old saves. A name + class is one
-character; there are no passwords yet.
+**Accounts.** Sign in with a username and password, pick a world, then pick or make a
+character. Accounts live in `data/users.tsv` (salted PBKDF2-HMAC-SHA256, 12,000 rounds; the
+password never leaves the client, only a SHA-256 "login key" of it). Five wrong passwords lock a
+name for a minute. Accounts are shared by every world on the machine; characters belong to one
+world (8 slots per account per world). A character name belongs to one account; that account may
+use it for each class. Deleting a character writes its last state to `data/deleted.tsv` first.
+
+**Worlds.** `worlds.cfg` lists the worlds (heading | name | address | seats | note). The server you
+start (run.bat) is World 1 and starts every other local world in the list as a child process
+(`--child`), each saving to `data/<world-slug>/`. The client asks each world's `/status` for its
+player count and ping. Headings fold open and shut on the world screen.
+
+**Saving.** Characters are saved every 20 seconds (and at once when one is made or deleted) to
+`data/accounts.tsv` (per world), one line each, as named `key=value` fields, so adding features
+never breaks old saves. Each line has `account=`. A save from before accounts belongs to the
+account named like the character: make that username to get the old characters back.
 
 **Economy.** Every coin and item is created ("minted") and destroyed ("burned") through a
 ledger, and a test checks nothing appears from nowhere (anti-dupe). Residents trade on an
@@ -335,7 +352,8 @@ for 10 s" and "monsters don't stack".
 - A character's class is 2 bits on the wire: four class slots (0 Priest, 1 Knight, 2 Soldier,
   3 Archer). A fifth class needs a protocol change (see `char_bits` in protocol/src/lib.rs).
 - Enemy kinds are 5 bits on the wire: 32 per content pack at most.
-- No passwords: a name is an account. Keep the server on a trusted network.
+- No TLS: the login key crosses the network in the clear, and anyone who reads it can sign in to
+  that account (not learn the password). Keep the server on a trusted network until there is TLS.
 - The realm and residents are new every server start; only player characters are saved.
 - The window is Windows-only (other systems: headless only). The renderer is software (CPU).
 - Old saves of a Wizard character load as a Soldier (same slot, items renamed Staff -> Rifle).
@@ -345,8 +363,7 @@ for 10 s" and "monsters don't stack".
 1. Play-test the new feel: Soldier balance (`class.rs`), XP pace (`config.rs`), monster spacing.
 2. Re-export Knight and Archer from Herosmith with Layers for an exact split.
 3. Real projectile art for the rifle and grenade (`content/shots.json` "sprite").
-4. Accounts with passwords, and a character list per account (Switch character already exists
-   in the menu; the class screen is the character picker today).
+4. Accounts are done (2026-12-10). Next: TLS, a password change, buying more character slots.
 5. Shop: decide the currency (gold, or a premium one) and what it sells (the planned tradeable
    skins), then fill the Shop page (`ui::menu`, `Page::Shop`).
 6. Draw prefab places as raised isometric blocks again, purely visual (they no longer block).

@@ -219,6 +219,8 @@ pub struct Game {
     pub vols: Vec<Vol>,
     pub corpses: Vec<Corpse>,
     pub floats: Vec<Float>,
+    /// Warp beams and sparkles (see `vfx.rs`).
+    pub vfx: Vec<crate::vfx::Vfx>,
     pub equip: [u8; EQUIP_SLOTS],
     pub pack: [u8; PACK_SLOTS],
     pub bags: Vec<Bag>,
@@ -290,6 +292,7 @@ impl Game {
             vols: Vec::new(),
             corpses: Vec::new(),
             floats: Vec::new(),
+            vfx: Vec::new(),
             equip: [0; EQUIP_SLOTS],
             pack: [0; PACK_SLOTS],
             bags: Vec::new(),
@@ -580,6 +583,13 @@ impl Game {
             }
             self.prev = V2::new(self.prev.x + p.x - self.pos.x, self.prev.y + p.y - self.pos.y);
             self.pos = p;
+            if moved_on_purpose && err >= 3.0 && !first && !dead && !self.was_dead {
+                // A portal or a recall: a beam lifts you away and sets you down.
+                use crate::vfx::{Vfx, VfxKind};
+                let (ox, oy) = (tiles_f(self.pos.x) + ex, tiles_f(self.pos.y) + ey);
+                self.vfx.push(Vfx::new(VfxKind::WarpOut, ox, oy, now));
+                self.vfx.push(Vfx::new(VfxKind::WarpIn, tiles_f(p.x), tiles_f(p.y), now));
+            }
             if moved_on_purpose {
                 self.prev = p;
                 self.nudge = (0.0, 0.0);
@@ -600,6 +610,12 @@ impl Game {
             } else if delta >= 12 && !self.was_dead && me.level == before.level && me.max_hp == before.max_hp {
                 self.floats.push(Float { x, y, text: format!("+{delta}"), color: 0x9DFF7A, at: now });
             }
+            if me.potions < before.potions && !dead {
+                self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Sparkle(crate::vfx::HEALTH_COLOR), now));
+            }
+            if dead != self.was_dead && !dead {
+                self.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::WarpIn, x, y, now));
+            }
             if me.level > before.level {
                 self.floats.push(Float { x, y, text: format!("Level {}", me.level), color: 0xFFE066, at: now });
             }
@@ -619,6 +635,18 @@ impl Game {
                 self.corpses.push(Corpse { x, y, skin: skin as usize, heading, at: now });
             }
             return;
+        }
+        // Another player stepping through a portal or recalling: a beam where they were and
+        // where they are.
+        if !r.is_monster() {
+            if let Some(e) = self.ents.get(&r.id) {
+                let (ox, oy) = (e.samples[2].1, e.samples[2].2);
+                if (x - ox).abs() + (y - oy).abs() > 6.0 {
+                    use crate::vfx::{Vfx, VfxKind};
+                    self.vfx.push(Vfx::new(VfxKind::WarpOut, ox, oy, now));
+                    self.vfx.push(Vfx::new(VfxKind::WarpIn, x, y, now));
+                }
+            }
         }
         let serial = self.serial;
         let e = self.ents.entry(r.id).or_insert_with(|| Ent {
@@ -748,6 +776,7 @@ impl Game {
         self.nudge = (self.nudge.0 * fade, self.nudge.1 * fade);
         self.corpses.retain(|c| now - c.at < 2.5);
         self.floats.retain(|f| now - f.at < 1.0);
+        self.vfx.retain(|v| now - v.at < v.secs());
 
         let (past, present) = (self.past_tick(now), self.present_tick(alpha));
         let me = self.me_at(alpha);

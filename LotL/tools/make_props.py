@@ -1,0 +1,555 @@
+#!/usr/bin/env python3
+"""Make the game's item icons, loot bags, portals, chests and effects.
+
+    python tools/make_props.py --src D:/art/unpacked
+
+`--src` is a folder holding the unpacked icon packs (each in a folder of its own name, as
+listed in SRC below). Writes:
+
+    content/sprites/items/icons.png    32 x 32 item icons in a grid, 16 to a row
+    content/sprites/items/index.json   {"Sword/3": 12, "potion-hp": 40, ...}: key -> cell
+    content/sprites/props/*.png        loot bags, chest, portal ring and swirl, warp beam,
+                                       sparkles, coin pile: pixel art drawn by this script
+    content/sprites/props/index.json   frame counts and anchors
+    content/sprites/fx/RifleRound.png, FragShard.png   projectile strips (see shots.json)
+
+The client (crates/client/src/assets.rs and props.rs) reads these; anything missing falls back
+to the old painted shapes, so a half-made pack never breaks the game.
+
+Item icon keys: "<Kind>/<tier>" for weapons, abilities and armour (Kind is the item's kind
+name, as in crates/shared/src/item.rs), "Ring/<tier>", "Key", and named extras
+("potion-hp", "potion-mp", "coin", ...). To swap an icon, change ICONS and run again.
+Needs Python 3.9+, Pillow and numpy.
+"""
+
+import argparse
+import json
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "content", "sprites")
+
+# Where the source art is, inside --src.
+SRC = {
+    "swords": "swords",            # Hedgy's Swordtember sheets: 192 x 160, 32 px icons, 6 x 5
+    "staffs": "Staffs",            # 1.png .. 25.png, 32 px
+    "bows": "Free_Bow_and_Crossbow_Icons/PNG/Transperent",   # Icon1.png .., 32 px
+    "shields": "free-shield-and-amulet-rpg-icons/PNG/Transperent",
+    "icons": "Icons",              # icon1.png .. icon32.png: potions, keys, rings, coin
+    "potions": "All_Potions",      # <Colour> potions/*.png, 48 x 48 sheets of 16 px frames
+    "coins": "Coins6mat/Coins6mat",  # coinN.png, 256 px canvas, art drawn 4x
+}
+
+# Swords: the sheets in order, each cut into 30 icons; a sword is "sheet:index".
+SWORD_SHEETS = ["File.png", "File (1).png", "File (2).png", "Hedgys_Swordtember_2026_File.png", "File_2023.png", "File_2024.png", "File_2025.png"]
+
+# Every icon: key -> (source, which). Tiers run Worn, Iron, Steel, Runed, Gilded, Storm, Ancient.
+ICONS = {}
+for t, n in enumerate([41, 37, 131, 145, 153, 12, 192]):
+    ICONS[f"Sword/{t}"] = ("sword", n)
+for t, n in enumerate([3, 15, 22, 14, 21, 10, 17]):
+    ICONS[f"Wand/{t}"] = ("staff", n)
+for t, n in enumerate([23, 6, 8, 9, 17, 16, 13]):
+    ICONS[f"Bow/{t}"] = ("bow", n)
+for t, n in enumerate([8, 2, 10, 16, 17, 18, 11]):
+    ICONS[f"Shield/{t}"] = ("shield", n)
+for t, n in enumerate([23, 27, 25, 26]):
+    ICONS[f"Ring/{t}"] = ("icon", n)
+ICONS["Key"] = ("icon", 19)
+ICONS["potion-hp"] = ("potion", "Red")
+ICONS["potion-mp"] = ("potion", "Blue")
+ICONS["potion-green"] = ("potion", "Green")
+ICONS["potion-purple"] = ("potion", "Purple")
+ICONS["potion-yellow"] = ("potion", "Yellow")
+ICONS["coin"] = ("icon", 20)
+ICONS["scroll"] = ("icon", 24)
+ICONS["gem"] = ("icon", 6)
+# Spare swords and staffs, for unique items and the item thread's rarer drops.
+for k, n in enumerate([0, 1, 4, 6, 21, 49, 97, 109, 114, 116, 121, 138, 157, 180, 200]):
+    ICONS[f"sword-extra/{k}"] = ("sword", n)
+for k, n in enumerate([2, 5, 8, 10, 11, 12, 13, 14, 16, 20, 21, 23, 24]):
+    ICONS[f"staff-extra/{k}"] = ("staff", n)
+for k, n in enumerate([1, 4, 6, 8, 9, 13, 15, 16, 19, 20, 21, 22, 23]):
+    ICONS[f"bow-extra/{k}"] = ("bow", n)
+for k, n in enumerate(range(24, 48)):
+    ICONS[f"crossbow/{k}"] = ("bow", n)
+for k, n in enumerate(range(36, 48)):
+    ICONS[f"amulet/{k}"] = ("shield", n)
+
+
+def rgba(c, a=255):
+    return ((c >> 16) & 255, (c >> 8) & 255, c & 255, a)
+
+
+class Src:
+    def __init__(self, folder):
+        self.folder = folder
+        self.sword_cells = None
+
+    def path(self, key, name):
+        p = os.path.join(self.folder, SRC[key], name)
+        if not os.path.exists(p):
+            sys.exit(f"missing: {p}")
+        return p
+
+    def swords(self):
+        if self.sword_cells is None:
+            cells = []
+            for f in SWORD_SHEETS:
+                p = os.path.join(self.folder, SRC["swords"], f)
+                if not os.path.exists(p):
+                    sys.exit(f"missing sword sheet: {p}")
+                im = Image.open(p).convert("RGBA")
+                for r in range(5):
+                    for c in range(6):
+                        cells.append(im.crop((c * 32, r * 32, c * 32 + 32, r * 32 + 32)))
+            self.sword_cells = cells
+        return self.sword_cells
+
+    def icon(self, kind, which):
+        if kind == "sword":
+            return self.swords()[which]
+        if kind == "staff":
+            return Image.open(self.path("staffs", f"{which + 1}.png")).convert("RGBA")
+        if kind == "bow":
+            return Image.open(self.path("bows", f"Icon{which + 1}.png")).convert("RGBA")
+        if kind == "shield":
+            return Image.open(self.path("shields", f"Icon{which + 1}.png")).convert("RGBA")
+        if kind == "icon":
+            return Image.open(self.path("icons", f"icon{which}.png")).convert("RGBA")
+        if kind == "potion":
+            d = os.path.join(self.folder, SRC["potions"], f"{which} potions")
+            full = [f for f in os.listdir(d) if f != "empty.png" and "vazia" not in f]
+            sheet = Image.open(os.path.join(d, full[0])).convert("RGBA")
+            frame = sheet.crop((0, 0, 16, 16))
+            return frame.resize((32, 32), Image.NEAREST)
+        sys.exit(f"unknown icon source {kind}")
+
+
+# ---- Pixel art drawn here ---------------------------------------------------------------------
+
+def ramp(base, n=5):
+    """Dark to light shades of a colour, with a slight hue shift (shadows cooler, lights warmer)."""
+    r, g, b = (base >> 16) & 255, (base >> 8) & 255, base & 255
+    out = []
+    for k in range(n):
+        t = k / (n - 1)
+        f = 0.35 + 0.95 * t
+        rr = min(255, int(r * f + (255 - r) * max(0, t - 0.75) * 1.2 + (12 if t > 0.5 else -6)))
+        gg = min(255, int(g * f + (255 - g) * max(0, t - 0.75) * 1.2))
+        bb = min(255, int(b * f + (255 - b) * max(0, t - 0.75) * 1.2 + (14 if t < 0.5 else -4)))
+        out.append((max(0, rr) << 16) | (max(0, gg) << 8) | max(0, bb))
+    return out
+
+
+def outline(img, color=0x1A1220):
+    """Add a 1 px dark outline around every opaque pixel (4-neighbour)."""
+    a = np.array(img)
+    solid = a[:, :, 3] > 0
+    grow = np.zeros_like(solid)
+    grow[1:, :] |= solid[:-1, :]
+    grow[:-1, :] |= solid[1:, :]
+    grow[:, 1:] |= solid[:, :-1]
+    grow[:, :-1] |= solid[:, 1:]
+    edge = grow & ~solid
+    a[edge] = rgba(color)
+    return Image.fromarray(a)
+
+
+def shade_shape(w, h, inside, normal, colors, light=(-0.55, -0.7, 0.45)):
+    """Fill a shape with a lit ramp: `inside(x, y)` in pixel centres, `normal(x, y)` its
+    surface normal. Quantised to the ramp so it stays pixel art."""
+    img = Image.new("RGBA", (w, h))
+    px = img.load()
+    lx, ly, lz = light
+    ln = math.sqrt(lx * lx + ly * ly + lz * lz)
+    for y in range(h):
+        for x in range(w):
+            cx, cy = x + 0.5, y + 0.5
+            if not inside(cx, cy):
+                continue
+            nx, ny, nz = normal(cx, cy)
+            d = max(0.0, (nx * lx + ny * ly + nz * lz) / ln)
+            # Ordered dither between neighbouring shades keeps gradients crisp.
+            bayer = [[0, 2], [3, 1]][y % 2][x % 2] / 4.0 - 0.375
+            k = int(max(0, min(len(colors) - 1, d * (len(colors) - 0.01) + bayer * 0.5)))
+            px[x, y] = rgba(colors[k])
+    return img
+
+
+def make_bag(base, tie=0x6A4A2A, gem=None):
+    """A tied loot sack, 18 x 18, lit from the top left."""
+    w = h = 18
+    cx, cy, rx, ry = 9.0, 11.6, 6.6, 5.6
+    colors = ramp(base)
+
+    def inside(x, y):
+        body = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1.0
+        neck = abs(x - 9.0) < 2.2 + max(0, 6.5 - y) * 0.55 and 2.2 < y < 7.5
+        return body or neck
+
+    def normal(x, y):
+        if y < 6.8:
+            nx = (x - 9.0) / 3.5
+            return nx, -0.3, max(0.1, 1 - abs(nx))
+        nx, ny = (x - cx) / rx, (y - cy) / ry
+        nz = math.sqrt(max(0.0, 1 - nx * nx - ny * ny))
+        return nx, ny, nz
+
+    img = shade_shape(w, h, inside, normal, colors)
+    px = img.load()
+    # The cord round the neck.
+    for x in range(6, 13):
+        px[x, 6] = rgba(tie)
+    px[12, 7] = rgba(tie)
+    px[13, 8] = rgba(tie)
+    # A stitched seam and a glint.
+    for y in range(9, 15, 2):
+        px[6, y] = rgba(colors[0])
+    px[7, 9] = rgba(colors[-1])
+    if gem:
+        px[9, 11] = rgba(gem)
+        px[9, 12] = rgba(ramp(gem)[1])
+        px[8, 11] = rgba(ramp(gem)[4])
+    return outline(img)
+
+
+# RotMG-style: the bag's colour tells the best thing inside.
+BAGS = [
+    ("brown", 0x8A5A32, None),
+    ("pink", 0xD86A9A, None),
+    ("purple", 0x8A4AD0, None),
+    ("cyan", 0x3AB8D0, 0xE8FFFF),
+    ("blue", 0x3A5AE0, 0xFFE066),
+    ("white", 0xE8E8F0, 0xFF6A4A),
+    ("gold", 0xE0A830, 0xFFFFFF),
+]
+
+
+def make_chest(open_):
+    """A banded wooden chest, 22 x 20, closed or open."""
+    w, h = 22, 20
+    img = Image.new("RGBA", (w, h))
+    px = img.load()
+    wood = ramp(0x8A5430)
+    iron = ramp(0x8C8C9A)
+    gold = ramp(0xE0B040)
+    top = 6
+    # Body.
+    for y in range(9, 19):
+        for x in range(2, 20):
+            k = 2 if y < 12 else 1 if y < 17 else 0
+            if x in (2, 19):
+                k = 0
+            if y in (11, 15):
+                k = max(0, k - 1)
+            px[x, y] = rgba(wood[k])
+    # Iron bands.
+    for y in range(9, 19):
+        for x in (5, 16):
+            px[x, y] = rgba(iron[2 if y < 13 else 1])
+        px[6, y] = rgba(iron[0])
+        px[17, y] = rgba(iron[0])
+    if not open_:
+        # Domed lid.
+        for y in range(3, 9):
+            span = 9 - (3 if y == 3 else 1 if y == 4 else 0)
+            for x in range(11 - span, 11 + span):
+                k = 4 if y == 3 else 3 if y < 6 else 2
+                if x <= 11 - span or x >= 10 + span:
+                    k = 1
+                px[x, y] = rgba(wood[k])
+            for x in (5, 16):
+                px[x, y] = rgba(iron[3 if y < 6 else 2])
+        for x in range(2, 20):
+            px[x, 8] = rgba(wood[0])
+        # Lock.
+        for y in range(7, 11):
+            for x in range(10, 12):
+                px[x, y] = rgba(gold[3 if y < 9 else 2])
+        px[10, 9] = rgba(0x2A1A10)
+    else:
+        # Lid thrown back, the inside dark with a glow of gold.
+        for y in range(1, 5):
+            for x in range(3, 19):
+                px[x, y] = rgba(wood[1 if y < 3 else 0])
+            for x in (5, 16):
+                px[x, y] = rgba(iron[1])
+        for y in range(5, 9):
+            for x in range(2, 20):
+                px[x, y] = rgba(0x2A1810)
+        for x in range(4, 18):
+            px[x, 8] = rgba(gold[3] if x % 3 else gold[4])
+            px[x, 7] = rgba(gold[2] if x % 2 else 0x2A1810)
+        px[9, 6] = rgba(gold[4])
+        px[13, 6] = rgba(gold[3])
+    return outline(img)
+
+
+def make_portal_ring():
+    """The standing stone ring a portal swirls inside: 40 x 40, seen from above at a slant."""
+    w = h = 40
+    img = Image.new("RGBA", (w, h))
+    px = img.load()
+    stone = ramp(0x7A7486)
+    cx, cy = 20.0, 21.0
+    for y in range(h):
+        for x in range(w):
+            dx, dy = (x + 0.5 - cx), (y + 0.5 - cy) / 0.86
+            d = math.hypot(dx, dy)
+            if 14.2 < d < 18.6:
+                a = math.atan2(dy, dx)
+                # Separate stones: dark mortar every 30 degrees.
+                seg = (a / (math.pi * 2) * 14) % 1.0
+                lit = -math.sin(a + 0.6)  # top-left lit
+                k = 2 + int(round(lit * 1.4))
+                if d < 15.2:
+                    k -= 1
+                if d > 17.6:
+                    k -= 1
+                if seg < 0.09:
+                    k = 0
+                px[x, y] = rgba(stone[max(0, min(4, k))])
+    # Rune notches that glow (tinted at runtime: drawn white).
+    for k in range(8):
+        a = k / 8 * math.pi * 2 + 0.2
+        x, y = cx + math.cos(a) * 16.4, cy + math.sin(a) * 16.4 * 0.86
+        px[int(x), int(y)] = rgba(0xFFFFFF)
+    return outline(img)
+
+
+def make_portal_swirl(frames=8):
+    """The vortex, white and grey so the client can tint it per portal: 40 x 40 frames."""
+    out = []
+    w = h = 40
+    cx, cy = 20.0, 21.0
+    for f in range(frames):
+        img = Image.new("RGBA", (w, h))
+        px = img.load()
+        phase = f / frames * math.pi * 2
+        for y in range(h):
+            for x in range(w):
+                dx, dy = (x + 0.5 - cx), (y + 0.5 - cy) / 0.86
+                d = math.hypot(dx, dy)
+                if d >= 14.6:
+                    continue
+                a = math.atan2(dy, dx)
+                # Two spiral arms turning inward.
+                s = math.sin(a * 2 + d * 0.55 - phase * 2)
+                v = 0.45 + 0.35 * s + 0.55 * max(0, 1 - d / 5.0)
+                v -= 0.25 * max(0, (d - 11.5) / 3.0)
+                bayer = [[0, 2], [3, 1]][y % 2][x % 2] / 4.0 - 0.375
+                k = int(max(0, min(4, v * 4.6 + bayer)))
+                shade = [0x2A2A38, 0x5A5A70, 0x9A9AB4, 0xD0D0E4, 0xFFFFFF][k]
+                px[x, y] = rgba(shade, 235)
+        # Specks drawn inward.
+        for s in range(6):
+            t = ((f / frames) + s / 6) % 1.0
+            a = s * 1.7 + t * 3.0
+            d = 13.0 * (1 - t)
+            x, y = int(cx + math.cos(a) * d), int(cy + math.sin(a) * d * 0.86)
+            if 0 <= x < w and 0 <= y < h:
+                px[x, y] = rgba(0xFFFFFF)
+        out.append(img)
+    return out
+
+
+def make_warp(frames=12):
+    """A beam of light with motes rising: 24 x 56 frames, white (tinted at runtime). The
+    client plays it forwards for warping up (leaving) and backwards for warping in."""
+    w, h = 24, 56
+    out = []
+    rnd = np.random.RandomState(7)
+    motes = [(rnd.uniform(3, 21), rnd.uniform(0, 1), rnd.uniform(0.6, 1.3)) for _ in range(14)]
+    for f in range(frames):
+        t = f / (frames - 1)
+        img = Image.new("RGBA", (w, h))
+        px = img.load()
+        # The beam: wide and bright at first, then a thin line that fades up.
+        width = 8.5 * (1 - t) ** 0.6 + 1.0
+        bottom = h - 4
+        top = int((1 - min(1, t * 2.5)) * (h - 8))
+        for y in range(top, bottom):
+            for x in range(w):
+                dx = abs(x + 0.5 - w / 2)
+                if dx > width:
+                    continue
+                core = 1 - dx / width
+                v = core * (1 - t * 0.85) * (0.7 + 0.3 * (y - top) / max(1, bottom - top))
+                k = int(min(3, v * 5.5 + 0.4))
+                if k <= 0:
+                    continue
+                px[x, y] = rgba([0, 0x7A7A90, 0xBEBED2, 0xFFFFFF][k], [0, 150, 215, 255][k])
+        # Ground ring at the feet.
+        r = 4 + t * 7
+        for a in range(48):
+            x = int(w / 2 + math.cos(a / 48 * math.tau) * r)
+            y = int(bottom + math.sin(a / 48 * math.tau) * r * 0.4)
+            if 0 <= x < w and 0 <= y < h and t < 0.85:
+                px[x, y] = rgba(0xFFFFFF, int(250 * (1 - t)))
+        # Motes rising.
+        for mx, off, speed in motes:
+            y = bottom - ((t * speed + off) % 1.0) * (h - 6)
+            if t < 0.95 and 0 <= int(y) < h:
+                px[int(mx), int(y)] = rgba(0xFFFFFF)
+                if int(y) + 1 < h:
+                    px[int(mx), int(y) + 1] = rgba(0xBEBED2, 200)
+        out.append(img)
+    return out
+
+
+def make_sparkle(frames=10):
+    """A burst of sparkles and a rising ring, for drinking a potion: 32 x 40, white."""
+    w, h = 32, 40
+    out = []
+    rnd = np.random.RandomState(3)
+    pts = [(rnd.uniform(4, 28), rnd.uniform(14, 36), rnd.uniform(0.0, 0.5)) for _ in range(12)]
+    for f in range(frames):
+        t = f / (frames - 1)
+        img = Image.new("RGBA", (w, h))
+        px = img.load()
+        # A ring that rises up the body.
+        cy = 34 - t * 26
+        r = 9 - t * 3
+        for a in range(64):
+            x = int(16 + math.cos(a / 64 * math.tau) * r)
+            y = int(cy + math.sin(a / 64 * math.tau) * r * 0.35)
+            if 0 <= x < w and 0 <= y < h:
+                px[x, y] = rgba(0xFFFFFF if a % 8 < 5 else 0xBEBED2, int(240 * (1 - t * 0.7)))
+        # Plus-shaped twinkles.
+        for x0, y0, start in pts:
+            life = (t - start) / 0.5
+            if 0 <= life <= 1:
+                y = int(y0 - life * 10)
+                x = int(x0)
+                size = 1 if life < 0.3 or life > 0.75 else 2
+                for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)][: 5 if size > 1 else 1]:
+                    if 0 <= x + dx < w and 0 <= y + dy < h:
+                        px[x + dx, y + dy] = rgba(0xFFFFFF)
+        out.append(img)
+    return out
+
+
+def make_rifle_round(frames=2):
+    """A bright tracer, 20 x 5, pointing right."""
+    out = []
+    for f in range(frames):
+        img = Image.new("RGBA", (20, 5))
+        px = img.load()
+        for x in range(20):
+            t = x / 19
+            k = int(t * 4.0)
+            col = [0x7A3A10, 0xC86A20, 0xFFB040, 0xFFE8A0, 0xFFFFFF][min(4, k)]
+            a = int(60 + 195 * t)
+            px[x, 2] = rgba(col, a)
+            if t > 0.55 + 0.05 * f:
+                px[x, 1] = rgba(0xFFB040, a // 2)
+                px[x, 3] = rgba(0xFFB040, a // 2)
+        px[19, 2] = rgba(0xFFFFFF)
+        px[18, 1] = rgba(0xFFE8A0)
+        px[18, 3] = rgba(0xFFE8A0)
+        out.append(img)
+    return out
+
+
+def make_frag_shard(frames=4):
+    """A spinning hot metal shard, 9 x 9."""
+    out = []
+    for f in range(frames):
+        img = Image.new("RGBA", (9, 9))
+        px = img.load()
+        a = f / frames * math.pi
+        for k in range(-3, 4):
+            x, y = int(round(4 + math.cos(a) * k)), int(round(4 + math.sin(a) * k * 0.6))
+            px[x, y] = rgba(0x9A9AA8 if abs(k) > 1 else 0xE0E0EA)
+        px[4, 4] = rgba(0xFFB040)
+        out.append(outline(img, 0x3A1A0A))
+    return out
+
+
+def coin_pile(src, n):
+    """The coin pack draws at 4x on a 256 px canvas: take it back to its own pixels."""
+    p = os.path.join(src.folder, SRC["coins"], f"coin{n}.png")
+    if not os.path.exists(p):
+        sys.exit(f"missing: {p}")
+    im = Image.open(p).convert("RGBA")
+    im = im.crop(im.getbbox())
+    return im.resize((im.width // 4, im.height // 4), Image.NEAREST)
+
+
+def strip(frames):
+    w, h = frames[0].size
+    s = Image.new("RGBA", (w * len(frames), h))
+    for i, f in enumerate(frames):
+        s.paste(f, (i * w, 0))
+    return s
+
+
+def save(img, *path):
+    p = os.path.join(OUT, *path)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    img.save(p, optimize=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", required=True, help="folder holding the unpacked icon packs")
+    args = ap.parse_args()
+    src = Src(args.src)
+
+    # Item icons.
+    keys = list(ICONS)
+    cols = 16
+    rows = (len(keys) + cols - 1) // cols
+    sheet = Image.new("RGBA", (cols * 32, rows * 32))
+    index = {}
+    for i, k in enumerate(keys):
+        kind, which = ICONS[k]
+        im = src.icon(kind, which)
+        if im.size != (32, 32):
+            im = im.resize((32, 32), Image.NEAREST)
+        sheet.paste(im, ((i % cols) * 32, (i // cols) * 32))
+        index[k] = i
+    save(sheet, "items", "icons.png")
+    with open(os.path.join(OUT, "items", "index.json"), "w") as f:
+        json.dump({"cell": 32, "cols": cols, "icons": index}, f, indent=1)
+
+    # Props.
+    props = {}
+
+    def prop(name, frames, anchor, fps=0, **extra):
+        save(strip(frames), "props", f"{name}.png")
+        w, h = frames[0].size
+        props[name] = {"file": f"props/{name}.png", "frames": len(frames), "w": w, "h": h, "anchor": anchor, "fps": fps, **extra}
+
+    bags = [make_bag(c, gem=g) for _, c, g in BAGS]
+    prop("bags", bags, [9, 16], names=[n for n, _, _ in BAGS])
+    prop("chest", [make_chest(False), make_chest(True)], [11, 18])
+    prop("portal-ring", [make_portal_ring()], [20, 21])
+    prop("portal-swirl", make_portal_swirl(), [20, 21], fps=10)
+    prop("warp", make_warp(), [12, 52], fps=20)
+    prop("sparkle", make_sparkle(), [16, 30], fps=18)
+    coins = [coin_pile(src, n) for n in (24, 38, 52, 66, 80)]
+    cw, ch = max(c.width for c in coins), max(c.height for c in coins)
+    padded = []
+    for c in coins:
+        im = Image.new("RGBA", (cw, ch))
+        im.paste(c, ((cw - c.width) // 2, ch - c.height))
+        padded.append(im)
+    prop("coins", padded, [cw // 2, ch - 2])
+    with open(os.path.join(OUT, "props", "index.json"), "w") as f:
+        json.dump(props, f, indent=1)
+
+    # Projectiles for the Soldier.
+    save(strip(make_rifle_round()), "fx", "RifleRound.png")
+    save(strip(make_frag_shard()), "fx", "FragShard.png")
+    print(f"{len(keys)} icons, {len(props)} props")
+
+
+if __name__ == "__main__":
+    main()

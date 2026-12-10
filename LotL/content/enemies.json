@@ -211,7 +211,7 @@
     "boss": true,
     "hp": 1400,
     "reward": 1500,
-    "radius": 1.4,
+    "radius": 1.05,
     "aggro": 12,
     "phases": [
       {
@@ -254,7 +254,7 @@
     "boss": true,
     "hp": 1400,
     "reward": 1500,
-    "radius": 1.3,
+    "radius": 0.95,
     "aggro": 12,
     "phases": [
       {
@@ -297,7 +297,7 @@
     "boss": true,
     "hp": 1400,
     "reward": 1500,
-    "radius": 1.2,
+    "radius": 0.9,
     "aggro": 12,
     "phases": [
       {
@@ -341,7 +341,7 @@
     "boss": true,
     "hp": 1400,
     "reward": 1500,
-    "radius": 1.4,
+    "radius": 1.0,
     "aggro": 12,
     "phases": [
       {
@@ -455,7 +455,7 @@
     "boss": true,
     "hp": 1600,
     "reward": 1800,
-    "radius": 1,
+    "radius": 0.8,
     "aggro": 13,
     "phases": [
       {

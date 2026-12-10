@@ -8,17 +8,23 @@
 //!     livingworld --server host:port   skip the address on the login screen
 //!     livingworld --headless --frames 600 --shot out.png [--class 2] [--name X]
 //!                                      run with no window, play automatically, write a frame
+//!     ... --user U --pass P            the account it signs in as (made if new; default Tester)
+//!     ... --world N                    the world to pick, counted from 0 (default: the server's own)
+//!     ... --stop worlds|characters|create   stop on that screen (for a picture of it)
 //!     ... --dungeon                    the automatic player uses its key and goes in
 //!     ... --angle 40                   turn the camera this many degrees
 //!     ... --idle                       stand still;  --busiest  keep the busiest frame
 //!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
 //!     livingworld --headless --frames 0 --shot login.png
-//!                                      write a picture of the login screen
+//!                                      write a picture of the sign-in screen
 
 // A release build on Windows is a windowed program: no console appears behind it.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod assets;
+mod front;
+mod props;
+mod vfx;
 mod game;
 mod net;
 mod pets;
@@ -52,10 +58,14 @@ struct Args {
     zoom_sweep: bool,
     content: Option<String>,
     menu: Option<String>,
+    user: Option<String>,
+    pass: Option<String>,
+    world: Option<usize>,
+    stop: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -70,6 +80,10 @@ fn args() -> Args {
             "--angle" => a.angle = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.0),
             "--shot" => a.shot = it.next(),
             "--name" => a.name = it.next(),
+            "--user" => a.user = it.next(),
+            "--pass" => a.pass = it.next(),
+            "--world" => a.world = it.next().and_then(|v| v.parse().ok()),
+            "--stop" => a.stop = it.next(),
             "--class" => a.class = it.next().and_then(|v| v.parse().ok()),
             "--server" => a.server = it.next(),
             "--size" => {
@@ -194,27 +208,36 @@ fn main() {
     let mut ev = Events::new(args.size.0, args.size.1);
     let mut canvas = gfx::Canvas::new(args.size.0, args.size.1);
 
-    // What was typed last time, and the address a tester's copy was given.
+    // The username and world from last time (never the password), and the address a tester's
+    // copy was given.
     let saved = std::fs::read_to_string(beside("livingworld.cfg")).unwrap_or_default();
-    let mut saved = saved.lines();
-    let mut login = ui::Login {
-        name: args.name.clone().or_else(|| saved.next().map(str::to_string)).unwrap_or_default(),
-        class: args.class.or_else(|| saved.next().and_then(|v| v.parse().ok())).map(|c| c % CLASS_COUNT as u8).filter(|&c| lw_shared::class::playable(c)).unwrap_or(lw_shared::class::KNIGHT),
-        server: args
-            .server
-            .clone()
-            .or_else(|| std::fs::read_to_string(beside("server.txt")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
-            .unwrap_or_else(|| "127.0.0.1:7777".into()),
-        focus: 0,
-        error: String::new(),
-    };
-    if args.headless && login.name.is_empty() {
-        login.name = "Tester".into();
+    let mut saved = saved.lines().map(str::trim);
+    let server = args.server.clone().or_else(|| std::fs::read_to_string(beside("server.txt")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())).unwrap_or_else(|| "127.0.0.1:7777".into());
+    let user = args.user.clone().or_else(|| saved.next().map(str::to_string)).unwrap_or_default();
+    let mut front = front::Front::new(user, server, saved.next().unwrap_or("").to_string());
+    if args.headless {
+        if front.user.is_empty() {
+            front.user = "Tester".into();
+        }
+        front.pass = args.pass.clone().unwrap_or_else(|| "tester-pass".into());
+        if args.frames > 0 {
+            let stop = match args.stop.as_deref() {
+                Some("login") => Some(front::Screen::Login),
+                Some("worlds") => Some(front::Screen::Worlds),
+                Some("characters") => Some(front::Screen::Characters),
+                Some("create") => Some(front::Screen::Create),
+                _ => None,
+            };
+            let name = args.name.clone().unwrap_or_else(|| front.user.clone());
+            front.auto = Some(front::Auto { world: args.world, name, class: args.class.map(|c| c % CLASS_COUNT as u8).unwrap_or(lw_shared::class::KNIGHT), stop });
+        }
     }
+    let remember = |front: &front::Front| {
+        let _ = std::fs::write(beside("livingworld.cfg"), format!("{}\n{}\n", front.user, front.last_world));
+    };
 
     let start = Instant::now();
     let mut session: Option<(Game, net::Link)> = None;
-    let mut joining: Option<(net::Link, f64)> = None;
     let (mut acc, mut last) = (0.0f64, 0.0f64);
     let (mut autofire, mut potion) = (false, false);
     let mut hud = ui::Hud::default();
@@ -263,59 +286,14 @@ fn main() {
             sweep_frame += 1;
         }
         let zoom_t = Instant::now();
-        art.rescale(((view_w as f32 / tiles_across) as i32).clamp(20, 110));
+        // The way-in screens show the characters larger than the world does.
+        art.rescale(if session.is_some() { ((view_w as f32 / tiles_across) as i32).clamp(20, 110) } else { 50 });
         let zoom_ms = zoom_t.elapsed().as_secs_f64() * 1000.0;
         // The first rescale reads and builds every sprite: that is loading, not zooming.
         if sweep_frame > 1 {
             worst_zoom_ms = worst_zoom_ms.max(zoom_ms);
         }
         let t0 = Instant::now();
-
-        // A join in progress: wait for the welcome or a refusal.
-        if let Some((link, since)) = joining.take() {
-            let mut keep = Some((link, since));
-            while let Some((link, _)) = &keep {
-                match link.rx.try_recv() {
-                    Ok(net::Msg::Data(b, _)) if b.first() == Some(&S_WELCOME) => {
-                        let (link, _) = keep.take().unwrap();
-                        match Game::new(&b, &login.name, content.clone()) {
-                            Ok(g) => {
-                                if args.headless {
-                                    println!("joined as {} the {}, realm of {}", login.name, class(g.class).name, g.realm_name);
-                                }
-                                let _ = std::fs::write(beside("livingworld.cfg"), format!("{}\n{}\n", login.name, login.class));
-                                session = Some((g, link));
-                                acc = 0.0;
-                            }
-                            Err(e) => login.error = e,
-                        }
-                    }
-                    Ok(net::Msg::Data(b, _)) if b.first() == Some(&S_REFUSED) => {
-                        login.error = match b.get(1) {
-                            Some(&REFUSED_FULL) => "The world is full.",
-                            Some(&REFUSED_ONLINE) => "That character is already in the world.",
-                            Some(&REFUSED_BUSY) => "The server is too busy to take logins right now.",
-                            _ => "The server refused: this client and the server are different versions.",
-                        }
-                        .into();
-                        keep = None;
-                    }
-                    Ok(net::Msg::Data(..)) => {}
-                    Ok(net::Msg::Closed) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                        login.error = "The server closed the connection.".into();
-                        keep = None;
-                    }
-                    Err(std::sync::mpsc::TryRecvError::Empty) => {
-                        if now - since > 5.0 {
-                            login.error = "The server did not answer.".into();
-                            keep = None;
-                        }
-                        break;
-                    }
-                }
-            }
-            joining = keep;
-        }
 
         let mut lost = false;
         if let Some((g, link)) = &mut session {
@@ -416,22 +394,27 @@ fn main() {
             hud.busy |= over_pets;
             let mut left = false;
             match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {
-                Some(ui::MenuAct::SwitchCharacter) => left = true,
+                Some(ui::MenuAct::SwitchCharacter) => {
+                    left = true;
+                    front.error.clear();
+                    front.back_to_characters(now);
+                }
                 Some(ui::MenuAct::Logout) => {
                     left = true;
-                    login.name.clear();
-                    login.focus = 0;
-                    let _ = std::fs::write(beside("livingworld.cfg"), format!("\n{}\n", login.class));
+                    front.error.clear();
+                    front.logout();
                 }
                 Some(ui::MenuAct::Quit) => quit = true,
                 None => {}
             }
             if left {
                 lost = true;
-                login.error.clear();
                 page = ui::Page::Closed;
             } else if lost {
-                login.error = "The connection to the server was lost.".into();
+                front.back_to_characters(now);
+                if front.error.is_empty() {
+                    front.error = "The connection to the server was lost.".into();
+                }
             }
             window_bytes = link.bytes_in.load(std::sync::atomic::Ordering::Relaxed);
             seen = [seen[0] || g.in_lobby(), seen[1] || !g.in_lobby() && !g.in_dungeon(), seen[2] || g.in_dungeon()];
@@ -446,25 +429,14 @@ fn main() {
                 }
             }
         } else {
-            let go = ui::login(&mut canvas, &art, &ev, &mut login, now);
-            if joining.is_some() {
-                let msg = "Connecting...";
-                canvas.text(&art.body, (canvas.w as i32 - art.body.width(msg)) / 2, canvas.h as i32 - 56, msg, ui::RESIN);
-            } else if go || (args.headless && args.frames > 0) {
-                login.error.clear();
-                match net::connect(&login.server) {
-                    Ok(mut link) => {
-                        let mut join = Vec::new();
-                        encode_join(&mut join, &login.name, login.class);
-                        link.send(&join);
-                        joining = Some((link, now));
-                    }
-                    Err(e) => login.error = e,
+            if let Some((g, link)) = front.frame(&mut canvas, &art, &ev, now) {
+                if args.headless {
+                    println!("joined {} as {} the {}, realm of {}", front.worlds_name(), g.name, class(g.class).name, g.realm_name);
                 }
-            }
-            if args.headless && !login.error.is_empty() {
-                eprintln!("{}", login.error);
-                std::process::exit(1);
+                front.last_world = front.worlds_name();
+                remember(&front);
+                session = Some((g, link));
+                acc = 0.0;
             }
         }
         if lost {

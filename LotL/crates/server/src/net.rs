@@ -10,6 +10,8 @@
 
 use crate::frame::TickFrame;
 use crate::game::{Cmd, Reply, Shared};
+use crate::users::AuthReq;
+use lw_protocol::auth::{self, C_DELETE, C_LOGIN, C_PLAY, S_ACCOUNT};
 use lw_protocol::ws::{self, Parsed};
 use lw_protocol::*;
 use std::io::{ErrorKind, Read, Write};
@@ -29,6 +31,7 @@ const MAX_MESSAGE: usize = 256;
 /// Inputs accepted per connection per tick. More are dropped: sending faster gains nothing.
 const INPUTS_PER_TICK: u32 = 4;
 const FLOOD_PER_SECOND: u32 = 300;
+const MAX_LOGINS: u32 = 8;
 
 #[derive(PartialEq)]
 enum State {
@@ -47,6 +50,12 @@ struct Conn {
     state: State,
     ch: Option<u32>,
     joining: bool,
+    /// The account signed in on this connection (lowercase), once the password checked out.
+    account: Option<String>,
+    /// A sign-in is being checked.
+    authing: bool,
+    /// Sign-ins tried on this connection. Past `MAX_LOGINS` the connection is closed.
+    logins: u32,
     last_snap: u32,
     /// The area-of-interest cell this client was in at its last snapshot.
     home: Option<(i32, i32)>,
@@ -68,7 +77,7 @@ pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
     }
 }
 
-pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>, cmd: Sender<Cmd>, shared: Arc<Shared>, web: PathBuf) {
+pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>, cmd: Sender<Cmd>, auth: Sender<AuthReq>, shared: Arc<Shared>, web: PathBuf) {
     let mut conns: Vec<Conn> = Vec::new();
     let mut serial = 0u64;
     let mut seen = 0u32;
@@ -100,6 +109,9 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 state: State::Http,
                 ch: None,
                 joining: false,
+                account: None,
+                authing: false,
+                logins: 0,
                 last_snap: 0,
                 home: None,
                 inputs: 0,
@@ -111,13 +123,18 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
         }
 
         while let Ok(reply) = reply_rx.try_recv() {
-            let (id, payload, ch) = match reply {
-                Reply::Joined { conn, ch, welcome } => (conn, welcome, Some(ch)),
-                Reply::Refused { conn, reason } => (conn, vec![S_REFUSED, reason], None),
+            let (id, payload, ch, account) = match reply {
+                Reply::Joined { conn, ch, welcome } => (conn, welcome, Some(ch), None),
+                Reply::Refused { conn, reason } => (conn, vec![S_REFUSED, reason], None, None),
+                Reply::Account { conn, account, payload } => (conn, payload, None, account),
             };
             match conns.iter_mut().find(|c| c.id == id && !c.dead) {
                 Some(c) => {
                     c.joining = false;
+                    c.authing = false;
+                    if account.is_some() {
+                        c.account = account;
+                    }
                     c.ch = ch;
                     c.last_snap = frame.tick;
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &payload, None);
@@ -134,7 +151,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
         let mut inputs = Vec::new();
         for c in conns.iter_mut() {
             c.read(&shared);
-            c.process(idx, &cmd, &shared, &web, &mut inputs);
+            c.process(idx, &cmd, &auth, &shared, &web, &mut inputs);
             if fresh {
                 c.inputs = 0;
                 c.snapshot(&frame, &shared, &mut scratch, &mut volleys);
@@ -258,10 +275,10 @@ impl Conn {
         }
     }
 
-    fn process(&mut self, worker: usize, cmd: &Sender<Cmd>, shared: &Shared, web: &PathBuf, inputs: &mut Vec<(u32, InputMsg)>) {
+    fn process(&mut self, worker: usize, cmd: &Sender<Cmd>, auth: &Sender<AuthReq>, shared: &Shared, web: &PathBuf, inputs: &mut Vec<(u32, InputMsg)>) {
         match self.state {
             State::Http => self.http(shared, web),
-            State::Ws => self.frames(worker, cmd, shared, inputs),
+            State::Ws => self.frames(worker, cmd, auth, shared, inputs),
             State::Closing => self.inb.clear(),
         }
     }
@@ -322,7 +339,7 @@ impl Conn {
     }
 
     /// Game messages. Everything a client sends is checked; nothing it sends is trusted.
-    fn frames(&mut self, worker: usize, cmd: &Sender<Cmd>, shared: &Shared, inputs: &mut Vec<(u32, InputMsg)>) {
+    fn frames(&mut self, worker: usize, cmd: &Sender<Cmd>, auth: &Sender<AuthReq>, shared: &Shared, inputs: &mut Vec<(u32, InputMsg)>) {
         let mut pos = 0;
         loop {
             match ws::parse(&self.inb[pos..], MAX_MESSAGE) {
@@ -352,13 +369,37 @@ impl Conn {
                             let echo = payload.to_vec();
                             ws::write_frame(&mut self.out, ws::OP_PONG, &echo, None);
                         }
-                        (ws::OP_BINARY, Some(C_JOIN)) if self.ch.is_none() && !self.joining && len >= 3 => {
+                        // Before accounts, a name was enough to play. Such a client is out of date.
+                        (ws::OP_BINARY, Some(C_JOIN)) => {
+                            ws::write_frame(&mut self.out, ws::OP_BINARY, &[S_REFUSED, REFUSED_VERSION], None);
+                        }
+                        // Sign in. The password check runs on its own thread; its answer comes
+                        // back as a reply like a join's.
+                        (ws::OP_BINARY, Some(C_LOGIN)) if self.ch.is_none() && !self.joining && !self.authing && len >= 2 => {
+                            self.logins += 1;
                             if payload[1] != PROTOCOL {
-                                ws::write_frame(&mut self.out, ws::OP_BINARY, &[S_REFUSED, REFUSED_VERSION], None);
-                            } else {
+                                ws::write_frame(&mut self.out, ws::OP_BINARY, &[S_ACCOUNT, auth::ACC_VERSION], None);
+                            } else if self.logins > MAX_LOGINS {
+                                self.dead = true;
+                                break;
+                            } else if let Some((mode, user, key)) = auth::decode_login(payload) {
+                                self.authing = true;
+                                let _ = auth.send(AuthReq { worker, conn: self.id, mode, user, key });
+                            }
+                        }
+                        // Enter the world as one of the account's characters, or make one.
+                        (ws::OP_BINARY, Some(C_PLAY)) if self.ch.is_none() && !self.joining && !self.authing && len >= 3 => {
+                            if let Some(account) = self.account.clone() {
                                 self.joining = true;
                                 let name = String::from_utf8_lossy(&payload[3..]).into_owned();
-                                let _ = cmd.send(Cmd::Join { name, class: payload[2], worker, conn: self.id });
+                                let _ = cmd.send(Cmd::Join { account, name, class: payload[2], mode: payload[1], worker, conn: self.id });
+                            }
+                        }
+                        (ws::OP_BINARY, Some(C_DELETE)) if self.ch.is_none() && !self.joining && !self.authing && len >= 2 => {
+                            if let Some(account) = self.account.clone() {
+                                self.joining = true;
+                                let name = String::from_utf8_lossy(&payload[2..]).into_owned();
+                                let _ = cmd.send(Cmd::Delete { account, name, class: payload[1], worker, conn: self.id });
                             }
                         }
                         (ws::OP_BINARY, Some(C_INPUT)) => {

@@ -1,4 +1,5 @@
-//! Screens and panels: the login and class screen, and the in-game sidebar.
+//! Screens and panels: the class cards of the new-character screen (the rest of the way in is
+//! `front.rs`), and the in-game sidebar.
 //! Immediate mode: each is drawn, and reacts to the mouse, in one call per frame.
 //! Colours follow the Blue Dream palette of the house UI kit.
 
@@ -31,7 +32,7 @@ pub const SOFT: u32 = 0xB6CAD8;
 /// Width of the sidebar. The world is drawn in what is left of the window.
 pub const SIDEBAR: i32 = 250;
 
-fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
+pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
     ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
 }
 
@@ -55,16 +56,7 @@ fn bar(c: &mut Canvas, font: &Font, x: i32, y: i32, w: i32, h: i32, value: u32, 
 
 // ---- Login -----------------------------------------------------------------------------------
 
-pub struct Login {
-    pub name: String,
-    pub server: String,
-    pub class: u8,
-    /// 0: the name field has the keyboard. 1: the server field.
-    pub focus: u8,
-    pub error: String,
-}
-
-fn field(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, label: &str, value: &str, focused: bool, now: f64) -> bool {
+pub fn field(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, label: &str, value: &str, focused: bool, now: f64) -> bool {
     c.text(&art.small, x, y, label, MUTE);
     c.fill(x, y + 20, w, 34, 0x060B11);
     c.outline(x, y + 20, w, 34, if focused { ACCENT } else { LINE });
@@ -75,46 +67,29 @@ fn field(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, label: 
     ev.click && inside(ev, x, y + 20, w, 34)
 }
 
-/// The login and class screen. Returns true when the player asks to enter.
-pub fn login(c: &mut Canvas, art: &Art, ev: &Events, st: &mut Login, now: f64) -> bool {
-    c.fill(0, 0, c.w as i32, c.h as i32, BG);
-    let (w, h) = (c.w as i32, c.h as i32);
-    let cx = w / 2;
-    let top = (h - 640).max(0) / 2;
-    let title = "LIVINGWORLD";
-    c.text(&art.title, cx - art.title.width(title) / 2, top + 8, title, ACCENT);
+/// A soft shadow under the feet of a character drawn standing at `(x, y)`.
+pub fn shadow(c: &mut Canvas, art: &Art, x: i32, y: i32) {
+    let t = art.tile_px as f32;
+    let (cy, rx, ry) = (y as f32, t * 0.42, t * 0.13);
+    for row in -(ry as i32)..=ry as i32 {
+        let k = 1.0 - (row as f32 / ry.max(1.0)).powi(2);
+        let half = (rx * k.max(0.0).sqrt()) as i32;
+        c.shade(x - half, cy as i32 + row, half * 2, 1, 0x000000, 90);
+    }
+}
 
-    if ev.hit(KEY_TAB) {
-        st.focus ^= 1;
-    }
-    let target = if st.focus == 0 { &mut st.name } else { &mut st.server };
-    for &ch in &ev.text {
-        let ok = if st.focus == 0 { ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' } else { ch.is_ascii_graphic() };
-        if ok && target.len() < if st.focus == 0 { 16 } else { 48 } {
-            target.push(ch);
-        }
-    }
-    if ev.hit(KEY_BACK) {
-        target.pop();
-    }
-    let fw = 300;
-    if field(c, art, ev, cx - fw - 10, top + 66, fw, "NAME", &st.name, st.focus == 0, now) {
-        st.focus = 0;
-    }
-    if field(c, art, ev, cx + 10, top + 66, fw, "SERVER", &st.server, st.focus == 1, now) {
-        st.focus = 1;
-    }
-
-    // One card per class: the character itself, what it wields, what its ability does, and
-    // its stats as bars against the best of the four.
+/// One card per class to choose from (the new-character screen): the character itself, what
+/// it wields, what its ability does, and its stats as bars against the best of the four.
+pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8, top: i32, now: f64) {
+    let (w, cx) = (c.w as i32, c.w as i32 / 2);
     let cards = PLAYABLE.len() as i32;
     let (cw, ch, gap) = (236.min((w - 60) / 4), 396, 12);
     let x0 = cx - (cards * cw + (cards - 1) * gap) / 2;
     let best: [u16; STAT_COUNT] = std::array::from_fn(|k| CLASSES.iter().map(|d| d.base[k]).max().unwrap_or(1));
     for (card, &id) in PLAYABLE.iter().enumerate() {
         let (i, def) = (id as usize, &CLASSES[id as usize]);
-        let (x, y) = (x0 + card as i32 * (cw + gap), top + 138);
-        let chosen = st.class as usize == i;
+        let (x, y) = (x0 + card as i32 * (cw + gap), top);
+        let chosen = *chosen_class as usize == i;
         let hot = inside(ev, x, y, cw, ch);
         c.fill(x, y, cw, ch, if chosen { 0x10202E } else { PANEL });
         c.outline(x, y, cw, ch, if chosen { CLASS_COLOR[i] } else if hot { MUTE } else { LINE });
@@ -122,8 +97,8 @@ pub fn login(c: &mut Canvas, art: &Art, ev: &Events, st: &mut Login, now: f64) -
             c.fill(x, y, cw, 3, CLASS_COLOR[i]);
         }
         // The chosen class walks on the spot; the others stand.
-        c.disc((x + cw / 2) as f32, (y + 118) as f32, 34.0, 0x000000, 70);
-        art.atlas.draw(c, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, 16384, At::Time(now), x + cw / 2, y + 112, &Look::PLAIN);
+        shadow(c, art, x + cw / 2, y + 122);
+        art.atlas.draw(c, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, 16384, At::Time(now), x + cw / 2, y + 120, &Look::PLAIN);
         c.text(&art.body, x + (cw - art.body.width(def.name)) / 2, y + 138, def.name, CLASS_COLOR[i]);
         let mut line = String::new();
         let mut ty = y + 164;
@@ -161,19 +136,9 @@ pub fn login(c: &mut Canvas, art: &Art, ev: &Events, st: &mut Login, now: f64) -
             c.fill(sx + 34, sy + 6, (bw * def.base[k] as i32 / best[k].max(1) as i32).max(if def.base[k] > 0 { 2 } else { 0 }), 6, CLASS_COLOR[i]);
         }
         if hot && ev.click {
-            st.class = i as u8;
+            *chosen_class = i as u8;
         }
     }
-
-    let (bw, by) = (260, top + 552);
-    let ready = !st.name.is_empty() && !st.server.is_empty();
-    let go = button(c, &art.body, ev, cx - bw / 2, by, bw, 44, "Enter the lobby", ready) || (ready && ev.hit(KEY_ENTER));
-    if !st.error.is_empty() {
-        c.text(&art.body, cx - art.body.width(&st.error) / 2, by + 54, &st.error, EMBER);
-    }
-    let hint = "WASD move   Q E turn the camera   Mouse aim   Click attack   Space ability, or portal when at one   R recall   F potion   Esc menu";
-    c.text(&art.small, cx - art.small.width(hint) / 2, h - 28, hint, MUTE);
-    go
 }
 
 // ---- In the world ----------------------------------------------------------------------------

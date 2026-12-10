@@ -86,7 +86,8 @@
     "radius": 0.08,
     "shape": "bolt",
     "color": "#FFD27A",
-    "path": { "kind": "straight" }
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 1.1, "fps": 20 }
   },
   {
     "id": "frag-shard",
@@ -96,7 +97,8 @@
     "radius": 0.2,
     "shape": "shard",
     "color": "#FF9A3A",
-    "path": { "kind": "straight" }
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/FragShard.png", "frames": 4, "anchor": [4, 4], "length": 0.55, "fps": 16 }
   },
   {
     "id": "slime-blob",

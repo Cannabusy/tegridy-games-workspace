@@ -22,6 +22,10 @@ pub struct Art {
     /// Item icons by item id, made the first time each is drawn.
     icons: Vec<OnceCell<Sprite>>,
     pub bag: Sprite,
+    /// Pixel-art props and effects (see `props.rs`).
+    pub props: crate::props::Props,
+    /// Item icon art (`sprites/items`): key -> 32 px icon. See `icon_key`.
+    icon_art: std::collections::BTreeMap<String, Sprite>,
     /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
     pub texels: Vec<Vec<u32>>,
     pub warp: Vec<u32>,
@@ -148,6 +152,47 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
     p.sprite()
 }
 
+/// The key an item's picture has in `sprites/items/index.json`: "<Kind>/<tier>" (the last
+/// word of its name: "Iron Sword" -> "Sword/1"), "Ring/<tier>", or "Key". Keys not in the
+/// index fall back to the painted icon, so new items show something until they get art.
+pub fn icon_key(it: &Item) -> String {
+    match it.slot {
+        item::RING => format!("Ring/{}", it.tier),
+        item::KEY => "Key".to_string(),
+        _ => {
+            let name = it.name();
+            format!("{}/{}", name.rsplit(' ').next().unwrap_or(""), it.tier)
+        }
+    }
+}
+
+/// Read the icon sheet: 32 px cells, anchored in their middle.
+fn read_icons(dir: &Path) -> std::collections::BTreeMap<String, Sprite> {
+    let mut out = std::collections::BTreeMap::new();
+    let (Some(index), Some(img)) = (
+        std::fs::read_to_string(dir.join("index.json")).ok().and_then(|t| lw_shared::json::Json::parse(&t).ok()),
+        std::fs::read(dir.join("icons.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()),
+    ) else {
+        return out;
+    };
+    let cell = index.get("cell").and_then(|c| c.num()).unwrap_or(32.0) as usize;
+    let cols = index.get("cols").and_then(|c| c.num()).unwrap_or(16.0) as usize;
+    let Some(lw_shared::json::Json::Obj(icons)) = index.get("icons") else { return out };
+    for (key, at) in icons {
+        let Some(i) = at.num().map(|n| n as usize) else { continue };
+        let (x0, y0) = ((i % cols) * cell, (i / cols) * cell);
+        if x0 + cell > img.w || y0 + cell > img.h {
+            continue;
+        }
+        let mut px = Vec::with_capacity(cell * cell * 4);
+        for y in y0..y0 + cell {
+            px.extend_from_slice(&img.rgba[(y * img.w + x0) * 4..(y * img.w + x0 + cell) * 4]);
+        }
+        out.insert(key.clone(), Sprite::from_rgba(&px, cell, cell, cell as i32 / 2, cell as i32 / 2));
+    }
+    out
+}
+
 impl Art {
     /// `dir` is the content folder: the pack's files and its `sprites` folder.
     pub fn load(dir: &Path, content: Arc<Content>) -> Art {
@@ -159,6 +204,8 @@ impl Art {
             tile_px: 0,
             icons: (0..256).map(|_| OnceCell::new()).collect(),
             bag: Sprite::from_rgba(&[0; 4], 1, 1, 0, 0),
+            props: crate::props::Props::load(&dir.join("sprites")),
+            icon_art: read_icons(&dir.join("sprites").join("items")),
             texels: Vec::new(),
             warp: Vec::new(),
             wall_side: Vec::new(),
@@ -182,6 +229,7 @@ impl Art {
         }
         self.tile_px = tile_px;
         self.atlas.rescale(tile_px);
+        self.props.rescale(tile_px);
         if self.shots_read {
             self.shots.rescale(&self.content, tile_px);
         } else {
@@ -216,8 +264,18 @@ impl Art {
         self.content.class_skins[class as usize & 3] as usize
     }
 
+    /// An item's icon: its picture from `sprites/items` if there is one, else a painted shape.
     pub fn icon(&self, id: u8) -> Option<&Sprite> {
         let it = item::item(id)?;
+        if let Some(s) = self.icon_art.get(&icon_key(&it)) {
+            return Some(s);
+        }
         Some(self.icons[id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))
+    }
+
+    /// A named icon that is not an item: "coin", "potion-hp", "potion-mp", "scroll", ...
+    #[allow(dead_code)]
+    pub fn named_icon(&self, key: &str) -> Option<&Sprite> {
+        self.icon_art.get(key)
     }
 }

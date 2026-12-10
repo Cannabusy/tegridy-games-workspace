@@ -1,0 +1,900 @@
+//! The way in: sign in (or make an account), choose a world, choose (or make) a character.
+//!
+//! Every screen is immediate mode like the rest of the UI. The front owns the connection until
+//! the server's welcome arrives, then hands it to the game. Coming back from the game ("Switch
+//! character") signs in again with the key kept from this session, so the player lands on the
+//! character screen without typing the password again; "Log out" forgets the key.
+//!
+//! The password is never kept or sent: only its login key (see `lw_protocol::auth`).
+
+use crate::assets::{Art, CLASS_COLOR};
+use crate::game::Game;
+use crate::net;
+use crate::ui::{self, button, inside, ACCENT, BG, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use lw_draw::atlas::At;
+use lw_draw::gfx::{Canvas, Look};
+use lw_draw::platform::*;
+use lw_protocol::auth::*;
+use lw_protocol::*;
+use lw_shared::class::{class, playable, PLAYABLE};
+use lw_shared::content::{Content, IDLE, RUN};
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, Mutex};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Screen {
+    Login,
+    Worlds,
+    Characters,
+    Create,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Wait {
+    /// A sign-in: the answer is the roster.
+    Account,
+    /// A character pick: the answer is the welcome (or a refusal).
+    Welcome,
+    /// A delete: the answer is the roster.
+    Roster,
+}
+
+/// What a world's status page said, and how long it took to answer.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Status {
+    pub online: bool,
+    pub players: u32,
+    pub cap: u32,
+    pub ping_ms: u32,
+}
+
+/// For tests and screenshots: sign in, pick a world and a character with no hands.
+pub struct Auto {
+    pub world: Option<usize>,
+    pub name: String,
+    pub class: u8,
+    /// Stop on this screen instead of going on (for a picture of it).
+    pub stop: Option<Screen>,
+}
+
+pub struct Front {
+    pub screen: Screen,
+    pub user: String,
+    pub pass: String,
+    confirm: String,
+    pub server: String,
+    /// 0 username, 1 password, 2 confirm password, 3 server. On Create: the name field.
+    focus: u8,
+    /// The login screen is making a new account.
+    pub creating: bool,
+    key: Option<[u8; 32]>,
+    pub error: String,
+    notice: String,
+    /// What the login server said: the account name and the world list.
+    pub roster: Option<Roster>,
+    /// The world chosen (index into the list), and the one the open connection is signed in to.
+    pub world: usize,
+    linked_world: Option<usize>,
+    pub last_world: String,
+    folded: BTreeSet<String>,
+    status: Arc<Mutex<HashMap<String, Status>>>,
+    polled: f64,
+    pub chars: Vec<CharEntry>,
+    slots: usize,
+    picked: usize,
+    delete_armed: Option<(usize, f64)>,
+    pub new_class: u8,
+    pub new_name: String,
+    link: Option<net::Link>,
+    waiting: Option<(Wait, f64)>,
+    last_click: (i32, f64),
+    pub auto: Option<Auto>,
+    /// The character to pick when the roster arrives (the one just played).
+    pub last_char: String,
+}
+
+impl Front {
+    pub fn new(user: String, server: String, last_world: String) -> Front {
+        Front {
+            screen: Screen::Login,
+            focus: if user.is_empty() { 0 } else { 1 },
+            user,
+            pass: String::new(),
+            confirm: String::new(),
+            server,
+            creating: false,
+            key: None,
+            error: String::new(),
+            notice: String::new(),
+            roster: None,
+            world: 0,
+            linked_world: None,
+            last_world,
+            folded: BTreeSet::new(),
+            status: Arc::new(Mutex::new(HashMap::new())),
+            polled: -100.0,
+            chars: Vec::new(),
+            slots: SLOTS,
+            picked: 0,
+            delete_armed: None,
+            new_class: lw_shared::class::KNIGHT,
+            new_name: String::new(),
+            link: None,
+            waiting: None,
+            last_click: (-1, 0.0),
+            auto: None,
+            last_char: String::new(),
+        }
+    }
+
+    /// The name of the chosen world.
+    pub fn worlds_name(&self) -> String {
+        self.worlds().get(self.world).map_or_else(|| "the world".into(), |w| w.name.clone())
+    }
+
+    fn worlds(&self) -> &[WorldEntry] {
+        self.roster.as_ref().map_or(&[], |r| &r.worlds)
+    }
+
+    fn address(&self, i: usize) -> String {
+        self.worlds().get(i).map_or_else(|| self.server.clone(), |w| world_address(&w.address, &self.server))
+    }
+
+    /// Sign in to `addr` with the key, and wait for the roster.
+    fn sign_in(&mut self, addr: &str, mode: u8, now: f64) {
+        let Some(key) = self.key else { return };
+        self.link = None;
+        self.linked_world = None;
+        match net::connect(addr) {
+            Ok(mut link) => {
+                let mut b = Vec::new();
+                encode_login(&mut b, mode, &self.user, &key);
+                link.send(&b);
+                self.link = Some(link);
+                self.waiting = Some((Wait::Account, now));
+            }
+            Err(e) => self.error = e,
+        }
+    }
+
+    fn submit_login(&mut self, now: f64) {
+        self.error.clear();
+        self.notice.clear();
+        if !valid_name(&self.user) {
+            self.error = account_message(ACC_BAD_NAME).into();
+            return;
+        }
+        if self.pass.len() < MIN_PASSWORD {
+            self.error = format!("Passwords are at least {MIN_PASSWORD} characters.");
+            return;
+        }
+        if self.creating && self.pass != self.confirm {
+            self.error = "The two passwords are not the same.".into();
+            return;
+        }
+        self.key = Some(login_key(&self.user, &self.pass));
+        // The password is not needed again: only the key is kept, until logging out.
+        self.pass.clear();
+        self.confirm.clear();
+        self.roster = None;
+        let mode = if self.auto.is_some() { LOGIN_ANY } else if self.creating { LOGIN_CREATE } else { LOGIN_SIGN_IN };
+        let server = self.server.clone();
+        self.sign_in(&server, mode, now);
+        if self.link.is_none() {
+            self.key = None;
+        }
+    }
+
+    /// Open the chosen world's character screen, signing in there if this connection is not.
+    pub fn enter_world(&mut self, i: usize, now: f64) {
+        self.error.clear();
+        self.notice.clear();
+        self.world = i;
+        if self.linked_world == Some(i) && self.link.is_some() {
+            self.screen = Screen::Characters;
+            return;
+        }
+        let addr = self.address(i);
+        self.sign_in(&addr, LOGIN_SIGN_IN, now);
+    }
+
+    /// Back from the game to the character screen of the same world.
+    pub fn back_to_characters(&mut self, now: f64) {
+        self.link = None;
+        self.linked_world = None;
+        if self.key.is_some() {
+            let w = self.world;
+            self.enter_world(w, now);
+            self.screen = Screen::Characters;
+        } else {
+            self.screen = Screen::Login;
+        }
+    }
+
+    pub fn logout(&mut self) {
+        self.link = None;
+        self.linked_world = None;
+        self.key = None;
+        self.roster = None;
+        self.chars.clear();
+        self.pass.clear();
+        self.confirm.clear();
+        self.waiting = None;
+        self.screen = Screen::Login;
+        self.focus = if self.user.is_empty() { 0 } else { 1 };
+    }
+
+    fn play(&mut self, mode: u8, class: u8, name: &str, now: f64) {
+        self.error.clear();
+        self.notice.clear();
+        if self.link.is_none() {
+            // The connection dropped while choosing: sign in again first.
+            let w = self.world;
+            self.enter_world(w, now);
+            self.error = "Reconnected. Choose again.".into();
+            return;
+        }
+        let mut b = Vec::new();
+        encode_play(&mut b, mode, class, name);
+        if let Some(link) = &mut self.link {
+            link.send(&b);
+        }
+        self.last_char = name.to_string();
+        self.waiting = Some((Wait::Welcome, now));
+    }
+
+    fn take_roster(&mut self, r: Roster) {
+        self.chars = r.chars.clone();
+        self.slots = r.slots as usize;
+        self.picked = self.chars.iter().position(|c| c.name == self.last_char).unwrap_or(0).min(self.chars.len().saturating_sub(1));
+        // The first roster (from the login server) carries the world list; keep it.
+        if self.roster.is_none() {
+            let here = r.here as usize;
+            self.world = r.worlds.iter().position(|w| w.name == self.last_world).unwrap_or(here.min(r.worlds.len().saturating_sub(1)));
+            if (here) < r.worlds.len() {
+                self.linked_world = Some(here);
+            }
+            self.roster = Some(r);
+            self.screen = Screen::Worlds;
+        } else {
+            self.linked_world = Some(self.world);
+            if self.screen != Screen::Create || self.chars.len() >= self.slots {
+                self.screen = Screen::Characters;
+            }
+        }
+    }
+
+    /// Read what the server said. Returns the game once the welcome has arrived.
+    fn receive(&mut self, content: &Arc<Content>, now: f64) -> Option<(Game, net::Link)> {
+        let (wait, since) = self.waiting?;
+        loop {
+            let msg = match self.link.as_ref().map(|l| l.rx.try_recv()) {
+                Some(Ok(m)) => m,
+                Some(Err(std::sync::mpsc::TryRecvError::Empty)) => {
+                    if now - since > 8.0 {
+                        self.error = "The server did not answer.".into();
+                        self.waiting = None;
+                        self.link = None;
+                    }
+                    return None;
+                }
+                _ => net::Msg::Closed,
+            };
+            match msg {
+                net::Msg::Data(b, _) if b.first() == Some(&S_ACCOUNT) => {
+                    self.waiting = None;
+                    let code = b.get(1).copied().unwrap_or(ACC_VERSION);
+                    match Roster::decode(&b[2..]) {
+                        Some(r) => {
+                            self.take_roster(r);
+                            if code == ACC_DELETED {
+                                self.notice = account_message(code).into();
+                            } else if code != ACC_OK {
+                                self.error = account_message(code).into();
+                            }
+                        }
+                        None => {
+                            // A refused sign-in: back to the login screen, key forgotten.
+                            self.error = account_message(code).into();
+                            if wait == Wait::Account && self.roster.is_none() {
+                                self.key = None;
+                                self.link = None;
+                                self.screen = Screen::Login;
+                                self.focus = 1;
+                            }
+                        }
+                    }
+                    return None;
+                }
+                net::Msg::Data(b, _) if b.first() == Some(&S_WELCOME) && wait == Wait::Welcome => {
+                    self.waiting = None;
+                    let link = self.link.take()?;
+                    self.linked_world = None;
+                    return match Game::new(&b, &self.last_char, content.clone()) {
+                        Ok(g) => Some((g, link)),
+                        Err(e) => {
+                            self.error = e;
+                            None
+                        }
+                    };
+                }
+                net::Msg::Data(b, _) if b.first() == Some(&S_REFUSED) => {
+                    self.waiting = None;
+                    self.error = match b.get(1) {
+                        Some(&REFUSED_FULL) => "The world is full.",
+                        Some(&REFUSED_ONLINE) => "That character is already in the world. Try again in a moment.",
+                        Some(&REFUSED_BUSY) => "The server is too busy to take logins right now.",
+                        _ => "The server refused: this client and the server are different versions.",
+                    }
+                    .into();
+                    return None;
+                }
+                net::Msg::Data(..) => {}
+                net::Msg::Closed => {
+                    self.waiting = None;
+                    self.link = None;
+                    self.linked_world = None;
+                    if self.error.is_empty() {
+                        self.error = "The server closed the connection.".into();
+                    }
+                    return None;
+                }
+            }
+        }
+    }
+
+    /// Ask every listed world how full it is, on a thread of its own. Every five seconds while
+    /// the world screen is up.
+    fn poll(&mut self, now: f64) {
+        if now - self.polled < 5.0 {
+            return;
+        }
+        self.polled = now;
+        let addrs: Vec<String> = (0..self.worlds().len()).map(|i| self.address(i)).collect();
+        let out = self.status.clone();
+        std::thread::spawn(move || {
+            for a in addrs {
+                let s = probe(&a);
+                out.lock().unwrap().insert(a, s);
+            }
+        });
+    }
+
+    /// One frame of whichever screen is up. Returns the game once a character is in the world.
+    pub fn frame(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) -> Option<(Game, net::Link)> {
+        backdrop(c, art, now);
+        let entered = self.receive(&art.content, now);
+        if entered.is_some() {
+            return entered;
+        }
+        self.automate(now);
+        match self.screen {
+            Screen::Login => self.login_screen(c, art, ev, now),
+            Screen::Worlds => self.world_screen(c, art, ev, now),
+            Screen::Characters => self.char_screen(c, art, ev, now),
+            Screen::Create => self.create_screen(c, art, ev, now),
+        }
+        if self.waiting.is_some() {
+            let msg = match self.waiting.map(|w| w.0) {
+                Some(Wait::Welcome) => "Entering the world...",
+                _ => "Connecting...",
+            };
+            let (w, h) = (c.w as i32, c.h as i32);
+            c.shade(w / 2 - 130, h - 74, 260, 34, 0x000000, 160);
+            c.text(&art.body, (w - art.body.width(msg)) / 2, h - 68, msg, RESIN);
+        }
+        None
+    }
+
+    fn automate(&mut self, now: f64) {
+        let Some(auto) = &self.auto else { return };
+        if self.waiting.is_some() || auto.stop == Some(self.screen) {
+            return;
+        }
+        if !self.error.is_empty() {
+            eprintln!("{}", self.error);
+            std::process::exit(1);
+        }
+        let (name, class, world) = (auto.name.clone(), auto.class, auto.world);
+        match self.screen {
+            Screen::Login => {
+                self.pass = if self.pass.is_empty() { "tester-pass".into() } else { self.pass.clone() };
+                self.submit_login(now);
+            }
+            Screen::Worlds => {
+                let w = world.unwrap_or(self.world).min(self.worlds().len().saturating_sub(1));
+                self.enter_world(w, now);
+            }
+            Screen::Characters | Screen::Create => {
+                if auto.stop == Some(Screen::Create) {
+                    self.screen = Screen::Create;
+                    return;
+                }
+                let class = if playable(class) { class } else { lw_shared::class::KNIGHT };
+                self.play(PLAY_ANY, class, &name, now);
+            }
+        }
+    }
+
+    fn double(&mut self, id: i32, now: f64) -> bool {
+        let twice = self.last_click.0 == id && now - self.last_click.1 < 0.4;
+        self.last_click = (id, now);
+        twice
+    }
+
+    // ---- Sign in --------------------------------------------------------------------------
+
+    fn login_screen(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) {
+        let (w, h) = (c.w as i32, c.h as i32);
+        let (pw, ph) = (440, if self.creating { 470 } else { 400 });
+        let (px, py) = ((w - pw) / 2, ((h - ph) / 2 + 40).max(150));
+        title(c, art, w / 2, py - 128, now);
+        c.panel(px, py, pw, ph, PANEL, LINE);
+        c.fill(px, py, pw, 2, ACCENT);
+
+        // Two tabs: sign in, or make an account.
+        for (i, label) in ["Sign in", "Create account"].iter().enumerate() {
+            let (tx, tw) = (px + i as i32 * pw / 2, pw / 2);
+            let on = self.creating == (i == 1);
+            let hot = inside(ev, tx, py + 2, tw, 40);
+            if !on {
+                c.fill(tx, py + 2, tw, 40, if hot { 0x0E1A25 } else { 0x070D13 });
+            }
+            c.text(&art.body, tx + (tw - art.body.width(label)) / 2, py + 12, label, if on { FROST } else if hot { SOFT } else { MUTE });
+            if on {
+                c.fill(tx + 20, py + 40, tw - 40, 2, ACCENT);
+            }
+            if hot && ev.click && !on {
+                self.creating = i == 1;
+                self.error.clear();
+                self.focus = if self.user.is_empty() || self.creating { 0 } else { 1 };
+            }
+        }
+
+        let fields: Vec<u8> = if self.creating { vec![0, 1, 2, 3] } else { vec![0, 1, 3] };
+        if ev.hit(KEY_TAB) {
+            let at = fields.iter().position(|&f| f == self.focus).unwrap_or(0);
+            self.focus = fields[(at + 1) % fields.len()];
+        }
+        let target = match self.focus {
+            0 => &mut self.user,
+            1 => &mut self.pass,
+            2 => &mut self.confirm,
+            _ => &mut self.server,
+        };
+        let limit = [16, MAX_PASSWORD, MAX_PASSWORD, 48][self.focus.min(3) as usize];
+        for &ch in &ev.text {
+            let ok = match self.focus {
+                0 => ch.is_ascii_alphanumeric() || ch == '_' || ch == '-',
+                1 | 2 => ch.is_ascii_graphic() || ch == ' ',
+                _ => ch.is_ascii_graphic(),
+            };
+            if ok && target.len() < limit {
+                target.push(ch);
+            }
+        }
+        if ev.hit(KEY_BACK) {
+            target.pop();
+        }
+        let (fx, fw) = (px + 30, pw - 60);
+        let mut y = py + 62;
+        let stars = |s: &str| "*".repeat(s.len());
+        for f in fields {
+            let (label, value) = match f {
+                0 => ("USERNAME", self.user.clone()),
+                1 => ("PASSWORD", stars(&self.pass)),
+                2 => ("CONFIRM PASSWORD", stars(&self.confirm)),
+                _ => ("LOGIN SERVER", self.server.clone()),
+            };
+            if f == 3 {
+                y += 6;
+            }
+            if ui::field(c, art, ev, fx, y, fw, label, &value, self.focus == f, now) {
+                self.focus = f;
+            }
+            y += 70;
+        }
+        let ready = !self.user.is_empty() && !self.pass.is_empty() && !self.server.is_empty() && self.waiting.is_none();
+        let label = if self.creating { "Create account" } else { "Sign in" };
+        if button(c, &art.body, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
+            self.submit_login(now);
+        }
+        let note = if self.creating { "3-16 letters or digits for the name, 6 or more characters for the password." } else { "New here? Make an account with the tab above." };
+        c.text(&art.small, px + (pw - art.small.width(note)) / 2, y + 60, note, MUTE);
+        message(c, art, w / 2, py + ph + 16, &self.error, &self.notice);
+    }
+
+    // ---- Worlds ---------------------------------------------------------------------------
+
+    fn world_screen(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) {
+        self.poll(now);
+        let (w, h) = (c.w as i32, c.h as i32);
+        let account = self.roster.as_ref().map_or(String::new(), |r| r.account.clone());
+        header(c, art, w, "CHOOSE A WORLD", &format!("Signed in as {account}"));
+        if button(c, &art.body, ev, w - 150, 22, 128, 38, "Log out", true) {
+            self.logout();
+            return;
+        }
+        let (lw, lx) = (680.min(w - 40), (w - 680.min(w - 40)) / 2);
+        let (top, bottom) = (110, h - 96);
+        c.panel(lx, top, lw, bottom - top, PANEL, LINE);
+        // Column heads.
+        let cols = [(lx + 44, "WORLD"), (lx + lw - 286, "PLAYERS"), (lx + lw - 110, "PING")];
+        for (x, t) in cols {
+            c.text(&art.small, x, top + 10, t, MUTE);
+        }
+        c.fill(lx + 1, top + 32, lw - 2, 1, LINE);
+
+        let status = self.status.lock().unwrap().clone();
+        let mut groups: Vec<String> = Vec::new();
+        for wd in self.worlds() {
+            if !groups.contains(&wd.group) {
+                groups.push(wd.group.clone());
+            }
+        }
+        let mut y = top + 40;
+        let mut enter = None;
+        for g in groups {
+            let open = !self.folded.contains(&g);
+            let members: Vec<usize> = (0..self.worlds().len()).filter(|&i| self.worlds()[i].group == g).collect();
+            let online: u32 = members.iter().filter_map(|&i| status.get(&self.address(i))).map(|s| s.players).sum();
+            // The heading: click to fold the group open or shut.
+            let hot = inside(ev, lx + 8, y, lw - 16, 32);
+            c.fill(lx + 8, y, lw - 16, 32, if hot { 0x13222F } else { PANEL_2 });
+            chevron(c, lx + 24, y + 16, open, if hot { FROST } else { ACCENT });
+            c.text(&art.body, lx + 44, y + 6, &g, FROST);
+            let sum = format!("{} world{}  |  {online} playing", members.len(), if members.len() == 1 { "" } else { "s" });
+            c.text(&art.small, lx + lw - 24 - art.small.width(&sum), y + 9, &sum, MUTE);
+            if hot && ev.click {
+                if open {
+                    self.folded.insert(g.clone());
+                } else {
+                    self.folded.remove(&g);
+                }
+            }
+            y += 38;
+            if !open {
+                continue;
+            }
+            for i in members {
+                if y > bottom - 50 {
+                    break;
+                }
+                let wd = self.worlds()[i].clone();
+                let st = status.get(&self.address(i)).copied();
+                let chosen = self.world == i;
+                let hot = inside(ev, lx + 8, y, lw - 16, 44);
+                c.fill(lx + 8, y, lw - 16, 44, if chosen { 0x10263A } else if hot { 0x0D1823 } else { 0x081019 });
+                if chosen {
+                    c.outline(lx + 8, y, lw - 16, 44, ACCENT);
+                }
+                // A light: green when the world answers, red when it does not, grey until known.
+                let light = match st {
+                    Some(s) if s.online => HAZE,
+                    Some(_) => EMBER,
+                    None => MUTE,
+                };
+                c.disc((lx + 30) as f32, (y + 22) as f32, 5.0, light, 256);
+                c.text(&art.body, lx + 44, y + 4, &wd.name, if chosen { FROST } else { SOFT });
+                let mut sub = wd.note.clone();
+                if wd.name == self.last_world {
+                    sub = if sub.is_empty() { "Last played".into() } else { format!("{sub}  -  last played") };
+                }
+                c.text(&art.small, lx + 44, y + 25, &sub, MUTE);
+                // Players against the cap, as a bar.
+                let (bx, bw) = (lx + lw - 286, 150);
+                match st {
+                    Some(s) if s.online => {
+                        c.fill(bx, y + 26, bw, 6, 0x060B11);
+                        let fill = (bw as u64 * s.players as u64 / s.cap.max(1) as u64) as i32;
+                        let col = if s.players * 10 >= s.cap * 9 { EMBER } else if s.players * 2 >= s.cap { RESIN } else { HAZE };
+                        c.fill(bx, y + 26, fill.max(if s.players > 0 { 2 } else { 0 }), 6, col);
+                        c.text(&art.small, bx, y + 6, &format!("{} / {}", s.players, s.cap), SOFT);
+                        let ping = format!("{} ms", s.ping_ms);
+                        c.text(&art.small, lx + lw - 110, y + 14, &ping, if s.ping_ms < 80 { HAZE } else if s.ping_ms < 200 { RESIN } else { EMBER });
+                    }
+                    Some(_) => {
+                        c.text(&art.small, bx, y + 14, "Offline", EMBER);
+                    }
+                    None => {
+                        c.text(&art.small, bx, y + 14, "...", MUTE);
+                    }
+                }
+                if hot && ev.click {
+                    self.world = i;
+                    if self.double(i as i32, now) {
+                        enter = Some(i);
+                    }
+                }
+                y += 50;
+            }
+            y += 4;
+        }
+        if self.worlds().is_empty() {
+            c.text(&art.body, lx + 30, top + 60, "This server lists no worlds.", MUTE);
+        }
+        if ev.hit(KEY_ENTER) && !self.worlds().is_empty() {
+            enter = Some(self.world);
+        }
+        if ev.hit(KEY_ESC) {
+            self.logout();
+            return;
+        }
+        let ready = self.waiting.is_none() && self.world < self.worlds().len();
+        if button(c, &art.body, ev, w / 2 - 130, h - 80, 260, 46, "Enter world", ready) {
+            enter = Some(self.world);
+        }
+        if button(c, &art.small, ev, lx + lw - 110, h - 74, 110, 34, "Refresh", true) {
+            self.polled = -100.0;
+        }
+        if let (Some(i), true) = (enter, ready) {
+            self.enter_world(i, now);
+        }
+        message(c, art, w / 2, h - 26, &self.error, &self.notice);
+    }
+
+    // ---- Characters -----------------------------------------------------------------------
+
+    fn char_screen(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) {
+        let (w, h) = (c.w as i32, c.h as i32);
+        let world = self.worlds().get(self.world).map_or("World".to_string(), |w| w.name.clone());
+        header(c, art, w, "CHOOSE A CHARACTER", &format!("{world}  -  {} of {} slots used", self.chars.len(), self.slots));
+        if button(c, &art.body, ev, 22, 22, 128, 38, "Worlds", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none()) {
+            self.screen = Screen::Worlds;
+            self.error.clear();
+            self.notice.clear();
+            return;
+        }
+        if button(c, &art.body, ev, w - 150, 22, 128, 38, "Log out", true) {
+            self.logout();
+            return;
+        }
+        let cols = 4;
+        let (cw, ch, gap) = (((w - 80 - (cols - 1) * 14) / cols).min(230), 234, 12);
+        let rows = (self.slots as i32 + cols - 1) / cols;
+        let x0 = (w - (cols * cw + (cols - 1) * gap)) / 2;
+        let y0 = 122 + ((h - 230 - rows * (ch + gap)) / 2).max(0);
+        let mut play = None;
+        for slot in 0..self.slots {
+            let (x, y) = (x0 + (slot as i32 % cols) * (cw + gap), y0 + (slot as i32 / cols) * (ch + gap));
+            let hot = inside(ev, x, y, cw, ch);
+            match self.chars.get(slot).cloned() {
+                Some(ce) => {
+                    let chosen = self.picked == slot;
+                    let col = CLASS_COLOR[ce.class as usize & 3];
+                    c.panel(x, y, cw, ch, if chosen { 0x10202E } else { PANEL }, if chosen { col } else if hot { MUTE } else { LINE });
+                    if chosen {
+                        c.fill(x, y, cw, 3, col);
+                    }
+                    ui::shadow(c, art, x + cw / 2, y + 130);
+                    art.atlas.draw(c, art.class_skin(ce.class), if chosen { RUN } else { IDLE }, 16384, At::Time(now + slot as f64 * 0.37), x + cw / 2, y + 128, &Look::PLAIN);
+                    c.text(&art.body, x + (cw - art.body.width(&ce.name)) / 2, y + 140, &ce.name, FROST);
+                    let what = format!("Level {} {}", ce.level, class(ce.class).name);
+                    c.text(&art.small, x + (cw - art.small.width(&what)) / 2, y + 164, &what, col);
+                    // What it carries: its weapon, and its gold.
+                    c.fill(x + 16, y + 186, 36, 36, 0x060B11);
+                    c.outline(x + 16, y + 186, 36, 36, LINE);
+                    if let Some(sprite) = art.icon(ce.weapon) {
+                        c.blit(sprite, x + 34, y + 204, &Look::PLAIN);
+                    }
+                    let weapon = lw_shared::item::item(ce.weapon).map_or("Bare hands".to_string(), |i| i.name());
+                    c.text(&art.small, x + 60, y + 188, &clip(art, &weapon, cw - 70), SOFT);
+                    c.text(&art.small, x + 60, y + 205, &format!("{} gold", ce.gold), RESIN);
+                    if hot && ev.click {
+                        self.picked = slot;
+                        self.delete_armed = None;
+                        if self.double(100 + slot as i32, now) {
+                            play = Some(slot);
+                        }
+                    }
+                }
+                None if slot == self.chars.len() => {
+                    // The first free slot makes a new character.
+                    c.panel(x, y, cw, ch, if hot { 0x0E1B27 } else { 0x070D13 }, if hot { ACCENT } else { LINE });
+                    let (mx, my) = (x + cw / 2, y + 100);
+                    c.disc(mx as f32, my as f32, 31.0, if hot { ACCENT } else { MUTE }, 256);
+                    c.disc(mx as f32, my as f32, 29.0, if hot { 0x0E1B27 } else { 0x070D13 }, 256);
+                    c.fill(mx - 12, my - 1, 24, 3, if hot { ACCENT } else { MUTE });
+                    c.fill(mx - 1, my - 12, 3, 24, if hot { ACCENT } else { MUTE });
+                    let t = "New character";
+                    c.text(&art.body, x + (cw - art.body.width(t)) / 2, y + 150, t, if hot { FROST } else { SOFT });
+                    if hot && ev.click {
+                        self.open_create();
+                    }
+                }
+                None => {
+                    c.shade(x, y, cw, ch, 0x05090E, 200);
+                    c.outline(x, y, cw, ch, 0x111C27);
+                    let t = "Empty slot";
+                    c.text(&art.small, x + (cw - art.small.width(t)) / 2, y + ch / 2 - 8, t, 0x3D4E5E);
+                }
+            }
+        }
+        if self.chars.is_empty() {
+            let t = "No characters on this world yet. Make one to begin.";
+            c.text(&art.body, (w - art.body.width(t)) / 2, y0 - 30, t, SOFT);
+        }
+        let by = h - 80;
+        let some = !self.chars.is_empty() && self.waiting.is_none();
+        if button(c, &art.body, ev, w / 2 - 130, by, 260, 46, "Play", some) || (some && ev.hit(KEY_ENTER)) {
+            play = Some(self.picked);
+        }
+        // Deleting takes two clicks, the second within four seconds.
+        let armed = self.delete_armed.filter(|&(s, t)| s == self.picked && now - t < 4.0).is_some();
+        let label = if armed { "Click again to delete" } else { "Delete" };
+        if button(c, &art.small, ev, w / 2 + 150, by + 6, 170, 34, label, some) {
+            if armed {
+                let ce = self.chars[self.picked].clone();
+                let mut b = Vec::new();
+                encode_delete(&mut b, ce.class, &ce.name);
+                if let Some(link) = &mut self.link {
+                    link.send(&b);
+                    self.waiting = Some((Wait::Roster, now));
+                }
+                self.delete_armed = None;
+            } else {
+                self.delete_armed = Some((self.picked, now));
+            }
+        }
+        if armed {
+            c.outline(w / 2 + 150, by + 6, 170, 34, EMBER);
+        }
+        if button(c, &art.small, ev, w / 2 - 320, by + 6, 170, 34, "New character", self.chars.len() < self.slots && self.waiting.is_none()) {
+            self.open_create();
+        }
+        if let Some(slot) = play.filter(|_| self.waiting.is_none()) {
+            if let Some(ce) = self.chars.get(slot).cloned() {
+                self.picked = slot;
+                self.play(PLAY_EXISTING, ce.class, &ce.name, now);
+            }
+        }
+        message(c, art, w / 2, h - 26, &self.error, &self.notice);
+    }
+
+    fn open_create(&mut self) {
+        self.screen = Screen::Create;
+        self.error.clear();
+        self.notice.clear();
+        if self.new_name.is_empty() && !self.chars.iter().any(|c| c.name.eq_ignore_ascii_case(&self.user)) {
+            self.new_name = self.user.clone();
+        }
+    }
+
+    // ---- A new character ------------------------------------------------------------------
+
+    fn create_screen(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) {
+        let (w, h) = (c.w as i32, c.h as i32);
+        let world = self.worlds().get(self.world).map_or("World".to_string(), |w| w.name.clone());
+        header(c, art, w, "NEW CHARACTER", &format!("on {world}"));
+        if button(c, &art.body, ev, 22, 22, 128, 38, "Back", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none()) {
+            self.screen = Screen::Characters;
+            self.error.clear();
+            return;
+        }
+        for &ch in &ev.text {
+            if (ch.is_ascii_alphanumeric() || ch == '_' || ch == '-') && self.new_name.len() < 16 {
+                self.new_name.push(ch);
+            }
+        }
+        if ev.hit(KEY_BACK) {
+            self.new_name.pop();
+        }
+        let fw = 320;
+        ui::field(c, art, ev, (w - fw) / 2, 82, fw, "NAME", &self.new_name, true, now);
+        let top = 150;
+        ui::class_cards(c, art, ev, &mut self.new_class, top, now);
+        let ready = valid_name(&self.new_name) && self.waiting.is_none() && playable(self.new_class);
+        let by = (top + 412).min(h - 80);
+        if button(c, &art.body, ev, w / 2 - 130, by, 260, 46, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
+            let (class, name) = (self.new_class, self.new_name.clone());
+            self.play(PLAY_NEW, class, &name, now);
+        }
+        if !self.new_name.is_empty() && !valid_name(&self.new_name) {
+            self.error = account_message(ACC_CHAR_BAD_NAME).into();
+        } else if self.error == account_message(ACC_CHAR_BAD_NAME) {
+            self.error.clear();
+        }
+        message(c, art, w / 2, by + 58, &self.error, &self.notice);
+        let _ = PLAYABLE;
+    }
+}
+
+/// Ask a world's `/status` how many players it has, and time the answer.
+pub fn probe(addr: &str) -> Status {
+    use std::io::{Read, Write};
+    use std::net::{TcpStream, ToSocketAddrs};
+    use std::time::{Duration, Instant};
+    let t = Instant::now();
+    let Some(sa) = addr.to_socket_addrs().ok().and_then(|mut a| a.next()) else { return Status::default() };
+    let Ok(mut s) = TcpStream::connect_timeout(&sa, Duration::from_millis(1500)) else { return Status::default() };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(1500)));
+    if s.write_all(format!("GET /status HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n").as_bytes()).is_err() {
+        return Status::default();
+    }
+    let mut text = String::new();
+    let _ = s.read_to_string(&mut text);
+    let num = |key: &str| text.split(&format!("\"{key}\":")).nth(1).and_then(|v| v.split(|c: char| !c.is_ascii_digit()).next()).and_then(|v| v.parse::<u32>().ok());
+    match (num("visitors"), num("visitorCap")) {
+        (Some(players), Some(cap)) => Status { online: true, players, cap, ping_ms: t.elapsed().as_millis() as u32 },
+        _ => Status::default(),
+    }
+}
+
+fn clip(art: &Art, s: &str, w: i32) -> String {
+    if art.small.width(s) <= w {
+        return s.to_string();
+    }
+    let mut out = s.to_string();
+    while out.len() > 1 && art.small.width(&format!("{out}..")) > w {
+        out.pop();
+    }
+    format!("{}..", out.trim_end())
+}
+
+fn message(c: &mut Canvas, art: &Art, cx: i32, y: i32, error: &str, notice: &str) {
+    let (text, col) = if !error.is_empty() { (error, EMBER) } else { (notice, HAZE) };
+    if !text.is_empty() {
+        let tw = art.body.width(text);
+        c.shade(cx - tw / 2 - 12, y - 4, tw + 24, art.body.line + 8, 0x000000, 150);
+        c.text(&art.body, cx - tw / 2, y, text, col);
+    }
+}
+
+/// A small triangle: pointing down when open, right when shut.
+fn chevron(c: &mut Canvas, x: i32, y: i32, open: bool, col: u32) {
+    for i in 0..5 {
+        if open {
+            c.fill(x - 5 + i, y - 2 + i, 11 - 2 * i, 1, col);
+        } else {
+            c.fill(x - 2 + i, y - 5 + i, 1, 11 - 2 * i, col);
+        }
+    }
+}
+
+fn header(c: &mut Canvas, art: &Art, w: i32, title: &str, sub: &str) {
+    c.shade(0, 0, w, 84, 0x000000, 120);
+    c.fill(0, 84, w, 1, LINE);
+    c.text(&art.title, (w - art.title.width(title)) / 2, 14, title, ACCENT);
+    c.text(&art.small, (w - art.small.width(sub)) / 2, 58, sub, SOFT);
+}
+
+/// The game's name over a portal that turns slowly.
+fn title(c: &mut Canvas, art: &Art, cx: i32, y: i32, now: f64) {
+    let t = now as f32;
+    let (px, py) = (cx as f32, (y + 40) as f32);
+    for k in 0..4 {
+        let r = 58.0 + k as f32 * 12.0 + (t * 1.3 + k as f32).sin() * 3.0;
+        c.ring(px, py, r, 2.0, [0x5FD4FF, 0x7A5CFF, 0x5FD4FF, 0x9DFF7A][k], 60 + 30 * (3 - k as u32));
+    }
+    for i in 0..10 {
+        let a = t * 0.6 + i as f32 * std::f32::consts::TAU / 10.0;
+        let r = 70.0 + (t * 2.0 + i as f32).sin() * 8.0;
+        c.disc(px + a.cos() * r, py + a.sin() * r * 0.9, 2.0, 0xBFEFFF, 200);
+    }
+    let name = "LAND OF THE LOST";
+    c.text(&art.title, cx - art.title.width(name) / 2, y + 22, name, FROST);
+    let sub = "Every portal leads into the unknown.";
+    c.text(&art.small, cx - art.small.width(sub) / 2, y + 64, sub, SOFT);
+}
+
+/// Behind every screen: night, drifting motes, and a faint grid of the sanctuary floor.
+fn backdrop(c: &mut Canvas, _art: &Art, now: f64) {
+    let (w, h) = (c.w as i32, c.h as i32);
+    for band in 0..16 {
+        let y = band * h / 16;
+        let k = band as u32;
+        let col = ((0x04 + k / 3) << 16) | ((0x08 + k / 2) << 8) | (0x0D + k);
+        c.fill(0, y, w, h / 16 + 1, col);
+    }
+    let _ = BG;
+    let t = now as f32;
+    for i in 0..60u32 {
+        let seed = i.wrapping_mul(2_654_435_761);
+        let x = (seed % w.max(1) as u32) as f32;
+        let speed = 6.0 + (seed >> 8) as f32 % 14.0;
+        let y = (h as f32 - ((seed >> 16) as f32 % h as f32 + t * speed) % (h as f32 + 20.0)) as i32;
+        let x = x + (t * 0.5 + i as f32).sin() * 6.0;
+        let a = 60 + (seed >> 4) % 120;
+        c.disc(x, y as f32, 1.0 + (seed % 3) as f32 * 0.5, if i % 3 == 0 { 0x9DFF7A } else { 0x5FD4FF }, a);
+    }
+}

@@ -2649,6 +2649,2436 @@
           -1
         ]
       ]
+    },
+    {
+      "id": "class-paladin",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        101
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 42,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die",
+        "legs": "Legs",
+        "torso": "Torso"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 13,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 7,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 11,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        },
+        {
+          "name": "Legs",
+          "file": "Legs.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Torso",
+          "file": "Torso.png",
+          "frames": 7,
+          "fps": 22,
+          "loop": false
+        }
+      ],
+      "torso_bob": [
+        [
+          1,
+          -5,
+          0,
+          1,
+          -1,
+          6,
+          -1,
+          5,
+          -1,
+          3,
+          -1,
+          2,
+          -2,
+          2,
+          -2,
+          4,
+          -1,
+          7,
+          1,
+          6,
+          1,
+          -3,
+          1,
+          -8,
+          1,
+          -9,
+          1,
+          -8
+        ],
+        [
+          4,
+          -2,
+          3,
+          5,
+          3,
+          5,
+          0,
+          2,
+          -4,
+          0,
+          -6,
+          -1,
+          -8,
+          -1,
+          -8,
+          1,
+          -5,
+          4,
+          3,
+          5,
+          4,
+          1,
+          5,
+          -5,
+          4,
+          -6,
+          4,
+          -5
+        ],
+        [
+          6,
+          2,
+          5,
+          5,
+          0,
+          4,
+          -2,
+          0,
+          -3,
+          -4,
+          -5,
+          -5,
+          -6,
+          -4,
+          -8,
+          -1,
+          -7,
+          2,
+          -3,
+          3,
+          4,
+          0,
+          5,
+          -3,
+          6,
+          -2,
+          6,
+          -1
+        ],
+        [
+          3,
+          2,
+          0,
+          5,
+          0,
+          5,
+          1,
+          0,
+          2,
+          -3,
+          2,
+          -4,
+          2,
+          -3,
+          1,
+          0,
+          -3,
+          4,
+          -5,
+          4,
+          -4,
+          0,
+          -2,
+          -2,
+          1,
+          -2,
+          2,
+          -1
+        ],
+        [
+          -2,
+          1,
+          0,
+          4,
+          2,
+          4,
+          0,
+          0,
+          0,
+          -3,
+          1,
+          -3,
+          2,
+          -2,
+          3,
+          0,
+          3,
+          4,
+          1,
+          4,
+          -2,
+          0,
+          -3,
+          -3,
+          -3,
+          -4,
+          -2,
+          -2
+        ],
+        [
+          -1,
+          0,
+          -3,
+          4,
+          -5,
+          3,
+          -2,
+          1,
+          2,
+          -1,
+          5,
+          -1,
+          7,
+          -1,
+          8,
+          1,
+          1,
+          5,
+          -3,
+          4,
+          -3,
+          -1,
+          -3,
+          -4,
+          -2,
+          -5,
+          -2,
+          -3
+        ],
+        [
+          -5,
+          0,
+          -6,
+          3,
+          -1,
+          3,
+          2,
+          1,
+          3,
+          0,
+          3,
+          0,
+          5,
+          0,
+          7,
+          2,
+          8,
+          5,
+          2,
+          4,
+          -3,
+          -1,
+          -4,
+          -4,
+          -5,
+          -5,
+          -5,
+          -3
+        ],
+        [
+          -1,
+          -4,
+          1,
+          1,
+          2,
+          3,
+          0,
+          3,
+          -2,
+          3,
+          -2,
+          3,
+          -3,
+          3,
+          -3,
+          4,
+          -1,
+          7,
+          4,
+          4,
+          4,
+          -3,
+          2,
+          -8,
+          1,
+          -8,
+          -1,
+          -7
+        ]
+      ]
+    },
+    {
+      "id": "class-deathknight",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 43,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die",
+        "legs": "Legs",
+        "torso": "Torso"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        },
+        {
+          "name": "Legs",
+          "file": "Legs.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Torso",
+          "file": "Torso.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        }
+      ],
+      "torso_bob": [
+        [
+          2,
+          1,
+          1,
+          3,
+          0,
+          3,
+          -1,
+          1,
+          -2,
+          -1,
+          -2,
+          -3,
+          -1,
+          -2,
+          -1,
+          -1,
+          -2,
+          3,
+          -1,
+          4,
+          1,
+          -1,
+          1,
+          -4,
+          2,
+          -4,
+          2,
+          -3
+        ],
+        [
+          4,
+          2,
+          1,
+          5,
+          -1,
+          4,
+          -1,
+          1,
+          -2,
+          -2,
+          -2,
+          -4,
+          -1,
+          -3,
+          1,
+          -1,
+          -1,
+          3,
+          -1,
+          2,
+          0,
+          0,
+          0,
+          -3,
+          1,
+          -2,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          1,
+          7,
+          0,
+          6,
+          0,
+          0,
+          0,
+          -5,
+          0,
+          -8,
+          0,
+          -7,
+          0,
+          -5,
+          0,
+          2,
+          0,
+          4,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2
+        ],
+        [
+          -3,
+          3,
+          -2,
+          6,
+          0,
+          4,
+          1,
+          0,
+          2,
+          -4,
+          3,
+          -6,
+          2,
+          -4,
+          2,
+          -2,
+          2,
+          4,
+          0,
+          4,
+          -1,
+          1,
+          -1,
+          -1,
+          -2,
+          -2,
+          -3,
+          -1
+        ],
+        [
+          -2,
+          0,
+          -1,
+          5,
+          0,
+          5,
+          0,
+          1,
+          1,
+          -2,
+          2,
+          -2,
+          1,
+          -1,
+          1,
+          2,
+          2,
+          5,
+          1,
+          4,
+          -1,
+          -1,
+          -1,
+          -3,
+          -2,
+          -5,
+          -2,
+          -3
+        ],
+        [
+          -1,
+          -1,
+          0,
+          4,
+          0,
+          4,
+          1,
+          2,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          5,
+          0,
+          4,
+          -1,
+          -1,
+          -1,
+          -4,
+          -1,
+          -6,
+          -1,
+          -4
+        ],
+        [
+          1,
+          -2,
+          0,
+          2,
+          0,
+          2,
+          1,
+          2,
+          0,
+          1,
+          0,
+          -1,
+          -1,
+          0,
+          -1,
+          2,
+          -1,
+          5,
+          -1,
+          3,
+          0,
+          -2,
+          0,
+          -6,
+          0,
+          -6,
+          1,
+          -5
+        ],
+        [
+          -1,
+          -1,
+          1,
+          3,
+          0,
+          3,
+          1,
+          2,
+          0,
+          0,
+          -1,
+          -1,
+          -1,
+          -1,
+          -2,
+          0,
+          -2,
+          4,
+          -1,
+          3,
+          1,
+          -2,
+          1,
+          -5,
+          1,
+          -6,
+          1,
+          -4
+        ]
+      ]
+    },
+    {
+      "id": "class-arbalest",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 37,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die",
+        "legs": "Legs",
+        "torso": "Torso"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 13,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 10,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 36,
+          "fps": 15,
+          "loop": false
+        },
+        {
+          "name": "Legs",
+          "file": "Legs.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Torso",
+          "file": "Torso.png",
+          "frames": 10,
+          "fps": 22,
+          "loop": false
+        }
+      ],
+      "torso_bob": [
+        [
+          3,
+          0,
+          2,
+          4,
+          0,
+          4,
+          -2,
+          2,
+          -2,
+          0,
+          -2,
+          -2,
+          -2,
+          -2,
+          -2,
+          0,
+          -1,
+          2,
+          -1,
+          2,
+          1,
+          0,
+          2,
+          -4,
+          3,
+          -4,
+          3,
+          -2
+        ],
+        [
+          4,
+          3,
+          1,
+          5,
+          -2,
+          4,
+          -2,
+          1,
+          -2,
+          -2,
+          -2,
+          -4,
+          1,
+          -3,
+          3,
+          -1,
+          -2,
+          2,
+          -2,
+          3,
+          -1,
+          0,
+          0,
+          -2,
+          1,
+          -2,
+          3,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          5,
+          0,
+          4,
+          0,
+          0,
+          0,
+          -3,
+          0,
+          -5,
+          0,
+          -4,
+          0,
+          -2,
+          0,
+          2,
+          0,
+          3,
+          0,
+          0,
+          0,
+          -2,
+          0,
+          -2,
+          0,
+          0
+        ],
+        [
+          -1,
+          3,
+          -1,
+          5,
+          0,
+          4,
+          1,
+          0,
+          2,
+          -3,
+          2,
+          -4,
+          2,
+          -3,
+          1,
+          -1,
+          1,
+          3,
+          -1,
+          3,
+          -1,
+          0,
+          -1,
+          -2,
+          -1,
+          -2,
+          -1,
+          0
+        ],
+        [
+          -3,
+          1,
+          -2,
+          4,
+          0,
+          4,
+          2,
+          1,
+          2,
+          -2,
+          2,
+          -2,
+          2,
+          -2,
+          2,
+          1,
+          1,
+          4,
+          0,
+          3,
+          -1,
+          0,
+          -2,
+          -3,
+          -2,
+          -3,
+          -3,
+          -2
+        ],
+        [
+          -2,
+          -1,
+          -1,
+          2,
+          0,
+          3,
+          1,
+          1,
+          1,
+          0,
+          2,
+          -1,
+          1,
+          -1,
+          1,
+          1,
+          1,
+          4,
+          0,
+          3,
+          0,
+          -1,
+          -1,
+          -5,
+          -2,
+          -5,
+          -2,
+          -4
+        ],
+        [
+          0,
+          -1,
+          0,
+          3,
+          1,
+          4,
+          1,
+          2,
+          0,
+          1,
+          0,
+          0,
+          -1,
+          -1,
+          -2,
+          1,
+          0,
+          4,
+          0,
+          4,
+          0,
+          -1,
+          0,
+          -4,
+          0,
+          -5,
+          1,
+          -4
+        ],
+        [
+          -2,
+          -1,
+          2,
+          2,
+          2,
+          3,
+          1,
+          2,
+          -2,
+          1,
+          -3,
+          0,
+          -4,
+          0,
+          -3,
+          1,
+          0,
+          3,
+          2,
+          3,
+          2,
+          -1,
+          2,
+          -5,
+          2,
+          -5,
+          1,
+          -4
+        ]
+      ]
+    },
+    {
+      "id": "class-gunslinger",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 37,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die",
+        "legs": "Legs",
+        "torso": "Torso"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 13,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 10,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        },
+        {
+          "name": "Legs",
+          "file": "Legs.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Torso",
+          "file": "Torso.png",
+          "frames": 10,
+          "fps": 22,
+          "loop": false
+        }
+      ],
+      "torso_bob": [
+        [
+          2,
+          0,
+          2,
+          4,
+          0,
+          4,
+          -1,
+          2,
+          -2,
+          0,
+          -2,
+          -2,
+          -2,
+          -2,
+          -2,
+          0,
+          -1,
+          2,
+          0,
+          2,
+          1,
+          0,
+          2,
+          -4,
+          2,
+          -4,
+          2,
+          -2
+        ],
+        [
+          4,
+          1,
+          2,
+          4,
+          -1,
+          3,
+          -3,
+          1,
+          -3,
+          -2,
+          -3,
+          -3,
+          -1,
+          -2,
+          1,
+          0,
+          -3,
+          3,
+          -1,
+          2,
+          1,
+          -1,
+          2,
+          -3,
+          3,
+          -3,
+          4,
+          -2
+        ],
+        [
+          1,
+          2,
+          -1,
+          5,
+          0,
+          4,
+          -1,
+          1,
+          0,
+          -2,
+          0,
+          -3,
+          0,
+          -2,
+          1,
+          0,
+          0,
+          3,
+          -1,
+          3,
+          0,
+          0,
+          0,
+          -2,
+          1,
+          -2,
+          0,
+          -1
+        ],
+        [
+          -2,
+          1,
+          -1,
+          4,
+          0,
+          3,
+          1,
+          0,
+          1,
+          -3,
+          2,
+          -4,
+          2,
+          -3,
+          1,
+          0,
+          1,
+          3,
+          0,
+          3,
+          -1,
+          -1,
+          -1,
+          -3,
+          -1,
+          -4,
+          -1,
+          -2
+        ],
+        [
+          -2,
+          1,
+          -2,
+          4,
+          -1,
+          4,
+          1,
+          1,
+          2,
+          -2,
+          2,
+          -2,
+          2,
+          -2,
+          2,
+          1,
+          1,
+          4,
+          0,
+          4,
+          -1,
+          0,
+          -1,
+          -3,
+          -2,
+          -3,
+          -2,
+          -2
+        ],
+        [
+          -2,
+          0,
+          -1,
+          3,
+          0,
+          3,
+          2,
+          0,
+          2,
+          -2,
+          2,
+          -2,
+          2,
+          -2,
+          2,
+          0,
+          2,
+          4,
+          0,
+          3,
+          -1,
+          -1,
+          -2,
+          -4,
+          -2,
+          -4,
+          -2,
+          -3
+        ],
+        [
+          0,
+          0,
+          1,
+          3,
+          -1,
+          3,
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1,
+          0,
+          -1,
+          -1,
+          1,
+          -1,
+          4,
+          0,
+          3,
+          0,
+          -1,
+          0,
+          -4,
+          0,
+          -4,
+          0,
+          -3
+        ],
+        [
+          -2,
+          1,
+          1,
+          3,
+          2,
+          3,
+          1,
+          1,
+          0,
+          0,
+          -2,
+          -1,
+          -3,
+          -1,
+          -3,
+          1,
+          1,
+          3,
+          1,
+          3,
+          1,
+          -1,
+          1,
+          -3,
+          2,
+          -4,
+          1,
+          -2
+        ]
+      ]
+    },
+    {
+      "id": "class-riot",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 32,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die",
+        "legs": "Legs",
+        "torso": "Torso"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 13,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 7,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 11,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        },
+        {
+          "name": "Legs",
+          "file": "Legs.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Torso",
+          "file": "Torso.png",
+          "frames": 7,
+          "fps": 22,
+          "loop": false
+        }
+      ],
+      "torso_bob": [
+        [
+          2,
+          1,
+          1,
+          3,
+          0,
+          3,
+          -1,
+          1,
+          -2,
+          -1,
+          -2,
+          -2,
+          -2,
+          -2,
+          -2,
+          0,
+          -1,
+          2,
+          0,
+          3,
+          1,
+          -1,
+          1,
+          -3,
+          2,
+          -4,
+          2,
+          -2
+        ],
+        [
+          3,
+          2,
+          1,
+          4,
+          -1,
+          3,
+          -2,
+          0,
+          -2,
+          -2,
+          -2,
+          -3,
+          -1,
+          -3,
+          2,
+          -1,
+          -2,
+          2,
+          -2,
+          3,
+          0,
+          0,
+          1,
+          -2,
+          2,
+          -2,
+          3,
+          -1
+        ],
+        [
+          0,
+          2,
+          -1,
+          4,
+          0,
+          4,
+          0,
+          0,
+          0,
+          -4,
+          1,
+          -4,
+          1,
+          -4,
+          1,
+          -1,
+          1,
+          2,
+          -1,
+          3,
+          -2,
+          0,
+          -1,
+          -2,
+          -1,
+          -2,
+          0,
+          -1
+        ],
+        [
+          -2,
+          2,
+          -1,
+          5,
+          0,
+          4,
+          1,
+          0,
+          1,
+          -3,
+          2,
+          -4,
+          2,
+          -3,
+          2,
+          0,
+          1,
+          4,
+          0,
+          4,
+          -1,
+          0,
+          -1,
+          -2,
+          -2,
+          -2,
+          -2,
+          -1
+        ],
+        [
+          -2,
+          1,
+          -2,
+          4,
+          0,
+          4,
+          1,
+          1,
+          2,
+          -2,
+          2,
+          -2,
+          2,
+          -1,
+          2,
+          1,
+          2,
+          4,
+          0,
+          4,
+          -1,
+          0,
+          -2,
+          -3,
+          -2,
+          -3,
+          -2,
+          -2
+        ],
+        [
+          -1,
+          -1,
+          -1,
+          3,
+          0,
+          3,
+          1,
+          1,
+          1,
+          -1,
+          1,
+          -1,
+          1,
+          -1,
+          1,
+          1,
+          1,
+          4,
+          0,
+          4,
+          -1,
+          -1,
+          -1,
+          -4,
+          -1,
+          -5,
+          -2,
+          -4
+        ],
+        [
+          0,
+          -1,
+          0,
+          2,
+          1,
+          2,
+          1,
+          1,
+          0,
+          0,
+          0,
+          -1,
+          -1,
+          -1,
+          -2,
+          1,
+          0,
+          4,
+          0,
+          3,
+          0,
+          -2,
+          0,
+          -5,
+          0,
+          -5,
+          0,
+          -4
+        ],
+        [
+          0,
+          -1,
+          2,
+          3,
+          1,
+          3,
+          -1,
+          1,
+          -2,
+          0,
+          -2,
+          -1,
+          -4,
+          -1,
+          -4,
+          1,
+          -1,
+          3,
+          1,
+          3,
+          2,
+          -1,
+          2,
+          -4,
+          3,
+          -5,
+          2,
+          -3
+        ]
+      ]
+    },
+    {
+      "id": "zombie-shambler",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 29,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 23,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-nurse",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        101
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 28,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 11,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 11,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 21,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-officer",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        101
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 30,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 11,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 11,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 21,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-jogger",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        101
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 27,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 11,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 11,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 21,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-hazmat",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        101
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 31,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 30,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-bloater",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        103
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 42,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 30,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-clown",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 30,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 23,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-butcher",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        106
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 41,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 30,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-brute",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        107
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 39,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 30,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "zombie-hulk",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        106
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 35,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 11,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 16,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 27,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 25,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 30,
+          "fps": 15,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -2823,7 +5253,7 @@
     {
       "id": "old-grizzly",
       "rig": "old-grizzly",
-      "scale": 1,
+      "scale": 0.75,
       "layers": [
         {
           "folder": "chars/old-grizzly",
@@ -2835,7 +5265,7 @@
     {
       "id": "orc-warlord",
       "rig": "orc-warlord",
-      "scale": 1,
+      "scale": 0.7,
       "layers": [
         {
           "folder": "chars/orc-warlord",
@@ -2847,7 +5277,7 @@
     {
       "id": "renegade-commander",
       "rig": "renegade-commander",
-      "scale": 1,
+      "scale": 0.75,
       "layers": [
         {
           "folder": "chars/renegade-commander",
@@ -2859,7 +5289,7 @@
     {
       "id": "demon-lord",
       "rig": "demon-lord",
-      "scale": 1,
+      "scale": 0.66,
       "layers": [
         {
           "folder": "chars/demon-lord",
@@ -2907,7 +5337,7 @@
     {
       "id": "the-bruiser",
       "rig": "the-bruiser",
-      "scale": 1,
+      "scale": 0.8,
       "layers": [
         {
           "folder": "chars/the-bruiser",
@@ -2923,6 +5353,186 @@
       "layers": [
         {
           "folder": "chars/class-soldier",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "class-paladin",
+      "rig": "class-paladin",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/class-paladin",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "class-deathknight",
+      "rig": "class-deathknight",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/class-deathknight",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "class-arbalest",
+      "rig": "class-arbalest",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/class-arbalest",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "class-gunslinger",
+      "rig": "class-gunslinger",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/class-gunslinger",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "class-riot",
+      "rig": "class-riot",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/class-riot",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-shambler",
+      "rig": "zombie-shambler",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-shambler",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-nurse",
+      "rig": "zombie-nurse",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-nurse",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-officer",
+      "rig": "zombie-officer",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-officer",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-jogger",
+      "rig": "zombie-jogger",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-jogger",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-hazmat",
+      "rig": "zombie-hazmat",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-hazmat",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-bloater",
+      "rig": "zombie-bloater",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-bloater",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-clown",
+      "rig": "zombie-clown",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-clown",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-butcher",
+      "rig": "zombie-butcher",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-butcher",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-brute",
+      "rig": "zombie-brute",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-brute",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "zombie-hulk",
+      "rig": "zombie-hulk",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/zombie-hulk",
           "tint": "#FFFFFF",
           "gain": 1
         }

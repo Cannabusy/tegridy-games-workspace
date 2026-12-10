@@ -23,6 +23,9 @@ const VERSION: u32 = 4;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Saved {
     pub name: String,
+    /// The account it belongs to, in lowercase. A save from before accounts belongs to the
+    /// account named like the character: whoever makes that account first gets it.
+    pub account: String,
     pub class: u8,
     pub level: u16,
     pub xp: u32,
@@ -49,8 +52,9 @@ fn parse_list<T: std::str::FromStr + Default + Copy, const N: usize>(v: &str) ->
 
 pub fn line(s: &Saved) -> String {
     format!(
-        "name={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}{}\n",
+        "name={}\taccount={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}{}\n",
         s.name.replace(['\t', '\n', '\r'], " "),
+        s.account.replace(['\t', '\n', '\r'], " "),
         s.class,
         s.level,
         s.xp,
@@ -97,6 +101,7 @@ fn parse(l: &str) -> Option<Saved> {
             let (key, value) = field.split_once('=')?;
             match key {
                 "name" => s.name = value.to_string(),
+                "account" => s.account = value.to_string(),
                 "class" => s.class = value.parse().ok()?,
                 "level" => s.level = value.parse().ok()?,
                 "xp" => s.xp = value.parse().unwrap_or(0),
@@ -108,12 +113,16 @@ fn parse(l: &str) -> Option<Saved> {
                 _ => s.extra += &format!("\t{field}"),
             }
         }
+        if s.account.is_empty() {
+            s.account = s.name.to_ascii_lowercase();
+        }
         return (!s.name.is_empty()).then_some(s);
     }
     match f.len() {
         // Version 3: name class level xp gold bank mats(4) worn(4) pack(8).
         22 => Some(Saved {
             name: f[0].to_string(),
+            account: f[0].to_ascii_lowercase(),
             class: n(1)? as u8,
             level: n(2)? as u16,
             xp: n(3)? as u32,
@@ -130,6 +139,7 @@ fn parse(l: &str) -> Option<Saved> {
             let (class, tier) = (n(1)? as u8, (n(4)? as u8).min(lw_kernel::item::MAX_TIER));
             Some(Saved {
                 name: f[0].to_string(),
+                account: f[0].to_ascii_lowercase(),
                 class,
                 level: n(2)? as u16,
                 xp: n(3)? as u32,
@@ -197,7 +207,7 @@ mod tests {
 
     #[test]
     fn saves_survive_new_fields_old_versions_and_round_trips() {
-        let s = Saved { name: "Austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9], extra: String::new() };
+        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9], extra: String::new() };
         assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
         // A field from a newer version is kept and written back; a missing one is defaulted.
         let newer = parse("name=Austin\tclass=2\tlevel=7\tfame=900\tpets=3,4").unwrap();
@@ -209,6 +219,9 @@ mod tests {
         let v2 = parse("Austin\t1\t7\t40\t3\t12\t300\t1\t2\t3\t4").unwrap();
         assert_eq!(v2.equip, [lw_kernel::item::weapon(1, 3), lw_kernel::item::ability(1, 1), lw_kernel::item::armor(1, 3), 0]);
         assert_eq!(parse("garbage"), None);
+        // A character saved by an account keeps it; one from before accounts belongs to its name.
+        assert_eq!(parse("name=Hero\taccount=austin\tclass=1").unwrap().account, "austin");
+        assert_eq!(parse("name=Hero\tclass=1").unwrap().account, "hero");
         // A feature's own field comes out of the unknown ones, the rest stay.
         let mut extra = newer.extra.clone();
         assert_eq!(take_field(&mut extra, "pets").as_deref(), Some("3,4"));
