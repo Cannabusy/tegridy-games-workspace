@@ -1170,3 +1170,20 @@ fn hits_bring_status_effects() {
     w.step();
     assert!(w.chars[id as usize].status[status::INVINCIBLE as usize] > 0);
 }
+
+/// Austin (2026-12-10): 150 per realm, and the bots spread out instead of crowding one realm.
+/// 150 residents keep two realms up, at most `RESIDENT_SHARE` in each; the third stays down
+/// until players fill the first two.
+#[test]
+fn residents_spread_over_two_realms() {
+    use lw_kernel::config::RESIDENT_SHARE;
+    let mut h = small(11, 150, 0);
+    for _ in 0..secs(180) {
+        h.step();
+    }
+    let w = &h.world;
+    assert_eq!(w.realm_up, [true, true, false]);
+    let (a, b) = (w.realm_residents(0), w.realm_residents(1));
+    assert!(a <= RESIDENT_SHARE && b <= RESIDENT_SHARE, "residents {a} and {b}");
+    assert!(a + b > 100, "most residents are out hunting: {a} + {b}");
+}

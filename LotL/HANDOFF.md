@@ -832,21 +832,22 @@ for 10 s" and "monsters don't stack".
 ### 2026-12-10: three realms per world, 200 slots, a longer realm, the Abyss as boss arenas
 
 - **Slots**: a world runs `--seats` residents (150 max, `config::MAX_SEATS`) and has
-  `FREE_SLOTS` (50) more for players, 200 in all. The first 50 players join without touching
+  `FREE_SLOTS` (300) more for players, 450 in all (three full realms). The first 300 players join without touching
   the residents; every player beyond that takes a resident's place, and gets it back on logout
   (`seats.rs`).
 - **Up to three realms** (`terrain::REALMS`): three islands with their own seeds
   (`realm_seed`, realm 0 keeps the world seed), side by side (`realm_origin`, `REALM_GAP` 64
   ocean between). Pocket Dim sits off realm 0 and shows one portal per open realm
-  (`realm_portal(k)`), labelled "Name 54/85". A realm opens when every earlier open one has
-  `REALM_CAP` (85) characters in it; an empty extra realm closes after `REALM_IDLE_SECS` (120).
+  (`realm_portal(k)`), labelled "Name 54/150". A realm opens when every earlier open one has
+  `REALM_CAP` (150) characters in it, or when the residents need it (`RESIDENT_SHARE`, 75 per
+  realm, so 150 residents keep two realms up, each half bots); an empty extra realm closes after `REALM_IDLE_SECS` (120).
   Residents pick the nearest realm with room (`World::realm_for_resident`) and only hunt camps
   in the realm they are in. Camps, lairs, dungeon sites and roamers are per realm.
 - **A realm lasts much longer**: it collapses after `ELITES_TO_CLOSE` (20) lair bosses from
   ring `ELITE_RING` (2) outward, counted per realm. With residents alone that took about 45 to
   60 minutes in the probe.
 - **Fewer bots per enemy**: the island stays 960 tiles per realm, but bots spread across up to
-  three realms (85 max each), and roamers come in larger packs out in the harder rings.
+  realms (75 residents at most in each), and roamers come in larger packs out in the harder rings.
 - **The Abyss** (`shared/src/abyss.rs`, one per realm: pocket slots 0..REALMS) is three set-piece
   stages instead of one snake tunnel: (1) an entrance hall, a lava-cracked courtyard and
   Vorthak's round pillared arena; (2) two pillared halls split by a lava river with three
