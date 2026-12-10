@@ -14,7 +14,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 22;
+pub const PROTOCOL: u8 = 23;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -28,10 +28,9 @@ pub const S_WELCOME: u8 = 1;
 pub const S_SNAP: u8 = 2;
 pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
-/// `op, worn[4], pack[12], health potions (u16), mana potions (u16), bags, then per bag:
+/// `op, worn[4], pack[12], quick slots[4] (consumable kind u8, count u8), bags, then per bag:
 /// x, y (u16, 1/16 tile), items[8]`. Every item is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
-/// Then each quick slot's count (u16 x4).
 pub const INV_HEAD: usize = 1 + 8 * (4 + 12) + 2 * 4;
 pub const BAG_BYTES: usize = 4 + 8 * 8;
 /// The dungeon portals near the player, once a second.

@@ -183,6 +183,80 @@ pub struct Hud {
     rmb_was: bool,
     /// The menu open on a friend: their entry, and where it was opened.
     friend_menu: Option<(lw_protocol::chat::Friend, i32, i32)>,
+    /// The key bindings, to label the slots with.
+    pub keys: Keys,
+}
+
+/// The rebindable keys (Esc > Settings > Controls), as Windows virtual key codes (0: none).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Keys {
+    /// Drink from each quick slot.
+    pub quick: [u8; item::QUICK_SLOTS],
+    /// Use each pack slot, in order: equip gear, drink a consumable, open a key's dungeon.
+    pub pack: [u8; PACK_SLOTS],
+}
+
+impl Default for Keys {
+    fn default() -> Keys {
+        // Like RotMG: the number row is the inventory, 1 to 9, 0, then - and =.
+        Keys { quick: [b'F', b'V', b'G', b'B'], pack: [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0', 0xBD, 0xBB] }
+    }
+}
+
+impl Keys {
+    /// Every binding in order: the quick slots, then the pack slots.
+    pub fn all(&self) -> impl Iterator<Item = u8> + '_ {
+        self.quick.iter().chain(&self.pack).copied()
+    }
+
+    pub fn get_mut(&mut self, i: usize) -> &mut u8 {
+        if i < self.quick.len() { &mut self.quick[i] } else { &mut self.pack[i - self.quick.len()] }
+    }
+
+    /// Bind binding `i` to `key`. A key does one thing: whatever had it before gets this
+    /// binding's old key instead.
+    pub fn bind(&mut self, i: usize, key: u8) {
+        let old = *self.get_mut(i);
+        for j in 0..self.quick.len() + self.pack.len() {
+            if j != i && *self.get_mut(j) == key {
+                *self.get_mut(j) = old;
+            }
+        }
+        *self.get_mut(i) = key;
+    }
+
+    /// Keys the game already uses for something else, which cannot be bound.
+    pub fn reserved(key: u8) -> bool {
+        matches!(key, b'W' | b'A' | b'S' | b'D' | b'Q' | b'E' | b'Z' | b'R' | b'T' | KEY_SPACE | KEY_ESC | KEY_ENTER | KEY_F3)
+    }
+}
+
+/// A key's name, for labels: its letter or digit, or a short word.
+pub fn key_name(key: u8) -> String {
+    match key {
+        0 => "-".into(),
+        b'0'..=b'9' | b'A'..=b'Z' => (key as char).to_string(),
+        0x70..=0x7B => format!("F{}", key - 0x6F),
+        0x60..=0x69 => format!("Num{}", key - 0x60),
+        KEY_TAB => "Tab".into(),
+        KEY_BACK => "Back".into(),
+        0x10 => "Shift".into(),
+        0x11 => "Ctrl".into(),
+        0x12 => "Alt".into(),
+        0x14 => "Caps".into(),
+        0xBA => ";".into(),
+        0xBB => "=".into(),
+        0xBC => ",".into(),
+        0xBD => "-".into(),
+        0xBE => ".".into(),
+        0xBF => "/".into(),
+        0xC0 => "`".into(),
+        0xDB => "[".into(),
+        0xDC => "\\".into(),
+        0xDD => "]".into(),
+        0xDE => "'".into(),
+        k => format!("#{k:02X}"),
+    }
 }
 
 /// The side panel's pages, picked with the icon buttons under the health bars.
@@ -250,8 +324,8 @@ fn held(g: &Game, at: u8) -> Gear {
         AT_PACK..AT_BAG => g.pack[(at - AT_PACK) as usize],
         AT_BAG..AT_QUICK => g.bag_here().map_or(0, |b| b.items[(at - AT_BAG) as usize]),
         _ => {
-            let k = (at - AT_QUICK) as usize & 3;
-            if g.quick[k] > 0 { item::quick_item(k) } else { 0 }
+            let (kind, n) = g.quick[(at - AT_QUICK) as usize & 3];
+            if n > 0 { item::consumable(kind) } else { 0 }
         }
     }
 }
@@ -604,16 +678,25 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
         if quick {
             let k = (at - AT_QUICK) as usize;
-            let key = ["F", "V", "G", "B"].get(k).copied().unwrap_or("");
-            c.text(small, sx + 3, sy + 1, key, MUTE);
-            let n = g.quick[k].to_string();
-            if st.drag != Some(at) {
-                if let Some(sprite) = art.icon(item::quick_item(k)) {
-                    c.blit(sprite, sx + S / 2, sy + S / 2, &Look { alpha: if g.quick[k] > 0 { 256 } else { 70 }, ..Look::PLAIN });
+            let key = st.keys.quick.get(k).map_or(String::new(), |&k| key_name(k));
+            c.text(small, sx + 3, sy + 1, &key, MUTE);
+            let (_, n) = g.quick[k];
+            if st.drag != Some(at) && n > 0 {
+                if let Some(sprite) = art.icon(id) {
+                    c.blit(sprite, sx + S / 2, sy + S / 2, &Look::PLAIN);
                 }
             }
-            c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, if g.quick[k] > 0 { FROST } else { MUTE });
+            if n > 0 {
+                let n = n.to_string();
+                c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
+            }
             continue;
+        }
+        // A pack slot shows the key that uses it.
+        if (AT_PACK..AT_BAG).contains(&at) {
+            if let Some(&k) = st.keys.pack.get((at - AT_PACK) as usize).filter(|&&k| k != 0) {
+                c.text(small, sx + 3, sy + 1, &key_name(k), 0x3A4F63);
+            }
         }
         if st.drag == Some(at) {
             continue;
@@ -647,7 +730,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
                 match (at, it) {
                     (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => acts.push(Act::Use(at - AT_PACK)),
-                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION && g.quick[it.kind as usize & 3] < item::QUICK_MAX => acts.push(Act::Move(at, AT_QUICK + (it.kind & 3))),
+                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION => {
+                        // Onto a stack of its kind with room, else an empty quick slot, else the pack.
+                        let fits = |q: &(u8, u8)| q.1 > 0 && q.0 == it.kind && (q.1 as u32) < item::QUICK_MAX;
+                        let to = g.quick.iter().position(fits).or_else(|| g.quick.iter().position(|q| q.1 == 0));
+                        acts.extend(to.map(|q| AT_QUICK + q as u8).or(free).map(|to| Act::Move(at, to)));
+                    }
                     (AT_PACK..AT_BAG, Some(it)) if it.fits(g.class, it.slot) => acts.push(Act::Move(at, it.slot)),
                     (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => acts.extend(free.map(|to| Act::Move(at, to))),
                     _ => {}
@@ -662,12 +750,14 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if released {
         if let Some(from) = st.drag.take() {
             match hover {
-                // A potion dropped on a quick slot of the wrong kind goes to the right one.
+                // A consumable dropped on a quick slot joins it (if empty or of its kind).
                 Some(to) if to >= AT_QUICK && from < AT_QUICK => {
-                    if let Some(it) = item::item(held(g, from)).filter(|i| i.slot == item::POTION) {
-                        acts.push(Act::Move(from, AT_QUICK + (it.kind & 3)));
+                    if item::item(held(g, from)).is_some_and(|i| i.slot == item::POTION) {
+                        acts.push(Act::Move(from, to));
                     }
                 }
+                // From one quick slot to another: the stack moves over, or the two swap.
+                Some(to) if from >= AT_QUICK && to >= AT_QUICK && to != from => acts.push(Act::Move(from, to)),
                 // Out of a quick slot: one potion, into an empty pack or bag slot.
                 Some(to) if from >= AT_QUICK && to < AT_QUICK => {
                     if held(g, to) == 0 && to >= AT_PACK {
@@ -845,11 +935,15 @@ pub struct Settings {
     pub chat_filter: bool,
     /// What players say shows in a bubble over their heads.
     pub chat_bubbles: bool,
+    /// The rebindable keys.
+    pub keys: Keys,
+    /// The binding waiting for a key press on the Controls page (not saved).
+    pub binding: Option<u8>,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), binding: None }
     }
 }
 
@@ -871,6 +965,13 @@ impl Settings {
                 "cursor" => s.cursor = num.unwrap_or(s.cursor).min(32),
                 "chat_filter" => s.chat_filter = v == "1" || v == "true",
                 "chat_bubbles" => s.chat_bubbles = v == "1" || v == "true",
+                "quick_keys" | "pack_keys" => {
+                    let keys: Vec<u8> = v.split(',').map(|k| k.trim().parse().unwrap_or(0)).collect();
+                    let into: &mut [u8] = if k == "quick_keys" { &mut s.keys.quick } else { &mut s.keys.pack };
+                    if keys.len() == into.len() {
+                        into.copy_from_slice(&keys);
+                    }
+                }
                 _ => {}
             }
         }
@@ -878,9 +979,10 @@ impl Settings {
     }
 
     pub fn save(&self, path: &std::path::Path) {
+        let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack)
         );
         let _ = std::fs::write(path, text);
     }
@@ -1023,10 +1125,6 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 ("T", "Auto-fire on or off"),
                 ("Space / right button", "Ability"),
                 ("Space at a portal", "Step through (or use a station)"),
-                ("F", "Drink a health potion"),
-                ("V", "Drink a mana potion"),
-                ("G", "Drink a Tincture of Fury"),
-                ("B", "Drink a Tincture of Warding"),
                 ("R", "Teleport to Safety"),
                 ("Q / E", "Turn the camera"),
                 ("Z", "Camera back to north"),
@@ -1035,17 +1133,60 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 ("F3", "Performance panel"),
                 ("Esc", "Menu"),
             ];
-            let (w, ph) = (520, 140 + keys.len() as i32 * 28);
-            let (x, y) = (cx - w / 2, (h - ph) / 2);
+            const ROW: i32 = 24;
+            let (w, ph) = (560, 330 + keys.len() as i32 * ROW);
+            let (x, y) = (cx - w / 2, ((h - ph) / 2).max(0));
             skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("CONTROLS") / 2, y + 12, "CONTROLS", ACCENT);
             for (i, (key, what)) in keys.iter().enumerate() {
-                let ry = y + 70 + i as i32 * 28;
-                c.text(body, x + 24, ry, key, RESIN);
-                c.text(body, x + 250, ry, what, FROST);
+                let ry = y + 64 + i as i32 * ROW;
+                c.text(small, x + 24, ry, key, RESIN);
+                c.text(small, x + 250, ry, what, FROST);
             }
-            if button(c, body, ev, cx - 90, y + ph - 56, 180, 40, "Back", true) {
+            // The rebindable keys: click one, then press the key it should be.
+            let mut ry = y + 72 + keys.len() as i32 * ROW;
+            let waiting = s.binding;
+            let note = if waiting.is_some() { "Press a key for it (Esc: leave it as it was)" } else { "Click a key to change it" };
+            c.text(small, x + 24, ry, "Quick slots (drink)", ACCENT);
+            c.text(small, x + w - 24 - small.width(note), ry, note, if waiting.is_some() { RESIN } else { MUTE });
+            ry += 22;
+            let mut slot_button = |c: &mut Canvas, i: usize, label: String, bx: i32, by: i32, bw: i32| {
+                let key = if waiting == Some(i as u8) { "...".to_string() } else { key_name(s.keys.all().nth(i).unwrap_or(0)) };
+                c.text(small, bx, by + 9, &label, SOFT);
+                let lw = small.width(&label) + 6;
+                if button(c, small, ev, bx + lw, by, bw - lw, 32, &key, true) {
+                    s.binding = Some(i as u8);
+                }
+            };
+            for q in 0..item::QUICK_SLOTS {
+                slot_button(c, q, format!("{}", q + 1), x + 24 + q as i32 * 128, ry, 116);
+            }
+            ry += 46;
+            c.text(small, x + 24, ry, "Inventory slots (use or equip, like RotMG)", ACCENT);
+            ry += 22;
+            for p in 0..PACK_SLOTS {
+                let (col, row) = (p as i32 % 6, p as i32 / 6);
+                slot_button(c, item::QUICK_SLOTS + p, format!("{}", p + 1), x + 24 + col * 86, ry + row * 40, 78);
+            }
+            if let Some(i) = waiting {
+                // The first key pressed takes the binding; Esc keeps the old one.
+                if let Some(&key) = ev.pressed.first() {
+                    if key != KEY_ESC && !Keys::reserved(key) {
+                        s.keys.bind(i as usize, key);
+                    }
+                    if key == KEY_ESC || !Keys::reserved(key) {
+                        s.binding = None;
+                    }
+                }
+            }
+            let by = y + ph - 52;
+            if button(c, body, ev, cx - 200, by, 180, 40, "Defaults", true) {
+                s.keys = Keys::default();
+                s.binding = None;
+            }
+            if button(c, body, ev, cx + 20, by, 180, 40, "Back", true) {
                 *page = Page::Settings;
+                s.binding = None;
             }
         }
         Page::Shop => {

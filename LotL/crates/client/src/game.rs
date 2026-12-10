@@ -39,10 +39,8 @@ pub struct Controls {
     pub reach: u8,
     pub fire: bool,
     pub ability: bool,
-    pub potion: bool,
-    pub mana: bool,
-    /// Drink a Tincture of Fury, of Warding.
-    pub tinct: [bool; 2],
+    /// Drink from each quick slot (whatever it holds).
+    pub quick: [bool; QUICK_SLOTS],
 }
 
 pub struct Ent {
@@ -244,10 +242,11 @@ pub struct Game {
     pub friends: Vec<lw_protocol::chat::Friend>,
     pub equip: [Gear; EQUIP_SLOTS],
     pub pack: [Gear; PACK_SLOTS],
-    /// Potions in the two quick slots: health, mana.
-    pub quick: [u32; QUICK_SLOTS],
+    /// The quick slots: (consumable kind, how many). Any kind can sit in any slot.
+    pub quick: [(u8, u8); QUICK_SLOTS],
 
-    /// When a potion was last drunk, in seconds, and which (0 health, 1 mana): for the glow.
+    /// When a consumable was last drunk, in seconds, and its kind (0 health, 1 mana, 2 Fury,
+    /// 3 Warding): for the glow.
     pub drank: (f64, u8),
     /// Local tick a drink was last asked for, per quick slot: a stack that shrinks soon after
     /// was drunk from (and not dragged out of).
@@ -334,7 +333,7 @@ impl Game {
             friends: Vec::new(),
             equip: [0; EQUIP_SLOTS],
             pack: [0; PACK_SLOTS],
-            quick: [0; QUICK_SLOTS],
+            quick: [(0, 0); QUICK_SLOTS],
             drank: (-1000.0, 0),
             asked_drink: [0; QUICK_SLOTS],
 
@@ -492,12 +491,13 @@ impl Game {
                 self.equip = std::array::from_fn(|i| gear(1 + 8 * i));
                 self.pack = std::array::from_fn(|i| gear(1 + 8 * (EQUIP_SLOTS + i)));
                 let q = 1 + 8 * (EQUIP_SLOTS + PACK_SLOTS);
-                let quick: [u32; QUICK_SLOTS] = std::array::from_fn(|k| u16::from_le_bytes([b[q + 2 * k], b[q + 2 * k + 1]]) as u32);
-                // One fewer in a stack soon after asking to drink: a potion was drunk.
+                let quick: [(u8, u8); QUICK_SLOTS] = std::array::from_fn(|k| (b[q + 2 * k] & 3, b[q + 2 * k + 1]));
+                // One fewer in a stack soon after asking to drink: it was drunk.
                 for k in 0..QUICK_SLOTS {
-                    if quick[k] + 1 == self.quick[k] && self.ticks.saturating_sub(self.asked_drink[k]) < 45 {
-                        self.drank = (arrival, k as u8);
-                        let color = crate::vfx::DRINK_COLORS[k];
+                    if quick[k].1 + 1 == self.quick[k].1 && self.ticks.saturating_sub(self.asked_drink[k]) < 45 {
+                        let kind = self.quick[k].0 as usize & 3;
+                        self.drank = (arrival, kind as u8);
+                        let color = crate::vfx::DRINK_COLORS[kind];
                         self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Sparkle(color), arrival));
                     }
                 }
@@ -810,6 +810,11 @@ impl Game {
         }
     }
 
+    /// The first quick slot holding this consumable kind.
+    pub fn quick_slot_of(&self, kind: u8) -> Option<usize> {
+        self.quick.iter().position(|q| q.1 > 0 && q.0 == kind)
+    }
+
     // ---- The local tick ---------------------------------------------------------------------
 
     /// One simulation tick: send one input, and predict what the server will do with it.
@@ -823,8 +828,11 @@ impl Game {
                 msg.flags |= IN_MOVE;
                 msg.mv = mv;
             }
-            msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY | c.potion as u8 * IN_POTION | c.mana as u8 * IN_MANA | c.tinct[0] as u8 * IN_FURY | c.tinct[1] as u8 * IN_WARD;
-            for (k, asked) in [c.potion, c.mana, c.tinct[0], c.tinct[1]].into_iter().enumerate() {
+            msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY;
+            for (k, bit) in [IN_POTION, IN_MANA, IN_FURY, IN_WARD].into_iter().enumerate() {
+                msg.flags |= c.quick[k] as u8 * bit;
+            }
+            for (k, asked) in c.quick.into_iter().enumerate() {
                 if asked {
                     self.asked_drink[k] = self.ticks;
                 }

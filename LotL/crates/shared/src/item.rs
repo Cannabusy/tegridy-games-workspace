@@ -100,9 +100,14 @@ impl Item {
     }
 }
 
-/// The item id of quick slot `q`'s consumable.
+/// The item id of a consumable kind (`POTION_NAMES`): 0 health, 1 mana, 2 Fury, 3 Warding.
+pub const fn consumable(kind: u8) -> Gear {
+    (if kind < 2 { HEALTH_POTION + kind } else { FURY_TINCTURE + ((kind - 2) & 1) }) as Gear
+}
+
+/// The item id of quick slot `q`'s default consumable.
 pub const fn quick_item(q: usize) -> Gear {
-    (if q < 2 { HEALTH_POTION + q as u8 } else { FURY_TINCTURE + ((q as u8 - 2) & 1) }) as Gear
+    consumable(q as u8)
 }
 
 /// The key to a dungeon.

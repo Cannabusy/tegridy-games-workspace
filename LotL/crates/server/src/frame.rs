@@ -267,10 +267,9 @@ impl Tracker {
             for g in c.equip.iter().chain(&c.pack) {
                 inv_bytes.extend_from_slice(&g.to_le_bytes());
             }
-            inv_bytes.extend_from_slice(&(c.inv[POTION].min(u16::MAX as u32) as u16).to_le_bytes());
-            inv_bytes.extend_from_slice(&(c.mana_pots.min(u16::MAX as u32) as u16).to_le_bytes());
-            for n in c.tinctures {
-                inv_bytes.extend_from_slice(&(n.min(u16::MAX as u32) as u16).to_le_bytes());
+            // The quick slots: consumable kind, then count.
+            for q in c.quick {
+                inv_bytes.extend_from_slice(&[q.0, q.1]);
             }
             let first = by_owner.partition_point(|&i| world.bags[i].owner < c.id);
             let mine = by_owner[first..].iter().take_while(|&&i| world.bags[i].owner == c.id);

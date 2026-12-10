@@ -10,7 +10,7 @@ use crate::dungeon;
 use crate::fx::*;
 use crate::grid::Grid;
 use crate::status;
-use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX};
+use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX, QUICK_SLOTS};
 use crate::exchange::Exchange;
 use crate::market::{Market, Refund, Side};
 use crate::town::{self, Goods, Station, OFFER_SLOTS, VAULT_MAX, VAULT_START, VAULT_STEP};
@@ -48,14 +48,20 @@ pub struct Input {
     pub reach: u8,
 }
 
+/// One quick slot: the consumable kind in it (`item::POTION_NAMES`) and how many.
+pub type Quick = (u8, u8);
+
 /// The reliable request stream, applied in submission order at the start of the next tick.
 #[derive(Clone, Copy, Debug)]
 pub enum Command {
+    /// Drink a health potion (a player's from whichever quick slot holds one).
     UsePotion,
-    /// Drink a mana potion from its quick slot.
+    /// Drink a mana potion.
     UseMana,
-    /// Drink a tincture from its quick slot: 0 Fury, 1 Warding.
+    /// Drink a tincture: 0 Fury, 1 Warding.
     UseTincture(u8),
+    /// Drink whatever is in this quick slot.
+    UseQuick(u8),
     /// The Smith, in town: upgrade the worn weapon a tier (keeping and growing its
     /// enchantments), or reroll its enchantments. Paid in gold.
     Forge { reroll: bool },
@@ -120,12 +126,13 @@ pub struct Character {
     /// Worn: weapon, ability, armour, ring. 0 is an empty slot.
     pub equip: [Gear; EQUIP_SLOTS],
     pub pack: [Gear; PACK_SLOTS],
-    /// Mana potions in the second quick slot. (Health potions are `inv[POTION]`, which the
-    /// market and the brewers trade.)
+    /// A resident's mana potions. (A player's are in its quick slots.)
     pub mana_pots: u32,
     pub mana_cd: u16,
-    /// Tinctures of Fury and of Warding in the third and fourth quick slots.
-    pub tinctures: [u32; 2],
+    /// A player's quick slots: (consumable kind, how many), each stack up to `QUICK_MAX`, any
+    /// kind in any slot. Health potions are a ledgered good, so a player's `inv[POTION]` is
+    /// always the health potions across these slots (residents drink from `inv[POTION]`).
+    pub quick: [Quick; QUICK_SLOTS],
     /// Status effects, ticks left of each (`status::*`).
     pub status: status::Statuses,
     /// Where it stood at the end of its last step: a jump from there is a teleport, after
@@ -162,6 +169,85 @@ pub struct Character {
 }
 
 impl Character {
+    /// How many of this consumable kind the quick slots could still take.
+    pub fn quick_room(&self, kind: u8) -> u32 {
+        self.quick.iter().filter(|q| q.1 == 0 || q.0 == kind).map(|q| QUICK_MAX - q.1 as u32).sum()
+    }
+
+    /// How many of this consumable kind are in the quick slots.
+    pub fn quick_count(&self, kind: u8) -> u32 {
+        self.quick.iter().filter(|q| q.1 > 0 && q.0 == kind).map(|q| q.1 as u32).sum()
+    }
+
+    /// Put up to `n` of a consumable into the quick slots: onto stacks of its kind first, then
+    /// empty slots. Returns how many went in. Keeps `inv[POTION]` in step (not the ledger).
+    pub fn quick_give(&mut self, kind: u8, n: u32) -> u32 {
+        let mut left = n;
+        for pass in 0..2 {
+            for q in self.quick.iter_mut() {
+                if left > 0 && (pass == 0 && q.1 > 0 && q.0 == kind || pass == 1 && q.1 == 0) {
+                    let k = left.min(QUICK_MAX - q.1 as u32);
+                    *q = (kind, q.1 + k as u8);
+                    left -= k;
+                }
+            }
+        }
+        let placed = n - left;
+        if kind == 0 {
+            self.inv[POTION] += placed;
+        }
+        self.inv_rev += (placed > 0) as u32;
+        placed
+    }
+
+    /// Take up to `n` of a consumable out of the quick slots, last slot first. Returns how many.
+    pub fn quick_take(&mut self, kind: u8, n: u32) -> u32 {
+        let mut left = n;
+        for q in self.quick.iter_mut().rev() {
+            if left > 0 && q.1 > 0 && q.0 == kind {
+                let k = left.min(q.1 as u32);
+                q.1 -= k as u8;
+                left -= k;
+            }
+        }
+        let taken = n - left;
+        if kind == 0 {
+            self.inv[POTION] -= taken;
+        }
+        self.inv_rev += (taken > 0) as u32;
+        taken
+    }
+
+    /// Whether drinking this consumable kind now would do anything.
+    pub fn can_drink(&self, kind: u8) -> bool {
+        match kind {
+            0 => self.potion_cd == 0 && self.hp < self.max_hp() && !status::has(self.smask(), status::SICK),
+            1 => self.mana_cd == 0 && self.mp < self.max_mp(),
+            2 => self.status[status::DAMAGING as usize] == 0,
+            3 => self.status[status::ARMORED as usize] == 0,
+            _ => false,
+        }
+    }
+
+    /// The consumable's effect (the caller has taken it from wherever it was).
+    fn drink(&mut self, kind: u8) {
+        match kind {
+            0 => {
+                let max = self.max_hp();
+                self.hp = (self.hp + max * POTION_HEAL_PCT / 100).min(max);
+                self.potion_cd = POTION_CD;
+            }
+            1 => {
+                let max = self.max_mp();
+                self.mp = (self.mp + max * POTION_MANA_PCT / 100).min(max);
+                self.mana_cd = POTION_CD;
+            }
+            // A tincture: one at a time of each kind.
+            _ => status::give(&mut self.status, [status::DAMAGING, status::ARMORED][kind as usize & 1], secs(TINCTURE_SECS) as u16),
+        }
+        self.inv_rev += 1;
+    }
+
     pub fn max_hp(&self) -> i32 {
         self.stats[HP] as i32
     }
@@ -793,9 +879,9 @@ impl World {
             equip: item::starter(class_id),
             // One key to start with, to the dungeon no monster or site leads to.
             pack: std::array::from_fn(|i| if i == 0 && kind == Kind::Visitor { item::key(3) } else { 0 }),
-            mana_pots: if kind == Kind::Visitor { START_POTIONS } else { 0 },
+            mana_pots: 0,
             mana_cd: 0,
-            tinctures: [0; 2],
+            quick: [(0, 0); QUICK_SLOTS],
             status: [0; status::COUNT],
             last_pos: V2::new(0, 0),
             wind_cd: 0,
@@ -822,6 +908,13 @@ impl World {
         self.exchange.add_trader();
         self.vaults.push(vec![0; VAULT_START]);
         self.watching.push(0);
+        if kind == Kind::Visitor {
+            // A player starts with health and mana potions in the first two quick slots.
+            let c = &mut self.chars[id as usize];
+            c.inv[POTION] = 0;
+            self.ledger.burned[POTION] += START_POTIONS as u64 - c.quick_give(0, START_POTIONS) as u64;
+            c.quick_give(1, START_POTIONS);
+        }
         self.chars[id as usize].refresh();
         id
     }
@@ -834,16 +927,21 @@ impl World {
         c.equip = [item::weapon(c.class, tier), item::ability(c.class, (tier / 2).min(5)), item::armor(c.class, tier), 0];
         c.refresh();
         c.bank += 300;
-        c.inv[POTION] += 5;
+        let n = if c.kind == Kind::Visitor { c.quick_give(0, 5) } else { c.inv[POTION] += 5; 5 };
         self.ledger.gold_minted += 300;
-        self.ledger.minted[POTION] += 5;
+        self.ledger.minted[POTION] += n as u64;
     }
 
     /// Put a saved character back as it was. The ledger is adjusted by the difference from
     /// what the character holds now, so the conservation audit still balances.
     #[allow(clippy::too_many_arguments)]
-    pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [Gear; EQUIP_SLOTS], pack: [Gear; PACK_SLOTS], mana_pots: u32, tinctures: [u32; 2]) {
+    pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [Gear; EQUIP_SLOTS], pack: [Gear; PACK_SLOTS], quick: [Quick; QUICK_SLOTS]) {
+        let mut inv = inv;
         let c = &mut self.chars[id as usize];
+        let quick = quick.map(|(k, n)| if (k as usize) < item::POTION_NAMES.len() { (k, n.min(QUICK_MAX as u8)) } else { (0, 0) });
+        if c.kind == Kind::Visitor {
+            inv[POTION] = quick.iter().filter(|q| q.0 == 0).map(|q| q.1 as u32).sum();
+        }
         let delta = (gold + bank) - (c.gold + c.bank);
         if delta >= 0 {
             self.ledger.gold_minted += delta;
@@ -865,8 +963,11 @@ impl World {
             c.equip[slot] = if item::item(id).is_some_and(|i| i.fits(c.class, slot as u8)) { id } else { 0 };
         }
         c.pack = pack.map(|id| if item::item(id).is_some() { id } else { 0 });
-        c.mana_pots = mana_pots;
-        c.tinctures = tinctures;
+        if c.kind == Kind::Visitor {
+            c.quick = quick;
+        } else {
+            c.mana_pots = quick.iter().filter(|q| q.0 == 1).map(|q| q.1 as u32).sum();
+        }
         c.inv_rev += 1;
         c.refresh();
     }
@@ -2297,18 +2398,16 @@ impl World {
         c.recompute();
     }
 
-    /// Potions to and from the quick slots. Onto one: a potion of its kind joins the stack
-    /// (up to `QUICK_MAX`) and leaves the slot it came from. Off one: a single potion comes out
-    /// as an item, into the pack or the bag.
+    /// Consumables to, from and between the quick slots. Onto one: a consumable joins the stack
+    /// if the slot is empty or holds its kind (up to `QUICK_MAX`). Off one: a single one comes
+    /// out as an item, into an empty pack or bag slot. Between two: the stack moves onto the
+    /// other (as much as fits) or, if the kinds differ, the two swap.
     fn move_quick(&mut self, id: u32, from: u8, to: u8) {
         let bag = self.bag_under(id);
-        let quick = |at: u8| (AT_QUICK..AT_QUICK + item::QUICK_SLOTS as u8).contains(&at).then(|| (at - AT_QUICK) as usize);
-        let c = &self.chars[id as usize];
-        let count = |c: &Character, q: usize| match q {
-            0 => c.inv[POTION],
-            1 => c.mana_pots,
-            _ => c.tinctures[q & 1],
-        };
+        let quick = |at: u8| (AT_QUICK..AT_QUICK + QUICK_SLOTS as u8).contains(&at).then(|| (at - AT_QUICK) as usize);
+        if self.chars[id as usize].kind != Kind::Visitor {
+            return;
+        }
         let item_at = |w: &World, at: u8| -> Option<Gear> {
             let c = &w.chars[id as usize];
             match at {
@@ -2317,18 +2416,25 @@ impl World {
                 _ => None,
             }
         };
-        let potion = item::quick_item;
         match (quick(from), quick(to)) {
             (None, Some(q)) => {
                 let Some(what) = item_at(self, from) else { return };
-                if item::base(what) as Gear != potion(q) || count(c, q) >= QUICK_MAX {
+                let Some(item::Item { slot: item::POTION, kind, .. }) = item::item(what) else { return };
+                let c = &mut self.chars[id as usize];
+                let (k, n) = c.quick[q];
+                if n > 0 && k != kind || n as u32 >= QUICK_MAX {
                     return;
                 }
+                c.quick[q] = (kind, n + 1);
+                if kind == 0 {
+                    c.inv[POTION] += 1;
+                    self.ledger.minted[POTION] += 1;
+                }
                 self.put(id, bag, from, 0);
-                self.add_potion(id, q, 1);
             }
             (Some(q), None) => {
-                if count(c, q) == 0 || item_at(self, to) != Some(0) {
+                let (kind, n) = self.chars[id as usize].quick[q];
+                if n == 0 || item_at(self, to) != Some(0) {
                     return;
                 }
                 let bag = if bag.is_none() && to >= AT_BAG {
@@ -2338,8 +2444,24 @@ impl World {
                 } else {
                     bag
                 };
-                self.add_potion(id, q, -1);
-                self.put(id, bag, to, potion(q));
+                let c = &mut self.chars[id as usize];
+                c.quick[q].1 -= 1;
+                if kind == 0 {
+                    c.inv[POTION] -= 1;
+                    self.ledger.burned[POTION] += 1;
+                }
+                self.put(id, bag, to, item::consumable(kind));
+            }
+            (Some(a), Some(b)) => {
+                let c = &mut self.chars[id as usize];
+                let (x, y) = (c.quick[a], c.quick[b]);
+                if y.1 == 0 || x.0 == y.0 {
+                    let k = (x.1 as u32).min(QUICK_MAX - y.1 as u32) as u8;
+                    c.quick[b] = (x.0, y.1 + k);
+                    c.quick[a].1 -= k;
+                } else {
+                    c.quick.swap(a, b);
+                }
             }
             _ => {}
         }
@@ -2361,26 +2483,6 @@ impl World {
             }
             _ => {}
         }
-    }
-
-    /// Change a quick slot's stack. Health potions are a ledgered good: a potion item becoming
-    /// one is minted, and one leaving the stack as an item is burned.
-    fn add_potion(&mut self, id: u32, q: usize, n: i32) {
-        let c = &mut self.chars[id as usize];
-        if q == 0 {
-            if n > 0 {
-                c.inv[POTION] += n as u32;
-                self.ledger.minted[POTION] += n as u64;
-            } else {
-                c.inv[POTION] -= (-n) as u32;
-                self.ledger.burned[POTION] += (-n) as u64;
-            }
-        } else if q == 1 {
-            c.mana_pots = (c.mana_pots as i64 + n as i64).max(0) as u32;
-        } else {
-            c.tinctures[q & 1] = (c.tinctures[q & 1] as i64 + n as i64).max(0) as u32;
-        }
-        c.inv_rev += 1;
     }
 
     fn apply(&mut self, id: u32, cmd: Command) {
@@ -2450,9 +2552,18 @@ impl World {
             Command::UseItem { slot } => {
                 let c = self.chars[id as usize];
                 let held = c.pack.get(slot as usize).and_then(|&i| item::item(i));
-                // A potion goes onto its quick slot's stack.
+                // A consumable is drunk on the spot (pack items are not ledgered goods).
                 if let Some(item::Item { slot: item::POTION, kind, .. }) = held {
-                    return self.move_quick(id, AT_PACK + slot, AT_QUICK + kind);
+                    let c = &mut self.chars[id as usize];
+                    if c.can_drink(kind) {
+                        c.pack[slot as usize] = 0;
+                        c.drink(kind);
+                    }
+                    return;
+                }
+                // Gear that fits goes on, and what was worn there takes its place in the pack.
+                if let Some(it) = held.filter(|it| (it.slot as usize) < EQUIP_SLOTS && it.fits(c.class, it.slot)) {
+                    return self.move_item(id, AT_PACK + slot, it.slot);
                 }
                 // A gold pouch: 1 to 100 gold, wherever you are.
                 if let Some(item::Item { slot: item::TOKEN, kind: 1, .. }) = held {
@@ -2533,33 +2644,41 @@ impl World {
         }
         let c = &mut self.chars[id as usize];
         match cmd {
-            Command::UsePotion => {
-                let max = c.max_hp();
-                if c.inv[POTION] > 0 && c.potion_cd == 0 && c.hp < max && !status::has(c.smask(), status::SICK) {
-                    c.inv[POTION] -= 1;
-                    self.ledger.burned[POTION] += 1;
-                    c.hp = (c.hp + max * POTION_HEAL_PCT / 100).min(max);
-                    c.potion_cd = POTION_CD;
-                    c.inv_rev += 1;
+            Command::UsePotion | Command::UseMana | Command::UseTincture(_) | Command::UseQuick(_) => {
+                let (slot, kind) = match cmd {
+                    Command::UseQuick(q) => match c.quick.get(q as usize) {
+                        Some(&(kind, n)) if n > 0 => (Some(q as usize), kind),
+                        _ => return,
+                    },
+                    Command::UsePotion => (None, 0),
+                    Command::UseMana => (None, 1),
+                    Command::UseTincture(k) => (None, 2 + (k & 1)),
+                    _ => return,
+                };
+                if !c.can_drink(kind) {
+                    return;
                 }
-            }
-            // A tincture: one at a time of each kind.
-            Command::UseTincture(k) => {
-                let k = k as usize & 1;
-                let which = [status::DAMAGING, status::ARMORED][k];
-                if c.tinctures[k] > 0 && c.status[which as usize] == 0 {
-                    c.tinctures[k] -= 1;
-                    status::give(&mut c.status, which, secs(TINCTURE_SECS) as u16);
-                    c.inv_rev += 1;
-                }
-            }
-            Command::UseMana => {
-                let max = c.max_mp();
-                if c.mana_pots > 0 && c.mana_cd == 0 && c.mp < max {
-                    c.mana_pots -= 1;
-                    c.mp = (c.mp + max * POTION_MANA_PCT / 100).min(max);
-                    c.mana_cd = POTION_CD;
-                    c.inv_rev += 1;
+                let had = if c.kind != Kind::Visitor {
+                    match kind {
+                        0 if c.inv[POTION] > 0 => c.inv[POTION] -= 1,
+                        1 if c.mana_pots > 0 => c.mana_pots -= 1,
+                        _ => return,
+                    }
+                    true
+                } else if let Some(q) = slot {
+                    c.quick[q].1 -= 1;
+                    if kind == 0 {
+                        c.inv[POTION] -= 1;
+                    }
+                    true
+                } else {
+                    c.quick_take(kind, 1) == 1
+                };
+                if had {
+                    c.drink(kind);
+                    if kind == 0 {
+                        self.ledger.burned[POTION] += 1;
+                    }
                 }
             }
             // Only at the anvil.
@@ -2588,10 +2707,11 @@ impl World {
             }
             Command::Craft { potions } if in_town => {
                 let n = potions.min(c.inv[HERB] / HERBS_PER_POTION);
+                let n = n.min(potion_room(c));
                 c.inv[HERB] -= HERBS_PER_POTION * n;
-                c.inv[POTION] += n;
+                let minted = give_potions(c, n);
                 self.ledger.burned[HERB] += (HERBS_PER_POTION * n) as u64;
-                self.ledger.minted[POTION] += n as u64;
+                self.ledger.minted[POTION] += minted as u64;
             }
             Command::Upgrade if in_town && c.weapon < MAX_WEAPON => {
                 let (ore, essence, fee) = upgrade_cost(c.weapon);
@@ -2710,16 +2830,16 @@ impl World {
             }
             Command::ShopBuy { line, qty } => {
                 let Some(l) = town::SHOP_LINES.get(line as usize) else { return };
-                let qty = if l.goods == Goods::Potion { qty.clamp(1, 100) } else { 1 };
+                let qty = if l.goods == Goods::Potion { qty.clamp(1, 100).min(potion_room(&self.chars[i])) } else { 1 };
                 let cost = town::shop_price(l, &self.content.dungeons) * qty as i64;
                 let c = &mut self.chars[i];
-                if c.bank < cost {
+                if c.bank < cost || qty == 0 {
                     return;
                 }
                 match l.goods {
                     Goods::Potion => {
-                        c.inv[POTION] += qty;
-                        self.ledger.minted[POTION] += qty as u64;
+                        let minted = give_potions(c, qty);
+                        self.ledger.minted[POTION] += minted as u64;
                     }
                     goods => {
                         let id = town::shop_item(goods, c.class);
@@ -2773,7 +2893,11 @@ impl World {
                     if c.inv[k] < qty {
                         return;
                     }
-                    c.inv[k] -= qty;
+                    if k == POTION && c.kind == Kind::Visitor {
+                        c.quick_take(0, qty);
+                    } else {
+                        c.inv[k] -= qty;
+                    }
                 } else {
                     if (c.pack.iter().filter(|&&x| x == code).count() as u32) < qty {
                         return;
@@ -2809,11 +2933,17 @@ impl World {
                     return;
                 }
                 let stack = (o.code & town::STACKABLE != 0).then(|| (o.code & !town::STACKABLE) as usize);
-                let room = if stack.is_some() { u32::MAX } else { self.chars[i].pack.iter().filter(|&&x| x == 0).count() as u32 };
+                let room = match stack {
+                    Some(POTION) => potion_room(&self.chars[i]),
+                    Some(_) => u32::MAX,
+                    None => self.chars[i].pack.iter().filter(|&&x| x == 0).count() as u32,
+                };
                 let (code, gold, items) = self.exchange.collect(id, slot as usize, room);
                 let c = &mut self.chars[i];
                 c.bank += gold;
                 match stack {
+                    // Bought potions leave the ledger's count as far as they become pack items.
+                    Some(POTION) => self.ledger.burned[POTION] += (items - give_potions(c, items)) as u64,
                     Some(k) => c.inv[k] += items,
                     None => {
                         for _ in 0..items {
@@ -2837,6 +2967,7 @@ impl World {
         let c = &mut self.chars[r.who as usize];
         match r.side {
             Side::Buy => c.bank += r.price * r.qty as i64,
+            Side::Sell if r.item == POTION => self.ledger.burned[POTION] += (r.qty - give_potions(c, r.qty)) as u64,
             Side::Sell => c.inv[r.item] += r.qty,
         }
     }
@@ -2882,8 +3013,8 @@ impl World {
             for &g in c.equip.iter().chain(&c.pack) {
                 h.put(g as u64);
             }
-            h.put(c.mana_pots as u64 | (c.tinctures[0] as u64) << 32);
-            h.put(c.tinctures[1] as u64 | (c.smask() as u64) << 32);
+            h.put(c.mana_pots as u64 | (c.smask() as u64) << 32);
+            h.put(c.quick.iter().fold(0u64, |a, q| a << 16 | (q.0 as u64) << 8 | q.1 as u64));
         }
         for m in &self.monsters {
             h.put(m.pos.x as u32 as u64 | (m.pos.y as u32 as u64) << 32);
@@ -3056,4 +3187,31 @@ impl Senses<'_> {
     pub fn fills(&self, who: u32) -> [u32; ITEM_COUNT * 2] {
         self.0.market.fills[who as usize]
     }
+}
+
+/// How many health potions a character has room for: a resident without limit, a player in
+/// its quick slots and then its empty pack slots.
+fn potion_room(c: &Character) -> u32 {
+    if c.kind != Kind::Visitor {
+        return u32::MAX;
+    }
+    c.quick_room(0) + c.pack.iter().filter(|&&x| x == 0).count() as u32
+}
+
+/// Give a character `n` health potions (as many as `potion_room` allows): a resident's stack,
+/// or a player's quick slots and then pack items. Returns how many joined `inv[POTION]`, the
+/// ledgered count (potion items in the pack are not counted).
+fn give_potions(c: &mut Character, n: u32) -> u32 {
+    if c.kind != Kind::Visitor {
+        c.inv[POTION] += n;
+        return n;
+    }
+    let placed = c.quick_give(0, n);
+    for _ in placed..n {
+        if let Some(free) = c.pack.iter().position(|&x| x == 0) {
+            c.pack[free] = item::HEALTH_POTION as Gear;
+        }
+    }
+    c.inv_rev += 1;
+    placed
 }

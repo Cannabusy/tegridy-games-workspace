@@ -36,9 +36,12 @@ pub struct Saved {
     /// hold plain base ids, which read as Common items.
     pub equip: [u64; 4],
     pub pack: [u64; lw_kernel::item::PACK_SLOTS],
-    /// Mana potions in the quick slot (health potions are `inv[3]`).
+    /// The quick slots, (consumable kind, count) each: `quick=kind:count,...`. Empty in a
+    /// save from before them, which held `mana=` and `tinct=` counts instead (see `quick_slots`).
+    pub quick: Vec<(u8, u8)>,
+    /// Old saves: mana potions in the quick slot (health potions were `inv[3]`).
     pub mana: u32,
-    /// Tinctures of Fury and of Warding in the third and fourth quick slots.
+    /// Old saves: tinctures of Fury and of Warding.
     pub tinct: [u32; 2],
     /// The bank chests, slot by slot (empty when there is nothing banked).
     pub vault: Vec<u64>,
@@ -46,6 +49,32 @@ pub struct Saved {
     pub offers: Vec<(usize, lw_kernel::exchange::Offer)>,
     /// Fields this version does not know, exactly as read: `\tkey=value` repeated.
     pub extra: String,
+}
+
+impl Saved {
+    /// The quick slots to restore. A save from before free quick slots had one stack per
+    /// kind (health in `inv[3]`): those fill the slots in kind order, up to the stack limit.
+    pub fn quick_slots(&self) -> [(u8, u8); 4] {
+        let mut out = [(0u8, 0u8); 4];
+        if !self.quick.is_empty() {
+            for (slot, &q) in out.iter_mut().zip(&self.quick) {
+                *slot = q;
+            }
+            return out;
+        }
+        let max = lw_kernel::item::QUICK_MAX;
+        let mut at = 0;
+        for (kind, n) in [self.inv[3], self.mana, self.tinct[0], self.tinct[1]].into_iter().enumerate() {
+            let mut left = n;
+            while left > 0 && at < out.len() {
+                let k = left.min(max);
+                out[at] = (kind as u8, k as u8);
+                left -= k;
+                at += 1;
+            }
+        }
+        out
+    }
 }
 
 fn list<T: ToString>(v: &[T]) -> String {
@@ -62,8 +91,11 @@ fn parse_list<T: std::str::FromStr + Default + Copy, const N: usize>(v: &str) ->
 
 pub fn line(s: &Saved) -> String {
     let mut trade = String::new();
-    if s.tinct != [0; 2] {
+    if s.quick.is_empty() && s.tinct != [0; 2] {
         trade += &format!("\ttinct={}", list(&s.tinct));
+    }
+    if !s.quick.is_empty() {
+        trade += &format!("\tquick={}", s.quick.iter().map(|(k, n)| format!("{k}:{n}")).collect::<Vec<_>>().join(","));
     }
     if s.vault.iter().any(|&v| v != 0) || s.vault.len() > lw_kernel::town::VAULT_START {
         trade += &format!("\tvault={}", list(&s.vault));
@@ -135,6 +167,7 @@ fn parse(l: &str) -> Option<Saved> {
                 "pack" => s.pack = parse_list(value),
                 "mana" => s.mana = value.parse().unwrap_or(0),
                 "tinct" => s.tinct = parse_list(value),
+                "quick" => s.quick = value.split(',').filter_map(|q| q.split_once(':')).map(|(k, n)| (k.parse().unwrap_or(0), n.parse().unwrap_or(0))).take(4).collect(),
                 "vault" => s.vault = value.split(',').map(|v| v.parse().unwrap_or(0)).take(lw_kernel::town::VAULT_MAX).collect(),
                 "offers" => {
                     s.offers = value
@@ -164,6 +197,7 @@ fn parse(l: &str) -> Option<Saved> {
             inv: std::array::from_fn(|i| n(6 + i).unwrap_or(0) as u32),
             equip: std::array::from_fn(|i| n(10 + i).unwrap_or(0) as u64),
             pack: std::array::from_fn(|i| if i < 8 { n(14 + i).unwrap_or(0) as u64 } else { 0 }),
+            quick: Vec::new(),
             mana: 0,
             ..Saved::default()
         }),
@@ -182,6 +216,7 @@ fn parse(l: &str) -> Option<Saved> {
                 inv: std::array::from_fn(|i| n(7 + i).unwrap_or(0) as u32),
                 equip: [lw_kernel::item::weapon(class, tier), lw_kernel::item::ability(class, (tier / 2).min(5)), lw_kernel::item::armor(class, tier), 0],
                 pack: [0; lw_kernel::item::PACK_SLOTS],
+                quick: Vec::new(),
                 mana: 0,
                 ..Saved::default()
             })
@@ -245,8 +280,12 @@ mod tests {
         let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0], mana: 0, ..Saved::default() };
         assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
         // Enchanted gear, a full pack and mana potions round-trip.
-        let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; 12], mana: 4, tinct: [2, 5], ..s.clone() };
-        assert_eq!(parse(line(&rich).trim_end_matches('\n')), Some(rich));
+        let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; 12], quick: vec![(1, 6), (0, 2), (3, 1), (0, 0)], ..s.clone() };
+        assert_eq!(parse(line(&rich).trim_end_matches('\n')), Some(rich.clone()));
+        assert_eq!(rich.quick_slots(), [(1, 6), (0, 2), (3, 1), (0, 0)]);
+        // A save from before free quick slots: one stack per kind, in kind order.
+        let old = parse("name=Austin\tclass=2\tmats=0,0,0,8\tmana=3\ttinct=0,2").unwrap();
+        assert_eq!(old.quick_slots(), [(0, 6), (0, 2), (1, 3), (3, 2)]);
         // A field from a newer version is kept and written back; a missing one is defaulted.
         let newer = parse("name=Austin\tclass=2\tlevel=7\tfame=900\tpets=3,4").unwrap();
         assert_eq!((newer.level, newer.pack, newer.extra.as_str()), (7, [0; 12], "\tfame=900\tpets=3,4"));

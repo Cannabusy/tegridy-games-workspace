@@ -43,7 +43,7 @@ use game::{Controls, Game, TICK_SECS};
 use lw_protocol::*;
 use lw_shared::class::{class, CLASS_COUNT};
 use lw_shared::fx::ONE;
-use lw_shared::item;
+use lw_shared::item::{self, QUICK_SLOTS};
 use lw_draw::platform::*;
 use lw_draw::{gfx, png};
 use lw_shared::content::Content;
@@ -183,8 +183,12 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
         }
     }
     c.aim = if c.fire || c.ability { c.aim } else { c.mv.unwrap_or(0) };
-    c.potion = (g.me.hp as u32) * 100 < g.me.max_hp as u32 * 35 && g.me.potions > 0;
-    c.mana = (g.me.mp as u32) * 100 < g.me.max_mp as u32 * 20 && g.quick[1] > 0;
+    if let Some(q) = g.quick_slot_of(0).filter(|_| (g.me.hp as u32) * 100 < g.me.max_hp as u32 * 35) {
+        c.quick[q] = true;
+    }
+    if let Some(q) = g.quick_slot_of(1).filter(|_| (g.me.mp as u32) * 100 < g.me.max_mp as u32 * 20) {
+        c.quick[q] = true;
+    }
     (c, None)
 }
 
@@ -192,7 +196,7 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
 /// so they are turned by the camera's angle to get world directions.
 #[allow(clippy::too_many_arguments)]
 /// `rmb_ok`: the right button is the ability (not when it is over the side panel).
-fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool, potion: bool, mana: bool, at_portal: bool, rmb_ok: bool) -> Controls {
+fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool, quick: [bool; QUICK_SLOTS], at_portal: bool, rmb_ok: bool) -> Controls {
     let dx = ev.down(b'D') as i32 - ev.down(b'A') as i32;
     let dy = ev.down(b'S') as i32 - ev.down(b'W') as i32;
     let (ax, ay) = (ev.mouse.0 as f32 - centre.0, ev.mouse.1 as f32 - centre.1);
@@ -203,9 +207,7 @@ fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool,
         fire,
         // Space steps through a portal when standing at one; anywhere else it is the ability.
         ability: (ev.down(KEY_SPACE) && !at_portal) || (ev.rmb && rmb_ok),
-        potion,
-        mana,
-        tinct: [false; 2],
+        quick,
     }
 }
 
@@ -269,8 +271,9 @@ fn main() {
     let start = Instant::now();
     let mut session: Option<(Game, net::Link)> = None;
     let (mut acc, mut last) = (0.0f64, 0.0f64);
-    let (mut autofire, mut potion, mut mana) = (false, false, false);
-    let mut tinct = [false; 2];
+    let mut autofire = false;
+    // Drinks asked for since the last tick, per quick slot.
+    let mut drink = [false; QUICK_SLOTS];
     let mut hud = ui::Hud::default();
     let mut stations = trade::Trade::default();
     let mut anvil = anvil::Anvil::default();
@@ -387,14 +390,25 @@ fn main() {
             let pets_esc = page == ui::Page::Closed && g.pets.open && ev.hit(KEY_ESC);
             if pets_esc {
                 g.pets.open = false;
+            } else if settings.binding.is_some() {
+                // Esc while choosing a key on the Controls page only cancels that.
             } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (stations.esc() || anvil.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
-            potion |= ev.hit(b'F') && !menu_open;
-            mana |= ev.hit(b'V') && !menu_open;
-            tinct[0] |= ev.hit(b'G') && !menu_open;
-            tinct[1] |= ev.hit(b'B') && !menu_open;
+            let typing = talk.typing;
+            if !menu_open && !typing {
+                for (q, &key) in settings.keys.quick.iter().enumerate() {
+                    drink[q] |= key != 0 && ev.hit(key);
+                }
+                // The inventory keys, RotMG-style: use what is in that pack slot (equip gear
+                // that fits, drink a consumable, open a key's dungeon).
+                for (p, &key) in settings.keys.pack.iter().enumerate() {
+                    if key != 0 && ev.hit(key) && g.pack[p] != 0 {
+                        g.action(link, ACT_USE, p as u8, 0);
+                    }
+                }
+            }
             if ev.hit(b'R') && !g.in_lobby() && !menu_open {
                 // In the Wilderness the server refuses until the combat timer runs out; say so.
                 if g.teleport_wait() > 0 {
@@ -453,9 +467,9 @@ fn main() {
                     }
                     c
                 } else {
-                    Controls { tinct, ..controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, potion, mana, at_portal || at_station, !hud.busy) }
+                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, drink, at_portal || at_station, !hud.busy)
                 };
-                (potion, mana, tinct) = (false, false, [false; 2]);
+                drink = [false; QUICK_SLOTS];
                 if !g.tick(c, link) {
                     lost = true;
                 }
@@ -474,6 +488,7 @@ fn main() {
             }
             meter.sprites = g.ents.len() + 1;
             meter.bullets = g.vols.iter().map(|v| v.live.count_ones() as usize).sum();
+            hud.keys = settings.keys;
             for act in ui::hud(&mut canvas, &art, g, &ev, &meter, &mut hud, &view, now, autofire) {
                 match act {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
@@ -484,11 +499,7 @@ fn main() {
                         link.send(&lw_protocol::chat::encode_say(&text));
                     }
                     ui::Act::JoinWorld(name) => join_world = Some(name),
-                    ui::Act::Drink(k) => match k {
-                        0 => potion = true,
-                        1 => mana = true,
-                        _ => tinct[k as usize & 1] = true,
-                    },
+                    ui::Act::Drink(k) => drink[k as usize % QUICK_SLOTS] = true,
                 }
             }
             talk.draw(&mut canvas, &art, &ev, &g.chat, view_w, now, settings.chat_filter);

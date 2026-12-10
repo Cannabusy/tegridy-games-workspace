@@ -161,7 +161,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     for s in persist::load(&save_path) {
         let ch = new_visitor(&mut h, &mut accounts, &mut acks, &s.name, s.class);
         owners.of.insert(ch, s.account.clone());
-        h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack, s.mana, s.tinct);
+        h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack, s.quick_slots());
         let mut s = s;
         if let Some(saved) = persist::take_field(&mut s.extra, "pets") {
             let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
@@ -228,7 +228,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             }
                             let c = &h.world.chars[ch as usize];
                             let offers = h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect();
-                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, tinct: c.tinctures, vault: h.world.vaults[ch as usize].to_vec(), offers, extra: extras.remove(&ch).unwrap_or_default() }));
+                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers, extra: extras.remove(&ch).unwrap_or_default() }));
                             accounts.remove(&key);
                             owners.of.remove(&ch);
                             save_now = true;
@@ -303,15 +303,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     ability: msg.flags & IN_ABILITY != 0,
                     reach: msg.reach,
                 };
-                if msg.flags & IN_POTION != 0 {
-                    h.world.command(ch, Command::UsePotion);
-                }
-                if msg.flags & IN_MANA != 0 {
-                    h.world.command(ch, Command::UseMana);
-                }
-                for (k, bit) in [IN_FURY, IN_WARD].into_iter().enumerate() {
+                // The four quick-slot keys: drink whatever each slot holds.
+                for (q, bit) in [IN_POTION, IN_MANA, IN_FURY, IN_WARD].into_iter().enumerate() {
                     if msg.flags & bit != 0 {
-                        h.world.command(ch, Command::UseTincture(k as u8));
+                        h.world.command(ch, Command::UseQuick(q as u8));
                     }
                 }
                 let (c, map) = (&mut h.world.chars[ch as usize], &h.world.terrain);
@@ -446,7 +441,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, tinct: c.tinctures, vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) });
+                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) });
             }
             let _ = saver.send(text);
         }

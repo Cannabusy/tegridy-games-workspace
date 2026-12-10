@@ -104,7 +104,8 @@ Tip for cloud/Claude sessions: build with `CARGO_TARGET_DIR` outside the shared 
 | Left click (hold), or T to toggle | Attack |
 | Right click, or Space | Class ability (Space steps through a portal when you stand at one) |
 | R | Teleport to Pocket Dim (in the Wilderness: only 10 s after your last fight) |
-| F / V / G / B | Drink from a quick slot: health, mana, Tincture of Fury, Tincture of Warding (or click the slot) |
+| F / V / G / B | Drink from quick slot 1-4, whatever it holds (or click the slot); rebindable in Esc > Settings > Controls |
+| 1-9, 0, -, = | Use pack slot 1-12, RotMG-style: equip gear that fits, drink a consumable, open a key's dungeon; rebindable |
 | Q / E, Z | Turn the camera, straighten it |
 | Wheel | Zoom |
 | F3 | Performance panel |
@@ -937,3 +938,27 @@ for 10 s" and "monsters don't stack".
 - Stats already follow RotMG's formulas (ATT 0.5 + ATT/50, DEF with a 10% floor, SPD, DEX,
   VIT, WIS); StatMod is WIS past 50 at 1% a point, raised by Attuned. No summons exist yet,
   so Summon Power waits for a summoner class.
+
+### Free quick slots and key bindings (protocol 23)
+
+- **Quick slots take any consumable** (Austin, 2026-12-10): `Character::quick: [(kind, count); 4]`,
+  each stack up to `QUICK_MAX` (6), any kind in any slot. Drag a consumable onto a slot (empty
+  or same kind); quick-to-quick drag merges or swaps; dragging out takes one as an item. A
+  player starts with 5 health in slot 1 and 5 mana in slot 2.
+- Health potions stay a ledgered good: for players `inv[POTION]` always equals the health
+  potions across the quick slots (`quick_give`/`quick_take` keep it in step; callers mint or
+  burn). Shop, brewing and Market deliveries fill quick slots first, then pack items
+  (`potion_room`/`give_potions`); a potion item in the pack is not ledgered. Residents keep
+  drinking from `inv[POTION]` and `mana_pots`; `Character::tinctures` is gone.
+- `Command::UseQuick(q)` drinks what slot q holds; the IN_POTION/IN_MANA/IN_FURY/IN_WARD bits
+  now mean quick slots 1-4. UsePotion/UseMana/UseTincture still drink by kind.
+- `UseItem` on a pack slot: a consumable is drunk, gear that fits is equipped (the worn piece
+  goes to that pack slot), keys and tokens as before.
+- S_INV sends each quick slot as (kind u8, count u8) (same size). Saves: `quick=k:n,...`; older
+  saves (`mana=`, `tinct=`, health in `mats`) are folded into slots in kind order
+  (`Saved::quick_slots`), anything past four stacks of six is dropped.
+- Client: `ui::Keys` (quick + 12 pack keys, Windows virtual-key codes) in `Settings`, saved as
+  `quick_keys=`/`pack_keys=` in settings.cfg. Controls page: click a key, press the new one (a key
+  bound elsewhere swaps over; movement/camera/Space/Esc/Enter/F3/R/T are reserved), Defaults
+  button. Pack slots show their key in the corner.
+

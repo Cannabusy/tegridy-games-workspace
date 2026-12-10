@@ -277,57 +277,70 @@ fn lobby_realm_and_equipment() {
     assert_eq!(me(&w).pack[5], item::weapon(ARCHER, 3));
 }
 
-/// Potions stack in two quick slots, the pack holds twelve, and the Smith upgrades a weapon
-/// without losing its enchantments.
+/// Any consumable goes in any quick slot, stacked up to six; the pack holds twelve and its
+/// slots can be used directly (drink, equip); the Smith upgrades a weapon without losing its
+/// enchantments.
 #[test]
 fn quick_slots_pack_and_the_smith() {
     use lw_kernel::class::*;
-    use lw_kernel::item::{self, Ench, Mods};
+    use lw_kernel::item::{self, Ench, Mods, AT_PACK, AT_QUICK};
     use lw_kernel::world::Command;
     let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
     let id = w.add_character(Kind::Visitor, 22, KNIGHT);
     w.set_online(id, true);
     let me = |w: &World| w.chars[id as usize];
     assert_eq!(me(&w).pack.len(), 12);
-    let (hp0, mp0) = (me(&w).inv[POTION], me(&w).mana_pots);
+    // A player starts with health and mana potions in the first two slots.
+    assert_eq!(me(&w).quick, [(0, 5), (1, 5), (0, 0), (0, 0)]);
+    assert_eq!(me(&w).inv[POTION], 5);
 
-    // A potion in the last pack slot goes onto its stack when used; another moves there by drag.
-    w.chars[id as usize].pack[11] = item::HEALTH_POTION as item::Gear;
-    w.chars[id as usize].pack[10] = item::MANA_POTION as item::Gear;
-    w.command(id, Command::UseItem { slot: 11 });
-    w.command(id, Command::MoveItem { from: item::AT_PACK + 10, to: item::AT_QUICK + 1 });
+    // Onto a stack of its kind (up to six), or into an empty slot; never onto another kind.
+    let pot = |k: u8| item::consumable(k);
+    w.chars[id as usize].pack[11] = pot(0);
+    w.chars[id as usize].pack[10] = pot(2);
+    w.chars[id as usize].pack[9] = pot(3);
+    w.chars[id as usize].pack[8] = pot(0);
+    w.command(id, Command::MoveItem { from: AT_PACK + 11, to: AT_QUICK });
+    w.command(id, Command::MoveItem { from: AT_PACK + 10, to: AT_QUICK + 1 });
+    w.command(id, Command::MoveItem { from: AT_PACK + 10, to: AT_QUICK + 3 });
+    w.command(id, Command::MoveItem { from: AT_PACK + 9, to: AT_QUICK + 2 });
+    w.command(id, Command::MoveItem { from: AT_PACK + 8, to: AT_QUICK });
     w.step();
-    assert_eq!((me(&w).pack[11], me(&w).pack[10], me(&w).inv[POTION], me(&w).mana_pots), (0, 0, hp0 + 1, mp0 + 1));
-    // The wrong kind is refused; taking one out puts a potion item back in the pack.
-    w.chars[id as usize].pack[9] = item::MANA_POTION as item::Gear;
-    w.command(id, Command::MoveItem { from: item::AT_PACK + 9, to: item::AT_QUICK });
-    w.command(id, Command::MoveItem { from: item::AT_QUICK, to: item::AT_PACK + 8 });
+    assert_eq!(me(&w).quick, [(0, 6), (1, 5), (3, 1), (2, 1)]);
+    assert_eq!((me(&w).pack[11], me(&w).pack[10], me(&w).pack[9], me(&w).pack[8]), (0, 0, 0, pot(0)));
+    assert_eq!(me(&w).inv[POTION], 6);
+    // Quick slot to quick slot: different kinds swap; one comes out into the pack.
+    w.command(id, Command::MoveItem { from: AT_QUICK, to: AT_QUICK + 1 });
+    w.command(id, Command::MoveItem { from: AT_QUICK + 1, to: AT_PACK + 11 });
     w.step();
-    assert_eq!((me(&w).pack[9], me(&w).pack[8], me(&w).inv[POTION]), (item::MANA_POTION as item::Gear, item::HEALTH_POTION as item::Gear, hp0));
+    assert_eq!(me(&w).quick, [(1, 5), (0, 5), (3, 1), (2, 1)]);
+    assert_eq!((me(&w).pack[11], me(&w).inv[POTION]), (pot(0), 5));
 
-    // Drinking: health and mana each from their own stack.
+    // Drinking: from whatever slot holds it, by slot or by kind.
     w.command(id, Command::EnterRealm);
     w.step();
     w.chars[id as usize].hp = 10;
     w.chars[id as usize].mp = 0;
-    w.command(id, Command::UsePotion);
-    w.command(id, Command::UseMana);
+    w.command(id, Command::UseQuick(1));
+    w.command(id, Command::UseQuick(0));
+    w.command(id, Command::UseQuick(2));
+    w.command(id, Command::UseTincture(0));
     w.step();
     assert!(me(&w).hp > 10 && me(&w).mp > 0);
-    assert_eq!((me(&w).inv[POTION], me(&w).mana_pots), (hp0 - 1, mp0));
-
-    // Tinctures: into the third and fourth quick slots, drunk one of a kind at a time.
-    w.chars[id as usize].pack[7] = item::FURY_TINCTURE as item::Gear;
-    w.chars[id as usize].pack[6] = item::WARD_TINCTURE as item::Gear;
-    w.command(id, Command::UseItem { slot: 7 });
-    w.command(id, Command::MoveItem { from: item::AT_PACK + 6, to: item::AT_QUICK + 3 });
-    w.step();
-    assert_eq!((me(&w).pack[7], me(&w).pack[6], me(&w).tinctures), (0, 0, [1, 1]));
-    w.command(id, Command::UseTincture(0));
-    w.command(id, Command::UseTincture(1));
-    w.step();
-    assert_eq!(me(&w).tinctures, [0, 0]);
+    assert_eq!(me(&w).quick, [(1, 4), (0, 4), (3, 0), (2, 0)]);
+    assert_eq!(me(&w).inv[POTION], 4);
     assert!(me(&w).status[lw_kernel::status::DAMAGING as usize] > 0 && me(&w).status[lw_kernel::status::ARMORED as usize] > 0);
+    // A pack slot used directly: a potion is drunk, gear is put on (what was worn goes back).
+    w.chars[id as usize].hp = 10;
+    w.chars[id as usize].potion_cd = 0;
+    w.command(id, Command::UseItem { slot: 11 });
+    let spare = item::weapon(KNIGHT, 3);
+    let worn = me(&w).equip[0];
+    w.chars[id as usize].pack[5] = spare;
+    w.command(id, Command::UseItem { slot: 5 });
+    w.step();
+    assert!(me(&w).hp > 10);
+    assert_eq!((me(&w).pack[11], me(&w).equip[0], me(&w).pack[5]), (0, spare, worn));
     w.command(id, Command::Recall);
     w.step();
 
