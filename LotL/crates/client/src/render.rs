@@ -367,12 +367,14 @@ fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, pres
     }
 
     // Combat flashes over the bullets: muzzle flashes, casts, bullets striking.
+    let me = g.me_at(1.0);
     for fx in g.vfx.iter().filter(|fx| fx.overlay()) {
-        if !v.sees(fx.x, fx.y) {
+        let (x, y) = if fx.on_me { me } else { (fx.x, fx.y) };
+        if !v.sees(x, y) {
             continue;
         }
-        let (sx, sy) = v.at(fx.x, fx.y);
-        combat_flash(c, v, fx, fx.t(now), sx, sy);
+        let (sx, sy) = v.at(x, y);
+        combat_flash(c, art, v, fx, fx.t(now), sx, sy);
     }
 
     for f in &g.floats {
@@ -383,7 +385,7 @@ fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, pres
 }
 
 /// One combat flash, drawn with discs and rings so it takes the shot's colour at any size.
-fn combat_flash(c: &mut Canvas, v: &View, fx: &crate::vfx::Vfx, t: f32, sx: f32, sy: f32) {
+fn combat_flash(c: &mut Canvas, art: &Art, v: &View, fx: &crate::vfx::Vfx, t: f32, sx: f32, sy: f32) {
     use crate::vfx::VfxKind;
     let tile = v.tile;
     let fade = 1.0 - t;
@@ -430,6 +432,14 @@ fn combat_flash(c: &mut Canvas, v: &View, fx: &crate::vfx::Vfx, t: f32, sx: f32,
             c.disc(x, y, tile * 0.13, 0xFFF6D8, al);
             let (x, y) = at(0.4);
             c.disc(x, y, tile * 0.5, color, al / 6);
+        }
+        VfxKind::Burst(k) => {
+            // Bursts on a character sit at its feet (a position is the middle of a body); a
+            // smite lands where the bolt struck.
+            let foot = if k == crate::props::SMITE { 0.0 } else { 0.4 * tile };
+            if !art.props.burst(c, k, sx, sy + foot, tile, t) {
+                c.ring(sx, sy, tile * (0.3 + 0.6 * t), 2.0, 0xFFF2C0, (200.0 * fade) as u32);
+            }
         }
         VfxKind::Cast(color) => {
             c.ring(sx, sy, tile * (0.3 + 0.35 * t), 2.0, color, (200.0 * fade) as u32);

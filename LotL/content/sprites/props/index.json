@@ -106,5 +106,71 @@
    43
   ],
   "fps": 0
+ },
+ "holy-nova": {
+  "file": "props/holy-nova.png",
+  "frames": 10,
+  "w": 128,
+  "h": 64,
+  "anchor": [
+   64,
+   34
+  ],
+  "fps": 18
+ },
+ "heal": {
+  "file": "props/heal.png",
+  "frames": 12,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   48
+  ],
+  "fps": 18
+ },
+ "smite": {
+  "file": "props/smite.png",
+  "frames": 11,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   34
+  ],
+  "fps": 22
+ },
+ "holy-shield": {
+  "file": "props/holy-shield.png",
+  "frames": 11,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   40
+  ],
+  "fps": 18
+ },
+ "dark-burst": {
+  "file": "props/dark-burst.png",
+  "frames": 9,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   70
+  ],
+  "fps": 16
+ },
+ "heavens-fury": {
+  "file": "props/heavens-fury.png",
+  "frames": 12,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   120
+  ],
+  "fps": 16
  }
 }

@@ -178,7 +178,7 @@
     "shape": "flame",
     "color": "#B58CFF",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/DeathBolt.png", "frames": 11, "anchor": [152, 8], "length": 1.6, "fps": 20 }
+    "sprite": { "file": "fx/ShadowBall.png", "frames": 10, "anchor": [63, 4], "length": 1.4, "fps": 20 }
   },
   {
     "id": "fireball",
@@ -200,7 +200,7 @@
     "shape": "shard",
     "color": "#8FE4FF",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/IceSpell.png", "frames": 12, "anchor": [154, 6], "length": 1.6, "fps": 20 }
+    "sprite": { "file": "fx/IceBall.png", "frames": 10, "anchor": [79, 4], "length": 1.5, "fps": 20 }
   },
   {
     "id": "whirl-blade",
@@ -245,7 +245,7 @@
     "shape": "blob",
     "color": "#E2C06A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/SmallFire.png", "frames": 12, "anchor": [51, 7], "length": 1, "fps": 20 }
+    "sprite": { "file": "fx/FireBall2.png", "frames": 10, "anchor": [63, 4], "length": 1.3, "fps": 20 }
   },
   {
     "id": "ember-star",
@@ -279,7 +279,7 @@
     "shape": "blob",
     "color": "#A8C83A",
     "path": { "kind": "accel", "tiles_per_s2": -2 },
-    "sprite": { "file": "fx/NatureSpell.png", "frames": 12, "anchor": [150, 10], "length": 1.6, "fps": 20 }
+    "sprite": { "file": "fx/PoisonBall.png", "frames": 10, "anchor": [60, 4], "length": 1.3, "fps": 20 }
   },
   {
     "id": "bone-shard",

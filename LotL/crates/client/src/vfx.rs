@@ -19,6 +19,8 @@ pub enum VfxKind {
     Muzzle(u32, u16),
     /// Any other attack leaving its owner: a quick ring in the shot's colour.
     Cast(u32),
+    /// A spell burst from the effect packs (`props::BURSTS`): a holy nova, a heal, a smite...
+    Burst(u8),
 }
 
 pub const WARP_COLOR: u32 = 0x7FE4FF;
@@ -51,12 +53,13 @@ impl Vfx {
             VfxKind::Impact(_) => 0.26,
             VfxKind::Muzzle(..) => 0.09,
             VfxKind::Cast(_) => 0.2,
+            VfxKind::Burst(k) => crate::props::BURSTS.get(k as usize).map_or(0.5, |b| b.2 as f64),
         }
     }
 
     /// Drawn over everything with the bullets, not sorted in among the characters.
     pub fn overlay(&self) -> bool {
-        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Muzzle(..) | VfxKind::Cast(_))
+        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Muzzle(..) | VfxKind::Cast(_) | VfxKind::Burst(_))
     }
 
     /// 0 to 1 through its life at `now`.

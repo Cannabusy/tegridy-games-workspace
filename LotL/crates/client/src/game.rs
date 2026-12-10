@@ -604,6 +604,11 @@ impl Game {
         self.me = *me;
         self.have_state = true;
         self.class = me.class;
+        // A level gained: a pillar of light, and the news over your head.
+        if !first && me.level > before.level && me.class == before.class {
+            self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Burst(crate::props::HEAVENS_FURY), now));
+            self.floats.push(Float { x: tiles_f(me.x), y: tiles_f(me.y), text: format!("Level {}!", me.level), color: 0xFFE066, at: now });
+        }
         let dead = me.flags & SELF_DEAD != 0;
         while self.pending.front().is_some_and(|p| me.ack.wrapping_sub(p.0) < 32768) {
             self.pending.pop_front();
@@ -874,11 +879,21 @@ impl Game {
             if age > v.life(&content) {
                 return false;
             }
-            if age <= 0.0 || v.flags & VF_HEAL != 0 {
+            if age <= 0.0 {
                 return true;
             }
             let hostile = v.flags & VF_HOSTILE != 0;
             let def = content.shot(v.shot);
+            // A heal (the Paladin's Mend): a holy nova on the ground and light rising.
+            if v.flags & VF_HEAL != 0 {
+                if !v.flashed && age < 3.0 {
+                    v.flashed = true;
+                    let (ox, oy) = (tiles_f(v.origin.x), tiles_f(v.origin.y));
+                    sparks.push(Vfx::new(VfxKind::Burst(crate::props::HOLY_NOVA), ox, oy, now));
+                    sparks.push(Vfx::new(VfxKind::Burst(crate::props::HEAL), ox, oy, now));
+                }
+                return true;
+            }
             let radius = tiles_f(def.radius());
             // The attack leaving its owner: a muzzle flash for guns, a ring for the rest.
             if !v.flashed {
@@ -886,7 +901,12 @@ impl Game {
                 // Other players' attacks only flash at a gun's muzzle, to keep crowds readable.
                 if !hostile && age < 3.0 && (!v.other || def.id.ends_with("-round")) {
                     let (ox, oy) = (tiles_f(v.origin.x), tiles_f(v.origin.y));
-                    let kind = if def.id.ends_with("-round") { VfxKind::Muzzle(def.color, v.base) } else { VfxKind::Cast(def.color) };
+                    let kind = match def.id.as_str() {
+                        id if id.ends_with("-round") => VfxKind::Muzzle(def.color, v.base),
+                        "shield-wave" => VfxKind::Burst(crate::props::HOLY_SHIELD),
+                        "spell-spark" => VfxKind::Burst(crate::props::DARK_BURST),
+                        _ => VfxKind::Cast(def.color),
+                    };
                     sparks.push(Vfx::new(kind, ox, oy, now));
                 }
             }
@@ -926,7 +946,9 @@ impl Game {
                 // It stopped against something: sparks where it struck. Enemy bullets only
                 // spark on you, so a screen full of them stays readable.
                 if v.live != was && (if hostile { (bx - me.0).hypot(by - me.1) < 1.5 } else { !v.other }) {
-                    sparks.push(Vfx::new(VfxKind::Impact(def.color), bx, by, now));
+                    // Holy bolts land as a smite: a cross of light.
+                    let kind = if def.id == "wand-bolt" { VfxKind::Burst(crate::props::SMITE) } else { VfxKind::Impact(def.color) };
+                    sparks.push(Vfx::new(kind, bx, by, now));
                 }
             }
             v.live != 0 || age < 1.0

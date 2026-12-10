@@ -543,6 +543,27 @@ for 10 s" and "monsters don't stack".
   bullets per second capped at 8 per ordinary enemy and 40 per boss phase. Hit radii cut:
   great-orb 0.5, spore-cloud 0.55, boulder and claw 0.45.
 
+### 2026-12-10: side-panel tabs, chat, spell effects
+
+- **Side panel tabs** (`ui::Tab`, icons `content/sprites/ui/tabs.png` from make_props):
+  Inventory (pack + loot underfoot), Equipment (worn slots, what they are, weapon summary),
+  Stats (each stat explained, gear bonus in brackets), Social (friends/clans placeholder and
+  who has been talking). Minimap, name, bars, ability and potion slots stay on every tab.
+  Stepping onto loot opens Inventory; dragging an item over a tab opens it (OSRS-style).
+- **Chat** (`client/src/chat.rs`, `protocol/src/chat.rs`, protocol 12): Enter opens a line,
+  Enter sends, Esc cancels; while typing, keys go only to chat. `C_CHAT` text is cleaned and
+  rate-limited (one line per 0.8 s) in the network worker, named by the game thread, and kept
+  in `Shared::chat` (last 64 lines, numbered); each connection is sent lines it hasn't had,
+  joiners get the last 8. World-wide for now (no local/party/whisper channels yet). The box
+  fades old lines, the wheel over it scrolls. Profanity filter: client-side (`chat::mask`),
+  toggle in Settings (`chat_filter=`, on by default).
+- **Spell bursts** (`props::BURSTS`, from the Pixel Holy Effects and Dark Spells packs):
+  holy nova + heal on any Mend (heal volley), holy shield on Shield Bash / Shield Charge
+  (shot `shield-wave`), dark burst on Soul Reap (`spell-spark`), smite where a holy bolt
+  lands, a pillar of light (Heavens Fury) when you level up. Enemy frost shards, bile, sand
+  spit and wisps use the new Fires pack balls (`fx/IceBall`, `PoisonBall`, `FireBall2`,
+  `ShadowBall`).
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows

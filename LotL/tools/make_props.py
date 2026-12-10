@@ -46,7 +46,12 @@ SRC = {
     # Second round of uploads (unpacked into the same --src folder).
     "guns": "Deymoons_Pixel_Guns_Pack_-_Pixel_Art__Gun_Assets/Guns",  # <Group>/Png/<Name>.png, side views
     "mags": "RezokPixelGuns/RezokPixelGuns",  # <Gun>/<Gun>Mag.png
-    "armor": "20set",              # 1024 x 1344 sheets of 64 px icons; column 2 is chest armour
+    "armor": "20set",
+    # Third round: effect packs.
+    "fires": "Fires",                    # <Kind>ball_<w>x9.png: 10 x 6 frames of w x 9, head on the left
+    "fires-black": "Fires-Black",
+    "holy": "PixelHolyEffectsPack01_v1_1",   # <Effect>/Spritesheet/<Effect>_spritesheet.png
+    "dark": "DarkSpells/DarkSpells",     # DarkSpell_01/DarkSpell_01_spritesheet.png              # 1024 x 1344 sheets of 64 px icons; column 2 is chest armour
 }
 
 # The chest-armour column of the three 20set sheets, in this order: index = sheet * 21 + row.
@@ -905,6 +910,29 @@ def main():
     save(strip([im for _, im, _ in cursors]), "ui", "cursors.png")
     with open(os.path.join(OUT, "ui", "cursors.json"), "w") as f:
         json.dump({"cell": cursors[0][1].width, "cursors": [{"name": n, "hot": list(h)} for n, _, h in cursors]}, f, indent=1)
+
+    # Effect bursts from the holy and dark packs: (name, source, frame width, anchor, fps).
+    # Their order is `props::BURSTS`.
+    for name, key, path, fw, anchor, fps in [
+        ("holy-nova", "holy", "HolyNova/Spritesheet/HolyNova_spritesheet.png", 128, [64, 34], 18),
+        ("heal", "holy", "Heal/Spritesheet/Heal_spritesheet.png", 64, [32, 48], 18),
+        ("smite", "holy", "Smite/Spritesheet/Smite_spritesheet.png", 64, [32, 34], 22),
+        ("holy-shield", "holy", "HolyShield/Spritesheet/HolyShield_spritesheet.png", 64, [32, 40], 18),
+        ("dark-burst", "dark", "DarkSpell_01/DarkSpell_01_spritesheet.png", 128, [64, 70], 16),
+        ("heavens-fury", "holy", "HeavensFury/Spritesheet/HeavensFury_spritesheet.png", 128, [64, 120], 16),
+    ]:
+        sheet = Image.open(os.path.join(src.folder, SRC[key], path)).convert("RGBA")
+        frames = [sheet.crop((k * fw, 0, k * fw + fw, sheet.height)) for k in range(sheet.width // fw)]
+        prop(name, frames, anchor, fps=fps)
+    with open(os.path.join(OUT, "props", "index.json"), "w") as f:
+        json.dump(props, f, indent=1)
+
+    # Fire, ice, poison and shadow balls for enemy shots: the first row of each sheet, turned
+    # to point right (the way shots fly), as fx strips.
+    for out_name, key, fname, fw in [("IceBall", "fires", "Iceball_84x9.png", 84), ("PoisonBall", "fires", "Poisonball_65x9.png", 65), ("FireBall2", "fires", "Fireball_68x9.png", 68), ("ShadowBall", "fires-black", "Blackball_68x9.png", 68)]:
+        sheet = Image.open(os.path.join(src.folder, SRC[key], fname)).convert("RGBA")
+        frames = [sheet.crop((k * fw, 0, k * fw + fw, 9)).transpose(Image.FLIP_LEFT_RIGHT) for k in range(sheet.width // fw)]
+        save(strip(frames), "fx", f"{out_name}.png")
 
     # Side-panel tab icons: one strip in the order of `ui::Tab`.
     save(strip([im for _, im in make_tab_icons()]), "ui", "tabs.png")

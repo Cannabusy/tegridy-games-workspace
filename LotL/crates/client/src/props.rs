@@ -114,7 +114,18 @@ pub struct Props {
     /// Market stalls: frame 0 the back (posts, awning), frame 1 the front (counter).
     pub stall_market: Option<Prop>,
     pub stall_shop: Option<Prop>,
+    /// Spell bursts from the effect packs, in the order of `BURSTS`.
+    pub bursts: Vec<Option<Prop>>,
 }
+
+/// Spell bursts: prop name, height in tiles, seconds it plays.
+pub const BURSTS: [(&str, f32, f32); 6] = [("holy-nova", 2.6, 0.55), ("heal", 1.9, 0.66), ("smite", 1.5, 0.5), ("holy-shield", 2.0, 0.6), ("dark-burst", 3.2, 0.56), ("heavens-fury", 4.0, 0.75)];
+pub const HOLY_NOVA: u8 = 0;
+pub const HEAL: u8 = 1;
+pub const SMITE: u8 = 2;
+pub const HOLY_SHIELD: u8 = 3;
+pub const DARK_BURST: u8 = 4;
+pub const HEAVENS_FURY: u8 = 5;
 
 impl Props {
     /// `dir` is the content pack's `sprites` folder.
@@ -131,11 +142,15 @@ impl Props {
             coins: read("coins", 0.9),
             stall_market: read("stall-market", 3.0),
             stall_shop: read("stall-shop", 3.0),
+            bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
         }
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
         for p in [&mut self.bags, &mut self.chest, &mut self.ring, &mut self.swirl, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.stall_market, &mut self.stall_shop].into_iter().flatten() {
+            p.rescale(tile_px);
+        }
+        for p in self.bursts.iter_mut().flatten() {
             p.rescale(tile_px);
         }
     }
@@ -165,6 +180,15 @@ impl Props {
             // No art: a fading ring.
             c.ring(x, y, tile * (0.4 + t), 3.0, color, ((1.0 - t) * 230.0) as u32);
         }
+    }
+
+    /// Spell burst `which` (see `BURSTS`) at (x, y), `t` running 0 to 1. False without art.
+    pub fn burst(&self, c: &mut Canvas, which: u8, x: f32, y: f32, tile: f32, t: f32) -> bool {
+        let Some(Some(p)) = self.bursts.get(which as usize) else { return false };
+        let n = p.frames();
+        let f = ((t.clamp(0.0, 0.999) * n as f32) as usize).min(n - 1);
+        p.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &Look::PLAIN);
+        true
     }
 
     /// Sparkles rising round a character (a potion, a heal). `t` runs 0 to 1.
