@@ -1638,7 +1638,8 @@ impl World {
         let after = c.level;
 
         // Gear and potions. A visitor finds them in a bag where the monster fell; a resident
-        // puts gear on if it is better than what it wears. The loot table is `item::drop_for`: what tier, slot and class, and how rare. Bosses
+        // puts gear on if it is better than what it wears. The loot table is `item::drop_for`: what tier, slot and class (leaning on the monster's
+        // loot theme: beasts leave hides, renegades guns), and how rare. Bosses
         // always drop one piece and half the time a second, plus a potion; inside a dungeon
         // everything drops half again as often.
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
@@ -1646,14 +1647,14 @@ impl World {
         let boost = if pocket != 255 { 150 } else { 100 };
         let mut drops: [item::Gear; 3] = [0; 3];
         if def.boss {
-            drops[0] = item::drop_for(tier, true, Some(c.class), mix(g));
+            drops[0] = item::drop_for(tier, true, Some(c.class), def.loot, mix(g));
             if below(mix(g ^ 2), 100) < 50 {
-                drops[1] = item::drop_for(tier, true, Some(c.class), mix(g ^ 3));
+                drops[1] = item::drop_for(tier, true, Some(c.class), def.loot, mix(g ^ 3));
             }
             drops[2] = item::potion_drop(mix(g ^ 4));
         } else {
             if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 {
-                drops[0] = item::drop_for(tier, false, Some(c.class), mix(g));
+                drops[0] = item::drop_for(tier, false, Some(c.class), def.loot, mix(g));
             }
             if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
                 drops[2] = item::potion_drop(mix(g ^ 6));

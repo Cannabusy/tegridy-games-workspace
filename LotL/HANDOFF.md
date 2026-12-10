@@ -84,7 +84,7 @@ Rebuild them on demand:
 | Linux | `./package.sh` | the same, cross-compiled |
 
 The package holds `server.exe`, `LivingWorld.exe`, `LivingWorld-editor.exe`, `content\`,
-`web\`, `server.txt` and the launchers `1 Start server.bat`, `2 Play.bat`, `3 Editor.bat`
+`web\`, `worlds.cfg` and the launchers `1 Start server.bat`, `2 Play.bat`, `3 Editor.bat`
 (kept in `packaging/windows/`). `package.sh` needs, once:
 
 ```
@@ -188,6 +188,13 @@ password never leaves the client, only a SHA-256 "login key" of it). Five wrong 
 name for a minute. Accounts are shared by every world on the machine; characters belong to one
 world (8 slots per account per world). Characters have no names of their own: a new one takes
 the account's username, so an account has at most one character of each class on a world. Deleting a character writes its last state to `data/deleted.tsv` first.
+
+**Sign-in screen.** "Remember me" keeps the account's login key (not the password) in
+`login.dat` beside the game, masked; a wrong-password answer deletes it. There is no server
+field: the address is built in at compile time from `LOTL_SERVER` (default 127.0.0.1:7777; set
+it before `build.bat`/`package.bat`). `--server host:port` still overrides it for development.
+The screens' backdrop is `space.rs`: a random nebula (blue or red) with drifting planets and
+asteroids from `content/sprites/space/` (`tools/import_space.py`).
 
 **Worlds.** `worlds.cfg` lists the worlds (heading | name | address | seats | note). The server you
 start (run.bat) is World 1 and starts every other local world in the list as a child process
@@ -573,6 +580,23 @@ for 10 s" and "monsters don't stack".
   leaves 1.1-tile gaps between bullets at 4 tiles; rings are capped so gaps stay 1.1 tiles;
   bullets per second capped at 8 per ordinary enemy and 40 per boss phase. Hit radii cut:
   great-orb 0.5, spore-cloud 0.55, boulder and claw 0.45.
+
+### 2026-12-10: loot themes, lore item names, final-boss table
+
+- **Loot themes** (`item::LOOT_THEMES`, `LOOT_BIAS`, `loot_theme_for`; `MonsterDef::loot`):
+  each enemy has one, from an optional `"loot"` in enemies.json or guessed from words in its
+  id (wolf/hyena/grizzly/troll... see the table). any, beast (armour and rings, Archer and
+  Arbalest), greenskin (blades and plate, Knight/Death Knight/Paladin), renegade (guns, Soldier/
+  Gunslinger/Riot Officer), undead (Death Knight/Paladin/Riot Officer/Soldier), demon (relics
+  and rings, Death Knight/Paladin), arcane (rings and abilities). The killer's class still gets
+  40%; of the rest, two in three go to the theme's classes. New enemies need no field if their
+  id says what they are ("skeleton-...", "troll-...", "hyena-...").
+- **Names**: tiers Scavenged, Salvaged, Tempered, Riftforged, Voidtouched, Starfallen,
+  Worldbreaker; rings Scrap-wire, Shardglass, Riftstone, Starheart; potions Lifeblood Tonic and
+  Aether Tonic (`POTION_NAMES`). Names only: icons go by `kind_name` and tier, saves by id.
+- **Final boss** (`item::drop_final_boss(for_class, r) -> [Gear; 3]`): for the realm-close
+  dungeon's last boss. All top tier: one for the killer's class (Rare or better, Legendary
+  half the time), one for any class (Uncommon+), one more for the killer's class (Uncommon+).
 
 ### 2026-12-10: side-panel tabs, chat, spell effects
 

@@ -21,8 +21,8 @@ pub struct Link {
 }
 
 pub fn connect(host: &str) -> Result<Link, String> {
-    let addr = host.to_socket_addrs().map_err(|_| format!("'{host}' is not an address"))?.next().ok_or("no address")?;
-    let mut sock = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).map_err(|_| format!("No server answered at {host}"))?;
+    let addr = host.to_socket_addrs().map_err(|_| "The game server's address is not valid.".to_string())?.next().ok_or("no address")?;
+    let mut sock = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).map_err(|_| "The game server is not answering. Try again in a moment.".to_string())?;
     let _ = sock.set_nodelay(true);
     let _ = sock.set_read_timeout(Some(Duration::from_secs(3)));
     let req = format!(
@@ -43,7 +43,7 @@ pub fn connect(host: &str) -> Result<Link, String> {
         }
     };
     if !inb.starts_with(b"HTTP/1.1 101") {
-        return Err("That address is not a livingworld server".into());
+        return Err("The game server did not answer properly.".into());
     }
     inb.drain(..end);
     let _ = sock.set_read_timeout(None);

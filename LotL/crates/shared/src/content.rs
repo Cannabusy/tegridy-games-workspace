@@ -330,6 +330,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, St
         reward_pct: int(o, "reward", 1.0, Some(100), (0, 1_000_000))? as u32,
         radius_x10: int(o, "radius", 10.0, Some(6), (1, 60))? as i32,
         aggro: int(o, "aggro", 1.0, Some(9), (1, 40))? as i32,
+        loot: one_of(o, "loot", &crate::item::LOOT_THEMES, Some(crate::item::loot_theme_for(&text(o, "id")?) as usize))? as u8,
         phases,
     };
     def.check(shots.len())?;
@@ -774,7 +775,11 @@ impl Content {
                     if m.boss {
                         f.push(("boss", Json::Bool(true)));
                     }
-                    f.extend([("hp", n(m.hp_pct as f64)), ("reward", n(m.reward_pct as f64)), ("radius", n(m.radius_x10 as f64 / 10.0)), ("aggro", n(m.aggro as f64)), ("phases", Json::Arr(phases))]);
+                    f.extend([("hp", n(m.hp_pct as f64)), ("reward", n(m.reward_pct as f64)), ("radius", n(m.radius_x10 as f64 / 10.0)), ("aggro", n(m.aggro as f64))]);
+                    if m.loot != crate::item::loot_theme_for(&m.id) {
+                        f.push(("loot", s(crate::item::LOOT_THEMES[m.loot as usize])));
+                    }
+                    f.push(("phases", Json::Arr(phases)));
                     obj(f)
                 })
                 .collect(),

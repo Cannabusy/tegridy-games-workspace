@@ -72,8 +72,11 @@ pub const fn key(dungeon: u8) -> Gear {
 const WEAPON_KINDS: [&str; 8] = ["Blade", "Sword", "Rifle", "Bow", "Revolver", "Greatsword", "Crossbow", "Baton"];
 const ABILITY_KINDS: [&str; 8] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield"];
 const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
-const TIER_WORDS: [&str; 7] = ["Worn", "Iron", "Steel", "Runed", "Gilded", "Storm", "Ancient"];
-const RING_WORDS: [&str; 4] = ["Copper", "Silver", "Gold", "Star"];
+/// Tier words, from what survivors scrape out of the ruins to what is forged where worlds
+/// tear open. Names only: icons and saves go by id and `kind_name`, never by these.
+const TIER_WORDS: [&str; 7] = ["Scavenged", "Salvaged", "Tempered", "Riftforged", "Voidtouched", "Starfallen", "Worldbreaker"];
+const RING_WORDS: [&str; 4] = ["Scrap-wire", "Shardglass", "Riftstone", "Starheart"];
+pub const POTION_NAMES: [&str; 2] = ["Lifeblood Tonic", "Aether Tonic"];
 
 // ---- Rarity and enchantments -------------------------------------------------------------
 
@@ -343,7 +346,7 @@ impl Item {
             ABILITY => format!("{} {}", TIER_WORDS[self.tier as usize], ABILITY_KINDS[self.kind as usize]),
             ARMOR => format!("{} {}", TIER_WORDS[self.tier as usize], ARMOR_KINDS[self.kind as usize]),
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize], STAT_NAMES[self.kind as usize]),
-            POTION => ["Health Potion", "Mana Potion"][self.kind as usize & 1].to_string(),
+            POTION => POTION_NAMES[self.kind as usize & 1].to_string(),
             // Which dungeon a key opens is content: whoever shows it adds that name.
             _ => "Key".to_string(),
         };
@@ -446,13 +449,18 @@ pub fn starter(class: u8) -> [Gear; EQUIP_SLOTS] {
 /// RotMG: a Common item rolls on to Uncommon 40% of the time, then Rare 35%, then Legendary
 /// 25% (bosses: 70%, 50%, 35%).
 pub fn roll_mods(slot: u8, tier: u8, boss: bool, r: u64) -> Mods {
+    roll_mods_from(slot, tier, if boss { [70, 50, 35] } else { [40, 35, 25] }, 0, r)
+}
+
+/// `roll_mods` with its own odds, starting from rarity `least`.
+fn roll_mods_from(slot: u8, tier: u8, odds: [u32; 3], least: u8, r: u64) -> Mods {
     let mut m = Mods::default();
     if slot > RING {
         return m;
     }
-    let odds: [u32; 3] = if boss { [70, 50, 35] } else { [40, 35, 25] };
+    m.rarity = least.min(3);
     let mut rr = r;
-    for o in odds {
+    for &o in &odds[m.rarity as usize..] {
         rr = mix(rr);
         if below(rr, 100) >= o {
             break;
@@ -542,15 +550,63 @@ pub const GEAR_DROP_PCT: [u32; 10] = [5, 5, 6, 6, 7, 7, 8, 9, 10, 11];
 /// In percent: how often a monster drops a potion (into the loot bag), by ring.
 pub const POTION_DROP_PCT: [u32; 10] = [9, 9, 8, 8, 8, 7, 7, 7, 6, 6];
 
+/// What a kind of monster carries. Each enemy in `enemies.json` has one (its `"loot"`, or
+/// one guessed from its id by `loot_theme_for`): beasts leave hides and charms, renegades
+/// guns and grenades, the dead what the dead were buried with.
+pub const LOOT_THEMES: [&str; 7] = ["any", "beast", "greenskin", "renegade", "undead", "demon", "arcane"];
+pub const LOOT_ANY: u8 = 0;
+
+/// How a loot theme leans: slot weights (weapon, armour, ability, ring) and the classes whose
+/// gear it carries most (empty: any).
+pub struct LootBias {
+    pub slots: [u32; 4],
+    pub classes: &'static [u8],
+}
+
+use crate::class::{ARBALEST, ARCHER, DEATH_KNIGHT, GUNSLINGER, KNIGHT, PALADIN, RIOT, SOLDIER};
+pub const LOOT_BIAS: [LootBias; 7] = [
+    LootBias { slots: [35, 30, 20, 15], classes: &[] },
+    // Hides and teeth: leather, bows and charms.
+    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER, ARBALEST] },
+    // Goblins, orcs and trolls: crude blades and plate.
+    LootBias { slots: [45, 30, 15, 10], classes: &[KNIGHT, DEATH_KNIGHT, PALADIN] },
+    // Renegades, bandits and soldiers: guns, grenades, riot gear.
+    LootBias { slots: [45, 25, 20, 10], classes: &[SOLDIER, GUNSLINGER, RIOT] },
+    // The dead: grave goods and what the city's police and army left behind.
+    LootBias { slots: [30, 30, 25, 15], classes: &[DEATH_KNIGHT, PALADIN, RIOT, SOLDIER] },
+    // Demons: cursed relics, skulls and rings.
+    LootBias { slots: [30, 20, 25, 25], classes: &[DEATH_KNIGHT, PALADIN] },
+    // Rift-born things: rings and abilities.
+    LootBias { slots: [20, 15, 30, 35], classes: &[] },
+];
+
+/// A loot theme guessed from an enemy's id, for enemies whose content does not name one.
+pub fn loot_theme_for(id: &str) -> u8 {
+    const WORDS: [(&str, u8); 26] = [
+        ("demon", 5), ("imp", 5), ("hell", 5),
+        ("wolf", 1), ("hyena", 1), ("grizzly", 1), ("bear", 1), ("boar", 1), ("spider", 1), ("scorpion", 1), ("beast", 1), ("serpent", 1), ("crawler", 1),
+        ("goblin", 2), ("orc", 2), ("troll", 2), ("ogre", 2),
+        ("renegade", 3), ("bandit", 3), ("bruiser", 3), ("warden", 3), ("raider", 3),
+        ("zombie", 4), ("skeleton", 4), ("ghoul", 4), ("lich", 4),
+    ];
+    // Whole words of the id (or their starts), so "sorcerer" is not an orc.
+    let has = |w: &str| id.split(['-', '_', ' ']).any(|part| part.starts_with(w));
+    if ["arcane", "elemental", "void", "rift"].iter().any(|w| has(w)) {
+        return 6;
+    }
+    WORDS.iter().find(|(w, _)| has(w)).map_or(LOOT_ANY, |&(_, t)| t)
+}
+
 /// The loot table: what a monster of this ring drops when it drops gear.
 ///
 /// - Tier: usually the ring's (`gear_tier_for`); one in four a tier lower, one in ten a
 ///   tier higher. Bosses add one, so a ring's boss is how you reach its next tier early.
-/// - Slot: weapons 35%, armour 30%, abilities 20%, rings 15%.
-/// - Class: 40% of the time the killer's own class (`for_class`), otherwise any class, so
-///   trading on the Market still matters.
+/// - Slot: by the monster's loot theme (`LOOT_BIAS`; plain: weapons 35%, armour 30%,
+///   abilities 20%, rings 15%).
+/// - Class: 40% of the time the killer's own class (`for_class`); otherwise mostly the
+///   theme's classes, else any, so trading on the Market still matters.
 /// - Rarity and enchantments: `roll_mods` (bosses roll better).
-pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, r: u64) -> Gear {
+pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) -> Gear {
     let base_t = gear_tier_for(tier);
     let roll = below(mix(r ^ 0x71E2), 100);
     let t = match roll {
@@ -559,16 +615,60 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, r: u64) -> Gear {
         _ => base_t + 1,
     };
     let t = (t + boss as u8).min(MAX_TIER);
-    let own = for_class.filter(|_| below(mix(r ^ 0xC1A5), 100) < 40);
-    let class = own.unwrap_or(crate::class::PLAYABLE[(r >> 8) as usize % crate::class::PLAYABLE.len()]);
-    let base = match below(mix(r ^ 0x5107), 100) {
-        0..=34 => weapon(class, t),
-        35..=64 => armor(class, t),
-        65..=84 => ability(class, t.min(5)),
-        _ => ring((r >> 14 & 7) as u8, (t / 2).min(3)),
-    };
+    let bias = &LOOT_BIAS[(theme as usize).min(LOOT_BIAS.len() - 1)];
+    let class = themed_class(for_class, bias, 40, r);
+    let base = piece(class, t, bias.slots, r);
     let it = item(base).expect("dropped items exist");
     base | roll_mods(it.slot, it.tier, boss, mix(r ^ 0x00D5)).pack()
+}
+
+/// Whose gear: the killer's `own_pct` of the time, else the theme's classes two times in
+/// three, else anyone's.
+fn themed_class(for_class: Option<u8>, bias: &LootBias, own_pct: u32, r: u64) -> u8 {
+    let any = crate::class::PLAYABLE[(r >> 8) as usize % crate::class::PLAYABLE.len()];
+    match for_class {
+        Some(c) if below(mix(r ^ 0xC1A5), 100) < own_pct => c,
+        _ if !bias.classes.is_empty() && below(mix(r ^ 0x7EE3), 3) < 2 => bias.classes[(r >> 20) as usize % bias.classes.len()],
+        _ => any,
+    }
+}
+
+/// A piece of `class`'s gear of tier `t`, its slot by `slots` weights.
+fn piece(class: u8, t: u8, slots: [u32; 4], r: u64) -> Gear {
+    let total: u32 = slots.iter().sum();
+    let mut pick = below(mix(r ^ 0x5107), total.max(1));
+    let mut slot = 0;
+    while slot < 3 && pick >= slots[slot] {
+        pick -= slots[slot];
+        slot += 1;
+    }
+    match slot {
+        0 => weapon(class, t),
+        1 => armor(class, t),
+        2 => ability(class, t.min(5)),
+        _ => ring((r >> 14 & 7) as u8, (t / 2).min(3)),
+    }
+}
+
+/// The realm's last boss: what closing a realm is for. Three pieces, all of the top tier:
+///
+/// - one for the killer's class, at least Rare, Legendary half the time;
+/// - one for any class (to wear or to sell on the Market), at least Uncommon;
+/// - one more for the killer's class, at least Uncommon.
+///
+/// A Legendary here may carry a unique enchantment one draw in four, as anywhere. Ability
+/// and ring tiers top out lower (`MAX_TIER - 1` and 3), as they do for every drop.
+pub fn drop_final_boss(for_class: Option<u8>, r: u64) -> [Gear; 3] {
+    let bias = &LOOT_BIAS[LOOT_ANY as usize];
+    let mut out = [0; 3];
+    for (i, (own_pct, least, odds)) in [(100, 2, [100, 100, 50]), (0, 1, [100, 50, 35]), (100, 1, [100, 50, 35])].into_iter().enumerate() {
+        let rr = mix(r ^ (0xF1A1 + i as u64 * 0x9E37));
+        let class = themed_class(for_class, bias, own_pct, rr);
+        let base = piece(class, MAX_TIER, bias.slots, rr);
+        let it = item(base).expect("dropped items exist");
+        out[i] = base | roll_mods_from(it.slot, it.tier, odds, least, mix(rr ^ 0x00D5)).pack();
+    }
+    out
 }
 
 /// A potion for the loot bag: health two times in three.
@@ -641,7 +741,7 @@ mod tests {
         let pot = item(HEALTH_POTION).unwrap();
         assert!(pot.slot == POTION && !pot.fits(1, WEAPON));
         for r in 0..2000u64 {
-            assert!(item(drop_for((r % 10) as u8 + 1, r % 7 == 0, Some((r % 8) as u8), crate::rng::mix(r))).is_some());
+            assert!(item(drop_for((r % 10) as u8 + 1, r % 7 == 0, Some((r % 8) as u8), (r % 7) as u8, crate::rng::mix(r))).is_some());
         }
     }
 
@@ -652,7 +752,7 @@ mod tests {
         for ring in 1..=10u8 {
             let mut top = 0;
             for r in 0..3000u64 {
-                let it = item(drop_for(ring, false, Some(1), crate::rng::mix(r ^ ring as u64))).unwrap();
+                let it = item(drop_for(ring, false, Some(1), LOOT_ANY, crate::rng::mix(r ^ ring as u64))).unwrap();
                 if it.slot == RING {
                     continue;
                 }
@@ -663,10 +763,53 @@ mod tests {
         }
         // About 40% + 60%/8 of drops are for the killer's class.
         let mine = (0..4000u64).filter(|&r| {
-            let it = item(drop_for(5, false, Some(6), crate::rng::mix(r))).unwrap();
+            let it = item(drop_for(5, false, Some(6), LOOT_ANY, crate::rng::mix(r))).unwrap();
             it.slot != RING && it.fits(6, it.slot)
         }).count();
         assert!(mine > 1500 && mine < 2300, "{mine}");
+    }
+
+    #[test]
+    fn loot_fits_the_monster() {
+        assert_eq!(loot_theme_for("grey-wolf"), 1);
+        assert_eq!(loot_theme_for("orc-warlord"), 2);
+        assert_eq!(loot_theme_for("renegade-sniper"), 3);
+        assert_eq!(loot_theme_for("zombie-cop"), 4);
+        assert_eq!(loot_theme_for("demon-lord"), 5);
+        assert_eq!(loot_theme_for("arcane-elemental"), 6);
+        assert_eq!(loot_theme_for("mystery"), LOOT_ANY);
+        assert_eq!(loot_theme_for("hellbeast"), 5);
+        assert_eq!(loot_theme_for("renegade-sorcerer"), 3);
+        assert_eq!(loot_theme_for("skeleton-archer"), 4);
+        // Renegades carry guns: most of their gear is Soldier, Gunslinger or Riot Officer.
+        let guns = (0..4000u64).filter(|&r| {
+            let it = item(drop_for(5, false, None, 3, crate::rng::mix(r))).unwrap();
+            it.slot != RING && [SOLDIER, GUNSLINGER, RIOT].iter().any(|&c| it.fits(c, it.slot))
+        }).count();
+        assert!(guns > 2600, "{guns}");
+        // Beasts leave more armour and rings than weapons.
+        let (mut w, mut hide) = (0, 0);
+        for r in 0..4000u64 {
+            let it = item(drop_for(5, false, None, 1, crate::rng::mix(r))).unwrap();
+            if it.slot == WEAPON { w += 1 } else if it.slot == ARMOR || it.slot == RING { hide += 1 }
+        }
+        assert!(hide > 2 * w, "{hide} {w}");
+    }
+
+    #[test]
+    fn the_last_boss_pays_well() {
+        for r in 0..500u64 {
+            let d = drop_final_boss(Some(ARBALEST), crate::rng::mix(r));
+            let its: Vec<Item> = d.iter().map(|&g| item(g).unwrap()).collect();
+            assert!(its[0].fits(ARBALEST, its[0].slot) && its[2].fits(ARBALEST, its[2].slot));
+            assert!(its[0].mods.rarity >= 2 && its[1].mods.rarity >= 1 && its[2].mods.rarity >= 1);
+            for it in &its {
+                let top = match it.slot { RING => 3, ABILITY => MAX_TIER - 1, _ => MAX_TIER };
+                assert_eq!(it.tier, top);
+            }
+        }
+        assert_eq!(item(HEALTH_POTION as Gear).unwrap().name(), "Lifeblood Tonic");
+        assert!(item(weapon(KNIGHT, 6)).unwrap().name().starts_with("Worldbreaker"));
     }
 
     #[test]
@@ -686,7 +829,7 @@ mod tests {
         let mut seen_rarity = [0; 4];
         let mut seen_unique = false;
         for r in 0..20_000u64 {
-            let g = drop_for((r % 10) as u8 + 1, r % 5 == 0, None, crate::rng::mix(r));
+            let g = drop_for((r % 10) as u8 + 1, r % 5 == 0, None, (r % 7) as u8, crate::rng::mix(r));
             let it = item(g).unwrap();
             if it.slot > RING {
                 continue;

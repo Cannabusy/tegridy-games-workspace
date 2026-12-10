@@ -91,6 +91,13 @@ pub struct Front {
     pub auto: Option<Auto>,
     /// The character to pick when the roster arrives (the one just played).
     pub last_char: String,
+    /// "Remember me": keep this account's login key (never the password) on this computer.
+    pub remember: bool,
+    /// The remembered key, while the password box is left empty.
+    saved_key: Option<[u8; 32]>,
+    /// Where the remembered key is kept.
+    pub remember_file: Option<std::path::PathBuf>,
+    pub space: Option<crate::space::Space>,
 }
 
 impl Front {
@@ -123,6 +130,10 @@ impl Front {
             last_click: (-1, 0.0),
             auto: None,
             last_char: String::new(),
+            remember: false,
+            saved_key: None,
+            remember_file: None,
+            space: None,
         }
     }
 
@@ -163,7 +174,8 @@ impl Front {
             self.error = account_message(ACC_BAD_NAME).into();
             return;
         }
-        if self.pass.len() < MIN_PASSWORD {
+        let remembered = self.saved_key.filter(|_| self.pass.is_empty() && !self.creating);
+        if remembered.is_none() && self.pass.len() < MIN_PASSWORD {
             self.error = format!("Passwords are at least {MIN_PASSWORD} characters.");
             return;
         }
@@ -171,7 +183,7 @@ impl Front {
             self.error = "The two passwords are not the same.".into();
             return;
         }
-        self.key = Some(login_key(&self.user, &self.pass));
+        self.key = Some(remembered.unwrap_or_else(|| login_key(&self.user, &self.pass)));
         // The password is not needed again: only the key is kept, until logging out.
         self.pass.clear();
         self.confirm.clear();
@@ -254,6 +266,7 @@ impl Front {
         self.picked = self.chars.iter().position(|c| c.name == self.last_char).unwrap_or(0).min(self.chars.len().saturating_sub(1));
         // The first roster (from the login server) carries the world list; keep it.
         if self.roster.is_none() {
+            self.keep_remembered();
             let here = r.here as usize;
             self.world = r.worlds.iter().position(|w| w.name == self.last_world).unwrap_or(here.min(r.worlds.len().saturating_sub(1)));
             if (here) < r.worlds.len() {
@@ -302,6 +315,11 @@ impl Front {
                             // A refused sign-in: back to the login screen, key forgotten.
                             self.error = account_message(code).into();
                             if wait == Wait::Account && self.roster.is_none() {
+                                if code == ACC_WRONG && self.saved_key.is_some() {
+                                    // The remembered key no longer works: forget it.
+                                    self.saved_key = None;
+                                    self.forget_remembered();
+                                }
                                 self.key = None;
                                 self.link = None;
                                 self.screen = Screen::Login;
@@ -367,7 +385,10 @@ impl Front {
 
     /// One frame of whichever screen is up. Returns the game once a character is in the world.
     pub fn frame(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) -> Option<(Game, net::Link)> {
-        backdrop(c, art, now);
+        match &mut self.space {
+            Some(space) => space.draw(c, now),
+            None => backdrop(c, art, now),
+        }
         let entered = self.receive(&art.content, now);
         if entered.is_some() {
             return entered;
@@ -421,6 +442,50 @@ impl Front {
         }
     }
 
+    /// A mask over the remembered key, so the file is not the key in plain sight. This keeps
+    /// casual eyes off it; it is not a lock against someone with the file and this code.
+    fn pad(user: &str) -> [u8; 32] {
+        let host = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_default();
+        sha256(format!("lotl-remember:{}:{host}", user.to_ascii_lowercase()).as_bytes())
+    }
+
+    /// Read the remembered sign-in, if there is one (for this username, when one is typed).
+    pub fn load_remembered(&mut self) {
+        let Some(text) = self.remember_file.as_ref().and_then(|p| std::fs::read_to_string(p).ok()) else { return };
+        let mut lines = text.lines().map(str::trim);
+        let (Some(user), Some(masked)) = (lines.next(), lines.next().and_then(unhex)) else { return };
+        if masked.len() != 32 || !valid_name(user) || (!self.user.is_empty() && !self.user.eq_ignore_ascii_case(user)) {
+            return;
+        }
+        let pad = Self::pad(user);
+        self.user = user.to_string();
+        self.saved_key = Some(std::array::from_fn(|i| masked[i] ^ pad[i]));
+        self.remember = true;
+        self.focus = 1;
+    }
+
+    /// After a good sign-in: keep the key if "Remember me" is ticked, otherwise forget it.
+    fn keep_remembered(&mut self) {
+        match (self.remember, self.key, &self.remember_file) {
+            (true, Some(key), Some(path)) => {
+                let pad = Self::pad(&self.user);
+                let masked: Vec<u8> = key.iter().zip(pad).map(|(k, p)| k ^ p).collect();
+                let _ = std::fs::write(path, format!("{}\n{}\n", self.user, hex(&masked)));
+                self.saved_key = Some(key);
+            }
+            _ => {
+                self.saved_key = None;
+                self.forget_remembered();
+            }
+        }
+    }
+
+    fn forget_remembered(&self) {
+        if let Some(p) = &self.remember_file {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+
     fn double(&mut self, id: i32, now: f64) -> bool {
         let twice = self.last_click.0 == id && now - self.last_click.1 < 0.4;
         self.last_click = (id, now);
@@ -431,7 +496,7 @@ impl Front {
 
     fn login_screen(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) {
         let (w, h) = (c.w as i32, c.h as i32);
-        let (pw, ph) = (440, if self.creating { 470 } else { 400 });
+        let (pw, ph) = (440, if self.creating { 420 } else { 350 });
         let (px, py) = ((w - pw) / 2, ((h - ph) / 2 + 40).max(150));
         title(c, art, w / 2, py - 128, now);
         skin::panel(c, px, py, pw, ph);
@@ -456,18 +521,19 @@ impl Front {
             }
         }
 
-        let fields: Vec<u8> = if self.creating { vec![0, 1, 2, 3] } else { vec![0, 1, 3] };
+        // The server's address is built into the game: there is no field for it.
+        let fields: Vec<u8> = if self.creating { vec![0, 1, 2] } else { vec![0, 1] };
         if ev.hit(KEY_TAB) {
             let at = fields.iter().position(|&f| f == self.focus).unwrap_or(0);
             self.focus = fields[(at + 1) % fields.len()];
         }
+        let (user_before, pass_before) = (self.user.clone(), self.pass.is_empty());
         let target = match self.focus {
             0 => &mut self.user,
             1 => &mut self.pass,
-            2 => &mut self.confirm,
-            _ => &mut self.server,
+            _ => &mut self.confirm,
         };
-        let limit = [16, MAX_PASSWORD, MAX_PASSWORD, 48][self.focus.min(3) as usize];
+        let limit = [16, MAX_PASSWORD, MAX_PASSWORD][self.focus.min(2) as usize];
         for &ch in &ev.text {
             let ok = match self.focus {
                 0 => ch.is_ascii_alphanumeric() || ch == '_' || ch == '-',
@@ -481,25 +547,40 @@ impl Front {
         if ev.hit(KEY_BACK) {
             target.pop();
         }
+        // Typing a different name, or clearing the remembered password, forgets the key.
+        if self.saved_key.is_some() && (self.user != user_before || (self.focus == 1 && pass_before && ev.hit(KEY_BACK))) {
+            self.saved_key = None;
+        }
         let (fx, fw) = (px + 30, pw - 60);
         let mut y = py + 62;
         let stars = |s: &str| "*".repeat(s.len());
         for f in fields {
             let (label, value) = match f {
                 0 => ("USERNAME", self.user.clone()),
+                // A remembered password shows as dots until something is typed over it.
+                1 if self.pass.is_empty() && self.saved_key.is_some() && !self.creating => ("PASSWORD", "********".to_string()),
                 1 => ("PASSWORD", stars(&self.pass)),
-                2 => ("CONFIRM PASSWORD", stars(&self.confirm)),
-                _ => ("LOGIN SERVER", self.server.clone()),
+                _ => ("CONFIRM PASSWORD", stars(&self.confirm)),
             };
-            if f == 3 {
-                y += 6;
-            }
             if ui::field(c, art, ev, fx, y, fw, label, &value, self.focus == f, now) {
                 self.focus = f;
             }
             y += 70;
         }
-        let ready = !self.user.is_empty() && !self.pass.is_empty() && !self.server.is_empty() && self.waiting.is_none();
+        // Remember me: a box to tick.
+        let hot = inside(ev, fx, y - 4, 160, 24);
+        c.fill(fx, y, 16, 16, 0x060B11);
+        c.outline(fx, y, 16, 16, if hot { ACCENT } else { MUTE });
+        if self.remember {
+            c.fill(fx + 4, y + 4, 8, 8, ACCENT);
+        }
+        c.text(&art.small, fx + 24, y, "Remember me", if hot { FROST } else { SOFT });
+        if hot && ev.click {
+            self.remember = !self.remember;
+        }
+        y += 26;
+        let has_pass = !self.pass.is_empty() || (self.saved_key.is_some() && !self.creating);
+        let ready = !self.user.is_empty() && has_pass && self.waiting.is_none();
         let label = if self.creating { "Create account" } else { "Sign in" };
         if button(c, &art.body, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
             self.submit_login(now);
