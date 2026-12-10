@@ -58,12 +58,35 @@ enum Draw<'a> {
     Char(&'a Ent, u16),
     Monster(&'a Ent, u16),
     Corpse(usize),
-    Bag,
+    Bag(usize),
+    Vfx(usize),
 }
 
-/// A portal: turning rings in its colour, a bright heart.
-fn portal(c: &mut Canvas, v: &View, x: f32, y: f32, color: u32, now: f64) {
+/// Which bag a loot bag is drawn as, from the best thing inside (as Realm of the Mad God
+/// does): brown for common, then pink, purple, cyan, blue, white; gold holds a dungeon key.
+pub fn bag_kind(items: &[u8]) -> usize {
+    use crate::props::*;
+    let mut best = BAG_BROWN;
+    for it in items.iter().filter_map(|&id| lw_shared::item::item(id)) {
+        let k = if it.slot == lw_shared::item::KEY {
+            BAG_GOLD
+        } else if it.slot == lw_shared::item::RING {
+            [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_WHITE][(it.tier as usize).min(3)]
+        } else {
+            [BAG_BROWN, BAG_BROWN, BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_WHITE][(it.tier as usize).min(6)]
+        };
+        best = best.max(k);
+    }
+    best
+}
+
+/// A portal: a stone ring with a vortex in its colour (pixel art), or, with no art, turning
+/// rings in its colour and a bright heart.
+fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, color: u32, now: f64) {
     let (sx, sy) = v.at(x, y);
+    if art.props.portal(c, sx, sy, v.tile, color, now) {
+        return;
+    }
     let r = 0.9 * v.tile;
     c.disc(sx, sy, r, 0x05080C, 150);
     for k in 0..3 {
@@ -87,7 +110,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if let Some(slot) = g.inside() {
         let e = g.map.pockets[slot].entrance;
         let (x, y) = (e.x as f32 / ONE as f32, e.y as f32 / ONE as f32);
-        portal(c, v, x, y, 0xE8F4FC, now);
+        portal(c, art, v, x, y, 0xE8F4FC, now);
         let (sx, sy) = v.at(x, y);
         c.label(&art.small, sx as i32 - art.small.width("Way out") / 2, (sy - 1.5 * v.tile) as i32, "Way out", 0xE8F4FC);
     }
@@ -100,14 +123,14 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let gate = g.map.portal();
     let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
     if v.sees(gate.0, gate.1) {
-        portal(c, v, gate.0, gate.1, 0x5FD4FF, now);
+        portal(c, art, v, gate.0, gate.1, 0x5FD4FF, now);
         let (sx, sy) = v.at(gate.0, gate.1);
         let label = format!("Realm of {}", g.realm_name);
         c.label(&art.body, sx as i32 - art.body.width(&label) / 2, (sy - 1.9 * v.tile) as i32, &label, 0xE8F4FC);
     }
     for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
         let d = g.content.dungeon(p.dungeon);
-        portal(c, v, p.x, p.y, d.color, now);
+        portal(c, art, v, p.x, p.y, d.color, now);
         let (sx, sy) = v.at(p.x, p.y);
         let label = format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::PLAYER_CAP);
         c.label(&art.small, sx as i32 - art.small.width(&label) / 2, (sy - 1.5 * v.tile) as i32, &label, if p.secs <= 10 { 0xFF5A2A } else { 0xE8F4FC });
@@ -136,9 +159,17 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(corpse.x, corpse.y);
         order.push((sx, sy - 1.0, Draw::Corpse(i)));
     }
-    for bag in g.bags.iter().filter(|b| v.sees(b.x, b.y)) {
+    for (i, bag) in g.bags.iter().enumerate().filter(|(_, b)| v.sees(b.x, b.y)) {
         let (sx, sy) = v.at(bag.x, bag.y);
-        order.push((sx, sy - 2.0, Draw::Bag));
+        order.push((sx, sy - 2.0, Draw::Bag(i)));
+    }
+    for (i, fx) in g.vfx.iter().enumerate() {
+        let (x, y) = if fx.on_me { me } else { (fx.x, fx.y) };
+        if v.sees(x, y) {
+            let (sx, sy) = v.at(x, y);
+            // Just in front of whoever it is on.
+            order.push((sx, sy + 0.5, Draw::Vfx(i)));
+        }
     }
     if g.alive() && g.have_state {
         let (sx, sy) = v.at(me.0, me.1);
@@ -229,7 +260,28 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let mid = art.atlas.body_mid(corpse.skin);
                 art.atlas.draw(c, corpse.skin, DIE, corpse.heading.wrapping_sub(v.angle), At::Time(age), sx, sy + mid, &Look { alpha: (fade * 256.0) as u32, edge: (fade * 256.0) as u32, ..Look::PLAIN });
             }
-            Draw::Bag => c.blit(&art.bag, sx, sy + 2, &Look::PLAIN),
+            Draw::Bag(i) => {
+                let bag = &g.bags[*i];
+                if let Some(p) = &art.props.bags {
+                    // A gentle bob so loot catches the eye.
+                    let bob = ((now * 2.5 + *i as f64).sin() * 0.06 * v.tile as f64) as i32;
+                    c.disc(sx as f32, sy as f32 + 2.0, 0.3 * v.tile, 0x000000, 60);
+                    p.draw(c, bag_kind(&bag.items), sx, sy + 2 - bob.abs(), v.tile, 1.0, &Look::PLAIN);
+                } else {
+                    c.blit(&art.bag, sx, sy + 2, &Look::PLAIN);
+                }
+            }
+            Draw::Vfx(i) => {
+                use crate::vfx::*;
+                let fx = &g.vfx[*i];
+                let t = fx.t(now);
+                let (fx_x, fx_y) = (sx as f32, sy as f32 + 0.35 * v.tile);
+                match fx.kind {
+                    VfxKind::WarpOut => art.props.warp(c, fx_x, fx_y, v.tile, t, false, WARP_COLOR),
+                    VfxKind::WarpIn => art.props.warp(c, fx_x, fx_y, v.tile, t, true, WARP_COLOR),
+                    VfxKind::Sparkle(color) => art.props.sparkle(c, fx_x, fx_y, v.tile, t, color),
+                }
+            }
         }
     }
 }

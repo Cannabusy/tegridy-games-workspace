@@ -1,0 +1,175 @@
+//! Pixel-art props drawn in the world: loot bags, chests, portals, coin piles, and short
+//! effects (warping out and in, drinking a potion). The art is in `content/sprites/props`,
+//! made by `tools/make_props.py`; `index.json` there says each one's frames and anchor.
+//!
+//! Each prop is kept at a whole-number multiple of its own pixels (so the pixels stay square)
+//! and resized to the exact zoom as it is drawn. A new multiple is built only when the zoom
+//! crosses one, so zooming costs nothing.
+//!
+//! If a file is missing the prop is simply absent and the caller draws its old painted shape.
+
+use lw_draw::gfx::{scale_nearest, Canvas, Look, Sprite};
+use lw_shared::json::Json;
+use std::path::Path;
+
+/// One prop: its frames at native size, and the same as sprites at `scale` x.
+pub struct Prop {
+    frames: Vec<Vec<u8>>,
+    w: usize,
+    h: usize,
+    anchor: (f32, f32),
+    pub fps: f32,
+    /// How tall it stands in the world, in tiles.
+    tiles: f32,
+    scale: usize,
+    sprites: Vec<Sprite>,
+}
+
+impl Prop {
+    fn read(dir: &Path, index: &Json, name: &str, tiles: f32) -> Option<Prop> {
+        let d = index.get(name)?;
+        let file = d.get("file")?.str()?;
+        let n = d.get("frames")?.num()? as usize;
+        let img = lw_draw::png::decode(&std::fs::read(dir.join(file)).ok()?).ok()?;
+        let w = img.w / n.max(1);
+        if w == 0 {
+            return None;
+        }
+        let frames = (0..n)
+            .map(|f| {
+                let mut out = Vec::with_capacity(w * img.h * 4);
+                for y in 0..img.h {
+                    let at = (y * img.w + f * w) * 4;
+                    out.extend_from_slice(&img.rgba[at..at + w * 4]);
+                }
+                out
+            })
+            .collect();
+        let a = d.get("anchor")?.items();
+        let anchor = (a.first()?.num()? as f32, a.get(1)?.num()? as f32);
+        let fps = d.get("fps").and_then(|f| f.num()).unwrap_or(0.0) as f32;
+        Some(Prop { frames, w, h: img.h, anchor, fps, tiles, scale: 0, sprites: Vec::new() })
+    }
+
+    pub fn frames(&self) -> usize {
+        self.frames.len()
+    }
+
+    /// Screen pixels per art pixel at this tile size.
+    fn zoom(&self, tile_px: f32) -> f32 {
+        tile_px * self.tiles / self.h as f32
+    }
+
+    fn rescale(&mut self, tile_px: i32) {
+        let k = (self.zoom(tile_px as f32).ceil() as usize).clamp(1, 12);
+        if k == self.scale {
+            return;
+        }
+        self.scale = k;
+        self.sprites = self
+            .frames
+            .iter()
+            .map(|f| {
+                let (px, w, h) = scale_nearest(f, self.w, self.h, k as f32);
+                Sprite::from_rgba(&px, w, h, (self.anchor.0 * k as f32) as i32, (self.anchor.1 * k as f32) as i32)
+            })
+            .collect();
+    }
+
+    /// Draw frame `f` with its anchor at (x, y), sized for `tile` pixels a tile, times `grow`.
+    pub fn draw(&self, c: &mut Canvas, f: usize, x: i32, y: i32, tile: f32, grow: f32, look: &Look) {
+        if let Some(s) = self.sprites.get(f.min(self.sprites.len().saturating_sub(1))) {
+            c.blit_scaled(s, x, y, self.zoom(tile) * grow / self.scale as f32, look);
+        }
+    }
+
+    /// The frame showing at `t` seconds, looping.
+    pub fn frame_at(&self, t: f64) -> usize {
+        ((t * self.fps as f64).max(0.0) as usize) % self.frames.len().max(1)
+    }
+}
+
+/// A colour as a `Look` tint, so white art takes that colour.
+pub fn tint(color: u32, alpha: u32) -> Look {
+    Look { tint: [(color >> 16 & 255) * 257 >> 8, (color >> 8 & 255) * 257 >> 8, (color & 255) * 257 >> 8], alpha, white: 0, edge: alpha }
+}
+
+/// Bag colours, best item inside first: what `bag_kind` returns indexes the bag sheet.
+pub const BAG_BROWN: usize = 0;
+pub const BAG_PINK: usize = 1;
+pub const BAG_PURPLE: usize = 2;
+pub const BAG_CYAN: usize = 3;
+pub const BAG_BLUE: usize = 4;
+pub const BAG_WHITE: usize = 5;
+pub const BAG_GOLD: usize = 6;
+
+pub struct Props {
+    pub bags: Option<Prop>,
+    pub chest: Option<Prop>,
+    pub ring: Option<Prop>,
+    pub swirl: Option<Prop>,
+    pub warp: Option<Prop>,
+    pub sparkle: Option<Prop>,
+    pub coins: Option<Prop>,
+}
+
+impl Props {
+    /// `dir` is the content pack's `sprites` folder.
+    pub fn load(dir: &Path) -> Props {
+        let index = std::fs::read_to_string(dir.join("props").join("index.json")).ok().and_then(|t| Json::parse(&t).ok());
+        let read = |name: &str, tiles: f32| index.as_ref().and_then(|i| Prop::read(dir, i, name, tiles));
+        Props {
+            bags: read("bags", 0.85),
+            chest: read("chest", 1.0),
+            ring: read("portal-ring", 2.0),
+            swirl: read("portal-swirl", 2.0),
+            warp: read("warp", 2.9),
+            sparkle: read("sparkle", 2.0),
+            coins: read("coins", 0.9),
+        }
+    }
+
+    pub fn rescale(&mut self, tile_px: i32) {
+        for p in [&mut self.bags, &mut self.chest, &mut self.ring, &mut self.swirl, &mut self.warp, &mut self.sparkle, &mut self.coins].into_iter().flatten() {
+            p.rescale(tile_px);
+        }
+    }
+
+    /// A portal: the stone ring, the vortex in its colour turning inside. False if there is
+    /// no art (the caller paints one).
+    pub fn portal(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, color: u32, now: f64) -> bool {
+        let (Some(ring), Some(swirl)) = (&self.ring, &self.swirl) else { return false };
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        // A soft glow on the ground under it.
+        let pulse = 0.85 + 0.15 * (now * 2.4).sin() as f32;
+        c.disc(x as f32, y as f32 + tile * 0.05, tile * 1.05 * pulse, color, 46);
+        swirl.draw(c, swirl.frame_at(now), x, y, tile, 1.0, &tint(color, 256));
+        ring.draw(c, 0, x, y, tile, 1.0, &Look::PLAIN);
+        true
+    }
+
+    /// A warp beam at (x, y), the feet. `t` runs 0 to 1. Leaving plays it forwards (the beam
+    /// lifts away); arriving plays it backwards (it comes down and settles).
+    pub fn warp(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, t: f32, arriving: bool, color: u32) {
+        if let Some(w) = &self.warp {
+            let n = w.frames();
+            let k = ((t.clamp(0.0, 0.999) * n as f32) as usize).min(n - 1);
+            let f = if arriving { n - 1 - k } else { k };
+            w.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &tint(color, 256));
+        } else {
+            // No art: a fading ring.
+            c.ring(x, y, tile * (0.4 + t), 3.0, color, ((1.0 - t) * 230.0) as u32);
+        }
+    }
+
+    /// Sparkles rising round a character (a potion, a heal). `t` runs 0 to 1.
+    pub fn sparkle(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, t: f32, color: u32) {
+        if let Some(s) = &self.sparkle {
+            let n = s.frames();
+            let f = ((t.clamp(0.0, 0.999) * n as f32) as usize).min(n - 1);
+            s.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &tint(color, 256));
+        } else {
+            c.ring(x, y - t * tile, tile * 0.5, 2.0, color, ((1.0 - t) * 230.0) as u32);
+        }
+    }
+}

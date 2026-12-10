@@ -1,0 +1,88 @@
+{
+ "bags": {
+  "file": "props/bags.png",
+  "frames": 7,
+  "w": 18,
+  "h": 18,
+  "anchor": [
+   9,
+   16
+  ],
+  "fps": 0,
+  "names": [
+   "brown",
+   "pink",
+   "purple",
+   "cyan",
+   "blue",
+   "white",
+   "gold"
+  ]
+ },
+ "chest": {
+  "file": "props/chest.png",
+  "frames": 2,
+  "w": 22,
+  "h": 20,
+  "anchor": [
+   11,
+   18
+  ],
+  "fps": 0
+ },
+ "portal-ring": {
+  "file": "props/portal-ring.png",
+  "frames": 1,
+  "w": 40,
+  "h": 40,
+  "anchor": [
+   20,
+   21
+  ],
+  "fps": 0
+ },
+ "portal-swirl": {
+  "file": "props/portal-swirl.png",
+  "frames": 8,
+  "w": 40,
+  "h": 40,
+  "anchor": [
+   20,
+   21
+  ],
+  "fps": 10
+ },
+ "warp": {
+  "file": "props/warp.png",
+  "frames": 12,
+  "w": 24,
+  "h": 56,
+  "anchor": [
+   12,
+   52
+  ],
+  "fps": 20
+ },
+ "sparkle": {
+  "file": "props/sparkle.png",
+  "frames": 10,
+  "w": 32,
+  "h": 40,
+  "anchor": [
+   16,
+   30
+  ],
+  "fps": 18
+ },
+ "coins": {
+  "file": "props/coins.png",
+  "frames": 5,
+  "w": 46,
+  "h": 45,
+  "anchor": [
+   23,
+   43
+  ],
+  "fps": 0
+ }
+}

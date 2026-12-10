@@ -19,6 +19,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod assets;
+mod props;
+mod vfx;
 mod game;
 mod net;
 mod render;
