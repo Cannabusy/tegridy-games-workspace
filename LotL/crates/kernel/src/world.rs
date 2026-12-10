@@ -16,8 +16,12 @@ use crate::rng::{below, mix, roll, StateHash};
 use crate::shot::shot_pos;
 use std::sync::Arc;
 use crate::terrain::{self, move_step, Terrain};
+use crate::nav::Nav;
 
 pub const NONE: u32 = u32::MAX;
+/// The `camp` of a monster that roams its danger ring instead of guarding a place: when it
+/// dies it comes back somewhere else in the ring, out of every player's sight.
+pub const ROAMER: u32 = u32::MAX - 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -261,6 +265,11 @@ pub struct Monster {
     pub respawn_at: u32,
     /// Stunned until this tick: no moving, no firing.
     pub stun_until: u32,
+    /// Where it is walking to get around a wall, when `way_on`; see `kernel::nav`.
+    pub way: V2,
+    pub way_on: bool,
+    /// Could it see its target (no wall between) when it last looked?
+    pub sees: bool,
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -301,6 +310,13 @@ pub const V_HEAL: u8 = 4;
 pub const V_WEAPON: u8 = 8;
 
 impl Monster {
+    /// A monster at full health at `home`.
+    pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, way: home, way_on: false, sees: true };
+        m.hp = m.max_hp(content);
+        m
+    }
+
     pub fn max_hp(&self, content: &Content) -> i32 {
         (monster_hp(self.tier) as i64 * content.monster(self.kind).hp_pct as i64 / 100) as i32
     }
@@ -417,6 +433,9 @@ pub struct World {
     fills: Vec<Fill>,
     refunds: Vec<Refund>,
     heals: Vec<(V2, Fx, i32)>,
+    /// Where the visitors in the realm are this tick: nothing spawns within sight of them.
+    hide: Vec<V2>,
+    nav: Nav,
     level_seen: [bool; MAX_LEVEL as usize + 1],
     tier_seen: [bool; MAX_TIER as usize + 1],
     weapon_seen: [bool; MAX_WEAPON as usize + 1],
@@ -444,6 +463,34 @@ fn seg_hit(p0: V2, p1: V2, c: V2, r: Fx) -> bool {
     qx * qx + qy * qy <= r as i64 * r as i64
 }
 
+/// Harsh ground (sand, snow, swamp) has its own kind of monster in each tier.
+fn harsh(tile: u8) -> bool {
+    matches!(tile, terrain::SAND | terrain::SNOW | terrain::SWAMP)
+}
+
+/// A random spot in danger ring `tier` for a monster to appear: open ground, not hard against
+/// a wall, not in a boss lair, and out of sight of everyone in `hide`. A few tries from roll
+/// `r`; None when they all fail (the caller tries again later).
+fn find_spot(map: &Terrain, tier: u8, r: u64, hide: &[V2]) -> Option<V2> {
+    let (island, realm) = (map.island, map.realm());
+    let band = terrain::ring_band(island);
+    for attempt in 0..12u64 {
+        let rr = mix(r ^ attempt.wrapping_mul(0x9E37_79B9));
+        let dist = terrain::ring_start(island, tier as i32) + ONE + below(rr, (band - 2 * ONE).max(ONE) as u32) as Fx;
+        let at = realm.step((rr >> 16 & 0xFFFF) as Angle, dist as i64);
+        let t = map.at(at);
+        if terrain::blocked(t) || matches!(t, terrain::SHALLOW | terrain::MARBLE) || map.ring(at) != tier {
+            continue;
+        }
+        let near_wall = [(ONE, 0), (-ONE, 0), (0, ONE), (0, -ONE)].iter().any(|&(dx, dy)| map.at(V2::new(at.x + dx, at.y + dy)) == terrain::WALL);
+        if near_wall || map.lair_at(at).is_some() || hide.iter().any(|h| h.dist2(at) < sq(SPAWN_HIDE)) {
+            continue;
+        }
+        return Some(at);
+    }
+    None
+}
+
 impl World {
     pub fn new(cfg: WorldConfig, content: Arc<Content>) -> World {
         let terrain = Terrain::generate(cfg.seed, cfg.side_tiles, &content.pois);
@@ -453,37 +500,33 @@ impl World {
         let inner = terrain::RING_INNER;
         let band = terrain::ring_band(cfg.side_tiles);
 
-        // Camps sit in rings around the landing glade: the further out, the higher the tier.
-        // What lives in a camp depends on the ground it stands on, and one camp in twelve of
-        // the third ring or beyond is a boss's lair.
+        // Hunting grounds: points over the danger rings where residents go to hunt. Nothing is
+        // tied to them; the monsters roam whole rings (below).
         let mut camps = Vec::new();
         let mut monsters = Vec::new();
         for k in 0..cfg.camps {
             let r = roll(cfg.seed, k, P_CAMP);
-            let tier: u8 = match below(r, 100) {
-                0..=29 => 1,
-                30..=54 => 2,
-                55..=74 => 3,
-                75..=89 => 4,
-                _ => 5,
-            };
+            let tier = 1 + below(r, MAX_TIER as u32) as u8;
             let dist = inner + band * (tier as i32 - 1) + below(roll(cfg.seed, k, P_CAMP + 1), band as u32) as Fx;
-            let pos = realm.step((r & 0xFFFF) as Angle, dist as i64);
-            let harsh = matches!(terrain.at(pos), terrain::SAND | terrain::SNOW | terrain::SWAMP);
-            let boss = tier >= 3 && k % 12 == 11;
-            let pack = if boss { 3 } else { 3 + below(roll(cfg.seed, k, P_CAMP + 2), 3) };
-            for j in 0..pack {
-                let rr = roll(cfg.seed, k * 8 + j, P_CAMP + 3);
-                let lair = boss && j == 0;
-                let kind = if lair { content.lairs[(r >> 24) as usize % content.lairs.len()] } else { content.kind_for(tier, harsh) };
-                let home = if lair { pos } else { pos.step((rr & 0xFFFF) as Angle, (tiles(1) + below(rr, tiles(3) as u32) as Fx) as i64) };
-                let mut m = Monster { camp: k, pocket: 255, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0 };
-                m.hp = m.max_hp(&content);
-                monsters.push(m);
-            }
-            camps.push(Camp { pos, tier, boss });
+            camps.push(Camp { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), tier, boss: false });
         }
-        // Points of interest hold camps of their own, as dangerous as the ring they stand in.
+        // Boss lairs: the boss in the middle of its arena, two guards with it. The further out
+        // the lair, the later in the list of lair bosses its boss comes from.
+        for (n, lair) in terrain.lairs.iter().enumerate() {
+            let k = camps.len() as u32;
+            let (pos, tier) = (lair.center(), lair.ring.clamp(1, MAX_TIER));
+            let r = roll(cfg.seed ^ 0x1A12, n as u32, P_CAMP);
+            let span = (terrain::RINGS - 2).max(1) as usize;
+            let pick = ((tier as usize).saturating_sub(3) * content.lairs.len() / span + (r & 1) as usize).min(content.lairs.len() - 1);
+            monsters.push(Monster::new(k, 255, content.lairs[pick], tier, pos, &content));
+            for g in 0..2 {
+                let home = V2::new(pos.x + if g == 0 { -tiles(3) } else { tiles(3) }, pos.y + tiles(2));
+                monsters.push(Monster::new(k, 255, content.kind_for(tier, false), tier, home, &content));
+            }
+            camps.push(Camp { pos, tier, boss: true });
+        }
+        // Points of interest hold camps of their own, as dangerous as the ring they stand in,
+        // of the enemies the prefab names (or the ring's own).
         for (s, site) in terrain.pois.iter().enumerate() {
             let Some(def) = content.pois.get(site.def as usize) else { continue };
             for (j, &(cx, cy)) in def.camps.iter().enumerate() {
@@ -493,14 +536,34 @@ impl World {
                 for m in 0..4u32 {
                     let rr = roll(cfg.seed ^ 0x9015, (s as u32) << 8 | (j as u32) << 3 | m, P_CAMP + 3);
                     let mut home = pos.step((rr & 0xFFFF) as Angle, (ONE / 2 + below(rr, tiles(2) as u32) as Fx) as i64);
-                    if terrain::blocked(terrain.at(home)) {
+                    if terrain::blocked(terrain.at(home)) || !terrain.line_open(pos, home, 0, true) {
                         home = pos;
                     }
-                    let mut mon = Monster { camp: k, pocket: 255, kind: content.kind_for(tier, false), phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0 };
-                    mon.hp = mon.max_hp(&content);
-                    monsters.push(mon);
+                    let kind = if def.kinds.is_empty() { content.kind_for(tier, false) } else { def.kinds[below(mix(rr), def.kinds.len() as u32) as usize] };
+                    monsters.push(Monster::new(k, 255, kind, tier, home, &content));
                 }
                 camps.push(Camp { pos, tier, boss: false });
+            }
+        }
+        // Roamers: every danger ring holds monsters in proportion to its land, scattered over
+        // the whole ring. Each comes back somewhere new in its ring when killed.
+        let island = cfg.side_tiles;
+        for tier in 1..=MAX_TIER {
+            let (r0, r1) = ((terrain::ring_start(island, tier as i32) >> FX_SHIFT) as i64, ((terrain::ring_start(island, tier as i32) + band) >> FX_SHIFT) as i64);
+            let area = 355 * (r1 * r1 - r0 * r0) / 113;
+            let count = (area * ROAMERS_PER_MTILE as i64 / 1_000_000) as u32;
+            for j in 0..count {
+                let r = roll(cfg.seed ^ 0x40A3 ^ (tier as u64) << 40, j, P_CAMP + 5);
+                let mut m = Monster::new(ROAMER, 255, content.kind_for(tier, false), tier, realm, &content);
+                match find_spot(&terrain, tier, r, &[]) {
+                    Some(at) => {
+                        (m.home, m.pos) = (at, at);
+                        m.kind = content.kind_for(tier, harsh(terrain.at(at)));
+                        m.hp = m.max_hp(&content);
+                    }
+                    None => m.respawn_at = SPAWN_RETRY,
+                }
+                monsters.push(m);
             }
         }
 
@@ -509,7 +572,9 @@ impl World {
         for (i, p) in terrain.pockets.iter().enumerate() {
             instances.push(Instance { open: false, dungeon: 0, close_at: 0, first: monsters.len() as u32, seed: 0 });
             for &home in p.homes.iter().chain(std::iter::once(&p.boss)) {
-                monsters.push(Monster { camp: 0, pocket: i as u8, kind: 0, phase: 0, clock: 0, tier: 1, home, pos: home, hp: 1, target: NONE, fire_cd: 0, volleys: 0, respawn_at: u32::MAX, stun_until: 0 });
+                let mut m = Monster::new(0, i as u8, 0, 1, home, &content);
+                (m.hp, m.respawn_at) = (1, u32::MAX);
+                monsters.push(m);
             }
         }
         // Standing portals: a few sites per dungeon that has them, placed by the seed.
@@ -554,6 +619,8 @@ impl World {
             fills: Vec::new(),
             refunds: Vec::new(),
             heals: Vec::new(),
+            hide: Vec::new(),
+            nav: Nav::default(),
             level_seen: [false; MAX_LEVEL as usize + 1],
             tier_seen: [false; MAX_TIER as usize + 1],
             weapon_seen: [false; MAX_WEAPON as usize + 1],
@@ -661,7 +728,7 @@ impl World {
     /// Put one more enemy into the realm at `pos`, belonging to no camp: it does not come
     /// back when killed. For tools and tests; the game itself spawns from camps and dungeons.
     pub fn spawn_monster(&mut self, kind: u8, tier: u8, pos: V2) -> u32 {
-        let mut m = Monster { camp: NONE, pocket: 255, kind, phase: 0, clock: 0, tier: tier.clamp(1, MAX_TIER), home: pos, pos, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0 };
+        let mut m = Monster::new(NONE, 255, kind, tier.clamp(1, MAX_TIER), pos, &self.content);
         m.hp = m.max_hp(&self.content);
         self.monsters.push(m);
         self.monsters.len() as u32 - 1
@@ -885,25 +952,56 @@ impl World {
         }
 
         // 4. Monsters: respawn, target, then whatever their current phase says: move and attack.
+        // Nothing appears where a visitor could see it: these are the places to keep clear of.
+        self.hide.clear();
+        for c in self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && self.terrain.pocket_at(c.pos).is_none()) {
+            self.hide.push(c.pos);
+        }
+        self.nav.used = 0;
         for i in 0..self.monsters.len() {
             let mut m = self.monsters[i];
             let def = content.monster(m.kind);
             let max_hp = m.max_hp(&content);
             if m.respawn_at != 0 {
                 if tick >= m.respawn_at {
+                    if m.camp == ROAMER {
+                        // Back somewhere else in its ring, out of everyone's sight.
+                        let r = roll(self.cfg.seed ^ (i as u64) << 24, tick, P_SPAWN + 7);
+                        match find_spot(&self.terrain, m.tier, r, &self.hide) {
+                            Some(at) => {
+                                m.home = at;
+                                m.kind = content.kind_for(m.tier, harsh(self.terrain.at(at)));
+                            }
+                            None => m.respawn_at = tick + SPAWN_RETRY,
+                        }
+                    } else if m.pocket == 255 && self.hide.iter().any(|h| h.dist2(m.home) < sq(SPAWN_HIDE)) {
+                        // A camp or a lair waits until nobody is looking.
+                        m.respawn_at = tick + SPAWN_RETRY;
+                    }
+                }
+                if m.respawn_at != 0 && tick >= m.respawn_at {
                     m.respawn_at = 0;
                     m.pos = m.home;
-                    m.hp = max_hp;
+                    m.hp = m.max_hp(&content);
                     m.target = NONE;
-                    (m.phase, m.clock) = (0, 0);
+                    (m.phase, m.clock, m.way_on, m.sees) = (0, 0, false, true);
                 }
                 self.monsters[i] = m;
                 continue;
             }
+            // A boss guarding a room (a lair, or a dungeon's boss chamber) only fights whoever
+            // comes into the room, and never leaves it: it cannot be pulled through walls.
+            let room = (def.boss && m.camp != NONE).then_some(m.home);
+            let in_room = |p: V2, slack: Fx| room.map_or(true, |c| terrain::in_room(c, terrain::LAIR_HALF + slack, p));
             if m.target != NONE {
                 let t = &self.chars[m.target as usize];
-                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + def.aggro()) {
+                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + def.aggro()) || !in_room(t.pos, ONE) {
                     m.target = NONE;
+                    m.way_on = false;
+                    // A roamer that lost its quarry makes its home where it stands.
+                    if m.camp == ROAMER && self.terrain.ring(m.pos) == m.tier && !terrain::blocked(self.terrain.at(m.pos)) {
+                        m.home = m.pos;
+                    }
                 }
             }
             if tick < m.stun_until {
@@ -911,17 +1009,47 @@ impl World {
                 continue;
             }
             if m.target == NONE && (tick + i as u32) % 10 == 0 {
+                // The nearest character it can see: walls hide players.
                 let (mut best, mut best_d) = (NONE, sq(def.aggro()));
-                let (pos, chars) = (m.pos, &self.chars);
+                let (pos, chars, map) = (m.pos, &self.chars, &self.terrain);
                 self.char_grid.around(pos, def.aggro(), |id| {
-                    let d = chars[id as usize].pos.dist2(pos);
-                    if d < best_d {
+                    let p = chars[id as usize].pos;
+                    let d = p.dist2(pos);
+                    if d < best_d && in_room(p, 0) && map.line_open(pos, p, 0, false) {
                         best_d = d;
                         best = id;
                     }
                 });
                 m.target = best;
+                m.sees = true;
             }
+            // Where it is going (its target, or home), and whether a wall is in the way: then
+            // it follows a path round (re-planned every `PATH_EVERY` ticks, staggered).
+            let walk_r = def.radius().min(tenths(3));
+            let dest = if m.target != NONE { self.chars[m.target as usize].pos } else { m.home };
+            if (tick + i as u32) % PATH_EVERY == 0 && m.pos.dist2(dest) > sq(ONE / 2) {
+                if m.target != NONE {
+                    m.sees = self.terrain.line_open(m.pos, dest, 0, false);
+                }
+                if self.terrain.line_open(m.pos, dest, walk_r, true) {
+                    m.way_on = false;
+                } else if self.nav.used < PATHS_PER_TICK {
+                    match self.nav.route(&self.terrain, m.pos, dest, walk_r) {
+                        Some(w) => (m.way, m.way_on) = (w, true),
+                        None => m.way_on = false,
+                    }
+                }
+            }
+            if m.way_on && m.pos.dist2(m.way) < sq(ONE / 4) {
+                m.way_on = false;
+            }
+            let detour = m.way_on.then(|| m.pos.angle_to(m.way));
+            let walk = |m: &mut Monster, a: Angle, speed: Fx, map: &Terrain| {
+                let to = move_step(m.pos, Some(a), speed, map);
+                if in_room(to, -ONE / 2) || !in_room(m.pos, -ONE / 2) {
+                    m.pos = to;
+                }
+            };
             if m.target != NONE {
                 self.stats.engaged += 1;
                 // Losing health moves it to its next phase, and each phase starts its own clock.
@@ -935,6 +1063,8 @@ impl World {
                 let aim = m.pos.angle_to(tp);
                 let d2 = m.pos.dist2(tp);
                 let heading = match ph.movement {
+                    // With a wall in the way, keeping distance means nothing: go round it.
+                    _ if detour.is_some() && ph.movement != Move::Still => detour,
                     Move::Chase(keep) => (d2 > sq(tiles(keep))).then_some(aim),
                     Move::Circle(keep) => Some(if d2 > sq(tiles(keep + 1)) {
                         aim
@@ -946,20 +1076,37 @@ impl World {
                     Move::Still => None,
                 };
                 if let Some(a) = heading {
-                    // The same walking rule as characters: slide along a dungeon wall, never stick.
-                    m.pos = move_step(m.pos, Some(a), MON_SPEED * ph.speed_pct as Fx / 100, &self.terrain);
+                    // The same walking rule as characters: slide along a wall, never stick.
+                    walk(&mut m, a, MON_SPEED * ph.speed_pct as Fx / 100, &self.terrain);
                 }
+                let before = m.pos;
                 m.pos = self.spread(i as u32, m.pos, def.radius());
-                for attack in &ph.attacks {
-                    if (m.clock + attack.offset as u32) % attack.period as u32 == 0 {
-                        self.monster_attack(&m, attack, aim);
-                        m.volleys += 1;
+                if !in_room(m.pos, -ONE / 2) && in_room(before, -ONE / 2) {
+                    m.pos = before;
+                }
+                // Nothing to shoot at through a wall; a boss's patterns go on regardless.
+                if m.sees || def.boss {
+                    for attack in &ph.attacks {
+                        if (m.clock + attack.offset as u32) % attack.period as u32 == 0 {
+                            self.monster_attack(&m, attack, aim);
+                            m.volleys += 1;
+                        }
                     }
                 }
             } else {
                 m.clock = 0;
-                if m.pos.dist2(m.home) > sq(ONE) {
-                    m.pos = move_step(m.pos, Some(m.pos.angle_to(m.home)), MON_SPEED * 2, &self.terrain);
+                // Roamers stroll about their part of the ring now and then.
+                if m.camp == ROAMER && (tick + i as u32 * 37) % STROLL_EVERY == 0 {
+                    let r = roll(self.cfg.seed ^ (i as u64) << 24, tick, P_SPAWN + 8);
+                    let to = m.home.step((r & 0xFFFF) as Angle, (tiles(2) + below(r >> 16, tiles(4) as u32) as Fx) as i64);
+                    if self.terrain.ring(to) == m.tier && !terrain::blocked(self.terrain.at(to)) && self.terrain.line_open(m.home, to, walk_r, true) {
+                        m.home = to;
+                    }
+                }
+                let far = m.pos.dist2(m.home);
+                if far > sq(ONE) {
+                    let a = detour.unwrap_or_else(|| m.pos.angle_to(m.home));
+                    walk(&mut m, a, if far > sq(tiles(6)) { MON_SPEED * 2 } else { MON_SPEED }, &self.terrain);
                 }
                 if (tick + i as u32) % 10 == 0 {
                     m.pos = self.spread(i as u32, m.pos, def.radius());
@@ -1282,7 +1429,10 @@ impl World {
         if stun > 0 {
             m.stun_until = tick + if def.boss { stun as u32 / 5 } else { stun as u32 };
         }
-        if m.target == NONE {
+        // Hit from afar it turns on whoever hit it, unless it is a boss guarding a room and
+        // the shooter is outside it (see the boss room rule in `step`).
+        let guards_room = def.boss && m.camp != NONE;
+        if m.target == NONE && (!guards_room || terrain::in_room(m.home, terrain::LAIR_HALF, self.chars[owner as usize].pos)) {
             m.target = owner;
         }
         if m.hp > 0 {
@@ -1387,7 +1537,7 @@ impl World {
         for (j, m) in self.monsters[first..=first + MINIONS].iter_mut().enumerate() {
             m.kind = if j == MINIONS { d.boss } else { d.minion };
             m.home = if j == MINIONS { pocket.boss } else { pocket.homes[j] };
-            (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until) = (d.tier, m.home, NONE, 0, 0, 0, 0);
+            (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until, m.way_on) = (d.tier, m.home, NONE, 0, 0, 0, 0, false);
             m.hp = m.max_hp(&content);
         }
         self.portals.push(Portal { pos: at, dungeon: kind, pocket: i as u8, expires: tick + secs(life_secs) });

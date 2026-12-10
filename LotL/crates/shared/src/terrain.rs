@@ -48,9 +48,11 @@ pub const fn camp_reach(side_tiles: i32) -> Fx {
     tiles(side_tiles / 2 - 24)
 }
 
-/// Danger comes in five rings around the middle, from just outside the landing glade out to
-/// where camps stop. Ring `t` (1..=5) starts at `ring_start(island, t)`.
-pub const RINGS: i32 = 5;
+/// Danger comes in ten rings around the middle, from just outside the landing glade out to
+/// where camps stop. Ring `t` (1..=10) starts at `ring_start(island, t)`.
+pub const RINGS: i32 = 10;
+/// The Wilderness starts with this ring: the last two rings lie past the ditch.
+pub const WILD_RING: i32 = 9;
 pub const RING_INNER: Fx = GLADE_RADIUS + tiles(6);
 pub const fn ring_band(island: i32) -> Fx {
     let b = (camp_reach(island) - RING_INNER) / RINGS;
@@ -59,9 +61,35 @@ pub const fn ring_band(island: i32) -> Fx {
 pub const fn ring_start(island: i32, ring: i32) -> Fx {
     RING_INNER + ring_band(island) * (ring - 1)
 }
-/// The Wilderness Ditch runs where the last ring starts: everything beyond it is the Wilderness.
+/// The Wilderness Ditch runs where `WILD_RING` starts: everything beyond it is the Wilderness.
 pub const fn ditch_radius(island: i32) -> Fx {
-    ring_start(island, RINGS)
+    ring_start(island, WILD_RING)
+}
+
+/// A boss lair out in the realm: a walled arena with a few doorways and pillars for cover.
+/// Its boss only notices players who come inside (see `Lair::inside`), so it cannot be pulled
+/// out through the walls.
+pub const LAIR_SIDE: i32 = 15;
+/// How far from a lair's centre (on either axis) still counts as inside it.
+pub const LAIR_HALF: Fx = tiles(LAIR_SIDE / 2) - ONE / 2;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Lair {
+    /// Its top-left tile.
+    pub corner: (i32, i32),
+    pub ring: u8,
+}
+
+impl Lair {
+    pub fn center(&self) -> V2 {
+        V2::new(tiles(self.corner.0 + LAIR_SIDE / 2) + ONE / 2, tiles(self.corner.1 + LAIR_SIDE / 2) + ONE / 2)
+    }
+}
+
+/// Is `p` inside the square room of half-width `half` around `c`? Boss rooms are squares.
+#[inline]
+pub fn in_room(c: V2, half: Fx, p: V2) -> bool {
+    (p.x - c.x).abs() <= half && (p.y - c.y).abs() <= half
 }
 
 /// A prefab point of interest, made in the editor: a little grid of tiles stamped onto the
@@ -76,9 +104,12 @@ pub struct PoiDef {
     pub cells: Vec<u8>,
     /// Monster camps inside it, in tiles from its corner.
     pub camps: Vec<(u8, u8)>,
-    /// The danger rings (1..=5) it may stand in, and how many the generator tries to place.
+    /// The danger rings (1..=10) it may stand in, and how many the generator tries to place.
     pub rings: (u8, u8),
     pub count: u8,
+    /// The enemies that live in its camps (content enemy indices). Empty: whatever lives in
+    /// the ring it stands in.
+    pub kinds: Vec<u8>,
 }
 
 pub const POI_KEEP: u8 = 255;
@@ -100,7 +131,7 @@ pub const POI_LEGEND: [(char, u8); 11] = [
 
 impl PoiDef {
     pub fn new(id: &str) -> PoiDef {
-        PoiDef { id: id.into(), name: id.into(), w: 9, h: 7, cells: vec![POI_KEEP; 63], camps: Vec::new(), rings: (1, 5), count: 2 }
+        PoiDef { id: id.into(), name: id.into(), w: 9, h: 7, cells: vec![POI_KEEP; 63], camps: Vec::new(), rings: (1, 5), count: 2, kinds: Vec::new() }
     }
 
     pub fn cell(&self, x: i32, y: i32) -> u8 {
@@ -180,13 +211,15 @@ pub struct Terrain {
     pub tiles: Vec<u8>,
     pub pockets: Vec<Pocket>,
     pub pois: Vec<PoiSite>,
+    /// Boss lairs out in the realm.
+    pub lairs: Vec<Lair>,
     /// Beyond this distance from the middle is the Wilderness.
     pub ditch: Fx,
 }
 
-/// Can this tile be stood on? Only the sea (the edge of the world) and dungeon walls block:
-/// the realm has no walls (prefab walls are stamped as stone), so nothing out there can snag
-/// a player, a resident or a monster. Shallows only slow (see `move_step`).
+/// Can this tile be stood on? The sea (the edge of the world) and walls block: dungeon rock,
+/// and out in the realm the raised walls of prefabs, lairs and ruins. Shallows only slow (see
+/// `move_step`). Monsters find their way around walls with `kernel::nav`.
 #[inline]
 pub fn blocked(tile: u8) -> bool {
     tile == OCEAN || tile == WALL
@@ -273,7 +306,7 @@ impl Terrain {
                 map[(y * total + x) as usize] = tile;
             }
         }
-        let sites = place_pois(&mut map, seed, island, total, pois);
+        let (sites, lairs) = place_pois(&mut map, seed, island, total, pois);
 
         // Instance space: a strip of solid rock beside the island's square, never part of the
         // realm. Each slot gets a cave now so its monsters have somewhere to sleep; a new cave
@@ -283,7 +316,7 @@ impl Terrain {
                 map[(y * total + x) as usize] = WALL;
             }
         }
-        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois: sites, ditch: ditch_radius(island) };
+        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois: sites, lairs, ditch: ditch_radius(island) };
         for slot in 0..(COLUMNS * (total / POCKET_PITCH)) as usize {
             terrain.pockets.push(Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0) });
             terrain.carve(slot, seed ^ slot as u64);
@@ -424,38 +457,91 @@ impl Terrain {
     pub fn in_lobby(&self, p: V2) -> bool {
         p.dist2(self.lobby()) <= sq(LOBBY_RADIUS + ONE)
     }
+
+    /// Is the straight line from `a` to `b` open? With `walk`, for something `r` wide walking
+    /// it (sea and walls block); otherwise for sight and bullets (only walls block). Samples
+    /// every quarter tile along the line and on both of its edges.
+    pub fn line_open(&self, a: V2, b: V2, r: Fx, walk: bool) -> bool {
+        let (dx, dy) = ((b.x - a.x) as i64, (b.y - a.y) as i64);
+        let len = (dx * dx + dy * dy).isqrt();
+        let n = (len / (ONE as i64 / 4)).max(1);
+        let (px, py) = if len > 0 { (-dy * r as i64 / len, dx * r as i64 / len) } else { (0, 0) };
+        let stops = |t: u8| if walk { blocked(t) } else { t == WALL };
+        for k in 1..=n {
+            let (x, y) = (a.x as i64 + dx * k / n, a.y as i64 + dy * k / n);
+            for (ox, oy) in [(0, 0), (px, py), (-px, -py)] {
+                if stops(self.at(V2::new((x + ox) as Fx, (y + oy) as Fx))) {
+                    return false;
+                }
+                if r == 0 {
+                    break;
+                }
+            }
+        }
+        true
+    }
+
+    /// The lair whose room `p` is inside, if any.
+    pub fn lair_at(&self, p: V2) -> Option<usize> {
+        self.lairs.iter().position(|l| in_room(l.center(), LAIR_HALF, p))
+    }
 }
 
-/// Place the points of interest, join them to the middle with roads, dig the Wilderness
-/// Ditch, and stamp the prefabs. Integers only, like the rest of generation.
-fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef]) -> Vec<PoiSite> {
+/// Place the points of interest and boss lairs, join them to the middle with roads, dig the
+/// Wilderness Ditch, stamp the prefabs and lairs, and scatter ruined walls over the open land.
+/// Integers only, like the rest of generation.
+fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef]) -> (Vec<PoiSite>, Vec<Lair>) {
     let mid = island / 2;
     let dist = |x: i32, y: i32| (((x - mid) * (x - mid) + (y - mid) * (y - mid)) as u32).isqrt() as i32;
     let ditch = ditch_radius(island) >> FX_SHIFT;
+    let band = ring_band(island) >> FX_SHIFT;
     let get = |map: &[u8], x: i32, y: i32| if x < 0 || y < 0 || x >= island || y >= island { OCEAN } else { map[(y * total + x) as usize] };
 
+    // Everything placed so far, as rectangles (x, y, w, h): new things keep 6 tiles from them.
+    let mut taken: Vec<(i32, i32, i32, i32)> = Vec::new();
+    let apart = |taken: &[(i32, i32, i32, i32)], x0: i32, y0: i32, w: i32, h: i32, gap: i32| {
+        taken.iter().all(|&(x, y, ow, oh)| x0 + w + gap <= x || x + ow + gap <= x0 || y0 + h + gap <= y || y + oh + gap <= y0)
+    };
+    // A spot for something w x h somewhere in ring `ring`, from roll `r`: its top-left corner.
+    let spot = |map: &[u8], taken: &[(i32, i32, i32, i32)], r: u64, ring: i32, w: i32, h: i32| -> Option<(i32, i32)> {
+        let at = (ring_start(island, ring) >> FX_SHIFT) + w.max(h) / 2 + 1 + ((r >> 8) % (band - w.max(h) / 2).max(1) as u64) as i32;
+        let (cx, cy) = angle_step(mid, mid, ((r >> 24) & 0xFFFF) as Angle, at);
+        let (x0, y0) = (cx - w / 2, cy - h / 2);
+        let land = (y0..y0 + h).all(|y| (x0..x0 + w).all(|x| !matches!(get(map, x, y), OCEAN | MARBLE)));
+        let clear = (dist(cx, cy) - ditch).abs() > w.max(h) / 2 + 3;
+        (land && clear && apart(taken, x0, y0, w, h, 6) && dist(cx, cy) > (GLADE_RADIUS >> FX_SHIFT) + w.max(h)).then_some((x0, y0))
+    };
+
     // Sites: each prefab `count` times, in one of its rings, on dry land, apart from the others
-    // and clear of the ditch.
+    // and clear of the ditch. The count is for a full-sized realm and shrinks with a small one.
+    let scale = |count: u32| (count * (island as u32).min(1000) / 1000).max(count.min(1));
     let mut sites: Vec<PoiSite> = Vec::new();
     for (d, def) in defs.iter().enumerate().take(255) {
         let (w, h) = (def.w as i32, def.h as i32);
         let (lo, hi) = (def.rings.0.clamp(1, RINGS as u8) as i32, def.rings.1.clamp(def.rings.0.max(1), RINGS as u8) as i32);
-        for k in 0..def.count as u32 {
+        for k in 0..scale(def.count as u32) {
             for attempt in 0..16u32 {
                 let r = mix(seed ^ 0x9015_0000 ^ (d as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
                 let ring = lo + (r % (hi - lo + 1) as u64) as i32;
-                let band = ring_band(island) >> FX_SHIFT;
-                let at = (ring_start(island, ring) >> FX_SHIFT) + w.max(h) / 2 + 1 + ((r >> 8) % (band - w.max(h) / 2).max(1) as u64) as i32;
-                let (cx, cy) = angle_step(mid, mid, ((r >> 24) & 0xFFFF) as Angle, at);
-                let (x0, y0) = (cx - w / 2, cy - h / 2);
-                let land = (y0..y0 + h).all(|y| (x0..x0 + w).all(|x| !matches!(get(map, x, y), OCEAN | MARBLE)));
-                let clear = (dist(cx, cy) - ditch).abs() > w.max(h) / 2 + 3;
-                let apart = sites.iter().all(|s| {
-                    let o = &defs[s.def as usize];
-                    x0 + w + 6 <= s.corner.0 || s.corner.0 + o.w as i32 + 6 <= x0 || y0 + h + 6 <= s.corner.1 || s.corner.1 + o.h as i32 + 6 <= y0
-                });
-                if land && clear && apart && dist(cx, cy) > (GLADE_RADIUS >> FX_SHIFT) + w.max(h) {
+                if let Some((x0, y0)) = spot(map, &taken, r, ring, w, h) {
                     sites.push(PoiSite { def: d as u8, corner: (x0, y0), ring: ring as u8 });
+                    taken.push((x0, y0, w, h));
+                    break;
+                }
+            }
+        }
+    }
+
+    // Boss lairs: walled arenas from the third ring out, more of them the further out.
+    let mut lairs: Vec<Lair> = Vec::new();
+    let per_ring = (island / 160).max(1);
+    for ring in 3..=RINGS {
+        for k in 0..per_ring + (ring - 3) / 3 {
+            for attempt in 0..16u32 {
+                let r = mix(seed ^ 0x1A12_0000 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
+                if let Some(corner) = spot(map, &taken, r, ring, LAIR_SIDE, LAIR_SIDE) {
+                    lairs.push(Lair { corner, ring: ring as u8 });
+                    taken.push((corner.0, corner.1, LAIR_SIDE, LAIR_SIDE));
                     break;
                 }
             }
@@ -463,16 +549,12 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
     }
 
     // Roads: nearest to the middle first, each joins the closest place already on the network
-    // (the middle, or a site nearer the middle), so the roads branch outward like a tree.
-    let centre = |s: &PoiSite| (s.corner.0 + defs[s.def as usize].w as i32 / 2, s.corner.1 + defs[s.def as usize].h as i32 / 2);
-    let mut order: Vec<usize> = (0..sites.len()).collect();
-    order.sort_by_key(|&i| {
-        let (x, y) = centre(&sites[i]);
-        dist(x, y)
-    });
+    // (the middle, or a place nearer the middle), so the roads branch outward like a tree.
+    let mut centres: Vec<(i32, i32)> = sites.iter().map(|s| (s.corner.0 + defs[s.def as usize].w as i32 / 2, s.corner.1 + defs[s.def as usize].h as i32 / 2)).collect();
+    centres.extend(lairs.iter().map(|l| (l.corner.0 + LAIR_SIDE / 2, l.corner.1 + LAIR_SIDE / 2)));
+    centres.sort_by_key(|&(x, y)| (dist(x, y), x, y));
     let mut joined: Vec<(i32, i32)> = vec![(mid, mid)];
-    for (n, &i) in order.iter().enumerate() {
-        let (bx, by) = centre(&sites[i]);
+    for (n, &(bx, by)) in centres.iter().enumerate() {
         let &(ax, ay) = joined.iter().min_by_key(|&&(x, y)| (x - bx) * (x - bx) + (y - by) * (y - by)).unwrap();
         lay_road(map, seed ^ n as u64, island, total, (ax, ay), (bx, by));
         joined.push((bx, by));
@@ -489,7 +571,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         }
     }
 
-    // The prefabs themselves, over everything.
+    // The prefabs themselves, over everything. Their walls stand as raised walls.
     for s in &sites {
         let def = &defs[s.def as usize];
         for y in 0..def.h as i32 {
@@ -497,15 +579,60 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
                 let t = def.cell(x, y);
                 let (mx, my) = (s.corner.0 + x, s.corner.1 + y);
                 if t != POI_KEEP && mx >= 0 && my >= 0 && mx < island && my < island {
-                    // Out in the realm nothing blocks: a prefab's walls become stone ground
-                    // (they were meant to be drawn as raised blocks, never to trap anyone).
-                    // Walls block only in dungeons.
-                    map[(my * total + mx) as usize] = if t == WALL { ROCK } else { t };
+                    map[(my * total + mx) as usize] = t;
                 }
             }
         }
     }
-    sites
+
+    // The lairs: a wall all round with a doorway in two to four sides, stone inside, and four
+    // pillars to duck behind.
+    for (i, l) in lairs.iter().enumerate() {
+        let r = mix(seed ^ 0x1A12_D00D ^ i as u64);
+        let mut doors = [r & 1 != 0, r & 2 != 0, r & 4 != 0, r & 8 != 0];
+        let first = (r >> 8) as usize % 4;
+        doors[first] = true;
+        doors[(first + 2) % 4] = true;
+        let (e, door) = (LAIR_SIDE - 1, |v: i32| (LAIR_SIDE / 2 - 1..=LAIR_SIDE / 2 + 1).contains(&v));
+        for y in 0..LAIR_SIDE {
+            for x in 0..LAIR_SIDE {
+                let edge = [y == 0 && !(doors[0] && door(x)), x == e && !(doors[1] && door(y)), y == e && !(doors[2] && door(x)), x == 0 && !(doors[3] && door(y))];
+                let pillar = matches!((x, y), (3, 3) | (3, 11) | (11, 3) | (11, 11));
+                let t = if edge.iter().any(|&b| b) || pillar { WALL } else if (x + y) % 5 == 0 { DIRT } else { ROCK };
+                let (mx, my) = (l.corner.0 + x, l.corner.1 + y);
+                if mx >= 0 && my >= 0 && mx < island && my < island {
+                    map[(my * total + mx) as usize] = t;
+                }
+            }
+        }
+    }
+
+    // Ruins: short broken walls over the open land, never touching another wall (so they can
+    // never close a space off), never on a road, and never in the landing glade.
+    let ruins = island * island / 900;
+    for k in 0..ruins {
+        let r = mix(seed ^ 0x2B1A_0000 ^ k as u64);
+        let (x, y) = ((r % island as u64) as i32, ((r >> 16) % island as u64) as i32);
+        if dist(x, y) < (GLADE_RADIUS >> FX_SHIFT) + 6 || !apart(&taken, x - 2, y - 2, 9, 9, 2) {
+            continue;
+        }
+        let len = 3 + ((r >> 32) % 4) as i32;
+        let (horiz, bend, gap) = ((r >> 36) & 1 == 0, (r >> 37) % 3 == 0, (r >> 40) % 3 == 0);
+        let mut cells: Vec<(i32, i32)> = (0..len).filter(|&i| !(gap && i == len / 2)).map(|i| if horiz { (x + i, y) } else { (x, y + i) }).collect();
+        if bend {
+            let (ex, ey) = *cells.last().unwrap();
+            cells.extend((1..3).map(|i| if horiz { (ex, ey + i) } else { (ex + i, ey) }));
+        }
+        let free = cells.iter().all(|&(cx, cy)| {
+            (cy - 2..=cy + 2).all(|yy| (cx - 2..=cx + 2).all(|xx| !matches!(get(map, xx, yy), OCEAN | SHALLOW | MARBLE | WALL | ROAD | DITCH | GLADE)))
+        });
+        if free {
+            for &(cx, cy) in &cells {
+                map[(cy * total + cx) as usize] = WALL;
+            }
+        }
+    }
+    (sites, lairs)
 }
 
 /// Integer step from (x, y) by `r` tiles at `angle`.
@@ -594,7 +721,7 @@ mod tests {
         let east = |r: Fx| V2::new(a.realm().x + r, a.realm().y);
         assert!(!a.in_wilderness(a.realm()) && !a.in_wilderness(east(a.ditch - ONE)) && a.in_wilderness(east(a.ditch + tiles(3))));
         assert!(!a.in_wilderness(a.lobby()));
-        assert_eq!((a.ring(a.realm()), a.ring(east(a.ditch + ONE))), (0, 5));
+        assert_eq!((a.ring(a.realm()), a.ring(east(a.ditch + ONE))), (0, WILD_RING as u8));
         assert_eq!(a.tile(100, 0), OCEAN);
         // Carving a slot again from another seed gives another cave, and the same seed the same.
         let mut d = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);

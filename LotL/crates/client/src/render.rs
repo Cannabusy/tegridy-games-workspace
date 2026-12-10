@@ -16,8 +16,6 @@ const HIT_RADIUS: f32 = lw_shared::class::CHAR_HIT_TILES;
 /// How tall walls stand, in tiles.
 pub const WALL_HEIGHT: f32 = 0.65;
 
-pub const TIER_COLOR: [u32; 6] = [0x58B368, 0xC9A15A, 0x8E939C, 0x8F6AD8, 0xC8452F, 0xFFE066];
-
 
 /// The camera: where it looks, how far it is turned, and the part of the canvas it draws to.
 pub struct View {
@@ -108,19 +106,13 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     c.ground(&ground, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
     c.walls(&ground, &WallLook { side: &art.wall_side, height: WALL_HEIGHT }, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
 
-    // Camp rings and boss lairs in the realm, the portals, then healing rings on the ground.
+    // The way out of a dungeon, the realm portal, then healing rings on the ground.
     if let Some(slot) = g.inside() {
         let e = g.map.pockets[slot].entrance;
         let (x, y) = (e.x as f32 / ONE as f32, e.y as f32 / ONE as f32);
         portal(c, art, v, x, y, 0xE8F4FC, now);
         let (sx, sy) = v.at(x, y);
         c.label(&art.small, sx as i32 - art.small.width("Way out") / 2, (sy - 1.5 * v.tile) as i32, "Way out", 0xE8F4FC);
-    }
-    for &(x, y, tier) in g.camps.iter().filter(|_| g.inside().is_none()) {
-        if v.sees(x, y) {
-            let (sx, sy) = v.at(x + 0.5, y + 0.5);
-            c.ring(sx, sy, if tier == 6 { 6.5 } else { 4.5 } * v.tile, 2.0, TIER_COLOR[(tier as usize).clamp(1, 6) - 1], if tier == 6 { 130 } else { 60 });
-        }
     }
     let gate = g.map.portal();
     let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);

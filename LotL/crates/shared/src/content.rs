@@ -143,6 +143,8 @@ pub const FILE_NAMES: [&str; 4] = ["shots.json", "enemies.json", "skins.json", "
 
 /// The most enemy kinds a pack may hold: an entity record on the wire has five bits for it.
 pub const MAX_ENEMIES: usize = 32;
+/// One entry in world.json's realm tiers per danger ring.
+pub const REALM_TIERS: usize = crate::terrain::RINGS as usize;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Content {
@@ -404,15 +406,18 @@ fn read_skin(o: &Json, rigs: &[Rig]) -> Result<Skin, String> {
     })
 }
 
-fn read_poi(o: &Json) -> Result<PoiDef, String> {
+fn read_poi(o: &Json, enemies: &[&str]) -> Result<PoiDef, String> {
     let id = text(o, "id")?;
     let mut p = PoiDef::new(&id);
     p.name = o.get("name").and_then(Json::str).unwrap_or(&id).to_string();
     let rows: Vec<&str> = o.get("rows").map(Json::items).unwrap_or(&[]).iter().filter_map(Json::str).collect();
     p.set_rows(&rows)?;
     let rings = o.get("rings").map(Json::items).unwrap_or(&[]);
-    let ring = |i: usize, d: f64| rings.get(i).and_then(Json::num).unwrap_or(d).clamp(1.0, 5.0) as u8;
+    let ring = |i: usize, d: f64| rings.get(i).and_then(Json::num).unwrap_or(d).clamp(1.0, crate::terrain::RINGS as f64) as u8;
     p.rings = (ring(0, 1.0), ring(1, 5.0));
+    for v in o.get("enemies").map(Json::items).unwrap_or(&[]) {
+        p.kinds.push(find_id(enemies, v, "enemy")? as u8);
+    }
     if p.rings.1 < p.rings.0 {
         return Err("rings: the second must not be below the first".into());
     }
@@ -484,7 +489,7 @@ impl Content {
             lairs.push(find_id(&enemy_ids, v, "enemy").map_err(|e| format!("world.json: realm lairs: {e}"))? as u8);
         }
 
-        let pois = each("world.json", world.get("pois").unwrap_or(&Json::Null), read_poi)?;
+        let pois = each("world.json", world.get("pois").unwrap_or(&Json::Null), |o| read_poi(o, &enemy_ids))?;
 
         let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, ..Content::default() };
         content.link()?;
@@ -511,8 +516,8 @@ impl Content {
         if self.dungeons.len() > MAX_DUNGEONS {
             return Err(format!("a pack may hold {MAX_DUNGEONS} dungeons at most"));
         }
-        if self.tiers.len() != 5 || self.lairs.is_empty() {
-            return Err("world.json: the realm needs exactly 5 tiers and at least one lair boss".into());
+        if self.tiers.len() != REALM_TIERS || self.lairs.is_empty() {
+            return Err(format!("world.json: the realm needs exactly {REALM_TIERS} tiers (one per danger ring) and at least one lair boss"));
         }
         for m in &self.monsters {
             m.check(self.shots.len()).map_err(|e| format!("enemy \"{}\": {e}", m.id))?;
@@ -527,7 +532,7 @@ impl Content {
         }
         let enemies = self.monsters.len();
         let known = |k: u8| (k as usize) < enemies;
-        if !self.tiers.iter().flatten().chain(&self.lairs).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().all(|&k| known(k))) {
+        if !self.tiers.iter().flatten().chain(&self.lairs).chain(self.pois.iter().flat_map(|p| &p.kinds)).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().all(|&k| known(k))) {
             return Err("world.json names an enemy that does not exist".into());
         }
         for (i, id) in PLAYER_SHOTS.iter().enumerate() {
@@ -581,7 +586,7 @@ impl Content {
 
     /// The ordinary kind for a tier, by whether the ground is harsh (sand, snow or swamp).
     pub fn kind_for(&self, tier: u8, harsh: bool) -> u8 {
-        self.tiers[(tier.clamp(1, 5) - 1) as usize][harsh as usize]
+        self.tiers[(tier.clamp(1, REALM_TIERS as u8) - 1) as usize][harsh as usize]
     }
 
     // ---- Editing ----
@@ -608,6 +613,9 @@ impl Content {
         let k = i as u8;
         if self.tiers.iter().flatten().chain(&self.lairs).any(|&e| e == k) {
             return Err("it lives in the realm (world.json)".into());
+        }
+        if let Some(p) = self.pois.iter().find(|p| p.kinds.contains(&k)) {
+            return Err(format!("the point of interest \"{}\" uses it", p.id));
         }
         if let Some(d) = self.dungeons.iter().find(|d| d.minion == k || d.boss == k || d.dropped_by.contains(&k)) {
             return Err(format!("the dungeon \"{}\" uses it", d.id));
@@ -778,7 +786,12 @@ impl Content {
             .iter()
             .map(|p| {
                 let rows = Json::Arr(p.rows().iter().map(|r| s(r)).collect());
-                obj(vec![("id", s(&p.id)), ("name", s(&p.name)), ("rings", Json::Arr(vec![n(p.rings.0 as f64), n(p.rings.1 as f64)])), ("count", n(p.count as f64)), ("rows", rows)])
+                let mut f = vec![("id", s(&p.id)), ("name", s(&p.name)), ("rings", Json::Arr(vec![n(p.rings.0 as f64), n(p.rings.1 as f64)])), ("count", n(p.count as f64))];
+                if !p.kinds.is_empty() {
+                    f.push(("enemies", Json::Arr(p.kinds.iter().map(|&k| enemy_id(k)).collect())));
+                }
+                f.push(("rows", rows));
+                obj(f)
             })
             .collect();
         let world = obj(vec![("realm", realm), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois))]);
@@ -840,10 +853,10 @@ mod tests {
         }
         c.remove_shot(1).unwrap();
         assert_eq!((c.shots.len(), names(&c)), (spare, before.clone()));
-        let walker = c.monsters.iter().position(|m| m.id == "imp").unwrap();
+        let walker = c.monsters.iter().position(|m| m.id == "arcane-elemental").unwrap();
         c.remove_enemy(walker).unwrap();
         c.link().unwrap();
-        assert_eq!(names(&c), before.into_iter().filter(|b| b.0 != "imp").collect::<Vec<_>>());
+        assert_eq!(names(&c), before.into_iter().filter(|b| b.0 != "arcane-elemental").collect::<Vec<_>>());
         assert_eq!(c.monster(c.dungeon(0).boss).id, "old-grizzly");
     }
 

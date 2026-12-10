@@ -582,3 +582,125 @@ fn residents_walk_to_the_portal_and_keep_apart() {
     assert!(spread_checked);
     assert!(through >= 20, "only {through} residents went through the portal");
 }
+
+/// Monsters roam whole danger rings, and come back from death somewhere else in their ring,
+/// never where a player could see them appear.
+#[test]
+fn monsters_respawn_out_of_sight_across_their_ring() {
+    use lw_kernel::class::*;
+    use lw_kernel::terrain;
+    use lw_kernel::world::ROAMER;
+    let mut w = World::new(WorldConfig::for_seats(9, 400), pack());
+    // Every ring from 1 to 10 has its roamers, each standing in its own ring.
+    for tier in 1..=MAX_TIER {
+        let n = w.monsters.iter().filter(|m| m.camp == ROAMER && m.tier == tier && m.respawn_at == 0).count();
+        assert!(n > 0, "ring {tier} has no monsters");
+    }
+    assert!(w.monsters.iter().filter(|m| m.camp == ROAMER && m.respawn_at == 0).all(|m| w.terrain.ring(m.pos) == m.tier && !terrain::blocked(w.terrain.at(m.pos))));
+    // A player stands in ring 2; every roamer of ring 2 dies at once.
+    let id = w.add_character(Kind::Visitor, 3, KNIGHT);
+    w.set_online(id, true);
+    let ring2 = w.monsters.iter().find(|m| m.camp == ROAMER && m.tier == 2 && m.respawn_at == 0).unwrap().pos;
+    w.chars[id as usize].pos = ring2;
+    let tick = w.tick;
+    let mut dead = Vec::new();
+    for (i, m) in w.monsters.iter_mut().enumerate() {
+        if m.camp == ROAMER && m.tier == 2 {
+            (m.respawn_at, m.target) = (tick + 2, NONE);
+            dead.push(i);
+        }
+    }
+    for _ in 0..4 {
+        w.chars[id as usize].pos = ring2;
+        w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+        w.step();
+    }
+    let back: Vec<_> = dead.iter().map(|&i| w.monsters[i]).filter(|m| m.respawn_at == 0).collect();
+    assert!(back.len() * 10 >= dead.len() * 9, "most come back at once: {} of {}", back.len(), dead.len());
+    for m in &back {
+        assert!(m.pos.dist2(ring2) >= sq(SPAWN_HIDE), "a monster appeared in sight of the player");
+        assert_eq!(w.terrain.ring(m.pos), 2);
+    }
+    // They do not all come back where they were: spots are picked across the ring.
+    let spread = back.iter().map(|m| (m.pos.angle_to(w.realm) >> 12) as u8).collect::<std::collections::BTreeSet<_>>();
+    assert!(spread.len() >= 8, "spawns should spread round the ring, saw {} sixteenths", spread.len());
+}
+
+/// A lair's boss ignores players outside its walls (it cannot be dragged through them), and
+/// fights whoever comes into its room without ever leaving it.
+#[test]
+fn lair_bosses_wait_in_their_room() {
+    use lw_kernel::class::*;
+    use lw_kernel::terrain::{in_room, LAIR_HALF};
+    use lw_kernel::world::Input;
+    let mut w = World::new(WorldConfig::for_seats(9, 400), pack());
+    let boss = w.monsters.iter().position(|m| m.pocket == 255 && w.content.monster(m.kind).boss).expect("the realm has lair bosses");
+    let home = w.monsters[boss].home;
+    assert!(w.terrain.lair_at(home).is_some());
+    let id = w.add_character(Kind::Visitor, 3, ARCHER);
+    w.set_online(id, true);
+    let hold = |w: &mut World, p: V2, ticks: u32| {
+        for _ in 0..ticks {
+            let c = &mut w.chars[id as usize];
+            (c.pos, c.hp) = (p, c.max_hp());
+            w.step();
+        }
+    };
+    // Just outside the wall, well within its sight range: nothing.
+    let outside = V2::new(home.x, home.y - LAIR_HALF - tiles(3));
+    hold(&mut w, outside, secs(5));
+    assert_eq!(w.monsters[boss].target, NONE);
+    // Shooting it from outside does not pull it out either.
+    let aim = outside.angle_to(home);
+    w.set_input(id, Input { aim, fire: true, ..Input::default() });
+    hold(&mut w, outside, secs(3));
+    w.set_input(id, Input::default());
+    assert_eq!(w.monsters[boss].target, NONE);
+    assert!(in_room(home, LAIR_HALF, w.monsters[boss].pos));
+    // Inside: it fights, and stays in the room while the player runs about at the door.
+    let inside = V2::new(home.x + tiles(5), home.y + tiles(1));
+    hold(&mut w, inside, secs(3));
+    assert_eq!(w.monsters[boss].target, id);
+    for _ in 0..secs(10) {
+        hold(&mut w, inside, 1);
+        assert!(in_room(home, LAIR_HALF, w.monsters[boss].pos), "the boss left its room");
+    }
+    hold(&mut w, outside, secs(2));
+    assert_eq!(w.monsters[boss].target, NONE, "it lets go once the player has left");
+}
+
+/// A monster chasing a player round a wall finds its way instead of grinding into the wall.
+#[test]
+fn monsters_path_around_walls() {
+    use lw_kernel::class::*;
+    use lw_kernel::terrain::{GRASS, WALL};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    for m in &mut w.monsters {
+        m.respawn_at = u32::MAX;
+    }
+    // A clearing with a long wall across it.
+    let (x0, y0) = ((w.realm.x >> FX_SHIFT) + 30, (w.realm.y >> FX_SHIFT) - 15);
+    let side = w.terrain.side;
+    for y in y0..y0 + 30 {
+        for x in x0..x0 + 30 {
+            w.terrain.tiles[(y * side + x) as usize] = if y == y0 + 15 && (x0 + 3..x0 + 27).contains(&x) { WALL } else { GRASS };
+        }
+    }
+    let at = |x: i32, y: i32| V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);
+    let kind = w.content.monsters.iter().position(|m| m.id == "grey-wolf").unwrap() as u8;
+    let mon = w.spawn_monster(kind, 1, at(x0 + 15, y0 + 10)) as usize;
+    let id = w.add_character(Kind::Visitor, 3, KNIGHT);
+    w.set_online(id, true);
+    let me = at(x0 + 15, y0 + 22);
+    // It knows of the player (as if hit by it) but a wall stands between them.
+    w.monsters[mon].target = id;
+    for _ in 0..secs(25) {
+        let c = &mut w.chars[id as usize];
+        (c.pos, c.hp) = (me, c.max_hp());
+        w.step();
+        if w.monsters[mon].pos.dist2(me) < sq(tiles(6)) {
+            return;
+        }
+    }
+    panic!("the monster never got round the wall: at {:?}", (w.monsters[mon].pos.x >> FX_SHIFT, w.monsters[mon].pos.y >> FX_SHIFT));
+}
