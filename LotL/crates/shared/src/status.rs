@@ -88,6 +88,32 @@ pub fn give(s: &mut Statuses, which: u8, ticks: u16) {
     }
 }
 
+/// The effects that take control away (no moving, no attacking or no casting). On a player
+/// they last at most `HARD_MAX_X10` tenths of a second and cannot land again for
+/// `HARD_GUARD_X10` tenths after they wear off, so they never chain.
+pub const HARD: [u8; 4] = [STUNNED, PARALYZED, SILENCED, DAZED];
+pub const HARD_MAX_X10: u32 = 10;
+pub const HARD_GUARD_X10: u32 = 100;
+
+/// An effect from an enemy's hit on a player: hard ones are capped and then guarded against
+/// (`guard` holds the ticks left during which each cannot land again).
+pub fn give_player(s: &mut Statuses, guard: &mut Statuses, which: u8, secs_x10: u32) {
+    let w = which as usize;
+    if w >= COUNT {
+        return;
+    }
+    if HARD.contains(&which) {
+        if guard[w] > 0 || s[w] > 0 {
+            return;
+        }
+        let t = ticks(secs_x10.min(HARD_MAX_X10));
+        s[w] = t;
+        guard[w] = t + ticks(HARD_GUARD_X10);
+    } else {
+        give(s, which, ticks(secs_x10));
+    }
+}
+
 pub fn step(s: &mut Statuses) {
     for t in s.iter_mut() {
         *t = t.saturating_sub(1);
@@ -183,6 +209,25 @@ mod tests {
     #[test]
     fn statuses_do_what_they_say() {
         let m = |s: &[u8]| s.iter().fold(0u32, |m, &x| m | 1 << x);
+        // Hard control on a player: capped at a second, then it cannot land again for a while.
+        let (mut s, mut g) = ([0u16; COUNT], [0u16; COUNT]);
+        give_player(&mut s, &mut g, PARALYZED, 30);
+        assert_eq!(s[PARALYZED as usize], ticks(HARD_MAX_X10));
+        for _ in 0..ticks(HARD_MAX_X10) {
+            step(&mut s);
+            step(&mut g);
+        }
+        give_player(&mut s, &mut g, PARALYZED, 10);
+        assert_eq!(s[PARALYZED as usize], 0, "guarded: no chain");
+        for _ in 0..ticks(HARD_GUARD_X10) {
+            step(&mut g);
+        }
+        give_player(&mut s, &mut g, PARALYZED, 10);
+        assert!(s[PARALYZED as usize] > 0);
+        // Others refresh as before.
+        give_player(&mut s, &mut g, SLOWED, 20);
+        give_player(&mut s, &mut g, SLOWED, 20);
+        assert_eq!(s[SLOWED as usize], ticks(20));
         assert_eq!(damage_taken(60, 20, 0), 40);
         assert_eq!(damage_taken(60, 20, m(&[ARMORED])), 30);
         assert_eq!(damage_taken(60, 20, m(&[ARMORED, ARMOR_BROKEN])), 60);

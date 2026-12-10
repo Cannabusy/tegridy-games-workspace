@@ -135,6 +135,8 @@ pub struct Character {
     pub quick: [Quick; QUICK_SLOTS],
     /// Status effects, ticks left of each (`status::*`).
     pub status: status::Statuses,
+    /// Ticks during which each hard effect (`status::HARD`) cannot land on it again.
+    pub guard: status::Statuses,
     /// Where it stood at the end of its last step: a jump from there is a teleport, after
     /// which it is Invincible for a moment.
     pub last_pos: V2,
@@ -908,6 +910,7 @@ impl World {
             mana_cd: 0,
             quick: [(0, 0); QUICK_SLOTS],
             status: [0; status::COUNT],
+            guard: [0; status::COUNT],
             last_pos: V2::new(0, 0),
             wind_cd: 0,
             inv_rev: 1,
@@ -1179,6 +1182,7 @@ impl World {
             c.mana_cd = c.mana_cd.saturating_sub(1);
             c.wind_cd = c.wind_cd.saturating_sub(1);
             status::step(&mut c.status);
+            status::step(&mut c.guard);
             // Arriving somewhere new (a portal, the realm, a recall): two seconds untouchable.
             if c.pos.dist2(c.last_pos) > sq(tiles(3)) {
                 status::give(&mut c.status, status::INVINCIBLE, status::ticks(20));
@@ -1620,7 +1624,8 @@ impl World {
                         live &= !bit;
                         self.hurt_character(hit, v.dmg);
                         if v.inflict != u8::MAX && self.chars[hit as usize].smask() & 1 << status::INVINCIBLE == 0 {
-                            status::give(&mut self.chars[hit as usize].status, v.inflict, status::ticks(v.inflict_x10 as u32));
+                            let c = &mut self.chars[hit as usize];
+                            status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
                         }
                     } else {
                         self.bullets.push(BulletView {

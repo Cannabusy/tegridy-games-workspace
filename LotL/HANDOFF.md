@@ -1009,3 +1009,13 @@ for 10 s" and "monsters don't stack".
   stacks offered at the Market as the stackable good. Double-clicking a bag stack puts it on a
   pack stack with room first.
 
+
+### Hard crowd control is rare and short (2026-12-10)
+
+- Austin: Paralyzed came too often and lasted too long. Stunned, Paralyzed, Silenced and Dazed
+  (`status::HARD`) from an enemy hit on a player now last at most 1 s (`HARD_MAX_X10`) and
+  cannot land again for 10 s after (`HARD_GUARD_X10`, `Character::guard`), via
+  `status::give_player`. Other effects refresh as before.
+- enemies.json: no ordinary monster paralyzes or stuns any more (the Dune Stalker slows,
+  the Iron Warden lost its first-phase stun). Only bosses' last phases do, 0.8 s: Iron Warden
+  and Gatekeeper Vorthak stun, Drakhar (its slow great orbs) and Malgrath paralyze.
