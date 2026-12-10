@@ -262,16 +262,17 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
 - **Soldier (layers):** exact. The legs are the Shadow/Legs/Feet layers plus clothing below the
   trousers' top; the torso is everything else from the shoot clip; halves line up on the shirt
   hem (the same method as the sprite-viewer's `split.rs`).
-- **Every other class: no split (2026-12-10).** Their Herosmith exports are flat full-body
-  frames with no layers, and every attempt to cut them at the waist by shape or colour left
-  halves that slid apart (Austin's playtest). So only the Soldier has `Legs.png`/`Torso.png`.
-  For the rest, `Atlas::pose` plays the **full-body attack** (or cast) facing the aim whether
-  standing or moving; on the move the feet glide, as in Realm of the Mad God (Austin wants
-  the attack to show while running). After an attack or ability you keep facing where it was
-  aimed until you move (`Game::struck`; other players: their aim when they attacked). The checked Herosmith packs (knights, survivors, orcs, zombies, and their
-  "2" copies) have no layers and no run-while-attacking clips for these classes. The only way to
-  get Soldier-quality shooting on the run for them is a Herosmith **Layers** export of each class
-  from Austin, then the layers mode above.
+- **Every other class: a baked run-and-attack clip (2026-12-10, round 3).** Two sheets on two
+  clocks lined up by a bob table drifted apart on flat art, so `tools/make_runshoot.py --all`
+  bakes `AttackRun.png` instead: for each run frame, the run's legs (below the belt, minus bare
+  skin and thin weapon bits) with an attack frame's upper body placed on that frame's head,
+  belt and chest. The attack's frames are spread over the run cycle. It is the rig's looping
+  `attack_run` clip, with the run's frames and speed; `Atlas::pose` plays it on the run's clock
+  (backwards when moving away from the aim), so the legs never stop and the top cannot drift.
+  The belt is measured from the head on the standing Idle frame (52% of its height), since a
+  runner's lean changes the figure's height. Re-run it after re-importing a class or changing
+  its Run/Attack. Austin asked for this over a whole-body attack (which hid the run).
+  A Herosmith **Layers** export would still give cleaner halves (no guessed belt line).
 - **Feet pinned:** `tools/pin_feet.py` shifts each Idle/Attack/Cast frame sideways so the feet
   stay put (the packs' idles sway the feet a pixel or two, the sword swings lunge 10-20 px).
   Re-run it after `import_art.py`, per skin and clip: `python tools/pin_feet.py --skin NAME --clip Idle|Attack|Cast`.

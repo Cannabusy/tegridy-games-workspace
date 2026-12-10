@@ -736,9 +736,6 @@ impl Game {
             if dead != self.was_dead && !dead {
                 self.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::WarpIn, x, y, now));
             }
-            if me.level > before.level {
-                self.floats.push(Float { x, y, text: format!("Level {}", me.level), color: 0xFFE066, at: now });
-            }
         }
         self.was_dead = dead;
     }

@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Bake a character's shoot-while-running clip: the run's legs with the attack's upper body.
+
+    python tools/make_runshoot.py --skin class-archer
+    python tools/make_runshoot.py --all
+
+Writes AttackRun.png next to the skin's other clips and makes it the rig's "attack_run"
+clip, looping, with the run's frame count and speed. In the game a character that moves while
+attacking plays it on the run's own clock (backwards when moving away from the aim), so the
+legs never stop, and the upper body cannot drift from them: each frame is one picture.
+
+Every frame k is built from run frame k:
+
+  * legs: the run frame below its waist, grown up from the feet (make_split.grown_from_feet),
+    so the run's swinging hands drop out;
+  * upper body: an attack frame (the attack's frames are spread over the run cycle, so the
+    top half animates in step with the legs) without its own legs (make_split's torso cut),
+    moved so its head and chest sit exactly where run frame k has them. The top follows the
+    bottom: as the run bobs and sways, so does the upper body, pixel for pixel.
+
+This replaces the separate Legs/Torso sheets (two clips on two clocks lined up by a bob
+table), which drifted apart on flat art. The Soldier keeps its layered Legs/Torso split.
+
+Needs Python 3.9+, Pillow and numpy.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_split as ms  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CLASSES = ["class-knight", "class-archer", "class-paladin", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot"]
+
+
+def measure(cell, hip):
+    """Head top, waist row and the chest's middle (x) of a figure, or None. The waist is `hip`
+    rows under the top of the head: measured on the standing figure, since a runner's lean
+    or a lunge changes the figure's height but not where the belt is under the head."""
+    m = cell[:, :, 3] >= ms.SOLID
+    tb = ms.rows_of(m)
+    if tb is None:
+        return None
+    top = tb[0]
+    waist = top + hip
+    c = ms.centroid(m[top:waist])
+    return top, waist, (c[0] if c else cell.shape[1] / 2)
+
+
+def legs_of(cell, start):
+    """The run frame's legs: what is below row `start` and not arm, hand or chest coloured
+    (make_split's palette sides), and not a thin piece of a colour worn all over (a weapon
+    carried low). Unlike grown_from_feet it does not need to reach the feet, so trousers the
+    colour of the shirt, or a boot only joined through the outline, are kept."""
+    mask = cell[:, :, 3] >= ms.SOLID
+    key = ms.pack_rgb(cell)
+    share = np.vectorize(lambda v: ms.COLOURS.get(v, 0.5), otypes=[float])(key) if ms.COLOURS else np.full(mask.shape, 0.5)
+    legish = mask & (share >= ms.LOW)
+    mixed = mask & (share > ms.HIGH) & (share < ms.LOW)
+    thick = ms.dilate(ms.erode(mixed | legish)) & mixed
+    ok = legish | thick
+    ok = ms.dilate(ok, 1) & mask & (share > ms.HIGH) | ok
+    # The faint shadow and soft edges under the figure go with the legs.
+    low = np.zeros_like(mask)
+    low[start:] = True
+    ok &= low
+    ok |= low & (cell[:, :, 3] > 0) & (cell[:, :, 3] < ms.SOLID)
+    # If the palette kept too little (trousers the shirt's colour), take everything below the
+    # cut but bare skin (a swinging hand).
+    below = mask & low
+    if below.sum() and (ok & mask).sum() < 0.6 * below.sum():
+        ok = (below & (share > 0.12)) | (low & (cell[:, :, 3] > 0) & (cell[:, :, 3] < ms.SOLID))
+    # Crumbs: pieces smaller than a few pixels.
+    seen = np.zeros_like(ok)
+    for y, x in zip(*np.nonzero(ok & mask)):
+        if seen[y, x]:
+            continue
+        one = np.zeros_like(ok)
+        one[y, x] = True
+        part = ms.flood(ok & mask, one, 0)
+        seen |= part
+        if part.sum() < 6:
+            ok &= ~part
+    return ok
+
+
+def torso_of(att, waist, hip):
+    """The attack frame above its waist, plus whatever below it does not join the feet (a
+    weapon or hand held low); its own legs dropped."""
+    a = att[:, :, 3]
+    solid = a >= ms.SOLID
+    keep = ~ms.grown_from_feet(att, waist - 2)
+    keep[waist - 2:] &= solid[waist - 2:]
+    keep = ms.tidy_torso(keep & (a > 0), solid, waist - 2)
+    # If most of what is below the waist was kept, the palette could not tell the legs from
+    # the rest (trousers the shirt's colour): cut at the waist instead, legs and all.
+    low = solid[waist + 2:].sum()
+    if low and keep[waist + 2:].sum() > 0.5 * low:
+        keep = (a > 0).copy()
+        keep[waist + 1:] = False
+    # Nothing of the upper body reaches below the knees: what does is a foot the cut missed.
+    keep[waist + hip // 2:] = False
+    return np.where(keep[..., None], att, 0).astype(np.uint8)
+
+
+def bake(run, att, idle, waist_share):
+    dirs, rf, cell = run.shape[0], run.shape[1], run.shape[2]
+    na = att.shape[1]
+    out = np.zeros_like(run)
+    for d in range(dirs):
+        tb = ms.rows_of(idle[d, 0, :, :, 3] >= ms.SOLID)
+        hip = int(round((tb[1] - tb[0]) * waist_share)) if tb else int(cell * 0.3)
+        # Each attack frame's upper body and where its head and chest are.
+        tops = []
+        for g in range(na):
+            mg = measure(att[d, g], hip)
+            tops.append((torso_of(att[d, g], mg[1], hip), mg) if mg else None)
+        for k in range(rf):
+            mk = measure(run[d, k], hip)
+            if mk is None:
+                continue
+            top, waist, mid = mk
+            # Legs: from a little above the waist, so the seam is covered by the shirt.
+            legs = legs_of(run[d, k], waist - 4)
+            frame = np.where(legs[..., None], run[d, k], 0).astype(np.uint8)
+            t = tops[(k * na) // rf] or next((x for x in tops if x), None)
+            if t is None:
+                out[d, k] = run[d, k]
+                continue
+            img, (ttop, twaist, tmid) = t
+            # The top follows the bottom: the attack's head and belt go where this run frame
+            # has them, its chest over this run frame's chest.
+            dx, dy = int(round(mid - tmid)), int(waist - twaist)
+            ms.over(frame, ms.shift(img, dx, dy))
+            out[d, k] = frame
+    return out
+
+
+def one(content, skin_id, waist_share):
+    skins_path = os.path.join(content, "skins.json")
+    with open(skins_path) as f:
+        pack = json.load(f)
+    skin = next((s for s in pack["skins"] if s["id"] == skin_id), None) or sys.exit(f"no skin {skin_id}")
+    rig = next(r for r in pack["rigs"] if r["id"] == skin["rig"])
+    folder = os.path.join(content, "sprites", skin["layers"][0]["folder"])
+    cell, dirs = rig["cell"][0], rig["dirs"]
+    clip = {c["name"]: c for c in rig["clips"]}
+    run_clip, att_clip = clip["Run"], clip["Attack"]
+    run = ms.cells(os.path.join(folder, run_clip["file"]), cell, run_clip["frames"], dirs)
+    att = ms.cells(os.path.join(folder, att_clip["file"]), cell, att_clip["frames"], dirs)
+    learned = []
+    for name in ("Idle", "Walk"):
+        if name in clip:
+            sheet = ms.cells(os.path.join(folder, clip[name]["file"]), cell, clip[name]["frames"], dirs)
+            learned += [sheet[d, f] for d in range(sheet.shape[0]) for f in range(sheet.shape[1])]
+    ms.learn_colours(learned, waist_share)
+    idle_clip = clip.get("Idle", run_clip)
+    idle = ms.cells(os.path.join(folder, idle_clip["file"]), cell, idle_clip["frames"], dirs)
+    baked = bake(run, att, idle, waist_share)
+    ms.save_sheet(os.path.join(folder, "AttackRun.png"), baked)
+    # The old two-clock split goes: its sheets, roles and bob table.
+    for name in ("Legs.png", "Torso.png"):
+        p = os.path.join(folder, name)
+        if os.path.exists(p):
+            os.remove(p)
+    rig["clips"] = [c for c in rig["clips"] if c["name"] not in ("Legs", "Torso", "AttackRun")]
+    rig["clips"].append({"name": "AttackRun", "file": "AttackRun.png", "frames": int(baked.shape[1]), "fps": run_clip.get("fps", 20), "loop": True})
+    roles = rig.setdefault("roles", {})
+    roles.pop("legs", None)
+    roles.pop("torso", None)
+    roles["attack_run"] = "AttackRun"
+    rig.pop("torso_bob", None)
+    with open(skins_path, "w") as f:
+        json.dump(pack, f, indent=2)
+        f.write("\n")
+    print(f"{skin_id}: AttackRun {baked.shape[1]} frames from Run x Attack ({att.shape[1]} frames)")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--skin", action="append", default=[])
+    ap.add_argument("--all", action="store_true", help="every class but the Soldier")
+    ap.add_argument("--content", default=os.path.join(HERE, "..", "content"))
+    ap.add_argument("--waist", type=float, default=0.52, help="waist, as a share of the height from the head")
+    a = ap.parse_args()
+    for s in (CLASSES if a.all else a.skin):
+        one(a.content, s, a.waist)
+
+
+if __name__ == "__main__":
+    main()

@@ -385,8 +385,16 @@ impl Atlas {
                     let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
                     return Pose { role: LEGS, turn, at: if back { At::Reverse(cycle) } else { At::Time(cycle) }, torso: Some((turn, At::Part(p))) };
                 }
-                // A running attack drawn as one piece, if the art has one.
+                // A running attack drawn as one piece, if the art has one. A looping one is
+                // baked from the run (tools/make_runshoot.py: the run's legs, the attack's upper
+                // body riding them frame by frame), so it plays on the run's own clock,
+                // backwards when moving away from the aim: the legs never stop, and the top
+                // cannot drift from the bottom. A one-shot one (a creature's) plays the attack.
                 if self.has(skin, ATTACK_RUN) {
+                    if self.looping(skin, ATTACK_RUN) {
+                        let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
+                        return Pose { role: ATTACK_RUN, turn, at: if back { At::Reverse(cycle) } else { At::Time(cycle) }, torso: None };
+                    }
                     return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None };
                 }
                 // Otherwise the whole body plays the standing attack, facing the aim, as it
@@ -426,6 +434,12 @@ impl Atlas {
     /// Does this skin have a clip for the role itself (not a stand-in)?
     pub fn has(&self, skin: usize, role: usize) -> bool {
         self.content.skins.get(skin).is_some_and(|k| k.roles[role].is_some() || self.content.rigs.get(k.rig as usize).is_some_and(|r| r.roles[role].is_some()))
+    }
+
+    /// Does this role's clip loop?
+    pub fn looping(&self, skin: usize, role: usize) -> bool {
+        let clip = self.content.skins.get(skin).and_then(|k| self.content.rigs.get(k.rig as usize).and_then(|r| k.clip(r, role).map(|c| &r.clips[c])));
+        clip.is_some_and(|c| c.looping)
     }
 
     /// How long a role's clip takes to play once, in seconds.

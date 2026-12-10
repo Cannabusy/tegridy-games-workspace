@@ -130,7 +130,8 @@
         "attack": "Attack",
         "cast": "Cast",
         "hurt": "Hurt",
-        "die": "Die"
+        "die": "Die",
+        "attack_run": "AttackRun"
       },
       "clips": [
         {
@@ -181,6 +182,13 @@
           "frames": 13,
           "fps": 20,
           "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
         }
       ]
     },
@@ -314,7 +322,8 @@
         "attack": "Attack",
         "cast": "Cast",
         "hurt": "Hurt",
-        "die": "Die"
+        "die": "Die",
+        "attack_run": "AttackRun"
       },
       "clips": [
         {
@@ -365,6 +374,13 @@
           "frames": 10,
           "fps": 20,
           "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
         }
       ]
     },
@@ -2156,7 +2172,8 @@
         "attack": "Attack",
         "cast": "Cast",
         "hurt": "Hurt",
-        "die": "Die"
+        "die": "Die",
+        "attack_run": "AttackRun"
       },
       "clips": [
         {
@@ -2207,6 +2224,13 @@
           "frames": 29,
           "fps": 15,
           "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
         }
       ]
     },
@@ -2232,7 +2256,8 @@
         "attack": "Attack",
         "cast": "Cast",
         "hurt": "Hurt",
-        "die": "Die"
+        "die": "Die",
+        "attack_run": "AttackRun"
       },
       "clips": [
         {
@@ -2283,6 +2308,13 @@
           "frames": 29,
           "fps": 15,
           "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
         }
       ]
     },
@@ -2308,7 +2340,8 @@
         "attack": "Attack",
         "cast": "Cast",
         "hurt": "Hurt",
-        "die": "Die"
+        "die": "Die",
+        "attack_run": "AttackRun"
       },
       "clips": [
         {
@@ -2359,6 +2392,13 @@
           "frames": 36,
           "fps": 15,
           "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
         }
       ]
     },
@@ -2384,7 +2424,8 @@
         "attack": "Attack",
         "cast": "Cast",
         "hurt": "Hurt",
-        "die": "Die"
+        "die": "Die",
+        "attack_run": "AttackRun"
       },
       "clips": [
         {
@@ -2435,6 +2476,13 @@
           "frames": 29,
           "fps": 15,
           "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
         }
       ]
     },
@@ -2460,7 +2508,8 @@
         "attack": "Attack",
         "cast": "Cast",
         "hurt": "Hurt",
-        "die": "Die"
+        "die": "Die",
+        "attack_run": "AttackRun"
       },
       "clips": [
         {
@@ -2511,6 +2560,13 @@
           "frames": 29,
           "fps": 15,
           "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
         }
       ]
     },

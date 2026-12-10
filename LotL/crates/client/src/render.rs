@@ -460,14 +460,18 @@ fn bullet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, pr
     let look = Look { alpha, edge: alpha, ..Look::PLAIN };
     let lift = if hostile { 0.0 } else { CHEST * v.tile };
     let (sx, sy) = v.at(bx, by);
-    let sy = sy - lift;
+    // A straight shot points exactly the way it was aimed; one on a curving path points the
+    // way it is going (from where it will be a moment later). Both before the lift below.
     let turn = if d.spin {
         ((now * 2.2).fract() * 65536.0) as u16
+    } else if matches!(d.path, lw_shared::shot::Path::Straight | lw_shared::shot::Path::Accel { .. }) {
+        vol.angle(i).wrapping_sub(v.angle)
     } else {
         let (nx, ny) = vol.bullet(d, i, age + 0.5);
         let (tx, ty) = v.at(nx, ny);
         if (tx - sx).abs() + (ty - sy).abs() < 0.01 { vol.angle(i).wrapping_sub(v.angle) } else { crate::game::angle_of(ty - sy, tx - sx) }
     };
+    let sy = sy - lift;
     // A soft glow under it and a fading trail behind it (not for sweeping slashes), the trail
     // no further back than the weapon's tip.
     if swept {
