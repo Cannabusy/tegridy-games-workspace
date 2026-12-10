@@ -912,6 +912,7 @@ impl World {
         }
         self.exchange.rev[from as usize] += 1;
         self.exchange.rev[to as usize] += 1;
+        self.move_pets(from, to);
     }
 
     /// A character made on an account that already has one: the account had its starting

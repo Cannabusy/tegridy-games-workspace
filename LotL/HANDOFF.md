@@ -491,10 +491,16 @@ for 10 s" and "monsters don't stack".
   left out as too small or too bare. Drawn size grows only a little with the animal
   (`drawn_tiles` in client/src/pets.rs: about 0.8 tiles for a dog, 1.3 for an elephant). The old 8 px birds are retired (Austin: too low-res):
   their ids stay in `SPECIES` as `Look::Retired`, never hatch, and a saved one loads as a live
-  species of the same rarity (`pet::live`). A hatch is the egg's rarity, 1 in 12 one better. Rarity
-  gives 1/2/2/3/3 random abilities, each with a 0-100% quality roll: Mend (heal), Focus
-  (mana), Pounce (close attack), Volley (ranged attack), Guard (less damage taken), Fortune
-  (gold), Insight (XP), Forager (more eggs). Strength = base x quality x rarity x level.
+  species of the same rarity (`pet::live`). A hatch is the egg's rarity, 1 in 12 one better. Rarities are
+  Common, Uncommon, Rare, Legendary, Divine (as items), giving 1/2/2/3/3 random abilities
+  (the 2nd opens at Uncommon, the 3rd at Legendary), each with a 0-100% quality roll: Mend
+  (heal), Focus (mana), Pounce (close attack), Barrage (mid: three shots), Volley (far),
+  Static (zaps all around, 1 in 4 stuns), Rising Fury (charges while you stand still, blasts
+  when you move), Guard (less damage taken), Insight (XP), Forager (more eggs). Fortune
+  (gold) is retired since kills give no gold: a saved Fortune loads as Static.
+- Pets are the **account's**, like gold: `World::move_pets` (called from `move_purse` when a
+  character joins) moves eggs, incubator and pets to whichever character plays. Death does
+  not touch them. Strength = base x quality x rarity x level.
 - **Pet Sitter** (walk up to her or the incubator and press **Space** or click the prompt; no
   global hotkey, the window closes when you walk away): buy eggs, incubate, Level up (to 10, gold), Reroll
   all abilities (gold), Release. Follow me / Send home is in the same window. Gold spent there is burned (a sink); Fortune's extra gold is minted on the ledger.

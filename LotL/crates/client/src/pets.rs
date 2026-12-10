@@ -744,7 +744,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
             act = Some((PET_RELEASE, i));
         }
     } else {
-        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Eggs drop from monsters (bosses often), or buy one from the Pet Sitter below, then hatch it in her incubator. Every pet hatches with random abilities: healing, mana, close or ranged attacks, protection, more gold, experience or eggs.", SOFT);
+        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Eggs drop from monsters (bosses often), or buy one from the Pet Sitter below, then hatch it in her incubator. Every pet hatches with random abilities: healing, mana, close, mid or far attacks, static shocks, a charged blast, protection, more experience or more eggs. Your pets belong to your account: every character shares them.", SOFT);
     }
 
     // The incubator and your eggs.

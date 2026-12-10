@@ -16,9 +16,10 @@ use crate::rng::{below, mix};
 // ---- Rarity ------------------------------------------------------------------------------------
 
 pub const RARITIES: usize = 5;
-pub const RARITY_NAMES: [&str; RARITIES] = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
+pub const RARITY_NAMES: [&str; RARITIES] = ["Common", "Uncommon", "Rare", "Legendary", "Divine"];
 pub const RARITY_COLOR: [u32; RARITIES] = [0xC9CED6, 0x7FE07A, 0x5FB4FF, 0xC48BFF, 0xFFC93A];
-/// Abilities a pet of each rarity hatches with.
+/// Abilities a pet of each rarity hatches with: the second opens at Uncommon, the third at
+/// Legendary.
 pub const RARITY_SLOTS: [usize; RARITIES] = [1, 2, 2, 3, 3];
 /// Strength of every ability, in percent, by rarity.
 pub const RARITY_PCT: [i32; RARITIES] = [100, 120, 145, 175, 210];
@@ -197,10 +198,14 @@ pub const FOCUS: u8 = 2;
 pub const POUNCE: u8 = 3;
 pub const VOLLEY: u8 = 4;
 pub const GUARD: u8 = 5;
+/// Retired: kills give no gold any more. A saved Fortune loads as Static (`Book::load`).
 pub const FORTUNE: u8 = 6;
 pub const INSIGHT: u8 = 7;
 pub const FORAGER: u8 = 8;
-pub const ABILITY_KINDS: u8 = 8;
+pub const BARRAGE: u8 = 9;
+pub const STATIC: u8 = 10;
+pub const FURY: u8 = 11;
+pub const ABILITY_KINDS: u8 = 11;
 
 pub struct AbilityDef {
     pub name: &'static str,
@@ -220,9 +225,12 @@ pub const ABILITIES: [AbilityDef; ABILITY_KINDS as usize + 1] = [
     AbilityDef { name: "Pounce", text: "Strikes a close enemy for {} every second", base: 100, period: 30, color: 0xFF9A3A },
     AbilityDef { name: "Volley", text: "Shoots an enemy up to 8 tiles away for {} every 1.5 s", base: 80, period: 45, color: 0xFFE066 },
     AbilityDef { name: "Guard", text: "Takes {}% off every hit you take", base: 50, period: 0, color: 0xB6CAD8 },
-    AbilityDef { name: "Fortune", text: "Kills give {}% more gold", base: 100, period: 0, color: 0xFFC93A },
+    AbilityDef { name: "Fortune", text: "Retired", base: 0, period: 0, color: 0xFFC93A },
     AbilityDef { name: "Insight", text: "Kills give {}% more experience", base: 100, period: 0, color: 0xC48BFF },
     AbilityDef { name: "Forager", text: "Eggs drop {}% more often", base: 400, period: 0, color: 0xFF8FC8 },
+    AbilityDef { name: "Barrage", text: "Fires three shots at an enemy up to 5 tiles away for {} each every 1.2 s", base: 55, period: 36, color: 0xFF6A4A },
+    AbilityDef { name: "Static", text: "Zaps every enemy within 2 tiles for {} every 2 s, with a chance to stun", base: 70, period: 60, color: 0x7FE8FF },
+    AbilityDef { name: "Rising Fury", text: "Charges while you stand still; moving again releases a blast for up to {} on enemies within 3 tiles", base: 320, period: 0, color: 0xFF4AA0 },
 ];
 
 pub fn ability(kind: u8) -> &'static AbilityDef {
@@ -238,6 +246,12 @@ pub const HATCH_SECS: u32 = 60;
 /// A close enemy for Pounce, and how far Volley reaches, from the owner.
 pub const POUNCE_REACH: Fx = tenths(30);
 pub const VOLLEY_REACH: Fx = tiles(8);
+pub const BARRAGE_REACH: Fx = tiles(5);
+pub const STATIC_REACH: Fx = tiles(2);
+pub const FURY_REACH: Fx = tiles(3);
+/// Ticks of standing still for a full Rising Fury charge, and the least that releases one.
+pub const FURY_FULL: u16 = 150;
+pub const FURY_MIN: u16 = 30;
 /// How near the Pet Sitter one must stand to deal with her.
 pub const SITTER_REACH: Fx = tenths(35);
 
@@ -315,13 +329,14 @@ pub fn skill_power(s: &Skill, rarity: u8, level: u8) -> i32 {
     (base * q * r * l / 1_000_000) as i32
 }
 
-/// The damage of Pounce or Volley for an owner of this level.
+/// The damage of an attacking ability (Pounce, Volley, Barrage, Static, Rising Fury) for an
+/// owner of this level.
 pub fn strike_damage(power: i32, owner_level: u16) -> i32 {
     // Power is in tenths; the owner's level adds a little so a pet keeps up with its hunter.
     (power / 10 + owner_level as i32).max(1)
 }
 
-/// A percentage ability (Mend, Focus, Guard, Fortune, Insight, Forager) in whole percent.
+/// A percentage ability (Mend, Focus, Guard, Insight, Forager) in whole percent.
 pub fn percent(power: i32) -> i32 {
     power / 10
 }
@@ -331,7 +346,7 @@ pub fn describe(s: &Skill, rarity: u8, level: u8, owner_level: u16) -> String {
     let def = ability(s.kind);
     let p = skill_power(s, rarity, level);
     let n = match s.kind {
-        POUNCE | VOLLEY => strike_damage(p, owner_level).to_string(),
+        POUNCE | VOLLEY | BARRAGE | STATIC | FURY => strike_damage(p, owner_level).to_string(),
         GUARD => percent(p).min(GUARD_CAP).to_string(),
         _ => percent(p).to_string(),
     };
@@ -372,7 +387,7 @@ pub fn roll_skills(pet: &mut Pet, mut r: u64) {
         loop {
             r = mix(r);
             let kind = 1 + below(r, ABILITY_KINDS as u32) as u8;
-            if pet.skills[..i].iter().all(|s| s.kind != kind) {
+            if kind != FORTUNE && pet.skills[..i].iter().all(|s| s.kind != kind) {
                 pet.skills[i] = Skill { kind, quality: below(mix(r ^ 0x9A), 101) as u8 };
                 break;
             }
@@ -417,6 +432,9 @@ pub struct Book {
     pub rev: u32,
     /// Ticks until each of the active pet's abilities can act again (not saved).
     pub cd: [u16; MAX_ABILITIES],
+    /// Rising Fury: ticks its owner has stood still, and where (not saved).
+    pub charge: u16,
+    pub still_at: V2,
 }
 
 impl Book {
@@ -481,6 +499,7 @@ impl Book {
             for (i, s) in pet.skills.iter_mut().enumerate() {
                 let kind = n[3 + 2 * i] as u8;
                 if kind <= ABILITY_KINDS {
+                    let kind = if kind == FORTUNE { STATIC } else { kind };
                     *s = Skill { kind, quality: (n[4 + 2 * i] as u8).min(100) };
                 }
             }
@@ -560,6 +579,7 @@ mod tests {
             assert_eq!(kinds.len(), d.len());
             assert!(species(pet.species).rarity <= pet.rarity);
             assert_ne!(species(pet.species).look, Look::Retired, "a retired species hatched");
+            assert!(pet.skills.iter().all(|s| s.kind != FORTUNE), "Fortune is retired");
         }
     }
 
@@ -587,7 +607,8 @@ mod tests {
                 assert_eq!(l, id);
             }
         }
-        let (b, _) = Book::load("1;0;;;0.0.3.1.50.0.0.0.0");
+        let (b, _) = Book::load("1;0;;;0.0.3.1.50.6.40.0.0");
+        assert_eq!(b.pets[0].skills[1], Skill { kind: STATIC, quality: 40 });
         assert_eq!(b.pets[0].species, live(0));
         assert!(matches!(species(b.pets[0].species).look, Look::Cat(_) | Look::Beast(_) | Look::Side(_)));
     }

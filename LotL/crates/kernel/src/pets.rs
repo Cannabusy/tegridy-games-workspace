@@ -8,7 +8,7 @@
 //! and loot go through exactly the same code as the owner's own shots.
 
 use super::*;
-use crate::pet::{self, Book, Egg, ABILITY_KINDS, FOCUS, FORAGER, FORTUNE, GUARD, INSIGHT, MAX_EGGS, MAX_LEVEL, MAX_PETS, MEND, POUNCE, RARITIES, VOLLEY};
+use crate::pet::{self, Book, Egg, ABILITY_KINDS, BARRAGE, FOCUS, FORAGER, FURY, GUARD, INSIGHT, MAX_EGGS, MAX_LEVEL, MAX_PETS, MEND, POUNCE, RARITIES, STATIC, VOLLEY};
 
 /// Buy an egg of rarity `arg` from the Pet Sitter.
 pub const PET_BUY: u8 = 1;
@@ -34,11 +34,16 @@ const P_PET_EGG: u32 = 1700;
 const P_PET_HATCH: u32 = 1701;
 const P_PET_FIND: u32 = 1702;
 const P_PET_REROLL: u32 = 1703;
+const P_PET_STUN: u32 = 1704;
 
 /// The shots pets attack with, by id in the content pack. A pack without them falls back on
 /// the first shot.
 const POUNCE_SHOT: &str = "claw";
 const VOLLEY_SHOT: &str = "bone-shard";
+const STATIC_SHOT: &str = "spell-spark";
+const FURY_SHOT: &str = "frag-shard";
+/// Static stuns one zap in four, for a second.
+const STATIC_STUN: u16 = TICK_HZ as u16;
 
 impl World {
     /// A character's eggs and pets, if it has ever had any.
@@ -64,6 +69,36 @@ impl World {
         book.rev += 1;
         book.cd = Default::default();
         *self.book_mut(id) = book;
+    }
+
+    /// Pets are the account's, like its gold: when another of its characters plays, its eggs,
+    /// incubator and pets go over to that one (as many as fit; the rest stay where they were).
+    pub fn move_pets(&mut self, from: u32, to: u32) {
+        if from == to || self.pet_book(from).is_none_or(|b| b.is_empty()) {
+            return;
+        }
+        let mut src = std::mem::take(self.book_mut(from));
+        let dst = self.book_mut(to);
+        let was_active = src.active.and_then(|i| src.pets.get(i as usize)).copied();
+        while dst.pets.len() < MAX_PETS && !src.pets.is_empty() {
+            dst.pets.push(src.pets.remove(0));
+        }
+        while dst.eggs.len() < MAX_EGGS && !src.eggs.is_empty() {
+            dst.eggs.push(src.eggs.remove(0));
+        }
+        if dst.incubating.is_none() {
+            if let Some(e) = src.incubating.take() {
+                dst.incubating = Some(e);
+                dst.hatch_at = src.hatch_at;
+            }
+        }
+        if dst.active.is_none() {
+            dst.active = was_active.and_then(|p| dst.pets.iter().position(|q| *q == p)).map(|i| i as u8);
+        }
+        dst.rev += 1;
+        src.active = None;
+        src.rev += 1;
+        *self.book_mut(from) = src;
     }
 
     /// Can this character deal with the Pet Sitter: in its hideout, by her or the incubator?
@@ -151,7 +186,6 @@ impl World {
     pub(super) fn pets_step(&mut self) {
         let tick = self.tick;
         let town = self.town;
-        let content = self.content.clone();
         for id in 0..self.pets.len() {
             if self.pets[id].incubating.is_none() && self.pets[id].active.is_none() {
                 continue;
@@ -215,49 +249,84 @@ impl World {
                         }
                         now < max
                     }
-                    POUNCE | VOLLEY => {
-                        let reach = if kind == POUNCE { pet::POUNCE_REACH } else { pet::VOLLEY_REACH };
+                    POUNCE | VOLLEY | BARRAGE => {
+                        let reach = match kind {
+                            POUNCE => pet::POUNCE_REACH,
+                            BARRAGE => pet::BARRAGE_REACH,
+                            _ => pet::VOLLEY_REACH,
+                        };
                         let target = self.nearest_monster(c.pos, reach);
                         if let Some(at) = target {
-                            let name = if kind == POUNCE { POUNCE_SHOT } else { VOLLEY_SHOT };
-                            let shot = content.shots.iter().position(|d| d.id == name).unwrap_or(0) as u8;
                             let aim = c.pos.angle_to(at);
-                            // A pounce lands where the enemy stands: it starts a tile short of it.
-                            let origin = if kind == POUNCE {
-                                let d = c.pos.dist2(at).isqrt();
-                                c.pos.step(aim, (d - ONE as i64).max(0))
-                            } else {
-                                c.pos
-                            };
-                            let v = Volley {
-                                origin,
-                                start: tick,
-                                base: aim,
-                                spread: 0,
-                                count: 1,
-                                shot,
-                                dmg: pet::strike_damage(power, c.level),
-                                owner: c.id,
-                                hostile: false,
-                                live: 1,
-                                flags: V_EVENT | V_PET | if content.shot(shot).pierce { V_PIERCE } else { 0 },
-                                stun: 0,
-                                pierced: [NONE; 6],
-                                life: content.shot(shot).life,
-                                far: 0,
-                            };
-                            self.volleys.push(v);
-                            self.new_volleys.push(v);
-                            self.spawned.push(origin);
+                            let dmg = pet::strike_damage(power, c.level);
+                            match kind {
+                                // A pounce lands where the enemy stands: it starts a tile short of it.
+                                POUNCE => {
+                                    let d = c.pos.dist2(at).isqrt();
+                                    self.pet_volley(&c, c.pos.step(aim, (d - ONE as i64).max(0)), aim, 1, 0, POUNCE_SHOT, dmg, 0);
+                                }
+                                BARRAGE => self.pet_volley(&c, c.pos, aim, 3, 2400, VOLLEY_SHOT, dmg, 0),
+                                _ => self.pet_volley(&c, c.pos, aim, 1, 0, VOLLEY_SHOT, dmg, 0),
+                            }
                         }
                         target.is_some()
+                    }
+                    STATIC => {
+                        let near = self.nearest_monster(c.pos, pet::STATIC_REACH).is_some();
+                        if near {
+                            let stun = if below(roll(c.seed, tick, P_PET_STUN), 4) == 0 { STATIC_STUN } else { 0 };
+                            self.pet_volley(&c, c.pos, (tick as u16).wrapping_mul(2731), 8, 8192, STATIC_SHOT, pet::strike_damage(power, c.level), stun);
+                        }
+                        near
                     }
                     _ => false,
                 };
                 // Nothing to do: look again in a fifth of a second rather than every tick.
                 self.pets[id].cd[s] = if acted { period } else { 6 };
             }
+
+            // Rising Fury charges while its owner stands still, and goes off when they move.
+            if let Some(s) = p.skills.iter().find(|s| s.kind == FURY) {
+                let b = &mut self.pets[id];
+                if c.pos == b.still_at {
+                    b.charge = (b.charge + 1).min(pet::FURY_FULL);
+                } else {
+                    let charge = std::mem::take(&mut b.charge);
+                    b.still_at = c.pos;
+                    if charge >= pet::FURY_MIN && self.nearest_monster(c.pos, pet::FURY_REACH).is_some() {
+                        let power = pet::skill_power(s, p.rarity, p.level) * charge as i32 / pet::FURY_FULL as i32;
+                        self.pet_volley(&c, c.pos, 0, 16, 4096, FURY_SHOT, pet::strike_damage(power, c.level), 0);
+                    }
+                }
+            }
         }
+    }
+
+    /// A pet's volley from `origin`: `count` shots `spread` apart around `aim`, made by its owner.
+    #[allow(clippy::too_many_arguments)]
+    fn pet_volley(&mut self, c: &Character, origin: V2, aim: u16, count: u8, spread: u16, name: &str, dmg: i32, stun: u16) {
+        let shot = self.content.shots.iter().position(|d| d.id == name).unwrap_or(0) as u8;
+        let def = self.content.shot(shot);
+        let v = Volley {
+            origin,
+            start: self.tick,
+            base: aim,
+            spread,
+            count,
+            shot,
+            dmg,
+            owner: c.id,
+            hostile: false,
+            live: if count >= 64 { !0 } else { (1u64 << count) - 1 },
+            flags: V_EVENT | V_PET | if def.pierce { V_PIERCE } else { 0 },
+            stun,
+            pierced: [NONE; 6],
+            life: def.life,
+            far: 0,
+        };
+        self.volleys.push(v);
+        self.new_volleys.push(v);
+        self.spawned.push(origin);
     }
 
     /// The nearest living monster within `reach` of `pos`, by last tick's monster grid.
@@ -275,18 +344,12 @@ impl World {
         best
     }
 
-    /// A kill by `owner`: its pet's Fortune and Insight pay out, and an egg may turn up.
+    /// A kill by `owner`: its pet's Insight pays out, and an egg may turn up.
     pub(super) fn pets_on_kill(&mut self, owner: u32, monster: u32, tier: u8, boss: bool) {
         let Some(c) = self.chars.get(owner as usize).copied() else { return };
         let p = self.pet_book(owner).and_then(|b| b.active_pet()).copied();
         let pct = |kind: u8| p.map_or(0, |p| pet::percent(p.power(kind)));
-        let (fortune, insight, forager) = (pct(FORTUNE), pct(INSIGHT), pct(FORAGER));
-        // Fortune pays gold only to residents' pets: players get gold from the Market.
-        if fortune > 0 && c.kind == Kind::Resident {
-            let extra = monster_gold(tier) * fortune as i64 / 100;
-            self.chars[owner as usize].gold += extra;
-            self.ledger.gold_minted += extra;
-        }
+        let (insight, forager) = (pct(INSIGHT), pct(FORAGER));
         if insight > 0 {
             self.chars[owner as usize].xp += xp_per_kill(tier) * insight as u32 / 100;
         }

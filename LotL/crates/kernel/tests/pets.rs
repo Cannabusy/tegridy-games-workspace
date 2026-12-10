@@ -3,7 +3,7 @@
 use lw_kernel::class::*;
 use lw_kernel::config::*;
 use lw_kernel::fx::*;
-use lw_kernel::pet::{self, Book, Egg, Pet, Skill, GUARD, MEND, POUNCE, VOLLEY};
+use lw_kernel::pet::{self, Book, Egg, Pet, Skill, BARRAGE, FURY, GUARD, MEND, POUNCE, STATIC, VOLLEY};
 use lw_kernel::world::pets::*;
 use lw_kernel::world::{Command, Kind, Volley, World, NONE};
 
@@ -120,8 +120,9 @@ fn an_active_pet_heals_guards_and_fights() {
     let (plain, guarded) = (hurt(false), hurt(true));
     assert!(plain > 0 && guarded < plain, "guard: {guarded} taken against {plain}");
 
-    // Pounce and Volley kill a monster standing by the owner, and the kill is the owner's.
-    for kind in [POUNCE, VOLLEY] {
+    // Pounce, Volley, Barrage and Static kill a monster standing by the owner, and the kill
+    // is the owner's.
+    for kind in [POUNCE, VOLLEY, BARRAGE, STATIC] {
         let (mut w, id) = world();
         w.restore_pets(id, Book { pets: vec![pet_with(kind)], active: Some(0), ..Book::default() }, 0);
         let realm = w.terrain.realm();
@@ -129,7 +130,7 @@ fn an_active_pet_heals_guards_and_fights() {
         for m in &mut w.monsters {
             m.respawn_at = u32::MAX;
         }
-        let m = w.spawn_monster(0, 1, V2::new(realm.x + tiles(if kind == POUNCE { 2 } else { 5 }), realm.y));
+        let m = w.spawn_monster(0, 1, V2::new(realm.x + tiles(match kind { POUNCE | STATIC => 2, BARRAGE => 4, _ => 5 }), realm.y));
         w.monsters[m as usize].stun_until = u32::MAX;
         let kills = w.chars[id as usize].kills;
         for _ in 0..secs(60) {
@@ -143,6 +144,42 @@ fn an_active_pet_heals_guards_and_fights() {
         assert_eq!(w.chars[id as usize].kills, kills + 1, "the kill is the owner's");
         w.audit().expect("conservation");
     }
+
+    // Rising Fury: nothing while the owner moves about; stand still, then step, and it blasts.
+    let (mut w, id) = world();
+    w.restore_pets(id, Book { pets: vec![pet_with(FURY)], active: Some(0), ..Book::default() }, 0);
+    let realm = w.terrain.realm();
+    w.chars[id as usize].pos = realm;
+    for m in &mut w.monsters {
+        m.respawn_at = u32::MAX;
+    }
+    let m = w.spawn_monster(0, 1, V2::new(realm.x + tiles(2), realm.y));
+    w.monsters[m as usize].stun_until = u32::MAX;
+    let hp = w.monsters[m as usize].hp;
+    for _ in 0..secs(4) {
+        w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+        w.chars[id as usize].pos = realm;
+        w.step();
+    }
+    assert_eq!(w.monsters[m as usize].hp, hp, "no blast while charging");
+    w.chars[id as usize].pos = V2::new(realm.x, realm.y + tenths(3));
+    for _ in 0..10 {
+        w.step();
+    }
+    assert!(w.monsters[m as usize].hp < hp || w.monsters[m as usize].respawn_at != 0, "moving releases the blast");
+}
+
+#[test]
+fn pets_belong_to_the_account() {
+    let (mut w, a) = world();
+    let b = w.add_character(Kind::Visitor, 22, KNIGHT);
+    w.restore_pets(a, Book { pets: vec![pet_with(MEND), pet_with(GUARD)], eggs: vec![Egg { rarity: 1, look: 8 }], active: Some(1), ..Book::default() }, 0);
+    w.restore_pets(b, Book { pets: vec![pet_with(POUNCE)], ..Book::default() }, 0);
+    w.move_purse(a, b);
+    let (from, to) = (w.pet_book(a).unwrap(), w.pet_book(b).unwrap());
+    assert!(from.is_empty());
+    assert_eq!((to.pets.len(), to.eggs.len()), (3, 1));
+    assert_eq!(to.active_pet().map(|p| p.skills[0].kind), Some(GUARD), "the pet that was following still follows");
 }
 
 #[test]
