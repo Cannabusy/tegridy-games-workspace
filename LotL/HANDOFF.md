@@ -273,7 +273,16 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
   The belt is measured from the head on the standing Idle frame (52% of its height), since a
   runner's lean changes the figure's height. Re-run it after re-importing a class or changing
   its Run/Attack. Austin asked for this over a whole-body attack (which hid the run).
-  A Herosmith **Layers** export would still give cleaner halves (no guessed belt line).
+  The halves are joined at the hips (median of the pixels just under the belt) and the head
+  height; a kicked-back thigh above the belt grows up from the legs so nothing floats. Limits of
+  flat art: shield classes (Paladin, Knight) can show the run's shield beside the attack's in
+  some frames. A Herosmith **Layers** export of each class is the way to exact halves.
+- **Attack and Cast feet are pinned to the Idle's** (`pin_feet.py --clip Attack --to Idle`):
+  the Knight's attack stood 13 px off its idle, so attacking from a stand jumped sideways.
+- **F interacts** with the item under the mouse (rebindable, Settings > Controls): out of or
+  into the bank, or what a double-click does (`ui::quick_move`). Health moved from F to C.
+  The dragged item is drawn last (`ui::draw_drag`), over every window; the bank's scroll bar
+  only scrolls for a press that starts on it.
 - **Feet pinned:** `tools/pin_feet.py` shifts each Idle/Attack/Cast frame sideways so the feet
   stay put (the packs' idles sway the feet a pixel or two, the sword swings lunge 10-20 px).
   Re-run it after `import_art.py`, per skin and clip: `python tools/pin_feet.py --skin NAME --clip Idle|Attack|Cast`.

@@ -194,30 +194,38 @@ pub struct Keys {
     pub quick: [u8; item::QUICK_SLOTS],
     /// Use each pack slot, in order: equip gear, drink a consumable, open a key's dungeon.
     pub pack: [u8; PACK_SLOTS],
+    /// Interact with the item under the mouse: pick loot up, move it between the inventory
+    /// and the bank, equip or use it (what a double-click does).
+    pub interact: u8,
 }
 
 impl Default for Keys {
     fn default() -> Keys {
-        // Like RotMG: the number row is the inventory, 1 to 9, 0, then - and =.
-        Keys { quick: [b'F', b'V', b'G', b'B'], pack: [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0', 0xBD, 0xBB] }
+        // The number row is the inventory, 1 to 9, 0, then - and =. F interacts with the item
+        // under the mouse, so health is on C beside mana on V.
+        Keys { quick: [b'C', b'V', b'G', b'B'], pack: [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0', 0xBD, 0xBB], interact: b'F' }
     }
 }
 
 impl Keys {
-    /// Every binding in order: the quick slots, then the pack slots.
+    /// Every binding in order: the quick slots, the pack slots, then interact.
     pub fn all(&self) -> impl Iterator<Item = u8> + '_ {
-        self.quick.iter().chain(&self.pack).copied()
+        self.quick.iter().chain(&self.pack).chain(std::iter::once(&self.interact)).copied()
     }
 
+    /// How many bindings there are; the last is interact.
+    pub const COUNT: usize = item::QUICK_SLOTS + PACK_SLOTS + 1;
+
     pub fn get_mut(&mut self, i: usize) -> &mut u8 {
-        if i < self.quick.len() { &mut self.quick[i] } else { &mut self.pack[i - self.quick.len()] }
+        let (q, p) = (self.quick.len(), self.pack.len());
+        if i < q { &mut self.quick[i] } else if i < q + p { &mut self.pack[i - q] } else { &mut self.interact }
     }
 
     /// Bind binding `i` to `key`. A key does one thing: whatever had it before gets this
     /// binding's old key instead.
     pub fn bind(&mut self, i: usize, key: u8) {
         let old = *self.get_mut(i);
-        for j in 0..self.quick.len() + self.pack.len() {
+        for j in 0..Keys::COUNT {
             if j != i && *self.get_mut(j) == key {
                 *self.get_mut(j) = old;
             }
@@ -731,25 +739,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             }
         } else if let Some(at) = hover.filter(|&at| held(g, at) != 0) {
             if st.last_click.0 == at && now - st.last_click.1 < 0.35 {
-                let it = item::item(held(g, at));
-                let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
-                match (at, it) {
-                    (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => acts.push(Act::Use(at - AT_PACK)),
-                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION => {
-                        // Onto a stack of its kind with room, else an empty quick slot, else the pack.
-                        let fits = |q: &(u8, u8)| q.1 > 0 && q.0 == it.kind && (q.1 as u32) < item::QUICK_MAX;
-                        let to = g.quick.iter().position(fits).or_else(|| g.quick.iter().position(|q| q.1 == 0));
-                        acts.extend(to.map(|q| AT_QUICK + q as u8).or(free).map(|to| Act::Move(at, to)));
-                    }
-                    (AT_PACK..AT_BAG, Some(it)) if it.fits(g.class, it.slot) => acts.push(Act::Move(at, it.slot)),
-                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::MATERIAL => {
-                        // Onto a stack of it in the pack with room, else an empty slot.
-                        let stack = g.pack.iter().position(|&p| item::material_of(p) == Some(it.kind) && item::stack_count(p) < item::STACK_MAX);
-                        acts.extend(stack.map(|i| AT_PACK + i as u8).or(free).map(|to| Act::Move(at, to)));
-                    }
-                    (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => acts.extend(free.map(|to| Act::Move(at, to))),
-                    _ => {}
-                }
+                acts.extend(quick_move(g, at));
                 st.last_click = (255, 0.0);
             } else {
                 st.drag = Some(at);
@@ -911,10 +901,43 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         skin::boxed(c, tx, ty, tw, 24);
         c.text(small, tx + 8, ty + 3, tip, FROST);
     }
+    acts
+}
+
+/// What a double-click (or the interact key, F) does with the item in slot `at`: equip gear
+/// that fits, drink or open a consumable or key, take loot into the pack (a potion into a
+/// quick slot of its kind, a material onto its stack), take worn gear off.
+pub fn quick_move(g: &Game, at: u8) -> Option<Act> {
+    if held(g, at) == 0 {
+        return None;
+    }
+    let it = item::item(held(g, at));
+    let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
+    match (at, it) {
+        (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => Some(Act::Use(at - AT_PACK)),
+        (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION => {
+            // Onto a stack of its kind with room, else an empty quick slot, else the pack.
+            let fits = |q: &(u8, u8)| q.1 > 0 && q.0 == it.kind && (q.1 as u32) < item::QUICK_MAX;
+            let to = g.quick.iter().position(fits).or_else(|| g.quick.iter().position(|q| q.1 == 0));
+            to.map(|q| AT_QUICK + q as u8).or(free).map(|to| Act::Move(at, to))
+        }
+        (AT_PACK..AT_BAG, Some(it)) if it.fits(g.class, it.slot) => Some(Act::Move(at, it.slot)),
+        (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::MATERIAL => {
+            // Onto a stack of it in the pack with room, else an empty slot.
+            let stack = g.pack.iter().position(|&p| item::material_of(p) == Some(it.kind) && item::stack_count(p) < item::STACK_MAX);
+            stack.map(|i| AT_PACK + i as u8).or(free).map(|to| Act::Move(at, to))
+        }
+        (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => free.map(|to| Act::Move(at, to)),
+        _ => None,
+    }
+}
+
+/// The item being dragged, drawn at the mouse. Called last in the frame, so it shows over
+/// every window.
+pub fn draw_drag(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, st: &Hud) {
     if let Some(sprite) = st.drag.and_then(|at| art.icon(held(g, at))) {
         c.blit(sprite, ev.mouse.0, ev.mouse.1, &Look::PLAIN);
     }
-    acts
 }
 
 // ---- Settings and the Esc menu ---------------------------------------------------------------
@@ -982,7 +1005,15 @@ impl Settings {
                         into.copy_from_slice(&keys);
                     }
                 }
+                "interact_key" => s.keys.interact = v.parse().unwrap_or(b'F'),
                 _ => {}
+            }
+        }
+        // Saved before interact existed, health was on F: move it to interact's old place.
+        let interact = s.keys.interact;
+        for k in s.keys.quick.iter_mut().chain(s.keys.pack.iter_mut()) {
+            if *k == interact {
+                *k = if interact == b'F' { b'C' } else { 0 };
             }
         }
         s
@@ -991,8 +1022,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack)
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact
         );
         let _ = std::fs::write(path, text);
     }
@@ -1144,7 +1175,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 ("Esc", "Menu"),
             ];
             const ROW: i32 = 24;
-            let (w, ph) = (560, 330 + keys.len() as i32 * ROW);
+            let (w, ph) = (560, 376 + keys.len() as i32 * ROW);
             let (x, y) = (cx - w / 2, ((h - ph) / 2).max(0));
             skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("CONTROLS") / 2, y + 12, "CONTROLS", ACCENT);
@@ -1172,12 +1203,15 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 slot_button(c, q, format!("{}", q + 1), x + 24 + q as i32 * 128, ry, 116);
             }
             ry += 46;
-            c.text(small, x + 24, ry, "Inventory slots (use or equip, like RotMG)", ACCENT);
+            c.text(small, x + 24, ry, "Inventory slots (use or equip)", ACCENT);
             ry += 22;
             for p in 0..PACK_SLOTS {
                 let (col, row) = (p as i32 % 6, p as i32 / 6);
                 slot_button(c, item::QUICK_SLOTS + p, format!("{}", p + 1), x + 24 + col * 86, ry + row * 40, 78);
             }
+            ry += PACK_SLOTS.div_ceil(6) as i32 * 40 + 6;
+            c.text(small, x + 24, ry + 9, "Item under the mouse: pick up, bank, equip", ACCENT);
+            slot_button(c, Keys::COUNT - 1, String::new(), x + w - 24 - 116, ry, 116);
             if let Some(i) = waiting {
                 // The first key pressed takes the binding; Esc keeps the old one.
                 if let Some(&key) = ev.pressed.first() {

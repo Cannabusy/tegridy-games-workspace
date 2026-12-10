@@ -38,6 +38,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skin", required=True)
     ap.add_argument("--clip", default="Idle")
+    ap.add_argument("--to", help="pin to where this clip's feet stand (e.g. Idle), so starting the clip from it does not jump")
     ap.add_argument("--content", default=os.path.join(HERE, "..", "content"))
     a = ap.parse_args()
     pack = json.load(open(os.path.join(a.content, "skins.json")))
@@ -47,6 +48,10 @@ def main():
     path = os.path.join(a.content, "sprites", skin["layers"][0]["folder"], clip["file"])
     cw, ch = rig["cell"]
     im = np.array(Image.open(path).convert("RGBA"))
+    ref = None
+    if a.to:
+        rc = next(c for c in rig["clips"] if c["name"] == a.to)
+        ref = np.array(Image.open(os.path.join(a.content, "sprites", skin["layers"][0]["folder"], rc["file"])).convert("RGBA"))
     worst = 0
     for d in range(rig["dirs"]):
         cells = [im[d * ch:(d + 1) * ch, f * cw:(f + 1) * cw].copy() for f in range(clip["frames"])]
@@ -62,6 +67,11 @@ def main():
             k = 1
         xs = [None if f is None else f[k] for f in fs]
         mid = float(np.median([x for x in xs if x is not None]))
+        if ref is not None:
+            rf = [feet(ref[d * ch:(d + 1) * ch, f * cw:(f + 1) * cw]) for f in range(rc["frames"])]
+            rx = [f[k] for f in rf if f is not None]
+            if rx:
+                mid = float(np.median(rx))
         for f, (c, x) in enumerate(zip(cells, xs)):
             dx = 0 if x is None else int(round(mid - x))
             worst = max(worst, abs(dx))

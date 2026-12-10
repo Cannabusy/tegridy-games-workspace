@@ -70,6 +70,8 @@ pub struct Trade {
     bank_top: usize,
     bank_drag: Option<usize>,
     bank_down: bool,
+    /// The scroll bar is being dragged (the press began on it, not on an item carried over).
+    bank_scroll: bool,
     bank_click: (usize, f64),
     pub bank_rect: Option<(i32, i32, i32, i32)>,
     /// The bank slot under the mouse, for an item dropped there from the inventory.
@@ -269,6 +271,18 @@ impl Trade {
 
     /// An item from inventory pack slot `pack` was let go over the bank window: into the
     /// bank slot under the mouse, or the first free one.
+    /// Is the bank window open?
+    pub fn bank_open(&self) -> bool {
+        matches!(self.open, Some(Window::Bank(_)))
+    }
+
+    /// The interact key over a bank slot: take what is in it out to the first free pack slot.
+    pub fn take_hovered(&self, g: &Game) -> Option<TradeReq> {
+        let k = self.bank_hover.filter(|_| self.bank_open())?;
+        g.trade.as_ref().filter(|t| t.vault.get(k).is_some_and(|&v| v != 0))?;
+        Some(TradeReq { op: TR_VAULT, a: k as u8, b: 255, ..TradeReq::default() })
+    }
+
     pub fn drop_into_bank(&self, pack: u8) -> TradeReq {
         let slot = self.bank_hover.map_or(255, |k| k as u8);
         TradeReq { op: TR_VAULT, a: slot, b: pack, ..TradeReq::default() }
@@ -450,7 +464,15 @@ impl Trade {
             let thumb = (bh * ROWS as i32 / rows as i32).max(16);
             let ty = by + (bh - thumb) * self.bank_top as i32 / top_max as i32;
             c.fill(bx, ty, 8, thumb, if inside(ev, bx - 4, by, 16, bh) { ACCENT } else { LINE });
-            if ev.lmb && inside(ev, bx - 4, by, 16, bh) && self.bank_drag.is_none() {
+            // Only a press that begins on the bar scrolls: an item carried over it (from the
+            // bank or the inventory, the button already down) leaves it alone.
+            if ev.click && inside(ev, bx - 4, by, 16, bh) && self.bank_drag.is_none() {
+                self.bank_scroll = true;
+            }
+            if !ev.lmb {
+                self.bank_scroll = false;
+            }
+            if self.bank_scroll {
                 self.bank_top = (((ev.mouse.1 - by) * rows as i32 / bh.max(1)) as usize).saturating_sub(ROWS / 2).min(top_max);
             }
         }

@@ -63,6 +63,13 @@ def legs_of(cell, start):
     legish = mask & (share >= ms.LOW)
     mixed = mask & (share > ms.HIGH) & (share < ms.LOW)
     thick = ms.dilate(ms.erode(mixed | legish)) & mixed
+    # A colour worn all over (armour, a shield, a cape) counts only over the columns the shins
+    # and feet use, so a shield or cape carried low beside the legs stays out: the attack's
+    # upper body brings its own.
+    tb = ms.rows_of(mask)
+    if tb is not None:
+        cols = ms.leg_columns(mask, tb[0], tb[1], low_share=0.25, grow=2)
+        thick &= cols[None, :]
     ok = legish | thick
     ok = ms.dilate(ok, 1) & mask & (share > ms.HIGH) | ok
     # The faint shadow and soft edges under the figure go with the legs.
@@ -87,6 +94,12 @@ def legs_of(cell, start):
         if part.sum() < 6:
             ok &= ~part
     return ok
+
+
+def hips(mask, waist):
+    """The middle (x) of a figure's hips: its pixels from the belt to a little below it."""
+    xs = np.nonzero(mask[max(0, waist - 2):waist + 7])[1]
+    return float(np.median(xs)) if len(xs) else None
 
 
 def torso_of(att, waist, hip):
@@ -127,14 +140,35 @@ def bake(run, att, idle, waist_share):
             top, waist, mid = mk
             # Legs: from a little above the waist, so the seam is covered by the shirt.
             legs = legs_of(run[d, k], waist - 4)
-            frame = np.where(legs[..., None], run[d, k], 0).astype(np.uint8)
+            # A leg kicked up behind reaches above the belt: grow the legs up into the 14 rows
+            # above the cut through the run's own (non-skin) pixels joined to them, so no thigh
+            # is left floating. The attack's upper body is drawn over whatever of the run's
+            # waist this brings along.
+            solid = run[d, k, :, :, 3] >= ms.SOLID
+            key = ms.pack_rgb(run[d, k])
+            share = np.vectorize(lambda v: ms.COLOURS.get(v, 0.5), otypes=[float])(key)
+            # Where the palette tells legs apart, only leg colours climb (not a shield or a
+            # cape); where it cannot (trousers the shirt's colour), anything but bare skin.
+            low = solid.copy()
+            low[:waist] = False
+            told = (low & (share >= ms.LOW)).sum() >= 0.6 * max(1, low.sum())
+            band = solid & ((share >= ms.LOW) if told else (share > 0.12))
+            band[: max(0, waist - 18)] = False
+            legs = legs | ms.flood(band, legs & solid, max(0, waist - 18))
             t = tops[(k * na) // rf] or next((x for x in tops if x), None)
+            frame = np.where(legs[..., None], run[d, k], 0).astype(np.uint8)
             if t is None:
                 out[d, k] = run[d, k]
                 continue
             img, (ttop, twaist, tmid) = t
             # The top follows the bottom: the attack's head and belt go where this run frame
-            # has them, its chest over this run frame's chest.
+            # has them, and its hips over this run frame's hips (the middle of the legs just
+            # under the belt: the run's swinging arms or the attack's reaching ones would
+            # shift a chest measurement from frame to frame).
+            hip_run = hips(legs & (run[d, k, :, :, 3] >= ms.SOLID), waist)
+            hip_att = hips(att[d, (k * na) // rf, :, :, 3] >= ms.SOLID, twaist)
+            if hip_run is not None and hip_att is not None:
+                mid, tmid = hip_run, hip_att
             dx, dy = int(round(mid - tmid)), int(waist - twaist)
             ms.over(frame, ms.shift(img, dx, dy))
             out[d, k] = frame

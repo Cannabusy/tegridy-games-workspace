@@ -521,6 +521,24 @@ fn main() {
                 g.trade_req(link, &req);
             }
             hud.drop_zone = stations.bank_rect;
+            // The interact key (F) on the item under the mouse: out of the bank, into the bank,
+            // or what a double-click does (pick loot up, equip, use).
+            if page == ui::Page::Closed && !talk.typing && settings.keys.interact != 0 && ev.hit(settings.keys.interact) {
+                use lw_shared::item::{AT_BAG, AT_PACK};
+                if let Some(req) = stations.take_hovered(g) {
+                    g.trade_req(link, &req);
+                } else if let Some(at) = hud.hover {
+                    if stations.bank_open() && (AT_PACK..AT_BAG).contains(&at) && g.pack[(at - AT_PACK) as usize] != 0 {
+                        g.trade_req(link, &stations.drop_into_bank(at - AT_PACK));
+                    } else {
+                        match ui::quick_move(g, at) {
+                            Some(ui::Act::Move(from, to)) => g.action(link, ACT_MOVE, from, to),
+                            Some(ui::Act::Use(slot)) => g.action(link, ACT_USE, slot, 0),
+                            _ => {}
+                        }
+                    }
+                }
+            }
             if stations.bank_opened {
                 hud.tab = ui::Tab::Inventory;
             }
@@ -543,6 +561,8 @@ fn main() {
                 Some(ui::MenuAct::Quit) => quit = true,
                 None => {}
             }
+            // The item being carried, over every window.
+            ui::draw_drag(&mut canvas, &art, g, &ev, &hud);
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
                 stations.open_gold();
