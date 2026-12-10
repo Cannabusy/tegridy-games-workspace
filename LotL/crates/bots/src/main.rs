@@ -12,6 +12,7 @@
 
 use lw_protocol::ws::{self, Parsed};
 use lw_protocol::*;
+use lw_protocol::auth;
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
@@ -107,9 +108,11 @@ impl Bot {
         if self.phase == Phase::Handshake {
             if let Some(end) = self.inb.windows(4).position(|w| w == b"\r\n\r\n") {
                 self.inb.drain(..end + 4);
-                let mut join = Vec::new();
-                encode_join(&mut join, &format!("bot{}", self.n), [1u8, 3][self.n as usize % 2] /* Knight, Archer: the playable classes */);
-                self.send(&join);
+                // Sign in (the account is made on first use), then play the bot's character.
+                let mut login = Vec::new();
+                let name = format!("bot{}", self.n);
+                auth::encode_login(&mut login, auth::LOGIN_ANY, &name, &auth::login_key(&name, "bot-password"));
+                self.send(&login);
                 self.phase = Phase::Joining;
             }
         }
@@ -207,6 +210,12 @@ impl Bot {
                     self.phase = Phase::Playing;
                 }
                 S_REFUSED => self.phase = Phase::Refused,
+                auth::S_ACCOUNT if b.get(1) == Some(&auth::ACC_OK) => {
+                    let mut play = Vec::new();
+                    auth::encode_play(&mut play, auth::PLAY_ANY, [1u8, 3][self.n as usize % 2] /* Knight, Archer: the playable classes */, &format!("bot{}", self.n));
+                    self.send(&play);
+                }
+                auth::S_ACCOUNT => self.phase = Phase::Refused,
                 S_SNAP => {
                     let Some((_, me, _, _)) = read_snap_head(b) else { continue };
                     self.me = me;

@@ -25,6 +25,7 @@ cp "$BIN/server.exe" "$OUT/server.exe"
 cp "$BIN/livingworld.exe" "$OUT/LivingWorld.exe"
 cp "$BIN/livingworld-editor.exe" "$OUT/LivingWorld-editor.exe"
 cp -r content web "$OUT/"
+cp worlds.cfg "$OUT/"
 cp packaging/windows/* "$OUT/"
 
 (cd release && zip -qr LivingWorld-windows.zip LivingWorld)

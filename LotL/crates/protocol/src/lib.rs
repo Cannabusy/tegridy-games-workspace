@@ -7,11 +7,14 @@
 //! Sizes are part of the contract and pinned by tests. Every byte on a common message is
 //! multiplied by everyone in view, every snapshot, for every player.
 
+pub mod auth;
 pub mod ws;
 
-pub const PROTOCOL: u8 = 5;
+pub const PROTOCOL: u8 = 6;
 
 // Client to server.
+/// Retired: joining by name alone, before accounts. Servers refuse it as another version.
+/// Sign in with `auth::C_LOGIN`, then pick a character with `auth::C_PLAY`.
 pub const C_JOIN: u8 = 1;
 pub const C_INPUT: u8 = 2;
 pub const C_ACTION: u8 = 3;
@@ -118,14 +121,6 @@ impl InputMsg {
             reach: b[8],
         })
     }
-}
-
-/// `C_JOIN, protocol, class, name`. A name and a class together are one character.
-pub fn encode_join(out: &mut Vec<u8>, name: &str, class: u8) {
-    out.push(C_JOIN);
-    out.push(PROTOCOL);
-    out.push(class);
-    out.extend_from_slice(name.as_bytes());
 }
 
 /// A player's own state, sent in full with every snapshot.

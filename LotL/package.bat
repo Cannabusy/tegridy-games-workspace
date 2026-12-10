@@ -22,6 +22,7 @@ copy /y target\release\livingworld.exe "%OUT%\LivingWorld.exe" >nul || goto fail
 copy /y target\release\livingworld-editor.exe "%OUT%\LivingWorld-editor.exe" >nul || goto failed
 xcopy /e /i /y /q content "%OUT%\content" >nul || goto failed
 xcopy /e /i /y /q web "%OUT%\web" >nul || goto failed
+copy /y worlds.cfg "%OUT%\worlds.cfg" >nul || goto failed
 copy /y "packaging\windows\*.*" "%OUT%\" >nul || goto failed
 
 echo Zipping...

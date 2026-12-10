@@ -1,15 +1,24 @@
 //! Barebones world server: one world, one process.
 //!
 //!   server [--port 7777] [--seats 210] [--seed N] [--web web] [--data data] [--content content] [--workers N] [--mature]
+//!          [--worlds worlds.cfg] [--world NAME] [--users data/users.tsv] [--child]
+//!
+//! Players sign in with a username and password (`users.tsv`, shared by every world on the
+//! machine), pick a world from `worlds.cfg`, then pick or make a character on that world. A
+//! server started by hand also starts the other worlds of `worlds.cfg` that run on this machine
+//! (see `worlds.rs`); `--child` marks one started that way, which starts no others.
 //!
 //! Threads: the kernel thread (this one) owns the world and ticks at 30 Hz; network workers
 //! own the sockets and build each client's snapshot from the shared tick frame; one acceptor.
 //! It serves the browser test client from `--web`, the game on `/ws`, and numbers on `/status`.
 
+mod characters;
 mod frame;
 mod game;
 mod net;
 mod persist;
+mod users;
+mod worlds;
 
 use lw_kernel::config::WorldConfig;
 use std::net::TcpListener;
@@ -39,18 +48,57 @@ fn main() {
     });
 
     let (cmd_tx, cmd_rx) = channel();
+    let (auth_tx, auth_rx) = channel();
     let (mut socket_txs, mut reply_txs) = (Vec::new(), Vec::new());
     for idx in 0..workers {
         let (socket_tx, socket_rx) = channel();
         let (reply_tx, reply_rx) = channel();
         socket_txs.push(socket_tx);
         reply_txs.push(reply_tx);
-        let (cmd, shared, web) = (cmd_tx.clone(), shared.clone(), web.clone());
+        let (cmd, auth, shared, web) = (cmd_tx.clone(), auth_tx.clone(), shared.clone(), web.clone());
         std::thread::Builder::new()
             .name(format!("net-{idx}"))
-            .spawn(move || net::worker(idx, socket_rx, reply_rx, cmd, shared, web))
+            .spawn(move || net::worker(idx, socket_rx, reply_rx, cmd, auth, shared, web))
             .expect("spawn network worker");
     }
+    // Accounts: shared by every world on this machine, checked on their own thread.
+    let data = PathBuf::from(value("--data").unwrap_or_else(|| "data".into()));
+    let users_path = value("--users").map(PathBuf::from).unwrap_or_else(|| data.join("users.tsv"));
+    let users = users::Users::open(&users_path);
+    println!("  accounts: {} in {}", users.len(), users_path.display());
+    {
+        let (cmd, replies) = (cmd_tx.clone(), reply_txs.clone());
+        std::thread::Builder::new().name("sign-in".into()).spawn(move || users::run(auth_rx, users, cmd, replies)).expect("spawn sign-in thread");
+    }
+
+    // The world list, and the other worlds this server starts.
+    let worlds_path = PathBuf::from(value("--worlds").unwrap_or_else(|| "worlds.cfg".into()));
+    let mut list = worlds::load(&worlds_path);
+    let here = worlds::find_self(&mut list, value("--world").as_deref(), port as u16);
+    println!("  world: {} ({} in the list)", list[here as usize].entry.name, list.len());
+    if !args.iter().any(|a| a == "--child") {
+        let me = std::env::current_exe().unwrap_or_else(|_| "server".into());
+        for (i, w) in list.iter().enumerate().filter(|(i, w)| *i != here as usize && w.seats > 0 && worlds::local(&w.entry.address)) {
+            let Some(p) = worlds::port_of(&w.entry.address) else { continue };
+            let mut c = std::process::Command::new(&me);
+            c.args(["--child", "--port", &p.to_string(), "--seats", &w.seats.to_string(), "--world", &w.entry.name]);
+            c.arg("--worlds").arg(&worlds_path).arg("--users").arg(&users_path).arg("--data").arg(data.join(worlds::slug(&w.entry.name)));
+            for flag in ["--content", "--web", "--workers"] {
+                if let Some(v) = value(flag) {
+                    c.args([flag, &v]);
+                }
+            }
+            if args.iter().any(|a| a == "--mature") {
+                c.arg("--mature");
+            }
+            match c.spawn() {
+                Ok(_) => println!("  started world {} ({}) on port {p} with {} seats", i + 1, w.entry.name, w.seats),
+                Err(e) => println!("  could not start world {}: {e}", w.entry.name),
+            }
+        }
+    }
+    let world_list: Vec<_> = list.into_iter().map(|w| w.entry).collect();
+
     std::thread::Builder::new().name("accept".into()).spawn(move || net::acceptor(listener, socket_txs)).expect("spawn acceptor");
 
     println!("livingworld server: {seats} seats, {workers} network workers");
@@ -77,6 +125,6 @@ fn main() {
         }
     };
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
-    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), data: PathBuf::from(value("--data").unwrap_or_else(|| "data".into())) };
+    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
 }

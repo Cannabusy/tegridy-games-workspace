@@ -5,7 +5,9 @@
 //! publishes it. It never touches a socket and never waits for one.
 
 use crate::frame::{TickFrame, Tracker, VOLLEY_TICKS};
+use crate::characters::Owners;
 use crate::persist;
+use lw_protocol::auth::*;
 use lw_kernel::config::*;
 use lw_kernel::fx::FX_SHIFT;
 use lw_kernel::harness::Harness;
@@ -21,7 +23,11 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 pub enum Cmd {
-    Join { name: String, class: u8, worker: usize, conn: u64 },
+    /// A signed-in player asks for their characters on this world.
+    Roster { account: String, display: String, worker: usize, conn: u64 },
+    /// Enter the world as a character of `account` (creating it first, by `mode`).
+    Join { account: String, name: String, class: u8, mode: u8, worker: usize, conn: u64 },
+    Delete { account: String, name: String, class: u8, worker: usize, conn: u64 },
     Leave { ch: u32 },
     /// Every input a network worker read in one pass over its sockets: one channel send
     /// for the lot instead of one each.
@@ -32,6 +38,8 @@ pub enum Cmd {
 pub enum Reply {
     Joined { conn: u64, ch: u32, welcome: Vec<u8> },
     Refused { conn: u64, reason: u8 },
+    /// `S_ACCOUNT`: signed in (with the account's key), or an answer about characters.
+    Account { conn: u64, account: Option<String>, payload: Vec<u8> },
 }
 
 #[derive(Default)]
@@ -57,6 +65,9 @@ pub struct Config {
     pub content: Arc<lw_kernel::content::Content>,
     pub mature: bool,
     pub data: std::path::PathBuf,
+    /// The world list players are shown, and which entry this server is.
+    pub worlds: Vec<WorldEntry>,
+    pub here: u8,
 }
 
 /// A player's inputs waiting their turn. The server applies one a tick, in order, so every
@@ -100,8 +111,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let save_path = cfg.data.join("accounts.tsv");
     // Fields of a saved character that this version does not know, kept to be written back.
     let mut extras: HashMap<u32, String> = HashMap::new();
+    let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), ..Owners::default() };
+    // Set when characters are made or deleted, so the change is on disk at once.
+    let mut save_now = false;
     for s in persist::load(&save_path) {
         let ch = new_visitor(&mut h, &mut accounts, &mut acks, &s.name, s.class);
+        owners.of.insert(ch, s.account.clone());
         h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack);
         if !s.extra.is_empty() {
             extras.insert(ch, s.extra);
@@ -128,12 +143,38 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // 1. Everything the network queued since the last tick, in arrival order.
         while let Ok(cmd) = rx.try_recv() {
             match cmd {
-                Cmd::Join { name, class, worker, conn } => {
-                    let reply = join(&mut h, &mut accounts, &mut acks, &name, class, load_pct, conn);
+                Cmd::Roster { account, display, worker, conn } => {
+                    owners.display.insert(account.clone(), display);
+                    let payload = owners.roster(&h, &accounts, &account, ACC_OK);
+                    let _ = replies[worker].send(Reply::Account { conn, account: Some(account), payload });
+                }
+                Cmd::Join { account, name, class, mode, worker, conn } => {
+                    let made = accounts.len();
+                    let reply = join(&mut h, &mut accounts, &mut acks, &mut owners, &account, &name, class, mode, load_pct, conn);
+                    save_now |= accounts.len() != made;
                     if let Reply::Joined { ch, .. } = reply {
                         pilots.insert(ch, Pilot::default());
                     }
                     let _ = replies[worker].send(reply);
+                }
+                Cmd::Delete { account, name, class, worker, conn } => {
+                    let key = account_key(&name, class);
+                    let code = match accounts.get(&key) {
+                        Some(ch) if owners.of.get(ch) != Some(&account) => ACC_NO_CHAR,
+                        None => ACC_NO_CHAR,
+                        Some(&ch) if h.world.chars[ch as usize].online => ACC_ONLINE,
+                        Some(&ch) => {
+                            // The character's last state goes to deleted.tsv, then it is gone
+                            // from the roster and the saves. Its seat in the world stays empty.
+                            let c = &h.world.chars[ch as usize];
+                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, extra: extras.remove(&ch).unwrap_or_default() }));
+                            accounts.remove(&key);
+                            owners.of.remove(&ch);
+                            save_now = true;
+                            ACC_DELETED
+                        }
+                    };
+                    let _ = replies[worker].send(Reply::Account { conn, account: None, payload: owners.roster(&h, &accounts, &account, code) });
                 }
                 Cmd::Leave { ch } => {
                     pilots.remove(&ch);
@@ -278,8 +319,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
 
         // Every 20 seconds, hand the saver thread a snapshot of every account. No disk here.
-        if h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty() {
-            let mut rows: Vec<(u32, &str)> = accounts.iter().map(|(key, &ch)| (ch, key.split('#').next().unwrap_or(""))).collect();
+        if (h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty()) || std::mem::take(&mut save_now) {
+            let mut rows: Vec<(u32, &str)> = accounts.iter().map(|(key, &ch)| (ch, crate::characters::name_of(key))).collect();
             rows.sort_unstable();
             let mut text = persist::header();
             for (ch, name) in rows {
@@ -291,7 +332,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, extra: extras.get(&ch).cloned().unwrap_or_default() });
+                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, extra: extras.get(&ch).cloned().unwrap_or_default() });
             }
             let _ = saver.send(text);
         }
@@ -342,24 +383,43 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
     }
 }
 
-fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, name: &str, class: u8, load_pct: f64, conn: u64) -> Reply {
-    let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').take(16).collect();
-    if name.is_empty() || class as usize >= CLASS_COUNT {
+#[allow(clippy::too_many_arguments)]
+fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, account: &str, name: &str, class: u8, mode: u8, load_pct: f64, conn: u64) -> Reply {
+    let refuse = |owners: &Owners, h: &Harness, accounts: &HashMap<String, u32>, code: u8| Reply::Account { conn, account: None, payload: owners.roster(h, accounts, account, code) };
+    if class as usize >= CLASS_COUNT {
         return Reply::Refused { conn, reason: REFUSED_VERSION };
     }
-    // A class that is set aside plays as a Knight.
-    let class = if lw_kernel::class::playable(class) { class } else { lw_kernel::class::KNIGHT };
     if load_pct > LOGIN_LOAD_PCT {
         return Reply::Refused { conn, reason: REFUSED_BUSY };
     }
     if !h.seats.has_room() {
         return Reply::Refused { conn, reason: REFUSED_FULL };
     }
-    // Phase 1 has no accounts service: a name is an account, created on first use.
-    let ch = match accounts.get(&account_key(&name, class)) {
-        Some(&ch) => ch,
-        None => new_visitor(h, accounts, acks, &name, class),
+    let ch = match (accounts.get(&account_key(name, class)).copied(), mode) {
+        (Some(ch), PLAY_EXISTING | PLAY_ANY) if owners.of.get(&ch).is_some_and(|a| a == account) => ch,
+        (Some(ch), PLAY_EXISTING) if owners.of.get(&ch).is_some_and(|a| a != account) => return refuse(owners, h, accounts, ACC_NO_CHAR),
+        (Some(_), _) => return refuse(owners, h, accounts, ACC_CHAR_TAKEN),
+        (None, PLAY_EXISTING) => return refuse(owners, h, accounts, ACC_NO_CHAR),
+        (None, _) => {
+            // A new character: a fair name, not someone else's, a free slot, a class in play.
+            if !valid_name(name) {
+                return refuse(owners, h, accounts, ACC_CHAR_BAD_NAME);
+            }
+            if owners.name_taken(accounts, account, name) {
+                return refuse(owners, h, accounts, ACC_CHAR_TAKEN);
+            }
+            if owners.mine(accounts, account).len() >= SLOTS {
+                return refuse(owners, h, accounts, ACC_SLOTS);
+            }
+            if !lw_kernel::class::playable(class) {
+                return Reply::Refused { conn, reason: REFUSED_VERSION };
+            }
+            let ch = new_visitor(h, accounts, acks, name, class);
+            owners.of.insert(ch, account.to_string());
+            ch
+        }
     };
+    let class = h.world.chars[ch as usize].class;
     acks[ch as usize] = (0, 0);
     if h.world.chars[ch as usize].online {
         return Reply::Refused { conn, reason: REFUSED_ONLINE };
