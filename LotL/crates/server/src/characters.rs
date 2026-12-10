@@ -40,12 +40,17 @@ impl Owners {
 
     /// `S_ACCOUNT, code, roster`.
     pub fn roster(&self, h: &Harness, accounts: &HashMap<String, u32>, account: &str, code: u8) -> Vec<u8> {
-        let chars = self
-            .mine(accounts, account)
+        let mine = self.mine(accounts, account);
+        // Gold is the account's, so every character shows the whole purse.
+        let purse: i64 = mine.iter().map(|&(ch, _)| {
+            let c = &h.world.chars[ch as usize];
+            c.gold + c.bank + h.world.exchange.offers[ch as usize].iter().map(|o| o.gold).sum::<i64>()
+        }).sum();
+        let chars = mine
             .into_iter()
             .map(|(ch, name)| {
                 let c = &h.world.chars[ch as usize];
-                CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: lw_kernel::item::base(c.equip[0]), gold: c.gold.clamp(0, u32::MAX as i64) as u32 }
+                CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: lw_kernel::item::base(c.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32 }
             })
             .collect();
         let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8 };

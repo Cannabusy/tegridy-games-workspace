@@ -409,37 +409,53 @@ for 10 s" and "monsters don't stack".
   rebuilds `content/sprites/pets/` (dinosaurs: every other frame, 8 a row, rows E SE S SW W NW
   N NE; read lazily by the client). Headless check: `--station pets`. Tests: `kernel/tests/pets.rs` and `shared/src/pet.rs`.
 
-### 2026-12-10: safezone, hideout, bank, gold, shop and Grand Exchange
+### 2026-12-10: safezone, hideout, bank, gold, shop and Market
 
-- **Gold** is the one currency (coins, stackable). Carried gold (15% lost on death) goes to the
-  bank by itself once you are somewhere safe. The counter is top-left of the view; coins
-  coming in float up as "+N".
+- **Gold** is the one currency (coins), and it is the **account's**, not a character's. Players
+  get gold only from the Market (other players), and later from real-money purchases and
+  battle pass rewards. Monsters, pets' Fortune and PvP kills pay gold to residents only. Each
+  account gets the 300 starting gold once (`World::forfeit_start_gold` on later characters).
+  The counter is top-left of the view; coins coming in float up as "+N".
+- **One purse per account** (per world: every world is its own server): when a character
+  joins, the server moves its offline siblings' gold, bank chests and Market offers to it
+  (`World::move_purse`, `Exchange::hand_over`, `server/src/game.rs` `join`). Nothing is minted,
+  and saves did not change: the character that played last holds the purse. Deleting a
+  character hands its purse to another of the account's characters. The character list shows
+  the account's gold on every card.
 - **Safezone**: the lobby is bigger (radius 14, `LOBBY_RADIUS`/`LOBBY_AT` in terrain.rs) with
   a sea moat so no coast can ever touch it, a garden ring, a fountain, and stations laid out in
-  `shared/src/town.rs`: realm portal north, **Your hideout** portal west, **Grand Exchange**
-  east, **Shop** south-west, and a free pad south-east for the Pet Sitter (`town::PET_SITTER`).
-  Stand at a station and press Space.
+  `shared/src/town.rs`: realm portal north, **Hideout** portal west, **Market** stall east,
+  **Shop** stall south-west, the smith's anvil north-west, and a free pad south-east (`town::PET_SITTER`; the Pet Sitter itself is in the Hideout).
+  Stand at a station and press Space. Names over stations are small white text with a black
+  outline (`Art::tag`). The Market and Shop are striped stalls with a keeper inside
+  (`stall-market` / `stall-shop` from `tools/make_props.py`, drawn by `trade::stall`).
 - **Hideout**: the last dungeon pocket is never a dungeon; it is a walled room every player has
   to themselves (`terrain.hideout_slot()`): the server sends nobody inside it to anybody
   (`frame.rs`), so one room serves everyone. Six **bank chests** of 8 slots (`town::CHESTS`,
   `World::vaults`, full `Gear` values so enchantments survive). A chest opens when you walk up.
   R or the way out takes you back to the lobby.
-- **Shop** (`town::SHOP_LINES`): potions, tier 1-2 gear for your class, two dungeon keys; buys
-  gear back cheaply. Also reachable from Esc > Shop in a safe place.
-- **Grand Exchange** (`kernel/src/exchange.rs`), after OSRS: 8 offer slots, buy/sell offers
-  matched best price first, oldest first, always at the price of the offer that was there
-  first; escrow taken on placing; offers keep trading while you are offline; takings and change
-  wait in the slot until you Collect; Abort hands back the rest. Sellers pay 2% tax per item,
-  rounded down (under 50 gold pays none, capped at 5M), and it is burned: the gold sink.
-  Gear is listed by its full `Gear` value (each enchantment combo is its own listing);
-  herbs/ore/essence/health potions are stackables (`town::STACKABLE`). The market board shows
-  the busiest items; the price guide is the last trade. Residents do not trade here yet.
-- Wire: `C_TRADE` (16 bytes, `protocol/src/trade.rs`) for every bank/shop/exchange request;
-  `S_TRADE` (bank, chests, offers, a quote and the board) sent only in a safe place and only
-  when it changes. Saves gain `vault=` and `offers=` fields. PROTOCOL 8.
-- Tests: `hideout_bank_shop_and_exchange` (kernel, with the gold audit on every step),
-  exchange unit tests, `the_hideout_is_private_and_trade_state_stays_in_town` (server).
-  Headless: `livingworld --headless --station shop|exchange|bank ...` walks there and opens it.
+- **Shop** (`town::SHOP_LINES`): potions, tier 1-2 gear for your class, two dungeon keys. It
+  never buys anything (`town::base_value` is only the Market's first price suggestion). Also
+  reachable from Esc > Shop in a safe place.
+- **Market** (`kernel/src/exchange.rs`), after OSRS's Grand Exchange: 8 offer slots, buy/sell
+  offers matched best price first, oldest first, always at the price of the offer that was
+  there first; your own offers match each other too; escrow taken on placing; offers keep
+  trading while you are offline; takings and change wait in the slot until you Collect; Abort
+  hands back the rest. Sellers pay 2% tax per item, rounded down (under 50 gold pays none,
+  capped at 5M), and it is burned: the gold sink. Gear is listed by its full `Gear` value (each
+  enchantment combo is its own listing); herbs/ore/essence/health potions are stackables
+  (`town::STACKABLE`). The board ("Recent sales") lists only what has sold, with its last sale
+  price; waiting offers are not shown. The price guide says "Last sold for". Residents do not
+  trade here yet.
+- Wire: `C_TRADE` (16 bytes, `protocol/src/trade.rs`) for every bank/shop/market request
+  (op 3, selling to the shop, is retired); `S_TRADE` (bank, chests, offers, a quote and the
+  board) sent only in a safe place and only when it changes. Saves gain `vault=` and
+  `offers=` fields.
+- Tests: `hideout_bank_shop_and_exchange` (kernel, with the gold audit on every step: shop,
+  chests, trades, buying your own listing, moving a purse), exchange unit tests,
+  `the_hideout_is_private_and_trade_state_stays_in_town` (server). Headless:
+  `livingworld --headless --station shop|market|bank|stalls ...` walks there and opens it
+  (`stalls` just stands back to look).
 
 ### 2026-12-10: art, effects, interface and five new classes
 

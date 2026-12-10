@@ -1,4 +1,4 @@
-//! The Grand Exchange: the players' own market, after Old School RuneScape's.
+//! The Market: the players' own market, after Old School RuneScape's.
 //!
 //! - Every player has `OFFER_SLOTS` offer slots. An offer is "buy N of this at up to P each"
 //!   or "sell N of this at P or more each". What it promises is taken when it is placed (the
@@ -8,9 +8,9 @@
 //!   always at the price of the offer that was there first: a buyer who bids above the asking
 //!   price pays the asking price and gets the difference back.
 //! - Offers keep working while their owners are away. What they bring in (coins, goods, and
-//!   any change) waits in the offer's slot until its owner collects it at the clerk.
+//!   any change) waits in the offer's slot until its owner collects it at the Market stall.
 //! - The seller pays a 2% tax on every sale (`town::tax`), and that gold is destroyed: the
-//!   exchange is the economy's sink. Nobody can trade with themselves.
+//!   exchange is the economy's sink. Your own offers match each other too.
 //!
 //! This module only does the bookkeeping of offers. Taking escrow from a character and giving
 //! collected goods back is the world's job, so that every coin still passes through its ledger.
@@ -109,6 +109,28 @@ impl Exchange {
         self.rev.push(0);
     }
 
+    /// Give one character's offer to another (two characters of one account share a
+    /// purse). It keeps its place in the book. False if `to` has no free slot.
+    pub fn hand_over(&mut self, from: u32, slot: usize, to: u32) -> bool {
+        let o = self.offers[from as usize][slot];
+        let Some(free) = (0..OFFER_SLOTS).find(|&k| self.offers[to as usize][k].code == 0) else { return false };
+        if o.code == 0 {
+            return true;
+        }
+        self.offers[to as usize][free] = o;
+        self.offers[from as usize][slot] = Offer::default();
+        if let Some(book) = self.books.get_mut(&o.code) {
+            for r in book.bids.iter_mut().chain(book.asks.iter_mut()) {
+                if r.who == from && r.slot as usize == slot {
+                    (r.who, r.slot) = (to, free as u8);
+                }
+            }
+        }
+        self.rev[from as usize] += 1;
+        self.rev[to as usize] += 1;
+        true
+    }
+
     fn left(&self, r: &Resting) -> u32 {
         let o = &self.offers[r.who as usize][r.slot as usize];
         o.qty - o.done
@@ -127,7 +149,7 @@ impl Exchange {
         self.rev[who as usize] += 1;
         self.board_rev += 1;
         let mut book = self.books.remove(&code).unwrap_or_default();
-        let mut i = 0;
+        let i = 0;
         loop {
             let me = self.offers[who as usize][slot];
             if me.done >= me.qty {
@@ -137,10 +159,6 @@ impl Exchange {
             let Some(&other) = side.get(i) else { break };
             if if buy { other.price > price } else { other.price < price } {
                 break;
-            }
-            if other.who == who {
-                i += 1;
-                continue;
             }
             let q = (me.qty - me.done).min(self.left(&other));
             let p = other.price;
@@ -240,11 +258,11 @@ impl Exchange {
         Quote { code, bid, bid_qty: sum(&b.bids, bid), ask, ask_qty: sum(&b.asks, ask), last: b.last, volume: b.volume }
     }
 
-    /// The busiest things on the market, for the board: those with offers waiting first, then
-    /// by how much has traded.
+    /// What has sold, most traded first, for the board. Offers still waiting are not shown:
+    /// the board is what things actually sell for.
     pub fn board(&self, n: usize) -> Vec<Quote> {
-        let mut all: Vec<Quote> = self.books.iter().filter(|(_, b)| !b.bids.is_empty() || !b.asks.is_empty() || b.volume > 0).map(|(&code, _)| self.quote(code)).collect();
-        all.sort_by_key(|q| (std::cmp::Reverse((q.ask_qty > 0 || q.bid_qty > 0) as u8), std::cmp::Reverse(q.volume), q.code));
+        let mut all: Vec<Quote> = self.books.iter().filter(|(_, b)| b.volume > 0).map(|(&code, _)| self.quote(code)).collect();
+        all.sort_by_key(|q| (std::cmp::Reverse(q.volume), q.code));
         all.truncate(n);
         all
     }
@@ -277,7 +295,7 @@ impl Exchange {
                 }
             }
             if let (Some(bid), Some(ask)) = (b.bids.first(), b.asks.first()) {
-                if bid.price >= ask.price && b.bids.iter().any(|x| b.asks.iter().any(|y| x.who != y.who && x.price >= y.price)) {
+                if bid.price >= ask.price {
                     return Err(format!("book {code} is crossed"));
                 }
             }
@@ -359,13 +377,16 @@ mod tests {
     }
 
     #[test]
-    fn nobody_trades_with_themselves_and_saves_read_back() {
+    fn own_offers_match_and_saves_read_back() {
         let mut e = ex(2);
-        e.place(0, 0, 10, false, 1, 100).unwrap();
+        e.place(0, 0, 10, false, 2, 100).unwrap();
         e.place(0, 1, 10, true, 1, 200).unwrap();
-        assert_eq!(e.offers[0][1].done, 0);
+        assert_eq!(e.offers[0][1].done, 1, "a trader can buy their own listing");
+        assert_eq!(e.offers[0][1].gold, 100, "and gets back the difference to their limit");
+        assert_eq!(e.offers[0][0].gold, 98, "the seller side still pays the tax");
         e.place(1, 0, 10, true, 1, 150).unwrap();
-        assert_eq!(e.offers[1][0].done, 1, "skips its own bid and trades with the other seller");
+        assert_eq!(e.offers[1][0].done, 1, "another player buys the rest");
+        assert_eq!(e.books[&10].last, 100);
         e.check().unwrap();
         for o in e.offers.iter().flatten().filter(|o| o.code != 0) {
             assert_eq!(offer_parse(&offer_text(o)), Some(*o));

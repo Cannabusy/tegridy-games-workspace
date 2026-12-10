@@ -1,5 +1,5 @@
 //! The safe places' stations and their windows: the bank chests in your hideout, the shop,
-//! and the Grand Exchange, plus the gold counter.
+//! and the Market, plus the gold counter.
 //!
 //! Stations are drawn by the client from the shared layout (`lw_shared::town`): nothing about
 //! them is sent. Walk up to one and press Space (a bank chest opens by itself, like a loot
@@ -12,9 +12,9 @@ use crate::render::View;
 use crate::ui::{button, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look, Sprite};
+use lw_shared::content::IDLE;
 use lw_draw::platform::*;
 use lw_protocol::*;
-use lw_shared::content::IDLE;
 use lw_shared::fx::ONE;
 use lw_shared::item;
 use lw_shared::town::{self, Goods, Station, CHEST_SLOTS, OFFER_SLOTS, STACKABLE, STACK_NAMES};
@@ -154,7 +154,7 @@ fn fallback_price(code: u32) -> u32 {
     if code & STACKABLE != 0 {
         return [5, 8, 20, 25][(code & !STACKABLE) as usize % 4];
     }
-    (town::sell_price(code) * 5).max(10) as u32
+    (town::base_value(code) * 5).max(10) as u32
 }
 
 impl Trade {
@@ -180,7 +180,9 @@ impl Trade {
             "bank" if g.map.in_hideout(g.pos) => g.map.chest(0),
             "bank" => town::station_at(l, town::HIDEOUT_PORTAL),
             "shop" => town::station_at(l, town::SHOP),
-            "exchange" => town::station_at(l, town::EXCHANGE),
+            "exchange" | "market" => town::station_at(l, town::EXCHANGE),
+            // Stand back from the stalls without opening anything, to look at them.
+            "stalls" => town::station_at(l, (1, 6)),
             _ => return (None, None),
         };
         if g.pos.dist2(target) <= lw_shared::fx::sq(ONE) {
@@ -282,7 +284,7 @@ impl Trade {
             let prompt = match here {
                 Some(Station::HideoutPortal) => Some("Space   Enter your hideout"),
                 Some(Station::Shop) => Some("Space   Open the shop"),
-                Some(Station::Exchange) => Some("Space   Open the Grand Exchange"),
+                Some(Station::Exchange) => Some("Space   Open the Market"),
                 Some(Station::Chest(_)) => Some("Space   Open the bank chest"),
                 None => None,
             };
@@ -397,7 +399,7 @@ impl Trade {
     // ---- The shop ---------------------------------------------------------------------------
 
     fn shop(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
-        let (w, h) = (560, 74 + town::SHOP_LINES.len() as i32 * 40 + 120 + 58 * ((g.pack.len() as i32 - 1) / 8));
+        let (w, h) = (560, 74 + town::SHOP_LINES.len() as i32 * 40 + 36);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Shop");
         if close {
             self.open = None;
@@ -428,23 +430,14 @@ impl Trade {
                 out.push(TradeReq { op: TR_SHOP_BUY, a: i as u8, qty: 10, ..TradeReq::default() });
             }
         }
-        let py = y + h - 92 - 58 * ((g.pack.len() as i32 - 1) / 8);
-        c.text(&art.small, x + 16, py, "SELL FROM YOUR PACK  (click; the Grand Exchange pays far more)", MUTE);
-        let (hit, over) = Self::pack_row(c, art, g, ev, x + 16, py + 20, 52);
-        if let Some(i) = hit {
-            out.push(TradeReq { op: TR_SHOP_SELL, a: i as u8, ..TradeReq::default() });
-        }
-        if let Some(i) = over {
-            let id = g.pack[i];
-            Self::tooltip(c, art, ev, &[(code_name(g, id), FROST), (format!("Sell for {} gold", town::sell_price(id)), RESIN)]);
-        }
+        c.text(&art.small, x + 16, y + h - 26, "The shop doesn't buy. Sell to other players at the Market.", MUTE);
     }
 
-    // ---- The Grand Exchange -----------------------------------------------------------------
+    // ---- The Market -----------------------------------------------------------------------
 
     fn exchange(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
         let (w, h) = (700, 500);
-        let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Grand Exchange");
+        let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Market");
         if close {
             self.open = None;
             return;
@@ -517,15 +510,15 @@ impl Trade {
         if button(c, &art.body, ev, x + w - 186, y + 278, 170, 32, "Collect all", waiting) {
             out.push(TradeReq { op: TR_COLLECT, a: 255, ..TradeReq::default() });
         }
-        // The market board: what is being traded.
+        // The market board: what has sold, and what it last sold for.
         let ty = y + 290;
-        c.text(&art.body, x + 16, ty - 8, "Market", ACCENT);
-        let cols = [("Item", 0), ("Last trade", 250), ("Sell offers", 370), ("Buy offers", 520)];
+        c.text(&art.body, x + 16, ty - 8, "Recent sales", ACCENT);
+        let cols = [("Item", 0), ("Last sold for", 300), ("Sold in all", 480)];
         for (t, dx) in cols {
             c.text(&art.small, x + 16 + dx, ty + 20, t, MUTE);
         }
         if st.board.is_empty() {
-            c.text(&art.small, x + 16, ty + 44, "Nothing is listed yet. Every price here is set by players.", SOFT);
+            c.text(&art.small, x + 16, ty + 44, "Nothing has sold yet. Every price here is set by players.", SOFT);
         }
         for (i, q) in st.board.iter().take(8).enumerate() {
             let ry = ty + 40 + i as i32 * 20;
@@ -543,10 +536,9 @@ impl Trade {
                 }
             }
             c.text(&art.small, x + 16, ry, &code_name(g, q.code), FROST);
-            let p = |v: u32, n: u32| if v == 0 { "-".to_string() } else { format!("{} ({})", gold_text(v as u64), n) };
-            c.text(&art.small, x + 266, ry, &if q.last == 0 { "-".into() } else { gold_text(q.last as u64) }, SOFT);
-            c.text(&art.small, x + 386, ry, &p(q.ask, q.ask_qty), RESIN);
-            c.text(&art.small, x + 536, ry, &p(q.bid, q.bid_qty), ACCENT);
+            coin(c, art, x + 324, ry + 7);
+            c.text(&art.small, x + 338, ry, &gold_text(q.last as u64), RESIN);
+            c.text(&art.small, x + 496, ry, &gold_text(q.volume as u64), SOFT);
         }
         c.text(&art.small, x + 16, y + h - 24, &format!("Sellers pay {}% tax on each sale (rounded down: under 50 gold pays none). Click a market line to buy.", town::EXCHANGE_TAX_PCT), MUTE);
         if let Some(t) = tip {
@@ -614,7 +606,7 @@ impl Trade {
     fn ex_setup(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32, buy: bool, st: &TradeState, out: &mut Vec<TradeReq>) {
         let code = self.ex.code;
         let q = (st.quote.code == code).then_some(st.quote);
-        // The guide price: the last trade, else the best offer, else a fair guess. Filled in
+        // The guide price: what it last sold for, else the best offer, else a fair guess. Filled in
         // once, when the quote arrives; after that the price is the player's.
         let guide = q.map_or(0, |q| if q.last > 0 { q.last } else if buy && q.ask > 0 { q.ask } else if !buy && q.bid > 0 { q.bid } else { q.ask.max(q.bid) });
         let guide = if guide > 0 { guide } else { fallback_price(code) };
@@ -647,7 +639,7 @@ impl Trade {
         let pq = |v: u32, n: u32| if v == 0 { "none".to_string() } else { format!("{} gold  ({} waiting)", gold_text(v as u64), n) };
         match q {
             Some(q) => {
-                line(c, &mut ly, "Last trade", if q.last == 0 { "never traded".into() } else { format!("{} gold", gold_text(q.last as u64)) }, SOFT);
+                line(c, &mut ly, "Last sold for", if q.last == 0 { "never sold yet".into() } else { format!("{} gold", gold_text(q.last as u64)) }, SOFT);
                 line(c, &mut ly, "Cheapest sell offer", pq(q.ask, q.ask_qty), RESIN);
                 line(c, &mut ly, "Best buy offer", pq(q.bid, q.bid_qty), ACCENT);
             }
@@ -777,42 +769,45 @@ fn skin(art: &Art, id: &str) -> Option<usize> {
     art.content.skins.iter().position(|s| s.id == id)
 }
 
-/// Someone standing at a station: an idle figure facing the camera, a counter, a sign.
-fn keeper(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, who: &str, sign: &str, color: u32, now: f64) {
+/// A name over something in the world: small white text with a black outline, centred.
+fn tag(c: &mut Canvas, art: &Art, sx: f32, y: i32, text: &str) {
+    art.tag(c, sx as i32, y, text, 0xFFFFFF);
+}
+
+/// A market stall at a station (0 the Market's, 1 the Shop's) with its keeper, and its name above.
+fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str, now: f64) {
     let (x, y) = (at.x as f32 / ONE as f32, at.y as f32 / ONE as f32);
     if !v.sees(x, y) {
         return;
     }
     let (sx, sy) = v.at(x, y);
     let t = v.tile;
-    // A striped market stall round the keeper, if the art is there.
-    let stall = if sign == "Shop" { art.props.stall_shop.as_ref() } else { art.props.stall_market.as_ref() };
-    if let Some(st) = stall {
-        let (bx, by) = (sx as i32, (sy + 0.35 * t) as i32);
-        c.disc(sx, sy + 0.3 * t, 1.3 * t, 0x000000, 60);
-        st.draw(c, 0, bx, by, t, 1.0, &Look::PLAIN);
-        if let Some(k) = skin(art, who) {
-            // Feet behind the counter's cloth.
-            art.atlas.draw(c, k, IDLE, 16384u16.wrapping_sub(v.angle), At::Time(now), sx as i32, (sy - 0.5 * t) as i32, &Look::PLAIN);
+    let stall = if frame == 0 { art.props.stall_market.as_ref() } else { art.props.stall_shop.as_ref() };
+    let keeper = skin(art, if frame == 0 { "class-paladin" } else { "renegade-commander" });
+    match stall {
+        Some(st) => {
+            // The back (posts and awning), the keeper behind the counter, then the counter.
+            let (bx, by) = (sx as i32, (sy + 0.35 * t) as i32);
+            c.disc(sx, sy + 0.3 * t, 1.3 * t, 0x000000, 60);
+            st.draw(c, 0, bx, by, t, 1.0, &Look::PLAIN);
+            if let Some(k) = keeper {
+                art.atlas.draw(c, k, IDLE, 16384u16.wrapping_sub(v.angle), At::Time(now), sx as i32, (sy - 0.5 * t) as i32, &Look::PLAIN);
+            }
+            st.draw(c, 1, bx, by, t, 1.0, &Look::PLAIN);
         }
-        st.draw(c, 1, bx, by, t, 1.0, &Look::PLAIN);
-        let _ = color;
-        art.tag(c, sx as i32, (sy - 2.95 * t) as i32, sign, 0xFFFFFF);
-        return;
+        None => {
+            // No art: a plain counter under a striped awning.
+            let (cw, ch) = ((2.4 * t) as i32, (0.6 * t) as i32);
+            let (cx, cy) = (sx as i32 - cw / 2, (sy - 0.1 * t) as i32);
+            c.fill(cx, cy, cw, ch, 0x7A4E26);
+            c.outline(cx, cy, cw, ch, 0x1A0F06);
+            let stripe = if frame == 0 { 0xC42C30 } else { 0x2E8C46 };
+            for k in 0..6 {
+                c.fill(cx + k * cw / 6, (sy - 1.9 * t) as i32, cw / 6 + 1, (0.5 * t) as i32, if k % 2 == 0 { stripe } else { 0xEEE2C4 });
+            }
+        }
     }
-    if let Some(k) = skin(art, who) {
-        let mid = art.atlas.body_mid(k);
-        art.atlas.draw(c, k, IDLE, 16384u16.wrapping_sub(v.angle), At::Time(now), sx as i32, (sy - 0.55 * t) as i32 + mid, &Look::PLAIN);
-    }
-    // The counter in front.
-    let (cw, ch) = ((1.9 * t) as i32, (0.42 * t) as i32);
-    let (cx, cy) = (sx as i32 - cw / 2, (sy + 0.05 * t) as i32);
-    c.fill(cx, cy + ch, cw, (0.16 * t) as i32, 0x2A1A0E);
-    c.fill(cx, cy, cw, ch, 0x7A4E26);
-    c.fill(cx, cy, cw, (0.1 * t) as i32, 0xB07A3E);
-    c.outline(cx, cy, cw, ch + (0.16 * t) as i32, 0x1A0F06);
-    let _ = color;
-    art.tag(c, sx as i32, (sy - 2.4 * t) as i32, sign, 0xFFFFFF);
+    tag(c, art, sx, (sy - 2.95 * t) as i32, sign);
 }
 
 /// The lobby's stations and the hideout's chests. Called by the world renderer, over the
@@ -834,8 +829,7 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
                     c.outline((sx - 0.45 * v.tile) as i32, (sy - 0.6 * v.tile) as i32, (0.9 * v.tile) as i32, (0.6 * v.tile) as i32, 0xFFD24A);
                 }
             }
-            let t = format!("{}", k + 1);
-            art.tag(c, sx as i32, (sy - 1.3 * v.tile) as i32, &t, if open { RESIN } else { 0xFFFFFF });
+            tag(c, art, sx, (sy - 1.3 * v.tile) as i32, &format!("Chest {}", k + 1));
         }
         return;
     }
@@ -865,14 +859,8 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
             c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
             c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
         }
-        art.tag(c, sx as i32, (sy - 1.9 * v.tile) as i32, "Hideout", 0xFFFFFF);
+        tag(c, art, sx, (sy - 1.9 * v.tile) as i32, "Hideout");
     }
-    keeper(c, art, v, town::station_at(l, town::EXCHANGE), "class-paladin", "Grand Exchange", RESIN, now);
-    keeper(c, art, v, town::station_at(l, town::SHOP), "renegade-commander", "Shop", HAZE, now);
-    // Coin piles on the exchange's counter.
-    if let Some(coins) = &art.props.coins {
-        let at = town::station_at(l, town::EXCHANGE);
-        let (sx, sy) = v.at(at.x as f32 / ONE as f32 + 0.6, at.y as f32 / ONE as f32);
-        coins.draw(c, coins.frames().saturating_sub(1), sx as i32, (sy + 0.1 * v.tile) as i32, v.tile, 1.0, &Look::PLAIN);
-    }
+    stall(c, art, v, town::station_at(l, town::EXCHANGE), 0, "Market", now);
+    stall(c, art, v, town::station_at(l, town::SHOP), 1, "Shop", now);
 }

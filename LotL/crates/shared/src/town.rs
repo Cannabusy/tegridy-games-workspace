@@ -1,5 +1,5 @@
 //! The safe places and what they offer: the lobby's stations, each player's hideout with its
-//! bank chests, the shop's catalogue, and the Grand Exchange's rules.
+//! bank chests, the shop's catalogue, and the Market's rules.
 //!
 //! Both sides read this: the server to check that a player stands where a station is, the
 //! client to draw the stations and to know what the shop sells and what the tax will be.
@@ -29,7 +29,7 @@ pub const STATION_REACH: Fx = ONE * 2;
 pub enum Station {
     /// Step through to your hideout.
     HideoutPortal,
-    /// The Grand Exchange clerk.
+    /// The Market stall.
     Exchange,
     /// The shopkeeper.
     Shop,
@@ -135,9 +135,9 @@ pub fn shop_item(goods: Goods, class: u8) -> item::Gear {
     }
 }
 
-/// What the shopkeeper pays for an item: far below what players pay each other, so the
-/// Grand Exchange is the better place to sell, and the shop only takes the junk.
-pub fn sell_price(id: item::Gear) -> i64 {
+/// A rough worth for an item: the Market's starting suggestion for something that has never
+/// sold. The shop never buys anything back; gold only changes hands between players.
+pub fn base_value(id: item::Gear) -> i64 {
     match item::item(id) {
         Some(it) if it.slot == item::KEY => 60,
         Some(it) if it.slot == item::POTION => 5,
@@ -146,9 +146,9 @@ pub fn sell_price(id: item::Gear) -> i64 {
     }
 }
 
-// ---- The Grand Exchange ---------------------------------------------------------------------
+// ---- The Market ---------------------------------------------------------------------
 
-/// Offer slots per player, as in the Grand Exchange.
+/// Offer slots per player, as in Old School RuneScape's Grand Exchange.
 pub const OFFER_SLOTS: usize = 8;
 /// The tax on every sale, paid by the seller and destroyed: the economy's gold sink.
 /// Taken per item and rounded down, so things that sell for under 50 coins pay none.
@@ -210,8 +210,8 @@ mod tests {
             for class in crate::class::PLAYABLE {
                 let id = shop_item(line.goods, class);
                 assert!(line.goods == Goods::Potion || item::item(id).is_some());
-                // The shop never pays more for something than it asks.
-                assert!(line.goods == Goods::Potion || sell_price(id) < line.price);
+                // The rough worth is always under the shop's price.
+                assert!(line.goods == Goods::Potion || base_value(id) < line.price);
             }
         }
         // The chests sit inside the room, apart from each other and from the door.

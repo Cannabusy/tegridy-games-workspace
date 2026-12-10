@@ -281,7 +281,8 @@ impl World {
         let p = self.pet_book(owner).and_then(|b| b.active_pet()).copied();
         let pct = |kind: u8| p.map_or(0, |p| pet::percent(p.power(kind)));
         let (fortune, insight, forager) = (pct(FORTUNE), pct(INSIGHT), pct(FORAGER));
-        if fortune > 0 {
+        // Fortune pays gold only to residents' pets: players get gold from the Market.
+        if fortune > 0 && c.kind == Kind::Resident {
             let extra = monster_gold(tier) * fortune as i64 / 100;
             self.chars[owner as usize].gold += extra;
             self.ledger.gold_minted += extra;

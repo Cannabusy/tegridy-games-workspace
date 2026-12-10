@@ -33,7 +33,7 @@ pub enum Cmd {
     /// for the lot instead of one each.
     Inputs(Vec<(u32, InputMsg)>),
     Action { ch: u32, kind: u8, item: u8, qty: u16 },
-    /// A bank, shop or Grand Exchange request.
+    /// A bank, shop or Market request.
     Trade { ch: u32, req: TradeReq },
 }
 
@@ -174,7 +174,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         Some(&ch) => {
                             // The character's last state goes to deleted.tsv, then it is gone
                             // from the roster and the saves. Its seat in the world stays empty.
-                            // Its Grand Exchange offers stop trading; what they hold is kept with it.
+                            // The account's purse goes to another of its characters, if it has
+                            // one. Otherwise its Market offers stop and what they hold is kept with it.
+                            if let Some(&(heir, _)) = owners.mine(&accounts, &account).iter().find(|(o, _)| *o != ch) {
+                                h.world.move_purse(ch, heir);
+                            }
                             for slot in 0..lw_kernel::town::OFFER_SLOTS {
                                 h.world.exchange.abort(ch, slot);
                             }
@@ -417,7 +421,6 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
     let cmd = match r.op {
         TR_VAULT => Command::Vault { slot: r.a, pack: r.b },
         TR_SHOP_BUY => Command::ShopBuy { line: r.a, qty: r.qty },
-        TR_SHOP_SELL => Command::ShopSell { pack: r.a },
         TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price as i64 },
         TR_ABORT => Command::AbortOffer { slot: r.a },
         TR_COLLECT if r.a == 255 => {
@@ -470,8 +473,13 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
             if !lw_kernel::class::playable(class) {
                 return Reply::Refused { conn, reason: REFUSED_VERSION };
             }
+            let first = owners.mine(accounts, account).is_empty();
             let ch = new_visitor(h, accounts, acks, name, class);
             owners.of.insert(ch, account.to_string());
+            // Starting gold is the account's, once: a second character does not bring more.
+            if !first {
+                h.world.forfeit_start_gold(ch);
+            }
             ch
         }
     };
@@ -479,6 +487,12 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
     acks[ch as usize] = (0, 0);
     if h.world.chars[ch as usize].online {
         return Reply::Refused { conn, reason: REFUSED_ONLINE };
+    }
+    // Gold, bank chests and Market offers are the account's: they go with whoever plays.
+    for (other, _) in owners.mine(accounts, account) {
+        if !h.world.chars[other as usize].online {
+            h.world.move_purse(other, ch);
+        }
     }
     h.seats.visitor_login(&mut h.world, &mut h.director, ch);
 

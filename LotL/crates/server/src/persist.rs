@@ -40,7 +40,7 @@ pub struct Saved {
     pub mana: u32,
     /// The bank chests, slot by slot (empty when there is nothing banked).
     pub vault: Vec<u32>,
-    /// Grand Exchange offers, by slot: they keep their place and what waits in them.
+    /// Market offers, by slot: they keep their place and what waits in them.
     pub offers: Vec<(usize, lw_kernel::exchange::Offer)>,
     /// Fields this version does not know, exactly as read: `\tkey=value` repeated.
     pub extra: String,

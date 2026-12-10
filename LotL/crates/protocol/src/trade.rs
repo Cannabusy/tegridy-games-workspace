@@ -1,4 +1,4 @@
-//! Trading messages: the bank, the shop and the Grand Exchange.
+//! Trading messages: the bank, the shop and the Market.
 //!
 //! Requests are one fixed-size message (`C_TRADE`). The state comes back in one message
 //! (`S_TRADE`), sent only to its owner, only while they are in a safe place, and only when it
@@ -13,7 +13,7 @@ pub const TR_VAULT: u8 = 1;
 /// Buy `qty` of shop line `a`.
 pub const TR_SHOP_BUY: u8 = 2;
 /// Sell the item in pack slot `a` to the shop.
-pub const TR_SHOP_SELL: u8 = 3;
+// 3 was selling to the shop, which no longer buys anything.
 /// Place an offer in slot `a`: `b` is 1 to buy, 0 to sell; `code`, `qty`, `price` each.
 pub const TR_OFFER: u8 = 4;
 /// Abort the offer in slot `a`.

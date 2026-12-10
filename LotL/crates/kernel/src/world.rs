@@ -78,8 +78,7 @@ pub enum Command {
     /// Buy from the shop, in a safe place.
     ShopBuy { line: u8, qty: u32 },
     /// Sell what is in a pack slot to the shop.
-    ShopSell { pack: u8 },
-    /// Place a Grand Exchange offer in an empty slot.
+    /// Place a Market offer in an empty slot.
     Offer { slot: u8, code: u32, buy: bool, qty: u32, price: i64 },
     AbortOffer { slot: u8 },
     /// Take what waits in an offer slot: coins to the bank, goods to the pack.
@@ -438,7 +437,7 @@ pub struct World {
     pub monsters: Vec<Monster>,
     pub volleys: Vec<Volley>,
     pub market: Market,
-    /// The players' Grand Exchange (the residents' commodity market is `market`).
+    /// The players' Market (the residents' commodity market is `market`).
     pub exchange: Exchange,
     /// Each character's bank: six chests of eight slots, kept in their hideout.
     pub vaults: Vec<[u32; VAULT_SLOTS]>,
@@ -822,6 +821,43 @@ impl World {
             }
         }
         self.exchange.rev[id as usize] += 1;
+    }
+
+    /// Move everything one character keeps in town to another of the same account: gold,
+    /// bank chests and Market offers. An account has one purse, held by whichever of its
+    /// characters played last. What does not fit stays where it was. Nothing is minted.
+    pub fn move_purse(&mut self, from: u32, to: u32) {
+        if from == to || from as usize >= self.chars.len() || to as usize >= self.chars.len() {
+            return;
+        }
+        let gold = self.chars[from as usize].gold + self.chars[from as usize].bank;
+        (self.chars[from as usize].gold, self.chars[from as usize].bank) = (0, 0);
+        self.chars[to as usize].bank += gold;
+        for k in 0..town::VAULT_SLOTS {
+            let v = self.vaults[from as usize][k];
+            if v == 0 {
+                continue;
+            }
+            let Some(free) = self.vaults[to as usize].iter().position(|&x| x == 0) else { break };
+            self.vaults[to as usize][free] = v;
+            self.vaults[from as usize][k] = 0;
+        }
+        for slot in 0..OFFER_SLOTS {
+            if !self.exchange.hand_over(from, slot, to) {
+                break;
+            }
+        }
+        self.exchange.rev[from as usize] += 1;
+        self.exchange.rev[to as usize] += 1;
+    }
+
+    /// A character made on an account that already has one: the account had its starting
+    /// gold already, so this one gives its own back.
+    pub fn forfeit_start_gold(&mut self, id: u32) {
+        let c = &mut self.chars[id as usize];
+        let back = START_GOLD.min(c.bank);
+        c.bank -= back;
+        self.ledger.gold_burned += back;
     }
 
     fn spawn_point(&self, id: u32) -> V2 {
@@ -1448,7 +1484,12 @@ impl World {
         self.ledger.gold_burned += repair;
         match self.chars.get_mut(by as usize) {
             Some(k) if by != NONE => {
-                k.gold += lost;
+                // Only a resident keeps what it takes: players get no gold from fighting.
+                if k.kind == Kind::Resident {
+                    k.gold += lost;
+                } else {
+                    self.ledger.gold_burned += lost;
+                }
                 k.kills += 1;
                 (k.foe, k.foe_until) = (NONE, 0);
             }
@@ -1525,9 +1566,13 @@ impl World {
         // Faucets: gold, materials and experience go to whoever landed the last hit.
         let c = &mut self.chars[owner as usize];
         c.kills += 1;
-        let gold = monster_gold(tier) * def.reward_pct as i64 / 100;
-        c.gold += gold;
-        self.ledger.gold_minted += gold;
+        // Monsters pay gold to residents only. A player's gold comes from the Market, from
+        // what they buy with real money and (later) from battle pass rewards.
+        if c.kind == Kind::Resident {
+            let gold = monster_gold(tier) * def.reward_pct as i64 / 100;
+            c.gold += gold;
+            self.ledger.gold_minted += gold;
+        }
         let (herb, ore, essence) = DROPS[tier as usize - 1];
         let r = roll(seed ^ ((idx as u64) << 8), tick, P_LOOT);
         for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r))), (POTION, 10, mix(r ^ 0x9071))] {
@@ -1900,7 +1945,7 @@ impl World {
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
-            Command::Vault { .. } | Command::ShopBuy { .. } | Command::ShopSell { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
+            Command::Vault { .. } | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
                 if in_town {
                     self.trade(id, cmd);
                 }
@@ -2029,7 +2074,7 @@ impl World {
         }
     }
 
-    /// The bank, the shop and the Grand Exchange. Only ever called in a safe place.
+    /// The bank, the shop and the Market. Only ever called in a safe place.
     fn trade(&mut self, id: u32, cmd: Command) {
         let i = id as usize;
         let free_pack = |c: &Character| c.pack.iter().position(|&x| x == 0);
@@ -2072,19 +2117,6 @@ impl World {
                 }
                 c.bank -= cost;
                 self.ledger.gold_burned += cost;
-                self.exchange.rev[i] += 1;
-            }
-            Command::ShopSell { pack } => {
-                let c = &mut self.chars[i];
-                let Some(&id) = c.pack.get(pack as usize) else { return };
-                let price = town::sell_price(id);
-                if price <= 0 {
-                    return;
-                }
-                c.pack[pack as usize] = 0;
-                c.bank += price;
-                c.inv_rev += 1;
-                self.ledger.gold_minted += price;
                 self.exchange.rev[i] += 1;
             }
             Command::Offer { slot, code, buy, qty, price } => {

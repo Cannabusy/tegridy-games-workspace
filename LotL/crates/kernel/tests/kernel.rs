@@ -746,7 +746,7 @@ fn hideout_bank_shop_and_exchange() {
     run(&mut w, a, Command::Recall);
     assert!(w.terrain.in_lobby(w.chars[a as usize].pos));
 
-    // The shop: potions and gear for gold, and it buys gear back for much less.
+    // The shop: potions and gear for gold, and it never buys anything back.
     w.chars[a as usize].bank = 1000;
     w.ledger.gold_minted += 1000 - START_GOLD;
     let bank = w.chars[a as usize].bank;
@@ -760,8 +760,7 @@ fn hideout_bank_shop_and_exchange() {
     run(&mut w, a, Command::ShopBuy { line: 8, qty: 1 });
     assert_eq!(w.chars[a as usize].bank, bank - 350, "too dear: nothing happens");
     run(&mut w, a, Command::ShopBuy { line: 1, qty: 1 });
-    run(&mut w, a, Command::ShopSell { pack: 1 });
-    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 600 + town::sell_price(sword), 0));
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 600, sword));
 
     // Carried gold banks itself in a safe place.
     w.chars[b as usize].gold = 5000;
@@ -797,10 +796,30 @@ fn hideout_bank_shop_and_exchange() {
     run(&mut w, a, Command::Offer { slot: 3, code: sword as u32, buy: true, qty: 1, price: 1_000_000_000 });
     assert_eq!(w.exchange.offers[a as usize][3].code, 0);
     w.exchange.check().unwrap();
+    // You can buy your own listing: the trade goes through and the tax is still taken.
+    let (ab, p) = (w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]);
+    run(&mut w, a, Command::Offer { slot: 4, code: town::stackable(POTION), buy: false, qty: 1, price: 100 });
+    run(&mut w, a, Command::Offer { slot: 5, code: town::stackable(POTION), buy: true, qty: 1, price: 100 });
+    assert_eq!(w.exchange.offers[a as usize][5].done, 1);
+    run(&mut w, a, Command::Collect { slot: 4 });
+    run(&mut w, a, Command::Collect { slot: 5 });
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (ab - 2, p));
+    // One purse per account: a's gold, chests and offers move to b, and nothing is made.
+    run(&mut w, a, Command::Offer { slot: 6, code: town::stackable(POTION), buy: true, qty: 1, price: 7 });
+    let (total, chest) = (w.chars[a as usize].bank + w.chars[b as usize].bank, w.vaults[a as usize][9]);
+    w.set_online(a, false);
+    w.move_purse(a, b);
+    w.audit().expect("conservation");
+    assert_eq!((w.chars[a as usize].bank, w.chars[b as usize].bank), (0, total));
+    assert!(w.vaults[b as usize].contains(&chest) && w.vaults[a as usize].iter().all(|&v| v == 0));
+    assert!(w.exchange.offers[a as usize].iter().all(|o| o.code == 0));
+    assert!(w.exchange.offers[b as usize].iter().any(|o| o.code == town::stackable(POTION) && o.price == 7));
+    w.exchange.check().unwrap();
+    w.set_online(a, true);
     // Away from safety, nothing trades.
     w.chars[a as usize].pos = w.realm;
     run(&mut w, a, Command::ShopBuy { line: 0, qty: 1 });
-    assert_eq!(w.chars[a as usize].inv[POTION], p - 2);
+    assert_eq!(w.chars[a as usize].inv[POTION], p);
 }
 
 /// Residents and monsters dropped into the corners of walled boss arenas find the doorways
