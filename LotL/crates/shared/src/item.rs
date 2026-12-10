@@ -528,22 +528,52 @@ pub fn forge_cost(tier: u8, reroll: bool) -> i64 {
     if reroll { 80 * (tier as i64 + 1) } else { 150 * (tier as i64 + 1) * (tier as i64 + 1) }
 }
 
-/// What a monster of this tier drops when it drops anything: a random slot, for a random
-/// class, at the tier's level of gear or one below, with rolled rarity and enchantments.
-/// Bosses drop one tier better and roll rarer. Some drops are potions.
-pub fn drop_for(tier: u8, boss: bool, r: u64) -> Gear {
-    let t = ((tier.max(1) - 1) + boss as u8 + (r >> 20 & 1) as u8).min(MAX_TIER);
-    let class = crate::class::PLAYABLE[(r >> 8) as usize % crate::class::PLAYABLE.len()];
-    let base = match r % 14 {
-        0..=3 => weapon(class, t),
-        4..=5 => ability(class, t.min(5)),
-        6..=8 => (ARMOR_BASE + ((r >> 12) % 3) as u8 * 8 + t) as Gear,
-        9 => ring((r >> 14 & 7) as u8, (t / 2).min(3)),
-        10..=11 => return HEALTH_POTION as Gear,
-        _ => return MANA_POTION as Gear,
+/// The gear tier a monster of danger `tier` (ring 1 to 10) usually drops: T0 in the first
+/// two rings, T6 only in the tenth. Spread out so every couple of rings brings a new tier.
+pub const fn gear_tier_for(tier: u8) -> u8 {
+    let t = if tier == 0 { 0 } else { tier - 1 };
+    let g = t * MAX_TIER / 9;
+    if g > MAX_TIER { MAX_TIER } else { g }
+}
+
+/// In percent: how often a monster drops gear at all, by ring (1-10). Low enough that a new
+/// tier is an event; rises in the dangerous rings. Bosses always drop.
+pub const GEAR_DROP_PCT: [u32; 10] = [5, 5, 6, 6, 7, 7, 8, 9, 10, 11];
+/// In percent: how often a monster drops a potion (into the loot bag), by ring.
+pub const POTION_DROP_PCT: [u32; 10] = [9, 9, 8, 8, 8, 7, 7, 7, 6, 6];
+
+/// The loot table: what a monster of this ring drops when it drops gear.
+///
+/// - Tier: usually the ring's (`gear_tier_for`); one in four a tier lower, one in ten a
+///   tier higher. Bosses add one, so a ring's boss is how you reach its next tier early.
+/// - Slot: weapons 35%, armour 30%, abilities 20%, rings 15%.
+/// - Class: 40% of the time the killer's own class (`for_class`), otherwise any class, so
+///   trading on the Market still matters.
+/// - Rarity and enchantments: `roll_mods` (bosses roll better).
+pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, r: u64) -> Gear {
+    let base_t = gear_tier_for(tier);
+    let roll = below(mix(r ^ 0x71E2), 100);
+    let t = match roll {
+        0..=24 => base_t.saturating_sub(1),
+        25..=89 => base_t,
+        _ => base_t + 1,
+    };
+    let t = (t + boss as u8).min(MAX_TIER);
+    let own = for_class.filter(|_| below(mix(r ^ 0xC1A5), 100) < 40);
+    let class = own.unwrap_or(crate::class::PLAYABLE[(r >> 8) as usize % crate::class::PLAYABLE.len()]);
+    let base = match below(mix(r ^ 0x5107), 100) {
+        0..=34 => weapon(class, t),
+        35..=64 => armor(class, t),
+        65..=84 => ability(class, t.min(5)),
+        _ => ring((r >> 14 & 7) as u8, (t / 2).min(3)),
     };
     let it = item(base).expect("dropped items exist");
     base | roll_mods(it.slot, it.tier, boss, mix(r ^ 0x00D5)).pack()
+}
+
+/// A potion for the loot bag: health two times in three.
+pub fn potion_drop(r: u64) -> Gear {
+    if below(r, 3) < 2 { HEALTH_POTION as Gear } else { MANA_POTION as Gear }
 }
 
 /// Everything a weapon does when fired, from its class and its enchantments. The server
@@ -611,8 +641,32 @@ mod tests {
         let pot = item(HEALTH_POTION).unwrap();
         assert!(pot.slot == POTION && !pot.fits(1, WEAPON));
         for r in 0..2000u64 {
-            assert!(item(drop_for((r % 5) as u8 + 1, r % 7 == 0, crate::rng::mix(r))).is_some());
+            assert!(item(drop_for((r % 10) as u8 + 1, r % 7 == 0, Some((r % 8) as u8), crate::rng::mix(r))).is_some());
         }
+    }
+
+    #[test]
+    fn loot_climbs_with_the_rings() {
+        assert_eq!((1..=10).map(gear_tier_for).collect::<Vec<_>>(), vec![0, 0, 1, 2, 2, 3, 4, 4, 5, 6]);
+        // Ordinary monsters only reach T6 at the very edge; a ring-10 boss always can.
+        for ring in 1..=10u8 {
+            let mut top = 0;
+            for r in 0..3000u64 {
+                let it = item(drop_for(ring, false, Some(1), crate::rng::mix(r ^ ring as u64))).unwrap();
+                if it.slot == RING {
+                    continue;
+                }
+                assert!(it.tier <= gear_tier_for(ring) + 1 && it.tier + 1 >= gear_tier_for(ring));
+                top = top.max(it.tier);
+            }
+            assert_eq!(top >= MAX_TIER, ring >= 9, "ring {ring}");
+        }
+        // About 40% + 60%/8 of drops are for the killer's class.
+        let mine = (0..4000u64).filter(|&r| {
+            let it = item(drop_for(5, false, Some(6), crate::rng::mix(r))).unwrap();
+            it.slot != RING && it.fits(6, it.slot)
+        }).count();
+        assert!(mine > 1500 && mine < 2300, "{mine}");
     }
 
     #[test]
@@ -632,7 +686,7 @@ mod tests {
         let mut seen_rarity = [0; 4];
         let mut seen_unique = false;
         for r in 0..20_000u64 {
-            let g = drop_for((r % 5) as u8 + 1, r % 5 == 0, crate::rng::mix(r));
+            let g = drop_for((r % 10) as u8 + 1, r % 5 == 0, None, crate::rng::mix(r));
             let it = item(g).unwrap();
             if it.slot > RING {
                 continue;

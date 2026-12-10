@@ -112,6 +112,27 @@ pub struct ShopLine {
     pub price: i64,
 }
 
+/// A gold package bought with real money, from the Esc menu's Shop.
+pub struct GoldPack {
+    pub name: &'static str,
+    /// The price in US cents.
+    pub cents: u32,
+    pub gold: i64,
+    /// A ribbon over the card: "Most popular", "Best value", or nothing.
+    pub badge: &'static str,
+}
+
+/// There is no payment backend yet: buying one just grants the gold (a placeholder for
+/// private tests). Bigger packages give a little more gold per dollar.
+pub const GOLD_PACKS: [GoldPack; 6] = [
+    GoldPack { name: "Coin Pouch", cents: 500, gold: 500, badge: "" },
+    GoldPack { name: "Coin Purse", cents: 1000, gold: 1_050, badge: "" },
+    GoldPack { name: "Gold Chest", cents: 2000, gold: 2_200, badge: "Most popular" },
+    GoldPack { name: "Treasure Hoard", cents: 4000, gold: 4_600, badge: "" },
+    GoldPack { name: "Royal Vault", cents: 6000, gold: 7_200, badge: "" },
+    GoldPack { name: "Dragon's Hoard", cents: 10000, gold: 13_000, badge: "Best value" },
+];
+
 pub const SHOP_LINES: [ShopLine; 9] = [
     ShopLine { goods: Goods::Potion, price: 25 },
     ShopLine { goods: Goods::Gear { slot: item::WEAPON, tier: 1 }, price: 250 },

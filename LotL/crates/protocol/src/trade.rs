@@ -22,6 +22,8 @@ pub const TR_ABORT: u8 = 5;
 pub const TR_COLLECT: u8 = 6;
 /// Look up the market for `code`: its quote comes back in the state.
 pub const TR_QUOTE: u8 = 7;
+/// Buy gold package `a` (`town::GOLD_PACKS`); a placeholder that grants it, anywhere.
+pub const TR_BUY_GOLD: u8 = 8;
 
 pub const S_TRADE: u8 = 6;
 

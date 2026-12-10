@@ -424,7 +424,11 @@ for 10 s" and "monsters don't stack".
   get gold only from the Market (other players), and later from real-money purchases and
   battle pass rewards. Monsters, pets' Fortune and PvP kills pay gold to residents only. Each
   account gets the 300 starting gold once (`World::forfeit_start_gold` on later characters).
-  The counter is top-left of the view; coins coming in float up as "+N".
+  The counter is top-left of the view (small, no background); coins coming in float up as "+N".
+- **Buying gold**: Esc > Shop (or "Buy gold" in the Shop stall) opens Purchase Gold, six
+  packages from $5 to $100 (`town::GOLD_PACKS`). No payment backend yet: Buy sends
+  `TR_BUY_GOLD` and the kernel's `Command::BuyGold` simply mints the gold into the bank,
+  anywhere. Replace that with a real purchase check before any public test.
 - **One purse per account** (per world: every world is its own server): when a character
   joins, the server moves its offline siblings' gold, bank chests and Market offers to it
   (`World::move_purse`, `Exchange::hand_over`, `server/src/game.rs` `join`). Nothing is minted,
@@ -524,6 +528,20 @@ for 10 s" and "monsters don't stack".
   attacks (other players: muzzle flashes only, no impacts), and a flash with a glint, a ring and falling spark streaks wherever a bullet stops
   (enemy bullets only when they strike near you). Every bullet but slashes and blobs gets a
   soft glow and a short fading trail. Headless `--busiest` now also counts these flashes.
+
+### 2026-12-10: loot tables and enemy attack audit
+
+- **Loot table** (`item::drop_for`, `gear_tier_for`, `GEAR_DROP_PCT`, `POTION_DROP_PCT`):
+  gear tier climbs over the ten rings (T0 rings 1-2, T1 3, T2 4-5, T3 6, T4 7-8, T5 9, T6 10),
+  with 25% one lower and 10% one higher. Gear drops 5% of kills in ring 1 rising to 11% in
+  ring 10; potions 6-9%; dungeons x1.5. Bosses: one piece always, a second 50%, a potion,
+  and +1 tier with better rarity. 40% of gear is for the killer's class. Slots: weapon 35,
+  armour 30, ability 20, ring 15. Players get no gold from monsters (only residents do).
+- **Attack audit** (`content/enemies.json`, script logic in the commit message): every
+  aimed fan either is narrow enough to step out of (under 2.2 tiles wide at 4 tiles) or
+  leaves 1.1-tile gaps between bullets at 4 tiles; rings are capped so gaps stay 1.1 tiles;
+  bullets per second capped at 8 per ordinary enemy and 40 per boss phase. Hit radii cut:
+  great-orb 0.5, spore-cloud 0.55, boulder and claw 0.45.
 
 ## 8. Known issues and limits
 

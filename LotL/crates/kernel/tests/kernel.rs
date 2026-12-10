@@ -816,8 +816,14 @@ fn hideout_bank_shop_and_exchange() {
     assert!(w.exchange.offers[b as usize].iter().any(|o| o.code == town::stackable(POTION) && o.price == 7));
     w.exchange.check().unwrap();
     w.set_online(a, true);
-    // Away from safety, nothing trades.
+    // Away from safety, nothing trades, but bought gold arrives anywhere (no payment backend
+    // yet: it is simply granted).
     w.chars[a as usize].pos = w.realm;
+    let ab = w.chars[a as usize].bank;
+    run(&mut w, a, Command::BuyGold { pack: 2 });
+    assert_eq!(w.chars[a as usize].bank, ab + town::GOLD_PACKS[2].gold);
+    run(&mut w, a, Command::BuyGold { pack: 99 });
+    assert_eq!(w.chars[a as usize].bank, ab + town::GOLD_PACKS[2].gold);
     run(&mut w, a, Command::ShopBuy { line: 0, qty: 1 });
     assert_eq!(w.chars[a as usize].inv[POTION], p);
 }
