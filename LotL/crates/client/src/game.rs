@@ -634,7 +634,7 @@ impl Game {
             let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
             let delta = me.hp as i32 - before.hp as i32;
             if dead && !self.was_dead {
-                self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize & 3] as usize, heading: self.heading, at: now });
+                self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize & 7] as usize, heading: self.heading, at: now });
             } else if delta < 0 && !dead {
                 self.hurt_at = now;
                 self.floats.push(Float { x, y, text: format!("{delta}"), color: 0xFF6A4A, at: now });
@@ -659,7 +659,7 @@ impl Game {
         if r.hp31() == 0 {
             if let Some(e) = self.ents.remove(&r.id) {
                 let old = EntityRec { bits: e.bits, ..r };
-                let (skin, heading) = if r.is_monster() { (self.content.monster(old.kind()).skin, old.facing()) } else { (self.content.class_skins[old.class() as usize & 3], e.heading) };
+                let (skin, heading) = if r.is_monster() { (self.content.monster(old.kind()).skin, old.facing()) } else { (self.content.class_skins[old.class() as usize & 7], e.heading) };
                 self.corpses.push(Corpse { x, y, skin: skin as usize, heading, at: now });
             }
             return;

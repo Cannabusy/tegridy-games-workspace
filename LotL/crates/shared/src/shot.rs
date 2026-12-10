@@ -105,7 +105,8 @@ pub struct ShotSprite {
 
 /// The shots the player classes name in code, until weapons are content too. A content
 /// pack must define each of these ids.
-pub const PLAYER_SHOTS: [&str; 7] = ["wand-bolt", "sword-slash", "rifle-round", "arrow", "shield-wave", "frag-shard", "heavy-arrow"];
+pub const PLAYER_SHOTS: [&str; 11] =
+    ["wand-bolt", "sword-slash", "rifle-round", "arrow", "shield-wave", "frag-shard", "heavy-arrow", "pistol-round", "great-cleave", "crossbow-bolt", "spell-spark"];
 pub const WAND_BOLT: u8 = 0;
 pub const SWORD_SLASH: u8 = 1;
 /// The Soldier's rifle (slot 2 was the Wizard's staff bolt, still in the pack for enemies).
@@ -115,6 +116,14 @@ pub const SHIELD_WAVE: u8 = 4;
 /// The Soldier's grenade burst (slot 5 was the Wizard's spark).
 pub const FRAG_SHARD: u8 = 5;
 pub const HEAVY_ARROW: u8 = 6;
+/// The Gunslinger's revolver.
+pub const PISTOL_ROUND: u8 = 7;
+/// The Death Knight's greatsword: a wide arc that passes through.
+pub const GREAT_CLEAVE: u8 = 8;
+/// The Arbalest's heavy bolt, which passes through.
+pub const CROSSBOW_BOLT: u8 = 9;
+/// The Death Knight's ring of souls.
+pub const SOUL_SPARK: u8 = 10;
 
 impl ShotDef {
     pub fn new(id: &str, name: &str) -> ShotDef {

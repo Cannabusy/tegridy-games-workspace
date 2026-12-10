@@ -356,7 +356,7 @@ impl Arena {
                     atlas.draw(c, corpse.skin, DIE, corpse.heading, At::Time(age), sx, sy, &Look { alpha: (fade * 256.0) as u32, ..Look::PLAIN });
                 }
                 Draw::Player => {
-                    let skin = content.class_skins[self.class as usize & 3] as usize;
+                    let skin = content.class_skins[self.class as usize & 7] as usize;
                     let swing = (tick.saturating_sub(self.player_shot_at)) as f32 / me.fire_period().max(1) as f32 * 256.0 / 256.0;
                     let swinging = self.player_shot_at > 0 && tick - self.player_shot_at < 15;
                     let p = atlas.pose(skin, self.player_moving, self.player_heading, swinging.then_some(me.input.aim), (swinging && swing < 1.0).then_some(swing), None, now, 0);

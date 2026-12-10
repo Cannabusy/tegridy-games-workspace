@@ -126,7 +126,8 @@ impl Skin {
 }
 
 /// The skins the player classes name in code, until characters are dressed by their gear.
-pub const CLASS_SKINS: [&str; 4] = ["class-priest", "class-knight", "class-soldier", "class-archer"];
+/// The skin each class slot is drawn with, in class order (see `class.rs`).
+pub const CLASS_SKINS: [&str; 8] = ["class-paladin", "class-knight", "class-soldier", "class-archer", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot"];
 
 // ---- The pack ------------------------------------------------------------------------------
 

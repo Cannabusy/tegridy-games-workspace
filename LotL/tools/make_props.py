@@ -60,6 +60,19 @@ for t, n in enumerate([8, 2, 10, 16, 17, 18, 11]):
     ICONS[f"Shield/{t}"] = ("shield", n)
 for t, n in enumerate([23, 27, 25, 26]):
     ICONS[f"Ring/{t}"] = ("icon", n)
+# The classes from slot 4 on, and the Paladin's (slot 0) weapon and relic.
+for t, n in enumerate([133, 108, 98, 132, 116, 200, 4]):
+    ICONS[f"Blade/{t}"] = ("sword", n)
+for t, n in enumerate([143, 18, 172, 115, 197, 155, 178]):
+    ICONS[f"Greatsword/{t}"] = ("sword", n)
+for t, n in enumerate([30, 41, 33, 40, 31, 37, 39]):
+    ICONS[f"Crossbow/{t}"] = ("bow", n)
+for t, n in enumerate([36, 37, 43, 41, 45, 42, 39]):
+    ICONS[f"Relic/{t}"] = ("shield", n)
+for t, n in enumerate([24, 29, 22, 15, 28, 27, 26]):
+    ICONS[f"Riot Shield/{t}"] = ("shield", n)
+for t, n in enumerate([21, 23, 34, 35, 30, 32, 31]):
+    ICONS[f"Skull/{t}"] = ("shield", n)
 ICONS["Key"] = ("icon", 19)
 ICONS["potion-hp"] = ("potion", "Red")
 ICONS["potion-mp"] = ("potion", "Blue")

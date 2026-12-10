@@ -72,65 +72,77 @@ pub fn shadow(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     }
 }
 
-/// One card per class to choose from (the new-character screen): the character itself, what
-/// it wields, what its ability does, and its stats as bars against the best of the four.
+/// The classes to choose from (the new-character screen): a grid of portraits, each class
+/// standing (the chosen one walks), and beside it the chosen class in full: what it is,
+/// what it wields, what its ability does, and its stats as bars against the best class.
+/// Fits in about 400 pixels of height from `top`.
 pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8, top: i32, now: f64) {
     let (w, cx) = (c.w as i32, c.w as i32 / 2);
-    let cards = PLAYABLE.len() as i32;
-    let (cw, ch, gap) = (236.min((w - 60) / 4), 396, 12);
-    let x0 = cx - (cards * cw + (cards - 1) * gap) / 2;
+    let cols = 4;
+    let rows = (PLAYABLE.len() as i32 + cols - 1) / cols;
+    let (gap, dw) = (8, 400.min(w / 3));
+    let cw = ((w - 80 - dw - 16 - (cols - 1) * gap) / cols).clamp(90, 140);
+    let ch = (400 - (rows - 1) * gap) / rows;
+    let gw = cols * cw + (cols - 1) * gap;
+    let x0 = cx - (gw + 16 + dw) / 2;
     let best: [u16; STAT_COUNT] = std::array::from_fn(|k| CLASSES.iter().map(|d| d.base[k]).max().unwrap_or(1));
     for (card, &id) in PLAYABLE.iter().enumerate() {
         let (i, def) = (id as usize, &CLASSES[id as usize]);
-        let (x, y) = (x0 + card as i32 * (cw + gap), top);
+        let (x, y) = (x0 + (card as i32 % cols) * (cw + gap), top + (card as i32 / cols) * (ch + gap));
         let chosen = *chosen_class as usize == i;
         let hot = inside(ev, x, y, cw, ch);
-        c.fill(x, y, cw, ch, if chosen { 0x10202E } else { PANEL });
-        c.outline(x, y, cw, ch, if chosen { CLASS_COLOR[i] } else if hot { MUTE } else { LINE });
+        skin::get().frame(c, if chosen || hot { Frame::SlotHot } else { Frame::Slot }, x, y, cw, ch);
         if chosen {
-            c.fill(x, y, cw, 3, CLASS_COLOR[i]);
+            c.shade(x + 4, y + 4, cw - 8, ch - 8, CLASS_COLOR[i], 30);
         }
-        // The chosen class walks on the spot; the others stand.
-        shadow(c, art, x + cw / 2, y + 122);
-        art.atlas.draw(c, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, 16384, At::Time(now), x + cw / 2, y + 120, &Look::PLAIN);
-        c.text(&art.body, x + (cw - art.body.width(def.name)) / 2, y + 138, def.name, CLASS_COLOR[i]);
-        let mut line = String::new();
-        let mut ty = y + 164;
-        for word in def.blurb.split(' ') {
-            if art.small.width(&line) + art.small.width(word) > cw - 30 {
-                c.text(&art.small, x + (cw - art.small.width(line.trim_end())) / 2, ty, line.trim_end(), SOFT);
-                ty += 17;
-                line.clear();
-            }
-            line += word;
-            line.push(' ');
-        }
-        c.text(&art.small, x + (cw - art.small.width(line.trim_end())) / 2, ty, line.trim_end(), SOFT);
-        for (row, (icon, head, sub)) in [
-            (item::weapon(i as u8, 0), def.weapon.name.to_string(), format!("{} shot{}, reach {:.1}", def.weapon.shots, if def.weapon.shots > 1 { "s" } else { "" }, def.weapon.range(&art.content) as f32 / ONE as f32)),
-            (item::ability(i as u8, 0), format!("{}: {}", def.ability.item, def.ability.name), def.ability.what.to_string()),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let ry = y + 206 + row as i32 * 44;
-            skin::slot(c, x + 12, ry, 38, 38, false);
-            if let Some(sprite) = art.icon(icon) {
-                c.blit(sprite, x + 31, ry + 19, &Look::PLAIN);
-            }
-            c.text(&art.small, x + 58, ry + 2, &head, FROST);
-            c.text(&art.small, x + 58, ry + 19, &sub, MUTE);
-        }
-        for (k, name) in STAT_NAMES.iter().enumerate() {
-            let (sx, sy) = (x + 14 + (k as i32 % 2) * (cw / 2 - 8), y + 300 + (k as i32 / 2) * 22);
-            c.text(&art.small, sx, sy, name, MUTE);
-            let bw = cw / 2 - 62;
-            c.fill(sx + 34, sy + 6, bw, 6, 0x060B11);
-            c.fill(sx + 34, sy + 6, (bw * def.base[k] as i32 / best[k].max(1) as i32).max(if def.base[k] > 0 { 2 } else { 0 }), 6, CLASS_COLOR[i]);
-        }
+        shadow(c, art, x + cw / 2, y + ch - 50);
+        art.atlas.draw(c, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, 16384, At::Time(now + card as f64 * 0.3), x + cw / 2, y + ch - 52, &Look::PLAIN);
+        c.label(&art.small, x + (cw - art.small.width(def.name)) / 2, y + ch - 26, def.name, if chosen { CLASS_COLOR[i] } else { SOFT });
         if hot && ev.click {
             *chosen_class = i as u8;
         }
+    }
+
+    // The chosen class in full.
+    let i = (*chosen_class as usize).min(CLASSES.len() - 1);
+    let def = &CLASSES[i];
+    let (x, y, dh) = (x0 + gw + 16, top, rows * ch + (rows - 1) * gap);
+    skin::panel(c, x, y, dw, dh);
+    c.text(&art.title, x + 18, y + 12, def.name, CLASS_COLOR[i]);
+    let mut line = String::new();
+    let mut ty = y + 58;
+    for word in def.blurb.split(' ') {
+        if art.body.width(&line) + art.body.width(word) > dw - 40 {
+            c.text(&art.body, x + 18, ty, line.trim_end(), SOFT);
+            ty += 22;
+            line.clear();
+        }
+        line += word;
+        line.push(' ');
+    }
+    c.text(&art.body, x + 18, ty, line.trim_end(), SOFT);
+    for (row, (icon, head, sub)) in [
+        (item::weapon(i as u8, 0), def.weapon.name.to_string(), format!("{} shot{}, reach {:.1} tiles", def.weapon.shots, if def.weapon.shots > 1 { "s" } else { "" }, def.weapon.range(&art.content) as f32 / ONE as f32)),
+        (item::ability(i as u8, 0), format!("{}: {}", def.ability.item, def.ability.name), format!("{}. {} MP", def.ability.what, def.ability.cost)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let ry = y + 116 + row as i32 * 50;
+        skin::slot(c, x + 18, ry, 42, 42, false);
+        if let Some(sprite) = art.icon(icon) {
+            c.blit(sprite, x + 39, ry + 21, &Look::PLAIN);
+        }
+        c.text(&art.small, x + 70, ry + 4, &head, FROST);
+        c.text(&art.small, x + 70, ry + 22, &sub, MUTE);
+    }
+    let armor = item::item(item::armor(i as u8, 0)).map_or("", |a| a.kind_name());
+    c.text(&art.small, x + 18, y + 220, &format!("Wears {armor}"), MUTE);
+    for (k, name) in STAT_NAMES.iter().enumerate() {
+        let (sx, sy) = (x + 18 + (k as i32 % 2) * (dw / 2 - 10), y + 250 + (k as i32 / 2) * 24);
+        c.text(&art.small, sx, sy, name, MUTE);
+        let bw = dw / 2 - 74;
+        skin::get().bar(c, &art.small, sx + 36, sy + 4, bw, 10, def.base[k] as u32, best[k].max(1) as u32, CLASS_COLOR[i], "");
     }
 }
 
@@ -228,7 +240,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let past = g.past_tick(now);
     for (&id, e) in &g.ents {
         let at = e.at(past);
-        dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[(e.bits >> 5 & 3) as usize] });
+        dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits }.class() as usize & 7] });
     }
     for portal in g.portals.iter().filter(|_| g.inside().is_none()) {
         dot(c, portal.x, portal.y, 6, g.content.dungeon(portal.dungeon).color);
@@ -300,7 +312,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let mut y = my + mh + 12;
     c.text(body, x, y, &g.name, FROST);
     let who = format!("{}  Lv {}", def.name, me.level);
-    c.text(small, x + w - small.width(&who), y + 4, &who, CLASS_COLOR[g.class as usize & 3]);
+    c.text(small, x + w - small.width(&who), y + 4, &who, CLASS_COLOR[g.class as usize & 7]);
     y += 26;
     bar(c, small, x, y, w, 6, me.xp_pct as u32, 100, RESIN, "");
     bar(c, small, x, y + 10, w, 18, me.hp as u32, me.max_hp as u32, 0xC8382E, &format!("{} / {}", me.hp, me.max_hp));

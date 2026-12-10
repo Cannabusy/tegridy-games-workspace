@@ -662,7 +662,7 @@ impl Front {
             match self.chars.get(slot).cloned() {
                 Some(ce) => {
                     let chosen = self.picked == slot;
-                    let col = CLASS_COLOR[ce.class as usize & 3];
+                    let col = CLASS_COLOR[ce.class as usize & 7];
                     c.panel(x, y, cw, ch, if chosen { 0x10202E } else { PANEL }, if chosen { col } else if hot { MUTE } else { LINE });
                     if chosen {
                         c.fill(x, y, cw, 3, col);

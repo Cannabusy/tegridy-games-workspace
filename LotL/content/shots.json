@@ -79,6 +79,41 @@
     "sprite": { "file": "fx/FireArrow.png", "frames": 12, "anchor": [152, 8], "length": 2.2, "fps": 20 }
   },
   {
+    "id": "pistol-round",
+    "name": "Revolver round",
+    "speed": 22,
+    "life_ticks": 10,
+    "radius": 0.1,
+    "shape": "bolt",
+    "color": "#FFC86A",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 0.8, "fps": 20 }
+  },
+  {
+    "id": "great-cleave",
+    "name": "Greatsword cleave",
+    "speed": 10,
+    "life_ticks": 8,
+    "radius": 0.55,
+    "shape": "slash",
+    "color": "#B48CFF",
+    "path": { "kind": "straight" },
+    "pierce": true,
+    "sprite": { "file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 1.7, "fps": 20 }
+  },
+  {
+    "id": "crossbow-bolt",
+    "name": "Crossbow bolt",
+    "speed": 20,
+    "life_ticks": 15,
+    "radius": 0.15,
+    "shape": "arrow",
+    "color": "#E0E6F0",
+    "path": { "kind": "straight" },
+    "pierce": true,
+    "sprite": { "file": "fx/MagicArrow.png", "frames": 12, "anchor": [152, 8], "length": 1.5, "fps": 20 }
+  },
+  {
     "id": "rifle-round",
     "name": "Rifle round",
     "speed": 24,

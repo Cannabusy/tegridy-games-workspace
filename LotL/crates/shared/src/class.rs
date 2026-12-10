@@ -57,13 +57,20 @@ pub const WIS: usize = 7;
 pub const STAT_NAMES: [&str; STAT_COUNT] = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"];
 pub type Stats = [u16; STAT_COUNT];
 
-pub const CLASS_COUNT: usize = 4;
-pub const PRIEST: u8 = 0;
+pub const CLASS_COUNT: usize = 8;
+/// Slot 0 was the Priest; the Paladin has it now (the same healer's numbers, with art).
+pub const PALADIN: u8 = 0;
+pub const PRIEST: u8 = PALADIN;
 pub const KNIGHT: u8 = 1;
-/// Class slot 2 was the Wizard; the Soldier has it now (the wire has two bits for a class,
-/// and item ids are per slot, so a new class takes a free slot rather than a fifth one).
+/// Class slot 2 was the Wizard; the Soldier has it now.
 pub const SOLDIER: u8 = 2;
 pub const ARCHER: u8 = 3;
+/// Slots 4-7 (the wire carries three bits of class; their items have ids of their own from
+/// 142, see `item.rs`).
+pub const GUNSLINGER: u8 = 4;
+pub const DEATH_KNIGHT: u8 = 5;
+pub const ARBALEST: u8 = 6;
+pub const RIOT: u8 = 7;
 
 const fn deg(d: i32) -> Angle {
     (d * 65536 / 360) as Angle
@@ -138,13 +145,13 @@ pub struct ClassDef {
 
 pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     ClassDef {
-        name: "Priest",
-        blurb: "Keeps the party standing. Long reach, light damage.",
+        name: "Paladin",
+        blurb: "A holy blade that throws light. Heals everyone near.",
         //      HP   MP   ATT DEF SPD DEX VIT WIS
-        base: [100, 120, 10, 0, 14, 12, 8, 20],
-        gain: [(18, 26), (6, 12), (0, 2), (0, 1), (1, 2), (0, 2), (0, 1), (1, 3)],
-        weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (18, 28), rate_pct: 100 },
-        ability: Ability { name: "Mend", item: "Tome", what: "Heals all nearby", cost: 35, cooldown: 45, heal: 40, heal_radius: tiles(5), ..NO_ABILITY },
+        base: [130, 110, 10, 4, 12, 11, 10, 18],
+        gain: [(20, 28), (5, 10), (0, 2), (0, 2), (0, 2), (0, 2), (0, 2), (1, 3)],
+        weapon: Weapon { name: "Blade", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (20, 30), rate_pct: 100 },
+        ability: Ability { name: "Mend", item: "Relic", what: "Heals all nearby", cost: 35, cooldown: 45, heal: 40, heal_radius: tiles(5), ..NO_ABILITY },
     },
     ClassDef {
         name: "Knight",
@@ -170,15 +177,46 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 3, spread: deg(7), dmg: (8, 13), rate_pct: 100 },
         ability: Ability { name: "Longshot", item: "Quiver", what: "A heavy piercing arrow", cost: 30, cooldown: 45, shot: HEAVY_ARROW, shots: 1, dmg: 110, dmg_per_level: 12, ..NO_ABILITY },
     },
+    ClassDef {
+        name: "Gunslinger",
+        blurb: "Two quick revolver rounds a pull. Fans the hammer.",
+        base: [115, 90, 13, 2, 15, 15, 9, 10],
+        gain: [(18, 26), (3, 8), (1, 3), (0, 1), (1, 2), (1, 2), (0, 2), (0, 2)],
+        weapon: Weapon { name: "Revolver", shot: PISTOL_ROUND, shots: 2, spread: deg(4), dmg: (9, 14), rate_pct: 140 },
+        ability: Ability { name: "Fan the Hammer", item: "Speedloader", what: "Six rounds in a fan", cost: 30, cooldown: 40, shot: PISTOL_ROUND, shots: 6, spread: deg(9), dmg: 42, dmg_per_level: 5, ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Death Knight",
+        blurb: "A greatsword that cleaves through crowds. Slow, brutal.",
+        base: [170, 80, 14, 7, 10, 8, 13, 8],
+        gain: [(26, 34), (2, 6), (1, 3), (1, 2), (0, 1), (0, 2), (1, 3), (0, 1)],
+        weapon: Weapon { name: "Greatsword", shot: GREAT_CLEAVE, shots: 3, spread: deg(16), dmg: (30, 44), rate_pct: 75 },
+        ability: Ability { name: "Soul Reap", item: "Skull", what: "A ring of souls; heals you", cost: 35, cooldown: 60, heal: 25, heal_radius: tiles(1), shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 45, dmg_per_level: 5, ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Arbalest",
+        blurb: "Heavy bolts that punch through. Long reach, slow to load.",
+        base: [125, 90, 14, 3, 12, 10, 10, 10],
+        gain: [(20, 28), (3, 8), (1, 3), (0, 1), (0, 2), (0, 2), (0, 2), (0, 2)],
+        weapon: Weapon { name: "Crossbow", shot: CROSSBOW_BOLT, shots: 1, spread: 0, dmg: (36, 52), rate_pct: 70 },
+        ability: Ability { name: "Bolt Storm", item: "Bolt Case", what: "Five piercing bolts", cost: 35, cooldown: 50, shot: CROSSBOW_BOLT, shots: 5, spread: deg(8), dmg: 70, dmg_per_level: 7, ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Riot Officer",
+        blurb: "Baton and riot shield. Hard to kill, stuns what it hits.",
+        base: [180, 70, 10, 10, 11, 11, 15, 6],
+        gain: [(26, 34), (2, 5), (0, 2), (1, 3), (0, 2), (0, 2), (1, 3), (0, 1)],
+        weapon: Weapon { name: "Baton", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (30, 44), rate_pct: 110 },
+        ability: Ability { name: "Shield Charge", item: "Riot Shield", what: "A wide cone that stuns", cost: 30, cooldown: 55, shot: SHIELD_WAVE, shots: 7, spread: deg(12), dmg: 45, dmg_per_level: 5, stun: 90, ..NO_ABILITY },
+    },
 ];
 
 pub fn class(id: u8) -> &'static ClassDef {
     &CLASSES[id as usize % CLASS_COUNT]
 }
 
-/// The classes that can be played now. The Priest is set aside (its numbers stay, so items
-/// and saves keep their meaning) until it has art and a place.
-pub const PLAYABLE: [u8; 3] = [KNIGHT, SOLDIER, ARCHER];
+/// The classes that can be played, in the order the character screen shows them.
+pub const PLAYABLE: [u8; 8] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT, ARBALEST, RIOT];
 
 pub fn playable(id: u8) -> bool {
     PLAYABLE.contains(&id)

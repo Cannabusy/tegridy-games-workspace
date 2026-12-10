@@ -11,7 +11,8 @@ use std::cell::OnceCell;
 use std::path::Path;
 use std::sync::Arc;
 
-pub const CLASS_COLOR: [u32; 4] = [0xFFE9A0, 0xDDE6F0, 0xD8C27A, 0x9DFF7A];
+/// Each class's colour, in class order: names, minimap dots, the character screen.
+pub const CLASS_COLOR: [u32; 8] = [0xFFE9A0, 0xDDE6F0, 0xD8C27A, 0x9DFF7A, 0xFFB45A, 0xB48CFF, 0x8FD0FF, 0x6AA8FF];
 
 pub struct Art {
     pub content: Arc<Content>,
@@ -85,6 +86,21 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
             p.fill(dark, |x, y| seg(x, y, 0.64, 0.38, 0.92, 0.27, 0.025));
             p.fill(dark, |x, y| seg(x, y, 0.5, 0.46, 0.56, 0.66, 0.045));
             p.fill(light, |x, y| seg(x, y, 0.36, 0.47, 0.6, 0.38, 0.012));
+        }
+        (item::WEAPON, 4) => {
+            // A revolver: grip, cylinder, barrel.
+            p.fill(wood, |x, y| seg(x, y, 0.24, 0.78, 0.36, 0.52, 0.075));
+            p.fill(dark, |x, y| ((x - 0.44) / 0.13).powi(2) + ((y - 0.44) / 0.1).powi(2) < 1.0);
+            p.fill(c, |x, y| ((x - 0.44) / 0.09).powi(2) + ((y - 0.44) / 0.065).powi(2) < 1.0);
+            p.fill(dark, |x, y| seg(x, y, 0.5, 0.4, 0.86, 0.28, 0.035));
+            p.fill(light, |x, y| seg(x, y, 0.52, 0.38, 0.84, 0.27, 0.01));
+            p.fill(dark, |x, y| seg(x, y, 0.38, 0.54, 0.44, 0.62, 0.02));
+        }
+        (item::WEAPON, 7) => {
+            // A baton with a side handle.
+            p.fill(dark, |x, y| seg(x, y, 0.22, 0.82, 0.8, 0.2, 0.06));
+            p.fill(c, |x, y| seg(x, y, 0.26, 0.78, 0.78, 0.22, 0.035));
+            p.fill(dark, |x, y| seg(x, y, 0.34, 0.66, 0.5, 0.78, 0.04));
         }
         (item::WEAPON, _) => {
             p.fill(c, |x, y| {
@@ -167,18 +183,15 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
     p.sprite()
 }
 
-/// The key an item's picture has in `sprites/items/index.json`: "<Kind>/<tier>" (the last
-/// word of its name: "Iron Sword" -> "Sword/1"), "Ring/<tier>", or "Key". Keys not in the
+/// The key an item's picture has in `sprites/items/index.json`: "<Kind>/<tier>" (its kind
+/// name: "Iron Sword" -> "Sword/1", "Riot Shield/2"), "Ring/<tier>", or "Key". Keys not in the
 /// index fall back to the painted icon, so new items show something until they get art.
 pub fn icon_key(it: &Item) -> String {
     match it.slot {
         item::RING => format!("Ring/{}", it.tier),
         item::KEY => "Key".to_string(),
         item::POTION => ["potion-hp", "potion-mp"][it.kind as usize & 1].to_string(),
-        _ => {
-            let name = it.name();
-            format!("{}/{}", name.rsplit(' ').next().unwrap_or(""), it.tier)
-        }
+        _ => format!("{}/{}", it.kind_name(), it.tier),
     }
 }
 
@@ -278,7 +291,7 @@ impl Art {
 
     /// The skin a class is drawn with.
     pub fn class_skin(&self, class: u8) -> usize {
-        self.content.class_skins[class as usize & 3] as usize
+        self.content.class_skins[class as usize % lw_shared::content::CLASS_SKINS.len()] as usize
     }
 
     /// An item's icon: its picture from `sprites/items` if there is one, else a painted shape.

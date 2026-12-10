@@ -58,14 +58,19 @@ const KEY_END: u8 = KEY_BASE + crate::dungeon::MAX_DUNGEONS as u8;
 pub const HEALTH_POTION: u8 = 140;
 pub const MANA_POTION: u8 = 141;
 const POTION_END: u8 = 142;
+/// Weapons and abilities of classes 4-7: sixteen ids each (eight weapon tiers, then eight
+/// ability tiers).
+const CLASS2_BASE: u8 = 142;
+const CLASS2_END: u8 = CLASS2_BASE + 4 * 16;
 
 /// The key to a dungeon.
 pub const fn key(dungeon: u8) -> Gear {
     (KEY_BASE + dungeon) as Gear
 }
 
-const WEAPON_KINDS: [&str; 4] = ["Wand", "Sword", "Rifle", "Bow"];
-const ABILITY_KINDS: [&str; 4] = ["Tome", "Shield", "Grenade", "Quiver"];
+/// A weapon's or ability's kind is its class. Slot 0's were the Priest's Wand and Tome.
+const WEAPON_KINDS: [&str; 8] = ["Blade", "Sword", "Rifle", "Bow", "Revolver", "Greatsword", "Crossbow", "Baton"];
+const ABILITY_KINDS: [&str; 8] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield"];
 const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 const TIER_WORDS: [&str; 7] = ["Worn", "Iron", "Steel", "Runed", "Gilded", "Storm", "Ancient"];
 const RING_WORDS: [&str; 4] = ["Copper", "Silver", "Gold", "Star"];
@@ -278,19 +283,21 @@ pub struct Item {
 }
 
 pub const fn weapon(class: u8, tier: u8) -> Gear {
-    (WEAPON_BASE + (class & 3) * 8 + tier) as Gear
+    let class = class & 7;
+    if class < 4 { (WEAPON_BASE + class * 8 + tier) as Gear } else { (CLASS2_BASE + (class - 4) * 16 + tier) as Gear }
 }
 
 pub const fn ability(class: u8, tier: u8) -> Gear {
-    (ABILITY_BASE + (class & 3) * 8 + tier) as Gear
+    let class = class & 7;
+    if class < 4 { (ABILITY_BASE + class * 8 + tier) as Gear } else { (CLASS2_BASE + (class - 4) * 16 + 8 + tier) as Gear }
 }
 
-/// Priests wear robes, knights plate, archers and soldiers leather.
+/// Paladins, Knights, Death Knights and Riot Officers wear plate; the rest leather. (Robes
+/// were the Priest's; old ones still exist but nobody wears them.)
 pub const fn armor_kind(class: u8) -> u8 {
-    match class & 3 {
-        1 => 1,
-        2 | 3 => 2,
-        _ => 0,
+    match class & 7 {
+        0 | 1 | 5 | 7 => 1,
+        _ => 2,
     }
 }
 
@@ -313,6 +320,11 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         RING_BASE..KEY_BASE => (RING, RING_BASE, 4),
         KEY_BASE..KEY_END => return Some(Item { id, slot: KEY, kind: id - KEY_BASE, tier: 0, mods: Mods::default() }),
         HEALTH_POTION..POTION_END => return Some(Item { id, slot: POTION, kind: id - HEALTH_POTION, tier: 0, mods: Mods::default() }),
+        CLASS2_BASE..CLASS2_END => {
+            let off = id - CLASS2_BASE;
+            let (slot, tier) = (if off % 16 < 8 { WEAPON } else { ABILITY }, off % 8);
+            return (tier <= MAX_TIER).then_some(Item { id, slot, kind: 4 + off / 16, tier, mods: Mods::unpack(g) });
+        }
         _ => return None,
     };
     let (kind, tier) = ((id - base) / per, (id - base) % per);
@@ -339,6 +351,18 @@ impl Item {
         match self.mods.iter().find(|e| e.def().unique) {
             Some(u) => format!("{} {plain}", u.def().name),
             None => plain,
+        }
+    }
+
+    /// What kind of thing it is, without tier or enchantments: "Sword", "Riot Shield", "Plate".
+    pub fn kind_name(&self) -> &'static str {
+        match self.slot {
+            WEAPON => WEAPON_KINDS[self.kind as usize & 7],
+            ABILITY => ABILITY_KINDS[self.kind as usize & 7],
+            ARMOR => ARMOR_KINDS[(self.kind as usize).min(2)],
+            RING => "Ring",
+            POTION => "Potion",
+            _ => "Key",
         }
     }
 
@@ -406,7 +430,7 @@ impl Item {
         self.slot == slot
             && self.slot <= RING
             && match self.slot {
-                WEAPON | ABILITY => self.kind == class & 3,
+                WEAPON | ABILITY => self.kind == class & 7,
                 ARMOR => self.kind == armor_kind(class),
                 _ => true,
             }
@@ -562,7 +586,7 @@ mod tests {
 
     #[test]
     fn ids_round_trip_and_fit_their_class() {
-        for class in 0..4 {
+        for class in 0..8 {
             for tier in 0..=MAX_TIER {
                 for (id, slot) in [(weapon(class, tier), WEAPON), (ability(class, tier), ABILITY), (armor(class, tier), ARMOR)] {
                     let it = item(id).unwrap();
@@ -572,14 +596,17 @@ mod tests {
                     assert!(!it.name().is_empty());
                 }
             }
-            assert!(!item(weapon(class, 0)).unwrap().fits((class + 1) % 4, WEAPON));
+            assert!(!item(weapon(class, 0)).unwrap().fits((class + 1) % 8, WEAPON));
         }
         // Saved characters hold these numbers. They are never renumbered: new items take new ids.
-        assert_eq!((weapon(0, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (1, 33, 65, 89, 121));
+        // (Slot 0 is the Paladin now, in plate: robes, from 65, are no class's any more.)
+        assert_eq!((weapon(0, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (1, 33, 73, 89, 121));
+        assert_eq!((weapon(4, 0), ability(4, 0), weapon(7, 6), ability(7, 6)), (142, 150, 196, 204));
         assert_eq!((weapon(3, 6), ability(3, 5), armor(3, 6), ring(7, 3), key(4)), (31, 62, 87, 120, 125));
         assert_eq!((HEALTH_POTION, MANA_POTION), (140, 141));
         assert_eq!(item(0u8), None);
-        assert_eq!(item(200u8), None);
+        assert_eq!(item(220u8), None);
+        assert_eq!(item(205u8), None);
         assert_eq!(item(ring(ATT as u8, 2)).unwrap().bonus()[ATT], 6);
         let pot = item(HEALTH_POTION).unwrap();
         assert!(pot.slot == POTION && !pot.fits(1, WEAPON));
