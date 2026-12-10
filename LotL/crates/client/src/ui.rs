@@ -175,8 +175,6 @@ pub struct Hud {
 pub enum Act {
     Move(u8, u8),
     Use(u8),
-    /// The Smith: upgrade the worn weapon (false) or reroll its enchantments (true).
-    Forge(bool),
     /// Drink from a quick slot: 0 health, 1 mana.
     Drink(u8),
 }
@@ -448,30 +446,6 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
     }
     st.busy = ev.mouse.0 >= x0 || st.drag.is_some();
-
-    // The Smith, in the lobby: upgrade or reroll the worn weapon, paid in gold.
-    if g.in_lobby() && !bag {
-        if let Some(wpn) = item::item(g.equip[0]) {
-            let sy = y + 56 + 3 * PITCH + 4;
-            c.text(small, x, sy, "SMITH", RESIN);
-            let gold = me.gold as i64;
-            let up = (wpn.tier < lw_shared::class::MAX_WEAPON).then(|| item::forge_cost(wpn.tier, false));
-            let re = (wpn.mods.rarity > 0).then(|| item::forge_cost(wpn.tier, true));
-            for (k, (label, cost)) in [("Upgrade weapon", up), ("Reroll enchants", re)].into_iter().enumerate() {
-                let (bx, by, bw, bh) = (x, sy + 18 + k as i32 * 30, w, 26);
-                let can = cost.is_some_and(|f| gold >= f);
-                let over = inside(ev, bx, by, bw, bh);
-                c.fill(bx, by, bw, bh, if over && can { 0x23384A } else { 0x0E1823 });
-                c.outline(bx, by, bw, bh, if over && can { ACCENT } else { LINE });
-                let price = cost.map_or("-".to_string(), |f| format!("{f} g"));
-                c.text(small, bx + 8, by + 5, label, if can { FROST } else { MUTE });
-                c.text(small, bx + bw - small.width(&price) - 8, by + 5, &price, if can { 0xFFD24A } else { MUTE });
-                if over && ev.click && can {
-                    acts.push(Act::Forge(k == 1));
-                }
-            }
-        }
-    }
 
     // The ability, then the potion quick slots, at the foot of the sidebar.
     let a = &def.ability;

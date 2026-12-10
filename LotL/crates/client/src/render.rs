@@ -127,6 +127,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         c.label(&art.body, sx as i32 - art.body.width(&label) / 2, (sy - 1.9 * v.tile) as i32, &label, 0xE8F4FC);
     }
     crate::trade::draw_world(c, art, g, v, now);
+    crate::anvil::draw_world(c, art, g, v, now);
     for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
         let d = g.content.dungeon(p.dungeon);
         portal(c, art, v, p.x, p.y, d.color, now);

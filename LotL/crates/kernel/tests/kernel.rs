@@ -320,6 +320,11 @@ fn quick_slots_pack_and_the_smith() {
     w.ledger.gold_minted += 1000;
     let att = me(&w).stats[ATT];
     let gold = me(&w).gold + me(&w).bank;
+    // Away from the anvil nothing happens; at it, the Smith works.
+    w.command(id, Command::Forge { reroll: false });
+    w.step();
+    assert_eq!(me(&w).gold + me(&w).bank, gold);
+    w.chars[id as usize].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::ANVIL);
     w.command(id, Command::Forge { reroll: false });
     w.step();
     let it = item::item(me(&w).equip[0]).unwrap();
@@ -796,4 +801,55 @@ fn hideout_bank_shop_and_exchange() {
     w.chars[a as usize].pos = w.realm;
     run(&mut w, a, Command::ShopBuy { line: 0, qty: 1 });
     assert_eq!(w.chars[a as usize].inv[POTION], p - 2);
+}
+
+/// Residents and monsters dropped into the corners of walled boss arenas find the doorways
+/// out instead of piling up in the corners.
+#[test]
+fn nobody_stays_jammed_in_arena_corners() {
+    use lw_kernel::terrain::{in_room, LAIR_HALF};
+    let mut h = small(31, 300, 0);
+    h.mature();
+    for _ in 0..secs(20) {
+        h.step();
+    }
+    // The lairs are empty for this: it is about walking, not fighting.
+    for m in h.world.monsters.iter_mut().filter(|m| m.pocket == 255 && h.world.terrain.lair_at(m.home).is_some()) {
+        m.respawn_at = u32::MAX;
+    }
+    let lairs: Vec<V2> = h.world.terrain.lairs.iter().map(|l| l.center()).collect();
+    let corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)];
+    let mut placed = Vec::new();
+    let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| {
+        let c = &h.world.chars[i];
+        c.online && c.dead_until == 0 && !h.world.in_town(c.pos) && h.world.terrain.pocket_at(c.pos).is_none()
+    }).collect();
+    assert!(ids.len() >= 40, "only {} residents out hunting", ids.len());
+    for (n, &i) in ids.iter().enumerate() {
+        let (l, (sx, sy)) = (lairs[n / 4 % lairs.len()], corners[n % 4]);
+        let at = V2::new(l.x + sx * (tiles(5) + ONE / 2), l.y + sy * (tiles(5) + ONE / 2));
+        h.world.chars[i].pos = at;
+        placed.push((i, l, at));
+    }
+    // A monster in every corner too, chasing nobody: it should walk back home through a door.
+    let kind = h.world.content.monsters.iter().position(|m| m.id == "grey-wolf").unwrap() as u8;
+    let mut mons = Vec::new();
+    for (k, l) in lairs.iter().enumerate().take(8) {
+        let (sx, sy) = corners[k % 4];
+        let at = V2::new(l.x + sx * (tiles(5) + ONE / 2), l.y + sy * (tiles(5) + ONE / 2));
+        let m = h.world.spawn_monster(kind, 1, at) as usize;
+        h.world.monsters[m].home = V2::new(l.x - sx * tiles(12), l.y - sy * tiles(12));
+        mons.push((m, *l));
+    }
+    for _ in 0..secs(30) {
+        h.step();
+    }
+    let stuck = placed.iter().filter(|&&(i, l, at)| {
+        let c = &h.world.chars[i];
+        c.online && c.dead_until == 0 && in_room(l, LAIR_HALF, c.pos) && c.pos.dist2(at) < sq(tiles(3))
+    }).count();
+    assert!(stuck * 10 <= placed.len(), "{stuck} of {} residents still jammed in arena corners", placed.len());
+    // (It may have met residents on the way and fought, or died: out of the arena is enough.)
+    let jammed = mons.iter().filter(|&&(m, l)| h.world.monsters[m].respawn_at == 0 && in_room(l, LAIR_HALF - ONE, h.world.monsters[m].pos)).count();
+    assert_eq!(jammed, 0, "{jammed} monsters never got out of their arena corner");
 }

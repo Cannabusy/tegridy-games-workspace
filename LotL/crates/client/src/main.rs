@@ -21,6 +21,7 @@
 // A release build on Windows is a windowed program: no console appears behind it.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod anvil;
 mod assets;
 mod front;
 mod props;
@@ -250,6 +251,7 @@ fn main() {
     let (mut autofire, mut potion, mut mana) = (false, false, false);
     let mut hud = ui::Hud::default();
     let mut stations = trade::Trade::default();
+    let mut anvil = anvil::Anvil::default();
     let settings_path = beside("settings.cfg");
     let mut settings = ui::Settings::load(&settings_path);
     let mut page = match args.menu.as_deref() {
@@ -327,7 +329,7 @@ fn main() {
             let pets_esc = page == ui::Page::Closed && g.pets.open && ev.hit(KEY_ESC);
             if pets_esc {
                 g.pets.open = false;
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && stations.esc()) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (stations.esc() || anvil.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -342,10 +344,13 @@ fn main() {
                 }
             }
             let at_portal = g.portal_here().is_some();
+            let at_anvil = anvil::near(g);
             let at_pets = g.at_sitter();
-            let at_station = trade::station(g).is_some() || at_pets;
+            let at_station = trade::station(g).is_some() || at_anvil || at_pets;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
+            } else if ev.hit(KEY_SPACE) && at_anvil && !menu_open {
+                anvil.space();
             } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
                 g.pets.open = !g.pets.open;
             } else if ev.hit(KEY_SPACE) && at_station && !menu_open {
@@ -410,7 +415,6 @@ fn main() {
                 match act {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
-                    ui::Act::Forge(reroll) => g.action(link, ACT_FORGE, reroll as u8, 0),
                     ui::Act::Drink(k) => {
                         if k == 0 {
                             potion = true;
@@ -428,6 +432,11 @@ fn main() {
                 g.action(link, ACT_PET, op, arg);
             }
             hud.busy |= over_pets;
+            let (forge, over_anvil) = anvil.frame(&mut canvas, &art, g, &ev, view_w);
+            if let Some(reroll) = forge {
+                g.action(link, ACT_FORGE, reroll as u8, 0);
+            }
+            hud.busy |= over_anvil;
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
                 g.trade_req(link, &req);
             }
