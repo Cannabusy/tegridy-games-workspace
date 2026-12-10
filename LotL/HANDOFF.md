@@ -261,17 +261,21 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
 - **Soldier (layers):** exact. The legs are the Shadow/Legs/Feet layers plus clothing below the
   trousers' top; the torso is everything else from the shoot clip; halves line up on the shirt
   hem (the same method as the sprite-viewer's `split.rs`).
-- **Knight, Archer and the Herosmith classes (silhouette):** their exports have no layers, so
-  the waist is guessed at 52% of the figure's height (`--waist` to change it). The legs are
-  found by colour and shape (2026-12-10, second pass): the Idle and Walk frames teach which
-  palette colours sit below the waist (trousers, boots), above it (arms, chest) or both (a
-  bow, armour worn all over). Legs are the below-the-waist pixels joined to the feet through
-  leg colours, or through mixed colours only where the shape is thick, so a thin bow or blade
-  touching a knee stays with the torso. The torso is the attack frame minus its own legs
-  found the same way, with holes filled (a shield held low) and crumbs dropped. Each attack
-  frame is pinned at its own waist so a lunge bends the torso, not the legs. It looks right in most frames;
-  the Knight's big lunging sword swing can look odd for a frame or two. Re-exporting Knight and
-  Archer from Herosmith with Layers on and running the layers mode would make them exact.
+- **Every other class: no split (2026-12-10).** Their Herosmith exports are flat full-body
+  frames with no layers, and every attempt to cut them at the waist by shape or colour left
+  halves that slid apart (Austin's playtest). So only the Soldier has `Legs.png`/`Torso.png`.
+  For the rest, `Atlas::pose` shows the **run** while moving (backwards when moving away from
+  the aim; the muzzle flash and the shot show the attack) and the **full-body attack** when
+  standing still. The checked Herosmith packs (knights, survivors, orcs, zombies, and their
+  "2" copies) have no layers and no run-while-attacking clips for these classes. The only way to
+  get Soldier-quality shooting on the run for them is a Herosmith **Layers** export of each class
+  from Austin, then the layers mode above.
+- **Feet pinned:** `tools/pin_feet.py` shifts each Idle/Attack/Cast frame sideways so the feet
+  stay put (the packs' idles sway the feet a pixel or two, the sword swings lunge 10-20 px).
+  Re-run it after `import_art.py`, per skin and clip: `python tools/pin_feet.py --skin NAME --clip Idle|Attack|Cast`.
+- **Knight, Paladin and Riot Officer attacks** are cut to the first 4 frames of the pack's
+  `Sword_Regular_A` (wind-up and slash); the rest spins the whole body round, which looked like
+  sliding.
 
 Any rig with both `legs` and `torso` roles gets the split automatically (see `Atlas::pose`).
 
@@ -603,7 +607,7 @@ for 10 s" and "monsters don't stack".
 
 - **Paladin skin** is the Herosmith *sun-knight*: the old *paladin* art holds its tower shield
   sideways in several directions (it is drawn that way in the pack). Re-run `import_art.py
-  --only chars --skin class-paladin` then `make_split.py --skin class-paladin` after any change.
+  --only chars --skin class-paladin` then `pin_feet.py --skin class-paladin` after any change.
 - **Gun and armour icons** from the second uploads (Deymoons Pixel Guns, Rezok magazines,
   CyberSausage 20set chest armour; unpack them into the same `--src` folder as the first ones):
   "Rifle/0..6", "Revolver/0..6" (pistols at 2x), "Speedloader/0..6", "Robe/0..6", "Plate/0..6",
@@ -767,7 +771,7 @@ for 10 s" and "monsters don't stack".
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
   DLLs, but were not run on a Windows PC before shipping. Headless runs on Linux work.
-- The Knight/Archer split is a silhouette guess (see section 6).
+- Only the Soldier shoots on the run with separate legs; other classes show the run while moving (see section 6).
 - A character's class is 3 bits on the wire: eight class slots, all used. A ninth class needs a
   protocol change (see `char_bits` in protocol/src/lib.rs).
 - Grenades, quivers, bolt cases and batons still use painted icons (no art in the packs yet).
@@ -781,7 +785,7 @@ for 10 s" and "monsters don't stack".
 ## 9. Ideas for next steps
 
 1. Play-test the new feel: Soldier balance (`class.rs`), XP pace (`config.rs`), monster spacing.
-2. Re-export Knight and Archer from Herosmith with Layers for an exact split.
+2. Re-export the other classes from Herosmith with Layers on for Soldier-style shooting on the run.
 3. Icon art for grenades, quivers, bolt cases and batons (`tools/make_props.py` ICONS
    "Grenade/0..6", "Quiver/0..6", "Bolt Case/0..6", "Baton/0..6").
 4. Accounts are done (2026-12-10). Next: TLS, a password change, buying more character slots.

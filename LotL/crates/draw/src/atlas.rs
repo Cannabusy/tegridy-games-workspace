@@ -385,8 +385,18 @@ impl Atlas {
                     let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
                     return Pose { role: LEGS, turn, at: if back { At::Reverse(cycle) } else { At::Time(cycle) }, torso: Some((turn, At::Part(p))) };
                 }
-                let role = if self.has(skin, ATTACK_RUN) { ATTACK_RUN } else { ATTACK };
-                return Pose { role, turn, at: At::Part(p), torso: None };
+                // A running attack drawn as one piece, if the art has one.
+                if self.has(skin, ATTACK_RUN) {
+                    return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None };
+                }
+                // Otherwise the legs win: the body runs (facing the aim, backwards when moving
+                // away from it) and the shot, its flash and the projectile show the attack. A
+                // standing attack played on the move would slide its feet, and halves cut out
+                // of flat art never line up (2026-12-10: only layered exports split cleanly).
+                let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
+                let role = if back && self.has(skin, BACK) { BACK } else { RUN };
+                let at = if back && role == RUN { At::Reverse(cycle) } else { At::Time(cycle) };
+                return Pose { role, turn, at, torso: None };
             }
             let rel = heading.wrapping_sub(facing) as i16 as i32;
             let role = if rel.abs() <= 8192 {

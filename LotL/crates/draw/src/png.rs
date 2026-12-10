@@ -320,7 +320,7 @@ mod tests {
     fn decodes_content_sheets_exactly() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../content/sprites/");
         for (file, size, sum) in [
-            ("chars/class-knight/Idle.png", (2560, 1024), 19227814643u64),
+            ("chars/class-knight/Idle.png", (2560, 1024), 19227819371u64),
             ("chars/class-wizard/Run.png", (960, 512), 781194324),
             ("chars/orc-warrior/Attack.png", (1920, 1024), 6282602231),
             ("chars/the-bruiser/Die.png", (2880, 1536), 13258268489),
