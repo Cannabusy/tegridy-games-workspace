@@ -101,6 +101,29 @@ def leg_columns(mask, top, bottom, low_share=0.3, grow=3):
     return out
 
 
+def grown_from_feet(mask, start):
+    """Pixels of `mask` from row `start` down that connect (8-way, staying at or below
+    `start`) to the figure's lowest rows: the legs, without hands or a weapon hanging low."""
+    h, w = mask.shape
+    rows = np.where(mask.any(axis=1))[0]
+    if not len(rows):
+        return np.zeros_like(mask)
+    bottom = int(rows[-1])
+    seen = np.zeros_like(mask)
+    stack = [(y, x) for y in range(max(start, bottom - 3), bottom + 1) for x in np.nonzero(mask[y])[0]]
+    for y, x in stack:
+        seen[y, x] = True
+    while stack:
+        y, x = stack.pop()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                ny, nx = y + dy, x + dx
+                if start <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    stack.append((ny, nx))
+    return seen
+
+
 # ---- Silhouette mode --------------------------------------------------------------------------
 
 def split_silhouette(run, att, waist_share):
@@ -131,12 +154,13 @@ def split_silhouette(run, att, waist_share):
                 row.append((0, 0))
                 continue
             top, bottom, waist, mid = info[f]
-            m = run[d, f, :, :, 3] >= SOLID
-            cols = leg_columns(m, top, bottom)
-            keep = np.zeros((cell, cell), bool)
-            keep[waist - 2:, :] = cols[None, :]
-            # Far below the waist (knees down) nothing but legs is left anyway: keep all.
-            keep[int(waist + (bottom - waist) * 0.5):, :] = True
+            # Legs: everything below the waist that joins up with the feet (both legs meet at
+            # the hips), so a raised foot is never cut off and a swinging hand drops out.
+            # (The shadow, faint, goes with the legs; it is not what they grow from, since a
+            # figure in mid-stride is not touching it.)
+            a = run[d, f, :, :, 3]
+            keep = grown_from_feet(a >= SOLID, waist - 2)
+            keep[waist - 2:] |= (a[waist - 2:] > 0) & (a[waist - 2:] < SOLID)
             legs[d, f] = np.where(keep[..., None], run[d, f], 0)
             row.append((int(round(mid - mid_mean)), int(round(top - top_mean))))
         bob.append(row)
@@ -163,11 +187,11 @@ def split_silhouette(run, att, waist_share):
             # Half of the attack's own lean is kept, so a lunge still reads.
             dx = int(round(mid_mean + 0.5 * (mid - lean_mean) - mid))
             dy = int(round(waist_mean - waist))
-            cols = leg_columns(m, top, bottom, grow=4)
-            keep = np.zeros((cell, cell), bool)
-            keep[:waist + 3, :] = True
-            # Low and out to the side: a weapon or a hand, not a leg.
-            keep[waist + 3:, :] = ~cols[None, :]
+            # Everything above the waist, and below it whatever does not join the feet (a
+            # weapon or a hand held low). The attack's own legs are dropped: the run's show.
+            a = att[d, g, :, :, 3]
+            keep = ~grown_from_feet(a >= SOLID, waist + 3)
+            keep[waist + 3:] &= a[waist + 3:] >= SOLID
             torso[d, g] = shift(np.where(keep[..., None], att[d, g], 0), dx, dy)
     return legs, torso, bob
 
