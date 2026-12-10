@@ -524,6 +524,20 @@ for 10 s" and "monsters don't stack".
   (enemy bullets only when they strike near you). Every bullet but slashes and blobs gets a
   soft glow and a short fading trail. Headless `--busiest` now also counts these flashes.
 
+### 2026-12-10: loot tables and enemy attack audit
+
+- **Loot table** (`item::drop_for`, `gear_tier_for`, `GEAR_DROP_PCT`, `POTION_DROP_PCT`):
+  gear tier climbs over the ten rings (T0 rings 1-2, T1 3, T2 4-5, T3 6, T4 7-8, T5 9, T6 10),
+  with 25% one lower and 10% one higher. Gear drops 5% of kills in ring 1 rising to 11% in
+  ring 10; potions 6-9%; dungeons x1.5. Bosses: one piece always, a second 50%, a potion,
+  and +1 tier with better rarity. 40% of gear is for the killer's class. Slots: weapon 35,
+  armour 30, ability 20, ring 15. Players get no gold from monsters (only residents do).
+- **Attack audit** (`content/enemies.json`, script logic in the commit message): every
+  aimed fan either is narrow enough to step out of (under 2.2 tiles wide at 4 tiles) or
+  leaves 1.1-tile gaps between bullets at 4 tiles; rings are capped so gaps stay 1.1 tiles;
+  bullets per second capped at 8 per ordinary enemy and 40 per boss phase. Hit radii cut:
+  great-orb 0.5, spore-cloud 0.55, boulder and claw 0.45.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows

@@ -1578,7 +1578,7 @@ impl World {
         }
         let (herb, ore, essence) = DROPS[tier as usize - 1];
         let r = roll(seed ^ ((idx as u64) << 8), tick, P_LOOT);
-        for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r))), (POTION, 10, mix(r ^ 0x9071))] {
+        for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
             if below(rr, 100) < pct {
                 c.inv[item] += 1;
                 self.ledger.minted[item] += 1;
@@ -1593,11 +1593,30 @@ impl World {
         }
         let after = c.level;
 
-        // Gear. A boss always drops some; anything else sometimes. A visitor finds it in a
-        // bag where the monster fell. A resident puts it on if it is better than what it wears.
+        // Gear and potions. A visitor finds them in a bag where the monster fell; a resident
+        // puts gear on if it is better than what it wears. The loot table is `item::drop_for`: what tier, slot and class, and how rare. Bosses
+        // always drop one piece and half the time a second, plus a potion; inside a dungeon
+        // everything drops half again as often.
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
-        if def.boss || below(g, 100) < 5 + 3 * tier as u32 {
-            let id = item::drop_for(tier, def.boss, mix(g));
+        let ring = (tier as usize).clamp(1, 10) - 1;
+        let boost = if pocket != 255 { 150 } else { 100 };
+        let mut drops: [item::Gear; 3] = [0; 3];
+        if def.boss {
+            drops[0] = item::drop_for(tier, true, Some(c.class), mix(g));
+            if below(mix(g ^ 2), 100) < 50 {
+                drops[1] = item::drop_for(tier, true, Some(c.class), mix(g ^ 3));
+            }
+            drops[2] = item::potion_drop(mix(g ^ 4));
+        } else {
+            if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 {
+                drops[0] = item::drop_for(tier, false, Some(c.class), mix(g));
+            }
+            if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
+                drops[2] = item::potion_drop(mix(g ^ 6));
+            }
+        }
+        for id in drops.into_iter().filter(|&id| id != 0) {
+            let c = &mut self.chars[owner as usize];
             if c.kind == Kind::Visitor {
                 self.drop_item(owner, at, id);
             } else if let Some(found) = item::item(id) {
