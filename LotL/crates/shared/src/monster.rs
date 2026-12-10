@@ -110,13 +110,15 @@ pub struct MonsterDef {
     pub radius_x10: i32,
     /// Tiles: how far away it notices a player.
     pub aggro: i32,
+    /// What its loot leans toward: an index into `item::LOOT_THEMES`.
+    pub loot: u8,
     pub phases: Vec<Phase>,
 }
 
 impl MonsterDef {
     pub fn new(id: &str, name: &str) -> MonsterDef {
         let phase = Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: vec![Attack::new(0)] };
-        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, phases: vec![phase] }
+        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), phases: vec![phase] }
     }
 
     #[inline]

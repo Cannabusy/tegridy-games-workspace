@@ -581,6 +581,23 @@ for 10 s" and "monsters don't stack".
   bullets per second capped at 8 per ordinary enemy and 40 per boss phase. Hit radii cut:
   great-orb 0.5, spore-cloud 0.55, boulder and claw 0.45.
 
+### 2026-12-10: loot themes, lore item names, final-boss table
+
+- **Loot themes** (`item::LOOT_THEMES`, `LOOT_BIAS`, `loot_theme_for`; `MonsterDef::loot`):
+  each enemy has one, from an optional `"loot"` in enemies.json or guessed from words in its
+  id (wolf/hyena/grizzly/troll... see the table). any, beast (armour and rings, Archer and
+  Arbalest), greenskin (blades and plate, Knight/Death Knight/Paladin), renegade (guns, Soldier/
+  Gunslinger/Riot Officer), undead (Death Knight/Paladin/Riot Officer/Soldier), demon (relics
+  and rings, Death Knight/Paladin), arcane (rings and abilities). The killer's class still gets
+  40%; of the rest, two in three go to the theme's classes. New enemies need no field if their
+  id says what they are ("skeleton-...", "troll-...", "hyena-...").
+- **Names**: tiers Scavenged, Salvaged, Tempered, Riftforged, Voidtouched, Starfallen,
+  Worldbreaker; rings Scrap-wire, Shardglass, Riftstone, Starheart; potions Lifeblood Tonic and
+  Aether Tonic (`POTION_NAMES`). Names only: icons go by `kind_name` and tier, saves by id.
+- **Final boss** (`item::drop_final_boss(for_class, r) -> [Gear; 3]`): for the realm-close
+  dungeon's last boss. All top tier: one for the killer's class (Rare or better, Legendary
+  half the time), one for any class (Uncommon+), one more for the killer's class (Uncommon+).
+
 ### 2026-12-10: side-panel tabs, chat, spell effects
 
 - **Side panel tabs** (`ui::Tab`, icons `content/sprites/ui/tabs.png` from make_props):
