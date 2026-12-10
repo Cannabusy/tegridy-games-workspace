@@ -474,9 +474,10 @@ impl Game {
         }
     }
 
-    /// Standing by the Pet Sitter in the lobby: where eggs are bought, hatched and pets trained.
+    /// Standing by the Pet Sitter or her incubator in the hideout: where eggs are bought,
+    /// hatched and pets trained.
     pub fn at_sitter(&self) -> bool {
-        self.in_lobby() && self.pos.dist2(lw_shared::pet::sitter(self.map.lobby())) <= sq(lw_shared::pet::SITTER_REACH)
+        lw_shared::pet::at_pets(&self.map, self.pos)
     }
 
     fn on_snapshot(&mut self, b: &[u8], arrival: f64) {

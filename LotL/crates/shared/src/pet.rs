@@ -10,7 +10,7 @@
 //! drop from monsters (more often from strong ones and bosses) or are bought from the Pet
 //! Sitter, and hatch in the incubator beside her.
 
-use crate::fx::{tiles, tenths, Fx, V2};
+use crate::fx::{sq, tiles, tenths, Fx, ONE, V2};
 use crate::rng::{below, mix};
 
 // ---- Rarity ------------------------------------------------------------------------------------
@@ -33,8 +33,11 @@ pub const EGG_LOOKS: [[u8; 4]; RARITIES] = [[1, 13, 21, 3], [8, 11, 15, 22], [9,
 pub enum Look {
     /// One of the pet cat sheets (`pets/cat-N-<clip>.png`): side-on, animated.
     Cat(u8),
-    /// A row of the bird sheet (`pets/birds.png`): four facings, hops.
-    Bird(u8),
+    /// One of the dinosaurs (`pets/dino-<DINOS[n]>-<clip>.png`): eight facings, animated.
+    Dino(u8),
+    /// A species no longer hatched (the old low-resolution birds). Saved pets of it are
+    /// turned into a live species of the same rarity when they load (`live`).
+    Retired,
 }
 
 pub struct Species {
@@ -44,47 +47,83 @@ pub struct Species {
     pub look: Look,
 }
 
-const fn bird(name: &'static str, rarity: u8, row: u8) -> Species {
-    Species { name, rarity, look: Look::Bird(row) }
+const fn retired(name: &'static str, rarity: u8) -> Species {
+    Species { name, rarity, look: Look::Retired }
 }
 
 const fn cat(name: &'static str, rarity: u8, n: u8) -> Species {
     Species { name, rarity, look: Look::Cat(n) }
 }
 
-/// Every species, by id. Ids are saved: add new ones at the end, never reorder.
-pub const SPECIES: [Species; 30] = [
-    bird("Chick", 0, 12),
-    bird("Sparrow", 0, 14),
-    bird("Pigeon", 0, 26),
-    bird("Duck", 0, 4),
-    bird("Robin", 0, 5),
+const fn dino(name: &'static str, rarity: u8, n: u8) -> Species {
+    Species { name, rarity, look: Look::Dino(n) }
+}
+
+/// The dinosaur sheets, by `Look::Dino` number: `pets/dino-<name>-idle|walk|run|attack.png`.
+pub const DINOS: [&str; 14] = [
+    "gallimimus", "green-raptor", "velociraptor", "crocodile", "parasaurolophus", "blue-raptor", "dilophosaurus",
+    "stegosaurus", "red-raptor", "triceratops", "brachiosaurus", "t-rex", "armored-t-rex", "armored-triceratops",
+];
+
+/// Every species, by id. Ids are saved: add new ones at the end, never reorder. The first
+/// thirty were mostly birds, now retired.
+pub const SPECIES: [Species; 44] = [
+    retired("Chick", 0),
+    retired("Sparrow", 0),
+    retired("Pigeon", 0),
+    retired("Duck", 0),
+    retired("Robin", 0),
     cat("Ginger Cat", 0, 1),
     cat("Tabby Cat", 0, 6),
-    bird("Blue Jay", 1, 10),
-    bird("Cardinal", 1, 20),
-    bird("Parakeet", 1, 7),
-    bird("Gosling", 1, 9),
+    retired("Blue Jay", 1),
+    retired("Cardinal", 1),
+    retired("Parakeet", 1),
+    retired("Gosling", 1),
     cat("Shadow Cat", 1, 2),
-    bird("Red Hen", 1, 1),
-    bird("Toucan", 2, 25),
-    bird("Cockatiel", 2, 32),
-    bird("Lovebird", 2, 27),
-    bird("Baby Penguin", 2, 17),
-    bird("Barn Owl", 2, 36),
+    retired("Red Hen", 1),
+    retired("Toucan", 2),
+    retired("Cockatiel", 2),
+    retired("Lovebird", 2),
+    retired("Baby Penguin", 2),
+    retired("Barn Owl", 2),
     cat("Siamese Cat", 2, 3),
-    bird("Hawk", 3, 18),
-    bird("Crow", 3, 34),
-    bird("Peacock", 3, 11),
-    bird("Flamingo", 3, 3),
+    retired("Hawk", 3),
+    retired("Crow", 3),
+    retired("Peacock", 3),
+    retired("Flamingo", 3),
     cat("Snowpuff Cat", 3, 5),
-    bird("Bald Eagle", 4, 15),
-    bird("Shoebill", 4, 29),
-    bird("Cassowary", 4, 31),
-    bird("Swan", 4, 19),
+    retired("Bald Eagle", 4),
+    retired("Shoebill", 4),
+    retired("Cassowary", 4),
+    retired("Swan", 4),
     cat("Sphynx Cat", 4, 4),
-    bird("Woodpecker", 3, 16),
+    retired("Woodpecker", 3),
+    dino("Gallimimus", 0, 0),
+    dino("Green Raptor", 0, 1),
+    dino("Velociraptor", 1, 2),
+    dino("Crocodile", 1, 3),
+    dino("Parasaurolophus", 1, 4),
+    dino("Blue Raptor", 2, 5),
+    dino("Dilophosaurus", 2, 6),
+    dino("Stegosaurus", 2, 7),
+    dino("Red Raptor", 3, 8),
+    dino("Triceratops", 3, 9),
+    dino("Brachiosaurus", 3, 10),
+    dino("T-Rex", 4, 11),
+    dino("Armored T-Rex", 4, 12),
+    dino("Armored Triceratops", 4, 13),
 ];
+
+/// A species that still hatches in place of `id`: itself, or for a retired one a live
+/// species of the same rarity (always the same one for the same id).
+pub fn live(id: u8) -> u8 {
+    let s = species(id);
+    if s.look != Look::Retired {
+        return id % SPECIES.len() as u8;
+    }
+    let pool: Vec<u8> = (0..SPECIES.len() as u8).filter(|&i| species(i).rarity == s.rarity && species(i).look != Look::Retired).collect();
+    pool[id as usize % pool.len()]
+}
 
 pub fn species(id: u8) -> &'static Species {
     &SPECIES[id as usize % SPECIES.len()]
@@ -142,17 +181,29 @@ pub const VOLLEY_REACH: Fx = tiles(8);
 /// How near the Pet Sitter one must stand to deal with her.
 pub const SITTER_REACH: Fx = tenths(35);
 
-/// The Pet Sitter's place in the lobby: on the west side, clear of the portal north of the
-/// centre and of the landing spots south of it.
-pub fn sitter(lobby: V2) -> V2 {
-    // Her pad in the lobby's layout (`town::PET_SITTER`), south-east of the fountain.
-    crate::town::station_at(lobby, crate::town::PET_SITTER)
+/// The Pet Sitter and her incubator stand in every player's hideout, east of the concrete
+/// square, in tiles from the hideout pocket's corner (see `town::ROOM`).
+pub const SITTER_SPOT: (i32, i32) = (25, 23);
+pub const INCUBATOR_SPOT: (i32, i32) = (28, 23);
+
+fn hideout_spot(t: &crate::terrain::Terrain, (x, y): (i32, i32)) -> V2 {
+    let (px, py) = t.pockets[t.hideout_slot()].corner;
+    V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2)
 }
 
-/// Where her incubator stands, beside her.
-pub fn incubator(lobby: V2) -> V2 {
-    let at = sitter(lobby);
-    V2::new(at.x + tenths(18), at.y - tenths(4))
+/// Where the Pet Sitter stands.
+pub fn sitter(t: &crate::terrain::Terrain) -> V2 {
+    hideout_spot(t, SITTER_SPOT)
+}
+
+/// Where her incubator stands.
+pub fn incubator(t: &crate::terrain::Terrain) -> V2 {
+    hideout_spot(t, INCUBATOR_SPOT)
+}
+
+/// Is `p` in the hideout and in reach of the Pet Sitter or the incubator?
+pub fn at_pets(t: &crate::terrain::Terrain, p: V2) -> bool {
+    t.in_hideout(p) && (p.dist2(sitter(t)) <= sq(SITTER_REACH) || p.dist2(incubator(t)) <= sq(SITTER_REACH))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -245,7 +296,7 @@ pub fn reroll_price(rarity: u8) -> i64 {
 pub fn hatch(egg: Egg, r: u64) -> Pet {
     // One in twelve hatch a rarity better than their egg.
     let rarity = (egg.rarity + (below(r, 12) == 0) as u8).min(RARITIES as u8 - 1);
-    let pool: Vec<u8> = (0..SPECIES.len() as u8).filter(|&i| species(i).rarity == rarity || species(i).rarity + 1 == rarity).collect();
+    let pool: Vec<u8> = (0..SPECIES.len() as u8).filter(|&i| species(i).look != Look::Retired && (species(i).rarity == rarity || species(i).rarity + 1 == rarity)).collect();
     let pool = if pool.is_empty() { vec![0] } else { pool };
     let species = pool[below(mix(r ^ 0x5EED), pool.len() as u32) as usize];
     let mut pet = Pet { species, rarity, level: 1, skills: [Skill::default(); MAX_ABILITIES] };
@@ -366,7 +417,7 @@ impl Book {
             if n.len() < 3 + 2 * MAX_ABILITIES {
                 continue;
             }
-            let mut pet = Pet { species: (n[0] as usize % SPECIES.len()) as u8, rarity: (n[1] as u8).min(RARITIES as u8 - 1), level: (n[2] as u8).clamp(1, MAX_LEVEL), skills: [Skill::default(); MAX_ABILITIES] };
+            let mut pet = Pet { species: live((n[0] as usize % SPECIES.len()) as u8), rarity: (n[1] as u8).min(RARITIES as u8 - 1), level: (n[2] as u8).clamp(1, MAX_LEVEL), skills: [Skill::default(); MAX_ABILITIES] };
             for (i, s) in pet.skills.iter_mut().enumerate() {
                 let kind = n[3 + 2 * i] as u8;
                 if kind <= ABILITY_KINDS {
@@ -448,7 +499,23 @@ mod tests {
             d.dedup();
             assert_eq!(kinds.len(), d.len());
             assert!(species(pet.species).rarity <= pet.rarity);
+            assert_ne!(species(pet.species).look, Look::Retired, "a retired species hatched");
         }
+    }
+
+    #[test]
+    fn retired_birds_load_as_a_live_species_of_their_rarity() {
+        for id in 0..SPECIES.len() as u8 {
+            let l = live(id);
+            assert_ne!(species(l).look, Look::Retired);
+            assert_eq!(species(l).rarity, species(id).rarity);
+            if species(id).look != Look::Retired {
+                assert_eq!(l, id);
+            }
+        }
+        let (b, _) = Book::load("1;0;;;0.0.3.1.50.0.0.0.0");
+        assert_eq!(b.pets[0].species, live(0));
+        assert!(matches!(species(b.pets[0].species).look, Look::Cat(_) | Look::Dino(_)));
     }
 
     #[test]

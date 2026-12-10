@@ -64,7 +64,7 @@ struct Args {
     pass: Option<String>,
     world: Option<usize>,
     stop: Option<String>,
-    /// Headless: walk to a station (shop, exchange, bank) and open it.
+    /// Headless: walk to a station (shop, exchange, bank, pets) and open it.
     station: Option<String>,
 }
 
@@ -255,7 +255,6 @@ fn main() {
     let mut page = match args.menu.as_deref() {
         Some("settings") => ui::Page::Settings,
         Some("shop") => ui::Page::Shop,
-        Some("pets") => ui::Page::Closed,
         Some(_) => ui::Page::Main,
         None => ui::Page::Closed,
     };
@@ -321,14 +320,14 @@ fn main() {
             if ev.hit(b'T') {
                 autofire = !autofire;
             }
-            if (ev.hit(b'P') && page == ui::Page::Closed) || (args.menu.as_deref() == Some("pets") && g.have_state && !g.pets.open && g.ticks < 40) {
-                g.pets.open = !g.pets.open;
-            }
             if ev.hit(KEY_F3) {
                 settings.perf = !settings.perf;
             }
             hud.detail = settings.perf;
-            if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && stations.esc()) {
+            let pets_esc = page == ui::Page::Closed && g.pets.open && ev.hit(KEY_ESC);
+            if pets_esc {
+                g.pets.open = false;
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && stations.esc()) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -343,9 +342,12 @@ fn main() {
                 }
             }
             let at_portal = g.portal_here().is_some();
-            let at_station = trade::station(g).is_some();
+            let at_pets = g.at_sitter();
+            let at_station = trade::station(g).is_some() || at_pets;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
+            } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
+                g.pets.open = !g.pets.open;
             } else if ev.hit(KEY_SPACE) && at_station && !menu_open {
                 if let Some(kind) = stations.space(g) {
                     g.action(link, kind, 0, 0);
@@ -370,7 +372,8 @@ fn main() {
                 let c = if args.idle || (menu_open && !args.headless) {
                     Controls::default()
                 } else if let (true, Some(want)) = (args.headless, &args.station) {
-                    let (mv, act) = stations.visit(g, want);
+                    // Pets: into the hideout as for the bank, then over to the Pet Sitter.
+                    let (mv, act) = if want == "pets" && g.map.in_hideout(g.pos) { (pets::visit(g), None) } else { stations.visit(g, if want == "pets" { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
                         last_act = now;
                         g.action(link, kind, 0, 0);
@@ -416,6 +419,9 @@ fn main() {
                         }
                     }
                 }
+            }
+            if pets::prompt(&mut canvas, &art, g, &ev, view_w) && page == ui::Page::Closed {
+                g.pets.open = true;
             }
             let (pet_act, over_pets) = pets::window(&mut canvas, &art, g, &ev, view_w, now);
             if let Some((op, arg)) = pet_act {

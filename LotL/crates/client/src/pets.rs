@@ -1,10 +1,10 @@
-//! Pets on the client: the art (cats, birds, eggs, the incubator), what the server says about
-//! your pets and the pets around you, the companions trotting after their owners, the Pet
-//! Sitter in the lobby, and the Pets window (P).
+//! Pets on the client: the art (cats, dinosaurs, eggs, the incubator), what the server says
+//! about your pets and the pets around you, the companions trotting after their owners, the
+//! Pet Sitter and her incubator in your hideout, and the Pets window (Space by either).
 //!
 //! A pet has no position on the server: it acts from its owner's. Here it is a follower that
 //! eases after its owner, so it moves like an animal and not like a cursor, and it leaps or
-//! hops whenever one of its volleys arrives.
+//! pounces whenever one of its volleys arrives.
 
 use crate::assets::Art;
 use crate::game::Game;
@@ -43,10 +43,20 @@ struct CatArt {
     meow: Vec<[Sprite; 2]>,
 }
 
+/// One dinosaur's clips: eight facings (rows E, SE, S, SW, W, NW, N, NE on screen), eight
+/// frames each.
+pub struct DinoArt {
+    idle: Vec<Vec<Sprite>>,
+    walk: Vec<Vec<Sprite>>,
+    run: Vec<Vec<Sprite>>,
+    attack: Vec<Vec<Sprite>>,
+}
+
 pub struct PetArt {
     cats: Vec<CatArt>,
-    /// Bird rows, four facings each: front-left, front-right, back-right, back-left.
-    birds: Vec<[Sprite; 4]>,
+    /// The dinosaurs, read the first time one is drawn (they are big sheets).
+    dinos: Vec<std::cell::OnceCell<Option<DinoArt>>>,
+    dir: std::path::PathBuf,
     /// Egg designs: the whole egg, then five frames of hatching.
     eggs: Vec<Vec<Sprite>>,
     /// Box, nest, cover, lamp, beam.
@@ -86,7 +96,8 @@ fn read(dir: &Path, file: &str) -> Option<lw_draw::png::Image> {
 impl PetArt {
     pub fn load(sprites: &Path) -> PetArt {
         let dir = sprites.join("pets");
-        let mut art = PetArt { cats: Vec::new(), birds: Vec::new(), eggs: Vec::new(), incubator: Vec::new(), loaded: false };
+        let dinos = (0..pet::DINOS.len()).map(|_| std::cell::OnceCell::new()).collect();
+        let mut art = PetArt { cats: Vec::new(), dinos, dir: dir.clone(), eggs: Vec::new(), incubator: Vec::new(), loaded: false };
         // A cat clip: 50 px frames in a row, the feet on row 32, facing right.
         let clip = |name: &str| -> Vec<[Sprite; 2]> {
             let Some(img) = read(&dir, name) else { return Vec::new() };
@@ -106,11 +117,6 @@ impl PetArt {
                 meow: clip(&format!("cat-{n}-meow.png")),
             });
         }
-        if let Some(img) = read(&dir, "birds.png") {
-            for row in 0..img.h / 8 {
-                art.birds.push(std::array::from_fn(|col| Sprite::outlined(&crop(&img, col * 8, row * 8, 8, 8), 8, 8, 4, 8, OUTLINE)));
-            }
-        }
         if let Some(img) = read(&dir, "eggs.png") {
             for row in 0..img.h / 16 {
                 art.eggs.push((0..6).map(|col| Sprite::outlined(&crop(&img, col * 16, row * 16, 16, 16), 16, 16, 8, 15, OUTLINE)).collect());
@@ -121,11 +127,34 @@ impl PetArt {
                 art.incubator.push(Sprite::from_rgba(&crop(&img, i * 26, 0, 26, 26), 26, 26, 13, 26));
             }
         }
-        art.loaded = !art.cats.iter().any(|c| c.idle.is_empty()) && art.birds.len() >= 37 && art.eggs.len() >= 32 && art.incubator.len() == 5;
+        art.loaded = !art.cats.iter().any(|c| c.idle.is_empty()) && pet::DINOS.iter().all(|d| dir.join(format!("dino-{d}-idle.png")).exists()) && art.eggs.len() >= 32 && art.incubator.len() == 5;
         if !art.loaded {
             eprintln!("pet art is missing from {} (run tools/import_pets.py): pets are drawn as dots", dir.display());
         }
         art
+    }
+
+    /// A dinosaur's art, read on first use.
+    fn dino(&self, n: u8) -> Option<&DinoArt> {
+        let cell = self.dinos.get(n as usize)?;
+        cell.get_or_init(|| {
+            let name = pet::DINOS[n as usize];
+            // A clip: eight square frames a row, eight rows of facings. The feet sit on the
+            // lowest drawn line of the sheet's cells.
+            let clip = |what: &str| -> Option<Vec<Vec<Sprite>>> {
+                let img = read(&self.dir, &format!("dino-{name}-{what}.png"))?;
+                let c = img.w / 8;
+                let mut foot = 0;
+                for y in 0..img.h {
+                    if (0..img.w).any(|x| img.rgba[(y * img.w + x) * 4 + 3] > 0) {
+                        foot = foot.max(y % c);
+                    }
+                }
+                Some((0..8).map(|row| (0..8).map(|f| Sprite::outlined(&crop(&img, f * c, row * c, c, c), c, c, (c / 2) as i32, foot as i32, OUTLINE)).collect()).collect())
+            };
+            Some(DinoArt { idle: clip("idle")?, walk: clip("walk")?, run: clip("run")?, attack: clip("attack")? })
+        })
+        .as_ref()
     }
 
     fn egg(&self, look: u8, frame: usize) -> Option<&Sprite> {
@@ -147,8 +176,8 @@ pub struct Follower {
     /// Its speed last frame, tiles a second, and which way it last faced on screen.
     speed: f32,
     left: bool,
-    /// Bird facing column.
-    col: usize,
+    /// The way it last moved, in tiles (world axes), for eight-way facing.
+    dir: (f32, f32),
     still_since: f64,
     /// When it last attacked, and toward where.
     attack_at: f64,
@@ -243,7 +272,7 @@ impl Pets {
             let h = heading as f32 / 65536.0 * std::f32::consts::TAU;
             let side = if id % 2 == 0 { 1.0 } else { -1.0 };
             let (tx, ty) = (ox - h.cos() * 0.9 - h.sin() * 0.6 * side, oy - h.sin() * 0.9 + h.cos() * 0.6 * side);
-            let f = self.followers.entry(id).or_insert(Follower { x: tx, y: ty, speed: 0.0, left: false, col: 0, still_since: now, attack_at: -10.0, attack_to: (tx, ty), species, rarity, seen: now });
+            let f = self.followers.entry(id).or_insert(Follower { x: tx, y: ty, speed: 0.0, left: false, dir: (0.0, 1.0), still_since: now, attack_at: -10.0, attack_to: (tx, ty), species, rarity, seen: now });
             (f.species, f.rarity, f.seen) = (species, rarity, now);
             let (dx, dy) = (tx - f.x, ty - f.y);
             let d = dx.hypot(dy);
@@ -266,7 +295,7 @@ impl Pets {
             if f.speed >= 0.3 {
                 // Which way it faces is decided on screen, where left and right mean something.
                 f.left = mx < 0.0;
-                f.col = if my >= 0.0 { if mx < 0.0 { 0 } else { 1 } } else if mx >= 0.0 { 2 } else { 3 };
+                f.dir = (mx, my);
             }
         }
         self.followers.retain(|id, f| now - f.seen < 0.5 && owners.iter().any(|o| o.0 == *id));
@@ -280,9 +309,25 @@ impl Pets {
 
 // ---- Drawing in the world ----------------------------------------------------------------------
 
-/// Pixels of pet art to a tile, for cats and birds.
+/// Pixels of pet art to a tile, for cats and dinosaurs.
 const CAT_PX: f32 = 18.0;
-const BIRD_PX: f32 = 9.0;
+const DINO_PX: f32 = 16.0;
+
+/// Which of a dinosaur's eight facing rows shows a screen direction (x right, y down):
+/// 0 east, then clockwise.
+fn dino_row(dx: f32, dy: f32) -> usize {
+    let a = dy.atan2(dx);
+    ((a / std::f32::consts::FRAC_PI_4).round() as i32).rem_euclid(8) as usize
+}
+
+/// White text with a black outline, for names over the world.
+pub fn name_tag(c: &mut Canvas, font: &lw_draw::gfx::Font, cx: i32, y: i32, s: &str) {
+    let x = cx - font.width(s) / 2;
+    for (ox, oy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+        c.text(font, x + ox, y + oy, s, 0x000000);
+    }
+    c.text(font, x, y, s, 0xFFFFFF);
+}
 
 /// Draw one owner's pet, its feet at (sx, sy).
 pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: u16, sx: i32, sy: i32) {
@@ -335,26 +380,27 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
             let s = &clip[frame][screen_left as usize];
             c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / CAT_PX, &Look::PLAIN);
         }
-        PetLook::Bird(row) => {
-            let Some(b) = pa.birds.get(row as usize) else { return };
-            // Facing: the follower's world direction seen through the camera.
-            let col = {
-                let (a, b2) = (v.at(f.x, f.y), v.at(f.x + if f.col == 0 || f.col == 3 { -1.0 } else { 1.0 }, f.y + if f.col <= 1 { 1.0 } else { -1.0 }));
-                let (dx, dy) = (b2.0 - a.0, b2.1 - a.1);
-                if dy >= 0.0 { if dx < 0.0 { 0 } else { 1 } } else if dx >= 0.0 { 2 } else { 3 }
-            };
-            let t = now + owner as f64 * 0.43;
-            let hop = if since < 0.35 {
-                (since / 0.35 * std::f32::consts::PI).sin() * 0.45
+        PetLook::Dino(n) => {
+            let Some(d) = pa.dino(n) else { return };
+            let (clip, fps) = if since < 0.45 {
+                (&d.attack, 18.0)
+            } else if f.speed > 4.0 {
+                (&d.run, 14.0)
             } else if f.speed >= 0.3 {
-                ((t * 9.0).sin().abs() as f32) * 0.18
+                (&d.walk, 10.0)
             } else {
-                // Now and then a little hop on the spot.
-                let k = (t * 0.7).fract() as f32;
-                if k < 0.12 { (k / 0.12 * std::f32::consts::PI).sin() * 0.12 } else { 0.0 }
+                (&d.idle, 7.0)
             };
-            c.blit_scaled(&b[col], sx as i32, (sy - hop * v.tile) as i32, v.tile / BIRD_PX, &Look::PLAIN);
+            // Facing: toward its prey while it strikes, else the way it last moved, as seen
+            // through the camera.
+            let (a, b) = if since < 0.45 { (v.at(f.x, f.y), v.at(f.attack_to.0, f.attack_to.1)) } else { (v.at(f.x, f.y), v.at(f.x + f.dir.0, f.y + f.dir.1)) };
+            let row = dino_row(b.0 - a.0, b.1 - a.1);
+            let frame = if since < 0.45 { ((since * fps as f32) as usize).min(7) } else { ((now + owner as f64 * 0.31) * fps) as usize % 8 };
+            if let Some(s) = clip.get(row).and_then(|r| r.get(frame)) {
+                c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / DINO_PX, &Look::PLAIN);
+            }
         }
+        PetLook::Retired => {}
     }
     let _ = g;
 }
@@ -364,17 +410,11 @@ pub fn draw_sitter(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, sx: 
     let Some(skin) = sitter_skin(&g.content) else { return };
     let mid = art.atlas.body_mid(skin);
     c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 60);
-    let at = pet::sitter(g.map.lobby());
+    let at = pet::sitter(&g.map);
     let (mx, my) = g.me_at(1.0);
     let face = crate::game::angle_of(my - at.y as f32 / ONE as f32, mx - at.x as f32 / ONE as f32);
     let top = art.atlas.draw(c, skin, IDLE, face.wrapping_sub(v.angle), At::Time(now), sx, sy + mid, &Look::PLAIN);
-    let name = "Pet Sitter";
-    let y = sy + mid - top - art.small.line - 2;
-    c.label(&art.small, sx - art.small.width(name) / 2, y, name, 0xFF8FC8);
-    if g.at_sitter() && !g.pets.open {
-        let hint = "P  Pets";
-        c.label(&art.small, sx - art.small.width(hint) / 2, y - art.small.line - 2, hint, RESIN);
-    }
+    name_tag(c, &art.small, sx, sy + mid - top - art.small.line - 2, "Pet Sitter");
 }
 
 /// The incubator beside her: a straw nest in a crate under a warm lamp. Your own egg sits in
@@ -410,11 +450,12 @@ pub fn draw_incubator(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, s
     let glow = (200.0 + 40.0 * (now * 2.0).sin()) as u32;
     c.blit_scaled(&pa.incubator[4], sx as i32, lamp_y + px(22.0), k, &Look { alpha: if egg.is_some() { glow / 2 } else { 50 }, ..Look::PLAIN });
     c.blit_scaled(&pa.incubator[3], sx as i32, lamp_y, k, &Look::PLAIN);
-    if egg.is_some() {
-        let left = g.pets.hatch_left(now).ceil() as i32;
-        let t = if left > 0 { format!("{left}s") } else { "Hatching...".into() };
-        c.label(&art.small, sx as i32 - art.small.width(&t) / 2, lamp_y - px(30.0), &t, RESIN);
-    }
+    let t = match egg {
+        Some(_) if g.pets.hatch_left(now) > 0.0 => format!("Incubator  {}s", g.pets.hatch_left(now).ceil() as i32),
+        Some(_) => "Hatching...".into(),
+        None => "Incubator".into(),
+    };
+    name_tag(c, &art.small, sx as i32, lamp_y - px(30.0), &t);
 }
 
 // ---- The Pets window ---------------------------------------------------------------------------
@@ -438,11 +479,14 @@ fn portrait(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, foot: i32, scale: 
                 c.blit_scaled(&s[0], cx, foot, scale, &Look::PLAIN);
             }
         }
-        PetLook::Bird(row) => {
-            if let Some(b) = pa.birds.get(row as usize) {
-                c.blit_scaled(&b[1], cx, foot, scale * 2.0, &Look::PLAIN);
+        PetLook::Dino(n) => {
+            // Three-quarter view, facing down and right, at about a cat's size in the box.
+            if let Some(s) = pa.dino(n).and_then(|d| d.idle.get(1)).and_then(|r| r.get((now * 7.0) as usize % 8)) {
+                let fit = scale * 0.7 * 64.0 / s.w.max(64) as f32;
+                c.blit_scaled(s, cx, foot + 4, fit, &Look::PLAIN);
             }
         }
+        PetLook::Retired => {}
     }
 }
 
@@ -475,6 +519,10 @@ fn wrap(c: &mut Canvas, font: &lw_draw::gfx::Font, x: i32, mut y: i32, w: i32, t
 /// The Pets window, over the world. Returns a request to send (`ACT_PET`, op, arg), and
 /// whether the mouse is over it (so a click here does not also attack).
 pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32, now: f64) -> (Option<(u8, u8)>, bool) {
+    // Like every station's window, it closes when you walk away.
+    if !g.at_sitter() {
+        g.pets.open = false;
+    }
     if !g.pets.open {
         return (None, false);
     }
@@ -489,7 +537,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     c.outline(x, y, w, h, LINE);
     c.fill(x, y, w, 3, 0xFF8FC8);
     c.text(body, x + 14, y + 12, "Pets", FROST);
-    let where_ = if at_sitter { "At the Pet Sitter" } else { "Visit the Pet Sitter in the lobby to buy, hatch and train" };
+    let where_ = if at_sitter { "At the Pet Sitter" } else { "Visit the Pet Sitter in your hideout to buy, hatch and train" };
     c.text(small, x + 70, y + 16, where_, if at_sitter { HAZE } else { MUTE });
     let gold_s = format!("{gold} gold");
     c.text(small, x + w - 48 - small.width(&gold_s), y + 16, &gold_s, RESIN);
@@ -630,8 +678,34 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     (act, hover)
 }
 
+/// By the Pet Sitter with the window shut: the "Space   Pets" prompt, which a click opens too.
+/// True when clicked.
+pub fn prompt(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32) -> bool {
+    if g.pets.open || !g.at_sitter() {
+        return false;
+    }
+    let p = "Space   Pets and eggs";
+    let tw = art.body.width(p) + 28;
+    let (x, y) = ((view_w - tw) / 2, c.h as i32 - 96);
+    let hot = inside(ev, x, y, tw, 36);
+    c.panel(x, y, tw, 36, if hot { PANEL_2 } else { PANEL }, ACCENT);
+    c.text(&art.body, x + 14, y + 6, p, FROST);
+    hot && ev.click
+}
+
+/// Headless (`--station pets`), once in the hideout: walk to the Pet Sitter and open the window.
+pub fn visit(g: &mut Game) -> Option<u16> {
+    if g.at_sitter() {
+        g.pets.open = true;
+        return None;
+    }
+    let at = pet::sitter(&g.map);
+    let me = g.me_at(1.0);
+    Some(crate::game::angle_of(at.y as f32 / ONE as f32 - me.1, at.x as f32 / ONE as f32 - me.0))
+}
+
 /// Where the Pet Sitter and the incubator stand, in tiles.
 pub fn places(g: &Game) -> [(f32, f32); 2] {
     let to = |p: V2| (p.x as f32 / ONE as f32, p.y as f32 / ONE as f32);
-    [to(pet::sitter(g.map.lobby())), to(pet::incubator(g.map.lobby()))]
+    [to(pet::sitter(&g.map)), to(pet::incubator(&g.map))]
 }

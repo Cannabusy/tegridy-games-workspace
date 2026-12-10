@@ -35,7 +35,7 @@ fn eggs_are_bought_at_the_sitter_and_hatch_after_a_minute() {
     assert!(w.pet_book(id).map_or(true, |b| b.eggs.is_empty()));
     assert!(!w.at_sitter(id));
 
-    w.chars[id as usize].pos = pet::sitter(w.town);
+    w.chars[id as usize].pos = pet::sitter(&w.terrain);
     assert!(w.at_sitter(id));
     let before = w.money_supply();
     w.command(id, Command::Pet { op: PET_BUY, arg: 1 });

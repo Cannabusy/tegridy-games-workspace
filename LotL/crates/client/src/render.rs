@@ -180,7 +180,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(x, y);
         order.push((sx, sy, Draw::Pet(owner)));
     }
-    for (k, (x, y)) in crate::pets::places(g).into_iter().enumerate().filter(|(_, p)| g.inside().is_none() && v.sees(p.0, p.1)) {
+    for (k, (x, y)) in crate::pets::places(g).into_iter().enumerate().filter(|(_, p)| g.map.in_hideout(g.pos) && v.sees(p.0, p.1)) {
         let (sx, sy) = v.at(x, y);
         order.push((sx, sy, if k == 0 { Draw::Sitter } else { Draw::Incubator }));
     }

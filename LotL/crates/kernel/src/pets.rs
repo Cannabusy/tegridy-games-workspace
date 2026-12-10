@@ -66,10 +66,9 @@ impl World {
         *self.book_mut(id) = book;
     }
 
-    /// Can this character deal with the Pet Sitter: in the lobby and standing by her?
+    /// Can this character deal with the Pet Sitter: in its hideout, by her or the incubator?
     pub fn at_sitter(&self, id: u32) -> bool {
-        let c = &self.chars[id as usize];
-        self.in_town(c.pos) && c.pos.dist2(pet::sitter(self.town)) <= sq(pet::SITTER_REACH)
+        pet::at_pets(&self.terrain, self.chars[id as usize].pos)
     }
 
     /// Pay the Pet Sitter: carried gold first, then the bank. Burned: it leaves the economy.
