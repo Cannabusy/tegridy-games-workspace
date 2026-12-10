@@ -4,7 +4,7 @@
 use crate::assets::*;
 use crate::game::{Ent, Game};
 use lw_draw::atlas::At;
-use lw_draw::gfx::{Canvas, Ground, Look};
+use lw_draw::gfx::{Canvas, Ground, Look, WallLook};
 use lw_protocol::{EntityRec, MONSTER_BIT, VF_HEAL, VF_HOSTILE};
 use lw_shared::content::{ATTACK, DIE};
 use lw_shared::dungeon;
@@ -12,6 +12,9 @@ use lw_shared::fx::ONE;
 
 /// The character hit circle, in tiles (kernel `CHAR_RADIUS`).
 const HIT_RADIUS: f32 = lw_shared::class::CHAR_HIT_TILES;
+
+/// How tall walls stand, in tiles.
+pub const WALL_HEIGHT: f32 = 0.65;
 
 pub const TIER_COLOR: [u32; 6] = [0x58B368, 0xC9A15A, 0x8E939C, 0x8F6AD8, 0xC8452F, 0xFFE066];
 
@@ -76,7 +79,9 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let present = g.present_tick(alpha);
 
     let (bounds, outside) = g.map.bounds(g.inside());
-    c.ground(&Ground { tiles: &g.map.tiles, side: g.map.side, texels: &art.texels, warp: &art.warp, drift: (now * 3.0) as i32, bounds, outside }, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
+    let ground = Ground { tiles: &g.map.tiles, side: g.map.side, texels: &art.texels, warp: &art.warp, drift: (now * 3.0) as i32, bounds, outside };
+    c.ground(&ground, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
+    c.walls(&ground, &WallLook { side: &art.wall_side, height: WALL_HEIGHT }, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
 
     // Camp rings and boss lairs in the realm, the portals, then healing rings on the ground.
     if let Some(slot) = g.inside() {
@@ -144,6 +149,18 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let local = g.ticks as f64 + alpha;
     for (fx, fy, what) in &order {
         let (sx, sy) = (fx.round() as i32, fy.round() as i32);
+        draw_one(c, art, g, v, now, past, local, player_alpha, hit_ring, sx, sy, what);
+        // Walls in front of it cover it again; you still see yourself faintly through them.
+        let (half, up) = ((1.6 * v.tile) as i32, (3.2 * v.tile) as i32);
+        let alpha = if matches!(what, Draw::Me) { 150 } else { 256 };
+        c.occlude(sx - half, sy - up, half * 2, up + (0.6 * v.tile) as i32, sy, alpha);
+    }
+    rest(c, art, g, v, now, past, present);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, local: f64, player_alpha: u32, hit_ring: bool, sx: i32, sy: i32, what: &Draw) {
+    {
         match what {
             Draw::Me => {
                 let skin = art.class_skin(g.class);
@@ -215,7 +232,10 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
             Draw::Bag => c.blit(&art.bag, sx, sy + 2, &Look::PLAIN),
         }
     }
+}
 
+/// Bullets and floating numbers, over everything.
+fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, present: f64) {
     // Bullets, over everything. Each shot type has its own shape, turned to face the way it
     // is flying (taken from where it will be a moment later, so curving paths point right).
     art.shots.new_frame();

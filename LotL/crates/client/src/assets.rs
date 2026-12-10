@@ -25,6 +25,8 @@ pub struct Art {
     /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
     pub texels: Vec<Vec<u32>>,
     pub warp: Vec<u32>,
+    /// The sides of raised walls.
+    pub wall_side: Vec<u32>,
     /// The content pack's `sprites` folder.
     sprites: std::path::PathBuf,
     shots_read: bool,
@@ -157,6 +159,7 @@ impl Art {
             bag: Sprite::from_rgba(&[0; 4], 1, 1, 0, 0),
             texels: Vec::new(),
             warp: Vec::new(),
+            wall_side: Vec::new(),
             sprites: dir.join("sprites"),
             shots_read: false,
             small: fonts.small,
@@ -164,6 +167,7 @@ impl Art {
             title: fonts.title,
         };
         (art.texels, art.warp) = lw_draw::ground::textures();
+        art.wall_side = lw_draw::ground::wall_side();
         art.rescale(46);
         art
     }

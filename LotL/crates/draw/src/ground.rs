@@ -156,3 +156,36 @@ pub fn textures() -> (Vec<Vec<u32>>, Vec<u32>) {
     (texels, warp)
 }
 
+
+/// The sides of raised walls: pale dressed stone in courses, `GROUND_PERIOD` square, laid
+/// along each face with the top of the wall at row 0.
+pub fn wall_side() -> Vec<u32> {
+    let (dark, light) = (0xA89C84, 0xD8CEB6);
+    let n = GROUND_PERIOD;
+    let mut out = vec![0u32; n * n];
+    for y in 0..n {
+        for x in 0..n {
+            let f = fbm(9301, x, y);
+            let grain = (hash(x as u32, y as u32, 0x51DE) % 1000) as f32 / 1000.0 - 0.5;
+            let mut c = mix_color(dark, light, (f - 0.5) * 1.6 + 0.6 + grain * 0.1);
+            // Courses 21 texels high (two to a wall), blocks 40 across, staggered.
+            let (row, ry) = (y / 21, y % 21);
+            let off = if row % 2 == 0 { 0 } else { 20 };
+            let bx = (x + off) / 40;
+            let tone = (hash(bx as u32, row as u32, 0x51DF) % 100) as f32 / 100.0 - 0.5;
+            c = shade(c, 1.0 + tone * 0.07);
+            if ry == 20 || (x + off) % 40 == 0 {
+                c = shade(c, 0.74);
+            } else if ry == 0 {
+                c = shade(c, 1.08);
+            }
+            // The odd hairline crack.
+            let crack = tiled_noise(9311, x, y, 32) * 0.6 + tiled_noise(9313, x, y, 16) * 0.4;
+            if (crack - 0.5).abs() < 0.004 {
+                c = shade(c, 0.8);
+            }
+            out[y * n + x] = c;
+        }
+    }
+    out
+}

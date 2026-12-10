@@ -7,7 +7,18 @@ pub struct Canvas {
     pub w: usize,
     pub h: usize,
     pub px: Vec<u32>,
+    /// The raised walls drawn this frame, kept so things standing behind a wall can be
+    /// covered by it again: for each pixel the screen row of the ground point under the wall
+    /// surface seen there (`NO_WALL` where there is none), and the wall's colour.
+    wall_base: Vec<i16>,
+    wall_px: Vec<u32>,
+    walls_on: bool,
+    /// Scratch for `walls`, kept between frames.
+    wall_low: Vec<i16>,
 }
+
+/// `Canvas::wall_base` where no wall was drawn.
+const NO_WALL: i16 = i16::MIN;
 
 /// Blend `src` over `dst` with alpha 0..=256.
 #[inline]
@@ -242,13 +253,14 @@ impl Font {
 
 impl Canvas {
     pub fn new(w: usize, h: usize) -> Canvas {
-        Canvas { w, h, px: vec![0; w * h] }
+        Canvas { w, h, px: vec![0; w * h], wall_base: Vec::new(), wall_px: Vec::new(), walls_on: false, wall_low: Vec::new() }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
         if (w, h) != (self.w, self.h) {
             (self.w, self.h) = (w, h);
             self.px = vec![0; w * h];
+            self.walls_on = false;
         }
     }
 
@@ -604,3 +616,205 @@ impl Canvas {
         });
     }
 }
+
+/// How the sides of raised walls look: a `GROUND_PERIOD` square texture laid along each face,
+/// and how tall the walls stand, in tiles.
+pub struct WallLook<'a> {
+    pub side: &'a [u32],
+    pub height: f32,
+}
+
+impl Canvas {
+    /// Raise every wall tile of the ground into a block: its top lifted `height` tiles up the
+    /// screen and its sides, the ones turned towards the camera, filling the gap below. Call
+    /// it right after `ground` with the same camera.
+    ///
+    /// It works per pixel, so it holds at any turn and walls hide each other correctly: a
+    /// point `h` pixels up a wall shows on screen `h` pixels above the ground point it stands
+    /// on, so the pixel at row y shows the wall surface over the lowest ground row j in
+    /// y..=y+H that is wall (H the wall's height in pixels). j = y+H is the top; anything
+    /// lower is a side, h = j-y pixels up it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn walls(&mut self, g: &Ground, look: &WallLook, w: usize, cx: f32, cy: f32, cos: f32, sin: f32, tile: f32, ox: f32, oy: f32) {
+        use lw_shared::terrain::WALL;
+        let w = w.min(self.w);
+        self.walls_on = false;
+        let hp = (look.height * tile).round().max(1.0) as usize;
+        let rows = self.h + hp;
+        if w == 0 || rows >= i16::MAX as usize {
+            return;
+        }
+        // Any wall near the camera at all? Most of the world has none.
+        let reach = ((w as f32).hypot(rows as f32) / tile).ceil() as i32 + 2;
+        let (tcx, tcy) = (cx.floor() as i32, cy.floor() as i32);
+        let any = (tcy - reach..=tcy + reach).any(|ty| (tcx - reach..=tcx + reach).any(|tx| g.kind(tx, ty) == WALL as usize));
+        if !any {
+            return;
+        }
+        let t = GROUND_TEX as f32;
+        // Pixel to world, in texels: (u, v) = (u0, v0) + px * (ux, vx) + py * (uy, vy).
+        let (ux, vx, uy, vy) = (cos * t / tile, sin * t / tile, -sin * t / tile, cos * t / tile);
+        let (u0, v0) = (cx * t - (ox - 0.5) * ux - (oy - 0.5) * uy, cy * t - (ox - 0.5) * vx - (oy - 0.5) * vy);
+        let world = move |x: f32, y: f32| (u0 + x * ux + y * uy, v0 + x * vx + y * vy);
+        let tile_of = |u: f32, v: f32| ((u.floor() as i32) >> GROUND_TEX_BITS, (v.floor() as i32) >> GROUND_TEX_BITS);
+
+        // Which ground pixels, down to H rows below the canvas, are wall; then for each the
+        // lowest wall row at or above it in its column.
+        let mut low = std::mem::take(&mut self.wall_low);
+        low.clear();
+        low.resize(w * rows, -1);
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+        let band = rows.div_ceil(threads).max(1);
+        std::thread::scope(|scope| {
+            for (b, chunk) in low.chunks_mut(w * band).enumerate() {
+                scope.spawn(move || {
+                    for (r, row) in chunk.chunks_mut(w).enumerate() {
+                        let yi = b * band + r;
+                        let (mut u, mut v) = world(0.0, yi as f32);
+                        let mut at = (i32::MIN, i32::MIN);
+                        let mut wall = false;
+                        for cell in row.iter_mut() {
+                            let tile = tile_of(u, v);
+                            if tile != at {
+                                at = tile;
+                                wall = g.kind(tile.0, tile.1) == WALL as usize;
+                            }
+                            if wall {
+                                *cell = yi as i16;
+                            }
+                            u += ux;
+                            v += vx;
+                        }
+                    }
+                });
+            }
+        });
+        // Down each column, carry the last wall row. Columns are shared out over the cores.
+        {
+            let cols = w.div_ceil(threads).max(1);
+            let shared = SharedRows(low.as_mut_ptr());
+            std::thread::scope(|scope| {
+                for c0 in (0..w).step_by(cols) {
+                    let shared = &shared;
+                    scope.spawn(move || {
+                        let c1 = (c0 + cols).min(w);
+                        for y in 1..rows {
+                            for x in c0..c1 {
+                                // SAFETY: each thread touches only its own columns, and every
+                                // index is inside `low` (y < rows, x < w).
+                                unsafe {
+                                    let p = shared.0.add(y * w + x);
+                                    if *p < 0 {
+                                        *p = *shared.0.add((y - 1) * w + x);
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        let n = self.w * self.h;
+        if self.wall_base.len() != n {
+            self.wall_base = vec![NO_WALL; n];
+            self.wall_px = vec![0; n];
+        }
+        let stride = self.w;
+        let band = self.h.div_ceil(threads).max(1);
+        let owned = low;
+        let low = &owned[..];
+        let mask = |x: usize, y: usize| y < rows && (low[y * w + x] as i32) == y as i32;
+        let side = look.side;
+        let per_px = t / tile;
+        let m = GROUND_PERIOD as i32 - 1;
+        let top_tex = |u: f32, v: f32| g.texel(WALL as usize, u.floor() as i32, v.floor() as i32);
+        let side_tex = |s: i32, h: i32| side[((h & m) << GROUND_PERIOD_BITS | (s & m)) as usize];
+        std::thread::scope(|scope| {
+            let parts = self.px.chunks_mut(stride * band).zip(self.wall_base.chunks_mut(stride * band)).zip(self.wall_px.chunks_mut(stride * band));
+            for (b, ((px, base), wpx)) in parts.enumerate() {
+                scope.spawn(move || {
+                    for r in 0..px.len() / stride {
+                        let y = b * band + r;
+                        let line = r * stride;
+                        for x in 0..stride {
+                            base[line + x] = NO_WALL;
+                            if x >= w {
+                                continue;
+                            }
+                            let j = low[(y + hp) * w + x];
+                            if (j as i32) < y as i32 {
+                                continue;
+                            }
+                            let j = j as usize;
+                            let h = j - y;
+                            let color = if h == hp {
+                                // The top, with a pale lip along its outer edge.
+                                let (u, v) = world(x as f32, j as f32);
+                                let c = top_tex(u, v);
+                                let edge = |dx: i32, dy: i32| {
+                                    let (xx, yy) = (x as i32 + dx, j as i32 + dy);
+                                    xx >= 0 && (xx as usize) < w && yy >= 0 && !mask(xx as usize, yy as usize)
+                                };
+                                if edge(0, 1) || edge(0, -1) || edge(1, 0) || edge(-1, 0) {
+                                    mix(c, 0xE8E0CC, 120)
+                                } else if edge(0, 2) || edge(2, 0) || edge(-2, 0) {
+                                    mix(c, 0x000000, 70)
+                                } else {
+                                    c
+                                }
+                            } else {
+                                // A side: find which face of the tile the view passed through.
+                                let (u, v) = world(x as f32, j as f32);
+                                let (u1, v1) = world(x as f32, j as f32 + 1.0);
+                                let (a, b2) = (tile_of(u, v), tile_of(u1, v1));
+                                let (nx, ny) = (b2.0 - a.0, b2.1 - a.1);
+                                let across_x = nx != 0 && (ny == 0 || (u1 - u).abs() >= (v1 - v).abs());
+                                let (s, nxf, nyf) = if across_x { (v.floor() as i32, nx.signum() as f32, 0.0) } else { (u.floor() as i32, 0.0, ny.signum() as f32) };
+                                // Light from the upper left of the screen.
+                                let sx = nxf * cos + nyf * sin;
+                                let up = ((hp - h) as f32 * per_px) as i32;
+                                let c = side_tex(s, up);
+                                let mut k = 232.0 - sx * 40.0;
+                                // Darker towards the foot, a crisp line at the very bottom.
+                                let rise = h as f32 / hp as f32;
+                                k *= 0.72 + 0.28 * rise.min(0.35) / 0.35;
+                                let c = mix(0x000000, c, k.clamp(0.0, 256.0) as u32);
+                                if h == 0 { mix(c, 0x000000, 140) } else if h + 1 == hp { mix(c, 0xFFFFFF, 50) } else { c }
+                            };
+                            px[line + x] = color;
+                            base[line + x] = j as i16;
+                            wpx[line + x] = color;
+                        }
+                    }
+                });
+            }
+        });
+        self.walls_on = true;
+        self.wall_low = owned;
+    }
+
+    /// Lay the walls drawn this frame back over the rectangle, wherever they stand in front
+    /// of a thing whose foot is at screen row `foot`, at `alpha` (0..=256). Draw things back
+    /// to front and call this after each, and walls hide what is behind them.
+    pub fn occlude(&mut self, x: i32, y: i32, w: i32, h: i32, foot: i32, alpha: u32) {
+        if !self.walls_on || alpha == 0 {
+            return;
+        }
+        let Some((x0, y0, x1, y1)) = self.clip(x, y, w, h) else { return };
+        let foot = foot.clamp(i16::MIN as i32 + 1, i16::MAX as i32) as i16;
+        for yy in y0..y1 {
+            let line = yy * self.w;
+            for i in line + x0..line + x1 {
+                if self.wall_base[i] > foot {
+                    self.px[i] = if alpha >= 256 { self.wall_px[i] } else { mix(self.px[i], self.wall_px[i], alpha) };
+                }
+            }
+        }
+    }
+}
+
+/// A pointer into a buffer whose disjoint parts several threads fill at once.
+struct SharedRows(*mut i16);
+// SAFETY: only used where each thread writes a disjoint set of indices.
+unsafe impl Sync for SharedRows {}
