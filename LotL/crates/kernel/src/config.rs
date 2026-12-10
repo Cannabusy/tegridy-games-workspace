@@ -182,9 +182,12 @@ pub const REALM_SHUT_SECS: u32 = 900;
 /// `WARM_CHUNK` tiles: at least 32 tiles off, well past anyone's screen and any aggro range.
 pub const WARM_CHUNK: i32 = 16;
 pub const WARM_REACH: i32 = 3;
-pub const TILES_PER_ROOT_SEAT: i32 = 52;
+pub const TILES_PER_ROOT_SEAT: i32 = 80;
+/// The most characters one world holds, players and residents together (Austin, 2026-12-10).
+/// The realm is sized for this many: at 150 seats a 960-tile island.
+pub const MAX_SEATS: u32 = 150;
 /// One monster camp per this many square tiles of realm (what the old 24-tile sizing gave).
-pub const CAMP_AREA: u32 = 2000;
+pub const CAMP_AREA: u32 = 1200;
 
 #[derive(Clone, Copy, Debug)]
 pub struct WorldConfig {

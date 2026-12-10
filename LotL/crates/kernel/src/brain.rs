@@ -289,8 +289,10 @@ impl Brain {
             self.activity = Activity::Hunt;
             if tactical {
                 s.monsters_near(me.pos, &mut sc.monsters);
-                let near = sc.monsters.iter().filter(|m| m.pos.dist2(me.pos) <= sq(tiles(9))).min_by_key(|m| (m.pos.dist2(me.pos), m.id));
-                if self.target == NONE || s.monster(self.target, me.pos).is_none() {
+                // Only what it can see: a wall hides a monster, as it does from a player.
+                let map = s.terrain();
+                let near = sc.monsters.iter().filter(|m| m.pos.dist2(me.pos) <= sq(tiles(9)) && map.line_open(me.pos, m.pos, 0, false)).min_by_key(|m| (m.pos.dist2(me.pos), m.id));
+                if self.target == NONE || s.monster(self.target, me.pos).is_none_or(|m| !map.line_open(me.pos, m.pos, 0, false)) {
                     self.target = near.map_or(NONE, |m| m.id);
                 }
             }
@@ -417,11 +419,15 @@ impl Brain {
 
     fn choose_target(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32) {
         s.monsters_near(me.pos, &mut sc.monsters);
+        // Walls hide monsters from residents as they do from players: only what is in sight.
+        let map = s.terrain();
+        sc.monsters.retain(|m| map.line_open(me.pos, m.pos, 0, false));
         let nearest = sc.monsters.iter().min_by_key(|m| (m.pos.dist2(me.pos), m.id));
         match nearest {
             Some(m) => {
-                // Stick with the current target while it lives; otherwise take the nearest.
-                if self.target == NONE || s.monster(self.target, me.pos).is_none() {
+                // Stick with the current target while it lives and is in sight; otherwise take
+                // the nearest.
+                if self.target == NONE || s.monster(self.target, me.pos).is_none_or(|t| !map.line_open(me.pos, t.pos, 0, false)) {
                     self.target = m.id;
                 }
                 self.empty_looks = 0;

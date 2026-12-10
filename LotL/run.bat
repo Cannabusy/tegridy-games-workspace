@@ -1,6 +1,6 @@
 @echo off
 rem Starts the world server. Leave this window open while you play.
-rem With arguments, they replace the defaults: run.bat --seats 2100 --mature
+rem With arguments, they replace the defaults: run.bat --seats 100 --mature
 setlocal
 cd /d "%~dp0"
 where cargo >nul 2>nul
@@ -11,12 +11,12 @@ cargo build --release --bin server
 if errorlevel 1 goto failed
 
 echo.
-echo Server starting: World 1 with 1,050 seats, plus the other worlds listed in worlds.cfg.
+echo Server starting: World 1 with 150 seats, plus the other worlds listed in worlds.cfg.
 echo Play with play.bat. Server numbers: http://localhost:7777
 echo Close this window to stop the server.
 echo.
 if "%~1"=="" (
-    target\release\server.exe --seats 1050 --mature
+    target\release\server.exe --seats 150 --mature
 ) else (
     target\release\server.exe %*
 )

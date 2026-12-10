@@ -28,7 +28,7 @@ numbers while it runs.
 On any system:
 
 ```
-cargo run --release --bin server -- --seats 1050 --mature
+cargo run --release --bin server -- --seats 150 --mature
 cargo run --release --bin livingworld                      # the client (window: Windows only, for now)
 cargo run --release --bin livingworld -- --headless --frames 900 --shot frame.png
 cargo run --release --bin bots -- --count 500              # load test with a verdict

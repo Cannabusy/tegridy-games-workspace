@@ -754,12 +754,14 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         }
     }
 
-    // Boss lairs: walled arenas from the third ring out, more of them the further out.
+    // Boss lairs, the realm's elites: walled arenas in every ring, at least three in the first
+    // and more the further out (twelve in the tenth on a full-sized realm).
     let mut lairs: Vec<Lair> = Vec::new();
-    let per_ring = (island / 160).max(1);
-    for ring in 3..=RINGS {
-        for k in 0..per_ring + (ring - 3) / 3 {
-            for attempt in 0..16u32 {
+    let full = island >= 800;
+    for ring in 1..=RINGS {
+        let count = if full { 2 + ring } else { 1 + ring / 4 };
+        for k in 0..count {
+            for attempt in 0..48u32 {
                 let r = mix(seed ^ 0x1A12_0000 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
                 if let Some(corner) = spot(map, &taken, r, ring, LAIR_SIDE, LAIR_SIDE) {
                     lairs.push(Lair { corner, ring: ring as u8 });

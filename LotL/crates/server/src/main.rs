@@ -33,7 +33,8 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let number = |name: &str, default: u64| value(name).and_then(|v| v.parse().ok()).unwrap_or(default);
     let port = number("--port", 7777);
-    let seats = number("--seats", 210) as u32;
+    // Players and residents together never pass MAX_SEATS, whatever is asked for.
+    let seats = (number("--seats", lw_kernel::config::MAX_SEATS as u64) as u32).min(lw_kernel::config::MAX_SEATS);
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     let workers = (number("--workers", (cores as u64).saturating_sub(1).clamp(1, 4)) as usize).max(1);
     let web = PathBuf::from(value("--web").unwrap_or_else(|| "web".into()));

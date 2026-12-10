@@ -774,6 +774,18 @@ for 10 s" and "monsters don't stack".
 - Tests: `the_realm_closes_into_the_abyss` (kernel), `the_abyss_is_one_long_dungeon` (terrain).
   Protocol 18.
 
+### 2026-12-10: 150 per world, elites in every ring, bots respect walls
+
+- **A world holds at most 150 characters**, players and residents together
+  (`config::MAX_SEATS`; the server clamps `--seats` and worlds.cfg to it). World 1 has 150
+  seats, World 2 100. The realm is sized for that: `TILES_PER_ROOT_SEAT` 80 (150 seats: a
+  960-tile island).
+- **More to fight**: `CAMP_AREA` 2000 -> 1200 (about 4,100 monsters at 150 seats), and boss
+  lairs (elites) in every ring: 2 + ring of them on a full-sized realm (3 in ring 1, 12 in
+  ring 10; 75 in all). Small test realms keep a few.
+- **Residents only target what they can see**: `Terrain::line_open` from them to the monster,
+  in the realm and in dungeons, and they drop a target that goes behind a wall.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
