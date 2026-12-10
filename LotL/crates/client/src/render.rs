@@ -204,11 +204,26 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(x, y);
         order.push((sx, sy, if k == 0 { Draw::Sitter } else { Draw::Incubator }));
     }
-    // Pets first, so every character stands in front of them; the rest back to front.
-    order.sort_by(|a, b| (!matches!(a.2, Draw::Pet(_))).cmp(&!matches!(b.2, Draw::Pet(_))).then(a.1.total_cmp(&b.1)));
+    // Pets first, so every character stands in front of them; the rest back to front by
+    // where each touches the ground. A character's position is the middle of its body, so its
+    // feet are `body_mid` lower; scenery is anchored at its base. Sorting by the middle let a
+    // rock whose base is just below your waist draw over you.
+    let me_mid = art.atlas.body_mid(art.class_skin(g.class)) as f32;
+    let ground = |sy: f32, what: &Draw| -> f32 {
+        sy + match what {
+            Draw::Me => me_mid,
+            Draw::Char(e, id) => art.atlas.body_mid(art.class_skin(EntityRec { id: *id, x: 0, y: 0, bits: e.bits }.class())) as f32,
+            Draw::Monster(e, id) => art.atlas.body_mid(g.content.monster(EntityRec { id: *id, x: 0, y: 0, bits: e.bits }.kind()).skin as usize) as f32,
+            // Effects stay just in front of whoever they are on.
+            Draw::Vfx(i) => if g.vfx[*i].on_me { me_mid } else { 0.6 * v.tile },
+            _ => 0.0,
+        }
+    };
+    let mut order: Vec<(f32, f32, f32, Draw)> = order.into_iter().map(|(x, y, d)| (x, y, ground(y, &d), d)).collect();
+    order.sort_by(|a, b| (!matches!(a.3, Draw::Pet(_))).cmp(&!matches!(b.3, Draw::Pet(_))).then(a.2.total_cmp(&b.2)));
 
     let local = g.ticks as f64 + alpha;
-    for (fx, fy, what) in &order {
+    for (fx, fy, _, what) in &order {
         let (sx, sy) = (fx.round() as i32, fy.round() as i32);
         if matches!(what, Draw::Pet(_)) {
             if pet_alpha > 0 {
