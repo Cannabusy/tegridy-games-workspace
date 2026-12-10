@@ -889,6 +889,8 @@ impl Game {
             self.fire_cd += self.fire_q8(spec.rate_pct);
             self.last_shot = self.ticks as f64;
             self.struck = c.aim;
+            // Your own attacks only: nobody else's ever make a sound.
+            crate::audio::attack(&self.content.shot(w.shot_in(&self.content)).id);
             let far = status::far(((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8, self.smask());
             self.vols.push(Vol {
                 origin: self.pos,
@@ -916,6 +918,7 @@ impl Game {
             let origin = ability_origin(self.class, self.pos, c.aim, c.reach);
             self.casts.push((self.stats.last_arrival, tiles_f(origin.x), tiles_f(origin.y)));
             let heal = a.heal > 0;
+            crate::audio::cast((a.shots > 0).then(|| self.content.shot(a.shot_in(&self.content)).id.as_str()));
             self.vols.push(Vol {
                 origin,
                 start: now_tick,

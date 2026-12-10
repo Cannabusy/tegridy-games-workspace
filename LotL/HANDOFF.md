@@ -1019,3 +1019,33 @@ for 10 s" and "monsters don't stack".
 - enemies.json: no ordinary monster paralyzes or stuns any more (the Dune Stalker slows,
   the Iron Warden lost its first-phase stun). Only bosses' last phases do, 0.8 s: Iron Warden
   and Gatekeeper Vorthak stun, Drakhar (its slow great orbs) and Malgrath paralyze.
+
+### Sound and music (2026-12-10)
+
+- `crates/client/src/audio/`: `mod.rs` (API, `music.cfg`, the music `Director`), `mixer.rs`
+  (effects mixer), `synth.rs` (placeholder effects made by code), `wav.rs` (.wav reader),
+  `win32.rs` (playback). No crates: Windows plays through winmm, `waveOut` for effects (44.1 kHz
+  mono, ~46 ms ahead) and MCI (`mciSendStringW`, type `mpegvideo`) for music, so Windows decodes
+  the mp3s. Headless runs and non-Windows builds are silent. `RUSTFLAGS="--cfg lw_wincheck"
+  cargo check -p lw-client` type-checks `win32.rs` on Linux.
+- Music: `content/music/music.cfg` maps places to tracks (menu, lobby, hideout,
+  `realm.<region>`, `dungeon.<id>`, `boss.<monster>`, `dungeon.<id>.boss`, `boss`; each falls back
+  to a broader one; several tracks per place take turns). `main.rs::music_scene` decides the
+  place each frame: a boss within 16 tiles (`audio::BOSS_NEAR`) starts fight music, which stays
+  6 s after it is gone (`BOSS_LINGER`). Crossfades are equal-power: 1.2 s into a fight, 3.5 s
+  out, 2.5 s otherwise. A track faded out is paused and resumes where it was. Austin's tracks:
+  Lobby1 (menus, Pocket Dim, hideout), Loop1 (realm and dungeons), BossFight1/2 (alternate).
+- Effects: only the local player's own attack (`audio::attack(shot id)`) and ability
+  (`audio::cast`) in `Game::tick`, and button clicks (`ui::button`). Never other players,
+  residents or monsters (Austin). Sounds are named by shot id, so a weapon that gets its own
+  shot gets its own sound slot; `content/sounds/<name>.wav` replaces a placeholder
+  (`content/sounds/README.txt`). Voice lines: `audio::voice(name)` plays
+  `content/sounds/voice/<name>.wav` on the Voice channel (none yet).
+- Volumes: Esc > Settings > Sound, five sliders (master, music, effects, interface, voice),
+  saved in settings.cfg as `volume_*`. Defaults are low (70/50/50/40/80; sliders are squared,
+  and music sits at 0.55 under that).
+- Troubleshooting on Windows: set `LOTL_SOUND_LOG=C:\path\sound.log` before starting the game
+  to log every MCI command and its error code. Untested on real Windows hardware yet (built
+  and type-checked only): if music is silent, that log says why.
+- Preview the placeholders: `LOTL_SOUND_DUMP=dir cargo test --release -p lw-client dump_sounds
+  -- --ignored` writes each as a .wav.

@@ -12,3 +12,8 @@ path = "src/main.rs"
 lw-shared = { path = "../shared" }
 lw-draw = { path = "../draw" }
 lw-protocol = { path = "../protocol" }
+
+# `RUSTFLAGS="--cfg lw_wincheck" cargo check -p lw-client` type-checks the Windows sound code
+# on any system.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(lw_wincheck)'] }

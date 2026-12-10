@@ -41,7 +41,23 @@ pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
     let hot = enabled && inside(ev, x, y, w, h);
     skin::get().frame(c, if !enabled { Frame::ButtonOff } else if hot { Frame::ButtonHot } else { Frame::Button }, x, y, w, h);
     c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2, label, if !enabled { 0x3D4E5E } else if hot { FROST } else { SOFT });
+    if hot && ev.click {
+        crate::audio::ui("click");
+    }
     hot && ev.click
+}
+
+/// A 0..=100 slider: click or drag along it. Returns the value after this frame.
+pub fn slider(c: &mut Canvas, ev: &Events, x: i32, y: i32, w: i32, value: u32) -> u32 {
+    const H: i32 = 14;
+    let grab = ev.lmb && inside(ev, x - 8, y - 8, w + 16, H + 16);
+    let value = if grab { (((ev.mouse.0 - x) as f32 / w as f32).clamp(0.0, 1.0) * 100.0).round() as u32 } else { value.min(100) };
+    let fill = w * value as i32 / 100;
+    skin::slot(c, x, y, w, H, grab);
+    c.fill(x + 2, y + 3, (fill - 4).max(0), H - 6, ACCENT);
+    let knob = x + fill;
+    c.fill(knob - 4, y - 4, 8, H + 8, if grab || inside(ev, x - 8, y - 8, w + 16, H + 16) { FROST } else { SOFT });
+    value
 }
 
 fn bar(c: &mut Canvas, font: &Font, x: i32, y: i32, w: i32, h: i32, value: u32, max: u32, color: u32, label: &str) {
@@ -1033,13 +1049,15 @@ pub struct Settings {
     pub chat_bubbles: bool,
     /// The rebindable keys.
     pub keys: Keys,
+    /// Volumes, in percent: master, music, effects, interface, voice (Settings > Sound).
+    pub sound: crate::audio::Volumes,
     /// The binding waiting for a key press on the Controls page (not saved).
     pub binding: Option<u8>,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), binding: None }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -1069,6 +1087,11 @@ impl Settings {
                     }
                 }
                 "interact_key" => s.keys.interact = v.parse().unwrap_or(b'F'),
+                "volume_master" => s.sound.master = num.unwrap_or(s.sound.master).min(100),
+                "volume_music" => s.sound.music = num.unwrap_or(s.sound.music).min(100),
+                "volume_effects" => s.sound.effects = num.unwrap_or(s.sound.effects).min(100),
+                "volume_ui" => s.sound.ui = num.unwrap_or(s.sound.ui).min(100),
+                "volume_voice" => s.sound.voice = num.unwrap_or(s.sound.voice).min(100),
                 _ => {}
             }
         }
@@ -1085,8 +1108,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -1114,6 +1137,7 @@ pub enum Page {
     Main,
     Settings,
     Controls,
+    Sound,
     Shop,
 }
 
@@ -1214,11 +1238,37 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 s.chat_bubbles = d > 0;
             }
             c.text(small, x + 24, y + ph - 80, "Saved as you change them, in settings.cfg next to the game.", MUTE);
-            if button(c, body, ev, cx - 190, y + ph - 56, 180, 40, "Controls", true) {
+            if button(c, body, ev, cx - 196, y + ph - 56, 124, 40, "Controls", true) {
                 *page = Page::Controls;
             }
-            if button(c, body, ev, cx + 10, y + ph - 56, 180, 40, "Back", true) {
+            if button(c, body, ev, cx - 62, y + ph - 56, 124, 40, "Sound", true) {
+                *page = Page::Sound;
+            }
+            if button(c, body, ev, cx + 72, y + ph - 56, 124, 40, "Back", true) {
                 *page = Page::Main;
+            }
+        }
+        Page::Sound => {
+            let (w, ph) = (480, 430);
+            let (x, y) = (cx - w / 2, (h - ph) / 2);
+            skin::panel(c, x, y, w, ph);
+            c.text(&art.title, cx - art.title.width("SOUND") / 2, y + 12, "SOUND", ACCENT);
+            let v = &mut s.sound;
+            let rows: [(&str, &mut u32); 5] = [("Master", &mut v.master), ("Music", &mut v.music), ("Effects", &mut v.effects), ("Interface", &mut v.ui), ("Voice", &mut v.voice)];
+            for (i, (name, value)) in rows.into_iter().enumerate() {
+                let row = y + 70 + i as i32 * 52;
+                c.text(body, x + 24, row + 8, name, FROST);
+                *value = slider(c, ev, x + 150, row + 10, 220, *value);
+                let label = if *value == 0 { "Off".to_string() } else { format!("{}%", *value) };
+                c.text(body, x + w - 24 - body.width(&label), row + 8, &label, RESIN);
+            }
+            c.text(small, x + 24, y + ph - 108, "Music changes with where you are: Pocket Dim, each region,", MUTE);
+            c.text(small, x + 24, y + ph - 88, "dungeons and boss fights. Only your own attacks make sound.", MUTE);
+            if button(c, body, ev, cx - 190, y + ph - 56, 180, 40, "Defaults", true) {
+                s.sound = Default::default();
+            }
+            if button(c, body, ev, cx + 10, y + ph - 56, 180, 40, "Back", true) {
+                *page = Page::Settings;
             }
         }
         Page::Controls => {

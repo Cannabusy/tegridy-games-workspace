@@ -23,6 +23,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod anvil;
+mod audio;
 mod assets;
 mod chat;
 mod cursor;
@@ -118,6 +119,37 @@ fn args() -> Args {
 /// Files that live beside the executable: the server address, and what was typed last time.
 fn beside(file: &str) -> std::path::PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(file))).unwrap_or_else(|| file.into())
+}
+
+/// Where you are, for the music. A boss within `audio::BOSS_NEAR` tiles starts its fight
+/// music, which lasts until it has been gone `audio::BOSS_LINGER` seconds (`heard` keeps it).
+fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, f64)>) -> audio::Scene {
+    if g.map.in_hideout(g.pos) {
+        *heard = None;
+        return audio::Scene::Hideout;
+    }
+    if g.in_lobby() {
+        *heard = None;
+        return audio::Scene::Lobby;
+    }
+    let dungeon = g.inside().and(g.dungeon).map(|d| g.content.dungeon(d).id.clone());
+    let (past, me) = (g.past_tick(now), g.me_at(1.0));
+    let near = g.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).find_map(|(_, e)| {
+        let def = g.content.monster(e.kind());
+        let p = e.at(past);
+        (def.boss && (p.0 - me.0).hypot(p.1 - me.1) < audio::BOSS_NEAR).then(|| def.id.clone())
+    });
+    if let Some(id) = near {
+        *heard = Some((id, now));
+    }
+    match heard.clone() {
+        Some((id, seen)) if now - seen < audio::BOSS_LINGER => return audio::Scene::Boss(id, dungeon),
+        _ => *heard = None,
+    }
+    match dungeon {
+        Some(d) => audio::Scene::Dungeon(d),
+        None => audio::Scene::Realm(lw_shared::zones::THEME_IDS[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES].to_string()),
+    }
 }
 
 /// Plays the game by itself, for testing: through the portal, hunt the nearest monster in
@@ -286,10 +318,16 @@ fn main() {
     let mut page = match args.menu.as_deref() {
         Some("settings") => ui::Page::Settings,
         Some("controls") => ui::Page::Controls,
+        Some("sound") => ui::Page::Sound,
         Some("shop") => ui::Page::Shop,
         Some(_) => ui::Page::Main,
         None => ui::Page::Closed,
     };
+    // Sound: only with a window (a headless run is silent). Music follows where you are.
+    audio::start(&dir, settings.sound, !args.headless);
+    let mut director = audio::Director::new(audio::MusicMap::load(&dir.join("music")));
+    let mut volumes = settings.sound;
+    let mut boss_heard: Option<(String, f64)> = None;
     // The camera's turn, in turns: 0 is north up. Q and E turn it; Z sets it straight.
     let mut turn = args.angle / 360.0;
     let mut tiles_across = settings.zoom as f32;
@@ -476,6 +514,9 @@ fn main() {
             }
             let alpha = acc / TICK_SECS;
             g.frame(now, alpha, dt as f32);
+            if g.have_state {
+                director.play(&music_scene(g, now, &mut boss_heard));
+            }
             let mut pets = std::mem::take(&mut g.pets);
             pets.frame(g, now, alpha, dt as f32);
             g.pets = pets;
@@ -590,6 +631,8 @@ fn main() {
                 }
             }
         } else {
+            director.play(&audio::Scene::Menu);
+            boss_heard = None;
             if let Some((g, link)) = front.frame(&mut canvas, &art, &ev, now) {
                 if args.headless {
                     println!("joined {} as {} the {}, realm of {}", front.worlds_name(), g.name, class(g.class).name, g.realm_name);
@@ -607,6 +650,10 @@ fn main() {
         }
         if settings != before {
             settings.save(&settings_path);
+        }
+        if settings.sound != volumes {
+            volumes = settings.sound;
+            audio::set_volumes(volumes);
         }
         // The game's own cursor, last, over everything (a headless run has no mouse).
         let own_cursor = art.cursors.drawn(settings.cursor);
