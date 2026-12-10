@@ -20,6 +20,8 @@ pub const EXCHANGE: (i32, i32) = (9, 1);
 pub const SHOP: (i32, i32) = (-6, 8);
 /// Kept free for the Pet Sitter.
 pub const PET_SITTER: (i32, i32) = (6, 8);
+/// The Smith's anvil: Space there to upgrade or reroll the worn weapon.
+pub const ANVIL: (i32, i32) = (-6, -6);
 /// How close a player must stand to use a station.
 pub const STATION_REACH: Fx = ONE * 2;
 
@@ -47,7 +49,7 @@ pub fn lobby_tile(x: i32, y: i32, r: i32) -> u8 {
     use crate::terrain::{GLADE, MARBLE, ROCK};
     let d2 = x * x + y * y;
     let pad = |(sx, sy): (i32, i32), k: i32| (x - sx) * (x - sx) + (y - sy) * (y - sy) <= k * k;
-    let stations = [HIDEOUT_PORTAL, EXCHANGE, SHOP, PET_SITTER, (0, -9)];
+    let stations = [HIDEOUT_PORTAL, EXCHANGE, SHOP, PET_SITTER, ANVIL, (0, -9)];
     if stations.iter().any(|&s| pad(s, 2)) || d2 <= 9 && d2 >= 4 {
         ROCK
     } else if d2 >= (r - 2) * (r - 2) && x.abs() > 1 && y.abs() > 1 {

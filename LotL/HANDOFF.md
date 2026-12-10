@@ -326,7 +326,7 @@ for 10 s" and "monsters don't stack".
   ability ones (Potent, Thrifty, Hasted), and uniques on Legendaries only (Twin: +1 projectile,
   Piercing, Undying: a second wind). Max grade rises with tier. Rolled on drop; bosses roll
   better. Old saves' plain bytes load as Common items.
-- **The Smith** (lobby sidebar): Upgrade weapon (gold, `item::forge_cost`) raises the tier,
+- **The Smith** (an anvil in the lobby at `town::ANVIL`; Space opens it, `client/src/anvil.rs`; the server only forges within `STATION_REACH` of it): Upgrade weapon (gold, `item::forge_cost`) raises the tier,
   keeps the enchantments and grows one a grade (1 in 4: gains a rarity + new enchantment);
   Reroll enchants keeps rarity, new enchantments. Residents' material upgrade keeps mods too.
 - **Firing comes from `item::fire_spec`** (shots, spread, rate, range, pierce) and ability

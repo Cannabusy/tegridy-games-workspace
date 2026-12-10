@@ -1920,7 +1920,8 @@ impl World {
                     c.inv_rev += 1;
                 }
             }
-            Command::Forge { reroll } if in_town => {
+            // Only at the anvil.
+            Command::Forge { reroll } if in_town && c.pos.dist2(crate::town::station_at(self.terrain.lobby(), crate::town::ANVIL)) <= sq(crate::town::STATION_REACH) => {
                 let Some(w) = item::item(c.equip[0]) else { return };
                 if !reroll && w.tier >= MAX_WEAPON || reroll && w.mods.rarity == 0 {
                     return;

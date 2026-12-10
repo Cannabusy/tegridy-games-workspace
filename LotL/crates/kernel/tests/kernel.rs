@@ -320,6 +320,11 @@ fn quick_slots_pack_and_the_smith() {
     w.ledger.gold_minted += 1000;
     let att = me(&w).stats[ATT];
     let gold = me(&w).gold + me(&w).bank;
+    // Away from the anvil nothing happens; at it, the Smith works.
+    w.command(id, Command::Forge { reroll: false });
+    w.step();
+    assert_eq!(me(&w).gold + me(&w).bank, gold);
+    w.chars[id as usize].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::ANVIL);
     w.command(id, Command::Forge { reroll: false });
     w.step();
     let it = item::item(me(&w).equip[0]).unwrap();
