@@ -1217,7 +1217,7 @@ fn materials_drop_in_the_bag_and_stack() {
     w.chars[id as usize].pos = w.terrain.realm();
     // Kill a few monsters: their materials are in the bag, not in the counts.
     let sword = w.content.player_shots[1];
-    for k in 0..12 {
+    for k in 0..30 {
         let at = V2::new(w.terrain.realm().x + tiles(1), w.terrain.realm().y);
         let m = w.spawn_monster(0, 5, at);
         w.monsters[m as usize].hp = 1;
@@ -1229,7 +1229,7 @@ fn materials_drop_in_the_bag_and_stack() {
         let _ = k;
     }
     let in_bags: Vec<item::Gear> = w.bags.iter().filter(|b| b.owner == id).flat_map(|b| b.items).filter(|&g| item::material_of(g).is_some()).collect();
-    assert!(!in_bags.is_empty(), "twelve tier-5 kills leave some material");
+    assert!(!in_bags.is_empty(), "thirty tier-5 kills leave some material");
     assert_eq!(me(&w).inv[ORE] + me(&w).inv[HERB] + me(&w).inv[ESSENCE], 0);
     // One stack per material in a bag: the same material joins it.
     let mut kinds: Vec<u8> = in_bags.iter().filter_map(|&g| item::material_of(g)).collect();

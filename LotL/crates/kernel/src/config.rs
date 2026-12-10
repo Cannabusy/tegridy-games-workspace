@@ -65,9 +65,11 @@ pub const STROLL_EVERY: u32 = secs(7);
 pub const PATH_EVERY: u32 = 8;
 /// At most this many path searches a tick, so a crowd behind a wall cannot stall the world.
 pub const PATHS_PER_TICK: u32 = 48;
-/// Drop chance per kill in percent for (herb, ore, essence), by tier.
+/// Drop chance per kill in percent for (herb, ore, essence), by tier. About a quarter of what
+/// it once was (Austin, 2026-12-10: materials dropped too often): roughly one kill in five
+/// leaves something.
 pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] =
-    [(45, 30, 0), (30, 45, 8), (20, 55, 18), (12, 60, 30), (8, 60, 45), (6, 60, 52), (5, 58, 58), (4, 56, 64), (3, 54, 70), (2, 52, 76)];
+    [(12, 8, 0), (8, 12, 2), (5, 14, 5), (3, 15, 8), (2, 15, 11), (2, 15, 13), (1, 15, 15), (1, 14, 16), (1, 14, 18), (1, 13, 19)];
 pub const HERBS_PER_POTION: u32 = 3;
 
 /// Gold dropped by a monster of this tier: the main faucet.
