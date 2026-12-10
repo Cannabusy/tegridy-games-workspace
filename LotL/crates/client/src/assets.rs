@@ -25,6 +25,8 @@ pub struct Art {
     pub bag: Sprite,
     /// Pixel-art props and effects (see `props.rs`).
     pub props: crate::props::Props,
+    /// The mouse cursors to pick from in Settings.
+    pub cursors: crate::cursor::Cursors,
     /// Item icon art (`sprites/items`): key -> 32 px icon. See `icon_key`.
     icon_art: std::collections::BTreeMap<String, Sprite>,
     /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
@@ -236,6 +238,7 @@ impl Art {
             icons: (0..256).map(|_| OnceCell::new()).collect(),
             bag: Sprite::from_rgba(&[0; 4], 1, 1, 0, 0),
             props: crate::props::Props::load(&dir.join("sprites")),
+            cursors: crate::cursor::Cursors::load(&dir.join("sprites")),
             icon_art: read_icons(&dir.join("sprites").join("items")),
             texels: Vec::new(),
             warp: Vec::new(),

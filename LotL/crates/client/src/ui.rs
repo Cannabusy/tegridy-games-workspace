@@ -563,11 +563,13 @@ pub struct Settings {
     pub turn_speed: u32,
     /// Tiles across the view: smaller is closer.
     pub zoom: u32,
+    /// Which mouse cursor: 0 the system's, 1 and up the game's own (see `cursor.rs`).
+    pub cursor: u32,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, hit_ring: true, perf: false, turn_speed: 100, zoom: 26 }
+        Settings { player_opacity: 55, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1 }
     }
 }
 
@@ -584,6 +586,7 @@ impl Settings {
                 "perf" => s.perf = v == "1" || v == "true",
                 "turn_speed" => s.turn_speed = num.unwrap_or(s.turn_speed).clamp(25, 300),
                 "zoom" => s.zoom = num.unwrap_or(s.zoom).clamp(16, 36),
+                "cursor" => s.cursor = num.unwrap_or(s.cursor).min(32),
                 _ => {}
             }
         }
@@ -592,8 +595,8 @@ impl Settings {
 
     pub fn save(&self, path: &std::path::Path) {
         let text = format!(
-            "player_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\n",
-            self.player_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom
+            "player_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\n",
+            self.player_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor
         );
         let _ = std::fs::write(path, text);
     }
@@ -656,7 +659,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             }
         }
         Page::Settings => {
-            let (w, ph) = (440, 400);
+            let (w, ph) = (440, 450);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("SETTINGS") / 2, y + 12, "SETTINGS", ACCENT);
@@ -687,6 +690,12 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             if d != 0 {
                 s.perf = d > 0;
             }
+            row += 50;
+            // The cursor: its name, and the cursor itself beside the name as a preview.
+            let n = art.cursors.count();
+            let d = stepper(c, "Cursor", art.cursors.name(s.cursor).into(), row);
+            s.cursor = ((s.cursor + n) as i32 + d) as u32 % n;
+            art.cursors.draw(c, s.cursor, x + 24 + body.width("Cursor") + 34, row + 18);
             c.text(small, x + 24, y + ph - 80, "Saved as you change them, in settings.cfg next to the game.", MUTE);
             if button(c, body, ev, cx - 90, y + ph - 56, 180, 40, "Back", true) {
                 *page = Page::Main;

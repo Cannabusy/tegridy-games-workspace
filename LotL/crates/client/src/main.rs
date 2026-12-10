@@ -23,6 +23,7 @@
 
 mod anvil;
 mod assets;
+mod cursor;
 mod front;
 mod props;
 mod skin;
@@ -498,6 +499,12 @@ fn main() {
         }
         if settings != before {
             settings.save(&settings_path);
+        }
+        // The game's own cursor, last, over everything (a headless run has no mouse).
+        let own_cursor = art.cursors.drawn(settings.cursor);
+        window.system_cursor(!own_cursor);
+        if own_cursor && !args.headless {
+            art.cursors.draw(&mut canvas, settings.cursor, ev.mouse.0, ev.mouse.1);
         }
         ev.mouse = mouse;
         if quit {

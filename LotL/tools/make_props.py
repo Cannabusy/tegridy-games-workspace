@@ -674,6 +674,62 @@ def make_ui():
     return out
 
 
+def make_cursors():
+    """Mouse cursors, 17 x 17 px (drawn at 2x): name, image, hot spot. Bright cores with a
+    black rim so they show on grass, stone, water and the dark panels alike."""
+    N = 17
+    out = []
+
+    def canvas():
+        return np.zeros((N, N, 4), np.uint8)
+
+    def put(a, pts, col):
+        for x, y in pts:
+            if 0 <= x < N and 0 <= y < N:
+                a[y, x] = rgba(col)
+
+    def rim(a):
+        return outline(Image.fromarray(a, "RGBA"), 0x000000)
+
+    c = 8
+    # A plus with a gap in the middle and a centre dot.
+    for name, col, dot in [("White cross", 0xFFFFFF, 0xFFFFFF), ("Gold cross", 0xFFD24A, 0xFF5A3A), ("Green cross", 0x7CFF6A, 0xFFFFFF)]:
+        a = canvas()
+        arms = [(c, y) for y in list(range(2, 6)) + list(range(11, 15))] + [(x, c) for x in list(range(2, 6)) + list(range(11, 15))]
+        put(a, arms, col)
+        put(a, [(c, c)], dot)
+        out.append((name, rim(a), (c, c)))
+    # A ring reticle with ticks.
+    a = canvas()
+    ring = set()
+    for t in range(64):
+        ang = t / 64 * 2 * math.pi
+        ring.add((round(c + 5.4 * math.cos(ang)), round(c + 5.4 * math.sin(ang))))
+    put(a, ring, 0x7FE4FF)
+    put(a, [(c, 1), (c, 15), (1, c), (15, c)], 0x7FE4FF)
+    put(a, [(c, c)], 0xFFFFFF)
+    out.append(("Blue ring", rim(a), (c, c)))
+    # Corner brackets round a red dot.
+    a = canvas()
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cx, cy = c + sx * 5, c + sy * 5
+            put(a, [(cx, cy), (cx - sx, cy), (cx - 2 * sx, cy), (cx, cy - sy), (cx, cy - 2 * sy)], 0xFFFFFF)
+    put(a, [(c, c), (c - 1, c), (c + 1, c), (c, c - 1), (c, c + 1)], 0xFF3A3A)
+    out.append(("Red dot", rim(a), (c, c)))
+    # An arrow pointer, gold with a light edge.
+    rows = ["X", "XX", "XOX", "XOOX", "XOOOX", "XOOOOX", "XOOOOOX", "XOOOOOOX", "XOOOOOOOX", "XOOOOXXXX", "XOOXOX", "XOX XOX", "XX  XOX", "X    XOX", "     XX"]
+    a = canvas()
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == "X":
+                put(a, [(x + 1, y + 1)], 0xFFF2C0)
+            elif ch == "O":
+                put(a, [(x + 1, y + 1)], 0xE8A630 if y > 5 else 0xFFD24A)
+    out.append(("Arrow", rim(a), (1, 1)))
+    return out
+
+
 def coin_pile(src, n):
     """The coin pack draws at 4x on a 256 px canvas: take it back to its own pixels."""
     p = os.path.join(src.folder, SRC["coins"], f"coin{n}.png")
@@ -758,6 +814,12 @@ def main():
         ui[name] = {"file": f"ui/{name}.png", "corner": corner}
     with open(os.path.join(OUT, "ui", "index.json"), "w") as f:
         json.dump(ui, f, indent=1)
+
+    # Mouse cursors: one strip, and their names and hot spots.
+    cursors = make_cursors()
+    save(strip([im for _, im, _ in cursors]), "ui", "cursors.png")
+    with open(os.path.join(OUT, "ui", "cursors.json"), "w") as f:
+        json.dump({"cell": cursors[0][1].width, "cursors": [{"name": n, "hot": list(h)} for n, _, h in cursors]}, f, indent=1)
 
     # Projectiles for the Soldier.
     save(strip(make_rifle_round()), "fx", "RifleRound.png")

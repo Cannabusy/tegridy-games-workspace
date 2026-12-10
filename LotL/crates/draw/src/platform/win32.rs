@@ -83,6 +83,7 @@ extern "system" {
     fn AdjustWindowRect(rect: *mut Rect, style: u32, menu: i32) -> i32;
     fn GetDC(hwnd: Handle) -> Handle;
     fn LoadCursorW(instance: Handle, name: *const u16) -> Handle;
+    fn SetCursor(cursor: Handle) -> Handle;
     fn ValidateRect(hwnd: Handle, rect: *const Rect) -> i32;
     fn SetProcessDPIAware() -> i32;
 }
@@ -113,6 +114,8 @@ const WM_LBUTTONUP: u32 = 0x0202;
 const WM_RBUTTONDOWN: u32 = 0x0204;
 const WM_RBUTTONUP: u32 = 0x0205;
 const WM_MOUSEWHEEL: u32 = 0x020A;
+const WM_SETCURSOR: u32 = 0x0020;
+const HTCLIENT: isize = 1;
 
 const WS_OVERLAPPEDWINDOW: u32 = 0x00CF_0000;
 const CW_USEDEFAULT: i32 = i32::MIN;
@@ -141,7 +144,20 @@ thread_local! {
     static SEEN: RefCell<Seen> = RefCell::new(Seen::default());
 }
 
+/// False while the game draws its own cursor: then the window shows no system cursor.
+static SYSTEM_CURSOR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn show_system_cursor(show: bool) {
+    SYSTEM_CURSOR.store(show, std::sync::atomic::Ordering::Relaxed);
+}
+
 unsafe extern "system" fn wnd_proc(hwnd: Handle, msg: u32, wparam: usize, lparam: isize) -> isize {
+    // Over the inside of the window, hide the system cursor when the game draws its own. On
+    // the borders and title bar Windows shows its usual arrows.
+    if msg == WM_SETCURSOR && (lparam & 0xFFFF) == HTCLIENT && !SYSTEM_CURSOR.load(std::sync::atomic::Ordering::Relaxed) {
+        unsafe { SetCursor(0) };
+        return 1;
+    }
     let xy = ((lparam & 0xFFFF) as i16 as i32, ((lparam >> 16) & 0xFFFF) as i16 as i32);
     let handled = SEEN.with(|seen| {
         let Ok(mut s) = seen.try_borrow_mut() else { return false };

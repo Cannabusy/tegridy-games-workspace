@@ -1,0 +1,47 @@
+{
+ "cell": 17,
+ "cursors": [
+  {
+   "name": "White cross",
+   "hot": [
+    8,
+    8
+   ]
+  },
+  {
+   "name": "Gold cross",
+   "hot": [
+    8,
+    8
+   ]
+  },
+  {
+   "name": "Green cross",
+   "hot": [
+    8,
+    8
+   ]
+  },
+  {
+   "name": "Blue ring",
+   "hot": [
+    8,
+    8
+   ]
+  },
+  {
+   "name": "Red dot",
+   "hot": [
+    8,
+    8
+   ]
+  },
+  {
+   "name": "Arrow",
+   "hot": [
+    1,
+    1
+   ]
+  }
+ ]
+}

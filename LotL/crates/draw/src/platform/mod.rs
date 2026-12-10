@@ -87,6 +87,17 @@ impl Window {
         }
     }
 
+    /// Show the system's mouse cursor over the window, or hide it (the game draws its own).
+    pub fn system_cursor(&mut self, show: bool) {
+        match self {
+            #[cfg(any(windows, lw_wincheck))]
+            Window::Native(_) => win32::show_system_cursor(show),
+            Window::Headless => {
+                let _ = show;
+            }
+        }
+    }
+
     /// Show a finished frame.
     pub fn present(&mut self, canvas: &Canvas) {
         match self {
