@@ -472,6 +472,73 @@ def make_frag_shard(frames=4):
     return out
 
 
+# ---- Interface frames ---------------------------------------------------------------------------
+# Nine-slice frames: a corner of `c` pixels at each corner, edges that repeat along their length,
+# and a middle of one colour. The client (crates/client/src/skin.rs) reads them.
+
+def frame9(size, c, layers, fill, stud=None, sides=None):
+    """`layers`: colours from the outside in, one per pixel of border. `sides` overrides the
+    colour of a layer on a side: {(layer, "top"|"left"|"bottom"|"right"): colour}."""
+    img = Image.new("RGBA", (size, size))
+    px = img.load()
+    n = len(layers)
+    sides = sides or {}
+    for y in range(size):
+        for x in range(size):
+            d = min(x, y, size - 1 - x, size - 1 - y)
+            if d >= n:
+                px[x, y] = rgba(fill[0], fill[1])
+                continue
+            side = "top" if d == y else "left" if d == x else "bottom" if d == size - 1 - y else "right"
+            col = sides.get((d, side), layers[d])
+            if col is None:
+                continue
+            px[x, y] = rgba(col)
+    # Round the outermost corner pixel off.
+    for (x, y) in [(0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)]:
+        px[x, y] = (0, 0, 0, 0)
+    if stud:
+        hi, mid, lo = stud
+        for (cx, cy) in [(c // 2, c // 2), (size - 1 - c // 2, c // 2), (c // 2, size - 1 - c // 2), (size - 1 - c // 2, size - 1 - c // 2)]:
+            for dx, dy, col in [(0, -1, hi), (-1, 0, hi), (0, 0, mid), (1, 0, lo), (0, 1, lo)]:
+                px[cx + dx, cy + dy] = rgba(col)
+            px[cx - 1, cy - 1] = rgba(0x05080C)
+            px[cx + 1, cy + 1] = rgba(0x05080C)
+            px[cx + 1, cy - 1] = rgba(0x05080C)
+            px[cx - 1, cy + 1] = rgba(0x05080C)
+    return img
+
+
+GOLD = (0xF2D48A, 0xC89A4A, 0x6A4A22)
+
+
+def make_ui():
+    out = {}
+    # A panel: a bronze-and-gold trimmed slate plate with studs at the corners.
+    out["panel"] = (frame9(32, 10, [0x05080C, 0x6A4A22, 0xC89A4A, 0x8A6430, 0x05080C, 0x1C2A38, 0x121B25],
+                           (0x0C131B, 246), stud=GOLD,
+                           sides={(2, "top"): 0xE8C57A, (2, "left"): 0xD8AE5E, (5, "top"): 0x263A4C}), 10)
+    # A plainer panel for tooltips and small boxes.
+    out["box"] = (frame9(16, 5, [0x05080C, 0x8A6430, 0x05080C, 0x22344A], (0x0E1721, 240),
+                         sides={(1, "top"): 0xC89A4A, (3, "top"): 0x2C4458}), 5)
+    # An item slot: sunken, lit from the top left.
+    out["slot"] = (frame9(20, 5, [0x05080C, 0x3A2E1E, 0x020407, 0x0A1219], (0x0B1219, 255),
+                          sides={(2, "bottom"): 0x1E2C3A, (2, "right"): 0x1A2734, (1, "top"): 0x5A4628, (3, "bottom"): 0x101A24}), 5)
+    out["slot-hot"] = (frame9(20, 5, [0x05080C, 0xC89A4A, 0x020407, 0x0F1A24], (0x101B26, 255),
+                              sides={(1, "top"): 0xF2D48A, (2, "bottom"): 0x2A3E52}), 5)
+    out["slot-loot"] = (frame9(20, 5, [0x05080C, 0x7A5A22, 0x020407, 0x15120A], (0x16130A, 255),
+                               sides={(1, "top"): 0xB08A3A, (2, "bottom"): 0x2E2614}), 5)
+    # Buttons: raised, and lit when the mouse is on them.
+    out["button"] = (frame9(20, 5, [0x05080C, 0x6A4A22, 0x2E4660, 0x1A2B3C], (0x152433, 255),
+                            sides={(1, "top"): 0xA8803E, (2, "top"): 0x3E5C7A, (2, "left"): 0x36506A, (2, "bottom"): 0x0E1822, (2, "right"): 0x101C28}), 5)
+    out["button-hot"] = (frame9(20, 5, [0x05080C, 0xC89A4A, 0x4A7496, 0x24425C], (0x1D3850, 255),
+                                sides={(1, "top"): 0xF2D48A, (2, "top"): 0x5F8AAE, (2, "bottom"): 0x16283A, (2, "right"): 0x182C40}), 5)
+    out["button-off"] = (frame9(20, 5, [0x05080C, 0x2E2A24, 0x1A222C, 0x121A22], (0x0F151C, 255)), 5)
+    # A bar's sunken trough.
+    out["bar"] = (frame9(12, 3, [0x05080C, 0x3A2E1E, 0x020407], (0x05090E, 255), sides={(1, "top"): 0x5A4628}), 3)
+    return out
+
+
 def coin_pile(src, n):
     """The coin pack draws at 4x on a 256 px canvas: take it back to its own pixels."""
     p = os.path.join(src.folder, SRC["coins"], f"coin{n}.png")
@@ -544,6 +611,14 @@ def main():
     prop("coins", padded, [cw // 2, ch - 2])
     with open(os.path.join(OUT, "props", "index.json"), "w") as f:
         json.dump(props, f, indent=1)
+
+    # Interface frames.
+    ui = {}
+    for name, (img, corner) in make_ui().items():
+        save(img, "ui", f"{name}.png")
+        ui[name] = {"file": f"ui/{name}.png", "corner": corner}
+    with open(os.path.join(OUT, "ui", "index.json"), "w") as f:
+        json.dump(ui, f, indent=1)
 
     # Projectiles for the Soldier.
     save(strip(make_rifle_round()), "fx", "RifleRound.png")

@@ -1,0 +1,38 @@
+{
+ "panel": {
+  "file": "ui/panel.png",
+  "corner": 10
+ },
+ "box": {
+  "file": "ui/box.png",
+  "corner": 5
+ },
+ "slot": {
+  "file": "ui/slot.png",
+  "corner": 5
+ },
+ "slot-hot": {
+  "file": "ui/slot-hot.png",
+  "corner": 5
+ },
+ "slot-loot": {
+  "file": "ui/slot-loot.png",
+  "corner": 5
+ },
+ "button": {
+  "file": "ui/button.png",
+  "corner": 5
+ },
+ "button-hot": {
+  "file": "ui/button-hot.png",
+  "corner": 5
+ },
+ "button-off": {
+  "file": "ui/button-off.png",
+  "corner": 5
+ },
+ "bar": {
+  "file": "ui/bar.png",
+  "corner": 3
+ }
+}

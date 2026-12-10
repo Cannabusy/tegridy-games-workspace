@@ -232,6 +232,7 @@ impl Art {
             body: fonts.body,
             title: fonts.title,
         };
+        crate::skin::init(&dir.join("sprites"));
         (art.texels, art.warp) = lw_draw::ground::textures();
         art.wall_side = lw_draw::ground::wall_side();
         art.rescale(46);
