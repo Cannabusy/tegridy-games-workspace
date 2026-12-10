@@ -213,7 +213,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         blurb: "Two quick revolver rounds a pull. Fans the hammer.",
         base: [115, 90, 13, 2, 15, 15, 9, 10],
         gain: [(18, 26), (3, 8), (1, 3), (0, 1), (1, 2), (1, 2), (0, 2), (0, 2)],
-        weapon: Weapon { name: "Revolver", shot: PISTOL_ROUND, shots: 2, spread: deg(4), dmg: (9, 14), rate_pct: 140 },
+        weapon: Weapon { name: "Pistol", shot: PISTOL_ROUND, shots: 2, spread: deg(4), dmg: (9, 14), rate_pct: 140 },
         ability: Ability { name: "Fan the Hammer", item: "Speedloader", what: "Six rounds in a fan; you go Berserk", cost: 30, cooldown: 40, shot: PISTOL_ROUND, shots: 6, spread: deg(9), dmg: 42, dmg_per_level: 5, on_self: (BERSERK, 40), ..NO_ABILITY },
     },
     ClassDef {

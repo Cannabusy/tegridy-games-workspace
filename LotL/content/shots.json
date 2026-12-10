@@ -80,7 +80,7 @@
   },
   {
     "id": "pistol-round",
-    "name": "Revolver round",
+    "name": "Pistol round",
     "speed": 22,
     "life_ticks": 10,
     "radius": 0.1,
