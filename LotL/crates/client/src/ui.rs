@@ -669,8 +669,16 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         for (i, l) in it.enchant_lines().into_iter().enumerate() {
             lines.push((l, if i == 0 { it.rarity_color() } else { 0xB8E0FF }));
         }
-        if it.slot <= item::RING && !it.fits(g.class, it.slot) {
-            lines.push(("Another class wears this".to_string(), EMBER));
+        // Who can wear it: gear families are shared (all plate wearers share plate).
+        if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) {
+            let who = it.wearers();
+            let names = |v: &[u8]| v.iter().map(|&c| lw_shared::class::class(c).name).collect::<Vec<_>>().join(", ");
+            if !it.fits(g.class, it.slot) {
+                lines.push((format!("For: {}", names(&who)), EMBER));
+            } else if who.len() > 1 {
+                let others: Vec<u8> = who.into_iter().filter(|&c| c != g.class & 7).collect();
+                lines.push((format!("Also worn by: {}", names(&others)), SOFT));
+            }
         }
         let tw = lines.iter().map(|(l, _)| small.width(l)).max().unwrap_or(0).max(body.width(&name)) + 24;
         let th = 34 + lines.len() as i32 * 18;

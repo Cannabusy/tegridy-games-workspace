@@ -285,23 +285,36 @@ pub struct Item {
     pub mods: Mods,
 }
 
+// ---- Equipment families -------------------------------------------------------------------
+//
+// As in RotMG, a class wears a family of weapon, ability and armour, and some families are
+// shared: every class in plate can wear any plate. Item kinds are families, not classes, so
+// a new class (or a changed one) shares gear by naming an existing family here; one that
+// needs its own gets new ids. Weapons and abilities are one family per class for now (each
+// fires its own way), armour is shared already. Drops pick a class and then its families,
+// so shared gear is wanted by everyone who can wear it.
+
+/// Which weapon family each class wields (an index into `WEAPON_KINDS`).
+pub const WEAPON_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+/// Which ability family each class uses (an index into `ABILITY_KINDS`).
+pub const ABILITY_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+/// Which armour each class wears (an index into `ARMOR_KINDS`): Paladins, Knights, Death
+/// Knights and Riot Officers wear plate; the rest leather. (Robes were the Priest's; old ones
+/// still exist and wait for a caster class.)
+pub const ARMOR_FAMILY: [u8; 8] = [1, 1, 2, 2, 2, 1, 2, 1];
+
 pub const fn weapon(class: u8, tier: u8) -> Gear {
-    let class = class & 7;
-    if class < 4 { (WEAPON_BASE + class * 8 + tier) as Gear } else { (CLASS2_BASE + (class - 4) * 16 + tier) as Gear }
+    let k = WEAPON_FAMILY[(class & 7) as usize];
+    if k < 4 { (WEAPON_BASE + k * 8 + tier) as Gear } else { (CLASS2_BASE + (k - 4) * 16 + tier) as Gear }
 }
 
 pub const fn ability(class: u8, tier: u8) -> Gear {
-    let class = class & 7;
-    if class < 4 { (ABILITY_BASE + class * 8 + tier) as Gear } else { (CLASS2_BASE + (class - 4) * 16 + 8 + tier) as Gear }
+    let k = ABILITY_FAMILY[(class & 7) as usize];
+    if k < 4 { (ABILITY_BASE + k * 8 + tier) as Gear } else { (CLASS2_BASE + (k - 4) * 16 + 8 + tier) as Gear }
 }
 
-/// Paladins, Knights, Death Knights and Riot Officers wear plate; the rest leather. (Robes
-/// were the Priest's; old ones still exist but nobody wears them.)
 pub const fn armor_kind(class: u8) -> u8 {
-    match class & 7 {
-        0 | 1 | 5 | 7 => 1,
-        _ => 2,
-    }
+    ARMOR_FAMILY[(class & 7) as usize]
 }
 
 pub const fn armor(class: u8, tier: u8) -> Gear {
@@ -433,10 +446,20 @@ impl Item {
         self.slot == slot
             && self.slot <= RING
             && match self.slot {
-                WEAPON | ABILITY => self.kind == class & 7,
+                WEAPON => self.kind == WEAPON_FAMILY[class as usize & 7],
+                ABILITY => self.kind == ABILITY_FAMILY[class as usize & 7],
                 ARMOR => self.kind == armor_kind(class),
                 _ => true,
             }
+    }
+}
+
+impl Item {
+    /// Every playable class that can wear it, in class order.
+    pub fn wearers(&self) -> Vec<u8> {
+        let mut v: Vec<u8> = crate::class::PLAYABLE.iter().copied().filter(|&c| self.fits(c, self.slot)).collect();
+        v.sort_unstable();
+        v
     }
 }
 
@@ -767,6 +790,21 @@ mod tests {
             it.slot != RING && it.fits(6, it.slot)
         }).count();
         assert!(mine > 1500 && mine < 2300, "{mine}");
+    }
+
+    #[test]
+    fn families_are_shared() {
+        for c in 0..8u8 {
+            for t in 0..=MAX_TIER {
+                for g in [weapon(c, t), ability(c, t.min(5)), armor(c, t)] {
+                    let it = item(g).unwrap();
+                    assert!(it.fits(c, it.slot) && it.wearers().contains(&c), "class {c} {g}");
+                }
+            }
+        }
+        assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT, RIOT]);
+        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, ARBALEST]);
+        assert_eq!(item(weapon(ARCHER, 3)).unwrap().wearers(), vec![ARCHER]);
     }
 
     #[test]

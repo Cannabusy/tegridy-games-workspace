@@ -597,6 +597,12 @@ for 10 s" and "monsters don't stack".
 - **Final boss** (`item::drop_final_boss(for_class, r) -> [Gear; 3]`): for the realm-close
   dungeon's last boss. All top tier: one for the killer's class (Rare or better, Legendary
   half the time), one for any class (Uncommon+), one more for the killer's class (Uncommon+).
+- **Equipment families** (`item::WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`,
+  `Item::wearers`): as in RotMG, item kinds are families and classes pick one per slot.
+  Plate is shared by Paladin, Knight, Death Knight and Riot Officer; leather by Soldier,
+  Archer, Gunslinger and Arbalest. Weapons and abilities are one family per class for now.
+  A new class shares gear by pointing at an existing family (no new ids); `fits`, drops and
+  the tooltip ("For: ..." / "Also worn by: ...") follow automatically.
 
 ### 2026-12-10: side-panel tabs, chat, spell effects
 
