@@ -2823,7 +2823,7 @@
     {
       "id": "old-grizzly",
       "rig": "old-grizzly",
-      "scale": 1,
+      "scale": 0.75,
       "layers": [
         {
           "folder": "chars/old-grizzly",
@@ -2835,7 +2835,7 @@
     {
       "id": "orc-warlord",
       "rig": "orc-warlord",
-      "scale": 1,
+      "scale": 0.7,
       "layers": [
         {
           "folder": "chars/orc-warlord",
@@ -2847,7 +2847,7 @@
     {
       "id": "renegade-commander",
       "rig": "renegade-commander",
-      "scale": 1,
+      "scale": 0.75,
       "layers": [
         {
           "folder": "chars/renegade-commander",
@@ -2859,7 +2859,7 @@
     {
       "id": "demon-lord",
       "rig": "demon-lord",
-      "scale": 1,
+      "scale": 0.66,
       "layers": [
         {
           "folder": "chars/demon-lord",
@@ -2907,7 +2907,7 @@
     {
       "id": "the-bruiser",
       "rig": "the-bruiser",
-      "scale": 1,
+      "scale": 0.8,
       "layers": [
         {
           "folder": "chars/the-bruiser",
