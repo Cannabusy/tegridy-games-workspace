@@ -66,6 +66,20 @@ enum Draw<'a> {
     Pet(u16),
     Sitter,
     Incubator,
+    /// A bullet in flight: its volley and its index in it.
+    Bullet(usize, u8),
+}
+
+/// How far from the shooter's middle the weapon's tip is, in tiles, for a shot going in screen
+/// direction (dx, dy): 0.55 to the side, less up or down the screen, where a weapon aimed at or
+/// away from the camera is foreshortened. Bullets first show there and the muzzle flash is
+/// there; nearer in they would be drawn on the shooter's body.
+/// Players' shots fly at chest height, where the weapon is held: this far above the body's
+/// middle on screen, in tiles. They are still sorted (and hit) by where they are on the ground.
+const CHEST: f32 = 0.32;
+
+fn muzzle(dx: f32, dy: f32) -> f32 {
+    1.0 / ((dx / 0.55).powi(2) + (dy / 0.25).powi(2)).sqrt().max(0.01)
 }
 
 /// Which bag a loot bag is drawn as, from the best thing inside (as Realm of the Mad God
@@ -202,6 +216,25 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
             }
         }
     }
+    // Bullets stand in the same back-to-front order at the height they fly (a body's middle),
+    // so one flying away from the camera passes behind its shooter, not over them.
+    art.shots.new_frame();
+    for (k, vol) in g.vols.iter().enumerate().filter(|(_, vol)| vol.flags & VF_HEAL == 0 && !(vol.other && shot_alpha == 0)) {
+        let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
+        let d = g.content.shot(vol.shot);
+        if age <= 0.0 || age > d.life as f32 {
+            continue;
+        }
+        for i in 0..vol.count.min(64) {
+            if vol.live & 1 << i != 0 {
+                let (bx, by) = vol.bullet(d, i, age);
+                if v.sees(bx, by) {
+                    let (sx, sy) = v.at(bx, by);
+                    order.push((sx, sy, Draw::Bullet(k, i)));
+                }
+            }
+        }
+    }
     for (owner, x, y) in g.pets.followers().filter(|p| v.sees(p.1, p.2)) {
         let (sx, sy) = v.at(x, y);
         order.push((sx, sy, Draw::Pet(owner)));
@@ -221,7 +254,20 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
             Draw::Char(e, id) => art.atlas.body_mid(art.class_skin(EntityRec { id: *id, x: 0, y: 0, bits: e.bits }.class())) as f32,
             Draw::Monster(e, id) => art.atlas.body_mid(g.content.monster(EntityRec { id: *id, x: 0, y: 0, bits: e.bits }.kind()).skin as usize) as f32,
             // Effects stay just in front of whoever they are on.
-            Draw::Vfx(i) => if g.vfx[*i].on_me { me_mid } else { 0.6 * v.tile },
+            Draw::Vfx(i) => {
+                let fx = &g.vfx[*i];
+                let base = if fx.on_me { me_mid } else { 0.6 * v.tile };
+                // A muzzle flash stands where the weapon's tip is: behind the shooter when
+                // aimed away from the camera, in front when aimed at it.
+                match fx.kind {
+                    crate::vfx::VfxKind::Muzzle(_, aim) => {
+                        let (dx, dy) = screen_dir(aim, v);
+                        base + dy * muzzle(dx, dy) * v.tile
+                    }
+                    _ => base,
+                }
+            }
+            Draw::Bullet(..) => me_mid,
             _ => 0.0,
         }
     };
@@ -231,6 +277,10 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let local = g.ticks as f64 + alpha;
     for (fx, fy, _, what) in &order {
         let (sx, sy) = (fx.round() as i32, fy.round() as i32);
+        if let Draw::Bullet(k, i) = what {
+            bullet(c, art, g, v, now, past, present, shot_alpha, *k, *i);
+            continue;
+        }
         if matches!(what, Draw::Pet(_)) {
             if pet_alpha > 0 {
                 crate::pets::draw_pet(c, art, g, v, now, if let Draw::Pet(o) = what { *o } else { 0 }, sx, sy, pet_alpha);
@@ -243,7 +293,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let alpha = if matches!(what, Draw::Me) { 150 } else { 256 };
         c.occlude(sx - half, sy - up, half * 2, up + (0.6 * v.tile) as i32, sy, alpha);
     }
-    rest(c, art, g, v, now, past, present, shot_alpha);
+    rest(c, art, g, v, now);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -353,6 +403,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     VfxKind::WarpOut => art.props.warp(c, fx_x, fx_y, v.tile, t, false, WARP_COLOR),
                     VfxKind::WarpIn => art.props.warp(c, fx_x, fx_y, v.tile, t, true, WARP_COLOR),
                     VfxKind::Sparkle(color) => art.props.sparkle(c, fx_x, fx_y, v.tile, t, color),
+                    VfxKind::Muzzle(..) => combat_flash(c, art, v, fx, t, sx as f32, sy as f32 - CHEST * v.tile),
                     _ => {}
                 }
             }
@@ -360,59 +411,78 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Decor(k) => art.decor.draw(c, *k, sx, sy, v.tile),
             Draw::Sitter => crate::pets::draw_sitter(c, art, g, v, now, sx, sy),
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
+            Draw::Bullet(..) => {}
         }
     }
 }
 
-/// Bullets and floating numbers, over everything.
-fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, present: f64, shot_alpha: u32) {
-    // Bullets, over everything. Each shot type has its own shape, turned to face the way it
-    // is flying (taken from where it will be a moment later, so curving paths point right).
-    art.shots.new_frame();
-    for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL == 0 && !(vol.other && shot_alpha == 0)) {
-        let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
-        let d = g.content.shot(vol.shot);
-        if age <= 0.0 || age > d.life as f32 {
-            continue;
-        }
-        let hostile = vol.flags & VF_HOSTILE != 0;
-        let fade = (((d.life as f32 - age) / 2.0).clamp(0.0, 1.0) * 256.0) as u32;
-        let alpha = if vol.other { fade * shot_alpha / 256 } else { fade };
-        let look = Look { alpha, edge: alpha, ..Look::PLAIN };
-        for i in 0..vol.count.min(64) {
-            if vol.live & 1 << i == 0 {
-                continue;
+/// A world angle as a unit direction on screen.
+fn screen_dir(aim: u16, v: &View) -> (f32, f32) {
+    let a = aim.wrapping_sub(v.angle) as f32 / 65536.0 * std::f32::consts::TAU;
+    (a.cos(), a.sin())
+}
+
+/// One bullet, in its own shape, turned to face the way it is flying (taken from where it will
+/// be a moment later, so curving paths point right). It shows from the weapon's tip on.
+#[allow(clippy::too_many_arguments)]
+fn bullet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, present: f64, shot_alpha: u32, k: usize, i: u8) {
+    let vol = &g.vols[k];
+    let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
+    let d = g.content.shot(vol.shot);
+    let swept = !matches!(d.shape, Shape::Slash | Shape::Blob);
+    let (ox, oy) = (vol.origin.x as f32 / ONE as f32, vol.origin.y as f32 / ONE as f32);
+    // Inside an ellipse round the shooter's middle (wider than the weapon's tip), it is still in the gun.
+    let (osx, osy) = v.at(ox, oy);
+    let out = |(x, y): (f32, f32)| {
+        let (px, py) = v.at(x, y);
+        let (ddx, ddy) = ((px - osx) / v.tile, (py - osy) / v.tile);
+        // Past the tip by half a tracer's length, so its tail is not drawn across the body; and
+        // further down the screen, where a shot comes at the camera across the legs.
+        let ry = if ddy < 0.0 { 0.5 } else { 1.1 };
+        !swept || (ddx / 0.85).powi(2) + (ddy / ry).powi(2) >= 1.0
+    };
+    let (bx, by) = vol.bullet(d, i, age);
+    if !out((bx, by)) {
+        return;
+    }
+    let hostile = vol.flags & VF_HOSTILE != 0;
+    let fade = (((d.life as f32 - age) / 2.0).clamp(0.0, 1.0) * 256.0) as u32;
+    let alpha = if vol.other { fade * shot_alpha / 256 } else { fade };
+    let look = Look { alpha, edge: alpha, ..Look::PLAIN };
+    let lift = if hostile { 0.0 } else { CHEST * v.tile };
+    let (sx, sy) = v.at(bx, by);
+    let sy = sy - lift;
+    let turn = if d.spin {
+        ((now * 2.2).fract() * 65536.0) as u16
+    } else {
+        let (nx, ny) = vol.bullet(d, i, age + 0.5);
+        let (tx, ty) = v.at(nx, ny);
+        if (tx - sx).abs() + (ty - sy).abs() < 0.01 { vol.angle(i).wrapping_sub(v.angle) } else { crate::game::angle_of(ty - sy, tx - sx) }
+    };
+    // A soft glow under it and a fading trail behind it (not for sweeping slashes), the trail
+    // no further back than the weapon's tip.
+    if swept {
+        let fade = look.alpha.min(256);
+        c.disc(sx, sy, v.tile * if hostile { 0.24 } else { 0.3 }, d.color, fade * 50 / 256);
+        for k in 1..=3 {
+            let back = age - k as f32 * 0.35;
+            if back <= 0.0 {
+                break;
             }
-            let (bx, by) = vol.bullet(d, i, age);
-            if !v.sees(bx, by) {
-                continue;
+            let p = vol.bullet(d, i, back);
+            if !out(p) {
+                break;
             }
-            let (sx, sy) = v.at(bx, by);
-            let turn = if d.spin {
-                ((now * 2.2).fract() * 65536.0) as u16
-            } else {
-                let (nx, ny) = vol.bullet(d, i, age + 0.5);
-                let (tx, ty) = v.at(nx, ny);
-                if (tx - sx).abs() + (ty - sy).abs() < 0.01 { vol.angle(i).wrapping_sub(v.angle) } else { crate::game::angle_of(ty - sy, tx - sx) }
-            };
-            // A soft glow under it and a fading trail behind it (not for sweeping slashes).
-            if !matches!(d.shape, Shape::Slash | Shape::Blob) {
-                let fade = look.alpha.min(256);
-                c.disc(sx, sy, v.tile * if hostile { 0.24 } else { 0.3 }, d.color, fade * 50 / 256);
-                for k in 1..=3 {
-                    let back = age - k as f32 * 0.35;
-                    if back <= 0.0 {
-                        break;
-                    }
-                    let (px, py) = vol.bullet(d, i, back);
-                    let (tx, ty) = v.at(px, py);
-                    c.disc(tx, ty, v.tile * (0.13 - k as f32 * 0.025), d.color, fade * (150 - k * 40) / 256);
-                }
-            }
-            art.shots.draw(c, &g.content, vol.shot, hostile, turn, age / 30.0, sx as i32, sy as i32, &look);
+            let (tx, ty) = v.at(p.0, p.1);
+            let ty = ty - lift;
+            c.disc(tx, ty, v.tile * (0.13 - k as f32 * 0.025), d.color, fade * (150 - k * 40) / 256);
         }
     }
+    art.shots.draw(c, &g.content, vol.shot, hostile, turn, age / 30.0, sx as i32, sy as i32, &look);
+}
 
+/// Combat flashes and floating numbers, over everything.
+fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
     // Combat flashes over the bullets: muzzle flashes, casts, bullets striking.
     let me = g.me_at(1.0);
     for fx in g.vfx.iter().filter(|fx| fx.overlay()) {
@@ -468,9 +538,9 @@ fn combat_flash(c: &mut Canvas, art: &Art, v: &View, fx: &crate::vfx::Vfx, t: f3
         }
         VfxKind::Muzzle(color, aim) => {
             // A cone of flame along the shot: hot white at the barrel, the round's colour beyond.
-            let a = aim.wrapping_sub(v.angle) as f32 / 65536.0 * std::f32::consts::TAU;
-            let (dx, dy) = (a.cos(), a.sin());
-            let at = |d: f32| (sx + dx * d * tile, sy + dy * d * tile);
+            let (dx, dy) = screen_dir(aim, v);
+            let k = muzzle(dx, dy) / 0.55;
+            let at = |d: f32| (sx + dx * d * k * tile, sy + dy * d * k * tile);
             let al = (256.0 * fade) as u32;
             let (x, y) = at(0.75);
             c.disc(x, y, tile * 0.13, color, al * 3 / 4);

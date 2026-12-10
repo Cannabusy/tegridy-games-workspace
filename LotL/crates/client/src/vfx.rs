@@ -61,9 +61,10 @@ impl Vfx {
         }
     }
 
-    /// Drawn over everything with the bullets, not sorted in among the characters.
+    /// Drawn over everything, not sorted in among the characters. A muzzle flash is sorted, so
+    /// one at a weapon aimed away from the camera stays behind its shooter.
     pub fn overlay(&self) -> bool {
-        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Muzzle(..) | VfxKind::Cast(_) | VfxKind::Burst(_))
+        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Cast(_) | VfxKind::Burst(_))
     }
 
     /// 0 to 1 through its life at `now`.

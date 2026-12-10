@@ -628,6 +628,13 @@ for 10 s" and "monsters don't stack".
   attacks (other players: muzzle flashes only, no impacts), and a flash with a glint, a ring and falling spark streaks wherever a bullet stops
   (enemy bullets only when they strike near you). Every bullet but slashes and blobs gets a
   soft glow and a short fading trail. Headless `--busiest` now also counts these flashes.
+- **Shots from the weapon's tip** (2026-12-10, Austin): bullets are sorted in among the
+  characters by where they are on the ground (`Draw::Bullet` in `render::world`), so a shot
+  going away from the camera passes behind its shooter. Players' shots draw at chest height
+  (`CHEST`, 0.32 tiles above the body's middle) and only show once outside an ellipse round the
+  shooter (past the tip by half a tracer; further down the screen, so a shot at the camera does
+  not cross the legs). Muzzle flashes sit at the tip (`render::muzzle`) and are sorted too.
+  Visual only: the server's bullet paths and hits are unchanged.
 
 ### 2026-12-10: loot tables and enemy attack audit
 
