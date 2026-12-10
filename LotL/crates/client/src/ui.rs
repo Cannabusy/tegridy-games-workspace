@@ -188,22 +188,30 @@ pub struct Hud {
 /// The side panel's pages, picked with the icon buttons under the health bars.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Tab {
+    /// What you wear and what you carry, together (and loot underfoot).
     #[default]
     Inventory,
-    Equipment,
     Stats,
     Social,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 4] = [Tab::Inventory, Tab::Equipment, Tab::Stats, Tab::Social];
+    pub const ALL: [Tab; 3] = [Tab::Inventory, Tab::Stats, Tab::Social];
 
     pub fn name(self) -> &'static str {
         match self {
             Tab::Inventory => "Inventory",
-            Tab::Equipment => "Equipment",
             Tab::Stats => "Stats",
             Tab::Social => "Friends and clan",
+        }
+    }
+
+    /// Its icon in `ui/tabs.png` (backpack, helm, bars, people; the helm is spare now).
+    fn icon(self) -> usize {
+        match self {
+            Tab::Inventory => 0,
+            Tab::Stats => 2,
+            Tab::Social => 3,
         }
     }
 }
@@ -351,9 +359,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let note = if PVP_ENABLED && me.flags & SELF_PVP != 0 {
             "Locked in a 1v1 fight. Nobody else can join.".to_string()
         } else if wait > 0 && me.flags & SELF_COMBAT != 0 {
-            format!("In combat. Teleport (R) ready in {wait} s")
+            format!("R - Teleport to Safety in {wait} s")
         } else {
-            "Out of combat. R teleports you home.".to_string()
+            "R - Teleport to Safety".to_string()
         };
         c.label(small, cx - small.width(&note) / 2, 40, &note, if wait > 0 { 0xFFC9B8 } else { HAZE });
         if wait > 0 {
@@ -392,7 +400,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if on {
             c.fill(tx + 5, y + th - 4, tw - 12, 2, RESIN);
         }
-        if let Some(icon) = art.tab_icons.get(k) {
+        if let Some(icon) = art.tab_icons.get(tab.icon()) {
             c.blit(icon, tx + (tw - 2) / 2, y + th / 2, &Look { alpha: if on || over { 256 } else { 170 }, ..Look::PLAIN });
         }
         // A pip on the inventory tab when loot lies underfoot and another tab is open.
@@ -411,58 +419,42 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         Tab::Social => "Friends",
         t => t.name(),
     };
-    c.text(small, x + 4 * tw + 4, y + (th - small.line) / 2, label, SOFT);
+    c.text(small, x + Tab::ALL.len() as i32 * tw + 4, y + (th - small.line) / 2, label, SOFT);
     y += th + 8;
     let top = y;
 
-    // Slots are 46 px on a 50 px pitch. The two potion quick slots sit at the foot of the
-    // panel, beside the ability, and show whatever tab is open.
+    // Slots are 46 px on a 50 px pitch, four across, centred in the panel: what you wear on
+    // top, your pack under it, then any loot underfoot. The consumable quick slots sit at the
+    // foot of the panel, centred too, and show whatever tab is open.
     const S: i32 = 46;
     const PITCH: i32 = 50;
     let quick_y = h - 50;
     let tab = st.tab;
+    let grid_x = x + (w - (4 * PITCH - (PITCH - S))) / 2;
+    let quick_n = item::QUICK_SLOTS.min(g.quick.len()) as i32;
+    let quick_x = x + (w - (quick_n * PITCH - (PITCH - S))) / 2;
+    let pack_y = top + PITCH + 10;
+    let loot_y = pack_y + 3 * PITCH + 16;
     let slot_at = |at: u8| -> (i32, i32) {
         let (col, row, base) = match at {
-            0..AT_PACK => (at as i32, 0, top + 18),
-            AT_PACK..AT_BAG => ((at - AT_PACK) as i32 % 4, (at - AT_PACK) as i32 / 4, top),
-            AT_BAG..AT_QUICK => ((at - AT_BAG) as i32 % 4, (at - AT_BAG) as i32 / 4, top + 3 * PITCH + 18),
-            _ => return (x + (at - AT_QUICK) as i32 * PITCH, quick_y),
+            0..AT_PACK => (at as i32, 0, top),
+            AT_PACK..AT_BAG => ((at - AT_PACK) as i32 % 4, (at - AT_PACK) as i32 / 4, pack_y),
+            AT_BAG..AT_QUICK => ((at - AT_BAG) as i32 % 4, (at - AT_BAG) as i32 / 4, loot_y),
+            _ => return (quick_x + (at - AT_QUICK) as i32 * PITCH, quick_y),
         };
-        (x + col * PITCH, base + row * PITCH)
+        (grid_x + col * PITCH, base + row * PITCH)
     };
+    let quick = AT_QUICK..AT_QUICK + quick_n as u8;
     let slots: Vec<u8> = match tab {
-        Tab::Inventory => (AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(AT_QUICK..AT_QUICK + 2).collect(),
-        Tab::Equipment => (0..4).chain(AT_QUICK..AT_QUICK + 2).collect(),
-        _ => (AT_QUICK..AT_QUICK + 2).collect(),
+        Tab::Inventory => (0..4).chain(AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(quick).collect(),
+        _ => quick.collect(),
     };
     match tab {
         Tab::Inventory => {
+            // A hairline between what you wear and what you carry.
+            c.fill(grid_x, pack_y - 6, 4 * PITCH - (PITCH - S), 1, LINE);
             if bag {
-                c.text(small, x, top + 3 * PITCH + 2, "LOOT", RESIN);
-            }
-        }
-        Tab::Equipment => {
-            c.text(small, x, top, "WORN", MUTE);
-            // What each worn thing is, under the slots.
-            let mut ly = top + 18 + PITCH + 8;
-            for k in 0..4 {
-                let (name, col) = match item::item(g.equip[k]) {
-                    Some(it) => (it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST }),
-                    None => (format!("No {}", item::SLOT_NAMES[k].to_lowercase()), MUTE),
-                };
-                c.text(small, x, ly, item::SLOT_NAMES[k], MUTE);
-                c.text(small, x + 62, ly, &clip_text(small, &name, w - 62), col);
-                ly += 20;
-            }
-            ly += 6;
-            let wpn = &def.weapon;
-            let spec = item::fire_spec(g.class, g.equip[0]);
-            for line in [
-                format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, wpn.range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
-                format!("Ability: {} ({} MP)", def.ability.name, item::ability_cost(g.class, g.equip[1]).0),
-            ] {
-                c.text(small, x, ly, &clip_text(small, &line, w), SOFT);
-                ly += 18;
+                c.text(small, grid_x, loot_y - 16, "LOOT", RESIN);
             }
         }
         Tab::Stats => {
@@ -482,6 +474,16 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             }
             let hp = format!("Health {} / {}   Magic {} / {}", me.hp, me.max_hp, me.mp, me.max_mp);
             c.text(small, x, ly, &clip_text(small, &hp, w), SOFT);
+            ly += 22;
+            // The weapon and ability in numbers (what the Equipment tab used to say).
+            let spec = item::fire_spec(g.class, g.equip[0]);
+            for line in [
+                format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, def.weapon.range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
+                format!("Ability: {} ({} MP)", def.ability.name, item::ability_cost(g.class, g.equip[1]).0),
+            ] {
+                c.text(small, x, ly, &clip_text(small, &line, w), SOFT);
+                ly += 18;
+            }
         }
         Tab::Social => {
             use lw_protocol::chat::{FRIENDS_MAX, FRIEND_AWAY, FRIEND_HERE};
@@ -593,7 +595,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
         if quick {
             let k = (at - AT_QUICK) as usize;
-            let key = ["F", "V"][k];
+            let key = ["F", "V", "G", "B"].get(k).copied().unwrap_or("");
             c.text(small, sx + 3, sy + 1, key, MUTE);
             let n = g.quick[k].to_string();
             if st.drag != Some(at) {
@@ -709,13 +711,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             skin::boxed(c, (vw - tw) / 2, vh - 96, tw, 36);
             c.text(body, (vw - tw) / 2 + 14, vh - 90, &text, FROST);
         }
-        if !g.in_lobby() {
-            let wait = g.teleport_wait();
-            let (text, color) = if wait > 0 { (format!("R  return to the lobby: in {wait} s"), 0xFF9A7A) } else { ("R  return to the lobby".to_string(), MUTE) };
-            c.label(small, 12, vh - 26, &text, color);
-        }
+        // R is listed under Esc > Settings > Controls; the view only says so while it waits.
         if now - st.denied_at < 1.6 && g.teleport_wait() > 0 {
-            let msg = format!("You can't teleport during combat: {} s", g.teleport_wait());
+            let msg = format!("R - Teleport to Safety in {} s", g.teleport_wait());
             c.label(body, (vw - body.width(&msg)) / 2, vh / 2 - 120, &msg, EMBER);
         }
     }
@@ -883,6 +881,7 @@ pub enum Page {
     Closed,
     Main,
     Settings,
+    Controls,
     Shop,
 }
 
@@ -983,8 +982,42 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 s.chat_bubbles = d > 0;
             }
             c.text(small, x + 24, y + ph - 80, "Saved as you change them, in settings.cfg next to the game.", MUTE);
-            if button(c, body, ev, cx - 90, y + ph - 56, 180, 40, "Back", true) {
+            if button(c, body, ev, cx - 190, y + ph - 56, 180, 40, "Controls", true) {
+                *page = Page::Controls;
+            }
+            if button(c, body, ev, cx + 10, y + ph - 56, 180, 40, "Back", true) {
                 *page = Page::Main;
+            }
+        }
+        Page::Controls => {
+            let keys = [
+                ("W A S D", "Move"),
+                ("Mouse", "Aim"),
+                ("Left button", "Attack"),
+                ("T", "Auto-fire on or off"),
+                ("Space / right button", "Ability"),
+                ("Space at a portal", "Step through (or use a station)"),
+                ("F", "Drink a health potion"),
+                ("V", "Drink a mana potion"),
+                ("R", "Teleport to Safety"),
+                ("Q / E", "Turn the camera"),
+                ("Z", "Camera back to north"),
+                ("Mouse wheel", "Zoom"),
+                ("Enter", "Chat (/w name to whisper)"),
+                ("F3", "Performance panel"),
+                ("Esc", "Menu"),
+            ];
+            let (w, ph) = (520, 140 + keys.len() as i32 * 28);
+            let (x, y) = (cx - w / 2, (h - ph) / 2);
+            skin::panel(c, x, y, w, ph);
+            c.text(&art.title, cx - art.title.width("CONTROLS") / 2, y + 12, "CONTROLS", ACCENT);
+            for (i, (key, what)) in keys.iter().enumerate() {
+                let ry = y + 70 + i as i32 * 28;
+                c.text(body, x + 24, ry, key, RESIN);
+                c.text(body, x + 250, ry, what, FROST);
+            }
+            if button(c, body, ev, cx - 90, y + ph - 56, 180, 40, "Back", true) {
+                *page = Page::Settings;
             }
         }
         Page::Shop => {

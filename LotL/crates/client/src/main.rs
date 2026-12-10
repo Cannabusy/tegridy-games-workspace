@@ -278,6 +278,7 @@ fn main() {
     let mut settings = ui::Settings::load(&settings_path);
     let mut page = match args.menu.as_deref() {
         Some("settings") => ui::Page::Settings,
+        Some("controls") => ui::Page::Controls,
         Some("shop") => ui::Page::Shop,
         Some(_) => ui::Page::Main,
         None => ui::Page::Closed,
@@ -365,7 +366,6 @@ fn main() {
             }
             if let Some(t) = args.tab.as_deref() {
                 hud.tab = match t {
-                    "equipment" => ui::Tab::Equipment,
                     "stats" => ui::Tab::Stats,
                     "social" => ui::Tab::Social,
                     _ => ui::Tab::Inventory,

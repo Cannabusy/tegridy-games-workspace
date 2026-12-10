@@ -662,6 +662,16 @@ for 10 s" and "monsters don't stack".
   A new class shares gear by pointing at an existing family (no new ids); `fits`, drops and
   the tooltip ("For: ..." / "Also worn by: ...") follow automatically.
 
+### 2026-12-10: merged inventory, cleaner view
+
+- **Side panel:** three tabs now (Inventory, Stats, Social). Inventory shows the four worn
+  slots on top, the pack under a hairline, then loot underfoot, all centred. The weapon and
+  ability numbers moved to the bottom of Stats. Quick slots are drawn for
+  `item::QUICK_SLOTS` (centred, keys F V G B); raise that and `Game::quick` to add slots.
+- **R:** the bottom-left lobby hint is gone. The Wilderness banner says "R - Teleport to
+  Safety" (with seconds while in combat), and all keys are listed under Esc > Settings >
+  Controls (headless `--menu controls`).
+
 ### 2026-12-10: friends, whispers, chat bubbles, portals, small tabs
 
 - **Friends** (Social tab; `server/src/social.rs`, protocol 15): add with the Add button (it
