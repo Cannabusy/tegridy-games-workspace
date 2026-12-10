@@ -1,5 +1,6 @@
 //! Short effects drawn in the world: a beam when someone warps out or in (portals, recalls,
-//! respawns), sparkles when a potion is drunk. Client-only: nothing here is on the wire.
+//! respawns), sparkles when a potion is drunk, and the flashes of combat (muzzle flashes,
+//! casts, bullets striking). Client-only: nothing here is on the wire.
 //!
 //! Anything may add one: `g.vfx.push(Vfx::new(kind, x, y, now))`. `render.rs` draws them
 //! with the art in `props.rs`, and `Game::frame` ages them out.
@@ -12,6 +13,12 @@ pub enum VfxKind {
     WarpIn,
     /// Sparkles rising, in a colour: red for health, blue for mana, anything else.
     Sparkle(u32),
+    /// A bullet striking something: a flash, a ring and sparks in the shot's colour.
+    Impact(u32),
+    /// A gun going off: a flash at the muzzle, along the world angle it fired at.
+    Muzzle(u32, u16),
+    /// Any other attack leaving its owner: a quick ring in the shot's colour.
+    Cast(u32),
 }
 
 pub const WARP_COLOR: u32 = 0x7FE4FF;
@@ -41,7 +48,15 @@ impl Vfx {
         match self.kind {
             VfxKind::WarpOut | VfxKind::WarpIn => 0.65,
             VfxKind::Sparkle(_) => 0.6,
+            VfxKind::Impact(_) => 0.26,
+            VfxKind::Muzzle(..) => 0.09,
+            VfxKind::Cast(_) => 0.2,
         }
+    }
+
+    /// Drawn over everything with the bullets, not sorted in among the characters.
+    pub fn overlay(&self) -> bool {
+        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Muzzle(..) | VfxKind::Cast(_))
     }
 
     /// 0 to 1 through its life at `now`.

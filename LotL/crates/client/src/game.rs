@@ -121,6 +121,10 @@ pub struct Vol {
     pub mine: bool,
     /// Another player's (or their pet's): drawn at the "Other players' shots" opacity.
     pub other: bool,
+    /// Its muzzle flash (or cast ring) has been shown.
+    pub flashed: bool,
+    /// Piercing bullets that have already thrown sparks (once each).
+    pub struck: u64,
 }
 
 impl Vol {
@@ -575,6 +579,8 @@ impl Game {
                 // Not an enemy's, and not yours (your abilities were matched to your casts
                 // above; your pet shoots from where you stand).
                 other: !hostile && (v.flags & VF_PET == 0 || (x - tiles_f(self.pos.x)).hypot(y - tiles_f(self.pos.y)) > 1.5),
+                flashed: false,
+                struck: 0,
             });
         }
         self.casts.retain(|c| arrival - c.0 < 1.5);
@@ -717,6 +723,8 @@ impl Game {
                 delayed: true,
                 mine: false,
                 other: true,
+                flashed: false,
+                struck: 0,
             });
         }
     }
@@ -787,6 +795,8 @@ impl Game {
                 delayed: false,
                 mine: true,
                 other: false,
+                flashed: false,
+                struck: 0,
             });
         }
         let a = &def.ability;
@@ -810,6 +820,8 @@ impl Game {
                 delayed: false,
                 mine: true,
                 other: false,
+                flashed: false,
+                struck: 0,
             });
         }
         sent
@@ -843,6 +855,8 @@ impl Game {
         }).collect();
         let wild = |map: &Terrain, x: f32, y: f32| map.in_wilderness(V2::new((x * ONE as f32) as i32, (y * ONE as f32) as i32));
         let mut flashed: Vec<u16> = Vec::new();
+        use crate::vfx::{Vfx, VfxKind};
+        let mut sparks: Vec<Vfx> = Vec::new();
         let (map, content) = (&self.map, self.content.clone());
         self.vols.retain_mut(|v| {
             let age = ((if v.delayed { past } else { present }) - v.start) as f32;
@@ -855,11 +869,22 @@ impl Game {
             let hostile = v.flags & VF_HOSTILE != 0;
             let def = content.shot(v.shot);
             let radius = tiles_f(def.radius());
+            // The attack leaving its owner: a muzzle flash for guns, a ring for the rest.
+            if !v.flashed {
+                v.flashed = true;
+                // Other players' attacks only flash at a gun's muzzle, to keep crowds readable.
+                if !hostile && age < 3.0 && (!v.other || def.id.ends_with("-round")) {
+                    let (ox, oy) = (tiles_f(v.origin.x), tiles_f(v.origin.y));
+                    let kind = if def.id.ends_with("-round") { VfxKind::Muzzle(def.color, v.base) } else { VfxKind::Cast(def.color) };
+                    sparks.push(Vfx::new(kind, ox, oy, now));
+                }
+            }
             for i in 0..v.count.min(64) {
                 if v.live & 1 << i == 0 {
                     continue;
                 }
                 let (bx, by) = v.bullet(def, i, age);
+                let was = v.live;
                 if map.tile(bx as i32, by as i32) == terrain::WALL {
                     v.live &= !(1 << i);
                 } else if hostile {
@@ -872,6 +897,9 @@ impl Game {
                     }
                     if v.flags & VF_PIERCE == 0 {
                         v.live &= !(1 << i);
+                    } else if v.struck & 1 << i == 0 && !v.other {
+                        v.struck |= 1 << i;
+                        sparks.push(Vfx::new(VfxKind::Impact(def.color), bx, by, now));
                     }
                 } else if lw_shared::class::PVP_ENABLED && wild(map, bx, by) {
                     let near = |x: f32, y: f32| (bx - x).hypot(by - y) < radius + lw_shared::class::CHAR_HIT_TILES;
@@ -884,9 +912,15 @@ impl Game {
                         v.live &= !(1 << i);
                     }
                 }
+                // It stopped against something: sparks where it struck. Enemy bullets only
+                // spark on you, so a screen full of them stays readable.
+                if v.live != was && (if hostile { (bx - me.0).hypot(by - me.1) < 1.5 } else { !v.other }) {
+                    sparks.push(Vfx::new(VfxKind::Impact(def.color), bx, by, now));
+                }
             }
             v.live != 0 || age < 1.0
         });
+        self.vfx.extend(sparks);
         for id in flashed {
             if let Some(e) = self.ents.get_mut(&id) {
                 e.hit_at = now;

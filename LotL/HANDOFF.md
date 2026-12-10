@@ -494,6 +494,32 @@ for 10 s" and "monsters don't stack".
   142-205 (16 per class). The wire carries 3 class bits (others' aim is now 64ths of a turn).
   The new-character screen is a 4x2 portrait grid with a detail panel.
 
+### 2026-12-10: playtest follow-up (art and interface)
+
+- **Paladin skin** is the Herosmith *sun-knight*: the old *paladin* art holds its tower shield
+  sideways in several directions (it is drawn that way in the pack). Re-run `import_art.py
+  --only chars --skin class-paladin` then `make_split.py --skin class-paladin` after any change.
+- **Gun and armour icons** from the second uploads (Deymoons Pixel Guns, Rezok magazines,
+  CyberSausage 20set chest armour; unpack them into the same `--src` folder as the first ones):
+  "Rifle/0..6", "Revolver/0..6" (pistols at 2x), "Speedloader/0..6", "Robe/0..6", "Plate/0..6",
+  "Leather/0..6". Icon cells are now 44 px so a rifle fits at 1x; 32 px icons sit centred.
+  Gun art gets its darks lifted and a dark outline (`pop` in the script) to read on slots.
+  Still painted: Grenade, Quiver, Bolt Case and Baton.
+- **World names** (portals, stations, monsters, Hideout, anvil, Pet Sitter) use `Art::tag`:
+  `assets/font-tag.bin` (DejaVu Sans Bold 10, hard pixels, `bake_font.py --mono`) in white with
+  a 1 px black outline (`Canvas::outlined`). Floating damage numbers keep the body font.
+- **Market stalls**: the exchange and shop keepers stand in striped-awning stalls
+  (`stall-market`, `stall-shop` props: frame 0 behind the keeper, frame 1 in front).
+- **Cursors** (`client/src/cursor.rs`, art `content/sprites/ui/cursors.png` + `cursors.json`):
+  White cross (default), Gold cross, Green cross, Blue ring, Red dot, Arrow, or the system's.
+  Picked in Settings, saved as `cursor=` in settings.cfg. The game draws it last each frame and
+  hides the Windows cursor over the window (WM_SETCURSOR) while it does.
+- **Attack effects** (`vfx.rs` kinds Impact, Muzzle, Cast; drawn by `render::combat_flash` over
+  the bullets): a muzzle flash for guns (shots whose id ends in "-round"), a ring for other
+  attacks (other players: muzzle flashes only, no impacts), and a flash with a glint, a ring and falling spark streaks wherever a bullet stops
+  (enemy bullets only when they strike near you). Every bullet but slashes and blobs gets a
+  soft glow and a short fading trail. Headless `--busiest` now also counts these flashes.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
@@ -501,7 +527,7 @@ for 10 s" and "monsters don't stack".
 - The Knight/Archer split is a silhouette guess (see section 6).
 - A character's class is 3 bits on the wire: eight class slots, all used. A ninth class needs a
   protocol change (see `char_bits` in protocol/src/lib.rs).
-- No gun or armour art yet: rifles, revolvers, batons, grenades and armour use painted icons.
+- Grenades, quivers, bolt cases and batons still use painted icons (no art in the packs yet).
 - Enemy kinds are 5 bits on the wire: 32 per content pack at most (30 used as of 2026-12-10).
 - No TLS: the login key crosses the network in the clear, and anyone who reads it can sign in to
   that account (not learn the password). Keep the server on a trusted network until there is TLS.
@@ -513,8 +539,8 @@ for 10 s" and "monsters don't stack".
 
 1. Play-test the new feel: Soldier balance (`class.rs`), XP pace (`config.rs`), monster spacing.
 2. Re-export Knight and Archer from Herosmith with Layers for an exact split.
-3. Gun and armour icon art: add the pack to `tools/make_props.py` ICONS ("Rifle/0..6",
-   "Revolver/0..6", "Plate/0..6", "Leather/0..6") and run it.
+3. Icon art for grenades, quivers, bolt cases and batons (`tools/make_props.py` ICONS
+   "Grenade/0..6", "Quiver/0..6", "Bolt Case/0..6", "Baton/0..6").
 4. Accounts are done (2026-12-10). Next: TLS, a password change, buying more character slots.
 5. Shop: decide the currency (gold, or a premium one) and what it sells (the planned tradeable
    skins), then fill the Shop page (`ui::menu`, `Page::Shop`).

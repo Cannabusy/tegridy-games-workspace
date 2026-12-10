@@ -9,6 +9,7 @@ use lw_protocol::{EntityRec, MONSTER_BIT, VF_HEAL, VF_HOSTILE};
 use lw_shared::content::{ATTACK, DIE};
 use lw_shared::dungeon;
 use lw_shared::fx::ONE;
+use lw_shared::shot::Shape;
 
 /// The character hit circle, in tiles (kernel `CHAR_RADIUS`).
 const HIT_RADIUS: f32 = lw_shared::class::CHAR_HIT_TILES;
@@ -165,7 +166,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(bag.x, bag.y);
         order.push((sx, sy - 2.0, Draw::Bag(i)));
     }
-    for (i, fx) in g.vfx.iter().enumerate() {
+    for (i, fx) in g.vfx.iter().enumerate().filter(|(_, fx)| !fx.overlay()) {
         let (x, y) = if fx.on_me { me } else { (fx.x, fx.y) };
         if v.sees(x, y) {
             let (sx, sy) = v.at(x, y);
@@ -306,6 +307,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     VfxKind::WarpOut => art.props.warp(c, fx_x, fx_y, v.tile, t, false, WARP_COLOR),
                     VfxKind::WarpIn => art.props.warp(c, fx_x, fx_y, v.tile, t, true, WARP_COLOR),
                     VfxKind::Sparkle(color) => art.props.sparkle(c, fx_x, fx_y, v.tile, t, color),
+                    _ => {}
                 }
             }
             Draw::Pet(_) => {}
@@ -346,14 +348,94 @@ fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, pres
                 let (tx, ty) = v.at(nx, ny);
                 if (tx - sx).abs() + (ty - sy).abs() < 0.01 { vol.angle(i).wrapping_sub(v.angle) } else { crate::game::angle_of(ty - sy, tx - sx) }
             };
+            // A soft glow under it and a fading trail behind it (not for sweeping slashes).
+            if !matches!(d.shape, Shape::Slash | Shape::Blob) {
+                let fade = look.alpha.min(256);
+                c.disc(sx, sy, v.tile * if hostile { 0.24 } else { 0.3 }, d.color, fade * 50 / 256);
+                for k in 1..=3 {
+                    let back = age - k as f32 * 0.35;
+                    if back <= 0.0 {
+                        break;
+                    }
+                    let (px, py) = vol.bullet(d, i, back);
+                    let (tx, ty) = v.at(px, py);
+                    c.disc(tx, ty, v.tile * (0.13 - k as f32 * 0.025), d.color, fade * (150 - k * 40) / 256);
+                }
+            }
             art.shots.draw(c, &g.content, vol.shot, hostile, turn, age / 30.0, sx as i32, sy as i32, &look);
         }
+    }
+
+    // Combat flashes over the bullets: muzzle flashes, casts, bullets striking.
+    for fx in g.vfx.iter().filter(|fx| fx.overlay()) {
+        if !v.sees(fx.x, fx.y) {
+            continue;
+        }
+        let (sx, sy) = v.at(fx.x, fx.y);
+        combat_flash(c, v, fx, fx.t(now), sx, sy);
     }
 
     for f in &g.floats {
         let age = (now - f.at) as f32;
         let (sx, sy) = v.at(f.x, f.y);
         c.label(&art.body, sx as i32 - art.body.width(&f.text) / 2, (sy - 1.8 * v.tile - age * 28.0) as i32, &f.text, f.color);
+    }
+}
+
+/// One combat flash, drawn with discs and rings so it takes the shot's colour at any size.
+fn combat_flash(c: &mut Canvas, v: &View, fx: &crate::vfx::Vfx, t: f32, sx: f32, sy: f32) {
+    use crate::vfx::VfxKind;
+    let tile = v.tile;
+    let fade = 1.0 - t;
+    match fx.kind {
+        VfxKind::Impact(color) => {
+            // A white-hot core with a four-point glint, a ring opening out, and sparks
+            // streaking away from it and falling.
+            if t < 0.5 {
+                let k = 1.0 - t / 0.5;
+                c.disc(sx, sy, tile * 0.3 * k, color, (170.0 * k) as u32);
+                c.disc(sx, sy, tile * 0.15 * k, 0xFFFFFF, (250.0 * k) as u32);
+                for (dx, dy) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                    for j in 1..=4 {
+                        let d = tile * 0.11 * j as f32 * (0.6 + k);
+                        c.disc(sx + dx * d, sy + dy * d, (tile * 0.05 * k * (1.2 - j as f32 * 0.2)).max(0.8), 0xFFFFFF, (230.0 * k) as u32);
+                    }
+                }
+            }
+            c.ring(sx, sy, tile * (0.14 + 0.46 * t), 2.5, color, (220.0 * fade) as u32);
+            let seed = (fx.x * 13.7 + fx.y * 7.3).to_bits();
+            for k in 0..7u32 {
+                let a = (seed.wrapping_mul(2654435761).wrapping_add(k * 40503)) as f32 / u32::MAX as f32 * std::f32::consts::TAU + k as f32 * 0.9;
+                let speed = 0.55 + 0.45 * ((k * 7) % 5) as f32 / 4.0;
+                for j in 0..3 {
+                    // A streak: the spark and two fading points behind it.
+                    let tt = (t - j as f32 * 0.06).max(0.0);
+                    let d = tile * (0.12 + 0.85 * tt * speed);
+                    let (x, y) = (sx + a.cos() * d, sy + a.sin() * d + tile * 0.5 * tt * tt);
+                    let al = (255.0 * fade * (1.0 - j as f32 * 0.3)) as u32;
+                    c.disc(x, y, (tile * 0.045 * fade).max(1.0), if j == 0 { 0xFFFFFF } else { color }, al);
+                }
+            }
+        }
+        VfxKind::Muzzle(color, aim) => {
+            // A cone of flame along the shot: hot white at the barrel, the round's colour beyond.
+            let a = aim.wrapping_sub(v.angle) as f32 / 65536.0 * std::f32::consts::TAU;
+            let (dx, dy) = (a.cos(), a.sin());
+            let at = |d: f32| (sx + dx * d * tile, sy + dy * d * tile);
+            let al = (256.0 * fade) as u32;
+            let (x, y) = at(0.75);
+            c.disc(x, y, tile * 0.13, color, al * 3 / 4);
+            let (x, y) = at(0.55);
+            c.disc(x, y, tile * 0.24, color, al);
+            c.disc(x, y, tile * 0.13, 0xFFF6D8, al);
+            let (x, y) = at(0.4);
+            c.disc(x, y, tile * 0.5, color, al / 6);
+        }
+        VfxKind::Cast(color) => {
+            c.ring(sx, sy, tile * (0.3 + 0.35 * t), 2.0, color, (200.0 * fade) as u32);
+            c.disc(sx, sy, tile * (0.3 + 0.2 * t), color, (60.0 * fade) as u32);
+        }
+        _ => {}
     }
 }
 

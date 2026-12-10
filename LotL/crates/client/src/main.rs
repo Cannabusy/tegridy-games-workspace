@@ -472,10 +472,10 @@ fn main() {
             window_bytes = link.bytes_in.load(std::sync::atomic::Ordering::Relaxed);
             seen = [seen[0] || g.in_lobby(), seen[1] || !g.in_lobby() && !g.in_dungeon(), seen[2] || g.in_dungeon()];
             if args.busiest {
-                // Monsters near the middle of the view, bosses most of all, and bullets in the air.
+                // Monsters near the middle of the view, bosses most of all, bullets in the air and flashes.
                 let past = g.past_tick(now);
                 let near = g.ents.iter().filter(|(id, e)| **id & MONSTER_BIT != 0 && (e.at(past).0 - me.0).hypot(e.at(past).1 - me.1) < 8.0);
-                let score = near.map(|(_, e)| if g.content.monster((e.bits >> 5 & 31) as u8).boss { 400 } else { 20 }).sum::<usize>() + meter.bullets + args.dungeon as usize * g.in_dungeon() as usize * 1000;
+                let score = near.map(|(_, e)| if g.content.monster((e.bits >> 5 & 31) as u8).boss { 400 } else { 20 }).sum::<usize>() + meter.bullets + g.vfx.iter().filter(|f| f.overlay()).count() * 30 + args.dungeon as usize * g.in_dungeon() as usize * 1000;
                 if score > busiest {
                     busiest = score;
                     busiest_px = canvas.px.clone();
