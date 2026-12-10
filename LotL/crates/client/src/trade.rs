@@ -123,7 +123,7 @@ fn code_icon(art: &Art, code: u64) -> Option<&Sprite> {
     }
     if code & STACKABLE != 0 {
         return match code & !STACKABLE {
-            2 => art.named_icon("gem"),
+            k @ 0..=2 => art.icon(item::material(k as u8, 1)),
             3 => art.named_icon("potion-hp"),
             _ => art.named_icon("potion-green"),
         };
@@ -437,7 +437,7 @@ impl Trade {
                 let k = row * COLS + col;
                 let sx = gx + col as i32 * pitch;
                 let v = if self.bank_drag == Some(k) { 0 } else { st.vault[k] };
-                slot_box(c, art, ev, sx, sy, s, v, 1, ACCENT);
+                slot_box(c, art, ev, sx, sy, s, v, item::stack_count(v), ACCENT);
                 if inside(ev, sx, sy, s, s) {
                     hover = Some(k);
                 }
@@ -709,9 +709,14 @@ impl Trade {
             }
         } else {
             for &id in g.pack.iter().filter(|&&i| i != 0) {
+                // Material stacks sell as the stackable good, all stacks of it together.
+                let (id, n) = match item::material_of(id) {
+                    Some(k) => (town::stackable(k as usize), item::stack_count(id)),
+                    None => (id, 1),
+                };
                 match choices.iter_mut().find(|(c, _)| *c == id) {
-                    Some(e) => e.1 += 1,
-                    None => choices.push((id, 1)),
+                    Some(e) => e.1 += n,
+                    None => choices.push((id, n)),
                 }
             }
             if g.me.potions > 0 {
@@ -724,7 +729,7 @@ impl Trade {
                 }
             }
             if choices.is_empty() {
-                c.text(&art.small, x + 16, y + 110, "Nothing to sell. Gear you carry, potions and pet eggs can be sold here.", SOFT);
+                c.text(&art.small, x + 16, y + 110, "Nothing to sell. Gear you carry, materials, potions and pet eggs can be sold here.", SOFT);
             }
         }
         let (s, per) = (48, ((w - 32) / 54) as usize);
@@ -769,6 +774,8 @@ impl Trade {
             u32::MAX
         } else if let Some(r) = town::egg_of(code) {
             g.pets.book.eggs.iter().filter(|e| e.rarity == r).count() as u32
+        } else if code & STACKABLE != 0 && (code & !STACKABLE) < 3 {
+            item::stack_total(&g.pack, (code & !STACKABLE) as u8)
         } else if code & STACKABLE != 0 {
             g.me.potions as u32
         } else {

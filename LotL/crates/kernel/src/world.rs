@@ -218,6 +218,29 @@ impl Character {
         taken
     }
 
+    /// Take up to `n` of a crafting material (`HERB`, `ORE`, `ESSENCE`): a player's from its
+    /// pack stacks, a resident's from its count. Keeps `inv` in step (not the ledger).
+    pub fn take_stock(&mut self, k: usize, n: u32) -> u32 {
+        let taken = if self.kind == Kind::Visitor { item::stack_out(&mut self.pack, k as u8, n) } else { n.min(self.inv[k]) };
+        self.inv[k] -= taken;
+        self.inv_rev += (taken > 0) as u32;
+        taken
+    }
+
+    /// Room for a crafting material: a player's pack stacks and empty slots, a resident's
+    /// without limit.
+    pub fn stock_room(&self, k: usize) -> u32 {
+        if self.kind == Kind::Visitor { item::stack_room(&self.pack, k as u8) } else { u32::MAX }
+    }
+
+    /// Give up to `n` of a crafting material (as `stock_room` allows). Returns how many.
+    pub fn give_stock(&mut self, k: usize, n: u32) -> u32 {
+        let given = if self.kind == Kind::Visitor { item::stack_into(&mut self.pack, k as u8, n) } else { n };
+        self.inv[k] += given;
+        self.inv_rev += (given > 0) as u32;
+        given
+    }
+
     /// Whether drinking this consumable kind now would do anything.
     pub fn can_drink(&self, kind: u8) -> bool {
         match kind {
@@ -936,8 +959,18 @@ impl World {
     /// what the character holds now, so the conservation audit still balances.
     #[allow(clippy::too_many_arguments)]
     pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [Gear; EQUIP_SLOTS], pack: [Gear; PACK_SLOTS], quick: [Quick; QUICK_SLOTS]) {
-        let mut inv = inv;
+        let (mut inv, mut pack) = (inv, pack);
         let c = &mut self.chars[id as usize];
+        if c.kind == Kind::Visitor {
+            // A player's materials are its pack stacks. A save from before held only counts:
+            // those become stacks, as far as the pack has room.
+            for k in [HERB, ORE, ESSENCE] {
+                if item::stack_total(&pack, k as u8) == 0 {
+                    item::stack_into(&mut pack, k as u8, inv[k]);
+                }
+                inv[k] = item::stack_total(&pack, k as u8);
+            }
+        }
         let quick = quick.map(|(k, n)| if (k as usize) < item::POTION_NAMES.len() { (k, n.min(QUICK_MAX as u8)) } else { (0, 0) });
         if c.kind == Kind::Visitor {
             inv[POTION] = quick.iter().filter(|q| q.0 == 0).map(|q| q.1 as u32).sum();
@@ -1085,7 +1118,7 @@ impl World {
         self.ledger.gold_burned += back;
     }
 
-    fn spawn_point(&self, id: u32) -> V2 {
+    pub fn spawn_point(&self, id: u32) -> V2 {
         let r = mix(self.cfg.seed ^ ((id as u64) << 20) ^ P_SPAWN as u64);
         // Anywhere in the southern two thirds of the lobby: the portal's end is kept clear.
         let angle = (4096 + below(r >> 20, 24576)) as Angle;
@@ -1116,6 +1149,7 @@ impl World {
         let mut cmds = std::mem::take(&mut self.commands);
         for (id, cmd) in cmds.drain(..) {
             self.apply(id, cmd);
+            self.sync_stock(id);
         }
         self.commands = cmds;
 
@@ -1828,8 +1862,7 @@ impl World {
         }
         let c = &mut self.chars[id as usize];
         for item in [HERB, ORE, ESSENCE] {
-            let l = c.inv[item] / 2;
-            c.inv[item] -= l;
+            let l = c.take_stock(item, c.inv[item] / 2);
             self.ledger.burned[item] += l as u64;
         }
         self.stats.deaths += 1;
@@ -1936,10 +1969,17 @@ impl World {
         // players and residents at the Market.
         let (herb, ore, essence) = DROPS[tier as usize - 1];
         let r = roll(seed ^ ((idx as u64) << 8), tick, P_LOOT);
+        let visitor = c.kind == Kind::Visitor;
+        let mut mats = [false; 3];
         for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
             if below(rr, 100) < pct {
-                c.inv[item] += 1;
-                self.ledger.minted[item] += 1;
+                if visitor {
+                    // A player's land in the loot bag, as items, to be picked up.
+                    mats[item] = true;
+                } else {
+                    c.inv[item] += 1;
+                    self.ledger.minted[item] += 1;
+                }
             }
         }
         c.xp += xp_per_kill(tier) * def.reward_pct / 100 * (100 + c.worn_sum(Effect::Xp).max(0) as u32) / 100;
@@ -1985,6 +2025,9 @@ impl World {
             if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
+        }
+        for k in (0..3).filter(|&k| mats[k]) {
+            self.drop_material(owner, at, k as u8);
         }
         for id in drops.into_iter().filter(|&id| id != 0) {
             let c = &mut self.chars[owner as usize];
@@ -2337,6 +2380,40 @@ impl World {
         self.bags.push(Bag { pos: at, items, owner, expires });
     }
 
+    /// One crafting material into the owner's loot bag here: onto a stack of it if there is
+    /// one with room, else as a new item.
+    fn drop_material(&mut self, owner: u32, at: V2, kind: u8) {
+        let near = |b: &Bag| b.owner == owner && b.pos.dist2(at) <= sq(ONE * 3 / 2);
+        for b in self.bags.iter_mut().filter(|b| near(b)) {
+            if let Some(g) = b.items.iter_mut().find(|g| item::material_of(**g) == Some(kind) && item::stack_count(**g) < item::STACK_MAX) {
+                *g = item::with_stack(*g, item::stack_count(*g) + 1);
+                b.expires = self.tick + BAG_TTL;
+                self.chars[owner as usize].inv_rev += 1;
+                return;
+            }
+        }
+        self.drop_item(owner, at, item::material(kind, 1));
+    }
+
+    /// A player's materials are its pack stacks: after anything that may have moved some in or
+    /// out (a pickup, a drop on the ground, the bank), `inv` follows them and the ledger counts
+    /// the difference as found or lost.
+    fn sync_stock(&mut self, id: u32) {
+        let c = &mut self.chars[id as usize];
+        if c.kind != Kind::Visitor {
+            return;
+        }
+        for k in [HERB, ORE, ESSENCE] {
+            let held = item::stack_total(&c.pack, k as u8);
+            if held > c.inv[k] {
+                self.ledger.minted[k] += (held - c.inv[k]) as u64;
+            } else {
+                self.ledger.burned[k] += (c.inv[k] - held) as u64;
+            }
+            c.inv[k] = held;
+        }
+    }
+
     /// The bag a character is standing on, if any.
     fn bag_under(&self, id: u32) -> Option<usize> {
         let pos = self.chars[id as usize].pos;
@@ -2376,7 +2453,16 @@ impl World {
             bag
         };
         let expires = self.tick + BAG_TTL;
-        for (at, what) in [(from, b), (to, a)] {
+        // A material onto a stack of the same: it joins the stack as far as there is room,
+        // and the rest stays where it was. Anything else swaps.
+        let (back, there) = match (item::material_of(a), item::material_of(b)) {
+            (Some(x), Some(y)) if x == y => {
+                let k = item::stack_count(a).min(item::STACK_MAX.saturating_sub(item::stack_count(b)));
+                (item::with_stack(a, item::stack_count(a) - k), item::with_stack(b, item::stack_count(b) + k))
+            }
+            _ => (b, a),
+        };
+        for (at, what) in [(from, back), (to, there)] {
             match at {
                 0..AT_PACK => self.chars[id as usize].equip[at as usize] = what,
                 AT_PACK..AT_BAG => self.chars[id as usize].pack[(at - AT_PACK) as usize] = what,
@@ -2708,7 +2794,7 @@ impl World {
             Command::Craft { potions } if in_town => {
                 let n = potions.min(c.inv[HERB] / HERBS_PER_POTION);
                 let n = n.min(potion_room(c));
-                c.inv[HERB] -= HERBS_PER_POTION * n;
+                c.take_stock(HERB, HERBS_PER_POTION * n);
                 let minted = give_potions(c, n);
                 self.ledger.burned[HERB] += (HERBS_PER_POTION * n) as u64;
                 self.ledger.minted[POTION] += minted as u64;
@@ -2716,8 +2802,8 @@ impl World {
             Command::Upgrade if in_town && c.weapon < MAX_WEAPON => {
                 let (ore, essence, fee) = upgrade_cost(c.weapon);
                 if c.inv[ORE] >= ore && c.inv[ESSENCE] >= essence && c.bank >= fee {
-                    c.inv[ORE] -= ore;
-                    c.inv[ESSENCE] -= essence;
+                    c.take_stock(ORE, ore);
+                    c.take_stock(ESSENCE, essence);
                     c.bank -= fee;
                     // The smith reworks what is worn: weapon and armour both go up a tier.
                     let weapon = c.weapon + 1;
@@ -2895,6 +2981,8 @@ impl World {
                     }
                     if k == POTION && c.kind == Kind::Visitor {
                         c.quick_take(0, qty);
+                    } else if k < POTION {
+                        c.take_stock(k, qty);
                     } else {
                         c.inv[k] -= qty;
                     }
@@ -2935,6 +3023,7 @@ impl World {
                 let stack = (o.code & town::STACKABLE != 0).then(|| (o.code & !town::STACKABLE) as usize);
                 let room = match stack {
                     Some(POTION) => potion_room(&self.chars[i]),
+                    Some(k) if k < POTION => self.chars[i].stock_room(k),
                     Some(_) => u32::MAX,
                     None => self.chars[i].pack.iter().filter(|&&x| x == 0).count() as u32,
                 };
@@ -2944,6 +3033,7 @@ impl World {
                 match stack {
                     // Bought potions leave the ledger's count as far as they become pack items.
                     Some(POTION) => self.ledger.burned[POTION] += (items - give_potions(c, items)) as u64,
+                    Some(k) if k < POTION => self.ledger.burned[k] += (items - c.give_stock(k, items)) as u64,
                     Some(k) => c.inv[k] += items,
                     None => {
                         for _ in 0..items {
@@ -2968,6 +3058,7 @@ impl World {
         match r.side {
             Side::Buy => c.bank += r.price * r.qty as i64,
             Side::Sell if r.item == POTION => self.ledger.burned[POTION] += (r.qty - give_potions(c, r.qty)) as u64,
+            Side::Sell if r.item < POTION => self.ledger.burned[r.item] += (r.qty - c.give_stock(r.item, r.qty)) as u64,
             Side::Sell => c.inv[r.item] += r.qty,
         }
     }

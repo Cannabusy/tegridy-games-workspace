@@ -169,6 +169,29 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
             p.fill(0x8A6238, |x, y| (x - 0.5).abs() < 0.1 && y > 0.12 && y < 0.22);
             p.fill(0xFFFFFF, |x, y| (x - 0.4).hypot(y - 0.56) < 0.04);
         }
+        (item::MATERIAL, 0) => {
+            // A bundle of herbs: three leaves on stems, tied.
+            let leaf = |x: f32, y: f32, cx: f32, cy: f32, a: f32| {
+                let (dx, dy) = (x - cx, y - cy);
+                let (u, v) = (dx * a.cos() + dy * a.sin(), -dx * a.sin() + dy * a.cos());
+                (u / 0.2).powi(2) + (v / 0.09).powi(2) < 1.0
+            };
+            p.fill(0x3E6B2A, |x, y| seg(x, y, 0.5, 0.86, 0.32, 0.36, 0.025) || seg(x, y, 0.5, 0.86, 0.5, 0.3, 0.025) || seg(x, y, 0.5, 0.86, 0.68, 0.36, 0.025));
+            p.fill(0x2F5A22, |x, y| leaf(x, y, 0.3, 0.32, -1.1) || leaf(x, y, 0.7, 0.32, 1.1) || leaf(x, y, 0.5, 0.24, 1.57));
+            p.fill(0x6DB04A, |x, y| leaf(x, y, 0.31, 0.33, -1.1) && x > 0.27 || leaf(x, y, 0.69, 0.33, 1.1) && x < 0.73 || leaf(x, y, 0.5, 0.25, 1.57) && (x - 0.5).abs() < 0.05);
+            p.fill(0xA3D67A, |x, y| seg(x, y, 0.5, 0.36, 0.5, 0.14, 0.012));
+            p.fill(0x8A6238, |x, y| (y - 0.7).abs() < 0.035 && (x - 0.5).abs() < 0.07);
+        }
+        (item::MATERIAL, _) => {
+            // A lump of ore: grey rock with bright flecks of metal.
+            let rock = |x: f32, y: f32, g: f32| ((x - 0.5) / (0.34 + g)).powi(2) + ((y - 0.58) / (0.26 + g)).powi(2) < 1.0 && y > 0.3 - g;
+            p.fill(0x2E3034, |x, y| rock(x, y, 0.03));
+            p.fill(0x6E6A64, |x, y| rock(x, y, 0.0));
+            p.fill(0x8E8A82, |x, y| rock(x, y, 0.0) && x + y < 0.95);
+            for (fx, fy) in [(0.38, 0.52), (0.58, 0.48), (0.62, 0.66), (0.44, 0.7), (0.3, 0.62)] {
+                p.fill(0xE8C878, move |x, y| (x - fx).hypot(y - fy) < 0.035);
+            }
+        }
         (item::RING, _) => {
             p.fill(0xD9B44A, |x, y| {
                 let d = (x - 0.5).hypot(y - 0.58);
@@ -213,6 +236,8 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
         }
         .to_string(),
         item::POTION => ["potion-hp", "potion-mp", "tincture-fury", "tincture-ward"][it.kind as usize & 3].to_string(),
+        // Herb and ore are painted; essence is the gem the Market already shows for it.
+        item::MATERIAL => ["herb", "ore", "gem"][(it.kind as usize).min(2)].to_string(),
         _ => format!("{}/{}", it.kind_name(), it.tier),
     }
 }

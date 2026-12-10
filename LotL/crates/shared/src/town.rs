@@ -274,7 +274,7 @@ pub fn tradeable(code: u64) -> bool {
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
 pub fn catalogue() -> Vec<u64> {
-    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION))).collect()
+    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION && it.slot != item::MATERIAL))).collect()
 }
 
 #[cfg(test)]

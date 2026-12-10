@@ -1200,3 +1200,72 @@ fn residents_spread_over_two_realms() {
     assert!(a <= RESIDENT_SHARE && b <= RESIDENT_SHARE, "residents {a} and {b}");
     assert!(a + b > 100, "most residents are out hunting: {a} + {b}");
 }
+
+/// Herbs, ore and essence: a player's drop in the loot bag as items, stack in the pack (up to
+/// `STACK_MAX` a slot), and are counted as held only while carried.
+#[test]
+fn materials_drop_in_the_bag_and_stack() {
+    use lw_kernel::class::*;
+    use lw_kernel::item::{self, AT_BAG, AT_PACK};
+    use lw_kernel::world::Command;
+    let content = lw_kernel::content::Content::shipped();
+    let mut w = World::new(WorldConfig { seed: 7, seats: 0, side_tiles: 160, camps: 0 }, std::sync::Arc::new(content));
+    w.sites.clear();
+    let id = w.add_character(Kind::Visitor, 1, KNIGHT);
+    w.set_online(id, true);
+    let me = |w: &World| w.chars[id as usize];
+    w.chars[id as usize].pos = w.terrain.realm();
+    // Kill a few monsters: their materials are in the bag, not in the counts.
+    let sword = w.content.player_shots[1];
+    for k in 0..12 {
+        let at = V2::new(w.terrain.realm().x + tiles(1), w.terrain.realm().y);
+        let m = w.spawn_monster(0, 5, at);
+        w.monsters[m as usize].hp = 1;
+        w.volleys.push(Volley { origin: at, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0 });
+        for _ in 0..secs(1) {
+            w.step();
+            w.chars[id as usize].hp = me(&w).max_hp();
+        }
+        let _ = k;
+    }
+    let in_bags: Vec<item::Gear> = w.bags.iter().filter(|b| b.owner == id).flat_map(|b| b.items).filter(|&g| item::material_of(g).is_some()).collect();
+    assert!(!in_bags.is_empty(), "twelve tier-5 kills leave some material");
+    assert_eq!(me(&w).inv[ORE] + me(&w).inv[HERB] + me(&w).inv[ESSENCE], 0);
+    // One stack per material in a bag: the same material joins it.
+    let mut kinds: Vec<u8> = in_bags.iter().filter_map(|&g| item::material_of(g)).collect();
+    let n = kinds.len();
+    kinds.sort_unstable();
+    kinds.dedup();
+    assert!(kinds.len() == n || w.bags.iter().filter(|b| b.owner == id).count() > 1);
+    w.audit().expect("materials in a bag are not yet anyone's");
+
+    // In the pack: picked up, counted; dropped again, not.
+    w.bags.clear();
+    w.chars[id as usize].pack[3] = item::material(0, 5);
+    w.chars[id as usize].pack[4] = item::material(0, 97);
+    w.command(id, Command::MoveItem { from: AT_PACK + 3, to: AT_PACK + 4 });
+    w.step();
+    assert_eq!((me(&w).pack[3], me(&w).pack[4], me(&w).inv[HERB]), (item::material(0, 3), item::material(0, 99), 102));
+    w.command(id, Command::MoveItem { from: AT_PACK + 3, to: AT_BAG });
+    w.step();
+    assert_eq!((me(&w).pack[3], me(&w).inv[HERB]), (0, 99));
+    w.command(id, Command::MoveItem { from: AT_BAG, to: AT_PACK + 6 });
+    w.step();
+    assert_eq!((me(&w).pack[6], me(&w).inv[HERB]), (item::material(0, 3), 102));
+    // Brewing takes from the stacks, last first, and the potions go to the quick slots.
+    w.chars[id as usize].pos = w.spawn_point(id);
+    let (q0, h0) = (me(&w).quick, me(&w).inv[POTION]);
+    w.command(id, Command::Craft { potions: 2 });
+    w.step();
+    assert_eq!((me(&w).pack[6], me(&w).pack[4], me(&w).inv[HERB]), (0, item::material(0, 96), 96));
+    assert_eq!(me(&w).inv[POTION], h0 + 2, "one joins the stack of five, the other starts a stack in an empty quick slot");
+    assert_ne!(me(&w).quick, q0);
+    w.audit().expect("materials and potions are all accounted for");
+
+    // An old save's counts become stacks in the pack.
+    let mut inv = [0; 4];
+    inv[ORE] = 120;
+    w.restore_character(id, 3, 0, 0, 0, inv, me(&w).equip, [0; 12], [(0, 2), (0, 0), (0, 0), (0, 0)]);
+    assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, 99), item::material(1, 21), 120, 2));
+    w.audit().expect("a restore balances the ledger");
+}

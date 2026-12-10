@@ -962,3 +962,20 @@ for 10 s" and "monsters don't stack".
   bound elsewhere swaps over; movement/camera/Space/Esc/Enter/F3/R/T are reserved), Defaults
   button. Pack slots show their key in the corner.
 
+### Materials are loot-bag items (protocol 23)
+
+- Austin (2026-12-10): every drop lands in the loot bag. A player's herbs, ore and essence now
+  drop as items (`item::MATERIAL`, ids `MATERIAL_ITEM` 215-217) into the bag where the monster
+  fell, one stack per material per bag (`World::drop_material`). Residents still count theirs.
+- Materials stack in the pack, up to `STACK_MAX` (99) a slot: the stack size is the top byte of
+  the `Gear` (`STACK_SHIFT` 56; `item::material`, `stack_count`, `with_stack`, `stack_into`,
+  `stack_out`, `stack_total`, `stack_room`). Dragging a stack onto the same material merges.
+- For players `inv[HERB/ORE/ESSENCE]` always equals the pack stacks: `World::sync_stock` runs
+  after every command and mints or burns the difference (pickup, dropping on the ground, the
+  bank). Brewing, the Smith, Market sells, collects and refunds use `Character::take_stock`,
+  `give_stock`, `stock_room`. Death halves them from the stacks. Old saves' counts become
+  stacks in free pack slots on restore.
+- Client: count in the slot's corner, painted herb and ore icons (essence uses "gem"), material
+  stacks offered at the Market as the stackable good. Double-clicking a bag stack puts it on a
+  pack stack with room first.
+

@@ -42,16 +42,18 @@ pub const KEY: u8 = 4;
 pub const POTION: u8 = 5;
 /// Not worn: a token, used up from the pack for what it grants (a bank expansion).
 pub const TOKEN: u8 = 6;
+/// Not worn: a crafting material (herb, ore, essence), carried in stacks (`stack_count`).
+pub const MATERIAL: u8 = 7;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
-/// then the four quick slots (health, mana, Tincture of Fury, Tincture of Warding).
+/// then the four quick slots (any consumable in any of them).
 pub const AT_EQUIP: u8 = 0;
 pub const AT_PACK: u8 = 4;
 pub const AT_BAG: u8 = 16;
 pub const AT_QUICK: u8 = 24;
 pub const QUICK_SLOTS: usize = 4;
-/// The most potions a quick slot takes from loot (bought ones may stack higher).
+/// The most consumables a quick slot holds.
 pub const QUICK_MAX: u32 = 6;
 
 pub const MAX_TIER: u8 = 6;
@@ -87,6 +89,89 @@ pub const GOLD_POUCH_ODDS: u32 = 500_000;
 /// one from the pack puts it in your egg basket for the incubator (`lw_shared::pet`).
 pub const EGG_ITEM: u8 = GOLD_POUCH + 1;
 const EGG_END: u8 = EGG_ITEM + crate::pet::RARITIES as u8;
+
+/// Crafting materials, kinds 0 herb, 1 ore, 2 essence (the kernel's `inv` indices). They drop
+/// in loot bags and stack in the pack: a stack's size is in the top byte of its `Gear`.
+pub const MATERIAL_ITEM: u8 = EGG_END;
+const MATERIAL_END: u8 = MATERIAL_ITEM + 3;
+pub const MATERIAL_NAMES: [&str; 3] = ["Herb", "Ore", "Essence"];
+pub const STACK_SHIFT: u32 = 56;
+/// The most of a material one slot holds.
+pub const STACK_MAX: u32 = 99;
+
+/// A stack of `n` (1 to `STACK_MAX`) of material `kind`.
+pub const fn material(kind: u8, n: u32) -> Gear {
+    (MATERIAL_ITEM + kind) as Gear | ((n as Gear) << STACK_SHIFT)
+}
+
+/// The material kind of an item, if it is one.
+pub const fn material_of(g: Gear) -> Option<u8> {
+    let id = base(g);
+    if id >= MATERIAL_ITEM && id < MATERIAL_END { Some(id - MATERIAL_ITEM) } else { None }
+}
+
+/// How many a slot holds: a material stack's size, else 1 (0 for an empty slot).
+pub const fn stack_count(g: Gear) -> u32 {
+    if g == 0 {
+        0
+    } else if material_of(g).is_some() {
+        let n = (g >> STACK_SHIFT) as u32;
+        if n == 0 { 1 } else { n }
+    } else {
+        1
+    }
+}
+
+/// The same material with a different stack size (0 empties the slot).
+pub const fn with_stack(g: Gear, n: u32) -> Gear {
+    if n == 0 { 0 } else { (g & ((1 << STACK_SHIFT) - 1)) | ((n as Gear) << STACK_SHIFT) }
+}
+
+/// How many more of material `kind` these slots could hold.
+pub fn stack_room(slots: &[Gear], kind: u8) -> u32 {
+    slots.iter().map(|&g| if g == 0 { STACK_MAX } else if material_of(g) == Some(kind) { STACK_MAX.saturating_sub(stack_count(g)) } else { 0 }).sum()
+}
+
+/// How many of material `kind` these slots hold.
+pub fn stack_total(slots: &[Gear], kind: u8) -> u32 {
+    slots.iter().filter(|&&g| material_of(g) == Some(kind)).map(|&g| stack_count(g)).sum()
+}
+
+/// Put up to `n` of material `kind` into these slots: onto its stacks first, then empty slots.
+/// Returns how many went in.
+pub fn stack_into(slots: &mut [Gear], kind: u8, n: u32) -> u32 {
+    let mut left = n;
+    for pass in 0..2 {
+        for g in slots.iter_mut() {
+            if left == 0 {
+                break;
+            }
+            if pass == 0 && material_of(*g) == Some(kind) {
+                let k = left.min(STACK_MAX.saturating_sub(stack_count(*g)));
+                *g = with_stack(*g, stack_count(*g) + k);
+                left -= k;
+            } else if pass == 1 && *g == 0 {
+                let k = left.min(STACK_MAX);
+                *g = material(kind, k);
+                left -= k;
+            }
+        }
+    }
+    n - left
+}
+
+/// Take up to `n` of material `kind` out of these slots, last slot first. Returns how many.
+pub fn stack_out(slots: &mut [Gear], kind: u8, n: u32) -> u32 {
+    let mut left = n;
+    for g in slots.iter_mut().rev() {
+        if left > 0 && material_of(*g) == Some(kind) {
+            let k = left.min(stack_count(*g));
+            *g = with_stack(*g, stack_count(*g) - k);
+            left -= k;
+        }
+    }
+    n - left
+}
 
 /// The egg item of a pet rarity.
 pub const fn egg_item(rarity: u8) -> Gear {
@@ -622,6 +707,7 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         GOLD_POUCH => return Some(Item { id, slot: TOKEN, kind: 1, tier: 0, mods: Mods::default() }),
         EGG_ITEM..EGG_END => return Some(Item { id, slot: TOKEN, kind: 2 + id - EGG_ITEM, tier: 0, mods: Mods::default() }),
         FURY_TINCTURE..TINCTURE_END => return Some(Item { id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
+        MATERIAL_ITEM..MATERIAL_END => return Some(Item { id, slot: MATERIAL, kind: id - MATERIAL_ITEM, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
             let (slot, tier) = (if off % 16 < 8 { WEAPON } else { ABILITY }, off % 8);
@@ -646,6 +732,7 @@ impl Item {
             ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][self.tier as usize & 7].to_string(),
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
+            MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
             TOKEN if self.kind == 1 => "Gold Pouch".to_string(),
             TOKEN if self.kind >= 2 => format!("{} Egg", crate::pet::RARITY_NAMES[(self.kind as usize - 2).min(crate::pet::RARITIES - 1)]),
             TOKEN => "Bank Expansion".to_string(),
@@ -723,10 +810,12 @@ impl Item {
             TOKEN if self.kind == 1 => "Double-click to open: 1 to 100 gold".to_string(),
             TOKEN if self.kind >= 2 => "Double-click: into your egg basket, to hatch in your hideout's incubator".to_string(),
             TOKEN => "Double-click: eight more bank slots".to_string(),
-            POTION if self.kind == 0 => format!("Restores {}% health. Goes in a quick slot (F)", crate::class::POTION_HEAL_PCT),
-            POTION if self.kind == 1 => format!("Restores {}% mana. Goes in a quick slot (V)", crate::class::POTION_MANA_PCT),
-            POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%. Quick slot (G)", crate::class::TINCTURE_SECS),
-            POTION => format!("Armored for {} s: Defence counts half again. Quick slot (B)", crate::class::TINCTURE_SECS),
+            POTION if self.kind == 0 => format!("Restores {}% health. Drag to a quick slot (stacks of 6)", crate::class::POTION_HEAL_PCT),
+            POTION if self.kind == 1 => format!("Restores {}% mana. Drag to a quick slot (stacks of 6)", crate::class::POTION_MANA_PCT),
+            POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%. Drag to a quick slot", crate::class::TINCTURE_SECS),
+            POTION => format!("Armored for {} s: Defence counts half again. Drag to a quick slot", crate::class::TINCTURE_SECS),
+            MATERIAL if self.kind == 0 => format!("Crafting material, stacks to {STACK_MAX}. Brewers make potions of it; sells at the Market"),
+            MATERIAL => format!("Crafting material, stacks to {STACK_MAX}. The Smith works with it; sells at the Market"),
             _ => {
                 // The base's own bonuses only: enchantments get their own lines.
                 let plain = Item { mods: Mods::default(), ..*self };

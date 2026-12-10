@@ -703,6 +703,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
         if let (Some(sprite), Some(it)) = (art.icon(id), item::item(id)) {
             c.blit(sprite, sx + S / 2, sy + S / 2, &Look::PLAIN);
+            // A stack shows how many.
+            if it.slot == item::MATERIAL {
+                let n = item::stack_count(id).to_string();
+                c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
+            }
             if it.slot <= item::RING {
                 c.text(small, sx + 3, sy + S - 17, &format!("T{}", it.tier), SOFT);
                 // One pip a filled enchantment slot, in the rarity's colour.
@@ -737,6 +742,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                         acts.extend(to.map(|q| AT_QUICK + q as u8).or(free).map(|to| Act::Move(at, to)));
                     }
                     (AT_PACK..AT_BAG, Some(it)) if it.fits(g.class, it.slot) => acts.push(Act::Move(at, it.slot)),
+                    (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::MATERIAL => {
+                        // Onto a stack of it in the pack with room, else an empty slot.
+                        let stack = g.pack.iter().position(|&p| item::material_of(p) == Some(it.kind) && item::stack_count(p) < item::STACK_MAX);
+                        acts.extend(stack.map(|i| AT_PACK + i as u8).or(free).map(|to| Act::Move(at, to)));
+                    }
                     (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => acts.extend(free.map(|to| Act::Move(at, to))),
                     _ => {}
                 }
