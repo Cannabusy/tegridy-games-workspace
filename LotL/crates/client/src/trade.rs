@@ -785,6 +785,21 @@ fn keeper(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, who: &str,
     }
     let (sx, sy) = v.at(x, y);
     let t = v.tile;
+    // A striped market stall round the keeper, if the art is there.
+    let stall = if sign == "Shop" { art.props.stall_shop.as_ref() } else { art.props.stall_market.as_ref() };
+    if let Some(st) = stall {
+        let (bx, by) = (sx as i32, (sy + 0.35 * t) as i32);
+        c.disc(sx, sy + 0.3 * t, 1.3 * t, 0x000000, 60);
+        st.draw(c, 0, bx, by, t, 1.0, &Look::PLAIN);
+        if let Some(k) = skin(art, who) {
+            // Feet behind the counter's cloth.
+            art.atlas.draw(c, k, IDLE, 16384u16.wrapping_sub(v.angle), At::Time(now), sx as i32, (sy - 0.5 * t) as i32, &Look::PLAIN);
+        }
+        st.draw(c, 1, bx, by, t, 1.0, &Look::PLAIN);
+        let _ = color;
+        art.tag(c, sx as i32, (sy - 2.95 * t) as i32, sign, 0xFFFFFF);
+        return;
+    }
     if let Some(k) = skin(art, who) {
         let mid = art.atlas.body_mid(k);
         art.atlas.draw(c, k, IDLE, 16384u16.wrapping_sub(v.angle), At::Time(now), sx as i32, (sy - 0.55 * t) as i32 + mid, &Look::PLAIN);
@@ -796,8 +811,8 @@ fn keeper(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, who: &str,
     c.fill(cx, cy, cw, ch, 0x7A4E26);
     c.fill(cx, cy, cw, (0.1 * t) as i32, 0xB07A3E);
     c.outline(cx, cy, cw, ch + (0.16 * t) as i32, 0x1A0F06);
-    let w = art.body.width(sign);
-    c.label(&art.body, sx as i32 - w / 2, (sy - 2.4 * t) as i32, sign, color);
+    let _ = color;
+    art.tag(c, sx as i32, (sy - 2.4 * t) as i32, sign, 0xFFFFFF);
 }
 
 /// The lobby's stations and the hideout's chests. Called by the world renderer, over the
@@ -820,7 +835,7 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
                 }
             }
             let t = format!("{}", k + 1);
-            c.label(&art.small, sx as i32 - art.small.width(&t) / 2, (sy - 1.3 * v.tile) as i32, &t, if open { RESIN } else { SOFT });
+            art.tag(c, sx as i32, (sy - 1.3 * v.tile) as i32, &t, if open { RESIN } else { 0xFFFFFF });
         }
         return;
     }
@@ -850,9 +865,9 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
             c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
             c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
         }
-        c.label(&art.body, sx as i32 - art.body.width("Your hideout") / 2, (sy - 1.9 * v.tile) as i32, "Your hideout", 0xD9C2FF);
+        art.tag(c, sx as i32, (sy - 1.9 * v.tile) as i32, "Hideout", 0xFFFFFF);
     }
-    keeper(c, art, v, town::station_at(l, town::EXCHANGE), "class-priest", "Grand Exchange", RESIN, now);
+    keeper(c, art, v, town::station_at(l, town::EXCHANGE), "class-paladin", "Grand Exchange", RESIN, now);
     keeper(c, art, v, town::station_at(l, town::SHOP), "renegade-commander", "Shop", HAZE, now);
     // Coin piles on the exchange's counter.
     if let Some(coins) = &art.props.coins {

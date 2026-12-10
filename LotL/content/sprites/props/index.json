@@ -30,6 +30,28 @@
   ],
   "fps": 0
  },
+ "stall-market": {
+  "file": "props/stall-market.png",
+  "frames": 2,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   60
+  ],
+  "fps": 0
+ },
+ "stall-shop": {
+  "file": "props/stall-shop.png",
+  "frames": 2,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   60
+  ],
+  "fps": 0
+ },
  "portal-ring": {
   "file": "props/portal-ring.png",
   "frames": 1,

@@ -320,15 +320,6 @@ fn dino_row(dx: f32, dy: f32) -> usize {
     ((a / std::f32::consts::FRAC_PI_4).round() as i32).rem_euclid(8) as usize
 }
 
-/// White text with a black outline, for names over the world.
-pub fn name_tag(c: &mut Canvas, font: &lw_draw::gfx::Font, cx: i32, y: i32, s: &str) {
-    let x = cx - font.width(s) / 2;
-    for (ox, oy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
-        c.text(font, x + ox, y + oy, s, 0x000000);
-    }
-    c.text(font, x, y, s, 0xFFFFFF);
-}
-
 /// Draw one owner's pet, its feet at (sx, sy).
 pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: u16, sx: i32, sy: i32) {
     let Some(f) = g.pets.followers.get(&owner) else { return };
@@ -414,7 +405,7 @@ pub fn draw_sitter(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, sx: 
     let (mx, my) = g.me_at(1.0);
     let face = crate::game::angle_of(my - at.y as f32 / ONE as f32, mx - at.x as f32 / ONE as f32);
     let top = art.atlas.draw(c, skin, IDLE, face.wrapping_sub(v.angle), At::Time(now), sx, sy + mid, &Look::PLAIN);
-    name_tag(c, &art.small, sx, sy + mid - top - art.small.line - 2, "Pet Sitter");
+    art.tag(c, sx, sy + mid - top - art.tag.line - 2, "Pet Sitter", 0xFFFFFF);
 }
 
 /// The incubator beside her: a straw nest in a crate under a warm lamp. Your own egg sits in
@@ -455,7 +446,7 @@ pub fn draw_incubator(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, s
         Some(_) => "Hatching...".into(),
         None => "Incubator".into(),
     };
-    name_tag(c, &art.small, sx as i32, lamp_y - px(30.0), &t);
+    art.tag(c, sx as i32, lamp_y - px(30.0), &t, 0xFFFFFF);
 }
 
 // ---- The Pets window ---------------------------------------------------------------------------

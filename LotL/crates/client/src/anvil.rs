@@ -136,5 +136,5 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
     rect(c, -2.0, -11.0, 4.0, 1.0, hot);
     c.disc(sx, sy - 10.5 * p, 3.0 * p, 0xFF9A3A, (40.0 + 60.0 * glow) as u32);
     let name = "Anvil";
-    c.label(&art.small, sx as i32 - art.small.width(name) / 2, (sy - 1.9 * t) as i32, name, 0xFFFFFF);
+    art.tag(c, sx as i32, (sy - 1.9 * t) as i32, name, 0xFFFFFF);
 }

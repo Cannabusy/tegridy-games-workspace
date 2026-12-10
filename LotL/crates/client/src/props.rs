@@ -111,6 +111,9 @@ pub struct Props {
     pub warp: Option<Prop>,
     pub sparkle: Option<Prop>,
     pub coins: Option<Prop>,
+    /// Market stalls: frame 0 the back (posts, awning), frame 1 the front (counter).
+    pub stall_market: Option<Prop>,
+    pub stall_shop: Option<Prop>,
 }
 
 impl Props {
@@ -126,11 +129,13 @@ impl Props {
             warp: read("warp", 2.9),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
+            stall_market: read("stall-market", 3.0),
+            stall_shop: read("stall-shop", 3.0),
         }
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
-        for p in [&mut self.bags, &mut self.chest, &mut self.ring, &mut self.swirl, &mut self.warp, &mut self.sparkle, &mut self.coins].into_iter().flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.ring, &mut self.swirl, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.stall_market, &mut self.stall_shop].into_iter().flatten() {
             p.rescale(tile_px);
         }
     }

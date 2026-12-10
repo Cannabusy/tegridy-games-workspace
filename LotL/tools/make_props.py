@@ -308,6 +308,64 @@ BAGS = [
 ]
 
 
+def make_stall(stripe, cloth, goods):
+    """A market stall, as two frames drawn around the keeper: the back (posts and a striped
+    awning) before them, the front (counter, cloth, wares) after. 64 x 64, feet at (32, 60)."""
+    W, H = 64, 64
+    back = np.zeros((H, W, 4), np.uint8)
+    front = np.zeros((H, W, 4), np.uint8)
+    wood = [rgba(c) for c in (0x3A2414, 0x5A3820, 0x7A4E2C, 0x9C6A3C, 0xC08A52)]
+
+    def post(a, x0, y0, y1):
+        a[y0:y1, x0:x0 + 3] = wood[1]
+        a[y0:y1, x0] = wood[2]
+        a[y0:y1, x0 + 2] = wood[0]
+
+    # Back: two tall posts and the awning across their tops, sloping down to the front.
+    post(back, 7, 12, 60)
+    post(back, 54, 12, 60)
+    red, cream = ramp(stripe[0], 3), ramp(stripe[1], 3)
+    for y in range(4, 22):
+        lean = (21 - y) // 3               # the roof leans back as it rises
+        x0, x1 = 3 + lean, 61 - lean
+        for x in range(x0, x1):
+            band = (((x + (21 - y) // 2) if y < 18 else x) // 6) % 2   # a straight valance below
+            shade = 2 if y < 10 else 1
+            back[y, x] = rgba((red if band == 0 else cream)[shade])
+    # The scalloped edge: one tongue a stripe.
+    for x in range(3, 61):
+        band = ((x) // 6) % 2
+        depth = int(3 - abs((x % 6) - 2.5) // 1.4)
+        for y in range(22, 22 + depth):
+            back[y, x] = rgba((red if band == 0 else cream)[0 if y == 21 + depth else 1])
+    back[17, 4:60] = rgba(red[0])             # the fold between roof and valance
+    back[3, 10:54] = wood[0]                  # ridge beam
+    # Front: counter on two legs, a cloth hanging from it, wares on top.
+    post(front, 9, 36, 60)
+    post(front, 52, 36, 60)
+    front[33:36, 6:58] = wood[4]              # top board, lit
+    front[36:38, 6:58] = wood[2]              # its front edge
+    front[38, 6:58] = wood[0]
+    for x in range(6, 58, 9):                 # plank joints
+        front[33:36, x] = wood[3]
+    cl = ramp(cloth, 4)
+    for y in range(39, 54):
+        for x in range(12, 52):
+            fold = (x - 12) % 8
+            front[y, x] = rgba(cl[1] if fold in (0, 7) else (cl[3] if fold == 3 else cl[2]))
+    for x in range(12, 52, 4):                # a stitched hem
+        front[52, x:x + 2] = rgba(cl[0])
+    rng = np.random.default_rng(7)
+    for i, (gx, gc) in enumerate(goods):      # round wares: fruit, bread, potions
+        g = ramp(gc, 3)
+        for dy in range(-2, 2):
+            for dx in range(-2, 3):
+                if dx * dx + dy * dy <= 5:
+                    front[32 + dy, gx + dx] = rgba(g[2] if (dx < 0 and dy < 0) else g[1])
+        front[33, gx - 1:gx + 2] = rgba(g[0])
+    return outline(Image.fromarray(back, "RGBA"), 0x1A0F0A), outline(Image.fromarray(front, "RGBA"), 0x1A0F0A)
+
+
 def make_chest(open_):
     """A banded wooden chest, 22 x 20, closed or open."""
     w, h = 22, 20
@@ -676,6 +734,8 @@ def main():
     bags = [make_bag(c, gem=g) for _, c, g in BAGS]
     prop("bags", bags, [9, 16], names=[n for n, _, _ in BAGS])
     prop("chest", [make_chest(False), make_chest(True)], [11, 18])
+    prop("stall-market", list(make_stall((0xC8464A, 0xF2E2C0), 0x2F6E6A, [(18, 0xD84A3A), (24, 0xE0A84A), (40, 0x7AC85A), (46, 0xD84A3A)])), [32, 60])
+    prop("stall-shop", list(make_stall((0x3E7A4E, 0xF2E2C0), 0x6A3A6A, [(17, 0xE04A5A), (22, 0x4A8AE0), (42, 0x8AD86A), (47, 0xE0C04A)])), [32, 60])
     prop("portal-ring", [make_portal_ring()], [20, 21])
     prop("portal-swirl", make_portal_swirl(), [20, 21], fps=10)
     prop("warp", make_warp(), [12, 52], fps=20)
