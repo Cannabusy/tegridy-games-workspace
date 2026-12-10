@@ -321,7 +321,8 @@ fn dino_row(dx: f32, dy: f32) -> usize {
 }
 
 /// Draw one owner's pet, its feet at (sx, sy).
-pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: u16, sx: i32, sy: i32) {
+pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: u16, sx: i32, sy: i32, alpha: u32) {
+    let look = Look { alpha, edge: alpha, ..Look::PLAIN };
     let Some(f) = g.pets.followers.get(&owner) else { return };
     let pa = &art.pets;
     let since = (now - f.attack_at) as f32;
@@ -334,13 +335,13 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
         sy += (ay - sy) * k * 0.6 - k * 0.3 * v.tile;
     }
     let ring = pet::RARITY_COLOR[f.rarity as usize % pet::RARITIES];
-    c.disc(sx, sy, 0.28 * v.tile, 0x000000, 60);
+    c.disc(sx, sy, 0.28 * v.tile, 0x000000, 60 * alpha / 256);
     if f.rarity >= 2 {
         // Rare and better pets glow faintly in their rarity's colour.
-        c.ring(sx, sy - 0.05 * v.tile, 0.34 * v.tile, 1.5, ring, 70 + 30 * f.rarity as u32);
+        c.ring(sx, sy - 0.05 * v.tile, 0.34 * v.tile, 1.5, ring, (70 + 30 * f.rarity as u32) * alpha / 256);
     }
     if !pa.loaded {
-        c.disc(sx, sy - 0.3 * v.tile, 0.25 * v.tile, ring, 256);
+        c.disc(sx, sy - 0.3 * v.tile, 0.25 * v.tile, ring, alpha);
         return;
     }
     let screen_left = {
@@ -369,7 +370,7 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
             }
             let frame = ((now + owner as f64 * 0.31) * fps) as usize % clip.len();
             let s = &clip[frame][screen_left as usize];
-            c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / CAT_PX, &Look::PLAIN);
+            c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / CAT_PX, &look);
         }
         PetLook::Dino(n) => {
             let Some(d) = pa.dino(n) else { return };
@@ -388,7 +389,7 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
             let row = dino_row(b.0 - a.0, b.1 - a.1);
             let frame = if since < 0.45 { ((since * fps as f32) as usize).min(7) } else { ((now + owner as f64 * 0.31) * fps) as usize % 8 };
             if let Some(s) = clip.get(row).and_then(|r| r.get(frame)) {
-                c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / DINO_PX, &Look::PLAIN);
+                c.blit_scaled(s, sx as i32, sy as i32 + (0.05 * v.tile) as i32, v.tile / DINO_PX, &look);
             }
         }
         PetLook::Retired => {}

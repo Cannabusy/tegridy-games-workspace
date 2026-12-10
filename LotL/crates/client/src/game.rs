@@ -119,6 +119,8 @@ pub struct Vol {
     /// Drawn on the delayed timeline, with the characters it came from.
     pub delayed: bool,
     pub mine: bool,
+    /// Another player's (or their pet's): drawn at the "Other players' shots" opacity.
+    pub other: bool,
 }
 
 impl Vol {
@@ -570,6 +572,9 @@ impl Game {
                 live: if v.count >= 64 { !0 } else { (1u64 << v.count) - 1 },
                 delayed: !hostile,
                 mine: false,
+                // Not an enemy's, and not yours (your abilities were matched to your casts
+                // above; your pet shoots from where you stand).
+                other: !hostile && (v.flags & VF_PET == 0 || (x - tiles_f(self.pos.x)).hypot(y - tiles_f(self.pos.y)) > 1.5),
             });
         }
         self.casts.retain(|c| arrival - c.0 < 1.5);
@@ -711,6 +716,7 @@ impl Game {
                 live: (1u64 << w.shots) - 1,
                 delayed: true,
                 mine: false,
+                other: true,
             });
         }
     }
@@ -780,6 +786,7 @@ impl Game {
                 live: (1u64 << spec.shots) - 1,
                 delayed: false,
                 mine: true,
+                other: false,
             });
         }
         let a = &def.ability;
@@ -802,6 +809,7 @@ impl Game {
                 live: if heal { 0 } else { (1u64 << a.shots) - 1 },
                 delayed: false,
                 mine: true,
+                other: false,
             });
         }
         sent

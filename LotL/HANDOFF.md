@@ -405,6 +405,10 @@ for 10 s" and "monsters don't stack".
   incubator. Wire: `S_PETBOOK` (your book, on change), `S_PETS` (pets near you, once a second),
   `ACT_PET`, `VF_PET`. Saved as one `pets=` field on the character line, read through
   `persist::take_field`, so `persist::Saved` has no column for it.
+- Drawing: pets are drawn before every character (a character always stands in front of
+  pets), at the Settings "Pets opacity" (default 40%, 0 hides). Settings also has "Other
+  players' shots" (default 60%, 0 hides): `Vol::other` marks other players' and their pets'
+  volleys; enemy shots and your own stay solid.
 - Art: `python tools/import_pets.py --packs <folder with the pack zips and the dinosaur .rar>`
   rebuilds `content/sprites/pets/` (dinosaurs: every other frame, 8 a row, rows E SE S SW W NW
   N NE; read lazily by the client). Headless check: `--station pets`. Tests: `kernel/tests/pets.rs` and `shared/src/pet.rs`.

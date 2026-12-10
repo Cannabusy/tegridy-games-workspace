@@ -555,6 +555,11 @@ pub struct Settings {
     /// How solid other players are drawn, in percent. 55 = 45% transparent. You (and, once
     /// there is a social system, your friends and clan) are always drawn solid.
     pub player_opacity: u32,
+    /// How solid pets are drawn (everyone's), in percent; 0 hides them. 40 = 60% transparent.
+    pub pet_opacity: u32,
+    /// How solid other players' projectiles are drawn, in percent; 0 hides them. Enemy
+    /// projectiles and your own are always solid.
+    pub shot_opacity: u32,
     /// Show the ring around you that is your hit circle.
     pub hit_ring: bool,
     /// The F3 performance panel.
@@ -569,7 +574,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1 }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1 }
     }
 }
 
@@ -582,6 +587,8 @@ impl Settings {
             let num = v.parse::<u32>().ok();
             match k {
                 "player_opacity" => s.player_opacity = num.unwrap_or(s.player_opacity).clamp(20, 100),
+                "pet_opacity" => s.pet_opacity = num.unwrap_or(s.pet_opacity).min(100),
+                "shot_opacity" => s.shot_opacity = num.unwrap_or(s.shot_opacity).min(100),
                 "hit_ring" => s.hit_ring = v == "1" || v == "true",
                 "perf" => s.perf = v == "1" || v == "true",
                 "turn_speed" => s.turn_speed = num.unwrap_or(s.turn_speed).clamp(25, 300),
@@ -595,8 +602,8 @@ impl Settings {
 
     pub fn save(&self, path: &std::path::Path) {
         let text = format!(
-            "player_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\n",
-            self.player_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor
         );
         let _ = std::fs::write(path, text);
     }
@@ -604,6 +611,16 @@ impl Settings {
     /// Player opacity as a draw alpha, 0..=256.
     pub fn player_alpha(&self) -> u32 {
         self.player_opacity * 256 / 100
+    }
+
+    /// Pet opacity as a draw alpha, 0..=256.
+    pub fn pet_alpha(&self) -> u32 {
+        self.pet_opacity * 256 / 100
+    }
+
+    /// Other players' projectiles' opacity as a draw alpha, 0..=256.
+    pub fn shot_alpha(&self) -> u32 {
+        self.shot_opacity * 256 / 100
     }
 }
 
@@ -659,7 +676,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             }
         }
         Page::Settings => {
-            let (w, ph) = (440, 450);
+            let (w, ph) = (440, 550);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("SETTINGS") / 2, y + 12, "SETTINGS", ACCENT);
@@ -674,6 +691,12 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             };
             let d = stepper(c, "Other players opacity", format!("{}%", s.player_opacity), row);
             s.player_opacity = (s.player_opacity as i32 + d * 5).clamp(20, 100) as u32;
+            row += 50;
+            let d = stepper(c, "Pets opacity", if s.pet_opacity == 0 { "Hidden".into() } else { format!("{}%", s.pet_opacity) }, row);
+            s.pet_opacity = (s.pet_opacity as i32 + d * 10).clamp(0, 100) as u32;
+            row += 50;
+            let d = stepper(c, "Other players' shots", if s.shot_opacity == 0 { "Hidden".into() } else { format!("{}%", s.shot_opacity) }, row);
+            s.shot_opacity = (s.shot_opacity as i32 + d * 10).clamp(0, 100) as u32;
             row += 50;
             let d = stepper(c, "Zoom", format!("{} tiles", s.zoom), row);
             s.zoom = (s.zoom as i32 - d * 2).clamp(16, 36) as u32;

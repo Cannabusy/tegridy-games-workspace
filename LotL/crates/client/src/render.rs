@@ -101,7 +101,7 @@ fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, color: u32, now: 
     c.disc(sx, sy, r * 0.22, 0xFFFFFF, 200);
 }
 
-pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64, player_alpha: u32, hit_ring: bool) {
+pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64, player_alpha: u32, hit_ring: bool, pet_alpha: u32, shot_alpha: u32) {
     let past = g.past_tick(now);
     let present = g.present_tick(alpha);
 
@@ -185,18 +185,25 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(x, y);
         order.push((sx, sy, if k == 0 { Draw::Sitter } else { Draw::Incubator }));
     }
-    order.sort_by(|a, b| a.1.total_cmp(&b.1));
+    // Pets first, so every character stands in front of them; the rest back to front.
+    order.sort_by(|a, b| (!matches!(a.2, Draw::Pet(_))).cmp(&!matches!(b.2, Draw::Pet(_))).then(a.1.total_cmp(&b.1)));
 
     let local = g.ticks as f64 + alpha;
     for (fx, fy, what) in &order {
         let (sx, sy) = (fx.round() as i32, fy.round() as i32);
-        draw_one(c, art, g, v, now, past, local, player_alpha, hit_ring, sx, sy, what);
+        if matches!(what, Draw::Pet(_)) {
+            if pet_alpha > 0 {
+                crate::pets::draw_pet(c, art, g, v, now, if let Draw::Pet(o) = what { *o } else { 0 }, sx, sy, pet_alpha);
+            }
+        } else {
+            draw_one(c, art, g, v, now, past, local, player_alpha, hit_ring, sx, sy, what);
+        }
         // Walls in front of it cover it again; you still see yourself faintly through them.
         let (half, up) = ((1.6 * v.tile) as i32, (3.2 * v.tile) as i32);
         let alpha = if matches!(what, Draw::Me) { 150 } else { 256 };
         c.occlude(sx - half, sy - up, half * 2, up + (0.6 * v.tile) as i32, sy, alpha);
     }
-    rest(c, art, g, v, now, past, present);
+    rest(c, art, g, v, now, past, present, shot_alpha);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -301,7 +308,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     VfxKind::Sparkle(color) => art.props.sparkle(c, fx_x, fx_y, v.tile, t, color),
                 }
             }
-            Draw::Pet(owner) => crate::pets::draw_pet(c, art, g, v, now, *owner, sx, sy),
+            Draw::Pet(_) => {}
             Draw::Sitter => crate::pets::draw_sitter(c, art, g, v, now, sx, sy),
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
         }
@@ -309,18 +316,20 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
 }
 
 /// Bullets and floating numbers, over everything.
-fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, present: f64) {
+fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, present: f64, shot_alpha: u32) {
     // Bullets, over everything. Each shot type has its own shape, turned to face the way it
     // is flying (taken from where it will be a moment later, so curving paths point right).
     art.shots.new_frame();
-    for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL == 0) {
+    for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL == 0 && !(vol.other && shot_alpha == 0)) {
         let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
         let d = g.content.shot(vol.shot);
         if age <= 0.0 || age > d.life as f32 {
             continue;
         }
         let hostile = vol.flags & VF_HOSTILE != 0;
-        let look = Look { alpha: (((d.life as f32 - age) / 2.0).clamp(0.0, 1.0) * 256.0) as u32, ..Look::PLAIN };
+        let fade = (((d.life as f32 - age) / 2.0).clamp(0.0, 1.0) * 256.0) as u32;
+        let alpha = if vol.other { fade * shot_alpha / 256 } else { fade };
+        let look = Look { alpha, edge: alpha, ..Look::PLAIN };
         for i in 0..vol.count.min(64) {
             if vol.live & 1 << i == 0 {
                 continue;

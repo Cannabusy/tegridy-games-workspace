@@ -409,7 +409,7 @@ fn main() {
 
             let me = g.me_at(alpha);
             let view = render::View::new(me.0, me.1, tile, view_w as f32, canvas.h as f32, camera);
-            render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring);
+            render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring, settings.pet_alpha(), settings.shot_alpha());
             meter.sprites = g.ents.len() + 1;
             meter.bullets = g.vols.iter().map(|v| v.live.count_ones() as usize).sum();
             for act in ui::hud(&mut canvas, &art, g, &ev, &meter, &mut hud, &view, now, autofire) {
