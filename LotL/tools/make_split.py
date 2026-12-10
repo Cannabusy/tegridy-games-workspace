@@ -101,18 +101,36 @@ def leg_columns(mask, top, bottom, low_share=0.3, grow=3):
     return out
 
 
-def grown_from_feet(mask, start):
-    """Pixels of `mask` from row `start` down that connect (8-way, staying at or below
-    `start`) to the figure's lowest rows: the legs, without hands or a weapon hanging low."""
+def erode(mask):
+    """3 x 3 erosion: a pixel stays if all eight neighbours are set."""
+    out = mask.copy()
+    p = np.pad(mask, 1)
     h, w = mask.shape
-    rows = np.where(mask.any(axis=1))[0]
-    if not len(rows):
-        return np.zeros_like(mask)
-    bottom = int(rows[-1])
-    seen = np.zeros_like(mask)
-    stack = [(y, x) for y in range(max(start, bottom - 3), bottom + 1) for x in np.nonzero(mask[y])[0]]
-    for y, x in stack:
-        seen[y, x] = True
+    for dy in (0, 1, 2):
+        for dx in (0, 1, 2):
+            out &= p[dy:dy + h, dx:dx + w]
+    return out
+
+
+def dilate(mask, n=1):
+    out = mask
+    h, w = mask.shape
+    for _ in range(n):
+        p = np.pad(out, 1)
+        grown = out.copy()
+        for dy in (0, 1, 2):
+            for dx in (0, 1, 2):
+                grown |= p[dy:dy + h, dx:dx + w]
+        out = grown
+    return out
+
+
+def flood(mask, seeds, start):
+    """Pixels of `mask` at or below row `start` joined (8-way) to `seeds`."""
+    h, w = mask.shape
+    seen = seeds & mask
+    seen[:start] = False
+    stack = list(zip(*np.nonzero(seen)))
     while stack:
         y, x = stack.pop()
         for dy in (-1, 0, 1):
@@ -122,6 +140,96 @@ def grown_from_feet(mask, start):
                     seen[ny, nx] = True
                     stack.append((ny, nx))
     return seen
+
+
+# Where each colour of a skin's palette sits: from the standing and walking frames, the share
+# of its pixels below the waist. Leg colours (trousers, boots) are nearly all below; arm,
+# head and chest colours nearly all above; a bow, a staff or armour worn all over is mixed.
+LOW, HIGH = 0.7, 0.3
+COLOURS = {}
+
+
+def learn_colours(frames, waist_share):
+    """`frames`: arrays of (h, w, 4) cells. Fills COLOURS: packed RGB to its share below."""
+    below, total = {}, {}
+    for c in frames:
+        m = c[:, :, 3] >= SOLID
+        tb = rows_of(m)
+        if tb is None:
+            continue
+        waist = int(round(tb[0] + (tb[1] - tb[0]) * waist_share))
+        key = pack_rgb(c)
+        ys, xs = np.nonzero(m)
+        k = key[ys, xs]
+        low = ys >= waist
+        for v, n in zip(*np.unique(k, return_counts=True)):
+            total[v] = total.get(v, 0) + int(n)
+        for v, n in zip(*np.unique(k[low], return_counts=True)):
+            below[v] = below.get(v, 0) + int(n)
+    COLOURS.clear()
+    COLOURS.update({v: below.get(v, 0) / n for v, n in total.items()})
+
+
+def pack_rgb(cell):
+    c = cell.astype(np.int64)
+    return (c[:, :, 0] << 16) | (c[:, :, 1] << 8) | c[:, :, 2]
+
+
+def grown_from_feet(cell, start):
+    """The legs of a figure: pixels from row `start` down that join (8-way, staying below
+    `start`) to its feet. Leg-coloured pixels always count; colours worn all over (armour, a
+    bow) count only where the shape is thick, so a thin bow, staff or blade touching a leg
+    stays out; arm and chest colours never count."""
+    mask = cell[:, :, 3] >= SOLID
+    if not mask.any():
+        return np.zeros_like(mask)
+    key = pack_rgb(cell)
+    share = np.vectorize(lambda v: COLOURS.get(v, 0.5), otypes=[float])(key) if COLOURS else np.full(mask.shape, 0.5)
+    legish = mask & (share >= LOW)
+    mixed = mask & (share > HIGH) & (share < LOW)
+    thick = dilate(erode(mixed | legish)) & mixed
+    ok = legish | thick
+    rows = np.where(ok[start:].any(axis=1))[0]
+    if not len(rows):
+        return np.zeros_like(mask)
+    bottom = start + int(rows[-1])
+    # Seeds: anything leg-like in the lower half of the legs (a raised foot, a leg tucked
+    # behind the other that only meets it under the tunic).
+    seeds = np.zeros_like(mask)
+    lo = max(start, bottom - max(4, (bottom - start) // 2))
+    seeds[lo:bottom + 1] = ok[lo:bottom + 1]
+    legs = flood(ok, seeds, start)
+    # The outline and edge pixels the thickness test took off, but no arm or chest colour.
+    legs = dilate(legs, 1) & mask & (share > HIGH) | legs
+    legs[:start] = False
+    return legs
+
+
+def tidy_torso(keep, solid, start):
+    """Fill holes the leg cut left inside the torso (the middle of a shield held low), and
+    drop crumbs below the waist that no longer join anything (the tip of a boot)."""
+    h, w = keep.shape
+    # Holes: solid pixels cut away that the outside cannot reach without crossing the torso.
+    outside = np.zeros_like(keep)
+    outside[0, :] = outside[-1, :] = True
+    outside[:, 0] = outside[:, -1] = True
+    outside &= ~keep
+    outside = flood(~keep, outside, 0)
+    keep = keep | (solid & ~outside)
+    # Crumbs: pieces wholly below the waist smaller than a hand.
+    seen = np.zeros_like(keep)
+    for y, x in zip(*np.nonzero(keep[start:])):
+        y += start
+        if seen[y, x]:
+            continue
+        one = np.zeros_like(keep)
+        one[y, x] = True
+        part = flood(keep, one, 0)
+        seen |= part
+        ys = np.nonzero(part)[0]
+        if ys.min() >= start and part.sum() < 30:
+            keep &= ~part
+    return keep
 
 
 # ---- Silhouette mode --------------------------------------------------------------------------
@@ -159,7 +267,7 @@ def split_silhouette(run, att, waist_share):
             # (The shadow, faint, goes with the legs; it is not what they grow from, since a
             # figure in mid-stride is not touching it.)
             a = run[d, f, :, :, 3]
-            keep = grown_from_feet(a >= SOLID, waist - 2)
+            keep = grown_from_feet(run[d, f], waist - 2)
             keep[waist - 2:] |= (a[waist - 2:] > 0) & (a[waist - 2:] < SOLID)
             legs[d, f] = np.where(keep[..., None], run[d, f], 0)
             row.append((int(round(mid - mid_mean)), int(round(top - top_mean))))
@@ -190,8 +298,9 @@ def split_silhouette(run, att, waist_share):
             # Everything above the waist, and below it whatever does not join the feet (a
             # weapon or a hand held low). The attack's own legs are dropped: the run's show.
             a = att[d, g, :, :, 3]
-            keep = ~grown_from_feet(a >= SOLID, waist + 3)
-            keep[waist + 3:] &= a[waist + 3:] >= SOLID
+            keep = ~grown_from_feet(att[d, g], waist - 2)
+            keep[waist - 2:] &= a[waist - 2:] >= SOLID
+            keep = tidy_torso(keep & (a > 0), a >= SOLID, waist - 2)
             torso[d, g] = shift(np.where(keep[..., None], att[d, g], 0), dx, dy)
     return legs, torso, bob
 
@@ -338,6 +447,12 @@ def main():
         run_clip, att_clip = clip[a.run], clip[a.attack]
         run = cells(os.path.join(folder, run_clip["file"]), cell, run_clip["frames"], dirs)
         att = cells(os.path.join(folder, att_clip["file"]), cell, att_clip["frames"], dirs)
+        learned = []
+        for name in ("Idle", "Walk"):
+            if name in clip:
+                sheet = cells(os.path.join(folder, clip[name]["file"]), cell, clip[name]["frames"], dirs)
+                learned += [sheet[d, f] for d in range(sheet.shape[0]) for f in range(sheet.shape[1])]
+        learn_colours(learned, a.waist)
         legs, torso, bob = split_silhouette(run, att, a.waist)
 
     save_sheet(os.path.join(folder, "Legs.png"), legs)

@@ -263,11 +263,13 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
   hem (the same method as the sprite-viewer's `split.rs`).
 - **Knight, Archer and the Herosmith classes (silhouette):** their exports have no layers, so
   the waist is guessed at 52% of the figure's height (`--waist` to change it). The legs are
-  the solid pixels below the waist that join up with the feet (grown from the bottom rows),
-  plus the faint shadow, so both legs stay whole when backpedalling and no lifted foot floats
-  free (2026-12-10; the old column cut dropped a leg in some facings). The torso is the attack
-  frame minus the attack's own legs; each attack frame is pinned at its own waist so a lunge
-  bends the torso, not the legs. It looks right in most frames;
+  found by colour and shape (2026-12-10, second pass): the Idle and Walk frames teach which
+  palette colours sit below the waist (trousers, boots), above it (arms, chest) or both (a
+  bow, armour worn all over). Legs are the below-the-waist pixels joined to the feet through
+  leg colours, or through mixed colours only where the shape is thick, so a thin bow or blade
+  touching a knee stays with the torso. The torso is the attack frame minus its own legs
+  found the same way, with holes filled (a shield held low) and crumbs dropped. Each attack
+  frame is pinned at its own waist so a lunge bends the torso, not the legs. It looks right in most frames;
   the Knight's big lunging sword swing can look odd for a frame or two. Re-exporting Knight and
   Archer from Herosmith with Layers on and running the layers mode would make them exact.
 
