@@ -75,8 +75,11 @@ TOPDOWN = {"Idle": ["Idle"], "Walk": ["Walk"], "Run": ["Run"], "Attack": ["Attac
 SIMPLE = {"Idle": ["Idle"], "Walk": ["Walk", "Run"], "Run": ["Run"], "Attack": ["Attack1"], "Cast": ["Attack2"],
           "Hurt": ["TakeDamage"], "Die": ["Die"]}
 # Herosmith "Unlimited" packs (knights, survivors, zombies): <name>/<name>_iso_<Clip>.png.
-HS_SWORD = {"Idle": ["Sword_Idle", "Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Sword_Regular_A"],
-            "Cast": ["Sword_Heavy_A"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+# Their Sword_Idle shuffles the feet and sways (Austin: "rocking"); Idle_Loop stands still.
+# Sword_Regular_A and Sword_Heavy_A spin the whole body round: only Regular_A's first two
+# frames (ready, strike) face one way, so tools/trim_clip.py keeps those after import.
+HS_SWORD = {"Idle": ["Idle_Loop", "Sword_Idle"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Sword_Regular_A"],
+            "Cast": ["Sword_Block", "Sword_Heavy_A"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
 HS_TWOHAND = {"Idle": ["TwoHanded_Idle_Loop"], "Walk": ["TwoHanded_Walk_Loop"], "Run": ["TwoHanded_Run_Loop"], "Attack": ["TwoHanded_Swing"],
               "Cast": ["TwoHanded_Overhead"], "Hurt": ["TwoHanded_Hit", "Hit_Chest"], "Die": ["Death01"]}
 HS_RIFLE = {"Idle": ["Rifle_Idle_Loop"], "Walk": ["Rifle_Walk_Loop"], "Run": ["Rifle_Run_Loop"], "Attack": ["Rifle_Shoot"],

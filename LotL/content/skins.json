@@ -171,7 +171,7 @@
         {
           "name": "Attack",
           "file": "Attack.png",
-          "frames": 4,
+          "frames": 2,
           "fps": 22,
           "loop": false
         },
@@ -2162,7 +2162,7 @@
         {
           "name": "Idle",
           "file": "Idle.png",
-          "frames": 13,
+          "frames": 20,
           "fps": 12,
           "loop": true
         },
@@ -2183,14 +2183,14 @@
         {
           "name": "Attack",
           "file": "Attack.png",
-          "frames": 4,
+          "frames": 2,
           "fps": 22,
           "loop": false
         },
         {
           "name": "Cast",
           "file": "Cast.png",
-          "frames": 11,
+          "frames": 19,
           "fps": 20,
           "loop": false
         },
@@ -2466,7 +2466,7 @@
         {
           "name": "Idle",
           "file": "Idle.png",
-          "frames": 13,
+          "frames": 20,
           "fps": 12,
           "loop": true
         },
@@ -2487,14 +2487,14 @@
         {
           "name": "Attack",
           "file": "Attack.png",
-          "frames": 4,
+          "frames": 2,
           "fps": 22,
           "loop": false
         },
         {
           "name": "Cast",
           "file": "Cast.png",
-          "frames": 11,
+          "frames": 19,
           "fps": 20,
           "loop": false
         },

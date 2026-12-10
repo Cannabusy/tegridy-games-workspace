@@ -305,7 +305,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let attacking = local - g.last_shot < 15.0;
                 let swing = ((local - g.last_shot) / g.fire_period().max(1.0)) as f32;
                 let cast = ((local - g.last_cast) / 12.0) as f32;
-                let p = art.atlas.pose(skin, g.moving, g.heading, attacking.then_some(g.aim), (swing < 1.0).then_some(swing), (cast < 1.0).then_some(cast), now, v.angle);
+                let p = art.atlas.pose(skin, g.moving, g.heading, (attacking || cast < 1.0).then_some(g.aim), (swing < 1.0).then_some(swing), (cast < 1.0).then_some(cast), now, v.angle);
                 // The position is the middle of the body: the sprite hangs around it, and the
                 // ring shows the hit circle.
                 let (dx, mid) = art.atlas.body_offset(skin, p.torso.map_or(p.turn, |t| t.0));

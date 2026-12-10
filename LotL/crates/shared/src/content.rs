@@ -290,6 +290,7 @@ fn read_shot(o: &Json) -> Result<ShotDef, String> {
                     anchor,
                     length_x100: int(sp, "length", 100.0, Some(100), (5, 2000)).map_err(at)? as u16,
                     fps: int(sp, "fps", 1.0, Some(20), (1, 120)).map_err(at)? as u16,
+                    faces_deg: int(sp, "faces", 1.0, Some(0), (-360, 360)).map_err(at)? as i16,
                 })
             }
         },
@@ -753,7 +754,10 @@ impl Content {
                                 ("anchor", Json::Arr(vec![n(sp.anchor.0 as f64), n(sp.anchor.1 as f64)])),
                                 ("length", n(sp.length_x100 as f64 / 100.0)),
                                 ("fps", n(sp.fps as f64)),
-                            ]),
+                            ]
+                            .into_iter()
+                            .chain((sp.faces_deg != 0).then(|| ("faces", n(sp.faces_deg as f64))))
+                            .collect()),
                         ));
                     }
                     obj(f)

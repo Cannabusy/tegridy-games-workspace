@@ -264,18 +264,23 @@ python tools/make_split.py --skin class-soldier --layers <path>/sprite-viewer/as
 - **Every other class: no split (2026-12-10).** Their Herosmith exports are flat full-body
   frames with no layers, and every attempt to cut them at the waist by shape or colour left
   halves that slid apart (Austin's playtest). So only the Soldier has `Legs.png`/`Torso.png`.
-  For the rest, `Atlas::pose` shows the **run** while moving (backwards when moving away from
-  the aim; the muzzle flash and the shot show the attack) and the **full-body attack** when
-  standing still. The checked Herosmith packs (knights, survivors, orcs, zombies, and their
+  For the rest, `Atlas::pose` plays the **full-body attack** (or cast) facing the aim whether
+  standing or moving; on the move the feet glide, as in Realm of the Mad God (Austin wants
+  the attack to show while running). After an attack or ability you keep facing where it was
+  aimed until you move (`Game::struck`; other players: their aim when they attacked). The checked Herosmith packs (knights, survivors, orcs, zombies, and their
   "2" copies) have no layers and no run-while-attacking clips for these classes. The only way to
   get Soldier-quality shooting on the run for them is a Herosmith **Layers** export of each class
   from Austin, then the layers mode above.
 - **Feet pinned:** `tools/pin_feet.py` shifts each Idle/Attack/Cast frame sideways so the feet
   stay put (the packs' idles sway the feet a pixel or two, the sword swings lunge 10-20 px).
   Re-run it after `import_art.py`, per skin and clip: `python tools/pin_feet.py --skin NAME --clip Idle|Attack|Cast`.
-- **Knight, Paladin and Riot Officer attacks** are cut to the first 4 frames of the pack's
-  `Sword_Regular_A` (wind-up and slash); the rest spins the whole body round, which looked like
-  sliding.
+- **Knight, Paladin and Riot Officer attacks** are cut to the first 2 frames of the pack's
+  `Sword_Regular_A` (ready, strike): from the third frame on the whole body spins round
+  (every Herosmith sword clip does: Regular_A/B, Heavy_A, Dash). Crop `Attack.png` to two
+  columns and set its `frames` to 2 after re-importing. Paladin and Riot use `Idle_Loop` (the
+  pack's `Sword_Idle` shuffles the feet and sways) and `Sword_Block` as their cast.
+- **Shot art facing:** a shot sprite's `"faces"` (degrees, clockwise from right) says which
+  way its picture points; SwordAoE (-105) and ClawArc (-140) are sweeps drawn opening upward.
 
 Any rig with both `legs` and `torso` roles gets the split automatically (see `Atlas::pose`).
 

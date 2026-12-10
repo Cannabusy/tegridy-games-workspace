@@ -53,7 +53,7 @@
     "shape": "slash",
     "color": "#FFE066",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/SwordAoE.png", "frames": 7, "anchor": [80, 64], "length": 1.5, "fps": 20 }
+    "sprite": { "file": "fx/SwordAoE.png", "frames": 7, "anchor": [80, 64], "length": 1.5, "fps": 20, "faces": -105 }
   },
   {
     "id": "spell-spark",
@@ -99,7 +99,7 @@
     "color": "#B48CFF",
     "path": { "kind": "straight" },
     "pierce": true,
-    "sprite": { "file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 1.7, "fps": 20 }
+    "sprite": { "file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 1.7, "fps": 20, "faces": -140 }
   },
   {
     "id": "crossbow-bolt",
@@ -268,7 +268,7 @@
     "shape": "slash",
     "color": "#D9D2C0",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 1.4, "fps": 20 }
+    "sprite": { "file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 1.4, "fps": 20, "faces": -140 }
   },
   {
     "id": "bile",

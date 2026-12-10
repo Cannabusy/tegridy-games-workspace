@@ -101,6 +101,9 @@ pub struct ShotSprite {
     /// How long the frame's long side is drawn, in hundredths of a tile.
     pub length_x100: u16,
     pub fps: u16,
+    /// Which way the picture's front points, in degrees clockwise from right on screen: 0 for
+    /// art drawn flying right, -90 for a sweep drawn opening upwards. Turned to fly forward.
+    pub faces_deg: i16,
 }
 
 /// The shots the player classes name in code, until weapons are content too. A content

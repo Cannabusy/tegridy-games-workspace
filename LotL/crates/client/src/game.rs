@@ -273,6 +273,8 @@ pub struct Game {
     /// Local tick of the last attack and the last ability, for animation.
     pub last_shot: f64,
     pub last_cast: f64,
+    /// Where the last attack or ability was aimed: you keep facing it after you stop.
+    pub struck: u16,
     pub aim: u16,
     pub heading: u16,
     pub moving: bool,
@@ -347,6 +349,7 @@ impl Game {
             ability_cd: 0,
             last_shot: -1000.0,
             last_cast: -1000.0,
+            struck: 16384,
             aim: 0,
             heading: 16384,
             moving: false,
@@ -753,6 +756,10 @@ impl Game {
         if !r.is_monster() && r.shots() != old.shots() {
             // Its attack counter moved: draw the volley, from where and when it was fired.
             e.last_shot = tick;
+            // Another player standing still keeps facing where they attacked.
+            if !e.moving {
+                e.heading = r.aim();
+            }
             let w = &class(r.class()).weapon;
             self.vols.push(Vol {
                 origin: V2::new((r.x as Fx) << 8, (r.y as Fx) << 8),
@@ -805,8 +812,12 @@ impl Game {
         self.prev = self.pos;
         self.aim = c.aim;
         self.moving = mv.is_some();
+        // Moving faces the way you go; standing after an attack or ability (or during one)
+        // faces where it was aimed, and keeps facing there once you stop.
         if let Some(mv) = mv {
             self.heading = mv;
+        } else if self.ticks as f64 - self.last_shot.max(self.last_cast) < 15.0 {
+            self.heading = self.struck;
         }
         if !alive {
             return sent;
@@ -825,6 +836,7 @@ impl Game {
             let spec = item::fire_spec(self.class, self.equip[0]);
             self.fire_cd += fire_period_q8(self.dex(), spec.rate_pct);
             self.last_shot = self.ticks as f64;
+            self.struck = c.aim;
             let far = ((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8;
             self.vols.push(Vol {
                 origin: self.pos,
@@ -848,6 +860,7 @@ impl Game {
             self.ability_cd = cooldown;
             self.me.mp -= cost;
             self.last_cast = self.ticks as f64;
+            self.struck = c.aim;
             let origin = ability_origin(self.class, self.pos, c.aim, c.reach);
             self.casts.push((self.stats.last_arrival, tiles_f(origin.x), tiles_f(origin.y)));
             let heal = a.heal > 0;

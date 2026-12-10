@@ -285,6 +285,8 @@ impl Shots {
         let d = content.shots.get(id)?;
         if let (Some(Some(strip)), Some(sp)) = (self.strips.get(id), d.sprite.as_ref()) {
             let frame = (age.max(0.0) * sp.fps as f32) as usize % strip.frames.len();
+            // The picture is turned from the way its front points to the way the shot flies.
+            let angle = angle.wrapping_sub((sp.faces_deg as i32 * 65536 / 360) as u16);
             let step = ((angle as u32 + (65536 / ART_TURNS as u32 / 2)) * ART_TURNS as u32 >> 16) as usize % ART_TURNS;
             return Some(Slot { id, hostile, step, art: Some(frame) });
         }

@@ -389,14 +389,15 @@ impl Atlas {
                 if self.has(skin, ATTACK_RUN) {
                     return Pose { role: ATTACK_RUN, turn, at: At::Part(p), torso: None };
                 }
-                // Otherwise the legs win: the body runs (facing the aim, backwards when moving
-                // away from it) and the shot, its flash and the projectile show the attack. A
-                // standing attack played on the move would slide its feet, and halves cut out
-                // of flat art never line up (2026-12-10: only layered exports split cleanly).
-                let back = (heading.wrapping_sub(aim) as i16 as i32).abs() > 16384 + 2048;
-                let role = if back && self.has(skin, BACK) { BACK } else { RUN };
-                let at = if back && role == RUN { At::Reverse(cycle) } else { At::Time(cycle) };
-                return Pose { role, turn, at, torso: None };
+                // Otherwise the whole body plays the standing attack, facing the aim, as it
+                // glides (Realm of the Mad God style). Halves cut out of flat art never line
+                // up (2026-12-10: only layered exports split cleanly), and showing the run
+                // instead hid the attack (Austin wants to see it).
+                return Pose { role: ATTACK, turn, at: At::Part(p), torso: None };
+            }
+            // An ability on the move shows too, facing where it was aimed.
+            if let (Some(p), Some(aim)) = (cast, aiming) {
+                return Pose { role: CAST, turn: aim.wrapping_sub(camera), at: At::Part(p), torso: None };
             }
             let rel = heading.wrapping_sub(facing) as i16 as i32;
             let role = if rel.abs() <= 8192 {
