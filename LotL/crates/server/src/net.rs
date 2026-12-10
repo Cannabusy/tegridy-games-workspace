@@ -66,6 +66,8 @@ struct Conn {
     inv_rev: u32,
     /// The pet book revision this client was last sent.
     pet_rev: u32,
+    /// The trade state revision this client was last sent.
+    trade_rev: u32,
 }
 
 pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
@@ -119,6 +121,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 dead: false,
                 inv_rev: 0,
                 pet_rev: 0,
+                trade_rev: 0,
             });
         }
 
@@ -177,6 +180,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.inv(ch)) {
                     if rev != c.inv_rev {
                         c.inv_rev = rev;
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+                // So does the trade state, and only in a safe place.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.trade(ch)) {
+                    if rev != c.trade_rev {
+                        c.trade_rev = rev;
                         ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
                     }
                 }
@@ -407,6 +417,14 @@ impl Conn {
                                 self.inputs += 1;
                                 if self.inputs <= INPUTS_PER_TICK {
                                     inputs.push((ch, msg));
+                                }
+                            }
+                        }
+                        (ws::OP_BINARY, Some(C_TRADE)) => {
+                            if let (Some(ch), Some(req)) = (self.ch, TradeReq::decode(payload)) {
+                                self.inputs += 1;
+                                if self.inputs <= INPUTS_PER_TICK {
+                                    let _ = cmd.send(Cmd::Trade { ch, req });
                                 }
                             }
                         }

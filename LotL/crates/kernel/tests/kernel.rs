@@ -704,3 +704,96 @@ fn monsters_path_around_walls() {
     }
     panic!("the monster never got round the wall: at {:?}", (w.monsters[mon].pos.x >> FX_SHIFT, w.monsters[mon].pos.y >> FX_SHIFT));
 }
+
+/// The hideout, its bank chests, the shop and the Grand Exchange, end to end: every coin and
+/// potion is accounted for throughout.
+#[test]
+fn hideout_bank_shop_and_exchange() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::town::{self, Station};
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let (a, b) = (w.add_character(Kind::Visitor, 31, KNIGHT), w.add_character(Kind::Visitor, 32, ARCHER));
+    for id in [a, b] {
+        w.set_online(id, true);
+    }
+    let run = |w: &mut World, id: u32, cmd: Command| {
+        w.command(id, cmd);
+        w.step();
+        w.audit().expect("conservation");
+    };
+    // Through the hideout portal: a room of your own, safe, with the way out where you arrive.
+    w.chars[a as usize].pos = town::station_at(w.town, town::HIDEOUT_PORTAL);
+    run(&mut w, a, Command::EnterRealm);
+    let at = w.chars[a as usize].pos;
+    assert!(w.terrain.in_hideout(at) && w.in_town(at));
+    // A chest: what is in the pack goes in, and comes back out; only at that chest.
+    let key = w.chars[a as usize].pack[0];
+    assert_ne!(key, 0);
+    run(&mut w, a, Command::Vault { slot: 9, pack: 0 });
+    assert_eq!(w.chars[a as usize].pack[0], key, "not standing at chest 1");
+    w.chars[a as usize].pos = w.terrain.chest(1);
+    assert_eq!(w.terrain.station_near(w.chars[a as usize].pos), Some(Station::Chest(1)));
+    run(&mut w, a, Command::Vault { slot: 9, pack: 0 });
+    assert_eq!((w.chars[a as usize].pack[0], w.vaults[a as usize][9]), (0, key as u32));
+    // Recall from the hideout lands in the lobby.
+    run(&mut w, a, Command::Recall);
+    assert!(w.terrain.in_lobby(w.chars[a as usize].pos));
+
+    // The shop: potions and gear for gold, and it buys gear back for much less.
+    w.chars[a as usize].bank = 1000;
+    w.ledger.gold_minted += 1000 - START_GOLD;
+    let bank = w.chars[a as usize].bank;
+    let potions = w.chars[a as usize].inv[POTION];
+    run(&mut w, a, Command::ShopBuy { line: 0, qty: 4 });
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (bank - 100, potions + 4));
+    run(&mut w, a, Command::ShopBuy { line: 1, qty: 1 });
+    let sword = item::weapon(KNIGHT, 1);
+    assert_eq!(w.chars[a as usize].pack[0], sword);
+    assert_eq!(w.chars[a as usize].bank, bank - 350);
+    run(&mut w, a, Command::ShopBuy { line: 8, qty: 1 });
+    assert_eq!(w.chars[a as usize].bank, bank - 350, "too dear: nothing happens");
+    run(&mut w, a, Command::ShopBuy { line: 1, qty: 1 });
+    run(&mut w, a, Command::ShopSell { pack: 1 });
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 600 + town::sell_price(sword), 0));
+
+    // Carried gold banks itself in a safe place.
+    w.chars[b as usize].gold = 5000;
+    w.ledger.gold_minted += 5000;
+    let bb = w.chars[b as usize].bank;
+    for _ in 0..TICK_HZ {
+        w.step();
+    }
+    assert_eq!((w.chars[b as usize].gold, w.chars[b as usize].bank), (0, bb + 5000));
+
+    // The Grand Exchange: a sells the sword at 200, b bids 260 for it and pays 200.
+    run(&mut w, a, Command::Offer { slot: 0, code: sword as u32, buy: false, qty: 1, price: 200 });
+    assert_eq!(w.chars[a as usize].pack[0], 0, "the sword is held by the exchange");
+    let bb = w.chars[b as usize].bank;
+    run(&mut w, b, Command::Offer { slot: 2, code: sword as u32, buy: true, qty: 1, price: 260 });
+    assert_eq!(w.chars[b as usize].bank, bb - 260);
+    run(&mut w, b, Command::Collect { slot: 2 });
+    assert_eq!(w.chars[b as usize].bank, bb - 200);
+    assert!(w.chars[b as usize].pack.contains(&sword));
+    let ab = w.chars[a as usize].bank;
+    run(&mut w, a, Command::Collect { slot: 0 });
+    assert_eq!(w.chars[a as usize].bank, ab + 200 - 4, "2% tax");
+    assert_eq!(w.exchange.offers[a as usize][0].code, 0, "a collected offer frees its slot");
+    // Potions trade as a stack; an aborted offer hands back what did not sell.
+    let p = w.chars[a as usize].inv[POTION];
+    run(&mut w, a, Command::Offer { slot: 1, code: town::stackable(POTION), buy: false, qty: 3, price: 40 });
+    run(&mut w, b, Command::Offer { slot: 0, code: town::stackable(POTION), buy: true, qty: 2, price: 40 });
+    run(&mut w, a, Command::AbortOffer { slot: 1 });
+    run(&mut w, a, Command::Collect { slot: 1 });
+    assert_eq!(w.chars[a as usize].inv[POTION], p - 2);
+    // Offers you cannot back are refused.
+    run(&mut w, a, Command::Offer { slot: 3, code: town::stackable(POTION), buy: false, qty: 999, price: 1 });
+    run(&mut w, a, Command::Offer { slot: 3, code: sword as u32, buy: true, qty: 1, price: 1_000_000_000 });
+    assert_eq!(w.exchange.offers[a as usize][3].code, 0);
+    w.exchange.check().unwrap();
+    // Away from safety, nothing trades.
+    w.chars[a as usize].pos = w.realm;
+    run(&mut w, a, Command::ShopBuy { line: 0, qty: 1 });
+    assert_eq!(w.chars[a as usize].inv[POTION], p - 2);
+}

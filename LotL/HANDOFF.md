@@ -401,12 +401,43 @@ for 10 s" and "monsters don't stack".
 - Art: `python tools/import_pets.py --packs <folder with the pack zips>` rebuilds
   `content/sprites/pets/`. Tests: `kernel/tests/pets.rs` and `shared/src/pet.rs`.
 
+### 2026-12-10: safezone, hideout, bank, gold, shop and Grand Exchange
+
+- **Gold** is the one currency (coins, stackable). Carried gold (15% lost on death) goes to the
+  bank by itself once you are somewhere safe. The counter is top-left of the view; coins
+  coming in float up as "+N".
+- **Safezone**: the lobby is bigger (radius 14, `LOBBY_RADIUS`/`LOBBY_AT` in terrain.rs) with
+  a sea moat so no coast can ever touch it, a garden ring, a fountain, and stations laid out in
+  `shared/src/town.rs`: realm portal north, **Your hideout** portal west, **Grand Exchange**
+  east, **Shop** south-west, and a free pad south-east for the Pet Sitter (`town::PET_SITTER`).
+  Stand at a station and press Space.
+- **Hideout**: the last dungeon pocket is never a dungeon; it is a walled room every player has
+  to themselves (`terrain.hideout_slot()`): the server sends nobody inside it to anybody
+  (`frame.rs`), so one room serves everyone. Six **bank chests** of 8 slots (`town::CHESTS`,
+  `World::vaults`, full `Gear` values so enchantments survive). A chest opens when you walk up.
+  R or the way out takes you back to the lobby.
+- **Shop** (`town::SHOP_LINES`): potions, tier 1-2 gear for your class, two dungeon keys; buys
+  gear back cheaply. Also reachable from Esc > Shop in a safe place.
+- **Grand Exchange** (`kernel/src/exchange.rs`), after OSRS: 8 offer slots, buy/sell offers
+  matched best price first, oldest first, always at the price of the offer that was there
+  first; escrow taken on placing; offers keep trading while you are offline; takings and change
+  wait in the slot until you Collect; Abort hands back the rest. Sellers pay 2% tax per item,
+  rounded down (under 50 gold pays none, capped at 5M), and it is burned: the gold sink.
+  Gear is listed by its full `Gear` value (each enchantment combo is its own listing);
+  herbs/ore/essence/health potions are stackables (`town::STACKABLE`). The market board shows
+  the busiest items; the price guide is the last trade. Residents do not trade here yet.
+- Wire: `C_TRADE` (16 bytes, `protocol/src/trade.rs`) for every bank/shop/exchange request;
+  `S_TRADE` (bank, chests, offers, a quote and the board) sent only in a safe place and only
+  when it changes. Saves gain `vault=` and `offers=` fields. PROTOCOL 8.
+- Tests: `hideout_bank_shop_and_exchange` (kernel, with the gold audit on every step),
+  exchange unit tests, `the_hideout_is_private_and_trade_state_stays_in_town` (server).
+  Headless: `livingworld --headless --station shop|exchange|bank ...` walks there and opens it.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
   DLLs, but were not run on a Windows PC before shipping. Headless runs on Linux work.
 - The Knight/Archer split is a silhouette guess (see section 6).
-- The Esc menu's Shop is a placeholder. There is no currency for it yet.
 - Soldier gets its rifle rounds as painted shapes (no projectile art yet).
 - A character's class is 2 bits on the wire: four class slots (0 Priest, 1 Knight, 2 Soldier,
   3 Archer). A fifth class needs a protocol change (see `char_bits` in protocol/src/lib.rs).

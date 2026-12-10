@@ -19,6 +19,7 @@ use lw_kernel::config::*;
 use lw_kernel::fx::*;
 use lw_kernel::world::{Kind, Volley, World, V_HEAL, V_PIERCE};
 use lw_protocol::*;
+use std::sync::Arc;
 
 /// Area-of-interest cells are 8 tiles across. A client is sent the 5 x 5 around it.
 pub const AOI_SHIFT: u32 = FX_SHIFT + 3;
@@ -58,6 +59,8 @@ pub struct TickFrame {
     portals: Vec<(V2, [u8; PORTAL_BYTES])>,
     /// Pet books to send, and the pets following characters.
     pub pets: crate::petframe::PetFrame,
+    /// Each visitor's trade state while they are somewhere safe: (revision, message).
+    trades: Vec<Option<(u32, Arc<Vec<u8>>)>>,
 }
 
 /// One entity for this tick's frame: (cell, age class, id, packed record).
@@ -67,6 +70,8 @@ type Row = (u32, u8, u16, u64);
 /// What each entity looked like on the wire last tick, so the next frame knows what changed.
 #[derive(Default)]
 pub struct Tracker {
+    /// The last trade message built for each character, and the revision it was built at.
+    trades: Vec<Option<(u32, Arc<Vec<u8>>)>>,
     chars: Vec<(u64, u32)>,
     monsters: Vec<(u64, u32)>,
     rows: Vec<Row>,
@@ -139,7 +144,8 @@ impl Tracker {
         self.rows.clear();
 
         for (c, slot) in world.chars.iter().zip(self.chars.iter_mut()) {
-            let now = (c.online && c.alive()).then(|| {
+            // Nobody in the hideout is sent to anybody: every player has it to themselves.
+            let now = (c.online && c.alive() && !world.terrain.in_hideout(c.pos)).then(|| {
                 pack(c.pos, char_bits(hp31(c.hp, c.max_hp()), c.class, c.shot_count, c.input.aim))
             });
             note(slot, &mut self.rows, side, tick, c.id as u16, now);
@@ -181,7 +187,8 @@ impl Tracker {
 
         // Volley events from the last few ticks, sorted the same way.
         let mut vol_start = vec![0u32; cells + 1];
-        for v in recent.iter().flatten() {
+        let shown = |v: &&Volley| !world.terrain.in_hideout(v.origin);
+        for v in recent.iter().flatten().filter(shown) {
             vol_start[cell_of(side, v.origin.x, v.origin.y) + 1] += 1;
         }
         for i in 1..=cells {
@@ -189,7 +196,7 @@ impl Tracker {
         }
         let mut cursor: Vec<u32> = vol_start[..cells].to_vec();
         let mut vols = vec![0u8; vol_start[cells] as usize * VOLLEY_BYTES];
-        for v in recent.iter().flatten() {
+        for v in recent.iter().flatten().filter(shown) {
             rec.clear();
             VolleyMsg {
                 x: wire(v.origin.x),
@@ -285,13 +292,45 @@ impl Tracker {
             })
             .collect();
 
-        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, pets: crate::petframe::build(world) }
+        // Trade state: rebuilt only for a visitor in a safe place whose bank, offers, or the
+        // market they watch has changed; otherwise the last message is shared, not copied.
+        self.trades.resize(world.chars.len(), None);
+        let ex = &world.exchange;
+        for c in world.chars.iter() {
+            let slot = &mut self.trades[c.id as usize];
+            if !(c.online && c.kind == Kind::Visitor && world.in_town(c.pos)) {
+                *slot = None;
+                continue;
+            }
+            let i = c.id as usize;
+            let rev = ex.rev[i].wrapping_mul(0x9E37_79B9) ^ ex.board_rev.wrapping_mul(0x85EB_CA6B) ^ (c.bank as u32).wrapping_mul(0xC2B2_AE35);
+            if slot.as_ref().is_some_and(|(r, _)| *r == rev) {
+                continue;
+            }
+            let q = |q: lw_kernel::exchange::Quote| QuoteRec { code: q.code, bid: q.bid as u32, bid_qty: q.bid_qty, ask: q.ask as u32, ask_qty: q.ask_qty, last: q.last as u32, volume: q.volume.min(u32::MAX as u64) as u32 };
+            let st = TradeState {
+                bank: c.bank.max(0) as u64,
+                vault: world.vaults[i].to_vec(),
+                offers: ex.offers[i]
+                    .iter()
+                    .map(|o| OfferRec { code: o.code, buy: o.buy, aborted: o.aborted, qty: o.qty, done: o.done, price: o.price as u32, value: o.value as u64, gold: o.gold as u64, items: o.items })
+                    .collect(),
+                quote: q(ex.quote(world.watching[i])),
+                board: ex.board(16).into_iter().map(q).collect(),
+            };
+            let mut bytes = Vec::with_capacity(1024);
+            st.encode(&mut bytes);
+            *slot = Some((rev, Arc::new(bytes)));
+        }
+        let trades = self.trades.clone();
+
+        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, trades, pets: crate::petframe::build(world) }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), pets: Default::default() }
+        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), trades: Vec::new(), pets: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.
@@ -302,6 +341,11 @@ impl TickFrame {
             out.extend_from_slice(rec);
             out[1] += 1;
         }
+    }
+
+    /// A visitor's trade state and its revision, while they are somewhere safe.
+    pub fn trade(&self, ch: u32) -> Option<(u32, &[u8])> {
+        self.trades.get(ch as usize)?.as_ref().map(|(rev, b)| (*rev, b.as_slice()))
     }
 
     /// A character's inventory message and its revision, if it is an online visitor.
@@ -393,5 +437,42 @@ impl TickFrame {
         out[head + 30..head + 32].copy_from_slice(&(vols as u16).to_le_bytes());
         out[head + SNAP_HEAD] = segs;
         trimmed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lw_kernel::world::Command;
+
+    /// Two players in the hideout are never sent to each other; trade state is sent only in
+    /// a safe place.
+    #[test]
+    fn the_hideout_is_private_and_trade_state_stays_in_town() {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let mut w = World::new(WorldConfig::for_seats(3, 16), content);
+        let (a, b) = (w.add_character(Kind::Visitor, 1, 1), w.add_character(Kind::Visitor, 2, 3));
+        for id in [a, b] {
+            w.set_online(id, true);
+            w.chars[id as usize].pos = lw_kernel::town::station_at(w.town, lw_kernel::town::HIDEOUT_PORTAL);
+            w.command(id, Command::EnterRealm);
+        }
+        w.step();
+        assert!(w.terrain.in_hideout(w.chars[a as usize].pos) && w.terrain.in_hideout(w.chars[b as usize].pos));
+        let mut t = Tracker::default();
+        let recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
+        let f = t.build(&w, &[], &recent);
+        let (mut out, mut vols) = (Vec::new(), Vec::new());
+        f.assemble(a, 0, &mut None, 0, &mut out, &mut vols);
+        let mut seen = Vec::new();
+        for_each_entity(&out, |e| seen.push(e.id));
+        assert!(!seen.contains(&(b as u16)) && !seen.contains(&(a as u16)), "nobody in the hideout is replicated");
+        let st = TradeState::decode(f.trade(a).unwrap().1).unwrap();
+        assert_eq!((st.vault.len(), st.offers.len()), (lw_kernel::town::VAULT_SLOTS, lw_kernel::town::OFFER_SLOTS));
+        // Out in the realm: no trade state, and the player is replicated again.
+        w.chars[a as usize].pos = w.realm;
+        w.step();
+        let f = t.build(&w, &[], &recent);
+        assert!(f.trade(a).is_none());
     }
 }

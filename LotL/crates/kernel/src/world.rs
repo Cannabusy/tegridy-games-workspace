@@ -10,7 +10,9 @@ use crate::dungeon::{self, MINIONS};
 use crate::fx::*;
 use crate::grid::Grid;
 use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX};
+use crate::exchange::Exchange;
 use crate::market::{Fill, Market, Order, Refund, Side};
+use crate::town::{self, Goods, Station, OFFER_SLOTS, VAULT_SLOTS};
 use crate::monster::{deg_x10, Aim, Attack, Move};
 use crate::rng::{below, mix, roll, StateHash};
 use crate::shot::shot_pos;
@@ -71,6 +73,19 @@ pub enum Command {
     MoveItem { from: u8, to: u8 },
     /// Something at the Pet Sitter, or choosing which pet follows: see `pets::PET_*`.
     Pet { op: u8, arg: u8 },
+    /// Swap a bank slot (chest `slot / 8`, which you must stand at) with a pack slot.
+    Vault { slot: u8, pack: u8 },
+    /// Buy from the shop, in a safe place.
+    ShopBuy { line: u8, qty: u32 },
+    /// Sell what is in a pack slot to the shop.
+    ShopSell { pack: u8 },
+    /// Place a Grand Exchange offer in an empty slot.
+    Offer { slot: u8, code: u32, buy: bool, qty: u32, price: i64 },
+    AbortOffer { slot: u8 },
+    /// Take what waits in an offer slot: coins to the bank, goods to the pack.
+    Collect { slot: u8 },
+    /// Look up the market for one thing: it is reported back with the trade state.
+    Quote { code: u32 },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -421,6 +436,12 @@ pub struct World {
     pub monsters: Vec<Monster>,
     pub volleys: Vec<Volley>,
     pub market: Market,
+    /// The players' Grand Exchange (the residents' commodity market is `market`).
+    pub exchange: Exchange,
+    /// Each character's bank: six chests of eight slots, kept in their hideout.
+    pub vaults: Vec<[u32; VAULT_SLOTS]>,
+    /// What each character last looked up on the exchange.
+    pub watching: Vec<u32>,
     pub ledger: Ledger,
     pub chronicle: Vec<ChronicleEntry>,
     /// Each character's eggs and pets, by character id (shorter when the last have none).
@@ -578,7 +599,9 @@ impl World {
         // Every dungeon pocket has its monsters from the start, dormant until a portal opens it.
         let mut instances = Vec::new();
         for (i, p) in terrain.pockets.iter().enumerate() {
-            instances.push(Instance { open: false, dungeon: 0, close_at: 0, first: monsters.len() as u32, seed: 0 });
+            // The hideout's slot is never free for a dungeon: it is held open for good.
+            let hideout = i == terrain.hideout_slot();
+            instances.push(Instance { open: hideout, dungeon: 0, close_at: if hideout { u32::MAX } else { 0 }, first: monsters.len() as u32, seed: 0 });
             for &home in p.homes.iter().chain(std::iter::once(&p.boss)) {
                 let mut m = Monster::new(0, i as u8, 0, 1, home, &content);
                 (m.hp, m.respawn_at) = (1, u32::MAX);
@@ -612,6 +635,9 @@ impl World {
             monsters,
             volleys: Vec::new(),
             market: Market::default(),
+            exchange: Exchange::default(),
+            vaults: Vec::new(),
+            watching: Vec::new(),
             ledger: Ledger::default(),
             chronicle: Vec::new(),
             pets: Vec::new(),
@@ -686,6 +712,9 @@ impl World {
             hits_taken: 0,
         });
         self.market.fills.push([0; ITEM_COUNT * 2]);
+        self.exchange.add_trader();
+        self.vaults.push([0; VAULT_SLOTS]);
+        self.watching.push(0);
         self.chars[id as usize].refresh();
         id
     }
@@ -767,8 +796,28 @@ impl World {
         Senses(self)
     }
 
+    /// Safe places: the lobby, and the hideout.
     pub fn in_town(&self, p: V2) -> bool {
-        in_safe(self.town, p)
+        in_safe(self.town, p) || self.terrain.in_hideout(p)
+    }
+
+    /// Put a saved bank and saved exchange offers back. Gold and goods the offers hold are
+    /// minted through the ledger, like everything else a restore brings back.
+    pub fn restore_trade(&mut self, id: u32, vault: &[u32], offers: &[(usize, crate::exchange::Offer)]) {
+        for (slot, &v) in self.vaults[id as usize].iter_mut().zip(vault) {
+            *slot = if item::item(v).is_some() { v } else { 0 };
+        }
+        for &(slot, o) in offers {
+            if slot >= OFFER_SLOTS || self.exchange.offers[id as usize][slot].code != 0 || !town::tradeable(o.code) {
+                continue;
+            }
+            self.exchange.restore(id, slot, o);
+            self.ledger.gold_minted += o.held_gold();
+            if o.code & town::STACKABLE != 0 {
+                self.ledger.minted[(o.code & !town::STACKABLE) as usize] += o.held_items() as u64;
+            }
+        }
+        self.exchange.rev[id as usize] += 1;
     }
 
     fn spawn_point(&self, id: u32) -> V2 {
@@ -1254,6 +1303,14 @@ impl World {
         // 8. Housekeeping, once per second: dungeons, loot bags, market orders.
         if tick % TICK_HZ == 0 {
             self.tend_dungeons();
+            // Carried gold goes to the bank by itself once its owner is somewhere safe.
+            for i in 0..self.chars.len() {
+                let c = self.chars[i];
+                if c.gold > 0 && c.online && self.in_town(c.pos) {
+                    self.chars[i].bank += c.gold;
+                    self.chars[i].gold = 0;
+                }
+            }
             let mut i = 0;
             while i < self.bags.len() {
                 if self.bags[i].expires <= tick {
@@ -1590,7 +1647,7 @@ impl World {
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let reachable = self.portals.iter().any(|p| p.pocket as usize == i);
-            if inst.open && (tick >= inst.close_at || !reachable && !occupied[i]) {
+            if inst.open && i != self.terrain.hideout_slot() && (tick >= inst.close_at || !reachable && !occupied[i]) {
                 self.close_instance(i);
             }
         }
@@ -1773,6 +1830,19 @@ impl World {
         }
         // The lobby and the realm are joined by the portal one way and by recalling the other.
         match cmd {
+            Command::Recall if self.terrain.in_hideout(self.chars[id as usize].pos) => {
+                self.chars[id as usize].pos = self.spawn_point(id);
+                return;
+            }
+            Command::EnterRealm if self.terrain.station_near(self.chars[id as usize].pos) == Some(Station::HideoutPortal) => {
+                // Every player's hideout is the same room; nobody in it is sent to anyone else.
+                let slot = self.terrain.hideout_slot();
+                let c = &mut self.chars[id as usize];
+                c.return_to = town::station_at(self.town, (town::HIDEOUT_PORTAL.0 + 2, town::HIDEOUT_PORTAL.1));
+                c.pos = self.terrain.pockets[slot].entrance;
+                self.exchange.rev[id as usize] += 1;
+                return;
+            }
             Command::Recall if !in_town => {
                 // In the Wilderness, home is out of reach until TELEPORT_CALM after the last fight.
                 let c = &self.chars[id as usize];
@@ -1782,7 +1852,7 @@ impl World {
                 self.chars[id as usize].pos = self.spawn_point(id);
                 return;
             }
-            Command::EnterRealm if in_town => {
+            Command::EnterRealm if in_town && !self.terrain.in_hideout(self.chars[id as usize].pos) => {
                 self.chars[id as usize].pos = self.landing(id);
                 return;
             }
@@ -1821,6 +1891,12 @@ impl World {
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
+            Command::Vault { .. } | Command::ShopBuy { .. } | Command::ShopSell { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
+                if in_town {
+                    self.trade(id, cmd);
+                }
+                return;
+            }
             _ => {}
         }
         let c = &mut self.chars[id as usize];
@@ -1943,6 +2019,129 @@ impl World {
         }
     }
 
+    /// The bank, the shop and the Grand Exchange. Only ever called in a safe place.
+    fn trade(&mut self, id: u32, cmd: Command) {
+        let i = id as usize;
+        let free_pack = |c: &Character| c.pack.iter().position(|&x| x == 0);
+        match cmd {
+            Command::Vault { slot, pack } => {
+                let (slot, pack) = (slot as usize, pack as usize);
+                let at_chest = self.terrain.station_near(self.chars[i].pos) == Some(Station::Chest((slot / town::CHEST_SLOTS) as u8));
+                if slot >= VAULT_SLOTS || pack >= PACK_SLOTS || !at_chest {
+                    return;
+                }
+                let c = &mut self.chars[i];
+                let banked = self.vaults[i][slot];
+                self.vaults[i][slot] = c.pack[pack];
+                c.pack[pack] = banked;
+                c.inv_rev += 1;
+                self.exchange.rev[i] += 1;
+            }
+            Command::ShopBuy { line, qty } => {
+                let Some(l) = town::SHOP_LINES.get(line as usize) else { return };
+                let qty = if l.goods == Goods::Potion { qty.clamp(1, 100) } else { 1 };
+                let cost = l.price * qty as i64;
+                let c = &mut self.chars[i];
+                if c.bank < cost {
+                    return;
+                }
+                match l.goods {
+                    Goods::Potion => {
+                        c.inv[POTION] += qty;
+                        self.ledger.minted[POTION] += qty as u64;
+                    }
+                    goods => {
+                        let id = town::shop_item(goods, c.class);
+                        let (Some(free), Some(_)) = (free_pack(c), item::item(id)) else { return };
+                        if matches!(goods, Goods::Key(d) if d as usize >= self.content.dungeons.len()) {
+                            return;
+                        }
+                        c.pack[free] = id;
+                        c.inv_rev += 1;
+                    }
+                }
+                c.bank -= cost;
+                self.ledger.gold_burned += cost;
+                self.exchange.rev[i] += 1;
+            }
+            Command::ShopSell { pack } => {
+                let c = &mut self.chars[i];
+                let Some(&id) = c.pack.get(pack as usize) else { return };
+                let price = town::sell_price(id);
+                if price <= 0 {
+                    return;
+                }
+                c.pack[pack as usize] = 0;
+                c.bank += price;
+                c.inv_rev += 1;
+                self.ledger.gold_minted += price;
+                self.exchange.rev[i] += 1;
+            }
+            Command::Offer { slot, code, buy, qty, price } => {
+                let slot = slot as usize;
+                if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 || !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {
+                    return;
+                }
+                // Escrow first, so an offer never promises what its owner does not have.
+                let c = &mut self.chars[i];
+                let stack = (code & town::STACKABLE != 0).then(|| (code & !town::STACKABLE) as usize);
+                if buy {
+                    let cost = price * qty as i64;
+                    if c.bank < cost {
+                        return;
+                    }
+                    c.bank -= cost;
+                } else if let Some(k) = stack {
+                    if c.inv[k] < qty {
+                        return;
+                    }
+                    c.inv[k] -= qty;
+                } else {
+                    if (c.pack.iter().filter(|&&x| x == code).count() as u32) < qty {
+                        return;
+                    }
+                    let mut left = qty;
+                    for x in c.pack.iter_mut().filter(|x| **x == code) {
+                        if left > 0 {
+                            *x = 0;
+                            left -= 1;
+                        }
+                    }
+                    c.inv_rev += 1;
+                }
+                let taxed = self.exchange.taxed;
+                let _ = self.exchange.place(id, slot, code, buy, qty, price);
+                self.ledger.gold_burned += self.exchange.taxed - taxed;
+                self.watching[i] = code;
+            }
+            Command::AbortOffer { slot } => self.exchange.abort(id, slot as usize),
+            Command::Collect { slot } => {
+                let Some(o) = self.exchange.offers[i].get(slot as usize).copied() else { return };
+                let stack = (o.code & town::STACKABLE != 0).then(|| (o.code & !town::STACKABLE) as usize);
+                let room = if stack.is_some() { u32::MAX } else { self.chars[i].pack.iter().filter(|&&x| x == 0).count() as u32 };
+                let (code, gold, items) = self.exchange.collect(id, slot as usize, room);
+                let c = &mut self.chars[i];
+                c.bank += gold;
+                match stack {
+                    Some(k) => c.inv[k] += items,
+                    None => {
+                        for _ in 0..items {
+                            if let Some(free) = free_pack(c) {
+                                c.pack[free] = code;
+                            }
+                        }
+                        c.inv_rev += (items > 0) as u32;
+                    }
+                }
+            }
+            Command::Quote { code } => {
+                self.watching[i] = code;
+                self.exchange.rev[i] += 1;
+            }
+            _ => {}
+        }
+    }
+
     fn refund(&mut self, r: Refund) {
         let c = &mut self.chars[r.who as usize];
         match r.side {
@@ -1956,13 +2155,13 @@ impl World {
     /// Conservation check: holdings plus escrow must equal minted minus burned.
     /// A failure means value was created or destroyed outside the ledger: a dupe bug.
     pub fn audit(&self) -> Result<(), String> {
-        let gold: i64 = self.chars.iter().map(|c| c.gold + c.bank).sum::<i64>() + self.market.escrow_gold();
+        let gold: i64 = self.chars.iter().map(|c| c.gold + c.bank).sum::<i64>() + self.market.escrow_gold() + self.exchange.held_gold();
         let expect = self.ledger.gold_minted - self.ledger.gold_burned;
         if gold != expect {
             return Err(format!("gold: holdings {gold} != ledger {expect}"));
         }
         for item in 0..ITEM_COUNT {
-            let held: u64 = self.chars.iter().map(|c| c.inv[item] as u64).sum::<u64>() + self.market.escrow_items(item);
+            let held: u64 = self.chars.iter().map(|c| c.inv[item] as u64).sum::<u64>() + self.market.escrow_items(item) + self.exchange.held_stack(item);
             let expect = self.ledger.minted[item] - self.ledger.burned[item];
             if held != expect {
                 return Err(format!("{}: holdings {held} != ledger {expect}", ITEM_NAMES[item]));

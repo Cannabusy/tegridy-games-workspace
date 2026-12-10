@@ -233,6 +233,8 @@ pub struct Game {
     asked_drink: [u64; 2],
     pub bags: Vec<Bag>,
     pub portals: Vec<Portal>,
+    /// Bank, offers and market prices, while in a safe place (see `trade.rs`).
+    pub trade: Option<TradeState>,
     /// Every instance a portal has told us about: slot -> (its map's seed, which dungeon).
     routes: HashMap<u8, (u32, u8)>,
     /// The instance whose map is carved here now: (slot, seed).
@@ -307,6 +309,7 @@ impl Game {
             drank: (-1000.0, 0),
             asked_drink: [0; 2],
             bags: Vec::new(),
+            trade: None,
             portals: Vec::new(),
             routes: HashMap::new(),
             carved: None,
@@ -447,6 +450,11 @@ impl Game {
                     .take(b[INV_HEAD] as usize)
                     .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: std::array::from_fn(|i| u32::from_le_bytes([r[4 + 4 * i], r[5 + 4 * i], r[6 + 4 * i], r[7 + 4 * i]])) })
                     .collect();
+            }
+            Some(&S_TRADE) => {
+                if let Some(st) = TradeState::decode(b) {
+                    self.trade = Some(st);
+                }
             }
             Some(&S_PORTALS) if b.len() >= 2 => {
                 self.portals = b[2..]
@@ -875,6 +883,12 @@ impl Game {
                 e.hit_at = now;
             }
         }
+    }
+
+    pub fn trade_req(&mut self, link: &mut Link, req: &TradeReq) {
+        let mut out = Vec::with_capacity(TRADE_BYTES);
+        req.encode(&mut out);
+        link.send(&out);
     }
 
     pub fn action(&mut self, link: &mut Link, kind: u8, a: u8, b: u8) {

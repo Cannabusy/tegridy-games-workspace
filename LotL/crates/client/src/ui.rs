@@ -248,7 +248,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.fill(cx as i32 - 2, cy as i32 - 2, 4, 4, 0x05080C);
         c.fill(cx as i32 - 1, cy as i32 - 1, 2, 2, 0xFFFFFF);
     }
-    let place = if g.in_lobby() { "Lobby".to_string() } else if g.in_dungeon() { g.dungeon.map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_name.clone() };
+    let place = if g.in_lobby() { "Lobby".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_name.clone() };
     c.label(small, x + 6, my + 4, &place, FROST);
     if !g.in_lobby() && !g.in_dungeon() {
         let here = g.map.poi_at(g.pos, &g.content.pois).map_or(TILE_NAMES[g.map.at(g.pos) as usize % TILE_NAMES.len()], |p| p.name.as_str());

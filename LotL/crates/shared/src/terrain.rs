@@ -36,10 +36,12 @@ pub const TILE_KINDS: usize = 16;
 pub const TILE_NAMES: [&str; TILE_KINDS] = ["Ocean", "Shallows", "Sand", "Grassland", "Forest", "Swamp", "Snowfield", "Stone", "Lobby", "Safe zone", "Wall", "Dungeon floor", "Road", "Wilderness Ditch", "Concrete", "Dirt"];
 
 /// The lobby's centre, in tiles from the map's corner, and its radius.
-const LOBBY_AT: i32 = 14;
-pub const LOBBY_RADIUS: Fx = tiles(10);
+const LOBBY_AT: i32 = 18;
+pub const LOBBY_RADIUS: Fx = tiles(14);
+/// Open sea kept round the lobby, so no coast ever touches it, however small the realm.
+const LOBBY_MOAT: i32 = 4;
 /// The portal stands this far north of the lobby's centre.
-const PORTAL_NORTH: Fx = tiles(6);
+const PORTAL_NORTH: Fx = tiles(9);
 pub const PORTAL_RADIUS: Fx = ONE * 3 / 2;
 /// Nothing spawns this close to the middle of the realm.
 pub const GLADE_RADIUS: Fx = tiles(22);
@@ -266,8 +268,8 @@ impl Terrain {
                 let d = ((dx * dx + dy * dy) as u32).isqrt() as i32;
                 let (lx, ly) = (x - LOBBY_AT, y - LOBBY_AT);
                 let tile = if lx * lx + ly * ly <= lobby_r * lobby_r {
-                    MARBLE
-                } else if d > side / 2 {
+                    crate::town::lobby_tile(lx, ly, lobby_r)
+                } else if lx * lx + ly * ly <= (lobby_r + LOBBY_MOAT) * (lobby_r + LOBBY_MOAT) || d > side / 2 {
                     OCEAN
                 } else {
                     let shore = coast(seed, atan2(tiles(dy), tiles(dx)), reach + 6, side / 2 - 4);
@@ -321,7 +323,51 @@ impl Terrain {
             terrain.pockets.push(Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0) });
             terrain.carve(slot, seed ^ slot as u64);
         }
+        // The last slot is never a dungeon: it is the hideout, a room every player has to
+        // themselves (the server sends nobody in it to anybody else).
+        let slot = terrain.hideout_slot();
+        let (px, py) = terrain.pockets[slot].corner;
+        let homes = terrain.pockets[slot].homes.len();
+        let at = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
+        for y in 0..POCKET {
+            for x in 0..POCKET {
+                terrain.tiles[((py + y) * total + px + x) as usize] = crate::town::hideout_tile(x, y);
+            }
+        }
+        terrain.pockets[slot] = Pocket { entrance: at(crate::town::HIDEOUT_DOOR), boss: at((20, 20)), homes: vec![at((20, 20)); homes], corner: (px, py) };
         terrain
+    }
+
+    /// The pocket that holds the hideout.
+    pub fn hideout_slot(&self) -> usize {
+        self.pockets.len() - 1
+    }
+
+    pub fn in_hideout(&self, p: V2) -> bool {
+        self.pocket_at(p) == Some(self.hideout_slot())
+    }
+
+    /// Where a bank chest stands.
+    pub fn chest(&self, k: usize) -> V2 {
+        let (px, py) = self.pockets[self.hideout_slot()].corner;
+        let (x, y) = crate::town::CHESTS[k % crate::town::VAULT_CHESTS];
+        V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2)
+    }
+
+    /// The station within reach of `p`, if any: in the lobby, or a chest in the hideout.
+    pub fn station_near(&self, p: V2) -> Option<crate::town::Station> {
+        use crate::town::*;
+        if self.in_hideout(p) {
+            return (0..VAULT_CHESTS).filter(|&k| self.chest(k).dist2(p) <= sq(STATION_REACH)).min_by_key(|&k| self.chest(k).dist2(p)).map(|k| Station::Chest(k as u8));
+        }
+        if !self.in_lobby(p) {
+            return None;
+        }
+        let l = self.lobby();
+        [(HIDEOUT_PORTAL, Station::HideoutPortal), (EXCHANGE, Station::Exchange), (SHOP, Station::Shop)]
+            .into_iter()
+            .find(|&(at, _)| station_at(l, at).dist2(p) <= sq(STATION_REACH))
+            .map(|(_, s)| s)
     }
 
     /// Carve a fresh cave into an instance slot, from `seed`: an entrance chamber at the
@@ -329,7 +375,7 @@ impl Terrain {
     /// corridors. The server does this when an instance opens; a client does it, with the
     /// seed its portal carried, as it steps through.
     pub fn carve(&mut self, slot: usize, seed: u64) {
-        if slot >= self.pockets.len() {
+        if slot >= self.pockets.len() || (slot == self.hideout_slot() && self.pockets[slot].entrance.x != 0) {
             return;
         }
         let (total, i) = (self.side, slot as i32);
@@ -709,7 +755,11 @@ mod tests {
         assert_ne!(a.tiles, c.tiles);
         // The lobby and the landing glade are where they should be, and the edge is sea.
         assert_eq!(a.at(a.lobby()), MARBLE);
-        assert_eq!(a.at(a.portal()), MARBLE);
+        assert!(a.in_lobby(a.portal()) && !blocked(a.at(a.portal())));
+        for (dx, dy) in [(0, 15), (15, 0), (11, 11)] {
+            // Open sea all round the lobby: no coast can touch it.
+            assert_eq!(a.tile((a.lobby().x >> FX_SHIFT) + dx + 2, (a.lobby().y >> FX_SHIFT) + dy + 2), OCEAN);
+        }
         assert!(matches!(a.at(a.realm()), GLADE | ROAD), "roads meet in the landing glade");
         // Points of interest stand on the map, joined by road; the ditch rings the Wilderness.
         let defs = crate::content::Content::shipped().pois;
@@ -732,7 +782,7 @@ mod tests {
         assert_eq!((a.seen(a.island + 10, 10, None), a.seen(5, 5, Some(0))), (OCEAN, WALL));
         // Every instance slot has a floor to arrive on, a boss chamber, and a way between them.
         assert!(!a.pockets.is_empty());
-        for p in &a.pockets {
+        for p in &a.pockets[..a.hideout_slot()] {
             assert_eq!((a.at(p.entrance), a.at(p.boss)), (FLOOR, FLOOR));
             assert!(p.homes.len() == MINIONS && p.homes.iter().all(|&h| a.at(h) == FLOOR));
             assert_eq!(a.pocket_at(p.entrance), a.pocket_at(p.boss));
@@ -743,6 +793,23 @@ mod tests {
             }
             assert!(at.dist2(p.entrance) > sq(tiles(3)), "the way out of the entrance must be open");
         }
+        // The hideout: a room you arrive in, six chests you can walk up to, never carved over.
+        let h = &a.pockets[a.hideout_slot()];
+        assert!(!blocked(a.at(h.entrance)) && a.in_hideout(h.entrance) && !a.in_hideout(a.lobby()));
+        for k in 0..crate::town::VAULT_CHESTS {
+            let mut at = h.entrance;
+            for _ in 0..600 {
+                at = move_step(at, Some(at.angle_to(a.chest(k))), ONE / 4, &a);
+            }
+            assert_eq!(a.station_near(at), Some(crate::town::Station::Chest(k as u8)));
+        }
+        let mut e = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);
+        e.carve(a.hideout_slot(), 1234);
+        assert_eq!(e.tiles, a.tiles, "a dungeon never opens in the hideout");
+        let l = a.lobby();
+        assert_eq!(a.station_near(crate::town::station_at(l, crate::town::EXCHANGE)), Some(crate::town::Station::Exchange));
+        assert_eq!(a.station_near(crate::town::station_at(l, crate::town::HIDEOUT_PORTAL)), Some(crate::town::Station::HideoutPortal));
+        assert_eq!(a.station_near(l), None);
         // An instance is a place of its own: farther from every other slot and from the realm,
         // on one axis or the other, than anything is ever replicated.
         assert!(a.pockets.len() >= 2 * COLUMNS as usize);

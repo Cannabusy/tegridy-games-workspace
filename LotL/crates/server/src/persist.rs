@@ -38,6 +38,10 @@ pub struct Saved {
     pub pack: [u32; lw_kernel::item::PACK_SLOTS],
     /// Mana potions in the quick slot (health potions are `inv[3]`).
     pub mana: u32,
+    /// The bank chests, slot by slot (empty when there is nothing banked).
+    pub vault: Vec<u32>,
+    /// Grand Exchange offers, by slot: they keep their place and what waits in them.
+    pub offers: Vec<(usize, lw_kernel::exchange::Offer)>,
     /// Fields this version does not know, exactly as read: `\tkey=value` repeated.
     pub extra: String,
 }
@@ -55,8 +59,16 @@ fn parse_list<T: std::str::FromStr + Default + Copy, const N: usize>(v: &str) ->
 }
 
 pub fn line(s: &Saved) -> String {
+    let mut trade = String::new();
+    if s.vault.iter().any(|&v| v != 0) {
+        trade += &format!("\tvault={}", list(&s.vault));
+    }
+    if !s.offers.is_empty() {
+        trade += "\toffers=";
+        trade += &s.offers.iter().map(|(slot, o)| format!("{slot}@{}", lw_kernel::exchange::offer_text(o))).collect::<Vec<_>>().join(";");
+    }
     format!(
-        "name={}\taccount={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}\tmana={}{}\n",
+        "name={}\taccount={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}\tmana={}{}{}\n",
         s.name.replace(['\t', '\n', '\r'], " "),
         s.account.replace(['\t', '\n', '\r'], " "),
         s.class,
@@ -68,6 +80,7 @@ pub fn line(s: &Saved) -> String {
         list(&s.equip),
         list(&s.pack),
         s.mana,
+        trade,
         s.extra
     )
 }
@@ -116,6 +129,14 @@ fn parse(l: &str) -> Option<Saved> {
                 "worn" => s.equip = parse_list(value),
                 "pack" => s.pack = parse_list(value),
                 "mana" => s.mana = value.parse().unwrap_or(0),
+                "vault" => s.vault = value.split(',').map(|v| v.parse().unwrap_or(0)).take(lw_kernel::town::VAULT_SLOTS).collect(),
+                "offers" => {
+                    s.offers = value
+                        .split(';')
+                        .filter_map(|o| o.split_once('@'))
+                        .filter_map(|(slot, o)| Some((slot.parse().ok()?, lw_kernel::exchange::offer_parse(o)?)))
+                        .collect()
+                }
                 _ => s.extra += &format!("\t{field}"),
             }
         }
@@ -138,7 +159,7 @@ fn parse(l: &str) -> Option<Saved> {
             equip: std::array::from_fn(|i| n(10 + i).unwrap_or(0) as u32),
             pack: std::array::from_fn(|i| if i < 8 { n(14 + i).unwrap_or(0) as u32 } else { 0 }),
             mana: 0,
-            extra: String::new(),
+            ..Saved::default()
         }),
         // Version 2, before equipment: name class level xp weapon gold bank mats(4). The
         // weapon tier it had becomes the class's weapon, ability and armour of that tier.
@@ -156,7 +177,7 @@ fn parse(l: &str) -> Option<Saved> {
                 equip: [lw_kernel::item::weapon(class, tier), lw_kernel::item::ability(class, (tier / 2).min(5)), lw_kernel::item::armor(class, tier), 0],
                 pack: [0; lw_kernel::item::PACK_SLOTS],
                 mana: 0,
-                extra: String::new(),
+                ..Saved::default()
             })
         }
         _ => None,
@@ -215,7 +236,7 @@ mod tests {
 
     #[test]
     fn saves_survive_new_fields_old_versions_and_round_trips() {
-        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0], mana: 0, extra: String::new() };
+        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0], mana: 0, ..Saved::default() };
         assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
         // Enchanted gear, a full pack and mana potions round-trip.
         let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; 12], mana: 4, ..s.clone() };
@@ -237,5 +258,9 @@ mod tests {
         let mut extra = newer.extra.clone();
         assert_eq!(take_field(&mut extra, "pets").as_deref(), Some("3,4"));
         assert_eq!(extra, "\tfame=900");
+        // The bank and exchange offers come back exactly.
+        let o = lw_kernel::exchange::Offer { code: 9, buy: true, qty: 3, done: 1, price: 50, value: 50, gold: 0, items: 1, aborted: false };
+        let t = Saved { vault: (0..48).collect(), offers: vec![(2, o), (7, o)], ..s.clone() };
+        assert_eq!(parse(line(&t).trim_end_matches('\n')), Some(t));
     }
 }

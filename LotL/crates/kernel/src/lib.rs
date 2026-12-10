@@ -16,6 +16,7 @@
 pub mod brain;
 pub mod config;
 pub mod director;
+pub mod exchange;
 pub mod grid;
 pub mod harness;
 pub mod market;
@@ -23,4 +24,4 @@ pub mod nav;
 pub mod seats;
 pub mod world;
 
-pub use lw_shared::{class, content, dungeon, fx, item, monster, pet, rng, shot, terrain};
+pub use lw_shared::{class, content, dungeon, fx, item, monster, pet, rng, shot, terrain, town};

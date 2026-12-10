@@ -1,0 +1,375 @@
+//! The Grand Exchange: the players' own market, after Old School RuneScape's.
+//!
+//! - Every player has `OFFER_SLOTS` offer slots. An offer is "buy N of this at up to P each"
+//!   or "sell N of this at P or more each". What it promises is taken when it is placed (the
+//!   gold for a buy, the goods for a sell), so an offer can never be filled with what its
+//!   owner no longer has.
+//! - Offers match the moment they can, best price first and oldest first within a price, and
+//!   always at the price of the offer that was there first: a buyer who bids above the asking
+//!   price pays the asking price and gets the difference back.
+//! - Offers keep working while their owners are away. What they bring in (coins, goods, and
+//!   any change) waits in the offer's slot until its owner collects it at the clerk.
+//! - The seller pays a 2% tax on every sale (`town::tax`), and that gold is destroyed: the
+//!   exchange is the economy's sink. Nobody can trade with themselves.
+//!
+//! This module only does the bookkeeping of offers. Taking escrow from a character and giving
+//! collected goods back is the world's job, so that every coin still passes through its ledger.
+
+use crate::town::*;
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Offer {
+    /// What is traded (see `town::STACKABLE`); 0 is an empty slot.
+    pub code: u32,
+    pub buy: bool,
+    /// How many were asked for, and how many have traded.
+    pub qty: u32,
+    pub done: u32,
+    /// The limit per item: the most a buyer pays, the least a seller takes.
+    pub price: i64,
+    /// Coins that changed hands so far, before tax: `value / done` is the average price.
+    pub value: i64,
+    /// Waiting to be collected: coins (a sale's takings, or a buyer's change) and goods (what
+    /// was bought, or what an aborted sale hands back).
+    pub gold: i64,
+    pub items: u32,
+    pub aborted: bool,
+}
+
+impl Offer {
+    /// Still in the book, waiting to trade.
+    pub fn live(&self) -> bool {
+        self.code != 0 && !self.aborted && self.done < self.qty
+    }
+
+    /// Gold the exchange holds for this offer: the unspent part of a buy, and what waits.
+    pub fn held_gold(&self) -> i64 {
+        self.gold + if self.buy && self.live() { (self.qty - self.done) as i64 * self.price } else { 0 }
+    }
+
+    /// Goods the exchange holds for this offer: the unsold part of a sale, and what waits.
+    pub fn held_items(&self) -> u32 {
+        self.items + if !self.buy && self.live() { self.qty - self.done } else { 0 }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Resting {
+    who: u32,
+    slot: u8,
+    price: i64,
+}
+
+#[derive(Default, Clone, Debug)]
+pub struct Book {
+    /// Highest price first, oldest first within a price.
+    bids: Vec<Resting>,
+    /// Lowest price first, oldest first within a price.
+    asks: Vec<Resting>,
+    /// The price of the last trade, and how many have traded in all.
+    pub last: i64,
+    pub volume: u64,
+}
+
+/// A summary of one thing's market, for the price guide and the board.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Quote {
+    pub code: u32,
+    pub bid: i64,
+    pub bid_qty: u32,
+    pub ask: i64,
+    pub ask_qty: u32,
+    pub last: i64,
+    pub volume: u64,
+}
+
+#[derive(Default)]
+pub struct Exchange {
+    /// Every character's offer slots, by character id.
+    pub offers: Vec<[Offer; OFFER_SLOTS]>,
+    books: BTreeMap<u32, Book>,
+    /// Goes up whenever a character's offers change: what they are sent follows it.
+    pub rev: Vec<u32>,
+    /// Goes up whenever any book changes.
+    pub board_rev: u32,
+    /// All the tax ever taken.
+    pub taxed: i64,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Refusal {
+    SlotInUse,
+    BadOffer,
+}
+
+impl Exchange {
+    pub fn add_trader(&mut self) {
+        self.offers.push([Offer::default(); OFFER_SLOTS]);
+        self.rev.push(0);
+    }
+
+    fn left(&self, r: &Resting) -> u32 {
+        let o = &self.offers[r.who as usize][r.slot as usize];
+        o.qty - o.done
+    }
+
+    /// Place an offer in an empty slot. Its escrow must already have been taken. Matches at
+    /// once as far as it can; the rest rests in the book.
+    pub fn place(&mut self, who: u32, slot: usize, code: u32, buy: bool, qty: u32, price: i64) -> Result<(), Refusal> {
+        if slot >= OFFER_SLOTS || self.offers[who as usize][slot].code != 0 {
+            return Err(Refusal::SlotInUse);
+        }
+        if !tradeable(code) || qty == 0 || qty > MAX_QTY || price <= 0 || price > MAX_PRICE {
+            return Err(Refusal::BadOffer);
+        }
+        self.offers[who as usize][slot] = Offer { code, buy, qty, price, ..Offer::default() };
+        self.rev[who as usize] += 1;
+        self.board_rev += 1;
+        let mut book = self.books.remove(&code).unwrap_or_default();
+        let mut i = 0;
+        loop {
+            let me = self.offers[who as usize][slot];
+            if me.done >= me.qty {
+                break;
+            }
+            let side = if buy { &book.asks } else { &book.bids };
+            let Some(&other) = side.get(i) else { break };
+            if if buy { other.price > price } else { other.price < price } {
+                break;
+            }
+            if other.who == who {
+                i += 1;
+                continue;
+            }
+            let q = (me.qty - me.done).min(self.left(&other));
+            let p = other.price;
+            let (b, s) = if buy { ((who, slot), (other.who, other.slot as usize)) } else { ((other.who, other.slot as usize), (who, slot)) };
+            let bo = &mut self.offers[b.0 as usize][b.1];
+            bo.done += q;
+            bo.value += p * q as i64;
+            bo.items += q;
+            // A buyer whose limit was above the trade price gets the difference back.
+            bo.gold += (bo.price - p) * q as i64;
+            let tax = tax(p, q);
+            let so = &mut self.offers[s.0 as usize][s.1];
+            so.done += q;
+            so.value += p * q as i64;
+            so.gold += p * q as i64 - tax;
+            self.taxed += tax;
+            self.rev[other.who as usize] += 1;
+            book.last = p;
+            book.volume += q as u64;
+            if self.left(&other) == 0 {
+                if buy { book.asks.remove(i) } else { book.bids.remove(i) };
+            }
+        }
+        if self.offers[who as usize][slot].live() {
+            let r = Resting { who, slot: slot as u8, price };
+            Self::rest(&mut book, buy, r);
+        }
+        self.books.insert(code, book);
+        Ok(())
+    }
+
+    fn rest(book: &mut Book, buy: bool, r: Resting) {
+        if buy {
+            let at = book.bids.partition_point(|b| b.price >= r.price);
+            book.bids.insert(at, r);
+        } else {
+            let at = book.asks.partition_point(|a| a.price <= r.price);
+            book.asks.insert(at, r);
+        }
+    }
+
+    /// Put back an offer saved by an earlier run, as it was, without matching: what rested
+    /// together before rests together again.
+    pub fn restore(&mut self, who: u32, slot: usize, o: Offer) {
+        if slot >= OFFER_SLOTS || o.code == 0 || !tradeable(o.code) {
+            return;
+        }
+        self.offers[who as usize][slot] = o;
+        self.rev[who as usize] += 1;
+        if o.live() {
+            let book = self.books.entry(o.code).or_default();
+            Self::rest(book, o.buy, Resting { who, slot: slot as u8, price: o.price });
+        }
+    }
+
+    /// Stop an offer: what it has not traded comes back to its slot, to be collected.
+    pub fn abort(&mut self, who: u32, slot: usize) {
+        let Some(o) = self.offers.get_mut(who as usize).and_then(|s| s.get_mut(slot)) else { return };
+        if !o.live() {
+            return;
+        }
+        let left = o.qty - o.done;
+        if o.buy {
+            o.gold += left as i64 * o.price;
+        } else {
+            o.items += left;
+        }
+        o.aborted = true;
+        let (code, buy) = (o.code, o.buy);
+        if let Some(book) = self.books.get_mut(&code) {
+            let side = if buy { &mut book.bids } else { &mut book.asks };
+            side.retain(|r| !(r.who == who && r.slot as usize == slot));
+        }
+        self.rev[who as usize] += 1;
+        self.board_rev += 1;
+    }
+
+    /// Take what waits in a slot: up to `room` goods, and all the coins. A finished offer with
+    /// nothing left waiting frees its slot. Returns (code, coins, goods).
+    pub fn collect(&mut self, who: u32, slot: usize, room: u32) -> (u32, i64, u32) {
+        let Some(o) = self.offers.get_mut(who as usize).and_then(|s| s.get_mut(slot)) else { return (0, 0, 0) };
+        let (gold, items) = (o.gold, o.items.min(room));
+        o.gold = 0;
+        o.items -= items;
+        let code = o.code;
+        if !o.live() && o.items == 0 {
+            *o = Offer::default();
+        }
+        self.rev[who as usize] += 1;
+        (code, gold, items)
+    }
+
+    pub fn quote(&self, code: u32) -> Quote {
+        let Some(b) = self.books.get(&code) else { return Quote { code, ..Quote::default() } };
+        let sum = |side: &[Resting], price: i64| side.iter().filter(|r| r.price == price).map(|r| self.left(r)).sum();
+        let (bid, ask) = (b.bids.first().map_or(0, |r| r.price), b.asks.first().map_or(0, |r| r.price));
+        Quote { code, bid, bid_qty: sum(&b.bids, bid), ask, ask_qty: sum(&b.asks, ask), last: b.last, volume: b.volume }
+    }
+
+    /// The busiest things on the market, for the board: those with offers waiting first, then
+    /// by how much has traded.
+    pub fn board(&self, n: usize) -> Vec<Quote> {
+        let mut all: Vec<Quote> = self.books.iter().filter(|(_, b)| !b.bids.is_empty() || !b.asks.is_empty() || b.volume > 0).map(|(&code, _)| self.quote(code)).collect();
+        all.sort_by_key(|q| (std::cmp::Reverse((q.ask_qty > 0 || q.bid_qty > 0) as u8), std::cmp::Reverse(q.volume), q.code));
+        all.truncate(n);
+        all
+    }
+
+    /// All the gold the exchange holds: unspent buys and coins waiting to be collected.
+    pub fn held_gold(&self) -> i64 {
+        self.offers.iter().flatten().map(|o| o.held_gold()).sum()
+    }
+
+    /// How much of a stackable good the exchange holds.
+    pub fn held_stack(&self, k: usize) -> u64 {
+        self.offers.iter().flatten().filter(|o| o.code == stackable(k)).map(|o| o.held_items() as u64).sum()
+    }
+
+    /// Check the books against the offers: every live offer rests exactly once, on the right
+    /// side, and both sides are in price order. For tests.
+    pub fn check(&self) -> Result<(), String> {
+        let mut count = 0usize;
+        for (code, b) in &self.books {
+            if b.bids.windows(2).any(|w| w[0].price < w[1].price) || b.asks.windows(2).any(|w| w[0].price > w[1].price) {
+                return Err(format!("book {code} out of order"));
+            }
+            for (side, buy) in [(&b.bids, true), (&b.asks, false)] {
+                for r in side.iter() {
+                    let o = &self.offers[r.who as usize][r.slot as usize];
+                    if !o.live() || o.buy != buy || o.code != *code || o.price != r.price {
+                        return Err(format!("book {code} holds a stale offer of {}", r.who));
+                    }
+                    count += 1;
+                }
+            }
+            if let (Some(bid), Some(ask)) = (b.bids.first(), b.asks.first()) {
+                if bid.price >= ask.price && b.bids.iter().any(|x| b.asks.iter().any(|y| x.who != y.who && x.price >= y.price)) {
+                    return Err(format!("book {code} is crossed"));
+                }
+            }
+        }
+        let live = self.offers.iter().flatten().filter(|o| o.live()).count();
+        if live != count {
+            return Err(format!("{live} live offers but {count} in the books"));
+        }
+        Ok(())
+    }
+}
+
+/// An offer as saved: `code:buy:qty:done:price:value:gold:items:aborted`.
+pub fn offer_text(o: &Offer) -> String {
+    format!("{}:{}:{}:{}:{}:{}:{}:{}:{}", o.code, o.buy as u8, o.qty, o.done, o.price, o.value, o.gold, o.items, o.aborted as u8)
+}
+
+pub fn offer_parse(s: &str) -> Option<Offer> {
+    let f: Vec<i64> = s.split(':').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    if f.len() != 9 || f.iter().any(|&v| v < 0) {
+        return None;
+    }
+    let o = Offer { code: f[0] as u32, buy: f[1] != 0, qty: f[2] as u32, done: f[3] as u32, price: f[4], value: f[5], gold: f[6], items: f[7] as u32, aborted: f[8] != 0 };
+    (o.code != 0 && o.done <= o.qty && o.price <= MAX_PRICE && o.qty <= MAX_QTY).then_some(o)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ex(n: usize) -> Exchange {
+        let mut e = Exchange::default();
+        for _ in 0..n {
+            e.add_trader();
+        }
+        e
+    }
+
+    #[test]
+    fn trades_at_the_resting_price_and_taxes_the_seller() {
+        let mut e = ex(3);
+        let sword = 10;
+        e.place(0, 0, sword, false, 3, 1000).unwrap();
+        e.place(1, 0, sword, true, 2, 1200).unwrap();
+        let (s, b) = (e.offers[0][0], e.offers[1][0]);
+        assert_eq!((b.done, b.items, b.gold), (2, 2, 400), "paid 1000 each, got 200 each back");
+        assert_eq!((s.done, s.gold), (2, 2000 - 40), "2% of each 1000-coin sale is burned");
+        assert_eq!(e.taxed, 40);
+        assert!(!b.live() && s.live());
+        // The remaining one rests; a lower bid rests beside it without trading.
+        e.place(2, 3, sword, true, 1, 900).unwrap();
+        assert_eq!(e.quote(sword), Quote { code: sword, bid: 900, bid_qty: 1, ask: 1000, ask_qty: 1, last: 1000, volume: 2 });
+        e.check().unwrap();
+        // Oldest first within a price: a second seller at the same price waits behind.
+        e.place(1, 1, sword, false, 1, 900).unwrap();
+        assert_eq!(e.offers[2][3].items, 1);
+        assert_eq!(e.offers[1][1].gold, 900 - 18);
+        e.check().unwrap();
+    }
+
+    #[test]
+    fn abort_hands_back_and_collect_frees_the_slot() {
+        let mut e = ex(2);
+        e.place(0, 0, stackable(3), true, 10, 30).unwrap();
+        assert_eq!(e.held_gold(), 300);
+        e.place(1, 0, stackable(3), false, 4, 25).unwrap();
+        assert_eq!(e.offers[0][0].items, 4);
+        assert_eq!(e.held_stack(3), 4);
+        e.abort(0, 0);
+        assert_eq!(e.offers[0][0].gold, 6 * 30);
+        e.check().unwrap();
+        // Only room for three: one stays waiting, and so does the slot.
+        assert_eq!(e.collect(0, 0, 3), (stackable(3), 180, 3));
+        assert_eq!(e.offers[0][0].items, 1);
+        assert_eq!(e.collect(0, 0, 9), (stackable(3), 0, 1));
+        assert_eq!(e.offers[0][0], Offer::default());
+        assert_eq!(e.place(1, 0, 10, true, 1, 5), Err(Refusal::SlotInUse));
+        assert_eq!(e.place(1, 1, 0, true, 1, 5), Err(Refusal::BadOffer));
+    }
+
+    #[test]
+    fn nobody_trades_with_themselves_and_saves_read_back() {
+        let mut e = ex(2);
+        e.place(0, 0, 10, false, 1, 100).unwrap();
+        e.place(0, 1, 10, true, 1, 200).unwrap();
+        assert_eq!(e.offers[0][1].done, 0);
+        e.place(1, 0, 10, true, 1, 150).unwrap();
+        assert_eq!(e.offers[1][0].done, 1, "skips its own bid and trades with the other seller");
+        e.check().unwrap();
+        for o in e.offers.iter().flatten().filter(|o| o.code != 0) {
+            assert_eq!(offer_parse(&offer_text(o)), Some(*o));
+        }
+        assert_eq!(offer_parse("1:2:3"), None);
+    }
+}

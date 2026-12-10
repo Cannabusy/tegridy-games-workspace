@@ -33,6 +33,8 @@ pub enum Cmd {
     /// for the lot instead of one each.
     Inputs(Vec<(u32, InputMsg)>),
     Action { ch: u32, kind: u8, item: u8, qty: u16 },
+    /// A bank, shop or Grand Exchange request.
+    Trade { ch: u32, req: TradeReq },
 }
 
 pub enum Reply {
@@ -123,6 +125,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
             h.world.restore_pets(ch, book, secs_left);
         }
+        h.world.restore_trade(ch, &s.vault, &s.offers);
         if !s.extra.is_empty() {
             extras.insert(ch, s.extra);
         }
@@ -171,8 +174,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         Some(&ch) => {
                             // The character's last state goes to deleted.tsv, then it is gone
                             // from the roster and the saves. Its seat in the world stays empty.
+                            // Its Grand Exchange offers stop trading; what they hold is kept with it.
+                            for slot in 0..lw_kernel::town::OFFER_SLOTS {
+                                h.world.exchange.abort(ch, slot);
+                            }
                             let c = &h.world.chars[ch as usize];
-                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, extra: extras.remove(&ch).unwrap_or_default() }));
+                            let offers = h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect();
+                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, vault: h.world.vaults[ch as usize].to_vec(), offers, extra: extras.remove(&ch).unwrap_or_default() }));
                             accounts.remove(&key);
                             owners.of.remove(&ch);
                             save_now = true;
@@ -188,6 +196,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     }
                 }
                 Cmd::Action { ch, kind, item, qty } => act(&mut h, ch, kind, item, qty as u8),
+                Cmd::Trade { ch, req } => trade(&mut h, ch, req),
                 Cmd::Inputs(batch) => {
                     for (ch, msg) in batch {
                         if let Some(p) = pilots.get_mut(&ch) {
@@ -340,7 +349,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) });
+                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, mana: c.mana_pots, vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) });
             }
             let _ = saver.send(text);
         }
@@ -396,6 +405,32 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),
         _ => {}
     }
+}
+
+/// A visitor's trade request, as a kernel command. The kernel checks where they stand and
+/// what they hold.
+fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
+    let c = &h.world.chars[ch as usize];
+    if !c.online || c.kind != Kind::Visitor {
+        return;
+    }
+    let cmd = match r.op {
+        TR_VAULT => Command::Vault { slot: r.a, pack: r.b },
+        TR_SHOP_BUY => Command::ShopBuy { line: r.a, qty: r.qty },
+        TR_SHOP_SELL => Command::ShopSell { pack: r.a },
+        TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price as i64 },
+        TR_ABORT => Command::AbortOffer { slot: r.a },
+        TR_COLLECT if r.a == 255 => {
+            for slot in 0..lw_kernel::town::OFFER_SLOTS as u8 {
+                h.world.command(ch, Command::Collect { slot });
+            }
+            return;
+        }
+        TR_COLLECT => Command::Collect { slot: r.a },
+        TR_QUOTE => Command::Quote { code: r.code },
+        _ => return,
+    };
+    h.world.command(ch, cmd);
 }
 
 #[allow(clippy::too_many_arguments)]

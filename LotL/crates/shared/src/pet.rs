@@ -145,12 +145,14 @@ pub const SITTER_REACH: Fx = tenths(35);
 /// The Pet Sitter's place in the lobby: on the west side, clear of the portal north of the
 /// centre and of the landing spots south of it.
 pub fn sitter(lobby: V2) -> V2 {
-    V2::new(lobby.x - tiles(5), lobby.y)
+    // Her pad in the lobby's layout (`town::PET_SITTER`), south-east of the fountain.
+    crate::town::station_at(lobby, crate::town::PET_SITTER)
 }
 
 /// Where her incubator stands, beside her.
 pub fn incubator(lobby: V2) -> V2 {
-    V2::new(lobby.x - tenths(68), lobby.y - tenths(4))
+    let at = sitter(lobby);
+    V2::new(at.x + tenths(18), at.y - tenths(4))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]

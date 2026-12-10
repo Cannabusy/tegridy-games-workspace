@@ -30,6 +30,7 @@ mod game;
 mod net;
 mod pets;
 mod render;
+mod trade;
 mod ui;
 
 use game::{Controls, Game, TICK_SECS};
@@ -63,10 +64,12 @@ struct Args {
     pass: Option<String>,
     world: Option<usize>,
     stop: Option<String>,
+    /// Headless: walk to a station (shop, exchange, bank) and open it.
+    station: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -77,6 +80,7 @@ fn args() -> Args {
             "--dungeon" => a.dungeon = true,
             "--content" => a.content = it.next(),
             "--menu" => a.menu = it.next(),
+            "--station" => a.station = it.next(),
             "--frames" => a.frames = it.next().and_then(|v| v.parse().ok()).unwrap_or(600),
             "--angle" => a.angle = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.0),
             "--shot" => a.shot = it.next(),
@@ -245,6 +249,7 @@ fn main() {
     let (mut acc, mut last) = (0.0f64, 0.0f64);
     let (mut autofire, mut potion, mut mana) = (false, false, false);
     let mut hud = ui::Hud::default();
+    let mut stations = trade::Trade::default();
     let settings_path = beside("settings.cfg");
     let mut settings = ui::Settings::load(&settings_path);
     let mut page = match args.menu.as_deref() {
@@ -323,7 +328,7 @@ fn main() {
                 settings.perf = !settings.perf;
             }
             hud.detail = settings.perf;
-            if ev.hit(KEY_ESC) {
+            if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && stations.esc()) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -338,8 +343,13 @@ fn main() {
                 }
             }
             let at_portal = g.portal_here().is_some();
+            let at_station = trade::station(g).is_some();
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
+            } else if ev.hit(KEY_SPACE) && at_station && !menu_open {
+                if let Some(kind) = stations.space(g) {
+                    g.action(link, kind, 0, 0);
+                }
             }
             turn += (ev.down(b'E') as i32 - ev.down(b'Q') as i32) as f32 * dt as f32 * 0.33 * settings.turn_speed as f32 / 100.0;
             if ev.hit(b'Z') {
@@ -359,6 +369,13 @@ fn main() {
                 acc -= TICK_SECS;
                 let c = if args.idle || (menu_open && !args.headless) {
                     Controls::default()
+                } else if let (true, Some(want)) = (args.headless, &args.station) {
+                    let (mv, act) = stations.visit(g, want);
+                    if let (Some(kind), true) = (act, now - last_act > 0.5) {
+                        last_act = now;
+                        g.action(link, kind, 0, 0);
+                    }
+                    Controls { mv, ..Controls::default() }
                 } else if args.headless {
                     let (c, act) = autopilot(g, now, args.dungeon, keyed);
                     if let (Some((kind, a)), true) = (act, now - last_act > 0.5) {
@@ -368,7 +385,7 @@ fn main() {
                     }
                     c
                 } else {
-                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy, potion, mana, at_portal)
+                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, potion, mana, at_portal || at_station)
                 };
                 (potion, mana) = (false, false);
                 if !g.tick(c, link) {
@@ -405,6 +422,9 @@ fn main() {
                 g.action(link, ACT_PET, op, arg);
             }
             hud.busy |= over_pets;
+            for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
+                g.trade_req(link, &req);
+            }
             let mut left = false;
             match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {
                 Some(ui::MenuAct::SwitchCharacter) => {
@@ -419,6 +439,10 @@ fn main() {
                 }
                 Some(ui::MenuAct::Quit) => quit = true,
                 None => {}
+            }
+            if page == ui::Page::Shop {
+                page = ui::Page::Closed;
+                stations.open_shop(g, now);
             }
             if left {
                 lost = true;
@@ -453,6 +477,7 @@ fn main() {
             }
         }
         if lost {
+            stations = trade::Trade::default();
             session = None;
             page = ui::Page::Closed;
         }

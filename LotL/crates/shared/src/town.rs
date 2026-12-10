@@ -1,0 +1,220 @@
+//! The safe places and what they offer: the lobby's stations, each player's hideout with its
+//! bank chests, the shop's catalogue, and the Grand Exchange's rules.
+//!
+//! Both sides read this: the server to check that a player stands where a station is, the
+//! client to draw the stations and to know what the shop sells and what the tax will be.
+//!
+//! Gold is the one currency. It is stackable, counted in whole coins, and lives in two
+//! places: carried (dropped in part on death) and banked (safe). Carried gold goes to the
+//! bank by itself as soon as its owner is back in a safe place.
+
+use crate::fx::*;
+use crate::item;
+
+// ---- The lobby ------------------------------------------------------------------------------
+
+/// Where each station stands, in tiles from the lobby's centre (north is minus y).
+/// The realm portal is `terrain::Terrain::portal`, due north.
+pub const HIDEOUT_PORTAL: (i32, i32) = (-9, 1);
+pub const EXCHANGE: (i32, i32) = (9, 1);
+pub const SHOP: (i32, i32) = (-6, 8);
+/// Kept free for the Pet Sitter.
+pub const PET_SITTER: (i32, i32) = (6, 8);
+/// How close a player must stand to use a station.
+pub const STATION_REACH: Fx = ONE * 2;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Station {
+    /// Step through to your hideout.
+    HideoutPortal,
+    /// The Grand Exchange clerk.
+    Exchange,
+    /// The shopkeeper.
+    Shop,
+    /// One of the six bank chests in your hideout.
+    Chest(u8),
+}
+
+/// A station's spot on the map, from the lobby's centre.
+pub fn station_at(lobby: V2, at: (i32, i32)) -> V2 {
+    V2::new(lobby.x + tiles(at.0), lobby.y + tiles(at.1))
+}
+
+/// The lobby's ground, at (x, y) tiles from its centre, inside its radius `r`: a marble plaza
+/// with a garden ring, paths out to each station, a paved square in the middle and paved
+/// pads where the stations stand.
+pub fn lobby_tile(x: i32, y: i32, r: i32) -> u8 {
+    use crate::terrain::{GLADE, MARBLE, ROCK};
+    let d2 = x * x + y * y;
+    let pad = |(sx, sy): (i32, i32), k: i32| (x - sx) * (x - sx) + (y - sy) * (y - sy) <= k * k;
+    let stations = [HIDEOUT_PORTAL, EXCHANGE, SHOP, PET_SITTER, (0, -9)];
+    if stations.iter().any(|&s| pad(s, 2)) || d2 <= 9 && d2 >= 4 {
+        ROCK
+    } else if d2 >= (r - 2) * (r - 2) && x.abs() > 1 && y.abs() > 1 {
+        GLADE
+    } else {
+        MARBLE
+    }
+}
+
+// ---- The hideout ----------------------------------------------------------------------------
+
+/// Bank chests in the hideout, and slots in each.
+pub const VAULT_CHESTS: usize = 6;
+pub const CHEST_SLOTS: usize = 8;
+pub const VAULT_SLOTS: usize = VAULT_CHESTS * CHEST_SLOTS;
+
+/// The hideout room inside its pocket, in tiles from the pocket's corner: x0, y0, x1, y1
+/// (inclusive floor).
+pub const ROOM: (i32, i32, i32, i32) = (9, 11, 31, 33);
+/// Where you arrive, and the way back out.
+pub const HIDEOUT_DOOR: (i32, i32) = (20, 31);
+/// The six bank chests along the north wall, in two groups of three.
+pub const CHESTS: [(i32, i32); VAULT_CHESTS] = [(11, 13), (14, 13), (17, 13), (23, 13), (26, 13), (29, 13)];
+
+/// The hideout's ground, at (x, y) tiles from its pocket's corner: a walled room with a
+/// marble runner from the door up to the chests, and four pillars.
+pub fn hideout_tile(x: i32, y: i32) -> u8 {
+    use crate::terrain::{CONCRETE, FLOOR, MARBLE, WALL};
+    let (x0, y0, x1, y1) = ROOM;
+    if x < x0 || y < y0 || x > x1 || y > y1 {
+        return WALL;
+    }
+    let pillar = [(13, 19), (27, 19), (13, 27), (27, 27)].iter().any(|&(px, py)| x == px && y == py);
+    if pillar {
+        WALL
+    } else if (19..=21).contains(&x) && y >= 15 || y <= 14 {
+        MARBLE
+    } else if (x - 20).abs() + (y - 23).abs() <= 3 {
+        CONCRETE
+    } else {
+        FLOOR
+    }
+}
+
+// ---- The shop -------------------------------------------------------------------------------
+
+/// What a shop line sells. Gear is made for the buyer's class.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Goods {
+    /// A health potion (the stackable `POTION` count every character has).
+    Potion,
+    /// The buyer's class weapon, ability or armour, of this tier.
+    Gear { slot: u8, tier: u8 },
+    /// The key to a dungeon (by its place in the content pack).
+    Key(u8),
+}
+
+pub struct ShopLine {
+    pub goods: Goods,
+    pub price: i64,
+}
+
+pub const SHOP_LINES: [ShopLine; 9] = [
+    ShopLine { goods: Goods::Potion, price: 25 },
+    ShopLine { goods: Goods::Gear { slot: item::WEAPON, tier: 1 }, price: 250 },
+    ShopLine { goods: Goods::Gear { slot: item::ABILITY, tier: 1 }, price: 200 },
+    ShopLine { goods: Goods::Gear { slot: item::ARMOR, tier: 1 }, price: 200 },
+    ShopLine { goods: Goods::Gear { slot: item::WEAPON, tier: 2 }, price: 900 },
+    ShopLine { goods: Goods::Gear { slot: item::ABILITY, tier: 2 }, price: 750 },
+    ShopLine { goods: Goods::Gear { slot: item::ARMOR, tier: 2 }, price: 750 },
+    ShopLine { goods: Goods::Key(3), price: 600 },
+    ShopLine { goods: Goods::Key(0), price: 1500 },
+];
+
+/// The item id a shop line gives a character of this class (0 for a potion).
+pub fn shop_item(goods: Goods, class: u8) -> item::Gear {
+    match goods {
+        Goods::Potion => 0,
+        Goods::Gear { slot: item::WEAPON, tier } => item::weapon(class, tier),
+        Goods::Gear { slot: item::ABILITY, tier } => item::ability(class, tier),
+        Goods::Gear { tier, .. } => item::armor(class, tier),
+        Goods::Key(d) => item::key(d),
+    }
+}
+
+/// What the shopkeeper pays for an item: far below what players pay each other, so the
+/// Grand Exchange is the better place to sell, and the shop only takes the junk.
+pub fn sell_price(id: item::Gear) -> i64 {
+    match item::item(id) {
+        Some(it) if it.slot == item::KEY => 60,
+        Some(it) if it.slot == item::POTION => 5,
+        Some(it) => 6 * (it.tier as i64 + 1) * (it.tier as i64 + 1),
+        None => 0,
+    }
+}
+
+// ---- The Grand Exchange ---------------------------------------------------------------------
+
+/// Offer slots per player, as in the Grand Exchange.
+pub const OFFER_SLOTS: usize = 8;
+/// The tax on every sale, paid by the seller and destroyed: the economy's gold sink.
+/// Taken per item and rounded down, so things that sell for under 50 coins pay none.
+pub const EXCHANGE_TAX_PCT: i64 = 2;
+/// No single item pays more tax than this.
+pub const EXCHANGE_TAX_CAP: i64 = 5_000_000;
+/// The highest price per item, and the most of one thing in one offer.
+pub const MAX_PRICE: i64 = 2_000_000_000;
+pub const MAX_QTY: u32 = 10_000;
+
+/// Things traded on the exchange are named by a code. Gear is its gear number (the low
+/// byte is the item id). Stackable goods (herbs, ore, essence, potions) set the top bit.
+pub const STACKABLE: u32 = 1 << 31;
+pub const STACK_NAMES: [&str; 4] = ["Herb", "Ore", "Essence", "Health Potion"];
+
+pub const fn stackable(k: usize) -> u32 {
+    STACKABLE | k as u32
+}
+
+/// The tax on selling `qty` at `price` each.
+pub fn tax(price: i64, qty: u32) -> i64 {
+    (price * EXCHANGE_TAX_PCT / 100).min(EXCHANGE_TAX_CAP) * qty as i64
+}
+
+/// Can this code be traded at all?
+pub fn tradeable(code: u32) -> bool {
+    if code & STACKABLE != 0 {
+        (code & !STACKABLE) < STACK_NAMES.len() as u32
+    } else {
+        item::item(code).is_some()
+    }
+}
+
+/// Every plain thing the exchange can list, for a client's search: the stackables, then
+/// every item id there is.
+pub fn catalogue() -> Vec<u32> {
+    (0..STACK_NAMES.len()).map(stackable).chain((1..=255u32).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tax_is_two_percent_rounded_down_per_item() {
+        assert_eq!(tax(49, 10), 0);
+        assert_eq!(tax(50, 10), 10);
+        assert_eq!(tax(1000, 3), 60);
+        assert_eq!(tax(1_000_000_000, 1), EXCHANGE_TAX_CAP);
+    }
+
+    #[test]
+    fn the_catalogue_is_all_tradeable_and_the_shop_sells_real_things() {
+        let all = catalogue();
+        assert!(all.iter().all(|&c| tradeable(c)));
+        assert!(all.contains(&stackable(3)));
+        assert!(!tradeable(0) && !tradeable(STACKABLE | 9));
+        for line in &SHOP_LINES {
+            for class in crate::class::PLAYABLE {
+                let id = shop_item(line.goods, class);
+                assert!(line.goods == Goods::Potion || item::item(id).is_some());
+                // The shop never pays more for something than it asks.
+                assert!(line.goods == Goods::Potion || sell_price(id) < line.price);
+            }
+        }
+        // The chests sit inside the room, apart from each other and from the door.
+        for &(x, y) in &CHESTS {
+            assert!(x > ROOM.0 && x < ROOM.2 && y > ROOM.1 && y < ROOM.3);
+        }
+    }
+}

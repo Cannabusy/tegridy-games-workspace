@@ -19,3 +19,4 @@ pub mod pet;
 pub mod rng;
 pub mod shot;
 pub mod terrain;
+pub mod town;
