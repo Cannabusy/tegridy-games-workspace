@@ -5,9 +5,14 @@
       { "plain": "goblin-scout", "harsh": "goblin-lancer" },
       { "plain": "orc-warrior", "harsh": "orc-berserker" },
       { "plain": "renegade-soldier", "harsh": "renegade-caster" },
-      { "plain": "demon-spawn", "harsh": "hellbeast" }
+      { "plain": "demon-spawn", "harsh": "hellbeast" },
+      { "plain": "zombie-shambler", "harsh": "zombie-cop" },
+      { "plain": "zombie-soldier", "harsh": "toxic-zombie" },
+      { "plain": "renegade-hammer", "harsh": "renegade-assassin" },
+      { "plain": "zombie-abomination", "harsh": "renegade-crusader" },
+      { "plain": "zombie-hulk", "harsh": "renegade-sniper" }
     ],
-    "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord"]
+    "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord", "zombie-general", "iron-warden"]
   },
   "dungeons": [
     {
@@ -71,7 +76,7 @@
       "id": "gas-station",
       "name": "Ruined Gas Station",
       "rings": [1, 2],
-      "count": 3,
+      "count": 8,
       "rows": [
         "...........",
         ".ccccccccc.",
@@ -90,14 +95,22 @@
       "id": "survivor-camp",
       "name": "Abandoned Survivor Camp",
       "rings": [1, 3],
-      "count": 3,
-      "rows": ["..ddddddd..", ".dd#ddd#dd.", "dd##ddd##dd", "dddddMddddd", "dd##ddd##dd", ".dd#ddd#dd.", "..ddddddd.."]
+      "count": 8,
+      "rows": [
+        "..ddddddd..",
+        ".dd#ddd#dd.",
+        "dd##ddd##dd",
+        "dddddMddddd",
+        "dd##ddd##dd",
+        ".dd#ddd#dd.",
+        "..ddddddd.."
+      ]
     },
     {
       "id": "strip-mall",
       "name": "Collapsed Strip Mall",
       "rings": [2, 4],
-      "count": 2,
+      "count": 6,
       "rows": [
         "################",
         "#cccc#cccc#cccc#",
@@ -114,8 +127,9 @@
     {
       "id": "military-outpost",
       "name": "Military Outpost",
-      "rings": [4, 5],
-      "count": 2,
+      "rings": [4, 6],
+      "count": 6,
+      "enemies": ["renegade-soldier", "renegade-caster"],
       "rows": [
         "###.......###",
         "#ddddd=ddddd#",
@@ -133,9 +147,169 @@
     {
       "id": "irradiated-bunker",
       "name": "Irradiated Bunker",
-      "rings": [5, 5],
-      "count": 2,
-      "rows": ["..rrrrrrr..", ".rr#####rr.", "rr##ccc##rr", "r##cccMc##r", "r#cccccccc.", "r##ccccc##r", "rr##c.c##rr", ".rr#c.c#rr.", "..rr...rr.."]
+      "rings": [6, 8],
+      "count": 6,
+      "enemies": ["toxic-zombie", "zombie-soldier"],
+      "rows": [
+        "..rrrrrrr..",
+        ".rr#####rr.",
+        "rr##ccc##rr",
+        "r##cccMc##r",
+        "r#cccccccc.",
+        "r##ccccc##r",
+        "rr##c.c##rr",
+        ".rr#c.c#rr.",
+        "..rr...rr.."
+      ]
+    },
+    {
+      "id": "wolf-den",
+      "name": "Wolf Den Thicket",
+      "rings": [1, 2],
+      "count": 8,
+      "enemies": ["grey-wolf", "hyena"],
+      "rows": [
+        "..rrrrr..",
+        ".rr.f.#r.",
+        "rr.fff..r",
+        "r.ffMff.r",
+        "r..fff.rr",
+        ".r#...rr.",
+        "..r...r.."
+      ]
+    },
+    {
+      "id": "goblin-camp",
+      "name": "Goblin Camp",
+      "rings": [2, 3],
+      "count": 8,
+      "enemies": ["goblin-scout", "goblin-lancer"],
+      "rows": [
+        "#.#.#.#.#.#",
+        ".ddddddddd.",
+        "#dd#ddd#dd#",
+        ".ddddMdddd.",
+        "#dd#ddd#dd#",
+        ".ddddddddd.",
+        "#.#.#.#.#.#"
+      ]
+    },
+    {
+      "id": "orc-warcamp",
+      "name": "Orc Warcamp",
+      "rings": [3, 4],
+      "count": 7,
+      "enemies": ["orc-warrior", "orc-berserker"],
+      "rows": [
+        "####..#..####",
+        "#ddddddddddd#",
+        "#dd##ddd##dd#",
+        "..ddddMdddd..",
+        "#dd##ddd##dd#",
+        "#ddddddddddd#",
+        "####..#..####"
+      ]
+    },
+    {
+      "id": "renegade-checkpoint",
+      "name": "Renegade Checkpoint",
+      "rings": [4, 5],
+      "count": 7,
+      "enemies": ["renegade-soldier", "bandit-shooter"],
+      "rows": [
+        "..#.....#..",
+        "..#=====#..",
+        "cc#=====#cc",
+        "cc.==M==.cc",
+        "cc#=====#cc",
+        "..#=====#..",
+        "..#.....#.."
+      ]
+    },
+    {
+      "id": "demon-altar",
+      "name": "Demon Altar",
+      "rings": [5, 6],
+      "count": 7,
+      "enemies": ["demon-spawn", "imp", "hellbeast"],
+      "rows": [
+        "...rrrrr...",
+        ".rr#ddd#rr.",
+        ".r.ddddd.r.",
+        "rrdd#M#ddrr",
+        ".r.ddddd.r.",
+        ".rr#ddd#rr.",
+        "...rrrrr..."
+      ]
+    },
+    {
+      "id": "quarantine-zone",
+      "name": "Quarantine Zone",
+      "rings": [6, 8],
+      "count": 7,
+      "enemies": ["zombie-shambler", "zombie-cop", "zombie-soldier"],
+      "rows": [
+        "##.######.##",
+        "#cccccccccc#",
+        "#c##c==c##c#",
+        ".cc#c==c#cc.",
+        "#cccc=Mcccc#",
+        "#c##c==c##c#",
+        "#cccccccccc#",
+        "##.######.##"
+      ]
+    },
+    {
+      "id": "overrun-hospital",
+      "name": "Overrun Hospital",
+      "rings": [7, 9],
+      "count": 6,
+      "enemies": ["toxic-zombie", "zombie-abomination"],
+      "rows": [
+        "##############",
+        "#cccc#cc#cccc#",
+        "#cMcc.cc.ccMc#",
+        "#cccc#cc#cccc#",
+        "###.##..##.###",
+        "==============",
+        "cccccccccccccc"
+      ]
+    },
+    {
+      "id": "renegade-fortress",
+      "name": "Renegade Fortress",
+      "rings": [8, 10],
+      "count": 6,
+      "enemies": ["renegade-hammer", "renegade-crusader", "renegade-sniper"],
+      "rows": [
+        "#####...#####",
+        "#ddd#...#ddd#",
+        "#dMd.....dMd#",
+        "###.#...#.###",
+        "......=......",
+        "###.#...#.###",
+        "#dMd.....dMd#",
+        "#ddd#...#ddd#",
+        "#####...#####"
+      ]
+    },
+    {
+      "id": "hulk-crater",
+      "name": "Hulk Crater",
+      "rings": [9, 10],
+      "count": 6,
+      "enemies": ["zombie-hulk", "zombie-abomination"],
+      "rows": [
+        "...rrrrrr...",
+        ".rrddddddrr.",
+        "rrdd#..#ddrr",
+        "rdd.dddd.ddr",
+        "rdd.dMMd.ddr",
+        "rdd.dddd.ddr",
+        "rrdd#..#ddrr",
+        ".rrddddddrr.",
+        "...rrrrrr..."
+      ]
     }
   ]
 }

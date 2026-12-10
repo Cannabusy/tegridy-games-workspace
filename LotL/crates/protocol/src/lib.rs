@@ -10,7 +10,7 @@
 pub mod auth;
 pub mod ws;
 
-pub const PROTOCOL: u8 = 8;
+pub const PROTOCOL: u8 = 9;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -104,6 +104,8 @@ pub const SEG_KEY: u8 = 1;
 /// The crowd cap cut this segment short: do not forget anything on its account.
 pub const SEG_PARTIAL: u8 = 2;
 pub const CAMP_BYTES: usize = 5;
+/// The tier byte of a camp that is a boss lair (other camps carry their danger ring, 1-10).
+pub const LAIR_MARK: u8 = 255;
 
 /// One tick of a player's intent. The client sends exactly one per simulation tick, numbered.
 /// The server applies each one once, in order, one per tick, and reports the number of the

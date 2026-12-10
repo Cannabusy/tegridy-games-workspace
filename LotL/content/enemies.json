@@ -490,5 +490,299 @@
         ]
       }
     ]
+  },
+  {
+    "id": "zombie-shambler",
+    "name": "Shambler",
+    "skin": "zombie-shambler",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 85,
+        "attacks": [
+          { "shot": "claw", "count": 3, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "bile", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zombie-cop",
+    "name": "Dead Cop",
+    "skin": "zombie-officer",
+    "hp": 90,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          { "shot": "rifle-round", "count": 3, "spread": 6, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zombie-soldier",
+    "name": "Dead Trooper",
+    "skin": "zombie-soldier",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          { "shot": "rifle-round", "count": 4, "spread": 5, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "frag-shard", "count": 10, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 17, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "toxic-zombie",
+    "name": "Toxic Walker",
+    "skin": "zombie-hazmat",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.7,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 110,
+        "attacks": [
+          { "shot": "bile", "count": 5, "spread": 12, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 23, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "renegade-hammer",
+    "name": "Renegade Breaker",
+    "skin": "renegade-hammer",
+    "hp": 120,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 115,
+        "attacks": [
+          { "shot": "boulder", "count": 3, "spread": 18, "every_ticks": 42, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120 },
+          { "shot": "whirl-blade", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 11, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "renegade-assassin",
+    "name": "Renegade Assassin",
+    "skin": "renegade-assassin",
+    "hp": 80,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 11,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 4,
+        "speed": 150,
+        "attacks": [
+          { "shot": "dagger", "count": 3, "spread": 8, "every_ticks": 22, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zombie-abomination",
+    "name": "Abomination",
+    "skin": "zombie-butcher",
+    "hp": 130,
+    "reward": 100,
+    "radius": 0.7,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 90,
+        "attacks": [
+          { "shot": "meat-hook", "count": 2, "spread": 16, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "bone-shard", "count": 12, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 15, "damage": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "renegade-crusader",
+    "name": "Renegade Crusader",
+    "skin": "renegade-crusader",
+    "hp": 120,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 100,
+        "attacks": [
+          { "shot": "arc-orb", "count": 5, "spread": 12, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "shield-wave", "count": 3, "spread": 30, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 120 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zombie-hulk",
+    "name": "Hulk",
+    "skin": "zombie-hulk",
+    "hp": 150,
+    "reward": 130,
+    "radius": 0.8,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 90,
+        "attacks": [
+          { "shot": "boulder", "count": 5, "spread": 14, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "great-orb", "count": 6, "spread": 0, "every_ticks": 140, "delay_ticks": 70, "aim": "spin", "angle": 30, "damage": 130 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "renegade-sniper",
+    "name": "Renegade Sniper",
+    "skin": "renegade-sniper",
+    "hp": 85,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 13,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 8,
+        "speed": 100,
+        "attacks": [
+          { "shot": "heavy-arrow", "count": 1, "spread": 0, "every_ticks": 24, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150 },
+          { "shot": "rifle-round", "count": 3, "spread": 4, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zombie-general",
+    "name": "The Zombie General",
+    "skin": "zombie-general",
+    "boss": true,
+    "hp": 1400,
+    "reward": 1500,
+    "radius": 1.0,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 85,
+        "attacks": [
+          { "shot": "rifle-round", "count": 7, "spread": 7, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "bile", "count": 12, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 13, "damage": 90 }
+        ]
+      },
+      {
+        "below": 60,
+        "move": "circle",
+        "distance": 7,
+        "speed": 130,
+        "attacks": [
+          { "shot": "bone-shard", "count": 3, "spread": 0, "every_ticks": 6, "delay_ticks": 0, "aim": "spin", "angle": 14, "damage": 90 },
+          { "shot": "meat-hook", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160 }
+        ]
+      },
+      {
+        "below": 25,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          { "shot": "bile", "count": 6, "spread": 0, "every_ticks": 7, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 90 },
+          { "shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 0, "aim": "spin", "angle": 22, "damage": 120 },
+          { "shot": "rifle-round", "count": 3, "spread": 5, "every_ticks": 18, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "iron-warden",
+    "name": "The Iron Warden",
+    "skin": "iron-warden",
+    "boss": true,
+    "hp": 1500,
+    "reward": 1600,
+    "radius": 1.0,
+    "aggro": 12,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 80,
+        "attacks": [
+          { "shot": "shield-wave", "count": 5, "spread": 14, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110 },
+          { "shot": "whirl-blade", "count": 14, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 11, "damage": 90 }
+        ]
+      },
+      {
+        "below": 60,
+        "move": "circle",
+        "distance": 6,
+        "speed": 120,
+        "attacks": [
+          { "shot": "arc-orb", "count": 3, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 16, "damage": 90 },
+          { "shot": "great-orb", "count": 2, "spread": 24, "every_ticks": 64, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200 }
+        ]
+      },
+      {
+        "below": 25,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          { "shot": "whirl-blade", "count": 6, "spread": 0, "every_ticks": 6, "delay_ticks": 0, "aim": "spin", "angle": -9, "damage": 90 },
+          { "shot": "arc-orb", "count": 6, "spread": 0, "every_ticks": 13, "delay_ticks": 0, "aim": "spin", "angle": 17, "damage": 100 },
+          { "shot": "heavy-arrow", "count": 3, "spread": 6, "every_ticks": 20, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130 }
+        ]
+      }
+    ]
   }
 ]

@@ -39,6 +39,7 @@ ZIPS = {
     "soldier": "sprite-viewer/assets/Soldier",
     "cp1": "2D Character pack 1.zip",
     "hdenemy": "2D HD Enemy pack 1.zip",
+    "zombies": "2D HD Zombie pack 1 V1.1.zip",
     "orcs": "2D Orcs and Goblins - TopDown - V1.0.zip",
     "demons": "2D Demons - TopDown assetpack v1.1.zip",
     "animals": "2D Animals mega Pack 1 V2.zip",
@@ -152,6 +153,15 @@ CHARS = [
     dict(id="zombie-butcher", zip="hs_zombies", kind="hero", src=HS_Z + "butcher/butcher_iso_", clips=HS_SHAMBLER, tall=1.8),
     dict(id="zombie-brute", zip="hs_zombies", kind="hero", src=HS_Z + "prison-brute/prison-brute_iso_", clips=HS_SHAMBLER, tall=2.0),
     dict(id="zombie-hulk", zip="hs_zombies", kind="hero", src=HS_Z + "construction-hulk/construction-hulk_iso_", clips=HS_SHAMBLER, tall=2.1),
+    # The outer danger rings, 6-10: the dead walk, and the renegades' elite.
+    dict(id="zombie-soldier", zip="zombies", kind="sheet", src="Spritesheets/Shadowless/ZombieSoldier1", suffix="_Shadowless", clips=SIMPLE, tall=1.6),
+    dict(id="renegade-hammer", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/1Hammer", clips=SIMPLE, tall=1.7),
+    dict(id="renegade-assassin", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/4Assassin", clips=SIMPLE, tall=1.6),
+    dict(id="renegade-crusader", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/6Crusader", clips=SIMPLE, tall=1.7),
+    dict(id="renegade-sniper", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/7Sniper", clips=SIMPLE, tall=1.6),
+    # Their lair bosses: big, but not so big the art blurs.
+    dict(id="zombie-general", zip="zombies", kind="sheet", src="Spritesheets/Shadowless/ZombieGeneral1", suffix="_Shadowless", clips=SIMPLE, tall=2.3),
+    dict(id="iron-warden", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/12Guard", clips=SIMPLE, tall=2.3),
 ]
 
 # Projectiles: (output name, zip, folder of frames). Art points right.

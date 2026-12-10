@@ -9,8 +9,8 @@ use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Font, Look};
 use lw_draw::platform::*;
 use lw_shared::content::{IDLE, RUN};
-use crate::render::{View, TIER_COLOR};
-use lw_protocol::{EntityRec, MONSTER_BIT, SELF_COMBAT, SELF_PVP};
+use crate::render::View;
+use lw_protocol::{EntityRec, LAIR_MARK, MONSTER_BIT, SELF_COMBAT, SELF_PVP};
 use lw_shared::class::*;
 use lw_shared::dungeon;
 use lw_shared::fx::ONE;
@@ -206,23 +206,30 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     c.fill(x0, 0, SIDEBAR, h, PANEL);
     c.fill(x0, 0, 1, h, LINE);
 
-    // The map around you, north up: ground, camps and lairs, portals, who is near.
+    // The map around you, turned with the camera so up on the map is up on the screen:
+    // ground, boss lairs, portals, who is near. A small N on its rim points north.
     let (mw, mh, my) = (w, 150, 12);
     let p = g.me_at(1.0);
+    let (cos, sin) = (view.cos, view.sin);
     for by in 0..mh / 2 {
         for bx in 0..mw / 2 {
-            let (tx, ty) = ((p.0 as i32) + bx - mw / 4, (p.1 as i32) + by - mh / 4);
+            let (sx, sy) = ((bx - mw / 4) as f32 + 0.5, (by - mh / 4) as f32 + 0.5);
+            let (tx, ty) = ((p.0 + sx * cos - sy * sin).floor() as i32, (p.1 + sx * sin + sy * cos).floor() as i32);
             c.fill(x + bx * 2, my + by * 2, 2, 2, TILE_COLOR[g.map.seen(tx, ty, g.inside()) as usize % TILE_COLOR.len()]);
         }
     }
+    let to_map = |wx: f32, wy: f32| {
+        let (dx, dy) = (wx - p.0, wy - p.1);
+        (x + mw / 2 + ((dx * cos + dy * sin) * 2.0) as i32, my + mh / 2 + ((-dx * sin + dy * cos) * 2.0) as i32)
+    };
     let dot = |c: &mut Canvas, wx: f32, wy: f32, s: i32, col: u32| {
-        let (px, py) = (x + mw / 2 + ((wx - p.0) * 2.0) as i32, my + mh / 2 + ((wy - p.1) * 2.0) as i32);
+        let (px, py) = to_map(wx, wy);
         if px > x + 2 && px < x + mw - 2 && py > my + 2 && py < my + mh - 2 {
             c.fill(px - s / 2, py - s / 2, s, s, col);
         }
     };
-    for &(cx, cy, tier) in g.camps.iter().filter(|_| g.inside().is_none()) {
-        dot(c, cx, cy, if tier == 6 { 6 } else { 3 }, TIER_COLOR[(tier as usize).clamp(1, 6) - 1]);
+    for &(cx, cy, _) in g.camps.iter().filter(|c| g.inside().is_none() && c.2 == LAIR_MARK) {
+        dot(c, cx + 0.5, cy + 0.5, 6, 0xFF3B30);
     }
     let past = g.past_tick(now);
     for (&id, e) in &g.ents {
@@ -243,9 +250,19 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.label(small, x + 6, my + mh - 20, here, SOFT);
         let ring = g.map.ring(g.pos);
         if ring > 0 {
-            let danger = format!("Danger {ring}/5");
-            c.label(small, x + mw - small.width(&danger) - 6, my + mh - 20, &danger, [SOFT, SOFT, 0xFFD24A, 0xFF9A3A, 0xFF6A4A, 0xFF3B30][ring as usize]);
+            let danger = format!("Danger {ring}/{}", lw_shared::terrain::RINGS);
+            const DANGER: [u32; 11] = [SOFT, SOFT, SOFT, 0xFFE27A, 0xFFD24A, 0xFFB43A, 0xFF9A3A, 0xFF7A4A, 0xFF5A3A, 0xFF3B30, 0xE0202A];
+            c.label(small, x + mw - small.width(&danger) - 6, my + mh - 20, &danger, DANGER[(ring as usize).min(10)]);
         }
+    }
+
+    {
+        // North: straight up the world (-y), turned like everything else, pinned to the rim.
+        let (nx, ny) = (-sin, -cos);
+        let k = ((mw / 2 - 9) as f32 / nx.abs().max(1e-3)).min((mh / 2 - 9) as f32 / ny.abs().max(1e-3));
+        let (px, py) = (x + mw / 2 + (nx * k) as i32, my + mh / 2 + (ny * k) as i32);
+        c.shade(px - 6, py - 7, 12, 14, 0x000000, 150);
+        c.label(small, px - small.width("N") / 2, py - 7, "N", 0xFFD24A);
     }
 
     // The Wilderness: a banner across the top of the view, and the teleport countdown. There

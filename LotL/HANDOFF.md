@@ -282,8 +282,8 @@ Any rig with both `legs` and `torso` roles gets the split automatically (see `At
    10 s after your last hit given or taken. The server sends the seconds left (top 4 bits of the
    snapshot's self flags); the banner counts down with a bar, the bottom-left hint shows it, and
    pressing R early says how long is left.
-7. **No blocking geometry in the realm.** Prefab walls are stamped as stone ground. Only dungeon
-   walls and the sea (the world's edge) block. Shallow water still slows. Monsters now slide
+7. **No blocking geometry in the realm** (superseded 2026-12-10: realm walls block again, and
+   monsters path around them). Prefab walls were stamped as stone ground. Shallow water still slows. Monsters now slide
    along walls with the same `move_step` as players instead of freezing.
 8. **Outlines** (1 px) on every character, monster and projectile: dark for players and their
    shots, dark red for monsters, bright red for enemy shots. Built into the sprites once
@@ -344,6 +344,36 @@ for 10 s" and "monsters don't stack".
 - Protocol 6 -> 7: S_INV carries u32 gear and both potion counts (`INV_HEAD`), `IN_MANA`,
   `ACT_FORGE`, bags are 36 bytes. Saves add `mana=` and 12-slot `pack=`.
 
+### 2026-12-10: world generation, spawning and monster AI
+
+- **Ten danger rings** (`terrain::RINGS`), one monster tier each (`MAX_TIER` = 10). The Wilderness
+  Ditch now sits at ring 9 (`WILD_RING`). `world.json` needs exactly ten `tiers`. Tiers 6-10 are new:
+  Shambler / Dead Cop, Dead Trooper / Toxic Walker, Renegade Breaker / Assassin, Abomination /
+  Renegade Crusader, Hulk / Renegade Sniper; new lair bosses The Zombie General and The Iron Warden.
+  Art: Herosmith zombies from the art thread (shambler, officer, hazmat, butcher, hulk) plus
+  `2D HD Zombie pack 1` (Dead Trooper, Zombie General) and `2D HD Enemy pack 1` (renegades, Iron Warden).
+  Monster stats past tier 5 grow linearly (config.rs `monster_hp` etc.); `tier_level` opens tiers 6-10
+  at levels 18-20.
+- **No more circular camps.** Most monsters are *roamers* (`camp == ROAMER`): each ring holds a number
+  proportional to its land (`ROAMERS_PER_MTILE`), scattered over the whole ring. A dead roamer comes back
+  at a random open spot of its ring (`find_spot` in world.rs), never within `SPAWN_HIDE` (18 tiles) of a
+  real player (residents don't count), and picks its kind from the ground there. Idle roamers stroll.
+  POI and lair monsters keep their spot but also wait until nobody is in sight to respawn. `World.camps`
+  remain only as hunting points for residents; clients no longer draw camp rings.
+- **Raised walls in the open world.** `#` in prefabs is a real wall now (blocks walking, sight and
+  bullets) and is drawn raised. Generation adds walled **boss lair arenas** (`Terrain.lairs`, 15x15,
+  2-4 doorways, pillars), short **ruins** scattered over the land (never touching another wall, so they
+  can't trap anyone), and nine new POI prefabs matched to the enemies (`"enemies"` list per POI).
+- **Pathfinding** (`kernel/src/nav.rs`): monsters walk straight when the line is open, otherwise A* in
+  a 56-tile window and head for the furthest point of the path in a straight line. Re-planned every
+  `PATH_EVERY` ticks, at most `PATHS_PER_TICK` searches a tick. Monsters only aggro on players they can
+  see (no wall between) and don't fire through walls (bosses' patterns still play).
+- **Boss rooms**: a boss guarding a lair or a dungeon boss chamber only targets players inside the room
+  (`terrain::in_room`, `LAIR_HALF`), never leaves it, and being shot from outside doesn't pull it.
+  Out of combat it regenerates, so plinking from the door doesn't work.
+- **Minimap turns with the camera**, with an N marker on its rim; boss lairs show as red dots.
+- Protocol 8: the welcome's camp tier byte is 1-10, `LAIR_MARK` (255) for a lair.
+
 ### 2026-12-10: pets, eggs and the incubator
 
 - **Eggs** drop from kills (0.7% at danger 1 up to 1.9% at danger 5, 25% from bosses; better
@@ -380,7 +410,7 @@ for 10 s" and "monsters don't stack".
 - Soldier gets its rifle rounds as painted shapes (no projectile art yet).
 - A character's class is 2 bits on the wire: four class slots (0 Priest, 1 Knight, 2 Soldier,
   3 Archer). A fifth class needs a protocol change (see `char_bits` in protocol/src/lib.rs).
-- Enemy kinds are 5 bits on the wire: 32 per content pack at most.
+- Enemy kinds are 5 bits on the wire: 32 per content pack at most (30 used as of 2026-12-10).
 - No TLS: the login key crosses the network in the clear, and anyone who reads it can sign in to
   that account (not learn the password). Keep the server on a trusted network until there is TLS.
 - The realm and residents are new every server start; only player characters are saved.

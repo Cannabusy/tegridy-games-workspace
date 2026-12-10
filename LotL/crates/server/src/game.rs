@@ -460,8 +460,7 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
     for c in &w.camps {
         b.extend_from_slice(&tile(c.pos.x));
         b.extend_from_slice(&tile(c.pos.y));
-        // 6 marks a boss's lair.
-        b.push(if c.boss { 6 } else { c.tier });
+        b.push(if c.boss { LAIR_MARK } else { c.tier });
     }
     Reply::Joined { conn, ch, welcome: b }
 }

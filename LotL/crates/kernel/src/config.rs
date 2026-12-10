@@ -16,7 +16,8 @@ pub const ESSENCE: usize = 2;
 pub const POTION: usize = 3;
 pub const ITEM_NAMES: [&str; ITEM_COUNT] = ["herb", "ore", "essence", "potion"];
 
-pub const MAX_TIER: u8 = 5;
+/// Monster tiers: one per danger ring.
+pub const MAX_TIER: u8 = crate::terrain::RINGS as u8;
 
 // World geometry -----------------------------------------------------------------------------
 /// The safe zone is the lobby: see `lw_shared::terrain`.
@@ -49,9 +50,22 @@ pub const MON_SPEED: Fx = ONE / 15;
 pub const AGGRO: Fx = tiles(9);
 pub const LEASH: Fx = tiles(16);
 pub const MON_RESPAWN: u32 = secs(20);
+/// A monster never appears where a player could see it: not within this of any visitor.
+/// (Players are sent what is within `VIEW_RADIUS`; the margin covers a few seconds of walking.)
+pub const SPAWN_HIDE: Fx = tiles(18);
+/// A respawn that finds no hidden spot tries again this much later.
+pub const SPAWN_RETRY: u32 = secs(1);
+/// Monsters that roam the danger rings, per square tile of land in a ring (per million).
+pub const ROAMERS_PER_MTILE: u32 = 4200;
+/// An idle roamer strolls to a new spot about this often.
+pub const STROLL_EVERY: u32 = secs(7);
+/// Monsters re-plan their way (sight line, path) this often.
+pub const PATH_EVERY: u32 = 8;
+/// At most this many path searches a tick, so a crowd behind a wall cannot stall the world.
+pub const PATHS_PER_TICK: u32 = 48;
 /// Drop chance per kill in percent for (herb, ore, essence), by tier.
 pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] =
-    [(45, 30, 0), (30, 45, 8), (20, 55, 18), (12, 60, 30), (8, 60, 45)];
+    [(45, 30, 0), (30, 45, 8), (20, 55, 18), (12, 60, 30), (8, 60, 45), (6, 60, 52), (5, 58, 58), (4, 56, 64), (3, 54, 70), (2, 52, 76)];
 pub const HERBS_PER_POTION: u32 = 3;
 
 /// Gold dropped by a monster of this tier: the main faucet.
@@ -59,22 +73,27 @@ pub fn monster_gold(tier: u8) -> i64 {
     10 + 20 * tier as i64
 }
 
+/// Up to tier 5 health grows with the square of the tier; past it, by 300 a tier, so the
+/// outer rings are tougher without turning into sponges.
 pub fn monster_hp(tier: u8) -> i32 {
-    50 + 40 * tier as i32 * tier as i32
+    let t = tier as i32;
+    if t <= 5 { 50 + 40 * t * t } else { 1050 + 300 * (t - 5) }
 }
 
 /// Damage of one monster bullet, before the target's Defence.
 pub fn monster_dmg(tier: u8) -> i32 {
-    10 + 9 * tier as i32
+    let t = tier as i32;
+    if t <= 5 { 10 + 9 * t } else { 55 + 6 * (t - 5) }
 }
 
 /// Monsters have Defence too: it blunts weapons that fire many light shots.
 pub fn monster_def(tier: u8) -> i32 {
-    3 * (tier as i32 - 1)
+    let t = tier as i32;
+    if t <= 5 { 3 * (t - 1) } else { 12 + 2 * (t - 5) }
 }
 
 pub fn monster_fire_cd(tier: u8) -> u16 {
-    45 - 3 * tier as u16
+    45 - 3 * tier.min(10) as u16
 }
 
 /// Experience to go from `level` to the next. Was 40 x level squared; levelling is now much
@@ -87,7 +106,8 @@ pub fn xp_need(level: u16) -> u32 {
 /// Experience for a kill of this tier, before the enemy's reward percentage. Was 8 x tier
 /// squared.
 pub fn xp_per_kill(tier: u8) -> u32 {
-    30 * tier as u32 * tier as u32
+    let t = tier as u32;
+    if t <= 5 { 30 * t * t } else { 750 + 200 * (t - 5) }
 }
 
 /// Monsters keep this far apart (centre to centre, at least): they spread around a target
@@ -95,8 +115,10 @@ pub fn xp_per_kill(tier: u8) -> u32 {
 pub const MON_SPACING: Fx = tenths(9);
 
 /// Level a character should have before hunting a tier.
+/// Tiers 1-5 open up every 4 levels; the outer five every level from 17 to the cap of 20.
 pub fn tier_level(tier: u8) -> u16 {
-    4 * (tier as u16 - 1) + 1
+    let t = tier as u16;
+    if t <= 5 { 4 * (t - 1) + 1 } else { (12 + t).min(MAX_LEVEL) }
 }
 
 /// Cost of the next weapon upgrade as (ore, essence, gold fee).
