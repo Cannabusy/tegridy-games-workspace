@@ -433,14 +433,47 @@ for 10 s" and "monsters don't stack".
   exchange unit tests, `the_hideout_is_private_and_trade_state_stays_in_town` (server).
   Headless: `livingworld --headless --station shop|exchange|bank ...` walks there and opens it.
 
+### 2026-12-10: art, effects, interface and five new classes
+
+- **Item icons** are pixel art: `content/sprites/items/icons.png` + `index.json`, built by
+  `tools/make_props.py --src <unpacked packs>` from the Swordtember sword sheets, the Staffs,
+  Bow & Crossbow, Shield & Amulet, Icons, All Potions and Coins packs. The client looks an item
+  up by `assets::icon_key` ("Sword/3", "Riot Shield/0", "Ring/2", "potion-hp") and falls back
+  to the old painted icon when a key has no art (rifles, grenades, armour, quivers, revolvers,
+  batons: no art yet). Spare art sits in the sheet for later: "sword-extra/N", "staff-extra/N",
+  "bow-extra/N", "crossbow/N", "amulet/N", "coin", "scroll", "gem".
+- **Props** (`content/sprites/props`, drawn by `client/src/props.rs`, all made by the script):
+  RotMG-style loot bags (brown, pink, purple, cyan, blue, white, gold-for-keys; `render::bag_kind`
+  picks one from the best tier and rarity inside), a chest (closed/open), coin piles, a stone
+  portal ring with an animated vortex tinted per portal, a warp beam and potion sparkles.
+  Pixel art is kept at whole-pixel multiples and resized as drawn, so zoom costs nothing.
+- **Effects** (`client/src/vfx.rs`): a beam lifts away and comes down whenever anyone teleports
+  (portal, recall, respawn: detected client-side as a jump of 3+ tiles); sparkles when a potion
+  is drunk. Anything can push a `Vfx`.
+- **Interface skin** (`content/sprites/ui`, `client/src/skin.rs`): nine-slice bronze-trimmed
+  panels, boxes, slots (plain/hot/loot), buttons (plain/hot/off) and bars (lit top, ticks).
+  Use `skin::panel`, `skin::boxed`, `skin::slot`, `skin::get().bar(...)`.
+- **Bosses** drawn ~30% smaller (skin `scale` in skins.json) with hit radii to match.
+- **Projectile art** for the rifle, grenade and the new classes' shots.
+- **Herosmith skins** imported (`tools/import_art.py`, packs `hs_knights`, `hs_survivors`,
+  `hs_zombies`): five class skins and ten zombies (zombie-shambler, -nurse, -officer, -jogger,
+  -hazmat, -bloater, -clown, -butcher, -brute, -hulk) for enemies.
+- **Eight playable classes.** Slot 0 (the unplayable Priest) is now the **Paladin** (holy blade
+  that throws light, Mend heals all nearby, plate). New: **Gunslinger** (4: two revolver rounds a
+  pull, Fan the Hammer), **Death Knight** (5: greatsword cleave that passes through, Soul Reap
+  ring that heals), **Arbalest** (6: heavy piercing bolts, Bolt Storm), **Riot Officer** (7:
+  baton, stunning Shield Charge, highest HP/DEF). Their weapons and abilities are item ids
+  142-205 (16 per class). The wire carries 3 class bits (others' aim is now 64ths of a turn).
+  The new-character screen is a 4x2 portrait grid with a detail panel.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
   DLLs, but were not run on a Windows PC before shipping. Headless runs on Linux work.
 - The Knight/Archer split is a silhouette guess (see section 6).
-- Soldier gets its rifle rounds as painted shapes (no projectile art yet).
-- A character's class is 2 bits on the wire: four class slots (0 Priest, 1 Knight, 2 Soldier,
-  3 Archer). A fifth class needs a protocol change (see `char_bits` in protocol/src/lib.rs).
+- A character's class is 3 bits on the wire: eight class slots, all used. A ninth class needs a
+  protocol change (see `char_bits` in protocol/src/lib.rs).
+- No gun or armour art yet: rifles, revolvers, batons, grenades and armour use painted icons.
 - Enemy kinds are 5 bits on the wire: 32 per content pack at most (30 used as of 2026-12-10).
 - No TLS: the login key crosses the network in the clear, and anyone who reads it can sign in to
   that account (not learn the password). Keep the server on a trusted network until there is TLS.
@@ -452,7 +485,8 @@ for 10 s" and "monsters don't stack".
 
 1. Play-test the new feel: Soldier balance (`class.rs`), XP pace (`config.rs`), monster spacing.
 2. Re-export Knight and Archer from Herosmith with Layers for an exact split.
-3. Real projectile art for the rifle and grenade (`content/shots.json` "sprite").
+3. Gun and armour icon art: add the pack to `tools/make_props.py` ICONS ("Rifle/0..6",
+   "Revolver/0..6", "Plate/0..6", "Leather/0..6") and run it.
 4. Accounts are done (2026-12-10). Next: TLS, a password change, buying more character slots.
 5. Shop: decide the currency (gold, or a premium one) and what it sells (the planned tradeable
    skins), then fill the Shop page (`ui::menu`, `Page::Shop`).
