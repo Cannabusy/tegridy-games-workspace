@@ -157,7 +157,7 @@ impl PetArt {
         }
         if let Some(img) = read(&dir, "eggs.png") {
             for row in 0..img.h / 16 {
-                art.eggs.push((0..6).map(|col| Sprite::outlined(&crop(&img, col * 16, row * 16, 16, 16), 16, 16, 8, 15, OUTLINE)).collect());
+                art.eggs.push((0..13).map(|col| Sprite::outlined(&crop(&img, col * 16, row * 16, 16, 16), 16, 16, 8, 15, OUTLINE)).collect());
             }
         }
         if let Some(img) = read(&dir, "incubator.png") {
@@ -217,8 +217,12 @@ impl PetArt {
         .as_ref()
     }
 
+    /// An egg design's frame: 0 whole, 1-4 cracking, 5 the cap, 6 the open bottom. Half the
+    /// designs crack in the sheet's second pattern (columns 7-12).
     fn egg(&self, look: u8, frame: usize) -> Option<&Sprite> {
-        self.eggs.get(look as usize).and_then(|e| e.get(frame.min(5)))
+        let frame = frame.min(6);
+        let col = if look % 2 == 1 && frame > 0 { frame + 6 } else { frame };
+        self.eggs.get(look as usize).and_then(|e| e.get(col))
     }
 }
 
@@ -261,6 +265,8 @@ pub struct Pets {
     selected: usize,
     /// A line for the window: what just happened.
     note: Option<(String, u32, f64)>,
+    /// The last egg to hatch, what came out, and when: the opening plays in the incubator.
+    hatched: Option<(Egg, pet::Pet, f64)>,
 }
 
 impl Pets {
@@ -277,6 +283,9 @@ impl Pets {
                     }
                     if book.pets.len() > self.book.pets.len() && book.incubating.is_none() && self.book.incubating.is_some() {
                         let p = book.pets[book.pets.len() - 1];
+                        if let Some(e) = self.book.incubating {
+                            self.hatched = Some((e, p, now));
+                        }
                         let text = format!("Hatched: {} {}!", pet::RARITY_NAMES[p.rarity as usize % pet::RARITIES], p.name());
                         self.note = Some((text.clone(), pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES], now));
                         self.selected = book.pets.len() - 1;
@@ -500,34 +509,83 @@ pub fn draw_incubator(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, s
     let (sx, sy) = (sx as f32, sy as f32);
     let px = |n: f32| (n * k) as i32;
     c.disc(sx, sy, 0.6 * v.tile, 0x000000, 70);
-    // A post and an arm the lamp hangs from.
-    c.fill(sx as i32 + px(11.0), sy as i32 - px(64.0), px(2.0).max(2), px(64.0), 0x5A3A20);
-    c.fill(sx as i32 - px(1.0), sy as i32 - px(64.0), px(14.0), px(2.0).max(2), 0x5A3A20);
     c.blit_scaled(&pa.incubator[0], sx as i32, sy as i32, k, &Look::PLAIN);
     c.blit_scaled(&pa.incubator[1], sx as i32, sy as i32 - px(4.0), k, &Look::PLAIN);
-    let (egg, progress) = match g.pets.book.incubating {
-        Some(e) => (Some(e), 1.0 - g.pets.hatch_left(now) / pet::HATCH_SECS as f32),
-        None => (None, 0.0),
-    };
+    let egg = g.pets.book.incubating;
+    let opening = g.pets.hatched.filter(|h| egg.is_none() && now - h.2 < HATCH_ANIM);
     if let Some(e) = egg {
-        // Cracks show in the last part of the wait; it rocks a little as it gets close.
-        let frame = if progress < 0.5 { 0 } else { 1 + ((progress - 0.5) / 0.5 * 4.0) as usize };
-        let rock = if progress > 0.6 { ((now * 9.0).sin() as f32 * progress * 2.0) as i32 } else { 0 };
-        if let Some(s) = pa.egg(e.look, frame) {
-            c.blit_scaled(s, sx as i32 + rock, sy as i32 - px(11.0), k, &Look::PLAIN);
-        }
+        let progress = 1.0 - g.pets.hatch_left(now) / pet::HATCH_SECS as f32;
+        egg_waiting(c, art, e, progress, now, sx as i32, sy as i32 - px(11.0), k);
+    } else if let Some((e, p, at)) = opening {
+        egg_opening(c, art, e, &p, (now - at) as f32, sx as i32, sy as i32 - px(11.0), k);
     }
     c.blit_scaled(&pa.incubator[2], sx as i32, sy as i32 - px(4.0), k, &Look::PLAIN);
-    let lamp_y = sy as i32 - px(30.0);
-    let glow = (200.0 + 40.0 * (now * 2.0).sin()) as u32;
-    c.blit_scaled(&pa.incubator[4], sx as i32, lamp_y + px(22.0), k, &Look { alpha: if egg.is_some() { glow / 2 } else { 50 }, ..Look::PLAIN });
-    c.blit_scaled(&pa.incubator[3], sx as i32, lamp_y, k, &Look::PLAIN);
+    if let Some((_, p, at)) = opening {
+        hatchling(c, art, &p, (now - at) as f32, now, sx as i32, sy as i32 - px(11.0), k);
+    }
     let t = match egg {
         Some(_) if g.pets.hatch_left(now) > 0.0 => format!("Incubator  {}s", g.pets.hatch_left(now).ceil() as i32),
         Some(_) => "Hatching...".into(),
         None => "Incubator".into(),
     };
-    art.tag(c, sx as i32, lamp_y - px(30.0), &t, 0xFFFFFF);
+    art.tag(c, sx as i32, sy as i32 - px(34.0), &t, 0xFFFFFF);
+}
+
+/// How long an egg takes to open once it hatches, in seconds.
+const HATCH_ANIM: f64 = 2.6;
+
+/// An egg waiting in the incubator, `progress` 0..1: whole for the first half, then cracking
+/// more and rocking harder as the time runs down. Its bottom at `foot`, `k` pixels a pixel.
+fn egg_waiting(c: &mut Canvas, art: &Art, e: Egg, progress: f32, now: f64, cx: i32, foot: i32, k: f32) {
+    let frame = if progress < 0.5 { 0 } else { (1 + ((progress - 0.5) / 0.5 * 4.0) as usize).min(4) };
+    let rock = if progress > 0.6 { ((now * 9.0).sin() as f32 * progress * 2.0 * k / 2.0) as i32 } else { 0 };
+    if let Some(s) = art.pets.egg(e.look, frame) {
+        c.blit_scaled(s, cx + rock, foot, k, &Look::PLAIN);
+    }
+}
+
+/// The new pet springing up out of its egg, `t` seconds after it hatched (drawn over the nest,
+/// after `egg_opening`): it pops up to full size a little above the nest, then settles.
+fn hatchling(c: &mut Canvas, art: &Art, p: &pet::Pet, t: f32, now: f64, cx: i32, foot: i32, k: f32) {
+    let u = t - 0.35;
+    if u < 0.0 {
+        return;
+    }
+    let grow = (u / 0.3).min(1.0);
+    let hop = (u / 0.5 * std::f32::consts::PI).sin().max(0.0) * 8.0 * k;
+    portrait(c, art, p, cx, foot - (3.0 * k) as i32 - hop as i32, 0.7 * k * grow.max(0.05), now);
+}
+
+/// An egg opening, `t` seconds after it hatched: it shakes, the cap pops off and tumbles away,
+/// and the bottom half fades once the pet is out (`hatchling`).
+fn egg_opening(c: &mut Canvas, art: &Art, e: Egg, p: &pet::Pet, t: f32, cx: i32, foot: i32, k: f32) {
+    let pa = &art.pets;
+    if t < 0.35 {
+        let shake = ((t * 60.0).sin() * 1.5 * k) as i32;
+        if let Some(s) = pa.egg(e.look, 4) {
+            c.blit_scaled(s, cx + shake, foot, k, &Look::PLAIN);
+        }
+        return;
+    }
+    let u = t - 0.35;
+    // The bottom shell stays a moment, then fades.
+    let fade = (1.0 - (t - 1.6).max(0.0) / 1.0).clamp(0.0, 1.0);
+    if let Some(s) = pa.egg(e.look, 6) {
+        c.blit_scaled(s, cx, foot, k, &Look { alpha: (fade * 256.0) as u32, edge: (fade * 256.0) as u32, ..Look::PLAIN });
+    }
+    // The cap flies up and to the side, turning over, and fades as it goes.
+    if u < 0.9 {
+        let a = 1.0 - u / 0.9;
+        let (dx, dy) = (u * 22.0 * k, -(u * 40.0 - u * u * 38.0) * k);
+        if let Some(s) = pa.egg(e.look, 5) {
+            c.blit_scaled(s, cx + dx as i32, foot + dy as i32 - (5.0 * k) as i32, k, &Look { alpha: (a * 256.0) as u32, edge: (a * 256.0) as u32, ..Look::PLAIN });
+        }
+    }
+    // A burst of the rarity's colour as it opens.
+    if u < 0.4 {
+        let r = u / 0.4;
+        c.ring(cx as f32, foot as f32 - 6.0 * k, (4.0 + 14.0 * r) * k, 2.0, pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES], ((1.0 - r) * 220.0) as u32);
+    }
 }
 
 // ---- The Pets window ---------------------------------------------------------------------------
@@ -698,17 +756,26 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         Some(e) => {
             let left = st.hatch_left(now);
             let progress = 1.0 - left / pet::HATCH_SECS as f32;
-            let frame = if progress < 0.5 { 0 } else { 1 + ((progress - 0.5) / 0.5 * 4.0) as usize };
-            egg_icon(c, art, e, gx + 55, iy + 82, 3.0, frame);
+            if art.pets.egg(e.look, 0).is_some() {
+                egg_waiting(c, art, e, progress, now, gx + 55, iy + 82, 3.0);
+            } else {
+                egg_icon(c, art, e, gx + 55, iy + 82, 3.0, 0);
+            }
             let bar = (100.0 * progress.clamp(0.0, 1.0)) as i32;
             c.fill(gx + 5, iy + 100, 100, 6, 0x060B11);
             c.fill(gx + 5, iy + 100, bar, 6, RESIN);
             let t = if left > 0.0 { format!("{}s", left.ceil() as i32) } else { "Hatching".into() };
             c.text(small, gx + 55 - small.width(&t) / 2, iy + 24, &t, RESIN);
         }
-        None => {
-            c.text(small, gx + 55 - small.width("Empty") / 2, iy + 58, "Empty", MUTE);
-        }
+        None => match st.hatched.filter(|h| now - h.2 < HATCH_ANIM) {
+            Some((e, p, at)) => {
+                egg_opening(c, art, e, &p, (now - at) as f32, gx + 55, iy + 82, 3.0);
+                hatchling(c, art, &p, (now - at) as f32, now, gx + 55, iy + 82, 3.0);
+            }
+            None => {
+                c.text(small, gx + 55 - small.width("Empty") / 2, iy + 58, "Empty", MUTE);
+            }
+        },
     }
     // Your eggs: three by two beside the incubator. Click one to put it in.
     let ex = gx + 124;
