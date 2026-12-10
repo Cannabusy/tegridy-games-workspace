@@ -408,6 +408,7 @@ for 10 s" and "monsters don't stack".
 - Testing aid: `LOTL_LANDING=x,y server ...` drops everyone who enters the realm at that tile;
   `cargo run --release -p lw-draw --example overview -- SEED SIDE out.png` prints a spot per region.
   Run the server with `--child` for load tests so it doesn't also start the other worlds.
+- Protocol 13: terrain generation changed (regions, new tiles), so old clients would draw a different map.
 
 ### 2026-12-10: pets, eggs and the incubator
 
