@@ -216,6 +216,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
 
     // Bullets, over everything. Each shot type has its own shape, turned to face the way it
     // is flying (taken from where it will be a moment later, so curving paths point right).
+    art.shots.new_frame();
     for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL == 0) {
         let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;
         let d = g.content.shot(vol.shot);
@@ -240,7 +241,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
                 let (tx, ty) = v.at(nx, ny);
                 if (tx - sx).abs() + (ty - sy).abs() < 0.01 { vol.angle(i).wrapping_sub(v.angle) } else { crate::game::angle_of(ty - sy, tx - sx) }
             };
-            c.blit(art.shots.get_at(&g.content, vol.shot, hostile, turn, age / 30.0), sx as i32, sy as i32, &look);
+            art.shots.draw(c, &g.content, vol.shot, hostile, turn, age / 30.0, sx as i32, sy as i32, &look);
         }
     }
 
