@@ -463,7 +463,7 @@ for 10 s" and "monsters don't stack".
   shamans; the Blightmire gets necromancers, bone sorcerers, Ossuary Brutes and Dread Knights;
   Gloomroot Forest a witchdoctor, the badlands the Bloodrock Golem, the Abyss Abyssal Shades.
   77 enemy kinds. Kharza the Sun Tyrant is no longer a region boss (kept in the pack).
-- Protocol 15: enemy kind is 7 bits (128 kinds). The stunned flag moved into the facing bits
+- Protocol 16: enemy kind is 7 bits (128 kinds). The stunned flag moved into the facing bits
   (`monster_bits`): a stunned monster is sent without its target.
 
 ### 2026-12-10: pets, eggs and the incubator
