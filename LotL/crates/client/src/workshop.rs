@@ -303,7 +303,7 @@ fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, g: Gear) -> i32 {
     c.fill(x + 14, y, 46, 46, 0x060B11);
     c.outline(x + 14, y, 46, 46, if it.mods.rarity > 0 { it.rarity_color() } else { LINE });
     if let Some(s) = art.icon(g) {
-        c.blit(s, x + 37, y + 23, &Look::PLAIN);
+        c.blit_scaled(s, x + 37, y + 23, 38.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
     }
     c.text(&art.body, x + 70, y, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
     c.text(&art.small, x + 70, y + 24, &it.describe(), SOFT);

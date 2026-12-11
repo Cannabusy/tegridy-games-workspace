@@ -598,6 +598,46 @@ fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
     ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
 }
 
+/// Draw `s` at scale `k` with the middle of its pixels on (cx, cy).
+fn blit_centred(c: &mut Canvas, s: &lw_draw::gfx::Sprite, cx: i32, cy: i32, k: f32, look: &Look) {
+    let (dx, dy) = s.drawn_mid();
+    c.blit_scaled(s, cx - (dx * k).round() as i32, cy - (dy * k).round() as i32, k, look);
+}
+
+/// A pet's picture centred in a window box: `centre` is the box's middle.
+fn portrait_centred(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, cy: i32, scale: f32, now: f64) {
+    let pa = &art.pets;
+    if !pa.loaded {
+        c.disc(cx as f32, cy as f32, 10.0, pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES], 256);
+        return;
+    }
+    match pet::species(p.species).look {
+        PetLook::Cat(n) => {
+            let cat = &pa.cats[(n as usize).saturating_sub(1) % pa.cats.len()];
+            let frame = (now * 8.0) as usize % cat.idle.len().max(1);
+            if let Some(s) = cat.idle.get(frame) {
+                blit_centred(c, &s[0], cx, cy, scale, &Look::PLAIN);
+            }
+        }
+        PetLook::Side(n) => {
+            if let Some(a) = pa.side(n) {
+                if let Some(s) = a.idle.get((now * 8.0) as usize % a.idle.len().max(1)) {
+                    blit_centred(c, &s[0], cx, cy, (28.0 * scale / a.size).clamp(0.4, 3.0), &Look::PLAIN);
+                }
+            }
+        }
+        PetLook::Beast(n) => {
+            if let Some(d) = pa.beast(n) {
+                let fit = (30.0 * scale / d.size).clamp(0.4, 3.0);
+                if let Some(s) = d.idle.get(1).and_then(|r| r.get((now * 7.0) as usize % 8)) {
+                    blit_centred(c, s, cx, cy, fit, &Look::PLAIN);
+                }
+            }
+        }
+        PetLook::Retired => {}
+    }
+}
+
 /// A pet's picture standing in a box, for the window.
 fn portrait(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, foot: i32, scale: f32, now: f64) {
     let pa = &art.pets;
@@ -630,6 +670,14 @@ fn portrait(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, foot: i32, scale: 
             }
         }
         PetLook::Retired => {}
+    }
+}
+
+/// An egg centred on (cx, cy).
+fn egg_centred(c: &mut Canvas, art: &Art, e: Egg, cx: i32, cy: i32, scale: f32) {
+    match art.pets.egg(e.look, 0) {
+        Some(s) => blit_centred(c, s, cx, cy, scale, &Look::PLAIN),
+        None => c.disc(cx as f32, cy as f32, 7.0 * scale, pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES], 256),
     }
 }
 
@@ -701,7 +749,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         let edge = p.map_or(LINE, |p| pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES]);
         c.outline(cx, cy, cell, cell, if chosen || hot { edge } else { LINE });
         if let Some(p) = p {
-            portrait(c, art, p, cx + cell / 2, cy + cell - 6, 1.05, now);
+            portrait_centred(c, art, p, cx + cell / 2, cy + cell / 2, 1.05, now);
             c.label(small, cx + 3, cy + 1, &p.level.to_string(), SOFT);
             if st.book.active == Some(i as u8) {
                 c.fill(cx + cell - 10, cy + 3, 7, 7, HAZE);
@@ -799,7 +847,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         c.fill(cx, cy, ew, eh, PANEL_2);
         c.outline(cx, cy, ew, eh, if hot { ACCENT } else { e.map_or(LINE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]) });
         if let Some(e) = e {
-            egg_icon(c, art, e, cx + ew / 2, cy + eh - 2, 1.6, 0);
+            egg_centred(c, art, e, cx + ew / 2, cy + eh / 2, 1.6);
             if hot && ev.click {
                 act = Some((PET_INCUBATE, i as u8));
             }

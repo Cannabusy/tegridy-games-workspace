@@ -146,7 +146,7 @@ pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8
         let ry = y + 116 + row as i32 * 50;
         skin::slot(c, x + 18, ry, 42, 42, false);
         if let Some(sprite) = art.icon(icon) {
-            c.blit(sprite, x + 39, ry + 21, &Look::PLAIN);
+            c.blit_scaled(sprite, x + 39, ry + 21, 34.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
         }
         c.text(&art.small, x + 70, ry + 4, &head, FROST);
         c.text(&art.small, x + 70, ry + 22, &sub, MUTE);

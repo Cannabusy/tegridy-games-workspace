@@ -789,7 +789,7 @@ impl Front {
                     // What it wields.
                     skin::slot(c, x + 16, y + 186, 36, 36, false);
                     if let Some(sprite) = art.icon(ce.weapon as u64) {
-                        c.blit(sprite, x + 34, y + 204, &Look::PLAIN);
+                        c.blit_scaled(sprite, x + 34, y + 204, 30.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
                     }
                     let weapon = lw_shared::item::item(ce.weapon).map_or("Bare hands".to_string(), |i| i.name());
                     c.text(&art.small, x + 60, y + 196, &clip(art, &weapon, cw - 70), SOFT);

@@ -163,6 +163,22 @@ impl Sprite {
         Sprite { w: w as i32, h: h as i32, ax, ay, rows, spans, px }
     }
 
+    /// The middle of what is drawn (the bounding box of its pixels), relative to the anchor,
+    /// in its own pixels: drawing it at (x - dx * k, y - dy * k) centres it on (x, y).
+    pub fn drawn_mid(&self) -> (f32, f32) {
+        let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+        for y in 0..self.h as usize {
+            for s in &self.spans[self.rows[y] as usize..self.rows[y + 1] as usize] {
+                (x0, x1) = (x0.min(s.x as i32), x1.max(s.x as i32 + s.len as i32));
+                (y0, y1) = (y0.min(y as i32), y1.max(y as i32 + 1));
+            }
+        }
+        if x0 > x1 {
+            return (0.0, 0.0);
+        }
+        ((x0 + x1) as f32 / 2.0 - self.ax as f32, (y0 + y1) as f32 / 2.0 - self.ay as f32)
+    }
+
     /// How far right of its anchor the middle of its mass is, in its own pixels: the mean
     /// column of every pixel drawn, outline excepted. A body that leans or holds a weapon out
     /// to one side has its mass off the anchor; drawing it this much further left centres it.

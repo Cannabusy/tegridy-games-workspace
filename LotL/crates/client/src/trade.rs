@@ -160,6 +160,11 @@ pub fn code_name(g: &Game, code: u64) -> String {
     }
 }
 
+/// The scale that draws an item icon (`assets::ICON_FIT` px of art) `px` across, never larger.
+fn fit_k(px: i32) -> f32 {
+    (px as f32 / crate::assets::ICON_FIT as f32).min(1.0)
+}
+
 fn code_icon(art: &Art, code: u64) -> Option<&Sprite> {
     if let Some(r) = town::egg_of(code) {
         return art.pets.egg(lw_shared::pet::egg_look(r, 0), 0);
@@ -181,7 +186,7 @@ fn slot_box(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, code
     c.outline(x, y, s, s, if hot { hot_border } else { LINE });
     if code != 0 {
         match code_icon(art, code) {
-            Some(sprite) => c.blit(sprite, x + s / 2, y + s / 2, &Look::PLAIN),
+            Some(sprite) => c.blit_scaled(sprite, x + s / 2, y + s / 2, fit_k(s - 12), &Look::PLAIN),
             None => {
                 let n = code_name_short(code);
                 c.text(&art.small, x + (s - art.small.width(&n)) / 2, y + s / 2 - 8, &n, SOFT);
@@ -718,7 +723,7 @@ impl Trade {
             }
             c.fill(x + 12, ry, w - 24, 36, if i % 2 == 0 { 0x0C151F } else { PANEL });
             if let Some(sprite) = code_icon(art, code) {
-                c.blit(sprite, x + 32, ry + 18, &Look::PLAIN);
+                c.blit_scaled(sprite, x + 32, ry + 18, fit_k(30), &Look::PLAIN);
             }
             c.text(&art.body, x + 58, ry + 7, &code_name(g, code), FROST);
             let each = town::shop_price(line, &g.content.dungeons);
@@ -788,7 +793,7 @@ impl Trade {
             };
             c.text(&art.small, bx + 8, by + 6, state, col);
             if let Some(sprite) = code_icon(art, o.code) {
-                c.blit(sprite, bx + 26, by + 46, &Look::PLAIN);
+                c.blit_scaled(sprite, bx + 26, by + 46, fit_k(34), &Look::PLAIN);
             }
             let name = code_name(g, o.code);
             let short: String = name.chars().take(14).collect();
