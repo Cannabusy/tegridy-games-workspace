@@ -1,0 +1,69 @@
+# Release LotL to the test server: Actions tab > "LotL release" > Run workflow.
+# Builds and tests the server on Ubuntu 24.04 (the VPS's OS), copies it with content/, web/ and
+# worlds.cfg to /home/lotl/live on the VPS (data/ with the saves is never touched), and restarts
+# the `lotl` service. Needs the secrets VPS_HOST, VPS_SSH_KEY and VPS_KNOWN_HOSTS that
+# LotL/deploy/setup-vps.sh prints.
+name: LotL release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Run cargo test before deploying
+        type: boolean
+        default: true
+
+concurrency:
+  group: lotl-release
+  cancel-in-progress: false
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: LotL
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            LotL/target
+          key: lotl-linux-${{ hashFiles('LotL/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lotl-linux-${{ hashFiles('LotL/Cargo.lock') }}-
+
+      - name: Test
+        if: ${{ inputs.run_tests }}
+        run: cargo test --release
+
+      - name: Build server
+        run: cargo build --release --bin server
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Deploy and restart
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh lotl@"$HOST" 'mkdir -p ~/live'
+          rsync -az target/release/server lotl@"$HOST":live/server.new
+          rsync -az --delete content/ lotl@"$HOST":live/content/
+          rsync -az --delete web/ lotl@"$HOST":live/web/
+          rsync -az worlds.cfg lotl@"$HOST":live/worlds.cfg
+          ssh lotl@"$HOST" "mv ~/live/server.new ~/live/server && echo '${GITHUB_SHA}' > ~/live/VERSION && sudo systemctl restart lotl"
+          sleep 5
+          ssh lotl@"$HOST" 'systemctl is-active lotl'
+          curl -fsS "http://$HOST:7777/status" | head -c 300 && echo
+
+      - name: Summary
+        run: echo "Deployed \`${GITHUB_SHA::7}\` to the test server. Build testers' clients from this commit." >> "$GITHUB_STEP_SUMMARY"

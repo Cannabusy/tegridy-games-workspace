@@ -41,7 +41,7 @@ systemctl daemon-reload
 systemctl enable lotl
 
 # Deploys from GitHub Actions log in as lotl and may restart only the game.
-echo 'lotl ALL=(root) NOPASSWD: /usr/bin/systemctl restart lotl, /usr/bin/systemctl status lotl' > /etc/sudoers.d/lotl
+echo 'lotl ALL=(root) NOPASSWD: /usr/bin/systemctl restart lotl' > /etc/sudoers.d/lotl
 chmod 440 /etc/sudoers.d/lotl
 
 cat > /etc/nginx/sites-available/lotl <<'NGX'
