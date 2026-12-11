@@ -501,10 +501,17 @@ impl Game {
     /// What stepping through here would do, if there is anything to step through.
     pub fn portal_here(&self) -> Option<Here> {
         if self.in_lobby() {
+            // A dungeon opened here with a key comes first; otherwise the realm portals.
+            if let Some(p) = self.portal_in_reach() {
+                return Some(Here::Dungeon { kind: p.dungeon, secs: p.secs, players: p.players });
+            }
             return (0..terrain::REALMS).filter(|&k| self.realm_state(k)[0] & 1 != 0 || k == 0).find(|&k| self.pos.dist2(self.map.realm_portal(k)) <= sq(dungeon::PORTAL_REACH)).map(Here::Realm);
         }
         if let Some(slot) = self.inside() {
-            return (self.pos.dist2(self.map.pockets[slot].entrance) <= sq(dungeon::PORTAL_REACH)).then_some(Here::Exit);
+            // The entrance, or the way out that opened where the boss fell.
+            let (x, y, reach) = (tiles_f(self.pos.x), tiles_f(self.pos.y), tiles_f(dungeon::PORTAL_REACH));
+            let exit = self.portals.iter().any(|p| p.slot as usize == slot && (p.x - x).hypot(p.y - y) <= reach);
+            return (exit || self.pos.dist2(self.map.pockets[slot].entrance) <= sq(dungeon::PORTAL_REACH)).then_some(Here::Exit);
         }
         self.portal_in_reach().map(|p| Here::Dungeon { kind: p.dungeon, secs: p.secs, players: p.players })
     }

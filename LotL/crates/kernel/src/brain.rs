@@ -311,6 +311,16 @@ impl Brain {
                 }
             }
             let seen = if self.target != NONE { s.monster(self.target, me.pos) } else { None };
+            // The boss is down: out through the nearest way out, as a player would, and on to
+            // the errands at home.
+            if let Some(exit) = s.way_out(slot, me.pos).filter(|_| seen.is_none()) {
+                if me.pos.dist2(exit) <= sq(PORTAL_RADIUS) {
+                    sc.commands.push(Command::EnterRealm);
+                    (self.activity, self.until) = (Activity::ToTown, tick);
+                    return Input::default();
+                }
+                return self.act(me, s, sc, tick, Some(me.pos.angle_to(exit)), None);
+            }
             let desired = match seen {
                 Some(m) => Some(self.keep_range(me, m.pos, s.content())),
                 None => s.terrain().pockets.get(slot).and_then(|p| p.onward(me.pos)).filter(|&to| to.dist2(me.pos) > sq(ONE / 2)).map(|to| me.pos.angle_to(to)),

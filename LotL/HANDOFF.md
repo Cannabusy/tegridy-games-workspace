@@ -981,6 +981,21 @@ for 10 s" and "monsters don't stack".
   `ignore/<account>.txt`, drops whispers (also cross-world mail); the client hides world chat.
 - The Pet Sitter is retired; the incubator alone (`pet::at_pets`).
 
+### 2026-12-11: a way out where the boss falls; keys in Pocket Dim
+
+- When a dungeon's boss dies (the Abyss's final boss included), a "Way out" portal opens three
+  tiles north of where it fell, lasting until the instance closes. It leads back where the run
+  began: the spot in the realm, or Pocket Dim for a dungeon opened there, or for the Abyss, or
+  when the realm it was opened in has collapsed meanwhile (`World::apply`, EnterRealm). The
+  entrance still works as before.
+- Residents leave a dungeon once its boss is down (`Senses::way_out`), heading home to their
+  errands, instead of standing about until it closes.
+- Keys can be used in Pocket Dim (not the hideout, not inside a dungeon), to farm the keys you
+  own; its portal stands where you used it, and Space there takes it rather than the realm portal.
+- Tests: `keys_work_in_pocket_dim_and_the_way_out_leads_home`,
+  `residents_leave_the_abyss_when_its_boss_falls`; `the_realm_closes_into_the_abyss` checks the
+  throne's way out. Protocol 30.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows

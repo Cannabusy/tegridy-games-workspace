@@ -388,10 +388,14 @@ fn dungeon_portals_open_lead_somewhere_and_expire() {
     let id = w.add_character(Kind::Visitor, 31, 1);
     w.set_online(id, true);
     assert_eq!(w.chars[id as usize].pack[0], item::key(3), "a new character starts with one key");
-    // A key does nothing in the lobby.
+    // A key does nothing in the hideout (in Pocket Dim it works: see
+    // `keys_work_in_pocket_dim_and_the_way_out_leads_home`).
+    let lobby = w.chars[id as usize].pos;
+    w.chars[id as usize].pos = w.terrain.pockets[w.terrain.hideout_slot()].entrance;
     w.command(id, Command::UseItem { slot: 0 });
     w.step();
     assert!(w.portals.is_empty());
+    w.chars[id as usize].pos = lobby;
     // In the realm it opens a portal where the character stands, and is used up.
     w.command(id, Command::EnterRealm);
     w.step();
@@ -1058,6 +1062,13 @@ fn the_realm_closes_into_the_abyss() {
     w.strike(last as u32, ids[0], 100_000_000);
     // The one who did not land the blow is rewarded too.
     assert!(w.bags.iter().filter(|b| b.owner == ids[1]).count() > bags_before, "everyone in the Abyss gets loot");
+    // A way out opens where Malgrath fell: step through it and you are home.
+    let at = w.monsters[last].pos;
+    let exit = w.portals.iter().find(|p| p.pocket as usize == ABYSS && p.pos.dist2(at) < sq(tiles(5))).expect("a way out by the throne").pos;
+    w.chars[ids[1] as usize].pos = exit;
+    w.command(ids[1], Command::EnterRealm);
+    w.step();
+    assert!(w.in_town(w.chars[ids[1] as usize].pos), "through the way out, home in Pocket Dim");
     // Soon after, the Abyss closes, everyone is home in Pocket Dim, and the realm opens.
     for _ in 0..secs(lw_kernel::dungeon::CLEARED_SECS + 2) {
         keep_alive(&mut w);
@@ -1553,4 +1564,88 @@ fn level_pace_report() {
         let n = lv.len();
         println!("{m:2} min: median {} p90 {} max {}", lv[n / 2], lv[n * 9 / 10], lv[n - 1]);
     }
+}
+
+/// Austin (2026-12-11): when the Abyss's final boss falls, a way out opens beside it and the
+/// residents leave through it, instead of standing about until the Abyss closes.
+#[test]
+fn residents_leave_the_abyss_when_its_boss_falls() {
+    use lw_kernel::terrain::ABYSS;
+    let mut h = small(42, 60, 0);
+    for _ in 0..secs(60) {
+        h.step();
+    }
+    h.world.close_realm(0);
+    h.step();
+    let inside = |h: &Harness| h.world.chars.iter().filter(|c| c.online && c.kind == Kind::Resident && h.world.terrain.pocket_at(c.pos) == Some(ABYSS)).count();
+    let dragged = inside(&h);
+    assert!(dragged >= 10, "only {dragged} residents in the Abyss");
+    let (first, count) = (h.world.instances[ABYSS].first, h.world.instances[ABYSS].count);
+    // Every demon down at once (the fight itself is another test's business).
+    let killer = h.world.chars.iter().find(|c| c.online && h.world.terrain.pocket_at(c.pos) == Some(ABYSS)).unwrap().id;
+    for m in first..first + count {
+        if h.world.monsters[m as usize].respawn_at == 0 {
+            h.world.strike(m, killer, 100_000_000);
+        }
+    }
+    assert!(h.world.portals.iter().filter(|p| p.pocket as usize == ABYSS).count() >= 2, "a way out by the throne, besides the entrance");
+    let mut gone_by = None;
+    for t in 0..secs(30) {
+        h.step();
+        if gone_by.is_none() && inside(&h) * 4 <= dragged {
+            gone_by = Some(t);
+        }
+    }
+    let left = inside(&h);
+    // They walked out, long before the Abyss would have thrown them out.
+    assert!(gone_by.is_some_and(|t| t < secs(lw_kernel::dungeon::CLEARED_SECS) - secs(10)), "left by tick {gone_by:?}");
+    assert!(left * 4 <= dragged, "{left} of {dragged} residents still in the Abyss 30 s after the boss fell");
+}
+
+/// Austin (2026-12-11): a key can be used in Pocket Dim, and the way out that opens where a
+/// dungeon's boss falls leads back where the run began: Pocket Dim for that one; the realm
+/// for one opened out there, unless the realm has collapsed meanwhile.
+#[test]
+fn keys_work_in_pocket_dim_and_the_way_out_leads_home() {
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(9, 16), pack());
+    let me = w.add_character(Kind::Visitor, 77, 0);
+    w.set_online(me, true);
+    let run = |w: &mut World, start: V2| -> V2 {
+        w.chars[me as usize].pos = start;
+        w.chars[me as usize].pack[0] = lw_kernel::item::key(0);
+        w.command(me, Command::UseItem { slot: 0 });
+        w.step();
+        assert_eq!(w.chars[me as usize].pack[0], 0, "the key was used");
+        w.command(me, Command::EnterRealm);
+        w.step();
+        let slot = w.terrain.pocket_at(w.chars[me as usize].pos).expect("into the dungeon");
+        let (first, count) = (w.instances[slot].first, w.instances[slot].count);
+        w.strike(first + count - 1, me, 100_000_000);
+        let exit = w.portals.iter().filter(|p| p.pocket as usize == slot && w.terrain.pocket_at(p.pos) == Some(slot)).map(|p| p.pos).find(|p| p.dist2(w.terrain.pockets[slot].entrance) > sq(tiles(4))).expect("a way out where the boss fell");
+        let c = &mut w.chars[me as usize];
+        (c.pos, c.hp) = (exit, c.max_hp());
+        w.command(me, Command::EnterRealm);
+        w.step();
+        w.chars[me as usize].pos
+    };
+    let start = V2::new(w.town.x + tiles(3), w.town.y + tiles(3));
+    let home = run(&mut w, start);
+    assert!(w.in_town(home), "opened in Pocket Dim, back to Pocket Dim: at {:?}, town {:?}, pocket {:?}, dead {}", home, w.town, w.terrain.pocket_at(home), w.chars[me as usize].dead_until);
+    let field = V2::new(w.terrain.realm().x + tiles(30), w.terrain.realm().y);
+    let back = run(&mut w, field);
+    assert!(back.dist2(field) <= sq(ONE), "opened in the realm, back to the spot");
+    // Again, but the realm collapses while we are inside.
+    w.chars[me as usize].pos = field;
+    w.chars[me as usize].pack[0] = lw_kernel::item::key(0);
+    w.command(me, Command::UseItem { slot: 0 });
+    w.step();
+    w.command(me, Command::EnterRealm);
+    w.step();
+    w.closed_until[0] = w.tick + secs(600);
+    let slot = w.terrain.pocket_at(w.chars[me as usize].pos).unwrap();
+    w.chars[me as usize].pos = w.terrain.pockets[slot].entrance;
+    w.command(me, Command::EnterRealm);
+    w.step();
+    assert!(w.in_town(w.chars[me as usize].pos), "the realm is gone: out to Pocket Dim");
 }

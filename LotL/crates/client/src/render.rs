@@ -136,6 +136,12 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         portal(c, art, v, x, y, Portal::Realm, 0x4FE05A, now);
         let (sx, sy) = v.at(x, y);
         art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, "Way out", 0xFFFFFF);
+        // The way out that opens where the boss fell (not the Abyss's own at its entrance).
+        for p in g.portals.iter().filter(|p| p.slot as usize == slot && (p.x - x).hypot(p.y - y) > 2.0 && v.sees(p.x, p.y)) {
+            portal(c, art, v, p.x, p.y, Portal::Realm, 0x4FE05A, now);
+            let (sx, sy) = v.at(p.x, p.y);
+            art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, "Way out", 0xFFFFFF);
+        }
     }
     // One portal for each realm that is up, side by side: a new one opens as the others fill.
     for k in (0..lw_shared::terrain::REALMS).filter(|&k| k == 0 || g.realm_state(k)[0] & 1 != 0) {

@@ -2176,6 +2176,12 @@ impl World {
             if def.boss && (stage.is_none() || final_boss) {
                 let inst = &mut self.instances[pocket as usize];
                 inst.close_at = inst.close_at.min(tick + secs(dungeon::CLEARED_SECS));
+                // A way out opens beside where it fell (Austin): nobody has to walk back to the
+                // entrance or wait for the instance to close. A little off the loot.
+                let (close_at, dungeon) = (inst.close_at, inst.dungeon);
+                let off = at.step(QUARTER * 3, tiles(3) as i64);
+                let pos = if terrain::blocked(self.terrain.at(off)) || self.terrain.pocket_at(off) != Some(pocket as usize) { at } else { off };
+                self.portals.push(Portal { pos, dungeon, pocket, expires: close_at });
             }
             // A stage boss of the Abyss opens the gate out of its arena, for everyone.
             if let Some(inst) = inst.filter(|_| (pocket as usize) < REALMS && def.boss) {
@@ -2730,7 +2736,8 @@ impl World {
                 self.chars[id as usize].pos = self.spawn_point(id);
                 return;
             }
-            Command::EnterRealm if in_town && !self.terrain.in_hideout(self.chars[id as usize].pos) => {
+            // (A dungeon portal opened by a key in Pocket Dim is taken by the arm below.)
+            Command::EnterRealm if in_town && !self.terrain.in_hideout(self.chars[id as usize].pos) && !self.portals.iter().any(|p| p.pos.dist2(self.chars[id as usize].pos) <= sq(dungeon::PORTAL_REACH)) => {
                 // The realm whose portal you stand at. While it is collapsing or shut, its portal
                 // takes nobody: players and residents alike wait in Pocket Dim. A full realm
                 // still takes players (they come first); residents go where their share has room.
@@ -2745,9 +2752,15 @@ impl World {
             Command::EnterRealm => {
                 let pos = self.chars[id as usize].pos;
                 if let Some(inside) = self.terrain.pocket_at(pos) {
-                    // The way out is where you came in: back to the spot the portal stood.
-                    if pos.dist2(self.terrain.pockets[inside].entrance) <= sq(dungeon::PORTAL_REACH) {
-                        self.chars[id as usize].pos = self.chars[id as usize].return_to;
+                    // The way out is where you came in (back to the spot the portal stood), or the
+                    // one that opened where the boss fell.
+                    let exit = self.portals.iter().any(|p| p.pocket as usize == inside && self.terrain.pocket_at(p.pos) == Some(inside) && p.pos.dist2(pos) <= sq(dungeon::PORTAL_REACH));
+                    if exit || pos.dist2(self.terrain.pockets[inside].entrance) <= sq(dungeon::PORTAL_REACH) {
+                        // Back where the run started: the realm, or Pocket Dim if it began there,
+                        // or if that realm has since collapsed.
+                        let back = self.chars[id as usize].return_to;
+                        let shut = self.terrain.realm_of(back).is_some_and(|k| !self.realm_open(k));
+                        self.chars[id as usize].pos = if shut { self.spawn_point(id) } else { back };
                     } else if let Some(p) = self.portals.iter().filter(|p| p.pocket as usize != inside && p.pos.dist2(pos) <= sq(dungeon::PORTAL_REACH)).min_by_key(|p| p.pos.dist2(pos)).copied() {
                         // Deeper into the legendary dungeon: the way out still leads home.
                         if self.players_in(p.pocket as usize) < dungeon::PLAYER_CAP {
@@ -2814,9 +2827,10 @@ impl World {
                     }
                     return;
                 }
-                // A key opens its dungeon where you stand: not in the lobby, not inside another.
+                // A key opens its dungeon where you stand, out in the realm or in Pocket Dim (to
+                // farm the keys you own, Austin); not inside another, nor the hideout.
                 if let Some(item::Item { slot: item::KEY, kind, .. }) = held {
-                    if !in_town && self.terrain.pocket_at(c.pos).is_none() && self.open_instance(kind, c.pos, dungeon::KEYED_SECS, 0) {
+                    if self.terrain.pocket_at(c.pos).is_none() && self.open_instance(kind, c.pos, dungeon::KEYED_SECS, 0) {
                         self.chars[id as usize].pack[slot as usize] = 0;
                         self.chars[id as usize].inv_rev += 1;
                     }
@@ -3439,6 +3453,19 @@ impl Senses<'_> {
         let m = self.0.monsters.get(id as usize)?;
         (m.respawn_at == 0 && m.pos.dist2(from) <= sq(VIEW_RADIUS))
             .then_some(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier, lair: self.0.camps.get(m.camp as usize).is_some_and(|c| c.boss) && m.pocket == 255 })
+    }
+
+    /// Once the boss of the instance in `slot` is dead: the nearest way out of it to `from`
+    /// (the portal that opened where it fell, or the entrance). None while it still stands.
+    pub fn way_out(&self, slot: usize, from: V2) -> Option<V2> {
+        let w = self.0;
+        let inst = w.instances.get(slot).filter(|i| i.open && i.count > 0)?;
+        let boss = &w.monsters[(inst.first + inst.count - 1) as usize];
+        if boss.respawn_at == 0 {
+            return None;
+        }
+        let entrance = w.terrain.pockets[slot].entrance;
+        w.portals.iter().filter(|p| p.pocket as usize == slot && w.terrain.pocket_at(p.pos) == Some(slot)).map(|p| p.pos).chain([entrance]).min_by_key(|p| p.dist2(from))
     }
 
     /// Is this monster alive, wherever it is: a party knows whether its boss still stands.
