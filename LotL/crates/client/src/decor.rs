@@ -22,7 +22,7 @@ pub struct Decor {
 impl Decor {
     /// `dir` is the content pack's `sprites` folder. Missing art: no scenery.
     pub fn load(dir: &Path) -> Decor {
-        let Some(index) = std::fs::read_to_string(dir.join("decor").join("index.json")).ok().and_then(|t| Json::parse(&t).ok()) else { return Decor::default() };
+        let Some(index) = lw_shared::pak::read_to_string(dir.join("decor").join("index.json")).ok().and_then(|t| Json::parse(&t).ok()) else { return Decor::default() };
         let (Some(Json::Obj(list)), Some(themes)) = (index.get("props"), index.get("themes")) else { return Decor::default() };
         let mut names = Vec::new();
         let mut props = Vec::new();

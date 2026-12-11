@@ -249,7 +249,7 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
 
 /// A pet egg's icon: the first design of its rarity (`pet::EGG_LOOKS`) from `pets/eggs.png`.
 fn egg_icon(sprites: &Path, rarity: u8) -> Option<Sprite> {
-    let img = lw_draw::png::decode(&std::fs::read(sprites.join("pets").join("eggs.png")).ok()?).ok()?;
+    let img = lw_draw::png::decode(&lw_shared::pak::read(sprites.join("pets").join("eggs.png")).ok()?).ok()?;
     let row = lw_shared::pet::EGG_LOOKS[(rarity as usize).min(lw_shared::pet::RARITIES - 1)][0] as usize;
     if (row + 1) * 16 > img.h {
         return None;
@@ -265,7 +265,7 @@ fn egg_icon(sprites: &Path, rarity: u8) -> Option<Sprite> {
 /// Read the icon sheet: 32 px cells, anchored in their middle.
 /// A strip of square `cell` px pictures, each scaled by `k` and anchored at its middle.
 fn read_strip(path: &Path, cell: usize, k: f32) -> Vec<Sprite> {
-    let Some(img) = std::fs::read(path).ok().and_then(|b| lw_draw::png::decode(&b).ok()) else { return Vec::new() };
+    let Some(img) = lw_shared::pak::read(path).ok().and_then(|b| lw_draw::png::decode(&b).ok()) else { return Vec::new() };
     (0..img.w / cell)
         .map(|i| {
             let mut px = Vec::with_capacity(cell * cell * 4);
@@ -281,8 +281,8 @@ fn read_strip(path: &Path, cell: usize, k: f32) -> Vec<Sprite> {
 fn read_icons(dir: &Path) -> std::collections::BTreeMap<String, Sprite> {
     let mut out = std::collections::BTreeMap::new();
     let (Some(index), Some(img)) = (
-        std::fs::read_to_string(dir.join("index.json")).ok().and_then(|t| lw_shared::json::Json::parse(&t).ok()),
-        std::fs::read(dir.join("icons.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()),
+        lw_shared::pak::read_to_string(dir.join("index.json")).ok().and_then(|t| lw_shared::json::Json::parse(&t).ok()),
+        lw_shared::pak::read(dir.join("icons.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()),
     ) else {
         return out;
     };

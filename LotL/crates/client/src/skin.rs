@@ -21,7 +21,7 @@ pub struct Nine {
 impl Nine {
     fn read(dir: &Path, index: &Json, name: &str) -> Option<Nine> {
         let d = index.get(name)?;
-        let img = lw_draw::png::decode(&std::fs::read(dir.join(d.get("file")?.str()?)).ok()?).ok()?;
+        let img = lw_draw::png::decode(&lw_shared::pak::read(dir.join(d.get("file")?.str()?)).ok()?).ok()?;
         let c = d.get("corner")?.num()? as usize;
         let n = img.w;
         if img.h != n || c * 2 >= n {
@@ -102,7 +102,7 @@ const NAMES: [&str; 9] = ["panel", "box", "slot", "slot-hot", "slot-loot", "butt
 impl Skin {
     /// `dir` is the content pack's `sprites` folder.
     pub fn load(dir: &Path) -> Skin {
-        let index = std::fs::read_to_string(dir.join("ui").join("index.json")).ok().and_then(|t| Json::parse(&t).ok());
+        let index = lw_shared::pak::read_to_string(dir.join("ui").join("index.json")).ok().and_then(|t| Json::parse(&t).ok());
         Skin { frames: NAMES.iter().map(|n| index.as_ref().and_then(|i| Nine::read(dir, i, n))).collect() }
     }
 

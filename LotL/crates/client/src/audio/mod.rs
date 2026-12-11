@@ -164,7 +164,7 @@ pub fn start(content: &Path, volumes: Volumes, on: bool, log_file: PathBuf) {
     {
         let sounds = load_sounds(&content.join("sounds"));
         let music = content.join("music");
-        log(&format!("sound: {} effects; music folder {} ({}); volumes {:?}", sounds.len(), music.display(), if music.join("music.cfg").is_file() { "music.cfg found" } else { "NO music.cfg" }, volumes));
+        log(&format!("sound: {} effects; music folder {} ({}); volumes {:?}", sounds.len(), music.display(), if lw_shared::pak::is_file(music.join("music.cfg")) { "music.cfg found" } else { "NO music.cfg" }, volumes));
         match win32::start(sounds, volumes) {
             Some(tx) => {
                 let _ = OUT.set(tx);
@@ -181,11 +181,10 @@ pub fn start(content: &Path, volumes: Volumes, on: bool, log_file: PathBuf) {
 pub fn load_sounds(dir: &Path) -> HashMap<String, Vec<f32>> {
     let mut all = synth::all();
     for (sub, prefix) in [(dir.to_path_buf(), ""), (dir.join("voice"), "voice/")] {
-        let Ok(rd) = std::fs::read_dir(&sub) else { continue };
-        for e in rd.flatten() {
-            let p = e.path();
+        let Ok(rd) = lw_shared::pak::read_dir(&sub) else { continue };
+        for p in rd {
             if p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("wav")) {
-                if let (Some(stem), Ok(bytes)) = (p.file_stem().and_then(|s| s.to_str()), std::fs::read(&p)) {
+                if let (Some(stem), Ok(bytes)) = (p.file_stem().and_then(|s| s.to_str()), lw_shared::pak::read(&p)) {
                     match wav::decode(&bytes, RATE) {
                         Ok(pcm) => {
                             all.insert(format!("{prefix}{stem}"), pcm);
@@ -241,7 +240,7 @@ pub struct MusicMap {
 
 impl MusicMap {
     pub fn load(dir: &Path) -> MusicMap {
-        MusicMap::parse(dir, &std::fs::read_to_string(dir.join("music.cfg")).unwrap_or_default())
+        MusicMap::parse(dir, &lw_shared::pak::read_to_string(dir.join("music.cfg")).unwrap_or_default())
     }
 
     pub fn parse(dir: &Path, text: &str) -> MusicMap {
@@ -360,7 +359,7 @@ impl Director {
     pub fn play(&mut self, scene: &Scene) {
         if let Some((track, fade)) = self.update(scene) {
             match &track {
-                Some(t) => log(&format!("music: {scene:?} -> {} ({})", t.path.display(), if t.path.is_file() { "file found" } else { "FILE MISSING" })),
+                Some(t) => log(&format!("music: {scene:?} -> {} ({})", t.path.display(), if lw_shared::pak::is_file(&t.path) { "file found" } else { "FILE MISSING" })),
                 None => log(&format!("music: {scene:?} -> silence (music.cfg has no track for it)")),
             }
             send(Cmd::Music(track, fade));

@@ -116,7 +116,7 @@ struct Strip {
 }
 
 fn read_strip(root: &Path, file: &str, frames: u16) -> Option<Strip> {
-    let img = png::decode(&std::fs::read(root.join(file)).ok()?).ok()?;
+    let img = png::decode(&lw_shared::pak::read(root.join(file)).ok()?).ok()?;
     let n = frames.max(1) as usize;
     let w = img.w / n;
     if w == 0 {

@@ -22,8 +22,8 @@ impl Cursors {
         let ui = dir.join("ui");
         let mut list = Vec::new();
         let (Some(index), Some(img)) = (
-            std::fs::read_to_string(ui.join("cursors.json")).ok().and_then(|t| Json::parse(&t).ok()),
-            std::fs::read(ui.join("cursors.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()),
+            lw_shared::pak::read_to_string(ui.join("cursors.json")).ok().and_then(|t| Json::parse(&t).ok()),
+            lw_shared::pak::read(ui.join("cursors.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()),
         ) else {
             return Cursors { list };
         };

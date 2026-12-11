@@ -247,7 +247,14 @@ fn main() {
     let mut args = args();
     // The content pack: beside the executable in a tester's copy, or in the working folder
     // when run from the source tree.
-    let dir = args.content.clone().map(std::path::PathBuf::from).unwrap_or_else(|| if beside("content").is_dir() { beside("content") } else { "content".into() });
+    // A player's install has content.pak (built by the launcher) instead of the folder.
+    let dir = args.content.clone().map(std::path::PathBuf::from).unwrap_or_else(|| if beside("content").is_dir() || beside("content.pak").is_file() { beside("content") } else { "content".into() });
+    if args.content.is_none() && !beside("content").is_dir() && beside("content.pak").is_file() {
+        if let Err(e) = lw_shared::pak::mount(&dir, &beside("content.pak")) {
+            eprintln!("content.pak cannot be read: {e}");
+            return;
+        }
+    }
     let content = match Content::load(&dir) {
         Ok(c) => Arc::new(c),
         Err(e) => {

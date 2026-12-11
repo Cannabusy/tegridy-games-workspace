@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 lotl-manifest.workspace = true
+lw-shared.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11"] }

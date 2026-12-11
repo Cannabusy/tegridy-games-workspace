@@ -131,26 +131,49 @@ fn update(cfg: &Config, p: &Shared) -> Result<Phase, String> {
         }
     }
 
-    // Which files are missing or different. Hashing 150 MB takes about a second.
+    // Which files are missing or different. Loose files (LotL.exe) are checked on disk; the
+    // content folder lives packed in content.pak, checked entry by entry. Hashing it all takes
+    // about a second.
     std::fs::create_dir_all(&cfg.dir).map_err(|e| format!("Can't create {}: {e}", cfg.dir.display()))?;
+    let staging = cfg.dir.join(".staging");
+    let pak_path = cfg.dir.join(PAK);
+    let old_pak = lw_shared::pak::Pak::open(&pak_path).ok();
     let total_check: u64 = m.files.iter().map(|f| f.size).sum::<u64>().max(1);
     let mut checked = 0u64;
-    let mut need: Vec<&FileEntry> = Vec::new();
+    let mut need: Vec<(&FileEntry, PathBuf)> = Vec::new();
+    let mut packed_ok: Vec<&FileEntry> = Vec::new();
     for f in &m.files {
-        let path = cfg.dir.join(&f.path);
-        let current = match std::fs::metadata(&path) {
-            Ok(meta) if meta.len() == f.size => sha256_file(&path).map(|(h, _)| h == f.sha256).unwrap_or(false),
-            _ => false,
-        };
-        if !current {
-            need.push(f);
+        match packed_name(&f.path) {
+            Some(name) => {
+                let in_pak = old_pak.as_ref().and_then(|pk| pk.get(name)).is_some_and(|d| d.len() as u64 == f.size && lotl_manifest::sha256_hex(&d) == f.sha256);
+                // An install from before content.pak has the file loose: reuse it.
+                let loose = cfg.dir.join(&f.path);
+                let on_disk = !in_pak && std::fs::metadata(&loose).is_ok_and(|m| m.len() == f.size) && sha256_file(&loose).is_ok_and(|(h, _)| h == f.sha256);
+                if in_pak || on_disk {
+                    packed_ok.push(f);
+                } else if !need.iter().any(|(n, _)| n.sha256 == f.sha256 && packed_name(&n.path).is_some()) {
+                    need.push((f, staging.join("pak").join(&f.sha256)));
+                }
+            }
+            None => {
+                let path = cfg.dir.join(&f.path);
+                let current = match std::fs::metadata(&path) {
+                    Ok(meta) if meta.len() == f.size => sha256_file(&path).map(|(h, _)| h == f.sha256).unwrap_or(false),
+                    _ => false,
+                };
+                if !current {
+                    need.push((f, path));
+                }
+            }
         }
         checked += f.size;
         set(p, "Checking game files…", 0.05 + 0.15 * checked as f32 / total_check as f32);
     }
+    let packed: Vec<&FileEntry> = m.files.iter().filter(|f| packed_name(&f.path).is_some()).collect();
+    let repack = !packed.is_empty() && (old_pak.is_none() || packed_ok.len() != packed.len() || old_pak.as_ref().is_some_and(|pk| pk.entries().len() != packed.len()));
 
     // Many small files: several downloads at once, so the wait is bandwidth, not round trips.
-    let total: u64 = need.iter().map(|f| f.size).sum::<u64>().max(1);
+    let total: u64 = need.iter().map(|(f, _)| f.size).sum::<u64>().max(1);
     let done = AtomicU64::new(0);
     let files_done = AtomicUsize::new(0);
     let next = AtomicUsize::new(0);
@@ -163,13 +186,13 @@ fn update(cfg: &Config, p: &Shared) -> Result<Phase, String> {
                 if i >= count || failed.lock().unwrap().is_some() {
                     break;
                 }
-                let f = need[i];
+                let (f, dest) = &need[i];
                 let progress = |n: u64| {
                     let d = done.fetch_add(n, Ordering::Relaxed) + n;
                     let k = files_done.load(Ordering::Relaxed);
                     set(p, format!("Downloading {k} of {count} files ({:.1} of {:.1} MB)", d as f64 / 1e6, total as f64 / 1e6), 0.2 + 0.8 * d as f32 / total as f32);
                 };
-                match download(&agent, cfg, f, &cfg.dir.join(&f.path), &progress) {
+                match download(&agent, cfg, f, dest, &progress) {
                     Ok(()) => {
                         files_done.fetch_add(1, Ordering::Relaxed);
                     }
@@ -184,16 +207,66 @@ fn update(cfg: &Config, p: &Shared) -> Result<Phase, String> {
         return Err(e);
     }
 
-    // Remove files the last release installed that this one no longer has.
+    // Rebuild content.pak from the entries that were fine and the ones just downloaded.
+    if repack {
+        set(p, "Unpacking game files…", 0.97);
+        let new = write_pak(&pak_path, &packed, old_pak.as_ref(), &staging.join("pak"), &cfg.dir)?;
+        // Windows can't replace a file that is open, ours included.
+        drop(old_pak);
+        let _ = std::fs::remove_file(&pak_path);
+        std::fs::rename(&new, &pak_path).map_err(|_| "Close Land of the Lost, then try again (the game is using its files).".to_string())?;
+    } else {
+        drop(old_pak);
+    }
+
+    // Remove files the last release installed that this one no longer has (and the loose
+    // content folder of installs from before content.pak).
     let before = installed(&cfg.dir).unwrap_or_default();
-    for old in before.files.iter().filter(|o| lotl_manifest::safe_path(o) && !m.files.iter().any(|f| &f.path == *o)) {
+    let mut files: Vec<String> = m.files.iter().filter(|f| packed_name(&f.path).is_none()).map(|f| f.path.clone()).collect();
+    if !packed.is_empty() {
+        files.push(PAK.to_string());
+    }
+    for old in before.files.iter().filter(|o| lotl_manifest::safe_path(o) && !files.contains(o)) {
         let _ = std::fs::remove_file(cfg.dir.join(old));
     }
-    let now = Installed { version: m.version.clone(), exe: m.exe.clone(), files: m.files.iter().map(|f| f.path.clone()).collect() };
+    if before.files.iter().any(|o| o.starts_with("content/")) && !packed.is_empty() {
+        let _ = std::fs::remove_dir_all(cfg.dir.join("content"));
+    }
+    let now = Installed { version: m.version.clone(), exe: m.exe.clone(), files };
     std::fs::write(cfg.dir.join("installed.json"), serde_json::to_vec_pretty(&now).unwrap()).map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_dir_all(cfg.dir.join(".staging"));
-    set(p, if need.is_empty() { "Up to date" } else { "Update installed" }, 1.0);
+    let _ = std::fs::remove_dir_all(&staging);
+    set(p, if need.is_empty() && !repack { "Up to date" } else { "Update installed" }, 1.0);
     Ok(Phase::Play(cfg.dir.join(&m.exe)))
+}
+
+/// The game's content folder is installed packed into this file.
+const PAK: &str = "content.pak";
+
+/// The name inside content.pak for a manifest path, if it belongs in the pack.
+fn packed_name(path: &str) -> Option<&str> {
+    path.strip_prefix("content/")
+}
+
+fn write_pak(path: &Path, packed: &[&FileEntry], old: Option<&lw_shared::pak::Pak>, downloaded: &Path, dir: &Path) -> Result<PathBuf, String> {
+    let new = path.with_extension("pak.new");
+    let mut w = lw_shared::pak::Writer::create(&new).map_err(|e| format!("Can't write {}: {e}", new.display()))?;
+    for f in packed {
+        let name = packed_name(&f.path).unwrap();
+        let data = match std::fs::read(downloaded.join(&f.sha256)) {
+            Ok(d) => d,
+            Err(_) => old
+                .and_then(|pk| pk.entries().iter().find(|(_, e)| lotl_manifest::hex_of(&e.sha256) == f.sha256).and_then(|(n, _)| pk.get(n)))
+                .or_else(|| std::fs::read(dir.join(&f.path)).ok())
+                .ok_or_else(|| format!("{name} went missing while updating. Try again."))?,
+        };
+        if lotl_manifest::sha256_hex(&data) != f.sha256 {
+            return Err(format!("{name} is damaged. Try again."));
+        }
+        let sha = lotl_manifest::sha256_bytes(&f.sha256).unwrap_or([0; 32]);
+        w.add(name, &data, sha).map_err(|e| e.to_string())?;
+    }
+    w.finish().map_err(|e| e.to_string())?;
+    Ok(new)
 }
 
 /// Downloads `f` to `dest` through a staging file, checking its hash before it is moved in.

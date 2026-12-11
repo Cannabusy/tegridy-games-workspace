@@ -16,6 +16,7 @@ pub mod fx;
 pub mod item;
 pub mod json;
 pub mod monster;
+pub mod pak;
 pub mod pet;
 pub mod rng;
 pub mod shot;

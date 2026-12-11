@@ -143,7 +143,7 @@ fn flip(rgba: &[u8], w: usize, h: usize) -> Vec<u8> {
 }
 
 fn read(dir: &Path, file: &str) -> Option<lw_draw::png::Image> {
-    lw_draw::png::decode(&std::fs::read(dir.join(file)).ok()?).ok()
+    lw_draw::png::decode(&lw_shared::pak::read(dir.join(file)).ok()?).ok()
 }
 
 impl PetArt {
@@ -181,7 +181,7 @@ impl PetArt {
                 art.incubator.push(Sprite::from_rgba(&crop(&img, i * 26, 0, 26, 26), 26, 26, 13, 26));
             }
         }
-        art.loaded = !art.cats.iter().any(|c| c.idle.is_empty()) && pet::BEASTS.iter().all(|d| dir.join(format!("{d}-idle.png")).exists()) && art.eggs.len() >= 32 && art.incubator.len() == 5;
+        art.loaded = !art.cats.iter().any(|c| c.idle.is_empty()) && pet::BEASTS.iter().all(|d| lw_shared::pak::is_file(dir.join(format!("{d}-idle.png")))) && art.eggs.len() >= 32 && art.incubator.len() == 5;
         if !art.loaded {
             eprintln!("pet art is missing from {} (run tools/import_pets.py): pets are drawn as dots", dir.display());
         }

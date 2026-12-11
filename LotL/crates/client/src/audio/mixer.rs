@@ -154,7 +154,7 @@ impl Mixer {
             if self.reading.insert(track.path.clone()) {
                 let (tx, path) = (self.read_tx.clone(), track.path.clone());
                 std::thread::spawn(move || {
-                    let data = std::fs::read(&path).ok().map(Arc::from);
+                    let data = lw_shared::pak::read(&path).ok().map(Arc::from);
                     let _ = tx.send((path, data));
                 });
             }

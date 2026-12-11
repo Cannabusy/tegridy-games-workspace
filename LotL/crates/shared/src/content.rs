@@ -653,7 +653,7 @@ impl Content {
 
     /// Read a pack from a folder.
     pub fn load(dir: &FsPath) -> Result<Content, String> {
-        let read = |name: &str| std::fs::read_to_string(dir.join(name)).map_err(|e| format!("{}: {e}", dir.join(name).display()));
+        let read = |name: &str| crate::pak::read_to_string(dir.join(name)).map_err(|e| format!("{}: {e}", dir.join(name).display()));
         Content::parse(&Files { shots: read(FILE_NAMES[0])?, enemies: read(FILE_NAMES[1])?, skins: read(FILE_NAMES[2])?, world: read(FILE_NAMES[3])? })
     }
 

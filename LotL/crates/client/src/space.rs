@@ -31,7 +31,7 @@ pub struct Space {
 }
 
 fn load(dir: &Path, name: &str) -> Option<lw_draw::png::Image> {
-    lw_draw::png::decode(&std::fs::read(dir.join(format!("{name}.png"))).ok()?).ok()
+    lw_draw::png::decode(&lw_shared::pak::read(dir.join(format!("{name}.png"))).ok()?).ok()
 }
 
 fn sprite(img: &lw_draw::png::Image) -> Sprite {

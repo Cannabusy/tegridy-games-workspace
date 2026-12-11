@@ -1149,3 +1149,11 @@ for 10 s" and "monsters don't stack".
   `settings.cfg`), then starts `LotL.exe`. `--check` updates without a window (used to test it on
   Linux), `--steam` skips updates, `--dir`/`--url` override. New testers download
   `https://updates.tegridy.games/LotL-Launcher.exe`. The release workflow builds and publishes all of it.
+- **content.pak** (`lw_shared::pak`): players' installs hold `LotL.exe` + `content.pak` (the content
+  folder in one file, names and data scrambled, an index with each file's SHA-256) instead of loose
+  PNGs. The client mounts it at start when there is no `content` folder beside the exe; every content
+  read in the client, draw and `Content::load` goes through `lw_shared::pak::{read, read_to_string,
+  read_dir, is_file, is_dir}`, which fall back to plain files, so the source tree, editor and server
+  are unchanged. Use those functions, not `std::fs`, for new content reads. The launcher downloads
+  changed files one by one (8 at a time) and rebuilds the pack locally; it reuses an old pack's or old
+  loose files' entries. `lotl-release pack --dir content --out content.pak` makes one by hand.

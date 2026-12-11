@@ -7,6 +7,8 @@
 //!       Writes OUT/body.json (the unsigned manifest) and OUT/files/<sha256> for every file.
 //!   lotl-release sign --key KEYFILE --body OUT/body.json --out manifest.json
 //!       Signs body.json into the manifest the launcher downloads.
+//!   lotl-release pack --dir content --out content.pak
+//!       Packs a content folder the way the launcher does (to test the game on a pack).
 use lotl_manifest::{public_key_b64, sha256_file, sign, signing_key_from_b64, FileEntry, Manifest};
 use std::path::{Path, PathBuf};
 
@@ -17,6 +19,7 @@ fn main() {
     let result = match args.first().map(String::as_str) {
         Some("pubkey") => pubkey(Path::new(&need("--key"))),
         Some("build") => build(Path::new(&need("--game")), Path::new(&need("--launcher")), &need("--exe"), &need("--version"), Path::new(&need("--out"))),
+        Some("pack") => pack(Path::new(&need("--dir")), Path::new(&need("--out"))),
         Some("sign") => sign_body(Path::new(&need("--key")), Path::new(&need("--body")), Path::new(&need("--out"))),
         _ => Err("usage: lotl-release pubkey|build|sign (see the source for arguments)".into()),
     };
@@ -104,5 +107,20 @@ fn sign_body(key: &Path, body: &Path, out: &Path) -> Result<(), String> {
     std::fs::write(&tmp, signed).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, out).map_err(|e| e.to_string())?;
     println!("signed {} ({})", out.display(), manifest.version);
+    Ok(())
+}
+
+fn pack(dir: &Path, out: &Path) -> Result<(), String> {
+    let mut rel = Vec::new();
+    walk(dir, dir, &mut rel).map_err(|e| e.to_string())?;
+    let mut w = lw_shared::pak::Writer::create(out).map_err(|e| e.to_string())?;
+    for r in &rel {
+        let name = r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/");
+        let data = std::fs::read(dir.join(r)).map_err(|e| e.to_string())?;
+        let sha = lotl_manifest::sha256_bytes(&lotl_manifest::sha256_hex(&data)).unwrap();
+        w.add(&name, &data, sha).map_err(|e| e.to_string())?;
+    }
+    w.finish().map_err(|e| e.to_string())?;
+    println!("packed {} files into {}", rel.len(), out.display());
     Ok(())
 }

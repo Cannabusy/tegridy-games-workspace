@@ -164,7 +164,7 @@ impl Atlas {
         }
         // Read outside the lock, so sheets load side by side when the atlas is warmed.
         let path = self.root.join(folder).join(file);
-        let sheet = match std::fs::read(&path) {
+        let sheet = match lw_shared::pak::read(&path) {
             // A layer need not have every clip: a muzzle flash has no idle. A file that is
             // simply not there is not a problem; one that is there and wrong is.
             Err(_) => Err(None),

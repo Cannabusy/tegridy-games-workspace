@@ -30,7 +30,7 @@ impl Prop {
         let d = index.get(name)?;
         let file = d.get("file")?.str()?;
         let n = d.get("frames")?.num()? as usize;
-        let img = lw_draw::png::decode(&std::fs::read(dir.join(file)).ok()?).ok()?;
+        let img = lw_draw::png::decode(&lw_shared::pak::read(dir.join(file)).ok()?).ok()?;
         let w = img.w / n.max(1);
         if w == 0 {
             return None;
@@ -140,7 +140,7 @@ pub const GRENADE_BLAST: u8 = 6;
 impl Props {
     /// `dir` is the content pack's `sprites` folder.
     pub fn load(dir: &Path) -> Props {
-        let index = std::fs::read_to_string(dir.join("props").join("index.json")).ok().and_then(|t| Json::parse(&t).ok());
+        let index = lw_shared::pak::read_to_string(dir.join("props").join("index.json")).ok().and_then(|t| Json::parse(&t).ok());
         let read = |name: &str, tiles: f32| index.as_ref().and_then(|i| Prop::read(dir, i, name, tiles));
         Props {
             bags: read("bags", 0.85),
