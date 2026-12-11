@@ -965,8 +965,14 @@ for 10 s" and "monsters don't stack".
   loot underfoot opens in a panel beside the sidebar; status chips sit above the bar.
   Stats tab: the character on a glowing pad, XP bar, stat rows with gems (hover explains).
 - Frames restyled (rounded, thin gold trim): `tools/make_props.py --ui-only`.
-- Pocket Dim: stone gate portals with a turning vortex (`gate-green`/`gate-purple`, 4 tiles)
-  and new stalls, painted by `tools/make_gates.py`. Dungeon portals keep `portal-white`.
+- Pocket Dim (redone after Austin's review): isometric voxel stations from
+  `tools/make_stations.py`: market and shop stalls (the shop has a bobbing green $ drawn in
+  `trade::stall`), the anvil corner (`props.anvil`, animated forge), the hideout as a cave
+  mouth (`cave-hideout`, `Portal::Hideout`), and the realm portal kept as the upright oval
+  with a turning spiral (`portal-green`, 12 frames). Austin disliked the stone-arch gates.
+- Gear tab (`Tab::Gear`): equipment round the character; the Inventory tab is the pack only.
+  Right-click any slot does what a double-click does (equip, swap, take off, take loot).
+  Tab icons: gold glyphs from `tools/make_tab_icons.py`.
 - Chat: closed it is only a "Press Enter to chat (N new)" box; Enter shows the lines.
 - Names: the server sends S_NAMES (entity id to name; residents named from their seed,
   `social::resident_name`); the mouse over a character shows its name. `Game::ally` is real:

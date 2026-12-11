@@ -6,7 +6,7 @@ use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
 use crate::ui::{button, FROST, LINE, MUTE, PANEL, RESIN, SOFT};
-use lw_draw::gfx::Canvas;
+use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
 use lw_shared::class::MAX_WEAPON;
 use lw_shared::fx::{sq, ONE};
@@ -117,6 +117,12 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
     let rect = |c: &mut Canvas, x0: f32, y0: f32, w: f32, h: f32, col: u32| {
         c.fill((sx + x0 * p).round() as i32, (sy + y0 * p).round() as i32, (w * p).round() as i32, (h * p).round() as i32, col);
     };
+    if let Some(prop) = &art.props.anvil {
+        c.disc(sx, sy + 0.2 * t, 1.0 * t, 0x000000, 60);
+        prop.draw(c, prop.frame_at(now), sx as i32, (sy + 0.5 * t) as i32, t, 1.0, &Look::PLAIN);
+        art.tag(c, sx as i32, (sy - 2.0 * t) as i32, "Anvil", 0xFFFFFF);
+        return;
+    }
     c.disc(sx, sy + 2.0 * p, 7.0 * p, 0x000000, 70);
     // Stump.
     rect(c, -5.0, -2.0, 10.0, 6.0, 0x5A3A22);

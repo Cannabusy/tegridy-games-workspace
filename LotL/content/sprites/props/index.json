@@ -37,7 +37,7 @@
   "h": 64,
   "anchor": [
    32,
-   60
+   52
   ],
   "fps": 0
  },
@@ -48,20 +48,20 @@
   "h": 64,
   "anchor": [
    32,
-   60
+   52
   ],
   "fps": 0
  },
  "portal-green": {
   "file": "props/portal-green.png",
-  "frames": 8,
+  "frames": 12,
   "w": 64,
   "h": 64,
   "anchor": [
    32,
    54
   ],
-  "fps": 10
+  "fps": 12
  },
  "portal-purple": {
   "file": "props/portal-purple.png",
@@ -195,26 +195,26 @@
   ],
   "fps": 30
  },
- "gate-green": {
-  "file": "props/gate-green.png",
-  "frames": 12,
-  "w": 96,
-  "h": 96,
+ "anvil": {
+  "file": "props/anvil.png",
+  "frames": 4,
+  "w": 64,
+  "h": 64,
   "anchor": [
-   48,
-   88
+   32,
+   50
   ],
-  "fps": 10
+  "fps": 6
  },
- "gate-purple": {
-  "file": "props/gate-purple.png",
-  "frames": 12,
-  "w": 96,
-  "h": 96,
+ "cave-hideout": {
+  "file": "props/cave-hideout.png",
+  "frames": 8,
+  "w": 64,
+  "h": 64,
   "anchor": [
-   48,
-   88
+   32,
+   54
   ],
-  "fps": 10
+  "fps": 6
  }
 }

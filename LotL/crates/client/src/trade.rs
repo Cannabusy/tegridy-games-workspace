@@ -1050,7 +1050,7 @@ fn tag(c: &mut Canvas, art: &Art, sx: f32, y: i32, text: &str) {
 }
 
 /// A market stall at a station (0 the Market's, 1 the Shop's), and its name above.
-fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str) {
+fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str, now: f64) {
     let (x, y) = (at.x as f32 / ONE as f32, at.y as f32 / ONE as f32);
     if !v.sees(x, y) {
         return;
@@ -1061,8 +1061,7 @@ fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usiz
     match stall {
         Some(st) => {
             // The back (posts and awning), then the counter. Nobody stands in it.
-            let (bx, by) = (sx as i32, (sy + 0.35 * t) as i32);
-            c.disc(sx, sy + 0.3 * t, 1.3 * t, 0x000000, 60);
+            let (bx, by) = (sx as i32, (sy + 0.6 * t) as i32);
             st.draw(c, 0, bx, by, t, 1.0, &Look::PLAIN);
             st.draw(c, 1, bx, by, t, 1.0, &Look::PLAIN);
         }
@@ -1078,7 +1077,14 @@ fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usiz
             }
         }
     }
-    tag(c, art, sx, (sy - 2.95 * t) as i32, sign);
+    tag(c, art, sx, (sy - 3.05 * t) as i32, sign);
+    // The shop has a green money sign bobbing over it.
+    if frame == 1 {
+        let bob = ((now * 3.0).sin() * 0.15 * t as f64) as f32;
+        let (dx, dy) = (sx as i32 - art.title.width("$") / 2, (sy - 3.95 * t + bob) as i32);
+        c.disc(sx, dy as f32 + art.title.line as f32 / 2.0, 0.45 * t, 0x4FE05A, 50);
+        c.label(&art.title, dx, dy, "$", 0x6FF05A);
+    }
 }
 
 /// The lobby's stations and the hideout's chests. Called by the world renderer, over the
@@ -1130,8 +1136,8 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
             c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
             c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
         }
-        tag(c, art, sx, (sy - 4.1 * v.tile) as i32, "Hideout");
+        tag(c, art, sx, (sy - 2.8 * v.tile) as i32, "Hideout");
     }
-    stall(c, art, v, town::station_at(l, town::EXCHANGE), 0, "Market");
-    stall(c, art, v, town::station_at(l, town::SHOP), 1, "Shop");
+    stall(c, art, v, town::station_at(l, town::EXCHANGE), 0, "Market", now);
+    stall(c, art, v, town::station_at(l, town::SHOP), 1, "Shop", now);
 }

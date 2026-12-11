@@ -291,25 +291,29 @@ pub enum Tab {
     /// What you wear and what you carry, together (and loot underfoot).
     #[default]
     Inventory,
+    /// What you wear, round your character.
+    Gear,
     Stats,
     Social,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 3] = [Tab::Inventory, Tab::Stats, Tab::Social];
+    pub const ALL: [Tab; 4] = [Tab::Inventory, Tab::Gear, Tab::Stats, Tab::Social];
 
     pub fn name(self) -> &'static str {
         match self {
             Tab::Inventory => "Inventory",
+            Tab::Gear => "Gear",
             Tab::Stats => "Stats",
             Tab::Social => "Friends and clan",
         }
     }
 
-    /// Its icon in `ui/tabs.png` (backpack, helm, bars, people; the helm is spare now).
+    /// Its icon in `ui/tabs.png` (backpack, chestplate, bars, people).
     fn icon(self) -> usize {
         match self {
             Tab::Inventory => 0,
+            Tab::Gear => 1,
             Tab::Stats => 2,
             Tab::Social => 3,
         }
@@ -370,6 +374,7 @@ fn rarity_edge(g: Gear) -> Option<u32> {
 /// over the world only what the moment needs: a portal prompt, a boss's health, death.
 pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut Hud, view: &View, now: f64, autofire: bool) -> Vec<Act> {
     st.hover = None;
+    let rclick = ev.rmb && !st.rmb_was;
     let mut acts = Vec::new();
     st.tip = None;
     let (small, body) = (&art.small, &art.body);
@@ -540,6 +545,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // The open tab's title on a header strip, with a count where it has one.
     let (title, count) = match st.tab {
         Tab::Inventory => ("Inventory", format!("({} / {})", g.pack.iter().filter(|&&i| i != 0).count(), PACK_SLOTS)),
+        Tab::Gear => ("Gear", "right-click to equip or take off".to_string()),
         Tab::Stats => ("Character", String::new()),
         Tab::Social => ("Social", String::new()),
     };
@@ -559,11 +565,14 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let grid_x = x + (w - (4 * PITCH - (PITCH - S))) / 2;
     let quick_n = item::QUICK_SLOTS.min(g.quick.len()) as i32;
     let (quick_x, quick_y) = (crate::ui::action_bar_x(x0, quick_n), h - S - 10);
-    let pack_y = top + PITCH + 8;
+    let pack_y = top;
+    // The Gear tab: weapon and ability on the left of your character, armour and ring on the
+    // right.
+    let gear_at = |k: i32| -> (i32, i32) { (if k < 2 { x } else { x + w - S }, top + 8 + (k % 2) * (PITCH + 14)) };
     let (loot_x, loot_y) = (x0 - (4 * PITCH - (PITCH - S)) - 22, h - 2 * PITCH - 22);
     let slot_at = |at: u8| -> (i32, i32) {
         match at {
-            0..AT_PACK => (grid_x + at as i32 * PITCH, top),
+            0..AT_PACK => gear_at(at as i32),
             AT_PACK..AT_BAG => (grid_x + (at - AT_PACK) as i32 % 4 * PITCH, pack_y + (at - AT_PACK) as i32 / 4 * PITCH),
             AT_BAG..AT_QUICK => (loot_x + (at - AT_BAG) as i32 % 4 * PITCH, loot_y + (at - AT_BAG) as i32 / 4 * PITCH),
             _ => (quick_x + (at - AT_QUICK) as i32 * PITCH, quick_y),
@@ -581,13 +590,41 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let over_view_ui = inside(ev, quick_x - 8, quick_y - 8, bar_w + 16, S + 16) || (bag && inside(ev, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3));
     let quick = AT_QUICK..AT_QUICK + quick_n as u8;
     let slots: Vec<u8> = match tab {
-        Tab::Inventory => (0..4).chain(AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(quick).collect(),
+        Tab::Inventory => (AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(quick).collect(),
+        Tab::Gear => (0..4).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(quick).collect(),
         _ => (if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(quick).collect(),
     };
     match tab {
-        Tab::Inventory => {
-            // A hairline between what you wear and what you carry.
-            c.fill(grid_x, pack_y - 5, 4 * PITCH - (PITCH - S), 1, 0x5A4020);
+        Tab::Inventory => {}
+        Tab::Gear => {
+            // Your character on a glowing pad between the two columns.
+            let col = CLASS_COLOR[g.class as usize & 7];
+            let (cx, cy) = (x + w / 2, top + 2 * PITCH + 4);
+            for r in (0..6).rev() {
+                c.disc(cx as f32, (cy - 22) as f32, 14.0 + r as f32 * 6.0, col, 12 + r * 4);
+            }
+            for k in 0..3 {
+                c.shade(cx - 26 + k * 4, cy - 2 + k, 52 - k * 8, 2, col, 90);
+            }
+            art.atlas.draw(c, art.class_skin(g.class), IDLE, 16384, At::Time(now), cx, cy, &Look::PLAIN);
+            // What each slot holds, by name, under the figure.
+            let mut ly = top + 2 * PITCH + 40;
+            for k in 0..4usize {
+                let (name, col) = match item::item(g.equip[k]) {
+                    Some(it) => (it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST }),
+                    None => ("empty".to_string(), MUTE),
+                };
+                c.text(small, x, ly, item::SLOT_NAMES[k], MUTE);
+                c.text(small, x + 70, ly, &clip_text(small, &name, w - 70), col);
+                ly += 20;
+            }
+            let worn: [i32; 8] = std::array::from_fn(|k| g.equip.iter().filter_map(|&e| item::item(e)).map(|it| it.bonus()[k] as i32).sum());
+            let names = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"];
+            let bonus: Vec<String> = (0..8).filter(|&k| worn[k] != 0).map(|k| format!("{:+} {}", worn[k], names[k])).collect();
+            if !bonus.is_empty() {
+                ly += 6;
+                c.text(small, x, ly, &clip_text(small, &format!("From gear: {}", bonus.join("  ")), w), HAZE);
+            }
         }
         Tab::Stats => {
             let worn: [i32; 8] = std::array::from_fn(|k| g.equip.iter().filter_map(|&e| item::item(e)).map(|it| it.bonus()[k] as i32).sum());
@@ -821,6 +858,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
     }
 
+    // A right-click equips, swaps or takes off (what a double-click does).
+    if rclick && st.drag.is_none() {
+        if let Some(at) = hover.filter(|&at| held(g, at) != 0 && at < AT_QUICK) {
+            acts.extend(quick_move(g, at));
+        }
+    }
     // Mouse: a press picks an item up, a release puts it down, a quick second click acts.
     let released = st.was_down && !ev.lmb;
     st.was_down = ev.lmb;

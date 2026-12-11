@@ -494,6 +494,7 @@ fn main() {
             if let Some(t) = args.tab.as_deref() {
                 hud.tab = match t {
                     "stats" => ui::Tab::Stats,
+                    "gear" | "equipment" => ui::Tab::Gear,
                     "social" => ui::Tab::Social,
                     _ => ui::Tab::Inventory,
                 };

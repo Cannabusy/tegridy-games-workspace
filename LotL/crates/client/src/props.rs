@@ -121,6 +121,8 @@ pub struct Props {
     pub coins: Option<Prop>,
     /// Market stalls: frame 0 the back (posts, awning), frame 1 the front (counter).
     pub stall_market: Option<Prop>,
+    /// The Smith's corner in Pocket Dim: forge, stump and anvil (isometric, animated fire).
+    pub anvil: Option<Prop>,
     pub stall_shop: Option<Prop>,
     /// Spell bursts from the effect packs, in the order of `BURSTS`.
     pub bursts: Vec<Option<Prop>>,
@@ -145,18 +147,19 @@ impl Props {
         Props {
             bags: read("bags", 0.85),
             chest: read("chest", 1.0),
-            portals: [read("gate-green", 4.0), read("gate-purple", 4.0), read("portal-white", 3.2)],
+            portals: [read("portal-green", 3.2), read("cave-hideout", 3.4), read("portal-white", 3.2)],
+            anvil: read("anvil", 3.4),
             warp: read("warp", 2.9),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
-            stall_market: read("stall-market", 3.0),
-            stall_shop: read("stall-shop", 3.0),
+            stall_market: read("stall-market", 4.2),
+            stall_shop: read("stall-shop", 4.2),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
         }
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
-        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.stall_market, &mut self.stall_shop].into_iter().flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.stall_market, &mut self.stall_shop, &mut self.anvil].into_iter().flatten() {
             p.rescale(tile_px);
         }
         for p in self.bursts.iter_mut().chain(self.portals.iter_mut()).flatten() {
