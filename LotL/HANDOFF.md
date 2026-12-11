@@ -582,8 +582,7 @@ for 10 s" and "monsters don't stack".
   `shared/src/town.rs`: realm portal north, **Hideout** portal west, **Market** stall east,
   **Shop** stall south-west (stalls have no keeper), the smith's anvil north-west, and a free pad south-east (`town::PET_SITTER`; the Pet Sitter itself is in the Hideout).
   Stand at a station and press Space. Names over stations are small white text with a black
-  outline (`Art::tag`). The Market and Shop are striped stalls with a keeper inside
-  (`stall-market` / `stall-shop` from `tools/make_props.py`, drawn by `trade::stall`).
+  outline (`Art::tag`). The Market and Shop are keepers drawn by `trade::stall`.
 - **Hideout**: the last dungeon pocket is never a dungeon; it is a walled room every player has
   to themselves (`terrain.hideout_slot()`): the server sends nobody inside it to anybody
   (`frame.rs`), so one room serves everyone. One **bank chest** at the top of the room
@@ -694,8 +693,7 @@ for 10 s" and "monsters don't stack".
 - **World names** (portals, stations, monsters, Hideout, anvil, Pet Sitter) use `Art::tag`:
   `assets/font-tag.bin` (DejaVu Sans Bold 10, hard pixels, `bake_font.py --mono`) in white with
   a 1 px black outline (`Canvas::outlined`). Floating damage numbers keep the body font.
-- **Market stalls**: the exchange and shop keepers stand in striped-awning stalls
-  (`stall-market`, `stall-shop` props: frame 0 behind the keeper, frame 1 in front).
+- **Market and Shop keepers**: see the UI overhaul notes (the stalls are retired).
 - **Cursors** (`client/src/cursor.rs`, art `content/sprites/ui/cursors.png` + `cursors.json`):
   White cross (default), Gold cross, Green cross, Blue ring, Red dot, Arrow, or the system's.
   Picked in Settings, saved as `cursor=` in settings.cfg. The game draws it last each frame and
@@ -956,22 +954,28 @@ for 10 s" and "monsters don't stack".
 - Tests: `every_style_is_sound` (dens), `styled_dungeons_walk_through_and_lairs_fit`
   (terrain). Protocol 25.
 
-### UI overhaul (2026-12-11, protocol 29)
-- Pack is 16 slots (4 rows): `item::PACK_SLOTS` 16, `AT_BAG` 20, `AT_QUICK` 28; S_INV carries
-  pack[16]. Old saves load (missing slots empty). Pack keys 13-16 start unbound.
+### UI overhaul (2026-12-11, protocol 30)
+- Pack is 20 slots (5 rows): `item::PACK_SLOTS` 20, `AT_BAG` 24, `AT_QUICK` 32; S_INV carries
+  pack[20]. Old saves load (missing slots empty). Pack keys 13-20 start unbound.
 - Sidebar (`ui::SIDEBAR` 290): framed minimap with a name/danger header and a footer (place,
-  coordinates), HP/MP/XP bars, full-width icon tabs, a header strip per tab, 56 px slots.
+  coordinates), HP/MP/XP bars, full-width icon tabs (no header strips), 56 px slots.
+  Item icons are cropped to their art and scaled to 44 px (`assets::fit_icon`, `ICON_FIT`).
+  Minimap: tiny pixel icons (`ui::mini_icon`: elite skulls, dungeon portals, the realm gate,
+  Pocket Dim's stations) with a name tooltip on hover. Settings > Camera: Centred or Offset
+  ahead (you stand 22% of the screen low; `Settings::offset_cam`, headless `--offset-cam`).
   The quick slots are an action bar at the bottom middle of the view (`ui::action_bar_x`);
   loot underfoot opens in a panel beside the sidebar; status chips sit above the bar.
-  Stats tab: the character on a glowing pad, XP bar, stat rows with gems (hover explains).
-- Frames restyled (rounded, thin gold trim): `tools/make_props.py --ui-only`.
+  Stats tab: the character portrait, XP bar, stat rows with gems (hover explains).
+- Frames: modern dark slate, no gold (Austin): `tools/make_props.py --ui-only`.
 - Pocket Dim (redone after Austin's review): isometric voxel stations from
-  `tools/make_stations.py`: market and shop stalls (the shop has a bobbing green $ drawn in
-  `trade::stall`), the anvil corner (`props.anvil`, animated forge), the hideout as a cave
-  mouth (`cave-hideout`, `Portal::Hideout`), and the realm portal kept as the upright oval
-  with a turning spiral (`portal-green`, 12 frames). Austin disliked the stone-arch gates.
+  `tools/make_stations.py`: the anvil alone (`props.anvil`), the hideout as a cave mouth
+  opening toward the plaza (`cave-hideout`, `Portal::Hideout`), and the realm portal kept as
+  the upright oval with a turning spiral (`portal-green`). No stalls and no fountain: the
+  Market and Shop are keepers (`trade::KEEPERS`, placeholder skins until Austin draws keeper
+  presets), the Shop's with a bobbing green $. Austin disliked the stone-arch gates.
 - Gear tab (`Tab::Gear`): equipment round the character; the Inventory tab is the pack only.
-  Right-click any slot does what a double-click does (equip, swap, take off, take loot).
+  Right-click any slot does what a double-click does (equip, swap, take off, take loot);
+  item tooltips end with the right-click hint.
   Tab icons: gold glyphs from `tools/make_tab_icons.py`.
 - Chat: closed it is only a "Press Enter to chat (N new)" box; Enter shows the lines.
 - Names: the server sends S_NAMES (entity id to name; residents named from their seed,

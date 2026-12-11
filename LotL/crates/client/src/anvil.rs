@@ -118,7 +118,7 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         c.fill((sx + x0 * p).round() as i32, (sy + y0 * p).round() as i32, (w * p).round() as i32, (h * p).round() as i32, col);
     };
     if let Some(prop) = &art.props.anvil {
-        c.disc(sx, sy + 0.2 * t, 1.0 * t, 0x000000, 60);
+        c.disc(sx, sy + 0.15 * t, 0.7 * t, 0x000000, 35);
         prop.draw(c, prop.frame_at(now), sx as i32, (sy + 0.5 * t) as i32, t, 1.0, &Look::PLAIN);
         art.tag(c, sx as i32, (sy - 2.0 * t) as i32, "Anvil", 0xFFFFFF);
         return;

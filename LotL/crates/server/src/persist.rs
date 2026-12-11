@@ -288,7 +288,7 @@ mod tests {
 
     #[test]
     fn saves_survive_new_fields_old_versions_and_round_trips() {
-        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0], mana: 0, ..Saved::default() };
+        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: { let mut p = [0; lw_kernel::item::PACK_SLOTS]; p[0] = 124; p[7] = 9; p }, mana: 0, ..Saved::default() };
         assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
         // Enchanted gear, a full pack and mana potions round-trip.
         let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; lw_kernel::item::PACK_SLOTS], quick: vec![(1, 6), (0, 2), (3, 1), (0, 0)], ..s.clone() };

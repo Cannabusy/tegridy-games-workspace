@@ -258,7 +258,7 @@ fn egg_icon(sprites: &Path, rarity: u8) -> Option<Sprite> {
     for y in row * 16..row * 16 + 16 {
         px.extend_from_slice(&img.rgba[y * img.w * 4..(y * img.w + 16) * 4]);
     }
-    let (big, w, h) = lw_draw::gfx::scale_nearest(&px, 16, 16, 2.25);
+    let (big, w, h) = fit_icon(&px, 16, 16, ICON_FIT - 4);
     Some(Sprite::from_rgba(&big, w, h, w as i32 / 2, h as i32 / 2))
 }
 
@@ -276,6 +276,44 @@ fn read_strip(path: &Path, cell: usize, k: f32) -> Vec<Sprite> {
             Sprite::from_rgba(&big, w, h, w as i32 / 2, h as i32 / 2)
         })
         .collect()
+}
+
+/// How many pixels an item icon's art spans, its longer side: large enough to read at a
+/// glance in a 56 px slot (Austin wanted large, centred icons).
+pub const ICON_FIT: usize = 44;
+
+/// Crop an icon to its drawn pixels, centred, and scale it so its longer side is `fit`: hard
+/// pixels tripled, then smoothed down, so odd scales keep crisp, even edges.
+fn fit_icon(px: &[u8], w: usize, h: usize, fit: usize) -> (Vec<u8>, usize, usize) {
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
+    for y in 0..h {
+        for x in 0..w {
+            if px[(y * w + x) * 4 + 3] > 8 {
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+            }
+        }
+    }
+    if x1 <= x0 {
+        return (px.to_vec(), w, h);
+    }
+    let side = (x1 - x0).max(y1 - y0);
+    // Square the crop round the art's centre so it stays centred in the slot.
+    let (cx, cy) = ((x0 + x1) / 2, (y0 + y1) / 2);
+    let mut sq = vec![0u8; side * side * 4];
+    for y in 0..side {
+        for x in 0..side {
+            let (sx, sy) = ((cx + x) as isize - (side / 2) as isize, (cy + y) as isize - (side / 2) as isize);
+            if sx >= 0 && sy >= 0 && (sx as usize) < w && (sy as usize) < h {
+                let i = (sy as usize * w + sx as usize) * 4;
+                sq[(y * side + x) * 4..][..4].copy_from_slice(&px[i..i + 4]);
+            }
+        }
+    }
+    if side >= fit {
+        return lw_draw::gfx::scale_rgba(&sq, side, side, fit as f32 / side as f32);
+    }
+    let (big, bw, bh) = lw_draw::gfx::scale_nearest(&sq, side, side, 3.0);
+    lw_draw::gfx::scale_rgba(&big, bw, bh, fit as f32 / (3 * side) as f32)
 }
 
 fn read_icons(dir: &Path) -> std::collections::BTreeMap<String, Sprite> {
@@ -299,7 +337,8 @@ fn read_icons(dir: &Path) -> std::collections::BTreeMap<String, Sprite> {
         for y in y0..y0 + cell {
             px.extend_from_slice(&img.rgba[(y * img.w + x0) * 4..(y * img.w + x0 + cell) * 4]);
         }
-        out.insert(key.clone(), Sprite::from_rgba(&px, cell, cell, cell as i32 / 2, cell as i32 / 2));
+        let (px, w, h) = fit_icon(&px, cell, cell, ICON_FIT);
+        out.insert(key.clone(), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
     }
     out
 }
@@ -354,7 +393,7 @@ impl Art {
             // show at every size the atlas keeps. Zooming after this rebuilds nothing.
             self.shots = Shots::with_art(&self.content, tile_px, Some(&self.sprites));
             self.shots_read = true;
-            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).chain(crate::pets::sitter_skin(&self.content)).chain(crate::prestige::skin(&self.content)).collect();
+            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).chain(crate::pets::sitter_skin(&self.content)).chain(crate::prestige::skin(&self.content)).chain(crate::trade::keeper_skins(&self.content)).collect();
             skins.sort_unstable();
             skins.dedup();
             self.atlas.warm(&skins);
@@ -390,9 +429,9 @@ impl Art {
         }
         // A pet egg: its rarity's first egg design from the pet art, scaled up.
         if let Some(r) = it.egg_rarity() {
-            return Some(self.icons[it.id as usize].get_or_init(|| egg_icon(&self.sprites, r).unwrap_or_else(|| paint_icon(it, 36, &self.content))));
+            return Some(self.icons[it.id as usize].get_or_init(|| egg_icon(&self.sprites, r).unwrap_or_else(|| paint_icon(it, ICON_FIT, &self.content))));
         }
-        Some(self.icons[it.id as usize].get_or_init(|| paint_icon(it, 36, &self.content)))
+        Some(self.icons[it.id as usize].get_or_init(|| paint_icon(it, ICON_FIT, &self.content)))
     }
 
     /// A name over the world (a portal, a station, a monster): small white text with a black

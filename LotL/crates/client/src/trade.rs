@@ -12,6 +12,8 @@ use crate::render::View;
 use crate::skin::slot as skin_slot;
 use crate::ui::{button, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
 use lw_draw::gfx::{Canvas, Look, Sprite};
+use lw_draw::atlas::At;
+use lw_shared::content::IDLE;
 use lw_draw::platform::*;
 use lw_protocol::*;
 use lw_shared::fx::ONE;
@@ -1050,40 +1052,45 @@ fn tag(c: &mut Canvas, art: &Art, sx: f32, y: i32, text: &str) {
 }
 
 /// A market stall at a station (0 the Market's, 1 the Shop's), and its name above.
-fn stall(c: &mut Canvas, art: &Art, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str, now: f64) {
+/// Who keeps the Market and the Shop: placeholder characters until Austin draws keeper
+/// presets for them (2026-12-11: he preferred keepers to the stall art).
+const KEEPERS: [&str; 2] = ["sand-nomad", "class-priest"];
+
+/// The keepers' skin indices, for warming the atlas.
+pub fn keeper_skins(content: &lw_shared::content::Content) -> Vec<usize> {
+    KEEPERS.iter().filter_map(|id| content.skins.iter().position(|s| s.id == *id)).collect()
+}
+
+/// A trader at `at`, turned to face you, with a sign over the head; the Shop's keeper has a
+/// green money sign bobbing above.
+fn stall(c: &mut Canvas, art: &Art, g: &Game, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str, now: f64) {
     let (x, y) = (at.x as f32 / ONE as f32, at.y as f32 / ONE as f32);
     if !v.sees(x, y) {
         return;
     }
     let (sx, sy) = v.at(x, y);
     let t = v.tile;
-    let stall = if frame == 0 { art.props.stall_market.as_ref() } else { art.props.stall_shop.as_ref() };
-    match stall {
-        Some(st) => {
-            // The back (posts and awning), then the counter. Nobody stands in it.
-            let (bx, by) = (sx as i32, (sy + 0.6 * t) as i32);
-            st.draw(c, 0, bx, by, t, 1.0, &Look::PLAIN);
-            st.draw(c, 1, bx, by, t, 1.0, &Look::PLAIN);
+    let skin = g.content.skins.iter().position(|s| s.id == KEEPERS[frame]);
+    let head = match skin {
+        Some(skin) => {
+            let mid = art.atlas.body_mid(skin);
+            let (mx, my) = g.me_at(1.0);
+            let face = crate::game::angle_of(my - y, mx - x);
+            c.disc(sx, sy + 0.1 * t, 0.42 * t, 0x000000, 70);
+            let top = art.atlas.draw(c, skin, IDLE, face.wrapping_sub(v.angle), At::Time(now), sx as i32, sy as i32 + mid, &Look::PLAIN);
+            sy as i32 + mid - top
         }
         None => {
-            // No art: a plain counter under a striped awning.
-            let (cw, ch) = ((2.4 * t) as i32, (0.6 * t) as i32);
-            let (cx, cy) = (sx as i32 - cw / 2, (sy - 0.1 * t) as i32);
-            c.fill(cx, cy, cw, ch, 0x7A4E26);
-            c.outline(cx, cy, cw, ch, 0x1A0F06);
-            let stripe = if frame == 0 { 0xC42C30 } else { 0x2E8C46 };
-            for k in 0..6 {
-                c.fill(cx + k * cw / 6, (sy - 1.9 * t) as i32, cw / 6 + 1, (0.5 * t) as i32, if k % 2 == 0 { stripe } else { 0xEEE2C4 });
-            }
+            c.disc(sx, sy, 0.4 * t, if frame == 0 { 0xC42C30 } else { 0x2E8C46 }, 200);
+            (sy - 0.6 * t) as i32
         }
-    }
-    tag(c, art, sx, (sy - 3.05 * t) as i32, sign);
-    // The shop has a green money sign bobbing over it.
+    };
+    tag(c, art, sx, head - art.tag.line - 2, sign);
     if frame == 1 {
         let bob = ((now * 3.0).sin() * 0.15 * t as f64) as f32;
-        let (dx, dy) = (sx as i32 - art.title.width("$") / 2, (sy - 3.95 * t + bob) as i32);
-        c.disc(sx, dy as f32 + art.title.line as f32 / 2.0, 0.45 * t, 0x4FE05A, 50);
-        c.label(&art.title, dx, dy, "$", 0x6FF05A);
+        let dy = (head as f32 - art.tag.line as f32 - 0.35 * t - art.title.line as f32 + bob) as i32;
+        c.disc(sx, dy as f32 + art.title.line as f32 / 2.0, 0.42 * t, 0x4FE05A, 45);
+        c.label(&art.title, sx as i32 - art.title.width("$") / 2, dy, "$", 0x6FF05A);
     }
 }
 
@@ -1114,19 +1121,6 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         return;
     }
     let l = g.map.lobby();
-    // The fountain in the middle of the plaza.
-    let (fx, fy) = (l.x as f32 / ONE as f32, l.y as f32 / ONE as f32);
-    if v.sees(fx, fy) {
-        let (sx, sy) = v.at(fx, fy);
-        let t = v.tile;
-        c.disc(sx, sy, 1.45 * t, 0x5E5A52, 256);
-        c.disc(sx, sy, 1.25 * t, 0x8C877C, 256);
-        c.disc(sx, sy, 1.05 * t, 0x2C6E8C, 256);
-        let ripple = (now * 0.8).fract() as f32;
-        c.ring(sx, sy, (0.3 + 0.7 * ripple) * t, 2.0, 0x9ED8F0, ((1.0 - ripple) * 200.0) as u32);
-        c.disc(sx, sy, 0.3 * t, 0x8C877C, 256);
-        c.disc(sx, sy - 0.25 * t, 0.16 * t, 0xBFEFFF, 220);
-    }
     // The hideout portal: violet, like nothing else in the world.
     let hp = town::station_at(l, town::HIDEOUT_PORTAL);
     let (x, y) = (hp.x as f32 / ONE as f32, hp.y as f32 / ONE as f32);
@@ -1138,6 +1132,6 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         }
         tag(c, art, sx, (sy - 2.8 * v.tile) as i32, "Hideout");
     }
-    stall(c, art, v, town::station_at(l, town::EXCHANGE), 0, "Market", now);
-    stall(c, art, v, town::station_at(l, town::SHOP), 1, "Shop", now);
+    stall(c, art, g, v, town::station_at(l, town::EXCHANGE), 0, "Market", now);
+    stall(c, art, g, v, town::station_at(l, town::SHOP), 1, "Shop", now);
 }

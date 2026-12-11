@@ -151,38 +151,26 @@ def make_stall(stripe, cloth, goods, sign_col):
 
 
 def make_anvil(frames=4):
+    """Just the anvil (Austin, 2026-12-11: no floor, forge or stump): a big iron anvil
+    standing on its own feet, a hot ingot glowing on its face."""
     out = []
     IRON, IRON_D, IRON_L = 0x4A505A, 0x2A2E36, 0x9AA4B2
     for f in range(frames):
         m = Vox()
-        # Floor stones.
-        m.box(-1, -1, 0, 13, 10, 1, lambda x, y, z: STONE if (x * 2 + y) % 5 else STONE_D)
-        # A low stone forge at the back left, coals glowing in its open top.
-        BRICK, BRICK_D = 0x8A4A32, 0x5E2E1E
-        m.box(-1, -1, 1, 5, 4, 5, lambda x, y, z: BRICK_D if (x + z) % 2 else BRICK)
-        for x in range(0, 3):
-            for y in range(0, 2):
-                m.put(x, y, 6, [0xFF7A2A, 0xFFB347, 0xFF4A1A, 0xFFD27A][(x + y + f) % 4])
-        for x in range(0, 3):
-            m.put(x, 2, 2, 0x1A0E08)
-            m.put(x, 2, 3, [0xFF4A1A, 0xFF7A2A, 0xFFB347][(x + f) % 3])
-        # The stump and a big anvil on it: foot, waist, body, horn, a bright face.
-        m.box(4, 3, 1, 5, 4, 3, lambda x, y, z: WOOD_L if z == 3 else (WOOD_D if (x + y) % 3 == 0 else WOOD))
-        m.box(4, 4, 4, 5, 2, 1, IRON_D)
-        m.box(5, 4, 5, 3, 2, 1, IRON)
-        m.box(3, 4, 6, 7, 2, 2, IRON)
-        m.box(10, 4, 7, 2, 2, 1, IRON)
-        m.put(12, 4, 7, IRON)
-        m.box(3, 4, 8, 7, 2, 1, IRON_L)
-        m.put(6, 5, 9, [0xFFB347, 0xFF6A2A, 0xFFB347, 0xFFD27A][f])  # a hot ingot
-        m.put(7, 5, 9, [0xFF6A2A, 0xFFB347, 0xFFD27A, 0xFFB347][f])
-        # A hammer leaning on the stump, a water bucket.
-        m.box(9, 7, 1, 1, 1, 4, WOOD_D)
-        m.box(9, 6, 5, 1, 3, 1, IRON)
-        m.box(1, 6, 1, 2, 2, 2, lambda x, y, z: 0x2E6A9A if z == 2 else WOOD)
-        img = m.render(64, 30, 40)
-        glow(img, 30 + (1 - 0) * 2, 40 + 1 - 12, 9, 0xFF8A3A, 0.35 + 0.12 * (f % 2))
-        glow(img, 30 + (6 - 5) * 2, 40 + 11 - 18, 4, 0xFFB347, 0.4)
+        # Two feet, the waist, the body, the horn out to the right, a bright worn face.
+        m.box(1, 3, 0, 3, 4, 1, IRON_D)
+        m.box(8, 3, 0, 3, 4, 1, IRON_D)
+        m.box(1, 3, 1, 10, 4, 1, IRON_D)
+        m.box(3, 4, 2, 6, 2, 2, IRON)
+        m.box(0, 3, 4, 12, 4, 2, IRON)
+        m.box(12, 4, 5, 2, 2, 1, IRON)
+        m.put(14, 4, 5, IRON)
+        m.put(14, 5, 5, IRON_D)
+        m.box(-1, 4, 5, 1, 2, 1, IRON)
+        m.box(0, 3, 6, 12, 4, 1, IRON_L)
+        m.box(5, 4, 7, 3, 2, 1, lambda x, y, z: [0xFFB347, 0xFF6A2A, 0xFFD27A, 0xFF8A3A][(x + y + f) % 4])
+        img = m.render(64, 30, 46)
+        glow(img, 30 + (6 - 5) * 2, 46 + 11 - 16, 6, 0xFFB347, 0.35 + 0.15 * (f % 2))
         out.append(img)
     return strip_of(out)
 
@@ -226,7 +214,8 @@ def make_cave(frames=8):
         mx, my = 30 + (6 - 6) * 2, 44 + 12 - 6
         glow(img, mx, my, 11, 0xB57CFF, 0.6 + 0.3 * k)
         glow(img, mx, my + 2, 5, 0xF4E8FF, 0.45 + 0.3 * k)
-        out.append(img)
+        # Mirrored so the mouth opens toward the plaza (the cave stands on its west side).
+        out.append(img[:, ::-1].copy())
     return strip_of(out)
 
 
@@ -289,10 +278,11 @@ def main():
     path = os.path.join(OUT, "index.json")
     with open(path) as f:
         index = json.load(f)
-    make_stall((0xC8382E, 0xEDE2C8), 0x2E6A70, [0xE04A3A, 0xF2C84A, 0x6FCF4A, 0xE04A3A, 0xF2C84A], 0xFFD24A).save(os.path.join(OUT, "stall-market.png"))
-    make_stall((0x2E7A44, 0xE2EDD0), 0x7A3A7A, [0xE04A5A, 0x4A9BFF, 0x6FCF4A, 0xF2C84A, 0xC89AFF], 0x6FCF4A).save(os.path.join(OUT, "stall-shop.png"))
+    # The stalls are retired: keepers stand at the Market and the Shop instead.
     for name in ("stall-market", "stall-shop"):
-        index[name] = {"file": f"props/{name}.png", "frames": 2, "w": 64, "h": 64, "anchor": [32, 52], "fps": 0}
+        index.pop(name, None)
+        if os.path.exists(os.path.join(OUT, name + ".png")):
+            os.remove(os.path.join(OUT, name + ".png"))
     make_anvil().save(os.path.join(OUT, "anvil.png"))
     index["anvil"] = {"file": "props/anvil.png", "frames": 4, "w": 64, "h": 64, "anchor": [32, 50], "fps": 6}
     make_cave().save(os.path.join(OUT, "cave-hideout.png"))

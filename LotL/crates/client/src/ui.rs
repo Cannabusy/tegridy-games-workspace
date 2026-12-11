@@ -221,7 +221,7 @@ impl Default for Keys {
     fn default() -> Keys {
         // The number row is the inventory, 1 to 9, 0, then - and =. F interacts with the item
         // under the mouse, so health is on C beside mana on V.
-        Keys { quick: [b'C', b'V', b'G', b'B'], pack: [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0', 0xBD, 0xBB, 0, 0, 0, 0], interact: b'F' }
+        Keys { quick: [b'C', b'V', b'G', b'B'], pack: [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0', 0xBD, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0], interact: b'F' }
     }
 }
 
@@ -389,12 +389,13 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // ground, boss lairs, portals, who is near. A small N on its rim points north.
     // A framed block: the place's name on a header strip, the map, then a footer with where
     // you are in the realm and your coordinates.
+    let mut map_tip: Option<Tip> = None;
     let (mw, mh, my) = (w, 160, 34);
     let p = g.me_at(1.0);
     let (cos, sin) = (view.cos, view.sin);
     skin::boxed(c, x - 6, 8, mw + 12, 26 + mh + 26 + 6);
     c.shade(x - 2, 12, mw + 4, 20, 0x1A2A3C, 200);
-    c.fill(x - 2, 32, mw + 4, 1, 0x5A4020);
+    c.fill(x - 2, 32, mw + 4, 1, 0x2C3440);
     skin::slot(c, x - 2, my - 1, mw + 4, mh + 2, false);
     for by in 0..mh / 2 {
         for bx in 0..mw / 2 {
@@ -413,19 +414,55 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.fill(px - s / 2, py - s / 2, s, s, col);
         }
     };
-    for &(cx, cy, _) in g.camps.iter().filter(|c| g.inside().is_none() && c.2 == LAIR_MARK) {
-        dot(c, cx + 0.5, cy + 0.5, 6, 0xFF3B30);
-    }
+    // Who is near: tiny dots, under the map's icons.
     let past = g.past_tick(now);
     for (&id, e) in &g.ents {
         let at = e.at(past);
         dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits }.class() as usize & 7] });
     }
-    for portal in g.portals.iter().filter(|_| g.inside().is_none()) {
-        dot(c, portal.x, portal.y, 6, g.content.dungeon(portal.dungeon).color);
+    // Tiny icons for what you can go to (elite lairs, portals, Pocket Dim's stations), each
+    // named in a tooltip when the mouse is on it.
+    let mut marks: Vec<(f32, f32, &[&str], u32, String, &str)> = Vec::new();
+    if g.inside().is_none() {
+        for &(cx, cy, _) in g.camps.iter().filter(|c| c.2 == LAIR_MARK) {
+            marks.push((cx + 0.5, cy + 0.5, &MINI_SKULL, 0xFF3B30, "Elite lair".to_string(), "A boss and its guard. Slaying elites closes the realm."));
+        }
+        for portal in &g.portals {
+            let d = g.content.dungeon(portal.dungeon);
+            marks.push((portal.x, portal.y, &MINI_PORTAL, d.color, d.name.clone(), "Dungeon portal"));
+        }
+    }
+    if g.in_lobby() {
+        let l = g.map.lobby();
+        let at = |k: (i32, i32)| {
+            let v = lw_shared::town::station_at(l, k);
+            (v.x as f32 / ONE as f32, v.y as f32 / ONE as f32)
+        };
+        use lw_shared::town as t;
+        for (k, pat, col, name, what) in [
+            (t::EXCHANGE, &MINI_COIN[..], 0xFFD24A, "Market", "Trade with other players"),
+            (t::SHOP, &MINI_COIN, 0x6FF05A, "Shop", "Buy keys and supplies"),
+            (t::ANVIL, &MINI_ANVIL, 0xB8C4D4, "Anvil", "Upgrade or reroll your weapon"),
+            (t::HIDEOUT_PORTAL, &MINI_CAVE, 0xB57CFF, "Hideout", "Your bank and pets"),
+            (t::PRESTIGE, &MINI_STAR, 0xFFD36A, "The Ascendant", "Prestige at the highest level"),
+        ] {
+            let (wx, wy) = at(k);
+            marks.push((wx, wy, pat, col, name.to_string(), what));
+        }
     }
     let gate = g.inside().map_or(g.map.portal(), |slot| g.map.pockets[slot].entrance);
-    dot(c, gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32, 6, ACCENT);
+    let gate_name = if g.in_lobby() { "Realm portal" } else if g.inside().is_some() { "Way out" } else { "Pocket Dim portal" };
+    marks.push((gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32, &MINI_PORTAL, ACCENT, gate_name.to_string(), ""));
+    for (wx, wy, pat, col, name, what) in marks {
+        let (px, py) = to_map(wx, wy);
+        if px > x + 4 && px < x + mw - 4 && py > my + 4 && py < my + mh - 4 {
+            mini_icon(c, px, py, pat, col);
+            if (ev.mouse.0 - px).abs() <= 5 && (ev.mouse.1 - py).abs() <= 5 && st.drag.is_none() {
+                let lines = if what.is_empty() { Vec::new() } else { vec![(what.to_string(), SOFT)] };
+                map_tip = Some(Tip { name, name_col: col, band: None, lines });
+            }
+        }
+    }
     // You: an arrow pointing where you face.
     {
         let a = g.heading as f32 / 65536.0 * std::f32::consts::TAU;
@@ -440,7 +477,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.fill(cx as i32 - 1, cy as i32 - 1, 2, 2, 0xFFFFFF);
     }
     let place = if g.in_lobby() { "Pocket Dim".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map(|k| abyss_stage(g, k)).map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_here().to_string() };
-    c.text(small, x + 2, 13, &clip_text(small, &place, mw - 90), 0xF2D48A);
+    c.text(small, x + 2, 13, &clip_text(small, &place, mw - 90), FROST);
     let foot = my + mh + 5;
     if !g.in_lobby() && !g.in_dungeon() {
         let here = g.map.poi_at(g.pos, &g.content.pois).map_or(lw_shared::zones::THEME_NAMES[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES], |p| p.name.as_str());
@@ -517,7 +554,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         st.tab = Tab::Inventory;
     }
     st.on_bag = bag;
-    // Tabs across the panel's width, each an icon; the open one is gold-lit.
+    // Tabs across the panel's width, each an icon; the open one is underlined.
     let (tw, th) = (w / Tab::ALL.len() as i32, 34);
     for (k, tab) in Tab::ALL.iter().enumerate() {
         let tx = x + k as i32 * tw;
@@ -525,7 +562,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let over = inside(ev, tx, y, tw - 2, th);
         skin::get().frame(c, if on || over { Frame::ButtonHot } else { Frame::Button }, tx, y, tw - 2, th);
         if on {
-            c.fill(tx + 6, y + th - 4, tw - 14, 2, 0xF2D48A);
+            c.fill(tx + 6, y + th - 4, tw - 14, 2, 0x8FA6C0);
         }
         if let Some(icon) = art.tab_icons.get(tab.icon()) {
             c.blit(icon, tx + (tw - 2) / 2, y + th / 2, &Look { alpha: if on || over { 256 } else { 170 }, ..Look::PLAIN });
@@ -542,18 +579,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
     }
     y += th + 6;
-    // The open tab's title on a header strip, with a count where it has one.
-    let (title, count) = match st.tab {
-        Tab::Inventory => ("Inventory", format!("({} / {})", g.pack.iter().filter(|&&i| i != 0).count(), PACK_SLOTS)),
-        Tab::Gear => ("Gear", "right-click to equip or take off".to_string()),
-        Tab::Stats => ("Character", String::new()),
-        Tab::Social => ("Social", String::new()),
-    };
-    c.shade(x - 2, y, w + 4, 22, 0x1A2A3C, 190);
-    c.fill(x - 2, y + 22, w + 4, 1, 0x5A4020);
-    c.text(small, x + 4, y + 3, title, 0xF2D48A);
-    c.text(small, x + 10 + small.width(title), y + 3, &count, MUTE);
-    y += 30;
+    y += 4;
     let top = y;
 
     // Slots are 56 px on a 62 px pitch, four across, centred in the panel: what you wear on
@@ -584,7 +610,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let loot_rect = (loot_x - 10, loot_y - 28, 4 * PITCH - (PITCH - S) + 20, 2 * PITCH + 28);
     if bag {
         skin::boxed(c, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3 + 2);
-        c.text(small, loot_x, loot_y - 22, "Loot", 0xF2D48A);
+        c.text(small, loot_x, loot_y - 22, "Loot", FROST);
         c.text(small, loot_x + small.width("Loot") + 8, loot_y - 22, "drag or double-click", MUTE);
     }
     let over_view_ui = inside(ev, quick_x - 8, quick_y - 8, bar_w + 16, S + 16) || (bag && inside(ev, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3));
@@ -597,18 +623,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     match tab {
         Tab::Inventory => {}
         Tab::Gear => {
-            // Your character on a glowing pad between the two columns.
-            let col = CLASS_COLOR[g.class as usize & 7];
-            let (cx, cy) = (x + w / 2, top + 2 * PITCH + 4);
-            for r in (0..6).rev() {
-                c.disc(cx as f32, (cy - 22) as f32, 14.0 + r as f32 * 6.0, col, 12 + r * 4);
-            }
-            for k in 0..3 {
-                c.shade(cx - 26 + k * 4, cy - 2 + k, 52 - k * 8, 2, col, 90);
-            }
+            // Your character, centred between the two columns of slots.
+            let (cx, cy) = (x + w / 2, top + 8 + (2 * PITCH + 14) / 2 + 28);
             art.atlas.draw(c, art.class_skin(g.class), IDLE, 16384, At::Time(now), cx, cy, &Look::PLAIN);
             // What each slot holds, by name, under the figure.
-            let mut ly = top + 2 * PITCH + 40;
+            let mut ly = top + 2 * PITCH + 50;
             for k in 0..4usize {
                 let (name, col) = match item::item(g.equip[k]) {
                     Some(it) => (it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST }),
@@ -636,9 +655,6 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // Who you are: your character on a glowing pad, then name, level and progress.
             let col = CLASS_COLOR[g.class as usize & 7];
             skin::slot(c, x, ly, 92, 104, false);
-            for r in (0..5).rev() {
-                c.disc((x + 46) as f32, (ly + 88) as f32, 14.0 + r as f32 * 5.0, col, 20 + r * 4);
-            }
             art.atlas.draw(c, art.class_skin(g.class), IDLE, 16384, At::Time(now), x + 46, ly + 92, &Look::PLAIN);
             let tx = x + 104;
             c.text(body, tx, ly + 4, &clip_text(body, &g.name, w - 104), FROST);
@@ -849,7 +865,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
             }
             if it.slot <= item::RING {
-                c.text(small, sx + 3, sy + S - 17, &format!("T{}", it.tier), SOFT);
+                c.label(small, sx + 3, sy + S - 17, &format!("T{}", it.tier), SOFT);
                 // One pip a filled enchantment slot, in the rarity's colour.
                 for k in 0..it.mods.rarity as i32 {
                     c.fill(sx + S - 7 - k * 6, sy + 4, 4, 4, it.rarity_color());
@@ -1007,7 +1023,25 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
 
     // The item under the mouse explains itself; the tooltip is drawn last in the frame
     // (`draw_tips`), over every window.
-    st.item_tip = hover.filter(|_| st.drag.is_none()).and_then(|at| item_tip(g, held(g, at)));
+    st.item_tip = hover.filter(|_| st.drag.is_none()).and_then(|at| {
+        let mut tip = item_tip(g, held(g, at))?;
+        // How to use it, as the tip's last line.
+        let how = match item::item(held(g, at)) {
+            _ if at >= AT_QUICK => None,
+            _ if at < AT_PACK => Some("Right-click to take off"),
+            _ if at >= AT_BAG => Some("Right-click to take"),
+            Some(it) if it.slot <= item::RING && it.fits(g.class, it.slot) => Some("Right-click to equip"),
+            Some(it) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => Some("Right-click to use"),
+            _ => None,
+        };
+        if let Some(how) = how {
+            tip.lines.push((how.to_string(), MUTE));
+        }
+        Some(tip)
+    });
+    if st.item_tip.is_none() {
+        st.item_tip = map_tip;
+    }
     if let Some(tip) = st.tip {
         let tw = small.width(tip) + 16;
         let (tx, ty) = ((ev.mouse.0 - tw / 2).min(c.w as i32 - tw - 4), ev.mouse.1 + 22);
@@ -1057,6 +1091,34 @@ pub struct Tip {
 
 /// The tooltip for an item code (gear, or a bank stack or egg): what it is, what it does,
 /// who can use it and what it is worth.
+const MINI_SKULL: [&str; 6] = [".#####.", "#######", "#..#..#", "#######", ".##.##.", ".#.#.#."];
+const MINI_PORTAL: [&str; 7] = [".###.", "#...#", "#.#.#", "#.#.#", "#.#.#", "#...#", ".###."];
+const MINI_COIN: [&str; 7] = ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."];
+const MINI_ANVIL: [&str; 5] = ["#######", "######.", "..###..", "..###..", ".#####."];
+const MINI_CAVE: [&str; 5] = [".###.", "#####", "##.##", "#...#", "#...#"];
+const MINI_STAR: [&str; 5] = ["..#..", ".###.", "#####", ".###.", "..#.."];
+
+/// A tiny minimap icon centred on (cx, cy): its pixels in `col` over a black rim.
+fn mini_icon(c: &mut Canvas, cx: i32, cy: i32, pat: &[&str], col: u32) {
+    let (h, w) = (pat.len() as i32, pat[0].len() as i32);
+    let (x0, y0) = (cx - w / 2, cy - h / 2);
+    for pass in 0..2 {
+        for (r, row) in pat.iter().enumerate() {
+            for (k, ch) in row.bytes().enumerate() {
+                if ch != b'#' {
+                    continue;
+                }
+                let (px, py) = (x0 + k as i32, y0 + r as i32);
+                if pass == 0 {
+                    c.fill(px - 1, py - 1, 3, 3, 0x05080C);
+                } else {
+                    c.fill(px, py, 1, 1, col);
+                }
+            }
+        }
+    }
+}
+
 pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     use lw_shared::{class, town};
     if code == 0 {
@@ -1156,6 +1218,9 @@ pub struct Settings {
     pub hit_ring: bool,
     /// Aim at the enemy nearest the cursor, when one is within `AIM_ASSIST_TILES` of it.
     pub aim_assist: bool,
+    /// The camera sits ahead of you (you stand low on the screen, more to see up the screen),
+    /// instead of centred on you.
+    pub offset_cam: bool,
     /// The F3 performance panel.
     pub perf: bool,
     /// Camera turn speed for Q and E, in percent of normal.
@@ -1178,7 +1243,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, offset_cam: false, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -1196,6 +1261,7 @@ impl Settings {
                 "shot_opacity" => s.shot_opacity = num.unwrap_or(s.shot_opacity).min(100),
                 "hit_ring" => s.hit_ring = v == "1" || v == "true",
                 "aim_assist" => s.aim_assist = v == "1" || v == "true",
+                "offset_cam" => s.offset_cam = v == "1" || v == "true",
                 "perf" => s.perf = v == "1" || v == "true",
                 "turn_speed" => s.turn_speed = num.unwrap_or(s.turn_speed).clamp(25, 300),
                 "zoom" => s.zoom = num.unwrap_or(s.zoom).clamp(16, 36),
@@ -1236,8 +1302,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -1339,6 +1405,11 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             row += 50;
             let d = stepper(c, "Camera turn speed", format!("{}%", s.turn_speed), row);
             s.turn_speed = (s.turn_speed as i32 + d * 25).clamp(25, 300) as u32;
+            row += 50;
+            let d = stepper(c, "Camera", if s.offset_cam { "Offset ahead" } else { "Centred" }.into(), row);
+            if d != 0 {
+                s.offset_cam = !s.offset_cam;
+            }
             row += 50;
             let d = stepper(c, "Show my hit circle", if s.hit_ring { "On" } else { "Off" }.into(), row);
             if d != 0 {

@@ -64,6 +64,8 @@ struct Args {
     server: Option<String>,
     size: (usize, usize),
     idle: bool,
+    /// Headless: use the offset camera.
+    offset_cam: bool,
     busiest: bool,
     dungeon: bool,
     angle: f32,
@@ -92,12 +94,13 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--headless" => a.headless = true,
             "--idle" => a.idle = true,
+            "--offset-cam" => a.offset_cam = true,
             "--busiest" => a.busiest = true,
             "--zoom-sweep" => a.zoom_sweep = true,
             "--dungeon" => a.dungeon = true,
@@ -371,6 +374,7 @@ fn main() {
     let mut tp_after: Option<(String, f64)> = None;
     let settings_path = beside("settings.cfg");
     let mut settings = ui::Settings::load(&settings_path);
+    settings.offset_cam |= args.offset_cam;
     let mut page = match args.menu.as_deref() {
         Some("settings") => ui::Page::Settings,
         Some("controls") => ui::Page::Controls,
@@ -562,7 +566,10 @@ fn main() {
             }
             let camera = (turn.rem_euclid(1.0) * 65536.0) as u32 as u16;
             let tile = art.tile_px as f32;
-            let centre = (view_w as f32 * 0.5, canvas.h as f32 * 0.5);
+            // The offset camera puts you low on the screen, so more of what lies ahead (up the
+            // screen) shows; the camera's centre moves that far up the screen in the world.
+            let lift = if settings.offset_cam { canvas.h as f32 * 0.22 } else { 0.0 };
+            let centre = (view_w as f32 * 0.5, canvas.h as f32 * 0.5 + lift);
 
             // Fixed 30 Hz simulation, however fast frames are drawn. After a stall (the
             // window being dragged, say) the backlog is dropped, not sent as a burst.
@@ -616,7 +623,11 @@ fn main() {
 
             g.mouse = ev.mouse;
             let me = g.me_at(alpha);
-            let view = render::View::new(me.0, me.1, tile, view_w as f32, canvas.h as f32, camera);
+            let view = {
+                let a = camera as f32 / 65536.0 * std::f32::consts::TAU;
+                let k = lift / tile;
+                render::View::new(me.0 + a.sin() * k, me.1 - a.cos() * k, tile, view_w as f32, canvas.h as f32, camera)
+            };
             render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring, settings.pet_alpha(), settings.shot_alpha());
             if settings.chat_bubbles {
                 render::bubbles(&mut canvas, &art, g, &view, now, alpha, settings.chat_filter);

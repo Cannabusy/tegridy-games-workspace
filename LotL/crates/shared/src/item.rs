@@ -32,7 +32,7 @@ use std::cmp::Reverse;
 pub type Gear = u64;
 
 pub const EQUIP_SLOTS: usize = 4;
-pub const PACK_SLOTS: usize = 16;
+pub const PACK_SLOTS: usize = 20;
 pub const BAG_SLOTS: usize = 8;
 pub const WEAPON: u8 = 0;
 pub const ABILITY: u8 = 1;
@@ -52,8 +52,8 @@ pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 /// then the four quick slots (any consumable in any of them).
 pub const AT_EQUIP: u8 = 0;
 pub const AT_PACK: u8 = 4;
-pub const AT_BAG: u8 = 20;
-pub const AT_QUICK: u8 = 28;
+pub const AT_BAG: u8 = 24;
+pub const AT_QUICK: u8 = 32;
 pub const QUICK_SLOTS: usize = 4;
 /// The most consumables a quick slot holds.
 pub const QUICK_MAX: u32 = 6;

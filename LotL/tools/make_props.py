@@ -835,25 +835,21 @@ GOLD = (0xF2D48A, 0xC89A4A, 0x6A4A22)
 
 
 def make_ui():
-    """The interface frames (2026-12-11 restyle, after Austin's references): deep navy,
-    rounded corners, a thin gold trim, slots sunken with a soft inner bevel."""
+    """The interface frames (2026-12-11, second pass): modern dark slate. Austin did not want
+    gold rings round everything: flat slate panels with a one-pixel cool edge, slots as
+    darker wells, the hovered slot and buttons lit in a soft blue-grey."""
     out = {}
-    NAVY, NAVY_2, INK = 0x0D1622, 0x111C2A, 0x04070B
-    GOLD_HI, GOLD_MID, GOLD_LO = 0xE8C57A, 0xB8893E, 0x5A4020
-    # A panel: ink rim, gold line, dark gap, a faint inner line, navy body.
-    out["panel"] = (rounded(32, 10, 6, [INK, GOLD_MID, GOLD_LO, INK, 0x1A2838], (NAVY, 248), top_light=0x22344A), 10)
-    # Tooltips and small boxes: the same, thinner.
-    out["box"] = (rounded(16, 5, 4, [INK, GOLD_MID, INK, 0x1C2C3E], (0x0F1926, 244)), 5)
-    # Item slots: sunken (dark rim, darker inside, lit along the bottom like a bevel).
-    out["slot"] = (rounded(20, 5, 4, [INK, 0x2A3442, 0x05090E, 0x0A121B], (0x0C1520, 255), top_light=0x070C12, bottom_dark=0x16222F), 5)
-    out["slot-hot"] = (rounded(20, 5, 4, [INK, GOLD_HI, 0x05090E, 0x122030], (0x132233, 255), top_light=0x0A1018, bottom_dark=0x22354A), 5)
-    out["slot-loot"] = (rounded(20, 5, 4, [INK, 0x7A5A22, 0x05090E, 0x17130A], (0x17140C, 255), bottom_dark=0x2E2614), 5)
-    # Buttons: raised navy with a gold line; lit when the mouse is on them.
-    out["button"] = (rounded(20, 5, 4, [INK, GOLD_LO, 0x2A405A, 0x182A3C], (0x15263A, 255), top_light=0x34506E, bottom_dark=0x0E1A28), 5)
-    out["button-hot"] = (rounded(20, 5, 4, [INK, GOLD_HI, 0x3E6488, 0x22405C], (0x1C3550, 255), top_light=0x5A86AE, bottom_dark=0x142638), 5)
-    out["button-off"] = (rounded(20, 5, 4, [INK, 0x2E2A24, 0x1A222C, 0x121A22], (0x0F151C, 255)), 5)
-    # A bar's sunken trough.
-    out["bar"] = (rounded(12, 3, 3, [INK, 0x3A3020, 0x020407], (0x05090E, 255)), 3)
+    INK = 0x07090C
+    SLATE, SLATE_2, EDGE, EDGE_HI = 0x161B22, 0x1C222B, 0x2C3440, 0x4A5666
+    out["panel"] = (rounded(32, 10, 6, [INK, EDGE, SLATE_2], (SLATE, 246), top_light=0x232A34), 10)
+    out["box"] = (rounded(16, 5, 4, [INK, EDGE, SLATE_2], (0x14181F, 244)), 5)
+    out["slot"] = (rounded(20, 5, 4, [INK, 0x232A34, 0x0C0F14], (0x0F1318, 255), top_light=0x0A0D11, bottom_dark=0x1A2029), 5)
+    out["slot-hot"] = (rounded(20, 5, 4, [INK, 0x6A7A8E, 0x0E1218], (0x1A212A, 255), top_light=0x10141A, bottom_dark=0x262E3A), 5)
+    out["slot-loot"] = (rounded(20, 5, 4, [INK, 0x3A3428, 0x0E0D0A], (0x15140F, 255), bottom_dark=0x221F17), 5)
+    out["button"] = (rounded(20, 5, 4, [INK, EDGE, 0x222933], (0x1B2129, 255), top_light=0x29313C, bottom_dark=0x12161C), 5)
+    out["button-hot"] = (rounded(20, 5, 4, [INK, EDGE_HI, 0x2E3743], (0x252D38, 255), top_light=0x3A4552, bottom_dark=0x181D24), 5)
+    out["button-off"] = (rounded(20, 5, 4, [INK, 0x20252D, 0x161A20], (0x12151A, 255)), 5)
+    out["bar"] = (rounded(12, 3, 3, [INK, 0x252C36, 0x05070A], (0x07090C, 255)), 3)
     return out
 
 
