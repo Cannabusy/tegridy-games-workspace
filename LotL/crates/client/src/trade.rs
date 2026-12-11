@@ -1232,14 +1232,15 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         return;
     }
     let l = g.map.lobby();
-    // The way to your hideout: Austin's bunker entrance (its own HIDEOUT sign, so no tag),
-    // else the old violet cave portal.
+    // The way to your hideout: Austin's bunker entrance, else the old violet cave portal.
     let hp = town::station_at(l, town::HIDEOUT_PORTAL);
     let (x, y) = (hp.x as f32 / ONE as f32, hp.y as f32 / ONE as f32);
     if v.sees(x, y) {
         let (sx, sy) = v.at(x, y);
         if let Some(p) = &art.props.hideout {
-            p.draw(c, 0, sx as i32, (sy + 0.5 * v.tile) as i32, v.tile, 1.0, &Look::PLAIN);
+            let foot = sy + 0.5 * v.tile;
+            p.draw(c, 0, sx as i32, foot as i32, v.tile, 1.0, &Look::PLAIN);
+            tag(c, art, sx, (foot - p.rise() * v.tile) as i32 - art.tag.line - 2, "Hideout");
         } else {
             if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now, None) {
                 c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);

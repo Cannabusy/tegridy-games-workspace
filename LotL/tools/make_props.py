@@ -1110,8 +1110,7 @@ def main():
         frames = [sheet.crop((k * fw, 0, k * fw + fw, 9)).transpose(Image.FLIP_LEFT_RIGHT) for k in range(sheet.width // fw)]
         save(strip(frames), "fx", f"{out_name}.png")
 
-    # Side-panel tab icons: one strip in the order of `ui::Tab`.
-    save(strip([im for _, im in make_tab_icons(src)]), "ui", "tabs.png")
+    # Side-panel tab icons are Austin's own now: tools/import_tab_icons.py writes ui/tabs.png.
 
     # Projectiles for the Soldier.
     save(strip(make_rifle_round()), "fx", "RifleRound.png")

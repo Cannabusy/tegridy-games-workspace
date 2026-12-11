@@ -369,7 +369,7 @@ impl Art {
             cursors: crate::cursor::Cursors::load(&dir.join("sprites")),
             icon_art: Default::default(),
             icon_raw: Default::default(),
-            tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 26, 1.0),
+            tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 28, 1.0),
             title_portal: read_strip(&dir.join("sprites").join("ui").join("title-portal.png"), 120, 1.0),
             texels: Vec::new(),
             warp: Vec::new(),

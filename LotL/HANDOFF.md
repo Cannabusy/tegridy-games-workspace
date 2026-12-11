@@ -1011,14 +1011,14 @@ for 10 s" and "monsters don't stack".
   Market and Shop are Austin's stall-and-keeper pictures (`keeper-market`/`keeper-shop`
   props, imported by `tools/import_keeper.py`; `trade::KEEPERS` skins only if they are
   missing), 3.3 tiles tall, no $ over the Shop. The hideout entrance is Austin's bunker
-  picture (`hideout-bunker`, `import_keeper.py <png> hideout`, `props.hideout`, no tag as it
-  has its own sign; the old `cave-hideout` portal is the fallback). The Ascendant is the
+  picture (`hideout-bunker`, `import_keeper.py <png> hideout`, `props.hideout`, "Hideout" tag
+  over it; the old `cave-hideout` portal is the fallback). The Ascendant is the
   Herosmith seraph knight (`seraph-knight` skin, `prestige::SKIN`), no glow under him.
   Headless `--station hideout` looks at the entrance. Austin disliked the stone-arch gates.
 - Gear tab (`Tab::Gear`): equipment round the character; the Inventory tab is the pack only.
   Right-click any slot does what a double-click does (equip, swap, take off, take loot);
   item tooltips end with the right-click hint.
-  Tab icons: gold glyphs from `tools/make_tab_icons.py`.
+  Tab icons: Austin's pictures, cut by `tools/import_tab_icons.py` into 28 px cells (ui/tabs.png).
 - Long text in windows: `textbox::draw` wraps lines into a box, scrolls with the wheel and
   shows a bar when they overflow (workshop item enchantments); short notes wrap with
   `workshop::hint`. Use these for any new window text rather than one-line `c.text`.
