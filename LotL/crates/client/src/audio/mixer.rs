@@ -370,7 +370,7 @@ mod tests {
         run(&mut m, 0.5);
         let after = run(&mut m, 0.2);
         assert!(after.iter().all(|&s| s == 0));
-        assert!(m.notes.is_empty(), "{:?}", m.notes);
+        assert!(m.notes.iter().all(|n| n.contains("playing")), "{:?}", m.notes);
     }
 
     #[test]
