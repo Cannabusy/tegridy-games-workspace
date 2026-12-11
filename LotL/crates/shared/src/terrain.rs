@@ -1021,7 +1021,7 @@ pub fn realm_name(seed: u64) -> String {
 /// One tick of walking. The server and the predicting client both call exactly this.
 /// Shallow water slows; ocean and rock cannot be entered, and a blocked step slides along them.
 #[inline]
-/// A character's step (players and residents; not monsters): half as fast again on a road
+/// A character's step (players and residents; not monsters): 18% faster on a road
 /// (Austin, 2026-12-10). Server and client both move characters through this, so prediction
 /// matches.
 pub fn walk_step(pos: V2, mv: Option<Angle>, speed: Fx, map: &Terrain) -> V2 {
@@ -1030,7 +1030,7 @@ pub fn walk_step(pos: V2, mv: Option<Angle>, speed: Fx, map: &Terrain) -> V2 {
 }
 
 /// Characters' speed on a road, in percent.
-pub const ROAD_SPEED_PCT: Fx = 150;
+pub const ROAD_SPEED_PCT: Fx = 118;
 
 pub fn move_step(pos: V2, mv: Option<Angle>, speed: Fx, map: &Terrain) -> V2 {
     let Some(angle) = mv else { return pos };
@@ -1201,7 +1201,7 @@ mod tests {
         assert!(t.lobby().x - p.x >= LOBBY_RADIUS - ONE);
     }
 
-    /// Austin: characters go half as fast again on a road (monsters don't: `move_step`).
+    /// Austin: characters go 18% faster on a road (Austin found 1.5x too fast) (monsters don't: `move_step`).
     #[test]
     fn roads_are_faster_for_characters() {
         let a = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);
@@ -1217,7 +1217,7 @@ mod tests {
         let p = road.expect("a road");
         let speed = ONE / 10;
         let (fast, slow) = (walk_step(p, Some(0), speed, &a).dist2(p), move_step(p, Some(0), speed, &a).dist2(p));
-        assert!((fast * 4 - slow * 9).abs() <= slow / 20, "{fast} vs {slow}");
+        assert!((fast * 10000 - slow * 13924).abs() <= slow * 200, "{fast} vs {slow}");
     }
 
     /// Every dungeon style carved into a real map can be walked from the entrance to the

@@ -925,8 +925,8 @@ for 10 s" and "monsters don't stack".
 
 ### 2026-12-10: roads are faster
 
-- Players and residents move half as fast again on ROAD tiles (realm roads and town streets):
-  `terrain::walk_step` (`ROAD_SPEED_PCT` 150), used by the kernel, the server and the client's
+- Players and residents move 18% faster on ROAD tiles (was 1.5x; Austin found it too fast, protocol 27) (realm roads and town streets):
+  `terrain::walk_step` (`ROAD_SPEED_PCT` 118), used by the kernel, the server and the client's
   prediction. Monsters still use `move_step` and don't speed up. Protocol 24.
 - Parties: a resident that logs off or outwaits `PARTY_WAIT_SECS` leaves its party at the next
   gathering pass, and dead members still count, so a party never grows past 10.
