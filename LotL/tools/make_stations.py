@@ -5,8 +5,8 @@
 * `props/stall-market.png`, `props/stall-shop.png`: market stalls seen from above at a
   corner: posts, a striped awning, a counter with goods, crates and a barrel, a sign. Two
   frames (the whole stall, then an empty frame) so `trade::stall` can keep drawing both.
-* `props/anvil.png`: the Smith's corner: an anvil on a stump, a stone forge with a fire
-  (4 frames, flickering), a rack of tools.
+* (retired) `props/anvil.png`: the lobby's anvil. The forge and anvil are hideout stations
+  now, from Austin's sheets (`tools/import_stations.py`); `make_anvil` is no longer written.
 * `props/cave-hideout.png`: the way to your hideout, a rocky cave mouth with a violet glow
   breathing inside (8 frames).
 * `props/portal-green.png`: the realm portal, the old upright oval kept but with a real
@@ -283,8 +283,9 @@ def main():
         index.pop(name, None)
         if os.path.exists(os.path.join(OUT, name + ".png")):
             os.remove(os.path.join(OUT, name + ".png"))
-    make_anvil().save(os.path.join(OUT, "anvil.png"))
-    index["anvil"] = {"file": "props/anvil.png", "frames": 4, "w": 64, "h": 64, "anchor": [32, 50], "fps": 6}
+    # The anvil is retired: the hideout's forge and anvil are Austin's art now
+    # (tools/import_stations.py).
+    index.pop("anvil", None)
     make_cave().save(os.path.join(OUT, "cave-hideout.png"))
     index["cave-hideout"] = {"file": "props/cave-hideout.png", "frames": 8, "w": 64, "h": 64, "anchor": [32, 54], "fps": 6}
     make_portal().save(os.path.join(OUT, "portal-green.png"))

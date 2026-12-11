@@ -971,6 +971,12 @@ fn allowed(m: &Mods, k: u8) -> bool {
 /// A fresh enchantment this item may take: one of its slot that `allowed` lets it have; a
 /// unique only on a Legendary or Divine.
 fn new_enchant(slot: u8, tier: u8, m: &Mods, legendary: bool, r: u64) -> Option<Ench> {
+    new_enchant_luck(slot, tier, m, legendary, 0, r)
+}
+
+/// `new_enchant` with luck for the grade: 0 the lesser of two rolls, 1 one roll, 2 the
+/// greater of two (a better enchanting table).
+fn new_enchant_luck(slot: u8, tier: u8, m: &Mods, legendary: bool, luck: u8, r: u64) -> Option<Ench> {
     let pool: Vec<u8> = (1..ENCHANTS.len() as u8)
         .filter(|&k| {
             let d = &ENCHANTS[k as usize];
@@ -987,7 +993,12 @@ fn new_enchant(slot: u8, tier: u8, m: &Mods, legendary: bool, r: u64) -> Option<
     let kind = from[below(r, from.len() as u32) as usize];
     // Grades lean low: the lesser of two rolls up to the tier's cap.
     let cap = max_grade(tier) as u32;
-    let grade = 1 + below(mix(r ^ 0x6A), cap).min(below(mix(r ^ 0x6B), cap)) as u8;
+    let (a, b) = (below(mix(r ^ 0x6A), cap), below(mix(r ^ 0x6B), cap));
+    let grade = 1 + match luck {
+        0 => a.min(b),
+        1 => a,
+        _ => a.max(b),
+    } as u8;
     Some(Ench { kind, grade })
 }
 
@@ -1012,8 +1023,39 @@ pub fn smith_upgrade(g: Gear, new_base: Gear, r: u64) -> Gear {
     it.id as Gear | m.pack()
 }
 
+/// The forge in the hideout: the item goes up one rarity and stays itself. The new slot gets
+/// a new enchantment (on a weapon made Divine, its family's awakened signature), and one
+/// enchantment it already has grows a grade where it can.
+pub fn forge_rarity(g: Gear, r: u64) -> Gear {
+    let Some(it) = item(g) else { return g };
+    if it.slot > RING || it.mods.rarity >= MAX_RARITY {
+        return g;
+    }
+    let mut m = it.mods;
+    let cap = max_grade(it.tier);
+    let growable: Vec<usize> = (0..MAX_ENCHANTS).filter(|&i| m.ench[i].kind != 0 && m.ench[i].def().cat != Cat::Awakened && !m.ench[i].def().unique() && m.ench[i].grade < cap).collect();
+    if !growable.is_empty() {
+        m.ench[growable[below(mix(r ^ 0x61), growable.len() as u32) as usize]].grade += 1;
+    }
+    m.rarity += 1;
+    if let Some(free) = m.ench.iter().position(|e| e.kind == 0) {
+        let awaken = m.rarity == MAX_RARITY && it.slot == WEAPON && !m.iter().any(|e| e.def().cat == Cat::Awakened);
+        let e = if awaken { Some(Ench { kind: AWAKENED_BASE + it.kind % 8, grade: 4 }) } else { new_enchant(it.slot, it.tier, &m, m.rarity >= 3, mix(r)) };
+        if let Some(e) = e {
+            m.ench[free] = e;
+        }
+    }
+    it.id as Gear | m.pack()
+}
+
 /// The Smith's reroll: the same rarity, new enchantments.
 pub fn reroll(g: Gear, r: u64) -> Gear {
+    reroll_luck(g, 0, r)
+}
+
+/// The enchanting table's reroll: the same rarity, new enchantments, grades leaning by `luck`
+/// (see `new_enchant_luck`).
+pub fn reroll_luck(g: Gear, luck: u8, r: u64) -> Gear {
     let Some(it) = item(g) else { return g };
     let mut m = Mods { rarity: it.mods.rarity, variant: it.mods.variant, ..Mods::default() };
     // An awakened signature stays where it is; the rest roll again.
@@ -1022,7 +1064,7 @@ pub fn reroll(g: Gear, r: u64) -> Gear {
         m.ench[i] = it.mods.ench[i];
     }
     for i in (0..m.rarity as usize).filter(|i| !keep.contains(i)) {
-        if let Some(e) = new_enchant(it.slot, it.tier, &m, m.rarity >= 3, mix(r ^ (i as u64 + 1) * 0x9E37)) {
+        if let Some(e) = new_enchant_luck(it.slot, it.tier, &m, m.rarity >= 3, luck, mix(r ^ (i as u64 + 1) * 0x9E37)) {
             m.ench[i] = e;
         }
     }

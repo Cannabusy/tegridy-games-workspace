@@ -441,12 +441,24 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         for (k, pat, col, name, what) in [
             (t::EXCHANGE, &MINI_COIN[..], 0xFFD24A, "Market", "Trade with other players"),
             (t::SHOP, &MINI_COIN, 0x6FF05A, "Shop", "Buy keys and supplies"),
-            (t::ANVIL, &MINI_ANVIL, 0xB8C4D4, "Anvil", "Upgrade or reroll your weapon"),
-            (t::HIDEOUT_PORTAL, &MINI_CAVE, 0xB57CFF, "Hideout", "Your bank and pets"),
+            (t::HIDEOUT_PORTAL, &MINI_CAVE, 0xB57CFF, "Hideout", "Your bank, pets and crafting stations"),
             (t::PRESTIGE, &MINI_STAR, 0xFFD36A, "The Ascendant", "Prestige at the highest level"),
         ] {
             let (wx, wy) = at(k);
             marks.push((wx, wy, pat, col, name.to_string(), what));
+        }
+    }
+    if g.map.in_hideout(g.pos) {
+        use lw_shared::workshop as ws;
+        for st in 0..ws::STATIONS as u8 {
+            let v = ws::spot(&g.map, st);
+            let (pat, col, what): (&[&str], u32, &str) = match st {
+                ws::FORGE => (&MINI_ANVIL, 0xFF9A3A, "Raise an item's rarity with ore"),
+                ws::BENCH => (&MINI_BENCH, 0xD8A060, "Make gear from materials"),
+                ws::ENCHANT => (&MINI_STAR, 0xB57CFF, "Reroll enchantments"),
+                _ => (&MINI_FLASK, 0x6FE0C0, "Brew potions from herbs"),
+            };
+            marks.push((v.x as f32 / ONE as f32, v.y as f32 / ONE as f32, pat, col, ws::NAMES[st as usize].to_string(), what));
         }
     }
     let gate = g.inside().map_or(g.map.portal(), |slot| g.map.pockets[slot].entrance);
@@ -1098,6 +1110,8 @@ const MINI_SKULL: [&str; 6] = [".#####.", "#######", "#..#..#", "#######", ".##.
 const MINI_PORTAL: [&str; 7] = [".###.", "#...#", "#.#.#", "#.#.#", "#.#.#", "#...#", ".###."];
 const MINI_COIN: [&str; 7] = ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."];
 const MINI_ANVIL: [&str; 5] = ["#######", "######.", "..###..", "..###..", ".#####."];
+const MINI_BENCH: [&str; 4] = ["#######", "#######", ".#...#.", ".#...#."];
+const MINI_FLASK: [&str; 6] = ["..#..", "..#..", ".###.", "#####", "#####", ".###."];
 const MINI_CAVE: [&str; 5] = [".###.", "#####", "##.##", "#...#", "#...#"];
 const MINI_STAR: [&str; 5] = ["..#..", ".###.", "#####", ".###.", "..#.."];
 

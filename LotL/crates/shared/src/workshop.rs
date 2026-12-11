@@ -1,0 +1,291 @@
+//! The hideout's crafting stations (Austin, 2026-12-11): the Forge with its anvil, the
+//! Workbench, the Enchanting Table and the Alchemy Table. Each has three tiers; going up a
+//! tier costs materials and takes real time, like the incubator (one upgrade at a time,
+//! and the clock keeps running while you are away). Stations are the account's, like pets.
+//!
+//! What each does (walk up and press Space):
+//! - **Forge** (at the forge or the anvil): raises a worn item's rarity, which adds an
+//!   enchantment slot with a new enchantment and grows one it has a grade. It stays the same
+//!   item. Paid in ore, more for higher tiers and rarities. The forge's tier caps the rarity.
+//! - **Workbench**: makes plain (Common) gear for your class from materials, up to a tier the
+//!   bench's tier allows.
+//! - **Enchanting Table**: rerolls a worn item's enchantments for gold or a lot of essence.
+//!   A better table rolls better grades.
+//! - **Alchemy Table**: brews potions from herbs (and essence); a better table knows more.
+//!
+//! Both sides read this: the server for the rules, the client to draw and price things.
+
+use crate::fx::*;
+use crate::item::{self, Gear};
+
+pub const FORGE: u8 = 0;
+pub const BENCH: u8 = 1;
+pub const ENCHANT: u8 = 2;
+pub const ALCHEMY: u8 = 3;
+pub const STATIONS: usize = 4;
+pub const NAMES: [&str; STATIONS] = ["Forge", "Workbench", "Enchanting Table", "Alchemy Table"];
+pub const MAX_TIER: u8 = 3;
+
+/// Requests (`ACT_WORKSHOP`, op then two arguments).
+/// Take station `a` up a tier.
+pub const OP_UPGRADE: u8 = 1;
+/// Raise the rarity of worn slot `a` at the forge.
+pub const OP_FORGE: u8 = 2;
+/// Reroll worn slot `a`'s enchantments; `b` 0 pays gold, 1 essence.
+pub const OP_ENCHANT: u8 = 3;
+/// Make worn slot kind `a` (weapon, ability, armour) of tier `b` at the workbench.
+pub const OP_CRAFT: u8 = 4;
+/// Brew `b` (1-10) of `BREWS[a]`.
+pub const OP_BREW: u8 = 5;
+
+/// Where each station stands, in tiles from the hideout pocket's corner (see `town::ROOM`):
+/// the forge and the enchanting table either side of the bank chest, the workbench west of
+/// the square (the incubator is east), the alchemy table by the door.
+pub const SPOTS: [(i32, i32); STATIONS] = [(12, 14), (11, 23), (27, 14), (28, 30)];
+/// The forge's anvil, beside it: Space there opens the forge too.
+pub const ANVIL_SPOT: (i32, i32) = (15, 15);
+/// How near one must stand to use a station.
+pub const REACH: Fx = tenths(25);
+
+/// Seconds to go up to tier 2 and to tier 3. Testing values, like the incubator's.
+pub const UPGRADE_SECS: [u32; 2] = [120, 600];
+/// How long a station shows its working animation after a job (seconds, client side).
+pub const JOB_SECS: f32 = 3.0;
+
+/// Herb, ore, essence: the kernel's `inv` indices and the material kinds.
+pub type Cost = [u32; 3];
+pub const MATERIALS: [&str; 3] = item::MATERIAL_NAMES;
+
+fn hideout_spot(t: &crate::terrain::Terrain, (x, y): (i32, i32)) -> V2 {
+    let (px, py) = t.pockets[t.hideout_slot()].corner;
+    V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2)
+}
+
+/// Where a station stands in the hideout.
+pub fn spot(t: &crate::terrain::Terrain, station: u8) -> V2 {
+    hideout_spot(t, SPOTS[station as usize % STATIONS])
+}
+
+/// Where the forge's anvil stands.
+pub fn anvil(t: &crate::terrain::Terrain) -> V2 {
+    hideout_spot(t, ANVIL_SPOT)
+}
+
+/// The station someone at `p` can use, if any (the anvil counts as the forge).
+pub fn near(t: &crate::terrain::Terrain, p: V2) -> Option<u8> {
+    if !t.in_hideout(p) {
+        return None;
+    }
+    if p.dist2(anvil(t)) <= sq(REACH) {
+        return Some(FORGE);
+    }
+    (0..STATIONS as u8).find(|&s| p.dist2(spot(t, s)) <= sq(REACH))
+}
+
+/// What it costs to take a station up to tier `to` (2 or 3): herb, ore, essence.
+pub fn upgrade_cost(station: u8, to: u8) -> Cost {
+    let k = if to >= 3 { 3 } else { 1 };
+    match station {
+        FORGE => [0, 60 * k, 15 * k],
+        BENCH => [30 * k, 50 * k, 0],
+        ENCHANT => [0, 20 * k, 40 * k],
+        _ => [60 * k, 0, 15 * k],
+    }
+}
+
+/// How long going up to tier `to` takes, in seconds.
+pub fn upgrade_secs(to: u8) -> u32 {
+    UPGRADE_SECS[(to.clamp(2, 3) - 2) as usize]
+}
+
+// ---- The forge ------------------------------------------------------------------------------
+
+/// The highest rarity a forge of this tier can raise an item to: Rare, Legendary, Divine.
+pub fn forge_cap(tier: u8) -> u8 {
+    (tier + 1).min(item::MAX_RARITY)
+}
+
+/// The forge tier needed to reach rarity `to`.
+pub fn forge_tier_for(to: u8) -> u8 {
+    to.saturating_sub(1).max(1)
+}
+
+/// Ore to raise an item of `item_tier` to rarity `to` (1-4): lots, and more for better items.
+pub fn forge_ore(item_tier: u8, to: u8) -> u32 {
+    let r = to as u32;
+    10 * r * r * (item_tier as u32 + 2)
+}
+
+/// What the forge would do to `g` with a forge of `tier`: the rarity it goes to and the ore,
+/// or why not.
+pub fn forge_plan(g: Gear, tier: u8) -> Result<(u8, u32), &'static str> {
+    let Some(it) = item::item(g) else { return Err("Wear something to work on it") };
+    if it.slot > item::RING {
+        return Err("Only gear can be forged");
+    }
+    if it.mods.rarity >= item::MAX_RARITY {
+        return Err("Already Divine");
+    }
+    let to = it.mods.rarity + 1;
+    if to > forge_cap(tier) {
+        return Err("Upgrade the forge for a higher rarity");
+    }
+    Ok((to, forge_ore(it.tier, to)))
+}
+
+// ---- The enchanting table -------------------------------------------------------------------
+
+/// Gold to reroll an item of `item_tier`.
+pub fn enchant_gold(item_tier: u8) -> i64 {
+    item::forge_cost(item_tier, true)
+}
+
+/// Or essence instead: a lot of it.
+pub fn enchant_essence(item_tier: u8, rarity: u8) -> u32 {
+    12 * (item_tier as u32 + 1) * (rarity as u32 + 1)
+}
+
+/// How a table of this tier rolls grades: 0 leans low (two rolls, the lesser), 1 even, 2
+/// leans high (two rolls, the greater).
+pub fn enchant_luck(tier: u8) -> u8 {
+    tier.clamp(1, 3) - 1
+}
+
+// ---- The workbench --------------------------------------------------------------------------
+
+/// The best gear tier a bench of this tier makes.
+pub fn bench_cap(tier: u8) -> u8 {
+    [2, 4, item::MAX_TIER][(tier.clamp(1, 3) - 1) as usize]
+}
+
+/// What making a piece of gear of `item_tier` costs: herb, ore, essence.
+pub fn bench_cost(item_tier: u8) -> Cost {
+    let t = item_tier as u32 + 1;
+    [4 * t * t, 12 * t * t, 3 * t * t]
+}
+
+/// What the bench makes: worn slot `slot` (weapon, ability, armour) of tier `tier`, for a class.
+pub fn bench_item(class: u8, slot: u8, tier: u8) -> Option<Gear> {
+    match slot {
+        item::WEAPON => Some(item::weapon(class, tier)),
+        item::ABILITY => Some(item::ability(class, tier)),
+        item::ARMOR => Some(item::armor(class, tier)),
+        _ => None,
+    }
+}
+
+// ---- The alchemy table ----------------------------------------------------------------------
+
+pub struct Brew {
+    /// The consumable kind (`item::POTION_NAMES`).
+    pub kind: u8,
+    pub herbs: u32,
+    pub essence: u32,
+    /// The table tier that knows it.
+    pub tier: u8,
+}
+
+pub const BREWS: [Brew; 4] = [
+    Brew { kind: 0, herbs: 5, essence: 0, tier: 1 },
+    Brew { kind: 1, herbs: 5, essence: 1, tier: 1 },
+    Brew { kind: 2, herbs: 12, essence: 4, tier: 2 },
+    Brew { kind: 3, herbs: 12, essence: 4, tier: 3 },
+];
+
+// ---- A character's stations -----------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Workshop {
+    /// Each station's tier, 1-3.
+    pub tiers: [u8; STATIONS],
+    /// The station going up a tier now, if any.
+    pub upgrading: Option<u8>,
+    /// The kernel tick the upgrade is done at (the server's own).
+    pub done_at: u32,
+    pub rev: u32,
+}
+
+impl Default for Workshop {
+    fn default() -> Self {
+        Workshop { tiers: [1; STATIONS], upgrading: None, done_at: 0, rev: 0 }
+    }
+}
+
+impl Workshop {
+    pub fn tier(&self, station: u8) -> u8 {
+        self.tiers.get(station as usize).copied().unwrap_or(1).clamp(1, MAX_TIER)
+    }
+
+    /// Nothing worth saving: every station at tier 1, nothing upgrading.
+    pub fn is_plain(&self) -> bool {
+        self.tiers == [1; STATIONS] && self.upgrading.is_none()
+    }
+
+    /// The wire message: op, the four tiers, the station upgrading (255: none), seconds left (u32).
+    pub fn encode(&self, op: u8, secs_left: u32, out: &mut Vec<u8>) {
+        out.push(op);
+        out.extend_from_slice(&self.tiers);
+        out.push(self.upgrading.unwrap_or(255));
+        out.extend_from_slice(&secs_left.to_le_bytes());
+    }
+
+    /// The other side of `encode` (without the op byte): the stations and seconds left.
+    pub fn decode(b: &[u8]) -> Option<(Workshop, u32)> {
+        if b.len() < STATIONS + 5 {
+            return None;
+        }
+        let mut w = Workshop::default();
+        for (i, t) in w.tiers.iter_mut().enumerate() {
+            *t = b[i].clamp(1, MAX_TIER);
+        }
+        w.upgrading = (b[STATIONS] < STATIONS as u8).then_some(b[STATIONS]);
+        let secs = u32::from_le_bytes(b[STATIONS + 1..STATIONS + 5].try_into().ok()?);
+        Some((w, secs))
+    }
+
+    /// A save field's text: the tiers, the station upgrading (or -), seconds left.
+    pub fn save(&self, secs_left: u32) -> String {
+        let up = self.upgrading.map_or("-".to_string(), |s| s.to_string());
+        format!("{},{up},{secs_left}", self.tiers.map(|t| t.to_string()).join(","))
+    }
+
+    /// Read `save`'s text leniently: anything odd is tier 1 and nothing upgrading.
+    pub fn load(s: &str) -> (Workshop, u32) {
+        let parts: Vec<&str> = s.split(',').collect();
+        let mut w = Workshop::default();
+        for (i, t) in w.tiers.iter_mut().enumerate() {
+            *t = parts.get(i).and_then(|p| p.parse().ok()).unwrap_or(1u8).clamp(1, MAX_TIER);
+        }
+        w.upgrading = parts.get(STATIONS).and_then(|p| p.parse::<u8>().ok()).filter(|&s| (s as usize) < STATIONS && w.tiers[s as usize] < MAX_TIER);
+        let secs = parts.get(STATIONS + 1).and_then(|p| p.parse().ok()).unwrap_or(0u32);
+        (w, if w.upgrading.is_some() { secs.min(upgrade_secs(MAX_TIER)) } else { 0 })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saves_and_wire_round_trip() {
+        let w = Workshop { tiers: [2, 1, 3, 1], upgrading: Some(1), done_at: 0, rev: 0 };
+        let (back, secs) = Workshop::load(&w.save(77));
+        assert_eq!((back.tiers, back.upgrading, secs), (w.tiers, w.upgrading, 77));
+        let mut b = Vec::new();
+        w.encode(9, 77, &mut b);
+        let (got, s) = Workshop::decode(&b[1..]).unwrap();
+        assert_eq!((got.tiers, got.upgrading, s), (w.tiers, w.upgrading, 77));
+        let (junk, s) = Workshop::load("x,9");
+        assert_eq!((junk.tiers, junk.upgrading, s), ([1, 3, 1, 1], None, 0));
+    }
+
+    #[test]
+    fn the_forge_tier_caps_rarity() {
+        let common = item::weapon(0, 3);
+        assert_eq!(forge_plan(common, 1).map(|p| p.0), Ok(1));
+        let rare = common | item::Mods { rarity: 2, ..Default::default() }.pack();
+        assert!(forge_plan(rare, 1).is_err());
+        assert_eq!(forge_plan(rare, 2).map(|p| p.0), Ok(3));
+        assert!(forge_ore(6, 4) > forge_ore(0, 1) * 20);
+    }
+}

@@ -24,6 +24,9 @@ use crate::nav::Nav;
 /// Pets: eggs, the incubator, and the companions that follow and help their owners.
 #[path = "pets.rs"]
 pub mod pets;
+/// The hideout's crafting stations: forge, workbench, enchanting and alchemy tables.
+#[path = "stations.rs"]
+pub mod stations;
 
 pub const NONE: u32 = u32::MAX;
 /// The `camp` of a monster that roams its danger ring instead of guarding a place: when it
@@ -62,9 +65,8 @@ pub enum Command {
     UseTincture(u8),
     /// Drink whatever is in this quick slot.
     UseQuick(u8),
-    /// The Smith, in town: upgrade the worn weapon a tier (keeping and growing its
-    /// enchantments), or reroll its enchantments. Paid in gold.
-    Forge { reroll: bool },
+    /// At a crafting station in the hideout: see `workshop::OP_*`.
+    Workshop { op: u8, a: u8, b: u8 },
     /// The Ascendant, in town: a character at the highest level goes back to level 1 and
     /// raises this stat for good (`class::PRESTIGE_GAIN`), up to `PRESTIGE_MAX` times.
     Prestige { stat: u8 },
@@ -672,6 +674,8 @@ pub struct World {
     pub chronicle: Vec<ChronicleEntry>,
     /// Each character's eggs and pets, by character id (shorter when the last have none).
     pub pets: Vec<crate::pet::Book>,
+    /// Each character's crafting stations (by id; missing: all at tier 1).
+    pub workshops: Vec<crate::workshop::Workshop>,
     pub stats: TickStats,
     /// Origins of the volleys created this tick: what replication would send as events.
     pub spawned: Vec<V2>,
@@ -891,6 +895,7 @@ impl World {
             ledger: Ledger::default(),
             chronicle: Vec::new(),
             pets: Vec::new(),
+            workshops: Vec::new(),
             stats: TickStats::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
@@ -1158,6 +1163,7 @@ impl World {
         self.exchange.rev[from as usize] += 1;
         self.exchange.rev[to as usize] += 1;
         self.move_pets(from, to);
+        self.move_workshop(from, to);
     }
 
     /// The daily reward for logging in: `DAILY_GOLD` into the bank. The server decides when
@@ -1386,6 +1392,7 @@ impl World {
             self.chars[i] = c;
         }
         self.pets_step();
+        self.workshops_step();
 
         // 3. Character grid: only those who can be shot.
         self.entries.clear();
@@ -2839,6 +2846,7 @@ impl World {
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
+            Command::Workshop { op, a, b } => return self.workshop_command(id, op, a, b),
             // Residents trade on the same Market as players: what they want to sell and buy
             // goes in as Market offers, and each visit to town collects what came of the last.
             Command::CancelOrders => {
@@ -2909,26 +2917,6 @@ impl World {
                         self.ledger.burned[POTION] += 1;
                     }
                 }
-            }
-            // Only at the anvil.
-            Command::Forge { reroll } if in_town && c.pos.dist2(crate::town::station_at(self.terrain.lobby(), crate::town::ANVIL)) <= sq(crate::town::STATION_REACH) => {
-                let Some(w) = item::item(c.equip[0]) else { return };
-                if !reroll && w.tier >= MAX_WEAPON || reroll && w.mods.rarity == 0 {
-                    return;
-                }
-                let fee = item::forge_cost(w.tier, reroll);
-                if c.gold + c.bank < fee {
-                    return;
-                }
-                // Carried gold first, then the bank.
-                let from_gold = fee.min(c.gold);
-                c.gold -= from_gold;
-                c.bank -= fee - from_gold;
-                self.ledger.gold_burned += fee;
-                let r = roll(c.seed ^ c.equip[0] as u64, tick, P_GEAR + 99);
-                c.equip[0] = if reroll { item::reroll(c.equip[0], r) } else { item::smith_upgrade(c.equip[0], item::weapon(c.class, w.tier + 1), r) };
-                c.inv_rev += 1;
-                c.recompute();
             }
             // Only at the Ascendant, at the highest level, and not past the limit.
             Command::Prestige { stat } if in_town && c.pos.dist2(crate::town::station_at(self.terrain.lobby(), crate::town::PRESTIGE)) <= sq(crate::town::STATION_REACH) => {

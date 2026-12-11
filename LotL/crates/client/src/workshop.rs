@@ -1,0 +1,437 @@
+//! The hideout's crafting stations on the client: Austin's art standing in the room, idle or
+//! working, and each station's window (walk up and press Space). The rules are the server's
+//! (`lw_shared::workshop`, `kernel::world::stations`); this draws and asks.
+//!
+//! A station plays its working animation for `JOB_SECS` after you use it, and all the time it
+//! is being upgraded. The workbench's hammer and saw and its dust are separate layers: the
+//! item you made appears behind the dust cloud, on the bench, as if made right there.
+
+use crate::assets::Art;
+use crate::game::Game;
+use crate::render::View;
+use crate::ui::{button, inside, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use lw_draw::gfx::{Canvas, Look};
+use lw_draw::platform::Events;
+use lw_shared::fx::ONE;
+use lw_shared::item::{self, Gear};
+use lw_shared::workshop::{self as ws, ALCHEMY, BENCH, ENCHANT, FORGE, STATIONS};
+
+/// When the dust is thick enough to hide the bench, the made item is there (frame of 29).
+const ITEM_FRAME: usize = 13;
+/// How long the made item stays on the bench after the work ends, in seconds.
+const ITEM_STAYS: f64 = 4.0;
+
+pub struct Shop {
+    pub state: ws::Workshop,
+    secs: u32,
+    got_at: f64,
+    have: bool,
+    /// The window open, by station.
+    pub open: Option<u8>,
+    /// When each station last started a job (client time).
+    working: [f64; STATIONS],
+    /// What the workbench made last and when, to show on the bench.
+    made: Option<(Gear, f64)>,
+    /// The worn slot picked at the forge and the enchanting table.
+    slot: u8,
+    bench_slot: u8,
+    bench_tier: u8,
+}
+
+impl Default for Shop {
+    fn default() -> Self {
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0 }
+    }
+}
+
+impl Shop {
+    /// `S_WORKSHOP`: the stations and the time left on an upgrade. Returns a line to float
+    /// when an upgrade has just finished.
+    pub fn on_message(&mut self, b: &[u8], now: f64) -> Option<String> {
+        let (w, secs) = ws::Workshop::decode(b.get(1..)?)?;
+        let done = (0..STATIONS).find(|&s| self.have && w.tiers[s] > self.state.tiers[s]);
+        (self.state, self.secs, self.got_at, self.have) = (w, secs, now, true);
+        done.map(|s| format!("{} is now tier {}", ws::NAMES[s], w.tiers[s]))
+    }
+
+    /// Seconds left on the upgrade under way, counting down between messages.
+    pub fn upgrade_left(&self, now: f64) -> f32 {
+        (self.secs as f64 - (now - self.got_at)).max(0.0) as f32
+    }
+
+    fn busy(&self, st: u8, now: f64) -> bool {
+        self.state.upgrading == Some(st) || now - self.working[st as usize] < ws::JOB_SECS as f64
+    }
+
+    /// Esc closes the window. True if it did.
+    pub fn esc(&mut self) -> bool {
+        self.open.take().is_some()
+    }
+}
+
+/// The station you stand at, alive.
+pub fn near(g: &Game) -> Option<u8> {
+    if !g.alive() {
+        return None;
+    }
+    ws::near(&g.map, g.pos)
+}
+
+fn to_tiles(p: lw_shared::fx::V2) -> (f32, f32) {
+    (p.x as f32 / ONE as f32, p.y as f32 / ONE as f32)
+}
+
+/// Where each station stands (and the anvil, as `STATIONS`), in tiles: for the renderer's
+/// back-to-front order.
+pub fn places(g: &Game) -> Vec<(u8, f32, f32)> {
+    if !g.map.in_hideout(g.pos) {
+        return Vec::new();
+    }
+    let mut v: Vec<(u8, f32, f32)> = (0..STATIONS as u8).map(|s| (s, to_tiles(ws::spot(&g.map, s)).0, to_tiles(ws::spot(&g.map, s)).1)).collect();
+    let a = to_tiles(ws::anvil(&g.map));
+    v.push((STATIONS as u8, a.0, a.1));
+    v
+}
+
+/// One station (or the anvil: `STATIONS`) with its foot at (sx, sy).
+pub fn draw_station(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, st: u8, sx: i32, sy: i32) {
+    let shop = &g.workshop;
+    let t = v.tile;
+    let px = t / crate::props::STATION_PX;
+    let props = &art.props;
+    let draw = |c: &mut Canvas, name: &str, f: Option<usize>, dy: f32| {
+        if let Some(p) = props.station(name) {
+            let f = f.unwrap_or_else(|| p.frame_at(now));
+            p.draw(c, f, sx, sy - (dy * px).round() as i32, t, 1.0, &Look::PLAIN);
+        }
+    };
+    if st as usize == STATIONS {
+        // The anvil works when the forge does.
+        c.disc(sx as f32, sy as f32 - 2.0 * px, 0.55 * t, 0x000000, 50);
+        draw(c, if shop.busy(FORGE, now) { "anvil-work" } else { "anvil-idle" }, None, 0.0);
+        return;
+    }
+    let tier = shop.state.tier(st);
+    let busy = shop.busy(st, now);
+    let wide = !(st == ALCHEMY && tier == 1 || st == BENCH && tier == 1);
+    c.disc(sx as f32, sy as f32 - 2.0 * px, if wide { 0.9 } else { 0.5 } * t, 0x000000, 35);
+    let name = match st {
+        FORGE => format!("forge{tier}-{}", if busy { "work" } else { "idle" }),
+        ENCHANT => format!("enchant{tier}-{}", if busy { "work" } else { "idle" }),
+        ALCHEMY => {
+            // Tiers 2 and 3 light up when you come near; tier 1 has no lamp.
+            let (mx, my) = g.me_at(1.0);
+            let (ax, ay) = to_tiles(ws::spot(&g.map, ALCHEMY));
+            let lit = (mx - ax).powi(2) + (my - ay).powi(2) < 25.0;
+            let state = if busy { "work" } else if tier > 1 && !lit { "off" } else { "idle" };
+            format!("alchemy{tier}-{state}")
+        }
+        _ => format!("bench{tier}"),
+    };
+    draw(c, &name, None, 0.0);
+    let rise = props.station(&name).map_or(2.0, |p| p.rise());
+    if st == BENCH {
+        // The work: hammer and saw, and the dust in front; what was made appears behind the
+        // dust once it hides the bench, and stays a while.
+        let since = now - shop.working[BENCH as usize];
+        let top = 13.0;
+        let tools = props.station("bench-tools");
+        let frames = tools.map_or(1, |p| p.frames());
+        let f = (since * tools.map_or(12.0, |p| p.fps as f64)).max(0.0) as usize;
+        let upgrading = shop.state.upgrading == Some(BENCH);
+        let shown = match shop.made {
+            Some((made, at)) if at == shop.working[BENCH as usize] && f >= ITEM_FRAME && since < ws::JOB_SECS as f64 + ITEM_STAYS => Some(made),
+            _ => None,
+        };
+        if let Some(icon) = shown.and_then(|m| art.icon(m)) {
+            let k = 0.6 * t / icon.w.max(icon.h).max(1) as f32;
+            c.blit_scaled(icon, sx, sy - ((top + 9.0) * px) as i32, k, &Look::PLAIN);
+        }
+        if upgrading || f < frames {
+            let f = if f >= frames { (now * 12.0) as usize % frames } else { f };
+            draw(c, "bench-tools", Some(f), top);
+            draw(c, "bench-dust", Some(f), top);
+        }
+    }
+    let label = match shop.state.upgrading.filter(|&u| u == st) {
+        Some(_) => format!("{}  upgrading {}", ws::NAMES[st as usize], clock(shop.upgrade_left(now))),
+        None => format!("{}  T{tier}", ws::NAMES[st as usize]),
+    };
+    art.tag(c, sx, sy - ((rise + 0.45) * t) as i32, &label, 0xFFFFFF);
+}
+
+fn clock(secs: f32) -> String {
+    let s = secs.ceil() as u32;
+    if s >= 60 { format!("{}:{:02}", s / 60, s % 60) } else { format!("{s} s") }
+}
+
+/// Herb, ore and essence in the pack.
+fn carried(g: &Game) -> [u32; 3] {
+    [0, 1, 2].map(|k| item::stack_total(&g.pack, k))
+}
+
+fn cost_text(cost: ws::Cost) -> String {
+    let parts: Vec<String> = cost.iter().enumerate().filter(|(_, &n)| n > 0).map(|(k, n)| format!("{n} {}", ws::MATERIALS[k])).collect();
+    if parts.is_empty() { "free".into() } else { parts.join(", ") }
+}
+
+fn affords(have: [u32; 3], cost: ws::Cost) -> bool {
+    (0..3).all(|k| have[k] >= cost[k])
+}
+
+/// The "Space" prompt at a station. True when clicked.
+pub fn prompt(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32) -> bool {
+    let Some(st) = near(g).filter(|_| g.workshop.open.is_none()) else { return false };
+    let p = format!("Space   Use the {}", ws::NAMES[st as usize]);
+    let tw = art.body.width(&p) + 28;
+    let (x, y) = ((view_w - tw) / 2, c.h as i32 - 96);
+    let hot = inside(ev, x, y, tw, 36);
+    c.panel(x, y, tw, 36, if hot { PANEL_2 } else { PANEL }, ACCENT);
+    c.text(&art.body, x + 14, y + 6, &p, FROST);
+    hot && ev.click
+}
+
+/// Space at a station: open or close its window.
+pub fn space(g: &mut Game) {
+    let at = near(g);
+    g.workshop.open = if g.workshop.open.is_some() { None } else { at };
+}
+
+/// The open station's window. Returns a request (`ws::OP_*`, a, b) and whether the mouse is
+/// over the window.
+pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32, now: f64) -> (Option<(u8, u8, u8)>, bool) {
+    let Some(st) = g.workshop.open else { return (None, false) };
+    if near(g) != Some(st) {
+        g.workshop.open = None;
+        return (None, false);
+    }
+    let (small, body) = (&art.small, &art.body);
+    let (w, h) = (480, 420);
+    let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 40);
+    let over = inside(ev, x, y, w, h);
+    let tier = g.workshop.state.tier(st);
+    let have = carried(g);
+    let gold = g.me.gold as i64;
+    c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
+    c.fill(x, y, w, h, PANEL);
+    c.outline(x, y, w, h, LINE);
+    c.fill(x, y, w, 3, [0xFF9A3A, 0xD8A060, 0xB57CFF, 0x6FE0C0][st as usize]);
+    c.text(body, x + 14, y + 12, &format!("{}  -  Tier {tier}", ws::NAMES[st as usize]), FROST);
+    if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
+        g.workshop.open = None;
+    }
+    let stock = format!("Herb {}   Ore {}   Essence {}   Gold {gold}", have[0], have[1], have[2]);
+    c.text(small, x + 14, y + 38, &stock, RESIN);
+    let upgrading = g.workshop.state.upgrading == Some(st);
+    let mut req = None;
+    let top = y + 62;
+    if upgrading {
+        c.text(small, x + 14, top + 8, "This station is being upgraded. It can be used again once it is done.", MUTE);
+    } else {
+        req = match st {
+            FORGE | ENCHANT => gear_job(c, art, g, ev, x, top, w, st, tier, have, gold),
+            BENCH => bench_job(c, art, g, ev, x, top, w, tier, have),
+            _ => brew_job(c, art, ev, x, top, w, tier, have),
+        };
+    }
+    // The station's own upgrade, at the foot of the window.
+    let fy = y + h - 64;
+    c.fill(x + 10, fy - 8, w - 20, 1, LINE);
+    if upgrading {
+        let left = g.workshop.upgrade_left(now);
+        let total = ws::upgrade_secs(tier + 1) as f32;
+        let done = (1.0 - left / total).clamp(0.0, 1.0);
+        c.text(small, x + 14, fy, &format!("Upgrading to tier {}: {} left", tier + 1, clock(left)), FROST);
+        c.fill(x + 14, fy + 24, w - 28, 12, 0x060B11);
+        c.fill(x + 14, fy + 24, ((w - 28) as f32 * done) as i32, 12, HAZE);
+    } else if tier >= ws::MAX_TIER {
+        c.text(small, x + 14, fy + 8, "Highest tier", MUTE);
+    } else {
+        let cost = ws::upgrade_cost(st, tier + 1);
+        let other = g.workshop.state.upgrading.filter(|&u| u != st);
+        let note = match other {
+            Some(u) => format!("One upgrade at a time: the {} is being upgraded", ws::NAMES[u as usize]),
+            None => format!("{}  -  takes {}", cost_text(cost), clock(ws::upgrade_secs(tier + 1) as f32)),
+        };
+        if button(c, small, ev, x + 14, fy, 190, 28, &format!("Upgrade to tier {}", tier + 1), other.is_none() && affords(have, cost)) {
+            req = Some((ws::OP_UPGRADE, st, 0));
+        }
+        c.text(small, x + 214, fy + 6, &note, if affords(have, cost) { SOFT } else { MUTE });
+        c.text(small, x + 14, fy + 34, upgrade_gain(st, tier + 1), MUTE);
+    }
+    if let Some((op, _, _)) = req.filter(|r| r.0 != ws::OP_UPGRADE) {
+        g.workshop.working[st as usize] = now;
+        if op == ws::OP_CRAFT {
+            g.workshop.made = ws::bench_item(g.class, g.workshop.bench_slot, g.workshop.bench_tier).map(|m| (m, now));
+        }
+    }
+    (req, over)
+}
+
+fn upgrade_gain(st: u8, to: u8) -> &'static str {
+    match (st, to) {
+        (FORGE, 2) => "Tier 2 raises items up to Legendary",
+        (FORGE, _) => "Tier 3 raises items up to Divine",
+        (BENCH, 2) => "Tier 2 makes gear up to tier 4",
+        (BENCH, _) => "Tier 3 makes gear up to tier 6",
+        (ENCHANT, 2) => "Tier 2 rolls better grades",
+        (ENCHANT, _) => "Tier 3 rolls the best grades",
+        (_, 2) => "Tier 2 brews Tinctures of Fury",
+        _ => "Tier 3 brews Tinctures of Warding",
+    }
+}
+
+/// Four worn-slot tabs; returns the slot picked.
+fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, picked: u8, slots: &[u8]) -> u8 {
+    let mut out = picked;
+    for (k, &s) in slots.iter().enumerate() {
+        let bx = x + 14 + k as i32 * 112;
+        let label = item::SLOT_NAMES[s as usize];
+        if button(c, &art.small, ev, bx, y, 104, 24, label, s != picked) {
+            out = s;
+        }
+        if s == picked {
+            c.outline(bx, y, 104, 24, ACCENT);
+        }
+    }
+    out
+}
+
+/// An item's icon, name and enchantments; returns the y below them.
+fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, g: Gear) -> i32 {
+    let Some(it) = item::item(g) else { return y };
+    c.fill(x + 14, y, 46, 46, 0x060B11);
+    c.outline(x + 14, y, 46, 46, if it.mods.rarity > 0 { it.rarity_color() } else { LINE });
+    if let Some(s) = art.icon(g) {
+        c.blit(s, x + 37, y + 23, &Look::PLAIN);
+    }
+    c.text(&art.body, x + 70, y, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
+    c.text(&art.small, x + 70, y + 24, &it.describe(), SOFT);
+    let mut ly = y + 52;
+    for (i, l) in it.enchant_lines().iter().enumerate() {
+        c.text(&art.small, x + 14, ly, l, if i == 0 { it.rarity_color() } else { 0xB8E0FF });
+        ly += 17;
+    }
+    ly
+}
+
+#[allow(clippy::too_many_arguments)]
+fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, st: u8, tier: u8, have: [u32; 3], gold: i64) -> Option<(u8, u8, u8)> {
+    let small = &art.small;
+    g.workshop.slot = slot_tabs(c, art, ev, x, y, g.workshop.slot, &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING]);
+    let slot = g.workshop.slot;
+    let worn = g.equip[slot as usize];
+    let by = y + 170;
+    if item::item(worn).is_none() {
+        c.text(small, x + 14, y + 40, &format!("Wear something in your {} slot to work on it.", item::SLOT_NAMES[slot as usize].to_lowercase()), MUTE);
+        return None;
+    }
+    show_item(c, art, x, y + 34, worn);
+    let it = item::item(worn)?;
+    if st == FORGE {
+        match ws::forge_plan(worn, tier) {
+            Ok((to, ore)) => {
+                let ok = have[1] >= ore;
+                let label = format!("Raise to {}  -  {ore} Ore", item::RARITY_NAMES[to as usize]);
+                let hit = button(c, small, ev, x + 14, by, w - 28, 28, &label, ok);
+                c.text(small, x + 14, by + 34, "One more enchantment slot and a new enchantment; one it has grows a grade.", MUTE);
+                hit.then_some((ws::OP_FORGE, slot, 0))
+            }
+            Err(why) => {
+                c.text(small, x + 14, by + 6, why, MUTE);
+                None
+            }
+        }
+    } else {
+        if it.mods.rarity == 0 {
+            c.text(small, x + 14, by + 6, "Common items have no enchantments: raise the rarity at the forge.", MUTE);
+            return None;
+        }
+        let fee = ws::enchant_gold(it.tier);
+        let ess = ws::enchant_essence(it.tier, it.mods.rarity);
+        let half = (w - 38) / 2;
+        let mut out = None;
+        if button(c, small, ev, x + 14, by, half, 28, &format!("Reroll  -  {fee} gold"), gold >= fee) {
+            out = Some((ws::OP_ENCHANT, slot, 0));
+        }
+        if button(c, small, ev, x + 24 + half, by, half, 28, &format!("Reroll  -  {ess} Essence"), have[2] >= ess) {
+            out = Some((ws::OP_ENCHANT, slot, 1));
+        }
+        c.text(small, x + 14, by + 34, "Same rarity, new enchantments.", MUTE);
+        out
+    }
+}
+
+fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+    let small = &art.small;
+    g.workshop.bench_slot = slot_tabs(c, art, ev, x, y, g.workshop.bench_slot, &[item::WEAPON, item::ABILITY, item::ARMOR]);
+    let cap = ws::bench_cap(tier);
+    g.workshop.bench_tier = g.workshop.bench_tier.min(cap);
+    let ty = y + 36;
+    c.text(small, x + 14, ty + 4, "Tier", SOFT);
+    if button(c, small, ev, x + 60, ty, 28, 24, "-", g.workshop.bench_tier > 0) {
+        g.workshop.bench_tier -= 1;
+    }
+    c.text(&art.body, x + 100, ty + 1, &g.workshop.bench_tier.to_string(), FROST);
+    if button(c, small, ev, x + 124, ty, 28, 24, "+", g.workshop.bench_tier < cap) {
+        g.workshop.bench_tier += 1;
+    }
+    c.text(small, x + 166, ty + 4, &format!("This bench makes up to tier {cap}"), MUTE);
+    let made = ws::bench_item(g.class, g.workshop.bench_slot, g.workshop.bench_tier)?;
+    show_item(c, art, x, y + 70, made);
+    let cost = ws::bench_cost(g.workshop.bench_tier);
+    let room = g.pack.contains(&0);
+    let by = y + 170;
+    let hit = button(c, small, ev, x + 14, by, w - 28, 28, &format!("Craft  -  {}", cost_text(cost)), room && affords(have, cost));
+    c.text(small, x + 14, by + 34, if room { "Plain (Common) gear for your class. Raise its rarity at the forge." } else { "Your pack is full." }, MUTE);
+    hit.then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn brew_job(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+    let small = &art.small;
+    let mut out = None;
+    for (k, b) in ws::BREWS.iter().enumerate() {
+        let ry = y + k as i32 * 46;
+        c.fill(x + 14, ry, w - 28, 40, 0x0D1620);
+        let icon = item::consumable(b.kind);
+        if let Some(s) = art.icon(icon) {
+            let kf = 32.0 / s.w.max(s.h).max(1) as f32;
+            c.blit_scaled(s, x + 34, ry + 20, kf, &Look::PLAIN);
+        }
+        let known = b.tier <= tier;
+        c.text(&art.body, x + 58, ry + 2, item::POTION_NAMES[b.kind as usize], if known { FROST } else { MUTE });
+        let cost = [b.herbs, 0, b.essence];
+        let note = if known { format!("each: {}", cost_text(cost)) } else { format!("Needs a tier {} table", b.tier) };
+        c.text(small, x + 58, ry + 22, &note, MUTE);
+        for (j, n) in [1u32, 5].into_iter().enumerate() {
+            let bx = x + w - 150 + j as i32 * 68;
+            let c5 = [b.herbs * n, 0, b.essence * n];
+            if button(c, small, ev, bx, ry + 8, 62, 24, &format!("Brew {n}"), known && affords(have, c5)) {
+                out = Some((ws::OP_BREW, k as u8, n as u8));
+            }
+        }
+    }
+    out
+}
+
+/// Headless (`--station forge|bench|enchant|alchemy`), once in the hideout: walk to the
+/// station and open its window (`forge:look` and so on: only walk there, to see it).
+pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
+    let (which, look) = which.split_once(':').map_or((which, false), |(w, _)| (w, true));
+    let st = match which {
+        "forge" | "anvil" => FORGE,
+        "bench" | "workbench" => BENCH,
+        "enchant" | "enchanting" => ENCHANT,
+        _ => ALCHEMY,
+    };
+    if near(g) == Some(st) {
+        if !look {
+            g.workshop.open = Some(st);
+        }
+        return None;
+    }
+    let at = to_tiles(ws::spot(&g.map, st));
+    let me = g.me_at(1.0);
+    Some(crate::game::angle_of(at.1 + 1.0 - me.1, at.0 - me.0))
+}

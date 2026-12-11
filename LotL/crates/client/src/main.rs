@@ -23,7 +23,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod admin;
-mod anvil;
 mod prestige;
 mod audio;
 mod assets;
@@ -43,6 +42,7 @@ mod restart;
 mod space;
 mod trade;
 mod ui;
+mod workshop;
 
 use game::{Controls, Game, TICK_SECS};
 use lw_protocol::*;
@@ -366,7 +366,6 @@ fn main() {
     let mut hud = ui::Hud::default();
     hud.map_zoom = args.map_zoom;
     let mut stations = trade::Trade::default();
-    let mut anvil = anvil::Anvil::default();
     let mut ascend = prestige::Prestige::default();
     let mut talk = chat::Chat::default();
     let mut admin = admin::Admin::default();
@@ -491,7 +490,7 @@ fn main() {
                 }
             }
             // Chat first: while a line is being typed, the keys are the chat's alone.
-            let can_talk = page == ui::Page::Closed && stations.open.is_none() && !anvil.open && !ascend.open && !g.pets.open && !reporter.open && g.have_state;
+            let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !g.pets.open && !reporter.open && g.have_state;
             if let Some(text) = talk.keys(&mut ev, can_talk) {
                 link.send(&lw_protocol::chat::encode_say(&text));
             }
@@ -528,7 +527,7 @@ fn main() {
                 g.pets.open = false;
             } else if settings.binding.is_some() {
                 // Esc while choosing a key on the Controls page only cancels that.
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (reporter.esc() || admin.esc() || stations.esc() || anvil.esc() || ascend.esc())) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -554,14 +553,14 @@ fn main() {
                 }
             }
             let at_portal = g.portal_here().is_some();
-            let at_anvil = anvil::near(g);
+            let at_anvil = workshop::near(g).is_some();
             let at_pets = g.at_sitter();
             let at_ascend = prestige::near(g);
             let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
             } else if ev.hit(KEY_SPACE) && at_anvil && !menu_open {
-                anvil.space();
+                workshop::space(g);
             } else if ev.hit(KEY_SPACE) && at_ascend && !menu_open {
                 ascend.space();
             } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
@@ -600,7 +599,11 @@ fn main() {
                             ascend.space();
                         }
                         (mv, None)
-                    } else if want == "pets" && g.map.in_hideout(g.pos) { (pets::visit(g), None) } else { stations.visit(g, if want == "pets" { "bank" } else { want }) };
+                    } else if want == "pets" && g.map.in_hideout(g.pos) {
+                        (pets::visit(g), None)
+                    } else if matches!(want.split(':').next().unwrap_or(""), "forge" | "bench" | "enchant" | "alchemy") {
+                        if g.map.in_hideout(g.pos) { (workshop::visit(g, want), None) } else { stations.visit(g, "bank") }
+                    } else { stations.visit(g, if want == "pets" { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
                         last_act = now;
                         g.action(link, kind, 0, 0);
@@ -688,11 +691,14 @@ fn main() {
                 g.action(link, ACT_PET, op, arg);
             }
             hud.busy |= over_pets;
-            let (forge, over_anvil) = anvil.frame(&mut canvas, &art, g, &ev, view_w);
-            if let Some(reroll) = forge {
-                g.action(link, ACT_FORGE, reroll as u8, 0);
+            if workshop::prompt(&mut canvas, &art, g, &ev, view_w) && page == ui::Page::Closed {
+                workshop::space(g);
             }
-            hud.busy |= over_anvil;
+            let (job, over_shop) = workshop::window(&mut canvas, &art, g, &ev, view_w, now);
+            if let Some((op, a, b)) = job {
+                g.action(link, ACT_WORKSHOP + op, a, b);
+            }
+            hud.busy |= over_shop;
             let (ascend_stat, over_ascend) = ascend.frame(&mut canvas, &art, g, &ev, view_w);
             if let Some(stat) = ascend_stat {
                 g.action(link, ACT_PRESTIGE, stat, 0);

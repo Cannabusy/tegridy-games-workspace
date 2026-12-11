@@ -24,4 +24,5 @@ pub mod shot;
 pub mod status;
 pub mod terrain;
 pub mod town;
+pub mod workshop;
 pub mod zones;

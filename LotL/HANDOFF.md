@@ -375,9 +375,8 @@ for 10 s" and "monsters don't stack".
   ability ones (Potent, Thrifty, Hasted), and uniques on Legendaries only (Twin: +1 projectile,
   Piercing, Undying: a second wind). Max grade rises with tier. Rolled on drop; bosses roll
   better. Old saves' plain bytes load as Common items.
-- **The Smith** (an anvil in the lobby at `town::ANVIL`; Space opens it, `client/src/anvil.rs`; the server only forges within `STATION_REACH` of it): Upgrade weapon (gold, `item::forge_cost`) raises the tier,
-  keeps the enchantments and grows one a grade (1 in 4: gains a rarity + new enchantment);
-  Reroll enchants keeps rarity, new enchantments. Residents' material upgrade keeps mods too.
+- **The Smith** is retired (2026-12-11): the forge and enchanting table are hideout stations
+  now (see "Hideout crafting stations" below). Residents' material upgrade keeps mods too.
 - **Firing comes from `item::fire_spec`** (shots, spread, rate, range, pierce) and ability
   cost/cooldown from `item::ability_cost`, used by both server and client prediction. Range
   stretches a volley's life (`shot::stretched_life`), sent in volley flag bits 3-5.
@@ -1313,3 +1312,36 @@ for 10 s" and "monsters don't stack".
 - Client: `client/src/restart.rs` slides a slim banner down from the top of the game view with the countdown. Any lost connection now goes back to the login screen (not character select); after a warning it says the server was updated and to reopen the launcher.
 - The release workflow writes the file (input `warn_secs`, default 60), waits it out, then removes it and restarts.
 - Heads-up (Austin): the release's first job writes `~/live/data/update-soon` (a Unix time) as the build starts; every world says in chat that an update is coming in about 10 minutes (`restart::SOON_TEXT`, again every 3 min until the countdown). The restart removes it; a failed or cancelled release removes it (`call_off` job). Files over an hour old are ignored. To warn by hand on the VPS: `echo $(( $(date +%s) + 120 )) > /home/lotl/live/data/restart` (delete the file to call it off).
+
+### Hideout crafting stations (2026-12-11, protocol 33)
+
+- Austin's art replaces the hand-made anvil: four stations in every hideout, three tiers each,
+  from his sheets in `art-src/stations/` (sliced by `python3 tools/import_stations.py` into
+  `content/sprites/props/stations/`, index entries `st-*`, drawn at `props::STATION_PX` art
+  pixels a tile). The lobby anvil (`town::ANVIL`, `props/anvil.png`, `client/src/anvil.rs`)
+  is gone, and so is the Smith's tier-up for gold (`Command::Forge`).
+- Rules in `shared/src/workshop.rs`, authority in `kernel/src/stations.rs` (`World::workshops`,
+  `Command::Workshop { op, a, b }`, wire `ACT_WORKSHOP + op`, `S_WORKSHOP` sent on change via
+  `petframe.rs`). Spots (`workshop::SPOTS`, tiles from the hideout pocket): Forge (12,14) with
+  its anvil (15,15), Workbench (11,23), Enchanting Table (27,14), Alchemy Table (28,30).
+  Walk up and press Space (`client/src/workshop.rs`). Minimap icons in the hideout.
+- **Forge** (forge or anvil): raises a worn item's rarity one step and keeps the item (same
+  tier): a new enchantment in the new slot (a weapon made Divine gets its awakened signature)
+  and one existing enchantment grows a grade (`item::forge_rarity`). Ore only:
+  `forge_ore` = 10 x rarity^2 x (item tier + 2). Forge tier caps rarity: Rare, Legendary, Divine.
+- **Enchanting Table**: rerolls a worn item's enchantments (same rarity) for gold
+  (`item::forge_cost(tier, true)`) or essence (12 x (tier+1) x (rarity+1)). Table tier biases
+  grades (`item::reroll_luck`: lesser of two rolls, one roll, greater of two).
+- **Workbench**: plain Common gear for your class (weapon, ability, armour) up to tier 2/4/6 by
+  bench tier, for herb/ore/essence (`bench_cost`). The hammer-and-saw and dust layers play over
+  the bench and the made item appears behind the dust (frame 13) and stays 4 s.
+- **Alchemy Table**: Healing and Mana Draughts at tier 1, Tincture of Fury at 2, Warding at 3,
+  1 or 5 at a time, from herbs (+ essence). Tiers 2-3 light up (idle on) when you are near.
+- **Upgrades**: materials only (`upgrade_cost`), one station at a time, `UPGRADE_SECS` 120 s to
+  tier 2 and 600 s to tier 3 (testing values, like the incubator's), counting while offline;
+  the station plays its working animation and can't be used meanwhile. Saved as a
+  `workshop=` field; account-wide like pets (`World::move_workshop` on purse moves).
+- Working animations are client-side for `JOB_SECS` (3 s) after a job. Headless:
+  `--station forge|bench|enchant|alchemy` opens the window; `forge:look` etc. only walks there.
+- Tests: `kernel/tests/workshop.rs`, `shared/src/workshop.rs`; the hostile-commands fuzz
+  covers `Command::Workshop`.

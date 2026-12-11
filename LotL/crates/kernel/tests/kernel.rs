@@ -289,7 +289,7 @@ fn lobby_realm_and_equipment() {
 #[test]
 fn quick_slots_pack_and_the_smith() {
     use lw_kernel::class::*;
-    use lw_kernel::item::{self, Ench, Mods, AT_PACK, AT_QUICK};
+    use lw_kernel::item::{self, AT_PACK, AT_QUICK};
     use lw_kernel::world::Command;
     let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
     let id = w.add_character(Kind::Visitor, 22, KNIGHT);
@@ -348,30 +348,6 @@ fn quick_slots_pack_and_the_smith() {
     w.command(id, Command::Recall);
     w.step();
 
-    // The Smith: an upgrade raises the tier and keeps the enchantments, for gold.
-    let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
-    w.chars[id as usize].equip[0] = item::weapon(KNIGHT, 0) | m.pack();
-    w.chars[id as usize].recompute();
-    w.chars[id as usize].gold += 1000;
-    w.ledger.gold_minted += 1000;
-    let att = me(&w).stats[ATT];
-    let gold = me(&w).gold + me(&w).bank;
-    // Away from the anvil nothing happens; at it, the Smith works.
-    w.command(id, Command::Forge { reroll: false });
-    w.step();
-    assert_eq!(me(&w).gold + me(&w).bank, gold);
-    w.chars[id as usize].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::ANVIL);
-    w.command(id, Command::Forge { reroll: false });
-    w.step();
-    let it = item::item(me(&w).equip[0]).unwrap();
-    assert_eq!(it.tier, 1);
-    assert!(it.mods.rarity >= 2 && it.mods.iter().any(|e| e.kind == 1) && it.mods.iter().any(|e| e.kind == 12));
-    assert!(me(&w).stats[ATT] >= att && att > stats_at(KNIGHT, 22, 1)[ATT], "the weapon's Mighty enchantment still counts");
-    assert_eq!(me(&w).gold + me(&w).bank, gold - item::forge_cost(0, false));
-    w.command(id, Command::Forge { reroll: true });
-    w.step();
-    assert_eq!(item::item(me(&w).equip[0]).unwrap().mods.rarity, it.mods.rarity);
-    assert_eq!(me(&w).gold + me(&w).bank, gold - item::forge_cost(0, false) - item::forge_cost(1, true));
     w.audit().expect("potions moved in and out of quick slots are all accounted for");
 }
 
@@ -1422,7 +1398,11 @@ fn hostile_commands_never_crash_or_mint() {
         town::station_at(w.town, town::HIDEOUT_PORTAL),
         town::station_at(w.town, town::SHOP),
         town::station_at(w.town, town::PRESTIGE),
-        town::station_at(w.town, town::ANVIL),
+        lw_kernel::workshop::spot(&w.terrain, 0),
+        lw_kernel::workshop::anvil(&w.terrain),
+        lw_kernel::workshop::spot(&w.terrain, 1),
+        lw_kernel::workshop::spot(&w.terrain, 2),
+        lw_kernel::workshop::spot(&w.terrain, 3),
         w.terrain.chest(0),
         w.terrain.realm(),
     ];
@@ -1467,7 +1447,7 @@ fn hostile_commands_never_crash_or_mint() {
             10 => Command::AbortOffer { slot: byte(x) },
             11 => Command::Collect { slot: byte(x) },
             12 => Command::Quote { code },
-            13 => Command::Forge { reroll: x & 1 == 0 },
+            13 => Command::Workshop { op: byte(x) % 8, a: byte(y), b: byte(mix(y)) },
             14 => Command::Recall,
             15 => Command::EnterRealm,
             16 => Command::Prestige { stat: byte(x) },

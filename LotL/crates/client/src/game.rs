@@ -300,6 +300,8 @@ pub struct Game {
     pub stats: NetStats,
     /// Your eggs and pets, the pets around you, and the Pets window.
     pub pets: crate::pets::Pets,
+    /// Your crafting stations in the hideout.
+    pub workshop: crate::workshop::Shop,
 }
 
 fn tiles_f(v: Fx) -> f32 {
@@ -382,6 +384,7 @@ impl Game {
             hurt_at: -1000.0,
             stats: NetStats::default(),
             pets: Default::default(),
+            workshop: Default::default(),
         })
     }
 
@@ -604,6 +607,12 @@ impl Game {
             Some(&lw_protocol::chat::S_FRIENDS) => {
                 if let Some(list) = lw_protocol::chat::decode_friends(b) {
                     self.friends = list;
+                }
+            }
+            Some(&S_WORKSHOP) => {
+                if let Some(text) = self.workshop.on_message(b, arrival) {
+                    let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+                    self.floats.push(Float { x, y, text, color: 0x9DFF7A, at: arrival, small: false });
                 }
             }
             Some(&S_PETBOOK) | Some(&S_PETS) => {

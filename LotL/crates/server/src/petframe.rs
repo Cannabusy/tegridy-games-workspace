@@ -1,5 +1,5 @@
 //! What the frame carries about pets: each online visitor's own pet book, ready to send when
-//! it changes, and every pet following a character, for the once-a-second "pets near you".
+//! it changes (and its crafting stations), and every pet following a character, for the once-a-second "pets near you".
 
 use lw_kernel::fx::{sq, tiles, V2};
 use lw_kernel::world::{Kind, World};
@@ -17,10 +17,18 @@ pub struct PetFrame {
     bytes: Vec<u8>,
     /// Every pet following an online, living character: where, and its wire record.
     near: Vec<(V2, [u8; PET_BYTES])>,
+    /// Each online visitor's crafting stations: (revision, start, length) into `bytes`.
+    shops: Vec<(u32, u32, u32)>,
 }
 
 pub fn build(world: &World) -> PetFrame {
-    let mut f = PetFrame { at: vec![(0, 0, 0); world.pets.len()], ..PetFrame::default() };
+    let mut f = PetFrame { at: vec![(0, 0, 0); world.pets.len()], shops: vec![(0, 0, 0); world.chars.len()], ..PetFrame::default() };
+    for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
+        let w = world.workshop(c.id);
+        let from = f.bytes.len();
+        w.encode(S_WORKSHOP, world.workshop_secs(c.id), &mut f.bytes);
+        f.shops[c.id as usize] = (w.rev, from as u32, (f.bytes.len() - from) as u32);
+    }
     for (id, book) in world.pets.iter().enumerate() {
         let Some(c) = world.chars.get(id) else { break };
         if !c.online || c.kind != Kind::Visitor {
@@ -41,6 +49,12 @@ impl PetFrame {
     /// A character's pet book message and its revision, if it has one.
     pub fn book(&self, ch: u32) -> Option<(u32, &[u8])> {
         let &(rev, at, len) = self.at.get(ch as usize)?;
+        (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
+    }
+
+    /// A character's crafting stations message and its revision.
+    pub fn workshop(&self, ch: u32) -> Option<(u32, &[u8])> {
+        let &(rev, at, len) = self.shops.get(ch as usize)?;
         (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
     }
 

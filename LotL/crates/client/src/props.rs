@@ -23,6 +23,8 @@ pub struct Prop {
     tiles: f32,
     scale: usize,
     sprites: Vec<Sprite>,
+    /// The topmost drawn pixel row over every frame.
+    top: usize,
 }
 
 impl Prop {
@@ -48,7 +50,13 @@ impl Prop {
         let a = d.get("anchor")?.items();
         let anchor = (a.first()?.num()? as f32, a.get(1)?.num()? as f32);
         let fps = d.get("fps").and_then(|f| f.num()).unwrap_or(0.0) as f32;
-        Some(Prop { frames, w, h: img.h, anchor, fps, tiles, scale: 0, sprites: Vec::new() })
+        let top = (0..img.h).find(|&y| (0..img.w).any(|x| img.rgba[(y * img.w + x) * 4 + 3] > 0)).unwrap_or(0);
+        Some(Prop { frames, w, h: img.h, anchor, fps, tiles, scale: 0, sprites: Vec::new(), top })
+    }
+
+    /// How far its art reaches above its anchor, in tiles (for a name over it).
+    pub fn rise(&self) -> f32 {
+        (self.anchor.1 - self.top as f32).max(0.0) * self.tiles / self.h as f32
     }
 
     pub fn frames(&self) -> usize {
@@ -119,8 +127,9 @@ pub struct Props {
     pub warp: Option<Prop>,
     pub sparkle: Option<Prop>,
     pub coins: Option<Prop>,
-    /// The Smith's corner in Pocket Dim: forge, stump and anvil (isometric, animated fire).
-    pub anvil: Option<Prop>,
+    /// The hideout's crafting stations (Austin's sheets, `tools/import_stations.py`): every
+    /// "st-" entry of the index, by name without the prefix.
+    pub stations: Vec<(String, Prop)>,
     /// Spell bursts from the effect packs, in the order of `BURSTS`.
     pub bursts: Vec<Option<Prop>>,
 }
@@ -136,7 +145,15 @@ pub const HEAVENS_FURY: u8 = 5;
 /// A grenade going off: flash, fireball, smoke (the Frag Grenade, and bombs that throw shards).
 pub const GRENADE_BLAST: u8 = 6;
 
+/// The crafting stations' art pixels to a tile.
+pub const STATION_PX: f32 = 19.0;
+
 impl Props {
+    /// A crafting station's strip by name ("forge2-work", "bench-dust", ...).
+    pub fn station(&self, name: &str) -> Option<&Prop> {
+        self.stations.iter().find(|(n, _)| n == name).map(|(_, p)| p)
+    }
+
     /// `dir` is the content pack's `sprites` folder.
     pub fn load(dir: &Path) -> Props {
         let index = lw_shared::pak::read_to_string(dir.join("props").join("index.json")).ok().and_then(|t| Json::parse(&t).ok());
@@ -145,7 +162,18 @@ impl Props {
             bags: read("bags", 0.85),
             chest: read("chest", 1.0),
             portals: [read("portal-green", 3.2), read("cave-hideout", 3.4), read("portal-white", 3.2)],
-            anvil: read("anvil", 3.4),
+            stations: match index.as_ref() {
+                Some(Json::Obj(entries)) => entries
+                    .iter()
+                    .filter_map(|(k, d)| {
+                        let name = k.strip_prefix("st-")?;
+                        // All at one scale: `STATION_PX` art pixels to a tile.
+                        let h = d.get("h")?.num()? as f32;
+                        Some((name.to_string(), Prop::read(dir, index.as_ref()?, k, h / STATION_PX)?))
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
             warp: read("warp", 2.9),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
@@ -154,7 +182,10 @@ impl Props {
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
-        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.anvil].into_iter().flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins].into_iter().flatten() {
+            p.rescale(tile_px);
+        }
+        for (_, p) in self.stations.iter_mut() {
             p.rescale(tile_px);
         }
         for p in self.bursts.iter_mut().chain(self.portals.iter_mut()).flatten() {

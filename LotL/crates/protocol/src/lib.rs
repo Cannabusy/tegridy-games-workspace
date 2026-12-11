@@ -16,7 +16,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 32;
+pub const PROTOCOL: u8 = 33;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -54,6 +54,8 @@ pub const S_PETS: u8 = 0x20;
 pub const PET_BYTES: usize = 4;
 /// The player's own eggs, incubator and pets, sent when they change: see `lw_shared::pet::Book::encode`.
 pub const S_PETBOOK: u8 = 0x21;
+/// The player's crafting stations, sent when they change: see `lw_shared::workshop::Workshop::encode`.
+pub const S_WORKSHOP: u8 = 0x22;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
@@ -69,12 +71,15 @@ pub const ACT_RECALL: u8 = 2;
 pub const ACT_ENTER: u8 = 3;
 /// Use the item in pack slot `a`.
 pub const ACT_USE: u8 = 4;
-/// The Smith, in the lobby: `a` 0 upgrades the worn weapon, 1 rerolls its enchantments.
+/// Retired (the lobby's Smith): the forge is a hideout station now (`ACT_WORKSHOP`).
 pub const ACT_FORGE: u8 = 5;
 /// The Ascendant, in the lobby: prestige at the highest level, raising stat `a` (`lw_shared::class::STAT_NAMES`).
 pub const ACT_PRESTIGE: u8 = 6;
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;
+/// The hideout's crafting stations: `ACT_WORKSHOP + op` (`lw_shared::workshop::OP_*`), with
+/// that op's two arguments.
+pub const ACT_WORKSHOP: u8 = 0x30;
 pub const ACTION_BYTES: usize = 5;
 
 pub const IN_MOVE: u8 = 1;

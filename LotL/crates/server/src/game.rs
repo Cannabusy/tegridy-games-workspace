@@ -205,6 +205,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
             h.world.restore_pets(ch, book, secs_left);
         }
+        if let Some(saved) = persist::take_field(&mut s.extra, "workshop") {
+            let (w, secs_left) = lw_kernel::workshop::Workshop::load(&saved);
+            h.world.restore_workshop(ch, w, secs_left);
+        }
         if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
             h.world.restore_prestige(ch, persist::parse_prestige(&saved));
         }
@@ -637,7 +641,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &prestige_field(&h.world, ch) });
+                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) });
             }
             let _ = saver.send(text);
         }
@@ -674,6 +678,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
 fn prestige_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let p = world.chars[ch as usize].prestige;
     if p == [0; lw_kernel::class::STAT_COUNT] { String::new() } else { format!("\tprestige={}", p.map(|n| n.to_string()).join(",")) }
+}
+
+/// A character's crafting stations as a save field, or nothing while all are at tier 1.
+fn workshop_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let w = world.workshop(ch);
+    if w.is_plain() { String::new() } else { format!("\tworkshop={}", w.save(world.workshop_secs(ch))) }
 }
 
 fn pets_field(world: &lw_kernel::world::World, ch: u32) -> String {
@@ -861,7 +871,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_RECALL => h.world.command(ch, Command::Recall),
         ACT_ENTER => h.world.command(ch, Command::EnterRealm),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
-        ACT_FORGE => h.world.command(ch, Command::Forge { reroll: a != 0 }),
+        k if k > ACT_WORKSHOP && k <= ACT_WORKSHOP + lw_kernel::workshop::OP_BREW => h.world.command(ch, Command::Workshop { op: k - ACT_WORKSHOP, a, b }),
         ACT_PRESTIGE => h.world.command(ch, Command::Prestige { stat: a }),
         ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),
         _ => {}

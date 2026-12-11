@@ -173,17 +173,6 @@
   ],
   "fps": 30
  },
- "anvil": {
-  "file": "props/anvil.png",
-  "frames": 4,
-  "w": 64,
-  "h": 64,
-  "anchor": [
-   32,
-   50
-  ],
-  "fps": 6
- },
  "cave-hideout": {
   "file": "props/cave-hideout.png",
   "frames": 8,
@@ -194,5 +183,302 @@
    54
   ],
   "fps": 6
+ },
+ "st-forge1-idle": {
+  "file": "props/stations/forge1-idle.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 0
+ },
+ "st-forge1-work": {
+  "file": "props/stations/forge1-work.png",
+  "frames": 4,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 8
+ },
+ "st-forge2-idle": {
+  "file": "props/stations/forge2-idle.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 0
+ },
+ "st-forge2-work": {
+  "file": "props/stations/forge2-work.png",
+  "frames": 4,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 8
+ },
+ "st-forge3-idle": {
+  "file": "props/stations/forge3-idle.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 0
+ },
+ "st-forge3-work": {
+  "file": "props/stations/forge3-work.png",
+  "frames": 4,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 8
+ },
+ "st-anvil-idle": {
+  "file": "props/stations/anvil-idle.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 0
+ },
+ "st-anvil-work": {
+  "file": "props/stations/anvil-work.png",
+  "frames": 6,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   63
+  ],
+  "fps": 10
+ },
+ "st-enchant1-idle": {
+  "file": "props/stations/enchant1-idle.png",
+  "frames": 6,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   50
+  ],
+  "fps": 6
+ },
+ "st-enchant1-work": {
+  "file": "props/stations/enchant1-work.png",
+  "frames": 12,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   50
+  ],
+  "fps": 10
+ },
+ "st-enchant2-idle": {
+  "file": "props/stations/enchant2-idle.png",
+  "frames": 4,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   50
+  ],
+  "fps": 6
+ },
+ "st-enchant2-work": {
+  "file": "props/stations/enchant2-work.png",
+  "frames": 12,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   50
+  ],
+  "fps": 10
+ },
+ "st-enchant3-idle": {
+  "file": "props/stations/enchant3-idle.png",
+  "frames": 4,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   50
+  ],
+  "fps": 6
+ },
+ "st-enchant3-work": {
+  "file": "props/stations/enchant3-work.png",
+  "frames": 12,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   50
+  ],
+  "fps": 10
+ },
+ "st-alchemy1-idle": {
+  "file": "props/stations/alchemy1-idle.png",
+  "frames": 1,
+  "w": 32,
+  "h": 64,
+  "anchor": [
+   16,
+   50
+  ],
+  "fps": 0
+ },
+ "st-alchemy1-work": {
+  "file": "props/stations/alchemy1-work.png",
+  "frames": 37,
+  "w": 32,
+  "h": 64,
+  "anchor": [
+   16,
+   50
+  ],
+  "fps": 12
+ },
+ "st-alchemy2-off": {
+  "file": "props/stations/alchemy2-off.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
+  ],
+  "fps": 0
+ },
+ "st-alchemy2-idle": {
+  "file": "props/stations/alchemy2-idle.png",
+  "frames": 4,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
+  ],
+  "fps": 5
+ },
+ "st-alchemy2-work": {
+  "file": "props/stations/alchemy2-work.png",
+  "frames": 12,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
+  ],
+  "fps": 9
+ },
+ "st-alchemy3-off": {
+  "file": "props/stations/alchemy3-off.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
+  ],
+  "fps": 0
+ },
+ "st-alchemy3-idle": {
+  "file": "props/stations/alchemy3-idle.png",
+  "frames": 8,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
+  ],
+  "fps": 5
+ },
+ "st-alchemy3-work": {
+  "file": "props/stations/alchemy3-work.png",
+  "frames": 8,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   54
+  ],
+  "fps": 9
+ },
+ "st-bench1": {
+  "file": "props/stations/bench1.png",
+  "frames": 1,
+  "w": 32,
+  "h": 64,
+  "anchor": [
+   16,
+   50
+  ],
+  "fps": 0
+ },
+ "st-bench2": {
+  "file": "props/stations/bench2.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   53
+  ],
+  "fps": 0
+ },
+ "st-bench3": {
+  "file": "props/stations/bench3.png",
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   53
+  ],
+  "fps": 0
+ },
+ "st-bench-tools": {
+  "file": "props/stations/bench-tools.png",
+  "frames": 29,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   31
+  ],
+  "fps": 12
+ },
+ "st-bench-dust": {
+  "file": "props/stations/bench-dust.png",
+  "frames": 29,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   31
+  ],
+  "fps": 12
  }
 }

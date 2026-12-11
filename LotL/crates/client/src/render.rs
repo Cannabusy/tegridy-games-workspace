@@ -65,6 +65,8 @@ enum Draw<'a> {
     /// A pet, by its owner's id; the Pet Sitter; her incubator.
     Pet(u16),
     Incubator,
+    /// A crafting station in the hideout (`STATIONS`: the forge's anvil).
+    Station(u8),
     /// The Ascendant in Pocket Dim (prestige).
     Ascendant,
     /// A bullet in flight: its volley and its index in it.
@@ -163,7 +165,6 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, color);
     }
     crate::trade::draw_world(c, art, g, v, now);
-    crate::anvil::draw_world(c, art, g, v, now);
     for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
         let d = g.content.dungeon(p.dungeon);
         portal(c, art, v, p.x, p.y, Portal::Tint(d.color), d.color, now);
@@ -258,6 +259,10 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         if k != 0 {
             order.push((sx, sy, Draw::Incubator));
         }
+    }
+    for (st, x, y) in crate::workshop::places(g).into_iter().filter(|p| v.sees(p.1, p.2)) {
+        let (sx, sy) = v.at(x, y);
+        order.push((sx, sy, Draw::Station(st)));
     }
     let (ax, ay) = crate::prestige::place(g);
     if g.in_lobby() && v.sees(ax, ay) {
@@ -450,6 +455,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Pet(_) => {}
             Draw::Decor(k) => art.decor.draw(c, *k, sx, sy, v.tile),
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
+            Draw::Station(st) => crate::workshop::draw_station(c, art, g, v, now, *st, sx, sy),
             Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
             Draw::Bullet(..) => {}
         }
