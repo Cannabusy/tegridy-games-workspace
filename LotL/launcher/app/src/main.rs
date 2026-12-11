@@ -78,8 +78,20 @@ fn restart(me: &PathBuf) -> Result<(), String> {
 
 fn main() {
     // A launcher that just replaced itself leaves the old copy behind for us to remove.
+    // It is still running for a moment while it fades out (Windows won't delete a running exe),
+    // so keep trying for a few seconds.
     if let Ok(me) = std::env::current_exe() {
-        let _ = std::fs::remove_file(me.with_extension("old"));
+        let old = me.with_extension("old");
+        if old.exists() {
+            std::thread::spawn(move || {
+                for _ in 0..40 {
+                    if std::fs::remove_file(&old).is_ok() || !old.exists() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
+            });
+        }
     }
     let a = args();
     if a.check {
