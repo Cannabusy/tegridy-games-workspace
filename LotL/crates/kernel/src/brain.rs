@@ -667,7 +667,7 @@ impl Brain {
             let mut price = self.price(item, Side::Buy, tick);
             if item == POTION {
                 // Nobody pays more for a potion than the shop asks.
-                price = price.min(town::SHOP_LINES[0].price - 1);
+                price = price.min(town::SHOP_POTION_PRICE - 1);
             }
             let qty = needs[item].min((budget / price) as u32);
             if qty > 0 {

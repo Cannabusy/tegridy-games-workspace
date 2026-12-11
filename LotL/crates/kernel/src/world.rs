@@ -13,7 +13,7 @@ use crate::status;
 use crate::item::{self, Effect, Gear, AT_BAG, AT_PACK, AT_QUICK, BAG_SLOTS, EQUIP_SLOTS, PACK_SLOTS, QUICK_MAX, QUICK_SLOTS};
 use crate::exchange::Exchange;
 use crate::market::{Market, Refund, Side};
-use crate::town::{self, Goods, Station, OFFER_SLOTS, VAULT_MAX, VAULT_START, VAULT_STEP};
+use crate::town::{self, Station, OFFER_SLOTS, VAULT_MAX, VAULT_START, VAULT_STEP};
 use crate::monster::{deg_x10, Aim, Attack, Move};
 use crate::rng::{below, mix, roll, StateHash};
 use crate::shot::shot_pos;
@@ -95,7 +95,7 @@ pub enum Command {
     /// (with 255, every stack of it first), the rest stays; anything else swaps.
     Vault { slot: u8, pack: u8, into_bank: bool },
     /// Buy from the shop, in a safe place.
-    ShopBuy { line: u8, qty: u32 },
+    ShopBuy { code: u64, qty: u32 },
     /// A gold package from the Esc menu's Shop (`town::GOLD_PACKS`). No payment backend yet:
     /// the gold is simply granted, anywhere.
     BuyGold { pack: u8 },
@@ -3052,19 +3052,43 @@ impl World {
                 if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
                     return;
                 }
-                // A material: onto its stacks on the far side first.
                 let from = if into_bank { (pack != 255).then(|| self.chars[i].pack.get(pack as usize).copied()).flatten() } else { (slot != 255).then(|| self.vaults[i].get(slot as usize).copied()).flatten() };
-                if let Some(kind) = from.and_then(item::material_of) {
+                // A consumable stack leaving the bank comes apart: into the quick slots first,
+                // then one to a free pack slot (the one dropped on, or every free one); what
+                // does not fit stays banked.
+                if let (false, Some(kind)) = (into_bank, from.and_then(item::consumable_of)) {
+                    let g = from.unwrap_or(0);
+                    let n = item::stack_count(g);
+                    let c = &mut self.chars[i];
+                    let mut out = if c.kind == Kind::Visitor { c.quick_give(kind, n) } else { 0 };
+                    if kind == 0 {
+                        self.ledger.minted[POTION] += out as u64;
+                    }
+                    let single = item::with_stack(g, 1) & !(0xFF << item::STACK_SHIFT);
+                    let spots: Vec<usize> = if pack == 255 { (0..PACK_SLOTS).filter(|&k| c.pack[k] == 0).collect() } else { (pack as usize..pack as usize + 1).filter(|&k| k < PACK_SLOTS && c.pack[k] == 0).collect() };
+                    for k in spots {
+                        if out < n {
+                            c.pack[k] = single;
+                            out += 1;
+                        }
+                    }
+                    self.vaults[i][slot as usize] = item::with_stack(g, n - out);
+                    c.inv_rev += 1;
+                    self.exchange.rev[i] += 1;
+                    return;
+                }
+                // A material or consumable: onto its stacks on the far side first.
+                if let Some(id) = from.and_then(item::bank_stack) {
                     let n = item::stack_count(from.unwrap_or(0));
                     let far: &mut [item::Gear] = if into_bank { &mut self.vaults[i] } else { &mut self.chars[i].pack };
                     let target = if into_bank { slot } else { pack };
                     // Onto a stack of the same, it joins as far as there is room (maybe none).
                     let mut joined = target == 255;
                     let moved = if target == 255 {
-                        item::stack_into(far, kind, n)
+                        item::stack_id_into(far, id, n)
                     } else {
                         match far.get_mut(target as usize) {
-                            Some(g) if item::material_of(*g) == Some(kind) => {
+                            Some(g) if *g != 0 && item::bank_stack(*g) == Some(id) => {
                                 joined = true;
                                 let k = n.min(item::STACK_MAX.saturating_sub(item::stack_count(*g)));
                                 *g = item::with_stack(*g, item::stack_count(*g) + k);
@@ -3097,8 +3121,8 @@ impl World {
                 let (a, b, n) = (a as usize, b as usize, self.vaults[i].len());
                 if a < n && b < n && a != b && matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
                     let v = &mut self.vaults[i];
-                    // A material onto a stack of the same joins it as far as there is room.
-                    match (item::material_of(v[a]), item::material_of(v[b])) {
+                    // A stack onto a stack of the same joins it as far as there is room.
+                    match (item::bank_stack(v[a]), item::bank_stack(v[b])) {
                         (Some(x), Some(y)) if x == y => {
                             let k = item::stack_count(v[a]).min(item::STACK_MAX - item::stack_count(v[b]));
                             v[b] = item::with_stack(v[b], item::stack_count(v[b]) + k);
@@ -3114,18 +3138,19 @@ impl World {
                     return;
                 }
                 let v = &mut self.vaults[i];
-                let mut mats = [0u32; 3];
+                // Materials, then consumables, merged into full stacks; then the rest.
+                let mut stacks: std::collections::BTreeMap<(u8, u8), u32> = Default::default();
                 let mut rest: Vec<Gear> = Vec::new();
                 for &g in v.iter().filter(|&&g| g != 0) {
-                    match item::material_of(g) {
-                        Some(k) if (k as usize) < mats.len() => mats[k as usize] += item::stack_count(g),
-                        _ => rest.push(g),
+                    match item::bank_stack(g) {
+                        Some(id) => *stacks.entry((item::material_of(g).is_none() as u8, id)).or_default() += item::stack_count(g),
+                        None => rest.push(g),
                     }
                 }
                 rest.sort_by_key(|&g| item::bank_order(g));
                 v.iter_mut().for_each(|g| *g = 0);
-                for (k, &n) in mats.iter().enumerate() {
-                    item::stack_into(v, k as u8, n);
+                for (&(_, id), &n) in &stacks {
+                    item::stack_id_into(v, id, n);
                 }
                 let mut at = v.iter().position(|&g| g == 0).unwrap_or(v.len());
                 for g in rest {
@@ -3147,26 +3172,44 @@ impl World {
                 self.vaults[i].resize(n, 0);
                 self.exchange.rev[i] += 1;
             }
-            Command::ShopBuy { line, qty } => {
-                let Some(l) = town::SHOP_LINES.get(line as usize) else { return };
-                let qty = if l.goods == Goods::Potion { qty.clamp(1, 100).min(potion_room(&self.chars[i])) } else { 1 };
-                let cost = town::shop_price(l, &self.content.dungeons) * qty as i64;
-                let c = &mut self.chars[i];
-                if c.bank < cost || qty == 0 {
+            Command::ShopBuy { code, qty } => {
+                // Anything from `town::shop_catalogue`, at `town::shop_cost`. Consumables come
+                // by the handful (into the quick slots, then the pack); the rest one at a time.
+                if !town::shop_catalogue(&self.content.dungeons).contains(&code) {
                     return;
                 }
-                match l.goods {
-                    Goods::Potion => {
+                let Some(each) = town::shop_cost(code, &self.content.dungeons) else { return };
+                let consumable = if code == town::stackable(POTION) { Some(0) } else { item::consumable_of(code) };
+                let c = &mut self.chars[i];
+                let room = match consumable {
+                    Some(k) if c.kind == Kind::Visitor => c.quick_room(k) + c.pack.iter().filter(|&&x| x == 0).count() as u32,
+                    Some(_) => u32::MAX,
+                    None => c.pack.iter().any(|&x| x == 0) as u32,
+                };
+                let qty = if consumable.is_some() { qty.clamp(1, 100) } else { 1 }.min(room);
+                let cost = each * qty as i64;
+                if qty == 0 || c.bank < cost {
+                    return;
+                }
+                match consumable {
+                    Some(0) => {
                         let minted = give_potions(c, qty);
                         self.ledger.minted[POTION] += minted as u64;
                     }
-                    goods => {
-                        let id = town::shop_item(goods, c.class);
-                        let (Some(free), Some(_)) = (free_pack(c), item::item(id)) else { return };
-                        if matches!(goods, Goods::Key(d) if d as usize >= self.content.dungeons.len()) {
-                            return;
+                    Some(k) => {
+                        let placed = if c.kind == Kind::Visitor { c.quick_give(k, qty) } else { 0 };
+                        let mut left = qty - placed;
+                        for x in c.pack.iter_mut().filter(|x| **x == 0) {
+                            if left > 0 {
+                                *x = item::consumable(k);
+                                left -= 1;
+                            }
                         }
-                        c.pack[free] = id;
+                        c.inv_rev += 1;
+                    }
+                    None => {
+                        let Some(free) = free_pack(c) else { return };
+                        c.pack[free] = code;
                         c.inv_rev += 1;
                     }
                 }

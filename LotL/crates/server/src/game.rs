@@ -908,7 +908,7 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
     }
     let cmd = match r.op {
         TR_VAULT => Command::Vault { slot: r.a, pack: r.b, into_bank: r.qty == 1 },
-        TR_SHOP_BUY => Command::ShopBuy { line: r.a, qty: r.qty },
+        TR_SHOP_BUY => Command::ShopBuy { code: r.code, qty: r.qty },
         TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price as i64 },
         TR_ABORT => Command::AbortOffer { slot: r.a },
         TR_COLLECT if r.a == 255 => {

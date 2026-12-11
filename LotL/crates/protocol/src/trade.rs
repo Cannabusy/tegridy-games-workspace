@@ -11,7 +11,7 @@ pub const TRADE_BYTES: usize = 20;
 /// Move between bank slot `a` and pack slot `b` (255: the first free one); `qty` 1 means into
 /// the bank, 0 out of it. Materials join stacks of the same; anything else swaps.
 pub const TR_VAULT: u8 = 1;
-/// Buy `qty` of shop line `a`.
+/// Buy `qty` of `code` from the shop (`town::shop_catalogue`).
 pub const TR_SHOP_BUY: u8 = 2;
 /// Sell the item in pack slot `a` to the shop.
 // 3 was selling to the shop, which no longer buys anything.

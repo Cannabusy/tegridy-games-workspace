@@ -600,9 +600,17 @@ for 10 s" and "monsters don't stack".
   best tier first). Double-click takes one
   out. A `Vault` slot or pack of 255 means "the first free one". Old saves with 48 slots keep
   48. R or the way out takes you back to the lobby.
-- **Shop** (`town::SHOP_LINES`): potions, tier 1-2 gear for your class, two dungeon keys. It
-  never buys anything (`town::base_value` is only the Market's first price suggestion). Also
-  reachable from Esc > Shop in a safe place.
+- **Shop** (Pocket Dim stall only; walking away closes it; Esc > Shop is only Purchase Gold):
+  Austin (2026-12-11) wants every item in it. `town::shop_catalogue` = health/mana potions,
+  tinctures, every weapon/ability/armour/ring of every tier for every class (plain; a "My
+  class / All classes" toggle), every non-legendary dungeon key, and the Bank Expansion (not
+  the Gold Pouch, eggs or materials). `town::shop_cost`: gear and rings 2x their plain worth,
+  keys 1.5x, potions 25, tinctures 120, bank expansion 750. Always above the Market default.
+  `Command::ShopBuy { code, qty }` (`TR_SHOP_BUY` with `code`, protocol 34); consumables by
+  up to 100 (quick slots, then pack). Never buys anything back.
+- **Consumables stack in the bank** up to 99 a slot (`item::bank_stack`, `stack_id_into`; the
+  count is the same top byte as materials). Out of the bank a consumable stack comes apart:
+  quick slots first (`quick_give`), then one per free pack slot; the rest stays banked.
 - **Market** (`kernel/src/exchange.rs`), after OSRS's Grand Exchange: 12 offer slots (Austin 2026-12-11; no board in the window), buy/sell
   offers matched best price first, oldest first, always at the price of the offer that was
   there first; your own offers match each other too; escrow taken on placing; offers keep

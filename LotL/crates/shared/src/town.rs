@@ -97,22 +97,6 @@ pub fn hideout_tile(x: i32, y: i32) -> u8 {
 
 // ---- The shop -------------------------------------------------------------------------------
 
-/// What a shop line sells. Gear is made for the buyer's class.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Goods {
-    /// A health potion (the stackable `POTION` count every character has).
-    Potion,
-    /// The buyer's class weapon, ability or armour, of this tier.
-    Gear { slot: u8, tier: u8 },
-    /// The key to a dungeon (by its place in the content pack).
-    Key(u8),
-}
-
-pub struct ShopLine {
-    pub goods: Goods,
-    pub price: i64,
-}
-
 /// A gold package bought with real money, from the Esc menu's Shop.
 pub struct GoldPack {
     pub name: &'static str,
@@ -134,28 +118,52 @@ pub const GOLD_PACKS: [GoldPack; 6] = [
     GoldPack { name: "Dragon's Hoard", cents: 10000, gold: 13_000, badge: "Best value" },
 ];
 
-pub const SHOP_LINES: [ShopLine; 9] = [
-    ShopLine { goods: Goods::Potion, price: 25 },
-    ShopLine { goods: Goods::Gear { slot: item::WEAPON, tier: 1 }, price: 250 },
-    ShopLine { goods: Goods::Gear { slot: item::ABILITY, tier: 1 }, price: 200 },
-    ShopLine { goods: Goods::Gear { slot: item::ARMOR, tier: 1 }, price: 200 },
-    ShopLine { goods: Goods::Gear { slot: item::WEAPON, tier: 2 }, price: 900 },
-    ShopLine { goods: Goods::Gear { slot: item::ABILITY, tier: 2 }, price: 750 },
-    ShopLine { goods: Goods::Gear { slot: item::ARMOR, tier: 2 }, price: 750 },
-    // Key prices come from the dungeon (`shop_price`); these are only what they work out to.
-    ShopLine { goods: Goods::Key(0), price: 600 },
-    ShopLine { goods: Goods::Key(3), price: 3600 },
-];
+/// What the shop asks for a health potion (residents never pay more on the Market).
+pub const SHOP_POTION_PRICE: i64 = 25;
 
-/// The item id a shop line gives a character of this class (0 for a potion).
-pub fn shop_item(goods: Goods, class: u8) -> item::Gear {
-    match goods {
-        Goods::Potion => 0,
-        Goods::Gear { slot: item::WEAPON, tier } => item::weapon(class, tier),
-        Goods::Gear { slot: item::ABILITY, tier } => item::ability(class, tier),
-        Goods::Gear { tier, .. } => item::armor(class, tier),
-        Goods::Key(d) => item::key(d),
+/// Everything the Pocket Dim shop sells (Austin: every item in the game): consumables (the
+/// health potion as its stackable code), every weapon, ability, armour and ring of every
+/// tier (plain), the key of every dungeon that has one, and the bank expansion. Not the Gold
+/// Pouch, pet eggs (the Pet Sitter sells those) or crafting materials (those are earned).
+pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
+    let mut all = vec![stackable(3)];
+    for id in 1..=255u8 {
+        let Some(it) = item::item(id as item::Gear) else { continue };
+        let ok = match it.slot {
+            item::POTION => it.kind > 0,
+            item::WEAPON | item::ABILITY | item::ARMOR | item::RING => true,
+            item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| !d.legendary),
+            item::TOKEN => id == item::BANK_EXPANSION,
+            _ => false,
+        };
+        if ok {
+            all.push(id as u64);
+        }
     }
+    all
+}
+
+/// What the shop asks for one of a catalogue thing (`shop_catalogue`), if it sells it:
+/// always above what it goes for on the Market by default, so trading stays worth it.
+/// Gear twice its plain worth, keys half again their worth, consumables a set price, and
+/// the bank expansion a little over what eight more slots cost at the chest.
+pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i64> {
+    if code == stackable(3) {
+        return Some(SHOP_POTION_PRICE);
+    }
+    if code & STACKABLE != 0 {
+        return None;
+    }
+    let it = item::item(code)?;
+    let round = |v: i64, to: i64| (v + to - 1) / to * to;
+    Some(match it.slot {
+        item::POTION if it.kind == 1 => SHOP_POTION_PRICE,
+        item::POTION if it.kind > 1 => 120,
+        item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| !d.legendary)?) * 3 / 2, 50),
+        item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
+        item::WEAPON | item::ABILITY | item::ARMOR | item::RING => round(default_price(item::plain_gear(code)) * 2, 10),
+        _ => return None,
+    })
 }
 
 /// What the stackables are worth by default: herb, ore, essence, health potion. A potion is
@@ -185,15 +193,6 @@ pub fn price_in(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> i64 {
     }
 }
 
-/// What the shop asks for a line: keys at half again their worth (rounded to 50), so the
-/// Market is always the cheaper way to buy one; the rest as listed.
-pub fn shop_price(line: &ShopLine, dungeons: &[crate::dungeon::DungeonDef]) -> i64 {
-    match line.goods {
-        Goods::Key(d) => dungeons.get(d as usize).map_or(line.price, |d| (key_price(d) * 3 / 2 + 49) / 50 * 50),
-        _ => line.price,
-    }
-}
-
 /// What something is worth by default, in gold: the Market's guide before anything has sold,
 /// and the price residents start from when they buy and sell. The shop never buys anything
 /// back; gold only changes hands between players (and residents, who play like them).
@@ -209,7 +208,7 @@ pub fn default_price(code: u64) -> i64 {
     let plain = match it.slot {
         item::KEY => 450,
         item::TOKEN if it.kind == 1 => 60,
-        item::TOKEN => 50_000,
+        item::TOKEN => VAULT_UPGRADE_PRICE,
         item::POTION => 20,
         item::RING => RING_PRICES[it.tier as usize & 3],
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(6)],
@@ -323,13 +322,16 @@ mod tests {
         assert!(all.iter().all(|&c| tradeable(c)));
         assert!(all.contains(&stackable(3)));
         assert!(!tradeable(0) && !tradeable(STACKABLE | 9));
-        for line in &SHOP_LINES {
-            for class in crate::class::PLAYABLE {
-                let id = shop_item(line.goods, class);
-                assert!(line.goods == Goods::Potion || item::item(id).is_some());
-                // What it goes for on the Market is always under the shop's price.
-                assert!(matches!(line.goods, Goods::Potion | Goods::Key(_)) || default_price(id) < line.price);
-            }
+        let dungeons = crate::content::Content::shipped().dungeons;
+        let shop = shop_catalogue(&dungeons);
+        assert!(shop.contains(&(item::BANK_EXPANSION as u64)) && !shop.contains(&(item::GOLD_POUCH as u64)));
+        for class in crate::class::PLAYABLE {
+            assert!(shop.contains(&item::weapon(class, 6)) && shop.contains(&item::armor(class, 1)));
+        }
+        for &code in &shop {
+            let cost = shop_cost(code, &dungeons).expect("priced");
+            // What it goes for on the Market is always under the shop's price.
+            assert!(cost > price_in(code, &dungeons), "{code}");
         }
         // The chests sit inside the room, apart from each other and from the door.
         for &(x, y) in &CHESTS {

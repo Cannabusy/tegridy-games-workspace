@@ -18,7 +18,7 @@ use lw_draw::platform::*;
 use lw_protocol::*;
 use lw_shared::fx::ONE;
 use lw_shared::item;
-use lw_shared::town::{self, Goods, Station, OFFER_SLOTS, STACKABLE, STACK_NAMES};
+use lw_shared::town::{self, Station, OFFER_SLOTS, STACKABLE, STACK_NAMES};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Window {
@@ -101,6 +101,13 @@ pub struct Trade {
     pub pack_hover: Option<u8>,
     /// The bank window just opened: the sidebar shows the inventory.
     pub bank_opened: bool,
+    /// The shop: its tab, first row shown, the thing chosen, whether gear for every class
+    /// shows, and where it was drawn (for the mouse wheel).
+    shop_tab: u8,
+    shop_top: usize,
+    shop_pick: u64,
+    shop_all: bool,
+    shop_rect: Option<(i32, i32, i32, i32)>,
     /// The bank's search text, whether it has the keyboard, and the category shown
     /// (`BANK_TABS`; 0 is everything).
     bank_search: String,
@@ -345,6 +352,12 @@ impl Trade {
 
     /// The mouse wheel over the bank scrolls it. True if it took the wheel.
     pub fn wheel(&mut self, ev: &Events) -> bool {
+        if let Some((x, y, w, h)) = self.shop_rect.filter(|_| matches!(self.open, Some(Window::Shop))) {
+            if ev.wheel != 0 && inside(ev, x, y, w, h) {
+                self.shop_top = (self.shop_top as i32 - ev.wheel.signum()).max(0) as usize;
+                return true;
+            }
+        }
         match self.bank_rect {
             Some((x, y, w, h)) if ev.wheel != 0 && inside(ev, x, y, w, h) => {
                 self.bank_top = (self.bank_top as i32 - ev.wheel.signum()).max(0) as usize;
@@ -412,7 +425,7 @@ impl Trade {
         match (self.open, here) {
             (Some(Window::Bank(k)), Some(Station::Chest(j))) if k != j => self.open = Some(Window::Bank(j)),
             (Some(Window::Bank(_)), Some(Station::Chest(_))) => {}
-            (Some(Window::Shop), _) if g.me.flags & SELF_SAFE != 0 && here != Some(Station::Exchange) => {}
+            (Some(Window::Shop), Some(Station::Shop)) => {}
             (Some(Window::Exchange), Some(Station::Exchange)) => {}
             (Some(Window::Gold), _) => {}
             (_, Some(Station::Chest(k))) if self.shut != Some(k) => self.open = Some(Window::Bank(k)),
@@ -713,43 +726,114 @@ impl Trade {
     // ---- The shop ---------------------------------------------------------------------------
 
     fn shop(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
-        let (w, h) = (560, 74 + town::SHOP_LINES.len() as i32 * 40 + 36);
+        const TABS: [&str; 7] = ["Potions", "Weapons", "Abilities", "Armour", "Rings", "Keys", "Other"];
+        const COLS: usize = 10;
+        const ROWS: usize = 4;
+        let (cw, chh) = (60, 78);
+        let (w, h) = (COLS as i32 * cw + 32, 150 + ROWS as i32 * chh + 70);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Shop");
+        self.shop_rect = Some((x, y, w, h));
         if close {
             self.open = None;
             return;
         }
         Self::gold_line(c, art, g, x + 16, y + 40);
-        if button(c, &art.small, ev, x + w - 160, y + 36, 110, 26, "Buy gold", true) {
-            self.open = Some(Window::Gold);
-            return;
-        }
         let bank = g.trade.as_ref().map_or(g.me.gold as u64, |t| t.bank) as i64;
-        for (i, line) in town::SHOP_LINES.iter().enumerate() {
-            let ry = y + 66 + i as i32 * 40;
-            let id = town::shop_item(line.goods, g.class);
-            let code = if line.goods == Goods::Potion { town::stackable(3) } else { id as u64 };
-            let known = line.goods == Goods::Potion || matches!(line.goods, Goods::Key(d) if (d as usize) < g.content.dungeons.len()) || matches!(line.goods, Goods::Gear { .. });
-            if !known {
-                continue;
+        let tab_of = |code: u64| -> u8 {
+            match item::item(code).map(|it| it.slot) {
+                _ if code & STACKABLE != 0 => 0,
+                Some(item::POTION) => 0,
+                Some(item::WEAPON) => 1,
+                Some(item::ABILITY) => 2,
+                Some(item::ARMOR) => 3,
+                Some(item::RING) => 4,
+                Some(item::KEY) => 5,
+                _ => 6,
             }
-            c.fill(x + 12, ry, w - 24, 36, if i % 2 == 0 { 0x0C151F } else { PANEL });
-            if let Some(sprite) = code_icon(art, code) {
-                c.blit_scaled(sprite, x + 32, ry + 18, fit_k(30), &Look::PLAIN);
+        };
+        let mut tx = x + 16;
+        for (i, t) in TABS.iter().enumerate() {
+            let bw = art.small.width(t) + 22;
+            if button(c, &art.small, ev, tx, y + 68, bw, 28, t, true) {
+                self.shop_tab = i as u8;
+                self.shop_top = 0;
             }
-            c.text(&art.body, x + 58, ry + 7, &code_name(g, code), FROST);
-            let each = town::shop_price(line, &g.content.dungeons);
-            let price = gold_text(each as u64);
-            coin(c, art, x + w - 230, ry + 18);
-            c.text(&art.body, x + w - 216, ry + 7, &price, RESIN);
-            if button(c, &art.small, ev, x + w - 140, ry + 4, 58, 28, "Buy", bank >= each) {
-                out.push(TradeReq { op: TR_SHOP_BUY, a: i as u8, qty: 1, ..TradeReq::default() });
+            if self.shop_tab == i as u8 {
+                c.fill(tx + 4, y + 93, bw - 8, 3, ACCENT);
             }
-            if line.goods == Goods::Potion && button(c, &art.small, ev, x + w - 76, ry + 4, 58, 28, "x10", bank >= each * 10) {
-                out.push(TradeReq { op: TR_SHOP_BUY, a: i as u8, qty: 10, ..TradeReq::default() });
+            tx += bw + 6;
+        }
+        let gear_tab = (1..=3).contains(&self.shop_tab);
+        if gear_tab {
+            let label = if self.shop_all { "All classes" } else { "My class" };
+            if button(c, &art.small, ev, x + w - 16 - 110, y + 68, 110, 28, label, true) {
+                self.shop_all = !self.shop_all;
+                self.shop_top = 0;
             }
         }
-        c.text(&art.small, x + 16, y + h - 26, "The shop doesn't buy. Sell to other players at the Market.", MUTE);
+        let list: Vec<u64> = town::shop_catalogue(&g.content.dungeons)
+            .into_iter()
+            .filter(|&code| tab_of(code) == self.shop_tab)
+            .filter(|&code| !gear_tab || self.shop_all || item::item(code).is_some_and(|it| it.fits(g.class, it.slot)))
+            .collect();
+        let rows = list.len().div_ceil(COLS);
+        let top_max = rows.saturating_sub(ROWS);
+        self.shop_top = self.shop_top.min(top_max);
+        let (gx, gy) = (x + 16, y + 108);
+        let mut hover = None;
+        for (n, &code) in list.iter().enumerate().skip(self.shop_top * COLS).take(ROWS * COLS) {
+            let k = n - self.shop_top * COLS;
+            let (bx, by) = (gx + (k % COLS) as i32 * cw, gy + (k / COLS) as i32 * chh);
+            let Some(each) = town::shop_cost(code, &g.content.dungeons) else { continue };
+            let picked = self.shop_pick == code;
+            let hot = inside(ev, bx, by, cw - 6, chh - 6);
+            c.fill(bx, by, cw - 6, chh - 6, if picked { 0x163247 } else { 0x0C151F });
+            c.outline(bx, by, cw - 6, chh - 6, if picked || hot { ACCENT } else { LINE });
+            if let Some(sprite) = code_icon(art, code) {
+                c.blit_scaled(sprite, bx + (cw - 6) / 2, by + 24, fit_k(40), &Look::PLAIN);
+            }
+            let p = gold_text(each as u64);
+            c.text(&art.small, bx + (cw - 6 - art.small.width(&p)) / 2, by + chh - 28, &p, if bank >= each { RESIN } else { EMBER });
+            if hot {
+                hover = Some(code);
+                if ev.click {
+                    self.shop_pick = code;
+                }
+            }
+        }
+        if list.is_empty() {
+            c.text(&art.small, gx, gy + 10, "Nothing here.", MUTE);
+        }
+        if top_max > 0 {
+            let (bx, by, bh) = (x + w - 12, gy, ROWS as i32 * chh - 6);
+            c.fill(bx, by, 6, bh, 0x0A1016);
+            let thumb = (bh * ROWS as i32 / rows as i32).max(16);
+            c.fill(bx, by + (bh - thumb) * self.shop_top as i32 / top_max as i32, 6, thumb, LINE);
+        }
+        // The chosen thing: its name and price, and the buy buttons.
+        let fy = gy + ROWS as i32 * chh + 4;
+        c.fill(x + 12, fy, w - 24, 44, 0x0C151F);
+        match town::shop_cost(self.shop_pick, &g.content.dungeons).filter(|_| list.contains(&self.shop_pick)) {
+            Some(each) => {
+                let code = self.shop_pick;
+                c.text(&art.body, x + 22, fy + 10, &code_name(g, code), FROST);
+                let consumable = code & STACKABLE != 0 || item::consumable_of(code).is_some();
+                let (bx, n10) = (x + w - 16 - 80, consumable);
+                if button(c, &art.small, ev, bx, fy + 7, 72, 30, "Buy", bank >= each) {
+                    out.push(TradeReq { op: TR_SHOP_BUY, code, qty: 1, ..TradeReq::default() });
+                }
+                if n10 && button(c, &art.small, ev, bx - 80, fy + 7, 72, 30, "Buy 10", bank >= each * 10) {
+                    out.push(TradeReq { op: TR_SHOP_BUY, code, qty: 10, ..TradeReq::default() });
+                }
+            }
+            None => {
+                c.text(&art.small, x + 22, fy + 14, "Click an item to choose it.", MUTE);
+            }
+        }
+        c.text(&art.small, x + 16, y + h - 24, "The shop doesn't buy. Sell to other players at the Market.", MUTE);
+        if let Some(code) = hover {
+            self.tip = crate::ui::item_tip(g, code);
+        }
     }
 
     // ---- The Market -----------------------------------------------------------------------

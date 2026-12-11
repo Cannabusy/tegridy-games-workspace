@@ -795,16 +795,20 @@ fn hideout_bank_shop_and_exchange() {
     w.ledger.gold_minted += 1000 - START_GOLD;
     let bank = w.chars[a as usize].bank;
     let potions = w.chars[a as usize].inv[POTION];
-    run(&mut w, a, Command::ShopBuy { line: 0, qty: 4 });
+    let potion = town::stackable(POTION);
+    run(&mut w, a, Command::ShopBuy { code: potion, qty: 4 });
     assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (bank - 100, potions + 4));
-    run(&mut w, a, Command::ShopBuy { line: 1, qty: 1 });
     let sword = item::weapon(KNIGHT, 1);
+    let each = town::shop_cost(sword, &w.content.dungeons).unwrap();
+    run(&mut w, a, Command::ShopBuy { code: sword, qty: 1 });
     assert_eq!(w.chars[a as usize].pack[0], sword);
-    assert_eq!(w.chars[a as usize].bank, bank - 350);
-    run(&mut w, a, Command::ShopBuy { line: 8, qty: 1 });
-    assert_eq!(w.chars[a as usize].bank, bank - 350, "too dear: nothing happens");
-    run(&mut w, a, Command::ShopBuy { line: 1, qty: 1 });
-    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 600, sword));
+    assert_eq!(w.chars[a as usize].bank, bank - 100 - each);
+    run(&mut w, a, Command::ShopBuy { code: item::weapon(KNIGHT, 6), qty: 1 });
+    assert_eq!(w.chars[a as usize].bank, bank - 100 - each, "too dear: nothing happens");
+    run(&mut w, a, Command::ShopBuy { code: item::GOLD_POUCH as u64, qty: 1 });
+    assert_eq!(w.chars[a as usize].bank, bank - 100 - each, "the pouch is not for sale");
+    run(&mut w, a, Command::ShopBuy { code: sword, qty: 1 });
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 100 - 2 * each, sword));
 
     // Carried gold banks itself in a safe place.
     w.chars[b as usize].gold = 5000;
@@ -881,7 +885,7 @@ fn hideout_bank_shop_and_exchange() {
     assert_eq!(w.chars[a as usize].bank, ab + town::GOLD_PACKS[2].gold);
     run(&mut w, a, Command::BuyGold { pack: 99 });
     assert_eq!(w.chars[a as usize].bank, ab + town::GOLD_PACKS[2].gold);
-    run(&mut w, a, Command::ShopBuy { line: 0, qty: 1 });
+    run(&mut w, a, Command::ShopBuy { code: lw_kernel::town::stackable(POTION), qty: 1 });
     assert_eq!(w.chars[a as usize].inv[POTION], p);
 }
 
@@ -1133,10 +1137,10 @@ fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
             assert!(town::key_price(pair[1]) > town::key_price(pair[0]), "{} vs {}", pair[1].name, pair[0].name);
         }
     }
-    for line in &town::SHOP_LINES {
-        if let town::Goods::Key(d) = line.goods {
+    for d in 0..ds.len() as u8 {
+        if !ds[d as usize].legendary {
             let worth = town::key_price(&ds[d as usize]);
-            assert!(town::shop_price(line, ds) > worth);
+            assert!(town::shop_cost(item::key(d), ds).unwrap() > worth);
         }
     }
 }
@@ -1334,6 +1338,21 @@ fn bank_stacks_materials_and_sorts() {
     assert_eq!(v[0], item::material(1, 90));
     assert_eq!((v[1], v[2]), (item::weapon(KNIGHT, 3), item::weapon(KNIGHT, 1)));
     assert!(v[3..].iter().all(|&g| g == 0));
+
+    // Consumables stack in the bank too, and come apart on the way out: quick slots first.
+    let mana = item::consumable(1);
+    w.chars[i].pack[5] = mana;
+    w.chars[i].pack[6] = mana;
+    run(&mut w, Command::Vault { slot: 255, pack: 5, into_bank: true });
+    run(&mut w, Command::Vault { slot: 255, pack: 6, into_bank: true });
+    let at = w.vaults[i].iter().position(|&g| item::consumable_of(g) == Some(1)).unwrap();
+    assert_eq!(item::stack_count(w.vaults[i][at]), 2);
+    let had: u32 = w.chars[i].quick.iter().filter(|q| q.0 == 1).map(|q| q.1 as u32).sum();
+    run(&mut w, Command::Vault { slot: at as u8, pack: 255, into_bank: false });
+    let has: u32 = w.chars[i].quick.iter().filter(|q| q.0 == 1).map(|q| q.1 as u32).sum();
+    let in_pack = w.chars[i].pack.iter().filter(|&&g| g == mana).count() as u32;
+    assert_eq!(has - had + in_pack, 2);
+    assert_eq!(w.vaults[i][at], 0);
 }
 
 /// Dungeon monsters and bosses grow with the party inside, keeping their share of health.
@@ -1442,7 +1461,7 @@ fn hostile_commands_never_crash_or_mint() {
             5 => Command::VaultSwap { a: byte(x), b: byte(y) },
             6 => Command::VaultSort,
             7 => Command::VaultUpgrade,
-            8 => Command::ShopBuy { line: byte(x), qty: wide(y) },
+            8 => Command::ShopBuy { code, qty: wide(y) },
             9 => Command::Offer { slot: byte(x), code, buy: y & 1 == 0, qty: wide(mix(y)), price: price(mix(x)) },
             10 => Command::AbortOffer { slot: byte(x) },
             11 => Command::Collect { slot: byte(x) },

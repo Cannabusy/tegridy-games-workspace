@@ -112,11 +112,56 @@ pub const fn material_of(g: Gear) -> Option<u8> {
     if id >= MATERIAL_ITEM && id < MATERIAL_END { Some(id - MATERIAL_ITEM) } else { None }
 }
 
-/// How many a slot holds: a material stack's size, else 1 (0 for an empty slot).
+/// What stacks in the bank (up to `STACK_MAX` a slot): materials and consumables (potions and
+/// tinctures), by base id. Materials stack in the pack too; a consumable's stack is taken
+/// apart as it leaves the bank (into the quick slots, then one per pack slot).
+pub const fn bank_stack(g: Gear) -> Option<u8> {
+    let id = base(g);
+    if g != 0 && (material_of(g).is_some() || id >= HEALTH_POTION && id < POTION_END || id >= FURY_TINCTURE && id < TINCTURE_END) { Some(id) } else { None }
+}
+
+/// The consumable kind of a potion or tincture item (as quick slots count them), if it is one.
+pub const fn consumable_of(g: Gear) -> Option<u8> {
+    let id = base(g);
+    if g == 0 {
+        None
+    } else if id >= HEALTH_POTION && id < POTION_END {
+        Some(id - HEALTH_POTION)
+    } else if id >= FURY_TINCTURE && id < TINCTURE_END {
+        Some(2 + id - FURY_TINCTURE)
+    } else {
+        None
+    }
+}
+
+/// Put up to `n` of the stacking item `id` (see `bank_stack`) into these slots: onto its
+/// stacks first, then empty slots. Returns how many went in.
+pub fn stack_id_into(slots: &mut [Gear], id: u8, n: u32) -> u32 {
+    let mut left = n;
+    for pass in 0..2 {
+        for g in slots.iter_mut() {
+            if left == 0 {
+                break;
+            }
+            if pass == 0 && *g != 0 && bank_stack(*g) == Some(id) {
+                let k = left.min(STACK_MAX.saturating_sub(stack_count(*g)));
+                *g = with_stack(*g, stack_count(*g) + k);
+                left -= k;
+            } else if pass == 1 && *g == 0 {
+                let k = left.min(STACK_MAX);
+                *g = with_stack(id as Gear, k);
+                left -= k;
+            }
+        }
+    }
+    n - left
+}
+
+/// How many a slot holds: a material or consumable stack's size, else 1 (0 for an empty slot).
 pub const fn stack_count(g: Gear) -> u32 {
     if g == 0 {
         0
-    } else if material_of(g).is_some() {
+    } else if bank_stack(g).is_some() {
         let n = (g >> STACK_SHIFT) as u32;
         if n == 0 { 1 } else { n }
     } else {
