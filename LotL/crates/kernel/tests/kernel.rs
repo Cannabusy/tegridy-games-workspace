@@ -1681,8 +1681,7 @@ fn market_lists_plain_limits_buys_and_pauses_the_away() {
     assert!(w.guide(sword) > 0);
     // a goes away for days: the offer stays but does not trade.
     w.set_online(a, false);
-    w.away_since[ai] = 0;
-    w.tick = w.tick.max(OFFERS_PAUSE_AFTER as u32);
+    w.away_since[ai] = -OFFERS_PAUSE_AFTER;
     for _ in 0..secs(61) {
         w.step();
     }
@@ -1701,4 +1700,25 @@ fn market_lists_plain_limits_buys_and_pauses_the_away() {
     assert_eq!(w.exchange.offers[ai][0].gold, 600 - town::tax(600, 1));
     w.audit().expect("conservation");
     w.exchange.check().unwrap();
+    // A restart keeps guide prices, buy-limit counts and time away (in real seconds, so the
+    // time the server was down counts too).
+    w.set_online(a, false);
+    for _ in 0..secs(10) {
+        w.step();
+    }
+    let now = 1_800_000_000;
+    let (fa, fb, guides) = (w.market_field(a, now), w.market_field(b, now), w.guides_text());
+    assert!(fa.starts_with(&(now - 10).to_string()), "{fa}");
+    assert!(fb.starts_with("0;") && fb.contains(&format!("{sword}:")), "{fb}");
+    let mut w2 = World::new(WorldConfig::for_seats(5, 16), pack());
+    let (a2, b2) = (w2.add_character(Kind::Visitor, 31, KNIGHT), w2.add_character(Kind::Visitor, 32, ARCHER));
+    // Restored a day later: a has been away a day and ten seconds; b's window is over.
+    let later = now + 86_400;
+    w2.restore_market(a2, &fa, later);
+    w2.restore_market(b2, &fb, now + 60);
+    w2.restore_guides(&guides);
+    assert_eq!(w2.guide(sword), w.guide(sword));
+    assert_eq!(w2.tick as i64 - w2.away_since[a2 as usize], (86_400 + 10) * TICK_HZ as i64);
+    let room = w2.exchange.buy_room(b2, sword, w2.tick as i64, BUY_WINDOW, town::buy_limit(sword));
+    assert_eq!(room, town::buy_limit(sword) - 8, "b already bought its 8");
 }

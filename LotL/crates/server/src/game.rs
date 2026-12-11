@@ -208,6 +208,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
             h.world.restore_prestige(ch, persist::parse_prestige(&saved));
         }
+        if let Some(saved) = persist::take_field(&mut s.extra, "market") {
+            h.world.restore_market(ch, &saved, unix_now());
+        }
         h.world.restore_trade(ch, &s.vault, &s.offers);
         if !s.extra.is_empty() {
             extras.insert(ch, s.extra);
@@ -217,6 +220,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         println!("  loaded {} saved characters from {}", accounts.len(), save_path.display());
     }
     let saver = persist::saver(save_path);
+    // The Market's guide prices, one file per world, saved with the characters.
+    let guides_path = cfg.data.join("guides.tsv");
+    if let Ok(text) = std::fs::read_to_string(&guides_path) {
+        h.world.restore_guides(&text);
+    }
+    let guides_saver = persist::saver(guides_path);
     let mut recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
     let mut tracker = Tracker::default();
 
@@ -637,9 +646,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &prestige_field(&h.world, ch) });
+                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &prestige_field(&h.world, ch) + &market_field(&h.world, ch) });
             }
             let _ = saver.send(text);
+            let _ = guides_saver.send(h.world.guides_text());
         }
         let t6 = Instant::now();
         let total = ms(t0, t6);
@@ -668,6 +678,17 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             next = Instant::now() + tick_len;
         }
     }
+}
+
+/// Seconds since 1970, for timers that must keep counting while the server is down.
+fn unix_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// A character's Market timers (time away, buy limits) as a save field, or nothing.
+fn market_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let f = world.market_field(ch, unix_now());
+    if f.is_empty() { f } else { format!("\tmarket={f}") }
 }
 
 /// A character's pets as a save field (`\tpets=...`), or nothing if it has never had any.

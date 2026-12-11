@@ -625,7 +625,10 @@ for 10 s" and "monsters don't stack".
   visitors offline 3 days (`OFFERS_PAUSE_AFTER`, `World::away_since`) have offers skipped by
   matching until they log in (`Exchange::set_paused`, re-matches on return). **Sell by
   clicking** a pack item while the Market is open (`ui::Act::Sell`, `Trade::sell_from_pack`).
-  Not persisted yet: guide prices, buy-limit counts and away time reset on a server restart.
+  Saved across restarts: guide prices in `data/<world>/guides.tsv` (`World::guides_text`),
+  and per character a `market=` field (`World::market_field`: unix time they went offline;
+  buy-limit counts with their window start in unix seconds), so time away and limit windows
+  keep counting while the server is down.
 - **Residents on the Market** (Austin's rule): residents are the world's civilization and
   bring goods to market; players buy and sell there. Residents never buy gear: they wear the
   best of their realm loot (`World::wear_best_from_pack`) and keep realm drops they can't use

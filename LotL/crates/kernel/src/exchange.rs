@@ -109,7 +109,7 @@ pub struct Exchange {
     pub guides: BTreeMap<u64, i64>,
     /// What each character has bought of each thing in its current window: (who, code) to
     /// (window start tick, how many).
-    pub bought: BTreeMap<(u32, u64), (u64, u32)>,
+    pub bought: BTreeMap<(u32, u64), (i64, u32)>,
     /// Characters whose offers are paused (away for days), by character id.
     pub paused: Vec<bool>,
 }
@@ -161,7 +161,7 @@ impl Exchange {
     }
 
     /// How many more of `code` this character may buy now (`limit` per `window` ticks).
-    pub fn buy_room(&self, who: u32, code: u64, now: u64, window: u64, limit: u32) -> u32 {
+    pub fn buy_room(&self, who: u32, code: u64, now: i64, window: i64, limit: u32) -> u32 {
         match self.bought.get(&(who, code)) {
             Some(&(start, n)) if now < start + window => limit.saturating_sub(n),
             _ => limit,
@@ -169,7 +169,7 @@ impl Exchange {
     }
 
     /// Count `qty` against this character's limit for `code`.
-    pub fn count_bought(&mut self, who: u32, code: u64, now: u64, window: u64, qty: u32) {
+    pub fn count_bought(&mut self, who: u32, code: u64, now: i64, window: i64, qty: u32) {
         let e = self.bought.entry((who, code)).or_insert((now, 0));
         if now >= e.0 + window {
             *e = (now, 0);

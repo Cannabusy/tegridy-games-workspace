@@ -334,7 +334,7 @@ impl Tracker {
                 limit: 0,
             };
             let watched = world.watching[i];
-            let limit = ex.buy_room(c.id, watched, tick as u64, lw_kernel::config::BUY_WINDOW, lw_kernel::town::buy_limit(watched));
+            let limit = ex.buy_room(c.id, watched, tick as i64, lw_kernel::config::BUY_WINDOW, lw_kernel::town::buy_limit(watched));
             let st = TradeState {
                 bank: c.bank.max(0) as u64,
                 vault: world.vaults[i].to_vec(),

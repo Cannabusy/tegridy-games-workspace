@@ -667,7 +667,7 @@ pub struct World {
     /// up, a multiple of `town::VAULT_STEP`).
     pub vaults: Vec<Vec<Gear>>,
     /// The tick each character last went offline (their Market offers pause after days away).
-    pub away_since: Vec<u32>,
+    pub away_since: Vec<i64>,
     /// What each character last looked up on the exchange.
     pub watching: Vec<u64>,
     pub ledger: Ledger,
@@ -973,7 +973,7 @@ impl World {
         self.market.fills.push([0; ITEM_COUNT * 2]);
         self.exchange.add_trader();
         self.vaults.push(vec![0; VAULT_START]);
-        self.away_since.push(self.tick);
+        self.away_since.push(self.tick as i64);
         self.watching.push(0);
         if kind == Kind::Visitor {
             // A player starts with health and mana potions in the first two quick slots.
@@ -1085,7 +1085,7 @@ impl World {
 
     pub fn set_online(&mut self, id: u32, on: bool) {
         let spawn = self.spawn_point(id);
-        self.away_since[id as usize] = self.tick;
+        self.away_since[id as usize] = self.tick as i64;
         if on {
             let taxed = self.exchange.taxed;
             self.exchange.set_paused(id, false);
@@ -1800,7 +1800,7 @@ impl World {
             // Market: offers of players away for days pause; guide prices drift.
             if tick % secs(60) == 0 {
                 for i in 0..self.chars.len() {
-                    if !self.chars[i].online && (tick - self.away_since[i]) as u64 >= OFFERS_PAUSE_AFTER {
+                    if !self.chars[i].online && tick as i64 - self.away_since[i] >= OFFERS_PAUSE_AFTER {
                         self.exchange.set_paused(i as u32, true);
                     }
                 }
@@ -3192,7 +3192,7 @@ impl World {
                 let picked = code;
                 let code = town::plain(code);
                 // At most `town::buy_limit` bought in four hours.
-                let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as u64, BUY_WINDOW, town::buy_limit(code))) } else { qty };
+                let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, BUY_WINDOW, town::buy_limit(code))) } else { qty };
                 // 255: the first free slot.
                 let slot = if slot == 255 { self.exchange.offers[i].iter().position(|o| o.code == 0).unwrap_or(OFFER_SLOTS) } else { slot as usize };
                 if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 || !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {
@@ -3252,7 +3252,7 @@ impl World {
                     c.inv_rev += 1;
                 }
                 if buy {
-                    self.exchange.count_bought(id, code, self.tick as u64, BUY_WINDOW, qty);
+                    self.exchange.count_bought(id, code, self.tick as i64, BUY_WINDOW, qty);
                 }
                 self.seed_guide(code);
                 let taxed = self.exchange.taxed;
@@ -3314,6 +3314,61 @@ impl World {
         if !self.exchange.guides.contains_key(&code) {
             let d = town::price_in(code, &self.content.dungeons);
             self.exchange.guides.insert(code, d.max(1));
+        }
+    }
+
+    /// A character's Market timers as a save field: how long ago (seconds, as of `now_unix`)
+    /// they went offline, and their buy-limit counts (`code:started:count`, `started` in unix
+    /// seconds), so a restart keeps both: `away;code:start:n,...`. Empty if there is nothing.
+    pub fn market_field(&self, id: u32, now_unix: i64) -> String {
+        let t = self.tick as i64;
+        let unix = |at: i64| now_unix - (t - at) / TICK_HZ as i64;
+        let away = if self.chars[id as usize].online { 0 } else { unix(self.away_since[id as usize]) };
+        let limits: Vec<String> = self
+            .exchange
+            .bought
+            .range((id, 0)..=(id, u64::MAX))
+            .filter(|(_, &(start, n))| n > 0 && t < start + BUY_WINDOW)
+            .map(|(&(_, code), &(start, n))| format!("{code}:{}:{n}", unix(start)))
+            .collect();
+        if away == 0 && limits.is_empty() { String::new() } else { format!("{away};{}", limits.join(",")) }
+    }
+
+    /// Read back `market_field`, `now_unix` seconds now: time away keeps counting while the
+    /// server was down, and so do buy-limit windows.
+    pub fn restore_market(&mut self, id: u32, field: &str, now_unix: i64) {
+        let t = self.tick as i64;
+        let tick_of = |unix: i64| t - (now_unix - unix).max(0) * TICK_HZ as i64;
+        let (away, limits) = field.split_once(';').unwrap_or((field, ""));
+        if let Ok(a) = away.parse::<i64>() {
+            if a > 0 {
+                self.away_since[id as usize] = tick_of(a);
+            }
+        }
+        for l in limits.split(',').filter(|l| !l.is_empty()) {
+            let f: Vec<i64> = l.split(':').filter_map(|x| x.parse().ok()).collect();
+            if let [code, start, n] = f[..] {
+                if n > 0 {
+                    self.exchange.bought.insert((id, code as u64), (tick_of(start), n as u32));
+                }
+            }
+        }
+    }
+
+    /// Guide prices as text, one `code<TAB>price` a line, and read back.
+    pub fn guides_text(&self) -> String {
+        self.exchange.guides.iter().map(|(c, p)| format!("{c}\t{p}\n")).collect()
+    }
+
+    pub fn restore_guides(&mut self, text: &str) {
+        for line in text.lines() {
+            if let Some((c, p)) = line.split_once('\t') {
+                if let (Ok(c), Ok(p)) = (c.trim().parse::<u64>(), p.trim().parse::<i64>()) {
+                    if p > 0 && town::tradeable(c) {
+                        self.exchange.guides.insert(town::plain(c), p);
+                    }
+                }
+            }
         }
     }
 
