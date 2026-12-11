@@ -989,6 +989,10 @@ fn the_realm_closes_into_the_abyss() {
     assert_eq!(w.elites[0], 0, "inner elites don't count");
     let elites: Vec<usize> = (0..w.monsters.len()).filter(|&i| elite(&w, i, true)).collect();
     assert!(elites.len() >= 10, "the realm has elites");
+    // The minimap's skulls: a lair's bit is set while its elite lives, cleared when it falls.
+    let lair = |w: &World, i: usize| w.lair_alive()[w.monsters[i].camp as usize / 8] >> (w.monsters[i].camp % 8) & 1;
+    assert_eq!(lair(&w, elites[0]), 1, "a living elite shows");
+    assert_eq!(lair(&w, easy), 0, "a slain elite does not");
     for k in 0..ELITES_TO_CLOSE as usize {
         assert_eq!(w.realm_status()[2] as usize, k);
         let i = elites[k % elites.len()];

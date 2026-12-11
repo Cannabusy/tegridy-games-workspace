@@ -36,7 +36,8 @@ pub struct Art {
     /// The side panel's tab icons, in the order of `ui::Tab`, at 2x.
     pub tab_icons: Vec<Sprite>,
     /// The main menu's turning portal behind the title (`tools/make_title_portal.py`).
-    pub title_portal: Vec<Sprite>,
+    /// Its picture, square RGBA bytes and side; drawn turned (`Canvas::blit_turned`).
+    pub title_portal: Option<(Vec<u8>, usize)>,
     /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
     pub texels: Vec<Vec<u32>>,
     pub warp: Vec<u32>,
@@ -239,7 +240,9 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
             _ => "egg",
         }
         .to_string(),
-        item::POTION => ["potion-hp", "potion-mp", "tincture-fury", "tincture-ward"][it.kind as usize & 3].to_string(),
+        // All four flasks from the same sheet art, so they read the same size (Austin): the
+        // tinctures were painted smaller.
+        item::POTION => ["potion-hp", "potion-mp", "potion-yellow", "potion-purple"][it.kind as usize & 3].to_string(),
         // Herb and ore are painted; essence is the gem the Market already shows for it.
         item::MATERIAL => ["herb", "ore", "gem"][(it.kind as usize).min(2)].to_string(),
         // A reskinned gun has a picture of its own.
@@ -284,6 +287,8 @@ fn read_strip(path: &Path, cell: usize, k: f32) -> Vec<Sprite> {
 
 /// How many pixels an item icon's art spans, its longer side: large enough to read at a
 /// glance in a 56 px slot (Austin wanted large, centred icons).
+/// How many pixels a potion's art spans in a slot (smaller than other items).
+pub const POTION_FIT: usize = 30;
 pub const ICON_FIT: usize = 41;
 
 /// Crop an icon to its drawn pixels, centred, and scale it so its longer side is `fit`: hard
@@ -347,7 +352,10 @@ fn read_icons(dir: &Path) -> Icons {
             px.extend_from_slice(&img.rgba[(y * img.w + x0) * 4..(y * img.w + x0 + cell) * 4]);
         }
         raw.insert(key.clone(), Sprite::from_rgba(&px, cell, cell, cell as i32 / 2, cell as i32 / 2));
-        let (px, w, h) = fit_icon(&px, cell, cell, ICON_FIT);
+        // Flasks stay near their drawn size (Austin: the Healing Draught as the Shop showed
+        // it is right; filled to a slot they looked too big).
+        let fit = if key.starts_with("potion-") { POTION_FIT } else { ICON_FIT };
+        let (px, w, h) = fit_icon(&px, cell, cell, fit);
         out.insert(key.clone(), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
     }
     (out, raw)
@@ -370,7 +378,7 @@ impl Art {
             icon_art: Default::default(),
             icon_raw: Default::default(),
             tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 28, 1.0),
-            title_portal: read_strip(&dir.join("sprites").join("ui").join("title-portal.png"), 120, 1.0),
+            title_portal: lw_shared::pak::read(&dir.join("sprites").join("ui").join("title-portal.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()).filter(|i| i.w == i.h).map(|i| (i.rgba, i.w)),
             texels: Vec::new(),
             warp: Vec::new(),
             wall_side: Vec::new(),

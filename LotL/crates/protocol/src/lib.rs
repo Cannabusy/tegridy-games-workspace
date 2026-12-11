@@ -41,7 +41,8 @@ pub const BAG_BYTES: usize = 4 + 8 * 8;
 /// players inside, and the seed (u32) the instance's map is generated from`; then each
 /// realm's state (`REALM_BYTES` in all, `REALM_STATE` each): flags (1 up, 2 shut),
 /// population, elites slain, elites that collapse it, seconds until it collapses (0: not
-/// collapsing), and the gates of its Abyss standing open (a bit each).
+/// collapsing), and the gates of its Abyss standing open (a bit each); then which lairs have
+/// their boss alive, a bit per camp of the welcome's list (bit `k % 8` of byte `k / 8`).
 pub const S_PORTALS: u8 = 5;
 pub const PORTAL_BYTES: usize = 12;
 pub const REALM_STATE: usize = 6;

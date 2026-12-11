@@ -179,7 +179,8 @@ fn code_icon(art: &Art, code: u64) -> Option<&Sprite> {
     if code & STACKABLE != 0 {
         return match code & !STACKABLE {
             k @ 0..=2 => art.icon(item::material(k as u8, 1)),
-            3 => art.named_icon("potion-hp"),
+            // The Healing Draught as the same icon as the item, so every flask matches.
+            3 => art.icon(item::consumable(0)),
             _ => art.named_icon("potion-green"),
         };
     }
@@ -1173,11 +1174,7 @@ pub fn keeper_skins(content: &lw_shared::content::Content) -> Vec<usize> {
 
 /// A trader at `at`, turned to face you, with a sign over the head; the Shop's keeper has a
 /// green money sign bobbing above.
-fn stall(c: &mut Canvas, art: &Art, g: &Game, v: &View, at: lw_shared::fx::V2, frame: usize, sign: &str, now: f64) {
-    let (x, y) = (at.x as f32 / ONE as f32, at.y as f32 / ONE as f32);
-    if !v.sees(x, y) {
-        return;
-    }
+fn stall(c: &mut Canvas, art: &Art, g: &Game, v: &View, (x, y): (f32, f32), frame: usize, sign: &str, now: f64) {
     let (sx, sy) = v.at(x, y);
     let t = v.tile;
     let skin = g.content.skins.iter().position(|s| s.id == KEEPERS[frame]);
@@ -1207,7 +1204,7 @@ fn stall(c: &mut Canvas, art: &Art, g: &Game, v: &View, at: lw_shared::fx::V2, f
 
 /// The lobby's stations and the hideout's chests. Called by the world renderer, over the
 /// ground and under the characters.
-pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
+pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View) {
     if g.map.in_hideout(g.pos) {
         for k in 0..town::VAULT_CHESTS {
             let at = g.map.chest(k);
@@ -1228,27 +1225,53 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         }
         return;
     }
+}
+
+/// Pocket Dim's buildings in view (0 the hideout entrance, 1 the Market, 2 the Shop) and
+/// where each stands, in tiles. The world renderer sorts them with the characters, so
+/// someone behind a stall is drawn behind it.
+pub fn lobby_places(g: &Game, v: &View) -> Vec<(u8, f32, f32)> {
     if !g.in_lobby() {
-        return;
+        return Vec::new();
     }
     let l = g.map.lobby();
-    // The way to your hideout: Austin's bunker entrance, else the old violet cave portal.
-    let hp = town::station_at(l, town::HIDEOUT_PORTAL);
-    let (x, y) = (hp.x as f32 / ONE as f32, hp.y as f32 / ONE as f32);
-    if v.sees(x, y) {
-        let (sx, sy) = v.at(x, y);
-        if let Some(p) = &art.props.hideout {
-            let foot = sy + 0.5 * v.tile;
-            p.draw(c, 0, sx as i32, foot as i32, v.tile, 1.0, &Look::PLAIN);
-            tag(c, art, sx, (foot - p.rise() * v.tile) as i32 - art.tag.line - 2, "Hideout");
-        } else {
-            if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now, None) {
-                c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
-                c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
+    [town::HIDEOUT_PORTAL, town::EXCHANGE, town::SHOP]
+        .iter()
+        .enumerate()
+        .map(|(k, &at)| {
+            let p = town::station_at(l, at);
+            (k as u8, p.x as f32 / ONE as f32, p.y as f32 / ONE as f32)
+        })
+        .filter(|p| v.sees(p.1, p.2))
+        .collect()
+}
+
+/// Where a Pocket Dim building meets the ground, below its spot, in pixels (for sorting).
+pub fn lobby_base(v: &View) -> f32 {
+    0.5 * v.tile
+}
+
+/// One of Pocket Dim's buildings (see `lobby_places`) at screen point (`sx`, `sy`).
+pub fn draw_lobby(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, k: u8, sx: f32, sy: f32) {
+    match k {
+        // The way to your hideout: Austin's bunker entrance, else the old violet cave portal.
+        0 => {
+            if let Some(p) = &art.props.hideout {
+                let foot = sy + lobby_base(v);
+                p.draw(c, 0, sx as i32, foot as i32, v.tile, 1.0, &Look::PLAIN);
+                tag(c, art, sx, (foot - p.rise() * v.tile) as i32 - art.tag.line - 2, "Hideout");
+            } else {
+                if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now, None) {
+                    c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
+                    c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
+                }
+                tag(c, art, sx, (sy - 2.8 * v.tile) as i32, "Hideout");
             }
-            tag(c, art, sx, (sy - 2.8 * v.tile) as i32, "Hideout");
+        }
+        _ => {
+            let p = town::station_at(g.map.lobby(), if k == 1 { town::EXCHANGE } else { town::SHOP });
+            let at = (p.x as f32 / ONE as f32, p.y as f32 / ONE as f32);
+            stall(c, art, g, v, at, k as usize - 1, if k == 1 { "Market" } else { "Shop" }, now);
         }
     }
-    stall(c, art, g, v, town::station_at(l, town::EXCHANGE), 0, "Market", now);
-    stall(c, art, g, v, town::station_at(l, town::SHOP), 1, "Shop", now);
 }

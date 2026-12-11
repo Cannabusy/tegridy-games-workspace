@@ -274,6 +274,8 @@ pub struct Game {
     /// The realm's state, from the server once a second: elites slain, elites that close it,
     /// seconds until it collapses (0: not collapsing), and 1 while it is shut.
     pub realm: [u8; lw_protocol::REALM_BYTES],
+    /// Lairs whose boss is alive, a bit per camp (see `S_PORTALS`); empty until heard.
+    pub lairs: Vec<u8>,
     /// Bank, offers and market prices, while in a safe place (see `trade.rs`).
     pub trade: Option<TradeState>,
     /// Every instance a portal has told us about: slot -> (its map's seed, which dungeon).
@@ -369,6 +371,7 @@ impl Game {
             trade: None,
             portals: Vec::new(),
             realm: [0; lw_protocol::REALM_BYTES],
+            lairs: Vec::new(),
             routes: HashMap::new(),
             carved: None,
             dungeon: None,
@@ -484,6 +487,11 @@ impl Game {
     /// The instance this character is inside, if any.
     /// Realm `k`'s state from the server: flags (1 up, 2 shut), population, elites slain,
     /// elites that collapse it, seconds to collapse, Abyss gates open.
+    /// Is lair `k`'s boss alive (true until the server has said).
+    pub fn lair_alive(&self, k: usize) -> bool {
+        self.lairs.is_empty() || self.lairs.get(k / 8).is_some_and(|b| b & 1 << (k % 8) != 0)
+    }
+
     pub fn realm_state(&self, k: usize) -> [u8; lw_protocol::REALM_STATE] {
         let mut out = [0; lw_protocol::REALM_STATE];
         out.copy_from_slice(&self.realm[k * lw_protocol::REALM_STATE..(k + 1) * lw_protocol::REALM_STATE]);
@@ -570,6 +578,7 @@ impl Game {
                 let at = 2 + b[1] as usize * PORTAL_BYTES;
                 if let Some(r) = b.get(at..at + lw_protocol::REALM_BYTES) {
                     self.realm.copy_from_slice(r);
+                    self.lairs = b[at + lw_protocol::REALM_BYTES..].to_vec();
                     // The Abyss gates its bosses' deaths have opened (or a new Abyss's shut).
                     for k in 0..terrain::REALMS {
                         let open = self.realm_state(k)[5];

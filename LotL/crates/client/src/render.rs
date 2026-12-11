@@ -69,6 +69,8 @@ enum Draw<'a> {
     Station(u8),
     /// The Ascendant in Pocket Dim (prestige).
     Ascendant,
+    /// A Pocket Dim building: the hideout entrance, the Market, the Shop (`trade::lobby_places`).
+    Lobby(u8),
     /// A bullet in flight: its volley and its index in it.
     Bullet(usize, u8),
 }
@@ -173,7 +175,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         };
         art.tag(c, sx as i32, ly as i32, &label, color);
     }
-    crate::trade::draw_world(c, art, g, v, now);
+    crate::trade::draw_world(c, art, g, v);
     for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
         let d = g.content.dungeon(p.dungeon);
         let kind = crate::gates::dungeon_kind(&g.content, p, None);
@@ -285,6 +287,10 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(ax, ay);
         order.push((sx, sy, Draw::Ascendant));
     }
+    for (k, x, y) in crate::trade::lobby_places(g, v) {
+        let (sx, sy) = v.at(x, y);
+        order.push((sx, sy, Draw::Lobby(k)));
+    }
     // Pets first, so every character stands in front of them; the rest back to front by
     // where each touches the ground. A character's position is the middle of its body, so its
     // feet are `body_mid` lower; scenery is anchored at its base. Sorting by the middle let a
@@ -310,6 +316,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
                 }
             }
             Draw::Bullet(..) => me_mid,
+            Draw::Lobby(_) => crate::trade::lobby_base(v),
             _ => 0.0,
         }
     };
@@ -473,6 +480,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
             Draw::Station(st) => crate::workshop::draw_station(c, art, g, v, now, *st, sx, sy),
             Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
+            Draw::Lobby(k) => crate::trade::draw_lobby(c, art, g, v, now, *k, sx as f32, sy as f32),
             Draw::Bullet(..) => {}
         }
     }

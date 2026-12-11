@@ -954,11 +954,11 @@ fn header(c: &mut Canvas, art: &Art, w: i32, title: &str, sub: &str) {
 
 /// The game's name over a portal that turns slowly: Austin's splash portal, small.
 fn title(c: &mut Canvas, art: &Art, cx: i32, y: i32, now: f64) {
-    let frames = &art.title_portal;
-    if !frames.is_empty() {
-        // A full turn every ten seconds, the way it swirls.
-        let k = (now / 10.0 * frames.len() as f64) as usize % frames.len();
-        c.blit(&frames[k], cx, y + 40, &Look { alpha: 190, ..Look::PLAIN });
+    if let Some((rgba, n)) = &art.title_portal {
+        // A full turn every four seconds, the way it swirls, turned smoothly every frame
+        // (Austin found a strip of 36 frames stuttered).
+        let angle = -(now % 4.0 / 4.0 * std::f64::consts::TAU) as f32;
+        c.blit_turned(rgba, *n, cx, y + 40, angle, 190);
     }
     let name = "LAND OF THE LOST";
     c.label(&art.title, cx - art.title.width(name) / 2, y + 22, name, FROST);

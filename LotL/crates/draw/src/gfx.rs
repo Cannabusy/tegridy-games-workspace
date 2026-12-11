@@ -610,6 +610,55 @@ impl Ground<'_> {
 }
 
 impl Canvas {
+    /// Draw a square RGBA picture (`n` x `n`, bytes R,G,B,A) centred on (`cx`, `cy`), turned
+    /// by `angle` radians, at `alpha` (0..=256). Every pixel is sampled back from the picture
+    /// (bilinear), so it turns smoothly at any angle: the main menu's portal.
+    pub fn blit_turned(&mut self, rgba: &[u8], n: usize, cx: i32, cy: i32, angle: f32, alpha: u32) {
+        let (sin, cos) = angle.sin_cos();
+        let half = n as f32 / 2.0;
+        let r = (half * 1.42).ceil() as i32;
+        let at = |x: i32, y: i32| -> [f32; 4] {
+            if x < 0 || y < 0 || x >= n as i32 || y >= n as i32 {
+                return [0.0; 4];
+            }
+            let i = (y as usize * n + x as usize) * 4;
+            let a = rgba[i + 3] as f32;
+            [rgba[i] as f32 * a, rgba[i + 1] as f32 * a, rgba[i + 2] as f32 * a, a]
+        };
+        for dy in -r..=r {
+            let y = cy + dy;
+            if y < 0 || y >= self.h as i32 {
+                continue;
+            }
+            for dx in -r..=r {
+                let x = cx + dx;
+                if x < 0 || x >= self.w as i32 {
+                    continue;
+                }
+                let (fx, fy) = (dx as f32 + 0.5, dy as f32 + 0.5);
+                let u = fx * cos + fy * sin + half - 0.5;
+                let v = -fx * sin + fy * cos + half - 0.5;
+                if u < -1.0 || v < -1.0 || u > n as f32 || v > n as f32 {
+                    continue;
+                }
+                let (x0, y0) = (u.floor() as i32, v.floor() as i32);
+                let (tx, ty) = (u - x0 as f32, v - y0 as f32);
+                let (p00, p10, p01, p11) = (at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1));
+                let mut c = [0f32; 4];
+                for k in 0..4 {
+                    c[k] = (p00[k] * (1.0 - tx) + p10[k] * tx) * (1.0 - ty) + (p01[k] * (1.0 - tx) + p11[k] * tx) * ty;
+                }
+                if c[3] < 1.0 {
+                    continue;
+                }
+                let col = ((c[0] / c[3]) as u32).min(255) << 16 | ((c[1] / c[3]) as u32).min(255) << 8 | ((c[2] / c[3]) as u32).min(255);
+                let a = (c[3] as u32 * alpha / 255).min(256);
+                let i = y as usize * self.w + x as usize;
+                self.px[i] = mix(self.px[i], col, a);
+            }
+        }
+    }
+
     /// Fill a `w` pixel wide strip of the canvas with the ground, seen from a camera at world
     /// position (`cx`, `cy`) turned by the angle whose cosine and sine are given, with
     /// `tile` pixels to a tile and the camera at screen point (`ox`, `oy`).

@@ -1015,7 +1015,12 @@ for 10 s" and "monsters don't stack".
   picture (`hideout-bunker`, `import_keeper.py <png> hideout`, `props.hideout`, "Hideout" tag
   over it; the old `cave-hideout` portal is the fallback). The Ascendant is the
   Herosmith seraph knight (`seraph-knight` skin, `prestige::SKIN`), no glow under him.
-  Headless `--station hideout` looks at the entrance. Austin disliked the stone-arch gates.
+  Headless `--station hideout` looks at the entrance. The hideout entrance, Market and Shop
+  are sorted with the characters (`Draw::Lobby`, `trade::lobby_places`), so someone behind a
+  stall is drawn behind it. Minimap skulls show only living elites (`World::lair_alive`, a bit
+  per camp after the realm state in `S_PORTALS`). Potions are fitted to 30 px (`POTION_FIT`),
+  all four flasks from the same sheet art. The title portal is one picture turned every
+  frame (`Canvas::blit_turned`). Austin disliked the stone-arch gates.
 - Gear tab (`Tab::Gear`): equipment round the character; the Inventory tab is the pack only.
   Right-click any slot does what a double-click does (equip, swap, take off, take loot);
   item tooltips end with the right-click hint.

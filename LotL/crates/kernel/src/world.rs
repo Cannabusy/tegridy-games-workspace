@@ -2472,6 +2472,20 @@ impl World {
         open.iter().copied().find(|&k| self.realm_residents(k) < RESIDENT_SHARE && self.realm_population(k) < REALM_CAP).or_else(|| open.iter().copied().min_by_key(|&k| self.realm_residents(k)))
     }
 
+    /// Which lairs (boss camps) have their boss alive right now: a bit per camp, in `camps`
+    /// order (bit `k % 8` of byte `k / 8`); camps without a boss are 0. The minimap shows a
+    /// skull only over a living elite.
+    pub fn lair_alive(&self) -> Vec<u8> {
+        let mut out = vec![0u8; self.camps.len().div_ceil(8)];
+        for m in self.monsters.iter().filter(|m| m.respawn_at == 0 && m.pocket == 255 && self.content.monster(m.kind).boss) {
+            let k = m.camp as usize;
+            if k < self.camps.len() && self.camps[k].boss {
+                out[k / 8] |= 1 << (k % 8);
+            }
+        }
+        out
+    }
+
     /// Every realm's state as everyone is shown it, `REALM_STATE` bytes each: flags (1 up,
     /// 2 shut), its population, elites slain, elites that collapse it, seconds until it
     /// collapses (0 when it is not), and the Abyss gates standing open.

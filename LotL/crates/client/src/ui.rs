@@ -428,7 +428,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // named in a tooltip when the mouse is on it.
     let mut marks: Vec<(f32, f32, &[&str], u32, String, &str)> = Vec::new();
     if g.inside().is_none() {
-        for &(cx, cy, _) in g.camps.iter().filter(|c| c.2 == LAIR_MARK) {
+        // Only lairs whose elite is alive right now.
+        for (_, &(cx, cy, _)) in g.camps.iter().enumerate().filter(|(k, c)| c.2 == LAIR_MARK && g.lair_alive(*k)) {
             marks.push((cx + 0.5, cy + 0.5, &MINI_SKULL, 0xFF3B30, "Elite lair".to_string(), "A boss and its guard. Slaying elites closes the realm."));
         }
         for portal in &g.portals {
