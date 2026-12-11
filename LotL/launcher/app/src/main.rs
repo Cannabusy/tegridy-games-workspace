@@ -13,7 +13,8 @@
 
 mod update;
 
-use dank_ui::{DankUi, SplashStyle, SplashVisual, Strain};
+use dank_ui::{body_font, display_font, paint_rotated_image, DankUi, Strain};
+use egui::{Color32, Pos2, Rect};
 use egui::Vec2;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -28,6 +29,8 @@ const PUBLIC_KEY: &str = match option_env!("LOTL_UPDATE_PUBKEY") {
     None => "",
 };
 const EMBLEM: &[u8] = include_bytes!("../../../assets/icon/lotl.png");
+/// Austin's portal, spun on the splash.
+const PORTAL: &[u8] = include_bytes!("../../../assets/launcher/splash.png");
 
 struct Args {
     steam: bool,
@@ -156,11 +159,52 @@ impl Launcher {
     fn new(cc: &eframe::CreationContext<'_>, progress: Shared, args: Args) -> Self {
         let mut dank = DankUi::new(Strain::SourDiesel);
         dank.init(&cc.egui_ctx);
-        let emblem = decode_png(EMBLEM).map(|(w, h, rgba)| {
+        let emblem = decode_png(PORTAL).map(|(w, h, rgba)| {
             let img = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
-            cc.egui_ctx.load_texture("lotl-emblem", img, egui::TextureOptions::NEAREST)
+            cc.egui_ctx.load_texture("lotl-portal", img, egui::TextureOptions::LINEAR)
         });
         Launcher { dank, emblem, progress, args, started: Instant::now(), leaving: None, error: None }
+    }
+
+    /// The portal spinning, the title, the step and the progress bar, on a see-through window.
+    fn splash(&mut self, ctx: &egui::Context, label: &str, progress: f32, fade_in: f32, fade_out: f32) {
+        let ease = 1.0 - (1.0 - fade_in).powi(3);
+        let alpha = (ease * (1.0 - fade_out)).clamp(0.0, 1.0);
+        let pal = self.dank.palette();
+        let t = ctx.input(|i| i.time) as f32;
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+            let screen = ui.max_rect();
+            let painter = ui.painter();
+            let size = 300.0 * (0.9 + 0.1 * ease) * (1.0 + 0.05 * fade_out);
+            let center = Pos2::new(screen.center().x, screen.top() + 40.0 + 150.0);
+            if let Some(tex) = &self.emblem {
+                // The portal turns slowly, the way it swirls.
+                paint_rotated_image(painter, tex.id(), center, Vec2::splat(size), -t * 0.9, Color32::WHITE.gamma_multiply(alpha));
+            }
+            let shadow = Color32::from_black_alpha((200.0 * alpha) as u8);
+            let title_y = screen.top() + 360.0;
+            let f = display_font(26.0);
+            let g1 = painter.layout_no_wrap("LAND OF THE ".into(), f.clone(), Color32::PLACEHOLDER);
+            let g2 = painter.layout_no_wrap("LOST".into(), f, Color32::PLACEHOLDER);
+            let x = screen.center().x - (g1.size().x + g2.size().x) / 2.0;
+            let w1 = g1.size().x;
+            painter.galley(Pos2::new(x + 2.0, title_y + 2.0), g1.clone(), shadow);
+            painter.galley(Pos2::new(x + w1 + 2.0, title_y + 2.0), g2.clone(), shadow);
+            painter.galley(Pos2::new(x, title_y), g1, Color32::WHITE.gamma_multiply(alpha));
+            painter.galley(Pos2::new(x + w1, title_y), g2, Color32::from_rgb(0x9d, 0xff, 0x3a).gamma_multiply(alpha));
+            let step = painter.layout_no_wrap(label.to_string(), body_font(13.0), Color32::PLACEHOLDER);
+            let sx = screen.center().x - step.size().x / 2.0;
+            painter.galley(Pos2::new(sx + 1.0, title_y + 41.0), step.clone(), shadow);
+            painter.galley(Pos2::new(sx, title_y + 40.0), step, pal.frost.gamma_multiply(alpha));
+            // A thin bar: track, then the filled part in the portal's green.
+            let bar = Rect::from_center_size(Pos2::new(screen.center().x, title_y + 74.0), Vec2::new(300.0, 8.0));
+            painter.rect_filled(bar, 4.0, Color32::from_black_alpha((170.0 * alpha) as u8));
+            painter.rect_stroke(bar, 4.0, egui::Stroke::new(1.0_f32, Color32::from_white_alpha((60.0 * alpha) as u8)), egui::StrokeKind::Outside);
+            let fill = Rect::from_min_size(bar.min, Vec2::new(bar.width() * progress.clamp(0.02, 1.0), bar.height()));
+            painter.rect_filled(fill, 4.0, Color32::from_rgb(0x7d, 0xf0, 0x2a).gamma_multiply(alpha));
+            let pct = painter.layout_no_wrap(format!("{}%", (progress * 100.0).round() as i32), body_font(12.0), Color32::PLACEHOLDER);
+            painter.galley(Pos2::new(screen.center().x - pct.size().x / 2.0, title_y + 86.0), pct, Color32::from_rgb(0xc8, 0xff, 0x8a).gamma_multiply(alpha));
+        });
     }
 
     fn retry(&mut self) {
@@ -243,8 +287,7 @@ impl eframe::App for Launcher {
         if fade_out >= 1.0 {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        let visual = self.emblem.as_ref().map_or(SplashVisual::WeedLeaf, |t| SplashVisual::Image(t.id()));
         let label = if g.version.is_empty() { g.label.clone() } else { format!("{}  ·  build {}", g.label, g.version) };
-        self.dank.standalone_splash(ctx, SplashStyle::TransparentEmblem, visual, "LAND OF THE ", "LOST", &label, g.fraction, fade_in, fade_out);
+        self.splash(ctx, &label, g.fraction, fade_in, fade_out);
     }
 }
