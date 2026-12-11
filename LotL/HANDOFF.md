@@ -1203,3 +1203,27 @@ for 10 s" and "monsters don't stack".
   (run.bat and "1 Start server.bat" pass it; the live VPS does not). Kernel test
   `hostile_commands_never_crash_or_mint` fires 60k garbage commands and checks no panic and the
   gold/goods ledger.
+
+
+### Admin panel and bug reports (2026-12-11, protocol 25)
+
+- **Admin panel:** type `/admin` in chat. Only accounts listed in `admins.txt` (beside
+  `users.tsv`; written with `cannabis` the first time a server starts without one) get
+  `S_ADMIN`; anyone else gets the usual unknown-command notice. Every `C_ADMIN` request is
+  checked against that list on the kernel thread (`game.rs` `Cmd::Admin`, `admin_request`);
+  a non-admin's requests are dropped silently. Actions: go to, bring, heal, kick, ban (online
+  player or any account by name), unban, gold to a player's bank (ledgered, max 1M a time),
+  give an item (any non-stack item by base id, first free pack slot), spawn an enemy beside you
+  (not in safe places), announce to the world. Window: `client/src/admin.rs`; wire:
+  `protocol/src/admin.rs`; lists: `server/src/admin.rs`.
+- **Bans:** `bans.txt` beside `users.tsv`; the sign-in thread refuses them with `ACC_BANNED`.
+- **Bug reports:** the small bug button at the top right of the view (`client/src/report.rs`)
+  sends up to 200 bytes plus fps / frame ms / KB/s. The server adds time, world, account,
+  class, level and where. Limits: 1 a minute per connection (network worker), 1 per 2 minutes
+  and 10 a day per account, 60 an hour per world (`server/src/reports.rs`). Each report is a
+  line in `data/reports.log`; admin actions go to `data/admin.log`. A log rotates at 512 KB
+  into `<name>.old.log`, so each takes at most two files (about 1 MB). The newest 30 reports
+  show in the panel's Reports tab. No screenshots (bandwidth and disk).
+- Headless test flags: `--report "text"` (opens the window filled), `--report-send`,
+  `--admin-tab players|reports|server`, `--admin-do "op:arg:text;..."` (sends raw requests at
+  the first other player once the panel arrives; also how to check a non-admin is refused).

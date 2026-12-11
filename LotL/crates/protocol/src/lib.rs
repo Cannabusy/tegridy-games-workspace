@@ -7,6 +7,7 @@
 //! Sizes are part of the contract and pinned by tests. Every byte on a common message is
 //! multiplied by everyone in view, every snapshot, for every player.
 
+pub mod admin;
 pub mod auth;
 pub mod chat;
 pub mod trade;

@@ -73,6 +73,8 @@ struct Conn {
     /// Lines for this character alone count from here (its join).
     chat_mine_after: u64,
     chat_at: Option<std::time::Instant>,
+    /// When this connection last sent a bug report.
+    report_at: Option<std::time::Instant>,
 }
 
 pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
@@ -130,6 +132,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 chat_seen: 0,
                 chat_mine_after: 0,
                 chat_at: None,
+                report_at: None,
             });
         }
 
@@ -138,6 +141,14 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 Reply::Joined { conn, ch, welcome } => (conn, welcome, Some(ch), None),
                 Reply::Refused { conn, reason } => (conn, vec![S_REFUSED, reason], None, None),
                 Reply::Account { conn, account, payload } => (conn, payload, None, account),
+                // An admin removed this player: say so, then close once it is sent.
+                Reply::Kick { conn, notice } => {
+                    if let Some(c) = conns.iter_mut().find(|c| c.id == conn && !c.dead) {
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, &notice, None);
+                        c.state = State::Closing;
+                    }
+                    continue;
+                }
             };
             match conns.iter_mut().find(|c| c.id == id && !c.dead) {
                 Some(c) => {
@@ -460,6 +471,28 @@ impl Conn {
                             if let (Some(ch), Some(text), true) = (self.ch, lw_protocol::chat::decode_say(payload), quiet) {
                                 self.chat_at = Some(now);
                                 let _ = cmd.send(Cmd::Chat { ch, text });
+                            }
+                        }
+                        // Admin requests: passed on as they are; the kernel thread checks the
+                        // account is an admin before doing anything.
+                        (ws::OP_BINARY, Some(lw_protocol::admin::C_ADMIN)) => {
+                            if let (Some(ch), Some(req)) = (self.ch, lw_protocol::admin::AdminReq::decode(payload)) {
+                                self.inputs += 1;
+                                if self.inputs <= INPUTS_PER_TICK {
+                                    let _ = cmd.send(Cmd::Admin { ch, req });
+                                }
+                            }
+                        }
+                        // A bug report: one a minute per connection at most (the kernel thread
+                        // also limits accounts and the world); faster ones are dropped here.
+                        (ws::OP_BINARY, Some(lw_protocol::admin::C_REPORT)) => {
+                            let now = std::time::Instant::now();
+                            let quiet = self.report_at.is_none_or(|t| now.duration_since(t).as_secs() >= lw_protocol::admin::REPORT_GAP_SECS);
+                            if let (Some(ch), true) = (self.ch, quiet) {
+                                if let Some(report) = lw_protocol::admin::Report::decode(payload) {
+                                    self.report_at = Some(now);
+                                    let _ = cmd.send(Cmd::Report { ch, report });
+                                }
                             }
                         }
                         (ws::OP_BINARY, Some(C_ACTION)) if len == ACTION_BYTES => {

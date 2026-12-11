@@ -242,6 +242,10 @@ pub struct Game {
     pub chat: Vec<crate::chat::Line>,
     /// The friends list, as the server last sent it.
     pub friends: Vec<lw_protocol::chat::Friend>,
+    /// The admin panel's contents, when the server has sent them (admin accounts only), and a
+    /// count of how many times it has: a new one opens the panel.
+    pub admin: Option<lw_protocol::admin::Panel>,
+    pub admin_rev: u32,
     pub equip: [Gear; EQUIP_SLOTS],
     pub pack: [Gear; PACK_SLOTS],
     /// The quick slots: (consumable kind, how many). Any kind can sit in any slot.
@@ -333,6 +337,8 @@ impl Game {
             vfx: Vec::new(),
             chat: vec![crate::chat::Line::notice("Press Enter to chat.", 0.0)],
             friends: Vec::new(),
+            admin: None,
+            admin_rev: 0,
             equip: [0; EQUIP_SLOTS],
             pack: [0; PACK_SLOTS],
             quick: [(0, 0); QUICK_SLOTS],
@@ -540,6 +546,12 @@ impl Game {
                     if self.chat.len() > crate::chat::KEEP {
                         self.chat.remove(0);
                     }
+                }
+            }
+            Some(&lw_protocol::admin::S_ADMIN) => {
+                if let Some(p) = lw_protocol::admin::Panel::decode(b) {
+                    self.admin = Some(p);
+                    self.admin_rev += 1;
                 }
             }
             Some(&lw_protocol::chat::S_FRIENDS) => {

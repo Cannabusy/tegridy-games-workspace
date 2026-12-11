@@ -102,6 +102,9 @@ pub enum Command<'a> {
     Remove(&'a str),
     /// `/tp name`, `/teleport name`: to a friend out in a realm of this world.
     Teleport(&'a str),
+    /// `/admin`: open the admin panel. Only admin accounts get it; for anyone else the server
+    /// answers as it does to `Unknown`.
+    Admin,
     /// A command nobody knows: the server says so rather than saying it aloud.
     Unknown,
 }
@@ -115,6 +118,7 @@ pub fn command(text: &str) -> Option<Command<'_>> {
         "add" | "friend" if !name.is_empty() => Command::Add(name),
         "del" | "remove" | "unfriend" if !name.is_empty() => Command::Remove(name),
         "tp" | "teleport" if !name.is_empty() => Command::Teleport(name),
+        "admin" if name.is_empty() => Command::Admin,
         _ => Command::Unknown,
     })
 }
@@ -195,6 +199,8 @@ mod tests {
         assert_eq!(command("/add  Bob"), Some(Command::Add("Bob")));
         assert_eq!(command("/del Bob"), Some(Command::Remove("Bob")));
         assert_eq!(command("/dance"), Some(Command::Unknown));
+        assert_eq!(command("/ADMIN"), Some(Command::Admin));
+        assert_eq!(command("/admin x"), Some(Command::Unknown));
     }
 
     #[test]

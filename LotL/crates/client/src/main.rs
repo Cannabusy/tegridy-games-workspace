@@ -22,6 +22,7 @@
 // A release build on Windows is a windowed program: no console appears behind it.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod admin;
 mod anvil;
 mod audio;
 mod assets;
@@ -36,6 +37,7 @@ mod game;
 mod net;
 mod pets;
 mod render;
+mod report;
 mod space;
 mod trade;
 mod ui;
@@ -77,10 +79,18 @@ struct Args {
     say: Option<String>,
     /// Headless: open this side-panel tab (inventory, equipment, stats, social).
     tab: Option<String>,
+    /// Headless: open the bug report window with this text typed in (`--report-send`: and send it).
+    report: Option<String>,
+    report_send: bool,
+    /// Headless: the admin panel's tab to show once it opens (players, reports, server).
+    admin_tab: Option<String>,
+    /// Headless: once the admin panel is open, send these requests (`op:arg:text;...`), aimed
+    /// at the first other player listed (testing the server's admin checks).
+    admin_do: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -94,6 +104,10 @@ fn args() -> Args {
             "--station" => a.station = it.next(),
             "--say" => a.say = it.next(),
             "--tab" => a.tab = it.next(),
+            "--report" => a.report = it.next(),
+            "--report-send" => a.report_send = true,
+            "--admin-tab" => a.admin_tab = it.next(),
+            "--admin-do" => a.admin_do = it.next(),
             "--frames" => a.frames = it.next().and_then(|v| v.parse().ok()).unwrap_or(600),
             "--angle" => a.angle = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.0),
             "--shot" => a.shot = it.next(),
@@ -319,6 +333,8 @@ fn main() {
     let mut stations = trade::Trade::default();
     let mut anvil = anvil::Anvil::default();
     let mut talk = chat::Chat::default();
+    let mut admin = admin::Admin::default();
+    let mut reporter = report::Reporter::default();
     let mut last_said = 0.0;
     // A friend's world picked from the friends list: (world, friend, the class played now).
     let mut join_world: Option<(String, String, u8)> = None;
@@ -369,7 +385,7 @@ fn main() {
             if talk.wheel(&ev, g.chat.len()) {
                 ev.wheel = 0;
             }
-            if stations.wheel(&ev) {
+            if stations.wheel(&ev) || admin.wheel(&ev) {
                 ev.wheel = 0;
             }
         }
@@ -406,8 +422,32 @@ fn main() {
                 }
             }
 
+            // The bug report window and the admin panel's text boxes take the keyboard first.
+            let report_enter = reporter.keys(&mut ev);
+            if let Some(req) = admin.keys(&mut ev, g) {
+                link.send(&req.encode());
+            }
+            if args.headless && g.have_state && g.ticks > 30 {
+                if let Some(text) = args.report.take() {
+                    reporter.fill(&text);
+                }
+                if let Some(t) = args.admin_tab.as_deref() {
+                    admin.show_tab(t, g);
+                }
+                if let (Some(p), true) = (&g.admin, now - last_said > 1.0) {
+                    let target = p.players.iter().find(|q| q.ch != p.me).map_or(p.me, |q| q.ch);
+                    if let Some(list) = args.admin_do.take() {
+                        let (first, rest) = list.split_once(';').map_or((list.as_str(), None), |(a, b)| (a, Some(b.to_string())));
+                        let mut f = first.splitn(3, ':');
+                        let (op, arg, text) = (f.next().and_then(|v| v.parse().ok()).unwrap_or(0), f.next().and_then(|v| v.parse().ok()).unwrap_or(0), f.next().unwrap_or(""));
+                        link.send(&lw_protocol::admin::AdminReq { op, target, arg, text: text.into() }.encode());
+                        args.admin_do = rest;
+                        last_said = now;
+                    }
+                }
+            }
             // Chat first: while a line is being typed, the keys are the chat's alone.
-            let can_talk = page == ui::Page::Closed && stations.open.is_none() && !anvil.open && !g.pets.open && g.have_state;
+            let can_talk = page == ui::Page::Closed && stations.open.is_none() && !anvil.open && !g.pets.open && !reporter.open && g.have_state;
             if let Some(text) = talk.keys(&mut ev, can_talk) {
                 link.send(&lw_protocol::chat::encode_say(&text));
             }
@@ -443,7 +483,7 @@ fn main() {
                 g.pets.open = false;
             } else if settings.binding.is_some() {
                 // Esc while choosing a key on the Controls page only cancels that.
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (stations.esc() || anvil.esc())) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (reporter.esc() || admin.esc() || stations.esc() || anvil.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -557,6 +597,19 @@ fn main() {
                 }
             }
             talk.draw(&mut canvas, &art, &ev, &g.chat, view_w, now, settings.chat_filter);
+            // The admin panel (admin accounts only: the server decides) and the bug report button.
+            let (reqs, over_admin) = admin.frame(&mut canvas, &art, g, &ev, view_w, now);
+            for req in reqs {
+                link.send(&req.encode());
+            }
+            hud.busy |= over_admin;
+            let send_now = args.report_send && reporter.open && g.ticks > 60;
+            let (report, over_report) = reporter.frame(&mut canvas, &art, &ev, view_w, now, report_enter || send_now, (meter.fps, meter.frame_ms, meter.kbps));
+            if let Some(r) = report {
+                link.send(&r.encode());
+                args.report_send = false;
+            }
+            hud.busy |= over_report;
             if let Some((friend, at)) = tp_after.clone() {
                 if now >= at {
                     link.send(&lw_protocol::chat::encode_say(&format!("/tp {friend}")));
@@ -666,6 +719,8 @@ fn main() {
         }
         if lost {
             stations = trade::Trade::default();
+            admin = admin::Admin::default();
+            reporter.open = false;
             session = None;
             page = ui::Page::Closed;
         }

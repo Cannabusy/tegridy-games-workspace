@@ -12,12 +12,14 @@
 //! own the sockets and build each client's snapshot from the shared tick frame; one acceptor.
 //! It serves the browser test client from `--web`, the game on `/ws`, and numbers on `/status`.
 
+mod admin;
 mod characters;
 mod frame;
 mod game;
 mod net;
 mod persist;
 mod petframe;
+mod reports;
 mod social;
 mod users;
 mod worlds;

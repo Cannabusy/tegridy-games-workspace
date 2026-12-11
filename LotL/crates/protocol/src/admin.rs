@@ -1,0 +1,237 @@
+//! The admin panel and bug reports.
+//!
+//! **Admin panel.** Typing `/admin` in chat asks the server for the panel. The server answers
+//! with `S_ADMIN` only if the signed-in account is on its admin list (`admins.txt` beside
+//! `users.tsv`); anyone else gets the same answer as any unknown command, so the panel's
+//! existence is not even confirmed. Every `C_ADMIN` request is checked against that list again
+//! on the server before anything happens: the client's panel grants nothing by itself.
+//!
+//! **Bug reports.** `C_REPORT` carries a short description and a few numbers from the
+//! client (frame rate, frame time, download rate). The server adds where and who, rate-limits
+//! per connection, per account and for the whole world, and appends one line to a log that
+//! rotates at a fixed size (see `server/src/reports.rs`).
+
+use crate::chat::clean;
+
+/// `C_ADMIN, op, target (u16, a character on this world), arg (u32), text`.
+pub const C_ADMIN: u8 = 0x30;
+/// `S_ADMIN, then players, bans and recent reports`: see `Panel::encode`.
+pub const S_ADMIN: u8 = 0x30;
+/// `C_REPORT, fps, frame ms, KB/s (u16), text`.
+pub const C_REPORT: u8 = 0x31;
+pub const ADMIN_HEAD: usize = 8;
+pub const REPORT_HEAD: usize = 5;
+
+/// Send the panel again (players, bans and reports as they are now).
+pub const AD_REFRESH: u8 = 1;
+/// Disconnect the target.
+pub const AD_KICK: u8 = 2;
+/// Ban the target's account (and disconnect it). `text`: a reason, for the log.
+pub const AD_BAN: u8 = 3;
+/// Lift the ban on the account named in `text`.
+pub const AD_UNBAN: u8 = 4;
+/// Go to where the target stands.
+pub const AD_GOTO: u8 = 5;
+/// Bring the target to where you stand.
+pub const AD_BRING: u8 = 6;
+/// Put `arg` gold in the target's bank (at most `GOLD_MAX` at once).
+pub const AD_GOLD: u8 = 7;
+/// Fill the target's health and mana.
+pub const AD_HEAL: u8 = 8;
+/// Say `text` to everyone on this world as a server notice.
+pub const AD_ANNOUNCE: u8 = 9;
+/// Put the item with base id `arg` in the target's first free pack slot.
+pub const AD_ITEM: u8 = 10;
+/// Spawn enemy kind `arg & 0xFF` at tier `arg >> 8` beside you.
+pub const AD_SPAWN: u8 = 11;
+
+/// The most gold one grant gives.
+pub const GOLD_MAX: u32 = 1_000_000;
+/// Lines of text in a request: an announcement or a reason.
+pub const ADMIN_TEXT_MAX: usize = crate::chat::CHAT_MAX;
+/// The most bytes of description in a bug report.
+pub const REPORT_MAX: usize = 200;
+/// A connection may send one report this often, in seconds (the server also limits accounts
+/// and the world; see `server/src/reports.rs`).
+pub const REPORT_GAP_SECS: u64 = 60;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AdminReq {
+    pub op: u8,
+    pub target: u16,
+    pub arg: u32,
+    pub text: String,
+}
+
+impl AdminReq {
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = vec![C_ADMIN, self.op];
+        out.extend_from_slice(&self.target.to_le_bytes());
+        out.extend_from_slice(&self.arg.to_le_bytes());
+        out.extend_from_slice(clean(&self.text).as_bytes());
+        out
+    }
+
+    pub fn decode(b: &[u8]) -> Option<AdminReq> {
+        if b.len() < ADMIN_HEAD || b[0] != C_ADMIN {
+            return None;
+        }
+        Some(AdminReq { op: b[1], target: u16::from_le_bytes([b[2], b[3]]), arg: u32::from_le_bytes([b[4], b[5], b[6], b[7]]), text: clean(&String::from_utf8_lossy(&b[ADMIN_HEAD..])) })
+    }
+}
+
+/// A bug report as the client sends it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Report {
+    pub fps: u8,
+    pub frame_ms: u8,
+    pub kbps: u16,
+    pub text: String,
+}
+
+impl Report {
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = vec![C_REPORT, self.fps, self.frame_ms];
+        out.extend_from_slice(&self.kbps.to_le_bytes());
+        out.extend_from_slice(cut(&clean(&self.text), REPORT_MAX).as_bytes());
+        out
+    }
+
+    pub fn decode(b: &[u8]) -> Option<Report> {
+        if b.len() < REPORT_HEAD || b[0] != C_REPORT {
+            return None;
+        }
+        let text = cut(&clean(&String::from_utf8_lossy(&b[REPORT_HEAD..])), REPORT_MAX).to_string();
+        (!text.is_empty()).then(|| Report { fps: b[1], frame_ms: b[2], kbps: u16::from_le_bytes([b[3], b[4]]), text })
+    }
+}
+
+/// A player in the panel's list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PanelPlayer {
+    /// The character's id on this world: what requests name as their target.
+    pub ch: u16,
+    pub class: u8,
+    pub level: u16,
+    pub name: String,
+    /// Where they are, in words (Pocket Dim, Realm 2, a dungeon, the hideout).
+    pub place: String,
+}
+
+/// What the panel shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Panel {
+    /// The admin's own character.
+    pub me: u16,
+    pub players: Vec<PanelPlayer>,
+    pub bans: Vec<String>,
+    /// The newest bug reports, newest first, each one line.
+    pub reports: Vec<String>,
+}
+
+/// The most of each list one panel message carries.
+pub const PANEL_PLAYERS: usize = 200;
+pub const PANEL_BANS: usize = 60;
+pub const PANEL_REPORTS: usize = 30;
+
+impl Panel {
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = vec![S_ADMIN];
+        out.extend_from_slice(&self.me.to_le_bytes());
+        let text = |out: &mut Vec<u8>, s: &str, max: usize| {
+            let s = cut(s, max);
+            out.extend_from_slice(&(s.len() as u16).to_le_bytes());
+            out.extend_from_slice(s.as_bytes());
+        };
+        out.push(self.players.len().min(PANEL_PLAYERS) as u8);
+        for p in self.players.iter().take(PANEL_PLAYERS) {
+            out.extend_from_slice(&p.ch.to_le_bytes());
+            out.push(p.class);
+            out.extend_from_slice(&p.level.to_le_bytes());
+            text(&mut out, &p.name, 32);
+            text(&mut out, &p.place, 32);
+        }
+        out.push(self.bans.len().min(PANEL_BANS) as u8);
+        for b in self.bans.iter().take(PANEL_BANS) {
+            text(&mut out, b, 32);
+        }
+        out.push(self.reports.len().min(PANEL_REPORTS) as u8);
+        for r in self.reports.iter().take(PANEL_REPORTS) {
+            text(&mut out, r, 400);
+        }
+        out
+    }
+
+    pub fn decode(b: &[u8]) -> Option<Panel> {
+        if b.len() < 3 || b[0] != S_ADMIN {
+            return None;
+        }
+        let mut at = 3;
+        let byte = |at: &mut usize| -> Option<u8> {
+            *at += 1;
+            b.get(*at - 1).copied()
+        };
+        let u16_at = |at: &mut usize| -> Option<u16> {
+            *at += 2;
+            Some(u16::from_le_bytes(b.get(*at - 2..*at)?.try_into().ok()?))
+        };
+        let text = |at: &mut usize| -> Option<String> {
+            let n = u16_at(at)? as usize;
+            *at += n;
+            Some(String::from_utf8_lossy(b.get(*at - n..*at)?).into_owned())
+        };
+        let mut p = Panel { me: u16::from_le_bytes([b[1], b[2]]), ..Panel::default() };
+        for _ in 0..byte(&mut at)? {
+            let ch = u16_at(&mut at)?;
+            let class = byte(&mut at)?;
+            let level = u16_at(&mut at)?;
+            p.players.push(PanelPlayer { ch, class, level, name: text(&mut at)?, place: text(&mut at)? });
+        }
+        for _ in 0..byte(&mut at)? {
+            p.bans.push(text(&mut at)?);
+        }
+        for _ in 0..byte(&mut at)? {
+            p.reports.push(text(&mut at)?);
+        }
+        Some(p)
+    }
+}
+
+/// The first `max` bytes of `s`, on a character boundary.
+fn cut(s: &str, max: usize) -> &str {
+    let mut end = s.len().min(max);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_reports_and_panels_round_trip() {
+        let r = AdminReq { op: AD_GOLD, target: 17, arg: 5000, text: "for testing".into() };
+        assert_eq!(AdminReq::decode(&r.encode()), Some(r));
+        assert_eq!(AdminReq::decode(&[C_ADMIN, 1, 0]), None);
+
+        let rep = Report { fps: 60, frame_ms: 9, kbps: 3, text: "fell  through\tthe floor".into() };
+        assert_eq!(Report::decode(&rep.encode()).unwrap().text, "fell through the floor");
+        // Long text is cut on the client and again on the server; empty text is not a report.
+        let long = Report { text: "é".repeat(400), ..rep.clone() };
+        assert!(Report::decode(&long.encode()).unwrap().text.len() <= REPORT_MAX);
+        assert_eq!(Report::decode(&Report { text: "   ".into(), ..rep.clone() }.encode()), None);
+        // Both fit in one message the server's network worker accepts.
+        assert!(long.encode().len() <= 256 && AdminReq { text: "x".repeat(400), ..AdminReq { op: 9, target: 0, arg: 0, text: String::new() } }.encode().len() <= 256);
+
+        let p = Panel {
+            me: 3,
+            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into() }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into() }],
+            bans: vec!["spammer".into()],
+            reports: vec!["2026-12-11 10:00  bob  Realm 1 (20, 30)  stuck in a wall".into()],
+        };
+        assert_eq!(Panel::decode(&p.encode()), Some(p));
+        assert_eq!(Panel::decode(&[S_ADMIN, 0]), None);
+    }
+}

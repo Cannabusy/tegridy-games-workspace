@@ -208,6 +208,8 @@ pub const ACC_NO_CHAR: u8 = 9;
 pub const ACC_BUSY: u8 = 10;
 pub const ACC_DELETED: u8 = 11;
 pub const ACC_ONLINE: u8 = 12;
+/// The account is banned from this server.
+pub const ACC_BANNED: u8 = 13;
 
 /// Characters an account may have on one world.
 pub const SLOTS: usize = 8;
@@ -227,6 +229,7 @@ pub fn account_message(code: u8) -> &'static str {
         ACC_BUSY => "The server is busy. Try again in a moment.",
         ACC_DELETED => "Character deleted.",
         ACC_ONLINE => "That character is still in the world.",
+        ACC_BANNED => "This account is banned.",
         _ => "The server refused.",
     }
 }

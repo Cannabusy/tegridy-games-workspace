@@ -36,6 +36,8 @@ pub struct Users {
     map: BTreeMap<String, User>,
     stamp: Option<SystemTime>,
     fails: HashMap<String, (u32, Instant)>,
+    /// Banned accounts (`bans.txt` beside the accounts file), refused at sign-in.
+    bans: crate::admin::NameList,
 }
 
 fn parse(line: &str) -> Option<User> {
@@ -73,7 +75,8 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
 
 impl Users {
     pub fn open(path: &Path) -> Users {
-        let mut u = Users { path: path.to_path_buf(), map: BTreeMap::new(), stamp: None, fails: HashMap::new() };
+        let bans = crate::admin::NameList::bans(path.parent().unwrap_or(Path::new(".")));
+        let mut u = Users { path: path.to_path_buf(), map: BTreeMap::new(), stamp: None, fails: HashMap::new(), bans };
         u.refresh();
         u
     }
@@ -149,6 +152,9 @@ impl Users {
             return Err(ACC_WRONG);
         }
         self.fails.remove(&lower);
+        if self.bans.has(&lower) {
+            return Err(ACC_BANNED);
+        }
         Ok((lower, user.name))
     }
 
