@@ -226,7 +226,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let mut req = None;
     let top = y + 62;
     if upgrading {
-        c.text(small, x + 14, top + 8, "This station is being upgraded. It can be used again once it is done.", MUTE);
+        hint(c, small, x + 14, top + 8, w - 28, "This station is being upgraded. It can be used again once it is done.", MUTE);
     } else {
         req = match st {
             FORGE | ENCHANT => gear_job(c, art, g, ev, x, top, w, st, tier, have, gold),
@@ -297,8 +297,15 @@ fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, picked: u8,
     out
 }
 
+/// A note wrapped to `w` (up to three lines), so it never runs past the window's edge.
+fn hint(c: &mut Canvas, font: &lw_draw::gfx::Font, x: i32, y: i32, w: i32, text: &str, col: u32) {
+    for (i, l) in crate::report::wrap(font, text, w).iter().take(3).enumerate() {
+        c.text(font, x, y + i as i32 * 16, l, col);
+    }
+}
+
 /// An item's icon, name and enchantments; returns the y below them.
-fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, g: Gear) -> i32 {
+fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, h: i32, g: Gear) -> i32 {
     let Some(it) = item::item(g) else { return y };
     c.fill(x + 14, y, 46, 46, 0x060B11);
     c.outline(x + 14, y, 46, 46, if it.mods.rarity > 0 { it.rarity_color() } else { LINE });
@@ -307,12 +314,12 @@ fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, g: Gear) -> i32 {
     }
     c.text(&art.body, x + 70, y, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
     c.text(&art.small, x + 70, y + 24, &it.describe(), SOFT);
-    let mut ly = y + 52;
-    for (i, l) in it.enchant_lines().iter().enumerate() {
-        c.text(&art.small, x + 14, ly, l, if i == 0 { it.rarity_color() } else { 0xB8E0FF });
-        ly += 17;
-    }
-    ly
+    // The enchantments, wrapped and kept inside the window: a scroll bar when they need more
+    // room than there is above the buttons.
+    let lines: Vec<(String, u32)> = it.enchant_lines().into_iter().enumerate().map(|(i, l)| (l, if i == 0 { it.rarity_color() } else { 0xB8E0FF })).collect();
+    let ly = y + 52;
+    crate::textbox::draw(c, &art.small, 0x0A11, x + 14, ly, w - 28, h, 17, &lines);
+    ly + h
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -323,10 +330,10 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
     let worn = g.equip[slot as usize];
     let by = y + 170;
     if item::item(worn).is_none() {
-        c.text(small, x + 14, y + 40, &format!("Wear something in your {} slot to work on it.", item::SLOT_NAMES[slot as usize].to_lowercase()), MUTE);
+        hint(c, small, x + 14, y + 40, w - 28, &format!("Wear something in your {} slot to work on it.", item::SLOT_NAMES[slot as usize].to_lowercase()), MUTE);
         return None;
     }
-    show_item(c, art, x, y + 34, worn);
+    show_item(c, art, x, y + 34, w, by - 6 - (y + 34 + 52), worn);
     let it = item::item(worn)?;
     if st == FORGE {
         match ws::forge_plan(worn, tier) {
@@ -334,17 +341,17 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
                 let ok = have[1] >= ore;
                 let label = format!("Raise to {}  -  {ore} Ore", item::RARITY_NAMES[to as usize]);
                 let hit = button(c, small, ev, x + 14, by, w - 28, 28, &label, ok);
-                c.text(small, x + 14, by + 34, "One more enchantment slot and a new enchantment; one it has grows a grade.", MUTE);
+                hint(c, small, x + 14, by + 34, w - 28, "One more enchantment slot and a new enchantment; one it has grows a grade.", MUTE);
                 hit.then_some((ws::OP_FORGE, slot, 0))
             }
             Err(why) => {
-                c.text(small, x + 14, by + 6, why, MUTE);
+                hint(c, small, x + 14, by + 6, w - 28, why, MUTE);
                 None
             }
         }
     } else {
         if it.mods.rarity == 0 {
-            c.text(small, x + 14, by + 6, "Common items have no enchantments: raise the rarity at the forge.", MUTE);
+            hint(c, small, x + 14, by + 6, w - 28, "Common items have no enchantments: raise the rarity at the forge.", MUTE);
             return None;
         }
         let fee = ws::enchant_gold(it.tier);
@@ -357,7 +364,7 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         if button(c, small, ev, x + 24 + half, by, half, 28, &format!("Reroll  -  {ess} Essence"), have[2] >= ess) {
             out = Some((ws::OP_ENCHANT, slot, 1));
         }
-        c.text(small, x + 14, by + 34, "Same rarity, new enchantments.", MUTE);
+        hint(c, small, x + 14, by + 34, w - 28, "Same rarity, new enchantments.", MUTE);
         out
     }
 }
@@ -378,12 +385,12 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     }
     c.text(small, x + 166, ty + 4, &format!("This bench makes up to tier {cap}"), MUTE);
     let made = ws::bench_item(g.class, g.workshop.bench_slot, g.workshop.bench_tier)?;
-    show_item(c, art, x, y + 70, made);
+    let by = y + 170;
+    show_item(c, art, x, y + 70, w, by - 6 - (y + 70 + 52), made);
     let cost = ws::bench_cost(g.workshop.bench_tier);
     let room = g.pack.contains(&0);
-    let by = y + 170;
     let hit = button(c, small, ev, x + 14, by, w - 28, 28, &format!("Craft  -  {}", cost_text(cost)), room && affords(have, cost));
-    c.text(small, x + 14, by + 34, if room { "Plain (Common) gear for your class. Raise its rarity at the forge." } else { "Your pack is full." }, MUTE);
+    hint(c, small, x + 14, by + 34, w - 28, if room { "Plain (Common) gear for your class. Raise its rarity at the forge." } else { "Your pack is full." }, MUTE);
     hit.then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
 }
 

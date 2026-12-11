@@ -952,23 +952,18 @@ fn header(c: &mut Canvas, art: &Art, w: i32, title: &str, sub: &str) {
     c.text(&art.small, (w - art.small.width(sub)) / 2, 58, sub, SOFT);
 }
 
-/// The game's name over a portal that turns slowly.
+/// The game's name over a portal that turns slowly: Austin's splash portal, small.
 fn title(c: &mut Canvas, art: &Art, cx: i32, y: i32, now: f64) {
-    let t = now as f32;
-    let (px, py) = (cx as f32, (y + 40) as f32);
-    for k in 0..4 {
-        let r = 58.0 + k as f32 * 12.0 + (t * 1.3 + k as f32).sin() * 3.0;
-        c.ring(px, py, r, 2.0, [0x5FD4FF, 0x7A5CFF, 0x5FD4FF, 0x9DFF7A][k], 60 + 30 * (3 - k as u32));
-    }
-    for i in 0..10 {
-        let a = t * 0.6 + i as f32 * std::f32::consts::TAU / 10.0;
-        let r = 70.0 + (t * 2.0 + i as f32).sin() * 8.0;
-        c.disc(px + a.cos() * r, py + a.sin() * r * 0.9, 2.0, 0xBFEFFF, 200);
+    let frames = &art.title_portal;
+    if !frames.is_empty() {
+        // A full turn every ten seconds, the way it swirls.
+        let k = (now / 10.0 * frames.len() as f64) as usize % frames.len();
+        c.blit(&frames[k], cx, y + 40, &Look { alpha: 190, ..Look::PLAIN });
     }
     let name = "LAND OF THE LOST";
-    c.text(&art.title, cx - art.title.width(name) / 2, y + 22, name, FROST);
+    c.label(&art.title, cx - art.title.width(name) / 2, y + 22, name, FROST);
     let sub = "Every portal leads into the unknown.";
-    c.text(&art.small, cx - art.small.width(sub) / 2, y + 64, sub, SOFT);
+    c.label(&art.small, cx - art.small.width(sub) / 2, y + 104, sub, SOFT);
 }
 
 /// Behind every screen: night, drifting motes, and a faint grid of the sanctuary floor.

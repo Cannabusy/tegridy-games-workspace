@@ -42,6 +42,7 @@ mod restart;
 mod space;
 mod trade;
 mod ui;
+mod textbox;
 mod workshop;
 
 use game::{Controls, Game, TICK_SECS};
@@ -416,6 +417,7 @@ fn main() {
         let mouse = ev.mouse;
         ev.mouse = (mouse.0 / shrink as i32, mouse.1 / shrink as i32);
         let view_w = canvas.w as i32 - ui::SIDEBAR;
+        textbox::frame(&mut ev);
         // The wheel over the chat box scrolls the chat, not the camera.
         if let Some((g, _)) = &session {
             if talk.wheel(&ev, g.chat.len()) {

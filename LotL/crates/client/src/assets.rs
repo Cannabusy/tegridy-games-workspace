@@ -35,6 +35,8 @@ pub struct Art {
     icon_raw: std::collections::BTreeMap<String, Sprite>,
     /// The side panel's tab icons, in the order of `ui::Tab`, at 2x.
     pub tab_icons: Vec<Sprite>,
+    /// The main menu's turning portal behind the title (`tools/make_title_portal.py`).
+    pub title_portal: Vec<Sprite>,
     /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
     pub texels: Vec<Vec<u32>>,
     pub warp: Vec<u32>,
@@ -282,7 +284,7 @@ fn read_strip(path: &Path, cell: usize, k: f32) -> Vec<Sprite> {
 
 /// How many pixels an item icon's art spans, its longer side: large enough to read at a
 /// glance in a 56 px slot (Austin wanted large, centred icons).
-pub const ICON_FIT: usize = 44;
+pub const ICON_FIT: usize = 41;
 
 /// Crop an icon to its drawn pixels, centred, and scale it so its longer side is `fit`: hard
 /// pixels tripled, then smoothed down, so odd scales keep crisp, even edges.
@@ -368,6 +370,7 @@ impl Art {
             icon_art: Default::default(),
             icon_raw: Default::default(),
             tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 26, 1.0),
+            title_portal: read_strip(&dir.join("sprites").join("ui").join("title-portal.png"), 120, 1.0),
             texels: Vec::new(),
             warp: Vec::new(),
             wall_side: Vec::new(),
