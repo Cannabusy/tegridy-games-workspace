@@ -20,9 +20,9 @@ on:
         type: boolean
         default: true
       warn_secs:
-        description: Seconds of in-game restart warning before the server restarts
+        description: Seconds of in-game restart warning before the server restarts (Austin: 10 minutes)
         type: number
-        default: 60
+        default: 600
       wipe_saves:
         description: Wipe ALL saves (accounts, characters, backups) on the test server
         type: boolean
@@ -187,7 +187,7 @@ jobs:
           SERVER=$(find artifacts/linux -name server -type f)
           ssh lotl@"$HOST" 'mkdir -p ~/live/data'
           # Warn players in game (a countdown banner); the server saves everyone just before.
-          WARN=${{ inputs.warn_secs || 60 }}
+          WARN=${{ inputs.warn_secs || 600 }}
           RESTART_AT=$(( $(date +%s) + WARN ))
           ssh lotl@"$HOST" "echo \$(( \$(date +%s) + $WARN )) > ~/live/data/restart"
           rsync -az "$SERVER" lotl@"$HOST":live/server.new
