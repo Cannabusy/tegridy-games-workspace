@@ -54,7 +54,7 @@ pub const AT_EQUIP: u8 = 0;
 pub const AT_PACK: u8 = 4;
 pub const AT_BAG: u8 = 24;
 pub const AT_QUICK: u8 = 32;
-pub const QUICK_SLOTS: usize = 4;
+pub const QUICK_SLOTS: usize = 3;
 /// The most consumables a quick slot holds.
 pub const QUICK_MAX: u32 = 6;
 

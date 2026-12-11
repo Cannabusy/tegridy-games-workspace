@@ -954,7 +954,7 @@ for 10 s" and "monsters don't stack".
 - Tests: `every_style_is_sound` (dens), `styled_dungeons_walk_through_and_lairs_fit`
   (terrain). Protocol 25.
 
-### UI overhaul (2026-12-11, protocol 31)
+### UI overhaul (2026-12-11, protocol 32)
 - Pack is 20 slots (5 rows): `item::PACK_SLOTS` 20, `AT_BAG` 24, `AT_QUICK` 32; S_INV carries
   pack[20]. Old saves load (missing slots empty). Pack keys 13-20 start unbound.
 - Sidebar (`ui::SIDEBAR` 290): framed minimap with a name/danger header and a footer (place,
@@ -963,8 +963,11 @@ for 10 s" and "monsters don't stack".
   Minimap: tiny pixel icons (`ui::mini_icon`: elite skulls, dungeon portals, the realm gate,
   Pocket Dim's stations) with a name tooltip on hover. Settings > Camera: Centred or Offset
   ahead (you stand 22% of the screen low; `Settings::offset_cam`, headless `--offset-cam`).
-  The quick slots are an action bar at the bottom middle of the view (`ui::action_bar_x`);
-  loot underfoot opens in a panel beside the sidebar; status chips sit above the bar.
+  Quick slots: 3 (`item::QUICK_SLOTS`, Austin; keys C V G), a small tab-sized row at the
+  bottom of the sidebar; a 4th slot in an old save is dropped. Loot underfoot opens in a
+  panel beside the sidebar; status chips sit at the bottom middle of the view.
+  Minimap zoom: the wheel over it (`Hud::map_zoom`, 0.5-4 px a tile; headless `--map-zoom`).
+  The Gear tab's character is drawn larger (`Atlas::draw_sized`).
   Stats tab: the character portrait, XP bar, stat rows with gems (hover explains).
 - Frames: modern dark slate, no gold (Austin): `tools/make_props.py --ui-only`.
 - Pocket Dim (redone after Austin's review): isometric voxel stations from

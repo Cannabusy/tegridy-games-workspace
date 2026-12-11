@@ -901,8 +901,8 @@ impl Game {
                 msg.mv = mv;
             }
             msg.flags |= c.fire as u8 * IN_FIRE | c.ability as u8 * IN_ABILITY;
-            for (k, bit) in [IN_POTION, IN_MANA, IN_FURY, IN_WARD].into_iter().enumerate() {
-                msg.flags |= c.quick[k] as u8 * bit;
+            for (&on, bit) in c.quick.iter().zip([IN_POTION, IN_MANA, IN_FURY, IN_WARD]) {
+                msg.flags |= on as u8 * bit;
             }
             for (k, asked) in c.quick.into_iter().enumerate() {
                 if asked {

@@ -54,8 +54,8 @@ pub struct Saved {
 impl Saved {
     /// The quick slots to restore. A save from before free quick slots had one stack per
     /// kind (health in `inv[3]`): those fill the slots in kind order, up to the stack limit.
-    pub fn quick_slots(&self) -> [(u8, u8); 4] {
-        let mut out = [(0u8, 0u8); 4];
+    pub fn quick_slots(&self) -> [(u8, u8); lw_kernel::item::QUICK_SLOTS] {
+        let mut out = [(0u8, 0u8); lw_kernel::item::QUICK_SLOTS];
         if !self.quick.is_empty() {
             for (slot, &q) in out.iter_mut().zip(&self.quick) {
                 *slot = q;

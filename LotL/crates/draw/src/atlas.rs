@@ -296,12 +296,28 @@ impl Atlas {
     /// Draw one clip of a skin by its place in the rig's list. The editor previews with this.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_clip(&self, c: &mut Canvas, skin: usize, clip: usize, turn: u16, at: At, x: i32, y: i32, look: &Look) -> i32 {
+        self.draw_clip_sized(c, skin, clip, turn, at, x, y, look, self.tile_px)
+    }
+
+    /// Draw a role as if a tile were `tile_px` pixels: a larger portrait in a window.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_sized(&self, c: &mut Canvas, skin: usize, role: usize, turn: u16, at: At, x: i32, y: i32, look: &Look, tile_px: i32) -> i32 {
+        let Some(k) = self.content.skins.get(skin) else { return 0 };
+        let Some(rig) = self.content.rigs.get(k.rig as usize) else { return 0 };
+        match k.clip(rig, role) {
+            Some(clip) => self.draw_clip_sized(c, skin, clip, turn, at, x, y, look, tile_px),
+            None => 0,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_clip_sized(&self, c: &mut Canvas, skin: usize, clip: usize, turn: u16, at: At, x: i32, y: i32, look: &Look, tile_px: i32) -> i32 {
         let Some(k) = self.content.skins.get(skin) else { return 0 };
         let Some(rig) = self.content.rigs.get(k.rig as usize) else { return 0 };
         let Some(def) = rig.clips.get(clip) else { return 0 };
         let at = rig.row(turn) * def.frames as usize + Atlas::frame(def.frames as usize, def.fps, def.looping, at);
-        let level = level_for(self.tile_px);
-        let zoom = self.tile_px as f32 / LEVELS[level] as f32;
+        let level = level_for(tile_px);
+        let zoom = tile_px as f32 / LEVELS[level] as f32;
         let mut top = 0;
         for layer in 0..k.layers.len() {
             if let Some(sprite) = self.frames(skin, layer, clip, level).and_then(|f| f.get(at)) {

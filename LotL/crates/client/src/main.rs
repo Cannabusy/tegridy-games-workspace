@@ -66,6 +66,8 @@ struct Args {
     idle: bool,
     /// Headless: use the offset camera.
     offset_cam: bool,
+    /// Headless: the minimap's zoom step (-2..=2).
+    map_zoom: i8,
     busiest: bool,
     dungeon: bool,
     angle: f32,
@@ -94,13 +96,14 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--headless" => a.headless = true,
             "--idle" => a.idle = true,
             "--offset-cam" => a.offset_cam = true,
+            "--map-zoom" => a.map_zoom = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
             "--busiest" => a.busiest = true,
             "--zoom-sweep" => a.zoom_sweep = true,
             "--dungeon" => a.dungeon = true,
@@ -361,6 +364,7 @@ fn main() {
     // Drinks asked for since the last tick, per quick slot.
     let mut drink = [false; QUICK_SLOTS];
     let mut hud = ui::Hud::default();
+    hud.map_zoom = args.map_zoom;
     let mut stations = trade::Trade::default();
     let mut anvil = anvil::Anvil::default();
     let mut ascend = prestige::Prestige::default();
@@ -419,6 +423,13 @@ fn main() {
                 ev.wheel = 0;
             }
             if stations.wheel(&ev) || admin.wheel(&ev) {
+                ev.wheel = 0;
+            }
+            // Over the sidebar the wheel never zooms the camera; over the minimap it zooms it.
+            if ev.wheel != 0 && ev.mouse.0 >= view_w {
+                if ev.mouse.1 < 200 {
+                    hud.map_zoom = (hud.map_zoom + ev.wheel.signum() as i8).clamp(-2, 2);
+                }
                 ev.wheel = 0;
             }
         }

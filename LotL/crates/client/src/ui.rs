@@ -175,6 +175,8 @@ pub struct Meter {
 /// What the sidebar remembers between frames.
 #[derive(Default)]
 pub struct Hud {
+    /// The minimap's zoom, in steps from the default (wheel over the map): -2 farthest out.
+    pub map_zoom: i8,
     /// The slot an item is being dragged from.
     drag: Option<u8>,
     /// The slot under the mouse this frame, if any.
@@ -221,7 +223,7 @@ impl Default for Keys {
     fn default() -> Keys {
         // The number row is the inventory, 1 to 9, 0, then - and =. F interacts with the item
         // under the mouse, so health is on C beside mana on V.
-        Keys { quick: [b'C', b'V', b'G', b'B'], pack: [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0', 0xBD, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0], interact: b'F' }
+        Keys { quick: [b'C', b'V', b'G'], pack: [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0', 0xBD, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0], interact: b'F' }
     }
 }
 
@@ -347,11 +349,6 @@ pub enum Act {
     HopTo(String, String),
 }
 
-/// Where the action bar of `n` slots starts in a view `view_w` wide: centred.
-pub fn action_bar_x(view_w: i32, n: i32) -> i32 {
-    (view_w - (n * 62 - 6)) / 2
-}
-
 /// What is in a slot. A quick slot shows its potion while it holds any.
 fn held(g: &Game, at: u8) -> Gear {
     match at {
@@ -397,16 +394,18 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     c.shade(x - 2, 12, mw + 4, 20, 0x1A2A3C, 200);
     c.fill(x - 2, 32, mw + 4, 1, 0x2C3440);
     skin::slot(c, x - 2, my - 1, mw + 4, mh + 2, false);
+    // Pixels a tile on the map, by zoom step.
+    let zoom = [0.5f32, 1.0, 2.0, 3.0, 4.0][(st.map_zoom + 2).clamp(0, 4) as usize];
     for by in 0..mh / 2 {
         for bx in 0..mw / 2 {
-            let (sx, sy) = ((bx - mw / 4) as f32 + 0.5, (by - mh / 4) as f32 + 0.5);
+            let (sx, sy) = (((bx - mw / 4) as f32 + 0.5) * 2.0 / zoom, ((by - mh / 4) as f32 + 0.5) * 2.0 / zoom);
             let (tx, ty) = ((p.0 + sx * cos - sy * sin).floor() as i32, (p.1 + sx * sin + sy * cos).floor() as i32);
             c.fill(x + bx * 2, my + by * 2, 2, 2, TILE_COLOR[g.map.seen(tx, ty, g.inside()) as usize % TILE_COLOR.len()]);
         }
     }
     let to_map = |wx: f32, wy: f32| {
         let (dx, dy) = (wx - p.0, wy - p.1);
-        (x + mw / 2 + ((dx * cos + dy * sin) * 2.0) as i32, my + mh / 2 + ((-dx * sin + dy * cos) * 2.0) as i32)
+        (x + mw / 2 + ((dx * cos + dy * sin) * zoom) as i32, my + mh / 2 + ((-dx * sin + dy * cos) * zoom) as i32)
     };
     let dot = |c: &mut Canvas, wx: f32, wy: f32, s: i32, col: u32| {
         let (px, py) = to_map(wx, wy);
@@ -590,7 +589,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let tab = st.tab;
     let grid_x = x + (w - (4 * PITCH - (PITCH - S))) / 2;
     let quick_n = item::QUICK_SLOTS.min(g.quick.len()) as i32;
-    let (quick_x, quick_y) = (crate::ui::action_bar_x(x0, quick_n), h - S - 10);
+    // The consumable quick slots: a small row at the bottom of the sidebar, each the size
+    // of a tab button.
+    let (qw, qh) = (w / Tab::ALL.len() as i32 - 2, 34);
+    let (quick_x, quick_y) = (x + (w - (quick_n * (qw + 2) - 2)) / 2, h - qh - 12);
+    let dims = |at: u8| if at >= AT_QUICK { (qw, qh) } else { (S, S) };
     let pack_y = top;
     // The Gear tab: weapon and ability on the left of your character, armour and ring on the
     // right.
@@ -601,19 +604,17 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             0..AT_PACK => gear_at(at as i32),
             AT_PACK..AT_BAG => (grid_x + (at - AT_PACK) as i32 % 4 * PITCH, pack_y + (at - AT_PACK) as i32 / 4 * PITCH),
             AT_BAG..AT_QUICK => (loot_x + (at - AT_BAG) as i32 % 4 * PITCH, loot_y + (at - AT_BAG) as i32 / 4 * PITCH),
-            _ => (quick_x + (at - AT_QUICK) as i32 * PITCH, quick_y),
+            _ => (quick_x + (at - AT_QUICK) as i32 * (qw + 2), quick_y),
         }
     };
     // The action bar's and the loot panel's backs.
-    let bar_w = quick_n * PITCH - (PITCH - S);
-    skin::boxed(c, quick_x - 8, quick_y - 8, bar_w + 16, S + 16);
     let loot_rect = (loot_x - 10, loot_y - 28, 4 * PITCH - (PITCH - S) + 20, 2 * PITCH + 28);
     if bag {
         skin::boxed(c, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3 + 2);
         c.text(small, loot_x, loot_y - 22, "Loot", FROST);
         c.text(small, loot_x + small.width("Loot") + 8, loot_y - 22, "drag or double-click", MUTE);
     }
-    let over_view_ui = inside(ev, quick_x - 8, quick_y - 8, bar_w + 16, S + 16) || (bag && inside(ev, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3));
+    let over_view_ui = bag && inside(ev, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3);
     let quick = AT_QUICK..AT_QUICK + quick_n as u8;
     let slots: Vec<u8> = match tab {
         Tab::Inventory => (AT_PACK..AT_PACK + PACK_SLOTS as u8).chain(if bag { AT_BAG..AT_BAG + 8 } else { 0..0 }).chain(quick).collect(),
@@ -624,8 +625,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         Tab::Inventory => {}
         Tab::Gear => {
             // Your character, centred between the two columns of slots.
-            let (cx, cy) = (x + w / 2, top + 8 + (2 * PITCH + 14) / 2 + 28);
-            art.atlas.draw(c, art.class_skin(g.class), IDLE, 16384, At::Time(now), cx, cy, &Look::PLAIN);
+            let (cx, cy) = (x + w / 2, top + 8 + (2 * PITCH + 14) / 2 + 44);
+            art.atlas.draw_sized(c, art.class_skin(g.class), IDLE, 16384, At::Time(now), cx, cy, &Look::PLAIN, 56);
             // What each slot holds, by name, under the figure.
             let mut ly = top + 2 * PITCH + 50;
             for k in 0..4usize {
@@ -667,16 +668,16 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             } else {
                 c.text(small, tx, ly + 78, &format!("{} / {} HP   {} / {} MP", me.hp, me.max_hp, me.mp, me.max_mp), MUTE);
             }
-            ly += 116;
+            ly += 108;
             for k in 2..8 {
                 let v = me.stats[k - 2] as i32;
-                let over = inside(ev, x - 4, ly - 3, w + 8, 26);
+                let over = inside(ev, x - 4, ly - 3, w + 8, 22);
                 if over {
-                    c.shade(x - 4, ly - 3, w + 8, 26, 0x2C4458, 160);
+                    c.shade(x - 4, ly - 3, w + 8, 22, 0x2C4458, 160);
                     st.tip = Some(what[k]);
                 }
                 // A diamond gem.
-                let (gx, gy) = (x + 8, ly + 9);
+                let (gx, gy) = (x + 8, ly + 8);
                 for d in 0..5 {
                     c.fill(gx - d, gy - 4 + d, 2 * d + 1, 1, tint[k]);
                     c.fill(gx - d, gy + 4 - d, 2 * d + 1, 1, lw_draw::paint::darken(tint[k], 60));
@@ -686,10 +687,10 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 c.text(small, x + w - small.width(&bonus), ly, &bonus, if worn[k] > 0 { HAZE } else { EMBER });
                 let num = v.to_string();
                 c.text(small, x + w - 48 - small.width(&num), ly, &num, FROST);
-                c.fill(x, ly + 22, w, 1, LINE);
-                ly += 27;
+                c.fill(x, ly + 19, w, 1, LINE);
+                ly += 22;
             }
-            ly += 6;
+            ly += 4;
             // The weapon and ability in numbers.
             let spec = item::fire_spec(g.class, g.equip[0]);
             for line in [
@@ -814,7 +815,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     st.rmb_was = ev.rmb;
     let hover = slots.iter().copied().find(|&at| {
         let (sx, sy) = slot_at(at);
-        inside(ev, sx, sy, S, S)
+        let (sw, sh) = dims(at);
+        inside(ev, sx, sy, sw, sh)
     });
     st.hover = hover;
     for &at in &slots {
@@ -822,7 +824,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let id = held(g, at);
         let quick = at >= AT_QUICK;
         let frame = if hover == Some(at) { Frame::SlotHot } else if at >= AT_BAG && !quick { Frame::SlotLoot } else { Frame::Slot };
-        skin::get().frame(c, frame, sx, sy, S, S);
+        let (sw, sh) = dims(at);
+        skin::get().frame(c, frame, sx, sy, sw, sh);
         // Rarer gear glows in its rarity's colour inside the slot's rim.
         if let Some(edge) = rarity_edge(id).filter(|_| hover != Some(at)) {
             c.outline(sx + 3, sy + 3, S - 6, S - 6, edge);
@@ -835,16 +838,16 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if quick {
             let k = (at - AT_QUICK) as usize;
             let key = st.keys.quick.get(k).map_or(String::new(), |&k| key_name(k));
-            c.text(small, sx + 3, sy + 1, &key, MUTE);
             let (_, n) = g.quick[k];
             if st.drag != Some(at) && n > 0 {
                 if let Some(sprite) = art.icon(id) {
-                    c.blit(sprite, sx + S / 2, sy + S / 2, &Look::PLAIN);
+                    c.blit_scaled(sprite, sx + sw / 2, sy + sh / 2, 28.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
                 }
             }
+            c.label(small, sx + 4, sy + (sh - small.line) / 2, &key, MUTE);
             if n > 0 {
                 let n = n.to_string();
-                c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
+                c.label(small, sx + sw - small.width(&n) - 4, sy + (sh - small.line) / 2, &n, FROST);
             }
             continue;
         }
@@ -961,8 +964,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         };
         if let Some(text) = prompt {
             let tw = body.width(&text) + 28;
-            skin::boxed(c, (vw - tw) / 2, vh - 150, tw, 36);
-            c.text(body, (vw - tw) / 2 + 14, vh - 144, &text, FROST);
+            skin::boxed(c, (vw - tw) / 2, vh - 120, tw, 36);
+            c.text(body, (vw - tw) / 2 + 14, vh - 114, &text, FROST);
         }
         // Status effects on you: a chip each in a row at the bottom middle of the view, good
         // ones first, debuffs red-edged.
@@ -971,7 +974,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if !on.is_empty() {
             let ws: Vec<i32> = on.iter().map(|&s| small.width(lw_shared::status::NAMES[s as usize]) + 18).collect();
             let total: i32 = ws.iter().sum::<i32>() + 6 * (ws.len() as i32 - 1);
-            let (mut sx, sy) = ((vw - total) / 2, vh - 108);
+            let (mut sx, sy) = ((vw - total) / 2, vh - 70);
             for (&st, &tw) in on.iter().zip(&ws) {
                 let name = lw_shared::status::NAMES[st as usize];
                 let col = lw_shared::status::COLORS[st as usize];

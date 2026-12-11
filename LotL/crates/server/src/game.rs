@@ -437,8 +437,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     ability: msg.flags & IN_ABILITY != 0,
                     reach: msg.reach,
                 };
-                // The four quick-slot keys: drink whatever each slot holds.
-                for (q, bit) in [IN_POTION, IN_MANA, IN_FURY, IN_WARD].into_iter().enumerate() {
+                // The quick-slot keys: drink whatever each slot holds.
+                for (q, bit) in [IN_POTION, IN_MANA, IN_FURY, IN_WARD].into_iter().enumerate().take(lw_kernel::item::QUICK_SLOTS) {
                     if msg.flags & bit != 0 {
                         h.world.command(ch, Command::UseQuick(q as u8));
                     }
