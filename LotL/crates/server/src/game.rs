@@ -126,6 +126,11 @@ const LOGIN_LOAD_PCT: f64 = 90.0;
 
 /// How often a player may teleport to a friend.
 const TP_COOLDOWN: Duration = Duration::from_secs(10);
+/// A tick that takes longer than this, or starts this long after the last one, is logged.
+const SLOW_TICK_MS: f64 = 100.0;
+const SLOW_GAP_MS: f64 = 250.0;
+/// At most this many slow-tick lines a run, so a server that is just overloaded does not fill the disk.
+const SLOW_LOG_MAX: u32 = 500;
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
@@ -191,9 +196,16 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut window: Vec<[f64; 4]> = Vec::with_capacity(TICK_HZ as usize * 10);
     let (mut late, mut worst_p99, mut load_pct) = (0u64, 0.0f64, 0.0f64);
     let (mut last_out, mut last_in, mut last_snaps) = (0u64, 0u64, 0u64);
+    // Slow ticks go to the console and data/slow.log, so a freeze on someone's machine says
+    // where the time went: in our own work (a phase is big) or outside it (a long gap).
+    let slow_log = cfg.data.join("slow.log");
+    let mut prev_t0: Option<Instant> = None;
+    let mut slow_logged = 0u32;
 
     loop {
         let t0 = Instant::now();
+        let gap_ms = prev_t0.map_or(0.0, |p| (t0 - p).as_secs_f64() * 1000.0);
+        prev_t0 = Some(t0);
 
         // 1. Everything the network queued since the last tick, in arrival order.
         while let Ok(cmd) = rx.try_recv() {
@@ -454,6 +466,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             }
         }
 
+        let t5 = Instant::now();
+
         // Every 20 seconds, hand the saver thread a snapshot of every account. No disk here.
         if (h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty()) || std::mem::take(&mut save_now) {
             let mut rows: Vec<(u32, &str)> = accounts.iter().map(|(key, &ch)| (ch, crate::characters::name_of(key))).collect();
@@ -471,6 +485,20 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) });
             }
             let _ = saver.send(text);
+        }
+        let t6 = Instant::now();
+        let total = ms(t0, t6);
+        if (total > SLOW_TICK_MS || gap_ms > SLOW_GAP_MS) && slow_logged < SLOW_LOG_MAX {
+            slow_logged += 1;
+            let line = format!(
+                "slow tick {}: {:.0} ms of work (input {:.0}, sim {:.0}, brains {:.0}, frame {:.0}, status+friends {:.0}, save {:.0}), {:.0} ms since the last tick began, {} players, {} monsters",
+                h.world.tick, total, ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t5, t6), gap_ms, accounts.len(), h.world.monsters.len()
+            );
+            println!("  {line}");
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&slow_log) {
+                let _ = writeln!(f, "{line}");
+            }
         }
 
         // 5. Sleep until the next tick. An overrun slides the schedule instead of catching up,

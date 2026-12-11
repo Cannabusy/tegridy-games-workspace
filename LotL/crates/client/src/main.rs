@@ -302,6 +302,8 @@ fn main() {
 
     let start = Instant::now();
     let mut session: Option<(Game, net::Link)> = None;
+    let (mut lag_seen, mut lag_lines) = (0u64, 0u32);
+    let _ = std::fs::write(beside("lag.log"), if cfg!(debug_assertions) { "built without --release (fine for testing, use cargo run --release to play)\n" } else { "" });
     let (mut acc, mut last) = (0.0f64, 0.0f64);
     let mut autofire = false;
     // Drinks asked for since the last tick, per quick slot.
@@ -680,6 +682,19 @@ fn main() {
 
         // Frame time is measured before the frame is handed to the system.
         let spent = t0.elapsed().as_secs_f64();
+        // Freezes go to lag.log beside the game, so one on someone else's machine says whether
+        // it was this program (a slow frame) or the server or network (a long wait for news).
+        let gap = session.as_ref().map_or((0, 0.0), |(g, _)| (g.stats.snapshots, g.stats.last_gap_ms));
+        let (slow_frame, slow_news) = (spent > 0.25, gap.0 != lag_seen && gap.0 > 30 && gap.1 > 500.0);
+        lag_seen = gap.0;
+        if (slow_frame || slow_news) && lag_lines < 500 {
+            lag_lines += 1;
+            let line = if slow_frame { format!("{now:.1}s: a frame took {:.0} ms", spent * 1000.0) } else { format!("{now:.1}s: no news from the server for {:.0} ms", gap.1) };
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(beside("lag.log")) {
+                let _ = writeln!(f, "{line}");
+            }
+        }
         busy += spent;
         meter.worst_ms = meter.worst_ms.max(spent as f32 * 1000.0);
         if sweep_frame > 1 {

@@ -106,6 +106,10 @@ fn main() {
     std::thread::Builder::new().name("accept".into()).spawn(move || net::acceptor(listener, socket_txs)).expect("spawn acceptor");
 
     println!("livingworld server: {seats} seats, {workers} network workers");
+    if cfg!(debug_assertions) {
+        println!("  note: built without --release. Fine for testing; for playing use run.bat or cargo run --release --bin server");
+    }
+    println!("  slow ticks (over 100 ms) are listed here and in data/slow.log");
     println!("  game    http://localhost:{port}/");
     println!("  status  http://localhost:{port}/status");
     if !web.join("index.html").exists() {

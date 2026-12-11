@@ -62,6 +62,14 @@ cargo test --release                                        # all tests
 cargo run --release --bin bots -- --count 300 --seconds 40  # load test against a running server
 ```
 
+Plain `cargo run` (no `--release`) is optimised too (`[profile.dev] opt-level = 2`), because
+unoptimised the server ran about 5x slower and refused logins as "too busy". Freezes leave a
+trail: the server prints any tick over 100 ms (or starting 250 ms late) with its phases, also
+to `data/slow.log`; the client writes frames over 250 ms and server silences over 500 ms to
+`lag.log` beside the game. "N ms of work" big means our code; "since the last tick began" big
+with little work means the machine paused the process (another program, antivirus, or a click
+in the console window, which Windows freezes until a key is pressed).
+
 The client also runs **headless** (no window, it plays itself and saves a screenshot), which
 is how it is tested on Linux:
 

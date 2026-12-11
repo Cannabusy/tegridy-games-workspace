@@ -11,3 +11,11 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 debug = false
+
+# Plain `cargo run` / `cargo build` (no --release) is still fast enough to play: unoptimised, the
+# server and the software renderer run several times slower and stutter on most machines.
+[profile.dev]
+opt-level = 2
+
+[profile.test]
+opt-level = 2
