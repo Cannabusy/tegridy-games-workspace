@@ -125,7 +125,10 @@ ICONS["Pistol/v2"] = ("fit", "gunpack4:AP-9.png")
 ICONS["Pistol/v3"] = ("fit", "sixguns:Desert Eagle/DEagle_0.png")
 # Grenades: the Mills bomb and pineapple are the segmented one, the concussion grenade the
 # banded cylinder, the thermite grenade the olive one (tiers 0-2 keep painted icons).
-ICONS["Grenade/3"] = ("fit", "freeguns:Grenade-2.png")
+ICONS["Grenade/0"] = ("grenade", "clay")
+ICONS["Grenade/1"] = ("grenade", "powder")
+ICONS["Grenade/2"] = ("grenade", "stick")
+ICONS["Grenade/3"] = ("fit", "freeguns:Grenade-2.png:dark")
 ICONS["Grenade/4"] = ("fit", "freeguns:Grenade-2.png")
 ICONS["Grenade/5"] = ("fit", "freeguns:Grenade-3.png")
 ICONS["Grenade/6"] = ("fit", "freeguns:Grenade-1.png")
@@ -221,16 +224,24 @@ class Src:
                 k = (ICON_CELL - 4) / im.width
                 im = snap_alpha(im.resize((ICON_CELL - 4, max(1, round(im.height * k))), Image.BOX))
             return pop(im)
+        if kind == "grenade":
+            return make_grenade(which)
         if kind == "fit":
-            # Any picture from the fifth round of packs, cropped, trimmed and shrunk to fit a cell.
+            # Any picture from the fifth round of packs, cropped, trimmed and shrunk to fit a
+            # cell. ":dark" darkens it (a second look from the same picture).
             key, name, *crop = which.split(":")
             im = Image.open(self.path(key, name)).convert("RGBA")
+            if crop and crop[-1] == "dark":
+                crop.pop()
+                im = Image.merge("RGBA", [*(c.point(lambda v: v * 11 // 20) for c in im.split()[:3]), im.split()[3]])
             if crop:
                 x, y, w, h = (int(v) for v in crop[0].split(","))
                 im = im.crop((x, y, x + w, y + h))
             im = im.crop(im.getbbox())
             k = min(1.0, (ICON_CELL - 6) / im.width, (ICON_CELL - 6) / im.height)
-            if k < 1.0:
+            if im.width * 2 <= ICON_CELL - 4 and im.height * 2 <= ICON_CELL - 4:
+                im = im.resize((im.width * 2, im.height * 2), Image.NEAREST)  # tiny art: double it
+            elif k < 1.0:
                 im = snap_alpha(im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.BOX))
             return im
         if kind == "rezok":
@@ -331,6 +342,45 @@ def shade_shape(w, h, inside, normal, colors, light=(-0.55, -0.7, 0.45)):
             k = int(max(0, min(len(colors) - 1, d * (len(colors) - 0.01) + bayer * 0.5)))
             px[x, y] = rgba(colors[k])
     return img
+
+
+def make_grenade(which):
+    """The early grenades, 26 x 30: "clay" (a fired clay pot with a cloth fuse), "powder" (a
+    black iron ball with a lit fuse), "stick" (a tin head on a wooden handle)."""
+    w, h = 26, 30
+    def ball(cx, cy, r, colors):
+        return shade_shape(w, h, lambda x, y: (x - cx) ** 2 + (y - cy) ** 2 < r * r,
+                           lambda x, y: ((x - cx) / r, (y - cy) / r, math.sqrt(max(0.0, 1 - ((x - cx) / r) ** 2 - ((y - cy) / r) ** 2))), colors)
+    if which == "clay":
+        img = ball(13, 18, 9.5, ramp(0xA8603A))
+        neck = shade_shape(w, h, lambda x, y: abs(x - 13) < 3.2 and 6.5 < y < 11, lambda x, y: ((x - 13) / 3.2, 0, 0.8), ramp(0x8A4A2A))
+        img.alpha_composite(neck)
+        px = img.load()
+        for x in range(9, 18):
+            px[x, 13] = rgba(0x6A3A20)
+        for x, y in [(13, 6), (13, 5), (14, 4), (15, 3), (14, 2)]:
+            px[x, y] = rgba(0xE8DCC0)
+        px[15, 2] = rgba(0xFFB040)
+    elif which == "powder":
+        img = ball(12, 18, 9.5, ramp(0x3A3A44))
+        cap = shade_shape(w, h, lambda x, y: abs(x - 14) < 2.6 and 7 < y < 10.5, lambda x, y: (0, -0.6, 0.8), ramp(0x8A7A5A))
+        img.alpha_composite(cap)
+        px = img.load()
+        for x, y in [(15, 6), (16, 5), (17, 4), (18, 3)]:
+            px[x, y] = rgba(0xC8B890)
+        for x, y, c in [(19, 2, 0xFFE070), (20, 1, 0xFF8A2A), (18, 1, 0xFFB040), (20, 3, 0xFF6A1A), (21, 2, 0xFFF0A0)]:
+            px[x, y] = rgba(c)
+    else:
+        img = Image.new("RGBA", (w, h))
+        handle = shade_shape(w, h, lambda x, y: abs(x - 13) < 2.2 and 13 < y < 29, lambda x, y: ((x - 13) / 2.2, 0, 0.8), ramp(0x9A6A3A))
+        head = shade_shape(w, h, lambda x, y: abs(x - 13) < 5.5 and 2 < y < 14, lambda x, y: ((x - 13) / 5.5, 0, 0.8), ramp(0x5A6A4A))
+        img.alpha_composite(handle)
+        img.alpha_composite(head)
+        px = img.load()
+        for x in range(8, 19):
+            px[x, 12] = rgba(0x3A4430)
+        px[13, 28] = rgba(0xD8D0B8)
+    return outline(img)
 
 
 def make_bag(base, tie=0x6A4A2A, gem=None):

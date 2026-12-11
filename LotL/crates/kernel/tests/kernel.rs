@@ -1539,3 +1539,18 @@ fn prestige_resets_the_level_and_keeps_the_stat() {
     assert_eq!(me(&w).prestige, [20, 0, 0, 0, 0, 0, 0, 0]);
     w.audit().expect("prestige mints nothing");
 }
+
+#[test]
+#[ignore]
+fn level_pace_report() {
+    let mut h = small(42, 150, 0);
+    for m in (5..=40).step_by(5) {
+        for _ in 0..secs(300) {
+            h.step();
+        }
+        let mut lv: Vec<u16> = h.world.chars.iter().filter(|c| c.online && c.kind == Kind::Resident).map(|c| c.level).collect();
+        lv.sort();
+        let n = lv.len();
+        println!("{m:2} min: median {} p90 {} max {}", lv[n / 2], lv[n * 9 / 10], lv[n - 1]);
+    }
+}

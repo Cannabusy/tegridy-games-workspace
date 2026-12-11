@@ -239,6 +239,32 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
     (c, None)
 }
 
+/// How far from the cursor aim assist looks for an enemy, in tiles.
+const AIM_ASSIST_TILES: f32 = 3.0;
+
+/// Aim assist: when an enemy is within `AIM_ASSIST_TILES` of where the cursor points, aim
+/// at it instead (the nearest to the cursor). Movement and everything else are untouched.
+fn aim_assist(g: &Game, now: f64, mut c: Controls) -> Controls {
+    let me = g.me_at(1.0);
+    let past = g.past_tick(now);
+    let a = c.aim as f32 / 65536.0 * std::f32::consts::TAU;
+    let r = c.reach as f32 / 4.0;
+    let cursor = (me.0 + a.cos() * r, me.1 + a.sin() * r);
+    let target = g
+        .ents
+        .iter()
+        .filter(|(id, _)| **id & MONSTER_BIT != 0)
+        .map(|(_, e)| e.at(past))
+        .map(|p| (p, (p.0 - cursor.0).hypot(p.1 - cursor.1)))
+        .filter(|&(_, d)| d <= AIM_ASSIST_TILES)
+        .min_by(|a, b| a.1.total_cmp(&b.1));
+    if let Some((p, _)) = target {
+        c.aim = game::angle_of(p.1 - me.1, p.0 - me.0);
+        c.reach = ((p.0 - me.0).hypot(p.1 - me.1) * 4.0).min(255.0) as u8;
+    }
+    c
+}
+
 /// Keyboard and mouse into one tick's controls. Movement and aim are relative to the screen,
 /// so they are turned by the camera's angle to get world directions.
 #[allow(clippy::too_many_arguments)]
@@ -572,6 +598,7 @@ fn main() {
                     controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, drink, at_portal || at_station, !hud.busy)
                 };
                 drink = [false; QUICK_SLOTS];
+                let c = if settings.aim_assist { aim_assist(g, now, c) } else { c };
                 if !g.tick(c, link) {
                     lost = true;
                 }

@@ -1244,3 +1244,19 @@ for 10 s" and "monsters don't stack".
   `prestige=` field (only when non-zero). Stats tab shows `Prestige N/20` beside the level.
 - Headless: `lotl --headless --station prestige ...` walks to her and opens the window.
   Test: `prestige_resets_the_level_and_keeps_the_stat` (kernel).
+
+### Piercing enemy shots, slower levels, class balance, aim assist (2026-12-11)
+
+- Every enemy bullet pierces characters (Austin: groups must not body-block boss fire). Each
+  bullet hurts each character once: `Volley::bullet_key` and `Character::pierced_by` (the
+  last `PIERCE_MEMORY` keys). The client lets hostile bullets fly on after hitting you.
+- `xp_need` is 30 x level squared (was 10). `level_pace_report` (kernel tests, ignored; run
+  with `--ignored --nocapture`) prints resident levels over 40 minutes: fastest reach 20 in
+  about 22 min, p90 in about 33.
+- Class balance pass (class.rs): Death Knight cleave 30-44 -> 22-32 (it was about twice
+  anyone's damage), Paladin bolt 20-30 -> 26-38, Soldier rifle 12-18 -> 14-20, light
+  classes gain more DEF, Gunslinger more HP, Riot Officer less DEF/HP growth.
+- Aim assist (Settings > Controls, on by default, `aim_assist` in settings.cfg): the aim
+  snaps to the enemy nearest the cursor within 3 tiles (`main.rs::aim_assist`).
+- Grenade icons for every tier: T0-2 painted in make_props (`make_grenade`), T3-6 from
+  free-guns-pixel-art (T3 a darker copy).

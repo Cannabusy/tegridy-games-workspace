@@ -150,6 +150,9 @@ pub struct Character {
     pub status: status::Statuses,
     /// Ticks during which each hard effect (`status::HARD`) cannot land on it again.
     pub guard: status::Statuses,
+    /// The last enemy bullets that passed through it (`Volley::bullet_key`): enemy shots
+    /// pierce, so each bullet hurts each character once, and a crowd cannot shield the rest.
+    pub pierced_by: [u32; PIERCE_MEMORY],
     /// Where it stood at the end of its last step: a jump from there is a teleport, after
     /// which it is Invincible for a moment.
     pub last_pos: V2,
@@ -545,6 +548,12 @@ pub fn party_hp_pct(n: usize) -> u16 {
 }
 
 impl Volley {
+    /// A number for bullet `b` of this volley, the same every tick it lives.
+    pub fn bullet_key(&self, b: u8) -> u32 {
+        let k = (self.start as u64) << 32 ^ (self.origin.x as u32 as u64) << 16 ^ self.origin.y as u32 as u64 ^ (self.base as u64) << 48 ^ (self.owner as u64) << 8 ^ b as u64;
+        (crate::rng::mix(k) >> 16) as u32 | 1
+    }
+
     #[inline]
     pub fn angle(&self, i: u8) -> Angle {
         let offset = (2 * i as i32 - (self.count as i32 - 1)) * self.spread as i32 / 2;
@@ -936,6 +945,7 @@ impl World {
             quick: [(0, 0); QUICK_SLOTS],
             status: [0; status::COUNT],
             guard: [0; status::COUNT],
+            pierced_by: [0; PIERCE_MEMORY],
             last_pos: V2::new(0, 0),
             wind_cd: 0,
             inv_rev: 1,
@@ -1679,29 +1689,35 @@ impl World {
                 let max = V2::new(p0.x.max(p1.x) + reach, p0.y.max(p1.y) + reach);
                 let mut hit = NONE;
                 if v.hostile {
+                    // Enemy bullets pierce: they hurt everyone in their way, once each.
+                    let key = v.bullet_key(b);
                     let chars = &self.chars;
+                    let mut hits = [NONE; 4];
                     self.char_grid.query(min, max, |id| {
                         let c = &chars[id as usize];
-                        if hit == NONE && c.dead_until == 0 && seg_hit(p0, p1, c.pos, reach) {
-                            hit = id;
+                        if c.dead_until == 0 && !c.pierced_by.contains(&key) && seg_hit(p0, p1, c.pos, reach) {
+                            if let Some(free) = hits.iter_mut().find(|h| **h == NONE) {
+                                *free = id;
+                            }
                         }
                     });
-                    if hit != NONE {
-                        live &= !bit;
-                        self.hurt_character(hit, v.dmg);
-                        if v.inflict != u8::MAX && self.chars[hit as usize].smask() & 1 << status::INVINCIBLE == 0 {
-                            let c = &mut self.chars[hit as usize];
+                    for &h in hits.iter().filter(|&&h| h != NONE) {
+                        let c = &mut self.chars[h as usize];
+                        c.pierced_by.rotate_right(1);
+                        c.pierced_by[0] = key;
+                        self.hurt_character(h, v.dmg);
+                        if v.inflict != u8::MAX && self.chars[h as usize].smask() & 1 << status::INVINCIBLE == 0 {
+                            let c = &mut self.chars[h as usize];
                             status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
                         }
-                    } else {
-                        self.bullets.push(BulletView {
-                            pos: p1,
-                            vel: V2::new(p1.x - p0.x, p1.y - p0.y),
-                            radius: sd.radius(),
-                            age: age as u16,
-                            life: v.life,
-                        });
                     }
+                    self.bullets.push(BulletView {
+                        pos: p1,
+                        vel: V2::new(p1.x - p0.x, p1.y - p0.y),
+                        radius: sd.radius(),
+                        age: age as u16,
+                        life: v.life,
+                    });
                 } else {
                     let pierce = v.flags & V_PIERCE != 0 && b < 3;
                     let slot = 2 * b as usize % 6;

@@ -1060,6 +1060,8 @@ pub struct Settings {
     pub shot_opacity: u32,
     /// Show the ring around you that is your hit circle.
     pub hit_ring: bool,
+    /// Aim at the enemy nearest the cursor, when one is within `AIM_ASSIST_TILES` of it.
+    pub aim_assist: bool,
     /// The F3 performance panel.
     pub perf: bool,
     /// Camera turn speed for Q and E, in percent of normal.
@@ -1082,7 +1084,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -1099,6 +1101,7 @@ impl Settings {
                 "pet_opacity" => s.pet_opacity = num.unwrap_or(s.pet_opacity).min(100),
                 "shot_opacity" => s.shot_opacity = num.unwrap_or(s.shot_opacity).min(100),
                 "hit_ring" => s.hit_ring = v == "1" || v == "true",
+                "aim_assist" => s.aim_assist = v == "1" || v == "true",
                 "perf" => s.perf = v == "1" || v == "true",
                 "turn_speed" => s.turn_speed = num.unwrap_or(s.turn_speed).clamp(25, 300),
                 "zoom" => s.zoom = num.unwrap_or(s.zoom).clamp(16, 36),
@@ -1139,8 +1142,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -1318,8 +1321,8 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 ("F3", "Performance panel"),
                 ("Esc", "Menu"),
             ];
-            const ROW: i32 = 24;
-            let (w, ph) = (560, 376 + keys.len() as i32 * ROW);
+            const ROW: i32 = 22;
+            let (w, ph) = (560, 418 + keys.len() as i32 * ROW);
             let (x, y) = (cx - w / 2, ((h - ph) / 2).max(0));
             skin::panel(c, x, y, w, ph);
             c.text(&art.title, cx - art.title.width("CONTROLS") / 2, y + 12, "CONTROLS", ACCENT);
@@ -1356,6 +1359,11 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             ry += PACK_SLOTS.div_ceil(6) as i32 * 40 + 6;
             c.text(small, x + 24, ry + 9, "Item under the mouse: pick up, bank, equip", ACCENT);
             slot_button(c, Keys::COUNT - 1, String::new(), x + w - 24 - 116, ry, 116);
+            ry += 46;
+            c.text(small, x + 24, ry + 9, "Aim assist: aim at the enemy nearest the cursor (3 tiles)", ACCENT);
+            if button(c, small, ev, x + w - 24 - 116, ry, 116, 32, if s.aim_assist { "On" } else { "Off" }, true) {
+                s.aim_assist = !s.aim_assist;
+            }
             if let Some(i) = waiting {
                 // The first key pressed takes the binding; Esc keeps the old one.
                 if let Some(&key) = ev.pressed.first() {

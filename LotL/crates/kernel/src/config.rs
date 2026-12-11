@@ -100,11 +100,12 @@ pub fn monster_fire_cd(tier: u8) -> u16 {
     45 - 3 * tier.min(10) as u16
 }
 
-/// Experience to go from `level` to the next. Was 40 x level squared; levelling is now much
-/// faster (a quarter of the need, and see `XP_PER_KILL`): about 10 easy kills to level 5, and
-/// the whole climb to 20 in well under an hour of hunting at the right danger ring.
+/// Experience to go from `level` to the next. Austin (2026-12-11) found 10 x level squared far
+/// too fast (residents' best reached 20 in 7 minutes, most in 15-20): now three times that, so
+/// the quickest take about 20 minutes and most well over half an hour
+/// (`level_pace_report` in kernel tests measures it).
 pub fn xp_need(level: u16) -> u32 {
-    10 * level as u32 * level as u32
+    30 * level as u32 * level as u32
 }
 
 /// Experience for a kill of this tier, before the enemy's reward percentage. Was 8 x tier
@@ -244,3 +245,6 @@ pub const PARTY_HP_PCT: u32 = 70;
 pub const PARTY_HP_MAX: usize = 10;
 /// How often, in ticks, dungeon health is matched to the party (once a second).
 pub const PARTY_HP_EVERY: u32 = 30;
+
+/// How many enemy bullets a character remembers passing through it (`Character::pierced_by`).
+pub const PIERCE_MEMORY: usize = 16;

@@ -1078,9 +1078,7 @@ impl Game {
                 if map.tile(bx as i32, by as i32) == terrain::WALL {
                     v.live &= !(1 << i);
                 } else if hostile {
-                    if alive && (bx - me.0).hypot(by - me.1) < radius + lw_shared::class::CHAR_HIT_TILES {
-                        v.live &= !(1 << i);
-                    }
+                    // Enemy bullets pierce (the kernel hurts each character once): they fly on.
                 } else if let Some(m) = monsters.iter().find(|m| (bx - m.1).hypot(by - m.2) < radius + m.3) {
                     if v.mine {
                         flashed.push(m.0);
