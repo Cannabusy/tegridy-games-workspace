@@ -288,10 +288,10 @@ mod tests {
 
     #[test]
     fn saves_survive_new_fields_old_versions_and_round_trips() {
-        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0], mana: 0, ..Saved::default() };
+        let s = Saved { name: "Austin".into(), account: "austin".into(), class: 2, level: 7, xp: 40, gold: 12, bank: 300, inv: [1, 2, 3, 4], equip: [18, 50, 66, 0], pack: [124, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0], mana: 0, ..Saved::default() };
         assert_eq!(parse(line(&s).trim_end_matches('\n')), Some(s.clone()));
         // Enchanted gear, a full pack and mana potions round-trip.
-        let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; 12], quick: vec![(1, 6), (0, 2), (3, 1), (0, 0)], ..s.clone() };
+        let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; lw_kernel::item::PACK_SLOTS], quick: vec![(1, 6), (0, 2), (3, 1), (0, 0)], ..s.clone() };
         assert_eq!(parse(line(&rich).trim_end_matches('\n')), Some(rich.clone()));
         assert_eq!(rich.quick_slots(), [(1, 6), (0, 2), (3, 1), (0, 0)]);
         // A save from before free quick slots: one stack per kind, in kind order.
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(old.quick_slots(), [(0, 6), (0, 2), (1, 3), (3, 2)]);
         // A field from a newer version is kept and written back; a missing one is defaulted.
         let newer = parse("name=Austin\tclass=2\tlevel=7\tfame=900\tpets=3,4").unwrap();
-        assert_eq!((newer.level, newer.pack, newer.extra.as_str()), (7, [0; 12], "\tfame=900\tpets=3,4"));
+        assert_eq!((newer.level, newer.pack, newer.extra.as_str()), (7, [0; lw_kernel::item::PACK_SLOTS], "\tfame=900\tpets=3,4"));
         assert!(line(&newer).contains("\tfame=900\tpets=3,4\n"));
         // Version 3 and version 2 lines still load.
         let v3 = parse("Austin\t2\t7\t40\t12\t300\t1\t2\t3\t4\t18\t50\t66\t0\t124\t0\t0\t0\t0\t0\t0\t9").unwrap();

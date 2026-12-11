@@ -135,7 +135,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (x, y) = (e.x as f32 / ONE as f32, e.y as f32 / ONE as f32);
         portal(c, art, v, x, y, Portal::Realm, 0x4FE05A, now);
         let (sx, sy) = v.at(x, y);
-        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, "Way out", 0xFFFFFF);
+        art.tag(c, sx as i32, (sy - 4.1 * v.tile) as i32, "Way out", 0xFFFFFF);
     }
     // One portal for each realm that is up, side by side: a new one opens as the others fill.
     for k in (0..lw_shared::terrain::REALMS).filter(|&k| k == 0 || g.realm_state(k)[0] & 1 != 0) {
@@ -154,7 +154,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
             portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x4FE05A, now);
             (format!("{}  {}/{}", g.realm_names[k], st[1], lw_protocol::REALM_CAP), 0xFFFFFF)
         };
-        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, color);
+        art.tag(c, sx as i32, (sy - 4.1 * v.tile) as i32, &label, color);
     }
     crate::trade::draw_world(c, art, g, v, now);
     crate::anvil::draw_world(c, art, g, v, now);

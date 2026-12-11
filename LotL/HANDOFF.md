@@ -956,6 +956,25 @@ for 10 s" and "monsters don't stack".
 - Tests: `every_style_is_sound` (dens), `styled_dungeons_walk_through_and_lairs_fit`
   (terrain). Protocol 25.
 
+### UI overhaul (2026-12-11, protocol 28)
+- Pack is 16 slots (4 rows): `item::PACK_SLOTS` 16, `AT_BAG` 20, `AT_QUICK` 28; S_INV carries
+  pack[16]. Old saves load (missing slots empty). Pack keys 13-16 start unbound.
+- Sidebar (`ui::SIDEBAR` 290): framed minimap with a name/danger header and a footer (place,
+  coordinates), HP/MP/XP bars, full-width icon tabs, a header strip per tab, 56 px slots.
+  The quick slots are an action bar at the bottom middle of the view (`ui::action_bar_x`);
+  loot underfoot opens in a panel beside the sidebar; status chips sit above the bar.
+  Stats tab: the character on a glowing pad, XP bar, stat rows with gems (hover explains).
+- Frames restyled (rounded, thin gold trim): `tools/make_props.py --ui-only`.
+- Pocket Dim: stone gate portals with a turning vortex (`gate-green`/`gate-purple`, 4 tiles)
+  and new stalls, painted by `tools/make_gates.py`. Dungeon portals keep `portal-white`.
+- Chat: closed it is only a "Press Enter to chat (N new)" box; Enter shows the lines.
+- Names: the server sends S_NAMES (entity id to name; residents named from their seed,
+  `social::resident_name`); the mouse over a character shows its name. `Game::ally` is real:
+  friends draw solid with a green outline (`Look::glow`, also the red debuff pulse).
+- Ignore list: `/ignore`, `/unignore`, the friends menu and the Social tab. Server keeps
+  `ignore/<account>.txt`, drops whispers (also cross-world mail); the client hides world chat.
+- The Pet Sitter is retired; the incubator alone (`pet::at_pets`).
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
@@ -1044,7 +1063,7 @@ for 10 s" and "monsters don't stack".
 - S_INV sends each quick slot as (kind u8, count u8) (same size). Saves: `quick=k:n,...`; older
   saves (`mana=`, `tinct=`, health in `mats`) are folded into slots in kind order
   (`Saved::quick_slots`), anything past four stacks of six is dropped.
-- Client: `ui::Keys` (quick + 12 pack keys, Windows virtual-key codes) in `Settings`, saved as
+- Client: `ui::Keys` (quick + 16 pack keys, Windows virtual-key codes) in `Settings`, saved as
   `quick_keys=`/`pack_keys=` in settings.cfg. Controls page: click a key, press the new one (a key
   bound elsewhere swaps over; movement/camera/Space/Esc/Enter/F3/R/T are reserved), Defaults
   button. Pack slots show their key in the corner.

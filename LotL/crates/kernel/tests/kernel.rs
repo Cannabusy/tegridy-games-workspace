@@ -295,7 +295,7 @@ fn quick_slots_pack_and_the_smith() {
     let id = w.add_character(Kind::Visitor, 22, KNIGHT);
     w.set_online(id, true);
     let me = |w: &World| w.chars[id as usize];
-    assert_eq!(me(&w).pack.len(), 12);
+    assert_eq!(me(&w).pack.len(), item::PACK_SLOTS);
     // A player starts with health and mana potions in the first two slots.
     assert_eq!(me(&w).quick, [(0, 5), (1, 5), (0, 0), (0, 0)]);
     assert_eq!(me(&w).inv[POTION], 5);
@@ -1271,7 +1271,7 @@ fn materials_drop_in_the_bag_and_stack() {
     // An old save's counts become stacks in the pack.
     let mut inv = [0; 4];
     inv[ORE] = 120;
-    w.restore_character(id, 3, 0, 0, 0, inv, me(&w).equip, [0; 12], [(0, 2), (0, 0), (0, 0), (0, 0)]);
+    w.restore_character(id, 3, 0, 0, 0, inv, me(&w).equip, [0; item::PACK_SLOTS], [(0, 2), (0, 0), (0, 0), (0, 0)]);
     assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, 99), item::material(1, 21), 120, 2));
     w.audit().expect("a restore balances the ledger");
 }

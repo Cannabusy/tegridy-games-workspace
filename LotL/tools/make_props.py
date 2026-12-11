@@ -797,30 +797,63 @@ def frame9(size, c, layers, fill, stud=None, sides=None):
 GOLD = (0xF2D48A, 0xC89A4A, 0x6A4A22)
 
 
+def rounded(size, c, radius, rings, fill, top_light=None, bottom_dark=None):
+    """A rounded nine-slice frame: `rings` colours from the outside in (one pixel each),
+    corners rounded by `radius`, `fill` (colour, alpha) inside. `top_light`/`bottom_dark`
+    tint the innermost ring's top and bottom rows (a bevel)."""
+    img = Image.new("RGBA", (size, size))
+    px = img.load()
+    n = len(rings)
+    r = radius
+    for y in range(size):
+        for x in range(size):
+            # Distance in from the rounded edge.
+            cx = min(x, size - 1 - x)
+            cy = min(y, size - 1 - y)
+            if cx < r and cy < r:
+                dx, dy = r - cx - 0.5, r - cy - 0.5
+                d = r - (dx * dx + dy * dy) ** 0.5
+            else:
+                d = min(cx, cy)
+            if d < -0.2:
+                continue
+            k = int(max(d, 0))
+            if k < n:
+                col = rings[k]
+                if k == n - 1 and top_light is not None and y == min(y, size - 1 - y) and cy == k:
+                    col = top_light
+                if k == n - 1 and bottom_dark is not None and y > size // 2 and cy == k:
+                    col = bottom_dark
+                a = 255 if d >= 0.5 else int(255 * (d + 0.7) / 1.2)
+                px[x, y] = rgba(col, max(0, min(255, a)))
+            else:
+                px[x, y] = rgba(fill[0], fill[1])
+    return img
+
+
+GOLD = (0xF2D48A, 0xC89A4A, 0x6A4A22)
+
+
 def make_ui():
+    """The interface frames (2026-12-11 restyle, after Austin's references): deep navy,
+    rounded corners, a thin gold trim, slots sunken with a soft inner bevel."""
     out = {}
-    # A panel: a bronze-and-gold trimmed slate plate with studs at the corners.
-    out["panel"] = (frame9(32, 10, [0x05080C, 0x6A4A22, 0xC89A4A, 0x8A6430, 0x05080C, 0x1C2A38, 0x121B25],
-                           (0x0C131B, 246), stud=GOLD,
-                           sides={(2, "top"): 0xE8C57A, (2, "left"): 0xD8AE5E, (5, "top"): 0x263A4C}), 10)
-    # A plainer panel for tooltips and small boxes.
-    out["box"] = (frame9(16, 5, [0x05080C, 0x8A6430, 0x05080C, 0x22344A], (0x0E1721, 240),
-                         sides={(1, "top"): 0xC89A4A, (3, "top"): 0x2C4458}), 5)
-    # An item slot: sunken, lit from the top left.
-    out["slot"] = (frame9(20, 5, [0x05080C, 0x3A2E1E, 0x020407, 0x0A1219], (0x0B1219, 255),
-                          sides={(2, "bottom"): 0x1E2C3A, (2, "right"): 0x1A2734, (1, "top"): 0x5A4628, (3, "bottom"): 0x101A24}), 5)
-    out["slot-hot"] = (frame9(20, 5, [0x05080C, 0xC89A4A, 0x020407, 0x0F1A24], (0x101B26, 255),
-                              sides={(1, "top"): 0xF2D48A, (2, "bottom"): 0x2A3E52}), 5)
-    out["slot-loot"] = (frame9(20, 5, [0x05080C, 0x7A5A22, 0x020407, 0x15120A], (0x16130A, 255),
-                               sides={(1, "top"): 0xB08A3A, (2, "bottom"): 0x2E2614}), 5)
-    # Buttons: raised, and lit when the mouse is on them.
-    out["button"] = (frame9(20, 5, [0x05080C, 0x6A4A22, 0x2E4660, 0x1A2B3C], (0x152433, 255),
-                            sides={(1, "top"): 0xA8803E, (2, "top"): 0x3E5C7A, (2, "left"): 0x36506A, (2, "bottom"): 0x0E1822, (2, "right"): 0x101C28}), 5)
-    out["button-hot"] = (frame9(20, 5, [0x05080C, 0xC89A4A, 0x4A7496, 0x24425C], (0x1D3850, 255),
-                                sides={(1, "top"): 0xF2D48A, (2, "top"): 0x5F8AAE, (2, "bottom"): 0x16283A, (2, "right"): 0x182C40}), 5)
-    out["button-off"] = (frame9(20, 5, [0x05080C, 0x2E2A24, 0x1A222C, 0x121A22], (0x0F151C, 255)), 5)
+    NAVY, NAVY_2, INK = 0x0D1622, 0x111C2A, 0x04070B
+    GOLD_HI, GOLD_MID, GOLD_LO = 0xE8C57A, 0xB8893E, 0x5A4020
+    # A panel: ink rim, gold line, dark gap, a faint inner line, navy body.
+    out["panel"] = (rounded(32, 10, 6, [INK, GOLD_MID, GOLD_LO, INK, 0x1A2838], (NAVY, 248), top_light=0x22344A), 10)
+    # Tooltips and small boxes: the same, thinner.
+    out["box"] = (rounded(16, 5, 4, [INK, GOLD_MID, INK, 0x1C2C3E], (0x0F1926, 244)), 5)
+    # Item slots: sunken (dark rim, darker inside, lit along the bottom like a bevel).
+    out["slot"] = (rounded(20, 5, 4, [INK, 0x2A3442, 0x05090E, 0x0A121B], (0x0C1520, 255), top_light=0x070C12, bottom_dark=0x16222F), 5)
+    out["slot-hot"] = (rounded(20, 5, 4, [INK, GOLD_HI, 0x05090E, 0x122030], (0x132233, 255), top_light=0x0A1018, bottom_dark=0x22354A), 5)
+    out["slot-loot"] = (rounded(20, 5, 4, [INK, 0x7A5A22, 0x05090E, 0x17130A], (0x17140C, 255), bottom_dark=0x2E2614), 5)
+    # Buttons: raised navy with a gold line; lit when the mouse is on them.
+    out["button"] = (rounded(20, 5, 4, [INK, GOLD_LO, 0x2A405A, 0x182A3C], (0x15263A, 255), top_light=0x34506E, bottom_dark=0x0E1A28), 5)
+    out["button-hot"] = (rounded(20, 5, 4, [INK, GOLD_HI, 0x3E6488, 0x22405C], (0x1C3550, 255), top_light=0x5A86AE, bottom_dark=0x142638), 5)
+    out["button-off"] = (rounded(20, 5, 4, [INK, 0x2E2A24, 0x1A222C, 0x121A22], (0x0F151C, 255)), 5)
     # A bar's sunken trough.
-    out["bar"] = (frame9(12, 3, [0x05080C, 0x3A2E1E, 0x020407], (0x05090E, 255), sides={(1, "top"): 0x5A4628}), 3)
+    out["bar"] = (rounded(12, 3, 3, [INK, 0x3A3020, 0x020407], (0x05090E, 255)), 3)
     return out
 
 
@@ -965,10 +998,26 @@ def save(img, *path):
     img.save(p, optimize=True)
 
 
+def save_ui():
+    """Interface frames, and their index."""
+    ui = {}
+    for name, (img, corner) in make_ui().items():
+        save(img, "ui", f"{name}.png")
+        ui[name] = {"file": f"ui/{name}.png", "corner": corner}
+    with open(os.path.join(OUT, "ui", "index.json"), "w") as f:
+        json.dump(ui, f, indent=1)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", required=True, help="folder holding the unpacked icon packs")
+    ap.add_argument("--src", help="folder holding the unpacked icon packs")
+    ap.add_argument("--ui-only", action="store_true", help="only remake the interface frames")
     args = ap.parse_args()
+    if args.ui_only:
+        save_ui()
+        return
+    if not args.src:
+        sys.exit("--src is needed (or --ui-only)")
     src = Src(args.src)
 
     # Item icons.
@@ -1029,13 +1078,7 @@ def main():
     with open(os.path.join(OUT, "props", "index.json"), "w") as f:
         json.dump(props, f, indent=1)
 
-    # Interface frames.
-    ui = {}
-    for name, (img, corner) in make_ui().items():
-        save(img, "ui", f"{name}.png")
-        ui[name] = {"file": f"ui/{name}.png", "corner": corner}
-    with open(os.path.join(OUT, "ui", "index.json"), "w") as f:
-        json.dump(ui, f, indent=1)
+    save_ui()
 
     # Mouse cursors: one strip, and their names and hot spots.
     cursors = make_cursors()

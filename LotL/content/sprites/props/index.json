@@ -194,5 +194,27 @@
    128
   ],
   "fps": 30
+ },
+ "gate-green": {
+  "file": "props/gate-green.png",
+  "frames": 12,
+  "w": 96,
+  "h": 96,
+  "anchor": [
+   48,
+   88
+  ],
+  "fps": 10
+ },
+ "gate-purple": {
+  "file": "props/gate-purple.png",
+  "frames": 12,
+  "w": 96,
+  "h": 96,
+  "anchor": [
+   48,
+   88
+  ],
+  "fps": 10
  }
 }

@@ -15,7 +15,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 27;
+pub const PROTOCOL: u8 = 29;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -29,11 +29,11 @@ pub const S_WELCOME: u8 = 1;
 pub const S_SNAP: u8 = 2;
 pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
-/// `op, worn[4], pack[12], quick slots[4] (consumable kind u8, count u8), bags, then per bag:
+/// `op, worn[4], pack[16], quick slots[4] (consumable kind u8, count u8), bags, then per bag:
 /// x, y (u16, 1/16 tile), items[8]`, then the prestige picks per stat (u8 x 8; an older server
 /// sends none). Every item is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
-pub const INV_HEAD: usize = 1 + 8 * (4 + 12) + 2 * 4;
+pub const INV_HEAD: usize = 1 + 8 * (4 + 16) + 2 * 4;
 pub const BAG_BYTES: usize = 4 + 8 * 8;
 /// The dungeon portals near the player, once a second.
 /// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
@@ -385,7 +385,7 @@ mod tests {
         // dungeon and its seconds left.
         assert_eq!(ACTION_BYTES, 5);
         assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8 * 8, 2 + 2 + 1 + 1 + 1 + 1 + 4));
-        assert_eq!(INV_HEAD, 137);
+        assert_eq!(INV_HEAD, 169);
 
         b.clear();
         write_entity(&mut b, 1, 2, 3, char_bits(31, 6, 2, 0xFC00));

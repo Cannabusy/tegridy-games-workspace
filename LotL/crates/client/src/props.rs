@@ -145,7 +145,7 @@ impl Props {
         Props {
             bags: read("bags", 0.85),
             chest: read("chest", 1.0),
-            portals: [read("portal-green", 3.2), read("portal-purple", 3.2), read("portal-white", 3.2)],
+            portals: [read("gate-green", 4.0), read("gate-purple", 4.0), read("portal-white", 3.2)],
             warp: read("warp", 2.9),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
