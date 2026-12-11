@@ -358,7 +358,7 @@ mod tests {
         m.music(Some(Track { path: dir.join("Lobby1.mp3"), gain: 1.0 }), 0.5);
         let a = run(&mut m, 3.0);
         assert!(rms(&a[a.len() / 2..]) > 1000.0, "lobby music is playing: rms {}", rms(&a[a.len() / 2..]));
-        m.music(Some(Track { path: dir.join("BossFight1.mp3"), gain: 1.0 }), 0.5);
+        m.music(Some(Track { path: dir.join("BossFight2.mp3"), gain: 1.0 }), 0.5);
         run(&mut m, 2.0);
         assert_eq!(m.decks.len(), 2);
         assert!(m.decks.iter().any(|d| d.path.ends_with("Lobby1.mp3") && d.level == 0.0), "lobby faded out");

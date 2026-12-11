@@ -1095,7 +1095,7 @@ for 10 s" and "monsters don't stack".
   6 s after it is gone (`BOSS_LINGER`). Crossfades are equal-power: 1.2 s into a fight, 3.5 s
   out, 2.5 s otherwise. A faded-out track pauses and resumes where it was (4 kept). Files are
   read on a helper thread the first time. Austin's tracks: Lobby1 (menus, Pocket Dim,
-  hideout), Loop1 (realm and dungeons), BossFight1/2 (alternate).
+  hideout), Loop1 (realm and dungeons), BossFight2 (Austin dropped BossFight1 on 2026-12-11; more tracks coming).
 - Effects: only the local player's own attack (`audio::attack(shot id, family shot id)`) and
   ability (`audio::cast`) in `Game::tick`, and button clicks (`ui::button`). Never other
   players, residents or monsters (Austin). Named by shot id; `content/sounds/<name>.wav`
