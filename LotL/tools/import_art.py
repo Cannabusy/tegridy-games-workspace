@@ -197,6 +197,7 @@ CHARS += [
     dict(id="goblin-king", zip="hs_orcs", kind="hero", src=HS_O + "goblin-king/goblin-king_iso_", clips=HS_CASTER, tall=2.2),
     dict(id="orc-shaman", zip="hs_orcs", kind="hero", src=HS_O + "orc-shaman/orc-shaman_iso_", clips=HS_CASTER, tall=1.75),
     dict(id="orc-brute", zip="hs_orcs", kind="hero", src=HS_O + "orc-brute-2/orc-brute-2_iso_", clips=HS_TWOHAND, tall=1.95),
+    dict(id="seraph-knight", zip="hs_knights", kind="hero", src=HS_K + "seraph-knight/seraph-knight_iso_", clips=HS_SWORD, tall=1.75),
     dict(id="grave-knight", zip="hs_knights", kind="hero", src=HS_K + "grave-knight/grave-knight_iso_", clips=HS_SWORD, tall=1.7),
     dict(id="black-knight", zip="hs_knights", kind="hero", src=HS_K + "black-knight/black-knight_iso_", clips=HS_TWOHAND, tall=1.75),
     dict(id="flame-knight", zip="hs_knights", kind="hero", src=HS_K + "flame-knight/flame-knight_iso_", clips=HS_TWOHAND, tall=1.75),

@@ -282,6 +282,11 @@ impl Trade {
             "exchange" | "market" => town::station_at(l, town::EXCHANGE),
             // Stand back from the stalls without opening anything, to look at them.
             "stalls" => town::station_at(l, (1, 6)),
+            // Stand south of the hideout entrance, to look at it.
+            "hideout" => {
+                let h = town::station_at(l, town::HIDEOUT_PORTAL);
+                lw_shared::fx::V2::new(h.x, h.y + ONE * 3)
+            }
             // Stand south of the realm gate, to look at it.
             "gate" => lw_shared::fx::V2::new(g.map.portal().x, g.map.portal().y + ONE * 3),
             _ => return (None, None),
@@ -1198,12 +1203,6 @@ fn stall(c: &mut Canvas, art: &Art, g: &Game, v: &View, at: lw_shared::fx::V2, f
         },
     };
     tag(c, art, sx, head - art.tag.line - 2, sign);
-    if frame == 1 {
-        let bob = ((now * 3.0).sin() * 0.15 * t as f64) as f32;
-        let dy = (head as f32 - art.tag.line as f32 - 0.35 * t - art.title.line as f32 + bob) as i32;
-        c.disc(sx, dy as f32 + art.title.line as f32 / 2.0, 0.42 * t, 0x4FE05A, 45);
-        c.label(&art.title, sx as i32 - art.title.width("$") / 2, dy, "$", 0x6FF05A);
-    }
 }
 
 /// The lobby's stations and the hideout's chests. Called by the world renderer, over the
@@ -1233,16 +1232,21 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         return;
     }
     let l = g.map.lobby();
-    // The hideout portal: violet, like nothing else in the world.
+    // The way to your hideout: Austin's bunker entrance (its own HIDEOUT sign, so no tag),
+    // else the old violet cave portal.
     let hp = town::station_at(l, town::HIDEOUT_PORTAL);
     let (x, y) = (hp.x as f32 / ONE as f32, hp.y as f32 / ONE as f32);
     if v.sees(x, y) {
         let (sx, sy) = v.at(x, y);
-        if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now) {
-            c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
-            c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
+        if let Some(p) = &art.props.hideout {
+            p.draw(c, 0, sx as i32, (sy + 0.5 * v.tile) as i32, v.tile, 1.0, &Look::PLAIN);
+        } else {
+            if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now) {
+                c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
+                c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
+            }
+            tag(c, art, sx, (sy - 2.8 * v.tile) as i32, "Hideout");
         }
-        tag(c, art, sx, (sy - 2.8 * v.tile) as i32, "Hideout");
     }
     stall(c, art, g, v, town::station_at(l, town::EXCHANGE), 0, "Market", now);
     stall(c, art, g, v, town::station_at(l, town::SHOP), 1, "Shop", now);

@@ -502,5 +502,16 @@
    142
   ],
   "fps": 0
+ },
+ "hideout-bunker": {
+  "file": "props/hideout-bunker.png",
+  "frames": 1,
+  "w": 147,
+  "h": 144,
+  "anchor": [
+   73,
+   142
+  ],
+  "fps": 0
  }
 }

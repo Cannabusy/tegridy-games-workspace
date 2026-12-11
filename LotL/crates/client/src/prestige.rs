@@ -15,7 +15,7 @@ use lw_shared::fx::{sq, ONE};
 use lw_shared::town;
 
 /// The skin she wears.
-const SKIN: &str = "class-wizard";
+const SKIN: &str = "seraph-knight";
 const NAME: &str = "The Ascendant";
 const GOLD: u32 = 0xFFD36A;
 const FULL: [&str; STAT_COUNT] = ["Health", "Magic", "Attack", "Defense", "Speed", "Dexterity", "Vitality", "Wisdom"];
@@ -148,23 +148,12 @@ impl Prestige {
     }
 }
 
-/// The Ascendant: she stands on her pad in Pocket Dim, turned to face you, in a slow ring of
-/// golden light.
+/// The Ascendant: a seraph knight standing on his spot in Pocket Dim, turned to face you.
+/// No glow under him (Austin's ask), just a soft shadow like anyone else.
 pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, sx: i32, sy: i32) {
     let Some(skin) = skin(&g.content) else { return };
     let mid = art.atlas.body_mid(skin);
-    let (fx, fy) = (sx as f32, (sy + mid) as f32);
-    let pulse = 0.5 + 0.5 * (now * 1.3).sin() as f32;
-    c.disc(fx, fy, 0.8 * v.tile, GOLD, (45.0 + 40.0 * pulse) as u32);
-    c.disc(fx, fy, 0.5 * v.tile, 0xFFF2C0, (55.0 + 45.0 * pulse) as u32);
-    c.disc(fx, fy, 0.3 * v.tile, 0x000000, 60);
-    // Motes rising around her.
-    for k in 0..6 {
-        let t = ((now * 0.45 + k as f64 / 6.0) % 1.0) as f32;
-        let a = k as f32 * 1.047 + now as f32 * 0.6;
-        let (mx, my) = (fx + a.cos() * 0.55 * v.tile, fy - t * 1.6 * v.tile + a.sin() * 0.12 * v.tile);
-        c.disc(mx, my, (0.06 * v.tile).max(1.5), GOLD, ((1.0 - t) * 220.0) as u32);
-    }
+    c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 60);
     let (px, py) = place(g);
     let (mx, my) = g.me_at(1.0);
     let face = crate::game::angle_of(my - py, mx - px);
