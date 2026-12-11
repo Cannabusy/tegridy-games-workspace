@@ -606,7 +606,7 @@ for 10 s" and "monsters don't stack".
   class / All classes" toggle), every non-legendary dungeon key, and the Bank Expansion (not
   the Gold Pouch, eggs or materials). `town::shop_cost`: gear and rings 2x their plain worth,
   keys 1.5x, potions 25, tinctures 120, bank expansion 750. Always above the Market default.
-  `Command::ShopBuy { code, qty }` (`TR_SHOP_BUY` with `code`, protocol 34); consumables by
+  `Command::ShopBuy { code, qty }` (`TR_SHOP_BUY` with `code`, protocol 35); consumables by
   up to 100 (quick slots, then pack). Never buys anything back.
 - **Consumables stack in the bank** up to 99 a slot (`item::bank_stack`, `stack_id_into`; the
   count is the same top byte as materials). Out of the bank a consumable stack comes apart:
