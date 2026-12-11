@@ -995,6 +995,14 @@ for 10 s" and "monsters don't stack".
   Right-click any slot does what a double-click does (equip, swap, take off, take loot);
   item tooltips end with the right-click hint.
   Tab icons: gold glyphs from `tools/make_tab_icons.py`.
+- Long text in windows: `textbox::draw` wraps lines into a box, scrolls with the wheel and
+  shows a bar when they overflow (workshop item enchantments); short notes wrap with
+  `workshop::hint`. Use these for any new window text rather than one-line `c.text`.
+- Item icons: `ICON_FIT` 41 px in slots; windows scale them to their boxes (`trade::fit_k`);
+  named icons (coin, potions) are unscaled (`Art::named_icon`). Bank slots show tier and
+  rarity pips like the inventory.
+- Main menu title: Austin's splash portal turning behind it (`tools/make_title_portal.py`
+  -> `sprites/ui/title-portal.png`, `Art::title_portal`).
 - Chat: closed it is only a "Press Enter to chat (N new)" box; Enter shows the lines.
 - Names: the server sends S_NAMES (entity id to name; residents named from their seed,
   `social::resident_name`); the mouse over a character shows its name. `Game::ally` is real:
