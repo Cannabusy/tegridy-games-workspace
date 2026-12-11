@@ -1647,3 +1647,58 @@ fn keys_work_in_pocket_dim_and_the_way_out_leads_home() {
     w.step();
     assert!(w.in_town(w.chars[me as usize].pos), "the realm is gone: out to Pocket Dim");
 }
+
+/// Austin's Market, after the Grand Exchange: listings are plain (enchantments wiped), buys
+/// have a four-hour limit, and offers of players away for days wait for them.
+#[test]
+fn market_lists_plain_limits_buys_and_pauses_the_away() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::town;
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let (a, b) = (w.add_character(Kind::Visitor, 31, KNIGHT), w.add_character(Kind::Visitor, 32, ARCHER));
+    for id in [a, b] {
+        w.set_online(id, true);
+        assert!(w.in_town(w.chars[id as usize].pos));
+    }
+    let run = |w: &mut World, id: u32, cmd: Command| {
+        w.command(id, cmd);
+        w.step();
+        w.audit().expect("conservation");
+    };
+    let sword = item::weapon(KNIGHT, 2);
+    let shiny = sword | item::Mods { rarity: 2, ..Default::default() }.pack();
+    assert_ne!(shiny, sword);
+    let (ai, bi) = (a as usize, b as usize);
+    w.chars[ai].pack = [0; item::PACK_SLOTS];
+    w.chars[ai].pack[0] = sword;
+    w.chars[ai].pack[1] = shiny;
+    // Selling the enchanted one: that one goes, listed as the plain sword.
+    run(&mut w, a, Command::Offer { slot: 0, code: shiny, buy: false, qty: 1, price: 500 });
+    assert_eq!((w.chars[ai].pack[0], w.chars[ai].pack[1]), (sword, 0));
+    assert_eq!(w.exchange.offers[ai][0].code, sword);
+    assert!(w.guide(sword) > 0);
+    // a goes away for days: the offer stays but does not trade.
+    w.set_online(a, false);
+    w.away_since[ai] = 0;
+    w.tick = w.tick.max(OFFERS_PAUSE_AFTER as u32);
+    for _ in 0..secs(61) {
+        w.step();
+    }
+    assert!(w.exchange.paused[ai]);
+    w.chars[bi].bank = 100_000;
+    w.ledger.gold_minted += 100_000 - START_GOLD;
+    // A buy for 20 swords is cut to the limit of 8; nothing trades while a is away.
+    run(&mut w, b, Command::Offer { slot: 0, code: sword, buy: true, qty: 20, price: 600 });
+    let o = w.exchange.offers[bi][0];
+    assert_eq!((o.qty, o.done), (town::buy_limit(sword), 0));
+    w.exchange.check().unwrap();
+    // a comes back: the sword sells at once, at the waiting buyer's price.
+    w.set_online(a, true);
+    assert!(!w.exchange.paused[ai]);
+    assert_eq!(w.exchange.offers[bi][0].done, 1);
+    assert_eq!(w.exchange.offers[ai][0].gold, 600 - town::tax(600, 1));
+    w.audit().expect("conservation");
+    w.exchange.check().unwrap();
+}

@@ -183,6 +183,8 @@ pub struct Hud {
     pub hover: Option<u8>,
     /// The open bank window: a pack item let go over it goes into the bank.
     pub drop_zone: Option<(i32, i32, i32, i32)>,
+    /// The Market window is open: clicking a pack item offers it for sale.
+    pub market_open: bool,
     was_down: bool,
     last_click: (u8, f64),
     /// The performance panel is showing.
@@ -338,6 +340,8 @@ pub enum Act {
     Move(u8, u8),
     /// Put pack slot n into the open bank.
     ToBank(u8),
+    /// Sell what is in this pack slot at the open Market.
+    Sell(u8),
     Use(u8),
     /// Drink from a quick slot: 0 health, 1 mana, 2 Fury, 3 Warding.
     Drink(u8),
@@ -906,6 +910,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 st.drag = Some(at);
                 st.last_click = (255, 0.0);
             }
+        } else if let Some(at) = hover.filter(|&at| st.market_open && (AT_PACK..AT_BAG).contains(&at) && held(g, at) != 0) {
+            // At the Market, as in RuneScape: click what you want to sell.
+            acts.push(Act::Sell(at - AT_PACK));
         } else if let Some(at) = hover.filter(|&at| held(g, at) != 0) {
             if st.last_click.0 == at && now - st.last_click.1 < 0.35 {
                 acts.extend(quick_move(g, at));

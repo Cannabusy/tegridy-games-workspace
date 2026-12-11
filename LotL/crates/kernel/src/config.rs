@@ -43,6 +43,12 @@ pub const PVP_LOCK: u32 = secs(10);
 pub const START_GOLD: i64 = 300;
 /// Gold everyone gets once a day for logging in (residents: once a day of uptime).
 pub const DAILY_GOLD: i64 = 25;
+/// The Market's buy limits count over this many ticks: four hours (`town::buy_limit`).
+pub const BUY_WINDOW: u64 = secs(4 * 3600) as u64;
+/// A player away this long has their Market offers paused until they come back.
+pub const OFFERS_PAUSE_AFTER: u64 = secs(3 * 86_400) as u64;
+/// How often guide prices drift with demand and stock.
+pub const GUIDE_DRIFT_EVERY: u64 = secs(300) as u64;
 pub const START_POTIONS: u32 = 5;
 pub const DEATH_GOLD_PCT: i64 = 15;
 

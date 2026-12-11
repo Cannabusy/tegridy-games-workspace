@@ -54,6 +54,22 @@ struct Ex {
     tab: u8,
     /// The quote last asked for, so the guide price is filled in once when it arrives.
     priced: u64,
+    /// The pack item clicked to sell, sent so the server takes that one first.
+    picked: u64,
+}
+
+/// How many of a Market thing the player has to sell: pack items that list as it (any
+/// enchantments), material stacks, potions, eggs.
+fn held_of(g: &Game, code: u64) -> u32 {
+    if let Some(r) = town::egg_of(code) {
+        g.pets.book.eggs.iter().filter(|e| e.rarity == r).count() as u32
+    } else if code & STACKABLE != 0 && (code & !STACKABLE) < 3 {
+        item::stack_total(&g.pack, (code & !STACKABLE) as u8)
+    } else if code & STACKABLE != 0 {
+        g.me.potions as u32
+    } else {
+        g.pack.iter().filter(|&&i| i != 0 && town::plain(i) == code).count() as u32
+    }
 }
 
 #[derive(Default)]
@@ -335,6 +351,26 @@ impl Trade {
         Some(TradeReq { op: TR_VAULT, a: k as u8, b: 255, ..TradeReq::default() })
     }
 
+    /// Is the Market window open?
+    pub fn market_open(&self) -> bool {
+        matches!(self.open, Some(Window::Exchange))
+    }
+
+    /// A pack item clicked at the Market: straight to a sell offer for it (and every other one
+    /// like it), in the first free offer slot.
+    pub fn sell_from_pack(&mut self, g: &Game, pack: u8) -> Option<TradeReq> {
+        let it = *g.pack.get(pack as usize).filter(|&&v| v != 0)?;
+        let code = town::plain(it);
+        let free = g.trade.as_ref().and_then(|t| t.offers.iter().position(|o| o.code == 0)).unwrap_or(OFFER_SLOTS);
+        if free >= OFFER_SLOTS {
+            self.note = Some(("All your offer slots are in use.".into(), self.now));
+            return None;
+        }
+        let held = held_of(g, code);
+        self.ex = Ex { mode: Mode::Setup { buy: false }, slot: free as u8, code, qty: held.max(1), picked: it, ..Ex::default() };
+        Some(TradeReq { op: TR_QUOTE, code, ..TradeReq::default() })
+    }
+
     pub fn drop_into_bank(&self, pack: u8) -> TradeReq {
         let slot = self.bank_hover.map_or(255, |k| k as u8);
         TradeReq { op: TR_VAULT, a: slot, b: pack, qty: 1, ..TradeReq::default() }
@@ -350,7 +386,7 @@ impl Trade {
         let mut out = Vec::new();
         self.busy = false;
         self.now = now;
-        let was_bank = matches!(self.open, Some(Window::Bank(_)));
+        let was_bank = matches!(self.open, Some(Window::Bank(_)| Window::Exchange));
         self.bank_rect = None;
         self.tip = None;
 
@@ -413,7 +449,7 @@ impl Trade {
             }
         }
 
-        self.bank_opened = !was_bank && matches!(self.open, Some(Window::Bank(_)));
+        self.bank_opened = !was_bank && matches!(self.open, Some(Window::Bank(_) | Window::Exchange));
         if !matches!(self.open, Some(Window::Bank(_))) {
             self.bank_drag = None;
             self.bank_hover = None;
@@ -779,12 +815,12 @@ impl Trade {
         // The market board: what has sold, and what it last sold for.
         let ty = y + 290;
         c.text(&art.body, x + 16, ty - 8, "Recent sales", ACCENT);
-        let cols = [("Item", 0), ("Last sold for", 300), ("Sold in all", 480)];
+        let cols = [("Item", 0), ("Guide price", 250), ("Last sold for", 390), ("Sold in all", 540)];
         for (t, dx) in cols {
             c.text(&art.small, x + 16 + dx, ty + 20, t, MUTE);
         }
         if st.board.is_empty() {
-            c.text(&art.small, x + 16, ty + 44, "Nothing has sold yet. Every price here is set by players.", SOFT);
+            c.text(&art.small, x + 16, ty + 44, "Nothing has sold yet. Guide prices start at each item's worth and follow what sells.", SOFT);
         }
         for (i, q) in st.board.iter().take(8).enumerate() {
             let ry = ty + 40 + i as i32 * 20;
@@ -802,11 +838,12 @@ impl Trade {
                 }
             }
             c.text(&art.small, x + 16, ry, &code_name(g, q.code), FROST);
-            coin(c, art, x + 324, ry + 7);
-            c.text(&art.small, x + 338, ry, &gold_text(q.last as u64), RESIN);
-            c.text(&art.small, x + 496, ry, &gold_text(q.volume as u64), SOFT);
+            coin(c, art, x + 274, ry + 7);
+            c.text(&art.small, x + 288, ry, &gold_text(q.guide as u64), FROST);
+            c.text(&art.small, x + 406, ry, &gold_text(q.last as u64), RESIN);
+            c.text(&art.small, x + 556, ry, &gold_text(q.volume as u64), SOFT);
         }
-        c.text(&art.small, x + 16, y + h - 24, &format!("Sellers pay {}% tax on each sale (rounded down: under 50 gold pays none). Click a market line to buy.", town::EXCHANGE_TAX_PCT), MUTE);
+        c.text(&art.small, x + 16, y + h - 24, &format!("Click an inventory item to sell it. {}% tax on sales (burned). Click a line to buy.", town::EXCHANGE_TAX_PCT), MUTE);
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);
         }
@@ -833,9 +870,10 @@ impl Trade {
         } else {
             for &id in g.pack.iter().filter(|&&i| i != 0) {
                 // Material stacks sell as the stackable good, all stacks of it together.
+                // Gear lists plain: every one of a kind together, enchanted or not.
                 let (id, n) = match item::material_of(id) {
                     Some(k) => (town::stackable(k as usize), item::stack_count(id)),
-                    None => (id, 1),
+                    None => (town::plain(id), 1),
                 };
                 match choices.iter_mut().find(|(c, _)| *c == id) {
                     Some(e) => e.1 += n,
@@ -883,9 +921,9 @@ impl Trade {
     fn ex_setup(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32, buy: bool, st: &TradeState, out: &mut Vec<TradeReq>) {
         let code = self.ex.code;
         let q = (st.quote.code == code).then_some(st.quote);
-        // The guide price: what it last sold for, else the best offer, else a fair guess. Filled in
-        // once, when the quote arrives; after that the price is the player's.
-        let guide = q.map_or(0, |q| if q.last > 0 { q.last } else if buy && q.ask > 0 { q.ask } else if !buy && q.bid > 0 { q.bid } else { q.ask.max(q.bid) });
+        // The guide price: the Market's own, which drifts with what sells and what waits.
+        // Filled in once, when the quote arrives; after that the price is the player's.
+        let guide = q.map_or(0, |q| q.guide);
         let guide = if guide > 0 { guide } else { fallback_price(g, code) };
         if self.ex.priced != code && (q.is_some() || self.ex.price == 0) {
             self.ex.price = guide;
@@ -893,17 +931,8 @@ impl Trade {
                 self.ex.priced = code;
             }
         }
-        let held = if buy {
-            u32::MAX
-        } else if let Some(r) = town::egg_of(code) {
-            g.pets.book.eggs.iter().filter(|e| e.rarity == r).count() as u32
-        } else if code & STACKABLE != 0 && (code & !STACKABLE) < 3 {
-            item::stack_total(&g.pack, (code & !STACKABLE) as u8)
-        } else if code & STACKABLE != 0 {
-            g.me.potions as u32
-        } else {
-            g.pack.iter().filter(|&&i| i == code).count() as u32
-        };
+        // Buying: at most the four-hour buy limit left. Selling: what you hold.
+        let held = if buy { q.map_or(town::buy_limit(code), |q| q.limit) } else { held_of(g, code) };
         c.fill(x + 16, y + 44, 64, 64, 0x060B11);
         c.outline(x + 16, y + 44, 64, 64, LINE);
         if let Some(sprite) = code_icon(art, code) {
@@ -920,6 +949,7 @@ impl Trade {
         let pq = |v: u32, n: u32| if v == 0 { "none".to_string() } else { format!("{} gold  ({} waiting)", gold_text(v as u64), n) };
         match q {
             Some(q) => {
+                line(c, &mut ly, "Guide price", format!("{} gold", gold_text(q.guide as u64)), FROST);
                 line(c, &mut ly, "Last sold for", if q.last == 0 { "never sold yet".into() } else { format!("{} gold", gold_text(q.last as u64)) }, SOFT);
                 line(c, &mut ly, "Cheapest sell offer", pq(q.ask, q.ask_qty), RESIN);
                 line(c, &mut ly, "Best buy offer", pq(q.bid, q.bid_qty), ACCENT);
@@ -982,16 +1012,21 @@ impl Trade {
         let ty = fy + 100;
         if buy {
             c.text(&art.body, x + 16, ty, &format!("Total: {} gold, held until it trades", gold_text(total as u64)), RESIN);
+            c.text(&art.small, x + 16, ty + 46, &format!("Buy limit: {held} more in the next 4 hours."), MUTE);
         } else {
             let tax = town::tax(self.ex.price as i64, self.ex.qty);
             c.text(&art.body, x + 16, ty, &format!("Total: {} gold. Tax {} gold. You get {} gold.", gold_text(total as u64), gold_text(tax as u64), gold_text((total - tax) as u64)), RESIN);
             c.text(&art.small, x + 16, ty + 26, &format!("You hold {held}."), MUTE);
+            if code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && town::plain(i) == code && i != code) {
+                c.text(&art.small, x + 200, ty + 26, "Enchantments are wiped when listed.", EMBER);
+            }
         }
         let ok = self.ex.qty > 0 && self.ex.price > 0 && (!buy || total <= st.bank as i64);
         if buy && total > st.bank as i64 {
             c.text(&art.small, x + 16, ty + 26, "Not enough gold in the bank.", EMBER);
         }
         if button(c, &art.body, ev, x + w - 216, y + h - 52, 200, 38, "Place offer", ok) || (ok && ev.hit(KEY_ENTER)) {
+            let code = if !buy && self.ex.picked != 0 && town::plain(self.ex.picked) == code { self.ex.picked } else { code };
             out.push(TradeReq { op: TR_OFFER, a: self.ex.slot, b: buy as u8, code, qty: self.ex.qty, price: self.ex.price });
             self.ex = Ex::default();
             return;

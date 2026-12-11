@@ -600,6 +600,11 @@ pub struct Mods {
 /// Where a weapon's variant sits in a `Gear` (four bits).
 const VARIANT_AT: u32 = 52;
 
+/// The item with its rarity and enchantments wiped: its base id and weapon variant only.
+pub const fn plain_gear(g: Gear) -> Gear {
+    base(g) as Gear | (g & (0xF << VARIANT_AT))
+}
+
 /// Other guns of the same kind and tier, RotMG-style reskins: (family, tier, name, icon key).
 /// A variant is its index here within its family, plus one. Never reorder a family's entries.
 pub const WEAPON_VARIANTS: [(u8, u8, &str, &str); 8] = [
