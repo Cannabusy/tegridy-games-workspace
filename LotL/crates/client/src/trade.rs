@@ -1176,7 +1176,13 @@ fn stall(c: &mut Canvas, art: &Art, g: &Game, v: &View, at: lw_shared::fx::V2, f
     let (sx, sy) = v.at(x, y);
     let t = v.tile;
     let skin = g.content.skins.iter().position(|s| s.id == KEEPERS[frame]);
-    let head = match skin {
+    let head = match (&art.props.keepers[frame], skin) {
+        // Austin's stall art: drawn standing on the spot, its top for the sign.
+        (Some(p), _) => {
+            p.draw(c, 0, sx as i32, (sy + 0.5 * t) as i32, t, 1.0, &Look::PLAIN);
+            (sy + 0.5 * t - p.rise() * t) as i32
+        }
+        (None, skin) => match skin {
         Some(skin) => {
             let mid = art.atlas.body_mid(skin);
             let (mx, my) = g.me_at(1.0);
@@ -1189,6 +1195,7 @@ fn stall(c: &mut Canvas, art: &Art, g: &Game, v: &View, at: lw_shared::fx::V2, f
             c.disc(sx, sy, 0.4 * t, if frame == 0 { 0xC42C30 } else { 0x2E8C46 }, 200);
             (sy - 0.6 * t) as i32
         }
+        },
     };
     tag(c, art, sx, head - art.tag.line - 2, sign);
     if frame == 1 {

@@ -480,5 +480,27 @@
    31
   ],
   "fps": 12
+ },
+ "keeper-shop": {
+  "file": "props/keeper-shop.png",
+  "frames": 1,
+  "w": 146,
+  "h": 144,
+  "anchor": [
+   73,
+   142
+  ],
+  "fps": 0
+ },
+ "keeper-market": {
+  "file": "props/keeper-market.png",
+  "frames": 1,
+  "w": 148,
+  "h": 144,
+  "anchor": [
+   74,
+   142
+  ],
+  "fps": 0
  }
 }

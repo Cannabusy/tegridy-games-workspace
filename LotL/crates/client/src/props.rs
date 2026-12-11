@@ -124,6 +124,8 @@ pub struct Props {
     pub chest: Option<Prop>,
     /// Portals: green (the realm), purple (the hideout), white (tinted per dungeon).
     pub portals: [Option<Prop>; 3],
+    /// Austin's Pocket Dim stalls with their keepers: the Market's, then the Shop's.
+    pub keepers: [Option<Prop>; 2],
     pub warp: Option<Prop>,
     pub sparkle: Option<Prop>,
     pub coins: Option<Prop>,
@@ -162,6 +164,7 @@ impl Props {
             bags: read("bags", 0.85),
             chest: read("chest", 1.0),
             portals: [read("portal-green", 3.2), read("cave-hideout", 3.4), read("portal-white", 3.2)],
+            keepers: [read("keeper-market", 3.8), read("keeper-shop", 3.8)],
             stations: match index.as_ref() {
                 Some(Json::Obj(entries)) => entries
                     .iter()
@@ -182,7 +185,7 @@ impl Props {
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
-        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins].into_iter().flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins].into_iter().chain(self.keepers.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
         for (_, p) in self.stations.iter_mut() {

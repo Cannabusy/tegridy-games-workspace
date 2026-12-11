@@ -1009,8 +1009,9 @@ for 10 s" and "monsters don't stack".
   `tools/make_stations.py`: the anvil alone (`props.anvil`), the hideout as a cave mouth
   opening toward the plaza (`cave-hideout`, `Portal::Hideout`), and the realm portal kept as
   the upright oval with a turning spiral (`portal-green`). No stalls and no fountain: the
-  Market and Shop are keepers (`trade::KEEPERS`, placeholder skins until Austin draws keeper
-  presets), the Shop's with a bobbing green $. Austin disliked the stone-arch gates.
+  Market and Shop are Austin's stall-and-keeper pictures (`keeper-market`/`keeper-shop`
+  props, imported by `tools/import_keeper.py`; `trade::KEEPERS` skins only if they are
+  missing), the Shop's with a bobbing green $. Austin disliked the stone-arch gates.
 - Gear tab (`Tab::Gear`): equipment round the character; the Inventory tab is the pack only.
   Right-click any slot does what a double-click does (equip, swap, take off, take loot);
   item tooltips end with the right-click hint.
