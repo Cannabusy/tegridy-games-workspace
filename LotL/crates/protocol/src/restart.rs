@@ -15,6 +15,14 @@ pub const RESTART_REPEAT_SECS: u64 = 5;
 pub const RESTART_MAX_SECS: u64 = 3600;
 /// The name of the trigger file, beside `users.tsv`.
 pub const RESTART_FILE: &str = "restart";
+/// A heads-up file, beside `users.tsv`: the release writes it (its first line a Unix time)
+/// as soon as a build starts, about ten minutes before the countdown; each world tells its
+/// players in chat that an update is coming, and again every `SOON_REPEAT_SECS` while it
+/// stands. The release removes it when the server restarts.
+pub const SOON_FILE: &str = "update-soon";
+pub const SOON_REPEAT_SECS: u64 = 180;
+/// What players are told.
+pub const SOON_TEXT: &str = "[Server] An update is on its way: the server restarts in about 10 minutes. A countdown follows a minute before.";
 
 pub fn encode(secs_left: u16) -> Vec<u8> {
     let mut out = vec![S_RESTART];

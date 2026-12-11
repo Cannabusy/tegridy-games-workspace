@@ -236,6 +236,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // last told, and whether everyone has been saved for it.
     let restart_file = cfg.accounts_dir.join(lw_protocol::restart::RESTART_FILE);
     let (mut restart_at, mut restart_told, mut restart_saved): (Option<u64>, u64, bool) = (None, 0, false);
+    // The heads-up that a build has started (`lw_protocol::restart::SOON_FILE`): its stamp,
+    // and when players were last told.
+    let soon_file = cfg.accounts_dir.join(lw_protocol::restart::SOON_FILE);
+    let (mut soon_at, mut soon_told): (Option<u64>, u64) = (None, 0);
 
     loop {
         let t0 = Instant::now();
@@ -592,6 +596,19 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     println!("  restart announced in {} s", t.saturating_sub(unix));
                 }
                 (restart_at, restart_told, restart_saved) = (at, 0, false);
+            }
+            // An update on its way: tell everyone, again every few minutes, until the countdown
+            // starts. A stale file (over an hour old) is ignored.
+            let soon = std::fs::read_to_string(&soon_file).ok().and_then(|t| parse_file(&t)).filter(|&t| t + 3600 > unix);
+            if soon != soon_at {
+                if soon.is_some() {
+                    println!("  update heads-up announced");
+                }
+                (soon_at, soon_told) = (soon, 0);
+            }
+            if soon_at.is_some() && restart_at.is_none() && (soon_told == 0 || unix >= soon_told + SOON_REPEAT_SECS) {
+                soon_told = unix;
+                shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", SOON_TEXT));
             }
             if let Some(t) = restart_at.filter(|&t| t > unix) {
                 let left = (t - unix).min(RESTART_MAX_SECS);
