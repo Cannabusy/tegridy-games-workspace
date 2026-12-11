@@ -1,4 +1,4 @@
-# Livingworld
+# LotL - Land of the Lost
 
 A top-down 2D bullet-hell MMO whose worlds are always full: residents (AI characters that
 play by the same rules and through the same inputs as people) fill every seat, and one steps
@@ -16,11 +16,11 @@ Needs Rust 1.84 or newer (https://rustup.rs). Nothing else: no crates are downlo
 | File | What it does |
 |---|---|
 | `run.bat` | Builds and starts the server: 1,050 seats, a new realm each start. Leave it open |
-| `build.bat` | Builds the client into `dist\`: `LivingWorld.exe` and a copy of `content\` |
+| `build.bat` | Builds the client into `dist\`: `LotL.exe` and a copy of `content\` |
 | `play.bat` | Builds the client (so it always matches) and opens it |
 | `editor.bat` | Builds and opens the editor on `content\`. Needs no server |
 | `bots.bat` | Load test: 200 bot players for a minute. `bots.bat --count 1000` for more |
-| `package.bat` | Builds the Windows package: `release\LivingWorld\` and `release\LivingWorld-windows.zip` (see below) |
+| `package.bat` | Builds the Windows package: `release\LotL\` and `release\LotL-windows.zip` (see below) |
 
 `run.bat --seats 2100 --mature` runs a bigger world. http://localhost:7777 shows the server's
 numbers while it runs.
@@ -29,10 +29,10 @@ On any system:
 
 ```
 cargo run --release --bin server -- --seats 150 --mature
-cargo run --release --bin livingworld                      # the client (window: Windows only, for now)
-cargo run --release --bin livingworld -- --headless --frames 900 --shot frame.png
+cargo run --release --bin lotl                      # the client (window: Windows only, for now)
+cargo run --release --bin lotl -- --headless --frames 900 --shot frame.png
 cargo run --release --bin bots -- --count 500              # load test with a verdict
-cargo run --release --bin livingworld-editor               # the editor (window: Windows only, for now)
+cargo run --release --bin lotl-editor               # the editor (window: Windows only, for now)
 cargo test --release                                       # rules, content, protocol, save and decoder tests
 cargo run --release --bin worldd -- bench                  # kernel-only tick cost, 300 to 4,800 seats
 ```
@@ -44,8 +44,8 @@ The `.exe` files are build output, so Git does not keep them (`.gitignore` leave
 whenever you need them:
 
 - **On Windows:** `package.bat`. It builds the server, the game and the editor and puts them in
-  `release\LivingWorld\` with `content\`, `web\` and the launchers `1 Start server.bat`,
-  `2 Play.bat` and `3 Editor.bat`, then zips that folder as `release\LivingWorld-windows.zip`
+  `release\LotL\` with `content\`, `web\` and the launchers `1 Start server.bat`,
+  `2 Play.bat` and `3 Editor.bat`, then zips that folder as `release\LotL-windows.zip`
   to send to someone.
 - **On Linux:** `./package.sh` makes the same package by cross-compiling (needs, once,
   `rustup target add x86_64-pc-windows-gnu` and `sudo apt-get install gcc-mingw-w64-x86-64 zip`).

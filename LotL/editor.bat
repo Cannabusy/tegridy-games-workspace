@@ -7,9 +7,9 @@ where cargo >nul 2>nul
 if errorlevel 1 goto norust
 
 echo Building the editor. The first build takes a minute or two.
-cargo build --release --bin livingworld-editor
+cargo build --release --bin lotl-editor
 if errorlevel 1 goto failed
-start "" target\release\livingworld-editor.exe --content content %*
+start "" target\release\lotl-editor.exe --content content %*
 exit /b 0
 
 :norust

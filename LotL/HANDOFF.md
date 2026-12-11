@@ -35,7 +35,7 @@ It is a real client/server game:
 
 ### The quick way (Windows, no Rust needed)
 
-Unzip `LivingWorld-windows.zip`, then:
+Unzip `LotL-windows.zip`, then:
 
 1. `1 Start server.bat` (leave it open)
 2. `2 Play.bat`
@@ -56,8 +56,8 @@ On any system:
 
 ```
 cargo run --release --bin server -- --seats 1050 --mature   # server; http://localhost:7777/status
-cargo run --release --bin livingworld                       # client (window on Windows only)
-cargo run --release --bin livingworld-editor                # editor (window on Windows only)
+cargo run --release --bin lotl                       # client (window on Windows only)
+cargo run --release --bin lotl-editor                # editor (window on Windows only)
 cargo test --release                                        # all tests
 cargo run --release --bin bots -- --count 300 --seconds 40  # load test against a running server
 ```
@@ -74,24 +74,24 @@ The client also runs **headless** (no window, it plays itself and saves a screen
 is how it is tested on Linux:
 
 ```
-livingworld --headless --frames 1300 --shot out.png --class 2 --name Tester 127.0.0.1:7777
-livingworld --headless --idle --frames 120 --shot menu.png --menu settings 127.0.0.1:7777
+lotl --headless --frames 1300 --shot out.png --class 2 --name Tester 127.0.0.1:7777
+lotl --headless --idle --frames 120 --shot menu.png --menu settings 127.0.0.1:7777
 ```
 
 `--class`: 1 Knight, 2 Soldier, 3 Archer. `--menu main|settings|shop` opens the Esc menu.
 
 ### Building the Windows package (the .exe files are not in Git)
 
-The `.exe` files and `LivingWorld-windows.zip` are build output and are left out of Git by
+The `.exe` files and `LotL-windows.zip` are build output and are left out of Git by
 `.gitignore` (along with `target/`, `dist/`, `release/`, `data/` saves and `settings.cfg`).
 Rebuild them on demand:
 
 | Where | Command | Makes |
 |---|---|---|
-| Windows | `package.bat` | `release\LivingWorld\` and `release\LivingWorld-windows.zip` |
+| Windows | `package.bat` | `release\LotL\` and `release\LotL-windows.zip` |
 | Linux | `./package.sh` | the same, cross-compiled |
 
-The package holds `server.exe`, `LivingWorld.exe`, `LivingWorld-editor.exe`, `content\`,
+The package holds `server.exe`, `LotL.exe`, `LotL-editor.exe`, `content\`,
 `web\`, `worlds.cfg` and the launchers `1 Start server.bat`, `2 Play.bat`, `3 Editor.bat`
 (kept in `packaging/windows/`). `package.sh` needs, once:
 
@@ -644,7 +644,7 @@ for 10 s" and "monsters don't stack".
 - Tests: `hideout_bank_shop_and_exchange` (kernel, with the gold audit on every step: shop,
   chests, trades, buying your own listing, moving a purse), exchange unit tests,
   `the_hideout_is_private_and_trade_state_stays_in_town` (server). Headless:
-  `livingworld --headless --station shop|market|bank|stalls ...` walks there and opens it
+  `lotl --headless --station shop|market|bank|stalls ...` walks there and opens it
   (`stalls` just stands back to look).
 
 ### 2026-12-10: art, effects, interface and five new classes
@@ -1124,3 +1124,18 @@ for 10 s" and "monsters don't stack".
   Internal art ids (`class-arbalest` skin and folder) are unchanged.
 - Paladins and Death Knights share greatswords (`WEAPON_FAMILY[0] = 5`). The Blade family no
   longer drops; `item::item` loads a saved blade (ids 1-7) as the greatsword of its tier.
+
+### 2026-12-11: LotL.exe, the app icon, and the test server
+
+- **Renamed:** the client binary is `lotl` (`cargo run --release --bin lotl`, headless `lotl --headless ...`)
+  and ships as `LotL.exe`; the editor is `lotl-editor` / `LotL-editor.exe`. Packages are `release\LotL\` and
+  `LotL-windows.zip`. The window is titled "Land of the Lost". The last username/world now save to
+  `lotl.cfg` (an old `livingworld.cfg` is still read once).
+- **Icon:** Austin's emblem is `assets/icon/lotl.png`. `python tools/make_icon.py` turns it into
+  `lotl.ico` and `lotl.res`; `crates/winres.rs` (the build script of the client and the editor) links the
+  `.res` into the Windows exe (MSVC: as is; MinGW: through `windres`, warns if missing). The window loads
+  the same resource (id 1) for its title bar and taskbar icon.
+- **Test server:** Hostinger VPS in Boston. `LotL/deploy/setup-vps.sh` sets it up once (user `lotl`,
+  `/home/lotl/live`, systemd `lotl`, nginx for update files, firewall, backups).
+  `.github/workflows/lotl-release.yml` (Run workflow) tests, builds and deploys the server.
+  Cloud sessions cannot SSH out, so the VPS is only changed through that workflow or by Austin.

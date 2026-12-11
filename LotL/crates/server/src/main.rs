@@ -105,7 +105,7 @@ fn main() {
 
     std::thread::Builder::new().name("accept".into()).spawn(move || net::acceptor(listener, socket_txs)).expect("spawn acceptor");
 
-    println!("livingworld server: {seats} seats, {workers} network workers");
+    println!("LotL server: {seats} seats, {workers} network workers");
     if cfg!(debug_assertions) {
         println!("  note: built without --release. Fine for testing; for playing use run.bat or cargo run --release --bin server");
     }

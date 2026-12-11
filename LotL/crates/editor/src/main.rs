@@ -1,6 +1,6 @@
-//! The Livingworld editor.
+//! The LotL editor.
 //!
-//!   livingworld-editor [--content content] [--size 1600x900]
+//!   lotl-editor [--content content] [--size 1600x900]
 //!
 //! A separate program from the game. It edits the content pack (the `content/` folder: shots,
 //! enemies and their boss phases, skins and rigs, and the prefab places the realm generator
@@ -95,7 +95,7 @@ fn main() {
         }
         return;
     }
-    let mut window = match Window::open("Livingworld Editor", args.size.0, args.size.1, args.headless) {
+    let mut window = match Window::open("LotL Editor", args.size.0, args.size.1, args.headless) {
         Ok(w) => w,
         Err(e) => {
             eprintln!("{e}");

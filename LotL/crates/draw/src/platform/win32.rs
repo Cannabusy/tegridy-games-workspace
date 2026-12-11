@@ -86,6 +86,9 @@ extern "system" {
     fn SetCursor(cursor: Handle) -> Handle;
     fn ValidateRect(hwnd: Handle, rect: *const Rect) -> i32;
     fn SetProcessDPIAware() -> i32;
+    fn LoadImageW(instance: Handle, name: *const u16, kind: u32, cx: i32, cy: i32, flags: u32) -> Handle;
+    fn GetSystemMetrics(index: i32) -> i32;
+    fn SendMessageW(hwnd: Handle, msg: u32, wparam: usize, lparam: isize) -> isize;
 }
 
 #[link(name = "gdi32")]
@@ -99,6 +102,12 @@ extern "system" {
     fn GetModuleHandleW(name: *const u16) -> Handle;
 }
 
+const IMAGE_ICON: u32 = 1;
+const SM_CXICON: i32 = 11;
+const SM_CYICON: i32 = 12;
+const SM_CXSMICON: i32 = 49;
+const SM_CYSMICON: i32 = 50;
+const WM_SETICON: u32 = 0x0080;
 const WM_DESTROY: u32 = 0x0002;
 const WM_SIZE: u32 = 0x0005;
 const WM_KILLFOCUS: u32 = 0x0008;
@@ -212,14 +221,16 @@ impl Win {
         unsafe {
             SetProcessDPIAware();
             let instance = GetModuleHandleW(std::ptr::null());
-            let class_name = wide("LivingWorldWindow");
+            let class_name = wide("LotLWindow");
+            // The icon linked into the .exe as resource 1 (crates/winres.rs); none in a build without it.
+            let icon = |w: i32, h: i32| LoadImageW(instance, 1 as *const u16, IMAGE_ICON, GetSystemMetrics(w), GetSystemMetrics(h), 0);
             let class = WndClassW {
                 style: CS_OWNDC,
                 wnd_proc: Some(wnd_proc),
                 cls_extra: 0,
                 wnd_extra: 0,
                 instance,
-                icon: 0,
+                icon: icon(SM_CXICON, SM_CYICON),
                 cursor: LoadCursorW(0, IDC_CROSS as *const u16),
                 background: 0,
                 menu_name: std::ptr::null(),
@@ -248,6 +259,13 @@ impl Win {
             );
             if hwnd == 0 {
                 return Err("Windows would not create the window".into());
+            }
+            let (big, small) = (icon(SM_CXICON, SM_CYICON), icon(SM_CXSMICON, SM_CYSMICON));
+            if big != 0 {
+                SendMessageW(hwnd, WM_SETICON, 1, big as isize);
+            }
+            if small != 0 {
+                SendMessageW(hwnd, WM_SETICON, 0, small as isize);
             }
             let hdc = GetDC(hwnd);
             SetStretchBltMode(hdc, COLORONCOLOR);

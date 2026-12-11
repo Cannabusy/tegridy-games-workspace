@@ -3,9 +3,10 @@ name = "lw-client"
 description = "The game client: a native window, a software renderer, and exactly the code needed to play."
 version.workspace = true
 edition.workspace = true
+build = "../winres.rs"
 
 [[bin]]
-name = "livingworld"
+name = "lotl"
 path = "src/main.rs"
 
 [dependencies]

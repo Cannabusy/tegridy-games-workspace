@@ -1,12 +1,12 @@
-//! The livingworld game client.
+//! The Land of the Lost (LotL) game client.
 //!
 //! A native window, a software renderer, and exactly the code needed to play: connect, send
 //! inputs, draw what the server says. There is no editor, console or developer switch in
 //! here, and nothing in it can change the world except by playing.
 //!
-//!     livingworld                      open the window
-//!     livingworld --server host:port   skip the address on the login screen
-//!     livingworld --headless --frames 600 --shot out.png [--class 2] [--name X]
+//!     lotl                      open the window
+//!     lotl --server host:port   skip the address on the login screen
+//!     lotl --headless --frames 600 --shot out.png [--class 2] [--name X]
 //!                                      run with no window, play automatically, write a frame
 //!     ... --user U --pass P            the account it signs in as (made if new; default Tester)
 //!     ... --world N                    the world to pick, counted from 0 (default: the server's own)
@@ -16,7 +16,7 @@
 //!     ... --idle                       stand still;  --busiest  keep the busiest frame
 //!     ... --say TEXT                   say it in chat;  --tab inventory|equipment|stats|social
 //!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
-//!     livingworld --headless --frames 0 --shot login.png
+//!     lotl --headless --frames 0 --shot login.png
 //!                                      write a picture of the sign-in screen
 
 // A release build on Windows is a windowed program: no console appears behind it.
@@ -256,7 +256,7 @@ fn main() {
         }
     };
     let mut art = assets::Art::load(&dir, content.clone());
-    let mut window = match Window::open("Livingworld", args.size.0, args.size.1, args.headless) {
+    let mut window = match Window::open("Land of the Lost", args.size.0, args.size.1, args.headless) {
         Ok(w) => w,
         Err(e) => {
             eprintln!("{e}");
@@ -269,7 +269,7 @@ fn main() {
     // The username and world from last time (never the password). The server's address is built
     // in (set LOTL_SERVER=host:port when building to change it); --server overrides it for
     // development.
-    let saved = std::fs::read_to_string(beside("livingworld.cfg")).unwrap_or_default();
+    let saved = std::fs::read_to_string(beside("lotl.cfg")).or_else(|_| std::fs::read_to_string(beside("livingworld.cfg"))).unwrap_or_default();
     let mut saved = saved.lines().map(str::trim);
     let server = args.server.clone().unwrap_or_else(|| option_env!("LOTL_SERVER").unwrap_or("127.0.0.1:7777").to_string());
     let user = args.user.clone().or_else(|| saved.next().map(str::to_string)).unwrap_or_default();
@@ -297,7 +297,7 @@ fn main() {
         }
     }
     let remember = |front: &front::Front| {
-        let _ = std::fs::write(beside("livingworld.cfg"), format!("{}\n{}\n", front.user, front.last_world));
+        let _ = std::fs::write(beside("lotl.cfg"), format!("{}\n{}\n", front.user, front.last_world));
     };
 
     let start = Instant::now();
