@@ -19,6 +19,10 @@ on:
         description: Run cargo test before releasing
         type: boolean
         default: true
+      wipe_saves:
+        description: Wipe ALL saves (accounts, characters, backups) on the test server
+        type: boolean
+        default: false
 
 concurrency:
   group: lotl-release
@@ -182,6 +186,13 @@ jobs:
           rsync -az --delete LotL/content/ lotl@"$HOST":live/content/
           rsync -az --delete LotL/web/ lotl@"$HOST":live/web/
           rsync -az LotL/worlds.cfg lotl@"$HOST":live/worlds.cfg
+          if [ "${{ inputs.wipe_saves }}" = "true" ]; then
+            echo "Wiping all saves and backups"
+            # Remove the binary first so systemd can't restart the old server mid-wipe.
+            ssh lotl@"$HOST" 'rm -f ~/live/server; pkill -x server; sleep 3; pkill -9 -x server; rm -rf ~/live/data/* ~/backups/*; ls -la ~/live/data ~/backups'
+          fi
+          # Keep only the 2 newest daily backups (runs after the 05:00 backup).
+          ssh lotl@"$HOST" "echo '10 5 * * * ls -1t /home/lotl/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --' | crontab - && ls -1t ~/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --; ls ~/backups"
           ssh lotl@"$HOST" "chmod +x ~/live/server.new && mv ~/live/server.new ~/live/server && echo '${GITHUB_SHA}' > ~/live/VERSION && sudo systemctl restart lotl"
           sleep 5
           ssh lotl@"$HOST" 'systemctl is-active lotl'

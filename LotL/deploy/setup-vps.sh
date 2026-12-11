@@ -68,7 +68,7 @@ ufw --force enable
 
 # Daily save backup at 05:00, last 14 kept.
 cat > /etc/cron.d/lotl-backup <<'CRON'
-0 5 * * * lotl tar czf /home/lotl/backups/data-$(date +\%F).tgz -C /home/lotl/live data && find /home/lotl/backups -name 'data-*.tgz' -mtime +14 -delete
+0 5 * * * lotl tar czf /home/lotl/backups/data-$(date +\%F).tgz -C /home/lotl/live data && (ls -1t /home/lotl/backups/data-*.tgz | tail -n +3 | xargs -r rm -f --)
 CRON
 
 KEY=/home/lotl/.ssh/github_deploy
