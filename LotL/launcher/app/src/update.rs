@@ -3,7 +3,11 @@ use lotl_manifest::{sha256_file, verify, FileEntry};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+
+/// Downloads at once.
+const PARALLEL: usize = 8;
 use std::time::Duration;
 
 #[derive(Clone, Debug)]
@@ -105,7 +109,12 @@ fn update(cfg: &Config, p: &Shared) -> Result<Phase, String> {
         if mine != m.launcher.sha256 {
             set(p, "Updating the launcher…", 0.05);
             let new = me.with_extension("new");
-            download(&agent, cfg, &m.launcher, &new, p, 0, m.launcher.size.max(1))?;
+            let size = m.launcher.size.max(1) as f32;
+            let got = AtomicU64::new(0);
+            download(&agent, cfg, &m.launcher, &new, &|n| {
+                let g = got.fetch_add(n, Ordering::Relaxed) + n;
+                set(p, "Updating the launcher…", 0.05 + 0.9 * g as f32 / size);
+            })?;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
@@ -140,11 +149,39 @@ fn update(cfg: &Config, p: &Shared) -> Result<Phase, String> {
         set(p, "Checking game files…", 0.05 + 0.15 * checked as f32 / total_check as f32);
     }
 
+    // Many small files: several downloads at once, so the wait is bandwidth, not round trips.
     let total: u64 = need.iter().map(|f| f.size).sum::<u64>().max(1);
-    let mut done = 0u64;
-    for f in &need {
-        download(&agent, cfg, f, &cfg.dir.join(&f.path), p, done, total)?;
-        done += f.size;
+    let done = AtomicU64::new(0);
+    let files_done = AtomicUsize::new(0);
+    let next = AtomicUsize::new(0);
+    let failed: Mutex<Option<String>> = Mutex::new(None);
+    let count = need.len();
+    std::thread::scope(|s| {
+        for _ in 0..PARALLEL.min(count.max(1)) {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                if i >= count || failed.lock().unwrap().is_some() {
+                    break;
+                }
+                let f = need[i];
+                let progress = |n: u64| {
+                    let d = done.fetch_add(n, Ordering::Relaxed) + n;
+                    let k = files_done.load(Ordering::Relaxed);
+                    set(p, format!("Downloading {k} of {count} files ({:.1} of {:.1} MB)", d as f64 / 1e6, total as f64 / 1e6), 0.2 + 0.8 * d as f32 / total as f32);
+                };
+                match download(&agent, cfg, f, &cfg.dir.join(&f.path), &progress) {
+                    Ok(()) => {
+                        files_done.fetch_add(1, Ordering::Relaxed);
+                    }
+                    Err(e) => {
+                        failed.lock().unwrap().get_or_insert(e);
+                    }
+                }
+            });
+        }
+    });
+    if let Some(e) = failed.into_inner().unwrap() {
+        return Err(e);
     }
 
     // Remove files the last release installed that this one no longer has.
@@ -160,11 +197,12 @@ fn update(cfg: &Config, p: &Shared) -> Result<Phase, String> {
 }
 
 /// Downloads `f` to `dest` through a staging file, checking its hash before it is moved in.
-fn download(agent: &ureq::Agent, cfg: &Config, f: &FileEntry, dest: &Path, p: &Shared, done: u64, total: u64) -> Result<(), String> {
+fn download(agent: &ureq::Agent, cfg: &Config, f: &FileEntry, dest: &Path, progress: &dyn Fn(u64)) -> Result<(), String> {
     use sha2_shim::Hasher;
     let staging = cfg.dir.join(".staging");
     std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
-    let part = staging.join(format!("{}.part", f.sha256));
+    static PART: AtomicUsize = AtomicUsize::new(0);
+    let part = staging.join(format!("{}-{}.part", f.sha256, PART.fetch_add(1, Ordering::Relaxed)));
     let mut reader = get(agent, &format!("{}/files/{}", cfg.url, f.sha256))?;
     let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
     let mut hasher = Hasher::new();
@@ -182,8 +220,7 @@ fn download(agent: &ureq::Agent, cfg: &Config, f: &FileEntry, dest: &Path, p: &S
         if got > f.size {
             return Err(format!("{name} is larger than the update says"));
         }
-        let mb = (done + got) as f64 / 1e6;
-        set(p, format!("Downloading {name} ({mb:.1} of {:.1} MB)", total as f64 / 1e6), 0.2 + 0.8 * (done + got) as f32 / total as f32);
+        progress(n as u64);
     }
     out.sync_all().map_err(|e| e.to_string())?;
     drop(out);
