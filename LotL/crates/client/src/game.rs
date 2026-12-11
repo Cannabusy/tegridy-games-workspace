@@ -250,6 +250,8 @@ pub struct Game {
     pub mouse: (i32, i32),
     /// The admin panel's contents, when the server has sent them (admin accounts only), and a
     /// count of how many times it has: a new one opens the panel.
+    /// A restart the server has warned of (the banner).
+    pub restart: crate::restart::Restart,
     pub admin: Option<lw_protocol::admin::Panel>,
     pub admin_rev: u32,
     pub equip: [Gear; EQUIP_SLOTS],
@@ -348,6 +350,7 @@ impl Game {
             ignored: Vec::new(),
             names: std::collections::HashMap::new(),
             mouse: (-1000, -1000),
+            restart: Default::default(),
             admin: None,
             admin_rev: 0,
             equip: [0; EQUIP_SLOTS],
@@ -574,6 +577,7 @@ impl Game {
                     }
                 }
             }
+            Some(&lw_protocol::restart::S_RESTART) => self.restart.on_message(b, arrival),
             Some(&lw_protocol::admin::S_ADMIN) => {
                 if let Some(p) = lw_protocol::admin::Panel::decode(b) {
                     self.admin = Some(p);

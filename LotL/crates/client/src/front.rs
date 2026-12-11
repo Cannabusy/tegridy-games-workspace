@@ -272,6 +272,11 @@ impl Front {
         }
     }
 
+    /// A calm (not error) line on the next screen shown.
+    pub fn show_notice(&mut self, text: &str) {
+        self.notice = text.to_string();
+    }
+
     pub fn logout(&mut self) {
         self.hop = None;
         self.link = None;

@@ -19,6 +19,10 @@ on:
         description: Run cargo test before releasing
         type: boolean
         default: true
+      warn_secs:
+        description: Seconds of in-game restart warning before the server restarts
+        type: number
+        default: 60
       wipe_saves:
         description: Wipe ALL saves (accounts, characters, backups) on the test server
         type: boolean
@@ -181,7 +185,11 @@ jobs:
           HOST: ${{ secrets.VPS_HOST }}
         run: |
           SERVER=$(find artifacts/linux -name server -type f)
-          ssh lotl@"$HOST" 'mkdir -p ~/live'
+          ssh lotl@"$HOST" 'mkdir -p ~/live/data'
+          # Warn players in game (a countdown banner); the server saves everyone just before.
+          WARN=${{ inputs.warn_secs || 60 }}
+          RESTART_AT=$(( $(date +%s) + WARN ))
+          ssh lotl@"$HOST" "echo \$(( \$(date +%s) + $WARN )) > ~/live/data/restart"
           rsync -az "$SERVER" lotl@"$HOST":live/server.new
           rsync -az --delete LotL/content/ lotl@"$HOST":live/content/
           rsync -az --delete LotL/web/ lotl@"$HOST":live/web/
@@ -193,7 +201,10 @@ jobs:
           fi
           # Keep only the 2 newest daily backups (runs after the 05:00 backup).
           ssh lotl@"$HOST" "echo '10 5 * * * ls -1t /home/lotl/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --' | crontab - && ls -1t ~/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --; ls ~/backups"
-          ssh lotl@"$HOST" "chmod +x ~/live/server.new && mv ~/live/server.new ~/live/server && echo '${GITHUB_SHA}' > ~/live/VERSION && sudo systemctl restart lotl"
+          # Wait out the warning (plus a moment for the last save), then restart.
+          WAIT=$(( RESTART_AT + 2 - $(date +%s) ))
+          if [ "$WAIT" -gt 0 ]; then echo "Waiting $WAIT s for the restart warning"; sleep "$WAIT"; fi
+          ssh lotl@"$HOST" "chmod +x ~/live/server.new && mv ~/live/server.new ~/live/server && echo '${GITHUB_SHA}' > ~/live/VERSION && rm -f ~/live/data/restart && sudo systemctl restart lotl"
           sleep 5
           ssh lotl@"$HOST" 'systemctl is-active lotl'
           curl -fsS "http://$HOST:7777/status" | head -c 200 && echo

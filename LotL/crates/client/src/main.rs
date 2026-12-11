@@ -39,6 +39,7 @@ mod net;
 mod pets;
 mod render;
 mod report;
+mod restart;
 mod space;
 mod trade;
 mod ui;
@@ -636,6 +637,7 @@ fn main() {
                 }
             }
             talk.draw(&mut canvas, &art, &ev, &g.chat, view_w, now, settings.chat_filter);
+            restart::draw(&mut canvas, &art, g, view_w, now);
             // The admin panel (admin accounts only: the server decides) and the bug report button.
             let (reqs, over_admin) = admin.frame(&mut canvas, &art, g, &ev, view_w, now);
             for req in reqs {
@@ -729,9 +731,15 @@ fn main() {
                 lost = true;
                 page = ui::Page::Closed;
             } else if lost {
-                front.back_to_characters(now);
-                if front.error.is_empty() {
-                    front.error = "The connection to the server was lost.".into();
+                // The server is gone (a restart, a crash or the network): back to the login
+                // screen, where signing in again works once it is back. "Remember me" still
+                // fills the password.
+                front.logout();
+                if g.restart.warned {
+                    front.error.clear();
+                    front.show_notice("The server was updated. Reopen the LotL Launcher to get the new version.");
+                } else if front.error.is_empty() {
+                    front.error = "The connection to the server was lost. Log in again.".into();
                 }
             }
             window_bytes = link.bytes_in.load(std::sync::atomic::Ordering::Relaxed);

@@ -1279,3 +1279,8 @@ for 10 s" and "monsters don't stack".
   snaps to the enemy nearest the cursor within 3 tiles (`main.rs::aim_assist`).
 - Grenade icons for every tier: T0-2 painted in make_props (`make_grenade`), T3-6 from
   free-guns-pixel-art (T3 a darker copy).
+
+### Restart warning banner (2026-12-11)
+- A file `restart` beside `users.tsv` (on the VPS `~/live/data/restart`) holding a Unix time makes every world count down to it: `S_RESTART` (0x32, `lw_protocol::restart`, no protocol bump; old clients ignore it) is sent every 5 s with the seconds left, 0 means called off. Each world saves everyone 3 s before the time (no progress lost on a planned restart).
+- Client: `client/src/restart.rs` slides a slim banner down from the top of the game view with the countdown. Any lost connection now goes back to the login screen (not character select); after a warning it says the server was updated and to reopen the launcher.
+- The release workflow writes the file (input `warn_secs`, default 60), waits it out, then removes it and restarts. To warn by hand on the VPS: `echo $(( $(date +%s) + 120 )) > /home/lotl/live/data/restart` (delete the file to call it off).

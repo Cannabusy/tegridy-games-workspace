@@ -232,6 +232,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let slow_log = cfg.data.join("slow.log");
     let mut prev_t0: Option<Instant> = None;
     let mut slow_logged = 0u32;
+    // A restart announced by the release (see `lw_protocol::restart`): when, when players were
+    // last told, and whether everyone has been saved for it.
+    let restart_file = cfg.accounts_dir.join(lw_protocol::restart::RESTART_FILE);
+    let (mut restart_at, mut restart_told, mut restart_saved): (Option<u64>, u64, bool) = (None, 0, false);
 
     loop {
         let t0 = Instant::now();
@@ -573,6 +577,34 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
 
         let t5 = Instant::now();
+
+        // Once a second: is a restart coming? Tell everyone every few seconds, and save
+        // everyone a few seconds before it, so nothing since the last save is lost.
+        if h.world.tick % TICK_HZ == 0 {
+            use lw_protocol::restart::*;
+            let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let at = std::fs::read_to_string(&restart_file).ok().and_then(|t| parse_file(&t)).filter(|&t| t + 30 > unix);
+            if at != restart_at {
+                if at.is_none() && restart_at.is_some_and(|t| t > unix) {
+                    shared.chat.lock().unwrap().push(encode(0));
+                }
+                if let Some(t) = at {
+                    println!("  restart announced in {} s", t.saturating_sub(unix));
+                }
+                (restart_at, restart_told, restart_saved) = (at, 0, false);
+            }
+            if let Some(t) = restart_at.filter(|&t| t > unix) {
+                let left = (t - unix).min(RESTART_MAX_SECS);
+                if restart_told == 0 || unix >= restart_told + RESTART_REPEAT_SECS {
+                    restart_told = unix;
+                    shared.chat.lock().unwrap().push(encode(left as u16));
+                }
+                if left <= 3 && !restart_saved && !accounts.is_empty() {
+                    restart_saved = true;
+                    save_now = true;
+                }
+            }
+        }
 
         // Every 20 seconds, hand the saver thread a snapshot of every account. No disk here.
         if (h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty()) || std::mem::take(&mut save_now) {

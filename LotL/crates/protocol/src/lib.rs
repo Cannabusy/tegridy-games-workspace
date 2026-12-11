@@ -10,6 +10,7 @@
 pub mod admin;
 pub mod auth;
 pub mod chat;
+pub mod restart;
 pub mod trade;
 pub mod ws;
 
