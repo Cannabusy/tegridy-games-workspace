@@ -1143,6 +1143,31 @@ impl World {
         self.exchange.rev[id as usize] += 1;
     }
 
+    /// Take everything a character has out of this world, because it is going to play on
+    /// another one, which restores it from the save: gold, goods, bank, Market offers, pets,
+    /// stations and prestige all leave through the ledger (the other world mints them back as
+    /// it restores). The character stays here, empty and offline, to be filled again if it
+    /// comes back.
+    pub fn evict(&mut self, id: u32) {
+        if id as usize >= self.chars.len() || self.chars[id as usize].online {
+            return;
+        }
+        for slot in 0..OFFER_SLOTS {
+            let o = self.exchange.withdraw(id, slot);
+            self.ledger.gold_burned += o.held_gold();
+            if o.code & town::STACKABLE != 0 && town::egg_of(o.code).is_none() {
+                self.ledger.burned[(o.code & !town::STACKABLE) as usize] += o.held_items() as u64;
+            }
+        }
+        self.exchange.bought.retain(|&(who, _), _| who != id);
+        self.restore_character(id, 1, 0, 0, 0, [0; ITEM_COUNT], [0; EQUIP_SLOTS], [0; PACK_SLOTS], Default::default());
+        self.vaults[id as usize] = vec![0; VAULT_START];
+        self.restore_pets(id, Default::default(), 0);
+        self.restore_workshop(id, Default::default(), 0);
+        self.restore_prestige(id, Default::default());
+        self.exchange.rev[id as usize] += 1;
+    }
+
     /// Move everything one character keeps in town to another of the same account: gold,
     /// bank chests and Market offers. An account has one purse, held by whichever of its
     /// characters played last. What does not fit stays where it was. Nothing is minted.

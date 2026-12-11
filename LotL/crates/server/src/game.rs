@@ -112,6 +112,20 @@ pub struct Config {
     pub here: u8,
     /// The accounts folder every world on this machine shares (friends, who is on where).
     pub accounts_dir: std::path::PathBuf,
+    /// The world started by hand (not `--child`): it also takes over accounts held by a world
+    /// that is no longer in the list.
+    pub primary: bool,
+}
+
+/// How long a world waits for another to hand over an account before telling the player
+/// it is still in play there.
+const HANDOVER_WAIT: Duration = Duration::from_secs(6);
+
+/// A play or delete request waiting for another world to hand the account over.
+struct Waiting {
+    until: Instant,
+    account: String,
+    cmd: Cmd,
 }
 
 /// A player's inputs waiting their turn. The server applies one a tick, in order, so every
@@ -175,8 +189,6 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut acks: Vec<(u16, u8)> = vec![(0, 0); h.world.chars.len()];
     let mut pilots: HashMap<u32, Pilot> = HashMap::new();
 
-    // Visitors saved by an earlier run come back as they were.
-    let save_path = cfg.data.join("accounts.tsv");
     // Fields of a saved character that this version does not know, kept to be written back.
     let mut extras: HashMap<u32, String> = HashMap::new();
     let mut last_names: Vec<u8> = Vec::new();
@@ -196,34 +208,27 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let logs = crate::reports::Logs::start(cfg.data.clone());
     let mut desk = crate::reports::Desk::new(crate::reports::tail(&cfg.data, "reports", lw_protocol::admin::PANEL_REPORTS).into_iter().map(|l| l.replace('\t', "  ")).collect());
     let world_name = cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone());
-    for s in persist::load(&save_path) {
-        let ch = new_visitor(&mut h, &mut accounts, &mut acks, &s.name, s.class);
-        owners.of.insert(ch, s.account.clone());
-        h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack, s.quick_slots());
-        let mut s = s;
-        if let Some(saved) = persist::take_field(&mut s.extra, "pets") {
-            let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
-            h.world.restore_pets(ch, book, secs_left);
-        }
-        if let Some(saved) = persist::take_field(&mut s.extra, "workshop") {
-            let (w, secs_left) = lw_kernel::workshop::Workshop::load(&saved);
-            h.world.restore_workshop(ch, w, secs_left);
-        }
-        if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
-            h.world.restore_prestige(ch, persist::parse_prestige(&saved));
-        }
-        if let Some(saved) = persist::take_field(&mut s.extra, "market") {
-            h.world.restore_market(ch, &saved, unix_now());
-        }
-        h.world.restore_trade(ch, &s.vault, &s.offers);
-        if !s.extra.is_empty() {
-            extras.insert(ch, s.extra);
+    // Characters are the account's on every world (see `store.rs`): this world loads the
+    // accounts it holds, and is handed others when their players come to play here.
+    let me = crate::worlds::slug(&world_name);
+    let store = crate::store::Store::new(&cfg.accounts_dir, &me);
+    let known: Vec<String> = cfg.worlds.iter().map(|w| crate::worlds::slug(&w.name)).collect();
+    // Characters that went to another world: their empty places here, to fill if they return.
+    let mut parked: HashMap<String, u32> = HashMap::new();
+    let mut waiting: Vec<Waiting> = Vec::new();
+    let mut ready: VecDeque<Cmd> = VecDeque::new();
+    for (account, a) in store.held(|holder| holder == me || (cfg.primary && !known.iter().any(|k| k == holder))) {
+        let orphan = a.holder != me;
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a);
+        if orphan {
+            // Its world is gone from the list: this one has it now.
+            store.write(&account, &account_text(&h, &accounts, &owners, &extras, &account, &me));
         }
     }
     if !accounts.is_empty() {
-        println!("  loaded {} saved characters from {}", accounts.len(), save_path.display());
+        println!("  loaded {} characters from {}", accounts.len(), cfg.accounts_dir.join("characters").display());
     }
-    let saver = persist::saver(save_path);
+    let char_saver = store.saver();
     // The Market's guide prices, one file per world, saved with the characters.
     let guides_path = cfg.data.join("guides.tsv");
     if let Ok(text) = std::fs::read_to_string(&guides_path) {
@@ -260,11 +265,25 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         prev_t0 = Some(t0);
 
         // 1. Everything the network queued since the last tick, in arrival order.
-        while let Ok(cmd) = rx.try_recv() {
+        //    Requests whose account has just been handed over go first.
+        while let Some(cmd) = ready.pop_front().or_else(|| rx.try_recv().ok()) {
+            // Playing or deleting needs the account's characters here: if another world has
+            // them, ask it for them and wait.
+            if let Cmd::Join { account, .. } | Cmd::Delete { account, .. } = &cmd {
+                let account = account.clone();
+                if !holds(&owners, &account) && !acquire(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &store, &known, &account) {
+                    waiting.push(Waiting { until: Instant::now() + HANDOVER_WAIT, account, cmd });
+                    continue;
+                }
+            }
             match cmd {
                 Cmd::Roster { account, display, worker, conn } => {
                     owners.display.insert(account.clone(), display);
-                    let payload = owners.roster(&h, &accounts, &account, ACC_OK);
+                    // Characters another world holds are shown from their save.
+                    let payload = match store.read(&account) {
+                        Some(a) if !holds(&owners, &account) => owners.roster_saved(&account, &a.chars, ACC_OK),
+                        _ => owners.roster(&h, &accounts, &account, ACC_OK),
+                    };
                     let _ = replies[worker].send(Reply::Account { conn, account: Some(account), payload });
                 }
                 Cmd::Join { account, name, class, mode, worker, conn } => {
@@ -297,9 +316,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             for slot in 0..lw_kernel::town::OFFER_SLOTS {
                                 h.world.exchange.abort(ch, slot);
                             }
-                            let c = &h.world.chars[ch as usize];
-                            let offers = h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect();
-                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers, extra: extras.remove(&ch).unwrap_or_default() + &prestige_field(&h.world, ch) }));
+                            owners.bury(&save_line(&h, ch, &name, &account, &extras));
+                            extras.remove(&ch);
                             accounts.remove(&key);
                             owners.of.remove(&ch);
                             save_now = true;
@@ -636,24 +654,44 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             }
         }
 
-        // Every 20 seconds, hand the saver thread a snapshot of every account. No disk here.
+        // Every 20 seconds, hand the saver thread a snapshot of every account this world holds,
+        // one file each. No disk here.
         if (h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty()) || std::mem::take(&mut save_now) {
-            let mut rows: Vec<(u32, &str)> = accounts.iter().map(|(key, &ch)| (ch, crate::characters::name_of(key))).collect();
-            rows.sort_unstable();
-            let mut text = persist::header();
-            for (ch, name) in rows {
-                let c = &h.world.chars[ch as usize];
-                // Goods and gold held in open market orders still belong to the player: the
-                // world starts fresh next run, so they are saved as if the orders were cancelled.
-                let (mut bank, mut inv) = (c.bank, c.inv);
-                for (item, book) in h.world.market.books.iter().enumerate() {
-                    bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
-                    inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
-                }
-                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &market_field(&h.world, ch) });
-            }
-            let _ = saver.send(text);
+            let mut held: Vec<&String> = owners.of.values().collect();
+            held.sort_unstable();
+            held.dedup();
+            let batch = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, a, &me))).collect();
+            let _ = char_saver.send(batch);
             let _ = guides_saver.send(h.world.guides_text());
+        }
+
+        // Twice a second: hand over accounts other worlds ask for (once nobody plays them
+        // here), and see whether the ones this world waits for have come.
+        if h.world.tick % (TICK_HZ / 2) == 0 {
+            for (account, to) in store.wants() {
+                if to != me && release(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &store, &account, &to) {
+                    println!("  {account} went to play on {to}");
+                }
+            }
+            let mut i = 0;
+            while i < waiting.len() {
+                let account = waiting[i].account.clone();
+                if acquire(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &store, &known, &account) {
+                    store.unwant(&account);
+                    ready.push_back(waiting.remove(i).cmd);
+                } else if Instant::now() > waiting[i].until {
+                    store.unwant(&account);
+                    let w = waiting.remove(i);
+                    let (worker, conn) = match w.cmd {
+                        Cmd::Join { worker, conn, .. } | Cmd::Delete { worker, conn, .. } => (worker, conn),
+                        _ => continue,
+                    };
+                    let chars = store.read(&account).map(|a| a.chars).unwrap_or_default();
+                    let _ = replies[worker].send(Reply::Account { conn, account: None, payload: owners.roster_saved(&account, &chars, ACC_ELSEWHERE) });
+                } else {
+                    i += 1;
+                }
+            }
         }
         let t6 = Instant::now();
         let total = ms(t0, t6);
@@ -682,6 +720,152 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             next = Instant::now() + tick_len;
         }
     }
+}
+
+/// One character's save line, as it stands now.
+fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u32, String>) -> String {
+    let c = &h.world.chars[ch as usize];
+    // Goods and gold held in open market orders still belong to the player: the
+    // world starts fresh next run, so they are saved as if the orders were cancelled.
+    let (mut bank, mut inv) = (c.bank, c.inv);
+    for (item, book) in h.world.market.books.iter().enumerate() {
+        bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
+        inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
+    }
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &market_field(&h.world, ch) })
+}
+
+/// An account's whole file in the shared store: who holds it, then its characters.
+fn account_text(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners, extras: &HashMap<u32, String>, account: &str, holder: &str) -> String {
+    let mut text = crate::store::header(holder, owners.daily.get(account).copied().unwrap_or(0));
+    for (ch, name) in owners.mine(accounts, account) {
+        text += &save_line(h, ch, &name, account, extras);
+    }
+    text
+}
+
+/// Whether this world has the account's characters in play now.
+fn holds(owners: &Owners, account: &str) -> bool {
+    owners.of.values().any(|a| a == account)
+}
+
+/// Put a saved character back into the world as it was.
+fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut HashMap<u32, String>) {
+    h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack, s.quick_slots());
+    if let Some(saved) = persist::take_field(&mut s.extra, "pets") {
+        let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
+        h.world.restore_pets(ch, book, secs_left);
+    }
+    if let Some(saved) = persist::take_field(&mut s.extra, "workshop") {
+        let (w, secs_left) = lw_kernel::workshop::Workshop::load(&saved);
+        h.world.restore_workshop(ch, w, secs_left);
+    }
+    if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
+        h.world.restore_prestige(ch, persist::parse_prestige(&saved));
+    }
+    if let Some(saved) = persist::take_field(&mut s.extra, "market") {
+        h.world.restore_market(ch, &saved, unix_now());
+    }
+    h.world.restore_trade(ch, &s.vault, &s.offers);
+    extras.remove(&ch);
+    if !s.extra.is_empty() {
+        extras.insert(ch, s.extra);
+    }
+}
+
+/// Bring an account's characters into this world from its file.
+#[allow(clippy::too_many_arguments)]
+fn import(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, account: &str, a: crate::store::Account) {
+    let day = owners.daily.entry(account.to_string()).or_insert(0);
+    *day = (*day).max(a.daily);
+    for s in a.chars {
+        let key = account_key(&s.name, s.class);
+        if accounts.contains_key(&key) {
+            println!("  {key} of {account} is already here under another account; not loaded");
+            continue;
+        }
+        let ch = match parked.remove(&key) {
+            Some(ch) => {
+                accounts.insert(key, ch);
+                ch
+            }
+            None => new_visitor(h, accounts, acks, &s.name, s.class),
+        };
+        owners.of.insert(ch, account.to_string());
+        restore_saved(h, ch, s, extras);
+    }
+}
+
+/// Get an account's characters into this world, if they can be had now: a new account is
+/// claimed, one this world is named holder of is loaded, one whose world is not running is
+/// taken over. Otherwise its holder is asked for it, and this is false until it answers.
+#[allow(clippy::too_many_arguments)]
+fn acquire(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, store: &crate::store::Store, known: &[String], account: &str) -> bool {
+    if holds(owners, account) {
+        return true;
+    }
+    if !crate::store::file_safe(account) {
+        // Cannot be kept in the store (no such account is made today): played here only.
+        return true;
+    }
+    match store.read(account) {
+        None => {
+            if store.claim_new(account, owners.daily.get(account).copied().unwrap_or(0)) {
+                return true;
+            }
+            store.want(account);
+            false
+        }
+        Some(a) if a.holder == store.me => {
+            import(h, accounts, acks, owners, extras, parked, account, a);
+            true
+        }
+        Some(a) if a.holder.is_empty() || !known.contains(&a.holder) || !store.alive(&a.holder) => {
+            // Its world is not running: take it over as saved.
+            let text = crate::store::header(&store.me, a.daily) + &a.chars.iter().map(persist::line).collect::<String>();
+            if !store.write(account, &text) {
+                return false;
+            }
+            println!("  took over {account} from {} (not running)", if a.holder.is_empty() { "nobody" } else { &a.holder });
+            import(h, accounts, acks, owners, extras, parked, account, a);
+            true
+        }
+        Some(_) => {
+            store.want(account);
+            false
+        }
+    }
+}
+
+/// Hand an account this world holds to world `to`: its characters' last state goes into the
+/// file with `to` as holder, and they leave this world empty. Not while one of them plays.
+#[allow(clippy::too_many_arguments)]
+fn release(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, store: &crate::store::Store, account: &str, to: &str) -> bool {
+    let Some(a) = store.read(account) else { return false };
+    if a.holder != store.me {
+        return false;
+    }
+    let mine = owners.mine(accounts, account);
+    if mine.iter().any(|&(ch, _)| h.world.chars[ch as usize].online) {
+        return false;
+    }
+    let text = if mine.is_empty() {
+        crate::store::header(to, a.daily.max(owners.daily.get(account).copied().unwrap_or(0))) + &a.chars.iter().map(persist::line).collect::<String>()
+    } else {
+        account_text(h, accounts, owners, extras, account, to)
+    };
+    if !store.write(account, &text) {
+        return false;
+    }
+    for (ch, name) in mine {
+        let key = account_key(&name, h.world.chars[ch as usize].class);
+        h.world.evict(ch);
+        accounts.remove(&key);
+        parked.insert(key, ch);
+        owners.of.remove(&ch);
+        extras.remove(&ch);
+    }
+    true
 }
 
 /// Seconds since 1970, for timers that must keep counting while the server is down.

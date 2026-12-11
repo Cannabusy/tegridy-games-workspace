@@ -4,7 +4,8 @@
 //!          [--worlds worlds.cfg] [--world NAME] [--users data/users.tsv] [--child] [--free-gold]
 //!
 //! Players sign in with a username and password (`users.tsv`, shared by every world on the
-//! machine), pick a world from `worlds.cfg`, then pick or make a character on that world. A
+//! machine), pick a world from `worlds.cfg`, then pick or make a character (an account's
+//! characters are the same on every world: `store.rs`). A
 //! server started by hand also starts the other worlds of `worlds.cfg` that run on this machine
 //! (see `worlds.rs`); `--child` marks one started that way, which starts no others.
 //!
@@ -21,6 +22,7 @@ mod persist;
 mod petframe;
 mod reports;
 mod social;
+mod store;
 mod users;
 mod worlds;
 
@@ -82,7 +84,12 @@ fn main() {
     let mut list = worlds::load(&worlds_path);
     let here = worlds::find_self(&mut list, value("--world").as_deref(), port as u16);
     println!("  world: {} ({} in the list)", list[here as usize].entry.name, list.len());
-    if !args.iter().any(|a| a == "--child") {
+    let child = args.iter().any(|a| a == "--child");
+    let accounts_dir = users_path.parent().map_or_else(|| PathBuf::from("."), |p| p.to_path_buf());
+    if !child {
+        // Characters are shared by every world: once, before any world starts, the ones each
+        // world kept on its own move into the shared store.
+        store::migrate(&accounts_dir, &data, &worlds::slug(&list[here as usize].entry.name));
         let me = std::env::current_exe().unwrap_or_else(|_| "server".into());
         for (i, w) in list.iter().enumerate().filter(|(i, w)| *i != here as usize && w.seats > 0 && worlds::local(&w.entry.address)) {
             let Some(p) = worlds::port_of(&w.entry.address) else { continue };
@@ -138,6 +145,6 @@ fn main() {
         }
     };
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
-    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), accounts_dir: users_path.parent().map_or_else(|| PathBuf::from("."), |p| p.to_path_buf()), data, worlds: world_list, here };
+    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), accounts_dir, primary: !child, data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
 }

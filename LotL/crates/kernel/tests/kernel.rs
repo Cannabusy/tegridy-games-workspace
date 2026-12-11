@@ -876,6 +876,26 @@ fn hideout_bank_shop_and_exchange() {
     assert!(w.exchange.offers[a as usize].iter().all(|o| o.code == 0));
     assert!(w.exchange.offers[b as usize].iter().any(|o| o.code == town::stackable(POTION) && o.price == 7));
     w.exchange.check().unwrap();
+    // Going to play on another world: b leaves empty, through the ledger, and comes back
+    // whole from its save (offers and all) without making or losing anything.
+    let (bank_b, vault_b, offers_b) = (w.chars[b as usize].bank, w.vaults[b as usize].clone(), w.exchange.offers[b as usize]);
+    let (level_b, equip_b, pack_b) = (w.chars[b as usize].level, w.chars[b as usize].equip, w.chars[b as usize].pack);
+    let money = w.money_supply();
+    let online_b = w.chars[b as usize].online;
+    w.set_online(b, false);
+    w.evict(b);
+    w.audit().expect("conservation after leaving");
+    w.exchange.check().unwrap();
+    assert_eq!((w.chars[b as usize].bank, w.chars[b as usize].level), (0, 1));
+    assert!(w.exchange.offers[b as usize].iter().all(|o| o.code == 0) && w.vaults[b as usize].iter().all(|&v| v == 0));
+    let offers: Vec<_> = offers_b.iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect();
+    w.restore_character(b, level_b, 0, 0, bank_b, Default::default(), equip_b, pack_b, Default::default());
+    w.restore_trade(b, &vault_b, &offers);
+    w.audit().expect("conservation after coming back");
+    w.exchange.check().unwrap();
+    assert_eq!((w.chars[b as usize].bank, &w.vaults[b as usize], w.money_supply()), (bank_b, &vault_b, money));
+    assert_eq!(w.exchange.offers[b as usize], offers_b);
+    w.set_online(b, online_b);
     w.set_online(a, true);
     // Away from safety, nothing trades, but bought gold arrives anywhere (no payment backend
     // yet: it is simply granted).

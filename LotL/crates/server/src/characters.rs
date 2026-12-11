@@ -2,7 +2,8 @@
 //!
 //! A character is a name and a class (`name#class`, as before accounts). A name belongs to one
 //! account: nobody else may take it in any class, while its owner may use it for each class.
-//! Each account has `SLOTS` characters on each world.
+//! Each account has `SLOTS` characters, the same on every world (`store.rs` moves them to
+//! whichever world the player plays on).
 
 use lw_kernel::harness::Harness;
 use lw_protocol::auth::*;
@@ -93,6 +94,19 @@ impl Owners {
                 let c = &h.world.chars[ch as usize];
                 CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: lw_kernel::item::base(c.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32 }
             })
+            .collect();
+        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8 };
+        let mut out = vec![S_ACCOUNT, code];
+        r.encode(&mut out);
+        out
+    }
+
+    /// The roster of an account another world holds, from its save.
+    pub fn roster_saved(&self, account: &str, saved: &[crate::persist::Saved], code: u8) -> Vec<u8> {
+        let purse: i64 = saved.iter().map(|s| s.gold + s.bank + s.offers.iter().map(|(_, o)| o.gold).sum::<i64>()).sum();
+        let chars = saved
+            .iter()
+            .map(|s| CharEntry { name: s.name.clone(), class: s.class, level: s.level.min(255) as u8, weapon: lw_kernel::item::base(s.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32 })
             .collect();
         let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8 };
         let mut out = vec![S_ACCOUNT, code];

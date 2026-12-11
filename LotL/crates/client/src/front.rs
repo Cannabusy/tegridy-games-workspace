@@ -668,7 +668,7 @@ impl Front {
         }
         c.fill(lx + 1, top + 32, lw - 2, 1, LINE);
 
-        // One row per world, named for its region (US East 1, ...). No headings, no notes.
+        // One row per world, named for its region (US North East 1, ...). No headings, no notes.
         let status = self.status.lock().unwrap().clone();
         let mut y = top + 40;
         let mut enter = None;
@@ -824,7 +824,7 @@ impl Front {
             }
         }
         if self.chars.is_empty() {
-            let t = "No characters on this world yet. Make one to begin.";
+            let t = "No characters yet. Make one to begin.";
             c.text(&art.body, (w - art.body.width(t)) / 2, y0 - 30, t, SOFT);
         }
         let by = h - 80;

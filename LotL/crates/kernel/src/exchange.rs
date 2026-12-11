@@ -331,6 +331,23 @@ impl Exchange {
         }
     }
 
+    /// Take an offer out of the exchange altogether, as it stands: its character is going to
+    /// another world, which restores it into its own books. Returns what the slot held.
+    pub fn withdraw(&mut self, who: u32, slot: usize) -> Offer {
+        let Some(o) = self.offers.get_mut(who as usize).and_then(|s| s.get_mut(slot)) else { return Offer::default() };
+        let o = std::mem::take(o);
+        if o.code == 0 {
+            return o;
+        }
+        if let Some(book) = self.books.get_mut(&o.code) {
+            book.bids.retain(|r| !(r.who == who && r.slot as usize == slot));
+            book.asks.retain(|r| !(r.who == who && r.slot as usize == slot));
+        }
+        self.rev[who as usize] += 1;
+        self.board_rev += 1;
+        o
+    }
+
     /// Stop an offer: what it has not traded comes back to its slot, to be collected.
     pub fn abort(&mut self, who: u32, slot: usize) {
         let Some(o) = self.offers.get_mut(who as usize).and_then(|s| s.get_mut(slot)) else { return };

@@ -210,8 +210,10 @@ pub const ACC_DELETED: u8 = 11;
 pub const ACC_ONLINE: u8 = 12;
 /// The account is banned from this server.
 pub const ACC_BANNED: u8 = 13;
+/// The account's characters are in play on another world (log out there first).
+pub const ACC_ELSEWHERE: u8 = 14;
 
-/// Characters an account may have on one world.
+/// Characters an account may have (the same ones on every world).
 pub const SLOTS: usize = 8;
 
 pub fn account_message(code: u8) -> &'static str {
@@ -222,14 +224,15 @@ pub fn account_message(code: u8) -> &'static str {
         ACC_BAD_NAME => "Usernames are 3 to 16 letters, digits, _ or -, starting with a letter.",
         ACC_LOCKED => "Too many wrong passwords. Wait a minute and try again.",
         ACC_VERSION => "This client and the server are different versions.",
-        ACC_CHAR_TAKEN => "You already have a character of that class on this world.",
-        ACC_SLOTS => "No free character slot on this world.",
+        ACC_CHAR_TAKEN => "You already have a character of that class.",
+        ACC_SLOTS => "No free character slot.",
         ACC_CHAR_BAD_NAME => "Names are 3 to 16 letters, digits, _ or -, starting with a letter.",
         ACC_NO_CHAR => "That character is not on this account.",
         ACC_BUSY => "The server is busy. Try again in a moment.",
         ACC_DELETED => "Character deleted.",
         ACC_ONLINE => "That character is still in the world.",
         ACC_BANNED => "This account is banned.",
+        ACC_ELSEWHERE => "Your characters are still in play on another world. Log out there first.",
         _ => "The server refused.",
     }
 }

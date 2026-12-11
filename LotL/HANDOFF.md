@@ -194,9 +194,9 @@ points of interest, boss lairs. The fifth ring starts at the red Wilderness Ditc
 **Accounts.** Sign in with a username and password, pick a world, then pick or make a
 character. Accounts live in `data/users.tsv` (salted PBKDF2-HMAC-SHA256, 12,000 rounds; the
 password never leaves the client, only a SHA-256 "login key" of it). Five wrong passwords lock a
-name for a minute. Accounts are shared by every world on the machine; characters belong to one
-world (8 slots per account per world). Characters have no names of their own: a new one takes
-the account's username, so an account has at most one character of each class on a world. Deleting a character writes its last state to `data/deleted.tsv` first.
+name for a minute. Accounts and characters are shared by every world on the machine (8
+character slots per account). Characters have no names of their own: a new one takes the
+account's username, so an account has at most one character of each class. Deleting a character writes its last state to `data/deleted.tsv` first.
 
 **Sign-in screen.** "Remember me" keeps the account's login key (not the password) in
 `login.dat` beside the game, masked; a wrong-password answer deletes it. There is no server
@@ -209,12 +209,24 @@ asteroids from `content/sprites/space/` (`tools/import_space.py`).
 start (run.bat) is World 1 and starts every other local world in the list as a child process
 (`--child`), each saving to `data/<world-slug>/`. The client asks each world's `/status` for its
 player count (players and residents, out of 450) and ping. Worlds are named for their region
-(US East 1, US East 2); the list has no headings or descriptions.
+(US North East 1, US North East 2); the list has no headings or descriptions.
 
 **Saving.** Characters are saved every 20 seconds (and at once when one is made or deleted) to
-`data/accounts.tsv` (per world), one line each, as named `key=value` fields, so adding features
-never breaks old saves. Each line has `account=`. A save from before accounts belongs to the
-account named like the character: make that username to get the old characters back.
+the shared store, `data/characters/<account>.tsv`, one line each, as named `key=value` fields,
+so adding features never breaks old saves (`server/src/persist.rs`). Each account's file starts
+with `#holder<TAB><world-slug>`: the world that has its characters in play now, the only one
+that writes it (`server/src/store.rs`). Another world shows the roster from the file; when the
+player picks a character there it asks the holder (`data/characters/wants/<account>`), which,
+once none of them is online, saves them with the new holder and empties them out of its own
+world (`World::evict`: gold, items, bank, Market offers, pets, stations and prestige all leave
+through the ledger, and the new world mints them back as it restores). The hand-over takes
+under a second; if the characters are still playing on the other world the player is told to log
+out there first (`ACC_ELSEWHERE`). A holder that is not running (stale presence file) is taken
+over; a holder no longer in `worlds.cfg` is taken over by World 1 at start. The old per-world
+`accounts.tsv` files were moved into the store once (`store::migrate`, marker
+`data/characters/MIGRATED`; the same character on two worlds was merged into the stronger one,
+the other's gold, bank and items added to it and its full line kept in `deleted.tsv`). A save
+from before accounts belongs to the account named like the character.
 
 **Economy.** Every coin and item is created ("minted") and destroyed ("burned") through a
 ledger, and a test checks nothing appears from nowhere (anti-dupe). Residents trade on an
@@ -570,7 +582,7 @@ for 10 s" and "monsters don't stack".
   packages from $5 to $100 (`town::GOLD_PACKS`). No payment backend yet: Buy sends
   `TR_BUY_GOLD` and the kernel's `Command::BuyGold` simply mints the gold into the bank,
   anywhere. Replace that with a real purchase check before any public test.
-- **One purse per account** (per world: every world is its own server): when a character
+- **One purse per account** (characters, and so the purse, move to the world being played): when a character
   joins, the server moves its offline siblings' gold, bank chests and Market offers to it
   (`World::move_purse`, `Exchange::hand_over`, `server/src/game.rs` `join`). Nothing is minted,
   and saves did not change: the character that played last holds the purse. Deleting a

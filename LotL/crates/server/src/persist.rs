@@ -122,6 +122,7 @@ pub fn line(s: &Saved) -> String {
     )
 }
 
+#[cfg(test)]
 pub fn header() -> String {
     format!("# livingworld accounts v{VERSION}: one character per line, tab-separated key=value. Unknown keys are kept.\n")
 }
@@ -251,6 +252,11 @@ pub fn load(path: &Path) -> Vec<Saved> {
         }
     }
     out
+}
+
+/// The characters in a piece of saved text (comment lines skipped), for the shared store.
+pub fn parse_text(text: &str) -> Vec<Saved> {
+    text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).filter_map(parse).collect()
 }
 
 /// Start the saver thread. Send it the whole file's text; the newest text wins.
