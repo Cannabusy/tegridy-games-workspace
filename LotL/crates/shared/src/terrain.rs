@@ -967,6 +967,17 @@ pub fn realm_name(seed: u64) -> String {
 /// One tick of walking. The server and the predicting client both call exactly this.
 /// Shallow water slows; ocean and rock cannot be entered, and a blocked step slides along them.
 #[inline]
+/// A character's step (players and residents; not monsters): half as fast again on a road
+/// (Austin, 2026-12-10). Server and client both move characters through this, so prediction
+/// matches.
+pub fn walk_step(pos: V2, mv: Option<Angle>, speed: Fx, map: &Terrain) -> V2 {
+    let speed = if map.at(pos) == ROAD { speed * ROAD_SPEED_PCT / 100 } else { speed };
+    move_step(pos, mv, speed, map)
+}
+
+/// Characters' speed on a road, in percent.
+pub const ROAD_SPEED_PCT: Fx = 150;
+
 pub fn move_step(pos: V2, mv: Option<Angle>, speed: Fx, map: &Terrain) -> V2 {
     let Some(angle) = mv else { return pos };
     let speed = if map.at(pos) == SHALLOW { speed * 3 / 5 } else { speed };
@@ -1134,5 +1145,24 @@ mod tests {
         }
         assert_eq!(t.at(p), MARBLE);
         assert!(t.lobby().x - p.x >= LOBBY_RADIUS - ONE);
+    }
+
+    /// Austin: characters go half as fast again on a road (monsters don't: `move_step`).
+    #[test]
+    fn roads_are_faster_for_characters() {
+        let a = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);
+        let (side, mut road) = (a.island, None);
+        'find: for y in 0..side {
+            for x in 0..side - 4 {
+                if (x..x + 4).all(|xx| a.at(V2::new(tiles(xx) + ONE / 2, tiles(y) + ONE / 2)) == ROAD) {
+                    road = Some(V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2));
+                    break 'find;
+                }
+            }
+        }
+        let p = road.expect("a road");
+        let speed = ONE / 10;
+        let (fast, slow) = (walk_step(p, Some(0), speed, &a).dist2(p), move_step(p, Some(0), speed, &a).dist2(p));
+        assert!((fast * 4 - slow * 9).abs() <= slow / 20, "{fast} vs {slow}");
     }
 }

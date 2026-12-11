@@ -183,5 +183,16 @@
    120
   ],
   "fps": 16
+ },
+ "grenade-blast": {
+  "file": "props/grenade-blast.png",
+  "frames": 35,
+  "w": 240,
+  "h": 160,
+  "anchor": [
+   118,
+   128
+  ],
+  "fps": 30
  }
 }

@@ -72,7 +72,9 @@ pub const ARCHER: u8 = 3;
 /// 142, see `item.rs`).
 pub const GUNSLINGER: u8 = 4;
 pub const DEATH_KNIGHT: u8 = 5;
-pub const ARBALEST: u8 = 6;
+pub const HUNTER: u8 = 6;
+/// The Hunter's old name, for code written before Austin renamed the class.
+pub const ARBALEST: u8 = HUNTER;
 pub const RIOT: u8 = 7;
 
 const fn deg(d: i32) -> Angle {
@@ -181,7 +183,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         //      HP   MP   ATT DEF SPD DEX VIT WIS
         base: [130, 110, 10, 4, 12, 11, 10, 18],
         gain: [(20, 28), (5, 10), (0, 2), (0, 2), (0, 2), (0, 2), (0, 2), (1, 3)],
-        weapon: Weapon { name: "Blade", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (20, 30), rate_pct: 100 },
+        weapon: Weapon { name: "Greatsword", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (20, 30), rate_pct: 100 },
         ability: Ability { name: "Mend", item: "Relic", what: "Heals all nearby and makes them Damaging", cost: 35, cooldown: 45, heal: 40, heal_radius: tiles(5), on_allies: (DAMAGING, 40), ..NO_ABILITY },
     },
     ClassDef {
@@ -225,7 +227,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         ability: Ability { name: "Soul Reap", item: "Skull", what: "A ring of souls; heals you, Curses enemies", cost: 35, cooldown: 60, heal: 25, heal_radius: tiles(1), shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 45, dmg_per_level: 5, on_hit: (CURSED, 40), ..NO_ABILITY },
     },
     ClassDef {
-        name: "Arbalest",
+        name: "Hunter",
         blurb: "Heavy bolts that punch through. Long reach, slow to load.",
         base: [125, 90, 14, 3, 12, 10, 10, 10],
         gain: [(20, 28), (3, 8), (1, 3), (0, 1), (0, 2), (0, 2), (0, 2), (0, 2)],
@@ -247,7 +249,7 @@ pub fn class(id: u8) -> &'static ClassDef {
 }
 
 /// The classes that can be played, in the order the character screen shows them.
-pub const PLAYABLE: [u8; 8] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT, ARBALEST, RIOT];
+pub const PLAYABLE: [u8; 8] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT, HUNTER, RIOT];
 
 pub fn playable(id: u8) -> bool {
     PLAYABLE.contains(&id)

@@ -480,7 +480,7 @@ pub const COMPOSITES: [&[(Effect, i16)]; 12] = [
     &[(Crit, 20), (Execute, 40)],
     // Death Knight's greatsword.
     &[(ManaLeech, 6), (LifeSteal, 6), (Inflict(CURSED), 10)],
-    // Arbalest's crossbow.
+    // Hunter's crossbow.
     &[(Pierce, 1), (Slayer, 25), (Inflict(ARMOR_BROKEN), 10)],
     // Riot Officer's baton.
     &[(Stun, 25), (Inflict(SLOWED), 15)],
@@ -581,11 +581,45 @@ impl Ench {
 pub struct Mods {
     pub rarity: u8,
     pub ench: [Ench; MAX_ENCHANTS],
+    /// A weapon's variant (`WEAPON_VARIANTS`): 0 the standard gun, 1 and up another gun of
+    /// the same kind and tier, with its own name, picture and projectile. Stats are the same.
+    pub variant: u8,
+}
+
+/// Where a weapon's variant sits in a `Gear` (four bits).
+const VARIANT_AT: u32 = 52;
+
+/// Other guns of the same kind and tier, RotMG-style reskins: (family, tier, name, icon key).
+/// A variant is its index here within its family, plus one. Never reorder a family's entries.
+pub const WEAPON_VARIANTS: [(u8, u8, &str, &str); 8] = [
+    (2, 1, "Karabiner 98k", "Rifle/v1"),
+    (2, 3, "FAMAS", "Rifle/v2"),
+    (2, 4, "SCAR-L", "Rifle/v3"),
+    (2, 5, "HK417", "Rifle/v4"),
+    (2, 6, "AWP", "Rifle/v5"),
+    (4, 0, "Flare Gun", "Pistol/v1"),
+    (4, 4, "AP-9", "Pistol/v2"),
+    (4, 6, "Desert Eagle Mark XIX", "Pistol/v3"),
+];
+/// One weapon drop in this many is a variant, where its family has one at that tier.
+pub const VARIANT_ODDS: u32 = 8;
+
+/// A family's variant number `v` (1 and up): its entry in `WEAPON_VARIANTS`.
+pub fn variant_def(family: u8, v: u8) -> Option<&'static (u8, u8, &'static str, &'static str)> {
+    if v == 0 {
+        return None;
+    }
+    WEAPON_VARIANTS.iter().filter(|e| e.0 == family).nth(v as usize - 1)
+}
+
+/// The variants a family has at a tier, as variant numbers.
+pub fn variants_at(family: u8, tier: u8) -> impl Iterator<Item = u8> {
+    WEAPON_VARIANTS.iter().filter(move |e| e.0 == family).enumerate().filter(move |(_, e)| e.1 == tier).map(|(i, _)| i as u8 + 1)
 }
 
 impl Mods {
     pub fn unpack(g: Gear) -> Mods {
-        let mut m = Mods { rarity: ((g >> 8 & 3) | (g >> 32 & 1) << 2) as u8, ench: [Ench::default(); MAX_ENCHANTS] };
+        let mut m = Mods { rarity: ((g >> 8 & 3) | (g >> 32 & 1) << 2) as u8, ench: [Ench::default(); MAX_ENCHANTS], variant: (g >> VARIANT_AT & 15) as u8 };
         for (i, e) in m.ench.iter_mut().enumerate() {
             let bits = g >> ENCH_AT[i] & 127;
             let kind = ((bits & 31) | (g >> (33 + 3 * i) & 7) << 5) as u8;
@@ -606,7 +640,7 @@ impl Mods {
             g |= ((k & 31) | ((e.grade.clamp(1, 4) - 1) as Gear) << 5) << ENCH_AT[i];
             g |= (k >> 5 & 7) << (33 + 3 * i);
         }
-        g
+        g | ((self.variant & 15) as Gear) << VARIANT_AT
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Ench> {
@@ -665,7 +699,9 @@ pub struct Item {
 // so shared gear is wanted by everyone who can wear it.
 
 /// Which weapon family each class wields (an index into `WEAPON_KINDS`).
-pub const WEAPON_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+/// Austin: Paladins and Death Knights share their swords, so both wield greatswords. The old
+/// Blade family drops no more; saved blades load as the greatsword of their tier (`item`).
+pub const WEAPON_FAMILY: [u8; 8] = [5, 1, 2, 3, 4, 5, 6, 7];
 /// Which ability family each class uses (an index into `ABILITY_KINDS`).
 pub const ABILITY_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 /// Which armour each class wears (an index into `ARMOR_KINDS`): Paladins, Knights, Death
@@ -699,6 +735,10 @@ pub const fn ring(stat: u8, tier: u8) -> Gear {
 pub fn item(g: impl Into<Gear>) -> Option<Item> {
     let g: Gear = g.into();
     let id = base(g);
+    // A Paladin's old blade (family 0) is now the greatsword of its tier.
+    if id >= WEAPON_BASE && id < WEAPON_BASE + 8 && id - WEAPON_BASE <= MAX_TIER {
+        return item(with_base(g, (CLASS2_BASE + 16 + (id - WEAPON_BASE)) as Gear));
+    }
     let (slot, base, per) = match id {
         WEAPON_BASE..ABILITY_BASE => (WEAPON, WEAPON_BASE, 8),
         ABILITY_BASE..ARMOR_BASE => (ABILITY, ABILITY_BASE, 8),
@@ -730,7 +770,10 @@ impl Item {
 
     pub fn name(&self) -> String {
         let plain = match self.slot {
-            WEAPON => WEAPON_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+            WEAPON => match variant_def(self.kind, self.mods.variant) {
+                Some(v) => v.2.to_string(),
+                None => WEAPON_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+            },
             ABILITY => ABILITY_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
             ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][self.tier as usize & 7].to_string(),
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
@@ -953,13 +996,15 @@ pub fn smith_upgrade(g: Gear, new_base: Gear, r: u64) -> Gear {
     } else if !growable.is_empty() {
         m.ench[growable[below(r, growable.len() as u32) as usize]].grade += 1;
     }
+    // A variant belongs to its tier: the reworked weapon is the new tier's standard gun.
+    m.variant = 0;
     it.id as Gear | m.pack()
 }
 
 /// The Smith's reroll: the same rarity, new enchantments.
 pub fn reroll(g: Gear, r: u64) -> Gear {
     let Some(it) = item(g) else { return g };
-    let mut m = Mods { rarity: it.mods.rarity, ..Mods::default() };
+    let mut m = Mods { rarity: it.mods.rarity, variant: it.mods.variant, ..Mods::default() };
     // An awakened signature stays where it is; the rest roll again.
     let keep: Vec<usize> = (0..MAX_ENCHANTS).filter(|&i| it.mods.ench[i].kind != 0 && it.mods.ench[i].def().cat == Cat::Awakened).collect();
     for &i in &keep {
@@ -1005,11 +1050,11 @@ pub struct LootBias {
     pub classes: &'static [u8],
 }
 
-use crate::class::{ARBALEST, ARCHER, DEATH_KNIGHT, GUNSLINGER, KNIGHT, PALADIN, RIOT, SOLDIER};
+use crate::class::{ARCHER, DEATH_KNIGHT, GUNSLINGER, HUNTER, KNIGHT, PALADIN, RIOT, SOLDIER};
 pub const LOOT_BIAS: [LootBias; 7] = [
     LootBias { slots: [35, 30, 20, 15], classes: &[] },
     // Hides and teeth: leather, bows and charms.
-    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER, ARBALEST] },
+    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER, HUNTER] },
     // Goblins, orcs and trolls: crude blades and plate.
     LootBias { slots: [45, 30, 15, 10], classes: &[KNIGHT, DEATH_KNIGHT, PALADIN] },
     // Renegades, bandits and soldiers: guns, grenades, riot gear.
@@ -1062,7 +1107,15 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
     let base = piece(class, t, bias.slots, r);
     let it = item(base).expect("dropped items exist");
     let family = (it.slot == WEAPON).then_some(it.kind);
-    base | roll_mods_for(family, it.slot, it.tier, if boss { [70, 50, 35, 6] } else { [40, 35, 25, 2] }, 0, mix(r ^ 0x00D5)).pack()
+    let mut m = roll_mods_for(family, it.slot, it.tier, if boss { [70, 50, 35, 6] } else { [40, 35, 25, 2] }, 0, mix(r ^ 0x00D5));
+    // Now and then a weapon drops as another gun of its kind and tier.
+    if let Some(f) = family {
+        let vs: Vec<u8> = variants_at(f, it.tier).collect();
+        if !vs.is_empty() && below(mix(r ^ 0x7A21), VARIANT_ODDS) == 0 {
+            m.variant = vs[(r >> 40) as usize % vs.len()];
+        }
+    }
+    base | m.pack()
 }
 
 /// Whose gear: the killer's `own_pct` of the time, else the theme's classes two times in
@@ -1164,6 +1217,34 @@ pub fn ability_cost(class_id: u8, worn_ability: Gear) -> (u16, u16) {
 mod tests {
     use super::*;
 
+    /// A reskinned gun keeps its stats, packs and unpacks, has its own name, turns up in
+    /// drops now and then, survives a reroll, and the Smith's upgrade makes it standard.
+    #[test]
+    fn weapon_variants() {
+        for (f, t, name, _) in WEAPON_VARIANTS {
+            let v = variants_at(f, t).find(|&v| variant_def(f, v).unwrap().2 == name).unwrap();
+            let class = WEAPON_FAMILY.iter().position(|&k| k == f).unwrap() as u8;
+            let base = weapon(class, t);
+            let m = Mods { variant: v, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] };
+            let g = base | m.pack();
+            let it = item(g).unwrap();
+            assert_eq!(it.mods, m);
+            assert_eq!(it.name(), item(base | Mods { variant: 0, ..m }.pack()).unwrap().name().replace(&item(base).unwrap().name(), name));
+            assert_eq!(item(reroll(g, 7)).unwrap().mods.variant, v);
+            if t < MAX_TIER {
+                assert_eq!(item(smith_upgrade(g, weapon(class, t + 1), 7)).unwrap().mods.variant, 0);
+            }
+        }
+        let (mut plain, mut reskin) = (0, 0);
+        for r in 0..40_000u64 {
+            let it = item(drop_for((r % 10) as u8, true, Some(4), 0, mix(r))).unwrap();
+            if it.slot == WEAPON && variants_at(it.kind, it.tier).next().is_some() {
+                if it.mods.variant == 0 { plain += 1 } else { reskin += 1 }
+            }
+        }
+        assert!(reskin > 0 && reskin * 3 < plain, "{reskin} reskins, {plain} plain");
+    }
+
     #[test]
     fn ids_round_trip_and_fit_their_class() {
         for class in 0..8 {
@@ -1180,7 +1261,12 @@ mod tests {
         }
         // Saved characters hold these numbers. They are never renumbered: new items take new ids.
         // (Slot 0 is the Paladin now, in plate: robes, from 65, are no class's any more.)
-        assert_eq!((weapon(0, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (1, 33, 73, 89, 121));
+        assert_eq!((weapon(5, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (158, 33, 73, 89, 121));
+        // Paladins and Death Knights share greatswords; an old blade (id 1..) loads as one.
+        assert_eq!(weapon(0, 3), weapon(5, 3));
+        let old = item(4u8 as Gear | Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] }.pack()).unwrap();
+        assert_eq!((old.id as Gear, old.mods.rarity), (weapon(5, 3), 1));
+        assert!(old.fits(0, WEAPON) && old.fits(5, WEAPON));
         assert_eq!((weapon(4, 0), ability(4, 0), weapon(7, 6), ability(7, 6)), (142, 150, 196, 204));
         assert_eq!((weapon(3, 6), ability(3, 5), armor(3, 6), ring(7, 3), key(4)), (31, 62, 87, 120, 125));
         assert_eq!((HEALTH_POTION, MANA_POTION), (140, 141));
@@ -1230,7 +1316,7 @@ mod tests {
             }
         }
         assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT, RIOT]);
-        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, ARBALEST]);
+        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, HUNTER]);
         assert_eq!(item(weapon(ARCHER, 3)).unwrap().wearers(), vec![ARCHER]);
     }
 
@@ -1253,7 +1339,7 @@ mod tests {
         assert_eq!((gc.sum(Effect::Damage), gc.sum(Effect::Stat(DEF))), (30, -10));
         assert!(item(weapon(KNIGHT, 3) | gc.pack()).unwrap().name().starts_with("Glass Cannon"));
         // Divine: four slots, and a fourth enchantment survives the trip through a Gear.
-        let d = Mods { rarity: 4, ench: [Ench { kind: 1, grade: 2 }, Ench { kind: 38, grade: 3 }, Ench { kind: 55, grade: 1 }, Ench { kind: AWAKENED_BASE + 1, grade: 4 }] };
+        let d = Mods { variant: 0, rarity: 4, ench: [Ench { kind: 1, grade: 2 }, Ench { kind: 38, grade: 3 }, Ench { kind: 55, grade: 1 }, Ench { kind: AWAKENED_BASE + 1, grade: 4 }] };
         let g = weapon(KNIGHT, 6) | d.pack();
         assert_eq!(item(g).unwrap().mods, d);
         assert_eq!(g & 1 << 31, 0, "bit 31 stays free for the Market");
@@ -1294,9 +1380,9 @@ mod tests {
     #[test]
     fn the_last_boss_pays_well() {
         for r in 0..500u64 {
-            let d = drop_final_boss(Some(ARBALEST), crate::rng::mix(r));
+            let d = drop_final_boss(Some(HUNTER), crate::rng::mix(r));
             let its: Vec<Item> = d.iter().map(|&g| item(g).unwrap()).collect();
-            assert!(its[0].fits(ARBALEST, its[0].slot) && its[2].fits(ARBALEST, its[2].slot));
+            assert!(its[0].fits(HUNTER, its[0].slot) && its[2].fits(HUNTER, its[2].slot));
             assert!(its[0].mods.rarity >= 2 && its[1].mods.rarity >= 1 && its[2].mods.rarity >= 1);
             for it in &its {
                 let top = match it.slot { RING => 3, ABILITY => MAX_TIER - 1, _ => MAX_TIER };
@@ -1310,7 +1396,7 @@ mod tests {
 
     #[test]
     fn mods_pack_and_unpack() {
-        let m = Mods { rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }, Ench::default()] };
+        let m = Mods { variant: 0, rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }, Ench::default()] };
         let g = weapon(1, 6) | m.pack();
         assert_eq!(base(g), weapon(1, 6) as u8);
         assert_eq!(item(g).unwrap().mods, m);
@@ -1362,7 +1448,7 @@ mod tests {
 
     #[test]
     fn the_smith_keeps_and_grows_enchantments() {
-        let m = Mods { rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] };
+        let m = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] };
         let mut g = weapon(1, 2) | m.pack();
         for t in 3..=MAX_TIER {
             let before = item(g).unwrap().mods;
@@ -1387,13 +1473,13 @@ mod tests {
     #[test]
     fn enchantments_change_how_a_weapon_fires() {
         let plain = fire_spec(1, weapon(1, 3));
-        let m = Mods { rarity: 3, ench: [Ench { kind: 2, grade: 4 }, Ench { kind: 3, grade: 2 }, Ench { kind: 10, grade: 1 }, Ench::default()] };
+        let m = Mods { variant: 0, rarity: 3, ench: [Ench { kind: 2, grade: 4 }, Ench { kind: 3, grade: 2 }, Ench { kind: 10, grade: 1 }, Ench::default()] };
         let fancy = fire_spec(1, weapon(1, 3) | m.pack());
         assert_eq!(fancy.shots, plain.shots + 1);
         assert!(fancy.spread > 0);
         assert_eq!(fancy.rate_pct, plain.rate_pct * 120 / 100);
         assert_eq!(fancy.life_pct, 120);
-        let thrift = Mods { rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default(), Ench::default()] };
+        let thrift = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default(), Ench::default()] };
         let (cost, _) = ability_cost(1, ability(1, 0) | thrift.pack());
         assert_eq!(cost, crate::class::class(1).ability.cost * 80 / 100);
     }

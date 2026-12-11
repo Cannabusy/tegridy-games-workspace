@@ -18,7 +18,7 @@ use crate::monster::{deg_x10, Aim, Attack, Move};
 use crate::rng::{below, mix, roll, StateHash};
 use crate::shot::shot_pos;
 use std::sync::Arc;
-use crate::terrain::{self, move_step, Terrain, REALMS};
+use crate::terrain::{self, move_step, walk_step, Terrain, REALMS};
 use crate::nav::Nav;
 
 /// Pets: eggs, the incubator, and the companions that follow and help their owners.
@@ -1190,7 +1190,7 @@ impl World {
             if c.pos.dist2(c.last_pos) > sq(tiles(3)) {
                 status::give(&mut c.status, status::INVINCIBLE, status::ticks(20));
             }
-            c.pos = move_step(c.pos, c.input.mv, c.speed(), &self.terrain);
+            c.pos = walk_step(c.pos, c.input.mv, c.speed(), &self.terrain);
             c.last_pos = c.pos;
             let safe = in_safe(town, c.pos);
 

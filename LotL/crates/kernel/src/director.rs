@@ -38,12 +38,15 @@ impl Director {
             let mut have = 0;
             let mut free: Vec<(i64, usize)> = Vec::new();
             for (id, c) in world.chars.iter().enumerate() {
-                if !c.online || self.manual[id] || !c.alive() || c.kind != crate::world::Kind::Resident {
-                    continue;
+                if self.brains[id].party != crate::world::NONE && (!c.online || world.tick >= self.brains[id].party_until) {
+                    self.brains[id].party = crate::world::NONE; // logged off, or waited too long
                 }
                 let b = &self.brains[id];
                 if b.party == m.camp {
-                    have += 1;
+                    have += 1; // dead or alive, still in the party until it leaves it
+                    continue;
+                }
+                if !c.online || self.manual[id] || !c.alive() || c.kind != crate::world::Kind::Resident {
                     continue;
                 }
                 let d = c.pos.dist2(camp.pos);

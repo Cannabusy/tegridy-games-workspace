@@ -661,7 +661,7 @@ for 10 s" and "monsters don't stack".
 - **Eight playable classes.** Slot 0 (the unplayable Priest) is now the **Paladin** (holy blade
   that throws light, Mend heals all nearby, plate). New: **Gunslinger** (4: two revolver rounds a
   pull, Fan the Hammer), **Death Knight** (5: greatsword cleave that passes through, Soul Reap
-  ring that heals), **Arbalest** (6: heavy piercing bolts, Bolt Storm), **Riot Officer** (7:
+  ring that heals), **Hunter** (6, was Arbalest: heavy piercing bolts, Bolt Storm), **Riot Officer** (7:
   baton, stunning Shield Charge, highest HP/DEF). Their weapons and abilities are item ids
   142-205 (16 per class). The wire carries 3 class bits (others' aim is now 64ths of a turn).
   The new-character screen is a 4x2 portrait grid with a detail panel.
@@ -718,7 +718,7 @@ for 10 s" and "monsters don't stack".
 - **Loot themes** (`item::LOOT_THEMES`, `LOOT_BIAS`, `loot_theme_for`; `MonsterDef::loot`):
   each enemy has one, from an optional `"loot"` in enemies.json or guessed from words in its
   id (wolf/hyena/grizzly/troll... see the table). any, beast (armour and rings, Archer and
-  Arbalest), greenskin (blades and plate, Knight/Death Knight/Paladin), renegade (guns, Soldier/
+  Hunter), greenskin (blades and plate, Knight/Death Knight/Paladin), renegade (guns, Soldier/
   Gunslinger/Riot Officer), undead (Death Knight/Paladin/Riot Officer/Soldier), demon (relics
   and rings, Death Knight/Paladin), arcane (rings and abilities). The killer's class still gets
   40%; of the rest, two in three go to the theme's classes. New enemies need no field if their
@@ -734,7 +734,7 @@ for 10 s" and "monsters don't stack".
 - **Equipment families** (`item::WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`,
   `Item::wearers`): as in RotMG, item kinds are families and classes pick one per slot.
   Plate is shared by Paladin, Knight, Death Knight and Riot Officer; leather by Soldier,
-  Archer, Gunslinger and Arbalest. Weapons and abilities are one family per class for now.
+  Archer, Gunslinger and Hunter. Weapons and abilities are one family per class for now.
   A new class shares gear by pointing at an existing family (no new ids); `fits`, drops and
   the tooltip ("For: ..." / "Also worn by: ...") follow automatically.
 - **Four quick slots** (`QUICK_SLOTS = 4`, protocol 17): F health, V mana, G Tincture of
@@ -909,6 +909,15 @@ for 10 s" and "monsters don't stack".
   10: 1,800 not 2,550), and their Defence by 1 a ring, not 2.
 - Test: `residents_hunt_and_raid_lairs_in_parties`.
 
+### 2026-12-10: roads are faster
+
+- Players and residents move half as fast again on ROAD tiles (realm roads and town streets):
+  `terrain::walk_step` (`ROAD_SPEED_PCT` 150), used by the kernel, the server and the client's
+  prediction. Monsters still use `move_step` and don't speed up. Protocol 24.
+- Parties: a resident that logs off or outwaits `PARTY_WAIT_SECS` leaves its party at the next
+  gathering pass, and dead members still count, so a party never grows past 10.
+- Test: `roads_are_faster_for_characters` (terrain).
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows
@@ -1081,3 +1090,21 @@ for 10 s" and "monsters don't stack".
 - Gun names now match their icons: rifles Martini-Henry, Winchester 1873, AK-47, IMI Galil,
   M4A1 Carbine, FN F2000, Barrett M82; pistols (family renamed from Revolver) Flintlock, S&W
   Model 3, Mauser C96, Luger P08, Colt M1911, .357 Magnum, Desert Eagle.
+- Reskinned drops (`item::WEAPON_VARIANTS`, Gear bits 52-55 = `Mods.variant`): another gun
+  of the same family and tier with its own name, icon (`Rifle/v1`..) and look (rule field
+  `"variant": "<name>"`, listed first in weapon_fx). Same stats. One weapon drop in
+  `VARIANT_ODDS` (8) is a variant where its tier has one; rerolls keep it, the Smith's upgrade
+  makes the gun standard. Rifles: Karabiner 98k (T1), FAMAS (T3), SCAR-L (T4), HK417 (T5),
+  AWP (T6); pistols: Flare Gun (T0), AP-9 (T4), Desert Eagle Mark XIX (T6). Never reorder a
+  family's entries (saves store the index). Icons come from Austin's Gun pack 3/4,
+  6PixelGuns and PixelGuns2 via `"fit"` in make_props ICONS.
+- Grenades: Grenade/3-6 icons from free-guns-pixel-art; the Frag Grenade (and enemy bombs
+  that throw `frag-shard`) plays `props::GRENADE_BLAST` where it lands (client game.rs),
+  cut from the vfxsmith grenade sheet (MIT, frames 49-118).
+
+### Hunter and shared greatswords (2026-12-10)
+
+- Austin renamed the Arbalest class to Hunter (`class::HUNTER`; `ARBALEST` stays as an alias).
+  Internal art ids (`class-arbalest` skin and folder) are unchanged.
+- Paladins and Death Knights share greatswords (`WEAPON_FAMILY[0] = 5`). The Blade family no
+  longer drops; `item::item` loads a saved blade (ids 1-7) as the greatsword of its tier.

@@ -123,7 +123,7 @@ pub const HEAVY_ARROW: u8 = 6;
 pub const PISTOL_ROUND: u8 = 7;
 /// The Death Knight's greatsword: a wide arc that passes through.
 pub const GREAT_CLEAVE: u8 = 8;
-/// The Arbalest's heavy bolt, which passes through.
+/// The Hunter's heavy bolt, which passes through.
 pub const CROSSBOW_BOLT: u8 = 9;
 /// The Death Knight's ring of souls.
 pub const SOUL_SPARK: u8 = 10;

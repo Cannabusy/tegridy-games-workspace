@@ -492,5 +492,93 @@
     "path": { "kind": "straight" },
     "pierce": true,
     "sprite": { "file": "fx/FireArrow.png", "frames": 12, "anchor": [152, 8], "length": 2.2, "fps": 20 }
+  },
+  {
+    "id": "kar-round",
+    "name": "Kar98k round",
+    "speed": 24,
+    "life_ticks": 11,
+    "radius": 0.08,
+    "shape": "bolt",
+    "color": "#D8D0C0",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/KarRound.png", "frames": 2, "anchor": [15, 4], "length": 0.88, "fps": 20 }
+  },
+  {
+    "id": "famas-round",
+    "name": "FAMAS round",
+    "speed": 24,
+    "life_ticks": 11,
+    "radius": 0.08,
+    "shape": "bolt",
+    "color": "#5A9AFF",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/FamasRound.png", "frames": 2, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+  },
+  {
+    "id": "scar-round",
+    "name": "SCAR round",
+    "speed": 24,
+    "life_ticks": 11,
+    "radius": 0.08,
+    "shape": "bolt",
+    "color": "#E8C870",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/ScarRound.png", "frames": 2, "anchor": [21, 4], "length": 1.21, "fps": 20 }
+  },
+  {
+    "id": "hk-round",
+    "name": "HK417 round",
+    "speed": 24,
+    "life_ticks": 11,
+    "radius": 0.08,
+    "shape": "bolt",
+    "color": "#F0F0F0",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/HkRound.png", "frames": 3, "anchor": [23, 4], "length": 1.32, "fps": 20 }
+  },
+  {
+    "id": "awp-round",
+    "name": "AWP round",
+    "speed": 24,
+    "life_ticks": 11,
+    "radius": 0.08,
+    "shape": "bolt",
+    "color": "#6AF0F0",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/AwpRound.png", "frames": 3, "anchor": [31, 4], "length": 1.76, "fps": 20 }
+  },
+  {
+    "id": "flare-round",
+    "name": "Flare",
+    "speed": 22,
+    "life_ticks": 10,
+    "radius": 0.1,
+    "shape": "bolt",
+    "color": "#FF6A2A",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/FlareRound.png", "frames": 3, "anchor": [16, 4], "length": 1.1, "fps": 20 }
+  },
+  {
+    "id": "ap9-round",
+    "name": "AP-9 round",
+    "speed": 22,
+    "life_ticks": 10,
+    "radius": 0.1,
+    "shape": "bolt",
+    "color": "#4AF0D0",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/Ap9Round.png", "frames": 3, "anchor": [11, 4], "length": 0.66, "fps": 20 }
+  },
+  {
+    "id": "gold-round",
+    "name": "Golden round",
+    "speed": 22,
+    "life_ticks": 10,
+    "radius": 0.1,
+    "shape": "bolt",
+    "color": "#FFD84A",
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/GoldRound.png", "frames": 3, "anchor": [19, 4], "length": 1.1, "fps": 20 }
   }
 ]

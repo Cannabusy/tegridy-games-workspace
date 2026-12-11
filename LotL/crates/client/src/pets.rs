@@ -77,6 +77,22 @@ fn extent(img: &lw_draw::png::Image, c: usize, row: usize) -> f32 {
     (x1.saturating_sub(x0)).max(y1.saturating_sub(y0)).max(8) as f32
 }
 
+/// Where the ground is in an eight-facing sheet's cells: the lowest drawn line of the side
+/// views (rows 0 and 4, east and west), where only feet reach down. Seen from the front or
+/// the back a tail or a long neck hangs lower on screen than the feet, so the lowest line of
+/// the whole sheet would hold every facing up off the ground.
+fn ground_of(img: &lw_draw::png::Image, c: usize) -> usize {
+    let mut foot = 0;
+    for row in [0, 4] {
+        for y in row * c..((row + 1) * c).min(img.h) {
+            if (0..img.w).any(|x| img.rgba[(y * img.w + x) * 4 + 3] > 0) {
+                foot = foot.max(y - row * c);
+            }
+        }
+    }
+    if foot == 0 { foot_of(img, c) } else { foot }
+}
+
 /// The lowest drawn line within a sheet's cells of height `c`: where the feet are.
 fn foot_of(img: &lw_draw::png::Image, c: usize) -> usize {
     let mut foot = 0;
@@ -182,7 +198,7 @@ impl PetArt {
             let clip = |what: &str| -> Option<Vec<Vec<Sprite>>> {
                 let img = read(&self.dir, &format!("{name}-{what}.png"))?;
                 let c = img.w / 8;
-                let foot = foot_of(&img, c);
+                let foot = ground_of(&img, c);
                 Some((0..8).map(|row| (0..8).map(|f| Sprite::outlined(&crop(&img, f * c, row * c, c, c), c, c, (c / 2) as i32, foot as i32, OUTLINE)).collect()).collect())
             };
             let size = read(&self.dir, &format!("{name}-idle.png")).map_or(48.0, |img| extent(&img, img.w / 8, 1));
