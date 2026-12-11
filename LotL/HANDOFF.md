@@ -1066,7 +1066,7 @@ for 10 s" and "monsters don't stack".
   Storm); the Paladin's Mend is a soft low swell. Voice lines: `audio::voice(name)` plays
   `content/sounds/voice/<name>.wav` on the Voice channel (none yet).
 - Volumes: Esc > Settings > Sound, five sliders (master, music, effects, interface, voice),
-  saved in settings.cfg as `volume_*`. Defaults 100/80/35/30/80 (sliders are squared); settings saved before `volume_set=2` get the new defaults. The first defaults (70/50) made music about -45 dB, which is why Austin heard none.
+  saved in settings.cfg as `volume_*`. Defaults 100/70/30/30/80 (sliders are squared; Austin found 80/35 a bit loud); settings saved before `volume_set=3` get the new defaults. The first defaults (70/50) made music about -45 dB, which is why Austin heard none.
 - Troubleshooting: `sound.log` beside the exe (rewritten each start) logs the device, every
   music change and a level line every 20 s; the F3 panel shows a live sound line.
   `LOTL_SOUND_WAV=file` runs the mixer with no device (any OS, headless too) and writes what it

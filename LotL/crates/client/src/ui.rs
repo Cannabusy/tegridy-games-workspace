@@ -1092,8 +1092,8 @@ impl Settings {
                     }
                 }
                 "interact_key" => s.keys.interact = v.parse().unwrap_or(b'F'),
-                // Volumes saved before `volume_set=2` were the old, far too quiet defaults.
-                "volume_set" => volumes_current = v == "2",
+                // Volumes saved before `volume_set=3` were older defaults (too quiet, then a bit loud).
+                "volume_set" => volumes_current = v == "3",
                 "volume_master" => s.sound.master = num.unwrap_or(s.sound.master).min(100),
                 "volume_music" => s.sound.music = num.unwrap_or(s.sound.music).min(100),
                 "volume_effects" => s.sound.effects = num.unwrap_or(s.sound.effects).min(100),
@@ -1118,7 +1118,7 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=2\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
             self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);

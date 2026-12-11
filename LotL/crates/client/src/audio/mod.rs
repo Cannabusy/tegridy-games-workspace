@@ -49,8 +49,8 @@ pub struct Volumes {
 impl Default for Volumes {
     fn default() -> Volumes {
         // Music was far too quiet at first (master 70, music 50 came out near -45 dB): music
-        // now sits at about -20 dB on average, effects as before.
-        Volumes { master: 100, music: 80, effects: 35, ui: 30, voice: 80 }
+        // sits near -22 dB on average (Austin: 80 was a little loud).
+        Volumes { master: 100, music: 70, effects: 30, ui: 30, voice: 80 }
     }
 }
 
