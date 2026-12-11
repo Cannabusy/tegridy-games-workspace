@@ -585,7 +585,13 @@ for 10 s" and "monsters don't stack".
   (`item::BANK_EXPANSION`, id 206, slot `TOKEN`), which only bosses of tier 9+ drop, one kill
   in a million. The bank window is a scrolling 8-wide grid with a locked row at the end;
   items move by dragging between it and the sidebar inventory (`ui::Hud::drop_zone` /
-  `Act::ToBank`, `Trade::pack_hover`), or within it (`VaultSwap`); double-click takes one
+  `Act::ToBank`, `Trade::pack_hover`), or within it (`VaultSwap`). Materials stack in the bank
+  as in the pack: F or a drop with no slot fills existing stacks first, a stack dropped on one of
+  the same joins it as far as there is room (`Command::Vault { into_bank }`, `TR_VAULT` qty 1 =
+  into the bank). Toolbar: search box (takes the keyboard like chat, `Trade::keys`), category
+  filters All/Gear/Keys/Materials/Other (client-side view of matching slots) and Sort
+  (`Command::VaultSort`, `item::bank_order`: merged material stacks, then gear by slot, kind,
+  best tier first). Double-click takes one
   out. A `Vault` slot or pack of 255 means "the first free one". Old saves with 48 slots keep
   48. R or the way out takes you back to the lobby.
 - **Shop** (`town::SHOP_LINES`): potions, tier 1-2 gear for your class, two dungeon keys. It

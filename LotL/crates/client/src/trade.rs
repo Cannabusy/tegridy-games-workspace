@@ -9,6 +9,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
+use crate::skin::slot as skin_slot;
 use crate::ui::{button, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
 use lw_draw::gfx::{Canvas, Look, Sprite};
 use lw_draw::platform::*;
@@ -82,7 +83,27 @@ pub struct Trade {
     pub pack_hover: Option<u8>,
     /// The bank window just opened: the sidebar shows the inventory.
     pub bank_opened: bool,
+    /// The bank's search text, whether it has the keyboard, and the category shown
+    /// (`BANK_TABS`; 0 is everything).
+    bank_search: String,
+    bank_typing: bool,
+    bank_tab: u8,
     now: f64,
+}
+
+/// The bank's category filters.
+const BANK_TABS: [&str; 5] = ["All", "Gear", "Keys", "Materials", "Other"];
+
+/// Which bank category an item is in (1..=4, see `BANK_TABS`).
+fn bank_tab_of(code: u64) -> u8 {
+    if item::material_of(code).is_some() {
+        return 3;
+    }
+    match item::item(code).map(|it| it.slot) {
+        Some(item::WEAPON | item::ABILITY | item::ARMOR | item::RING) => 1,
+        Some(item::KEY) => 2,
+        _ => 4,
+    }
 }
 
 
@@ -250,6 +271,10 @@ impl Trade {
 
     /// Esc: closes an open window. True if it did.
     pub fn esc(&mut self) -> bool {
+        if self.bank_typing {
+            self.bank_typing = false;
+            return true;
+        }
         match self.open.take() {
             Some(Window::Bank(k)) => {
                 self.shut = Some(k);
@@ -258,6 +283,29 @@ impl Trade {
             Some(_) => true,
             None => false,
         }
+    }
+
+    /// While the bank's search box has the keyboard, typing goes there and the game sees no
+    /// keys (no walking, no hotkeys), as with chat. Enter or Esc lets go.
+    pub fn keys(&mut self, ev: &mut Events) {
+        if !self.bank_typing || !self.bank_open() {
+            self.bank_typing = false;
+            return;
+        }
+        for &ch in &ev.text {
+            if !ch.is_control() && self.bank_search.chars().count() < 24 {
+                self.bank_search.push(ch);
+            }
+        }
+        if ev.hit(KEY_BACK) {
+            self.bank_search.pop();
+        }
+        if ev.hit(KEY_ENTER) || ev.hit(KEY_ESC) {
+            self.bank_typing = false;
+        }
+        ev.keys = [false; 256];
+        ev.pressed.clear();
+        ev.text.clear();
     }
 
     /// The mouse wheel over the bank scrolls it. True if it took the wheel.
@@ -287,7 +335,7 @@ impl Trade {
 
     pub fn drop_into_bank(&self, pack: u8) -> TradeReq {
         let slot = self.bank_hover.map_or(255, |k| k as u8);
-        TradeReq { op: TR_VAULT, a: slot, b: pack, ..TradeReq::default() }
+        TradeReq { op: TR_VAULT, a: slot, b: pack, qty: 1, ..TradeReq::default() }
     }
 
     /// The Esc menu's Shop: gold packages, from anywhere.
@@ -413,7 +461,8 @@ impl Trade {
         // As tall as the rows it shows (the bank's, plus a locked one), up to ROWS.
         let size_now = g.trade.as_ref().map_or(town::VAULT_START, |t| t.vault.len());
         let shown = (size_now.div_ceil(COLS) + (size_now < town::VAULT_MAX) as usize).clamp(1, ROWS);
-        let (w, h) = (COLS as i32 * pitch + 46, 72 + shown as i32 * pitch + 96);
+        const BAR: i32 = 76;
+        let (w, h) = (COLS as i32 * pitch + 46, 72 + BAR + shown as i32 * pitch + 96);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Bank");
         self.bank_rect = Some((x, y, w, h));
         if close {
@@ -430,20 +479,67 @@ impl Trade {
         let t = format!("{used} / {size}");
         c.text(&art.small, x + w - 56 - art.small.width(&t), y + 44, &t, if used == size { EMBER } else { SOFT });
 
+        // Search, sort and the category filters.
+        let (tx, ty) = (x + 16, y + 68);
+        let sw = 230;
+        skin_slot(c, tx, ty, sw, 30, self.bank_typing);
+        let shown_text = if self.bank_search.is_empty() && !self.bank_typing { "Search..." } else { self.bank_search.as_str() };
+        let tw = c.text(&art.small, tx + 8, ty + 7, shown_text, if self.bank_search.is_empty() { MUTE } else { FROST });
+        if self.bank_typing && (self.now * 2.0) as i64 % 2 == 0 {
+            c.fill(tx + 10 + if self.bank_search.is_empty() { 0 } else { tw }, ty + 7, 2, 16, ACCENT);
+        }
+        if ev.click {
+            self.bank_typing = inside(ev, tx, ty, sw, 30);
+        }
+        if !self.bank_search.is_empty() && button(c, &art.small, ev, tx + sw - 26, ty + 3, 22, 24, "x", true) {
+            self.bank_search.clear();
+            self.bank_typing = false;
+        }
+        if button(c, &art.small, ev, x + w - 16 - 120, ty, 120, 30, "Sort", st.vault.iter().any(|&v| v != 0)) {
+            out.push(TradeReq { op: TR_VAULT_SORT, ..TradeReq::default() });
+        }
+        let mut cx = tx;
+        for (i, name) in BANK_TABS.iter().enumerate() {
+            let bw = art.small.width(name) + 22;
+            let on = self.bank_tab == i as u8;
+            if button(c, &art.small, ev, cx, ty + 38, bw, 28, name, true) {
+                self.bank_tab = i as u8;
+                self.bank_top = 0;
+            }
+            if on {
+                c.fill(cx + 4, ty + 38 + 25, bw - 8, 3, ACCENT);
+            }
+            cx += bw + 6;
+        }
+
+        // Which slots show: all of them, or the ones that match the filter, packed together.
+        let needle = self.bank_search.trim().to_lowercase();
+        let filtered = self.bank_tab != 0 || !needle.is_empty();
+        let slots: Vec<usize> = (0..size)
+            .filter(|&k| !filtered || {
+                let v = st.vault[k];
+                v != 0 && (self.bank_tab == 0 || bank_tab_of(v) == self.bank_tab) && (needle.is_empty() || code_name(g, v).to_lowercase().contains(&needle))
+            })
+            .collect();
+
         // The slots, eight a row, scrolled a row at a time. One locked row shows past the end
         // while there is room to grow, as a reminder that the bank can be expanded.
-        let rows = size.div_ceil(COLS) + (size < town::VAULT_MAX) as usize;
+        let rows = if filtered { slots.len().div_ceil(COLS).max(1) } else { size.div_ceil(COLS) + (size < town::VAULT_MAX) as usize };
         let top_max = rows.saturating_sub(ROWS);
         self.bank_top = self.bank_top.min(top_max);
-        let (gx, gy) = (x + 16, y + 72);
+        let (gx, gy) = (x + 16, y + 72 + BAR);
         let mut hover = None;
+        if filtered && slots.is_empty() {
+            let t = "Nothing in your bank matches.";
+            c.text(&art.small, gx + (COLS as i32 * pitch - 6 - art.small.width(t)) / 2, gy + s / 2 - 8, t, MUTE);
+        }
         for r in 0..shown {
             let row = self.bank_top + r;
-            if row >= rows {
+            if row >= rows || filtered && row * COLS >= slots.len() {
                 break;
             }
             let sy = gy + r as i32 * pitch;
-            if row * COLS >= size {
+            if !filtered && row * COLS >= size {
                 c.fill(gx, sy, COLS as i32 * pitch - 6, s, 0x0A1016);
                 c.outline(gx, sy, COLS as i32 * pitch - 6, s, LINE);
                 let lt = "Locked";
@@ -451,7 +547,7 @@ impl Trade {
                 continue;
             }
             for col in 0..COLS {
-                let k = row * COLS + col;
+                let Some(&k) = slots.get(row * COLS + col) else { break };
                 let sx = gx + col as i32 * pitch;
                 let v = if self.bank_drag == Some(k) { 0 } else { st.vault[k] };
                 slot_box(c, art, ev, sx, sy, s, v, item::stack_count(v), ACCENT);
@@ -520,7 +616,7 @@ impl Trade {
         } else {
             c.text(&art.small, x + 16, fy + 10, "Your bank is as big as it gets.", SOFT);
         }
-        c.text(&art.small, x + 16, y + h - 26, "Drag items between your bank and your inventory. Double-click to take out.", MUTE);
+        c.text(&art.small, x + 16, y + h - 26, "Drag items between your bank and your inventory. Double-click or F to move.", MUTE);
         if let Some(code) = hover.map(|k| st.vault[k]).filter(|&v| v != 0 && self.bank_drag.is_none()) {
             self.tip = crate::ui::item_tip(g, code);
         }

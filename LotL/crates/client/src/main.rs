@@ -402,6 +402,8 @@ fn main() {
             if let Some(text) = talk.keys(&mut ev, can_talk) {
                 link.send(&lw_protocol::chat::encode_say(&text));
             }
+            // The bank's search box, while it has the keyboard, takes the keys the same way.
+            stations.keys(&mut ev);
             if args.headless && g.have_state && g.ticks > 30 {
                 // Several lines split by "||", a second apart (the server's chat limit).
                 if let Some(text) = args.say.take_if(|_| now - last_said > 1.0) {

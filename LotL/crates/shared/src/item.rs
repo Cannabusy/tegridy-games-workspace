@@ -27,6 +27,8 @@ use crate::rng::{below, mix};
 /// five bits of the kind, then grade - 1). Those are the old 32-bit layout, so old saves
 /// read unchanged. Bit 31 is never set (the Market's `STACKABLE`). 32: rarity's third bit
 /// (Divine); 33-44: the high three bits of each of the four kinds; 45-51: enchantment 4.
+use std::cmp::Reverse;
+
 pub type Gear = u64;
 
 pub const EQUIP_SLOTS: usize = 4;
@@ -125,6 +127,15 @@ pub const fn stack_count(g: Gear) -> u32 {
 /// The same material with a different stack size (0 empties the slot).
 pub const fn with_stack(g: Gear, n: u32) -> Gear {
     if n == 0 { 0 } else { (g & ((1 << STACK_SHIFT) - 1)) | ((n as Gear) << STACK_SHIFT) }
+}
+
+/// Where an item goes when the bank is sorted (smaller first): gear by slot, then keys,
+/// potions, tokens and the rest; within a slot by kind, best tier first.
+pub fn bank_order(g: Gear) -> (u8, u8, u8, Reverse<u8>, Gear) {
+    match item(g) {
+        Some(it) => (1, it.slot, it.kind, Reverse(it.tier), g),
+        None => (2, 0, 0, Reverse(0), g),
+    }
 }
 
 /// How many more of material `kind` these slots could hold.

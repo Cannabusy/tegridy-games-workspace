@@ -778,23 +778,23 @@ fn hideout_bank_shop_and_exchange() {
     // A chest: what is in the pack goes in, and comes back out; only at that chest.
     let key = w.chars[a as usize].pack[0];
     assert_ne!(key, 0);
-    run(&mut w, a, Command::Vault { slot: 3, pack: 0 });
+    run(&mut w, a, Command::Vault { slot: 3, pack: 0, into_bank: true });
     assert_eq!(w.chars[a as usize].pack[0], key, "not standing at the chest");
     w.chars[a as usize].pos = w.terrain.chest(0);
     assert_eq!(w.terrain.station_near(w.chars[a as usize].pos), Some(Station::Chest(0)));
     assert_eq!(w.vaults[a as usize].len(), town::VAULT_START);
-    run(&mut w, a, Command::Vault { slot: 9, pack: 0 });
+    run(&mut w, a, Command::Vault { slot: 9, pack: 0, into_bank: true });
     assert_eq!(w.chars[a as usize].pack[0], key, "past the end of an 8-slot bank");
-    run(&mut w, a, Command::Vault { slot: 7, pack: 0 });
+    run(&mut w, a, Command::Vault { slot: 7, pack: 0, into_bank: true });
     run(&mut w, a, Command::VaultSwap { a: 7, b: 3 });
     assert_eq!((w.chars[a as usize].pack[0], w.vaults[a as usize][3]), (0, key as u64));
     // 255 means the first free slot: out to the pack and back in again.
-    run(&mut w, a, Command::Vault { slot: 3, pack: 255 });
+    run(&mut w, a, Command::Vault { slot: 3, pack: 255, into_bank: false });
     assert_eq!(w.chars[a as usize].pack[0], key);
-    run(&mut w, a, Command::Vault { slot: 255, pack: 0 });
+    run(&mut w, a, Command::Vault { slot: 255, pack: 0, into_bank: true });
     assert_eq!(w.vaults[a as usize][0], key as u64);
-    run(&mut w, a, Command::Vault { slot: 0, pack: 0 });
-    run(&mut w, a, Command::Vault { slot: 3, pack: 0 });
+    run(&mut w, a, Command::Vault { slot: 0, pack: 0, into_bank: true });
+    run(&mut w, a, Command::Vault { slot: 3, pack: 0, into_bank: true });
     // Eight more slots for 500 gold (burned), and a bank expansion token gives eight more.
     let bank = w.chars[a as usize].bank;
     run(&mut w, a, Command::VaultUpgrade);
@@ -1300,4 +1300,53 @@ fn residents_hunt_and_raid_lairs_in_parties() {
     assert!(town < 45, "{town} residents standing about Pocket Dim");
     assert!(biggest >= PARTY_MIN, "no party formed");
     assert!(w.elites.iter().sum::<u32>() > 0, "no lair boss fell");
+}
+
+/// Austin: materials stack in the bank as in the pack (F onto existing stacks, drag one stack
+/// onto another), and Sort tidies the bank.
+#[test]
+fn bank_stacks_materials_and_sorts() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::town;
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let a = w.add_character(Kind::Visitor, 31, KNIGHT);
+    w.set_online(a, true);
+    let run = |w: &mut World, cmd: Command| {
+        w.command(a, cmd);
+        w.step();
+        w.audit().expect("conservation");
+    };
+    w.chars[a as usize].pos = town::station_at(w.town, town::HIDEOUT_PORTAL);
+    run(&mut w, Command::EnterRealm);
+    w.chars[a as usize].pos = w.terrain.chest(0);
+    let i = a as usize;
+    w.chars[i].pack = [0; lw_kernel::item::PACK_SLOTS];
+    w.chars[i].pack[0] = item::material(1, 30);
+    w.chars[i].pack[1] = item::material(1, 80);
+    w.chars[i].pack[2] = item::weapon(KNIGHT, 1);
+    w.chars[i].pack[3] = item::weapon(KNIGHT, 3);
+    // F (first free slot, into the bank): 30 ore, then 80 more onto that stack: 99 + 11.
+    run(&mut w, Command::Vault { slot: 255, pack: 0, into_bank: true });
+    assert_eq!(w.vaults[i][0], item::material(1, 30));
+    run(&mut w, Command::Vault { slot: 255, pack: 1, into_bank: true });
+    assert_eq!((w.vaults[i][0], w.vaults[i][1], w.chars[i].pack[1]), (item::material(1, 99), item::material(1, 11), 0));
+    // Gear goes in; then dragging the 11 onto the full stack moves nothing, and back out
+    // onto a pack stack of ore merges.
+    run(&mut w, Command::Vault { slot: 255, pack: 2, into_bank: true });
+    run(&mut w, Command::Vault { slot: 5, pack: 3, into_bank: true });
+    run(&mut w, Command::VaultSwap { a: 1, b: 0 });
+    assert_eq!((w.vaults[i][0], w.vaults[i][1]), (item::material(1, 99), item::material(1, 11)));
+    w.chars[i].pack[4] = item::material(1, 5);
+    run(&mut w, Command::Vault { slot: 1, pack: 4, into_bank: false });
+    assert_eq!((w.vaults[i][1], w.chars[i].pack[4]), (0, item::material(1, 16)));
+    // Split ore stacks merge into one; sorting merges and packs to the front, best tier first.
+    w.vaults[i][6] = item::material(1, 50);
+    w.vaults[i][0] = item::material(1, 40);
+    run(&mut w, Command::VaultSort);
+    let v = &w.vaults[i];
+    assert_eq!(v[0], item::material(1, 90));
+    assert_eq!((v[1], v[2]), (item::weapon(KNIGHT, 3), item::weapon(KNIGHT, 1)));
+    assert!(v[3..].iter().all(|&g| g == 0));
 }

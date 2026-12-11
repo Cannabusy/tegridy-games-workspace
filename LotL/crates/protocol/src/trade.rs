@@ -8,7 +8,8 @@
 /// `C_TRADE, op, a, b, code (u64), quantity (u32), price (u32)`.
 pub const C_TRADE: u8 = 4;
 pub const TRADE_BYTES: usize = 20;
-/// Swap bank slot `a` (0..48: chest a/8, place a%8) with pack slot `b`.
+/// Move between bank slot `a` and pack slot `b` (255: the first free one); `qty` 1 means into
+/// the bank, 0 out of it. Materials join stacks of the same; anything else swaps.
 pub const TR_VAULT: u8 = 1;
 /// Buy `qty` of shop line `a`.
 pub const TR_SHOP_BUY: u8 = 2;
@@ -28,6 +29,8 @@ pub const TR_BUY_GOLD: u8 = 8;
 pub const TR_VAULT_SWAP: u8 = 9;
 /// Buy eight more bank slots.
 pub const TR_VAULT_UPGRADE: u8 = 10;
+/// Sort the bank: materials merged into full stacks, then by kind, best first.
+pub const TR_VAULT_SORT: u8 = 11;
 
 pub const S_TRADE: u8 = 6;
 

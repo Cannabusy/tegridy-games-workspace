@@ -85,8 +85,10 @@ pub enum Command {
     MoveItem { from: u8, to: u8 },
     /// Something at the Pet Sitter, or choosing which pet follows: see `pets::PET_*`.
     Pet { op: u8, arg: u8 },
-    /// Swap a bank slot (chest `slot / 8`, which you must stand at) with a pack slot.
-    Vault { slot: u8, pack: u8 },
+    /// Move between a bank slot and a pack slot (255: the first free one there), at the bank
+    /// chest. `into_bank` says which way: a material joins a stack of the same where it lands
+    /// (with 255, every stack of it first), the rest stays; anything else swaps.
+    Vault { slot: u8, pack: u8, into_bank: bool },
     /// Buy from the shop, in a safe place.
     ShopBuy { line: u8, qty: u32 },
     /// A gold package from the Esc menu's Shop (`town::GOLD_PACKS`). No payment backend yet:
@@ -96,6 +98,9 @@ pub enum Command {
     VaultSwap { a: u8, b: u8 },
     /// Eight more bank slots for `town::VAULT_UPGRADE_PRICE` gold.
     VaultUpgrade,
+    /// Tidy the bank (`item::bank_order`): materials merged into full stacks, then gear,
+    /// keys and the rest by kind and best tier first, empty slots at the end.
+    VaultSort,
     /// Sell what is in a pack slot to the shop.
     /// Place a Market offer in an empty slot.
     Offer { slot: u8, code: u64, buy: bool, qty: u32, price: i64 },
@@ -2762,7 +2767,7 @@ impl World {
                 self.exchange.rev[id as usize] += 1;
                 return;
             }
-            Command::Vault { .. } | Command::VaultSwap { .. } | Command::VaultUpgrade | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
+            Command::Vault { .. } | Command::VaultSwap { .. } | Command::VaultUpgrade | Command::VaultSort | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
                 if in_town {
                     self.trade(id, cmd);
                 }
@@ -2921,10 +2926,39 @@ impl World {
         let i = id as usize;
         let free_pack = |c: &Character| c.pack.iter().position(|&x| x == 0);
         match cmd {
-            Command::Vault { slot, pack } => {
+            Command::Vault { slot, pack, into_bank } => {
                 // 255 for either side means "the first free one there".
                 if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
                     return;
+                }
+                // A material: onto its stacks on the far side first.
+                let from = if into_bank { (pack != 255).then(|| self.chars[i].pack.get(pack as usize).copied()).flatten() } else { (slot != 255).then(|| self.vaults[i].get(slot as usize).copied()).flatten() };
+                if let Some(kind) = from.and_then(item::material_of) {
+                    let n = item::stack_count(from.unwrap_or(0));
+                    let far: &mut [item::Gear] = if into_bank { &mut self.vaults[i] } else { &mut self.chars[i].pack };
+                    let target = if into_bank { slot } else { pack };
+                    // Onto a stack of the same, it joins as far as there is room (maybe none).
+                    let mut joined = target == 255;
+                    let moved = if target == 255 {
+                        item::stack_into(far, kind, n)
+                    } else {
+                        match far.get_mut(target as usize) {
+                            Some(g) if item::material_of(*g) == Some(kind) => {
+                                joined = true;
+                                let k = n.min(item::STACK_MAX.saturating_sub(item::stack_count(*g)));
+                                *g = item::with_stack(*g, item::stack_count(*g) + k);
+                                k
+                            }
+                            _ => 0,
+                        }
+                    };
+                    if joined {
+                        let near = if into_bank { &mut self.chars[i].pack[pack as usize] } else { &mut self.vaults[i][slot as usize] };
+                        *near = item::with_stack(*near, n - moved);
+                        self.chars[i].inv_rev += 1;
+                        self.exchange.rev[i] += 1;
+                        return;
+                    }
                 }
                 let slot = if slot == 255 { self.vaults[i].iter().position(|&v| v == 0).unwrap_or(usize::MAX) } else { slot as usize };
                 let pack = if pack == 255 { free_pack(&self.chars[i]).unwrap_or(usize::MAX) } else { pack as usize };
@@ -2940,10 +2974,46 @@ impl World {
             }
             Command::VaultSwap { a, b } => {
                 let (a, b, n) = (a as usize, b as usize, self.vaults[i].len());
-                if a < n && b < n && matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
-                    self.vaults[i].swap(a, b);
+                if a < n && b < n && a != b && matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
+                    let v = &mut self.vaults[i];
+                    // A material onto a stack of the same joins it as far as there is room.
+                    match (item::material_of(v[a]), item::material_of(v[b])) {
+                        (Some(x), Some(y)) if x == y => {
+                            let k = item::stack_count(v[a]).min(item::STACK_MAX - item::stack_count(v[b]));
+                            v[b] = item::with_stack(v[b], item::stack_count(v[b]) + k);
+                            v[a] = item::with_stack(v[a], item::stack_count(v[a]) - k);
+                        }
+                        _ => v.swap(a, b),
+                    }
                     self.exchange.rev[i] += 1;
                 }
+            }
+            Command::VaultSort => {
+                if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
+                    return;
+                }
+                let v = &mut self.vaults[i];
+                let mut mats = [0u32; 3];
+                let mut rest: Vec<Gear> = Vec::new();
+                for &g in v.iter().filter(|&&g| g != 0) {
+                    match item::material_of(g) {
+                        Some(k) if (k as usize) < mats.len() => mats[k as usize] += item::stack_count(g),
+                        _ => rest.push(g),
+                    }
+                }
+                rest.sort_by_key(|&g| item::bank_order(g));
+                v.iter_mut().for_each(|g| *g = 0);
+                for (k, &n) in mats.iter().enumerate() {
+                    item::stack_into(v, k as u8, n);
+                }
+                let mut at = v.iter().position(|&g| g == 0).unwrap_or(v.len());
+                for g in rest {
+                    if at < v.len() {
+                        v[at] = g;
+                        at += 1;
+                    }
+                }
+                self.exchange.rev[i] += 1;
             }
             Command::VaultUpgrade => {
                 let c = &mut self.chars[i];
