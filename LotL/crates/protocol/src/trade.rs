@@ -81,6 +81,10 @@ pub struct QuoteRec {
     pub ask_qty: u32,
     pub last: u32,
     pub volume: u32,
+    /// The guide price, and how many more the player may buy in this four hours (0 on the
+    /// board).
+    pub guide: u32,
+    pub limit: u32,
 }
 
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
@@ -94,7 +98,7 @@ pub struct TradeState {
 
 fn put_quote(out: &mut Vec<u8>, q: &QuoteRec) {
     out.extend_from_slice(&q.code.to_le_bytes());
-    for v in [q.bid, q.bid_qty, q.ask, q.ask_qty, q.last, q.volume] {
+    for v in [q.bid, q.bid_qty, q.ask, q.ask_qty, q.last, q.volume, q.guide, q.limit] {
         out.extend_from_slice(&v.to_le_bytes());
     }
 }
@@ -117,7 +121,7 @@ impl Reader<'_> {
         self.take::<8>().map(u64::from_le_bytes)
     }
     fn quote(&mut self) -> Option<QuoteRec> {
-        Some(QuoteRec { code: self.u64()?, bid: self.u32()?, bid_qty: self.u32()?, ask: self.u32()?, ask_qty: self.u32()?, last: self.u32()?, volume: self.u32()? })
+        Some(QuoteRec { code: self.u64()?, bid: self.u32()?, bid_qty: self.u32()?, ask: self.u32()?, ask_qty: self.u32()?, last: self.u32()?, volume: self.u32()?, guide: self.u32()?, limit: self.u32()? })
     }
 }
 
@@ -184,7 +188,7 @@ mod tests {
             bank: 12345,
             vault: (0..48).collect(),
             offers: vec![OfferRec { code: 9, buy: true, aborted: true, qty: 5, done: 2, price: 100, value: 200, gold: 300, items: 2 }; 8],
-            quote: QuoteRec { code: 9, bid: 90, bid_qty: 1, ask: 110, ask_qty: 2, last: 100, volume: 7 },
+            quote: QuoteRec { code: 9, bid: 90, bid_qty: 1, ask: 110, ask_qty: 2, last: 100, volume: 7, guide: 105, limit: 8 },
             board: vec![QuoteRec::default(); 3],
         };
         let mut out = Vec::new();

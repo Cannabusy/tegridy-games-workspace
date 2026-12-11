@@ -261,6 +261,36 @@ pub fn tax(price: i64, qty: u32) -> i64 {
 }
 
 /// Can this code be traded at all?
+/// What the Market lists for an item: gear without its rarity and enchantments (Austin: they
+/// are wiped when listed, so every listing of a thing is the same), a material stack as its
+/// stackable code; anything else as it is.
+pub fn plain(code: u64) -> u64 {
+    if code == 0 || code & STACKABLE != 0 {
+        return code;
+    }
+    if let Some(k) = item::material_of(code) {
+        return stackable(k as usize);
+    }
+    item::plain_gear(code)
+}
+
+/// How many of a thing one character may buy in four hours (as in Old School RuneScape's
+/// Grand Exchange, so nobody corners a market).
+pub fn buy_limit(code: u64) -> u32 {
+    if egg_of(code).is_some() {
+        return 10;
+    }
+    if code & STACKABLE != 0 {
+        return if code & !STACKABLE == 3 { 500 } else { 2_000 };
+    }
+    match item::item(code).map(|it| it.slot) {
+        Some(item::KEY) => 25,
+        Some(item::POTION) => 100,
+        Some(item::TOKEN) => 2,
+        _ => 8,
+    }
+}
+
 pub fn tradeable(code: u64) -> bool {
     if code & STACKABLE != 0 {
         (code & !STACKABLE) < STACK_NAMES.len() as u64 || egg_of(code).is_some()

@@ -322,7 +322,19 @@ impl Tracker {
             if slot.as_ref().is_some_and(|(r, _)| *r == rev) {
                 continue;
             }
-            let q = |q: lw_kernel::exchange::Quote| QuoteRec { code: q.code, bid: q.bid as u32, bid_qty: q.bid_qty, ask: q.ask as u32, ask_qty: q.ask_qty, last: q.last as u32, volume: q.volume.min(u32::MAX as u64) as u32 };
+            let q = |q: lw_kernel::exchange::Quote| QuoteRec {
+                code: q.code,
+                bid: q.bid as u32,
+                bid_qty: q.bid_qty,
+                ask: q.ask as u32,
+                ask_qty: q.ask_qty,
+                last: q.last as u32,
+                volume: q.volume.min(u32::MAX as u64) as u32,
+                guide: world.guide(q.code).clamp(0, u32::MAX as i64) as u32,
+                limit: 0,
+            };
+            let watched = world.watching[i];
+            let limit = ex.buy_room(c.id, watched, tick as i64, lw_kernel::config::BUY_WINDOW, lw_kernel::town::buy_limit(watched));
             let st = TradeState {
                 bank: c.bank.max(0) as u64,
                 vault: world.vaults[i].to_vec(),
@@ -330,7 +342,7 @@ impl Tracker {
                     .iter()
                     .map(|o| OfferRec { code: o.code, buy: o.buy, aborted: o.aborted, qty: o.qty, done: o.done, price: o.price as u32, value: o.value as u64, gold: o.gold as u64, items: o.items })
                     .collect(),
-                quote: q(ex.quote(world.watching[i])),
+                quote: QuoteRec { limit, ..q(ex.quote(watched)) },
                 board: ex.board(16).into_iter().map(q).collect(),
             };
             let mut bytes = Vec::with_capacity(1024);

@@ -668,6 +668,8 @@ pub struct World {
     /// Each character's bank: its length is how many slots it has (`town::VAULT_START` and
     /// up, a multiple of `town::VAULT_STEP`).
     pub vaults: Vec<Vec<Gear>>,
+    /// The tick each character last went offline (their Market offers pause after days away).
+    pub away_since: Vec<i64>,
     /// What each character last looked up on the exchange.
     pub watching: Vec<u64>,
     pub ledger: Ledger,
@@ -891,6 +893,7 @@ impl World {
             market: Market::default(),
             exchange: Exchange::default(),
             vaults: Vec::new(),
+            away_since: Vec::new(),
             watching: Vec::new(),
             ledger: Ledger::default(),
             chronicle: Vec::new(),
@@ -975,6 +978,7 @@ impl World {
         self.market.fills.push([0; ITEM_COUNT * 2]);
         self.exchange.add_trader();
         self.vaults.push(vec![0; VAULT_START]);
+        self.away_since.push(self.tick as i64);
         self.watching.push(0);
         if kind == Kind::Visitor {
             // A player starts with health and mana potions in the first two quick slots.
@@ -1086,6 +1090,12 @@ impl World {
 
     pub fn set_online(&mut self, id: u32, on: bool) {
         let spawn = self.spawn_point(id);
+        self.away_since[id as usize] = self.tick as i64;
+        if on {
+            let taxed = self.exchange.taxed;
+            self.exchange.set_paused(id, false);
+            self.ledger.gold_burned += self.exchange.taxed - taxed;
+        }
         let c = &mut self.chars[id as usize];
         c.online = on;
         c.input = Input::default();
@@ -1794,6 +1804,21 @@ impl World {
         if tick % TICK_HZ == 0 {
             self.tend_dungeons();
             self.tend_realm();
+            // Market: offers of players away for days pause; guide prices drift.
+            if tick % secs(60) == 0 {
+                for i in 0..self.chars.len() {
+                    if !self.chars[i].online && tick as i64 - self.away_since[i] >= OFFERS_PAUSE_AFTER {
+                        self.exchange.set_paused(i as u32, true);
+                    }
+                }
+            }
+            if tick as u64 % GUIDE_DRIFT_EVERY == 0 {
+                let codes: Vec<u64> = self.exchange.guides.keys().copied().collect();
+                for code in codes {
+                    let d = town::price_in(code, &self.content.dungeons);
+                    self.exchange.drift(code, d);
+                }
+            }
             // Residents' daily reward: once a day of uptime, each awake resident.
             if tick > 0 && tick % secs(86_400) == 0 {
                 for i in 0..self.chars.len() as u32 {
@@ -3150,6 +3175,12 @@ impl World {
                 self.exchange.rev[i] += 1;
             }
             Command::Offer { slot, code, buy, qty, price } => {
+                // Listed plain: enchantments and rarity are wiped (the item offered is still
+                // preferred when several would do).
+                let picked = code;
+                let code = town::plain(code);
+                // At most `town::buy_limit` bought in four hours.
+                let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, BUY_WINDOW, town::buy_limit(code))) } else { qty };
                 // 255: the first free slot.
                 let slot = if slot == 255 { self.exchange.offers[i].iter().position(|o| o.code == 0).unwrap_or(OFFER_SLOTS) } else { slot as usize };
                 if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 || !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {
@@ -3169,6 +3200,7 @@ impl World {
                         }
                     }
                     b.rev += 1;
+                    self.seed_guide(code);
                     let taxed = self.exchange.taxed;
                     let _ = self.exchange.place(id, slot, code, buy, qty, price);
                     self.ledger.gold_burned += self.exchange.taxed - taxed;
@@ -3195,18 +3227,22 @@ impl World {
                         c.inv[k] -= qty;
                     }
                 } else {
-                    if (c.pack.iter().filter(|&&x| x == code).count() as u32) < qty {
+                    // Any of this item will do, enchanted or not: the one offered first, then
+                    // the plainest.
+                    let mut mine: Vec<usize> = (0..c.pack.len()).filter(|&k| c.pack[k] != 0 && town::plain(c.pack[k]) == code).collect();
+                    if (mine.len() as u32) < qty {
                         return;
                     }
-                    let mut left = qty;
-                    for x in c.pack.iter_mut().filter(|x| **x == code) {
-                        if left > 0 {
-                            *x = 0;
-                            left -= 1;
-                        }
+                    mine.sort_by_key(|&k| (c.pack[k] != picked, item::item(c.pack[k]).map_or(0, |it| it.mods.rarity), k));
+                    for &k in mine.iter().take(qty as usize) {
+                        c.pack[k] = 0;
                     }
                     c.inv_rev += 1;
                 }
+                if buy {
+                    self.exchange.count_bought(id, code, self.tick as i64, BUY_WINDOW, qty);
+                }
+                self.seed_guide(code);
                 let taxed = self.exchange.taxed;
                 let _ = self.exchange.place(id, slot, code, buy, qty, price);
                 self.ledger.gold_burned += self.exchange.taxed - taxed;
@@ -3254,11 +3290,79 @@ impl World {
                 }
             }
             Command::Quote { code } => {
-                self.watching[i] = code;
+                self.watching[i] = town::plain(code);
                 self.exchange.rev[i] += 1;
             }
             _ => {}
         }
+    }
+
+    /// Give a thing its guide price (its default worth) the first time it is offered.
+    fn seed_guide(&mut self, code: u64) {
+        if !self.exchange.guides.contains_key(&code) {
+            let d = town::price_in(code, &self.content.dungeons);
+            self.exchange.guides.insert(code, d.max(1));
+        }
+    }
+
+    /// A character's Market timers as a save field: how long ago (seconds, as of `now_unix`)
+    /// they went offline, and their buy-limit counts (`code:started:count`, `started` in unix
+    /// seconds), so a restart keeps both: `away;code:start:n,...`. Empty if there is nothing.
+    pub fn market_field(&self, id: u32, now_unix: i64) -> String {
+        let t = self.tick as i64;
+        let unix = |at: i64| now_unix - (t - at) / TICK_HZ as i64;
+        let away = if self.chars[id as usize].online { 0 } else { unix(self.away_since[id as usize]) };
+        let limits: Vec<String> = self
+            .exchange
+            .bought
+            .range((id, 0)..=(id, u64::MAX))
+            .filter(|(_, &(start, n))| n > 0 && t < start + BUY_WINDOW)
+            .map(|(&(_, code), &(start, n))| format!("{code}:{}:{n}", unix(start)))
+            .collect();
+        if away == 0 && limits.is_empty() { String::new() } else { format!("{away};{}", limits.join(",")) }
+    }
+
+    /// Read back `market_field`, `now_unix` seconds now: time away keeps counting while the
+    /// server was down, and so do buy-limit windows.
+    pub fn restore_market(&mut self, id: u32, field: &str, now_unix: i64) {
+        let t = self.tick as i64;
+        let tick_of = |unix: i64| t - (now_unix - unix).max(0) * TICK_HZ as i64;
+        let (away, limits) = field.split_once(';').unwrap_or((field, ""));
+        if let Ok(a) = away.parse::<i64>() {
+            if a > 0 {
+                self.away_since[id as usize] = tick_of(a);
+            }
+        }
+        for l in limits.split(',').filter(|l| !l.is_empty()) {
+            let f: Vec<i64> = l.split(':').filter_map(|x| x.parse().ok()).collect();
+            if let [code, start, n] = f[..] {
+                if n > 0 {
+                    self.exchange.bought.insert((id, code as u64), (tick_of(start), n as u32));
+                }
+            }
+        }
+    }
+
+    /// Guide prices as text, one `code<TAB>price` a line, and read back.
+    pub fn guides_text(&self) -> String {
+        self.exchange.guides.iter().map(|(c, p)| format!("{c}\t{p}\n")).collect()
+    }
+
+    pub fn restore_guides(&mut self, text: &str) {
+        for line in text.lines() {
+            if let Some((c, p)) = line.split_once('\t') {
+                if let (Ok(c), Ok(p)) = (c.trim().parse::<u64>(), p.trim().parse::<i64>()) {
+                    if p > 0 && town::tradeable(c) {
+                        self.exchange.guides.insert(town::plain(c), p);
+                    }
+                }
+            }
+        }
+    }
+
+    /// A thing's guide price on the Market: where it has drifted to, else its default worth.
+    pub fn guide(&self, code: u64) -> i64 {
+        self.exchange.guide(code, town::price_in(code, &self.content.dungeons))
     }
 
     fn refund(&mut self, r: Refund) {
@@ -3490,9 +3594,9 @@ impl Senses<'_> {
         n
     }
 
-    /// What something is worth by default (keys by their dungeon).
+    /// What something is worth: its Market guide price (keys start from their dungeon).
     pub fn price(&self, code: u64) -> i64 {
-        town::price_in(code, &self.0.content.dungeons)
+        self.0.guide(code)
     }
 
     /// The Market for anything, by its code.

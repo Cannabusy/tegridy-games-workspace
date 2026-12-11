@@ -11,6 +11,16 @@
 //!   any change) waits in the offer's slot until its owner collects it at the Market stall.
 //! - The seller pays a 2% tax on every sale (`town::tax`), and that gold is destroyed: the
 //!   exchange is the economy's sink. Your own offers match each other too.
+//! - Every thing has a **guide price** (`guides`): it starts at its default worth and drifts:
+//!   each trade pulls it a tenth of the way toward the price paid (at most 5% a trade), and
+//!   `drift` (every few minutes) nudges it up to 2% toward whichever side has more waiting
+//!   (demand against stock) and a little back toward the default, so it never wanders far.
+//! - **Buy limits**: each character may buy at most `town::buy_limit` of a thing in any
+//!   `window` (four hours of ticks), counted when the buy offer is placed.
+//! - **Paused offers**: the offers of a player who has been away for days stay in the book
+//!   but do not trade until they come back (`set_paused`).
+//! - Gear trades plain: enchantments are wiped when an item is listed (the world's job), so
+//!   every listing of a thing is the same thing.
 //!
 //! This module only does the bookkeeping of offers. Taking escrow from a character and giving
 //! collected goods back is the world's job, so that every coin still passes through its ledger.
@@ -95,6 +105,20 @@ pub struct Exchange {
     pub board_rev: u32,
     /// All the tax ever taken.
     pub taxed: i64,
+    /// Each thing's guide price (see the module notes). Missing: its default worth.
+    pub guides: BTreeMap<u64, i64>,
+    /// What each character has bought of each thing in its current window: (who, code) to
+    /// (window start tick, how many).
+    pub bought: BTreeMap<(u32, u64), (i64, u32)>,
+    /// Characters whose offers are paused (away for days), by character id.
+    pub paused: Vec<bool>,
+}
+
+/// The guide moves a tenth of the way to each trade's price, at most 5% (and at least 1).
+fn nudge(guide: i64, price: i64) -> i64 {
+    let most = (guide / 20).max(1);
+    let step = ((price - guide) / 10).clamp(-most, most);
+    guide + if step == 0 { (price - guide).signum() } else { step }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -107,6 +131,75 @@ impl Exchange {
     pub fn add_trader(&mut self) {
         self.offers.push([Offer::default(); OFFER_SLOTS]);
         self.rev.push(0);
+        self.paused.push(false);
+    }
+
+    /// The guide price of a thing, or `default` if it has none yet.
+    pub fn guide(&self, code: u64, default: i64) -> i64 {
+        self.guides.get(&code).copied().unwrap_or(default).max(1)
+    }
+
+    /// Demand, stock and the default pull the guide (see the module notes): open buy
+    /// quantity against open sell quantity, up to 2% a call, and a fiftieth of the way back
+    /// toward `default`. Kept within a quarter to four times the default.
+    pub fn drift(&mut self, code: u64, default: i64) {
+        let default = default.max(1);
+        let (bids, asks) = match self.books.get(&code) {
+            Some(b) => (b.bids.iter().map(|r| self.left(r) as i64).sum::<i64>(), b.asks.iter().map(|r| self.left(r) as i64).sum::<i64>()),
+            None => (0, 0),
+        };
+        let g = self.guide(code, default);
+        let mut n = g + (default - g) / 50;
+        if bids + asks > 0 {
+            n += g * 2 * (bids - asks) / (100 * (bids + asks));
+        }
+        let n = n.clamp((default / 4).max(1), default.saturating_mul(4));
+        if n != g || !self.guides.contains_key(&code) {
+            self.guides.insert(code, n);
+            self.board_rev += 1;
+        }
+    }
+
+    /// How many more of `code` this character may buy now (`limit` per `window` ticks).
+    pub fn buy_room(&self, who: u32, code: u64, now: i64, window: i64, limit: u32) -> u32 {
+        match self.bought.get(&(who, code)) {
+            Some(&(start, n)) if now < start + window => limit.saturating_sub(n),
+            _ => limit,
+        }
+    }
+
+    /// Count `qty` against this character's limit for `code`.
+    pub fn count_bought(&mut self, who: u32, code: u64, now: i64, window: i64, qty: u32) {
+        let e = self.bought.entry((who, code)).or_insert((now, 0));
+        if now >= e.0 + window {
+            *e = (now, 0);
+        }
+        e.1 += qty;
+    }
+
+    /// Pause or resume a character's offers. Resumed offers trade at once with whatever
+    /// they can.
+    pub fn set_paused(&mut self, who: u32, paused: bool) {
+        let Some(p) = self.paused.get_mut(who as usize) else { return };
+        if *p == paused {
+            return;
+        }
+        *p = paused;
+        self.rev[who as usize] += 1;
+        if paused {
+            return;
+        }
+        for slot in 0..OFFER_SLOTS {
+            let o = self.offers[who as usize][slot];
+            if !o.live() {
+                continue;
+            }
+            if let Some(book) = self.books.get_mut(&o.code) {
+                let side = if o.buy { &mut book.bids } else { &mut book.asks };
+                side.retain(|r| !(r.who == who && r.slot as usize == slot));
+            }
+            self.fill(who, slot);
+        }
     }
 
     /// Give one character's offer to another (two characters of one account share a
@@ -128,6 +221,15 @@ impl Exchange {
         }
         self.rev[from as usize] += 1;
         self.rev[to as usize] += 1;
+        // A paused offer handed to someone who is here trades again.
+        let paused = |who: u32| self.paused.get(who as usize).copied().unwrap_or(false);
+        if o.live() && paused(from) && !paused(to) {
+            if let Some(book) = self.books.get_mut(&o.code) {
+                let side = if o.buy { &mut book.bids } else { &mut book.asks };
+                side.retain(|r| !(r.who == to && r.slot as usize == free));
+            }
+            self.fill(to, free);
+        }
         true
     }
 
@@ -146,10 +248,17 @@ impl Exchange {
             return Err(Refusal::BadOffer);
         }
         self.offers[who as usize][slot] = Offer { code, buy, qty, price, ..Offer::default() };
+        self.fill(who, slot);
+        Ok(())
+    }
+
+    /// Match a live offer that is not in the book against the book, then rest what is left.
+    fn fill(&mut self, who: u32, slot: usize) {
+        let Offer { code, buy, price, .. } = self.offers[who as usize][slot];
         self.rev[who as usize] += 1;
         self.board_rev += 1;
         let mut book = self.books.remove(&code).unwrap_or_default();
-        let i = 0;
+        let mut i = 0;
         loop {
             let me = self.offers[who as usize][slot];
             if me.done >= me.qty {
@@ -159,6 +268,11 @@ impl Exchange {
             let Some(&other) = side.get(i) else { break };
             if if buy { other.price > price } else { other.price < price } {
                 break;
+            }
+            // Away for days: their offer waits, and the next one is tried.
+            if self.paused.get(other.who as usize).copied().unwrap_or(false) {
+                i += 1;
+                continue;
             }
             let q = (me.qty - me.done).min(self.left(&other));
             let p = other.price;
@@ -178,6 +292,9 @@ impl Exchange {
             self.rev[other.who as usize] += 1;
             book.last = p;
             book.volume += q as u64;
+            if let Some(g) = self.guides.get_mut(&code) {
+                *g = nudge(*g, p);
+            }
             if self.left(&other) == 0 {
                 if buy { book.asks.remove(i) } else { book.bids.remove(i) };
             }
@@ -187,7 +304,6 @@ impl Exchange {
             Self::rest(&mut book, buy, r);
         }
         self.books.insert(code, book);
-        Ok(())
     }
 
     fn rest(book: &mut Book, buy: bool, r: Resting) {
@@ -203,6 +319,7 @@ impl Exchange {
     /// Put back an offer saved by an earlier run, as it was, without matching: what rested
     /// together before rests together again.
     pub fn restore(&mut self, who: u32, slot: usize, o: Offer) {
+        let o = Offer { code: plain(o.code), ..o };
         if slot >= OFFER_SLOTS || o.code == 0 || !tradeable(o.code) {
             return;
         }
@@ -228,6 +345,12 @@ impl Exchange {
         }
         o.aborted = true;
         let (code, buy) = (o.code, o.buy);
+        // What a buy did not get does not count against the buy limit.
+        if buy {
+            if let Some(e) = self.bought.get_mut(&(who, code)) {
+                e.1 = e.1.saturating_sub(left);
+            }
+        }
         if let Some(book) = self.books.get_mut(&code) {
             let side = if buy { &mut book.bids } else { &mut book.asks };
             side.retain(|r| !(r.who == who && r.slot as usize == slot));
@@ -294,7 +417,8 @@ impl Exchange {
                     count += 1;
                 }
             }
-            if let (Some(bid), Some(ask)) = (b.bids.first(), b.asks.first()) {
+            let awake = |r: &&Resting| !self.paused.get(r.who as usize).copied().unwrap_or(false);
+            if let (Some(bid), Some(ask)) = (b.bids.iter().find(awake), b.asks.iter().find(awake)) {
                 if bid.price >= ask.price {
                     return Err(format!("book {code} is crossed"));
                 }
@@ -392,5 +516,61 @@ mod tests {
             assert_eq!(offer_parse(&offer_text(o)), Some(*o));
         }
         assert_eq!(offer_parse("1:2:3"), None);
+    }
+
+    #[test]
+    fn guide_prices_follow_trades_demand_and_drift_home() {
+        let mut e = ex(2);
+        let sword = 10;
+        e.guides.insert(sword, 1000);
+        e.place(0, 0, sword, false, 1, 2000).unwrap();
+        e.place(1, 0, sword, true, 1, 2000).unwrap();
+        assert_eq!(e.guide(sword, 1000), 1050, "a trade pulls the guide at most 5%");
+        // Demand: buyers waiting and nobody selling push it up, up to 2% a step.
+        e.place(1, 1, sword, true, 5, 900).unwrap();
+        e.drift(sword, 1000);
+        let up = e.guide(sword, 1000);
+        assert!(up > 1050 && up <= 1050 + 21, "{up}");
+        // With nothing waiting it drifts back toward the default, and never past 4x or 1/4.
+        e.abort(1, 1);
+        for _ in 0..2000 {
+            e.drift(sword, 1000);
+        }
+        assert!((1000..1060).contains(&e.guide(sword, 1000)), "{}", e.guide(sword, 1000));
+        e.check().unwrap();
+    }
+
+    #[test]
+    fn buy_limits_count_over_a_window() {
+        let mut e = ex(1);
+        assert_eq!(e.buy_room(0, 10, 0, 100, 8), 8);
+        e.count_bought(0, 10, 5, 100, 6);
+        assert_eq!(e.buy_room(0, 10, 50, 100, 8), 2);
+        assert_eq!(e.buy_room(0, 11, 50, 100, 8), 8, "per thing");
+        assert_eq!(e.buy_room(0, 10, 105, 100, 8), 8, "a new window");
+        // An aborted buy gives back what it did not get.
+        e.place(0, 0, 10, true, 6, 50).unwrap();
+        e.abort(0, 0);
+        assert_eq!(e.buy_room(0, 10, 50, 100, 8), 8);
+    }
+
+    #[test]
+    fn paused_offers_wait_and_trade_on_return() {
+        let mut e = ex(3);
+        e.place(0, 0, 10, false, 1, 100).unwrap();
+        e.set_paused(0, true);
+        e.place(1, 0, 10, true, 1, 150).unwrap();
+        assert_eq!(e.offers[1][0].done, 0, "an away seller's offer does not trade");
+        e.check().unwrap();
+        // Another seller is found past the paused one.
+        e.place(2, 0, 10, false, 1, 120).unwrap();
+        assert_eq!(e.offers[1][0].done, 1);
+        e.place(1, 1, 10, true, 1, 150).unwrap();
+        assert_eq!(e.offers[1][1].done, 0);
+        // Back again: it trades at once, at its own (resting) price for the waiting buyer.
+        e.set_paused(0, false);
+        assert_eq!((e.offers[0][0].done, e.offers[1][1].done), (1, 1));
+        assert_eq!(e.offers[1][1].gold, 0, "the buyer's offer was there first: it pays its own price");
+        e.check().unwrap();
     }
 }

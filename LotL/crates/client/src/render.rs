@@ -156,7 +156,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         // A collapsed realm has no portal: the dimension, and its way in, are gone for now.
         let (sx, sy) = v.at(gate.0, gate.1);
         let (label, color) = if st[0] & 2 != 0 || st[4] != 0 {
-            c.disc(sx, sy, 0.9 * v.tile, 0x000000, 90);
+            art.props.portal_closed(c, sx, sy, v.tile, now);
             (format!("{} - collapsed", g.realm_names[k]), 0x9A9A9A)
         } else {
             portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x4FE05A, now);

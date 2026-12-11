@@ -682,14 +682,14 @@ impl Brain {
 
     /// Goods at the Market. Residents never buy gear (they wear what they loot); they bring
     /// the realm's goods to market for players: loot from their pack they have no use for
-    /// (realm drops, old gear, keys, bank tokens) and pet eggs, each at what it last sold for
-    /// or else its default price, a little more for the greedy.
+    /// (realm drops, old gear, keys, bank tokens) and pet eggs, each around its guide price,
+    /// a little more for the greedy.
     fn trade_goods(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32, placed: usize) {
         let mut free = town::OFFER_SLOTS.saturating_sub(placed);
         let greed = self.persona.greed as i64;
         let ask = |code: u64, n: u32| {
-            let q = s.market(code);
-            let base = if q.last > 0 { q.last } else { s.price(code) };
+            // Around the Market's guide price (which follows what sells).
+            let base = s.price(code);
             let u = below(roll(self.seed, tick, P_PRICE + 40 + n), 31) as i64;
             (base * (95 + u + greed * 25 / 255) / 100).max(1)
         };

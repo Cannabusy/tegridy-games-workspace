@@ -654,6 +654,11 @@ fn main() {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
                     ui::Act::ToBank(slot) => g.trade_req(link, &stations.drop_into_bank(slot)),
+                    ui::Act::Sell(slot) => {
+                        if let Some(req) = stations.sell_from_pack(g, slot) {
+                            g.trade_req(link, &req);
+                        }
+                    }
                     ui::Act::Prompt(text) => talk.start(&text),
                     ui::Act::Say(text) => {
                         link.send(&lw_protocol::chat::encode_say(&text));
@@ -709,6 +714,7 @@ fn main() {
                 g.trade_req(link, &req);
             }
             hud.drop_zone = stations.bank_rect;
+            hud.market_open = stations.market_open();
             // The interact key (F) on the item under the mouse: out of the bank, into the bank,
             // or what a double-click does (pick loot up, equip, use).
             if page == ui::Page::Closed && !talk.typing && settings.keys.interact != 0 && ev.hit(settings.keys.interact) {

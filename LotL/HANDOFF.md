@@ -608,10 +608,26 @@ for 10 s" and "monsters don't stack".
   there first; your own offers match each other too; escrow taken on placing; offers keep
   trading while you are offline; takings and change wait in the slot until you Collect; Abort
   hands back the rest. Sellers pay 2% tax per item, rounded down (under 50 gold pays none,
-  capped at 5M), and it is burned: the gold sink. Gear is listed by its full `Gear` value (each
-  enchantment combo is its own listing); herbs/ore/essence/health potions are stackables
-  (`town::STACKABLE`). The board ("Recent sales") lists only what has sold, with its last sale
-  price; waiting offers are not shown. The price guide says "Last sold for".
+  capped at 5M), and it is burned: the gold sink. herbs/ore/essence/health potions are
+  stackables (`town::STACKABLE`). The board ("Recent sales") lists only what has sold, with
+  guide price, last sale price and volume.
+- **Market rework (2026-12-11, Austin, protocol 33)**: gear is listed **plain**: rarity and
+  enchantments are wiped when listed (`town::plain`, `item::plain_gear` keeps only the base id
+  and weapon variant), so one listing per item; selling takes the clicked item first, then
+  the plainest. **Guide price** per thing (`Exchange::guides`, `World::guide`): seeded at its
+  default worth on first offer, each trade pulls it 1/10 toward the price (max 5%), and every
+  5 minutes (`GUIDE_DRIFT_EVERY`) `Exchange::drift` moves it up to 2% toward the side with
+  more waiting (demand vs stock) and 1/50 back toward the default, clamped to 1/4..4x. Price
+  buttons -5% / Guide / +5% use it; residents ask around it. **Buy limits** per character per
+  thing per 4 hours (`town::buy_limit`: gear 8, keys 25, eggs 10, materials 2,000...; counted
+  on placing, aborts give back the unbought part; `Exchange::bought`). **Paused offers**:
+  visitors offline 3 days (`OFFERS_PAUSE_AFTER`, `World::away_since`) have offers skipped by
+  matching until they log in (`Exchange::set_paused`, re-matches on return). **Sell by
+  clicking** a pack item while the Market is open (`ui::Act::Sell`, `Trade::sell_from_pack`).
+  Saved across restarts: guide prices in `data/<world>/guides.tsv` (`World::guides_text`),
+  and per character a `market=` field (`World::market_field`: unix time they went offline;
+  buy-limit counts with their window start in unix seconds), so time away and limit windows
+  keep counting while the server is down.
 - **Residents on the Market** (Austin's rule): residents are the world's civilization and
   bring goods to market; players buy and sell there. Residents never buy gear: they wear the
   best of their realm loot (`World::wear_best_from_pack`) and keep realm drops they can't use
@@ -1313,7 +1329,7 @@ for 10 s" and "monsters don't stack".
 - The release workflow writes the file (input `warn_secs`, default 60), waits it out, then removes it and restarts.
 - Heads-up (Austin): the release's first job writes `~/live/data/update-soon` (a Unix time) as the build starts; every world says in chat that an update is coming in about 10 minutes (`restart::SOON_TEXT`, again every 3 min until the countdown). The restart removes it; a failed or cancelled release removes it (`call_off` job). Files over an hour old are ignored. To warn by hand on the VPS: `echo $(( $(date +%s) + 120 )) > /home/lotl/live/data/restart` (delete the file to call it off).
 
-### Hideout crafting stations (2026-12-11, protocol 33)
+### Hideout crafting stations (2026-12-11, protocol 34)
 
 - Austin's art replaces the hand-made anvil: four stations in every hideout, three tiers each,
   from his sheets in `art-src/stations/` (sliced by `python3 tools/import_stations.py` into
