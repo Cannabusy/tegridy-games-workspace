@@ -956,7 +956,7 @@ for 10 s" and "monsters don't stack".
 - Tests: `every_style_is_sound` (dens), `styled_dungeons_walk_through_and_lairs_fit`
   (terrain). Protocol 25.
 
-### UI overhaul (2026-12-11, protocol 28)
+### UI overhaul (2026-12-11, protocol 29)
 - Pack is 16 slots (4 rows): `item::PACK_SLOTS` 16, `AT_BAG` 20, `AT_QUICK` 28; S_INV carries
   pack[16]. Old saves load (missing slots empty). Pack keys 13-16 start unbound.
 - Sidebar (`ui::SIDEBAR` 290): framed minimap with a name/danger header and a footer (place,
