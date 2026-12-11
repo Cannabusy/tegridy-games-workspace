@@ -65,6 +65,8 @@ enum Draw<'a> {
     /// A pet, by its owner's id; the Pet Sitter; her incubator.
     Pet(u16),
     Incubator,
+    /// The Ascendant in Pocket Dim (prestige).
+    Ascendant,
     /// A bullet in flight: its volley and its index in it.
     Bullet(usize, u8),
 }
@@ -250,6 +252,11 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         if k != 0 {
             order.push((sx, sy, Draw::Incubator));
         }
+    }
+    let (ax, ay) = crate::prestige::place(g);
+    if g.in_lobby() && v.sees(ax, ay) {
+        let (sx, sy) = v.at(ax, ay);
+        order.push((sx, sy, Draw::Ascendant));
     }
     // Pets first, so every character stands in front of them; the rest back to front by
     // where each touches the ground. A character's position is the middle of its body, so its
@@ -437,6 +444,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Pet(_) => {}
             Draw::Decor(k) => art.decor.draw(c, *k, sx, sy, v.tile),
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
+            Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
             Draw::Bullet(..) => {}
         }
     }

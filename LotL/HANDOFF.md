@@ -1227,3 +1227,20 @@ for 10 s" and "monsters don't stack".
 - Headless test flags: `--report "text"` (opens the window filled), `--report-send`,
   `--admin-tab players|reports|server`, `--admin-do "op:arg:text;..."` (sends raw requests at
   the first other player once the panel arrives; also how to check a non-admin is refused).
+
+### 2026-12-11: character prestige (the Ascendant)
+
+- **The Ascendant** stands on the south-east pad of Pocket Dim (`town::PRESTIGE`, the old free
+  pad). Walk up and press Space (`client/src/prestige.rs`; skin `class-wizard` in a ring of
+  golden light). At `MAX_LEVEL` a character picks one stat and goes back to level 1 with no XP,
+  keeping its gear; the stat goes up for good: +1, or +5 for Health and Magic
+  (`class::PRESTIGE_GAIN`). At most `PRESTIGE_MAX` = 20 picks. Per character only.
+- Kernel: `Character::prestige` (picks per stat, added in `recompute`), `Command::Prestige`
+  (checks the pad, level, limit), `World::restore_prestige` (caps a save at 20).
+  `World::permadeath_at(pos)` is where a permadeath area gets named: a death there wipes the
+  picks. **No area is permadeath yet**, so it returns false.
+- Wire: `ACT_PRESTIGE` (6, `a` = stat). The picks ride at the end of `S_INV` after the bags
+  (8 bytes; the client reads none from an older server), so no protocol bump. Saved as the
+  `prestige=` field (only when non-zero). Stats tab shows `Prestige N/20` beside the level.
+- Headless: `lotl --headless --station prestige ...` walks to her and opens the window.
+  Test: `prestige_resets_the_level_and_keeps_the_stat` (kernel).

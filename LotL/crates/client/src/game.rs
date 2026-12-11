@@ -264,6 +264,8 @@ pub struct Game {
     /// was drunk from (and not dragged out of).
     asked_drink: [u64; QUICK_SLOTS],
     pub bags: Vec<Bag>,
+    /// Prestige picks per stat (`lw_shared::class::Prestige`), with what you wear.
+    pub prestige: lw_shared::class::Prestige,
     pub portals: Vec<Portal>,
     /// The realm's state, from the server once a second: elites slain, elites that close it,
     /// seconds until it collapses (0: not collapsing), and 1 while it is shut.
@@ -355,6 +357,7 @@ impl Game {
             asked_drink: [0; QUICK_SLOTS],
 
             bags: Vec::new(),
+            prestige: [0; lw_shared::class::STAT_COUNT],
             trade: None,
             portals: Vec::new(),
             realm: [0; lw_protocol::REALM_BYTES],
@@ -524,6 +527,11 @@ impl Game {
                     }
                 }
                 self.quick = quick;
+                // After the bags, the prestige picks (none from an older server).
+                let tail = INV_HEAD + 1 + b[INV_HEAD] as usize * BAG_BYTES;
+                if let Some(p) = b.get(tail..tail + lw_shared::class::STAT_COUNT) {
+                    self.prestige.copy_from_slice(p);
+                }
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
                     .take(b[INV_HEAD] as usize)

@@ -1412,7 +1412,7 @@ fn hostile_commands_never_crash_or_mint() {
     let spots = [
         town::station_at(w.town, town::HIDEOUT_PORTAL),
         town::station_at(w.town, town::SHOP),
-        town::station_at(w.town, town::PET_SITTER),
+        town::station_at(w.town, town::PRESTIGE),
         town::station_at(w.town, town::ANVIL),
         w.terrain.chest(0),
         w.terrain.realm(),
@@ -1444,7 +1444,7 @@ fn hostile_commands_never_crash_or_mint() {
             w.chars[id as usize].pos = spots[below(mix(r ^ 5), spots.len() as u32) as usize];
         }
         let (x, y) = (next(), next());
-        let cmd = match below(mix(r ^ 6), 17) {
+        let cmd = match below(mix(r ^ 6), 18) {
             0 => Command::UseQuick(byte(x)),
             1 => Command::UseItem { slot: byte(x) },
             2 => Command::MoveItem { from: byte(x), to: byte(y) },
@@ -1461,6 +1461,7 @@ fn hostile_commands_never_crash_or_mint() {
             13 => Command::Forge { reroll: x & 1 == 0 },
             14 => Command::Recall,
             15 => Command::EnterRealm,
+            16 => Command::Prestige { stat: byte(x) },
             _ => Command::UseItem { slot: byte(x) & 7 },
         };
         w.command(id, cmd);
@@ -1472,4 +1473,69 @@ fn hostile_commands_never_crash_or_mint() {
         }
     }
     w.exchange.check().unwrap();
+}
+
+/// Prestige: only at the Ascendant and only at the highest level; back to level 1 with the
+/// picked stat raised for good, at most `PRESTIGE_MAX` times; restored saves are capped.
+#[test]
+fn prestige_resets_the_level_and_keeps_the_stat() {
+    use lw_kernel::class::*;
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 22, KNIGHT);
+    w.set_online(id, true);
+    let me = |w: &World| w.chars[id as usize];
+    let at = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::PRESTIGE);
+    w.chars[id as usize].pos = at;
+    // Below the highest level nothing happens.
+    w.chars[id as usize].level = MAX_LEVEL - 1;
+    w.command(id, Command::Prestige { stat: ATT as u8 });
+    w.step();
+    assert_eq!((me(&w).level, me(&w).prestige), (MAX_LEVEL - 1, [0; STAT_COUNT]));
+    // Away from the Ascendant nothing happens either.
+    w.chars[id as usize].level = MAX_LEVEL;
+    w.chars[id as usize].pos = w.terrain.lobby();
+    w.command(id, Command::Prestige { stat: ATT as u8 });
+    w.step();
+    assert_eq!(me(&w).level, MAX_LEVEL);
+    // At her: level 1, the stat raised on top of level 1's.
+    w.chars[id as usize].pos = at;
+    w.chars[id as usize].xp = 50;
+    w.command(id, Command::Prestige { stat: ATT as u8 });
+    w.step();
+    assert_eq!((me(&w).level, me(&w).xp, me(&w).prestige[ATT]), (1, 0, 1));
+    let base = stats_at(KNIGHT, 22, 1);
+    let worn = me(&w).stats[DEF] - base[DEF];
+    w.chars[id as usize].level = MAX_LEVEL;
+    w.command(id, Command::Prestige { stat: HP as u8 });
+    w.step();
+    assert_eq!(me(&w).prestige[HP], 1);
+    assert_eq!(me(&w).stats[DEF] - base[DEF], worn, "defense untouched");
+    // A nonsense stat does nothing.
+    w.chars[id as usize].level = MAX_LEVEL;
+    w.command(id, Command::Prestige { stat: 200 });
+    w.step();
+    assert_eq!((me(&w).level, prestiges(&me(&w).prestige)), (MAX_LEVEL, 2));
+    // Up to the limit, never past it.
+    for _ in 0..30 {
+        w.chars[id as usize].level = MAX_LEVEL;
+        w.command(id, Command::Prestige { stat: SPD as u8 });
+        w.step();
+    }
+    assert_eq!(prestiges(&me(&w).prestige), PRESTIGE_MAX);
+    assert_eq!(me(&w).level, MAX_LEVEL, "the 21st is refused");
+    // The bonus is exactly the picks.
+    w.chars[id as usize].recompute();
+    let mut no_bonus = me(&w);
+    no_bonus.prestige = [0; STAT_COUNT];
+    no_bonus.recompute();
+    let gain = prestige_bonus(&me(&w).prestige);
+    for k in 0..STAT_COUNT {
+        assert_eq!(me(&w).stats[k] - no_bonus.stats[k], gain[k], "{}", STAT_NAMES[k]);
+    }
+    assert_eq!(gain[HP], PRESTIGE_GAIN[HP]);
+    // A save with too many picks comes back capped.
+    w.restore_prestige(id, [20, 20, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(me(&w).prestige, [20, 0, 0, 0, 0, 0, 0, 0]);
+    w.audit().expect("prestige mints nothing");
 }

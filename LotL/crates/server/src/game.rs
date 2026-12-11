@@ -205,6 +205,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
             h.world.restore_pets(ch, book, secs_left);
         }
+        if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
+            h.world.restore_prestige(ch, persist::parse_prestige(&saved));
+        }
         h.world.restore_trade(ch, &s.vault, &s.offers);
         if !s.extra.is_empty() {
             extras.insert(ch, s.extra);
@@ -275,7 +278,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             }
                             let c = &h.world.chars[ch as usize];
                             let offers = h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect();
-                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers, extra: extras.remove(&ch).unwrap_or_default() }));
+                            owners.bury(&persist::line(&persist::Saved { name: name.clone(), account: account.clone(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank: c.bank, inv: c.inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers, extra: extras.remove(&ch).unwrap_or_default() + &prestige_field(&h.world, ch) }));
                             accounts.remove(&key);
                             owners.of.remove(&ch);
                             save_now = true;
@@ -585,7 +588,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
                     inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
                 }
-                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) });
+                text += &persist::line(&persist::Saved { name: name.to_string(), account: owners.of.get(&ch).cloned().unwrap_or_default(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &prestige_field(&h.world, ch) });
             }
             let _ = saver.send(text);
         }
@@ -619,6 +622,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
 }
 
 /// A character's pets as a save field (`\tpets=...`), or nothing if it has never had any.
+fn prestige_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let p = world.chars[ch as usize].prestige;
+    if p == [0; lw_kernel::class::STAT_COUNT] { String::new() } else { format!("\tprestige={}", p.map(|n| n.to_string()).join(",")) }
+}
+
 fn pets_field(world: &lw_kernel::world::World, ch: u32) -> String {
     world.pet_book(ch).filter(|b| !b.is_empty()).map_or(String::new(), |b| format!("\tpets={}", b.save(world.pet_hatch_secs(ch))))
 }
@@ -805,6 +813,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_ENTER => h.world.command(ch, Command::EnterRealm),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
         ACT_FORGE => h.world.command(ch, Command::Forge { reroll: a != 0 }),
+        ACT_PRESTIGE => h.world.command(ch, Command::Prestige { stat: a }),
         ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),
         _ => {}
     }

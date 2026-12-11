@@ -146,6 +146,11 @@ pub fn take_field(extra: &mut String, key: &str) -> Option<String> {
     found
 }
 
+/// The `prestige=` field: picks per stat, comma-separated. Anything unreadable is a 0.
+pub fn parse_prestige(v: &str) -> lw_kernel::class::Prestige {
+    parse_list(v)
+}
+
 /// Read one line of any version this server has ever written.
 fn parse(l: &str) -> Option<Saved> {
     let f: Vec<&str> = l.split('\t').collect();
@@ -274,6 +279,12 @@ pub fn saver(path: PathBuf) -> Sender<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prestige_field_reads_leniently() {
+        assert_eq!(parse_prestige("1,2,x,0,0,0,0,3"), [1, 2, 0, 0, 0, 0, 0, 3]);
+        assert_eq!(parse_prestige(""), [0; 8]);
+    }
 
     #[test]
     fn saves_survive_new_fields_old_versions_and_round_trips() {

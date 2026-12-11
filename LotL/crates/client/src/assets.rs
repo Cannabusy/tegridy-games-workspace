@@ -354,7 +354,7 @@ impl Art {
             // show at every size the atlas keeps. Zooming after this rebuilds nothing.
             self.shots = Shots::with_art(&self.content, tile_px, Some(&self.sprites));
             self.shots_read = true;
-            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).chain(crate::pets::sitter_skin(&self.content)).collect();
+            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).chain(crate::pets::sitter_skin(&self.content)).chain(crate::prestige::skin(&self.content)).collect();
             skins.sort_unstable();
             skins.dedup();
             self.atlas.warm(&skins);

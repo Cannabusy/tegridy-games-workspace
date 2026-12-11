@@ -282,6 +282,7 @@ impl Tracker {
                     inv_bytes.extend_from_slice(&g.to_le_bytes());
                 }
             }
+            inv_bytes.extend_from_slice(&c.prestige);
             inv_at[c.id as usize] = (c.inv_rev, from as u32, (inv_bytes.len() - from) as u32);
         }
 

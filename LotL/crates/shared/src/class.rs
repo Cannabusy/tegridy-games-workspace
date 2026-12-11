@@ -61,6 +61,28 @@ pub const WIS: usize = 7;
 pub const STAT_NAMES: [&str; STAT_COUNT] = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"];
 pub type Stats = [u16; STAT_COUNT];
 
+// ---- Prestige -------------------------------------------------------------------------------
+
+/// Prestige: a character at `MAX_LEVEL` can go back to level 1 at the Ascendant in Pocket Dim
+/// and pick one stat to raise for good. Per character, never carried to another, and lost if
+/// the character dies somewhere permadeath. At most this many times.
+pub const PRESTIGE_MAX: u8 = 20;
+/// How much one prestige pick adds to each stat. Health and mana count in bigger numbers than
+/// the rest (a level gives 20-30 health but 0-3 attack), so a pick there is worth five.
+pub const PRESTIGE_GAIN: [u16; STAT_COUNT] = [5, 5, 1, 1, 1, 1, 1, 1];
+/// Picks per stat, as saved and sent.
+pub type Prestige = [u8; STAT_COUNT];
+
+/// How many times a character has prestiged.
+pub fn prestiges(p: &Prestige) -> u8 {
+    p.iter().map(|&n| n as u32).sum::<u32>().min(255) as u8
+}
+
+/// What the prestige picks add to each stat.
+pub fn prestige_bonus(p: &Prestige) -> Stats {
+    std::array::from_fn(|i| p[i] as u16 * PRESTIGE_GAIN[i])
+}
+
 pub const CLASS_COUNT: usize = 8;
 /// Slot 0 was the Priest; the Paladin has it now (the same healer's numbers, with art).
 pub const PALADIN: u8 = 0;

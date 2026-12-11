@@ -24,6 +24,7 @@
 
 mod admin;
 mod anvil;
+mod prestige;
 mod audio;
 mod assets;
 mod chat;
@@ -332,6 +333,7 @@ fn main() {
     let mut hud = ui::Hud::default();
     let mut stations = trade::Trade::default();
     let mut anvil = anvil::Anvil::default();
+    let mut ascend = prestige::Prestige::default();
     let mut talk = chat::Chat::default();
     let mut admin = admin::Admin::default();
     let mut reporter = report::Reporter::default();
@@ -447,7 +449,7 @@ fn main() {
                 }
             }
             // Chat first: while a line is being typed, the keys are the chat's alone.
-            let can_talk = page == ui::Page::Closed && stations.open.is_none() && !anvil.open && !g.pets.open && !reporter.open && g.have_state;
+            let can_talk = page == ui::Page::Closed && stations.open.is_none() && !anvil.open && !ascend.open && !g.pets.open && !reporter.open && g.have_state;
             if let Some(text) = talk.keys(&mut ev, can_talk) {
                 link.send(&lw_protocol::chat::encode_say(&text));
             }
@@ -483,7 +485,7 @@ fn main() {
                 g.pets.open = false;
             } else if settings.binding.is_some() {
                 // Esc while choosing a key on the Controls page only cancels that.
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (reporter.esc() || admin.esc() || stations.esc() || anvil.esc())) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (reporter.esc() || admin.esc() || stations.esc() || anvil.esc() || ascend.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -511,11 +513,14 @@ fn main() {
             let at_portal = g.portal_here().is_some();
             let at_anvil = anvil::near(g);
             let at_pets = g.at_sitter();
-            let at_station = trade::station(g).is_some() || at_anvil || at_pets;
+            let at_ascend = prestige::near(g);
+            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
             } else if ev.hit(KEY_SPACE) && at_anvil && !menu_open {
                 anvil.space();
+            } else if ev.hit(KEY_SPACE) && at_ascend && !menu_open {
+                ascend.space();
             } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
                 g.pets.open = !g.pets.open;
             } else if ev.hit(KEY_SPACE) && at_station && !menu_open {
@@ -543,7 +548,13 @@ fn main() {
                     Controls::default()
                 } else if let (true, Some(want)) = (args.headless, &args.station) {
                     // Pets: into the hideout as for the bank, then over to the Pet Sitter.
-                    let (mv, act) = if want == "pets" && g.map.in_hideout(g.pos) { (pets::visit(g), None) } else { stations.visit(g, if want == "pets" { "bank" } else { want }) };
+                    let (mv, act) = if want == "prestige" {
+                        let mv = prestige::visit(g);
+                        if mv.is_none() && !ascend.open {
+                            ascend.space();
+                        }
+                        (mv, None)
+                    } else if want == "pets" && g.map.in_hideout(g.pos) { (pets::visit(g), None) } else { stations.visit(g, if want == "pets" { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
                         last_act = now;
                         g.action(link, kind, 0, 0);
@@ -630,6 +641,11 @@ fn main() {
                 g.action(link, ACT_FORGE, reroll as u8, 0);
             }
             hud.busy |= over_anvil;
+            let (ascend_stat, over_ascend) = ascend.frame(&mut canvas, &art, g, &ev, view_w);
+            if let Some(stat) = ascend_stat {
+                g.action(link, ACT_PRESTIGE, stat, 0);
+            }
+            hud.busy |= over_ascend;
             stations.pack_hover = hud.hover.filter(|&at| (lw_shared::item::AT_PACK..lw_shared::item::AT_BAG).contains(&at)).map(|at| at - lw_shared::item::AT_PACK);
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
                 g.trade_req(link, &req);

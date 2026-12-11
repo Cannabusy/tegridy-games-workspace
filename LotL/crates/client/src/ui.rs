@@ -571,7 +571,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let full = ["Health", "Magic", "Attack", "Defense", "Speed", "Dexterity", "Vitality", "Wisdom"];
             let what = ["", "", "Damage you deal", "Damage taken off each hit", "How fast you move", "How fast you attack", "Health you regain", "Magic you regain"];
             let mut ly = top;
-            c.text(small, x, ly, &format!("Level {}   {}% to the next", me.level, me.xp_pct), RESIN);
+            let pr = lw_shared::class::prestiges(&g.prestige);
+            let pr = if pr > 0 { format!("   Prestige {pr}/{}", lw_shared::class::PRESTIGE_MAX) } else { String::new() };
+            c.text(small, x, ly, &clip_text(small, &format!("Level {}   {}% to the next{pr}", me.level, me.xp_pct), w), RESIN);
             ly += 22;
             for k in 2..8 {
                 let v = me.stats[k - 2] as i32;

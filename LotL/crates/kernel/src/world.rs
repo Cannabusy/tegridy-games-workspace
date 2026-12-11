@@ -65,6 +65,9 @@ pub enum Command {
     /// The Smith, in town: upgrade the worn weapon a tier (keeping and growing its
     /// enchantments), or reroll its enchantments. Paid in gold.
     Forge { reroll: bool },
+    /// The Ascendant, in town: a character at the highest level goes back to level 1 and
+    /// raises this stat for good (`class::PRESTIGE_GAIN`), up to `PRESTIGE_MAX` times.
+    Prestige { stat: u8 },
     Deposit,
     Craft { potions: u32 },
     Upgrade,
@@ -125,6 +128,8 @@ pub struct Character {
     pub mp: i32,
     pub level: u16,
     pub xp: u32,
+    /// Prestige picks per stat: added to the stats for life, lost on a permadeath death.
+    pub prestige: Prestige,
     pub weapon: u8,
     /// Carried gold, at risk on death.
     pub gold: i64,
@@ -345,10 +350,13 @@ impl Character {
         item::item(self.equip[item::ABILITY as usize]).map(|i| i.tier)
     }
 
-    /// Stats from class, seed and level, plus what is worn. Health and mana keep their
-    /// values, capped at the new maximums.
+    /// Stats from class, seed and level, plus prestige and what is worn. Health and mana keep
+    /// their values, capped at the new maximums.
     pub fn recompute(&mut self) {
         let mut s = stats_at(self.class, self.seed, self.level);
+        for (v, b) in s.iter_mut().zip(prestige_bonus(&self.prestige)) {
+            *v += b;
+        }
         // What worn gear adds, then the enchantments that work on that: more of a stat's
         // gear bonus (Relative), or part of one stat's bonus turned into another (Convert).
         let mut gear = [0i32; STAT_COUNT];
@@ -915,6 +923,7 @@ impl World {
             mp: class(class_id).base[MP] as i32,
             level: 1,
             xp: 0,
+            prestige: [0; STAT_COUNT],
             weapon: 0,
             gold: 0,
             bank: START_GOLD,
@@ -1024,6 +1033,26 @@ impl World {
         }
         c.inv_rev += 1;
         c.refresh();
+    }
+
+    /// Put a saved character's prestige back (after `restore_character`). Picks past the
+    /// limit are dropped, last stats first.
+    pub fn restore_prestige(&mut self, id: u32, saved: Prestige) {
+        let c = &mut self.chars[id as usize];
+        let mut left = PRESTIGE_MAX as u32;
+        c.prestige = saved.map(|n| {
+            let k = (n as u32).min(left);
+            left -= k;
+            k as u8
+        });
+        c.inv_rev += 1;
+        c.refresh();
+    }
+
+    /// Whether dying here costs a character its prestige. No area is permadeath yet; this is
+    /// where one is named when it comes, and death wipes the picks for it.
+    pub fn permadeath_at(&self, _p: V2) -> bool {
+        false
     }
 
     /// Put one more enemy into the realm at `pos`, belonging to no camp: it does not come
@@ -1882,6 +1911,15 @@ impl World {
             return;
         }
         // Death: respawn in town later, lose part of what was carried, pay for gear repair.
+        // Where death is permanent, the prestige picks go with it.
+        let pos = c.pos;
+        if self.permadeath_at(pos) {
+            let c = &mut self.chars[id as usize];
+            c.prestige = [0; STAT_COUNT];
+            c.inv_rev += 1;
+            c.recompute();
+        }
+        let c = &mut self.chars[id as usize];
         c.deaths += 1;
         c.dead_until = tick + RESPAWN;
         c.input = Input::default();
@@ -2861,6 +2899,18 @@ impl World {
                 c.equip[0] = if reroll { item::reroll(c.equip[0], r) } else { item::smith_upgrade(c.equip[0], item::weapon(c.class, w.tier + 1), r) };
                 c.inv_rev += 1;
                 c.recompute();
+            }
+            // Only at the Ascendant, at the highest level, and not past the limit.
+            Command::Prestige { stat } if in_town && c.pos.dist2(crate::town::station_at(self.terrain.lobby(), crate::town::PRESTIGE)) <= sq(crate::town::STATION_REACH) => {
+                let stat = stat as usize;
+                if stat >= STAT_COUNT || c.level < MAX_LEVEL || prestiges(&c.prestige) >= PRESTIGE_MAX || !c.alive() {
+                    return;
+                }
+                c.prestige[stat] += 1;
+                c.level = 1;
+                c.xp = 0;
+                c.inv_rev += 1;
+                c.refresh();
             }
             Command::Deposit if in_town => {
                 c.bank += c.gold;

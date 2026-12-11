@@ -30,7 +30,8 @@ pub const S_SNAP: u8 = 2;
 pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
 /// `op, worn[4], pack[12], quick slots[4] (consumable kind u8, count u8), bags, then per bag:
-/// x, y (u16, 1/16 tile), items[8]`. Every item is a u64 `Gear`: base id and enchantments.
+/// x, y (u16, 1/16 tile), items[8]`, then the prestige picks per stat (u8 x 8; an older server
+/// sends none). Every item is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
 pub const INV_HEAD: usize = 1 + 8 * (4 + 12) + 2 * 4;
 pub const BAG_BYTES: usize = 4 + 8 * 8;
@@ -69,6 +70,8 @@ pub const ACT_ENTER: u8 = 3;
 pub const ACT_USE: u8 = 4;
 /// The Smith, in the lobby: `a` 0 upgrades the worn weapon, 1 rerolls its enchantments.
 pub const ACT_FORGE: u8 = 5;
+/// The Ascendant, in the lobby: prestige at the highest level, raising stat `a` (`lw_shared::class::STAT_NAMES`).
+pub const ACT_PRESTIGE: u8 = 6;
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;
 pub const ACTION_BYTES: usize = 5;
