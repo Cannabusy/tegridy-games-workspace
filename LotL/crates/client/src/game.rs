@@ -891,9 +891,15 @@ impl Game {
             self.struck = c.aim;
             // Your own attacks only: nobody else's ever make a sound.
             // Its own shot's sound (weapons with their own projectile look have their own slot),
-            // else the family's.
+            // else the family's. Austin: the Paladin, Archer and Hunter sound like the Riot
+            // Officer whatever they wield.
             let own = w.shot_in(&self.content);
-            crate::audio::attack(&self.content.shot(self.content.weapon_shot(self.equip[0], own)).id, &self.content.shot(own).id);
+            if matches!(self.class, PALADIN | ARCHER | HUNTER) {
+                let riot = &self.content.shot(class(RIOT).weapon.shot_in(&self.content)).id;
+                crate::audio::attack(riot, riot);
+            } else {
+                crate::audio::attack(&self.content.shot(self.content.weapon_shot(self.equip[0], own)).id, &self.content.shot(own).id);
+            }
             let far = status::far(((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8, self.smask());
             self.vols.push(Vol {
                 origin: self.pos,

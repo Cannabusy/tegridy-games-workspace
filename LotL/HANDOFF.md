@@ -1061,8 +1061,8 @@ for 10 s" and "monsters don't stack".
 - Effects: only the local player's own attack (`audio::attack(shot id, family shot id)`) and
   ability (`audio::cast`) in `Game::tick`, and button clicks (`ui::button`). Never other
   players, residents or monsters (Austin). Named by shot id; `content/sounds/<name>.wav`
-  replaces a placeholder (`content/sounds/README.txt`). Austin: Paladin, Archer and Arbalest
-  use the Riot Officer's sounds (baton swing; Shield Charge thump for Longshot and Bolt
+  replaces a placeholder (`content/sounds/README.txt`). Austin: Paladin, Archer and Hunter
+  use the Riot Officer's sounds (baton swing, forced by class in `Game::tick`; Shield Charge thump for Longshot and Bolt
   Storm); the Paladin's Mend is a soft low swell. Voice lines: `audio::voice(name)` plays
   `content/sounds/voice/<name>.wav` on the Voice channel (none yet).
 - Volumes: Esc > Settings > Sound, five sliders (master, music, effects, interface, voice),
