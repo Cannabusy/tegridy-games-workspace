@@ -881,6 +881,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             format!("server holds {} input{} of yours", me.queue, if me.queue == 1 { "" } else { "s" }),
             format!("prediction: {} corrections, worst {:.3} tiles", g.stats.corrections, g.stats.worst_error),
             format!("world: {} seats, {} known nearby, camera {:.0} deg", g.seats, g.ents.len(), view.angle as f32 * 360.0 / 65536.0),
+            crate::audio::status(),
         ];
         let lw = lines.iter().map(|l| small.width(l)).max().unwrap_or(0) + 20;
         skin::boxed(c, 12, 70, lw, lines.len() as i32 * 18 + 12);
@@ -1067,6 +1068,7 @@ impl Default for Settings {
 impl Settings {
     pub fn load(path: &std::path::Path) -> Settings {
         let mut s = Settings::default();
+        let mut volumes_current = false;
         for line in std::fs::read_to_string(path).unwrap_or_default().lines() {
             let Some((k, v)) = line.split_once('=') else { continue };
             let (k, v) = (k.trim(), v.trim());
@@ -1090,6 +1092,8 @@ impl Settings {
                     }
                 }
                 "interact_key" => s.keys.interact = v.parse().unwrap_or(b'F'),
+                // Volumes saved before `volume_set=2` were the old, far too quiet defaults.
+                "volume_set" => volumes_current = v == "2",
                 "volume_master" => s.sound.master = num.unwrap_or(s.sound.master).min(100),
                 "volume_music" => s.sound.music = num.unwrap_or(s.sound.music).min(100),
                 "volume_effects" => s.sound.effects = num.unwrap_or(s.sound.effects).min(100),
@@ -1097,6 +1101,9 @@ impl Settings {
                 "volume_voice" => s.sound.voice = num.unwrap_or(s.sound.voice).min(100),
                 _ => {}
             }
+        }
+        if !volumes_current {
+            s.sound = Default::default();
         }
         // Saved before interact existed, health was on F: move it to interact's old place.
         let interact = s.keys.interact;
@@ -1111,7 +1118,7 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=2\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
             self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);

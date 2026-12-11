@@ -1066,9 +1066,11 @@ for 10 s" and "monsters don't stack".
   Storm); the Paladin's Mend is a soft low swell. Voice lines: `audio::voice(name)` plays
   `content/sounds/voice/<name>.wav` on the Voice channel (none yet).
 - Volumes: Esc > Settings > Sound, five sliders (master, music, effects, interface, voice),
-  saved in settings.cfg as `volume_*`. Defaults 70/50/50/40/80; sliders are squared.
-- Troubleshooting on Windows: set `LOTL_SOUND_LOG=C:\path\sound.log` before starting the game;
-  a missing device or an unreadable track is written there.
+  saved in settings.cfg as `volume_*`. Defaults 100/80/35/30/80 (sliders are squared); settings saved before `volume_set=2` get the new defaults. The first defaults (70/50) made music about -45 dB, which is why Austin heard none.
+- Troubleshooting: `sound.log` beside the exe (rewritten each start) logs the device, every
+  music change and a level line every 20 s; the F3 panel shows a live sound line.
+  `LOTL_SOUND_WAV=file` runs the mixer with no device (any OS, headless too) and writes what it
+  would have played, which is how the quiet-music bug was found.
 - Preview the placeholders: `LOTL_SOUND_DUMP=dir cargo test --release -p lw-client dump_sounds
   -- --ignored` writes each as a .wav.
 

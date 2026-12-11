@@ -76,6 +76,8 @@ pub struct Mixer {
     read_rx: Receiver<(PathBuf, Option<Arc<[u8]>>)>,
     /// Problems worth a line in the sound log.
     pub notes: Vec<String>,
+    /// The loudest music sample since the last status, before the volume sliders.
+    music_peak: f32,
 }
 
 /// Music under the sliders: full scale, the tracks are mastered for it.
@@ -99,6 +101,7 @@ impl Mixer {
             read_tx,
             read_rx,
             notes: Vec::new(),
+            music_peak: 0.0,
         }
     }
 
@@ -163,6 +166,7 @@ impl Mixer {
         let Some(data) = self.files.get(&track.path).cloned() else { return };
         match mp3::Stream::new(data) {
             Ok(src) => {
+                self.notes.push(format!("music: playing {} ({} Hz, {} channels)", track.path.display(), src.rate, src.channels));
                 let step = src.rate as f64 / RATE as f64;
                 self.decks.push(Deck { path: track.path, src, frames: Vec::new(), at: 0.0, step, gain: track.gain, level: 0.0, target: 1.0, speed, used: self.clock });
             }
@@ -174,6 +178,21 @@ impl Mixer {
                 self.decks.remove(k);
             }
         }
+    }
+
+    /// One line on what is playing, for the F3 panel and the log.
+    pub fn status(&mut self) -> String {
+        let v = self.volumes;
+        let now = self.decks.iter().filter(|d| d.target > 0.0).map(|d| d.path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect::<Vec<_>>().join(", ");
+        let peak = std::mem::take(&mut self.music_peak);
+        let state = if !self.reading.is_empty() {
+            "loading".to_string()
+        } else if now.is_empty() {
+            "none".to_string()
+        } else {
+            format!("{now} (peak {:.0}%, out {:.1}%)", peak * 100.0, peak * v.music_amp() * 100.0)
+        };
+        format!("sound: music {state}; vol master {} music {} fx {}; {} sfx", v.master, v.music, v.effects, self.voices.len())
     }
 
     /// Mix the next `out.len() / 2` stereo frames (left, right, left, ...).
@@ -209,6 +228,7 @@ impl Mixer {
                 // Equal-power fades: a crossfade does not dip in the middle.
                 let g = (d.level * std::f32::consts::FRAC_PI_2).sin() * d.gain * music;
                 let s = d.next();
+                self.music_peak = self.music_peak.max(s[0].abs() * d.level);
                 a[0] += s[0] * g;
                 a[1] += s[1] * g;
             }

@@ -20,6 +20,7 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 mod mixer;
+mod null;
 mod mp3;
 mod mp3_tables;
 mod synth;
@@ -47,7 +48,9 @@ pub struct Volumes {
 
 impl Default for Volumes {
     fn default() -> Volumes {
-        Volumes { master: 70, music: 50, effects: 50, ui: 40, voice: 80 }
+        // Music was far too quiet at first (master 70, music 50 came out near -45 dB): music
+        // now sits at about -20 dB on average, effects as before.
+        Volumes { master: 100, music: 80, effects: 35, ui: 30, voice: 80 }
     }
 }
 
@@ -101,6 +104,37 @@ pub struct Track {
 }
 
 static OUT: OnceLock<Sender<Cmd>> = OnceLock::new();
+/// What the sound is doing, for the F3 panel (set by the sound thread).
+static STATUS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// `sound.log` beside the game: what sound did at start and any trouble since.
+static LOG: OnceLock<PathBuf> = OnceLock::new();
+
+/// One line of sound status for the F3 panel.
+pub fn status() -> String {
+    let s = STATUS.lock().map(|s| s.clone()).unwrap_or_default();
+    if s.is_empty() {
+        "sound: off (no sound in this build or run)".into()
+    } else {
+        s
+    }
+}
+
+pub(crate) fn set_status(s: String) {
+    if let Ok(mut st) = STATUS.lock() {
+        *st = s;
+    }
+}
+
+/// Add a line to `sound.log` (and LOTL_SOUND_LOG, if set).
+pub(crate) fn log(line: &str) {
+    use std::io::Write;
+    let paths = LOG.get().cloned().into_iter().chain(std::env::var_os("LOTL_SOUND_LOG").map(PathBuf::from));
+    for path in paths {
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(f, "{line}");
+        }
+    }
+}
 
 fn send(cmd: Cmd) {
     if let Some(tx) = OUT.get() {
@@ -110,15 +144,32 @@ fn send(cmd: Cmd) {
 
 /// Start sound: on Windows with a window, the mixer and the music player. Elsewhere nothing
 /// plays and every call is ignored.
-pub fn start(content: &Path, volumes: Volumes, on: bool) {
+pub fn start(content: &Path, volumes: Volumes, on: bool, log_file: PathBuf) {
+    // Testing anywhere (headless too): the mixer into a .wav instead of a device.
+    if let Some(wav) = std::env::var_os("LOTL_SOUND_WAV") {
+        let _ = std::fs::write(&log_file, "");
+        let _ = LOG.set(log_file);
+        if let Some(tx) = null::start(load_sounds(&content.join("sounds")), volumes, wav.into()) {
+            let _ = OUT.set(tx);
+        }
+        return;
+    }
     if !on {
         return;
     }
+    // A fresh log each start.
+    let _ = std::fs::write(&log_file, "");
+    let _ = LOG.set(log_file);
     #[cfg(windows)]
     {
         let sounds = load_sounds(&content.join("sounds"));
-        if let Some(tx) = win32::start(sounds, volumes) {
-            let _ = OUT.set(tx);
+        let music = content.join("music");
+        log(&format!("sound: {} effects; music folder {} ({}); volumes {:?}", sounds.len(), music.display(), if music.join("music.cfg").is_file() { "music.cfg found" } else { "NO music.cfg" }, volumes));
+        match win32::start(sounds, volumes) {
+            Some(tx) => {
+                let _ = OUT.set(tx);
+            }
+            None => log("sound: the sound thread did not start"),
         }
     }
     #[cfg(not(windows))]
@@ -149,6 +200,7 @@ pub fn load_sounds(dir: &Path) -> HashMap<String, Vec<f32>> {
 }
 
 pub fn set_volumes(v: Volumes) {
+    log(&format!("volumes {v:?}"));
     send(Cmd::Volumes(v));
 }
 
@@ -307,6 +359,10 @@ impl Director {
     /// Update and send any change to the player.
     pub fn play(&mut self, scene: &Scene) {
         if let Some((track, fade)) = self.update(scene) {
+            match &track {
+                Some(t) => log(&format!("music: {scene:?} -> {} ({})", t.path.display(), if t.path.is_file() { "file found" } else { "FILE MISSING" })),
+                None => log(&format!("music: {scene:?} -> silence (music.cfg has no track for it)")),
+            }
             send(Cmd::Music(track, fade));
         }
     }

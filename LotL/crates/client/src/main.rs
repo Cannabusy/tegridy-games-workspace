@@ -326,7 +326,7 @@ fn main() {
         None => ui::Page::Closed,
     };
     // Sound: only with a window (a headless run is silent). Music follows where you are.
-    audio::start(&dir, settings.sound, !args.headless);
+    audio::start(&dir, settings.sound, !args.headless, beside("sound.log"));
     let mut director = audio::Director::new(audio::MusicMap::load(&dir.join("music")));
     let mut volumes = settings.sound;
     let mut boss_heard: Option<(String, f64)> = None;

@@ -56,25 +56,20 @@ pub fn start(sounds: HashMap<String, Vec<f32>>, volumes: Volumes) -> Option<Send
     Some(tx)
 }
 
-/// With LOTL_SOUND_LOG set to a file's path (the game has no console), sound trouble is
-/// added to that file.
-fn log(line: &str) {
-    if let Some(path) = std::env::var_os("LOTL_SOUND_LOG") {
-        use std::io::Write;
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-            let _ = writeln!(f, "{line}");
-        }
-    }
-}
+use super::{log, set_status};
 
 fn run(rx: Receiver<Cmd>, sounds: HashMap<String, Vec<f32>>, volumes: Volumes) {
     let mut mixer = Mixer::new(sounds, volumes);
     let format = WaveFormatEx { format_tag: 1, channels: 2, samples_per_sec: RATE, avg_bytes_per_sec: RATE * 4, block_align: 4, bits_per_sample: 16, cb_size: 0 };
     let mut out = 0isize;
     if unsafe { waveOutOpen(&mut out, WAVE_MAPPER, &format, 0, 0, 0) } != 0 {
-        log("waveOutOpen failed: no sound device, so no sound.");
+        log("sound: waveOutOpen failed: no sound device, so no sound");
+        set_status("sound: no sound device".into());
         return;
     }
+    log("sound: device open, 48 kHz stereo");
+    let mut last_report = std::time::Instant::now();
+    let mut last_log = std::time::Instant::now();
     // The blocks and their headers stay put for as long as the device lives (this thread's).
     let mut bufs: Vec<Vec<i16>> = (0..BLOCKS).map(|_| vec![0i16; BLOCK * 2]).collect();
     let mut hdrs: Vec<WaveHdr> = bufs
@@ -112,6 +107,15 @@ fn run(rx: Receiver<Cmd>, sounds: HashMap<String, Vec<f32>>, volumes: Volumes) {
         }
         for note in mixer.notes.drain(..) {
             log(&note);
+        }
+        if last_report.elapsed() > Duration::from_millis(500) {
+            last_report = std::time::Instant::now();
+            let line = mixer.status();
+            if last_log.elapsed() > Duration::from_secs(20) {
+                last_log = std::time::Instant::now();
+                log(&line);
+            }
+            set_status(line);
         }
         std::thread::sleep(Duration::from_millis(2));
     }
