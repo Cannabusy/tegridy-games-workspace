@@ -128,15 +128,16 @@ pub enum Portal {
 /// The new portal art (`tools/import_portals.py`, "pt-" in the index): name, how tall its
 /// frame stands in tiles, and the glow on the ground under it. Indexed by `Portal::gate`.
 pub const GATES: [(&str, f32, u32); 9] = [
-    ("rift", 4.4, 0x8FD8FF),
-    ("verdant", 3.0, 0x5FE07A),
-    ("tide", 3.0, 0x4FD0F0),
-    ("ember", 3.2, 0xFF7A2A),
-    ("arcane", 3.3, 0xC070FF),
-    ("exit", 4.4, 0xFFC24A),
-    ("overgrown1", 3.5, 0x7FE05A),
-    ("overgrown2", 3.5, 0x7FE05A),
-    ("overgrown3", 3.5, 0x5FD8FF),
+    // Half the size they first had (Austin: they were huge, and stood into walls).
+    ("rift", 2.2, 0x8FD8FF),
+    ("verdant", 1.5, 0x5FE07A),
+    ("tide", 1.5, 0x4FD0F0),
+    ("ember", 1.6, 0xFF7A2A),
+    ("arcane", 1.65, 0xC070FF),
+    ("exit", 2.2, 0xFFC24A),
+    ("overgrown1", 1.75, 0x7FE05A),
+    ("overgrown2", 1.75, 0x7FE05A),
+    ("overgrown3", 1.75, 0x5FD8FF),
 ];
 
 impl Portal {
@@ -233,7 +234,7 @@ impl Props {
                 .map(|(name, tiles, _)| GateArt { open: read(&format!("pt-{name}-open"), *tiles), idle: read(&format!("pt-{name}-idle"), *tiles), close: read(&format!("pt-{name}-close"), *tiles).or_else(|| read(&format!("pt-{name}-break"), *tiles)) })
                 .collect(),
             warp: read("warp", 2.9),
-            teleport: read("pt-teleport", 3.4),
+            teleport: read("pt-teleport", 2.6),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
@@ -280,7 +281,7 @@ impl Props {
                 let grow = open.map_or(1.0, |(o, f)| (f + 1) as f32 / o.frames() as f32);
                 let pulse = 0.85 + 0.15 * (now * 2.4).sin() as f32;
                 // A rift is a narrow tear: a small glow at its foot, not a pool.
-                let size = if matches!(kind, Portal::Realm | Portal::Exit) { 0.45 } else { 0.85 };
+                let size = if matches!(kind, Portal::Realm | Portal::Exit) { 0.25 } else { 0.45 };
                 c.disc(x, y, tile * size * pulse * grow, glow, 34);
                 c.disc(x, y, tile * size * 0.5 * pulse * grow, glow, 34);
                 match open {
@@ -288,7 +289,7 @@ impl Props {
                     None => idle.draw(c, idle.frame_at(now), xi, yi, tile, 1.0, &Look::PLAIN),
                 }
                 if grow >= 1.0 {
-                    motes(c, x, y, tile, glow, now, false);
+                    motes(c, x, y, tile * 0.5, glow, now, false);
                 }
                 return true;
             }
@@ -318,7 +319,7 @@ impl Props {
         }
         let glow = GATES[kind.gate().unwrap_or(0)].2;
         let fade = 1.0 - f as f32 / p.frames() as f32;
-        c.disc(x, y, tile * 0.85 * fade, glow, (60.0 * fade) as u32);
+        c.disc(x, y, tile * 0.45 * fade, glow, (60.0 * fade) as u32);
         p.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &Look::PLAIN);
         true
     }
@@ -336,7 +337,7 @@ impl Props {
         if show > 0.0 {
             p.draw(c, 0, xi, yi, tile, 1.0, &look);
         }
-        motes(c, x, y, tile, 0x8A8A96, now, true);
+        motes(c, x, y, tile * 0.5, 0x8A8A96, now, true);
         true
     }
 

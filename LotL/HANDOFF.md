@@ -1432,3 +1432,7 @@ for 10 s" and "monsters don't stack".
   strip for warping out and in, with a white flash (`Props::warp`, `pt-teleport`).
 - Test: `overgrown_portals_stand_past_the_ditch_for_good`. Protocol unchanged (content hash
   changes, so clients update).
+- Austin's review: every portal and rift drawn at half the size (`props::GATES` heights, their
+  glow and motes, the teleport beam 2.6 tiles), and a portal opening by a wall stands at the
+  nearest clear spot within two tiles instead (`World::portal_spot`: no wall or water in the
+  tiles round it; dropped, keyed, standing and boss way-out portals).

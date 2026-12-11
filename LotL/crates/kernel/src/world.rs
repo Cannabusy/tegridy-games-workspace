@@ -2263,6 +2263,7 @@ impl World {
                 let (close_at, dungeon) = (inst.close_at, inst.dungeon);
                 let off = at.step(QUARTER * 3, tiles(3) as i64);
                 let pos = if terrain::blocked(self.terrain.at(off)) || self.terrain.pocket_at(off) != Some(pocket as usize) { at } else { off };
+                let pos = self.portal_spot(pos);
                 self.portals.push(Portal { pos, dungeon, pocket, expires: close_at });
             }
             // A stage boss of the Abyss opens the gate out of its arena, for everyone.
@@ -2294,11 +2295,32 @@ impl World {
         }
         match self.open_pocket(kind, reserve, None) {
             Some(i) if i != terrain::ABYSS => {
+                let at = self.portal_spot(at);
                 self.portals.push(Portal { pos: at, dungeon: kind, pocket: i as u8, expires: self.tick + secs(life_secs) });
                 true
             }
             _ => false,
         }
+    }
+
+    /// Where a portal opening at `at` stands: there, or the nearest spot within two tiles with
+    /// no wall or water in the tiles round it, so its art does not stand in a wall (Austin).
+    fn portal_spot(&self, at: V2) -> V2 {
+        let clear = |p: V2| (-1..=1).all(|dy| (-1..=1).all(|dx| !terrain::blocked(self.terrain.at(V2::new(p.x + tiles(dx), p.y + tiles(dy))))));
+        if clear(at) {
+            return at;
+        }
+        let mut best: Option<(Fx, V2)> = None;
+        for dy in -4..=4 {
+            for dx in -4..=4 {
+                let p = V2::new(at.x + dx * ONE / 2, at.y + dy * ONE / 2);
+                let d = dx * dx + dy * dy;
+                if d <= 16 && self.terrain.pocket_at(p) == self.terrain.pocket_at(at) && clear(p) && best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, p));
+                }
+            }
+        }
+        best.map_or(at, |(_, p)| p)
     }
 
     /// The legendary dungeon's stages, from `first` on.
