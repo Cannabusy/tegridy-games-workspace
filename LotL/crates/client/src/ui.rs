@@ -387,7 +387,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // A framed block: the place's name on a header strip, the map, then a footer with where
     // you are in the realm and your coordinates.
     let mut map_tip: Option<Tip> = None;
-    let (mw, mh, my) = (w, 160, 34);
+    // A short window gets a shorter map, so the pack and the quick row still fit below.
+    let (mw, mh, my) = (w, (h - 550).clamp(110, 160), 34);
     let p = g.me_at(1.0);
     let (cos, sin) = (view.cos, view.sin);
     skin::boxed(c, x - 6, 8, mw + 12, 26 + mh + 26 + 6);
@@ -584,15 +585,18 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // Slots are 56 px on a 62 px pitch, four across, centred in the panel: what you wear on
     // top, then your pack (four rows). Loot underfoot opens in a panel beside the sidebar, and
     // the consumable quick slots sit on an action bar at the bottom middle of the view.
-    const S: i32 = 56;
-    const PITCH: i32 = 62;
-    let tab = st.tab;
-    let grid_x = x + (w - (4 * PITCH - (PITCH - S))) / 2;
     let quick_n = item::QUICK_SLOTS.min(g.quick.len()) as i32;
     // The consumable quick slots: a small row at the bottom of the sidebar, each the size
     // of a tab button.
     let (qw, qh) = (w / Tab::ALL.len() as i32 - 2, 34);
     let (quick_x, quick_y) = (x + (w - (quick_n * (qw + 2) - 2)) / 2, h - qh - 12);
+    // Slots shrink when the window is short, so five pack rows always end above the quick row.
+    let pitch = ((quick_y - 8 - top + 6) / 5).clamp(40, 62);
+    #[allow(non_snake_case)]
+    let (S, PITCH) = (pitch - 6, pitch);
+    let icon_k = S as f32 / 56.0;
+    let tab = st.tab;
+    let grid_x = x + (w - (4 * PITCH - (PITCH - S))) / 2;
     let dims = |at: u8| if at >= AT_QUICK { (qw, qh) } else { (S, S) };
     let pack_y = top;
     // The Gear tab: weapon and ability on the left of your character, armour and ring on the
@@ -628,12 +632,15 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let (cx, cy) = (x + w / 2, top + 8 + (2 * PITCH + 14) / 2 + 44);
             art.atlas.draw_sized(c, art.class_skin(g.class), IDLE, 16384, At::Time(now), cx, cy, &Look::PLAIN, 56);
             // What each slot holds, by name, under the figure.
-            let mut ly = top + 2 * PITCH + 50;
+            let mut ly = top + 2 * PITCH + 46;
             for k in 0..4usize {
                 let (name, col) = match item::item(g.equip[k]) {
                     Some(it) => (it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST }),
                     None => ("empty".to_string(), MUTE),
                 };
+                if ly + 16 > quick_y - 4 {
+                    break;
+                }
                 c.text(small, x, ly, item::SLOT_NAMES[k], MUTE);
                 c.text(small, x + 70, ly, &clip_text(small, &name, w - 70), col);
                 ly += 20;
@@ -641,7 +648,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let worn: [i32; 8] = std::array::from_fn(|k| g.equip.iter().filter_map(|&e| item::item(e)).map(|it| it.bonus()[k] as i32).sum());
             let names = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"];
             let bonus: Vec<String> = (0..8).filter(|&k| worn[k] != 0).map(|k| format!("{:+} {}", worn[k], names[k])).collect();
-            if !bonus.is_empty() {
+            if !bonus.is_empty() && ly + 22 <= quick_y - 4 {
                 ly += 6;
                 c.text(small, x, ly, &clip_text(small, &format!("From gear: {}", bonus.join("  ")), w), HAZE);
             }
@@ -669,11 +676,13 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 c.text(small, tx, ly + 78, &format!("{} / {} HP   {} / {} MP", me.hp, me.max_hp, me.mp, me.max_mp), MUTE);
             }
             ly += 108;
+            // Stat rows close up in a short window, to leave the quick row its room.
+            let rh = ((quick_y - 6 - ly - 40) / 6).clamp(17, 22);
             for k in 2..8 {
                 let v = me.stats[k - 2] as i32;
-                let over = inside(ev, x - 4, ly - 3, w + 8, 22);
+                let over = inside(ev, x - 4, ly - 3, w + 8, rh);
                 if over {
-                    c.shade(x - 4, ly - 3, w + 8, 22, 0x2C4458, 160);
+                    c.shade(x - 4, ly - 3, w + 8, rh, 0x2C4458, 160);
                     st.tip = Some(what[k]);
                 }
                 // A diamond gem.
@@ -687,8 +696,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 c.text(small, x + w - small.width(&bonus), ly, &bonus, if worn[k] > 0 { HAZE } else { EMBER });
                 let num = v.to_string();
                 c.text(small, x + w - 48 - small.width(&num), ly, &num, FROST);
-                c.fill(x, ly + 19, w, 1, LINE);
-                ly += 22;
+                c.fill(x, ly + rh - 3, w, 1, LINE);
+                ly += rh;
             }
             ly += 4;
             // The weapon and ability in numbers.
@@ -697,6 +706,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, def.weapon.range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
                 format!("Ability: {} ({} MP)", def.ability.name, item::ability_cost(g.class, g.equip[1]).0),
             ] {
+                if ly + 16 > quick_y - 4 {
+                    break;
+                }
                 c.text(small, x, ly, &clip_text(small, &line, w), SOFT);
                 ly += 18;
             }
@@ -715,7 +727,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // Online first (here, then elsewhere), then offline, each by name.
             let mut list: Vec<&lw_protocol::chat::Friend> = g.friends.iter().collect();
             list.sort_by_key(|f| (match f.state { FRIEND_HERE => 0, FRIEND_AWAY => 1, _ => 2 }, f.name.to_ascii_lowercase()));
-            let rows = ((h - 60 - ly - 40) / 22).max(1) as usize;
+            let rows = ((quick_y - 60 - ly - 40) / 22).max(1) as usize;
             if list.is_empty() {
                 for l in ["No friends yet. Press Add and type", "a player's name, or type /add name", "in chat."] {
                     c.text(small, x, ly, l, MUTE);
@@ -767,7 +779,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             if g.ignored.is_empty() {
                 c.text(small, x, ly, "Nobody yet. Or type /ignore name.", MUTE);
             }
-            let room = ((h - 20 - ly) / 22).max(0) as usize;
+            let room = ((quick_y - 20 - ly) / 22).max(0) as usize;
             for name in g.ignored.iter().take(room) {
                 c.text(small, x + 4, ly + 1, &clip_text(small, name, w - 90), SOFT);
                 if button(c, small, ev, x + w - 80, ly - 2, 80, 22, "Unignore", st.friend_menu.is_none()) {
@@ -861,7 +873,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             continue;
         }
         if let (Some(sprite), Some(it)) = (art.icon(id), item::item(id)) {
-            c.blit(sprite, sx + S / 2, sy + S / 2, &Look::PLAIN);
+            c.blit_scaled(sprite, sx + S / 2, sy + S / 2, icon_k, &Look::PLAIN);
             // A stack shows how many.
             if it.slot == item::MATERIAL {
                 let n = item::stack_count(id).to_string();

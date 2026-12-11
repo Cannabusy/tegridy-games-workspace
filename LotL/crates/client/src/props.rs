@@ -176,6 +176,19 @@ impl Props {
         let pulse = 0.85 + 0.15 * (now * 2.4).sin() as f32;
         c.disc(x as f32, y as f32, tile * 0.8 * pulse, glow, 40);
         p.draw(c, p.frame_at(now), x, y, tile, 1.0, &look);
+        motes(c, x as f32, y as f32, tile, glow, now, false);
+        true
+    }
+
+    /// A closed portal (a collapsed realm's): the portal still, grey and faint, with ash
+    /// drifting down. No ground shadow. False without art.
+    pub fn portal_closed(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, now: f64) -> bool {
+        let Some(p) = &self.portals[0] else { return false };
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        let breath = 0.5 + 0.5 * (now * 0.8).sin() as f32;
+        let look = Look { tint: [120, 110, 130], white: 110, alpha: (95.0 + 30.0 * breath) as u32, ..Look::PLAIN };
+        p.draw(c, 0, x, y, tile, 1.0, &look);
+        motes(c, x as f32, y as f32, tile, 0x8A8A96, now, true);
         true
     }
 
@@ -210,6 +223,26 @@ impl Props {
             s.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &tint(color, 256));
         } else {
             c.ring(x, y - t * tile, tile * 0.5, 2.0, color, ((1.0 - t) * 230.0) as u32);
+        }
+    }
+}
+
+/// Motes round a portal at (x, y) (its foot): rising and swirling in `col` while it is open,
+/// or sinking slowly like ash when `closed`.
+fn motes(c: &mut Canvas, x: f32, y: f32, tile: f32, col: u32, now: f64, closed: bool) {
+    const N: usize = 10;
+    for k in 0..N {
+        let speed = if closed { 0.18 } else { 0.55 };
+        let t = ((now * speed + k as f64 * 0.618) % 1.0) as f32;
+        let a = k as f32 * 2.399 + now as f32 * if closed { 0.3 } else { 1.6 };
+        let r = tile * (0.55 - if closed { 0.0 } else { 0.25 * t });
+        let rise = if closed { (1.0 - t) * 2.0 } else { 0.2 + t * 2.1 };
+        let (mx, my) = (x + a.cos() * r, y - rise * tile + a.sin() * r * 0.35);
+        let fade = if closed { (t * (1.0 - t) * 4.0 * 140.0) as u32 } else { ((1.0 - t) * 230.0) as u32 };
+        let size = (tile * 0.05).max(1.5);
+        c.disc(mx, my, size, col, fade);
+        if !closed && k % 3 == 0 {
+            c.disc(mx, my, size * 0.5, 0xFFFFFF, fade);
         }
     }
 }

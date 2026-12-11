@@ -287,8 +287,8 @@ def main():
     index["anvil"] = {"file": "props/anvil.png", "frames": 4, "w": 64, "h": 64, "anchor": [32, 50], "fps": 6}
     make_cave().save(os.path.join(OUT, "cave-hideout.png"))
     index["cave-hideout"] = {"file": "props/cave-hideout.png", "frames": 8, "w": 64, "h": 64, "anchor": [32, 54], "fps": 6}
-    make_portal().save(os.path.join(OUT, "portal-green.png"))
-    index["portal-green"] = {"file": "props/portal-green.png", "frames": 12, "w": 64, "h": 64, "anchor": [32, 54], "fps": 12}
+    # The realm portal is Austin's own sheet again (he preferred it); make_portal is kept
+    # only for reference and is not written.
     for k in ("gate-green", "gate-purple"):
         index.pop(k, None)
     with open(path, "w") as f:

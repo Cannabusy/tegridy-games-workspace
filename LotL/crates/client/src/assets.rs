@@ -31,6 +31,8 @@ pub struct Art {
     pub cursors: crate::cursor::Cursors,
     /// Item icon art (`sprites/items`): key -> 32 px icon. See `icon_key`.
     icon_art: std::collections::BTreeMap<String, Sprite>,
+    /// The same pictures unscaled, for `named_icon`.
+    icon_raw: std::collections::BTreeMap<String, Sprite>,
     /// The side panel's tab icons, in the order of `ui::Tab`, at 2x.
     pub tab_icons: Vec<Sprite>,
     /// Ground texels: one `GROUND_PERIOD` square texture for each kind of tile.
@@ -316,17 +318,22 @@ fn fit_icon(px: &[u8], w: usize, h: usize, fit: usize) -> (Vec<u8>, usize, usize
     lw_draw::gfx::scale_rgba(&big, bw, bh, fit as f32 / (3 * side) as f32)
 }
 
-fn read_icons(dir: &Path) -> std::collections::BTreeMap<String, Sprite> {
+/// The icon sheet's pictures by key: scaled up to fill a slot (`fit_icon`) for item icons,
+/// and as drawn for the named ones (the coin, potions) that windows draw at their own size.
+type Icons = (std::collections::BTreeMap<String, Sprite>, std::collections::BTreeMap<String, Sprite>);
+
+fn read_icons(dir: &Path) -> Icons {
     let mut out = std::collections::BTreeMap::new();
+    let mut raw = std::collections::BTreeMap::new();
     let (Some(index), Some(img)) = (
         lw_shared::pak::read_to_string(dir.join("index.json")).ok().and_then(|t| lw_shared::json::Json::parse(&t).ok()),
         lw_shared::pak::read(dir.join("icons.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()),
     ) else {
-        return out;
+        return (out, raw);
     };
     let cell = index.get("cell").and_then(|c| c.num()).unwrap_or(32.0) as usize;
     let cols = index.get("cols").and_then(|c| c.num()).unwrap_or(16.0) as usize;
-    let Some(lw_shared::json::Json::Obj(icons)) = index.get("icons") else { return out };
+    let Some(lw_shared::json::Json::Obj(icons)) = index.get("icons") else { return (out, raw) };
     for (key, at) in icons {
         let Some(i) = at.num().map(|n| n as usize) else { continue };
         let (x0, y0) = ((i % cols) * cell, (i / cols) * cell);
@@ -337,10 +344,11 @@ fn read_icons(dir: &Path) -> std::collections::BTreeMap<String, Sprite> {
         for y in y0..y0 + cell {
             px.extend_from_slice(&img.rgba[(y * img.w + x0) * 4..(y * img.w + x0 + cell) * 4]);
         }
+        raw.insert(key.clone(), Sprite::from_rgba(&px, cell, cell, cell as i32 / 2, cell as i32 / 2));
         let (px, w, h) = fit_icon(&px, cell, cell, ICON_FIT);
         out.insert(key.clone(), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
     }
-    out
+    (out, raw)
 }
 
 impl Art {
@@ -357,7 +365,8 @@ impl Art {
             props: crate::props::Props::load(&dir.join("sprites")),
             decor: crate::decor::Decor::load(&dir.join("sprites")),
             cursors: crate::cursor::Cursors::load(&dir.join("sprites")),
-            icon_art: read_icons(&dir.join("sprites").join("items")),
+            icon_art: Default::default(),
+            icon_raw: Default::default(),
             tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 26, 1.0),
             texels: Vec::new(),
             warp: Vec::new(),
@@ -370,6 +379,7 @@ impl Art {
             title: fonts.title,
             tag: fonts.tag,
         };
+        (art.icon_art, art.icon_raw) = read_icons(&dir.join("sprites").join("items"));
         crate::skin::init(&dir.join("sprites"));
         (art.texels, art.warp) = lw_draw::ground::textures();
         art.wall_side = lw_draw::ground::wall_side();
@@ -443,6 +453,6 @@ impl Art {
     /// A named icon that is not an item: "coin", "potion-hp", "potion-mp", "scroll", ...
     #[allow(dead_code)]
     pub fn named_icon(&self, key: &str) -> Option<&Sprite> {
-        self.icon_art.get(key)
+        self.icon_raw.get(key)
     }
 }

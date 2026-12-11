@@ -32,14 +32,14 @@
  },
  "portal-green": {
   "file": "props/portal-green.png",
-  "frames": 12,
+  "frames": 8,
   "w": 64,
   "h": 64,
   "anchor": [
    32,
    54
   ],
-  "fps": 12
+  "fps": 10
  },
  "portal-purple": {
   "file": "props/portal-purple.png",
