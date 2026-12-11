@@ -524,6 +524,10 @@ fn read_dungeon(o: &Json, enemies: &[&str]) -> Result<DungeonDef, String> {
         color: color(o, "color", 0xFFFFFF)?,
         minions,
         elites,
+        style: match o.get("style").and_then(Json::str) {
+            None => crate::dens::CAVE,
+            Some(id) => crate::dens::STYLE_IDS.iter().position(|&s| s == id).ok_or_else(|| format!("style: unknown \"{id}\" (one of {:?})", crate::dens::STYLE_IDS))? as u8,
+        },
         legendary: flag(o, "legendary"),
         // Joined up by id once every dungeon is read (see `read_dungeons`' caller).
         next: None,
@@ -952,6 +956,9 @@ impl Content {
                 }
                 if !d.elites.is_empty() {
                     f.push(("elites", Json::Arr(d.elites.iter().map(|&k| enemy_id(k)).collect())));
+                }
+                if d.style != crate::dens::CAVE {
+                    f.push(("style", s(crate::dens::STYLE_IDS[d.style as usize])));
                 }
                 if d.legendary {
                     f.push(("legendary", Json::Bool(true)));

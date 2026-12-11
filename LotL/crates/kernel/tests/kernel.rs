@@ -942,7 +942,7 @@ fn nobody_stays_jammed_in_arena_corners() {
         let (sx, sy) = corners[k % 4];
         let at = V2::new(l.x + sx * (tiles(5) + ONE / 2), l.y + sy * (tiles(5) + ONE / 2));
         let m = h.world.spawn_monster(kind, 1, at) as usize;
-        h.world.monsters[m].home = V2::new(l.x - sx * tiles(12), l.y - sy * tiles(12));
+        h.world.monsters[m].home = V2::new(l.x - sx * tiles(22), l.y - sy * tiles(22));
         mons.push((m, *l));
     }
     for _ in 0..secs(30) {

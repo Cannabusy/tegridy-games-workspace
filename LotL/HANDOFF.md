@@ -932,6 +932,30 @@ for 10 s" and "monsters don't stack".
   gathering pass, and dead members still count, so a party never grows past 10.
 - Test: `roads_are_faster_for_characters` (terrain).
 
+### 2026-12-11: bigger boss lairs, themed dungeons
+
+- **Lairs** (the realm's elites) are 29 tiles across, not 15 (`terrain::LAIR_SIDE`), so there
+  is room to dodge before the boss gives up on you. Doorways are 5 wide; eight pillars stand
+  round an open middle; the floor follows the region (ash with fire pits in a hellscape, snow in
+  the frostlands, sand in the dunes, concrete in ruined towns, stone elsewhere), and the realm's
+  scenery grows inside. The first ring is narrow beside the glade, so it can hold just one.
+- **Dungeons are laid out for their enemies** (`shared/src/dens.rs`, world.json dungeon
+  `style`): `den` (Wolf Den: rough cave chambers and a great den with boulders, bones and skull
+  piles everywhere), `warren` (Goblin Warren: a burrow maze with loops and dead ends, a low hall
+  held up by earth pillars), `fort` (Orc Stronghold: gate yard, palisaded courtyard with barracks
+  huts, a pillared warlord's hall), `keep` (Renegade Keep: concrete corridor, offices with crates,
+  barricaded command hall), `pit` (Demon Pit: an ash ledge round a lava well, fire cracks, an
+  arena with burning pools). Each has its scenery (`decor/index.json` themes `dungeon-<style>`;
+  tools/import_decor.py makes them); the Abyss uses the pit's. A dungeon with no style keeps the
+  old cave. `Terrain::carve_styled` is what the server and client carve with;
+  `Pocket::style` says which. See them all: `cargo run --release -p lw-shared --example dens_map
+  -- SEED out.ppm`.
+- Testing aids: `LOTL_KEY=<dungeon id>` on the server swaps a key to that dungeon into the
+  pack at login (then `lotl --headless --dungeon`); `LOTL_LANDING` now only moves players, so
+  residents don't die in a far lair and crowd Pocket Dim during a test.
+- Tests: `every_style_is_sound` (dens), `styled_dungeons_walk_through_and_lairs_fit`
+  (terrain). Protocol 25.
+
 ## 8. Known issues and limits
 
 - The Windows .exe files were cross-compiled on Linux and checked to need only standard Windows

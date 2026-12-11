@@ -939,6 +939,122 @@
     "broken_tree_shadow1_5",
     "broken_tree_shadow1_2"
    ]
+  },
+  "dungeon-den": {
+   "every": 7,
+   "props": [
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "pile_sculls_shadow1",
+    "pile_sculls_shadow1",
+    "pile_sculls_shadow1",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "rock_shadow2_4",
+    "rock_shadow3_3",
+    "rock_shadow3_1",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5"
+   ]
+  },
+  "dungeon-warren": {
+   "every": 8,
+   "props": [
+    "plant_shadow1_2",
+    "plant_shadow1_3",
+    "plant_shadow2_2",
+    "plant_shadow2_3",
+    "plant_shadow3_1",
+    "plant_shadow3_3",
+    "thorn_plant_shadow1_4",
+    "thorn_plant_shadow1_5",
+    "thorn_plant_shadow1_3",
+    "thorn_plant_shadow3_4",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "broken_tree_shadow1_4",
+    "broken_tree_shadow1_5",
+    "broken_tree_shadow1_2",
+    "broken_tree_shadow2_4",
+    "broken_tree_shadow1_3"
+   ]
+  },
+  "dungeon-fort": {
+   "every": 12,
+   "props": [
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "ruin_shadow1_3",
+    "ruin_shadow1_4",
+    "ruin_shadow1_5",
+    "pile_sculls_shadow1"
+   ]
+  },
+  "dungeon-keep": {
+   "every": 14,
+   "props": [
+    "ruin_shadow1_3",
+    "ruin_shadow1_4",
+    "ruin_shadow1_5",
+    "ruin_shadow2_3",
+    "ruin_shadow2_4",
+    "ruin_shadow3_5",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "bones_shadow1_3",
+    "bones_shadow1_4"
+   ]
+  },
+  "dungeon-pit": {
+   "every": 9,
+   "props": [
+    "eye_plant_shadow1_1",
+    "eye_plant_shadow1_2",
+    "meat_flower_shadow1_2",
+    "meat_flower_shadow1_3",
+    "tentacle_plant_shadow1_3",
+    "many_eyes_plant_shadow1_1",
+    "pustules_shadow1_1",
+    "pustules_shadow1_2",
+    "rock_eyes_shadow1_2",
+    "rock1_shadow1_2",
+    "rock2_shadow2_3",
+    "rock3_shadow1_3",
+    "tubular_plant_shadow1_1",
+    "bones_shadow1_2",
+    "bones_shadow1_5",
+    "jaws_plant_shadow1_1",
+    "ruins_shadow1_3",
+    "ruins_shadow1_4",
+    "ruins_shadow2_3",
+    "pile_sculls_shadow1",
+    "pile_sculls_shadow1"
+   ]
   }
  }
 }

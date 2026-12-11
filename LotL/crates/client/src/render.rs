@@ -206,8 +206,9 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (sx, sy) = v.at(me.0, me.1);
         order.push((sx, sy, Draw::Me));
     }
-    // Scenery out in the realm, on the tiles in view.
-    if g.inside().is_none() && !g.in_lobby() {
+    // Scenery on the tiles in view: the realm's by region, a dungeon's by its style (the
+    // hideout has none).
+    if !g.in_lobby() && g.inside().is_none_or(|slot| slot != g.map.hideout_slot()) {
         let r = (v.w.hypot(v.h) * 0.5 / v.tile) as i32 + 3;
         let (tx, ty) = (v.cx.floor() as i32, v.cy.floor() as i32);
         for y in ty - r..=ty + r {

@@ -71,6 +71,7 @@
   "dungeons": [
     {
       "id": "wolf-den",
+      "style": "den",
       "name": "Wolf Den",
       "tier": 2,
       "minion": "grey-wolf",
@@ -82,6 +83,7 @@
     },
     {
       "id": "goblin-warren",
+      "style": "warren",
       "name": "Goblin Warren",
       "tier": 3,
       "minion": "goblin-scout",
@@ -93,6 +95,7 @@
     },
     {
       "id": "orc-stronghold",
+      "style": "fort",
       "name": "Orc Stronghold",
       "tier": 3,
       "minion": "orc-berserker",
@@ -104,6 +107,7 @@
     },
     {
       "id": "renegade-keep",
+      "style": "keep",
       "name": "Renegade Keep",
       "tier": 4,
       "minion": "renegade-soldier",
@@ -115,6 +119,7 @@
     },
     {
       "id": "demon-pit",
+      "style": "pit",
       "name": "Demon Pit",
       "tier": 5,
       "minion": "demon-spawn",

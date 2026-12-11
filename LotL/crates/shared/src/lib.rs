@@ -9,6 +9,7 @@
 //! make one game out of the engine. Those are files, not code.
 
 pub mod abyss;
+pub mod dens;
 pub mod class;
 pub mod content;
 pub mod dungeon;

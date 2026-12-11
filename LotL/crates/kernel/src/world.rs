@@ -1148,7 +1148,9 @@ impl World {
 
     /// Where the portal sets a character down: somewhere in the glade, different each time.
     fn landing(&self, id: u32, k: usize) -> V2 {
-        if let Some((x, y)) = self.landing_at {
+        // The testing drop point is for players only: residents landing in a far lair would
+        // only die and crowd Pocket Dim.
+        if let Some((x, y)) = self.landing_at.filter(|_| self.chars[id as usize].kind != Kind::Resident) {
             return V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);
         }
         let r = roll(self.cfg.seed ^ ((id as u64) << 20), self.tick, P_LAND);
@@ -2189,7 +2191,7 @@ impl World {
         let (first, count) = (self.instances[i].first as usize, self.instances[i].count as usize);
         // A map of its own, generated for this opening and no other.
         let layout = (roll(self.cfg.seed ^ 0xD0_0D, tick, i as u32) >> 16) as u32;
-        self.terrain.carve(i, layout as u64);
+        self.terrain.carve_styled(i, layout as u64, self.content.dungeon(kind).style);
         let life = if legendary { REALM_SHUT_SECS } else { dungeon::LIMIT_SECS };
         self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout };
         // Stage by stage: the Abyss's stages are the legendary chain's dungeons in turn.

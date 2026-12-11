@@ -654,6 +654,15 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
         }
     }
     h.seats.visitor_login(&mut h.world, &mut h.director, ch);
+    // A testing aid: `LOTL_KEY=<dungeon id>` puts a key to that dungeon in the pack on login,
+    // to look inside it (`livingworld --headless --dungeon`).
+    if let Some(d) = std::env::var("LOTL_KEY").ok().and_then(|id| h.world.content.dungeons.iter().position(|d| d.id == id.trim())) {
+        let c = &mut h.world.chars[ch as usize];
+        let is_key = |g: lw_kernel::item::Gear| lw_kernel::item::item(g).is_some_and(|i| i.slot == lw_kernel::item::KEY);
+        if let Some(free) = c.pack.iter().position(|&g| is_key(g)).or_else(|| c.pack.iter().position(|&g| g == 0)) {
+            c.pack[free] = lw_kernel::item::key(d as u8);
+        }
+    }
     // Logging in pays the account its daily gold, once per calendar day (UTC) on this world.
     let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86_400);
     if owners.claim_daily(account, today) {

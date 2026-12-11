@@ -79,7 +79,9 @@ pub const fn ditch_radius(island: i32) -> Fx {
 /// A boss lair out in the realm: a walled arena with a few doorways and pillars for cover.
 /// Its boss only notices players who come inside (see `Lair::inside`), so it cannot be pulled
 /// out through the walls.
-pub const LAIR_SIDE: i32 = 15;
+/// 29 tiles across (was 15): room to dodge and move before the boss gives up on you (Austin,
+/// 2026-12-11).
+pub const LAIR_SIDE: i32 = 29;
 /// How far from a lair's centre (on either axis) still counts as inside it.
 pub const LAIR_HALF: Fx = tiles(LAIR_SIDE / 2) - ONE / 2;
 
@@ -206,6 +208,7 @@ impl PoiSite {
 }
 
 /// One dungeon instance's place on the map: where you arrive, where things live.
+#[derive(Clone)]
 pub struct Pocket {
     pub entrance: V2,
     pub boss: V2,
@@ -225,11 +228,13 @@ pub struct Pocket {
     /// Gates (map tiles x0, y0, x1, y1, inclusive): gate `g` is wall until stage `g`'s boss
     /// falls (`Terrain::set_gate`).
     pub gates: Vec<(i32, i32, i32, i32)>,
+    /// How it was laid out (`dens::DEN`, ...): which scenery the client scatters in it.
+    pub style: u8,
 }
 
 impl Pocket {
     fn empty() -> Pocket {
-        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new(), elites: Vec::new(), gates: Vec::new() }
+        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new(), elites: Vec::new(), gates: Vec::new(), style: 0 }
     }
 
     pub fn contains_tile(&self, x: i32, y: i32) -> bool {
@@ -498,11 +503,38 @@ impl Terrain {
     /// corridors. The server does this when an instance opens; a client does it, with the
     /// seed its portal carried, as it steps through.
     pub fn carve(&mut self, slot: usize, seed: u64) {
+        self.carve_styled(slot, seed, crate::dens::CAVE)
+    }
+
+    /// Carve a dungeon laid out in `style` (`dens`): a den, a warren, a stronghold... The
+    /// server and the client both carve with the style of the dungeon the portal leads to.
+    pub fn carve_styled(&mut self, slot: usize, seed: u64, style: u8) {
         if slot >= self.pockets.len() || (slot == self.hideout_slot() && self.pockets[slot].entrance.x != 0) {
             return;
         }
         if slot < REALMS {
             return self.carve_abyss(slot, seed);
+        }
+        if let Some(l) = crate::dens::layout(style, seed ^ slot as u64) {
+            let (total, (px, py)) = (self.side, self.slot_corner(slot));
+            for y in 0..POCKET {
+                for x in 0..POCKET {
+                    self.tiles[((py + y) * total + px + x) as usize] = l.tiles[(y * POCKET + x) as usize];
+                }
+            }
+            let at = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
+            self.pockets[slot] = Pocket {
+                entrance: at(l.entrance),
+                boss: at(l.boss),
+                homes: l.homes.iter().map(|&h| at(h)).collect(),
+                corner: (px, py),
+                size: (POCKET, POCKET),
+                stages: vec![(0, MINIONS)],
+                path: l.path.iter().map(|&p| at(p)).collect(),
+                style,
+                ..Pocket::empty()
+            };
+            return;
         }
         let (total, i) = (self.side, slot as i32);
         let (px, py) = self.slot_corner(slot);
@@ -567,6 +599,7 @@ impl Terrain {
         }
         let at = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
         self.pockets[k] = Pocket {
+            style: crate::dens::PIT, // its scenery: flesh, skulls, hellish ruins
             entrance: at(l.entrance),
             boss: at(l.boss),
             homes: l.homes.iter().map(|&p| at(p)).collect(),
@@ -812,7 +845,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
     for ring in 1..=RINGS {
         let count = if full { 2 + ring } else { 1 + ring / 4 };
         for k in 0..count {
-            for attempt in 0..48u32 {
+            for attempt in 0..96u32 {
                 let r = mix(seed ^ 0x1A12_0000 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
                 if let Some(corner) = spot(map, &taken, r, ring, LAIR_SIDE, LAIR_SIDE) {
                     lairs.push(Lair { corner, ring: ring as u8, realm: 0 });
@@ -860,20 +893,41 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         }
     }
 
-    // The lairs: a wall all round with a doorway in two to four sides, stone inside, and four
-    // pillars to duck behind.
+    // The lairs: a wall all round with a wide doorway in two to four sides, ground of the
+    // region inside (ash and fire pits in a hellscape, snow in the frostlands...), and eight
+    // pillars round the boss to duck behind, leaving the middle open to fight in.
     for (i, l) in lairs.iter().enumerate() {
         let r = mix(seed ^ 0x1A12_D00D ^ i as u64);
         let mut doors = [r & 1 != 0, r & 2 != 0, r & 4 != 0, r & 8 != 0];
         let first = (r >> 8) as usize % 4;
         doors[first] = true;
         doors[(first + 2) % 4] = true;
-        let (e, door) = (LAIR_SIDE - 1, |v: i32| (LAIR_SIDE / 2 - 1..=LAIR_SIDE / 2 + 1).contains(&v));
+        let (e, h) = (LAIR_SIDE - 1, LAIR_SIDE / 2);
+        let door = |v: i32| (h - 2..=h + 2).contains(&v);
+        let zone = zones.get(((l.corner.1 + h).clamp(0, island - 1) * island + (l.corner.0 + h).clamp(0, island - 1)) as usize).copied().unwrap_or(0);
+        let (ground, accent) = match zone {
+            crate::zones::HELLSCAPE => (ASH, LAVA),
+            crate::zones::FROSTLANDS => (SNOW, ROCK),
+            crate::zones::DUNE_SEA => (SAND, DIRT),
+            crate::zones::CURSED_LAND => (CURSED, DIRT),
+            crate::zones::DEAD_CITY | crate::zones::RUINED_TOWN => (CONCRETE, RUBBLE),
+            _ => (ROCK, DIRT),
+        };
         for y in 0..LAIR_SIDE {
             for x in 0..LAIR_SIDE {
                 let edge = [y == 0 && !(doors[0] && door(x)), x == e && !(doors[1] && door(y)), y == e && !(doors[2] && door(x)), x == 0 && !(doors[3] && door(y))];
-                let pillar = matches!((x, y), (3, 3) | (3, 11) | (11, 3) | (11, 11));
-                let t = if edge.iter().any(|&b| b) || pillar { WALL } else if (x + y) % 5 == 0 { DIRT } else { ROCK };
+                let pillar = [(5, 5), (22, 5), (5, 22), (22, 22), (9, 9), (18, 9), (9, 18), (18, 18)].iter().any(|&(px, py)| (px..px + 2).contains(&x) && (py..py + 2).contains(&y));
+                // Fire pits (or patches of the accent ground) in the corners, off every doorway.
+                let pit = [(3, 3), (25, 3), (3, 25), (25, 25)].iter().any(|&(px, py)| (x - px).abs() + (y - py).abs() <= 1);
+                let t = if edge.iter().any(|&b| b) || pillar {
+                    WALL
+                } else if pit {
+                    accent
+                } else if hash(seed ^ 0x1A12, l.corner.0 + x, l.corner.1 + y) < 40 {
+                    if accent == LAVA { RUBBLE } else { accent }
+                } else {
+                    ground
+                };
                 let (mx, my) = (l.corner.0 + x, l.corner.1 + y);
                 if mx >= 0 && my >= 0 && mx < island && my < island {
                     map[(my * total + mx) as usize] = t;
@@ -1164,5 +1218,30 @@ mod tests {
         let speed = ONE / 10;
         let (fast, slow) = (walk_step(p, Some(0), speed, &a).dist2(p), move_step(p, Some(0), speed, &a).dist2(p));
         assert!((fast * 4 - slow * 9).abs() <= slow / 20, "{fast} vs {slow}");
+    }
+
+    /// Every dungeon style carved into a real map can be walked from the entrance to the
+    /// boss, and the bigger lairs still fit in every ring of a full-sized realm.
+    #[test]
+    fn styled_dungeons_walk_through_and_lairs_fit() {
+        let mut a = Terrain::generate(42, 960, &crate::content::Content::shipped().pois);
+        let slot = REALMS + 1;
+        for style in 1..crate::dens::STYLES as u8 {
+            for seed in 0..6 {
+                a.carve_styled(slot, seed, style);
+                let p = a.pockets[slot].clone();
+                assert_eq!(p.style, style);
+                walks_through(&a, &p);
+            }
+        }
+        for k in 0..REALMS as u8 {
+            let n = a.lairs.iter().filter(|l| l.realm == k).count();
+            assert!(n >= 60, "realm {k} has only {n} lairs");
+            for ring in 1..=RINGS as u8 {
+                let n = a.lairs.iter().filter(|l| l.realm == k && l.ring == ring).count();
+                // The first ring is narrow beside the glade: a lair or more; the rest, several.
+                assert!(n >= if ring == 1 { 1 } else { 2 + ring as usize }, "realm {k} ring {ring}: {n} lairs");
+            }
+        }
     }
 }

@@ -55,6 +55,12 @@ THEMES = {
     "dead-city": (RUINS + BONES[:3] + ROCKS[:2], 40),
     "dune-sea": (BONES * 2 + ROCKS + SNAGS[:2] + RUINS[:2], 26),
     "frostlands": (ROCKS * 2 + DEAD + SNAGS[:3], 20),
+    # Dungeons, by layout style (`dens.rs`): a bear's den strewn with remains, and so on.
+    "dungeon-den": (BONES * 3 + DEAD[6:7] * 3 + ROCKS + SNAGS[:2], 7),
+    "dungeon-warren": (BUSHES + THORNS + BONES[:3] + SNAGS, 8),
+    "dungeon-fort": (BONES + ROCKS[:3] + RUINS[:3] + DEAD[6:7], 12),
+    "dungeon-keep": (RUINS + ROCKS[:2] + BONES[:2], 14),
+    "dungeon-pit": (FLESH + HELL_RUINS + DEAD[6:7] * 2, 9),
 }
 
 

@@ -17,6 +17,8 @@ pub struct Decor {
     props: Vec<Prop>,
     /// For each region: one prop per this many open tiles, and which props.
     themes: Vec<(u32, Vec<usize>)>,
+    /// The same for each dungeon layout style (`dens::STYLE_IDS`, themes `dungeon-<style>`).
+    dungeons: Vec<(u32, Vec<usize>)>,
 }
 
 impl Decor {
@@ -34,15 +36,15 @@ impl Decor {
                 props.push(p);
             }
         }
-        let themes = (0..THEMES)
-            .map(|t| {
-                let Some(th) = themes.get(THEME_IDS[t]) else { return (0, Vec::new()) };
-                let every = th.get("every").and_then(Json::num).unwrap_or(0.0) as u32;
-                let list = th.get("props").map(Json::items).unwrap_or(&[]).iter().filter_map(|n| n.str()).filter_map(|n| names.iter().position(|m| m == n)).collect();
-                (every, list)
-            })
-            .collect();
-        Decor { props, themes }
+        let theme = |id: &str| {
+            let Some(th) = themes.get(id) else { return (0, Vec::new()) };
+            let every = th.get("every").and_then(Json::num).unwrap_or(0.0) as u32;
+            let list = th.get("props").map(Json::items).unwrap_or(&[]).iter().filter_map(|n| n.str()).filter_map(|n| names.iter().position(|m| m == n)).collect();
+            (every, list)
+        };
+        let dungeons = lw_shared::dens::STYLE_IDS.iter().map(|s| theme(&format!("dungeon-{s}"))).collect();
+        let themes = (0..THEMES).map(|t| theme(THEME_IDS[t])).collect();
+        Decor { props, themes, dungeons }
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
@@ -53,11 +55,22 @@ impl Decor {
 
     /// The prop standing on tile (x, y), if any, and where in the tile (in tiles, 0..1).
     pub fn at(&self, map: &Terrain, x: i32, y: i32) -> Option<(usize, f32, f32)> {
-        if map.realm_of_tile(x, y).is_none() {
-            return None;
-        }
-        let theme = map.zone_tile(x, y) as usize;
-        let (every, list) = self.themes.get(theme)?;
+        let (every, list) = if map.realm_of_tile(x, y).is_some() {
+            self.themes.get(map.zone_tile(x, y) as usize)?
+        } else {
+            // In a dungeon: its style's scenery (bones in a bear's den...), on any open ground.
+            let p = map.pockets.iter().find(|p| p.contains_tile(x, y))?;
+            let (every, list) = self.dungeons.get(p.style as usize)?;
+            if *every == 0 || list.is_empty() || (y - 1..=y + 1).any(|yy| (x - 1..=x + 1).any(|xx| matches!(map.tile(xx, yy), WALL | LAVA))) {
+                return None;
+            }
+            let h = lw_shared::rng::mix(map.seed ^ 0xD0DE ^ (x as u32 as u64) << 32 ^ y as u32 as u64);
+            if (h % *every as u64) != 0 {
+                return None;
+            }
+            let k = list[((h >> 20) % list.len() as u64) as usize];
+            return Some((k, 0.25 + ((h >> 40) & 255) as f32 / 512.0, 0.4 + ((h >> 48) & 255) as f32 / 512.0));
+        };
         if *every == 0 || list.is_empty() {
             return None;
         }

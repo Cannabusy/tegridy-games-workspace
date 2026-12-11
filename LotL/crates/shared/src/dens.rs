@@ -1,0 +1,410 @@
+//! Themed layouts for the ordinary dungeons, one per style (content `dungeons[].style`), each
+//! built for its enemies: a bear's den is a cave of rough chambers ending in a great den, a
+//! goblin warren a burrow maze, an orc stronghold a palisaded camp with a warlord's hall, a
+//! renegade keep concrete offices off a corridor, a demon pit an ash ledge round a lava well.
+//! The client scatters props over each by style (bones and skulls in the den, and so on:
+//! `decor/index.json`, themes `dungeon-<style>`).
+//!
+//! Every layout fills a `POCKET`-square grid (local tiles), walled all round, with the
+//! entrance at the bottom and the boss room at the top, large enough to dodge in (the boss
+//! fights anyone within `DUNGEON_ROOM_HALF` of its home). `path` is the way through: each
+//! stretch between two of its points is dug at least three tiles wide and nothing is put
+//! on it, so walking it straight always gets through.
+
+use crate::dungeon::{MINIONS, POCKET};
+use crate::rng::mix;
+use crate::terrain::{ASH, CONCRETE, DIRT, LAVA, ROCK, RUBBLE, SWAMP, WALL};
+
+/// The old winding cave, for a dungeon with no style of its own.
+pub const CAVE: u8 = 0;
+pub const DEN: u8 = 1;
+pub const WARREN: u8 = 2;
+pub const FORT: u8 = 3;
+pub const KEEP: u8 = 4;
+pub const PIT: u8 = 5;
+pub const STYLES: usize = 6;
+pub const STYLE_IDS: [&str; STYLES] = ["cave", "den", "warren", "fort", "keep", "pit"];
+
+pub struct Layout {
+    /// `POCKET` x `POCKET` tiles, row by row.
+    pub tiles: Vec<u8>,
+    pub entrance: (i32, i32),
+    pub boss: (i32, i32),
+    /// `MINIONS` places for the boss's followers.
+    pub homes: Vec<(i32, i32)>,
+    pub path: Vec<(i32, i32)>,
+}
+
+struct Grid {
+    t: Vec<u8>,
+    /// Tiles on (or right beside) the way through: nothing that blocks goes here.
+    keep: Vec<bool>,
+    seed: u64,
+}
+
+const N: i32 = POCKET;
+
+impl Grid {
+    fn new(seed: u64) -> Grid {
+        Grid { t: vec![WALL; (N * N) as usize], keep: vec![false; (N * N) as usize], seed }
+    }
+
+    fn r(&self, k: u64) -> u64 {
+        mix(self.seed ^ k.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+    }
+
+    /// A number in `lo..=hi` from roll `k`.
+    fn pick(&self, k: u64, lo: i32, hi: i32) -> i32 {
+        lo + (self.r(k) % (hi - lo + 1) as u64) as i32
+    }
+
+    fn inside(x: i32, y: i32) -> bool {
+        x >= 1 && y >= 1 && x < N - 1 && y < N - 1
+    }
+
+    fn get(&self, x: i32, y: i32) -> u8 {
+        if x < 0 || y < 0 || x >= N || y >= N { WALL } else { self.t[(y * N + x) as usize] }
+    }
+
+    fn set(&mut self, x: i32, y: i32, v: u8) {
+        if Self::inside(x, y) && !(self.keep[(y * N + x) as usize] && matches!(v, WALL | LAVA)) {
+            self.t[(y * N + x) as usize] = v;
+        }
+    }
+
+    fn disc(&mut self, cx: i32, cy: i32, r: i32, v: u8) {
+        for y in cy - r..=cy + r {
+            for x in cx - r..=cx + r {
+                if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + r / 2 {
+                    self.set(x, y, v);
+                }
+            }
+        }
+    }
+
+    fn rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, v: u8) {
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                self.set(x, y, v);
+            }
+        }
+    }
+
+    /// A walled room: wall on its edge, `v` inside.
+    fn room(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, v: u8) {
+        self.rect(x0, y0, x1, y1, WALL);
+        self.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, v);
+    }
+
+    /// Dig a straight run from a to b, `r` either side.
+    fn line(&mut self, a: (i32, i32), b: (i32, i32), r: i32, v: u8) {
+        let steps = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
+        for i in 0..=steps {
+            let (x, y) = (a.0 + (b.0 - a.0) * i / steps, a.1 + (b.1 - a.1) * i / steps);
+            self.disc(x, y, r, v);
+        }
+    }
+
+    /// A rough blob of a chamber: a disc with a few smaller ones bulging off it.
+    fn blob(&mut self, k: u64, cx: i32, cy: i32, r: i32, v: u8) {
+        self.disc(cx, cy, r, v);
+        for j in 0..4 {
+            let (dx, dy) = (self.pick(k * 8 + j, -r / 2 - 1, r / 2 + 1), self.pick(k * 8 + j + 4, -r / 2 - 1, r / 2 + 1));
+            self.disc(cx + dx, cy + dy, (r - 2).max(2), v);
+        }
+    }
+
+    /// Dig the way through, mark it so nothing blocks it, then return it.
+    fn way(&mut self, path: &[(i32, i32)], v: u8) -> Vec<(i32, i32)> {
+        for w in path.windows(2) {
+            self.line(w[0], w[1], 1, v);
+            let (a, b) = (w[0], w[1]);
+            let steps = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
+            for i in 0..=steps {
+                let (x, y) = (a.0 + (b.0 - a.0) * i / steps, a.1 + (b.1 - a.1) * i / steps);
+                for yy in y - 2..=y + 2 {
+                    for xx in x - 2..=x + 2 {
+                        if Self::inside(xx, yy) {
+                            self.keep[(yy * N + xx) as usize] = true;
+                        }
+                    }
+                }
+            }
+        }
+        path.to_vec()
+    }
+
+    /// Sprinkle `v` over the open tiles that are `under`, about `pct` in a hundred.
+    fn sprinkle(&mut self, k: u64, under: u8, v: u8, pct: u64) {
+        for i in 0..(N * N) as usize {
+            if self.t[i] == under && mix(self.seed ^ k ^ (i as u64) << 20) % 100 < pct {
+                self.t[i] = v;
+            }
+        }
+    }
+
+    /// A blocking `w` x `h` block at (x, y) for cover, if it is clear of the way through and
+    /// stands on open ground.
+    fn block(&mut self, x: i32, y: i32, w: i32, h: i32, v: u8) {
+        let ok = (y..y + h).all(|yy| (x..x + w).all(|xx| Self::inside(xx, yy) && !self.keep[(yy * N + xx) as usize] && !matches!(self.get(xx, yy), WALL | LAVA)));
+        if ok {
+            self.rect(x, y, x + w - 1, y + h - 1, v);
+        }
+    }
+
+    fn done(self, entrance: (i32, i32), boss: (i32, i32), homes: Vec<(i32, i32)>, path: Vec<(i32, i32)>) -> Layout {
+        let open = |t: &Vec<u8>, (x, y): (i32, i32)| !matches!(t[(y * N + x) as usize], WALL | LAVA);
+        // A home that landed on something solid moves to the nearest open tile.
+        let homes = homes
+            .into_iter()
+            .take(MINIONS)
+            .map(|h| {
+                if open(&self.t, h) {
+                    return h;
+                }
+                (1..6).flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (h.0 + dx, h.1 + dy)))).find(|&p| Self::inside(p.0, p.1) && open(&self.t, p)).unwrap_or(entrance)
+            })
+            .collect();
+        Layout { tiles: self.t, entrance, boss, homes, path }
+    }
+}
+
+/// The layout of a dungeon of `style`, from `seed`. `None` for `CAVE` (the old cave).
+pub fn layout(style: u8, seed: u64) -> Option<Layout> {
+    let g = Grid::new(seed);
+    Some(match style {
+        DEN => den(g),
+        WARREN => warren(g),
+        FORT => fort(g),
+        KEEP => keep(g),
+        PIT => pit(g),
+        _ => return None,
+    })
+}
+
+/// A bear's den: rough cave chambers, a winding way between them, and the great den at the
+/// top with boulders to hide behind.
+fn den(mut g: Grid) -> Layout {
+    let flip = g.r(1) & 1 == 0;
+    let side = |x: i32| if flip { N - 1 - x } else { x };
+    let e = (20, 35);
+    let a = (side(g.pick(2, 8, 11)), g.pick(3, 29, 31));
+    let b = (side(g.pick(4, 28, 31)), g.pick(5, 24, 26));
+    let door = (20 + g.pick(6, -2, 2), 20);
+    let boss = (20, 8);
+    g.blob(10, e.0, e.1, 3, DIRT);
+    g.blob(11, a.0, a.1, 5, DIRT);
+    g.blob(12, b.0, b.1, 5, DIRT);
+    // The den: a great rough hollow.
+    g.blob(13, 20, 10, 9, DIRT);
+    g.disc(12, 10, 5, DIRT);
+    g.disc(28, 10, 5, DIRT);
+    // Side pockets off the tunnels, and the tunnels widened here and there.
+    for j in 0..4u64 {
+        let (x, y) = (g.pick(20 + j, 4, 35), g.pick(30 + j, 22, 34));
+        g.disc(x, y, 2, DIRT);
+        let near = if j % 2 == 0 { a } else { b };
+        g.line((x, y), near, 1, DIRT);
+    }
+    let path = g.way(&[e, a, b, door, boss], DIRT);
+    g.sprinkle(40, DIRT, ROCK, 15);
+    for j in 0..7u64 {
+        let (c, s) = crate::fx::dir(g.r(50 + j) as u16);
+        let r = g.pick(60 + j, 4, 7);
+        g.block(20 + c * r * 13 / 10 / 16384, 10 + s * r / 16384, 2, 2, WALL);
+    }
+    let homes = vec![
+        (a.0 - 2, a.1 - 1), (a.0 + 2, a.1), (a.0, a.1 + 2), (a.0 - 1, a.1 - 3),
+        (b.0 - 2, b.1), (b.0 + 2, b.1 - 1), (b.0, b.1 + 2), (b.0 + 1, b.1 - 3),
+        (14, 12), (26, 12), (17, 5), (23, 5),
+    ];
+    g.done(e, boss, homes, path)
+}
+
+/// A goblin warren: a maze of little burrows joined by tunnels, dead ends and loops, and a
+/// low wide hall for the chief, its roof held up by earth pillars.
+fn warren(mut g: Grid) -> Layout {
+    let cols = [8, 20, 32];
+    let rows = [33, 27, 21];
+    let mut c = [[(0, 0); 3]; 3];
+    for (i, &y) in rows.iter().enumerate() {
+        for (j, &x) in cols.iter().enumerate() {
+            let k = (i * 3 + j) as u64;
+            c[i][j] = (x + g.pick(100 + k, -1, 1), y + g.pick(110 + k, -1, 1));
+            let r = g.pick(120 + k, 2, 3);
+            g.disc(c[i][j].0, c[i][j].1, r, DIRT);
+        }
+    }
+    // The chief's hall.
+    g.disc(13, 10, 6, DIRT);
+    g.disc(27, 10, 6, DIRT);
+    g.disc(20, 10, 7, DIRT);
+    g.rect(9, 6, 31, 14, DIRT);
+    // Extra tunnels: every burrow joins its neighbours now and then, making loops.
+    for i in 0..3 {
+        for j in 0..3 {
+            if j < 2 && g.r(130 + (i * 3 + j) as u64) % 3 != 0 {
+                g.line(c[i][j], c[i][j + 1], 1, DIRT);
+            }
+            if i < 2 && g.r(140 + (i * 3 + j) as u64) % 3 != 0 {
+                g.line(c[i][j], c[i + 1][j], 1, DIRT);
+            }
+        }
+    }
+    // Dead-end nooks.
+    for k in 0..5u64 {
+        let (i, j) = ((g.r(150 + k) % 3) as usize, (g.r(160 + k) % 3) as usize);
+        let to = (c[i][j].0 + g.pick(170 + k, -5, 5), c[i][j].1 + g.pick(180 + k, -3, 3));
+        g.line(c[i][j], to, 1, DIRT);
+        g.disc(to.0, to.1, 2, DIRT);
+    }
+    let e = (20, 35);
+    let boss = (20, 8);
+    // The way snakes through the burrows, as goblins would have it.
+    let path = g.way(&[e, c[0][1], c[0][0], c[1][0], c[1][1], c[1][2], c[2][2], c[2][1], (20, 17), boss], DIRT);
+    g.sprinkle(190, DIRT, SWAMP, 18);
+    for k in 0..10u64 {
+        g.block(g.pick(200 + k, 10, 30), g.pick(210 + k, 5, 15), 1, 1, WALL);
+    }
+    let mut homes: Vec<(i32, i32)> = [(0, 0), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2)].iter().map(|&(i, j)| c[i][j]).collect();
+    homes.extend([(13, 9), (27, 9), (17, 13), (23, 13)]);
+    g.done(e, boss, homes, path)
+}
+
+/// An orc stronghold: a gate yard, a palisaded courtyard with two barracks huts and watch
+/// posts, and the warlord's long hall behind a wide doorway, pillared down both sides.
+fn fort(mut g: Grid) -> Layout {
+    // Gate yard and courtyard.
+    g.rect(14, 31, 26, 37, DIRT);
+    g.rect(3, 21, 36, 29, DIRT);
+    g.rect(18, 29, 22, 31, DIRT);
+    // Barracks huts with a door onto the courtyard.
+    for (x0, x1, door) in [(4, 12, 12), (27, 35, 27)] {
+        g.room(x0, 22, x1, 28, ROCK);
+        g.rect(door, 24, door, 26, ROCK);
+    }
+    // The warlord's hall.
+    g.rect(4, 2, 35, 19, ROCK);
+    g.rect(17, 19, 23, 21, DIRT);
+    let e = (20, 35);
+    let boss = (20, 7);
+    let path = g.way(&[e, (20, 24), (20, 16), boss], DIRT);
+    for y in [5, 10, 15] {
+        g.block(9, y, 2, 2, WALL);
+        g.block(29, y, 2, 2, WALL);
+    }
+    g.block(15, 24, 2, 2, WALL);
+    g.block(23, 24, 2, 2, WALL);
+    g.sprinkle(300, DIRT, ROCK, 12);
+    let homes = vec![
+        (16, 33), (24, 33),
+        (7, 24), (9, 26), (6, 27),
+        (31, 24), (30, 26), (33, 27),
+        (12, 8), (28, 8), (14, 14), (26, 14),
+    ];
+    g.done(e, boss, homes, path)
+}
+
+/// A renegade keep: a concrete corridor with offices off both sides (crates for cover), and
+/// the commander's hall at the end, its floor cluttered with barricades.
+fn keep(mut g: Grid) -> Layout {
+    g.rect(18, 20, 22, 37, CONCRETE);
+    let mut homes = Vec::new();
+    for (k, &(x0, x1, door)) in [(3, 15, 15), (25, 37, 25)].iter().enumerate() {
+        for (j, &(y0, y1)) in [(29, 37), (20, 28)].iter().enumerate() {
+            g.room(x0, y0, x1, y1, CONCRETE);
+            let dy = (y0 + y1) / 2 + g.pick(400 + (k * 2 + j) as u64, -1, 1);
+            g.rect(door.min(18), dy - 1, door.max(18), dy + 1, CONCRETE);
+            g.rect(door.min(22), dy - 1, door.max(22), dy + 1, CONCRETE);
+            let cx = (x0 + x1) / 2;
+            g.block(cx + g.pick(410 + (k * 2 + j) as u64, -3, 2), (y0 + y1) / 2 + g.pick(420 + (k * 2 + j) as u64, -2, 1), 2, 1, WALL);
+            homes.push((cx - 2, (y0 + y1) / 2 - 1));
+            homes.push((cx + 2, (y0 + y1) / 2 + 1));
+        }
+    }
+    g.room(3, 1, 36, 19, CONCRETE);
+    g.rect(17, 19, 23, 20, CONCRETE);
+    let e = (20, 35);
+    let boss = (20, 6);
+    let path = g.way(&[e, (20, 22), boss], CONCRETE);
+    for k in 0..8u64 {
+        let (x, y) = (g.pick(430 + k, 6, 32), g.pick(440 + k, 4, 16));
+        let horiz = g.r(450 + k) & 1 == 0;
+        g.block(x, y, if horiz { 3 } else { 1 }, if horiz { 1 } else { 3 }, WALL);
+    }
+    g.sprinkle(460, CONCRETE, RUBBLE, 14);
+    homes.extend([(10, 8), (30, 8), (12, 15), (28, 15)]);
+    g.done(e, boss, homes, path)
+}
+
+/// A demon pit: an ash ledge round a well of lava, cracks of fire across it, and a round
+/// arena above with burning pools and black spires.
+fn pit(mut g: Grid) -> Layout {
+    let well = (20, 27);
+    g.disc(well.0, well.1, 10, ASH);
+    g.disc(20, 35, 3, ASH);
+    // The arena.
+    g.disc(20, 10, 9, ASH);
+    g.rect(17, 17, 23, 19, ASH);
+    let e = (20, 35);
+    let boss = (20, 8);
+    let left = g.r(500) & 1 == 0;
+    let s = |x: i32| if left { x } else { N - 1 - x };
+    let path = g.way(&[e, (s(12), 33), (s(10), 25), (s(14), 19), (20, 17), boss], ASH);
+    g.disc(well.0, well.1, 4, LAVA);
+    // Fire cracks running out from the well, broken where the way crosses.
+    for k in 0..6u64 {
+        let (c, s) = crate::fx::dir(g.r(510 + k) as u16);
+        for d in 5..9 {
+            g.set(well.0 + c * d / 16384, well.1 + s * d / 16384, LAVA);
+        }
+    }
+    for &(x, y) in &[(13, 6), (27, 6), (13, 14), (27, 14)] {
+        if !g.keep[(y * N + x) as usize] {
+            g.disc(x, y, 1, LAVA);
+        }
+    }
+    for k in 0..6u64 {
+        g.block(g.pick(520 + k, 13, 27), g.pick(530 + k, 4, 16), 1, 1, WALL);
+    }
+    g.sprinkle(540, ASH, RUBBLE, 8);
+    let homes = vec![
+        (s(28), 31), (s(30), 25), (s(27), 20), (s(12), 30), (s(11), 22), (s(24), 34), (s(16), 33), (s(30), 30),
+        (14, 10), (26, 10), (17, 4), (23, 4),
+    ];
+    g.done(e, boss, homes, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every style: walled all round, the way through open, homes on open ground, and a boss
+    /// room big enough to move in.
+    #[test]
+    fn every_style_is_sound() {
+        for style in 1..STYLES as u8 {
+            for seed in 0..40u64 {
+                let l = layout(style, seed).unwrap();
+                let at = |x: i32, y: i32| l.tiles[(y * N + x) as usize];
+                for i in 0..N {
+                    assert!(at(i, 0) == WALL && at(i, N - 1) == WALL && at(0, i) == WALL && at(N - 1, i) == WALL, "{} {seed}: border", STYLE_IDS[style as usize]);
+                }
+                for w in l.path.windows(2) {
+                    let (a, b) = (w[0], w[1]);
+                    let steps = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
+                    for i in 0..=steps * 4 {
+                        let (x, y) = (a.0 + (b.0 - a.0) * i / (steps * 4), a.1 + (b.1 - a.1) * i / (steps * 4));
+                        assert!(!matches!(at(x, y), WALL | LAVA), "{} {seed}: the way is blocked at {x},{y}", STYLE_IDS[style as usize]);
+                    }
+                }
+                assert_eq!(l.homes.len(), MINIONS);
+                for &(x, y) in &l.homes {
+                    assert!(!matches!(at(x, y), WALL | LAVA), "{} {seed}: home {x},{y}", STYLE_IDS[style as usize]);
+                }
+                let room = (-6..=6).flat_map(|dy| (-6..=6).map(move |dx| (dx, dy))).filter(|&(dx, dy)| !matches!(at(l.boss.0 + dx, l.boss.1 + dy), WALL | LAVA)).count();
+                assert!(room > 100, "{} {seed}: boss room has {room} open tiles round the boss", STYLE_IDS[style as usize]);
+            }
+        }
+    }
+}
