@@ -297,7 +297,7 @@ fn quick_slots_pack_and_the_smith() {
     let me = |w: &World| w.chars[id as usize];
     assert_eq!(me(&w).pack.len(), item::PACK_SLOTS);
     // A player starts with health and mana potions in the first two slots.
-    assert_eq!(me(&w).quick, [(0, 5), (1, 5), (0, 0), (0, 0)]);
+    assert_eq!(me(&w).quick, [(0, 5), (1, 5), (0, 0)]);
     assert_eq!(me(&w).inv[POTION], 5);
 
     // Onto a stack of its kind (up to six), or into an empty slot; never onto another kind.
@@ -308,18 +308,17 @@ fn quick_slots_pack_and_the_smith() {
     w.chars[id as usize].pack[8] = pot(0);
     w.command(id, Command::MoveItem { from: AT_PACK + 11, to: AT_QUICK });
     w.command(id, Command::MoveItem { from: AT_PACK + 10, to: AT_QUICK + 1 });
-    w.command(id, Command::MoveItem { from: AT_PACK + 10, to: AT_QUICK + 3 });
     w.command(id, Command::MoveItem { from: AT_PACK + 9, to: AT_QUICK + 2 });
     w.command(id, Command::MoveItem { from: AT_PACK + 8, to: AT_QUICK });
     w.step();
-    assert_eq!(me(&w).quick, [(0, 6), (1, 5), (3, 1), (2, 1)]);
-    assert_eq!((me(&w).pack[11], me(&w).pack[10], me(&w).pack[9], me(&w).pack[8]), (0, 0, 0, pot(0)));
+    assert_eq!(me(&w).quick, [(0, 6), (1, 5), (3, 1)]);
+    assert_eq!((me(&w).pack[11], me(&w).pack[10], me(&w).pack[9], me(&w).pack[8]), (0, pot(2), 0, pot(0)));
     assert_eq!(me(&w).inv[POTION], 6);
     // Quick slot to quick slot: different kinds swap; one comes out into the pack.
     w.command(id, Command::MoveItem { from: AT_QUICK, to: AT_QUICK + 1 });
     w.command(id, Command::MoveItem { from: AT_QUICK + 1, to: AT_PACK + 11 });
     w.step();
-    assert_eq!(me(&w).quick, [(1, 5), (0, 5), (3, 1), (2, 1)]);
+    assert_eq!(me(&w).quick, [(1, 5), (0, 5), (3, 1)]);
     assert_eq!((me(&w).pack[11], me(&w).inv[POTION]), (pot(0), 5));
 
     // Drinking: from whatever slot holds it, by slot or by kind.
@@ -329,13 +328,12 @@ fn quick_slots_pack_and_the_smith() {
     w.chars[id as usize].mp = 0;
     w.command(id, Command::UseQuick(1));
     w.command(id, Command::UseQuick(0));
-    w.command(id, Command::UseQuick(2));
-    w.command(id, Command::UseTincture(0));
+    w.command(id, Command::UseTincture(1));
     w.step();
     assert!(me(&w).hp > 10 && me(&w).mp > 0);
-    assert_eq!(me(&w).quick, [(1, 4), (0, 4), (3, 0), (2, 0)]);
+    assert_eq!(me(&w).quick, [(1, 4), (0, 4), (3, 0)]);
     assert_eq!(me(&w).inv[POTION], 4);
-    assert!(me(&w).status[lw_kernel::status::DAMAGING as usize] > 0 && me(&w).status[lw_kernel::status::ARMORED as usize] > 0);
+    assert!(me(&w).status[lw_kernel::status::ARMORED as usize] > 0);
     // A pack slot used directly: a potion is drunk, gear is put on (what was worn goes back).
     w.chars[id as usize].hp = 10;
     w.chars[id as usize].potion_cd = 0;
@@ -1282,7 +1280,7 @@ fn materials_drop_in_the_bag_and_stack() {
     // An old save's counts become stacks in the pack.
     let mut inv = [0; 4];
     inv[ORE] = 120;
-    w.restore_character(id, 3, 0, 0, 0, inv, me(&w).equip, [0; item::PACK_SLOTS], [(0, 2), (0, 0), (0, 0), (0, 0)]);
+    w.restore_character(id, 3, 0, 0, 0, inv, me(&w).equip, [0; item::PACK_SLOTS], [(0, 2), (0, 0), (0, 0)]);
     assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, 99), item::material(1, 21), 120, 2));
     w.audit().expect("a restore balances the ledger");
 }
