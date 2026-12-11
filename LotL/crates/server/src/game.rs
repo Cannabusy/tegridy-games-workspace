@@ -739,7 +739,8 @@ fn admin_request(
                 return "Type something to announce.".into();
             }
             shared.chat.lock().unwrap().push(notice(&format!("[Server] {text}")));
-            "Announced.".into()
+            // No reply line: the announcement itself is the confirmation.
+            String::new()
         }
         _ => String::new(),
     }

@@ -64,7 +64,6 @@ enum Draw<'a> {
     Vfx(usize),
     /// A pet, by its owner's id; the Pet Sitter; her incubator.
     Pet(u16),
-    Sitter,
     Incubator,
     /// A bullet in flight: its volley and its index in it.
     Bullet(usize, u8),
@@ -247,7 +246,10 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     }
     for (k, (x, y)) in crate::pets::places(g).into_iter().enumerate().filter(|(_, p)| g.map.in_hideout(g.pos) && v.sees(p.0, p.1)) {
         let (sx, sy) = v.at(x, y);
-        order.push((sx, sy, if k == 0 { Draw::Sitter } else { Draw::Incubator }));
+        // The Pet Sitter is retired (Austin, 2026-12-11): the incubator alone stands there.
+        if k != 0 {
+            order.push((sx, sy, Draw::Incubator));
+        }
     }
     // Pets first, so every character stands in front of them; the rest back to front by
     // where each touches the ground. A character's position is the middle of its body, so its
@@ -422,7 +424,6 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             }
             Draw::Pet(_) => {}
             Draw::Decor(k) => art.decor.draw(c, *k, sx, sy, v.tile),
-            Draw::Sitter => crate::pets::draw_sitter(c, art, g, v, now, sx, sy),
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
             Draw::Bullet(..) => {}
         }

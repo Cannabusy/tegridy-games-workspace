@@ -275,9 +275,10 @@ pub fn incubator(t: &crate::terrain::Terrain) -> V2 {
     hideout_spot(t, INCUBATOR_SPOT)
 }
 
-/// Is `p` in the hideout and in reach of the Pet Sitter or the incubator?
+/// Is `p` in the hideout and in reach of the incubator? (The Pet Sitter herself is retired:
+/// the incubator does all she did.)
 pub fn at_pets(t: &crate::terrain::Terrain, p: V2) -> bool {
-    t.in_hideout(p) && (p.dist2(sitter(t)) <= sq(SITTER_REACH) || p.dist2(incubator(t)) <= sq(SITTER_REACH))
+    t.in_hideout(p) && p.dist2(incubator(t)) <= sq(SITTER_REACH)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]

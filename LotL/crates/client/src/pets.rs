@@ -10,11 +10,10 @@ use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
 use crate::ui::{button, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
-use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look, Sprite};
 use lw_draw::platform::Events;
 use lw_protocol::*;
-use lw_shared::content::{Content, IDLE};
+use lw_shared::content::Content;
 use lw_shared::fx::{ONE, V2};
 use lw_shared::pet::{self, Book, Egg, Look as PetLook};
 use std::collections::HashMap;
@@ -502,17 +501,6 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
     let _ = g;
 }
 
-/// The Pet Sitter: she stands at her place in the lobby, turned to face you.
-pub fn draw_sitter(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, sx: i32, sy: i32) {
-    let Some(skin) = sitter_skin(&g.content) else { return };
-    let mid = art.atlas.body_mid(skin);
-    c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 60);
-    let at = pet::sitter(&g.map);
-    let (mx, my) = g.me_at(1.0);
-    let face = crate::game::angle_of(my - at.y as f32 / ONE as f32, mx - at.x as f32 / ONE as f32);
-    let top = art.atlas.draw(c, skin, IDLE, face.wrapping_sub(v.angle), At::Time(now), sx, sy + mid, &Look::PLAIN);
-    art.tag(c, sx, sy + mid - top - art.tag.line - 2, "Pet Sitter", 0xFFFFFF);
-}
 
 /// The incubator beside her: a straw nest in a crate under a warm lamp. Your own egg sits in
 /// it while it hatches, cracking more as the time runs down.
@@ -692,7 +680,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     c.outline(x, y, w, h, LINE);
     c.fill(x, y, w, 3, 0xFF8FC8);
     c.text(body, x + 14, y + 12, "Pets", FROST);
-    let where_ = if at_sitter { "At the Pet Sitter" } else { "Visit the Pet Sitter in your hideout to buy, hatch and train" };
+    let where_ = if at_sitter { "At the incubator" } else { "Visit the incubator in your hideout to buy, hatch and train" };
     c.text(small, x + 70, y + 16, where_, if at_sitter { HAZE } else { MUTE });
     let gold_s = format!("{gold} gold");
     c.text(small, x + w - 48 - small.width(&gold_s), y + 16, &gold_s, RESIN);
@@ -760,7 +748,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
             act = Some((PET_RELEASE, i));
         }
     } else {
-        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Eggs drop from monsters (bosses often), or buy one from the Pet Sitter below, then hatch it in her incubator. Every pet hatches with random abilities: healing, mana, close, mid or far attacks, static shocks, a charged blast, protection, more experience or more eggs. Your pets belong to your account: every character shares them.", SOFT);
+        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Eggs drop from monsters (bosses often), or buy one below, then hatch it in the incubator in your hideout. Every pet hatches with random abilities: healing, mana, close, mid or far attacks, static shocks, a charged blast, protection, more experience or more eggs. Your pets belong to your account: every character shares them.", SOFT);
     }
 
     // The incubator and your eggs.
@@ -864,7 +852,7 @@ pub fn visit(g: &mut Game) -> Option<u16> {
         g.pets.open = true;
         return None;
     }
-    let at = pet::sitter(&g.map);
+    let at = pet::incubator(&g.map);
     let me = g.me_at(1.0);
     Some(crate::game::angle_of(at.y as f32 / ONE as f32 - me.1, at.x as f32 / ONE as f32 - me.0))
 }

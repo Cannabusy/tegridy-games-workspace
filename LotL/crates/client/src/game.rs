@@ -335,7 +335,7 @@ impl Game {
             corpses: Vec::new(),
             floats: Vec::new(),
             vfx: Vec::new(),
-            chat: vec![crate::chat::Line::notice("Press Enter to chat.", 0.0)],
+            chat: Vec::new(),
             friends: Vec::new(),
             admin: None,
             admin_rev: 0,

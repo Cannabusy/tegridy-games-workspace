@@ -11,7 +11,7 @@ use crate::skin;
 use crate::ui::{inside, MUTE, RESIN};
 use lw_draw::gfx::{Canvas, Font};
 use lw_draw::platform::{Events, KEY_BACK, KEY_ENTER, KEY_ESC};
-use lw_protocol::chat::{KIND_FROM, KIND_NOTICE, KIND_TO, NOBODY};
+use lw_protocol::chat::{KIND_FROM, KIND_NOTICE, KIND_TO};
 
 /// Lines kept.
 pub const KEEP: usize = 100;
@@ -33,10 +33,6 @@ pub struct Line {
 }
 
 impl Line {
-    pub fn notice(text: &str, at: f64) -> Line {
-        Line { name: String::new(), class: 0, text: text.into(), at, kind: KIND_NOTICE, id: NOBODY }
-    }
-
     /// From the game, not a player: tips and notices.
     pub fn system(&self) -> bool {
         self.kind == KIND_NOTICE
@@ -54,6 +50,8 @@ pub struct Chat {
     back: usize,
     /// Where the box was last drawn: the mouse wheel scrolls it there.
     rect: (i32, i32, i32, i32),
+    /// The last time the chat was open: lines after it are unread.
+    read_at: f64,
 }
 
 impl Chat {
@@ -120,8 +118,22 @@ impl Chat {
         let w = (view_w * 2 / 5).clamp(300, 460);
         let (x, bottom) = (10, c.h as i32 - 34);
         let row = small.line;
-        let hovering = { let (rx, ry, rw, rh) = self.rect; rw > 0 && inside(ev, rx, ry, rw, rh) };
-        let open = self.typing || hovering;
+        // Closed, the chat is only a box with a hint (and how many lines came in since it
+        // was last open); Enter opens it with the lines (Austin, 2026-12-11).
+        if !self.typing {
+            let unread = lines.iter().filter(|l| l.at > self.read_at && !(l.system() && l.at == 0.0)).count();
+            let hint = if unread > 0 { format!("Press Enter to chat  ({unread} new)") } else { "Press Enter to chat".to_string() };
+            let bw = (small.width(&hint) + 24).max(220);
+            let by = bottom - row - 6;
+            c.shade(x, by - 2, bw, row + 8, 0x05080C, 140);
+            c.outline(x, by - 2, bw, row + 8, 0x2C4458);
+            c.text(small, x + 10, by + 2, &hint, if unread > 0 { RESIN } else { MUTE });
+            self.rect = (0, 0, 0, 0);
+            let _ = ev;
+            return;
+        }
+        self.read_at = now;
+        let open = true;
 
         // The lines to show, newest last, each wrapped to the box.
         let end = lines.len().saturating_sub(self.back);
