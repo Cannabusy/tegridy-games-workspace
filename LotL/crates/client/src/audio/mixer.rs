@@ -1,14 +1,20 @@
-//! The effects mixer: mono voices, each on a volume channel, summed into 16-bit samples. The
-//! system's sound output (`win32.rs`) asks it for a block at a time.
+//! The mixer: music (decoded here from mp3, crossfading between tracks) and sound effects
+//! (mono voices, each on a volume channel), summed into 16-bit stereo. The system's sound
+//! output (`win32.rs`) asks it for a block at a time.
 
-use super::{Channel, Volumes, RATE};
-use std::collections::HashMap;
+use super::mp3;
+use super::{Channel, Track, Volumes, RATE};
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
 /// Sounds playing at once; past this the oldest stops.
 const MAX_VOICES: usize = 24;
 /// The same sound again sooner than this (in samples) is skipped: rapid fire does not stack.
 const RETRIGGER: u64 = RATE as u64 / 33;
+/// Music tracks kept (paused) to carry on where they were.
+const KEEP: usize = 4;
 
 struct Voice {
     pcm: Arc<[f32]>,
@@ -16,6 +22,41 @@ struct Voice {
     step: f64,
     gain: f32,
     ch: Channel,
+}
+
+/// One music track: its decoder, its place in it, and its fade.
+struct Deck {
+    path: PathBuf,
+    src: mp3::Stream,
+    /// Decoded frames not yet played, and the position among them (resampled to `RATE`).
+    frames: Vec<[f32; 2]>,
+    at: f64,
+    step: f64,
+    gain: f32,
+    /// The fade (0..=1), where it is heading, and how far it moves a second.
+    level: f32,
+    target: f32,
+    speed: f32,
+    /// Mixer clock when it was last wanted, to drop the longest unused.
+    used: u64,
+}
+
+impl Deck {
+    fn next(&mut self) -> [f32; 2] {
+        while self.at as usize + 1 >= self.frames.len() {
+            let done = (self.at as usize).min(self.frames.len().saturating_sub(1));
+            self.frames.drain(..done);
+            self.at -= done as f64;
+            if !self.src.next_into(&mut self.frames) {
+                return [0.0; 2];
+            }
+        }
+        let k = self.at as usize;
+        let t = (self.at - k as f64) as f32;
+        let (a, b) = (self.frames[k], self.frames[k + 1]);
+        self.at += self.step;
+        [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    }
 }
 
 pub struct Mixer {
@@ -26,18 +67,46 @@ pub struct Mixer {
     clock: u64,
     started: HashMap<String, u64>,
     seed: u32,
+    decks: Vec<Deck>,
+    /// Music files read so far, those being read, and the track waiting for its file.
+    files: HashMap<PathBuf, Arc<[u8]>>,
+    reading: HashSet<PathBuf>,
+    wanted: Option<(Track, f32)>,
+    read_tx: Sender<(PathBuf, Option<Arc<[u8]>>)>,
+    read_rx: Receiver<(PathBuf, Option<Arc<[u8]>>)>,
+    /// Problems worth a line in the sound log.
+    pub notes: Vec<String>,
 }
+
+/// Music under the sliders: full scale, the tracks are mastered for it.
+const MUSIC_BASE: f32 = 1.0;
 
 impl Mixer {
     pub fn new(sounds: HashMap<String, Vec<f32>>, volumes: Volumes) -> Mixer {
         let sounds = sounds.into_iter().map(|(k, v)| (k, Arc::from(v))).collect();
-        Mixer { sounds, voices: Vec::new(), volumes, clock: 0, started: HashMap::new(), seed: 0x2545_F491 }
+        let (read_tx, read_rx) = channel();
+        Mixer {
+            sounds,
+            voices: Vec::new(),
+            volumes,
+            clock: 0,
+            started: HashMap::new(),
+            seed: 0x2545_F491,
+            decks: Vec::new(),
+            files: HashMap::new(),
+            reading: HashSet::new(),
+            wanted: None,
+            read_tx,
+            read_rx,
+            notes: Vec::new(),
+        }
     }
 
     /// Start a sound by name (or `or` when there is none by that name). `vary` plays it a
     /// touch higher or lower each time, so repeats do not sound machine-made.
     pub fn play(&mut self, name: &str, or: &str, ch: Channel, gain: f32, vary: bool) {
-        let Some((key, pcm)) = self.sounds.get_key_value(name).or_else(|| self.sounds.get_key_value(or)).or_else(|| self.sounds.get_key_value("attack").filter(|_| ch == Channel::Effects)).map(|(k, p)| (k.clone(), p.clone())) else { return };
+        let found = self.sounds.get_key_value(name).or_else(|| self.sounds.get_key_value(or)).or_else(|| self.sounds.get_key_value("attack").filter(|_| ch == Channel::Effects));
+        let Some((key, pcm)) = found.map(|(k, p)| (k.clone(), p.clone())) else { return };
         if self.started.get(&key).is_some_and(|&at| self.clock.saturating_sub(at) < RETRIGGER) {
             return;
         }
@@ -61,10 +130,89 @@ impl Mixer {
         self.voices.len()
     }
 
-    /// Mix the next `out.len()` samples.
+    /// Crossfade to `track` (none: silence) over `fade` seconds. A track not read yet is read
+    /// on another thread and fades in once it is ready.
+    pub fn music(&mut self, track: Option<Track>, fade: f32) {
+        let speed = 1.0 / fade.max(0.05);
+        for d in self.decks.iter_mut() {
+            d.target = 0.0;
+            d.speed = speed;
+        }
+        self.wanted = None;
+        let Some(track) = track else { return };
+        if let Some(d) = self.decks.iter_mut().find(|d| d.path == track.path) {
+            d.target = 1.0;
+            d.speed = speed;
+            d.gain = track.gain;
+            d.used = self.clock;
+        } else if self.files.contains_key(&track.path) {
+            self.open(track, speed);
+        } else {
+            if self.reading.insert(track.path.clone()) {
+                let (tx, path) = (self.read_tx.clone(), track.path.clone());
+                std::thread::spawn(move || {
+                    let data = std::fs::read(&path).ok().map(Arc::from);
+                    let _ = tx.send((path, data));
+                });
+            }
+            self.wanted = Some((track, speed));
+        }
+    }
+
+    fn open(&mut self, track: Track, speed: f32) {
+        let Some(data) = self.files.get(&track.path).cloned() else { return };
+        match mp3::Stream::new(data) {
+            Ok(src) => {
+                let step = src.rate as f64 / RATE as f64;
+                self.decks.push(Deck { path: track.path, src, frames: Vec::new(), at: 0.0, step, gain: track.gain, level: 0.0, target: 1.0, speed, used: self.clock });
+            }
+            Err(e) => self.notes.push(format!("music: {}: {e}", track.path.display())),
+        }
+        // Too many kept: drop the longest unused of the silent ones.
+        if self.decks.len() > KEEP {
+            if let Some(k) = (0..self.decks.len()).filter(|&k| self.decks[k].level == 0.0 && self.decks[k].target == 0.0).min_by_key(|&k| self.decks[k].used) {
+                self.decks.remove(k);
+            }
+        }
+    }
+
+    /// Mix the next `out.len() / 2` stereo frames (left, right, left, ...).
     pub fn fill(&mut self, out: &mut [i16]) {
-        let mut acc = vec![0.0f32; out.len()];
+        while let Ok((path, data)) = self.read_rx.try_recv() {
+            self.reading.remove(&path);
+            match data {
+                Some(d) => {
+                    self.files.insert(path.clone(), d);
+                }
+                None => self.notes.push(format!("music: cannot read {}", path.display())),
+            }
+            if let Some((track, speed)) = self.wanted.take() {
+                if track.path == path {
+                    self.open(track, speed);
+                } else {
+                    self.wanted = Some((track, speed));
+                }
+            }
+        }
+        let frames = out.len() / 2;
+        let mut acc = vec![[0.0f32; 2]; frames];
         let vol = self.volumes;
+        let music = vol.music_amp() * MUSIC_BASE;
+        for d in self.decks.iter_mut() {
+            if d.level == 0.0 && d.target == 0.0 {
+                // Silent: paused where it is, to carry on later.
+                continue;
+            }
+            let step = d.speed / RATE as f32;
+            for a in acc.iter_mut() {
+                d.level = if d.level < d.target { (d.level + step).min(d.target) } else { (d.level - step).max(d.target) };
+                // Equal-power fades: a crossfade does not dip in the middle.
+                let g = (d.level * std::f32::consts::FRAC_PI_2).sin() * d.gain * music;
+                let s = d.next();
+                a[0] += s[0] * g;
+                a[1] += s[1] * g;
+            }
+        }
         self.voices.retain_mut(|v| {
             let g = v.gain * vol.of(v.ch);
             let last = v.pcm.len() - 1;
@@ -74,15 +222,18 @@ impl Mixer {
                     return false;
                 }
                 let t = (v.pos - k as f64) as f32;
-                *a += (v.pcm[k] + (v.pcm[k + 1] - v.pcm[k]) * t) * g;
+                let s = (v.pcm[k] + (v.pcm[k + 1] - v.pcm[k]) * t) * g;
+                a[0] += s;
+                a[1] += s;
                 v.pos += v.step;
             }
             true
         });
-        for (o, a) in out.iter_mut().zip(acc) {
-            *o = (soft_clip(a) * 32767.0) as i16;
+        for (o, a) in out.chunks_exact_mut(2).zip(acc) {
+            o[0] = (soft_clip(a[0]) * 32767.0) as i16;
+            o[1] = (soft_clip(a[1]) * 32767.0) as i16;
         }
-        self.clock += out.len() as u64;
+        self.clock += frames as u64;
     }
 }
 
@@ -100,21 +251,24 @@ fn soft_clip(x: f32) -> f32 {
 mod tests {
     use super::*;
 
+    fn loud() -> Volumes {
+        Volumes { master: 100, music: 100, effects: 100, ui: 100, voice: 100 }
+    }
+
     fn mixer() -> Mixer {
         let mut s = HashMap::new();
         s.insert("beep".to_string(), vec![0.5; 1000]);
         s.insert("long".to_string(), vec![0.1; 5000]);
-        Mixer::new(s, Volumes { master: 100, music: 100, effects: 100, ui: 100, voice: 100 })
+        Mixer::new(s, loud())
     }
 
     #[test]
-    fn plays_then_ends() {
+    fn plays_then_ends_on_both_sides() {
         let mut m = mixer();
         m.play("beep", "", Channel::Effects, 1.0, false);
-        let mut out = [0i16; 600];
+        let mut out = [0i16; 1200];
         m.fill(&mut out);
         assert!(out.iter().all(|&s| (s - 16383).abs() <= 1));
-        m.fill(&mut out);
         m.fill(&mut out);
         assert_eq!(m.playing(), 0);
     }
@@ -124,7 +278,7 @@ mod tests {
         let mut m = mixer();
         m.volumes.ui = 0;
         m.play("beep", "", Channel::Ui, 1.0, false);
-        let mut out = [0i16; 100];
+        let mut out = [0i16; 200];
         m.fill(&mut out);
         assert!(out.iter().all(|&s| s == 0));
         m.play("missing", "", Channel::Effects, 1.0, false);
@@ -140,7 +294,7 @@ mod tests {
         m.play("long", "", Channel::Effects, 1.0, true);
         m.play("long", "", Channel::Effects, 1.0, true);
         assert_eq!(m.playing(), 1);
-        let mut out = vec![0i16; RETRIGGER as usize];
+        let mut out = vec![0i16; RETRIGGER as usize * 2];
         m.fill(&mut out);
         m.play("long", "", Channel::Effects, 1.0, true);
         assert_eq!(m.playing(), 2);
@@ -153,8 +307,57 @@ mod tests {
             m.clock += RETRIGGER * k;
             m.play("beep", "", Channel::Effects, 1.0, false);
         }
-        let mut out = [0i16; 10];
+        let mut out = [0i16; 20];
         m.fill(&mut out);
         assert!(out.iter().all(|&s| s > 30000));
+    }
+
+    fn rms(out: &[i16]) -> f64 {
+        (out.iter().map(|&s| (s as f64).powi(2)).sum::<f64>() / out.len() as f64).sqrt()
+    }
+
+    /// Fill until the file has been read on its thread.
+    fn run(m: &mut Mixer, secs: f32) -> Vec<i16> {
+        let mut all = Vec::new();
+        let mut out = vec![0i16; 1024];
+        let blocks = (secs * RATE as f32 / 512.0) as usize;
+        for _ in 0..blocks {
+            m.fill(&mut out);
+            all.extend_from_slice(&out);
+            if !m.reading.is_empty() {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        }
+        all
+    }
+
+    #[test]
+    fn music_fades_in_crossfades_and_falls_silent() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
+        let mut m = mixer();
+        m.music(Some(Track { path: dir.join("Lobby1.mp3"), gain: 1.0 }), 0.5);
+        let a = run(&mut m, 3.0);
+        assert!(rms(&a[a.len() / 2..]) > 1000.0, "lobby music is playing: rms {}", rms(&a[a.len() / 2..]));
+        m.music(Some(Track { path: dir.join("BossFight1.mp3"), gain: 1.0 }), 0.5);
+        run(&mut m, 2.0);
+        assert_eq!(m.decks.len(), 2);
+        assert!(m.decks.iter().any(|d| d.path.ends_with("Lobby1.mp3") && d.level == 0.0), "lobby faded out");
+        m.volumes.music = 0;
+        let quiet = run(&mut m, 0.5);
+        assert!(quiet.iter().all(|&s| s == 0));
+        m.volumes.music = 100;
+        m.music(None, 0.2);
+        run(&mut m, 0.5);
+        let after = run(&mut m, 0.2);
+        assert!(after.iter().all(|&s| s == 0));
+        assert!(m.notes.is_empty(), "{:?}", m.notes);
+    }
+
+    #[test]
+    fn a_missing_track_is_noted_not_fatal() {
+        let mut m = mixer();
+        m.music(Some(Track { path: "no-such-track.mp3".into(), gain: 1.0 }), 0.5);
+        run(&mut m, 0.3);
+        assert!(!m.notes.is_empty());
     }
 }

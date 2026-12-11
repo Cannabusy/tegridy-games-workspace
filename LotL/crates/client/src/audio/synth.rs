@@ -16,12 +16,14 @@ pub fn all() -> HashMap<String, Vec<f32>> {
     // Attacks, by the shot they fire. Quick weapons are quieter: they repeat a lot.
     put("sword-slash", swish(0.16, 900.0, 2600.0, 1), 0.42);
     put("great-cleave", swish(0.26, 500.0, 1500.0, 2), 0.5);
-    put("wand-bolt", zap(1500.0, 700.0, 0.14), 0.3);
+    // Austin: the Paladin, Archer and Arbalest use the Riot Officer's sounds (its baton swing
+    // and its shield charge), so those shots and abilities reuse them below.
+    put("wand-bolt", swish(0.16, 900.0, 2600.0, 1), 0.42);
     put("staff-bolt", zap(1100.0, 500.0, 0.16), 0.3);
     put("spell-spark", zap(1900.0, 900.0, 0.12), 0.28);
-    put("arrow", mix(&[twang(196.0, 0.22, 0.996, 3), swish(0.12, 1800.0, 3500.0, 4)], &[1.0, 0.35]), 0.4);
-    put("heavy-arrow", mix(&[twang(110.0, 0.32, 0.997, 5), swish(0.18, 900.0, 2200.0, 6)], &[1.0, 0.5]), 0.5);
-    put("crossbow-bolt", mix(&[twang(150.0, 0.2, 0.993, 7), thump(160.0, 70.0, 0.06), click_noise(0.012, 8)], &[1.0, 0.8, 0.5]), 0.45);
+    put("arrow", swish(0.16, 900.0, 2600.0, 1), 0.42);
+    put("heavy-arrow", swish(0.16, 900.0, 2600.0, 1), 0.42);
+    put("crossbow-bolt", swish(0.16, 900.0, 2600.0, 1), 0.42);
     put("pistol-round", gunshot(0.16, 3200.0, 140.0, 9), 0.4);
     put("rifle-round", gunshot(0.2, 4200.0, 110.0, 10), 0.36);
     put("shield-wave", thump(120.0, 60.0, 0.18), 0.45);
@@ -30,11 +32,12 @@ pub fn all() -> HashMap<String, Vec<f32>> {
     // Abilities: `cast-<shot>`, or `cast-heal`.
     put("cast-shield-wave", mix(&[thump(110.0, 45.0, 0.32), swish(0.3, 300.0, 900.0, 12)], &[1.0, 0.6]), 0.6);
     put("cast-frag-shard", concat(&[swish(0.18, 1500.0, 700.0, 13), boom(0.7, 14)]), 0.62);
-    put("cast-heavy-arrow", mix(&[twang(82.0, 0.45, 0.998, 15), swish(0.25, 700.0, 2000.0, 16)], &[1.0, 0.6]), 0.58);
+    put("cast-heavy-arrow", mix(&[thump(110.0, 45.0, 0.32), swish(0.3, 300.0, 900.0, 12)], &[1.0, 0.6]), 0.6);
     put("cast-pistol-round", burst(&gunshot(0.14, 3200.0, 140.0, 17), 6, 0.055), 0.5);
-    put("cast-crossbow-bolt", burst(&twang(150.0, 0.18, 0.993, 18), 5, 0.045), 0.5);
+    put("cast-crossbow-bolt", mix(&[thump(110.0, 45.0, 0.32), swish(0.3, 300.0, 900.0, 12)], &[1.0, 0.6]), 0.6);
     put("cast-soul-spark", dark_whoosh(0.55, 19), 0.55);
-    put("cast-heal", chime(&[659.3, 830.6, 987.8, 1318.5], 0.07, 0.7), 0.4);
+    // The Paladin's Mend (a heal and a buff): soft, low and round, not a bright bell.
+    put("cast-heal", soft_swell(0.5), 0.3);
     // Interface.
     put("click", click_noise(0.018, 20), 0.22);
     m
@@ -120,22 +123,6 @@ fn zap(f0: f32, f1: f32, secs: f32) -> Vec<f32> {
         .collect()
 }
 
-/// A plucked string (Karplus-Strong): a bow or crossbow.
-fn twang(hz: f32, secs: f32, sustain: f32, seed: u32) -> Vec<f32> {
-    let (n, mut rng) = (len(secs), noise(seed));
-    let period = (SR / hz) as usize;
-    let mut line: Vec<f32> = (0..period).map(|_| rng.next()).collect();
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let k = i % period;
-        let next = line[(k + 1) % period];
-        let s = line[k];
-        line[k] = (s + next) * 0.5 * sustain;
-        out.push(s);
-    }
-    out
-}
-
 /// A low sine dropping in pitch: a thud.
 fn thump(f0: f32, f1: f32, secs: f32) -> Vec<f32> {
     let n = len(secs);
@@ -204,19 +191,19 @@ fn dark_whoosh(secs: f32, seed: u32) -> Vec<f32> {
         .collect()
 }
 
-/// Bell tones one after another, `gap` seconds apart, ringing for `ring` seconds each.
-fn chime(notes: &[f32], gap: f32, ring: f32) -> Vec<f32> {
-    let n = len(gap * notes.len() as f32 + ring);
-    let mut out = vec![0.0; n];
-    for (k, &hz) in notes.iter().enumerate() {
-        let at = len(gap * k as f32);
-        for i in 0..len(ring).min(n - at) {
-            let t = i as f32 / SR;
-            let env = (-t / (ring * 0.3)).exp() * (t * 400.0).min(1.0);
-            out[at + i] += ((TAU * hz * t).sin() + 0.25 * (TAU * hz * 2.76 * t).sin()) * env;
-        }
-    }
-    out
+/// Two soft low tones swelling in and fading under a breath of air: a gentle buff or heal.
+fn soft_swell(secs: f32) -> Vec<f32> {
+    let (n, mut rng, mut f) = (len(secs), noise(22), Svf::new());
+    (0..n)
+        .map(|i| {
+            let t = i as f32 / n as f32;
+            let s = i as f32 / SR;
+            let env = (t / 0.3).min(1.0).powf(1.5) * (1.0 - t).powf(2.0);
+            let tones = (TAU * 392.0 * s).sin() + 0.6 * (TAU * 587.3 * s).sin() + 0.15 * (TAU * 784.0 * s).sin();
+            let air = f.step(rng.next(), 900.0, 0.9).0;
+            (tones + air * 0.8) * env
+        })
+        .collect()
 }
 
 /// Sounds laid over each other, each scaled.

@@ -1033,30 +1033,33 @@ for 10 s" and "monsters don't stack".
 ### Sound and music (2026-12-10)
 
 - `crates/client/src/audio/`: `mod.rs` (API, `music.cfg`, the music `Director`), `mixer.rs`
-  (effects mixer), `synth.rs` (placeholder effects made by code), `wav.rs` (.wav reader),
-  `win32.rs` (playback). No crates: Windows plays through winmm, `waveOut` for effects (44.1 kHz
-  mono, ~46 ms ahead) and MCI (`mciSendStringW`, type `mpegvideo`) for music, so Windows decodes
-  the mp3s. Headless runs and non-Windows builds are silent. `RUSTFLAGS="--cfg lw_wincheck"
-  cargo check -p lw-client` type-checks `win32.rs` on Linux.
+  (music decks and effect voices mixed to 16-bit stereo at 48 kHz), `mp3.rs` + `mp3_tables.rs`
+  (an MP3 decoder ported from minimp3, public domain; matches ffmpeg at ~122 dB SNR on all four
+  tracks), `synth.rs` (placeholder effects made by code), `wav.rs` (.wav reader), `win32.rs`
+  (one winmm `waveOut` stream, ~53 ms ahead). No crates and no system codecs. Headless runs and
+  non-Windows builds are silent. `RUSTFLAGS="--cfg lw_wincheck" cargo check -p lw-client`
+  type-checks `win32.rs` on Linux.
+- First version played music through Windows MCI; on Austin's PC no music played, so MCI was
+  dropped for the decoder above (2026-12-10).
 - Music: `content/music/music.cfg` maps places to tracks (menu, lobby, hideout,
   `realm.<region>`, `dungeon.<id>`, `boss.<monster>`, `dungeon.<id>.boss`, `boss`; each falls back
   to a broader one; several tracks per place take turns). `main.rs::music_scene` decides the
   place each frame: a boss within 16 tiles (`audio::BOSS_NEAR`) starts fight music, which stays
   6 s after it is gone (`BOSS_LINGER`). Crossfades are equal-power: 1.2 s into a fight, 3.5 s
-  out, 2.5 s otherwise. A track faded out is paused and resumes where it was. Austin's tracks:
-  Lobby1 (menus, Pocket Dim, hideout), Loop1 (realm and dungeons), BossFight1/2 (alternate).
-- Effects: only the local player's own attack (`audio::attack(shot id)`) and ability
-  (`audio::cast`) in `Game::tick`, and button clicks (`ui::button`). Never other players,
-  residents or monsters (Austin). Sounds are named by shot id, so a weapon that gets its own
-  shot gets its own sound slot; `content/sounds/<name>.wav` replaces a placeholder
-  (`content/sounds/README.txt`). Voice lines: `audio::voice(name)` plays
+  out, 2.5 s otherwise. A faded-out track pauses and resumes where it was (4 kept). Files are
+  read on a helper thread the first time. Austin's tracks: Lobby1 (menus, Pocket Dim,
+  hideout), Loop1 (realm and dungeons), BossFight1/2 (alternate).
+- Effects: only the local player's own attack (`audio::attack(shot id, family shot id)`) and
+  ability (`audio::cast`) in `Game::tick`, and button clicks (`ui::button`). Never other
+  players, residents or monsters (Austin). Named by shot id; `content/sounds/<name>.wav`
+  replaces a placeholder (`content/sounds/README.txt`). Austin: Paladin, Archer and Arbalest
+  use the Riot Officer's sounds (baton swing; Shield Charge thump for Longshot and Bolt
+  Storm); the Paladin's Mend is a soft low swell. Voice lines: `audio::voice(name)` plays
   `content/sounds/voice/<name>.wav` on the Voice channel (none yet).
 - Volumes: Esc > Settings > Sound, five sliders (master, music, effects, interface, voice),
-  saved in settings.cfg as `volume_*`. Defaults are low (70/50/50/40/80; sliders are squared,
-  and music sits at 0.55 under that).
-- Troubleshooting on Windows: set `LOTL_SOUND_LOG=C:\path\sound.log` before starting the game
-  to log every MCI command and its error code. Untested on real Windows hardware yet (built
-  and type-checked only): if music is silent, that log says why.
+  saved in settings.cfg as `volume_*`. Defaults 70/50/50/40/80; sliders are squared.
+- Troubleshooting on Windows: set `LOTL_SOUND_LOG=C:\path\sound.log` before starting the game;
+  a missing device or an unreadable track is written there.
 - Preview the placeholders: `LOTL_SOUND_DUMP=dir cargo test --release -p lw-client dump_sounds
   -- --ignored` writes each as a .wav.
 

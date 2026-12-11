@@ -11,14 +11,17 @@
 //! - Volumes: master, music, effects, interface and voice (voice lines come later), from
 //!   Settings > Sound.
 //!
-//! Playback is Windows only, through winmm with no crates (`win32.rs`): `waveOut` for a small
-//! effects mixer, and MCI for the music, so Windows decodes the mp3s itself. Everywhere else,
-//! and in headless runs, every call here does nothing.
+//! Everything is mixed here (`mixer.rs`), music included: the mp3s are decoded by the game's
+//! own decoder (`mp3.rs`), so nothing depends on the system's codecs. Playback is Windows only,
+//! one `waveOut` stream through winmm with no crates (`win32.rs`). Everywhere else, and in
+//! headless runs, every call here does nothing.
 
 // Off Windows nothing plays, so the mixer and the sounds go unused outside tests.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 mod mixer;
+mod mp3;
+mod mp3_tables;
 mod synth;
 mod wav;
 #[cfg(any(windows, lw_wincheck))]
@@ -29,8 +32,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::OnceLock;
 
-/// The effects mixer's sample rate (mono).
-pub const RATE: u32 = 44_100;
+/// The mixer's sample rate (stereo out; effects are mono).
+pub const RATE: u32 = 48_000;
 
 /// The volume channels, in percent.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
