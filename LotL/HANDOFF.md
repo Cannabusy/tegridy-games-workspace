@@ -1139,3 +1139,13 @@ for 10 s" and "monsters don't stack".
   `/home/lotl/live`, systemd `lotl`, nginx for update files, firewall, backups).
   `.github/workflows/lotl-release.yml` (Run workflow) tests, builds and deploys the server.
   Cloud sessions cannot SSH out, so the VPS is only changed through that workflow or by Austin.
+- **Launcher** (`LotL/launcher/`, its own cargo workspace; the only part of LotL that uses crates):
+  `app` is `LotL Launcher.exe` (egui + Austin's dank-ui splash, pinned by git rev), `manifest` the
+  signed manifest format, `release` the `lotl-release` tool. The launcher installs the game to
+  `%LOCALAPPDATA%\LotL\game`, checks `https://updates.tegridy.games/test/manifest.json` (ed25519 signed;
+  the key lives only on the VPS in `/home/lotl/.lotl-signing.key`), replaces itself first if a newer
+  launcher is listed, downloads only files whose SHA-256 differs (`files/<sha256>`), removes files the
+  previous release installed but this one doesn't (never the player's `lotl.cfg`, `login.dat`,
+  `settings.cfg`), then starts `LotL.exe`. `--check` updates without a window (used to test it on
+  Linux), `--steam` skips updates, `--dir`/`--url` override. New testers download
+  `https://updates.tegridy.games/LotL-Launcher.exe`. The release workflow builds and publishes all of it.

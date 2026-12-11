@@ -1,0 +1,20 @@
+[package]
+name = "lotl-launcher"
+description = "LotL Launcher: splash screen, signed auto-updates, then starts the game."
+version.workspace = true
+edition.workspace = true
+build = "../../crates/winres.rs"
+
+[[bin]]
+name = "lotl-launcher"
+path = "src/main.rs"
+
+[dependencies]
+lotl-manifest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11"] }
+egui = "0.31"
+dank-ui = { git = "https://github.com/Cannabusy/dank-ui", rev = "8b79fa04313207a8be78f76f3d33343cd4374167" }
+ureq = "2"
+png = "0.18"

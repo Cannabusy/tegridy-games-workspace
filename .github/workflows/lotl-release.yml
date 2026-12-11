@@ -1,15 +1,22 @@
-# Release LotL to the test server: Actions tab > "LotL release" > Run workflow.
-# Builds and tests the server on Ubuntu 24.04 (the VPS's OS), copies it with content/, web/ and
-# worlds.cfg to /home/lotl/live on the VPS (data/ with the saves is never touched), and restarts
-# the `lotl` service. Needs the secrets VPS_HOST, VPS_SSH_KEY and VPS_KNOWN_HOSTS that
-# LotL/deploy/setup-vps.sh prints.
+# Release LotL: Actions tab > "LotL release" > Run workflow.
+#
+#   linux     tests and builds the server and the release tool on Ubuntu 24.04 (the VPS's OS),
+#             and reads the update-signing public key from the VPS (made there on first use).
+#   windows   builds LotL.exe (pointed at vars.LOTL_SERVER) and LotL Launcher.exe (with the
+#             update URL and that public key built in).
+#   publish   uploads the new update files, deploys and restarts the server, then signs the new
+#             manifest on the VPS, so launchers only see the release once the server runs it.
+#
+# Secrets (from LotL/deploy/setup-vps.sh): VPS_HOST, VPS_SSH_KEY, VPS_KNOWN_HOSTS.
+# Variables: LOTL_SERVER (e.g. play.tegridy.games:7777), LOTL_UPDATES (optional, default below).
+# The signing key never leaves the VPS (/home/lotl/.lotl-signing.key).
 name: LotL release
 
 on:
   workflow_dispatch:
     inputs:
       run_tests:
-        description: Run cargo test before deploying
+        description: Run cargo test before releasing
         type: boolean
         default: true
 
@@ -17,30 +24,44 @@ concurrency:
   group: lotl-release
   cancel-in-progress: false
 
+env:
+  UPDATES_URL: ${{ vars.LOTL_UPDATES || 'https://updates.tegridy.games/test' }}
+  UPDATES_DIR: /srv/lotl-updates/test
+  CARGO_TERM_COLOR: never
+
 jobs:
-  server:
+  linux:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: LotL
+    outputs:
+      pubkey: ${{ steps.key.outputs.pubkey }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache cargo build
+      - name: Cache cargo builds
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
+            ~/.cargo/git
             LotL/target
-          key: lotl-linux-${{ hashFiles('LotL/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: lotl-linux-${{ hashFiles('LotL/Cargo.lock') }}-
+            LotL/launcher/target
+          key: lotl-linux-${{ hashFiles('LotL/Cargo.lock', 'LotL/launcher/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lotl-linux-${{ hashFiles('LotL/Cargo.lock', 'LotL/launcher/Cargo.lock') }}-
 
-      - name: Test
+      - name: Test the game
         if: ${{ inputs.run_tests }}
+        working-directory: LotL
         run: cargo test --release
 
-      - name: Build server
+      - name: Build the server
+        working-directory: LotL
         run: cargo build --release --bin server
+
+      - name: Build the release tool
+        working-directory: LotL/launcher
+        run: |
+          cargo test --release -p lotl-manifest
+          cargo build --release -p lotl-release
 
       - name: Set up SSH
         env:
@@ -51,19 +72,132 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
 
-      - name: Deploy and restart
+      - name: Install the release tool on the VPS and read the signing key
+        id: key
         env:
           HOST: ${{ secrets.VPS_HOST }}
         run: |
+          ssh lotl@"$HOST" 'mkdir -p ~/bin'
+          rsync -az LotL/launcher/target/release/lotl-release lotl@"$HOST":bin/lotl-release
+          PUB=$(ssh lotl@"$HOST" '~/bin/lotl-release pubkey --key ~/.lotl-signing.key')
+          test -n "$PUB"
+          echo "pubkey=$PUB" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          retention-days: 1
+          path: |
+            LotL/target/release/server
+            LotL/launcher/target/release/lotl-release
+
+  windows:
+    needs: linux
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            LotL/target
+            LotL/launcher/target
+          key: lotl-windows-${{ hashFiles('LotL/Cargo.lock', 'LotL/launcher/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lotl-windows-${{ hashFiles('LotL/Cargo.lock', 'LotL/launcher/Cargo.lock') }}-
+
+      - name: Build LotL.exe
+        working-directory: LotL
+        shell: bash
+        env:
+          LOTL_SERVER: ${{ vars.LOTL_SERVER }}
+        run: |
+          test -n "$LOTL_SERVER" || { echo "Set the Actions variable LOTL_SERVER (e.g. play.tegridy.games:7777)"; exit 1; }
+          cargo build --release --bin lotl
+          mkdir -p ../out && cp target/release/lotl.exe ../out/LotL.exe
+
+      - name: Build LotL Launcher.exe
+        working-directory: LotL/launcher
+        shell: bash
+        env:
+          LOTL_UPDATES: ${{ env.UPDATES_URL }}
+          LOTL_UPDATE_PUBKEY: ${{ needs.linux.outputs.pubkey }}
+        run: |
+          cargo build --release -p lotl-launcher
+          cp target/release/lotl-launcher.exe "../../out/LotL Launcher.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          retention-days: 1
+          path: out/
+
+  publish:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Build the update files
+        run: |
+          find artifacts -type f | sort
+          TOOL=$(find artifacts/linux -name lotl-release -type f)
+          chmod +x "$TOOL"
+          mkdir -p game
+          cp artifacts/windows/LotL.exe game/LotL.exe
+          cp -r LotL/content game/content
+          "$TOOL" build --game game --launcher "artifacts/windows/LotL Launcher.exe" --exe LotL.exe --version "${GITHUB_SHA::7}" --out release
+
+      - name: Upload update files
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh lotl@"$HOST" "mkdir -p $UPDATES_DIR/files"
+          rsync -a --ignore-existing release/files/ lotl@"$HOST":"$UPDATES_DIR/files/"
+          rsync -a release/body.json lotl@"$HOST":"$UPDATES_DIR/body.json"
+          rsync -a "artifacts/windows/LotL Launcher.exe" lotl@"$HOST":/srv/lotl-updates/LotL-Launcher.exe
+
+      - name: Deploy and restart the server
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          SERVER=$(find artifacts/linux -name server -type f)
           ssh lotl@"$HOST" 'mkdir -p ~/live'
-          rsync -az target/release/server lotl@"$HOST":live/server.new
-          rsync -az --delete content/ lotl@"$HOST":live/content/
-          rsync -az --delete web/ lotl@"$HOST":live/web/
-          rsync -az worlds.cfg lotl@"$HOST":live/worlds.cfg
-          ssh lotl@"$HOST" "mv ~/live/server.new ~/live/server && echo '${GITHUB_SHA}' > ~/live/VERSION && sudo systemctl restart lotl"
+          rsync -az "$SERVER" lotl@"$HOST":live/server.new
+          rsync -az --delete LotL/content/ lotl@"$HOST":live/content/
+          rsync -az --delete LotL/web/ lotl@"$HOST":live/web/
+          rsync -az LotL/worlds.cfg lotl@"$HOST":live/worlds.cfg
+          ssh lotl@"$HOST" "chmod +x ~/live/server.new && mv ~/live/server.new ~/live/server && echo '${GITHUB_SHA}' > ~/live/VERSION && sudo systemctl restart lotl"
           sleep 5
           ssh lotl@"$HOST" 'systemctl is-active lotl'
-          curl -fsS "http://$HOST:7777/status" | head -c 300 && echo
+          curl -fsS "http://$HOST:7777/status" | head -c 200 && echo
+
+      - name: Sign and publish the manifest
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh lotl@"$HOST" "~/bin/lotl-release sign --key ~/.lotl-signing.key --body $UPDATES_DIR/body.json --out $UPDATES_DIR/manifest.json"
+          curl -fsS "$UPDATES_URL/manifest.json" | head -c 120 && echo
 
       - name: Summary
-        run: echo "Deployed \`${GITHUB_SHA::7}\` to the test server. Build testers' clients from this commit." >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          {
+            echo "Released \`${GITHUB_SHA::7}\`: server restarted, launchers update on their next start."
+            echo
+            echo "Launcher for new testers: https://updates.tegridy.games/LotL-Launcher.exe"
+          } >> "$GITHUB_STEP_SUMMARY"
