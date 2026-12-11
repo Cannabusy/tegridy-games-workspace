@@ -1205,7 +1205,7 @@ for 10 s" and "monsters don't stack".
   gold/goods ledger.
 
 
-### Admin panel and bug reports (2026-12-11, protocol 25)
+### Admin panel and bug reports (2026-12-11, protocol 26)
 
 - **Admin panel:** type `/admin` in chat. Only accounts listed in `admins.txt` (beside
   `users.tsv`; written with `cannabis` the first time a server starts without one) get

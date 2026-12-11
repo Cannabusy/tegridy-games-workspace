@@ -15,7 +15,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 25;
+pub const PROTOCOL: u8 = 26;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
