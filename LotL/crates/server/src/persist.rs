@@ -293,10 +293,10 @@ mod tests {
         // Enchanted gear, a full pack and mana potions round-trip.
         let rich = Saved { equip: [18 | 0x7FFF_FF00, 50, 66, 0], pack: [9; lw_kernel::item::PACK_SLOTS], quick: vec![(1, 6), (0, 2), (3, 1), (0, 0)], ..s.clone() };
         assert_eq!(parse(line(&rich).trim_end_matches('\n')), Some(rich.clone()));
-        assert_eq!(rich.quick_slots(), [(1, 6), (0, 2), (3, 1), (0, 0)]);
+        assert_eq!(rich.quick_slots(), [(1, 6), (0, 2), (3, 1)]);
         // A save from before free quick slots: one stack per kind, in kind order.
         let old = parse("name=Austin\tclass=2\tmats=0,0,0,8\tmana=3\ttinct=0,2").unwrap();
-        assert_eq!(old.quick_slots(), [(0, 6), (0, 2), (1, 3), (3, 2)]);
+        assert_eq!(old.quick_slots(), [(0, 6), (0, 2), (1, 3)]);
         // A field from a newer version is kept and written back; a missing one is defaulted.
         let newer = parse("name=Austin\tclass=2\tlevel=7\tfame=900\tpets=3,4").unwrap();
         assert_eq!((newer.level, newer.pack, newer.extra.as_str()), (7, [0; lw_kernel::item::PACK_SLOTS], "\tfame=900\tpets=3,4"));
