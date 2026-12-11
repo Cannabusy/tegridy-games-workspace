@@ -634,13 +634,20 @@ impl Content {
         for (i, id) in PLAYER_SHOTS.iter().enumerate() {
             self.player_shots[i] = self.shots.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a shot called \"{id}\""))? as u8;
         }
-        // A weapon's look may not change how its shots fly.
+        // A weapon's look may not change how its shots fly: a rule's shot flies like the shot
+        // of a class that wields that family. (Families can be shared, e.g. Paladins and Death
+        // Knights both wield greatswords: each class only takes the rules that fly like its own.)
         for (i, fx) in self.weapon_fx.iter().enumerate() {
-            let Some(class) = (0..8u8).find(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family) else { return Err(format!("world.json: weapon_fx {}: no class uses that weapon family", i + 1)) };
-            let own = self.shot(self.player_shots[crate::class::class(class).weapon.shot as usize % PLAYER_SHOTS.len()]);
-            let s = self.shots.get(fx.shot as usize).ok_or("world.json: weapon_fx names a shot that does not exist")?;
-            if (s.speed_x10, s.life, s.radius_x10, s.path, s.pierce) != (own.speed_x10, own.life, own.radius_x10, own.path, own.pierce) {
-                return Err(format!("world.json: weapon_fx {}: shot \"{}\" must fly like \"{}\" (speed, life_ticks, radius, path, pierce)", i + 1, s.id, own.id));
+            let owns: Vec<u8> = (0..8u8).filter(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family).map(|c| self.player_shots[crate::class::class(c).weapon.shot as usize % PLAYER_SHOTS.len()]).collect();
+            if owns.is_empty() {
+                return Err(format!("world.json: weapon_fx {}: no class uses that weapon family", i + 1));
+            }
+            if fx.shot as usize >= self.shots.len() {
+                return Err("world.json: weapon_fx names a shot that does not exist".into());
+            }
+            if !owns.iter().any(|&own| self.flies_like(fx.shot, own)) {
+                let names: Vec<&str> = owns.iter().map(|&o| self.shot(o).id.as_str()).collect();
+                return Err(format!("world.json: weapon_fx {}: shot \"{}\" must fly like {:?} (speed, life_ticks, radius, path, pierce)", i + 1, self.shot(fx.shot).id, names));
             }
         }
         for (i, id) in CLASS_SKINS.iter().enumerate() {
@@ -679,8 +686,14 @@ impl Content {
         &self.shots[id as usize % self.shots.len()]
     }
 
-    /// The shot a worn weapon fires: the first `weapon_fx` rule it matches, else `own` (its
-    /// family's shot, from the class).
+    /// Two shots that fly the same way (only their look differs).
+    pub fn flies_like(&self, a: u8, b: u8) -> bool {
+        let (a, b) = (self.shot(a), self.shot(b));
+        (a.speed_x10, a.life, a.radius_x10, a.path, a.pierce) == (b.speed_x10, b.life, b.radius_x10, b.path, b.pierce)
+    }
+
+    /// The shot a worn weapon fires: the first `weapon_fx` rule it matches that flies like
+    /// `own` (the class's shot), else `own`.
     pub fn weapon_shot(&self, weapon: crate::item::Gear, own: u8) -> u8 {
         let Some(it) = crate::item::item(weapon).filter(|it| it.slot == crate::item::WEAPON) else { return own };
         self.weapon_fx
@@ -689,6 +702,7 @@ impl Content {
                 fx.family == it.kind
                     && (fx.tiers.0..=fx.tiers.1).contains(&it.tier) && fx.enchant.is_none_or(|e| it.mods.ench.iter().any(|x| x.kind == e))
                     && fx.variant.is_none_or(|v| v == it.mods.variant)
+                    && self.flies_like(fx.shot, own)
             })
             .map_or(own, |fx| fx.shot)
     }
@@ -1105,6 +1119,11 @@ mod weapon_fx_tests {
         let awp = (1..=8).find(|&v| item::variant_def(2, v).is_some_and(|d| d.2 == "AWP")).unwrap();
         let m = item::Mods { variant: awp, ..item::Mods::default() };
         assert_eq!(id(c.weapon_shot(m.pack() | item::weapon(2, 6), rifle)), "awp-round");
+        // Paladins and Death Knights share greatswords; each takes only the looks that fly
+        // like its own shot.
+        let gs = item::weapon(5, 4);
+        assert_eq!(id(c.weapon_shot(gs, c.player_shots[crate::shot::WAND_BOLT as usize])), "wand-bolt-azure");
+        assert_eq!(id(c.weapon_shot(gs, c.player_shots[crate::shot::GREAT_CLEAVE as usize])), "great-cleave-emerald");
         // Not a weapon: its own shot.
         assert_eq!(c.weapon_shot(item::armor(2, 3), rifle), rifle);
         // Round trip.

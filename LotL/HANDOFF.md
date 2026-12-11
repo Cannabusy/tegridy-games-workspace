@@ -1157,3 +1157,16 @@ for 10 s" and "monsters don't stack".
   are unchanged. Use those functions, not `std::fs`, for new content reads. The launcher downloads
   changed files one by one (8 at a time) and rebuilds the pack locally; it reuses an old pack's or old
   loose files' entries. `lotl-release pack --dir content --out content.pak` makes one by hand.
+
+### Dodging, weapon looks for every family, party-scaled dungeons (2026-12-11)
+
+- Hit circle 0.4 -> 0.34 tiles (`class::CHAR_HIT_X100`, Austin: 3-4 px smaller to dodge).
+- Every weapon family now has tier looks: swords, batons, greatswords, crossbows and bows
+  get recoloured, slightly longer copies of their own shot at T2-3, T4-5 and T6
+  (tools/make_weapon_tints.py, fx/<Shot><Palette>.png). A family can be shared (Paladin and
+  Death Knight greatswords): `Content::weapon_shot` only takes rules whose shot flies like the
+  class's own (`flies_like`), and `link` accepts a rule that fits any wielder.
+- Dungeon monsters and bosses scale with characters inside (players and residents):
+  +`PARTY_HP_PCT` (70%) per character past the first, up to `PARTY_HP_MAX` (10), checked
+  every second; they keep their share of health when the party changes (`Monster::hp_pct`,
+  `world::party_hp_pct`). The open realm is unchanged.

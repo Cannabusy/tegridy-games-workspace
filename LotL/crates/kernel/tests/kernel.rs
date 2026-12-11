@@ -1350,3 +1350,46 @@ fn bank_stacks_materials_and_sorts() {
     assert_eq!((v[1], v[2]), (item::weapon(KNIGHT, 3), item::weapon(KNIGHT, 1)));
     assert!(v[3..].iter().all(|&g| g == 0));
 }
+
+/// Dungeon monsters and bosses grow with the party inside, keeping their share of health.
+#[test]
+fn dungeon_health_follows_the_party() {
+    use lw_kernel::config::{PARTY_HP_EVERY, PARTY_HP_PCT};
+    use lw_kernel::dungeon::*;
+    use lw_kernel::world::{party_hp_pct, Command};
+    assert_eq!((party_hp_pct(0), party_hp_pct(1), party_hp_pct(5), party_hp_pct(50)), (100, 100, 380, 730));
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 31, 1);
+    w.set_online(id, true);
+    w.command(id, Command::EnterRealm);
+    w.step();
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    let pocket = w.portals[0].pocket as usize;
+    let boss = w.instances[pocket].first as usize + MINIONS;
+    w.command(id, Command::EnterRealm);
+    w.step();
+    let inside = w.chars[id as usize].pos;
+    w.chars[id as usize].pos = inside;
+    for _ in 0..PARTY_HP_EVERY {
+        w.chars[id as usize].hp = 9999;
+        w.step();
+    }
+    let solo = w.monsters[boss].max_hp(&w.content);
+    assert_eq!(w.monsters[boss].hp_pct, 100);
+    // A friend joins: half-way through the fight the boss is still half-way.
+    let friend = w.add_character(Kind::Visitor, 32, 2);
+    w.set_online(friend, true);
+    w.chars[friend as usize].pos = inside;
+    w.monsters[boss].hp = solo / 2;
+    for _ in 0..PARTY_HP_EVERY {
+        w.chars[id as usize].hp = 9999;
+        w.chars[friend as usize].hp = 9999;
+        w.step();
+    }
+    let m = w.monsters[boss];
+    assert_eq!(m.hp_pct as u32, 100 + PARTY_HP_PCT);
+    // (It may also have healed a little while nobody hit it; it never drops to a third.)
+    let share = m.hp * 100 / m.max_hp(&w.content);
+    assert!((45..=70).contains(&share), "{} of {}", m.hp, m.max_hp(&w.content));
+}

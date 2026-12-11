@@ -30,7 +30,7 @@ pub const DANGER_RADIUS: Fx = tiles(6);
 // Characters ---------------------------------------------------------------------------------
 // Speed, rate of fire, damage and range come from stats and class: see `lw_shared::class`.
 /// The hit circle around a character's position, which is the middle of its body.
-pub const CHAR_RADIUS: Fx = tenths(crate::class::CHAR_HIT_X10);
+pub const CHAR_RADIUS: Fx = crate::class::CHAR_HIT_X100 * ONE / 100;
 pub const POTION_CD: u16 = 150;
 pub use crate::class::{POTION_HEAL_PCT, POTION_MANA_PCT, TINCTURE_SECS};
 pub const RESPAWN: u32 = secs(6);
@@ -236,3 +236,11 @@ impl WorldConfig {
         Self { seed, seats, side_tiles, camps }
     }
 }
+
+/// Dungeon monsters and bosses get this much more health (percent of their own) for each
+/// character in the dungeon past the first, counting up to `PARTY_HP_MAX` characters, so a
+/// party of 5 fights 3.8x the health of one player and the most is 7.3x.
+pub const PARTY_HP_PCT: u32 = 70;
+pub const PARTY_HP_MAX: usize = 10;
+/// How often, in ticks, dungeon health is matched to the party (once a second).
+pub const PARTY_HP_EVERY: u32 = 30;

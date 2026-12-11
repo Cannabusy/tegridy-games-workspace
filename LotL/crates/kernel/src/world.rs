@@ -472,6 +472,8 @@ pub struct Monster {
     pub stuck: bool,
     /// Could it see its target (no wall between) when it last looked?
     pub sees: bool,
+    /// Health scale in percent: dungeon monsters grow with the party inside (`party_hp_pct`).
+    pub hp_pct: u16,
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -518,14 +520,20 @@ pub const V_WEAPON: u8 = 8;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true, hp_pct: 100 };
         m.hp = m.max_hp(content);
         m
     }
 
     pub fn max_hp(&self, content: &Content) -> i32 {
-        (monster_hp(self.tier) as i64 * content.monster(self.kind).hp_pct as i64 / 100) as i32
+        (monster_hp(self.tier) as i64 * content.monster(self.kind).hp_pct as i64 * self.hp_pct as i64 / 10_000) as i32
     }
+}
+
+/// A dungeon monster's health, in percent, with `n` characters (players or residents) in
+/// its dungeon: each one past the first adds `PARTY_HP_PCT`, counting up to `PARTY_HP_MAX`.
+pub fn party_hp_pct(n: usize) -> u16 {
+    (100 + PARTY_HP_PCT * (n.clamp(1, PARTY_HP_MAX) as u32 - 1)) as u16
 }
 
 impl Volley {
@@ -1372,7 +1380,25 @@ impl World {
             });
         }
 
-        // 4. Monsters: respawn, target, then whatever their current phase says: move and attack.
+        // 4. Monsters: dungeon health follows the party inside (keeping each one's share of it).
+        if tick % PARTY_HP_EVERY == 0 {
+            let mut inside = [0usize; 256];
+            for c in self.chars.iter().filter(|c| c.online && c.dead_until == 0) {
+                if let Some(p) = self.terrain.pocket_at(c.pos) {
+                    inside[p.min(255)] += 1;
+                }
+            }
+            for m in self.monsters.iter_mut().filter(|m| m.pocket != 255) {
+                let pct = party_hp_pct(inside[m.pocket as usize]);
+                if pct != m.hp_pct {
+                    if m.hp > 0 {
+                        m.hp = (m.hp as i64 * pct as i64 / m.hp_pct as i64).max(1) as i32;
+                    }
+                    m.hp_pct = pct;
+                }
+            }
+        }
+        // Then respawn, target, then whatever their current phase says: move and attack.
         // Nothing appears where a visitor could see it: these are the places to keep clear of.
         self.hide.clear();
         for c in self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && self.terrain.pocket_at(c.pos).is_none()) {
