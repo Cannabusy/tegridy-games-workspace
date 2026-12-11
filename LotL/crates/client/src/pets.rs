@@ -684,7 +684,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let (small, body) = (&art.small, &art.body);
     let (at_sitter, gold, level) = (g.at_sitter(), g.me.gold as i64, g.me.level as u16);
     let st = &mut g.pets;
-    let (w, h) = (680.min(view_w - 20), 486);
+    let (w, h) = (680.min(view_w - 20), 600.min(c.h as i32 - 20));
     let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2);
     let hover = inside(ev, x, y, w, h);
     c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
@@ -701,11 +701,11 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         st.open = false;
     }
 
-    // Your pets: eight places.
-    let (gx, gy, cell) = (x + 14, y + 46, 70);
+    // Your pets: thirty places, six by five.
+    let (gx, gy, cell, cols) = (x + 14, y + 46, 48, 6);
     c.text(small, gx, gy, &format!("YOUR PETS  {}/{}", st.book.pets.len(), pet::MAX_PETS), MUTE);
     for i in 0..pet::MAX_PETS {
-        let (cx, cy) = (gx + (i as i32 % 4) * (cell + 6), gy + 20 + (i as i32 / 4) * (cell + 6));
+        let (cx, cy) = (gx + (i as i32 % cols) * (cell + 4), gy + 20 + (i as i32 / cols) * (cell + 4));
         let p = st.book.pets.get(i);
         let chosen = p.is_some() && st.selected == i;
         let hot = p.is_some() && inside(ev, cx, cy, cell, cell);
@@ -713,10 +713,10 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         let edge = p.map_or(LINE, |p| pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES]);
         c.outline(cx, cy, cell, cell, if chosen || hot { edge } else { LINE });
         if let Some(p) = p {
-            portrait(c, art, p, cx + cell / 2, cy + cell - 14, 1.6, now);
-            c.text(small, cx + 4, cy + cell - 16, &format!("Lv{}", p.level), SOFT);
+            portrait(c, art, p, cx + cell / 2, cy + cell - 6, 1.05, now);
+            c.label(small, cx + 3, cy + 1, &p.level.to_string(), SOFT);
             if st.book.active == Some(i as u8) {
-                c.fill(cx + cell - 12, cy + 4, 8, 8, HAZE);
+                c.fill(cx + cell - 10, cy + 3, 7, 7, HAZE);
             }
             if hot && ev.click {
                 st.selected = i;
@@ -726,7 +726,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
     // The chosen pet.
     // Beside the pets and the incubator, as tall as both.
-    let (dx, dy, dw, dh) = (gx + 4 * (cell + 6) + 8, y + 46, w - (4 * (cell + 6) + 8) - 28, 300);
+    let (dx, dy, dw, dh) = (gx + cols * (cell + 4) + 8, y + 46, w - (cols * (cell + 4) + 8) - 28, 20 + 5 * (cell + 4) - 4);
     c.fill(dx, dy, dw, dh, PANEL_2);
     c.outline(dx, dy, dw, dh, LINE);
     if let Some(&p) = st.book.pets.get(st.selected) {
@@ -764,7 +764,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     }
 
     // The incubator and your eggs.
-    let iy = y + 46 + 2 * (cell + 6) + 30;
+    let iy = y + 46 + 20 + 5 * (cell + 4) + 10;
     c.text(small, gx, iy, "INCUBATOR", MUTE);
     c.fill(gx, iy + 20, 110, 96, PANEL_2);
     c.outline(gx, iy + 20, 110, 96, LINE);
@@ -793,10 +793,11 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
             }
         },
     }
-    // Your eggs: three by two beside the incubator. Click one to put it in.
+    // Your eggs: ten by three beside the incubator. Click one to put it in.
     let ex = gx + 124;
-    let egg_at = |i: usize| (ex + (i as i32 % 3) * 60, iy + 20 + (i as i32 / 3) * 50);
-    let hovered = st.book.eggs.iter().enumerate().find(|(i, _)| inside(ev, egg_at(*i).0, egg_at(*i).1, 54, 46)).map(|(_, e)| *e);
+    let (ew, eh) = (48, 30);
+    let egg_at = |i: usize| (ex + (i as i32 % 10) * (ew + 4), iy + 20 + (i as i32 / 10) * (eh + 3));
+    let hovered = st.book.eggs.iter().enumerate().find(|(i, _)| inside(ev, egg_at(*i).0, egg_at(*i).1, ew, eh)).map(|(_, e)| *e);
     let egg_title = match hovered {
         Some(e) => format!("{} egg", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES]),
         None => format!("EGGS  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
@@ -806,11 +807,11 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         let (cx, cy) = egg_at(i);
         let e = st.book.eggs.get(i).copied();
         let can = e.is_some() && at_sitter && st.book.incubating.is_none();
-        let hot = can && inside(ev, cx, cy, 54, 46);
-        c.fill(cx, cy, 54, 46, PANEL_2);
-        c.outline(cx, cy, 54, 46, if hot { ACCENT } else { e.map_or(LINE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]) });
+        let hot = can && inside(ev, cx, cy, ew, eh);
+        c.fill(cx, cy, ew, eh, PANEL_2);
+        c.outline(cx, cy, ew, eh, if hot { ACCENT } else { e.map_or(LINE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]) });
         if let Some(e) = e {
-            egg_icon(c, art, e, cx + 27, cy + 42, 2.25, 0);
+            egg_icon(c, art, e, cx + ew / 2, cy + eh - 2, 1.6, 0);
             if hot && ev.click {
                 act = Some((PET_INCUBATE, i as u8));
             }
@@ -818,7 +819,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     }
 
     // The Pet Sitter's eggs for sale.
-    let sy = iy + 128;
+    let sy = iy + 20 + 3 * (eh + 3) + 10;
     c.text(small, gx, sy, "BUY AN EGG", MUTE);
     let bw = (w - 28 - 4 * 8) / 5;
     for r in 0..pet::RARITIES {

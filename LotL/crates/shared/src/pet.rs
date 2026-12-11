@@ -239,8 +239,8 @@ pub fn ability(kind: u8) -> &'static AbilityDef {
 
 pub const MAX_ABILITIES: usize = 3;
 pub const MAX_LEVEL: u8 = 10;
-pub const MAX_PETS: usize = 8;
-pub const MAX_EGGS: usize = 6;
+pub const MAX_PETS: usize = 30;
+pub const MAX_EGGS: usize = 30;
 /// Seconds an egg takes in the incubator. 60 while the feature is being tried out.
 pub const HATCH_SECS: u32 = 60;
 /// A close enemy for Pounce, and how far Volley reaches, from the owner.

@@ -504,7 +504,7 @@ for 10 s" and "monsters don't stack".
   Common 150, Uncommon 450, Rare 1,200, Epic 3,000, Legendary 7,500 gold. Up to 6 eggs.
 - **Incubator** beside her: one egg at a time, hatches in `HATCH_SECS` = 60 s (testing value,
   `shared/src/pet.rs`), keeps counting while you are away, and the time left is saved.
-- **Pets** (up to 8): 58 species, each tied to a rarity: 6 cats (Pet Cats Pack, side-on), 14
+- **Pets** (up to 30, and 30 eggs): 58 species, each tied to a rarity: 6 cats (Pet Cats Pack, side-on), 14
   dinosaurs (2D Dinosaurs Pack 1) and 30 animals from the 2D Animals mega Pack (both eight
   facings, `Look::Beast`, `pet::BEASTS`), and 7 bunnies plus an otter (side-on, `Look::Side`,
   `pet::SIDES`). The mega pack's chicken (8 px) and the free dog pack (one idle row) were
