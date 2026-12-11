@@ -388,14 +388,14 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
 
     // The map around you, turned with the camera so up on the map is up on the screen:
     // ground, boss lairs, portals, who is near. A small N on its rim points north.
-    // A framed block: the place's name on a header strip, the map, then a footer with where
-    // you are in the realm and your coordinates.
+    // A framed block: a header strip with the place's name and the realm's elite count, then
+    // the map (no footer: Austin wanted the room for a bigger map, no coordinates).
     let mut map_tip: Option<Tip> = None;
     // A short window gets a shorter map, so the pack and the quick row still fit below.
-    let (mw, mh, my) = (w, (h - 550).clamp(110, 160), 34);
+    let (mw, mh, my) = (w, (h - 524).clamp(110, 186), 34);
     let p = g.me_at(1.0);
     let (cos, sin) = (view.cos, view.sin);
-    skin::boxed(c, x - 6, 8, mw + 12, 26 + mh + 26 + 6);
+    skin::boxed(c, x - 6, 8, mw + 12, 26 + mh + 6);
     c.shade(x - 2, 12, mw + 4, 20, 0x1A2A3C, 200);
     c.fill(x - 2, 32, mw + 4, 1, 0x2C3440);
     skin::slot(c, x - 2, my - 1, mw + 4, mh + 2, false);
@@ -494,27 +494,24 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
     let place = if g.in_lobby() { "Pocket Dim".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map(|k| abyss_stage(g, k)).map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_here().to_string() };
     c.text(small, x + 2, 13, &clip_text(small, &place, mw - 90), FROST);
-    let foot = my + mh + 5;
+    // Over the map's bottom-left corner: where you are in the realm and its danger ring.
     if !g.in_lobby() && !g.in_dungeon() {
         let here = g.map.poi_at(g.pos, &g.content.pois).map_or(lw_shared::zones::THEME_NAMES[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES], |p| p.name.as_str());
-        c.text(small, x + 2, foot, &clip_text(small, here, mw - 100), SOFT);
-    }
-    let coords = format!("X {}  Y {}", p.0 as i32, p.1 as i32);
-    c.text(small, x + mw - small.width(&coords) - 2, foot, &coords, MUTE);
-    // The realm's state, quietly in the corner: elites slain toward its collapse, then the
-    // countdown, then that it is shut.
-    if let Some([_, _, slain, needed, secs, _]) = g.map.realm_of(g.pos).filter(|_| !g.in_dungeon()).map(|k| g.realm_state(k)).filter(|s| s[3] > 0) {
-        let shut = 0;
-        let (text, color) = if shut != 0 { ("Realm collapsed".to_string(), EMBER) } else if secs > 0 { (format!("Collapsing {secs} s"), EMBER) } else { (format!("Elites {slain}/{needed}"), SOFT) };
-        c.label(small, x + 6, my + 4, &text, color);
-    }
-    if !g.in_lobby() && !g.in_dungeon() {
         let ring = g.map.ring(g.pos);
+        let mut ly = my + mh - small.line - 3;
         if ring > 0 {
             let danger = format!("Danger {ring}/{}", lw_shared::terrain::RINGS);
             const DANGER: [u32; 11] = [SOFT, SOFT, SOFT, 0xFFE27A, 0xFFD24A, 0xFFB43A, 0xFF9A3A, 0xFF7A4A, 0xFF5A3A, 0xFF3B30, 0xE0202A];
-            c.text(small, x + mw - small.width(&danger) - 2, 13, &danger, DANGER[(ring as usize).min(10)]);
+            c.label(small, x + 4, ly, &danger, DANGER[(ring as usize).min(10)]);
+            ly -= small.line;
         }
+        c.label(small, x + 4, ly, &clip_text(small, here, mw - 12), SOFT);
+    }
+    // The realm's state in the header's right corner: elites slain toward its collapse, then
+    // the countdown.
+    if let Some([_, _, slain, needed, secs, _]) = g.map.realm_of(g.pos).filter(|_| !g.in_dungeon()).map(|k| g.realm_state(k)).filter(|s| s[3] > 0) {
+        let (text, color) = if secs > 0 { (format!("Collapsing {secs} s"), EMBER) } else { (format!("Elites {slain}/{needed}"), SOFT) };
+        c.text(small, x + mw - small.width(&text) - 2, 13, &text, color);
     }
 
     {
@@ -553,7 +550,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
 
     // Who you are, and the three bars.
-    let mut y = my + mh + 38;
+    let mut y = my + mh + 12;
     c.text(body, x, y, &g.name, FROST);
     let who = format!("Lv {}  {}", me.level, def.name);
     c.text(small, x + w - small.width(&who), y + 4, &who, CLASS_COLOR[g.class as usize & 7]);

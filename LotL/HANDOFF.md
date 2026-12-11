@@ -992,8 +992,9 @@ for 10 s" and "monsters don't stack".
 ### UI overhaul (2026-12-11, protocol 32)
 - Pack is 20 slots (5 rows): `item::PACK_SLOTS` 20, `AT_BAG` 24, `AT_QUICK` 32; S_INV carries
   pack[20]. Old saves load (missing slots empty). Pack keys 13-20 start unbound.
-- Sidebar (`ui::SIDEBAR` 290): framed minimap with a name/danger header and a footer (place,
-  coordinates), HP/MP/XP bars, full-width icon tabs (no header strips), 56 px slots.
+- Sidebar (`ui::SIDEBAR` 290): framed minimap (no footer or coordinates, Austin) with a header: place
+  name left, realm elites "Elites n/90" (or collapse countdown) right; area name and danger
+  ring over the map's bottom-left corner. HP/MP/XP bars, full-width icon tabs (no header strips), 56 px slots.
   Item icons are cropped to their art and scaled to 44 px (`assets::fit_icon`, `ICON_FIT`).
   Minimap: tiny pixel icons (`ui::mini_icon`: elite skulls, dungeon portals, the realm gate,
   Pocket Dim's stations) with a name tooltip on hover. Settings > Camera: Centred or Offset
