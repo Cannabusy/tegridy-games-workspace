@@ -802,13 +802,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
     st.busy = ev.mouse.0 >= x0 || st.drag.is_some();
 
-    // The ability, then the potion quick slots, at the foot of the sidebar.
-    let a = &def.ability;
-    let (cost, cooldown) = item::ability_cost(g.class, g.equip[1]);
-    let ready = g.ability_cd == 0 && me.mp >= cost && g.equip[1] != 0;
-    bar(c, small, x, h - 80, w, 22, (cooldown - g.ability_cd.min(cooldown)) as u32, cooldown as u32, if ready { 0x1F5F86 } else { 0x1A2733 }, &format!("Space  {}  {} MP", a.name, cost));
-    let tag = if autofire { "T  auto-attack" } else { "" };
-    c.text(small, x + w - small.width(tag), h - 100, tag, HAZE);
+    // The ability has no bar here (it hid the loot bag's slots; Austin): its key is listed in
+    // Esc > Settings > Controls. Auto-attack shows over the world, bottom left.
+    if autofire {
+        c.label(small, 18, h - 74, "T  auto-attack on", HAZE);
+    }
 
     // Over the world: only what the moment needs.
     let (vw, vh) = (x0, h);
