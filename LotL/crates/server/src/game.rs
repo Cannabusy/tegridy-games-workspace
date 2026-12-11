@@ -179,6 +179,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let save_path = cfg.data.join("accounts.tsv");
     // Fields of a saved character that this version does not know, kept to be written back.
     let mut extras: HashMap<u32, String> = HashMap::new();
+    let mut last_names: Vec<u8> = Vec::new();
     let mut social = crate::social::Social::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     let mut social_due = false;
     // When each character may next teleport to a friend.
@@ -250,6 +251,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         links.insert(ch, (worker, conn));
                         pilots.insert(ch, Pilot::default());
                         social.joined(ch);
+                        last_names.clear();
                         social_due = true;
                     }
                     let _ = replies[worker].send(reply);
@@ -309,6 +311,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             Some(Command::Whisper(name, said)) => social.whisper(who, name, said, &online),
                             Some(Command::Add(name)) => social.change(who, name, true, &online),
                             Some(Command::Remove(name)) => social.change(who, name, false, &online),
+                            Some(Command::Ignore(name)) => social.ignore(who, name, true),
+                            Some(Command::Unignore(name)) => social.ignore(who, name, false),
                             Some(Command::Teleport(name)) => {
                                 // To a friend out in a realm of this world, once every TP_COOLDOWN.
                                 let say = |t: String| vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &t))];
@@ -334,7 +338,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             // Only an admin account gets the panel; anyone else hears what any
                             // unknown command gets.
                             Some(Command::Admin) if admins.has(&who.account) => vec![(ch, admin_panel(&h, ch, &online, &mut bans, &desk))],
-                            Some(Command::Unknown | Command::Admin) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /add name, /del name, /tp friend."))],
+                            Some(Command::Unknown | Command::Admin) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /add name, /del name, /tp friend, /ignore name, /unignore name."))],
                         };
                         let mut log = shared.chat.lock().unwrap();
                         for (to, msg) in out {
@@ -542,6 +546,20 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let mut out = if half { social.mail(&online) } else { Vec::new() };
             if full {
                 out.extend(social.refresh(&online));
+                // Everyone's names, by entity, when they change: players under their account
+                // name, residents under one made from their seed.
+                let mut names: Vec<(u16, String)> = online.iter().map(|o| (o.ch as u16, o.name.clone())).collect();
+                for (i, c) in h.world.chars.iter().enumerate() {
+                    if c.kind == Kind::Resident && c.online {
+                        names.push((i as u16, crate::social::resident_name(c.seed)));
+                    }
+                }
+                names.sort_unstable();
+                let bytes = lw_protocol::chat::encode_names(&names);
+                if bytes != last_names {
+                    shared.chat.lock().unwrap().push(bytes.clone());
+                    last_names = bytes;
+                }
             }
             if !out.is_empty() {
                 let mut log = shared.chat.lock().unwrap();

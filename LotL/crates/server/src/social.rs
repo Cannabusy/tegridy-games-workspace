@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use lw_protocol::chat::{encode_friends, encode_line, Friend, FRIEND_AWAY, FRIEND_HERE, FRIEND_OFF, FRIENDS_MAX, KIND_FROM, KIND_NOTICE, KIND_TO, NOBODY};
+use lw_protocol::chat::{encode_friends, encode_ignores, encode_line, Friend, IGNORE_MAX, FRIEND_AWAY, FRIEND_HERE, FRIEND_OFF, FRIENDS_MAX, KIND_FROM, KIND_NOTICE, KIND_TO, NOBODY};
 
 /// A presence file older than this is a world that is gone.
 const STALE: Duration = Duration::from_secs(12);
@@ -37,6 +37,10 @@ pub struct Social {
     sent: HashMap<u32, Vec<u8>>,
     /// Who is online on the other worlds: account to (name, world).
     away: HashMap<String, (String, String)>,
+    /// Ignore lists, by account (`ignore/<account>.txt`), and the one last sent to each
+    /// character.
+    ignores: HashMap<String, Vec<String>>,
+    sent_ignores: HashMap<u32, Vec<u8>>,
     mail_n: u64,
 }
 
@@ -46,11 +50,11 @@ pub type Out = Vec<(u32, Vec<u8>)>;
 impl Social {
     pub fn new(dir: PathBuf, world: &str) -> Social {
         let slug = crate::worlds::slug(world);
-        for sub in ["friends", "presence"] {
+        for sub in ["friends", "presence", "ignore"] {
             let _ = std::fs::create_dir_all(dir.join(sub));
         }
         let _ = std::fs::create_dir_all(dir.join("mail").join(&slug));
-        Social { dir, world: world.to_string(), slug, lists: HashMap::new(), sent: HashMap::new(), away: HashMap::new(), mail_n: 0 }
+        Social { dir, world: world.to_string(), slug, lists: HashMap::new(), sent: HashMap::new(), away: HashMap::new(), ignores: HashMap::new(), sent_ignores: HashMap::new(), mail_n: 0 }
     }
 
     fn list_path(&self, account: &str) -> PathBuf {
@@ -86,9 +90,50 @@ impl Social {
         self.away.get(&name.to_ascii_lowercase()).map(|(_, w)| w.clone())
     }
 
-    /// A character came online: send its friends list.
+    /// A character came online: send its friends and ignore lists.
     pub fn joined(&mut self, ch: u32) {
         self.sent.remove(&ch);
+        self.sent_ignores.remove(&ch);
+    }
+
+    fn ignore_list(&mut self, account: &str) -> &mut Vec<String> {
+        if !self.ignores.contains_key(account) {
+            let path = self.dir.join("ignore").join(format!("{}.txt", crate::worlds::slug(account)));
+            let names = std::fs::read_to_string(path).unwrap_or_default().lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).take(IGNORE_MAX).collect();
+            self.ignores.insert(account.to_string(), names);
+        }
+        self.ignores.get_mut(account).unwrap()
+    }
+
+    /// Does `account` ignore the player called `name`?
+    pub fn ignores(&mut self, account: &str, name: &str) -> bool {
+        self.ignore_list(account).iter().any(|n| n.eq_ignore_ascii_case(name))
+    }
+
+    /// `/ignore name` or `/unignore name` from `who`.
+    pub fn ignore(&mut self, who: &Online, name: &str, add: bool) -> Out {
+        let notice = |text: String| vec![(who.ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &text))];
+        let at = self.ignore_list(&who.account).iter().position(|n| n.eq_ignore_ascii_case(name));
+        let msg = match (add, at) {
+            (false, None) => return notice(format!("You are not ignoring {name}.")),
+            (false, Some(at)) => format!("{} is no longer ignored.", self.ignore_list(&who.account).remove(at)),
+            (true, Some(_)) => return notice(format!("You already ignore {name}.")),
+            (true, None) if name.eq_ignore_ascii_case(&who.name) || name.eq_ignore_ascii_case(&who.account) => return notice("You can't ignore yourself.".into()),
+            (true, None) if self.ignore_list(&who.account).len() >= IGNORE_MAX => return notice(format!("Your ignore list is full ({IGNORE_MAX}).")),
+            (true, None) => {
+                let Some(real) = self.account_name(name) else { return notice(format!("There is no player called {name}.")) };
+                self.ignore_list(&who.account).push(real.clone());
+                format!("You will no longer see chat or whispers from {real}.")
+            }
+        };
+        let body: String = self.ignore_list(&who.account).iter().map(|n| format!("{n}\n")).collect();
+        let _ = std::fs::write(self.dir.join("ignore").join(format!("{}.txt", crate::worlds::slug(&who.account))), body);
+        let list = self.ignore_list(&who.account).clone();
+        let bytes = encode_ignores(&list);
+        self.sent_ignores.insert(who.ch, bytes.clone());
+        let mut out = notice(msg);
+        out.push((who.ch, bytes));
+        out
     }
 
     /// `/add name` or `/del name` from `who`.
@@ -127,6 +172,10 @@ impl Social {
     /// they are not on.
     pub fn whisper(&mut self, who: &Online, name: &str, text: &str, online: &[Online]) -> Out {
         if let Some(to) = online.iter().find(|o| o.account.eq_ignore_ascii_case(name) || o.name.eq_ignore_ascii_case(name)) {
+            // Ignored: the sender sees it sent, the other never gets it.
+            if self.ignores(&to.account, &who.name) {
+                return vec![(who.ch, encode_line(KIND_TO, to.class, to.ch as u16, &to.name, text))];
+            }
             return vec![(to.ch, encode_line(KIND_FROM, who.class, who.ch as u16, &who.name, text)), (who.ch, encode_line(KIND_TO, to.class, to.ch as u16, &to.name, text))];
         }
         if let Some((to_name, world)) = self.away.get(&name.to_ascii_lowercase()).cloned() {
@@ -156,6 +205,9 @@ impl Social {
             let f: Vec<&str> = body.splitn(5, '\t').collect();
             let [to, from, class, _world, text] = f[..] else { continue };
             if let Some(o) = online.iter().find(|o| o.account == to) {
+                if self.ignores(&o.account.clone(), from) {
+                    continue;
+                }
                 out.push((o.ch, encode_line(KIND_FROM, class.parse().unwrap_or(0), NOBODY, from, text)));
             }
         }
@@ -213,6 +265,34 @@ impl Social {
             }
         }
         self.sent.retain(|ch, _| online.iter().any(|o| o.ch == *ch));
+        for o in online {
+            if !self.sent_ignores.contains_key(&o.ch) {
+                let list = self.ignore_list(&o.account).clone();
+                let bytes = encode_ignores(&list);
+                self.sent_ignores.insert(o.ch, bytes.clone());
+                out.push((o.ch, bytes));
+            }
+        }
+        self.sent_ignores.retain(|ch, _| online.iter().any(|o| o.ch == *ch));
         out
     }
+}
+
+/// A resident's name, made from its seed: two or three syllables, capitalised.
+pub fn resident_name(seed: u64) -> String {
+    const A: [&str; 24] = ["Ka", "Bor", "Thel", "Mi", "Ra", "Vos", "Lin", "Dar", "Ae", "Gro", "Sel", "Tor", "Ny", "Fen", "Ul", "Jas", "Rho", "Ze", "Cal", "Ivo", "Bra", "Hed", "Quin", "Ost"];
+    const B: [&str; 16] = ["ra", "dan", "len", "ko", "mir", "eth", "us", "ia", "rok", "wyn", "do", "sa", "ter", "vin", "ga", "nor"];
+    const C: [&str; 8] = ["", "", "", "x", "n", "s", "th", "k"];
+    let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
+    let mut next = |n: usize| {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        (x % n as u64) as usize
+    };
+    let mut name = format!("{}{}{}", A[next(A.len())], B[next(B.len())], C[next(C.len())]);
+    if next(4) == 0 {
+        name.push_str(B[next(B.len())]);
+    }
+    name
 }

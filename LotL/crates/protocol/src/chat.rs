@@ -102,6 +102,9 @@ pub enum Command<'a> {
     Remove(&'a str),
     /// `/tp name`, `/teleport name`: to a friend out in a realm of this world.
     Teleport(&'a str),
+    /// `/ignore name`: hide their chat and whispers. `/unignore name` undoes it.
+    Ignore(&'a str),
+    Unignore(&'a str),
     /// `/admin`: open the admin panel. Only admin accounts get it; for anyone else the server
     /// answers as it does to `Unknown`.
     Admin,
@@ -118,6 +121,8 @@ pub fn command(text: &str) -> Option<Command<'_>> {
         "add" | "friend" if !name.is_empty() => Command::Add(name),
         "del" | "remove" | "unfriend" if !name.is_empty() => Command::Remove(name),
         "tp" | "teleport" if !name.is_empty() => Command::Teleport(name),
+        "ignore" | "block" if !name.is_empty() => Command::Ignore(name),
+        "unignore" | "unblock" if !name.is_empty() => Command::Unignore(name),
         "admin" if name.is_empty() => Command::Admin,
         _ => Command::Unknown,
     })
@@ -207,5 +212,83 @@ mod tests {
     fn friends_round_trip() {
         let list = vec![Friend { name: "Bob".into(), state: FRIEND_AWAY, world: "World 2".into() }, Friend { name: "Cy".into(), state: FRIEND_OFF, world: String::new() }];
         assert_eq!(decode_friends(&encode_friends(&list)), Some(list));
+    }
+}
+
+// ---- Ignore list and names -------------------------------------------------------------------
+
+/// The account's ignore list, encoded like the friends list (state and world unused).
+pub const S_IGNORES: u8 = 11;
+/// The most names one account ignores.
+pub const IGNORE_MAX: usize = 100;
+
+pub fn encode_ignores(names: &[String]) -> Vec<u8> {
+    let list: Vec<Friend> = names.iter().take(IGNORE_MAX.min(255)).map(|n| Friend { name: n.clone(), state: FRIEND_OFF, world: String::new() }).collect();
+    let mut out = vec![S_IGNORES, list.len() as u8];
+    for f in &list {
+        out.push(f.state);
+        for s in [cut(&f.name, 32), ""] {
+            out.push(s.len() as u8);
+            out.extend_from_slice(s.as_bytes());
+        }
+    }
+    out
+}
+
+pub fn decode_ignores(b: &[u8]) -> Option<Vec<String>> {
+    if b.first() != Some(&S_IGNORES) {
+        return None;
+    }
+    let mut f = b.to_vec();
+    f[0] = S_FRIENDS;
+    Some(decode_friends(&f)?.into_iter().map(|f| f.name).collect())
+}
+
+/// The names of the characters on this world, by entity id: shown when the mouse is over
+/// one, and how the client knows which characters are friends.
+pub const S_NAMES: u8 = 12;
+
+/// `S_NAMES, count (u16), then each: id (u16), name length, name`.
+pub fn encode_names(names: &[(u16, String)]) -> Vec<u8> {
+    let n = names.len().min(u16::MAX as usize);
+    let mut out = vec![S_NAMES];
+    out.extend_from_slice(&(n as u16).to_le_bytes());
+    for (id, name) in names.iter().take(n) {
+        let name = cut(name, 32);
+        out.extend_from_slice(&id.to_le_bytes());
+        out.push(name.len() as u8);
+        out.extend_from_slice(name.as_bytes());
+    }
+    out
+}
+
+pub fn decode_names(b: &[u8]) -> Option<Vec<(u16, String)>> {
+    if b.len() < 3 || b[0] != S_NAMES {
+        return None;
+    }
+    let n = u16::from_le_bytes([b[1], b[2]]) as usize;
+    let mut at = 3;
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let id = u16::from_le_bytes([*b.get(at)?, *b.get(at + 1)?]);
+        let len = *b.get(at + 2)? as usize;
+        let name = String::from_utf8_lossy(b.get(at + 3..at + 3 + len)?).into_owned();
+        at += 3 + len;
+        out.push((id, name));
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod names_tests {
+    use super::*;
+
+    #[test]
+    fn names_and_ignores_round_trip() {
+        let v = vec![(3u16, "Austin".to_string()), (400, "Brakka".to_string())];
+        assert_eq!(decode_names(&encode_names(&v)), Some(v));
+        let i = vec!["Rude".to_string(), "Spammer".to_string()];
+        assert_eq!(decode_ignores(&encode_ignores(&i)), Some(i));
+        assert_eq!(command("/ignore Bob"), Some(Command::Ignore("Bob")));
     }
 }

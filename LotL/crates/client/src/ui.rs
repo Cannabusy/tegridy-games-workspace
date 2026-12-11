@@ -648,6 +648,26 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     ly += 18;
                 }
             }
+            // The ignore list: their chat and whispers never reach you.
+            ly += 12;
+            c.fill(x, ly - 6, w, 1, 0x2C4458);
+            c.text(body, x, ly, "Ignored", FROST);
+            c.text(small, x + body.width("Ignored") + 8, ly + 4, &format!("{}", g.ignored.len()), MUTE);
+            if button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Add", st.friend_menu.is_none()) {
+                acts.push(Act::Prompt("/ignore ".into()));
+            }
+            ly += 30;
+            if g.ignored.is_empty() {
+                c.text(small, x, ly, "Nobody yet. Or type /ignore name.", MUTE);
+            }
+            let room = ((h - 20 - ly) / 22).max(0) as usize;
+            for name in g.ignored.iter().take(room) {
+                c.text(small, x + 4, ly + 1, &clip_text(small, name, w - 90), SOFT);
+                if button(c, small, ev, x + w - 80, ly - 2, 80, 22, "Unignore", st.friend_menu.is_none()) {
+                    acts.push(Act::Say(format!("/unignore {name}")));
+                }
+                ly += 24;
+            }
             // The menu on a friend: message, join their world, remove.
             if let Some((f, mx, my)) = st.friend_menu.clone() {
                 let mut items: Vec<(String, Act)> = vec![(format!("Message {}", f.name), Act::Prompt(format!("/w {} ", f.name)))];
@@ -658,6 +678,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     items.push((format!("Hop to {} ({})", f.name, f.world), Act::HopTo(f.world.clone(), f.name.clone())));
                 }
                 items.push((format!("Remove {}", f.name), Act::Say(format!("/del {}", f.name))));
+                items.push((format!("Ignore {}", f.name), Act::Say(format!("/ignore {}", f.name))));
                 let mw = items.iter().map(|(t, _)| small.width(t)).max().unwrap_or(0) + 20;
                 let mh = items.len() as i32 * 22 + 6;
                 let mx = mx.min(c.w as i32 - mw - 4);

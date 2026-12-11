@@ -574,6 +574,7 @@ fn main() {
             pets.frame(g, now, alpha, dt as f32);
             g.pets = pets;
 
+            g.mouse = ev.mouse;
             let me = g.me_at(alpha);
             let view = render::View::new(me.0, me.1, tile, view_w as f32, canvas.h as f32, camera);
             render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring, settings.pet_alpha(), settings.shot_alpha());

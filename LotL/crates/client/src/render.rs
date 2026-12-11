@@ -356,8 +356,20 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let p = art.atlas.pose(skin, e.walking(past), e.heading, attacking.then_some(r.aim()), (swing < 1.0).then_some(swing), None, now + *id as f64 * 0.37, v.angle);
                 let (dx, mid) = art.atlas.body_offset(skin, p.torso.map_or(p.turn, |t| t.0));
                 c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 50);
-                let faded = if g.ally(*id) { 256 } else { player_alpha };
-                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { alpha: faded, ..Look::PLAIN });
+                // Friends are drawn solid, with a soft green outline that breathes.
+                let friend = g.ally(*id);
+                let faded = if friend { 256 } else { player_alpha };
+                let glow_k = if friend { 150 + (80.0 * (0.5 + 0.5 * (now * 2.5 + *id as f64).sin())) as u32 } else { 0 };
+                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { alpha: faded, glow: 0x58E86E, glow_k, ..Look::PLAIN });
+                // The mouse over a character shows its name, small, over its head.
+                let (mx, my) = g.mouse;
+                if (mx - sx).abs() < (0.55 * v.tile) as i32 && my > sy + mid - top - 4 && my < sy + mid + 4 {
+                    if let Some(name) = g.names.get(id) {
+                        let col = if friend { 0x9DFF7A } else { 0xFFFFFF };
+                        let ny = sy + mid - top - art.tag.line - if r.hp31() < 31 { (0.2 * v.tile) as i32 + 6 } else { 2 };
+                        art.tag(c, sx, ny, name, col);
+                    }
+                }
                 if r.hp31() < 31 {
                     health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, r.hp31(), 0x58D36E);
                 }

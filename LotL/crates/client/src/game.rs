@@ -242,6 +242,12 @@ pub struct Game {
     pub chat: Vec<crate::chat::Line>,
     /// The friends list, as the server last sent it.
     pub friends: Vec<lw_protocol::chat::Friend>,
+    /// Names ignored by this account: their chat is not shown (whispers the server drops).
+    pub ignored: Vec<String>,
+    /// Every character's name on this world, by entity id (the server's S_NAMES).
+    pub names: std::collections::HashMap<u16, String>,
+    /// The mouse, in canvas pixels: the name of a character under it shows.
+    pub mouse: (i32, i32),
     /// The admin panel's contents, when the server has sent them (admin accounts only), and a
     /// count of how many times it has: a new one opens the panel.
     pub admin: Option<lw_protocol::admin::Panel>,
@@ -337,6 +343,9 @@ impl Game {
             vfx: Vec::new(),
             chat: Vec::new(),
             friends: Vec::new(),
+            ignored: Vec::new(),
+            names: std::collections::HashMap::new(),
+            mouse: (-1000, -1000),
             admin: None,
             admin_rev: 0,
             equip: [0; EQUIP_SLOTS],
@@ -437,8 +446,13 @@ impl Game {
     /// Is this other player one of yours (a friend or clan member)? They are drawn solid like
     /// you instead of at the "other players" opacity. Nobody is yet: the social system (chat,
     /// friends, clans) will answer this from its lists.
-    pub fn ally(&self, _id: u16) -> bool {
-        false
+    pub fn ally(&self, id: u16) -> bool {
+        self.names.get(&id).is_some_and(|n| self.friends.iter().any(|f| f.name.eq_ignore_ascii_case(n)))
+    }
+
+    /// Is the player called `name` on this account's ignore list?
+    pub fn is_ignored(&self, name: &str) -> bool {
+        self.ignored.iter().any(|n| n.eq_ignore_ascii_case(name))
     }
 
     pub fn me_at(&self, alpha: f64) -> (f32, f32) {
@@ -542,6 +556,10 @@ impl Game {
             }
             Some(&lw_protocol::chat::S_CHAT) => {
                 if let Some(l) = lw_protocol::chat::decode_line(b) {
+                    // Ignored players say nothing, to you.
+                    if l.kind != lw_protocol::chat::KIND_NOTICE && l.kind != lw_protocol::chat::KIND_TO && self.is_ignored(&l.name) {
+                        return;
+                    }
                     self.chat.push(crate::chat::Line { name: l.name, class: l.class, text: l.text, at: arrival, kind: l.kind, id: l.id });
                     if self.chat.len() > crate::chat::KEEP {
                         self.chat.remove(0);
@@ -552,6 +570,16 @@ impl Game {
                 if let Some(p) = lw_protocol::admin::Panel::decode(b) {
                     self.admin = Some(p);
                     self.admin_rev += 1;
+                }
+            }
+            Some(&lw_protocol::chat::S_IGNORES) => {
+                if let Some(list) = lw_protocol::chat::decode_ignores(b) {
+                    self.ignored = list;
+                }
+            }
+            Some(&lw_protocol::chat::S_NAMES) => {
+                if let Some(list) = lw_protocol::chat::decode_names(b) {
+                    self.names = list.into_iter().collect();
                 }
             }
             Some(&lw_protocol::chat::S_FRIENDS) => {
