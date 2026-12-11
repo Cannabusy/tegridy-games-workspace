@@ -738,7 +738,7 @@ impl Trade {
     // ---- The Market -----------------------------------------------------------------------
 
     fn exchange(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
-        let (w, h) = (700, 500);
+        let (w, h) = (700, 456);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Market");
         if close {
             self.open = None;
@@ -809,41 +809,10 @@ impl Trade {
             }
         }
         let waiting = st.offers.iter().any(|o| o.gold > 0 || o.items > 0);
-        if button(c, &art.body, ev, x + w - 186, y + 278, 170, 32, "Collect all", waiting) {
+        if button(c, &art.body, ev, x + w - 186, y + h - 50, 170, 34, "Collect all", waiting) {
             out.push(TradeReq { op: TR_COLLECT, a: 255, ..TradeReq::default() });
         }
-        // The market board: what has sold, and what it last sold for.
-        let ty = y + 290;
-        c.text(&art.body, x + 16, ty - 8, "Recent sales", ACCENT);
-        let cols = [("Item", 0), ("Guide price", 250), ("Last sold for", 390), ("Sold in all", 540)];
-        for (t, dx) in cols {
-            c.text(&art.small, x + 16 + dx, ty + 20, t, MUTE);
-        }
-        if st.board.is_empty() {
-            c.text(&art.small, x + 16, ty + 44, "Nothing has sold yet. Guide prices start at each item's worth and follow what sells.", SOFT);
-        }
-        for (i, q) in st.board.iter().take(8).enumerate() {
-            let ry = ty + 40 + i as i32 * 20;
-            let hot = inside(ev, x + 12, ry - 2, w - 24, 20);
-            if hot {
-                c.fill(x + 12, ry - 2, w - 24, 20, 0x163247);
-                if ev.click {
-                    // Straight to buying it.
-                    self.ex = Ex { mode: Mode::Setup { buy: true }, slot: st.offers.iter().position(|o| o.code == 0).unwrap_or(OFFER_SLOTS) as u8, code: q.code, ..Ex::default() };
-                    if (self.ex.slot as usize) < OFFER_SLOTS {
-                        out.push(TradeReq { op: TR_QUOTE, code: q.code, ..TradeReq::default() });
-                    } else {
-                        self.ex.mode = Mode::Slots;
-                    }
-                }
-            }
-            c.text(&art.small, x + 16, ry, &code_name(g, q.code), FROST);
-            coin(c, art, x + 274, ry + 7);
-            c.text(&art.small, x + 288, ry, &gold_text(q.guide as u64), FROST);
-            c.text(&art.small, x + 406, ry, &gold_text(q.last as u64), RESIN);
-            c.text(&art.small, x + 556, ry, &gold_text(q.volume as u64), SOFT);
-        }
-        c.text(&art.small, x + 16, y + h - 24, &format!("Click an inventory item to sell it. {}% tax on sales (burned). Click a line to buy.", town::EXCHANGE_TAX_PCT), MUTE);
+        c.text(&art.small, x + 16, y + h - 40, &format!("Click an inventory item to sell it. {}% tax on sales (burned).", town::EXCHANGE_TAX_PCT), MUTE);
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);
         }

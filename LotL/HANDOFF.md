@@ -603,7 +603,7 @@ for 10 s" and "monsters don't stack".
 - **Shop** (`town::SHOP_LINES`): potions, tier 1-2 gear for your class, two dungeon keys. It
   never buys anything (`town::base_value` is only the Market's first price suggestion). Also
   reachable from Esc > Shop in a safe place.
-- **Market** (`kernel/src/exchange.rs`), after OSRS's Grand Exchange: 8 offer slots, buy/sell
+- **Market** (`kernel/src/exchange.rs`), after OSRS's Grand Exchange: 12 offer slots (Austin 2026-12-11; no board in the window), buy/sell
   offers matched best price first, oldest first, always at the price of the offer that was
   there first; your own offers match each other too; escrow taken on placing; offers keep
   trading while you are offline; takings and change wait in the slot until you Collect; Abort

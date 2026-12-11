@@ -222,7 +222,7 @@ pub fn default_price(code: u64) -> i64 {
 // ---- The Market ---------------------------------------------------------------------
 
 /// Offer slots per player, as in Old School RuneScape's Grand Exchange.
-pub const OFFER_SLOTS: usize = 8;
+pub const OFFER_SLOTS: usize = 12;
 /// The tax on every sale, paid by the seller and destroyed: the economy's gold sink.
 /// Taken per item and rounded down, so things that sell for under 50 coins pay none.
 pub const EXCHANGE_TAX_PCT: i64 = 2;
