@@ -105,12 +105,13 @@ pub fn bag_kind(items: &[lw_shared::item::Gear]) -> usize {
     best
 }
 
-/// A portal: a stone ring with a vortex in its colour (pixel art), or, with no art, turning
-/// rings in its colour and a bright heart.
-fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, kind: Portal, color: u32, now: f64) {
+/// A portal: its themed art (opening if it has just opened), or with no art, turning rings
+/// in its colour and a bright heart. Returns where its name goes (screen y).
+fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, kind: Portal, color: u32, now: f64, opened: Option<f64>) -> f32 {
     let (sx, sy) = v.at(x, y);
-    if art.props.portal(c, sx, sy, v.tile, kind, now) {
-        return;
+    let label = sy - (art.props.portal_rise(kind) + 0.35) * v.tile;
+    if art.props.portal(c, sx, sy, v.tile, kind, now, opened) {
+        return label;
     }
     let r = 0.9 * v.tile;
     c.disc(sx, sy, r, 0x05080C, 150);
@@ -120,6 +121,7 @@ fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, kind: Portal, col
     }
     c.ring(sx, sy, r, 3.0, color, 256);
     c.disc(sx, sy, r * 0.22, 0xFFFFFF, 200);
+    sy - 2.2 * v.tile
 }
 
 pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64, player_alpha: u32, hit_ring: bool, pet_alpha: u32, shot_alpha: u32) {
@@ -135,42 +137,56 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if let Some(slot) = g.inside() {
         let e = g.map.pockets[slot].entrance;
         let (x, y) = (e.x as f32 / ONE as f32, e.y as f32 / ONE as f32);
-        portal(c, art, v, x, y, Portal::Realm, 0x4FE05A, now);
-        let (sx, sy) = v.at(x, y);
-        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, "Way out", 0xFFFFFF);
+        let ly = portal(c, art, v, x, y, Portal::Exit, 0xFFC24A, now, None);
+        let (sx, _) = v.at(x, y);
+        art.tag(c, sx as i32, ly as i32, "Way out", 0xFFFFFF);
         // The way out that opens where the boss fell (not the Abyss's own at its entrance).
         for p in g.portals.iter().filter(|p| p.slot as usize == slot && (p.x - x).hypot(p.y - y) > 2.0 && v.sees(p.x, p.y)) {
-            portal(c, art, v, p.x, p.y, Portal::Realm, 0x4FE05A, now);
-            let (sx, sy) = v.at(p.x, p.y);
-            art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, "Way out", 0xFFFFFF);
+            let ly = portal(c, art, v, p.x, p.y, Portal::Exit, 0xFFC24A, now, g.gates.opened(p));
+            let (sx, _) = v.at(p.x, p.y);
+            art.tag(c, sx as i32, ly as i32, "Way out", 0xFFFFFF);
         }
     }
     // One portal for each realm that is up, side by side: a new one opens as the others fill.
-    for k in (0..lw_shared::terrain::REALMS).filter(|&k| k == 0 || g.realm_state(k)[0] & 1 != 0) {
+    for k in 0..lw_shared::terrain::REALMS {
         let gate = g.map.realm_portal(k);
         let gate = (gate.x as f32 / ONE as f32, gate.y as f32 / ONE as f32);
         if !v.sees(gate.0, gate.1) {
             continue;
         }
+        let (sx, sy) = v.at(gate.0, gate.1);
+        let since = g.gates.realm_closed_for(k, now);
+        if k != 0 && g.realm_state(k)[0] & 1 == 0 {
+            // An extra realm that has just shut: its rift closes, then nothing stands there.
+            art.props.portal_closing(c, sx, sy, v.tile, Portal::Realm, since);
+            continue;
+        }
         let st = g.realm_state(k);
         // A collapsed realm has no portal: the dimension, and its way in, are gone for now.
-        let (sx, sy) = v.at(gate.0, gate.1);
-        let (label, color) = if st[0] & 2 != 0 || st[4] != 0 {
-            art.props.portal_closed(c, sx, sy, v.tile, now);
-            (format!("{} - collapsed", g.realm_names[k]), 0x9A9A9A)
+        let (label, color, ly) = if st[0] & 2 != 0 || st[4] != 0 {
+            art.props.portal_closing(c, sx, sy, v.tile, Portal::Realm, since);
+            art.props.portal_closed(c, sx, sy, v.tile, now, since);
+            (format!("{} - collapsed", g.realm_names[k]), 0x9A9A9A, sy - (art.props.portal_rise(Portal::Realm) + 0.35) * v.tile)
         } else {
-            portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x4FE05A, now);
-            (format!("{}  {}/{}", g.realm_names[k], st[1], lw_protocol::REALM_CAP), 0xFFFFFF)
+            let ly = portal(c, art, v, gate.0, gate.1, Portal::Realm, 0x8FD8FF, now, g.gates.realm_opened(k));
+            (format!("{}  {}/{}", g.realm_names[k], st[1], lw_protocol::REALM_CAP), 0xFFFFFF, ly)
         };
-        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, color);
+        art.tag(c, sx as i32, ly as i32, &label, color);
     }
     crate::trade::draw_world(c, art, g, v, now);
     for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
         let d = g.content.dungeon(p.dungeon);
-        portal(c, art, v, p.x, p.y, Portal::Tint(d.color), d.color, now);
-        let (sx, sy) = v.at(p.x, p.y);
-        let label = format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::PLAYER_CAP);
-        art.tag(c, sx as i32, (sy - 2.2 * v.tile) as i32, &label, if p.secs <= 10 { 0xFF5A2A } else { 0xFFFFFF });
+        let kind = crate::gates::dungeon_kind(&g.content, p, None);
+        let ly = portal(c, art, v, p.x, p.y, kind, d.color, now, g.gates.opened(p));
+        let (sx, _) = v.at(p.x, p.y);
+        // An Overgrown portal stands for good: no countdown on it.
+        let (label, warn) = if d.overgrown() { (format!("{}  {}/{}", d.name, p.players, dungeon::PLAYER_CAP), false) } else { (format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::PLAYER_CAP), p.secs <= 10) };
+        art.tag(c, sx as i32, ly as i32, &label, if warn { 0xFF5A2A } else { 0xFFFFFF });
+    }
+    // Portals that have just run out, closing where they stood.
+    for cl in g.gates.closing.iter().filter(|cl| v.sees(cl.x, cl.y)) {
+        let (sx, sy) = v.at(cl.x, cl.y);
+        art.props.portal_closing(c, sx, sy, v.tile, cl.kind, now - cl.at);
     }
     for vol in g.vols.iter().filter(|vol| vol.flags & VF_HEAL != 0) {
         let age = ((if vol.delayed { past } else { present }) - vol.start) as f32;

@@ -132,7 +132,7 @@ pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
         let ok = match it.slot {
             item::POTION => it.kind > 0,
             item::WEAPON | item::ABILITY | item::ARMOR | item::RING => true,
-            item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| !d.legendary),
+            item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| !d.legendary && !d.overgrown()),
             item::TOKEN => id == item::BANK_EXPANSION,
             _ => false,
         };
@@ -159,7 +159,7 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
     Some(match it.slot {
         item::POTION if it.kind == 1 => SHOP_POTION_PRICE,
         item::POTION if it.kind > 1 => 120,
-        item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| !d.legendary)?) * 3 / 2, 50),
+        item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| !d.legendary && !d.overgrown())?) * 3 / 2, 50),
         item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
         item::WEAPON | item::ABILITY | item::ARMOR | item::RING => round(default_price(item::plain_gear(code)) * 2, 10),
         _ => return None,

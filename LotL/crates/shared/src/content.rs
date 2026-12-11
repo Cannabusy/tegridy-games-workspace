@@ -529,6 +529,10 @@ fn read_dungeon(o: &Json, enemies: &[&str]) -> Result<DungeonDef, String> {
             Some(id) => crate::dens::STYLE_IDS.iter().position(|&s| s == id).ok_or_else(|| format!("style: unknown \"{id}\" (one of {:?})", crate::dens::STYLE_IDS))? as u8,
         },
         legendary: flag(o, "legendary"),
+        portal: match o.get("portal").and_then(Json::str) {
+            None => crate::dungeon::portal_for_tier(int(o, "tier", 1.0, None, (1, crate::terrain::RINGS as i64))? as u8),
+            Some(id) => crate::dungeon::PORTAL_THEMES.iter().position(|&s| s == id).ok_or_else(|| format!("portal: unknown \"{id}\" (one of {:?})", crate::dungeon::PORTAL_THEMES))? as u8,
+        },
         // Joined up by id once every dungeon is read (see `read_dungeons`' caller).
         next: None,
     })
@@ -963,6 +967,7 @@ impl Content {
                 if d.legendary {
                     f.push(("legendary", Json::Bool(true)));
                 }
+                f.push(("portal", s(crate::dungeon::PORTAL_THEMES[d.portal as usize])));
                 if let Some(next) = d.next {
                     f.push(("next", s(&self.dungeons[next as usize].id)));
                 }

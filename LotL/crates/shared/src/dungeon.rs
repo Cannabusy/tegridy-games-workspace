@@ -33,9 +33,51 @@ pub struct DungeonDef {
     /// way to the `next` stage; the last stage's boss is the final boss.
     pub legendary: bool,
     pub next: Option<u8>,
+    /// Which portal art leads in (`PORTAL_THEMES`): picked per dungeon by its enemies and
+    /// difficulty (Austin: verdant for low animal dens, tide for the middle, ember for demons
+    /// and the high ones, arcane for the highest). Overgrown ones are static: see `overgrown`.
+    pub portal: u8,
 }
 
+/// Portal art, by name in world.json's dungeon `portal`. Rift is the realm's gate and the way
+/// out of a dungeon (no dungeon asks for it, but nothing stops one).
+pub const PORTAL_THEMES: [&str; 6] = ["rift", "verdant", "tide", "ember", "arcane", "overgrown"];
+pub const PORTAL_RIFT: u8 = 0;
+pub const PORTAL_VERDANT: u8 = 1;
+pub const PORTAL_TIDE: u8 = 2;
+pub const PORTAL_EMBER: u8 = 3;
+pub const PORTAL_ARCANE: u8 = 4;
+pub const PORTAL_OVERGROWN: u8 = 5;
+
+/// The portal art a dungeon gets when world.json does not say: by its tier.
+pub const fn portal_for_tier(tier: u8) -> u8 {
+    match tier {
+        0..=2 => PORTAL_VERDANT,
+        3..=4 => PORTAL_TIDE,
+        5..=7 => PORTAL_EMBER,
+        _ => PORTAL_ARCANE,
+    }
+}
+
+/// Overgrown dungeons stand for good at sites the realm's seed picks past the Wilderness Ditch
+/// when the world is made (`OVERGROWN_PER_REALM` a realm), and nothing else leads in: no key,
+/// no drop. Their portal never runs out; a fresh instance opens behind it whenever the last
+/// one closes.
+pub const OVERGROWN_PER_REALM: usize = 2;
+
 impl DungeonDef {
+    /// One of the static dungeons past the Wilderness Ditch.
+    pub fn overgrown(&self) -> bool {
+        self.portal == PORTAL_OVERGROWN
+    }
+
+    /// Which of the three Overgrown looks it stands in while nobody is inside (0 overgrown,
+    /// 1 torn): the tier-10 one is torn already. With someone inside fighting, the client
+    /// shows it a stage further gone (2: torn and crackling).
+    pub fn overgrown_stage(&self) -> usize {
+        if self.tier >= 10 { 1 } else { 0 }
+    }
+
     /// Which enemy stands at minion place `j` (0..MINIONS).
     pub fn minion_at(&self, j: usize) -> u8 {
         if self.minions.is_empty() { self.minion } else { [self.minion].iter().chain(&self.minions).nth(j % (self.minions.len() + 1)).copied().unwrap_or(self.minion) }

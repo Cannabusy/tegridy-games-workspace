@@ -988,6 +988,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             Some(Here::Realm(k)) if g.realm_state(k)[4] != 0 => Some(format!("{} is collapsing. Its portal is closed ({} s)", g.realm_names[k], g.realm_state(k)[4])),
             Some(Here::Realm(k)) => Some(format!("Space   Enter {}", g.realm_names[k])),
             Some(Here::Dungeon { kind, players, .. }) if players as usize >= dungeon::PLAYER_CAP => Some(format!("{} is full ({} inside)", g.content.dungeon(kind).name, players)),
+            Some(Here::Dungeon { kind, players, .. }) if g.content.dungeon(kind).overgrown() => Some(format!("Space   Enter {}   (tier {}, {}/{} inside)", g.content.dungeon(kind).name, g.content.dungeon(kind).tier, players, dungeon::PLAYER_CAP)),
             Some(Here::Dungeon { kind, secs, players }) => Some(format!("Space   Enter {}   ({} s left, {}/{} inside)", g.content.dungeon(kind).name, secs, players, dungeon::PLAYER_CAP)),
             Some(Here::Exit) => Some("Space   Leave, back to where you came in".to_string()),
             None if bag => Some("Loot: drag it to your pack, or double-click".to_string()),

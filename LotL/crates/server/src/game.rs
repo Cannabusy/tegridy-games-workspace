@@ -182,6 +182,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         let (x, y) = v.split_once(',')?;
         Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
     });
+    // Where the Overgrown dungeons stand this time (in tiles), for whoever runs the world.
+    for site in h.world.sites.iter().filter(|s| s.fixed) {
+        let (x, y) = (site.pos.x / lw_kernel::fx::ONE, site.pos.y / lw_kernel::fx::ONE);
+        println!("  overgrown: {} (tier {}) at {x},{y}, ring {}", h.world.content.dungeon(site.dungeon).name, h.world.content.dungeon(site.dungeon).tier, h.world.terrain.ring(site.pos));
+    }
     if cfg.mature {
         h.mature();
     }

@@ -453,6 +453,9 @@ pub struct Site {
     pub pos: V2,
     pub dungeon: u8,
     pub next: u32,
+    /// An Overgrown site past the Wilderness Ditch: its portal stands for good, and a fresh
+    /// instance opens behind it as soon as the last one closes.
+    pub fixed: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -864,7 +867,29 @@ impl World {
             for k in 0..(cfg.camps / 40).max(2) {
                 let r = roll(cfg.seed ^ 0x517E ^ (rk as u64) << 40, d as u32 * 64 + k, P_CAMP);
                 let dist = inner + band * (def.tier as i32 - 1).min(MAX_TIER as i32 - 1) + below(r >> 16, band as u32) as Fx;
-                sites.push(Site { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), dungeon: d as u8, next: secs(5 + 9 * k) });
+                sites.push(Site { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), dungeon: d as u8, next: secs(5 + 9 * k), fixed: false });
+            }
+        }
+        // Overgrown sites (Austin): the world's seed scatters `OVERGROWN_PER_REALM` of them
+        // through each realm's rings past the Wilderness Ditch, each to one of the Overgrown
+        // dungeons, in the ring of its tier where it can.
+        let overgrown: Vec<usize> = (0..content.dungeons.len()).filter(|&d| content.dungeons[d].overgrown()).collect();
+        for rk in (0..REALMS).filter(|_| !overgrown.is_empty()) {
+            let mut taken: Vec<V2> = Vec::new();
+            for k in 0..dungeon::OVERGROWN_PER_REALM as u32 {
+                let r = roll(cfg.seed ^ 0x0F6A ^ (rk as u64) << 40, k, P_CAMP);
+                let d = overgrown[below(r, overgrown.len() as u32) as usize];
+                let tier = content.dungeons[d].tier.max(terrain::WILD_RING as u8);
+                // Not on top of each other: other sites count as spots to keep away from.
+                // Room round it for the portal's art (three tiles wide): no wall close by.
+                let clear = |p: &V2| (-3..=3).all(|dy| (-3..=3).all(|dx| !terrain::blocked(terrain.at(V2::new(p.x + tiles(dx), p.y + tiles(dy))))));
+                let spot = (0..24u64).find_map(|a| find_spot(&terrain, rk, tier, mix(r ^ a << 20), &taken).filter(|p| clear(p) && taken.iter().all(|t| t.dist2(*p) > sq(tiles(40)))));
+                let spot = spot.or_else(|| (0..8u64).find_map(|a| find_spot(&terrain, rk, tier, mix(r ^ a << 20), &taken)));
+                let spot = spot.or_else(|| (terrain::WILD_RING as u8..=MAX_TIER).find_map(|t| find_spot(&terrain, rk, t, mix(r ^ 0xF00), &taken)));
+                if let Some(pos) = spot {
+                    taken.push(pos);
+                    sites.push(Site { pos, dungeon: d as u8, next: secs(1 + k), fixed: true });
+                }
             }
         }
 
@@ -2536,8 +2561,30 @@ impl World {
                 self.close_instance(i);
             }
         }
+        // An Overgrown instance with someone inside fighting its boss does not run out on
+        // them; an empty one is renewed when its time is up.
+        for i in 0..self.instances.len() {
+            let inst = self.instances[i];
+            if inst.open && occupied[i] && self.content.dungeon(inst.dungeon).overgrown() && self.monsters[(inst.first + inst.count - 1) as usize].hp > 0 {
+                self.instances[i].close_at = inst.close_at.max(tick + secs(60));
+            }
+        }
         for k in 0..self.sites.len() {
             let site = self.sites[k];
+            if site.fixed {
+                // Standing for good: reopened the moment it is gone (the same second, so the
+                // portal never blinks out for anyone watching).
+                if tick >= site.next && !self.portals.iter().any(|p| p.pos == site.pos) {
+                    if self.open_instance(site.dungeon, site.pos, dungeon::LIMIT_SECS, 1) {
+                        if let Some(p) = self.portals.last_mut() {
+                            p.expires = u32::MAX;
+                        }
+                    } else {
+                        self.sites[k].next = tick + secs(5);
+                    }
+                }
+                continue;
+            }
             if tick >= site.next {
                 let opened = self.open_instance(site.dungeon, site.pos, dungeon::STANDING_SECS, 1);
                 self.sites[k].next = tick + if opened { secs(dungeon::STANDING_SECS + dungeon::SITE_REST_SECS) } else { secs(10) };
@@ -2887,7 +2934,7 @@ impl World {
                 // A key opens its dungeon where you stand, out in the realm or in Pocket Dim (to
                 // farm the keys you own, Austin); not inside another, nor the hideout.
                 if let Some(item::Item { slot: item::KEY, kind, .. }) = held {
-                    if self.terrain.pocket_at(c.pos).is_none() && self.open_instance(kind, c.pos, dungeon::KEYED_SECS, 0) {
+                    if self.terrain.pocket_at(c.pos).is_none() && !self.content.dungeon(kind).overgrown() && self.open_instance(kind, c.pos, dungeon::KEYED_SECS, 0) {
                         self.chars[id as usize].pack[slot as usize] = 0;
                         self.chars[id as usize].inv_rev += 1;
                     }

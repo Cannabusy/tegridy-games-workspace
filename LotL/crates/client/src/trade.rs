@@ -1241,7 +1241,7 @@ pub fn draw_world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
         if let Some(p) = &art.props.hideout {
             p.draw(c, 0, sx as i32, (sy + 0.5 * v.tile) as i32, v.tile, 1.0, &Look::PLAIN);
         } else {
-            if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now) {
+            if !art.props.portal(c, sx, sy, v.tile, crate::props::Portal::Hideout, now, None) {
                 c.disc(sx, sy, 0.9 * v.tile, 0x05080C, 150);
                 c.ring(sx, sy, 0.9 * v.tile, 3.0, 0xB57CFF, 256);
             }

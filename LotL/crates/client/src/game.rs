@@ -238,6 +238,8 @@ pub struct Game {
     pub floats: Vec<Float>,
     /// Warp beams and sparkles (see `vfx.rs`).
     pub vfx: Vec<crate::vfx::Vfx>,
+    /// Portals opening and closing (see `gates.rs`).
+    pub gates: crate::gates::Gates,
     /// Chat heard on this world, oldest first (see `chat.rs`).
     pub chat: Vec<crate::chat::Line>,
     /// The friends list, as the server last sent it.
@@ -347,6 +349,7 @@ impl Game {
             corpses: Vec::new(),
             floats: Vec::new(),
             vfx: Vec::new(),
+            gates: Default::default(),
             chat: Vec::new(),
             friends: Vec::new(),
             ignored: Vec::new(),
@@ -557,6 +560,7 @@ impl Game {
                 }
             }
             Some(&S_PORTALS) if b.len() >= 2 => {
+                let old = std::mem::take(&mut self.portals);
                 self.portals = b[2..]
                     .chunks_exact(PORTAL_BYTES)
                     .take(b[1] as usize)
@@ -573,6 +577,12 @@ impl Game {
                             self.map.set_gate(k, gate, open >> gate & 1 != 0);
                         }
                     }
+                    let realms = std::array::from_fn(|k| {
+                        let st = self.realm_state(k);
+                        (st[0] & 2 == 0 && st[4] == 0, k == 0 || st[0] & 1 != 0)
+                    });
+                    let inside = self.inside();
+                    self.gates.update(&self.content, &old, &self.portals, inside, realms, arrival);
                 }
             }
             Some(&lw_protocol::chat::S_CHAT) => {

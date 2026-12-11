@@ -1158,7 +1158,7 @@ fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
         }
     }
     for d in 0..ds.len() as u8 {
-        if !ds[d as usize].legendary {
+        if !ds[d as usize].legendary && !ds[d as usize].overgrown() {
             let worth = town::key_price(&ds[d as usize]);
             assert!(town::shop_cost(item::key(d), ds).unwrap() > worth);
         }
@@ -1741,3 +1741,45 @@ fn market_lists_plain_limits_buys_and_pauses_the_away() {
     let room = w2.exchange.buy_room(b2, sword, w2.tick as i64, BUY_WINDOW, town::buy_limit(sword));
     assert_eq!(room, town::buy_limit(sword) - 8, "b already bought its 8");
 }
+
+#[test]
+fn overgrown_portals_stand_past_the_ditch_for_good() {
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(9, 16), pack());
+    let fixed: Vec<_> = w.sites.iter().filter(|s| s.fixed).copied().collect();
+    assert_eq!(fixed.len(), lw_kernel::dungeon::OVERGROWN_PER_REALM * lw_kernel::terrain::REALMS, "two in every realm");
+    for s in &fixed {
+        assert!(w.content.dungeon(s.dungeon).overgrown());
+        assert!(w.terrain.in_wilderness(s.pos), "past the red ditch: ring {}", w.terrain.ring(s.pos));
+    }
+    // No key leads there: the shop has none.
+    let ds = &w.content.dungeons;
+    for d in (0..ds.len()).filter(|&d| ds[d].overgrown()) {
+        assert!(!lw_kernel::town::shop_catalogue(ds).contains(&(lw_kernel::item::key(d as u8) as u64)));
+    }
+    for _ in 0..TICK_HZ * 3 {
+        w.step();
+    }
+    for s in &fixed {
+        let p = w.portals.iter().find(|p| p.pos == s.pos).expect("its portal stands");
+        assert_eq!(p.expires, u32::MAX, "and never runs out");
+    }
+    // In, the boss down: the instance closes, and a fresh one opens behind the same portal.
+    let me = w.add_character(Kind::Visitor, 78, 0);
+    w.set_online(me, true);
+    let site = fixed[0];
+    w.chars[me as usize].pos = site.pos;
+    w.command(me, Command::EnterRealm);
+    w.step();
+    let slot = w.terrain.pocket_at(w.chars[me as usize].pos).expect("into the Overgrown dungeon");
+    assert_eq!(w.instances[slot].dungeon, site.dungeon);
+    let (first, count) = (w.instances[slot].first, w.instances[slot].count);
+    w.strike(first + count - 1, me, 100_000_000);
+    for _ in 0..TICK_HZ * (lw_kernel::dungeon::CLEARED_SECS + 3) {
+        w.step();
+        w.chars[me as usize].hp = w.chars[me as usize].max_hp();
+    }
+    assert!(w.terrain.pocket_at(w.chars[me as usize].pos).is_none(), "out when it closed");
+    assert!(w.portals.iter().any(|p| p.pos == site.pos && p.expires == u32::MAX), "the portal still stands");
+}
+

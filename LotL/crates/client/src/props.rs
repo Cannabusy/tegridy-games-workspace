@@ -111,24 +111,71 @@ pub const BAG_BLUE: usize = 4;
 pub const BAG_WHITE: usize = 5;
 pub const BAG_GOLD: usize = 6;
 
-/// Which portal art: Austin's green and purple sheets, or the white one in a dungeon's colour.
+/// Which portal art. The realm's gate is the Starlit rift and the way out of a dungeon the
+/// Solar one; a dungeon's is its `portal` theme from world.json (verdant, tide, ember, arcane,
+/// or one of the three Overgrown looks); the hideout is its cave mouth. Without the new art,
+/// Austin's older sheets stand in (green, or white tinted in the dungeon's colour).
 #[derive(Clone, Copy)]
 pub enum Portal {
     Realm,
+    Exit,
     Hideout,
-    Tint(u32),
+    /// A dungeon's: its theme (`lw_shared::dungeon::PORTAL_THEMES`), colour, and for an
+    /// Overgrown one its stage (0 overgrown, 1 torn, 2 torn and crackling).
+    Dungeon { theme: u8, color: u32, stage: u8 },
+}
+
+/// The new portal art (`tools/import_portals.py`, "pt-" in the index): name, how tall its
+/// frame stands in tiles, and the glow on the ground under it. Indexed by `Portal::gate`.
+pub const GATES: [(&str, f32, u32); 9] = [
+    ("rift", 4.4, 0x8FD8FF),
+    ("verdant", 3.0, 0x5FE07A),
+    ("tide", 3.0, 0x4FD0F0),
+    ("ember", 3.2, 0xFF7A2A),
+    ("arcane", 3.3, 0xC070FF),
+    ("exit", 4.4, 0xFFC24A),
+    ("overgrown1", 3.5, 0x7FE05A),
+    ("overgrown2", 3.5, 0x7FE05A),
+    ("overgrown3", 3.5, 0x5FD8FF),
+];
+
+impl Portal {
+    /// Which of `GATES` it is drawn with (none for the hideout).
+    pub fn gate(self) -> Option<usize> {
+        use lw_shared::dungeon::{PORTAL_ARCANE, PORTAL_OVERGROWN};
+        match self {
+            Portal::Realm => Some(0),
+            Portal::Exit => Some(5),
+            Portal::Hideout => None,
+            Portal::Dungeon { theme: PORTAL_OVERGROWN, stage, .. } => Some(6 + stage.min(2) as usize),
+            Portal::Dungeon { theme, .. } => Some(theme.min(PORTAL_ARCANE) as usize),
+        }
+    }
+}
+
+/// One portal's animations: opening (plays once), idle (loops), closing (plays once, ending
+/// in nothing). The Overgrown ones have no opening; their closing is the "Destroyed" strip.
+pub struct GateArt {
+    pub open: Option<Prop>,
+    pub idle: Option<Prop>,
+    pub close: Option<Prop>,
 }
 
 pub struct Props {
     pub bags: Option<Prop>,
     pub chest: Option<Prop>,
-    /// Portals: green (the realm), purple (the hideout), white (tinted per dungeon).
+    /// Austin's older portals: green (fallback for the realm), the hideout's cave, white
+    /// (tinted per dungeon, fallback).
     pub portals: [Option<Prop>; 3],
     /// Austin's Pocket Dim stalls with their keepers: the Market's, then the Shop's.
     pub keepers: [Option<Prop>; 2],
     /// Austin's bunker entrance, the way into your hideout (in place of the cave portal).
     pub hideout: Option<Prop>,
+    /// The themed portals, in the order of `GATES`.
+    pub gates: Vec<GateArt>,
     pub warp: Option<Prop>,
+    /// The teleport flash (a ring, a beam, sparks) from the portal pack.
+    pub teleport: Option<Prop>,
     pub sparkle: Option<Prop>,
     pub coins: Option<Prop>,
     /// The hideout's crafting stations (Austin's sheets, `tools/import_stations.py`): every
@@ -181,7 +228,12 @@ impl Props {
                     .collect(),
                 _ => Vec::new(),
             },
+            gates: GATES
+                .iter()
+                .map(|(name, tiles, _)| GateArt { open: read(&format!("pt-{name}-open"), *tiles), idle: read(&format!("pt-{name}-idle"), *tiles), close: read(&format!("pt-{name}-close"), *tiles).or_else(|| read(&format!("pt-{name}-break"), *tiles)) })
+                .collect(),
             warp: read("warp", 2.9),
+            teleport: read("pt-teleport", 3.4),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
@@ -189,7 +241,12 @@ impl Props {
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
-        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.sparkle, &mut self.coins, &mut self.hideout].into_iter().chain(self.keepers.iter_mut()).flatten() {
+        for g in self.gates.iter_mut() {
+            for p in [&mut g.open, &mut g.idle, &mut g.close].into_iter().flatten() {
+                p.rescale(tile_px);
+            }
+        }
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.hideout].into_iter().chain(self.keepers.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
         for (_, p) in self.stations.iter_mut() {
@@ -200,39 +257,107 @@ impl Props {
         }
     }
 
-    /// A standing portal at (x, y), its foot, turning in its loop. False if there is no art
+    /// How far a portal's art reaches above its foot, in tiles (for the name over it).
+    pub fn portal_rise(&self, kind: Portal) -> f32 {
+        let art = kind.gate().and_then(|g| self.gates.get(g)).and_then(|g| g.idle.as_ref());
+        art.or(match kind {
+            Portal::Hideout => self.portals[1].as_ref(),
+            _ => self.portals[0].as_ref(),
+        })
+        .map_or(2.0, |p| p.rise())
+    }
+
+    /// A standing portal at (x, y), its foot, turning in its loop; `opened` is when it opened,
+    /// if that is recent enough to still be playing its opening. False if there is no art
     /// (the caller paints one).
-    pub fn portal(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, kind: Portal, now: f64) -> bool {
+    pub fn portal(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, kind: Portal, now: f64, opened: Option<f64>) -> bool {
+        let (xi, yi) = (x.round() as i32, y.round() as i32);
+        if let Some((g, (_, _, glow))) = kind.gate().and_then(|g| Some((self.gates.get(g)?, GATES[g]))) {
+            if let Some(idle) = &g.idle {
+                // Opening: its own strip once, growing the glow with it, then the loop.
+                let age = opened.map_or(f64::MAX, |t| now - t);
+                let open = g.open.as_ref().map(|o| (o, (age.max(0.0) * o.fps as f64) as usize)).filter(|(o, f)| *f < o.frames());
+                let grow = open.map_or(1.0, |(o, f)| (f + 1) as f32 / o.frames() as f32);
+                let pulse = 0.85 + 0.15 * (now * 2.4).sin() as f32;
+                // A rift is a narrow tear: a small glow at its foot, not a pool.
+                let size = if matches!(kind, Portal::Realm | Portal::Exit) { 0.45 } else { 0.85 };
+                c.disc(x, y, tile * size * pulse * grow, glow, 34);
+                c.disc(x, y, tile * size * 0.5 * pulse * grow, glow, 34);
+                match open {
+                    Some((o, f)) => o.draw(c, f, xi, yi, tile, 1.0, &Look::PLAIN),
+                    None => idle.draw(c, idle.frame_at(now), xi, yi, tile, 1.0, &Look::PLAIN),
+                }
+                if grow >= 1.0 {
+                    motes(c, x, y, tile, glow, now, false);
+                }
+                return true;
+            }
+        }
         let (i, look, glow) = match kind {
-            Portal::Realm => (0, Look::PLAIN, 0x4FE05A),
+            Portal::Realm | Portal::Exit => (0, Look::PLAIN, 0x4FE05A),
             Portal::Hideout => (1, Look::PLAIN, 0xB57CFF),
-            Portal::Tint(color) => (2, tint(color, 256), color),
+            Portal::Dungeon { color, .. } => (2, tint(color, 256), color),
         };
         let Some(p) = &self.portals[i] else { return false };
-        let (x, y) = (x.round() as i32, y.round() as i32);
         // A soft glow on the ground under it.
         let pulse = 0.85 + 0.15 * (now * 2.4).sin() as f32;
-        c.disc(x as f32, y as f32, tile * 0.8 * pulse, glow, 40);
-        p.draw(c, p.frame_at(now), x, y, tile, 1.0, &look);
-        motes(c, x as f32, y as f32, tile, glow, now, false);
+        c.disc(xi as f32, yi as f32, tile * 0.8 * pulse, glow, 40);
+        p.draw(c, p.frame_at(now), xi, yi, tile, 1.0, &look);
+        motes(c, xi as f32, yi as f32, tile, glow, now, false);
         true
     }
 
-    /// A closed portal (a collapsed realm's): the portal still, grey and faint, with ash
-    /// drifting down. No ground shadow. False without art.
-    pub fn portal_closed(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, now: f64) -> bool {
-        let Some(p) = &self.portals[0] else { return false };
-        let (x, y) = (x.round() as i32, y.round() as i32);
+    /// A portal going: its closing strip, `age` seconds in. False once it has finished (or
+    /// with no art for it), so the caller can forget it.
+    pub fn portal_closing(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, kind: Portal, age: f64) -> bool {
+        let Some(g) = kind.gate().and_then(|g| self.gates.get(g)) else { return false };
+        let Some(p) = &g.close else { return false };
+        let f = (age.max(0.0) * p.fps as f64) as usize;
+        if f >= p.frames() {
+            return false;
+        }
+        let glow = GATES[kind.gate().unwrap_or(0)].2;
+        let fade = 1.0 - f as f32 / p.frames() as f32;
+        c.disc(x, y, tile * 0.85 * fade, glow, (60.0 * fade) as u32);
+        p.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &Look::PLAIN);
+        true
+    }
+
+    /// A closed portal (a collapsed realm's): the rift still, grey and faint, with ash
+    /// drifting down. No ground shadow. `since` is how long ago it closed: it fades in after
+    /// the closing has played. False without art.
+    pub fn portal_closed(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, now: f64, since: f64) -> bool {
+        let p = self.gates.first().and_then(|g| g.idle.as_ref()).or(self.portals[0].as_ref());
+        let Some(p) = p else { return false };
+        let (xi, yi) = (x.round() as i32, y.round() as i32);
         let breath = 0.5 + 0.5 * (now * 0.8).sin() as f32;
-        let look = Look { tint: [120, 110, 130], white: 110, alpha: (95.0 + 30.0 * breath) as u32, ..Look::PLAIN };
-        p.draw(c, 0, x, y, tile, 1.0, &look);
-        motes(c, x as f32, y as f32, tile, 0x8A8A96, now, true);
+        let show = ((since - 1.0) / 1.5).clamp(0.0, 1.0) as f32;
+        let look = Look { tint: [120, 110, 130], white: 110, alpha: ((95.0 + 30.0 * breath) * show) as u32, ..Look::PLAIN };
+        if show > 0.0 {
+            p.draw(c, 0, xi, yi, tile, 1.0, &look);
+        }
+        motes(c, x, y, tile, 0x8A8A96, now, true);
         true
     }
 
     /// A warp beam at (x, y), the feet. `t` runs 0 to 1. Leaving plays it forwards (the beam
     /// lifts away); arriving plays it backwards (it comes down and settles).
     pub fn warp(&self, c: &mut Canvas, x: f32, y: f32, tile: f32, t: f32, arriving: bool, color: u32) {
+        // The portal pack's teleport flash: a ring on the ground, a beam and sparks. Leaving,
+        // it plays as it is; arriving, the beam comes down first (a flash where you land) and
+        // the ring settles last.
+        if let Some(w) = &self.teleport {
+            let n = w.frames();
+            let k = ((t.clamp(0.0, 0.999) * n as f32) as usize).min(n - 1);
+            let f = if arriving { (k + n / 3).min(n - 1) } else { k };
+            let flash = if arriving { (1.0 - t * 3.0).max(0.0) } else { (1.0 - (t - 0.35).abs() * 4.0).max(0.0) };
+            if flash > 0.0 {
+                c.disc(x, y - tile * 0.9, tile * 0.7 * flash, 0xDFFFFF, (150.0 * flash) as u32);
+            }
+            c.disc(x, y, tile * 0.6 * (1.0 - t), color, (70.0 * (1.0 - t)) as u32);
+            w.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &Look::PLAIN);
+            return;
+        }
         if let Some(w) = &self.warp {
             let n = w.frames();
             let k = ((t.clamp(0.0, 0.999) * n as f32) as usize).min(n - 1);

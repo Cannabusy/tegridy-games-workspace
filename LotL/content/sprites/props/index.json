@@ -513,5 +513,280 @@
    142
   ],
   "fps": 0
+ },
+ "pt-rift-open": {
+  "file": "props/portals/rift-open.png",
+  "frames": 14,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   56
+  ],
+  "fps": 12
+ },
+ "pt-rift-idle": {
+  "file": "props/portals/rift-idle.png",
+  "frames": 24,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   56
+  ],
+  "fps": 12
+ },
+ "pt-rift-close": {
+  "file": "props/portals/rift-close.png",
+  "frames": 13,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   56
+  ],
+  "fps": 12
+ },
+ "pt-exit-open": {
+  "file": "props/portals/exit-open.png",
+  "frames": 14,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   56
+  ],
+  "fps": 12
+ },
+ "pt-exit-idle": {
+  "file": "props/portals/exit-idle.png",
+  "frames": 24,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   56
+  ],
+  "fps": 12
+ },
+ "pt-exit-close": {
+  "file": "props/portals/exit-close.png",
+  "frames": 13,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   56
+  ],
+  "fps": 12
+ },
+ "pt-verdant-open": {
+  "file": "props/portals/verdant-open.png",
+  "frames": 10,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   128
+  ],
+  "fps": 12
+ },
+ "pt-verdant-idle": {
+  "file": "props/portals/verdant-idle.png",
+  "frames": 12,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   128
+  ],
+  "fps": 12
+ },
+ "pt-verdant-close": {
+  "file": "props/portals/verdant-close.png",
+  "frames": 8,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   128
+  ],
+  "fps": 12
+ },
+ "pt-tide-open": {
+  "file": "props/portals/tide-open.png",
+  "frames": 10,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   128
+  ],
+  "fps": 12
+ },
+ "pt-tide-idle": {
+  "file": "props/portals/tide-idle.png",
+  "frames": 12,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   128
+  ],
+  "fps": 12
+ },
+ "pt-tide-close": {
+  "file": "props/portals/tide-close.png",
+  "frames": 8,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   128
+  ],
+  "fps": 12
+ },
+ "pt-ember-open": {
+  "file": "props/portals/ember-open.png",
+  "frames": 10,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   127
+  ],
+  "fps": 12
+ },
+ "pt-ember-idle": {
+  "file": "props/portals/ember-idle.png",
+  "frames": 12,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   127
+  ],
+  "fps": 12
+ },
+ "pt-ember-close": {
+  "file": "props/portals/ember-close.png",
+  "frames": 8,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   127
+  ],
+  "fps": 12
+ },
+ "pt-arcane-open": {
+  "file": "props/portals/arcane-open.png",
+  "frames": 10,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   123
+  ],
+  "fps": 12
+ },
+ "pt-arcane-idle": {
+  "file": "props/portals/arcane-idle.png",
+  "frames": 12,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   123
+  ],
+  "fps": 12
+ },
+ "pt-arcane-close": {
+  "file": "props/portals/arcane-close.png",
+  "frames": 8,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   123
+  ],
+  "fps": 12
+ },
+ "pt-teleport": {
+  "file": "props/portals/teleport.png",
+  "frames": 10,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   59
+  ],
+  "fps": 15
+ },
+ "pt-overgrown1-idle": {
+  "file": "props/portals/overgrown1-idle.png",
+  "frames": 4,
+  "w": 48,
+  "h": 48,
+  "anchor": [
+   24,
+   46
+  ],
+  "fps": 6
+ },
+ "pt-overgrown1-break": {
+  "file": "props/portals/overgrown1-break.png",
+  "frames": 7,
+  "w": 48,
+  "h": 48,
+  "anchor": [
+   24,
+   46
+  ],
+  "fps": 10
+ },
+ "pt-overgrown2-idle": {
+  "file": "props/portals/overgrown2-idle.png",
+  "frames": 4,
+  "w": 48,
+  "h": 48,
+  "anchor": [
+   24,
+   46
+  ],
+  "fps": 6
+ },
+ "pt-overgrown2-break": {
+  "file": "props/portals/overgrown2-break.png",
+  "frames": 7,
+  "w": 48,
+  "h": 48,
+  "anchor": [
+   24,
+   46
+  ],
+  "fps": 10
+ },
+ "pt-overgrown3-idle": {
+  "file": "props/portals/overgrown3-idle.png",
+  "frames": 4,
+  "w": 48,
+  "h": 48,
+  "anchor": [
+   24,
+   46
+  ],
+  "fps": 6
+ },
+ "pt-overgrown3-break": {
+  "file": "props/portals/overgrown3-break.png",
+  "frames": 7,
+  "w": 48,
+  "h": 48,
+  "anchor": [
+   24,
+   46
+  ],
+  "fps": 10
  }
 }

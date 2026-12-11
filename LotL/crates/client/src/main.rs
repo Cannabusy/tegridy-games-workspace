@@ -33,6 +33,7 @@ mod props;
 mod decor;
 mod skin;
 mod vfx;
+mod gates;
 mod game;
 mod net;
 mod pets;

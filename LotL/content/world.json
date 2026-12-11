@@ -71,6 +71,7 @@
   "dungeons": [
     {
       "id": "wolf-den",
+      "portal": "verdant",
       "style": "den",
       "name": "Wolf Den",
       "tier": 2,
@@ -83,6 +84,7 @@
     },
     {
       "id": "goblin-warren",
+      "portal": "tide",
       "style": "warren",
       "name": "Goblin Warren",
       "tier": 3,
@@ -95,6 +97,7 @@
     },
     {
       "id": "orc-stronghold",
+      "portal": "tide",
       "style": "fort",
       "name": "Orc Stronghold",
       "tier": 3,
@@ -107,6 +110,7 @@
     },
     {
       "id": "renegade-keep",
+      "portal": "tide",
       "style": "keep",
       "name": "Renegade Keep",
       "tier": 4,
@@ -119,6 +123,7 @@
     },
     {
       "id": "demon-pit",
+      "portal": "ember",
       "style": "pit",
       "name": "Demon Pit",
       "tier": 5,
@@ -131,6 +136,7 @@
     },
     {
       "id": "abyss-gate",
+      "portal": "arcane",
       "name": "The Abyssal Gate",
       "tier": 10,
       "minion": "imp",
@@ -146,6 +152,7 @@
     },
     {
       "id": "abyss-halls",
+      "portal": "arcane",
       "name": "Halls of Cinder",
       "tier": 10,
       "minion": "infernal-knight",
@@ -161,6 +168,7 @@
     },
     {
       "id": "abyss-throne",
+      "portal": "arcane",
       "name": "The Hollow Throne",
       "tier": 10,
       "minion": "abyssal-knight",
@@ -172,6 +180,34 @@
       "minions": ["infernal-knight", "hellbeast", "abyssal-shade", "dread-knight"],
       "elites": ["void-herald", "brimstone-colossus"],
       "legendary": true
+    },
+    {
+      "id": "overgrown-crypt",
+      "portal": "overgrown",
+      "style": "den",
+      "name": "The Overgrown Crypt",
+      "tier": 9,
+      "minion": "dread-knight",
+      "boss": "sir-mordrake",
+      "dropped_by": [],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "color": "#6FCF4A",
+      "minions": ["necromancer", "bone-sorcerer", "ossuary-brute", "grave-knight"]
+    },
+    {
+      "id": "riftbloom-hollow",
+      "portal": "overgrown",
+      "style": "warren",
+      "name": "Riftbloom Hollow",
+      "tier": 10,
+      "minion": "gloomroot-witchdoctor",
+      "boss": "tomb-king",
+      "dropped_by": [],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "color": "#4FE0B0",
+      "minions": ["bloodrock-golem", "dread-knight", "abyssal-shade", "frostborn-shaman"]
     }
   ],
   "pois": [

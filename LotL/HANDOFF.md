@@ -1393,3 +1393,41 @@ for 10 s" and "monsters don't stack".
   `--station forge|bench|enchant|alchemy` opens the window; `forge:look` etc. only walks there.
 - Tests: `kernel/tests/workshop.rs`, `shared/src/workshop.rs`; the hostile-commands fuzz
   covers `Command::Workshop`.
+
+### 2026-12-11: themed portals, Overgrown dungeons past the ditch, a new teleport beam
+
+- **Portal art** from Austin's two packs (Mira Forge's Free Pixel Portals & Runes v1.1 and
+  ThePixelGame's Overgrown Portal Evolution), sliced by `python3 tools/import_portals.py
+  --runes <Free_Pixel_Portals_and_Runes> --overgrown <Overgrown folder>` into
+  `content/sprites/props/portals/` (index entries `pt-*`; run it again after `make_props.py`,
+  which rewrites the index). Each portal has open (once), idle (loop) and close (once) strips
+  sharing one anchor; `props::GATES` lists them with their height in tiles and ground glow.
+- Who gets which: the realm gate is the **Starlit rift**, every way out of a dungeon the
+  **Solar rift**. Dungeons pick theirs by world.json dungeon `"portal"` (`dungeon::PORTAL_THEMES`;
+  missing means by tier, `portal_for_tier`): Wolf Den **verdant** (low, beasts); Goblin Warren,
+  Orc Stronghold, Renegade Keep **tide** (mid); Demon Pit **ember** (demons, high); the Abyss
+  stages **arcane** (highest; nothing shows it yet, since the Abyss has no entrance portal).
+  The hideout keeps its cave; Austin's older portal sheets remain as fallbacks.
+- **Opening and closing** (`client/src/gates.rs`, client-only): each S_PORTALS is compared with
+  the last. A portal that appears with close to a full life left (dropped, keyed, standing,
+  cleared) plays its opening; one that vanishes having run down plays its closing where it
+  stood (`Gates::closing`). A realm gate plays its opening when the realm comes up and its
+  closing when it collapses, then fades to the grey still (`portal_closed`). Coming into or
+  going out of sight plays nothing.
+- **Overgrown dungeons** (`"portal": "overgrown"`, `DungeonDef::overgrown`): The Overgrown
+  Crypt (tier 9: Dread Knights, necromancers, bone sorcerers, Ossuary Brutes, Grave Knights;
+  boss Sir Mordrake) and Riftbloom Hollow (tier 10: witchdoctors, Bloodrock Golems, Dread
+  Knights, Abyssal Shades, Frostborn Shamans; boss the Tomb King). At world creation the seed
+  places `OVERGROWN_PER_REALM` (2) sites in each realm, past the Wilderness Ditch in the ring of
+  their tier, with 3 clear tiles round them (`Site::fixed`). Their portal never runs out
+  (`expires` u32::MAX); when its instance closes (boss down + `CLEARED_SECS`, or `LIMIT_SECS`
+  empty) a fresh one opens behind the same portal in the same second. An occupied Overgrown
+  instance whose boss lives doesn't time out on its players. No key or drop leads there (the
+  shop leaves their keys out; a key to one does nothing). The server prints where they stand.
+- Overgrown look: the Crypt stands overgrown, Riftbloom torn (`overgrown_stage`); with anyone
+  inside, each shows one stage further gone (torn, then torn and crackling). The "Destroyed"
+  strip is its closing. Their label shows players, no countdown; the Space prompt shows the tier.
+- **Teleport beam**: the pack's Tide teleport flash (ring, beam, sparks) replaces the old warp
+  strip for warping out and in, with a white flash (`Props::warp`, `pt-teleport`).
+- Test: `overgrown_portals_stand_past_the_ditch_for_good`. Protocol unchanged (content hash
+  changes, so clients update).
