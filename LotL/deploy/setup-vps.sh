@@ -13,7 +13,7 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get upgrade -yq
+apt-get upgrade -yq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
 apt-get install -yq nginx rsync ufw unattended-upgrades
 
 id lotl >/dev/null 2>&1 || adduser --disabled-password --gecos "" lotl
