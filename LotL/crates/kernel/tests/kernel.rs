@@ -1393,3 +1393,83 @@ fn dungeon_health_follows_the_party() {
     let share = m.hp * 100 / m.max_hp(&w.content);
     assert!((45..=70).contains(&share), "{} of {}", m.hp, m.max_hp(&w.content));
 }
+
+/// A hacked client can send any bytes in any order. Thousands of hostile commands (edge
+/// values, slots past the end, codes it does not hold, from every spot in town and out) never
+/// crash the world and never make gold or goods outside the ledger.
+#[test]
+fn hostile_commands_never_crash_or_mint() {
+    use lw_kernel::class::*;
+    use lw_kernel::town;
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(9, 16), pack());
+    let (a, b) = (w.add_character(Kind::Visitor, 41, KNIGHT), w.add_character(Kind::Visitor, 42, ARCHER));
+    for id in [a, b] {
+        w.set_online(id, true);
+        w.command(id, Command::BuyGold { pack: 3 });
+    }
+    w.step();
+    let spots = [
+        town::station_at(w.town, town::HIDEOUT_PORTAL),
+        town::station_at(w.town, town::SHOP),
+        town::station_at(w.town, town::PET_SITTER),
+        town::station_at(w.town, town::ANVIL),
+        w.terrain.chest(0),
+        w.terrain.realm(),
+    ];
+    let mut seed = 0x5eed_u64;
+    let mut next = || {
+        seed = mix(seed);
+        seed
+    };
+    for n in 0..60_000u32 {
+        let r = next();
+        let id = if r & 1 == 0 { a } else { b };
+        // Mostly edge values, sometimes anything.
+        let byte = |r: u64| -> u8 { [0, 1, 7, 8, 23, 24, 254, 255, r as u8][below(mix(r), 9) as usize] };
+        let wide = |r: u64| -> u32 { [0, 1, 2, 99, 100, 101, u32::MAX, r as u32][below(mix(r), 8) as usize] };
+        let price = |r: u64| -> i64 { [i64::MIN, -1, 0, 1, 1_000_000_000, i64::MAX, r as i64][below(mix(r), 7) as usize] };
+        // Sometimes a code the player does hold, so real offers go through too.
+        let held = w.chars[id as usize].pack[below(mix(r ^ 1), 8) as usize];
+        let code = match below(mix(r ^ 2), 4) {
+            0 => held,
+            1 => town::stackable(below(mix(r ^ 3), ITEM_COUNT as u32 + 2) as usize),
+            2 => town::egg_code(byte(mix(r ^ 4))),
+            _ => next(),
+        };
+        if n % 1000 == 0 {
+            w.command(id, Command::BuyGold { pack: 1 });
+        }
+        if n % 50 == 0 {
+            w.chars[id as usize].pos = spots[below(mix(r ^ 5), spots.len() as u32) as usize];
+        }
+        let (x, y) = (next(), next());
+        let cmd = match below(mix(r ^ 6), 17) {
+            0 => Command::UseQuick(byte(x)),
+            1 => Command::UseItem { slot: byte(x) },
+            2 => Command::MoveItem { from: byte(x), to: byte(y) },
+            3 => Command::Pet { op: byte(x), arg: byte(y) },
+            4 => Command::Vault { slot: byte(x), pack: byte(y), into_bank: x & 1 == 0 },
+            5 => Command::VaultSwap { a: byte(x), b: byte(y) },
+            6 => Command::VaultSort,
+            7 => Command::VaultUpgrade,
+            8 => Command::ShopBuy { line: byte(x), qty: wide(y) },
+            9 => Command::Offer { slot: byte(x), code, buy: y & 1 == 0, qty: wide(mix(y)), price: price(mix(x)) },
+            10 => Command::AbortOffer { slot: byte(x) },
+            11 => Command::Collect { slot: byte(x) },
+            12 => Command::Quote { code },
+            13 => Command::Forge { reroll: x & 1 == 0 },
+            14 => Command::Recall,
+            15 => Command::EnterRealm,
+            _ => Command::UseItem { slot: byte(x) & 7 },
+        };
+        w.command(id, cmd);
+        if n % 4 == 0 {
+            w.step();
+        }
+        if let Err(e) = w.audit() {
+            panic!("command {n} ({id}) broke conservation: {e}");
+        }
+    }
+    w.exchange.check().unwrap();
+}

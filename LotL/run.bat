@@ -16,7 +16,7 @@ echo Play with play.bat. Server numbers: http://localhost:7777
 echo Close this window to stop the server.
 echo.
 if "%~1"=="" (
-    target\release\server.exe --seats 150 --mature
+    target\release\server.exe --seats 150 --mature --free-gold
 ) else (
     target\release\server.exe %*
 )

@@ -1194,3 +1194,12 @@ for 10 s" and "monsters don't stack".
   +`PARTY_HP_PCT` (70%) per character past the first, up to `PARTY_HP_MAX` (10), checked
   every second; they keep their share of health when the party changes (`Monster::hp_pct`,
   `world::party_hp_pct`). The open realm is unchanged.
+- Cheat checks (cheap, no measurable tick cost: 150-bot load test p99 5.0 ms vs 5.3 ms before).
+  The server already decides everything from intents (movement, fire rate, damage, drops,
+  trades, items), so the checks close the few gaps left: a per-player time `credit` in
+  `server::game::Pilot` lets lag catch-up steps happen only when real time owes them, so a
+  client sending inputs faster than 30/s walks at most 1% (`CLOCK_SLACK`) faster; Shop gold
+  packs (no payment backend yet) are granted only on a server started with `--free-gold`
+  (run.bat and "1 Start server.bat" pass it; the live VPS does not). Kernel test
+  `hostile_commands_never_crash_or_mint` fires 60k garbage commands and checks no panic and the
+  gold/goods ledger.

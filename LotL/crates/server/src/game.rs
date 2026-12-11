@@ -96,6 +96,10 @@ pub struct Config {
     pub world: WorldConfig,
     pub content: Arc<lw_kernel::content::Content>,
     pub mature: bool,
+    /// `--free-gold`: the Shop's gold packs are granted for nothing (there is no payment
+    /// backend yet). Off by default, so a public server's economy cannot be flooded by a
+    /// client that just asks for gold.
+    pub free_gold: bool,
     pub data: std::path::PathBuf,
     /// The world list players are shown, and which entry this server is.
     pub worlds: Vec<WorldEntry>,
@@ -114,7 +118,16 @@ struct Pilot {
     held: Input,
     /// Smallest queue depth seen this second. Two or more means lag has piled inputs up.
     low: usize,
+    /// Steps the clock owes this player, in ticks: it grows with real time (a hair faster,
+    /// for clock drift) and every applied input spends one. A catch-up step needs a whole one
+    /// left over, so lag can be shed but a client that sends inputs faster than real time
+    /// (a speed hack) never walks faster than everyone else. Two numbers, no extra work.
+    credit: f32,
 }
+
+/// How much faster than the server's clock a client may run before its extra inputs are
+/// dropped instead of walked: 1%, far above any real clock's drift.
+const CLOCK_SLACK: f32 = 1.01;
 
 /// More waiting inputs than this and the oldest are dropped: the player has lagged badly,
 /// and replaying a quarter-second of stale movement would be worse than a correction.
@@ -261,6 +274,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     }
                 }
                 Cmd::Action { ch, kind, item, qty } => act(&mut h, ch, kind, item, qty as u8),
+                Cmd::Trade { ch, req } if req.op == TR_BUY_GOLD && !cfg.free_gold => {
+                    let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "Gold purchases are not open yet.");
+                    shared.chat.lock().unwrap().push_to(Some(ch), note);
+                }
                 Cmd::Trade { ch, req } => trade(&mut h, ch, req),
                 Cmd::Chat { ch, text } => {
                     // Said under the character's name (its account's username), or a command:
@@ -322,12 +339,15 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // One input per player per tick. With none waiting the character stands for a tick
         // and the input walks when it arrives, so the path is the same, only later. Once a
         // second, a queue that never emptied gives up one input early to shed built-up lag.
+        // Real time since the last tick, in ticks (a late tick owes everyone more than one).
         let tick = h.world.tick;
+        let owed = (gap_ms as f32 * TICK_HZ as f32 / 1000.0).clamp(1.0, QUEUE_MAX as f32) * CLOCK_SLACK;
         for (&ch, p) in pilots.iter_mut() {
             p.low = p.low.min(p.queue.len());
+            p.credit = (p.credit + owed).min(QUEUE_MAX as f32);
             let mut take = 1;
             if tick % TICK_HZ == ch % TICK_HZ {
-                if p.low >= 2 {
+                if p.low >= 2 && p.credit >= 2.0 {
                     take = 2;
                 }
                 p.low = usize::MAX;
@@ -357,6 +377,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 p.held = Input { mv: None, ability: false, ..input };
                 acks[ch as usize].0 = msg.seq;
                 applied = true;
+                p.credit -= 1.0;
             }
             if !applied {
                 h.world.set_input(ch, p.held);
