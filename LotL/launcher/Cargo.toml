@@ -2,7 +2,7 @@
 # crates (egui through Austin's dank-ui, HTTPS, ed25519), and the game's build stays crate-free.
 [workspace]
 resolver = "2"
-members = ["manifest", "release", "app"]
+members = ["manifest", "tool", "app"]
 
 [workspace.package]
 version = "0.1.0"

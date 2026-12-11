@@ -1,0 +1,9 @@
+[package]
+name = "lotl-release"
+description = "Builds and signs a release's update manifest (run by .github/workflows/lotl-release.yml)."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lotl-manifest.workspace = true
+serde_json.workspace = true

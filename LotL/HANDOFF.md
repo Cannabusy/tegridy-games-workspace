@@ -1141,7 +1141,7 @@ for 10 s" and "monsters don't stack".
   Cloud sessions cannot SSH out, so the VPS is only changed through that workflow or by Austin.
 - **Launcher** (`LotL/launcher/`, its own cargo workspace; the only part of LotL that uses crates):
   `app` is `LotL Launcher.exe` (egui + Austin's dank-ui splash, pinned by git rev), `manifest` the
-  signed manifest format, `release` the `lotl-release` tool. The launcher installs the game to
+  signed manifest format, `tool` the `lotl-release` tool. The launcher installs the game to
   `%LOCALAPPDATA%\LotL\game`, checks `https://updates.tegridy.games/test/manifest.json` (ed25519 signed;
   the key lives only on the VPS in `/home/lotl/.lotl-signing.key`), replaces itself first if a newer
   launcher is listed, downloads only files whose SHA-256 differs (`files/<sha256>`), removes files the
