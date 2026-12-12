@@ -196,7 +196,7 @@ impl Bot {
                     // The portal lands in the middle of the realm.
                     let town = (u16at(5) / 2.0, u16at(5) / 2.0);
                     // Tier 1 camps only, nearest to the landing first: bots are new players.
-                    let mut camps: Vec<(f64, f64, f64)> = b[WELCOME_HEAD..]
+                    let mut camps: Vec<(f64, f64, f64)> = b[(WELCOME_HEAD + WELCOME_SEEDS).min(b.len())..]
                         .chunks_exact(CAMP_BYTES)
                         .filter(|c| c[4] == 1)
                         .map(|c| {

@@ -1535,3 +1535,22 @@ RuneScape-style trades between players, only in Pocket Dim (not hideouts, not re
   "Death". Test: `elixirs_and_max_level_permadeath`.
 - Elixirs (ids 232-239, slot `item::ELIXIR`): +1 a stat for good (+5 HP/MP), capped per class
   (`class::ELIXIR_CAP`), saved as `elixirs=`, sent after prestige on `S_INV`. Drops from tier 6+.
+
+### 2026-12-12: Pocket Dim and every realm are instances of their own
+
+- **Pocket Dim moved** off realm 0's corner into the middle of the fourth square of the map
+  (`terrain::lobby_origin`), and every place is now drawn as its own instance
+  (`terrain::Space`, `Terrain::space_at`, `bounds(space)`, `seen(x, y, space)`): from Pocket Dim
+  no realm shows, even on the minimap zoomed all the way out (Austin saw realm 0's coast).
+- **Realms are made new each time they open**: an extra realm that closes after standing empty,
+  or any realm that collapses into its Abyss, is gone (`World::retire_realm`: monsters asleep,
+  portals and ground loot removed, ways back sent to Pocket Dim). The next island is built from
+  a new seed (`realm_seed_n`) on a side thread on the server (`regen_async`, ~0.2 s), installed
+  by `take_island` (~13 ms in one tick), and woken when the realm opens (`wake_realm`). Realms
+  that are not up have no live monsters and no standing dungeon portals (`Site::realm`).
+- Camps and monsters of each realm live in a fixed `RealmBlock` with spare room, so pocket
+  monster ranges never move. Protocol 37: realm seeds in the welcome, `S_REALMS` on rebuilds;
+  the client builds the island on a thread too.
+- Tests: `realms_are_instances_made_new_each_time_they_open` (kernel),
+  `a_realm_is_rebuilt_from_a_new_seed` (terrain), and the Pocket Dim checks in
+  `a_seed_is_a_world_and_different_seeds_differ`.

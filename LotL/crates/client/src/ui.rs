@@ -415,7 +415,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         for bx in 0..mw / 2 {
             let (sx, sy) = (((bx - mw / 4) as f32 + 0.5) * 2.0 / zoom, ((by - mh / 4) as f32 + 0.5) * 2.0 / zoom);
             let (tx, ty) = ((p.0 + sx * cos - sy * sin).floor() as i32, (p.1 + sx * sin + sy * cos).floor() as i32);
-            c.fill(x + bx * 2, my + by * 2, 2, 2, TILE_COLOR[g.map.seen(tx, ty, g.inside()) as usize % TILE_COLOR.len()]);
+            c.fill(x + bx * 2, my + by * 2, 2, 2, TILE_COLOR[g.map.seen(tx, ty, g.space()) as usize % TILE_COLOR.len()]);
         }
     }
     let to_map = |wx: f32, wy: f32| {

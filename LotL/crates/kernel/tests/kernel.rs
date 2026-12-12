@@ -391,7 +391,7 @@ fn dungeon_portals_open_lead_somewhere_and_expire() {
     assert_eq!(w.terrain.pocket_at(w.chars[id as usize].pos), Some(pocket));
     // The instance is not part of the realm: from the realm, its ground does not exist.
     let inside = w.chars[id as usize].pos;
-    assert_eq!(w.terrain.seen(inside.x >> 12, inside.y >> 12, None), lw_kernel::terrain::OCEAN);
+    assert_eq!(w.terrain.seen(inside.x >> 12, inside.y >> 12, lw_kernel::terrain::Space::Realm(0)), lw_kernel::terrain::OCEAN);
     assert_eq!(w.players_in(pocket), 1);
     // The way out leads back to where the portal stood, and the portal leads back in.
     w.command(id, Command::EnterRealm);
@@ -1131,6 +1131,63 @@ fn a_full_realm_opens_the_next() {
     assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }
 
+/// Austin (2026-12-12): every realm is an instance of its own. A realm that closes is gone
+/// (its monsters and portals with it), and the next time it opens it is a new realm from a new
+/// seed. Pocket Dim is its own place, seen from no realm.
+#[test]
+fn realms_are_instances_made_new_each_time_they_open() {
+    use lw_kernel::config::{REALM_CAP, REALM_IDLE_SECS};
+    use lw_kernel::world::Command;
+    use lw_shared::terrain::Space;
+    let mut w = World::new(WorldConfig::for_seats(4, 100), pack());
+    assert_eq!(w.terrain.space_at(w.town), Space::PocketDim);
+    let awake = |w: &World, k: usize| {
+        let b = w.realm_blocks[k];
+        w.monsters[b.mons as usize..(b.mons + b.mon_cap) as usize].iter().filter(|m| m.respawn_at == 0).count()
+    };
+    assert!(awake(&w, 0) > 0 && awake(&w, 1) == 0, "only the realm that is up has monsters");
+    let seed1 = w.terrain.realm_seeds[1];
+    // Fill the first realm: the second opens, and its monsters appear.
+    let ids: Vec<u32> = (0..REALM_CAP as u32).map(|k| w.add_character(Kind::Visitor, 1000 + k as u64, 0)).collect();
+    for &id in &ids {
+        w.set_online(id, true);
+        w.chars[id as usize].pos = w.terrain.realm_portal(0);
+        w.command(id, Command::EnterRealm);
+    }
+    for _ in 0..secs(3) {
+        w.step();
+    }
+    assert!(w.realm_up[1]);
+    assert!(awake(&w, 1) > 100, "the second realm is stocked when it opens: {}", awake(&w, 1));
+    assert!(w.sites.iter().any(|s| s.realm == 1));
+    // Everyone leaves; left empty, the second realm closes, and is gone.
+    for &id in &ids {
+        w.set_online(id, false);
+    }
+    let rev = w.map_rev;
+    for _ in 0..secs(REALM_IDLE_SECS + 3) {
+        w.step();
+    }
+    assert!(!w.realm_up[1]);
+    assert_eq!(awake(&w, 1), 0, "a closed realm has no monsters");
+    assert!(!w.portals.iter().any(|p| w.terrain.realm_of(p.pos) == Some(1)), "nor portals");
+    assert_ne!(w.terrain.realm_seeds[1], seed1, "the next one is a new realm");
+    assert!(w.map_rev > rev, "clients are told");
+    let b = w.realm_blocks[1];
+    assert!(w.camps[b.camps as usize..(b.camps + b.camp_cap) as usize].iter().all(|c| c.realm == 1 || c.realm == u8::MAX));
+    // Filling the first again opens the new second realm.
+    for &id in &ids {
+        w.set_online(id, true);
+        w.chars[id as usize].pos = w.terrain.realm_portal(0);
+        w.command(id, Command::EnterRealm);
+    }
+    for _ in 0..secs(3) {
+        w.step();
+    }
+    assert!(w.realm_up[1] && awake(&w, 1) > 100);
+    w.audit().expect("conservation");
+}
+
 /// Austin's rule: gold comes from logging in, the rare Gold Pouch and trade; never from monsters.
 #[test]
 fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
@@ -1860,7 +1917,12 @@ fn overgrown_portals_stand_past_the_ditch_for_good() {
     for _ in 0..TICK_HZ * 3 {
         w.step();
     }
+    // Only the realms that are up have theirs standing (at the start, the first alone).
     for s in &fixed {
+        if s.realm != 0 {
+            assert!(!w.portals.iter().any(|p| p.pos == s.pos), "a realm that is not up has no portals");
+            continue;
+        }
         let p = w.portals.iter().find(|p| p.pos == s.pos).expect("its portal stands");
         assert_eq!(p.expires, u32::MAX, "and never runs out");
     }

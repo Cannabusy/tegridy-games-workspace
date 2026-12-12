@@ -181,6 +181,8 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 
 pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
     let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
+    // A realm that closes is rebuilt from a new seed on a thread of its own, not in the tick.
+    h.world.regen_async = true;
     // A testing aid: drop everyone who enters the realm at one spot, to look at it.
     // Another: `LOTL_CLOSE_REALM=N` closes the realm N seconds after the server starts.
     let close_at = std::env::var("LOTL_CLOSE_REALM").ok().and_then(|v| v.trim().parse::<u32>().ok()).map(|s| s * TICK_HZ);
@@ -1312,7 +1314,6 @@ fn welcome(h: &Harness, ch: u32, class: u8, conn: u64) -> Reply {
     // The static map goes out once, at login. Nothing static is ever in a snapshot.
     // The seed, not the map: the client generates the same realm with the same code.
     let w = &h.world;
-    let tile = |v: i32| ((v >> FX_SHIFT) as u16).to_le_bytes();
     let mut b = Vec::with_capacity(WELCOME_HEAD + w.camps.len() * CAMP_BYTES);
     b.extend_from_slice(&[S_WELCOME, PROTOCOL]);
     b.extend_from_slice(&(ch as u16).to_le_bytes());
@@ -1325,10 +1326,32 @@ fn welcome(h: &Harness, ch: u32, class: u8, conn: u64) -> Reply {
     // Which content pack this server runs: a client simulating from another must not play.
     b.extend_from_slice(&w.content.hash.to_le_bytes());
     debug_assert_eq!(b.len(), WELCOME_HEAD);
+    // Each realm's island: a realm is made new every time it opens, so the seeds move on.
+    for s in w.terrain.realm_seeds {
+        b.extend_from_slice(&s.to_le_bytes());
+    }
+    put_camps(w, &mut b);
+    Reply::Joined { conn, ch, welcome: b }
+}
+
+/// Every camp, as the welcome and `S_REALMS` carry them.
+fn put_camps(w: &lw_kernel::world::World, b: &mut Vec<u8>) {
+    let tile = |v: i32| ((v >> FX_SHIFT) as u16).to_le_bytes();
     for c in &w.camps {
         b.extend_from_slice(&tile(c.pos.x));
         b.extend_from_slice(&tile(c.pos.y));
         b.push(if c.boss { LAIR_MARK } else { c.tier });
     }
-    Reply::Joined { conn, ch, welcome: b }
+}
+
+/// `S_REALMS`: the realms' seeds and camps, for clients already playing when a realm is rebuilt.
+pub fn realms_msg(w: &lw_kernel::world::World) -> Vec<u8> {
+    let mut b = Vec::with_capacity(REALMS_HEAD + w.camps.len() * CAMP_BYTES);
+    b.push(S_REALMS);
+    for s in w.terrain.realm_seeds {
+        b.extend_from_slice(&s.to_le_bytes());
+    }
+    b.extend_from_slice(&(w.camps.len() as u16).to_le_bytes());
+    put_camps(w, &mut b);
+    b
 }

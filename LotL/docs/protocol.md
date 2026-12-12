@@ -1,6 +1,6 @@
 # Protocol
 
-Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+Current version: **`PROTOCOL = 37`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
 
 ## Rules
 
@@ -38,7 +38,7 @@ Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 202
 
 | Id | Name | File | What |
 |---|---|---|---|
-| 1 | `S_WELCOME` | lib.rs | Seed, content-rules hash, your entity id, the camp/lair list (tier byte, `LAIR_MARK` 255 for a lair) |
+| 1 | `S_WELCOME` | lib.rs | Seed, content-rules hash, your entity id, then each realm's island seed (u64 x 3, `WELCOME_SEEDS`), then the camp/lair list (tier byte, `LAIR_MARK` 255 for a lair) |
 | 2 | `S_SNAP` | lib.rs | Snapshot: self state head (48 bytes incl. status), entity records (8 bytes), volleys (13 bytes) |
 | 3 | `S_REFUSED` | lib.rs | `REFUSED_FULL`, `ONLINE`, `BUSY`, `VERSION`, `KICKED`, `REPLACED` |
 | 4 | `S_INV` | lib.rs | worn[4] + pack[20] (`Gear` u64 each), quick slots[3] (kind, count), your loot bags then the public (permadeath) bags (x, y, items[8]), then prestige picks (u8 x 8), then elixirs drunk (u8 x 8) |
@@ -53,6 +53,7 @@ Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 202
 | 0x20 | `S_PETS` | lib.rs | Pets near you (once a second) |
 | 0x21 | `S_PETBOOK` | lib.rs | Your pets, eggs, incubator (on change) |
 | 0x22 | `S_WORKSHOP` | lib.rs | Your hideout stations (on change) |
+| 0x23 | `S_REALMS` | lib.rs | Each realm's island seed and the whole camp list: after joining and whenever a realm is rebuilt (realms are new each time they open) |
 | 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only) |
 | 0x32 | `S_RESTART` | restart.rs | Seconds to a planned restart, every 5 s (0 = called off) |
 
@@ -108,3 +109,4 @@ decision.
 | 34 | Hideout crafting stations |
 | 35 | Shop sells everything (`TR_SHOP_BUY` with code) |
 | 36 | Player-to-player trading |
+| 37 | Realms and Pocket Dim are instances: realm seeds in the welcome, `S_REALMS` |

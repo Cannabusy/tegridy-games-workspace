@@ -78,6 +78,8 @@ struct Conn {
     shop_rev: Option<u32>,
     /// The player-to-player trade state last sent.
     barter_rev: u32,
+    /// The realms' map revision last sent (`S_REALMS`; none yet: `None`).
+    map_rev: Option<u32>,
     /// The trade state revision this client was last sent.
     trade_rev: u32,
     /// The last chat line sent to this connection, and when it last spoke.
@@ -155,6 +157,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 pet_rev: 0,
                 shop_rev: None,
                 barter_rev: 0,
+                map_rev: None,
                 trade_rev: 0,
                 chat_seen: 0,
                 chat_mine_after: 0,
@@ -196,6 +199,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     c.ch = ch;
                     c.shop_rev = None;
                     c.barter_rev = 0;
+                    c.map_rev = None;
                     c.last_snap = frame.tick;
                     c.heard = now;
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &payload, None);
@@ -230,6 +234,11 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                         frame.pets.near_msg(lw_kernel::fx::V2::new(me.x, me.y), &mut scratch);
                         ws::write_frame(&mut c.out, ws::OP_BINARY, &scratch, None);
                     }
+                }
+                // The realms, when one has been rebuilt (and once after joining).
+                if c.ch.is_some() && c.map_rev != Some(frame.map.0) && !frame.map.1.is_empty() {
+                    c.map_rev = Some(frame.map.0);
+                    ws::write_frame(&mut c.out, ws::OP_BINARY, &frame.map.1, None);
                 }
                 // The pet book, like the inventory, only when it has changed.
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.book(ch)) {

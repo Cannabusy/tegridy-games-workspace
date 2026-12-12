@@ -16,7 +16,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 36;
+pub const PROTOCOL: u8 = 37;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -57,6 +57,11 @@ pub const PET_BYTES: usize = 4;
 pub const S_PETBOOK: u8 = 0x21;
 /// The player's crafting stations, sent when they change: see `lw_shared::workshop::Workshop::encode`.
 pub const S_WORKSHOP: u8 = 0x22;
+/// The realms as they stand: every realm is an instance, a new island from a new seed each time
+/// it opens. Sent after the welcome and whenever a realm is rebuilt: `op, the seed of each
+/// realm's island (u64 x REALMS), camp count (u16), then the camps as in the welcome`.
+pub const S_REALMS: u8 = 0x23;
+pub const REALMS_HEAD: usize = 1 + 8 * 3 + 2;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
@@ -126,7 +131,9 @@ pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
 pub const VOLLEY_BYTES: usize = 13;
 pub const SNAP_HEAD: usize = 48;
+/// The head, then the seed of each realm's island (u64 x 3), then the camps.
 pub const WELCOME_HEAD: usize = 28;
+pub const WELCOME_SEEDS: usize = 8 * 3;
 /// After the snapshot head comes one byte, the number of cell segments. Each segment is
 /// `cell x, cell y, flags, record count (u16)` followed by its entity records.
 pub const SEG_HEAD: usize = 5;

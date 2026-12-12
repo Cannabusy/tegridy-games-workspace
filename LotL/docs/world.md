@@ -16,6 +16,10 @@ Checked against the code on 2026-12-12 (commit `8fd6b42`). Map layout and instan
   opens (portal in Pocket Dim, labelled "Name 54/150") when every open one has `REALM_CAP` (150)
   characters or residents need it (`RESIDENT_SHARE` 75 per realm, so 150 residents keep two up).
   An empty extra realm closes after 120 s. Residents pick the nearest realm with room.
+- **Every realm is an instance, new each time it opens** (Austin 2026-12-12): a closed or
+  collapsed realm is gone (monsters, portals, loot on the ground), and the next time it opens
+  it is a new island from a new seed, with a new name. Realm 0 is rebuilt while its Abyss is
+  fought and reopens as a new realm. See architecture.md "The map and instances".
 
 ## A realm
 
@@ -66,8 +70,8 @@ Checked against the code on 2026-12-12 (commit `8fd6b42`). Map layout and instan
   1. The Abyssal Gate: entrance hall, lava courtyard, **Gatekeeper Vorthak**'s pillared arena.
   2. Halls of Cinder: pillared halls split by a lava river, **Drakhar the Ashen Champion**.
   3. The Hollow Throne: ash cavern, **Malgrath, the Hollow King** (four phases). His death
-     rewards everyone in the room (`item::drop_final_boss`) and opens the way out; the realm
-     reopens `CLEARED_SECS` later.
+     rewards everyone in the room (`item::drop_final_boss`) and opens the way out; a new
+     realm (new seed, new name) opens in its place `CLEARED_SECS` later.
 - Elite counts trigger voice lines at 10/30/60/80; RealmClose, AbyssEntry, AbyssBossKilled.
 - Test aid: `LOTL_CLOSE_REALM=N` collapses every open realm N seconds after start.
 
@@ -100,7 +104,8 @@ Checked against the code on 2026-12-12 (commit `8fd6b42`). Map layout and instan
 
 ## Pocket Dim (the hub, `shared/src/town.rs`)
 
-A marble platform at sea (radius 14) off realm 0, reached only by portal or R. Layout (tile
+A marble platform at sea (radius 14) in a square of its own, an instance: no realm is seen
+from it, however far you zoom the minimap. Reached only by portal or R. Layout (tile
 offsets from its middle): realm portals north (one per open realm), **Hideout** entrance west
 (-9, 1, Austin's bunker picture), **Market** east (9, 1, keeper picture), **Shop** south-west
 (-6, 8), **the Ascendant** south-east (6, 8, seraph knight). Space within 2 tiles uses one.
