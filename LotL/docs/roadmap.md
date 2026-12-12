@@ -3,7 +3,7 @@
 Updated 2026-12-12. Austin's priority: **finish the full game loop first**, then polish and
 change classes. Move items between sections as work lands, with the date.
 
-## Done (as of 2026-12-12, protocol 36)
+## Done (as of 2026-12-12, protocol 38)
 
 - Engine: authoritative 30 Hz server, deterministic kernel, client prediction, interest
   management, 150-bot worlds at ~0.6 ms a tick, load tester, editor with test arena.
@@ -23,8 +23,9 @@ change classes. Move items between sections as work lands, with the date.
 - Max-level permadeath anywhere (gear to public bags, prestige and elixirs wiped, restart at
   level 1), the account Graveyard on the character screen, and Elixirs (+1 stat potions with
   per-class caps) (2026-12-12).
-- Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles.
-- Admin panel, bans, bug reports, restart warnings and update heads-up.
+- Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles,
+  clans (ranks, invites, clan chat, light blue outline and minimap dots; no parties).
+- Admin panel, bans, staff mutes, bug reports, restart warnings and update heads-up.
 - UI overhaul (dark slate, tabs, minimap icons, drag preview, settings), cursors, audio with
   Austin's music and voice lines.
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,
@@ -36,7 +37,6 @@ change classes. Move items between sections as work lands, with the date.
 |---|---|
 | Turn gold into stackable coins and reprice items | Gold as an OSRS-style stackable item with K/M colours and stack-size coin icons (Austin's art); HUD total; reprice every item fairly against real money with a GE-tracker-style price history; likely removes the death gold loss / repair fee |
 | Give Pocket Dim and realms their own instances | Pocket Dim separate from realm 0 (no seeing a realm from it); realms created and deleted as they open and close |
-| Add clans, staff mute and minimap ally dots | Clans (no parties), staff-only mute, friends green and clan light blue on a higher-res minimap, clan opacity exemption |
 | Add daily missions, world events and battle pass | Random daily missions, world/seasonal events and bosses with seasonal loot, monthly battle pass, login calendar, payments groundwork |
 | Write full project documentation | This folder |
 

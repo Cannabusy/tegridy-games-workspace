@@ -620,8 +620,13 @@ fn main() {
                 hud.tab = match t {
                     "stats" => ui::Tab::Stats,
                     "gear" | "equipment" => ui::Tab::Gear,
-                    "social" => ui::Tab::Social,
+                    "social" | "clan" | "ignored" => ui::Tab::Social,
                     _ => ui::Tab::Inventory,
+                };
+                hud.social_page = match t {
+                    "clan" => 1,
+                    "ignored" => 2,
+                    _ => hud.social_page,
                 };
             }
 

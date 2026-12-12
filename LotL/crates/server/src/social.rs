@@ -75,7 +75,7 @@ impl Social {
     }
 
     /// The name an account was made with, from the accounts file, if there is one.
-    fn account_name(&self, name: &str) -> Option<String> {
+    pub fn account_name(&self, name: &str) -> Option<String> {
         let users = std::fs::read_to_string(self.dir.join("users.tsv")).ok()?;
         users.lines().filter_map(|l| l.split('\t').find_map(|f| f.strip_prefix("user="))).find(|u| u.eq_ignore_ascii_case(name)).map(String::from)
     }

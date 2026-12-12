@@ -18,6 +18,7 @@ enum Tab {
     #[default]
     Players,
     Reports,
+    Mutes,
     Server,
 }
 
@@ -26,6 +27,7 @@ enum Focus {
     Item,
     Announce,
     BanName,
+    MuteName,
 }
 
 #[derive(Default)]
@@ -42,10 +44,24 @@ pub struct Admin {
     item_pick: usize,
     announce: String,
     ban_name: String,
+    mute_name: String,
     spawn_kind: usize,
     spawn_tier: u8,
     /// Where the window was last drawn.
     rect: (i32, i32, i32, i32),
+}
+
+/// The mute buttons: their labels and minutes (0: until lifted).
+const MUTE_LENGTHS: [(&str, u32); 3] = [("Mute 1 hour", 60), ("Mute 1 day", 24 * 60), ("Mute, no end", 0)];
+
+/// A mute's time left, short.
+fn left_words(secs: u32) -> String {
+    match secs {
+        MUTE_FOREVER => "until lifted".into(),
+        s if s >= 86_400 => format!("{} d left", s.div_ceil(86_400)),
+        s if s >= 3_600 => format!("{} h left", s.div_ceil(3_600)),
+        s => format!("{} min left", s.div_ceil(60).max(1)),
+    }
 }
 
 /// Items that can be given: everything but potions and materials (those are stacks).
@@ -83,6 +99,7 @@ impl Admin {
             Focus::Item => &mut self.item_search,
             Focus::Announce => &mut self.announce,
             Focus::BanName => &mut self.ban_name,
+            Focus::MuteName => &mut self.mute_name,
         };
         let before = field.len();
         let enter = type_into(ev, field, ADMIN_TEXT_MAX);
@@ -106,6 +123,7 @@ impl Admin {
         self.tab = match name {
             "reports" => Tab::Reports,
             "server" => Tab::Server,
+            "mutes" => Tab::Mutes,
             _ => Tab::Players,
         };
         if self.picked.is_none() {
@@ -144,14 +162,14 @@ impl Admin {
         let req = |op: u8, target: u16, arg: u32, text: &str| AdminReq { op, target, arg, text: text.to_string() };
         // Tabs, refresh, close.
         let mut tx = x + 90;
-        for (t, name) in [(Tab::Players, "Players"), (Tab::Reports, "Reports"), (Tab::Server, "Server")] {
+        for (t, name) in [(Tab::Players, "Players"), (Tab::Reports, "Reports"), (Tab::Mutes, "Mutes"), (Tab::Server, "Server")] {
             let label = if t == self.tab { format!("[{name}]") } else { name.to_string() };
-            if button(c, small, ev, tx, y + 10, 90, 24, &label, true) {
+            if button(c, small, ev, tx, y + 10, 84, 24, &label, true) {
                 self.tab = t;
                 self.scroll = 0;
                 self.focus = None;
             }
-            tx += 96;
+            tx += 88;
         }
         if button(c, small, ev, x + w - 120, y + 10, 76, 24, "Refresh", true) {
             out.push(req(AD_REFRESH, panel.me, 0, ""));
@@ -190,7 +208,10 @@ impl Admin {
                     let name = if p.ch == panel.me { format!("{} (you)", p.name) } else { p.name.clone() };
                     c.text(small, lx + 8, ry + 2, &clip_text(small, &name, 120), CLASS_COLOR[p.class as usize % 8]);
                     c.text(small, lx + 130, ry + 2, &format!("L{}", p.level), SOFT);
-                    c.text(small, lx + 166, ry + 2, &clip_text(small, &p.place, 82), MUTE);
+                    c.text(small, lx + 166, ry + 2, &clip_text(small, &p.place, if p.muted != 0 { 68 } else { 82 }), MUTE);
+                    if p.muted != 0 {
+                        c.text(small, lx + lw - 12, ry + 2, "M", EMBER);
+                    }
                     if ev.click && inside(ev, lx, ry, lw, row - 2) {
                         self.picked = Some(p.ch);
                     }
@@ -218,6 +239,20 @@ impl Admin {
                 }
                 if button(c, small, ev, rx + bw + 6, by, bw, 26, "Ban", !mine) {
                     out.push(req(AD_BAN, p.ch, 0, ""));
+                }
+                // Muting: no world chat, whispers or clan chat (players have their own ignore).
+                by += 34;
+                if p.muted != 0 {
+                    c.text(small, rx, by + 5, &format!("Muted {}", left_words(p.muted)), EMBER);
+                    if button(c, small, ev, rx + 2 * (bw + 6), by, bw, 26, "Unmute", true) {
+                        out.push(req(AD_UNMUTE, p.ch, 0, ""));
+                    }
+                } else {
+                    for (k, (label, minutes)) in MUTE_LENGTHS.into_iter().enumerate() {
+                        if button(c, small, ev, rx + k as i32 * (bw + 6), by, bw, 26, label, !mine) {
+                            out.push(req(AD_MUTE, p.ch, minutes, ""));
+                        }
+                    }
                 }
                 by += 42;
                 c.text(small, rx, by, "Give gold (to their bank)", MUTE);
@@ -272,6 +307,40 @@ impl Admin {
                 self.scroll = self.scroll.min(lines.len().saturating_sub(rows));
                 for (i, (l, first)) in lines.iter().skip(self.scroll).take(rows).enumerate() {
                     c.text(small, x + 14 + if *first { 0 } else { 12 }, top + 22 + i as i32 * 17, l, if *first { FROST } else { SOFT });
+                }
+            }
+            Tab::Mutes => {
+                let (sx, sw) = (x + 14, w - 28);
+                let mut sy = top;
+                c.text(small, sx, sy, "Mute an account by name (offline too): no chat, whispers or clan chat.", MUTE);
+                sy += 20;
+                if field(c, sx, sy, sw, &self.mute_name, "Account name...", self.focus == Some(Focus::MuteName)) {
+                    self.focus = Some(Focus::MuteName);
+                }
+                sy += 32;
+                let bw = (sw - 12) / 3;
+                for (k, (label, minutes)) in MUTE_LENGTHS.into_iter().enumerate() {
+                    if button(c, small, ev, sx + k as i32 * (bw + 6), sy, bw, 26, label, !self.mute_name.trim().is_empty()) {
+                        out.push(req(AD_MUTE, panel.me, minutes, self.mute_name.trim()));
+                        self.mute_name.clear();
+                        self.focus = None;
+                    }
+                }
+                sy += 42;
+                c.text(small, sx, sy, &format!("Muted accounts ({})", panel.mutes.len()), MUTE);
+                sy += 20;
+                if panel.mutes.is_empty() {
+                    c.text(small, sx, sy + 4, "Nobody is muted.", SOFT);
+                }
+                let rows = ((y + h - sy - 8) / 28).max(0) as usize;
+                self.scroll = self.scroll.min(panel.mutes.len().saturating_sub(rows));
+                for (i, (name, left)) in panel.mutes.iter().skip(self.scroll).take(rows).enumerate() {
+                    let ry = sy + i as i32 * 28;
+                    c.text(small, sx, ry + 4, &clip_text(small, name, 200), SOFT);
+                    c.text(small, sx + 210, ry + 4, &left_words(*left), MUTE);
+                    if button(c, small, ev, sx + sw - 80, ry, 80, 24, "Unmute", true) {
+                        out.push(req(AD_UNMUTE, panel.me, 0, name));
+                    }
                 }
             }
             Tab::Server => {
