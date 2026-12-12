@@ -1,0 +1,45 @@
+# LotL documentation
+
+The reference for **Land of the Lost (LotL)**: what the game is, how every part works, how it is
+built, shipped and run, which rules Austin has set, and what is done, in progress and planned.
+Read this folder before starting any work on the game, so nothing gets missed, forgotten or done
+twice.
+
+Last full audit: **2026-12-12**, against commit `8fd6b42` (protocol 36). Five feature threads
+were in flight at the time; see [roadmap.md](roadmap.md#in-progress).
+
+| File | What it covers | Read it before |
+|---|---|---|
+| [vision-and-rules.md](vision-and-rules.md) | The pitch, the core game loop, and **every standing rule Austin has set** (economy, design, art, UI, naming, process) | any work at all |
+| [architecture.md](architecture.md) | Crates, processes, the tick, determinism, prediction, the map layout and instances, accounts, worlds, saving, files on disk | touching code |
+| [protocol.md](protocol.md) | Every message on the wire, bit layouts, the `Gear` u64 layout, version rules and the limits that need a bump (classes, enemy kinds) | changing anything sent between client and server |
+| [gameplay.md](gameplay.md) | Classes, stats, status effects, combat, items, rarity and enchantments, loot and XP, death, prestige, pets, hideout stations | gameplay work |
+| [world.md](world.md) | Realms, rings, regions, elites, collapse and the Abyss, dungeons, Overgrown dungeons, Pocket Dim, the hideout, residents (bots) | world, enemy, dungeon or bot work |
+| [economy.md](economy.md) | Gold, bank, Shop, Market, player trading, prices, the ledger | anything that moves gold or items |
+| [social-and-admin.md](social-and-admin.md) | Chat, friends, whispers, ignore, names, admin panel, bans, bug reports | chat, social or moderation work |
+| [client.md](client.md) | The client's screens, HUD, settings, rendering, art pipeline, audio | UI, art or sound work |
+| [operations.md](operations.md) | Building, packaging, the release workflow, the VPS, the launcher, `content.pak`, logs and backups | releasing or server work |
+| [testing-and-tools.md](testing-and-tools.md) | Tests, headless client flags, env vars, examples, `tools/*.py` | verifying a change |
+| [roadmap.md](roadmap.md) | Done, in progress, planned (in order), open questions, known gaps and inconsistencies | picking the next job |
+| [ENGINE-RULES.md](ENGINE-RULES.md) | Performance budgets and the rules that keep one world fast | changing `kernel`, `protocol` or `server` |
+
+Other documents:
+
+- [`../HANDOFF.md`](../HANDOFF.md) is the **dated change log**: every round of work since
+  2026-12-09, with the reasoning at the time. Parts of it are superseded; this folder says
+  what is true now. Keep adding a dated section there for each round of work.
+- [`../README.md`](../README.md) is the quick start (run it, controls, the content pack, the editor).
+- Project memory (Claude sessions) holds Austin's rules in short form; this folder is the long form.
+
+## Keeping these docs true
+
+Docs that drift are worse than none. With every change:
+
+1. Add a dated section to `HANDOFF.md` (what changed, where, why, tests, protocol number).
+2. Update the topic file here that the change touches, in the same commit. Replace stale text
+   rather than appending "update:" notes.
+3. A new rule or decision from Austin goes in [vision-and-rules.md](vision-and-rules.md) with its date.
+4. Move roadmap items between Planned / In progress / Done in [roadmap.md](roadmap.md).
+5. A protocol bump updates the table in [protocol.md](protocol.md).
+6. Name code by path and symbol (`crates/kernel/src/world.rs` `World::give_xp`), not line
+   numbers, so references survive edits.

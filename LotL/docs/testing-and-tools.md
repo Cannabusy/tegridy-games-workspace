@@ -1,0 +1,84 @@
+# Testing and tools
+
+Checked 2026-12-12. Rule from [ENGINE-RULES.md](ENGINE-RULES.md): run `cargo test --release`
+before and after every change; run `bots` against a server for anything touching performance.
+
+## Automated tests (~150 `#[test]`s)
+
+`cd LotL && cargo test --release`. Where they live:
+
+- `crates/kernel/tests/kernel.rs`: the world end to end. Determinism (`same_seed_same_world`),
+  seats under churn, **ledger conservation** (`ledger_conserves_value`,
+  `hideout_bank_shop_and_exchange`, `hostile_commands_never_crash_or_mint`), combat, statuses,
+  no PvP, monsters (spacing, respawn out of sight, pathing, lair bosses), realms opening and
+  collapsing, the Abyss, dungeons and keys, residents (portal walking, parties, leaving the
+  Abyss, only selling), gold sources, materials, bank, Market, prestige, shared loot/XP, bag
+  colours, Overgrown portals.
+- `crates/kernel/tests/barter.rs`, `pets.rs`, `workshop.rs`: player trades, pets, stations.
+- Unit tests in `shared` (content round trip, terrain incl. three realms and Abyss and dens,
+  items, statuses, shots, pets, workshop, town, pak), `protocol` (every message size and round
+  trip), `server` (persist, store handover, users, admin, reports, frames, worlds), `draw`
+  (png, paint), `kernel` (exchange, nav), `client` (chat, audio).
+- Ignored helpers: `level_pace_report` (resident levels over 40 min, `--ignored --nocapture`),
+  `dump_sounds`, `dump_mp3`.
+
+Performance: `cargo run --release --bin worldd -- bench` (kernel tick cost),
+`cargo run --release --bin bots -- --count 500` against a running server (exit 1 on a missed
+budget; flags `--count --seconds --hours --host --ramp --threads --visitors --seats --seed --pack`).
+
+## Headless client
+
+The client runs without a window on any OS, plays itself and saves a screenshot. This is how
+Claude checks UI and features on Linux. Start a server first (use `--seats 20` for quick shots;
+150 can freeze at spawn), then e.g.:
+
+```
+lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --size 2560x1369
+```
+
+| Flag | Does |
+|---|---|
+| `--user`, `--pass` | Account (created if missing) |
+| `--class N`, `--world NAME`, `--server host:port` | Character, world, server |
+| `--frames N`, `--shot file.png`, `--size WxH`, `--idle` | Run length, screenshot, window size, stand still |
+| `--stop worlds\|characters\|create` | Stop on a front screen |
+| `--menu main\|settings\|controls\|shop` | Open the Esc menu page |
+| `--tab inventory\|gear\|stats\|social` | Open a side tab |
+| `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|forge\|bench\|enchant\|alchemy` | Walk there and open it (`forge:look` etc. only walks there) |
+| `--dungeon` | Enter a dungeon (with server `LOTL_KEY`) |
+| `--say "a\|\|b"` | Say lines in chat, a second apart |
+| `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |
+| `--report "text"`, `--report-send` | Bug report window |
+| `--admin-tab players\|reports\|server`, `--admin-do "op:arg:text;..."` | Admin panel |
+| `--map-zoom`, `--offset-cam`, `--angle`, `--zoom-sweep`, `--busiest` | Camera and perf checks |
+| `--content DIR` | Content folder |
+
+## Environment variables
+
+| Var | Where | Does |
+|---|---|---|
+| `LOTL_SERVER` | client build | Server address baked into the client |
+| `LOTL_BUILD` | release build | Commit baked into server and client; server accepts only its own build |
+| `LOTL_UPDATES`, `LOTL_UPDATE_PUBKEY` | launcher build | Update URL and signing public key |
+| `LOTL_LANDING=x,y` | server | Drop players entering the realm at that tile |
+| `LOTL_CLOSE_REALM=N` | server | Collapse every open realm N seconds after start |
+| `LOTL_KEY=<dungeon id>` | server | Put a key to that dungeon in the pack at login |
+| `LOTL_SOUND_WAV=file` | client | Render the mixer's output to a file (no device) |
+| `LOTL_SOUND_DUMP=dir` | test | Write placeholder sounds as .wav |
+| `LOTL_SOUND_LOG`, `LOTL_MP3_DUMP`, `LOTL_MP3_TRACK` | client/test | Audio debugging |
+
+## Map previews
+
+- `cargo run --release -p lw-draw --example overview -- SEED SIDE out.png`: a realm with regions.
+- `cargo run --release -p lw-shared --example abyss_map -- SEED out.ppm`: the Abyss.
+- `cargo run --release -p lw-shared --example dens_map -- SEED out.ppm`: every dungeon style.
+
+## Art tools
+
+See [client.md](client.md#art-pipeline-tools) for `tools/*.py`. Asset packs are zips in the
+project files folder; Austin's own pictures are in `LotL/art-src/`.
+
+## Previews for Austin
+
+Screenshots shown to Austin go in the project files folder (`/mnt/project-files/previews/...`)
+and are attached to the reply. Take them at `--size 2560x1369`.

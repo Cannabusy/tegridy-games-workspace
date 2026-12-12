@@ -1,9 +1,14 @@
-# Livingworld: handoff
+# LotL (Land of the Lost): change log
 
-Everything someone (you, or a new Claude thread) needs to pick this game up and keep going.
-Paste this file into a new project, or upload it with `livingworld-src.zip`.
+**For the current state of the game, read [`docs/README.md`](docs/README.md) first.** That
+folder is the maintained reference (architecture, protocol, every system, Austin's rules,
+operations, roadmap), audited against the code on 2026-12-12.
 
-Last updated 2026-12-10.
+This file is the **dated history**: what each round of work changed and why, newest rounds at
+the end. Sections 1-10 describe the game as it was on 2026-12-09/10 and are partly superseded
+(classes, quick slots, pack size, known issues); later dated sections override earlier ones.
+Keep adding a dated section here for each round of work, and update the matching file in
+`docs/` in the same commit.
 
 ---
 
