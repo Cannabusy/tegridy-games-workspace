@@ -324,6 +324,8 @@ pub struct Game {
     pub pets: crate::pets::Pets,
     /// Your crafting stations in the hideout.
     pub workshop: crate::workshop::Shop,
+    /// Daily missions, the battle pass, the login calendar and the world event.
+    pub journal: crate::missions::Journal,
 }
 
 fn tiles_f(v: Fx) -> f32 {
@@ -415,6 +417,7 @@ impl Game {
             stats: NetStats::default(),
             pets: Default::default(),
             workshop: Default::default(),
+            journal: Default::default(),
         })
     }
 
@@ -674,6 +677,12 @@ impl Game {
                 if let Some(text) = self.workshop.on_message(b, arrival) {
                     let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
                     self.floats.push(Float { x, y, text, color: 0x9DFF7A, at: arrival, small: false });
+                }
+            }
+            Some(&S_JOURNEY) => {
+                if let Some(text) = self.journal.on_message(b, arrival) {
+                    let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+                    self.floats.push(Float { x, y, text, color: 0xFFD36A, at: arrival, small: false });
                 }
             }
             Some(&S_PETBOOK) | Some(&S_PETS) => {

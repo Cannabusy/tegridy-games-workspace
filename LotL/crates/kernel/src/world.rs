@@ -31,6 +31,9 @@ pub mod stations;
 #[path = "barter.rs"]
 pub mod barter;
 
+#[path = "journeys.rs"]
+pub mod journeys;
+
 pub const NONE: u32 = u32::MAX;
 /// The `camp` of a monster that roams its danger ring instead of guarding a place: when it
 /// dies it comes back somewhere else in the ring, out of every player's sight.
@@ -102,6 +105,8 @@ pub enum Command {
     /// A gold package from the Esc menu's Shop (`town::GOLD_PACKS`). No payment backend yet:
     /// the gold is simply granted, anywhere.
     BuyGold { pack: u8 },
+    /// Daily missions, the battle pass: see `journey::OP_*`.
+    Journey { op: u8, a: u8, b: u8 },
     /// Swap two bank slots (dragging within the bank).
     VaultSwap { a: u8, b: u8 },
     /// Swap bank slot `slot` with worn slot `worn`, at a chest (see `TR_VAULT_WEAR`).
@@ -451,6 +456,8 @@ struct KillLoot {
     pocket: u8,
     at: V2,
     final_boss: bool,
+    /// The world event's boss: 1 an ordinary one, 2 a holiday season's.
+    event: u8,
 }
 
 /// A way into a dungeon instance. It does not last.
@@ -713,6 +720,17 @@ pub struct World {
     pub pets: Vec<crate::pet::Book>,
     /// Each character's crafting stations (by id; missing: all at tier 1).
     pub workshops: Vec<crate::workshop::Workshop>,
+    /// Each character's daily missions, battle pass and login calendar (the account's,
+    /// with whoever plays; by id, missing: none yet).
+    pub journeys: Vec<crate::journey::Journey>,
+    /// Today, as the server's clock says (UTC days since 1970; 0 until it says), and the
+    /// holiday season it falls in.
+    pub today: u32,
+    pub season: u8,
+    /// The world event: a boss out in a realm for a while.
+    pub event: journeys::WorldEvent,
+    /// Lines for everyone (world events), for the server to put in chat.
+    pub news: Vec<String>,
     /// Open player-to-player trades (`barter`), asks waiting for an answer, and per character
     /// the trade state's revision and how their last trade ended (and with whom).
     pub barters: Vec<barter::Barter>,
@@ -963,6 +981,11 @@ impl World {
             chronicle: Vec::new(),
             pets: Vec::new(),
             workshops: Vec::new(),
+            journeys: Vec::new(),
+            today: 0,
+            season: 0,
+            event: Default::default(),
+            news: Vec::new(),
             barters: Vec::new(),
             barter_asks: Vec::new(),
             barter_rev: Vec::new(),
@@ -1233,6 +1256,7 @@ impl World {
         self.restore_pets(id, Default::default(), 0);
         self.restore_workshop(id, Default::default(), 0);
         self.restore_prestige(id, Default::default());
+        self.restore_journey(id, Default::default());
         self.exchange.rev[id as usize] += 1;
     }
 
@@ -1267,6 +1291,7 @@ impl World {
         self.exchange.rev[to as usize] += 1;
         self.move_pets(from, to);
         self.move_workshop(from, to);
+        self.move_journey(from, to);
     }
 
     /// The daily reward for logging in: `DAILY_GOLD` into the bank. The server decides when
@@ -1497,6 +1522,7 @@ impl World {
         }
         self.pets_step();
         self.workshops_step();
+        self.journeys_step();
 
         // 3. Character grid: only those who can be shot.
         self.entries.clear();
@@ -2220,13 +2246,21 @@ impl World {
                 helpers.push(id);
             }
         });
+        // Missions and the battle pass count it for everyone who shared it.
+        let elite = def.boss && pocket == 255 && camp != NONE;
+        let sharers: Vec<u32> = std::iter::once(owner).chain(helpers.iter().copied()).collect();
+        self.journey_kill(&sharers, kind, elite);
+        let event = if self.is_event_boss(idx) { 1 + (self.event.season != crate::journey::SEASON_NONE) as u8 } else { 0 };
+        if event > 0 {
+            self.event_slain(&sharers);
+        }
         let xp = xp_per_kill(tier) * def.reward_pct / 100;
         self.give_xp(owner, xp);
         for &id in &helpers {
             self.give_xp(id, xp * XP_SHARE_PCT / 100);
         }
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
-        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, pocket, at, final_boss };
+        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, pocket, at, final_boss, event };
         for (k, &id) in looters.iter().enumerate() {
             // The killer's rolls are the ones this kill always made; each helper's its own.
             // (The Abyss's last boss rewards everyone in its room in `legendary_stage_cleared`.)
@@ -2253,6 +2287,7 @@ impl World {
                 // A way out opens beside where it fell (Austin): nobody has to walk back to the
                 // entrance or wait for the instance to close. A little off the loot.
                 let (close_at, dungeon) = (inst.close_at, inst.dungeon);
+                self.journey_clear(pocket, dungeon);
                 let off = at.step(QUARTER * 3, tiles(3) as i64);
                 let pos = if terrain::blocked(self.terrain.at(off)) || self.terrain.pocket_at(off) != Some(pocket as usize) { at } else { off };
                 let pos = self.portal_spot(pos);
@@ -2331,7 +2366,7 @@ impl World {
         let g = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_GEAR);
         let ring = (tier as usize).clamp(1, 10) - 1;
         let boost = if pocket != 255 { 150 } else { 100 };
-        let mut drops: [item::Gear; 5] = [0; 5];
+        let mut drops: [item::Gear; 6] = [0; 6];
         // Any monster, anywhere: once in a long while, a pouch of gold.
         if below(mix(g ^ 0x9017), item::GOLD_POUCH_ODDS) == 0 {
             drops[4] = item::GOLD_POUCH as item::Gear;
@@ -2350,6 +2385,26 @@ impl World {
                 drops[1] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g ^ 3));
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
+            if k.event > 0 {
+                // A world event's boss: always two pieces, often an egg, and a holiday
+                // season's boss leaves its gear a rarity better.
+                if drops[1] == 0 {
+                    drops[1] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g ^ 3));
+                }
+                if k.event == 2 {
+                    drops[0] = item::forge_rarity(drops[0], mix(g ^ 7));
+                    drops[1] = item::forge_rarity(drops[1], mix(g ^ 8));
+                }
+                let egg = below(mix(g ^ 9), 100);
+                if egg < if k.event == 2 { 60 } else { 35 } {
+                    let rarity = match below(mix(g ^ 10), 100) {
+                        0..=4 => 3,
+                        5..=29 => 2,
+                        _ => 1,
+                    };
+                    drops[5] = item::egg_item(rarity);
+                }
+            }
         } else {
             if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100 {
                 drops[0] = item::drop_for(tier, false, Some(c.class), k.loot, mix(g));
@@ -3086,6 +3141,7 @@ impl World {
             Command::BarterAsk { .. } | Command::BarterOffer { .. } | Command::BarterAccept { .. } | Command::BarterCancel => return self.barter_command(id, cmd),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
             Command::Workshop { op, a, b } => return self.workshop_command(id, op, a, b),
+            Command::Journey { op, a, b } => return self.journey_command(id, op, a, b),
             // Residents trade on the same Market as players: what they want to sell and buy
             // goes in as Market offers, and each visit to town collects what came of the last.
             Command::CancelOrders => {
