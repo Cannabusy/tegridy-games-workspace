@@ -24,7 +24,7 @@ pub const RARITY_SLOTS: [usize; RARITIES] = [1, 2, 2, 3, 3];
 /// Strength of every ability, in percent, by rarity.
 pub const RARITY_PCT: [i32; RARITIES] = [100, 120, 145, 175, 210];
 /// What the Pet Sitter asks for an egg of each rarity.
-pub const EGG_PRICE: [i64; RARITIES] = [150, 450, 1200, 3000, 7500];
+pub const EGG_PRICE: [i64; RARITIES] = [30_000, 100_000, 400_000, 1_500_000, 6_000_000];
 /// Egg looks (rows of the egg sheet) for each rarity.
 pub const EGG_LOOKS: [[u8; 4]; RARITIES] = [[1, 13, 21, 3], [8, 11, 15, 22], [9, 17, 5, 27], [16, 24, 20, 29], [18, 26, 31, 12]];
 
@@ -359,12 +359,12 @@ pub const GUARD_CAP: i32 = 30;
 
 /// Gold to raise a pet from `level` to the next.
 pub fn upgrade_price(rarity: u8, level: u8) -> i64 {
-    40 * (level as i64 * level as i64) * (rarity as i64 + 1)
+    40 * crate::town::GOLD_SCALE * (level as i64 * level as i64) * (rarity as i64 + 1)
 }
 
 /// Gold to roll all of a pet's abilities again.
 pub fn reroll_price(rarity: u8) -> i64 {
-    150 * (rarity as i64 + 1) * (rarity as i64 + 1)
+    150 * crate::town::GOLD_SCALE * (rarity as i64 + 1) * (rarity as i64 + 1)
 }
 
 /// Hatch an egg: which species, at which rarity, with which abilities. A pure function of

@@ -80,7 +80,7 @@ pub struct Trade {
     ex: Ex,
     /// A chest closed with Esc stays closed until you step away from it.
     shut: Option<u8>,
-    last_gold: Option<u32>,
+    last_gold: Option<u64>,
     /// The tooltip of the bank item under the mouse, drawn last in the frame.
     pub tip: Option<crate::ui::Tip>,
     /// Coins picked up: when, and how many, for the "+N" that floats up.
@@ -115,6 +115,10 @@ pub struct Trade {
     /// The bank's search text, whether it has the keyboard, and the category shown
     /// (`BANK_TABS`; 0 is everything).
     bank_search: String,
+    /// The bank's coin stack: when it was last clicked (a second click soon after takes it
+    /// all out), and whether it is being dragged.
+    coin_click: f64,
+    coin_drag: bool,
     bank_typing: bool,
     bank_tab: u8,
     now: f64,
@@ -236,9 +240,13 @@ fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
 }
 
 /// The coin icon, centred on (x, y), `k` times its size.
+/// The new coin art fills more of its cell than the old one: drawn at this much of its size,
+/// it matches what windows were laid out for.
+const COIN_K: f32 = 0.62;
+
 fn coin_at(c: &mut Canvas, art: &Art, x: i32, y: i32, k: f32) {
     match art.named_icon("coin") {
-        Some(s) => c.blit_scaled(s, x, y, k, &Look::PLAIN),
+        Some(s) => c.blit_scaled(s, x, y, k * COIN_K, &Look::PLAIN),
         None => {
             c.disc(x as f32, y as f32, 7.0 * k, 0x8A5A10, 256);
             c.disc(x as f32, y as f32, 5.0 * k, 0xFFD24A, 256);
@@ -248,7 +256,7 @@ fn coin_at(c: &mut Canvas, art: &Art, x: i32, y: i32, k: f32) {
 
 fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     match art.named_icon("coin") {
-        Some(s) => c.blit(s, x, y, &Look::PLAIN),
+        Some(s) => c.blit_scaled(s, x, y, COIN_K, &Look::PLAIN),
         None => {
             c.disc(x as f32, y as f32, 7.0, 0x8A5A10, 256);
             c.disc(x as f32, y as f32, 5.0, 0xFFD24A, 256);
@@ -470,10 +478,12 @@ impl Trade {
             }
         }
         self.last_gold = Some(gold);
-        let text = gold_text(gold as u64);
+        // The account's gold, short and coloured as a coin stack is (Austin): 99,999 yellow,
+        // 250K white, 12M green.
+        let (text, color) = item::coin_label(gold as i64);
         // The number's middle level with the coin's (Austin).
         coin_at(c, art, 14, 12, 0.55);
-        c.outlined(&art.small, 26, 12 - art.small.line / 2, &text, RESIN);
+        c.outlined(&art.small, 26, 12 - art.small.line / 2, &text, color);
         self.pops.retain(|&(t, _)| now - t < 1.4);
         let (cx, cy) = (view_w / 2, c.h as i32 / 2);
         for &(t, n) in &self.pops {
@@ -533,8 +543,8 @@ impl Trade {
 
     fn gold_line(c: &mut Canvas, art: &Art, g: &Game, x: i32, y: i32) {
         coin(c, art, x + 8, y + 9);
-        let bank = g.trade.as_ref().map_or(g.me.gold as u64, |t| t.bank);
-        c.text(&art.small, x + 22, y + 1, &format!("{} gold in the bank", gold_text(bank)), RESIN);
+        // What can be spent: the bank's coins and the carried ones.
+        c.text(&art.small, x + 22, y + 1, &format!("{} gold (bank and carried)", gold_text(g.me.gold)), RESIN);
     }
 
     fn tooltip(c: &mut Canvas, art: &Art, ev: &Events, lines: &[(String, u32)]) {
@@ -558,7 +568,8 @@ impl Trade {
         let shown = (size_now.div_ceil(COLS) + (size_now < town::VAULT_MAX) as usize).clamp(1, ROWS);
         const BAR: i32 = 76;
         // No gold line (Austin: gold shows top left already): the search row sits under the title.
-        let (w, h) = (COLS as i32 * pitch + 46, 44 + BAR + shown as i32 * pitch + 96);
+        const COIN_ROW: i32 = 62;
+        let (w, h) = (COLS as i32 * pitch + 46, 44 + BAR + shown as i32 * pitch + 96 + COIN_ROW);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Bank");
         self.bank_rect = Some((x, y, w, h));
         if close {
@@ -711,11 +722,55 @@ impl Trade {
             (code, ok)
         });
 
+        // The bank's coins: one stack that takes no slot. Drag it to your inventory (or
+        // double-click it) to take it all; the buttons take part of it. Coins dragged from the
+        // inventory onto the bank go onto it.
+        let cy = gy + shown as i32 * pitch + 4;
+        let coin_code = item::coins(st.bank as i64);
+        let coin_hot = slot_box(c, art, ev, gx, cy, s, coin_code, 1, ACCENT);
+        crate::ui::coin_amount(c, &art.small, gx, cy, coin_code);
+        c.text(&art.body, gx + s + 12, cy + 4, &format!("{} gold", item::group(st.bank as i64)), RESIN);
+        c.text(&art.small, gx + s + 12, cy + 30, "Spent first, before carried coins", MUTE);
+        let mut bx = x + w - 16;
+        for (label, amount) in [("All", 0u64), ("1M", 1_000_000), ("100K", 100_000), ("10K", 10_000), ("1K", 1_000)].iter() {
+            let bw = art.small.width(label) + 20;
+            bx -= bw;
+            if button(c, &art.small, ev, bx, cy + 12, bw, 28, label, st.bank > 0) {
+                out.push(TradeReq { op: TR_COINS, code: *amount, ..TradeReq::default() });
+            }
+            bx -= 6;
+        }
+        let tw = art.small.width("Take out");
+        c.text(&art.small, bx - tw - 4, cy + 18, "Take out", SOFT);
+        if inside(ev, gx, cy, s, s) && st.bank > 0 {
+            self.tip = crate::ui::item_tip(g, coin_code);
+            if coin_hot {
+                if self.coin_click > 0.0 && self.now - self.coin_click < 0.35 {
+                    out.push(TradeReq { op: TR_COINS, code: 0, ..TradeReq::default() });
+                    self.coin_click = 0.0;
+                } else {
+                    self.coin_click = self.now;
+                    self.coin_drag = true;
+                }
+            }
+        }
+        if self.coin_drag {
+            if !ev.lmb {
+                self.coin_drag = false;
+                if self.pack_hover.is_some() {
+                    out.push(TradeReq { op: TR_COINS, code: 0, ..TradeReq::default() });
+                }
+            } else {
+                self.busy = true;
+                self.carry = Some((coin_code, self.pack_hover.map(|_| true)));
+            }
+        }
+
         // Growing the bank.
-        let fy = gy + shown as i32 * pitch + 6;
+        let fy = cy + COIN_ROW;
         if size < town::VAULT_MAX {
             let label = format!("Upgrade: {} more slots for {} gold", town::VAULT_STEP, gold_text(town::VAULT_UPGRADE_PRICE as u64));
-            if button(c, &art.body, ev, x + 16, fy, w - 32, 36, &label, st.bank as i64 >= town::VAULT_UPGRADE_PRICE) {
+            if button(c, &art.body, ev, x + 16, fy, w - 32, 36, &label, g.me.gold as i64 >= town::VAULT_UPGRADE_PRICE) {
                 out.push(TradeReq { op: TR_VAULT_UPGRADE, ..TradeReq::default() });
             }
         } else {
@@ -775,7 +830,7 @@ impl Trade {
             return;
         }
         Self::gold_line(c, art, g, x + 16, y + 40);
-        let bank = g.trade.as_ref().map_or(g.me.gold as u64, |t| t.bank) as i64;
+        let bank = g.me.gold as i64;
         let tab_of = |code: u64| -> u8 {
             match item::item(code).map(|it| it.slot) {
                 _ if code & STACKABLE != 0 => 0,
@@ -1128,9 +1183,9 @@ impl Trade {
                 c.text(&art.small, x + 200, ty + 26, "Enchantments are wiped when listed.", EMBER);
             }
         }
-        let ok = self.ex.qty > 0 && self.ex.price > 0 && (!buy || total <= st.bank as i64);
-        if buy && total > st.bank as i64 {
-            c.text(&art.small, x + 16, ty + 26, "Not enough gold in the bank.", EMBER);
+        let ok = self.ex.qty > 0 && self.ex.price > 0 && (!buy || total <= g.me.gold as i64);
+        if buy && total > g.me.gold as i64 {
+            c.text(&art.small, x + 16, ty + 26, "Not enough gold.", EMBER);
         }
         if button(c, &art.body, ev, x + w - 216, y + h - 52, 200, 38, "Place offer", ok) || (ok && ev.hit(KEY_ENTER)) {
             let code = if !buy && self.ex.picked != 0 && town::plain(self.ex.picked) == code { self.ex.picked } else { code };

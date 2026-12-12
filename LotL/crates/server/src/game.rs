@@ -808,7 +808,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
         bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
         inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
     }
-    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &market_field(&h.world, ch) })
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &market_field(&h.world, ch) })
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
@@ -1168,6 +1168,7 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
     }
     let cmd = match r.op {
         TR_VAULT => Command::Vault { slot: r.a, pack: r.b, into_bank: r.qty == 1 },
+        TR_COINS => Command::BankCoins { amount: r.code.min(lw_kernel::item::COIN_MAX as u64) as i64 },
         TR_SHOP_BUY => Command::ShopBuy { code: r.code, qty: r.qty },
         TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price as i64 },
         TR_ABORT => Command::AbortOffer { slot: r.a },

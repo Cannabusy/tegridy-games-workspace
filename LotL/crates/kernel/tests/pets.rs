@@ -28,7 +28,7 @@ fn pet_with(kind: u8) -> Pet {
 #[test]
 fn eggs_are_bought_at_the_sitter_and_hatch_after_a_minute() {
     let (mut w, id) = world();
-    give(&mut w, id, 1000 - START_GOLD);
+    give(&mut w, id, 1_000_000 - START_GOLD);
     // Away from the sitter, she sells nothing.
     w.command(id, Command::Pet { op: PET_BUY, arg: 0 });
     w.step();
@@ -42,7 +42,7 @@ fn eggs_are_bought_at_the_sitter_and_hatch_after_a_minute() {
     w.step();
     let b = w.pet_book(id).unwrap();
     assert_eq!((b.eggs.len(), b.eggs[0].rarity), (1, 1));
-    assert_eq!(w.chars[id as usize].bank + w.chars[id as usize].gold, 1000 - pet::EGG_PRICE[1]);
+    assert_eq!(w.chars[id as usize].purse(), 1_000_000 - pet::EGG_PRICE[1]);
     assert_eq!(w.money_supply(), before - pet::EGG_PRICE[1], "the price is burned");
     w.audit().expect("conservation");
     // Too dear: refused.

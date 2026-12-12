@@ -16,7 +16,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 36;
+pub const PROTOCOL: u8 = 37;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -125,7 +125,7 @@ pub const VF_PET: u8 = 0x40;
 pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
 pub const VOLLEY_BYTES: usize = 13;
-pub const SNAP_HEAD: usize = 48;
+pub const SNAP_HEAD: usize = 52;
 pub const WELCOME_HEAD: usize = 28;
 /// After the snapshot head comes one byte, the number of cell segments. Each segment is
 /// `cell x, cell y, flags, record count (u16)` followed by its entity records.
@@ -185,7 +185,9 @@ pub struct SelfState {
     pub weapon: u8,
     pub potions: u8,
     pub flags: u8,
-    pub gold: u32,
+    /// The account's gold: the bank's coins and the coins carried (a u32 at byte 23, its high
+    /// half at the end of the head).
+    pub gold: u64,
     pub xp_pct: u8,
     /// Number of the last input the server applied; `x, y` is where that left the character.
     pub ack: u16,
@@ -209,7 +211,7 @@ pub fn write_snap_head(out: &mut Vec<u8>, tick: u32, s: &SelfState, entities: u1
     out.extend_from_slice(&s.hp.to_le_bytes());
     out.extend_from_slice(&s.max_hp.to_le_bytes());
     out.extend_from_slice(&[s.level, s.weapon, s.potions, s.flags]);
-    out.extend_from_slice(&s.gold.to_le_bytes());
+    out.extend_from_slice(&(s.gold as u32).to_le_bytes());
     out.push(s.xp_pct);
     out.extend_from_slice(&entities.to_le_bytes());
     out.extend_from_slice(&volleys.to_le_bytes());
@@ -219,6 +221,7 @@ pub fn write_snap_head(out: &mut Vec<u8>, tick: u32, s: &SelfState, entities: u1
     out.extend_from_slice(&s.stats);
     out.push(s.queue);
     out.extend_from_slice(&s.status.to_le_bytes());
+    out.extend_from_slice(&((s.gold >> 32) as u32).to_le_bytes());
 }
 
 /// Returns (tick, own state, entity count, volley count).
@@ -238,7 +241,7 @@ pub fn read_snap_head(b: &[u8]) -> Option<(u32, SelfState, usize, usize)> {
         weapon: b[20],
         potions: b[21],
         flags: b[22],
-        gold: i32at(23) as u32,
+        gold: i32at(23) as u32 as u64 | (i32at(48) as u32 as u64) << 32,
         xp_pct: b[27],
         mp: u16at(32),
         max_mp: u16at(34),
@@ -428,7 +431,7 @@ mod tests {
         assert_eq!(VolleyMsg::decode(&b), v);
 
         b.clear();
-        let me = SelfState { status: 0x8_0401, x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 1234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };
+        let me = SelfState { status: 0x8_0401, x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 6_000_001_234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };
         write_snap_head(&mut b, 4242, &me, 12, 3);
         assert_eq!(b.len(), SNAP_HEAD);
         assert_eq!(read_snap_head(&b), Some((4242, me, 12, 3)));

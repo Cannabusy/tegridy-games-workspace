@@ -19,6 +19,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Sender};
 
 const VERSION: u32 = 4;
+/// The economy a save's gold amounts belong to: 2 since gold became coins (2026-12-12, prices
+/// on the new scale). A save without `econ=2` has old gold, scaled by `town::GOLD_SCALE` as
+/// it loads (`migrate_economy`).
+const ECONOMY: u32 = 2;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Saved {
@@ -105,7 +109,7 @@ pub fn line(s: &Saved) -> String {
         trade += &s.offers.iter().map(|(slot, o)| format!("{slot}@{}", lw_kernel::exchange::offer_text(o))).collect::<Vec<_>>().join(";");
     }
     format!(
-        "name={}\taccount={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}\tmana={}{}{}\n",
+        "name={}\taccount={}\tclass={}\tlevel={}\txp={}\tgold={}\tbank={}\tmats={}\tworn={}\tpack={}\tmana={}\tecon={ECONOMY}{}{}\n",
         s.name.replace(['\t', '\n', '\r'], " "),
         s.account.replace(['\t', '\n', '\r'], " "),
         s.class,
@@ -158,6 +162,7 @@ fn parse(l: &str) -> Option<Saved> {
     let n = |i: usize| f.get(i)?.parse::<i64>().ok();
     if l.starts_with("name=") {
         let mut s = Saved { level: 1, ..Saved::default() };
+        let mut econ = 1;
         for field in f {
             let (key, value) = field.split_once('=')?;
             match key {
@@ -172,6 +177,7 @@ fn parse(l: &str) -> Option<Saved> {
                 "worn" => s.equip = parse_list(value),
                 "pack" => s.pack = parse_list(value),
                 "mana" => s.mana = value.parse().unwrap_or(0),
+                "econ" => econ = value.parse().unwrap_or(1),
                 "tinct" => s.tinct = parse_list(value),
                 "quick" => s.quick = value.split(',').filter_map(|q| q.split_once(':')).map(|(k, n)| (k.parse().unwrap_or(0), n.parse().unwrap_or(0))).take(4).collect(),
                 "vault" => s.vault = value.split(',').map(|v| v.parse().unwrap_or(0)).take(lw_kernel::town::VAULT_MAX).collect(),
@@ -188,8 +194,37 @@ fn parse(l: &str) -> Option<Saved> {
         if s.account.is_empty() {
             s.account = s.name.to_ascii_lowercase();
         }
+        if econ < ECONOMY {
+            migrate_economy(&mut s);
+        }
         return (!s.name.is_empty()).then_some(s);
     }
+    let mut s = parse_positional(&f, n)?;
+    migrate_economy(&mut s);
+    Some(s)
+}
+
+/// Gold from before coins (2026-12-12): carried gold joins the bank, and every amount is
+/// multiplied by `town::GOLD_SCALE` (the starting purse, daily reward and prices all grew
+/// by that much or more), Market offers' prices and takings included.
+fn migrate_economy(s: &mut Saved) {
+    use lw_kernel::town::{GOLD_SCALE, MAX_PRICE};
+    s.bank = (s.gold.max(0) + s.bank.max(0)).saturating_mul(GOLD_SCALE);
+    s.gold = 0;
+    for (_, o) in s.offers.iter_mut() {
+        if o.price.saturating_mul(GOLD_SCALE) > MAX_PRICE {
+            // Too dear to scale: it stays at the highest price.
+            o.price = MAX_PRICE;
+        } else {
+            o.price *= GOLD_SCALE;
+        }
+        o.value = o.value.saturating_mul(GOLD_SCALE);
+        o.gold = o.gold.saturating_mul(GOLD_SCALE);
+    }
+}
+
+/// Versions 2 and 3: positional columns.
+fn parse_positional(f: &[&str], n: impl Fn(usize) -> Option<i64>) -> Option<Saved> {
     match f.len() {
         // Version 3: name class level xp gold bank mats(4) worn(4) pack(8).
         22 => Some(Saved {
@@ -309,7 +344,7 @@ mod tests {
         assert!(line(&newer).contains("\tfame=900\tpets=3,4\n"));
         // Version 3 and version 2 lines still load.
         let v3 = parse("Austin\t2\t7\t40\t12\t300\t1\t2\t3\t4\t18\t50\t66\t0\t124\t0\t0\t0\t0\t0\t0\t9").unwrap();
-        assert_eq!(v3, s);
+        assert_eq!(v3, Saved { gold: 0, bank: (12 + 300) * lw_kernel::town::GOLD_SCALE, ..s.clone() }, "old gold is scaled to the coin economy");
         let v2 = parse("Austin\t1\t7\t40\t3\t12\t300\t1\t2\t3\t4").unwrap();
         assert_eq!(v2.equip, [lw_kernel::item::weapon(1, 3), lw_kernel::item::ability(1, 1), lw_kernel::item::armor(1, 3), 0]);
         assert_eq!(parse("garbage"), None);
@@ -323,6 +358,17 @@ mod tests {
         // The bank and exchange offers come back exactly.
         let o = lw_kernel::exchange::Offer { code: 9, buy: true, qty: 3, done: 1, price: 50, value: 50, gold: 0, items: 1, aborted: false };
         let t = Saved { vault: (0..48).collect(), offers: vec![(2, o), (7, o)], ..s.clone() };
-        assert_eq!(parse(line(&t).trim_end_matches('\n')), Some(t));
+        assert_eq!(parse(line(&t).trim_end_matches('\n')), Some(t.clone()));
+        // A save from before coins (no econ=2): carried gold banked, every amount scaled,
+        // offers too; and only once (what it is saved as reads back unchanged).
+        let k = lw_kernel::town::GOLD_SCALE;
+        let before = line(&t).replace("\tecon=2", "");
+        let moved = parse(before.trim_end_matches('\n')).unwrap();
+        assert_eq!((moved.gold, moved.bank), (0, (12 + 300) * k));
+        assert_eq!((moved.offers[0].1.price, moved.offers[0].1.value), (50 * k, 50 * k));
+        assert_eq!(parse(line(&moved).trim_end_matches('\n')), Some(moved.clone()));
+        // Coins in the pack round-trip at any size.
+        let coins = Saved { pack: { let mut p = [0; lw_kernel::item::PACK_SLOTS]; p[3] = lw_kernel::item::coins(lw_kernel::item::COIN_MAX); p }, ..s.clone() };
+        assert_eq!(parse(line(&coins).trim_end_matches('\n')), Some(coins));
     }
 }

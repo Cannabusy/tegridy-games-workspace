@@ -234,6 +234,7 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
             };
             format!("Key/{grade}")
         }
+        item::COIN => "coin".to_string(),
         item::TOKEN => match it.kind {
             0 => "scroll",
             1 => "pouch",
@@ -445,6 +446,16 @@ impl Art {
     /// By base id: enchantments do not change the picture (the slot's border shows rarity).
     pub fn icon(&self, g: item::Gear) -> Option<&Sprite> {
         let it = item::item(g)?;
+        // Coins: a bigger pile for a bigger stack (Austin's art: one coin up to the heap).
+        if let Some(n) = item::coins_of(g) {
+            let key = match item::coin_look(n) {
+                0 => "coin".to_string(),
+                k => format!("coins/{k}"),
+            };
+            if let Some(s) = self.icon_art.get(&key).or_else(|| self.icon_art.get("coin")) {
+                return Some(s);
+            }
+        }
         if let Some(s) = self.icon_art.get(&icon_key(&it, &self.content)) {
             return Some(s);
         }

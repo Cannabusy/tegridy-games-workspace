@@ -94,9 +94,9 @@ fn the_table_rerolls_for_gold_or_essence() {
     w.chars[id as usize].pos = ws::spot(&w.terrain, ENCHANT);
     w.chars[id as usize].bank += 1000;
     w.ledger.gold_minted += 1000;
-    let gold = w.chars[id as usize].bank + w.chars[id as usize].gold;
+    let gold = w.chars[id as usize].purse();
     job(&mut w, id, ws::OP_ENCHANT, 2, 0);
-    assert_eq!(w.chars[id as usize].bank + w.chars[id as usize].gold, gold - ws::enchant_gold(2));
+    assert_eq!(w.chars[id as usize].purse(), gold - ws::enchant_gold(2));
     assert_eq!(item::item(w.chars[id as usize].equip[2]).unwrap().mods.rarity, 2);
     stock(&mut w, id, ESSENCE, 200);
     job(&mut w, id, ws::OP_ENCHANT, 2, 1);

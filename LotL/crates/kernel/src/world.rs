@@ -97,6 +97,10 @@ pub enum Command {
     /// chest. `into_bank` says which way: a material joins a stack of the same where it lands
     /// (with 255, every stack of it first), the rest stays; anything else swaps.
     Vault { slot: u8, pack: u8, into_bank: bool },
+    /// Take `amount` coins out of the bank into the pack (onto its coin stack, else a free
+    /// slot), at the chest; 0 takes them all (up to a stack's cap). Putting coins in is
+    /// `Vault { into_bank: true }` with the pack slot that holds them.
+    BankCoins { amount: i64 },
     /// Buy from the shop, in a safe place.
     ShopBuy { code: u64, qty: u32 },
     /// A gold package from the Esc menu's Shop (`town::GOLD_PACKS`). No payment backend yet:
@@ -146,9 +150,9 @@ pub struct Character {
     /// Prestige picks per stat: added to the stats for life, lost on a permadeath death.
     pub prestige: Prestige,
     pub weapon: u8,
-    /// Carried gold, at risk on death.
-    pub gold: i64,
-    /// Banked gold, safe, and what the market and upgrades draw on.
+    /// The coins in the bank: one stack, shown as the bank's first slot (it takes no room).
+    /// Carried coins are `item::coins` stacks in the pack. Spending draws on the bank first,
+    /// then the pack (`pay`); gold coming in (Market takings, rewards) goes to the bank.
     pub bank: i64,
     pub inv: [u32; ITEM_COUNT],
     /// Worn: weapon, ability, armour, ring. 0 is an empty slot.
@@ -202,6 +206,82 @@ pub struct Character {
 }
 
 impl Character {
+    /// The coins carried in the pack.
+    pub fn pack_coins(&self) -> i64 {
+        self.pack.iter().filter_map(|&g| item::coins_of(g)).sum()
+    }
+
+    /// All the gold this character can spend: the bank's coins and the pack's.
+    pub fn purse(&self) -> i64 {
+        self.bank + self.pack_coins()
+    }
+
+    /// Pay `n` gold, from the bank first and then the pack's coins; nothing is taken unless
+    /// all of it can be. The caller burns or moves it in the ledger.
+    pub fn pay(&mut self, n: i64) -> bool {
+        if n < 0 || self.purse() < n {
+            return false;
+        }
+        let from_bank = n.min(self.bank);
+        self.bank -= from_bank;
+        let mut left = n - from_bank;
+        for g in self.pack.iter_mut() {
+            if left == 0 {
+                break;
+            }
+            if let Some(have) = item::coins_of(*g) {
+                let k = have.min(left);
+                *g = item::coins(have - k);
+                left -= k;
+                self.inv_rev += 1;
+            }
+        }
+        true
+    }
+
+    /// Put `n` coins in the pack: onto its coin stack (up to `item::COIN_MAX`), then into a
+    /// free slot. Returns what did not fit.
+    pub fn carry_coins(&mut self, n: i64) -> i64 {
+        let mut left = n.max(0);
+        for g in self.pack.iter_mut() {
+            if left == 0 {
+                break;
+            }
+            if let Some(have) = item::coins_of(*g) {
+                let k = left.min(item::COIN_MAX - have);
+                *g = item::coins(have + k);
+                left -= k;
+            }
+        }
+        for g in self.pack.iter_mut() {
+            if left == 0 {
+                break;
+            }
+            if *g == 0 {
+                let k = left.min(item::COIN_MAX);
+                *g = item::coins(k);
+                left -= k;
+            }
+        }
+        if left != n {
+            self.inv_rev += 1;
+        }
+        left
+    }
+
+    /// Fold the pack's coin stacks into as few as they fit in.
+    pub fn merge_coins(&mut self) {
+        if self.pack.iter().filter(|&&g| item::coins_of(g).is_some()).count() < 2 {
+            return;
+        }
+        let total = self.pack_coins();
+        for g in self.pack.iter_mut().filter(|g| item::coins_of(**g).is_some()) {
+            *g = 0;
+        }
+        let left = self.carry_coins(total);
+        debug_assert_eq!(left, 0, "the stacks fit where they were");
+    }
+
     /// How many of this consumable kind the quick slots could still take.
     pub fn quick_room(&self, kind: u8) -> u32 {
         self.quick.iter().filter(|q| q.1 == 0 || q.0 == kind).map(|q| QUICK_MAX - q.1 as u32).sum()
@@ -1010,7 +1090,6 @@ impl World {
             xp: 0,
             prestige: [0; STAT_COUNT],
             weapon: 0,
-            gold: 0,
             bank: START_GOLD,
             inv,
             equip: item::starter(class_id),
@@ -1066,9 +1145,9 @@ impl World {
         let tier = weapon.min(MAX_WEAPON);
         c.equip = [item::weapon(c.class, tier), item::ability(c.class, (tier / 2).min(5)), item::armor(c.class, tier), 0];
         c.refresh();
-        c.bank += 300;
+        c.bank += START_GOLD;
         let n = if c.kind == Kind::Visitor { c.quick_give(0, 5) } else { c.inv[POTION] += 5; 5 };
-        self.ledger.gold_minted += 300;
+        self.ledger.gold_minted += START_GOLD;
         self.ledger.minted[POTION] += n as u64;
     }
 
@@ -1092,7 +1171,18 @@ impl World {
         if c.kind == Kind::Visitor {
             inv[POTION] = quick.iter().filter(|q| q.0 == 0).map(|q| q.1 as u32).sum();
         }
-        let delta = (gold + bank) - (c.gold + c.bank);
+        // Coins: old saves' carried gold goes to the bank; a stack over the cap is capped and
+        // the rest banked too.
+        let mut bank = bank.max(0) + gold.max(0);
+        let pack = pack.map(|g| match item::coins_of(g) {
+            Some(n) if n > item::COIN_MAX => {
+                bank += n - item::COIN_MAX;
+                item::coins(item::COIN_MAX)
+            }
+            _ => g,
+        });
+        let new_coins: i64 = pack.iter().filter_map(|&g| item::coins_of(g)).sum();
+        let delta = (bank + new_coins) - (c.bank + c.pack_coins());
         if delta >= 0 {
             self.ledger.gold_minted += delta;
         } else {
@@ -1107,7 +1197,7 @@ impl World {
         }
         c.level = level.clamp(1, MAX_LEVEL);
         c.xp = xp;
-        (c.gold, c.bank, c.inv) = (gold.max(0), bank.max(0), inv);
+        (c.bank, c.inv) = (bank, inv);
         // Only what exists, and only what this class can wear, goes back on.
         for (slot, &id) in equip.iter().enumerate() {
             c.equip[slot] = if item::item(id).is_some_and(|i| i.fits(c.class, slot as u8)) { id } else { 0 };
@@ -1236,15 +1326,22 @@ impl World {
         self.exchange.rev[id as usize] += 1;
     }
 
-    /// Move everything one character keeps in town to another of the same account: gold,
-    /// bank chests and Market offers. An account has one purse, held by whichever of its
-    /// characters played last. What does not fit stays where it was. Nothing is minted.
+    /// Move everything one character keeps in town to another of the same account: banked
+    /// coins and the coins in its pack, bank chests and Market offers. An account has one
+    /// purse, held by whichever of its characters played last, so the playing character
+    /// always holds all of the account's gold. What does not fit stays where it was. Nothing
+    /// is minted.
     pub fn move_purse(&mut self, from: u32, to: u32) {
         if from == to || from as usize >= self.chars.len() || to as usize >= self.chars.len() {
             return;
         }
-        let gold = self.chars[from as usize].gold + self.chars[from as usize].bank;
-        (self.chars[from as usize].gold, self.chars[from as usize].bank) = (0, 0);
+        let f = &mut self.chars[from as usize];
+        let gold = f.bank + f.pack_coins();
+        f.bank = 0;
+        for g in f.pack.iter_mut().filter(|g| item::coins_of(**g).is_some()) {
+            *g = 0;
+        }
+        f.inv_rev += 1;
         self.chars[to as usize].bank += gold;
         // The bigger bank of the two is the account's.
         let size = self.vaults[from as usize].len().max(self.vaults[to as usize].len());
@@ -1925,14 +2022,6 @@ impl World {
                     }
                 }
             }
-            // Carried gold goes to the bank by itself once its owner is somewhere safe.
-            for i in 0..self.chars.len() {
-                let c = self.chars[i];
-                if c.gold > 0 && c.online && self.in_town(c.pos) {
-                    self.chars[i].bank += c.gold;
-                    self.chars[i].gold = 0;
-                }
-            }
             let mut i = 0;
             while i < self.bags.len() {
                 if self.bags[i].expires <= tick {
@@ -2034,8 +2123,8 @@ impl World {
         self.hurt_character_by(id, dmg, NONE);
     }
 
-    /// Damage a character; `by` is the player who fired, or NONE for a monster. A player who
-    /// kills another takes the gold the victim drops.
+    /// Damage a character; `by` is the player who fired, or NONE for a monster. Dying costs
+    /// no gold (Austin, 2026-12-12): no carried-gold loss, no repair fee.
     fn hurt_character_by(&mut self, id: u32, dmg: i32, by: u32) {
         let tick = self.tick;
         let dmg = self.pet_guard(id, dmg);
@@ -2056,8 +2145,8 @@ impl World {
         if c.hp > 0 {
             return;
         }
-        // Death: respawn in town later, lose part of what was carried, pay for gear repair.
-        // Where death is permanent, the prestige picks go with it.
+        // Death: respawn in town later, losing half the crafting materials carried; never any
+        // gold. Where death is permanent, the prestige picks go with it.
         let pos = c.pos;
         if self.permadeath_at(pos) {
             let c = &mut self.chars[id as usize];
@@ -2069,24 +2158,10 @@ impl World {
         c.deaths += 1;
         c.dead_until = tick + RESPAWN;
         c.input = Input::default();
-        let lost = c.gold * DEATH_GOLD_PCT / 100;
-        c.gold -= lost;
         (c.foe, c.foe_until, c.combat_until) = (NONE, 0, 0);
-        let repair = repair_fee(c.weapon).min(c.bank);
-        c.bank -= repair;
-        self.ledger.gold_burned += repair;
-        match self.chars.get_mut(by as usize) {
-            Some(k) if by != NONE => {
-                // Only a resident keeps what it takes: players get no gold from fighting.
-                if k.kind == Kind::Resident {
-                    k.gold += lost;
-                } else {
-                    self.ledger.gold_burned += lost;
-                }
-                k.kills += 1;
-                (k.foe, k.foe_until) = (NONE, 0);
-            }
-            _ => self.ledger.gold_burned += lost,
+        if let Some(k) = self.chars.get_mut(by as usize).filter(|_| by != NONE) {
+            k.kills += 1;
+            (k.foe, k.foe_until) = (NONE, 0);
         }
         let c = &mut self.chars[id as usize];
         for item in [HERB, ORE, ESSENCE] {
@@ -2821,6 +2896,20 @@ impl World {
         if a == 0 && b == 0 || !wearable(to, a) || !wearable(from, b) {
             return;
         }
+        // Coins never go on the ground (a bag that runs out would take them with it); and a
+        // stack of coins onto another joins it.
+        let coin_into_bag = |at: u8, what: Gear| at >= AT_BAG && item::coins_of(what).is_some();
+        if coin_into_bag(to, a) || coin_into_bag(from, b) {
+            return;
+        }
+        if let (Some(x), Some(y)) = (item::coins_of(a), item::coins_of(b)) {
+            let k = x.min(item::COIN_MAX - y);
+            let c = &mut self.chars[id as usize];
+            c.pack[(from - AT_PACK) as usize] = item::coins(x - k);
+            c.pack[(to - AT_PACK) as usize] = item::coins(y + k);
+            c.inv_rev += 1;
+            return;
+        }
         // Putting something down where there is no bag makes one.
         let bag = if bag.is_none() && (from >= AT_BAG || to >= AT_BAG) {
             let pos = self.chars[id as usize].pos;
@@ -3038,13 +3127,15 @@ impl World {
                 if let Some(it) = held.filter(|it| (it.slot as usize) < EQUIP_SLOTS && it.fits(c.class, it.slot)) {
                     return self.move_item(id, AT_PACK + slot, it.slot);
                 }
-                // A gold pouch: 1 to 100 gold, wherever you are.
+                // A gold pouch: its coins, wherever you are, into the pack in its place.
                 if let Some(item::Item { slot: item::TOKEN, kind: 1, .. }) = held {
-                    let gold = 1 + below(roll(c.seed, self.tick, P_GEAR + 97), 100) as i64;
+                    let span = (item::GOLD_POUCH_MAX - item::GOLD_POUCH_MIN + 1) as u32;
+                    let gold = item::GOLD_POUCH_MIN + below(roll(c.seed, self.tick, P_GEAR + 97), span) as i64;
                     let c = &mut self.chars[id as usize];
                     c.pack[slot as usize] = 0;
                     c.inv_rev += 1;
-                    c.bank += gold;
+                    let left = c.carry_coins(gold);
+                    c.bank += left;
                     self.ledger.gold_minted += gold;
                     self.exchange.rev[id as usize] += 1;
                     return;
@@ -3110,7 +3201,7 @@ impl World {
                 self.exchange.rev[id as usize] += 1;
                 return;
             }
-            Command::Vault { .. } | Command::VaultSwap { .. } | Command::VaultWear { .. } | Command::VaultUpgrade | Command::VaultSort | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
+            Command::Vault { .. } | Command::BankCoins { .. } | Command::VaultSwap { .. } | Command::VaultWear { .. } | Command::VaultUpgrade | Command::VaultSort | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
                 if in_town {
                     self.trade(id, cmd);
                 }
@@ -3170,8 +3261,12 @@ impl World {
                 c.refresh();
             }
             Command::Deposit if in_town => {
-                c.bank += c.gold;
-                c.gold = 0;
+                let n = c.pack_coins();
+                for g in c.pack.iter_mut().filter(|g| item::coins_of(**g).is_some()) {
+                    *g = 0;
+                }
+                c.bank += n;
+                c.inv_rev += 1;
             }
             Command::Craft { potions } if in_town => {
                 let n = potions.min(c.inv[HERB] / HERBS_PER_POTION);
@@ -3183,10 +3278,10 @@ impl World {
             }
             Command::Upgrade if in_town && c.weapon < MAX_WEAPON => {
                 let (ore, essence, fee) = upgrade_cost(c.weapon);
-                if c.inv[ORE] >= ore && c.inv[ESSENCE] >= essence && c.bank >= fee {
+                if c.inv[ORE] >= ore && c.inv[ESSENCE] >= essence && c.purse() >= fee {
                     c.take_stock(ORE, ore);
                     c.take_stock(ESSENCE, essence);
-                    c.bank -= fee;
+                    c.pay(fee);
                     // The smith reworks what is worn: weapon and armour both go up a tier.
                     let weapon = c.weapon + 1;
                     // Enchantments are kept, and the weapon's grow (see `item::smith_upgrade`).
@@ -3267,6 +3362,15 @@ impl World {
                     return;
                 }
                 let from = if into_bank { (pack != 255).then(|| self.chars[i].pack.get(pack as usize).copied()).flatten() } else { (slot != 255).then(|| self.vaults[i].get(slot as usize).copied()).flatten() };
+                // Coins go onto the bank's coin stack, which takes no slot.
+                if let (true, Some(n)) = (into_bank, from.and_then(item::coins_of)) {
+                    let c = &mut self.chars[i];
+                    c.pack[pack as usize] = 0;
+                    c.bank += n;
+                    c.inv_rev += 1;
+                    self.exchange.rev[i] += 1;
+                    return;
+                }
                 // A consumable stack leaving the bank comes apart: into the quick slots first,
                 // then one to a free pack slot (the one dropped on, or every free one); what
                 // does not fit stays banked.
@@ -3329,6 +3433,16 @@ impl World {
                 self.vaults[i][slot] = c.pack[pack];
                 c.pack[pack] = banked;
                 c.inv_rev += 1;
+                self.exchange.rev[i] += 1;
+            }
+            Command::BankCoins { amount } => {
+                if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
+                    return;
+                }
+                let c = &mut self.chars[i];
+                let want = if amount <= 0 { c.bank } else { amount.min(c.bank) };
+                let left = c.carry_coins(want);
+                c.bank -= want - left;
                 self.exchange.rev[i] += 1;
             }
             Command::VaultSwap { a, b } => {
@@ -3394,10 +3508,9 @@ impl World {
             }
             Command::VaultUpgrade => {
                 let c = &mut self.chars[i];
-                if self.vaults[i].len() + VAULT_STEP > VAULT_MAX || c.bank < town::VAULT_UPGRADE_PRICE {
+                if self.vaults[i].len() + VAULT_STEP > VAULT_MAX || !c.pay(town::VAULT_UPGRADE_PRICE) {
                     return;
                 }
-                c.bank -= town::VAULT_UPGRADE_PRICE;
                 self.ledger.gold_burned += town::VAULT_UPGRADE_PRICE;
                 let n = self.vaults[i].len() + VAULT_STEP;
                 self.vaults[i].resize(n, 0);
@@ -3419,7 +3532,7 @@ impl World {
                 };
                 let qty = if consumable.is_some() { qty.clamp(1, 100) } else { 1 }.min(room);
                 let cost = each * qty as i64;
-                if qty == 0 || c.bank < cost {
+                if qty == 0 || c.purse() < cost {
                     return;
                 }
                 match consumable {
@@ -3444,7 +3557,7 @@ impl World {
                         c.inv_rev += 1;
                     }
                 }
-                c.bank -= cost;
+                c.pay(cost);
                 self.ledger.gold_burned += cost;
                 self.exchange.rev[i] += 1;
             }
@@ -3489,10 +3602,9 @@ impl World {
                 let stack = (code & town::STACKABLE != 0).then(|| (code & !town::STACKABLE) as usize);
                 if buy {
                     let cost = price * qty as i64;
-                    if c.bank < cost {
+                    if !c.pay(cost) {
                         return;
                     }
-                    c.bank -= cost;
                 } else if let Some(k) = stack {
                     if c.inv[k] < qty {
                         return;
@@ -3658,7 +3770,7 @@ impl World {
     /// Conservation check: holdings plus escrow must equal minted minus burned.
     /// A failure means value was created or destroyed outside the ledger: a dupe bug.
     pub fn audit(&self) -> Result<(), String> {
-        let gold: i64 = self.chars.iter().map(|c| c.gold + c.bank).sum::<i64>() + self.market.escrow_gold() + self.exchange.held_gold();
+        let gold: i64 = self.chars.iter().map(|c| c.purse()).sum::<i64>() + self.market.escrow_gold() + self.exchange.held_gold();
         let expect = self.ledger.gold_minted - self.ledger.gold_burned;
         if gold != expect {
             return Err(format!("gold: holdings {gold} != ledger {expect}"));
@@ -3686,7 +3798,6 @@ impl World {
             h.put(c.pos.x as u32 as u64 | (c.pos.y as u32 as u64) << 32);
             h.put(c.hp as u32 as u64 | (c.dead_until as u64) << 32);
             h.put(c.mp as u32 as u64 | (c.class as u64) << 32 | (c.fire_cd as u64) << 40);
-            h.put(c.gold as u64);
             h.put(c.bank as u64);
             for &q in &c.inv {
                 h.put(q as u64);

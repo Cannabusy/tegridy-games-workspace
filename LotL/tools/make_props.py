@@ -140,7 +140,9 @@ ICONS["potion-mp"] = ("potion", "Blue")
 ICONS["potion-green"] = ("potion", "Green")
 ICONS["potion-purple"] = ("potion", "Purple")
 ICONS["potion-yellow"] = ("potion", "Yellow")
-ICONS["coin"] = ("icon", 20)
+# Gold coins (Austin's art, art-src/coins): one coin (the HUD counter, and a stack under 100),
+# then bigger piles for bigger stacks (`coins/1`..`coins/4`; the client picks by amount).
+ICONS["coin"] = ("coins", "coin")
 ICONS["scroll"] = ("icon", 24)
 ICONS["gem"] = ("icon", 6)
 # Crafting materials: herb (the green leaf), ore (iron ore, shrunk from 48 px); essence is "gem".
@@ -163,6 +165,8 @@ ICONS["Key/1"] = ("icon", 18)
 ICONS["Key/2"] = ("icon", 19)
 # The Gold Pouch: the gold loot bag at twice its size.
 ICONS["pouch"] = ("bag", "gold")
+for k in range(1, 5):
+    ICONS[f"coins/{k}"] = ("coins", f"coins-{k}")
 
 
 def rgba(c, a=255):
@@ -207,6 +211,8 @@ class Src:
             _, c, g = next(b for b in BAGS if b[0] == which)
             im = make_bag(c, gem=g)
             return im.resize((im.width * 2, im.height * 2), Image.NEAREST)
+        if kind == "coins":
+            return coin_icon(which)
         if kind == "craft":
             im = Image.open(self.path("craft", f"{which}.png")).convert("RGBA")
             return im.resize((32, 32), Image.BOX)
@@ -273,6 +279,39 @@ def pop(im, lift=0.55):
     out[1:-1, 1:-1, :3] = np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
     out[1:-1, 1:-1, 3] = np.where(a[..., 3] > 0.3, 255, 0)
     return outline(Image.fromarray(out, "RGBA"), 0x0C0A12)
+
+
+def coin_icon(name):
+    """Austin's gold coin art (art-src/coins, 160 px), shrunk to fit a cell."""
+    im = Image.open(os.path.join(ROOT, "art-src", "coins", f"{name}.png")).convert("RGBA")
+    k = (ICON_CELL - 4) / max(im.size)
+    return snap_alpha(im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS))
+
+
+def patch_coins():
+    """Put the coin icons into the existing item sheet (no icon packs needed): `coin` keeps
+    its cell, the `coins/N` piles take free cells at the end."""
+    path = os.path.join(OUT, "items", "index.json")
+    with open(path) as f:
+        index = json.load(f)
+    cell, cols, icons = index["cell"], index["cols"], index["icons"]
+    sheet = Image.open(os.path.join(OUT, "items", "icons.png")).convert("RGBA")
+    for k in [k for k in ICONS if ICONS[k][0] == "coins"]:
+        if k not in icons:
+            icons[k] = max(icons.values()) + 1
+        i = icons[k]
+        rows = i // cols + 1
+        if sheet.height < rows * cell:
+            grown = Image.new("RGBA", (sheet.width, rows * cell))
+            grown.paste(sheet, (0, 0))
+            sheet = grown
+        x, y = (i % cols) * cell, (i // cols) * cell
+        sheet.paste(Image.new("RGBA", (cell, cell)), (x, y))
+        im = coin_icon(ICONS[k][1])
+        sheet.paste(im, (x + (cell - im.width) // 2, y + (cell - im.height) // 2))
+    save(sheet, "items", "icons.png")
+    with open(path, "w") as f:
+        json.dump(index, f, indent=1)
 
 
 def snap_alpha(im):
@@ -1010,7 +1049,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", help="folder holding the unpacked icon packs")
     ap.add_argument("--ui-only", action="store_true", help="only remake the interface frames")
+    ap.add_argument("--coins-only", action="store_true", help="only put the gold coin icons into the item sheet")
     args = ap.parse_args()
+    if args.coins_only:
+        patch_coins()
+        return
     if args.ui_only:
         save_ui()
         return

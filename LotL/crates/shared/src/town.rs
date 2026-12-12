@@ -65,7 +65,7 @@ pub const VAULT_CHESTS: usize = 1;
 pub const VAULT_STEP: usize = 8;
 pub const VAULT_START: usize = 8;
 pub const VAULT_MAX: usize = 160;
-pub const VAULT_UPGRADE_PRICE: i64 = 500;
+pub const VAULT_UPGRADE_PRICE: i64 = 500 * GOLD_SCALE;
 
 /// The hideout room inside its pocket, in tiles from the pocket's corner: x0, y0, x1, y1
 /// (inclusive floor).
@@ -95,6 +95,19 @@ pub fn hideout_tile(x: i32, y: i32) -> u8 {
     }
 }
 
+// ---- Prices ---------------------------------------------------------------------------------
+//
+// The price scale (Austin, 2026-12-12): gold is worth about what Old School RuneScape gold is
+// (1M gold is about one US dollar: the $5 package buys 5M), so plain gear costs real-money
+// cents to a few dollars, and only the rarest enchanted pieces reach hundreds. Gold amounts
+// that are gifts or sinks rather than item worths (the daily reward, the starting purse, the
+// Gold Pouch, bank slots, pet and enchanting fees) are the old numbers times `GOLD_SCALE`.
+// Saves from before the change are scaled the same way as they load (`persist`).
+
+/// What the gifts and sinks were multiplied by when gold became coins, and what old saves'
+/// gold is multiplied by.
+pub const GOLD_SCALE: i64 = 1_000;
+
 // ---- The shop -------------------------------------------------------------------------------
 
 /// A gold package bought with real money, from the Esc menu's Shop.
@@ -110,16 +123,18 @@ pub struct GoldPack {
 /// There is no payment backend yet: buying one just grants the gold (a placeholder for
 /// private tests). Bigger packages give a little more gold per dollar.
 pub const GOLD_PACKS: [GoldPack; 6] = [
-    GoldPack { name: "Coin Pouch", cents: 500, gold: 500, badge: "" },
-    GoldPack { name: "Coin Purse", cents: 1000, gold: 1_050, badge: "" },
-    GoldPack { name: "Gold Chest", cents: 2000, gold: 2_200, badge: "Most popular" },
-    GoldPack { name: "Treasure Hoard", cents: 4000, gold: 4_600, badge: "" },
-    GoldPack { name: "Royal Vault", cents: 6000, gold: 7_200, badge: "" },
-    GoldPack { name: "Dragon's Hoard", cents: 10000, gold: 13_000, badge: "Best value" },
+    GoldPack { name: "Coin Pouch", cents: 500, gold: 5_000_000, badge: "" },
+    GoldPack { name: "Coin Purse", cents: 1000, gold: 10_500_000, badge: "" },
+    GoldPack { name: "Gold Chest", cents: 2000, gold: 22_000_000, badge: "Most popular" },
+    GoldPack { name: "Treasure Hoard", cents: 4000, gold: 46_000_000, badge: "" },
+    GoldPack { name: "Royal Vault", cents: 6000, gold: 72_000_000, badge: "" },
+    GoldPack { name: "Dragon's Hoard", cents: 10000, gold: 130_000_000, badge: "Best value" },
 ];
 
 /// What the shop asks for a health potion (residents never pay more on the Market).
-pub const SHOP_POTION_PRICE: i64 = 25;
+pub const SHOP_POTION_PRICE: i64 = 1_000;
+/// What the shop asks for a tincture.
+pub const SHOP_TINCTURE_PRICE: i64 = 5_000;
 
 /// Everything the Pocket Dim shop sells (Austin: every item in the game): consumables (the
 /// health potion as its stackable code), every weapon, ability, armour and ring of every
@@ -158,30 +173,33 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
     let round = |v: i64, to: i64| (v + to - 1) / to * to;
     Some(match it.slot {
         item::POTION if it.kind == 1 => SHOP_POTION_PRICE,
-        item::POTION if it.kind > 1 => 120,
+        item::POTION if it.kind > 1 => SHOP_TINCTURE_PRICE,
         item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| !d.legendary && !d.overgrown())?) * 3 / 2, 50),
         item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
-        item::WEAPON | item::ABILITY | item::ARMOR | item::RING => round(default_price(item::plain_gear(code)) * 2, 10),
+        item::WEAPON | item::ABILITY | item::ARMOR | item::RING => round(default_price(item::plain_gear(code)) * 2, 100),
         _ => return None,
     })
 }
 
 /// What the stackables are worth by default: herb, ore, essence, health potion. A potion is
 /// worth a bit less than the shop asks, and three herbs (one brewed potion) less than that.
-pub const STACK_PRICES: [i64; 4] = [5, 10, 50, 20];
-/// A weapon by tier; abilities and armour go for four fifths of it. Tiers 1 and 2 stay under
-/// what the shop asks for them.
-pub const WEAPON_PRICES: [i64; 7] = [40, 200, 700, 1_800, 4_000, 8_000, 15_000];
-pub const RING_PRICES: [i64; 4] = [300, 1_200, 3_500, 9_000];
-/// Per cent of the plain price, by rarity (common, rare, epic, legendary).
-pub const RARITY_PRICE_PCT: [i64; 4] = [100, 150, 250, 400];
+pub const STACK_PRICES: [i64; 4] = [200, 400, 2_500, 800];
+/// A plain weapon by tier, T0 to T6 (about $0.001 to $3.50); abilities and armour go for four
+/// fifths of it. Each tier is three to five times the last, so the spread is wide.
+pub const WEAPON_PRICES: [i64; 7] = [1_000, 6_000, 30_000, 120_000, 400_000, 1_200_000, 3_500_000];
+pub const RING_PRICES: [i64; 4] = [8_000, 50_000, 300_000, 1_500_000];
+/// Per cent of the plain price, by rarity (Common, Uncommon, Rare, Legendary, Divine): the
+/// rarest pieces are where the big money is. A unique enchantment triples it again.
+pub const RARITY_PRICE_PCT: [i64; 5] = [100, 200, 500, 2_000, 10_000];
+/// A dungeon key's worth per tier squared.
+pub const KEY_PRICE_UNIT: i64 = 5_000;
 
 /// What a dungeon's key is worth: by the dungeon's difficulty (its tier, which sets what its
 /// monsters and boss drop), and half as much again for a dungeon whose portal no monster
 /// leaves in the realm (its key is the only way in).
 pub fn key_price(d: &crate::dungeon::DungeonDef) -> i64 {
     let t = d.tier.max(1) as i64;
-    let base = 100 * t * t;
+    let base = KEY_PRICE_UNIT * t * t;
     if d.drop_per_1000 == 0 { base * 3 / 2 } else { base }
 }
 
@@ -206,16 +224,20 @@ pub fn default_price(code: u64) -> i64 {
     }
     let Some(it) = item::item(code) else { return 0 };
     let plain = match it.slot {
-        item::KEY => 450,
-        item::TOKEN if it.kind == 1 => 60,
+        item::COIN => return 0,
+        item::KEY => 4 * KEY_PRICE_UNIT,
+        // A Gold Pouch is worth what it holds, on average.
+        item::TOKEN if it.kind == 1 => (item::GOLD_POUCH_MIN + item::GOLD_POUCH_MAX) / 2,
         item::TOKEN => VAULT_UPGRADE_PRICE,
-        item::POTION => 20,
+        item::POTION if it.kind == 0 => STACK_PRICES[3],
+        item::POTION if it.kind == 1 => STACK_PRICES[3],
+        item::POTION => SHOP_TINCTURE_PRICE * 4 / 5,
         item::RING => RING_PRICES[it.tier as usize & 3],
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(6)],
         _ => WEAPON_PRICES[(it.tier as usize).min(6)] * 4 / 5,
     };
     let unique = it.mods.iter().any(|e| e.def().unique());
-    plain * RARITY_PRICE_PCT[it.mods.rarity as usize & 3] / 100 * if unique { 2 } else { 1 }
+    plain * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }
 }
 
 // ---- The Market ---------------------------------------------------------------------
@@ -294,7 +316,8 @@ pub fn tradeable(code: u64) -> bool {
     if code & STACKABLE != 0 {
         (code & !STACKABLE) < STACK_NAMES.len() as u64 || egg_of(code).is_some()
     } else {
-        item::item(code).is_some()
+        // Coins are the money itself, never a listing.
+        item::item(code).is_some_and(|it| it.slot != item::COIN)
     }
 }
 

@@ -44,6 +44,8 @@ pub const TR_P_OFFER: u8 = 14;
 pub const TR_P_ACCEPT: u8 = 16;
 /// Close the open trade (or withdraw an ask).
 pub const TR_P_CANCEL: u8 = 17;
+/// Take `code` coins out of the bank into the pack (0: all of them, up to a stack's cap).
+pub const TR_COINS: u8 = 18;
 
 pub const S_TRADE: u8 = 6;
 /// A player-to-player trade: the player's own and the other side's offer. Sent when it

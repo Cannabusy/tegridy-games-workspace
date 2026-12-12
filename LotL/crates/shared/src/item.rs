@@ -46,6 +46,8 @@ pub const POTION: u8 = 5;
 pub const TOKEN: u8 = 6;
 /// Not worn: a crafting material (herb, ore, essence), carried in stacks (`stack_count`).
 pub const MATERIAL: u8 = 7;
+/// Not worn: gold coins, one stack holding any amount (`coins_of`), as in Old School RuneScape.
+pub const COIN: u8 = 9;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
@@ -87,10 +89,73 @@ const TINCTURE_END: u8 = WARD_TINCTURE + 1;
 /// `GOLD_POUCH_ODDS`: the only gold that comes from fighting.
 pub const GOLD_POUCH: u8 = TINCTURE_END;
 pub const GOLD_POUCH_ODDS: u32 = 500_000;
+/// What a Gold Pouch holds, in gold (Austin's 1-100, on the 2026-12-12 price scale).
+pub const GOLD_POUCH_MIN: i64 = 1_000;
+pub const GOLD_POUCH_MAX: i64 = 100_000;
+
+/// A number with thousands separators: 1234567 -> "1,234,567".
+pub fn group(n: i64) -> String {
+    let s = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    if n < 0 { format!("-{out}") } else { out }
+}
+
+/// A coin amount as Old School RuneScape writes it on a stack (Austin): under 100,000 as it
+/// is, in yellow; up to 9,999,999 in thousands ("250K"), white; from 10 million in millions
+/// ("12M"), green. Returns the text and its colour (0xRRGGBB).
+pub fn coin_label(n: i64) -> (String, u32) {
+    if n < 100_000 {
+        (n.to_string(), 0xFFFF00)
+    } else if n < 10_000_000 {
+        (format!("{}K", n / 1_000), 0xFFFFFF)
+    } else {
+        (format!("{}M", n / 1_000_000), 0x00FF80)
+    }
+}
+
+/// Which coin picture a stack of `n` shows: 0 one coin, up to 4 the big pile (over a million).
+pub const fn coin_look(n: i64) -> u8 {
+    if n < 100 {
+        0
+    } else if n < 10_000 {
+        1
+    } else if n < 100_000 {
+        2
+    } else if n < 1_000_000 {
+        3
+    } else {
+        4
+    }
+}
 /// Pet eggs, one id per pet rarity: they drop in loot bags like everything else, and using
 /// one from the pack puts it in your egg basket for the incubator (`lw_shared::pet`).
 pub const EGG_ITEM: u8 = GOLD_POUCH + 1;
 const EGG_END: u8 = EGG_ITEM + crate::pet::RARITIES as u8;
+
+/// Gold coins (Austin, 2026-12-12): gold is a stackable item, carried in the pack and kept in
+/// the bank. Unlike every other stack, the amount sits in all the bits above the base id
+/// (`COIN_SHIFT`), so one stack holds up to `COIN_MAX`. A high id, clear of the ids the other
+/// item kinds grow into.
+pub const COINS: u8 = 250;
+pub const COIN_SHIFT: u32 = 8;
+/// The most coins one stack holds (Old School RuneScape's cap).
+pub const COIN_MAX: i64 = 2_147_483_647;
+
+/// A stack of `n` coins (1 to `COIN_MAX`; 0 is an empty slot).
+pub const fn coins(n: i64) -> Gear {
+    if n <= 0 { 0 } else { COINS as Gear | ((if n > COIN_MAX { COIN_MAX } else { n }) as Gear) << COIN_SHIFT }
+}
+
+/// How many coins a slot holds, if it holds coins.
+pub const fn coins_of(g: Gear) -> Option<i64> {
+    if g != 0 && base(g) == COINS { Some((g >> COIN_SHIFT) as i64) } else { None }
+}
 
 /// Crafting materials, kinds 0 herb, 1 ore, 2 essence (the kernel's `inv` indices). They drop
 /// in loot bags and stack in the pack: a stack's size is in the bits from `STACK_SHIFT` up.
@@ -815,6 +880,7 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         EGG_ITEM..EGG_END => return Some(Item { id, slot: TOKEN, kind: 2 + id - EGG_ITEM, tier: 0, mods: Mods::default() }),
         FURY_TINCTURE..TINCTURE_END => return Some(Item { id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
         MATERIAL_ITEM..MATERIAL_END => return Some(Item { id, slot: MATERIAL, kind: id - MATERIAL_ITEM, tier: 0, mods: Mods::default() }),
+        COINS => return Some(Item { id, slot: COIN, kind: 0, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
             let (slot, tier) = (if off % 16 < 8 { WEAPON } else { ABILITY }, off % 8);
@@ -843,6 +909,7 @@ impl Item {
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
             MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
+            COIN => "Coins".to_string(),
             TOKEN if self.kind == 1 => "Gold Pouch".to_string(),
             TOKEN if self.kind >= 2 => format!("{} Egg", crate::pet::RARITY_NAMES[(self.kind as usize - 2).min(crate::pet::RARITIES - 1)]),
             TOKEN => "Bank Expansion".to_string(),
@@ -865,6 +932,7 @@ impl Item {
             RING => "Ring",
             POTION => "Potion",
             TOKEN => "Token",
+            COIN => "Coins",
             _ => "Key",
         }
     }
@@ -917,7 +985,8 @@ impl Item {
             WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),
-            TOKEN if self.kind == 1 => "Double-click to open: 1 to 100 gold".to_string(),
+            TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", group(GOLD_POUCH_MIN), group(GOLD_POUCH_MAX)),
+            COIN => "Gold. Spent from the bank first, then from the pack".to_string(),
             TOKEN if self.kind >= 2 => "Double-click: into your egg basket, to hatch in your hideout's incubator".to_string(),
             TOKEN => "Double-click: eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health. Drag to a quick slot (stacks of 6)", crate::class::POTION_HEAL_PCT),
@@ -1126,7 +1195,8 @@ pub fn reroll_luck(g: Gear, luck: u8, r: u64) -> Gear {
 
 /// The Smith's price in gold: to upgrade a weapon from `tier`, or to reroll one of `tier`.
 pub fn forge_cost(tier: u8, reroll: bool) -> i64 {
-    if reroll { 80 * (tier as i64 + 1) } else { 150 * (tier as i64 + 1) * (tier as i64 + 1) }
+    let k = crate::town::GOLD_SCALE;
+    if reroll { 80 * k * (tier as i64 + 1) } else { 150 * k * (tier as i64 + 1) * (tier as i64 + 1) }
 }
 
 /// The gear tier a monster of danger `tier` (ring 1 to 10) usually drops: T0 in the first
@@ -1321,6 +1391,7 @@ pub fn bag_color_of(it: &Item) -> u8 {
         KEY => BAG_GOLD,
         POTION if it.kind >= 2 => BAG_PINK,
         POTION | MATERIAL => BAG_BROWN,
+        COIN => BAG_GOLD,
         TOKEN if it.kind >= 2 => BAG_EGG,
         TOKEN => BAG_WHITE,
         RING => [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE][(it.tier as usize).min(3)],

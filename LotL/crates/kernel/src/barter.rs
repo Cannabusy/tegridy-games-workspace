@@ -261,6 +261,8 @@ impl World {
                     c.pack[free] = g;
                 }
             }
+            // Coins received join the coin stack already carried.
+            c.merge_coins();
             c.inv_rev += 1;
         }
         for who in [x.who, y.who] {

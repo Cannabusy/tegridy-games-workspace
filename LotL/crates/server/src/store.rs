@@ -296,7 +296,9 @@ fn bury(graveyard: &Path, s: &Saved) {
 /// Put what `other` holds into `keep` (two copies of one character, from two worlds).
 fn merge(keep: &mut Saved, mut other: Saved) {
     keep.bank += other.gold.max(0) + other.bank.max(0);
-    for g in other.vault.iter().chain(other.equip.iter()).chain(other.pack.iter()).copied().filter(|&g| g != 0) {
+    // Coins join the bank's coins; they never take a bank slot.
+    keep.bank += other.pack.iter().filter_map(|&g| lw_kernel::item::coins_of(g)).sum::<i64>();
+    for g in other.vault.iter().chain(other.equip.iter()).chain(other.pack.iter()).copied().filter(|&g| g != 0 && lw_kernel::item::coins_of(g).is_none()) {
         if let Some(free) = keep.vault.iter().position(|&v| v == 0) {
             keep.vault[free] = g;
         } else if keep.vault.len() < lw_kernel::town::VAULT_MAX {

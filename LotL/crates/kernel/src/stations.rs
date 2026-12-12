@@ -142,12 +142,9 @@ impl World {
                 if b == 0 {
                     let fee = ws::enchant_gold(it.tier);
                     let ch = &mut self.chars[i];
-                    if ch.gold + ch.bank < fee {
+                    if !ch.pay(fee) {
                         return;
                     }
-                    let from_gold = fee.min(ch.gold);
-                    ch.gold -= from_gold;
-                    ch.bank -= fee - from_gold;
                     self.ledger.gold_burned += fee;
                 } else {
                     let essence = ws::enchant_essence(it.tier, it.mods.rarity);

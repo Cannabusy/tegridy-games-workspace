@@ -86,7 +86,7 @@ impl Owners {
         // Gold is the account's, so every character shows the whole purse.
         let purse: i64 = mine.iter().map(|&(ch, _)| {
             let c = &h.world.chars[ch as usize];
-            c.gold + c.bank + h.world.exchange.offers[ch as usize].iter().map(|o| o.gold).sum::<i64>()
+            c.purse() + h.world.exchange.offers[ch as usize].iter().map(|o| o.gold).sum::<i64>()
         }).sum();
         let chars = mine
             .into_iter()
@@ -103,7 +103,7 @@ impl Owners {
 
     /// The roster of an account another world holds, from its save.
     pub fn roster_saved(&self, account: &str, saved: &[crate::persist::Saved], code: u8) -> Vec<u8> {
-        let purse: i64 = saved.iter().map(|s| s.gold + s.bank + s.offers.iter().map(|(_, o)| o.gold).sum::<i64>()).sum();
+        let purse: i64 = saved.iter().map(|s| s.gold + s.bank + s.pack.iter().filter_map(|&g| lw_kernel::item::coins_of(g)).sum::<i64>() + s.offers.iter().map(|(_, o)| o.gold).sum::<i64>()).sum();
         let chars = saved
             .iter()
             .map(|s| CharEntry { name: s.name.clone(), class: s.class, level: s.level.min(255) as u8, weapon: lw_kernel::item::base(s.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32 })

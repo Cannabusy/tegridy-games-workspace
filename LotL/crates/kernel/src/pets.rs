@@ -106,15 +106,12 @@ impl World {
         pet::at_pets(&self.terrain, self.chars[id as usize].pos)
     }
 
-    /// Pay the Pet Sitter: carried gold first, then the bank. Burned: it leaves the economy.
+    /// Pay the Pet Sitter: banked coins first, then carried ones. Burned: it leaves the economy.
     fn pay(&mut self, id: u32, price: i64) -> bool {
         let c = &mut self.chars[id as usize];
-        if price <= 0 || c.gold + c.bank < price {
+        if price <= 0 || !c.pay(price) {
             return price <= 0;
         }
-        let from_gold = c.gold.min(price);
-        c.gold -= from_gold;
-        c.bank -= price - from_gold;
         self.ledger.gold_burned += price;
         true
     }

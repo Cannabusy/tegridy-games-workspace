@@ -787,9 +787,9 @@ fn hideout_bank_shop_and_exchange() {
     // Eight more slots for 500 gold (burned), and a bank expansion token gives eight more.
     let bank = w.chars[a as usize].bank;
     run(&mut w, a, Command::VaultUpgrade);
-    assert_eq!(w.vaults[a as usize].len(), town::VAULT_START, "300 gold is not enough");
-    w.chars[a as usize].bank += 500;
-    w.ledger.gold_minted += 500;
+    assert_eq!(w.vaults[a as usize].len(), town::VAULT_START, "the starting gold is not enough");
+    w.chars[a as usize].bank += town::VAULT_UPGRADE_PRICE;
+    w.ledger.gold_minted += town::VAULT_UPGRADE_PRICE;
     run(&mut w, a, Command::VaultUpgrade);
     assert_eq!((w.vaults[a as usize].len(), w.chars[a as usize].bank), (16, bank));
     w.chars[a as usize].pack[5] = item::BANK_EXPANSION as item::Gear;
@@ -802,33 +802,54 @@ fn hideout_bank_shop_and_exchange() {
     assert!(w.terrain.in_lobby(w.chars[a as usize].pos));
 
     // The shop: potions and gear for gold, and it never buys anything back.
-    w.chars[a as usize].bank = 1000;
-    w.ledger.gold_minted += 1000 - START_GOLD;
+    w.chars[a as usize].bank = 1_000_000;
+    w.ledger.gold_minted += 1_000_000 - START_GOLD;
     let bank = w.chars[a as usize].bank;
     let potions = w.chars[a as usize].inv[POTION];
     let potion = town::stackable(POTION);
     run(&mut w, a, Command::ShopBuy { code: potion, qty: 4 });
-    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (bank - 100, potions + 4));
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (bank - 4 * town::SHOP_POTION_PRICE, potions + 4));
     let sword = item::weapon(KNIGHT, 1);
     let each = town::shop_cost(sword, &w.content.dungeons).unwrap();
     run(&mut w, a, Command::ShopBuy { code: sword, qty: 1 });
     assert_eq!(w.chars[a as usize].pack[0], sword);
-    assert_eq!(w.chars[a as usize].bank, bank - 100 - each);
+    assert_eq!(w.chars[a as usize].bank, bank - 4 * town::SHOP_POTION_PRICE - each);
     run(&mut w, a, Command::ShopBuy { code: item::weapon(KNIGHT, 6), qty: 1 });
-    assert_eq!(w.chars[a as usize].bank, bank - 100 - each, "too dear: nothing happens");
+    assert_eq!(w.chars[a as usize].bank, bank - 4 * town::SHOP_POTION_PRICE - each, "too dear: nothing happens");
     run(&mut w, a, Command::ShopBuy { code: item::GOLD_POUCH as u64, qty: 1 });
-    assert_eq!(w.chars[a as usize].bank, bank - 100 - each, "the pouch is not for sale");
+    assert_eq!(w.chars[a as usize].bank, bank - 4 * town::SHOP_POTION_PRICE - each, "the pouch is not for sale");
     run(&mut w, a, Command::ShopBuy { code: sword, qty: 1 });
-    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 100 - 2 * each, sword));
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 4 * town::SHOP_POTION_PRICE - 2 * each, sword));
 
-    // Carried gold banks itself in a safe place.
-    w.chars[b as usize].gold = 5000;
+    // Coins are a stack in the pack (Austin): carried coins stay carried, the bank is spent
+    // first and the pack after, and coins never go on the ground.
+    w.chars[b as usize].pack[7] = item::coins(5000);
     w.ledger.gold_minted += 5000;
     let bb = w.chars[b as usize].bank;
     for _ in 0..TICK_HZ {
         w.step();
     }
-    assert_eq!((w.chars[b as usize].gold, w.chars[b as usize].bank), (0, bb + 5000));
+    assert_eq!((w.chars[b as usize].pack[7], w.chars[b as usize].bank), (item::coins(5000), bb));
+    assert_eq!(w.chars[b as usize].purse(), bb + 5000);
+    {
+        let c = &mut w.chars[b as usize];
+        assert!(!c.pay(bb + 5001), "not more than both hold");
+        assert!(c.pay(bb + 1000));
+        assert_eq!((c.bank, c.pack[7]), (0, item::coins(4000)), "the bank first, then the pack");
+        w.ledger.gold_burned += bb + 1000;
+    }
+    w.audit().unwrap();
+    // Two stacks dragged together join; onto the ground they do not go.
+    w.chars[b as usize].pack[8] = item::coins(600);
+    w.ledger.gold_minted += 600;
+    run(&mut w, b, Command::MoveItem { from: item::AT_PACK + 8, to: item::AT_PACK + 7 });
+    assert_eq!((w.chars[b as usize].pack[7], w.chars[b as usize].pack[8]), (item::coins(4600), 0));
+    run(&mut w, b, Command::MoveItem { from: item::AT_PACK + 7, to: item::AT_BAG });
+    assert_eq!(w.chars[b as usize].pack[7], item::coins(4600), "coins never go into a bag");
+    w.audit().unwrap();
+    // Give b back its bank for the trades below.
+    w.chars[b as usize].bank = bb;
+    w.ledger.gold_minted += bb;
 
     // The Grand Exchange: a sells the sword at 200, b bids 260 for it and pays 200.
     run(&mut w, a, Command::Offer { slot: 0, code: sword as u64, buy: false, qty: 1, price: 200 });
@@ -1148,7 +1169,7 @@ fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
     assert_eq!(h.world.ledger.gold_minted, minted, "{kills} kills minted gold");
     h.world.audit().expect("conservation");
 
-    // The daily login reward, and the Gold Pouch: 1 to 100 gold, then it is gone.
+    // The daily login reward, and the Gold Pouch: its coins land in the pack where it was.
     let w = &mut h.world;
     let a = (0..w.chars.len() as u32).find(|&i| w.chars[i as usize].online).unwrap();
     let bank = w.chars[a as usize].bank;
@@ -1156,12 +1177,13 @@ fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
     assert_eq!(w.chars[a as usize].bank, bank + DAILY_GOLD);
     let slot = w.chars[a as usize].pack.iter().position(|&g| g == 0).unwrap();
     w.chars[a as usize].pack[slot] = item::GOLD_POUCH as item::Gear;
-    let bank = w.chars[a as usize].bank;
+    let purse = w.chars[a as usize].purse();
     w.command(a, Command::UseItem { slot: slot as u8 });
     w.step();
-    let got = w.chars[a as usize].bank - bank;
-    assert!((1..=100).contains(&got), "pouch gave {got}");
-    assert_eq!(w.chars[a as usize].pack[slot], 0, "the pouch is used up");
+    let got = w.chars[a as usize].purse() - purse;
+    assert!((item::GOLD_POUCH_MIN..=item::GOLD_POUCH_MAX).contains(&got), "pouch gave {got}");
+    assert_ne!(w.chars[a as usize].pack[slot], item::GOLD_POUCH as item::Gear, "the pouch is used up");
+    assert!(w.chars[a as usize].pack.iter().any(|&g| item::coins_of(g).is_some()), "as coins in the pack");
     w.audit().expect("conservation");
 
     // Keys cost more the harder the dungeon, and the shop asks more than the Market's guide.

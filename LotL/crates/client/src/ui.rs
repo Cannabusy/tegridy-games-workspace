@@ -32,6 +32,15 @@ pub const SOFT: u32 = 0xB6CAD8;
 /// Width of the sidebar. The world is drawn in what is left of the window.
 pub const SIDEBAR: i32 = 290;
 
+/// A coin stack's amount in the slot's top-left corner, as Old School RuneScape shows it:
+/// yellow under 100K, white "K" to 10M, green "M" from there (`item::coin_label`).
+pub fn coin_amount(c: &mut Canvas, font: &Font, x: i32, y: i32, g: Gear) {
+    if let Some(n) = item::coins_of(g) {
+        let (text, color) = item::coin_label(n);
+        c.outlined(font, x + 3, y + 1, &text, color);
+    }
+}
+
 pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
     ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
 }
@@ -920,6 +929,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
         if let (Some(sprite), Some(it)) = (art.icon(id), item::item(id)) {
             c.blit_scaled(sprite, sx + S / 2, sy + S / 2, icon_k, &Look::PLAIN);
+            coin_amount(c, small, sx, sy, id);
             // A stack shows how many.
             if it.slot == item::MATERIAL {
                 let n = item::stack_count(id).to_string();
@@ -1204,6 +1214,11 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     use lw_shared::{class, town};
     if code == 0 {
         return None;
+    }
+    // Coins: the exact amount.
+    if let Some(n) = item::coins_of(code) {
+        let lines = vec![(format!("{} gold", item::group(n)), 0xE8C060), (item::item(code).map(|it| it.describe()).unwrap_or_default(), SOFT)];
+        return Some(Tip { name: "Coins".to_string(), name_col: 0xFFD24A, band: None, lines });
     }
     let price = town::price_in(code, &g.content.dungeons).max(0);
     let price_line = (format!("Base price: {} gold", crate::trade::gold_text(price as u64)), 0xE8C060);

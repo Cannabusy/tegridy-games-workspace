@@ -40,9 +40,9 @@ pub const TELEPORT_CALM: u32 = secs(crate::class::TELEPORT_CALM_SECS);
 /// Players fight one on one: after a player hits another, both are locked to each other
 /// this long, and nobody else can hit either of them.
 pub const PVP_LOCK: u32 = secs(10);
-pub const START_GOLD: i64 = 300;
+pub const START_GOLD: i64 = 300 * crate::town::GOLD_SCALE;
 /// Gold everyone gets once a day for logging in (residents: once a day of uptime).
-pub const DAILY_GOLD: i64 = 25;
+pub const DAILY_GOLD: i64 = 25 * crate::town::GOLD_SCALE;
 /// The Market's buy limits count over this many ticks: four hours (`town::buy_limit`).
 pub const BUY_WINDOW: i64 = secs(4 * 3600) as i64;
 /// A player away this long has their Market offers paused until they come back.
@@ -50,7 +50,6 @@ pub const OFFERS_PAUSE_AFTER: i64 = secs(3 * 86_400) as i64;
 /// How often guide prices drift with demand and stock.
 pub const GUIDE_DRIFT_EVERY: u64 = secs(300) as u64;
 pub const START_POTIONS: u32 = 5;
-pub const DEATH_GOLD_PCT: i64 = 15;
 
 // Monsters -----------------------------------------------------------------------------------
 pub const MON_RADIUS: Fx = tenths(6);
@@ -135,13 +134,7 @@ pub fn tier_level(tier: u8) -> u16 {
 /// Cost of the next weapon upgrade as (ore, essence, gold fee).
 pub fn upgrade_cost(weapon: u8) -> (u32, u32, i64) {
     let w = weapon as u32;
-    (6 * (w + 1), 2 * w, 250 * ((w + 1) * (w + 1)) as i64)
-}
-
-/// Gear repair after a death: a tenth of all upgrade fees paid so far. A sink that scales
-/// with how far a character has progressed.
-pub fn repair_fee(weapon: u8) -> i64 {
-    (0..weapon).map(|w| upgrade_cost(w).2).sum::<i64>() / 10
+    (6 * (w + 1), 2 * w, 250 * crate::town::GOLD_SCALE * ((w + 1) * (w + 1)) as i64)
 }
 
 // Economy ------------------------------------------------------------------------------------
