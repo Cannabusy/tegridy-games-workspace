@@ -11,7 +11,7 @@ use crate::skin;
 use crate::ui::{inside, MUTE, RESIN};
 use lw_draw::gfx::{Canvas, Font};
 use lw_draw::platform::{Events, KEY_BACK, KEY_ENTER, KEY_ESC};
-use lw_protocol::chat::{KIND_FROM, KIND_NOTICE, KIND_TO};
+use lw_protocol::chat::{KIND_FROM, KIND_NOTICE, KIND_TO, KIND_TRADE};
 
 /// Lines kept.
 pub const KEEP: usize = 100;
@@ -41,6 +41,17 @@ impl Line {
 
 /// Whispers are pink, like a private word should be.
 const WHISPER: u32 = 0xF08CE0;
+/// Trade requests, as RuneScape shows them: purple.
+pub const TRADE_ASK: u32 = 0xC08CFF;
+
+/// A speaker's name as drawn in the open chat: where, their character, name, and the line's kind.
+#[derive(Clone, Debug)]
+pub struct NameHit {
+    pub rect: (i32, i32, i32, i32),
+    pub id: u16,
+    pub name: String,
+    pub kind: u8,
+}
 
 #[derive(Default)]
 pub struct Chat {
@@ -52,6 +63,8 @@ pub struct Chat {
     rect: (i32, i32, i32, i32),
     /// The last time the chat was open: lines after it are unread.
     read_at: f64,
+    /// Speakers' names where they were last drawn (right-click one to trade with them).
+    pub names: Vec<NameHit>,
 }
 
 impl Chat {
@@ -129,6 +142,7 @@ impl Chat {
             c.outline(x, by - 2, bw, row + 8, 0x2C4458);
             c.text(small, x + 10, by + 2, &hint, if unread > 0 { RESIN } else { MUTE });
             self.rect = (0, 0, 0, 0);
+            self.names.clear();
             let _ = ev;
             return;
         }
@@ -137,7 +151,7 @@ impl Chat {
 
         // The lines to show, newest last, each wrapped to the box.
         let end = lines.len().saturating_sub(self.back);
-        let mut rows: Vec<(Vec<(String, u32)>, u32)> = Vec::new();
+        let mut rows: Vec<(Vec<(String, u32)>, u32, Option<(u16, String, u8)>)> = Vec::new();
         for l in lines[..end].iter().rev() {
             let age = now - l.at;
             let alpha = if open { 256 } else if age < STAYS { 256 } else { (((STAYS + FADE - age) / FADE).clamp(0.0, 1.0) * 256.0) as u32 };
@@ -149,13 +163,15 @@ impl Chat {
                 KIND_NOTICE => (String::new(), RESIN, RESIN),
                 KIND_FROM => (format!("From {}: ", l.name), WHISPER, WHISPER),
                 KIND_TO => (format!("To {}: ", l.name), WHISPER, WHISPER),
+                KIND_TRADE => (format!("{} ", l.name), TRADE_ASK, TRADE_ASK),
                 _ => (format!("{}: ", l.name), CLASS_COLOR[l.class as usize & 7], 0xF2F6FA),
             };
             let mut wrapped = wrap(small, &head, &text, w - 16);
             // Colour the name part of the first row.
             let first = wrapped.remove(0);
-            let mut out = vec![(vec![(head.clone(), head_col), (first[head.len().min(first.len())..].to_string(), body_col)], alpha)];
-            out.extend(wrapped.into_iter().map(|r| (vec![(r, body_col)], alpha)));
+            let who = (l.kind != KIND_NOTICE).then(|| (l.id, l.name.clone(), l.kind));
+            let mut out = vec![(vec![(head.clone(), head_col), (first[head.len().min(first.len())..].to_string(), body_col)], alpha, who)];
+            out.extend(wrapped.into_iter().map(|r| (vec![(r, body_col)], alpha, None)));
             for r in out.into_iter().rev() {
                 rows.push(r);
             }
@@ -173,9 +189,15 @@ impl Chat {
             c.shade(x, y - 4, w, h + 4, 0x05080C, 150);
             c.outline(x, y - 4, w, h + 4, 0x2C4458);
         }
-        for (i, (parts, alpha)) in rows.iter().enumerate() {
+        self.names.clear();
+        for (i, (parts, alpha, who)) in rows.iter().enumerate() {
             let ry = y + i as i32 * row;
             let mut px = x + 8;
+            if let (Some((id, name, kind)), Some((head, _))) = (who, parts.first()) {
+                // The whole line of a trade request; otherwise the name.
+                let wide = if *kind == KIND_TRADE { parts.iter().map(|(t, _)| small.width(t)).sum() } else { small.width(head.trim_end_matches([':', ' '])) };
+                self.names.push(NameHit { rect: (px, ry, wide, row), id: *id, name: name.clone(), kind: *kind });
+            }
             for (text, col) in parts {
                 let col = if *alpha < 256 { fade_to(*col, *alpha) } else { *col };
                 if *alpha > 40 {

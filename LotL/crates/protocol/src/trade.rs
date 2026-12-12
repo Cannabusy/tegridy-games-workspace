@@ -34,8 +34,109 @@ pub const TR_VAULT_SORT: u8 = 11;
 /// Swap bank slot `a` with worn slot `b` (weapon, ability, armour, ring): wear gear straight
 /// from the bank, or bank what you wear. What goes on must fit the slot and the class.
 pub const TR_VAULT_WEAR: u8 = 12;
+/// Player-to-player trades, in Pocket Dim (see `BarterState`). Ask the character `code` (an
+/// entity id) to trade; if they asked first, the trade opens.
+pub const TR_P_ASK: u8 = 13;
+/// Put pack slot `a` on the open trade, or take it back off.
+pub const TR_P_OFFER: u8 = 14;
+/// Offer `price` banked gold on the open trade.
+pub const TR_P_GOLD: u8 = 15;
+/// Accept the open trade as it stands at offer revision `qty`.
+pub const TR_P_ACCEPT: u8 = 16;
+/// Close the open trade (or withdraw an ask).
+pub const TR_P_CANCEL: u8 = 17;
 
 pub const S_TRADE: u8 = 6;
+/// A player-to-player trade: the player's own and the other side's offer. Sent when it
+/// changes, and once more when it ends (`partner` then says with whom, `ended` why).
+pub const S_BARTER: u8 = 7;
+/// Items each side may offer.
+pub const BARTER_SLOTS: usize = 12;
+pub const BARTER_BYTES: usize = 1 + 4 + 4 + 2 + 1 + 1 + 1 + 2 * BARTER_SIDE_BYTES;
+pub const BARTER_SIDE_BYTES: usize = 8 + 1 + 2 + BARTER_SLOTS * 9;
+/// Why a trade ended (`BarterState::ended`): still open, done, the other side closed it, you
+/// did, too far apart, someone left Pocket Dim.
+pub const BARTER_OPEN: u8 = 0;
+pub const BARTER_DONE: u8 = 1;
+pub const BARTER_THEY_CANCELLED: u8 = 2;
+pub const BARTER_YOU_CANCELLED: u8 = 3;
+pub const BARTER_FAR: u8 = 4;
+pub const BARTER_LEFT: u8 = 5;
+/// A note on an open trade: you have no room, they have no room, gold missing.
+pub const BARTER_NOTE_YOUR_ROOM: u8 = 1;
+pub const BARTER_NOTE_THEIR_ROOM: u8 = 2;
+pub const BARTER_NOTE_GOLD: u8 = 3;
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct BarterOffer {
+    pub gold: u64,
+    pub accepted: bool,
+    /// The gold went down at some point in this trade.
+    pub gold_cut: bool,
+    /// Positions whose item was taken back or swapped (a bit each): they pulse red.
+    pub changed: u16,
+    /// The pack slot at each position (255: empty; only meaningful for your own side).
+    pub slots: [u8; BARTER_SLOTS],
+    pub items: [u64; BARTER_SLOTS],
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct BarterState {
+    /// Goes up with every change the player can see.
+    pub rev: u32,
+    /// The offer revision: an accept names it.
+    pub offer_rev: u32,
+    /// The other character (entity id).
+    pub partner: u16,
+    pub ended: u8,
+    pub note: u8,
+    pub open: bool,
+    pub mine: BarterOffer,
+    pub theirs: BarterOffer,
+}
+
+impl BarterState {
+    pub fn encode(&self, out: &mut Vec<u8>) {
+        out.push(S_BARTER);
+        out.extend_from_slice(&self.rev.to_le_bytes());
+        out.extend_from_slice(&self.offer_rev.to_le_bytes());
+        out.extend_from_slice(&self.partner.to_le_bytes());
+        out.extend_from_slice(&[self.ended, self.note, self.open as u8]);
+        for o in [&self.mine, &self.theirs] {
+            out.extend_from_slice(&o.gold.to_le_bytes());
+            out.push(o.accepted as u8 | (o.gold_cut as u8) << 1);
+            out.extend_from_slice(&o.changed.to_le_bytes());
+            out.extend_from_slice(&o.slots);
+            for i in &o.items {
+                out.extend_from_slice(&i.to_le_bytes());
+            }
+        }
+    }
+
+    pub fn decode(b: &[u8]) -> Option<Self> {
+        if b.len() != BARTER_BYTES || b[0] != S_BARTER {
+            return None;
+        }
+        let mut r = Reader(b, 1);
+        let (rev, offer_rev) = (r.u32()?, r.u32()?);
+        let partner = u16::from_le_bytes(r.take::<2>()?);
+        let (ended, note, open) = (r.u8()?, r.u8()?, r.u8()? != 0);
+        let mut side = || -> Option<BarterOffer> {
+            let gold = r.u64()?;
+            let flags = r.u8()?;
+            let changed = u16::from_le_bytes(r.take::<2>()?);
+            let slots = r.take::<BARTER_SLOTS>()?;
+            let mut items = [0; BARTER_SLOTS];
+            for i in &mut items {
+                *i = r.u64()?;
+            }
+            Some(BarterOffer { gold, accepted: flags & 1 != 0, gold_cut: flags & 2 != 0, changed, slots, items })
+        };
+        let mine = side()?;
+        let theirs = side()?;
+        Some(BarterState { rev, offer_rev, partner, ended, note, open, mine, theirs })
+    }
+}
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct TradeReq {
@@ -198,5 +299,13 @@ mod tests {
         st.encode(&mut out);
         assert_eq!(TradeState::decode(&out), Some(st));
         assert_eq!(TradeState::decode(&out[..out.len() - 1]), None);
+        let mut b = BarterState { rev: 9, offer_rev: 4, partner: 77, ended: 0, note: 2, open: true, ..Default::default() };
+        b.mine.items[3] = 0xABCD;
+        b.mine.slots = [255; BARTER_SLOTS];
+        b.theirs = BarterOffer { gold: 1234, accepted: true, gold_cut: true, changed: 5, slots: [1; BARTER_SLOTS], items: [42; BARTER_SLOTS] };
+        let mut out = Vec::new();
+        b.encode(&mut out);
+        assert_eq!(out.len(), BARTER_BYTES);
+        assert_eq!(BarterState::decode(&out), Some(b));
     }
 }

@@ -280,6 +280,12 @@ pub struct Game {
     pub lairs: Vec<u8>,
     /// Bank, offers and market prices, while in a safe place (see `trade.rs`).
     pub trade: Option<TradeState>,
+    /// The open player-to-player trade (`barter.rs`), if any.
+    pub barter: Option<BarterState>,
+    /// How the last trade ended (why, with whom, when), for the window's closing note.
+    pub barter_ended: Option<(u8, u16, f64)>,
+    /// Players who asked to trade: their character, name, and when they asked.
+    pub barter_asks: Vec<(u16, String, f64)>,
     /// Every instance a portal has told us about: slot -> (its map's seed, which dungeon).
     routes: HashMap<u8, (u32, u8)>,
     /// The instance whose map is carved here now: (slot, seed).
@@ -372,6 +378,9 @@ impl Game {
             bags: Vec::new(),
             prestige: [0; lw_shared::class::STAT_COUNT],
             trade: None,
+            barter: None,
+            barter_ended: None,
+            barter_asks: Vec::new(),
             portals: Vec::new(),
             realm: [0; lw_protocol::REALM_BYTES],
             lairs: Vec::new(),
@@ -565,6 +574,19 @@ impl Game {
                     .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: std::array::from_fn(|i| u64::from_le_bytes(r[4 + 8 * i..12 + 8 * i].try_into().unwrap())) })
                     .collect();
             }
+            Some(&S_BARTER) => {
+                if let Some(st) = BarterState::decode(b) {
+                    if st.open {
+                        self.barter_asks.retain(|a| a.0 != st.partner);
+                        self.barter = Some(st);
+                    } else if self.barter.take().is_some() {
+                        self.barter_ended = Some((st.ended, st.partner, arrival));
+                        if let Some(text) = crate::barter::Barter::ended_text(self) {
+                            self.chat.push(crate::chat::Line { name: String::new(), class: 0, text, at: arrival, kind: lw_protocol::chat::KIND_NOTICE, id: lw_protocol::chat::NOBODY });
+                        }
+                    }
+                }
+            }
             Some(&S_TRADE) => {
                 if let Some(st) = TradeState::decode(b) {
                     self.trade = Some(st);
@@ -602,6 +624,10 @@ impl Game {
                     // Ignored players say nothing, to you.
                     if l.kind != lw_protocol::chat::KIND_NOTICE && l.kind != lw_protocol::chat::KIND_TO && self.is_ignored(&l.name) {
                         return;
+                    }
+                    if l.kind == lw_protocol::chat::KIND_TRADE {
+                        self.barter_asks.retain(|a| a.0 != l.id);
+                        self.barter_asks.push((l.id, l.name.clone(), arrival));
                     }
                     self.chat.push(crate::chat::Line { name: l.name, class: l.class, text: l.text, at: arrival, kind: l.kind, id: l.id });
                     if self.chat.len() > crate::chat::KEEP {

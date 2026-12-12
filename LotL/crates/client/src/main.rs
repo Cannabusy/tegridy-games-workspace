@@ -25,6 +25,7 @@
 mod admin;
 mod prestige;
 mod audio;
+mod barter;
 mod assets;
 mod chat;
 mod cursor;
@@ -95,10 +96,15 @@ struct Args {
     /// Headless: once the admin panel is open, send these requests (`op:arg:text;...`), aimed
     /// at the first other player listed (testing the server's admin checks).
     admin_do: Option<String>,
+    /// Headless: walk up to this player and trade with them (`--trade-steps` says what to do).
+    trade: Option<String>,
+    trade_steps: String,
+    /// Headless: right-click this player once they are in view (the trade menu).
+    trade_menu: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -118,6 +124,9 @@ fn args() -> Args {
             "--report-send" => a.report_send = true,
             "--admin-tab" => a.admin_tab = it.next(),
             "--admin-do" => a.admin_do = it.next(),
+            "--trade" => a.trade = it.next(),
+            "--trade-menu" => a.trade_menu = it.next(),
+            "--trade-steps" => a.trade_steps = it.next().unwrap_or_default(),
             "--frames" => a.frames = it.next().and_then(|v| v.parse().ok()).unwrap_or(600),
             "--angle" => a.angle = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.0),
             "--shot" => a.shot = it.next(),
@@ -449,6 +458,8 @@ fn main() {
     let mut stations = trade::Trade::default();
     let mut ascend = prestige::Prestige::default();
     let mut talk = chat::Chat::default();
+    let mut barter = barter::Barter::default();
+    let mut trade_script = barter::Script::default();
     let mut admin = admin::Admin::default();
     let mut reporter = report::Reporter::default();
     let mut last_said = 0.0;
@@ -572,6 +583,10 @@ fn main() {
                     }
                 }
             }
+            // The trade window's gold box, while it has the keyboard.
+            if let Some(r) = barter.keys(&mut ev, g) {
+                g.trade_req(link, &r);
+            }
             // Chat first: while a line is being typed, the keys are the chat's alone.
             let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !g.pets.open && !reporter.open && g.have_state;
             if let Some(text) = talk.keys(&mut ev, can_talk) {
@@ -610,7 +625,7 @@ fn main() {
                 g.pets.open = false;
             } else if settings.binding.is_some() {
                 // Esc while choosing a key on the Controls page only cancels that.
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc())) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (barter.esc(g) || reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -692,6 +707,12 @@ fn main() {
                         g.action(link, kind, 0, 0);
                     }
                     Controls { mv, ..Controls::default() }
+                } else if let (true, Some(name)) = (args.headless, args.trade.as_deref()) {
+                    let (mv, r) = trade_script.tick(g, name, &args.trade_steps, now);
+                    if let Some(r) = r {
+                        g.trade_req(link, &r);
+                    }
+                    Controls { mv, ..Controls::default() }
                 } else if args.headless {
                     let (c, act) = autopilot(g, now, args.dungeon, keyed);
                     if let (Some((kind, a)), true) = (act, now - last_act > 0.5) {
@@ -701,7 +722,7 @@ fn main() {
                     }
                     c
                 } else {
-                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy, drink, at_portal || at_station, !hud.busy)
+                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy && !barter.busy, drink, at_portal || at_station, !hud.busy)
                 };
                 drink = [false; QUICK_SLOTS];
                 let c = if settings.aim_assist { aim_assist(g, now, c) } else { c };
@@ -733,6 +754,8 @@ fn main() {
             meter.sprites = g.ents.len() + 1;
             meter.bullets = g.vols.iter().map(|v| v.live.count_ones() as usize).sum();
             hud.keys = settings.keys;
+            hud.barter_open = g.barter.is_some();
+            hud.offered = barter::Barter::offered(g);
             for act in ui::hud(&mut canvas, &art, g, &ev, &meter, &mut hud, &view, now, autofire) {
                 match act {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
@@ -748,6 +771,7 @@ fn main() {
                             g.trade_req(link, &req);
                         }
                     }
+                    ui::Act::Offer(slot) => g.trade_req(link, &TradeReq { op: TR_P_OFFER, a: slot, ..TradeReq::default() }),
                     ui::Act::Prompt(text) => talk.start(&text),
                     ui::Act::Say(text) => {
                         link.send(&lw_protocol::chat::encode_say(&text));
@@ -757,6 +781,17 @@ fn main() {
                 }
             }
             talk.draw(&mut canvas, &art, &ev, &g.chat, view_w, now, settings.chat_filter);
+            // Player trades: the right-click menu, a request card, the trade window.
+            if let Some(name) = args.trade_menu.clone().filter(|_| g.ticks > 120) {
+                if barter.right_click_on(g, &view, now, &name) {
+                    args.trade_menu = None;
+                }
+            }
+            for r in barter.frame(&mut canvas, &art, g, &ev, &view, view_w, now, &talk.names, hud.busy || stations.busy) {
+                g.trade_req(link, &r);
+            }
+            barter::Barter::toast(&mut canvas, &art, g, view_w, now);
+            hud.busy |= barter.busy;
             restart::draw(&mut canvas, &art, g, view_w, now);
             // The admin panel (admin accounts only: the server decides) and the bug report button.
             let (reqs, over_admin) = admin.frame(&mut canvas, &art, g, &ev, view_w, now);
@@ -846,7 +881,7 @@ fn main() {
                 None => {}
             }
             // The item being carried, over every window.
-            ui::draw_tips(&mut canvas, &art, &ev, &[stations.tip.as_ref(), hud.item_tip.as_ref()]);
+            ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), hud.item_tip.as_ref()]);
             ui::draw_drag(&mut canvas, &art, g, &ev, &hud);
             stations.carried(&mut canvas, &art, &ev);
             hud.carrying = stations.carry.is_some();
@@ -900,6 +935,8 @@ fn main() {
         }
         if lost {
             stations = trade::Trade::default();
+            barter = barter::Barter::default();
+            trade_script = barter::Script::default();
             admin = admin::Admin::default();
             reporter.open = false;
             session = None;

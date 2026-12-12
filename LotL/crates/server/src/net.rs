@@ -68,6 +68,8 @@ struct Conn {
     pet_rev: u32,
     /// The crafting stations revision this client was last sent (none yet: `None`).
     shop_rev: Option<u32>,
+    /// The player-to-player trade state last sent.
+    barter_rev: u32,
     /// The trade state revision this client was last sent.
     trade_rev: u32,
     /// The last chat line sent to this connection, and when it last spoke.
@@ -131,6 +133,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 inv_rev: 0,
                 pet_rev: 0,
                 shop_rev: None,
+                barter_rev: 0,
                 trade_rev: 0,
                 chat_seen: 0,
                 chat_mine_after: 0,
@@ -169,6 +172,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     }
                     c.ch = ch;
                     c.shop_rev = None;
+                    c.barter_rev = 0;
                     c.last_snap = frame.tick;
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &payload, None);
                 }
@@ -210,6 +214,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.workshop(ch)) {
                     if Some(rev) != c.shop_rev {
                         c.shop_rev = Some(rev);
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+                // A player-to-player trade: when it changes, and once when it ends.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.barter(ch)) {
+                    if rev != c.barter_rev {
+                        c.barter_rev = rev;
                         ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
                     }
                 }

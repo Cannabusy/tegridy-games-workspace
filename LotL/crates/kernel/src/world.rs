@@ -27,6 +27,9 @@ pub mod pets;
 /// The hideout's crafting stations: forge, workbench, enchanting and alchemy tables.
 #[path = "stations.rs"]
 pub mod stations;
+/// Player-to-player trades in Pocket Dim.
+#[path = "barter.rs"]
+pub mod barter;
 
 pub const NONE: u32 = u32::MAX;
 /// The `camp` of a monster that roams its danger ring instead of guarding a place: when it
@@ -116,6 +119,16 @@ pub enum Command {
     Collect { slot: u8 },
     /// Look up the market for one thing: it is reported back with the trade state.
     Quote { code: u64 },
+    /// Ask another player to trade, in Pocket Dim; if they asked first, the trade opens.
+    BarterAsk { target: u32 },
+    /// Put the item in this pack slot on the open trade, or take it back off.
+    BarterOffer { pack: u8 },
+    /// Offer this much banked gold on the open trade.
+    BarterGold { gold: i64 },
+    /// Accept the open trade as it stands at this offer revision.
+    BarterAccept { rev: u32 },
+    /// Close the open trade, or withdraw an ask.
+    BarterCancel,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -683,6 +696,12 @@ pub struct World {
     pub pets: Vec<crate::pet::Book>,
     /// Each character's crafting stations (by id; missing: all at tier 1).
     pub workshops: Vec<crate::workshop::Workshop>,
+    /// Open player-to-player trades (`barter`), asks waiting for an answer, and per character
+    /// the trade state's revision and how their last trade ended (and with whom).
+    pub barters: Vec<barter::Barter>,
+    pub barter_asks: Vec<barter::Ask>,
+    pub barter_rev: Vec<u32>,
+    pub barter_end: Vec<(u8, u32)>,
     pub stats: TickStats,
     /// Origins of the volleys created this tick: what replication would send as events.
     pub spawned: Vec<V2>,
@@ -926,6 +945,10 @@ impl World {
             chronicle: Vec::new(),
             pets: Vec::new(),
             workshops: Vec::new(),
+            barters: Vec::new(),
+            barter_asks: Vec::new(),
+            barter_rev: Vec::new(),
+            barter_end: Vec::new(),
             stats: TickStats::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
@@ -1282,6 +1305,7 @@ impl World {
             self.sync_stock(id);
         }
         self.commands = cmds;
+        self.barter_step();
 
         // 2. Characters: respawn, cooldowns, movement, regeneration, attacks, abilities.
         let side = self.side;
@@ -2980,6 +3004,7 @@ impl World {
                 return;
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
+            Command::BarterAsk { .. } | Command::BarterOffer { .. } | Command::BarterGold { .. } | Command::BarterAccept { .. } | Command::BarterCancel => return self.barter_command(id, cmd),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
             Command::Workshop { op, a, b } => return self.workshop_command(id, op, a, b),
             // Residents trade on the same Market as players: what they want to sell and buy

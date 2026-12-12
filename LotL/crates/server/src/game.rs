@@ -343,6 +343,43 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "Gold purchases are not open yet.");
                     shared.chat.lock().unwrap().push_to(Some(ch), note);
                 }
+                Cmd::Trade { ch, req } if req.op == TR_P_ASK => {
+                    // A trade ask: the other player hears of it (a line they can click, and a
+                    // card), unless they ignore the asker; the asker hears why not, if not.
+                    use lw_protocol::chat::{encode_line, KIND_NOTICE, KIND_TRADE, NOBODY};
+                    let online = online_players(&h, &accounts, &owners);
+                    let target = req.code as u32;
+                    let (Some(me), Some(them)) = (online.iter().find(|o| o.ch == ch), online.iter().find(|o| o.ch == target)) else {
+                        let note = encode_line(KIND_NOTICE, 0, NOBODY, "", "They are not taking trades.");
+                        shared.chat.lock().unwrap().push_to(Some(ch), note);
+                        continue;
+                    };
+                    let mut log = shared.chat.lock().unwrap();
+                    match h.world.barter_check(ch, target) {
+                        Err(why) => {
+                            let mut why = why.to_string();
+                            why[..1].make_ascii_uppercase();
+                            log.push_to(Some(ch), encode_line(KIND_NOTICE, 0, NOBODY, "", &format!("Can't trade with {}: {why}", them.name)));
+                        }
+                        Ok(true) => h.world.command(ch, lw_kernel::world::Command::BarterAsk { target }),
+                        Ok(false) => {
+                            let near = h.world.chars[ch as usize].pos.dist2(h.world.chars[target as usize].pos) <= lw_kernel::fx::sq(lw_kernel::world::barter::BARTER_REACH);
+                            let answer = h.world.barter_asks.iter().any(|&(f, t, until)| f == target && t == ch && until > h.world.tick);
+                            let pending = h.world.barter_asks.iter().any(|&(f, t, until)| f == ch && t == target && until > h.world.tick);
+                            if pending {
+                                // Asked already and still waiting: say nothing twice.
+                            } else if answer && !near {
+                                log.push_to(Some(ch), encode_line(KIND_NOTICE, 0, NOBODY, "", &format!("Walk up to {} (within 3 tiles) to trade.", them.name)));
+                            } else {
+                                h.world.command(ch, lw_kernel::world::Command::BarterAsk { target });
+                                log.push_to(Some(ch), encode_line(KIND_NOTICE, 0, NOBODY, "", &format!("Sending a trade request to {}.", them.name)));
+                                if !social.ignores(&them.account, &me.name) {
+                                    log.push_to(Some(target), encode_line(KIND_TRADE, me.class, ch as u16, &me.name, "wants to trade with you."));
+                                }
+                            }
+                        }
+                    }
+                }
                 Cmd::Trade { ch, req } => trade(&mut h, ch, req),
                 Cmd::Chat { ch, text } => {
                     // Said under the character's name (its account's username), or a command:
@@ -1113,6 +1150,10 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         TR_VAULT_UPGRADE => Command::VaultUpgrade,
         TR_VAULT_SORT => Command::VaultSort,
         TR_VAULT_WEAR => Command::VaultWear { slot: r.a, worn: r.b },
+        TR_P_OFFER => Command::BarterOffer { pack: r.a },
+        TR_P_GOLD => Command::BarterGold { gold: r.price as i64 },
+        TR_P_ACCEPT => Command::BarterAccept { rev: r.qty },
+        TR_P_CANCEL => Command::BarterCancel,
         _ => return,
     };
     h.world.command(ch, cmd);

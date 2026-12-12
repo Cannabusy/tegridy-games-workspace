@@ -187,6 +187,10 @@ pub struct Hud {
     pub drop_zone: Option<(i32, i32, i32, i32)>,
     /// The Market window is open: clicking a pack item offers it for sale.
     pub market_open: bool,
+    /// A player trade is open: clicking a pack item puts it on the trade (or takes it off).
+    pub barter_open: bool,
+    /// Pack slots on the open trade (a bit each): drawn dimmed.
+    pub offered: u32,
     was_down: bool,
     last_click: (u8, f64),
     /// The performance panel is showing.
@@ -346,6 +350,8 @@ pub enum Act {
     WornToBank(u8),
     /// Sell what is in this pack slot at the open Market.
     Sell(u8),
+    /// Put this pack slot on the open player trade, or take it back off.
+    Offer(u8),
     Use(u8),
     /// Drink from a quick slot: 0 health, 1 mana, 2 Fury, 3 Warding.
     Drink(u8),
@@ -904,13 +910,21 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     c.fill(sx + S - 7 - k * 6, sy + 4, 4, 4, it.rarity_color());
                 }
             }
+            // On the open trade: dimmed, so what is left to offer stands out.
+            if (AT_PACK..AT_BAG).contains(&at) && st.offered >> (at - AT_PACK) & 1 != 0 {
+                c.shade(sx + 2, sy + 2, S - 4, S - 4, 0x000000, 150);
+            }
         }
     }
 
     // A right-click equips, swaps or takes off (what a double-click does).
     if rclick && st.drag.is_none() {
         if let Some(at) = hover.filter(|&at| held(g, at) != 0 && at < AT_QUICK) {
-            acts.extend(quick_move(g, at));
+            if st.barter_open && (AT_PACK..AT_BAG).contains(&at) {
+                acts.push(Act::Offer(at - AT_PACK));
+            } else {
+                acts.extend(quick_move(g, at));
+            }
         }
     }
     // Mouse: a press picks an item up, a release puts it down, a quick second click acts.
@@ -924,6 +938,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 st.drag = Some(at);
                 st.last_click = (255, 0.0);
             }
+        } else if let Some(at) = hover.filter(|&at| st.barter_open && (AT_PACK..AT_BAG).contains(&at) && held(g, at) != 0) {
+            // A player trade is open: click what to put on it (again to take it back).
+            acts.push(Act::Offer(at - AT_PACK));
         } else if let Some(at) = hover.filter(|&at| st.market_open && (AT_PACK..AT_BAG).contains(&at) && held(g, at) != 0) {
             // At the Market, as in RuneScape: click what you want to sell.
             acts.push(Act::Sell(at - AT_PACK));

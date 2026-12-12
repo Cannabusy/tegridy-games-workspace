@@ -50,6 +50,9 @@ pub const KIND_WORLD: u8 = 0;
 pub const KIND_FROM: u8 = 1;
 pub const KIND_TO: u8 = 2;
 pub const KIND_NOTICE: u8 = 3;
+/// A player (`id`, `name`) asks you to trade: clicking the line, or the card it brings up,
+/// asks them back.
+pub const KIND_TRADE: u8 = 4;
 
 /// A line of chat as the client gets it. `id` is the speaker's character (its entity id on
 /// this world), or `NOBODY` for a whisper from another world or a notice.
