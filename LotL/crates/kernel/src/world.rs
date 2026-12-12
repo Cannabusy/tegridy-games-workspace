@@ -123,8 +123,6 @@ pub enum Command {
     BarterAsk { target: u32 },
     /// Put the item in this pack slot on the open trade, or take it back off.
     BarterOffer { pack: u8 },
-    /// Offer this much banked gold on the open trade.
-    BarterGold { gold: i64 },
     /// Accept the open trade as it stands at this offer revision.
     BarterAccept { rev: u32 },
     /// Close the open trade, or withdraw an ask.
@@ -3085,7 +3083,7 @@ impl World {
                 return;
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
-            Command::BarterAsk { .. } | Command::BarterOffer { .. } | Command::BarterGold { .. } | Command::BarterAccept { .. } | Command::BarterCancel => return self.barter_command(id, cmd),
+            Command::BarterAsk { .. } | Command::BarterOffer { .. } | Command::BarterAccept { .. } | Command::BarterCancel => return self.barter_command(id, cmd),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
             Command::Workshop { op, a, b } => return self.workshop_command(id, op, a, b),
             // Residents trade on the same Market as players: what they want to sell and buy

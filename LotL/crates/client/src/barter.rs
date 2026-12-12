@@ -3,7 +3,7 @@
 //! Right-click a player (or their name in the open chat) and pick "Trade <name>" from the
 //! list of everyone under the mouse. They see a purple line in chat and a small card; when
 //! they answer, the trade window opens for both. Click pack items to put them on the trade
-//! (again to take them back), type an amount of banked gold, and accept. Anything taken back
+//! (again to take them back), and accept. Gold is not traded (it is not an item). Anything taken back
 //! or swapped pulses red for the rest of the trade, and any change clears both accepts, so
 //! nobody can slip a worse item in at the last moment. Walking more than three tiles apart
 //! closes it. The server decides everything; this only draws it and sends requests.
@@ -11,7 +11,7 @@
 use crate::assets::{Art, ICON_FIT};
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, inside, Tip, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, inside, Tip, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, SOFT};
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::*;
 use lw_protocol::chat::{KIND_TRADE, NOBODY};
@@ -33,9 +33,6 @@ pub struct Barter {
     rmb_was: bool,
     /// The mouse is over a trade window, card or menu: a click there is not an attack.
     pub busy: bool,
-    /// The gold box: being typed in, and what is typed.
-    typing: bool,
-    gold: String,
     /// The offer revision last seen, when the other side's offer last changed, and their
     /// offer then (to tell their change from yours).
     seen_rev: u32,
@@ -75,13 +72,9 @@ fn under_mouse(g: &Game, v: &View, now: f64, mouse: (i32, i32)) -> Vec<(u16, Str
 }
 
 impl Barter {
-    /// Esc: closes the menu, stops typing gold, or declines the open trade. True if it took it.
+    /// Esc: closes the menu, or declines the open trade. True if it took it.
     pub fn esc(&mut self, g: &Game) -> bool {
         if self.menu.take().is_some() {
-            return true;
-        }
-        if self.typing {
-            self.typing = false;
             return true;
         }
         if g.barter.is_some() {
@@ -102,42 +95,6 @@ impl Barter {
         let ok = who.iter().any(|w| w.0 == id);
         self.menu = ok.then_some((at.0, at.1, who));
         ok
-    }
-
-    /// While the gold box has the keyboard, the keys are its alone. Returns a request to send.
-    pub fn keys(&mut self, ev: &mut Events, g: &Game) -> Option<TradeReq> {
-        if !self.typing || g.barter.is_none() {
-            self.typing = false;
-            return None;
-        }
-        for &ch in &ev.text {
-            if ch.is_ascii_digit() && self.gold.len() < 9 {
-                self.gold.push(ch);
-            }
-            // RuneScape's shorthand: 10k, 2m.
-            if (ch == 'k' || ch == 'K' || ch == 'm' || ch == 'M') && !self.gold.is_empty() && self.gold.len() < 7 {
-                self.gold.push_str(if ch.eq_ignore_ascii_case(&'k') { "000" } else { "000000" });
-            }
-        }
-        if ev.hit(KEY_BACK) {
-            self.gold.pop();
-        }
-        let mut out = None;
-        if ev.hit(KEY_ENTER) {
-            out = Some(self.send_gold(g));
-        }
-        ev.keys = [false; 256];
-        ev.pressed.retain(|&k| k == KEY_ESC);
-        ev.text.clear();
-        out
-    }
-
-    fn send_gold(&mut self, g: &Game) -> TradeReq {
-        self.typing = false;
-        let bank = g.trade.as_ref().map_or(g.me.gold as u64, |t| t.bank);
-        let n = self.gold.parse::<u64>().unwrap_or(0).min(bank).min(u32::MAX as u64);
-        self.gold = if n == 0 { String::new() } else { n.to_string() };
-        req(TR_P_GOLD, 0, 0, 0, n as u32)
     }
 
     /// The right-click menu (in the world, or on a name in the open chat), the request card,
@@ -239,8 +196,6 @@ impl Barter {
         match g.barter {
             Some(st) => self.window(c, art, g, ev, &st, view_w, now, &mut out),
             None => {
-                self.typing = false;
-                self.gold.clear();
                 self.theirs_seen = None;
                 self.seen_rev = 0;
             }
@@ -254,19 +209,16 @@ impl Barter {
         let them = g.names.get(&st.partner).cloned().unwrap_or_else(|| "them".into());
         // When their offer changes, Accept waits a moment.
         if st.offer_rev != self.seen_rev {
-            if self.theirs_seen.is_some_and(|t| t.items != st.theirs.items || t.gold != st.theirs.gold) {
+            if self.theirs_seen.is_some_and(|t| t.items != st.theirs.items) {
                 self.theirs_at = now;
             }
             self.seen_rev = st.offer_rev;
             self.theirs_seen = Some(st.theirs);
-            if !self.typing {
-                self.gold = if st.mine.gold == 0 { String::new() } else { st.mine.gold.to_string() };
-            }
         }
 
         let grid_w = COLS * PITCH - (PITCH - S);
         let rows = (BARTER_SLOTS as i32 + COLS - 1) / COLS;
-        let (w, h) = (16 + grid_w + 28 + grid_w + 16, 44 + 22 + rows * PITCH + 38 + 26 + 40);
+        let (w, h) = (16 + grid_w + 28 + grid_w + 16, 44 + 22 + rows * PITCH + 8 + 26 + 40);
         let (x, y) = ((view_w - w) / 2, ((c.h as i32 - h) / 2 - 30).max(40));
         c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 90);
         c.panel(x, y, w, h, PANEL, ACCENT);
@@ -287,7 +239,6 @@ impl Barter {
         };
 
         let top = y + 44;
-        let bank = g.trade.as_ref().map_or(g.me.gold as u64, |t| t.bank);
         for (k, (label, offer, mine)) in [("Your offer", &st.mine, true), (them.as_str(), &st.theirs, false)].into_iter().enumerate() {
             let gx = x + 16 + k as i32 * (grid_w + 28);
             let head = if mine { label.to_string() } else { format!("{label}'s offer") };
@@ -331,47 +282,15 @@ impl Barter {
                 let hint = "Click items in your pack";
                 c.text(small, gx + (grid_w - small.width(hint)) / 2, gy + rows * PITCH / 2 - 10, hint, 0x3D4E5E);
             }
-            // Gold, from the bank.
-            let gy = gy + rows * PITCH + 4;
-            let bw = grid_w;
-            let hot = mine && inside(ev, gx, gy, bw, 28);
-            c.fill(gx, gy, bw, 28, 0x060B11);
-            c.outline(gx, gy, bw, 28, if self.typing && mine { ACCENT } else if hot { SOFT } else { LINE });
-            match art.named_icon("coin") {
-                Some(s) => c.blit_scaled(s, gx + 14, gy + 14, 0.55, &Look::PLAIN),
-                None => c.disc((gx + 14) as f32, (gy + 14) as f32, 6.0, 0xFFD24A, 256),
-            }
-            let shown = if mine && self.typing {
-                format!("{}{}", self.gold, if (now * 2.0) as i64 % 2 == 0 { "|" } else { "" })
-            } else {
-                crate::trade::gold_text(offer.gold)
-            };
-            c.text(small, gx + 28, gy + 5, &shown, RESIN);
-            if mine {
-                let of = format!("of {}", crate::trade::gold_text(bank));
-                c.text(small, gx + bw - small.width(&of) - 8, gy + 5, &of, MUTE);
-                if ev.click {
-                    if hot {
-                        self.typing = true;
-                        self.gold.clear();
-                    } else if self.typing {
-                        out.push(self.send_gold(g));
-                    }
-                }
-            }
-            if offer.gold_cut {
-                red(c, gx, gy, bw, 28);
-            }
         }
 
         // What is going on, then the buttons.
-        let sy = top + 22 + rows * PITCH + 4 + 36;
+        let sy = top + 22 + rows * PITCH + 8;
         let wait = ACCEPT_WAIT - (now - self.theirs_at);
         let (line, col) = match st.note {
             BARTER_NOTE_YOUR_ROOM => ("You don't have enough pack space.".to_string(), EMBER),
             BARTER_NOTE_THEIR_ROOM => (format!("{them} doesn't have enough pack space."), EMBER),
-            BARTER_NOTE_GOLD => ("Someone's bank no longer holds that gold.".to_string(), EMBER),
-            _ if st.theirs.changed != 0 || st.theirs.gold_cut => (format!("{them} took something back. Check the red slots."), 0xFF6A5A),
+            _ if st.theirs.changed != 0 => (format!("{them} took something back. Check the red slots."), 0xFF6A5A),
             _ if st.theirs.accepted && !st.mine.accepted => (format!("{them} has accepted."), 0x58E86E),
             _ if st.mine.accepted => (format!("Waiting for {them}..."), SOFT),
             _ => (String::new(), MUTE),
@@ -381,11 +300,7 @@ impl Barter {
         let ready = wait <= 0.0 && !st.mine.accepted;
         let label = if wait > 0.0 && !st.mine.accepted { format!("Accept ({:.0})", wait.ceil()) } else { "Accept".to_string() };
         if button(c, body, ev, x + w / 2 - 136, by, 128, 32, &label, ready) {
-            if self.typing {
-                out.push(self.send_gold(g));
-            } else {
-                out.push(req(TR_P_ACCEPT, 0, 0, st.offer_rev, 0));
-            }
+            out.push(req(TR_P_ACCEPT, 0, 0, st.offer_rev, 0));
         }
         if button(c, body, ev, x + w / 2 + 8, by, 128, 32, "Decline", true) {
             out.push(req(TR_P_CANCEL, 0, 0, 0, 0));
@@ -422,7 +337,7 @@ impl Barter {
 }
 
 /// Headless testing: walk up to the player `name`, ask them to trade, then run `steps`
-/// (`offer:N`, `gold:N`, `accept`, `wait`; split by `;`), one about every 0.8 seconds.
+/// (`offer:N`, `accept`, `wait`; split by `;`), one about every 0.8 seconds.
 #[derive(Default)]
 pub struct Script {
     last: f64,
@@ -450,7 +365,6 @@ impl Script {
         let n: u32 = n.parse().unwrap_or(0);
         (None, match op {
             "offer" => Some(req(TR_P_OFFER, n as u8, 0, 0, 0)),
-            "gold" => Some(req(TR_P_GOLD, 0, 0, 0, n)),
             "accept" => Some(req(TR_P_ACCEPT, 0, 0, st.offer_rev, 0)),
             _ => None,
         })

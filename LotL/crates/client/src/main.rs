@@ -583,10 +583,6 @@ fn main() {
                     }
                 }
             }
-            // The trade window's gold box, while it has the keyboard.
-            if let Some(r) = barter.keys(&mut ev, g) {
-                g.trade_req(link, &r);
-            }
             // Chat first: while a line is being typed, the keys are the chat's alone.
             let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !g.pets.open && !reporter.open && g.have_state;
             if let Some(text) = talk.keys(&mut ev, can_talk) {

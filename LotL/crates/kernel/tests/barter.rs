@@ -7,7 +7,7 @@ use lw_kernel::item;
 use lw_kernel::world::barter::*;
 use lw_kernel::world::{Command, Kind, World};
 
-/// Two players side by side in Pocket Dim, each with some gold in the bank.
+/// Two players side by side in Pocket Dim, .
 fn world() -> (World, u32, u32) {
     let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
     let mut w = World::new(WorldConfig::for_seats(5, 16), content);
@@ -46,7 +46,6 @@ fn both_accept_and_everything_changes_hands_at_once() {
     open(&mut w, a, b);
     run(&mut w, a, Command::BarterOffer { pack: 3 });
     run(&mut w, b, Command::BarterOffer { pack: 7 });
-    run(&mut w, b, Command::BarterGold { gold: 120 });
     let rev = w.barter_of(a).unwrap().offer_rev;
     // An accept for an offer that has since changed does nothing.
     run(&mut w, a, Command::BarterAccept { rev: rev - 1 });
@@ -58,7 +57,7 @@ fn both_accept_and_everything_changes_hands_at_once() {
     assert_eq!(w.barter_end_of(a), (END_DONE, b));
     assert!(w.chars[a as usize].pack.contains(&bow) && !w.chars[a as usize].pack.contains(&sword));
     assert!(w.chars[b as usize].pack.contains(&sword) && !w.chars[b as usize].pack.contains(&bow));
-    assert_eq!((w.chars[a as usize].bank, w.chars[b as usize].bank), (banks.0 + 120, banks.1 - 120));
+    assert_eq!((w.chars[a as usize].bank, w.chars[b as usize].bank), banks, "gold is not traded");
     w.audit().expect("nothing minted or burned");
 }
 
@@ -82,11 +81,6 @@ fn a_change_clears_accepts_and_flags_what_was_taken_back() {
     run(&mut w, a, Command::MoveItem { from: item::AT_PACK + 1, to: item::AT_PACK + 9 });
     let t = *w.barter_of(a).unwrap();
     assert_eq!(t.sides[t.side_of(a).unwrap()].count(), 0);
-    // Lowered gold is flagged too.
-    run(&mut w, b, Command::BarterGold { gold: 300 });
-    run(&mut w, b, Command::BarterGold { gold: 50 });
-    let t = *w.barter_of(b).unwrap();
-    assert!(t.sides[t.side_of(b).unwrap()].gold_cut);
 }
 
 #[test]

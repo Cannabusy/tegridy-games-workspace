@@ -1,15 +1,15 @@
 //! Player-to-player trades, in Pocket Dim, the way RuneScape does them.
 //!
 //! One player asks another (right-click them, or their name in chat); when the other asks
-//! back, a trade opens between the two. Each puts pack items (up to `BARTER_SLOTS`) and banked
-//! gold on the table. Any change to either offer clears both accepts, and an item taken off
+//! back, a trade opens between the two. Each puts pack items (up to `BARTER_SLOTS`) on the
+//! table. Gold is not traded: it is not an item (Austin, 2026-12-12). Any change to either offer clears both accepts, and an item taken off
 //! or swapped is flagged so the other side's window pulses red on it for the rest of the
 //! trade. An accept names the offer revision it saw, so nothing can be slipped in between
 //! looking and clicking. When both have accepted the same offers, everything changes hands
 //! at once, or nothing does. Walking more than `BARTER_REACH` apart, leaving Pocket Dim or
 //! logging out ends it.
 //!
-//! Nothing is minted or burned: items move between packs and gold between banks.
+//! Nothing is minted or burned: items move between packs.
 
 use super::*;
 
@@ -39,8 +39,6 @@ pub const NOTE_NONE: u8 = 0;
 /// The first side (`sides[0]`) has no room for what it would get.
 pub const NOTE_ROOM_0: u8 = 1;
 pub const NOTE_ROOM_1: u8 = 2;
-/// Someone's bank no longer holds the gold they offered.
-pub const NOTE_GOLD: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BarterSide {
@@ -49,18 +47,14 @@ pub struct BarterSide {
     pub slots: [u8; BARTER_SLOTS],
     /// What was in that pack slot when it was offered.
     pub gear: [Gear; BARTER_SLOTS],
-    /// Banked gold offered.
-    pub gold: i64,
     pub accepted: bool,
     /// Offer positions whose item was taken back or swapped (a bit each).
     pub changed: u16,
-    /// The gold offered went down at some point.
-    pub gold_cut: bool,
 }
 
 impl BarterSide {
     fn new(who: u32) -> Self {
-        BarterSide { who, slots: [NO_SLOT; BARTER_SLOTS], gear: [0; BARTER_SLOTS], gold: 0, accepted: false, changed: 0, gold_cut: false }
+        BarterSide { who, slots: [NO_SLOT; BARTER_SLOTS], gear: [0; BARTER_SLOTS], accepted: false, changed: 0 }
     }
 
     pub fn count(&self) -> usize {
@@ -215,18 +209,6 @@ impl World {
                 }
                 self.barter_changed(k);
             }
-            Command::BarterGold { gold } => {
-                let Some(k) = self.barter_index(id) else { return };
-                let s = self.barters[k].side_of(id).unwrap();
-                let gold = gold.clamp(0, self.chars[id as usize].bank.max(0));
-                let side = &mut self.barters[k].sides[s];
-                if gold == side.gold {
-                    return;
-                }
-                side.gold_cut |= gold < side.gold;
-                side.gold = gold;
-                self.barter_changed(k);
-            }
             Command::BarterAccept { rev } => {
                 let Some(k) = self.barter_index(id) else { return };
                 if self.barters[k].offer_rev != rev {
@@ -256,12 +238,6 @@ impl World {
     fn barter_finish(&mut self, k: usize) {
         let b = self.barters[k];
         let [x, y] = b.sides;
-        for side in [&x, &y] {
-            if self.chars[side.who as usize].bank < side.gold {
-                self.barters[k].note = NOTE_GOLD;
-                return self.barter_unaccept(k);
-            }
-        }
         // Room: the empty pack slots, plus the ones the offer frees.
         for (s, (me, them)) in [(&x, &y), (&y, &x)].into_iter().enumerate() {
             let free = self.chars[me.who as usize].pack.iter().filter(|&&g| g == 0).count();
@@ -287,11 +263,8 @@ impl World {
             }
             c.inv_rev += 1;
         }
-        self.chars[x.who as usize].bank += y.gold - x.gold;
-        self.chars[y.who as usize].bank += x.gold - y.gold;
         for who in [x.who, y.who] {
             self.sync_stock(who);
-            self.exchange.rev[who as usize] += 1;
         }
         self.barter_close(k, 0, END_DONE, END_DONE);
     }
@@ -338,14 +311,6 @@ impl World {
                         side.changed |= 1 << at;
                         moved = true;
                     }
-                }
-                // Gold spent elsewhere comes down to what the bank holds.
-                let bank = self.chars[who].bank.max(0);
-                if self.barters[k].sides[s].gold > bank {
-                    let side = &mut self.barters[k].sides[s];
-                    side.gold = bank;
-                    side.gold_cut = true;
-                    moved = true;
                 }
             }
             if moved {

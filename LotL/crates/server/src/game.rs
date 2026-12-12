@@ -1151,7 +1151,6 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         TR_VAULT_SORT => Command::VaultSort,
         TR_VAULT_WEAR => Command::VaultWear { slot: r.a, worn: r.b },
         TR_P_OFFER => Command::BarterOffer { pack: r.a },
-        TR_P_GOLD => Command::BarterGold { gold: r.price as i64 },
         TR_P_ACCEPT => Command::BarterAccept { rev: r.qty },
         TR_P_CANCEL => Command::BarterCancel,
         _ => return,

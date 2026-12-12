@@ -57,14 +57,13 @@ pub fn build(world: &World) -> PetFrame {
 /// What `id` sees of their player-to-player trade (or how the last one ended).
 pub fn barter_state(world: &World, id: u32, rev: u32) -> BarterState {
     use lw_kernel::world::barter as b;
-    let offer = |s: &b::BarterSide| BarterOffer { gold: s.gold.max(0) as u64, accepted: s.accepted, gold_cut: s.gold_cut, changed: s.changed, slots: s.slots, items: s.gear };
+    let offer = |s: &b::BarterSide| BarterOffer { accepted: s.accepted, changed: s.changed, slots: s.slots, items: s.gear };
     match world.barter_of(id) {
         Some(t) => {
             let me = t.side_of(id).unwrap_or(0);
             let note = match t.note {
                 b::NOTE_ROOM_0 | b::NOTE_ROOM_1 if (t.note == b::NOTE_ROOM_0) == (me == 0) => BARTER_NOTE_YOUR_ROOM,
                 b::NOTE_ROOM_0 | b::NOTE_ROOM_1 => BARTER_NOTE_THEIR_ROOM,
-                b::NOTE_GOLD => BARTER_NOTE_GOLD,
                 _ => 0,
             };
             BarterState { rev, offer_rev: t.offer_rev, partner: t.sides[1 - me].who as u16, ended: BARTER_OPEN, note, open: true, mine: offer(&t.sides[me]), theirs: offer(&t.sides[1 - me]) }

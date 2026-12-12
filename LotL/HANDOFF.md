@@ -1503,19 +1503,19 @@ RuneScape-style trades between players, only in Pocket Dim (not hideouts, not re
   and a small card over the chat box ("X wants to trade", Trade / Decline, 30 s). Answering
   (the card, a click on the purple line, or asking back) opens the trade if the two stand within
   3 tiles; otherwise they are told to walk up. Asks can be made from about a screen away (16 tiles).
-- **The window** (`client/src/barter.rs`): your offer and theirs, 12 slots each, plus banked gold
-  (type an amount; `10k`/`2m` work). Click pack items in the sidebar to put them on (they dim
+- **The window** (`client/src/barter.rs`): your offer and theirs, 12 slots each, items only.
+  Gold is not traded (Austin: it is not an item; if gold ever becomes a stackable coin item it
+  trades like any item). Click pack items in the sidebar to put them on (they dim
   there), click them in the window (or again in the pack) to take them back.
-- **Safety:** any change to either offer clears both accepts. An item taken back or swapped, and
-  gold lowered, pulse red in both windows for the rest of the trade. Accept is greyed for 1.5 s
+- **Safety:** any change to either offer clears both accepts. An item taken back or swapped pulses red in both windows for the rest of the trade. Accept is greyed for 1.5 s
   after the other side's offer changes, and an accept names the offer revision it saw (the
   server ignores a stale one). Both must accept; then everything changes hands at once, or not at
-  all (no pack room or missing gold un-accepts with a note).
+  all (no pack room un-accepts with a note).
 - **Ends** when either walks more than 3 tiles away, leaves Pocket Dim, logs out, dies, or
   declines (Esc, x or Decline). A line in chat and a short note say how it ended.
 - **Code:** rules in `kernel/src/barter.rs` (`Command::Barter*`, `World::barters`, checked once a
   tick in `barter_step`; nothing minted or burned, tests in `kernel/tests/barter.rs`). Wire:
   `TR_P_ASK..TR_P_CANCEL` on `C_TRADE`, state in `S_BARTER` (`BarterState`), the ask line is chat
   `KIND_TRADE`. Server notices in `server/src/game.rs` (ignored players' asks are not shown).
-- **Headless test:** `lotl --headless --user A ... --trade B --trade-steps "offer:1;gold:30;wait;accept"`
+- **Headless test:** `lotl --headless --user A ... --trade B --trade-steps "offer:1;wait;accept"`
   walks to B and runs the steps; `--trade-menu B` right-clicks B for a screenshot.
