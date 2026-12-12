@@ -42,7 +42,7 @@ enum Wait {
 
 /// How long the game keeps trying to get back in after the connection drops, before it
 /// gives up and shows the login screen.
-pub const REJOIN_SECS: f64 = 45.0;
+pub const REJOIN_SECS: f64 = 10.0;
 /// Seconds between tries.
 const REJOIN_GAP: f64 = 2.0;
 
