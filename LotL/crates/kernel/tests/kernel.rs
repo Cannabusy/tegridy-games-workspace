@@ -1529,8 +1529,10 @@ fn hostile_commands_never_crash_or_mint() {
         w.set_online(id, true);
         w.command(id, Command::BuyGold { pack: 3 });
     }
+    w.set_today(20_799);
     w.step();
     let spots = [
+        town::station_at(w.town, town::WAYFINDER),
         town::station_at(w.town, town::HIDEOUT_PORTAL),
         town::station_at(w.town, town::SHOP),
         town::station_at(w.town, town::PRESTIGE),
@@ -1569,7 +1571,7 @@ fn hostile_commands_never_crash_or_mint() {
             w.chars[id as usize].pos = spots[below(mix(r ^ 5), spots.len() as u32) as usize];
         }
         let (x, y) = (next(), next());
-        let cmd = match below(mix(r ^ 6), 18) {
+        let cmd = match below(mix(r ^ 6), 19) {
             0 => Command::UseQuick(byte(x)),
             1 => Command::UseItem { slot: byte(x) },
             2 => Command::MoveItem { from: byte(x), to: byte(y) },
@@ -1587,6 +1589,7 @@ fn hostile_commands_never_crash_or_mint() {
             14 => Command::Recall,
             15 => Command::EnterRealm,
             16 => Command::Prestige { stat: byte(x) },
+            17 => Command::Journey { op: byte(x) % 8, a: byte(y) % 40, b: byte(mix(y)) % 3 },
             _ => Command::UseItem { slot: byte(x) & 7 },
         };
         w.command(id, cmd);

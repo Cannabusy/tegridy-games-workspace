@@ -201,7 +201,56 @@ All costs, timers and what the workbench/alchemy make are Claude's choices, open
 
 ## Missions, events, battle pass
 
-Not built yet; being built now (2026-12-12). Austin's spec: daily random simple missions (kill
-X of Y, find and turn in items to a quest NPC, clear dungeon X N times) with good rewards;
-world events and seasonal/holiday bosses with seasonal loot; then a monthly battle pass, a
-daily login reward calendar, and real payments. See [roadmap.md](roadmap.md).
+Built 2026-12-12 (protocol 39). Rules and every reward table: `shared/src/journey.rs`;
+authority: `kernel/src/journeys.rs`; client: `client/src/missions.rs`. A "journey" is the
+account's (like pets and stations): it moves with the playing character (`World::move_journey`
+from `move_purse`) and is saved as the `journey=` field. The kernel has no clock: the server
+calls `World::set_today(utc_day)` every tick; days are UTC days since 1970, months and holiday
+seasons come from them (`journey::civil`, `month_index`, `season_of`).
+
+**Daily missions** (the Wayfinder, `town::WAYFINDER` (6,-6) in Pocket Dim, skin `sand-nomad`;
+walk up, Space). Three a day, rolled at UTC midnight from the character seed and the day, for
+a level band (`journey::band`: level 1-2 = ring 1 ... level 19-20 = ring 10). Kinds:
+- Kill N of one realm monster kind near the band (`M_KILL`), counted for the killer and
+  everyone who shared the kill's XP.
+- Slay N realm elites (lair bosses, band 3+, `M_ELITE`).
+- Bring N herb/ore/essence (`M_BRING`), turned in at the Wayfinder (partial turn-ins count).
+- Bring one weapon/ability/armour/ring of tier T+ (`M_GEAR`), taken from the pack.
+- Clear dungeon D N times (`M_CLEAR`): everyone inside when its boss falls.
+One free swap a day for an untouched mission. Each pays `mission_reward` (15 gold, materials
+by kind and band, 25% of a level, 100 pass points); all three add `BONUS` (30 gold, a dungeon
+key that fits your level, 200 points). A gold "!" floats over the Wayfinder while a reward waits.
+
+**World events** (`WorldEvent`, `World::start_event`, `events_step`). First 10 minutes after a
+server start, then every 45 minutes; one lasts 20 minutes or until slain. The boss comes down
+in ring 4 of the open realm with the most players out in it (retried every minute while no
+realm has any), at tier 6 with 5000% health. Ordinary bosses take turns (`EVENT_BOSSES`: the
+Rift Titan, the Dread Sovereign, Golem Prime); in a holiday season the season's boss comes
+instead (`SEASON_BOSSES`): Frostfall Dec 10-Jan 6 (Rimefather, the Frost Tyrant), Heartsong
+Feb 7-21 (Vaela the Heartrender), Bloomtide Mar 20-Apr 20 (The Thornmother), Sunfire Jun 21-
+Jul 20 (Solgarath the Sun Wyrm), Hollow Moon Oct 15-Nov 5 (The Hollow Harvester). They are
+ordinary content enemies in `enemies.json` (existing skins, attack patterns from other bosses).
+Loot: every looter (damage threshold as usual) gets two boss pieces and a 35% egg chance
+(Uncommon/Rare, rarely Legendary); a holiday boss's two pieces are one rarity higher and its
+egg chance is 60%. Everyone who shared the kill gets 300 pass points. Start, kill and leaving
+are one `[Event]` chat line each (`World::news`, drained by the server); the client shows a
+banner at the top of the view (season colour, health, time left) and a skull on the minimap.
+A realm that is retired takes its event boss with it. Testing: `LOTL_EVENT_IN=N` on the
+server brings the first event N seconds after the start.
+Seasonal loot is "better loot from the season's boss" for now; unique seasonal items with
+their own art need new item ids and art (after the coin item work).
+
+**Battle pass** (Esc > Battle pass, or the Pass button under the gold counter). One per
+calendar month (UTC), 30 tiers of 500 points. Points: mission 100, bonus 200, login 100,
+dungeon clear 40, elite 25, world event boss 300, realm kill 1 (up to 150 a day). Each tier
+has a free and a premium reward (`pass_reward`); claimed anywhere safe. Premium costs 1,000
+gold (`PASS_PRICE`, burned): Austin chose to wait for Steam for real-money payments
+(2026-12-12), so the premium pass is bought with gold until then. Rewards: materials, gold,
+mana draughts/tinctures, keys for your level, eggs (Uncommon to Divine), Bank Expansions at
+premium 15 and 25. Points, premium and claims start again each month.
+
+**Login calendar** (Esc > Login calendar, or the pass window's tab). The old 25 gold a day is
+now day N of a 28-day calendar: logging in on a new UTC day takes the next day's reward
+(`World::login_day`, called where `grant_daily` was): 25 gold every day, plus materials,
+tinctures, keys, eggs and extra gold on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
+logged in, not dates; it starts again each month; days past 28 pay the 25 gold.

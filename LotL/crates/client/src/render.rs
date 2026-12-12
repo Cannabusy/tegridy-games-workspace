@@ -69,6 +69,8 @@ enum Draw<'a> {
     Station(u8),
     /// The Ascendant in Pocket Dim (prestige).
     Ascendant,
+    /// The Wayfinder in Pocket Dim (daily missions).
+    Wayfinder,
     /// A Pocket Dim building: the hideout entrance, the Market, the Shop (`trade::lobby_places`).
     Lobby(u8),
     /// A bullet in flight: its volley and its index in it.
@@ -271,6 +273,11 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if g.in_lobby() && v.sees(ax, ay) {
         let (sx, sy) = v.at(ax, ay);
         order.push((sx, sy, Draw::Ascendant));
+    }
+    let (wx, wy) = crate::missions::place(g);
+    if g.in_lobby() && v.sees(wx, wy) {
+        let (sx, sy) = v.at(wx, wy);
+        order.push((sx, sy, Draw::Wayfinder));
     }
     for (k, x, y) in crate::trade::lobby_places(g, v) {
         let (sx, sy) = v.at(x, y);
@@ -482,6 +489,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
             Draw::Station(st) => crate::workshop::draw_station(c, art, g, v, now, *st, sx, sy),
             Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
+            Draw::Wayfinder => crate::missions::draw_world(c, art, g, v, now, sx, sy),
             Draw::Lobby(k) => crate::trade::draw_lobby(c, art, g, v, now, *k, sx as f32, sy as f32),
             Draw::Bullet(..) => {}
         }

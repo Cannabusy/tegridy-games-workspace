@@ -26,6 +26,8 @@ change classes. Move items between sections as work lands, with the date.
 - Max-level permadeath anywhere (gear to public bags, prestige and elixirs wiped, restart at
   level 1), the account Graveyard on the character screen, and Elixirs (+1 stat potions with
   per-class caps) (2026-12-12).
+- Daily missions at the Wayfinder, world events with holiday-season bosses, a monthly battle
+  pass (premium for gold until Steam) and a 28-day login calendar (2026-12-12, protocol 39).
 - Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles,
   clans (ranks, invites, clan chat, light blue outline and minimap dots; no parties).
 - Admin panel, bans, staff mutes, bug reports, restart warnings and update heads-up.
@@ -39,7 +41,6 @@ change classes. Move items between sections as work lands, with the date.
 | Thread | Scope |
 |---|---|
 | Give Pocket Dim and realms their own instances | Pocket Dim separate from realm 0 (no seeing a realm from it); realms created and deleted as they open and close |
-| Add daily missions, world events and battle pass | Random daily missions, world/seasonal events and bosses with seasonal loot, monthly battle pass, login calendar, payments groundwork |
 | Write full project documentation | This folder |
 
 ## Planned (suggested order, not all approved by Austin)
@@ -47,8 +48,9 @@ change classes. Move items between sections as work lands, with the date.
 1. **Finish the loop** (the in-progress list above), then a play-test pass on the whole loop.
 2. **Safety net**: TLS for game traffic, off-site backups, save on shutdown/crash, password
    change.
-3. **Real payments** behind the Purchase Gold page (replace `TR_BUY_GOLD`'s free mint), and
-   the battle pass / login calendar on top.
+3. **Real payments** with Steam (Austin, 2026-12-12: wait for Steam, no Stripe/PayPal):
+   Purchase Gold and the premium battle pass. Unique seasonal items with their own art for
+   the holiday events.
 4. **Onboarding**: new-account tutorial (Austin: teach through tooltips and a tutorial, not
    on-screen text).
 5. **Classes**: Ninja next, then 4-6 more; deduplicate gear by sharing families (Shop/Market

@@ -1,6 +1,6 @@
 # Protocol
 
-Current version: **`PROTOCOL = 38`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+Current version: **`PROTOCOL = 39`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
 
 ## Rules
 
@@ -25,7 +25,7 @@ Current version: **`PROTOCOL = 38`** (`crates/protocol/src/lib.rs`). Checked 202
 |---|---|---|---|
 | 1 | `C_JOIN` | lib.rs | Retired (joining by name before accounts); refused as another version |
 | 2 | `C_INPUT` | lib.rs | 9 bytes per tick: seq, move, aim, `IN_*` bits (move, fire, quick slot 1-3 / ability) |
-| 3 | `C_ACTION` | lib.rs | 5 bytes: `ACT_MOVE` (item move), `ACT_RECALL`, `ACT_ENTER` (portal/station), `ACT_USE`, `ACT_FORGE` (retired), `ACT_PRESTIGE`, `ACT_PET` (0x20+), `ACT_WORKSHOP` (0x30+op) |
+| 3 | `C_ACTION` | lib.rs | 5 bytes: `ACT_MOVE` (item move), `ACT_RECALL`, `ACT_ENTER` (portal/station), `ACT_USE`, `ACT_FORGE` (retired), `ACT_PRESTIGE`, `ACT_PET` (0x20+), `ACT_WORKSHOP` (0x30+op), `ACT_JOURNEY` (0x40+op, `journey::OP_*`) |
 | 4 | `C_TRADE` | trade.rs | 16 bytes, op `TR_*`: bank (`VAULT`, `VAULT_SWAP`, `VAULT_UPGRADE`, `VAULT_SORT`, `VAULT_WEAR`), Shop (`SHOP_BUY`), Market (`OFFER`, `ABORT`, `COLLECT`, `QUOTE`), `BUY_GOLD`, player trade (`P_ASK`, `P_OFFER`, `P_ACCEPT`, `P_CANCEL`) |
 | 9 | `C_CHAT` | chat.rs | A chat line (cleaned and rate-limited in the network worker; slash commands parsed on the server) |
 | 20 | `C_LOGIN` | auth.rs | Protocol, mode (sign in / create / any), username, 32-byte login key; build id checked against `LOTL_BUILD` |
@@ -55,6 +55,7 @@ Current version: **`PROTOCOL = 38`** (`crates/protocol/src/lib.rs`). Checked 202
 | 0x21 | `S_PETBOOK` | lib.rs | Your pets, eggs, incubator (on change) |
 | 0x22 | `S_WORKSHOP` | lib.rs | Your hideout stations (on change) |
 | 0x23 | `S_REALMS` | lib.rs | Each realm's island seed and the whole camp list: after joining and whenever a realm is rebuilt (realms are new each time they open) |
+| 0x24 | `S_JOURNEY` | lib.rs | Your missions, battle pass and login calendar (`journey::Journey::encode`), then the world event (`EventView`, 15 bytes): on joining and on change |
 | 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only): players (with mute time left), bans, mutes, reports |
 | 0x32 | `S_RESTART` | restart.rs | Seconds to a planned restart, every 5 s (0 = called off) |
 
@@ -112,3 +113,4 @@ decision.
 | 36 | Player-to-player trading |
 | 37 | Realms and Pocket Dim are instances: realm seeds in the welcome, `S_REALMS` |
 | 38 | Clans (`S_CLAN`, `KIND_CLAN`), staff mute (`AD_MUTE`/`AD_UNMUTE`, mutes in the panel) |
+| 39 | Daily missions, battle pass, login calendar and world events: `S_JOURNEY`, `ACT_JOURNEY` |

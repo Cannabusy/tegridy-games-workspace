@@ -76,6 +76,7 @@ struct Conn {
     pet_rev: u32,
     /// The crafting stations revision this client was last sent (none yet: `None`).
     shop_rev: Option<u32>,
+    journey_rev: Option<u32>,
     /// The player-to-player trade state last sent.
     barter_rev: u32,
     /// The realms' map revision last sent (`S_REALMS`; none yet: `None`).
@@ -156,6 +157,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 inv_rev: 0,
                 pet_rev: 0,
                 shop_rev: None,
+                journey_rev: None,
                 barter_rev: 0,
                 map_rev: None,
                 trade_rev: 0,
@@ -198,6 +200,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     }
                     c.ch = ch;
                     c.shop_rev = None;
+                    c.journey_rev = None;
                     c.barter_rev = 0;
                     c.map_rev = None;
                     c.last_snap = frame.tick;
@@ -251,6 +254,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.workshop(ch)) {
                     if Some(rev) != c.shop_rev {
                         c.shop_rev = Some(rev);
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+                // Missions, the pass and the world event: on joining, then when they change.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.journey(ch)) {
+                    if Some(rev) != c.journey_rev {
+                        c.journey_rev = Some(rev);
                         ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
                     }
                 }

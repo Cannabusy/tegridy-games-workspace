@@ -506,6 +506,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         for (_, &(cx, cy, _)) in g.camps.iter().enumerate().filter(|(k, c)| c.2 == LAIR_MARK && g.lair_alive(*k)) {
             marks.push((cx + 0.5, cy + 0.5, &MINI_SKULL, 0xFF3B30, "Elite lair".to_string(), "A boss and its guard. Slaying elites closes the realm."));
         }
+        // The world event's boss, in the realm you are in.
+        let e = &g.journal.event;
+        if e.active && g.map.realm_of(g.pos) == Some(e.realm as usize) {
+            let color = lw_shared::journey::SEASON_COLORS[e.season as usize % lw_shared::journey::SEASON_COLORS.len()];
+            marks.push((e.x as f32 + 0.5, e.y as f32 + 0.5, &MINI_SKULL, color, g.content.monster(e.boss).name.clone(), "World event boss"));
+        }
         for portal in &g.portals {
             let d = g.content.dungeon(portal.dungeon);
             marks.push((portal.x, portal.y, &MINI_PORTAL, d.color, d.name.clone(), "Dungeon portal"));
@@ -523,6 +529,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             (t::SHOP, &MINI_COIN, 0x6FF05A, "Shop", "Buy keys and supplies"),
             (t::HIDEOUT_PORTAL, &MINI_CAVE, 0xB57CFF, "Hideout", "Your bank, pets and crafting stations"),
             (t::PRESTIGE, &MINI_STAR, 0xFFD36A, "The Ascendant", "Prestige at the highest level"),
+            (t::WAYFINDER, &MINI_STAR, 0x7FD8FF, "The Wayfinder", "Daily missions"),
         ] {
             let (wx, wy) = at(k);
             marks.push((wx, wy, pat, col, name.to_string(), what));
@@ -1705,6 +1712,9 @@ pub enum Page {
     Controls,
     Sound,
     Shop,
+    /// Not pages: they open the battle pass window (or its calendar) and close the menu.
+    Pass,
+    Calendar,
 }
 
 thread_local! {
@@ -1783,7 +1793,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
     let mut act = None;
     match *page {
         Page::Main => {
-            let items = ["Resume", "Settings", "Shop", "Switch character", "Log out", "Quit game"];
+            let items = ["Resume", "Settings", "Shop", "Battle pass", "Login calendar", "Switch character", "Log out", "Quit game"];
             let ph = 50 + items.len() as i32 * 38;
             let y = (h - ph) / 2;
             skin::panel(c, x, y, w, ph);
@@ -1794,8 +1804,10 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                         0 => *page = Page::Closed,
                         1 => *page = Page::Settings,
                         2 => *page = Page::Shop,
-                        3 => act = Some(MenuAct::SwitchCharacter),
-                        4 => act = Some(MenuAct::Logout),
+                        3 => *page = Page::Pass,
+                        4 => *page = Page::Calendar,
+                        5 => act = Some(MenuAct::SwitchCharacter),
+                        6 => act = Some(MenuAct::Logout),
                         _ => act = Some(MenuAct::Quit),
                     }
                 }
@@ -2022,7 +2034,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 *page = Page::Main;
             }
         }
-        Page::Closed => {}
+        Page::Closed | Page::Pass | Page::Calendar => {}
     }
     act
 }

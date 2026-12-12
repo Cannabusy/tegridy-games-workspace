@@ -15,6 +15,7 @@ pub mod content;
 pub mod dungeon;
 pub mod fx;
 pub mod item;
+pub mod journey;
 pub mod json;
 pub mod monster;
 pub mod pak;

@@ -1571,6 +1571,19 @@ green and clan light blue on a sharper minimap. Full reference in `docs/social-a
   light blue dot, named on hover.
 - **Headless**: `--tab clan|ignored`, `--admin-tab mutes`, `--admin-do "12:60:"` mutes the first
   other player for an hour.
+
+### 2026-12-12: daily missions, world events, battle pass and login calendar (protocol 39)
+
+- The Wayfinder in Pocket Dim (`town::WAYFINDER`): three random daily missions (kill X of Y,
+  slay elites, bring materials or a piece of gear, clear a dungeon N times), a swap a day, a
+  bonus for all three. World events every 45 minutes (10 after a start) with a boss in the
+  busiest realm; holiday seasons bring their own boss and better loot. Monthly battle pass
+  (30 tiers, free + premium for 1,000 gold until Steam) and a 28-day login calendar that
+  replaces the plain daily gold. Rules and rewards: `shared/src/journey.rs`; authority:
+  `kernel/src/journeys.rs`; client: `client/src/missions.rs`; save field `journey=`; wire
+  `S_JOURNEY` / `ACT_JOURNEY`. Eight event bosses added to `enemies.json`. Details:
+  docs/gameplay.md "Missions, events, battle pass". Tests: `kernel/tests/journey.rs`,
+  `journey::tests`, the hostile-commands fuzz covers `Command::Journey`.
 ### 2026-12-12: gold is coins, every price redone, death costs no gold (protocol 39)
 
 - Gold is an item: `item::COINS` (id 250, slot `COIN`), one stack up to 2,147,483,647, amount
@@ -1592,3 +1605,5 @@ green and clan light blue on a sharper minimap. Full reference in `docs/social-a
   `tools/make_props.py --coins-only` (`coin`, `coins/1..4`, picked by `item::coin_look`).
 - Tests: `coins_bank_purse_and_deaths` (kernel), `coins_stack_and_label` (shared), save
   migration in `persist`.
+- Journeys (missions, calendar, pass) pay gold x`GOLD_SCALE` too (mission 15K, bonus 30K,
+  login 25K); the premium pass costs 10M (about $10), paid with `Character::pay`.

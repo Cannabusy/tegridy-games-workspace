@@ -62,6 +62,9 @@ pub const S_WORKSHOP: u8 = 0x22;
 /// realm's island (u64 x REALMS), camp count (u16), then the camps as in the welcome`.
 pub const S_REALMS: u8 = 0x23;
 pub const REALMS_HEAD: usize = 1 + 8 * 3 + 2;
+/// The player's daily missions, battle pass and login calendar, then the world event:
+/// `S_JOURNEY`, `lw_shared::journey::Journey::encode`, `EventView::encode`. Sent when either changes.
+pub const S_JOURNEY: u8 = 0x24;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
@@ -92,6 +95,9 @@ pub const ACT_PET: u8 = 0x20;
 /// The hideout's crafting stations: `ACT_WORKSHOP + op` (`lw_shared::workshop::OP_*`), with
 /// that op's two arguments.
 pub const ACT_WORKSHOP: u8 = 0x30;
+/// Daily missions and the battle pass: `ACT_JOURNEY + op` (`lw_shared::journey::OP_*`), with
+/// that op's two arguments.
+pub const ACT_JOURNEY: u8 = 0x40;
 pub const ACTION_BYTES: usize = 5;
 
 pub const IN_MOVE: u8 = 1;

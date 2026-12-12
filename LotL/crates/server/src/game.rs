@@ -190,6 +190,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         let (x, y) = v.split_once(',')?;
         Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
     });
+    // Another: `LOTL_EVENT_IN=N` brings the first world event N seconds after the start.
+    if let Some(n) = std::env::var("LOTL_EVENT_IN").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
+        h.world.event.next_at = h.world.tick + n.max(1) * TICK_HZ;
+    }
     // Where the Overgrown dungeons stand this time (in tiles), for whoever runs the world.
     for site in h.world.sites.iter().filter(|s| s.fixed) {
         let (x, y) = (site.pos.x / lw_kernel::fx::ONE, site.pos.y / lw_kernel::fx::ONE);
@@ -573,7 +577,17 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 h.world.closing_at[k] = h.world.tick + 2;
             }
         }
+        // The day (UTC) for missions, the pass, the calendar and holiday events.
+        h.world.set_today(utc_day());
         h.world.step();
+        // World event news, for everyone.
+        if !h.world.news.is_empty() {
+            let mut log = shared.chat.lock().unwrap();
+            for line in h.world.news.drain(..) {
+                println!("  event: {line}");
+                log.push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &format!("[Event] {line}")));
+            }
+        }
         // Characters that died for good: into their account's Graveyard, and a word to them.
         for f in std::mem::take(&mut h.world.fallen) {
             let Some(account) = owners.of.get(&f.id).cloned() else { continue };
@@ -843,7 +857,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
         bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
         inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
     }
-    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &market_field(&h.world, ch) })
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &journey_field(&h.world, ch) + &market_field(&h.world, ch) })
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
@@ -876,6 +890,9 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
         h.world.restore_prestige(ch, persist::parse_prestige(&saved));
+    }
+    if let Some(saved) = persist::take_field(&mut s.extra, "journey") {
+        h.world.restore_journey(ch, lw_kernel::journey::Journey::load(&saved));
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "market") {
         h.world.restore_market(ch, &saved, unix_now());
@@ -994,6 +1011,16 @@ fn market_field(world: &lw_kernel::world::World, ch: u32) -> String {
 }
 
 /// A character's pets as a save field (`\tpets=...`), or nothing if it has never had any.
+/// Today, as whole UTC days since 1970.
+fn utc_day() -> u32 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as u32)
+}
+
+fn journey_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let j = world.journey(ch);
+    if j.is_plain() { String::new() } else { format!("\tjourney={}", j.save()) }
+}
+
 fn prestige_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let p = world.chars[ch as usize].prestige;
     if p == [0; lw_kernel::class::STAT_COUNT] { String::new() } else { format!("\tprestige={}", p.map(|n| n.to_string()).join(",")) }
@@ -1228,6 +1255,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
         k if k > ACT_WORKSHOP && k <= ACT_WORKSHOP + lw_kernel::workshop::OP_BREW => h.world.command(ch, Command::Workshop { op: k - ACT_WORKSHOP, a, b }),
         ACT_PRESTIGE => h.world.command(ch, Command::Prestige { stat: a }),
+        k if k > ACT_JOURNEY && k <= ACT_JOURNEY + lw_kernel::journey::OP_PASS_BUY => h.world.command(ch, Command::Journey { op: k - ACT_JOURNEY, a, b }),
         ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),
         _ => {}
     }
@@ -1347,10 +1375,12 @@ fn enter(h: &mut Harness, owners: &mut Owners, accounts: &HashMap<String, u32>, 
             c.pack[free] = lw_kernel::item::key(d as u8);
         }
     }
-    // Logging in pays the account its daily gold, once per calendar day (UTC) on this world.
-    let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86_400);
-    if owners.claim_daily(account, today) {
-        h.world.grant_daily(ch);
+    // Logging in pays the account its login calendar's next day (the daily gold is part of
+    // it), once per calendar day (UTC).
+    let today = utc_day();
+    h.world.set_today(today);
+    if owners.claim_daily(account, today as u64) {
+        h.world.login_day(ch);
     }
 }
 

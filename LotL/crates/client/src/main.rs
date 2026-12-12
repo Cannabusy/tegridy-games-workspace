@@ -24,6 +24,7 @@
 
 mod admin;
 mod prestige;
+mod missions;
 mod audio;
 mod barter;
 mod assets;
@@ -468,6 +469,7 @@ fn main() {
     hud.map_zoom = args.map_zoom;
     let mut stations = trade::Trade::default();
     let mut ascend = prestige::Prestige::default();
+    let mut journeys = missions::Windows::default();
     let mut talk = chat::Chat::default();
     let mut barter = barter::Barter::default();
     let mut trade_script = barter::Script::default();
@@ -486,6 +488,8 @@ fn main() {
         Some("controls") => ui::Page::Controls,
         Some("sound") => ui::Page::Sound,
         Some("shop") => ui::Page::Shop,
+        Some("pass") => ui::Page::Pass,
+        Some("calendar") => ui::Page::Calendar,
         Some(_) => ui::Page::Main,
         None => ui::Page::Closed,
     };
@@ -601,7 +605,7 @@ fn main() {
                 }
             }
             // Chat first: while a line is being typed, the keys are the chat's alone.
-            let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !g.pets.open && !reporter.open && g.have_state;
+            let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !journeys.any() && !g.pets.open && !reporter.open && g.have_state;
             if let Some(text) = talk.keys(&mut ev, can_talk) {
                 link.send(&lw_protocol::chat::encode_say(&text));
             }
@@ -643,7 +647,7 @@ fn main() {
                 g.pets.open = false;
             } else if settings.binding.is_some() {
                 // Esc while choosing a key on the Controls page only cancels that.
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (barter.esc(g) || reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc())) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (barter.esc(g) || reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc() || journeys.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -672,13 +676,16 @@ fn main() {
             let at_anvil = workshop::near(g).is_some();
             let at_pets = g.at_sitter();
             let at_ascend = prestige::near(g);
-            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend;
+            let at_wayfinder = missions::near(g);
+            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend || at_wayfinder;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
             } else if ev.hit(KEY_SPACE) && at_anvil && !menu_open {
                 workshop::space(g);
             } else if ev.hit(KEY_SPACE) && at_ascend && !menu_open {
                 ascend.space();
+            } else if ev.hit(KEY_SPACE) && at_wayfinder && !menu_open {
+                journeys.space();
             } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
                 g.pets.open = !g.pets.open;
             } else if ev.hit(KEY_SPACE) && at_station && !menu_open {
@@ -709,7 +716,13 @@ fn main() {
                     Controls::default()
                 } else if let (true, Some(want)) = (args.headless, &args.station) {
                     // Pets: into the hideout as for the bank, then over to the Pet Sitter.
-                    let (mv, act) = if want == "prestige" {
+                    let (mv, act) = if want == "wayfinder" {
+                        let mv = missions::visit(g);
+                        if mv.is_none() && !journeys.missions {
+                            journeys.space();
+                        }
+                        (mv, None)
+                    } else if want == "prestige" {
                         let mv = prestige::visit(g);
                         if mv.is_none() && !ascend.open {
                             ascend.space();
@@ -851,6 +864,16 @@ fn main() {
                 g.action(link, ACT_PRESTIGE, stat, 0);
             }
             hud.busy |= over_ascend;
+            missions::banner(&mut canvas, &art, g, view_w, now);
+            if page == ui::Page::Closed && missions::pass_button(&mut canvas, &art, g, &ev) {
+                journeys.open_pass(false);
+            }
+            hud.busy |= page == ui::Page::Closed && ui::inside(&ev, 8, 26, 64, 20);
+            let (asks, over_journey) = journeys.frame(&mut canvas, &art, g, &ev, view_w, now);
+            for (op, a, b) in asks {
+                g.action(link, ACT_JOURNEY + op, a, b);
+            }
+            hud.busy |= over_journey;
             stations.worn_hover = hud.hover.filter(|&at| at < lw_shared::item::AT_PACK);
             stations.pack_hover = hud.hover.filter(|&at| (lw_shared::item::AT_PACK..lw_shared::item::AT_BAG).contains(&at)).map(|at| at - lw_shared::item::AT_PACK);
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
@@ -906,6 +929,10 @@ fn main() {
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
                 stations.open_gold();
+            }
+            if matches!(page, ui::Page::Pass | ui::Page::Calendar) {
+                journeys.open_pass(page == ui::Page::Calendar);
+                page = ui::Page::Closed;
             }
             if left {
                 lost = true;

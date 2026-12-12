@@ -39,15 +39,19 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
   22M, $40 = 46M, $60 = 72M, $100 = 130M (**1M gold is about $1**, like OSRS). **No payment
   backend yet**: `TR_BUY_GOLD` mints the gold, only on servers started with `--free-gold`.
 - Market sales to other players.
-- 25,000 gold a day for logging in (`DAILY_GOLD`).
+- The login calendar: 25,000 gold a day for logging in (once per account per UTC day,
+  `data/<world>/daily.tsv`), more on days 14 and 28 (`journey::calendar_reward`).
+- Daily missions: 15,000 gold each, 30,000 for finishing all three (`journey::MISSION_GOLD`,
+  `BONUS`); battle pass tiers pay gold too (`journey::pass_reward`). All through
+  `World::give_reward` (into the bank).
 - Gold Pouch (1 in 500,000 kills): 1,000-100,000 coins into the pack.
 - 300,000 starting gold once per account (`START_GOLD`).
-- Later: missions, battle pass. **Never** from kills.
+- **Never** from kills.
 
 Gifts and sinks (daily, start, pouch, bank slots, pet and enchanting fees) are Austin's old
 numbers times `town::GOLD_SCALE`; item worths have their own table below.
 
-**Sinks**: Market tax, bank upgrades, Shop purchases, pet services, enchanting rerolls.
+**Sinks**: the premium battle pass (10M a month, about $10, `journey::PASS_PRICE`), Market tax, bank upgrades, Shop purchases, pet services, enchanting rerolls.
 
 ## Bank (hideout chest, `World::vaults`)
 
