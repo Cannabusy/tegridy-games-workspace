@@ -204,9 +204,9 @@ pub const PARTY_REACH: i32 = 48;
 pub const PARTY_WAIT_SECS: u32 = 150;
 /// A dungeon boss fights whoever is within this of its home on either axis: its arena.
 pub const DUNGEON_ROOM_HALF: Fx = tiles(14);
-/// A realm holds this many (players and residents) before the next one opens beside it in
-/// Pocket Dim (Austin, 2026-12-10: 150 per realm, 450 per world).
-pub const REALM_CAP: usize = 150;
+/// A realm instance holds at most this many (players and residents); the next one opens beside
+/// it in Pocket Dim as it fills (Austin, 2026-12-12: 200 per realm, 1000 per world).
+pub const REALM_CAP: usize = 200;
 /// Residents settle at most this many to a realm, so a realm is half players and bots spread
 /// out: 150 residents fill two realms, and the third opens as players fill those.
 pub const RESIDENT_SHARE: usize = 75;
@@ -222,12 +222,15 @@ pub const REALM_SHUT_SECS: u32 = 900;
 pub const WARM_CHUNK: i32 = 16;
 pub const WARM_REACH: i32 = 3;
 pub const TILES_PER_ROOT_SEAT: i32 = 80;
-/// A world's residents at most (`--seats`), and the slots it keeps for players besides: 150
-/// and 300 make 450, three full realms (Austin, 2026-12-10). The first `FREE_SLOTS` players take empty slots;
+/// A world's residents: each start picks between `MIN_SEATS` and `MAX_SEATS` at random (Austin,
+/// 2026-12-12: 150 to 200 bots). Players get the rest of `WORLD_CAP` (1000; maybe 2000 later):
+/// `Seats::free`, at least `FREE_SLOTS`. The first `FREE_SLOTS` players take empty slots;
 /// each one after that takes a resident's place (players come first). Each realm is sized
 /// for the residents: at 150 seats a 960-tile island.
-pub const MAX_SEATS: u32 = 150;
-pub const FREE_SLOTS: u32 = 300;
+pub const MIN_SEATS: u32 = 150;
+pub const MAX_SEATS: u32 = 200;
+pub const WORLD_CAP: u32 = 1000;
+pub const FREE_SLOTS: u32 = WORLD_CAP - MAX_SEATS;
 /// One monster camp per this many square tiles of realm (what the old 24-tile sizing gave).
 pub const CAMP_AREA: u32 = 1200;
 

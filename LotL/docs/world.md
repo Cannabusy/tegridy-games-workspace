@@ -7,15 +7,22 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 
 - A **world** is one server process (e.g. US North East 1 and 2 in `worlds.cfg`). Characters
   are account-wide across worlds, but an account plays on one world at a time.
-- **Slots** (`kernel/src/seats.rs`, `config.rs`): `--seats` residents (max `MAX_SEATS` 150)
-  plus `FREE_SLOTS` (300) for players = 450. Players 1-300 take free slots; every player past
-  that sends a resident on break (it finishes, walks home and logs out) and gets it back on
-  logout. **Being changed** to Austin's caps of 2026-12-12 (see
-  [vision-and-rules.md](vision-and-rules.md#world-and-bots)): 200 per realm, 1,000 in Pocket Dim,
-  50 per dungeon, 200 in the Abyss, 1,000 per world. Update this paragraph when that lands.
-- **Realms** (`terrain::REALMS` 3): each an island of 960 tiles at 150 seats, own seed. A realm
-  opens (portal in Pocket Dim, labelled "Name 54/150") when every open one has `REALM_CAP` (150)
-  characters or residents need it (`RESIDENT_SHARE` 75 per realm, so 150 residents keep two up).
+- **Population caps** (Austin 2026-12-12; players and residents together): a world holds
+  **1,000** (`config::WORLD_CAP`), a realm instance **200** (`REALM_CAP`; a full realm's portal
+  takes nobody, and teleporting to a friend there says "Their realm is full"), a dungeon **50**
+  (`dungeon::PLAYER_CAP`), the Abyss **200** (`dungeon::ABYSS_CAP`, `dungeon::cap`). Pocket Dim
+  shows "Pocket Dim N/1000" in the minimap header (`town::POCKET_DIM_CAP`) but never turns
+  anyone away (Austin's pick).
+- **Residents** (bots): each start picks a count at random between `MIN_SEATS` 150 and
+  `MAX_SEATS` 200 (Austin). `--seats N` means N to 200, `--seats N-M` a range (`N-N` fixes it),
+  none means 150-200. The server prints the pick ("residents: 173 (of 150-200)").
+- **Slots** (`kernel/src/seats.rs`): players get the rest of the 1,000 (`Seats::free` =
+  `WORLD_CAP` - residents). The first `free` players take empty places; every player past that
+  sends a resident on break (it finishes, walks home and logs out) and gets it back on logout.
+- **Realms** (`terrain::REALMS` 3): each an island of `sqrt(seats) * 80` tiles (980 at 150 bots,
+  1,131 at 200), own seed. A realm opens (portal in Pocket Dim, labelled "Name 54/200") when every
+  open one has `REALM_CAP` (200) characters or residents need it (`RESIDENT_SHARE` 75 per realm, so
+  151+ residents bring up the third).
   An empty extra realm closes after 120 s. Residents pick the nearest realm with room.
 - **Every realm is an instance, new each time it opens** (Austin 2026-12-12): a closed or
   collapsed realm is gone (monsters, portals, loot on the ground), and the next time it opens

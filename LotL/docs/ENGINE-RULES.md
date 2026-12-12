@@ -52,7 +52,7 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 | Saves outlive updates | `key=value` fields; unknown fields are kept and written back, missing ones default, older formats are converted with the original backed up; item ids are never renumbered or reused | `server/persist.rs`, `shared/item.rs`, both pinned by test |
 | An instance is isolated | every instance slot is farther from every other slot and from the realm (24 tiles) than anything is replicated (23 tiles), so no filter is needed and none can be forgotten | `shared/dungeon.rs` `ISOLATION`, `VIEW_REACH`; checked at compile time in `server/frame.rs` and by test in `terrain.rs` |
 | An instance's map is a seed | each opening carves a new cave; the portal carries the slot and seed, and the client carves the same cave on arrival | `terrain.rs` `carve`, `protocol` `PORTAL_BYTES` |
-| Instance cap | 50 players; the portal turns the next away | `shared/dungeon.rs` `PLAYER_CAP`, pinned by test |
+| Instance caps | dungeon 50, Abyss 200, realm 200, world 1,000; the portal turns the next away (Pocket Dim: counted only) | `shared/dungeon.rs` `PLAYER_CAP`/`ABYSS_CAP`, `kernel/config.rs` `REALM_CAP`/`WORLD_CAP`, pinned by test |
 | Flood kick | 300 messages a second | `server/net.rs` |
 | Slow client | skipped at 256 KB queued, closed at 4 MB | `server/net.rs` |
 | Login refusal | tick p99 above 90% of budget | `server/game.rs` |

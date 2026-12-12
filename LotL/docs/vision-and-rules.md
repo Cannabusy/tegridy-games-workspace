@@ -131,7 +131,8 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - (2026-12-12) **Population caps** (players and residents together): **200 per realm**
   instance, **1,000 in Pocket Dim** (Austin first said 300, then 1,000), **50 per dungeon**, **200 in the Abyss**, **1,000 per
   world/server** for now (maybe 2,000 later if play-testing goes very well). This replaces the
-  older note of 200 slots with bots displaced after 50. *Being built.*
+  older note of 200 slots with bots displaced after 50. *Built 2026-12-12* (Pocket Dim's count is
+  shown, never enforced: Austin's pick). Bots per world: random 150-200 each start (Austin).
 - (2026-12-12) **Pocket Dim and each realm should be their own instances** (realms created and
   deleted as they open and close). *Built 2026-12-12* (a closed or collapsed realm reopens as
   a new island).

@@ -23,6 +23,9 @@ pub const PRESTIGE: (i32, i32) = (6, 8);
 /// The Wayfinder: Space there for the day's missions (`journey`).
 pub const WAYFINDER: (i32, i32) = (6, -6);
 /// How close a player must stand to use a station.
+/// Pocket Dim's player count is shown against this (Austin, 2026-12-12: 1000, counted, never
+/// enforced: nobody is ever kept out of Pocket Dim).
+pub const POCKET_DIM_CAP: usize = 1000;
 pub const STATION_REACH: Fx = ONE * 2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

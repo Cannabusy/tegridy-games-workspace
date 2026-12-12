@@ -44,8 +44,6 @@ Everything from Austin's long message of 2026-12-12 has landed (coins and repric
 instances, permadeath/Graveyard/elixirs, clans/mute/minimap, missions/events/battle pass, and
 this documentation). Now:
 
-- **Population caps** (Austin 2026-12-12): 200 per realm, 1,000 Pocket Dim (Austin corrected 300 to
-  1,000), 50 per dungeon, 200 Abyss, 1,000 per world. Instances thread.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 
@@ -92,7 +90,7 @@ this documentation). Now:
 | Where | Problem | Fix |
 |---|---|---|
 | `kernel/src/world.rs` death branch, `config::DEATH_GOLD_PCT`, `repair_fee` | Death took 15% carried gold and a repair fee | Fixed 2026-12-12 (coins): both removed |
-| `kernel/src/config.rs` `FREE_SLOTS` vs memory | 300 vs "players displace bots after 50" | Austin answered 2026-12-12 with per-instance caps (above); being built |
+| `kernel/src/config.rs` slots | was 300 free | Done 2026-12-12: 1,000 a world, 200 a realm, 50 a dungeon, 200 Abyss, bots 150-200 |
 | `LotL/README.md` "What is a stand-in", "Saves and updates" | Said 3 playable classes, 2 class bits, 32 enemy kinds, no passwords, `data/accounts.tsv` | Fixed in this audit |
 | `docs/ENGINE-RULES.md` "Enemy kinds" row | Said 32 kinds / 5 bits | Fixed in this audit (128 / 7 bits) |
 | `HANDOFF.md` sections 1-10 | Early sections describe 2026-12-09 state (Knight/Soldier/Archer, 4 quick slots, etc.) | Marked as history; this folder is current |

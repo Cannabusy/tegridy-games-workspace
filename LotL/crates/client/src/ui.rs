@@ -578,7 +578,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.fill(cx as i32 - 2, cy as i32 - 2, 4, 4, 0x05080C);
         c.fill(cx as i32 - 1, cy as i32 - 1, 2, 2, 0xFFFFFF);
     }
-    let place = if g.in_lobby() { "Pocket Dim".to_string() } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map(|k| abyss_stage(g, k)).map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_here().to_string() };
+    // Pocket Dim shows how full it is against its cap (Austin: counted, never enforced).
+    let place = if g.in_lobby() { format!("Pocket Dim  {}/{}", g.pocket_dim_count(), lw_shared::town::POCKET_DIM_CAP) } else if g.map.in_hideout(g.pos) { "Hideout".to_string() } else if g.in_dungeon() { g.dungeon.map(|k| abyss_stage(g, k)).map_or("Dungeon", |k| g.content.dungeon(k).name.as_str()).to_string() } else { g.realm_here().to_string() };
     c.text(small, x + 2, 13, &clip_text(small, &place, mw - 90), FROST);
     // Over the map's bottom-left corner: where you are in the realm and its danger ring.
     if !g.in_lobby() && !g.in_dungeon() {
@@ -1334,10 +1335,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let prompt = match g.portal_here() {
             Some(Here::Realm(k)) if g.realm_state(k)[0] & 2 != 0 => Some(format!("{} has collapsed. Its portal is closed", g.realm_names[k])),
             Some(Here::Realm(k)) if g.realm_state(k)[4] != 0 => Some(format!("{} is collapsing. Its portal is closed ({} s)", g.realm_names[k], g.realm_state(k)[4])),
+            Some(Here::Realm(k)) if g.realm_state(k)[1] as usize >= lw_protocol::REALM_CAP => Some(format!("{} is full ({}/{})", g.realm_names[k], g.realm_state(k)[1], lw_protocol::REALM_CAP)),
             Some(Here::Realm(k)) => Some(format!("Space   Enter {}", g.realm_names[k])),
-            Some(Here::Dungeon { kind, players, .. }) if players as usize >= dungeon::PLAYER_CAP => Some(format!("{} is full ({} inside)", g.content.dungeon(kind).name, players)),
-            Some(Here::Dungeon { kind, players, .. }) if g.content.dungeon(kind).overgrown() => Some(format!("Space   Enter {}   (tier {}, {}/{} inside)", g.content.dungeon(kind).name, g.content.dungeon(kind).tier, players, dungeon::PLAYER_CAP)),
-            Some(Here::Dungeon { kind, secs, players }) => Some(format!("Space   Enter {}   ({} s left, {}/{} inside)", g.content.dungeon(kind).name, secs, players, dungeon::PLAYER_CAP)),
+            Some(Here::Dungeon { kind, players, .. }) if players as usize >= dungeon::cap(g.content.dungeon(kind)) => Some(format!("{} is full ({} inside)", g.content.dungeon(kind).name, players)),
+            Some(Here::Dungeon { kind, players, .. }) if g.content.dungeon(kind).overgrown() => Some(format!("Space   Enter {}   (tier {}, {}/{} inside)", g.content.dungeon(kind).name, g.content.dungeon(kind).tier, players, dungeon::cap(g.content.dungeon(kind)))),
+            Some(Here::Dungeon { kind, secs, players }) => Some(format!("Space   Enter {}   ({} s left, {}/{} inside)", g.content.dungeon(kind).name, secs, players, dungeon::cap(g.content.dungeon(kind)))),
             Some(Here::Exit) => Some("Space   Leave, back to where you came in".to_string()),
             None if bag => Some("Loot: drag it to your pack, or double-click".to_string()),
             None => None,

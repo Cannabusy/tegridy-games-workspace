@@ -1149,6 +1149,15 @@ fn a_full_realm_opens_the_next() {
     w.command(last, Command::EnterRealm);
     w.step();
     assert_eq!(w.terrain.realm_of(w.chars[last as usize].pos), Some(1), "through the second portal, into the second realm");
+    // A full realm takes nobody, players included (Austin: 200 a realm instance).
+    let extra = w.add_character(Kind::Visitor, 9999, 0);
+    w.set_online(extra, true);
+    w.chars[extra as usize].pos = w.terrain.realm_portal(0);
+    w.command(extra, Command::EnterRealm);
+    w.step();
+    assert!(w.terrain.in_lobby(w.chars[extra as usize].pos), "the first realm is full");
+    assert_eq!((REALM_CAP, lw_kernel::dungeon::PLAYER_CAP, lw_kernel::dungeon::ABYSS_CAP, lw_kernel::config::WORLD_CAP), (200, 50, 200, 1000));
+    assert_eq!(lw_kernel::config::MAX_SEATS + lw_kernel::config::FREE_SLOTS, lw_kernel::config::WORLD_CAP);
     assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }
 

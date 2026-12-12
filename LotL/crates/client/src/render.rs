@@ -169,7 +169,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let ly = portal(c, art, v, p.x, p.y, kind, d.color, now, g.gates.opened(p));
         let (sx, _) = v.at(p.x, p.y);
         // An Overgrown portal stands for good: no countdown on it.
-        let (label, warn) = if d.overgrown() { (format!("{}  {}/{}", d.name, p.players, dungeon::PLAYER_CAP), false) } else { (format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::PLAYER_CAP), p.secs <= 10) };
+        let (label, warn) = if d.overgrown() { (format!("{}  {}/{}", d.name, p.players, dungeon::cap(d)), false) } else { (format!("{}  {}s  {}/{}", d.name, p.secs, p.players, dungeon::cap(d)), p.secs <= 10) };
         art.tag(c, sx as i32, ly as i32, &label, if warn { 0xFF5A2A } else { 0xFFFFFF });
     }
     // Portals that have just run out, closing where they stood.

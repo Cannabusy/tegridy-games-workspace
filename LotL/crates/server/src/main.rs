@@ -39,8 +39,9 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let number = |name: &str, default: u64| value(name).and_then(|v| v.parse().ok()).unwrap_or(default);
     let port = number("--port", 7777);
-    // Players and residents together never pass MAX_SEATS, whatever is asked for.
-    let seats = (number("--seats", lw_kernel::config::MAX_SEATS as u64) as u32).min(lw_kernel::config::MAX_SEATS);
+    // Residents: `--seats N` is the fewest, `--seats N-M` a range; each start picks a count in
+    // it at random (Austin, 2026-12-12: 150 to 200 bots a world), never past MAX_SEATS.
+    let (seats_lo, seats_hi) = seat_range(value("--seats").as_deref());
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     let workers = (number("--workers", (cores as u64).saturating_sub(1).clamp(1, 4)) as usize).max(1);
     let web = PathBuf::from(value("--web").unwrap_or_else(|| "web".into()));
@@ -96,7 +97,7 @@ fn main() {
         for (i, w) in list.iter().enumerate().filter(|(i, w)| *i != here as usize && w.seats > 0 && worlds::local(&w.entry.address)) {
             let Some(p) = worlds::port_of(&w.entry.address) else { continue };
             let mut c = std::process::Command::new(&me);
-            c.args(["--child", "--port", &p.to_string(), "--seats", &w.seats.to_string(), "--world", &w.entry.name]);
+            c.args(["--child", "--port", &p.to_string(), "--seats", &w.seats_spec, "--world", &w.entry.name]);
             c.arg("--worlds").arg(&worlds_path).arg("--users").arg(&users_path).arg("--data").arg(data.join(worlds::slug(&w.entry.name)));
             for flag in ["--content", "--web", "--workers"] {
                 if let Some(v) = value(flag) {
@@ -110,7 +111,7 @@ fn main() {
                 c.arg("--free-gold");
             }
             match c.spawn() {
-                Ok(_) => println!("  started world {} ({}) on port {p} with {} seats", i + 1, w.entry.name, w.seats),
+                Ok(_) => println!("  started world {} ({}) on port {p} with {} seats", i + 1, w.entry.name, w.seats_spec),
                 Err(e) => println!("  could not start world {}: {e}", w.entry.name),
             }
         }
@@ -119,7 +120,7 @@ fn main() {
 
     std::thread::Builder::new().name("accept".into()).spawn(move || net::acceptor(listener, socket_txs)).expect("spawn acceptor");
 
-    println!("LotL server: {seats} seats, {workers} network workers");
+    println!("LotL server: {seats_lo}-{seats_hi} seats, {workers} network workers");
     if cfg!(debug_assertions) {
         println!("  note: built without --release. Fine for testing; for playing use run.bat or cargo run --release --bin server");
     }
@@ -136,6 +137,8 @@ fn main() {
         None => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64),
     };
     println!("  realm: {} (seed {seed})", lw_kernel::terrain::realm_name(seed));
+    let seats = seats_lo + (lw_kernel::rng::mix(seed ^ 0x5EA7) % (seats_hi - seats_lo + 1) as u64) as u32;
+    println!("  residents: {seats} (of {seats_lo}-{seats_hi}); {} places in all", lw_kernel::config::WORLD_CAP);
     // The content pack: what the editor writes. A pack with a mistake in it stops the start
     // and says where, rather than running a world nobody intended.
     let dir = PathBuf::from(value("--content").unwrap_or_else(|| "content".into()));
@@ -149,4 +152,32 @@ fn main() {
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
     let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), accounts_dir, primary: !child, data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
+}
+
+/// `--seats`: "N" means N up to `MAX_SEATS`, "N-M" means N to M; none means `MIN_SEATS` up to
+/// `MAX_SEATS`. Both ends are kept within `MAX_SEATS`.
+fn seat_range(arg: Option<&str>) -> (u32, u32) {
+    use lw_kernel::config::{MAX_SEATS, MIN_SEATS};
+    let parse = |s: &str| s.trim().parse::<u32>().ok().map(|n| n.min(MAX_SEATS));
+    match arg {
+        Some(a) => match a.split_once('-') {
+            Some((lo, hi)) => {
+                let (lo, hi) = (parse(lo).unwrap_or(MIN_SEATS), parse(hi).unwrap_or(MAX_SEATS));
+                (lo.min(hi), hi.max(lo))
+            }
+            None => (parse(a).unwrap_or(MIN_SEATS), MAX_SEATS),
+        },
+        None => (MIN_SEATS, MAX_SEATS),
+    }
+}
+
+#[cfg(test)]
+mod seat_tests {
+    #[test]
+    fn seat_ranges() {
+        assert_eq!(super::seat_range(None), (150, 200));
+        assert_eq!(super::seat_range(Some("150")), (150, 200));
+        assert_eq!(super::seat_range(Some("100-100")), (100, 100));
+        assert_eq!(super::seat_range(Some("150-900")), (150, 200));
+    }
 }

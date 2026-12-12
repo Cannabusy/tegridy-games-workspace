@@ -560,6 +560,15 @@ impl Game {
         self.map.pocket_at(self.pos)
     }
 
+    /// How many characters are in Pocket Dim, counting yourself (all of it is in view there).
+    pub fn pocket_dim_count(&self) -> usize {
+        let others = self.ents.iter().filter(|(&id, e)| id & MONSTER_BIT == 0 && id != self.id && e.count > 0 && {
+            let (_, x, y) = e.samples[e.count.min(3) - 1];
+            self.map.in_lobby(V2::new((x * ONE as f32) as i32, (y * ONE as f32) as i32))
+        });
+        others.count() + 1
+    }
+
     /// The instance the player is in (a realm, Pocket Dim, a dungeon): all that is drawn.
     pub fn space(&self) -> lw_shared::terrain::Space {
         self.map.space_at(self.pos)

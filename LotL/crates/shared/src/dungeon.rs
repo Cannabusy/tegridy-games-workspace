@@ -116,3 +116,10 @@ pub const VIEW_REACH: i32 = 23;
 pub const MINIONS: usize = 12;
 /// The most players one instance holds. A full instance's portal turns the next one away.
 pub const PLAYER_CAP: usize = 50;
+/// The Abyss (a legendary dungeon) holds a whole collapsed realm: 200 (Austin, 2026-12-12).
+pub const ABYSS_CAP: usize = 200;
+
+/// How many one instance of this dungeon holds.
+pub fn cap(def: &DungeonDef) -> usize {
+    if def.legendary { ABYSS_CAP } else { PLAYER_CAP }
+}

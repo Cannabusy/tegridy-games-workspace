@@ -1,11 +1,11 @@
 //! The fixed-population rule.
 //!
-//! A world has `residents` residents and `FREE_SLOTS` more slots for players: `cap` in all.
-//! The first `FREE_SLOTS` visitors take the free slots; each one past that takes a resident's
+//! A world has `residents` residents and `free` more slots for players: `cap` in all.
+//! The first `free` visitors take the free slots; each one past that takes a resident's
 //! place, since players come first:
 //!
 //! ```text
-//! awake residents - residents winding down == residents - max(0, online visitors - FREE_SLOTS)
+//! awake residents - residents winding down == residents - max(0, online visitors - free)
 //! ```
 //!
 //! A visitor who needs a resident's place sends an idle resident on break. If none is idle,
@@ -39,6 +39,9 @@ struct Winding {
 pub struct Seats {
     pub cap: u32,
     pub residents: u32,
+    /// Places for players besides the residents' (`WORLD_CAP` - residents): the first this
+    /// many players take empty places, each one after takes a resident's.
+    pub free: u32,
     pub visitor_cap: u32,
     pub visitors_online: u32,
     pub stats: SeatStats,
@@ -48,10 +51,12 @@ pub struct Seats {
 
 impl Seats {
     pub fn new(residents: u32) -> Self {
-        let cap = residents + FREE_SLOTS;
+        let free = WORLD_CAP.saturating_sub(residents).max(FREE_SLOTS);
+        let cap = residents + free;
         Self {
             cap,
             residents,
+            free,
             visitor_cap: cap,
             visitors_online: 0,
             stats: SeatStats::default(),
@@ -79,7 +84,7 @@ impl Seats {
         dir.brains[visitor as usize].wake(tick);
         self.visitors_online += 1;
         self.stats.logins += 1;
-        if self.visitors_online <= FREE_SLOTS {
+        if self.visitors_online <= self.free {
             return;
         }
 
@@ -116,7 +121,7 @@ impl Seats {
         world.set_online(visitor, false);
         self.visitors_online -= 1;
         self.stats.logouts += 1;
-        if self.visitors_online < FREE_SLOTS {
+        if self.visitors_online < self.free {
             return;
         }
         if let Some(w) = self.winding.pop() {
@@ -173,6 +178,6 @@ impl Seats {
 
     pub fn assert_invariant(&self, world: &World) {
         let claimed = self.claimed(world);
-        assert_eq!(claimed, self.residents - self.visitors_online.saturating_sub(FREE_SLOTS), "seat invariant broken at tick {}", world.tick);
+        assert_eq!(claimed, self.residents - self.visitors_online.saturating_sub(self.free), "seat invariant broken at tick {}", world.tick);
     }
 }

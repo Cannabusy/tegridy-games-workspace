@@ -2875,6 +2875,9 @@ impl World {
         if !self.realm_open(k) {
             return Err("Their realm is closing.");
         }
+        if self.realm_population(k) >= REALM_CAP && self.terrain.realm_of(me.pos) != Some(k) {
+            return Err("Their realm is full.");
+        }
         if self.terrain.pocket_at(me.pos).is_some() && !self.terrain.in_hideout(me.pos) {
             return Err("Leave the dungeon first.");
         }
@@ -3420,11 +3423,11 @@ impl World {
             Command::EnterRealm if in_town && !self.terrain.in_hideout(self.chars[id as usize].pos) && !self.portals.iter().any(|p| p.pos.dist2(self.chars[id as usize].pos) <= sq(dungeon::PORTAL_REACH)) => {
                 // The realm whose portal you stand at. While it is collapsing or shut, its portal
                 // takes nobody: players and residents alike wait in Pocket Dim. A full realm
-                // still takes players (they come first); residents go where their share has room.
+                // (`REALM_CAP`) takes nobody either; residents go where their share has room.
                 let pos = self.chars[id as usize].pos;
                 let Some(k) = (0..REALMS).filter(|&k| self.realm_up[k]).min_by_key(|&k| self.terrain.realm_portal(k).dist2(pos)) else { return };
                 let resident = self.chars[id as usize].kind == Kind::Resident;
-                if self.realm_open(k) && (!resident || self.realm_for_resident() == Some(k)) {
+                if self.realm_open(k) && self.realm_population(k) < REALM_CAP && (!resident || self.realm_for_resident() == Some(k)) {
                     self.chars[id as usize].pos = self.landing(id, k);
                 }
                 return;
@@ -3443,13 +3446,13 @@ impl World {
                         self.chars[id as usize].pos = if shut { self.spawn_point(id) } else { back };
                     } else if let Some(p) = self.portals.iter().filter(|p| p.pocket as usize != inside && p.pos.dist2(pos) <= sq(dungeon::PORTAL_REACH)).min_by_key(|p| p.pos.dist2(pos)).copied() {
                         // Deeper into the legendary dungeon: the way out still leads home.
-                        if self.players_in(p.pocket as usize) < dungeon::PLAYER_CAP {
+                        if self.players_in(p.pocket as usize) < dungeon::cap(self.content.dungeon(p.dungeon)) {
                             self.chars[id as usize].pos = self.terrain.pockets[p.pocket as usize].entrance;
                         }
                     }
                 } else if let Some(p) = self.portals.iter().filter(|p| p.pos.dist2(pos) <= sq(dungeon::PORTAL_REACH)).min_by_key(|p| p.pos.dist2(pos)).copied() {
-                    // An instance holds fifty. The portal turns the fifty-first away.
-                    if self.players_in(p.pocket as usize) < dungeon::PLAYER_CAP {
+                    // An instance holds fifty (the Abyss 200). The portal turns the next one away.
+                    if self.players_in(p.pocket as usize) < dungeon::cap(self.content.dungeon(p.dungeon)) {
                         let c = &mut self.chars[id as usize];
                         c.return_to = p.pos;
                         c.pos = self.terrain.pockets[p.pocket as usize].entrance;

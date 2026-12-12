@@ -1610,3 +1610,16 @@ green and clan light blue on a sharper minimap. Full reference in `docs/social-a
 - Splitting (protocol 40): right-click a carried coin stack for a menu: split off half / 1K /
   10K / 100K / 1M / 10M into a free slot (`ACT_SPLIT`, `SPLIT_AMOUNTS`), or offer it whole on
   an open trade.
+
+### 2026-12-12: population caps and 150-200 bots
+
+- Austin's caps (players and residents together): world 1,000 (`config::WORLD_CAP`), realm
+  instance 200 (`REALM_CAP`; a full realm takes nobody, teleport-to-friend refuses), dungeon 50,
+  Abyss 200 (`dungeon::ABYSS_CAP`, `dungeon::cap(def)`), Pocket Dim shows "N/1000" in the minimap
+  header (`town::POCKET_DIM_CAP`) and is never enforced (Austin's pick on the decision card).
+- Residents: random 150-200 each start (`MIN_SEATS`/`MAX_SEATS`, seeded from the world seed).
+  `--seats N` = N..200, `--seats N-M` a range; worlds.cfg seats take the same ("150-200").
+  Players get `Seats::free` = 1,000 - residents.
+- Load (this container, bots and server sharing CPU): 200 residents + 600 network bots, tick
+  mean 5.1 ms, p99 7.8 ms of the 33 ms budget, ~17 KB/s per player, 2.9 MB/s out in all.
+- Test: `a_full_realm_opens_the_next` pins the caps; `seat_ranges` (server).

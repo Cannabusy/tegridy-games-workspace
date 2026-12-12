@@ -16,8 +16,11 @@ use std::path::Path;
 #[derive(Clone, Debug, PartialEq)]
 pub struct World {
     pub entry: WorldEntry,
-    /// Seats for a world this server starts itself. 0: someone else runs it.
+    /// Seats for a world this server starts itself (the fewest, when a range). 0: someone
+    /// else runs it.
     pub seats: u32,
+    /// The seats as written ("150" or "150-200"): passed on as `--seats`.
+    pub seats_spec: String,
 }
 
 pub fn parse(text: &str) -> Vec<World> {
@@ -29,7 +32,8 @@ pub fn parse(text: &str) -> Vec<World> {
             let name = f.get(1).filter(|n| !n.is_empty())?.to_string();
             Some(World {
                 entry: WorldEntry { group: f[0].to_string(), name, address: f.get(2).unwrap_or(&"").to_string(), note: f.get(4).unwrap_or(&"").to_string() },
-                seats: f.get(3).and_then(|s| s.parse().ok()).unwrap_or(0),
+                seats: f.get(3).and_then(|s| s.split('-').next()?.trim().parse().ok()).unwrap_or(0),
+                seats_spec: f.get(3).unwrap_or(&"").to_string(),
             })
         })
         .collect()
@@ -57,7 +61,7 @@ pub fn find_self(list: &mut Vec<World>, name: Option<&str>, port: u16) -> u8 {
     match found {
         Some(i) => i as u8,
         None => {
-            list.insert(0, World { entry: WorldEntry { group: "Worlds".into(), name: name.unwrap_or("World 1").into(), address: format!(":{port}"), note: String::new() }, seats: 0 });
+            list.insert(0, World { entry: WorldEntry { group: "Worlds".into(), name: name.unwrap_or("World 1").into(), address: format!(":{port}"), note: String::new() }, seats: 0, seats_spec: String::new() });
             0
         }
     }

@@ -48,7 +48,7 @@ pub const PORTAL_BYTES: usize = 12;
 pub const REALM_STATE: usize = 6;
 pub const REALM_BYTES: usize = 3 * REALM_STATE;
 /// A realm holds this many before the next one opens (`kernel::config::REALM_CAP`).
-pub const REALM_CAP: usize = 150;
+pub const REALM_CAP: usize = 200;
 /// Pets near the player, once a second: `op, count, then per pet: owner id (u16), species,
 /// rarity << 4 | level`. Only characters with a pet following them are listed.
 pub const S_PETS: u8 = 0x20;
