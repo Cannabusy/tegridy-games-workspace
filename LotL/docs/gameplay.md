@@ -1,0 +1,183 @@
+# Gameplay systems
+
+Checked against the code on 2026-12-12 (commit `8fd6b42`). Balance numbers live in
+`crates/kernel/src/config.rs` and `crates/shared/src/class.rs`; change them there, not inline.
+
+## Controls (defaults)
+
+| Key | Does |
+|---|---|
+| W A S D | Move (relative to the screen) |
+| Mouse / left click (hold), T toggles | Aim / attack (aim assist snaps to the enemy nearest the cursor within 3 tiles; Settings) |
+| Right click, or Space | Class ability |
+| Space at a portal or station | Use it instead: portal, hideout station, incubator, Market, Shop, Ascendant |
+| R | Teleport to Pocket Dim (in the Wilderness only 10 s after your last fight) |
+| C / V / G | Quick slots 1-3 |
+| 1-9, 0, -, = | Use pack slots 1-12 (equip, drink, open a key); slots 13-20 unbound by default |
+| F | Interact with the item under the mouse (bank in/out, double-click action) |
+| Right-click an item | What a double-click does (equip, swap, take off, take loot) |
+| Right-click a player | Trade (in Pocket Dim) |
+| Enter | Chat |
+| Q / E, Z, wheel | Turn camera, straighten, zoom (wheel over the minimap zooms it) |
+| F3 | Performance panel |
+| Esc | Menu: Resume, Settings, Shop (Purchase Gold), Switch character, Log out, Quit |
+
+## Classes (`shared/src/class.rs`)
+
+Eight classes, ids 0-7, **all eight wire slots used** (see [protocol.md](protocol.md)).
+Character screen order: `PLAYABLE`.
+
+| Id | Class | Weapon (family) | Ability (item) | Armour | Notes |
+|---|---|---|---|---|---|
+| 0 | Paladin | Greatsword (shared with DK), throws holy bolts | Mend (Relic): heal nearby + Damaging | Plate | Replaced the old Priest slot |
+| 1 | Knight | Sword | Shield Bash (Shield): stunning cone | Plate | |
+| 2 | Soldier | Rifle | Frag Grenade (Grenade): ring of shards, Exposed | Leather | Old Wizard slot; only class with true legs/torso split |
+| 3 | Archer | Bow, 3 piercing arrows | Longshot (Quiver): heavy arrow, Paralyzed | Leather | |
+| 4 | Gunslinger | Pistol, 2 rounds | Fan the Hammer (Speedloader): 6-round fan, Berserk | Leather | |
+| 5 | Death Knight | Greatsword cleave (passes through) | Soul Reap (Skull): ring, heals you, Cursed | Plate | |
+| 6 | Hunter | Crossbow, piercing bolts | Bolt Storm (Bolt Case): 5 bolts, Armor Broken | Leather | Renamed from Arbalest (art ids still `class-arbalest`) |
+| 7 | Riot Officer | Baton | Shield Charge (Riot Shield): stunning cone, Armored | Plate | Highest HP/DEF |
+
+- **Equipment families** (`item::WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`,
+  `Item::wearers`): Plate = Paladin, Knight, Death Knight, Riot Officer; Leather = Soldier,
+  Archer, Gunslinger, Hunter; Paladin and Death Knight share greatswords. Abilities are one
+  family per class. A new class shares gear by pointing at an existing family (no new ids);
+  `fits`, drops and tooltips follow. Robe art exists for a future caster armour.
+- **Planned**: Ninja next (needs the class field widened on the wire), then 4-6 more classes;
+  deduplicate gear across classes. Do this after the full game loop is done.
+
+## Stats and levels
+
+- Eight stats: HP, MP, ATT, DEF, SPD, DEX, VIT, WIS. Formulas follow RotMG's (ATT 0.5 + ATT/50
+  damage multiplier, DEF with a 10% damage floor, SPD, DEX fire rate, VIT/WIS regen). Each class
+  has base stats and a random gain range per level (`ClassDef::gain`).
+- `MAX_LEVEL` 20. XP to next level `30 x level²` (`config::xp_need`); XP per kill `30 x tier²`
+  up to tier 5, then `750 + 200 x (tier-5)`. Residents reach 20 in about 20 min at best.
+- **Prestige** (`town::PRESTIGE` pad in Pocket Dim, the Ascendant, `client/src/prestige.rs`,
+  `Command::Prestige`): at max level, go back to level 1 with no XP, keep gear, pick one stat
+  for good: +1 (+5 for HP/MP, `PRESTIGE_GAIN`), max `PRESTIGE_MAX` 20 picks, per character.
+  Saved as `prestige=`. Stats tab shows picks in purple. **The +5 HP/MP reading is Claude's,
+  unconfirmed by Austin.**
+- **Stat potions / per-class max stats**: planned (in progress, see roadmap).
+
+## Combat
+
+- Hit circle 0.34 tiles (`CHAR_HIT_X100` 34); a character's position is the middle of its body.
+- **No PvP** (`PVP_ENABLED = false`): shots pass through players. The old 1v1 lock and PvP code
+  sits behind the switch.
+- Every enemy bullet **pierces characters** (groups can't body-block boss fire); each bullet
+  hurts each character once (`Character::pierced_by`).
+- Firing from `item::fire_spec` (shots, spread, rate, range, pierce), ability cost/cooldown from
+  `item::ability_cost`: shared by server and client prediction.
+- Weapon looks: `content/world.json` `weapon_fx` rules pick a shot by family, tier, enchantment
+  or variant; a look must fly exactly like its family's shot (looks never change balance).
+  Other players' shots draw their family default.
+- Teleport out of the Wilderness only 10 s after your last hit (`TELEPORT_CALM_SECS`); 2 s
+  Invincible after any teleport.
+- Monsters: aggro only on players they can see; A* pathfinding round walls (`kernel/src/nav.rs`);
+  bosses fight only inside their room and regenerate out of combat; monsters don't stack
+  (`MON_SPACING`). Dungeon monsters gain +70% HP per extra character inside, up to 10.
+- Attack audit rules for `content/enemies.json`: aimed fans narrow enough to step out of or
+  with 1.1-tile gaps at 4 tiles; at most 8 bullets/s per ordinary enemy, 40 per boss phase.
+
+## Status effects (`shared/src/status.rs`)
+
+20 effects: Armored, Berserk, Damaging, Energized, Healing, Speedy, Inspired, Invincible; Armor
+Broken, Bleeding, Cursed, Dazed, Exposed, Quiet, Sick, Silenced, Slowed, Stunned, Weak,
+Paralyzed. Rules are shared so the client predicts them. Sources: abilities, enemy
+`"inflict"` in enemies.json, weapon procs, tinctures (Fury = Damaging, Warding = Armored).
+Bosses are immune to stun, paralyze, slow and daze. **Hard CC** (Stunned, Paralyzed, Silenced,
+Dazed) on players lasts at most 1 s and can't land again for 10 s; only bosses' last phases
+inflict it.
+
+## Items (`shared/src/item.rs`)
+
+- An item's base is **one byte** (id never renumbered); slot, kind, tier and name are computed
+  from it. A slot holds a `Gear` (u64) with rarity, enchantments, variant or stack size (layout
+  in [protocol.md](protocol.md#gear-u64-sharedsrcitemrs)).
+- Slots: 4 worn (weapon, ability, armour, ring), **20 pack** (`PACK_SLOTS`), **3 quick slots**
+  (`QUICK_SLOTS`, any consumable, stacks of 6), loot bags of 8.
+- Tiers T0-T6 (`MAX_TIER` 6). Names by family and tier from history (`WEAPON_NAMES`,
+  `ABILITY_NAMES`, `ARMOR_NAMES`); rings Bronze/Silver/Gold/Signet.
+- **Rarity**: Common, Uncommon, Rare, Legendary, Divine = 0-4 enchantment slots. Divine weapons
+  get their family's **awakened** signature (Dawnbreak, Oathbound, Full Auto, Hail of Arrows,
+  Dead Eye, Soul Harvest, Skewer, Crowd Control).
+- **Enchantments** (`ENCHANTS`, 72 kinds, never renumber) in categories Single, Pair, Weapon,
+  Unique, Awakened, Other; at most one per category except Other. Grade I-IV, max grade rises
+  with tier.
+- **Weapon variants** (`WEAPON_VARIANTS`): reskinned guns with their own name/icon/shot look,
+  same stats (1 in 8 weapon drops where a tier has one). Never reorder a family's entries.
+- Consumables: Healing Draught (40% HP), Mana Draught (50% MP), Tincture of Fury (+25% damage
+  8 s), Tincture of Warding (-30% damage taken 8 s).
+- Materials: Herb, Ore, Essence (items 215-217), stack to 999 (`STACK_MAX`).
+- Tokens: Gold Pouch (209, 1-100 gold), Bank Expansion (206, +8 bank slots), pet eggs, keys.
+
+## Loot and XP
+
+- **Drop table** (`item::drop_for`): gear tier climbs with the ring (T0 rings 1-2 ... T6 ring
+  10; 25% one lower, 10% one higher). Gear 5-11% of kills by ring, potions 6-9%, dungeons x1.5.
+  Bosses: one piece always, a second 50%, a potion, +1 tier, better rarity. Slot weights:
+  weapon 35, armour 30, ability 20, ring 15. Divine: 2% of drops that reach Legendary (6%
+  bosses). Gold Pouch 1 in 500,000 kills; Bank Expansion 1 in a million from tier 9+ bosses.
+- **Loot themes** (`LOOT_THEMES`): any, beast, greenskin, renegade, undead, demon, arcane, from
+  `"loot"` in enemies.json or guessed from the enemy id; 40% of gear is for your own class, two
+  in three of the rest for the theme's classes.
+- **Shared loot** (`World::roll_loot`): the killer and everyone within 16 tiles who dealt at
+  least 5% of the monster's health each roll the whole table into their **own bag**. Pets' hits
+  count for their owner. The Abyss's final boss (`item::drop_final_boss`) rewards everyone in
+  the room: three top-tier pieces.
+- **Shared XP** (`World::give_xp`): killer 100%; other damagers within 16 tiles and anyone
+  within 12 tiles 50%.
+- **Bags** (`item::bag_color`, Austin's ten bag pictures): brown, pink, purple, egg basket,
+  cyan, blue, gold (keys), orange (T6), red (Legendary), white (Divine, pouch, bank token);
+  best item decides. Orange/red/white last 2 min, others 1 min. Only the owner is sent a bag.
+- **No gold drops from anything** (see [economy.md](economy.md)).
+
+## Death
+
+Current code (`World::hurt_character_by` death branch): respawn in Pocket Dim after 6 s; lose
+**15% of carried gold** (`DEATH_GOLD_PCT`) and a **repair fee** from the bank
+(`config::repair_fee`), and half of carried herbs/ore/essence. Pets and stations are untouched.
+`World::permadeath_at` (always false today) would also wipe prestige.
+
+Austin (2026-12-12) wants: **no gold loss, no repair fee**; **permadeath anywhere once a
+character is max level**: gear and inventory drop to the world for anyone, prestige and stat
+potion gains lost, the character goes to the **Graveyard**. Being built now.
+
+Leaving alive (hideout, portal, recall, logout) is not a death: others see a beam, no corpse.
+
+## Pets (`shared/src/pet.rs`, `kernel/src/pets.rs`, `client/src/pets.rs`)
+
+- Account-wide (move with the purse), live in the **Hideout**. Up to 30 pets and 30 eggs.
+- Eggs drop from kills (0.7% at danger 1 up to 1.9% at danger 5, 25% from bosses) as loot-bag
+  items; double-click puts one in the basket. Market sells eggs by rarity.
+- **Incubator** in the hideout (walk up + Space): one egg at a time, `HATCH_SECS` 60 (testing
+  value), counts while offline. The Pet Sitter NPC is retired; the incubator window has buying,
+  hatching, level up (to 10), reroll abilities, release, follow / send home.
+- 58 species (cats, 14 dinosaurs, 30 mega-pack animals, bunnies, otter), each tied to a rarity
+  (Common .. Divine). Hi-res only; old birds retired and load as a live species.
+- Abilities (1/2/2/3/3 by rarity, each with 0-100% quality): Mend, Focus, Pounce, Barrage,
+  Volley, Static, Rising Fury, Guard, Insight, Forager. Fortune retired.
+- A pet has no server body: its attacks are the owner's volleys flagged `V_PET`.
+
+## Hideout crafting stations (`shared/src/workshop.rs`, `kernel/src/stations.rs`)
+
+Four stations in every hideout, Austin's art (`art-src/stations/`), 3 tiers each, used by
+walking up + Space. Account-wide like pets. Tier upgrades cost materials and real time (one at
+a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
+
+| Station | Does |
+|---|---|
+| Forge (with anvil) | Raises a worn item's **rarity** one step in place (same tier): new enchantment, one grows a grade; Divine weapons get their awakened signature. Ore only. Forge tier caps rarity at Rare / Legendary / Divine |
+| Enchanting Table | Rerolls a worn item's enchantments (same rarity) for gold or essence; higher tier rolls better grades |
+| Workbench | Makes plain Common class gear up to tier 2/4/6 by bench tier, from materials |
+| Alchemy Table | Draughts (T1), Tincture of Fury (T2), Warding (T3) from herbs (+ essence) |
+
+All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
+
+## Missions, events, battle pass
+
+Not built yet; being built now (2026-12-12). Austin's spec: daily random simple missions (kill
+X of Y, find and turn in items to a quest NPC, clear dungeon X N times) with good rewards;
+world events and seasonal/holiday bosses with seasonal loot; then a monthly battle pass, a
+daily login reward calendar, and real payments. See [roadmap.md](roadmap.md).
