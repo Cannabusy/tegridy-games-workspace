@@ -116,8 +116,10 @@ fn cell_of_packed(side: i32, rec: u64) -> u32 {
 }
 
 /// Track one entity for this tick. Emits a row if it is present, or if it just went away:
-/// a record with zero health, which tells clients to remove it.
-fn note(slot: &mut (u64, u32), rows: &mut Vec<Row>, side: i32, tick: u32, id: u16, now: Option<u64>) {
+/// a record with zero health, which tells clients to remove it. `away`: it left alive (a
+/// portal, the hideout, logging out), so the record carries `GONE_AWAY` and nobody sees a
+/// corpse; otherwise it died.
+fn note(slot: &mut (u64, u32), rows: &mut Vec<Row>, side: i32, tick: u32, id: u16, now: Option<u64>, away: bool) {
     match now {
         Some(rec) => {
             if slot.0 != rec {
@@ -133,10 +135,11 @@ fn note(slot: &mut (u64, u32), rows: &mut Vec<Row>, side: i32, tick: u32, id: u1
         None => {
             if slot.0 != 0 && slot.0 & GONE == 0 {
                 // Keep the last position, zero the health, and remember when it left.
-                *slot = ((slot.0 & 0xFFFF_FFFF) | GONE, tick);
+                let bits = if away { (GONE_AWAY as u64) << 32 } else { 0 };
+                *slot = ((slot.0 & 0xFFFF_FFFF) | bits | GONE, tick);
             }
             if slot.0 & GONE != 0 && tick.wrapping_sub(slot.1) <= 3 {
-                let rec = slot.0 & 0xFFFF_FFFF;
+                let rec = slot.0 & !GONE;
                 rows.push((cell_of_packed(side, rec), (tick.wrapping_sub(slot.1) > 1) as u8, id, rec));
             }
         }
@@ -157,7 +160,7 @@ impl Tracker {
             let now = (c.online && c.alive() && !world.terrain.in_hideout(c.pos)).then(|| {
                 pack(c.pos, char_bits(hp31(c.hp, c.max_hp()), c.class, c.shot_count, c.input.aim))
             });
-            note(slot, &mut self.rows, side, tick, c.id as u16, now);
+            note(slot, &mut self.rows, side, tick, c.id as u16, now, c.alive());
         }
         for (i, (m, slot)) in world.monsters.iter().zip(self.monsters.iter_mut()).enumerate() {
             let now = (m.respawn_at == 0).then(|| {
@@ -165,7 +168,7 @@ impl Tracker {
                 let facing = target.map_or(0, |t| m.pos.angle_to(t.pos));
                 pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), m.kind, target.is_some(), tick < m.stun_until, facing))
             });
-            note(slot, &mut self.rows, side, tick, MONSTER_BIT | i as u16, now);
+            note(slot, &mut self.rows, side, tick, MONSTER_BIT | i as u16, now, false);
         }
 
         // Counting sort by cell, most recently changed first within each cell.
@@ -512,5 +515,35 @@ mod tests {
         w.step();
         let f = t.build(&w, &[], &recent);
         assert!(f.trade(a).is_none());
+    }
+
+    /// Someone stepping into the hideout leaves with `GONE_AWAY` (a beam, no corpse); someone
+    /// dying leaves with a plain zero-health record (a corpse).
+    #[test]
+    fn leaving_alive_is_not_a_death() {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let mut w = World::new(WorldConfig::for_seats(3, 16), content);
+        let ids = [w.add_character(Kind::Visitor, 1, 1), w.add_character(Kind::Visitor, 2, 3), w.add_character(Kind::Visitor, 3, 2)];
+        let (a, b, c) = (ids[0], ids[1], ids[2]);
+        for id in ids {
+            w.set_online(id, true);
+            w.chars[id as usize].pos = lw_kernel::town::station_at(w.town, lw_kernel::town::HIDEOUT_PORTAL);
+        }
+        w.step();
+        let mut t = Tracker::default();
+        let recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
+        t.build(&w, &[], &recent);
+        w.command(a, Command::EnterRealm);
+        w.chars[c as usize].dead_until = w.tick + 100;
+        w.step();
+        assert!(w.terrain.in_hideout(w.chars[a as usize].pos));
+        let f = t.build(&w, &[], &recent);
+        let (mut out, mut vols) = (Vec::new(), Vec::new());
+        f.assemble(b, 0, &mut None, 0, &mut out, &mut vols);
+        let mut got = Vec::new();
+        for_each_entity(&out, |e| got.push(e));
+        let rec = |id: u32| *got.iter().find(|e| e.id == id as u16).expect("a leaving record");
+        assert!(rec(a).hp31() == 0 && rec(a).gone_away(), "into the hideout: gone away, alive");
+        assert!(rec(c).hp31() == 0 && !rec(c).gone_away(), "dead: a plain zero-health record");
     }
 }

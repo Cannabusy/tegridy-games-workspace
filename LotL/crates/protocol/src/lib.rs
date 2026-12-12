@@ -276,6 +276,11 @@ pub struct EntityRec {
     pub bits: u16,
 }
 
+/// The state bits of a record with zero health that says the entity went away alive (stepped
+/// through a portal, into the hideout, recalled out of sight, logged out) rather than died.
+/// A plain zero-health record (bits 0 above the health) is a death: clients drop a corpse.
+pub const GONE_AWAY: u16 = 1 << 15;
+
 pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
     (hp31 as u16 & 31) | (class as u16 & 7) << 5 | (shots as u16 & 3) << 8 | (aim >> 10) << 10
 }
@@ -295,6 +300,10 @@ impl EntityRec {
     }
     pub fn hp31(&self) -> u8 {
         (self.bits & 31) as u8
+    }
+    /// A zero-health record for something that left alive (see `GONE_AWAY`), not a death.
+    pub fn gone_away(&self) -> bool {
+        self.hp31() == 0 && self.bits & GONE_AWAY != 0
     }
     pub fn class(&self) -> u8 {
         (self.bits >> 5 & 7) as u8

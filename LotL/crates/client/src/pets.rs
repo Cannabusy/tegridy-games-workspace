@@ -425,10 +425,7 @@ pub fn draw_pet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, owner: 
     }
     let ring = pet::RARITY_COLOR[f.rarity as usize % pet::RARITIES];
     c.disc(sx, sy, 0.28 * v.tile, 0x000000, 60 * alpha / 256);
-    if f.rarity >= 2 {
-        // Rare and better pets glow faintly in their rarity's colour.
-        c.ring(sx, sy - 0.05 * v.tile, 0.34 * v.tile, 1.5, ring, (70 + 30 * f.rarity as u32) * alpha / 256);
-    }
+    // No rarity ring under the pet (Austin): just the pet and its shadow.
     if !pa.loaded {
         c.disc(sx, sy - 0.3 * v.tile, 0.25 * v.tile, ring, alpha);
         return;

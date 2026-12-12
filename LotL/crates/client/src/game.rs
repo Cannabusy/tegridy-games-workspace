@@ -108,6 +108,10 @@ impl Ent {
     }
 }
 
+/// Another player who appears within this many tiles of us arrived by portal or recall: one
+/// walking into view shows at its edge (`VIEW_RADIUS`, 14 tiles).
+const ARRIVE_NEAR: f32 = 9.0;
+
 pub fn angle_of(dy: f32, dx: f32) -> u16 {
     ((dy.atan2(dx) / std::f32::consts::TAU).rem_euclid(1.0) * 65536.0) as u32 as u16
 }
@@ -232,6 +236,9 @@ pub struct Game {
     seq: u16,
     pub ticks: u64,
     was_dead: bool,
+    /// When we last arrived somewhere (a portal, a recall, respawning, logging in): for a
+    /// moment after, everyone around is new to us, and none of them gets an arrival beam.
+    settled_at: f64,
     pub ents: HashMap<u16, Ent>,
     pub vols: Vec<Vol>,
     pub corpses: Vec<Corpse>,
@@ -354,6 +361,7 @@ impl Game {
             seq: 0,
             ticks: 0,
             was_dead: false,
+            settled_at: f64::MAX,
             ents: HashMap::new(),
             vols: Vec::new(),
             corpses: Vec::new(),
@@ -783,6 +791,9 @@ impl Game {
     fn reconcile(&mut self, me: &SelfState, now: f64) {
         let before = self.me;
         let first = !self.have_state;
+        if first {
+            self.settled_at = now;
+        }
         self.me = *me;
         self.have_state = true;
         self.class = me.class;
@@ -849,6 +860,7 @@ impl Game {
                     self.vols.clear();
                     self.ents.clear();
                 }
+                self.settled_at = now;
             }
         }
         if !first {
@@ -875,6 +887,14 @@ impl Game {
         }
         let (x, y) = (r.x as f32 / 16.0, r.y as f32 / 16.0);
         if r.hp31() == 0 {
+            // A player who went away alive (a portal, the hideout, a recall, logging out):
+            // the beam lifts them away. No corpse: only a death leaves one.
+            if r.gone_away() {
+                if self.ents.remove(&r.id).is_some() {
+                    self.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::WarpOut, x, y, now));
+                }
+                return;
+            }
             if let Some(e) = self.ents.remove(&r.id) {
                 let old = EntityRec { bits: e.bits, ..r };
                 let (skin, heading) = if r.is_monster() { (self.content.monster(old.kind()).skin, old.facing()) } else { (self.content.class_skins[old.class() as usize & 7], e.heading) };
@@ -886,13 +906,20 @@ impl Game {
             return;
         }
         // Another player stepping through a portal or recalling: a beam where they were and
-        // where they are.
+        // where they are. One who appears close by, out of nowhere, has just arrived (through
+        // a portal, out of the hideout, respawning): walking in, they would show at the edge
+        // of the view. Not just after we moved ourselves: then everyone here is new to us.
         if !r.is_monster() {
+            use crate::vfx::{Vfx, VfxKind};
             if let Some(e) = self.ents.get(&r.id) {
                 let (ox, oy) = (e.samples[2].1, e.samples[2].2);
                 if (x - ox).abs() + (y - oy).abs() > 6.0 {
-                    use crate::vfx::{Vfx, VfxKind};
                     self.vfx.push(Vfx::new(VfxKind::WarpOut, ox, oy, now));
+                    self.vfx.push(Vfx::new(VfxKind::WarpIn, x, y, now));
+                }
+            } else if now - self.settled_at > 1.0 {
+                let (mx, my) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+                if (x - mx).hypot(y - my) < ARRIVE_NEAR {
                     self.vfx.push(Vfx::new(VfxKind::WarpIn, x, y, now));
                 }
             }
