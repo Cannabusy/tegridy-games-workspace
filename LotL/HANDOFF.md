@@ -1,9 +1,14 @@
-# Livingworld: handoff
+# LotL (Land of the Lost): change log
 
-Everything someone (you, or a new Claude thread) needs to pick this game up and keep going.
-Paste this file into a new project, or upload it with `livingworld-src.zip`.
+**For the current state of the game, read [`docs/README.md`](docs/README.md) first.** That
+folder is the maintained reference (architecture, protocol, every system, Austin's rules,
+operations, roadmap), audited against the code on 2026-12-12.
 
-Last updated 2026-12-10.
+This file is the **dated history**: what each round of work changed and why, newest rounds at
+the end. Sections 1-10 describe the game as it was on 2026-12-09/10 and are partly superseded
+(classes, quick slots, pack size, known issues); later dated sections override earlier ones.
+Keep adding a dated section here for each round of work, and update the matching file in
+`docs/` in the same commit.
 
 ---
 
@@ -1519,3 +1524,47 @@ RuneScape-style trades between players, only in Pocket Dim (not hideouts, not re
   `KIND_TRADE`. Server notices in `server/src/game.rs` (ignored players' asks are not shown).
 - **Headless test:** `lotl --headless --user A ... --trade B --trade-steps "offer:1;wait;accept"`
   walks to B and runs the steps; `--trade-menu B` right-clicks B for a screenshot.
+
+### 2026-12-12: max-level permadeath, Graveyard and elixirs
+
+- Dying at `MAX_LEVEL`, anywhere, is for good (`World::permadeath`, `fall_for_good`): worn,
+  pack and quick-slot items drop in `PUBLIC` bags anyone can open (5 min), prestige and
+  elixirs are wiped, the character restarts at level 1 with starter gear in its slot. Server
+  writes the fallen to `<accounts dir>/graveyard/<account>.tsv` (`graveyard.rs`); the roster
+  carries them and the character screen has a Graveyard button. Details: docs/gameplay.md
+  "Death". Test: `elixirs_and_max_level_permadeath`.
+- Elixirs (ids 232-239, slot `item::ELIXIR`): +1 a stat for good (+5 HP/MP), capped per class
+  (`class::ELIXIR_CAP`), saved as `elixirs=`, sent after prestige on `S_INV`. Drops from tier 6+.
+
+### 2026-12-12: Pocket Dim and every realm are instances of their own
+
+- **Pocket Dim moved** off realm 0's corner into the middle of the fourth square of the map
+  (`terrain::lobby_origin`), and every place is now drawn as its own instance
+  (`terrain::Space`, `Terrain::space_at`, `bounds(space)`, `seen(x, y, space)`): from Pocket Dim
+  no realm shows, even on the minimap zoomed all the way out (Austin saw realm 0's coast).
+- **Realms are made new each time they open**: an extra realm that closes after standing empty,
+  or any realm that collapses into its Abyss, is gone (`World::retire_realm`: monsters asleep,
+  portals and ground loot removed, ways back sent to Pocket Dim). The next island is built from
+  a new seed (`realm_seed_n`) on a side thread on the server (`regen_async`, ~0.2 s), installed
+  by `take_island` (~13 ms in one tick), and woken when the realm opens (`wake_realm`). Realms
+  that are not up have no live monsters and no standing dungeon portals (`Site::realm`).
+- Camps and monsters of each realm live in a fixed `RealmBlock` with spare room, so pocket
+  monster ranges never move. Protocol 37: realm seeds in the welcome, `S_REALMS` on rebuilds;
+  the client builds the island on a thread too.
+- Tests: `realms_are_instances_made_new_each_time_they_open` (kernel),
+  `a_realm_is_rebuilt_from_a_new_seed` (terrain), and the Pocket Dim checks in
+  `a_seed_is_a_world_and_different_seeds_differ`.
+
+### 2026-12-12: daily missions, world events, battle pass and login calendar (protocol 38)
+
+- The Wayfinder in Pocket Dim (`town::WAYFINDER`): three random daily missions (kill X of Y,
+  slay elites, bring materials or a piece of gear, clear a dungeon N times), a swap a day, a
+  bonus for all three. World events every 45 minutes (10 after a start) with a boss in the
+  busiest realm; holiday seasons bring their own boss and better loot. Monthly battle pass
+  (30 tiers, free + premium for 1,000 gold until Steam) and a 28-day login calendar that
+  replaces the plain daily gold. Rules and rewards: `shared/src/journey.rs`; authority:
+  `kernel/src/journeys.rs`; client: `client/src/missions.rs`; save field `journey=`; wire
+  `S_JOURNEY` / `ACT_JOURNEY`. Eight event bosses added to `enemies.json`. Details:
+  docs/gameplay.md "Missions, events, battle pass". Tests: `kernel/tests/journey.rs`,
+  `journey::tests`, the hostile-commands fuzz covers `Command::Journey`.
+

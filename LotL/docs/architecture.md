@@ -1,0 +1,180 @@
+# Architecture
+
+Everything in this file was checked against the code on 2026-12-12 (commit `8fd6b42`).
+
+## The big picture
+
+LotL is written entirely in **Rust with no third-party crates** (the original build machine
+could not download any). The window, software renderer, PNG and MP3 decoders, WebSocket
+framing, JSON reader, SHA-256/PBKDF2 and the editor's widgets are all in this repository.
+The **launcher** (`LotL/launcher/`) is the one exception: its own cargo workspace, allowed to
+use crates (egui, ed25519, Austin's dank-ui).
+
+It is a real client/server game:
+
+- **Server** owns the world. The kernel runs the rules at **30 ticks a second** and sends each
+  player only what they can see. Clients send only intentions (keys held, aim, actions), so
+  editing a client cannot cheat.
+- **Client** (`lotl`, LotL.exe) draws the world, sends inputs and **predicts** its own movement
+  with the same code the server runs, so your character never lags.
+- **Editor** (`lotl-editor`) edits `content/` and runs a private test arena. No network code.
+- **Residents** are AI characters ("bots") living in the world through the same inputs and
+  commands as players.
+
+## Crates (`LotL/Cargo.toml`, nine members)
+
+| Crate | Package | What it is | Key files |
+|---|---|---|---|
+| `crates/shared` | `lw-shared` | Rules both server and client run (so they can never disagree), and the content pack reader | `class.rs` classes/stats, `item.rs` items/gear/loot/prices of gear, `shot.rs` projectiles, `status.rs` status effects, `terrain.rs` map generation and movement, `zones.rs` regions, `dungeon.rs` instances, `dens.rs` dungeon layouts, `abyss.rs`, `town.rs` Pocket Dim/hideout/shop/market prices, `pet.rs`, `workshop.rs`, `content.rs`, `json.rs`, `pak.rs` content.pak, `fx.rs` fixed point, `rng.rs` |
+| `crates/kernel` | `lw-kernel` | **The game rules**: the deterministic world. No sockets, files or clocks | `world.rs` (the tick, ~3,900 lines), `config.rs` (balance numbers), `brain.rs` + `director.rs` (residents), `exchange.rs` (Market), `barter.rs` (player trades), `pets.rs`, `stations.rs` (hideout stations), `seats.rs`, `nav.rs` (A*), `grid.rs` (spatial hash), `harness.rs` (test world), `market.rs` (old resident order book, unused) |
+| `crates/protocol` | `lw-protocol` | Exact bytes on the wire, WebSocket framing | `lib.rs` core messages + `PROTOCOL`, `auth.rs`, `chat.rs`, `trade.rs`, `admin.rs`, `restart.rs`, `ws.rs` |
+| `crates/server` | `lw-server` (bin `server`) | Runs the kernel on one thread, replication, networking, saving | `game.rs` (kernel thread), `frame.rs` (what each player sees), `net.rs` (workers), `persist.rs` (character lines), `store.rs` (account store and world handover), `users.rs` (accounts, sign-in thread), `characters.rs` (roster), `worlds.rs` (`worlds.cfg`), `social.rs`, `admin.rs`, `reports.rs`, `petframe.rs` |
+| `crates/draw` | `lw-draw` | Window (Win32), software renderer, sprite atlas, PNG | `gfx.rs`, `atlas.rs` (animation poses), `paint.rs`, `ground.rs`, `png.rs`, `platform/win32.rs` |
+| `crates/client` | `lw-client` (bin `lotl`) | The game client | see [client.md](client.md) |
+| `crates/editor` | `lw-editor` (bin `lotl-editor`) | Content editor with live arena | `main.rs`, `panels.rs`, `arena.rs`, `places.rs`, `preview.rs`, `kit.rs` |
+| `crates/bots` | (bin `bots`) | Load tester: fake players speaking the real protocol, prints PASS/FAIL | `main.rs` |
+| `crates/worldd` | (bin `worldd`) | Kernel benchmarks, soak and determinism checks | `main.rs` |
+
+Dependency rule: the client links `shared`, `protocol` and `draw`, never the kernel. The
+editor links `kernel` and `draw`, never the protocol or server.
+
+## The server process
+
+One process = one **world** (e.g. "US North East 1"). Threads:
+
+- **Kernel thread** (`server/src/game.rs`): the only writer of world state. Each tick: apply
+  queued inputs (one per player per tick, `Pilot`), run residents' brains (`Director`), step
+  the world (`World::step`), build frames.
+- **Network workers** (`server/src/net.rs`, `--workers`, default cores-1 up to 4): sockets in,
+  snapshots out (15 Hz per client), flood and slow-client limits.
+- **Sign-in thread** (`server/src/users.rs`): password checks off the tick.
+- **Saver thread** (`server/src/persist.rs`): writes characters every 20 s.
+- An HTTP status page at `http://host:port/status` (JSON: players, residents, tick stats,
+  net counters) and `web/index.html`.
+
+The first server started (`run.bat`, or the VPS service) is World 1 and starts every other
+world on this machine listed in `worlds.cfg` as a `--child` process, each saving to
+`data/<world-slug>/`. Server flags: `--port`, `--seats` (residents, max 150), `--workers`,
+`--data`, `--users`, `--worlds`, `--world`, `--content`, `--web`, `--seed`, `--child`,
+`--mature`, `--free-gold`.
+
+## Determinism and prediction
+
+- The kernel uses **integers only** (fixed point `fx.rs`), the seeded `roll`/`mix` RNG
+  (`rng.rs`), no hash maps with random order, no clocks. Same inputs give the same world.
+- **Prediction**: the client numbers each input, moves with the same `terrain::walk_step`
+  as the server, and replays unacknowledged inputs when a snapshot arrives. Other players are
+  drawn 0.1 s in the past, interpolated.
+- **Bullets are maths**: a volley is sent once; each bullet's position is
+  `shot_pos(shot, origin, angle, index, age)`. Clients draw thousands of bullets for free.
+- **The map is a seed**: the welcome carries the seed; both sides generate the same terrain.
+  Dungeons too: a portal carries slot + seed and the client carves the same cave.
+- **Content hash**: the welcome carries a hash of the content rules; a client with a different
+  pack is refused. Changing `content/*.json` rules makes old clients update.
+- **Interest management**: 8x8-tile cells; a player gets the 5x5 cells around them (inner 3x3
+  at 15 Hz, outer ring 7.5 Hz), max 320 entities per snapshot.
+
+Read [ENGINE-RULES.md](ENGINE-RULES.md) before touching the kernel, protocol or server: it has
+the budgets (tick p99 < 8 ms), sizes and overload protections, each pinned by a test.
+
+## The map and instances
+
+A world is **one big tile map in one simulation**, but every place on it is an **instance** of
+its own (`terrain::Space`, `Terrain::space_at`): a realm, Pocket Dim, a dungeon slot or the
+hideout. Nothing of one place is drawn, put on the minimap or replicated in another.
+
+```
+ (0,0) realm 0 island ─ REALM_GAP (64 ocean) ─ realm 1 island ─┐
+   │                                                          │  strip of dungeon "pockets"
+ realm 2 island ────── REALM_GAP ──────── Pocket Dim square   │  (x = 2*island + REALM_GAP):
+                                          (platform in the    │  Abyss slots 0..2, dungeon
+                                           middle)            │  slots, last slot = hideout
+```
+
+- **Seeing**: `Terrain::bounds(space)` / `Terrain::seen(x, y, space)` give the square (or pocket)
+  a player in `space` can see and what lies beyond it (ocean, or wall in a pocket). The client's
+  ground renderer and minimap use them with `Game::space()`.
+- **Realms** (`terrain::REALMS` = 3): islands side by side (`realm_origin`). The island side is
+  `sqrt(seats) * TILES_PER_ROOT_SEAT` (80): 960 tiles at 150 seats. **A realm is made new every
+  time it opens** (Austin 2026-12-12): when it closes (an extra realm left empty for
+  `REALM_IDLE_SECS`) or collapses into its Abyss, `World::retire_realm` puts its monsters to
+  sleep, drops its portals and ground loot, sends anyone whose way back led there to Pocket
+  Dim, and starts the next island (`Terrain::island`, seed `realm_seed_n(world seed, k, n)`).
+  The server builds it on a thread of its own (`World::regen_async`, about 0.2 s for a
+  960-tile island); `take_island` then installs it (`Terrain::install`) and restocks the
+  realm's block (`realm_stock` + `lay_block`, about 13 ms in one tick). The realm can't open
+  until it is in place (`realm_ready`). Its monsters appear when it opens (`wake_realm`);
+  realms that are not up have no live monsters and their standing sites open no portals.
+- **Realm blocks** (`RealmBlock`): each realm's camps and monsters sit in a fixed block of
+  `World::camps` / `World::monsters` with spare room (count + 25% + 16), so a rebuilt realm
+  fits back in place and the dungeon pockets' monster ranges after them never move. Spare
+  camps are `NO_CAMP` (realm 255); spare monsters sleep for good.
+- **Clients** get each realm's seed in the welcome (after the 28-byte head) and `S_REALMS`
+  (seeds + camps) whenever a realm is rebuilt (`World::map_rev`); they build the new island on a
+  thread and install it the same way, so both sides still hold the same map.
+- **Pocket Dim** (code: lobby/town, `terrain.lobby()`, `LOBBY_RADIUS` 14) is a marble platform
+  in the middle of the fourth square (`lobby_origin`), hundreds of tiles of sea from any realm.
+- **Pockets / instances** (`shared/src/dungeon.rs`): isolated slots in the strip, each further
+  from every other slot and from the realms (24 tiles) than anything is replicated (23 tiles), so
+  no filter is needed. Each dungeon opening carves a fresh layout in a free slot (50 players
+  max). Slots `0..REALMS` are each realm's Abyss; the last slot is the hideout.
+- **Hideout**: one walled room for everyone; the server replicates nobody inside it to anybody
+  (`frame.rs`), so each player sees it as private.
+- **Load**: a realm that is not up costs nothing but a skipped loop entry per spare monster;
+  memory is unchanged (the squares are always allocated, about 4.7 MB of tiles at 150 seats).
+
+## Accounts, worlds and characters
+
+- **Accounts**: `data/users.tsv`, shared by every world on the machine. Salted
+  PBKDF2-HMAC-SHA256 (12,000 rounds). The password never leaves the client; it sends a SHA-256
+  "login key". Five wrong passwords lock a name for a minute. "Remember me" stores the masked
+  login key in `login.dat` beside the game. **No TLS yet**: the login key crosses the network
+  in the clear.
+- **Server address is hidden** (anti private-server, Austin): no server field; the client bakes
+  `LOTL_SERVER` at build time (release: `play.tegridy.games:7777`); `--server` for dev only.
+- **Build check**: a released server accepts only clients of its exact build (`LOTL_BUILD` =
+  commit sha, `ACC_VERSION`: "open the LotL Launcher to update"). Hand builds skip the check.
+- **Worlds**: `worlds.cfg` lines `region | name | address | seats | note`. The client asks each
+  world's `/status` for population and ping.
+- **Characters**: 8 slots per account, one per class, named after the account. Characters are
+  **account-wide on every world**: one store `data/characters/<account>.tsv` whose first line
+  `#holder<TAB><world-slug>` names the world playing them. Picking a character on another world
+  asks the holder to hand them over (`data/characters/wants/<account>`, `World::evict`, under a
+  second); if they are online there the player is told to log out first (`ACC_ELSEWHERE`). One
+  world at a time per account.
+- **Account-wide things** move to whichever character joins (`World::move_purse`): gold, bank,
+  Market offers, pets/eggs/incubator, hideout stations.
+
+## Saving
+
+- Characters are saved every 20 s by the saver thread, and at once on create/delete, as one
+  line of named `key=value` fields (`server/src/persist.rs`). Unknown fields are kept, missing
+  ones default, so adding a feature never breaks saves. Item ids are **never renumbered**.
+- Account-wide/world files: `data/<world>/daily.tsv` (daily gold), `guides.tsv` (Market guide
+  prices), `deleted.tsv` (deleted characters' last state).
+- Beside `users.tsv`: `admins.txt`, `bans.txt`, `friends/<account>.txt`,
+  `ignore/<account>.txt`, `presence/<world>.tsv`, `mail/<world>/*.msg`, `restart`, `update-soon`.
+- Logs: `data/slow.log` (ticks > 100 ms), `data/reports.log`, `data/admin.log` (each rotates at
+  512 KB to one `.old.log`).
+- **Not saved**: the realms, monsters and residents are new on every start. Only characters
+  and account data persist. There is no save on shutdown besides the planned-restart save.
+
+## Networking
+
+- WebSocket over TCP (`protocol/src/ws.rs`), binary messages. See [protocol.md](protocol.md).
+- Server closes a playing connection silent for 20 s. A re-login of a character still in the
+  world takes it over in place (old connection gets `REFUSED_REPLACED`). Signing in on another
+  world logs the character out of the holder world.
+- Client: 6 s without server data or a failed send = lost; retries sign-in + same character
+  every 2 s for 10 s ("Connection lost, Reconnecting" card), then the login screen. Not after a
+  planned restart or an admin kick. Events go to `lag.log`.
+- Flood limit 300 messages per real second; slow clients skipped at 256 KB queued, closed at 4 MB.
+- Cheat checks: a per-player time credit (`Pilot`) so fast input senders gain at most 1% speed;
+  Shop gold packs only with `--free-gold`; the kernel fuzz test fires 60k garbage commands.
+
+## The ledger (anti-dupe)
+
+Every coin and good is minted or burned through `World::ledger`; tests audit that nothing
+appears from nowhere (`hideout_bank_shop_and_exchange`, `hostile_commands_never_crash_or_mint`,
+barter tests). Any new feature that creates or destroys gold or items must go through the
+ledger and be covered by the audit.

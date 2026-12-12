@@ -968,7 +968,7 @@ impl Trade {
                 }
             }
             for code in town::catalogue() {
-                let tab = if town::egg_of(code).is_some() { 6 } else if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if it.slot == item::TOKEN { 0 } else { it.slot + 1 }) };
+                let tab = if town::egg_of(code).is_some() { 6 } else if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if matches!(it.slot, item::TOKEN | item::ELIXIR) { 0 } else { it.slot + 1 }) };
                 let keyed = code & STACKABLE == 0 && item::item(code).is_some_and(|it| it.slot == item::KEY && it.kind as usize >= g.content.dungeons.len());
                 if tab == self.ex.tab && !keyed {
                     choices.push((code, 0));

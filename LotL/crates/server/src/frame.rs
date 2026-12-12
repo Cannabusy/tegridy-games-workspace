@@ -65,6 +65,9 @@ pub struct TickFrame {
     lairs: Vec<u8>,
     /// Pet books to send, and the pets following characters.
     pub pets: crate::petframe::PetFrame,
+    /// The realms' seeds and camps (`S_REALMS`) and the map revision they are at: sent to a
+    /// playing client whenever it has not had this revision.
+    pub map: Arc<(u32, Vec<u8>)>,
     /// Each visitor's trade state while they are somewhere safe: (revision, message).
     trades: Vec<Option<(u32, Arc<Vec<u8>>)>>,
 }
@@ -84,6 +87,8 @@ pub struct Tracker {
     chars: Vec<(u64, u32)>,
     monsters: Vec<(u64, u32)>,
     rows: Vec<Row>,
+    /// The last `S_REALMS` built, and the world's map revision it was built at.
+    map: Option<Arc<(u32, Vec<u8>)>>,
 }
 
 #[inline]
@@ -264,6 +269,7 @@ impl Tracker {
         // owner once, so this stays linear however many there are.
         let mut by_owner: Vec<usize> = (0..world.bags.len()).collect();
         by_owner.sort_by_key(|&i| world.bags[i].owner);
+        let public_at = by_owner.partition_point(|&i| world.bags[i].owner < lw_kernel::world::PUBLIC);
         let mut inv_at = vec![(0u32, 0u32, 0u32); world.chars.len()];
         let mut inv_bytes = Vec::new();
         for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
@@ -276,8 +282,11 @@ impl Tracker {
             for q in c.quick {
                 inv_bytes.extend_from_slice(&[q.0, q.1]);
             }
+            // Its own bags, then the bags anyone may open (a permadeath's), up to 255 in all.
             let first = by_owner.partition_point(|&i| world.bags[i].owner < c.id);
             let mine = by_owner[first..].iter().take_while(|&&i| world.bags[i].owner == c.id);
+            let open = by_owner[public_at..].iter();
+            let mine = mine.chain(open).take(255);
             inv_bytes.push(mine.clone().count() as u8);
             for &i in mine {
                 let bag = &world.bags[i];
@@ -288,7 +297,8 @@ impl Tracker {
                 }
             }
             inv_bytes.extend_from_slice(&c.prestige);
-            inv_at[c.id as usize] = (c.inv_rev, from as u32, (inv_bytes.len() - from) as u32);
+            inv_bytes.extend_from_slice(&c.elixirs);
+            inv_at[c.id as usize] = (c.inv_rev.wrapping_add(world.public_rev), from as u32, (inv_bytes.len() - from) as u32);
         }
 
         let mut inside = vec![0u8; world.instances.len()];
@@ -356,13 +366,17 @@ impl Tracker {
         }
         let trades = self.trades.clone();
 
-        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world) }
+        if self.map.as_ref().is_none_or(|m| m.0 != world.map_rev) {
+            self.map = Some(Arc::new((world.map_rev, crate::game::realms_msg(world))));
+        }
+        let map = self.map.clone().unwrap_or_default();
+        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default() }
+        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.

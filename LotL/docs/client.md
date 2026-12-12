@@ -1,0 +1,136 @@
+# The client: screens, rendering, art and sound
+
+Checked against the code on 2026-12-12 (commit `8fd6b42`). Austin's UI and art rules are in
+[vision-and-rules.md](vision-and-rules.md#art-ui-and-sound); read them before UI work.
+
+## Platform
+
+- The window is **Windows only** (Win32 declared by hand, `crates/draw/src/platform/win32.rs`).
+  Other systems run the client **headless** only (it plays itself and saves screenshots).
+- The renderer is **software** (CPU, `crates/draw/src/gfx.rs`): run-length sprites, shapes,
+  bitmap fonts (`assets/font-*.bin`). Pixel art is kept at whole-pixel multiples and scaled
+  as drawn, so zoom costs nothing. A GPU renderer would replace `crates/draw` only.
+- Content is read through `lw_shared::pak::{read, read_to_string, read_dir, is_file, is_dir}`,
+  which use `content.pak` on players' installs and fall back to the `content/` folder. **Use
+  these, not `std::fs`, for any new content read.**
+
+## Modules (`crates/client/src`)
+
+| File | What |
+|---|---|
+| `main.rs` | Main loop, input mapping, aim assist, music scene choice, voice announcer, headless driver |
+| `front.rs` | Sign in / create account, world list, character select, new character |
+| `space.rs` | Space backdrop of those screens (random nebula, planets, asteroids) |
+| `game.rs` | The client's world state, prediction, netcode, `Game::ally` |
+| `net.rs` | WebSocket connection on its own thread |
+| `render.rs` | Ground under a turning camera, characters, monsters, bullets (sorted by ground position), bubbles, health bars |
+| `ui.rs` | Sidebar HUD, tabs, class cards, Esc menu and Settings, drag and drop |
+| `skin.rs` | Nine-slice dark-slate frames for panels, slots, buttons, bars |
+| `textbox.rs` | Wrapping, scrolling text areas (use for any long window text) |
+| `assets.rs` | Skins, shots, item icons (`icon_key`, `fit_icon`) |
+| `props.rs` | Loot bags, chests, portals (`GATES`), coin piles, bursts, teleport beam |
+| `gates.rs` | Portal opening/closing animations from `S_PORTALS` changes |
+| `vfx.rs` | Short effects: teleport beams, sparkles, muzzle flashes, impacts |
+| `decor.rs` | Scenery props per region and dungeon style (client-only, hashed by tile) |
+| `trade.rs` | Pocket Dim/hideout station windows: bank, Shop, Market, purchase gold |
+| `barter.rs` | Player trade window |
+| `pets.rs` | Pets, incubator window |
+| `workshop.rs` | Hideout crafting stations |
+| `prestige.rs` | The Ascendant window |
+| `chat.rs` | Chat box |
+| `admin.rs`, `report.rs` | Admin panel, bug button |
+| `restart.rs` | Restart countdown banner |
+| `cursor.rs` | Game-drawn cursors (White/Gold/Green cross, Blue ring, Red dot, Arrow, system) |
+| `audio/` | Mixer, MP3 decoder, synth placeholders, WAV, waveOut output |
+
+## Screens and HUD
+
+- Way in: sign in (Remember me) > world list (population, ping) > characters (8 slots, account
+  gold on cards) > new character (4x2 class grid + detail panel). Main menu title has Austin's
+  splash portal turning behind it.
+- **Sidebar** (`ui::SIDEBAR` 290 px, right side): framed minimap (header: place name left,
+  "Elites n/90" or collapse countdown right; area name and danger ring over its corner; tiny
+  icons with hover names for elites, portals, stations; wheel zooms 0.5-4 px a tile; turns
+  with the camera), HP/MP/XP bars, icon tabs, then the tab's content, then the 3 quick slots.
+- **Tabs** (`ui::Tab`): Inventory (20-slot pack), Gear (equipment round a large character),
+  Stats (portrait, XP, stat rows with explanations, prestige picks in purple), Social (friends,
+  ignore, recent talkers). Dragging an item over a tab opens it.
+- Loot underfoot opens in a panel beside the sidebar. Status chips at the bottom middle.
+  Gold counter top-left (small, no background, "+N" floats up). Bug button top-right.
+- No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
+- **Esc menu** (compact): Resume, Settings, Shop (Purchase Gold), Switch character, Log out, Quit.
+- Always check UI at `--size 2560x1369` (Austin's view is 1280x684 at 2x).
+
+## Settings (`settings.cfg` beside the game)
+
+Player opacity (others; default 60%), pet opacity (100%), other players' shot opacity (20%),
+zoom (36), camera turn speed (150%), camera Centred / Offset ahead, hit ring (off), health bars
+(self + friends), chat bubbles, chat filter, cursor and cursor size (Red dot, 50%), aim assist
+(on), performance panel, interact key (F), quick-slot and pack key bindings, five volumes
+(master 100, music 30, effects 30, interface 30, voice 35). Defaults are Austin's own settings
+(2026-12-12). `lotl.cfg` keeps the last username and world; `login.dat` the masked login key.
+
+## Rendering rules worth knowing
+
+- Characters, props and stalls sort by where their feet touch the ground; bullets sort in among
+  them, so a shot going away passes behind its shooter. Players' shots draw at chest height and
+  appear past the weapon tip.
+- 1 px outlines baked into every sprite (dark for players, dark red for monsters, bright red
+  for enemy shots). Other players fade at the opacity setting, outline included; you, friends
+  (and soon clan members) stay solid.
+- Pets draw behind every character. Bosses drawn ~30% smaller with matching hit radii.
+- Combat flashes: muzzle flash for guns, rings for other attacks, impact sparks where a bullet
+  stops; only muzzle flashes for other players.
+
+## Character animation
+
+- Rigs and skins in `content/skins.json`; sheets `content/sprites/chars/<skin>/<Clip>.png` (a row
+  per facing, a column per frame). `Atlas::pose` picks the animation.
+- Austin's rule: the run must play while shooting; any top half takes its timing from the
+  legs. **Current state**: only the Soldier has true layered Legs/Torso halves. Every other
+  class plays the plain Run turned to the aim while moving and attacking; the full Attack/Cast
+  plays only standing still. `AttackRun.png` files exist but are unused. When Austin's layered
+  Herosmith exports arrive, redo every class like the Soldier.
+- Feet pinned on Attack/Cast (`tools/pin_feet.py`, not on idles). Herosmith sword clips spin
+  the body: Knight/Paladin/Riot attacks keep the first 2 frames of `Sword_Regular_A`.
+- Herosmith export settings: 128x128 cells, 8 directions, pivot (0.5, 0.75), untrimmed grid,
+  Layers on for split classes.
+
+## Art pipeline (`tools/`)
+
+Art comes from purchased packs (zips in the project files folder) and Austin's own pictures
+(`art-src/`). Scripts turn them into `content/sprites/`:
+
+| Script | Makes |
+|---|---|
+| `import_art.py --packs <dir> [--skin X]` | Character and enemy skins + `skins.json` |
+| `make_props.py --src <unpacked packs> [--ui-only]` | Item icons sheet, props, UI frames, tracers, grenade icons (rewrites the props index: re-run the importers below after it) |
+| `import_bags.py` | Austin's ten loot bags + pouch icon (`art-src/bags/`) |
+| `import_portals.py --runes ... --overgrown ...` | Portal strips `pt-*` |
+| `import_stations.py` | Hideout stations from `art-src/stations/` |
+| `import_keeper.py <png> [hideout]` | Market/Shop keeper pictures, hideout bunker |
+| `import_tab_icons.py` | Sidebar tab icons |
+| `import_pets.py --packs <dir>` | Pet sprites (reads the 73k-file mega pack zip directly) |
+| `import_decor.py` | Scenery props per region and dungeon style |
+| `import_space.py` | Login backdrop planets and asteroids |
+| `make_stations.py`, `make_title_portal.py`, `make_weapon_tints.py`, `make_icon.py` | Voxel anvil/portal, title portal, weapon-tier shot tints, app icon (`lotl.ico`/`.res`) |
+| `make_split.py`, `make_runshoot.py`, `pin_feet.py` | Legs/torso split, baked run-attack (unused), feet pinning |
+| `bake_font.py` | Fonts to `assets/font-*.bin` |
+
+Still painted in code (no art yet): quiver, bolt case, baton icons; robe armour unused.
+
+## Sound and music (`crates/client/src/audio/`)
+
+- No crates or system codecs: own MP3 decoder (from minimp3), mixer to 16-bit stereo 48 kHz,
+  one winmm `waveOut` stream. Never go back to MCI (it played nothing on Austin's PC).
+  Headless and non-Windows builds are silent.
+- Music by place (`content/music/music.cfg`, falls back to broader places): Lobby1-2 (menus,
+  Pocket Dim, hideout), Loop1-2 (realm, dungeons), Elites1-2 (a realm elite within 16 tiles),
+  Boss1-3 (dungeon bosses, the Abyss). Random, never the same track twice in a row. Equal-power
+  crossfades; music dips to 40% under voice lines.
+- Effects: only **your own** attack and ability sounds and UI clicks. Placeholders are made by
+  code (`synth.rs`); `content/sounds/<name>.wav` replaces one. Paladin, Archer and Hunter use the
+  Riot Officer's sounds.
+- Voice lines (`content/sounds/voice/`): NewAccountIntro (new account, once in Pocket Dim; cut
+  if they leave within 17 s), 10/30/60/80 ElitesKilled, RealmClose, AbyssEntry, AbyssBossKilled.
+- Debug: `sound.log` beside the exe; `LOTL_SOUND_WAV=file` renders what the mixer would play.

@@ -224,6 +224,8 @@ pub struct Game {
     /// Every realm's name, by index (the first is `realm_name`).
     pub realm_names: Vec<String>,
     pub camps: Vec<(f32, f32, u8)>,
+    /// Realms being rebuilt from a new seed on a thread of their own (`S_REALMS`).
+    islands: Vec<(usize, std::sync::mpsc::Receiver<terrain::Island>)>,
     pub seats: u16,
     pub me: SelfState,
     pub have_state: bool,
@@ -282,6 +284,10 @@ pub struct Game {
     pub bags: Vec<Bag>,
     /// Prestige picks per stat (`lw_shared::class::Prestige`), with what you wear.
     pub prestige: lw_shared::class::Prestige,
+    /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
+    pub elixirs: lw_shared::class::Elixirs,
+    /// Set when this character died for good (at the highest level): the death screen says so.
+    pub fell_for_good: bool,
     pub portals: Vec<Portal>,
     /// The realm's state, from the server once a second: elites slain, elites that close it,
     /// seconds until it collapses (0: not collapsing), and 1 while it is shut.
@@ -332,6 +338,11 @@ fn tiles_f(v: Fx) -> f32 {
     v as f32 / UNITS
 }
 
+/// Camps as the welcome and `S_REALMS` carry them: x, y (tiles) and tier (or `LAIR_MARK`).
+fn camps_of(b: &[u8]) -> Vec<(f32, f32, u8)> {
+    b.chunks_exact(CAMP_BYTES).map(|c| (u16::from_le_bytes([c[0], c[1]]) as f32, u16::from_le_bytes([c[2], c[3]]) as f32, c[4])).collect()
+}
+
 impl Game {
     /// Build the world from the welcome: the realm is generated here from the seed it carries.
     pub fn new(welcome: &[u8], name: &str, content: Arc<Content>) -> Result<Game, String> {
@@ -344,18 +355,21 @@ impl Game {
         }
         let u = |i: usize| u16::from_le_bytes([welcome[i], welcome[i + 1]]);
         let seed = u64::from_le_bytes(welcome[10..18].try_into().unwrap_or_default());
-        let map = Terrain::generate(seed, u(5) as i32, &content.pois);
-        let camps = welcome[WELCOME_HEAD..].chunks_exact(CAMP_BYTES).map(|c| (u16::from_le_bytes([c[0], c[1]]) as f32, u16::from_le_bytes([c[2], c[3]]) as f32, c[4])).collect();
+        // Each realm's island has its own seed: a realm is made new every time it opens.
+        let seeds: [u64; terrain::REALMS] = std::array::from_fn(|k| welcome.get(WELCOME_HEAD + 8 * k..WELCOME_HEAD + 8 * k + 8).map_or(terrain::realm_seed(seed, k), |b| u64::from_le_bytes(b.try_into().unwrap_or_default())));
+        let map = Terrain::generate_with(seed, seeds, u(5) as i32, &content.pois);
+        let camps = camps_of(welcome.get(WELCOME_HEAD + WELCOME_SEEDS..).unwrap_or_default());
         let home = map.lobby();
         Ok(Game {
             content,
             name: name.to_string(),
             id: u(2),
             class: welcome[9],
-            realm_name: terrain::realm_name(seed),
-            realm_names: (0..terrain::REALMS).map(|k| terrain::realm_name(terrain::realm_seed(seed, k))).collect(),
+            realm_name: terrain::realm_name(seeds[0]),
+            realm_names: seeds.iter().map(|&s| terrain::realm_name(s)).collect(),
             map,
             camps,
+            islands: Vec::new(),
             seats: u(7),
             me: SelfState::default(),
             have_state: false,
@@ -391,6 +405,8 @@ impl Game {
 
             bags: Vec::new(),
             prestige: [0; lw_shared::class::STAT_COUNT],
+            elixirs: [0; lw_shared::class::STAT_COUNT],
+            fell_for_good: false,
             trade: None,
             barter: None,
             barter_ended: None,
@@ -534,6 +550,11 @@ impl Game {
         self.map.pocket_at(self.pos)
     }
 
+    /// The instance the player is in (a realm, Pocket Dim, a dungeon): all that is drawn.
+    pub fn space(&self) -> lw_shared::terrain::Space {
+        self.map.space_at(self.pos)
+    }
+
     fn portal_in_reach(&self) -> Option<&Portal> {
         let (x, y, reach) = (tiles_f(self.pos.x), tiles_f(self.pos.y), tiles_f(dungeon::PORTAL_REACH));
         self.portals.iter().find(|p| (p.x - x).hypot(p.y - y) <= reach)
@@ -584,6 +605,11 @@ impl Game {
                 if let Some(p) = b.get(tail..tail + lw_shared::class::STAT_COUNT) {
                     self.prestige.copy_from_slice(p);
                 }
+                // Then the elixirs drunk.
+                let n = lw_shared::class::STAT_COUNT;
+                if let Some(e) = b.get(tail + n..tail + 2 * n) {
+                    self.elixirs.copy_from_slice(e);
+                }
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
                     .take(b[INV_HEAD] as usize)
@@ -606,6 +632,21 @@ impl Game {
             Some(&S_TRADE) => {
                 if let Some(st) = TradeState::decode(b) {
                     self.trade = Some(st);
+                }
+            }
+            Some(&S_REALMS) if b.len() >= REALMS_HEAD => {
+                // A realm was rebuilt: its new island is made on the side, then put in place.
+                self.camps = camps_of(&b[REALMS_HEAD..]);
+                for k in 0..terrain::REALMS {
+                    let seed = u64::from_le_bytes(b[1 + 8 * k..9 + 8 * k].try_into().unwrap_or_default());
+                    if seed != self.map.realm_seeds[k] && !self.islands.iter().any(|(j, _)| *j == k) {
+                        let (tx, rx) = std::sync::mpsc::channel();
+                        let (island, content) = (self.map.island, self.content.clone());
+                        std::thread::spawn(move || {
+                            let _ = tx.send(Terrain::island(seed, island, &content.pois));
+                        });
+                        self.islands.push((k, rx));
+                    }
                 }
             }
             Some(&S_PORTALS) if b.len() >= 2 => {
@@ -881,6 +922,8 @@ impl Game {
             let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
             let delta = me.hp as i32 - before.hp as i32;
             if dead && !self.was_dead {
+                // Dying at the highest level is for good: the server starts it again at 1.
+                self.fell_for_good = before.level as u16 >= lw_shared::class::MAX_LEVEL && me.level < before.level;
                 self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize & 7] as usize, heading: self.heading, at: now });
             } else if delta < 0 && !dead {
                 self.hurt_at = now;
@@ -1109,6 +1152,24 @@ impl Game {
 
     /// Once a frame: age out effects, and stop cosmetic bullets where they visibly hit.
     pub fn frame(&mut self, now: f64, alpha: f64, dt: f32) {
+        // New realms built on the side go in as soon as they are ready.
+        let mut k = 0;
+        while k < self.islands.len() {
+            match self.islands[k].1.try_recv() {
+                Ok(isl) => {
+                    let realm = self.islands.remove(k).0;
+                    self.realm_names[realm] = terrain::realm_name(isl.seed);
+                    if realm == 0 {
+                        self.realm_name = self.realm_names[0].clone();
+                    }
+                    self.map.install(realm, isl);
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => k += 1,
+                Err(_) => {
+                    self.islands.remove(k);
+                }
+            }
+        }
         let fade = (1.0 - dt * 14.0).max(0.0);
         self.nudge = (self.nudge.0 * fade, self.nudge.1 * fade);
         self.corpses.retain(|c| now - c.at < 2.5);

@@ -35,6 +35,27 @@ pub mod barter;
 pub mod journeys;
 
 pub const NONE: u32 = u32::MAX;
+/// The owner of a bag anyone may open: what a permadeath leaves where the character fell.
+pub const PUBLIC: u32 = u32::MAX - 1;
+/// How long a permadeath's bags lie there for anyone to find.
+pub const PUBLIC_BAG_TTL: u32 = secs(300);
+
+/// A character that died for good (`World::fall_for_good`), as it was: for the Graveyard.
+#[derive(Clone, Copy, Debug)]
+pub struct Fallen {
+    pub id: u32,
+    pub class: u8,
+    pub level: u16,
+    pub prestige: Prestige,
+    pub elixirs: Elixirs,
+    pub kills: u32,
+    /// The player whose shot killed it, or `NONE` for a monster.
+    pub by: u32,
+    pub pos: V2,
+    pub tick: u32,
+    /// How many items it left on the ground.
+    pub items: u32,
+}
 /// The `camp` of a monster that roams its danger ring instead of guarding a place: when it
 /// dies it comes back somewhere else in the ring, out of every player's sight.
 pub const ROAMER: u32 = u32::MAX - 1;
@@ -150,6 +171,9 @@ pub struct Character {
     pub xp: u32,
     /// Prestige picks per stat: added to the stats for life, lost on a permadeath death.
     pub prestige: Prestige,
+    /// Elixirs drunk per stat: added to the stats for life, up to the class's caps; lost on a
+    /// permadeath and on a prestige.
+    pub elixirs: Elixirs,
     pub weapon: u8,
     /// Carried gold, at risk on death.
     pub gold: i64,
@@ -380,6 +404,9 @@ impl Character {
         for (v, b) in s.iter_mut().zip(prestige_bonus(&self.prestige)) {
             *v += b;
         }
+        for (v, b) in s.iter_mut().zip(elixir_bonus(&self.elixirs)) {
+            *v += b;
+        }
         // What worn gear adds, then the enchantments that work on that: more of a stat's
         // gear bonus (Relative), or part of one stat's bonus turned into another (Convert).
         let mut gear = [0i32; STAT_COUNT];
@@ -433,7 +460,8 @@ pub struct Camp {
     pub boss: bool,
 }
 
-/// Loot on the ground. Only the character whose kill it came from can see or open it.
+/// Loot on the ground. Only the character whose kill it came from can see or open it, except
+/// a `PUBLIC` bag (a permadeath's), which anyone can.
 #[derive(Clone, Copy, Debug)]
 pub struct Bag {
     pub pos: V2,
@@ -492,6 +520,8 @@ pub struct Site {
     /// An Overgrown site past the Wilderness Ditch: its portal stands for good, and a fresh
     /// instance opens behind it as soon as the last one closes.
     pub fixed: bool,
+    /// The realm it stands in: it opens portals only while that realm is up.
+    pub realm: u8,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -683,6 +713,17 @@ pub struct World {
     pub realm_empty_since: [u32; REALMS],
     /// The Abyss gates standing open, a bit for each, by realm.
     pub gates_open: [u8; REALMS],
+    /// Where each realm's camps and monsters sit (`RealmBlock`).
+    pub realm_blocks: [RealmBlock; REALMS],
+    /// How many islands each realm has had: the next one's seed is `realm_seed_n(.., made)`.
+    pub realm_made: [u32; REALMS],
+    /// Realms being rebuilt on the side (`regen_async`): the new island arrives here.
+    realm_next: [Option<std::sync::mpsc::Receiver<terrain::Island>>; REALMS],
+    /// Build new islands on a thread of their own, not in the tick (servers: a full island
+    /// takes a few hundred milliseconds). Off by default, so tests stay deterministic.
+    pub regen_async: bool,
+    /// Counts realm rebuilds: a server sends clients the new seeds and camps when it moves.
+    pub map_rev: u32,
     /// The content pack this world runs: its shots, enemies and dungeons. Swapping it for
     /// another between ticks is allowed (the editor does), as long as every monster's kind
     /// still exists in the new one.
@@ -693,6 +734,10 @@ pub struct World {
     /// The lobby's centre: the one safe place, where characters appear and return to.
     pub town: V2,
     pub bags: Vec<Bag>,
+    /// Goes up whenever a `PUBLIC` bag comes, changes or goes: everyone's inventory is resent.
+    pub public_rev: u32,
+    /// Characters that died for good since the server last looked (it takes them).
+    pub fallen: Vec<Fallen>,
     /// Who has hurt each wounded monster and how much (by monster index): who shares its
     /// loot and XP when it dies. Dropped when it dies or heals back to full.
     pub dealt: std::collections::HashMap<u32, Vec<(u32, i32)>>,
@@ -815,92 +860,197 @@ fn find_spot(map: &Terrain, realm_k: usize, tier: u8, r: u64, hide: &[V2]) -> Op
     None
 }
 
+/// Where one realm's camps and monsters sit in `World::camps` and `World::monsters`: a block
+/// each, with room to spare, so a realm rebuilt from a new seed fits back in the same place.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct RealmBlock {
+    pub camps: u32,
+    pub camp_cap: u32,
+    pub mons: u32,
+    pub mon_cap: u32,
+    /// How many of the block's monsters are real (the rest are spare room, always asleep).
+    pub live: u32,
+}
+
+/// A camp slot nobody uses: spare room in a realm's block.
+pub const NO_CAMP: Camp = Camp { pos: V2 { x: 0, y: 0 }, tier: 0, realm: u8::MAX, boss: false };
+
+fn block_cap(n: usize) -> u32 {
+    (n + n / 4 + 16) as u32
+}
+
+/// A monster slot nobody uses: asleep for good.
+fn dormant(content: &Content) -> Monster {
+    let mut m = Monster::new(NONE, 255, 0, 1, V2::new(0, 0), content);
+    (m.hp, m.respawn_at) = (1, u32::MAX);
+    m
+}
+
+/// Put a realm's camps and monsters (their camps counted from the block's start) in its block,
+/// spare room asleep. More than fits (a rare seed) is left out.
+fn lay_block(camps: &mut [Camp], monsters: &mut [Monster], b: &mut RealmBlock, c: Vec<Camp>, m: Vec<Monster>, content: &Content) {
+    let (c0, m0) = (b.camps as usize, b.mons as usize);
+    for k in 0..b.camp_cap as usize {
+        camps[c0 + k] = c.get(k).copied().unwrap_or(NO_CAMP);
+    }
+    let live = m.len().min(b.mon_cap as usize);
+    for k in 0..b.mon_cap as usize {
+        monsters[m0 + k] = match m.get(k) {
+            Some(&mon) if k < live => {
+                let mut mon = mon;
+                if mon.camp != ROAMER && mon.camp != NONE {
+                    if mon.camp as usize >= b.camp_cap as usize {
+                        mon.camp = NONE;
+                    } else {
+                        mon.camp += b.camps;
+                    }
+                }
+                mon
+            }
+            _ => dormant(content),
+        };
+    }
+    b.live = live as u32;
+}
+
+/// Everything that lives in realm `rk` as its island stands now: hunting grounds, lair bosses
+/// and guards, point-of-interest camps, roamers, and the standing dungeon portals. Monsters'
+/// camps count from 0 (`lay_block` moves them to the realm's block).
+fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Content) -> (Vec<Camp>, Vec<Monster>, Vec<Site>) {
+    let seed = terrain.realm_seeds[rk];
+    let inner = terrain::RING_INNER;
+    let band = terrain::ring_band(cfg.side_tiles);
+    let (mut camps, mut monsters) = (Vec::new(), Vec::new());
+    let realm = terrain.realm_center(rk);
+    // Hunting grounds: points over the danger rings where residents go to hunt. Nothing is
+    // tied to them; the monsters roam whole rings (below).
+    for k in 0..cfg.camps {
+        let r = roll(seed, k, P_CAMP);
+        let tier = 1 + below(r, MAX_TIER as u32) as u8;
+        let dist = inner + band * (tier as i32 - 1) + below(roll(seed, k, P_CAMP + 1), band as u32) as Fx;
+        // On open ground, never in a lair or against a wall: residents walk to these.
+        let pos = find_spot(terrain, rk, tier, roll(seed, k, P_CAMP + 2), &[]).unwrap_or_else(|| realm.step((r & 0xFFFF) as Angle, dist as i64));
+        camps.push(Camp { pos, tier, boss: false, realm: rk as u8 });
+    }
+    // Boss lairs: the boss in the middle of its arena, two guards with it. The further out
+    // the lair, the later in the list of lair bosses its boss comes from.
+    for (n, lair) in terrain.lairs.iter().filter(|l| l.realm as usize == rk).enumerate() {
+        let k = camps.len() as u32;
+        let (pos, tier) = (lair.center(), lair.ring.clamp(1, MAX_TIER));
+        let r = roll(seed ^ 0x1A12, n as u32, P_CAMP);
+        let span = (terrain::RINGS - 2).max(1) as usize;
+        let pick = ((tier as usize).saturating_sub(3) * content.lairs.len() / span + (r & 1) as usize).min(content.lairs.len() - 1);
+        // A region with a boss of its own keeps its lairs for it: demon lords in hellscapes.
+        let zone = terrain.zone(pos);
+        let boss = content.regions.get(zone as usize).and_then(|reg| reg.boss).unwrap_or(content.lairs[pick]);
+        monsters.push(Monster::new(k, 255, boss, tier, pos, content));
+        for g in 0..2u64 {
+            let home = V2::new(pos.x + if g == 0 { -tiles(3) } else { tiles(3) }, pos.y + tiles(2));
+            monsters.push(Monster::new(k, 255, content.kind_in(tier, zone, false, mix(r ^ g)), tier, home, content));
+        }
+        camps.push(Camp { pos, tier, boss: true, realm: rk as u8 });
+    }
+    // Points of interest hold camps of their own, as dangerous as the ring they stand in,
+    // of the enemies the prefab names (or the ring's own).
+    for (s, site) in terrain.pois.iter().filter(|p| p.realm as usize == rk).enumerate() {
+        let Some(def) = content.pois.get(site.def as usize) else { continue };
+        for (j, &(cx, cy)) in def.camps.iter().enumerate() {
+            let k = camps.len() as u32;
+            let pos = V2::new(tiles(site.corner.0 + cx as i32) + ONE / 2, tiles(site.corner.1 + cy as i32) + ONE / 2);
+            let tier = site.ring.clamp(1, MAX_TIER);
+            for m in 0..4u32 {
+                let rr = roll(seed ^ 0x9015, (s as u32) << 8 | (j as u32) << 3 | m, P_CAMP + 3);
+                let mut home = pos.step((rr & 0xFFFF) as Angle, (ONE / 2 + below(rr, tiles(2) as u32) as Fx) as i64);
+                if terrain::blocked(terrain.at(home)) || !terrain.line_open(pos, home, 0, true) {
+                    home = pos;
+                }
+                let kind = if def.kinds.is_empty() { content.kind_in(tier, terrain.zone(home), false, mix(rr ^ 7)) } else { def.kinds[below(mix(rr), def.kinds.len() as u32) as usize] };
+                monsters.push(Monster::new(k, 255, kind, tier, home, content));
+            }
+            camps.push(Camp { pos, tier, boss: false, realm: rk as u8 });
+        }
+    }
+    // Roamers: every danger ring holds monsters in proportion to its land, scattered over
+    // the whole ring. Each comes back somewhere new in its ring when killed.
+    let island = cfg.side_tiles;
+    for tier in 1..=MAX_TIER {
+        let (r0, r1) = ((terrain::ring_start(island, tier as i32) >> FX_SHIFT) as i64, ((terrain::ring_start(island, tier as i32) + band) >> FX_SHIFT) as i64);
+        let area = 355 * (r1 * r1 - r0 * r0) / 113;
+        // The first rings, where everyone starts, are kept busier than their land alone
+        // would make them.
+        let busy = [0, 300, 250, 200, 150, 120, 100, 100, 100, 100, 100][tier as usize];
+        let count = (area * ROAMERS_PER_MTILE as i64 * busy / 100 / 1_000_000) as u32;
+        for j in 0..count {
+            let r = roll(seed ^ 0x40A3 ^ (tier as u64) << 40, j, P_CAMP + 5);
+            let mut m = Monster::new(ROAMER, 255, content.kind_for(tier, false), tier, realm, content);
+            match find_spot(terrain, rk, tier, r, &[]) {
+                Some(at) => {
+                    (m.home, m.pos) = (at, at);
+                    m.kind = content.kind_in(tier, terrain.zone(at), harsh(terrain.at(at)), mix(r ^ 0x4B));
+                    m.hp = m.max_hp(content);
+                }
+                None => m.respawn_at = SPAWN_RETRY,
+            }
+            monsters.push(m);
+        }
+    }
+    let mut sites = Vec::new();
+    // Standing portals: a few sites per dungeon that has them, placed by the seed.
+    for (d, def) in content.dungeons.iter().enumerate().filter(|(_, def)| def.in_world) {
+        for k in 0..(cfg.camps / 40).max(2) {
+            let r = roll(seed ^ 0x517E, d as u32 * 64 + k, P_CAMP);
+            let dist = inner + band * (def.tier as i32 - 1).min(MAX_TIER as i32 - 1) + below(r >> 16, band as u32) as Fx;
+            sites.push(Site { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), dungeon: d as u8, next: secs(5 + 9 * k), fixed: false, realm: rk as u8 });
+        }
+    }
+    // Overgrown sites (Austin): the realm's seed scatters `OVERGROWN_PER_REALM` of them
+    // through its rings past the Wilderness Ditch, each to one of the Overgrown dungeons, in
+    // the ring of its tier where it can.
+    let overgrown: Vec<usize> = (0..content.dungeons.len()).filter(|&d| content.dungeons[d].overgrown()).collect();
+    if !overgrown.is_empty() {
+        let mut taken: Vec<V2> = Vec::new();
+        for k in 0..dungeon::OVERGROWN_PER_REALM as u32 {
+            let r = roll(seed ^ 0x0F6A, k, P_CAMP);
+            let d = overgrown[below(r, overgrown.len() as u32) as usize];
+            let tier = content.dungeons[d].tier.max(terrain::WILD_RING as u8);
+            // Not on top of each other: other sites count as spots to keep away from.
+            // Room round it for the portal's art (three tiles wide): no wall close by.
+            let clear = |p: &V2| (-3..=3).all(|dy| (-3..=3).all(|dx| !terrain::blocked(terrain.at(V2::new(p.x + tiles(dx), p.y + tiles(dy))))));
+            let spot = (0..24u64).find_map(|a| find_spot(terrain, rk, tier, mix(r ^ a << 20), &taken).filter(|p| clear(p) && taken.iter().all(|t| t.dist2(*p) > sq(tiles(40)))));
+            let spot = spot.or_else(|| (0..8u64).find_map(|a| find_spot(terrain, rk, tier, mix(r ^ a << 20), &taken)));
+            let spot = spot.or_else(|| (terrain::WILD_RING as u8..=MAX_TIER).find_map(|t| find_spot(terrain, rk, t, mix(r ^ 0xF00), &taken)));
+            if let Some(pos) = spot {
+                taken.push(pos);
+                sites.push(Site { pos, dungeon: d as u8, next: secs(1 + k), fixed: true, realm: rk as u8 });
+            }
+        }
+    }
+    (camps, monsters, sites)
+}
+
 impl World {
     pub fn new(cfg: WorldConfig, content: Arc<Content>) -> World {
         let terrain = Terrain::generate(cfg.seed, cfg.side_tiles, &content.pois);
         let side = tiles(terrain.side);
         let town = terrain.lobby();
-        // The danger rings are the terrain's: the fifth, the deadliest, lies past the Wilderness Ditch.
-        let inner = terrain::RING_INNER;
-        let band = terrain::ring_band(cfg.side_tiles);
 
-        // Hunting grounds: points over the danger rings where residents go to hunt. Nothing is
-        // tied to them; the monsters roam whole rings (below).
-        let mut camps = Vec::new();
-        let mut monsters = Vec::new();
+        // Each realm's camps, monsters and standing portals, in a block of its own with room
+        // to spare: a realm is rebuilt in its block every time it opens again (`install_realm`).
+        let (mut camps, mut monsters, mut sites) = (Vec::new(), Vec::new(), Vec::new());
+        let mut blocks = [RealmBlock::default(); REALMS];
         for rk in 0..REALMS {
-            let realm = terrain.realm_center(rk);
-            for k in 0..cfg.camps {
-                let k = k + rk as u32 * 1_000_003;
-                let r = roll(cfg.seed, k, P_CAMP);
-                let tier = 1 + below(r, MAX_TIER as u32) as u8;
-                let dist = inner + band * (tier as i32 - 1) + below(roll(cfg.seed, k, P_CAMP + 1), band as u32) as Fx;
-                // On open ground, never in a lair or against a wall: residents walk to these.
-                let pos = find_spot(&terrain, rk, tier, roll(cfg.seed, k, P_CAMP + 2), &[]).unwrap_or_else(|| realm.step((r & 0xFFFF) as Angle, dist as i64));
-                camps.push(Camp { pos, tier, boss: false, realm: rk as u8 });
-            }
+            let (c, m, s) = realm_stock(&terrain, rk, &cfg, &content);
+            let b = RealmBlock { camps: camps.len() as u32, camp_cap: block_cap(c.len()), mons: monsters.len() as u32, mon_cap: block_cap(m.len()), live: 0 };
+            camps.resize(camps.len() + b.camp_cap as usize, NO_CAMP);
+            monsters.resize(monsters.len() + b.mon_cap as usize, dormant(&content));
+            blocks[rk] = b;
+            lay_block(&mut camps, &mut monsters, &mut blocks[rk], c, m, &content);
+            sites.extend(s);
         }
-        // Boss lairs: the boss in the middle of its arena, two guards with it. The further out
-        // the lair, the later in the list of lair bosses its boss comes from.
-        for (n, lair) in terrain.lairs.iter().enumerate() {
-            let k = camps.len() as u32;
-            let (pos, tier) = (lair.center(), lair.ring.clamp(1, MAX_TIER));
-            let r = roll(cfg.seed ^ 0x1A12, n as u32, P_CAMP);
-            let span = (terrain::RINGS - 2).max(1) as usize;
-            let pick = ((tier as usize).saturating_sub(3) * content.lairs.len() / span + (r & 1) as usize).min(content.lairs.len() - 1);
-            // A region with a boss of its own keeps its lairs for it: demon lords in hellscapes.
-            let zone = terrain.zone(pos);
-            let boss = content.regions.get(zone as usize).and_then(|reg| reg.boss).unwrap_or(content.lairs[pick]);
-            monsters.push(Monster::new(k, 255, boss, tier, pos, &content));
-            for g in 0..2u64 {
-                let home = V2::new(pos.x + if g == 0 { -tiles(3) } else { tiles(3) }, pos.y + tiles(2));
-                monsters.push(Monster::new(k, 255, content.kind_in(tier, zone, false, mix(r ^ g)), tier, home, &content));
-            }
-            camps.push(Camp { pos, tier, boss: true, realm: lair.realm });
-        }
-        // Points of interest hold camps of their own, as dangerous as the ring they stand in,
-        // of the enemies the prefab names (or the ring's own).
-        for (s, site) in terrain.pois.iter().enumerate() {
-            let Some(def) = content.pois.get(site.def as usize) else { continue };
-            for (j, &(cx, cy)) in def.camps.iter().enumerate() {
-                let k = camps.len() as u32;
-                let pos = V2::new(tiles(site.corner.0 + cx as i32) + ONE / 2, tiles(site.corner.1 + cy as i32) + ONE / 2);
-                let tier = site.ring.clamp(1, MAX_TIER);
-                for m in 0..4u32 {
-                    let rr = roll(cfg.seed ^ 0x9015, (s as u32) << 8 | (j as u32) << 3 | m, P_CAMP + 3);
-                    let mut home = pos.step((rr & 0xFFFF) as Angle, (ONE / 2 + below(rr, tiles(2) as u32) as Fx) as i64);
-                    if terrain::blocked(terrain.at(home)) || !terrain.line_open(pos, home, 0, true) {
-                        home = pos;
-                    }
-                    let kind = if def.kinds.is_empty() { content.kind_in(tier, terrain.zone(home), false, mix(rr ^ 7)) } else { def.kinds[below(mix(rr), def.kinds.len() as u32) as usize] };
-                    monsters.push(Monster::new(k, 255, kind, tier, home, &content));
-                }
-                camps.push(Camp { pos, tier, boss: false, realm: site.realm });
-            }
-        }
-        // Roamers: every danger ring holds monsters in proportion to its land, scattered over
-        // the whole ring. Each comes back somewhere new in its ring when killed.
-        let island = cfg.side_tiles;
-        for (rk, tier) in (0..REALMS).flat_map(|rk| (1..=MAX_TIER).map(move |t| (rk, t))) {
-            let realm = terrain.realm_center(rk);
-            let (r0, r1) = ((terrain::ring_start(island, tier as i32) >> FX_SHIFT) as i64, ((terrain::ring_start(island, tier as i32) + band) >> FX_SHIFT) as i64);
-            let area = 355 * (r1 * r1 - r0 * r0) / 113;
-            // The first rings, where everyone starts, are kept busier than their land alone
-            // would make them.
-            let busy = [0, 300, 250, 200, 150, 120, 100, 100, 100, 100, 100][tier as usize];
-            let count = (area * ROAMERS_PER_MTILE as i64 * busy / 100 / 1_000_000) as u32;
-            for j in 0..count {
-                let r = roll(cfg.seed ^ 0x40A3 ^ (tier as u64) << 40 ^ (rk as u64) << 48, j, P_CAMP + 5);
-                let mut m = Monster::new(ROAMER, 255, content.kind_for(tier, false), tier, realm, &content);
-                match find_spot(&terrain, rk, tier, r, &[]) {
-                    Some(at) => {
-                        (m.home, m.pos) = (at, at);
-                        m.kind = content.kind_in(tier, terrain.zone(at), harsh(terrain.at(at)), mix(r ^ 0x4B));
-                        m.hp = m.max_hp(&content);
-                    }
-                    None => m.respawn_at = SPAWN_RETRY,
-                }
-                monsters.push(m);
+        // Only the first realm is up at the start; the others sleep until they open.
+        for b in &blocks[1..] {
+            for m in &mut monsters[b.mons as usize..(b.mons + b.mon_cap) as usize] {
+                m.respawn_at = u32::MAX;
             }
         }
 
@@ -916,39 +1066,6 @@ impl World {
                 monsters.push(m);
             }
         }
-        // Standing portals: a few sites per dungeon that has them, placed by the seed.
-        let mut sites = Vec::new();
-        for (rk, (d, def)) in (0..REALMS).flat_map(|rk| content.dungeons.iter().enumerate().filter(|(_, def)| def.in_world).map(move |x| (rk, x))) {
-            let realm = terrain.realm_center(rk);
-            for k in 0..(cfg.camps / 40).max(2) {
-                let r = roll(cfg.seed ^ 0x517E ^ (rk as u64) << 40, d as u32 * 64 + k, P_CAMP);
-                let dist = inner + band * (def.tier as i32 - 1).min(MAX_TIER as i32 - 1) + below(r >> 16, band as u32) as Fx;
-                sites.push(Site { pos: realm.step((r & 0xFFFF) as Angle, dist as i64), dungeon: d as u8, next: secs(5 + 9 * k), fixed: false });
-            }
-        }
-        // Overgrown sites (Austin): the world's seed scatters `OVERGROWN_PER_REALM` of them
-        // through each realm's rings past the Wilderness Ditch, each to one of the Overgrown
-        // dungeons, in the ring of its tier where it can.
-        let overgrown: Vec<usize> = (0..content.dungeons.len()).filter(|&d| content.dungeons[d].overgrown()).collect();
-        for rk in (0..REALMS).filter(|_| !overgrown.is_empty()) {
-            let mut taken: Vec<V2> = Vec::new();
-            for k in 0..dungeon::OVERGROWN_PER_REALM as u32 {
-                let r = roll(cfg.seed ^ 0x0F6A ^ (rk as u64) << 40, k, P_CAMP);
-                let d = overgrown[below(r, overgrown.len() as u32) as usize];
-                let tier = content.dungeons[d].tier.max(terrain::WILD_RING as u8);
-                // Not on top of each other: other sites count as spots to keep away from.
-                // Room round it for the portal's art (three tiles wide): no wall close by.
-                let clear = |p: &V2| (-3..=3).all(|dy| (-3..=3).all(|dx| !terrain::blocked(terrain.at(V2::new(p.x + tiles(dx), p.y + tiles(dy))))));
-                let spot = (0..24u64).find_map(|a| find_spot(&terrain, rk, tier, mix(r ^ a << 20), &taken).filter(|p| clear(p) && taken.iter().all(|t| t.dist2(*p) > sq(tiles(40)))));
-                let spot = spot.or_else(|| (0..8u64).find_map(|a| find_spot(&terrain, rk, tier, mix(r ^ a << 20), &taken)));
-                let spot = spot.or_else(|| (terrain::WILD_RING as u8..=MAX_TIER).find_map(|t| find_spot(&terrain, rk, t, mix(r ^ 0xF00), &taken)));
-                if let Some(pos) = spot {
-                    taken.push(pos);
-                    sites.push(Site { pos, dungeon: d as u8, next: secs(1 + k), fixed: true });
-                }
-            }
-        }
-
         World {
             landing_at: None,
             elites: [0; REALMS],
@@ -957,6 +1074,11 @@ impl World {
             realm_up: [true, false, false],
             realm_empty_since: [0; REALMS],
             gates_open: [0; REALMS],
+            realm_blocks: blocks,
+            realm_made: [1; REALMS],
+            realm_next: [None, None, None],
+            regen_async: false,
+            map_rev: 0,
             cfg,
             content,
             tick: 0,
@@ -964,6 +1086,8 @@ impl World {
             terrain,
             town,
             bags: Vec::new(),
+            public_rev: 0,
+            fallen: Vec::new(),
             dealt: std::collections::HashMap::new(),
             portals: Vec::new(),
             instances,
@@ -1032,6 +1156,7 @@ impl World {
             level: 1,
             xp: 0,
             prestige: [0; STAT_COUNT],
+            elixirs: [0; STAT_COUNT],
             weapon: 0,
             gold: 0,
             bank: START_GOLD,
@@ -1159,10 +1284,66 @@ impl World {
         c.refresh();
     }
 
-    /// Whether dying here costs a character its prestige. No area is permadeath yet; this is
-    /// where one is named when it comes, and death wipes the picks for it.
+    /// Put a saved character's elixirs back (after `restore_character`), each stat capped
+    /// at what its class may drink.
+    pub fn restore_elixirs(&mut self, id: u32, saved: Elixirs) {
+        let c = &mut self.chars[id as usize];
+        let class = c.class;
+        c.elixirs = std::array::from_fn(|k| saved[k].min(elixir_cap(class, k)));
+        c.inv_rev += 1;
+        c.refresh();
+    }
+
+    /// Whether dying here is for good. Austin (2026-12-12): anywhere, once a character is at
+    /// the highest level; below it is a grace period. Only players: residents are the world's
+    /// population and keep their levels.
+    pub fn permadeath(&self, id: u32) -> bool {
+        let c = &self.chars[id as usize];
+        c.kind == Kind::Visitor && c.level >= MAX_LEVEL && self.permadeath_at(c.pos)
+    }
+
+    /// Where a max-level death is for good: everywhere for now. A safe area (an arena, say)
+    /// would say false here.
     pub fn permadeath_at(&self, _p: V2) -> bool {
-        false
+        true
+    }
+
+    /// A permadeath: everything worn and carried is left on the ground where it fell, in bags
+    /// anyone may open; the character's prestige and elixirs are gone; and it starts over in
+    /// its slot at level 1 with a starter kit. What it was goes to `fallen`, for the Graveyard.
+    fn fall_for_good(&mut self, id: u32, by: u32) {
+        let c = self.chars[id as usize];
+        let mut loot: Vec<Gear> = c.equip.iter().chain(c.pack.iter()).copied().filter(|&g| g != 0).collect();
+        for &(kind, n) in c.quick.iter() {
+            loot.extend(std::iter::repeat(item::consumable(kind)).take(n as usize));
+        }
+        self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: loot.len() as u32 });
+        // Health potions in the quick slots are a ledgered good: they leave the books here and
+        // come back as items whoever picks them up.
+        self.ledger.burned[POTION] += c.inv[POTION] as u64;
+        // Bags of eight, in a small ring round where it fell, so each can be stood on.
+        let tick = self.tick;
+        for (k, chunk) in loot.chunks(BAG_SLOTS).enumerate() {
+            let mut items = [0; BAG_SLOTS];
+            items[..chunk.len()].copy_from_slice(chunk);
+            let at = if k == 0 { c.pos } else { c.pos.step(((k as u32 * 65536 / 7) & 0xFFFF) as Angle, ONE as i64 * 3 / 2) };
+            let at = if terrain::blocked(self.terrain.at(at)) { c.pos } else { at };
+            self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL });
+        }
+        self.public_rev += 1;
+        let c = &mut self.chars[id as usize];
+        c.equip = item::starter(c.class);
+        c.pack = [0; PACK_SLOTS];
+        c.quick = [(0, 0); QUICK_SLOTS];
+        c.inv[POTION] = 0;
+        c.prestige = [0; STAT_COUNT];
+        c.elixirs = [0; STAT_COUNT];
+        c.level = 1;
+        c.xp = 0;
+        c.weapon = 0;
+        c.inv_rev += 1;
+        c.refresh();
+        self.sync_stock(id);
     }
 
     /// Put one more enemy into the realm at `pos`, belonging to no camp: it does not come
@@ -1172,6 +1353,11 @@ impl World {
         m.hp = m.max_hp(&self.content);
         self.monsters.push(m);
         self.monsters.len() as u32 - 1
+    }
+
+    /// Hurt a character as if a monster's shot hit it. For tools and tests.
+    pub fn wound(&mut self, id: u32, dmg: i32) {
+        self.hurt_character(id, dmg);
     }
 
     /// Hit a monster as if `owner` had shot it. For tools and tests.
@@ -1257,6 +1443,7 @@ impl World {
         self.restore_workshop(id, Default::default(), 0);
         self.restore_prestige(id, Default::default());
         self.restore_journey(id, Default::default());
+        self.restore_elixirs(id, Default::default());
         self.exchange.rev[id as usize] += 1;
     }
 
@@ -1962,7 +2149,10 @@ impl World {
             let mut i = 0;
             while i < self.bags.len() {
                 if self.bags[i].expires <= tick {
-                    self.chars[self.bags[i].owner as usize].inv_rev += 1;
+                    match self.chars.get_mut(self.bags[i].owner as usize) {
+                        Some(c) => c.inv_rev += 1,
+                        None => self.public_rev += 1,
+                    }
                     self.bags.swap_remove(i);
                 } else {
                     i += 1;
@@ -2083,13 +2273,9 @@ impl World {
             return;
         }
         // Death: respawn in town later, lose part of what was carried, pay for gear repair.
-        // Where death is permanent, the prestige picks go with it.
-        let pos = c.pos;
-        if self.permadeath_at(pos) {
-            let c = &mut self.chars[id as usize];
-            c.prestige = [0; STAT_COUNT];
-            c.inv_rev += 1;
-            c.recompute();
+        // At the highest level it is for good (`fall_for_good`).
+        if self.permadeath(id) {
+            self.fall_for_good(id, by);
         }
         let c = &mut self.chars[id as usize];
         c.deaths += 1;
@@ -2370,6 +2556,11 @@ impl World {
         // Any monster, anywhere: once in a long while, a pouch of gold.
         if below(mix(g ^ 0x9017), item::GOLD_POUCH_ODDS) == 0 {
             drops[4] = item::GOLD_POUCH as item::Gear;
+        }
+        // Elixirs: the strong monsters only, now and then; bosses ten times as often.
+        let elixir_odds = item::ELIXIR_ODDS / if k.boss { 10 } else { 1 } * 100 / boost;
+        if tier >= item::ELIXIR_TIER && below(mix(g ^ 0xE11C), elixir_odds.max(1)) == 0 {
+            drops[5] = item::elixir(below(mix(g ^ 0xE11D), STAT_COUNT as u32) as usize);
         }
         // The rarest thing in the game: the hardest bosses, one kill in a million.
         if k.boss && tier >= item::BANK_EXPANSION_TIER && below(mix(g ^ 0xBA4C), item::BANK_EXPANSION_ODDS) == 0 {
@@ -2662,30 +2853,118 @@ impl World {
     }
 
     /// Once a second: realms open as the ones before them fill and close when left empty;
-    /// each collapses when its time has come, and opens again after.
+    /// each collapses when its time has come, and opens again after. A realm is an instance:
+    /// when it closes (or collapses) it is gone, and the next time it opens it is a new realm,
+    /// from a new seed.
     fn tend_realm(&mut self) {
         let tick = self.tick;
+        for k in 0..REALMS {
+            self.take_island(k, false);
+        }
         // Residents need a realm per `RESIDENT_SHARE` of them; players open the rest by filling.
         let residents = self.chars.iter().filter(|c| c.online && c.kind == Kind::Resident).count();
         for k in 0..REALMS {
             let pop = self.realm_population(k);
             let full = (0..k).all(|j| !self.realm_open(j) || self.realm_population(j) >= REALM_CAP);
-            if k > 0 && !self.realm_up[k] && (0..k).all(|j| self.realm_up[j]) && (full || residents > RESIDENT_SHARE * k) {
+            if k > 0 && !self.realm_up[k] && self.realm_ready(k) && (0..k).all(|j| self.realm_up[j]) && (full || residents > RESIDENT_SHARE * k) {
                 (self.realm_up[k], self.realm_empty_since[k]) = (true, tick);
+                self.wake_realm(k);
             }
             if pop > 0 || self.closed_until[k] != 0 {
                 self.realm_empty_since[k] = tick;
             } else if k > 0 && self.realm_up[k] && tick >= self.realm_empty_since[k] + secs(REALM_IDLE_SECS) && (k + 1..REALMS).all(|j| !self.realm_up[j]) {
                 self.realm_up[k] = false;
                 self.elites[k] = 0;
+                self.retire_realm(k);
             }
             if self.closing_at[k] != 0 && tick >= self.closing_at[k] {
                 self.close_realm(k);
             }
-            if self.closed_until[k] != 0 && (tick >= self.closed_until[k] || !self.instances[terrain::ABYSS + k].open) {
+            if self.closed_until[k] != 0 && (tick >= self.closed_until[k] || !self.instances[terrain::ABYSS + k].open) && self.realm_ready(k) {
                 (self.closed_until[k], self.elites[k]) = (0, 0);
+                self.wake_realm(k);
             }
         }
+    }
+
+    /// Is realm `k`'s next island in place (not still being built on the side)?
+    pub fn realm_ready(&self, k: usize) -> bool {
+        self.realm_next[k].is_none()
+    }
+
+    /// Realm `k` is gone: its monsters vanish, its portals, loot and standing sites with them,
+    /// and anyone who went into a dungeon from it comes back to Pocket Dim instead. A new
+    /// island is started for the next time it opens (on the side with `regen_async`).
+    pub fn retire_realm(&mut self, k: usize) {
+        self.event_realm_gone(k);
+        let b = self.realm_blocks[k];
+        for i in b.mons..b.mons + b.mon_cap {
+            let m = &mut self.monsters[i as usize];
+            (m.respawn_at, m.target) = (u32::MAX, NONE);
+            self.dealt.remove(&i);
+        }
+        let terrain = &self.terrain;
+        self.portals.retain(|p| terrain.realm_of(p.pos) != Some(k));
+        self.bags.retain(|bag| terrain.realm_of(bag.pos) != Some(k));
+        for id in 0..self.chars.len() {
+            if self.terrain.realm_of(self.chars[id].return_to) == Some(k) {
+                self.chars[id].return_to = self.spawn_point(id as u32);
+            }
+        }
+        let (seed, island) = (terrain::realm_seed_n(self.cfg.seed, k, self.realm_made[k]), self.cfg.side_tiles);
+        self.realm_made[k] += 1;
+        let (tx, rx) = std::sync::mpsc::channel();
+        if self.regen_async {
+            let content = self.content.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(Terrain::island(seed, island, &content.pois));
+            });
+        } else {
+            let _ = tx.send(Terrain::island(seed, island, &self.content.pois));
+        }
+        self.realm_next[k] = Some(rx);
+        self.take_island(k, !self.regen_async);
+    }
+
+    /// If realm `k`'s new island is built, put it in place with its camps, monsters (asleep
+    /// until it opens) and standing sites. With `wait`, waits for it.
+    fn take_island(&mut self, k: usize, wait: bool) {
+        let Some(rx) = &self.realm_next[k] else { return };
+        let isl = match if wait { rx.recv().map_err(|_| std::sync::mpsc::TryRecvError::Disconnected) } else { rx.try_recv() } {
+            Ok(isl) => isl,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                // The builder died: build it here rather than leave the realm shut for good.
+                let seed = terrain::realm_seed_n(self.cfg.seed, k, self.realm_made[k] - 1);
+                Terrain::island(seed, self.cfg.side_tiles, &self.content.pois)
+            }
+        };
+        self.realm_next[k] = None;
+        self.terrain.install(k, isl);
+        let (c, m, s) = realm_stock(&self.terrain, k, &self.cfg, &self.content);
+        let content = self.content.clone();
+        lay_block(&mut self.camps, &mut self.monsters, &mut self.realm_blocks[k], c, m, &content);
+        let b = self.realm_blocks[k];
+        for m in &mut self.monsters[b.mons as usize..(b.mons + b.mon_cap) as usize] {
+            m.respawn_at = u32::MAX;
+        }
+        self.sites.retain(|site| site.realm as usize != k);
+        self.sites.extend(s.into_iter().map(|site| Site { next: self.tick + site.next, ..site }));
+        self.map_rev += 1;
+    }
+
+    /// Realm `k` opens: its monsters appear (out of sight of anyone already there).
+    fn wake_realm(&mut self, k: usize) {
+        let b = self.realm_blocks[k];
+        let tick = self.tick;
+        for m in &mut self.monsters[b.mons as usize..(b.mons + b.live) as usize] {
+            m.respawn_at = tick + 1;
+        }
+    }
+
+    /// Is realm `k` up and not collapsed: its standing sites open portals.
+    fn realm_live(&self, k: usize) -> bool {
+        k < REALMS && self.realm_up[k] && self.closed_until[k] == 0
     }
 
     /// Collapse realm `k`: everyone in it, players and residents alike, is dragged into its
@@ -2695,15 +2974,16 @@ impl World {
         let tick = self.tick;
         self.closing_at[k] = 0;
         self.closed_until[k] = tick + secs(REALM_SHUT_SECS);
-        let Some(d) = self.legendary_entry() else { return };
         let inside: Vec<u32> = self.chars.iter().filter(|c| c.online && c.dead_until == 0 && self.terrain.realm_of(c.pos) == Some(k)).map(|c| c.id).collect();
-        let Some(slot) = self.open_pocket(d, 0, Some(terrain::ABYSS + k)) else {
+        let Some(slot) = self.legendary_entry().and_then(|d| self.open_pocket(d, 0, Some(terrain::ABYSS + k))) else {
             for id in inside {
                 self.chars[id as usize].pos = self.spawn_point(id);
             }
+            self.retire_realm(k);
             return;
         };
         self.gates_open[k] = 0;
+        let d = self.instances[slot].dungeon;
         let entrance = self.terrain.pockets[slot].entrance;
         // The way back out, at the entrance (and how clients learn the map).
         self.portals.push(Portal { pos: entrance, dungeon: d, pocket: slot as u8, expires: tick + secs(REALM_SHUT_SECS) });
@@ -2716,6 +2996,8 @@ impl World {
             let c = &mut self.chars[id as usize];
             (c.return_to, c.pos) = (home, at);
         }
+        // The realm itself is gone: the next one is built while the Abyss is fought.
+        self.retire_realm(k);
     }
 
     /// How many characters are inside an instance.
@@ -2769,6 +3051,9 @@ impl World {
         }
         for k in 0..self.sites.len() {
             let site = self.sites[k];
+            if !self.realm_live(site.realm as usize) {
+                continue;
+            }
             if site.fixed {
                 // Standing for good: reopened the moment it is gone (the same second, so the
                 // portal never blinks out for anyone watching).
@@ -2849,7 +3134,7 @@ impl World {
     /// The bag a character is standing on, if any.
     fn bag_under(&self, id: u32) -> Option<usize> {
         let pos = self.chars[id as usize].pos;
-        (0..self.bags.len()).filter(|&i| self.bags[i].owner == id && self.bags[i].pos.dist2(pos) <= sq(tiles(2))).min_by_key(|&i| self.bags[i].pos.dist2(pos))
+        (0..self.bags.len()).filter(|&i| (self.bags[i].owner == id || self.bags[i].owner == PUBLIC) && self.bags[i].pos.dist2(pos) <= sq(tiles(2))).min_by_key(|&i| self.bags[i].pos.dist2(pos))
     }
 
     /// Swap the contents of two slots, if what would end up worn may be worn.
@@ -2905,6 +3190,7 @@ impl World {
             }
         }
         if let Some(i) = bag {
+            self.public_rev += (self.bags[i].owner == PUBLIC) as u32;
             if self.bags[i].items == [0; BAG_SLOTS] {
                 self.bags.swap_remove(i);
             }
@@ -2990,6 +3276,7 @@ impl World {
             AT_PACK..AT_BAG => self.chars[id as usize].pack[(at - AT_PACK) as usize] = what,
             AT_BAG..AT_QUICK => {
                 if let Some(i) = bag {
+                    self.public_rev += (self.bags[i].owner == PUBLIC) as u32;
                     self.bags[i].items[(at - AT_BAG) as usize] = what;
                     if self.bags[i].items == [0; BAG_SLOTS] {
                         self.bags.swap_remove(i);
@@ -3092,6 +3379,18 @@ impl World {
                 // Gear that fits goes on, and what was worn there takes its place in the pack.
                 if let Some(it) = held.filter(|it| (it.slot as usize) < EQUIP_SLOTS && it.fits(c.class, it.slot)) {
                     return self.move_item(id, AT_PACK + slot, it.slot);
+                }
+                // An elixir: +1 to its stat for good, while under the class's cap.
+                if let Some(item::Item { slot: item::ELIXIR, kind, .. }) = held {
+                    let k = kind as usize % STAT_COUNT;
+                    let c = &mut self.chars[id as usize];
+                    if c.elixirs[k] < elixir_cap(c.class, k) {
+                        c.pack[slot as usize] = 0;
+                        c.elixirs[k] += 1;
+                        c.inv_rev += 1;
+                        c.recompute();
+                    }
+                    return;
                 }
                 // A gold pouch: 1 to 100 gold, wherever you are.
                 if let Some(item::Item { slot: item::TOKEN, kind: 1, .. }) = held {
@@ -3220,6 +3519,8 @@ impl World {
                     return;
                 }
                 c.prestige[stat] += 1;
+                // Elixirs are drunk again after each prestige.
+                c.elixirs = [0; STAT_COUNT];
                 c.level = 1;
                 c.xp = 0;
                 c.inv_rev += 1;

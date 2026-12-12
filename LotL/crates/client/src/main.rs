@@ -10,7 +10,7 @@
 //!                                      run with no window, play automatically, write a frame
 //!     ... --user U --pass P            the account it signs in as (made if new; default Tester)
 //!     ... --world N                    the world to pick, counted from 0 (default: the server's own)
-//!     ... --stop worlds|characters|create   stop on that screen (for a picture of it)
+//!     ... --stop worlds|characters|create|graveyard   stop on that screen (for a picture of it)
 //!     ... --dungeon                    the automatic player uses its key and goes in
 //!     ... --angle 40                   turn the camera this many degrees
 //!     ... --idle                       stand still;  --busiest  keep the busiest frame
@@ -440,6 +440,10 @@ fn main() {
                 Some("worlds") => Some(front::Screen::Worlds),
                 Some("characters") => Some(front::Screen::Characters),
                 Some("create") => Some(front::Screen::Create),
+                Some("graveyard") => {
+                    front.graveyard_open = true;
+                    Some(front::Screen::Characters)
+                }
                 _ => None,
             };
             let name = args.name.clone().unwrap_or_else(|| front.user.clone());

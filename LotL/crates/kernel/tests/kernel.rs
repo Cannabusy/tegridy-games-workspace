@@ -391,7 +391,7 @@ fn dungeon_portals_open_lead_somewhere_and_expire() {
     assert_eq!(w.terrain.pocket_at(w.chars[id as usize].pos), Some(pocket));
     // The instance is not part of the realm: from the realm, its ground does not exist.
     let inside = w.chars[id as usize].pos;
-    assert_eq!(w.terrain.seen(inside.x >> 12, inside.y >> 12, None), lw_kernel::terrain::OCEAN);
+    assert_eq!(w.terrain.seen(inside.x >> 12, inside.y >> 12, lw_kernel::terrain::Space::Realm(0)), lw_kernel::terrain::OCEAN);
     assert_eq!(w.players_in(pocket), 1);
     // The way out leads back to where the portal stood, and the portal leads back in.
     w.command(id, Command::EnterRealm);
@@ -1131,6 +1131,63 @@ fn a_full_realm_opens_the_next() {
     assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }
 
+/// Austin (2026-12-12): every realm is an instance of its own. A realm that closes is gone
+/// (its monsters and portals with it), and the next time it opens it is a new realm from a new
+/// seed. Pocket Dim is its own place, seen from no realm.
+#[test]
+fn realms_are_instances_made_new_each_time_they_open() {
+    use lw_kernel::config::{REALM_CAP, REALM_IDLE_SECS};
+    use lw_kernel::world::Command;
+    use lw_shared::terrain::Space;
+    let mut w = World::new(WorldConfig::for_seats(4, 100), pack());
+    assert_eq!(w.terrain.space_at(w.town), Space::PocketDim);
+    let awake = |w: &World, k: usize| {
+        let b = w.realm_blocks[k];
+        w.monsters[b.mons as usize..(b.mons + b.mon_cap) as usize].iter().filter(|m| m.respawn_at == 0).count()
+    };
+    assert!(awake(&w, 0) > 0 && awake(&w, 1) == 0, "only the realm that is up has monsters");
+    let seed1 = w.terrain.realm_seeds[1];
+    // Fill the first realm: the second opens, and its monsters appear.
+    let ids: Vec<u32> = (0..REALM_CAP as u32).map(|k| w.add_character(Kind::Visitor, 1000 + k as u64, 0)).collect();
+    for &id in &ids {
+        w.set_online(id, true);
+        w.chars[id as usize].pos = w.terrain.realm_portal(0);
+        w.command(id, Command::EnterRealm);
+    }
+    for _ in 0..secs(3) {
+        w.step();
+    }
+    assert!(w.realm_up[1]);
+    assert!(awake(&w, 1) > 100, "the second realm is stocked when it opens: {}", awake(&w, 1));
+    assert!(w.sites.iter().any(|s| s.realm == 1));
+    // Everyone leaves; left empty, the second realm closes, and is gone.
+    for &id in &ids {
+        w.set_online(id, false);
+    }
+    let rev = w.map_rev;
+    for _ in 0..secs(REALM_IDLE_SECS + 3) {
+        w.step();
+    }
+    assert!(!w.realm_up[1]);
+    assert_eq!(awake(&w, 1), 0, "a closed realm has no monsters");
+    assert!(!w.portals.iter().any(|p| w.terrain.realm_of(p.pos) == Some(1)), "nor portals");
+    assert_ne!(w.terrain.realm_seeds[1], seed1, "the next one is a new realm");
+    assert!(w.map_rev > rev, "clients are told");
+    let b = w.realm_blocks[1];
+    assert!(w.camps[b.camps as usize..(b.camps + b.camp_cap) as usize].iter().all(|c| c.realm == 1 || c.realm == u8::MAX));
+    // Filling the first again opens the new second realm.
+    for &id in &ids {
+        w.set_online(id, true);
+        w.chars[id as usize].pos = w.terrain.realm_portal(0);
+        w.command(id, Command::EnterRealm);
+    }
+    for _ in 0..secs(3) {
+        w.step();
+    }
+    assert!(w.realm_up[1] && awake(&w, 1) > 100);
+    w.audit().expect("conservation");
+}
+
 /// Austin's rule: gold comes from logging in, the rare Gold Pouch and trade; never from monsters.
 #[test]
 fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
@@ -1589,6 +1646,88 @@ fn prestige_resets_the_level_and_keeps_the_stat() {
     w.audit().expect("prestige mints nothing");
 }
 
+/// Elixirs raise a stat for good up to the class's cap; a prestige wipes them. Dying at the
+/// highest level is for good: everything worn and carried drops in bags anyone can open,
+/// prestige and elixirs go, and the character starts again at level 1 with a starter kit.
+/// Below the highest level a death is ordinary.
+#[test]
+fn elixirs_and_max_level_permadeath() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::world::{Command, PUBLIC};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 22, KNIGHT);
+    let other = w.add_character(Kind::Visitor, 23, ARCHER);
+    w.set_online(id, true);
+    w.set_online(other, true);
+    let me = |w: &World| w.chars[id as usize];
+    // Drinking: +1 ATT for good, refused past the cap.
+    let att = me(&w).stats[ATT];
+    let cap = elixir_cap(KNIGHT, ATT);
+    for _ in 0..cap + 2 {
+        w.chars[id as usize].pack[0] = item::elixir(ATT);
+        w.command(id, Command::UseItem { slot: 0 });
+        w.step();
+    }
+    assert_eq!(me(&w).elixirs[ATT], cap);
+    assert_eq!(me(&w).stats[ATT], att + cap as u16 * ELIXIR_GAIN[ATT]);
+    assert_eq!(me(&w).pack[0], item::elixir(ATT), "the one past the cap stays in the pack");
+    // A prestige wipes them.
+    w.chars[id as usize].level = MAX_LEVEL;
+    w.chars[id as usize].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::PRESTIGE);
+    w.command(id, Command::Prestige { stat: DEF as u8 });
+    w.step();
+    assert_eq!((me(&w).level, me(&w).elixirs), (1, [0; STAT_COUNT]));
+    // A save over the cap comes back capped.
+    w.restore_elixirs(id, [200; STAT_COUNT]);
+    assert_eq!(me(&w).elixirs[DEF], elixir_cap(KNIGHT, DEF));
+    // Below the highest level a death keeps everything worn.
+    let worn = me(&w).equip;
+    w.chars[id as usize].level = MAX_LEVEL - 1;
+    w.chars[id as usize].status = Default::default();
+    w.wound(id, 1_000_000);
+    assert!(!me(&w).alive());
+    assert_eq!((me(&w).level, me(&w).equip), (MAX_LEVEL - 1, worn));
+    assert!(w.fallen.is_empty() && !w.bags.iter().any(|b| b.owner == PUBLIC));
+    while !me(&w).alive() {
+        w.step();
+    }
+    // At the highest level it is for good.
+    let t6 = item::weapon(KNIGHT, 6);
+    w.chars[id as usize].level = MAX_LEVEL;
+    w.chars[id as usize].equip[0] = t6;
+    w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+    for k in 0..12 {
+        w.chars[id as usize].pack[k] = item::weapon(KNIGHT, 1);
+    }
+    w.chars[id as usize].recompute();
+    let fell_at = me(&w).pos;
+    w.chars[id as usize].status = Default::default();
+    w.wound(id, 1_000_000);
+    assert_eq!(w.fallen.len(), 1);
+    assert_eq!((w.fallen[0].id, w.fallen[0].level, w.fallen[0].prestige[DEF]), (id, MAX_LEVEL, 1));
+    assert_eq!(me(&w).level, 1);
+    assert_eq!((me(&w).prestige, me(&w).elixirs), ([0; STAT_COUNT], [0; STAT_COUNT]));
+    assert_eq!(me(&w).equip, item::starter(KNIGHT));
+    assert!(me(&w).pack.iter().all(|&g| g == 0));
+    let public: Vec<_> = w.bags.iter().filter(|b| b.owner == PUBLIC).copied().collect();
+    let dropped: Vec<item::Gear> = public.iter().flat_map(|b| b.items).filter(|&g| g != 0).collect();
+    assert!(dropped.contains(&t6) && dropped.len() >= 4 + 12, "everything worn and carried: {dropped:?}");
+    assert!(public.iter().all(|b| b.pos.dist2(fell_at) <= (ONE as i64 * 2).pow(2)));
+    // Anyone may take from them: the other player stands on the first and takes a slot.
+    while !me(&w).alive() {
+        w.step();
+    }
+    let first = public[0].pos;
+    w.chars[other as usize].pos = first;
+    w.chars[other as usize].pack = [0; item::PACK_SLOTS];
+    let had: Vec<item::Gear> = w.bags.iter().filter(|b| b.owner == PUBLIC && b.pos == first).flat_map(|b| b.items).collect();
+    let pick = had.iter().position(|&g| g != 0).unwrap();
+    w.command(other, Command::MoveItem { from: item::AT_BAG + pick as u8, to: item::AT_PACK });
+    w.step();
+    assert_eq!(w.chars[other as usize].pack[0], had[pick]);
+}
+
 #[test]
 #[ignore]
 fn level_pace_report() {
@@ -1781,7 +1920,12 @@ fn overgrown_portals_stand_past_the_ditch_for_good() {
     for _ in 0..TICK_HZ * 3 {
         w.step();
     }
+    // Only the realms that are up have theirs standing (at the start, the first alone).
     for s in &fixed {
+        if s.realm != 0 {
+            assert!(!w.portals.iter().any(|p| p.pos == s.pos), "a realm that is not up has no portals");
+            continue;
+        }
         let p = w.portals.iter().find(|p| p.pos == s.pos).expect("its portal stands");
         assert_eq!(p.expires, u32::MAX, "and never runs out");
     }

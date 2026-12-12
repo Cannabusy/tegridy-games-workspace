@@ -181,6 +181,8 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 
 pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
     let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
+    // A realm that closes is rebuilt from a new seed on a thread of its own, not in the tick.
+    h.world.regen_async = true;
     // A testing aid: drop everyone who enters the realm at one spot, to look at it.
     // Another: `LOTL_CLOSE_REALM=N` closes the realm N seconds after the server starts.
     let close_at = std::env::var("LOTL_CLOSE_REALM").ok().and_then(|v| v.trim().parse::<u32>().ok()).map(|s| s * TICK_HZ);
@@ -211,7 +213,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut social_due = false;
     // When each character may next teleport to a friend.
     let mut tp_ready: HashMap<u32, Instant> = HashMap::new();
-    let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), ..Owners::default() };
+    let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), accounts_dir: cfg.accounts_dir.clone(), ..Owners::default() };
     owners.load_daily(cfg.data.join("daily.tsv"));
     // Set when characters are made or deleted, so the change is on disk at once.
     let mut save_now = false;
@@ -572,8 +574,28 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if !h.world.news.is_empty() {
             let mut log = shared.chat.lock().unwrap();
             for line in h.world.news.drain(..) {
+                println!("  event: {line}");
                 log.push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &format!("[Event] {line}")));
             }
+        }
+        // Characters that died for good: into their account's Graveyard, and a word to them.
+        for f in std::mem::take(&mut h.world.fallen) {
+            let Some(account) = owners.of.get(&f.id).cloned() else { continue };
+            let entry = lw_protocol::auth::FallenEntry {
+                class: f.class,
+                level: f.level.min(255) as u8,
+                prestige: lw_kernel::class::prestiges(&f.prestige),
+                elixirs: lw_kernel::class::elixirs_drunk(&f.elixirs).min(u16::MAX as u32) as u16,
+                kills: f.kills,
+                when: unix_now(),
+                place: place(&h.world, f.pos),
+            };
+            crate::graveyard::bury(&cfg.accounts_dir, &account, &entry);
+            let class = lw_kernel::class::class(f.class).name;
+            println!("  {account}'s {class} died for good (level {}, {} prestige, {} elixirs) in {}", entry.level, entry.prestige, entry.elixirs, entry.place);
+            let note = format!("Your {class} fell for good at level {} and rests in the Graveyard. Everything it carried was left where it fell, for anyone to take. It starts again at level 1.", entry.level);
+            shared.chat.lock().unwrap().push_to(Some(f.id), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &note));
+            save_now = true;
         }
         let t2 = Instant::now();
         h.director.run(&mut h.world);
@@ -821,7 +843,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
         bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
         inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
     }
-    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &journey_field(&h.world, ch) + &market_field(&h.world, ch) })
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: c.gold, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &journey_field(&h.world, ch) + &market_field(&h.world, ch) })
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
@@ -848,6 +870,9 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
     if let Some(saved) = persist::take_field(&mut s.extra, "workshop") {
         let (w, secs_left) = lw_kernel::workshop::Workshop::load(&saved);
         h.world.restore_workshop(ch, w, secs_left);
+    }
+    if let Some(saved) = persist::take_field(&mut s.extra, "elixirs") {
+        h.world.restore_elixirs(ch, persist::parse_prestige(&saved));
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
         h.world.restore_prestige(ch, persist::parse_prestige(&saved));
@@ -988,6 +1013,12 @@ fn prestige_field(world: &lw_kernel::world::World, ch: u32) -> String {
 }
 
 /// A character's crafting stations as a save field, or nothing while all are at tier 1.
+/// Elixirs drunk per stat as a save field (the prestige field's format), or nothing.
+fn elixirs_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let e = world.chars[ch as usize].elixirs;
+    if e == [0; lw_kernel::class::STAT_COUNT] { String::new() } else { format!("\telixirs={}", e.map(|n| n.to_string()).join(",")) }
+}
+
 fn workshop_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let w = world.workshop(ch);
     if w.is_plain() { String::new() } else { format!("\tworkshop={}", w.save(world.workshop_secs(ch))) }
@@ -1003,8 +1034,8 @@ fn place(w: &lw_kernel::world::World, p: lw_kernel::fx::V2) -> String {
         "Hideout".into()
     } else if w.in_town(p) {
         "Pocket Dim".into()
-    } else if w.terrain.pocket_at(p).is_some() {
-        "Dungeon".into()
+    } else if let Some(k) = w.terrain.pocket_at(p) {
+        w.instances.get(k).map_or_else(|| "Dungeon".into(), |i| w.content.dungeon(i.dungeon).name.to_string())
     } else if let Some(k) = w.terrain.realm_of(p) {
         format!("Realm {}", k + 1)
     } else {
@@ -1313,7 +1344,6 @@ fn welcome(h: &Harness, ch: u32, class: u8, conn: u64) -> Reply {
     // The static map goes out once, at login. Nothing static is ever in a snapshot.
     // The seed, not the map: the client generates the same realm with the same code.
     let w = &h.world;
-    let tile = |v: i32| ((v >> FX_SHIFT) as u16).to_le_bytes();
     let mut b = Vec::with_capacity(WELCOME_HEAD + w.camps.len() * CAMP_BYTES);
     b.extend_from_slice(&[S_WELCOME, PROTOCOL]);
     b.extend_from_slice(&(ch as u16).to_le_bytes());
@@ -1326,10 +1356,32 @@ fn welcome(h: &Harness, ch: u32, class: u8, conn: u64) -> Reply {
     // Which content pack this server runs: a client simulating from another must not play.
     b.extend_from_slice(&w.content.hash.to_le_bytes());
     debug_assert_eq!(b.len(), WELCOME_HEAD);
+    // Each realm's island: a realm is made new every time it opens, so the seeds move on.
+    for s in w.terrain.realm_seeds {
+        b.extend_from_slice(&s.to_le_bytes());
+    }
+    put_camps(w, &mut b);
+    Reply::Joined { conn, ch, welcome: b }
+}
+
+/// Every camp, as the welcome and `S_REALMS` carry them.
+fn put_camps(w: &lw_kernel::world::World, b: &mut Vec<u8>) {
+    let tile = |v: i32| ((v >> FX_SHIFT) as u16).to_le_bytes();
     for c in &w.camps {
         b.extend_from_slice(&tile(c.pos.x));
         b.extend_from_slice(&tile(c.pos.y));
         b.push(if c.boss { LAIR_MARK } else { c.tier });
     }
-    Reply::Joined { conn, ch, welcome: b }
+}
+
+/// `S_REALMS`: the realms' seeds and camps, for clients already playing when a realm is rebuilt.
+pub fn realms_msg(w: &lw_kernel::world::World) -> Vec<u8> {
+    let mut b = Vec::with_capacity(REALMS_HEAD + w.camps.len() * CAMP_BYTES);
+    b.push(S_REALMS);
+    for s in w.terrain.realm_seeds {
+        b.extend_from_slice(&s.to_le_bytes());
+    }
+    b.extend_from_slice(&(w.camps.len() as u16).to_le_bytes());
+    put_camps(w, &mut b);
+    b
 }

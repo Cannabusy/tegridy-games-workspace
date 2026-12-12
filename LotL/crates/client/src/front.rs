@@ -102,6 +102,10 @@ pub struct Front {
     slots: usize,
     picked: usize,
     delete_armed: Option<(usize, f64)>,
+    /// The account's characters that died for good, newest first, and whether that list
+    /// (the Graveyard) is open over the characters.
+    pub fallen: Vec<lw_protocol::auth::FallenEntry>,
+    pub graveyard_open: bool,
     pub new_class: u8,
     link: Option<net::Link>,
     waiting: Option<(Wait, f64)>,
@@ -149,6 +153,8 @@ impl Front {
             slots: SLOTS,
             picked: 0,
             delete_armed: None,
+            fallen: Vec::new(),
+            graveyard_open: false,
             new_class: lw_shared::class::KNIGHT,
             link: None,
             waiting: None,
@@ -415,6 +421,7 @@ impl Front {
 
     fn take_roster(&mut self, r: Roster) {
         self.chars = r.chars.clone();
+        self.fallen = r.fallen.clone();
         self.slots = r.slots as usize;
         self.picked = self.chars.iter().position(|c| c.name == self.last_char).unwrap_or(0).min(self.chars.len().saturating_sub(1));
         // The first roster (from the login server) carries the world list; keep it.
@@ -855,7 +862,7 @@ impl Front {
         let (w, h) = (c.w as i32, c.h as i32);
         let world = self.worlds().get(self.world).map_or("World".to_string(), |w| w.name.clone());
         header(c, art, w, "CHOOSE A CHARACTER", &format!("{world}  -  {} of {} slots used", self.chars.len(), self.slots));
-        if button(c, &art.body, ev, 22, 22, 128, 38, "Worlds", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none()) {
+        if button(c, &art.body, ev, 22, 22, 128, 38, "Worlds", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none() && !self.graveyard_open) {
             self.screen = Screen::Worlds;
             self.hop = None;
             self.error.clear();
@@ -864,6 +871,14 @@ impl Front {
         }
         if button(c, &art.body, ev, w - 150, 22, 128, 38, "Log out", true) {
             self.logout();
+            return;
+        }
+        let label = if self.fallen.is_empty() { "Graveyard".to_string() } else { format!("Graveyard ({})", self.fallen.len()) };
+        if button(c, &art.body, ev, w - 340, 22, 176, 38, &label, true) {
+            self.graveyard_open = !self.graveyard_open;
+        }
+        if self.graveyard_open {
+            self.graveyard(c, art, ev);
             return;
         }
         let cols = 4;
@@ -968,6 +983,45 @@ impl Front {
         message(c, art, w / 2, h - 26, &self.error, &self.notice);
     }
 
+    /// The Graveyard: the account's characters that died for good at the highest level.
+    fn graveyard(&mut self, c: &mut Canvas, art: &Art, ev: &Events) {
+        let (w, h) = (c.w as i32, c.h as i32);
+        let (pw, ph) = (720.min(w - 40), (h - 200).max(240));
+        let (px, py) = ((w - pw) / 2, 100);
+        c.panel(px, py, pw, ph, PANEL, LINE);
+        let title = "GRAVEYARD";
+        c.text(&art.body, px + (pw - art.body.width(title)) / 2, py + 14, title, EMBER);
+        let sub = "Characters that fell at the highest level. Their gear was left for anyone to take.";
+        c.text(&art.small, px + (pw - art.small.width(sub)) / 2, py + 44, &clip(art, sub, pw - 24), SOFT);
+        let row_h = 34;
+        let mut y = py + 78;
+        if self.fallen.is_empty() {
+            let t = "Nobody rests here yet.";
+            c.text(&art.body, px + (pw - art.body.width(t)) / 2, py + ph / 2 - 10, t, MUTE);
+        }
+        let cols = [16, 190, 270, 370, 470, 560];
+        for (i, head) in ["Class", "Level", "Prestige", "Elixirs", "Kills", "Fell in"].iter().enumerate() {
+            if !self.fallen.is_empty() {
+                c.text(&art.small, px + cols[i], y, head, MUTE);
+            }
+        }
+        y += 24;
+        for f in self.fallen.iter().take(((ph - 120) / row_h).max(1) as usize) {
+            c.fill(px + 10, y - 4, pw - 20, 1, LINE);
+            let col = CLASS_COLOR[f.class as usize & 7];
+            c.text(&art.body, px + cols[0], y + 2, class(f.class).name, col);
+            for (i, v) in [f.level.to_string(), f.prestige.to_string(), f.elixirs.to_string(), f.kills.to_string()].iter().enumerate() {
+                c.text(&art.small, px + cols[i + 1], y + 6, v, FROST);
+            }
+            let when = days_ago(f.when);
+            c.text(&art.small, px + cols[5], y + 6, &clip(art, &format!("{}, {when}", f.place), pw - cols[5] - 16), SOFT);
+            y += row_h;
+        }
+        if button(c, &art.small, ev, px + pw / 2 - 60, py + ph - 46, 120, 34, "Close", true) || ev.hit(KEY_ESC) {
+            self.graveyard_open = false;
+        }
+    }
+
     fn open_create(&mut self) {
         self.screen = Screen::Create;
         self.error.clear();
@@ -1026,6 +1080,16 @@ pub fn probe(addr: &str) -> Status {
     match (num("visitors"), num("residentsAwake"), num("seats")) {
         (Some(players), Some(bots), Some(cap)) => Status { online: true, players: players + bots, cap, ping_ms: t.elapsed().as_millis() as u32 },
         _ => Status::default(),
+    }
+}
+
+/// How long ago a Unix time was, in words: "today", "yesterday", "5 days ago".
+fn days_ago(when: i64) -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    match (now - when).max(0) / 86_400 {
+        0 => "today".into(),
+        1 => "yesterday".into(),
+        n => format!("{n} days ago"),
     }
 }
 

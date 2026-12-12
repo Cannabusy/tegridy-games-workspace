@@ -245,6 +245,8 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
         item::POTION => ["potion-hp", "potion-mp", "potion-yellow", "potion-purple"][it.kind as usize & 3].to_string(),
         // Herb and ore are painted; essence is the gem the Market already shows for it.
         item::MATERIAL => ["herb", "ore", "gem"][(it.kind as usize).min(2)].to_string(),
+        // Elixirs: their own strip, `elixirs.png` (tools/make_elixirs.py).
+        item::ELIXIR => format!("elixir/{}", it.kind),
         // A reskinned gun has a picture of its own.
         item::WEAPON if it.mods.variant > 0 => match item::variant_def(it.kind, it.mods.variant) {
             Some(d) => d.3.to_string(),
@@ -357,6 +359,17 @@ fn read_icons(dir: &Path) -> Icons {
         let fit = if key.starts_with("potion-") { POTION_FIT } else { ICON_FIT };
         let (px, w, h) = fit_icon(&px, cell, cell, fit);
         out.insert(key.clone(), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
+    }
+    // The elixirs, a strip of `cell` px flasks of their own (one per stat), flask-sized.
+    if let Some(strip) = lw_shared::pak::read(dir.join("elixirs.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()) {
+        for k in 0..strip.w / cell {
+            let mut px = Vec::with_capacity(cell * cell * 4);
+            for y in 0..cell.min(strip.h) {
+                px.extend_from_slice(&strip.rgba[(y * strip.w + k * cell) * 4..(y * strip.w + k * cell + cell) * 4]);
+            }
+            let (px, w, h) = fit_icon(&px, cell, cell.min(strip.h), POTION_FIT);
+            out.insert(format!("elixir/{k}"), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
+        }
     }
     (out, raw)
 }

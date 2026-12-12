@@ -487,7 +487,7 @@ impl World {
                 count[k] += 1;
             }
         }
-        let Some(k) = (0..REALMS).filter(|&k| self.realm_up[k] && self.closing_at[k] == 0 && count[k] > 0).max_by_key(|&k| (count[k], std::cmp::Reverse(k))) else { return false };
+        let Some(k) = (0..REALMS).filter(|&k| self.realm_live(k) && self.closing_at[k] == 0 && count[k] > 0).max_by_key(|&k| (count[k], std::cmp::Reverse(k))) else { return false };
         let r = roll(self.cfg.seed, self.tick, P_EVENT);
         let Some(pos) = find_spot(&self.terrain, k, EVENT_RING, r, &[]) else { return false };
         let mut m = Monster::new(NONE, 255, kind, EVENT_TIER, pos, &self.content);
@@ -547,6 +547,15 @@ impl World {
             self.news.push(format!("{name} has slipped back through the rift."));
             self.end_event();
         }
+    }
+
+    /// Realm `k` is gone: an event boss out in it goes with it.
+    pub(super) fn event_realm_gone(&mut self, k: usize) {
+        let Some(idx) = self.event.idx.filter(|_| self.event.active && self.event.realm as usize == k) else { return };
+        let m = &mut self.monsters[idx as usize];
+        (m.respawn_at, m.target) = (u32::MAX, NONE);
+        self.dealt.remove(&idx);
+        self.end_event();
     }
 
     fn end_event(&mut self) {

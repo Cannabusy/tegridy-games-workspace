@@ -24,6 +24,8 @@ pub struct Owners {
     pub daily: HashMap<String, u64>,
     /// Where `daily` is kept: one `account<TAB>day` line each.
     pub daily_file: PathBuf,
+    /// The shared accounts folder, which holds every account's Graveyard (`graveyard.rs`).
+    pub accounts_dir: PathBuf,
 }
 
 impl Owners {
@@ -95,7 +97,7 @@ impl Owners {
                 CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: lw_kernel::item::base(c.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32 }
             })
             .collect();
-        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8 };
+        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: crate::graveyard::read(&self.accounts_dir, account) };
         let mut out = vec![S_ACCOUNT, code];
         r.encode(&mut out);
         out
@@ -108,7 +110,7 @@ impl Owners {
             .iter()
             .map(|s| CharEntry { name: s.name.clone(), class: s.class, level: s.level.min(255) as u8, weapon: lw_kernel::item::base(s.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32 })
             .collect();
-        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8 };
+        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: crate::graveyard::read(&self.accounts_dir, account) };
         let mut out = vec![S_ACCOUNT, code];
         r.encode(&mut out);
         out
