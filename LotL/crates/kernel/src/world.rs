@@ -32,6 +32,27 @@ pub mod stations;
 pub mod barter;
 
 pub const NONE: u32 = u32::MAX;
+/// The owner of a bag anyone may open: what a permadeath leaves where the character fell.
+pub const PUBLIC: u32 = u32::MAX - 1;
+/// How long a permadeath's bags lie there for anyone to find.
+pub const PUBLIC_BAG_TTL: u32 = secs(300);
+
+/// A character that died for good (`World::fall_for_good`), as it was: for the Graveyard.
+#[derive(Clone, Copy, Debug)]
+pub struct Fallen {
+    pub id: u32,
+    pub class: u8,
+    pub level: u16,
+    pub prestige: Prestige,
+    pub elixirs: Elixirs,
+    pub kills: u32,
+    /// The player whose shot killed it, or `NONE` for a monster.
+    pub by: u32,
+    pub pos: V2,
+    pub tick: u32,
+    /// How many items it left on the ground.
+    pub items: u32,
+}
 /// The `camp` of a monster that roams its danger ring instead of guarding a place: when it
 /// dies it comes back somewhere else in the ring, out of every player's sight.
 pub const ROAMER: u32 = u32::MAX - 1;
@@ -145,6 +166,9 @@ pub struct Character {
     pub xp: u32,
     /// Prestige picks per stat: added to the stats for life, lost on a permadeath death.
     pub prestige: Prestige,
+    /// Elixirs drunk per stat: added to the stats for life, up to the class's caps; lost on a
+    /// permadeath and on a prestige.
+    pub elixirs: Elixirs,
     pub weapon: u8,
     /// Carried gold, at risk on death.
     pub gold: i64,
@@ -375,6 +399,9 @@ impl Character {
         for (v, b) in s.iter_mut().zip(prestige_bonus(&self.prestige)) {
             *v += b;
         }
+        for (v, b) in s.iter_mut().zip(elixir_bonus(&self.elixirs)) {
+            *v += b;
+        }
         // What worn gear adds, then the enchantments that work on that: more of a stat's
         // gear bonus (Relative), or part of one stat's bonus turned into another (Convert).
         let mut gear = [0i32; STAT_COUNT];
@@ -428,7 +455,8 @@ pub struct Camp {
     pub boss: bool,
 }
 
-/// Loot on the ground. Only the character whose kill it came from can see or open it.
+/// Loot on the ground. Only the character whose kill it came from can see or open it, except
+/// a `PUBLIC` bag (a permadeath's), which anyone can.
 #[derive(Clone, Copy, Debug)]
 pub struct Bag {
     pub pos: V2,
@@ -686,6 +714,10 @@ pub struct World {
     /// The lobby's centre: the one safe place, where characters appear and return to.
     pub town: V2,
     pub bags: Vec<Bag>,
+    /// Goes up whenever a `PUBLIC` bag comes, changes or goes: everyone's inventory is resent.
+    pub public_rev: u32,
+    /// Characters that died for good since the server last looked (it takes them).
+    pub fallen: Vec<Fallen>,
     /// Who has hurt each wounded monster and how much (by monster index): who shares its
     /// loot and XP when it dies. Dropped when it dies or heals back to full.
     pub dealt: std::collections::HashMap<u32, Vec<(u32, i32)>>,
@@ -946,6 +978,8 @@ impl World {
             terrain,
             town,
             bags: Vec::new(),
+            public_rev: 0,
+            fallen: Vec::new(),
             dealt: std::collections::HashMap::new(),
             portals: Vec::new(),
             instances,
@@ -1009,6 +1043,7 @@ impl World {
             level: 1,
             xp: 0,
             prestige: [0; STAT_COUNT],
+            elixirs: [0; STAT_COUNT],
             weapon: 0,
             gold: 0,
             bank: START_GOLD,
@@ -1136,10 +1171,66 @@ impl World {
         c.refresh();
     }
 
-    /// Whether dying here costs a character its prestige. No area is permadeath yet; this is
-    /// where one is named when it comes, and death wipes the picks for it.
+    /// Put a saved character's elixirs back (after `restore_character`), each stat capped
+    /// at what its class may drink.
+    pub fn restore_elixirs(&mut self, id: u32, saved: Elixirs) {
+        let c = &mut self.chars[id as usize];
+        let class = c.class;
+        c.elixirs = std::array::from_fn(|k| saved[k].min(elixir_cap(class, k)));
+        c.inv_rev += 1;
+        c.refresh();
+    }
+
+    /// Whether dying here is for good. Austin (2026-12-12): anywhere, once a character is at
+    /// the highest level; below it is a grace period. Only players: residents are the world's
+    /// population and keep their levels.
+    pub fn permadeath(&self, id: u32) -> bool {
+        let c = &self.chars[id as usize];
+        c.kind == Kind::Visitor && c.level >= MAX_LEVEL && self.permadeath_at(c.pos)
+    }
+
+    /// Where a max-level death is for good: everywhere for now. A safe area (an arena, say)
+    /// would say false here.
     pub fn permadeath_at(&self, _p: V2) -> bool {
-        false
+        true
+    }
+
+    /// A permadeath: everything worn and carried is left on the ground where it fell, in bags
+    /// anyone may open; the character's prestige and elixirs are gone; and it starts over in
+    /// its slot at level 1 with a starter kit. What it was goes to `fallen`, for the Graveyard.
+    fn fall_for_good(&mut self, id: u32, by: u32) {
+        let c = self.chars[id as usize];
+        let mut loot: Vec<Gear> = c.equip.iter().chain(c.pack.iter()).copied().filter(|&g| g != 0).collect();
+        for &(kind, n) in c.quick.iter() {
+            loot.extend(std::iter::repeat(item::consumable(kind)).take(n as usize));
+        }
+        self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: loot.len() as u32 });
+        // Health potions in the quick slots are a ledgered good: they leave the books here and
+        // come back as items whoever picks them up.
+        self.ledger.burned[POTION] += c.inv[POTION] as u64;
+        // Bags of eight, in a small ring round where it fell, so each can be stood on.
+        let tick = self.tick;
+        for (k, chunk) in loot.chunks(BAG_SLOTS).enumerate() {
+            let mut items = [0; BAG_SLOTS];
+            items[..chunk.len()].copy_from_slice(chunk);
+            let at = if k == 0 { c.pos } else { c.pos.step(((k as u32 * 65536 / 7) & 0xFFFF) as Angle, ONE as i64 * 3 / 2) };
+            let at = if terrain::blocked(self.terrain.at(at)) { c.pos } else { at };
+            self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL });
+        }
+        self.public_rev += 1;
+        let c = &mut self.chars[id as usize];
+        c.equip = item::starter(c.class);
+        c.pack = [0; PACK_SLOTS];
+        c.quick = [(0, 0); QUICK_SLOTS];
+        c.inv[POTION] = 0;
+        c.prestige = [0; STAT_COUNT];
+        c.elixirs = [0; STAT_COUNT];
+        c.level = 1;
+        c.xp = 0;
+        c.weapon = 0;
+        c.inv_rev += 1;
+        c.refresh();
+        self.sync_stock(id);
     }
 
     /// Put one more enemy into the realm at `pos`, belonging to no camp: it does not come
@@ -1149,6 +1240,11 @@ impl World {
         m.hp = m.max_hp(&self.content);
         self.monsters.push(m);
         self.monsters.len() as u32 - 1
+    }
+
+    /// Hurt a character as if a monster's shot hit it. For tools and tests.
+    pub fn wound(&mut self, id: u32, dmg: i32) {
+        self.hurt_character(id, dmg);
     }
 
     /// Hit a monster as if `owner` had shot it. For tools and tests.
@@ -1233,6 +1329,7 @@ impl World {
         self.restore_pets(id, Default::default(), 0);
         self.restore_workshop(id, Default::default(), 0);
         self.restore_prestige(id, Default::default());
+        self.restore_elixirs(id, Default::default());
         self.exchange.rev[id as usize] += 1;
     }
 
@@ -1936,7 +2033,10 @@ impl World {
             let mut i = 0;
             while i < self.bags.len() {
                 if self.bags[i].expires <= tick {
-                    self.chars[self.bags[i].owner as usize].inv_rev += 1;
+                    match self.chars.get_mut(self.bags[i].owner as usize) {
+                        Some(c) => c.inv_rev += 1,
+                        None => self.public_rev += 1,
+                    }
                     self.bags.swap_remove(i);
                 } else {
                     i += 1;
@@ -2057,13 +2157,9 @@ impl World {
             return;
         }
         // Death: respawn in town later, lose part of what was carried, pay for gear repair.
-        // Where death is permanent, the prestige picks go with it.
-        let pos = c.pos;
-        if self.permadeath_at(pos) {
-            let c = &mut self.chars[id as usize];
-            c.prestige = [0; STAT_COUNT];
-            c.inv_rev += 1;
-            c.recompute();
+        // At the highest level it is for good (`fall_for_good`).
+        if self.permadeath(id) {
+            self.fall_for_good(id, by);
         }
         let c = &mut self.chars[id as usize];
         c.deaths += 1;
@@ -2331,10 +2427,15 @@ impl World {
         let g = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_GEAR);
         let ring = (tier as usize).clamp(1, 10) - 1;
         let boost = if pocket != 255 { 150 } else { 100 };
-        let mut drops: [item::Gear; 5] = [0; 5];
+        let mut drops: [item::Gear; 6] = [0; 6];
         // Any monster, anywhere: once in a long while, a pouch of gold.
         if below(mix(g ^ 0x9017), item::GOLD_POUCH_ODDS) == 0 {
             drops[4] = item::GOLD_POUCH as item::Gear;
+        }
+        // Elixirs: the strong monsters only, now and then; bosses ten times as often.
+        let elixir_odds = item::ELIXIR_ODDS / if k.boss { 10 } else { 1 } * 100 / boost;
+        if tier >= item::ELIXIR_TIER && below(mix(g ^ 0xE11C), elixir_odds.max(1)) == 0 {
+            drops[5] = item::elixir(below(mix(g ^ 0xE11D), STAT_COUNT as u32) as usize);
         }
         // The rarest thing in the game: the hardest bosses, one kill in a million.
         if k.boss && tier >= item::BANK_EXPANSION_TIER && below(mix(g ^ 0xBA4C), item::BANK_EXPANSION_ODDS) == 0 {
@@ -2794,7 +2895,7 @@ impl World {
     /// The bag a character is standing on, if any.
     fn bag_under(&self, id: u32) -> Option<usize> {
         let pos = self.chars[id as usize].pos;
-        (0..self.bags.len()).filter(|&i| self.bags[i].owner == id && self.bags[i].pos.dist2(pos) <= sq(tiles(2))).min_by_key(|&i| self.bags[i].pos.dist2(pos))
+        (0..self.bags.len()).filter(|&i| (self.bags[i].owner == id || self.bags[i].owner == PUBLIC) && self.bags[i].pos.dist2(pos) <= sq(tiles(2))).min_by_key(|&i| self.bags[i].pos.dist2(pos))
     }
 
     /// Swap the contents of two slots, if what would end up worn may be worn.
@@ -2850,6 +2951,7 @@ impl World {
             }
         }
         if let Some(i) = bag {
+            self.public_rev += (self.bags[i].owner == PUBLIC) as u32;
             if self.bags[i].items == [0; BAG_SLOTS] {
                 self.bags.swap_remove(i);
             }
@@ -2935,6 +3037,7 @@ impl World {
             AT_PACK..AT_BAG => self.chars[id as usize].pack[(at - AT_PACK) as usize] = what,
             AT_BAG..AT_QUICK => {
                 if let Some(i) = bag {
+                    self.public_rev += (self.bags[i].owner == PUBLIC) as u32;
                     self.bags[i].items[(at - AT_BAG) as usize] = what;
                     if self.bags[i].items == [0; BAG_SLOTS] {
                         self.bags.swap_remove(i);
@@ -3037,6 +3140,18 @@ impl World {
                 // Gear that fits goes on, and what was worn there takes its place in the pack.
                 if let Some(it) = held.filter(|it| (it.slot as usize) < EQUIP_SLOTS && it.fits(c.class, it.slot)) {
                     return self.move_item(id, AT_PACK + slot, it.slot);
+                }
+                // An elixir: +1 to its stat for good, while under the class's cap.
+                if let Some(item::Item { slot: item::ELIXIR, kind, .. }) = held {
+                    let k = kind as usize % STAT_COUNT;
+                    let c = &mut self.chars[id as usize];
+                    if c.elixirs[k] < elixir_cap(c.class, k) {
+                        c.pack[slot as usize] = 0;
+                        c.elixirs[k] += 1;
+                        c.inv_rev += 1;
+                        c.recompute();
+                    }
+                    return;
                 }
                 // A gold pouch: 1 to 100 gold, wherever you are.
                 if let Some(item::Item { slot: item::TOKEN, kind: 1, .. }) = held {
@@ -3164,6 +3279,8 @@ impl World {
                     return;
                 }
                 c.prestige[stat] += 1;
+                // Elixirs are drunk again after each prestige.
+                c.elixirs = [0; STAT_COUNT];
                 c.level = 1;
                 c.xp = 0;
                 c.inv_rev += 1;

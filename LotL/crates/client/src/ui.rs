@@ -709,7 +709,15 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(small, tx + small.width(&format!("Lv {}", me.level)) + 8, ly + 30, def.name, col);
             bar(c, small, tx, ly + 54, w - 104, 16, me.xp_pct as u32, 100, 0x4FA83A, &format!("XP {}%", me.xp_pct));
             let pr = lw_shared::class::prestiges(&g.prestige);
-            if pr > 0 {
+            if me.level as u16 >= lw_shared::class::MAX_LEVEL {
+                // The grace period is over: dying now is for good.
+                let pre = if pr > 0 { format!("Prestige {pr}/{}  ", lw_shared::class::PRESTIGE_MAX) } else { String::new() };
+                c.text(small, tx, ly + 78, &pre, 0xC89AFF);
+                c.text(small, tx + small.width(&pre), ly + 78, "Permadeath", EMBER);
+                if inside(ev, tx, ly + 76, w - 104, 18) {
+                    st.tip = Some("At the highest level death is for good: gear drops for anyone, prestige and elixirs are lost");
+                }
+            } else if pr > 0 {
                 c.text(small, tx, ly + 78, &format!("Prestige {pr}/{}", lw_shared::class::PRESTIGE_MAX), 0xC89AFF);
             } else {
                 c.text(small, tx, ly + 78, &format!("{} / {} HP   {} / {} MP", me.hp, me.max_hp, me.mp, me.max_mp), MUTE);
@@ -734,9 +742,18 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 // Prestige picks in this stat, in the prestige colour beside its name (Austin
                 // took the gear bonus on the right for them).
                 let picks = g.prestige.get(k).copied().unwrap_or(0);
+                let mut after = x + 26 + small.width(full[k]);
                 if picks > 0 {
                     let pp = format!("+{} prestige", picks as u16 * lw_shared::class::PRESTIGE_GAIN[k]);
-                    c.text(small, x + 26 + small.width(full[k]), ly, &pp, 0xC89AFF);
+                    c.text(small, after, ly, &pp, 0xC89AFF);
+                    after += small.width(&pp) + 6;
+                }
+                // Elixirs drunk of this stat, out of the class's cap, in teal.
+                let drunk = g.elixirs.get(k).copied().unwrap_or(0);
+                if drunk > 0 {
+                    let cap = lw_shared::class::elixir_cap(g.class, k);
+                    let ee = format!("{drunk}/{cap}");
+                    c.text(small, after, ly, &ee, if drunk >= cap { 0xFFD24A } else { 0x7FE0C8 });
                 }
                 let bonus = if worn[k] != 0 { format!("({:+})", worn[k]) } else { String::new() };
                 c.text(small, x + w - small.width(&bonus), ly, &bonus, if worn[k] > 0 { HAZE } else { EMBER });
@@ -1023,9 +1040,17 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let (vw, vh) = (x0, h);
     if !g.alive() {
         c.shade(0, 0, vw, vh, 0x200404, 110);
-        c.label(&art.title, (vw - art.title.width("YOU FELL")) / 2, vh / 2 - 60, "YOU FELL", EMBER);
-        let msg = "Waking in Pocket Dim...";
-        c.label(body, (vw - body.width(msg)) / 2, vh / 2, msg, FROST);
+        let head = if g.fell_for_good { "FALLEN FOR GOOD" } else { "YOU FELL" };
+        c.label(&art.title, (vw - art.title.width(head)) / 2, vh / 2 - 60, head, EMBER);
+        if g.fell_for_good {
+            // A permadeath: the gear is on the ground, the character rests in the Graveyard.
+            for (k, msg) in ["It rests in the Graveyard. Its gear lies where it fell, for anyone to take.", "Prestige and elixirs are gone. It wakes in Pocket Dim at level 1..."].iter().enumerate() {
+                c.label(body, (vw - body.width(msg)) / 2, vh / 2 + 30 * k as i32, msg, FROST);
+            }
+        } else {
+            let msg = "Waking in Pocket Dim...";
+            c.label(body, (vw - body.width(msg)) / 2, vh / 2, msg, FROST);
+        }
     } else {
         let prompt = match g.portal_here() {
             Some(Here::Realm(k)) if g.realm_state(k)[0] & 2 != 0 => Some(format!("{} has collapsed. Its portal is closed", g.realm_names[k])),
@@ -1110,6 +1135,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             _ if at < AT_PACK => Some("Right-click to take off"),
             _ if at >= AT_BAG => Some("Right-click to take"),
             Some(it) if it.slot <= item::RING && it.fits(g.class, it.slot) => Some("Right-click to equip"),
+            Some(it) if it.slot == item::ELIXIR => Some("Right-click to drink"),
             Some(it) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => Some("Right-click to use"),
             _ => None,
         };
@@ -1140,7 +1166,7 @@ pub fn quick_move(g: &Game, at: u8) -> Option<Act> {
     let it = item::item(held(g, at));
     let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
     match (at, it) {
-        (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => Some(Act::Use(at - AT_PACK)),
+        (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN | item::ELIXIR) => Some(Act::Use(at - AT_PACK)),
         (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION => {
             // Onto a stack of its kind with room, else an empty quick slot, else the pack.
             let fits = |q: &(u8, u8)| q.1 > 0 && q.0 == it.kind && (q.1 as u32) < item::QUICK_MAX;
@@ -1234,6 +1260,12 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
         }
     }
     lines.push((it.describe(), SOFT));
+    if it.slot == item::ELIXIR {
+        let k = it.kind as usize % class::STAT_COUNT;
+        let (n, cap) = (g.elixirs[k], class::elixir_cap(g.class, k));
+        let (line, col) = if n >= cap { (format!("Your {} has drunk all {cap} it can", class::class(g.class).name), EMBER) } else { (format!("Drunk {n} / {cap} for your {}", class::class(g.class).name), 0x7FE0C8) };
+        lines.push((line, col));
+    }
     let uniques: Vec<bool> = it.mods.iter().map(|e| e.def().unique()).collect();
     for (i, l) in it.enchant_lines().into_iter().enumerate() {
         let col = if i == 0 { it.rarity_color() } else if uniques.get(i - 1) == Some(&true) { item::UNIQUE_COLOR } else { 0xB8E0FF };

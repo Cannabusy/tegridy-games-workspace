@@ -282,6 +282,10 @@ pub struct Game {
     pub bags: Vec<Bag>,
     /// Prestige picks per stat (`lw_shared::class::Prestige`), with what you wear.
     pub prestige: lw_shared::class::Prestige,
+    /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
+    pub elixirs: lw_shared::class::Elixirs,
+    /// Set when this character died for good (at the highest level): the death screen says so.
+    pub fell_for_good: bool,
     pub portals: Vec<Portal>,
     /// The realm's state, from the server once a second: elites slain, elites that close it,
     /// seconds until it collapses (0: not collapsing), and 1 while it is shut.
@@ -389,6 +393,8 @@ impl Game {
 
             bags: Vec::new(),
             prestige: [0; lw_shared::class::STAT_COUNT],
+            elixirs: [0; lw_shared::class::STAT_COUNT],
+            fell_for_good: false,
             trade: None,
             barter: None,
             barter_ended: None,
@@ -580,6 +586,11 @@ impl Game {
                 let tail = INV_HEAD + 1 + b[INV_HEAD] as usize * BAG_BYTES;
                 if let Some(p) = b.get(tail..tail + lw_shared::class::STAT_COUNT) {
                     self.prestige.copy_from_slice(p);
+                }
+                // Then the elixirs drunk.
+                let n = lw_shared::class::STAT_COUNT;
+                if let Some(e) = b.get(tail + n..tail + 2 * n) {
+                    self.elixirs.copy_from_slice(e);
                 }
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
@@ -872,6 +883,8 @@ impl Game {
             let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
             let delta = me.hp as i32 - before.hp as i32;
             if dead && !self.was_dead {
+                // Dying at the highest level is for good: the server starts it again at 1.
+                self.fell_for_good = before.level as u16 >= lw_shared::class::MAX_LEVEL && me.level < before.level;
                 self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize & 7] as usize, heading: self.heading, at: now });
             } else if delta < 0 && !dead {
                 self.hurt_at = now;

@@ -1586,6 +1586,88 @@ fn prestige_resets_the_level_and_keeps_the_stat() {
     w.audit().expect("prestige mints nothing");
 }
 
+/// Elixirs raise a stat for good up to the class's cap; a prestige wipes them. Dying at the
+/// highest level is for good: everything worn and carried drops in bags anyone can open,
+/// prestige and elixirs go, and the character starts again at level 1 with a starter kit.
+/// Below the highest level a death is ordinary.
+#[test]
+fn elixirs_and_max_level_permadeath() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::world::{Command, PUBLIC};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 22, KNIGHT);
+    let other = w.add_character(Kind::Visitor, 23, ARCHER);
+    w.set_online(id, true);
+    w.set_online(other, true);
+    let me = |w: &World| w.chars[id as usize];
+    // Drinking: +1 ATT for good, refused past the cap.
+    let att = me(&w).stats[ATT];
+    let cap = elixir_cap(KNIGHT, ATT);
+    for _ in 0..cap + 2 {
+        w.chars[id as usize].pack[0] = item::elixir(ATT);
+        w.command(id, Command::UseItem { slot: 0 });
+        w.step();
+    }
+    assert_eq!(me(&w).elixirs[ATT], cap);
+    assert_eq!(me(&w).stats[ATT], att + cap as u16 * ELIXIR_GAIN[ATT]);
+    assert_eq!(me(&w).pack[0], item::elixir(ATT), "the one past the cap stays in the pack");
+    // A prestige wipes them.
+    w.chars[id as usize].level = MAX_LEVEL;
+    w.chars[id as usize].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::PRESTIGE);
+    w.command(id, Command::Prestige { stat: DEF as u8 });
+    w.step();
+    assert_eq!((me(&w).level, me(&w).elixirs), (1, [0; STAT_COUNT]));
+    // A save over the cap comes back capped.
+    w.restore_elixirs(id, [200; STAT_COUNT]);
+    assert_eq!(me(&w).elixirs[DEF], elixir_cap(KNIGHT, DEF));
+    // Below the highest level a death keeps everything worn.
+    let worn = me(&w).equip;
+    w.chars[id as usize].level = MAX_LEVEL - 1;
+    w.chars[id as usize].status = Default::default();
+    w.wound(id, 1_000_000);
+    assert!(!me(&w).alive());
+    assert_eq!((me(&w).level, me(&w).equip), (MAX_LEVEL - 1, worn));
+    assert!(w.fallen.is_empty() && !w.bags.iter().any(|b| b.owner == PUBLIC));
+    while !me(&w).alive() {
+        w.step();
+    }
+    // At the highest level it is for good.
+    let t6 = item::weapon(KNIGHT, 6);
+    w.chars[id as usize].level = MAX_LEVEL;
+    w.chars[id as usize].equip[0] = t6;
+    w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+    for k in 0..12 {
+        w.chars[id as usize].pack[k] = item::weapon(KNIGHT, 1);
+    }
+    w.chars[id as usize].recompute();
+    let fell_at = me(&w).pos;
+    w.chars[id as usize].status = Default::default();
+    w.wound(id, 1_000_000);
+    assert_eq!(w.fallen.len(), 1);
+    assert_eq!((w.fallen[0].id, w.fallen[0].level, w.fallen[0].prestige[DEF]), (id, MAX_LEVEL, 1));
+    assert_eq!(me(&w).level, 1);
+    assert_eq!((me(&w).prestige, me(&w).elixirs), ([0; STAT_COUNT], [0; STAT_COUNT]));
+    assert_eq!(me(&w).equip, item::starter(KNIGHT));
+    assert!(me(&w).pack.iter().all(|&g| g == 0));
+    let public: Vec<_> = w.bags.iter().filter(|b| b.owner == PUBLIC).copied().collect();
+    let dropped: Vec<item::Gear> = public.iter().flat_map(|b| b.items).filter(|&g| g != 0).collect();
+    assert!(dropped.contains(&t6) && dropped.len() >= 4 + 12, "everything worn and carried: {dropped:?}");
+    assert!(public.iter().all(|b| b.pos.dist2(fell_at) <= (ONE as i64 * 2).pow(2)));
+    // Anyone may take from them: the other player stands on the first and takes a slot.
+    while !me(&w).alive() {
+        w.step();
+    }
+    let first = public[0].pos;
+    w.chars[other as usize].pos = first;
+    w.chars[other as usize].pack = [0; item::PACK_SLOTS];
+    let had: Vec<item::Gear> = w.bags.iter().filter(|b| b.owner == PUBLIC && b.pos == first).flat_map(|b| b.items).collect();
+    let pick = had.iter().position(|&g| g != 0).unwrap();
+    w.command(other, Command::MoveItem { from: item::AT_BAG + pick as u8, to: item::AT_PACK });
+    w.step();
+    assert_eq!(w.chars[other as usize].pack[0], had[pick]);
+}
+
 #[test]
 #[ignore]
 fn level_pace_report() {

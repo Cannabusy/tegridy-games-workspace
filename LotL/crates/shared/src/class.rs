@@ -83,6 +83,44 @@ pub fn prestige_bonus(p: &Prestige) -> Stats {
     std::array::from_fn(|i| p[i] as u16 * PRESTIGE_GAIN[i])
 }
 
+// ---- Elixirs (permanent stat potions) -------------------------------------------------------
+
+/// Elixirs drunk per stat, as saved and sent. Each raises its stat for good by
+/// `ELIXIR_GAIN` (the same as a prestige pick: five for health and mana, one for the rest),
+/// up to the class's cap in that stat (`ELIXIR_CAP`). A permadeath or a prestige wipes them.
+pub type Elixirs = [u8; STAT_COUNT];
+pub const ELIXIR_GAIN: [u16; STAT_COUNT] = PRESTIGE_GAIN;
+
+/// How many elixirs of each stat a class can drink. Each class leans into what it is for:
+/// tanks take more health, defence and vitality; shooters more dexterity and speed; the healer
+/// more mana and wisdom. Defence caps low everywhere: it takes flat damage off every hit.
+//                                       HP  MP ATT DEF SPD DEX VIT WIS
+pub const ELIXIR_CAP: [[u8; STAT_COUNT]; CLASS_COUNT] = [
+    /* Paladin      */ [25, 25, 15, 8, 15, 15, 15, 25],
+    /* Knight       */ [35, 10, 15, 12, 10, 10, 25, 10],
+    /* Soldier      */ [25, 15, 20, 6, 15, 25, 15, 15],
+    /* Archer       */ [20, 15, 25, 5, 20, 20, 15, 15],
+    /* Gunslinger   */ [20, 15, 20, 5, 25, 25, 15, 10],
+    /* Death Knight */ [35, 10, 25, 10, 10, 10, 20, 10],
+    /* Hunter       */ [20, 15, 25, 5, 15, 20, 15, 15],
+    /* Riot Officer */ [35, 10, 15, 12, 15, 15, 25, 10],
+];
+
+/// How many elixirs of `stat` this class may drink.
+pub fn elixir_cap(class: u8, stat: usize) -> u8 {
+    ELIXIR_CAP[class as usize % CLASS_COUNT][stat % STAT_COUNT]
+}
+
+/// What the elixirs drunk add to each stat.
+pub fn elixir_bonus(e: &Elixirs) -> Stats {
+    std::array::from_fn(|i| e[i] as u16 * ELIXIR_GAIN[i])
+}
+
+/// How many elixirs in all.
+pub fn elixirs_drunk(e: &Elixirs) -> u32 {
+    e.iter().map(|&n| n as u32).sum()
+}
+
 pub const CLASS_COUNT: usize = 8;
 /// Slot 0 was the Priest; the Paladin has it now (the same healer's numbers, with art).
 pub const PALADIN: u8 = 0;

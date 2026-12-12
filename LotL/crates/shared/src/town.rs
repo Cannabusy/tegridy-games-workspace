@@ -210,6 +210,8 @@ pub fn default_price(code: u64) -> i64 {
         item::TOKEN if it.kind == 1 => 60,
         item::TOKEN => VAULT_UPGRADE_PRICE,
         item::POTION => 20,
+        // Rare drops from tier 6 up that raise a stat for good: priced like mid-tier gear.
+        item::ELIXIR => 600,
         item::RING => RING_PRICES[it.tier as usize & 3],
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(6)],
         _ => WEAPON_PRICES[(it.tier as usize).min(6)] * 4 / 5,
@@ -286,6 +288,7 @@ pub fn buy_limit(code: u64) -> u32 {
         Some(item::KEY) => 25,
         Some(item::POTION) => 100,
         Some(item::TOKEN) => 2,
+        Some(item::ELIXIR) => 40,
         _ => 8,
     }
 }

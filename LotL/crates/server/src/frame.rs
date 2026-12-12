@@ -264,6 +264,7 @@ impl Tracker {
         // owner once, so this stays linear however many there are.
         let mut by_owner: Vec<usize> = (0..world.bags.len()).collect();
         by_owner.sort_by_key(|&i| world.bags[i].owner);
+        let public_at = by_owner.partition_point(|&i| world.bags[i].owner < lw_kernel::world::PUBLIC);
         let mut inv_at = vec![(0u32, 0u32, 0u32); world.chars.len()];
         let mut inv_bytes = Vec::new();
         for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
@@ -276,8 +277,11 @@ impl Tracker {
             for q in c.quick {
                 inv_bytes.extend_from_slice(&[q.0, q.1]);
             }
+            // Its own bags, then the bags anyone may open (a permadeath's), up to 255 in all.
             let first = by_owner.partition_point(|&i| world.bags[i].owner < c.id);
             let mine = by_owner[first..].iter().take_while(|&&i| world.bags[i].owner == c.id);
+            let open = by_owner[public_at..].iter();
+            let mine = mine.chain(open).take(255);
             inv_bytes.push(mine.clone().count() as u8);
             for &i in mine {
                 let bag = &world.bags[i];
@@ -288,7 +292,8 @@ impl Tracker {
                 }
             }
             inv_bytes.extend_from_slice(&c.prestige);
-            inv_at[c.id as usize] = (c.inv_rev, from as u32, (inv_bytes.len() - from) as u32);
+            inv_bytes.extend_from_slice(&c.elixirs);
+            inv_at[c.id as usize] = (c.inv_rev.wrapping_add(world.public_rev), from as u32, (inv_bytes.len() - from) as u32);
         }
 
         let mut inside = vec![0u8; world.instances.len()];
