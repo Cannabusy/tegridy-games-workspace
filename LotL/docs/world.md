@@ -1,6 +1,6 @@
 # The world
 
-Checked against the code on 2026-12-12 (commit `8fd6b42`). Map layout and instances are in
+Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protocol 39). Map layout and instances are in
 [architecture.md](architecture.md#the-map-and-instances).
 
 ## Worlds, slots and realms
@@ -43,7 +43,7 @@ Checked against the code on 2026-12-12 (commit `8fd6b42`). Map layout and instan
 | dune-sea | Sunscorch Dunes | Tomb King |
 | frostlands | Frostfang Reach | Old Tuskfrost |
 
-- **Monsters** (81 kinds in `content/enemies.json`, max 128): mostly **roamers** spread over
+- **Monsters** (89 kinds in `content/enemies.json` incl. 8 world-event bosses, max 128): mostly **roamers** spread over
   their ring, respawning at a random open spot never within 18 tiles of a real player; kind
   picked from the region's list at the ring's tier. ~4,100 monsters at 150 seats
   (`CAMP_AREA` 1200). HP past ring 5 grows 150 a ring.
@@ -108,7 +108,9 @@ A marble platform at sea (radius 14) in a square of its own, an instance: no rea
 from it, however far you zoom the minimap. Reached only by portal or R. Layout (tile
 offsets from its middle): realm portals north (one per open realm), **Hideout** entrance west
 (-9, 1, Austin's bunker picture), **Market** east (9, 1, keeper picture), **Shop** south-west
-(-6, 8), **the Ascendant** south-east (6, 8, seraph knight). Space within 2 tiles uses one.
+(-6, 8), **the Ascendant** south-east (6, 8, seraph knight), **the Wayfinder** north-east
+(6, -6, daily missions). Space within 2 tiles uses one. The Graveyard is on the character
+screen, not in Pocket Dim.
 Player trading happens here. No fountain, no stone arches (Austin).
 
 ## The hideout

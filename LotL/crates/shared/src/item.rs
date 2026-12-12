@@ -1,22 +1,22 @@
-//! Equipment. Four worn slots (weapon, ability, armour, ring), a twelve-slot pack, and two
-//! quick slots for potions.
+//! Items. Four worn slots (weapon, ability, armour, ring), a twenty-slot pack, three quick
+//! slots for consumables, and eight-slot loot bags.
 //!
 //! An item's *base* is one byte. Its slot, kind, tier and name are all computed from that
 //! byte, so there is no item table to keep in step between server and client, and saved ids
-//! never change. What sits in a slot is a `Gear` (a u32): the base in the low byte, and above
-//! it the item's rarity and enchantments, the way Realm of the Mad God's rarity update works:
+//! never change (never renumber or reuse one). What sits in a slot is a `Gear` (a u64): the
+//! base in the low byte, and above it the item's rarity and enchantments, a weapon variant,
+//! or for stackables (materials, consumables, coins) the stack size:
 //!
-//! - **Rarity** (Common, Uncommon, Rare, Legendary) is how many enchantment slots it has, 0-3.
-//!   It is rolled when the item drops; bosses roll better.
-//! - **Enchantments** are modifiers, each with a grade I-IV: more damage, faster fire, longer
-//!   range, critical hits, life steal, stuns, extra stats, cheaper abilities, and on Legendary
-//!   items a rare *unique* one (a second projectile, piercing shots, a second wind). An item
-//!   has at most one of each kind. The highest grade an item can hold rises with its tier.
-//! - **The Smith** in town upgrades a worn weapon a tier, which keeps its enchantments and
-//!   grows one of them a grade (sometimes adding a slot), and rerolls enchantments for gold.
+//! - **Rarity** (Common, Uncommon, Rare, Legendary, Divine) is how many enchantment slots it
+//!   has, 0-4. It is rolled when the item drops; bosses roll better. A Divine weapon's fourth
+//!   slot is its family's awakened signature.
+//! - **Enchantments** are modifiers, each with a grade I-IV, in categories (at most one per
+//!   category but Other). The highest grade an item can hold rises with its tier.
+//! - The hideout's Forge raises an item's rarity in place and the Enchanting Table rerolls its
+//!   enchantments (`lw_shared::workshop`).
 //!
-//! Gear layout: bits 0-7 base id, bits 8-9 rarity, then three enchantments of 7 bits each
-//! (5 bits kind, 0 = empty; 2 bits grade - 1). An old save's plain byte is a Common item.
+//! The full bit layout is on `Gear` below and in `LotL/docs/protocol.md`; the id map and the
+//! free ids are in `LotL/docs/protocol.md` and `LotL/docs/roadmap.md`.
 
 use crate::class::*;
 use crate::rng::{below, mix};

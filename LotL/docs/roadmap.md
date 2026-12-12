@@ -3,7 +3,7 @@
 Updated 2026-12-12. Austin's priority: **finish the full game loop first**, then polish and
 change classes. Move items between sections as work lands, with the date.
 
-## Done (as of 2026-12-12, protocol 38)
+## Done (as of 2026-12-12, protocol 39)
 
 - Engine: authoritative 30 Hz server, deterministic kernel, client prediction, interest
   management, 150-bot worlds at ~0.6 ms a tick, load tester, editor with test arena.
@@ -11,7 +11,7 @@ change classes. Move items between sections as work lands, with the date.
   across worlds with handover, remember me, hidden server address, build check, reconnects.
 - Eight classes, 8 stats, 20 status effects, items with 5 rarities, 72 enchantments, awakened
   Divine weapons, weapon variants and per-tier shot looks, shared armour/greatsword families.
-- World: up to 3 realms per world, 10 rings, 10 regions, 81 enemy kinds, 75 elites a realm,
+- World: up to 3 realms per world, 10 rings, 10 regions, 89 enemy kinds (incl. 8 event bosses), 75 elites a realm,
   POIs, ruined towns, realm collapse into a 3-stage Abyss, 5 themed dungeons, 2 static
   Overgrown dungeons per realm, way-out portals, party-scaled dungeon HP, keys in Pocket Dim.
 - Residents: player-like bots with personas, parties raiding lairs, market selling.
@@ -21,6 +21,8 @@ change classes. Move items between sections as work lands, with the date.
   a GE-tracker-style price history page, splitting a carried stack, payments.
 - Economy: account-wide gold, daily gold, Gold Pouch, bank (8-160 slots), Shop selling
   everything, OSRS-style Market (offers, guide prices, drift, buy limits, tax), player trading.
+- Pocket Dim and every realm are instances of their own; a realm that closes or collapses
+  reopens as a new island from a new seed (2026-12-12, protocol 37).
 - Pets (58 species, incubator, abilities), four hideout crafting stations with 3 tiers.
 - Prestige at the Ascendant (max 20 picks).
 - Max-level permadeath anywhere (gear to public bags, prestige and elixirs wiped, restart at
@@ -36,16 +38,16 @@ change classes. Move items between sections as work lands, with the date.
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,
   content.pak, daily backups.
 
-## In progress (started 2026-12-12, from Austin's long message)
+## In progress
 
-| Thread | Scope |
-|---|---|
-| Give Pocket Dim and realms their own instances | Pocket Dim separate from realm 0 (no seeing a realm from it); realms created and deleted as they open and close |
-| Write full project documentation | This folder |
+Nothing as of 2026-12-12 evening: everything from Austin's long message of 2026-12-12 has
+landed (coins and repricing, instances, permadeath/Graveyard/elixirs, clans/mute/minimap,
+missions/events/battle pass, and this documentation).
 
 ## Planned (suggested order, not all approved by Austin)
 
-1. **Finish the loop** (the in-progress list above), then a play-test pass on the whole loop.
+1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the
+   new x1000 prices, elixir caps, mission rewards, permadeath feel).
 2. **Safety net**: TLS for game traffic, off-site backups, save on shutdown/crash, password
    change.
 3. **Real payments** with Steam (Austin, 2026-12-12: wait for Steam, no Stripe/PayPal):
@@ -56,7 +58,7 @@ change classes. Move items between sections as work lands, with the date.
 5. **Classes**: Ninja next, then 4-6 more; deduplicate gear by sharing families (Shop/Market
    lists get shorter). Requires the wire and item-id work below. Re-export classes from
    Herosmith with Layers for true run-and-shoot.
-6. **Content**: more enemies (47 kind slots left), more dungeons with styles and portal
+6. **Content**: more enemies (39 kind slots left), more dungeons with styles and portal
    themes, character skins, ability looks by tier, icons for quiver/bolt case/baton.
 7. **Moderation/community**: report-player, leaderboards, analytics.
 8. **Platform**: Steam (SDK in hand, awaiting approval), scaling beyond one VPS, worlds on
@@ -66,11 +68,11 @@ change classes. Move items between sections as work lands, with the date.
 
 - **Ninth class needs a protocol change**: the entity record carries class in 3 bits (8
   classes, all used). Widen it once for all planned classes (`protocol::char_bits`).
-- **Item ids are one byte and nearly full**: ids 218-231 and 240-255 (30) are free; elixirs took
-  232-239. Each class with its own weapon + ability family takes 16 ids. Ninja fits;
+- **Item ids are one byte and nearly full**: ids 137-139, 218-231, 240-249 and 251-255 (32) are
+  free; elixirs took 232-239 and coins 250. Each class with its own weapon + ability family takes 16 ids. Ninja fits;
   4-6 more do not, unless they share families (Austin's dedupe goal) or the base id grows
   (a save-format and wire decision). Never renumber ids.
-- **Enemy kinds**: 7 bits, 128 max, 81 used.
+- **Enemy kinds**: 7 bits, 128 max, 89 used.
 - Per-class stat caps for elixirs are `class::ELIXIR_CAP` (Claude's numbers; Austin to tune).
 
 ## Open questions for Austin
@@ -91,8 +93,8 @@ change classes. Move items between sections as work lands, with the date.
 | `LotL/README.md` "What is a stand-in", "Saves and updates" | Said 3 playable classes, 2 class bits, 32 enemy kinds, no passwords, `data/accounts.tsv` | Fixed in this audit |
 | `docs/ENGINE-RULES.md` "Enemy kinds" row | Said 32 kinds / 5 bits | Fixed in this audit (128 / 7 bits) |
 | `HANDOFF.md` sections 1-10 | Early sections describe 2026-12-09 state (Knight/Soldier/Archer, 4 quick slots, etc.) | Marked as history; this folder is current |
-| `shared/src/item.rs` module doc | Says `Gear` is u32, 12-slot pack, two quick slots, the Smith | Fix in the final pass (threads are editing item.rs now) |
-| `server/src/persist.rs` module doc | Says `data/accounts.tsv` (now `data/characters/<account>.tsv`) | Fix in the final pass |
-| `shared/src/class.rs` module doc | Says "the four classes" | Fix in the final pass |
+| `shared/src/item.rs` module doc | Says `Gear` is u32, 12-slot pack, two quick slots, the Smith | Fixed in the final pass |
+| `server/src/persist.rs` module doc | Says `data/accounts.tsv` (now `data/characters/<account>.tsv`) | Fixed in the final pass |
+| `shared/src/class.rs` module doc | Says "the four classes" | Fixed in the final pass |
 | `kernel/src/market.rs`, `World::market` | Old resident order book: still built into `World` (its `Side` type is used), but residents trade on the players' Market now | Check what still reads it, then remove in a cleanup |
 | `protocol::ACT_FORGE` | Retired constant (the Smith is gone) | Leave the number unused; remove in a cleanup |
