@@ -44,8 +44,8 @@ Everything from Austin's long message of 2026-12-12 has landed (coins and repric
 instances, permadeath/Graveyard/elixirs, clans/mute/minimap, missions/events/battle pass, and
 this documentation). Now:
 
-- **Population caps** (Austin 2026-12-12): 200 per realm, 300 Pocket Dim (counter capped past
-  that), 50 per dungeon, 200 Abyss, 1,000 per world. Instances thread.
+- **Population caps** (Austin 2026-12-12): 200 per realm, 1,000 Pocket Dim (Austin corrected 300 to
+  1,000), 50 per dungeon, 200 Abyss, 1,000 per world. Instances thread.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

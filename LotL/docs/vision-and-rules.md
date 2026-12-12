@@ -129,10 +129,9 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - A world has up to 3 realms; a new realm portal opens when one fills. Realm close should take
   a long time (90 elites, about 40-45 min with bots alone).
 - (2026-12-12) **Population caps** (players and residents together): **200 per realm**
-  instance, **300 in Pocket Dim**, **50 per dungeon**, **200 in the Abyss**, **1,000 per
+  instance, **1,000 in Pocket Dim** (Austin first said 300, then 1,000), **50 per dungeon**, **200 in the Abyss**, **1,000 per
   world/server** for now (maybe 2,000 later if play-testing goes very well). This replaces the
-  older note of 200 slots with bots displaced after 50. Past 300 in Pocket Dim only the shown
-  counter is capped (Austin's choice). *Being built.*
+  older note of 200 slots with bots displaced after 50. *Being built.*
 - (2026-12-12) **Pocket Dim and each realm should be their own instances** (realms created and
   deleted as they open and close). *Built 2026-12-12* (a closed or collapsed realm reopens as
   a new island).
