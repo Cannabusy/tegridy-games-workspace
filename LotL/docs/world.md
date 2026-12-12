@@ -10,8 +10,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Slots** (`kernel/src/seats.rs`, `config.rs`): `--seats` residents (max `MAX_SEATS` 150)
   plus `FREE_SLOTS` (300) for players = 450. Players 1-300 take free slots; every player past
   that sends a resident on break (it finishes, walks home and logs out) and gets it back on
-  logout. **Austin's memory note says 200 slots and bots displaced after 50 players: unresolved,
-  see roadmap.**
+  logout. **Being changed** to Austin's caps of 2026-12-12 (see
+  [vision-and-rules.md](vision-and-rules.md#world-and-bots)): 200 per realm, 300 in Pocket Dim,
+  50 per dungeon, 200 in the Abyss, 1,000 per world. Update this paragraph when that lands.
 - **Realms** (`terrain::REALMS` 3): each an island of 960 tiles at 150 seats, own seed. A realm
   opens (portal in Pocket Dim, labelled "Name 54/150") when every open one has `REALM_CAP` (150)
   characters or residents need it (`RESIDENT_SHARE` 75 per realm, so 150 residents keep two up).
