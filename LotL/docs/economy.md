@@ -110,8 +110,8 @@ After the OSRS Grand Exchange:
 | Eggs | 4/5 of the incubator price (30K / 100K / 400K / 1.5M / 6M by rarity) | |
 
 The Shop asks 2x for gear (a plain T6 weapon is 7M, about $7). Wide on purpose: plain gear is
-cheap in real money, rare rolls are where the wealth is. A GE-tracker-style price history
-(Austin's reference sheet) is still to build.
+cheap in real money, rare rolls are where the wealth is. No price-history page (Austin,
+2026-12-12: not needed).
 
 ## Player-to-player trading (`kernel/src/barter.rs`, `client/src/barter.rs`)
 

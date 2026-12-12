@@ -100,7 +100,7 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   hundreds of real dollars; use OSRS/RotMG item values vs. currency as the reference, and a
   GE-tracker-style live price history as the reference sheet for minimums, maximums and
   defaults. Rare unique items may still be expensive. *Built 2026-12-12: 1M gold is about $1;
-  the price-history page is still to do.*
+  Austin later (2026-12-12) said no price-history page is needed.*
 - (2026-12-12) **Death costs no gold and no repair fee.** *Built 2026-12-12.*
 - (2026-12-12) No economy dashboard (Austin saw no use for one).
 
