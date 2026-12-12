@@ -475,7 +475,7 @@ impl Conn {
                         // back as a reply like a join's.
                         (ws::OP_BINARY, Some(C_LOGIN)) if self.ch.is_none() && !self.joining && !self.authing && len >= 2 => {
                             self.logins += 1;
-                            if payload[1] != PROTOCOL {
+                            if payload[1] != PROTOCOL || !auth::build_ok(auth::BUILD, auth::login_build(payload)) {
                                 ws::write_frame(&mut self.out, ws::OP_BINARY, &[S_ACCOUNT, auth::ACC_VERSION], None);
                             } else if self.logins > MAX_LOGINS {
                                 self.dead = true;

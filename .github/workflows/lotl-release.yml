@@ -36,6 +36,8 @@ env:
   UPDATES_URL: ${{ vars.LOTL_UPDATES || 'https://updates.tegridy.games/test' }}
   UPDATES_DIR: /srv/lotl-updates/test
   CARGO_TERM_COLOR: never
+  # Baked into the server and LotL.exe: the server lets in only clients of its own build.
+  LOTL_BUILD: ${{ github.sha }}
 
 jobs:
   # As soon as a build starts, tell players in chat that an update is on its way (about ten

@@ -223,7 +223,7 @@ pub fn account_message(code: u8) -> &'static str {
         ACC_TAKEN => "That username is taken.",
         ACC_BAD_NAME => "Usernames are 3 to 16 letters, digits, _ or -, starting with a letter.",
         ACC_LOCKED => "Too many wrong passwords. Wait a minute and try again.",
-        ACC_VERSION => "This client and the server are different versions.",
+        ACC_VERSION => "A new version of LotL is out. Close the game and open the LotL Launcher to update.",
         ACC_CHAR_TAKEN => "You already have a character of that class.",
         ACC_SLOTS => "No free character slot.",
         ACC_CHAR_BAD_NAME => "Names are 3 to 16 letters, digits, _ or -, starting with a letter.",
@@ -237,11 +237,35 @@ pub fn account_message(code: u8) -> &'static str {
     }
 }
 
+/// Which build this is: the commit a release was built from (`LOTL_BUILD`, set by the release
+/// workflow), or empty for a build made by hand. A released server lets in only clients of its
+/// own build, so a player on an old client is told to update instead of playing out of step.
+pub const BUILD: &str = match option_env!("LOTL_BUILD") {
+    Some(b) => b,
+    None => "",
+};
+
 pub fn encode_login(out: &mut Vec<u8>, mode: u8, user: &str, key: &[u8; 32]) {
     let user = &user.as_bytes()[..user.len().min(32)];
     out.extend_from_slice(&[C_LOGIN, crate::PROTOCOL, mode, user.len() as u8]);
     out.extend_from_slice(user);
     out.extend_from_slice(key);
+    let build = &BUILD.as_bytes()[..BUILD.len().min(64)];
+    out.push(build.len() as u8);
+    out.extend_from_slice(build);
+}
+
+/// The build a `C_LOGIN` came from (empty if it does not say: a hand-made or older client).
+pub fn login_build(b: &[u8]) -> &str {
+    let at = 4 + b.get(3).copied().unwrap_or(0) as usize + 32;
+    let n = b.get(at).copied().unwrap_or(0) as usize;
+    b.get(at + 1..at + 1 + n).and_then(|s| std::str::from_utf8(s).ok()).unwrap_or("")
+}
+
+/// Whether a server of build `server` lets in a client of build `client`: a released server
+/// only its own build; a hand-made one (testing) anything.
+pub fn build_ok(server: &str, client: &str) -> bool {
+    server.is_empty() || server == client
 }
 
 /// `(mode, username, key)` from a `C_LOGIN` whose protocol byte was already checked.
@@ -386,6 +410,10 @@ mod tests {
         let mut b = Vec::new();
         encode_login(&mut b, LOGIN_CREATE, "Austin", &key);
         assert_eq!(decode_login(&b), Some((LOGIN_CREATE, "Austin".to_string(), key)));
+        assert_eq!(login_build(&b), BUILD);
+        assert_eq!(login_build(&b[..b.len() - 1 - BUILD.len()]), "");
+        assert!(build_ok("", "") && build_ok("", "abc") && build_ok("abc", "abc"));
+        assert!(!build_ok("abc", "") && !build_ok("abc", "abd"));
         let r = Roster {
             account: "Austin".into(),
             here: 1,
