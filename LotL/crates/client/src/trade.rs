@@ -99,6 +99,10 @@ pub struct Trade {
     bank_hover: Option<usize>,
     /// The inventory pack slot under the mouse (from the sidebar), for an item dragged out.
     pub pack_hover: Option<u8>,
+    /// The worn slot under the mouse (Gear tab), for gear dragged out of the bank.
+    pub worn_hover: Option<u8>,
+    /// Carried out of the bank this frame: the item and whether the slot under it takes it.
+    pub carry: Option<(u64, Option<bool>)>,
     /// The bank window just opened: the sidebar shows the inventory.
     pub bank_opened: bool,
     /// The shop: its tab, first row shown, the thing chosen, whether gear for every class
@@ -407,6 +411,21 @@ impl Trade {
         Some(TradeReq { op: TR_QUOTE, code, ..TradeReq::default() })
     }
 
+    /// Worn gear dropped on the open bank: into the slot under the mouse (swapping with what
+    /// is there, if it fits), else the first free one.
+    pub fn worn_into_bank(&self, g: &Game, worn: u8) -> Option<TradeReq> {
+        let vault = &g.trade.as_ref()?.vault;
+        let slot = self.bank_hover.or_else(|| vault.iter().position(|&v| v == 0))?;
+        Some(TradeReq { op: TR_VAULT_WEAR, a: slot as u8, b: worn, ..TradeReq::default() })
+    }
+
+    /// Draw what is carried out of the bank (called last in the frame).
+    pub fn carried(&self, c: &mut Canvas, art: &Art, ev: &Events) {
+        if let Some((code, ok)) = self.carry {
+            crate::ui::drag_ghost(c, code_icon(art, code), ev.mouse, ok);
+        }
+    }
+
     pub fn drop_into_bank(&self, pack: u8) -> TradeReq {
         let slot = self.bank_hover.map_or(255, |k| k as u8);
         TradeReq { op: TR_VAULT, a: slot, b: pack, qty: 1, ..TradeReq::default() }
@@ -421,6 +440,7 @@ impl Trade {
     pub fn frame(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, now: f64) -> Vec<TradeReq> {
         let mut out = Vec::new();
         self.busy = false;
+        self.carry = None;
         self.now = now;
         let was_bank = matches!(self.open, Some(Window::Bank(_)| Window::Exchange));
         self.bank_rect = None;
@@ -671,14 +691,24 @@ impl Trade {
                 match (hover, self.pack_hover) {
                     (Some(to), _) if to != from => out.push(TradeReq { op: TR_VAULT_SWAP, a: from as u8, b: to as u8, ..TradeReq::default() }),
                     (None, Some(p)) => out.push(TradeReq { op: TR_VAULT, a: from as u8, b: p, ..TradeReq::default() }),
+                    // Onto a worn slot: wear it, and what was worn goes into the bank.
+                    (None, None) if self.worn_hover.is_some() => out.push(TradeReq { op: TR_VAULT_WEAR, a: from as u8, b: self.worn_hover.unwrap_or(0), ..TradeReq::default() }),
                     _ => {}
                 }
             }
         }
         self.busy |= self.bank_drag.is_some();
-        if let Some(sprite) = self.bank_drag.and_then(|k| code_icon(art, st.vault[k])) {
-            c.blit(sprite, ev.mouse.0, ev.mouse.1, &Look::PLAIN);
-        }
+        // What is carried is drawn last in the frame (`carried`), over every window.
+        self.carry = self.bank_drag.map(|k| {
+            let code = st.vault[k];
+            let ok = match (hover, self.pack_hover, self.worn_hover) {
+                (Some(to), _, _) => Some(to != k),
+                (None, Some(_), _) => Some(true),
+                (None, None, Some(w)) => Some(item::item(code).is_some_and(|i| i.fits(g.class, w))),
+                _ => None,
+            };
+            (code, ok)
+        });
 
         // Growing the bank.
         let fy = gy + shown as i32 * pitch + 6;

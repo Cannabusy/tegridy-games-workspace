@@ -773,6 +773,16 @@ fn hideout_bank_shop_and_exchange() {
     assert_eq!(w.vaults[a as usize][0], key as u64);
     run(&mut w, a, Command::Vault { slot: 0, pack: 0, into_bank: true });
     run(&mut w, a, Command::Vault { slot: 3, pack: 0, into_bank: true });
+    // Wearing straight from the bank: the worn weapon and a banked one change places; a key
+    // does not fit the weapon slot; the bank slot that held nothing takes what is worn.
+    let weapon = w.chars[a as usize].equip[0];
+    assert_ne!(weapon, 0);
+    run(&mut w, a, Command::VaultWear { slot: 3, worn: 0 });
+    assert_eq!(w.chars[a as usize].equip[0], weapon, "a key is not a weapon");
+    run(&mut w, a, Command::VaultWear { slot: 5, worn: 0 });
+    assert_eq!((w.chars[a as usize].equip[0], w.vaults[a as usize][5]), (0, weapon));
+    run(&mut w, a, Command::VaultWear { slot: 5, worn: 0 });
+    assert_eq!((w.chars[a as usize].equip[0], w.vaults[a as usize][5]), (weapon, 0));
     // Eight more slots for 500 gold (burned), and a bank expansion token gives eight more.
     let bank = w.chars[a as usize].bank;
     run(&mut w, a, Command::VaultUpgrade);

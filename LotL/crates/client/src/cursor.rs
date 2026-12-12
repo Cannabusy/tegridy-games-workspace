@@ -64,10 +64,15 @@ impl Cursors {
         choice >= 1 && (choice as usize) <= self.list.len()
     }
 
-    /// Draw cursor `choice` with its hot spot at (x, y). The system cursor draws nothing.
-    pub fn draw(&self, c: &mut Canvas, choice: u32, x: i32, y: i32) {
+    /// Draw cursor `choice` with its hot spot at (x, y), at `size` percent (Settings > Cursor
+    /// size). The system cursor draws nothing.
+    pub fn draw(&self, c: &mut Canvas, choice: u32, x: i32, y: i32, size: u32) {
         if let Some((_, s)) = choice.checked_sub(1).and_then(|k| self.list.get(k as usize)) {
-            c.blit(s, x, y, &Look::PLAIN);
+            if size == 100 {
+                c.blit(s, x, y, &Look::PLAIN);
+            } else {
+                c.blit_scaled(s, x, y, size as f32 / 100.0, &Look::PLAIN);
+            }
         }
     }
 }

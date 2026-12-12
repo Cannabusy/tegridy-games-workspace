@@ -101,6 +101,8 @@ pub enum Command {
     BuyGold { pack: u8 },
     /// Swap two bank slots (dragging within the bank).
     VaultSwap { a: u8, b: u8 },
+    /// Swap bank slot `slot` with worn slot `worn`, at a chest (see `TR_VAULT_WEAR`).
+    VaultWear { slot: u8, worn: u8 },
     /// Eight more bank slots for `town::VAULT_UPGRADE_PRICE` gold.
     VaultUpgrade,
     /// Tidy the bank (`item::bank_order`): materials merged into full stacks, then gear,
@@ -3004,7 +3006,7 @@ impl World {
                 self.exchange.rev[id as usize] += 1;
                 return;
             }
-            Command::Vault { .. } | Command::VaultSwap { .. } | Command::VaultUpgrade | Command::VaultSort | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
+            Command::Vault { .. } | Command::VaultSwap { .. } | Command::VaultWear { .. } | Command::VaultUpgrade | Command::VaultSort | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
                 if in_town {
                     self.trade(id, cmd);
                 }
@@ -3240,6 +3242,23 @@ impl World {
                     }
                     self.exchange.rev[i] += 1;
                 }
+            }
+            Command::VaultWear { slot, worn } => {
+                let (k, w) = (slot as usize, worn as usize);
+                if k >= self.vaults[i].len() || w >= AT_PACK as usize || !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
+                    return;
+                }
+                let (banked, wearing) = (self.vaults[i][k], self.chars[i].equip[w]);
+                let class = self.chars[i].class;
+                if banked == 0 && wearing == 0 || banked != 0 && !item::item(banked).is_some_and(|it| it.fits(class, worn)) {
+                    return;
+                }
+                self.vaults[i][k] = wearing;
+                let c = &mut self.chars[i];
+                c.equip[w] = banked;
+                c.inv_rev += 1;
+                c.recompute();
+                self.exchange.rev[i] += 1;
             }
             Command::VaultSort => {
                 if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {

@@ -1112,6 +1112,7 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         TR_VAULT_SWAP => Command::VaultSwap { a: r.a, b: r.b },
         TR_VAULT_UPGRADE => Command::VaultUpgrade,
         TR_VAULT_SORT => Command::VaultSort,
+        TR_VAULT_WEAR => Command::VaultWear { slot: r.a, worn: r.b },
         _ => return,
     };
     h.world.command(ch, cmd);

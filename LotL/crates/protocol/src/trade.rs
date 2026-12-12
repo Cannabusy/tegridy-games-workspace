@@ -31,6 +31,9 @@ pub const TR_VAULT_SWAP: u8 = 9;
 pub const TR_VAULT_UPGRADE: u8 = 10;
 /// Sort the bank: materials merged into full stacks, then by kind, best first.
 pub const TR_VAULT_SORT: u8 = 11;
+/// Swap bank slot `a` with worn slot `b` (weapon, ability, armour, ring): wear gear straight
+/// from the bank, or bank what you wear. What goes on must fit the slot and the class.
+pub const TR_VAULT_WEAR: u8 = 12;
 
 pub const S_TRADE: u8 = 6;
 

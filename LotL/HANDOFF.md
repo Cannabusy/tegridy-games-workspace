@@ -1020,7 +1020,13 @@ for 10 s" and "monsters don't stack".
   stall is drawn behind it. Minimap skulls show only living elites (`World::lair_alive`, a bit
   per camp after the realm state in `S_PORTALS`). Potions are fitted to 30 px (`POTION_FIT`),
   all four flasks from the same sheet art. The title portal is one picture turned every
-  frame (`Canvas::blit_turned`). Austin disliked the stone-arch gates.
+  frame (`Canvas::blit_turned`).
+- Bank and gear (2026-12-12, Austin): `TR_VAULT_WEAR` / `Command::VaultWear` swaps a bank slot
+  with a worn slot (drag bank gear onto the Gear tab, or worn gear onto the bank). Dragging
+  shows a see-through slot-sized square (`ui::drag_ghost`), green rim over a slot that takes
+  the item, red over one that does not; carrying from the bank opens tabs under the mouse.
+  Settings > Cursor size (50-250%, `cursor_size` in settings.cfg). Esc menu pages are compact:
+  small font rows of 30 px, 28 px buttons, body-font headings. Austin disliked the stone-arch gates.
 - Gear tab (`Tab::Gear`): equipment round the character; the Inventory tab is the pack only.
   Right-click any slot does what a double-click does (equip, swap, take off, take loot);
   item tooltips end with the right-click hint.
