@@ -726,7 +726,7 @@ fn main() {
                 let k = lift / tile;
                 render::View::new(me.0 + a.sin() * k, me.1 - a.cos() * k, tile, view_w as f32, canvas.h as f32, camera)
             };
-            render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring, settings.pet_alpha(), settings.shot_alpha());
+            render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring, settings.pet_alpha(), settings.shot_alpha(), settings.health_bars);
             if settings.chat_bubbles {
                 render::bubbles(&mut canvas, &art, g, &view, now, alpha, settings.chat_filter);
             }

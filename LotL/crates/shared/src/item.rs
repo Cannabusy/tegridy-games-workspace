@@ -93,13 +93,16 @@ pub const EGG_ITEM: u8 = GOLD_POUCH + 1;
 const EGG_END: u8 = EGG_ITEM + crate::pet::RARITIES as u8;
 
 /// Crafting materials, kinds 0 herb, 1 ore, 2 essence (the kernel's `inv` indices). They drop
-/// in loot bags and stack in the pack: a stack's size is in the top byte of its `Gear`.
+/// in loot bags and stack in the pack: a stack's size is in the bits from `STACK_SHIFT` up.
 pub const MATERIAL_ITEM: u8 = EGG_END;
 const MATERIAL_END: u8 = MATERIAL_ITEM + 3;
 pub const MATERIAL_NAMES: [&str; 3] = ["Herb", "Ore", "Essence"];
-pub const STACK_SHIFT: u32 = 56;
-/// The most of a material one slot holds.
-pub const STACK_MAX: u32 = 99;
+/// Where a stack's size sits in its `Gear` (bit 40 up; Austin wanted stacks of 999, more than
+/// the old top byte at bit 56 held). A size found at bit 56 is an old save's and still reads.
+pub const STACK_SHIFT: u32 = 40;
+const OLD_STACK_SHIFT: u32 = 56;
+/// The most of a material one slot holds (Austin, 2026-12-12: 999).
+pub const STACK_MAX: u32 = 999;
 
 /// A stack of `n` (1 to `STACK_MAX`) of material `kind`.
 pub const fn material(kind: u8, n: u32) -> Gear {
@@ -162,7 +165,7 @@ pub const fn stack_count(g: Gear) -> u32 {
     if g == 0 {
         0
     } else if bank_stack(g).is_some() {
-        let n = (g >> STACK_SHIFT) as u32;
+        let n = if g >> OLD_STACK_SHIFT != 0 { (g >> OLD_STACK_SHIFT) as u32 } else { (g >> STACK_SHIFT) as u32 };
         if n == 0 { 1 } else { n }
     } else {
         1
@@ -1319,6 +1322,17 @@ pub fn ability_cost(class_id: u8, worn_ability: Gear) -> (u16, u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stacks hold up to 999 at bit 40; an old save's stack size at bit 56 still reads, and
+    /// rewriting it moves it to the new place.
+    #[test]
+    fn stacks_of_999_and_old_saves() {
+        let full = material(1, STACK_MAX);
+        assert_eq!((stack_count(full), material_of(full)), (999, Some(1)));
+        let old = (MATERIAL_ITEM + 2) as Gear | (50 << 56);
+        assert_eq!((stack_count(old), material_of(old)), (50, Some(2)));
+        assert_eq!(with_stack(old, 51), material(2, 51));
+    }
 
     /// A reskinned gun keeps its stats, packs and unpacks, has its own name, turns up in
     /// drops now and then, survives a reroll, and the Smith's upgrade makes it standard.

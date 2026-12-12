@@ -1272,31 +1272,32 @@ fn materials_drop_in_the_bag_and_stack() {
     // In the pack: picked up, counted; dropped again, not.
     w.bags.clear();
     w.chars[id as usize].pack[3] = item::material(0, 5);
-    w.chars[id as usize].pack[4] = item::material(0, 97);
+    let max = item::STACK_MAX;
+    w.chars[id as usize].pack[4] = item::material(0, max - 2);
     w.command(id, Command::MoveItem { from: AT_PACK + 3, to: AT_PACK + 4 });
     w.step();
-    assert_eq!((me(&w).pack[3], me(&w).pack[4], me(&w).inv[HERB]), (item::material(0, 3), item::material(0, 99), 102));
+    assert_eq!((me(&w).pack[3], me(&w).pack[4], me(&w).inv[HERB]), (item::material(0, 3), item::material(0, max), max + 3));
     w.command(id, Command::MoveItem { from: AT_PACK + 3, to: AT_BAG });
     w.step();
-    assert_eq!((me(&w).pack[3], me(&w).inv[HERB]), (0, 99));
+    assert_eq!((me(&w).pack[3], me(&w).inv[HERB]), (0, max));
     w.command(id, Command::MoveItem { from: AT_BAG, to: AT_PACK + 6 });
     w.step();
-    assert_eq!((me(&w).pack[6], me(&w).inv[HERB]), (item::material(0, 3), 102));
+    assert_eq!((me(&w).pack[6], me(&w).inv[HERB]), (item::material(0, 3), max + 3));
     // Brewing takes from the stacks, last first, and the potions go to the quick slots.
     w.chars[id as usize].pos = w.spawn_point(id);
     let (q0, h0) = (me(&w).quick, me(&w).inv[POTION]);
     w.command(id, Command::Craft { potions: 2 });
     w.step();
-    assert_eq!((me(&w).pack[6], me(&w).pack[4], me(&w).inv[HERB]), (0, item::material(0, 96), 96));
+    assert_eq!((me(&w).pack[6], me(&w).pack[4], me(&w).inv[HERB]), (0, item::material(0, max - 3), max - 3));
     assert_eq!(me(&w).inv[POTION], h0 + 2, "one joins the stack of five, the other starts a stack in an empty quick slot");
     assert_ne!(me(&w).quick, q0);
     w.audit().expect("materials and potions are all accounted for");
 
     // An old save's counts become stacks in the pack.
     let mut inv = [0; 4];
-    inv[ORE] = 120;
+    inv[ORE] = max + 21;
     w.restore_character(id, 3, 0, 0, 0, inv, me(&w).equip, [0; item::PACK_SLOTS], [(0, 2), (0, 0), (0, 0)]);
-    assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, 99), item::material(1, 21), 120, 2));
+    assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, max), item::material(1, 21), max + 21, 2));
     w.audit().expect("a restore balances the ledger");
 }
 
@@ -1348,20 +1349,22 @@ fn bank_stacks_materials_and_sorts() {
     let i = a as usize;
     w.chars[i].pack = [0; lw_kernel::item::PACK_SLOTS];
     w.chars[i].pack[0] = item::material(1, 30);
-    w.chars[i].pack[1] = item::material(1, 80);
+    let max = item::STACK_MAX;
+    w.chars[i].pack[1] = item::material(1, max - 19);
     w.chars[i].pack[2] = item::weapon(KNIGHT, 1);
     w.chars[i].pack[3] = item::weapon(KNIGHT, 3);
-    // F (first free slot, into the bank): 30 ore, then 80 more onto that stack: 99 + 11.
+    // F (first free slot, into the bank): 30 ore, then STACK_MAX - 19 more onto that stack:
+    // a full stack and 11.
     run(&mut w, Command::Vault { slot: 255, pack: 0, into_bank: true });
     assert_eq!(w.vaults[i][0], item::material(1, 30));
     run(&mut w, Command::Vault { slot: 255, pack: 1, into_bank: true });
-    assert_eq!((w.vaults[i][0], w.vaults[i][1], w.chars[i].pack[1]), (item::material(1, 99), item::material(1, 11), 0));
+    assert_eq!((w.vaults[i][0], w.vaults[i][1], w.chars[i].pack[1]), (item::material(1, max), item::material(1, 11), 0));
     // Gear goes in; then dragging the 11 onto the full stack moves nothing, and back out
     // onto a pack stack of ore merges.
     run(&mut w, Command::Vault { slot: 255, pack: 2, into_bank: true });
     run(&mut w, Command::Vault { slot: 5, pack: 3, into_bank: true });
     run(&mut w, Command::VaultSwap { a: 1, b: 0 });
-    assert_eq!((w.vaults[i][0], w.vaults[i][1]), (item::material(1, 99), item::material(1, 11)));
+    assert_eq!((w.vaults[i][0], w.vaults[i][1]), (item::material(1, max), item::material(1, 11)));
     w.chars[i].pack[4] = item::material(1, 5);
     run(&mut w, Command::Vault { slot: 1, pack: 4, into_bank: false });
     assert_eq!((w.vaults[i][1], w.chars[i].pack[4]), (0, item::material(1, 16)));

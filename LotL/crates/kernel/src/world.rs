@@ -3174,7 +3174,7 @@ impl World {
                     if kind == 0 {
                         self.ledger.minted[POTION] += out as u64;
                     }
-                    let single = item::with_stack(g, 1) & !(0xFF << item::STACK_SHIFT);
+                    let single = g & ((1 << item::STACK_SHIFT) - 1);
                     let spots: Vec<usize> = if pack == 255 { (0..PACK_SLOTS).filter(|&k| c.pack[k] == 0).collect() } else { (pack as usize..pack as usize + 1).filter(|&k| k < PACK_SLOTS && c.pack[k] == 0).collect() };
                     for k in spots {
                         if out < n {
