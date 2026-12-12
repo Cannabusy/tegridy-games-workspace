@@ -36,9 +36,10 @@ other games in game text. LotL is its own game.**
    **the Abyss** (three boss stages, final boss Malgrath, loot for everyone).
 8. Back in Pocket Dim/hideout: bank, craft, enchant, sell on the Market, buy, trade with players.
 9. At max level (20), **prestige** at the Ascendant: back to level 1 with +1 permanent stat.
-10. **Being built now (2026-12-12):** permadeath once a character is max level, Graveyard,
-    stat potions, daily missions, world/seasonal events, battle pass, login calendar, clans,
-    stackable gold coins. See [roadmap.md](roadmap.md).
+10. At max level a death is **permanent** (gear to the world, Graveyard). Elixirs raise stats
+    for good up to class caps. Daily missions (the Wayfinder), world events with seasonal
+    bosses, a monthly battle pass and a login calendar give goals every day. Clans for
+    groups. All built 2026-12-12; see [roadmap.md](roadmap.md).
 
 Austin (2026-12-12): **finish the full game loop before polishing or tweaking classes.**
 
@@ -54,6 +55,8 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   human collaborators.
 - (2026-12-11) When a batch Austin asked for is finished and tested, **release it to live**
   without waiting for his go-ahead, unless he says to hold.
+- (2026-12-12) **Hold**: no release until all current tasks are finished and everything is
+  tested together, verified correct and clean.
 - Exes are never committed; `package.bat` / `package.sh` / the release workflow rebuild them.
 - Austin is not a server person: give him paste-ready commands (Hostinger web terminal as root;
   PowerShell syntax on his PC). He won't send logs or allow Remote Control; he pulls each push
@@ -77,8 +80,8 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 ### Economy
 
 - **Gold is account-wide.** It comes only from: microtransactions, player sales on the Market,
-  a 25 gold daily login bonus, the ultra-rare Gold Pouch drop (1-100 gold, 1 in 500,000 kills),
-  and later battle pass / mission rewards. **No gold from killing anything** (monsters, bosses,
+  a daily login bonus (25 gold at first, 25,000 on today's x1000 scale), the ultra-rare Gold
+  Pouch drop (1 in 500,000 kills), and battle pass / mission rewards (built 2026-12-12). **No gold from killing anything** (monsters, bosses,
   players, by players or bots).
 - The **Shop never buys** items from players.
 - **Bots never buy anything** on the Market (2026-12-12). They only sell, at stock (guide)
@@ -92,12 +95,13 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - (2026-12-12) **Gold becomes a stackable inventory item** (OSRS style): amounts under 100K in
   yellow, 100K-9,999K white with "K", 10M+ green with "M". The coin icon changes with stack size
   (over 1M = the biggest pile; Austin's coin icons). The HUD still shows the account total
-  (bank + all characters) in the top-left, shortened the same way. *In progress.*
+  (bank + all characters) in the top-left, shortened the same way. *Built 2026-12-12.*
 - (2026-12-12) **Reprice everything fairly against real money**: an ordinary item must not cost
   hundreds of real dollars; use OSRS/RotMG item values vs. currency as the reference, and a
   GE-tracker-style live price history as the reference sheet for minimums, maximums and
-  defaults. Rare unique items may still be expensive. *In progress.*
-- (2026-12-12) **Death costs no gold and no repair fee.** *In progress (code still charges).*
+  defaults. Rare unique items may still be expensive. *Built 2026-12-12: 1M gold is about $1;
+  the price-history page is still to do.*
+- (2026-12-12) **Death costs no gold and no repair fee.** *Built 2026-12-12.*
 - (2026-12-12) No economy dashboard (Austin saw no use for one).
 
 ### Characters, progression and death
@@ -124,10 +128,13 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   trade on the Market (sell only). No global chat spam about world events.
 - A world has up to 3 realms; a new realm portal opens when one fills. Realm close should take
   a long time (90 elites, about 40-45 min with bots alone).
-- Slots: Austin's memory note says 200 slots, 150 bots, players take bot slots after 50. **Code
-  says 150 bots + 300 free player slots = 450.** Unresolved, see roadmap.
+- (2026-12-12) **Population caps** (players and residents together): **200 per realm**
+  instance, **1,000 in Pocket Dim** (Austin first said 300, then 1,000), **50 per dungeon**, **200 in the Abyss**, **1,000 per
+  world/server** for now (maybe 2,000 later if play-testing goes very well). This replaces the
+  older note of 200 slots with bots displaced after 50. *Being built.*
 - (2026-12-12) **Pocket Dim and each realm should be their own instances** (realms created and
-  deleted as they open and close); today Pocket Dim and the realms share one map. *In progress.*
+  deleted as they open and close). *Built 2026-12-12* (a closed or collapsed realm reopens as
+  a new island).
 - Pets live in the Hideout. Hi-res pets only (no low-res birds).
 - Stations (anvil, pets, Market, Shop, Ascendant...) are used by walking up and pressing
   **Space**. No global hotkeys for them.
@@ -137,8 +144,8 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - (2026-12-12) **Clans only, no parties** (friends lists already exist).
 - Friends and clan members are exempt from the "other players" opacity fade, like yourself.
 - (2026-12-12) Minimap: friends as green dots/icons, clan members light blue; the minimap should
-  be higher resolution. *In progress.*
-- (2026-12-12) **Mute is a staff-only punishment** (players already have ignore). *In progress.*
+  be higher resolution. *Built 2026-12-12.*
+- (2026-12-12) **Mute is a staff-only punishment** (players already have ignore). *Built 2026-12-12.*
 - Health bars default to yourself + friends (setting).
 - Player trading only in Pocket Dim, OSRS-style right-click, both accept, more than 3 tiles
   apart cancels.

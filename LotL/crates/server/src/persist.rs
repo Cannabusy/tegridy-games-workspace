@@ -1,4 +1,5 @@
-//! Saved characters: one line each in `data/accounts.tsv`.
+//! Saved characters: one line each, in the account's file `data/characters/<account>.tsv`
+//! (`store.rs`; the old per-world `data/accounts.tsv` was moved into it once).
 //!
 //! The format is built so that the game can grow without ever costing a player their
 //! character:

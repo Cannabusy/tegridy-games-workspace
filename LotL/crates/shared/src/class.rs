@@ -1,4 +1,4 @@
-//! The eight stats, what each one does, and the four classes.
+//! The eight stats, what each one does, and the eight classes.
 //!
 //! The stat formulas are the ones Realm of the Mad God uses (RealmEye wiki, "Character Stats"):
 //!

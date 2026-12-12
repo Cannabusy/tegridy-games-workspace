@@ -26,7 +26,7 @@ Current version: **`PROTOCOL = 39`** (`crates/protocol/src/lib.rs`). Checked 202
 | 1 | `C_JOIN` | lib.rs | Retired (joining by name before accounts); refused as another version |
 | 2 | `C_INPUT` | lib.rs | 9 bytes per tick: seq, move, aim, `IN_*` bits (move, fire, quick slot 1-3 / ability) |
 | 3 | `C_ACTION` | lib.rs | 5 bytes: `ACT_MOVE` (item move), `ACT_RECALL`, `ACT_ENTER` (portal/station), `ACT_USE`, `ACT_FORGE` (retired), `ACT_PRESTIGE`, `ACT_PET` (0x20+), `ACT_WORKSHOP` (0x30+op), `ACT_JOURNEY` (0x40+op, `journey::OP_*`) |
-| 4 | `C_TRADE` | trade.rs | 16 bytes, op `TR_*`: bank (`VAULT`, `VAULT_SWAP`, `VAULT_UPGRADE`, `VAULT_SORT`, `VAULT_WEAR`), Shop (`SHOP_BUY`), Market (`OFFER`, `ABORT`, `COLLECT`, `QUOTE`), `BUY_GOLD`, player trade (`P_ASK`, `P_OFFER`, `P_ACCEPT`, `P_CANCEL`) |
+| 4 | `C_TRADE` | trade.rs | 16 bytes, op `TR_*`: bank (`VAULT`, `VAULT_SWAP`, `VAULT_UPGRADE`, `VAULT_SORT`, `VAULT_WEAR`), Shop (`SHOP_BUY`), Market (`OFFER`, `ABORT`, `COLLECT`, `QUOTE`), `BUY_GOLD`, `COINS` (bank coin take-out/put-in), player trade (`P_ASK`, `P_OFFER`, `P_ACCEPT`, `P_CANCEL`) |
 | 9 | `C_CHAT` | chat.rs | A chat line (cleaned and rate-limited in the network worker; slash commands parsed on the server) |
 | 20 | `C_LOGIN` | auth.rs | Protocol, mode (sign in / create / any), username, 32-byte login key; build id checked against `LOTL_BUILD` |
 | 21 | `C_PLAY` | auth.rs | Mode (existing / new / any), class: enter as that character (a new one takes the account name) |
@@ -69,7 +69,7 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 - **Character** `char_bits`: health 5 bits, **class 3 bits**, shot counter 2 bits, aim 6 bits.
   **Eight classes, all used. The Ninja (a ninth class) needs this widened: a protocol change.**
   Plan it together with the next class rather than one class at a time (4-6 more are planned).
-- **Monster** `monster_bits`: health 5 bits, kind 7 bits (**128 enemy kinds**, 81 used),
+- **Monster** `monster_bits`: health 5 bits, kind 7 bits (**128 enemy kinds**, 89 used),
   has-target 1 bit, facing 3 bits (all set + no target = stunned).
 
 ### `Gear` (u64, `shared/src/item.rs`)
@@ -87,7 +87,8 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 
 The base id byte has little room left: weapons/abilities/armour/rings per class and tier,
 potions 140-141, class ids 4-7 items 142-205, bank expansion 206, tinctures 207-208, Gold Pouch
-209, eggs, materials 215-217, elixirs 232-239. New item families (coins, stat potions, mission items, a ninth
+209, eggs 210-214, materials 215-217, elixirs 232-239, coins 250. **Free on 2026-12-12: 137-139,
+218-231, 240-249, 251-255 (32 ids).** New item families (seasonal items, mission items, a ninth
 class's gear) must plan id space carefully; widening the base id is a save-format and protocol
 decision.
 
@@ -113,4 +114,4 @@ decision.
 | 36 | Player-to-player trading |
 | 37 | Realms and Pocket Dim are instances: realm seeds in the welcome, `S_REALMS` |
 | 38 | Clans (`S_CLAN`, `KIND_CLAN`), staff mute (`AD_MUTE`/`AD_UNMUTE`, mutes in the panel) |
-| 39 | Daily missions, battle pass, login calendar and world events: `S_JOURNEY`, `ACT_JOURNEY` |
+| 39 | Daily missions, battle pass, login calendar and world events: `S_JOURNEY`, `ACT_JOURNEY`; gold as coins (`TR_COINS`, HUD purse as u64, prices x1000) |

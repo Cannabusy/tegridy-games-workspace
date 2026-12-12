@@ -1,6 +1,6 @@
 # The client: screens, rendering, art and sound
 
-Checked against the code on 2026-12-12 (commit `8fd6b42`). Austin's UI and art rules are in
+Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protocol 39). Austin's UI and art rules are in
 [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound); read them before UI work.
 
 ## Platform
@@ -59,7 +59,9 @@ Checked against the code on 2026-12-12 (commit `8fd6b42`). Austin's UI and art r
 - Loot underfoot opens in a panel beside the sidebar. Status chips at the bottom middle.
   Gold counter top-left (small, no background, "+N" floats up). Bug button top-right.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
-- **Esc menu** (compact): Resume, Settings, Shop (Purchase Gold), Switch character, Log out, Quit.
+- **Esc menu** (compact): Resume, Settings, Shop (Purchase Gold), Battle pass, Login calendar,
+  Switch character, Log out, Quit game. A Pass button sits under the gold counter.
+- Character screen has a **Graveyard** button (the account's permadeath memorial).
 - Always check UI at `--size 2560x1369` (Austin's view is 1280x684 at 2x).
 
 ## Settings (`settings.cfg` beside the game)
@@ -78,7 +80,7 @@ zoom (36), camera turn speed (150%), camera Centred / Offset ahead, hit ring (of
   appear past the weapon tip.
 - 1 px outlines baked into every sprite (dark for players, dark red for monsters, bright red
   for enemy shots). Other players fade at the opacity setting, outline included; you, friends
-  (and soon clan members) stay solid.
+  and clan members stay solid.
 - Pets draw behind every character. Bosses drawn ~30% smaller with matching hit radii.
 - Combat flashes: muzzle flash for guns, rings for other attacks, impact sparks where a bullet
   stops; only muzzle flashes for other players.

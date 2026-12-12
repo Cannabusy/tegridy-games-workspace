@@ -101,7 +101,7 @@ positions the server actually sent.
 
 ```
 content/shots.json     every projectile: speed, life, size, path, shape, colour, optional sprite
-content/enemies.json   every enemy and boss (81): skin, health, loot theme, phases of movement and attacks
+content/enemies.json   every enemy and boss (89): skin, health, loot theme, phases of movement and attacks
 content/skins.json     rigs (how a family of sprite sheets is laid out) and skins (layers on a rig)
 content/world.json     the ten ring tiers, the regions (enemies + lair boss), the dungeons (tier,
                        style, portal theme, boss), weapon looks (weapon_fx), and "pois": prefab places

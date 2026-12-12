@@ -5,8 +5,10 @@ built, shipped and run, which rules Austin has set, and what is done, in progres
 Read this folder before starting any work on the game, so nothing gets missed, forgotten or done
 twice.
 
-Last full audit: **2026-12-12**, against commit `8fd6b42` (protocol 36). Five feature threads
-were in flight at the time; see [roadmap.md](roadmap.md#in-progress).
+Last full audit: **2026-12-12**, against commit `8fd6b42` (protocol 36), with a final pass after
+the five features of that day landed (protocol 39: coins and repricing, instances, permadeath
+and elixirs, clans and mute, missions/events/battle pass). Each of those threads updated its
+own docs; the final pass checked them for consistency.
 
 | File | What it covers | Read it before |
 |---|---|---|

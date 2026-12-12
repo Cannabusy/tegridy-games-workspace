@@ -1,6 +1,6 @@
 # Architecture
 
-Everything in this file was checked against the code on 2026-12-12 (commit `8fd6b42`).
+Everything in this file was checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protocol 39).
 
 ## The big picture
 

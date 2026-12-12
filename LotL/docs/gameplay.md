@@ -1,6 +1,6 @@
 # Gameplay systems
 
-Checked against the code on 2026-12-12 (commit `8fd6b42`). Balance numbers live in
+Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protocol 39). Balance numbers live in
 `crates/kernel/src/config.rs` and `crates/shared/src/class.rs`; change them there, not inline.
 
 ## Controls (defaults)
@@ -20,7 +20,7 @@ Checked against the code on 2026-12-12 (commit `8fd6b42`). Balance numbers live 
 | Enter | Chat |
 | Q / E, Z, wheel | Turn camera, straighten, zoom (wheel over the minimap zooms it) |
 | F3 | Performance panel |
-| Esc | Menu: Resume, Settings, Shop (Purchase Gold), Switch character, Log out, Quit |
+| Esc | Menu: Resume, Settings, Shop (Purchase Gold), Battle pass, Login calendar, Switch character, Log out, Quit |
 
 ## Classes (`shared/src/class.rs`)
 
@@ -217,8 +217,8 @@ a level band (`journey::band`: level 1-2 = ring 1 ... level 19-20 = ring 10). Ki
 - Bring N herb/ore/essence (`M_BRING`), turned in at the Wayfinder (partial turn-ins count).
 - Bring one weapon/ability/armour/ring of tier T+ (`M_GEAR`), taken from the pack.
 - Clear dungeon D N times (`M_CLEAR`): everyone inside when its boss falls.
-One free swap a day for an untouched mission. Each pays `mission_reward` (15 gold, materials
-by kind and band, 25% of a level, 100 pass points); all three add `BONUS` (30 gold, a dungeon
+One free swap a day for an untouched mission. Each pays `mission_reward` (15,000 gold, materials
+by kind and band, 25% of a level, 100 pass points); all three add `BONUS` (30,000 gold, a dungeon
 key that fits your level, 200 points). A gold "!" floats over the Wayfinder while a reward waits.
 
 **World events** (`WorldEvent`, `World::start_event`, `events_step`). First 10 minutes after a
@@ -238,19 +238,19 @@ banner at the top of the view (season colour, health, time left) and a skull on 
 A realm that is retired takes its event boss with it. Testing: `LOTL_EVENT_IN=N` on the
 server brings the first event N seconds after the start.
 Seasonal loot is "better loot from the season's boss" for now; unique seasonal items with
-their own art need new item ids and art (after the coin item work).
+their own art need new item ids (see the id budget in [roadmap.md](roadmap.md#constraints-to-plan-around)) and art.
 
 **Battle pass** (Esc > Battle pass, or the Pass button under the gold counter). One per
 calendar month (UTC), 30 tiers of 500 points. Points: mission 100, bonus 200, login 100,
 dungeon clear 40, elite 25, world event boss 300, realm kill 1 (up to 150 a day). Each tier
-has a free and a premium reward (`pass_reward`); claimed anywhere safe. Premium costs 1,000
-gold (`PASS_PRICE`, burned): Austin chose to wait for Steam for real-money payments
+has a free and a premium reward (`pass_reward`); claimed anywhere safe. Premium costs 10M
+gold (about $10, `PASS_PRICE`, burned): Austin chose to wait for Steam for real-money payments
 (2026-12-12), so the premium pass is bought with gold until then. Rewards: materials, gold,
 mana draughts/tinctures, keys for your level, eggs (Uncommon to Divine), Bank Expansions at
 premium 15 and 25. Points, premium and claims start again each month.
 
-**Login calendar** (Esc > Login calendar, or the pass window's tab). The old 25 gold a day is
+**Login calendar** (Esc > Login calendar, or the pass window's tab). The old daily gold is
 now day N of a 28-day calendar: logging in on a new UTC day takes the next day's reward
-(`World::login_day`, called where `grant_daily` was): 25 gold every day, plus materials,
+(`World::login_day`, called where `grant_daily` was): 25,000 gold every day, plus materials,
 tinctures, keys, eggs and extra gold on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
-logged in, not dates; it starts again each month; days past 28 pay the 25 gold.
+logged in, not dates; it starts again each month; days past 28 pay the 25,000 gold.
