@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 /// How many of an account's fallen the roster carries.
 pub const SHOWN: usize = 30;
+/// How many lines an account's Graveyard file keeps.
+pub const KEPT: usize = 200;
 
 fn file(dir: &Path, account: &str) -> Option<PathBuf> {
     crate::store::file_safe(account).then(|| dir.join("graveyard").join(format!("{}.tsv", account.to_lowercase())))
@@ -26,6 +28,16 @@ pub fn bury(dir: &Path, account: &str, f: &FallenEntry) {
     let place: String = f.place.chars().filter(|&c| c != '\t' && c != '\n').collect();
     let line = format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\n", f.when, f.class, f.level, f.prestige, f.elixirs, f.kills, place);
     let _ = std::fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut out| out.write_all(line.as_bytes()));
+    // Kept small (Austin wants every file on disk capped): the newest `KEPT` lines.
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        let lines: Vec<&str> = text.lines().collect();
+        if lines.len() > KEPT {
+            let tmp = path.with_extension("tmp");
+            if std::fs::write(&tmp, lines[lines.len() - KEPT..].join("\n") + "\n").is_ok() {
+                let _ = std::fs::rename(&tmp, &path);
+            }
+        }
+    }
 }
 
 /// The account's newest fallen, newest first. Lines it cannot read are skipped.
@@ -65,6 +77,11 @@ mod tests {
         assert_eq!(got[0].when, 200);
         assert_eq!(got[0].place, "WolfDen");
         assert_eq!(got[1], a);
+        for _ in 0..KEPT + 5 {
+            bury(&dir, "Austin", &a);
+        }
+        let text = std::fs::read_to_string(dir.join("graveyard").join("austin.tsv")).unwrap();
+        assert_eq!(text.lines().count(), KEPT);
         bury(&dir, "../evil", &a);
         assert!(read(&dir, "../evil").is_empty());
         let _ = std::fs::remove_dir_all(&dir);
