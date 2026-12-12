@@ -176,9 +176,22 @@ pub const P_LAND: u32 = 1200;
 pub const P_GEAR: u32 = 1300;
 pub const P_DETOUR: u32 = 1400;
 
-/// How long a loot bag lies on the ground.
+/// How long a loot bag lies on the ground: a minute, two for the best colours (orange, red,
+/// white; `item::bag_lasts_long`). Taking from or adding to a bag does not reset it.
 pub const BAG_TTL: u32 = secs(60);
+pub const BAG_TTL_LONG: u32 = secs(120);
 pub const BAGS_PER_OWNER: usize = 6;
+
+/// Shared loot (Austin, 2026-12-12): everyone who dealt at least this share of an enemy's
+/// health, and is still near it when it dies, rolls its whole loot table for themselves, into
+/// their own bag. The killer always rolls. Dealing more past the line does not raise the odds.
+pub const LOOT_SHARE_PCT: i32 = 5;
+/// How near (in tiles) a helper must be to an enemy when it dies to share its loot or XP.
+pub const SHARE_RANGE: Fx = tiles(16);
+/// Shared XP: the killer gets the whole kill's XP; everyone else who hurt it, or stood within
+/// `XP_NEAR_RANGE` tiles of it, gets this percent.
+pub const XP_SHARE_PCT: u32 = 50;
+pub const XP_NEAR_RANGE: Fx = tiles(12);
 
 /// The realm's side is this many tiles per square root of the seat count.
 /// The realm closes once this many of its elites (lair bosses) have fallen since it opened:

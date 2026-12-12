@@ -1,22 +1,25 @@
 {
  "bags": {
   "file": "props/bags.png",
-  "frames": 7,
-  "w": 18,
-  "h": 18,
+  "frames": 10,
+  "w": 32,
+  "h": 32,
   "anchor": [
-   9,
-   16
+   16,
+   30
   ],
   "fps": 0,
   "names": [
    "brown",
    "pink",
    "purple",
+   "egg",
    "cyan",
    "blue",
-   "white",
-   "gold"
+   "gold",
+   "orange",
+   "red",
+   "white"
   ]
  },
  "chest": {

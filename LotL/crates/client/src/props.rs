@@ -102,14 +102,8 @@ pub fn tint(color: u32, alpha: u32) -> Look {
     Look { tint: [(color >> 16 & 255) * 257 >> 8, (color >> 8 & 255) * 257 >> 8, (color & 255) * 257 >> 8], alpha, white: 0, edge: alpha, ..Look::PLAIN }
 }
 
-/// Bag colours, best item inside first: what `bag_kind` returns indexes the bag sheet.
-pub const BAG_BROWN: usize = 0;
-pub const BAG_PINK: usize = 1;
-pub const BAG_PURPLE: usize = 2;
-pub const BAG_CYAN: usize = 3;
-pub const BAG_BLUE: usize = 4;
-pub const BAG_WHITE: usize = 5;
-pub const BAG_GOLD: usize = 6;
+/// Bag colours index the bag sheet in the order of `lw_shared::item::BAG_NAMES` (see
+/// `item::bag_color`, which the server also uses for how long a bag lasts).
 
 /// Which portal art. The realm's gate is the Starlit rift and the way out of a dungeon the
 /// Solar one; a dungeon's is its `portal` theme from world.json (verdant, tide, ember, arcane,
@@ -211,7 +205,8 @@ impl Props {
         let index = lw_shared::pak::read_to_string(dir.join("props").join("index.json")).ok().and_then(|t| Json::parse(&t).ok());
         let read = |name: &str, tiles: f32| index.as_ref().and_then(|i| Prop::read(dir, i, name, tiles));
         Props {
-            bags: read("bags", 0.85),
+            // Austin's bags (`tools/import_bags.py`): 32-pixel cells, the bag about 24 of them.
+            bags: read("bags", 1.05),
             chest: read("chest", 1.0),
             portals: [read("portal-green", 3.2), read("cave-hideout", 3.4), read("portal-white", 3.2)],
             // Austin (2026-12-11): 10-15% smaller than first imported (3.8 tiles).

@@ -1282,6 +1282,61 @@ pub fn potion_drop(tier: u8, r: u64) -> Gear {
     }
 }
 
+// ---- Loot bags ---------------------------------------------------------------------------
+//
+// Austin (2026-12-12): a bag's colour says how good the best thing in it is. From least to
+// most: brown, pink, purple, the egg basket, cyan, blue, gold (keys), orange, red, white.
+// Every bag is personal (only its owner sees it). The best three last twice as long.
+
+pub const BAG_BROWN: u8 = 0;
+pub const BAG_PINK: u8 = 1;
+pub const BAG_PURPLE: u8 = 2;
+pub const BAG_EGG: u8 = 3;
+pub const BAG_CYAN: u8 = 4;
+pub const BAG_BLUE: u8 = 5;
+pub const BAG_GOLD: u8 = 6;
+pub const BAG_ORANGE: u8 = 7;
+pub const BAG_RED: u8 = 8;
+pub const BAG_WHITE: u8 = 9;
+/// The prop sheet's frame names, in the order above (`content/sprites/props/bags.png`).
+pub const BAG_NAMES: [&str; 10] = ["brown", "pink", "purple", "egg", "cyan", "blue", "gold", "orange", "red", "white"];
+
+/// Which bag one item asks for: the higher of what its tier (or kind) and its rarity ask.
+///
+/// - brown: materials, healing and mana draughts, T0-T1 gear;
+/// - pink: tinctures, T2 gear, T0 rings;
+/// - purple: T3 gear, T1 rings, anything Uncommon;
+/// - egg basket: pet eggs;
+/// - cyan: T4 gear, T2 rings, anything Rare;
+/// - blue: T5 gear, T3 rings;
+/// - gold: dungeon keys;
+/// - orange: T6 gear, the top tier;
+/// - red: anything Legendary;
+/// - white: anything Divine, the Gold Pouch and the Bank Expansion.
+pub fn bag_color_of(it: &Item) -> u8 {
+    let by_kind = match it.slot {
+        KEY => BAG_GOLD,
+        POTION if it.kind >= 2 => BAG_PINK,
+        POTION | MATERIAL => BAG_BROWN,
+        TOKEN if it.kind >= 2 => BAG_EGG,
+        TOKEN => BAG_WHITE,
+        RING => [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE][(it.tier as usize).min(3)],
+        _ => [BAG_BROWN, BAG_BROWN, BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_ORANGE][(it.tier as usize).min(6)],
+    };
+    let by_rarity = [BAG_BROWN, BAG_PURPLE, BAG_CYAN, BAG_RED, BAG_WHITE][(it.mods.rarity as usize).min(4)];
+    by_kind.max(by_rarity)
+}
+
+/// A bag's colour: that of the best item in it.
+pub fn bag_color(items: &[Gear]) -> u8 {
+    items.iter().filter_map(|&g| item(g)).map(|it| bag_color_of(&it)).max().unwrap_or(BAG_BROWN)
+}
+
+/// Bags of the best three colours (orange, red, white) stay twice as long.
+pub fn bag_lasts_long(color: u8) -> bool {
+    color >= BAG_ORANGE
+}
+
 /// Everything a weapon does when fired, from its class and its enchantments. The server
 /// fires with this and the client predicts with it, so both agree.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -426,6 +426,22 @@ pub struct Bag {
     pub expires: u32,
 }
 
+/// How long a bag holding these lasts: longer for the best colours (`item::bag_lasts_long`).
+fn bag_ttl(items: &[Gear]) -> u32 {
+    if item::bag_lasts_long(item::bag_color(items)) { BAG_TTL_LONG } else { BAG_TTL }
+}
+
+/// What a dying monster's loot table needs to know, for each character who rolls it.
+struct KillLoot {
+    idx: u32,
+    tier: u8,
+    boss: bool,
+    loot: u8,
+    pocket: u8,
+    at: V2,
+    final_boss: bool,
+}
+
 /// A way into a dungeon instance. It does not last.
 #[derive(Clone, Copy, Debug)]
 pub struct Portal {
@@ -659,6 +675,9 @@ pub struct World {
     /// The lobby's centre: the one safe place, where characters appear and return to.
     pub town: V2,
     pub bags: Vec<Bag>,
+    /// Who has hurt each wounded monster and how much (by monster index): who shares its
+    /// loot and XP when it dies. Dropped when it dies or heals back to full.
+    pub dealt: std::collections::HashMap<u32, Vec<(u32, i32)>>,
     pub portals: Vec<Portal>,
     pub instances: Vec<Instance>,
     pub sites: Vec<Site>,
@@ -910,6 +929,7 @@ impl World {
             terrain,
             town,
             bags: Vec::new(),
+            dealt: std::collections::HashMap::new(),
             portals: Vec::new(),
             instances,
             sites,
@@ -1711,6 +1731,10 @@ impl World {
                 }
                 if tick % TICK_HZ == 0 {
                     m.hp = (m.hp + max_hp / 10).min(max_hp);
+                    // Healed whole: whoever hurt it before no longer shares it.
+                    if m.hp >= max_hp && !self.dealt.is_empty() {
+                        self.dealt.remove(&(i as u32));
+                    }
                 }
             }
             self.monsters[i] = m;
@@ -2110,7 +2134,17 @@ impl World {
         }
         let m = &mut self.monsters[idx as usize];
         let def = content.monster(m.kind);
-        m.hp -= status::damage_taken(dmg, monster_def(m.tier), status::mask(&m.status)).max(1);
+        let taken = status::damage_taken(dmg, monster_def(m.tier), status::mask(&m.status)).max(1);
+        // Who hurt it, for sharing its loot and XP (only what it really lost counts).
+        if (owner as usize) < self.chars.len() {
+            let real = taken.min(m.hp.max(0));
+            let book = self.dealt.entry(idx).or_default();
+            match book.iter_mut().find(|e| e.0 == owner) {
+                Some(e) => e.1 += real,
+                None => book.push((owner, real)),
+            }
+        }
+        m.hp -= taken;
         // Bosses shrug most of a stun off.
         if stun > 0 {
             m.stun_until = tick + if def.boss { stun as u32 / 5 } else { stun as u32 };
@@ -2141,112 +2175,46 @@ impl World {
             self.elite_slain(at, tier);
         }
         self.pets_on_kill(owner, idx, tier, def.boss);
+        self.chars[owner as usize].kills += 1;
 
-        // Faucets: gold, materials and experience go to whoever landed the last hit.
-        let lucky = 100 + self.chars[owner as usize].worn_sum(Effect::Loot).max(0) as u32;
-        let c = &mut self.chars[owner as usize];
-        c.kills += 1;
-        // Monsters pay no gold, to anyone. Gold comes from the daily login reward, the rare
-        // Gold Pouch, real-money purchases and (later) the battle pass, and moves between
-        // players and residents at the Market.
-        let (herb, ore, essence) = DROPS[tier as usize - 1];
-        let r = roll(seed ^ ((idx as u64) << 8), tick, P_LOOT);
-        let visitor = c.kind == Kind::Visitor;
-        let mut mats = [false; 3];
-        for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
-            if below(rr, 100) < pct {
-                if visitor {
-                    // A player's land in the loot bag, as items, to be picked up.
-                    mats[item] = true;
-                } else {
-                    c.inv[item] += 1;
-                    self.ledger.minted[item] += 1;
-                }
+        // Sharing (Austin, 2026-12-12). Loot: the killer, and everyone still near who dealt at
+        // least `LOOT_SHARE_PCT` of its health, each roll the whole table for themselves into
+        // their own bag. XP: the killer gets it all; everyone else who hurt it, or stands
+        // within `XP_NEAR_RANGE`, gets `XP_SHARE_PCT` of it.
+        let max_hp = self.monsters[idx as usize].max_hp(&content).max(1);
+        let book = self.dealt.remove(&idx).unwrap_or_default();
+        let near = |c: &Character| c.online && c.alive() && c.pos.dist2(at) <= sq(SHARE_RANGE);
+        let mut looters = vec![owner];
+        for &(id, d) in &book {
+            if id != owner && !looters.contains(&id) && d as i64 * 100 >= max_hp as i64 * LOOT_SHARE_PCT as i64 && near(&self.chars[id as usize]) {
+                looters.push(id);
             }
         }
-        c.xp += xp_per_kill(tier) * def.reward_pct / 100 * (100 + c.worn_sum(Effect::Xp).max(0) as u32) / 100;
-        let before = c.level;
-        while c.level < MAX_LEVEL && c.xp >= xp_need(c.level) {
-            c.xp -= xp_need(c.level);
-            c.level += 1;
-            c.refresh();
+        let mut helpers: Vec<u32> = book.iter().map(|e| e.0).filter(|&id| id != owner && near(&self.chars[id as usize])).collect();
+        let chars = &self.chars;
+        self.char_grid.around(at, XP_NEAR_RANGE, |id| {
+            let c = &chars[id as usize];
+            if id != owner && c.online && c.alive() && c.pos.dist2(at) <= sq(XP_NEAR_RANGE) && !helpers.contains(&id) {
+                helpers.push(id);
+            }
+        });
+        let xp = xp_per_kill(tier) * def.reward_pct / 100;
+        self.give_xp(owner, xp);
+        for &id in &helpers {
+            self.give_xp(id, xp * XP_SHARE_PCT / 100);
         }
-        let after = c.level;
-
-        // Gear and potions. A visitor finds them in a bag where the monster fell; a resident
-        // puts gear on if it is better than what it wears. The loot table is `item::drop_for`: what tier, slot and class (leaning on the monster's
-        // loot theme: beasts leave hides, renegades guns), and how rare. Bosses
-        // always drop one piece and half the time a second, plus a potion; inside a dungeon
-        // everything drops half again as often.
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
-        let ring = (tier as usize).clamp(1, 10) - 1;
-        let boost = if pocket != 255 { 150 } else { 100 };
-        let mut drops: [item::Gear; 5] = [0; 5];
-        // Any monster, anywhere: once in a long while, a pouch of gold.
-        if below(mix(g ^ 0x9017), item::GOLD_POUCH_ODDS) == 0 {
-            drops[4] = item::GOLD_POUCH as item::Gear;
-        }
-        // The rarest thing in the game: the hardest bosses, one kill in a million.
-        if def.boss && tier >= item::BANK_EXPANSION_TIER && below(mix(g ^ 0xBA4C), item::BANK_EXPANSION_ODDS) == 0 {
-            drops[3] = item::BANK_EXPANSION as item::Gear;
-        }
-        if final_boss {
-            // Everyone who stood in the throne room is rewarded below; this is the killer's.
-            let [a, b, c] = item::drop_final_boss(Some(c.class), mix(g));
-            (drops[0], drops[1], drops[2]) = (a, b, c);
-        } else if def.boss {
-            drops[0] = item::drop_for(tier, true, Some(c.class), def.loot, mix(g));
-            if below(mix(g ^ 2), 100) < 50 {
-                drops[1] = item::drop_for(tier, true, Some(c.class), def.loot, mix(g ^ 3));
+        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, pocket, at, final_boss };
+        for (k, &id) in looters.iter().enumerate() {
+            // The killer's rolls are the ones this kill always made; each helper's its own.
+            // (The Abyss's last boss rewards everyone in its room in `legendary_stage_cleared`.)
+            if k > 0 && final_boss {
+                continue;
             }
-            drops[2] = item::potion_drop(tier, mix(g ^ 4));
-        } else {
-            if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100 {
-                drops[0] = item::drop_for(tier, false, Some(c.class), def.loot, mix(g));
-            }
-            if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
-                drops[2] = item::potion_drop(tier, mix(g ^ 6));
-            }
-        }
-        for k in (0..3).filter(|&k| mats[k]) {
-            self.drop_material(owner, at, k as u8);
-        }
-        for id in drops.into_iter().filter(|&id| id != 0) {
-            let c = &mut self.chars[owner as usize];
-            if c.kind == Kind::Visitor {
-                self.drop_item(owner, at, id);
-            } else if let Some(found) = item::item(id) {
-                let slot = found.slot as usize;
-                if found.slot == item::POTION {
-                    // A resident drinks from the same stacks, and does not sort loot.
-                    if found.kind == 0 {
-                        c.inv[POTION] += 1;
-                        self.ledger.minted[POTION] += 1;
-                    } else if found.kind == 1 {
-                        c.mana_pots += 1;
-                    }
-                } else if found.fits(c.class, found.slot) && item::item(c.equip[slot]).map_or(true, |worn| found.tier > worn.tier || found.tier == worn.tier && found.mods.rarity > worn.mods.rarity) {
-                    // What it wore goes in the pack, to be sold at the Market.
-                    let old = c.equip[slot];
-                    c.equip[slot] = id;
-                    c.recompute();
-                    if let Some(free) = c.pack.iter().position(|&x| x == 0).filter(|_| old != 0) {
-                        c.pack[free] = old;
-                    }
-                } else if let Some(free) = c.pack.iter().position(|&x| x == 0).filter(|_| pocket == 255) {
-                    // Realm loot it cannot use is kept to sell at the Market. (Dungeon loot
-                    // is left for players to bring to market.)
-                    c.pack[free] = id;
-                }
-            }
+            let salt = if k == 0 { 0 } else { mix((id as u64 + 1) << 32 ^ 0x5A4E) };
+            self.roll_loot(id, &ctx, salt);
         }
 
-        for level in before + 1..=after {
-            if !self.level_seen[level as usize] {
-                self.level_seen[level as usize] = true;
-                self.chronicle.push(ChronicleEntry { tick, who: owner, what: Milestone::Level(level) });
-            }
-        }
         if !self.tier_seen[tier as usize] {
             self.tier_seen[tier as usize] = true;
             self.chronicle.push(ChronicleEntry { tick, who: owner, what: Milestone::TierKill(tier) });
@@ -2284,6 +2252,120 @@ impl World {
         for (d, dd) in content.dungeons.iter().enumerate() {
             if dd.dropped_by.contains(&kind) && below(roll(seed ^ ((idx as u64) << 8), tick, P_GEAR + 1 + d as u32), 1000) < dd.drop_per_1000 {
                 self.open_instance(d as u8, at, dungeon::DROPPED_SECS, 2);
+            }
+        }
+    }
+
+    /// Experience for one character, with their Xp enchantments, levelling them up as far as
+    /// it goes. A level nobody had reached before goes in the chronicle.
+    fn give_xp(&mut self, id: u32, xp: u32) {
+        let tick = self.tick;
+        let c = &mut self.chars[id as usize];
+        c.xp += xp * (100 + c.worn_sum(Effect::Xp).max(0) as u32) / 100;
+        let before = c.level;
+        while c.level < MAX_LEVEL && c.xp >= xp_need(c.level) {
+            c.xp -= xp_need(c.level);
+            c.level += 1;
+            c.refresh();
+        }
+        for level in before + 1..=c.level {
+            if !self.level_seen[level as usize] {
+                self.level_seen[level as usize] = true;
+                self.chronicle.push(ChronicleEntry { tick, who: id, what: Milestone::Level(level) });
+            }
+        }
+    }
+
+    /// One character's own roll of a kill's loot table: materials, gear, potions and the rare
+    /// extras. A visitor finds them in their own bag where the monster fell; a resident puts
+    /// gear on if it is better than what it wears. `salt` 0 is the killer's roll.
+    fn roll_loot(&mut self, who: u32, k: &KillLoot, salt: u64) {
+        let (tick, seed, idx, tier, at, pocket) = (self.tick, self.cfg.seed, k.idx, k.tier, k.at, k.pocket);
+        let lucky = 100 + self.chars[who as usize].worn_sum(Effect::Loot).max(0) as u32;
+        let c = &mut self.chars[who as usize];
+        // Monsters pay no gold, to anyone. Gold comes from the daily login reward, the rare
+        // Gold Pouch, real-money purchases and (later) the battle pass, and moves between
+        // players and residents at the Market.
+        let (herb, ore, essence) = DROPS[tier as usize - 1];
+        let r = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_LOOT);
+        let visitor = c.kind == Kind::Visitor;
+        let mut mats = [false; 3];
+        for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
+            if below(rr, 100) < pct {
+                if visitor {
+                    // A player's land in the loot bag, as items, to be picked up.
+                    mats[item] = true;
+                } else {
+                    c.inv[item] += 1;
+                    self.ledger.minted[item] += 1;
+                }
+            }
+        }
+
+        // The loot table is `item::drop_for`: what tier, slot and class (leaning on the
+        // monster's loot theme: beasts leave hides, renegades guns), and how rare. Bosses
+        // always drop one piece and half the time a second, plus a potion; inside a dungeon
+        // everything drops half again as often.
+        let g = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_GEAR);
+        let ring = (tier as usize).clamp(1, 10) - 1;
+        let boost = if pocket != 255 { 150 } else { 100 };
+        let mut drops: [item::Gear; 5] = [0; 5];
+        // Any monster, anywhere: once in a long while, a pouch of gold.
+        if below(mix(g ^ 0x9017), item::GOLD_POUCH_ODDS) == 0 {
+            drops[4] = item::GOLD_POUCH as item::Gear;
+        }
+        // The rarest thing in the game: the hardest bosses, one kill in a million.
+        if k.boss && tier >= item::BANK_EXPANSION_TIER && below(mix(g ^ 0xBA4C), item::BANK_EXPANSION_ODDS) == 0 {
+            drops[3] = item::BANK_EXPANSION as item::Gear;
+        }
+        if k.final_boss {
+            // Everyone who stood in the throne room is rewarded too; this is the killer's.
+            let [a, b, c] = item::drop_final_boss(Some(c.class), mix(g));
+            (drops[0], drops[1], drops[2]) = (a, b, c);
+        } else if k.boss {
+            drops[0] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g));
+            if below(mix(g ^ 2), 100) < 50 {
+                drops[1] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g ^ 3));
+            }
+            drops[2] = item::potion_drop(tier, mix(g ^ 4));
+        } else {
+            if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100 {
+                drops[0] = item::drop_for(tier, false, Some(c.class), k.loot, mix(g));
+            }
+            if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
+                drops[2] = item::potion_drop(tier, mix(g ^ 6));
+            }
+        }
+        for m in (0..3).filter(|&m| mats[m]) {
+            self.drop_material(who, at, m as u8);
+        }
+        for id in drops.into_iter().filter(|&id| id != 0) {
+            let c = &mut self.chars[who as usize];
+            if c.kind == Kind::Visitor {
+                self.drop_item(who, at, id);
+            } else if let Some(found) = item::item(id) {
+                let slot = found.slot as usize;
+                if found.slot == item::POTION {
+                    // A resident drinks from the same stacks, and does not sort loot.
+                    if found.kind == 0 {
+                        c.inv[POTION] += 1;
+                        self.ledger.minted[POTION] += 1;
+                    } else if found.kind == 1 {
+                        c.mana_pots += 1;
+                    }
+                } else if found.fits(c.class, found.slot) && item::item(c.equip[slot]).map_or(true, |worn| found.tier > worn.tier || found.tier == worn.tier && found.mods.rarity > worn.mods.rarity) {
+                    // What it wore goes in the pack, to be sold at the Market.
+                    let old = c.equip[slot];
+                    c.equip[slot] = id;
+                    c.recompute();
+                    if let Some(free) = c.pack.iter().position(|&x| x == 0).filter(|_| old != 0) {
+                        c.pack[free] = old;
+                    }
+                } else if let Some(free) = c.pack.iter().position(|&x| x == 0).filter(|_| pocket == 255) {
+                    // Realm loot it cannot use is kept to sell at the Market. (Dungeon loot
+                    // is left for players to bring to market.)
+                    c.pack[free] = id;
+                }
             }
         }
     }
@@ -2382,6 +2464,7 @@ impl World {
             (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until, m.way_on) = (d.tier, m.home, NONE, 0, 0, 0, 0, false);
             m.status = [0; status::COUNT];
             m.hp = m.max_hp(&content);
+            self.dealt.remove(&((first + j) as u32));
         }
         Some(i)
     }
@@ -2633,12 +2716,13 @@ impl World {
     /// Put an item on the ground for `owner`: into their bag at this spot if one has room,
     /// otherwise a new bag. Each owner has a few bags at most; the oldest gives way.
     fn drop_item(&mut self, owner: u32, at: V2, id: Gear) {
-        let expires = self.tick + BAG_TTL;
+        let tick = self.tick;
         self.chars[owner as usize].inv_rev += 1;
         if let Some(bag) = self.bags.iter_mut().find(|b| b.owner == owner && b.pos.dist2(at) <= sq(ONE * 3 / 2) && b.items.contains(&0)) {
             let free = bag.items.iter().position(|&i| i == 0).unwrap_or(0);
             bag.items[free] = id;
-            bag.expires = expires;
+            // Fresh loot gets its full time; the bag never loses time it had.
+            bag.expires = bag.expires.max(tick + bag_ttl(&bag.items));
             return;
         }
         if self.bags.iter().filter(|b| b.owner == owner).count() >= BAGS_PER_OWNER {
@@ -2648,7 +2732,7 @@ impl World {
         }
         let mut items = [0; BAG_SLOTS];
         items[0] = id;
-        self.bags.push(Bag { pos: at, items, owner, expires });
+        self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items) });
     }
 
     /// One crafting material into the owner's loot bag here: onto a stack of it if there is
@@ -2658,7 +2742,7 @@ impl World {
         for b in self.bags.iter_mut().filter(|b| near(b)) {
             if let Some(g) = b.items.iter_mut().find(|g| item::material_of(**g) == Some(kind) && item::stack_count(**g) < item::STACK_MAX) {
                 *g = item::with_stack(*g, item::stack_count(*g) + 1);
-                b.expires = self.tick + BAG_TTL;
+                b.expires = b.expires.max(self.tick + bag_ttl(&b.items));
                 self.chars[owner as usize].inv_rev += 1;
                 return;
             }
@@ -2718,12 +2802,11 @@ impl World {
         // Putting something down where there is no bag makes one.
         let bag = if bag.is_none() && (from >= AT_BAG || to >= AT_BAG) {
             let pos = self.chars[id as usize].pos;
-            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: 0 });
+            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + BAG_TTL });
             Some(self.bags.len() - 1)
         } else {
             bag
         };
-        let expires = self.tick + BAG_TTL;
         // A material onto a stack of the same: it joins the stack as far as there is room,
         // and the rest stays where it was. Anything else swaps.
         let (back, there) = match (item::material_of(a), item::material_of(b)) {
@@ -2740,7 +2823,6 @@ impl World {
                 _ => {
                     if let Some(i) = bag {
                         self.bags[i].items[(at - AT_BAG) as usize] = what;
-                        self.bags[i].expires = expires;
                     }
                 }
             }
@@ -2796,7 +2878,7 @@ impl World {
                 }
                 let bag = if bag.is_none() && to >= AT_BAG {
                     let pos = self.chars[id as usize].pos;
-                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: 0 });
+                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + BAG_TTL });
                     Some(self.bags.len() - 1)
                 } else {
                     bag
@@ -2832,7 +2914,6 @@ impl World {
             AT_BAG..AT_QUICK => {
                 if let Some(i) = bag {
                     self.bags[i].items[(at - AT_BAG) as usize] = what;
-                    self.bags[i].expires = self.tick + BAG_TTL;
                     if self.bags[i].items == [0; BAG_SLOTS] {
                         self.bags.swap_remove(i);
                     }

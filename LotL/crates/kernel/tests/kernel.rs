@@ -1797,3 +1797,60 @@ fn overgrown_portals_stand_past_the_ditch_for_good() {
     assert!(w.portals.iter().any(|p| p.pos == site.pos && p.expires == u32::MAX), "the portal still stands");
 }
 
+
+/// Shared kills (Austin, 2026-12-12): everyone near who dealt enough of an enemy's health
+/// rolls its loot into their own bag, the killer gets all its XP and every other helper or
+/// bystander half; someone who only scratched it gets XP but no loot roll.
+#[test]
+fn kills_share_loot_by_damage_and_xp_by_presence() {
+    use lw_kernel::class::*;
+    let content = lw_kernel::content::Content::shipped();
+    let mut w = World::new(WorldConfig { seed: 11, seats: 0, side_tiles: 160, camps: 0 }, std::sync::Arc::new(content));
+    w.sites.clear();
+    let realm = w.terrain.realm();
+    let ids: Vec<u32> = (0..4).map(|k| {
+        let id = w.add_character(Kind::Visitor, 1, [KNIGHT, KNIGHT, KNIGHT, KNIGHT][k]);
+        w.set_online(id, true);
+        w.chars[id as usize].pos = V2::new(realm.x + tiles(k as i32), realm.y);
+        id
+    }).collect();
+    let (killer, helper, scratcher, bystander) = (ids[0], ids[1], ids[2], ids[3]);
+    w.step();
+    // A boss always drops something, so the helper's own roll must leave a bag.
+    let boss = (0..w.content.monsters.len()).find(|&k| w.content.monsters[k].boss).expect("a boss") as u8;
+    let at = V2::new(realm.x + tiles(2), realm.y + tiles(2));
+    let m = w.spawn_monster(boss, 3, at);
+    let hp = w.monsters[m as usize].hp;
+    let total = |w: &World, i: u32| (1..w.chars[i as usize].level).map(xp_need).sum::<u32>() + w.chars[i as usize].xp;
+    let xp0: Vec<u32> = ids.iter().map(|&i| total(&w, i)).collect();
+    w.strike(m, helper, hp / 2);
+    w.strike(m, scratcher, 1);
+    w.strike(m, killer, hp);
+    assert!(w.monsters[m as usize].hp <= 0, "it died");
+    let bags = |w: &World, id: u32| w.bags.iter().filter(|b| b.owner == id).count();
+    assert!(bags(&w, killer) > 0, "the killer has a bag");
+    assert!(bags(&w, helper) > 0, "the helper rolled its own loot");
+    assert_eq!(bags(&w, scratcher), 0, "a scratch does not qualify for loot");
+    assert_eq!(bags(&w, bystander), 0, "standing by does not qualify for loot");
+    let got: Vec<u32> = ids.iter().zip(&xp0).map(|(&i, &x)| total(&w, i) - x).collect();
+    assert!(got[0] > 0);
+    assert_eq!(got[1], got[0] / 2, "a helper gets half");
+    assert_eq!(got[2], got[0] / 2, "so does anyone who hurt it");
+    assert_eq!(got[3], got[0] / 2, "and anyone standing near");
+    assert!(w.dealt.get(&m).is_none(), "the damage record goes with it");
+    w.audit().expect("conservation");
+}
+
+/// Bag colours rank by the best item inside, and the best three last twice as long.
+#[test]
+fn bag_colours_follow_the_best_item() {
+    use lw_kernel::item::{self, *};
+    let key = (0..=255u8).find(|&b| item::item(b as Gear).is_some_and(|i| i.slot == KEY)).unwrap() as Gear;
+    assert_eq!(bag_color(&[HEALTH_POTION as Gear]), BAG_BROWN);
+    assert_eq!(bag_color(&[FURY_TINCTURE as Gear, HEALTH_POTION as Gear]), BAG_PINK);
+    assert_eq!(bag_color(&[EGG_ITEM as Gear, FURY_TINCTURE as Gear]), BAG_EGG);
+    assert_eq!(bag_color(&[key, EGG_ITEM as Gear]), BAG_GOLD);
+    assert_eq!(bag_color(&[GOLD_POUCH as Gear, key]), BAG_WHITE);
+    assert_eq!(bag_color(&[0, 0]), BAG_BROWN);
+    assert!(bag_lasts_long(BAG_ORANGE) && bag_lasts_long(BAG_WHITE) && !bag_lasts_long(BAG_GOLD));
+}

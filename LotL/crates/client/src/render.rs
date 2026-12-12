@@ -87,24 +87,9 @@ fn muzzle(dx: f32, dy: f32) -> f32 {
     1.0 / ((dx / 0.55).powi(2) + (dy / 0.25).powi(2)).sqrt().max(0.01)
 }
 
-/// Which bag a loot bag is drawn as, from the best thing inside (as Realm of the Mad God
-/// does): brown for common, then pink, purple, cyan, blue, white; gold holds a dungeon key.
+/// Which bag a loot bag is drawn as: the colour of the best thing inside (`item::bag_color`).
 pub fn bag_kind(items: &[lw_shared::item::Gear]) -> usize {
-    use crate::props::*;
-    let mut best = BAG_BROWN;
-    for it in items.iter().filter_map(|&id| lw_shared::item::item(id)) {
-        // Rarity lifts a bag too: a Legendary always shows white, a Rare at least cyan.
-        best = best.max([BAG_BROWN, BAG_PURPLE, BAG_CYAN, BAG_WHITE][it.mods.rarity as usize & 3]);
-        let k = if it.slot == lw_shared::item::KEY {
-            BAG_GOLD
-        } else if it.slot == lw_shared::item::RING {
-            [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_WHITE][(it.tier as usize).min(3)]
-        } else {
-            [BAG_BROWN, BAG_BROWN, BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_WHITE][(it.tier as usize).min(6)]
-        };
-        best = best.max(k);
-    }
-    best
+    lw_shared::item::bag_color(items) as usize
 }
 
 /// A portal: its themed art (opening if it has just opened), or with no art, turning rings

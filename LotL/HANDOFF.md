@@ -691,7 +691,7 @@ for 10 s" and "monsters don't stack".
   batons: no art yet). Spare art sits in the sheet for later: "sword-extra/N", "staff-extra/N",
   "bow-extra/N", "crossbow/N", "amulet/N", "coin", "scroll", "gem".
 - **Props** (`content/sprites/props`, drawn by `client/src/props.rs`, all made by the script):
-  RotMG-style loot bags (brown, pink, purple, cyan, blue, white, gold-for-keys; `render::bag_kind`
+  loot bags (now Austin's ten bags, see "Shared loot and XP" below; `render::bag_kind`
   picks one from the best tier and rarity inside), a chest (closed/open), coin piles, a stone
   portal ring with an animated vortex tinted per portal, a warp beam and potion sparkles.
   Pixel art is kept at whole-pixel multiples and resized as drawn, so zoom costs nothing.
@@ -1460,3 +1460,30 @@ for 10 s" and "monsters don't stack".
   glow and motes, the teleport beam 2.6 tiles), and a portal opening by a wall stands at the
   nearest clear spot within two tiles instead (`World::portal_spot`: no wall or water in the
   tiles round it; dropped, keyed, standing and boss way-out portals).
+
+### Shared loot and XP, Austin's ten loot bags (2026-12-12)
+
+- **Damage record**: `World::dealt` (monster index -> who hurt it, how much it really lost),
+  filled in `hurt_monster`, dropped on death, on healing back to full, and when a dungeon
+  pocket is woken again. Pets' hits count for their owner.
+- **Loot**: when an enemy dies, the killer and everyone within `SHARE_RANGE` (16 tiles) who
+  dealt at least `LOOT_SHARE_PCT` (5%) of its health each roll the whole table themselves
+  (`World::roll_loot`, `KillLoot`): materials, gear for *their* class, potions, the Gold Pouch,
+  the Bank Expansion, into their own bag. More damage past the line changes nothing. The
+  killer's roll uses the old seeds; a helper's is salted with its id. Residents share too. The
+  Abyss's last boss still rewards the room via `legendary_stage_cleared` (helpers skip the
+  killer's table there).
+- **XP** (`World::give_xp`): killer 100%, everyone else who hurt it (within 16 tiles) or
+  stands within `XP_NEAR_RANGE` (12 tiles) `XP_SHARE_PCT` (50%), each with their own Xp
+  enchantments. `level_pace_report`: residents now reach 20 in ~20 min at best (was ~30),
+  median 17 at 30 min; raise `xp_need` if that is too fast.
+- **Bag colours** (`item::bag_color`, shared by server and client; `BAG_NAMES` order is the
+  prop sheet's): brown (materials, draughts, T0-T1), pink (tinctures, T2, T0 rings), purple
+  (T3, T1 rings, Uncommon), egg basket (pet eggs), cyan (T4, T2 rings, Rare), blue (T5, T3
+  rings), gold (keys), orange (T6), red (Legendary), white (Divine, Gold Pouch, Bank
+  Expansion). Highest wins. Orange, red and white last `BAG_TTL_LONG` (2 min), the rest 1 min;
+  moving items in or out no longer resets the timer (fresh loot added to a bag tops it up).
+- **Art**: `art-src/bags/` (Austin's paintings, scaled to 256) -> `tools/import_bags.py` ->
+  `props/bags.png` (10 frames of 32 px, drawn 1.05 tiles) and the "pouch" icon cell. Run it
+  after `make_props.py`.
+
