@@ -1363,8 +1363,10 @@ pub struct Settings {
 }
 
 impl Default for Settings {
+    /// Austin's own settings (2026-12-12) are every new player's defaults. Cursor 5 is the
+    /// "Red dot" in `cursors.json`.
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, offset_cam: false, perf: false, turn_speed: 100, zoom: 26, cursor: 1, cursor_size: 100, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: true, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -1568,7 +1570,9 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                     return 0;
                 }
                 c.text(small, x + 20, row + (24 - small.line) / 2, name, FROST);
-                c.text(small, x + w - 180, row + (24 - small.line) / 2, &value, RESIN);
+                // A long value ("Mine and friends") starts further left, to end clear of the -.
+                let vx = (x + w - 180).min(x + w - 86 - small.width(&value));
+                c.text(small, vx, row + (24 - small.line) / 2, &value, RESIN);
                 let minus = button(c, small, ev, x + w - 78, row, 26, 24, "-", true);
                 let plus = button(c, small, ev, x + w - 46, row, 26, 24, "+", true);
                 plus as i32 - minus as i32
