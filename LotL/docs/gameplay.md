@@ -57,8 +57,18 @@ Character screen order: `PLAYABLE`.
   `Command::Prestige`): at max level, go back to level 1 with no XP, keep gear, pick one stat
   for good: +1 (+5 for HP/MP, `PRESTIGE_GAIN`), max `PRESTIGE_MAX` 20 picks, per character.
   Saved as `prestige=`. Stats tab shows picks in purple. **The +5 HP/MP reading is Claude's,
-  unconfirmed by Austin.**
-- **Stat potions / per-class max stats**: planned (in progress, see roadmap).
+  unconfirmed by Austin.** A prestige also wipes the character's elixirs.
+- **Elixirs** (stat potions, 2026-12-12): items `item::ELIXIR_ITEM` 232-239, one per stat
+  ("Elixir of Health/Magic/Attack/Defense/Speed/Dexterity/Vitality/Wisdom", slot
+  `item::ELIXIR`). Double-click (`Command::UseItem`) for +1 to that stat for good (+5 HP/MP,
+  `ELIXIR_GAIN` = `PRESTIGE_GAIN`), up to the class's cap `class::ELIXIR_CAP` (per class and
+  stat, 5-35; DEF caps low because it is flat damage reduction). Kept in `Character::elixirs`,
+  saved as `elixirs=`, sent after the prestige bytes on `S_INV`. Stats tab shows `drunk/cap` in
+  teal (gold when full); the tooltip shows the cap for your class. Lost on a permadeath or a
+  prestige. Drops: monsters tier >= `ELIXIR_TIER` 6, one kill in `ELIXIR_ODDS` 400 (bosses 10x,
+  dungeons x1.5), a random stat, blue bag. Tradeable on the Market (Goods tab, default price
+  600, buy limit 40); the Shop does not sell them. Icons: `content/sprites/items/elixirs.png`
+  from `tools/make_elixirs.py`. Caps and odds are Claude's first pass, open to Austin's tuning.
 
 ## Combat
 
@@ -138,11 +148,24 @@ inflict it.
 Current code (`World::hurt_character_by` death branch): respawn in Pocket Dim after 6 s; lose
 **15% of carried gold** (`DEATH_GOLD_PCT`) and a **repair fee** from the bank
 (`config::repair_fee`), and half of carried herbs/ore/essence. Pets and stations are untouched.
-`World::permadeath_at` (always false today) would also wipe prestige.
+Austin (2026-12-12) wants **no gold loss, no repair fee** (the coins thread removes those).
 
-Austin (2026-12-12) wants: **no gold loss, no repair fee**; **permadeath anywhere once a
-character is max level**: gear and inventory drop to the world for anyone, prestige and stat
-potion gains lost, the character goes to the **Graveyard**. Being built now.
+**Permadeath** (built 2026-12-12): below `MAX_LEVEL` a death is the ordinary one above (a
+grace period). At `MAX_LEVEL`, anywhere (`World::permadeath`, `permadeath_at` is the place hook
+and is true everywhere), a player's death is for good (`World::fall_for_good`):
+- Everything worn, in the pack and in the quick slots drops in **public bags** (owner
+  `world::PUBLIC`, 8 items a bag in a small ring round the spot, `PUBLIC_BAG_TTL` 5 min) that
+  any player can see and open; `World::public_rev` makes the server resend every inventory.
+- Prestige picks and elixirs are wiped; the character keeps its slot and starts again at level
+  1, XP 0, starter gear. (Characters have no own names, so a "new" one of the same class is the
+  same slot; bank, pets, stations and gold are account things and stay.)
+- What it was goes to `World::fallen`; the server writes it to the account's **Graveyard**
+  (`server/src/graveyard.rs`: `<accounts dir>/graveyard/<account>.tsv`, one line each: time,
+  class, level, prestige picks, elixirs, kills, place) and tells the player in chat.
+- The roster (`S_ACCOUNT`) carries the newest 30 (`FallenEntry`); the character screen has a
+  **Graveyard** button listing them (headless `--stop graveyard`). The death screen reads
+  "FALLEN FOR GOOD" and the Stats tab shows "Permadeath" at max level.
+- Residents (bots) never permadie. Test: `elixirs_and_max_level_permadeath` (kernel).
 
 Leaving alive (hideout, portal, recall, logout) is not a death: others see a beam, no corpse.
 

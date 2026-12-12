@@ -20,6 +20,9 @@ change classes. Move items between sections as work lands, with the date.
   everything, OSRS-style Market (offers, guide prices, drift, buy limits, tax), player trading.
 - Pets (58 species, incubator, abilities), four hideout crafting stations with 3 tiers.
 - Prestige at the Ascendant (max 20 picks).
+- Max-level permadeath anywhere (gear to public bags, prestige and elixirs wiped, restart at
+  level 1), the account Graveyard on the character screen, and Elixirs (+1 stat potions with
+  per-class caps) (2026-12-12).
 - Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles.
 - Admin panel, bans, bug reports, restart warnings and update heads-up.
 - UI overhaul (dark slate, tabs, minimap icons, drag preview, settings), cursors, audio with
@@ -33,7 +36,6 @@ change classes. Move items between sections as work lands, with the date.
 |---|---|
 | Turn gold into stackable coins and reprice items | Gold as an OSRS-style stackable item with K/M colours and stack-size coin icons (Austin's art); HUD total; reprice every item fairly against real money with a GE-tracker-style price history; likely removes the death gold loss / repair fee |
 | Give Pocket Dim and realms their own instances | Pocket Dim separate from realm 0 (no seeing a realm from it); realms created and deleted as they open and close |
-| Add max-level permadeath, Graveyard and stat potions | Permadeath anywhere at max level (gear and inventory drop to the world, prestige and stat potions lost), Graveyard memorial, +1 stat potions with per-class caps |
 | Add clans, staff mute and minimap ally dots | Clans (no parties), staff-only mute, friends green and clan light blue on a higher-res minimap, clan opacity exemption |
 | Add daily missions, world events and battle pass | Random daily missions, world/seasonal events and bosses with seasonal loot, monthly battle pass, login calendar, payments groundwork |
 | Write full project documentation | This folder |
@@ -60,12 +62,12 @@ change classes. Move items between sections as work lands, with the date.
 
 - **Ninth class needs a protocol change**: the entity record carries class in 3 bits (8
   classes, all used). Widen it once for all planned classes (`protocol::char_bits`).
-- **Item ids are one byte and nearly full**: ids 218-255 (38) are free before the coin and
-  stat-potion work. Each class with its own weapon + ability family takes 16 ids. Ninja fits;
+- **Item ids are one byte and nearly full**: ids 218-231 and 240-255 (30) are free; elixirs took
+  232-239. Each class with its own weapon + ability family takes 16 ids. Ninja fits;
   4-6 more do not, unless they share families (Austin's dedupe goal) or the base id grows
   (a save-format and wire decision). Never renumber ids.
 - **Enemy kinds**: 7 bits, 128 max, 81 used.
-- Per-class stat caps for stat potions are a new table in `shared/src/class.rs`.
+- Per-class stat caps for elixirs are `class::ELIXIR_CAP` (Claude's numbers; Austin to tune).
 
 ## Open questions for Austin
 

@@ -1524,3 +1524,14 @@ RuneScape-style trades between players, only in Pocket Dim (not hideouts, not re
   `KIND_TRADE`. Server notices in `server/src/game.rs` (ignored players' asks are not shown).
 - **Headless test:** `lotl --headless --user A ... --trade B --trade-steps "offer:1;wait;accept"`
   walks to B and runs the steps; `--trade-menu B` right-clicks B for a screenshot.
+
+### 2026-12-12: max-level permadeath, Graveyard and elixirs
+
+- Dying at `MAX_LEVEL`, anywhere, is for good (`World::permadeath`, `fall_for_good`): worn,
+  pack and quick-slot items drop in `PUBLIC` bags anyone can open (5 min), prestige and
+  elixirs are wiped, the character restarts at level 1 with starter gear in its slot. Server
+  writes the fallen to `<accounts dir>/graveyard/<account>.tsv` (`graveyard.rs`); the roster
+  carries them and the character screen has a Graveyard button. Details: docs/gameplay.md
+  "Death". Test: `elixirs_and_max_level_permadeath`.
+- Elixirs (ids 232-239, slot `item::ELIXIR`): +1 a stat for good (+5 HP/MP), capped per class
+  (`class::ELIXIR_CAP`), saved as `elixirs=`, sent after prestige on `S_INV`. Drops from tier 6+.

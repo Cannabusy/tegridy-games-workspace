@@ -41,7 +41,7 @@ Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 202
 | 1 | `S_WELCOME` | lib.rs | Seed, content-rules hash, your entity id, the camp/lair list (tier byte, `LAIR_MARK` 255 for a lair) |
 | 2 | `S_SNAP` | lib.rs | Snapshot: self state head (48 bytes incl. status), entity records (8 bytes), volleys (13 bytes) |
 | 3 | `S_REFUSED` | lib.rs | `REFUSED_FULL`, `ONLINE`, `BUSY`, `VERSION`, `KICKED`, `REPLACED` |
-| 4 | `S_INV` | lib.rs | worn[4] + pack[20] (`Gear` u64 each), quick slots[3] (kind, count), your loot bags (x, y, items[8]), then prestige picks (u8 x 8) |
+| 4 | `S_INV` | lib.rs | worn[4] + pack[20] (`Gear` u64 each), quick slots[3] (kind, count), your loot bags then the public (permadeath) bags (x, y, items[8]), then prestige picks (u8 x 8), then elixirs drunk (u8 x 8) |
 | 5 | `S_PORTALS` | lib.rs | Once a second: portals near you (12 bytes: x, y, dungeon, seconds left, slot, players inside, seed), each realm's state (6 bytes: up/shut flags, population, elites slain/needed, seconds to collapse, open Abyss gates), a bit per lair with its boss alive |
 | 6 | `S_TRADE` | trade.rs | Bank, Market offers, quote, board; only in safe places, only on change |
 | 7 | `S_BARTER` | trade.rs | Player trade state (`BarterState`) |
@@ -49,7 +49,7 @@ Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 202
 | 10 | `S_FRIENDS` | chat.rs | Friends list with where each is |
 | 11 | `S_IGNORES` | chat.rs | Ignore list |
 | 12 | `S_NAMES` | chat.rs | Entity id to name (players and residents) |
-| 20 | `S_ACCOUNT` | auth.rs | Sign-in answer `ACC_*` and the roster (worlds + characters) |
+| 20 | `S_ACCOUNT` | auth.rs | Sign-in answer `ACC_*` and the roster (worlds + characters + the account's Graveyard, `FallenEntry`) |
 | 0x20 | `S_PETS` | lib.rs | Pets near you (once a second) |
 | 0x21 | `S_PETBOOK` | lib.rs | Your pets, eggs, incubator (on change) |
 | 0x22 | `S_WORKSHOP` | lib.rs | Your hideout stations (on change) |
@@ -84,7 +84,7 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 
 The base id byte has little room left: weapons/abilities/armour/rings per class and tier,
 potions 140-141, class ids 4-7 items 142-205, bank expansion 206, tinctures 207-208, Gold Pouch
-209, eggs, materials 215-217. New item families (coins, stat potions, mission items, a ninth
+209, eggs, materials 215-217, elixirs 232-239. New item families (coins, stat potions, mission items, a ninth
 class's gear) must plan id space carefully; widening the base id is a save-format and protocol
 decision.
 

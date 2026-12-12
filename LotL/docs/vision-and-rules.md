@@ -107,9 +107,11 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   Claude's reading, unconfirmed), at most 20 picks, per character.
 - (2026-12-12) **Permadeath anywhere once a character is max level** (a grace period for early
   game). On such a death, gear and inventory drop to the world for anyone to take; prestige and
-  stat-potion gains are lost. The memorial is the Graveyard. *In progress.*
+  stat-potion gains are lost. The memorial is the Graveyard. *Built 2026-12-12* (the character
+  starts again at level 1 in its slot; see gameplay.md "Death").
 - (2026-12-12) **Stat potions**: +1 permanent to one max stat, with balanced per-class caps
-  (RotMG-style "maxing"); lost on permadeath or prestige. *In progress.*
+  (RotMG-style "maxing"); lost on permadeath or prestige. *Built 2026-12-12 as "Elixirs"*
+  (caps in `class::ELIXIR_CAP`, Claude's first pass).
 - Classes with similar weapon, ability or armour types **share equipment families** (plate,
   leather, greatswords...). Apply when adding or changing classes; deduplicate gear that is
   duplicated per class in Shop/Market (2026-12-12).
