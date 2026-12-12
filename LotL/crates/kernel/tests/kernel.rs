@@ -61,10 +61,11 @@ fn ledger_conserves_value() {
         h.step();
     }
     h.world.audit().expect("conservation");
-    // Residents trade on the players' Market: goods, and gear they looted.
+    // Residents bring goods to the players' Market (and never buy, so with no players
+    // nothing trades): goods, and gear they looted.
     let board = h.world.exchange.board(1000);
     let trades: u64 = board.iter().map(|q| q.volume).sum();
-    assert!(trades > 0, "the market should have traded in 20 minutes");
+    assert_eq!(trades, 0, "only players buy");
     let listed = h.world.exchange.offers.iter().flatten().filter(|o| o.code != 0).count();
     let gear = h.world.exchange.offers.iter().flatten().any(|o| o.code != 0 && o.code & lw_kernel::town::STACKABLE == 0);
     eprintln!("market: {} things traded {trades} times; {listed} offers open; gear offered: {gear}", board.len());
@@ -1797,3 +1798,20 @@ fn overgrown_portals_stand_past_the_ditch_for_good() {
     assert!(w.portals.iter().any(|p| p.pos == site.pos && p.expires == u32::MAX), "the portal still stands");
 }
 
+
+/// Austin: residents never buy anything on the Market; they only sell, at the guide price.
+#[test]
+fn residents_only_sell_on_the_market() {
+    let mut h = small(11, 60, 0);
+    for _ in 0..secs(900) {
+        h.step();
+        for (id, slots) in h.world.exchange.offers.iter().enumerate() {
+            for o in slots.iter().filter(|o| o.code != 0) {
+                assert!(!o.buy || h.world.chars[id].kind == Kind::Visitor, "resident {id} placed a buy offer");
+            }
+        }
+    }
+    let listed = h.world.exchange.offers.iter().flatten().filter(|o| o.code != 0 && !o.buy).count();
+    assert!(listed > 0, "residents should list things for sale");
+    h.world.audit().expect("conservation");
+}

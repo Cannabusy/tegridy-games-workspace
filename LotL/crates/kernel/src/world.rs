@@ -3347,6 +3347,10 @@ impl World {
             Command::Offer { slot, code, buy, qty, price } => {
                 // Listed plain: enchantments and rarity are wiped (the item offered is still
                 // preferred when several would do).
+                // Residents only ever sell (Austin): the Market's buyers are players.
+                if buy && self.chars[i].kind != Kind::Visitor {
+                    return;
+                }
                 let picked = code;
                 let code = town::plain(code);
                 // At most `town::buy_limit` bought in four hours.
