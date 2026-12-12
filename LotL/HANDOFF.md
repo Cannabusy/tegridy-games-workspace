@@ -1607,3 +1607,6 @@ green and clan light blue on a sharper minimap. Full reference in `docs/social-a
   migration in `persist`.
 - Journeys (missions, calendar, pass) pay gold x`GOLD_SCALE` too (mission 15K, bonus 30K,
   login 25K); the premium pass costs 10M (about $10), paid with `Character::pay`.
+- Splitting (protocol 40): right-click a carried coin stack for a menu: split off half / 1K /
+  10K / 100K / 1M / 10M into a free slot (`ACT_SPLIT`, `SPLIT_AMOUNTS`), or offer it whole on
+  an open trade.

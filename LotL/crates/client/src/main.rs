@@ -791,6 +791,7 @@ fn main() {
                 match act {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
+                    ui::Act::Split(slot, how) => g.action(link, ACT_SPLIT, slot, how),
                     ui::Act::ToBank(slot) => g.trade_req(link, &stations.drop_into_bank(slot)),
                     ui::Act::WornToBank(worn) => {
                         if let Some(req) = stations.worn_into_bank(g, worn) {

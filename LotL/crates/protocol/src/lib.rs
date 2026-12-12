@@ -16,7 +16,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 39;
+pub const PROTOCOL: u8 = 40;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -90,6 +90,10 @@ pub const ACT_USE: u8 = 4;
 pub const ACT_FORGE: u8 = 5;
 /// The Ascendant, in the lobby: prestige at the highest level, raising stat `a` (`lw_shared::class::STAT_NAMES`).
 pub const ACT_PRESTIGE: u8 = 6;
+/// Split coins off the coin stack in pack slot `a` into a free pack slot: `b` picks how many
+/// (`SPLIT_AMOUNTS`; 0 is half the stack).
+pub const ACT_SPLIT: u8 = 7;
+pub const SPLIT_AMOUNTS: [i64; 6] = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;
 /// The hideout's crafting stations: `ACT_WORKSHOP + op` (`lw_shared::workshop::OP_*`), with

@@ -24,8 +24,10 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
   10M+ green "M". Same rule on the HUD counter. **Icons** (`item::coin_look`, Austin's art in
   `art-src/coins`, `tools/make_props.py --coins-only`): one coin under 100, then piles at 100,
   10K, 100K, and the big heap from 1M.
-- **Player trades**: coins trade like any item (whole stacks; take the exact amount out of
-  the bank first). Received coins join the carried stack.
+- **Splitting**: right-click a carried stack: split off half, 1K, 10K, 100K, 1M or 10M into a
+  free pack slot (`ACT_SPLIT`, `Command::SplitCoins`), or offer it whole on an open trade.
+- **Player trades**: coins trade like any item, a stack at a time (split one to give an exact
+  amount). Received coins join the carried stack.
 - **Death**: costs no gold (no carried-gold loss, no repair fee). A max-level permadeath drops
   the carried coins with the rest of the pack into public bags; the bank's coins are safe.
   Coins in a bag that runs out are burned in the ledger.

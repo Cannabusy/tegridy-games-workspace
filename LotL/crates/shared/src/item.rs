@@ -1008,7 +1008,7 @@ impl Item {
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),
             TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", group(GOLD_POUCH_MIN), group(GOLD_POUCH_MAX)),
-            COIN => "Gold. Spent from the bank first, then from the pack".to_string(),
+            COIN => "Gold. Right-click to split some off. Spent after the bank's coins".to_string(),
             TOKEN if self.kind >= 2 => "Double-click: into your egg basket, to hatch in your hideout's incubator".to_string(),
             TOKEN => "Double-click: eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health. Drag to a quick slot (stacks of 6)", crate::class::POTION_HEAL_PCT),

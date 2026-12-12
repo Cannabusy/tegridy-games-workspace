@@ -2086,6 +2086,19 @@ fn coins_bank_purse_and_deaths() {
     run(&mut w, a, Command::BankCoins { amount: 0 });
     assert_eq!(w.chars[a as usize].bank, bank, "away from the chest nothing moves");
 
+    // Splitting a carried stack: an exact amount into a free slot, or half; never all of it.
+    w.chars[a as usize].pos = w.terrain.chest(0);
+    run(&mut w, a, Command::BankCoins { amount: 25_000 });
+    let slot = w.chars[a as usize].pack.iter().position(|&g| item::coins_of(g).is_some()).unwrap();
+    run(&mut w, a, Command::SplitCoins { slot: slot as u8, amount: 10_000 });
+    let stacks: Vec<i64> = w.chars[a as usize].pack.iter().filter_map(|&g| item::coins_of(g)).collect();
+    assert_eq!(stacks, vec![15_000, 10_000]);
+    run(&mut w, a, Command::SplitCoins { slot: slot as u8, amount: 15_000 });
+    run(&mut w, a, Command::SplitCoins { slot: slot as u8, amount: 0 });
+    let stacks: Vec<i64> = w.chars[a as usize].pack.iter().filter_map(|&g| item::coins_of(g)).collect();
+    assert_eq!(stacks.iter().sum::<i64>(), 25_000);
+    assert_eq!(stacks.len(), 3, "half split off; the whole stack is not a split");
+
     // One purse: b's bank and carried coins go to a.
     w.chars[b as usize].pack[4] = item::coins(777);
     w.ledger.gold_minted += 777;
@@ -2096,7 +2109,8 @@ fn coins_bank_purse_and_deaths() {
     assert_eq!((w.chars[a as usize].purse(), w.chars[b as usize].purse()), (total, 0));
 
     // A death out in the realm costs no gold, banked or carried.
-    w.chars[a as usize].pack[2] = item::coins(5_000);
+    let p2 = w.chars[a as usize].pack.iter().position(|&g| g == 0).unwrap();
+    w.chars[a as usize].pack[p2] = item::coins(5_000);
     w.ledger.gold_minted += 5_000;
     w.chars[a as usize].pos = w.terrain.chest(0);
     let purse = w.chars[a as usize].purse();
@@ -2106,7 +2120,7 @@ fn coins_bank_purse_and_deaths() {
     w.audit().unwrap();
     assert!(!w.chars[a as usize].alive());
     assert_eq!(w.chars[a as usize].purse(), purse, "dying costs no gold");
-    assert_eq!(w.chars[a as usize].pack[2], item::coins(5_000), "carried coins are kept");
+    assert_eq!(w.chars[a as usize].pack[p2], item::coins(5_000), "carried coins are kept");
 
     // At the highest level a death is for good: the carried coins go on the ground with the
     // rest (the bank's stay), and are gone when the bag runs out.
@@ -2123,11 +2137,12 @@ fn coins_bank_purse_and_deaths() {
     w.audit().unwrap();
     assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack_coins()), (banked, 0));
     let on_ground: i64 = w.bags.iter().flat_map(|b| b.items).filter_map(item::coins_of).sum();
-    assert_eq!(on_ground, 5_000);
+    let carried = 5_000 + 25_000;
+    assert_eq!(on_ground, carried);
     assert_eq!(w.money_supply(), money, "nothing is burned yet");
     for _ in 0..lw_kernel::world::PUBLIC_BAG_TTL + 3 * TICK_HZ {
         w.step();
     }
     w.audit().unwrap();
-    assert_eq!(w.money_supply(), money - 5_000, "the bag ran out, and its coins with it");
+    assert_eq!(w.money_supply(), money - carried, "the bag ran out, and its coins with it");
 }

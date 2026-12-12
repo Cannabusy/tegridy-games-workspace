@@ -220,6 +220,8 @@ pub struct Hud {
     rmb_was: bool,
     /// The menu open on a friend: their entry, and where it was opened.
     friend_menu: Option<(lw_protocol::chat::Friend, i32, i32)>,
+    /// The menu open on a coin stack in the pack: its slot, and where it was opened.
+    coin_menu: Option<(u8, i32, i32)>,
     /// The Social tab's page: 0 friends, 1 clan, 2 ignored.
     pub social_page: u8,
     /// When Leave clan was first clicked: a second click within a few seconds leaves.
@@ -366,6 +368,8 @@ pub enum Act {
     /// Put this pack slot on the open player trade, or take it back off.
     Offer(u8),
     Use(u8),
+    /// Split coins off the stack in this pack slot (`SPLIT_AMOUNTS` index; 0 half).
+    Split(u8, u8),
     /// Drink from a quick slot: 0 health, 1 mana, 2 Fury, 3 Warding.
     Drink(u8),
     /// Open the chat line with this already typed (a whisper to a friend, `/add `).
@@ -1171,8 +1175,68 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
     }
 
-    // A right-click equips, swaps or takes off (what a double-click does).
+    // The coin stack menu: split some off (to trade an exact amount), or offer it whole.
+    let mut menu_click = false;
+    if let Some((slot, mx, my)) = st.coin_menu {
+        let have = item::coins_of(g.pack.get(slot as usize).copied().unwrap_or(0));
+        match have {
+            None => st.coin_menu = None,
+            Some(n) => {
+                let mut items: Vec<(String, Act)> = Vec::new();
+                if st.barter_open {
+                    items.push(("Offer all on the trade".to_string(), Act::Offer(slot)));
+                }
+                for (k, &amount) in lw_protocol::SPLIT_AMOUNTS.iter().enumerate() {
+                    if k == 0 && n >= 2 {
+                        items.push((format!("Split off half ({})", item::group(n / 2)), Act::Split(slot, 0)));
+                    } else if k > 0 && amount < n {
+                        items.push((format!("Split off {}", item::coin_label(amount).0), Act::Split(slot, k as u8)));
+                    }
+                }
+                let free = g.pack.iter().any(|&p| p == 0);
+                let mw = items.iter().map(|(t, _)| small.width(t)).max().unwrap_or(0).max(small.width("No free slot to split into")) + 20;
+                let rows = items.len().max(1) as i32;
+                let mh = rows * 22 + 6;
+                let mx = mx.min(c.w as i32 - mw - 4);
+                let my = my.min(c.h as i32 - mh - 4);
+                skin::get().frame(c, Frame::Button, mx, my, mw, mh);
+                let mut picked = None;
+                for (i, (label, act)) in items.iter().enumerate() {
+                    let iy = my + 3 + i as i32 * 22;
+                    let ok = free || matches!(act, Act::Offer(_));
+                    let over = ok && inside(ev, mx, iy, mw, 22);
+                    if over {
+                        c.shade(mx + 3, iy, mw - 6, 22, 0x2C4458, 230);
+                    }
+                    c.text(small, mx + 10, iy + 3, label, if !ok { MUTE } else if over { FROST } else { SOFT });
+                    if over && ev.click {
+                        picked = Some(i);
+                    }
+                }
+                if items.is_empty() || !free && !st.barter_open {
+                    c.text(small, mx + 10, my + 3 + (rows - 1) * 22, if items.is_empty() { "Too few to split" } else { "No free slot to split into" }, EMBER);
+                }
+                if let Some(i) = picked {
+                    acts.push(items.swap_remove(i).1);
+                    st.coin_menu = None;
+                    menu_click = true;
+                } else if (ev.click || rclick) && !inside(ev, mx, my, mw, mh) {
+                    st.coin_menu = None;
+                    menu_click = ev.click;
+                } else if inside(ev, mx, my, mw, mh) {
+                    menu_click = ev.click;
+                }
+            }
+        }
+    }
+    // A right-click on carried coins opens their menu (split, or offer on a trade).
     if rclick && st.drag.is_none() {
+        if let Some(at) = hover.filter(|&at| (AT_PACK..AT_BAG).contains(&at) && item::coins_of(held(g, at)).is_some()) {
+            st.coin_menu = Some((at - AT_PACK, ev.mouse.0 + 4, ev.mouse.1 + 4));
+        }
+    }
+    // A right-click equips, swaps or takes off (what a double-click does).
+    if rclick && st.drag.is_none() && st.coin_menu.map_or(true, |(s, _, _)| hover != Some(AT_PACK + s)) {
         if let Some(at) = hover.filter(|&at| held(g, at) != 0 && at < AT_QUICK) {
             if st.barter_open && (AT_PACK..AT_BAG).contains(&at) {
                 acts.push(Act::Offer(at - AT_PACK));
@@ -1184,7 +1248,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // Mouse: a press picks an item up, a release puts it down, a quick second click acts.
     let released = st.was_down && !ev.lmb;
     st.was_down = ev.lmb;
-    if ev.click {
+    if ev.click && !menu_click {
         if let Some(at) = hover.filter(|&at| at >= AT_QUICK) {
             // A click on a quick slot drinks; dragging still takes one out.
             if held(g, at) != 0 {

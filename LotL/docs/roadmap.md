@@ -18,7 +18,7 @@ change classes. Move items between sections as work lands, with the date.
 - Loot: personal coloured bags, damage-threshold shared loot, shared XP, loot themes.
 - Economy (2026-12-12): gold is a stackable coin item (OSRS-style K/M labels, Austin's coin
   icons, bank coin stack), every price on a 1M = ~$1 scale, death costs no gold. Still to do:
-  a GE-tracker-style price history page, splitting a carried stack, payments.
+  a GE-tracker-style price history page, payments.
 - Economy: account-wide gold, daily gold, Gold Pouch, bank (8-160 slots), Shop selling
   everything, OSRS-style Market (offers, guide prices, drift, buy limits, tax), player trading.
 - Pets (58 species, incubator, abilities), four hideout crafting stations with 3 tiers.

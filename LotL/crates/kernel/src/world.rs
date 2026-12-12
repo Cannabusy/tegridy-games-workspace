@@ -125,6 +125,9 @@ pub enum Command {
     /// slot), at the chest; 0 takes them all (up to a stack's cap). Putting coins in is
     /// `Vault { into_bank: true }` with the pack slot that holds them.
     BankCoins { amount: i64 },
+    /// Split `amount` coins off the stack in pack slot `slot` into a free pack slot, anywhere
+    /// (0: half of it). Only less than the whole stack, and only with a free slot.
+    SplitCoins { slot: u8, amount: i64 },
     /// Buy from the shop, in a safe place.
     ShopBuy { code: u64, qty: u32 },
     /// A gold package from the Esc menu's Shop (`town::GOLD_PACKS`). No payment backend yet:
@@ -3529,6 +3532,19 @@ impl World {
                 return;
             }
             Command::MoveItem { from, to } => return self.move_item(id, from, to),
+            Command::SplitCoins { slot, amount } => {
+                let c = &mut self.chars[id as usize];
+                let Some(have) = c.pack.get(slot as usize).and_then(|&g| item::coins_of(g)) else { return };
+                let n = if amount <= 0 { have / 2 } else { amount };
+                let Some(free) = c.pack.iter().position(|&g| g == 0) else { return };
+                if n <= 0 || n >= have {
+                    return;
+                }
+                c.pack[slot as usize] = item::coins(have - n);
+                c.pack[free] = item::coins(n);
+                c.inv_rev += 1;
+                return;
+            }
             Command::BarterAsk { .. } | Command::BarterOffer { .. } | Command::BarterAccept { .. } | Command::BarterCancel => return self.barter_command(id, cmd),
             Command::Pet { op, arg } => return self.pet_command(id, op, arg),
             Command::Workshop { op, a, b } => return self.workshop_command(id, op, a, b),
