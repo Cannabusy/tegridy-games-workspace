@@ -1125,7 +1125,7 @@ fn a_full_realm_opens_the_next() {
     use lw_kernel::world::Command;
     use lw_shared::terrain::REALMS;
     let mut w = World::new(WorldConfig::for_seats(4, 100), pack());
-    assert_eq!(w.realm_up, [true, false, false]);
+    assert_eq!(w.realm_up, [true, false, false, false, false]);
     for k in 0..REALMS {
         assert_eq!(w.terrain.realm_of(w.terrain.realm_center(k)), Some(k));
         assert_eq!(w.terrain.ring(w.terrain.realm_center(k)), 0, "realm {k}'s glade");
@@ -1158,6 +1158,12 @@ fn a_full_realm_opens_the_next() {
     assert!(w.terrain.in_lobby(w.chars[extra as usize].pos), "the first realm is full");
     assert_eq!((REALM_CAP, lw_kernel::dungeon::PLAYER_CAP, lw_kernel::dungeon::ABYSS_CAP, lw_kernel::config::WORLD_CAP), (200, 50, 200, 1000));
     assert_eq!(lw_kernel::config::MAX_SEATS + lw_kernel::config::FREE_SLOTS, lw_kernel::config::WORLD_CAP);
+    // Five realms (Austin) hold a full world, and the biggest map still fits the wire's
+    // 1/16-tile u16 positions.
+    assert_eq!(lw_shared::terrain::REALMS * REALM_CAP, lw_kernel::config::WORLD_CAP as usize);
+    let big = WorldConfig::for_seats(1, lw_kernel::config::MAX_SEATS).side_tiles;
+    let side = lw_shared::terrain::SQUARE_COLUMNS * (big + lw_shared::terrain::REALM_GAP) - lw_shared::terrain::REALM_GAP + lw_shared::dungeon::STRIP;
+    assert!(side < 4096, "map side {side} tiles");
     assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }
 
@@ -1202,6 +1208,10 @@ fn realms_are_instances_made_new_each_time_they_open() {
     assert_eq!(awake(&w, 1), 0, "a closed realm has no monsters");
     assert!(!w.portals.iter().any(|p| w.terrain.realm_of(p.pos) == Some(1)), "nor portals");
     assert_ne!(w.terrain.realm_seeds[1], seed1, "the next one is a new realm");
+    // No two realms share a name (Austin's list), then or now.
+    let names: std::collections::HashSet<usize> = w.terrain.realm_seeds.iter().map(|&s| lw_shared::terrain::realm_name_index(s)).collect();
+    assert_eq!(names.len(), lw_shared::terrain::REALMS);
+    assert_ne!(lw_shared::terrain::realm_name_index(w.terrain.realm_seeds[1]), lw_shared::terrain::realm_name_index(seed1));
     assert!(w.map_rev > rev, "clients are told");
     let b = w.realm_blocks[1];
     assert!(w.camps[b.camps as usize..(b.camps + b.camp_cap) as usize].iter().all(|c| c.realm == 1 || c.realm == u8::MAX));
@@ -1313,7 +1323,7 @@ fn residents_spread_over_two_realms() {
         h.step();
     }
     let w = &h.world;
-    assert_eq!(w.realm_up, [true, true, false]);
+    assert_eq!(w.realm_up, [true, true, false, false, false]);
     let (a, b) = (w.realm_residents(0), w.realm_residents(1));
     assert!(a <= RESIDENT_SHARE && b <= RESIDENT_SHARE, "residents {a} and {b}");
     assert!(a + b > 100, "most residents are out hunting: {a} + {b}");

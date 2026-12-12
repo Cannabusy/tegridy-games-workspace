@@ -16,7 +16,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 40;
+pub const PROTOCOL: u8 = 41;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -46,7 +46,7 @@ pub const BAG_BYTES: usize = 4 + 8 * 8;
 pub const S_PORTALS: u8 = 5;
 pub const PORTAL_BYTES: usize = 12;
 pub const REALM_STATE: usize = 6;
-pub const REALM_BYTES: usize = 3 * REALM_STATE;
+pub const REALM_BYTES: usize = 5 * REALM_STATE;
 /// A realm holds this many before the next one opens (`kernel::config::REALM_CAP`).
 pub const REALM_CAP: usize = 200;
 /// Pets near the player, once a second: `op, count, then per pet: owner id (u16), species,
@@ -61,7 +61,7 @@ pub const S_WORKSHOP: u8 = 0x22;
 /// it opens. Sent after the welcome and whenever a realm is rebuilt: `op, the seed of each
 /// realm's island (u64 x REALMS), camp count (u16), then the camps as in the welcome`.
 pub const S_REALMS: u8 = 0x23;
-pub const REALMS_HEAD: usize = 1 + 8 * 3 + 2;
+pub const REALMS_HEAD: usize = 1 + 8 * 5 + 2;
 /// The player's daily missions, battle pass and login calendar, then the world event:
 /// `S_JOURNEY`, `lw_shared::journey::Journey::encode`, `EventView::encode`. Sent when either changes.
 pub const S_JOURNEY: u8 = 0x24;
@@ -141,9 +141,9 @@ pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
 pub const VOLLEY_BYTES: usize = 13;
 pub const SNAP_HEAD: usize = 52;
-/// The head, then the seed of each realm's island (u64 x 3), then the camps.
+/// The head, then the seed of each realm's island (u64 x 5), then the camps.
 pub const WELCOME_HEAD: usize = 28;
-pub const WELCOME_SEEDS: usize = 8 * 3;
+pub const WELCOME_SEEDS: usize = 8 * 5;
 /// After the snapshot head comes one byte, the number of cell segments. Each segment is
 /// `cell x, cell y, flags, record count (u16)` followed by its entity records.
 pub const SEG_HEAD: usize = 5;

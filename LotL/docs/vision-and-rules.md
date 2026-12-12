@@ -126,7 +126,7 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 
 - Bots ("residents") are an **in-world civilization simulation**: they act like players and
   trade on the Market (sell only). No global chat spam about world events.
-- A world has up to 3 realms; a new realm portal opens when one fills. Realm close should take
+- A world has up to 5 realms (Austin 2026-12-12, was 3); realm names come from Austin's lore list; a new realm portal opens when one fills. Realm close should take
   a long time (90 elites, about 40-45 min with bots alone).
 - (2026-12-12) **Population caps** (players and residents together): **200 per realm**
   instance, **1,000 in Pocket Dim** (Austin first said 300, then 1,000), **50 per dungeon**, **200 in the Abyss**, **1,000 per

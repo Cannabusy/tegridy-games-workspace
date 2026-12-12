@@ -19,10 +19,15 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Slots** (`kernel/src/seats.rs`): players get the rest of the 1,000 (`Seats::free` =
   `WORLD_CAP` - residents). The first `free` players take empty places; every player past that
   sends a resident on break (it finishes, walks home and logs out) and gets it back on logout.
-- **Realms** (`terrain::REALMS` 3): each an island of `sqrt(seats) * 80` tiles (980 at 150 bots,
+- **Realm names** (Austin 2026-12-12): `terrain::REALM_NAMES`, 55 names with a lore line each
+  (Terminus, Null, Avaris, Gehenna, Earth-404 ...), picked by the island's seed; the server never
+  gives two realms the same name at once (`unique_name_n`). The lore shows on the portal prompt.
+- **Realms** (`terrain::REALMS` 5, Austin): each an island of `sqrt(seats) * 80` tiles (980 at 150 bots,
   1,131 at 200), own seed. A realm opens (portal in Pocket Dim, labelled "Name 54/200") when every
   open one has `REALM_CAP` (200) characters or residents need it (`RESIDENT_SHARE` 75 per realm, so
-  151+ residents bring up the third).
+  151+ residents bring up the third; players fill the rest, 5 x 200 = 1,000).
+  Portals in Pocket Dim: an arc across the north (`realm_portal`); the Wayfinder moved south
+  (0, 11) to make room.
   An empty extra realm closes after 120 s. Residents pick the nearest realm with room.
 - **Every realm is an instance, new each time it opens** (Austin 2026-12-12): a closed or
   collapsed realm is gone (monsters, portals, loot on the ground), and the next time it opens

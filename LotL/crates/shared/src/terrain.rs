@@ -304,8 +304,11 @@ pub enum Space {
     Sea,
 }
 
-/// How many realms a world has: islands side by side, opened one after another as they fill.
-pub const REALMS: usize = 3;
+/// How many realms a world has: islands side by side, opened one after another as they fill
+/// (Austin, 2026-12-12: 5, so a world of 1,000 fits in its realms at 200 each).
+pub const REALMS: usize = 5;
+/// The squares (realms and Pocket Dim) stand in this many columns, west of the dungeon strip.
+pub const SQUARE_COLUMNS: i32 = 3;
 /// Open sea between two realms' squares: more than anyone sees, so they never meet.
 pub const REALM_GAP: i32 = 64;
 
@@ -314,11 +317,16 @@ pub const REALM_GAP: i32 = 64;
 pub const ABYSS: usize = 0;
 
 /// Realm `k`'s square: its top-left tile.
+/// The squares are three across and two down: realms 0, 1, 3 in the top row, 2, Pocket Dim,
+/// 4 in the bottom one.
 pub const fn realm_origin(island: i32, k: usize) -> (i32, i32) {
+    let p = island + REALM_GAP;
     match k {
         0 => (0, 0),
-        1 => (island + REALM_GAP, 0),
-        _ => (0, island + REALM_GAP),
+        1 => (p, 0),
+        2 => (0, p),
+        3 => (2 * p, 0),
+        _ => (2 * p, p),
     }
 }
 
@@ -381,13 +389,18 @@ impl Terrain {
     /// As `generate`, with each realm's island from its own seed (a server that has been up a
     /// while has opened new realms since it started).
     pub fn generate_with(seed: u64, seeds: [u64; REALMS], island: i32, pois: &[PoiDef]) -> Terrain {
-        let strip_x = 2 * island + REALM_GAP;
+        let strip_x = SQUARE_COLUMNS * (island + REALM_GAP) - REALM_GAP;
         let total = strip_x + STRIP;
         let map = vec![OCEAN; (total * total) as usize];
         let zones = vec![crate::zones::WILDS; REALMS * (island * island) as usize];
         let mut t = Self::finish(seed, island, map, zones, Vec::new(), Vec::new());
-        for (k, &s) in seeds.iter().enumerate() {
-            t.install(k, Self::island(s, island, pois));
+        // The islands are independent of each other: build them side by side.
+        let islands: Vec<Island> = std::thread::scope(|sc| {
+            let jobs: Vec<_> = seeds.iter().map(|&s| sc.spawn(move || Self::island(s, island, pois))).collect();
+            jobs.into_iter().map(|j| j.join().expect("island")).collect()
+        });
+        for (k, isl) in islands.into_iter().enumerate() {
+            t.install(k, isl);
         }
         t
     }
@@ -476,7 +489,7 @@ impl Terrain {
     }
 
     fn finish(seed: u64, island: i32, mut map: Vec<u8>, zones: Vec<u8>, pois: Vec<PoiSite>, lairs: Vec<Lair>) -> Terrain {
-        let strip_x = 2 * island + REALM_GAP;
+        let strip_x = SQUARE_COLUMNS * (island + REALM_GAP) - REALM_GAP;
         let total = strip_x + STRIP;
         // Instance space: a strip of solid rock beside the islands, never part of a realm.
         // Each slot gets a cave now so its monsters have somewhere to sleep; a new cave is
@@ -758,7 +771,9 @@ impl Terrain {
         match k {
             0 => p,
             1 => V2::new(p.x - tiles(5), p.y + tiles(1)),
-            _ => V2::new(p.x + tiles(5), p.y + tiles(1)),
+            2 => V2::new(p.x + tiles(5), p.y + tiles(1)),
+            3 => V2::new(p.x - tiles(10), p.y + tiles(4)),
+            _ => V2::new(p.x + tiles(10), p.y + tiles(4)),
         }
     }
 
@@ -775,7 +790,7 @@ impl Terrain {
 
     /// Where the dungeon strip starts: everything west of it is realms (and Pocket Dim).
     pub fn strip_x(&self) -> i32 {
-        2 * self.island + REALM_GAP
+        SQUARE_COLUMNS * (self.island + REALM_GAP) - REALM_GAP
     }
 
     /// Which realm's square a tile is in, if any.
@@ -920,7 +935,8 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
     for ring in 1..=RINGS {
         let count = if full { 2 + ring } else { 1 + ring / 4 };
         for k in 0..count {
-            for attempt in 0..96u32 {
+            // Many tries: a narrow inner ring crowded by prefabs can take a while to fit one.
+            for attempt in 0..400u32 {
                 let r = mix(seed ^ 0x1A12_0000 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
                 if let Some(corner) = spot(map, &taken, r, ring, LAIR_SIDE, LAIR_SIDE) {
                     lairs.push(Lair { corner, ring: ring as u8, realm: 0 });
@@ -1085,12 +1101,78 @@ fn lay_road(map: &mut [u8], seed: u64, island: i32, total: i32, a: (i32, i32), b
 }
 
 /// A realm's name, from its seed.
+/// Every realm's name and the one line of lore that goes with it (Austin, 2026-12-12). A realm
+/// takes one by its seed; the server makes sure no two open at once share one.
+pub const REALM_NAMES: [(&str, &str); 55] = [
+    ("Terminus", "A reality approaching its final moments of existence."),
+    ("Null", "A dimension where the fundamental laws of existence break down."),
+    ("Avaris", "A fallen kingdom whose inhabitants were cursed with immortality."),
+    ("Neverwhere", "A forgotten dimension removed from recorded history."),
+    ("Earth-404", "A reality erased from dimensional records."),
+    ("Gehenna", "A hellish world inhabited by demons and condemned souls."),
+    ("Paradox", "Multiple timelines forced to coexist within one reality."),
+    ("Babylon", "A technologically advanced megacity controlled by corporations."),
+    ("Mortis", "A civilization where death no longer functions naturally."),
+    ("Uncreation", "A reality actively being dismantled by an unknown cosmic force."),
+    ("Kharos", "An ancient world where gods once fought alongside mortals."),
+    ("Eden", "A failed attempt to genetically engineer a perfect civilization."),
+    ("Sector 9", "A quarantined reality under permanent military lockdown."),
+    ("Earth-0", "The suspected original Earth."),
+    ("Earth-13", "An alternate Earth overrun by supernatural entities."),
+    ("Prometheus", "A world where humanity created artificial gods."),
+    ("Icarus", "A civilization destroyed by its own technological ambition."),
+    ("Providence", "A world governed by an authoritarian artificial intelligence."),
+    ("Arcadia", "A seemingly peaceful civilization hiding a catastrophic secret."),
+    ("Veyra", "A civilization that mastered dimensional travel before mysteriously disappearing."),
+    ("Erevos", "A realm abandoned by its own gods."),
+    ("Oryn", "The remains of one of the oldest civilizations in existence."),
+    ("Naraka", "A prison dimension built to contain immortal beings."),
+    ("Varn", "A kingdom consumed by an endless medieval war."),
+    ("Azrath", "A world ruled by ancient demonic bloodlines."),
+    ("Elyra", "A once-prosperous paradise corrupted by forbidden magic."),
+    ("Tharos", "A civilization built upon the remains of dead gods."),
+    ("Extinction", "An alternate Earth where humanity lost its fight against infection."),
+    ("Oblivion", "A dying universe slowly being erased from existence."),
+    ("Calamity", "A world devastated by a failed dimensional experiment."),
+    ("Aftermath", "A civilization reduced to ruins following nuclear annihilation."),
+    ("Silence", "A world where every living creature vanished overnight."),
+    ("Haven", "A failed sanctuary that became more dangerous than the outside world."),
+    ("Purgatory", "A reality permanently trapped between destruction and rebirth."),
+    ("Ruin", "A collapsed civilization inhabited by scavengers and mutants."),
+    ("Zero", "A reality where the extinction of humanity was absolute."),
+    ("Origin", "Believed to be the birthplace of the multiverse."),
+    ("Nexus", "The central intersection connecting countless realities."),
+    ("Beyond", "A world that exists outside the known multiverse."),
+    ("Entropy", "A dimension experiencing accelerated universal decay."),
+    ("Eclipse", "A world permanently deprived of sunlight."),
+    ("Axiom", "An artificial reality constructed by an unknown intelligence."),
+    ("Anomaly", "A dimension that theoretically cannot exist."),
+    ("Echo", "A distorted reflection of another universe."),
+    ("Zenith", "A civilization that reached the peak of technological evolution."),
+    ("Threshold", "The final reality separating existence from nothingness."),
+    ("Genesis", "An unfinished universe where creation never stopped."),
+    ("Exodus", "A world abandoned by an advanced civilization fleeing something unknown."),
+    ("Malice", "A dimension shaped by the hatred of its inhabitants."),
+    ("Stygia", "A civilization buried beneath eternal darkness."),
+    ("Hollow", "A world populated by beings without souls."),
+    ("Dread", "A reality where nightmares physically manifest."),
+    ("Limbo", "A realm inhabited by those lost during dimensional travel."),
+    ("Abaddon", "A world serving as the breeding ground for destructive entities."),
+    ("Tenebris", "A realm where darkness itself is alive."),
+];
+
+/// Which of `REALM_NAMES` an island from this seed is.
+pub fn realm_name_index(seed: u64) -> usize {
+    (mix(seed ^ 0x4E414D45) % REALM_NAMES.len() as u64) as usize
+}
+
 pub fn realm_name(seed: u64) -> String {
-    const A: [&str; 12] = ["Ash", "Bryn", "Cal", "Dun", "Eld", "Fen", "Gal", "Hol", "Ith", "Mor", "Sel", "Vor"];
-    const B: [&str; 10] = ["a", "en", "ar", "os", "il", "um", "eth", "or", "an", "is"];
-    const C: [&str; 10] = ["dale", "mere", "reach", "holm", "wick", "moor", "fall", "garde", "stead", "vale"];
-    let r = mix(seed ^ 0x4E414D45);
-    format!("{}{}{}", A[(r % 12) as usize], B[(r >> 8) as usize % 10], C[(r >> 16) as usize % 10])
+    REALM_NAMES[realm_name_index(seed)].0.to_string()
+}
+
+/// The lore line of the realm an island from this seed is.
+pub fn realm_lore(seed: u64) -> &'static str {
+    REALM_NAMES[realm_name_index(seed)].1
 }
 
 /// One tick of walking. The server and the predicting client both call exactly this.
@@ -1291,7 +1373,9 @@ mod tests {
             let p = a.realm().step((k * 1024) as u16, camp_reach(200) as i64 + tiles(4) as i64);
             assert_ne!(a.at(p), OCEAN, "camps must stand on land");
         }
-        assert_ne!(realm_name(7), realm_name(8));
+        let names: std::collections::HashSet<String> = (0..400u64).map(realm_name).collect();
+        assert!(names.len() > REALM_NAMES.len() * 3 / 4, "the seed picks from the whole list");
+        assert!(REALM_NAMES.iter().all(|(n, l)| !n.is_empty() && l.ends_with('.')));
     }
 
     #[test]

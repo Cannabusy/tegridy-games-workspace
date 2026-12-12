@@ -1,6 +1,6 @@
 # Protocol
 
-Current version: **`PROTOCOL = 39`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+Current version: **`PROTOCOL = 41`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
 
 ## Rules
 
@@ -115,3 +115,5 @@ decision.
 | 37 | Realms and Pocket Dim are instances: realm seeds in the welcome, `S_REALMS` |
 | 38 | Clans (`S_CLAN`, `KIND_CLAN`), staff mute (`AD_MUTE`/`AD_UNMUTE`, mutes in the panel) |
 | 39 | Daily missions, battle pass, login calendar and world events: `S_JOURNEY`, `ACT_JOURNEY`; gold as coins (`TR_COINS`, HUD purse as u64, prices x1000) |
+| 40 | Split carried coins (right-click a coin stack) |
+| 41 | Five realms: `REALM_BYTES` 5 x 6, five seeds in the welcome and `S_REALMS` |

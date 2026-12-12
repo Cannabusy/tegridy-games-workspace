@@ -84,17 +84,20 @@ its own (`terrain::Space`, `Terrain::space_at`): a realm, Pocket Dim, a dungeon 
 hideout. Nothing of one place is drawn, put on the minimap or replicated in another.
 
 ```
- (0,0) realm 0 island ─ REALM_GAP (64 ocean) ─ realm 1 island ─┐
-   │                                                          │  strip of dungeon "pockets"
- realm 2 island ────── REALM_GAP ──────── Pocket Dim square   │  (x = 2*island + REALM_GAP):
-                                          (platform in the    │  Abyss slots 0..2, dungeon
-                                           middle)            │  slots, last slot = hideout
+ (0,0) realm 0 ─ REALM_GAP (64 ocean) ─ realm 1 ─ REALM_GAP ─ realm 3 ─┐ strip of dungeon "pockets"
+ realm 2 ──────────────────────── Pocket Dim square ────────── realm 4 │ (x = 3*(island+GAP)-GAP):
+                                 (platform in the middle)              │ Abyss slots 0..4, dungeon
+                                                                       │ slots, last slot = hideout
 ```
+Five realms (Austin 2026-12-12: 5 x `REALM_CAP` 200 = `WORLD_CAP` 1,000), `SQUARE_COLUMNS` 3.
+The map side at 200 seats is about 3,700 tiles, under the wire's 4,096-tile limit (positions
+are u16 in 1/16 tile; pinned by `a_full_realm_opens_the_next`). Islands are built side by side
+on threads (`Terrain::generate_with`).
 
 - **Seeing**: `Terrain::bounds(space)` / `Terrain::seen(x, y, space)` give the square (or pocket)
   a player in `space` can see and what lies beyond it (ocean, or wall in a pocket). The client's
   ground renderer and minimap use them with `Game::space()`.
-- **Realms** (`terrain::REALMS` = 3): islands side by side (`realm_origin`). The island side is
+- **Realms** (`terrain::REALMS` = 5): islands side by side (`realm_origin`). The island side is
   `sqrt(seats) * TILES_PER_ROOT_SEAT` (80): 960 tiles at 150 seats. **A realm is made new every
   time it opens** (Austin 2026-12-12): when it closes (an extra realm left empty for
   `REALM_IDLE_SECS`) or collapses into its Abyss, `World::retire_realm` puts its monsters to

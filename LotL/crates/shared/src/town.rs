@@ -20,8 +20,9 @@ pub const EXCHANGE: (i32, i32) = (9, 1);
 pub const SHOP: (i32, i32) = (-6, 8);
 /// The Ascendant: Space there to prestige a character at the highest level (`class::PRESTIGE_MAX`).
 pub const PRESTIGE: (i32, i32) = (6, 8);
-/// The Wayfinder: Space there for the day's missions (`journey`).
-pub const WAYFINDER: (i32, i32) = (6, -6);
+/// The Wayfinder: Space there for the day's missions (`journey`). South, between the Shop and
+/// the Ascendant: the north is the five realm portals' arc.
+pub const WAYFINDER: (i32, i32) = (0, 11);
 /// How close a player must stand to use a station.
 /// Pocket Dim's player count is shown against this (Austin, 2026-12-12: 1000, counted, never
 /// enforced: nobody is ever kept out of Pocket Dim).

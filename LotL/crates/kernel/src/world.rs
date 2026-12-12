@@ -943,6 +943,11 @@ fn find_spot(map: &Terrain, realm_k: usize, tier: u8, r: u64, hide: &[V2]) -> Op
     None
 }
 
+/// The first island number from `from` on whose seed gives realm `k` a name `taken` says no.
+fn unique_name_n(seed: u64, k: usize, from: u32, taken: impl Fn(usize) -> bool) -> u32 {
+    (from..from + 1000).find(|&n| !taken(terrain::realm_name_index(terrain::realm_seed_n(seed, k, n)))).unwrap_or(from)
+}
+
 /// Where one realm's camps and monsters sit in `World::camps` and `World::monsters`: a block
 /// each, with room to spare, so a realm rebuilt from a new seed fits back in the same place.
 #[derive(Clone, Copy, Default, Debug)]
@@ -1113,7 +1118,14 @@ fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Conten
 
 impl World {
     pub fn new(cfg: WorldConfig, content: Arc<Content>) -> World {
-        let terrain = Terrain::generate(cfg.seed, cfg.side_tiles, &content.pois);
+        // Each realm's first island, from a seed whose name no other realm has (Austin's names).
+        let mut seeds = [0u64; REALMS];
+        let mut made = [1u32; REALMS];
+        for k in 0..REALMS {
+            let n = unique_name_n(cfg.seed, k, 0, |i| (0..k).any(|j| terrain::realm_name_index(seeds[j]) == i));
+            (seeds[k], made[k]) = (terrain::realm_seed_n(cfg.seed, k, n), n + 1);
+        }
+        let terrain = Terrain::generate_with(cfg.seed, seeds, cfg.side_tiles, &content.pois);
         let side = tiles(terrain.side);
         let town = terrain.lobby();
 
@@ -1154,12 +1166,12 @@ impl World {
             elites: [0; REALMS],
             closing_at: [0; REALMS],
             closed_until: [0; REALMS],
-            realm_up: [true, false, false],
+            realm_up: std::array::from_fn(|k| k == 0),
             realm_empty_since: [0; REALMS],
             gates_open: [0; REALMS],
             realm_blocks: blocks,
-            realm_made: [1; REALMS],
-            realm_next: [None, None, None],
+            realm_made: made,
+            realm_next: std::array::from_fn(|_| None),
             regen_async: false,
             map_rev: 0,
             cfg,
@@ -2994,8 +3006,11 @@ impl World {
                 self.chars[id].return_to = self.spawn_point(id as u32);
             }
         }
-        let (seed, island) = (terrain::realm_seed_n(self.cfg.seed, k, self.realm_made[k]), self.cfg.side_tiles);
-        self.realm_made[k] += 1;
+        // The next one is another realm: a name none of the others has right now.
+        let others = self.terrain.realm_seeds;
+        let n = unique_name_n(self.cfg.seed, k, self.realm_made[k], |i| (0..REALMS).any(|j| j != k && terrain::realm_name_index(others[j]) == i) || i == terrain::realm_name_index(others[k]));
+        let (seed, island) = (terrain::realm_seed_n(self.cfg.seed, k, n), self.cfg.side_tiles);
+        self.realm_made[k] = n + 1;
         let (tx, rx) = std::sync::mpsc::channel();
         if self.regen_async {
             let content = self.content.clone();
@@ -3018,7 +3033,7 @@ impl World {
             Err(std::sync::mpsc::TryRecvError::Empty) => return,
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                 // The builder died: build it here rather than leave the realm shut for good.
-                let seed = terrain::realm_seed_n(self.cfg.seed, k, self.realm_made[k] - 1);
+                let seed = terrain::realm_seed_n(self.cfg.seed, k, self.realm_made[k] - 1); // the one that was lost
                 Terrain::island(seed, self.cfg.side_tiles, &self.content.pois)
             }
         };

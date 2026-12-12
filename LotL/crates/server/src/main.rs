@@ -136,7 +136,7 @@ fn main() {
         Some(v) => v.parse().unwrap_or(1),
         None => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64),
     };
-    println!("  realm: {} (seed {seed})", lw_kernel::terrain::realm_name(seed));
+    println!("  seed {seed}");
     let seats = seats_lo + (lw_kernel::rng::mix(seed ^ 0x5EA7) % (seats_hi - seats_lo + 1) as u64) as u32;
     println!("  residents: {seats} (of {seats_lo}-{seats_hi}); {} places in all", lw_kernel::config::WORLD_CAP);
     // The content pack: what the editor writes. A pack with a mistake in it stops the start

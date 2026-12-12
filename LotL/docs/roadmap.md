@@ -11,7 +11,7 @@ change classes. Move items between sections as work lands, with the date.
   across worlds with handover, remember me, hidden server address, build check, reconnects.
 - Eight classes, 8 stats, 20 status effects, items with 5 rarities, 72 enchantments, awakened
   Divine weapons, weapon variants and per-tier shot looks, shared armour/greatsword families.
-- World: up to 3 realms per world, 10 rings, 10 regions, 89 enemy kinds (incl. 8 event bosses), 75 elites a realm,
+- World: up to 5 realms per world, 10 rings, 10 regions, 89 enemy kinds (incl. 8 event bosses), 75 elites a realm,
   POIs, ruined towns, realm collapse into a 3-stage Abyss, 5 themed dungeons, 2 static
   Overgrown dungeons per realm, way-out portals, party-scaled dungeon HP, keys in Pocket Dim.
 - Residents: player-like bots with personas, parties raiding lairs, market selling.

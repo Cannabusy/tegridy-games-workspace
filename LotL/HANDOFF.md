@@ -1623,3 +1623,16 @@ green and clan light blue on a sharper minimap. Full reference in `docs/social-a
 - Load (this container, bots and server sharing CPU): 200 residents + 600 network bots, tick
   mean 5.1 ms, p99 7.8 ms of the 33 ms budget, ~17 KB/s per player, 2.9 MB/s out in all.
 - Test: `a_full_realm_opens_the_next` pins the caps; `seat_ranges` (server).
+
+### 2026-12-12: five realms per world and Austin's realm names
+
+- `terrain::REALMS` 5 (Austin: 5 x 200 = the world's 1,000). Squares three across
+  (`SQUARE_COLUMNS`): realms 0, 1, 3 on top; 2, Pocket Dim, 4 below. Islands built on threads.
+  Map side ~3,700 tiles at 200 seats (wire limit 4,096, pinned by test). Pocket Dim portals in an
+  arc across the north; Wayfinder moved to (0, 11). Lair placement tries 400 spots (was 96) so
+  narrow inner rings always get their lairs.
+- Realm names: `terrain::REALM_NAMES` (55 names + lore lines from Austin), by seed, never two
+  alike at once (`unique_name_n` in world.rs); lore on the "Enter" prompt. Protocol 41.
+- Load at a full 1,000 (200 residents + 800 network bots, all on this one container): tick mean
+  6.9 ms, p99 10 ms of 33 ms; 7 MB/s out (~56 Mbit/s); 35k monsters across 5 realms (only open
+  realms' are live).
