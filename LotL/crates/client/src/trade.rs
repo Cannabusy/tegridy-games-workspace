@@ -544,7 +544,7 @@ impl Trade {
     fn gold_line(c: &mut Canvas, art: &Art, g: &Game, x: i32, y: i32) {
         coin(c, art, x + 8, y + 9);
         // What can be spent: the bank's coins and the carried ones.
-        c.text(&art.small, x + 22, y + 1, &format!("{} gold (bank and carried)", gold_text(g.me.gold)), RESIN);
+        c.text(&art.small, x + 22, y + 1, &format!("{} gold (bank and carried)", item::group(g.me.gold as i64)), RESIN);
     }
 
     fn tooltip(c: &mut Canvas, art: &Art, ev: &Events, lines: &[(String, u32)]) {
@@ -730,7 +730,7 @@ impl Trade {
         let coin_hot = slot_box(c, art, ev, gx, cy, s, coin_code, 1, ACCENT);
         crate::ui::coin_amount(c, &art.small, gx, cy, coin_code);
         c.text(&art.body, gx + s + 12, cy + 4, &format!("{} gold", item::group(st.bank as i64)), RESIN);
-        c.text(&art.small, gx + s + 12, cy + 30, "Spent first, before carried coins", MUTE);
+        c.text(&art.small, gx + s + 12, cy + 30, "Take out: buttons, or drag it", MUTE);
         let mut bx = x + w - 16;
         for (label, amount) in [("All", 0u64), ("1M", 1_000_000), ("100K", 100_000), ("10K", 10_000), ("1K", 1_000)].iter() {
             let bw = art.small.width(label) + 20;
@@ -740,8 +740,6 @@ impl Trade {
             }
             bx -= 6;
         }
-        let tw = art.small.width("Take out");
-        c.text(&art.small, bx - tw - 4, cy + 18, "Take out", SOFT);
         if inside(ev, gx, cy, s, s) && st.bank > 0 {
             self.tip = crate::ui::item_tip(g, coin_code);
             if coin_hot {
@@ -1023,7 +1021,7 @@ impl Trade {
                 }
             }
             for code in town::catalogue() {
-                let tab = if town::egg_of(code).is_some() { 6 } else if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if it.slot == item::TOKEN { 0 } else { it.slot + 1 }) };
+                let tab = if town::egg_of(code).is_some() { 6 } else if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if matches!(it.slot, item::TOKEN | item::ELIXIR) { 0 } else { it.slot + 1 }) };
                 let keyed = code & STACKABLE == 0 && item::item(code).is_some_and(|it| it.slot == item::KEY && it.kind as usize >= g.content.dungeons.len());
                 if tab == self.ex.tab && !keyed {
                     choices.push((code, 0));

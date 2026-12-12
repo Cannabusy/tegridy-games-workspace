@@ -1,0 +1,110 @@
+# Protocol
+
+Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+
+## Rules
+
+- Binary WebSocket messages; first byte is the message type. Client (`C_*`) and server (`S_*`)
+  numbers are separate spaces (both have a `1`).
+- **Bump `PROTOCOL`** after any change to a message layout or to rules both sides compute
+  (terrain generation, movement, shots). Old clients are refused with a clear message.
+- Content rule changes (`content/*.json`) do not need a bump: the content hash in the welcome
+  already refuses a client with a different pack.
+- Released builds also check the exact build (`LOTL_BUILD`), so in practice every release
+  forces an update through the launcher.
+- Appending bytes at the end of a message an old client ignores (as prestige did on `S_INV`, or
+  the new `S_RESTART`) can skip the bump; say so in the commit.
+- Sizes are pinned by tests in `protocol/src/lib.rs` (entity 8 bytes, volley 13, input 9,
+  action 5, portal 12, `INV_HEAD` 199). Keep them small: see [ENGINE-RULES.md](ENGINE-RULES.md).
+
+## Messages
+
+### Client to server
+
+| Id | Name | File | What |
+|---|---|---|---|
+| 1 | `C_JOIN` | lib.rs | Retired (joining by name before accounts); refused as another version |
+| 2 | `C_INPUT` | lib.rs | 9 bytes per tick: seq, move, aim, `IN_*` bits (move, fire, quick slot 1-3 / ability) |
+| 3 | `C_ACTION` | lib.rs | 5 bytes: `ACT_MOVE` (item move), `ACT_RECALL`, `ACT_ENTER` (portal/station), `ACT_USE`, `ACT_FORGE` (retired), `ACT_PRESTIGE`, `ACT_PET` (0x20+), `ACT_WORKSHOP` (0x30+op) |
+| 4 | `C_TRADE` | trade.rs | 16 bytes, op `TR_*`: bank (`VAULT`, `VAULT_SWAP`, `VAULT_UPGRADE`, `VAULT_SORT`, `VAULT_WEAR`), Shop (`SHOP_BUY`), Market (`OFFER`, `ABORT`, `COLLECT`, `QUOTE`), `BUY_GOLD`, player trade (`P_ASK`, `P_OFFER`, `P_ACCEPT`, `P_CANCEL`) |
+| 9 | `C_CHAT` | chat.rs | A chat line (cleaned and rate-limited in the network worker; slash commands parsed on the server) |
+| 20 | `C_LOGIN` | auth.rs | Protocol, mode (sign in / create / any), username, 32-byte login key; build id checked against `LOTL_BUILD` |
+| 21 | `C_PLAY` | auth.rs | Mode (existing / new / any), class: enter as that character (a new one takes the account name) |
+| 22 | `C_DELETE` | auth.rs | Delete a character |
+| 0x30 | `C_ADMIN` | admin.rs | Admin panel request (checked against `admins.txt` on the kernel thread) |
+| 0x31 | `C_REPORT` | admin.rs | Bug report (200 bytes + fps/frame/KB/s) |
+
+### Server to client
+
+| Id | Name | File | What |
+|---|---|---|---|
+| 1 | `S_WELCOME` | lib.rs | Seed, content-rules hash, your entity id, the camp/lair list (tier byte, `LAIR_MARK` 255 for a lair) |
+| 2 | `S_SNAP` | lib.rs | Snapshot: self state head (48 bytes incl. status), entity records (8 bytes), volleys (13 bytes) |
+| 3 | `S_REFUSED` | lib.rs | `REFUSED_FULL`, `ONLINE`, `BUSY`, `VERSION`, `KICKED`, `REPLACED` |
+| 4 | `S_INV` | lib.rs | worn[4] + pack[20] (`Gear` u64 each), quick slots[3] (kind, count), your loot bags then the public (permadeath) bags (x, y, items[8]), then prestige picks (u8 x 8), then elixirs drunk (u8 x 8) |
+| 5 | `S_PORTALS` | lib.rs | Once a second: portals near you (12 bytes: x, y, dungeon, seconds left, slot, players inside, seed), each realm's state (6 bytes: up/shut flags, population, elites slain/needed, seconds to collapse, open Abyss gates), a bit per lair with its boss alive |
+| 6 | `S_TRADE` | trade.rs | Bank, Market offers, quote, board; only in safe places, only on change |
+| 7 | `S_BARTER` | trade.rs | Player trade state (`BarterState`) |
+| 9 | `S_CHAT` | chat.rs | Kind (world, whisper from/to, notice, `KIND_TRADE`), class, speaker, name, text |
+| 10 | `S_FRIENDS` | chat.rs | Friends list with where each is |
+| 11 | `S_IGNORES` | chat.rs | Ignore list |
+| 12 | `S_NAMES` | chat.rs | Entity id to name (players and residents) |
+| 20 | `S_ACCOUNT` | auth.rs | Sign-in answer `ACC_*` and the roster (worlds + characters + the account's Graveyard, `FallenEntry`) |
+| 0x20 | `S_PETS` | lib.rs | Pets near you (once a second) |
+| 0x21 | `S_PETBOOK` | lib.rs | Your pets, eggs, incubator (on change) |
+| 0x22 | `S_WORKSHOP` | lib.rs | Your hideout stations (on change) |
+| 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only) |
+| 0x32 | `S_RESTART` | restart.rs | Seconds to a planned restart, every 5 s (0 = called off) |
+
+`ACC_*` answers: OK, WRONG, TAKEN, BAD_NAME, LOCKED, VERSION, CHAR_TAKEN, SLOTS, CHAR_BAD_NAME,
+NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
+
+## Bit layouts that limit the game
+
+### Entity record (8 bytes)
+
+- **Character** `char_bits`: health 5 bits, **class 3 bits**, shot counter 2 bits, aim 6 bits.
+  **Eight classes, all used. The Ninja (a ninth class) needs this widened: a protocol change.**
+  Plan it together with the next class rather than one class at a time (4-6 more are planned).
+- **Monster** `monster_bits`: health 5 bits, kind 7 bits (**128 enemy kinds**, 81 used),
+  has-target 1 bit, facing 3 bits (all set + no target = stunned).
+
+### `Gear` (u64, `shared/src/item.rs`)
+
+| Bits | Meaning |
+|---|---|
+| 0-7 | Base item id (one byte, **never renumbered or reused**) |
+| 8-9, 32 | Rarity (0 Common .. 4 Divine) |
+| 10-30 | Enchantments 1-3: 7 bits each (5 low kind bits, 2 bits grade-1) |
+| 31 | Never set on gear: the Market's `STACKABLE` flag for commodity codes |
+| 33-44 | High 3 kind bits of each of the four enchantments |
+| 45-51 | Enchantment 4 (Divine) |
+| 52-55 | Weapon variant (reskinned drops, `WEAPON_VARIANTS`) |
+| 40+ | Stack size for materials and consumables (`STACK_SHIFT` 40, max 999); old saves at bit 56 still read |
+
+The base id byte has little room left: weapons/abilities/armour/rings per class and tier,
+potions 140-141, class ids 4-7 items 142-205, bank expansion 206, tinctures 207-208, Gold Pouch
+209, eggs, materials 215-217, elixirs 232-239. New item families (coins, stat potions, mission items, a ninth
+class's gear) must plan id space carefully; widening the base id is a save-format and protocol
+decision.
+
+## Version history (highlights)
+
+| Protocol | What changed |
+|---|---|
+| 5 | No PvP, teleport countdown |
+| 6 | Accounts (login, worlds, roster) |
+| 7 | Items carry modifiers, 12-slot pack, potion quick slots |
+| 8 | Ten rings, lair marks |
+| 9-11 | Pets; economy (bank, Market); eight classes (3 class bits) |
+| 12-16 | Chat; regions; Abyss; friends/whispers; 7-bit enemy kinds |
+| 17-19 | Four quick slots; Abyss as one dungeon; three realms per world |
+| 20-21 | `Gear` u64, Divine, enchantment categories, status effects |
+| 23-25 | Free quick slots, materials as items; roads faster; dungeon styles |
+| 26 | Admin panel, bug reports |
+| 27-30 | Road speed 118%; way-out portals; keys in Pocket Dim |
+| 32 | UI overhaul: 20-slot pack, 3 quick slots |
+| 33 | Market rework (plain listings, guide prices, buy limits) |
+| 34 | Hideout crafting stations |
+| 35 | Shop sells everything (`TR_SHOP_BUY` with code) |
+| 36 | Player-to-player trading |

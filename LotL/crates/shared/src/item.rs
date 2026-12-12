@@ -46,6 +46,8 @@ pub const POTION: u8 = 5;
 pub const TOKEN: u8 = 6;
 /// Not worn: a crafting material (herb, ore, essence), carried in stacks (`stack_count`).
 pub const MATERIAL: u8 = 7;
+/// Not worn: an elixir, drunk from the pack for +1 to a stat for good (`class::ELIXIR_CAP`).
+pub const ELIXIR: u8 = 8;
 /// Not worn: gold coins, one stack holding any amount (`coins_of`), as in Old School RuneScape.
 pub const COIN: u8 = 9;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
@@ -162,6 +164,23 @@ pub const fn coins_of(g: Gear) -> Option<i64> {
 pub const MATERIAL_ITEM: u8 = EGG_END;
 const MATERIAL_END: u8 = MATERIAL_ITEM + 3;
 pub const MATERIAL_NAMES: [&str; 3] = ["Herb", "Ore", "Essence"];
+
+/// Elixirs, one id per stat (`class::HP` .. `class::WIS`): drunk from the pack, each raises
+/// that stat for good, up to the class's cap. Placed well past the materials, leaving room
+/// for other new items in between.
+pub const ELIXIR_ITEM: u8 = 232;
+const ELIXIR_END: u8 = ELIXIR_ITEM + STAT_COUNT as u8;
+pub const ELIXIR_NAMES: [&str; STAT_COUNT] = ["Elixir of Health", "Elixir of Magic", "Elixir of Attack", "Elixir of Defense", "Elixir of Speed", "Elixir of Dexterity", "Elixir of Vitality", "Elixir of Wisdom"];
+
+/// The elixir of this stat.
+pub const fn elixir(stat: usize) -> Gear {
+    (ELIXIR_ITEM + stat as u8) as Gear
+}
+
+/// One in this many kills drops an elixir: monsters of tier 6 and up only, a boss ten times
+/// as often, and a dungeon's half again as often (as other loot).
+pub const ELIXIR_ODDS: u32 = 400;
+pub const ELIXIR_TIER: u8 = 6;
 /// Where a stack's size sits in its `Gear` (bit 40 up; Austin wanted stacks of 999, more than
 /// the old top byte at bit 56 held). A size found at bit 56 is an old save's and still reads.
 pub const STACK_SHIFT: u32 = 40;
@@ -880,6 +899,7 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         EGG_ITEM..EGG_END => return Some(Item { id, slot: TOKEN, kind: 2 + id - EGG_ITEM, tier: 0, mods: Mods::default() }),
         FURY_TINCTURE..TINCTURE_END => return Some(Item { id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
         MATERIAL_ITEM..MATERIAL_END => return Some(Item { id, slot: MATERIAL, kind: id - MATERIAL_ITEM, tier: 0, mods: Mods::default() }),
+        ELIXIR_ITEM..ELIXIR_END => return Some(Item { id, slot: ELIXIR, kind: id - ELIXIR_ITEM, tier: 0, mods: Mods::default() }),
         COINS => return Some(Item { id, slot: COIN, kind: 0, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
@@ -909,6 +929,7 @@ impl Item {
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
             MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
+            ELIXIR => ELIXIR_NAMES[self.kind as usize % STAT_COUNT].to_string(),
             COIN => "Coins".to_string(),
             TOKEN if self.kind == 1 => "Gold Pouch".to_string(),
             TOKEN if self.kind >= 2 => format!("{} Egg", crate::pet::RARITY_NAMES[(self.kind as usize - 2).min(crate::pet::RARITIES - 1)]),
@@ -931,6 +952,7 @@ impl Item {
             ARMOR => ARMOR_KINDS[(self.kind as usize).min(2)],
             RING => "Ring",
             POTION => "Potion",
+            ELIXIR => "Elixir",
             TOKEN => "Token",
             COIN => "Coins",
             _ => "Key",
@@ -993,6 +1015,7 @@ impl Item {
             POTION if self.kind == 1 => format!("Restores {}% mana. Drag to a quick slot (stacks of 6)", crate::class::POTION_MANA_PCT),
             POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%. Drag to a quick slot", crate::class::TINCTURE_SECS),
             POTION => format!("Armored for {} s: Defence counts half again. Drag to a quick slot", crate::class::TINCTURE_SECS),
+            ELIXIR => format!("Double-click: +{} {} for good, up to your class's cap. Lost on a permadeath or a prestige", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
             MATERIAL if self.kind == 0 => format!("Crafting material, stacks to {STACK_MAX}. Brewers make potions of it; sells at the Market"),
             MATERIAL => format!("Crafting material, stacks to {STACK_MAX}. The Smith works with it; sells at the Market"),
             _ => {
@@ -1381,7 +1404,7 @@ pub const BAG_NAMES: [&str; 10] = ["brown", "pink", "purple", "egg", "cyan", "bl
 /// - purple: T3 gear, T1 rings, anything Uncommon;
 /// - egg basket: pet eggs;
 /// - cyan: T4 gear, T2 rings, anything Rare;
-/// - blue: T5 gear, T3 rings;
+/// - blue: T5 gear, T3 rings, elixirs;
 /// - gold: dungeon keys;
 /// - orange: T6 gear, the top tier;
 /// - red: anything Legendary;
@@ -1394,6 +1417,7 @@ pub fn bag_color_of(it: &Item) -> u8 {
         COIN => BAG_GOLD,
         TOKEN if it.kind >= 2 => BAG_EGG,
         TOKEN => BAG_WHITE,
+        ELIXIR => BAG_BLUE,
         RING => [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE][(it.tier as usize).min(3)],
         _ => [BAG_BROWN, BAG_BROWN, BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_ORANGE][(it.tier as usize).min(6)],
     };
@@ -1448,6 +1472,27 @@ pub fn ability_cost(class_id: u8, worn_ability: Gear) -> (u16, u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Gold coins (Austin, 2026-12-12): any amount in one stack, labelled as OSRS does.
+    #[test]
+    fn coins_stack_and_label() {
+        assert_eq!(coins_of(coins(1)), Some(1));
+        assert_eq!(coins_of(coins(COIN_MAX)), Some(COIN_MAX));
+        assert_eq!(coins_of(coins(COIN_MAX + 5)), Some(COIN_MAX), "capped");
+        assert_eq!(coins(0), 0);
+        assert_eq!(coins_of(material(0, 5)), None);
+        let it = item(coins(1234)).unwrap();
+        assert_eq!((it.slot, it.name()), (COIN, "Coins".to_string()));
+        assert_eq!(bank_stack(coins(50)), None, "coins never take a bank slot");
+        assert_eq!(coin_label(99_999), ("99999".to_string(), 0xFFFF00));
+        assert_eq!(coin_label(100_000), ("100K".to_string(), 0xFFFFFF));
+        assert_eq!(coin_label(9_999_999), ("9999K".to_string(), 0xFFFFFF));
+        assert_eq!(coin_label(12_345_678), ("12M".to_string(), 0x00FF80));
+        assert_eq!([1, 100, 10_000, 100_000, 1_000_001].map(coin_look), [0, 1, 2, 3, 4]);
+        assert_eq!(group(1_234_567), "1,234,567");
+        assert!(!crate::town::tradeable(coins(10)), "gold is never a Market listing");
+        assert_eq!(crate::town::default_price(coins(10)), 0);
+    }
 
     /// Stacks hold up to 999 at bit 40; an old save's stack size at bit 56 still reads, and
     /// rewriting it moves it to the new place.

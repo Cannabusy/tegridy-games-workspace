@@ -1,9 +1,14 @@
-# Livingworld: handoff
+# LotL (Land of the Lost): change log
 
-Everything someone (you, or a new Claude thread) needs to pick this game up and keep going.
-Paste this file into a new project, or upload it with `livingworld-src.zip`.
+**For the current state of the game, read [`docs/README.md`](docs/README.md) first.** That
+folder is the maintained reference (architecture, protocol, every system, Austin's rules,
+operations, roadmap), audited against the code on 2026-12-12.
 
-Last updated 2026-12-10.
+This file is the **dated history**: what each round of work changed and why, newest rounds at
+the end. Sections 1-10 describe the game as it was on 2026-12-09/10 and are partly superseded
+(classes, quick slots, pack size, known issues); later dated sections override earlier ones.
+Keep adding a dated section here for each round of work, and update the matching file in
+`docs/` in the same commit.
 
 ---
 
@@ -1519,3 +1524,36 @@ RuneScape-style trades between players, only in Pocket Dim (not hideouts, not re
   `KIND_TRADE`. Server notices in `server/src/game.rs` (ignored players' asks are not shown).
 - **Headless test:** `lotl --headless --user A ... --trade B --trade-steps "offer:1;wait;accept"`
   walks to B and runs the steps; `--trade-menu B` right-clicks B for a screenshot.
+
+### 2026-12-12: max-level permadeath, Graveyard and elixirs
+
+- Dying at `MAX_LEVEL`, anywhere, is for good (`World::permadeath`, `fall_for_good`): worn,
+  pack and quick-slot items drop in `PUBLIC` bags anyone can open (5 min), prestige and
+  elixirs are wiped, the character restarts at level 1 with starter gear in its slot. Server
+  writes the fallen to `<accounts dir>/graveyard/<account>.tsv` (`graveyard.rs`); the roster
+  carries them and the character screen has a Graveyard button. Details: docs/gameplay.md
+  "Death". Test: `elixirs_and_max_level_permadeath`.
+- Elixirs (ids 232-239, slot `item::ELIXIR`): +1 a stat for good (+5 HP/MP), capped per class
+  (`class::ELIXIR_CAP`), saved as `elixirs=`, sent after prestige on `S_INV`. Drops from tier 6+.
+
+### 2026-12-12: gold is coins, every price redone, death costs no gold (protocol 37)
+
+- Gold is an item: `item::COINS` (id 250, slot `COIN`), one stack up to 2,147,483,647, amount
+  in the bits above the base id. Carried as pack stacks; the bank holds one coin stack of its
+  own (`Character::bank`, a slot above the bank grid that takes no room). `Character::gold`
+  is gone. Spending (`Character::pay`) takes the bank first, then the pack. The HUD shows
+  `purse()` short and coloured (OSRS: yellow, white K, green M); the snapshot's gold is a u64
+  (low half at byte 23, high half at the end of the head, `SNAP_HEAD` 52).
+- Bank: drag coins in; take out with 1K/10K/100K/1M/All, drag or double-click (`TR_COINS`).
+  Coins can't go into a bag; stacks merge; received trade coins merge. `move_purse` banks the
+  siblings' carried coins too. Ledger audit counts coins in bags; an expiring bag burns them
+  (a permadeath drops carried coins).
+- Death: no 15% carried-gold loss, no repair fee (`DEATH_GOLD_PCT`, `repair_fee` removed).
+- Prices: 1M gold is about $1 (packs $5 = 5M ... $100 = 130M). New item worth tables in
+  `town` (see docs/economy.md); gifts and sinks x`town::GOLD_SCALE` (1,000): daily 25K, start
+  300K, pouch 1K-100K, bank slots 500K, pets, enchanting. Old saves (no `econ=2`) are scaled by
+  1,000 on load, carried gold banked (`persist::migrate_economy`).
+- Art: Austin's coin pictures in `art-src/coins`, put in the item sheet by
+  `tools/make_props.py --coins-only` (`coin`, `coins/1..4`, picked by `item::coin_look`).
+- Tests: `coins_bank_purse_and_deaths` (kernel), `coins_stack_and_label` (shared), save
+  migration in `persist`.

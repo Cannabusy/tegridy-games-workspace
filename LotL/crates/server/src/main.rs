@@ -17,6 +17,7 @@ mod admin;
 mod characters;
 mod frame;
 mod game;
+mod graveyard;
 mod net;
 mod persist;
 mod petframe;

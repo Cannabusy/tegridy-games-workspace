@@ -308,6 +308,22 @@ pub struct CharEntry {
     pub gold: u32,
 }
 
+/// A character of the account that died for good (a permadeath at the highest level): one
+/// line of the Graveyard.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FallenEntry {
+    pub class: u8,
+    pub level: u8,
+    /// Prestige picks and elixirs it had.
+    pub prestige: u8,
+    pub elixirs: u16,
+    pub kills: u32,
+    /// Unix seconds.
+    pub when: i64,
+    /// Where it fell, in words.
+    pub place: String,
+}
+
 /// Everything after `S_ACCOUNT, result` when signed in.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Roster {
@@ -318,6 +334,8 @@ pub struct Roster {
     pub worlds: Vec<WorldEntry>,
     pub chars: Vec<CharEntry>,
     pub slots: u8,
+    /// The account's Graveyard, newest first (an older server sends none).
+    pub fallen: Vec<FallenEntry>,
 }
 
 fn put_str(out: &mut Vec<u8>, s: &str) {
@@ -350,6 +368,14 @@ impl Roster {
             out.extend_from_slice(&c.gold.to_le_bytes());
             put_str(out, &c.name);
         }
+        out.push(self.fallen.len().min(255) as u8);
+        for f in self.fallen.iter().take(255) {
+            out.extend_from_slice(&[f.class, f.level, f.prestige]);
+            out.extend_from_slice(&f.elixirs.to_le_bytes());
+            out.extend_from_slice(&f.kills.to_le_bytes());
+            out.extend_from_slice(&f.when.to_le_bytes());
+            put_str(out, &f.place);
+        }
     }
 
     pub fn decode(b: &[u8]) -> Option<Roster> {
@@ -367,6 +393,21 @@ impl Roster {
             let f = b.get(at..at + 7)?;
             at += 7;
             r.chars.push(CharEntry { class: f[0], level: f[1], weapon: f[2], gold: u32::from_le_bytes([f[3], f[4], f[5], f[6]]), name: get_str(b, &mut at)? });
+        }
+        let n = b.get(at).copied().unwrap_or(0) as usize;
+        at += 1;
+        for _ in 0..n {
+            let f = b.get(at..at + 17)?;
+            at += 17;
+            r.fallen.push(FallenEntry {
+                class: f[0],
+                level: f[1],
+                prestige: f[2],
+                elixirs: u16::from_le_bytes([f[3], f[4]]),
+                kills: u32::from_le_bytes(f[5..9].try_into().ok()?),
+                when: i64::from_le_bytes(f[9..17].try_into().ok()?),
+                place: get_str(b, &mut at)?,
+            });
         }
         Some(r)
     }
@@ -420,6 +461,7 @@ mod tests {
             worlds: vec![WorldEntry { group: "Main".into(), name: "World 1".into(), address: ":7777".into(), note: "".into() }, WorldEntry { group: "Main".into(), name: "World 2".into(), address: "10.0.0.2:7778".into(), note: "quiet".into() }],
             chars: vec![CharEntry { name: "Austin".into(), class: 2, level: 14, weapon: 18, gold: 4000 }],
             slots: SLOTS as u8,
+            fallen: vec![FallenEntry { class: 1, level: 20, prestige: 3, elixirs: 12, kills: 4321, when: 1_797_000_000, place: "Realm 1".into() }],
         };
         let mut b = Vec::new();
         r.encode(&mut b);

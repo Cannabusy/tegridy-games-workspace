@@ -1,0 +1,125 @@
+# Economy
+
+Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's economy rules are in
+[vision-and-rules.md](vision-and-rules.md#economy).
+
+## Gold is coins (2026-12-12)
+
+- One currency, **account-wide**, and since 2026-12-12 an **item**: `item::COINS` (base id
+  250, slot `item::COIN`), one stack holding up to `item::COIN_MAX` (2,147,483,647). The amount
+  is every bit above the base id (`item::coins(n)`, `item::coins_of(g)`).
+- **Where gold lives**: coin stacks in the pack (carried), and the bank's own coin stack
+  (`Character::bank`), drawn as a slot of its own above the bank's grid that takes no bank
+  room. Coins never take a bank slot.
+- **Spending** (`Character::pay`): the bank first, then the pack's coins. `Character::purse()`
+  is both. Gold coming in (Market takings, daily reward, bought packs) goes to the bank; a Gold
+  Pouch opens into the pack.
+- **Moving it**: at the chest, drag a pack coin stack onto the bank (`Vault { into_bank }`) or
+  take coins out with the 1K/10K/100K/1M/All buttons, drag, or double-click (`TR_COINS` ->
+  `Command::BankCoins`). Two stacks dropped together merge. Coins can't be put on the ground.
+- **Account purse**: when a character joins, its siblings' bank and carried coins all go to
+  its bank (`World::move_purse`), so the playing character holds the whole account's gold.
+  The HUD counter shows `purse()` (sent as a u64, protocol 37).
+- **Labels** (`item::coin_label`, Austin): under 100,000 as is in yellow; 100K-9,999K white;
+  10M+ green "M". Same rule on the HUD counter. **Icons** (`item::coin_look`, Austin's art in
+  `art-src/coins`, `tools/make_props.py --coins-only`): one coin under 100, then piles at 100,
+  10K, 100K, and the big heap from 1M.
+- **Player trades**: coins trade like any item (whole stacks; take the exact amount out of
+  the bank first). Received coins join the carried stack.
+- **Death**: costs no gold (no carried-gold loss, no repair fee). A max-level permadeath drops
+  the carried coins with the rest of the pack into public bags; the bank's coins are safe.
+  Coins in a bag that runs out are burned in the ledger.
+- **Old saves** (no `econ=2` field): carried gold is banked and every amount (bank, offer
+  prices, takings) multiplied by `town::GOLD_SCALE` (1,000) as they load (`persist::migrate_economy`).
+  `guides.tsv` keeps its prices; they drift back toward the new defaults.
+
+### Sources (the only ones)
+
+- Real money: Esc > Shop > Purchase Gold (`town::GOLD_PACKS`): $5 = 5M, $10 = 10.5M, $20 =
+  22M, $40 = 46M, $60 = 72M, $100 = 130M (**1M gold is about $1**, like OSRS). **No payment
+  backend yet**: `TR_BUY_GOLD` mints the gold, only on servers started with `--free-gold`.
+- Market sales to other players.
+- 25,000 gold a day for logging in (`DAILY_GOLD`).
+- Gold Pouch (1 in 500,000 kills): 1,000-100,000 coins into the pack.
+- 300,000 starting gold once per account (`START_GOLD`).
+- Later: missions, battle pass. **Never** from kills.
+
+Gifts and sinks (daily, start, pouch, bank slots, pet and enchanting fees) are Austin's old
+numbers times `town::GOLD_SCALE`; item worths have their own table below.
+
+**Sinks**: Market tax, bank upgrades, Shop purchases, pet services, enchanting rerolls.
+
+## Bank (hideout chest, `World::vaults`)
+
+- Starts at 8 slots, +8 per upgrade up to 160: 500,000 gold (burned) or a Bank Expansion token.
+  Full `Gear` values, so enchantments survive.
+- Drag between bank and sidebar; drag bank gear onto the Gear tab to wear it (`VaultWear`).
+  Toolbar: search, filters (All/Gear/Keys/Materials/Other), Sort. Materials and consumables
+  stack to 999 in the bank too.
+
+## Shop (Pocket Dim, south-west)
+
+- Sells **everything** plain (`town::shop_catalogue`): potions, tinctures, every weapon /
+  ability / armour / ring of every tier for every class (My class / All classes toggle), every
+  non-legendary key, the Bank Expansion. Not: Gold Pouch, eggs, materials.
+- Prices (`town::shop_cost`): gear and rings 2x their worth, keys 1.5x, potions 1,000,
+  tinctures 5,000, bank expansion 750,000. Always above the Market default. Up to 100 consumables at a time.
+- **Never buys** anything.
+
+## Market (Pocket Dim, east; `kernel/src/exchange.rs`)
+
+After the OSRS Grand Exchange:
+
+- 12 offer slots per account. Buy and sell offers match best price first, then oldest, at the
+  price of the offer that was there first; your own offers match each other. Escrow on placing;
+  offers trade while you are offline; collect takings and change from the slot; abort refunds.
+- **Tax**: sellers pay 2% per item, rounded down, none under 50 gold, capped at 5M; burned.
+- **Plain listings**: gear loses rarity and enchantments when listed (`item::plain_gear` keeps
+  base id and weapon variant), so listings stack.
+- **Guide price** per item (`Exchange::guides`): seeded at its default worth, each trade pulls
+  it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more
+  waiting and 1/50 back toward the default, clamped 1/4..4x. Saved in `data/<world>/guides.tsv`.
+- **Buy limits** per character per item per 4 h (`town::buy_limit`: gear 8, keys 25, eggs 10,
+  materials 2,000...).
+- **Paused offers**: offers of someone offline 3 days are skipped until they return.
+- Stackable commodities: herbs, ore, essence, health potions (`town::STACKABLE`); pet eggs by
+  rarity (`town::egg_code`, "Eggs" tab).
+- **Residents only sell** (Austin 2026-12-12: the kernel refuses a resident buy offer), at the
+  guide price: materials, potions, spare realm loot, keys, eggs. They never buy gear; they wear
+  the best of their own realm loot.
+
+## Default prices (`shared/src/town.rs` `default_price`, 2026-12-12 scale)
+
+| Thing | Worth (gold) | About |
+|---|---|---|
+| Herb / Ore / Essence / Potion | 200 / 400 / 2,500 / 800 | fractions of a cent |
+| Tinctures | 4,000 (shop 5,000) | |
+| Weapons T0..T6 | 1K, 6K, 30K, 120K, 400K, 1.2M, 3.5M | up to $3.50 |
+| Abilities and armour | 4/5 of the weapon of their tier | |
+| Rings T0..T3 | 8K, 50K, 300K, 1.5M | |
+| Rarity multiplier | Common 1x, Uncommon 2x, Rare 5x, Legendary 20x, Divine 100x; x3 for a unique | a Divine unique T6 weapon ~1B ($1,000) |
+| Keys | 5,000 x tier², x1.5 if monsters never drop that dungeon's portal | |
+| Elixirs | 250,000 | |
+| Gold Pouch / Bank Expansion | 50,500 / 500,000 | |
+| Eggs | 4/5 of the incubator price (30K / 100K / 400K / 1.5M / 6M by rarity) | |
+
+The Shop asks 2x for gear (a plain T6 weapon is 7M, about $7). Wide on purpose: plain gear is
+cheap in real money, rare rolls are where the wealth is. A GE-tracker-style price history
+(Austin's reference sheet) is still to build.
+
+## Player-to-player trading (`kernel/src/barter.rs`, `client/src/barter.rs`)
+
+- Pocket Dim only, players only. Right-click a player (or a name in chat) > Trade; the other
+  gets a purple chat line and a card (30 s). Ask from up to 16 tiles; the trade opens within 3.
+- 12 slots each side, items only; coins are items, so stacks of them trade too. Any change clears both accepts; changed items
+  pulse red; accept is greyed 1.5 s after the other side changes and names the revision it saw.
+  Both accept, then everything swaps at once or not at all.
+- Ends if more than 3 tiles apart, leaving Pocket Dim, logout, death or decline.
+- Nothing is minted or burned (tests in `kernel/tests/barter.rs`).
+
+## The ledger
+
+Every mint and burn goes through `World::ledger`; tests audit gold and goods on every step.
+The audit counts coins in packs, the bank, offers and bags on the ground. Any new gold source,
+sink or item flow (missions, battle pass) must
+use it and be covered by the audit tests.

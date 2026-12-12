@@ -1,0 +1,130 @@
+# The world
+
+Checked against the code on 2026-12-12 (commit `8fd6b42`). Map layout and instances are in
+[architecture.md](architecture.md#the-map-and-instances).
+
+## Worlds, slots and realms
+
+- A **world** is one server process (e.g. US North East 1 and 2 in `worlds.cfg`). Characters
+  are account-wide across worlds, but an account plays on one world at a time.
+- **Slots** (`kernel/src/seats.rs`, `config.rs`): `--seats` residents (max `MAX_SEATS` 150)
+  plus `FREE_SLOTS` (300) for players = 450. Players 1-300 take free slots; every player past
+  that sends a resident on break (it finishes, walks home and logs out) and gets it back on
+  logout. **Austin's memory note says 200 slots and bots displaced after 50 players: unresolved,
+  see roadmap.**
+- **Realms** (`terrain::REALMS` 3): each an island of 960 tiles at 150 seats, own seed. A realm
+  opens (portal in Pocket Dim, labelled "Name 54/150") when every open one has `REALM_CAP` (150)
+  characters or residents need it (`RESIDENT_SHARE` 75 per realm, so 150 residents keep two up).
+  An empty extra realm closes after 120 s. Residents pick the nearest realm with room.
+
+## A realm
+
+- **Ten danger rings** (`terrain::RINGS`), one monster tier each; harder outward. The red
+  **Wilderness Ditch** is ring 9 (`WILD_RING`); beyond it is the Wilderness (teleport needs 10 s
+  out of combat). Roads are 18% faster (`ROAD_SPEED_PCT` 118) for characters only.
+- **Ten regions** (`shared/src/zones.rs`, warped Voronoi cells, each allowed only in a span of
+  rings so they get harsher outward), each with its own ground, enemies and lair boss
+  (`content/world.json` `regions`):
+
+| Id | Name | Lair boss |
+|---|---|---|
+| wilds | The Greenreach | Old Grizzly |
+| goblin-woods | Gloomroot Forest | King Grubnak |
+| orc-badlands | Bloodrock Badlands | Orc Warlord |
+| renegade-wastes | Renegade Wastes | Renegade Commander |
+| ruined-town | Ruins of Hollowmere | Zombie General |
+| cursed-land | The Blightmire | Sir Mordrake |
+| hellscape | The Burning Scar | Demon Lord |
+| dead-city | The Dead City | Iron Warden |
+| dune-sea | Sunscorch Dunes | Tomb King |
+| frostlands | Frostfang Reach | Old Tuskfrost |
+
+- **Monsters** (81 kinds in `content/enemies.json`, max 128): mostly **roamers** spread over
+  their ring, respawning at a random open spot never within 18 tiles of a real player; kind
+  picked from the region's list at the ring's tier. ~4,100 monsters at 150 seats
+  (`CAMP_AREA` 1200). HP past ring 5 grows 150 a ring.
+- **Points of interest** (14 prefabs in world.json `pois`: gas station, survivor camp, strip
+  mall, military outpost, irradiated bunker, wolf den, goblin camp, orc warcamp, renegade
+  checkpoint, demon altar, quarantine zone, overrun hospital, renegade fortress, hulk crater),
+  connected by roads; `#` in a prefab is a real wall.
+- **Ruined towns** (noise-shaped patches with broken streets) in Ruined Town and Dead City;
+  lava and spires in the hellscape; scenery props are client-only (`client/src/decor.rs`,
+  hashed by tile so everyone sees the same).
+- **Boss lairs = elites**: walled 29x29 arenas (`LAIR_SIDE`), 5-wide doorways, pillars, floor
+  matching the region; 2 + ring of them per ring (75 in a full realm). A lair boss fights only
+  inside its room and regenerates out of combat. Minimap shows living elites as red skulls.
+
+## Realm collapse and the Abyss
+
+- Each realm counts lair bosses killed from ring 2 out. At **90** (`ELITES_TO_CLOSE`) it warns
+  quietly (minimap "Collapsing 30 s", voice line; no chat spam) and then pulls **everyone in
+  it**, players and residents, into **its Abyss** (`World::close_realm`). Its portal shows
+  "collapsed" and takes nobody until the Abyss is over (at most `REALM_SHUT_SECS` 900 s).
+  With residents alone a realm lasts about 40-45 minutes.
+- **The Abyss** (`shared/src/abyss.rs`, one per realm, pocket slots 0-2): three set-piece
+  stages, 56 demons + 4 elites each, sealed boss gates that open when the stage boss dies:
+  1. The Abyssal Gate: entrance hall, lava courtyard, **Gatekeeper Vorthak**'s pillared arena.
+  2. Halls of Cinder: pillared halls split by a lava river, **Drakhar the Ashen Champion**.
+  3. The Hollow Throne: ash cavern, **Malgrath, the Hollow King** (four phases). His death
+     rewards everyone in the room (`item::drop_final_boss`) and opens the way out; the realm
+     reopens `CLEARED_SECS` later.
+- Elite counts trigger voice lines at 10/30/60/80; RealmClose, AbyssEntry, AbyssBossKilled.
+- Test aid: `LOTL_CLOSE_REALM=N` collapses every open realm N seconds after start.
+
+## Dungeons (`shared/src/dungeon.rs`, `dens.rs`, `content/world.json` `dungeons`)
+
+| Id | Name | Tier | Layout style | Portal | Boss |
+|---|---|---|---|---|---|
+| wolf-den | Wolf Den | 2 | den | verdant | Old Grizzly |
+| goblin-warren | Goblin Warren | 3 | warren | tide | Orc Warlord |
+| orc-stronghold | Orc Stronghold | 3 | fort | tide | Orc Warlord |
+| renegade-keep | Renegade Keep | 4 | keep | tide | Renegade Commander |
+| demon-pit | Demon Pit | 5 | pit | ember | Demon Lord |
+| overgrown-crypt | The Overgrown Crypt | 9 | den | overgrown | Sir Mordrake |
+| riftbloom-hollow | Riftbloom Hollow | 10 | warren | overgrown | Tomb King |
+| abyss-gate / -halls / -throne | Abyss stages | 10 | Abyss | arcane | Vorthak / Drakhar / Malgrath |
+
+- Each opening carves a fresh layout in a free pocket (16 at once, `MAX_DUNGEONS`; 50 players
+  each). Entry: portals dropped by monsters (40 s), keys (60 s), standing sites (120 s).
+- **Keys** work in the realm and in Pocket Dim (not the hideout or a dungeon); the portal
+  stands where used. Key icons by tier: rusty iron (1-2), silver (3-4), jewelled gold (5+).
+- **Way out**: when a dungeon boss dies, a portal opens 3 tiles north of it back to where the
+  run began (realm spot, or Pocket Dim if opened there or the realm has collapsed). Instance
+  closes `CLEARED_SECS` (40 s) after, or after `LIMIT_SECS` (600 s) empty.
+- **Party scaling**: dungeon monsters +70% HP per extra character inside, up to 10.
+- **Overgrown dungeons**: 2 per realm at world creation, past the Wilderness Ditch, portal
+  never runs out, a fresh instance reopens behind it. No key or drop leads there. The portal
+  shows its stage (overgrown, torn, torn and crackling) by tier and whether someone is inside.
+- A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
+  [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
+
+## Pocket Dim (the hub, `shared/src/town.rs`)
+
+A marble platform at sea (radius 14) off realm 0, reached only by portal or R. Layout (tile
+offsets from its middle): realm portals north (one per open realm), **Hideout** entrance west
+(-9, 1, Austin's bunker picture), **Market** east (9, 1, keeper picture), **Shop** south-west
+(-6, 8), **the Ascendant** south-east (6, 8, seraph knight). Space within 2 tiles uses one.
+Player trading happens here. No fountain, no stone arches (Austin).
+
+## The hideout
+
+The last pocket slot: a walled room everyone sees as their own (nobody inside is replicated).
+Holds the bank chest, the incubator and the four crafting stations
+(`workshop::SPOTS`: Forge (12,14) + anvil (15,15), Workbench (11,23), Enchanting Table (27,14),
+Alchemy Table (28,30)). R or the way out returns to Pocket Dim.
+
+## Residents (bots)
+
+Austin's view: residents are the world's **civilization**, playing as players would.
+
+- **Brain** (`kernel/src/brain.rs`): seeded persona, three layers (strategy, tactics at 2 Hz,
+  reflexes). They hunt camps in their realm, dodge, use abilities, drink, loot, bank, upgrade
+  from realm loot only (`wear_best_from_pack`), visit Pocket Dim for errands (about 20 of 150
+  there at a time), raid lairs in **parties** of 5-10 gathered by the director
+  (`Director::form_parties`, every 5 s), march through the Abyss, leave dungeons when the boss
+  falls. They steer round each other and walls (A* via `nav.rs`), target only what they see.
+- **Market**: they **only sell** (never buy), at guide prices: surplus materials, potions,
+  spare loot, keys, pet eggs. See [economy.md](economy.md).
+- Daily gold: once per day of uptime. No gold from kills.
+- Named from their seed (`social::resident_name`); names show on mouse-over.
+- Load test: `bots` crate (separate fake network players), not to be confused with residents.

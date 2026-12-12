@@ -1,0 +1,115 @@
+# Operations: build, release, host
+
+Checked 2026-12-12. Austin is not a server person: give him paste-ready commands (Hostinger web
+terminal as root on the VPS, PowerShell on his PC). Never store the VPS password.
+
+## Build and run locally
+
+Rust 1.84+ (`https://rustup.rs`). From `LotL/`:
+
+| Windows | Any system | Does |
+|---|---|---|
+| `run.bat` | `cargo run --release --bin server -- --seats 150 --mature --free-gold` | Server (World 1, starts the other `worlds.cfg` worlds as children). `http://localhost:7777/status` |
+| `play.bat` | `cargo run --release --bin lotl` | Client (window on Windows; headless elsewhere) |
+| `editor.bat` | `cargo run --release --bin lotl-editor` | Editor |
+| `bots.bat` | `cargo run --release --bin bots -- --count 200 --seconds 60` | Load test, PASS/FAIL |
+| | `cargo test --release` | All tests |
+
+`[profile.dev] opt-level = 2`: plain `cargo run` is fast enough to play. Set `LOTL_SERVER`
+before building a client meant for another server (it is baked in).
+In cloud sessions build with `CARGO_TARGET_DIR` outside `/mnt/project-files` (that mount can't
+run programs).
+
+## Packaging (exes are never in Git)
+
+`package.bat` (Windows) or `./package.sh` (Linux, cross-compiles; needs
+`rustup target add x86_64-pc-windows-gnu` and `gcc-mingw-w64-x86-64 zip`) make `release/LotL/`
+and `LotL-windows.zip`: `server.exe`, `LotL.exe`, `LotL-editor.exe`, `content/`, `web/`,
+`worlds.cfg` and the launchers in `packaging/windows/` (`1 Start server.bat`, `2 Play.bat`,
+`3 Editor.bat`). App icon: `assets/icon/lotl.png` > `tools/make_icon.py` > `lotl.ico`/`lotl.res`,
+linked by `crates/winres.rs`.
+
+## The test server
+
+- **VPS**: Hostinger KVM 2, Boston, Ubuntu 24.04, `2.24.223.62`. Set up once by
+  `LotL/deploy/setup-vps.sh` (user `lotl`, `/home/lotl/live` with `data/` saves, systemd service
+  `lotl` restarting on crash, nginx serving `/srv/lotl-updates`, firewall 22/80/443/7777/7778,
+  deploy SSH key, daily save backup at 05:00).
+- **Domain** `tegridy.games` (DNS at IONOS): `play.tegridy.games` (game, port 7777) and
+  `updates.tegridy.games` (launcher files, HTTPS via certbot) point at the VPS, no CDN. `www` is
+  on Cloudflare; never proxy `play`.
+- Measured: one world with 150 bots ~21 MB RAM, ~10% of a core, ticks ~0.6 ms; ~3 KB/s per
+  player; ~70 ms ping from Chicago.
+- The live server runs **without** `--free-gold` (no free gold packs).
+- Backups: the `lotl` crontab keeps only the 2 newest daily backups (prunes at 05:10; installed
+  by each release). Austin wants file cleanliness.
+- **Admins**: `admins.txt` beside `users.tsv` (`cannabis` is Austin's admin account).
+- Claude cloud sessions **cannot SSH out or reach tegridy.games**. The VPS changes only through
+  the release workflow or Austin. `gh api` can dispatch the workflow and read runs and logs.
+
+## Releasing: GitHub Actions "LotL release"
+
+`.github/workflows/lotl-release.yml`, run by hand (`workflow_dispatch`). Inputs: `run_tests`
+(default on), `warn_secs` (in-game countdown, default 60), `wipe_saves` (wipes all live data and
+backups; used once on 2026-12-11).
+
+1. **heads_up**: writes `~/live/data/update-soon`; worlds say "update in about 10 minutes" in
+   chat every 3 min.
+2. **linux**: tests, builds the server and the `lotl-release` tool, installs the tool on the
+   VPS and reads the public signing key.
+3. **windows**: builds `LotL.exe` (with `vars.LOTL_SERVER` = `play.tegridy.games:7777` and
+   `LOTL_BUILD` = commit) and `LotL Launcher.exe`.
+4. **publish**: builds update files (`files/<sha256>` + body.json) into
+   `/srv/lotl-updates/test`, logs **server health since the last release** (restarts, crash
+   lines, `slow.log`, net counters), writes `~/live/data/restart` (countdown banner; worlds save
+   3 s before), deploys to `/home/lotl/live` and restarts, then signs the manifest on the VPS
+   with `/home/lotl/.lotl-signing.key` (ed25519; the key never leaves the VPS).
+5. **call_off**: on failure or cancel, removes the heads-up.
+
+Secrets: `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`. Every release restarts the server, and
+because of the build check every player must update through the launcher.
+
+Austin's rule (2026-12-11): when a batch he asked for is finished and tested, release it
+without waiting, unless he says to hold.
+
+Warn players by hand on the VPS:
+`echo $(( $(date +%s) + 120 )) > /home/lotl/live/data/restart` (delete the file to call it off).
+
+## The launcher (`LotL/launcher/`, its own cargo workspace, crates allowed)
+
+- `app` = `LotL Launcher.exe` (egui + Austin's dank-ui splash, pinned by git rev), `manifest` =
+  the signed manifest format, `tool` = `lotl-release`.
+- Testers download `https://updates.tegridy.games/LotL-Launcher.exe`. It installs the game to
+  `%LOCALAPPDATA%\LotL\game`, checks `https://updates.tegridy.games/test/manifest.json`
+  (ed25519-signed), updates itself first if needed, downloads only files whose SHA-256 differs
+  (8 at a time), removes files the old release had (never `lotl.cfg`, `login.dat`,
+  `settings.cfg`), then starts `LotL.exe`. Flags: `--check` (no window), `--steam` (skip
+  updates), `--dir`, `--url`.
+- **content.pak** (`lw_shared::pak`): players get `LotL.exe` + `content.pak` (the content
+  folder in one scrambled file with a SHA-256 index), rebuilt locally from changed files. Make
+  one by hand: `lotl-release pack --dir content --out content.pak`.
+- Austin has his own app-selling backend with encrypted-vault auto-updates; details never
+  given, the VPS setup is what is used. No invite codes. **Steam later** (he has the SDK,
+  awaiting approval).
+
+## Logs and troubleshooting
+
+| Where | What |
+|---|---|
+| `data/slow.log` (server) | Ticks over 100 ms or starting 250 ms late, with phases |
+| `/status` JSON | Players, residents, tick stats, net counters (`net.silent` = dropped silent clients) |
+| `data/reports.log`, `data/admin.log` | Bug reports, admin actions (512 KB + one `.old.log`) |
+| `lag.log` (client) | Frames over 250 ms, server silences over 500 ms, reconnects |
+| `sound.log` (client) | Audio device, music changes, levels |
+| Release run "Server health" step | Restarts, crashes, slow ticks since the last release: check it when players report drops |
+
+"N ms of work" large in `slow.log` means our code; "since the last tick began" large with little
+work means the machine paused the process.
+
+## Known operational gaps
+
+- No TLS on game traffic (login key in the clear); updates are HTTPS + signed.
+- No save on an unplanned shutdown (20 s save cadence; planned restarts save).
+- Off-site backups: none (only 2 local daily backups).
+- Real payments: none (`TR_BUY_GOLD` is a placeholder).
+- Accounts are per machine (`users.tsv`); worlds on different machines share nothing.

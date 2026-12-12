@@ -232,6 +232,8 @@ pub fn default_price(code: u64) -> i64 {
         item::POTION if it.kind == 0 => STACK_PRICES[3],
         item::POTION if it.kind == 1 => STACK_PRICES[3],
         item::POTION => SHOP_TINCTURE_PRICE * 4 / 5,
+        // Rare drops from tier 6 up that raise a stat for good: priced like good T4 gear.
+        item::ELIXIR => 250_000,
         item::RING => RING_PRICES[it.tier as usize & 3],
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(6)],
         _ => WEAPON_PRICES[(it.tier as usize).min(6)] * 4 / 5,
@@ -308,6 +310,7 @@ pub fn buy_limit(code: u64) -> u32 {
         Some(item::KEY) => 25,
         Some(item::POTION) => 100,
         Some(item::TOKEN) => 2,
+        Some(item::ELIXIR) => 40,
         _ => 8,
     }
 }
@@ -324,7 +327,7 @@ pub fn tradeable(code: u64) -> bool {
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
 pub fn catalogue() -> Vec<u64> {
-    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION && it.slot != item::MATERIAL))).collect()
+    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN))).collect()
 }
 
 #[cfg(test)]
