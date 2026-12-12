@@ -353,6 +353,8 @@ impl Director {
             let tracks = &self.map.places[p];
             // Still among this place's tracks (realm to dungeon, say): keep it going.
             if let Some(now) = self.playing.as_ref().filter(|now| tracks.contains(now)) {
+                // Counts as this place's last track too, so coming back picks the other one.
+                self.last.insert(p.clone(), now.clone());
                 return now.clone();
             }
             // A random one of them, never the one this place played last time.
