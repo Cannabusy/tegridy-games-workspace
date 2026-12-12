@@ -179,6 +179,8 @@ pub struct Hud {
     pub map_zoom: i8,
     /// The slot an item is being dragged from.
     drag: Option<u8>,
+    /// An item is being carried from a window (the bank): tabs open under it.
+    pub carrying: bool,
     /// The slot under the mouse this frame, if any.
     pub hover: Option<u8>,
     /// The open bank window: a pack item let go over it goes into the bank.
@@ -340,6 +342,8 @@ pub enum Act {
     Move(u8, u8),
     /// Put pack slot n into the open bank.
     ToBank(u8),
+    /// Put worn slot n into the open bank (swapping with the bank slot under the mouse).
+    WornToBank(u8),
     /// Sell what is in this pack slot at the open Market.
     Sell(u8),
     Use(u8),
@@ -585,7 +589,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if *tab == Tab::Inventory && bag && !on {
             c.fill(tx + tw - 9, y + 3, 5, 5, RESIN);
         }
-        if over && (ev.click || st.drag.is_some()) {
+        if over && (ev.click || st.drag.is_some() || st.carrying) {
             st.tab = *tab;
         }
         if over && st.drag.is_none() {
@@ -955,6 +959,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 None if from >= AT_PACK && from < AT_BAG && st.drop_zone.is_some_and(|(zx, zy, zw, zh)| ev.mouse.0 >= zx && ev.mouse.0 < zx + zw && ev.mouse.1 >= zy && ev.mouse.1 < zy + zh) => {
                     acts.push(Act::ToBank(from - AT_PACK));
                 }
+                None if from < AT_PACK && st.drop_zone.is_some_and(|(zx, zy, zw, zh)| ev.mouse.0 >= zx && ev.mouse.0 < zx + zw && ev.mouse.1 >= zy && ev.mouse.1 < zy + zh) => {
+                    acts.push(Act::WornToBank(from));
+                }
                 None if st.drop_zone.is_some_and(|(zx, zy, zw, zh)| ev.mouse.0 >= zx && ev.mouse.0 < zx + zw && ev.mouse.1 >= zy && ev.mouse.1 < zy + zh) => {}
                 // Let go over the world: onto the ground, into the bag here or a new one.
                 None if ev.mouse.0 < x0 && !over_view_ui && from < AT_BAG => {
@@ -1227,12 +1234,48 @@ pub fn draw_tips(c: &mut Canvas, art: &Art, ev: &Events, tips: &[Option<&Tip>]) 
     }
 }
 
+/// Can what is in slot `from` be put into slot `to` (and what is there come back)?
+fn accepts(g: &Game, from: u8, to: u8) -> bool {
+    let (a, b) = (held(g, from), held(g, to));
+    let wear = |at: u8, what: Gear| at >= AT_PACK || what == 0 || item::item(what).is_some_and(|i| i.fits(g.class, at));
+    match (from >= AT_QUICK, to >= AT_QUICK) {
+        (false, true) => item::item(a).is_some_and(|i| i.slot == item::POTION),
+        (true, false) => to >= AT_PACK && b == 0,
+        _ => from != to && wear(to, a) && wear(from, b),
+    }
+}
+
+/// The item being carried: a see-through slot-sized square at the mouse with the item in it,
+/// its rim green over a slot that takes it, red over one that does not (`ok` None: neither).
+pub fn drag_ghost(c: &mut Canvas, icon: Option<&lw_draw::gfx::Sprite>, mouse: (i32, i32), ok: Option<bool>) {
+    const G: i32 = 46;
+    let (x, y) = (mouse.0 - G / 2, mouse.1 - G / 2);
+    c.shade(x, y, G, G, 0x0C151F, 150);
+    let rim = match ok {
+        Some(true) => 0x4FE05A,
+        Some(false) => 0xFF4A3A,
+        None => ACCENT,
+    };
+    c.outline(x, y, G, G, rim);
+    if ok.is_some() {
+        c.shade(x + 1, y + 1, G - 2, G - 2, rim, 40);
+    }
+    if let Some(s) = icon {
+        c.blit_scaled(s, mouse.0, mouse.1, (G - 8) as f32 / crate::assets::ICON_FIT as f32, &Look { alpha: 200, ..Look::PLAIN });
+    }
+}
+
 /// The item being dragged, drawn at the mouse. Called last in the frame, so it shows over
 /// every window.
 pub fn draw_drag(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, st: &Hud) {
-    if let Some(sprite) = st.drag.and_then(|at| art.icon(held(g, at))) {
-        c.blit(sprite, ev.mouse.0, ev.mouse.1, &Look::PLAIN);
-    }
+    let Some(from) = st.drag else { return };
+    let in_zone = st.drop_zone.is_some_and(|(zx, zy, zw, zh)| ev.mouse.0 >= zx && ev.mouse.0 < zx + zw && ev.mouse.1 >= zy && ev.mouse.1 < zy + zh);
+    let ok = match st.hover {
+        Some(to) => Some(accepts(g, from, to)),
+        None if in_zone => Some(from < AT_BAG),
+        None => None,
+    };
+    drag_ghost(c, art.icon(held(g, from)), ev.mouse, ok);
 }
 
 // ---- Settings and the Esc menu ---------------------------------------------------------------
@@ -1264,6 +1307,8 @@ pub struct Settings {
     pub zoom: u32,
     /// Which mouse cursor: 0 the system's, 1 and up the game's own (see `cursor.rs`).
     pub cursor: u32,
+    /// The drawn cursor's size, in percent (Settings > Cursor size).
+    pub cursor_size: u32,
     /// Mask rude words in chat.
     pub chat_filter: bool,
     /// What players say shows in a bubble over their heads.
@@ -1278,7 +1323,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, offset_cam: false, perf: false, turn_speed: 100, zoom: 26, cursor: 1, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, offset_cam: false, perf: false, turn_speed: 100, zoom: 26, cursor: 1, cursor_size: 100, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -1301,6 +1346,7 @@ impl Settings {
                 "turn_speed" => s.turn_speed = num.unwrap_or(s.turn_speed).clamp(25, 300),
                 "zoom" => s.zoom = num.unwrap_or(s.zoom).clamp(16, 36),
                 "cursor" => s.cursor = num.unwrap_or(s.cursor).min(32),
+                "cursor_size" => s.cursor_size = num.unwrap_or(s.cursor_size).clamp(50, 250),
                 "chat_filter" => s.chat_filter = v == "1" || v == "true",
                 "chat_bubbles" => s.chat_bubbles = v == "1" || v == "true",
                 "quick_keys" | "pack_keys" => {
@@ -1337,8 +1383,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -1417,6 +1463,11 @@ impl Scroll {
     }
 }
 
+/// An Esc menu page's title: small, centred, with a line under it.
+fn heading(c: &mut Canvas, font: &Font, cx: i32, y: i32, t: &str) {
+    c.text(font, cx - font.width(t) / 2, y + 10, t, ACCENT);
+}
+
 /// What the Esc menu asks the game to do.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MenuAct {
@@ -1436,18 +1487,18 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
     let (small, body) = (&art.small, &art.body);
     let h = c.h as i32;
     c.shade(0, 0, c.w as i32, h, 0x000000, 120);
-    let (w, cx) = (360, view_w / 2);
+    let (w, cx) = (280, view_w / 2);
     let x = cx - w / 2;
     let mut act = None;
     match *page {
         Page::Main => {
             let items = ["Resume", "Settings", "Shop", "Switch character", "Log out", "Quit game"];
-            let ph = 70 + items.len() as i32 * 54;
+            let ph = 50 + items.len() as i32 * 38;
             let y = (h - ph) / 2;
             skin::panel(c, x, y, w, ph);
-            c.text(&art.title, cx - art.title.width("MENU") / 2, y + 12, "MENU", ACCENT);
+            heading(c, body, cx, y, "MENU");
             for (i, label) in items.iter().enumerate() {
-                if button(c, body, ev, x + 30, y + 64 + i as i32 * 54, w - 60, 44, label, true) {
+                if button(c, small, ev, x + 24, y + 44 + i as i32 * 38, w - 48, 30, label, true) {
                     match i {
                         0 => *page = Page::Closed,
                         1 => *page = Page::Settings,
@@ -1460,103 +1511,107 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             }
         }
         Page::Settings => {
-            // Twelve rows of 50 px; in a short window the list scrolls between the title and
-            // the buttons.
-            let (w, ph) = (460, 600.min(h - 16));
+            // Compact rows of 30 px in the small font; in a short window the list scrolls
+            // between the title and the buttons.
+            const R: i32 = 30;
+            let (w, ph) = (400, (44 + 12 * R + 8 + 76).min(h - 16));
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
-            c.text(&art.title, cx - art.title.width("SETTINGS") / 2, y + 12, "SETTINGS", ACCENT);
-            let sc = Scroll::new(c, ev, Page::Settings, (x, y, w, ph), y + 62, y + ph - 84, 12 * 40 + 8);
-            let mut row = sc.y(y + 66);
+            heading(c, body, cx, y, "SETTINGS");
+            let sc = Scroll::new(c, ev, Page::Settings, (x, y, w, ph), y + 40, y + ph - 76, 12 * R + 8);
+            let mut row = sc.y(y + 44);
             // A row: name on the left, value in the middle, - and + (or a toggle) on the right.
             let stepper = |c: &mut Canvas, name: &str, value: String, row: i32| -> i32 {
-                if !sc.shows(row, 30) {
+                if !sc.shows(row, 24) {
                     return 0;
                 }
-                c.text(body, x + 24, row + 5, name, FROST);
-                c.text(body, x + w - 222, row + 5, &value, RESIN);
-                let minus = button(c, body, ev, x + w - 100, row, 34, 30, "-", true);
-                let plus = button(c, body, ev, x + w - 60, row, 34, 30, "+", true);
+                c.text(small, x + 20, row + (24 - small.line) / 2, name, FROST);
+                c.text(small, x + w - 180, row + (24 - small.line) / 2, &value, RESIN);
+                let minus = button(c, small, ev, x + w - 78, row, 26, 24, "-", true);
+                let plus = button(c, small, ev, x + w - 46, row, 26, 24, "+", true);
                 plus as i32 - minus as i32
             };
             let d = stepper(c, "Other players opacity", format!("{}%", s.player_opacity), row);
             s.player_opacity = (s.player_opacity as i32 + d * 5).clamp(20, 100) as u32;
-            row += 40;
+            row += R;
             let d = stepper(c, "Pets opacity", if s.pet_opacity == 0 { "Hidden".into() } else { format!("{}%", s.pet_opacity) }, row);
             s.pet_opacity = (s.pet_opacity as i32 + d * 10).clamp(0, 100) as u32;
-            row += 40;
+            row += R;
             let d = stepper(c, "Other players' shots", if s.shot_opacity == 0 { "Hidden".into() } else { format!("{}%", s.shot_opacity) }, row);
             s.shot_opacity = (s.shot_opacity as i32 + d * 10).clamp(0, 100) as u32;
-            row += 40;
+            row += R;
             let d = stepper(c, "Zoom", format!("{} tiles", s.zoom), row);
             s.zoom = (s.zoom as i32 - d * 2).clamp(16, 36) as u32;
-            row += 40;
+            row += R;
             let d = stepper(c, "Camera turn speed", format!("{}%", s.turn_speed), row);
             s.turn_speed = (s.turn_speed as i32 + d * 25).clamp(25, 300) as u32;
-            row += 40;
+            row += R;
             let d = stepper(c, "Camera", if s.offset_cam { "Offset ahead" } else { "Centred" }.into(), row);
             if d != 0 {
                 s.offset_cam = !s.offset_cam;
             }
-            row += 40;
+            row += R;
             let d = stepper(c, "Show my hit circle", if s.hit_ring { "On" } else { "Off" }.into(), row);
             if d != 0 {
                 s.hit_ring = d > 0;
             }
-            row += 40;
+            row += R;
             let d = stepper(c, "Performance panel (F3)", if s.perf { "On" } else { "Off" }.into(), row);
             if d != 0 {
                 s.perf = d > 0;
             }
-            row += 40;
+            row += R;
             // The cursor: its name, and the cursor itself beside the name as a preview.
             let n = art.cursors.count();
             let d = stepper(c, "Cursor", art.cursors.name(s.cursor).into(), row);
             s.cursor = ((s.cursor + n) as i32 + d) as u32 % n;
-            if sc.shows(row, 30) {
-                art.cursors.draw(c, s.cursor, x + 24 + body.width("Cursor") + 34, row + 15);
+            if sc.shows(row, 24) {
+                art.cursors.draw(c, s.cursor, x + 20 + small.width("Cursor") + 24, row + 12, s.cursor_size);
             }
-            row += 40;
+            row += R;
+            let d = stepper(c, "Cursor size", format!("{}%", s.cursor_size), row);
+            s.cursor_size = (s.cursor_size as i32 + d * 25).clamp(50, 250) as u32;
+            row += R;
             let d = stepper(c, "Chat profanity filter", if s.chat_filter { "On" } else { "Off" }.into(), row);
             if d != 0 {
                 s.chat_filter = d > 0;
             }
-            row += 40;
+            row += R;
             let d = stepper(c, "Chat bubbles", if s.chat_bubbles { "On" } else { "Off" }.into(), row);
             if d != 0 {
                 s.chat_bubbles = d > 0;
             }
-            c.text(small, x + 24, y + ph - 76, "Saved as you change them, in settings.cfg next to the game.", MUTE);
-            if button(c, body, ev, cx - 196, y + ph - 52, 124, 36, "Controls", true) {
+            c.text(small, x + 20, y + ph - 66, "Saved as you change them (settings.cfg).", MUTE);
+            if button(c, small, ev, cx - 170, y + ph - 40, 106, 28, "Controls", true) {
                 *page = Page::Controls;
             }
-            if button(c, body, ev, cx - 62, y + ph - 52, 124, 36, "Sound", true) {
+            if button(c, small, ev, cx - 53, y + ph - 40, 106, 28, "Sound", true) {
                 *page = Page::Sound;
             }
-            if button(c, body, ev, cx + 72, y + ph - 52, 124, 36, "Back", true) {
+            if button(c, small, ev, cx + 64, y + ph - 40, 106, 28, "Back", true) {
                 *page = Page::Main;
             }
         }
         Page::Sound => {
-            let (w, ph) = (480, 430);
+            let (w, ph) = (400, 330);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
-            c.text(&art.title, cx - art.title.width("SOUND") / 2, y + 12, "SOUND", ACCENT);
+            heading(c, body, cx, y, "SOUND");
             let v = &mut s.sound;
             let rows: [(&str, &mut u32); 5] = [("Master", &mut v.master), ("Music", &mut v.music), ("Effects", &mut v.effects), ("Interface", &mut v.ui), ("Voice", &mut v.voice)];
             for (i, (name, value)) in rows.into_iter().enumerate() {
-                let row = y + 70 + i as i32 * 52;
-                c.text(body, x + 24, row + 8, name, FROST);
-                *value = slider(c, ev, x + 150, row + 10, 220, *value);
+                let row = y + 48 + i as i32 * 36;
+                c.text(small, x + 20, row + 4, name, FROST);
+                *value = slider(c, ev, x + 120, row + 6, 200, *value);
                 let label = if *value == 0 { "Off".to_string() } else { format!("{}%", *value) };
-                c.text(body, x + w - 24 - body.width(&label), row + 8, &label, RESIN);
+                c.text(small, x + w - 20 - small.width(&label), row + 4, &label, RESIN);
             }
-            c.text(small, x + 24, y + ph - 108, "Music changes with where you are: Pocket Dim, each region,", MUTE);
-            c.text(small, x + 24, y + ph - 88, "dungeons and boss fights. Only your own attacks make sound.", MUTE);
-            if button(c, body, ev, cx - 190, y + ph - 56, 180, 40, "Defaults", true) {
+            c.text(small, x + 20, y + ph - 86, "Music follows where you are and what you fight.", MUTE);
+            c.text(small, x + 20, y + ph - 68, "Only your own attacks make sound.", MUTE);
+            if button(c, small, ev, cx - 120, y + ph - 40, 110, 28, "Defaults", true) {
                 s.sound = Default::default();
             }
-            if button(c, body, ev, cx + 10, y + ph - 56, 180, 40, "Back", true) {
+            if button(c, small, ev, cx + 10, y + ph - 40, 110, 28, "Back", true) {
                 *page = Page::Settings;
             }
         }
@@ -1579,23 +1634,23 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             const ROW: i32 = 19;
             // Everything between the title and the buttons, laid out unscrolled.
             let content = 8 + keys.len() as i32 * ROW + 22 + 38 + 22 + PACK_SLOTS.div_ceil(6) as i32 * 34 + 6 + 36 + 32;
-            let (w, ph) = (560, (64 + content + 70).min(h - 16));
+            let (w, ph) = (520, (40 + content + 52).min(h - 16));
             let (x, y) = (cx - w / 2, ((h - ph) / 2).max(0));
             skin::panel(c, x, y, w, ph);
-            c.text(&art.title, cx - art.title.width("CONTROLS") / 2, y + 12, "CONTROLS", ACCENT);
-            let sc = Scroll::new(c, ev, Page::Controls, (x, y, w, ph), y + 60, y + ph - 64, content);
+            heading(c, body, cx, y, "CONTROLS");
+            let sc = Scroll::new(c, ev, Page::Controls, (x, y, w, ph), y + 38, y + ph - 48, content);
             let line = |c: &mut Canvas, tx: i32, ty: i32, t: &str, col: u32| {
                 if sc.shows(ty, 18) {
                     c.text(small, tx, ty, t, col);
                 }
             };
             for (i, (key, what)) in keys.iter().enumerate() {
-                let ry = sc.y(y + 64 + i as i32 * ROW);
-                line(c, x + 24, ry, key, RESIN);
-                line(c, x + 250, ry, what, FROST);
+                let ry = sc.y(y + 42 + i as i32 * ROW);
+                line(c, x + 20, ry, key, RESIN);
+                line(c, x + 220, ry, what, FROST);
             }
             // The rebindable keys: click one, then press the key it should be.
-            let mut ry = sc.y(y + 72 + keys.len() as i32 * ROW);
+            let mut ry = sc.y(y + 50 + keys.len() as i32 * ROW);
             let waiting = s.binding;
             let note = if waiting.is_some() { "Press a key for it (Esc: leave it as it was)" } else { "Click a key to change it" };
             line(c, x + 24, ry, "Quick slots (drink)", ACCENT);
@@ -1613,14 +1668,14 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 }
             };
             for q in 0..item::QUICK_SLOTS {
-                slot_button(c, q, format!("{}", q + 1), x + 24 + q as i32 * 128, ry, 116);
+                slot_button(c, q, format!("{}", q + 1), x + 20 + q as i32 * 128, ry, 116);
             }
             ry += 38;
             line(c, x + 24, ry, "Inventory slots (use or equip)", ACCENT);
             ry += 22;
             for p in 0..PACK_SLOTS {
                 let (col, row) = (p as i32 % 6, p as i32 / 6);
-                slot_button(c, item::QUICK_SLOTS + p, format!("{}", p + 1), x + 24 + col * 86, ry + row * 34, 78);
+                slot_button(c, item::QUICK_SLOTS + p, format!("{}", p + 1), x + 20 + col * 80, ry + row * 34, 72);
             }
             ry += PACK_SLOTS.div_ceil(6) as i32 * 34 + 6;
             line(c, x + 24, ry + 6, "Item under the mouse: pick up, bank, equip", ACCENT);
@@ -1641,33 +1696,33 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                     }
                 }
             }
-            let by = y + ph - 50;
-            if button(c, body, ev, cx - 200, by, 180, 36, "Defaults", true) {
+            let by = y + ph - 40;
+            if button(c, small, ev, cx - 120, by, 110, 28, "Defaults", true) {
                 s.keys = Keys::default();
                 s.binding = None;
             }
-            if button(c, body, ev, cx + 20, by, 180, 36, "Back", true) {
+            if button(c, small, ev, cx + 10, by, 110, 28, "Back", true) {
                 *page = Page::Settings;
                 s.binding = None;
             }
         }
         Page::Shop => {
-            let (w, ph) = (560, 420);
+            let (w, ph) = (560, 380);
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
-            c.text(&art.title, cx - art.title.width("SHOP") / 2, y + 12, "SHOP", ACCENT);
+            heading(c, body, cx, y, "SHOP");
             let note = "Coming soon: skins, pets and other cosmetics.";
-            c.text(body, cx - body.width(note) / 2, y + 64, note, SOFT);
+            c.text(small, cx - small.width(note) / 2, y + 44, note, SOFT);
             let names = ["Class skin", "Weapon skin", "Pet", "Name colour", "Emote", "Pack slot"];
             for (i, name) in names.iter().enumerate() {
-                let (bx, by) = (x + 24 + (i as i32 % 3) * 176, y + 104 + (i as i32 / 3) * 124);
+                let (bx, by) = (x + 24 + (i as i32 % 3) * 176, y + 72 + (i as i32 / 3) * 124);
                 skin::slot(c, bx, by, 160, 110, false);
                 c.disc((bx + 80) as f32, (by + 42) as f32, 24.0, 0x1C2D3D, 256);
                 c.text(body, bx + 80 - body.width("?") / 2, by + 30, "?", MUTE);
                 c.text(small, bx + 80 - small.width(name) / 2, by + 74, name, SOFT);
                 c.text(small, bx + 80 - small.width("---") / 2, by + 90, "---", MUTE);
             }
-            if button(c, body, ev, cx - 90, y + ph - 56, 180, 40, "Back", true) {
+            if button(c, small, ev, cx - 55, y + ph - 40, 110, 28, "Back", true) {
                 *page = Page::Main;
             }
         }

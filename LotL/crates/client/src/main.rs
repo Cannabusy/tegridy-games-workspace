@@ -738,6 +738,11 @@ fn main() {
                     ui::Act::Move(from, to) => g.action(link, ACT_MOVE, from, to),
                     ui::Act::Use(slot) => g.action(link, ACT_USE, slot, 0),
                     ui::Act::ToBank(slot) => g.trade_req(link, &stations.drop_into_bank(slot)),
+                    ui::Act::WornToBank(worn) => {
+                        if let Some(req) = stations.worn_into_bank(g, worn) {
+                            g.trade_req(link, &req);
+                        }
+                    }
                     ui::Act::Sell(slot) => {
                         if let Some(req) = stations.sell_from_pack(g, slot) {
                             g.trade_req(link, &req);
@@ -793,6 +798,7 @@ fn main() {
                 g.action(link, ACT_PRESTIGE, stat, 0);
             }
             hud.busy |= over_ascend;
+            stations.worn_hover = hud.hover.filter(|&at| at < lw_shared::item::AT_PACK);
             stations.pack_hover = hud.hover.filter(|&at| (lw_shared::item::AT_PACK..lw_shared::item::AT_BAG).contains(&at)).map(|at| at - lw_shared::item::AT_PACK);
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
                 g.trade_req(link, &req);
@@ -842,6 +848,8 @@ fn main() {
             // The item being carried, over every window.
             ui::draw_tips(&mut canvas, &art, &ev, &[stations.tip.as_ref(), hud.item_tip.as_ref()]);
             ui::draw_drag(&mut canvas, &art, g, &ev, &hud);
+            stations.carried(&mut canvas, &art, &ev);
+            hud.carrying = stations.carry.is_some();
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
                 stations.open_gold();
@@ -908,7 +916,7 @@ fn main() {
         let own_cursor = art.cursors.drawn(settings.cursor);
         window.system_cursor(!own_cursor);
         if own_cursor && !args.headless {
-            art.cursors.draw(&mut canvas, settings.cursor, ev.mouse.0, ev.mouse.1);
+            art.cursors.draw(&mut canvas, settings.cursor, ev.mouse.0, ev.mouse.1, settings.cursor_size);
         }
         ev.mouse = mouse;
         if quit {
