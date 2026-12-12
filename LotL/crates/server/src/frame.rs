@@ -65,6 +65,9 @@ pub struct TickFrame {
     lairs: Vec<u8>,
     /// Pet books to send, and the pets following characters.
     pub pets: crate::petframe::PetFrame,
+    /// The realms' seeds and camps (`S_REALMS`) and the map revision they are at: sent to a
+    /// playing client whenever it has not had this revision.
+    pub map: Arc<(u32, Vec<u8>)>,
     /// Each visitor's trade state while they are somewhere safe: (revision, message).
     trades: Vec<Option<(u32, Arc<Vec<u8>>)>>,
 }
@@ -84,6 +87,8 @@ pub struct Tracker {
     chars: Vec<(u64, u32)>,
     monsters: Vec<(u64, u32)>,
     rows: Vec<Row>,
+    /// The last `S_REALMS` built, and the world's map revision it was built at.
+    map: Option<Arc<(u32, Vec<u8>)>>,
 }
 
 #[inline]
@@ -362,13 +367,17 @@ impl Tracker {
         }
         let trades = self.trades.clone();
 
-        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world) }
+        if self.map.as_ref().is_none_or(|m| m.0 != world.map_rev) {
+            self.map = Some(Arc::new((world.map_rev, crate::game::realms_msg(world))));
+        }
+        let map = self.map.clone().unwrap_or_default();
+        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default() }
+        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.

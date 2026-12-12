@@ -115,7 +115,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let past = g.past_tick(now);
     let present = g.present_tick(alpha);
 
-    let (bounds, outside) = g.map.bounds(g.inside());
+    let (bounds, outside) = g.map.bounds(g.space());
     let ground = Ground { tiles: &g.map.tiles, side: g.map.side, texels: &art.texels, warp: &art.warp, drift: (now * 3.0) as i32, bounds, outside };
     c.ground(&ground, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
     c.walls(&ground, &WallLook { side: &art.wall_side, height: WALL_HEIGHT }, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
@@ -395,17 +395,19 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let p = art.atlas.pose(skin, e.walking(past), e.heading, attacking.then_some(r.aim()), (swing < 1.0).then_some(swing), None, now + *id as f64 * 0.37, v.angle);
                 let (dx, mid) = art.atlas.body_offset(skin, p.torso.map_or(p.turn, |t| t.0));
                 c.disc(sx as f32, (sy + mid) as f32, 0.3 * v.tile, 0x000000, 50);
-                // Friends are drawn solid, with a soft green outline that breathes.
+                // Friends and clan members are drawn solid, with a soft outline that breathes:
+                // green for friends, light blue for the clan.
                 let friend = g.ally(*id);
+                let (glow, tag_col) = if g.friend(*id) { (0x58E86E, 0x9DFF7A) } else { (CLAN_GLOW, CLAN_TAG) };
                 let faded = if friend { 256 } else { player_alpha };
                 let glow_k = if friend { 150 + (80.0 * (0.5 + 0.5 * (now * 2.5 + *id as f64).sin())) as u32 } else { 0 };
                 // The opacity setting fades the outline too, not just the body (Austin).
-                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { alpha: faded, edge: faded, glow: 0x58E86E, glow_k, ..Look::PLAIN });
+                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { alpha: faded, edge: faded, glow, glow_k, ..Look::PLAIN });
                 // The mouse over a character shows its name, small, over its head.
                 let (mx, my) = g.mouse;
                 if (mx - sx).abs() < (0.55 * v.tile) as i32 && my > sy + mid - top - 4 && my < sy + mid + 4 {
                     if let Some(name) = g.names.get(id) {
-                        let col = if friend { 0x9DFF7A } else { 0xFFFFFF };
+                        let col = if friend { tag_col } else { 0xFFFFFF };
                         let ny = sy + mid - top - art.tag.line - if (bars >= BARS_ALL || bars >= BARS_FRIENDS && friend) && r.hp31() < 31 { (0.2 * v.tile) as i32 + 6 } else { 2 };
                         art.tag(c, sx, ny, name, col);
                     }
@@ -649,6 +651,10 @@ fn health_bar(c: &mut Canvas, cx: i32, y: i32, w: i32, hp31: u8, color: u32) {
     c.fill(cx - w / 2 - 1, y - 1, w + 2, 6, 0x05080C);
     c.fill(cx - w / 2, y, w * hp31 as i32 / 31, 4, color);
 }
+
+/// Clan members' outline glow and name colour: light blue (friends are green).
+pub const CLAN_GLOW: u32 = 0x4FB8FF;
+pub const CLAN_TAG: u32 = 0x8FD8FF;
 
 /// Seconds a chat bubble stays over a speaker's head.
 const BUBBLE_SECS: f64 = 6.0;

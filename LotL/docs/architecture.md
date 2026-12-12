@@ -77,30 +77,51 @@ world on this machine listed in `worlds.cfg` as a `--child` process, each saving
 Read [ENGINE-RULES.md](ENGINE-RULES.md) before touching the kernel, protocol or server: it has
 the budgets (tick p99 < 8 ms), sizes and overload protections, each pinned by a test.
 
-## The map and "instances"
+## The map and instances
 
-A world is **one big tile map in one simulation** (`Terrain::generate`):
+A world is **one big tile map in one simulation**, but every place on it is an **instance** of
+its own (`terrain::Space`, `Terrain::space_at`): a realm, Pocket Dim, a dungeon slot or the
+hideout. Nothing of one place is drawn, put on the minimap or replicated in another.
 
 ```
  (0,0) realm 0 island ─ REALM_GAP (64 ocean) ─ realm 1 island ─┐
    │                                                          │  strip of dungeon "pockets"
- realm 2 island                                               │  (x = 2*island + REALM_GAP):
-                                                              │  Abyss slots 0..2, dungeon
- Pocket Dim: a marble platform at sea off realm 0's corner    │  slots, last slot = hideout
+ realm 2 island ────── REALM_GAP ──────── Pocket Dim square   │  (x = 2*island + REALM_GAP):
+                                          (platform in the    │  Abyss slots 0..2, dungeon
+                                           middle)            │  slots, last slot = hideout
 ```
 
-- **Realms** (`terrain::REALMS` = 3): islands with their own seeds (`realm_seed`), side by side
-  (`realm_origin`). The island side is `sqrt(seats) * TILES_PER_ROOT_SEAT` (80): 960 tiles at
-  150 seats. A realm "opens" (gets a portal in Pocket Dim) when needed; its land always exists.
-- **Pocket Dim** (code: lobby/town, `terrain.lobby()`, `LOBBY_RADIUS` 14) is a platform out at
-  sea beside realm 0. **It is not an instance**: zooming far out in Pocket Dim can show realm 0's
-  coast. Austin wants Pocket Dim and each realm as their own instances (2026-12-12, in progress).
+- **Seeing**: `Terrain::bounds(space)` / `Terrain::seen(x, y, space)` give the square (or pocket)
+  a player in `space` can see and what lies beyond it (ocean, or wall in a pocket). The client's
+  ground renderer and minimap use them with `Game::space()`.
+- **Realms** (`terrain::REALMS` = 3): islands side by side (`realm_origin`). The island side is
+  `sqrt(seats) * TILES_PER_ROOT_SEAT` (80): 960 tiles at 150 seats. **A realm is made new every
+  time it opens** (Austin 2026-12-12): when it closes (an extra realm left empty for
+  `REALM_IDLE_SECS`) or collapses into its Abyss, `World::retire_realm` puts its monsters to
+  sleep, drops its portals and ground loot, sends anyone whose way back led there to Pocket
+  Dim, and starts the next island (`Terrain::island`, seed `realm_seed_n(world seed, k, n)`).
+  The server builds it on a thread of its own (`World::regen_async`, about 0.2 s for a
+  960-tile island); `take_island` then installs it (`Terrain::install`) and restocks the
+  realm's block (`realm_stock` + `lay_block`, about 13 ms in one tick). The realm can't open
+  until it is in place (`realm_ready`). Its monsters appear when it opens (`wake_realm`);
+  realms that are not up have no live monsters and their standing sites open no portals.
+- **Realm blocks** (`RealmBlock`): each realm's camps and monsters sit in a fixed block of
+  `World::camps` / `World::monsters` with spare room (count + 25% + 16), so a rebuilt realm
+  fits back in place and the dungeon pockets' monster ranges after them never move. Spare
+  camps are `NO_CAMP` (realm 255); spare monsters sleep for good.
+- **Clients** get each realm's seed in the welcome (after the 28-byte head) and `S_REALMS`
+  (seeds + camps) whenever a realm is rebuilt (`World::map_rev`); they build the new island on a
+  thread and install it the same way, so both sides still hold the same map.
+- **Pocket Dim** (code: lobby/town, `terrain.lobby()`, `LOBBY_RADIUS` 14) is a marble platform
+  in the middle of the fourth square (`lobby_origin`), hundreds of tiles of sea from any realm.
 - **Pockets / instances** (`shared/src/dungeon.rs`): isolated slots in the strip, each further
   from every other slot and from the realms (24 tiles) than anything is replicated (23 tiles), so
   no filter is needed. Each dungeon opening carves a fresh layout in a free slot (50 players
   max). Slots `0..REALMS` are each realm's Abyss; the last slot is the hideout.
 - **Hideout**: one walled room for everyone; the server replicates nobody inside it to anybody
   (`frame.rs`), so each player sees it as private.
+- **Load**: a realm that is not up costs nothing but a skipped loop entry per spare monster;
+  memory is unchanged (the squares are always allocated, about 4.7 MB of tiles at 150 seats).
 
 ## Accounts, worlds and characters
 

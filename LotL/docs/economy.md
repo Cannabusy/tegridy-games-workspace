@@ -19,7 +19,7 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
   `Command::BankCoins`). Two stacks dropped together merge. Coins can't be put on the ground.
 - **Account purse**: when a character joins, its siblings' bank and carried coins all go to
   its bank (`World::move_purse`), so the playing character holds the whole account's gold.
-  The HUD counter shows `purse()` (sent as a u64, protocol 37).
+  The HUD counter shows `purse()` (sent as a u64, protocol 39).
 - **Labels** (`item::coin_label`, Austin): under 100,000 as is in yellow; 100K-9,999K white;
   10M+ green "M". Same rule on the HUD counter. **Icons** (`item::coin_look`, Austin's art in
   `art-src/coins`, `tools/make_props.py --coins-only`): one coin under 100, then piles at 100,

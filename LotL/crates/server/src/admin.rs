@@ -88,6 +88,101 @@ impl NameList {
     }
 }
 
+/// Muted accounts (`mutes.tsv` beside `users.tsv`, shared by every world on the machine):
+/// `account, until (unix seconds, 0 = until lifted), by, reason` a line. A muted account can
+/// still play, trade and use its lists, but says nothing in world chat, whispers or clan chat.
+/// Read again when the file changes; ended mutes drop out on the next write.
+pub struct MuteList {
+    path: PathBuf,
+    /// Account (lowercase) to (until, by, reason).
+    mutes: std::collections::BTreeMap<String, (u64, String, String)>,
+    stamp: Option<SystemTime>,
+}
+
+pub fn unix_now() -> u64 {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+impl MuteList {
+    pub fn open(dir: &Path) -> MuteList {
+        let mut l = MuteList { path: dir.join("mutes.tsv"), mutes: Default::default(), stamp: None };
+        l.refresh();
+        l
+    }
+
+    fn refresh(&mut self) {
+        let stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
+        if stamp.is_some() && stamp == self.stamp {
+            return;
+        }
+        self.stamp = stamp;
+        self.mutes = std::fs::read_to_string(&self.path)
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| {
+                let f: Vec<&str> = l.splitn(4, '\t').collect();
+                let account = f.first()?.trim().to_ascii_lowercase();
+                (!account.is_empty()).then(|| (account, (f.get(1).and_then(|u| u.trim().parse().ok()).unwrap_or(0), f.get(2).unwrap_or(&"").to_string(), f.get(3).unwrap_or(&"").to_string())))
+            })
+            .collect();
+    }
+
+    /// Seconds left on the account's mute: None if it is not muted, `MUTE_FOREVER` if the
+    /// mute lasts until lifted.
+    pub fn left(&mut self, account: &str) -> Option<u32> {
+        self.refresh();
+        let &(until, ..) = self.mutes.get(&account.to_ascii_lowercase())?;
+        if until == 0 {
+            return Some(lw_protocol::admin::MUTE_FOREVER);
+        }
+        let now = unix_now();
+        (until > now).then(|| (until - now).min(lw_protocol::admin::MUTE_FOREVER as u64 - 1) as u32)
+    }
+
+    /// Every account muted now, with the seconds left on each.
+    pub fn list(&mut self) -> Vec<(String, u32)> {
+        self.refresh();
+        let names: Vec<String> = self.mutes.keys().cloned().collect();
+        names.into_iter().filter_map(|n| Some((n.clone(), self.left(&n)?))).collect()
+    }
+
+    /// Mute for `minutes` (0: until lifted), or lift the mute (`minutes` None). True if the
+    /// list changed.
+    pub fn set(&mut self, account: &str, minutes: Option<u32>, by: &str, reason: &str) -> bool {
+        self.refresh();
+        let now = unix_now();
+        self.mutes.retain(|_, m| m.0 == 0 || m.0 > now);
+        let name = account.to_ascii_lowercase();
+        let changed = match minutes {
+            Some(m) => {
+                let until = if m == 0 { 0 } else { now + m as u64 * 60 };
+                self.mutes.insert(name, (until, by.to_string(), reason.replace(['\t', '\n'], " "))).is_none_or(|old| old.0 != until)
+            }
+            None => self.mutes.remove(&name).is_some(),
+        };
+        let mut text = String::from("# Muted accounts: account, until (unix seconds, 0 = until lifted), by, reason. Managed from the admin panel.\n");
+        for (n, (until, by, why)) in &self.mutes {
+            text += &format!("{n}\t{until}\t{by}\t{why}\n");
+        }
+        let tmp = self.path.with_extension("tmp");
+        if std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &self.path)).is_ok() {
+            self.stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
+        }
+        changed
+    }
+}
+
+/// How long a mute has left, in words.
+pub fn mute_words(left: u32) -> String {
+    match left {
+        lw_protocol::admin::MUTE_FOREVER => "until an admin lifts it".into(),
+        s if s >= 86_400 => format!("for {} more day{}", s.div_ceil(86_400), if s.div_ceil(86_400) == 1 { "" } else { "s" }),
+        s if s >= 3_600 => format!("for {} more hour{}", s.div_ceil(3_600), if s.div_ceil(3_600) == 1 { "" } else { "s" }),
+        s => format!("for {} more minute{}", s.div_ceil(60).max(1), if s.div_ceil(60) <= 1 { "" } else { "s" }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +193,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut admins = NameList::admins(&dir);
         assert!(admins.has("Cannabis") && !admins.has("bob"));
+        let mut mutes = MuteList::open(&dir);
+        assert_eq!(mutes.left("bob"), None);
+        assert!(mutes.set("Bob", Some(60), "cannabis", "spam"));
+        assert!(mutes.left("BOB").is_some_and(|s| s > 3500 && s <= 3600));
+        assert!(mutes.set("loud", Some(0), "cannabis", ""));
+        assert_eq!(MuteList::open(&dir).left("loud"), Some(lw_protocol::admin::MUTE_FOREVER));
+        assert_eq!(mutes.list().len(), 2);
+        assert!(mutes.set("bob", None, "cannabis", ""));
+        assert_eq!(mutes.left("bob"), None);
+        assert_eq!(mute_words(3600), "for 1 more hour");
         let mut bans = NameList::bans(&dir);
         assert!(!bans.has("bob"));
         assert!(bans.set("Bob", true) && !bans.set("bob", true));

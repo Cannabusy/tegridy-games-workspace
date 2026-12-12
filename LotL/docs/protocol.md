@@ -1,6 +1,6 @@
 # Protocol
 
-Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+Current version: **`PROTOCOL = 38`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
 
 ## Rules
 
@@ -38,22 +38,24 @@ Current version: **`PROTOCOL = 36`** (`crates/protocol/src/lib.rs`). Checked 202
 
 | Id | Name | File | What |
 |---|---|---|---|
-| 1 | `S_WELCOME` | lib.rs | Seed, content-rules hash, your entity id, the camp/lair list (tier byte, `LAIR_MARK` 255 for a lair) |
+| 1 | `S_WELCOME` | lib.rs | Seed, content-rules hash, your entity id, then each realm's island seed (u64 x 3, `WELCOME_SEEDS`), then the camp/lair list (tier byte, `LAIR_MARK` 255 for a lair) |
 | 2 | `S_SNAP` | lib.rs | Snapshot: self state head (48 bytes incl. status), entity records (8 bytes), volleys (13 bytes) |
 | 3 | `S_REFUSED` | lib.rs | `REFUSED_FULL`, `ONLINE`, `BUSY`, `VERSION`, `KICKED`, `REPLACED` |
 | 4 | `S_INV` | lib.rs | worn[4] + pack[20] (`Gear` u64 each), quick slots[3] (kind, count), your loot bags then the public (permadeath) bags (x, y, items[8]), then prestige picks (u8 x 8), then elixirs drunk (u8 x 8) |
 | 5 | `S_PORTALS` | lib.rs | Once a second: portals near you (12 bytes: x, y, dungeon, seconds left, slot, players inside, seed), each realm's state (6 bytes: up/shut flags, population, elites slain/needed, seconds to collapse, open Abyss gates), a bit per lair with its boss alive |
 | 6 | `S_TRADE` | trade.rs | Bank, Market offers, quote, board; only in safe places, only on change |
 | 7 | `S_BARTER` | trade.rs | Player trade state (`BarterState`) |
-| 9 | `S_CHAT` | chat.rs | Kind (world, whisper from/to, notice, `KIND_TRADE`), class, speaker, name, text |
+| 9 | `S_CHAT` | chat.rs | Kind (world, whisper from/to, notice, `KIND_TRADE`, `KIND_CLAN`), class, speaker, name, text |
 | 10 | `S_FRIENDS` | chat.rs | Friends list with where each is |
 | 11 | `S_IGNORES` | chat.rs | Ignore list |
 | 12 | `S_NAMES` | chat.rs | Entity id to name (players and residents) |
+| 13 | `S_CLAN` | chat.rs | Your clan (`ClanView`): name, your rank, members with rank and where they are, or the clans inviting you |
 | 20 | `S_ACCOUNT` | auth.rs | Sign-in answer `ACC_*` and the roster (worlds + characters + the account's Graveyard, `FallenEntry`) |
 | 0x20 | `S_PETS` | lib.rs | Pets near you (once a second) |
 | 0x21 | `S_PETBOOK` | lib.rs | Your pets, eggs, incubator (on change) |
 | 0x22 | `S_WORKSHOP` | lib.rs | Your hideout stations (on change) |
-| 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only) |
+| 0x23 | `S_REALMS` | lib.rs | Each realm's island seed and the whole camp list: after joining and whenever a realm is rebuilt (realms are new each time they open) |
+| 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only): players (with mute time left), bans, mutes, reports |
 | 0x32 | `S_RESTART` | restart.rs | Seconds to a planned restart, every 5 s (0 = called off) |
 
 `ACC_*` answers: OK, WRONG, TAKEN, BAD_NAME, LOCKED, VERSION, CHAR_TAKEN, SLOTS, CHAR_BAD_NAME,
@@ -108,3 +110,5 @@ decision.
 | 34 | Hideout crafting stations |
 | 35 | Shop sells everything (`TR_SHOP_BUY` with code) |
 | 36 | Player-to-player trading |
+| 37 | Realms and Pocket Dim are instances: realm seeds in the welcome, `S_REALMS` |
+| 38 | Clans (`S_CLAN`, `KIND_CLAN`), staff mute (`AD_MUTE`/`AD_UNMUTE`, mutes in the panel) |
