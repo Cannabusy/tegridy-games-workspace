@@ -1631,8 +1631,8 @@ green and clan light blue on a sharper minimap. Full reference in `docs/social-a
   Map side ~3,700 tiles at 200 seats (wire limit 4,096, pinned by test). Pocket Dim portals in an
   arc across the north; Wayfinder moved to (0, 11). Lair placement tries 400 spots (was 96) so
   narrow inner rings always get their lairs.
-- Realm names: `terrain::REALM_NAMES` (55 names + lore lines from Austin), by seed, never two
-  alike at once (`unique_name_n` in world.rs); lore on the "Enter" prompt. Protocol 41.
+- Realm names: `terrain::REALM_NAMES` (55 names from Austin's list), by seed, never two alike at
+  once (`unique_name_n` in world.rs). No lore text in the UI (Austin). Protocol 41.
 - Load at a full 1,000 (200 residents + 800 network bots, all on this one container): tick mean
   6.9 ms, p99 10 ms of 33 ms; 7 MB/s out (~56 Mbit/s); 35k monsters across 5 realms (only open
   realms' are live).

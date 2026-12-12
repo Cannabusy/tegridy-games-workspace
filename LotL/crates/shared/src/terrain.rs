@@ -1101,64 +1101,64 @@ fn lay_road(map: &mut [u8], seed: u64, island: i32, total: i32, a: (i32, i32), b
 }
 
 /// A realm's name, from its seed.
-/// Every realm's name and the one line of lore that goes with it (Austin, 2026-12-12). A realm
-/// takes one by its seed; the server makes sure no two open at once share one.
-pub const REALM_NAMES: [(&str, &str); 55] = [
-    ("Terminus", "A reality approaching its final moments of existence."),
-    ("Null", "A dimension where the fundamental laws of existence break down."),
-    ("Avaris", "A fallen kingdom whose inhabitants were cursed with immortality."),
-    ("Neverwhere", "A forgotten dimension removed from recorded history."),
-    ("Earth-404", "A reality erased from dimensional records."),
-    ("Gehenna", "A hellish world inhabited by demons and condemned souls."),
-    ("Paradox", "Multiple timelines forced to coexist within one reality."),
-    ("Babylon", "A technologically advanced megacity controlled by corporations."),
-    ("Mortis", "A civilization where death no longer functions naturally."),
-    ("Uncreation", "A reality actively being dismantled by an unknown cosmic force."),
-    ("Kharos", "An ancient world where gods once fought alongside mortals."),
-    ("Eden", "A failed attempt to genetically engineer a perfect civilization."),
-    ("Sector 9", "A quarantined reality under permanent military lockdown."),
-    ("Earth-0", "The suspected original Earth."),
-    ("Earth-13", "An alternate Earth overrun by supernatural entities."),
-    ("Prometheus", "A world where humanity created artificial gods."),
-    ("Icarus", "A civilization destroyed by its own technological ambition."),
-    ("Providence", "A world governed by an authoritarian artificial intelligence."),
-    ("Arcadia", "A seemingly peaceful civilization hiding a catastrophic secret."),
-    ("Veyra", "A civilization that mastered dimensional travel before mysteriously disappearing."),
-    ("Erevos", "A realm abandoned by its own gods."),
-    ("Oryn", "The remains of one of the oldest civilizations in existence."),
-    ("Naraka", "A prison dimension built to contain immortal beings."),
-    ("Varn", "A kingdom consumed by an endless medieval war."),
-    ("Azrath", "A world ruled by ancient demonic bloodlines."),
-    ("Elyra", "A once-prosperous paradise corrupted by forbidden magic."),
-    ("Tharos", "A civilization built upon the remains of dead gods."),
-    ("Extinction", "An alternate Earth where humanity lost its fight against infection."),
-    ("Oblivion", "A dying universe slowly being erased from existence."),
-    ("Calamity", "A world devastated by a failed dimensional experiment."),
-    ("Aftermath", "A civilization reduced to ruins following nuclear annihilation."),
-    ("Silence", "A world where every living creature vanished overnight."),
-    ("Haven", "A failed sanctuary that became more dangerous than the outside world."),
-    ("Purgatory", "A reality permanently trapped between destruction and rebirth."),
-    ("Ruin", "A collapsed civilization inhabited by scavengers and mutants."),
-    ("Zero", "A reality where the extinction of humanity was absolute."),
-    ("Origin", "Believed to be the birthplace of the multiverse."),
-    ("Nexus", "The central intersection connecting countless realities."),
-    ("Beyond", "A world that exists outside the known multiverse."),
-    ("Entropy", "A dimension experiencing accelerated universal decay."),
-    ("Eclipse", "A world permanently deprived of sunlight."),
-    ("Axiom", "An artificial reality constructed by an unknown intelligence."),
-    ("Anomaly", "A dimension that theoretically cannot exist."),
-    ("Echo", "A distorted reflection of another universe."),
-    ("Zenith", "A civilization that reached the peak of technological evolution."),
-    ("Threshold", "The final reality separating existence from nothingness."),
-    ("Genesis", "An unfinished universe where creation never stopped."),
-    ("Exodus", "A world abandoned by an advanced civilization fleeing something unknown."),
-    ("Malice", "A dimension shaped by the hatred of its inhabitants."),
-    ("Stygia", "A civilization buried beneath eternal darkness."),
-    ("Hollow", "A world populated by beings without souls."),
-    ("Dread", "A reality where nightmares physically manifest."),
-    ("Limbo", "A realm inhabited by those lost during dimensional travel."),
-    ("Abaddon", "A world serving as the breeding ground for destructive entities."),
-    ("Tenebris", "A realm where darkness itself is alive."),
+/// Every realm's name (Austin's list, 2026-12-12). A realm takes one by its seed; the server
+/// makes sure no two open at once share one.
+pub const REALM_NAMES: [&str; 55] = [
+    "Terminus",
+    "Null",
+    "Avaris",
+    "Neverwhere",
+    "Earth-404",
+    "Gehenna",
+    "Paradox",
+    "Babylon",
+    "Mortis",
+    "Uncreation",
+    "Kharos",
+    "Eden",
+    "Sector 9",
+    "Earth-0",
+    "Earth-13",
+    "Prometheus",
+    "Icarus",
+    "Providence",
+    "Arcadia",
+    "Veyra",
+    "Erevos",
+    "Oryn",
+    "Naraka",
+    "Varn",
+    "Azrath",
+    "Elyra",
+    "Tharos",
+    "Extinction",
+    "Oblivion",
+    "Calamity",
+    "Aftermath",
+    "Silence",
+    "Haven",
+    "Purgatory",
+    "Ruin",
+    "Zero",
+    "Origin",
+    "Nexus",
+    "Beyond",
+    "Entropy",
+    "Eclipse",
+    "Axiom",
+    "Anomaly",
+    "Echo",
+    "Zenith",
+    "Threshold",
+    "Genesis",
+    "Exodus",
+    "Malice",
+    "Stygia",
+    "Hollow",
+    "Dread",
+    "Limbo",
+    "Abaddon",
+    "Tenebris",
 ];
 
 /// Which of `REALM_NAMES` an island from this seed is.
@@ -1167,12 +1167,7 @@ pub fn realm_name_index(seed: u64) -> usize {
 }
 
 pub fn realm_name(seed: u64) -> String {
-    REALM_NAMES[realm_name_index(seed)].0.to_string()
-}
-
-/// The lore line of the realm an island from this seed is.
-pub fn realm_lore(seed: u64) -> &'static str {
-    REALM_NAMES[realm_name_index(seed)].1
+    REALM_NAMES[realm_name_index(seed)].to_string()
 }
 
 /// One tick of walking. The server and the predicting client both call exactly this.
@@ -1375,7 +1370,7 @@ mod tests {
         }
         let names: std::collections::HashSet<String> = (0..400u64).map(realm_name).collect();
         assert!(names.len() > REALM_NAMES.len() * 3 / 4, "the seed picks from the whole list");
-        assert!(REALM_NAMES.iter().all(|(n, l)| !n.is_empty() && l.ends_with('.')));
+        assert!(REALM_NAMES.iter().all(|n| !n.is_empty()));
     }
 
     #[test]

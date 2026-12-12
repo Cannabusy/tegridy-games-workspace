@@ -19,9 +19,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Slots** (`kernel/src/seats.rs`): players get the rest of the 1,000 (`Seats::free` =
   `WORLD_CAP` - residents). The first `free` players take empty places; every player past that
   sends a resident on break (it finishes, walks home and logs out) and gets it back on logout.
-- **Realm names** (Austin 2026-12-12): `terrain::REALM_NAMES`, 55 names with a lore line each
+- **Realm names** (Austin 2026-12-12): `terrain::REALM_NAMES`, 55 names from Austin's list
   (Terminus, Null, Avaris, Gehenna, Earth-404 ...), picked by the island's seed; the server never
-  gives two realms the same name at once (`unique_name_n`). The lore shows on the portal prompt.
+  gives two realms the same name at once (`unique_name_n`). No lore text in the UI (Austin: keep
+  UI text short; the lore list was a reference).
 - **Realms** (`terrain::REALMS` 5, Austin): each an island of `sqrt(seats) * 80` tiles (980 at 150 bots,
   1,131 at 200), own seed. A realm opens (portal in Pocket Dim, labelled "Name 54/200") when every
   open one has `REALM_CAP` (200) characters or residents need it (`RESIDENT_SHARE` 75 per realm, so
