@@ -10,7 +10,7 @@ use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Font, Look};
 use lw_draw::platform::*;
 use lw_shared::content::{IDLE, RUN};
-use crate::render::View;
+use crate::render::{View, CLAN_TAG};
 use lw_protocol::{EntityRec, LAIR_MARK, MONSTER_BIT, SELF_COMBAT, SELF_PVP};
 use lw_shared::class::*;
 use lw_shared::dungeon;
@@ -211,6 +211,10 @@ pub struct Hud {
     rmb_was: bool,
     /// The menu open on a friend: their entry, and where it was opened.
     friend_menu: Option<(lw_protocol::chat::Friend, i32, i32)>,
+    /// The Social tab's page: 0 friends, 1 clan, 2 ignored.
+    pub social_page: u8,
+    /// When Leave clan was first clicked: a second click within a few seconds leaves.
+    leave_armed: f64,
     /// The key bindings, to label the slots with.
     pub keys: Keys,
 }
@@ -411,11 +415,35 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     skin::slot(c, x - 2, my - 1, mw + 4, mh + 2, false);
     // Pixels a tile on the map, by zoom step.
     let zoom = [0.5f32, 1.0, 2.0, 3.0, 4.0][(st.map_zoom + 2).clamp(0, 4) as usize];
-    for by in 0..mh / 2 {
-        for bx in 0..mw / 2 {
-            let (sx, sy) = (((bx - mw / 4) as f32 + 0.5) * 2.0 / zoom, ((by - mh / 4) as f32 + 0.5) * 2.0 / zoom);
-            let (tx, ty) = ((p.0 + sx * cos - sy * sin).floor() as i32, (p.1 + sx * sin + sy * cos).floor() as i32);
-            c.fill(x + bx * 2, my + by * 2, 2, 2, TILE_COLOR[g.map.seen(tx, ty, g.space()) as usize % TILE_COLOR.len()]);
+    // Every pixel samples the ground under it (it was a 2x2 block each; Austin wanted the map
+    // sharper), written straight into the canvas.
+    {
+        let inside_now = g.space();
+        let (cw, ch) = (c.w as i32, c.h as i32);
+        let (step_c, step_s) = (cos / zoom, sin / zoom);
+        for py in 0..mh {
+            let yy = my + py;
+            if yy < 0 || yy >= ch {
+                continue;
+            }
+            let sy = (py - mh / 2) as f32 + 0.5;
+            let sx0 = (-(mw / 2)) as f32 + 0.5;
+            // World position of this row's first pixel, then a fixed step per pixel.
+            let (mut wx, mut wy) = (p.0 + (sx0 * cos - sy * sin) / zoom, p.1 + (sx0 * sin + sy * cos) / zoom);
+            let row = (yy * cw) as usize;
+            let mut last = (i32::MIN, i32::MIN, 0u32);
+            for px in 0..mw {
+                let xx = x + px;
+                let (tx, ty) = (wx.floor() as i32, wy.floor() as i32);
+                if (tx, ty) != (last.0, last.1) {
+                    last = (tx, ty, TILE_COLOR[g.map.seen(tx, ty, inside_now) as usize % TILE_COLOR.len()]);
+                }
+                if xx >= 0 && xx < cw {
+                    c.px[row + xx as usize] = last.2;
+                }
+                wx += step_c;
+                wy += step_s;
+            }
         }
     }
     let to_map = |wx: f32, wy: f32| {
@@ -433,6 +461,33 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     for (&id, e) in &g.ents {
         let at = e.at(past);
         dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits }.class() as usize & 7] });
+    }
+    // Your people, over everyone else: friends as small green figures, clan members as light
+    // blue dots, each named when the mouse is on it.
+    for (&id, e) in &g.ents {
+        if id & MONSTER_BIT != 0 || id == g.id {
+            continue;
+        }
+        let (friend, clan) = (g.friend(id), g.clanmate(id));
+        if !friend && !clan {
+            continue;
+        }
+        let at = e.at(past);
+        let (px, py) = to_map(at.0, at.1);
+        if px <= x + 3 || px >= x + mw - 3 || py <= my + 3 || py >= my + mh - 3 {
+            continue;
+        }
+        if friend {
+            mini_icon(c, px, py, &MINI_FRIEND, 0x6FF07A);
+        } else {
+            c.fill(px - 2, py - 2, 5, 5, 0x05080C);
+            c.fill(px - 1, py - 1, 3, 3, 0x7FD0FF);
+        }
+        if (ev.mouse.0 - px).abs() <= 4 && (ev.mouse.1 - py).abs() <= 4 && st.drag.is_none() {
+            let name = g.names.get(&id).cloned().unwrap_or_default();
+            let what = if friend && clan { "Friend, in your clan" } else if friend { "Friend" } else { "Clan member" };
+            map_tip = Some(Tip { name, name_col: if friend { 0x9DFF7A } else { CLAN_TAG }, band: None, lines: vec![(what.to_string(), SOFT)] });
+        }
     }
     // Tiny icons for what you can go to (elite lairs, portals, Pocket Dim's stations), each
     // named in a tooltip when the mouse is on it.
@@ -784,80 +839,199 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             }
         }
         Tab::Social => {
-            use lw_protocol::chat::{FRIENDS_MAX, FRIEND_AWAY, FRIEND_HERE};
+            use lw_protocol::chat::{Friend, CLAN_MAX, FRIENDS_MAX, FRIEND_AWAY, FRIEND_HERE, FRIEND_OFF, RANK_LEADER, RANK_MEMBER, RANK_NAMES, RANK_OFFICER};
             let right_click = ev.rmb && !st.rmb_was;
+            let menu_open = st.friend_menu.is_some();
             let mut ly = top;
-            c.text(body, x, ly, "Friends", FROST);
-            let count = format!("{}/{}", g.friends.len(), FRIENDS_MAX);
-            c.text(small, x + body.width("Friends") + 8, ly + 4, &count, MUTE);
-            if button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Add", st.friend_menu.is_none()) {
-                acts.push(Act::Prompt("/add ".into()));
-            }
-            ly += 30;
-            // Online first (here, then elsewhere), then offline, each by name.
-            let mut list: Vec<&lw_protocol::chat::Friend> = g.friends.iter().collect();
-            list.sort_by_key(|f| (match f.state { FRIEND_HERE => 0, FRIEND_AWAY => 1, _ => 2 }, f.name.to_ascii_lowercase()));
-            let rows = ((quick_y - 60 - ly - 40) / 22).max(1) as usize;
-            if list.is_empty() {
-                for l in ["No friends yet. Press Add and type", "a player's name, or type /add name", "in chat."] {
-                    c.text(small, x, ly, l, MUTE);
-                    ly += 18;
+            // Three small pages: Friends, Clan, Ignored.
+            let pw = (w - 8) / 3;
+            for (k, label) in ["Friends", "Clan", "Ignored"].into_iter().enumerate() {
+                let (px, on) = (x + k as i32 * (pw + 4), st.social_page == k as u8);
+                let hot = !menu_open && inside(ev, px, ly, pw, 24);
+                c.fill(px, ly, pw, 24, if on { 0x1C2C3C } else if hot { 0x15212D } else { 0x0D1620 });
+                c.outline(px, ly, pw, 24, if on { 0x3A5670 } else { 0x22303E });
+                if on {
+                    c.fill(px + 1, ly + 22, pw - 2, 2, ACCENT);
+                }
+                c.text(small, px + (pw - small.width(label)) / 2, ly + 4, label, if on { FROST } else if hot { SOFT } else { MUTE });
+                if hot && ev.click {
+                    st.social_page = k as u8;
                 }
             }
-            for f in list.iter().take(rows) {
-                let over = st.friend_menu.is_none() && inside(ev, x - 4, ly - 2, w + 8, 22);
-                if over {
-                    c.shade(x - 4, ly - 2, w + 8, 22, 0x2C4458, 200);
+            ly += 34;
+            // Where someone is: a dot, the words and their colour.
+            let place_of = |f: &Friend| match f.state {
+                FRIEND_HERE => (0x58D36E, "Here".to_string(), HAZE),
+                FRIEND_AWAY => (0xFFB648, f.world.clone(), RESIN),
+                _ => (0x4A5866, "Offline".to_string(), MUTE),
+            };
+            let order = |f: &Friend| match f.state {
+                FRIEND_HERE => 0,
+                FRIEND_AWAY => 1,
+                _ => 2,
+            };
+            match st.social_page {
+                1 => {
+                    let clan = &g.clan;
+                    if clan.name.is_empty() {
+                        c.text(body, x, ly, "Clan", FROST);
+                        if button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Create", !menu_open) {
+                            acts.push(Act::Prompt("/clan create ".into()));
+                        }
+                        ly += 30;
+                        for l in ["You are not in a clan. Press Create", "and type a name, or join a clan", "that invites you."] {
+                            c.text(small, x, ly, l, MUTE);
+                            ly += 18;
+                        }
+                        if !clan.invites.is_empty() {
+                            ly += 10;
+                            c.fill(x, ly - 6, w, 1, 0x2C4458);
+                            c.text(small, x, ly, "Invites", SOFT);
+                            ly += 22;
+                        }
+                        for inv in &clan.invites {
+                            if ly + 24 > quick_y - 8 {
+                                break;
+                            }
+                            c.text(small, x + 2, ly + 3, &clip_text(small, inv, w - 120), CLAN_TAG);
+                            if button(c, small, ev, x + w - 112, ly, 56, 22, "Join", !menu_open) {
+                                acts.push(Act::Say(format!("/clan join {inv}")));
+                            }
+                            if button(c, small, ev, x + w - 52, ly, 52, 22, "No", !menu_open) {
+                                acts.push(Act::Say(format!("/clan decline {inv}")));
+                            }
+                            ly += 26;
+                        }
+                    } else {
+                        c.text(body, x, ly, &clip_text(body, &clan.name, w - 80), CLAN_TAG);
+                        let officer = clan.rank >= RANK_OFFICER;
+                        if officer && button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Invite", !menu_open && clan.members.len() < CLAN_MAX) {
+                            acts.push(Act::Prompt("/clan invite ".into()));
+                        }
+                        ly += 22;
+                        let on = clan.members.iter().filter(|(f, _)| f.state != FRIEND_OFF).count();
+                        c.text(small, x, ly, &format!("{} members, {on} online. You are {}.", clan.members.len(), RANK_NAMES[clan.rank as usize % 3].to_ascii_lowercase()), MUTE);
+                        ly += 24;
+                        let mut list: Vec<&(Friend, u8)> = clan.members.iter().collect();
+                        list.sort_by_key(|(f, r)| (order(f), std::cmp::Reverse(*r), f.name.to_ascii_lowercase()));
+                        let rows = ((quick_y - 64 - ly) / 22).max(1) as usize;
+                        for (f, rank) in list.iter().take(rows) {
+                            let me = g.names.get(&g.id).is_some_and(|n| f.name.eq_ignore_ascii_case(n));
+                            let over = !menu_open && inside(ev, x - 4, ly - 2, w + 8, 22);
+                            if over {
+                                c.shade(x - 4, ly - 2, w + 8, 22, 0x2C4458, 200);
+                            }
+                            let (dot, place, place_col) = place_of(f);
+                            c.disc((x + 5) as f32, (ly + 9) as f32, 4.0, dot, 256);
+                            let tag = match *rank {
+                                RANK_LEADER => "Leader",
+                                RANK_OFFICER => "Officer",
+                                _ => "",
+                            };
+                            let name_w = w - 20 - small.width(&place) - 6 - if tag.is_empty() { 0 } else { small.width(tag) + 6 };
+                            let shown = clip_text(small, &f.name, name_w);
+                            let nw = c.text(small, x + 16, ly + 1, &shown, if f.state == FRIEND_OFF { MUTE } else if me { CLAN_TAG } else { FROST });
+                            if !tag.is_empty() {
+                                c.text(small, x + 22 + nw, ly + 1, tag, if *rank == RANK_LEADER { 0xE8C060 } else { ACCENT });
+                            }
+                            c.text(small, x + w - small.width(&place), ly + 1, &place, place_col);
+                            if over && ev.click && !me {
+                                acts.push(Act::Prompt(format!("/w {} ", f.name)));
+                            }
+                            if over && right_click && !me {
+                                st.friend_menu = Some((Friend { name: f.name.clone(), state: f.state, world: f.world.clone() }, ev.mouse.0, ev.mouse.1));
+                            }
+                            ly += 22;
+                        }
+                        if list.len() > rows {
+                            c.text(small, x, ly, &format!("and {} more", list.len() - rows), MUTE);
+                        }
+                        // At the bottom: how to talk to the clan, and leaving (a second click).
+                        let by = quick_y - 58;
+                        c.text(small, x, by, "Type /c message to talk to your clan.", MUTE);
+                        let armed = now - st.leave_armed < 3.0;
+                        let label = if armed { "Click again to leave" } else { "Leave clan" };
+                        if button(c, small, ev, x, by + 22, w, 24, label, !menu_open) {
+                            if armed {
+                                acts.push(Act::Say("/clan leave".into()));
+                                st.leave_armed = 0.0;
+                            } else {
+                                st.leave_armed = now;
+                            }
+                        }
+                    }
                 }
-                let (dot, place, place_col) = match f.state {
-                    FRIEND_HERE => (0x58D36E, "Here".to_string(), HAZE),
-                    FRIEND_AWAY => (0xFFB648, f.world.clone(), RESIN),
-                    _ => (0x4A5866, "Offline".to_string(), MUTE),
-                };
-                c.disc((x + 5) as f32, (ly + 9) as f32, 4.0, dot, 256);
-                let name_w = w - 20 - small.width(&place) - 6;
-                c.text(small, x + 16, ly + 1, &clip_text(small, &f.name, name_w), if f.state == lw_protocol::chat::FRIEND_OFF { MUTE } else { FROST });
-                c.text(small, x + w - small.width(&place), ly + 1, &place, place_col);
-                if over && ev.click {
-                    acts.push(Act::Prompt(format!("/w {} ", f.name)));
+                2 => {
+                    // The ignore list: their chat and whispers never reach you.
+                    c.text(body, x, ly, "Ignored", FROST);
+                    c.text(small, x + body.width("Ignored") + 8, ly + 4, &format!("{}", g.ignored.len()), MUTE);
+                    if button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Add", !menu_open) {
+                        acts.push(Act::Prompt("/ignore ".into()));
+                    }
+                    ly += 30;
+                    if g.ignored.is_empty() {
+                        c.text(small, x, ly, "Nobody yet. Or type /ignore name.", MUTE);
+                    }
+                    let room = ((quick_y - 20 - ly) / 24).max(0) as usize;
+                    for name in g.ignored.iter().take(room) {
+                        c.text(small, x + 4, ly + 1, &clip_text(small, name, w - 90), SOFT);
+                        if button(c, small, ev, x + w - 80, ly - 2, 80, 22, "Unignore", !menu_open) {
+                            acts.push(Act::Say(format!("/unignore {name}")));
+                        }
+                        ly += 24;
+                    }
                 }
-                if over && right_click {
-                    st.friend_menu = Some(((*f).clone(), ev.mouse.0, ev.mouse.1));
+                _ => {
+                    c.text(body, x, ly, "Friends", FROST);
+                    let count = format!("{}/{}", g.friends.len(), FRIENDS_MAX);
+                    c.text(small, x + body.width("Friends") + 8, ly + 4, &count, MUTE);
+                    if button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Add", !menu_open) {
+                        acts.push(Act::Prompt("/add ".into()));
+                    }
+                    ly += 30;
+                    // Online first (here, then elsewhere), then offline, each by name.
+                    let mut list: Vec<&Friend> = g.friends.iter().collect();
+                    list.sort_by_key(|f| (order(f), f.name.to_ascii_lowercase()));
+                    let rows = ((quick_y - 60 - ly) / 22).max(1) as usize;
+                    if list.is_empty() {
+                        for l in ["No friends yet. Press Add and type", "a player's name, or type /add name", "in chat."] {
+                            c.text(small, x, ly, l, MUTE);
+                            ly += 18;
+                        }
+                    }
+                    for f in list.iter().take(rows) {
+                        let over = !menu_open && inside(ev, x - 4, ly - 2, w + 8, 22);
+                        if over {
+                            c.shade(x - 4, ly - 2, w + 8, 22, 0x2C4458, 200);
+                        }
+                        let (dot, place, place_col) = place_of(f);
+                        c.disc((x + 5) as f32, (ly + 9) as f32, 4.0, dot, 256);
+                        let name_w = w - 20 - small.width(&place) - 6;
+                        c.text(small, x + 16, ly + 1, &clip_text(small, &f.name, name_w), if f.state == FRIEND_OFF { MUTE } else { FROST });
+                        c.text(small, x + w - small.width(&place), ly + 1, &place, place_col);
+                        if over && ev.click {
+                            acts.push(Act::Prompt(format!("/w {} ", f.name)));
+                        }
+                        if over && right_click {
+                            st.friend_menu = Some(((*f).clone(), ev.mouse.0, ev.mouse.1));
+                        }
+                        ly += 22;
+                    }
+                    if list.len() > rows {
+                        c.text(small, x, ly, &format!("and {} more", list.len() - rows), MUTE);
+                        ly += 18;
+                    }
+                    if !list.is_empty() {
+                        ly += 6;
+                        for l in ["Click a friend to message them.", "Right-click for more."] {
+                            c.text(small, x, ly, l, MUTE);
+                            ly += 18;
+                        }
+                    }
                 }
-                ly += 22;
             }
-            if list.len() > rows {
-                c.text(small, x, ly, &format!("and {} more", list.len() - rows), MUTE);
-                ly += 18;
-            }
-            if !list.is_empty() {
-                ly += 6;
-                for l in ["Click a friend to message them.", "Right-click for more."] {
-                    c.text(small, x, ly, l, MUTE);
-                    ly += 18;
-                }
-            }
-            // The ignore list: their chat and whispers never reach you.
-            ly += 12;
-            c.fill(x, ly - 6, w, 1, 0x2C4458);
-            c.text(body, x, ly, "Ignored", FROST);
-            c.text(small, x + body.width("Ignored") + 8, ly + 4, &format!("{}", g.ignored.len()), MUTE);
-            if button(c, small, ev, x + w - 64, ly - 2, 64, 24, "Add", st.friend_menu.is_none()) {
-                acts.push(Act::Prompt("/ignore ".into()));
-            }
-            ly += 30;
-            if g.ignored.is_empty() {
-                c.text(small, x, ly, "Nobody yet. Or type /ignore name.", MUTE);
-            }
-            let room = ((quick_y - 20 - ly) / 22).max(0) as usize;
-            for name in g.ignored.iter().take(room) {
-                c.text(small, x + 4, ly + 1, &clip_text(small, name, w - 90), SOFT);
-                if button(c, small, ev, x + w - 80, ly - 2, 80, 22, "Unignore", st.friend_menu.is_none()) {
-                    acts.push(Act::Say(format!("/unignore {name}")));
-                }
-                ly += 24;
-            }
-            // The menu on a friend: message, join their world, remove.
+            // The menu on a friend or clan member: message, teleport, join their world, and
+            // what you may do to them.
             if let Some((f, mx, my)) = st.friend_menu.clone() {
                 let mut items: Vec<(String, Act)> = vec![(format!("Message {}", f.name), Act::Prompt(format!("/w {} ", f.name)))];
                 if f.state == FRIEND_HERE {
@@ -866,7 +1040,31 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 if f.state == FRIEND_AWAY {
                     items.push((format!("Hop to {} ({})", f.name, f.world), Act::HopTo(f.world.clone(), f.name.clone())));
                 }
-                items.push((format!("Remove {}", f.name), Act::Say(format!("/del {}", f.name))));
+                let is_friend = g.friends.iter().any(|q| q.name.eq_ignore_ascii_case(&f.name));
+                if st.social_page == 1 {
+                    let mine = g.clan.rank;
+                    let theirs = g.clan.members.iter().find(|(m, _)| m.name.eq_ignore_ascii_case(&f.name)).map_or(RANK_MEMBER, |m| m.1);
+                    if mine == RANK_LEADER && theirs == RANK_MEMBER {
+                        items.push((format!("Make {} an officer", f.name), Act::Say(format!("/clan promote {}", f.name))));
+                    }
+                    if mine == RANK_LEADER && theirs == RANK_OFFICER {
+                        items.push((format!("Make {} a member", f.name), Act::Say(format!("/clan demote {}", f.name))));
+                    }
+                    if mine == RANK_LEADER {
+                        items.push((format!("Make {} leader", f.name), Act::Say(format!("/clan leader {}", f.name))));
+                    }
+                    if mine >= RANK_OFFICER && theirs < mine {
+                        items.push((format!("Remove {} from the clan", f.name), Act::Say(format!("/clan kick {}", f.name))));
+                    }
+                    if !is_friend {
+                        items.push((format!("Add {} as a friend", f.name), Act::Say(format!("/add {}", f.name))));
+                    }
+                } else {
+                    items.push((format!("Remove {}", f.name), Act::Say(format!("/del {}", f.name))));
+                    if g.clan.rank >= RANK_OFFICER && !g.clan.name.is_empty() && !g.clan.members.iter().any(|(m, _)| m.name.eq_ignore_ascii_case(&f.name)) {
+                        items.push((format!("Invite {} to the clan", f.name), Act::Say(format!("/clan invite {}", f.name))));
+                    }
+                }
                 items.push((format!("Ignore {}", f.name), Act::Say(format!("/ignore {}", f.name))));
                 let mw = items.iter().map(|(t, _)| small.width(t)).max().unwrap_or(0) + 20;
                 let mh = items.len() as i32 * 22 + 6;
@@ -1211,6 +1409,8 @@ const MINI_BENCH: [&str; 4] = ["#######", "#######", ".#...#.", ".#...#."];
 const MINI_FLASK: [&str; 6] = ["..#..", "..#..", ".###.", "#####", "#####", ".###."];
 const MINI_CAVE: [&str; 5] = [".###.", "#####", "##.##", "#...#", "#...#"];
 const MINI_STAR: [&str; 5] = ["..#..", ".###.", "#####", ".###.", "..#.."];
+/// A friend: a tiny figure (head and shoulders).
+const MINI_FRIEND: [&str; 4] = [".#.", "###", ".#.", "#.#"];
 
 /// A tiny minimap icon centred on (cx, cy): its pixels in `col` over a black rim.
 fn mini_icon(c: &mut Canvas, cx: i32, cy: i32, pat: &[&str], col: u32) {

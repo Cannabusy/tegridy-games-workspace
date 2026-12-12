@@ -1555,7 +1555,24 @@ RuneScape-style trades between players, only in Pocket Dim (not hideouts, not re
   `a_realm_is_rebuilt_from_a_new_seed` (terrain), and the Pocket Dim checks in
   `a_seed_is_a_world_and_different_seeds_differ`.
 
-### 2026-12-12: daily missions, world events, battle pass and login calendar (protocol 38)
+### Clans, staff mute and minimap ally icons (2026-12-12, protocol 38)
+
+Austin: clans only (no parties), mute is a staff-only punishment (players have ignore), friends
+green and clan light blue on a sharper minimap. Full reference in `docs/social-and-admin.md`.
+- **Clans** (`server/src/clans.rs`): `/clan create|invite|join|decline|leave|kick|promote|demote|leader|disband`,
+  `/c text` for clan chat (also across worlds via `clanmail/`). Files `clans/<slug>.tsv` beside
+  `users.tsv`. Ranks Member/Officer/Leader, 50 members. `S_CLAN` (`ClanView`) to each member on
+  change. `/tp` works for clan members too.
+- **Client**: Social tab has Friends / Clan / Ignored pages; clan members draw solid with a light
+  blue outline (`Game::clanmate`, `render::CLAN_GLOW`); clan chat lines light blue.
+- **Mute**: `AD_MUTE` (minutes, 0 = until lifted) / `AD_UNMUTE`; `mutes.tsv` beside `users.tsv`;
+  blocks world chat, whispers, clan chat. Admin panel: buttons on a player, new Mutes tab.
+- **Minimap**: every pixel samples the ground (was 2x2 blocks); friends = green figure, clan =
+  light blue dot, named on hover.
+- **Headless**: `--tab clan|ignored`, `--admin-tab mutes`, `--admin-do "12:60:"` mutes the first
+  other player for an hour.
+
+### 2026-12-12: daily missions, world events, battle pass and login calendar (protocol 39)
 
 - The Wayfinder in Pocket Dim (`town::WAYFINDER`): three random daily missions (kill X of Y,
   slay elites, bring materials or a piece of gear, clear a dungeon N times), a swap a day, a
@@ -1567,4 +1584,3 @@ RuneScape-style trades between players, only in Pocket Dim (not hideouts, not re
   `S_JOURNEY` / `ACT_JOURNEY`. Eight event bosses added to `enemies.json`. Details:
   docs/gameplay.md "Missions, events, battle pass". Tests: `kernel/tests/journey.rs`,
   `journey::tests`, the hostile-commands fuzz covers `Command::Journey`.
-

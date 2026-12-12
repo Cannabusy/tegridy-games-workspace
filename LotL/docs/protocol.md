@@ -1,6 +1,6 @@
 # Protocol
 
-Current version: **`PROTOCOL = 38`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+Current version: **`PROTOCOL = 39`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
 
 ## Rules
 
@@ -45,17 +45,18 @@ Current version: **`PROTOCOL = 38`** (`crates/protocol/src/lib.rs`). Checked 202
 | 5 | `S_PORTALS` | lib.rs | Once a second: portals near you (12 bytes: x, y, dungeon, seconds left, slot, players inside, seed), each realm's state (6 bytes: up/shut flags, population, elites slain/needed, seconds to collapse, open Abyss gates), a bit per lair with its boss alive |
 | 6 | `S_TRADE` | trade.rs | Bank, Market offers, quote, board; only in safe places, only on change |
 | 7 | `S_BARTER` | trade.rs | Player trade state (`BarterState`) |
-| 9 | `S_CHAT` | chat.rs | Kind (world, whisper from/to, notice, `KIND_TRADE`), class, speaker, name, text |
+| 9 | `S_CHAT` | chat.rs | Kind (world, whisper from/to, notice, `KIND_TRADE`, `KIND_CLAN`), class, speaker, name, text |
 | 10 | `S_FRIENDS` | chat.rs | Friends list with where each is |
 | 11 | `S_IGNORES` | chat.rs | Ignore list |
 | 12 | `S_NAMES` | chat.rs | Entity id to name (players and residents) |
+| 13 | `S_CLAN` | chat.rs | Your clan (`ClanView`): name, your rank, members with rank and where they are, or the clans inviting you |
 | 20 | `S_ACCOUNT` | auth.rs | Sign-in answer `ACC_*` and the roster (worlds + characters + the account's Graveyard, `FallenEntry`) |
 | 0x20 | `S_PETS` | lib.rs | Pets near you (once a second) |
 | 0x21 | `S_PETBOOK` | lib.rs | Your pets, eggs, incubator (on change) |
 | 0x22 | `S_WORKSHOP` | lib.rs | Your hideout stations (on change) |
 | 0x23 | `S_REALMS` | lib.rs | Each realm's island seed and the whole camp list: after joining and whenever a realm is rebuilt (realms are new each time they open) |
 | 0x24 | `S_JOURNEY` | lib.rs | Your missions, battle pass and login calendar (`journey::Journey::encode`), then the world event (`EventView`, 15 bytes): on joining and on change |
-| 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only) |
+| 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only): players (with mute time left), bans, mutes, reports |
 | 0x32 | `S_RESTART` | restart.rs | Seconds to a planned restart, every 5 s (0 = called off) |
 
 `ACC_*` answers: OK, WRONG, TAKEN, BAD_NAME, LOCKED, VERSION, CHAR_TAKEN, SLOTS, CHAR_BAD_NAME,
@@ -111,4 +112,5 @@ decision.
 | 35 | Shop sells everything (`TR_SHOP_BUY` with code) |
 | 36 | Player-to-player trading |
 | 37 | Realms and Pocket Dim are instances: realm seeds in the welcome, `S_REALMS` |
-| 38 | Daily missions, battle pass, login calendar and world events: `S_JOURNEY`, `ACT_JOURNEY` |
+| 38 | Clans (`S_CLAN`, `KIND_CLAN`), staff mute (`AD_MUTE`/`AD_UNMUTE`, mutes in the panel) |
+| 39 | Daily missions, battle pass, login calendar and world events: `S_JOURNEY`, `ACT_JOURNEY` |

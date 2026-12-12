@@ -44,6 +44,14 @@ pub const AD_ANNOUNCE: u8 = 9;
 pub const AD_ITEM: u8 = 10;
 /// Spawn enemy kind `arg & 0xFF` at tier `arg >> 8` beside you.
 pub const AD_SPAWN: u8 = 11;
+/// Mute the target's account: no world chat, whispers or clan chat for `arg` minutes (0:
+/// until lifted). `text`: a reason, for the log and the player. Staff only; players have
+/// their own ignore lists.
+pub const AD_MUTE: u8 = 12;
+/// Lift the mute on the account named in `text`.
+pub const AD_UNMUTE: u8 = 13;
+/// A mute's time left when it never ends on its own.
+pub const MUTE_FOREVER: u32 = u32::MAX;
 
 /// The most gold one grant gives.
 pub const GOLD_MAX: u32 = 1_000_000;
@@ -116,6 +124,8 @@ pub struct PanelPlayer {
     pub name: String,
     /// Where they are, in words (Pocket Dim, Realm 2, a dungeon, the hideout).
     pub place: String,
+    /// Seconds left on their mute: 0 if not muted, `MUTE_FOREVER` until lifted.
+    pub muted: u32,
 }
 
 /// What the panel shows.
@@ -125,6 +135,8 @@ pub struct Panel {
     pub me: u16,
     pub players: Vec<PanelPlayer>,
     pub bans: Vec<String>,
+    /// Muted accounts and the seconds left on each (`MUTE_FOREVER`: until lifted).
+    pub mutes: Vec<(String, u32)>,
     /// The newest bug reports, newest first, each one line.
     pub reports: Vec<String>,
 }
@@ -132,6 +144,7 @@ pub struct Panel {
 /// The most of each list one panel message carries.
 pub const PANEL_PLAYERS: usize = 200;
 pub const PANEL_BANS: usize = 60;
+pub const PANEL_MUTES: usize = 60;
 pub const PANEL_REPORTS: usize = 30;
 
 impl Panel {
@@ -150,10 +163,16 @@ impl Panel {
             out.extend_from_slice(&p.level.to_le_bytes());
             text(&mut out, &p.name, 32);
             text(&mut out, &p.place, 32);
+            out.extend_from_slice(&p.muted.to_le_bytes());
         }
         out.push(self.bans.len().min(PANEL_BANS) as u8);
         for b in self.bans.iter().take(PANEL_BANS) {
             text(&mut out, b, 32);
+        }
+        out.push(self.mutes.len().min(PANEL_MUTES) as u8);
+        for (m, left) in self.mutes.iter().take(PANEL_MUTES) {
+            text(&mut out, m, 32);
+            out.extend_from_slice(&left.to_le_bytes());
         }
         out.push(self.reports.len().min(PANEL_REPORTS) as u8);
         for r in self.reports.iter().take(PANEL_REPORTS) {
@@ -175,6 +194,10 @@ impl Panel {
             *at += 2;
             Some(u16::from_le_bytes(b.get(*at - 2..*at)?.try_into().ok()?))
         };
+        let u32_at = |at: &mut usize| -> Option<u32> {
+            *at += 4;
+            Some(u32::from_le_bytes(b.get(*at - 4..*at)?.try_into().ok()?))
+        };
         let text = |at: &mut usize| -> Option<String> {
             let n = u16_at(at)? as usize;
             *at += n;
@@ -185,10 +208,15 @@ impl Panel {
             let ch = u16_at(&mut at)?;
             let class = byte(&mut at)?;
             let level = u16_at(&mut at)?;
-            p.players.push(PanelPlayer { ch, class, level, name: text(&mut at)?, place: text(&mut at)? });
+            let (name, place) = (text(&mut at)?, text(&mut at)?);
+            p.players.push(PanelPlayer { ch, class, level, name, place, muted: u32_at(&mut at)? });
         }
         for _ in 0..byte(&mut at)? {
             p.bans.push(text(&mut at)?);
+        }
+        for _ in 0..byte(&mut at)? {
+            let name = text(&mut at)?;
+            p.mutes.push((name, u32_at(&mut at)?));
         }
         for _ in 0..byte(&mut at)? {
             p.reports.push(text(&mut at)?);
@@ -227,8 +255,9 @@ mod tests {
 
         let p = Panel {
             me: 3,
-            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into() }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into() }],
+            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into(), muted: 0 }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into(), muted: 3600 }],
             bans: vec!["spammer".into()],
+            mutes: vec![("bob".into(), 3600), ("loud".into(), MUTE_FOREVER)],
             reports: vec!["2026-12-11 10:00  bob  Realm 1 (20, 30)  stuck in a wall".into()],
         };
         assert_eq!(Panel::decode(&p.encode()), Some(p));

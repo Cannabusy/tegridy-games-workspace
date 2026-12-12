@@ -53,6 +53,8 @@ pub const KIND_NOTICE: u8 = 3;
 /// A player (`id`, `name`) asks you to trade: clicking the line, or the card it brings up,
 /// asks them back.
 pub const KIND_TRADE: u8 = 4;
+/// Said to your clan (`/c text`), from this world or another (then `id` is `NOBODY`).
+pub const KIND_CLAN: u8 = 5;
 
 /// A line of chat as the client gets it. `id` is the speaker's character (its entity id on
 /// this world), or `NOBODY` for a whisper from another world or a notice.
@@ -108,6 +110,11 @@ pub enum Command<'a> {
     /// `/ignore name`: hide their chat and whispers. `/unignore name` undoes it.
     Ignore(&'a str),
     Unignore(&'a str),
+    /// `/c text`: say it to your clan, wherever its members are.
+    ClanSay(&'a str),
+    /// `/clan verb rest`: found, invite, join, leave and run a clan (see `server/src/clans.rs`).
+    /// `/clan` alone asks what the commands are.
+    Clan(&'a str, &'a str),
     /// `/admin`: open the admin panel. Only admin accounts get it; for anyone else the server
     /// answers as it does to `Unknown`.
     Admin,
@@ -127,6 +134,11 @@ pub fn command(text: &str) -> Option<Command<'_>> {
         "ignore" | "block" if !name.is_empty() => Command::Ignore(name),
         "unignore" | "unblock" if !name.is_empty() => Command::Unignore(name),
         "admin" if name.is_empty() => Command::Admin,
+        "c" | "cc" | "clanchat" if !rest.trim().is_empty() => Command::ClanSay(rest.trim()),
+        "clan" | "guild" => {
+            let (sub, arg) = rest.trim().split_once(' ').unwrap_or((rest.trim(), ""));
+            Command::Clan(sub, arg.trim())
+        }
         _ => Command::Unknown,
     })
 }
@@ -209,6 +221,10 @@ mod tests {
         assert_eq!(command("/dance"), Some(Command::Unknown));
         assert_eq!(command("/ADMIN"), Some(Command::Admin));
         assert_eq!(command("/admin x"), Some(Command::Unknown));
+        assert_eq!(command("/c  hello all"), Some(Command::ClanSay("hello all")));
+        assert_eq!(command("/c"), Some(Command::Unknown));
+        assert_eq!(command("/clan create  Iron Wolves"), Some(Command::Clan("create", "Iron Wolves")));
+        assert_eq!(command("/clan"), Some(Command::Clan("", "")));
     }
 
     #[test]
@@ -293,5 +309,112 @@ mod names_tests {
         let i = vec!["Rude".to_string(), "Spammer".to_string()];
         assert_eq!(decode_ignores(&encode_ignores(&i)), Some(i));
         assert_eq!(command("/ignore Bob"), Some(Command::Ignore("Bob")));
+    }
+}
+
+// ---- Clans ----------------------------------------------------------------------------------
+
+/// Your clan: its name, your rank, its members and where they are, and the clans that have
+/// invited you. Sent when any of it changes.
+pub const S_CLAN: u8 = 13;
+/// The most members one clan has.
+pub const CLAN_MAX: usize = 50;
+/// A clan's name: letters, digits and single spaces, this many characters.
+pub const CLAN_NAME_MIN: usize = 3;
+pub const CLAN_NAME_MAX: usize = 20;
+/// Ranks, lowest first. Officers invite and remove members; the leader also promotes,
+/// demotes, hands the clan on and disbands it.
+pub const RANK_MEMBER: u8 = 0;
+pub const RANK_OFFICER: u8 = 1;
+pub const RANK_LEADER: u8 = 2;
+pub const RANK_NAMES: [&str; 3] = ["Member", "Officer", "Leader"];
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClanView {
+    /// Empty when you are in no clan.
+    pub name: String,
+    pub rank: u8,
+    /// Each member: their rank, and where they are (`FRIEND_*`, world).
+    pub members: Vec<(Friend, u8)>,
+    /// Clans that have invited you.
+    pub invites: Vec<String>,
+}
+
+/// Is `name` a fair clan name? Letters, digits and single spaces, no space at either end.
+pub fn clan_name_ok(name: &str) -> bool {
+    (CLAN_NAME_MIN..=CLAN_NAME_MAX).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' ') && !name.starts_with(' ') && !name.ends_with(' ') && !name.contains("  ")
+}
+
+impl ClanView {
+    /// `S_CLAN, name, rank, member count, each (rank, state, name, world), invite count, each name`.
+    pub fn encode(&self) -> Vec<u8> {
+        let text = |out: &mut Vec<u8>, s: &str, max: usize| {
+            let s = cut(s, max);
+            out.push(s.len() as u8);
+            out.extend_from_slice(s.as_bytes());
+        };
+        let mut out = vec![S_CLAN];
+        text(&mut out, &self.name, 32);
+        out.push(self.rank);
+        out.push(self.members.len().min(CLAN_MAX) as u8);
+        for (f, rank) in self.members.iter().take(CLAN_MAX) {
+            out.push(*rank);
+            out.push(f.state);
+            text(&mut out, &f.name, 32);
+            text(&mut out, &f.world, 48);
+        }
+        out.push(self.invites.len().min(20) as u8);
+        for i in self.invites.iter().take(20) {
+            text(&mut out, i, 32);
+        }
+        out
+    }
+
+    pub fn decode(b: &[u8]) -> Option<ClanView> {
+        if b.first() != Some(&S_CLAN) {
+            return None;
+        }
+        let mut at = 1;
+        let byte = |at: &mut usize| -> Option<u8> {
+            *at += 1;
+            b.get(*at - 1).copied()
+        };
+        let text = |at: &mut usize| -> Option<String> {
+            let n = *b.get(*at)? as usize;
+            let s = b.get(*at + 1..*at + 1 + n)?;
+            *at += 1 + n;
+            Some(String::from_utf8_lossy(s).into_owned())
+        };
+        let mut v = ClanView { name: text(&mut at)?, rank: byte(&mut at)?, ..ClanView::default() };
+        for _ in 0..byte(&mut at)? {
+            let rank = byte(&mut at)?;
+            let state = byte(&mut at)?;
+            let name = text(&mut at)?;
+            let world = text(&mut at)?;
+            v.members.push((Friend { name, state, world }, rank));
+        }
+        for _ in 0..byte(&mut at)? {
+            v.invites.push(text(&mut at)?);
+        }
+        Some(v)
+    }
+}
+
+#[cfg(test)]
+mod clan_tests {
+    use super::*;
+
+    #[test]
+    fn clan_round_trip_and_names() {
+        let v = ClanView {
+            name: "Iron Wolves".into(),
+            rank: RANK_OFFICER,
+            members: vec![(Friend { name: "Austin".into(), state: FRIEND_HERE, world: "US North East 1".into() }, RANK_LEADER), (Friend { name: "Bob".into(), state: FRIEND_OFF, world: String::new() }, RANK_MEMBER)],
+            invites: vec!["Night Owls".into()],
+        };
+        assert_eq!(ClanView::decode(&v.encode()), Some(v));
+        assert_eq!(ClanView::decode(&ClanView::default().encode()), Some(ClanView::default()));
+        assert!(clan_name_ok("Iron Wolves") && clan_name_ok("abc"));
+        assert!(!clan_name_ok("ab") && !clan_name_ok(" Iron") && !clan_name_ok("Iron  Wolves") && !clan_name_ok("Iron-Wolves") && !clan_name_ok(&"x".repeat(21)));
     }
 }

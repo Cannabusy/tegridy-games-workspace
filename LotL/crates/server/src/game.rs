@@ -211,6 +211,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut last_names: Vec<u8> = Vec::new();
     let mut social = crate::social::Social::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     let mut social_due = false;
+    let mut clans = crate::clans::Clans::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     // When each character may next teleport to a friend.
     let mut tp_ready: HashMap<u32, Instant> = HashMap::new();
     let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), accounts_dir: cfg.accounts_dir.clone(), ..Owners::default() };
@@ -221,6 +222,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // connection (to kick it), the report limits and the logs.
     let mut admins = crate::admin::NameList::admins(&cfg.accounts_dir);
     let mut bans = crate::admin::NameList::bans(&cfg.accounts_dir);
+    let mut mutes = crate::admin::MuteList::open(&cfg.accounts_dir);
     let mut links: HashMap<u32, (usize, u64)> = HashMap::new();
     let logs = crate::reports::Logs::start(cfg.data.clone());
     let mut desk = crate::reports::Desk::new(crate::reports::tail(&cfg.data, "reports", lw_protocol::admin::PANEL_REPORTS).into_iter().map(|l| l.replace('\t', "  ")).collect());
@@ -319,6 +321,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         }
                         pilots.insert(ch, Pilot::default());
                         social.joined(ch);
+                        clans.joined(ch);
                         last_names.clear();
                         social_due = true;
                     }
@@ -410,7 +413,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     use lw_protocol::chat::{command, encode_line, Command, KIND_NOTICE, KIND_WORLD, NOBODY};
                     let online = online_players(&h, &accounts, &owners);
                     if let Some(who) = online.iter().find(|o| o.ch == ch) {
-                        let out = match command(&text) {
+                        let cmd = command(&text);
+                        // A muted account says nothing aloud, in whispers or to its clan.
+                        let speaks = matches!(cmd, None | Some(Command::Whisper(..) | Command::ClanSay(_)));
+                        let muted = if speaks { mutes.left(&who.account) } else { None };
+                        let out = match cmd {
+                            _ if muted.is_some() => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &format!("You are muted {}.", crate::admin::mute_words(muted.unwrap_or(0)))))],
                             None => {
                                 shared.chat.lock().unwrap().push(encode_line(KIND_WORLD, who.class, ch as u16, &who.name, &text));
                                 Vec::new()
@@ -420,13 +428,15 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             Some(Command::Remove(name)) => social.change(who, name, false, &online),
                             Some(Command::Ignore(name)) => social.ignore(who, name, true),
                             Some(Command::Unignore(name)) => social.ignore(who, name, false),
+                            Some(Command::ClanSay(said)) => clans.say(who, said, &online, &social),
+                            Some(Command::Clan(verb, arg)) => clans.command(who, verb, arg, &online, &social),
                             Some(Command::Teleport(name)) => {
                                 // To a friend out in a realm of this world, once every TP_COOLDOWN.
                                 let say = |t: String| vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &t))];
                                 let here = online.iter().find(|o| o.account.eq_ignore_ascii_case(name) || o.name.eq_ignore_ascii_case(name));
                                 let wait = tp_ready.get(&ch).map_or(0, |t: &Instant| t.saturating_duration_since(Instant::now()).as_secs());
                                 match here {
-                                    _ if !social.is_friend(&who.account, name) => say(format!("You can only teleport to friends. Add {name} first.")),
+                                    _ if !social.is_friend(&who.account, name) && !clans.same(&who.name, name) => say(format!("You can only teleport to friends and clan members. Add {name} first.")),
                                     _ if wait > 0 => say(format!("You can teleport again in {} s.", wait + 1)),
                                     Some(to) => match h.world.teleport_check(ch, to.ch) {
                                         Ok(_) => {
@@ -444,8 +454,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             }
                             // Only an admin account gets the panel; anyone else hears what any
                             // unknown command gets.
-                            Some(Command::Admin) if admins.has(&who.account) => vec![(ch, admin_panel(&h, ch, &online, &mut bans, &desk))],
-                            Some(Command::Unknown | Command::Admin) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /add name, /del name, /tp friend, /ignore name, /unignore name."))],
+                            Some(Command::Admin) if admins.has(&who.account) => vec![(ch, admin_panel(&h, ch, &online, &mut bans, &mut mutes, &desk))],
+                            Some(Command::Unknown | Command::Admin) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /c clan message, /clan, /add name, /del name, /tp friend, /ignore name, /unignore name."))],
                         };
                         let mut log = shared.chat.lock().unwrap();
                         for (to, msg) in out {
@@ -459,7 +469,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     if !admins.has(&me.account) {
                         continue;
                     }
-                    let note = admin_request(&mut h, me, &req, &online, &mut bans, &mut admins, &links, &replies, &shared);
+                    let note = admin_request(&mut h, me, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared);
                     if req.op != lw_protocol::admin::AD_REFRESH {
                         let target = online.iter().find(|o| o.ch == req.target as u32).map_or("-", |o| o.name.as_str());
                         logs.write(crate::reports::Log::Admin, format!("{}\t{}\t{}\top {}\ttarget {}\targ {}\t{}\t{}", crate::reports::stamp(), world_name, me.account, req.op, target, req.arg, req.text, note));
@@ -468,7 +478,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     if !note.is_empty() {
                         log.push_to(Some(ch), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &note));
                     }
-                    log.push_to(Some(ch), admin_panel(&h, ch, &online, &mut bans, &desk));
+                    log.push_to(Some(ch), admin_panel(&h, ch, &online, &mut bans, &mut mutes, &desk));
                 }
                 Cmd::Report { ch, report } => {
                     let online = online_players(&h, &accounts, &owners);
@@ -681,8 +691,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if full || half {
             let online = online_players(&h, &accounts, &owners);
             let mut out = if half { social.mail(&online) } else { Vec::new() };
+            if half {
+                out.extend(clans.mail(&online));
+            }
             if full {
                 out.extend(social.refresh(&online));
+                out.extend(clans.refresh(&online, &social));
                 // Everyone's names, by entity, when they change: players under their account
                 // name, residents under one made from their seed.
                 let mut names: Vec<(u16, String)> = online.iter().map(|o| (o.ch as u16, o.name.clone())).collect();
@@ -1044,17 +1058,17 @@ fn place(w: &lw_kernel::world::World, p: lw_kernel::fx::V2) -> String {
 }
 
 /// The admin panel for character `me`: who is on, who is banned, the newest bug reports.
-fn admin_panel(h: &Harness, me: u32, online: &[crate::social::Online], bans: &mut crate::admin::NameList, desk: &crate::reports::Desk) -> Vec<u8> {
+fn admin_panel(h: &Harness, me: u32, online: &[crate::social::Online], bans: &mut crate::admin::NameList, mutes: &mut crate::admin::MuteList, desk: &crate::reports::Desk) -> Vec<u8> {
     use lw_protocol::admin::{Panel, PanelPlayer};
     let mut players: Vec<PanelPlayer> = online
         .iter()
         .map(|o| {
             let c = &h.world.chars[o.ch as usize];
-            PanelPlayer { ch: o.ch as u16, class: c.class, level: c.level, name: o.name.clone(), place: place(&h.world, c.pos) }
+            PanelPlayer { ch: o.ch as u16, class: c.class, level: c.level, name: o.name.clone(), place: place(&h.world, c.pos), muted: mutes.left(&o.account).unwrap_or(0) }
         })
         .collect();
     players.sort_by(|a, b| (a.ch != me as u16, a.name.to_ascii_lowercase()).cmp(&(b.ch != me as u16, b.name.to_ascii_lowercase())));
-    Panel { me: me as u16, players, bans: bans.names(), reports: desk.recent.iter().cloned().collect() }.encode()
+    Panel { me: me as u16, players, bans: bans.names(), mutes: mutes.list(), reports: desk.recent.iter().cloned().collect() }.encode()
 }
 
 /// Carry out an admin's request (the caller has checked the account is an admin). Returns
@@ -1066,6 +1080,7 @@ fn admin_request(
     req: &lw_protocol::admin::AdminReq,
     online: &[crate::social::Online],
     bans: &mut crate::admin::NameList,
+    mutes: &mut crate::admin::MuteList,
     admins: &mut crate::admin::NameList,
     links: &HashMap<u32, (usize, u64)>,
     replies: &[Sender<Reply>],
@@ -1104,6 +1119,35 @@ fn admin_request(
                 kick(o.ch, "This account has been banned.");
             }
             format!("Banned {account}.")
+        }
+        AD_MUTE => {
+            // An online player, or an account named in the text.
+            let account = if target.is_some() && target.map(|o| o.ch) != Some(me.ch) { t.account.clone() } else { req.text.trim().to_ascii_lowercase() };
+            if account.is_empty() || account == me.account {
+                return "Pick another player to mute.".into();
+            }
+            if admins.has(&account) {
+                return "Admins can't be muted.".into();
+            }
+            let minutes = req.arg.min(60 * 24 * 365);
+            mutes.set(&account, Some(minutes), &me.account, "");
+            let how = crate::admin::mute_words(if minutes == 0 { MUTE_FOREVER } else { minutes * 60 });
+            let mut log = shared.chat.lock().unwrap();
+            for o in online.iter().filter(|o| o.account == account) {
+                log.push_to(Some(o.ch), notice(&format!("An admin has muted you {}. You can still play, trade and read chat.", how.replace(" more", ""))));
+            }
+            format!("Muted {account} {}.", how.replace(" more", ""))
+        }
+        AD_UNMUTE => {
+            let account = if req.text.trim().is_empty() { t.account.clone() } else { req.text.trim().to_ascii_lowercase() };
+            if !mutes.set(&account, None, &me.account, "") {
+                return format!("{account} was not muted.");
+            }
+            let mut log = shared.chat.lock().unwrap();
+            for o in online.iter().filter(|o| o.account == account) {
+                log.push_to(Some(o.ch), notice("An admin has lifted your mute. You can chat again."));
+            }
+            format!("Unmuted {account}.")
         }
         AD_UNBAN => {
             let account = req.text.trim().to_ascii_lowercase();

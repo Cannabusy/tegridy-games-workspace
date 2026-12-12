@@ -200,7 +200,7 @@ All costs, timers and what the workbench/alchemy make are Claude's choices, open
 
 ## Missions, events, battle pass
 
-Built 2026-12-12 (protocol 38). Rules and every reward table: `shared/src/journey.rs`;
+Built 2026-12-12 (protocol 39). Rules and every reward table: `shared/src/journey.rs`;
 authority: `kernel/src/journeys.rs`; client: `client/src/missions.rs`. A "journey" is the
 account's (like pets and stations): it moves with the playing character (`World::move_journey`
 from `move_purse`) and is saved as the `journey=` field. The kernel has no clock: the server

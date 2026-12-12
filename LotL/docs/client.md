@@ -50,11 +50,12 @@ Checked against the code on 2026-12-12 (commit `8fd6b42`). Austin's UI and art r
   splash portal turning behind it.
 - **Sidebar** (`ui::SIDEBAR` 290 px, right side): framed minimap (header: place name left,
   "Elites n/90" or collapse countdown right; area name and danger ring over its corner; tiny
-  icons with hover names for elites, portals, stations; wheel zooms 0.5-4 px a tile; turns
-  with the camera), HP/MP/XP bars, icon tabs, then the tab's content, then the 3 quick slots.
+  icons with hover names for elites, portals, stations, friends (green figures) and clan
+  members (light blue dots); every pixel samples the ground (1 px a tile by default); wheel
+  zooms 0.5-4 px a tile; turns with the camera), HP/MP/XP bars, icon tabs, then the tab's content, then the 3 quick slots.
 - **Tabs** (`ui::Tab`): Inventory (20-slot pack), Gear (equipment round a large character),
-  Stats (portrait, XP, stat rows with explanations, prestige picks in purple), Social (friends,
-  ignore, recent talkers). Dragging an item over a tab opens it.
+  Stats (portrait, XP, stat rows with explanations, prestige picks in purple), Social (Friends,
+  Clan and Ignored pages). Dragging an item over a tab opens it.
 - Loot underfoot opens in a panel beside the sidebar. Status chips at the bottom middle.
   Gold counter top-left (small, no background, "+N" floats up). Bug button top-right.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.

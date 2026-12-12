@@ -43,13 +43,13 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--frames N`, `--shot file.png`, `--size WxH`, `--idle` | Run length, screenshot, window size, stand still |
 | `--stop worlds\|characters\|create` | Stop on a front screen |
 | `--menu main\|settings\|controls\|shop` | Open the Esc menu page |
-| `--tab inventory\|gear\|stats\|social` | Open a side tab |
+| `--tab inventory\|gear\|stats\|social\|clan\|ignored` | Open a side tab |
 | `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|forge\|bench\|enchant\|alchemy` | Walk there and open it (`forge:look` etc. only walks there) |
 | `--dungeon` | Enter a dungeon (with server `LOTL_KEY`) |
 | `--say "a\|\|b"` | Say lines in chat, a second apart |
 | `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |
 | `--report "text"`, `--report-send` | Bug report window |
-| `--admin-tab players\|reports\|server`, `--admin-do "op:arg:text;..."` | Admin panel |
+| `--admin-tab players\|reports\|mutes\|server`, `--admin-do "op:arg:text;..."` | Admin panel |
 | `--map-zoom`, `--offset-cam`, `--angle`, `--zoom-sweep`, `--busiest` | Camera and perf checks |
 | `--content DIR` | Content folder |
 

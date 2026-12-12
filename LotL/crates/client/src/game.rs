@@ -255,6 +255,8 @@ pub struct Game {
     pub chat: Vec<crate::chat::Line>,
     /// The friends list, as the server last sent it.
     pub friends: Vec<lw_protocol::chat::Friend>,
+    /// Your clan (its members and where they are) and the clans inviting you (S_CLAN).
+    pub clan: lw_protocol::chat::ClanView,
     /// Names ignored by this account: their chat is not shown (whispers the server drops).
     pub ignored: Vec<String>,
     /// Every character's name on this world, by entity id (the server's S_NAMES).
@@ -390,6 +392,7 @@ impl Game {
             gates: Default::default(),
             chat: Vec::new(),
             friends: Vec::new(),
+            clan: Default::default(),
             ignored: Vec::new(),
             names: std::collections::HashMap::new(),
             mouse: (-1000, -1000),
@@ -499,13 +502,20 @@ impl Game {
         self.landing_tick() - 1.0 + alpha
     }
 
-    /// Where to draw yourself: between the last two predicted positions, plus what is left
-    /// of any correction.
     /// Is this other player one of yours (a friend or clan member)? They are drawn solid like
-    /// you instead of at the "other players" opacity. Nobody is yet: the social system (chat,
-    /// friends, clans) will answer this from its lists.
+    /// you instead of at the "other players" opacity, and show their health bar by default.
     pub fn ally(&self, id: u16) -> bool {
+        self.friend(id) || self.clanmate(id)
+    }
+
+    /// Is this character a friend of yours?
+    pub fn friend(&self, id: u16) -> bool {
         self.names.get(&id).is_some_and(|n| self.friends.iter().any(|f| f.name.eq_ignore_ascii_case(n)))
+    }
+
+    /// Is this character in your clan (not you)?
+    pub fn clanmate(&self, id: u16) -> bool {
+        id != self.id && self.names.get(&id).is_some_and(|n| self.clan.members.iter().any(|(m, _)| m.name.eq_ignore_ascii_case(n)))
     }
 
     /// Is the player called `name` on this account's ignore list?
@@ -707,6 +717,16 @@ impl Game {
             Some(&lw_protocol::chat::S_NAMES) => {
                 if let Some(list) = lw_protocol::chat::decode_names(b) {
                     self.names = list.into_iter().collect();
+                }
+            }
+            Some(&lw_protocol::chat::S_CLAN) => {
+                if let Some(v) = lw_protocol::chat::ClanView::decode(b) {
+                    // A new invite is said in chat, so it is not missed.
+                    for inv in v.invites.iter().filter(|i| !self.clan.invites.contains(i)) {
+                        let text = format!("You are invited to join the clan {inv}. Social > Clan to answer.");
+                        self.chat.push(crate::chat::Line { name: String::new(), class: 0, text, at: arrival, kind: lw_protocol::chat::KIND_NOTICE, id: lw_protocol::chat::NOBODY });
+                    }
+                    self.clan = v;
                 }
             }
             Some(&lw_protocol::chat::S_FRIENDS) => {
