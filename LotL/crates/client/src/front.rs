@@ -68,6 +68,8 @@ pub struct Front {
     focus: u8,
     /// The login screen is making a new account.
     pub creating: bool,
+    /// This session made the account: its first character into the game hears the intro.
+    pub new_account: bool,
     key: Option<[u8; 32]>,
     pub error: String,
     notice: String,
@@ -112,6 +114,7 @@ impl Front {
             confirm: String::new(),
             server,
             creating: false,
+            new_account: false,
             key: None,
             error: String::new(),
             notice: String::new(),
@@ -196,6 +199,7 @@ impl Front {
         if self.link.is_none() {
             self.key = None;
         }
+        self.new_account = mode == LOGIN_CREATE && self.link.is_some() && self.error.is_empty();
     }
 
     /// Open the chosen world's character screen, signing in there if this connection is not.

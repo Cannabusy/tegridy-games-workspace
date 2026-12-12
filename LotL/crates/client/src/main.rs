@@ -145,6 +145,84 @@ fn beside(file: &str) -> std::path::PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(file))).unwrap_or_else(|| file.into())
 }
 
+/// The new-account intro: not for this session, waiting for Pocket Dim, or playing since.
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Intro {
+    #[default]
+    No,
+    Waiting,
+    Playing(f64),
+}
+
+/// Austin's voice lines (`content/sounds/voice/`), by name, and when each plays:
+/// - NewAccountIntro: a new account's first character, in Pocket Dim; cut off if you leave it.
+/// - 10ElitesKilled, 30Elites, 60ElitesKilled, 80ElitesKilled: your realm's elites slain
+///   reaching that many, while you are in it.
+/// - RealmClose: your realm starts collapsing, while you are in it.
+/// - AbyssEntry: stepping into the Abyss. AbyssBossKilled: its last boss falls.
+#[derive(Default)]
+struct Announcer {
+    intro: Intro,
+    /// Each realm's elites slain and whether it was collapsing, once heard.
+    elites: [Option<u8>; lw_shared::terrain::REALMS],
+    collapsing: [Option<bool>; lw_shared::terrain::REALMS],
+    in_abyss: bool,
+}
+
+/// How long the intro runs, in seconds (after this, leaving Pocket Dim has nothing to cut).
+const INTRO_SECS: f64 = 17.0;
+
+/// Elites slain that are announced, and their lines.
+const ELITE_LINES: [(u8, &str); 4] = [(10, "10ElitesKilled"), (30, "30Elites"), (60, "60ElitesKilled"), (80, "80ElitesKilled")];
+
+impl Announcer {
+    fn frame(&mut self, g: &mut Game, now: f64) {
+        let slain = std::mem::take(&mut g.slain);
+        let lobby = g.in_lobby();
+        match self.intro {
+            Intro::Waiting if lobby => {
+                audio::voice("NewAccountIntro");
+                self.intro = Intro::Playing(now);
+            }
+            Intro::Playing(at) if !lobby && now - at < INTRO_SECS => {
+                audio::stop_voice("NewAccountIntro");
+                self.intro = Intro::No;
+            }
+            _ => {}
+        }
+        let here = g.map.realm_of(g.pos);
+        for k in 0..lw_shared::terrain::REALMS {
+            let st = g.realm_state(k);
+            if st[0] & 1 == 0 {
+                continue;
+            }
+            let (count, collapsing) = (st[2], st[4] > 0);
+            if let (Some(before), true) = (self.elites[k], here == Some(k)) {
+                if let Some(&(_, line)) = ELITE_LINES.iter().rev().find(|&&(at, _)| before < at && count >= at) {
+                    audio::voice(line);
+                }
+            }
+            if let (Some(false), true, true) = (self.collapsing[k], collapsing, here == Some(k)) {
+                audio::voice("RealmClose");
+            }
+            self.elites[k] = Some(count);
+            self.collapsing[k] = Some(collapsing);
+        }
+        // The Abyss: realm k's is pocket `ABYSS + k`.
+        let abyss = g.inside().is_some_and(|s| (lw_shared::terrain::ABYSS..lw_shared::terrain::ABYSS + lw_shared::terrain::REALMS).contains(&s));
+        if abyss && !self.in_abyss {
+            audio::voice("AbyssEntry");
+        }
+        self.in_abyss = abyss;
+        if abyss {
+            let last = g.content.dungeons.iter().find(|d| d.id == "abyss-throne").map(|d| d.boss);
+            if last.is_some_and(|b| slain.contains(&b)) {
+                audio::voice("AbyssBossKilled");
+            }
+        }
+    }
+}
+
 /// Where you are, for the music. A boss within `audio::BOSS_NEAR` tiles starts its fight
 /// music, which lasts until it has been gone `audio::BOSS_LINGER` seconds (`heard` keeps it).
 fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, f64)>) -> audio::Scene {
@@ -167,7 +245,8 @@ fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, f64)>) -> audio::
         *heard = Some((id, now));
     }
     match heard.clone() {
-        Some((id, seen)) if now - seen < audio::BOSS_LINGER => return audio::Scene::Boss(id, dungeon),
+        // In a dungeon a boss is a boss fight; out in the realm it is an elite.
+        Some((id, seen)) if now - seen < audio::BOSS_LINGER => return if dungeon.is_some() { audio::Scene::Boss(id, dungeon) } else { audio::Scene::Elite(id) },
         _ => *heard = None,
     }
     match dungeon {
@@ -393,6 +472,7 @@ fn main() {
     let mut director = audio::Director::new(audio::MusicMap::load(&dir.join("music")));
     let mut volumes = settings.sound;
     let mut boss_heard: Option<(String, f64)> = None;
+    let mut announcer = Announcer::default();
     // The camera's turn, in turns: 0 is north up. Q and E turn it; Z sets it straight.
     let mut turn = args.angle / 360.0;
     let mut tiles_across = settings.zoom as f32;
@@ -633,6 +713,7 @@ fn main() {
             g.frame(now, alpha, dt as f32);
             if g.have_state {
                 director.play(&music_scene(g, now, &mut boss_heard));
+                announcer.frame(g, now);
             }
             let mut pets = std::mem::take(&mut g.pets);
             pets.frame(g, now, alpha, dt as f32);
@@ -803,6 +884,8 @@ fn main() {
                 remember(&front);
                 // Hopped worlds to join a friend: teleport to them once in.
                 tp_after = front.take_hop().map(|friend| (friend, now + 1.0));
+                // A brand-new account's first time in: the intro, in Pocket Dim.
+                announcer = Announcer { intro: if std::mem::take(&mut front.new_account) { Intro::Waiting } else { Intro::No }, ..Announcer::default() };
                 session = Some((g, link));
                 acc = 0.0;
             }

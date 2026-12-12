@@ -17,6 +17,7 @@ const RETRIGGER: u64 = RATE as u64 / 33;
 const KEEP: usize = 4;
 
 struct Voice {
+    name: String,
     pcm: Arc<[f32]>,
     pos: f64,
     step: f64,
@@ -78,7 +79,12 @@ pub struct Mixer {
     pub notes: Vec<String>,
     /// The loudest music sample since the last status, before the volume sliders.
     music_peak: f32,
+    /// Music's dip under voice lines: 1 normal, down to `DUCK` while one speaks.
+    duck: f32,
 }
+
+/// How far music dips while a voice line plays, so the words come through.
+const DUCK: f32 = 0.4;
 
 /// Music under the sliders: full scale, the tracks are mastered for it.
 const MUSIC_BASE: f32 = 1.0;
@@ -102,6 +108,7 @@ impl Mixer {
             read_rx,
             notes: Vec::new(),
             music_peak: 0.0,
+            duck: 1.0,
         }
     }
 
@@ -113,7 +120,7 @@ impl Mixer {
         if self.started.get(&key).is_some_and(|&at| self.clock.saturating_sub(at) < RETRIGGER) {
             return;
         }
-        self.started.insert(key, self.clock);
+        self.started.insert(key.clone(), self.clock);
         let step = if vary {
             self.seed ^= self.seed << 13;
             self.seed ^= self.seed >> 17;
@@ -125,7 +132,12 @@ impl Mixer {
         if self.voices.len() >= MAX_VOICES {
             self.voices.remove(0);
         }
-        self.voices.push(Voice { pcm, pos: 0.0, step, gain, ch });
+        self.voices.push(Voice { name: key, pcm, pos: 0.0, step, gain, ch });
+    }
+
+    /// Stop every playing copy of a sound.
+    pub fn stop(&mut self, name: &str) {
+        self.voices.retain(|v| v.name != name);
     }
 
     #[cfg(test)]
@@ -216,17 +228,24 @@ impl Mixer {
         let frames = out.len() / 2;
         let mut acc = vec![[0.0f32; 2]; frames];
         let vol = self.volumes;
+        // Music dips (over a quarter second) while a voice line plays.
+        let speaking = self.voices.iter().any(|v| v.ch == Channel::Voice);
+        let duck_to = if speaking { DUCK } else { 1.0 };
+        let duck_from = self.duck;
+        self.duck = if speaking { (duck_from - frames as f32 / (RATE as f32 * 0.25)).max(duck_to) } else { (duck_from + frames as f32 / (RATE as f32 * 0.5)).min(duck_to) };
         let music = vol.music_amp() * MUSIC_BASE;
+        let duck_step = (self.duck - duck_from) / frames.max(1) as f32;
         for d in self.decks.iter_mut() {
             if d.level == 0.0 && d.target == 0.0 {
                 // Silent: paused where it is, to carry on later.
                 continue;
             }
             let step = d.speed / RATE as f32;
-            for a in acc.iter_mut() {
+            for (i, a) in acc.iter_mut().enumerate() {
+                let duck = duck_from + duck_step * i as f32;
                 d.level = if d.level < d.target { (d.level + step).min(d.target) } else { (d.level - step).max(d.target) };
                 // Equal-power fades: a crossfade does not dip in the middle.
-                let g = (d.level * std::f32::consts::FRAC_PI_2).sin() * d.gain * music;
+                let g = (d.level * std::f32::consts::FRAC_PI_2).sin() * d.gain * music * duck;
                 let s = d.next();
                 self.music_peak = self.music_peak.max(s[0].abs() * d.level);
                 a[0] += s[0] * g;
@@ -358,7 +377,7 @@ mod tests {
         m.music(Some(Track { path: dir.join("Lobby1.mp3"), gain: 1.0 }), 0.5);
         let a = run(&mut m, 3.0);
         assert!(rms(&a[a.len() / 2..]) > 1000.0, "lobby music is playing: rms {}", rms(&a[a.len() / 2..]));
-        m.music(Some(Track { path: dir.join("BossFight2.mp3"), gain: 1.0 }), 0.5);
+        m.music(Some(Track { path: dir.join("Boss1.mp3"), gain: 1.0 }), 0.5);
         run(&mut m, 2.0);
         assert_eq!(m.decks.len(), 2);
         assert!(m.decks.iter().any(|d| d.path.ends_with("Lobby1.mp3") && d.level == 0.0), "lobby faded out");
@@ -371,6 +390,24 @@ mod tests {
         let after = run(&mut m, 0.2);
         assert!(after.iter().all(|&s| s == 0));
         assert!(m.notes.iter().all(|n| n.contains("playing")), "{:?}", m.notes);
+    }
+
+    #[test]
+    fn voice_lines_duck_the_music_and_can_be_cut_off() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
+        let mut m = mixer();
+        m.sounds.insert("voice/hello".into(), Arc::from(vec![0.0f32; RATE as usize * 3]));
+        m.music(Some(Track { path: dir.join("Lobby1.mp3"), gain: 1.0 }), 0.1);
+        run(&mut m, 4.0);
+        let before = rms(&run(&mut m, 1.0));
+        m.play("voice/hello", "", Channel::Voice, 1.0, false);
+        run(&mut m, 0.5);
+        let ducked = rms(&run(&mut m, 1.0));
+        assert!(ducked < before * 0.6, "music dips under a voice: {before} -> {ducked}");
+        m.stop("voice/hello");
+        assert_eq!(m.playing(), 0);
+        run(&mut m, 1.0);
+        assert!((m.duck - 1.0).abs() < 1e-6);
     }
 
     #[test]

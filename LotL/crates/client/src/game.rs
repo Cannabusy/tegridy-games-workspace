@@ -235,6 +235,8 @@ pub struct Game {
     pub ents: HashMap<u16, Ent>,
     pub vols: Vec<Vol>,
     pub corpses: Vec<Corpse>,
+    /// Kinds of the monsters seen dying since the frame last took them (voice lines).
+    pub slain: Vec<u8>,
     pub floats: Vec<Float>,
     /// Warp beams and sparkles (see `vfx.rs`).
     pub vfx: Vec<crate::vfx::Vfx>,
@@ -349,6 +351,7 @@ impl Game {
             ents: HashMap::new(),
             vols: Vec::new(),
             corpses: Vec::new(),
+            slain: Vec::new(),
             floats: Vec::new(),
             vfx: Vec::new(),
             gates: Default::default(),
@@ -849,6 +852,9 @@ impl Game {
             if let Some(e) = self.ents.remove(&r.id) {
                 let old = EntityRec { bits: e.bits, ..r };
                 let (skin, heading) = if r.is_monster() { (self.content.monster(old.kind()).skin, old.facing()) } else { (self.content.class_skins[old.class() as usize & 7], e.heading) };
+                if r.is_monster() && self.slain.len() < 64 {
+                    self.slain.push(old.kind());
+                }
                 self.corpses.push(Corpse { x, y, skin: skin as usize, heading, at: now });
             }
             return;

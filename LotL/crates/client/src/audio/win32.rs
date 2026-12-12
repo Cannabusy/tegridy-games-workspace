@@ -89,6 +89,7 @@ fn run(rx: Receiver<Cmd>, sounds: HashMap<String, Vec<f32>>, volumes: Volumes) {
             match rx.try_recv() {
                 Ok(Cmd::Play { name, or, ch, gain, vary }) => mixer.play(&name, &or, ch, gain, vary),
                 Ok(Cmd::Volumes(v)) => mixer.volumes = v,
+                Ok(Cmd::Stop(name)) => mixer.stop(&name),
                 Ok(Cmd::Music(track, fade)) => mixer.music(track, fade),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => return,

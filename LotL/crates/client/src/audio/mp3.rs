@@ -1174,6 +1174,35 @@ impl Decoder {
     }
 }
 
+/// A whole (short) mp3 decoded once, mixed to mono: for voice lines and effects.
+pub fn decode_mono(data: &[u8]) -> Result<(Vec<f32>, u32), String> {
+    let mut start = 0;
+    if data.len() >= 10 && &data[..3] == b"ID3" {
+        let size = data[6..10].iter().fold(0usize, |a, &b| (a << 7) | (b & 0x7F) as usize);
+        start = (10 + size + if data[5] & 0x10 != 0 { 10 } else { 0 }).min(data.len());
+    }
+    let (mut dec, mut pcm, mut out, mut rate, mut pos) = (Decoder::default(), vec![0.0f32; MAX_SAMPLES * 2], Vec::new(), 0, start);
+    while pos < data.len() {
+        let (n, info) = dec.decode_frame(&data[pos..], &mut pcm);
+        if info.frame_bytes == 0 {
+            break;
+        }
+        pos += info.frame_bytes;
+        if n > 0 {
+            rate = info.hz;
+            if info.channels == 2 {
+                out.extend((0..n).map(|k| (pcm[2 * k] + pcm[2 * k + 1]) * 0.5));
+            } else {
+                out.extend_from_slice(&pcm[..n]);
+            }
+        }
+    }
+    if rate == 0 {
+        return Err("no MPEG audio frames".into());
+    }
+    Ok((out, rate))
+}
+
 // ---- A looping stream ---------------------------------------------------------------------
 
 /// A whole mp3 file in memory, decoded a frame at a time and looping forever.
@@ -1253,7 +1282,7 @@ mod tests {
 
     #[test]
     fn the_shipped_tracks_decode_to_real_music() {
-        for name in ["BossFight2.mp3", "Lobby1.mp3"] {
+        for name in ["Boss1.mp3", "Lobby1.mp3"] {
             let mut s = Stream::new(track(name)).unwrap();
             assert_eq!((s.rate, s.channels), (48000, 2), "{name}");
             let mut out = Vec::new();

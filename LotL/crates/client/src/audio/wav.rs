@@ -56,7 +56,7 @@ pub fn decode(bytes: &[u8], rate: u32) -> Result<Vec<f32>, String> {
 }
 
 /// Linear resampling: plenty for short effects and voice.
-fn resample(pcm: &[f32], from: u32, to: u32) -> Vec<f32> {
+pub fn resample(pcm: &[f32], from: u32, to: u32) -> Vec<f32> {
     if from == to || pcm.is_empty() {
         return pcm.to_vec();
     }

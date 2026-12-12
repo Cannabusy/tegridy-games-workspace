@@ -1195,7 +1195,7 @@ for 10 s" and "monsters don't stack".
   6 s after it is gone (`BOSS_LINGER`). Crossfades are equal-power: 1.2 s into a fight, 3.5 s
   out, 2.5 s otherwise. A faded-out track pauses and resumes where it was (4 kept). Files are
   read on a helper thread the first time. Austin's tracks: Lobby1 (menus, Pocket Dim,
-  hideout), Loop1 (realm and dungeons), BossFight2 (Austin dropped BossFight1 on 2026-12-11; more tracks coming).
+  hideout), Loop1 (realm and dungeons), BossFight2 (superseded, see below).
 - Effects: only the local player's own attack (`audio::attack(shot id, family shot id)`) and
   ability (`audio::cast`) in `Game::tick`, and button clicks (`ui::button`). Never other
   players, residents or monsters (Austin). Named by shot id; `content/sounds/<name>.wav`
@@ -1211,6 +1211,19 @@ for 10 s" and "monsters don't stack".
   would have played, which is how the quiet-music bug was found.
 - Preview the placeholders: `LOTL_SOUND_DUMP=dir cargo test --release -p lw-client dump_sounds
   -- --ignored` writes each as a .wav.
+
+- 2026-12-12, Austin's full set (`music-voicelines.zip`) replaced every track: Lobby1-2 (menus,
+  Pocket Dim, hideout), Loop1-2 (realm, dungeons), Elites1-2 (a boss-flagged monster within 16
+  tiles out in a realm: lair and region bosses, `Scene::Elite`), Boss1-3 (any boss in a
+  dungeon, the Abyss's included). A place with several tracks picks one at random, never the
+  one it played last (`Director::last`). mp3 files carry album art in ID3; the decoder skips it.
+- Voice lines in `content/sounds/voice/` (wav or mp3, decoded once at start), played by
+  `main.rs::Announcer`: NewAccountIntro (a session that created the account, `Front::new_account`,
+  once its character is in Pocket Dim; `audio::stop_voice` cuts it if they leave Pocket Dim in
+  the first 17 s), 10ElitesKilled / 30Elites / 60ElitesKilled / 80ElitesKilled (your realm's
+  elites-slain count reaching that, while you are in it), RealmClose (your realm starts
+  collapsing), AbyssEntry (into an Abyss pocket), AbyssBossKilled (the abyss-throne boss dies,
+  from `Game::slain`). Music dips to 40% while a voice line plays.
 
 ### Weapon projectile looks (`weapon_fx`, 2026-12-10)
 

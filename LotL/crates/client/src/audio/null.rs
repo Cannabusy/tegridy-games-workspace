@@ -23,6 +23,7 @@ pub fn start(sounds: HashMap<String, Vec<f32>>, volumes: Volumes, path: std::pat
                     match rx.try_recv() {
                         Ok(Cmd::Play { name, or, ch, gain, vary }) => mixer.play(&name, &or, ch, gain, vary),
                         Ok(Cmd::Volumes(v)) => mixer.volumes = v,
+                        Ok(Cmd::Stop(name)) => mixer.stop(&name),
                         Ok(Cmd::Music(track, fade)) => mixer.music(track, fade),
                         Err(TryRecvError::Empty) => break,
                         Err(TryRecvError::Disconnected) => return,

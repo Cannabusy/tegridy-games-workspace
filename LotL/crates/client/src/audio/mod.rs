@@ -92,6 +92,8 @@ pub(crate) enum Cmd {
     /// A sound by name; `or` is played if there is none by that name.
     Play { name: String, or: String, ch: Channel, gain: f32, vary: bool },
     Volumes(Volumes),
+    /// Stop every playing copy of this sound.
+    Stop(String),
     /// Crossfade to this track (none: silence) over this many seconds.
     Music(Option<Track>, f32),
 }
@@ -183,14 +185,17 @@ pub fn load_sounds(dir: &Path) -> HashMap<String, Vec<f32>> {
     for (sub, prefix) in [(dir.to_path_buf(), ""), (dir.join("voice"), "voice/")] {
         let Ok(rd) = lw_shared::pak::read_dir(&sub) else { continue };
         for p in rd {
-            if p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("wav")) {
-                if let (Some(stem), Ok(bytes)) = (p.file_stem().and_then(|s| s.to_str()), lw_shared::pak::read(&p)) {
-                    match wav::decode(&bytes, RATE) {
-                        Ok(pcm) => {
-                            all.insert(format!("{prefix}{stem}"), pcm);
-                        }
-                        Err(err) => eprintln!("{}: {err}", p.display()),
+            let ext = p.extension().and_then(|x| x.to_str()).map(|x| x.to_ascii_lowercase()).unwrap_or_default();
+            if ext != "wav" && ext != "mp3" {
+                continue;
+            }
+            if let (Some(stem), Ok(bytes)) = (p.file_stem().and_then(|s| s.to_str()), lw_shared::pak::read(&p)) {
+                let pcm = if ext == "wav" { wav::decode(&bytes, RATE) } else { mp3::decode_mono(&bytes).map(|(pcm, hz)| wav::resample(&pcm, hz, RATE)) };
+                match pcm {
+                    Ok(pcm) => {
+                        all.insert(format!("{prefix}{stem}"), pcm);
                     }
+                    Err(err) => log(&format!("{}: {err}", p.display())),
                 }
             }
         }
@@ -222,10 +227,15 @@ pub fn ui(name: &'static str) {
     send(Cmd::Play { name: name.to_string(), or: String::new(), ch: Channel::Ui, gain: 1.0, vary: false });
 }
 
-/// A voice line, `content/sounds/voice/<name>.wav`.
-#[allow(dead_code)]
+/// A voice line, `content/sounds/voice/<name>.wav` or `.mp3`. Music dips under it.
 pub fn voice(name: &str) {
+    log(&format!("voice: {name}"));
     send(Cmd::Play { name: format!("voice/{name}"), or: String::new(), ch: Channel::Voice, gain: 1.0, vary: false });
+}
+
+/// Cut a voice line short.
+pub fn stop_voice(name: &str) {
+    send(Cmd::Stop(format!("voice/{name}")));
 }
 
 // ---- Music --------------------------------------------------------------------------------
@@ -276,8 +286,10 @@ pub enum Scene {
     Realm(String),
     /// A dungeon, by its id.
     Dungeon(String),
-    /// A boss: its monster id, and the dungeon it is in.
+    /// A dungeon boss: its monster id, and the dungeon it is in.
     Boss(String, Option<String>),
+    /// A realm elite (a lair's boss or a region boss), by its monster id.
+    Elite(String),
 }
 
 impl Scene {
@@ -301,11 +313,12 @@ impl Scene {
                 }
                 v
             }
+            Scene::Elite(m) => vec![format!("elite.{m}"), "elite".into(), "realm".into()],
         }
     }
 
     fn is_boss(&self) -> bool {
-        matches!(self, Scene::Boss(..))
+        matches!(self, Scene::Boss(..) | Scene::Elite(..))
     }
 }
 
@@ -317,13 +330,15 @@ pub struct Director {
     place: Option<String>,
     playing: Option<String>,
     boss: bool,
-    /// Which of each place's tracks comes next.
-    turn: HashMap<String, usize>,
+    /// The track each place played last, so a place with several does not repeat one.
+    last: HashMap<String, String>,
+    seed: u64,
 }
 
 impl Director {
     pub fn new(map: MusicMap) -> Director {
-        Director { map, ..Director::default() }
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
+        Director { map, seed, ..Director::default() }
     }
 
     /// Tell the music where you are. Returns the change, if the track changes: the new track
@@ -340,9 +355,13 @@ impl Director {
             if let Some(now) = self.playing.as_ref().filter(|now| tracks.contains(now)) {
                 return now.clone();
             }
-            let k = self.turn.entry(p.clone()).or_insert(0);
-            let pick = tracks[*k % tracks.len()].clone();
-            *k += 1;
+            // A random one of them, never the one this place played last time.
+            let fresh: Vec<&String> = tracks.iter().filter(|t| tracks.len() == 1 || self.last.get(p) != Some(*t)).collect();
+            self.seed ^= self.seed << 13;
+            self.seed ^= self.seed >> 7;
+            self.seed ^= self.seed << 17;
+            let pick = fresh[(self.seed % fresh.len() as u64) as usize].clone();
+            self.last.insert(p.clone(), pick.clone());
             pick
         });
         self.place = place;
@@ -376,7 +395,7 @@ pub const BOSS_NEAR: f32 = 16.0;
 mod tests {
     use super::*;
 
-    const CFG: &str = "menu = Lobby1.mp3\nlobby = Lobby1.mp3\nrealm = Loop1.mp3\nrealm.frostlands = Frost.mp3 # cold\ndungeon = Loop1.mp3\nboss = B1.mp3, B2.mp3\ndungeon.boss = B2.mp3\ngain.Loop1.mp3 = 80\n";
+    const CFG: &str = "menu = Lobby1.mp3, Lobby2.mp3\nlobby = Lobby1.mp3, Lobby2.mp3\nrealm = Loop1.mp3\nrealm.frostlands = Frost.mp3 # cold\ndungeon = Loop1.mp3\nelite = E1.mp3, E2.mp3\nboss = B1.mp3, B2.mp3, B3.mp3\ngain.Loop1.mp3 = 80\n";
 
     fn name(t: &Option<(Option<Track>, f32)>) -> Option<String> {
         t.as_ref().and_then(|(t, _)| t.as_ref()).map(|t| t.path.file_name().unwrap().to_string_lossy().into_owned())
@@ -385,8 +404,9 @@ mod tests {
     #[test]
     fn places_fall_back_and_tracks_carry_on() {
         let mut d = Director::new(MusicMap::parse(Path::new("m"), CFG));
-        assert_eq!(name(&d.update(&Scene::Menu)).as_deref(), Some("Lobby1.mp3"));
-        // Lobby plays the same track as the menu: no restart.
+        let first = name(&d.update(&Scene::Menu)).unwrap();
+        assert!(first.starts_with("Lobby"));
+        // Pocket Dim plays the same tracks as the menu: no restart.
         assert!(d.update(&Scene::Lobby).is_none());
         // The hideout has no place of its own: the lobby's.
         assert!(d.update(&Scene::Hideout).is_none());
@@ -398,21 +418,32 @@ mod tests {
         assert_eq!(name(&d.update(&Scene::Realm("wilds".into()))).as_deref(), Some("Loop1.mp3"));
         // Realm to dungeon: the same track, kept going.
         assert!(d.update(&Scene::Dungeon("wolf-den".into())).is_none());
+        // Back to Pocket Dim: the other lobby track this time.
+        let again = name(&d.update(&Scene::Lobby)).unwrap();
+        assert!(again.starts_with("Lobby") && again != first);
     }
 
     #[test]
-    fn bosses_take_turns_and_fade_fast() {
+    fn elites_and_bosses_pick_at_random_without_repeats_and_fade_fast() {
         let mut d = Director::new(MusicMap::parse(Path::new("m"), CFG));
+        let mut last_boss = String::new();
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..30 {
+            d.update(&Scene::Dungeon("demon-pit".into()));
+            let b = d.update(&Scene::Boss("demon-lord".into(), Some("demon-pit".into())));
+            let n = name(&b).unwrap();
+            assert!(n.starts_with('B') && n != last_boss, "{n} after {last_boss}");
+            assert!(b.unwrap().1 < 2.0);
+            seen.insert(n.clone());
+            last_boss = n;
+        }
+        assert_eq!(seen.len(), 3, "all boss tracks come up");
         d.update(&Scene::Realm("wilds".into()));
-        let b = d.update(&Scene::Boss("old-grizzly".into(), None));
-        assert_eq!(name(&b).as_deref(), Some("B1.mp3"));
-        assert!(b.unwrap().1 < 2.0);
+        let e = d.update(&Scene::Elite("old-grizzly".into()));
+        assert!(name(&e).unwrap().starts_with('E'));
         let back = d.update(&Scene::Realm("wilds".into()));
         assert_eq!(name(&back).as_deref(), Some("Loop1.mp3"));
         assert!(back.unwrap().1 > 3.0);
-        assert_eq!(name(&d.update(&Scene::Boss("tomb-king".into(), None))).as_deref(), Some("B2.mp3"));
-        d.update(&Scene::Dungeon("demon-pit".into()));
-        assert_eq!(name(&d.update(&Scene::Boss("demon-lord".into(), Some("demon-pit".into())))).as_deref(), Some("B2.mp3"));
     }
 
     #[test]
@@ -428,11 +459,23 @@ mod tests {
     fn the_shipped_music_cfg_names_files_that_exist() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
         let m = MusicMap::load(&dir);
-        for place in ["menu", "lobby", "realm", "dungeon", "boss"] {
+        for place in ["menu", "lobby", "realm", "dungeon", "elite", "boss"] {
             let tracks = m.places.get(place).unwrap_or_else(|| panic!("music.cfg has no {place}"));
             for t in tracks {
                 assert!(dir.join(t).is_file(), "music.cfg names {t}, which is not in content/music");
             }
+        }
+    }
+
+    #[test]
+    fn every_voice_line_the_game_plays_is_shipped_and_decodes() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/sounds");
+        let sounds = load_sounds(&dir);
+        for name in ["NewAccountIntro", "10ElitesKilled", "30Elites", "60ElitesKilled", "80ElitesKilled", "RealmClose", "AbyssEntry", "AbyssBossKilled"] {
+            let pcm = sounds.get(&format!("voice/{name}")).unwrap_or_else(|| panic!("no voice line {name}"));
+            let secs = pcm.len() as f32 / RATE as f32;
+            let peak = pcm.iter().fold(0.0f32, |a, &v| a.max(v.abs()));
+            assert!(secs > 1.0 && secs < 30.0 && peak > 0.05, "{name}: {secs} s, peak {peak}");
         }
     }
 
