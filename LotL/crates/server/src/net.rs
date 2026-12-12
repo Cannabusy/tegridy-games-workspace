@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A client this far behind has its snapshots skipped until it catches up.
 const SLOW_SKIP: usize = 256 * 1024;
@@ -32,6 +32,14 @@ const MAX_MESSAGE: usize = 256;
 const INPUTS_PER_TICK: u32 = 4;
 const FLOOD_PER_SECOND: u32 = 300;
 const MAX_LOGINS: u32 = 8;
+/// A player whose client has sent nothing for this long is gone (its network dropped without
+/// the connection closing): the connection is closed and the character leaves the world.
+/// A playing client sends 30 inputs a second, so this is never a quiet player. Signing in
+/// again before then takes the character over anyway.
+const SILENT_DROP: Duration = Duration::from_secs(20);
+/// A pass of the worker loop this late means this process (or the whole machine) was paused:
+/// nobody's silence during it counts against them.
+const STALL: Duration = Duration::from_secs(1);
 
 #[derive(PartialEq)]
 enum State {
@@ -79,6 +87,8 @@ struct Conn {
     chat_at: Option<std::time::Instant>,
     /// When this connection last sent a bug report.
     report_at: Option<std::time::Instant>,
+    /// When anything last arrived from this client.
+    heard: Instant,
 }
 
 pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
@@ -95,6 +105,8 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
     let mut serial = 0u64;
     let mut seen = 0u32;
     let (mut scratch, mut volleys) = (Vec::with_capacity(4096), Vec::with_capacity(1024));
+    let mut last_pass = Instant::now();
+    let mut flood_from = Instant::now();
     loop {
         // Wake for a new frame, or after a short wait to service sockets anyway.
         let frame: Arc<TickFrame> = {
@@ -105,10 +117,19 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
             guard.clone()
         };
         let fresh = frame.tick != seen;
-        if fresh && frame.tick % 30 == 0 {
+        seen = frame.tick;
+        let now = Instant::now();
+        // The flood limit counts per second of real time, not per 30 ticks: when the world
+        // stalls, clients keep sending 30 inputs a second and must not be kicked for it.
+        if now.duration_since(flood_from) >= Duration::from_secs(1) {
+            flood_from = now;
             conns.iter_mut().for_each(|c| c.flood = 0);
         }
-        seen = frame.tick;
+        let gap = now - last_pass;
+        last_pass = now;
+        if gap > STALL {
+            conns.iter_mut().for_each(|c| c.heard += gap);
+        }
 
         while let Ok(sock) = new_rx.try_recv() {
             serial += 1;
@@ -139,6 +160,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 chat_mine_after: 0,
                 chat_at: None,
                 report_at: None,
+                heard: now,
             });
         }
 
@@ -148,9 +170,10 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 Reply::Refused { conn, reason } => (conn, vec![S_REFUSED, reason], None, None),
                 Reply::Account { conn, account, payload } => (conn, payload, None, account),
                 // An admin removed this player: say so, then close once it is sent.
-                Reply::Kick { conn, notice } => {
+                Reply::Kick { conn, notice, reason } => {
                     if let Some(c) = conns.iter_mut().find(|c| c.id == conn && !c.dead) {
                         ws::write_frame(&mut c.out, ws::OP_BINARY, &notice, None);
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, &[S_REFUSED, reason], None);
                         c.state = State::Closing;
                     }
                     continue;
@@ -174,12 +197,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     c.shop_rev = None;
                     c.barter_rev = 0;
                     c.last_snap = frame.tick;
+                    c.heard = now;
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &payload, None);
                 }
                 // The socket closed while the login was in flight: give the seat back.
                 None => {
                     if let Some(ch) = ch {
-                        let _ = cmd.send(Cmd::Leave { ch });
+                        let _ = cmd.send(Cmd::Leave { ch, conn: id });
                     }
                 }
             }
@@ -188,6 +212,10 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
         let mut inputs = Vec::new();
         for c in conns.iter_mut() {
             c.read(&shared);
+            if c.ch.is_some() && c.state == State::Ws && now.duration_since(c.heard) > SILENT_DROP {
+                shared.net.silent.fetch_add(1, Relaxed);
+                c.dead = true;
+            }
             c.process(idx, &cmd, &auth, &shared, &web, &mut inputs);
             if fresh {
                 c.inputs = 0;
@@ -260,7 +288,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
             if c.dead {
                 shared.net.conns.fetch_sub(1, Relaxed);
                 if let Some(ch) = c.ch {
-                    let _ = cmd.send(Cmd::Leave { ch });
+                    let _ = cmd.send(Cmd::Leave { ch, conn: c.id });
                 }
             }
             !c.dead
@@ -278,6 +306,7 @@ impl Conn {
                     return;
                 }
                 Ok(n) => {
+                    self.heard = Instant::now();
                     shared.net.bytes_in.fetch_add(n as u64, Relaxed);
                     self.inb.extend_from_slice(&buf[..n]);
                 }

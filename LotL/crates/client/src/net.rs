@@ -47,6 +47,9 @@ pub fn connect(host: &str) -> Result<Link, String> {
     }
     inb.drain(..end);
     let _ = sock.set_read_timeout(None);
+    // A send that cannot go out (the network dropped and the send buffer filled) fails
+    // instead of freezing the game; the game then reconnects.
+    let _ = sock.set_write_timeout(Some(Duration::from_secs(2)));
 
     let (tx, rx) = channel();
     let mut reader = sock.try_clone().map_err(|e| e.to_string())?;

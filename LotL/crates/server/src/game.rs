@@ -28,7 +28,9 @@ pub enum Cmd {
     /// Enter the world as a character of `account` (creating it first, by `mode`).
     Join { account: String, name: String, class: u8, mode: u8, worker: usize, conn: u64 },
     Delete { account: String, name: String, class: u8, worker: usize, conn: u64 },
-    Leave { ch: u32 },
+    /// Connection `conn` playing `ch` closed. Ignored if the character has since been taken
+    /// over by a newer connection (a re-login after a drop).
+    Leave { ch: u32, conn: u64 },
     /// Every input a network worker read in one pass over its sockets: one channel send
     /// for the lot instead of one each.
     Inputs(Vec<(u32, InputMsg)>),
@@ -48,8 +50,10 @@ pub enum Reply {
     Refused { conn: u64, reason: u8 },
     /// `S_ACCOUNT`: signed in (with the account's key), or an answer about characters.
     Account { conn: u64, account: Option<String>, payload: Vec<u8> },
-    /// Send `notice`, then close the connection (an admin's kick or ban).
-    Kick { conn: u64, notice: Vec<u8> },
+    /// Send `notice`, then close the connection (an admin's kick or ban, or a re-login
+    /// elsewhere). `reason` (`REFUSED_KICKED`, `REFUSED_REPLACED`) tells the client not to
+    /// reconnect by itself.
+    Kick { conn: u64, notice: Vec<u8>, reason: u8 },
 }
 
 #[derive(Default)]
@@ -60,6 +64,8 @@ pub struct NetStats {
     pub snaps: AtomicU64,
     pub skipped: AtomicU64,
     pub kicked: AtomicU64,
+    /// Connections closed because their client went silent (a dropped network).
+    pub silent: AtomicU64,
     pub trimmed: AtomicU64,
 }
 
@@ -293,10 +299,18 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 }
                 Cmd::Join { account, name, class, mode, worker, conn } => {
                     let made = accounts.len();
-                    let reply = join(&mut h, &mut accounts, &mut acks, &mut owners, &account, &name, class, mode, load_pct, conn);
+                    let mut resumed = false;
+                    let reply = join(&mut h, &mut accounts, &mut acks, &mut owners, &account, &name, class, mode, load_pct, conn, &mut resumed);
                     save_now |= accounts.len() != made;
                     if let Reply::Joined { ch, .. } = reply {
-                        links.insert(ch, (worker, conn));
+                        // Signed in again while still in the world (a dropped connection the
+                        // server has not noticed yet, or another computer): this connection
+                        // takes the character over where it stands, and the old one is closed.
+                        if let Some((w, old)) = links.insert(ch, (worker, conn)).filter(|&(_, old)| resumed && old != conn) {
+                            let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "This character was signed in again from somewhere else.");
+                            let _ = replies[w].send(Reply::Kick { conn: old, notice: note, reason: REFUSED_REPLACED });
+                            println!("  {} took over its character from a stale connection", account);
+                        }
                         pilots.insert(ch, Pilot::default());
                         social.joined(ch);
                         last_names.clear();
@@ -331,11 +345,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     };
                     let _ = replies[worker].send(Reply::Account { conn, account: None, payload: owners.roster(&h, &accounts, &account, code) });
                 }
-                Cmd::Leave { ch } => {
-                    pilots.remove(&ch);
-                    links.remove(&ch);
-                    if h.world.chars[ch as usize].online {
-                        h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
+                Cmd::Leave { ch, conn } => {
+                    // A connection that was taken over by a re-login leaves nothing behind.
+                    if links.get(&ch).is_some_and(|&(_, c)| c == conn) {
+                        pilots.remove(&ch);
+                        links.remove(&ch);
+                        if h.world.chars[ch as usize].online {
+                            h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
+                        }
                     }
                 }
                 Cmd::Action { ch, kind, item, qty } => act(&mut h, ch, kind, item, qty as u8),
@@ -586,7 +603,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     "\"phaseMs\":{{\"sim\":{:.3},\"brains\":{:.3},\"frame\":{:.3}}},",
                     "\"budgetMs\":{:.2},\"loadPct\":{:.1},\"lateTicks\":{},",
                     "\"world\":{{\"monsters\":{},\"engaged\":{},\"bullets\":{},\"volleys\":{}}},",
-                    "\"net\":{{\"conns\":{},\"outKBps\":{:.1},\"inKBps\":{:.1},\"snapsPerSec\":{},\"skipped\":{},\"kicked\":{},\"trimmed\":{}}}}}"
+                    "\"net\":{{\"conns\":{},\"outKBps\":{:.1},\"inKBps\":{:.1},\"snapsPerSec\":{},\"skipped\":{},\"kicked\":{},\"silent\":{},\"trimmed\":{}}}}}"
                 ),
                 h.world.tick,
                 h.seats.cap,
@@ -616,6 +633,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 snaps - last_snaps,
                 shared.net.skipped.load(Relaxed),
                 shared.net.kicked.load(Relaxed),
+                shared.net.silent.load(Relaxed),
                 shared.net.trimmed.load(Relaxed),
             );
             (last_out, last_in, last_snaps) = (out, inn, snaps);
@@ -711,6 +729,22 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // here), and see whether the ones this world waits for have come.
         if h.world.tick % (TICK_HZ / 2) == 0 {
             for (account, to) in store.wants() {
+                // Signing in on another world while a character still plays here (often a
+                // connection that dropped): this world lets go of it, so the handover goes
+                // through at once instead of the player being told to wait.
+                if to != me {
+                    for (ch, _) in owners.mine(&accounts, &account) {
+                        if h.world.chars[ch as usize].online {
+                            if let Some((w, conn)) = links.remove(&ch) {
+                                let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "Your account was signed in on another world.");
+                                let _ = replies[w].send(Reply::Kick { conn, notice: note, reason: REFUSED_REPLACED });
+                            }
+                            pilots.remove(&ch);
+                            h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
+                            println!("  {account} signed in on {to}: logged out here");
+                        }
+                    }
+                }
                 if to != me && release(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &store, &account, &to) {
                     println!("  {account} went to play on {to}");
                 }
@@ -985,7 +1019,7 @@ fn admin_request(
     let notice = |t: &str| encode_line(KIND_NOTICE, 0, NOBODY, "", t);
     let kick = |ch: u32, why: &str| {
         if let Some(&(worker, conn)) = links.get(&ch) {
-            let _ = replies[worker].send(Reply::Kick { conn, notice: notice(why) });
+            let _ = replies[worker].send(Reply::Kick { conn, notice: notice(why), reason: REFUSED_KICKED });
         }
     };
     let target = online.iter().find(|o| o.ch == req.target as u32);
@@ -1159,16 +1193,13 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, account: &str, name: &str, class: u8, mode: u8, load_pct: f64, conn: u64) -> Reply {
+fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, account: &str, name: &str, class: u8, mode: u8, load_pct: f64, conn: u64, resumed: &mut bool) -> Reply {
     let refuse = |owners: &Owners, h: &Harness, accounts: &HashMap<String, u32>, code: u8| Reply::Account { conn, account: None, payload: owners.roster(h, accounts, account, code) };
     if class as usize >= CLASS_COUNT {
         return Reply::Refused { conn, reason: REFUSED_VERSION };
     }
     if load_pct > LOGIN_LOAD_PCT {
         return Reply::Refused { conn, reason: REFUSED_BUSY };
-    }
-    if !h.seats.has_room() {
-        return Reply::Refused { conn, reason: REFUSED_FULL };
     }
     // A new character is named after the account: the username is the player's name, so an
     // account has at most one character of each class on a world. (Characters saved before
@@ -1182,6 +1213,9 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
         (Some(_), _) => return refuse(owners, h, accounts, ACC_CHAR_TAKEN),
         (None, PLAY_EXISTING) => return refuse(owners, h, accounts, ACC_NO_CHAR),
         (None, _) => {
+            if !h.seats.has_room() {
+                return Reply::Refused { conn, reason: REFUSED_FULL };
+            }
             // A new character: a fair name, not someone else's, a free slot, a class in play.
             if !valid_name(name) {
                 return refuse(owners, h, accounts, ACC_CHAR_BAD_NAME);
@@ -1207,9 +1241,21 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
     };
     let class = h.world.chars[ch as usize].class;
     acks[ch as usize] = (0, 0);
-    if h.world.chars[ch as usize].online {
-        return Reply::Refused { conn, reason: REFUSED_ONLINE };
+    // Already in the world (its connection dropped, or it plays on another computer): this
+    // sign-in takes it over where it stands; the caller closes the old connection.
+    *resumed = h.world.chars[ch as usize].online;
+    if !*resumed && !h.seats.has_room() {
+        return Reply::Refused { conn, reason: REFUSED_FULL };
     }
+    if !*resumed {
+        enter(h, owners, accounts, account, ch);
+    }
+    welcome(h, ch, class, conn)
+}
+
+/// A character coming into the world: the account's purse comes with it, a seat is made,
+/// and the day's gold is paid.
+fn enter(h: &mut Harness, owners: &mut Owners, accounts: &HashMap<String, u32>, account: &str, ch: u32) {
     // Gold, bank chests and Market offers are the account's: they go with whoever plays.
     for (other, _) in owners.mine(accounts, account) {
         if !h.world.chars[other as usize].online {
@@ -1231,7 +1277,10 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
     if owners.claim_daily(account, today) {
         h.world.grant_daily(ch);
     }
+}
 
+/// The welcome: what a client needs to start playing as `ch`.
+fn welcome(h: &Harness, ch: u32, class: u8, conn: u64) -> Reply {
     // The static map goes out once, at login. Nothing static is ever in a snapshot.
     // The seed, not the map: the client generates the same realm with the same code.
     let w = &h.world;

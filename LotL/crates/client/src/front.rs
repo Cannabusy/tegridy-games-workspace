@@ -40,6 +40,23 @@ enum Wait {
     Roster,
 }
 
+/// How long the game keeps trying to get back in after the connection drops, before it
+/// gives up and shows the login screen.
+pub const REJOIN_SECS: f64 = 45.0;
+/// Seconds between tries.
+const REJOIN_GAP: f64 = 2.0;
+
+/// Getting back into the world after the connection dropped: the character to play again.
+struct Rejoin {
+    name: String,
+    class: u8,
+    since: f64,
+    next: f64,
+    tries: u32,
+    /// The character has been asked for on the current connection.
+    asked: bool,
+}
+
 /// What a world's status page said, and how long it took to answer.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Status {
@@ -102,6 +119,10 @@ pub struct Front {
     /// Hopping worlds to join a friend: their name, the class to play if there is one, and
     /// whether a character has been picked for it yet.
     hop: Option<(String, u8, bool)>,
+    rejoin: Option<Rejoin>,
+    /// The last answer was one that trying again cannot change (a wrong key, another
+    /// version, a kick): reconnecting stops.
+    fatal: bool,
 }
 
 impl Front {
@@ -139,6 +160,8 @@ impl Front {
             remember_file: None,
             space: None,
             hop: None,
+            rejoin: None,
+            fatal: false,
         }
     }
 
@@ -276,6 +299,76 @@ impl Front {
         }
     }
 
+    /// Whether a dropped game can be got back into without the player (signed in this session).
+    pub fn can_rejoin(&self) -> bool {
+        self.key.is_some() && self.roster.is_some()
+    }
+
+    /// The connection dropped in play: keep trying to sign in again and enter as the same
+    /// character, for `REJOIN_SECS`, before going back to the login screen.
+    pub fn reconnect(&mut self, name: &str, class: u8, now: f64) {
+        self.link = None;
+        self.linked_world = None;
+        self.waiting = None;
+        self.hop = None;
+        self.fatal = false;
+        self.error.clear();
+        self.notice.clear();
+        self.last_char = name.to_string();
+        self.screen = Screen::Characters;
+        self.rejoin = Some(Rejoin { name: name.to_string(), class, since: now, next: now + 0.5, tries: 0, asked: false });
+    }
+
+    /// One frame of reconnecting: a calm card over the backdrop, and the next step.
+    fn rejoining(&mut self, c: &mut Canvas, art: &Art, ev: &Events, now: f64) {
+        let Some(r) = self.rejoin.as_mut() else { return };
+        let waited = now - r.since;
+        if self.fatal || (waited > REJOIN_SECS && self.waiting.is_none()) {
+            let why = std::mem::take(&mut self.error);
+            let fatal = self.fatal;
+            self.rejoin = None;
+            self.logout();
+            self.error = if fatal && !why.is_empty() { why } else { "The connection to the server was lost. Log in again.".into() };
+            return;
+        }
+        if self.waiting.is_none() {
+            if !self.error.is_empty() || r.asked {
+                // That try failed (no answer, refused for now, closed): again in a moment.
+                self.error.clear();
+                self.link = None;
+                self.linked_world = None;
+                r.asked = false;
+                r.next = now + REJOIN_GAP;
+            } else if self.link.is_some() && self.linked_world == Some(self.world) {
+                r.asked = true;
+                let (class, name) = (r.class, r.name.clone());
+                self.play(PLAY_EXISTING, class, &name, now);
+            } else if now >= r.next {
+                r.tries += 1;
+                r.next = now + REJOIN_GAP;
+                let w = self.world;
+                self.link = None;
+                self.enter_world(w, now);
+            }
+        }
+        let (w, h) = (c.w as i32, c.h as i32);
+        let (pw, ph) = (420, 170);
+        let (x, y) = ((w - pw) / 2, (h - ph) / 2);
+        c.panel(x, y, pw, ph, PANEL, LINE);
+        let title = "Connection lost";
+        c.text(&art.body, x + (pw - art.body.width(title)) / 2, y + 20, title, RESIN);
+        let dots = ".".repeat(1 + (now * 2.0) as usize % 3);
+        let line = format!("Reconnecting{dots}");
+        c.text(&art.body, x + (pw - art.body.width("Reconnecting...")) / 2, y + 52, &line, SOFT);
+        let left = (REJOIN_SECS - waited).max(0.0).ceil() as u32;
+        let sub = format!("Trying for {left} more seconds");
+        c.text(&art.body, x + (pw - art.body.width(&sub)) / 2, y + 80, &sub, MUTE);
+        if button(c, &art.body, ev, x + (pw - 160) / 2, y + ph - 56, 160, 38, "Cancel", true) || ev.hit(KEY_ESC) {
+            self.rejoin = None;
+            self.logout();
+        }
+    }
+
     /// A calm (not error) line on the next screen shown.
     pub fn show_notice(&mut self, text: &str) {
         self.notice = text.to_string();
@@ -374,6 +467,7 @@ impl Front {
                         None => {
                             // A refused sign-in: back to the login screen, key forgotten.
                             self.error = account_message(code).into();
+                            self.fatal = true;
                             if wait == Wait::Account && self.roster.is_none() {
                                 if code == ACC_WRONG && self.saved_key.is_some() {
                                     // The remembered key no longer works: forget it.
@@ -403,6 +497,7 @@ impl Front {
                 }
                 net::Msg::Data(b, _) if b.first() == Some(&S_REFUSED) => {
                     self.waiting = None;
+                    self.fatal = matches!(b.get(1), Some(&REFUSED_VERSION | &REFUSED_KICKED | &REFUSED_REPLACED));
                     self.error = match b.get(1) {
                         Some(&REFUSED_FULL) => "The world is full.",
                         Some(&REFUSED_ONLINE) => "That character is already in the world. Try again in a moment.",
@@ -451,7 +546,12 @@ impl Front {
         }
         let entered = self.receive(&art.content, now);
         if entered.is_some() {
+            self.rejoin = None;
             return entered;
+        }
+        if self.rejoin.is_some() {
+            self.rejoining(c, art, ev, now);
+            return None;
         }
         self.automate(now);
         self.hop_in(now);

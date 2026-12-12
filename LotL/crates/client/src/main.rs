@@ -381,6 +381,10 @@ fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool,
     }
 }
 
+/// Seconds without a word from the server before the connection is taken for dead and the
+/// game reconnects.
+const SILENCE_SECS: f64 = 6.0;
+
 fn main() {
     let mut args = args();
     // The content pack: beside the executable in a tester's copy, or in the working folder
@@ -447,6 +451,9 @@ fn main() {
 
     let start = Instant::now();
     let mut session: Option<(Game, net::Link)> = None;
+    // When the server was last heard from. It sends 15 snapshots a second, so a long silence
+    // means the connection is dead even if it has not closed (a dropped Wi-Fi, say).
+    let mut news_at = 0.0f64;
     let (mut lag_seen, mut lag_lines) = (0u64, 0u32);
     let _ = std::fs::write(beside("lag.log"), if cfg!(debug_assertions) { "built without --release (fine for testing, use cargo run --release to play)\n" } else { "" });
     let (mut acc, mut last) = (0.0f64, 0.0f64);
@@ -550,13 +557,19 @@ fn main() {
         if let Some((g, link)) = &mut session {
             loop {
                 match link.rx.try_recv() {
-                    Ok(net::Msg::Data(b, at)) => g.on_message(&b, at.duration_since(start).as_secs_f64()),
+                    Ok(net::Msg::Data(b, at)) => {
+                        news_at = now;
+                        g.on_message(&b, at.duration_since(start).as_secs_f64());
+                    }
                     Ok(net::Msg::Closed) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                         lost = true;
                         break;
                     }
                     Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 }
+            }
+            if now - news_at > SILENCE_SECS {
+                lost = true;
             }
 
             // The bug report window and the admin panel's text boxes take the keyboard first.
@@ -888,6 +901,22 @@ fn main() {
             if left {
                 lost = true;
                 page = ui::Page::Closed;
+            } else if lost && g.kicked.is_some() {
+                // Closed on purpose: say why, and do not reconnect.
+                front.logout();
+                front.error = match g.kicked {
+                    Some(REFUSED_REPLACED) => "This character was signed in again from somewhere else.",
+                    _ => "You were removed from the world by an admin.",
+                }
+                .into();
+            } else if lost && !g.restart.warned && front.can_rejoin() {
+                // A dropped connection (the network, a hiccup on the server): try to get back
+                // in as the same character before giving up.
+                use std::io::Write;
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(beside("lag.log")) {
+                    let _ = writeln!(f, "{now:.1}s: connection lost ({:.1} s since the server was last heard), reconnecting", now - news_at);
+                }
+                front.reconnect(&g.name, g.class, now);
             } else if lost {
                 // The server is gone (a restart, a crash or the network): back to the login
                 // screen, where signing in again works once it is back. "Remember me" still
@@ -926,6 +955,7 @@ fn main() {
                 // A brand-new account's first time in: the intro, in Pocket Dim.
                 announcer = Announcer { intro: if std::mem::take(&mut front.new_account) { Intro::Waiting } else { Intro::No }, ..Announcer::default() };
                 session = Some((g, link));
+                news_at = now;
                 acc = 0.0;
             }
         }

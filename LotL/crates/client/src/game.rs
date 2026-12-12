@@ -263,6 +263,9 @@ pub struct Game {
     /// count of how many times it has: a new one opens the panel.
     /// A restart the server has warned of (the banner).
     pub restart: crate::restart::Restart,
+    /// The server closed this session on purpose (`REFUSED_KICKED`, `REFUSED_REPLACED`):
+    /// the client must not reconnect by itself.
+    pub kicked: Option<u8>,
     pub admin: Option<lw_protocol::admin::Panel>,
     pub admin_rev: u32,
     pub equip: [Gear; EQUIP_SLOTS],
@@ -375,6 +378,7 @@ impl Game {
             names: std::collections::HashMap::new(),
             mouse: (-1000, -1000),
             restart: Default::default(),
+            kicked: None,
             admin: None,
             admin_rev: 0,
             equip: [0; EQUIP_SLOTS],
@@ -555,6 +559,7 @@ impl Game {
     pub fn on_message(&mut self, b: &[u8], arrival: f64) {
         match b.first() {
             Some(&S_SNAP) => self.on_snapshot(b, arrival),
+            Some(&S_REFUSED) => self.kicked = b.get(1).copied(),
             Some(&S_INV) if b.len() > INV_HEAD => {
                 let gear = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
                 self.equip = std::array::from_fn(|i| gear(1 + 8 * i));

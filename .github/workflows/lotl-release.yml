@@ -213,6 +213,16 @@ jobs:
           rsync -a release/body.json lotl@"$HOST":"$UPDATES_DIR/body.json"
           rsync -a "artifacts/windows/LotL Launcher.exe" lotl@"$HOST":/srv/lotl-updates/LotL-Launcher.exe
 
+      - name: Server health since the last release
+        # For tracking down players being dropped: crashes and restarts systemd saw, the
+        # world's slow ticks, and its network counters (silent = clients dropped for silence).
+        continue-on-error: true
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh lotl@"$HOST" 'systemctl show lotl -p NRestarts -p ActiveEnterTimestamp; journalctl -u lotl --since "-24h" --no-pager 2>/dev/null | grep -iE "panic|error|killed|Main process exited|Started|Stopped|out of memory" | tail -n 40; for f in ~/live/data/slow.log ~/live/data/*/slow.log; do [ -f "$f" ] && { echo "== $f"; tail -n 15 "$f"; }; done; true'
+          curl -fsS "http://$HOST:7777/status" | grep -o '"net":{[^}]*}' || true
+
       - name: Deploy and restart the server
         env:
           HOST: ${{ secrets.VPS_HOST }}

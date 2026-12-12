@@ -62,6 +62,12 @@ pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
 pub const REFUSED_BUSY: u8 = 3;
 pub const REFUSED_VERSION: u8 = 4;
+/// Sent in play, just before the server closes the connection on purpose: an admin removed the
+/// player. The client goes back to the login screen and does not reconnect by itself.
+pub const REFUSED_KICKED: u8 = 5;
+/// As `REFUSED_KICKED`, because the same character was signed in again from another place
+/// (or the account went to play on another world). Reconnecting would only take it back.
+pub const REFUSED_REPLACED: u8 = 6;
 
 /// Town actions: `C_ACTION, kind, item, quantity (u16)`. The server checks every one.
 /// Swap two item slots: `a` and `b` are slot addresses (see `lw_shared::item`).
