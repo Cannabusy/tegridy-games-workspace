@@ -666,9 +666,24 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let worn: [i32; 8] = std::array::from_fn(|k| g.equip.iter().filter_map(|&e| item::item(e)).map(|it| it.bonus()[k] as i32).sum());
             let names = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"];
             let bonus: Vec<String> = (0..8).filter(|&k| worn[k] != 0).map(|k| format!("{:+} {}", worn[k], names[k])).collect();
-            if !bonus.is_empty() && ly + 22 <= quick_y - 4 {
-                ly += 6;
-                c.text(small, x, ly, &clip_text(small, &format!("From gear: {}", bonus.join("  ")), w), HAZE);
+            // Every bonus, wrapped onto as many lines as it takes (no label: Austin).
+            ly += 6;
+            let mut line = String::new();
+            for b in &bonus {
+                let next = if line.is_empty() { b.clone() } else { format!("{line}   {b}") };
+                if small.width(&next) > w && !line.is_empty() {
+                    if ly + 16 > quick_y - 4 {
+                        break;
+                    }
+                    c.text(small, x, ly, &line, HAZE);
+                    ly += 18;
+                    line = b.clone();
+                } else {
+                    line = next;
+                }
+            }
+            if !line.is_empty() && ly + 16 <= quick_y - 4 {
+                c.text(small, x, ly, &line, HAZE);
             }
         }
         Tab::Stats => {
@@ -710,6 +725,13 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     c.fill(gx - d, gy + 4 - d, 2 * d + 1, 1, lw_draw::paint::darken(tint[k], 60));
                 }
                 c.text(small, x + 22, ly, full[k], FROST);
+                // Prestige picks in this stat, in the prestige colour beside its name (Austin
+                // took the gear bonus on the right for them).
+                let picks = g.prestige.get(k).copied().unwrap_or(0);
+                if picks > 0 {
+                    let pp = format!("+{} prestige", picks as u16 * lw_shared::class::PRESTIGE_GAIN[k]);
+                    c.text(small, x + 26 + small.width(full[k]), ly, &pp, 0xC89AFF);
+                }
                 let bonus = if worn[k] != 0 { format!("({:+})", worn[k]) } else { String::new() };
                 c.text(small, x + w - small.width(&bonus), ly, &bonus, if worn[k] > 0 { HAZE } else { EMBER });
                 let num = v.to_string();
@@ -1309,6 +1331,8 @@ pub struct Settings {
     pub cursor: u32,
     /// The drawn cursor's size, in percent (Settings > Cursor size).
     pub cursor_size: u32,
+    /// Whose health bars show (`render::BARS_*`): yours, yours and friends' (default), all.
+    pub health_bars: u8,
     /// Mask rude words in chat.
     pub chat_filter: bool,
     /// What players say shows in a bubble over their heads.
@@ -1323,7 +1347,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, offset_cam: false, perf: false, turn_speed: 100, zoom: 26, cursor: 1, cursor_size: 100, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 55, pet_opacity: 40, shot_opacity: 60, hit_ring: true, aim_assist: true, offset_cam: false, perf: false, turn_speed: 100, zoom: 26, cursor: 1, cursor_size: 100, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -1347,6 +1371,7 @@ impl Settings {
                 "zoom" => s.zoom = num.unwrap_or(s.zoom).clamp(16, 36),
                 "cursor" => s.cursor = num.unwrap_or(s.cursor).min(32),
                 "cursor_size" => s.cursor_size = num.unwrap_or(s.cursor_size).clamp(50, 250),
+                "health_bars" => s.health_bars = num.unwrap_or(s.health_bars as u32).min(2) as u8,
                 "chat_filter" => s.chat_filter = v == "1" || v == "true",
                 "chat_bubbles" => s.chat_bubbles = v == "1" || v == "true",
                 "quick_keys" | "pack_keys" => {
@@ -1383,8 +1408,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -1514,11 +1539,11 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             // Compact rows of 30 px in the small font; in a short window the list scrolls
             // between the title and the buttons.
             const R: i32 = 30;
-            let (w, ph) = (400, (44 + 12 * R + 8 + 76).min(h - 16));
+            let (w, ph) = (400, (44 + 13 * R + 8 + 76).min(h - 16));
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
             heading(c, body, cx, y, "SETTINGS");
-            let sc = Scroll::new(c, ev, Page::Settings, (x, y, w, ph), y + 40, y + ph - 76, 12 * R + 8);
+            let sc = Scroll::new(c, ev, Page::Settings, (x, y, w, ph), y + 40, y + ph - 76, 13 * R + 8);
             let mut row = sc.y(y + 44);
             // A row: name on the left, value in the middle, - and + (or a toggle) on the right.
             let stepper = |c: &mut Canvas, name: &str, value: String, row: i32| -> i32 {
@@ -1550,6 +1575,9 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             if d != 0 {
                 s.offset_cam = !s.offset_cam;
             }
+            row += R;
+            let d = stepper(c, "Health bars", ["Mine", "Mine and friends", "Everyone"][s.health_bars as usize % 3].into(), row);
+            s.health_bars = ((s.health_bars as i32 + d).rem_euclid(3)) as u8;
             row += R;
             let d = stepper(c, "Show my hit circle", if s.hit_ring { "On" } else { "Off" }.into(), row);
             if d != 0 {

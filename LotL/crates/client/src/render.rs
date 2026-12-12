@@ -111,7 +111,7 @@ fn portal(c: &mut Canvas, art: &Art, v: &View, x: f32, y: f32, kind: Portal, col
     sy - 2.2 * v.tile
 }
 
-pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64, player_alpha: u32, hit_ring: bool, pet_alpha: u32, shot_alpha: u32) {
+pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64, player_alpha: u32, hit_ring: bool, pet_alpha: u32, shot_alpha: u32, bars: u8) {
     let past = g.past_tick(now);
     let present = g.present_tick(alpha);
 
@@ -320,7 +320,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
                 crate::pets::draw_pet(c, art, g, v, now, if let Draw::Pet(o) = what { *o } else { 0 }, sx, sy, pet_alpha);
             }
         } else {
-            draw_one(c, art, g, v, now, past, local, player_alpha, hit_ring, sx, sy, what);
+            draw_one(c, art, g, v, now, past, local, player_alpha, hit_ring, bars, sx, sy, what);
         }
         // Walls in front of it cover it again; you still see yourself faintly through them.
         let (half, up) = ((1.6 * v.tile) as i32, (3.2 * v.tile) as i32);
@@ -331,7 +331,15 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, local: f64, player_alpha: u32, hit_ring: bool, sx: i32, sy: i32, what: &Draw) {
+/// Whose health bars show over their heads (Settings > Health bars): 0 yours only, 1 yours and
+/// your friends' (the default), 2 everyone's. Enemies always show theirs.
+#[allow(dead_code)]
+pub const BARS_SELF: u8 = 0;
+pub const BARS_FRIENDS: u8 = 1;
+pub const BARS_ALL: u8 = 2;
+
+#[allow(clippy::too_many_arguments)]
+fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, local: f64, player_alpha: u32, hit_ring: bool, bars: u8, sx: i32, sy: i32, what: &Draw) {
     {
         match what {
             Draw::Me => {
@@ -372,7 +380,12 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 // Under any debuff, the outline pulses red.
                 let bad = (lw_shared::status::ARMOR_BROKEN..lw_shared::status::COUNT as u8).any(|s| lw_shared::status::has(g.smask(), s));
                 let glow_k = if bad { 110 + (146.0 * (0.5 + 0.5 * (now * 5.0).sin())) as u32 } else { 0 };
-                art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, ..Look::PLAIN });
+                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, ..Look::PLAIN });
+                // Your own health over your head while you are hurt.
+                if g.alive() && g.me.hp < g.me.max_hp {
+                    let hp31 = ((g.me.hp.max(0) as u32 * 31).div_ceil(g.me.max_hp.max(1) as u32)).min(31) as u8;
+                    health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, hp31, 0x58D36E);
+                }
             }
             Draw::Char(e, id) => {
                 let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
@@ -386,17 +399,19 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let friend = g.ally(*id);
                 let faded = if friend { 256 } else { player_alpha };
                 let glow_k = if friend { 150 + (80.0 * (0.5 + 0.5 * (now * 2.5 + *id as f64).sin())) as u32 } else { 0 };
-                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { alpha: faded, glow: 0x58E86E, glow_k, ..Look::PLAIN });
+                // The opacity setting fades the outline too, not just the body (Austin).
+                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { alpha: faded, edge: faded, glow: 0x58E86E, glow_k, ..Look::PLAIN });
                 // The mouse over a character shows its name, small, over its head.
                 let (mx, my) = g.mouse;
                 if (mx - sx).abs() < (0.55 * v.tile) as i32 && my > sy + mid - top - 4 && my < sy + mid + 4 {
                     if let Some(name) = g.names.get(id) {
                         let col = if friend { 0x9DFF7A } else { 0xFFFFFF };
-                        let ny = sy + mid - top - art.tag.line - if r.hp31() < 31 { (0.2 * v.tile) as i32 + 6 } else { 2 };
+                        let ny = sy + mid - top - art.tag.line - if (bars >= BARS_ALL || bars >= BARS_FRIENDS && friend) && r.hp31() < 31 { (0.2 * v.tile) as i32 + 6 } else { 2 };
                         art.tag(c, sx, ny, name, col);
                     }
                 }
-                if r.hp31() < 31 {
+                let shown = bars >= BARS_ALL || bars >= BARS_FRIENDS && friend;
+                if shown && r.hp31() < 31 {
                     health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, r.hp31(), 0x58D36E);
                 }
             }

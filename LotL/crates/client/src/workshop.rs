@@ -9,7 +9,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, inside, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, inside, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, SOFT};
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
 use lw_shared::fx::ONE;
@@ -206,7 +206,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         return (None, false);
     }
     let (small, body) = (&art.small, &art.body);
-    let (w, h) = (480, 420);
+    let (w, h) = (480, 398);
     let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 40);
     let over = inside(ev, x, y, w, h);
     let tier = g.workshop.state.tier(st);
@@ -220,11 +220,10 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
         g.workshop.open = None;
     }
-    let stock = format!("Herb {}   Ore {}   Essence {}   Gold {gold}", have[0], have[1], have[2]);
-    c.text(small, x + 14, y + 38, &stock, RESIN);
+    // No herb/ore/essence/gold line (Austin): materials live in the bank, gold shows top left.
     let upgrading = g.workshop.state.upgrading == Some(st);
     let mut req = None;
-    let top = y + 62;
+    let top = y + 40;
     if upgrading {
         hint(c, small, x + 14, top + 8, w - 28, "This station is being upgraded. It can be used again once it is done.", MUTE);
     } else {

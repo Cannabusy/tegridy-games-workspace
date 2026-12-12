@@ -637,7 +637,9 @@ impl Brain {
             if me.weapon < MAX_WEAPON { upgrade_cost(me.weapon) } else { (0, 0, 0) };
         self.pending = [0; ITEM_COUNT];
 
-        // Sell what this character has no use for.
+        let _ = (brewing_pays, fee);
+        // Sell what this character has no use for, at the Market's guide price. Residents
+        // never buy anything there (Austin): they only bring goods for players.
         let surplus = [
             if crafter { 0 } else { me.inv[HERB] },
             me.inv[ORE].saturating_sub(ore_need),
@@ -646,34 +648,9 @@ impl Brain {
         ];
         for (item, &qty) in surplus.iter().enumerate() {
             if qty > 0 {
-                let price = self.price(item, Side::Sell, tick);
+                let price = s.price(town::stackable(item));
                 sc.commands.push(Command::Place { item, side: Side::Sell, qty, price });
                 self.pending[item] = 2;
-            }
-        }
-
-        // Buy what it needs, keeping the next upgrade fee in reserve.
-        let mut budget = (me.bank - fee).max(0) * 8 / 10;
-        let needs = [
-            if crafter && (brewing_pays || me.inv[POTION] < want) { 9 } else { 0 },
-            ore_need.saturating_sub(me.inv[ORE]),
-            essence_need.saturating_sub(me.inv[ESSENCE]),
-            want.saturating_sub(me.inv[POTION]),
-        ];
-        for item in [POTION, ORE, ESSENCE, HERB] {
-            if needs[item] == 0 || self.pending[item] != 0 {
-                continue;
-            }
-            let mut price = self.price(item, Side::Buy, tick);
-            if item == POTION {
-                // Nobody pays more for a potion than the shop asks.
-                price = price.min(town::SHOP_POTION_PRICE - 1);
-            }
-            let qty = needs[item].min((budget / price) as u32);
-            if qty > 0 {
-                budget -= price * qty as i64;
-                sc.commands.push(Command::Place { item, side: Side::Buy, qty, price });
-                self.pending[item] = 1;
             }
         }
         let placed = self.pending.iter().filter(|&&p| p != 0).count();
@@ -682,17 +659,13 @@ impl Brain {
 
     /// Goods at the Market. Residents never buy gear (they wear what they loot); they bring
     /// the realm's goods to market for players: loot from their pack they have no use for
-    /// (realm drops, old gear, keys, bank tokens) and pet eggs, each around its guide price,
-    /// a little more for the greedy.
+    /// (realm drops, old gear, keys, bank tokens) and pet eggs, each at its guide price.
     fn trade_goods(&mut self, me: &Character, s: &Senses, sc: &mut Scratch, tick: u32, placed: usize) {
         let mut free = town::OFFER_SLOTS.saturating_sub(placed);
         let greed = self.persona.greed as i64;
-        let ask = |code: u64, n: u32| {
-            // Around the Market's guide price (which follows what sells).
-            let base = s.price(code);
-            let u = below(roll(self.seed, tick, P_PRICE + 40 + n), 31) as i64;
-            (base * (95 + u + greed * 25 / 255) / 100).max(1)
-        };
+        // At the Market's guide price (which follows what sells).
+        let _ = (greed, tick);
+        let ask = |code: u64, _n: u32| s.price(code).max(1);
         for (r, &n) in s.eggs(me.id).iter().enumerate() {
             if free > 0 && n > 0 {
                 let code = town::egg_code(r as u8);
@@ -740,17 +713,6 @@ impl Brain {
         self.seen_fills = fills;
     }
 
-    /// Draw a price from the belief range. Greed leans asks high and bids low.
-    fn price(&self, item: usize, side: Side, tick: u32) -> i64 {
-        let (lo, hi) = self.belief[item];
-        let u = below(roll(self.seed, tick, P_PRICE + item as u32), 1025) as i64;
-        let g = self.persona.greed as i64;
-        let u = match side {
-            Side::Sell => u + (1024 - u) * g / 512,
-            Side::Buy => u - u * g / 512,
-        };
-        (lo + (hi - lo) * u / 1024).max(1)
-    }
 
     // ---- Reactive layer -------------------------------------------------------------------
 

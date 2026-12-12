@@ -649,7 +649,9 @@ for 10 s" and "monsters don't stack".
   buy-limit counts with their window start in unix seconds), so time away and limit windows
   keep counting while the server is down.
 - **Residents on the Market** (Austin's rule): residents are the world's civilization and
-  bring goods to market; players buy and sell there. Residents never buy gear: they wear the
+  bring goods to market; players buy and sell there. Residents never buy ANYTHING (2026-12-12:
+  the kernel refuses a resident's buy offer; `enter_trade` only sells surplus materials and
+  potions, `trade_goods` loot and eggs, all at the guide price). Residents never buy gear: they wear the
   best of their realm loot (`World::wear_best_from_pack`) and keep realm drops they can't use
   in their pack (dungeon drops are left alone). Each town visit (`Command::CancelOrders`
   -> `World::settle_offers`) stops and collects their offers, then `Brain::enter_trade`
@@ -1026,7 +1028,12 @@ for 10 s" and "monsters don't stack".
   shows a see-through slot-sized square (`ui::drag_ghost`), green rim over a slot that takes
   the item, red over one that does not; carrying from the bank opens tabs under the mouse.
   Settings > Cursor size (50-250%, `cursor_size` in settings.cfg). Esc menu pages are compact:
-  small font rows of 30 px, 28 px buttons, body-font headings. Austin disliked the stone-arch gates.
+  small font rows of 30 px, 28 px buttons, body-font headings.
+- 2026-12-12 (Austin): Settings > Health bars (`render::BARS_*`, default yours and friends';
+  enemies always). Other players' opacity fades their outline too. Materials and consumables
+  stack to 999 (`item::STACK_MAX`; the size now sits at bit 40, `STACK_SHIFT`; bit 56 sizes from
+  old saves still read). Bank has no gold line; crafting stations no material/gold line. Gear
+  tab bonuses wrap. Stats tab shows prestige picks in purple beside the stat name. Austin disliked the stone-arch gates.
 - Gear tab (`Tab::Gear`): equipment round the character; the Inventory tab is the pack only.
   Right-click any slot does what a double-click does (equip, swap, take off, take loot);
   item tooltips end with the right-click hint.
