@@ -471,8 +471,9 @@ impl Trade {
         }
         self.last_gold = Some(gold);
         let text = gold_text(gold as u64);
+        // The number's middle level with the coin's (Austin).
         coin_at(c, art, 14, 12, 0.55);
-        c.outlined(&art.small, 26, 4, &text, RESIN);
+        c.outlined(&art.small, 26, 12 - art.small.line / 2, &text, RESIN);
         self.pops.retain(|&(t, _)| now - t < 1.4);
         let (cx, cy) = (view_w / 2, c.h as i32 / 2);
         for &(t, n) in &self.pops {
@@ -556,25 +557,25 @@ impl Trade {
         let size_now = g.trade.as_ref().map_or(town::VAULT_START, |t| t.vault.len());
         let shown = (size_now.div_ceil(COLS) + (size_now < town::VAULT_MAX) as usize).clamp(1, ROWS);
         const BAR: i32 = 76;
-        let (w, h) = (COLS as i32 * pitch + 46, 72 + BAR + shown as i32 * pitch + 96);
+        // No gold line (Austin: gold shows top left already): the search row sits under the title.
+        let (w, h) = (COLS as i32 * pitch + 46, 44 + BAR + shown as i32 * pitch + 96);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Bank");
         self.bank_rect = Some((x, y, w, h));
         if close {
             self.esc();
             return;
         }
-        Self::gold_line(c, art, g, x + 16, y + 40);
         let Some(st) = &g.trade else {
-            c.text(&art.small, x + 16, y + 80, "Opening...", MUTE);
+            c.text(&art.small, x + 16, y + 52, "Opening...", MUTE);
             return;
         };
         let size = st.vault.len();
         let used = st.vault.iter().filter(|&&v| v != 0).count();
         let t = format!("{used} / {size}");
-        c.text(&art.small, x + w - 56 - art.small.width(&t), y + 44, &t, if used == size { EMBER } else { SOFT });
 
-        // Search, sort and the category filters.
-        let (tx, ty) = (x + 16, y + 68);
+        // Search, how full it is, sort, and the category filters.
+        let (tx, ty) = (x + 16, y + 40);
+        c.text(&art.small, x + w - 16 - 120 - 12 - art.small.width(&t), ty + 7, &t, if used == size { EMBER } else { SOFT });
         let sw = 230;
         skin_slot(c, tx, ty, sw, 30, self.bank_typing);
         let shown_text = if self.bank_search.is_empty() && !self.bank_typing { "Search..." } else { self.bank_search.as_str() };
@@ -621,7 +622,7 @@ impl Trade {
         let rows = if filtered { slots.len().div_ceil(COLS).max(1) } else { size.div_ceil(COLS) + (size < town::VAULT_MAX) as usize };
         let top_max = rows.saturating_sub(ROWS);
         self.bank_top = self.bank_top.min(top_max);
-        let (gx, gy) = (x + 16, y + 72 + BAR);
+        let (gx, gy) = (x + 16, y + 44 + BAR);
         let mut hover = None;
         if filtered && slots.is_empty() {
             let t = "Nothing in your bank matches.";

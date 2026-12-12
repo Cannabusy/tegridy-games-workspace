@@ -19,6 +19,8 @@ to the old painted shapes, so a half-made pack never breaks the game.
 Item icon keys: "<Kind>/<tier>" for weapons, abilities and armour (Kind is the item's kind
 name, as in crates/shared/src/item.rs), "Ring/<tier>", "Key", and named extras
 ("potion-hp", "potion-mp", "coin", ...). To swap an icon, change ICONS and run again.
+Then run tools/import_bags.py (Austin's loot bags and gold pouch replace the drawn ones) and
+tools/import_stations.py.
 Needs Python 3.9+, Pillow and numpy.
 """
 

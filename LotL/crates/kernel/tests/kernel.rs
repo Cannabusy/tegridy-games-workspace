@@ -61,10 +61,11 @@ fn ledger_conserves_value() {
         h.step();
     }
     h.world.audit().expect("conservation");
-    // Residents trade on the players' Market: goods, and gear they looted.
+    // Residents bring goods to the players' Market (and never buy, so with no players
+    // nothing trades): goods, and gear they looted.
     let board = h.world.exchange.board(1000);
     let trades: u64 = board.iter().map(|q| q.volume).sum();
-    assert!(trades > 0, "the market should have traded in 20 minutes");
+    assert_eq!(trades, 0, "only players buy");
     let listed = h.world.exchange.offers.iter().flatten().filter(|o| o.code != 0).count();
     let gear = h.world.exchange.offers.iter().flatten().any(|o| o.code != 0 && o.code & lw_kernel::town::STACKABLE == 0);
     eprintln!("market: {} things traded {trades} times; {listed} offers open; gear offered: {gear}", board.len());
@@ -1271,31 +1272,32 @@ fn materials_drop_in_the_bag_and_stack() {
     // In the pack: picked up, counted; dropped again, not.
     w.bags.clear();
     w.chars[id as usize].pack[3] = item::material(0, 5);
-    w.chars[id as usize].pack[4] = item::material(0, 97);
+    let max = item::STACK_MAX;
+    w.chars[id as usize].pack[4] = item::material(0, max - 2);
     w.command(id, Command::MoveItem { from: AT_PACK + 3, to: AT_PACK + 4 });
     w.step();
-    assert_eq!((me(&w).pack[3], me(&w).pack[4], me(&w).inv[HERB]), (item::material(0, 3), item::material(0, 99), 102));
+    assert_eq!((me(&w).pack[3], me(&w).pack[4], me(&w).inv[HERB]), (item::material(0, 3), item::material(0, max), max + 3));
     w.command(id, Command::MoveItem { from: AT_PACK + 3, to: AT_BAG });
     w.step();
-    assert_eq!((me(&w).pack[3], me(&w).inv[HERB]), (0, 99));
+    assert_eq!((me(&w).pack[3], me(&w).inv[HERB]), (0, max));
     w.command(id, Command::MoveItem { from: AT_BAG, to: AT_PACK + 6 });
     w.step();
-    assert_eq!((me(&w).pack[6], me(&w).inv[HERB]), (item::material(0, 3), 102));
+    assert_eq!((me(&w).pack[6], me(&w).inv[HERB]), (item::material(0, 3), max + 3));
     // Brewing takes from the stacks, last first, and the potions go to the quick slots.
     w.chars[id as usize].pos = w.spawn_point(id);
     let (q0, h0) = (me(&w).quick, me(&w).inv[POTION]);
     w.command(id, Command::Craft { potions: 2 });
     w.step();
-    assert_eq!((me(&w).pack[6], me(&w).pack[4], me(&w).inv[HERB]), (0, item::material(0, 96), 96));
+    assert_eq!((me(&w).pack[6], me(&w).pack[4], me(&w).inv[HERB]), (0, item::material(0, max - 3), max - 3));
     assert_eq!(me(&w).inv[POTION], h0 + 2, "one joins the stack of five, the other starts a stack in an empty quick slot");
     assert_ne!(me(&w).quick, q0);
     w.audit().expect("materials and potions are all accounted for");
 
     // An old save's counts become stacks in the pack.
     let mut inv = [0; 4];
-    inv[ORE] = 120;
+    inv[ORE] = max + 21;
     w.restore_character(id, 3, 0, 0, 0, inv, me(&w).equip, [0; item::PACK_SLOTS], [(0, 2), (0, 0), (0, 0)]);
-    assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, 99), item::material(1, 21), 120, 2));
+    assert_eq!((me(&w).pack[0], me(&w).pack[1], me(&w).inv[ORE], me(&w).inv[POTION]), (item::material(1, max), item::material(1, 21), max + 21, 2));
     w.audit().expect("a restore balances the ledger");
 }
 
@@ -1347,20 +1349,22 @@ fn bank_stacks_materials_and_sorts() {
     let i = a as usize;
     w.chars[i].pack = [0; lw_kernel::item::PACK_SLOTS];
     w.chars[i].pack[0] = item::material(1, 30);
-    w.chars[i].pack[1] = item::material(1, 80);
+    let max = item::STACK_MAX;
+    w.chars[i].pack[1] = item::material(1, max - 19);
     w.chars[i].pack[2] = item::weapon(KNIGHT, 1);
     w.chars[i].pack[3] = item::weapon(KNIGHT, 3);
-    // F (first free slot, into the bank): 30 ore, then 80 more onto that stack: 99 + 11.
+    // F (first free slot, into the bank): 30 ore, then STACK_MAX - 19 more onto that stack:
+    // a full stack and 11.
     run(&mut w, Command::Vault { slot: 255, pack: 0, into_bank: true });
     assert_eq!(w.vaults[i][0], item::material(1, 30));
     run(&mut w, Command::Vault { slot: 255, pack: 1, into_bank: true });
-    assert_eq!((w.vaults[i][0], w.vaults[i][1], w.chars[i].pack[1]), (item::material(1, 99), item::material(1, 11), 0));
+    assert_eq!((w.vaults[i][0], w.vaults[i][1], w.chars[i].pack[1]), (item::material(1, max), item::material(1, 11), 0));
     // Gear goes in; then dragging the 11 onto the full stack moves nothing, and back out
     // onto a pack stack of ore merges.
     run(&mut w, Command::Vault { slot: 255, pack: 2, into_bank: true });
     run(&mut w, Command::Vault { slot: 5, pack: 3, into_bank: true });
     run(&mut w, Command::VaultSwap { a: 1, b: 0 });
-    assert_eq!((w.vaults[i][0], w.vaults[i][1]), (item::material(1, 99), item::material(1, 11)));
+    assert_eq!((w.vaults[i][0], w.vaults[i][1]), (item::material(1, max), item::material(1, 11)));
     w.chars[i].pack[4] = item::material(1, 5);
     run(&mut w, Command::Vault { slot: 1, pack: 4, into_bank: false });
     assert_eq!((w.vaults[i][1], w.chars[i].pack[4]), (0, item::material(1, 16)));
@@ -1797,3 +1801,76 @@ fn overgrown_portals_stand_past_the_ditch_for_good() {
     assert!(w.portals.iter().any(|p| p.pos == site.pos && p.expires == u32::MAX), "the portal still stands");
 }
 
+/// Shared kills (Austin, 2026-12-12): everyone near who dealt enough of an enemy's health
+/// rolls its loot into their own bag, the killer gets all its XP and every other helper or
+/// bystander half; someone who only scratched it gets XP but no loot roll.
+#[test]
+fn kills_share_loot_by_damage_and_xp_by_presence() {
+    use lw_kernel::class::*;
+    let content = lw_kernel::content::Content::shipped();
+    let mut w = World::new(WorldConfig { seed: 11, seats: 0, side_tiles: 160, camps: 0 }, std::sync::Arc::new(content));
+    w.sites.clear();
+    let realm = w.terrain.realm();
+    let ids: Vec<u32> = (0..4).map(|k| {
+        let id = w.add_character(Kind::Visitor, 1, [KNIGHT, KNIGHT, KNIGHT, KNIGHT][k]);
+        w.set_online(id, true);
+        w.chars[id as usize].pos = V2::new(realm.x + tiles(k as i32), realm.y);
+        id
+    }).collect();
+    let (killer, helper, scratcher, bystander) = (ids[0], ids[1], ids[2], ids[3]);
+    w.step();
+    // A boss always drops something, so the helper's own roll must leave a bag.
+    let boss = (0..w.content.monsters.len()).find(|&k| w.content.monsters[k].boss).expect("a boss") as u8;
+    let at = V2::new(realm.x + tiles(2), realm.y + tiles(2));
+    let m = w.spawn_monster(boss, 3, at);
+    let hp = w.monsters[m as usize].hp;
+    let total = |w: &World, i: u32| (1..w.chars[i as usize].level).map(xp_need).sum::<u32>() + w.chars[i as usize].xp;
+    let xp0: Vec<u32> = ids.iter().map(|&i| total(&w, i)).collect();
+    w.strike(m, helper, hp / 2);
+    w.strike(m, scratcher, 1);
+    w.strike(m, killer, hp);
+    assert!(w.monsters[m as usize].hp <= 0, "it died");
+    let bags = |w: &World, id: u32| w.bags.iter().filter(|b| b.owner == id).count();
+    assert!(bags(&w, killer) > 0, "the killer has a bag");
+    assert!(bags(&w, helper) > 0, "the helper rolled its own loot");
+    assert_eq!(bags(&w, scratcher), 0, "a scratch does not qualify for loot");
+    assert_eq!(bags(&w, bystander), 0, "standing by does not qualify for loot");
+    let got: Vec<u32> = ids.iter().zip(&xp0).map(|(&i, &x)| total(&w, i) - x).collect();
+    assert!(got[0] > 0);
+    assert_eq!(got[1], got[0] / 2, "a helper gets half");
+    assert_eq!(got[2], got[0] / 2, "so does anyone who hurt it");
+    assert_eq!(got[3], got[0] / 2, "and anyone standing near");
+    assert!(w.dealt.get(&m).is_none(), "the damage record goes with it");
+    w.audit().expect("conservation");
+}
+
+/// Bag colours rank by the best item inside, and the best three last twice as long.
+#[test]
+fn bag_colours_follow_the_best_item() {
+    use lw_kernel::item::{self, *};
+    let key = (0..=255u8).find(|&b| item::item(b as Gear).is_some_and(|i| i.slot == KEY)).unwrap() as Gear;
+    assert_eq!(bag_color(&[HEALTH_POTION as Gear]), BAG_BROWN);
+    assert_eq!(bag_color(&[FURY_TINCTURE as Gear, HEALTH_POTION as Gear]), BAG_PINK);
+    assert_eq!(bag_color(&[EGG_ITEM as Gear, FURY_TINCTURE as Gear]), BAG_EGG);
+    assert_eq!(bag_color(&[key, EGG_ITEM as Gear]), BAG_GOLD);
+    assert_eq!(bag_color(&[GOLD_POUCH as Gear, key]), BAG_WHITE);
+    assert_eq!(bag_color(&[0, 0]), BAG_BROWN);
+    assert!(bag_lasts_long(BAG_ORANGE) && bag_lasts_long(BAG_WHITE) && !bag_lasts_long(BAG_GOLD));
+}
+
+/// Austin: residents never buy anything on the Market; they only sell, at the guide price.
+#[test]
+fn residents_only_sell_on_the_market() {
+    let mut h = small(11, 60, 0);
+    for _ in 0..secs(900) {
+        h.step();
+        for (id, slots) in h.world.exchange.offers.iter().enumerate() {
+            for o in slots.iter().filter(|o| o.code != 0) {
+                assert!(!o.buy || h.world.chars[id].kind == Kind::Visitor, "resident {id} placed a buy offer");
+            }
+        }
+    }
+    let listed = h.world.exchange.offers.iter().flatten().filter(|o| o.code != 0 && !o.buy).count();
+    assert!(listed > 0, "residents should list things for sale");
+    h.world.audit().expect("conservation");
+}

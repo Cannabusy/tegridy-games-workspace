@@ -93,13 +93,16 @@ pub const EGG_ITEM: u8 = GOLD_POUCH + 1;
 const EGG_END: u8 = EGG_ITEM + crate::pet::RARITIES as u8;
 
 /// Crafting materials, kinds 0 herb, 1 ore, 2 essence (the kernel's `inv` indices). They drop
-/// in loot bags and stack in the pack: a stack's size is in the top byte of its `Gear`.
+/// in loot bags and stack in the pack: a stack's size is in the bits from `STACK_SHIFT` up.
 pub const MATERIAL_ITEM: u8 = EGG_END;
 const MATERIAL_END: u8 = MATERIAL_ITEM + 3;
 pub const MATERIAL_NAMES: [&str; 3] = ["Herb", "Ore", "Essence"];
-pub const STACK_SHIFT: u32 = 56;
-/// The most of a material one slot holds.
-pub const STACK_MAX: u32 = 99;
+/// Where a stack's size sits in its `Gear` (bit 40 up; Austin wanted stacks of 999, more than
+/// the old top byte at bit 56 held). A size found at bit 56 is an old save's and still reads.
+pub const STACK_SHIFT: u32 = 40;
+const OLD_STACK_SHIFT: u32 = 56;
+/// The most of a material one slot holds (Austin, 2026-12-12: 999).
+pub const STACK_MAX: u32 = 999;
 
 /// A stack of `n` (1 to `STACK_MAX`) of material `kind`.
 pub const fn material(kind: u8, n: u32) -> Gear {
@@ -162,7 +165,7 @@ pub const fn stack_count(g: Gear) -> u32 {
     if g == 0 {
         0
     } else if bank_stack(g).is_some() {
-        let n = (g >> STACK_SHIFT) as u32;
+        let n = if g >> OLD_STACK_SHIFT != 0 { (g >> OLD_STACK_SHIFT) as u32 } else { (g >> STACK_SHIFT) as u32 };
         if n == 0 { 1 } else { n }
     } else {
         1
@@ -1282,6 +1285,61 @@ pub fn potion_drop(tier: u8, r: u64) -> Gear {
     }
 }
 
+// ---- Loot bags ---------------------------------------------------------------------------
+//
+// Austin (2026-12-12): a bag's colour says how good the best thing in it is. From least to
+// most: brown, pink, purple, the egg basket, cyan, blue, gold (keys), orange, red, white.
+// Every bag is personal (only its owner sees it). The best three last twice as long.
+
+pub const BAG_BROWN: u8 = 0;
+pub const BAG_PINK: u8 = 1;
+pub const BAG_PURPLE: u8 = 2;
+pub const BAG_EGG: u8 = 3;
+pub const BAG_CYAN: u8 = 4;
+pub const BAG_BLUE: u8 = 5;
+pub const BAG_GOLD: u8 = 6;
+pub const BAG_ORANGE: u8 = 7;
+pub const BAG_RED: u8 = 8;
+pub const BAG_WHITE: u8 = 9;
+/// The prop sheet's frame names, in the order above (`content/sprites/props/bags.png`).
+pub const BAG_NAMES: [&str; 10] = ["brown", "pink", "purple", "egg", "cyan", "blue", "gold", "orange", "red", "white"];
+
+/// Which bag one item asks for: the higher of what its tier (or kind) and its rarity ask.
+///
+/// - brown: materials, healing and mana draughts, T0-T1 gear;
+/// - pink: tinctures, T2 gear, T0 rings;
+/// - purple: T3 gear, T1 rings, anything Uncommon;
+/// - egg basket: pet eggs;
+/// - cyan: T4 gear, T2 rings, anything Rare;
+/// - blue: T5 gear, T3 rings;
+/// - gold: dungeon keys;
+/// - orange: T6 gear, the top tier;
+/// - red: anything Legendary;
+/// - white: anything Divine, the Gold Pouch and the Bank Expansion.
+pub fn bag_color_of(it: &Item) -> u8 {
+    let by_kind = match it.slot {
+        KEY => BAG_GOLD,
+        POTION if it.kind >= 2 => BAG_PINK,
+        POTION | MATERIAL => BAG_BROWN,
+        TOKEN if it.kind >= 2 => BAG_EGG,
+        TOKEN => BAG_WHITE,
+        RING => [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE][(it.tier as usize).min(3)],
+        _ => [BAG_BROWN, BAG_BROWN, BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_ORANGE][(it.tier as usize).min(6)],
+    };
+    let by_rarity = [BAG_BROWN, BAG_PURPLE, BAG_CYAN, BAG_RED, BAG_WHITE][(it.mods.rarity as usize).min(4)];
+    by_kind.max(by_rarity)
+}
+
+/// A bag's colour: that of the best item in it.
+pub fn bag_color(items: &[Gear]) -> u8 {
+    items.iter().filter_map(|&g| item(g)).map(|it| bag_color_of(&it)).max().unwrap_or(BAG_BROWN)
+}
+
+/// Bags of the best three colours (orange, red, white) stay twice as long.
+pub fn bag_lasts_long(color: u8) -> bool {
+    color >= BAG_ORANGE
+}
+
 /// Everything a weapon does when fired, from its class and its enchantments. The server
 /// fires with this and the client predicts with it, so both agree.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1319,6 +1377,17 @@ pub fn ability_cost(class_id: u8, worn_ability: Gear) -> (u16, u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stacks hold up to 999 at bit 40; an old save's stack size at bit 56 still reads, and
+    /// rewriting it moves it to the new place.
+    #[test]
+    fn stacks_of_999_and_old_saves() {
+        let full = material(1, STACK_MAX);
+        assert_eq!((stack_count(full), material_of(full)), (999, Some(1)));
+        let old = (MATERIAL_ITEM + 2) as Gear | (50 << 56);
+        assert_eq!((stack_count(old), material_of(old)), (50, Some(2)));
+        assert_eq!(with_stack(old, 51), material(2, 51));
+    }
 
     /// A reskinned gun keeps its stats, packs and unpacks, has its own name, turns up in
     /// drops now and then, survives a reroll, and the Smith's upgrade makes it standard.
