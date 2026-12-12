@@ -1,0 +1,94 @@
+# Dev client (`lotl-dev`) and live tuning
+
+Added 2026-12-12 (protocol 42). Austin asked for a dev client that is "extremely simple and super
+compact", talks to the running server in real time, and controls most of the game: projectiles,
+weapons, abilities, items/loot, economy, server modifiers and boosts, realm and dungeon settings.
+
+## What it is
+
+- `crates/dev` (bin `lotl-dev`, `dev.bat`). A separate program, like the editor; players never
+  get it. Shares the editor's widget kit (`editor/src/kit.rs`) and the client's WebSocket code
+  (`client/src/net.rs`) by `#[path]`, so there is one copy of each.
+- Signs in with an **admin account** (`admins.txt` beside `users.tsv` on the server). It sends
+  `auth::DEV_BUILD` ("dev") as its build, so a released server lets it in whatever build it is;
+  such a connection can only send `C_DEV`, never play or delete (`Conn::dev_only`).
+- Non-admins get no answer at all; the dev client says "not on the server's admin list" after 4 s.
+- It asks for the state about once a second (`DV_STATE`), so everything shown is live.
+- Remembers server, account and login key in `lotl-dev.cfg` beside the exe.
+- Reads the local `content/` (or `content.pak`) for names and previews; the header warns in red
+  if the local pack's hash differs from the server's.
+
+## Pages (left rail)
+
+| Page | What |
+|---|---|
+| Overview | Players, bots, load, realms open, dungeons, number of changes; realm table with Open / Close / Collapse; every changed setting and edit with Undo; Reset everything (click twice) |
+| World / Combat / Loot / Economy / Realms / Dungeons | The knobs of that tab (`tune::KNOBS`). A blue dot marks a changed knob; the button beside it shows the default and puts it back. "Reset tab" |
+| Combat | Plus the per-class table: weapon damage, fire rate, ability damage for each class |
+| Realms | Plus the live realm table |
+| Dungeons | Plus open instances (players in, time left) and "Open a portal" (any dungeon, beside any player) |
+| Boosts | XP, Loot, Materials, Daily gold: multiplier and minutes, Start / Stop. Everyone is told in chat when one starts and ends |
+| Projectiles | Every shot in the pack: speed, life, hit size, pierce, path (straight/wave/boomerang/accel/curve and its amount), shape, colour, picture (any shot picture in the pack, or none), picture size. Live preview stage |
+| Enemies | Health %, XP reward, hit size, sight, boss, look (any skin); per phase: below-health, movement, distance, speed; per attack: projectile, count, spread, period, delay, aim, angle, damage. Preview of the phase's attack pattern; Spawn beside a player |
+| Players | Online list; Heal, Kick, Ban, Mute 1h / 1d / until lifted, Unmute, give gold (bank), give item by id, spawn an enemy or open a dungeon portal beside them; Announce to the world; lift a ban by name |
+
+Go-to and bring stay in the in-game `/admin` panel (they need a character).
+
+## The knobs (`crates/shared/src/tune.rs`)
+
+44 global knobs plus 3 per class (24). Indexes go on the wire (never renumber; adding one bumps
+`PROTOCOL`), keys go in the file. At their defaults they change nothing (all kernel tests pass
+unchanged). Where each is applied (`World::tune`, `crates/kernel/src/world.rs`):
+
+- **World**: XP (`give_xp` callers), enemy health (the once-a-second health pass, now over every
+  monster: realm monsters `MON_HP`, dungeon ones party % x `DUNGEON_HP`), enemy damage
+  (`monster_attack`), enemy speed and sight, enemy respawn, roamers (applies to realms built after
+  the change), player respawn.
+- **Combat** (client predicts these too, from `S_LIVE`): weapon damage, ability damage, healing,
+  fire rate (`Tune::fire_period`), move speed (`Tune::move_speed`), mana cost and cooldown
+  (`Tune::ability_cost`). Per class: damage, fire rate, ability.
+- **Loot**: gear, potion, material, elixir and Gold Pouch drop rates, dungeon portal drops,
+  dungeon loot bonus (150%), bag lifetime, loot share line (5%), helper XP (50%).
+- **Economy**: daily gold, starting gold, Market tax (`Exchange::tax_pct`, shown in the client),
+  buy limits %, buy-limit window (hours), guide price drift period.
+- **Realms**: elites to close, collapse on/off, close warning, Abyss time, empty realm closes,
+  realm cap (max 200).
+- **Dungeons**: health per extra player (70%), dungeon cap, Abyss cap, enemy health and damage
+  in dungeons, time limit, close-after-clear.
+
+Boosts multiply on top: XP, Loot (gear and potions), Materials, Daily gold. The server ends them
+by the clock (`Tune::expire`), the kernel only sees the percentage.
+
+## Projectile and enemy edits (`crates/shared/src/live.rs`)
+
+One line per change: `shot.<id>.<field> = <value>`, `enemy.<id>.<field>`, `enemy.<id>.p<N>.<field>`,
+`enemy.<id>.p<N>.a<M>.<field>`. `Live::apply` makes them on a copy of the pack (the pack's hash is
+kept, so clients are not refused); a value equal to the pack's removes the edit. The field lists
+(`SHOT_FIELDS`, `ENEMY_FIELDS`, `PHASE_FIELDS`, `ATTACK_FIELDS`) drive the dev client's editors.
+Player weapons and abilities fly the pack's shots, so editing a shot edits those weapons' look and
+flight too.
+
+## Server side (`crates/server/src/dev.rs`, `game.rs` `dev_request` / `dev_state`)
+
+- `tuning.cfg` beside `users.tsv`: knobs (non-default only), boosts, edits. Shared by every world
+  on the machine; each re-reads it within a second when it changes. Delete it (or Reset
+  everything) to go back to the pack and the constants. At most 4,000 edits.
+- Every change: saved, installed (`World::set_tune`, `World::content` swapped for the edited
+  pack), and sent to every player as `S_LIVE` (the file's text) via the frame's `live` revision;
+  players get it on joining too. The client applies it to its own pack (`Game::content`,
+  `Game::tune`) and rebuilds shot pictures (`Art::follow_content`).
+- Every dev action is written to `data/admin.log`.
+
+## Testing
+
+`lotl-dev --headless --frames 120 --server 127.0.0.1:7777 --user U --pass P --page Projectiles
+--select 2 --shot out.png --do knob:xp=300 --do boost:xp=200,60 --do edit:shot.arrow.speed=220
+--do realm:3=open`. Tests: `tune::tests`, `live::tests`, `protocol dev::tests`,
+`server dev::tests::changes_are_saved_installed_and_read_by_other_worlds`.
+
+## Not yet (next steps)
+
+- Item stat editing per item (items are code in `shared/src/item.rs`; loot rates and per-class
+  weapon/ability tuning are live now).
+- "Save to pack": write the live edits into `content/*.json` so they ship with the next build.
+- Graphs over time (players, load), and the bug report list (still in `/admin`).

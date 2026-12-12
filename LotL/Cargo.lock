@@ -19,6 +19,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lw-dev"
+version = "0.1.0"
+dependencies = [
+ "lw-draw",
+ "lw-protocol",
+ "lw-shared",
+]
+
+[[package]]
 name = "lw-draw"
 version = "0.1.0"
 dependencies = [

@@ -246,11 +246,16 @@ pub const BUILD: &str = match option_env!("LOTL_BUILD") {
 };
 
 pub fn encode_login(out: &mut Vec<u8>, mode: u8, user: &str, key: &[u8; 32]) {
+    encode_login_as(out, mode, user, key, BUILD)
+}
+
+/// A login naming `build` (the dev client sends `DEV_BUILD`).
+pub fn encode_login_as(out: &mut Vec<u8>, mode: u8, user: &str, key: &[u8; 32], build: &str) {
     let user = &user.as_bytes()[..user.len().min(32)];
     out.extend_from_slice(&[C_LOGIN, crate::PROTOCOL, mode, user.len() as u8]);
     out.extend_from_slice(user);
     out.extend_from_slice(key);
-    let build = &BUILD.as_bytes()[..BUILD.len().min(64)];
+    let build = &build.as_bytes()[..build.len().min(64)];
     out.push(build.len() as u8);
     out.extend_from_slice(build);
 }
@@ -264,6 +269,10 @@ pub fn login_build(b: &[u8]) -> &str {
 
 /// Whether a server of build `server` lets in a client of build `client`: a released server
 /// only its own build; a hand-made one (testing) anything.
+/// What the dev client (`lotl-dev`) sends as its build: it never plays, so the server lets it
+/// sign in whatever build it runs, and only for `C_DEV`.
+pub const DEV_BUILD: &str = "dev";
+
 pub fn build_ok(server: &str, client: &str) -> bool {
     server.is_empty() || server == client
 }

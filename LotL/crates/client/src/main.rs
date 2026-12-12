@@ -555,6 +555,10 @@ fn main() {
         // The way-in screens show the characters larger than the world does.
         art.rescale(if session.is_some() { ((view_w as f32 / tiles_across) as i32).clamp(20, 110) } else { 50 });
         let zoom_ms = zoom_t.elapsed().as_secs_f64() * 1000.0;
+        // The server's live projectile edits: shots drawn from the edited pack.
+        if let Some((g, _)) = &session {
+            art.follow_content(&g.content, g.content_rev);
+        }
         // The first rescale reads and builds every sprite: that is loading, not zooming.
         if sweep_frame > 1 {
             worst_zoom_ms = worst_zoom_ms.max(zoom_ms);

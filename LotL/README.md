@@ -20,6 +20,7 @@ Needs Rust 1.84 or newer (https://rustup.rs). Nothing else: the game downloads n
 | `build.bat` | Builds the client into `dist\`: `LotL.exe` and a copy of `content\` |
 | `play.bat` | Builds the client (so it always matches) and opens it |
 | `editor.bat` | Builds and opens the editor on `content\`. Needs no server |
+| `dev.bat` | Builds and opens the dev client: sign in as an admin and change a running world live (docs/dev-client.md) |
 | `bots.bat` | Load test: 200 bot players for a minute. `bots.bat --count 1000` for more |
 | `package.bat` | Builds the Windows package: `release\LotL\` and `release\LotL-windows.zip` (see below) |
 

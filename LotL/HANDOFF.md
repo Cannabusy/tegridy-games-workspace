@@ -1636,3 +1636,35 @@ green and clan light blue on a sharper minimap. Full reference in `docs/social-a
 - Load at a full 1,000 (200 residents + 800 network bots, all on this one container): tick mean
   6.9 ms, p99 10 ms of 33 ms; 7 MB/s out (~56 Mbit/s); 35k monsters across 5 realms (only open
   realms' are live).
+
+### 2026-12-12: the dev client (`lotl-dev`) and live tuning (protocol 42)
+
+Austin asked whether the dev client still exists (the editor did, offline only; moderation was the
+in-game `/admin` panel) and asked for a clean, compact one with real-time control of most of the
+game. Full description: [docs/dev-client.md](docs/dev-client.md).
+
+- `crates/shared/src/tune.rs`: 44 knobs in 6 tabs (World, Combat, Loot, Economy, Realms,
+  Dungeons) + per-class damage / fire rate / ability, and 4 timed boosts. Wire and file formats,
+  defaults that change nothing.
+- `crates/shared/src/live.rs`: projectile and enemy edits as `key = value` lines on top of the
+  pack (`Live::apply`), with field lists the dev client draws editors from.
+- Kernel: `World::tune` read where each rule is (XP, enemy health/damage/speed/sight/respawn,
+  roamers, player respawn, weapon/ability/heal damage, fire rate, move speed, mana/cooldown, every
+  drop rate, bag life, loot/XP sharing, daily/start gold, Market tax/limits/drift, realm collapse,
+  caps and timers, dungeon caps/health/damage/timers). The once-a-second health pass now covers
+  all monsters. `Exchange::new` (tax 2%), `World::set_tune`, `dungeon_cap`, `buy_window`,
+  `dev_open_realm` / `dev_close_realm` / `dev_collapse`.
+- Protocol 42: `C_DEV`/`S_DEV`/`S_LIVE` (`protocol/src/dev.rs`); `auth::DEV_BUILD` logins skip the
+  build check and can only send `C_DEV`.
+- Server: `dev.rs` `LiveStore` (`tuning.cfg` beside `users.tsv`, shared by the machine's worlds,
+  re-read on change, boosts ended by the clock and announced), `game.rs` `dev_request` (reuses
+  `admin_request` for moderation) and `dev_state`; frames carry `S_LIVE` by revision.
+- Client: applies `S_LIVE` (predicts with the tuned speed, fire rate, mana and cooldown; shows the
+  tuned tax and buy window; rebuilds shot pictures when projectiles change).
+- `crates/dev` + `dev.bat`: the dev client. Pages: Overview, the six knob tabs, Boosts,
+  Projectiles (with a live preview), Enemies (attack pattern preview, spawn), Players.
+- Kit (`editor/src/kit.rs`): `number_at` (table cells), `secret` (password), `label` width.
+- Tested on a local server: knobs, boosts, edits, realm open, spawn all applied and logged; a
+  headless client at Move speed 150% had 0 prediction corrections. Tests: `tune`, `live`,
+  `protocol dev`, `server dev`. Whole suite green (the audio ducking test is timing-sensitive and
+  failed once while a server was running on the same machine; it passes alone).

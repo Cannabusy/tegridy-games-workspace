@@ -91,6 +91,12 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
   be muted. Players are told when muted and unmuted. Not a player feature (players have ignore).
 - Every admin action is logged to `data/admin.log`.
 
+## Dev client
+
+Live control of a running world (knobs, boosts, projectiles, enemies, realms, dungeons and the
+same moderation as the panel, minus go-to/bring) is the separate `lotl-dev` program: see
+[dev-client.md](dev-client.md). Same admin list, same `data/admin.log`.
+
 ## Bug reports (`client/src/report.rs`, `server/src/reports.rs`)
 
 - Bug button top-right of the view: up to 200 bytes plus fps, frame ms and KB/s. The server

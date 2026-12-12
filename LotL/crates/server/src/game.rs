@@ -43,6 +43,9 @@ pub enum Cmd {
     Admin { ch: u32, req: lw_protocol::admin::AdminReq },
     /// A bug report, already limited to one a minute per connection.
     Report { ch: u32, report: lw_protocol::admin::Report },
+    /// A dev client request from a signed-in account (no character). Nothing is trusted: the
+    /// account is checked against the admin list here.
+    Dev { account: String, req: lw_protocol::dev::DevReq, worker: usize, conn: u64 },
 }
 
 pub enum Reply {
@@ -54,6 +57,8 @@ pub enum Reply {
     /// elsewhere). `reason` (`REFUSED_KICKED`, `REFUSED_REPLACED`) tells the client not to
     /// reconnect by itself.
     Kick { conn: u64, notice: Vec<u8>, reason: u8 },
+    /// `S_DEV` for a dev client.
+    Dev { conn: u64, payload: Vec<u8> },
 }
 
 #[derive(Default)]
@@ -181,6 +186,13 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 
 pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
     let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
+    // Live tuning and projectile/enemy edits from the dev client (`dev.rs`), kept on disk.
+    let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone());
+    live.install(&mut h.world);
+    if live.live.tune.changed() + live.live.edits.len() > 0 {
+        println!("  live tuning: {} settings and {} edits from {}", live.live.tune.changed(), live.live.edits.len(), cfg.accounts_dir.join(crate::dev::FILE).display());
+    }
+    let started = Instant::now();
     // A realm that closes is rebuilt from a new seed on a thread of its own, not in the tick.
     h.world.regen_async = true;
     // A testing aid: drop everyone who enters the realm at one spot, to look at it.
@@ -480,6 +492,18 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     }
                     log.push_to(Some(ch), admin_panel(&h, ch, &online, &mut bans, &mut mutes, &desk));
                 }
+                Cmd::Dev { account, req, worker, conn } => {
+                    if !admins.has(&account) {
+                        continue;
+                    }
+                    let online = online_players(&h, &accounts, &owners);
+                    let note = dev_request(&mut h, &mut live, &account, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared);
+                    if req.op != lw_protocol::dev::DV_STATE && !note.is_empty() {
+                        logs.write(crate::reports::Log::Admin, format!("{}\t{}\t{}\tdev {}\t{}\t{}\t{}\t{}", crate::reports::stamp(), world_name, account, req.op, req.a, req.b, req.text, note));
+                    }
+                    let state = dev_state(&h, &live, &world_name, started, load_pct, &online, &accounts, &mut mutes, note);
+                    let _ = replies[worker].send(Reply::Dev { conn, payload: state.encode() });
+                }
                 Cmd::Report { ch, report } => {
                     let online = online_players(&h, &accounts, &owners);
                     let Some(me) = online.iter().find(|o| o.ch == ch) else { continue };
@@ -618,7 +642,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // Only what a client cannot work out for itself is an event: monsters' volleys and
         // abilities. A character's ordinary attacks ride on its record's attack counter.
         recent[slot].extend(h.world.new_volleys.iter().filter(|v| v.hostile || v.flags & V_EVENT != 0));
-        let frame: Arc<TickFrame> = Arc::new(tracker.build(&h.world, &acks, &recent));
+        let mut built = tracker.build(&h.world, &acks, &recent);
+        built.live = live.msg.clone();
+        let frame: Arc<TickFrame> = Arc::new(built);
         *shared.frame.lock().unwrap() = frame;
         shared.fresh.notify_all();
         let t4 = Instant::now();
@@ -683,6 +709,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             );
             (last_out, last_in, last_snaps) = (out, inn, snaps);
             *shared.status.lock().unwrap() = status;
+            // Live tuning another world wrote, and boosts that ran out.
+            let (news, _) = live.tick(&mut h.world);
+            if !news.is_empty() {
+                let mut log = shared.chat.lock().unwrap();
+                for line in news {
+                    log.push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &format!("[Server] {line}")));
+                }
+            }
         }
 
         // Friends: every few seconds, who is on where; whispers from other worlds twice a second.
@@ -1210,6 +1244,136 @@ fn admin_request(
             String::new()
         }
         _ => String::new(),
+    }
+}
+
+/// Carry out a dev client request (the caller has checked the account is an admin).
+/// Returns what to tell the dev client; empty when nothing changed.
+#[allow(clippy::too_many_arguments)]
+fn dev_request(
+    h: &mut Harness,
+    live: &mut crate::dev::LiveStore,
+    account: &str,
+    req: &lw_protocol::dev::DevReq,
+    online: &[crate::social::Online],
+    bans: &mut crate::admin::NameList,
+    mutes: &mut crate::admin::MuteList,
+    admins: &mut crate::admin::NameList,
+    links: &HashMap<u32, (usize, u64)>,
+    replies: &[Sender<Reply>],
+    shared: &Shared,
+) -> String {
+    use lw_protocol::dev::*;
+    let announce = |t: &str| shared.chat.lock().unwrap().push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &format!("[Server] {t}")));
+    let near = |ch: i32| online.iter().find(|o| o.ch == ch as u32).map(|o| (o.name.clone(), h.world.chars[o.ch as usize].pos));
+    match req.op {
+        DV_STATE => String::new(),
+        DV_KNOB | DV_BOOST | DV_EDIT | DV_RESET => {
+            let (note, said) = live.handle(&mut h.world, req);
+            if let Some(line) = said {
+                announce(&line);
+            }
+            note
+        }
+        DV_ADMIN => {
+            use lw_protocol::admin::*;
+            let mut text = req.text.chars();
+            let op = text.next().map_or(0, |c| c as u32 as u8);
+            // Going to or bringing someone needs a character; the dev client has none.
+            if matches!(op, AD_GOTO | AD_BRING | AD_SPAWN | AD_REFRESH) || op == 0 {
+                return "Not from the dev client.".into();
+            }
+            let me = crate::social::Online { account: account.to_string(), name: account.to_string(), ch: u32::MAX, class: 0 };
+            let r = AdminReq { op, target: req.a, arg: req.b.max(0) as u32, text: text.collect() };
+            admin_request(h, &me, &r, online, bans, mutes, admins, links, replies, shared)
+        }
+        DV_REALM => {
+            let k = req.a as usize;
+            let name = h.world.terrain.realm_seeds.get(k).map(|&s| lw_kernel::terrain::realm_name(s)).unwrap_or_default();
+            let done = match req.b {
+                RA_OPEN => h.world.dev_open_realm(k),
+                RA_CLOSE => h.world.dev_close_realm(k),
+                RA_COLLAPSE => h.world.dev_collapse(k),
+                _ => false,
+            };
+            match (done, req.b) {
+                (true, RA_OPEN) => format!("Opened {name}"),
+                (true, RA_CLOSE) => format!("Closed {name}"),
+                (true, _) => format!("{name} is collapsing"),
+                (false, _) => "Can't do that to this realm now.".into(),
+            }
+        }
+        DV_DUNGEON => {
+            let kind = req.a as usize;
+            let Some((who, at)) = near(req.b) else { return "That player is no longer online.".into() };
+            if kind >= h.world.content.dungeons.len() {
+                return "No such dungeon.".into();
+            }
+            let secs = h.world.tune.get(lw_kernel::tune::DUNGEON_SECS) as u32;
+            if h.world.open_instance(kind as u8, at, secs, 0) { format!("Opened {} beside {who}", h.world.content.dungeons[kind].name) } else { "No free dungeon slot (or it has no portal).".into() }
+        }
+        DV_SPAWN => {
+            let (kind, tier) = ((req.a & 0xFF) as usize, ((req.a >> 8) as u8).clamp(1, lw_kernel::config::MAX_TIER));
+            let Some((who, at)) = near(req.b) else { return "That player is no longer online.".into() };
+            if kind >= h.world.content.monsters.len() {
+                return "No such enemy.".into();
+            }
+            if h.world.in_town(at) {
+                return format!("{who} is somewhere safe.");
+            }
+            h.world.spawn_monster(kind as u8, tier, lw_kernel::fx::V2::new(at.x + lw_kernel::fx::ONE * 3, at.y));
+            format!("Spawned {} beside {who}", h.world.content.monsters[kind].name)
+        }
+        _ => String::new(),
+    }
+}
+
+/// What the dev client is shown: the world now.
+#[allow(clippy::too_many_arguments)]
+fn dev_state(h: &Harness, live: &crate::dev::LiveStore, world_name: &str, started: Instant, load_pct: f64, online: &[crate::social::Online], accounts: &HashMap<String, u32>, mutes: &mut crate::admin::MuteList, note: String) -> lw_protocol::dev::DevState {
+    use lw_protocol::dev::*;
+    let _ = accounts;
+    let w = &h.world;
+    let secs = |t: u32| t.saturating_sub(w.tick) / TICK_HZ;
+    let realms = (0..lw_kernel::terrain::REALMS)
+        .map(|k| DevRealm {
+            up: w.realm_up[k],
+            open: w.realm_open(k),
+            players: w.realm_population(k).min(u16::MAX as usize) as u16,
+            elites: w.elites[k].min(u16::MAX as u32) as u16,
+            closing: if w.closing_at[k] == 0 { 0 } else { secs(w.closing_at[k]) },
+            shut: if w.closed_until[k] == 0 { 0 } else { secs(w.closed_until[k]) },
+            name: lw_kernel::terrain::realm_name(w.terrain.realm_seeds[k]),
+        })
+        .collect();
+    let dungeons = w
+        .instances
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| i.open)
+        .map(|(slot, i)| DevDungeon { kind: i.dungeon, players: w.players_in(slot).min(u16::MAX as usize) as u16, secs_left: secs(i.close_at) })
+        .collect();
+    let mut players: Vec<DevPlayer> = online
+        .iter()
+        .map(|o| {
+            let c = &w.chars[o.ch as usize];
+            DevPlayer { ch: o.ch as u16, class: c.class, level: c.level, muted: mutes.left(&o.account).is_some(), name: o.name.clone(), account: o.account.clone(), place: place(w, c.pos) }
+        })
+        .collect();
+    players.sort_by_key(|p| p.name.to_ascii_lowercase());
+    DevState {
+        world: world_name.to_string(),
+        uptime: started.elapsed().as_secs().min(u32::MAX as u64) as u32,
+        tick_ms_x100: (load_pct / 100.0 * 1000.0 / TICK_HZ as f64 * 100.0) as u32,
+        load_pct: load_pct.round().clamp(0.0, 65535.0) as u16,
+        players: online.len().min(u16::MAX as usize) as u16,
+        residents: w.chars.iter().filter(|c| c.online && c.kind == Kind::Resident).count().min(u16::MAX as usize) as u16,
+        content_hash: w.content.hash,
+        note,
+        realms,
+        dungeons,
+        online: players,
+        live: live.live.to_text(),
     }
 }
 

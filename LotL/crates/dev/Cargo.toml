@@ -1,0 +1,15 @@
+[package]
+name = "lw-dev"
+description = "The dev client: an admin's live control of a running world (knobs, boosts, projectiles, enemies, realms, dungeons, players). Signs in as an admin; never plays."
+version.workspace = true
+edition.workspace = true
+build = "../winres.rs"
+
+[[bin]]
+name = "lotl-dev"
+path = "src/main.rs"
+
+[dependencies]
+lw-shared = { path = "../shared" }
+lw-draw = { path = "../draw" }
+lw-protocol = { path = "../protocol" }

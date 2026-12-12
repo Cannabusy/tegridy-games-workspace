@@ -44,6 +44,9 @@ linked by `crates/winres.rs`.
 - Backups: the `lotl` crontab keeps only the 2 newest daily backups (prunes at 05:10; installed
   by each release). Austin wants file cleanliness.
 - **Admins**: `admins.txt` beside `users.tsv` (`cannabis` is Austin's admin account).
+- **Live tuning**: `tuning.cfg` beside `users.tsv`, written by the dev client (`lotl-dev`, see
+  [dev-client.md](dev-client.md)), read by every world on the machine; survives restarts and
+  releases. Delete it to go back to the defaults.
 - Claude cloud sessions **cannot SSH out or reach tegridy.games**. The VPS changes only through
   the release workflow or Austin. `gh api` can dispatch the workflow and read runs and logs.
 

@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! A small immediate-mode widget kit on the shared canvas: rows of label and control, drawn
 //! and handled in the same call. Enough for an inspector: text, numbers, choices, toggles,
 //! colours, buttons, tabs and lists.
@@ -68,6 +69,10 @@ pub struct Ui<'a> {
     pub x: i32,
     pub y: i32,
     pub w: i32,
+    /// How wide the caption column is.
+    pub label: i32,
+    /// Text fields show stars instead of what is typed (a password).
+    pub masked: bool,
     scope: u64,
 }
 
@@ -77,7 +82,7 @@ fn hash(scope: u64, label: &str) -> u64 {
 
 impl<'a> Ui<'a> {
     pub fn new(c: &'a mut Canvas, ev: &'a Events, font: &'a Font, st: &'a mut State) -> Ui<'a> {
-        Ui { c, ev, font, st, x: 0, y: 0, w: 100, scope: 0 }
+        Ui { c, ev, font, st, x: 0, y: 0, w: 100, label: LABEL, masked: false, scope: 0 }
     }
 
     /// Start laying rows out in a column.
@@ -173,8 +178,10 @@ impl<'a> Ui<'a> {
         let focused = self.st.focus == Some(id);
         let hot = self.over(x, y, w, ROW);
         self.boxed(x, y, w, hot, focused);
+        let stars = |s: &str| "*".repeat(s.chars().count());
         if !focused {
-            self.c.text(self.font, x + 6, y + 4, shown, FROST);
+            let show = if self.masked { stars(shown) } else { shown.to_string() };
+            self.c.text(self.font, x + 6, y + 4, &show, FROST);
             if self.clicked(x, y, w, ROW) {
                 self.st.focus = Some(id);
                 self.st.buf = shown.to_string();
@@ -190,7 +197,8 @@ impl<'a> Ui<'a> {
         if self.ev.hit(KEY_BACK) {
             self.st.buf.pop();
         }
-        let tw = self.c.text(self.font, x + 6, y + 4, &self.st.buf.clone(), FROST);
+        let typed = if self.masked { stars(&self.st.buf) } else { self.st.buf.clone() };
+        let tw = self.c.text(self.font, x + 6, y + 4, &typed, FROST);
         self.c.fill(x + 7 + tw, y + 5, 1, ROW - 11, ACCENT);
         let away = self.ev.click && !hot;
         if self.ev.hit(KEY_ESC) {
@@ -204,11 +212,33 @@ impl<'a> Ui<'a> {
         None
     }
 
+    /// A password: like `text`, shown as stars, and an empty value is allowed.
+    pub fn secret(&mut self, label: &str, value: &mut String) -> bool {
+        let id = hash(self.scope, label);
+        let (x, y) = self.row();
+        self.caption(x, y, label);
+        self.masked = true;
+        let got = self.edit(id, x + self.label, y, self.w - self.label, &value.clone(), |_| true);
+        self.masked = false;
+        match got {
+            Some(new) if new != *value => {
+                *value = new;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Is this field (by its label) being typed in?
+    pub fn focused(&self, label: &str) -> bool {
+        self.st.focus == Some(hash(self.scope, label))
+    }
+
     pub fn text(&mut self, label: &str, value: &mut String) -> bool {
         let id = hash(self.scope, label);
         let (x, y) = self.row();
         self.caption(x, y, label);
-        match self.edit(id, x + LABEL, y, self.w - LABEL, &value.clone(), |_| true) {
+        match self.edit(id, x + self.label, y, self.w - self.label, &value.clone(), |_| true) {
             Some(new) if new != *value && !new.trim().is_empty() => {
                 *value = new.trim().to_string();
                 self.st.changed = true;
@@ -222,10 +252,17 @@ impl<'a> Ui<'a> {
     /// one of what is shown (10 for tenths). Type a value, click the buttons, or roll the
     /// wheel over it.
     pub fn number(&mut self, label: &str, value: &mut i64, range: (i64, i64), step: i64, div: i64, unit: &str) -> bool {
-        let id = hash(self.scope, label);
         let (x, y) = self.row();
         self.caption(x, y, label);
-        let (fx, fw) = (x + LABEL, self.w - LABEL);
+        let (fx, fw) = (x + self.label, self.w - self.label);
+        self.number_at(label, fx, y, fw, value, range, step, div, unit)
+    }
+
+    /// The same control with no caption, drawn where asked (a table cell). `key` tells it
+    /// apart from others.
+    #[allow(clippy::too_many_arguments)]
+    pub fn number_at(&mut self, key: &str, fx: i32, y: i32, fw: i32, value: &mut i64, range: (i64, i64), step: i64, div: i64, unit: &str) -> bool {
+        let id = hash(self.scope, key);
         let show = |v: i64| if div == 1 { v.to_string() } else { format!("{:.*}", if div >= 100 { 2 } else { 1 }, v as f64 / div as f64) };
         let before = *value;
         if self.button_at(fx, y, 22, "-", false) {
@@ -254,7 +291,7 @@ impl<'a> Ui<'a> {
     pub fn toggle(&mut self, label: &str, value: &mut bool) -> bool {
         let (x, y) = self.row();
         self.caption(x, y, label);
-        let fx = x + LABEL;
+        let fx = x + self.label;
         let hot = self.over(fx, y, 60, ROW);
         self.c.fill(fx, y + 4, 36, ROW - 9, if *value { 0x1F5A46 } else { FIELD });
         self.c.fill(fx + if *value { 20 } else { 2 }, y + 6, 14, ROW - 13, if *value { LEAF } else if hot { SOFT } else { MUTE });
@@ -272,7 +309,7 @@ impl<'a> Ui<'a> {
         let id = hash(self.scope, label);
         let (x, y) = self.row();
         self.caption(x, y, label);
-        let (fx, fw) = (x + LABEL, self.w - LABEL);
+        let (fx, fw) = (x + self.label, self.w - self.label);
         let hot = self.over(fx, y, fw, ROW);
         self.boxed(fx, y, fw, hot, false);
         let before = *value;
@@ -302,10 +339,10 @@ impl<'a> Ui<'a> {
         let id = hash(self.scope, label);
         let (x, y) = self.row();
         self.caption(x, y, label);
-        let fx = x + LABEL;
+        let fx = x + self.label;
         self.c.fill(fx, y + 2, 26, ROW - 6, *value & 0xFFFFFF);
         self.c.fill(fx, y + ROW - 4, 26, 1, LINE);
-        let typed = self.edit(id, fx + 30, y, self.w - LABEL - 30, &format!("#{:06X}", *value & 0xFFFFFF), |c| c.is_ascii_hexdigit() || c == '#');
+        let typed = self.edit(id, fx + 30, y, self.w - self.label - 30, &format!("#{:06X}", *value & 0xFFFFFF), |c| c.is_ascii_hexdigit() || c == '#');
         if let Some(v) = typed.and_then(|t| u32::from_str_radix(t.trim().trim_start_matches('#'), 16).ok()).filter(|v| *v <= 0xFFFFFF && *v != *value) {
             *value = v;
             self.st.changed = true;

@@ -26,6 +26,13 @@ Performance: `cargo run --release --bin worldd -- bench` (kernel tick cost),
 `cargo run --release --bin bots -- --count 500` against a running server (exit 1 on a missed
 budget; flags `--count --seconds --hours --host --ramp --threads --visitors --seats --seed --pack`).
 
+## Headless dev client
+
+`lotl-dev --headless --frames 120 --server 127.0.0.1:7777 --user A --pass secret1 --page Enemies
+--select 3 --shot out.png [--do knob:xp=300 --do edit:shot.arrow.speed=220 ...]`: signs in (the account
+must be in the server's `admins.txt`), sends the `--do` requests once the first state arrives, and
+prints what it saw. See [dev-client.md](dev-client.md).
+
 ## Headless client
 
 The client runs without a window on any OS, plays itself and saves a screenshot. This is how

@@ -16,6 +16,8 @@ pub const CLASS_COLOR: [u32; 8] = [0xFFE9A0, 0xDDE6F0, 0xD8C27A, 0x9DFF7A, 0xFFB
 
 pub struct Art {
     pub content: Arc<Content>,
+    /// `Game::content_rev` the shot pictures were last built for.
+    content_rev: u32,
     pub tile_px: i32,
     /// Characters and enemies: the content pack's skins.
     pub atlas: Atlas,
@@ -382,6 +384,7 @@ impl Art {
         let mut art = Art {
             atlas: Atlas::new(dir.join("sprites"), content.clone(), 0),
             shots: Shots::new(&content, 0),
+            content_rev: 0,
             content,
             tile_px: 0,
             icons: (0..256).map(|_| OnceCell::new()).collect(),
@@ -410,6 +413,19 @@ impl Art {
         art.wall_side = lw_draw::ground::wall_side();
         art.rescale(46);
         art
+    }
+
+    /// The game's pack changed (live projectile edits from the server): rebuild the shots'
+    /// pictures from it. Skins are not edited, so the atlas stays.
+    pub fn follow_content(&mut self, content: &Arc<Content>, rev: u32) {
+        if rev == self.content_rev {
+            return;
+        }
+        self.content_rev = rev;
+        self.content = content.clone();
+        if self.shots_read {
+            self.shots = Shots::with_art(&self.content, self.tile_px, Some(&self.sprites));
+        }
     }
 
     /// Draw at a new tile size. Cheap: sprites are kept at a few sizes and resized as drawn.

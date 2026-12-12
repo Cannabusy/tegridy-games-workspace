@@ -18,10 +18,12 @@ It is a real client/server game:
 - **Client** (`lotl`, LotL.exe) draws the world, sends inputs and **predicts** its own movement
   with the same code the server runs, so your character never lags.
 - **Editor** (`lotl-editor`) edits `content/` and runs a private test arena. No network code.
+- **Dev client** (`lotl-dev`) signs in as an admin and changes the running world live
+  (`lw_shared::tune` knobs, `lw_shared::live` projectile/enemy edits): [dev-client.md](dev-client.md).
 - **Residents** are AI characters ("bots") living in the world through the same inputs and
   commands as players.
 
-## Crates (`LotL/Cargo.toml`, nine members)
+## Crates (`LotL/Cargo.toml`, ten members)
 
 | Crate | Package | What it is | Key files |
 |---|---|---|---|
@@ -32,6 +34,7 @@ It is a real client/server game:
 | `crates/draw` | `lw-draw` | Window (Win32), software renderer, sprite atlas, PNG | `gfx.rs`, `atlas.rs` (animation poses), `paint.rs`, `ground.rs`, `png.rs`, `platform/win32.rs` |
 | `crates/client` | `lw-client` (bin `lotl`) | The game client | see [client.md](client.md) |
 | `crates/editor` | `lw-editor` (bin `lotl-editor`) | Content editor with live arena | `main.rs`, `panels.rs`, `arena.rs`, `places.rs`, `preview.rs`, `kit.rs` |
+| `crates/dev` | `lw-dev` (bin `lotl-dev`) | Dev client: an admin's live control of a running world ([dev-client.md](dev-client.md)) | `main.rs` (uses the editor's `kit.rs` and the client's `net.rs`) |
 | `crates/bots` | (bin `bots`) | Load tester: fake players speaking the real protocol, prints PASS/FAIL | `main.rs` |
 | `crates/worldd` | (bin `worldd`) | Kernel benchmarks, soak and determinism checks | `main.rs` |
 

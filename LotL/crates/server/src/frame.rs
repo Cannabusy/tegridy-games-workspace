@@ -68,6 +68,9 @@ pub struct TickFrame {
     /// The realms' seeds and camps (`S_REALMS`) and the map revision they are at: sent to a
     /// playing client whenever it has not had this revision.
     pub map: Arc<(u32, Vec<u8>)>,
+    /// The live tuning and content edits (`S_LIVE`) and their revision: sent to a playing
+    /// client on joining and whenever it changes (set by the kernel thread, `dev.rs`).
+    pub live: Arc<(u32, Vec<u8>)>,
     /// Each visitor's trade state while they are somewhere safe: (revision, message).
     trades: Vec<Option<(u32, Arc<Vec<u8>>)>>,
 }
@@ -371,13 +374,13 @@ impl Tracker {
             self.map = Some(Arc::new((world.map_rev, crate::game::realms_msg(world))));
         }
         let map = self.map.clone().unwrap_or_default();
-        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map }
+        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default() }
+        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.

@@ -16,6 +16,7 @@
 mod admin;
 mod characters;
 mod clans;
+mod dev;
 mod frame;
 mod game;
 mod graveyard;

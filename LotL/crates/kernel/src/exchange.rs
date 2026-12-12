@@ -105,6 +105,8 @@ pub struct Exchange {
     pub board_rev: u32,
     /// All the tax ever taken.
     pub taxed: i64,
+    /// The tax on sales in percent (`town::EXCHANGE_TAX_PCT`; the live "Market tax" knob).
+    pub tax_pct: i64,
     /// Each thing's guide price (see the module notes). Missing: its default worth.
     pub guides: BTreeMap<u64, i64>,
     /// What each character has bought of each thing in its current window: (who, code) to
@@ -128,6 +130,11 @@ pub enum Refusal {
 }
 
 impl Exchange {
+    /// An empty Market taxing at the standard rate.
+    pub fn new() -> Exchange {
+        Exchange { tax_pct: crate::town::EXCHANGE_TAX_PCT, ..Exchange::default() }
+    }
+
     pub fn add_trader(&mut self) {
         self.offers.push([Offer::default(); OFFER_SLOTS]);
         self.rev.push(0);
@@ -283,7 +290,7 @@ impl Exchange {
             bo.items += q;
             // A buyer whose limit was above the trade price gets the difference back.
             bo.gold += (bo.price - p) * q as i64;
-            let tax = tax(p, q);
+            let tax = crate::town::tax_at(p, q, self.tax_pct);
             let so = &mut self.offers[s.0 as usize][s.1];
             so.done += q;
             so.value += p * q as i64;
@@ -468,7 +475,7 @@ mod tests {
     use super::*;
 
     fn ex(n: usize) -> Exchange {
-        let mut e = Exchange::default();
+        let mut e = Exchange { tax_pct: crate::town::EXCHANGE_TAX_PCT, ..Exchange::default() };
         for _ in 0..n {
             e.add_trader();
         }

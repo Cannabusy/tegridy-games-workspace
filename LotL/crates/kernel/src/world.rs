@@ -20,6 +20,7 @@ use crate::shot::shot_pos;
 use std::sync::Arc;
 use crate::terrain::{self, move_step, walk_step, Terrain, REALMS};
 use crate::nav::Nav;
+use crate::tune::{self as tn, Tune};
 
 /// Pets: eggs, the incubator, and the companions that follow and help their owners.
 #[path = "pets.rs"]
@@ -554,8 +555,10 @@ pub struct Bag {
 }
 
 /// How long a bag holding these lasts: longer for the best colours (`item::bag_lasts_long`).
-fn bag_ttl(items: &[Gear]) -> u32 {
-    if item::bag_lasts_long(item::bag_color(items)) { BAG_TTL_LONG } else { BAG_TTL }
+/// `secs` is the Bag lifetime knob (`BAG_TTL` by default); the best colours last twice that.
+fn bag_ttl(items: &[Gear], secs_: i32) -> u32 {
+    let base = secs(secs_.max(1) as u32);
+    if item::bag_lasts_long(item::bag_color(items)) { base * (BAG_TTL_LONG / BAG_TTL) } else { base }
 }
 
 /// What a dying monster's loot table needs to know, for each character who rolls it.
@@ -698,7 +701,12 @@ impl Monster {
 /// A dungeon monster's health, in percent, with `n` characters (players or residents) in
 /// its dungeon: each one past the first adds `PARTY_HP_PCT`, counting up to `PARTY_HP_MAX`.
 pub fn party_hp_pct(n: usize) -> u16 {
-    (100 + PARTY_HP_PCT * (n.clamp(1, PARTY_HP_MAX) as u32 - 1)) as u16
+    party_hp_pct_at(n, PARTY_HP_PCT)
+}
+
+/// The same with `per` percent a character (the live "Health per player" knob).
+pub fn party_hp_pct_at(n: usize, per: u32) -> u16 {
+    (100 + per * (n.clamp(1, PARTY_HP_MAX) as u32 - 1)).min(u16::MAX as u32) as u16
 }
 
 impl Volley {
@@ -811,6 +819,9 @@ pub struct World {
     /// another between ticks is allowed (the editor does), as long as every monster's kind
     /// still exists in the new one.
     pub content: Arc<Content>,
+    /// Live tuning (`lw_shared::tune`): set by the server from the dev client. At its
+    /// defaults it changes nothing.
+    pub tune: Tune,
     pub tick: u32,
     pub side: Fx,
     pub terrain: Terrain,
@@ -1004,7 +1015,7 @@ fn lay_block(camps: &mut [Camp], monsters: &mut [Monster], b: &mut RealmBlock, c
 /// Everything that lives in realm `rk` as its island stands now: hunting grounds, lair bosses
 /// and guards, point-of-interest camps, roamers, and the standing dungeon portals. Monsters'
 /// camps count from 0 (`lay_block` moves them to the realm's block).
-fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Content) -> (Vec<Camp>, Vec<Monster>, Vec<Site>) {
+fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Content, roamers_pct: i32) -> (Vec<Camp>, Vec<Monster>, Vec<Site>) {
     let seed = terrain.realm_seeds[rk];
     let inner = terrain::RING_INNER;
     let band = terrain::ring_band(cfg.side_tiles);
@@ -1067,7 +1078,7 @@ fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Conten
         // The first rings, where everyone starts, are kept busier than their land alone
         // would make them.
         let busy = [0, 300, 250, 200, 150, 120, 100, 100, 100, 100, 100][tier as usize];
-        let count = (area * ROAMERS_PER_MTILE as i64 * busy / 100 / 1_000_000) as u32;
+        let count = (area * ROAMERS_PER_MTILE as i64 * busy / 100 / 1_000_000 * roamers_pct as i64 / 100) as u32;
         for j in 0..count {
             let r = roll(seed ^ 0x40A3 ^ (tier as u64) << 40, j, P_CAMP + 5);
             let mut m = Monster::new(ROAMER, 255, content.kind_for(tier, false), tier, realm, content);
@@ -1134,7 +1145,7 @@ impl World {
         let (mut camps, mut monsters, mut sites) = (Vec::new(), Vec::new(), Vec::new());
         let mut blocks = [RealmBlock::default(); REALMS];
         for rk in 0..REALMS {
-            let (c, m, s) = realm_stock(&terrain, rk, &cfg, &content);
+            let (c, m, s) = realm_stock(&terrain, rk, &cfg, &content, 100);
             let b = RealmBlock { camps: camps.len() as u32, camp_cap: block_cap(c.len()), mons: monsters.len() as u32, mon_cap: block_cap(m.len()), live: 0 };
             camps.resize(camps.len() + b.camp_cap as usize, NO_CAMP);
             monsters.resize(monsters.len() + b.mon_cap as usize, dormant(&content));
@@ -1173,6 +1184,7 @@ impl World {
             realm_made: made,
             realm_next: std::array::from_fn(|_| None),
             regen_async: false,
+            tune: Tune::default(),
             map_rev: 0,
             cfg,
             content,
@@ -1192,7 +1204,7 @@ impl World {
             monsters,
             volleys: Vec::new(),
             market: Market::default(),
-            exchange: Exchange::default(),
+            exchange: Exchange::new(),
             vaults: Vec::new(),
             away_since: Vec::new(),
             watching: Vec::new(),
@@ -1236,7 +1248,8 @@ impl World {
         let id = self.chars.len() as u32;
         let mut inv = [0; ITEM_COUNT];
         inv[POTION] = START_POTIONS;
-        self.ledger.gold_minted += START_GOLD;
+        let start_gold = self.start_gold();
+        self.ledger.gold_minted += start_gold;
         self.ledger.minted[POTION] += START_POTIONS as u64;
         self.chars.push(Character {
             id,
@@ -1253,7 +1266,7 @@ impl World {
             prestige: [0; STAT_COUNT],
             elixirs: [0; STAT_COUNT],
             weapon: 0,
-            bank: START_GOLD,
+            bank: start_gold,
             inv,
             equip: item::starter(class_id),
             // One key to start with, to the dungeon no monster or site leads to.
@@ -1308,9 +1321,11 @@ impl World {
         let tier = weapon.min(MAX_WEAPON);
         c.equip = [item::weapon(c.class, tier), item::ability(c.class, (tier / 2).min(5)), item::armor(c.class, tier), 0];
         c.refresh();
-        c.bank += START_GOLD;
+        let start_gold = self.tune.get(tn::START_GOLD) as i64;
+        let c = &mut self.chars[id as usize];
+        c.bank += start_gold;
         let n = if c.kind == Kind::Visitor { c.quick_give(0, 5) } else { c.inv[POTION] += 5; 5 };
-        self.ledger.gold_minted += START_GOLD;
+        self.ledger.gold_minted += start_gold;
         self.ledger.minted[POTION] += n as u64;
     }
 
@@ -1597,18 +1612,42 @@ impl World {
     /// an account has earned it (once a day); residents get theirs once a day of uptime.
     pub fn grant_daily(&mut self, id: u32) {
         let Some(c) = self.chars.get_mut(id as usize) else { return };
-        c.bank += DAILY_GOLD;
-        self.ledger.gold_minted += DAILY_GOLD;
+        let daily = self.tune.get(tn::DAILY_GOLD) as i64 * self.tune.boost(tn::B_GOLD) as i64 / 100;
+        c.bank += daily;
+        self.ledger.gold_minted += daily;
         self.exchange.rev[id as usize] += 1;
     }
 
     /// A character made on an account that already has one: the account had its starting
     /// gold already, so this one gives its own back.
     pub fn forfeit_start_gold(&mut self, id: u32) {
+        let start = self.start_gold();
         let c = &mut self.chars[id as usize];
-        let back = START_GOLD.min(c.bank);
+        let back = start.min(c.bank);
         c.bank -= back;
         self.ledger.gold_burned += back;
+    }
+
+    /// Players a dungeon of this kind takes, from the live caps (`tune::DUNGEON_CAP`, `ABYSS_CAP`;
+    /// `dungeon::cap` at their defaults).
+    pub fn dungeon_cap(&self, kind: u8) -> usize {
+        self.tune.get(if self.content.dungeon(kind).legendary { tn::ABYSS_CAP } else { tn::DUNGEON_CAP }).max(1) as usize
+    }
+
+    /// The Market's buy-limit window in ticks (`BUY_WINDOW` at the default four hours).
+    pub fn buy_window(&self) -> i64 {
+        secs(self.tune.get(tn::BUY_HOURS).max(1) as u32 * 3600) as i64
+    }
+
+    /// Install a new live tuning table. Anything that keeps a copy of a knob is updated here.
+    pub fn set_tune(&mut self, t: Tune) {
+        self.tune = t;
+        self.exchange.tax_pct = t.get(tn::TAX) as i64;
+    }
+
+    /// Starting gold, from the live knob.
+    fn start_gold(&self) -> i64 {
+        self.tune.get(tn::START_GOLD) as i64
     }
 
     pub fn spawn_point(&self, id: u32) -> V2 {
@@ -1635,6 +1674,7 @@ impl World {
         self.tick += 1;
         let tick = self.tick;
         let content = self.content.clone();
+        let tune = self.tune;
         let town = self.town;
         self.spawned.clear();
         self.new_volleys.clear();
@@ -1678,7 +1718,7 @@ impl World {
             if c.pos.dist2(c.last_pos) > sq(tiles(3)) {
                 status::give(&mut c.status, status::INVINCIBLE, status::ticks(20));
             }
-            c.pos = walk_step(c.pos, c.input.mv, c.speed(), &self.terrain);
+            c.pos = walk_step(c.pos, c.input.mv, tune.move_speed(c.speed()), &self.terrain);
             c.last_pos = c.pos;
             let safe = in_safe(town, c.pos);
 
@@ -1721,7 +1761,7 @@ impl World {
                 let spec = c.fire_spec();
                 // The weapon's own look (`Content::weapon_shot`): it flies like the family's shot.
                 let shot_id = content.weapon_shot(c.equip[0], w.shot_in(&content));
-                c.fire_cd += c.fire_period();
+                c.fire_cd += tune.fire_period(c.class, c.fire_period());
                 c.shots += 1;
                 c.shot_count = c.shot_count.wrapping_add(1);
                 let sharp = 100 + c.weapon_mods().sum(Effect::Damage);
@@ -1735,7 +1775,7 @@ impl World {
                     spread: ring_spread(spec.shots, spec.spread),
                     count: spec.shots,
                     shot: shot_id,
-                    dmg: weapon_damage(c.class, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100,
+                    dmg: tune.weapon_dmg(c.class, weapon_damage(c.class, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100),
                     owner: c.id,
                     hostile: false,
                     live: live_mask(spec.shots),
@@ -1753,7 +1793,7 @@ impl World {
             // Ability: needs its item worn, costs mana, has its own cooldown, and scales with
             // the item's tier and Wisdom. Attack does not touch it.
             let a = &class(c.class).ability;
-            let (cost, cooldown) = item::ability_cost(c.class, c.equip[1]);
+            let (cost, cooldown) = tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
             let potency = 100 + item::item(c.equip[1]).map_or(0, |i| i.mods.sum(Effect::Potency));
             if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()), c.ability_tier()) {
                 c.mp -= cost as i32;
@@ -1772,7 +1812,7 @@ impl World {
                 let wis = c.ability_wis();
                 if a.heal > 0 {
                     let (st, x10) = a.on_allies;
-                    self.heals.push((c.pos, a.heal_radius, ability_heal(c.class, wis, tier) * potency / 100, st, status::ticks(x10 as u32)));
+                    self.heals.push((c.pos, a.heal_radius, tune.pct(tn::HEAL, (ability_heal(c.class, wis, tier) * potency / 100) as i64) as i32, st, status::ticks(x10 as u32)));
                     // A ring for clients to draw.
                     self.new_volleys.push(Volley {
                         origin: c.pos,
@@ -1800,7 +1840,7 @@ impl World {
                         spread: ring_spread(a.shots, a.spread),
                         count: a.shots,
                         shot: a.shot_in(&content),
-                        dmg: ability_damage(c.class, c.level, wis, tier) * potency / 100,
+                        dmg: tune.ability_dmg(c.class, ability_damage(c.class, c.level, wis, tier) * potency / 100),
                         owner: c.id,
                         hostile: false,
                         live: live_mask(a.shots),
@@ -1865,8 +1905,10 @@ impl World {
                     inside[p.min(255)] += 1;
                 }
             }
-            for m in self.monsters.iter_mut().filter(|m| m.pocket != 255) {
-                let pct = party_hp_pct(inside[m.pocket as usize]);
+            // Live tuning (`tune::MON_HP`, `DUNGEON_HP`) scales every monster the same way.
+            let (realm_hp, den_hp, party) = (tune.get(tn::MON_HP), tune.get(tn::DUNGEON_HP), tune.get(tn::PARTY_HP));
+            for m in self.monsters.iter_mut() {
+                let pct = if m.pocket == 255 { realm_hp as u32 } else { party_hp_pct_at(inside[m.pocket as usize], party as u32) as u32 * den_hp as u32 / 100 }.clamp(1, u16::MAX as u32) as u16;
                 if pct != m.hp_pct {
                     if m.hp > 0 {
                         m.hp = (m.hp as i64 * pct as i64 / m.hp_pct as i64).max(1) as i32;
@@ -1951,7 +1993,7 @@ impl World {
             let in_room = |p: V2, slack: Fx| room.map_or(true, |c| terrain::in_room(c, half + slack, p));
             if m.target != NONE {
                 let t = &self.chars[m.target as usize];
-                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + def.aggro()) || !in_room(t.pos, ONE) {
+                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + (tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx)) || !in_room(t.pos, ONE) {
                     m.target = NONE;
                     m.way_on = false;
                     // A roamer that lost its quarry makes its home where it stands.
@@ -1967,9 +2009,9 @@ impl World {
             }
             if m.target == NONE && (tick + i as u32) % 10 == 0 {
                 // The nearest character it can see: walls hide players.
-                let (mut best, mut best_d) = (NONE, sq(def.aggro()));
+                let (mut best, mut best_d) = (NONE, sq(tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx));
                 let (pos, chars, map) = (m.pos, &self.chars, &self.terrain);
-                self.char_grid.around(pos, def.aggro(), |id| {
+                self.char_grid.around(pos, tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx, |id| {
                     let p = chars[id as usize].pos;
                     let d = p.dist2(pos);
                     if d < best_d && in_room(p, 0) && map.line_open(pos, p, 0, false) {
@@ -2042,7 +2084,7 @@ impl World {
                     // Slowed: half speed. Paralyzed: none.
                     let mask = status::mask(&m.status);
                     let slow = if status::has(mask, status::PARALYZED) { 0 } else if status::has(mask, status::SLOWED) { 50 } else { 100 };
-                    walk(&mut m, a, MON_SPEED * ph.speed_pct as Fx / 100 * slow / 100, &self.terrain);
+                    walk(&mut m, a, tune.pct(tn::MON_SPEED, MON_SPEED as i64) as Fx * ph.speed_pct as Fx / 100 * slow / 100, &self.terrain);
                 }
                 let before = m.pos;
                 m.pos = self.spread(i as u32, m.pos, def.radius());
@@ -2071,7 +2113,7 @@ impl World {
                 let far = m.pos.dist2(m.home);
                 if far > sq(ONE) {
                     let a = detour.unwrap_or_else(|| m.pos.angle_to(m.home));
-                    walk(&mut m, a, if far > sq(tiles(6)) { MON_SPEED * 2 } else { MON_SPEED }, &self.terrain);
+                    walk(&mut m, a, tune.pct(tn::MON_SPEED, if far > sq(tiles(6)) { MON_SPEED * 2 } else { MON_SPEED } as i64) as Fx, &self.terrain);
                 }
                 if (tick + i as u32) % 10 == 0 {
                     m.pos = self.spread(i as u32, m.pos, def.radius());
@@ -2235,7 +2277,7 @@ impl World {
                     }
                 }
             }
-            if tick as u64 % GUIDE_DRIFT_EVERY == 0 {
+            if tick as u64 % (secs(tune.get(tn::DRIFT_SECS).max(1) as u32) as u64) == 0 {
                 let codes: Vec<u64> = self.exchange.guides.keys().copied().collect();
                 for code in codes {
                     let d = town::price_in(code, &self.content.dungeons);
@@ -2310,7 +2352,7 @@ impl World {
             return pos;
         }
         // Never more than a step a tick, and never into rock.
-        let cap = MON_SPEED as i64 * 2;
+        let cap = self.tune.pct(tn::MON_SPEED, MON_SPEED as i64 * 2).max(1);
         let len = (px * px + py * py).isqrt().max(1);
         let (px, py) = if len > cap { (px * cap / len, py * cap / len) } else { (px, py) };
         let to = V2::new(pos.x + px as Fx, pos.y + py as Fx);
@@ -2335,7 +2377,7 @@ impl World {
             spread: ring_spread(count, a.spread()),
             count,
             shot: a.shot,
-            dmg: monster_dmg(m.tier) * a.dmg_pct as i32 / 100 * weak / 100,
+            dmg: self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.tier) * a.dmg_pct as i32 / 100 * weak / 100) as i64) as i32,
             owner: NONE,
             hostile: true,
             live: live_mask(count),
@@ -2385,7 +2427,7 @@ impl World {
         }
         let c = &mut self.chars[id as usize];
         c.deaths += 1;
-        c.dead_until = tick + RESPAWN;
+        c.dead_until = tick + secs(self.tune.get(tn::RESPAWN) as u32).max(1);
         c.input = Input::default();
         (c.foe, c.foe_until, c.combat_until) = (NONE, 0, 0);
         if let Some(k) = self.chars.get_mut(by as usize).filter(|_| by != NONE) {
@@ -2486,7 +2528,7 @@ impl World {
             return;
         }
         // In the realm monsters come back. In a dungeon they stay dead until it is opened anew.
-        m.respawn_at = if m.pocket != 255 || m.camp == NONE { u32::MAX } else { tick + if def.boss { MON_RESPAWN * 6 } else { MON_RESPAWN } };
+        m.respawn_at = if m.pocket != 255 || m.camp == NONE { u32::MAX } else { tick + secs(self.tune.get(tn::MON_RESPAWN) as u32) * if def.boss { 6 } else { 1 } };
         m.target = NONE;
         m.stun_until = 0;
         let (tier, at, kind, pocket, camp) = (m.tier, m.pos, m.kind, m.pocket, m.camp);
@@ -2512,7 +2554,7 @@ impl World {
         let near = |c: &Character| c.online && c.alive() && c.pos.dist2(at) <= sq(SHARE_RANGE);
         let mut looters = vec![owner];
         for &(id, d) in &book {
-            if id != owner && !looters.contains(&id) && d as i64 * 100 >= max_hp as i64 * LOOT_SHARE_PCT as i64 && near(&self.chars[id as usize]) {
+            if id != owner && !looters.contains(&id) && d as i64 * 100 >= max_hp as i64 * self.tune.get(tn::LOOT_SHARE) as i64 && near(&self.chars[id as usize]) {
                 looters.push(id);
             }
         }
@@ -2532,10 +2574,10 @@ impl World {
         if event > 0 {
             self.event_slain(&sharers);
         }
-        let xp = xp_per_kill(tier) * def.reward_pct / 100;
+        let xp = (self.tune.pct(tn::XP, (xp_per_kill(tier) * def.reward_pct / 100) as i64) * self.tune.boost(tn::B_XP) as i64 / 100).min(u32::MAX as i64) as u32;
         self.give_xp(owner, xp);
         for &id in &helpers {
-            self.give_xp(id, xp * XP_SHARE_PCT / 100);
+            self.give_xp(id, (xp as u64 * self.tune.get(tn::XP_SHARE) as u64 / 100) as u32);
         }
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
         let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, pocket, at, final_boss, event };
@@ -2561,7 +2603,7 @@ impl World {
             // (In the Abyss only the one on the throne: its stage bosses just clear the way.)
             if def.boss && (stage.is_none() || final_boss) {
                 let inst = &mut self.instances[pocket as usize];
-                inst.close_at = inst.close_at.min(tick + secs(dungeon::CLEARED_SECS));
+                inst.close_at = inst.close_at.min(tick + secs(self.tune.get(tn::CLEARED_SECS) as u32));
                 // A way out opens beside where it fell (Austin): nobody has to walk back to the
                 // entrance or wait for the instance to close. A little off the loot.
                 let (close_at, dungeon) = (inst.close_at, inst.dungeon);
@@ -2585,7 +2627,7 @@ impl World {
             return;
         }
         for (d, dd) in content.dungeons.iter().enumerate() {
-            if dd.dropped_by.contains(&kind) && below(roll(seed ^ ((idx as u64) << 8), tick, P_GEAR + 1 + d as u32), 1000) < dd.drop_per_1000 {
+            if dd.dropped_by.contains(&kind) && below(roll(seed ^ ((idx as u64) << 8), tick, P_GEAR + 1 + d as u32), 1000) < self.tune.pct(tn::PORTALS, dd.drop_per_1000 as i64) as u32 {
                 self.open_instance(d as u8, at, dungeon::DROPPED_SECS, 2);
             }
         }
@@ -2622,6 +2664,9 @@ impl World {
         // Gold Pouch, real-money purchases and (later) the battle pass, and moves between
         // players and residents at the Market.
         let (herb, ore, essence) = DROPS[tier as usize - 1];
+        let tune = self.tune;
+        let mats_pct = tune.get(tn::MATS) as i64 * tune.boost(tn::B_MATS) as i64 / 100;
+        let (herb, ore, essence) = (tn::pct(herb as i64, mats_pct as i32) as u32, tn::pct(ore as i64, mats_pct as i32) as u32, tn::pct(essence as i64, mats_pct as i32) as u32);
         let r = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_LOOT);
         let visitor = c.kind == Kind::Visitor;
         let mut mats = [false; 3];
@@ -2643,15 +2688,16 @@ impl World {
         // everything drops half again as often.
         let g = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_GEAR);
         let ring = (tier as usize).clamp(1, 10) - 1;
-        let boost = if pocket != 255 { 150 } else { 100 };
+        let boost = if pocket != 255 { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
+        let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [item::Gear; 6] = [0; 6];
         // Any monster, anywhere: once in a long while, a pouch of gold.
-        if below(mix(g ^ 0x9017), item::GOLD_POUCH_ODDS) == 0 {
+        if tune.on(tn::POUCH) && below(mix(g ^ 0x9017), (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as u32) == 0 {
             drops[4] = item::GOLD_POUCH as item::Gear;
         }
         // Elixirs: the strong monsters only, now and then; bosses ten times as often.
         let elixir_odds = item::ELIXIR_ODDS / if k.boss { 10 } else { 1 } * 100 / boost;
-        if tier >= item::ELIXIR_TIER && below(mix(g ^ 0xE11C), elixir_odds.max(1)) == 0 {
+        if tune.on(tn::ELIXIRS) && tier >= item::ELIXIR_TIER && below(mix(g ^ 0xE11C), (elixir_odds as u64 * 100 / tune.get(tn::ELIXIRS) as u64).clamp(1, u32::MAX as u64) as u32) == 0 {
             drops[5] = item::elixir(below(mix(g ^ 0xE11D), STAT_COUNT as u32) as usize);
         }
         // The rarest thing in the game: the hardest bosses, one kill in a million.
@@ -2689,10 +2735,10 @@ impl World {
                 }
             }
         } else {
-            if below(g, 1000) < item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100 {
+            if below(g, 1000) < (item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100) * tune.get(tn::GEAR) as u32 / 100 * luck / 100 {
                 drops[0] = item::drop_for(tier, false, Some(c.class), k.loot, mix(g));
             }
-            if below(mix(g ^ 5), 1000) < item::POTION_DROP_PCT[ring] * 10 * boost / 100 {
+            if below(mix(g ^ 5), 1000) < (item::POTION_DROP_PCT[ring] * 10 * boost / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100 {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
@@ -2800,7 +2846,7 @@ impl World {
         // A map of its own, generated for this opening and no other.
         let layout = (roll(self.cfg.seed ^ 0xD0_0D, tick, i as u32) >> 16) as u32;
         self.terrain.carve_styled(i, layout as u64, self.content.dungeon(kind).style);
-        let life = if legendary { REALM_SHUT_SECS } else { dungeon::LIMIT_SECS };
+        let life = if legendary { self.tune.get(tn::ABYSS_SECS) as u32 } else { self.tune.get(tn::DUNGEON_SECS) as u32 };
         self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout };
         // Stage by stage: the Abyss's stages are the legendary chain's dungeons in turn.
         let chain = self.legendary_chain(kind);
@@ -2846,7 +2892,7 @@ impl World {
             }
         }
         if slot < REALMS {
-            self.closed_until[slot] = self.closed_until[slot].min(tick + secs(dungeon::CLEARED_SECS));
+            self.closed_until[slot] = self.closed_until[slot].min(tick + secs(self.tune.get(tn::CLEARED_SECS) as u32));
         }
     }
 
@@ -2864,8 +2910,8 @@ impl World {
             return;
         }
         self.elites[k] += 1;
-        if self.elites[k] >= ELITES_TO_CLOSE {
-            self.closing_at[k] = self.tick + secs(CLOSE_WARNING_SECS);
+        if self.tune.on(tn::COLLAPSE) && self.elites[k] >= self.tune.get(tn::ELITES) as u32 {
+            self.closing_at[k] = self.tick + secs(self.tune.get(tn::WARN_SECS) as u32);
         }
     }
 
@@ -2887,7 +2933,7 @@ impl World {
         if !self.realm_open(k) {
             return Err("Their realm is closing.");
         }
-        if self.realm_population(k) >= REALM_CAP && self.terrain.realm_of(me.pos) != Some(k) {
+        if self.realm_population(k) >= self.tune.get(tn::REALM_CAP) as usize && self.terrain.realm_of(me.pos) != Some(k) {
             return Err("Their realm is full.");
         }
         if self.terrain.pocket_at(me.pos).is_some() && !self.terrain.in_hideout(me.pos) {
@@ -2917,7 +2963,7 @@ impl World {
     /// every realm is shut.
     pub fn realm_for_resident(&self) -> Option<usize> {
         let open: Vec<usize> = (0..REALMS).filter(|&k| self.realm_open(k)).collect();
-        open.iter().copied().find(|&k| self.realm_residents(k) < RESIDENT_SHARE && self.realm_population(k) < REALM_CAP).or_else(|| open.iter().copied().min_by_key(|&k| self.realm_residents(k)))
+        open.iter().copied().find(|&k| self.realm_residents(k) < RESIDENT_SHARE && self.realm_population(k) < self.tune.get(tn::REALM_CAP) as usize).or_else(|| open.iter().copied().min_by_key(|&k| self.realm_residents(k)))
     }
 
     /// Which lairs (boss camps) have their boss alive right now: a bit per camp, in `camps`
@@ -2942,7 +2988,7 @@ impl World {
         for k in 0..REALMS {
             let closing = if self.closing_at[k] == 0 { 0 } else { (self.closing_at[k].saturating_sub(self.tick) / TICK_HZ + 1).min(255) as u8 };
             let flags = self.realm_up[k] as u8 | ((self.closed_until[k] != 0) as u8) << 1;
-            out[k * REALM_STATE..(k + 1) * REALM_STATE].copy_from_slice(&[flags, self.realm_population(k).min(255) as u8, self.elites[k].min(255) as u8, ELITES_TO_CLOSE.min(255) as u8, closing, self.gates_open[k]]);
+            out[k * REALM_STATE..(k + 1) * REALM_STATE].copy_from_slice(&[flags, self.realm_population(k).min(255) as u8, self.elites[k].min(255) as u8, (self.tune.get(tn::ELITES) as u32).min(255) as u8, closing, self.gates_open[k]]);
         }
         out
     }
@@ -2960,14 +3006,14 @@ impl World {
         let residents = self.chars.iter().filter(|c| c.online && c.kind == Kind::Resident).count();
         for k in 0..REALMS {
             let pop = self.realm_population(k);
-            let full = (0..k).all(|j| !self.realm_open(j) || self.realm_population(j) >= REALM_CAP);
+            let full = (0..k).all(|j| !self.realm_open(j) || self.realm_population(j) >= self.tune.get(tn::REALM_CAP) as usize);
             if k > 0 && !self.realm_up[k] && self.realm_ready(k) && (0..k).all(|j| self.realm_up[j]) && (full || residents > RESIDENT_SHARE * k) {
                 (self.realm_up[k], self.realm_empty_since[k]) = (true, tick);
                 self.wake_realm(k);
             }
             if pop > 0 || self.closed_until[k] != 0 {
                 self.realm_empty_since[k] = tick;
-            } else if k > 0 && self.realm_up[k] && tick >= self.realm_empty_since[k] + secs(REALM_IDLE_SECS) && (k + 1..REALMS).all(|j| !self.realm_up[j]) {
+            } else if k > 0 && self.realm_up[k] && tick >= self.realm_empty_since[k] + secs(self.tune.get(tn::IDLE_SECS) as u32) && (k + 1..REALMS).all(|j| !self.realm_up[j]) {
                 self.realm_up[k] = false;
                 self.elites[k] = 0;
                 self.retire_realm(k);
@@ -2980,6 +3026,43 @@ impl World {
                 self.wake_realm(k);
             }
         }
+    }
+
+    /// The dev client: open realm `k` now (it closes again when left empty, as usual).
+    /// False if it is already up or its island is still being built.
+    pub fn dev_open_realm(&mut self, k: usize) -> bool {
+        if k >= REALMS || self.realm_up[k] || !self.realm_ready(k) {
+            return false;
+        }
+        (self.realm_up[k], self.realm_empty_since[k]) = (true, self.tick);
+        self.wake_realm(k);
+        true
+    }
+
+    /// The dev client: close realm `k` now, as if it had stood empty (anyone in it is sent to
+    /// Pocket Dim). The first realm is always up.
+    pub fn dev_close_realm(&mut self, k: usize) -> bool {
+        if k == 0 || k >= REALMS || !self.realm_up[k] || self.closed_until[k] != 0 {
+            return false;
+        }
+        for id in 0..self.chars.len() {
+            if self.chars[id].online && self.terrain.realm_of(self.chars[id].pos) == Some(k) {
+                self.chars[id].pos = self.spawn_point(id as u32);
+            }
+        }
+        self.realm_up[k] = false;
+        (self.elites[k], self.closing_at[k]) = (0, 0);
+        self.retire_realm(k);
+        true
+    }
+
+    /// The dev client: start realm `k`'s collapse (the warning, then the Abyss).
+    pub fn dev_collapse(&mut self, k: usize) -> bool {
+        if !self.realm_open(k) || self.legendary_entry().is_none() {
+            return false;
+        }
+        self.closing_at[k] = self.tick + secs(self.tune.get(tn::WARN_SECS) as u32);
+        true
     }
 
     /// Is realm `k`'s next island in place (not still being built on the side)?
@@ -3039,7 +3122,7 @@ impl World {
         };
         self.realm_next[k] = None;
         self.terrain.install(k, isl);
-        let (c, m, s) = realm_stock(&self.terrain, k, &self.cfg, &self.content);
+        let (c, m, s) = realm_stock(&self.terrain, k, &self.cfg, &self.content, self.tune.get(tn::ROAMERS));
         let content = self.content.clone();
         lay_block(&mut self.camps, &mut self.monsters, &mut self.realm_blocks[k], c, m, &content);
         let b = self.realm_blocks[k];
@@ -3071,7 +3154,7 @@ impl World {
     pub fn close_realm(&mut self, k: usize) {
         let tick = self.tick;
         self.closing_at[k] = 0;
-        self.closed_until[k] = tick + secs(REALM_SHUT_SECS);
+        self.closed_until[k] = tick + secs(self.tune.get(tn::ABYSS_SECS) as u32);
         let inside: Vec<u32> = self.chars.iter().filter(|c| c.online && c.dead_until == 0 && self.terrain.realm_of(c.pos) == Some(k)).map(|c| c.id).collect();
         let Some(slot) = self.legendary_entry().and_then(|d| self.open_pocket(d, 0, Some(terrain::ABYSS + k))) else {
             for id in inside {
@@ -3084,7 +3167,7 @@ impl World {
         let d = self.instances[slot].dungeon;
         let entrance = self.terrain.pockets[slot].entrance;
         // The way back out, at the entrance (and how clients learn the map).
-        self.portals.push(Portal { pos: entrance, dungeon: d, pocket: slot as u8, expires: tick + secs(REALM_SHUT_SECS) });
+        self.portals.push(Portal { pos: entrance, dungeon: d, pocket: slot as u8, expires: tick + secs(self.tune.get(tn::ABYSS_SECS) as u32) });
         for (n, &id) in inside.iter().enumerate() {
             // Spread over the entrance hall, clear of the way out.
             let r = mix(self.cfg.seed ^ 0xAB55 ^ ((n as u64) << 8));
@@ -3156,7 +3239,7 @@ impl World {
                 // Standing for good: reopened the moment it is gone (the same second, so the
                 // portal never blinks out for anyone watching).
                 if tick >= site.next && !self.portals.iter().any(|p| p.pos == site.pos) {
-                    if self.open_instance(site.dungeon, site.pos, dungeon::LIMIT_SECS, 1) {
+                    if self.open_instance(site.dungeon, site.pos, self.tune.get(tn::DUNGEON_SECS) as u32, 1) {
                         if let Some(p) = self.portals.last_mut() {
                             p.expires = u32::MAX;
                         }
@@ -3182,7 +3265,7 @@ impl World {
             let free = bag.items.iter().position(|&i| i == 0).unwrap_or(0);
             bag.items[free] = id;
             // Fresh loot gets its full time; the bag never loses time it had.
-            bag.expires = bag.expires.max(tick + bag_ttl(&bag.items));
+            bag.expires = bag.expires.max(tick + bag_ttl(&bag.items, self.tune.get(tn::BAG_SECS)));
             return;
         }
         if self.bags.iter().filter(|b| b.owner == owner).count() >= BAGS_PER_OWNER {
@@ -3193,7 +3276,7 @@ impl World {
         }
         let mut items = [0; BAG_SLOTS];
         items[0] = id;
-        self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items) });
+        self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items, self.tune.get(tn::BAG_SECS)) });
     }
 
     /// One crafting material into the owner's loot bag here: onto a stack of it if there is
@@ -3203,7 +3286,7 @@ impl World {
         for b in self.bags.iter_mut().filter(|b| near(b)) {
             if let Some(g) = b.items.iter_mut().find(|g| item::material_of(**g) == Some(kind) && item::stack_count(**g) < item::STACK_MAX) {
                 *g = item::with_stack(*g, item::stack_count(*g) + 1);
-                b.expires = b.expires.max(self.tick + bag_ttl(&b.items));
+                b.expires = b.expires.max(self.tick + bag_ttl(&b.items, self.tune.get(tn::BAG_SECS)));
                 self.chars[owner as usize].inv_rev += 1;
                 return;
             }
@@ -3269,7 +3352,7 @@ impl World {
         // Putting something down where there is no bag makes one.
         let bag = if bag.is_none() && (from >= AT_BAG || to >= AT_BAG) {
             let pos = self.chars[id as usize].pos;
-            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + BAG_TTL });
+            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32) });
             Some(self.bags.len() - 1)
         } else {
             bag
@@ -3352,7 +3435,7 @@ impl World {
                 }
                 let bag = if bag.is_none() && to >= AT_BAG {
                     let pos = self.chars[id as usize].pos;
-                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + BAG_TTL });
+                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32) });
                     Some(self.bags.len() - 1)
                 } else {
                     bag
@@ -3442,7 +3525,7 @@ impl World {
                 let pos = self.chars[id as usize].pos;
                 let Some(k) = (0..REALMS).filter(|&k| self.realm_up[k]).min_by_key(|&k| self.terrain.realm_portal(k).dist2(pos)) else { return };
                 let resident = self.chars[id as usize].kind == Kind::Resident;
-                if self.realm_open(k) && self.realm_population(k) < REALM_CAP && (!resident || self.realm_for_resident() == Some(k)) {
+                if self.realm_open(k) && self.realm_population(k) < self.tune.get(tn::REALM_CAP) as usize && (!resident || self.realm_for_resident() == Some(k)) {
                     self.chars[id as usize].pos = self.landing(id, k);
                 }
                 return;
@@ -3461,13 +3544,13 @@ impl World {
                         self.chars[id as usize].pos = if shut { self.spawn_point(id) } else { back };
                     } else if let Some(p) = self.portals.iter().filter(|p| p.pocket as usize != inside && p.pos.dist2(pos) <= sq(dungeon::PORTAL_REACH)).min_by_key(|p| p.pos.dist2(pos)).copied() {
                         // Deeper into the legendary dungeon: the way out still leads home.
-                        if self.players_in(p.pocket as usize) < dungeon::cap(self.content.dungeon(p.dungeon)) {
+                        if self.players_in(p.pocket as usize) < self.dungeon_cap(p.dungeon) {
                             self.chars[id as usize].pos = self.terrain.pockets[p.pocket as usize].entrance;
                         }
                     }
                 } else if let Some(p) = self.portals.iter().filter(|p| p.pos.dist2(pos) <= sq(dungeon::PORTAL_REACH)).min_by_key(|p| p.pos.dist2(pos)).copied() {
                     // An instance holds fifty (the Abyss 200). The portal turns the next one away.
-                    if self.players_in(p.pocket as usize) < dungeon::cap(self.content.dungeon(p.dungeon)) {
+                    if self.players_in(p.pocket as usize) < self.dungeon_cap(p.dungeon) {
                         let c = &mut self.chars[id as usize];
                         c.return_to = p.pos;
                         c.pos = self.terrain.pockets[p.pocket as usize].entrance;
@@ -3963,7 +4046,7 @@ impl World {
                 let picked = code;
                 let code = town::plain(code);
                 // At most `town::buy_limit` bought in four hours.
-                let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, BUY_WINDOW, town::buy_limit(code))) } else { qty };
+                let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, self.buy_window(), (town::buy_limit(code) as u64 * self.tune.get(tn::BUY_LIMITS) as u64 / 100).clamp(1, u32::MAX as u64) as u32)) } else { qty };
                 // 255: the first free slot.
                 let slot = if slot == 255 { self.exchange.offers[i].iter().position(|o| o.code == 0).unwrap_or(OFFER_SLOTS) } else { slot as usize };
                 if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 || !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {
@@ -4022,7 +4105,7 @@ impl World {
                     c.inv_rev += 1;
                 }
                 if buy {
-                    self.exchange.count_bought(id, code, self.tick as i64, BUY_WINDOW, qty);
+                    self.exchange.count_bought(id, code, self.tick as i64, self.buy_window(), qty);
                 }
                 self.seed_guide(code);
                 let taxed = self.exchange.taxed;
@@ -4098,7 +4181,7 @@ impl World {
             .exchange
             .bought
             .range((id, 0)..=(id, u64::MAX))
-            .filter(|(_, &(start, n))| n > 0 && t < start + BUY_WINDOW)
+            .filter(|(_, &(start, n))| n > 0 && t < start + self.buy_window())
             .map(|(&(_, code), &(start, n))| format!("{code}:{}:{n}", unix(start)))
             .collect();
         if away == 0 && limits.is_empty() { String::new() } else { format!("{away};{}", limits.join(",")) }

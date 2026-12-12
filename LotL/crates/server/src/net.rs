@@ -62,6 +62,8 @@ struct Conn {
     account: Option<String>,
     /// A sign-in is being checked.
     authing: bool,
+    /// Signed in by the dev client: it may send `C_DEV`, never play or delete.
+    dev_only: bool,
     /// Sign-ins tried on this connection. Past `MAX_LOGINS` the connection is closed.
     logins: u32,
     last_snap: u32,
@@ -81,6 +83,8 @@ struct Conn {
     barter_rev: u32,
     /// The realms' map revision last sent (`S_REALMS`; none yet: `None`).
     map_rev: Option<u32>,
+    /// The live tuning revision last sent (`S_LIVE`; none yet: `None`).
+    live_rev: Option<u32>,
     /// The trade state revision this client was last sent.
     trade_rev: u32,
     /// The last chat line sent to this connection, and when it last spoke.
@@ -148,6 +152,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 joining: false,
                 account: None,
                 authing: false,
+                dev_only: false,
                 logins: 0,
                 last_snap: 0,
                 home: None,
@@ -160,6 +165,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 journey_rev: None,
                 barter_rev: 0,
                 map_rev: None,
+                live_rev: None,
                 trade_rev: 0,
                 chat_seen: 0,
                 chat_mine_after: 0,
@@ -183,6 +189,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     }
                     continue;
                 }
+                // The dev client's view of the world: nothing about the connection changes.
+                Reply::Dev { conn, payload } => {
+                    if let Some(c) = conns.iter_mut().find(|c| c.id == conn && !c.dead) {
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, &payload, None);
+                    }
+                    continue;
+                }
             };
             match conns.iter_mut().find(|c| c.id == id && !c.dead) {
                 Some(c) => {
@@ -203,6 +216,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     c.journey_rev = None;
                     c.barter_rev = 0;
                     c.map_rev = None;
+                    c.live_rev = None;
                     c.last_snap = frame.tick;
                     c.heard = now;
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &payload, None);
@@ -242,6 +256,12 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if c.ch.is_some() && c.map_rev != Some(frame.map.0) && !frame.map.1.is_empty() {
                     c.map_rev = Some(frame.map.0);
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &frame.map.1, None);
+                }
+                // Live tuning and content edits: on joining, then whenever the dev client
+                // changes them.
+                if c.ch.is_some() && c.live_rev != Some(frame.live.0) && !frame.live.1.is_empty() {
+                    c.live_rev = Some(frame.live.0);
+                    ws::write_frame(&mut c.out, ws::OP_BINARY, &frame.live.1, None);
                 }
                 // The pet book, like the inventory, only when it has changed.
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.book(ch)) {
@@ -494,25 +514,29 @@ impl Conn {
                         // back as a reply like a join's.
                         (ws::OP_BINARY, Some(C_LOGIN)) if self.ch.is_none() && !self.joining && !self.authing && len >= 2 => {
                             self.logins += 1;
-                            if payload[1] != PROTOCOL || !auth::build_ok(auth::BUILD, auth::login_build(payload)) {
+                            // The dev client says so instead of naming a build: it never plays,
+                            // so it need not match the game's, only the protocol.
+                            let dev = auth::login_build(payload) == auth::DEV_BUILD;
+                            if payload[1] != PROTOCOL || !dev && !auth::build_ok(auth::BUILD, auth::login_build(payload)) {
                                 ws::write_frame(&mut self.out, ws::OP_BINARY, &[S_ACCOUNT, auth::ACC_VERSION], None);
                             } else if self.logins > MAX_LOGINS {
                                 self.dead = true;
                                 break;
-                            } else if let Some((mode, user, key)) = auth::decode_login(payload) {
+                            } else if let Some((mode, user, key)) = auth::decode_login(payload).filter(|l| !dev || l.0 == auth::LOGIN_SIGN_IN) {
+                                self.dev_only = dev;
                                 self.authing = true;
                                 let _ = auth.send(AuthReq { worker, conn: self.id, mode, user, key });
                             }
                         }
                         // Enter the world as one of the account's characters, or make one.
-                        (ws::OP_BINARY, Some(C_PLAY)) if self.ch.is_none() && !self.joining && !self.authing && len >= 3 => {
+                        (ws::OP_BINARY, Some(C_PLAY)) if self.ch.is_none() && !self.joining && !self.authing && !self.dev_only && len >= 3 => {
                             if let Some(account) = self.account.clone() {
                                 self.joining = true;
                                 let name = String::from_utf8_lossy(&payload[3..]).into_owned();
                                 let _ = cmd.send(Cmd::Join { account, name, class: payload[2], mode: payload[1], worker, conn: self.id });
                             }
                         }
-                        (ws::OP_BINARY, Some(C_DELETE)) if self.ch.is_none() && !self.joining && !self.authing && len >= 2 => {
+                        (ws::OP_BINARY, Some(C_DELETE)) if self.ch.is_none() && !self.joining && !self.authing && !self.dev_only && len >= 2 => {
                             if let Some(account) = self.account.clone() {
                                 self.joining = true;
                                 let name = String::from_utf8_lossy(&payload[2..]).into_owned();
@@ -550,6 +574,16 @@ impl Conn {
                                 self.inputs += 1;
                                 if self.inputs <= INPUTS_PER_TICK {
                                     let _ = cmd.send(Cmd::Admin { ch, req });
+                                }
+                            }
+                        }
+                        // The dev client: a signed-in account with no character. The kernel
+                        // thread checks the account is an admin before anything happens.
+                        (ws::OP_BINARY, Some(lw_protocol::dev::C_DEV)) if !self.authing => {
+                            if let (Some(account), Some(req)) = (self.account.clone(), lw_protocol::dev::DevReq::decode(payload)) {
+                                self.inputs += 1;
+                                if self.inputs <= INPUTS_PER_TICK {
+                                    let _ = cmd.send(Cmd::Dev { account, req, worker, conn: self.id });
                                 }
                             }
                         }

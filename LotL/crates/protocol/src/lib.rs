@@ -10,13 +10,14 @@
 pub mod admin;
 pub mod auth;
 pub mod chat;
+pub mod dev;
 pub mod restart;
 pub mod trade;
 pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 41;
+pub const PROTOCOL: u8 = 42;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.

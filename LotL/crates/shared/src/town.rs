@@ -286,7 +286,12 @@ pub fn egg_of(code: u64) -> Option<u8> {
 
 /// The tax on selling `qty` at `price` each.
 pub fn tax(price: i64, qty: u32) -> i64 {
-    (price * EXCHANGE_TAX_PCT / 100).min(EXCHANGE_TAX_CAP) * qty as i64
+    tax_at(price, qty, EXCHANGE_TAX_PCT)
+}
+
+/// The tax at `pct` percent (the live "Market tax" knob).
+pub fn tax_at(price: i64, qty: u32, pct: i64) -> i64 {
+    (price * pct / 100).min(EXCHANGE_TAX_CAP) * qty as i64
 }
 
 /// Can this code be traded at all?

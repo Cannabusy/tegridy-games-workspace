@@ -1,6 +1,6 @@
 # Protocol
 
-Current version: **`PROTOCOL = 41`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+Current version: **`PROTOCOL = 42`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
 
 ## Rules
 
@@ -33,6 +33,7 @@ Current version: **`PROTOCOL = 41`** (`crates/protocol/src/lib.rs`). Checked 202
 | 22 | `C_DELETE` | auth.rs | Delete a character |
 | 0x30 | `C_ADMIN` | admin.rs | Admin panel request (checked against `admins.txt` on the kernel thread) |
 | 0x31 | `C_REPORT` | admin.rs | Bug report (200 bytes + fps/frame/KB/s) |
+| 0x40 | `C_DEV` | dev.rs | Dev client request (`DV_*`: state, knob, boost, edit, reset, admin op, realm, dungeon, spawn); signed in, no character; admins only. A `C_LOGIN` naming build `auth::DEV_BUILD` skips the build check and may only send this |
 
 ### Server to client
 
@@ -58,6 +59,8 @@ Current version: **`PROTOCOL = 41`** (`crates/protocol/src/lib.rs`). Checked 202
 | 0x24 | `S_JOURNEY` | lib.rs | Your missions, battle pass and login calendar (`journey::Journey::encode`), then the world event (`EventView`, 15 bytes): on joining and on change |
 | 0x30 | `S_ADMIN` | admin.rs | Admin panel data (admins only): players (with mute time left), bans, mutes, reports |
 | 0x32 | `S_RESTART` | restart.rs | Seconds to a planned restart, every 5 s (0 = called off) |
+| 0x40 | `S_DEV` | dev.rs | The dev client's view (`DevState`): world, load, realms, open dungeons, players, last note, the live text |
+| 0x41 | `S_LIVE` | dev.rs | Live tuning and projectile/enemy edits as `tuning.cfg` text: on joining and whenever they change ([dev-client.md](dev-client.md)) |
 
 `ACC_*` answers: OK, WRONG, TAKEN, BAD_NAME, LOCKED, VERSION, CHAR_TAKEN, SLOTS, CHAR_BAD_NAME,
 NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
@@ -117,3 +120,4 @@ decision.
 | 39 | Daily missions, battle pass, login calendar and world events: `S_JOURNEY`, `ACT_JOURNEY`; gold as coins (`TR_COINS`, HUD purse as u64, prices x1000) |
 | 40 | Split carried coins (right-click a coin stack) |
 | 41 | Five realms: `REALM_BYTES` 5 x 6, five seeds in the welcome and `S_REALMS` |
+| 42 | Dev client and live tuning: `C_DEV`/`S_DEV`/`S_LIVE`, the `tune::KNOBS` table (client predicts speed, fire rate, mana, cooldown with it) |

@@ -1003,7 +1003,7 @@ impl Trade {
         if button(c, &art.body, ev, x + w - 186, y + h - 50, 170, 34, "Collect all", waiting) {
             out.push(TradeReq { op: TR_COLLECT, a: 255, ..TradeReq::default() });
         }
-        c.text(&art.small, x + 16, y + h - 40, &format!("Click an inventory item to sell it. {}% tax on sales (burned).", town::EXCHANGE_TAX_PCT), MUTE);
+        c.text(&art.small, x + 16, y + h - 40, &format!("Click an inventory item to sell it. {}% tax on sales (burned).", g.tune.get(lw_shared::tune::TAX)), MUTE);
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);
         }
@@ -1172,9 +1172,9 @@ impl Trade {
         let ty = fy + 100;
         if buy {
             c.text(&art.body, x + 16, ty, &format!("Total: {} gold, held until it trades", gold_text(total as u64)), RESIN);
-            c.text(&art.small, x + 16, ty + 46, &format!("Buy limit: {held} more in the next 4 hours."), MUTE);
+            c.text(&art.small, x + 16, ty + 46, &format!("Buy limit: {held} more in the next {} hours.", g.tune.get(lw_shared::tune::BUY_HOURS)), MUTE);
         } else {
-            let tax = town::tax(self.ex.price as i64, self.ex.qty);
+            let tax = town::tax_at(self.ex.price as i64, self.ex.qty, g.tune.get(lw_shared::tune::TAX) as i64);
             c.text(&art.body, x + 16, ty, &format!("Total: {} gold. Tax {} gold. You get {} gold.", gold_text(total as u64), gold_text(tax as u64), gold_text((total - tax) as u64)), RESIN);
             c.text(&art.small, x + 16, ty + 26, &format!("You hold {held}."), MUTE);
             if code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && town::plain(i) == code && i != code) {

@@ -214,8 +214,18 @@ pub struct NetStats {
 }
 
 pub struct Game {
-    /// The content pack: the same one the server runs, checked at the welcome.
+    /// The content pack: the same one the server runs, checked at the welcome, with the
+    /// server's live projectile and enemy edits made on it (`S_LIVE`).
     pub content: Arc<Content>,
+    /// The pack as it was read, which live edits are made on.
+    pub base_content: Arc<Content>,
+    /// The server's live tuning (`S_LIVE`): what this client predicts with (move speed, fire
+    /// rate, mana cost, cooldown) and shows (Market tax).
+    pub tune: lw_shared::tune::Tune,
+    /// The live edits last applied, and a count that goes up whenever `content` changes
+    /// (the renderer rebuilds shot pictures then).
+    pub live_edits: std::collections::BTreeMap<String, String>,
+    pub content_rev: u32,
     pub name: String,
     pub id: u16,
     pub class: u8,
@@ -363,6 +373,10 @@ impl Game {
         let camps = camps_of(welcome.get(WELCOME_HEAD + WELCOME_SEEDS..).unwrap_or_default());
         let home = map.lobby();
         Ok(Game {
+            base_content: content.clone(),
+            tune: Default::default(),
+            live_edits: Default::default(),
+            content_rev: 0,
             content,
             name: name.to_string(),
             id: u(2),
@@ -472,13 +486,13 @@ impl Game {
 
     fn speed(&self) -> Fx {
         let m = self.smask();
-        status::move_speed(move_speed(status::spd(self.me.stats[2] as u16, m)), m)
+        self.tune.move_speed(status::move_speed(move_speed(status::spd(self.me.stats[2] as u16, m)), m))
     }
 
     /// Dexterity and rate of fire after Berserk and Dazed.
     fn fire_q8(&self, rate_pct: u32) -> u16 {
         let (dex, rate) = status::fire(self.dex(), rate_pct, self.smask());
-        fire_period_q8(dex, rate)
+        self.tune.fire_period(self.class, fire_period_q8(dex, rate))
     }
 
     /// Ticks between this character's attacks.
@@ -651,6 +665,15 @@ impl Game {
             Some(&S_TRADE) => {
                 if let Some(st) = TradeState::decode(b) {
                     self.trade = Some(st);
+                }
+            }
+            Some(&lw_protocol::dev::S_LIVE) => {
+                let live = lw_shared::live::Live::from_text(&String::from_utf8_lossy(&b[1..]));
+                self.tune = live.tune;
+                if live.edits != self.live_edits {
+                    self.content = Arc::new(live.apply(&self.base_content));
+                    self.live_edits = live.edits;
+                    self.content_rev = self.content_rev.wrapping_add(1);
                 }
             }
             Some(&S_REALMS) if b.len() >= REALMS_HEAD => {
@@ -1150,7 +1173,7 @@ impl Game {
             });
         }
         let a = &def.ability;
-        let (cost, cooldown) = item::ability_cost(self.class, self.equip[1]);
+        let (cost, cooldown) = self.tune.ability_cost(item::ability_cost(self.class, self.equip[1]));
         if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 && status::can_cast(self.smask()) {
             self.ability_cd = cooldown;
             self.me.mp -= cost;

@@ -33,6 +33,10 @@ change classes. Move items between sections as work lands, with the date.
 - Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles,
   clans (ranks, invites, clan chat, light blue outline and minimap dots; no parties).
 - Admin panel, bans, staff mutes, bug reports, restart warnings and update heads-up.
+- Dev client `lotl-dev` (2026-12-12, protocol 42): admin-only live control of a running world:
+  44 knobs + per-class weapon/ability tuning, timed boosts, projectile and enemy editing with
+  previews, realm open/close/collapse, dungeon portals, player moderation. Kept in `tuning.cfg`.
+  Next: per-item stat editing, "save to pack", graphs.
 - UI overhaul (dark slate, tabs, minimap icons, drag preview, settings), cursors, audio with
   Austin's music and voice lines.
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,

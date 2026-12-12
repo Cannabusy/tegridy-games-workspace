@@ -22,6 +22,7 @@ own docs; the final pass checked them for consistency.
 | [client.md](client.md) | The client's screens, HUD, settings, rendering, art pipeline, audio | UI, art or sound work |
 | [operations.md](operations.md) | Building, packaging, the release workflow, the VPS, the launcher, `content.pak`, logs and backups | releasing or server work |
 | [testing-and-tools.md](testing-and-tools.md) | Tests, headless client flags, env vars, examples, `tools/*.py` | verifying a change |
+| [dev-client.md](dev-client.md) | The dev client (`lotl-dev`): live knobs, boosts, projectile/enemy edits, realm/dungeon/player controls, `tuning.cfg` | changing balance live, or adding a knob |
 | [roadmap.md](roadmap.md) | Done, in progress, planned (in order), open questions, known gaps and inconsistencies | picking the next job |
 | [ENGINE-RULES.md](ENGINE-RULES.md) | Performance budgets and the rules that keep one world fast | changing `kernel`, `protocol` or `server` |
 
