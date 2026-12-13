@@ -742,10 +742,10 @@ impl Brain {
         self.last_mv = mv;
 
         let mut input = Input { mv, ..Input::default() };
-        let ability = &class(me.class).ability;
+        let ability = me.ability();
         let ready = me.ability_cd == 0 && me.mp >= ability.cost as i32 && !s.in_town(me.pos);
         // A healer mends when hurt, with or without a target.
-        if ready && ability.heal > 0 && me.hp * 100 < me.max_hp() * 65 {
+        if ready && ability.blesses() && me.hp * 100 < me.max_hp() * 65 {
             input.ability = true;
         }
         if let Some(m) = target {
@@ -755,6 +755,10 @@ impl Brain {
             if ready && ability.shots > 0 && d2 <= sq(reach) && chance(roll(self.seed, tick, P_CAST), 40) {
                 input.ability = true;
                 input.reach = (d2.isqrt() * 4 / ONE as i64).min(255) as u8;
+            }
+            // A blessing on yourself (Berserk, Speedy, Armored...): when a fight is on.
+            if ready && ability.shots == 0 && !ability.blesses() && d2 <= sq(me.weapon_def().range(s.content())) && chance(roll(self.seed, tick, P_CAST), 20) {
+                input.ability = true;
             }
             if d2 <= sq(me.weapon_def().range(s.content())) || input.ability {
                 let spread = self.aim_spread();

@@ -111,12 +111,16 @@ pub const DUNGEON_HP: usize = 40;
 pub const DUNGEON_DMG: usize = 41;
 pub const DUNGEON_SECS: usize = 42;
 pub const CLEARED_SECS: usize = 43;
+// Combat, added later (indices never move).
+/// Healing a character takes in at full strength each second, in percent of its class's
+/// cap (`class::HEAL_CAP_PCT`).
+pub const HEAL_CAP: usize = 44;
 
 const G: i32 = crate::town::GOLD_SCALE as i32;
 
 /// Every knob, in the order the dev client shows them. Never renumber: the index is what
 /// goes on the wire (a change bumps `PROTOCOL`), the key is what is saved.
-pub const KNOBS: [Knob; 44] = [
+pub const KNOBS: [Knob; 45] = [
     k("xp", T_WORLD, "XP", 100, 0, 1000, 10, Unit::Pct),
     k("enemy_hp", T_WORLD, "Enemy health", 100, 10, 1000, 10, Unit::Pct),
     k("enemy_dmg", T_WORLD, "Enemy damage", 100, 0, 1000, 10, Unit::Pct),
@@ -161,6 +165,7 @@ pub const KNOBS: [Knob; 44] = [
     k("dungeon_dmg", T_DUNGEONS, "Enemy damage", 100, 0, 1000, 10, Unit::Pct),
     k("dungeon_secs", T_DUNGEONS, "Time limit", 600, 60, 3600, 60, Unit::Secs),
     k("cleared_secs", T_DUNGEONS, "Close after clear", 40, 5, 600, 5, Unit::Secs),
+    k("heal_cap", T_COMBAT, "Healing cap", 100, 10, 1000, 10, Unit::Pct),
 ];
 
 /// Per class, on top of the Combat tab's: weapon damage, fire rate, ability damage.

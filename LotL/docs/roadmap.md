@@ -37,6 +37,9 @@ change classes. Move items between sections as work lands, with the date.
   44 knobs + per-class weapon/ability tuning, timed boosts, projectile and enemy editing with
   previews, realm open/close/collapse, dungeon portals, player moderation. Kept in `tuning.cfg`.
   Next: per-item stat editing, "save to pack", graphs.
+- Balance caps (2026-12-13, protocol 43): healing-per-second cap per class, soft caps on every
+  stacked enchantment effect, per-class caps on stats from gear, gentler ability heals; and
+  three alternative ability styles per class, swapped mid-fight with the pack keys.
 - UI overhaul (dark slate, tabs, minimap icons, drag preview, settings), cursors, audio with
   Austin's music and voice lines.
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,

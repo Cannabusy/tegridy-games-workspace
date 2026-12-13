@@ -308,7 +308,7 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
             c.aim = to;
             c.reach = (d * 4.0).min(255.0) as u8;
             c.fire = d < range;
-            c.ability = d < range && g.me.mp >= def.ability.cost;
+            c.ability = d < range && g.me.mp >= item::worn_ability(g.class, g.equip[1]).cost;
             let side = if (now / 2.5) as i64 % 2 == 0 { 16384 } else { 49152u16 };
             c.mv = Some(if d > range * 0.75 { to } else if d < range * 0.4 { to.wrapping_add(32768) } else { to.wrapping_add(side) });
         }
