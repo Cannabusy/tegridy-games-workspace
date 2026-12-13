@@ -278,8 +278,8 @@ impl Windows {
     fn pass_window(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, now: f64, out: &mut Vec<(u8, u8, u8)>) -> bool {
         let (small, body) = (&art.small, &art.body);
         let j = &g.journal.state;
-        let (w, h) = (640, 440);
-        let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 20);
+        let (w, h) = (640, 476);
+        let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 10);
         let month = if j.season != 0 { jn::month_name(j.season) } else { jn::month_name(jn::month_index(today())) };
         if frame(c, art, ev, x, y, w, h, &format!("{month}"), GOLD) {
             self.pass = false;
@@ -301,7 +301,7 @@ impl Windows {
             let days = if j.cal_month == jn::month_index(today()) { j.cal_days as usize } else { 0 };
             let note = format!("{days} / {} taken", jn::CALENDAR_DAYS);
             c.text(small, x + 14, top, &clip_text(small, &note, w - 28), SOFT);
-            let (cols, cw, ch) = (7, (w - 28 - 6 * 6) / 7, 76);
+            let (cols, cw, ch) = (7, (w - 28 - 6 * 6) / 7, 88);
             for d in 1..=jn::CALENDAR_DAYS {
                 let k = d as i32 - 1;
                 let (cx, cy) = (x + 14 + (k % cols) * (cw + 6), top + 24 + (k / cols) * (ch + 6));
@@ -316,7 +316,7 @@ impl Windows {
                 ly += 16;
                 if r.item != 0 || r.mats.iter().any(|&n| n > 0) {
                     let extra = jn::describe(&jn::Reward { gold: 0, points: 0, ..r });
-                    for part in wrap(small, &extra.replace(", ", " "), cw - 10).iter().take(2) {
+                    for part in wrap(small, &extra.replace(", ", " "), cw - 10).iter().take(3) {
                         c.text(small, cx + 6, ly, part, SOFT);
                         ly += 16;
                     }

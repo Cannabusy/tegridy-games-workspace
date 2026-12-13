@@ -727,7 +727,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     c.text(body, x + 14, y + 12, "Pets", FROST);
     let where_ = if at_sitter { "At the incubator" } else { "Visit the incubator in your hideout to buy, hatch and train" };
     c.text(small, x + 70, y + 16, where_, if at_sitter { HAZE } else { MUTE });
-    let gold_s = format!("{gold} gold");
+    let gold_s = format!("{} gold", lw_shared::item::short_gold(gold as i64));
     c.text(small, x + w - 48 - small.width(&gold_s), y + 16, &gold_s, RESIN);
     let mut act = None;
     if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
@@ -767,33 +767,39 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         c.text(body, dx + 10, dy + 8, p.name(), rc);
         let sub = format!("{}  Level {}/{}", pet::RARITY_NAMES[p.rarity as usize % pet::RARITIES], p.level, pet::MAX_LEVEL);
         c.text(small, dx + 10, dy + 32, &sub, SOFT);
-        let mut ty = dy + 54;
-        for s in p.skills.iter().filter(|s| s.kind != pet::NO_ABILITY) {
-            let def = pet::ability(s.kind);
-            c.fill(dx + 10, ty + 4, 6, 6, def.color);
-            c.text(small, dx + 22, ty, &format!("{}  ({}% roll)", def.name, s.quality), def.color);
-            ty = wrap(c, small, dx + 22, ty + small.line, dw - 32, &pet::describe(s, p.rarity, p.level, level), SOFT) + 4;
-        }
         let i = st.selected as u8;
         let (bw, by) = ((dw - 30) / 2, dy + dh - 64);
+        // The abilities scroll inside the panel (wheel, with a bar) so they never run under
+        // the buttons (Austin, 2026-12-13).
+        let lines: Vec<(String, u32)> = p
+            .skills
+            .iter()
+            .filter(|s| s.kind != pet::NO_ABILITY)
+            .flat_map(|s| {
+                let def = pet::ability(s.kind);
+                [(format!("{}  ({}% roll)", def.name, s.quality), def.color), (pet::describe(s, p.rarity, p.level, level), SOFT)]
+            })
+            .collect();
+        let ty = dy + 54;
+        crate::textbox::draw(c, small, 0x9E75, dx + 10, ty, dw - 16, by - 6 - ty, small.line, &lines);
         let following = st.book.active == Some(i);
         if button(c, small, ev, dx + 10, by, bw, 24, if following { "Send home" } else { "Follow me" }, true) {
             act = Some((PET_ACTIVE, if following { 255 } else { i }));
         }
         let up = pet::upgrade_price(p.rarity, p.level);
-        let up_label = if p.level >= pet::MAX_LEVEL { "Max level".to_string() } else { format!("Level up  {up}g") };
+        let up_label = if p.level >= pet::MAX_LEVEL { "Max level".to_string() } else { format!("Level up  {}", lw_shared::item::short_gold(up as i64)) };
         if button(c, small, ev, dx + 20 + bw, by, bw, 24, &up_label, at_sitter && p.level < pet::MAX_LEVEL && gold >= up) {
             act = Some((PET_UPGRADE, i));
         }
         let rr = pet::reroll_price(p.rarity);
-        if button(c, small, ev, dx + 10, by + 30, bw, 24, &format!("Reroll  {rr}g"), at_sitter && gold >= rr) {
+        if button(c, small, ev, dx + 10, by + 30, bw, 24, &format!("Reroll  {}", lw_shared::item::short_gold(rr as i64)), at_sitter && gold >= rr) {
             act = Some((PET_REROLL, i));
         }
         if button(c, small, ev, dx + 20 + bw, by + 30, bw, 24, "Release", at_sitter) {
             act = Some((PET_RELEASE, i));
         }
     } else {
-        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Eggs drop from monsters (bosses often), or buy one below, then hatch it in the incubator in your hideout. Every pet hatches with random abilities: healing, mana, close, mid or far attacks, static shocks, a charged blast, protection, more experience or more eggs. Your pets belong to your account: every character shares them.", SOFT);
+        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Buy or find an egg and hatch it in the incubator.", SOFT);
     }
 
     // The incubator and your eggs.
@@ -865,7 +871,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         }
         egg_icon(c, art, Egg { rarity: r as u8, look: pet::EGG_LOOKS[r][0] }, bx + 18, sy + 58, 2.0, 0);
         c.text(small, bx + 34, sy + 28, pet::RARITY_NAMES[r], if ok { pet::RARITY_COLOR[r] } else { MUTE });
-        c.text(small, bx + 34, sy + 44, &format!("{price}g"), if ok { RESIN } else { MUTE });
+        c.text(small, bx + 34, sy + 44, &lw_shared::item::short_gold(price as i64), if ok { RESIN } else { MUTE });
     }
 
     if let Some((text, color, at)) = &st.note {

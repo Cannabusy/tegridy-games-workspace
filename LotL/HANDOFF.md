@@ -1760,6 +1760,22 @@ Austin, same day: accounts start with 0 gold (gold from luck or the grind), no U
   rewards say "25% XP" and "100 pts" so mission reward lines no longer clip. Screenshots at
   2560x1369 checked for overlaps. Test `gold_reads_short`.
 
+### Monthly gold caps, short gold labels, pets scroll, Stats tab (2026-12-13, protocol 44)
+
+- **Login calendar 500K a month** (`journey::LOGIN_GOLD` 15K a day, +30K day 14, +50K day 28;
+  days past 28 pay points only, `kernel/src/journeys.rs`). **Battle pass 1M a month**: free
+  gold tiers `25K + tier*1K` and 80K at 30 (400K), premium `30K + tier*1K`, 90K at 20 and 150K at
+  30 (600K). Constants `CALENDAR_GOLD_MONTH`, `PASS_GOLD_MONTH`; test `monthly_gold_is_capped`.
+- **Short gold labels everywhere**: `item::short_gold` now keeps three significant digits
+  (1.25M, 418M, 1.2B) and `trade::gold_text` uses it, so the Market, Shop, bank upgrade and
+  floating gold all read short. Pets window gold, Level up, Reroll and egg prices; enchant
+  reroll fee; Gold Pouch text. Exact: coin tooltip, bank total, the Market's typed fields.
+- **Pets window**: the chosen pet's abilities are a `textbox` (wheel, bar) above the buttons.
+  The empty-book text is one short line.
+- **Stats tab**: prestige picks show "+3" in purple (no "prestige"); the character is centred
+  and scaled to fill its square (`Sprite::bounds`, `Atlas::bounds`, then `draw_sized`).
+- **Pass window** 476 px tall so calendar cells (88 px) fit three reward lines.
+
 ### Boss leash and residents pacing in lairs (2026-12-13, no protocol change)
 
 Austin: Warlord Gorrak went back to the middle and healed when he walked to the edges of the

@@ -293,6 +293,29 @@ impl Atlas {
         }
     }
 
+    /// The box a role's first frame facing `turn` fills, relative to its anchor, as drawn at a
+    /// tile of `tile_px` pixels: (left, top, right, bottom). For fitting a portrait to a frame.
+    pub fn bounds(&self, skin: usize, role: usize, turn: u16, tile_px: i32) -> Option<(f32, f32, f32, f32)> {
+        let k = self.content.skins.get(skin)?;
+        let rig = self.content.rigs.get(k.rig as usize)?;
+        let clip = k.clip(rig, role)?;
+        let def = rig.clips.get(clip)?;
+        let at = rig.row(turn) * def.frames as usize;
+        let level = level_for(tile_px);
+        let zoom = tile_px as f32 / LEVELS[level] as f32;
+        let mut out: Option<(f32, f32, f32, f32)> = None;
+        for layer in 0..k.layers.len() {
+            let Some(s) = self.frames(skin, layer, clip, level).and_then(|f| f.get(at)) else { continue };
+            let Some((l, t, r, b)) = s.bounds() else { continue };
+            let bx = ((l - s.ax) as f32 * zoom, (t - s.ay) as f32 * zoom, (r - s.ax) as f32 * zoom, (b - s.ay) as f32 * zoom);
+            out = Some(match out {
+                None => bx,
+                Some(o) => (o.0.min(bx.0), o.1.min(bx.1), o.2.max(bx.2), o.3.max(bx.3)),
+            });
+        }
+        out
+    }
+
     /// Draw one clip of a skin by its place in the rig's list. The editor previews with this.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_clip(&self, c: &mut Canvas, skin: usize, clip: usize, turn: u16, at: At, x: i32, y: i32, look: &Look) -> i32 {

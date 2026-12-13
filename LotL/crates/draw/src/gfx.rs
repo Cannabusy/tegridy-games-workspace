@@ -95,6 +95,22 @@ pub struct Sprite {
 }
 
 impl Sprite {
+    /// The box its drawn pixels fill, from its top-left corner: (left, top, right, bottom),
+    /// right and bottom exclusive. None if it is empty.
+    pub fn bounds(&self) -> Option<(i32, i32, i32, i32)> {
+        let mut b: Option<(i32, i32, i32, i32)> = None;
+        for r in 0..self.h.max(0) as usize {
+            for sp in &self.spans[self.rows[r] as usize..self.rows[r + 1] as usize] {
+                let (x0, x1, y) = (sp.x as i32, (sp.x + sp.len) as i32, r as i32);
+                b = Some(match b {
+                    None => (x0, y, x1, y + 1),
+                    Some((l, t, rr, bb)) => (l.min(x0), t.min(y), rr.max(x1), bb.max(y + 1)),
+                });
+            }
+        }
+        b
+    }
+
     /// Memory this sprite holds, in bytes.
     pub fn bytes(&self) -> usize {
         self.px.len() * 4 + self.spans.len() * std::mem::size_of::<Span>() + self.rows.len() * 4

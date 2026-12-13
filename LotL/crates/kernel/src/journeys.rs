@@ -247,7 +247,7 @@ impl World {
         let month = jn::month_index(today);
         let days = if j.cal_month == month { j.cal_days } else { 0 };
         let day = days as usize + 1;
-        let reward = if day <= jn::CALENDAR_DAYS { jn::calendar_reward(day) } else { Reward { gold: jn::LOGIN_GOLD, points: jn::PASS_LOGIN, ..Reward::default() } };
+        let reward = if day <= jn::CALENDAR_DAYS { jn::calendar_reward(day) } else { Reward { points: jn::PASS_LOGIN, ..Reward::default() } };
         // A full pack only keeps the extra back: the gold and points always come.
         if !self.give_reward(id, &reward) {
             self.give_reward(id, &Reward { gold: reward.gold, points: reward.points, ..Reward::default() });

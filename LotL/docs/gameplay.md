@@ -288,10 +288,13 @@ has a free and a premium reward (`pass_reward`); claimed anywhere safe. Premium 
 gold (about $10, `PASS_PRICE`, burned): Austin chose to wait for Steam for real-money payments
 (2026-12-12), so the premium pass is bought with gold until then. Rewards: materials, gold,
 mana draughts/tinctures, keys for your level, eggs (Uncommon to Divine), Bank Expansions at
-premium 15 and 25. Points, premium and claims start again each month.
+premium 15 and 25. Gold in a month (Austin 2026-12-13: 1M for the pass): 400K on the free
+track, 600K on premium (`PASS_GOLD_MONTH`, test `monthly_gold_is_capped`). Points, premium and
+claims start again each month.
 
 **Login calendar** (Esc > Login calendar, or the pass window's tab). The old daily gold is
 now day N of a 28-day calendar: logging in on a new UTC day takes the next day's reward
-(`World::login_day`, called where `grant_daily` was): 25,000 gold every day, plus materials,
-tinctures, keys, eggs and extra gold on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
-logged in, not dates; it starts again each month; days past 28 pay the 25,000 gold.
+(`World::login_day`, called where `grant_daily` was): 15K gold every day (+30K on day 14,
++50K on day 28: 500K a month in all, Austin 2026-12-13, `CALENDAR_GOLD_MONTH`), plus
+materials, tinctures, keys and eggs on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
+logged in, not dates; it starts again each month; days past 28 give pass points only.
