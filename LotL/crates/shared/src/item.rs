@@ -1870,7 +1870,7 @@ mod tests {
         assert_eq!((HEALTH_POTION, MANA_POTION), (140, 141));
         assert_eq!(item(0u8), None);
         assert_eq!(item(220u8), None);
-        assert_eq!(item(205u8), None);
+        assert!(item(205u8).unwrap().untiered(), "a family's eighth id is its Untiered item");
         assert_eq!(item(ring(ATT as u8, 2)).unwrap().bonus()[ATT], 6);
         let pot = item(HEALTH_POTION).unwrap();
         assert!(pot.slot == POTION && !pot.fits(1, WEAPON));
@@ -1887,10 +1887,10 @@ mod tests {
         assert_eq!(base(weapon(KNIGHT, 9)), 15);
         assert_eq!(weapon(KNIGHT, 9) >> EXT_AT, 3);
         assert_eq!(item(weapon(KNIGHT, 10)).unwrap().name(), "Sword of Ages");
-        assert_eq!(item(ring(ATT as u8, 5)).unwrap().name(), "Mythril Ring of Attack");
+        assert_eq!(item(ring(ATT as u8, 5)).unwrap().name(), "Mythril Ring of ATT");
         assert_eq!(item(ring(HP as u8, 5)).unwrap().bonus()[HP], 320);
         // Past the top: none.
-        assert_eq!(item(15 | 5 << EXT_AT), None);
+        assert_eq!(item(15u64 | 5 << EXT_AT), None);
         assert_eq!(item(ability(KNIGHT, 6) | 3 << EXT_AT), None);
         assert_eq!(item(weapon(KNIGHT, 3) | 1 << EXT_AT), None, "only the top id carries more tiers");
         // A rerolled, forged, upgraded or listed T9 stays T9.
@@ -1910,7 +1910,7 @@ mod tests {
                 assert!(UT_ITEMS.iter().any(|e| e.2 == it.name()));
             }
         }
-        assert_eq!(item(weapon_id(1, 7) as Gear | 9 << EXT_AT), None, "no tenth Untiered sword");
+        assert_eq!(item(weapon_id(1, 7) as Gear | 9u64 << EXT_AT), None, "no tenth Untiered sword");
         for r in 0..300u64 {
             let it = item(drop_untiered(Some(HUNTER), mix(r))).unwrap();
             assert!(it.untiered() && it.mods.rarity >= 2);
