@@ -63,7 +63,12 @@ pub const TILE_COLOR: [u32; TILE_KINDS] = [
     0x22445A, 0x4A7C84, 0xC6B080, 0x5E7940, 0x3A5732, 0x4A553A, 0xD8DFE3, 0x7D7A74, 0xA7A49C, 0x6D8A4F, 0x343238, 0x544E5C, 0x434446, 0xA3241C, 0x93918A, 0x76603F, 0x4A4542, 0xE0561A, 0x553852, 0x6E6A62,
 ];
 
-const TIER_COLOR: [u32; 7] = [0x8C8F96, 0xB7BDC6, 0x6FA8DC, 0xA98CFF, 0xFFD24A, 0x5FE8FF, 0xFF6A4A];
+const TIER_COLOR: [u32; 12] = [0x8C8F96, 0xB7BDC6, 0x6FA8DC, 0xA98CFF, 0xFFD24A, 0x5FE8FF, 0xFF6A4A, 0xFF4A8C, 0xC060FF, 0x40E0C0, 0xFFE070, 0xFF7AF0];
+
+/// Placeholder looks for the tiers that have no art yet (T7-T10, rings T4-T5, Untiered): the
+/// T6 (Signet) picture tinted toward a colour of the tier's own. Austin will send real icons;
+/// any key the index has wins over these.
+const HIGH_TINT: [(&str, u32); 5] = [("7", 0xFF3060), ("8", 0xA040FF), ("9", 0x20D0C0), ("10", 0xFFD040), ("UT", 0xFF50E0)];
 
 /// Paint an item's icon: a silhouette for what it is, coloured by its tier.
 fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
@@ -73,7 +78,7 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
     } else if it.slot == item::POTION {
         [0xE0483C, 0x3E7BE8, 0xF08A24, 0xB8C4D4][it.kind as usize & 3]
     } else {
-        TIER_COLOR[(it.tier as usize).min(6)]
+        TIER_COLOR[(it.tier as usize).min(TIER_COLOR.len() - 1)]
     };
     let (dark, light, wood) = (darken(c, 120), lighten(c, 130), 0x8A6238);
     let seg = |x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32, w: f32| {
@@ -228,6 +233,8 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
 pub fn icon_key(it: &Item, content: &Content) -> String {
     match it.slot {
         item::RING => format!("Ring/{}", it.tier),
+        // Untiered: "<Kind>/UT/<n>" if it has art of its own, else its family's "<Kind>/UT".
+        _ if it.untiered() => format!("{}/UT", it.kind_name()),
         item::KEY => {
             let grade = match content.dungeon(it.kind).tier {
                 0..=2 => 0,
@@ -363,6 +370,42 @@ fn read_icons(dir: &Path) -> Icons {
         let (px, w, h) = fit_icon(&px, cell, cell, fit);
         out.insert(key.clone(), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
     }
+    // Placeholder pictures for the new tiers, from each family's top picture (`HIGH_TINT`).
+    let tops: Vec<(String, Vec<u8>)> = icons
+        .iter()
+        .filter_map(|(key, at)| {
+            let (kind, tier) = key.split_once('/')?;
+            if !(tier == "6" || kind == "Ring" && tier == "3") || kind.contains('/') {
+                return None;
+            }
+            let i = at.num()? as usize;
+            let (x0, y0) = ((i % cols) * cell, (i / cols) * cell);
+            if x0 + cell > img.w || y0 + cell > img.h {
+                return None;
+            }
+            let mut px = Vec::with_capacity(cell * cell * 4);
+            for y in y0..y0 + cell {
+                px.extend_from_slice(&img.rgba[(y * img.w + x0) * 4..(y * img.w + x0 + cell) * 4]);
+            }
+            Some((kind.to_string(), px))
+        })
+        .collect();
+    for (kind, px) in tops {
+        let names: Vec<(String, u32)> = if kind == "Ring" {
+            vec![("4".into(), HIGH_TINT[0].1), ("5".into(), HIGH_TINT[2].1)]
+        } else {
+            HIGH_TINT.iter().map(|&(t, c)| (t.to_string(), c)).collect()
+        };
+        for (t, tint) in names {
+            let key = format!("{kind}/{t}");
+            if out.contains_key(&key) {
+                continue;
+            }
+            let tinted = tint_rgba(&px, tint);
+            let (big, w, h) = fit_icon(&tinted, cell, cell, ICON_FIT);
+            out.insert(key, Sprite::from_rgba(&big, w, h, w as i32 / 2, h as i32 / 2));
+        }
+    }
     // The elixirs, a strip of `cell` px flasks of their own (one per stat), flask-sized.
     if let Some(strip) = lw_shared::pak::read(dir.join("elixirs.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()) {
         for k in 0..strip.w / cell {
@@ -375,6 +418,18 @@ fn read_icons(dir: &Path) -> Icons {
         }
     }
     (out, raw)
+}
+
+/// Pull a picture's colours halfway toward `tint`, keeping its light and shade.
+fn tint_rgba(px: &[u8], tint: u32) -> Vec<u8> {
+    let (tr, tg, tb) = ((tint >> 16 & 255) as f32, (tint >> 8 & 255) as f32, (tint & 255) as f32);
+    px.chunks(4)
+        .flat_map(|p| {
+            let l = (0.3 * p[0] as f32 + 0.59 * p[1] as f32 + 0.11 * p[2] as f32) / 255.0;
+            let mix = |c: u8, t: f32| (c as f32 * 0.45 + t * (0.25 + l) * 0.75).min(255.0) as u8;
+            [mix(p[0], tr), mix(p[1], tg), mix(p[2], tb), p[3]]
+        })
+        .collect()
 }
 
 impl Art {

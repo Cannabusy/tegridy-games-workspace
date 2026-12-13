@@ -67,7 +67,7 @@ fn stations_upgrade_for_materials_and_take_time() {
 #[test]
 fn the_forge_raises_rarity_for_ore_and_keeps_the_item() {
     let (mut w, id) = world();
-    let m = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] };
+    let m = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 };
     let start = item::weapon(KNIGHT, 3) | m.pack();
     w.chars[id as usize].equip[0] = start;
     w.chars[id as usize].pos = ws::spot(&w.terrain, FORGE);
@@ -89,7 +89,7 @@ fn the_forge_raises_rarity_for_ore_and_keeps_the_item() {
 #[test]
 fn the_table_rerolls_for_gold_or_essence() {
     let (mut w, id) = world();
-    let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
+    let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()], ext: 0 };
     w.chars[id as usize].equip[2] = item::armor(KNIGHT, 2) | m.pack();
     w.chars[id as usize].pos = ws::spot(&w.terrain, ENCHANT);
     w.chars[id as usize].bank += 10_000_000;
@@ -140,7 +140,7 @@ fn the_bench_makes_gear_and_the_alchemy_table_brews() {
 fn the_forge_scraps_pack_gear_for_a_share_of_its_making() {
     let (mut w, id) = world();
     w.chars[id as usize].pack = [0; item::PACK_SLOTS];
-    let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
+    let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()], ext: 0 };
     let sword = item::weapon(KNIGHT, 4) | m.pack();
     w.chars[id as usize].pack[3] = sword;
     w.chars[id as usize].pack[5] = item::consumable(1);

@@ -26,7 +26,9 @@ use crate::rng::{below, mix};
 /// Bits: 0-7 base id; 8-9 rarity (low bits); 10-30 enchantments 1-3, seven bits each (low
 /// five bits of the kind, then grade - 1). Those are the old 32-bit layout, so old saves
 /// read unchanged. Bit 31 is never set (the Market's `STACKABLE`). 32: rarity's third bit
-/// (Divine); 33-44: the high three bits of each of the four kinds; 45-51: enchantment 4.
+/// (Divine); 33-44: the high three bits of each of the four kinds; 45-51: enchantment 4;
+/// 52-55 weapon variant or ability style; 56-63 the tier byte (`EXT_AT`): tiers above T6
+/// (rings above Signet) ride on the T6 id, and an Untiered item's number in its family.
 use std::cmp::Reverse;
 
 pub type Gear = u64;
@@ -62,7 +64,30 @@ pub const QUICK_SLOTS: usize = 3;
 /// The most consumables a quick slot holds.
 pub const QUICK_MAX: u32 = 6;
 
-pub const MAX_TIER: u8 = 6;
+/// Gear tiers run T0 to T10 (Austin, 2026-12-13: six was too few), plus Untiered (UT): the
+/// rarest, strangest pieces, from event bosses and the hardest places only.
+///
+/// Ids: each family has eight ids, tiers 0-6 and a free eighth. T7-T10 are the T6 id with
+/// the tier byte (bits 56-63) set to 1-4, so no new ids are spent; the family's eighth id is
+/// its Untiered items, the tier byte saying which one (`UT_ITEMS`). Rings have four ids per
+/// stat: Platinum and Mythril are the Signet id with the tier byte 1-2.
+pub const MAX_TIER: u8 = 10;
+/// Abilities stop at T8 and rings at T5: they climb more slowly than weapons and armour.
+pub const ABILITY_MAX_TIER: u8 = 8;
+pub const RING_MAX_TIER: u8 = 5;
+/// What an Untiered item counts as wherever a tier is used (damage, power, stats, grades).
+pub const UT_TIER: u8 = 11;
+/// The highest tier with an id of its own (rings: `RING_ID_TOP`).
+pub const ID_TOP: u8 = 6;
+const RING_ID_TOP: u8 = 3;
+/// The highest tier the ten danger rings drop (T6); bosses and the hardest dungeons reach a
+/// tier or two past it. T9-T10 wait for danger past 10 (Austin: levels 10-20 = T6-T10).
+pub const WILD_TOP_TIER: u8 = 6;
+/// The tier the Abyss's last boss drops.
+pub const FINAL_TIER: u8 = 8;
+/// Where the tier byte sits in a `Gear`.
+pub const EXT_AT: u32 = 56;
+const EXT_MASK: Gear = 0xFF << EXT_AT;
 const WEAPON_BASE: u8 = 1;
 const ABILITY_BASE: u8 = 33;
 const ARMOR_BASE: u8 = 65;
@@ -360,36 +385,36 @@ const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 /// Every weapon, ability and armour has a name of its own, by family and tier: the real thing
 /// where history has one (a gladius, a Brown Bess, a brigandine), and a name from the lore
 /// where it does not. Names only: icons go by `kind_name` and tier, saves by id.
-const WEAPON_NAMES: [[&str; 8]; 8] = [
+const WEAPON_NAMES: [[&str; 11]; 8] = [
     // Paladin: short holy blades.
-    ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade"],
-    ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper"],
+    ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade", "Sunforged Blade", "Seraph Edge", "Last Dawn"],
+    ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper", "Runic Longsword", "Starsteel Sword", "Sword of Ages"],
     // Soldier: rifles, each named for exactly the gun its icon shows (tools/make_props.py).
-    // Tiers go to `MAX_TIER` (6); the eighth name waits for a seventh tier.
-    ["Martini-Henry", "Winchester 1873", "AK-47", "IMI Galil", "M4A1 Carbine", "FN F2000", "Barrett M82", "Gauss Rifle"],
-    ["Shortbow", "Hunting Bow", "Flatbow", "Recurve Bow", "Composite Bow", "Longbow", "Warbow", "Horizon Bow"],
+    // T7-T10 names past the real guns are placeholders until Austin names them.
+    ["Martini-Henry", "Winchester 1873", "AK-47", "IMI Galil", "M4A1 Carbine", "FN F2000", "Barrett M82", "Gauss Rifle", "Coilgun", "Pulse Rifle", "Rift Lance"],
+    ["Shortbow", "Hunting Bow", "Flatbow", "Recurve Bow", "Composite Bow", "Longbow", "Warbow", "Horizon Bow", "Stormbow", "Moonbow", "Bow of the First Hunt"],
     // Gunslinger: handguns, oldest to newest, each named for the gun its icon shows.
-    ["Flintlock Pistol", "Smith & Wesson Model 3", "Mauser C96", "Luger P08", "Colt M1911", ".357 Magnum", "Desert Eagle", "Glock 17"],
-    ["Greatsword", "Claymore", "Montante", "Flamberge", "Zweihander", "Executioner's Sword", "Doomblade", "Gravecleaver"],
-    ["Hand Crossbow", "Stirrup Crossbow", "Goat's-Foot Crossbow", "Repeating Crossbow", "Cranequin Crossbow", "Windlass Crossbow", "Siege Arbalest", "Starbolt Arbalest"],
-    ["Truncheon", "Billy Club", "Nightstick", "Side-Handle Baton", "Telescopic Baton", "Stun Baton", "Shock Baton", "Peacebreaker"],
+    ["Flintlock Pistol", "Smith & Wesson Model 3", "Mauser C96", "Luger P08", "Colt M1911", ".357 Magnum", "Desert Eagle", "Glock 17", "FN Five-seveN", "Plasma Pistol", "Rift Revolver"],
+    ["Greatsword", "Claymore", "Montante", "Flamberge", "Zweihander", "Executioner's Sword", "Doomblade", "Gravecleaver", "Soulreaver", "Abyssal Greatsword", "Endbringer"],
+    ["Hand Crossbow", "Stirrup Crossbow", "Goat's-Foot Crossbow", "Repeating Crossbow", "Cranequin Crossbow", "Windlass Crossbow", "Siege Arbalest", "Starbolt Arbalest", "Stormbolt Arbalest", "Voidbolt Arbalest", "Arbalest of Ruin"],
+    ["Truncheon", "Billy Club", "Nightstick", "Side-Handle Baton", "Telescopic Baton", "Stun Baton", "Shock Baton", "Peacebreaker", "Arc Baton", "Ion Baton", "Warden's Rod"],
 ];
-const ABILITY_NAMES: [[&str; 8]; 8] = [
-    ["Rosary", "Pilgrim's Ampulla", "Phial of Holy Water", "Reliquary", "Saint's Bone", "Gilded Icon", "Monstrance", "Shard of the First Light"],
-    ["Buckler", "Targe", "Round Shield", "Heater Shield", "Kite Shield", "Pavise", "Tower Shield", "Aegis"],
-    ["Clay Grenade", "Black-Powder Bomb", "Stick Grenade", "Mills Bomb", "Pineapple Grenade", "Frag Grenade", "Thermite Grenade", "Rift Charge"],
-    ["Hip Quiver", "Back Quiver", "Quiver of Bodkins", "Quiver of Broadheads", "Scythian Gorytos", "Mongol Quiver", "Quiver of Fire Arrows", "Quiver of Starlight"],
-    ["Paper Cartridges", "Cartridge Box", "Bandolier", "Speed Strip", "Moon Clip", "Speedloader", "Gunfighter's Rig", "Dead Man's Hand"],
-    ["Bleached Skull", "Memento Mori", "Ossuary Skull", "Kapala", "Crystal Skull", "Plague Skull", "Lich Skull", "Skull of the Fallen King"],
-    ["Bolt Pouch", "Quarrel Case", "Case of Bodkin Quarrels", "Case of Broadhead Quarrels", "Case of Fire Quarrels", "Case of Barbed Quarrels", "Case of Siege Bolts", "Case of Starbolts"],
-    ["Wicker Shield", "Plywood Shield", "Steel Riot Shield", "Polycarbonate Shield", "Ballistic Shield", "Shock Shield", "Bulwark Shield", "Last Line"],
+const ABILITY_NAMES: [[&str; 9]; 8] = [
+    ["Rosary", "Pilgrim's Ampulla", "Phial of Holy Water", "Reliquary", "Saint's Bone", "Gilded Icon", "Monstrance", "Shard of the First Light", "Heart of Dawn"],
+    ["Buckler", "Targe", "Round Shield", "Heater Shield", "Kite Shield", "Pavise", "Tower Shield", "Aegis", "Bulwark of Ages"],
+    ["Clay Grenade", "Black-Powder Bomb", "Stick Grenade", "Mills Bomb", "Pineapple Grenade", "Frag Grenade", "Thermite Grenade", "Rift Charge", "Plasma Charge"],
+    ["Hip Quiver", "Back Quiver", "Quiver of Bodkins", "Quiver of Broadheads", "Scythian Gorytos", "Mongol Quiver", "Quiver of Fire Arrows", "Quiver of Starlight", "Quiver of the Comet"],
+    ["Paper Cartridges", "Cartridge Box", "Bandolier", "Speed Strip", "Moon Clip", "Speedloader", "Gunfighter's Rig", "Dead Man's Hand", "Gambler's Fortune"],
+    ["Bleached Skull", "Memento Mori", "Ossuary Skull", "Kapala", "Crystal Skull", "Plague Skull", "Lich Skull", "Skull of the Fallen King", "Skull of the Void"],
+    ["Bolt Pouch", "Quarrel Case", "Case of Bodkin Quarrels", "Case of Broadhead Quarrels", "Case of Fire Quarrels", "Case of Barbed Quarrels", "Case of Siege Bolts", "Case of Starbolts", "Case of Voidbolts"],
+    ["Wicker Shield", "Plywood Shield", "Steel Riot Shield", "Polycarbonate Shield", "Ballistic Shield", "Shock Shield", "Bulwark Shield", "Last Line", "Aegis Barricade"],
 ];
-const ARMOR_NAMES: [[&str; 8]; 3] = [
-    ["Cassock", "Monk's Habit", "Vestments", "Chasuble", "Cope", "Magister's Robe", "Archon's Robe", "Robe of the Veil"],
-    ["Mail Hauberk", "Brigandine", "Coat of Plates", "Lamellar", "Plate Harness", "Gothic Plate", "Milanese Plate", "Maximilian Plate"],
-    ["Leather Jerkin", "Buff Coat", "Cuir Bouilli", "Studded Leather", "Duster", "Flak Jacket", "Kevlar Vest", "Plate Carrier"],
+const ARMOR_NAMES: [[&str; 11]; 3] = [
+    ["Cassock", "Monk's Habit", "Vestments", "Chasuble", "Cope", "Magister's Robe", "Archon's Robe", "Robe of the Veil", "Starwoven Robe", "Robe of the Rift", "Robe of Eternity"],
+    ["Mail Hauberk", "Brigandine", "Coat of Plates", "Lamellar", "Plate Harness", "Gothic Plate", "Milanese Plate", "Maximilian Plate", "Runic Plate", "Starsteel Plate", "Plate of the Ages"],
+    ["Leather Jerkin", "Buff Coat", "Cuir Bouilli", "Studded Leather", "Duster", "Flak Jacket", "Kevlar Vest", "Plate Carrier", "Exo Rig", "Nano Weave", "Phase Suit"],
 ];
-const RING_WORDS: [&str; 4] = ["Bronze", "Silver", "Gold", "Signet"];
+const RING_WORDS: [&str; 6] = ["Bronze", "Silver", "Gold", "Signet", "Platinum", "Mythril"];
 pub const POTION_NAMES: [&str; 4] = ["Healing Draught", "Mana Draught", "Tincture of Fury", "Tincture of Warding"];
 
 // ---- Rarity and enchantments -------------------------------------------------------------
@@ -738,6 +763,8 @@ pub struct Mods {
     /// the same kind and tier, with its own name, picture and projectile. Stats are the same.
     /// On an ability item, its style (`class::ABILITY_STYLES`): 0 standard, 1-3 another effect.
     pub variant: u8,
+    /// The tier byte (`EXT_AT`): tiers past the id's own, or an Untiered item's number.
+    pub ext: u8,
 }
 
 /// Where a weapon's variant sits in a `Gear` (four bits).
@@ -745,7 +772,7 @@ const VARIANT_AT: u32 = 52;
 
 /// The item with its rarity and enchantments wiped: its base id and weapon variant only.
 pub const fn plain_gear(g: Gear) -> Gear {
-    base(g) as Gear | (g & (0xF << VARIANT_AT))
+    base(g) as Gear | (g & (0xF << VARIANT_AT)) | (g & EXT_MASK)
 }
 
 /// Other guns of the same kind and tier, RotMG-style reskins: (family, tier, name, icon key).
@@ -778,7 +805,7 @@ pub fn variants_at(family: u8, tier: u8) -> impl Iterator<Item = u8> {
 
 impl Mods {
     pub fn unpack(g: Gear) -> Mods {
-        let mut m = Mods { rarity: ((g >> 8 & 3) | (g >> 32 & 1) << 2) as u8, ench: [Ench::default(); MAX_ENCHANTS], variant: (g >> VARIANT_AT & 15) as u8 };
+        let mut m = Mods { rarity: ((g >> 8 & 3) | (g >> 32 & 1) << 2) as u8, ench: [Ench::default(); MAX_ENCHANTS], variant: (g >> VARIANT_AT & 15) as u8, ext: (g >> EXT_AT) as u8 };
         for (i, e) in m.ench.iter_mut().enumerate() {
             let bits = g >> ENCH_AT[i] & 127;
             let kind = ((bits & 31) | (g >> (33 + 3 * i) & 7) << 5) as u8;
@@ -799,7 +826,7 @@ impl Mods {
             g |= ((k & 31) | ((e.grade.clamp(1, 4) - 1) as Gear) << 5) << ENCH_AT[i];
             g |= (k >> 5 & 7) << (33 + 3 * i);
         }
-        g | ((self.variant & 15) as Gear) << VARIANT_AT
+        g | ((self.variant & 15) as Gear) << VARIANT_AT | (self.ext as Gear) << EXT_AT
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Ench> {
@@ -829,7 +856,7 @@ pub const fn base(g: Gear) -> u8 {
 
 /// The same rarity and enchantments on another base: what the Smith does to a weapon.
 pub const fn with_base(g: Gear, base: Gear) -> Gear {
-    (g & !0xFF) | (base & 0xFF)
+    (g & !(0xFF | EXT_MASK)) | (base & (0xFF | EXT_MASK))
 }
 
 /// The best grade an item of this tier can hold: I at tier 0, IV from tier 5.
@@ -868,14 +895,28 @@ pub const ABILITY_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 /// still exist and wait for a caster class.)
 pub const ARMOR_FAMILY: [u8; 8] = [1, 1, 2, 2, 2, 1, 2, 1];
 
+/// Split a tier into the id's tier and the tier byte: T7-T10 are the T6 id plus 1-4.
+const fn tier_parts(tier: u8, top: u8) -> (u8, Gear) {
+    if tier > top { (top, ((tier - top) as Gear) << EXT_AT) } else { (tier, 0) }
+}
+
+/// The id of weapon family `k` at id tier `t` (0-7).
+const fn weapon_id(k: u8, t: u8) -> u8 {
+    if k < 4 { WEAPON_BASE + k * 8 + t } else { CLASS2_BASE + (k - 4) * 16 + t }
+}
+
+const fn ability_id(k: u8, t: u8) -> u8 {
+    if k < 4 { ABILITY_BASE + k * 8 + t } else { CLASS2_BASE + (k - 4) * 16 + 8 + t }
+}
+
 pub const fn weapon(class: u8, tier: u8) -> Gear {
-    let k = WEAPON_FAMILY[(class & 7) as usize];
-    if k < 4 { (WEAPON_BASE + k * 8 + tier) as Gear } else { (CLASS2_BASE + (k - 4) * 16 + tier) as Gear }
+    let (t, ext) = tier_parts(if tier > MAX_TIER { MAX_TIER } else { tier }, ID_TOP);
+    weapon_id(WEAPON_FAMILY[(class & 7) as usize], t) as Gear | ext
 }
 
 pub const fn ability(class: u8, tier: u8) -> Gear {
-    let k = ABILITY_FAMILY[(class & 7) as usize];
-    if k < 4 { (ABILITY_BASE + k * 8 + tier) as Gear } else { (CLASS2_BASE + (k - 4) * 16 + 8 + tier) as Gear }
+    let (t, ext) = tier_parts(if tier > ABILITY_MAX_TIER { ABILITY_MAX_TIER } else { tier }, ID_TOP);
+    ability_id(ABILITY_FAMILY[(class & 7) as usize], t) as Gear | ext
 }
 
 pub const fn armor_kind(class: u8) -> u8 {
@@ -883,11 +924,98 @@ pub const fn armor_kind(class: u8) -> u8 {
 }
 
 pub const fn armor(class: u8, tier: u8) -> Gear {
-    (ARMOR_BASE + armor_kind(class) * 8 + tier) as Gear
+    let (t, ext) = tier_parts(if tier > MAX_TIER { MAX_TIER } else { tier }, ID_TOP);
+    (ARMOR_BASE + armor_kind(class) * 8 + t) as Gear | ext
 }
 
 pub const fn ring(stat: u8, tier: u8) -> Gear {
-    (RING_BASE + (stat & 7) * 4 + (tier & 3)) as Gear
+    let (t, ext) = tier_parts(if tier > RING_MAX_TIER { RING_MAX_TIER } else { tier }, RING_ID_TOP);
+    (RING_BASE + (stat & 7) * 4 + t) as Gear | ext
+}
+
+/// Untiered items (Austin, 2026-12-13): overpowered or strange one-offs, the rarest drops
+/// in the game, from world event bosses and (later) the hardest dungeons. Each is (slot,
+/// family, name); its number is its place among its family's entries. Names are
+/// placeholders until Austin names and draws them. Never reorder a family's entries.
+pub const UT_ITEMS: [(u8, u8, &str); 17] = [
+    (WEAPON, 1, "Kingsbane"),
+    (WEAPON, 2, "Worldsplitter"),
+    (WEAPON, 3, "Shattered Sky"),
+    (WEAPON, 4, "Paradox"),
+    (WEAPON, 5, "Riftreaver"),
+    (WEAPON, 6, "Voidstring"),
+    (WEAPON, 7, "Order's End"),
+    (ABILITY, 0, "Heart of the Incursion"),
+    (ABILITY, 1, "Wall Between Worlds"),
+    (ABILITY, 2, "Singularity"),
+    (ABILITY, 3, "Quiver of Falling Stars"),
+    (ABILITY, 4, "Hand of Fate"),
+    (ABILITY, 5, "Crown of the Undying"),
+    (ABILITY, 6, "Riftbolt Case"),
+    (ABILITY, 7, "The Last Barricade"),
+    (ARMOR, 1, "Riftforged Plate"),
+    (ARMOR, 2, "Wanderer's Shroud"),
+];
+
+/// Untiered item `n` of a family, if there is one.
+pub fn ut_def(slot: u8, family: u8, n: u8) -> Option<&'static (u8, u8, &'static str)> {
+    UT_ITEMS.iter().filter(|e| e.0 == slot && e.1 == family).nth(n as usize)
+}
+
+/// The Untiered item `n` of a family as a `Gear` (plain), if there is one.
+pub fn ut(slot: u8, family: u8, n: u8) -> Option<Gear> {
+    ut_def(slot, family, n)?;
+    let id = match slot {
+        WEAPON => weapon_id(family, 7),
+        ABILITY => ability_id(family, 7),
+        ARMOR => ARMOR_BASE + family * 8 + 7,
+        _ => return None,
+    };
+    Some(id as Gear | (n as Gear) << EXT_AT)
+}
+
+/// Every Untiered item one class could wear, plain.
+pub fn ut_for(class: u8) -> Vec<Gear> {
+    let c = (class & 7) as usize;
+    let mut out = Vec::new();
+    for (slot, fam) in [(WEAPON, WEAPON_FAMILY[c]), (ABILITY, ABILITY_FAMILY[c]), (ARMOR, ARMOR_FAMILY[c])] {
+        let mut n = 0;
+        while let Some(g) = ut(slot, fam, n) {
+            out.push(g);
+            n += 1;
+        }
+    }
+    out
+}
+
+/// Every plain piece of gear there is: each id, the T7-T10 (rings T4-T5) on the top ids, and
+/// every Untiered item. For catalogues.
+pub fn all_gear() -> Vec<Gear> {
+    let mut out = Vec::new();
+    for id in 1..=255u8 {
+        let Some(it) = item(id as Gear) else { continue };
+        if it.slot > RING || it.id != id {
+            continue;
+        }
+        if it.tier == UT_TIER {
+            let mut n = 0;
+            while let Some(g) = ut(it.slot, it.kind, n) {
+                out.push(g);
+                n += 1;
+            }
+            continue;
+        }
+        out.push(id as Gear);
+        let (top, max) = match it.slot {
+            RING => (RING_ID_TOP, RING_MAX_TIER),
+            ABILITY => (ID_TOP, ABILITY_MAX_TIER),
+            _ => (ID_TOP, MAX_TIER),
+        };
+        if it.tier == top {
+            out.extend((1..=max - top).map(|e| id as Gear | (e as Gear) << EXT_AT));
+        }
+    }
+    out
 }
 
 /// What is in a slot, if it is anything. Takes a plain base id or a whole `Gear`.
@@ -895,8 +1023,8 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
     let g: Gear = g.into();
     let id = base(g);
     // A Paladin's old blade (family 0) is now the greatsword of its tier.
-    if id >= WEAPON_BASE && id < WEAPON_BASE + 8 && id - WEAPON_BASE <= MAX_TIER {
-        return item(with_base(g, (CLASS2_BASE + 16 + (id - WEAPON_BASE)) as Gear));
+    if id >= WEAPON_BASE && id < WEAPON_BASE + 8 && id - WEAPON_BASE <= ID_TOP {
+        return item((g & !0xFF) | (CLASS2_BASE + 16 + (id - WEAPON_BASE)) as Gear);
     }
     let (slot, base, per) = match id {
         WEAPON_BASE..ABILITY_BASE => (WEAPON, WEAPON_BASE, 8),
@@ -914,13 +1042,37 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         COINS => return Some(Item { id, slot: COIN, kind: 0, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
-            let (slot, tier) = (if off % 16 < 8 { WEAPON } else { ABILITY }, off % 8);
-            return (tier <= MAX_TIER).then_some(Item { id, slot, kind: 4 + off / 16, tier, mods: Mods::unpack(g) });
+            return gear_item(id, if off % 16 < 8 { WEAPON } else { ABILITY }, 4 + off / 16, off % 8, g);
         }
         _ => return None,
     };
-    let (kind, tier) = ((id - base) / per, (id - base) % per);
-    (slot == RING || tier <= MAX_TIER).then_some(Item { id, slot, kind, tier, mods: Mods::unpack(g) })
+    gear_item(id, slot, (id - base) / per, (id - base) % per, g)
+}
+
+/// A worn-slot item from its id's slot, family and id tier, reading the tier byte: past the
+/// top id it adds tiers, on a family's eighth id it names an Untiered item.
+fn gear_item(id: u8, slot: u8, kind: u8, id_tier: u8, g: Gear) -> Option<Item> {
+    let mods = Mods::unpack(g);
+    let (top, max) = match slot {
+        RING => (RING_ID_TOP, RING_MAX_TIER),
+        ABILITY => (ID_TOP, ABILITY_MAX_TIER),
+        _ => (ID_TOP, MAX_TIER),
+    };
+    let tier = if slot != RING && id_tier == 7 {
+        ut_def(slot, kind, mods.ext)?;
+        UT_TIER
+    } else if id_tier == top {
+        let t = top + mods.ext;
+        if t > max {
+            return None;
+        }
+        t
+    } else if mods.ext == 0 && id_tier <= top {
+        id_tier
+    } else {
+        return None;
+    };
+    Some(Item { id, slot, kind, tier, mods })
 }
 
 impl Item {
@@ -930,17 +1082,22 @@ impl Item {
     }
 
     pub fn name(&self) -> String {
+        let ut = (self.tier == UT_TIER).then(|| ut_def(self.slot, self.kind, self.mods.ext).map_or("Untiered", |d| d.2));
         let plain = match self.slot {
+            _ if ut.is_some() => match self.style_name() {
+                Some(st) if self.slot == ABILITY => format!("{} of {st}", ut.unwrap_or_default()),
+                _ => ut.unwrap_or_default().to_string(),
+            },
             WEAPON => match variant_def(self.kind, self.mods.variant) {
                 Some(v) => v.2.to_string(),
-                None => WEAPON_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+                None => WEAPON_NAMES[self.kind as usize & 7][(self.tier as usize).min(MAX_TIER as usize)].to_string(),
             },
             ABILITY => match self.style_name() {
-                Some(st) => format!("{} of {st}", ABILITY_NAMES[self.kind as usize & 7][self.tier as usize & 7]),
-                None => ABILITY_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+                Some(st) => format!("{} of {st}", ABILITY_NAMES[self.kind as usize & 7][(self.tier as usize).min(ABILITY_MAX_TIER as usize)]),
+                None => ABILITY_NAMES[self.kind as usize & 7][(self.tier as usize).min(ABILITY_MAX_TIER as usize)].to_string(),
             },
-            ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][self.tier as usize & 7].to_string(),
-            RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
+            ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][(self.tier as usize).min(MAX_TIER as usize)].to_string(),
+            RING => format!("{} Ring of {}", RING_WORDS[(self.tier as usize).min(RING_MAX_TIER as usize)], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
             MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
             ELIXIR => ELIXIR_NAMES[self.kind as usize % STAT_COUNT].to_string(),
@@ -984,6 +1141,16 @@ impl Item {
         }
     }
 
+    /// "T7", or "UT" for an Untiered item.
+    pub fn tier_label(&self) -> String {
+        if self.tier == UT_TIER { "UT".to_string() } else { format!("T{}", self.tier) }
+    }
+
+    /// Is it an Untiered item?
+    pub fn untiered(&self) -> bool {
+        self.tier == UT_TIER && self.slot <= ARMOR
+    }
+
     pub fn rarity_color(&self) -> u32 {
         RARITY_COLORS[(self.mods.rarity as usize).min(4)]
     }
@@ -1006,7 +1173,7 @@ impl Item {
                 b[DEF] = 2 + 3 * t / 2;
                 b[DEX] = t;
             }
-            (RING, k) => b[k as usize] = if k as usize <= MP { 20 << t } else { 2 * (t + 1) },
+            (RING, k) => b[k as usize] = if k as usize <= MP { [20, 40, 80, 160, 240, 320][(t as usize).min(5)] } else { 2 * (t + 1) },
             _ => {}
         }
         for (e, v) in self.mods.effects() {
@@ -1029,6 +1196,8 @@ impl Item {
     /// What its base does, for a tooltip's first line.
     pub fn describe(&self) -> String {
         match self.slot {
+            WEAPON if self.untiered() => format!("Untiered. Damage +{}%", 35 * self.tier as u32),
+            ABILITY if self.untiered() => format!("Untiered. Power +{}%", 20 * self.tier as u32),
             WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),
@@ -1230,7 +1399,7 @@ pub fn reroll(g: Gear, r: u64) -> Gear {
 /// (see `new_enchant_luck`).
 pub fn reroll_luck(g: Gear, luck: u8, r: u64) -> Gear {
     let Some(it) = item(g) else { return g };
-    let mut m = Mods { rarity: it.mods.rarity, variant: it.mods.variant, ..Mods::default() };
+    let mut m = Mods { rarity: it.mods.rarity, variant: it.mods.variant, ext: it.mods.ext, ..Mods::default() };
     // An awakened signature stays where it is; the rest roll again.
     let keep: Vec<usize> = (0..MAX_ENCHANTS).filter(|&i| it.mods.ench[i].kind != 0 && it.mods.ench[i].def().cat == Cat::Awakened).collect();
     for &i in &keep {
@@ -1250,12 +1419,27 @@ pub fn forge_cost(tier: u8, reroll: bool) -> i64 {
     if reroll { 80 * k * (tier as i64 + 1) } else { 150 * k * (tier as i64 + 1) * (tier as i64 + 1) }
 }
 
-/// The gear tier a monster of danger `tier` (ring 1 to 10) usually drops: T0 in the first
-/// two rings, T6 only in the tenth. Spread out so every couple of rings brings a new tier.
+/// The gear tier a monster of danger `tier` usually drops: T0 in the first two rings, T6
+/// only in the tenth. Spread out so every couple of rings brings a new tier. Danger past 10
+/// (none yet; Austin plans it up to 20) climbs on to T10.
 pub const fn gear_tier_for(tier: u8) -> u8 {
+    if tier > 10 {
+        let g = WILD_TOP_TIER + (tier - 10) * (MAX_TIER - WILD_TOP_TIER) / 10;
+        return if g > MAX_TIER { MAX_TIER } else { g };
+    }
     let t = if tier == 0 { 0 } else { tier - 1 };
-    let g = t * MAX_TIER / 9;
-    if g > MAX_TIER { MAX_TIER } else { g }
+    t * WILD_TOP_TIER / 9
+}
+
+/// An ability's tier for gear of tier `t`: the same up to T5, then slower (T10 gear, T8).
+pub const fn ability_tier_for(t: u8) -> u8 {
+    let a = if t <= 5 { t } else { 5 + (t - 5) * 3 / 5 };
+    if a > ABILITY_MAX_TIER { ABILITY_MAX_TIER } else { a }
+}
+
+/// A ring's tier for gear of tier `t`: half, up to Mythril.
+pub const fn ring_tier_for(t: u8) -> u8 {
+    if t / 2 > RING_MAX_TIER { RING_MAX_TIER } else { t / 2 }
 }
 
 /// In percent: how often a monster drops gear at all, by ring (1-10). Low enough that a new
@@ -1328,7 +1512,9 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
         25..=89 => base_t,
         _ => base_t + 1,
     };
-    let t = (t + boss as u8).min(MAX_TIER);
+    // Up to danger 10 ordinary monsters stop at T6; bosses reach T7, now and then T8.
+    let cap = if tier <= 10 { WILD_TOP_TIER + 2 * boss as u8 } else { MAX_TIER };
+    let t = (t + boss as u8).min(cap);
     let bias = &LOOT_BIAS[(theme as usize).min(LOOT_BIAS.len() - 1)];
     let class = themed_class(for_class, bias, 40, r);
     let base = piece(class, t, bias.slots, r);
@@ -1372,8 +1558,8 @@ fn piece(class: u8, t: u8, slots: [u32; 4], r: u64) -> Gear {
     match slot {
         0 => weapon(class, t),
         1 => armor(class, t),
-        2 => ability(class, t.min(5)),
-        _ => ring((r >> 14 & 7) as u8, (t / 2).min(3)),
+        2 => ability(class, ability_tier_for(t)),
+        _ => ring((r >> 14 & 7) as u8, ring_tier_for(t)),
     }
 }
 
@@ -1383,19 +1569,37 @@ fn piece(class: u8, t: u8, slots: [u32; 4], r: u64) -> Gear {
 /// - one for any class (to wear or to sell on the Market), at least Uncommon;
 /// - one more for the killer's class, at least Uncommon.
 ///
-/// A Legendary here may carry a unique enchantment one draw in four, as anywhere. Ability
-/// and ring tiers top out lower (`MAX_TIER - 1` and 3), as they do for every drop.
+/// A Legendary here may carry a unique enchantment one draw in four, as anywhere. All three
+/// are `FINAL_TIER` (abilities and rings lower, as for every drop).
 pub fn drop_final_boss(for_class: Option<u8>, r: u64) -> [Gear; 3] {
     let bias = &LOOT_BIAS[LOOT_ANY as usize];
     let mut out = [0; 3];
     for (i, (own_pct, least, odds)) in [(100, 2, [100, 100, 50, 25]), (0, 1, [100, 50, 35, 10]), (100, 1, [100, 50, 35, 10])].into_iter().enumerate() {
         let rr = mix(r ^ (0xF1A1 + i as u64 * 0x9E37));
         let class = themed_class(for_class, bias, own_pct, rr);
-        let base = piece(class, MAX_TIER, bias.slots, rr);
+        let base = piece(class, FINAL_TIER, bias.slots, rr);
         let it = item(base).expect("dropped items exist");
         out[i] = base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, odds, least, mix(rr ^ 0x00D5)).pack();
     }
     out
+}
+
+/// One kill of a world event's boss in this many drops an Untiered item (per player who
+/// shares the loot; a holiday season's boss twice as often). The Abyss's last boss: one in
+/// `UT_FINAL_ODDS` for each player rewarded. Claude's first pass, open to Austin's tuning.
+pub const UT_EVENT_ODDS: u32 = 400;
+pub const UT_FINAL_ODDS: u32 = 1_000;
+
+/// An Untiered item: the killer's class's three times in five, else anyone's. At least Rare.
+pub fn drop_untiered(for_class: Option<u8>, r: u64) -> Gear {
+    let class = match for_class {
+        Some(c) if below(mix(r ^ 0x07A1), 5) < 3 => c,
+        _ => crate::class::PLAYABLE[(r >> 9) as usize % crate::class::PLAYABLE.len()],
+    };
+    let all = ut_for(class);
+    let base = all[(mix(r ^ 0x07A2) % all.len().max(1) as u64) as usize];
+    let it = item(base).expect("untiered items exist");
+    base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, [100, 100, 40, 10], 2, mix(r ^ 0x07A3)).pack()
 }
 
 /// A consumable for the loot bag: of twenty, eleven healing draughts, six mana draughts, and
@@ -1450,8 +1654,10 @@ pub fn bag_color_of(it: &Item) -> u8 {
         TOKEN if it.kind >= 2 => BAG_EGG,
         TOKEN => BAG_WHITE,
         ELIXIR => BAG_BLUE,
-        RING => [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE][(it.tier as usize).min(3)],
-        _ => [BAG_BROWN, BAG_BROWN, BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_ORANGE][(it.tier as usize).min(6)],
+        // T7 and up (rings T4 and up) are orange, T9 and up red, Untiered white.
+        _ if it.untiered() => BAG_WHITE,
+        RING => [BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_ORANGE, BAG_RED][(it.tier as usize).min(5)],
+        _ => [BAG_BROWN, BAG_BROWN, BAG_PINK, BAG_PURPLE, BAG_CYAN, BAG_BLUE, BAG_ORANGE, BAG_ORANGE, BAG_ORANGE, BAG_RED, BAG_RED][(it.tier as usize).min(10)],
     };
     let by_rarity = [BAG_BROWN, BAG_PURPLE, BAG_CYAN, BAG_RED, BAG_WHITE][(it.mods.rarity as usize).min(4)];
     by_kind.max(by_rarity)
@@ -1597,7 +1803,7 @@ mod tests {
             let v = variants_at(f, t).find(|&v| variant_def(f, v).unwrap().2 == name).unwrap();
             let class = WEAPON_FAMILY.iter().position(|&k| k == f).unwrap() as u8;
             let base = weapon(class, t);
-            let m = Mods { variant: v, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] };
+            let m = Mods { variant: v, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 };
             let g = base | m.pack();
             let it = item(g).unwrap();
             assert_eq!(it.mods, m);
@@ -1621,9 +1827,11 @@ mod tests {
     fn ids_round_trip_and_fit_their_class() {
         for class in 0..8 {
             for tier in 0..=MAX_TIER {
-                for (id, slot) in [(weapon(class, tier), WEAPON), (ability(class, tier), ABILITY), (armor(class, tier), ARMOR)] {
+                let at = tier.min(ABILITY_MAX_TIER);
+                for (id, slot, t) in [(weapon(class, tier), WEAPON, tier), (ability(class, at), ABILITY, at), (armor(class, tier), ARMOR, tier)] {
                     let it = item(id).unwrap();
-                    assert_eq!((it.slot, it.tier), (slot, tier));
+                    assert_eq!((it.slot, it.tier), (slot, t));
+                    assert_eq!(it.gear(), id, "round trip");
                     assert!(it.fits(class, slot));
                     assert!(!it.fits(class, (slot + 1) % 4));
                     assert!(!it.name().is_empty());
@@ -1636,7 +1844,7 @@ mod tests {
         assert_eq!((weapon(5, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (158, 33, 73, 89, 121));
         // Paladins and Death Knights share greatswords; an old blade (id 1..) loads as one.
         assert_eq!(weapon(0, 3), weapon(5, 3));
-        let old = item(4u8 as Gear | Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] }.pack()).unwrap();
+        let old = item(4u8 as Gear | Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 }.pack()).unwrap();
         assert_eq!((old.id as Gear, old.mods.rarity), (weapon(5, 3), 1));
         assert!(old.fits(0, WEAPON) && old.fits(5, WEAPON));
         assert_eq!((weapon(4, 0), ability(4, 0), weapon(7, 6), ability(7, 6)), (142, 150, 196, 204));
@@ -1653,6 +1861,55 @@ mod tests {
         }
     }
 
+    /// T7-T10 ride on the T6 ids and Untiered items on each family's eighth id: old ids read
+    /// the same, every new piece round-trips, and nothing past a slot's top tier exists.
+    #[test]
+    fn high_tiers_and_untiered() {
+        assert_eq!(weapon(KNIGHT, 6), 15);
+        assert_eq!(base(weapon(KNIGHT, 9)), 15);
+        assert_eq!(weapon(KNIGHT, 9) >> EXT_AT, 3);
+        assert_eq!(item(weapon(KNIGHT, 10)).unwrap().name(), "Sword of Ages");
+        assert_eq!(item(ring(ATT as u8, 5)).unwrap().name(), "Mythril Ring of Attack");
+        assert_eq!(item(ring(HP as u8, 5)).unwrap().bonus()[HP], 320);
+        // Past the top: none.
+        assert_eq!(item(15 | 5 << EXT_AT), None);
+        assert_eq!(item(ability(KNIGHT, 6) | 3 << EXT_AT), None);
+        assert_eq!(item(weapon(KNIGHT, 3) | 1 << EXT_AT), None, "only the top id carries more tiers");
+        // A rerolled, forged, upgraded or listed T9 stays T9.
+        let g = weapon(ARCHER, 9) | roll_mods(WEAPON, 9, true, 7).pack();
+        for h in [reroll(g, 3), forge_rarity(g, 4), plain_gear(g)] {
+            assert_eq!(item(h).unwrap().tier, 9);
+        }
+        assert_eq!(item(smith_upgrade(weapon(ARCHER, 6), weapon(ARCHER, 7), 5)).unwrap().tier, 7);
+        // Untiered: every class has some, they round-trip, show "UT" and are worth more.
+        for c in crate::class::PLAYABLE {
+            let all = ut_for(c);
+            assert!(all.len() >= 2, "class {c}");
+            for g in all {
+                let it = item(g).unwrap();
+                assert!(it.untiered() && it.fits(c, it.slot) && it.tier_label() == "UT");
+                assert_eq!(it.gear(), g);
+                assert!(UT_ITEMS.iter().any(|e| e.2 == it.name()));
+            }
+        }
+        assert_eq!(item(weapon_id(1, 7) as Gear | 9 << EXT_AT), None, "no tenth Untiered sword");
+        for r in 0..300u64 {
+            let it = item(drop_untiered(Some(HUNTER), mix(r))).unwrap();
+            assert!(it.untiered() && it.mods.rarity >= 2);
+        }
+        // Every piece in the catalogue is distinct and real.
+        let all = all_gear();
+        let mut seen = all.clone();
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), all.len());
+        assert!(all.iter().all(|&g| item(g).is_some()));
+        assert!(all.iter().any(|&g| item(g).unwrap().tier == MAX_TIER));
+        // Ring-10 bosses reach T8 now and then; nothing ordinary goes past T6.
+        let tops: Vec<u8> = (0..4000u64).map(|r| item(drop_for(10, true, Some(1), LOOT_ANY, mix(r))).unwrap()).filter(|it| it.slot == WEAPON).map(|it| it.tier).collect();
+        assert!(tops.contains(&8) && tops.iter().all(|&t| t <= 8));
+    }
+
     #[test]
     fn loot_climbs_with_the_rings() {
         assert_eq!((1..=10).map(gear_tier_for).collect::<Vec<_>>(), vec![0, 0, 1, 2, 2, 3, 4, 4, 5, 6]);
@@ -1667,7 +1924,8 @@ mod tests {
                 assert!(it.tier <= gear_tier_for(ring) + 1 && it.tier + 1 >= gear_tier_for(ring));
                 top = top.max(it.tier);
             }
-            assert_eq!(top >= MAX_TIER, ring >= 9, "ring {ring}");
+            assert_eq!(top >= WILD_TOP_TIER, ring >= 9, "ring {ring}");
+            assert!(top <= WILD_TOP_TIER, "ordinary monsters stop at T6");
         }
         // About 40% + 60%/8 of drops are for the killer's class.
         let mine = (0..4000u64).filter(|&r| {
@@ -1711,7 +1969,7 @@ mod tests {
         assert_eq!((gc.sum(Effect::Damage), gc.sum(Effect::Stat(DEF))), (30, -10));
         assert!(item(weapon(KNIGHT, 3) | gc.pack()).unwrap().name().starts_with("Glass Cannon"));
         // Divine: four slots, and a fourth enchantment survives the trip through a Gear.
-        let d = Mods { variant: 0, rarity: 4, ench: [Ench { kind: 1, grade: 2 }, Ench { kind: 38, grade: 3 }, Ench { kind: 55, grade: 1 }, Ench { kind: AWAKENED_BASE + 1, grade: 4 }] };
+        let d = Mods { variant: 0, rarity: 4, ench: [Ench { kind: 1, grade: 2 }, Ench { kind: 38, grade: 3 }, Ench { kind: 55, grade: 1 }, Ench { kind: AWAKENED_BASE + 1, grade: 4 }], ext: 0 };
         let g = weapon(KNIGHT, 6) | d.pack();
         assert_eq!(item(g).unwrap().mods, d);
         assert_eq!(g & 1 << 31, 0, "bit 31 stays free for the Market");
@@ -1757,7 +2015,7 @@ mod tests {
             assert!(its[0].fits(HUNTER, its[0].slot) && its[2].fits(HUNTER, its[2].slot));
             assert!(its[0].mods.rarity >= 2 && its[1].mods.rarity >= 1 && its[2].mods.rarity >= 1);
             for it in &its {
-                let top = match it.slot { RING => 3, ABILITY => MAX_TIER - 1, _ => MAX_TIER };
+                let top = match it.slot { RING => ring_tier_for(FINAL_TIER), ABILITY => ability_tier_for(FINAL_TIER), _ => FINAL_TIER };
                 assert_eq!(it.tier, top);
             }
         }
@@ -1768,7 +2026,7 @@ mod tests {
 
     #[test]
     fn mods_pack_and_unpack() {
-        let m = Mods { variant: 0, rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }, Ench::default()] };
+        let m = Mods { variant: 0, rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }, Ench::default()], ext: 0 };
         let g = weapon(1, 6) | m.pack();
         assert_eq!(base(g), weapon(1, 6) as u8);
         assert_eq!(item(g).unwrap().mods, m);
@@ -1820,7 +2078,7 @@ mod tests {
 
     #[test]
     fn the_smith_keeps_and_grows_enchantments() {
-        let m = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()] };
+        let m = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 };
         let mut g = weapon(1, 2) | m.pack();
         for t in 3..=MAX_TIER {
             let before = item(g).unwrap().mods;
@@ -1845,13 +2103,13 @@ mod tests {
     #[test]
     fn enchantments_change_how_a_weapon_fires() {
         let plain = fire_spec(1, weapon(1, 3));
-        let m = Mods { variant: 0, rarity: 3, ench: [Ench { kind: 2, grade: 4 }, Ench { kind: 3, grade: 2 }, Ench { kind: 10, grade: 1 }, Ench::default()] };
+        let m = Mods { variant: 0, rarity: 3, ench: [Ench { kind: 2, grade: 4 }, Ench { kind: 3, grade: 2 }, Ench { kind: 10, grade: 1 }, Ench::default()], ext: 0 };
         let fancy = fire_spec(1, weapon(1, 3) | m.pack());
         assert_eq!(fancy.shots, plain.shots + 1);
         assert!(fancy.spread > 0);
         assert_eq!(fancy.rate_pct, plain.rate_pct * 120 / 100);
         assert_eq!(fancy.life_pct, 120);
-        let thrift = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default(), Ench::default()] };
+        let thrift = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 };
         let (cost, _) = ability_cost(1, ability(1, 0) | thrift.pack());
         assert_eq!(cost, crate::class::class(1).ability.cost * 80 / 100);
     }

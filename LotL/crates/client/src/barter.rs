@@ -261,7 +261,7 @@ impl Barter {
                         c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
                     }
                     if it.slot <= item::RING {
-                        c.label(small, sx + 3, sy + S - 17, &format!("T{}", it.tier), SOFT);
+                        c.label(small, sx + 3, sy + S - 17, &it.tier_label(), SOFT);
                         if it.mods.rarity > 0 {
                             c.outline(sx + 2, sy + 2, S - 4, S - 4, it.rarity_color());
                         }

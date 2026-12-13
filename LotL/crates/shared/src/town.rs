@@ -146,13 +146,13 @@ pub const SHOP_TINCTURE_PRICE: i64 = 5_000;
 /// health potion as its stackable code), every weapon, ability, armour and ring of every
 /// tier (plain), the key of every dungeon that has one, and the bank expansion. Not the Gold
 /// Pouch, pet eggs (the Pet Sitter sells those) or crafting materials (those are earned).
+/// Untiered items are never sold: they only drop.
 pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
     let mut all = vec![stackable(3)];
     for id in 1..=255u8 {
         let Some(it) = item::item(id as item::Gear) else { continue };
         let ok = match it.slot {
             item::POTION => it.kind > 0,
-            item::WEAPON | item::ABILITY | item::ARMOR | item::RING => true,
             item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| !d.legendary && !d.overgrown()),
             item::TOKEN => id == item::BANK_EXPANSION,
             _ => false,
@@ -161,6 +161,8 @@ pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
             all.push(id as u64);
         }
     }
+    all.extend(item::all_gear().into_iter().filter(|&g| item::item(g).is_some_and(|it| !it.untiered())));
+    all.sort_unstable_by_key(|&g| (g & 0xFF, g >> item::EXT_AT));
     all
 }
 
@@ -182,7 +184,7 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
         item::POTION if it.kind > 1 => SHOP_TINCTURE_PRICE,
         item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| !d.legendary && !d.overgrown())?) * 3 / 2, 50),
         item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
-        item::WEAPON | item::ABILITY | item::ARMOR | item::RING => round(default_price(item::plain_gear(code)) * 2, 100),
+        item::WEAPON | item::ABILITY | item::ARMOR | item::RING if !it.untiered() => round(default_price(item::plain_gear(code)) * 2, 100).min(MAX_PRICE),
         _ => return None,
     })
 }
@@ -190,10 +192,11 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
 /// What the stackables are worth by default: herb, ore, essence, health potion. A potion is
 /// worth a bit less than the shop asks, and three herbs (one brewed potion) less than that.
 pub const STACK_PRICES: [i64; 4] = [200, 400, 2_500, 800];
-/// A plain weapon by tier, T0 to T6 (about $0.001 to $3.50); abilities and armour go for four
-/// fifths of it. Each tier is three to five times the last, so the spread is wide.
-pub const WEAPON_PRICES: [i64; 7] = [1_000, 6_000, 30_000, 120_000, 400_000, 1_200_000, 3_500_000];
-pub const RING_PRICES: [i64; 4] = [8_000, 50_000, 300_000, 1_500_000];
+/// A plain weapon by tier, T0 to T10 (about $0.001 to $90), then Untiered; abilities and
+/// armour go for four fifths of it. Each tier to T6 is three to five times the last, then
+/// a little over twice, so the spread is wide. T7-T10 and UT are Claude's first pass.
+pub const WEAPON_PRICES: [i64; 12] = [1_000, 6_000, 30_000, 120_000, 400_000, 1_200_000, 3_500_000, 8_000_000, 18_000_000, 40_000_000, 90_000_000, 250_000_000];
+pub const RING_PRICES: [i64; 6] = [8_000, 50_000, 300_000, 1_500_000, 5_000_000, 15_000_000];
 /// Per cent of the plain price, by rarity (Common, Uncommon, Rare, Legendary, Divine): the
 /// rarest pieces are where the big money is. A unique enchantment triples it again.
 pub const RARITY_PRICE_PCT: [i64; 5] = [100, 200, 500, 2_000, 10_000];
@@ -240,12 +243,12 @@ pub fn default_price(code: u64) -> i64 {
         item::POTION => SHOP_TINCTURE_PRICE * 4 / 5,
         // Rare drops from tier 6 up that raise a stat for good: priced like good T4 gear.
         item::ELIXIR => 250_000,
-        item::RING => RING_PRICES[it.tier as usize & 3],
-        item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(6)],
-        _ => WEAPON_PRICES[(it.tier as usize).min(6)] * 4 / 5,
+        item::RING => RING_PRICES[(it.tier as usize).min(RING_PRICES.len() - 1)],
+        item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(WEAPON_PRICES.len() - 1)],
+        _ => WEAPON_PRICES[(it.tier as usize).min(WEAPON_PRICES.len() - 1)] * 4 / 5,
     };
     let unique = it.mods.iter().any(|e| e.def().unique());
-    plain * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }
+    (plain * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }).min(MAX_PRICE)
 }
 
 // ---- The Market ---------------------------------------------------------------------
@@ -338,7 +341,10 @@ pub fn tradeable(code: u64) -> bool {
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
 pub fn catalogue() -> Vec<u64> {
-    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain((1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN))).collect()
+    let other = (1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN));
+    let mut gear: Vec<u64> = item::all_gear().into_iter().chain(other).collect();
+    gear.sort_unstable_by_key(|&g| (g & 0xFF, g >> item::EXT_AT));
+    (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain(gear).collect()
 }
 
 #[cfg(test)]

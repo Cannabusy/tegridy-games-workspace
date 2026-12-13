@@ -1453,16 +1453,16 @@ impl World {
         c.refresh();
     }
 
-    /// Whether dying here is for good. Austin (2026-12-12): anywhere, once a character is at
-    /// the highest level; below it is a grace period. Only players: residents are the world's
-    /// population and keep their levels.
+    /// Whether dying here is for good. Austin (2026-12-13): at any level, anywhere (the old
+    /// max-level gate is gone). Only players: residents are the world's population and keep
+    /// their levels.
     pub fn permadeath(&self, id: u32) -> bool {
         let c = &self.chars[id as usize];
-        c.kind == Kind::Visitor && c.level >= MAX_LEVEL && self.permadeath_at(c.pos)
+        c.kind == Kind::Visitor && self.permadeath_at(c.pos)
     }
 
-    /// Where a max-level death is for good: everywhere for now. A safe area (an arena, say)
-    /// would say false here.
+    /// Where a death is for good: everywhere for now. A safe area (an arena, say) would say
+    /// false here.
     pub fn permadeath_at(&self, _p: V2) -> bool {
         true
     }
@@ -2467,7 +2467,7 @@ impl World {
             return;
         }
         // Death: respawn in town later, losing half the crafting materials carried; never any
-        // gold (Austin, 2026-12-12). At the highest level it is for good (`fall_for_good`).
+        // gold (Austin, 2026-12-12). A player's death is for good at any level (`fall_for_good`).
         if self.permadeath(id) {
             self.fall_for_good(id, by);
         }
@@ -2520,7 +2520,8 @@ impl World {
             if (below(r, 100) as i32) < sum(Effect::Crit) {
                 pct *= 2;
             }
-            dmg = dmg * pct / 100;
+            // In i64: a huge hit (an admin's strike) with crit and slayer must not wrap.
+            dmg = (dmg as i64 * pct as i64 / 100).min(i32::MAX as i64) as i32;
             if (below(mix(r), 100) as i32) < sum(Effect::Stun) {
                 stun = stun.max(TICK_HZ as u16);
             }
@@ -2752,8 +2753,12 @@ impl World {
         }
         if k.final_boss {
             // Everyone who stood in the throne room is rewarded too; this is the killer's.
-            let [a, b, c] = item::drop_final_boss(Some(c.class), mix(g));
+            let class = c.class;
+            let [a, b, c] = item::drop_final_boss(Some(class), mix(g));
             (drops[0], drops[1], drops[2]) = (a, b, c);
+            if below(mix(g ^ 0x07A0), item::UT_FINAL_ODDS) == 0 {
+                drops[4] = item::drop_untiered(Some(class), mix(g ^ 0x07A4));
+            }
         } else if k.boss {
             drops[0] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g));
             if below(mix(g ^ 2), 100) < 50 {
@@ -2769,6 +2774,10 @@ impl World {
                 if k.event == 2 {
                     drops[0] = item::forge_rarity(drops[0], mix(g ^ 7));
                     drops[1] = item::forge_rarity(drops[1], mix(g ^ 8));
+                }
+                // The rarest gear in the game: an Untiered piece, now and then.
+                if below(mix(g ^ 0x07A0), item::UT_EVENT_ODDS / k.event as u32) == 0 {
+                    drops[4] = item::drop_untiered(Some(c.class), mix(g ^ 0x07A4));
                 }
                 let egg = below(mix(g ^ 9), 100);
                 if egg < if k.event == 2 { 60 } else { 35 } {
@@ -2935,6 +2944,11 @@ impl World {
                 if gear != 0 {
                     self.drop_item(id, at, gear);
                 }
+            }
+            // Once in a long while, an Untiered piece.
+            let rr = mix(g ^ (k as u64 + 1) << 24 ^ 0x07A0);
+            if below(rr, item::UT_FINAL_ODDS) == 0 {
+                self.drop_item(id, at, item::drop_untiered(Some(class), mix(rr)));
             }
         }
         if slot < REALMS {

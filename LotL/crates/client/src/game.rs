@@ -298,7 +298,7 @@ pub struct Game {
     pub prestige: lw_shared::class::Prestige,
     /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
     pub elixirs: lw_shared::class::Elixirs,
-    /// Set when this character died for good (at the highest level): the death screen says so.
+    /// Set when this character died for good (every death now): the death screen says so.
     pub fell_for_good: bool,
     pub portals: Vec<Portal>,
     /// The realm's state, from the server once a second: elites slain, elites that close it,
@@ -986,8 +986,9 @@ impl Game {
             let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
             let delta = me.hp as i32 - before.hp as i32;
             if dead && !self.was_dead {
-                // Dying at the highest level is for good: the server starts it again at 1.
-                self.fell_for_good = before.level as u16 >= lw_shared::class::MAX_LEVEL && me.level < before.level;
+                // Every player death is for good (Austin, 2026-12-13): the server starts the
+                // character again at level 1.
+                self.fell_for_good = true;
                 self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize & 7] as usize, heading: self.heading, at: now });
             } else if delta < 0 && !dead {
                 self.hurt_at = now;

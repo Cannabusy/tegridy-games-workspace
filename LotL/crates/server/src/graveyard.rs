@@ -1,5 +1,5 @@
-//! The Graveyard: each account's characters that died for good (Austin, 2026-12-12: a death
-//! at the highest level is permanent, anywhere). One file per account in the accounts folder
+//! The Graveyard: each account's characters that died for good (Austin, 2026-12-13: a player's
+//! death is permanent at any level, anywhere). One file per account in the accounts folder
 //! every world on this machine shares, `graveyard/<account>.tsv`, a line per fallen character:
 //!
 //! `when<TAB>class<TAB>level<TAB>prestige<TAB>elixirs<TAB>kills<TAB>place`

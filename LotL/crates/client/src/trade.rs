@@ -226,7 +226,7 @@ fn slot_box(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, code
                 c.outline(x + 2, y + 2, s - 4, s - 4, it.rarity_color());
                 c.shade(x + 3, y + 3, s - 6, s - 6, it.rarity_color(), 28);
             }
-            c.label(&art.small, x + 3, y + s - 17, &format!("T{}", it.tier), SOFT);
+            c.label(&art.small, x + 3, y + s - 17, &it.tier_label(), SOFT);
             for k in 0..it.mods.rarity as i32 {
                 c.fill(x + s - 7 - k * 6, y + 4, 4, 4, it.rarity_color());
             }

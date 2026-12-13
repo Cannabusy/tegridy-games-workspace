@@ -208,6 +208,10 @@ pub struct Hud {
     pub busy: bool,
     /// When R was last pressed while the combat timer still ran.
     pub denied_at: f64,
+    /// The danger band (`terrain::danger_band`) you were in last frame, and the note shown
+    /// when you crossed into another: (text, colour, when).
+    band_was: Option<(u8, u32)>,
+    band_note: Option<(String, u32, f64)>,
     /// The side panel's open tab.
     pub tab: Tab,
     /// Standing on a loot bag last frame (stepping onto one opens the inventory).
@@ -432,6 +436,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // sharper), written straight into the canvas.
     {
         let inside_now = g.space();
+        // Danger edges (green, yellow, orange, red, purple lines round the realm) only out in
+        // a realm.
+        let edges = g.inside().is_none() && !g.in_lobby();
         let (cw, ch) = (c.w as i32, c.h as i32);
         let (step_c, step_s) = (cos / zoom, sin / zoom);
         for py in 0..mh {
@@ -449,7 +456,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 let xx = x + px;
                 let (tx, ty) = (wx.floor() as i32, wy.floor() as i32);
                 if (tx, ty) != (last.0, last.1) {
-                    last = (tx, ty, TILE_COLOR[g.map.seen(tx, ty, inside_now) as usize % TILE_COLOR.len()]);
+                    let edge = if edges { g.map.danger_edge(tx, ty) } else { None };
+                    last = (tx, ty, edge.unwrap_or(TILE_COLOR[g.map.seen(tx, ty, inside_now) as usize % TILE_COLOR.len()]));
                 }
                 if xx >= 0 && xx < cw {
                     c.px[row + xx as usize] = last.2;
@@ -610,29 +618,48 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.label(small, px - small.width("N") / 2, py - 7, "N", 0xFFD24A);
     }
 
-    // The Wilderness: a banner across the top of the view, and the teleport countdown. There
-    // is no PvP (see `PVP_ENABLED`); what the Wilderness keeps is the rule that you cannot
-    // teleport home until TELEPORT_CALM (10 s) after your last fight.
+    // Crossing a danger edge (`terrain::DANGER_EDGES`): a short note at the top of the view
+    // in the band's colour, then nothing (Austin, 2026-12-13: no standing banner).
+    {
+        let ring = if g.in_lobby() || g.in_dungeon() || g.inside().is_some() { 0 } else { g.map.ring(g.pos) };
+        let band = lw_shared::terrain::danger_band(ring);
+        if band.map(|b| b.0) != st.band_was.map(|b| b.0) {
+            if st.band_was.is_some() || band.is_some() {
+                let wild = band.is_some_and(|b| b.0 as i32 >= lw_shared::terrain::WILD_RING);
+                let text = if wild { format!("Wilderness  Danger {ring}") } else { format!("Danger {ring}") };
+                st.band_note = Some((text, band.map_or(SOFT, |b| b.1), now));
+            }
+            st.band_was = band;
+        }
+        if let Some((text, col, at)) = &st.band_note {
+            let age = now - at;
+            if age < 2.6 && ring > 0 {
+                let alpha = if age > 2.0 { ((2.6 - age) / 0.6 * 256.0) as i32 } else { 256 };
+                let (tw, cx) = (small.width(text), x0 / 2);
+                c.shade(cx - tw / 2 - 10, 12, tw + 20, small.line + 8, 0x05080C, (150 * alpha / 256) as u32);
+                c.label(small, cx - tw / 2, 16, text, *col);
+            } else {
+                st.band_note = None;
+            }
+        }
+    }
+
+    // The combat timer: in the Wilderness you cannot teleport home until TELEPORT_CALM (10 s)
+    // after your last fight. Only while it runs: a small box in the view's top-left corner
+    // with a draining bar, red for a moment when R is pressed too early. (No PvP: see
+    // `PVP_ENABLED`.)
     if !g.in_lobby() && !g.in_dungeon() && g.map.in_wilderness(g.pos) {
-        let cx = x0 / 2;
         let wait = g.teleport_wait();
-        let title = if PVP_ENABLED { "WILDERNESS - PvP" } else { "WILDERNESS" };
-        let denied = now - st.denied_at < 1.6 && wait > 0;
-        c.shade(cx - 170, 10, 340, 52, if denied { 0x5A0000 } else { 0x3A0000 }, 170);
-        c.label(body, cx - body.width(title) / 2, 14, title, 0xFF4A3A);
-        let note = if PVP_ENABLED && me.flags & SELF_PVP != 0 {
-            "Locked in a 1v1 fight. Nobody else can join.".to_string()
-        } else if wait > 0 && me.flags & SELF_COMBAT != 0 {
-            format!("R - Teleport to Safety in {wait} s")
-        } else {
-            "R - Teleport to Safety".to_string()
-        };
-        c.label(small, cx - small.width(&note) / 2, 40, &note, if wait > 0 { 0xFFC9B8 } else { HAZE });
-        if wait > 0 {
-            // A draining bar under the banner: the countdown at a glance.
+        let locked = PVP_ENABLED && me.flags & SELF_PVP != 0;
+        if (wait > 0 && me.flags & SELF_COMBAT != 0) || locked {
+            let denied = now - st.denied_at < 1.6;
+            let text = if locked { "1v1 fight".to_string() } else { format!("Combat  {wait} s") };
+            let bw = small.width(&text).max(78) + 16;
+            c.shade(10, 10, bw, small.line + 12, if denied { 0x5A0000 } else { 0x1A0A0A }, 170);
+            c.label(small, 18, 13, &text, if denied { 0xFF6A4A } else { 0xFFC9B8 });
             let full = (lw_shared::class::TELEPORT_CALM_SECS as i32).max(1);
-            c.fill(cx - 150, 58, 300, 3, 0x200000);
-            c.fill(cx - 150, 58, 300 * wait as i32 / full, 3, 0xFF6A4A);
+            c.fill(14, 10 + small.line + 7, bw - 8, 2, 0x200000);
+            c.fill(14, 10 + small.line + 7, (bw - 8) * (wait as i32).min(full) / full, 2, 0xFF6A4A);
         }
     }
 
@@ -785,18 +812,14 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(small, tx + small.width(&format!("Lv {}", me.level)) + 8, ly + 30, def.name, col);
             bar(c, small, tx, ly + 54, w - 104, 16, me.xp_pct as u32, 100, 0x4FA83A, &format!("XP {}%", me.xp_pct));
             let pr = lw_shared::class::prestiges(&g.prestige);
-            if me.level as u16 >= lw_shared::class::MAX_LEVEL {
-                // The grace period is over: dying now is for good.
+            // Every death is for good (Austin, 2026-12-13: at any level).
+            {
                 let pre = if pr > 0 { format!("Prestige {pr}/{}  ", lw_shared::class::PRESTIGE_MAX) } else { String::new() };
                 c.text(small, tx, ly + 78, &pre, 0xC89AFF);
                 c.text(small, tx + small.width(&pre), ly + 78, "Permadeath", EMBER);
                 if inside(ev, tx, ly + 76, w - 104, 18) {
-                    st.tip = Some("At the highest level death is for good: gear drops for anyone, prestige and elixirs are lost");
+                    st.tip = Some("Death is for good: gear drops for anyone, prestige and elixirs are lost");
                 }
-            } else if pr > 0 {
-                c.text(small, tx, ly + 78, &format!("Prestige {pr}/{}", lw_shared::class::PRESTIGE_MAX), 0xC89AFF);
-            } else {
-                c.text(small, tx, ly + 78, &format!("{} / {} HP   {} / {} MP", me.hp, me.max_hp, me.mp, me.max_mp), MUTE);
             }
             ly += 108;
             // Stat rows close up in a short window, to leave the quick row its room.
@@ -1163,7 +1186,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
             }
             if it.slot <= item::RING {
-                c.label(small, sx + 3, sy + S - 17, &format!("T{}", it.tier), SOFT);
+                c.label(small, sx + 3, sy + S - 17, &it.tier_label(), SOFT);
                 // One pip a filled enchantment slot, in the rarity's colour.
                 for k in 0..it.mods.rarity as i32 {
                     c.fill(sx + S - 7 - k * 6, sy + 4, 4, 4, it.rarity_color());

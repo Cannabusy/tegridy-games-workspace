@@ -1725,20 +1725,10 @@ fn elixirs_and_max_level_permadeath() {
     // A save over the cap comes back capped.
     w.restore_elixirs(id, [200; STAT_COUNT]);
     assert_eq!(me(&w).elixirs[DEF], elixir_cap(KNIGHT, DEF));
-    // Below the highest level a death keeps everything worn.
-    let worn = me(&w).equip;
-    w.chars[id as usize].level = MAX_LEVEL - 1;
-    w.chars[id as usize].status = Default::default();
-    w.wound(id, 1_000_000);
-    assert!(!me(&w).alive());
-    assert_eq!((me(&w).level, me(&w).equip), (MAX_LEVEL - 1, worn));
+    // A death is for good at any level (Austin, 2026-12-13; it was only at the highest).
     assert!(w.fallen.is_empty() && !w.bags.iter().any(|b| b.owner == PUBLIC));
-    while !me(&w).alive() {
-        w.step();
-    }
-    // At the highest level it is for good.
     let t6 = item::weapon(KNIGHT, 6);
-    w.chars[id as usize].level = MAX_LEVEL;
+    w.chars[id as usize].level = 3;
     w.chars[id as usize].equip[0] = t6;
     w.chars[id as usize].pack = [0; item::PACK_SLOTS];
     for k in 0..12 {
@@ -1749,7 +1739,7 @@ fn elixirs_and_max_level_permadeath() {
     w.chars[id as usize].status = Default::default();
     w.wound(id, 1_000_000);
     assert_eq!(w.fallen.len(), 1);
-    assert_eq!((w.fallen[0].id, w.fallen[0].level, w.fallen[0].prestige[DEF]), (id, MAX_LEVEL, 1));
+    assert_eq!((w.fallen[0].id, w.fallen[0].level, w.fallen[0].prestige[DEF]), (id, 3, 1));
     assert_eq!(me(&w).level, 1);
     assert_eq!((me(&w).prestige, me(&w).elixirs), ([0; STAT_COUNT], [0; STAT_COUNT]));
     assert_eq!(me(&w).equip, item::starter(KNIGHT));
@@ -2132,27 +2122,13 @@ fn coins_bank_purse_and_deaths() {
     w.audit().unwrap();
     assert_eq!((w.chars[a as usize].purse(), w.chars[b as usize].purse()), (total, 0));
 
-    // A death out in the realm costs no gold, banked or carried.
+    // A death costs no gold fee, but it is for good at any level (Austin, 2026-12-13): the
+    // carried coins go on the ground with the rest (the bank's stay), and are gone when the
+    // bag runs out.
     let p2 = w.chars[a as usize].pack.iter().position(|&g| g == 0).unwrap();
     w.chars[a as usize].pack[p2] = item::coins(5_000);
     w.ledger.gold_minted += 5_000;
     w.chars[a as usize].pos = w.terrain.chest(0);
-    let purse = w.chars[a as usize].purse();
-    w.chars[a as usize].status = Default::default();
-    w.wound(a, 1_000_000);
-    w.step();
-    w.audit().unwrap();
-    assert!(!w.chars[a as usize].alive());
-    assert_eq!(w.chars[a as usize].purse(), purse, "dying costs no gold");
-    assert_eq!(w.chars[a as usize].pack[p2], item::coins(5_000), "carried coins are kept");
-
-    // At the highest level a death is for good: the carried coins go on the ground with the
-    // rest (the bank's stay), and are gone when the bag runs out.
-    for _ in 0..RESPAWN + 2 {
-        w.step();
-    }
-    assert!(w.chars[a as usize].alive());
-    w.chars[a as usize].level = MAX_LEVEL;
     let banked = w.chars[a as usize].bank;
     let money = w.money_supply();
     w.chars[a as usize].status = Default::default();

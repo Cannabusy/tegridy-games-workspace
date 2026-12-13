@@ -61,6 +61,15 @@ pub const RINGS: i32 = 10;
 /// The Wilderness starts with this ring: the last two rings lie past the ditch.
 pub const WILD_RING: i32 = 9;
 pub const RING_INNER: Fx = GLADE_RADIUS + tiles(6);
+/// Where the minimap draws a line round the realm, and its colour: the ring each line starts
+/// (Austin, 2026-12-13: green, yellow and orange for harder ground, red where the Wilderness
+/// starts, purple at 15 once danger goes past 10).
+pub const DANGER_EDGES: [(u8, u32); 5] = [(3, 0x5FD46A), (5, 0xFFE04A), (7, 0xFF9A3A), (WILD_RING as u8, 0xFF3B30), (15, 0xB45CFF)];
+
+/// The colour of the danger band a ring is in (the last edge at or inside it), if any.
+pub fn danger_band(ring: u8) -> Option<(u8, u32)> {
+    DANGER_EDGES.iter().rev().find(|e| ring >= e.0).copied()
+}
 pub const fn ring_band(island: i32) -> Fx {
     let b = (camp_reach(island) - RING_INNER) / RINGS;
     if b > tiles(4) { b } else { tiles(4) }
@@ -823,6 +832,25 @@ impl Terrain {
         } else {
             (1 + (d - RING_INNER) / ring_band(self.island)).min(RINGS) as u8
         }
+    }
+
+    /// The ring at distance `d` from a realm's middle (0 in the glade).
+    fn ring_at(&self, d: Fx) -> u8 {
+        if d < RING_INNER { 0 } else { (1 + (d - RING_INNER) / ring_band(self.island)).min(RINGS) as u8 }
+    }
+
+    /// If tile (x, y) is the first tile of a ring with a danger edge (`DANGER_EDGES`), that
+    /// edge's colour: the minimap draws these as lines round the realm.
+    pub fn danger_edge(&self, x: i32, y: i32) -> Option<u32> {
+        let k = self.realm_of_tile(x, y)?;
+        let c = self.realm_center(k);
+        let p = V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);
+        let d = ((p.dist2(c) as u64).isqrt()) as Fx;
+        let ring = self.ring_at(d);
+        if ring == 0 || ring == self.ring_at(d - ONE) {
+            return None;
+        }
+        DANGER_EDGES.iter().find(|e| e.0 == ring).map(|e| e.1)
     }
 
     /// The point of interest this spot is inside, if any.

@@ -983,7 +983,7 @@ impl Front {
         message(c, art, w / 2, h - 26, &self.error, &self.notice);
     }
 
-    /// The Graveyard: the account's characters that died for good at the highest level.
+    /// The Graveyard: the account's characters that died for good.
     fn graveyard(&mut self, c: &mut Canvas, art: &Art, ev: &Events) {
         let (w, h) = (c.w as i32, c.h as i32);
         let (pw, ph) = (720.min(w - 40), (h - 200).max(240));
@@ -991,7 +991,7 @@ impl Front {
         c.panel(px, py, pw, ph, PANEL, LINE);
         let title = "GRAVEYARD";
         c.text(&art.body, px + (pw - art.body.width(title)) / 2, py + 14, title, EMBER);
-        let sub = "Characters that fell at the highest level. Their gear was left for anyone to take.";
+        let sub = "Characters that fell. Their gear was left for anyone to take.";
         c.text(&art.small, px + (pw - art.small.width(sub)) / 2, py + 44, &clip(art, sub, pw - 24), SOFT);
         let row_h = 34;
         let mut y = py + 78;

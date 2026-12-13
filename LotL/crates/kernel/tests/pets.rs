@@ -112,7 +112,7 @@ fn an_active_pet_heals_guards_and_fights() {
             m.respawn_at = u32::MAX;
         }
         let shot = w.content.shots.iter().position(|s| s.id == "fireball").unwrap() as u8;
-        w.volleys.push(Volley { origin: V2::new(at.x - tiles(1), at.y), start: w.tick, base: 0, spread: 0, count: 1, shot, dmg: 200, owner: NONE, hostile: true, live: 1, flags: 0, stun: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, life: w.content.shot(shot).life, far: 0 });
+        w.volleys.push(Volley { origin: V2::new(at.x - tiles(1), at.y), start: w.tick, base: 0, spread: 0, count: 1, shot, dmg: 60, owner: NONE, hostile: true, live: 1, flags: 0, stun: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, life: w.content.shot(shot).life, far: 0 });
         let before = w.chars[id as usize].hp;
         for _ in 0..10 {
             w.step();

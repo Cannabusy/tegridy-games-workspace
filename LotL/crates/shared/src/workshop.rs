@@ -173,7 +173,7 @@ pub fn enchant_luck(tier: u8) -> u8 {
 
 /// The best gear tier a bench of this tier makes.
 pub fn bench_cap(tier: u8) -> u8 {
-    [2, 4, item::MAX_TIER][(tier.clamp(1, 3) - 1) as usize]
+    [2, 4, item::WILD_TOP_TIER][(tier.clamp(1, 3) - 1) as usize]
 }
 
 /// What making a piece of gear of `item_tier` costs: herb, ore, essence.

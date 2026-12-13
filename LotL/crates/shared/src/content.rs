@@ -1125,7 +1125,7 @@ mod weapon_fx_tests {
         assert_eq!(id(c.weapon_shot(item::weapon(2, 6), rifle)), "heavy-round");
         // An enchantment's look wins over the tier's.
         let hex = item::ENCHANTS.iter().position(|e| e.name == "Hexing").unwrap() as u8;
-        let mods = item::Mods { variant: 0, rarity: 1, ench: [item::Ench { kind: hex, grade: 1 }, item::Ench::default(), item::Ench::default(), item::Ench::default()] };
+        let mods = item::Mods { variant: 0, rarity: 1, ench: [item::Ench { kind: hex, grade: 1 }, item::Ench::default(), item::Ench::default(), item::Ench::default()], ext: 0 };
         assert_eq!(id(c.weapon_shot(mods.pack() | item::weapon(2, 6), rifle)), "rifle-hex-round");
         // A reskinned drop fires its own look, whatever the tier rule says.
         let awp = (1..=8).find(|&v| item::variant_def(2, v).is_some_and(|d| d.2 == "AWP")).unwrap();

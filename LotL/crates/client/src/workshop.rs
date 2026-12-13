@@ -331,7 +331,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
             c.blit_scaled(sp, bx + s / 2, by + s / 2, (s - 8) as f32 / crate::assets::ICON_FIT as f32, &look);
         }
         if gear {
-            c.label(small, bx + 3, by + s - 17, &format!("T{}", it.map_or(0, |i| i.tier)), SOFT);
+            c.label(small, bx + 3, by + s - 17, &it.map_or("T0".to_string(), |i| i.tier_label()), SOFT);
         }
         if hot && ev.click {
             g.workshop.scrap = Some(k as u8);

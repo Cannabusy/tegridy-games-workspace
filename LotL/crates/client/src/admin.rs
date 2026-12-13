@@ -65,16 +65,20 @@ fn left_words(secs: u32) -> String {
 }
 
 /// Items that can be given: everything but potions and materials (those are stacks).
-fn givable(g: &Game, search: &str) -> Vec<(u8, String)> {
+/// Everything that can be given, as (id | tier byte << 8, name): every id, then the T7-T10
+/// and Untiered gear that rides on the top ids. Searching "T9" or "UT" finds tiers.
+fn givable(g: &Game, search: &str) -> Vec<(u32, String)> {
     let search = search.trim().to_ascii_lowercase();
-    (0..=255u8)
-        .filter_map(|id| {
-            let it = item::item(id as u64)?;
+    let codes = (0..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING)).chain(item::all_gear());
+    codes
+        .filter_map(|code| {
+            let it = item::item(code)?;
             if it.slot == item::POTION || it.slot == item::MATERIAL {
                 return None;
             }
-            let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
-            name.to_ascii_lowercase().contains(&search).then_some((id, name))
+            let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else if it.slot <= item::RING { format!("{} ({})", it.name(), it.tier_label()) } else { it.name() };
+            let arg = (code & 0xFF) as u32 | ((code >> item::EXT_AT) as u32 & 0xFF) << 8;
+            name.to_ascii_lowercase().contains(&search).then_some((arg, name))
         })
         .collect()
 }
@@ -286,7 +290,7 @@ impl Admin {
                     c.text(small, rx + 34, by + 4, &shown, RESIN);
                     by += 32;
                     if button(c, small, ev, rx, by, bw, 26, "Give", true) {
-                        out.push(req(AD_ITEM, p.ch, *id as u32, ""));
+                        out.push(req(AD_ITEM, p.ch, *id, ""));
                     }
                 }
             }
