@@ -79,3 +79,37 @@ fn armour_piercing_shots_ignore_defence() {
     println!("lost {plain} plain, {pierce} piercing");
     assert!(plain > 0 && pierce > plain);
 }
+
+/// Immunities are each enemy's own (and each phase's), not one rule for every boss.
+#[test]
+fn immunities_are_set_per_enemy_and_phase() {
+    let mut content = lw_kernel::content::Content::shipped();
+    let boss_kind = content.monsters.iter().position(|m| m.boss).unwrap();
+    assert_eq!(content.monsters[boss_kind].immune, status::BOSS_IMMUNE, "a boss with no list keeps the old immunities");
+    // This boss can be slowed, except in its first phase; an ordinary enemy shrugs off Weak.
+    content.monsters[boss_kind].immune &= !(1 << status::SLOWED);
+    content.monsters[boss_kind].phases[0].immune = 1 << status::SLOWED | 1 << status::CURSED;
+    let plain_kind = content.monsters.iter().position(|m| !m.boss).unwrap();
+    content.monsters[plain_kind].immune = 1 << status::WEAK;
+    let def = content.monsters[boss_kind].clone();
+    assert!(def.immune_to(0, status::SLOWED) && def.immune_to(0, status::CURSED) && def.immune_to(0, status::STUNNED));
+    if def.phases.len() > 1 {
+        assert!(!def.immune_to(1, status::SLOWED) && !def.immune_to(1, status::CURSED) && def.immune_to(1, status::STUNNED));
+    }
+    let content = std::sync::Arc::new(content);
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+    let on = |w: &World, i: usize, s: u8| status::has(status::mask(&w.monsters[i].status), s);
+    let boss = (0..w.monsters.len()).find(|&i| w.monsters[i].kind as usize == boss_kind && w.monsters[i].respawn_at == 0);
+    let plain = (0..w.monsters.len()).find(|&i| w.monsters[i].kind as usize == plain_kind && w.monsters[i].respawn_at == 0);
+    if let Some(b) = boss {
+        w.afflict(b as u32, status::SLOWED, 30);
+        w.afflict(b as u32, status::BLEEDING, 30);
+        assert!(!on(&w, b, status::SLOWED) && on(&w, b, status::BLEEDING));
+    }
+    if let Some(p) = plain {
+        w.afflict(p as u32, status::WEAK, 30);
+        w.afflict(p as u32, status::SLOWED, 30);
+        assert!(!on(&w, p, status::WEAK) && on(&w, p, status::SLOWED));
+    }
+    assert!(boss.is_some() || plain.is_some());
+}

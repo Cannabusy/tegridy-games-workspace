@@ -115,12 +115,16 @@ pub const CLEARED_SECS: usize = 43;
 /// Healing a character takes in at full strength each second, in percent of its class's
 /// cap (`class::HEAL_CAP_PCT`).
 pub const HEAL_CAP: usize = 44;
+/// In combat (hit within `COMBAT_SECS`), Vitality heals at this percent of its normal speed.
+/// Nothing else is slowed: potions, abilities, life steal, Healing and mana are untouched.
+pub const COMBAT_REGEN: usize = 45;
+pub const COMBAT_SECS: usize = 46;
 
 const G: i32 = crate::town::GOLD_SCALE as i32;
 
 /// Every knob, in the order the dev client shows them. Never renumber: the index is what
 /// goes on the wire (a change bumps `PROTOCOL`), the key is what is saved.
-pub const KNOBS: [Knob; 45] = [
+pub const KNOBS: [Knob; 47] = [
     k("xp", T_WORLD, "XP", 100, 0, 1000, 10, Unit::Pct),
     k("enemy_hp", T_WORLD, "Enemy health", 100, 10, 1000, 10, Unit::Pct),
     k("enemy_dmg", T_WORLD, "Enemy damage", 100, 0, 1000, 10, Unit::Pct),
@@ -166,6 +170,8 @@ pub const KNOBS: [Knob; 45] = [
     k("dungeon_secs", T_DUNGEONS, "Time limit", 600, 60, 3600, 60, Unit::Secs),
     k("cleared_secs", T_DUNGEONS, "Close after clear", 40, 5, 600, 5, Unit::Secs),
     k("heal_cap", T_COMBAT, "Healing cap", 100, 10, 1000, 10, Unit::Pct),
+    k("combat_regen", T_COMBAT, "Regen in combat", 50, 0, 100, 5, Unit::Pct),
+    k("combat_secs", T_COMBAT, "In combat for", crate::status::IN_COMBAT_SECS as i32, 0, 60, 1, Unit::Secs),
 ];
 
 /// Per class, on top of the Combat tab's: weapon damage, fire rate, ability damage.

@@ -1886,8 +1886,8 @@ impl World {
                     // Bleeding stops Vitality and drains 20 a second (never the last point).
                     let m = c.smask();
                     // In combat (hit within the last seconds): Vitality heals at half speed.
-                    let fighting = c.last_hit != 0 && tick - c.last_hit < secs(status::IN_COMBAT_SECS);
-                    let mut hp_milli = if status::has(m, status::BLEEDING) { 0 } else { hp_regen_milli(c.stats[VIT]) / if fighting { 2 } else { 1 } };
+                    let fighting = c.last_hit != 0 && tick - c.last_hit < secs(tune.get(tn::COMBAT_SECS).max(0) as u32);
+                    let mut hp_milli = if status::has(m, status::BLEEDING) { 0 } else { hp_regen_milli(c.stats[VIT]) * if fighting { tune.get(tn::COMBAT_REGEN).clamp(0, 100) as u32 } else { 100 } / 100 };
                     hp_milli += 1000 * c.worn_sum(Effect::RegenHp).max(0) as u32 + if status::has(m, status::HEALING) { 20_000 } else { 0 };
                     if status::has(m, status::SICK) {
                         hp_milli = 0;
@@ -2590,8 +2590,12 @@ impl World {
         // Defence, and Armored, Armor Broken, Exposed, Cursed and Invincible.
         // An armour-piercing bullet (`ShotDef::armor_pierce`) ignores the Defence.
         let def = if self.armor_pierce { 0 } else { c.stats[DEF] as i32 };
-        c.hp -= status::damage_taken(dmg, def, status::mask(&c.status));
-        c.last_hit = tick;
+        let taken = status::damage_taken(dmg, def, status::mask(&c.status));
+        c.hp -= taken;
+        // In combat (`tune::COMBAT_SECS`) starts and refreshes only on damage really taken.
+        if taken > 0 {
+            c.last_hit = tick;
+        }
         c.combat_until = tick + TELEPORT_CALM;
         c.hits_taken += 1;
         // Second Wind: armour that catches its wearer when a hit leaves them low.
@@ -2632,7 +2636,7 @@ impl World {
         let content = self.content.clone();
         let tick = self.tick;
         let m = &mut self.monsters[idx as usize];
-        if m.respawn_at != 0 || content.monster(m.kind).boss && status::boss_immune(which) {
+        if m.respawn_at != 0 || content.monster(m.kind).immune_to(m.phase as usize, which) {
             return;
         }
         if which == status::STASIS {

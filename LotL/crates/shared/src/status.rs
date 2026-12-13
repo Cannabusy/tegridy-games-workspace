@@ -86,9 +86,12 @@ pub const fn positive(s: u8) -> bool {
     s < ARMOR_BROKEN || s == INVISIBLE || s == INVULNERABLE
 }
 
-/// What bosses shrug off (RotMG's "Immune"): nothing that would stop or slow them.
+/// What a boss shrugs off unless its own `"immune"` list in enemies.json says otherwise:
+/// nothing that would stop or slow it.
+pub const BOSS_IMMUNE: u32 = 1 << STUNNED | 1 << PARALYZED | 1 << SLOWED | 1 << DAZED | 1 << STASIS | 1 << PETRIFIED;
+
 pub const fn boss_immune(s: u8) -> bool {
-    matches!(s, STUNNED | PARALYZED | SLOWED | DAZED | STASIS | PETRIFIED)
+    has(BOSS_IMMUNE, s)
 }
 
 /// A monster under one of these does nothing at all this tick.
@@ -113,29 +116,66 @@ pub fn give(s: &mut Statuses, which: u8, ticks: u16) {
     }
 }
 
-/// The effects that take control away (no moving, no attacking or no casting). On a player
-/// they last at most `HARD_MAX_X10` tenths of a second and cannot land again for
-/// `HARD_GUARD_X10` tenths after they wear off, so they never chain.
-pub const HARD: [u8; 5] = [STUNNED, PARALYZED, SILENCED, DAZED, PETRIFIED];
-pub const HARD_MAX_X10: u32 = 10;
-pub const HARD_GUARD_X10: u32 = 100;
+/// How an effect from an enemy lands on a player (Austin's directive, 2026-12-13): the longest
+/// it may last, and how long after it wears off it cannot land again (its resistance window).
+/// Zero means no limit / no window. Tenths of a second. First values, for playtesting.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Rule {
+    pub max_x10: u16,
+    pub resist_x10: u16,
+}
 
-/// An effect from an enemy's hit on a player: hard ones are capped and then guarded against
-/// (`guard` holds the ticks left during which each cannot land again).
+const fn rule(max_x10: u16, resist_x10: u16) -> Rule {
+    Rule { max_x10, resist_x10 }
+}
+
+pub const RULES: [Rule; COUNT] = {
+    let mut r = [rule(0, 0); COUNT];
+    r[STUNNED as usize] = rule(15, 30);
+    r[PARALYZED as usize] = rule(30, 30);
+    r[SILENCED as usize] = rule(40, 20);
+    r[PETRIFIED as usize] = rule(20, 40);
+    r[DAZED as usize] = rule(50, 0);
+    r[SLOWED as usize] = rule(60, 0);
+    r[WEAK as usize] = rule(60, 0);
+    r[SICK as usize] = rule(50, 0);
+    r[BLEEDING as usize] = rule(80, 0);
+    r[EXPOSED as usize] = rule(60, 0);
+    r[UNSTABLE as usize] = rule(40, 0);
+    r[DARKNESS as usize] = rule(60, 0);
+    r
+};
+
+/// The effects that stop a player moving or attacking. One landing starts the resistance
+/// window of all of them, so different ones can never be chained into a lock.
+pub const LOCKS: [u8; 3] = [STUNNED, PARALYZED, PETRIFIED];
+/// The effects with a resistance window (`RULES`): they never refresh while on.
+pub const HARD: [u8; 4] = [STUNNED, PARALYZED, SILENCED, PETRIFIED];
+
+/// An effect from an enemy's hit on a player. `guard` holds the ticks left during which each
+/// cannot land again. Effects with a resistance window do not refresh while on or resisted;
+/// the others take the longer of what is left and what is new, up to their limit.
 pub fn give_player(s: &mut Statuses, guard: &mut Statuses, which: u8, secs_x10: u32) {
     let w = which as usize;
-    if w >= COUNT {
+    if w >= COUNT || which == STASIS {
         return;
     }
-    if HARD.contains(&which) {
-        if guard[w] > 0 || s[w] > 0 {
-            return;
+    let r = RULES[w];
+    let t = ticks(if r.max_x10 > 0 { secs_x10.min(r.max_x10 as u32) } else { secs_x10 });
+    if r.resist_x10 == 0 {
+        give(s, which, t);
+        return;
+    }
+    if guard[w] > 0 || s[w] > 0 {
+        return;
+    }
+    s[w] = t;
+    guard[w] = t + ticks(r.resist_x10 as u32);
+    if LOCKS.contains(&which) {
+        for &other in LOCKS.iter().filter(|&&o| o != which) {
+            let o = other as usize;
+            guard[o] = guard[o].max(t + ticks(RULES[o].resist_x10 as u32));
         }
-        let t = ticks(secs_x10.min(HARD_MAX_X10));
-        s[w] = t;
-        guard[w] = t + ticks(HARD_GUARD_X10);
-    } else {
-        give(s, which, ticks(secs_x10));
     }
 }
 
@@ -251,21 +291,44 @@ mod tests {
     #[test]
     fn statuses_do_what_they_say() {
         let m = |s: &[u8]| s.iter().fold(0u32, |m, &x| m | 1 << x);
-        // Hard control on a player: capped at a second, then it cannot land again for a while.
+        // Control on a player: capped per effect, then resisted for its window.
         let (mut s, mut g) = ([0u16; COUNT], [0u16; COUNT]);
-        give_player(&mut s, &mut g, PARALYZED, 30);
-        assert_eq!(s[PARALYZED as usize], ticks(HARD_MAX_X10));
-        for _ in 0..ticks(HARD_MAX_X10) {
+        give_player(&mut s, &mut g, PARALYZED, 90);
+        assert_eq!(s[PARALYZED as usize], ticks(30), "capped at its limit");
+        // Another lock cannot be chained on top of it or straight after it.
+        give_player(&mut s, &mut g, STUNNED, 10);
+        give_player(&mut s, &mut g, PETRIFIED, 10);
+        assert_eq!((s[STUNNED as usize], s[PETRIFIED as usize]), (0, 0), "no chain of different locks");
+        for _ in 0..ticks(30) {
             step(&mut s);
             step(&mut g);
         }
         give_player(&mut s, &mut g, PARALYZED, 10);
-        assert_eq!(s[PARALYZED as usize], 0, "guarded: no chain");
-        for _ in 0..ticks(HARD_GUARD_X10) {
+        give_player(&mut s, &mut g, STUNNED, 10);
+        assert_eq!((s[PARALYZED as usize], s[STUNNED as usize]), (0, 0), "resisted after it wears off");
+        for _ in 0..ticks(40) {
             step(&mut g);
         }
         give_player(&mut s, &mut g, PARALYZED, 10);
         assert!(s[PARALYZED as usize] > 0);
+        // A whole minute of every lock thrown at a player every tick: free to act for at
+        // least half of it, and never locked for longer than the longest single effect.
+        let (mut s, mut g) = ([0u16; COUNT], [0u16; COUNT]);
+        let (mut locked, mut run, mut worst) = (0u32, 0u32, 0u32);
+        for i in 0..ticks(600) as u32 {
+            give_player(&mut s, &mut g, LOCKS[i as usize % 3], 100);
+            let on = LOCKS.iter().any(|&l| s[l as usize] > 0);
+            run = if on { run + 1 } else { 0 };
+            worst = worst.max(run);
+            locked += on as u32;
+            step(&mut s);
+            step(&mut g);
+        }
+        assert!(worst <= ticks(30) as u32 && locked * 2 <= ticks(600) as u32, "locked {locked} ticks, worst run {worst}");
+        // Slowed is capped but has no window.
+        give_player(&mut s, &mut g, SLOWED, 200);
+        assert_eq!(s[SLOWED as usize], ticks(60));
+        s[SLOWED as usize] = 0;
         // Others refresh as before.
         give_player(&mut s, &mut g, SLOWED, 20);
         give_player(&mut s, &mut g, SLOWED, 20);

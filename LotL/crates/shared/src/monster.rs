@@ -98,6 +98,8 @@ pub struct Phase {
     pub movement: Move,
     pub speed_pct: u16,
     pub attacks: Vec<Attack>,
+    /// Status effects it also shrugs off during this phase, one bit each.
+    pub immune: u32,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -116,13 +118,16 @@ pub struct MonsterDef {
     pub aggro: i32,
     /// What its loot leans toward: an index into `item::LOOT_THEMES`.
     pub loot: u8,
+    /// Status effects that never land on it, one bit each (`"immune"` in enemies.json; a
+    /// boss without the list gets `status::BOSS_IMMUNE`).
+    pub immune: u32,
     pub phases: Vec<Phase>,
 }
 
 impl MonsterDef {
     pub fn new(id: &str, name: &str) -> MonsterDef {
-        let phase = Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: vec![Attack::new(0)] };
-        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), phases: vec![phase] }
+        let phase = Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: vec![Attack::new(0)], immune: 0 };
+        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), immune: 0, phases: vec![phase] }
     }
 
     #[inline]
@@ -133,6 +138,11 @@ impl MonsterDef {
     #[inline]
     pub fn aggro(&self) -> Fx {
         tiles(self.aggro)
+    }
+
+    /// Does this effect fail to land on it in this phase?
+    pub fn immune_to(&self, phase: usize, status: u8) -> bool {
+        crate::status::has(self.immune | self.phases.get(phase).map_or(0, |p| p.immune), status)
     }
 
     /// Which phase applies at this share of health: the last one whose threshold is met.

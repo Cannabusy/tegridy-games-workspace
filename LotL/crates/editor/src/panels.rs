@@ -283,7 +283,7 @@ impl Edit {
         ui.heading("Phases: what it does as its health falls");
         let labels: Vec<String> = m.phases.iter().enumerate().map(|(k, p)| format!("{}: {}%", k + 1, p.below_pct)).collect();
         if ui.tabs(&labels, &mut self.phase, (m.phases.len() < 6).then_some("+")) {
-            let last = m.phases.last().cloned().unwrap_or(Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: Vec::new() });
+            let last = m.phases.last().cloned().unwrap_or(Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: Vec::new(), immune: 0 });
             m.phases.push(Phase { below_pct: (last.below_pct / 2).max(1), ..last });
             (self.phase, self.attack) = (m.phases.len() - 1, 0);
             ui.st.changed = true;

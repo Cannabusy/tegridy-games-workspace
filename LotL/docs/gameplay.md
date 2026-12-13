@@ -208,9 +208,19 @@ everything past ~3 tiles, `render::darkness`). Any of them can be an enemy attac
 `status::IN_COMBAT_SECS` 7 s after being hit, Vitality heals at half speed (not a status chip).
 Not built: Confused, Blind, Hexed, Drunk, Hallucinating (see the master audit). Rules are shared so the client predicts them. Sources: abilities, enemy
 `"inflict"` in enemies.json, weapon procs, tinctures (Fury = Damaging, Warding = Armored).
-Bosses are immune to stun, paralyze, slow and daze. **Hard CC** (Stunned, Paralyzed, Silenced,
-Dazed) on players lasts at most 1 s and can't land again for 10 s; only bosses' last phases
-inflict it.
+**Immunities** are each enemy's own: `"immune": ["stunned", ...]` on an enemy in enemies.json
+and on any of its phases (`MonsterDef::immune_to`). A boss without the list keeps
+`status::BOSS_IMMUNE` (stun, paralyze, slow, daze, stasis, petrify).
+**Effects on players** (`status::RULES`, Austin's directive 2026-12-13, first values for
+playtesting; replaces the old "1 s, bosses' last phases only" rule, so any enemy may use them):
+each effect has a longest duration and a resistance window after it wears off. Stunned 1.5 s
+then 3 s resisted, Paralyzed 3 s / 3 s, Silenced 4 s / 2 s, Petrified 2 s / 4 s; capped with no
+window: Dazed 5 s, Slowed 6 s, Weak 6 s, Sick 5 s, Bleeding 8 s, Exposed 6 s, Unstable 4 s,
+Darkness 6 s. Effects with a window never refresh while on. Stunned, Paralyzed and Petrified
+(`status::LOCKS`) start each other's windows, so different locks cannot be chained: under
+constant fire of all three a player is locked at most 3 s at a time and under half the time
+(tested). **In combat** starts and refreshes only when damage is really taken; it slows only
+Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client's Combat tab).
 
 ## Items (`shared/src/item.rs`)
 

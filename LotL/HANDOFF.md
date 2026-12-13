@@ -2025,3 +2025,12 @@ Darkness), `status::aim` (Unstable), `status::frozen` / `untouchable`, half Vita
 for 7 s after a hit, `Monster::stasis_free`, `ShotDef::armor_pierce` and `passes_cover`
 (content flags + dev client fields), `render::darkness` on the client, the Mage's Banish gives
 Stasis. Tests: `kernel/tests/status.rs`. Details in docs/gameplay.md "Status effects".
+
+### 2026-12-13: Austin's directive; crowd control and immunities (still protocol 52)
+
+Austin's full directive is `docs/directive-2026-12-13.md` (read it first; nine phases in
+docs/roadmap.md). From its question 2 and 9: `status::RULES` (per-effect cap and resistance
+window on players), `status::LOCKS` (no chaining of different locks), `"immune"` lists per
+enemy and per phase (`MonsterDef::immune`, `Phase::immune`, `immune_to`), knobs `combat_regen`
+and `combat_secs` (two new knob indices before the per-class ones). Tests in
+`shared/src/status.rs` and `kernel/tests/status.rs`.

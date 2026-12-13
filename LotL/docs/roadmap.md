@@ -63,10 +63,9 @@ boss or item redesign, everything data-driven and server-authoritative, results 
 phase in the audit doc. Release only on his explicit approval.
 
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
-   Unstable, Darkness, in-combat regeneration, armour-piercing and wall-passing shots. Open:
-   per-effect crowd-control durations and resistance windows replacing the 1 s / last-phase
-   rule, per-enemy and per-phase immunities, configurable status rules (stacks, ticks,
-   cleanse), Blind, Confused, Hexed, Drunk, Hallucinating with accessibility settings, Time
+   Unstable, Darkness, in-combat regeneration (knobs), armour-piercing and wall-passing shots,
+   per-effect crowd-control durations and resistance windows, per-enemy and per-phase
+   immunities. Open: configurable status rules (stacks, ticks, cleanse), Blind, Confused, Hexed, Drunk, Hallucinating with accessibility settings, Time
    Lock / Temporal Slow / Temporal Banish, delayed acceleration and speed limits, delayed and
    stopping turns, homing, parametric paths, beams, swept collision, a deterministic test of
    the whole damage pipeline with documented order and rounding, regen knobs.

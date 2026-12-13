@@ -305,6 +305,22 @@ fn read_shot(o: &Json) -> Result<ShotDef, String> {
     })
 }
 
+/// A list of status ids (`"immune": ["stunned", "stasis"]`) as a bit mask.
+fn status_mask(o: &Json, key: &str) -> Result<Option<u32>, String> {
+    let Some(list) = o.get(key) else { return Ok(None) };
+    let mut mask = 0;
+    for it in list.items() {
+        let id = it.str().ok_or_else(|| format!("\"{key}\" must be a list of status ids"))?;
+        let i = crate::status::IDS.iter().position(|n| *n == id).ok_or_else(|| format!("\"{key}\": there is no status called \"{id}\""))?;
+        mask |= 1 << i;
+    }
+    Ok(Some(mask))
+}
+
+fn status_list(mask: u32) -> Json {
+    Json::Arr((0..crate::status::COUNT).filter(|&i| mask >> i & 1 != 0).map(|i| Json::Str(crate::status::IDS[i].to_string())).collect())
+}
+
 fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, String> {
     let mut phases = Vec::new();
     for (i, p) in o.get("phases").map(Json::items).unwrap_or(&[]).iter().enumerate() {
@@ -330,6 +346,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, St
             movement: Move::of(one_of(p, "move", &MOVE_NAMES, Some(0)).map_err(at)?, int(p, "distance", 1.0, Some(4), (0, 40)).map_err(at)? as i32),
             speed_pct: int(p, "speed", 1.0, Some(100), (0, 1000)).map_err(at)? as u16,
             attacks,
+            immune: status_mask(p, "immune").map_err(at)?.unwrap_or(0),
         });
     }
     let def = MonsterDef {
@@ -342,6 +359,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, St
         radius_x10: int(o, "radius", 10.0, Some(6), (1, 60))? as i32,
         aggro: int(o, "aggro", 1.0, Some(9), (1, 40))? as i32,
         loot: one_of(o, "loot", &crate::item::LOOT_THEMES, Some(crate::item::loot_theme_for(&text(o, "id")?) as usize))? as u8,
+        immune: status_mask(o, "immune")?.unwrap_or(if flag(o, "boss") { crate::status::BOSS_IMMUNE } else { 0 }),
         phases,
     };
     def.check(shots.len())?;
@@ -907,7 +925,12 @@ impl Content {
                                     obj(fields)
                                 })
                                 .collect();
-                            obj(vec![("below", n(p.below_pct as f64)), ("move", s(MOVE_NAMES[p.movement.index()])), ("distance", n(p.movement.distance() as f64)), ("speed", n(p.speed_pct as f64)), ("attacks", Json::Arr(attacks))])
+                            let mut f = vec![("below", n(p.below_pct as f64)), ("move", s(MOVE_NAMES[p.movement.index()])), ("distance", n(p.movement.distance() as f64)), ("speed", n(p.speed_pct as f64))];
+                            if p.immune != 0 {
+                                f.push(("immune", status_list(p.immune)));
+                            }
+                            f.push(("attacks", Json::Arr(attacks)));
+                            obj(f)
                         })
                         .collect();
                     let skin = s(self.skins.get(m.skin as usize).map_or("", |k| k.id.as_str()));
@@ -918,6 +941,9 @@ impl Content {
                     f.extend([("hp", n(m.hp_pct as f64)), ("reward", n(m.reward_pct as f64)), ("radius", n(m.radius_x10 as f64 / 10.0)), ("aggro", n(m.aggro as f64))]);
                     if m.loot != crate::item::loot_theme_for(&m.id) {
                         f.push(("loot", s(crate::item::LOOT_THEMES[m.loot as usize])));
+                    }
+                    if m.immune != if m.boss { crate::status::BOSS_IMMUNE } else { 0 } {
+                        f.push(("immune", status_list(m.immune)));
                     }
                     f.push(("phases", Json::Arr(phases)));
                     obj(f)
