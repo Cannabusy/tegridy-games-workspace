@@ -439,6 +439,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         // Danger edges (green, yellow, orange, red, purple lines round the realm) only out in
         // a realm.
         let edges = g.inside().is_none() && !g.in_lobby();
+        let edge_w = (1.0 / zoom).ceil() as i32;
         let (cw, ch) = (c.w as i32, c.h as i32);
         let (step_c, step_s) = (cos / zoom, sin / zoom);
         for py in 0..mh {
@@ -456,7 +457,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 let xx = x + px;
                 let (tx, ty) = (wx.floor() as i32, wy.floor() as i32);
                 if (tx, ty) != (last.0, last.1) {
-                    let edge = if edges { g.map.danger_edge(tx, ty) } else { None };
+                    let edge = if edges { g.map.danger_edge(tx, ty, edge_w) } else { None };
                     last = (tx, ty, edge.unwrap_or(TILE_COLOR[g.map.seen(tx, ty, inside_now) as usize % TILE_COLOR.len()]));
                 }
                 if xx >= 0 && xx < cw {
@@ -618,7 +619,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.label(small, px - small.width("N") / 2, py - 7, "N", 0xFFD24A);
     }
 
-    // Crossing a danger edge (`terrain::DANGER_EDGES`): a short note at the top of the view
+    // Crossing a danger edge (`terrain::DANGER_EDGES`): a short note near the top of the view
     // in the band's colour, then nothing (Austin, 2026-12-13: no standing banner).
     {
         let ring = if g.in_lobby() || g.in_dungeon() || g.inside().is_some() { 0 } else { g.map.ring(g.pos) };
@@ -636,8 +637,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             if age < 2.6 && ring > 0 {
                 let alpha = if age > 2.0 { ((2.6 - age) / 0.6 * 256.0) as i32 } else { 256 };
                 let (tw, cx) = (small.width(text), x0 / 2);
-                c.shade(cx - tw / 2 - 10, 12, tw + 20, small.line + 8, 0x05080C, (150 * alpha / 256) as u32);
-                c.label(small, cx - tw / 2, 16, text, *col);
+                // Under where a boss's health bar sits, so the two never overlap.
+                c.shade(cx - tw / 2 - 10, 74, tw + 20, small.line + 8, 0x05080C, (150 * alpha / 256) as u32);
+                c.label(small, cx - tw / 2, 78, text, *col);
             } else {
                 st.band_note = None;
             }
@@ -645,7 +647,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     }
 
     // The combat timer: in the Wilderness you cannot teleport home until TELEPORT_CALM (10 s)
-    // after your last fight. Only while it runs: a small box in the view's top-left corner
+    // after your last fight. Only while it runs: a small box in the view's top-right corner
     // with a draining bar, red for a moment when R is pressed too early. (No PvP: see
     // `PVP_ENABLED`.)
     if !g.in_lobby() && !g.in_dungeon() && g.map.in_wilderness(g.pos) {
@@ -655,11 +657,13 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let denied = now - st.denied_at < 1.6;
             let text = if locked { "1v1 fight".to_string() } else { format!("Combat  {wait} s") };
             let bw = small.width(&text).max(78) + 16;
-            c.shade(10, 10, bw, small.line + 12, if denied { 0x5A0000 } else { 0x1A0A0A }, 170);
-            c.label(small, 18, 13, &text, if denied { 0xFF6A4A } else { 0xFFC9B8 });
+            // Left of the bug-report button in the view's top-right corner.
+            let bx = x0 - bw - 44;
+            c.shade(bx, 10, bw, small.line + 12, if denied { 0x5A0000 } else { 0x1A0A0A }, 170);
+            c.label(small, bx + 8, 13, &text, if denied { 0xFF6A4A } else { 0xFFC9B8 });
             let full = (lw_shared::class::TELEPORT_CALM_SECS as i32).max(1);
-            c.fill(14, 10 + small.line + 7, bw - 8, 2, 0x200000);
-            c.fill(14, 10 + small.line + 7, (bw - 8) * (wait as i32).min(full) / full, 2, 0xFF6A4A);
+            c.fill(bx + 4, 10 + small.line + 7, bw - 8, 2, 0x200000);
+            c.fill(bx + 4, 10 + small.line + 7, (bw - 8) * (wait as i32).min(full) / full, 2, 0xFF6A4A);
         }
     }
 

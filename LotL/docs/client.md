@@ -52,13 +52,22 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   "Elites n/90" or collapse countdown right; area name and danger ring over its corner; tiny
   icons with hover names for elites, portals, stations, friends (green figures) and clan
   members (light blue dots); every pixel samples the ground (1 px a tile by default); wheel
-  zooms 0.5-4 px a tile; turns with the camera), HP/MP/XP bars, icon tabs, then the tab's content, then the 3 quick slots.
+  zooms 0.5-4 px a tile; turns with the camera; in a realm, coloured danger edges round the
+  rings, wider when zoomed out), HP/MP/XP bars, icon tabs, then the tab's content, then the 3 quick slots.
 - **Tabs** (`ui::Tab`): Inventory (20-slot pack), Gear (equipment round a large character),
   Stats (portrait, XP, stat rows with explanations, prestige picks in purple), Social (Friends,
   Clan and Ignored pages). Dragging an item over a tab opens it.
 - Loot underfoot opens in a panel beside the sidebar. Status chips at the bottom middle.
   Gold counter top-left (small, no background, "+N" floats up). Bug button top-right.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
+- **No Wilderness banner** (2026-12-13): crossing a danger edge shows a short note ("Danger 5",
+  "Wilderness  Danger 9") in the edge's colour at y 74 (under any boss bar) for 2.6 s. The
+  **combat timer** ("Combat  7 s" and a draining bar) is a small box in the view's top-right
+  corner, left of the bug button, shown only in the Wilderness while the teleport is blocked;
+  it flashes red when R is pressed too early.
+- Item slots show `Item::tier_label()` ("T9", "UT"); T7-T10, rings T4-T5 and UT use the T6
+  (Signet) picture tinted per tier (`assets.rs` `HIGH_TINT`) until Austin's icons arrive: a
+  key in `sprites/items/index.json` ("Sword/9", "Sword/UT") wins over the tint.
 - **Esc menu** (compact): Resume, Settings, Shop (Purchase Gold), Battle pass, Login calendar,
   Switch character, Log out, Quit game. A Pass button sits under the gold counter.
 - **One window at a time** (Austin 2026-12-13, `main.rs`, `last_windows`): station windows

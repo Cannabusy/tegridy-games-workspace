@@ -85,13 +85,16 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 | 31 | Never set on gear: the Market's `STACKABLE` flag for commodity codes |
 | 33-44 | High 3 kind bits of each of the four enchantments |
 | 45-51 | Enchantment 4 (Divine) |
-| 52-55 | Weapon variant (reskinned drops, `WEAPON_VARIANTS`) |
-| 40+ | Stack size for materials and consumables (`STACK_SHIFT` 40, max 999); old saves at bit 56 still read |
+| 52-55 | Weapon variant (reskinned drops, `WEAPON_VARIANTS`) or ability style |
+| 56-63 | Tier byte (`EXT_AT`, 2026-12-13): on a T6 id (ring: Signet id) 1-4 = T7-T10 (rings 1-2 = T4-T5); on a family's eighth id, which Untiered item (`UT_ITEMS`). 0 on every older item |
+| 40+ | Stack size for materials and consumables (`STACK_SHIFT` 40, max 999); old saves at bit 56 still read (stackables only, so no clash with the tier byte) |
 
 The base id byte has little room left: weapons/abilities/armour/rings per class and tier,
 potions 140-141, class ids 4-7 items 142-205, bank expansion 206, tinctures 207-208, Gold Pouch
 209, eggs 210-214, materials 215-217, elixirs 232-239, coins 250. **Free on 2026-12-12: 137-139,
-218-231, 240-249, 251-255 (32 ids).** New item families (seasonal items, mission items, a ninth
+218-231, 240-249, 251-255 (32 ids).** T7-T10 and Untiered gear (2026-12-13) spent none: they use
+the tier byte on the T6 ids and each family's eighth id (8, 16, 24, 32, 40, ..., 88, 149, 157, ...),
+which were free. The blade family's ids 1-7 still load as greatswords; its eighth (8) is unused. New item families (seasonal items, mission items, a ninth
 class's gear) must plan id space carefully; widening the base id is a save-format and protocol
 decision.
 
@@ -123,3 +126,4 @@ decision.
 | 42 | Dev client and live tuning: `C_DEV`/`S_DEV`/`S_LIVE`, the `tune::KNOBS` table (client predicts speed, fire rate, mana, cooldown with it) |
 | 43 | Balance caps and ability styles: an ability item's `variant` bits are its style (shared rules), knob 44 `heal_cap` |
 | 44 | Realm names without "Nexus" (the name list is shared); forge Scrap (`workshop::OP_SCRAP`, `scrap_yield`) |
+| 45 | Tiers T7-T10 and Untiered: the `Gear` tier byte (bits 56-63), new item names and prices, permadeath at any level, minimap danger edges (`terrain::DANGER_EDGES`). Admin give-item arg is id + tier byte << 8 |

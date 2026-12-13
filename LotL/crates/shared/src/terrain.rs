@@ -839,15 +839,16 @@ impl Terrain {
         if d < RING_INNER { 0 } else { (1 + (d - RING_INNER) / ring_band(self.island)).min(RINGS) as u8 }
     }
 
-    /// If tile (x, y) is the first tile of a ring with a danger edge (`DANGER_EDGES`), that
-    /// edge's colour: the minimap draws these as lines round the realm.
-    pub fn danger_edge(&self, x: i32, y: i32) -> Option<u32> {
+    /// If tile (x, y) is within the first `width` tiles of a ring with a danger edge
+    /// (`DANGER_EDGES`), that edge's colour: the minimap draws these as lines round the realm
+    /// (wider when zoomed out, so the line stays solid).
+    pub fn danger_edge(&self, x: i32, y: i32, width: i32) -> Option<u32> {
         let k = self.realm_of_tile(x, y)?;
         let c = self.realm_center(k);
         let p = V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);
         let d = ((p.dist2(c) as u64).isqrt()) as Fx;
         let ring = self.ring_at(d);
-        if ring == 0 || ring == self.ring_at(d - ONE) {
+        if ring == 0 || ring == self.ring_at(d - ONE * width.max(1)) {
             return None;
         }
         DANGER_EDGES.iter().find(|e| e.0 == ring).map(|e| e.1)

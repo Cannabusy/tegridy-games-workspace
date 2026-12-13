@@ -144,8 +144,18 @@ inflict it.
   in [protocol.md](protocol.md#gear-u64-sharedsrcitemrs)).
 - Slots: 4 worn (weapon, ability, armour, ring), **20 pack** (`PACK_SLOTS`), **3 quick slots**
   (`QUICK_SLOTS`, any consumable, stacks of 6), loot bags of 8.
-- Tiers T0-T6 (`MAX_TIER` 6). Names by family and tier from history (`WEAPON_NAMES`,
-  `ABILITY_NAMES`, `ARMOR_NAMES`); rings Bronze/Silver/Gold/Signet.
+- **Tiers** (2026-12-13, Austin: six was too few): weapons and armour T0-T10 (`MAX_TIER`),
+  abilities T0-T8 (`ABILITY_MAX_TIER`), rings T0-T5 (Bronze, Silver, Gold, Signet, Platinum,
+  Mythril; `RING_MAX_TIER`), plus **Untiered (UT)** (`UT_TIER` 11 wherever a tier counts:
+  damage +385%, power, stats, grades). No new ids: T7-T10 are the T6 id (rings: the Signet id)
+  with the **tier byte** (`Gear` bits 56-63, `EXT_AT`) set to 1-4; each family's spare eighth id
+  holds its UT items, the tier byte saying which (`UT_ITEMS`, 17 placeholders: one per weapon
+  family, ability family, plate and leather; no UT rings yet). `item::all_gear()` lists every
+  piece; `Item::tier_label()` reads "T9" or "UT". Names by family and tier (`WEAPON_NAMES`,
+  `ABILITY_NAMES`, `ARMOR_NAMES`); T7-T10 and UT names and their icons are placeholders until
+  Austin sends his (the client tints the T6 picture: `assets.rs` `HIGH_TINT`).
+- Ability tier for gear tier t: same to T5, then `5 + (t-5)*3/5` (`ability_tier_for`); rings
+  t/2 (`ring_tier_for`). Ring HP/MP 20/40/80/160/240/320, other stats 2(t+1).
 - **Rarity**: Common, Uncommon, Rare, Legendary, Divine = 0-4 enchantment slots. Divine weapons
   get their family's **awakened** signature (Dawnbreak, Oathbound, Full Auto, Hail of Arrows,
   Dead Eye, Soul Harvest, Skewer, Crowd Control).
@@ -164,7 +174,14 @@ inflict it.
 
 - **Drop table** (`item::drop_for`): gear tier climbs with the ring (T0 rings 1-2 ... T6 ring
   10; 25% one lower, 10% one higher). Gear 5-11% of kills by ring, potions 6-9%, dungeons x1.5.
-  Bosses: one piece always, a second 50%, a potion, +1 tier, better rarity. Slot weights:
+  Bosses: one piece always, a second 50%, a potion, +1 tier, better rarity. Up to danger 10
+  ordinary monsters stop at T6 (`WILD_TOP_TIER`) and bosses at T8 (ring-10 bosses: T7 most of
+  the time, T8 one in ten). Danger past 10 (planned up to 20) climbs on to T10
+  (`gear_tier_for`: 10-20 = T6-T10). The Abyss's last boss drops `FINAL_TIER` T8.
+- **Untiered drops** (`item::drop_untiered`, at least Rare, the killer's class 3 in 5): world
+  event bosses one looter roll in `UT_EVENT_ODDS` 400 (holiday bosses 200), the Abyss's last
+  boss one in `UT_FINAL_ODDS` 1,000 per rewarded player. Later: the hardest dungeons. White
+  bag. The Shop never sells UT. Odds are Claude's first pass. Slot weights:
   weapon 35, armour 30, ability 20, ring 15. Divine: 2% of drops that reach Legendary (6%
   bosses). Gold Pouch 1 in 500,000 kills; Bank Expansion 1 in a million from tier 9+ bosses.
 - **Loot themes** (`LOOT_THEMES`): any, beast, greenskin, renegade, undead, demon, arcane, from
@@ -177,7 +194,8 @@ inflict it.
 - **Shared XP** (`World::give_xp`): killer 100%; other damagers within 16 tiles and anyone
   within 12 tiles 50%.
 - **Bags** (`item::bag_color`, Austin's ten bag pictures): brown, pink, purple, egg basket,
-  cyan, blue, gold (keys), orange (T6), red (Legendary), white (Divine, pouch, bank token);
+  cyan, blue, gold (keys), orange (T6-T8, rings T4), red (Legendary, T9-T10, rings T5), white
+  (Divine, Untiered, pouch, bank token);
   best item decides. Orange/red/white last 2 min, others 1 min. Only the owner is sent a bag.
 - **No gold drops from anything** (see [economy.md](economy.md)).
 
@@ -187,9 +205,10 @@ inflict it.
 carried herbs/ore/essence. **No gold is lost** (Austin, 2026-12-12): no carried-gold loss and
 no repair fee; carried coins stay in the pack. Pets and stations are untouched.
 
-**Permadeath** (built 2026-12-12): below `MAX_LEVEL` a death is the ordinary one above (a
-grace period). At `MAX_LEVEL`, anywhere (`World::permadeath`, `permadeath_at` is the place hook
-and is true everywhere), a player's death is for good (`World::fall_for_good`):
+**Permadeath** (built 2026-12-12; **at any level since 2026-12-13**, Austin removed the
+max-level grace period): anywhere (`World::permadeath`, `permadeath_at` is the place hook and
+is true everywhere), every player death is for good (`World::fall_for_good`), so the ordinary
+death above is now only the residents':
 - Everything worn, in the pack and in the quick slots drops in **public bags** (owner
   `world::PUBLIC`, 8 items a bag in a small ring round the spot, `PUBLIC_BAG_TTL` 5 min) that
   any player can see and open; `World::public_rev` makes the server resend every inventory.
@@ -202,8 +221,9 @@ and is true everywhere), a player's death is for good (`World::fall_for_good`):
   class, level, prestige picks, elixirs, kills, place) and tells the player in chat.
 - The roster (`S_ACCOUNT`) carries the newest 30 (`FallenEntry`); the character screen has a
   **Graveyard** button listing them (headless `--stop graveyard`). The death screen reads
-  "FALLEN FOR GOOD" and the Stats tab shows "Permadeath" at max level.
-- Residents (bots) never permadie. Test: `elixirs_and_max_level_permadeath` (kernel).
+  "FALLEN FOR GOOD" and the Stats tab always shows "Permadeath".
+- Residents (bots) never permadie. Test: `elixirs_and_max_level_permadeath` (kernel; it now
+  kills a level 3 character).
 
 Leaving alive (hideout, portal, recall, logout) is not a death: others see a beam, no corpse.
 

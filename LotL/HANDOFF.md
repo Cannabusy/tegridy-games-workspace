@@ -1775,3 +1775,54 @@ Austin, same day: accounts start with 0 gold (gold from luck or the grind), no U
 - **Stats tab**: prestige picks show "+3" in purple (no "prestige"); the character is centred
   and scaled to fill its square (`Sprite::bounds`, `Atlas::bounds`, then `draw_sized`).
 - **Pass window** 476 px tall so calendar cells (88 px) fit three reward lines.
+
+### Tiers T7-T10 and Untiered, minimap danger edges, permadeath at any level, small combat timer (2026-12-13, protocol 45)
+
+Austin: six tiers was too few; go to T10 plus Untiered (UT) for the rarest, strangest,
+overpowered pieces (event bosses, later the highest-level dungeons). Minimap borders per
+difficulty; permadeath at any level; the teleport timer small and out of the way. He will send
+icons and names next and refine every item.
+
+- **Ids without spending ids** (`shared/src/item.rs`): `Gear` bits 56-63 are the **tier byte**
+  (`EXT_AT`, kept in `Mods::ext`). On a family's T6 id it adds tiers (1-4 = T7-T10; rings: the
+  Signet id, 1-2 = Platinum/Mythril T4-T5). On a family's eighth id (free until now) it names
+  an Untiered item (`UT_ITEMS`, 17 placeholder names; `ut`, `ut_def`, `ut_for`). `item()` goes
+  through `gear_item`, which rejects a tier byte anywhere else. `weapon/ability/armor/ring(..,
+  tier)` build the right value; `with_base` and `plain_gear` carry the tier byte, so the forge,
+  enchanting table, Market listings and scrap keep T9 a T9. `all_gear()` lists every piece
+  (Market catalogue, Shop, admin give). Old saves have a 0 byte and read unchanged.
+- **Caps**: weapons/armour `MAX_TIER` 10, abilities `ABILITY_MAX_TIER` 8, rings `RING_MAX_TIER`
+  5, UT counts as `UT_TIER` 11. Names arrays grew to 11 (abilities 9); ring words +Platinum,
+  Mythril; ring HP/MP 240/320 at T4/T5. `Item::tier_label`, `Item::untiered`.
+- **Drops**: rings 1-10 unchanged (`gear_tier_for`, `WILD_TOP_TIER` 6); `drop_for` caps ordinary
+  monsters at T6 and bosses at T8 up to danger 10; danger 11-20 maps to T6-T10 for later.
+  Abilities/rings by `ability_tier_for`/`ring_tier_for`. Abyss last boss `FINAL_TIER` 8.
+  `drop_untiered`: event bosses 1/400 per looter (holiday 1/200), Abyss last boss 1/1000 per
+  rewarded player (`kernel/src/world.rs` `roll_loot`, `legendary_stage_cleared`). Bags:
+  T6-T8 orange, T9-T10 red, UT white.
+- **Prices** (`shared/src/town.rs`): `WEAPON_PRICES` to T10 + UT (8M, 18M, 40M, 90M, 250M),
+  rings 5M/15M; every price capped at `MAX_PRICE`. The Shop sells T0-T10, never UT. Workbench
+  still tops out at T6 (`bench_cap` uses `WILD_TOP_TIER`).
+- **Admin give** (`client/src/admin.rs` `givable`, `server/src/game.rs` `AD_ITEM`): arg is
+  id | tier byte << 8, so T7-T10 and UT can be given for testing; names show "(T9)"/"(UT)".
+- **Icons** (`client/src/assets.rs`): keys "Sword/9", "Sword/UT"; until real art, `read_icons`
+  makes them from the T6 (Signet) picture tinted per tier (`HIGH_TINT`, `tint_rgba`). Slots show
+  "T9"/"UT".
+- **Permadeath at any level** (`World::permadeath`: no level check). Client sets
+  `fell_for_good` on every death; Stats tab always shows "Permadeath"; Graveyard text no longer
+  says "at the highest level".
+- **Danger edges** (`terrain::DANGER_EDGES`, `danger_band`, `Terrain::danger_edge`): minimap
+  lines at rings 3/5/7/9 green/yellow/orange/red, purple at 15 (for later); width grows when
+  zoomed out. Crossing into another band shows a 2.6 s note at y 74 (under boss bars).
+- **Combat timer**: the big WILDERNESS banner is gone; a small "Combat  N s" box with a bar in
+  the view's top-right corner, only in the Wilderness while teleport is blocked, red for a
+  moment when R is pressed early.
+- **Found on the way**: `World::hurt_monster` multiplied damage by crit/slayer percent in i32,
+  so a 100M admin strike wrapped negative once a resident carried better gear; now i64,
+  capped. That was why `residents_leave_the_abyss_when_its_boss_falls` failed after the loot change.
+- Tests: `item::tests::high_tiers_and_untiered` (new), loot/final-boss/id tests updated, kernel
+  permadeath tests now kill a level 3 character, pet guard test uses a 60-damage shot (200
+  killed the level 1 test character for good). `cargo test --release` green.
+- Checked on a local server: T7/T9/T10/UT items given by admin show tinted icons and tier tags;
+  minimap shows the coloured edges at danger 7; a level 1 death reads FALLEN FOR GOOD and drops
+  everything. Screenshots: project files `previews/tiers/`.

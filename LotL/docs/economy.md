@@ -28,7 +28,7 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
   free pack slot (`ACT_SPLIT`, `Command::SplitCoins`), or offer it whole on an open trade.
 - **Player trades**: coins trade like any item, a stack at a time (split one to give an exact
   amount). Received coins join the carried stack.
-- **Death**: costs no gold (no carried-gold loss, no repair fee). A max-level permadeath drops
+- **Death**: costs no gold (no carried-gold loss, no repair fee). A permadeath (any level since 2026-12-13) drops
   the carried coins with the rest of the pack into public bags; the bank's coins are safe.
   Coins in a bag that runs out are burned in the ledger.
 - **Old saves** (no `econ=2` field): carried gold is banked and every amount (bank, offer
@@ -72,6 +72,7 @@ numbers times `town::GOLD_SCALE`; item worths have their own table below.
 - Sells **everything** plain (`town::shop_catalogue`): potions, tinctures, every weapon /
   ability / armour / ring of every tier for every class (My class / All classes toggle), every
   non-legendary key, the Bank Expansion. Not: Gold Pouch, eggs, materials.
+- The Shop sells every tiered piece up to T10 but never Untiered items; every price is capped at `MAX_PRICE` (2B).
 - Prices (`town::shop_cost`): gear and rings 2x their worth, keys 1.5x, potions 1,000,
   tinctures 5,000, bank expansion 750,000. Always above the Market default. Up to 100 consumables at a time.
 - **Never buys** anything.
@@ -107,6 +108,8 @@ After the OSRS Grand Exchange:
 | Herb / Ore / Essence / Potion | 200 / 400 / 2,500 / 800 | fractions of a cent |
 | Tinctures | 4,000 (shop 5,000) | |
 | Weapons T0..T6 | 1K, 6K, 30K, 120K, 400K, 1.2M, 3.5M | up to $3.50 |
+| Weapons T7..T10, UT (2026-12-13, Claude's first pass) | 8M, 18M, 40M, 90M; UT 250M | up to $90 / $250 |
+| Rings T4, T5 (Platinum, Mythril) | 5M, 15M | |
 | Abilities and armour | 4/5 of the weapon of their tier | |
 | Rings T0..T3 | 8K, 50K, 300K, 1.5M | |
 | Rarity multiplier | Common 1x, Uncommon 2x, Rare 5x, Legendary 20x, Divine 100x; x3 for a unique | a Divine unique T6 weapon ~1B ($1,000) |

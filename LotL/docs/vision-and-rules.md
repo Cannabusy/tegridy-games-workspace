@@ -112,7 +112,9 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - Max level 20. **Prestige** (2026-12-11) at the Ascendant NPC in Pocket Dim: a max-level
   character goes back to level 1 and picks one stat raised for good (+1; +5 for HP/MP is
   Claude's reading, unconfirmed), at most 20 picks, per character.
-- (2026-12-12) **Permadeath anywhere once a character is max level** (a grace period for early
+- (2026-12-13) **Permadeath at any level**, anywhere (replaces the max-level grace period
+  below). *Built 2026-12-13.*
+- (2026-12-12, superseded 2026-12-13) **Permadeath anywhere once a character is max level** (a grace period for early
   game). On such a death, gear and inventory drop to the world for anyone to take; prestige and
   stat-potion gains are lost. The memorial is the Graveyard. *Built 2026-12-12* (the character
   starts again at level 1 in its slot; see gameplay.md "Death").
@@ -132,6 +134,16 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   styles: ability items in other styles, swapped with the pack keys.
 - (2026-12-12) **Ninja is the next class**; 4-6 more classes after that. Existing classes may
   change, but only after the full game loop is done.
+
+- (2026-12-13) **Tiers to T10 plus Untiered (UT)**: six tiers was too few. UT items are the
+  rarest, most overpowered or strangest pieces, only from event bosses or (later) the
+  highest-level dungeons. Austin will send icons and names, then refine every item for every
+  class. *Built 2026-12-13 with placeholder names and tinted icons.*
+- (2026-12-13) **Danger past 10 later**: push the boundaries out to level 20; levels 10-20 drop
+  T6-T10. Minimap borders green/yellow/orange for harder areas, red at 10 (the ditch), purple
+  at 15. *Borders built 2026-12-13; danger past 10 is planned.*
+- (2026-12-13) **Combat/teleport timer small and out of the way**: notify on crossing a
+  boundary, show the timer only in combat, in a top corner. *Built 2026-12-13.*
 
 ### World and bots
 

@@ -39,7 +39,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 
 - **Ten danger rings** (`terrain::RINGS`), one monster tier each; harder outward. The red
   **Wilderness Ditch** is ring 9 (`WILD_RING`); beyond it is the Wilderness (teleport needs 10 s
-  out of combat). Roads are 18% faster (`ROAD_SPEED_PCT` 118) for characters only.
+  out of combat). **Danger edges** (2026-12-13, `terrain::DANGER_EDGES`, `Terrain::danger_edge`):
+  the minimap draws a line where rings 3 (green), 5 (yellow), 7 (orange) and 9 (red, the
+  ditch) start, and purple at 15 once danger goes past 10 (Austin plans danger up to 20, with
+  levels 10-20 dropping T6-T10). Roads are 18% faster (`ROAD_SPEED_PCT` 118) for characters only.
 - **Ten regions** (`shared/src/zones.rs`, warped Voronoi cells, each allowed only in a span of
   rings so they get harsher outward), each with its own ground, enemies and lair boss
   (`content/world.json` `regions`):

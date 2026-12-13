@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-12. Austin's priority: **finish the full game loop first**, then polish and
+Updated 2026-12-13. Austin's priority: **finish the full game loop first**, then polish and
 change classes. Move items between sections as work lands, with the date.
 
 ## Done (as of 2026-12-12, protocol 39)
@@ -25,9 +25,14 @@ change classes. Move items between sections as work lands, with the date.
   reopens as a new island from a new seed (2026-12-12, protocol 37).
 - Pets (58 species, incubator, abilities), four hideout crafting stations with 3 tiers.
 - Prestige at the Ascendant (max 20 picks).
-- Max-level permadeath anywhere (gear to public bags, prestige and elixirs wiped, restart at
-  level 1), the account Graveyard on the character screen, and Elixirs (+1 stat potions with
-  per-class caps) (2026-12-12).
+- Permadeath anywhere (gear to public bags, prestige and elixirs wiped, restart at level 1),
+  the account Graveyard on the character screen, and Elixirs (+1 stat potions with per-class
+  caps) (2026-12-12). At any level since 2026-12-13 (was max level only).
+- Tiers T0-T10 (abilities T8, rings T5) and Untiered (UT) items (2026-12-13, protocol 45): no
+  new ids (the `Gear` tier byte), placeholder names and tinted icons, T7-T8 from bosses, UT from
+  event bosses and the Abyss's last boss, prices to 90M (UT 250M). Minimap danger edges
+  (green 3, yellow 5, orange 7, red 9, purple 15), a crossing note instead of the Wilderness
+  banner, and a small top-right combat timer only while it runs.
 - Daily missions at the Wayfinder, world events with holiday-season bosses, a monthly battle
   pass (premium for gold until Steam) and a 28-day login calendar (2026-12-12, protocol 39).
 - Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles,
@@ -60,6 +65,10 @@ this documentation). Now:
   everywhere, pets window abilities scroll, Stats tab prestige shows just "+3" and the
   character preview is centred and fitted. Still open: daily missions pay up to 75K a day
   (15K x3 + 30K bonus, ~2.25M a month), more than the calendar and pass together.
+- 2026-12-13, Austin's same message, other jobs: Warlord Gorak (and bosses generally) must not
+  return to centre and heal when a player only reaches the edge of his room behind the posts;
+  residents sometimes pace back and forth in a short line inside a boss area for ~10 s before
+  pathing on.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 
@@ -67,20 +76,28 @@ this documentation). Now:
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the
    new x1000 prices, elixir caps, mission rewards, permadeath feel).
-2. **Safety net**: TLS for game traffic, off-site backups, save on shutdown/crash, password
+2. **Item refine pass** (Austin, 2026-12-13: next set of tasks): he sends icons, names and
+   screenshots of items to remove or change; then every item for every class is refined. Swap
+   the T7-T10 and UT placeholder names (`item::WEAPON_NAMES` etc., `UT_ITEMS`) and tinted icons
+   for his (index keys "Sword/9", "Sword/UT"); maybe UT rings; tune tier prices and UT odds.
+3. **Danger past 10** (Austin, 2026-12-13): push the realm's boundaries out to danger 20
+   (more rings or a further zone), levels 10-20 drop T6-T10 (`gear_tier_for` already maps it),
+   purple minimap edge at 15, and the highest-level dungeons that drop UT items. Needs monster
+   tiers past 10 (`config::MAX_TIER` = `terrain::RINGS`, `DROPS`, `GEAR_DROP_PCT`).
+4. **Safety net**: TLS for game traffic, off-site backups, save on shutdown/crash, password
    change.
-3. **Real payments** with Steam (Austin, 2026-12-12: wait for Steam, no Stripe/PayPal):
+5. **Real payments** with Steam (Austin, 2026-12-12: wait for Steam, no Stripe/PayPal):
    Purchase Gold and the premium battle pass. Unique seasonal items with their own art for
    the holiday events.
-4. **Onboarding**: new-account tutorial (Austin: teach through tooltips and a tutorial, not
+6. **Onboarding**: new-account tutorial (Austin: teach through tooltips and a tutorial, not
    on-screen text).
-5. **Classes**: Ninja next, then 4-6 more; deduplicate gear by sharing families (Shop/Market
+7. **Classes**: Ninja next, then 4-6 more; deduplicate gear by sharing families (Shop/Market
    lists get shorter). Requires the wire and item-id work below. Re-export classes from
    Herosmith with Layers for true run-and-shoot.
-6. **Content**: more enemies (39 kind slots left), more dungeons with styles and portal
+8. **Content**: more enemies (39 kind slots left), more dungeons with styles and portal
    themes, character skins, ability looks by tier, icons for quiver/bolt case/baton.
-7. **Moderation/community**: report-player, leaderboards, analytics.
-8. **Platform**: Steam (SDK in hand, awaiting approval), scaling beyond one VPS, worlds on
+9. **Moderation/community**: report-player, leaderboards, analytics.
+10. **Platform**: Steam (SDK in hand, awaiting approval), scaling beyond one VPS, worlds on
    other machines seeing each other (today all sharing is via the local accounts folder).
 
 ## Constraints to plan around
@@ -88,7 +105,8 @@ this documentation). Now:
 - **Ninth class needs a protocol change**: the entity record carries class in 3 bits (8
   classes, all used). Widen it once for all planned classes (`protocol::char_bits`).
 - **Item ids are one byte and nearly full**: ids 137-139, 218-231, 240-249 and 251-255 (32) are
-  free; elixirs took 232-239 and coins 250. Each class with its own weapon + ability family takes 16 ids. Ninja fits;
+  free; elixirs took 232-239 and coins 250. T7-T10 and UT took none (tier byte on the T6 ids
+  and each family's eighth id). Each class with its own weapon + ability family takes 16 ids. Ninja fits;
   4-6 more do not, unless they share families (Austin's dedupe goal) or the base id grows
   (a save-format and wire decision). Never renumber ids.
 - **Enemy kinds**: 7 bits, 128 max, 89 used.
