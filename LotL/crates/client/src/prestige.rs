@@ -78,8 +78,9 @@ impl Prestige {
         if !self.open {
             let p = "Space   Speak to the Ascendant";
             let tw = body.width(p) + 28;
-            c.panel((view_w - tw) / 2, vh - 96, tw, 36, PANEL, ACCENT);
-            c.text(body, (view_w - tw) / 2 + 14, vh - 90, p, FROST);
+            let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
+            c.panel(x, y, tw, 36, PANEL, ACCENT);
+            c.text(body, x + 14, y + 6, p, FROST);
             return (None, false);
         }
         let done = prestiges(&g.prestige);

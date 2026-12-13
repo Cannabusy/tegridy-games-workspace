@@ -191,6 +191,12 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   character previews. Verify at `--size 2560x1369` (Austin plays a 1280x684 view at 2x).
   Nothing may run past a window; long text wraps and scrolls (`textbox.rs`).
 - Teach mechanics through tooltips (right-click hints), not on-screen text.
+- (2026-12-13) **No control hints in popups** (loot panel, bank, chat line): controls are
+  listed only in Settings > Controls; a newcomer tutorial comes later. Chat box and Space
+  prompts sit at the bottom with the same gap as the chat's side margin.
+- (2026-12-13) **Server announcements are short and shown once** across the top (e.g. "Server
+  restart in 10 min"), never repeated and never in chat. Nothing at the top overlaps: an
+  announcement hides the boss bar and banners, then fades away and reveals them.
 - Use Austin's own art wherever he supplies it (portals, stations, bags, keepers, tab icons,
   coin icons); he called hand-made station art "garbage".
 - Portal mapping: Starlit/Solar rifts for realm gates and ways out; Verdant low dungeons, Tide

@@ -86,6 +86,8 @@ struct Args {
     stop: Option<String>,
     /// Headless: walk to a station (shop, exchange, bank, pets) and open it.
     station: Option<String>,
+    /// Headless: keep the chat line open (to see the open box).
+    chat_open: bool,
     /// Headless: say this in chat once in the world.
     say: Option<String>,
     /// Headless: open this side-panel tab (inventory, equipment, stats, social).
@@ -106,7 +108,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -120,6 +122,7 @@ fn args() -> Args {
             "--content" => a.content = it.next(),
             "--menu" => a.menu = it.next(),
             "--station" => a.station = it.next(),
+            "--chat-open" => a.chat_open = true,
             "--say" => a.say = it.next(),
             "--tab" => a.tab = it.next(),
             "--report" => a.report = it.next(),
@@ -675,6 +678,9 @@ fn main() {
                     link.send(&lw_protocol::chat::encode_say(first.trim()));
                     args.say = rest;
                     last_said = now;
+                }
+                if args.chat_open && args.say.is_none() && !talk.typing {
+                    talk.start("");
                 }
             }
             if let Some(t) = args.tab.as_deref() {

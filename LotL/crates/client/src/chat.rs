@@ -129,7 +129,8 @@ impl Chat {
     pub fn draw(&mut self, c: &mut Canvas, art: &Art, ev: &Events, lines: &[Line], view_w: i32, now: f64, filter: bool) {
         let small = &art.small;
         let w = (view_w * 2 / 5).clamp(300, 460);
-        let (x, bottom) = (10, c.h as i32 - 34);
+        // The same gap below the box as beside it (Austin, 2026-12-13).
+        let (x, bottom) = (MARGIN, c.h as i32 - MARGIN);
         let row = small.line;
         // Closed, the chat is only a box with a hint (and how many lines came in since it
         // was last open); Enter opens it with the lines (Austin, 2026-12-11).
@@ -141,6 +142,7 @@ impl Chat {
             c.shade(x, by - 2, bw, row + 8, 0x05080C, 140);
             c.outline(x, by - 2, bw, row + 8, 0x2C4458);
             c.text(small, x + 10, by + 2, &hint, if unread > 0 { RESIN } else { MUTE });
+            BOX.set((x + bw, by - 2));
             self.rect = (0, 0, 0, 0);
             self.names.clear();
             let _ = ev;
@@ -217,11 +219,32 @@ impl Chat {
             let caret = if (now * 2.0) as i64 % 2 == 0 { "|" } else { "" };
             let shown = tail(small, &self.draft, w - 30);
             c.text(small, x + 8, iy + 2, &format!("{shown}{caret}"), 0xF2F6FA);
-            if self.draft.is_empty() {
-                c.text(small, x + 14, iy + 2, "Say something. /w name to whisper, /c to your clan. Enter sends.", MUTE);
-            }
         }
-        self.rect = (x, y - 4, w, h + 4 + 34 - 12);
+        self.rect = (x, y - 4, w, h + 4);
+        BOX.set((x + w, y - 4));
+    }
+}
+
+/// The gap between the chat box and the view's left and bottom edges.
+pub const MARGIN: i32 = 10;
+
+thread_local! {
+    /// The chat box's right edge and top, as last drawn: the Space prompts keep clear of it.
+    static BOX: std::cell::Cell<(i32, i32)> = const { std::cell::Cell::new((0, i32::MAX)) };
+}
+
+/// Where a Space prompt `w` x `h` goes: at the bottom middle of a view `view_w` wide, as far
+/// from the bottom as the chat box (Austin, 2026-12-13). Beside the chat box when the middle
+/// would cover it, above it when there is no room beside.
+pub fn prompt_at(view_w: i32, view_h: i32, w: i32, h: i32) -> (i32, i32) {
+    let (right, top) = BOX.get();
+    let (x, y) = ((view_w - w) / 2, view_h - MARGIN - h);
+    if x >= right + MARGIN {
+        (x, y)
+    } else if right + MARGIN + w <= view_w - MARGIN {
+        (right + MARGIN, y)
+    } else {
+        (x, top - MARGIN - h)
     }
 }
 

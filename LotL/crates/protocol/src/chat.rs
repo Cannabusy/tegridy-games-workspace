@@ -55,6 +55,10 @@ pub const KIND_NOTICE: u8 = 3;
 pub const KIND_TRADE: u8 = 4;
 /// Said to your clan (`/c text`), from this world or another (then `id` is `NOBODY`).
 pub const KIND_CLAN: u8 = 5;
+/// A server announcement (an admin's, or the update heads-up): the client shows it once
+/// across the top of the view, hiding the boss bar and banners while it stands, and never
+/// puts it in chat (Austin, 2026-12-13).
+pub const KIND_ANNOUNCE: u8 = 6;
 
 /// A line of chat as the client gets it. `id` is the speaker's character (its entity id on
 /// this world), or `NOBODY` for a whisper from another world or a notice.

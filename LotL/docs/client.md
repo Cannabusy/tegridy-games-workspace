@@ -39,7 +39,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | `prestige.rs` | The Ascendant window |
 | `chat.rs` | Chat box |
 | `admin.rs`, `report.rs` | Admin panel, bug button |
-| `restart.rs` | Restart countdown banner |
+| `restart.rs` | Top-of-view announcements and the restart countdown; `taken` hides the boss bar and event banner while they stand |
 | `cursor.rs` | Game-drawn cursors (White/Gold/Green cross, Blue ring, Red dot, Arrow, system) |
 | `audio/` | Mixer, MP3 decoder, synth placeholders, WAV, waveOut output |
 
@@ -57,7 +57,14 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Tabs** (`ui::Tab`): Inventory (20-slot pack), Gear (equipment round a large character),
   Stats (portrait, XP, stat rows with explanations, prestige picks in purple), Social (Friends,
   Clan and Ignored pages). Dragging an item over a tab opens it.
-- Loot underfoot opens in a panel beside the sidebar. Status chips at the bottom middle.
+- Loot underfoot opens in a panel beside the sidebar (just "Loot", no control hints).
+- **Space prompts** (portals, stations, NPCs) sit at the bottom middle, 10 px from the bottom
+  like the chat box (`chat::prompt_at`; beside the open chat when the middle would cover it).
+  Status chips just above them. No on-screen control hints anywhere (loot, bank, chat): they
+  live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13).
+- **Top of the view**: one thing at a time. A server announcement (6 s) beats the restart
+  countdown, which beats the boss bar and event banner; with a boss bar up the countdown shows
+  6 s, steps aside, and returns for its last 10 s.
   Gold counter top-left (small, no background, "+N" floats up). Bug button top-right.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
 - **No Wilderness banner** (2026-12-13): crossing a danger edge shows a short note ("Danger 5",

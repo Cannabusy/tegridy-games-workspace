@@ -17,12 +17,11 @@ pub const RESTART_MAX_SECS: u64 = 3600;
 pub const RESTART_FILE: &str = "restart";
 /// A heads-up file, beside `users.tsv`: the release writes it (its first line a Unix time)
 /// as soon as a build starts, about ten minutes before the countdown; each world tells its
-/// players in chat that an update is coming, and again every `SOON_REPEAT_SECS` while it
-/// stands. The release removes it when the server restarts.
+/// players once, as an announcement across the top of the view (`chat::KIND_ANNOUNCE`), never
+/// in chat (Austin, 2026-12-13). The release removes it when the server restarts.
 pub const SOON_FILE: &str = "update-soon";
-pub const SOON_REPEAT_SECS: u64 = 180;
-/// What players are told.
-pub const SOON_TEXT: &str = "[Server] An update is on its way: the server restarts in about 10 minutes. A countdown follows a minute before.";
+/// What players are told: short.
+pub const SOON_TEXT: &str = "Server restart in 10 min";
 
 pub fn encode(secs_left: u16) -> Vec<u8> {
     let mut out = vec![S_RESTART];

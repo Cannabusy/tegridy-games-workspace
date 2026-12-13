@@ -198,8 +198,9 @@ impl Windows {
         } else if !self.missions && !self.pass {
             let p = "Space   Speak to the Wayfinder";
             let tw = art.body.width(p) + 28;
-            c.panel((view_w - tw) / 2, vh - 96, tw, 36, PANEL, ACCENT);
-            c.text(&art.body, (view_w - tw) / 2 + 14, vh - 90, p, FROST);
+            let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
+            c.panel(x, y, tw, 36, PANEL, ACCENT);
+            c.text(&art.body, x + 14, y + 6, p, FROST);
         }
         if self.missions {
             over |= self.missions_window(c, art, g, ev, view_w, &mut out);
@@ -391,11 +392,12 @@ impl Windows {
 /// until the boss itself is in sight (then its health bar takes over, with the time left), and
 /// not while another boss's health bar is up (Austin: no UI over UI).
 /// Just the name, health and time left (Austin, 2026-12-13).
+/// A server announcement or the restart countdown hides it while it stands.
 pub fn banner(c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64) {
-    let e = &g.journal.event;
-    if !e.active || !g.journal.have || g.inside().is_some() || g.map.realm_of(g.pos) != Some(e.realm as usize) || event_boss_seen(g) || g.boss_in_sight() {
+    if !banner_wanted(g) || crate::restart::taken(g, now) {
         return;
     }
+    let e = &g.journal.event;
     let name = &g.content.monster(e.boss).name;
     let line = format!("{name}   {}%   {}", e.hp_pct, clock(g.journal.event_left(now)));
     let color = jn::SEASON_COLORS[e.season as usize % jn::SEASON_COLORS.len()];
@@ -405,6 +407,12 @@ pub fn banner(c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64) {
     c.shade(x, y, tw, 22, 0x000000, 140);
     c.fill(x, y, tw, 2, color);
     c.text(&art.small, x + 12, y + 3, &line, color);
+}
+
+/// True when the world event's banner would show (see `banner`).
+pub fn banner_wanted(g: &Game) -> bool {
+    let e = &g.journal.event;
+    e.active && g.journal.have && g.inside().is_none() && g.map.realm_of(g.pos) == Some(e.realm as usize) && !event_boss_seen(g) && !g.boss_in_sight()
 }
 
 /// True when the world event's boss is among the things you can see.

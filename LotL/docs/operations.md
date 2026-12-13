@@ -56,8 +56,8 @@ linked by `crates/winres.rs`.
 (default on), `warn_secs` (in-game countdown, default 60), `wipe_saves` (wipes all live data and
 backups; used once on 2026-12-11).
 
-1. **heads_up**: writes `~/live/data/update-soon`; worlds say "update in about 10 minutes" in
-   chat every 3 min.
+1. **heads_up**: writes `~/live/data/update-soon`; each world announces "Server restart in 10
+   min" once across the top of the view (not in chat).
 2. **linux**: tests, builds the server and the `lotl-release` tool, installs the tool on the
    VPS and reads the public signing key.
 3. **windows**: builds `LotL.exe` (with `vars.LOTL_SERVER` = `play.tegridy.games:7777` and

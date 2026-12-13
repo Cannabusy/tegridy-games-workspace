@@ -747,7 +747,6 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if bag {
         skin::boxed(c, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3 + 2);
         c.text(small, loot_x, loot_y - 22, "Loot", FROST);
-        c.text(small, loot_x + small.width("Loot") + 8, loot_y - 22, "drag or double-click", MUTE);
     }
     let over_view_ui = bag && inside(ev, loot_rect.0, loot_rect.1, loot_rect.2, loot_rect.3);
     let quick = AT_QUICK..AT_QUICK + quick_n as u8;
@@ -1381,13 +1380,13 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             Some(Here::Dungeon { kind, players, .. }) if g.content.dungeon(kind).overgrown() => Some(format!("Space   Enter {}   (tier {}, {}/{} inside)", g.content.dungeon(kind).name, g.content.dungeon(kind).tier, players, dungeon::cap(g.content.dungeon(kind)))),
             Some(Here::Dungeon { kind, secs, players }) => Some(format!("Space   Enter {}   ({} s left, {}/{} inside)", g.content.dungeon(kind).name, secs, players, dungeon::cap(g.content.dungeon(kind)))),
             Some(Here::Exit) => Some("Space   Leave, back to where you came in".to_string()),
-            None if bag => Some("Loot: drag it to your pack, or double-click".to_string()),
             None => None,
         };
         if let Some(text) = prompt {
             let tw = body.width(&text) + 28;
-            skin::boxed(c, (vw - tw) / 2, vh - 120, tw, 36);
-            c.text(body, (vw - tw) / 2 + 14, vh - 114, &text, FROST);
+            let (px, py) = crate::chat::prompt_at(vw, vh, tw, 36);
+            skin::boxed(c, px, py, tw, 36);
+            c.text(body, px + 14, py + 6, &text, FROST);
         }
         // Status effects on you: a chip each in a row at the bottom middle of the view, good
         // ones first, debuffs red-edged.
@@ -1404,7 +1403,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if !on.is_empty() {
             let ws: Vec<i32> = on.iter().map(|(n, _, _)| small.width(n) + 18).collect();
             let total: i32 = ws.iter().sum::<i32>() + 6 * (ws.len() as i32 - 1);
-            let (mut sx, sy) = ((vw - total) / 2, vh - 70);
+            // Just above where the Space prompts sit.
+            let (mut sx, sy) = ((vw - total) / 2, vh - crate::chat::MARGIN - 36 - 6 - 22);
             for ((name, col, bad), &tw) in on.iter().zip(&ws) {
                 let (name, col, bad) = (name.as_str(), *col, *bad);
                 c.shade(sx, sy, tw, 22, 0x0A0E14, 190);
@@ -1420,8 +1420,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.label(body, (vw - body.width(&msg)) / 2, vh / 2 - 120, &msg, EMBER);
         }
     }
-    // A boss in sight shows its name, health and phase across the top.
-    if let Some(r) = g.boss_bar() {
+    // A boss in sight shows its name, health and phase across the top (unless a server
+    // announcement or the restart countdown has the top just now).
+    if let Some(r) = g.boss_bar().filter(|_| !crate::restart::taken(g, now)) {
         let d = g.content.monster(r.kind());
         let (bw, bx) = (420.min(vw - 40), (vw - 420.min(vw - 40)) / 2);
         let phase = d.phase_at(r.hp31() as i32 * 100 / 31) + 1;
@@ -2053,7 +2054,10 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 ("Q / E", "Turn the camera"),
                 ("Z", "Camera back to north"),
                 ("Mouse wheel", "Zoom"),
-                ("Enter", "Chat (/w name to whisper)"),
+                ("Drag an item", "Move it (loot, pack, bank, gear)"),
+                ("Double-click an item", "Take loot, equip, use, move to bank"),
+                ("Right-click an item", "Equip, take off, drink or use"),
+                ("Enter", "Chat (/w name to whisper, /c clan)"),
                 ("F3", "Performance panel"),
                 ("Esc", "Menu"),
             ];

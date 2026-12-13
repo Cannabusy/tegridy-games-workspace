@@ -275,7 +275,8 @@ pub struct Game {
     pub mouse: (i32, i32),
     /// The admin panel's contents, when the server has sent them (admin accounts only), and a
     /// count of how many times it has: a new one opens the panel.
-    /// A restart the server has warned of (the banner).
+    /// The top-of-view announcements: a restart the server has warned of (the countdown) and
+    /// server announcements.
     pub restart: crate::restart::Restart,
     /// The server closed this session on purpose (`REFUSED_KICKED`, `REFUSED_REPLACED`):
     /// the client must not reconnect by itself.
@@ -780,6 +781,11 @@ impl Game {
             }
             Some(&lw_protocol::chat::S_CHAT) => {
                 if let Some(l) = lw_protocol::chat::decode_line(b) {
+                    // A server announcement goes across the top of the view, not into chat.
+                    if l.kind == lw_protocol::chat::KIND_ANNOUNCE {
+                        self.restart.announce(l.text, arrival);
+                        return;
+                    }
                     // Ignored players say nothing, to you.
                     if l.kind != lw_protocol::chat::KIND_NOTICE && l.kind != lw_protocol::chat::KIND_TO && self.is_ignored(&l.name) {
                         return;

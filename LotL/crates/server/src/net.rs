@@ -303,7 +303,11 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     let log = shared.chat.lock().unwrap();
                     if log.seq > c.chat_seen {
                         let (seen, mine_after, ch) = (c.chat_seen, c.chat_mine_after, c.ch);
-                        for (_, _, line) in log.lines.iter().filter(|(n, to, _)| *n > seen && to.is_none_or(|to| Some(to) == ch && *n > mine_after)) {
+                        for (n, _, line) in log.lines.iter().filter(|(n, to, _)| *n > seen && to.is_none_or(|to| Some(to) == ch && *n > mine_after)) {
+                            // An announcement made before this player joined is not shown late.
+                            if *n <= mine_after && line.len() > 1 && line[0] == lw_protocol::chat::S_CHAT && line[1] == lw_protocol::chat::KIND_ANNOUNCE {
+                                continue;
+                            }
                             ws::write_frame(&mut c.out, ws::OP_BINARY, line, None);
                         }
                         c.chat_seen = log.seq;

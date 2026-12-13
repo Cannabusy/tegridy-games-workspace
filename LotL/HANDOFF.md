@@ -1945,3 +1945,27 @@ Boss1-6, no `dungeon` line (dungeons fall back to `boss`).
   time jumps up.
 - Tests: shipped cfg names real files and plays every shipped track; dungeons get Boss tracks;
   new tracks decode (checked in full once, 4 s in the test); potion sound loads and is soft.
+
+
+### Chat, prompts and announcements cleanup (2026-12-13, protocol 47)
+
+Austin: chat and the Space prompts were too far up from the bottom; the loot popup and the
+"drag or double-click" prompt repeated controls that belong in Settings > Controls; the
+"update in about 10 minutes" chat notice repeated 3-6 times; announcements and the countdown
+overlapped the boss bar.
+- `chat.rs`: box `MARGIN` (10 px) from the left and bottom; no hint text in the typing line.
+  `chat::prompt_at` places every Space prompt (portal, stations, NPCs, pets, workshop) at the
+  bottom middle with the same gap, beside the open chat if the middle would cover it, above it
+  if there is no room. Status chips sit just above the prompts.
+- Removed: loot panel's "drag or double-click", the "Loot: drag it to your pack" prompt, the
+  bank's "Drag items between..." line. Controls page lists drag, double-click, right-click and
+  `/c`.
+- `chat::KIND_ANNOUNCE` (protocol 47): the update heads-up ("Server restart in 10 min",
+  `restart::SOON_TEXT`) is sent once when `update-soon` appears, and admin Announce uses it
+  too. The client shows it across the top for 6 s (`restart.rs`), never in chat; the server
+  does not replay old ones to joiners (`net.rs`). `SOON_REPEAT_SECS` is gone.
+- Countdown banner is one line ("Server restart in 0:42"). `restart::taken` hides the boss bar
+  and the event banner while an announcement or the countdown is down; with a boss bar up the
+  countdown shows 6 s, slides away, and comes back for the last 10 s.
+- Headless: `--station shop:look` (also market/bank/gate) walks up without opening, to see the
+  prompt. Tests: `restart::tests` (announcement once, countdown steps aside for a boss).

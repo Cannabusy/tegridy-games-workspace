@@ -186,7 +186,7 @@ pub fn prompt(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32) -> 
     let Some(st) = near(g).filter(|_| g.workshop.open.is_none()) else { return false };
     let p = format!("Space   Use the {}", ws::NAMES[st as usize]);
     let tw = art.body.width(&p) + 28;
-    let (x, y) = ((view_w - tw) / 2, c.h as i32 - 96);
+    let (x, y) = crate::chat::prompt_at(view_w, c.h as i32, tw, 36);
     let hot = inside(ev, x, y, tw, 36);
     c.panel(x, y, tw, 36, if hot { PANEL_2 } else { PANEL }, ACCENT);
     c.text(&art.body, x + 14, y + 6, &p, FROST);

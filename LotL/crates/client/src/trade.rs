@@ -284,6 +284,8 @@ impl Trade {
     /// For headless tests (`--station shop|exchange|bank`): walk to a station and open it.
     /// Returns where to walk, and an action to send.
     pub fn visit(&mut self, g: &Game, want: &str) -> (Option<u16>, Option<u8>) {
+        // `shop:look` etc.: walk up and stand there without opening it (to see the prompt).
+        let (want, look) = want.split_once(':').map_or((want, false), |(w, l)| (w, l == "look"));
         let l = g.map.lobby();
         let target = match want {
             "bank" if g.map.in_hideout(g.pos) => g.map.chest(0),
@@ -302,6 +304,9 @@ impl Trade {
             _ => return (None, None),
         };
         if g.pos.dist2(target) <= lw_shared::fx::sq(ONE) {
+            if look {
+                return (None, None);
+            }
             match station(g) {
                 Some(Station::HideoutPortal) => return (None, Some(ACT_ENTER)),
                 Some(Station::Chest(_)) => {}
@@ -508,8 +513,9 @@ impl Trade {
             if let Some(p) = prompt {
                 let tw = art.body.width(p) + 28;
                 let vh = c.h as i32;
-                c.panel((view_w - tw) / 2, vh - 96, tw, 36, PANEL, ACCENT);
-                c.text(&art.body, (view_w - tw) / 2 + 14, vh - 90, p, FROST);
+                let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
+                c.panel(x, y, tw, 36, PANEL, ACCENT);
+                c.text(&art.body, x + 14, y + 6, p, FROST);
             }
         }
 
@@ -771,7 +777,6 @@ impl Trade {
         } else {
             c.text(&art.small, x + 16, fy + 10, "Your bank is as big as it gets.", SOFT);
         }
-        c.text(&art.small, x + 16, y + h - 26, "Drag items between your bank and your inventory. Double-click or F to move.", MUTE);
         if let Some(code) = hover.map(|k| st.vault[k]).filter(|&v| v != 0 && self.bank_drag.is_none()) {
             self.tip = crate::ui::item_tip(g, code);
         }

@@ -57,6 +57,10 @@ Everything from Austin's long message of 2026-12-12 has landed (coins and repric
 instances, permadeath/Graveyard/elixirs, clans/mute/minimap, missions/events/battle pass, and
 this documentation). Now:
 
+- 2026-12-13 UI cleanup (protocol 47): chat box and Space prompts at the bottom edge, no
+  control hints in loot/bank/chat, server announcements once across the top (no chat spam),
+  nothing overlaps at the top. Done.
+
 - 2026-12-13 fixes (protocol 44): event boss banner trimmed and shown only in its realm until
   the boss is in sight, blue minimap skull, real realm name in the event notice; bank coin icon
   for big stacks; Market buy limits account-wide; forge Scrap (15% back); "Nexus" gone from realm

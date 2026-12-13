@@ -6,7 +6,9 @@ icons added the same day, protocol 38).
 ## Chat (`client/src/chat.rs`, `protocol/src/chat.rs`)
 
 - Enter opens the line, Enter sends, Esc cancels; while typing, keys go only to chat. Closed,
-  the box is only "Press Enter to chat (N new)".
+  the box is only "Press Enter to chat (N new)". The box sits `chat::MARGIN` (10 px) from the
+  view's left and bottom edges (Austin, 2026-12-13). No hint text in the typing line: chat
+  commands are listed in Settings > Controls.
 - World-wide chat plus clan chat (`/c`; no local or party channels, and no parties at all). Lines are cleaned and
   rate-limited (one per 0.8 s) in the network worker; the server keeps the last 64, joiners get
   the last 8. Lines meant for one player (whispers, notices) go only to them.
@@ -15,8 +17,11 @@ icons added the same day, protocol 38).
 - Profanity filter is client-side (`chat::mask`, Settings, on by default).
 - Chat bubbles float over a speaker for 6 s (Settings `chat_bubbles`).
 - No global chat spam about world events (Austin): realm state is shown quietly on the minimap.
-- Server notices for planned restarts: "update in about 10 minutes" (every 3 min) and the
-  countdown banner (`S_RESTART`).
+- Server announcements (`KIND_ANNOUNCE`: the admin panel's Announce and the release's
+  "Server restart in 10 min" heads-up, sent once) never go into chat: the client shows each
+  once across the top of the view for 6 s (`restart.rs`), hiding the boss bar and event banner
+  while it stands. Joiners do not get old ones. The restart countdown (`S_RESTART`) is a slim
+  "Server restart in 0:42" banner (Austin, 2026-12-13: short, no spam).
 
 ### Slash commands (`protocol/src/chat.rs` `command`)
 
@@ -79,7 +84,7 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
   thread, non-admin requests are dropped silently.
 - Actions: go to, bring, heal, kick, ban / unban (online player or any account name), gold to
   a player's bank (ledgered, max 1M at a time), give an item by base id, spawn an enemy beside
-  you (not in safe places), announce to the world.
+  you (not in safe places), announce to the world (shown across the top, not in chat).
 - Tabs: players, reports, mutes, server.
 - `bans.txt` beside `users.tsv`; the sign-in thread refuses banned accounts (`ACC_BANNED`).
 - **Staff mute** (`AD_MUTE` arg = minutes, 0 = until lifted; `AD_UNMUTE`): an admin-only

@@ -20,7 +20,7 @@ on:
         type: boolean
         default: true
       warn_secs:
-        description: Seconds of in-game restart warning before the server restarts (players also get a heads-up in chat as soon as the build starts)
+        description: Seconds of in-game restart warning before the server restarts (players also get a one-time "Server restart in 10 min" announcement as soon as the build starts)
         type: number
         default: 60
       wipe_saves:
@@ -40,7 +40,7 @@ env:
   LOTL_BUILD: ${{ github.sha }}
 
 jobs:
-  # As soon as a build starts, tell players in chat that an update is on its way (about ten
+  # As soon as a build starts, tell players once (across the top of the view) that an update is on its way (about ten
   # minutes of tests and builds), so they can wrap up; the countdown comes at deploy time.
   heads_up:
     runs-on: ubuntu-24.04
