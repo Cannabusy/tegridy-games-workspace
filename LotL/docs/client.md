@@ -141,11 +141,16 @@ Still painted in code (no art yet): quiver, bolt case, baton icons; robe armour 
 - No crates or system codecs: own MP3 decoder (from minimp3), mixer to 16-bit stereo 48 kHz,
   one winmm `waveOut` stream. Never go back to MCI (it played nothing on Austin's PC).
   Headless and non-Windows builds are silent.
-- Music by place (`content/music/music.cfg`, falls back to broader places): Lobby1-2 (menus,
-  Pocket Dim, hideout), Loop1-2 (realm, dungeons), Elites1-2 (a realm elite within 16 tiles),
-  Boss1-3 (dungeon bosses, the Abyss). Random, never the same track twice in a row. Equal-power
-  crossfades; music dips to 40% under voice lines.
-- Effects: only **your own** attack and ability sounds and UI clicks. Placeholders are made by
+- Music by place (`content/music/music.cfg`, falls back to broader places; Austin's set of
+  2026-12-13): MainMenuLoop (menus), Lobby1-2 (Pocket Dim, hideout), Loop1-3 (realm),
+  Elites1-2 (a realm elite: within 16 tiles of a boss, or within 6 tiles of a live lair's walls,
+  `audio::ELITE_MARGIN`), EventBoss/EventBoss2 (within 16 tiles of the world event's boss),
+  Boss1-6 (every dungeon and the Abyss, one track the whole way through, no switch at stage
+  bosses). Random, never the same track twice in a row. Equal-power crossfades; music dips to
+  40% under voice lines. Tracks are all near -15 LUFS, so no per-track `gain.` lines. A test
+  fails if a file in `content/music` is not played by `music.cfg`.
+- Effects: only **your own** attack and ability sounds, drinks (`potion.wav`, a sip on a quick-slot
+  potion or an elixir) and UI clicks. Placeholders are made by
   code (`synth.rs`); `content/sounds/<name>.wav` replaces one. Paladin, Archer and Hunter use the
   Riot Officer's sounds.
 - Voice lines (`content/sounds/voice/`): NewAccountIntro (new account, once in Pocket Dim; cut

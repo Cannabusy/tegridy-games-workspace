@@ -234,9 +234,12 @@ impl Announcer {
     }
 }
 
-/// Where you are, for the music. A boss within `audio::BOSS_NEAR` tiles starts its fight
-/// music, which lasts until it has been gone `audio::BOSS_LINGER` seconds (`heard` keeps it).
-fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, f64)>) -> audio::Scene {
+/// Where you are, for the music. Inside a dungeon its boss music plays the whole way through
+/// (Austin, 2026-12-13: no switching at every small boss area). Out in a realm, elite music
+/// starts within `audio::ELITE_MARGIN` tiles of a live elite lair's walls, or with a boss (or
+/// the world event's boss) within `audio::BOSS_NEAR` tiles, and lasts until that has been gone
+/// `audio::BOSS_LINGER` seconds (`heard` keeps it: the monster id, and whether it is the event's).
+fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, bool, f64)>) -> audio::Scene {
     if g.map.in_hideout(g.pos) {
         *heard = None;
         return audio::Scene::Hideout;
@@ -245,25 +248,32 @@ fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, f64)>) -> audio::
         *heard = None;
         return audio::Scene::Lobby;
     }
-    let dungeon = g.inside().and(g.dungeon).map(|d| g.content.dungeon(d).id.clone());
+    if let Some(d) = g.inside().and(g.dungeon).map(|d| g.content.dungeon(d).id.clone()) {
+        *heard = None;
+        return audio::Scene::Dungeon(d);
+    }
     let (past, me) = (g.past_tick(now), g.me_at(1.0));
-    let near = g.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).find_map(|(_, e)| {
-        let def = g.content.monster(e.kind());
-        let p = e.at(past);
-        (def.boss && (p.0 - me.0).hypot(p.1 - me.1) < audio::BOSS_NEAR).then(|| def.id.clone())
-    });
-    if let Some(id) = near {
-        *heard = Some((id, now));
+    let event = g.journal.event.active.then_some(g.journal.event.boss);
+    let bosses = || {
+        g.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).filter_map(|(_, e)| {
+            let def = g.content.monster(e.kind());
+            let p = e.at(past);
+            def.boss.then(|| (def.id.clone(), event == Some(e.kind()), (p.0 - me.0).hypot(p.1 - me.1)))
+        })
+    };
+    let near = bosses().filter(|b| b.2 < audio::BOSS_NEAR).min_by(|a, b| a.2.total_cmp(&b.2));
+    // Near a lair whose elite is alive: its walls plus a margin, so the change is not abrupt.
+    let reach = (lw_shared::terrain::LAIR_SIDE as f32) / 2.0 + audio::ELITE_MARGIN;
+    let lair = g.camps.iter().enumerate().any(|(k, c)| c.2 == LAIR_MARK && g.lair_alive(k) && (c.0 + 0.5 - me.0).abs() <= reach && (c.1 + 0.5 - me.1).abs() <= reach);
+    let found = near.or_else(|| lair.then(|| bosses().filter(|b| !b.1).min_by(|a, b| a.2.total_cmp(&b.2)).unwrap_or(("lair".into(), false, 0.0))));
+    if let Some((id, ev, _)) = found {
+        *heard = Some((id, ev, now));
     }
     match heard.clone() {
-        // In a dungeon a boss is a boss fight; out in the realm it is an elite.
-        Some((id, seen)) if now - seen < audio::BOSS_LINGER => return if dungeon.is_some() { audio::Scene::Boss(id, dungeon) } else { audio::Scene::Elite(id) },
+        Some((id, ev, seen)) if now - seen < audio::BOSS_LINGER => return if ev { audio::Scene::Event(id) } else { audio::Scene::Elite(id) },
         _ => *heard = None,
     }
-    match dungeon {
-        Some(d) => audio::Scene::Dungeon(d),
-        None => audio::Scene::Realm(lw_shared::zones::THEME_IDS[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES].to_string()),
-    }
+    audio::Scene::Realm(lw_shared::zones::THEME_IDS[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES].to_string())
 }
 
 /// Plays the game by itself, for testing: through the portal, hunt the nearest monster in
@@ -501,7 +511,7 @@ fn main() {
     audio::start(&dir, settings.sound, !args.headless, beside("sound.log"));
     let mut director = audio::Director::new(audio::MusicMap::load(&dir.join("music")));
     let mut volumes = settings.sound;
-    let mut boss_heard: Option<(String, f64)> = None;
+    let mut boss_heard: Option<(String, bool, f64)> = None;
     let mut announcer = Announcer::default();
     // The camera's turn, in turns: 0 is north up. Q and E turn it; Z sets it straight.
     let mut turn = args.angle / 360.0;

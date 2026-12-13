@@ -46,7 +46,8 @@ change classes. Move items between sections as work lands, with the date.
   stacked enchantment effect, per-class caps on stats from gear, gentler ability heals; and
   three alternative ability styles per class, swapped mid-fight with the pack keys.
 - UI overhaul (dark slate, tabs, minimap icons, drag preview, settings), cursors, audio with
-  Austin's music and voice lines.
+  Austin's music and voice lines (new set 2026-12-13: menu theme, Loop3, Boss4-6, event-boss
+  music; dungeons play boss music throughout; potion sip).
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,
   content.pak, daily backups.
 

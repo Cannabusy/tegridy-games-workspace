@@ -302,6 +302,8 @@ pub struct Game {
     pub insured: Vec<u64>,
     /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
     pub elixirs: lw_shared::class::Elixirs,
+    /// An inventory has come since joining (changes after it are things you did).
+    inv_seen: bool,
     /// Set when this character died for good (every death now): the death screen says so.
     pub fell_for_good: bool,
     pub portals: Vec<Portal>,
@@ -429,6 +431,7 @@ impl Game {
             luck: (0, 0.0),
             insured: Vec::new(),
             elixirs: [0; lw_shared::class::STAT_COUNT],
+            inv_seen: false,
             fell_for_good: false,
             trade: None,
             barter: None,
@@ -667,6 +670,7 @@ impl Game {
                         self.drank = (arrival, kind as u8);
                         let color = crate::vfx::DRINK_COLORS[kind];
                         self.vfx.push(crate::vfx::Vfx::on_me(crate::vfx::VfxKind::Sparkle(color), arrival));
+                        crate::audio::sip();
                     }
                 }
                 self.quick = quick;
@@ -678,15 +682,27 @@ impl Game {
                 // Then the elixirs drunk.
                 let n = lw_shared::class::STAT_COUNT;
                 if let Some(e) = b.get(tail + n..tail + 2 * n) {
+                    // One more drunk than before (not the first inventory): a sip.
+                    let had: u32 = self.elixirs.iter().map(|&x| x as u32).sum();
+                    if self.inv_seen && e.iter().map(|&x| x as u32).sum::<u32>() > had {
+                        crate::audio::sip();
+                    }
                     self.elixirs.copy_from_slice(e);
                 }
                 // Then the Elixir of Fortune's seconds and the insured items.
                 let at = tail + 2 * n;
                 if let Some(l) = b.get(at..at + 2) {
-                    self.luck = (u16::from_le_bytes([l[0], l[1]]), arrival);
+                    let secs = u16::from_le_bytes([l[0], l[1]]);
+                    // More time than was left: one was just drunk.
+                    let left = self.luck.0 as f64 - (arrival - self.luck.1);
+                    if self.inv_seen && secs as f64 > left + 30.0 {
+                        crate::audio::sip();
+                    }
+                    self.luck = (secs, arrival);
                 }
                 let count = b.get(at + 2).copied().unwrap_or(0) as usize;
                 self.insured = b.get(at + 3..at + 3 + 8 * count).map_or(Vec::new(), |r| r.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect());
+                self.inv_seen = true;
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
                     .take(b[INV_HEAD] as usize)

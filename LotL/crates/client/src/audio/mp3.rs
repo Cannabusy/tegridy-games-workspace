@@ -1282,7 +1282,7 @@ mod tests {
 
     #[test]
     fn the_shipped_tracks_decode_to_real_music() {
-        for name in ["Boss1.mp3", "Lobby1.mp3"] {
+        for name in ["Boss1.mp3", "Lobby1.mp3", "Boss4.mp3", "Boss5.mp3", "Boss6.mp3", "EventBoss.mp3", "EventBoss2.mp3", "Loop3.mp3", "MainMenuLoop.mp3"] {
             let mut s = Stream::new(track(name)).unwrap();
             assert_eq!((s.rate, s.channels), (48000, 2), "{name}");
             let mut out = Vec::new();

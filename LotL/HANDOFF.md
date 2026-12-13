@@ -1928,3 +1928,20 @@ of their stock value, so they are left out of the death bags and returned at res
 - Tests: `insurance_keeps_items_through_one_death`, `fortune_elixir_and_loot_enchant` (kernel).
   Full suite passed (one earlier run had the audio mixer's ducking test fail once; it passed on
   the re-run, unrelated).
+
+### New music set, dungeon/elite music rules, potion sip (2026-12-13)
+
+Austin sent a fully new set (music.zip): MainMenuLoop, Lobby1-2, Loop1-3, Elites1-2, Boss1-6,
+EventBoss/EventBoss2 (old files were identical, all kept; none dropped). `music.cfg`: menu =
+MainMenuLoop, realm = Loop1-3, elite = Elites1-2, new `event` place = EventBoss1-2, boss =
+Boss1-6, no `dungeon` line (dungeons fall back to `boss`).
+- Dungeons: `music_scene` returns `Scene::Dungeon` for the whole visit (Scene::Boss is gone), so
+  one boss track plays from entrance to exit instead of switching at each stage boss.
+- Realm elites: elite music also starts within `audio::ELITE_MARGIN` (6) tiles outside a live
+  lair's walls (camps with `LAIR_MARK` + `lair_alive`), besides the old 16-tile boss radius;
+  6 s linger unchanged. The world event's boss plays `event` music (`Scene::Event`).
+- `content/sounds/potion.wav` (Austin's, peak about -13 dBFS, softer than attacks) plays via
+  `audio::sip()` when a quick-slot drink is confirmed, the elixir count goes up, or the Elixir of Fortune's
+  time jumps up.
+- Tests: shipped cfg names real files and plays every shipped track; dungeons get Boss tracks;
+  new tracks decode (checked in full once, 4 s in the test); potion sound loads and is soft.

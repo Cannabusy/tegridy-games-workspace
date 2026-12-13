@@ -11,6 +11,7 @@ same name replaces one (16-bit or float PCM, any rate, mono or stereo).
   attack.wav           any attack with no sound of its own (a weapon whose own projectile
                        has no sound plays its family's usual shot sound first)
   click.wav            a button
+  potion.wav           drinking a potion or an elixir (Austin's sip)
   voice/<name>.wav     voice lines (the Voice volume); none yet
 
 Only your own character's attacks make a sound: never other players', residents' or monsters'.

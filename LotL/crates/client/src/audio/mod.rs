@@ -1,10 +1,10 @@
 //! Sound and music.
 //!
 //! - Music follows where you are: the menus, Pocket Dim, your hideout, each region of a realm,
-//!   each dungeon, and boss fights. `content/music/music.cfg` maps places to tracks (see the
-//!   comments in it); a new place changes track with a crossfade, and a track left for a boss
-//!   fight carries on where it was afterwards.
-//! - Effects: your own attacks and abilities, and the interface. Placeholder sounds are made
+//!   each dungeon (its boss music the whole way through), realm elites and the world event's
+//!   boss. `content/music/music.cfg` maps places to tracks (see the comments in it); a new
+//!   place changes track with a crossfade.
+//! - Effects: your own attacks, abilities and drinks, and the interface. Placeholder sounds are made
 //!   here by code (`synth.rs`); a `.wav` in `content/sounds/` with the same name replaces one.
 //!   Only the local player's actions are ever played, never other players', residents' or
 //!   monsters'.
@@ -223,6 +223,11 @@ pub fn cast(shot: Option<&str>) {
     send(Cmd::Play { name, or: "attack".into(), ch: Channel::Effects, gain: 1.0, vary: false });
 }
 
+/// Drinking a potion or an elixir: a quiet sip (`content/sounds/potion.wav`).
+pub fn sip() {
+    send(Cmd::Play { name: "potion".into(), or: String::new(), ch: Channel::Effects, gain: 1.0, vary: true });
+}
+
 /// An interface sound.
 pub fn ui(name: &'static str) {
     send(Cmd::Play { name: name.to_string(), or: String::new(), ch: Channel::Ui, gain: 1.0, vary: false });
@@ -285,12 +290,12 @@ pub enum Scene {
     Hideout,
     /// A region of a realm, by its id.
     Realm(String),
-    /// A dungeon, by its id.
+    /// Inside a dungeon, by its id: its boss music plays the whole way through.
     Dungeon(String),
-    /// A dungeon boss: its monster id, and the dungeon it is in.
-    Boss(String, Option<String>),
     /// A realm elite (a lair's boss or a region boss), by its monster id.
     Elite(String),
+    /// The world event's boss, by its monster id.
+    Event(String),
 }
 
 impl Scene {
@@ -300,26 +305,14 @@ impl Scene {
             Scene::Lobby => vec!["lobby".into()],
             Scene::Hideout => vec!["hideout".into(), "lobby".into()],
             Scene::Realm(r) => vec![format!("realm.{r}"), "realm".into()],
-            Scene::Dungeon(d) => vec![format!("dungeon.{d}"), "dungeon".into(), "realm".into()],
-            Scene::Boss(m, d) => {
-                let mut v = vec![format!("boss.{m}")];
-                if let Some(d) = d {
-                    v.extend([format!("dungeon.{d}.boss"), "dungeon.boss".into()]);
-                }
-                v.push("boss".into());
-                // No fight music at all: whatever plays there anyway.
-                match d {
-                    Some(d) => v.extend(Scene::Dungeon(d.clone()).places()),
-                    None => v.push("realm".into()),
-                }
-                v
-            }
+            Scene::Dungeon(d) => vec![format!("dungeon.{d}"), "dungeon".into(), "boss".into(), "realm".into()],
             Scene::Elite(m) => vec![format!("elite.{m}"), "elite".into(), "realm".into()],
+            Scene::Event(m) => vec![format!("event.{m}"), "event".into(), "elite".into(), "realm".into()],
         }
     }
 
     fn is_boss(&self) -> bool {
-        matches!(self, Scene::Boss(..) | Scene::Elite(..))
+        matches!(self, Scene::Elite(..) | Scene::Event(..))
     }
 }
 
@@ -393,12 +386,14 @@ impl Director {
 pub const BOSS_LINGER: f64 = 6.0;
 /// How near a boss must be for its music, in tiles.
 pub const BOSS_NEAR: f32 = 16.0;
+/// How far outside an elite lair's walls its music starts, in tiles (Austin, 2026-12-13: 6).
+pub const ELITE_MARGIN: f32 = 6.0;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const CFG: &str = "menu = Lobby1.mp3, Lobby2.mp3\nlobby = Lobby1.mp3, Lobby2.mp3\nrealm = Loop1.mp3\nrealm.frostlands = Frost.mp3 # cold\ndungeon = Loop1.mp3\nelite = E1.mp3, E2.mp3\nboss = B1.mp3, B2.mp3, B3.mp3\ngain.Loop1.mp3 = 80\n";
+    const CFG: &str = "menu = Lobby1.mp3, Lobby2.mp3\nlobby = Lobby1.mp3, Lobby2.mp3\nrealm = Loop1.mp3\nrealm.frostlands = Frost.mp3 # cold\nelite = E1.mp3, E2.mp3\nboss = B1.mp3, B2.mp3, B3.mp3\ngain.Loop1.mp3 = 80\n";
 
     fn name(t: &Option<(Option<Track>, f32)>) -> Option<String> {
         t.as_ref().and_then(|(t, _)| t.as_ref()).map(|t| t.path.file_name().unwrap().to_string_lossy().into_owned())
@@ -419,7 +414,8 @@ mod tests {
         assert!(d.update(&Scene::Realm("hellscape".into())).is_none());
         assert_eq!(name(&d.update(&Scene::Realm("frostlands".into()))).as_deref(), Some("Frost.mp3"));
         assert_eq!(name(&d.update(&Scene::Realm("wilds".into()))).as_deref(), Some("Loop1.mp3"));
-        // Realm to dungeon: the same track, kept going.
+        // Into a dungeon: boss music, kept the whole way through.
+        assert!(name(&d.update(&Scene::Dungeon("wolf-den".into()))).unwrap().starts_with('B'));
         assert!(d.update(&Scene::Dungeon("wolf-den".into())).is_none());
         // Back to Pocket Dim: the other lobby track this time.
         let again = name(&d.update(&Scene::Lobby)).unwrap();
@@ -432,11 +428,10 @@ mod tests {
         let mut last_boss = String::new();
         let mut seen = std::collections::HashSet::new();
         for _ in 0..30 {
-            d.update(&Scene::Dungeon("demon-pit".into()));
-            let b = d.update(&Scene::Boss("demon-lord".into(), Some("demon-pit".into())));
+            d.update(&Scene::Realm("wilds".into()));
+            let b = d.update(&Scene::Dungeon("demon-pit".into()));
             let n = name(&b).unwrap();
             assert!(n.starts_with('B') && n != last_boss, "{n} after {last_boss}");
-            assert!(b.unwrap().1 < 2.0);
             seen.insert(n.clone());
             last_boss = n;
         }
@@ -444,6 +439,7 @@ mod tests {
         d.update(&Scene::Realm("wilds".into()));
         let e = d.update(&Scene::Elite("old-grizzly".into()));
         assert!(name(&e).unwrap().starts_with('E'));
+        assert!(e.unwrap().1 < 2.0);
         let back = d.update(&Scene::Realm("wilds".into()));
         assert_eq!(name(&back).as_deref(), Some("Loop1.mp3"));
         assert!(back.unwrap().1 > 3.0);
@@ -462,12 +458,27 @@ mod tests {
     fn the_shipped_music_cfg_names_files_that_exist() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
         let m = MusicMap::load(&dir);
-        for place in ["menu", "lobby", "realm", "dungeon", "elite", "boss"] {
-            let tracks = m.places.get(place).unwrap_or_else(|| panic!("music.cfg has no {place}"));
+        for place in ["menu", "lobby", "realm", "elite", "event", "boss"] {
+            assert!(m.places.contains_key(place), "music.cfg has no {place}");
+        }
+        for (place, tracks) in &m.places {
             for t in tracks {
-                assert!(dir.join(t).is_file(), "music.cfg names {t}, which is not in content/music");
+                assert!(dir.join(t).is_file(), "music.cfg's {place} names {t}, which is not in content/music");
             }
         }
+        // Every track shipped is played somewhere (a new set replaces the old one whole).
+        for f in std::fs::read_dir(&dir).unwrap().flatten() {
+            let f = f.file_name().to_string_lossy().into_owned();
+            if f.ends_with(".mp3") || f.ends_with(".wav") {
+                assert!(m.places.values().any(|t| t.contains(&f)), "{f} is in content/music but music.cfg never plays it");
+            }
+        }
+        // Dungeons play boss music the whole way through.
+        let mut d = Director::new(m);
+        let first = name(&d.update(&Scene::Dungeon("wolf-den".into()))).unwrap();
+        assert!(first.starts_with("Boss"), "{first}");
+        assert!(name(&d.update(&Scene::Event("x".into()))).unwrap().starts_with("EventBoss"));
+        assert_eq!(name(&d.update(&Scene::Menu)).as_deref(), Some("MainMenuLoop.mp3"));
     }
 
     #[test]
@@ -480,6 +491,10 @@ mod tests {
             let peak = pcm.iter().fold(0.0f32, |a, &v| a.max(v.abs()));
             assert!(secs > 1.0 && secs < 30.0 && peak > 0.05, "{name}: {secs} s, peak {peak}");
         }
+        // The potion sip: short and softer than an attack.
+        let sip = sounds.get("potion").expect("content/sounds/potion.wav");
+        let peak = sip.iter().fold(0.0f32, |a, &v| a.max(v.abs()));
+        assert!(sip.len() < RATE as usize && peak > 0.02 && peak < 0.42, "sip peak {peak}");
     }
 
     #[test]
