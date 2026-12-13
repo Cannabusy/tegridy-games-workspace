@@ -590,11 +590,11 @@ pub struct Bag {
     pub expires: u32,
 }
 
-/// How long a bag holding these lasts: longer for the best colours (`item::bag_lasts_long`).
-/// `secs` is the Bag lifetime knob (`BAG_TTL` by default); the best colours last twice that.
+/// How long a bag holding these lasts: a brown bag the Bag lifetime knob (`BAG_TTL`, 2 min by
+/// default), every other colour (`item::bag_lasts_long`) 2.5 times that (5 min).
 fn bag_ttl(items: &[Gear], secs_: i32) -> u32 {
     let base = secs(secs_.max(1) as u32);
-    if item::bag_lasts_long(item::bag_color(items)) { base * (BAG_TTL_LONG / BAG_TTL) } else { base }
+    if item::bag_lasts_long(item::bag_color(items)) { base * BAG_TTL_LONG / BAG_TTL } else { base }
 }
 
 /// What a dying monster's loot table needs to know, for each character who rolls it.

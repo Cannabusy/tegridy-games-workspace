@@ -1686,9 +1686,9 @@ pub fn bag_color(items: &[Gear]) -> u8 {
     items.iter().filter_map(|&g| item(g)).map(|it| bag_color_of(&it)).max().unwrap_or(BAG_BROWN)
 }
 
-/// Bags of the best three colours (orange, red, white) stay twice as long.
+/// Every bag but a plain brown one stays longer: 5 minutes against 2 (Austin, 2026-12-13).
 pub fn bag_lasts_long(color: u8) -> bool {
-    color >= BAG_ORANGE
+    color != BAG_BROWN
 }
 
 /// Everything a weapon does when fired, from its class and its enchantments. The server

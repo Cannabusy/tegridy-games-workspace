@@ -2086,7 +2086,7 @@ fn bag_colours_follow_the_best_item() {
     assert_eq!(bag_color(&[key, EGG_ITEM as Gear]), BAG_GOLD);
     assert_eq!(bag_color(&[GOLD_POUCH as Gear, key]), BAG_WHITE);
     assert_eq!(bag_color(&[0, 0]), BAG_BROWN);
-    assert!(bag_lasts_long(BAG_ORANGE) && bag_lasts_long(BAG_WHITE) && !bag_lasts_long(BAG_GOLD));
+    assert!(bag_lasts_long(BAG_ORANGE) && bag_lasts_long(BAG_WHITE) && bag_lasts_long(BAG_GOLD) && bag_lasts_long(BAG_PINK) && !bag_lasts_long(BAG_BROWN));
 }
 
 /// Austin: residents never buy anything on the Market; they only sell, at the guide price.

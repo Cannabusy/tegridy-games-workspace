@@ -1860,3 +1860,16 @@ short line inside a boss area for ~10 s before going on.
 
 Austin: missions pay 500K a month. `journey::MISSION_GOLD` 4K, `BONUS` gold 4K: 16K a day, 496K
 in a 31-day month (`MISSIONS_GOLD_MONTH`, checked in `monthly_gold_is_capped`).
+
+### Scrap fixed live, loot bag times, gear caps shown (2026-12-13, protocol 44)
+
+- **Forge Scrap did nothing live**: `server/src/game.rs` only passed `ACT_WORKSHOP + 1..=OP_BREW`
+  to the world, so `OP_SCRAP` (6) was dropped. It now passes up to `workshop::OP_LAST` (keep that
+  the highest op when adding one).
+- **Loot bags**: brown 2 min (`BAG_TTL`, knob `bag_secs` default 120), every other colour 5 min
+  (`BAG_TTL_LONG`, `item::bag_lasts_long` = not brown). Public (permadeath) bags stay 5 min.
+- **+8 Speed ring audit**: stat rings add their full bonus and speed feeds movement on server
+  and client (new test `a_speed_ring_makes_a_maxed_character_faster`, every class and every stat
+  ring: +8 SPD is about 9% faster). What can hide it is the class gear cap (`GEAR_CAP`, past it
+  half, up to 1.5x, then nothing). The Stats tab showed the raw gear sum; it now shows the bonus
+  after the cap, in gold with a tooltip when the cap holds some back.

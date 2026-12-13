@@ -143,7 +143,7 @@ pub const KNOBS: [Knob; 45] = [
     k("pouch", T_LOOT, "Gold pouch drops", 100, 0, 1000, 10, Unit::Pct),
     k("portals", T_LOOT, "Dungeon portal drops", 100, 0, 1000, 10, Unit::Pct),
     k("dungeon_loot", T_LOOT, "Dungeon loot", 150, 0, 1000, 10, Unit::Pct),
-    k("bag_secs", T_LOOT, "Bag lifetime", 60, 10, 600, 10, Unit::Secs),
+    k("bag_secs", T_LOOT, "Bag lifetime", 120, 10, 600, 10, Unit::Secs),
     k("loot_share", T_LOOT, "Loot share line", 5, 0, 100, 1, Unit::Pct),
     k("xp_share", T_LOOT, "Helper XP", 50, 0, 100, 5, Unit::Pct),
     k("daily_gold", T_ECONOMY, "Daily gold", 25 * G, 0, 100_000 * G, 5 * G, Unit::Gold),

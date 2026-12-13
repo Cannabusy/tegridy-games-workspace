@@ -161,3 +161,33 @@ fn the_forge_scraps_pack_gear_for_a_share_of_its_making() {
     assert_eq!([c.inv[HERB], c.inv[ORE], c.inv[ESSENCE]], back);
     w.audit().expect("scrap materials minted through the ledger");
 }
+
+#[test]
+fn a_speed_ring_makes_a_maxed_character_faster() {
+    use lw_kernel::world::Kind;
+    for class_id in 0..CLASS_COUNT as u8 {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let mut w = World::new(WorldConfig::for_seats(5, 16), content);
+        let id = w.add_character(Kind::Visitor, 40 + class_id as u64, class_id);
+        w.set_online(id, true);
+        w.grant_maturity(id, MAX_LEVEL, 6);
+        let c = &mut w.chars[id as usize];
+        c.equip[3] = 0;
+        c.recompute();
+        let (spd, fast) = (c.stats[SPD], c.speed());
+        c.equip[3] = item::ring(SPD as u8, 3);
+        c.recompute();
+        eprintln!("class {class_id}: SPD {spd} -> {}, speed {fast} -> {}", c.stats[SPD], c.speed());
+        assert_eq!(c.stats[SPD], spd + 8, "a +8 Speed ring adds 8 Speed");
+        assert!(c.speed() > fast, "and moves the character faster");
+        // Every stat ring adds what it says, short of the class's gear cap.
+        for st in ATT..STAT_COUNT {
+            c.equip[3] = 0;
+            c.recompute();
+            let before = c.stats[st];
+            c.equip[3] = item::ring(st as u8, 3);
+            c.recompute();
+            assert_eq!(c.stats[st], before + 8, "class {class_id} stat {st}");
+        }
+    }
+}

@@ -1424,7 +1424,8 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
                 h.world.command(ch, Command::SplitCoins { slot: a, amount });
             }
         }
-        k if k > ACT_WORKSHOP && k <= ACT_WORKSHOP + lw_kernel::workshop::OP_BREW => h.world.command(ch, Command::Workshop { op: k - ACT_WORKSHOP, a, b }),
+        // Every station op, Scrap included (it was missed here, so Scrap did nothing live).
+        k if k > ACT_WORKSHOP && k <= ACT_WORKSHOP + lw_kernel::workshop::OP_LAST => h.world.command(ch, Command::Workshop { op: k - ACT_WORKSHOP, a, b }),
         ACT_PRESTIGE => h.world.command(ch, Command::Prestige { stat: a }),
         k if k > ACT_JOURNEY && k <= ACT_JOURNEY + lw_kernel::journey::OP_PASS_BUY => h.world.command(ch, Command::Journey { op: k - ACT_JOURNEY, a, b }),
         ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),

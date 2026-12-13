@@ -104,6 +104,10 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - **Stats from gear, per class** (`class::GEAR_CAP`, applied in `Character::recompute`): bases
   and enchantments together, e.g. Paladin HP 400 / WIS 25 / VIT 15, Knight HP 500 / DEF 30 /
   VIT 25, Archer ATT 25 / DEF 12. Elixirs have their own caps (`ELIXIR_CAP`).
+  The Stats tab shows the gear bonus after the cap, in gold when the cap is holding some back
+  (2026-12-13: a +8 Speed ring "did nothing" for a maxed character; the kernel test
+  `a_speed_ring_makes_a_maxed_character_faster` shows +8 SPD is ~9% faster below the cap, so the
+  likely cause is other speed gear already past the class's SPD cap).
 - **Ability heals**: `(heal + WIS) x Wisdom-past-50 x (100 + 15 x tier)%` (was `heal + 3 x WIS`
   and 20% a tier); Mend every 2 s.
 
@@ -196,7 +200,7 @@ inflict it.
 - **Bags** (`item::bag_color`, Austin's ten bag pictures): brown, pink, purple, egg basket,
   cyan, blue, gold (keys), orange (T6-T8, rings T4), red (Legendary, T9-T10, rings T5), white
   (Divine, Untiered, pouch, bank token);
-  best item decides. Orange/red/white last 2 min, others 1 min. Only the owner is sent a bag.
+  best item decides. Brown bags last 2 min, every other colour 5 min (Austin 2026-12-13; knob `bag_secs` 120 is the brown time, others 2.5x). Only the owner is sent a bag.
 - **No gold drops from anything** (see [economy.md](economy.md)).
 
 ## Death

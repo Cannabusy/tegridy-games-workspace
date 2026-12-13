@@ -174,8 +174,9 @@ pub const P_DETOUR: u32 = 1400;
 
 /// How long a loot bag lies on the ground: a minute, two for the best colours (orange, red,
 /// white; `item::bag_lasts_long`). Taking from or adding to a bag does not reset it.
-pub const BAG_TTL: u32 = secs(60);
-pub const BAG_TTL_LONG: u32 = secs(120);
+/// Loot bag lifetimes (Austin, 2026-12-13): brown 2 minutes, every other colour 5.
+pub const BAG_TTL: u32 = secs(120);
+pub const BAG_TTL_LONG: u32 = secs(300);
 pub const BAGS_PER_OWNER: usize = 6;
 
 /// Shared loot (Austin, 2026-12-12): everyone who dealt at least this share of an enemy's

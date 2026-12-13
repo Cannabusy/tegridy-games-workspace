@@ -41,6 +41,8 @@ pub const OP_CRAFT: u8 = 4;
 pub const OP_BREW: u8 = 5;
 /// Scrap the gear in pack slot `a` at the forge, for `SCRAP_PCT` of what it took to make.
 pub const OP_SCRAP: u8 = 6;
+/// The highest op: the server passes `ACT_WORKSHOP + 1..=OP_LAST` on. Keep it the last.
+pub const OP_LAST: u8 = OP_SCRAP;
 
 /// Where each station stands, in tiles from the hideout pocket's corner (see `town::ROOM`):
 /// the forge and the enchanting table either side of the bank chest, the workbench west of

@@ -871,8 +871,16 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     let ee = format!("{drunk}/{cap}");
                     c.text(small, after, ly, &ee, if drunk >= cap { 0xFFD24A } else { 0x7FE0C8 });
                 }
-                let bonus = if worn[k] != 0 { format!("({:+})", worn[k]) } else { String::new() };
-                c.text(small, x + w - small.width(&bonus), ly, &bonus, if worn[k] > 0 { HAZE } else { EMBER });
+                // What gear really adds, after the class's gear cap (past it a point counts half,
+                // up to half again): gold when the cap holds some back, with the cap in the tip.
+                let cap = lw_shared::class::gear_cap(g.class, k);
+                let real = lw_shared::class::soft_cap(worn[k], cap);
+                let bonus = if real != 0 { format!("({:+})", real) } else { String::new() };
+                let capped = real < worn[k];
+                c.text(small, x + w - small.width(&bonus), ly, &bonus, if capped { 0xFFD24A } else if real > 0 { HAZE } else { EMBER });
+                if capped && over {
+                    st.tip = Some("Past your class's gear cap: more counts half, then nothing");
+                }
                 let num = v.to_string();
                 c.text(small, x + w - 48 - small.width(&num), ly, &num, FROST);
                 c.fill(x, ly + rh - 3, w, 1, LINE);
