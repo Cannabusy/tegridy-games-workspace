@@ -47,7 +47,7 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
 - **Gold labels** (Austin 2026-12-13): every amount on show is short, `item::short_gold` (2.5K,
   160K, 1.25M, 418M), through `trade::gold_text`. Exact numbers stay only where they matter:
   the coin stack's tooltip, the bank's total line and a Market quantity/price being typed.
-- Daily missions: 15,000 gold each, 30,000 for finishing all three (`journey::MISSION_GOLD`,
+- Daily missions: 4K gold each, 4K more for finishing all three, at most ~500K a month (Austin 2026-12-13; `journey::MISSION_GOLD`,
   `BONUS`); battle pass tiers pay gold too (`journey::pass_reward`). All through
   `World::give_reward` (into the bank).
 - Gold Pouch (1 in 500,000 kills): 1,000-100,000 coins into the pack.

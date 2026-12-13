@@ -274,8 +274,8 @@ a level band (`journey::band`: level 1-2 = ring 1 ... level 19-20 = ring 10). Ki
 - Bring N herb/ore/essence (`M_BRING`), turned in at the Wayfinder (partial turn-ins count).
 - Bring one weapon/ability/armour/ring of tier T+ (`M_GEAR`), taken from the pack.
 - Clear dungeon D N times (`M_CLEAR`): everyone inside when its boss falls.
-One free swap a day for an untouched mission. Each pays `mission_reward` (15,000 gold, materials
-by kind and band, 25% of a level, 100 pass points); all three add `BONUS` (30,000 gold, a dungeon
+One free swap a day for an untouched mission. Each pays `mission_reward` (4K gold, materials
+by kind and band, 25% of a level, 100 pass points); all three add `BONUS` (4K gold, a dungeon
 key that fits your level, 200 points). A gold "!" floats over the Wayfinder while a reward waits.
 
 **World events** (`WorldEvent`, `World::start_event`, `events_step`). First 10 minutes after a

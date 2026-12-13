@@ -1855,3 +1855,8 @@ short line inside a boss area for ~10 s before going on.
   `dungeon_bosses_fight_across_their_whole_hall`. `cargo test --release` green. Kernel only:
   clients don't run monster or resident AI, so no protocol bump. Not released (hold).
 
+
+### Daily missions 500K a month (2026-12-13, protocol 44)
+
+Austin: missions pay 500K a month. `journey::MISSION_GOLD` 4K, `BONUS` gold 4K: 16K a day, 496K
+in a 31-day month (`MISSIONS_GOLD_MONTH`, checked in `monthly_gold_is_capped`).

@@ -366,7 +366,10 @@ const fn with_gold(r: Reward, n: i64) -> Reward {
 }
 
 /// Gold for a finished mission (15 on the old scale).
-pub const MISSION_GOLD: i64 = 15 * crate::town::GOLD_SCALE;
+/// Daily missions pay at most 500K a month in all (Austin, 2026-12-13): 3 x 4K + a 4K bonus is
+/// 16K a day, 496K in a 31-day month.
+pub const MISSION_GOLD: i64 = 4 * crate::town::GOLD_SCALE;
+pub const MISSIONS_GOLD_MONTH: i64 = 500 * crate::town::GOLD_SCALE;
 
 /// A finished mission's reward, by kind and the band it was rolled for.
 pub fn mission_reward(m: &Mission, band: u8) -> Reward {
@@ -382,7 +385,7 @@ pub fn mission_reward(m: &Mission, band: u8) -> Reward {
 }
 
 /// All three missions done: a key that fits your level, more gold and pass points.
-pub const BONUS: Reward = Reward { gold: 30 * crate::town::GOLD_SCALE, mats: [0; 3], item: KEY_FOR_LEVEL, count: 1, xp_pct: 0, points: PASS_BONUS };
+pub const BONUS: Reward = Reward { gold: 4 * crate::town::GOLD_SCALE, mats: [0; 3], item: KEY_FOR_LEVEL, count: 1, xp_pct: 0, points: PASS_BONUS };
 
 /// A battle pass tier's reward (`tier` 1-30) on the free or the premium track. Gold over a
 /// month (Austin, 2026-12-13: 1M for the pass): 400K on the free track, 600K on premium.
@@ -477,6 +480,7 @@ mod tests {
         let free: i64 = (1..=PASS_TIERS).map(|t| pass_reward(t, false).gold).sum();
         let prem: i64 = (1..=PASS_TIERS).map(|t| pass_reward(t, true).gold).sum();
         assert_eq!(free + prem, PASS_GOLD_MONTH, "the pass gives 1M a month ({free} free, {prem} premium)");
+        assert!(31 * (3 * MISSION_GOLD + BONUS.gold) <= MISSIONS_GOLD_MONTH, "missions give at most 500K a month");
     }
 
     #[test]
