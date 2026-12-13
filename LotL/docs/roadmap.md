@@ -56,13 +56,35 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
-**Master audit against the reference (2026-12-13)**: seven phases and Austin's open questions
-live in the Claude Doc https://claude.ai/artifact/4LL2jBvshPttCiWQXvE8Qu . Phase 1 (combat
-engine) so far: Stasis, Invulnerable, Petrified, Unstable, Darkness, in-combat regeneration,
-armour-piercing and wall-passing shots (protocol 52). Phase 1 still open: delayed
-acceleration with a speed limit, delayed/stopping turns, homing, looping paths, beams, and
-per-enemy immunity flags. Then phase 2 class abilities, 3 boss toolkit, 4 items, 5 economy,
-6 world, 7 polish.
+**Austin's directive (2026-12-13)**: [directive-2026-12-13.md](directive-2026-12-13.md) answers
+the master audit (Claude Doc https://claude.ai/artifact/4LL2jBvshPttCiWQXvE8Qu) and sets this
+order. Shared systems first, one implementation per mechanic, a vertical slice before any mass
+boss or item redesign, everything data-driven and server-authoritative, results recorded per
+phase in the audit doc. Release only on his explicit approval.
+
+1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
+   Unstable, Darkness, in-combat regeneration, armour-piercing and wall-passing shots. Open:
+   per-effect crowd-control durations and resistance windows replacing the 1 s / last-phase
+   rule, per-enemy and per-phase immunities, configurable status rules (stacks, ticks,
+   cleanse), Blind, Confused, Hexed, Drunk, Hallucinating with accessibility settings, Time
+   Lock / Temporal Slow / Temporal Banish, delayed acceleration and speed limits, delayed and
+   stopping turns, homing, parametric paths, beams, swept collision, a deterministic test of
+   the whole damage pipeline with documented order and rounding, regen knobs.
+2. **Shared primitives**: summons, decoys, traps, thrown explosives, transformations, auras,
+   totems, chains, cleanse, timed effects, triggers, secondary attacks, hold and release.
+3. **Class abilities**: all twenty (Soldier = grenades + chained explosives + tactical
+   support; Summoner minions by equipped ability; Druid one form per charm).
+4. **Enemy and boss toolkit**: movements, attack patterns, encounter state machine, shields,
+   survival, adds, stagger, hazards, enrage, immunities, contribution tracking, budgets.
+5. **Vertical slice**: one early, one mid, one endgame dungeon, entry to reward.
+6. **Equipment**: the 35 untiered redesigned as sidegrades, 20 class sets on a general set
+   system, untiered rings, enchantment triggers, T7-T10 identities, Summon Power.
+7. **Economy, gathering, permanent progression**: Market for ores/ingots/fish, cooking,
+   blueprints, production statistics, support loot share, collection log, class mastery and
+   account progression (prestige stays).
+8. **World and dungeons**: danger 11-20, remaining boss reworks, room graphs, minibosses,
+   treasure rooms, rare and flying enemies, conditional portals.
+9. **Polish and release validation**: names, art, accessibility, load and migration tests.
 
 Everything from Austin's long message of 2026-12-12 has landed (coins and repricing,
 instances, permadeath/Graveyard/elixirs, clans/mute/minimap, missions/events/battle pass, and
