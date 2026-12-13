@@ -313,7 +313,7 @@ pub struct CharEntry {
     pub class: u8,
     pub level: u8,
     /// What it holds in its weapon slot, for the picture on its card.
-    pub weapon: u8,
+    pub weapon: u64,
     pub gold: u32,
 }
 
@@ -373,7 +373,8 @@ impl Roster {
         out.push(self.slots);
         out.push(self.chars.len().min(255) as u8);
         for c in self.chars.iter().take(255) {
-            out.extend_from_slice(&[c.class, c.level, c.weapon]);
+            out.extend_from_slice(&[c.class, c.level]);
+            out.extend_from_slice(&c.weapon.to_le_bytes());
             out.extend_from_slice(&c.gold.to_le_bytes());
             put_str(out, &c.name);
         }
@@ -399,9 +400,9 @@ impl Roster {
         let n = *b.get(at + 1)? as usize;
         at += 2;
         for _ in 0..n {
-            let f = b.get(at..at + 7)?;
-            at += 7;
-            r.chars.push(CharEntry { class: f[0], level: f[1], weapon: f[2], gold: u32::from_le_bytes([f[3], f[4], f[5], f[6]]), name: get_str(b, &mut at)? });
+            let f = b.get(at..at + 14)?;
+            at += 14;
+            r.chars.push(CharEntry { class: f[0], level: f[1], weapon: u64::from_le_bytes(f[2..10].try_into().ok()?), gold: u32::from_le_bytes([f[10], f[11], f[12], f[13]]), name: get_str(b, &mut at)? });
         }
         let n = b.get(at).copied().unwrap_or(0) as usize;
         at += 1;

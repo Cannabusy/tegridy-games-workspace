@@ -1295,8 +1295,8 @@ fn admin_request(
         }
         AD_ITEM => {
             use lw_kernel::item::{item, MATERIAL, POTION};
-            // The low byte is the id, the next the tier byte (T7-T10, Untiered).
-            let code = (req.arg & 0xFF) as u64 | ((req.arg >> 8 & 0xFF) as u64) << lw_kernel::item::EXT_AT;
+            // The id and the tier byte (T7-T10, Untiered): `item::short_code`.
+            let code = lw_kernel::item::from_short_code(req.arg);
             let Some(it) = item(code).filter(|it| it.slot != POTION && it.slot != MATERIAL && req.arg < 1 << 16) else { return "Not an item that can be given.".into() };
             let c = &mut h.world.chars[t_ch];
             let Some(slot) = c.pack.iter().position(|&g| g == 0) else { return format!("{}'s pack is full.", t.name) };

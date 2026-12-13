@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 49;
+pub const PROTOCOL: u8 = 50;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -298,8 +298,9 @@ pub fn for_each_entity(snap: &[u8], mut f: impl FnMut(EntityRec)) -> usize {
 
 /// One entity in view, 8 bytes: id, position in 1/16 tile, and 16 bits of state.
 ///
-/// The low 5 bits are health in 31sts, rounded up; 0 means the entity is gone: remove it.
-/// A character then has class (3 bits), a wrapping count of its attacks (2 bits: a client
+/// The low bits are health, rounded up; 0 means the entity is gone: remove it. A monster's
+/// is 5 bits (31sts), a character's 4 (15ths).
+/// A character then has class (4 bits: sixteen ids), a wrapping count of its attacks (2 bits: a client
 /// draws one volley each time it changes), and its aim in 64ths of a turn (6 bits).
 /// A monster has tier (3 bits), has-a-target, stunned, and facing in 16ths of a turn (4 bits).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -316,7 +317,9 @@ pub struct EntityRec {
 pub const GONE_AWAY: u16 = 1 << 15;
 
 pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
-    (hp31 as u16 & 31) | (class as u16 & 7) << 5 | (shots as u16 & 3) << 8 | (aim >> 10) << 10
+    // Health in 15ths, rounded up (a monster's is in 31sts): the bit it gave up is the
+    // class's fourth, so sixteen class ids fit (protocol 50).
+    ((hp31 as u16 & 31) * 15).div_ceil(31) | (class as u16 & 15) << 4 | (shots as u16 & 3) << 8 | (aim >> 10) << 10
 }
 
 /// A monster's record: health (5 bits), kind (7 bits: 128 kinds), whether it has a target,
@@ -332,15 +335,16 @@ impl EntityRec {
     pub fn is_monster(&self) -> bool {
         self.id & MONSTER_BIT != 0
     }
+    /// Health in 31sts. A character's is sent in 15ths (`char_bits`) and widened here.
     pub fn hp31(&self) -> u8 {
-        (self.bits & 31) as u8
+        if self.is_monster() { (self.bits & 31) as u8 } else { ((self.bits & 15) * 31 / 15) as u8 }
     }
     /// A zero-health record for something that left alive (see `GONE_AWAY`), not a death.
     pub fn gone_away(&self) -> bool {
         self.hp31() == 0 && self.bits & GONE_AWAY != 0
     }
     pub fn class(&self) -> u8 {
-        (self.bits >> 5 & 7) as u8
+        (self.bits >> 4 & 15) as u8
     }
     pub fn shots(&self) -> u8 {
         (self.bits >> 8 & 3) as u8
@@ -438,10 +442,10 @@ mod tests {
         assert_eq!(INV_HEAD, 199);
 
         b.clear();
-        write_entity(&mut b, 1, 2, 3, char_bits(31, 6, 2, 0xFC00));
+        write_entity(&mut b, 1, 2, 3, char_bits(31, 11, 2, 0xFC00));
         assert_eq!(b.len(), ENTITY_BYTES);
         let e = read_entity(&b);
-        assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 6, 2, 0xFC00));
+        assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 11, 2, 0xFC00));
         let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 121, true, false, 0xE000) };
         assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 121, true, false, 0xE000));
         let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, true, true, 0x2000) };

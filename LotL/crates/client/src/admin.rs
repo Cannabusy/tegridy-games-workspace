@@ -76,7 +76,7 @@ fn left_words(secs: u32) -> String {
 /// and Untiered gear that rides on the top ids. Searching "T9" or "UT" finds tiers.
 fn givable(g: &Game, search: &str) -> Vec<(u32, String)> {
     let search = search.trim().to_ascii_lowercase();
-    let codes = (0..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING)).chain(item::all_gear());
+    let codes = item::other_items().into_iter().chain(item::all_gear());
     codes
         .filter_map(|code| {
             let it = item::item(code)?;
@@ -84,7 +84,7 @@ fn givable(g: &Game, search: &str) -> Vec<(u32, String)> {
                 return None;
             }
             let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else if it.slot <= item::RING { format!("{} ({})", it.name(), it.tier_label()) } else { it.name() };
-            let arg = (code & 0xFF) as u32 | ((code >> item::EXT_AT) as u32 & 0xFF) << 8;
+            let arg = item::short_code(code);
             name.to_ascii_lowercase().contains(&search).then_some((arg, name))
         })
         .collect()

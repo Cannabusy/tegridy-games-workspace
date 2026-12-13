@@ -1,6 +1,6 @@
 # Protocol
 
-Current version: **`PROTOCOL = 42`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
+Current version: **`PROTOCOL = 50`** (`crates/protocol/src/lib.rs`). Checked 2026-12-12.
 
 ## Rules
 
@@ -69,7 +69,8 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 
 ### Entity record (8 bytes)
 
-- **Character** `char_bits`: health 5 bits, **class 3 bits**, shot counter 2 bits, aim 6 bits.
+- **Character** `char_bits`: health 4 bits (15ths; `EntityRec::hp31` widens it), **class 4 bits**
+  (sixteen ids, protocol 50), shot counter 2 bits, aim 6 bits.
   **Eight classes, all used. The Ninja (a ninth class) needs this widened: a protocol change.**
   Plan it together with the next class rather than one class at a time (4-6 more are planned).
 - **Monster** `monster_bits`: health 5 bits, kind 7 bits (**128 enemy kinds**, 89 used),
@@ -79,14 +80,15 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 
 | Bits | Meaning |
 |---|---|
-| 0-7 | Base item id (one byte, **never renumbered or reused**) |
+| 0-7 | Base item id, low byte (**never renumbered or reused**). With bits 61-63 (the page) an id is 11 bits (`item::Id`, `base`, `gear_of`); page 0 is every id from before 2026-12-13 |
 | 8-9, 32 | Rarity (0 Common .. 4 Divine) |
 | 10-30 | Enchantments 1-3: 7 bits each (5 low kind bits, 2 bits grade-1) |
 | 31 | Never set on gear: the Market's `STACKABLE` flag for commodity codes |
 | 33-44 | High 3 kind bits of each of the four enchantments |
 | 45-51 | Enchantment 4 (Divine) |
 | 52-55 | Weapon variant (reskinned drops, `WEAPON_VARIANTS`) or ability style |
-| 56-63 | Tier byte (`EXT_AT`, 2026-12-13): on a T6 id (ring: Signet id) 1-4 = T7-T10 (rings 1-2 = T4-T5); on a family's eighth id, which Untiered item (`UT_ITEMS`). 0 on every older item |
+| 56-60 | Tier byte (`EXT_AT`, five bits): on a T6 id (ring: Signet id) 1-4 = T7-T10 (rings 1-2 = T4-T5); on a family's eighth id, which Untiered item (`UT_ITEMS`). 0 on every older item |
+| 61-63 | Id page (`PAGE_AT`, protocol 50): the high three bits of the 11-bit item id. Coins and the first stackables (herb, ore, essence, potions, tinctures) are page 0 whatever these bits hold (`page0_only`), so no later page uses their low bytes |
 | 40+ | Stack size for materials and consumables (`STACK_SHIFT` 40, max 999); old saves at bit 56 still read (stackables only, so no clash with the tier byte) |
 
 The base id byte has little room left: weapons/abilities/armour/rings per class and tier,
@@ -131,3 +133,4 @@ decision.
 | 47 | `chat::KIND_ANNOUNCE`: server announcements (admin, update heads-up) go across the top of the view once, never into chat; not replayed to joiners |
 | 48 | Training dummies: `S_DPS` (0x25, `lw_shared::dummy::Meter`), chat `/dps` |
 | 49 | Admin panel tools: `AD_RENAME` 14, `AD_SET_ADMIN` 15, `AD_SUMMON` 16, `AD_SEND_HOME` 17, `AD_KNOB` 18, `AD_BOOST` 19, `AD_RESET` 20, `AD_DUNGEON` 21; `S_ADMIN` adds an admin flag per player, the admin list, where the admin stands (name, count, cap) and bots online |
+| 50 | Item ids 11 bits (page in `Gear` bits 61-63, tier byte five bits), class 4 bits in a character record (health 4), roster weapon as a whole plain `Gear`, admin give-item arg `item::short_code` |

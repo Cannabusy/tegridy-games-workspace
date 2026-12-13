@@ -154,20 +154,20 @@ pub const SHOP_TINCTURE_PRICE: i64 = 5_000;
 /// Untiered items are never sold: they only drop.
 pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
     let mut all = vec![stackable(3)];
-    for id in 1..=255u8 {
-        let Some(it) = item::item(id as item::Gear) else { continue };
+    for g in item::other_items() {
+        let Some(it) = item::item(g) else { continue };
         let ok = match it.slot {
             item::POTION => it.kind > 0,
             item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| !d.legendary && !d.overgrown()),
-            item::TOKEN => id == item::BANK_EXPANSION,
+            item::TOKEN => it.id == item::BANK_EXPANSION as item::Id,
             _ => false,
         };
         if ok {
-            all.push(id as u64);
+            all.push(g);
         }
     }
     all.extend(item::all_gear().into_iter().filter(|&g| item::item(g).is_some_and(|it| !it.untiered())));
-    all.sort_unstable_by_key(|&g| (g & 0xFF, g >> item::EXT_AT));
+    all.sort_unstable_by_key(|&g| item::list_order(g));
     all
 }
 
@@ -362,9 +362,9 @@ pub fn tradeable(code: u64) -> bool {
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
 pub fn catalogue() -> Vec<u64> {
-    let other = (1..=255u64).filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN));
+    let other = item::other_items().into_iter().filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN));
     let mut gear: Vec<u64> = item::all_gear().into_iter().chain(other).collect();
-    gear.sort_unstable_by_key(|&g| (g & 0xFF, g >> item::EXT_AT));
+    gear.sort_unstable_by_key(|&g| item::list_order(g));
     (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain(gear).collect()
 }
 

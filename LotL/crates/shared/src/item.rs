@@ -87,7 +87,31 @@ pub const WILD_TOP_TIER: u8 = 6;
 pub const FINAL_TIER: u8 = 8;
 /// Where the tier byte sits in a `Gear`.
 pub const EXT_AT: u32 = 56;
-const EXT_MASK: Gear = 0xFF << EXT_AT;
+/// The tier byte is five bits (it never held more than a handful); the three above it are
+/// the id's page (`PAGE_AT`).
+const EXT_MASK: Gear = 0x1F << EXT_AT;
+/// An item id (`Id`) is eleven bits: the low byte of a `Gear`, as it always was, and a
+/// three-bit page in bits 61-63 (2026-12-13: one byte had 32 ids left). Page 0 is every id
+/// that existed before, so old saves read unchanged. Never renumber or reuse an id.
+pub type Id = u16;
+/// The last id there can be.
+pub const MAX_ID: Id = 0x7FF;
+pub const PAGE_AT: u32 = 61;
+const PAGE_MASK: Gear = 7 << PAGE_AT;
+/// The bits of a `Gear` that say which item it is.
+const ID_MASK: Gear = 0xFF | PAGE_MASK;
+
+/// The `Gear` of a plain item with this id.
+pub const fn gear_of(id: Id) -> Gear {
+    (id & 0xFF) as Gear | ((id >> 8) as Gear & 7) << PAGE_AT
+}
+
+/// Ids whose `Gear` uses every bit above the low byte for something else (coins: the amount;
+/// the first stackables: an old save's stack size in the top byte). They are page 0 whatever
+/// those bits say, and no later page uses their low bytes.
+const fn page0_only(lo: u8) -> bool {
+    lo == COINS || lo >= MATERIAL_ITEM && lo < MATERIAL_END || lo >= HEALTH_POTION && lo < POTION_END || lo >= FURY_TINCTURE && lo < TINCTURE_END
+}
 const WEAPON_BASE: u8 = 1;
 const ABILITY_BASE: u8 = 33;
 const ARMOR_BASE: u8 = 65;
@@ -209,7 +233,7 @@ pub const fn coins(n: i64) -> Gear {
 
 /// How many coins a slot holds, if it holds coins.
 pub const fn coins_of(g: Gear) -> Option<i64> {
-    if g != 0 && base(g) == COINS { Some((g >> COIN_SHIFT) as i64) } else { None }
+    if g != 0 && base(g) == COINS as Id { Some((g >> COIN_SHIFT) as i64) } else { None }
 }
 
 /// Crafting materials, kinds 0 herb, 1 ore, 2 essence (the kernel's `inv` indices). They drop
@@ -261,7 +285,7 @@ pub const fn material(kind: u8, n: u32) -> Gear {
 
 /// The material kind of an item, if it is one.
 pub const fn material_of(g: Gear) -> Option<u8> {
-    let id = base(g);
+    let id = base0(g);
     if id >= MATERIAL_ITEM && id < MATERIAL_END { Some(id - MATERIAL_ITEM) } else { None }
 }
 
@@ -269,13 +293,13 @@ pub const fn material_of(g: Gear) -> Option<u8> {
 /// tinctures), by base id. Materials stack in the pack too; a consumable's stack is taken
 /// apart as it leaves the bank (into the quick slots, then one per pack slot).
 pub const fn bank_stack(g: Gear) -> Option<u8> {
-    let id = base(g);
+    let id = base0(g);
     if g != 0 && (material_of(g).is_some() || id >= HEALTH_POTION && id < POTION_END || id >= FURY_TINCTURE && id < TINCTURE_END) { Some(id) } else { None }
 }
 
 /// The consumable kind of a potion or tincture item (as quick slots count them), if it is one.
 pub const fn consumable_of(g: Gear) -> Option<u8> {
-    let id = base(g);
+    let id = base0(g);
     if g == 0 {
         None
     } else if id >= HEALTH_POTION && id < POTION_END {
@@ -315,7 +339,8 @@ pub const fn stack_count(g: Gear) -> u32 {
     if g == 0 {
         0
     } else if bank_stack(g).is_some() {
-        let n = if g >> OLD_STACK_SHIFT != 0 { (g >> OLD_STACK_SHIFT) as u32 } else { (g >> STACK_SHIFT) as u32 };
+        // Only the first page's stackables were ever saved with the size in the top byte.
+        let n = if base(g) < 256 && g >> OLD_STACK_SHIFT != 0 { (g >> OLD_STACK_SHIFT) as u32 } else { (g >> STACK_SHIFT) as u32 & 0xFFFF };
         if n == 0 { 1 } else { n }
     } else {
         1
@@ -324,7 +349,7 @@ pub const fn stack_count(g: Gear) -> u32 {
 
 /// The same material with a different stack size (0 empties the slot).
 pub const fn with_stack(g: Gear, n: u32) -> Gear {
-    if n == 0 { 0 } else { (g & ((1 << STACK_SHIFT) - 1)) | ((n as Gear) << STACK_SHIFT) }
+    if n == 0 { 0 } else { gear_of(base(g)) | (g & ((1 << STACK_SHIFT) - 1) & !0xFF) | ((n as Gear) << STACK_SHIFT) }
 }
 
 /// Where an item goes when the bank is sorted (smaller first): gear by slot, then keys,
@@ -804,7 +829,7 @@ const VARIANT_AT: u32 = 52;
 
 /// The item with its rarity and enchantments wiped: its base id and weapon variant only.
 pub const fn plain_gear(g: Gear) -> Gear {
-    base(g) as Gear | (g & (0xF << VARIANT_AT)) | (g & EXT_MASK)
+    gear_of(base(g)) | (g & (0xF << VARIANT_AT)) | (g & EXT_MASK)
 }
 
 /// Other guns of the same kind and tier, RotMG-style reskins: (family, tier, name, icon key).
@@ -837,7 +862,7 @@ pub fn variants_at(family: u8, tier: u8) -> impl Iterator<Item = u8> {
 
 impl Mods {
     pub fn unpack(g: Gear) -> Mods {
-        let mut m = Mods { rarity: ((g >> 8 & 3) | (g >> 32 & 1) << 2) as u8, ench: [Ench::default(); MAX_ENCHANTS], variant: (g >> VARIANT_AT & 15) as u8, ext: (g >> EXT_AT) as u8 };
+        let mut m = Mods { rarity: ((g >> 8 & 3) | (g >> 32 & 1) << 2) as u8, ench: [Ench::default(); MAX_ENCHANTS], variant: (g >> VARIANT_AT & 15) as u8, ext: (g >> EXT_AT & 0x1F) as u8 };
         for (i, e) in m.ench.iter_mut().enumerate() {
             let bits = g >> ENCH_AT[i] & 127;
             let kind = ((bits & 31) | (g >> (33 + 3 * i) & 7) << 5) as u8;
@@ -858,7 +883,7 @@ impl Mods {
             g |= ((k & 31) | ((e.grade.clamp(1, 4) - 1) as Gear) << 5) << ENCH_AT[i];
             g |= (k >> 5 & 7) << (33 + 3 * i);
         }
-        g | ((self.variant & 15) as Gear) << VARIANT_AT | (self.ext as Gear) << EXT_AT
+        g | ((self.variant & 15) as Gear) << VARIANT_AT | (self.ext as Gear & 0x1F) << EXT_AT
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Ench> {
@@ -882,13 +907,20 @@ impl Mods {
 
 /// The base id of what is in a slot.
 #[inline]
-pub const fn base(g: Gear) -> u8 {
-    g as u8
+pub const fn base(g: Gear) -> Id {
+    let lo = g as u8;
+    if page0_only(lo) { lo as Id } else { lo as Id | ((g >> PAGE_AT) as Id & 7) << 8 }
+}
+
+/// The low byte of a page-0 id, or 0 for an id on a later page: for the old id ranges.
+const fn base0(g: Gear) -> u8 {
+    let id = base(g);
+    if id < 256 { id as u8 } else { 0 }
 }
 
 /// The same rarity and enchantments on another base: what the Smith does to a weapon.
 pub const fn with_base(g: Gear, base: Gear) -> Gear {
-    (g & !(0xFF | EXT_MASK)) | (base & (0xFF | EXT_MASK))
+    (g & !(ID_MASK | EXT_MASK)) | (base & (ID_MASK | EXT_MASK))
 }
 
 /// The best grade an item of this tier can hold: I at tier 0, IV from tier 5.
@@ -900,7 +932,7 @@ pub const fn max_grade(tier: u8) -> u8 {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Item {
     /// The base id.
-    pub id: u8,
+    pub id: Id,
     pub slot: u8,
     pub kind: u8,
     pub tier: u8,
@@ -1020,12 +1052,32 @@ pub fn ut_for(class: u8) -> Vec<Gear> {
     out
 }
 
+/// Every item that is not gear (not worn), plain, in id order: keys, potions, tokens,
+/// materials, elixirs, coins.
+pub fn other_items() -> Vec<Gear> {
+    (1..=MAX_ID).map(gear_of).filter(|&g| item(g).is_some_and(|it| it.slot > RING && base(g) == it.id)).collect()
+}
+
+/// How lists of things sort: by id, then tier byte.
+pub fn list_order(g: Gear) -> (Id, u64) {
+    (base(g), g >> EXT_AT & 0x1F)
+}
+
+/// An item's id and tier byte in sixteen bits (the admin panel's "give an item"), and back.
+pub fn short_code(g: Gear) -> u32 {
+    base(g) as u32 | ((g >> EXT_AT) as u32 & 0x1F) << 11
+}
+
+pub fn from_short_code(c: u32) -> Gear {
+    gear_of(c as Id & MAX_ID) | ((c >> 11) as Gear & 0x1F) << EXT_AT
+}
+
 /// Every plain piece of gear there is: each id, the T7-T10 (rings T4-T5) on the top ids, and
 /// every Untiered item. For catalogues.
 pub fn all_gear() -> Vec<Gear> {
     let mut out = Vec::new();
-    for id in 1..=255u8 {
-        let Some(it) = item(id as Gear) else { continue };
+    for id in 1..=MAX_ID {
+        let Some(it) = item(gear_of(id)) else { continue };
         // Gear of a family no class wears (a retired class's weapon and ability) is not listed:
         // old pieces still load, but nothing sells, drops or crafts them.
         if it.slot > RING || it.id != id || (it.slot != RING && it.wearers().is_empty()) {
@@ -1039,14 +1091,14 @@ pub fn all_gear() -> Vec<Gear> {
             }
             continue;
         }
-        out.push(id as Gear);
+        out.push(gear_of(id));
         let (top, max) = match it.slot {
             RING => (RING_ID_TOP, RING_MAX_TIER),
             ABILITY => (ID_TOP, ABILITY_MAX_TIER),
             _ => (ID_TOP, MAX_TIER),
         };
         if it.tier == top {
-            out.extend((1..=max - top).map(|e| id as Gear | (e as Gear) << EXT_AT));
+            out.extend((1..=max - top).map(|e| gear_of(id) | (e as Gear) << EXT_AT));
         }
     }
     out
@@ -1055,37 +1107,45 @@ pub fn all_gear() -> Vec<Gear> {
 /// What is in a slot, if it is anything. Takes a plain base id or a whole `Gear`.
 pub fn item(g: impl Into<Gear>) -> Option<Item> {
     let g: Gear = g.into();
-    let id = base(g);
+    if base(g) >= 256 {
+        return paged_item(g);
+    }
+    let id = base0(g);
     // A Paladin's old blade (family 0) is now the greatsword of its tier.
     if id >= WEAPON_BASE && id < WEAPON_BASE + 8 && id - WEAPON_BASE <= ID_TOP {
-        return item((g & !0xFF) | (CLASS2_BASE + 16 + (id - WEAPON_BASE)) as Gear);
+        return item((g & !ID_MASK) | (CLASS2_BASE + 16 + (id - WEAPON_BASE)) as Gear);
     }
     let (slot, base, per) = match id {
         WEAPON_BASE..ABILITY_BASE => (WEAPON, WEAPON_BASE, 8),
         ABILITY_BASE..ARMOR_BASE => (ABILITY, ABILITY_BASE, 8),
         ARMOR_BASE..RING_BASE => (ARMOR, ARMOR_BASE, 8),
         RING_BASE..KEY_BASE => (RING, RING_BASE, 4),
-        KEY_BASE..KEY_END => return Some(Item { id, slot: KEY, kind: id - KEY_BASE, tier: 0, mods: Mods::default() }),
-        HEALTH_POTION..POTION_END => return Some(Item { id, slot: POTION, kind: id - HEALTH_POTION, tier: 0, mods: Mods::default() }),
-        BANK_EXPANSION => return Some(Item { id, slot: TOKEN, kind: 0, tier: 0, mods: Mods::default() }),
-        GOLD_POUCH => return Some(Item { id, slot: TOKEN, kind: 1, tier: 0, mods: Mods::default() }),
-        EGG_ITEM..EGG_END => return Some(Item { id, slot: TOKEN, kind: 2 + id - EGG_ITEM, tier: 0, mods: Mods::default() }),
-        FURY_TINCTURE..TINCTURE_END => return Some(Item { id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
-        MATERIAL_ITEM..MATERIAL_END => return Some(Item { id, slot: MATERIAL, kind: id - MATERIAL_ITEM, tier: 0, mods: Mods::default() }),
-        ELIXIR_ITEM..=FORTUNE_ELIXIR => return Some(Item { id, slot: ELIXIR, kind: id - ELIXIR_ITEM, tier: 0, mods: Mods::default() }),
-        COINS => return Some(Item { id, slot: COIN, kind: 0, tier: 0, mods: Mods::default() }),
+        KEY_BASE..KEY_END => return Some(Item { id: id as Id, slot: KEY, kind: id - KEY_BASE, tier: 0, mods: Mods::default() }),
+        HEALTH_POTION..POTION_END => return Some(Item { id: id as Id, slot: POTION, kind: id - HEALTH_POTION, tier: 0, mods: Mods::default() }),
+        BANK_EXPANSION => return Some(Item { id: id as Id, slot: TOKEN, kind: 0, tier: 0, mods: Mods::default() }),
+        GOLD_POUCH => return Some(Item { id: id as Id, slot: TOKEN, kind: 1, tier: 0, mods: Mods::default() }),
+        EGG_ITEM..EGG_END => return Some(Item { id: id as Id, slot: TOKEN, kind: 2 + id - EGG_ITEM, tier: 0, mods: Mods::default() }),
+        FURY_TINCTURE..TINCTURE_END => return Some(Item { id: id as Id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
+        MATERIAL_ITEM..MATERIAL_END => return Some(Item { id: id as Id, slot: MATERIAL, kind: id - MATERIAL_ITEM, tier: 0, mods: Mods::default() }),
+        ELIXIR_ITEM..=FORTUNE_ELIXIR => return Some(Item { id: id as Id, slot: ELIXIR, kind: id - ELIXIR_ITEM, tier: 0, mods: Mods::default() }),
+        COINS => return Some(Item { id: id as Id, slot: COIN, kind: 0, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
-            return gear_item(id, if off % 16 < 8 { WEAPON } else { ABILITY }, 4 + off / 16, off % 8, g);
+            return gear_item(id as Id, if off % 16 < 8 { WEAPON } else { ABILITY }, 4 + off / 16, off % 8, g);
         }
         _ => return None,
     };
-    gear_item(id, slot, (id - base) / per, (id - base) % per, g)
+    gear_item(id as Id, slot, (id - base) / per, (id - base) % per, g)
+}
+
+/// An item whose id is past the first page. None yet.
+fn paged_item(_g: Gear) -> Option<Item> {
+    None
 }
 
 /// A worn-slot item from its id's slot, family and id tier, reading the tier byte: past the
 /// top id it adds tiers, on a family's eighth id it names an Untiered item.
-fn gear_item(id: u8, slot: u8, kind: u8, id_tier: u8, g: Gear) -> Option<Item> {
+fn gear_item(id: Id, slot: u8, kind: u8, id_tier: u8, g: Gear) -> Option<Item> {
     let mods = Mods::unpack(g);
     let (top, max) = match slot {
         RING => (RING_ID_TOP, RING_MAX_TIER),
@@ -1398,7 +1458,7 @@ pub fn smith_upgrade(g: Gear, new_base: Gear, r: u64) -> Gear {
     if it.slot == WEAPON {
         m.variant = 0;
     }
-    it.id as Gear | m.pack()
+    gear_of(it.id) | m.pack()
 }
 
 /// The forge in the hideout: the item goes up one rarity and stays itself. The new slot gets
@@ -1423,7 +1483,7 @@ pub fn forge_rarity(g: Gear, r: u64) -> Gear {
             m.ench[free] = e;
         }
     }
-    it.id as Gear | m.pack()
+    gear_of(it.id) | m.pack()
 }
 
 /// The Smith's reroll: the same rarity, new enchantments.
@@ -1446,7 +1506,7 @@ pub fn reroll_luck(g: Gear, luck: u8, r: u64) -> Gear {
             m.ench[i] = e;
         }
     }
-    it.id as Gear | m.pack()
+    gear_of(it.id) | m.pack()
 }
 
 /// The Smith's price in gold: to upgrade a weapon from `tier`, or to reroll one of `tier`.
@@ -1973,6 +2033,30 @@ mod tests {
     }
 
     #[test]
+    fn ids_have_pages_and_old_gear_reads_the_same() {
+        // Page 0 is the low byte, as before; a page sits in the top three bits.
+        assert_eq!((gear_of(200), base(gear_of(200)), base(gear_of(0x3C8))), (200, 200, 0x3C8));
+        assert_eq!(gear_of(0x3C8), 200 | 3 << PAGE_AT);
+        // The tier byte keeps its five bits beside a page, and mods ride along.
+        let g = Mods { rarity: 3, ext: 4, variant: 2, ..Mods::default() }.pack() | gear_of(0x1C8);
+        assert_eq!((base(g), Mods::unpack(g).ext, Mods::unpack(g).rarity, Mods::unpack(g).variant), (0x1C8, 4, 3, 2));
+        assert_eq!(plain_gear(g), gear_of(0x1C8) | 4 << EXT_AT | 2 << VARIANT_AT);
+        assert_eq!(from_short_code(short_code(g)), gear_of(0x1C8) | 4 << EXT_AT);
+        // Coins and the first stackables use every high bit for their own counts: page 0 always.
+        assert_eq!(coins_of(coins(COIN_MAX)), Some(COIN_MAX));
+        let old = MATERIAL_ITEM as Gear | 250 << 56;
+        assert_eq!((base(old), stack_count(old)), (MATERIAL_ITEM as Id, 250));
+        // A later page's stack keeps its page when its size changes.
+        assert_eq!(base(with_stack(gear_of(0x210), 77)), 0x210);
+        // Nothing on a later page reads as an old item by accident.
+        for id in (256..=MAX_ID).filter(|&id| !page0_only(id as u8)) {
+            if let Some(it) = item(gear_of(id)) {
+                assert_eq!(it.id, id);
+            }
+        }
+    }
+
+    #[test]
     fn families_are_shared() {
         for c in crate::class::PLAYABLE {
             for t in 0..=MAX_TIER {
@@ -2068,7 +2152,7 @@ mod tests {
     fn mods_pack_and_unpack() {
         let m = Mods { variant: 0, rarity: 3, ench: [Ench { kind: 1, grade: 4 }, Ench { kind: 10, grade: 1 }, Ench { kind: 23, grade: 2 }, Ench::default()], ext: 0 };
         let g = weapon(1, 6) | m.pack();
-        assert_eq!(base(g), weapon(1, 6) as u8);
+        assert_eq!(base(g), weapon(1, 6) as Id);
         assert_eq!(item(g).unwrap().mods, m);
         assert_eq!(item(g).unwrap().gear(), g);
         assert!(g < 1 << 31);

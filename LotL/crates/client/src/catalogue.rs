@@ -187,15 +187,15 @@ pub fn write(art: &Art, content: &Content, dir: &Path) -> std::io::Result<usize>
     let mut codes: Vec<(Gear, Option<i64>)> = item::all_gear().into_iter().map(|g| (g, None)).collect();
     for (i, v) in item::WEAPON_VARIANTS.iter().enumerate() {
         let n = item::WEAPON_VARIANTS[..i].iter().filter(|e| e.0 == v.0).count() as u8 + 1;
-        let base = (0..=255u64).chain(item::all_gear()).find(|&g| item::item(g).is_some_and(|it| it.slot == item::WEAPON && it.kind == v.0 && it.tier == v.1 && it.mods.variant == 0));
+        let base = item::all_gear().into_iter().find(|&g| item::item(g).is_some_and(|it| it.slot == item::WEAPON && it.kind == v.0 && it.tier == v.1 && it.mods.variant == 0));
         if let Some(b) = base {
             codes.push((b | (n as Gear) << 52, None));
         }
     }
-    for id in 1..=255u64 {
+    for id in item::other_items() {
         if let Some(it) = item::item(id) {
             let unused_key = it.slot == item::KEY && content.dungeons.get(it.kind as usize).is_none();
-            if it.slot > item::RING && it.id as u64 == id && it.slot != item::COIN && !unused_key {
+            if it.slot > item::RING && it.slot != item::COIN && !unused_key {
                 codes.push((id, None));
             }
         }
