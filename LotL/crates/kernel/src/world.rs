@@ -2676,7 +2676,7 @@ impl World {
                 }
             }
             if let Some(d) = stage {
-                self.legendary_stage_cleared(pocket as usize, d, owner, at, g);
+                self.legendary_stage_cleared(pocket as usize, d, owner, at, g, tier);
             }
             return;
         }
@@ -2723,17 +2723,26 @@ impl World {
         let (herb, ore, essence) = (tn::pct(herb as i64, mats_pct as i32) as u32, tn::pct(ore as i64, mats_pct as i32) as u32, tn::pct(essence as i64, mats_pct as i32) as u32);
         let r = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_LOOT);
         let visitor = c.kind == Kind::Visitor;
-        let mut mats = [false; 3];
+        let mut mats = [0u32; 3];
         for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
             if below(rr, 100) < pct {
-                if visitor {
-                    // A player's land in the loot bag, as items, to be picked up.
-                    mats[item] = true;
-                } else {
-                    c.inv[item] += 1;
-                    self.ledger.minted[item] += 1;
-                }
+                mats[item] += 1;
             }
+        }
+        // Bosses leave more, and now and then a big stack (`boss_materials`).
+        if k.boss || k.final_boss {
+            let extra = boss_materials(tier, k.event, k.final_boss, mix(r ^ 0xB055));
+            for m in 0..3 {
+                mats[m] += tn::pct(extra[m] as i64, mats_pct as i32).clamp(0, item::STACK_MAX as i64 * 4) as u32;
+            }
+        }
+        if !visitor {
+            // A resident's go straight into its stock; a player's land in the loot bag.
+            for item in [HERB, ORE, ESSENCE] {
+                c.inv[item] += mats[item];
+                self.ledger.minted[item] += mats[item] as u64;
+            }
+            mats = [0; 3];
         }
 
         // The loot table is `item::drop_for`: what tier, slot and class (leaning on the
@@ -2804,8 +2813,8 @@ impl World {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
-        for m in (0..3).filter(|&m| mats[m]) {
-            self.drop_material(who, at, m as u8);
+        for m in (0..3).filter(|&m| mats[m] > 0) {
+            self.drop_material(who, at, m as u8, mats[m]);
         }
         for id in drops.into_iter().filter(|&id| id != 0) {
             let c = &mut self.chars[who as usize];
@@ -2939,7 +2948,7 @@ impl World {
 
     /// A boss of the Abyss died at `at`. A stage boss only clears the way on; the one on
     /// the throne rewards everyone inside, and the realm opens again soon after.
-    fn legendary_stage_cleared(&mut self, slot: usize, d: u8, killer: u32, at: V2, g: u64) {
+    fn legendary_stage_cleared(&mut self, slot: usize, d: u8, killer: u32, at: V2, g: u64, tier: u8) {
         if self.content.dungeon(d).next.is_some() {
             return;
         }
@@ -2950,6 +2959,15 @@ impl World {
             for gear in item::drop_final_boss(Some(class), mix(g ^ (k as u64 + 1) << 16)) {
                 if gear != 0 {
                     self.drop_item(id, at, gear);
+                }
+            }
+            // Their own share of the throne's materials.
+            let mats = boss_materials(tier, 0, true, mix(g ^ (k as u64 + 1) << 20 ^ 0xB055));
+            let mats_pct = self.tune.get(tn::MATS) as i64 * self.tune.boost(tn::B_MATS) as i64 / 100;
+            for m in 0..3 {
+                let n = tn::pct(mats[m] as i64, mats_pct as i32).clamp(0, item::STACK_MAX as i64 * 4) as u32;
+                if n > 0 {
+                    self.drop_material(id, at, m as u8, n);
                 }
             }
             // Once in a long while, an Untiered piece.
@@ -3346,19 +3364,36 @@ impl World {
         self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items, self.tune.get(tn::BAG_SECS)) });
     }
 
-    /// One crafting material into the owner's loot bag here: onto a stack of it if there is
-    /// one with room, else as a new item.
-    fn drop_material(&mut self, owner: u32, at: V2, kind: u8) {
+    /// `n` of a crafting material into the owner's loot bag here: onto stacks of it with room
+    /// first, the rest as new stacks of up to `STACK_MAX`.
+    fn drop_material(&mut self, owner: u32, at: V2, kind: u8, mut n: u32) {
         let near = |b: &Bag| b.owner == owner && b.pos.dist2(at) <= sq(ONE * 3 / 2);
+        let (tick, bag_secs) = (self.tick, self.tune.get(tn::BAG_SECS));
+        let mut topped = false;
         for b in self.bags.iter_mut().filter(|b| near(b)) {
-            if let Some(g) = b.items.iter_mut().find(|g| item::material_of(**g) == Some(kind) && item::stack_count(**g) < item::STACK_MAX) {
-                *g = item::with_stack(*g, item::stack_count(*g) + 1);
-                b.expires = b.expires.max(self.tick + bag_ttl(&b.items, self.tune.get(tn::BAG_SECS)));
-                self.chars[owner as usize].inv_rev += 1;
-                return;
+            for g in b.items.iter_mut().filter(|g| item::material_of(**g) == Some(kind)) {
+                let k = n.min(item::STACK_MAX.saturating_sub(item::stack_count(*g)));
+                if k > 0 {
+                    *g = item::with_stack(*g, item::stack_count(*g) + k);
+                    n -= k;
+                    topped = true;
+                }
+            }
+            if topped {
+                b.expires = b.expires.max(tick + bag_ttl(&b.items, bag_secs));
+            }
+            if n == 0 {
+                break;
             }
         }
-        self.drop_item(owner, at, item::material(kind, 1));
+        if topped {
+            self.chars[owner as usize].inv_rev += 1;
+        }
+        while n > 0 {
+            let k = n.min(item::STACK_MAX);
+            self.drop_item(owner, at, item::material(kind, k));
+            n -= k;
+        }
     }
 
     /// A player's materials are its pack stacks: after anything that may have moved some in or

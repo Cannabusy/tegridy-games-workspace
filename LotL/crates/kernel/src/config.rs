@@ -80,6 +80,51 @@ pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] =
     [(12, 8, 0), (8, 12, 2), (5, 14, 5), (3, 15, 8), (2, 15, 11), (2, 15, 13), (1, 15, 15), (1, 14, 16), (1, 14, 18), (1, 13, 19)];
 pub const HERBS_PER_POTION: u32 = 3;
 
+/// Boss materials (Austin, 2026-12-13), on top of the ordinary roll above, until ore veins and
+/// pickaxes exist: every boss leaves a handful of each material its ring drops, more the further
+/// out it lives, and from `JACKPOT_TIER` out, once in `JACKPOT_ODDS` kills, a big stack of one
+/// (ore most often): `10 + 4 x tier`, so 50 ore from a ring 10 boss. Essence, worth six times
+/// ore, comes in half stacks. A world event's boss hits it twice as often; the Abyss's last
+/// boss four times as often (once in five) and doubles it. Each looter rolls their own.
+pub const JACKPOT_TIER: u8 = 3;
+pub const JACKPOT_ODDS: u32 = 20;
+
+/// Herb, ore and essence a boss of `tier` leaves one looter, from roll `r`. `event` as in
+/// `KillLoot` (0 none, 1 world event, 2 holiday); `final_boss` the Abyss's throne.
+pub fn boss_materials(tier: u8, event: u8, final_boss: bool, r: u64) -> [u32; 3] {
+    use crate::rng::{below, mix};
+    let t = tier.clamp(1, MAX_TIER);
+    let (h, o, e) = DROPS[t as usize - 1];
+    let pcts = [h, o, e];
+    let mut out = [0u32; 3];
+    let mut rr = r;
+    for m in 0..3 {
+        rr = mix(rr ^ (m as u64 + 1));
+        // About pct x (tier + 2) / 15, give or take half: ring 1 two herbs and an ore, ring 10
+        // about ten ore and fifteen essence.
+        let base = (pcts[m] * (t as u32 + 2) + 7) / 15;
+        out[m] = base * (50 + below(rr, 101)) / 100;
+    }
+    if t >= JACKPOT_TIER {
+        let odds = if final_boss { JACKPOT_ODDS / 4 } else if event > 0 { JACKPOT_ODDS / 2 } else { JACKPOT_ODDS };
+        if below(mix(r ^ 0x1AC4), odds.max(1)) == 0 {
+            // Which material: weighted by how often this ring drops each, ore counted double.
+            let w = [h, o * 2, e];
+            let mut pick = below(mix(r ^ 0x1AC5), w.iter().sum::<u32>().max(1));
+            let m = (0..3).find(|&m| if pick < w[m] { true } else { pick -= w[m]; false }).unwrap_or(1);
+            let mut n = 10 + 4 * t as u32;
+            if m == 2 {
+                n /= 2;
+            }
+            if final_boss {
+                n *= 2;
+            }
+            out[m] += n;
+        }
+    }
+    out
+}
+
 /// Gold dropped by a monster of this tier: the main faucet.
 pub fn monster_gold(tier: u8) -> i64 {
     10 + 20 * tier as i64

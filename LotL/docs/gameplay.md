@@ -182,6 +182,13 @@ inflict it.
   ordinary monsters stop at T6 (`WILD_TOP_TIER`) and bosses at T8 (ring-10 bosses: T7 most of
   the time, T8 one in ten). Danger past 10 (planned up to 20) climbs on to T10
   (`gear_tier_for`: 10-20 = T6-T10). The Abyss's last boss drops `FINAL_TIER` T8.
+- **Materials** (`config::DROPS`): each kill rolls herb, ore and essence once each (1-19%
+  by ring). **Bosses** (any `boss` kind, event bosses, the Abyss's last boss, per looter) also
+  get `config::boss_materials`: about pct x (ring + 2) / 15 of each, give or take half (ring 1
+  ~2 herbs and an ore, ring 10 ~10 ore and ~15 essence), and from ring `JACKPOT_TIER` 3 out one
+  roll in `JACKPOT_ODDS` 20 a big stack of one material (ore weighted double): 10 + 4 x ring
+  (50 ore at ring 10), essence half that. Event bosses 1 in 10, the Abyss's last boss 1 in 5
+  and doubled. Scaled by the `mats` knob and boost. Stopgap until ore veins (Austin 2026-12-13).
 - **Untiered drops** (`item::drop_untiered`, at least Rare, the killer's class 3 in 5): world
   event bosses one looter roll in `UT_EVENT_ODDS` 400 (holiday bosses 200), the Abyss's last
   boss one in `UT_FINAL_ODDS` 1,000 per rewarded player. Later: the hardest dungeons. White

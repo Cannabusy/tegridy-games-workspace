@@ -1873,3 +1873,22 @@ in a 31-day month (`MISSIONS_GOLD_MONTH`, checked in `monthly_gold_is_capped`).
   ring: +8 SPD is about 9% faster). What can hide it is the class gear cap (`GEAR_CAP`, past it
   half, up to 1.5x, then nothing). The Stats tab showed the raw gear sum; it now shows the bonus
   after the cap, in gold with a tooltip when the cap holds some back.
+
+### Boss material drops (2026-12-13, kernel only, no protocol change)
+
+Austin: until realms have ore veins and a pickaxe to mine them, bosses should drop more
+materials the higher their tier, with rare big stacks (his example: 1 in 20 for 50 ore).
+- `config::boss_materials(tier, event, final_boss, roll)`: on top of the ordinary per-kill roll,
+  every boss leaves about `DROPS pct x (tier + 2) / 15` of each material (50-150%), and from
+  `JACKPOT_TIER` 3 out, one roll in `JACKPOT_ODDS` 20 adds `10 + 4 x tier` of one material
+  (ore weighted double; essence half size since it is worth ~6x ore). Event bosses hit it 1 in
+  10, the Abyss's last boss 1 in 5 with double size. Each looter rolls their own, the `mats`
+  knob/boost scale it. Numbers are Claude's picks, open to Austin's tuning.
+- `World::drop_material` takes a count: tops up stacks in the owner's bag, then new stacks of up
+  to 999. Residents get theirs straight into stock (ledger minted). The Abyss throne room reward
+  (`legendary_stage_cleared`) now gives every rewarded player their own share too.
+- Tests: `tests/boss_materials.rs` (scaling, ~1/20 jackpot at ring 10, 50+ ore, event/final
+  odds, real boss kills fill the bag). Roadmap: ore veins + pickaxe + mining animation added.
+- Known: `a_speed_ring_makes_a_maxed_character_faster` (from the Scrap/bag commit) fails on main
+  for class 0 stat 3 (gear cap), before and after this change.
+

@@ -69,6 +69,9 @@ this documentation). Now:
   fighting until the player is 3 tiles outside the room and wait 8 s before healing; dungeon
   boss rooms widened to 16 tiles so the stronghold and keep halls fit (Warlord Gorrak reset at
   his hall's side posts); residents no longer pace back and forth in lair doorways.
+- Boss materials (2026-12-13, kernel only): bosses leave a handful of herbs/ore/essence by
+  ring, and from ring 3 out one kill in 20 a big stack (10 + 4 x ring, 50 ore at ring 10).
+  A stopgap until ore veins (below).
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 
@@ -84,20 +87,23 @@ this documentation). Now:
    (more rings or a further zone), levels 10-20 drop T6-T10 (`gear_tier_for` already maps it),
    purple minimap edge at 15, and the highest-level dungeons that drop UT items. Needs monster
    tiers past 10 (`config::MAX_TIER` = `terrain::RINGS`, `DROPS`, `GEAR_DROP_PCT`).
-4. **Safety net**: TLS for game traffic, off-site backups, save on shutdown/crash, password
+4. **Ore veins and harvesting** (Austin, 2026-12-13): ore vein deposits placed by realm
+   generation (richer further out), a pickaxe tool and a mining animation; maybe herb patches
+   too. When it lands, cut the boss material stopgap (`config::boss_materials`) back.
+5. **Safety net**: TLS for game traffic, off-site backups, save on shutdown/crash, password
    change.
-5. **Real payments** with Steam (Austin, 2026-12-12: wait for Steam, no Stripe/PayPal):
+6. **Real payments** with Steam (Austin, 2026-12-12: wait for Steam, no Stripe/PayPal):
    Purchase Gold and the premium battle pass. Unique seasonal items with their own art for
    the holiday events.
-6. **Onboarding**: new-account tutorial (Austin: teach through tooltips and a tutorial, not
+7. **Onboarding**: new-account tutorial (Austin: teach through tooltips and a tutorial, not
    on-screen text).
-7. **Classes**: Ninja next, then 4-6 more; deduplicate gear by sharing families (Shop/Market
+8. **Classes**: Ninja next, then 4-6 more; deduplicate gear by sharing families (Shop/Market
    lists get shorter). Requires the wire and item-id work below. Re-export classes from
    Herosmith with Layers for true run-and-shoot.
-8. **Content**: more enemies (39 kind slots left), more dungeons with styles and portal
+9. **Content**: more enemies (39 kind slots left), more dungeons with styles and portal
    themes, character skins, ability looks by tier, icons for quiver/bolt case/baton.
-9. **Moderation/community**: report-player, leaderboards, analytics.
-10. **Platform**: Steam (SDK in hand, awaiting approval), scaling beyond one VPS, worlds on
+10. **Moderation/community**: report-player, leaderboards, analytics.
+11. **Platform**: Steam (SDK in hand, awaiting approval), scaling beyond one VPS, worlds on
    other machines seeing each other (today all sharing is via the local accounts folder).
 
 ## Constraints to plan around
