@@ -791,5 +791,302 @@
    46
   ],
   "fps": 10
+ },
+ "dm-mannequin1-idle": {
+  "file": "props/dummies/mannequin1-idle.png",
+  "frames": 1,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 0
+ },
+ "dm-mannequin1-hit-s": {
+  "file": "props/dummies/mannequin1-hit-s.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin1-hit-w": {
+  "file": "props/dummies/mannequin1-hit-w.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin1-hit-e": {
+  "file": "props/dummies/mannequin1-hit-e.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin1-hit-n": {
+  "file": "props/dummies/mannequin1-hit-n.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin2-idle": {
+  "file": "props/dummies/mannequin2-idle.png",
+  "frames": 1,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 0
+ },
+ "dm-mannequin2-hit-s": {
+  "file": "props/dummies/mannequin2-hit-s.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin2-hit-w": {
+  "file": "props/dummies/mannequin2-hit-w.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin2-hit-e": {
+  "file": "props/dummies/mannequin2-hit-e.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin2-hit-n": {
+  "file": "props/dummies/mannequin2-hit-n.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin3-idle": {
+  "file": "props/dummies/mannequin3-idle.png",
+  "frames": 1,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 0
+ },
+ "dm-mannequin3-hit-s": {
+  "file": "props/dummies/mannequin3-hit-s.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin3-hit-w": {
+  "file": "props/dummies/mannequin3-hit-w.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin3-hit-e": {
+  "file": "props/dummies/mannequin3-hit-e.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin3-hit-n": {
+  "file": "props/dummies/mannequin3-hit-n.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin4-idle": {
+  "file": "props/dummies/mannequin4-idle.png",
+  "frames": 1,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 0
+ },
+ "dm-mannequin4-hit-s": {
+  "file": "props/dummies/mannequin4-hit-s.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin4-hit-w": {
+  "file": "props/dummies/mannequin4-hit-w.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin4-hit-e": {
+  "file": "props/dummies/mannequin4-hit-e.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin4-hit-n": {
+  "file": "props/dummies/mannequin4-hit-n.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin5-idle": {
+  "file": "props/dummies/mannequin5-idle.png",
+  "frames": 1,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 0
+ },
+ "dm-mannequin5-hit-s": {
+  "file": "props/dummies/mannequin5-hit-s.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin5-hit-w": {
+  "file": "props/dummies/mannequin5-hit-w.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin5-hit-e": {
+  "file": "props/dummies/mannequin5-hit-e.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-mannequin5-hit-n": {
+  "file": "props/dummies/mannequin5-hit-n.png",
+  "frames": 4,
+  "w": 32,
+  "h": 32,
+  "anchor": [
+   16,
+   29
+  ],
+  "fps": 14
+ },
+ "dm-target": {
+  "file": "props/dummies/target.png",
+  "frames": 1,
+  "w": 32,
+  "h": 27,
+  "anchor": [
+   16,
+   24
+  ],
+  "fps": 0
+ },
+ "dm-target-arrow": {
+  "file": "props/dummies/target-arrow.png",
+  "frames": 1,
+  "w": 32,
+  "h": 27,
+  "anchor": [
+   16,
+   24
+  ],
+  "fps": 0
  }
 }

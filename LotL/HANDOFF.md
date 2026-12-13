@@ -1969,3 +1969,28 @@ overlapped the boss bar.
   countdown shows 6 s, slides away, and comes back for the last 10 s.
 - Headless: `--station shop:look` (also market/bank/gate) walks up without opening, to see the
   prompt. Tests: `restart::tests` (announcement once, countdown steps aside for a boss).
+
+### Training dummies and /dps in the hideout (2026-12-13, protocol 48)
+
+Austin: training dummies and targets from his craftpix training arena pack in the hideout; on
+mouse-over "Type /dps to begin"; `/dps` shows the DPS above the dummy after 5 s of attacks (or
+5 s with none), to compare kits across weapons and classes.
+
+- `crates/shared/src/dummy.rs`: spots (south-west row, two mannequins between two targets),
+  radius, 5 s window, `Meter` (wire form of `S_DPS` 0x25), `per_second`.
+- `crates/kernel/src/dummies.rs`: per-character meter (`World::dps`), `dps_start` (hideout
+  only), `dummy_struck`/`hurt_dummy` called from the volley loop when a player's bullet misses
+  every monster (bullet stops; heals pass), `dps_step` each tick (finish at 5 s from the first
+  hit; give up at 0 after 5 s armed with no hits; clear on leaving the hideout). Weapon crits
+  roll; no defence, statuses, procs, life steal, loot, XP, kills or missions.
+- Chat `/dps` (`protocol::chat::Command::Dps`) handled in `server/src/game.rs`; meter sent per
+  visitor on change through `petframe.rs` / `net.rs` (`dps_rev`).
+- Client `crates/client/src/dummies.rs`: draws the dummies (mannequins rock with the hit row
+  that matches the shot's direction, targets shiver), stops your own bullets on them, hover
+  hint, one short line over the last-hit dummy: "Ready", "3.4 s", then "83 DPS" in gold.
+  Headless `--station dummy` / `dummy:hover` for screenshots.
+- Art: `tools/import_dummies.py` from `art-src/dummies/` into `content/sprites/props/dummies/`
+  ("dm-" index entries, 12 art pixels a tile).
+- Tests: kernel `world::dummies::tests` (hideout only, window maths, give-up, a real shot
+  fills the meter), shared `dummy::tests`, client `dummies::tests`.
+

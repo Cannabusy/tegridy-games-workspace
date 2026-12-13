@@ -79,6 +79,7 @@ struct Conn {
     /// The crafting stations revision this client was last sent (none yet: `None`).
     shop_rev: Option<u32>,
     journey_rev: Option<u32>,
+    dps_rev: u32,
     /// The player-to-player trade state last sent.
     barter_rev: u32,
     /// The realms' map revision last sent (`S_REALMS`; none yet: `None`).
@@ -163,6 +164,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 pet_rev: 0,
                 shop_rev: None,
                 journey_rev: None,
+                dps_rev: 0,
                 barter_rev: 0,
                 map_rev: None,
                 live_rev: None,
@@ -214,6 +216,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     c.ch = ch;
                     c.shop_rev = None;
                     c.journey_rev = None;
+                    c.dps_rev = 0;
                     c.barter_rev = 0;
                     c.map_rev = None;
                     c.live_rev = None;
@@ -281,6 +284,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.journey(ch)) {
                     if Some(rev) != c.journey_rev {
                         c.journey_rev = Some(rev);
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+                // The /dps meter: when it changes.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.meter(ch)) {
+                    if rev != c.dps_rev {
+                        c.dps_rev = rev;
                         ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
                     }
                 }

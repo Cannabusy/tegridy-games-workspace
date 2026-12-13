@@ -32,6 +32,7 @@ icons added the same day, protocol 38).
 | `/del name` (`/remove`, `/unfriend`) | Remove a friend |
 | `/tp name` (`/teleport`) | Teleport to a friend or clan member out in an open realm of this world (not from a dungeon, not mid-fight in the Wilderness, once per 10 s) |
 | `/ignore name` (`/block`), `/unignore name` (`/unblock`) | Hide their world chat and drop their whispers and trade asks |
+| `/dps` | In your hideout: start the damage meter at the training dummies (see world.md) |
 | `/c text` (`/cc`) | Say it to your clan, on every world of this machine |
 | `/clan create name` | Found a clan (3-20 letters, digits, single spaces; unique) |
 | `/clan invite name` | Leader/officers: invite a player (invite lasts 3 days) |

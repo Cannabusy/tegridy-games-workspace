@@ -28,6 +28,9 @@ pub mod pets;
 /// The hideout's crafting stations: forge, workbench, enchanting and alchemy tables.
 #[path = "stations.rs"]
 pub mod stations;
+/// The hideout's training dummies and the `/dps` meter.
+#[path = "dummies.rs"]
+pub mod dummies;
 /// Player-to-player trades in Pocket Dim.
 #[path = "barter.rs"]
 pub mod barter;
@@ -917,6 +920,8 @@ pub struct World {
     pub pets: Vec<crate::pet::Book>,
     /// Each character's crafting stations (by id; missing: all at tier 1).
     pub workshops: Vec<crate::workshop::Workshop>,
+    /// Each character's `/dps` meter (grown as needed; see `dummies`).
+    pub dps: Vec<dummies::Dps>,
     /// Each character's daily missions, battle pass and login calendar (the account's,
     /// with whoever plays; by id, missing: none yet).
     pub journeys: Vec<crate::journey::Journey>,
@@ -1271,6 +1276,7 @@ impl World {
             chronicle: Vec::new(),
             pets: Vec::new(),
             workshops: Vec::new(),
+            dps: Vec::new(),
             journeys: Vec::new(),
             today: 0,
             season: 0,
@@ -1805,6 +1811,7 @@ impl World {
         }
         self.commands = cmds;
         self.barter_step();
+        self.dps_step();
 
         // 2. Characters: respawn, cooldowns, movement, regeneration, attacks, abilities.
         let side = self.side;
@@ -2352,6 +2359,10 @@ impl World {
                         if let Some(o) = self.chars.get_mut(v.owner as usize) {
                             o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
                         }
+                    } else if v.flags & V_HEAL == 0 && self.dummy_struck(v.owner, p0, p1, sd.radius()) {
+                        // A training dummy in the hideout: the bullet stops, the meter counts.
+                        live &= !bit;
+                        self.hurt_dummy(v.owner, v.dmg, v.flags & V_WEAPON != 0);
                     } else if v.flags & V_HEAL == 0 {
                         // The Wilderness: a player's bullet hits another player there, one on one.
                         let reach = sd.radius() + CHAR_RADIUS;

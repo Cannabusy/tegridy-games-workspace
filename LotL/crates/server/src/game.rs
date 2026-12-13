@@ -464,10 +464,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                                     },
                                 }
                             }
+                            Some(Command::Dps) => match h.world.dps_start(ch) {
+                                Ok(()) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "DPS meter on: hit a training dummy."))],
+                                Err(why) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", why))],
+                            },
                             // Only an admin account gets the panel; anyone else hears what any
                             // unknown command gets.
                             Some(Command::Admin) if admins.has(&who.account) => vec![(ch, admin_panel(&h, ch, &online, &mut bans, &mut mutes, &desk))],
-                            Some(Command::Unknown | Command::Admin) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /c clan message, /clan, /add name, /del name, /tp friend, /ignore name, /unignore name."))],
+                            Some(Command::Unknown | Command::Admin) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /c clan message, /clan, /add name, /del name, /tp friend, /ignore name, /unignore name, /dps."))],
                         };
                         let mut log = shared.chat.lock().unwrap();
                         for (to, msg) in out {

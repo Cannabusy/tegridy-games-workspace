@@ -12,6 +12,7 @@ pub mod abyss;
 pub mod dens;
 pub mod class;
 pub mod content;
+pub mod dummy;
 pub mod dungeon;
 pub mod fx;
 pub mod item;

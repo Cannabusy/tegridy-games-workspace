@@ -24,10 +24,12 @@ pub struct PetFrame {
     barters: Vec<(u32, u32, u32)>,
     /// Each online visitor's missions, pass and calendar, with the world event.
     journeys: Vec<(u32, u32, u32)>,
+    /// Each online visitor's `/dps` meter, once they have used it.
+    meters: Vec<(u32, u32, u32)>,
 }
 
 pub fn build(world: &World) -> PetFrame {
-    let mut f = PetFrame { at: vec![(0, 0, 0); world.pets.len()], shops: vec![(0, 0, 0); world.chars.len()], barters: vec![(0, 0, 0); world.chars.len()], journeys: vec![(0, 0, 0); world.chars.len()], ..PetFrame::default() };
+    let mut f = PetFrame { at: vec![(0, 0, 0); world.pets.len()], shops: vec![(0, 0, 0); world.chars.len()], barters: vec![(0, 0, 0); world.chars.len()], journeys: vec![(0, 0, 0); world.chars.len()], meters: vec![(0, 0, 0); world.chars.len()], ..PetFrame::default() };
     let event = world.event_view();
     for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
         let rev = world.barter_rev_of(c.id);
@@ -42,6 +44,12 @@ pub fn build(world: &World) -> PetFrame {
         j.encode(&mut f.bytes);
         event.encode(&mut f.bytes);
         f.journeys[c.id as usize] = (j.rev.wrapping_add(world.event.rev.wrapping_mul(0x9E37_79B9)), from as u32, (f.bytes.len() - from) as u32);
+        let (rev, meter) = world.dps_meter(c.id);
+        if rev != 0 {
+            let from = f.bytes.len();
+            meter.encode(S_DPS, &mut f.bytes);
+            f.meters[c.id as usize] = (rev, from as u32, (f.bytes.len() - from) as u32);
+        }
         let w = world.workshop(c.id);
         let from = f.bytes.len();
         w.encode(S_WORKSHOP, world.workshop_secs(c.id), &mut f.bytes);
@@ -100,6 +108,12 @@ impl PetFrame {
     /// A character's missions/pass/event message and its revision.
     pub fn journey(&self, ch: u32) -> Option<(u32, &[u8])> {
         let &(rev, at, len) = self.journeys.get(ch as usize)?;
+        (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
+    }
+
+    /// A character's `/dps` meter message and its revision.
+    pub fn meter(&self, ch: u32) -> Option<(u32, &[u8])> {
+        let &(rev, at, len) = self.meters.get(ch as usize)?;
         (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
     }
 

@@ -67,6 +67,8 @@ enum Draw<'a> {
     Incubator,
     /// A crafting station in the hideout (`STATIONS`: the forge's anvil).
     Station(u8),
+    /// A training dummy in the hideout (`lw_shared::dummy::SPOTS`).
+    Dummy(usize),
     /// The Ascendant in Pocket Dim (prestige).
     Ascendant,
     /// The Wayfinder in Pocket Dim (daily missions).
@@ -270,6 +272,10 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     for (st, x, y) in crate::workshop::places(g).into_iter().filter(|p| v.sees(p.1, p.2)) {
         let (sx, sy) = v.at(x, y);
         order.push((sx, sy, Draw::Station(st)));
+    }
+    for (k, x, y) in crate::dummies::places(g).into_iter().filter(|p| v.sees(p.1, p.2)) {
+        let (sx, sy) = v.at(x, y);
+        order.push((sx, sy, Draw::Dummy(k)));
     }
     let (ax, ay) = crate::prestige::place(g);
     if g.in_lobby() && v.sees(ax, ay) {
@@ -495,6 +501,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Decor(k) => art.decor.draw(c, *k, sx, sy, v.tile),
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
             Draw::Station(st) => crate::workshop::draw_station(c, art, g, v, now, *st, sx, sy),
+            Draw::Dummy(k) => crate::dummies::draw(c, art, g, v, now, *k, sx, sy),
             Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
             Draw::Wayfinder => crate::missions::draw_world(c, art, g, v, now, sx, sy),
             Draw::Insurance => crate::insurance::draw_world(c, art, g, v, now, sx, sy),

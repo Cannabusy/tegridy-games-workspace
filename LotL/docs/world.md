@@ -146,6 +146,16 @@ Holds the bank chest, the incubator and the four crafting stations
 (`workshop::SPOTS`: Forge (12,14) + anvil (15,15), Workbench (11,23), Enchanting Table (27,14),
 Alchemy Table (28,30)). R or the way out returns to Pocket Dim.
 
+**Training dummies** (2026-12-13, `lw_shared::dummy`): two mannequins between two archery
+targets along the south wall west of the door (`dummy::SPOTS` (10,31) (12,31) (15,31) (17,31)).
+They are not monsters: the kernel tests each player's own bullets against the fixed spots
+(`World::dummy_struck` in the volley loop; heals pass through), the bullet stops, and with
+`/dps` armed the damage goes on that player's meter (`kernel/src/dummies.rs`). Weapon crits
+roll as on a monster with 0 Defence; no statuses, procs, life steal, loot, XP, kills or
+missions. `/dps` (hideout only) arms it; the clock starts at the first hit and the result
+(damage / 5 s) shows over the dummy 5 s later; with no hit in 5 s it shows 0. Leaving the
+hideout clears it. Mouse over a dummy: "Type /dps to begin". Sent as `S_DPS`.
+
 ## Residents (bots)
 
 Austin's view: residents are the world's **civilization**, playing as players would.

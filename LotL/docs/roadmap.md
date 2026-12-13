@@ -82,6 +82,10 @@ this documentation). Now:
   most 10% a piece, Elixir of Fortune (+15% loot, 30 min of play, from bosses), the Insurance
   Agent in Pocket Dim (15% of stock value, covers one death). Open: an alchemy recipe for the
   Elixir of Fortune if Austin wants it craftable.
+- Training dummies (2026-12-13, protocol 48): mannequins and archery targets in the hideout,
+  hover hint "Type /dps to begin", `/dps` measures 5 s from the first hit and shows DPS over
+  the dummy. Ability/DoT ticks that do not fly as bullets, pets and status procs are not
+  counted yet.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

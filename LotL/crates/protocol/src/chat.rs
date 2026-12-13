@@ -122,6 +122,8 @@ pub enum Command<'a> {
     /// `/admin`: open the admin panel. Only admin accounts get it; for anyone else the server
     /// answers as it does to `Unknown`.
     Admin,
+    /// `/dps`: start the damage meter at the hideout's training dummies.
+    Dps,
     /// A command nobody knows: the server says so rather than saying it aloud.
     Unknown,
 }
@@ -138,6 +140,7 @@ pub fn command(text: &str) -> Option<Command<'_>> {
         "ignore" | "block" if !name.is_empty() => Command::Ignore(name),
         "unignore" | "unblock" if !name.is_empty() => Command::Unignore(name),
         "admin" if name.is_empty() => Command::Admin,
+        "dps" => Command::Dps,
         "c" | "cc" | "clanchat" if !rest.trim().is_empty() => Command::ClanSay(rest.trim()),
         "clan" | "guild" => {
             let (sub, arg) = rest.trim().split_once(' ').unwrap_or((rest.trim(), ""));

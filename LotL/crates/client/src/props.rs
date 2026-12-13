@@ -176,6 +176,9 @@ pub struct Props {
     /// The hideout's crafting stations (Austin's sheets, `tools/import_stations.py`): every
     /// "st-" entry of the index, by name without the prefix.
     pub stations: Vec<(String, Prop)>,
+    /// The hideout's training dummies (`tools/import_dummies.py`): every "dm-" entry of the
+    /// index, by name without the prefix, at `dummies::DUMMY_PX` art pixels to a tile.
+    pub dummies: Vec<(String, Prop)>,
     /// Spell bursts from the effect packs, in the order of `BURSTS`.
     pub bursts: Vec<Option<Prop>>,
 }
@@ -198,6 +201,11 @@ impl Props {
     /// A crafting station's strip by name ("forge2-work", "bench-dust", ...).
     pub fn station(&self, name: &str) -> Option<&Prop> {
         self.stations.iter().find(|(n, _)| n == name).map(|(_, p)| p)
+    }
+
+    /// A training dummy's strip by name ("mannequin1-idle", "target", ...).
+    pub fn dummy(&self, name: &str) -> Option<&Prop> {
+        self.dummies.iter().find(|(n, _)| n == name).map(|(_, p)| p)
     }
 
     /// `dir` is the content pack's `sprites` folder.
@@ -224,6 +232,17 @@ impl Props {
                     .collect(),
                 _ => Vec::new(),
             },
+            dummies: match index.as_ref() {
+                Some(Json::Obj(entries)) => entries
+                    .iter()
+                    .filter_map(|(k, d)| {
+                        let name = k.strip_prefix("dm-")?;
+                        let h = d.get("h")?.num()? as f32;
+                        Some((name.to_string(), Prop::read(dir, index.as_ref()?, k, h / crate::dummies::DUMMY_PX)?))
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
             gates: GATES
                 .iter()
                 .map(|(name, tiles, _)| GateArt { open: read(&format!("pt-{name}-open"), *tiles), idle: read(&format!("pt-{name}-idle"), *tiles), close: read(&format!("pt-{name}-close"), *tiles).or_else(|| read(&format!("pt-{name}-break"), *tiles)) })
@@ -245,7 +264,7 @@ impl Props {
         for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.hideout].into_iter().chain(self.keepers.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
-        for (_, p) in self.stations.iter_mut() {
+        for (_, p) in self.stations.iter_mut().chain(self.dummies.iter_mut()) {
             p.rescale(tile_px);
         }
         for p in self.bursts.iter_mut().chain(self.portals.iter_mut()).flatten() {

@@ -129,3 +129,4 @@ decision.
 | 45 | Tiers T7-T10 and Untiered: the `Gear` tier byte (bits 56-63), new item names and prices, permadeath at any level, minimap danger edges (`terrain::DANGER_EDGES`). Admin give-item arg is id + tier byte << 8 |
 | 46 | Insurance Agent (`ACT_INSURE` 8, `Command::Insure`); `S_INV` adds the Elixir of Fortune seconds (u16) and insured items (count, Gear each) after the elixirs; item 240 Elixir of Fortune; Fortunate on any slot (max 10%) |
 | 47 | `chat::KIND_ANNOUNCE`: server announcements (admin, update heads-up) go across the top of the view once, never into chat; not replayed to joiners |
+| 48 | Training dummies: `S_DPS` (0x25, `lw_shared::dummy::Meter`), chat `/dps` |

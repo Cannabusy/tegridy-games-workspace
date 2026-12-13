@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 47;
+pub const PROTOCOL: u8 = 48;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -67,6 +67,9 @@ pub const REALMS_HEAD: usize = 1 + 8 * 5 + 2;
 /// The player's daily missions, battle pass and login calendar, then the world event:
 /// `S_JOURNEY`, `lw_shared::journey::Journey::encode`, `EventView::encode`. Sent when either changes.
 pub const S_JOURNEY: u8 = 0x24;
+/// The player's `/dps` meter at the hideout's training dummies, sent when it changes:
+/// `S_DPS`, then `lw_shared::dummy::Meter::encode`.
+pub const S_DPS: u8 = 0x25;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;

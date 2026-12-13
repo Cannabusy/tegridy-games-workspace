@@ -23,6 +23,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod admin;
+mod dummies;
 mod prestige;
 mod insurance;
 mod missions;
@@ -525,6 +526,7 @@ fn main() {
     let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy, mut bytes_before) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64, 0u64);
     let (mut busiest, mut busiest_px) = (0usize, Vec::new());
     let (mut keyed, mut last_act, mut seen) = (false, 0.0f64, [false; 3]);
+    let mut dps_said = false;
 
     loop {
         window.poll(&mut ev);
@@ -782,6 +784,7 @@ fn main() {
                     Controls::default()
                 } else if let (true, Some(want)) = (args.headless, &args.station) {
                     // Pets: into the hideout as for the bank, then over to the Pet Sitter.
+                    let mut dummy_ctl = None;
                     let (mv, act) = if want == "wayfinder" {
                         let mv = missions::visit(g);
                         if mv.is_none() && !journeys.missions {
@@ -801,16 +804,25 @@ fn main() {
                             ascend.space();
                         }
                         (mv, None)
+                    } else if want.starts_with("dummy") && g.map.in_hideout(g.pos) {
+                        let (c, arrived) = dummies::visit(g, want);
+                        if arrived && !dps_said {
+                            dps_said = true;
+                            link.send(&lw_protocol::chat::encode_say("/dps"));
+                        }
+                        let mv = c.mv;
+                        dummy_ctl = c.fire.then_some(c);
+                        (mv, None)
                     } else if want == "pets" && g.map.in_hideout(g.pos) {
                         (pets::visit(g), None)
                     } else if matches!(want.split(':').next().unwrap_or(""), "forge" | "scrap" | "bench" | "enchant" | "alchemy") {
                         if g.map.in_hideout(g.pos) { (workshop::visit(g, want), None) } else { stations.visit(g, "bank") }
-                    } else { stations.visit(g, if want == "pets" { "bank" } else { want }) };
+                    } else { stations.visit(g, if want == "pets" || want.starts_with("dummy") { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
                         last_act = now;
                         g.action(link, kind, 0, 0);
                     }
-                    Controls { mv, ..Controls::default() }
+                    dummy_ctl.unwrap_or(Controls { mv, ..Controls::default() })
                 } else if let (true, Some(name)) = (args.headless, args.trade.as_deref()) {
                     let (mv, r) = trade_script.tick(g, name, &args.trade_steps, now);
                     if let Some(r) = r {
@@ -846,6 +858,12 @@ fn main() {
 
             g.mouse = ev.mouse;
             let me = g.me_at(alpha);
+            // Headless `--station dummy:hover`: the mouse on the middle mannequin.
+            if args.headless && args.station.as_deref() == Some("dummy:hover") && g.map.in_hideout(g.pos) {
+                let p = lw_shared::dummy::spot(&g.map, 2);
+                let (dx, dy) = (p.x as f32 / lw_shared::fx::ONE as f32 - me.0, p.y as f32 / lw_shared::fx::ONE as f32 - me.1);
+                g.mouse = ((view_w as f32 * 0.5 + dx * tile) as i32, (canvas.h as f32 * 0.5 + lift + (dy - 0.6) * tile) as i32);
+            }
             let view = {
                 let a = camera as f32 / 65536.0 * std::f32::consts::TAU;
                 let k = lift / tile;

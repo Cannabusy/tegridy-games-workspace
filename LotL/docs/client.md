@@ -132,6 +132,7 @@ Art comes from purchased packs (zips in the project files folder) and Austin's o
 | `import_bags.py` | Austin's ten loot bags + pouch icon (`art-src/bags/`) |
 | `import_portals.py --runes ... --overgrown ...` | Portal strips `pt-*` |
 | `import_stations.py` | Hideout stations from `art-src/stations/` |
+| `import_dummies.py` | Hideout training dummies ("dm-" props) from `art-src/dummies/` (craftpix training arena pack: mannequin hit sheets, archery targets) |
 | `import_keeper.py <png> [hideout]` | Market/Shop keeper pictures, hideout bunker |
 | `import_tab_icons.py` | Sidebar tab icons |
 | `import_pets.py --packs <dir>` | Pet sprites (reads the 73k-file mega pack zip directly) |

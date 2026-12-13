@@ -349,6 +349,8 @@ pub struct Game {
     pub pets: crate::pets::Pets,
     /// Your crafting stations in the hideout.
     pub workshop: crate::workshop::Shop,
+    /// The hideout's training dummies and your `/dps` meter.
+    pub dummies: crate::dummies::Dummies,
     /// Daily missions, the battle pass, the login calendar and the world event.
     pub journal: crate::missions::Journal,
 }
@@ -460,6 +462,7 @@ impl Game {
             stats: NetStats::default(),
             pets: Default::default(),
             workshop: Default::default(),
+            dummies: Default::default(),
             journal: Default::default(),
         })
     }
@@ -838,6 +841,7 @@ impl Game {
                     self.floats.push(Float { x, y, text, color: 0x9DFF7A, at: arrival, small: false });
                 }
             }
+            Some(&S_DPS) => self.dummies.on_message(b, arrival),
             Some(&S_JOURNEY) => {
                 if let Some(text) = self.journal.on_message(b, arrival) {
                     let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
@@ -1315,6 +1319,10 @@ impl Game {
         }).collect();
         let wild = |map: &Terrain, x: f32, y: f32| map.in_wilderness(V2::new((x * ONE as f32) as i32, (y * ONE as f32) as i32));
         let mut flashed: Vec<u16> = Vec::new();
+        // The hideout's training dummies stop your shots (the server counts what lands).
+        let dummies = crate::dummies::places(self);
+        let dummy_r = crate::dummies::radius();
+        let mut dummy_hits: Vec<(usize, f32, f32)> = Vec::new();
         use crate::vfx::{Vfx, VfxKind};
         let mut sparks: Vec<Vfx> = Vec::new();
         let (map, content) = (&self.map, self.content.clone());
@@ -1381,6 +1389,9 @@ impl Game {
                         v.struck |= 1 << i;
                         sparks.push(Vfx::new(VfxKind::Impact(def.color), bx, by, now));
                     }
+                } else if let Some(&(k, dx, dy)) = dummies.iter().find(|d| v.mine && v.flags & VF_HEAL == 0 && (bx - d.1).hypot(by - d.2) < radius + dummy_r) {
+                    v.live &= !(1 << i);
+                    dummy_hits.push((k, dx - tiles_f(v.origin.x), dy - tiles_f(v.origin.y)));
                 } else if lw_shared::class::PVP_ENABLED && wild(map, bx, by) {
                     let near = |x: f32, y: f32| (bx - x).hypot(by - y) < radius + lw_shared::class::CHAR_HIT_TILES;
                     if v.mine {
@@ -1403,6 +1414,9 @@ impl Game {
             v.live != 0 || age < 1.0
         });
         self.vfx.extend(sparks);
+        for (k, dx, dy) in dummy_hits {
+            self.dummies.struck(k, dx, dy, now);
+        }
         for id in flashed {
             if let Some(e) = self.ents.get_mut(&id) {
                 e.hit_at = now;
