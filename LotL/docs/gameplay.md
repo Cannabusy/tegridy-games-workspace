@@ -38,6 +38,7 @@ Character screen order: `PLAYABLE`.
 | 6 | Hunter | Crossbow, piercing bolts | Bolt Storm (Bolt Case): 5 bolts, Armor Broken | Leather | Renamed from Arbalest (art ids still `class-arbalest`) |
 | 7 | Riot Officer | Baton | Shield Charge (Riot Shield): stunning cone, Armored | Plate | Highest HP/DEF |
 
+- **Stat pass 2026-12-13 (against the reference pack's maxed class stats)**: the stat formulas already match it (ATT 0.5 + ATT/50, DEX 1.5 + 6.5 x DEX/75, SPD 4 + 5.6 x SPD/75), so maxed stats (level 20 average + elixirs) were lined up class by class: Wizard ATT 77 -> 62 and WIS 79 -> 62 but HP 569 -> 667 and staff damage (13, 22); Rogue SPD 85 -> 67; Wizard/Bard/Rogue DEF 16 -> 26; Knight DEF 48 -> 44 and Death Knight 45 -> 41, both a little faster (SPD/DEX 39 -> 45). Weapon reach per family already sat within a tile of the reference (sword 4.4, katana 4.8, dagger 5.6, bow 7.5, staff 8.5, bolt 9.6).
 - **Added 2026-12-13 (Austin; numbers shaped against the reference pack), ids 8-11**
   (`class::WIZARD`, `NINJA`, `BARD`, `ROGUE`; twelve class ids, four wire bits):
 

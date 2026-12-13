@@ -102,8 +102,8 @@ this documentation). Now:
     (class ids 8-11, families on id page 1, status Invisible; see gameplay.md).
   - Fixed: loot bags vanishing seconds after you walked on (`BAGS_PER_OWNER` 6 -> 30: every
     kill at a new spot makes a bag and the seventh took the first away).
-  - Next: a shot of its own for every weapon family and a balance pass against the reference,
-    awakened signatures and real art for the new families, mining/smelting/fishing, boss
+  - Done 2026-12-13: stat pass against the reference (docs/gameplay.md).
+  - Next: awakened signatures and real art for the new families, mining/smelting/fishing, boss
     toolkit, Untiered as sidegrades, item sets.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.

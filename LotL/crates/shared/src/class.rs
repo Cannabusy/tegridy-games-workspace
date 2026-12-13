@@ -97,17 +97,17 @@ pub const ELIXIR_GAIN: [u16; STAT_COUNT] = PRESTIGE_GAIN;
 //                                       HP  MP ATT DEF SPD DEX VIT WIS
 pub const ELIXIR_CAP: [[u8; STAT_COUNT]; CLASS_COUNT] = [
     /* Paladin      */ [25, 25, 15, 8, 15, 15, 15, 25],
-    /* Knight       */ [35, 10, 15, 12, 10, 10, 25, 10],
+    /* Knight       */ [30, 15, 12, 8, 16, 16, 25, 15],
     /* Soldier      */ [25, 15, 20, 6, 15, 25, 15, 15],
     /* Archer       */ [20, 15, 25, 5, 20, 20, 15, 15],
     /* Gunslinger   */ [20, 15, 20, 5, 25, 25, 15, 10],
-    /* Death Knight */ [35, 10, 25, 10, 10, 10, 20, 10],
+    /* Death Knight */ [30, 15, 30, 6, 16, 14, 22, 15],
     /* Hunter       */ [20, 15, 25, 5, 15, 20, 15, 15],
     /* Riot Officer */ [35, 10, 15, 12, 15, 15, 25, 10],
-    /* Wizard       */ [15, 30, 25, 5, 15, 25, 10, 25],
+    /* Wizard       */ [25, 25, 20, 5, 20, 25, 15, 18],
     /* Ninja        */ [30, 10, 25, 6, 20, 25, 20, 20],
-    /* Bard         */ [20, 30, 15, 5, 20, 20, 10, 30],
-    /* Rogue        */ [20, 15, 20, 5, 30, 25, 10, 15],
+    /* Bard         */ [25, 25, 15, 5, 15, 22, 15, 25],
+    /* Rogue        */ [25, 20, 15, 5, 22, 25, 12, 20],
 ];
 
 /// How many elixirs of `stat` this class may drink.
@@ -321,8 +321,8 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         blurb: "Two bolts that weave. Fragile, far-reaching, bursts where you aim.",
         //      HP   MP   ATT DEF SPD DEX VIT WIS
         base: [105, 130, 14, 2, 11, 13, 8, 16],
-        gain: [(17, 24), (6, 11), (1, 3), (0, 1), (0, 2), (1, 3), (0, 1), (1, 3)],
-        weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (12, 18), rate_pct: 100 },
+        gain: [(20, 26), (6, 11), (1, 2), (0, 2), (0, 2), (1, 3), (0, 2), (1, 2)],
+        weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
         ability: Ability { name: "Arcane Burst", item: "Spellbook", what: "A ring of sparks where you aim", cost: 35, cooldown: 45, shot: SOUL_SPARK, shots: 14, spread: 0, dmg: 48, dmg_per_level: 5, reach: tiles(8), ..NO_ABILITY },
     },
     ClassDef {
@@ -337,7 +337,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         name: "Bard",
         blurb: "Two arrows and a song. Everyone near shoots farther.",
         base: [120, 120, 12, 2, 13, 10, 8, 14],
-        gain: [(19, 26), (5, 10), (1, 2), (0, 1), (1, 2), (1, 3), (0, 2), (1, 3)],
+        gain: [(21, 28), (5, 10), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 2, spread: deg(5), dmg: (10, 15), rate_pct: 100 },
         ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: their shots fly farther", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
     },
@@ -345,7 +345,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         name: "Rogue",
         blurb: "A quick dagger and the fastest feet. Vanishes from sight.",
         base: [120, 85, 13, 2, 17, 14, 8, 9],
-        gain: [(20, 27), (3, 7), (1, 2), (0, 1), (1, 3), (1, 3), (0, 2), (0, 2)],
+        gain: [(21, 29), (3, 7), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (0, 2)],
         weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
         ability: Ability { name: "Vanish", item: "Cloak", what: "Invisible: monsters lose you (bosses still see)", cost: 40, cooldown: 150, on_self: (INVISIBLE, 40), ..NO_ABILITY },
     },
