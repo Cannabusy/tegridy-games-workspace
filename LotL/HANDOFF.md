@@ -1759,3 +1759,32 @@ Austin, same day: accounts start with 0 gold (gold from luck or the grind), no U
   the premium price; calendar header "1 / 28 taken"; pass header "Ends in N days" only;
   rewards say "25% XP" and "100 pts" so mission reward lines no longer clip. Screenshots at
   2560x1369 checked for overlaps. Test `gold_reads_short`.
+
+### Boss leash and residents pacing in lairs (2026-12-13, no protocol change)
+
+Austin: Warlord Gorrak went back to the middle and healed when he walked to the edges of the
+hall using the posts as cover, without leaving; and bots sometimes walked back and forth in a
+short line inside a boss area for ~10 s before going on.
+
+- **Boss rooms**: the stronghold (`dens::fort`) and keep halls reach 16 tiles either side of
+  the boss, but `DUNGEON_ROOM_HALF` was 14 (+1 slack), so a player by the side posts was
+  "outside" and the boss dropped them, walked home and healed 10%/s. Now
+  `DUNGEON_ROOM_HALF` = `dens::BOSS_HALL_HALF` (16) + half a tile, and `every_style_is_sound`
+  flood-fills each style's hall and fails if any of it is outside that. Dens, warrens and pits
+  already fit; lairs (29x29, centred) fit.
+- **Leash slack**: a room boss keeps its target until the player is `BOSS_LEASH_SLACK` (3 tiles)
+  outside the room (was 1), so doorways and wall lines don't count as leaving. It still only
+  notices players inside the room and never walks out of it.
+- **Calm before healing**: `Monster::calm` counts ticks without a target; a boss heals only after
+  `BOSS_CALM_SECS` (8 s). Ordinary monsters heal as before.
+- **Residents pacing** (`Brain::steer`, new `routing` flag): a resident planned a way round a
+  wall when the next 4 tiles were blocked, and dropped the plan as soon as they were open. At a
+  lair doorway the floor ahead (back inside the lair) was open, so it walked back in until it hit
+  the far wall, re-planned to the door, and repeated. Now the plan holds until the straight line
+  to its 20-tile goal is open (or no way is found); out of search budget it keeps the old
+  waypoint for a few ticks. Test `residents_walk_out_of_lairs_without_pacing` drops ~250
+  residents across lairs on two seeds; all must leave within 16 s (9 never did before).
+- Tests: `lair_bosses_wait_in_their_room` (doorway keeps the fight, no instant heal),
+  `dungeon_bosses_fight_across_their_whole_hall`. `cargo test --release` green. Kernel only:
+  clients don't run monster or resident AI, so no protocol bump. Not released (hold).
+

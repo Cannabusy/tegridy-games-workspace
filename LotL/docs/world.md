@@ -71,6 +71,14 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Boss lairs = elites**: walled 29x29 arenas (`LAIR_SIDE`), 5-wide doorways, pillars, floor
   matching the region; 2 + ring of them per ring (75 in a full realm). A lair boss fights only
   inside its room and regenerates out of combat. Minimap shows living elites as red skulls.
+- **Boss leash** (2026-12-13): a room boss (lair or dungeon hall) only notices players inside
+  its room and never walks out of it, but keeps its target until the player is
+  `BOSS_LEASH_SLACK` (3 tiles) outside the room, so doorways and wall lines are not "leaving".
+  Dungeon boss rooms are `DUNGEON_ROOM_HALF` = `dens::BOSS_HALL_HALF` (16) + half a tile; a
+  test checks every dungeon style's hall fits (the stronghold and keep halls reach 16; the room
+  was 14, so Warlord Gorrak reset when a player stood by the side posts). A boss with no
+  target heals only after `BOSS_CALM_SECS` (8 s). Tests `lair_bosses_wait_in_their_room`,
+  `dungeon_bosses_fight_across_their_whole_hall`.
 
 ## Realm collapse and the Abyss
 
@@ -144,6 +152,10 @@ Austin's view: residents are the world's **civilization**, playing as players wo
   there at a time), raid lairs in **parties** of 5-10 gathered by the director
   (`Director::form_parties`, every 5 s), march through the Abyss, leave dungeons when the boss
   falls. They steer round each other and walls (A* via `nav.rs`), target only what they see.
+  Once a wall makes them plan a way round, they keep to the plan until the straight line to
+  where they are heading is open (`Brain::routing`); before 2026-12-13 they dropped it as soon
+  as the next 4 tiles were clear, which at a lair doorway sent them back in to pace along a
+  wall. Test `residents_walk_out_of_lairs_without_pacing`.
 - **Market**: they **only sell** (never buy), at guide prices: surplus materials, potions,
   spare loot, keys, pet eggs. See [economy.md](economy.md).
 - Daily gold: once per day of uptime. No gold from kills.

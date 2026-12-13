@@ -56,6 +56,10 @@ this documentation). Now:
   for big stacks; Market buy limits account-wide; forge Scrap (15% back); "Nexus" gone from realm
   names. Enchant caps and alternate abilities are a separate job. Then: no starting gold for
   players (residents keep 300K), one window at a time, shorter pass/calendar/missions text.
+- Boss leash and bot pathing (2026-12-13, kernel only, no protocol change): room bosses keep
+  fighting until the player is 3 tiles outside the room and wait 8 s before healing; dungeon
+  boss rooms widened to 16 tiles so the stronghold and keep halls fit (Warlord Gorrak reset at
+  his hall's side posts); residents no longer pace back and forth in lair doorways.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

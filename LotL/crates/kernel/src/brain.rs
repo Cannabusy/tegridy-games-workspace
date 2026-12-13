@@ -120,6 +120,10 @@ pub struct Brain {
     /// holds before it is planned again.
     way: V2,
     way_until: u32,
+    /// Following a planned way round a wall: kept up until the straight line to where it is
+    /// heading is open, so it never flips between the plan and walking into a dead end (the
+    /// pacing back and forth along a lair wall Austin saw, 2026-12-13).
+    routing: bool,
 }
 
 /// A skill grows with practice from a third of its talent toward the full talent.
@@ -217,6 +221,7 @@ impl Brain {
             detour_until: 0,
             way: V2::new(0, 0),
             way_until: 0,
+            routing: false,
         }
     }
 
@@ -795,21 +800,34 @@ impl Brain {
         }
         let mv = mv.map(|want| {
             let mut a = want;
-            let ahead = pos.step(want, tiles(4) as i64);
             let map = s.terrain();
-            if tick < self.way_until && pos.dist2(self.way) > sq(ONE / 3) {
+            // A wall a few tiles ahead starts a detour; only a clear line all the way to the
+            // point it plans for ends it. Ending it as soon as the next few tiles were open
+            // sent a resident at a lair's doorway straight back into the lair (open floor
+            // ahead, but a dead end), then the plan brought it back to the door, and so on.
+            let goal = pos.step(want, tiles(20) as i64);
+            if !map.line_open(pos, pos.step(want, tiles(4) as i64), tenths(3), true) {
+                self.routing = true;
+            } else if self.routing && map.line_open(pos, goal, tenths(3), true) {
+                self.routing = false;
+            }
+            let has_way = pos.dist2(self.way) > sq(ONE / 3);
+            if !self.routing {
+                self.way_until = 0;
+            } else if tick < self.way_until && has_way {
                 a = pos.angle_to(self.way);
-            } else if sc.nav.used < PATHS_PER_TICK && !map.line_open(pos, ahead, tenths(3), true) {
-                let goal = pos.step(want, tiles(20) as i64);
+            } else if sc.nav.used < PATHS_PER_TICK {
                 match sc.nav.route(map, pos, goal, tenths(3)) {
                     Some(w) => {
                         (self.way, self.way_until) = (w, tick + 15);
                         a = pos.angle_to(w);
                     }
-                    None => self.way_until = 0,
+                    None => (self.way_until, self.routing) = (0, false),
                 }
-            } else {
-                self.way_until = 0;
+            } else if has_way && self.way_until != 0 {
+                // No search left this tick: keep to the old way a little longer.
+                self.way_until = tick + 3;
+                a = pos.angle_to(self.way);
             }
             a
         });
