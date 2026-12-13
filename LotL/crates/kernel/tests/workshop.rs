@@ -135,3 +135,29 @@ fn the_bench_makes_gear_and_the_alchemy_table_brews() {
     assert_eq!(w.chars[id as usize].inv[HERB], herbs);
     w.audit().expect("herbs in, potions out, all through the ledger");
 }
+
+#[test]
+fn the_forge_scraps_pack_gear_for_a_share_of_its_making() {
+    let (mut w, id) = world();
+    w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+    let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
+    let sword = item::weapon(KNIGHT, 4) | m.pack();
+    w.chars[id as usize].pack[3] = sword;
+    w.chars[id as usize].pack[5] = item::consumable(1);
+    let back = ws::scrap_yield(sword).unwrap();
+    let made = ws::bench_cost(4);
+    assert_eq!(back[0], (made[0] * 15 + 50) / 100, "15% of the herbs it takes to make");
+    assert_eq!(back[1], ((made[1] + ws::forge_ore(4, 1) + ws::forge_ore(4, 2)) * 15 + 50) / 100, "and of the ore, with what its rarity took");
+    // Only at the forge.
+    job(&mut w, id, ws::OP_SCRAP, 3, 0);
+    assert_eq!(w.chars[id as usize].pack[3], sword);
+    w.chars[id as usize].pos = ws::anvil(&w.terrain);
+    // Not a flask.
+    job(&mut w, id, ws::OP_SCRAP, 5, 0);
+    assert_eq!(w.chars[id as usize].pack[5], item::consumable(1));
+    job(&mut w, id, ws::OP_SCRAP, 3, 0);
+    let c = &w.chars[id as usize];
+    assert!(!c.pack.contains(&sword), "the sword is gone");
+    assert_eq!([c.inv[HERB], c.inv[ORE], c.inv[ESSENCE]], back);
+    w.audit().expect("scrap materials minted through the ledger");
+}

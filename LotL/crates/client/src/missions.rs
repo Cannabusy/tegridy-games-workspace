@@ -386,22 +386,35 @@ impl Windows {
     }
 }
 
-/// The world event's banner at the top of the view, while one is out.
+/// The world event's banner at the top of the view: only in the boss's own realm, and only
+/// until the boss itself is in sight (then its health bar takes over, with the time left).
+/// Just the name, health and time left (Austin, 2026-12-13).
 pub fn banner(c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64) {
     let e = &g.journal.event;
-    if !e.active || !g.journal.have {
+    if !e.active || !g.journal.have || g.inside().is_some() || g.map.realm_of(g.pos) != Some(e.realm as usize) || event_boss_seen(g) {
         return;
     }
     let name = &g.content.monster(e.boss).name;
-    let what = if e.season != jn::SEASON_NONE { format!("{} event", jn::SEASON_NAMES[e.season as usize % jn::SEASON_NAMES.len()]) } else { "World event".to_string() };
-    let realm = if lw_shared::terrain::REALMS > 1 { format!(" in Realm {}", e.realm + 1) } else { String::new() };
-    let line = format!("{what}: {name}{realm}  -  {}% health  -  {} left", e.hp_pct, clock(g.journal.event_left(now)));
+    let line = format!("{name}   {}%   {}", e.hp_pct, clock(g.journal.event_left(now)));
     let color = jn::SEASON_COLORS[e.season as usize % jn::SEASON_COLORS.len()];
     let tw = art.small.width(&line) + 24;
     let x = (view_w - tw) / 2;
-    c.shade(x, 30, tw, 22, 0x000000, 140);
-    c.fill(x, 30, tw, 2, color);
-    c.text(&art.small, x + 12, 33, &line, color);
+    // Below another boss's health bar when one is up, so the two never overlap.
+    let y = if g.boss_in_sight() { 70 } else { 30 };
+    c.shade(x, y, tw, 22, 0x000000, 140);
+    c.fill(x, y, tw, 2, color);
+    c.text(&art.small, x + 12, y + 3, &line, color);
+}
+
+/// True when the world event's boss is among the things you can see.
+pub fn event_boss_seen(g: &Game) -> bool {
+    let e = &g.journal.event;
+    e.active && g.ents.iter().any(|(id, en)| *id & lw_protocol::MONSTER_BIT != 0 && lw_protocol::EntityRec { id: *id, x: 0, y: 0, bits: en.bits }.kind() == e.boss)
+}
+
+/// The time the world event has left, as the boss bar shows it: "17:39".
+pub fn event_clock(g: &Game, now: f64) -> String {
+    clock(g.journal.event_left(now))
 }
 
 /// The small Pass button under the gold counter. True when clicked.

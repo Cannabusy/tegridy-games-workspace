@@ -165,6 +165,9 @@ pub fn code_name(g: &Game, code: u64) -> String {
     if let Some(r) = town::egg_of(code) {
         return format!("{} Egg", lw_shared::pet::RARITY_NAMES[r as usize]);
     }
+    if item::coins_of(code).is_some() {
+        return "Coins".to_string();
+    }
     if code & STACKABLE != 0 {
         return STACK_NAMES.get((code & !STACKABLE) as usize).unwrap_or(&"?").to_string();
     }
@@ -183,6 +186,10 @@ fn fit_k(px: i32) -> f32 {
 fn code_icon(art: &Art, code: u64) -> Option<&Sprite> {
     if let Some(r) = town::egg_of(code) {
         return art.pets.egg(lw_shared::pet::egg_look(r, 0), 0);
+    }
+    // Coins first: a big stack's amount reaches the `STACKABLE` bit (687M showed as a flask).
+    if item::coins_of(code).is_some() {
+        return art.icon(code);
     }
     if code & STACKABLE != 0 {
         return match code & !STACKABLE {

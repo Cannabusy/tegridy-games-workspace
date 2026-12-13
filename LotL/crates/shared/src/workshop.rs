@@ -11,6 +11,8 @@
 //!   bench's tier allows.
 //! - **Enchanting Table**: rerolls a worn item's enchantments for gold or a lot of essence.
 //!   A better table rolls better grades.
+//! - **Scrap** (at the forge): destroys a piece of gear from the pack for `SCRAP_PCT` of the
+//!   materials it took to make (`scrap_yield`).
 //! - **Alchemy Table**: brews potions from herbs (and essence); a better table knows more.
 //!
 //! Both sides read this: the server for the rules, the client to draw and price things.
@@ -37,6 +39,8 @@ pub const OP_ENCHANT: u8 = 3;
 pub const OP_CRAFT: u8 = 4;
 /// Brew `b` (1-10) of `BREWS[a]`.
 pub const OP_BREW: u8 = 5;
+/// Scrap the gear in pack slot `a` at the forge, for `SCRAP_PCT` of what it took to make.
+pub const OP_SCRAP: u8 = 6;
 
 /// Where each station stands, in tiles from the hideout pocket's corner (see `town::ROOM`):
 /// the forge and the enchanting table either side of the bank chest, the workbench west of
@@ -131,6 +135,20 @@ pub fn forge_plan(g: Gear, tier: u8) -> Result<(u8, u32), &'static str> {
         return Err("Upgrade the forge for a higher rarity");
     }
     Ok((to, forge_ore(it.tier, to)))
+}
+
+/// Scrapping gives back this percent of an item's making cost (Austin, 2026-12-13).
+pub const SCRAP_PCT: u32 = 15;
+
+/// What scrapping `g` at the forge gives back: `SCRAP_PCT` of its workbench cost plus the ore
+/// its rarity took at the forge (rounded, at least 1 ore). None for anything but gear.
+pub fn scrap_yield(g: Gear) -> Option<Cost> {
+    let it = item::item(g).filter(|it| it.slot <= item::RING)?;
+    let mut made = bench_cost(it.tier);
+    made[1] += (1..=it.mods.rarity).map(|r| forge_ore(it.tier, r)).sum::<u32>();
+    let mut back = made.map(|n| (n * SCRAP_PCT + 50) / 100);
+    back[1] = back[1].max(1);
+    Some(back)
 }
 
 // ---- The enchanting table -------------------------------------------------------------------

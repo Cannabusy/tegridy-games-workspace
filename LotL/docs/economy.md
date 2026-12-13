@@ -85,8 +85,10 @@ After the OSRS Grand Exchange:
 - **Guide price** per item (`Exchange::guides`): seeded at its default worth, each trade pulls
   it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more
   waiting and 1/50 back toward the default, clamped 1/4..4x. Saved in `data/<world>/guides.tsv`.
-- **Buy limits** per character per item per 4 h (`town::buy_limit`: gear 8, keys 25, eggs 10,
-  materials 2,000...).
+- **Buy limits** per account per item per 4 h (`town::buy_limit`: gear 8, keys 25, eggs 10,
+  materials 2,000...). The counts move with the account's purse (`Exchange::move_limits` from
+  `World::move_purse`), so a new or other character never gets fresh room (Austin 2026-12-13:
+  limits were bypassed by making a character, buying, banking, deleting).
 - **Paused offers**: offers of someone offline 3 days are skipped until they return.
 - Stackable commodities: herbs, ore, essence, health potions (`town::STACKABLE`); pet eggs by
   rarity (`town::egg_code`, "Eggs" tab).

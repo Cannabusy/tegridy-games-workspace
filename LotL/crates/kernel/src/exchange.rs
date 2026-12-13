@@ -184,6 +184,27 @@ impl Exchange {
         e.1 += qty;
     }
 
+    /// Hand `from`'s buy-limit counts to `to` (another character of the same account): the
+    /// counts add up, and the later of the two windows holds, so switching characters never
+    /// frees room.
+    pub fn move_limits(&mut self, from: u32, to: u32, now: i64, window: i64) {
+        if from == to {
+            return;
+        }
+        let theirs: Vec<(u64, (i64, u32))> = self.bought.range((from, 0)..=(from, u64::MAX)).map(|(&(_, code), &v)| (code, v)).collect();
+        for (code, (start, n)) in theirs {
+            self.bought.remove(&(from, code));
+            if now >= start + window || n == 0 {
+                continue;
+            }
+            let e = self.bought.entry((to, code)).or_insert((start, 0));
+            if now >= e.0 + window {
+                *e = (start, 0);
+            }
+            *e = (e.0.max(start), e.1.saturating_add(n));
+        }
+    }
+
     /// Pause or resume a character's offers. Resumed offers trade at once with whatever
     /// they can.
     pub fn set_paused(&mut self, who: u32, paused: bool) {
@@ -562,6 +583,20 @@ mod tests {
         }
         assert!((1000..1060).contains(&e.guide(sword, 1000)), "{}", e.guide(sword, 1000));
         e.check().unwrap();
+    }
+
+    #[test]
+    fn buy_limits_follow_the_account_purse() {
+        let mut e = ex(3);
+        e.count_bought(0, 10, 5, 100, 6);
+        e.move_limits(0, 1, 20, 100);
+        assert_eq!(e.buy_room(0, 10, 20, 100, 8), 8, "the old character holds nothing now");
+        assert_eq!(e.buy_room(1, 10, 20, 100, 8), 2, "a new character of the account gets no fresh room");
+        e.count_bought(2, 10, 40, 100, 1);
+        e.move_limits(1, 2, 50, 100);
+        assert_eq!(e.buy_room(2, 10, 50, 100, 8), 1, "counts add up");
+        assert_eq!(e.buy_room(2, 10, 139, 100, 8), 1, "the later window holds");
+        assert_eq!(e.buy_room(2, 10, 140, 100, 8), 8);
     }
 
     #[test]

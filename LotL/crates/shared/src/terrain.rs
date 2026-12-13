@@ -1103,7 +1103,7 @@ fn lay_road(map: &mut [u8], seed: u64, island: i32, total: i32, a: (i32, i32), b
 /// A realm's name, from its seed.
 /// Every realm's name (Austin's list, 2026-12-12). A realm takes one by its seed; the server
 /// makes sure no two open at once share one.
-pub const REALM_NAMES: [&str; 55] = [
+pub const REALM_NAMES: [&str; 54] = [
     "Terminus",
     "Null",
     "Avaris",
@@ -1141,7 +1141,6 @@ pub const REALM_NAMES: [&str; 55] = [
     "Ruin",
     "Zero",
     "Origin",
-    "Nexus",
     "Beyond",
     "Entropy",
     "Eclipse",

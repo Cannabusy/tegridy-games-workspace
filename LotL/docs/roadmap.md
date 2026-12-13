@@ -48,6 +48,10 @@ Everything from Austin's long message of 2026-12-12 has landed (coins and repric
 instances, permadeath/Graveyard/elixirs, clans/mute/minimap, missions/events/battle pass, and
 this documentation). Now:
 
+- 2026-12-13 fixes (protocol 43): event boss banner trimmed and shown only in its realm until
+  the boss is in sight, blue minimap skull, real realm name in the event notice; bank coin icon
+  for big stacks; Market buy limits account-wide; forge Scrap (15% back); "Nexus" gone from realm
+  names. Enchant caps and alternate abilities are a separate job.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

@@ -513,8 +513,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         // The world event's boss, in the realm you are in.
         let e = &g.journal.event;
         if e.active && g.map.realm_of(g.pos) == Some(e.realm as usize) {
-            let color = lw_shared::journey::SEASON_COLORS[e.season as usize % lw_shared::journey::SEASON_COLORS.len()];
-            marks.push((e.x as f32 + 0.5, e.y as f32 + 0.5, &MINI_SKULL, color, g.content.monster(e.boss).name.clone(), "World event boss"));
+            // A blue skull, like the elites' red ones (Austin, 2026-12-13).
+            marks.push((e.x as f32 + 0.5, e.y as f32 + 0.5, &MINI_SKULL, EVENT_SKULL, g.content.monster(e.boss).name.clone(), "Event boss"));
         }
         for portal in &g.portals {
             let d = g.content.dungeon(portal.dungeon);
@@ -1375,14 +1375,15 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
     }
     // A boss in sight shows its name, health and phase across the top.
-    let boss = g.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).map(|(id, e)| EntityRec { id: *id, x: 0, y: 0, bits: e.bits }).find(|r| g.content.monster(r.kind()).boss);
-    if let Some(r) = boss {
+    if let Some(r) = g.boss_bar() {
         let d = g.content.monster(r.kind());
         let (bw, bx) = (420.min(vw - 40), (vw - 420.min(vw - 40)) / 2);
         let phase = d.phase_at(r.hp31() as i32 * 100 / 31) + 1;
         skin::boxed(c, bx - 8, 8, bw + 16, 54);
         c.text(body, bx, 13, &d.name, FROST);
-        let tag = format!("Phase {} of {}", phase, d.phases.len());
+        // The world event's boss also shows the time it has left.
+        let ev = &g.journal.event;
+        let tag = if ev.active && r.kind() == ev.boss { format!("{}   Phase {} of {}", crate::missions::event_clock(g, now), phase, d.phases.len()) } else { format!("Phase {} of {}", phase, d.phases.len()) };
         c.text(small, bx + bw - small.width(&tag), 17, &tag, RESIN);
         bar(c, small, bx, 38, bw, 14, r.hp31() as u32, 31, 0xC8382E, "");
         for ph in &d.phases[1..] {
@@ -1477,6 +1478,8 @@ pub struct Tip {
 
 /// The tooltip for an item code (gear, or a bank stack or egg): what it is, what it does,
 /// who can use it and what it is worth.
+/// The world event boss's minimap skull.
+const EVENT_SKULL: u32 = 0x3FA9FF;
 const MINI_SKULL: [&str; 6] = [".#####.", "#######", "#..#..#", "#######", ".##.##.", ".#.#.#."];
 const MINI_PORTAL: [&str; 7] = [".###.", "#...#", "#.#.#", "#.#.#", "#.#.#", "#...#", ".###."];
 const MINI_COIN: [&str; 7] = ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."];

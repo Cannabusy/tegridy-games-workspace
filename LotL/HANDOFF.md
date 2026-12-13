@@ -1668,3 +1668,33 @@ game. Full description: [docs/dev-client.md](docs/dev-client.md).
   headless client at Move speed 150% had 0 prediction corrections. Tests: `tune`, `live`,
   `protocol dev`, `server dev`. Whole suite green (the audio ducking test is timing-sensitive and
   failed once while a server was running on the same machine; it passes alone).
+
+### Event boss UI, bank coins, account buy limits, forge Scrap, no "Nexus" (2026-12-13, protocol 43)
+
+Austin's list of 2026-12-13 (bullets 1-5; enchant caps and alternate abilities are another job).
+
+- **Event boss banner** (`client/src/missions.rs` `banner`): just `Name   69%   17:39` in the
+  season colour; shown only to players in the boss's own realm (not in Pocket Dim, dungeons or
+  other realms) and hidden once the boss is in sight (`event_boss_seen`). The boss health bar
+  (`client/src/ui.rs`, `Game::boss_bar`) prefers the event boss over other bosses in sight and
+  adds the time left before "Phase N of M". With another boss's bar up, the banner moves below
+  it (y 70), so they never overlap (the screenshot had both at the top).
+- **Event notice** (`kernel/src/journeys.rs` `start_event`): "Frostfall event: Rimefather, the
+  Frost Tyrant has appeared in Earth-0!" by realm name, instead of "Realm 1".
+- **Minimap**: the event boss is a blue skull (`EVENT_SKULL` 0x3FA9FF), tooltip "Event boss".
+- **Bank coin icon** (`client/src/trade.rs` `code_icon`, `code_name`): a stack of 8.4M+ coins
+  reaches bit 31 of the code, which is `town::STACKABLE`, so the bank drew a big stack as the
+  green flask. Coins are checked first now and get the pile icon by stack size.
+- **Buy limits per account** (`kernel/src/exchange.rs` `move_limits`, called from
+  `World::move_purse`): the counts travel with the purse to whichever character plays, adding
+  up, with the later window. Before, a new character got fresh room. Test
+  `buy_limits_follow_the_account_purse`.
+- **Forge Scrap** (`shared/src/workshop.rs` `OP_SCRAP`, `SCRAP_PCT` 15, `scrap_yield`;
+  `kernel/src/stations.rs`; client forge window's fifth tab "Scrap"): pick gear in the pack,
+  get 15% of its making cost back (workbench cost of its tier plus the forge ore its rarity took,
+  rounded, at least 1 ore), only if it all fits. Materials minted through the ledger. Test
+  `the_forge_scraps_pack_gear_for_a_share_of_its_making`. Headless: `--station scrap`.
+- **Realm names**: "Nexus" removed (54 names). Shared list, so protocol 43.
+- Checked on a local server at `--size 2560x1369`: banner in the event's realm, blue skull on the
+  minimap, the Scrap tab, the bank coin pile. `cargo test --release` green (the audio ducking test
+  failed once while the server was starting and passes alone).

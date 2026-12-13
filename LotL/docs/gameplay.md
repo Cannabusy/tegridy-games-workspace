@@ -192,7 +192,7 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 | Station | Does |
 |---|---|
-| Forge (with anvil) | Raises a worn item's **rarity** one step in place (same tier): new enchantment, one grows a grade; Divine weapons get their awakened signature. Ore only. Forge tier caps rarity at Rare / Legendary / Divine |
+| Forge (with anvil) | Raises a worn item's **rarity** one step in place (same tier): new enchantment, one grows a grade; Divine weapons get their awakened signature. Ore only. Forge tier caps rarity at Rare / Legendary / Divine. **Scrap** tab (Austin 2026-12-13): destroys a piece of gear from the pack for 15% (`SCRAP_PCT`) of its making cost: its workbench cost plus the forge ore its rarity took, rounded, at least 1 ore (`workshop::scrap_yield`, `OP_SCRAP`) |
 | Enchanting Table | Rerolls a worn item's enchantments (same rarity) for gold or essence; higher tier rolls better grades |
 | Workbench | Makes plain Common class gear up to tier 2/4/6 by bench tier, from materials |
 | Alchemy Table | Draughts (T1), Tincture of Fury (T2), Warding (T3) from herbs (+ essence) |
@@ -233,8 +233,12 @@ ordinary content enemies in `enemies.json` (existing skins, attack patterns from
 Loot: every looter (damage threshold as usual) gets two boss pieces and a 35% egg chance
 (Uncommon/Rare, rarely Legendary); a holiday boss's two pieces are one rarity higher and its
 egg chance is 60%. Everyone who shared the kill gets 300 pass points. Start, kill and leaving
-are one `[Event]` chat line each (`World::news`, drained by the server); the client shows a
-banner at the top of the view (season colour, health, time left) and a skull on the minimap.
+are one `[Event]` chat line each (`World::news`, drained by the server), naming the realm by
+its name. The client shows a short banner (boss name, health %, time left; season colour) at the
+top of the view only in the boss's own realm, and hides it once the boss is in sight: then the
+boss health bar takes over and shows the time left beside the phase (it picks the event boss over
+other bosses in sight; with another boss's bar up the banner moves below it). Minimap: a blue
+skull (Austin 2026-12-13).
 A realm that is retired takes its event boss with it. Testing: `LOTL_EVENT_IN=N` on the
 server brings the first event N seconds after the start.
 Seasonal loot is "better loot from the season's boss" for now; unique seasonal items with

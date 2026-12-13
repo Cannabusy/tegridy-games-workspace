@@ -94,7 +94,7 @@ impl World {
         let w = self.workshop(id);
         let station = match op {
             ws::OP_UPGRADE => a,
-            ws::OP_FORGE => FORGE,
+            ws::OP_FORGE | ws::OP_SCRAP => FORGE,
             ws::OP_ENCHANT => ENCHANT,
             ws::OP_CRAFT => BENCH,
             ws::OP_BREW => ALCHEMY,
@@ -132,6 +132,24 @@ impl World {
                 ch.equip[slot] = item::forge_rarity(g, roll(c.seed ^ g, tick, P_FORGE));
                 ch.inv_rev += 1;
                 ch.recompute();
+            }
+            ws::OP_SCRAP => {
+                let slot = a as usize;
+                let Some(&g) = c.pack.get(slot) else { return };
+                let Some(back) = ws::scrap_yield(g) else { return };
+                // Only if all of it fits, once the item's slot is free.
+                let mut after = c;
+                after.pack[slot] = 0;
+                if (0..3).any(|k| back[k] > 0 && after.stock_room(k) < back[k]) {
+                    return;
+                }
+                let ch = &mut self.chars[i];
+                ch.pack[slot] = 0;
+                ch.inv_rev += 1;
+                for (k, &n) in back.iter().enumerate() {
+                    let given = ch.give_stock(k, n);
+                    self.ledger.minted[k] += given as u64;
+                }
             }
             ws::OP_ENCHANT => {
                 let slot = a as usize;

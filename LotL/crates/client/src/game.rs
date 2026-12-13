@@ -574,6 +574,18 @@ impl Game {
         self.map.pocket_at(self.pos)
     }
 
+    /// The boss whose health bar shows across the top: the world event's boss when it is in
+    /// sight, otherwise any other boss in sight.
+    pub fn boss_bar(&self) -> Option<EntityRec> {
+        let bosses = || self.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).map(|(id, e)| EntityRec { id: *id, x: 0, y: 0, bits: e.bits }).filter(|r| self.content.monster(r.kind()).boss);
+        let ev = &self.journal.event;
+        bosses().find(|r| ev.active && r.kind() == ev.boss).or_else(|| bosses().next())
+    }
+
+    pub fn boss_in_sight(&self) -> bool {
+        self.boss_bar().is_some()
+    }
+
     /// How many characters are in Pocket Dim, counting yourself (all of it is in view there).
     pub fn pocket_dim_count(&self) -> usize {
         let others = self.ents.iter().filter(|(&id, e)| id & MONSTER_BIT == 0 && id != self.id && e.count > 0 && {

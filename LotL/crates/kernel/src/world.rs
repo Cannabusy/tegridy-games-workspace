@@ -1601,6 +1601,9 @@ impl World {
                 break;
             }
         }
+        // Buy limits are the account's too, so a fresh character cannot buy past them
+        // (Austin, 2026-12-13: make one, buy to the limit, bank it, delete it, repeat).
+        self.exchange.move_limits(from, to, self.tick as i64, self.buy_window());
         self.exchange.rev[from as usize] += 1;
         self.exchange.rev[to as usize] += 1;
         self.move_pets(from, to);

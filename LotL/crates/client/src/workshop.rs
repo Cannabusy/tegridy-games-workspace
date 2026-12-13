@@ -36,11 +36,13 @@ pub struct Shop {
     slot: u8,
     bench_slot: u8,
     bench_tier: u8,
+    /// The pack slot picked to scrap at the forge.
+    scrap: Option<u8>,
 }
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0 }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None }
     }
 }
 
@@ -280,20 +282,76 @@ fn upgrade_gain(st: u8, to: u8) -> &'static str {
     }
 }
 
-/// Four worn-slot tabs; returns the slot picked.
-fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, picked: u8, slots: &[u8]) -> u8 {
+/// The forge's last tab: scrap gear from the pack instead of working on a worn slot.
+const SCRAP_TAB: u8 = 255;
+
+/// A row of tabs (worn slots, and the forge's Scrap) across `w`; returns the one picked.
+fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, picked: u8, slots: &[u8]) -> u8 {
     let mut out = picked;
+    let n = slots.len() as i32;
+    let tw = (w - 28 - 8 * (n - 1)) / n;
     for (k, &s) in slots.iter().enumerate() {
-        let bx = x + 14 + k as i32 * 112;
-        let label = item::SLOT_NAMES[s as usize];
-        if button(c, &art.small, ev, bx, y, 104, 24, label, s != picked) {
+        let bx = x + 14 + k as i32 * (tw + 8);
+        let label = if s == SCRAP_TAB { "Scrap" } else { item::SLOT_NAMES[s as usize] };
+        if button(c, &art.small, ev, bx, y, tw, 24, label, s != picked) {
             out = s;
         }
         if s == picked {
-            c.outline(bx, y, 104, 24, ACCENT);
+            c.outline(bx, y, tw, 24, ACCENT);
         }
     }
     out
+}
+
+/// The forge's Scrap tab: pick a piece of gear in the pack, see what it gives back, scrap it.
+fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32) -> Option<(u8, u8, u8)> {
+    let small = &art.small;
+    let (s, cols) = (40, 10);
+    let gap = (w - 28 - cols * s) / (cols - 1);
+    if g.workshop.scrap.is_some_and(|k| ws::scrap_yield(g.pack[k as usize]).is_none()) {
+        g.workshop.scrap = None;
+    }
+    for k in 0..item::PACK_SLOTS {
+        let (bx, by) = (x + 14 + (k as i32 % cols) * (s + gap), y + (k as i32 / cols) * (s + 6));
+        let code = g.pack[k];
+        let gear = ws::scrap_yield(code).is_some();
+        let picked = g.workshop.scrap == Some(k as u8);
+        let hot = gear && inside(ev, bx, by, s, s);
+        c.fill(bx, by, s, s, 0x060B11);
+        let it = item::item(code);
+        let rim = match it {
+            _ if picked => ACCENT,
+            _ if hot => SOFT,
+            Some(it) if gear && it.mods.rarity > 0 => it.rarity_color(),
+            _ => LINE,
+        };
+        c.outline(bx, by, s, s, rim);
+        if let Some(sp) = art.icon(code) {
+            let look = if gear { Look::PLAIN } else { Look { alpha: 70, ..Look::PLAIN } };
+            c.blit_scaled(sp, bx + s / 2, by + s / 2, (s - 8) as f32 / crate::assets::ICON_FIT as f32, &look);
+        }
+        if gear {
+            c.label(small, bx + 3, by + s - 17, &format!("T{}", it.map_or(0, |i| i.tier)), SOFT);
+        }
+        if hot && ev.click {
+            g.workshop.scrap = Some(k as u8);
+        }
+    }
+    let ty = y + 2 * (s + 6) + 8;
+    let Some(k) = g.workshop.scrap else {
+        hint(c, small, x + 14, ty + 4, w - 28, "Pick gear from your pack.", MUTE);
+        return None;
+    };
+    let code = g.pack[k as usize];
+    let back = ws::scrap_yield(code)?;
+    let it = item::item(code)?;
+    c.text(&art.body, x + 14, ty, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
+    let hit = button(c, small, ev, x + 14, ty + 30, w - 28, 28, &format!("Scrap  -  get {}", cost_text(back)), true);
+    hint(c, small, x + 14, ty + 64, w - 28, "The item is destroyed.", MUTE);
+    if hit {
+        g.workshop.scrap = None;
+    }
+    hit.then_some((ws::OP_SCRAP, k, 0))
 }
 
 /// A note wrapped to `w` (up to three lines), so it never runs past the window's edge.
@@ -324,8 +382,15 @@ fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, h: i32, g: Gear)
 #[allow(clippy::too_many_arguments)]
 fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, st: u8, tier: u8, have: [u32; 3], gold: i64) -> Option<(u8, u8, u8)> {
     let small = &art.small;
-    g.workshop.slot = slot_tabs(c, art, ev, x, y, g.workshop.slot, &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING]);
+    let tabs: &[u8] = if st == FORGE { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING, SCRAP_TAB] } else { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING] };
+    if st != FORGE && g.workshop.slot == SCRAP_TAB {
+        g.workshop.slot = item::WEAPON;
+    }
+    g.workshop.slot = slot_tabs(c, art, ev, x, y, w, g.workshop.slot, tabs);
     let slot = g.workshop.slot;
+    if slot == SCRAP_TAB {
+        return scrap_job(c, art, g, ev, x, y + 34, w);
+    }
     let worn = g.equip[slot as usize];
     let by = y + 170;
     if item::item(worn).is_none() {
@@ -370,7 +435,7 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
 
 fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
-    g.workshop.bench_slot = slot_tabs(c, art, ev, x, y, g.workshop.bench_slot, &[item::WEAPON, item::ABILITY, item::ARMOR]);
+    g.workshop.bench_slot = slot_tabs(c, art, ev, x, y, w, g.workshop.bench_slot, &[item::WEAPON, item::ABILITY, item::ARMOR]);
     let cap = ws::bench_cap(tier);
     g.workshop.bench_tier = g.workshop.bench_tier.min(cap);
     let ty = y + 36;
@@ -421,12 +486,15 @@ fn brew_job(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, tier
     out
 }
 
-/// Headless (`--station forge|bench|enchant|alchemy`), once in the hideout: walk to the
+/// Headless (`--station forge|scrap|bench|enchant|alchemy`; scrap opens the forge's Scrap tab), once in the hideout: walk to the
 /// station and open its window (`forge:look` and so on: only walk there, to see it).
 pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
     let (which, look) = which.split_once(':').map_or((which, false), |(w, _)| (w, true));
+    if which == "scrap" {
+        g.workshop.slot = SCRAP_TAB;
+    }
     let st = match which {
-        "forge" | "anvil" => FORGE,
+        "forge" | "anvil" | "scrap" => FORGE,
         "bench" | "workbench" => BENCH,
         "enchant" | "enchanting" => ENCHANT,
         _ => ALCHEMY,

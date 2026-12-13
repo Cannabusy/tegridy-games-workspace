@@ -504,8 +504,9 @@ impl World {
         self.event = WorldEvent { idx: Some(idx), active: true, realm: k as u8, season, ends_at: self.tick + life, next_at: 0, count: self.event.count + 1, rev: self.event.rev + 1, hp_step: 20 };
         let name = &self.content.monster(kind).name;
         let what = if season != jn::SEASON_NONE { format!("{} event", jn::SEASON_NAMES[season as usize]) } else { "World event".to_string() };
-        let realm = if REALMS > 1 { format!(" in Realm {}", k + 1) } else { String::new() };
-        self.news.push(format!("{what}: {name} has torn into the realm{realm}! It is on everyone's map."));
+        // The realm by its name, not its number (Austin, 2026-12-13).
+        let realm = self.terrain.realm_seeds.get(k).map(|&s| crate::terrain::realm_name(s)).unwrap_or_default();
+        self.news.push(format!("{what}: {name} has appeared in {realm}!"));
         true
     }
 
