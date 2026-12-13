@@ -108,6 +108,16 @@ pub fn group(n: i64) -> String {
     if n < 0 { format!("-{out}") } else { out }
 }
 
+/// A gold amount in a few letters for tight spots: 950, 16K, 2.5K, 10M, 1.2M.
+pub fn short_gold(n: i64) -> String {
+    let unit = |n: i64, d: i64, u: &str| if n % d == 0 || n >= 100 * d { format!("{}{u}", n / d) } else { format!("{}.{}{u}", n / d, n % d * 10 / d) };
+    match n.unsigned_abs() as i64 {
+        a if a < 1_000 => n.to_string(),
+        a if a < 1_000_000 => unit(n, 1_000, "K"),
+        _ => unit(n, 1_000_000, "M"),
+    }
+}
+
 /// A coin amount as Old School RuneScape writes it on a stack (Austin): under 100,000 as it
 /// is, in yellow; up to 9,999,999 in thousands ("250K"), white; from 10 million in millions
 /// ("12M"), green. Returns the text and its colour (0xRRGGBB).

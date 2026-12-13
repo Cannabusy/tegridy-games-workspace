@@ -17,6 +17,7 @@ use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
 use lw_shared::content::{Content, IDLE};
 use lw_shared::fx::{sq, ONE};
+use lw_shared::item;
 use lw_shared::journey::{self as jn, EventView, Journey, Mission};
 use lw_shared::town;
 
@@ -298,7 +299,7 @@ impl Windows {
         let top = y + 46;
         if self.calendar {
             let days = if j.cal_month == jn::month_index(today()) { j.cal_days as usize } else { 0 };
-            let note = format!("A reward each day you log in this month: {days} taken. The next is taken when you log in tomorrow.");
+            let note = format!("{days} / {} taken", jn::CALENDAR_DAYS);
             c.text(small, x + 14, top, &clip_text(small, &note, w - 28), SOFT);
             let (cols, cw, ch) = (7, (w - 28 - 6 * 6) / 7, 76);
             for d in 1..=jn::CALENDAR_DAYS {
@@ -311,7 +312,7 @@ impl Windows {
                 c.text(small, cx + 6, cy + 4, &format!("Day {d}"), if taken { HAZE } else { FROST });
                 let r = jn::calendar_reward(d);
                 let mut ly = cy + 22;
-                c.text(small, cx + 6, ly, &format!("{} gold", r.gold), RESIN);
+                c.text(small, cx + 6, ly, &format!("{} gold", item::short_gold(r.gold)), RESIN);
                 ly += 16;
                 if r.item != 0 || r.mats.iter().any(|&n| n > 0) {
                     let extra = jn::describe(&jn::Reward { gold: 0, points: 0, ..r });
@@ -333,11 +334,11 @@ impl Windows {
         bar(c, x + 140, top + 6, 220, 12, into, jn::PASS_STEP, GOLD);
         c.text(small, x + 368, top + 3, &format!("{} / {} pts", into, jn::PASS_STEP), SOFT);
         let ends = jn::days_left_in_month(today());
-        c.text(small, x + 14, top + 26, &format!("Ends in {ends} day{}. Points: missions, dungeons, elites, events, logging in.", if ends == 1 { "" } else { "s" }), MUTE);
+        c.text(small, x + 14, top + 26, &format!("Ends in {ends} day{}", if ends == 1 { "" } else { "s" }), MUTE);
         if j.premium {
             c.text(small, x + w - 170, top + 3, "Premium pass active", PREMIUM);
         } else {
-            let label = format!("Premium: {} gold", jn::PASS_PRICE);
+            let label = format!("Premium: {} gold", item::short_gold(jn::PASS_PRICE));
             if button(c, small, ev, x + w - 190, top - 2, 176, 28, &label, g.me.gold as i64 >= jn::PASS_PRICE && j.season != 0) {
                 out.push((jn::OP_PASS_BUY, 0, 0));
             }
@@ -387,11 +388,12 @@ impl Windows {
 }
 
 /// The world event's banner at the top of the view: only in the boss's own realm, and only
-/// until the boss itself is in sight (then its health bar takes over, with the time left).
+/// until the boss itself is in sight (then its health bar takes over, with the time left), and
+/// not while another boss's health bar is up (Austin: no UI over UI).
 /// Just the name, health and time left (Austin, 2026-12-13).
 pub fn banner(c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64) {
     let e = &g.journal.event;
-    if !e.active || !g.journal.have || g.inside().is_some() || g.map.realm_of(g.pos) != Some(e.realm as usize) || event_boss_seen(g) {
+    if !e.active || !g.journal.have || g.inside().is_some() || g.map.realm_of(g.pos) != Some(e.realm as usize) || event_boss_seen(g) || g.boss_in_sight() {
         return;
     }
     let name = &g.content.monster(e.boss).name;
@@ -399,8 +401,7 @@ pub fn banner(c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64) {
     let color = jn::SEASON_COLORS[e.season as usize % jn::SEASON_COLORS.len()];
     let tw = art.small.width(&line) + 24;
     let x = (view_w - tw) / 2;
-    // Below another boss's health bar when one is up, so the two never overlap.
-    let y = if g.boss_in_sight() { 70 } else { 30 };
+    let y = 30;
     c.shade(x, y, tw, 22, 0x000000, 140);
     c.fill(x, y, tw, 2, color);
     c.text(&art.small, x + 12, y + 3, &line, color);

@@ -441,7 +441,7 @@ pub fn calendar_reward(day: usize) -> Reward {
 pub fn describe(r: &Reward) -> String {
     let mut out = Vec::new();
     if r.gold > 0 {
-        out.push(format!("{} gold", item::group(r.gold)));
+        out.push(format!("{} gold", item::short_gold(r.gold)));
     }
     for (k, &n) in r.mats.iter().enumerate() {
         if n > 0 {
@@ -453,10 +453,10 @@ pub fn describe(r: &Reward) -> String {
         out.push(if r.count > 1 { format!("{} x{}", name, r.count) } else { name });
     }
     if r.xp_pct > 0 {
-        out.push(format!("{}% of a level", r.xp_pct));
+        out.push(format!("{}% XP", r.xp_pct));
     }
     if r.points > 0 {
-        out.push(format!("{} pass pts", r.points));
+        out.push(format!("{} pts", r.points));
     }
     out.join(", ")
 }
@@ -464,6 +464,12 @@ pub fn describe(r: &Reward) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gold_reads_short() {
+        let s = |n| item::short_gold(n);
+        assert_eq!([s(950), s(16_000), s(2_500), s(25_000), s(10_000_000), s(1_250_000), s(150_500)], ["950", "16K", "2.5K", "25K", "10M", "1.2M", "150K"]);
+    }
 
     #[test]
     fn dates() {

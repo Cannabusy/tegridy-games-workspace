@@ -147,7 +147,7 @@ pub const KNOBS: [Knob; 45] = [
     k("loot_share", T_LOOT, "Loot share line", 5, 0, 100, 1, Unit::Pct),
     k("xp_share", T_LOOT, "Helper XP", 50, 0, 100, 5, Unit::Pct),
     k("daily_gold", T_ECONOMY, "Daily gold", 25 * G, 0, 100_000 * G, 5 * G, Unit::Gold),
-    k("start_gold", T_ECONOMY, "Starting gold", 300 * G, 0, 100_000 * G, 50 * G, Unit::Gold),
+    k("start_gold", T_ECONOMY, "Starting gold", 0, 0, 100_000 * G, 50 * G, Unit::Gold),
     k("tax", T_ECONOMY, "Market tax", 2, 0, 50, 1, Unit::Pct),
     k("buy_limits", T_ECONOMY, "Buy limits", 100, 10, 1000, 10, Unit::Pct),
     k("buy_hours", T_ECONOMY, "Buy limit window", 4, 1, 48, 1, Unit::Num),
@@ -397,7 +397,7 @@ mod tests {
         assert_eq!(t.ability_cost((40, 150)), (40, 150));
         assert_eq!(t.changed(), 0);
         assert_eq!(t.get(DAILY_GOLD) as i64, 25 * crate::town::GOLD_SCALE);
-        assert_eq!(t.get(START_GOLD) as i64, 300 * crate::town::GOLD_SCALE);
+        assert_eq!(t.get(START_GOLD), 0, "no starting gold (Austin, 2026-12-13)");
         for (i, k) in KNOBS.iter().enumerate() {
             assert!(k.min <= k.def && k.def <= k.max, "{} default out of range", k.key);
             assert!(KNOBS.iter().skip(i + 1).all(|o| o.key != k.key), "{} twice", k.key);

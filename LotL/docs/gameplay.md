@@ -274,7 +274,7 @@ are one `[Event]` chat line each (`World::news`, drained by the server), naming 
 its name. The client shows a short banner (boss name, health %, time left; season colour) at the
 top of the view only in the boss's own realm, and hides it once the boss is in sight: then the
 boss health bar takes over and shows the time left beside the phase (it picks the event boss over
-other bosses in sight; with another boss's bar up the banner moves below it). Minimap: a blue
+other bosses in sight; while another boss's bar is up the banner is hidden). Minimap: a blue
 skull (Austin 2026-12-13).
 A realm that is retired takes its event boss with it. Testing: `LOTL_EVENT_IN=N` on the
 server brings the first event N seconds after the start.

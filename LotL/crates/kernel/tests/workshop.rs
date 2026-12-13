@@ -92,8 +92,8 @@ fn the_table_rerolls_for_gold_or_essence() {
     let m = Mods { variant: 0, rarity: 2, ench: [Ench { kind: 1, grade: 1 }, Ench { kind: 12, grade: 1 }, Ench::default(), Ench::default()] };
     w.chars[id as usize].equip[2] = item::armor(KNIGHT, 2) | m.pack();
     w.chars[id as usize].pos = ws::spot(&w.terrain, ENCHANT);
-    w.chars[id as usize].bank += 1000;
-    w.ledger.gold_minted += 1000;
+    w.chars[id as usize].bank += 10_000_000;
+    w.ledger.gold_minted += 10_000_000;
     let gold = w.chars[id as usize].purse();
     job(&mut w, id, ws::OP_ENCHANT, 2, 0);
     assert_eq!(w.chars[id as usize].purse(), gold - ws::enchant_gold(2));

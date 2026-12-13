@@ -743,6 +743,9 @@ fn hideout_bank_shop_and_exchange() {
     let (a, b) = (w.add_character(Kind::Visitor, 31, KNIGHT), w.add_character(Kind::Visitor, 32, ARCHER));
     for id in [a, b] {
         w.set_online(id, true);
+        // Players start with no gold: give them the old starting purse to trade with.
+        w.chars[id as usize].bank += 300_000;
+        w.ledger.gold_minted += 300_000;
     }
     let run = |w: &mut World, id: u32, cmd: Command| {
         w.command(id, cmd);
@@ -802,8 +805,8 @@ fn hideout_bank_shop_and_exchange() {
     assert!(w.terrain.in_lobby(w.chars[a as usize].pos));
 
     // The shop: potions and gear for gold, and it never buys anything back.
+    w.ledger.gold_minted += 1_000_000 - w.chars[a as usize].bank;
     w.chars[a as usize].bank = 1_000_000;
-    w.ledger.gold_minted += 1_000_000 - START_GOLD;
     let bank = w.chars[a as usize].bank;
     let potions = w.chars[a as usize].inv[POTION];
     let potion = town::stackable(POTION);
@@ -2085,8 +2088,10 @@ fn coins_bank_purse_and_deaths() {
     w.chars[a as usize].pos = town::station_at(w.town, town::HIDEOUT_PORTAL);
     run(&mut w, a, Command::EnterRealm);
     w.chars[a as usize].pos = w.terrain.chest(0);
+    assert_eq!(w.chars[a as usize].bank, START_GOLD, "players start with no gold");
+    w.chars[a as usize].bank += 300_000;
+    w.ledger.gold_minted += 300_000;
     let bank = w.chars[a as usize].bank;
-    assert_eq!(bank, START_GOLD);
     // Take some out: one stack in the pack; more joins it; all of it empties the bank.
     run(&mut w, a, Command::BankCoins { amount: 1_000 });
     let slot = w.chars[a as usize].pack.iter().position(|&g| item::coins_of(g).is_some()).unwrap();

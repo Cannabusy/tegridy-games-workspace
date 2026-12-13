@@ -83,6 +83,9 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   a daily login bonus (25 gold at first, 25,000 on today's x1000 scale), the ultra-rare Gold
   Pouch drop (1 in 500,000 kills), and battle pass / mission rewards (built 2026-12-12). **No gold from killing anything** (monsters, bosses,
   players, by players or bots).
+- **Accounts start with 0 gold** (2026-12-13). Gold should be earned by luck (a rare drop worth
+  a fortune, sold on the Market) or a long grind of bosses, missions and the battle pass, and feel
+  worth buying with real money instead. That chase is the hook.
 - The **Shop never buys** items from players.
 - **Bots never buy anything** on the Market (2026-12-12). They only sell, at stock (guide)
   prices: materials, eggs, keys and spare loot.

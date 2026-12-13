@@ -472,6 +472,8 @@ fn main() {
     let mut journeys = missions::Windows::default();
     let mut talk = chat::Chat::default();
     let mut barter = barter::Barter::default();
+    // Which windows were open last frame (see the one-window rule in the frame).
+    let mut last_windows = 0u16;
     let mut trade_script = barter::Script::default();
     let mut admin = admin::Admin::default();
     let mut reporter = report::Reporter::default();
@@ -607,6 +609,42 @@ fn main() {
                         last_said = now;
                     }
                 }
+            }
+            // One window at a time (Austin, 2026-12-13: no UI over UI): the one opened last
+            // stays and the rest close. A player trade under way closes every other window.
+            {
+                let open = [stations.open.is_some(), g.workshop.open.is_some(), ascend.open, journeys.any(), g.pets.open, reporter.open, admin.open, page != ui::Page::Closed];
+                let mask = open.iter().enumerate().fold(0u16, |m, (k, &o)| m | (o as u16) << k);
+                let fresh = mask & !last_windows;
+                let keep = if g.barter.is_some() { 0 } else if fresh != 0 { fresh & fresh.wrapping_neg() } else { mask };
+                if mask & !keep != 0 {
+                    let shut = |k: usize| mask & !keep & (1 << k) != 0;
+                    if shut(0) {
+                        while stations.esc() {}
+                    }
+                    if shut(1) {
+                        g.workshop.open = None;
+                    }
+                    if shut(2) {
+                        ascend.open = false;
+                    }
+                    if shut(3) {
+                        journeys.esc();
+                    }
+                    if shut(4) {
+                        g.pets.open = false;
+                    }
+                    if shut(5) {
+                        reporter.esc();
+                    }
+                    if shut(6) {
+                        admin.open = false;
+                    }
+                    if shut(7) {
+                        page = ui::Page::Closed;
+                    }
+                }
+                last_windows = mask & keep;
             }
             // Chat first: while a line is being typed, the keys are the chat's alone.
             let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !journeys.any() && !g.pets.open && !reporter.open && g.have_state;

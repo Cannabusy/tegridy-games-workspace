@@ -1284,7 +1284,9 @@ impl World {
         let id = self.chars.len() as u32;
         let mut inv = [0; ITEM_COUNT];
         inv[POTION] = START_POTIONS;
-        let start_gold = self.start_gold();
+        // Players start with none (`START_GOLD`, Austin 2026-12-13); residents keep a purse of
+        // their own so the civilization simulation can still pay its way.
+        let start_gold = if kind == Kind::Resident { RESIDENT_GOLD } else { self.start_gold() };
         self.ledger.gold_minted += start_gold;
         self.ledger.minted[POTION] += START_POTIONS as u64;
         self.chars.push(Character {
@@ -1358,7 +1360,7 @@ impl World {
         let tier = weapon.min(MAX_WEAPON);
         c.equip = [item::weapon(c.class, tier), item::ability(c.class, (tier / 2).min(5)), item::armor(c.class, tier), 0];
         c.refresh();
-        let start_gold = self.tune.get(tn::START_GOLD) as i64;
+        let start_gold = if self.chars[id as usize].kind == Kind::Resident { RESIDENT_GOLD } else { self.start_gold() };
         let c = &mut self.chars[id as usize];
         c.bank += start_gold;
         let n = if c.kind == Kind::Visitor { c.quick_give(0, 5) } else { c.inv[POTION] += 5; 5 };

@@ -1741,3 +1741,21 @@ Austin's list of 2026-12-13 (bullets 1-5; enchant caps and alternate abilities a
 - Checked on a local server at `--size 2560x1369`: banner in the event's realm, blue skull on the
   minimap, the Scrap tab, the bank coin pile. `cargo test --release` green (the audio ducking test
   failed once while the server was starting and passes alone).
+
+### No starting gold, one window at a time, shorter pass/missions text (2026-12-13, protocol 44)
+
+Austin, same day: accounts start with 0 gold (gold from luck or the grind), no UI over UI.
+
+- **Starting gold 0** for players: `config::START_GOLD` 0 and the `start_gold` knob's default 0.
+  Residents keep their own 300K (`config::RESIDENT_GOLD`, in `add_character` and
+  `grant_maturity`) so the market simulation and gold sinks still work. Tests that leaned on
+  the old purse now give gold through the ledger. The login calendar's daily gold is unchanged.
+- **Event banner** is hidden while any boss bar is up (not moved below it).
+- **One window at a time** (`client/src/main.rs`, `last_windows`): each frame the open windows
+  are compared with the last frame's; the newly opened one stays and the others close. A player
+  trade under way closes every other window. Checked: bank opened with the pass already open
+  leaves only the bank.
+- **Pass / calendar / missions text**: `item::short_gold` (950, 16K, 2.5K, 10M) for rewards and
+  the premium price; calendar header "1 / 28 taken"; pass header "Ends in N days" only;
+  rewards say "25% XP" and "100 pts" so mission reward lines no longer clip. Screenshots at
+  2560x1369 checked for overlaps. Test `gold_reads_short`.

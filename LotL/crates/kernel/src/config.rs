@@ -40,7 +40,10 @@ pub const TELEPORT_CALM: u32 = secs(crate::class::TELEPORT_CALM_SECS);
 /// Players fight one on one: after a player hits another, both are locked to each other
 /// this long, and nobody else can hit either of them.
 pub const PVP_LOCK: u32 = secs(10);
-pub const START_GOLD: i64 = 300 * crate::town::GOLD_SCALE;
+/// New characters start with no gold (Austin, 2026-12-13: gold comes from luck and the grind).
+pub const START_GOLD: i64 = 0;
+/// What a resident (bot) starts with: the old starting purse, so their simulation still works.
+pub const RESIDENT_GOLD: i64 = 300 * crate::town::GOLD_SCALE;
 /// Gold everyone gets once a day for logging in (residents: once a day of uptime).
 pub const DAILY_GOLD: i64 = 25 * crate::town::GOLD_SCALE;
 /// The Market's buy limits count over this many ticks: four hours (`town::buy_limit`).

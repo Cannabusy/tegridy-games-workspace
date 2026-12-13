@@ -61,6 +61,11 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
 - **Esc menu** (compact): Resume, Settings, Shop (Purchase Gold), Battle pass, Login calendar,
   Switch character, Log out, Quit game. A Pass button sits under the gold counter.
+- **One window at a time** (Austin 2026-12-13, `main.rs`, `last_windows`): station windows
+  (bank, Market, Shop...), hideout stations, the Ascendant, missions/pass/calendar, pets, the
+  bug report, the admin panel and the Esc menu. Opening one closes the others; an active player
+  trade closes them all. Window text stays short; gold in tight spots reads 25K / 10M
+  (`item::short_gold`).
 - Character screen has a **Graveyard** button (the account's permadeath memorial).
 - Always check UI at `--size 2560x1369` (Austin's view is 1280x684 at 2x).
 

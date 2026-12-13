@@ -54,7 +54,8 @@ this documentation). Now:
 - 2026-12-13 fixes (protocol 44): event boss banner trimmed and shown only in its realm until
   the boss is in sight, blue minimap skull, real realm name in the event notice; bank coin icon
   for big stacks; Market buy limits account-wide; forge Scrap (15% back); "Nexus" gone from realm
-  names. Enchant caps and alternate abilities are a separate job.
+  names. Enchant caps and alternate abilities are a separate job. Then: no starting gold for
+  players (residents keep 300K), one window at a time, shorter pass/calendar/missions text.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 
