@@ -1939,6 +1939,19 @@ impl World {
             if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()), c.ability_tier()) {
                 c.mp -= cost as i32;
                 c.ability_cd = cooldown;
+                // A step or a dash: toward the cursor in an instant, as far as the ground is open.
+                if a.blink > 0 {
+                    let want = (c.input.reach as Fx * ONE / 4).min(a.blink);
+                    let mut gone = 0;
+                    while gone < want {
+                        let to = c.pos.step(c.input.aim, (ONE / 4) as i64);
+                        if terrain::blocked(self.terrain.at(to)) {
+                            break;
+                        }
+                        c.pos = to;
+                        gone += ONE / 4;
+                    }
+                }
                 // What the ability and its item's enchantments (Rallying, Bracing) give you.
                 if a.on_self.0 != NO_STATUS {
                     status::give(&mut c.status, a.on_self.0, status::ticks(a.on_self.1 as u32));

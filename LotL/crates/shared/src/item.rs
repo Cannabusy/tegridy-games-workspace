@@ -541,13 +541,13 @@ pub const fn key(dungeon: u8) -> Gear {
 }
 
 /// A weapon's or ability's kind is its class. Slot 0's were the Priest's Wand and Tome.
-pub const WEAPON_KINDS: [&str; 11] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton", "Staff", "Katana", "Dagger"];
-const ABILITY_KINDS: [&str; 12] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield", "Spellbook", "Shuriken", "Lute", "Cloak"];
+pub const WEAPON_KINDS: [&str; 12] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton", "Staff", "Katana", "Dagger", "Wand"];
+const ABILITY_KINDS: [&str; 21] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield", "Spellbook", "Shuriken", "Lute", "Cloak", "Tome", "Helm", "Poison", "Orb", "Prism", "Scepter", "Mace", "Sheath", "Charm"];
 const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 /// Every weapon, ability and armour has a name of its own, by family and tier: the real thing
 /// where history has one (a gladius, a Brown Bess, a brigandine), and a name from the lore
 /// where it does not. Names only: icons go by `kind_name` and tier, saves by id.
-const WEAPON_NAMES: [[&str; 11]; 11] = [
+const WEAPON_NAMES: [[&str; 11]; 12] = [
     // Paladin: short holy blades.
     ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade", "Sunforged Blade", "Seraph Edge", "Last Dawn"],
     ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper", "Runic Longsword", "Starsteel Sword", "Sword of Ages"],
@@ -564,8 +564,10 @@ const WEAPON_NAMES: [[&str; 11]; 11] = [
     ["Apprentice Staff", "Oak Staff", "Ashwood Staff", "Emberwood Staff", "Frostwood Staff", "Stormcaller Staff", "Archmage Staff", "Voidstaff", "Starfire Staff", "Riftstaff", "Staff of Eternity"],
     ["Wakizashi", "Tachi", "Uchigatana", "Nodachi", "Steel Katana", "Moonlit Katana", "Shadow Katana", "Ember Katana", "Storm Katana", "Void Katana", "Last Breath"],
     ["Shiv", "Stiletto", "Dirk", "Rondel", "Kris", "Assassin's Blade", "Nightfang", "Venom Fang", "Shadow Fang", "Emerald Fang", "Crimson Fang"],
+    // Wand and the abilities below it: Claude's placeholder names until Austin's.
+    ["Twig Wand", "Willow Wand", "Bone Wand", "Ember Wand", "Frost Wand", "Storm Wand", "Wand of Dusk", "Wand of the Deep", "Starcaller Wand", "Riftwand", "Wand of First Light"],
 ];
-const ABILITY_NAMES: [[&str; 9]; 12] = [
+const ABILITY_NAMES: [[&str; 9]; 21] = [
     ["Rosary", "Pilgrim's Ampulla", "Phial of Holy Water", "Reliquary", "Saint's Bone", "Gilded Icon", "Monstrance", "Shard of the First Light", "Heart of Dawn"],
     ["Buckler", "Targe", "Steel Buckler", "Heater Shield", "Kite Shield", "Round Shield", "Templars Shield", "Dragonscale Shield", "Shield of Aegis"],
     ["Clay Grenade", "Black-Powder Bomb", "Stick Grenade", "Mills Bomb", "Pineapple Grenade", "Frag Grenade", "Thermite Grenade", "Rift Charge", "Plasma Charge"],
@@ -578,6 +580,15 @@ const ABILITY_NAMES: [[&str; 9]; 12] = [
     ["Iron Star", "Steel Star", "Throwing Star", "Razor Star", "Ember Star", "Flame Star", "Phoenix Star", "Jade Star", "Ruin Star"],
     ["Old Lute", "Travel Lute", "Minstrel's Lute", "Court Lute", "Troubadour's Lute", "Fiddle", "War Fiddle", "Golden Lyre", "Lyre of the Tides"],
     ["Tattered Cloak", "Wool Cloak", "Thief's Cloak", "Dusk Cloak", "Shadow Cloak", "Nightweave Cloak", "Phantom Cloak", "Cloak of the Veil", "Cloak of the Void"],
+    ["Prayer Book", "Hymnal", "Tome of Mending", "Tome of Mercy", "Tome of Light", "Tome of Renewal", "Tome of Grace", "Tome of Miracles", "Tome of the Dawn"],
+    ["Leather Cap", "Iron Helm", "Horned Helm", "Steel Helm", "Crested Helm", "Warlord's Helm", "Helm of Fury", "Helm of the Juggernaut", "Helm of the Conqueror"],
+    ["Nettle Extract", "Spider Venom", "Nightshade", "Viper Venom", "Black Lotus", "Wyvern Bile", "Basilisk Venom", "Plaguebrew", "Baneblood"],
+    ["Glass Orb", "Quartz Orb", "Moonstone Orb", "Seer's Orb", "Orb of Mists", "Orb of Echoes", "Orb of Binding", "Orb of the Far Plane", "Orb of Conflict"],
+    ["Cracked Prism", "Clear Prism", "Trick Prism", "Mirror Prism", "Prism of Lies", "Prism of Shadows", "Prism of Phantoms", "Prism of Figments", "Prism of Apparitions"],
+    ["Copper Scepter", "Bronze Scepter", "Storm Scepter", "Scepter of Sparks", "Scepter of Thunder", "Scepter of Skies", "Scepter of Tempests", "Scepter of Fulmination", "Scepter of Storms"],
+    ["Bone Mace", "Iron Mace", "Caller's Mace", "Mace of Spirits", "Mace of the Pack", "Mace of the Horde", "Mace of Binding", "Mace of the Legion", "Mace of the Depths"],
+    ["Worn Sheath", "Lacquered Sheath", "Iron Sheath", "Dueling Sheath", "Sheath of Wind", "Sheath of the Moon", "Sheath of Storms", "Sheath of the Dragon", "Sheath of the Last Cut"],
+    ["Feather Charm", "Fang Charm", "Antler Charm", "Bark Charm", "Charm of Moss", "Charm of the Pack", "Charm of the Grove", "Charm of the Wilds", "Charm of the Old Forest"],
 ];
 const ARMOR_NAMES: [[&str; 11]; 3] = [
     ["Cassock", "Monk's Habit", "Vestments", "Chasuble", "Cope", "Magister's Robe", "Archon's Robe", "Robe of the Veil", "Starwoven Robe", "Robe of the Rift", "Robe of Eternity"],
@@ -1065,13 +1076,13 @@ pub struct Item {
 /// Which weapon family each class wields (an index into `WEAPON_KINDS`).
 /// Austin: Paladins and Death Knights share their swords, so both wield greatswords. The old
 /// Blade family drops no more; saved blades load as the greatsword of their tier (`item`).
-pub const WEAPON_FAMILY: [u8; CLASS_COUNT] = [5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 10];
+pub const WEAPON_FAMILY: [u8; CLASS_COUNT] = [5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 10, 11, 1, 10, 8, 8, 10, 11, 11, 9, 11];
 /// Which ability family each class uses (an index into `ABILITY_KINDS`).
-pub const ABILITY_FAMILY: [u8; CLASS_COUNT] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+pub const ABILITY_FAMILY: [u8; CLASS_COUNT] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 5, 15, 16, 17, 18, 19, 20];
 /// Which armour each class wears (an index into `ARMOR_KINDS`): Paladins, Knights, Death
 /// Knights and Riot Officers wear plate; the rest leather. (Robes were the Priest's; old ones
 /// still exist and wait for a caster class.)
-pub const ARMOR_FAMILY: [u8; CLASS_COUNT] = [1, 1, 2, 2, 2, 1, 2, 1, 0, 2, 0, 2];
+pub const ARMOR_FAMILY: [u8; CLASS_COUNT] = [1, 1, 2, 2, 2, 1, 2, 1, 0, 2, 0, 2, 0, 1, 2, 0, 0, 2, 0, 0, 1, 2];
 
 /// Split a tier into the id's tier and the tier byte: T7-T10 are the T6 id plus 1-4.
 const fn tier_parts(tier: u8, top: u8) -> (u8, Gear) {
@@ -1094,16 +1105,24 @@ const fn ability_id(k: u8, t: u8) -> Id {
         (ABILITY_BASE + k * 8 + t) as Id
     } else if k < 8 {
         (CLASS2_BASE + (k - 4) * 16 + 8 + t) as Id
-    } else {
+    } else if k < 12 {
         FAMILY3_BASE + (k as Id - 8) * 16 + 8 + t as Id
+    } else {
+        ABILITY4[(k as usize - 12) % ABILITY4.len()] + t as Id
     }
 }
+
+/// Ability families 12 and up (2026-12-13: Tome to Charm) have no weapon half: eight ids
+/// each, at these starts, which step round the low bytes the first stackables own
+/// (`page0_only`: 0x8C, 0x8D, 0xCF, 0xD0, 0xD7-0xD9, 0xFA).
+const ABILITY4: [Id; 9] = [0x150, 0x158, 0x160, 0x168, 0x170, 0x178, 0x180, 0x190, 0x198];
 
 /// Weapon and ability families 8 and up (2026-12-13: Staff, Katana, Dagger; Spellbook,
 /// Shuriken, Lute, Cloak), on the second page of ids: sixteen ids a family number, eight
 /// weapon tiers then eight ability tiers, as `CLASS2_BASE` is laid out.
 const FAMILY3_BASE: Id = 0x110;
 const FAMILY3_END: Id = FAMILY3_BASE + 4 * 16;
+const ABILITY4_END: Id = 0x1A0;
 
 pub const fn weapon(class: u8, tier: u8) -> Gear {
     let (t, ext) = tier_parts(if tier > MAX_TIER { MAX_TIER } else { tier }, ID_TOP);
@@ -1133,7 +1152,7 @@ pub const fn ring(stat: u8, tier: u8) -> Gear {
 /// in the game, from world event bosses and (later) the hardest dungeons. Each is (slot,
 /// family, name); its number is its place among its family's entries. Names are
 /// placeholders until Austin names and draws them. Never reorder a family's entries.
-pub const UT_ITEMS: [(u8, u8, &str); 25] = [
+pub const UT_ITEMS: [(u8, u8, &str); 35] = [
     (WEAPON, 1, "Kingsbane"),
     (WEAPON, 2, "Worldsplitter"),
     (WEAPON, 3, "Shattered Sky"),
@@ -1158,6 +1177,16 @@ pub const UT_ITEMS: [(u8, u8, &str); 25] = [
     (ABILITY, 9, "Star of the Rift"),
     (ABILITY, 10, "Lyre of Legends"),
     (ABILITY, 11, "Mantle of Nobody"),
+    (WEAPON, 11, "Wand of the Last Word"),
+    (ABILITY, 12, "Book of Unwritten Names"),
+    (ABILITY, 13, "Crown of the Unbowed"),
+    (ABILITY, 14, "Widow's Tear"),
+    (ABILITY, 15, "Eye of Nowhere"),
+    (ABILITY, 16, "The Liar's Facet"),
+    (ABILITY, 17, "Skybreaker"),
+    (ABILITY, 18, "The Shepherd's Bell"),
+    (ABILITY, 19, "Sheath of the Empty Hand"),
+    (ABILITY, 20, "Heart of the Elder Oak"),
     (ARMOR, 0, "Mantle of the First Mage"),
 ];
 
@@ -1290,6 +1319,10 @@ fn paged_item(g: Gear) -> Option<Item> {
                 return None;
             }
             gear_item(id, slot, family, off % 8, g)
+        }
+        FAMILY3_END..ABILITY4_END => {
+            let k = ABILITY4.iter().position(|&b| id >= b && id < b + 8)?;
+            gear_item(id, ABILITY, 12 + k as u8, (id - ABILITY4[k]) as u8, g)
         }
         RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
@@ -2232,9 +2265,9 @@ mod tests {
                 }
             }
         }
-        assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT]);
-        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, NINJA, ROGUE]);
-        assert_eq!(item(armor(WIZARD, 3)).unwrap().wearers(), vec![WIZARD, BARD]);
+        assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT, WARRIOR, SAMURAI]);
+        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, NINJA, ROGUE, ASSASSIN, WITCH, DRUID]);
+        assert_eq!(item(armor(WIZARD, 3)).unwrap().wearers(), vec![WIZARD, BARD, PRIEST_CLASS, NECROMANCER, MAGE, SORCERER, SUMMONER]);
         assert_eq!(item(weapon(BARD, 3)).unwrap().wearers(), vec![ARCHER, BARD], "the Bard shares the Archer's bows");
         assert_eq!((item(weapon(WIZARD, 9)).unwrap().name(), item(ability(ROGUE, 0)).unwrap().name()), ("Riftstaff".to_string(), "Tattered Cloak".to_string()));
         assert!(base(weapon(NINJA, 2)) >= 256 && item(weapon(NINJA, 2)).unwrap().kind_name() == "Katana");

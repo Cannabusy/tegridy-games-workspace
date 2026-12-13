@@ -96,18 +96,28 @@ pub const ELIXIR_GAIN: [u16; STAT_COUNT] = PRESTIGE_GAIN;
 /// more mana and wisdom. Defence caps low everywhere: it takes flat damage off every hit.
 //                                       HP  MP ATT DEF SPD DEX VIT WIS
 pub const ELIXIR_CAP: [[u8; STAT_COUNT]; CLASS_COUNT] = [
-    /* Paladin      */ [25, 25, 15, 8, 15, 15, 15, 25],
-    /* Knight       */ [30, 15, 12, 8, 16, 16, 25, 15],
-    /* Soldier      */ [25, 15, 20, 6, 15, 25, 15, 15],
-    /* Archer       */ [20, 15, 25, 5, 20, 20, 15, 15],
-    /* Gunslinger   */ [20, 15, 20, 5, 25, 25, 15, 10],
-    /* Death Knight */ [30, 15, 30, 6, 16, 14, 22, 15],
+    /* Paladin      */ [25, 15, 15, 8, 22, 22, 28, 25],
+    /* Knight       */ [30, 28, 12, 8, 16, 16, 25, 30],
+    /* Soldier      */ [25, 28, 20, 6, 15, 25, 15, 28],
+    /* Archer       */ [20, 15, 25, 5, 20, 10, 15, 15],
+    /* Gunslinger   */ [20, 30, 20, 5, 25, 25, 15, 28],
+    /* Death Knight */ [30, 28, 30, 4, 16, 22, 22, 30],
     /* Hunter       */ [20, 15, 25, 5, 15, 20, 15, 15],
     /* Riot Officer */ [35, 10, 15, 12, 15, 15, 25, 10],
     /* Wizard       */ [25, 25, 20, 5, 20, 25, 15, 18],
-    /* Ninja        */ [30, 10, 25, 6, 20, 25, 20, 20],
+    /* Ninja        */ [30, 28, 25, 6, 20, 25, 20, 30],
     /* Bard         */ [25, 25, 15, 5, 15, 22, 15, 25],
     /* Rogue        */ [25, 20, 15, 5, 22, 25, 12, 20],
+    /* Priest       */ [25, 25, 20, 5, 18, 20, 15, 25],
+    /* Warrior      */ [30, 28, 24, 6, 16, 16, 25, 15],
+    /* Assassin     */ [25, 20, 20, 5, 22, 25, 12, 20],
+    /* Necromancer  */ [25, 25, 25, 5, 16, 20, 15, 25],
+    /* Mage         */ [25, 25, 20, 5, 18, 22, 15, 25],
+    /* Witch        */ [25, 20, 20, 5, 30, 25, 12, 20],
+    /* Sorcerer     */ [25, 25, 25, 5, 20, 20, 25, 18],
+    /* Summoner     */ [25, 25, 18, 5, 20, 25, 15, 25],
+    /* Samurai      */ [30, 28, 15, 6, 18, 20, 20, 15],
+    /* Druid        */ [25, 20, 20, 5, 20, 22, 15, 32],
 ];
 
 /// How many elixirs of `stat` this class may drink.
@@ -125,10 +135,20 @@ pub fn elixirs_drunk(e: &Elixirs) -> u32 {
     e.iter().map(|&n| n as u32).sum()
 }
 
-pub const CLASS_COUNT: usize = 12;
+pub const CLASS_COUNT: usize = 22;
 /// Slot 0 was the Priest; the Paladin has it now (the same healer's numbers, with art).
 pub const PALADIN: u8 = 0;
 pub const PRIEST: u8 = PALADIN;
+pub const PRIEST_CLASS: u8 = 12;
+pub const WARRIOR: u8 = 13;
+pub const ASSASSIN: u8 = 14;
+pub const NECROMANCER: u8 = 15;
+pub const MAGE: u8 = 16;
+pub const WITCH: u8 = 17;
+pub const SORCERER: u8 = 18;
+pub const SUMMONER: u8 = 19;
+pub const SAMURAI: u8 = 20;
+pub const DRUID: u8 = 21;
 pub const KNIGHT: u8 = 1;
 /// Class slot 2 was the Wizard; the Soldier has it now.
 pub const SOLDIER: u8 = 2;
@@ -209,6 +229,9 @@ pub struct Ability {
     pub on_self: (u8, u8),
     pub on_allies: (u8, u8),
     pub on_hit: (u8, u8),
+    /// The caster first steps this far toward the cursor in an instant (0: stays put),
+    /// stopping at anything that blocks.
+    pub blink: Fx,
 }
 
 pub const NO_STATUS: u8 = 255;
@@ -234,6 +257,7 @@ const NO_ABILITY: Ability = Ability {
     on_self: NONE_FOR,
     on_allies: NONE_FOR,
     on_hit: NONE_FOR,
+    blink: 0,
 };
 
 pub struct ClassDef {
@@ -250,16 +274,16 @@ pub struct ClassDef {
 pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     ClassDef {
         name: "Paladin",
-        blurb: "A holy blade that throws light. Heals everyone near.",
+        blurb: "Fights at close range in heavy armour and heals himself and his allies.",
         //      HP   MP   ATT DEF SPD DEX VIT WIS
         base: [130, 110, 10, 4, 12, 11, 10, 18],
         gain: [(20, 28), (5, 10), (1, 2), (0, 2), (0, 2), (0, 2), (0, 2), (1, 3)],
-        weapon: Weapon { name: "Greatsword", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (26, 38), rate_pct: 100 },
+        weapon: Weapon { name: "Greatsword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (34, 50), rate_pct: 100 },
         ability: Ability { name: "Mend", item: "Relic", what: "Heals all nearby and makes them Damaging", cost: 35, cooldown: 60, heal: 40, heal_radius: tiles(5), on_allies: (DAMAGING, 40), ..NO_ABILITY },
     },
     ClassDef {
         name: "Knight",
-        blurb: "Heavy armour and a heavy blade. Fights up close.",
+        blurb: "Fights at close range in very heavy armour and stuns enemies with his shield.",
         base: [160, 80, 12, 8, 10, 10, 14, 8],
         gain: [(24, 32), (2, 6), (1, 2), (1, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
@@ -267,7 +291,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Soldier",
-        blurb: "A rifle that fires fast and far. Shoots on the run.",
+        blurb: "Fires modern rifles fast and far, and throws grenades that leave enemies exposed.",
         base: [130, 90, 12, 4, 13, 14, 10, 10],
         gain: [(20, 28), (3, 8), (1, 3), (0, 2), (0, 2), (1, 2), (0, 2), (0, 2)],
         weapon: Weapon { name: "Rifle", shot: RIFLE_ROUND, shots: 1, spread: 0, dmg: (14, 20), rate_pct: 170 },
@@ -275,15 +299,15 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Archer",
-        blurb: "Three arrows that pass through. Quick on its feet.",
+        blurb: "Attacks from long range with arrows that pass through, and pins enemies down.",
         base: [120, 90, 12, 3, 14, 14, 10, 10],
         gain: [(20, 28), (3, 8), (1, 3), (0, 2), (1, 2), (1, 2), (0, 2), (0, 2)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 3, spread: deg(7), dmg: (8, 13), rate_pct: 100 },
         ability: Ability { name: "Longshot", item: "Quiver", what: "A heavy piercing arrow that pins (Paralyzed)", cost: 30, cooldown: 45, shot: HEAVY_ARROW, shots: 1, dmg: 110, dmg_per_level: 12, on_hit: (PARALYZED, 15), ..NO_ABILITY },
     },
     ClassDef {
-        name: "Gunslinger",
-        blurb: "Two quick revolver rounds a pull. Fans the hammer.",
+        name: "Sheriff",
+        blurb: "Fires handguns at medium range and empties the whole cylinder in a cone.",
         base: [120, 90, 13, 3, 15, 15, 10, 10],
         gain: [(20, 28), (3, 8), (1, 3), (0, 2), (1, 2), (1, 2), (0, 2), (0, 2)],
         weapon: Weapon { name: "Pistol", shot: PISTOL_ROUND, shots: 2, spread: deg(4), dmg: (9, 14), rate_pct: 140 },
@@ -291,9 +315,9 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Death Knight",
-        blurb: "A greatsword that cleaves through crowds. Slow, brutal.",
+        blurb: "Cleaves at close range and drains life from enemies to heal himself and his allies.",
         base: [170, 80, 14, 7, 10, 8, 13, 8],
-        gain: [(24, 32), (2, 6), (1, 2), (1, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
+        gain: [(24, 32), (2, 6), (1, 2), (0, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Greatsword", shot: GREAT_CLEAVE, shots: 3, spread: deg(16), dmg: (22, 32), rate_pct: 75 },
         ability: Ability { name: "Soul Reap", item: "Skull", what: "A ring of souls; heals you, Curses enemies", cost: 35, cooldown: 60, heal: 25, heal_radius: tiles(1), shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 45, dmg_per_level: 5, on_hit: (CURSED, 40), ..NO_ABILITY },
     },
@@ -318,7 +342,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     // the quickest class with a mid-range blade. Weapon numbers are for tier 0.
     ClassDef {
         name: "Wizard",
-        blurb: "Two bolts that weave. Fragile, far-reaching, bursts where you aim.",
+        blurb: "Deals damage from a long distance and blasts enemies with powerful spells.",
         //      HP   MP   ATT DEF SPD DEX VIT WIS
         base: [105, 130, 14, 2, 11, 13, 8, 16],
         gain: [(20, 26), (6, 11), (1, 2), (0, 2), (0, 2), (1, 3), (0, 2), (1, 2)],
@@ -327,7 +351,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Ninja",
-        blurb: "A katana that cuts through. Fast, and throws a heavy star.",
+        blurb: "Relies on speed and skill, using katanas and ninja stars to deal big damage.",
         base: [150, 80, 11, 4, 15, 10, 12, 9],
         gain: [(22, 30), (2, 6), (1, 3), (0, 2), (1, 2), (1, 3), (1, 2), (1, 2)],
         weapon: Weapon { name: "Katana", shot: KATANA_SLASH, shots: 1, spread: 0, dmg: (32, 48), rate_pct: 100 },
@@ -335,7 +359,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Bard",
-        blurb: "Two arrows and a song. Everyone near shoots farther.",
+        blurb: "Uses his lute to inspire allies and enhance their combat capabilities.",
         base: [120, 120, 12, 2, 13, 10, 8, 14],
         gain: [(21, 28), (5, 10), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 2, spread: deg(5), dmg: (10, 15), rate_pct: 100 },
@@ -343,11 +367,93 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Rogue",
-        blurb: "A quick dagger and the fastest feet. Vanishes from sight.",
+        blurb: "Relies on his speed to deal damage at medium range while avoiding attacks.",
         base: [120, 85, 13, 2, 17, 14, 8, 9],
         gain: [(21, 29), (3, 7), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (0, 2)],
         weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
         ability: Ability { name: "Vanish", item: "Cloak", what: "Invisible: monsters lose you (bosses still see)", cost: 40, cooldown: 150, on_self: (INVISIBLE, 40), ..NO_ABILITY },
+    },
+    // The ten of 2026-12-13 (Austin's roster), shaped against the reference pack. First pass:
+    // lightning does not chain, spirits are a burst, forms are buffs, the prism leaves no decoy.
+    ClassDef {
+        name: "Priest",
+        blurb: "Attacks at long range and can heal himself and his allies.",
+        base: [105, 130, 12, 2, 12, 12, 8, 18],
+        gain: [(20, 26), (6, 11), (1, 3), (0, 2), (1, 2), (1, 2), (0, 2), (1, 3)],
+        weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
+        ability: Ability { name: "Prayer", item: "Tome", what: "Heals all nearby and leaves them Healing", cost: 35, cooldown: 60, heal: 45, heal_radius: tiles(5), on_allies: (HEALING, 30), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Warrior",
+        blurb: "Wears strong armour and uses his magic helmet to inspire his allies in battle.",
+        base: [165, 80, 14, 6, 10, 10, 14, 8],
+        gain: [(24, 32), (2, 6), (1, 3), (0, 2), (0, 2), (0, 2), (1, 3), (0, 2)],
+        weapon: Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
+        ability: Ability { name: "War Cry", item: "Helm", what: "You go Berserk; all nearby go Speedy", cost: 35, cooldown: 90, heal_radius: tiles(5), on_self: (BERSERK, 40), on_allies: (SPEEDY, 40), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Assassin",
+        blurb: "Fights from medium range and uses poison to damage his enemies over time.",
+        base: [120, 95, 13, 2, 15, 14, 8, 11],
+        gain: [(21, 28), (4, 8), (1, 3), (0, 2), (1, 2), (1, 3), (0, 2), (1, 2)],
+        weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
+        ability: Ability { name: "Poison Vial", item: "Poison", what: "Bursts where you aim; leaves enemies Bleeding", cost: 35, cooldown: 45, shot: FRAG_SHARD, shots: 12, spread: 0, dmg: 28, dmg_per_level: 3, reach: tiles(7), on_hit: (BLEEDING, 60), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Necromancer",
+        blurb: "Drains life from his enemies to heal himself and his allies.",
+        base: [105, 130, 14, 2, 11, 12, 8, 17],
+        gain: [(20, 26), (6, 11), (1, 3), (0, 2), (0, 2), (1, 2), (0, 2), (1, 3)],
+        weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
+        ability: Ability { name: "Drain", item: "Skull", what: "A ring of souls where you aim; heals all near you", cost: 40, cooldown: 60, heal: 28, heal_radius: tiles(4), shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 40, dmg_per_level: 4, reach: tiles(8), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Mage",
+        blurb: "Fights with a staff and uses her crystal orb to bind enemies to a distant plane.",
+        base: [105, 130, 13, 2, 12, 13, 8, 17],
+        gain: [(20, 26), (6, 11), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
+        weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
+        ability: Ability { name: "Banish", item: "Orb", what: "A ring where you aim that holds enemies still", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 18, dmg_per_level: 2, stun: 100, reach: tiles(8), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Witch",
+        blurb: "Fights with a dagger while using her magical prism to slip away from enemies.",
+        base: [120, 90, 13, 2, 16, 14, 8, 11],
+        gain: [(21, 28), (3, 7), (1, 3), (0, 2), (1, 2), (1, 3), (0, 2), (1, 2)],
+        weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
+        ability: Ability { name: "Mirror Step", item: "Prism", what: "Step to where you aim, unseen for a moment", cost: 35, cooldown: 75, on_self: (INVISIBLE, 20), blink: tiles(7), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Sorcerer",
+        blurb: "Uses his scepter to fire blasts of lightning through his enemies.",
+        base: [105, 130, 13, 2, 12, 12, 12, 15],
+        gain: [(20, 26), (6, 11), (1, 3), (0, 2), (1, 2), (1, 2), (1, 3), (1, 2)],
+        weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
+        ability: Ability { name: "Lightning", item: "Scepter", what: "Five bolts in a fan that Slow", cost: 35, cooldown: 45, shot: WAND_BOLT, shots: 5, spread: deg(6), dmg: 58, dmg_per_level: 6, on_hit: (SLOWED, 20), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Summoner",
+        blurb: "Calls spirits to fight for her and boost her damage output.",
+        base: [105, 130, 12, 2, 12, 14, 8, 17],
+        gain: [(20, 26), (6, 11), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
+        weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
+        ability: Ability { name: "Summon", item: "Mace", what: "Spirits burst out where you aim; you are Damaging", cost: 40, cooldown: 60, shot: STAFF_WAVE, shots: 10, spread: 0, dmg: 36, dmg_per_level: 4, reach: tiles(6), on_self: (DAMAGING, 40), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Samurai",
+        blurb: "Dashes and slashes enemies at close range to bolster his combat effectiveness.",
+        base: [150, 80, 13, 5, 13, 11, 12, 8],
+        gain: [(23, 31), (2, 6), (1, 3), (0, 2), (1, 2), (1, 2), (1, 2), (0, 2)],
+        weapon: Weapon { name: "Katana", shot: KATANA_SLASH, shots: 1, spread: 0, dmg: (32, 48), rate_pct: 100 },
+        ability: Ability { name: "Dash", item: "Sheath", what: "Dash to where you aim and cut wide; you are Damaging", cost: 30, cooldown: 45, shot: KATANA_SLASH, shots: 5, spread: deg(24), dmg: 60, dmg_per_level: 6, on_self: (DAMAGING, 30), blink: tiles(5), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Druid",
+        blurb: "Shapeshifts between forms to adapt to any battle.",
+        base: [125, 100, 12, 3, 13, 12, 10, 12],
+        gain: [(21, 28), (4, 8), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 2)],
+        weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
+        ability: Ability { name: "Wolf Form", item: "Charm", what: "You go Berserk and Speedy", cost: 35, cooldown: 90, on_self: (BERSERK, 50), on_allies: (SPEEDY, 50), heal_radius: tiles(1), ..NO_ABILITY },
     },
 ];
 
@@ -375,6 +481,16 @@ pub const STYLE_NAMES: [[&str; STYLES]; CLASS_COUNT] = [
     ["Shadows", "Venom", "the Wind"],
     ["Vigor", "War", "Discord"],
     ["Ambush", "Smoke", "Haste"],
+    ["Grace", "Zeal", "Judgment"],
+    ["Fury", "Iron", "Thunder"],
+    ["Venom", "Nerve Toxin", "Rot"],
+    ["Dread", "Blood", "Grasping"],
+    ["Stillness", "Frenzy", "Curses"],
+    ["Shadows", "Flight", "Trickery"],
+    ["Storms", "Sparks", "Ruin"],
+    ["Swarms", "Guardians", "Hunger"],
+    ["the Gale", "Focus", "Bleeding"],
+    ["the Bear", "the Hawk", "the Serpent"],
 ];
 
 pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
@@ -450,6 +566,66 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
         Ability { name: "Smoke Bomb", item: "Cloak", what: "A ring of blades that Slows", cost: 35, cooldown: 50, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 36, dmg_per_level: 4, on_hit: (SLOWED, 30), ..NO_ABILITY },
         Ability { name: "Haste", item: "Cloak", what: "You go Speedy", cost: 25, cooldown: 90, on_self: (SPEEDY, 50), ..NO_ABILITY },
     ],
+    // Priest.
+    [
+        Ability { name: "Grace", item: "Tome", what: "A big heal for all nearby", cost: 45, cooldown: 90, heal: 70, heal_radius: tiles(5), ..NO_ABILITY },
+        Ability { name: "Zeal", item: "Tome", what: "A small heal; all nearby are Damaging", cost: 40, cooldown: 90, heal: 15, heal_radius: tiles(5), on_allies: (DAMAGING, 40), ..NO_ABILITY },
+        Ability { name: "Judgment", item: "Tome", what: "A ring of light where you aim that Weakens", cost: 35, cooldown: 50, shot: WAND_BOLT, shots: 10, spread: 0, dmg: 38, dmg_per_level: 4, reach: tiles(7), on_hit: (WEAK, 30), ..NO_ABILITY },
+    ],
+    // Warrior.
+    [
+        Ability { name: "Fury", item: "Helm", what: "All nearby go Berserk", cost: 40, cooldown: 90, heal_radius: tiles(5), on_allies: (BERSERK, 30), ..NO_ABILITY },
+        Ability { name: "Iron Will", item: "Helm", what: "All nearby are Armored", cost: 35, cooldown: 90, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
+        Ability { name: "Thunderclap", item: "Helm", what: "A ring that stuns", cost: 35, cooldown: 60, shot: SHIELD_WAVE, shots: 10, spread: 0, dmg: 40, dmg_per_level: 4, stun: 60, ..NO_ABILITY },
+    ],
+    // Assassin.
+    [
+        Ability { name: "Venom", item: "Poison", what: "One vial that hits hard and leaves enemies Bleeding", cost: 30, cooldown: 45, shot: FRAG_SHARD, shots: 6, spread: 0, dmg: 55, dmg_per_level: 6, reach: tiles(7), on_hit: (BLEEDING, 40), ..NO_ABILITY },
+        Ability { name: "Nerve Toxin", item: "Poison", what: "Bursts where you aim; pins enemies (Paralyzed)", cost: 40, cooldown: 75, shot: FRAG_SHARD, shots: 10, spread: 0, dmg: 20, dmg_per_level: 2, reach: tiles(7), on_hit: (PARALYZED, 15), ..NO_ABILITY },
+        Ability { name: "Rot", item: "Poison", what: "Bursts where you aim; breaks armour", cost: 35, cooldown: 60, shot: FRAG_SHARD, shots: 10, spread: 0, dmg: 24, dmg_per_level: 3, reach: tiles(7), on_hit: (ARMOR_BROKEN, 40), ..NO_ABILITY },
+    ],
+    // Necromancer.
+    [
+        Ability { name: "Dread", item: "Skull", what: "A ring of souls where you aim that Curses", cost: 40, cooldown: 60, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 34, dmg_per_level: 4, reach: tiles(8), on_hit: (CURSED, 40), ..NO_ABILITY },
+        Ability { name: "Blood Rite", item: "Skull", what: "A big heal for all near you", cost: 45, cooldown: 90, heal: 55, heal_radius: tiles(4), ..NO_ABILITY },
+        Ability { name: "Grasp", item: "Skull", what: "A ring of souls where you aim that Slows", cost: 35, cooldown: 50, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 34, dmg_per_level: 4, reach: tiles(8), on_hit: (SLOWED, 40), ..NO_ABILITY },
+    ],
+    // Mage.
+    [
+        Ability { name: "Stillness", item: "Orb", what: "A wide ring where you aim that pins (Paralyzed)", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 16, spread: 0, dmg: 14, dmg_per_level: 2, reach: tiles(8), on_hit: (PARALYZED, 20), ..NO_ABILITY },
+        Ability { name: "Frenzy", item: "Orb", what: "You go Berserk", cost: 35, cooldown: 90, on_self: (BERSERK, 50), ..NO_ABILITY },
+        Ability { name: "Curse", item: "Orb", what: "A ring where you aim that Curses", cost: 40, cooldown: 60, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(8), on_hit: (CURSED, 40), ..NO_ABILITY },
+    ],
+    // Witch.
+    [
+        Ability { name: "Shadow Step", item: "Prism", what: "Step to where you aim; you are Damaging", cost: 35, cooldown: 75, on_self: (DAMAGING, 30), blink: tiles(7), ..NO_ABILITY },
+        Ability { name: "Flight", item: "Prism", what: "A long step; you go Speedy", cost: 30, cooldown: 60, on_self: (SPEEDY, 30), blink: tiles(10), ..NO_ABILITY },
+        Ability { name: "Trick", item: "Prism", what: "Step away and leave a ring of blades that Slows", cost: 35, cooldown: 60, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (SLOWED, 30), blink: tiles(6), ..NO_ABILITY },
+    ],
+    // Sorcerer.
+    [
+        Ability { name: "Storm", item: "Scepter", what: "A ring of lightning where you aim", cost: 40, cooldown: 50, shot: WAND_BOLT, shots: 12, spread: 0, dmg: 44, dmg_per_level: 5, reach: tiles(7), ..NO_ABILITY },
+        Ability { name: "Spark", item: "Scepter", what: "One heavy bolt that stuns", cost: 30, cooldown: 45, shot: WAND_BOLT, shots: 1, dmg: 110, dmg_per_level: 11, stun: 45, ..NO_ABILITY },
+        Ability { name: "Ruin", item: "Scepter", what: "Five bolts in a fan that leave enemies Exposed", cost: 35, cooldown: 60, shot: WAND_BOLT, shots: 5, spread: deg(6), dmg: 46, dmg_per_level: 5, on_hit: (EXPOSED, 40), ..NO_ABILITY },
+    ],
+    // Summoner.
+    [
+        Ability { name: "Swarm", item: "Mace", what: "A wide burst of spirits where you aim", cost: 40, cooldown: 50, shot: STAFF_WAVE, shots: 16, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(6), ..NO_ABILITY },
+        Ability { name: "Guardian", item: "Mace", what: "All nearby are Armored", cost: 35, cooldown: 90, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
+        Ability { name: "Hunger", item: "Mace", what: "Spirits that feed: a burst where you aim, and a heal", cost: 40, cooldown: 75, heal: 25, heal_radius: tiles(1), shot: STAFF_WAVE, shots: 10, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(6), ..NO_ABILITY },
+    ],
+    // Samurai.
+    [
+        Ability { name: "Gale", item: "Sheath", what: "A long dash; you go Speedy", cost: 30, cooldown: 60, on_self: (SPEEDY, 40), blink: tiles(8), ..NO_ABILITY },
+        Ability { name: "Focus", item: "Sheath", what: "You go Berserk", cost: 30, cooldown: 90, on_self: (BERSERK, 40), ..NO_ABILITY },
+        Ability { name: "Open Vein", item: "Sheath", what: "Dash and cut wide; leaves enemies Bleeding", cost: 30, cooldown: 50, shot: KATANA_SLASH, shots: 5, spread: deg(24), dmg: 45, dmg_per_level: 5, on_hit: (BLEEDING, 40), blink: tiles(5), ..NO_ABILITY },
+    ],
+    // Druid.
+    [
+        Ability { name: "Bear Form", item: "Charm", what: "You are Armored and Healing", cost: 35, cooldown: 90, heal_radius: tiles(1), on_self: (ARMORED, 50), on_allies: (HEALING, 50), ..NO_ABILITY },
+        Ability { name: "Hawk Form", item: "Charm", what: "You are Damaging; your shots fly farther", cost: 35, cooldown: 90, heal_radius: tiles(1), on_self: (DAMAGING, 50), on_allies: (INSPIRED, 50), ..NO_ABILITY },
+        Ability { name: "Serpent Form", item: "Charm", what: "A ring of venom; leaves enemies Bleeding", cost: 35, cooldown: 50, shot: FRAG_SHARD, shots: 12, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (BLEEDING, 50), ..NO_ABILITY },
+    ],
 ];
 
 /// A class's ability in style `style` (0 the standard one).
@@ -474,7 +650,10 @@ pub fn class(id: u8) -> &'static ClassDef {
 /// The classes that can be played, in the order the character screen shows them.
 /// Hunter and Riot Officer were retired (Austin, 2026-12-13): their ids, numbers and gear
 /// families stay so old saves still read, but nobody can make, play, drop or buy them.
-pub const PLAYABLE: [u8; 10] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT, WIZARD, NINJA, BARD, ROGUE];
+pub const PLAYABLE: [u8; 20] = [
+    ROGUE, WIZARD, PRIEST_CLASS, WARRIOR, ASSASSIN, NECROMANCER, MAGE, WITCH, SORCERER, NINJA, BARD, SUMMONER, SAMURAI, DRUID, SOLDIER, GUNSLINGER, ARCHER, KNIGHT, PALADIN,
+    DEATH_KNIGHT,
+];
 
 pub fn playable(id: u8) -> bool {
     PLAYABLE.contains(&id)
@@ -584,7 +763,7 @@ pub fn ability_heal(a: &Ability, wis: u16, tier: u8) -> i32 {
 /// life steal, abilities, pets, the Healing status), in percent of its maximum health, before
 /// the rest counts for a quarter (`OVERHEAL_PCT`). Potions, Second Wind and town do not count.
 /// The healer takes in the most.
-pub const HEAL_CAP_PCT: [i32; CLASS_COUNT] = [8, 6, 5, 5, 5, 7, 5, 6, 5, 5, 6, 5];
+pub const HEAL_CAP_PCT: [i32; CLASS_COUNT] = [8, 6, 5, 5, 5, 7, 5, 6, 5, 5, 6, 5, 8, 6, 5, 7, 5, 5, 5, 6, 5, 6];
 /// What healing past the cap still does, in percent.
 pub const OVERHEAL_PCT: i32 = 25;
 

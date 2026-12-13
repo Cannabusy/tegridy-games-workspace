@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 50;
+pub const PROTOCOL: u8 = 51;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -322,9 +322,9 @@ pub struct EntityRec {
 pub const GONE_AWAY: u16 = 1 << 15;
 
 pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
-    // Health in 15ths, rounded up (a monster's is in 31sts): the bit it gave up is the
-    // class's fourth, so sixteen class ids fit (protocol 50).
-    ((hp31 as u16 & 31) * 15).div_ceil(31) | (class as u16 & 15) << 4 | (shots as u16 & 3) << 8 | (aim >> 10) << 10
+    // Health in 15ths, rounded up (a monster's is in 31sts), class in five bits (protocol 51:
+    // thirty-two class ids), the volley counter in two, and the aim's top five bits.
+    ((hp31 as u16 & 31) * 15).div_ceil(31) | (class as u16 & 31) << 4 | (shots as u16 & 3) << 9 | (aim >> 11) << 11
 }
 
 /// A monster's record: health (5 bits), kind (7 bits: 128 kinds), whether it has a target,
@@ -349,13 +349,13 @@ impl EntityRec {
         self.hp31() == 0 && self.bits & GONE_AWAY != 0
     }
     pub fn class(&self) -> u8 {
-        (self.bits >> 4 & 15) as u8
+        (self.bits >> 4 & 31) as u8
     }
     pub fn shots(&self) -> u8 {
-        (self.bits >> 8 & 3) as u8
+        (self.bits >> 9 & 3) as u8
     }
     pub fn aim(&self) -> u16 {
-        (self.bits >> 10) << 10
+        (self.bits >> 11) << 11
     }
     /// Which monster definition it is.
     pub fn kind(&self) -> u8 {
@@ -447,10 +447,10 @@ mod tests {
         assert_eq!(INV_HEAD, 199);
 
         b.clear();
-        write_entity(&mut b, 1, 2, 3, char_bits(31, 11, 2, 0xFC00));
+        write_entity(&mut b, 1, 2, 3, char_bits(31, 21, 2, 0xF800));
         assert_eq!(b.len(), ENTITY_BYTES);
         let e = read_entity(&b);
-        assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 11, 2, 0xFC00));
+        assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 21, 2, 0xF800));
         let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 121, true, false, 0xE000) };
         assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 121, true, false, 0xE000));
         let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, true, true, 0x2000) };

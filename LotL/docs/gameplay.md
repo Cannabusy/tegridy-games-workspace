@@ -33,11 +33,40 @@ Character screen order: `PLAYABLE`.
 | 1 | Knight | Sword | Shield Bash (Shield): stunning cone | Plate | |
 | 2 | Soldier | Rifle | Frag Grenade (Grenade): ring of shards, Exposed | Leather | Old Wizard slot; only class with true legs/torso split |
 | 3 | Archer | Bow, 3 piercing arrows | Longshot (Quiver): heavy arrow, Paralyzed | Leather | |
-| 4 | Gunslinger | Pistol, 2 rounds | Fan the Hammer (Speedloader): 6-round fan, Berserk | Leather | |
+| 4 | Sheriff (was Gunslinger; `GUNSLINGER` in code) | Pistol, 2 rounds | Fan the Hammer (Speedloader): 6-round fan, Berserk | Leather | |
 | 5 | Death Knight | Greatsword cleave (passes through) | Soul Reap (Skull): ring, heals you, Cursed | Plate | |
 | 6 | Hunter | Crossbow, piercing bolts | Bolt Storm (Bolt Case): 5 bolts, Armor Broken | Leather | Renamed from Arbalest (art ids still `class-arbalest`) |
 | 7 | Riot Officer | Baton | Shield Charge (Riot Shield): stunning cone, Armored | Plate | Highest HP/DEF |
 
+- **Twenty classes (Austin's roster, 2026-12-13, protocol 51)**: ids 12-21 added, `class::PLAYABLE` is the
+  twenty in his order. Class blurbs are his descriptions. Gunslinger is now **Sheriff**; Paladin
+  now fights up close (greatsword slash, was a thrown bolt: the Priest has the bolt).
+
+  | id | Class | Weapon (family) | Ability item: what it does | Armour | Reference role | Gap to the reference |
+  |---|---|---|---|---|---|---|
+  | 12 | Priest | Wand (11, new) | Tome: Prayer, heal + Healing | Robe | Priest | none |
+  | 13 | Warrior | Sword (shared with Knight) | Helm: War Cry, Berserk self + Speedy allies | Plate | Warrior | none |
+  | 14 | Assassin | Dagger (shared with Rogue, Witch) | Poison: burst at the cursor, Bleeding 6 s | Leather | Assassin | poison is Bleeding, no status of its own |
+  | 15 | Necromancer | Staff (shared with Wizard, Mage) | Skull (shared with Death Knight): Drain, ring at the cursor + heal near you | Robe | Necromancer | heal is flat, not by damage dealt |
+  | 16 | Mage | Staff | Orb: Banish, ring at the cursor that stuns 3.3 s | Robe | Mystic | no Stasis status (held enemies can still be hurt) |
+  | 17 | Witch | Dagger | Prism: Mirror Step, blink 7 tiles + Invisible 2 s | Leather | Trickster | no decoy |
+  | 18 | Sorcerer | Wand | Scepter: Lightning, five piercing bolts that Slow | Robe | Sorcerer | does not chain between enemies |
+  | 19 | Summoner | Wand | Mace: Summon, burst at the cursor + Damaging | Robe | Summoner | no minions |
+  | 20 | Samurai | Katana (shared with Ninja) | Sheath: Dash, blink 5 tiles + wide cut + Damaging | Plate | Kensei | none |
+  | 21 | Druid | Wand | Charm: Wolf Form (Berserk + Speedy); styles Bear, Hawk, Serpent | Leather | Druid | forms are buffs, no shapeshift or form attacks |
+
+  Each has three more styles (`class::ABILITY_STYLES`). `Ability::blink` is new (a step toward
+  the cursor that stops at walls). New ability families 12-20 have ids at `item::ABILITY4`
+  (0x150-0x19F, stepping round the low bytes the first stackables own); the Wand is weapon
+  family 11 (0x140-0x147). Stand-in sprites are enemy skins (`content::CLASS_SKINS`); icons
+  are Claude's picks from Austin's packs (`tools/import_class_icons.py`), none for Sheath.
+- **Audit against the reference's maxed stats, all twenty (2026-12-13)**: level-20 average +
+  elixirs is now within 15% (or 8 points) of the matching reference class on every stat,
+  except: Death Knight DEF 30 (Warrior 25; it is the heavy one), Soldier and Sheriff (no
+  match; held near Huntress and Assassin). Fixed by elixir caps: every class reaches about
+  300 MP (melee were near 230), WIS caps up for Knight, Soldier, Sheriff, Death Knight, Ninja,
+  Druid; Paladin SPD/DEX/VIT up and MP down; Archer DEX 62 -> 52; Warrior ATT 82 -> 76;
+  Samurai ATT 76 -> 66; Witch SPD 66 -> 74; Death Knight DEF gain (1,2) -> (0,2).
 - **Stat pass 2026-12-13 (against the reference pack's maxed class stats)**: the stat formulas already match it (ATT 0.5 + ATT/50, DEX 1.5 + 6.5 x DEX/75, SPD 4 + 5.6 x SPD/75), so maxed stats (level 20 average + elixirs) were lined up class by class: Wizard ATT 77 -> 62 and WIS 79 -> 62 but HP 569 -> 667 and staff damage (13, 22); Rogue SPD 85 -> 67; Wizard/Bard/Rogue DEF 16 -> 26; Knight DEF 48 -> 44 and Death Knight 45 -> 41, both a little faster (SPD/DEX 39 -> 45). Weapon reach per family already sat within a tile of the reference (sword 4.4, katana 4.8, dagger 5.6, bow 7.5, staff 8.5, bolt 9.6).
 - **Added 2026-12-13 (Austin; numbers shaped against the reference pack), ids 8-11**
   (`class::WIZARD`, `NINJA`, `BARD`, `ROGUE`; twelve class ids, four wire bits):

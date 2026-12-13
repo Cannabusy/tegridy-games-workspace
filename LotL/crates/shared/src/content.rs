@@ -130,7 +130,8 @@ impl Skin {
 /// The four of 2026-12-13 wear stand-ins until Austin makes theirs in Herosmith: a renegade
 /// caster, a renegade assassin, a bowman and the old Hunter.
 pub const CLASS_SKINS: [&str; crate::class::CLASS_COUNT] =
-    ["class-paladin", "class-knight", "class-soldier", "class-archer", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot", "renegade-caster", "renegade-assassin", "bowman", "class-arbalest"];
+    ["class-paladin", "class-knight", "class-soldier", "class-archer", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot", "renegade-caster", "renegade-assassin", "bowman", "class-arbalest",
+     "tribal-shaman", "barbarian", "dust-raider", "necromancer", "orc-shaman", "witchdoctor", "skeleton-mage", "goblin-shaman", "black-knight", "sand-nomad"];
 
 // ---- The pack ------------------------------------------------------------------------------
 
@@ -1137,7 +1138,7 @@ mod weapon_fx_tests {
         // Paladins and Death Knights share greatswords; each takes only the looks that fly
         // like its own shot.
         let gs = item::weapon(5, 4);
-        assert_eq!(id(c.weapon_shot(gs, c.player_shots[crate::shot::WAND_BOLT as usize])), "wand-bolt-azure");
+        assert_eq!(id(c.weapon_shot(item::weapon(crate::class::PRIEST_CLASS, 4), c.player_shots[crate::shot::WAND_BOLT as usize])), "wand-bolt-azure");
         assert_eq!(id(c.weapon_shot(gs, c.player_shots[crate::shot::GREAT_CLEAVE as usize])), "great-cleave-emerald");
         // Not a weapon: its own shot.
         assert_eq!(c.weapon_shot(item::armor(2, 3), rifle), rifle);

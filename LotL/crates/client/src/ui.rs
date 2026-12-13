@@ -102,7 +102,7 @@ pub fn shadow(c: &mut Canvas, art: &Art, x: i32, y: i32) {
 /// Fits in about 400 pixels of height from `top`.
 pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8, top: i32, now: f64) {
     let (w, cx) = (c.w as i32, c.w as i32 / 2);
-    let cols = 4;
+    let cols = 7;
     let rows = (PLAYABLE.len() as i32 + cols - 1) / cols;
     let (gap, dw) = (8, 400.min(w / 3));
     let cw = ((w - 80 - dw - 16 - (cols - 1) * gap) / cols).clamp(90, 140);

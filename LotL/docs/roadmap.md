@@ -105,6 +105,9 @@ this documentation). Now:
   - Done 2026-12-13: stat pass against the reference (docs/gameplay.md).
   - Done 2026-12-13: mining, fishing, smelting, tools and ingot recipes (gameplay.md,
     "Gathering").
+  - Done 2026-12-13: the roster of twenty (Priest, Warrior, Assassin, Necromancer, Mage, Witch,
+    Sorcerer, Summoner, Samurai, Druid; Sheriff renamed), audited against the reference
+    (gameplay.md). Owed for them: Stasis, a decoy, chaining lightning, minions, real forms.
   - Next: Market listings and a use for the new resources, awakened signatures and real art
     for the new families, boss toolkit, Untiered as sidegrades, item sets.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
