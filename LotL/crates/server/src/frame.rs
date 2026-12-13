@@ -302,6 +302,13 @@ impl Tracker {
             }
             inv_bytes.extend_from_slice(&c.prestige);
             inv_bytes.extend_from_slice(&c.elixirs);
+            // Then the Elixir of Fortune's seconds left (u16) and the insured items (count, gear).
+            inv_bytes.extend_from_slice(&(c.luck.div_ceil(TICK_HZ).min(u16::MAX as u32) as u16).to_le_bytes());
+            let insured = world.insured.get(c.id as usize).map_or(&[][..], |l| &l[..l.len().min(255)]);
+            inv_bytes.push(insured.len() as u8);
+            for g in insured {
+                inv_bytes.extend_from_slice(&g.to_le_bytes());
+            }
             inv_at[c.id as usize] = (c.inv_rev.wrapping_add(world.public_rev), from as u32, (inv_bytes.len() - from) as u32);
         }
 

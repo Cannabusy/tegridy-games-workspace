@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 45;
+pub const PROTOCOL: u8 = 46;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -33,7 +33,8 @@ pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
 /// `op, worn[4], pack[20], quick slots[3] (consumable kind u8, count u8), bags, then per bag:
 /// x, y (u16, 1/16 tile), items[8]`, then the prestige picks per stat (u8 x 8; an older server
-/// sends none). Every item is a u64 `Gear`: base id and enchantments.
+/// sends none), the elixirs drunk (u8 x 8), the Elixir of Fortune's seconds left (u16) and the
+/// insured items (count u8, then Gear each). Every item is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
 pub const INV_HEAD: usize = 1 + 8 * (4 + 20) + 2 * 3;
 pub const BAG_BYTES: usize = 4 + 8 * 8;
@@ -94,6 +95,9 @@ pub const ACT_PRESTIGE: u8 = 6;
 /// Split coins off the coin stack in pack slot `a` into a free pack slot: `b` picks how many
 /// (`SPLIT_AMOUNTS`; 0 is half the stack).
 pub const ACT_SPLIT: u8 = 7;
+/// The Insurance Agent, in the lobby: insure the item at worn/pack address `a` against the
+/// next death (`lw_shared::town::insurance_cost`).
+pub const ACT_INSURE: u8 = 8;
 pub const SPLIT_AMOUNTS: [i64; 6] = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;

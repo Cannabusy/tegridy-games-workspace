@@ -5,9 +5,9 @@
 
 Reads the "potion-hp" cell of content/sprites/items/icons.png and writes
 content/sprites/items/elixirs.png: one 44 px cell per stat (HP, MP, ATT, DEF, SPD, DEX, VIT,
-WIS), the liquid recoloured to the stat's colour (the Stats tab's gems), a gold cap for the
+WIS) and one for the Elixir of Fortune (emerald, gold star), the liquid recoloured to the stat's colour (the Stats tab's gems), a gold cap for the
 cork and a small star, so an elixir never reads as a draught. The client keys them
-"elixir/<stat>" (crates/client/src/assets.rs). Needs Pillow and numpy.
+"elixir/<kind>" (crates/client/src/assets.rs). Needs Pillow and numpy.
 """
 
 import json
@@ -18,8 +18,9 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ITEMS = os.path.join(ROOT, "content", "sprites", "items")
-# HP, MP, ATT, DEF, SPD, DEX, VIT, WIS.
-COLORS = [0xE0283C, 0x3A62F0, 0xFF6A2A, 0x9FB8D0, 0x5FE04A, 0xFFD02A, 0xFF5A9A, 0x6AD8FF]
+# HP, MP, ATT, DEF, SPD, DEX, VIT, WIS, then the Elixir of Fortune (more loot for 30 min).
+COLORS = [0xE0283C, 0x3A62F0, 0xFF6A2A, 0x9FB8D0, 0x5FE04A, 0xFFD02A, 0xFF5A9A, 0x6AD8FF, 0x22C08A]
+FORTUNE = 8
 
 
 def rgb(c):
@@ -56,8 +57,9 @@ def main():
         ys, xs = np.where(liquid)
         if len(xs):
             sx, sy = int(xs.max()) - 5, int(ys.min()) + 4
+            star = rgb(0xFFD84A) if k == FORTUNE else rgb(0xFFFFFF)
             for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]:
-                im[sy + dy, sx + dx, :3] = 255
+                im[sy + dy, sx + dx, :3] = star
                 im[sy + dy, sx + dx, 3] = 255
         out[:, k * cell:(k + 1) * cell] = im.clip(0, 255).astype(np.uint8)
     Image.fromarray(out, "RGBA").save(os.path.join(ITEMS, "elixirs.png"))

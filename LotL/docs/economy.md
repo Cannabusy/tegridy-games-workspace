@@ -57,7 +57,7 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
 Gifts and sinks (daily, start, pouch, bank slots, pet and enchanting fees) are Austin's old
 numbers times `town::GOLD_SCALE`; item worths have their own table below.
 
-**Sinks**: the premium battle pass (10M a month, about $10, `journey::PASS_PRICE`), Market tax, bank upgrades, Shop purchases, pet services, enchanting rerolls.
+**Sinks**: the premium battle pass (10M a month, about $10, `journey::PASS_PRICE`), Market tax, bank upgrades, Shop purchases, pet services, enchanting rerolls, insurance (15% of an item's stock value per death covered, `town::insurance_cost`).
 
 ## Bank (hideout chest, `World::vaults`)
 

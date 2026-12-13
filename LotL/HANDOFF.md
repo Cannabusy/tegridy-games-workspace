@@ -1902,3 +1902,29 @@ tops out at an average level-20 roll. Prestige and elixirs add on top. The Stats
 raw gear bonus again. Enchant effect caps and the healing-per-second cap are unchanged. Test
 `gear_adds_in_full_and_class_stats_are_capped`. (The release of 6df64c8 failed on the speed
 ring test because the gear cap cut DEF for a Paladin; with no gear cap it passes.)
+
+### Loot boost and the Insurance Agent (2026-12-13, protocol 46)
+
+Austin: a loot drop rate enchantment capped at 10% per item and a 15% potion lasting 30
+minutes; an Insurance Agent in Pocket Dim near the portals who insures selected items for 15%
+of their stock value, so they are left out of the death bags and returned at respawn.
+- **Fortunate** (enchant 54): grades 3/5/8/10 (`item::LOOT_ENCHANT_MAX`), rolls on every slot
+  now (was rings only, up to 12); the summed cap is 40 so four pieces add in full.
+- **Elixir of Fortune**: item 240 (`FORTUNE_ELIXIR`, the free id after the stat elixirs), slot
+  `ELIXIR` kind 8 (`FORTUNE_KIND`; every `kind % STAT_COUNT` user checks for it). Double-click:
+  `Character::luck` = 30 min of ticks, counting down while online; `luck=` save field (secs).
+  `Character::loot_pct` = 100 + Fortunate + 15 while luck lasts, applied to ordinary gear and
+  potion chances and the boss's second piece. Bosses: 1 in 25 per looter in the potion's place
+  (event bosses 1 in 4). Price 150K. Icon: 9th cell of `elixirs.png` (`tools/make_elixirs.py`,
+  emerald with a gold star). HUD: "Fortune Nm" chip in the status row.
+- **Insurance**: `town::INSURANCE` (-6, -4) pad + NPC (`client/src/insurance.rs`, iron-warden
+  skin); `Command::Insure { at }` (`ACT_INSURE` 8) pays `town::insurance_cost` (15% of
+  `price_in`, burned); `World::insured` per character, matched by value, pruned of items no
+  longer held (`prune_insured`; forging/re-enchanting voids cover since the item is worth more).
+  `fall_for_good` keeps covered items (worn back on, pack into the pack), uses the cover up,
+  `Fallen::kept` feeds the chat note. One death per cover is Claude's pick. Not coins,
+  materials or consumables. `insured=` save field. `S_INV` tail: luck secs u16, insured count +
+  gear. Headless `--station insurance` (picks everything) / `insurance:look`.
+- Tests: `insurance_keeps_items_through_one_death`, `fortune_elixir_and_loot_enchant` (kernel).
+  Full suite passed (one earlier run had the audio mixer's ducking test fail once; it passed on
+  the re-run, unrelated).

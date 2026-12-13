@@ -144,6 +144,11 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
   at 15. *Borders built 2026-12-13; danger past 10 is planned.*
 - (2026-12-13) **Combat/teleport timer small and out of the way**: notify on crossing a
   boundary, show the timer only in combat, in a top corner. *Built 2026-12-13.*
+- (2026-12-13) **Loot boost**: a loot drop rate enchantment capped at 10% per item, and a
+  potion of +15% for 30 minutes. *Built 2026-12-13 (Fortunate on any slot; Elixir of Fortune).*
+- (2026-12-13) **Insurance Agent** in Pocket Dim, off to the side near the portals: insure
+  selected items for 15% of their stock value; insured items are left out of the death bags
+  and returned at respawn. *Built 2026-12-13; one death per cover (Claude's pick).*
 
 ### World and bots
 

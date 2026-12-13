@@ -100,7 +100,16 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - **Enchantment effects** (`item::effect_cap`), summed over worn items: life steal 6%, mana
   leech 3/hit, HP regen 6/s, MP regen 4/s, damage 40%, fire rate 30%, range 40%, crit 25%,
   stun 20%, execute 60%, slayer 40%, potency 35%, thrift 30%, haste 30%, Attuned 15%, XP 25%,
-  loot 12%, each proc 15%, Relative/Convert 30% per stat.
+  loot 40% (each piece rolls at most 10%), each proc 15%, Relative/Convert 30% per stat.
+- **Loot drop rate** (Austin 2026-12-13, `Character::loot_pct`): **Fortunate** (enchant 54,
+  grades 3/5/8/10%, `item::LOOT_ENCHANT_MAX`) now rolls on any slot, at most 10% a piece; the
+  **Elixir of Fortune** (item 240, `item::FORTUNE_ELIXIR`, slot `ELIXIR` kind 8) adds
+  `LOOT_BOOST_PCT` 15% for `LOOT_BOOST_SECS` 30 minutes of play (`Character::luck`, ticks; counts
+  down only while online; saved as `luck=` seconds; a second one restarts the half hour; HUD
+  chip "Fortune Nm"). The rate multiplies ordinary monsters' gear and potion chances and the
+  boss's 50% second piece. Drops: replaces a boss's potion one looter roll in
+  `FORTUNE_BOSS_ODDS` 25 (world event bosses 4). Worth `town::FORTUNE_PRICE` 150K. Numbers
+  past Austin's 10%/15%/30 min are Claude's first pass.
 - **Class stat caps** (Austin 2026-12-13, `class::base_cap`, applied in `stats_at`): a class's
   own levelled stats stop at the level-20 value of an average roll, so lucky rolls don't make
   a character overpowered. Gear adds on top in full (no gear stat cap: the earlier `GEAR_CAP`
@@ -233,6 +242,17 @@ death above is now only the residents':
   "FALLEN FOR GOOD" and the Stats tab always shows "Permadeath".
 - Residents (bots) never permadie. Test: `elixirs_and_max_level_permadeath` (kernel; it now
   kills a level 3 character).
+- **Insurance** (Austin 2026-12-13; the Insurance Agent in Pocket Dim, `town::INSURANCE`):
+  Space there, pick worn or pack items, pay `INSURANCE_PCT` 15% of each item's stock value
+  (`town::insurance_cost` = `price_in` of the item as it is, rarity and enchantments included;
+  burned as a gold sink). On a permadeath insured items stay out of the bags and come back
+  (worn ones worn, replacing the starter piece; the rest in the pack). **One death per cover**
+  (Claude's pick: permanent cover for 15% once would make permadeath toothless); the chat
+  notice says how many were kept. Cover is matched by value (`World::insured`, saved as
+  `insured=` hex codes): an item sold, traded or changed (forged, re-enchanted: it is worth more)
+  loses it (`prune_insured`). Not coins, materials or consumables (`town::insurable`).
+  `Command::Insure { at }` / `ACT_INSURE`. Insured items show a green frame in the agent's window
+  and "Insured" in their tooltip. Test: `insurance_keeps_items_through_one_death`.
 
 Leaving alive (hideout, portal, recall, logout) is not a death: others see a beam, no corpse.
 

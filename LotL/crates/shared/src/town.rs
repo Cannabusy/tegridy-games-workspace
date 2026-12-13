@@ -23,6 +23,11 @@ pub const PRESTIGE: (i32, i32) = (6, 8);
 /// The Wayfinder: Space there for the day's missions (`journey`). South, between the Shop and
 /// the Ascendant: the north is the five realm portals' arc.
 pub const WAYFINDER: (i32, i32) = (0, 11);
+/// The Insurance Agent (Austin 2026-12-13): off to the west side of the realm portals' arc,
+/// Space there to insure items against the next death (`insurance_cost`).
+pub const INSURANCE: (i32, i32) = (-6, -4);
+/// What insuring costs: this per cent of each item's stock value (`price_in`).
+pub const INSURANCE_PCT: i64 = 15;
 /// How close a player must stand to use a station.
 /// Pocket Dim's player count is shown against this (Austin, 2026-12-12: 1000, counted, never
 /// enforced: nobody is ever kept out of Pocket Dim).
@@ -53,7 +58,7 @@ pub fn lobby_tile(x: i32, y: i32, r: i32) -> u8 {
     use crate::terrain::{GLADE, MARBLE, ROCK};
     let d2 = x * x + y * y;
     let pad = |(sx, sy): (i32, i32), k: i32| (x - sx) * (x - sx) + (y - sy) * (y - sy) <= k * k;
-    let stations = [HIDEOUT_PORTAL, EXCHANGE, SHOP, PRESTIGE, WAYFINDER, (0, -9)];
+    let stations = [HIDEOUT_PORTAL, EXCHANGE, SHOP, PRESTIGE, WAYFINDER, INSURANCE, (0, -9)];
     if stations.iter().any(|&s| pad(s, 2)) || d2 <= 9 && d2 >= 4 {
         ROCK
     } else if d2 >= (r - 2) * (r - 2) && x.abs() > 1 && y.abs() > 1 {
@@ -200,6 +205,8 @@ pub const RING_PRICES: [i64; 6] = [8_000, 50_000, 300_000, 1_500_000, 5_000_000,
 /// Per cent of the plain price, by rarity (Common, Uncommon, Rare, Legendary, Divine): the
 /// rarest pieces are where the big money is. A unique enchantment triples it again.
 pub const RARITY_PRICE_PCT: [i64; 5] = [100, 200, 500, 2_000, 10_000];
+/// An Elixir of Fortune's worth (30 minutes of +15% loot). Claude's first pass.
+pub const FORTUNE_PRICE: i64 = 150_000;
 /// A dungeon key's worth per tier squared.
 pub const KEY_PRICE_UNIT: i64 = 5_000;
 
@@ -242,6 +249,7 @@ pub fn default_price(code: u64) -> i64 {
         item::POTION if it.kind == 1 => STACK_PRICES[3],
         item::POTION => SHOP_TINCTURE_PRICE * 4 / 5,
         // Rare drops from tier 6 up that raise a stat for good: priced like good T4 gear.
+        item::ELIXIR if it.kind == item::FORTUNE_KIND => FORTUNE_PRICE,
         item::ELIXIR => 250_000,
         item::RING => RING_PRICES[(it.tier as usize).min(RING_PRICES.len() - 1)],
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(WEAPON_PRICES.len() - 1)],
@@ -249,6 +257,19 @@ pub fn default_price(code: u64) -> i64 {
     };
     let unique = it.mods.iter().any(|e| e.def().unique());
     (plain * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }).min(MAX_PRICE)
+}
+
+// ---- Insurance ------------------------------------------------------------------------
+
+/// Whether the Insurance Agent will cover this: single items worth something (gear, keys,
+/// eggs, elixirs, tokens), not coins, stacks or consumables.
+pub fn insurable(g: item::Gear) -> bool {
+    item::item(g).is_some_and(|it| !matches!(it.slot, item::COIN | item::MATERIAL | item::POTION)) && default_price(g) > 0
+}
+
+/// What insuring one item costs: `INSURANCE_PCT` of its stock value, at least 1 coin.
+pub fn insurance_cost(g: item::Gear, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i64> {
+    insurable(g).then(|| (price_in(g, dungeons) * INSURANCE_PCT / 100).max(1))
 }
 
 // ---- The Market ---------------------------------------------------------------------

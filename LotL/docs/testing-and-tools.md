@@ -51,7 +51,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--stop worlds\|characters\|create` | Stop on a front screen |
 | `--menu main\|settings\|controls\|shop` | Open the Esc menu page |
 | `--tab inventory\|gear\|stats\|social\|clan\|ignored` | Open a side tab |
-| `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|forge\|scrap\|bench\|enchant\|alchemy` | Walk there and open it (`forge:look` etc. only walks there; `scrap` opens the forge's Scrap tab) |
+| `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|insurance\|forge\|scrap\|bench\|enchant\|alchemy` | Walk there and open it (`forge:look` etc. only walks there; `scrap` opens the forge's Scrap tab) |
 | `--dungeon` | Enter a dungeon (with server `LOTL_KEY`) |
 | `--say "a\|\|b"` | Say lines in chat, a second apart |
 | `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |

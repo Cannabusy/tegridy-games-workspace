@@ -73,6 +73,10 @@ this documentation). Now:
 - Boss materials (2026-12-13, kernel only): bosses leave a handful of herbs/ore/essence by
   ring, and from ring 3 out one kill in 20 a big stack (10 + 4 x ring, 50 ore at ring 10).
   A stopgap until ore veins (below).
+- Loot boost and Insurance Agent (2026-12-13, protocol 46): Fortunate enchant on any slot at
+  most 10% a piece, Elixir of Fortune (+15% loot, 30 min of play, from bosses), the Insurance
+  Agent in Pocket Dim (15% of stock value, covers one death). Open: an alchemy recipe for the
+  Elixir of Fortune if Austin wants it craftable.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

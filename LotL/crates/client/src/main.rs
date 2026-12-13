@@ -24,6 +24,7 @@
 
 mod admin;
 mod prestige;
+mod insurance;
 mod missions;
 mod audio;
 mod barter;
@@ -469,6 +470,7 @@ fn main() {
     hud.map_zoom = args.map_zoom;
     let mut stations = trade::Trade::default();
     let mut ascend = prestige::Prestige::default();
+    let mut insure = insurance::Insurance::default();
     let mut journeys = missions::Windows::default();
     let mut talk = chat::Chat::default();
     let mut barter = barter::Barter::default();
@@ -613,7 +615,7 @@ fn main() {
             // One window at a time (Austin, 2026-12-13: no UI over UI): the one opened last
             // stays and the rest close. A player trade under way closes every other window.
             {
-                let open = [stations.open.is_some(), g.workshop.open.is_some(), ascend.open, journeys.any(), g.pets.open, reporter.open, admin.open, page != ui::Page::Closed];
+                let open = [stations.open.is_some(), g.workshop.open.is_some(), ascend.open, journeys.any(), g.pets.open, reporter.open, admin.open, page != ui::Page::Closed, insure.open];
                 let mask = open.iter().enumerate().fold(0u16, |m, (k, &o)| m | (o as u16) << k);
                 let fresh = mask & !last_windows;
                 let keep = if g.barter.is_some() { 0 } else if fresh != 0 { fresh & fresh.wrapping_neg() } else { mask };
@@ -643,11 +645,14 @@ fn main() {
                     if shut(7) {
                         page = ui::Page::Closed;
                     }
+                    if shut(8) {
+                        insure.open = false;
+                    }
                 }
                 last_windows = mask & keep;
             }
             // Chat first: while a line is being typed, the keys are the chat's alone.
-            let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !journeys.any() && !g.pets.open && !reporter.open && g.have_state;
+            let can_talk = page == ui::Page::Closed && stations.open.is_none() && g.workshop.open.is_none() && !ascend.open && !insure.open && !journeys.any() && !g.pets.open && !reporter.open && g.have_state;
             if let Some(text) = talk.keys(&mut ev, can_talk) {
                 link.send(&lw_protocol::chat::encode_say(&text));
             }
@@ -689,7 +694,7 @@ fn main() {
                 g.pets.open = false;
             } else if settings.binding.is_some() {
                 // Esc while choosing a key on the Controls page only cancels that.
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (barter.esc(g) || reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc() || journeys.esc())) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (barter.esc(g) || reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc() || insure.esc() || journeys.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -719,13 +724,16 @@ fn main() {
             let at_pets = g.at_sitter();
             let at_ascend = prestige::near(g);
             let at_wayfinder = missions::near(g);
-            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend || at_wayfinder;
+            let at_insure = insurance::near(g);
+            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend || at_wayfinder || at_insure;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
             } else if ev.hit(KEY_SPACE) && at_anvil && !menu_open {
                 workshop::space(g);
             } else if ev.hit(KEY_SPACE) && at_ascend && !menu_open {
                 ascend.space();
+            } else if ev.hit(KEY_SPACE) && at_insure && !menu_open {
+                insure.space();
             } else if ev.hit(KEY_SPACE) && at_wayfinder && !menu_open {
                 journeys.space();
             } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
@@ -762,6 +770,13 @@ fn main() {
                         let mv = missions::visit(g);
                         if mv.is_none() && !journeys.missions {
                             journeys.space();
+                        }
+                        (mv, None)
+                    } else if want.starts_with("insurance") {
+                        let mv = insurance::visit(g);
+                        if mv.is_none() && !insure.open && want == "insurance" {
+                            insure.space();
+                            insure.pick_all(g);
                         }
                         (mv, None)
                     } else if want == "prestige" {
@@ -907,6 +922,12 @@ fn main() {
                 g.action(link, ACT_PRESTIGE, stat, 0);
             }
             hud.busy |= over_ascend;
+            let (insure_at, insure_hover, over_insure) = insure.frame(&mut canvas, &art, g, &ev, view_w);
+            for at in insure_at {
+                g.action(link, ACT_INSURE, at, 0);
+            }
+            hud.busy |= over_insure;
+            let insure_tip = insure_hover.and_then(|code| ui::item_tip(g, code));
             missions::banner(&mut canvas, &art, g, view_w, now);
             if page == ui::Page::Closed && missions::pass_button(&mut canvas, &art, g, &ev) {
                 journeys.open_pass(false);
@@ -965,7 +986,7 @@ fn main() {
                 None => {}
             }
             // The item being carried, over every window.
-            ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), hud.item_tip.as_ref()]);
+            ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), insure_tip.as_ref(), hud.item_tip.as_ref()]);
             ui::draw_drag(&mut canvas, &art, g, &ev, &hud);
             stations.carried(&mut canvas, &art, &ev);
             hud.carrying = stations.carry.is_some();

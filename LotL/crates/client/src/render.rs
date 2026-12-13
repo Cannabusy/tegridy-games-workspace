@@ -71,6 +71,8 @@ enum Draw<'a> {
     Ascendant,
     /// The Wayfinder in Pocket Dim (daily missions).
     Wayfinder,
+    /// The Insurance Agent in Pocket Dim.
+    Insurance,
     /// A Pocket Dim building: the hideout entrance, the Market, the Shop (`trade::lobby_places`).
     Lobby(u8),
     /// A bullet in flight: its volley and its index in it.
@@ -278,6 +280,11 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if g.in_lobby() && v.sees(wx, wy) {
         let (sx, sy) = v.at(wx, wy);
         order.push((sx, sy, Draw::Wayfinder));
+    }
+    let (ix, iy) = crate::insurance::place(g);
+    if g.in_lobby() && v.sees(ix, iy) {
+        let (sx, sy) = v.at(ix, iy);
+        order.push((sx, sy, Draw::Insurance));
     }
     for (k, x, y) in crate::trade::lobby_places(g, v) {
         let (sx, sy) = v.at(x, y);
@@ -490,6 +497,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Station(st) => crate::workshop::draw_station(c, art, g, v, now, *st, sx, sy),
             Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
             Draw::Wayfinder => crate::missions::draw_world(c, art, g, v, now, sx, sy),
+            Draw::Insurance => crate::insurance::draw_world(c, art, g, v, now, sx, sy),
             Draw::Lobby(k) => crate::trade::draw_lobby(c, art, g, v, now, *k, sx as f32, sy as f32),
             Draw::Bullet(..) => {}
         }

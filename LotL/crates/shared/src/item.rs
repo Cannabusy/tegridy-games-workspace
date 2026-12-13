@@ -230,6 +230,19 @@ pub const fn elixir(stat: usize) -> Gear {
     (ELIXIR_ITEM + stat as u8) as Gear
 }
 
+/// The Elixir of Fortune (Austin 2026-12-13): drunk from the pack, `LOOT_BOOST_PCT` more loot
+/// for `LOOT_BOOST_SECS` of play. An elixir by slot (kind `FORTUNE_KIND`), not a stat one.
+pub const FORTUNE_ELIXIR: u8 = ELIXIR_END;
+pub const FORTUNE_KIND: u8 = STAT_COUNT as u8;
+pub const LOOT_BOOST_PCT: u32 = 15;
+pub const LOOT_BOOST_SECS: u32 = 30 * 60;
+/// The most loot a single Fortunate enchantment gives (Austin: 10% a piece).
+pub const LOOT_ENCHANT_MAX: i16 = 10;
+/// One looter's roll in this many drops an Elixir of Fortune from a boss; a world event's boss
+/// `FORTUNE_EVENT_ODDS`. Claude's first pass.
+pub const FORTUNE_BOSS_ODDS: u32 = 25;
+pub const FORTUNE_EVENT_ODDS: u32 = 4;
+
 /// One in this many kills drops an elixir: monsters of tier 6 and up only, a boss ten times
 /// as often, and a dungeon's half again as often (as other loot).
 pub const ELIXIR_ODDS: u32 = 400;
@@ -500,7 +513,7 @@ pub enum Effect {
     RegenMp,
     /// Experience, percent more.
     Xp,
-    /// Chance of gear from kills, percent more.
+    /// Loot drop rate (gear and potions from kills), percent more.
     Loot,
     /// Chance in percent that a weapon hit gives the enemy this status (`status::*`).
     Inflict(u8),
@@ -632,7 +645,8 @@ pub const ENCHANTS: [Enchant; 72] = [
     e("Regenerating", RegenHp, [2, 4, 6, 8], AR | R, Cat::Other),
     e("Channeling", RegenMp, [1, 2, 3, 4], AB | R, Cat::Other),
     e("Scholar's", Xp, [5, 10, 15, 20], AR | R, Cat::Other),
-    e("Fortunate", Loot, [3, 6, 9, 12], R, Cat::Other),
+    // Austin (2026-12-13): at most 10% loot a piece, on any slot.
+    e("Fortunate", Loot, [3, 5, 8, LOOT_ENCHANT_MAX], W | AB | AR | R, Cat::Other),
     // 55-59: procs.
     e("Rending", Inflict(ARMOR_BROKEN), [4, 6, 8, 10], W, Cat::Other),
     e("Crippling", Inflict(SLOWED), [4, 6, 8, 10], W, Cat::Other),
@@ -736,7 +750,7 @@ fn effect_words(effect: Effect, v: i32) -> String {
         RegenHp => format!("+{v} HP a second"),
         RegenMp => format!("+{v} MP a second"),
         Xp => format!("+{v}% experience"),
-        Loot => format!("+{v}% chance of gear from kills"),
+        Loot => format!("+{v}% loot drop rate"),
         Inflict(s) => format!("{v}% chance a hit makes an enemy {} ({} s)", crate::status::NAMES[s as usize], inflict_secs_x10(s) / 10),
         OnAbility(s) => format!("Your ability makes you {} for {v} s", crate::status::NAMES[s as usize]),
         Composite(i) => COMPOSITES[i as usize % COMPOSITES.len()].iter().map(|&(e, v)| effect_words(e, v as i32)).collect::<Vec<_>>().join("; "),
@@ -1056,7 +1070,7 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         EGG_ITEM..EGG_END => return Some(Item { id, slot: TOKEN, kind: 2 + id - EGG_ITEM, tier: 0, mods: Mods::default() }),
         FURY_TINCTURE..TINCTURE_END => return Some(Item { id, slot: POTION, kind: 2 + id - FURY_TINCTURE, tier: 0, mods: Mods::default() }),
         MATERIAL_ITEM..MATERIAL_END => return Some(Item { id, slot: MATERIAL, kind: id - MATERIAL_ITEM, tier: 0, mods: Mods::default() }),
-        ELIXIR_ITEM..ELIXIR_END => return Some(Item { id, slot: ELIXIR, kind: id - ELIXIR_ITEM, tier: 0, mods: Mods::default() }),
+        ELIXIR_ITEM..=FORTUNE_ELIXIR => return Some(Item { id, slot: ELIXIR, kind: id - ELIXIR_ITEM, tier: 0, mods: Mods::default() }),
         COINS => return Some(Item { id, slot: COIN, kind: 0, tier: 0, mods: Mods::default() }),
         CLASS2_BASE..CLASS2_END => {
             let off = id - CLASS2_BASE;
@@ -1118,6 +1132,7 @@ impl Item {
             RING => format!("{} Ring of {}", RING_WORDS[(self.tier as usize).min(RING_MAX_TIER as usize)], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
             MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
+            ELIXIR if self.kind == FORTUNE_KIND => "Elixir of Fortune".to_string(),
             ELIXIR => ELIXIR_NAMES[self.kind as usize % STAT_COUNT].to_string(),
             COIN => "Coins".to_string(),
             TOKEN if self.kind == 1 => "Gold Pouch".to_string(),
@@ -1227,6 +1242,7 @@ impl Item {
             POTION if self.kind == 1 => format!("Restores {}% mana. Drag to a quick slot (stacks of 6)", crate::class::POTION_MANA_PCT),
             POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%. Drag to a quick slot", crate::class::TINCTURE_SECS),
             POTION => format!("Armored for {} s: Defence counts half again. Drag to a quick slot", crate::class::TINCTURE_SECS),
+            ELIXIR if self.kind == FORTUNE_KIND => format!("Double-click: +{LOOT_BOOST_PCT}% loot for {} min", LOOT_BOOST_SECS / 60),
             ELIXIR => format!("Double-click: +{} {} for good, up to your class's cap. Lost on a permadeath or a prestige", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
             MATERIAL if self.kind == 0 => format!("Crafting material, stacks to {STACK_MAX}. Brewers make potions of it; sells at the Market"),
             MATERIAL => format!("Crafting material, stacks to {STACK_MAX}. The Smith works with it; sells at the Market"),
@@ -1719,7 +1735,8 @@ pub const fn effect_cap(e: Effect) -> Option<i32> {
         RegenHp => Some(6),
         RegenMp => Some(4),
         Xp => Some(25),
-        Loot => Some(12),
+        // Each piece rolls at most `LOOT_ENCHANT_MAX`; four pieces add up in full.
+        Loot => Some(4 * LOOT_ENCHANT_MAX as i32),
         Inflict(_) => Some(15),
         Relative(_) => Some(30),
         Convert(_, _) => Some(30),

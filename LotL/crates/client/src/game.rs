@@ -296,6 +296,10 @@ pub struct Game {
     pub bags: Vec<Bag>,
     /// Prestige picks per stat (`lw_shared::class::Prestige`), with what you wear.
     pub prestige: lw_shared::class::Prestige,
+    /// The Elixir of Fortune's seconds left when last told, and when that was.
+    pub luck: (u16, f64),
+    /// Insured items (the Insurance Agent), matched by value against what you hold.
+    pub insured: Vec<u64>,
     /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
     pub elixirs: lw_shared::class::Elixirs,
     /// Set when this character died for good (every death now): the death screen says so.
@@ -422,6 +426,8 @@ impl Game {
 
             bags: Vec::new(),
             prestige: [0; lw_shared::class::STAT_COUNT],
+            luck: (0, 0.0),
+            insured: Vec::new(),
             elixirs: [0; lw_shared::class::STAT_COUNT],
             fell_for_good: false,
             trade: None,
@@ -623,6 +629,25 @@ impl Game {
         self.portal_in_reach().map(|p| Here::Dungeon { kind: p.dungeon, secs: p.secs, players: p.players })
     }
 
+    /// Seconds left on an Elixir of Fortune, counted down since the server last said.
+    pub fn luck_left(&self, now: f64) -> u32 {
+        (self.luck.0 as f64 - (now - self.luck.1)).max(0.0).ceil() as u32
+    }
+
+    /// Which worn/pack slots (`item::AT_*` order, 0..24) hold an insured item: each insured
+    /// entry marks one slot holding that item.
+    pub fn insured_slots(&self) -> [bool; EQUIP_SLOTS + PACK_SLOTS] {
+        let mut left = self.insured.clone();
+        let mut out = [false; EQUIP_SLOTS + PACK_SLOTS];
+        for (k, g) in self.equip.iter().chain(self.pack.iter()).enumerate() {
+            if let Some(p) = left.iter().position(|h| h == g && *g != 0) {
+                left.swap_remove(p);
+                out[k] = true;
+            }
+        }
+        out
+    }
+
     // ---- Messages from the server ---------------------------------------------------------
 
     pub fn on_message(&mut self, b: &[u8], arrival: f64) {
@@ -655,6 +680,13 @@ impl Game {
                 if let Some(e) = b.get(tail + n..tail + 2 * n) {
                     self.elixirs.copy_from_slice(e);
                 }
+                // Then the Elixir of Fortune's seconds and the insured items.
+                let at = tail + 2 * n;
+                if let Some(l) = b.get(at..at + 2) {
+                    self.luck = (u16::from_le_bytes([l[0], l[1]]), arrival);
+                }
+                let count = b.get(at + 2).copied().unwrap_or(0) as usize;
+                self.insured = b.get(at + 3..at + 3 + 8 * count).map_or(Vec::new(), |r| r.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect());
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
                     .take(b[INV_HEAD] as usize)

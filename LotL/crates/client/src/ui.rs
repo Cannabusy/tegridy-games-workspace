@@ -1392,15 +1392,21 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         // Status effects on you: a chip each in a row at the bottom middle of the view, good
         // ones first, debuffs red-edged.
         let m = g.smask();
-        let on: Vec<u8> = (0..lw_shared::status::COUNT as u8).filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE).collect();
+        let mut on: Vec<(String, u32, bool)> = (0..lw_shared::status::COUNT as u8)
+            .filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE)
+            .map(|s| (lw_shared::status::NAMES[s as usize].to_string(), lw_shared::status::COLORS[s as usize], !lw_shared::status::positive(s)))
+            .collect();
+        // An Elixir of Fortune: its minutes left, first.
+        let luck = g.luck_left(now);
+        if luck > 0 {
+            on.insert(0, (format!("Fortune {}m", luck.div_ceil(60)), 0x22C08A, false));
+        }
         if !on.is_empty() {
-            let ws: Vec<i32> = on.iter().map(|&s| small.width(lw_shared::status::NAMES[s as usize]) + 18).collect();
+            let ws: Vec<i32> = on.iter().map(|(n, _, _)| small.width(n) + 18).collect();
             let total: i32 = ws.iter().sum::<i32>() + 6 * (ws.len() as i32 - 1);
             let (mut sx, sy) = ((vw - total) / 2, vh - 70);
-            for (&st, &tw) in on.iter().zip(&ws) {
-                let name = lw_shared::status::NAMES[st as usize];
-                let col = lw_shared::status::COLORS[st as usize];
-                let bad = !lw_shared::status::positive(st);
+            for ((name, col, bad), &tw) in on.iter().zip(&ws) {
+                let (name, col, bad) = (name.as_str(), *col, *bad);
                 c.shade(sx, sy, tw, 22, 0x0A0E14, 190);
                 c.outline(sx, sy, tw, 22, if bad { 0xC83A2E } else { 0x3A6A4A });
                 c.fill(sx + 2, sy + 2, 3, 18, col);
@@ -1591,7 +1597,7 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
         }
     }
     lines.push((it.describe(), SOFT));
-    if it.slot == item::ELIXIR {
+    if it.slot == item::ELIXIR && it.kind != item::FORTUNE_KIND {
         let k = it.kind as usize % class::STAT_COUNT;
         let (n, cap) = (g.elixirs[k], class::elixir_cap(g.class, k));
         let (line, col) = if n >= cap { (format!("Your {} has drunk all {cap} it can", class::class(g.class).name), EMBER) } else { (format!("Drunk {n} / {cap} for your {}", class::class(g.class).name), 0x7FE0C8) };
@@ -1609,6 +1615,9 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
         lines.push((format!("Class: {names}"), col));
     } else if it.slot == item::RING {
         lines.push(("Class: any".to_string(), 0x9DFF7A));
+    }
+    if g.insured.contains(&code) {
+        lines.push(("Insured".to_string(), 0x9DFF7A));
     }
     lines.push(price_line);
     let band = (it.mods.rarity > 0).then(|| it.rarity_color());

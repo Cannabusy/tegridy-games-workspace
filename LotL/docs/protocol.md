@@ -91,8 +91,8 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 
 The base id byte has little room left: weapons/abilities/armour/rings per class and tier,
 potions 140-141, class ids 4-7 items 142-205, bank expansion 206, tinctures 207-208, Gold Pouch
-209, eggs 210-214, materials 215-217, elixirs 232-239, coins 250. **Free on 2026-12-12: 137-139,
-218-231, 240-249, 251-255 (32 ids).** T7-T10 and Untiered gear (2026-12-13) spent none: they use
+209, eggs 210-214, materials 215-217, elixirs 232-239, Elixir of Fortune 240, coins 250. **Free on 2026-12-13: 137-139,
+218-231, 241-249, 251-255 (31 ids).** T7-T10 and Untiered gear (2026-12-13) spent none: they use
 the tier byte on the T6 ids and each family's eighth id (8, 16, 24, 32, 40, ..., 88, 149, 157, ...),
 which were free. The blade family's ids 1-7 still load as greatswords; its eighth (8) is unused. New item families (seasonal items, mission items, a ninth
 class's gear) must plan id space carefully; widening the base id is a save-format and protocol
@@ -127,3 +127,4 @@ decision.
 | 43 | Balance caps and ability styles: an ability item's `variant` bits are its style (shared rules), knob 44 `heal_cap` |
 | 44 | Realm names without "Nexus" (the name list is shared); forge Scrap (`workshop::OP_SCRAP`, `scrap_yield`) |
 | 45 | Tiers T7-T10 and Untiered: the `Gear` tier byte (bits 56-63), new item names and prices, permadeath at any level, minimap danger edges (`terrain::DANGER_EDGES`). Admin give-item arg is id + tier byte << 8 |
+| 46 | Insurance Agent (`ACT_INSURE` 8, `Command::Insure`); `S_INV` adds the Elixir of Fortune seconds (u16) and insured items (count, Gear each) after the elixirs; item 240 Elixir of Fortune; Fortunate on any slot (max 10%) |

@@ -134,7 +134,8 @@ from it, however far you zoom the minimap. Reached only by portal or R. Layout (
 offsets from its middle): realm portals north (one per open realm), **Hideout** entrance west
 (-9, 1, Austin's bunker picture), **Market** east (9, 1, keeper picture), **Shop** south-west
 (-6, 8), **the Ascendant** south-east (6, 8, seraph knight), **the Wayfinder** north-east
-(6, -6, daily missions). Space within 2 tiles uses one. The Graveyard is on the character
+(6, -6, daily missions), **the Insurance Agent** west of the portal arc (-6, -4, insures
+items against the next death, see [gameplay.md](gameplay.md#death)). Space within 2 tiles uses one. The Graveyard is on the character
 screen, not in Pocket Dim.
 Player trading happens here. No fountain, no stone arches (Austin).
 

@@ -56,6 +56,8 @@ pub struct Fallen {
     pub tick: u32,
     /// How many items it left on the ground.
     pub items: u32,
+    /// How many insured items it kept.
+    pub kept: u32,
 }
 /// The `camp` of a monster that roams its danger ring instead of guarding a place: when it
 /// dies it comes back somewhere else in the ring, out of every player's sight.
@@ -98,6 +100,9 @@ pub enum Command {
     /// The Ascendant, in town: a character at the highest level goes back to level 1 and
     /// raises this stat for good (`class::PRESTIGE_GAIN`), up to `PRESTIGE_MAX` times.
     Prestige { stat: u8 },
+    /// The Insurance Agent, in town: insure the item at worn/pack address `at` (`item::AT_*`)
+    /// against the next death, for `town::insurance_cost` gold.
+    Insure { at: u8 },
     Deposit,
     Craft { potions: u32 },
     Upgrade,
@@ -182,6 +187,8 @@ pub struct Character {
     /// Elixirs drunk per stat: added to the stats for life, up to the class's caps; lost on a
     /// permadeath and on a prestige.
     pub elixirs: Elixirs,
+    /// Ticks of play left on an Elixir of Fortune (`item::LOOT_BOOST_PCT` more loot).
+    pub luck: u32,
     pub weapon: u8,
     /// The coins in the bank: one stack, shown as the bank's first slot (it takes no room).
     /// Carried coins are `item::coins` stacks in the pack. Spending draws on the bank first,
@@ -242,6 +249,12 @@ pub struct Character {
 }
 
 impl Character {
+    /// Loot drop rate in per cent (100 = normal): Fortunate enchantments (`item::LOOT_ENCHANT_MAX`
+    /// a piece) plus an Elixir of Fortune while it lasts.
+    pub fn loot_pct(&self) -> u32 {
+        100 + self.worn_sum(Effect::Loot).max(0) as u32 + if self.luck > 0 { item::LOOT_BOOST_PCT } else { 0 }
+    }
+
     /// The coins carried in the pack.
     pub fn pack_coins(&self) -> i64 {
         self.pack.iter().filter_map(|&g| item::coins_of(g)).sum()
@@ -889,6 +902,11 @@ pub struct World {
     /// Each character's bank: its length is how many slots it has (`town::VAULT_START` and
     /// up, a multiple of `town::VAULT_STEP`).
     pub vaults: Vec<Vec<Gear>>,
+    /// Each character's insured items (the Insurance Agent): kept through the next death, then
+    /// the cover is used up. Matched by value, so an item that leaves (sold, traded) or changes
+    /// (forged, re-enchanted: it is worth more now) is no longer covered; `prune_insured`
+    /// drops such entries.
+    pub insured: Vec<Vec<Gear>>,
     /// The tick each character last went offline (their Market offers pause after days away).
     pub away_since: Vec<i64>,
     /// What each character last looked up on the exchange.
@@ -1246,6 +1264,7 @@ impl World {
             market: Market::default(),
             exchange: Exchange::new(),
             vaults: Vec::new(),
+            insured: Vec::new(),
             away_since: Vec::new(),
             watching: Vec::new(),
             ledger: Ledger::default(),
@@ -1307,6 +1326,7 @@ impl World {
             xp: 0,
             prestige: [0; STAT_COUNT],
             elixirs: [0; STAT_COUNT],
+            luck: 0,
             weapon: 0,
             bank: start_gold,
             inv,
@@ -1344,6 +1364,7 @@ impl World {
         self.market.fills.push([0; ITEM_COUNT * 2]);
         self.exchange.add_trader();
         self.vaults.push(vec![0; VAULT_START]);
+        self.insured.push(Vec::new());
         self.away_since.push(self.tick as i64);
         self.watching.push(0);
         if kind == Kind::Visitor {
@@ -1457,6 +1478,29 @@ impl World {
         c.refresh();
     }
 
+    /// Drop insurance entries for items the character no longer holds (worn or in the pack),
+    /// each entry matched to one held item.
+    pub fn prune_insured(&mut self, id: u32) {
+        let (Some(c), Some(list)) = (self.chars.get(id as usize), self.insured.get_mut(id as usize)) else { return };
+        let mut held: Vec<Gear> = c.equip.iter().chain(c.pack.iter()).copied().filter(|&g| g != 0).collect();
+        list.retain(|g| match held.iter().position(|h| h == g) {
+            Some(p) => {
+                held.swap_remove(p);
+                true
+            }
+            None => false,
+        });
+    }
+
+    /// Put a saved character's insured items and Fortune time back (after `restore_character`).
+    pub fn restore_insurance(&mut self, id: u32, saved: Vec<Gear>, luck_secs: u32) {
+        self.insured[id as usize] = saved;
+        self.prune_insured(id);
+        let c = &mut self.chars[id as usize];
+        c.luck = secs(luck_secs.min(item::LOOT_BOOST_SECS));
+        c.inv_rev += 1;
+    }
+
     /// Whether dying here is for good. Austin (2026-12-13): at any level, anywhere (the old
     /// max-level gate is gone). Only players: residents are the world's population and keep
     /// their levels.
@@ -1475,12 +1519,30 @@ impl World {
     /// anyone may open; the character's prestige and elixirs are gone; and it starts over in
     /// its slot at level 1 with a starter kit. What it was goes to `fallen`, for the Graveyard.
     fn fall_for_good(&mut self, id: u32, by: u32) {
+        // Insured items (the Insurance Agent) stay out of the bags and come back with the
+        // character; the cover is used up.
+        self.prune_insured(id);
+        let mut cover = std::mem::take(&mut self.insured[id as usize]);
+        let mut covered = |g: Gear| match cover.iter().position(|&h| h == g && g != 0) {
+            Some(p) => {
+                cover.swap_remove(p);
+                true
+            }
+            None => false,
+        };
         let c = self.chars[id as usize];
-        let mut loot: Vec<Gear> = c.equip.iter().chain(c.pack.iter()).copied().filter(|&g| g != 0).collect();
+        let kept_worn: [Gear; EQUIP_SLOTS] = std::array::from_fn(|k| if covered(c.equip[k]) { c.equip[k] } else { 0 });
+        let kept_pack: Vec<Gear> = c.pack.iter().copied().filter(|&g| covered(g)).collect();
+        let mut loot: Vec<Gear> = c.equip.iter().enumerate().filter(|&(k, _)| kept_worn[k] == 0).map(|(_, &g)| g).chain(c.pack.iter().copied()).filter(|&g| g != 0).collect();
+        for &g in &kept_pack {
+            if let Some(p) = loot.iter().position(|&h| h == g) {
+                loot.remove(p);
+            }
+        }
         for &(kind, n) in c.quick.iter() {
             loot.extend(std::iter::repeat(item::consumable(kind)).take(n as usize));
         }
-        self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: loot.len() as u32 });
+        self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: loot.len() as u32, kept: (kept_worn.iter().filter(|&&g| g != 0).count() + kept_pack.len()) as u32 });
         // Health potions in the quick slots are a ledgered good: they leave the books here and
         // come back as items whoever picks them up.
         self.ledger.burned[POTION] += c.inv[POTION] as u64;
@@ -1497,6 +1559,14 @@ impl World {
         let c = &mut self.chars[id as usize];
         c.equip = item::starter(c.class);
         c.pack = [0; PACK_SLOTS];
+        for k in 0..EQUIP_SLOTS {
+            if kept_worn[k] != 0 {
+                c.equip[k] = kept_worn[k];
+            }
+        }
+        for (slot, g) in c.pack.iter_mut().zip(kept_pack) {
+            *slot = g;
+        }
         c.quick = [(0, 0); QUICK_SLOTS];
         c.inv[POTION] = 0;
         c.prestige = [0; STAT_COUNT];
@@ -1607,6 +1677,7 @@ impl World {
         self.restore_prestige(id, Default::default());
         self.restore_journey(id, Default::default());
         self.restore_elixirs(id, Default::default());
+        self.restore_insurance(id, Vec::new(), 0);
         self.exchange.rev[id as usize] += 1;
     }
 
@@ -1758,6 +1829,7 @@ impl World {
             c.potion_cd = c.potion_cd.saturating_sub(1);
             c.mana_cd = c.mana_cd.saturating_sub(1);
             c.wind_cd = c.wind_cd.saturating_sub(1);
+            c.luck = c.luck.saturating_sub(1);
             status::step(&mut c.status);
             status::step(&mut c.guard);
             // Arriving somewhere new (a portal, the realm, a recall): two seconds untouchable.
@@ -2713,7 +2785,7 @@ impl World {
     /// gear on if it is better than what it wears. `salt` 0 is the killer's roll.
     fn roll_loot(&mut self, who: u32, k: &KillLoot, salt: u64) {
         let (tick, seed, idx, tier, at, pocket) = (self.tick, self.cfg.seed, k.idx, k.tier, k.at, k.pocket);
-        let lucky = 100 + self.chars[who as usize].worn_sum(Effect::Loot).max(0) as u32;
+        let lucky = self.chars[who as usize].loot_pct();
         let c = &mut self.chars[who as usize];
         // Monsters pay no gold, to anyone. Gold comes from the daily login reward, the rare
         // Gold Pouch, real-money purchases and (later) the battle pass, and moves between
@@ -2778,10 +2850,14 @@ impl World {
             }
         } else if k.boss {
             drops[0] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g));
-            if below(mix(g ^ 2), 100) < 50 {
+            if below(mix(g ^ 2), 100) < (50 * lucky / 100).min(100) {
                 drops[1] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g ^ 3));
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
+            // Now and then an Elixir of Fortune in the potion's place; world event bosses often.
+            if below(mix(g ^ 0xF07E), if k.event > 0 { item::FORTUNE_EVENT_ODDS } else { item::FORTUNE_BOSS_ODDS }) == 0 {
+                drops[2] = item::FORTUNE_ELIXIR as item::Gear;
+            }
             if k.event > 0 {
                 // A world event's boss: always two pieces, often an egg, and a holiday
                 // season's boss leaves its gear a rarity better.
@@ -2810,7 +2886,7 @@ impl World {
             if below(g, 1000) < (item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100) * tune.get(tn::GEAR) as u32 / 100 * luck / 100 {
                 drops[0] = item::drop_for(tier, false, Some(c.class), k.loot, mix(g));
             }
-            if below(mix(g ^ 5), 1000) < (item::POTION_DROP_PCT[ring] * 10 * boost / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100 {
+            if below(mix(g ^ 5), 1000) < (item::POTION_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100 {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
@@ -3677,6 +3753,15 @@ impl World {
                 if let Some(it) = held.filter(|it| (it.slot as usize) < EQUIP_SLOTS && it.fits(c.class, it.slot)) {
                     return self.move_item(id, AT_PACK + slot, it.slot);
                 }
+                // An Elixir of Fortune: more loot for half an hour of play (a second one starts
+                // the half hour again).
+                if let Some(item::Item { slot: item::ELIXIR, kind: item::FORTUNE_KIND, .. }) = held {
+                    let c = &mut self.chars[id as usize];
+                    c.pack[slot as usize] = 0;
+                    c.luck = secs(item::LOOT_BOOST_SECS);
+                    c.inv_rev += 1;
+                    return;
+                }
                 // An elixir: +1 to its stat for good, while under the class's cap.
                 if let Some(item::Item { slot: item::ELIXIR, kind, .. }) = held {
                     let k = kind as usize % STAT_COUNT;
@@ -3837,6 +3922,26 @@ impl World {
                 c.xp = 0;
                 c.inv_rev += 1;
                 c.refresh();
+            }
+            // Only at the Insurance Agent, alive, one cover per item held.
+            Command::Insure { at } if in_town && c.alive() && c.pos.dist2(crate::town::station_at(self.terrain.lobby(), crate::town::INSURANCE)) <= sq(crate::town::STATION_REACH) => {
+                let g = match at as usize {
+                    k if k < EQUIP_SLOTS => c.equip[k],
+                    k if (AT_PACK as usize..AT_BAG as usize).contains(&k) => c.pack[k - AT_PACK as usize],
+                    _ => return,
+                };
+                let Some(cost) = town::insurance_cost(g, &self.content.dungeons) else { return };
+                let i = id as usize;
+                self.prune_insured(id);
+                let c = &self.chars[i];
+                let held = c.equip.iter().chain(c.pack.iter()).filter(|&&h| h == g).count();
+                if self.insured[i].iter().filter(|&&h| h == g).count() >= held || !self.chars[i].pay(cost) {
+                    return;
+                }
+                self.ledger.gold_burned += cost;
+                self.insured[i].push(g);
+                self.chars[i].inv_rev += 1;
+                self.exchange.rev[i] += 1;
             }
             Command::Deposit if in_town => {
                 let n = c.pack_coins();

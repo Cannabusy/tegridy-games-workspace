@@ -2246,3 +2246,81 @@ fn residents_walk_out_of_lairs_without_pacing() {
         assert_eq!(stuck, 0, "seed {seed}: {stuck} of {} residents never got out of the lair", placed.len());
     }
 }
+
+/// The Insurance Agent (Austin 2026-12-13): only at the agent, 15% of stock value, one cover
+/// per item; insured items stay out of the death bags and come back, and the cover is used up.
+#[test]
+fn insurance_keeps_items_through_one_death() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::world::{Command, PUBLIC};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 31, KNIGHT);
+    w.set_online(id, true);
+    let sword = item::weapon(KNIGHT, 6);
+    let spare = item::weapon(KNIGHT, 3);
+    let ring = item::ring(ATT as u8, 2);
+    let i = id as usize;
+    w.chars[i].equip[0] = sword;
+    w.chars[i].pack = [0; item::PACK_SLOTS];
+    w.chars[i].pack[1] = spare;
+    w.chars[i].pack[2] = ring;
+    w.chars[i].bank = 10_000_000;
+    w.chars[i].recompute();
+    let cost = lw_kernel::town::insurance_cost(sword, &w.content.dungeons).unwrap();
+    assert_eq!(cost, lw_kernel::town::price_in(sword, &w.content.dungeons) * 15 / 100);
+    // Away from the agent nothing happens.
+    w.command(id, Command::Insure { at: 0 });
+    w.step();
+    assert!(w.insured[i].is_empty());
+    w.chars[i].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::INSURANCE);
+    let burned = w.ledger.gold_burned;
+    w.command(id, Command::Insure { at: 0 });
+    w.command(id, Command::Insure { at: 0 });
+    w.command(id, Command::Insure { at: item::AT_PACK + 1 });
+    w.step();
+    assert_eq!(w.insured[i], vec![sword, spare], "one cover per item");
+    let spare_cost = lw_kernel::town::insurance_cost(spare, &w.content.dungeons).unwrap();
+    assert_eq!(w.ledger.gold_burned - burned, (cost + spare_cost) as _);
+    assert_eq!(w.chars[i].bank, 10_000_000 - cost - spare_cost);
+    // Coins can't be insured.
+    w.chars[i].pack[3] = item::coins(500);
+    w.command(id, Command::Insure { at: item::AT_PACK + 3 });
+    w.step();
+    assert_eq!(w.insured[i].len(), 2);
+    // Death: the sword comes back worn, the spare in the pack, the ring drops.
+    w.chars[i].level = 5;
+    w.chars[i].status = Default::default();
+    w.wound(id, 1_000_000);
+    assert_eq!(w.fallen.last().unwrap().kept, 2);
+    assert_eq!(w.chars[i].equip[0], sword);
+    assert_eq!(w.chars[i].pack[0], spare);
+    assert_eq!(w.chars[i].level, 1);
+    let dropped: Vec<item::Gear> = w.bags.iter().filter(|b| b.owner == PUBLIC).flat_map(|b| b.items).filter(|&g| g != 0).collect();
+    assert!(dropped.contains(&ring) && !dropped.contains(&sword) && !dropped.contains(&spare));
+    assert!(w.insured[i].is_empty(), "the cover is used up");
+}
+
+/// Fortunate rolls at most 10% a piece; an Elixir of Fortune adds 15% for 30 minutes of play.
+#[test]
+fn fortune_elixir_and_loot_enchant() {
+    use lw_kernel::class::*;
+    use lw_kernel::item;
+    use lw_kernel::world::Command;
+    assert_eq!(item::ENCHANTS.iter().find(|e| e.name == "Fortunate").map(|e| (*e.values.iter().max().unwrap(), e.slots)), Some((10, 0b1111)));
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 32, ARCHER);
+    w.set_online(id, true);
+    let i = id as usize;
+    assert_eq!(w.chars[i].loot_pct(), 100);
+    w.chars[i].pack[4] = item::FORTUNE_ELIXIR as item::Gear;
+    w.command(id, Command::UseItem { slot: 4 });
+    w.step();
+    assert_eq!(w.chars[i].pack[4], 0);
+    assert_eq!(w.chars[i].loot_pct(), 115);
+    assert!(w.chars[i].luck > secs(item::LOOT_BOOST_SECS) - 5);
+    assert_eq!(w.chars[i].elixirs, [0; STAT_COUNT], "not a stat elixir");
+    w.chars[i].luck = 1;
+    w.step();
+    assert_eq!(w.chars[i].loot_pct(), 100);
+}

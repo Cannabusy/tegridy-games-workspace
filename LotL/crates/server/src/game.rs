@@ -627,7 +627,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             crate::graveyard::bury(&cfg.accounts_dir, &account, &entry);
             let class = lw_kernel::class::class(f.class).name;
             println!("  {account}'s {class} died for good (level {}, {} prestige, {} elixirs) in {}", entry.level, entry.prestige, entry.elixirs, entry.place);
-            let note = format!("Your {class} fell for good at level {} and rests in the Graveyard. Everything it carried was left where it fell, for anyone to take. It starts again at level 1.", entry.level);
+            let note = match f.kept {
+                0 => format!("Your {class} fell for good at level {}. Its items were left where it fell. Back to level 1.", entry.level),
+                n => format!("Your {class} fell for good at level {}. {n} insured item{} kept, the rest left where it fell. Back to level 1.", entry.level, if n == 1 { "" } else { "s" }),
+            };
             shared.chat.lock().unwrap().push_to(Some(f.id), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &note));
             save_now = true;
         }
@@ -891,7 +894,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
         bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
         inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
     }
-    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &journey_field(&h.world, ch) + &market_field(&h.world, ch) })
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &insurance_field(&h.world, ch) + &journey_field(&h.world, ch) + &market_field(&h.world, ch) })
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
@@ -921,6 +924,11 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "elixirs") {
         h.world.restore_elixirs(ch, persist::parse_prestige(&saved));
+    }
+    {
+        let insured = persist::take_field(&mut s.extra, "insured").map_or(Vec::new(), |v| v.split(',').filter_map(|g| u64::from_str_radix(g, 16).ok()).filter(|&g| g != 0).collect());
+        let luck = persist::take_field(&mut s.extra, "luck").and_then(|v| v.parse().ok()).unwrap_or(0);
+        h.world.restore_insurance(ch, insured, luck);
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
         h.world.restore_prestige(ch, persist::parse_prestige(&saved));
@@ -1065,6 +1073,20 @@ fn prestige_field(world: &lw_kernel::world::World, ch: u32) -> String {
 fn elixirs_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let e = world.chars[ch as usize].elixirs;
     if e == [0; lw_kernel::class::STAT_COUNT] { String::new() } else { format!("\telixirs={}", e.map(|n| n.to_string()).join(",")) }
+}
+
+/// Insured items (hex gear codes) and the Elixir of Fortune's seconds left, as save fields,
+/// or nothing.
+fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let mut out = String::new();
+    if let Some(list) = world.insured.get(ch as usize).filter(|l| !l.is_empty()) {
+        out += &format!("\tinsured={}", list.iter().map(|g| format!("{g:x}")).collect::<Vec<_>>().join(","));
+    }
+    let luck = world.chars[ch as usize].luck;
+    if luck > 0 {
+        out += &format!("\tluck={}", luck.div_ceil(lw_kernel::class::TICK_HZ));
+    }
+    out
 }
 
 fn workshop_field(world: &lw_kernel::world::World, ch: u32) -> String {
@@ -1427,6 +1449,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         // Every station op, Scrap included (it was missed here, so Scrap did nothing live).
         k if k > ACT_WORKSHOP && k <= ACT_WORKSHOP + lw_kernel::workshop::OP_LAST => h.world.command(ch, Command::Workshop { op: k - ACT_WORKSHOP, a, b }),
         ACT_PRESTIGE => h.world.command(ch, Command::Prestige { stat: a }),
+        ACT_INSURE => h.world.command(ch, Command::Insure { at: a }),
         k if k > ACT_JOURNEY && k <= ACT_JOURNEY + lw_kernel::journey::OP_PASS_BUY => h.world.command(ch, Command::Journey { op: k - ACT_JOURNEY, a, b }),
         ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),
         _ => {}
