@@ -65,10 +65,10 @@ this documentation). Now:
   everywhere, pets window abilities scroll, Stats tab prestige shows just "+3" and the
   character preview is centred and fitted. Still open: daily missions pay up to 75K a day
   (15K x3 + 30K bonus, ~2.25M a month), more than the calendar and pass together.
-- 2026-12-13, Austin's same message, other jobs: Warlord Gorak (and bosses generally) must not
-  return to centre and heal when a player only reaches the edge of his room behind the posts;
-  residents sometimes pace back and forth in a short line inside a boss area for ~10 s before
-  pathing on.
+- Boss leash and bot pathing (2026-12-13, kernel only, no protocol change): room bosses keep
+  fighting until the player is 3 tiles outside the room and wait 8 s before healing; dungeon
+  boss rooms widened to 16 tiles so the stronghold and keep halls fit (Warlord Gorrak reset at
+  his hall's side posts); residents no longer pace back and forth in lair doorways.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

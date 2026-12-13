@@ -205,8 +205,17 @@ pub const PARTY_MAX: usize = 10;
 /// waits for enough of itself to gather before it gives up.
 pub const PARTY_REACH: i32 = 48;
 pub const PARTY_WAIT_SECS: u32 = 150;
-/// A dungeon boss fights whoever is within this of its home on either axis: its arena.
-pub const DUNGEON_ROOM_HALF: Fx = tiles(14);
+/// A dungeon boss fights whoever is within this of its home on either axis: its arena. Every
+/// dungeon hall fits inside it (checked in `dens`); it was 14 tiles, narrower than the
+/// stronghold and keep halls.
+pub const DUNGEON_ROOM_HALF: Fx = tiles(lw_shared::dens::BOSS_HALL_HALF) + ONE / 2;
+/// A boss guarding a room (lair or dungeon hall) keeps its target until the player is this far
+/// outside the room: stepping into a doorway or onto the wall line is not leaving (Austin,
+/// 2026-12-13). It still never walks out of the room itself.
+pub const BOSS_LEASH_SLACK: Fx = tiles(3);
+/// A boss that has lost its target only starts to heal after this long without one, so a
+/// player who steps out and straight back in finds it as hurt as they left it.
+pub const BOSS_CALM_SECS: u32 = 8;
 /// A realm instance holds at most this many (players and residents); the next one opens beside
 /// it in Pocket Dim as it fills (Austin, 2026-12-12: 200 per realm, 1000 per world).
 pub const REALM_CAP: usize = 200;

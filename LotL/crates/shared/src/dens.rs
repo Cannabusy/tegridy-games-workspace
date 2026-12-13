@@ -7,7 +7,8 @@
 //!
 //! Every layout fills a `POCKET`-square grid (local tiles), walled all round, with the
 //! entrance at the bottom and the boss room at the top, large enough to dodge in (the boss
-//! fights anyone within `DUNGEON_ROOM_HALF` of its home). `path` is the way through: each
+//! fights anyone within `DUNGEON_ROOM_HALF` of its home, which is `BOSS_HALL_HALF` tiles: every
+//! hall must fit inside that, or the boss gives up on players standing at its edges). `path` is the way through: each
 //! stretch between two of its points is dug at least three tiles wide and nothing is put
 //! on it, so walking it straight always gets through.
 
@@ -24,6 +25,12 @@ pub const KEEP: u8 = 4;
 pub const PIT: u8 = 5;
 pub const STYLES: usize = 6;
 pub const STYLE_IDS: [&str; STYLES] = ["cave", "den", "warren", "fort", "keep", "pit"];
+
+/// How far (in tiles, on either axis) a boss hall may reach from the boss's spot. The kernel's
+/// boss room (`DUNGEON_ROOM_HALF`) is built from this. The stronghold and keep halls reach 16:
+/// with a 14-tile room Warlord Gorrak gave up and walked home to heal whenever a player stood
+/// by the posts at the sides of his hall (Austin, 2026-12-13).
+pub const BOSS_HALL_HALF: i32 = 16;
 
 pub struct Layout {
     /// `POCKET` x `POCKET` tiles, row by row.
@@ -401,6 +408,21 @@ mod tests {
                 assert_eq!(l.homes.len(), MINIONS);
                 for &(x, y) in &l.homes {
                     assert!(!matches!(at(x, y), WALL | LAVA), "{} {seed}: home {x},{y}", STYLE_IDS[style as usize]);
+                }
+                // The hall (everything open within ten rows below the boss, reached without
+                // going through a wall) fits the boss room.
+                let mut seen = vec![false; (N * N) as usize];
+                let mut todo = vec![l.boss];
+                seen[(l.boss.1 * N + l.boss.0) as usize] = true;
+                while let Some((x, y)) = todo.pop() {
+                    assert!((x - l.boss.0).abs() <= BOSS_HALL_HALF && (y - l.boss.1).abs() <= BOSS_HALL_HALF, "{} {seed}: hall tile {x},{y} is outside the boss room", STYLE_IDS[style as usize]);
+                    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                        let (nx, ny) = (x + dx, y + dy);
+                        if nx >= 0 && ny >= 0 && nx < N && ny < N && ny - l.boss.1 <= 10 && !seen[(ny * N + nx) as usize] && !matches!(at(nx, ny), WALL | LAVA) {
+                            seen[(ny * N + nx) as usize] = true;
+                            todo.push((nx, ny));
+                        }
+                    }
                 }
                 let room = (-6..=6).flat_map(|dy| (-6..=6).map(move |dx| (dx, dy))).filter(|&(dx, dy)| !matches!(at(l.boss.0 + dx, l.boss.1 + dy), WALL | LAVA)).count();
                 assert!(room > 100, "{} {seed}: boss room has {room} open tiles round the boss", STYLE_IDS[style as usize]);

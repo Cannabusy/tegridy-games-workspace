@@ -691,8 +691,58 @@ fn lair_bosses_wait_in_their_room() {
         hold(&mut w, inside, 1);
         assert!(in_room(home, LAIR_HALF, w.monsters[boss].pos), "the boss left its room");
     }
-    hold(&mut w, outside, secs(2));
+    // Standing in a doorway, on the wall line, is not leaving: it keeps fighting.
+    let door = V2::new(home.x, home.y - LAIR_HALF - ONE);
+    w.monsters[boss].hp = w.monsters[boss].max_hp(&w.content) / 2;
+    hold(&mut w, door, secs(3));
+    assert_eq!(w.monsters[boss].target, id, "it gave up on a player in its doorway");
+    let gone = V2::new(home.x, home.y - LAIR_HALF - tiles(6));
+    hold(&mut w, gone, secs(2));
     assert_eq!(w.monsters[boss].target, NONE, "it lets go once the player has left");
+    // And it does not heal the moment they step out: only after a while without a fight.
+    let hurt = w.monsters[boss].hp;
+    hold(&mut w, gone, secs(4));
+    assert!(w.monsters[boss].hp <= hurt + w.monsters[boss].max_hp(&w.content) / 20, "it healed at once");
+    hold(&mut w, gone, secs(12));
+    assert!(w.monsters[boss].hp > hurt, "it never healed");
+}
+
+/// A dungeon boss keeps fighting a player anywhere in its hall, pillars and side walls
+/// included (Warlord Gorrak gave up and went home to heal when a player stood by the posts at
+/// the sides of his hall, Austin 2026-12-13), and lets go only once they leave it.
+#[test]
+fn dungeon_bosses_fight_across_their_whole_hall() {
+    use lw_kernel::config::DUNGEON_ROOM_HALF;
+    use lw_kernel::dungeon::*;
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let id = w.add_character(Kind::Visitor, 31, 1);
+    w.set_online(id, true);
+    w.command(id, Command::EnterRealm);
+    w.step();
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    let pocket = w.portals[0].pocket as usize;
+    let boss = w.instances[pocket].first as usize + MINIONS;
+    w.command(id, Command::EnterRealm);
+    w.step();
+    let home = w.monsters[boss].home;
+    let hold = |w: &mut World, p: V2, ticks: u32| {
+        for _ in 0..ticks {
+            let c = &mut w.chars[id as usize];
+            (c.pos, c.hp) = (p, 9999);
+            w.step();
+        }
+    };
+    hold(&mut w, V2::new(home.x + tiles(4), home.y + tiles(2)), secs(2));
+    assert_eq!(w.monsters[boss].target, id);
+    // Out at the sides of the widest halls (16 tiles from the boss), and a step past them.
+    for side in [-1, 1] {
+        hold(&mut w, V2::new(home.x + side * (DUNGEON_ROOM_HALF + ONE), home.y + tiles(3)), secs(4));
+        assert_eq!(w.monsters[boss].target, id, "the boss gave up on a player at the side of its hall");
+    }
+    hold(&mut w, V2::new(home.x, home.y + DUNGEON_ROOM_HALF + tiles(8)), secs(2));
+    assert_eq!(w.monsters[boss].target, NONE, "it lets go once the player has left the hall");
 }
 
 /// A monster chasing a player round a wall finds its way instead of grinding into the wall.
@@ -2145,4 +2195,54 @@ fn coins_bank_purse_and_deaths() {
     }
     w.audit().unwrap();
     assert_eq!(w.money_supply(), money - carried, "the bag ran out, and its coins with it");
+}
+
+/// Residents anywhere inside a walled lair, alive boss and all, walk out through a doorway on
+/// their way to their hunt instead of pacing up and down a wall (Austin saw them pace for ten
+/// seconds or so, 2026-12-13: the plan led to the door, then the open floor ahead pulled them
+/// back in).
+#[test]
+fn residents_walk_out_of_lairs_without_pacing() {
+    use lw_kernel::terrain::{blocked, in_room, LAIR_HALF};
+    for seed in [31u64, 9] {
+        let mut h = small(seed, 300, 0);
+        h.mature();
+        for _ in 0..secs(20) {
+            h.step();
+        }
+        let lairs: Vec<V2> = h.world.terrain.lairs.iter().map(|l| l.center()).collect();
+        let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| {
+            let c = &h.world.chars[i];
+            c.online && c.dead_until == 0 && !h.world.in_town(c.pos) && h.world.terrain.pocket_at(c.pos).is_none()
+        }).collect();
+        let offs = [-12, -9, -6, -3, 0, 3, 6, 9, 12];
+        let mut placed = Vec::new();
+        'fill: for l in &lairs {
+            for &dx in &offs {
+                for &dy in &offs {
+                    if placed.len() >= ids.len() {
+                        break 'fill;
+                    }
+                    let at = V2::new(l.x + tiles(dx), l.y + tiles(dy));
+                    if blocked(h.world.terrain.at(at)) {
+                        continue;
+                    }
+                    let i = ids[placed.len()];
+                    h.world.chars[i].pos = at;
+                    placed.push((i, *l));
+                }
+            }
+        }
+        assert!(placed.len() >= 100, "only {} placed", placed.len());
+        let mut left = vec![false; placed.len()];
+        for _ in 0..secs(16) {
+            h.step();
+            for (k, &(i, l)) in placed.iter().enumerate() {
+                let c = &h.world.chars[i];
+                left[k] |= !in_room(l, LAIR_HALF, c.pos) || !c.online || c.dead_until != 0;
+            }
+        }
+        let stuck = left.iter().filter(|&&l| !l).count();
+        assert_eq!(stuck, 0, "seed {seed}: {stuck} of {} residents never got out of the lair", placed.len());
+    }
 }

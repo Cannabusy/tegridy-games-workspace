@@ -678,6 +678,9 @@ pub struct Monster {
     pub sees: bool,
     /// Health scale in percent: dungeon monsters grow with the party inside (`party_hp_pct`).
     pub hp_pct: u16,
+    /// Ticks since it last had a target (capped): a boss only heals once it has been calm for
+    /// `BOSS_CALM_SECS`.
+    pub calm: u16,
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -724,7 +727,7 @@ pub const V_WEAPON: u8 = 8;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true, hp_pct: 100 };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0 };
         m.hp = m.max_hp(content);
         m
     }
@@ -2039,7 +2042,7 @@ impl World {
             let in_room = |p: V2, slack: Fx| room.map_or(true, |c| terrain::in_room(c, half + slack, p));
             if m.target != NONE {
                 let t = &self.chars[m.target as usize];
-                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + (tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx)) || !in_room(t.pos, ONE) {
+                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + (tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx)) || !in_room(t.pos, BOSS_LEASH_SLACK) {
                     m.target = NONE;
                     m.way_on = false;
                     // A roamer that lost its quarry makes its home where it stands.
@@ -2101,6 +2104,7 @@ impl World {
                 }
             };
             if m.target != NONE {
+                m.calm = 0;
                 self.stats.engaged += 1;
                 // Losing health moves it to its next phase, and each phase starts its own clock.
                 let phase = def.phase_at(m.hp * 100 / max_hp);
@@ -2164,7 +2168,10 @@ impl World {
                 if (tick + i as u32) % 10 == 0 {
                     m.pos = self.spread(i as u32, m.pos, def.radius());
                 }
-                if tick % TICK_HZ == 0 {
+                m.calm = m.calm.saturating_add(1);
+                // A boss waits a while before it heals: walking away for a moment and coming
+                // straight back does not undo the fight.
+                if tick % TICK_HZ == 0 && (!def.boss || m.calm as u32 >= secs(BOSS_CALM_SECS)) {
                     m.hp = (m.hp + max_hp / 10).min(max_hp);
                     // Healed whole: whoever hurt it before no longer shares it.
                     if m.hp >= max_hp && !self.dealt.is_empty() {
