@@ -216,7 +216,7 @@ pub const fn coins_of(g: Gear) -> Option<i64> {
 /// in loot bags and stack in the pack: a stack's size is in the bits from `STACK_SHIFT` up.
 pub const MATERIAL_ITEM: u8 = EGG_END;
 const MATERIAL_END: u8 = MATERIAL_ITEM + 3;
-pub const MATERIAL_NAMES: [&str; 3] = ["Herb", "Ore", "Essence"];
+pub const MATERIAL_NAMES: [&str; 3] = ["Ditch Weed", "Iron Ore", "Essence"];
 
 /// Elixirs, one id per stat (`class::HP` .. `class::WIS`): drunk from the pack, each raises
 /// that stat for good, up to the class's cap. Placed well past the materials, leaving room
@@ -432,11 +432,11 @@ const WEAPON_NAMES: [[&str; 11]; 8] = [
 ];
 const ABILITY_NAMES: [[&str; 9]; 8] = [
     ["Rosary", "Pilgrim's Ampulla", "Phial of Holy Water", "Reliquary", "Saint's Bone", "Gilded Icon", "Monstrance", "Shard of the First Light", "Heart of Dawn"],
-    ["Buckler", "Targe", "Round Shield", "Heater Shield", "Kite Shield", "Pavise", "Tower Shield", "Aegis", "Bulwark of Ages"],
+    ["Buckler", "Targe", "Steel Buckler", "Heater Shield", "Kite Shield", "Round Shield", "Templars Shield", "Dragonscale Shield", "Shield of Aegis"],
     ["Clay Grenade", "Black-Powder Bomb", "Stick Grenade", "Mills Bomb", "Pineapple Grenade", "Frag Grenade", "Thermite Grenade", "Rift Charge", "Plasma Charge"],
     ["Hip Quiver", "Back Quiver", "Quiver of Bodkins", "Quiver of Broadheads", "Scythian Gorytos", "Mongol Quiver", "Quiver of Fire Arrows", "Quiver of Starlight", "Quiver of the Comet"],
     ["Paper Cartridges", "Cartridge Box", "Bandolier", "Speed Strip", "Moon Clip", "Speedloader", "Gunfighter's Rig", "Dead Man's Hand", "Gambler's Fortune"],
-    ["Bleached Skull", "Memento Mori", "Ossuary Skull", "Kapala", "Crystal Skull", "Plague Skull", "Lich Skull", "Skull of the Fallen King", "Skull of the Void"],
+    ["Unholy Blessing", "Toxic Blessing", "Kapala Blessing", "Fortunate Blessing", "Crystal Blessing", "Plague Curse", "Curse of the Lich King", "Curse of the Fallen King", "Eternal Compass"],
     ["Bolt Pouch", "Quarrel Case", "Case of Bodkin Quarrels", "Case of Broadhead Quarrels", "Case of Fire Quarrels", "Case of Barbed Quarrels", "Case of Siege Bolts", "Case of Starbolts", "Case of Voidbolts"],
     ["Wicker Shield", "Plywood Shield", "Steel Riot Shield", "Polycarbonate Shield", "Ballistic Shield", "Shock Shield", "Bulwark Shield", "Last Line", "Aegis Barricade"],
 ];
@@ -446,7 +446,7 @@ const ARMOR_NAMES: [[&str; 11]; 3] = [
     ["Leather Jerkin", "Buff Coat", "Cuir Bouilli", "Studded Leather", "Duster", "Flak Jacket", "Kevlar Vest", "Plate Carrier", "Exo Rig", "Nano Weave", "Phase Suit"],
 ];
 const RING_WORDS: [&str; 6] = ["Bronze", "Silver", "Gold", "Signet", "Platinum", "Mythril"];
-pub const POTION_NAMES: [&str; 4] = ["Healing Draught", "Mana Draught", "Tincture of Fury", "Tincture of Warding"];
+pub const POTION_NAMES: [&str; 4] = ["Health Potion", "Mana Potion", "Tincture of Fury", "Tincture of Warding"];
 
 // ---- Rarity and enchantments -------------------------------------------------------------
 
@@ -978,11 +978,11 @@ pub const UT_ITEMS: [(u8, u8, &str); 17] = [
     (WEAPON, 6, "Voidstring"),
     (WEAPON, 7, "Order's End"),
     (ABILITY, 0, "Heart of the Incursion"),
-    (ABILITY, 1, "Wall Between Worlds"),
+    (ABILITY, 1, "Disc of Ra"),
     (ABILITY, 2, "Singularity"),
     (ABILITY, 3, "Quiver of Falling Stars"),
     (ABILITY, 4, "Hand of Fate"),
-    (ABILITY, 5, "Crown of the Undying"),
+    (ABILITY, 5, "Budas Blessing"),
     (ABILITY, 6, "Riftbolt Case"),
     (ABILITY, 7, "The Last Barricade"),
     (ARMOR, 1, "Riftforged Plate"),
@@ -1026,7 +1026,9 @@ pub fn all_gear() -> Vec<Gear> {
     let mut out = Vec::new();
     for id in 1..=255u8 {
         let Some(it) = item(id as Gear) else { continue };
-        if it.slot > RING || it.id != id {
+        // Gear of a family no class wears (a retired class's weapon and ability) is not listed:
+        // old pieces still load, but nothing sells, drops or crafts them.
+        if it.slot > RING || it.id != id || (it.slot != RING && it.wearers().is_empty()) {
             continue;
         }
         if it.tier == UT_TIER {
@@ -1495,17 +1497,17 @@ pub struct LootBias {
     pub classes: &'static [u8],
 }
 
-use crate::class::{ARCHER, DEATH_KNIGHT, GUNSLINGER, HUNTER, KNIGHT, PALADIN, RIOT, SOLDIER};
+use crate::class::{ARCHER, DEATH_KNIGHT, GUNSLINGER, KNIGHT, PALADIN, SOLDIER};
 pub const LOOT_BIAS: [LootBias; 7] = [
     LootBias { slots: [35, 30, 20, 15], classes: &[] },
     // Hides and teeth: leather, bows and charms.
-    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER, HUNTER] },
+    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER] },
     // Goblins, orcs and trolls: crude blades and plate.
     LootBias { slots: [45, 30, 15, 10], classes: &[KNIGHT, DEATH_KNIGHT, PALADIN] },
     // Renegades, bandits and soldiers: guns, grenades, riot gear.
-    LootBias { slots: [45, 25, 20, 10], classes: &[SOLDIER, GUNSLINGER, RIOT] },
+    LootBias { slots: [45, 25, 20, 10], classes: &[SOLDIER, GUNSLINGER] },
     // The dead: grave goods and what the city's police and army left behind.
-    LootBias { slots: [30, 30, 25, 15], classes: &[DEATH_KNIGHT, PALADIN, RIOT, SOLDIER] },
+    LootBias { slots: [30, 30, 25, 15], classes: &[DEATH_KNIGHT, PALADIN, SOLDIER] },
     // Demons: cursed relics, skulls and rings.
     LootBias { slots: [30, 20, 25, 25], classes: &[DEATH_KNIGHT, PALADIN] },
     // Rift-born things: rings and abilities.
@@ -1972,7 +1974,7 @@ mod tests {
 
     #[test]
     fn families_are_shared() {
-        for c in 0..8u8 {
+        for c in crate::class::PLAYABLE {
             for t in 0..=MAX_TIER {
                 for g in [weapon(c, t), ability(c, t.min(5)), armor(c, t)] {
                     let it = item(g).unwrap();
@@ -1980,8 +1982,11 @@ mod tests {
                 }
             }
         }
-        assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT, RIOT]);
-        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, HUNTER]);
+        assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT]);
+        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER]);
+        // A retired class's gear still reads, but nobody wears it and no catalogue lists it.
+        let bolt = item(weapon(HUNTER, 3)).unwrap();
+        assert!(bolt.wearers().is_empty() && !all_gear().contains(&weapon(HUNTER, 3)) && all_gear().contains(&weapon(KNIGHT, 3)));
         assert_eq!(item(weapon(ARCHER, 3)).unwrap().wearers(), vec![ARCHER]);
     }
 
@@ -2054,7 +2059,7 @@ mod tests {
                 assert_eq!(it.tier, top);
             }
         }
-        assert_eq!(item(HEALTH_POTION as Gear).unwrap().name(), "Healing Draught");
+        assert_eq!(item(HEALTH_POTION as Gear).unwrap().name(), "Health Potion");
         assert_eq!(item(weapon(KNIGHT, 2)).unwrap().name(), "Longsword");
         assert_eq!(item(armor(RIOT, 1)).unwrap().name(), "Brigandine");
     }

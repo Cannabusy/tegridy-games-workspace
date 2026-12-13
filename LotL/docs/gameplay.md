@@ -38,6 +38,10 @@ Character screen order: `PLAYABLE`.
 | 6 | Hunter | Crossbow, piercing bolts | Bolt Storm (Bolt Case): 5 bolts, Armor Broken | Leather | Renamed from Arbalest (art ids still `class-arbalest`) |
 | 7 | Riot Officer | Baton | Shield Charge (Riot Shield): stunning cone, Armored | Plate | Highest HP/DEF |
 
+- **Retired 2026-12-13 (Austin): Hunter and Riot Officer.** Rows 6 and 7 above are kept only
+  so old saves read: `class::PLAYABLE` is the six playable classes, crossbows, bolt cases,
+  batons and riot shields no longer drop or sell, and saved characters of those classes are
+  dropped at load.
 - **Equipment families** (`item::WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`,
   `Item::wearers`): Plate = Paladin, Knight, Death Knight, Riot Officer; Leather = Soldier,
   Archer, Gunslinger, Hunter; Paladin and Death Knight share greatswords. Abilities are one

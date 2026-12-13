@@ -366,7 +366,7 @@ fn read_icons(dir: &Path) -> Icons {
         raw.insert(key.clone(), Sprite::from_rgba(&px, cell, cell, cell as i32 / 2, cell as i32 / 2));
         // Flasks stay near their drawn size (Austin: the Healing Draught as the Shop showed
         // it is right; filled to a slot they looked too big).
-        let fit = if key.starts_with("potion-") { POTION_FIT } else { ICON_FIT };
+        let fit = if key.starts_with("potion-") || key.starts_with("elixir/") { POTION_FIT } else { ICON_FIT };
         let (px, w, h) = fit_icon(&px, cell, cell, fit);
         out.insert(key.clone(), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
     }
@@ -414,7 +414,8 @@ fn read_icons(dir: &Path) -> Icons {
                 px.extend_from_slice(&strip.rgba[(y * strip.w + k * cell) * 4..(y * strip.w + k * cell + cell) * 4]);
             }
             let (px, w, h) = fit_icon(&px, cell, cell.min(strip.h), POTION_FIT);
-            out.insert(format!("elixir/{k}"), Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
+            // A picture in the atlas under the same key (Austin's, from his item review) wins.
+            out.entry(format!("elixir/{k}")).or_insert_with(|| Sprite::from_rgba(&px, w, h, w as i32 / 2, h as i32 / 2));
         }
     }
     (out, raw)
@@ -554,6 +555,16 @@ impl Art {
     /// outline, centred on `cx`, its top at `y`.
     pub fn tag(&self, c: &mut lw_draw::gfx::Canvas, cx: i32, y: i32, s: &str, color: u32) {
         c.outlined(&self.tag, cx - self.tag.width(s) / 2, y, s, color);
+    }
+
+    /// Is there sheet art (not a tinted placeholder) under this icon key?
+    pub fn has_raw_icon(&self, key: &str) -> bool {
+        self.icon_raw.contains_key(key)
+    }
+
+    /// Is there any picture (art or a tinted placeholder) under this icon key?
+    pub fn has_icon(&self, key: &str) -> bool {
+        self.icon_art.contains_key(key)
     }
 
     /// A named icon that is not an item: "coin", "potion-hp", "potion-mp", "scroll", ...

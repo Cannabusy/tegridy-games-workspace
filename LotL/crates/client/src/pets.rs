@@ -601,6 +601,12 @@ fn blit_centred(c: &mut Canvas, s: &lw_draw::gfx::Sprite, cx: i32, cy: i32, k: f
     c.blit_scaled(s, cx - (dx * k).round() as i32, cy - (dy * k).round() as i32, k, look);
 }
 
+/// A species' picture centred at (`mid`, `mid`), for the item catalogue (`catalogue.rs`).
+pub fn catalogue_portrait(c: &mut Canvas, art: &Art, species: u8, mid: i32) {
+    let p = pet::Pet { species, rarity: pet::species(species).rarity, level: 1, skills: Default::default() };
+    portrait_centred(c, art, &p, mid, mid, 2.6, 0.0);
+}
+
 /// A pet's picture centred in a window box: `centre` is the box's middle.
 fn portrait_centred(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, cy: i32, scale: f32, now: f64) {
     let pa = &art.pets;

@@ -291,8 +291,10 @@ pub fn load(path: &Path) -> Vec<Saved> {
 }
 
 /// The characters in a piece of saved text (comment lines skipped), for the shared store.
+/// A character of a retired class (Hunter, Riot Officer) is left out, so it is gone for good
+/// at the next save.
 pub fn parse_text(text: &str) -> Vec<Saved> {
-    text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).filter_map(parse).collect()
+    text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).filter_map(parse).filter(|s| lw_kernel::class::playable(s.class)).collect()
 }
 
 /// Start the saver thread. Send it the whole file's text; the newest text wins.

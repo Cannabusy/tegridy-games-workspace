@@ -23,6 +23,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod admin;
+mod catalogue;
 mod dummies;
 mod prestige;
 mod insurance;
@@ -106,14 +107,17 @@ struct Args {
     trade_steps: String,
     /// Headless: right-click this player once they are in view (the trade menu).
     trade_menu: Option<String>,
+    /// Write every item's data and icon to this folder and quit (`tools/item_viewer.py`).
+    item_catalogue: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--headless" => a.headless = true,
+            "--item-catalogue" => a.item_catalogue = it.next(),
             "--idle" => a.idle = true,
             "--offset-cam" => a.offset_cam = true,
             "--map-zoom" => a.map_zoom = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -421,6 +425,13 @@ fn main() {
         }
     };
     let mut art = assets::Art::load(&dir, content.clone());
+    if let Some(out) = args.item_catalogue.take() {
+        match catalogue::write(&art, &content, std::path::Path::new(&out)) {
+            Ok(n) => println!("item catalogue: {n} items written to {out}"),
+            Err(e) => eprintln!("item catalogue: {e}"),
+        }
+        return;
+    }
     let mut window = match Window::open("Land of the Lost", args.size.0, args.size.1, args.headless) {
         Ok(w) => w,
         Err(e) => {

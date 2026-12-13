@@ -89,6 +89,17 @@ this documentation). Now:
   hover hint "Type /dps to begin", `/dps` measures 5 s from the first hit and shows DPS over
   the dummy. Ability/DoT ticks that do not fly as bullets, pets and status procs are not
   counted yet.
+- **Class and gear rebuild** (Austin, 2026-12-13, from his item review and the reference pack):
+  - Done: his review applied (`tools/apply_item_review.py` puts the review's pictures in the
+    icon atlas; names and prices in `item.rs`/`town.rs`): 101 new pictures, the Death Knight's
+    skulls renamed (Blessings and Curses), Health/Mana Potion, Ditch Weed, Iron Ore, material
+    prices 169/196/420, and the shields he drew for the Riot Officer given to the Knight.
+  - Done: **Hunter and Riot Officer retired** (`class::PLAYABLE` is six). Their ids, numbers
+    and gear families stay so old saves read; nothing makes, drops, sells or lists them
+    (`item::all_gear` skips families nobody wears) and their saved characters are dropped at
+    load (`persist::parse_text`).
+  - Next: wider item ids and class field, Wizard/Ninja/Bard/Rogue, a shot of its own for
+    every weapon family, mining/smelting/fishing.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

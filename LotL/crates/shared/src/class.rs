@@ -398,7 +398,9 @@ pub fn class(id: u8) -> &'static ClassDef {
 }
 
 /// The classes that can be played, in the order the character screen shows them.
-pub const PLAYABLE: [u8; 8] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT, HUNTER, RIOT];
+/// Hunter and Riot Officer were retired (Austin, 2026-12-13): their ids, numbers and gear
+/// families stay so old saves still read, but nobody can make, play, drop or buy them.
+pub const PLAYABLE: [u8; 6] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT];
 
 pub fn playable(id: u8) -> bool {
     PLAYABLE.contains(&id)

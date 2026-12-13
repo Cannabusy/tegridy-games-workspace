@@ -196,7 +196,7 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
 
 /// What the stackables are worth by default: herb, ore, essence, health potion. A potion is
 /// worth a bit less than the shop asks, and three herbs (one brewed potion) less than that.
-pub const STACK_PRICES: [i64; 4] = [200, 400, 2_500, 800];
+pub const STACK_PRICES: [i64; 4] = [169, 196, 420, 800];
 /// A plain weapon by tier, T0 to T10 (about $0.001 to $90), then Untiered; abilities and
 /// armour go for four fifths of it. Each tier to T6 is three to five times the last, then
 /// a little over twice, so the spread is wide. T7-T10 and UT are Claude's first pass.
@@ -288,7 +288,7 @@ pub const MAX_QTY: u32 = 10_000;
 /// Things traded on the exchange are named by a code. Gear is its gear number (the low
 /// byte is the item id). Stackable goods (herbs, ore, essence, potions) set the top bit.
 pub const STACKABLE: u64 = 1 << 31;
-pub const STACK_NAMES: [&str; 4] = ["Herb", "Ore", "Essence", "Healing Draught"];
+pub const STACK_NAMES: [&str; 4] = ["Ditch Weed", "Iron Ore", "Essence", "Health Potion"];
 
 pub const fn stackable(k: usize) -> u64 {
     STACKABLE | k as u64
