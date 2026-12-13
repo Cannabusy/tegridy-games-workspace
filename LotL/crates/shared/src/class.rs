@@ -421,7 +421,19 @@ pub fn stats_at(class_id: u8, seed: u64, level: u16) -> Stats {
             s[i] += lo as u16 + below(r, (hi - lo) as u32 + 1) as u16;
         }
     }
+    for (i, v) in s.iter_mut().enumerate() {
+        *v = (*v).min(base_cap(class_id, i));
+    }
     s
+}
+
+/// The most a class's own stats reach from levelling (Austin, 2026-12-13: cap the classes' base
+/// stats so none is overpowered; gear, prestige and elixirs still add on top, uncapped): the
+/// level-20 value of an average roll. A lucky roller gets there sooner; nobody passes it.
+pub fn base_cap(class_id: u8, stat: usize) -> u16 {
+    let def = class(class_id);
+    let (lo, hi) = def.gain[stat % STAT_COUNT];
+    def.base[stat % STAT_COUNT] + (MAX_LEVEL - 1) * (lo as u16 + hi as u16) / 2
 }
 
 // ---- What each stat does ----------------------------------------------------------------------
@@ -502,26 +514,6 @@ pub const OVERHEAL_PCT: i32 = 25;
 
 pub fn heal_cap_pct(class_id: u8) -> i32 {
     HEAL_CAP_PCT[class_id as usize % CLASS_COUNT]
-}
-
-/// The most worn gear (bases and enchantments together) may add to each stat, per class: a
-/// class's strengths have room, its weaknesses little. Past it a point counts for half, up to
-/// half again as much (`soft_cap`), so a lucky build still stands out without breaking the
-/// game. Health and mana are in points.
-//                                         HP   MP ATT DEF SPD DEX VIT WIS
-pub const GEAR_CAP: [[i32; STAT_COUNT]; CLASS_COUNT] = [
-    /* Paladin      */ [400, 300, 15, 20, 15, 15, 15, 25],
-    /* Knight       */ [500, 150, 15, 30, 12, 12, 25, 10],
-    /* Soldier      */ [350, 200, 20, 15, 15, 25, 15, 15],
-    /* Archer       */ [300, 200, 25, 12, 20, 20, 15, 15],
-    /* Gunslinger   */ [300, 200, 20, 12, 25, 25, 15, 12],
-    /* Death Knight */ [450, 150, 25, 25, 12, 12, 20, 10],
-    /* Hunter       */ [300, 200, 25, 12, 15, 20, 15, 15],
-    /* Riot Officer */ [500, 150, 15, 30, 15, 15, 25, 10],
-];
-
-pub fn gear_cap(class_id: u8, stat: usize) -> i32 {
-    GEAR_CAP[class_id as usize % CLASS_COUNT][stat % STAT_COUNT]
 }
 
 /// A soft cap: up to `cap` counts in full, past it half, and never more than half again.

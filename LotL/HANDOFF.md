@@ -1892,3 +1892,13 @@ materials the higher their tier, with rare big stacks (his example: 1 in 20 for 
 - Known: `a_speed_ring_makes_a_maxed_character_faster` (from the Scrap/bag commit) fails on main
   for class 0 stat 3 (gear cap), before and after this change.
 
+
+### Gear adds in full; class base stats capped instead (2026-12-13, protocol 44)
+
+Austin: the cap he meant was on the classes' own base stats, not gear ("that's how special
+gear builds are made"). `class::GEAR_CAP` and the gear soft cap in `Character::recompute` are
+gone; `class::base_cap` (base + 19 x the average level gain) clamps `stats_at`, so every class
+tops out at an average level-20 roll. Prestige and elixirs add on top. The Stats tab shows the
+raw gear bonus again. Enchant effect caps and the healing-per-second cap are unchanged. Test
+`gear_adds_in_full_and_class_stats_are_capped`. (The release of 6df64c8 failed on the speed
+ring test because the gear cap cut DEF for a Paladin; with no gear cap it passes.)

@@ -64,7 +64,8 @@ this documentation). Now:
   Then (Austin 2026-12-13): calendar 500K a month, pass 1M a month, short gold labels
   everywhere, pets window abilities scroll, Stats tab prestige shows just "+3" and the
   character preview is centred and fitted. Daily missions cut to ~500K a month (4K each + 4K bonus, Austin). Forge Scrap fixed live (the server
-  dropped its request); loot bags 2 min brown / 5 min the rest; gear caps shown in the Stats tab.
+  dropped its request); loot bags 2 min brown / 5 min the rest; no gear stat caps; instead each class's own
+  levelled stats are capped (`class::base_cap`).
 - Boss leash and bot pathing (2026-12-13, kernel only, no protocol change): room bosses keep
   fighting until the player is 3 tiles outside the room and wait 8 s before healing; dungeon
   boss rooms widened to 16 tiles so the stronghold and keep halls fit (Warlord Gorrak reset at

@@ -1699,7 +1699,7 @@ pub fn bag_lasts_long(color: u8) -> bool {
 /// up to half again as much (`class::soft_cap`): one top roll reaches the cap, stacking the
 /// same effect on every slot gives little more. Balance pass 2026-12-13 (Austin: a Paladin
 /// with an enchanted ring and sword outhealed the last boss standing still). Stat bonuses
-/// are capped per class instead (`class::GEAR_CAP`). Effects not listed are not capped
+/// are not capped (Austin 2026-12-13); a class's own stats are (`class::base_cap`). Effects not listed are not capped
 /// (most can only roll on one slot).
 pub const fn effect_cap(e: Effect) -> Option<i32> {
     match e {

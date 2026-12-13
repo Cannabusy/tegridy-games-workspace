@@ -75,7 +75,7 @@ fn a_stacked_healer_cannot_outheal_everything() {
 }
 
 #[test]
-fn gear_bonuses_are_capped_per_class() {
+fn gear_adds_in_full_and_class_stats_are_capped() {
     let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
     let id = w.add_character(Kind::Visitor, 41, PALADIN);
     w.set_online(id, true);
@@ -92,8 +92,13 @@ fn gear_bonuses_are_capped_per_class() {
     c.equip = [0, 0, armor, ring];
     c.recompute();
     let got = c.stats[VIT] as i32 - bare[VIT] as i32;
-    let cap = gear_cap(PALADIN, VIT);
-    assert!(got > cap && got <= cap * 3 / 2, "VIT from gear {got}, cap {cap}");
+    let raw: i32 = [armor, ring].iter().filter_map(|&g| item::item(g)).map(|it| it.bonus()[VIT] as i32).sum();
+    assert!(got >= raw, "gear adds all its Vitality, and its percentage enchantments more (Austin, 2026-12-13): {got} < {raw}");
+    // The class's own stats stop at its cap, however lucky the rolls.
+    for seed in 0..200u64 {
+        let s = stats_at(PALADIN, seed, MAX_LEVEL);
+        assert!((0..STAT_COUNT).all(|k| s[k] <= base_cap(PALADIN, k)));
+    }
 }
 
 #[test]

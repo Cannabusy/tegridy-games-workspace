@@ -548,9 +548,10 @@ impl Character {
                 }
             }
         }
-        // What gear adds to each stat is capped per class (`class::GEAR_CAP`).
-        for (st, (stat, g)) in s.iter_mut().zip(gear).enumerate() {
-            *stat = (*stat as i32 + soft_cap(g, gear_cap(self.class, st))).clamp(0, 9999) as u16;
+        // Gear adds in full (Austin, 2026-12-13: the cap is on the class's own stats,
+        // `class::base_cap`, so gear builds can stand out).
+        for (stat, g) in s.iter_mut().zip(gear) {
+            *stat = (*stat as i32 + g).clamp(0, 9999) as u16;
         }
         self.stats = s;
         self.weapon = item::item(self.equip[0]).map_or(0, |i| i.tier);

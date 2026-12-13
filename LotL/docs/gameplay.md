@@ -101,13 +101,11 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   leech 3/hit, HP regen 6/s, MP regen 4/s, damage 40%, fire rate 30%, range 40%, crit 25%,
   stun 20%, execute 60%, slayer 40%, potency 35%, thrift 30%, haste 30%, Attuned 15%, XP 25%,
   loot 12%, each proc 15%, Relative/Convert 30% per stat.
-- **Stats from gear, per class** (`class::GEAR_CAP`, applied in `Character::recompute`): bases
-  and enchantments together, e.g. Paladin HP 400 / WIS 25 / VIT 15, Knight HP 500 / DEF 30 /
-  VIT 25, Archer ATT 25 / DEF 12. Elixirs have their own caps (`ELIXIR_CAP`).
-  The Stats tab shows the gear bonus after the cap, in gold when the cap is holding some back
-  (2026-12-13: a +8 Speed ring "did nothing" for a maxed character; the kernel test
-  `a_speed_ring_makes_a_maxed_character_faster` shows +8 SPD is ~9% faster below the cap, so the
-  likely cause is other speed gear already past the class's SPD cap).
+- **Class stat caps** (Austin 2026-12-13, `class::base_cap`, applied in `stats_at`): a class's
+  own levelled stats stop at the level-20 value of an average roll, so lucky rolls don't make
+  a character overpowered. Gear adds on top in full (no gear stat cap: the earlier `GEAR_CAP`
+  is gone), and so do prestige and elixirs (elixirs have their own caps, `ELIXIR_CAP`).
+  Enchantment effects and healing per second keep their soft caps.
 - **Ability heals**: `(heal + WIS) x Wisdom-past-50 x (100 + 15 x tier)%` (was `heal + 3 x WIS`
   and 20% a tier); Mend every 2 s.
 
