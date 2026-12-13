@@ -42,7 +42,11 @@ pub const OP_BREW: u8 = 5;
 /// Scrap the gear in pack slot `a` at the forge, for `SCRAP_PCT` of what it took to make.
 pub const OP_SCRAP: u8 = 6;
 /// The highest op: the server passes `ACT_WORKSHOP + 1..=OP_LAST` on. Keep it the last.
-pub const OP_LAST: u8 = OP_SCRAP;
+/// Smelt `b` ingots (255: as many as there is ore for) of metal `a` at the forge.
+pub const OP_SMELT: u8 = 7;
+/// Make a gathering tool at the workbench: `a` its kind (`item::PICKAXE`, `item::ROD`), `b` its tier.
+pub const OP_TOOL: u8 = 8;
+pub const OP_LAST: u8 = OP_TOOL;
 
 /// Where each station stands, in tiles from the hideout pocket's corner (see `town::ROOM`):
 /// the forge and the enchanting table either side of the bank chest, the workbench west of
@@ -153,6 +157,59 @@ pub fn scrap_yield(g: Gear) -> Option<Cost> {
     Some(back)
 }
 
+// ---- Smelting, at the forge -------------------------------------------------------------------
+
+/// Ore for one ingot (Austin's first numbers, by way of the item viewer: two).
+pub const SMELT_ORE: u32 = 2;
+
+/// The forge or bench tier a metal takes: copper and iron 1, silver and gold 2, the rest 3.
+pub fn metal_tier(metal: u8) -> u8 {
+    [1, 1, 2, 2, 3, 3, 3][(metal as usize).min(item::METALS - 1)]
+}
+
+/// Coal for one ingot: the three best metals burn one each.
+pub fn smelt_coal(metal: u8) -> u32 {
+    (metal >= 4) as u32
+}
+
+/// How many ingots of `metal` these slots have the ore (and coal) for.
+pub fn smelt_most(pack: &[Gear], metal: u8) -> u32 {
+    let ore = item::bank_stack(item::ore(metal, 1)).map_or(0, |id| item::id_total(pack, id)) / SMELT_ORE;
+    if smelt_coal(metal) > 0 { ore.min(item::id_total(pack, item::base(item::resource(item::RES_COAL, 1)))) } else { ore }
+}
+
+// ---- Ingots at the workbench ----------------------------------------------------------------
+
+/// The ingots a piece of gear of `item_tier` takes beside its materials: (metal, how many).
+/// Nothing for the first three tiers; steep from tier 7, which no monster outside a boss
+/// room drops (Claude's first pass).
+pub fn bench_ingots(item_tier: u8) -> Option<(u8, u32)> {
+    match item_tier {
+        0..=2 => None,
+        3 => Some((1, 4)),
+        4 => Some((2, 5)),
+        5 => Some((3, 6)),
+        6 => Some((4, 8)),
+        7 => Some((5, 40)),
+        8 => Some((5, 80)),
+        9 => Some((6, 60)),
+        _ => Some((6, 150)),
+    }
+}
+
+/// What a gathering tool costs: materials, and ingots (metal, how many). The first pickaxe
+/// and rod take only what monsters drop; every other one five (a rod three) ingots of its
+/// own metal. A pickaxe works veins up to one metal past its own, so each is made from what
+/// the one before it can mine.
+pub fn tool_cost(kind: u8, tier: u8) -> (Cost, Option<(u8, u32)>) {
+    match (kind, tier) {
+        (item::ROD, 0) => ([10, 0, 0], None),
+        (item::ROD, t) => ([10, 0, 0], Some((t, 3))),
+        (_, 0) => ([5, 5, 0], None),
+        (_, t) => ([0, 0, 0], Some((t, 5))),
+    }
+}
+
 // ---- The enchanting table -------------------------------------------------------------------
 
 /// Gold to reroll an item of `item_tier`.
@@ -175,7 +232,7 @@ pub fn enchant_luck(tier: u8) -> u8 {
 
 /// The best gear tier a bench of this tier makes.
 pub fn bench_cap(tier: u8) -> u8 {
-    [2, 4, item::WILD_TOP_TIER][(tier.clamp(1, 3) - 1) as usize]
+    [2, 4, item::MAX_TIER][(tier.clamp(1, 3) - 1) as usize]
 }
 
 /// What making a piece of gear of `item_tier` costs: herb, ore, essence.

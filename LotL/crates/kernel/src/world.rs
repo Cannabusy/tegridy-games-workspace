@@ -31,6 +31,9 @@ pub mod stations;
 /// The hideout's training dummies and the `/dps` meter.
 #[path = "dummies.rs"]
 pub mod dummies;
+/// Ore veins and fishing spots.
+#[path = "gather.rs"]
+pub mod gathering;
 /// Player-to-player trades in Pocket Dim.
 #[path = "barter.rs"]
 pub mod barter;
@@ -103,6 +106,8 @@ pub enum Command {
     /// The Ascendant, in town: a character at the highest level goes back to level 1 and
     /// raises this stat for good (`class::PRESTIGE_GAIN`), up to `PRESTIGE_MAX` times.
     Prestige { stat: u8 },
+    /// F by an ore vein or a fishing spot: work it (`gathering`).
+    Gather,
     /// The Insurance Agent, in town: insure the item at worn/pack address `at` (`item::AT_*`)
     /// against the next death, for `town::insurance_cost` gold.
     Insure { at: u8 },
@@ -922,6 +927,10 @@ pub struct World {
     pub workshops: Vec<crate::workshop::Workshop>,
     /// Each character's `/dps` meter (grown as needed; see `dummies`).
     pub dps: Vec<dummies::Dps>,
+    /// Each character's gathering (grown as needed; see `gathering`).
+    pub gathering: Vec<gathering::Gathering>,
+    /// Nodes spent for a character, (character, tile x, tile y), and the tick each is back.
+    pub spent_nodes: std::collections::BTreeMap<(u32, i32, i32), u32>,
     /// Each character's daily missions, battle pass and login calendar (the account's,
     /// with whoever plays; by id, missing: none yet).
     pub journeys: Vec<crate::journey::Journey>,
@@ -1277,6 +1286,8 @@ impl World {
             pets: Vec::new(),
             workshops: Vec::new(),
             dps: Vec::new(),
+            gathering: Vec::new(),
+            spent_nodes: Default::default(),
             journeys: Vec::new(),
             today: 0,
             season: 0,
@@ -1812,6 +1823,7 @@ impl World {
         self.commands = cmds;
         self.barter_step();
         self.dps_step();
+        self.gather_step();
 
         // 2. Characters: respawn, cooldowns, movement, regeneration, attacks, abilities.
         let side = self.side;
@@ -3551,7 +3563,7 @@ impl World {
         };
         // A material onto a stack of the same: it joins the stack as far as there is room,
         // and the rest stays where it was. Anything else swaps.
-        let (back, there) = match (item::material_of(a), item::material_of(b)) {
+        let (back, there) = match (item::pack_stack(a), item::pack_stack(b)) {
             (Some(x), Some(y)) if x == y => {
                 let k = item::stack_count(a).min(item::STACK_MAX.saturating_sub(item::stack_count(b)));
                 (item::with_stack(a, item::stack_count(a) - k), item::with_stack(b, item::stack_count(b) + k))
@@ -3722,6 +3734,7 @@ impl World {
                 }
                 return;
             }
+            Command::Gather => self.gather_start(id),
             Command::EnterRealm => {
                 let pos = self.chars[id as usize].pos;
                 if let Some(inside) = self.terrain.pocket_at(pos) {
@@ -4180,11 +4193,11 @@ impl World {
                 }
                 let v = &mut self.vaults[i];
                 // Materials, then consumables, merged into full stacks; then the rest.
-                let mut stacks: std::collections::BTreeMap<(u8, u8), u32> = Default::default();
+                let mut stacks: std::collections::BTreeMap<(u8, item::Id), u32> = Default::default();
                 let mut rest: Vec<Gear> = Vec::new();
                 for &g in v.iter().filter(|&&g| g != 0) {
                     match item::bank_stack(g) {
-                        Some(id) => *stacks.entry((item::material_of(g).is_none() as u8, id)).or_default() += item::stack_count(g),
+                        Some(id) => *stacks.entry(((item::pack_stack(g).is_none()) as u8, id)).or_default() += item::stack_count(g),
                         None => rest.push(g),
                     }
                 }

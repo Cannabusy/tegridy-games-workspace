@@ -191,3 +191,62 @@ fn a_speed_ring_makes_a_maxed_character_faster() {
         }
     }
 }
+
+#[test]
+fn ore_smelts_into_ingots_and_ingots_make_tools_and_gear() {
+    let (mut w, id) = world();
+    let total = |w: &World, g: item::Gear| item::id_total(&w.chars[id as usize].pack, item::bank_stack(g).unwrap());
+    w.chars[id as usize].pos = ws::anvil(&w.terrain);
+    // Copper at a tier 1 forge: two ore an ingot, as many as asked for and no more than there is ore.
+    w.chars[id as usize].pack[0] = item::ore(0, 11);
+    job(&mut w, id, ws::OP_SMELT, 0, 2);
+    assert_eq!((total(&w, item::ore(0, 1)), total(&w, item::ingot(0, 1))), (7, 2));
+    job(&mut w, id, ws::OP_SMELT, 0, 255);
+    assert_eq!((total(&w, item::ore(0, 1)), total(&w, item::ingot(0, 1))), (1, 5));
+    // Iron is the old ore material; its count and the ledger follow.
+    stock(&mut w, id, ORE, 10);
+    job(&mut w, id, ws::OP_SMELT, 1, 255);
+    assert_eq!((w.chars[id as usize].inv[ORE], total(&w, item::ingot(1, 1))), (0, 5));
+    w.audit().expect("iron ore burned through the ledger");
+    // Cobalt needs a tier 3 forge, and a coal an ingot.
+    let slot = w.chars[id as usize].pack.iter().position(|&g| g == 0).unwrap();
+    w.chars[id as usize].pack[slot] = item::ore(4, 10);
+    w.chars[id as usize].pack[slot + 1] = item::resource(item::RES_COAL, 3);
+    job(&mut w, id, ws::OP_SMELT, 4, 255);
+    assert_eq!(total(&w, item::ore(4, 1)), 10, "not at a tier 1 forge");
+    let mut shop = w.workshop(id);
+    shop.tiers = [3; ws::STATIONS];
+    w.restore_workshop(id, shop, 0);
+    job(&mut w, id, ws::OP_SMELT, 4, 255);
+    assert_eq!((total(&w, item::ore(4, 1)), total(&w, item::ingot(4, 1))), (4, 3), "three coal, three ingots");
+
+    // The workbench: the first pickaxe from what monsters drop, the next from ingots.
+    w.chars[id as usize].pos = ws::spot(&w.terrain, BENCH);
+    let has = |w: &World, g: item::Gear| w.chars[id as usize].pack.contains(&g);
+    job(&mut w, id, ws::OP_TOOL, item::PICKAXE, 0);
+    assert!(!has(&w, item::tool(item::PICKAXE, 0)), "no herb or ore for it yet");
+    stock(&mut w, id, HERB, 20);
+    stock(&mut w, id, ORE, 5);
+    job(&mut w, id, ws::OP_TOOL, item::PICKAXE, 0);
+    job(&mut w, id, ws::OP_TOOL, item::ROD, 0);
+    assert!(has(&w, item::tool(item::PICKAXE, 0)) && has(&w, item::tool(item::ROD, 0)));
+    job(&mut w, id, ws::OP_TOOL, item::PICKAXE, 1);
+    assert!(has(&w, item::tool(item::PICKAXE, 1)));
+    assert_eq!(total(&w, item::ingot(1, 1)), 0, "five iron ingots");
+    job(&mut w, id, ws::OP_TOOL, item::PICKAXE, 2);
+    assert!(!has(&w, item::tool(item::PICKAXE, 2)), "no silver ingots");
+    // Gear from tier 3 up takes ingots beside its materials.
+    let cost = ws::bench_cost(3);
+    for k in 0..3 {
+        stock(&mut w, id, k, cost[k]);
+    }
+    let made = ws::bench_item(KNIGHT, item::WEAPON, 3).unwrap();
+    job(&mut w, id, ws::OP_CRAFT, item::WEAPON, 3);
+    assert!(!has(&w, made), "tier 3 takes four iron ingots");
+    let slot = w.chars[id as usize].pack.iter().position(|&g| g == 0).unwrap();
+    w.chars[id as usize].pack[slot] = item::ingot(1, 4);
+    job(&mut w, id, ws::OP_CRAFT, item::WEAPON, 3);
+    assert!(has(&w, made));
+    assert_eq!(total(&w, item::ingot(1, 1)), 0);
+    w.audit().expect("the books balance");
+}

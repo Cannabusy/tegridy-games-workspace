@@ -25,6 +25,7 @@
 mod admin;
 mod catalogue;
 mod dummies;
+mod gather;
 mod prestige;
 mod insurance;
 mod missions;
@@ -828,7 +829,7 @@ fn main() {
                         (mv, None)
                     } else if want == "pets" && g.map.in_hideout(g.pos) {
                         (pets::visit(g), None)
-                    } else if matches!(want.split(':').next().unwrap_or(""), "forge" | "scrap" | "bench" | "enchant" | "alchemy") {
+                    } else if matches!(want.split(':').next().unwrap_or(""), "forge" | "scrap" | "smelt" | "tools" | "bench" | "enchant" | "alchemy") {
                         if g.map.in_hideout(g.pos) { (workshop::visit(g, want), None) } else { stations.visit(g, "bank") }
                     } else { stations.visit(g, if want == "pets" || want.starts_with("dummy") { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
@@ -998,6 +999,9 @@ fn main() {
                 use lw_shared::item::{AT_BAG, AT_PACK};
                 if let Some(req) = stations.take_hovered(g) {
                     g.trade_req(link, &req);
+                } else if hud.hover.is_none() && gather::near(g).is_some() {
+                    // By an ore vein or a fishing spot, with no item under the mouse: work it.
+                    g.action(link, ACT_GATHER, 0, 0);
                 } else if let Some(at) = hud.hover {
                     if stations.bank_open() && (AT_PACK..AT_BAG).contains(&at) && g.pack[(at - AT_PACK) as usize] != 0 {
                         g.trade_req(link, &stations.drop_into_bank(at - AT_PACK));

@@ -70,6 +70,9 @@ pub const S_JOURNEY: u8 = 0x24;
 /// The player's `/dps` meter at the hideout's training dummies, sent when it changes:
 /// `S_DPS`, then `lw_shared::dummy::Meter::encode`.
 pub const S_DPS: u8 = 0x25;
+/// The player's gathering at an ore vein or fishing spot, sent when it changes: `S_GATHER`,
+/// then `lw_shared::gather::View::encode`.
+pub const S_GATHER: u8 = 0x26;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
@@ -101,6 +104,8 @@ pub const ACT_SPLIT: u8 = 7;
 /// The Insurance Agent, in the lobby: insure the item at worn/pack address `a` against the
 /// next death (`lw_shared::town::insurance_cost`).
 pub const ACT_INSURE: u8 = 8;
+/// Work the ore vein or fishing spot you stand by (F).
+pub const ACT_GATHER: u8 = 9;
 pub const SPLIT_AMOUNTS: [i64; 6] = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;

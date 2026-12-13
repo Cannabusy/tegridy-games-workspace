@@ -103,8 +103,10 @@ this documentation). Now:
   - Fixed: loot bags vanishing seconds after you walked on (`BAGS_PER_OWNER` 6 -> 30: every
     kill at a new spot makes a bag and the seventh took the first away).
   - Done 2026-12-13: stat pass against the reference (docs/gameplay.md).
-  - Next: awakened signatures and real art for the new families, mining/smelting/fishing, boss
-    toolkit, Untiered as sidegrades, item sets.
+  - Done 2026-12-13: mining, fishing, smelting, tools and ingot recipes (gameplay.md,
+    "Gathering").
+  - Next: Market listings and a use for the new resources, awakened signatures and real art
+    for the new families, boss toolkit, Untiered as sidegrades, item sets.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

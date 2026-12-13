@@ -38,11 +38,13 @@ pub struct Shop {
     bench_tier: u8,
     /// The pack slot picked to scrap at the forge.
     scrap: Option<u8>,
+    /// The tier picked on the workbench's Tools tab.
+    tool_tier: u8,
 }
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, tool_tier: 0 }
     }
 }
 
@@ -262,7 +264,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     }
     if let Some((op, _, _)) = req.filter(|r| r.0 != ws::OP_UPGRADE) {
         g.workshop.working[st as usize] = now;
-        if op == ws::OP_CRAFT {
+        if op == ws::OP_CRAFT && g.workshop.bench_slot != TOOLS_TAB {
             g.workshop.made = ws::bench_item(g.class, g.workshop.bench_slot, g.workshop.bench_tier).map(|m| (m, now));
         }
     }
@@ -271,10 +273,10 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
 fn upgrade_gain(st: u8, to: u8) -> &'static str {
     match (st, to) {
-        (FORGE, 2) => "Tier 2 raises items up to Legendary",
-        (FORGE, _) => "Tier 3 raises items up to Divine",
+        (FORGE, 2) => "Tier 2: up to Legendary, silver and gold ingots",
+        (FORGE, _) => "Tier 3: up to Divine, the three best ingots",
         (BENCH, 2) => "Tier 2 makes gear up to tier 4",
-        (BENCH, _) => "Tier 3 makes gear up to tier 6",
+        (BENCH, _) => "Tier 3 makes gear up to tier 10",
         (ENCHANT, 2) => "Tier 2 rolls better grades",
         (ENCHANT, _) => "Tier 3 rolls the best grades",
         (_, 2) => "Tier 2 brews Tinctures of Fury",
@@ -284,6 +286,10 @@ fn upgrade_gain(st: u8, to: u8) -> &'static str {
 
 /// The forge's last tab: scrap gear from the pack instead of working on a worn slot.
 const SCRAP_TAB: u8 = 255;
+/// And one for ingots: smelt ore from the pack.
+const SMELT_TAB: u8 = 254;
+/// The workbench's last tab: pickaxes and fishing rods.
+const TOOLS_TAB: u8 = 253;
 
 /// A row of tabs (worn slots, and the forge's Scrap) across `w`; returns the one picked.
 fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, picked: u8, slots: &[u8]) -> u8 {
@@ -292,7 +298,12 @@ fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, pic
     let tw = (w - 28 - 8 * (n - 1)) / n;
     for (k, &s) in slots.iter().enumerate() {
         let bx = x + 14 + k as i32 * (tw + 8);
-        let label = if s == SCRAP_TAB { "Scrap" } else { item::SLOT_NAMES[s as usize] };
+        let label = match s {
+            SCRAP_TAB => "Scrap",
+            SMELT_TAB => "Smelt",
+            TOOLS_TAB => "Tools",
+            _ => item::SLOT_NAMES[s as usize],
+        };
         if button(c, &art.small, ev, bx, y, tw, 24, label, s != picked) {
             out = s;
         }
@@ -382,12 +393,15 @@ fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, h: i32, g: Gear)
 #[allow(clippy::too_many_arguments)]
 fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, st: u8, tier: u8, have: [u32; 3], gold: i64) -> Option<(u8, u8, u8)> {
     let small = &art.small;
-    let tabs: &[u8] = if st == FORGE { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING, SCRAP_TAB] } else { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING] };
-    if st != FORGE && g.workshop.slot == SCRAP_TAB {
+    let tabs: &[u8] = if st == FORGE { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING, SCRAP_TAB, SMELT_TAB] } else { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING] };
+    if st != FORGE && g.workshop.slot >= SMELT_TAB {
         g.workshop.slot = item::WEAPON;
     }
     g.workshop.slot = slot_tabs(c, art, ev, x, y, w, g.workshop.slot, tabs);
     let slot = g.workshop.slot;
+    if slot == SMELT_TAB {
+        return smelt_job(c, art, g, ev, x, y + 32, w, tier);
+    }
     if slot == SCRAP_TAB {
         return scrap_job(c, art, g, ev, x, y + 34, w);
     }
@@ -435,7 +449,10 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
 
 fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
-    g.workshop.bench_slot = slot_tabs(c, art, ev, x, y, w, g.workshop.bench_slot, &[item::WEAPON, item::ABILITY, item::ARMOR]);
+    g.workshop.bench_slot = slot_tabs(c, art, ev, x, y, w, g.workshop.bench_slot, &[item::WEAPON, item::ABILITY, item::ARMOR, TOOLS_TAB]);
+    if g.workshop.bench_slot == TOOLS_TAB {
+        return tools_job(c, art, g, ev, x, y + 32, w, tier, have);
+    }
     let cap = ws::bench_cap(tier);
     g.workshop.bench_tier = g.workshop.bench_tier.min(cap);
     let ty = y + 36;
@@ -452,10 +469,95 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let by = y + 170;
     show_item(c, art, x, y + 70, w, by - 6 - (y + 70 + 52), made);
     let cost = ws::bench_cost(g.workshop.bench_tier);
+    let ingots = ws::bench_ingots(g.workshop.bench_tier);
     let room = g.pack.contains(&0);
-    let hit = button(c, small, ev, x + 14, by, w - 28, 28, &format!("Craft  -  {}", cost_text(cost)), room && affords(have, cost));
+    let hit = button(c, small, ev, x + 14, by, w - 28, 28, &format!("Craft  -  {}", full_cost_text(cost, ingots)), room && affords(have, cost) && has_ingots(g, ingots));
     hint(c, small, x + 14, by + 34, w - 28, if room { "Plain (Common) gear for your class. Raise its rarity at the forge." } else { "Your pack is full." }, MUTE);
     hit.then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
+}
+
+/// A recipe's materials and ingots in words.
+fn full_cost_text(cost: ws::Cost, ingots: Option<(u8, u32)>) -> String {
+    let mats = (cost != [0, 0, 0] || ingots.is_none()).then(|| cost_text(cost));
+    let metal = ingots.map(|(m, n)| format!("{n} {}", item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize]));
+    mats.into_iter().chain(metal).collect::<Vec<_>>().join(", ")
+}
+
+fn has_ingots(g: &Game, ingots: Option<(u8, u32)>) -> bool {
+    ingots.is_none_or(|(m, n)| item::id_total(&g.pack, item::base(item::ingot(m, 1))) >= n)
+}
+
+/// The forge's Smelt tab: a row a metal, two ore (and a coal for the best three) an ingot.
+fn smelt_job(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8) -> Option<(u8, u8, u8)> {
+    let small = &art.small;
+    let mut out = None;
+    for m in 0..item::METALS as u8 {
+        let ry = y + m as i32 * 34;
+        c.fill(x + 14, ry, w - 28, 30, 0x0D1620);
+        let ingot = item::ingot(m, 1);
+        if let Some(s) = art.icon(ingot) {
+            c.blit_scaled(s, x + 30, ry + 15, 24.0 / s.w.max(s.h).max(1) as f32, &Look::PLAIN);
+        }
+        let known = ws::metal_tier(m) <= tier;
+        let most = ws::smelt_most(&g.pack, m);
+        let name = item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize];
+        c.text(small, x + 50, ry + 7, name, if known { FROST } else { MUTE });
+        let note = if !known {
+            format!("Tier {} forge", ws::metal_tier(m))
+        } else if ws::smelt_coal(m) > 0 {
+            format!("{} ore, 1 coal", ws::SMELT_ORE)
+        } else {
+            format!("{} ore", ws::SMELT_ORE)
+        };
+        c.text(small, x + 190, ry + 7, &note, MUTE);
+        for (j, (label, n)) in [("1".to_string(), 1u8), (format!("All ({most})"), 255)].into_iter().enumerate() {
+            let bx = x + w - 174 + j as i32 * 50;
+            let bw = if j == 0 { 44 } else { 110 };
+            if button(c, small, ev, bx, ry + 3, bw, 24, &label, known && most > 0) {
+                out = Some((ws::OP_SMELT, m, n));
+            }
+        }
+    }
+    out
+}
+
+/// The workbench's Tools tab: the pickaxe and the rod of the tier picked.
+fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+    let small = &art.small;
+    let top = item::TOOL_TIERS - 1;
+    g.workshop.tool_tier = g.workshop.tool_tier.min(top);
+    c.text(small, x + 14, y + 8, "Tier", SOFT);
+    if button(c, small, ev, x + 60, y + 4, 28, 24, "-", g.workshop.tool_tier > 0) {
+        g.workshop.tool_tier -= 1;
+    }
+    c.text(&art.body, x + 100, y + 5, &g.workshop.tool_tier.to_string(), FROST);
+    if button(c, small, ev, x + 124, y + 4, 28, 24, "+", g.workshop.tool_tier < top) {
+        g.workshop.tool_tier += 1;
+    }
+    let t = g.workshop.tool_tier;
+    let known = ws::metal_tier(t) <= tier;
+    if !known {
+        c.text(small, x + 166, y + 8, &format!("Needs a tier {} bench", ws::metal_tier(t)), MUTE);
+    }
+    let room = g.pack.contains(&0);
+    let mut out = None;
+    for kind in [item::PICKAXE, item::ROD] {
+        let ry = y + 40 + kind as i32 * 62;
+        c.fill(x + 14, ry, w - 28, 56, 0x0D1620);
+        let made = item::tool(kind, t);
+        if let Some(s) = art.icon(made) {
+            c.blit_scaled(s, x + 42, ry + 28, 40.0 / s.w.max(s.h).max(1) as f32, &Look::PLAIN);
+        }
+        let it = item::item(made)?;
+        c.text(&art.body, x + 74, ry + 4, &it.name(), if known { FROST } else { MUTE });
+        let (cost, ingots) = ws::tool_cost(kind, t);
+        c.text(small, x + 74, ry + 30, &full_cost_text(cost, ingots), MUTE);
+        if button(c, small, ev, x + w - 104, ry + 14, 80, 28, "Craft", known && room && affords(have, cost) && has_ingots(g, ingots)) {
+            out = Some((ws::OP_TOOL, kind, t));
+        }
+    }
+    hint(c, small, x + 14, y + 40 + 2 * 62 + 4, w - 28, "Keep a tool in your pack and press F by a vein or a fishing spot.", MUTE);
+    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -493,9 +595,15 @@ pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
     if which == "scrap" {
         g.workshop.slot = SCRAP_TAB;
     }
+    if which == "smelt" {
+        g.workshop.slot = SMELT_TAB;
+    }
+    if which == "tools" {
+        g.workshop.bench_slot = TOOLS_TAB;
+    }
     let st = match which {
-        "forge" | "anvil" | "scrap" => FORGE,
-        "bench" | "workbench" => BENCH,
+        "forge" | "anvil" | "scrap" | "smelt" => FORGE,
+        "bench" | "workbench" | "tools" => BENCH,
         "enchant" | "enchanting" => ENCHANT,
         _ => ALCHEMY,
     };

@@ -307,6 +307,44 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
+## Gathering: mining and fishing (`shared/src/gather.rs`, `kernel/src/gather.rs`, `client/src/gather.rs`)
+
+Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
+
+- **Nodes** stand in the realms like scenery: whether a tile has one is a hash of the map's seed
+  and the tile (`gather::node_at`), so server and clients agree with nothing sent. Ore veins on
+  open ground, one tile in 600 (C); fishing spots on shallow water by a shore, one in 40 (C).
+  About 75 veins and 15-20 spots a realm.
+- **Vein metal by danger ring**: `ring_metal(ring) = (ring - 1) * 2 / 3`, so copper by the glade
+  and riftstone at the rim; a vein is its ring's best metal or one of the two below. One vein in
+  seven from ring 5 out is a coal seam. Metals: Copper, Iron, Silver, Gold, Cobalt, Crimsonite,
+  Riftstone.
+- **Working one**: stand within 2 tiles with the tool in the pack and press F (the interact key,
+  when no item is under the mouse). 3 seconds, cancelled by walking off or dying. A vein gives
+  5-25 ore (Austin), a spot 1-3 fish (C). What the pack cannot take lies in a bag at your feet.
+- **Each node is each player's own** (C, like loot): nobody races for a vein. A worked node is
+  spent for that player for 10 minutes (`RESPAWN_SECS`), shown faded.
+- **Tools** (`item::TOOL`, kept in the pack, not worn): a pickaxe works veins up to one metal past
+  its own (Copper Pickaxe: copper and iron), any pickaxe works coal. A rod of tier `t` lands the
+  first `t + 2` of the eight fish, rarer ones less often.
+- **Items** (id page 2, `item::RESOURCE`, stack to 999 in pack and bank): six ores (iron ore is
+  the old "Iron Ore" material), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
+  Pufferfish, Swordfish, Rift Koi). Fish have no use yet. Not on the Market yet (its stackables
+  are a fixed list); they trade between players.
+- **Smelting** (forge, Smelt tab, `OP_SMELT`): 2 ore an ingot, plus 1 coal for cobalt,
+  crimsonite and riftsteel. Copper and iron at a tier 1 forge, silver and gold tier 2, the rest
+  tier 3 (`workshop::metal_tier`).
+- **Workbench**: Tools tab (`OP_TOOL`): Copper Pickaxe 5 Ditch Weed + 5 Iron Ore, Driftwood Rod
+  10 Ditch Weed; every other pickaxe 5 ingots of its own metal, rod 3 ingots + 10 Ditch Weed (C);
+  bench tier as for smelting. Gear from tier 3 takes ingots beside its materials
+  (`workshop::bench_ingots`, C): T3 4 iron, T4 5 silver, T5 6 gold, T6 8 cobalt, T7 40
+  crimsonite, T8 80 crimsonite, T9 60 riftsteel, T10 150 riftsteel. A tier 3 bench now makes
+  gear up to T10 (was T6). Untiered items cannot be crafted.
+- Icons: `tools/import_gather_icons.py <assets>` puts Austin's 32 px icons in the item atlas
+  (`res/<kind>`, `pick/<tier>`, `rod/<tier>`, and `node/<kind>` for the world).
+- Not done: Market listings for the new items, a use for fish (cooking), mining animation and
+  sounds, node art of its own, residents (bots) gathering, cutting back `config::boss_materials`.
+
 ## Missions, events, battle pass
 
 Built 2026-12-12 (protocol 39). Rules and every reward table: `shared/src/journey.rs`;

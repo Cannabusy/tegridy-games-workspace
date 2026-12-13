@@ -69,6 +69,8 @@ enum Draw<'a> {
     Station(u8),
     /// A training dummy in the hideout (`lw_shared::dummy::SPOTS`).
     Dummy(usize),
+    /// An ore vein or a fishing spot (`lw_shared::gather`).
+    Node(lw_shared::gather::Node),
     /// The Ascendant in Pocket Dim (prestige).
     Ascendant,
     /// The Wayfinder in Pocket Dim (daily missions).
@@ -230,6 +232,14 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         let (tx, ty) = (v.cx.floor() as i32, v.cy.floor() as i32);
         for y in ty - r..=ty + r {
             for x in tx - r..=tx + r {
+                // An ore vein or a fishing spot has the tile to itself.
+                if let Some(node) = lw_shared::gather::node_at(&g.map, x, y).filter(|_| g.inside().is_none()) {
+                    let (sx, sy) = v.at(x as f32 + 0.5, y as f32 + 0.5);
+                    if sx > -v.tile && sx < v.w + v.tile && sy > -v.tile && sy < v.h + 2.0 * v.tile {
+                        order.push((sx, sy, Draw::Node(node)));
+                    }
+                    continue;
+                }
                 if let Some((k, ox, oy)) = art.decor.at(&g.map, x, y) {
                     let (sx, sy) = v.at(x as f32 + ox, y as f32 + oy);
                     if sx > -4.0 * v.tile && sx < v.w + 4.0 * v.tile && sy > -v.tile && sy < v.h + 6.0 * v.tile {
@@ -502,6 +512,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Incubator => crate::pets::draw_incubator(c, art, g, v, now, sx, sy),
             Draw::Station(st) => crate::workshop::draw_station(c, art, g, v, now, *st, sx, sy),
             Draw::Dummy(k) => crate::dummies::draw(c, art, g, v, now, *k, sx, sy),
+            Draw::Node(node) => crate::gather::draw(c, art, g, v, now, *node, sx, sy),
             Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
             Draw::Wayfinder => crate::missions::draw_world(c, art, g, v, now, sx, sy),
             Draw::Insurance => crate::insurance::draw_world(c, art, g, v, now, sx, sy),

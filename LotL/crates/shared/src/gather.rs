@@ -1,0 +1,215 @@
+//! Gathering: ore veins and fishing spots in the realms (Austin, 2026-12-13).
+//!
+//! Nodes are placed like scenery: whether a tile has one is a hash of the map's seed and the
+//! tile, so the server and every client agree with nothing sent. A node is each player's own:
+//! working it takes `GATHER_SECS` standing by it with the right tool in the pack, gives 5 to 25
+//! ore (or a few fish), and that node is then spent for that player for `RESPAWN_SECS`.
+//! Nobody races anybody for a vein, the same as loot.
+
+use crate::fx::{tiles, Fx, V2, ONE};
+use crate::item::{self, Gear};
+use crate::rng::{below, mix};
+use crate::terrain::*;
+
+/// Node kinds: a vein of metal 0..=6 (`item::METAL_NAMES`), a coal seam, a fishing spot.
+pub const COAL_SEAM: u8 = item::METALS as u8;
+pub const FISHING_SPOT: u8 = COAL_SEAM + 1;
+pub const KINDS: usize = FISHING_SPOT as usize + 1;
+
+/// One open tile in this many has a vein; one shore tile in this many a fishing spot.
+pub const VEIN_EVERY: u64 = 600;
+pub const FISH_EVERY: u64 = 40;
+pub const GATHER_SECS: u32 = 3;
+/// Ore from one vein (Austin: 5 to 25) and fish from one spot.
+pub const ORE_YIELD: (u32, u32) = (5, 25);
+pub const FISH_YIELD: (u32, u32) = (1, 3);
+/// How long a worked node stays spent for the player who worked it.
+pub const RESPAWN_SECS: u32 = 600;
+/// How near its node a player must stand, start to finish.
+pub const REACH: Fx = tiles(2);
+
+/// What the server tells a player about their gathering (`S_GATHER`).
+pub const IDLE: u8 = 0;
+pub const WORKING: u8 = 1;
+pub const DONE: u8 = 2;
+/// Refusals.
+pub const NOTHING_HERE: u8 = 3;
+pub const NEED_TOOL: u8 = 4;
+pub const SPENT: u8 = 5;
+pub const PACK_FULL: u8 = 6;
+pub const MOVED_AWAY: u8 = 7;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Node {
+    pub kind: u8,
+    pub x: i32,
+    pub y: i32,
+}
+
+impl Node {
+    pub fn pos(&self) -> V2 {
+        V2::new(tiles(self.x) + ONE / 2, tiles(self.y) + ONE / 2)
+    }
+
+    /// The tool it takes (`item::PICKAXE` or `item::ROD`) and the lowest tier of it: a
+    /// pickaxe works veins up to one metal past its own (so the next pickaxe can be made).
+    pub fn tool(&self) -> (u8, u8) {
+        match self.kind {
+            FISHING_SPOT => (item::ROD, 0),
+            COAL_SEAM => (item::PICKAXE, 0),
+            metal => (item::PICKAXE, metal.saturating_sub(1)),
+        }
+    }
+
+    pub fn name(&self) -> String {
+        match self.kind {
+            FISHING_SPOT => "Fishing Spot".to_string(),
+            COAL_SEAM => "Coal Seam".to_string(),
+            metal => format!("{} Vein", item::METAL_NAMES[metal as usize % item::METALS]),
+        }
+    }
+}
+
+/// The best metal a vein in this danger ring can be: copper by the glade, riftstone at the rim.
+pub fn ring_metal(ring: u8) -> u8 {
+    (ring.saturating_sub(1) * 2 / 3).min(item::METALS as u8 - 1)
+}
+
+/// The node on tile (x, y), if there is one.
+pub fn node_at(map: &Terrain, x: i32, y: i32) -> Option<Node> {
+    map.realm_of_tile(x, y)?;
+    let t = map.tile(x, y);
+    if t == SHALLOW {
+        let h = mix(map.seed ^ 0xF15B ^ (x as u32 as u64) << 32 ^ y as u32 as u64);
+        let land = |t: u8| !matches!(t, OCEAN | SHALLOW | WALL | LAVA);
+        let shore = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| land(map.tile(x + dx, y + dy)));
+        return (h % FISH_EVERY == 0 && shore).then_some(Node { kind: FISHING_SPOT, x, y });
+    }
+    let h = mix(map.seed ^ 0x0EE5 ^ (x as u32 as u64) << 32 ^ y as u32 as u64);
+    if h % VEIN_EVERY != 0 {
+        return None;
+    }
+    let open = |t: u8| !matches!(t, OCEAN | SHALLOW | WALL | ROAD | LAVA | MARBLE | GLADE | DITCH | FLOOR);
+    if !(y - 1..=y + 1).all(|yy| (x - 1..=x + 1).all(|xx| open(map.tile(xx, yy)))) {
+        return None;
+    }
+    let ring = map.ring(V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2));
+    if ring == 0 {
+        return None;
+    }
+    let top = ring_metal(ring);
+    // One vein in seven is coal, from where cobalt can first turn up; the rest are the ring's
+    // best metal or one of the two below it.
+    let kind = if (h >> 12) % 7 == 0 && ring >= 5 { COAL_SEAM } else { top.saturating_sub(((h >> 20) % 3) as u8) };
+    Some(Node { kind, x, y })
+}
+
+/// The node nearest `p` within reach, if any.
+pub fn nearest(map: &Terrain, p: V2) -> Option<Node> {
+    let (tx, ty) = (p.x.div_euclid(ONE), p.y.div_euclid(ONE));
+    let r = REACH / ONE + 1;
+    let mut best: Option<(i64, Node)> = None;
+    for y in ty - r..=ty + r {
+        for x in tx - r..=tx + r {
+            if let Some(n) = node_at(map, x, y) {
+                let d = p.dist2(n.pos()) as i64;
+                if d <= (REACH as i64) * (REACH as i64) && best.is_none_or(|(b, _)| d < b) {
+                    best = Some((d, n));
+                }
+            }
+        }
+    }
+    best.map(|(_, n)| n)
+}
+
+/// What working a node gives with a tool of tier `tool`: the item (a stack of one) and how many.
+/// A rod of tier `t` can land the first `t + 2` fish, the rarer the less often.
+pub fn roll(kind: u8, tool: u8, r: u64) -> (Gear, u32) {
+    let between = |(lo, hi): (u32, u32), r: u64| lo + below(r, hi - lo + 1);
+    match kind {
+        FISHING_SPOT => {
+            let n = (tool as u32 + 2).min(item::FISH as u32);
+            let fish = below(r >> 8, n).min(below(r >> 24, n)) as u8;
+            (item::resource(item::RES_FISH + fish, 1), between(FISH_YIELD, r >> 40))
+        }
+        COAL_SEAM => (item::resource(item::RES_COAL, 1), between(ORE_YIELD, r)),
+        metal => (item::ore(metal, 1), between(ORE_YIELD, r)),
+    }
+}
+
+/// A gathering state as sent: `op, state, node kind, x, y (i32, tiles),
+/// seconds (u16: the work's length, or until a spent node is back), item id (u16), count (u16)`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct View {
+    pub state: u8,
+    pub kind: u8,
+    pub x: i32,
+    pub y: i32,
+    pub secs: u16,
+    pub item: u16,
+    pub count: u16,
+}
+
+pub const VIEW_BYTES: usize = 2 + 4 + 4 + 2 + 2 + 2;
+
+impl View {
+    pub fn encode(&self, op: u8, out: &mut Vec<u8>) {
+        out.push(op);
+        out.push(self.state);
+        out.push(self.kind);
+        out.extend_from_slice(&self.x.to_le_bytes());
+        out.extend_from_slice(&self.y.to_le_bytes());
+        out.extend_from_slice(&self.secs.to_le_bytes());
+        out.extend_from_slice(&self.item.to_le_bytes());
+        out.extend_from_slice(&self.count.to_le_bytes());
+    }
+
+    pub fn decode(b: &[u8]) -> Option<View> {
+        if b.len() < VIEW_BYTES {
+            return None;
+        }
+        let i32_at = |i: usize| i32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+        let u16_at = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
+        Some(View { state: b[0], kind: b[1], x: i32_at(2), y: i32_at(6), secs: u16_at(10), item: u16_at(12), count: u16_at(14) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_round_trips() {
+        let v = View { state: DONE, kind: 4, x: 1234, y: -7, secs: 3, item: 0x203, count: 25 };
+        let mut b = Vec::new();
+        v.encode(0x26, &mut b);
+        assert_eq!(b.len(), VIEW_BYTES + 1);
+        assert_eq!(View::decode(&b[1..]), Some(v));
+    }
+
+    #[test]
+    fn rolls_stay_in_range_and_match_the_node() {
+        for r in 0..2000u64 {
+            let r = mix(r);
+            let (g, n) = roll(3, 3, r);
+            assert_eq!(item::resource_of(g), Some(2), "gold vein, gold ore");
+            assert!((5..=25).contains(&n));
+            let (g, n) = roll(1, 1, r);
+            assert_eq!(item::material_of(g), Some(1), "iron is the old ore");
+            assert!((5..=25).contains(&n));
+            let (g, n) = roll(FISHING_SPOT, 0, r);
+            assert!(matches!(item::resource_of(g), Some(k) if k == item::RES_FISH || k == item::RES_FISH + 1), "a driftwood rod lands the first two fish");
+            assert!((1..=3).contains(&n));
+            let (g, _) = roll(FISHING_SPOT, 6, r);
+            assert!(item::resource_of(g).is_some_and(|k| k >= item::RES_FISH && k < item::RES_FISH + item::FISH as u8));
+        }
+        assert_eq!(roll(COAL_SEAM, 0, 9).0, item::resource(item::RES_COAL, 1));
+    }
+
+    #[test]
+    fn rings_run_copper_to_riftstone() {
+        assert_eq!(ring_metal(1), 0);
+        assert_eq!(ring_metal(10), 6);
+        assert!((1..10).all(|r| ring_metal(r) <= ring_metal(r + 1)));
+    }
+}

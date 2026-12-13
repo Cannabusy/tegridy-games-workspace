@@ -351,6 +351,8 @@ pub struct Game {
     pub workshop: crate::workshop::Shop,
     /// The hideout's training dummies and your `/dps` meter.
     pub dummies: crate::dummies::Dummies,
+    /// Ore veins and fishing spots: your work and the nodes spent for you.
+    pub gathering: crate::gather::Gathering,
     /// Daily missions, the battle pass, the login calendar and the world event.
     pub journal: crate::missions::Journal,
 }
@@ -463,6 +465,7 @@ impl Game {
             pets: Default::default(),
             workshop: Default::default(),
             dummies: Default::default(),
+            gathering: Default::default(),
             journal: Default::default(),
         })
     }
@@ -842,6 +845,12 @@ impl Game {
                 }
             }
             Some(&S_DPS) => self.dummies.on_message(b, arrival),
+            Some(&S_GATHER) => {
+                if let Some((text, color)) = self.gathering.on_message(b, arrival) {
+                    let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+                    self.floats.push(Float { x, y, text, color, at: arrival, small: false });
+                }
+            }
             Some(&S_JOURNEY) => {
                 if let Some(text) = self.journal.on_message(b, arrival) {
                     let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));

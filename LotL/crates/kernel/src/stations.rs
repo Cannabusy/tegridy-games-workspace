@@ -94,9 +94,9 @@ impl World {
         let w = self.workshop(id);
         let station = match op {
             ws::OP_UPGRADE => a,
-            ws::OP_FORGE | ws::OP_SCRAP => FORGE,
+            ws::OP_FORGE | ws::OP_SCRAP | ws::OP_SMELT => FORGE,
             ws::OP_ENCHANT => ENCHANT,
-            ws::OP_CRAFT => BENCH,
+            ws::OP_CRAFT | ws::OP_TOOL => BENCH,
             ws::OP_BREW => ALCHEMY,
             _ => return,
         };
@@ -182,12 +182,76 @@ impl World {
                 }
                 let (Some(made), Some(free)) = (ws::bench_item(c.class, a, b), c.pack.iter().position(|&x| x == 0)) else { return };
                 let cost = ws::bench_cost(b);
-                if !self.has_materials(id, cost) {
+                let ingots = ws::bench_ingots(b);
+                if !self.has_materials(id, cost) || !has_ingots(&c.pack, ingots) {
                     return;
                 }
                 self.burn_materials(id, cost);
                 let ch = &mut self.chars[i];
+                burn_ingots(&mut ch.pack, ingots);
+                // Paying may have freed a slot before the one found.
+                let free = ch.pack.iter().position(|&x| x == 0).unwrap_or(free);
                 ch.pack[free] = made;
+                ch.inv_rev += 1;
+            }
+            ws::OP_TOOL => {
+                if a > item::ROD || b >= item::TOOL_TIERS || ws::metal_tier(b) > tier {
+                    return;
+                }
+                let (cost, ingots) = ws::tool_cost(a, b);
+                if !self.has_materials(id, cost) || !has_ingots(&c.pack, ingots) {
+                    return;
+                }
+                // Room once it is paid for: a free slot now, or one the payment empties.
+                let mut after = c.pack;
+                burn_ingots(&mut after, ingots);
+                (0..3).for_each(|k| {
+                    item::stack_out(&mut after, k as u8, cost[k]);
+                });
+                if !after.contains(&0) {
+                    return;
+                }
+                self.burn_materials(id, cost);
+                let ch = &mut self.chars[i];
+                burn_ingots(&mut ch.pack, ingots);
+                if let Some(free) = ch.pack.iter().position(|&x| x == 0) {
+                    ch.pack[free] = item::tool(a, b);
+                }
+                ch.inv_rev += 1;
+            }
+            ws::OP_SMELT => {
+                if a as usize >= item::METALS || ws::metal_tier(a) > tier {
+                    return;
+                }
+                let n = (b as u32).min(ws::smelt_most(&c.pack, a));
+                if n == 0 {
+                    return;
+                }
+                // Ore out first, so its slot can take the ingots; what still does not fit is
+                // not smelted.
+                let ingot = item::base(item::ingot(a, 1));
+                let mut after = c.pack;
+                let ore = item::ore(a, 1);
+                let take = |pack: &mut [Gear], n: u32| {
+                    if let Some(sid) = item::bank_stack(ore) {
+                        item::id_out(pack, sid, n * ws::SMELT_ORE);
+                    }
+                    item::id_out(pack, item::base(item::resource(item::RES_COAL, 1)), n * ws::smelt_coal(a));
+                };
+                take(&mut after, n);
+                if item::id_room(&after, ingot) < n {
+                    return;
+                }
+                if a == 1 {
+                    // Iron ore is the old material: through the stock count and the ledger.
+                    self.burn_materials(id, [0, n * ws::SMELT_ORE, 0]);
+                    let ch = &mut self.chars[i];
+                    item::id_out(&mut ch.pack, item::base(item::resource(item::RES_COAL, 1)), n * ws::smelt_coal(a));
+                } else {
+                    take(&mut self.chars[i].pack, n);
+                }
+                let ch = &mut self.chars[i];
+                item::stack_id_into(&mut ch.pack, ingot, n);
                 ch.inv_rev += 1;
             }
             ws::OP_BREW => {
@@ -215,5 +279,16 @@ impl World {
             }
             _ => {}
         }
+    }
+}
+
+/// Does this pack hold the ingots a recipe asks for?
+fn has_ingots(pack: &[Gear], ingots: Option<(u8, u32)>) -> bool {
+    ingots.is_none_or(|(metal, n)| item::id_total(pack, item::base(item::ingot(metal, 1))) >= n)
+}
+
+fn burn_ingots(pack: &mut [Gear], ingots: Option<(u8, u32)>) {
+    if let Some((metal, n)) = ingots {
+        item::id_out(pack, item::base(item::ingot(metal, 1)), n);
     }
 }

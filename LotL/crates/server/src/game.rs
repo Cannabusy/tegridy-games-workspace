@@ -1534,6 +1534,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_MOVE => h.world.command(ch, Command::MoveItem { from: a, to: b }),
         ACT_RECALL => h.world.command(ch, Command::Recall),
         ACT_ENTER => h.world.command(ch, Command::EnterRealm),
+        ACT_GATHER => h.world.command(ch, Command::Gather),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
         ACT_SPLIT => {
             if let Some(&amount) = SPLIT_AMOUNTS.get(b as usize) {

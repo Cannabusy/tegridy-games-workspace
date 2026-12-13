@@ -241,6 +241,8 @@ pub fn default_price(code: u64) -> i64 {
     let Some(it) = item::item(code) else { return 0 };
     let plain = match it.slot {
         item::COIN => return 0,
+        item::RESOURCE => return resource_price(it.kind),
+        item::TOOL => return 6 * resource_price(item::RES_INGOT + it.tier),
         item::KEY => 4 * KEY_PRICE_UNIT,
         // A Gold Pouch is worth what it holds, on average.
         item::TOKEN if it.kind == 1 => (item::GOLD_POUCH_MIN + item::GOLD_POUCH_MAX) / 2,
@@ -257,6 +259,19 @@ pub fn default_price(code: u64) -> i64 {
     };
     let unique = it.mods.iter().any(|e| e.def().unique());
     (plain * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }).min(MAX_PRICE)
+}
+
+/// What one of a gathered resource is worth (Claude's first pass, beside iron ore's 196): ore by
+/// its metal, an ingot two and a half ores, fish by how rare the catch is.
+pub fn resource_price(kind: u8) -> i64 {
+    const ORE: [i64; item::METALS] = [120, 196, 400, 900, 2_000, 5_000, 12_000];
+    const FISH: [i64; item::FISH] = [100, 180, 350, 800, 1_800, 4_000, 9_000, 20_000];
+    match kind {
+        k if k < item::RES_COAL => ORE[if k == 0 { 0 } else { k as usize + 1 }],
+        item::RES_COAL => 150,
+        k if k < item::RES_FISH => ORE[(k - item::RES_INGOT) as usize] * 5 / 2,
+        k => FISH[(k - item::RES_FISH) as usize % item::FISH],
+    }
 }
 
 // ---- Insurance ------------------------------------------------------------------------
@@ -355,14 +370,15 @@ pub fn tradeable(code: u64) -> bool {
         (code & !STACKABLE) < STACK_NAMES.len() as u64 || egg_of(code).is_some()
     } else {
         // Coins are the money itself, never a listing.
-        item::item(code).is_some_and(|it| it.slot != item::COIN)
+        // Ores, ingots and fish are not on the Market yet (its stackables are a fixed list).
+        item::item(code).is_some_and(|it| it.slot != item::COIN && it.slot != item::RESOURCE)
     }
 }
 
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
 pub fn catalogue() -> Vec<u64> {
-    let other = item::other_items().into_iter().filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN));
+    let other = item::other_items().into_iter().filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::RESOURCE && it.slot != item::COIN));
     let mut gear: Vec<u64> = item::all_gear().into_iter().chain(other).collect();
     gear.sort_unstable_by_key(|&g| item::list_order(g));
     (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain(gear).collect()

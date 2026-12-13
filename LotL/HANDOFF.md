@@ -1398,6 +1398,12 @@ for 10 s" and "monsters don't stack".
 - The release workflow writes the file (input `warn_secs`, default 60), waits it out, then removes it and restarts.
 - Heads-up (Austin): the release's first job writes `~/live/data/update-soon` (a Unix time) as the build starts; every world says in chat that an update is coming in about 10 minutes (`restart::SOON_TEXT`, again every 3 min until the countdown). The restart removes it; a failed or cancelled release removes it (`call_off` job). Files over an hour old are ignored. To warn by hand on the VPS: `echo $(( $(date +%s) + 120 )) > /home/lotl/live/data/restart` (delete the file to call it off).
 
+### Gathering (2026-12-13)
+
+Ore veins and fishing spots in the realms, pickaxes and rods, smelting at the forge, tools and
+ingot recipes at the workbench. All of it is in docs/gameplay.md, "Gathering"; code in
+`shared/src/gather.rs`, `kernel/src/gather.rs`, `client/src/gather.rs`, `kernel/src/stations.rs`.
+
 ### Hideout crafting stations (2026-12-11, protocol 34)
 
 - Austin's art replaces the hand-made anvil: four stations in every hideout, three tiers each,

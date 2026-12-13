@@ -52,6 +52,12 @@ pub const MATERIAL: u8 = 7;
 pub const ELIXIR: u8 = 8;
 /// Not worn: gold coins, one stack holding any amount (`coins_of`), as in Old School RuneScape.
 pub const COIN: u8 = 9;
+/// Not worn: something gathered or made of it (ore, coal, an ingot, a fish), carried in stacks.
+/// `kind` indexes `RESOURCE_NAMES`.
+pub const RESOURCE: u8 = 10;
+/// Not worn: a gathering tool, carried in the pack. `kind` 0 a pickaxe, 1 a fishing rod; its
+/// tier says which veins or waters it works.
+pub const TOOL: u8 = 11;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
@@ -112,6 +118,98 @@ pub const fn gear_of(id: Id) -> Gear {
 const fn page0_only(lo: u8) -> bool {
     lo == COINS || lo >= MATERIAL_ITEM && lo < MATERIAL_END || lo >= HEALTH_POTION && lo < POTION_END || lo >= FURY_TINCTURE && lo < TINCTURE_END
 }
+
+// ---- Gathering: ores, ingots, fish and the tools that get them (id page 2) -------------------
+
+/// Metals, worst to best. A vein of tier `t` gives the ore of metal `t` and needs a pickaxe of
+/// that tier or better; two ore smelt into an ingot at the forge.
+pub const METALS: usize = 7;
+pub const METAL_NAMES: [&str; METALS] = ["Copper", "Iron", "Silver", "Gold", "Cobalt", "Crimsonite", "Riftstone"];
+pub const TOOL_TIERS: u8 = METALS as u8;
+/// Resource kinds: six ores (iron ore is the old material, `material(1, n)`), coal, seven
+/// ingots, eight fish.
+pub const RES_COAL: u8 = 6;
+pub const RES_INGOT: u8 = 7;
+pub const RES_FISH: u8 = 14;
+pub const FISH: usize = 8;
+pub const RESOURCES: usize = RES_FISH as usize + FISH;
+pub const RESOURCE_NAMES: [&str; RESOURCES] = [
+    "Copper Ore", "Silver Ore", "Gold Ore", "Cobalt Ore", "Crimsonite Ore", "Riftstone Ore", "Coal",
+    "Copper Ingot", "Iron Ingot", "Silver Ingot", "Gold Ingot", "Cobalt Ingot", "Crimsonite Ingot", "Riftsteel Ingot",
+    "Perch", "Catfish", "Trout", "Eel", "Salmon", "Pufferfish", "Swordfish", "Rift Koi",
+];
+const RESOURCE_BASE: Id = 0x201;
+const RESOURCE_END: Id = RESOURCE_BASE + RESOURCES as Id;
+const PICKAXE_BASE: Id = 0x220;
+const ROD_BASE: Id = 0x228;
+pub const PICKAXE: u8 = 0;
+pub const ROD: u8 = 1;
+pub const PICKAXE_NAMES: [&str; METALS] = ["Copper Pickaxe", "Iron Pickaxe", "Silver Pickaxe", "Gold Pickaxe", "Cobalt Pickaxe", "Crimsonite Pickaxe", "Rift Pickaxe"];
+pub const ROD_NAMES: [&str; METALS] = ["Driftwood Rod", "Willow Rod", "Bamboo Rod", "Oak Rod", "Steel Rod", "Mystic Rod", "Rift Rod"];
+
+/// A stack of `n` of resource `kind`.
+pub const fn resource(kind: u8, n: u32) -> Gear {
+    gear_of(RESOURCE_BASE + kind as Id) | ((n as Gear) << STACK_SHIFT)
+}
+
+/// The resource kind of an item, if it is one.
+pub const fn resource_of(g: Gear) -> Option<u8> {
+    let id = base(g);
+    if id >= RESOURCE_BASE && id < RESOURCE_END { Some((id - RESOURCE_BASE) as u8) } else { None }
+}
+
+/// A stack of `n` of the ore of metal `metal` (iron is the old material).
+pub const fn ore(metal: u8, n: u32) -> Gear {
+    match metal {
+        0 => resource(0, n),
+        1 => material(1, n),
+        m => resource(m - 1, n),
+    }
+}
+
+/// A stack of `n` ingots of metal `metal`.
+pub const fn ingot(metal: u8, n: u32) -> Gear {
+    resource(RES_INGOT + metal, n)
+}
+
+/// A pickaxe (`PICKAXE`) or rod (`ROD`) of this tier.
+pub const fn tool(kind: u8, tier: u8) -> Gear {
+    gear_of(if kind == ROD { ROD_BASE } else { PICKAXE_BASE } + tier as Id)
+}
+
+/// The best tier of tool `kind` in these slots, if there is one.
+pub fn best_tool(slots: &[Gear], kind: u8) -> Option<u8> {
+    slots.iter().filter_map(|&g| item(g)).filter(|it| it.slot == TOOL && it.kind == kind).map(|it| it.tier).max()
+}
+
+/// What stacks in the pack: the old materials and every resource, by id.
+pub const fn pack_stack(g: Gear) -> Option<Id> {
+    if g != 0 && (material_of(g).is_some() || resource_of(g).is_some()) { Some(base(g)) } else { None }
+}
+
+/// How many of the stacking item `id` these slots hold.
+pub fn id_total(slots: &[Gear], id: Id) -> u32 {
+    slots.iter().filter(|&&g| bank_stack(g) == Some(id)).map(|&g| stack_count(g)).sum()
+}
+
+/// How many more of the stacking item `id` these slots could hold.
+pub fn id_room(slots: &[Gear], id: Id) -> u32 {
+    slots.iter().map(|&g| if g == 0 { STACK_MAX } else if bank_stack(g) == Some(id) { STACK_MAX.saturating_sub(stack_count(g)) } else { 0 }).sum()
+}
+
+/// Take up to `n` of the stacking item `id` out of these slots, last slot first. Returns how many.
+pub fn id_out(slots: &mut [Gear], id: Id, n: u32) -> u32 {
+    let mut left = n;
+    for g in slots.iter_mut().rev() {
+        if left > 0 && bank_stack(*g) == Some(id) {
+            let k = left.min(stack_count(*g));
+            *g = with_stack(*g, stack_count(*g) - k);
+            left -= k;
+        }
+    }
+    n - left
+}
+
 const WEAPON_BASE: u8 = 1;
 const ABILITY_BASE: u8 = 33;
 const ARMOR_BASE: u8 = 65;
@@ -292,9 +390,17 @@ pub const fn material_of(g: Gear) -> Option<u8> {
 /// What stacks in the bank (up to `STACK_MAX` a slot): materials and consumables (potions and
 /// tinctures), by base id. Materials stack in the pack too; a consumable's stack is taken
 /// apart as it leaves the bank (into the quick slots, then one per pack slot).
-pub const fn bank_stack(g: Gear) -> Option<u8> {
+pub const fn bank_stack(g: Gear) -> Option<Id> {
     let id = base0(g);
-    if g != 0 && (material_of(g).is_some() || id >= HEALTH_POTION && id < POTION_END || id >= FURY_TINCTURE && id < TINCTURE_END) { Some(id) } else { None }
+    if g == 0 {
+        None
+    } else if resource_of(g).is_some() {
+        Some(base(g))
+    } else if base(g) < 256 && (material_of(g).is_some() || id >= HEALTH_POTION && id < POTION_END || id >= FURY_TINCTURE && id < TINCTURE_END) {
+        Some(id as Id)
+    } else {
+        None
+    }
 }
 
 /// The consumable kind of a potion or tincture item (as quick slots count them), if it is one.
@@ -313,7 +419,7 @@ pub const fn consumable_of(g: Gear) -> Option<u8> {
 
 /// Put up to `n` of the stacking item `id` (see `bank_stack`) into these slots: onto its
 /// stacks first, then empty slots. Returns how many went in.
-pub fn stack_id_into(slots: &mut [Gear], id: u8, n: u32) -> u32 {
+pub fn stack_id_into(slots: &mut [Gear], id: Id, n: u32) -> u32 {
     let mut left = n;
     for pass in 0..2 {
         for g in slots.iter_mut() {
@@ -326,7 +432,7 @@ pub fn stack_id_into(slots: &mut [Gear], id: u8, n: u32) -> u32 {
                 left -= k;
             } else if pass == 1 && *g == 0 {
                 let k = left.min(STACK_MAX);
-                *g = with_stack(id as Gear, k);
+                *g = with_stack(gear_of(id), k);
                 left -= k;
             }
         }
@@ -1185,6 +1291,9 @@ fn paged_item(g: Gear) -> Option<Item> {
             }
             gear_item(id, slot, family, off % 8, g)
         }
+        RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
+        PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
+        ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),
         _ => None,
     }
 }
@@ -1240,6 +1349,9 @@ impl Item {
             RING => format!("{} Ring of {}", RING_WORDS[(self.tier as usize).min(RING_MAX_TIER as usize)], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
             MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
+            RESOURCE => RESOURCE_NAMES[self.kind as usize % RESOURCES].to_string(),
+            TOOL if self.kind == ROD => ROD_NAMES[self.tier as usize % METALS].to_string(),
+            TOOL => PICKAXE_NAMES[self.tier as usize % METALS].to_string(),
             ELIXIR if self.kind == FORTUNE_KIND => "Elixir of Fortune".to_string(),
             ELIXIR => ELIXIR_NAMES[self.kind as usize % STAT_COUNT].to_string(),
             COIN => "Coins".to_string(),
@@ -1276,6 +1388,8 @@ impl Item {
             RING => "Ring",
             POTION => "Potion",
             ELIXIR => "Elixir",
+            RESOURCE => "Resource",
+            TOOL => "Tool",
             TOKEN => "Token",
             COIN => "Coins",
             _ => "Key",
@@ -1354,6 +1468,12 @@ impl Item {
             ELIXIR => format!("Double-click: +{} {} for good, up to your class's cap. Lost on a permadeath or a prestige", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
             MATERIAL if self.kind == 0 => format!("Crafting material, stacks to {STACK_MAX}. Brewers make potions of it; sells at the Market"),
             MATERIAL => format!("Crafting material, stacks to {STACK_MAX}. The Smith works with it; sells at the Market"),
+            RESOURCE if self.kind == RES_COAL => "Fuel for smelting the three best metals".to_string(),
+            RESOURCE if self.kind < RES_INGOT => "Smelt two into an ingot at the forge".to_string(),
+            RESOURCE if self.kind < RES_FISH => "Metal for the workbench".to_string(),
+            RESOURCE => "A catch".to_string(),
+            TOOL if self.kind == ROD => "Keep in your pack. Press F by a fishing spot".to_string(),
+            TOOL => format!("Keep in your pack. Press F by a vein, up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {
                 // The base's own bonuses only: enchantments get their own lines.
                 let plain = Item { mods: Mods::default(), ..*self };
@@ -1791,7 +1911,7 @@ pub fn bag_color_of(it: &Item) -> u8 {
     let by_kind = match it.slot {
         KEY => BAG_GOLD,
         POTION if it.kind >= 2 => BAG_PINK,
-        POTION | MATERIAL => BAG_BROWN,
+        POTION | MATERIAL | RESOURCE | TOOL => BAG_BROWN,
         COIN => BAG_GOLD,
         TOKEN if it.kind >= 2 => BAG_EGG,
         TOKEN => BAG_WHITE,

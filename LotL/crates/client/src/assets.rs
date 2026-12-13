@@ -257,6 +257,8 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
         item::MATERIAL => ["herb", "ore", "gem"][(it.kind as usize).min(2)].to_string(),
         // Elixirs: their own strip, `elixirs.png` (tools/make_elixirs.py).
         item::ELIXIR => format!("elixir/{}", it.kind),
+        item::RESOURCE => format!("res/{}", it.kind),
+        item::TOOL => format!("{}/{}", if it.kind == item::ROD { "rod" } else { "pick" }, it.tier),
         // A reskinned gun has a picture of its own.
         item::WEAPON if it.mods.variant > 0 => match item::variant_def(it.kind, it.mods.variant) {
             Some(d) => d.3.to_string(),
