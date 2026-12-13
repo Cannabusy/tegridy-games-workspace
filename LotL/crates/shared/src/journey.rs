@@ -384,16 +384,17 @@ pub fn mission_reward(m: &Mission, band: u8) -> Reward {
 /// All three missions done: a key that fits your level, more gold and pass points.
 pub const BONUS: Reward = Reward { gold: 30 * crate::town::GOLD_SCALE, mats: [0; 3], item: KEY_FOR_LEVEL, count: 1, xp_pct: 0, points: PASS_BONUS };
 
-/// A battle pass tier's reward (`tier` 1-30) on the free or the premium track.
+/// A battle pass tier's reward (`tier` 1-30) on the free or the premium track. Gold over a
+/// month (Austin, 2026-12-13: 1M for the pass): 400K on the free track, 600K on premium.
 pub fn pass_reward(tier: usize, premium: bool) -> Reward {
     let t = tier.clamp(1, PASS_TIERS);
     if !premium {
         match t {
             10 => thing(item::egg_item(1), 1),
             20 => thing(item::egg_item(2), 1),
-            30 => with_gold(thing(item::egg_item(3), 1), 100),
+            30 => with_gold(thing(item::egg_item(3), 1), 80),
             _ if t % 5 == 0 => thing(KEY_FOR_LEVEL, 1),
-            _ if t % 3 == 0 => gold(10 + 2 * t as i64),
+            _ if t % 3 == 0 => gold(25 + t as i64),
             _ if t % 2 == 0 => mats(10 + t as u16, 6 + t as u16 / 2, 1 + t as u16 / 6),
             _ => thing(item::consumable(1), 3),
         }
@@ -401,11 +402,11 @@ pub fn pass_reward(tier: usize, premium: bool) -> Reward {
         match t {
             10 => thing(item::egg_item(3), 1),
             15 => thing(item::BANK_EXPANSION as Gear, 1),
-            20 => with_gold(thing(item::egg_item(3), 1), 150),
+            20 => with_gold(thing(item::egg_item(3), 1), 90),
             25 => thing(item::BANK_EXPANSION as Gear, 1),
-            30 => with_gold(thing(item::egg_item(4), 1), 300),
+            30 => with_gold(thing(item::egg_item(4), 1), 150),
             _ if t % 5 == 0 => thing(KEY_FOR_LEVEL, 2),
-            _ if t % 3 == 0 => gold(25 + 3 * t as i64),
+            _ if t % 3 == 0 => gold(30 + t as i64),
             _ if t % 2 == 0 => mats(20 + 2 * t as u16, 12 + t as u16, 3 + t as u16 / 4),
             _ if t % 4 == 1 => thing(item::consumable(2), 3),
             _ => thing(item::consumable(3), 3),
@@ -414,9 +415,13 @@ pub fn pass_reward(tier: usize, premium: bool) -> Reward {
 }
 
 /// The login calendar: one reward per day logged in this month, in order (miss a day and
-/// nothing is lost but that day). Every day has the old daily login gold.
+/// nothing is lost but that day). Every day has some gold: 500K over the month (Austin,
+/// 2026-12-13), and nothing past day 28.
 pub const CALENDAR_DAYS: usize = 28;
-pub const LOGIN_GOLD: i64 = 25 * crate::town::GOLD_SCALE;
+pub const LOGIN_GOLD: i64 = 15 * crate::town::GOLD_SCALE;
+/// All the gold the calendar gives in a month, and all the battle pass gives (both tracks).
+pub const CALENDAR_GOLD_MONTH: i64 = 500 * crate::town::GOLD_SCALE;
+pub const PASS_GOLD_MONTH: i64 = 1_000 * crate::town::GOLD_SCALE;
 
 pub fn calendar_reward(day: usize) -> Reward {
     let d = day.clamp(1, CALENDAR_DAYS);
@@ -430,8 +435,8 @@ pub fn calendar_reward(day: usize) -> Reward {
         _ => Reward::default(),
     };
     let bonus_gold = match d {
-        14 => 25 * crate::town::GOLD_SCALE,
-        28 => 75 * crate::town::GOLD_SCALE,
+        14 => 30 * crate::town::GOLD_SCALE,
+        28 => 50 * crate::town::GOLD_SCALE,
         _ => 0,
     };
     Reward { gold: LOGIN_GOLD + bonus_gold, points: PASS_LOGIN, ..extra }
@@ -466,9 +471,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn monthly_gold_is_capped() {
+        let cal: i64 = (1..=CALENDAR_DAYS).map(|d| calendar_reward(d).gold).sum();
+        assert_eq!(cal, CALENDAR_GOLD_MONTH, "the calendar gives 500K a month");
+        let free: i64 = (1..=PASS_TIERS).map(|t| pass_reward(t, false).gold).sum();
+        let prem: i64 = (1..=PASS_TIERS).map(|t| pass_reward(t, true).gold).sum();
+        assert_eq!(free + prem, PASS_GOLD_MONTH, "the pass gives 1M a month ({free} free, {prem} premium)");
+    }
+
+    #[test]
     fn gold_reads_short() {
         let s = |n| item::short_gold(n);
-        assert_eq!([s(950), s(16_000), s(2_500), s(25_000), s(10_000_000), s(1_250_000), s(150_500)], ["950", "16K", "2.5K", "25K", "10M", "1.2M", "150K"]);
+        assert_eq!([s(950), s(16_000), s(2_500), s(25_000), s(10_000_000), s(1_250_000), s(150_500)], ["950", "16K", "2.5K", "25K", "10M", "1.25M", "150K"]);
+        assert_eq!([s(418_709_673), s(2_400_000), s(160_000), s(1_999), s(1_234_567_890)], ["418M", "2.4M", "160K", "1.99K", "1.23B"]);
     }
 
     #[test]

@@ -422,7 +422,7 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         let ess = ws::enchant_essence(it.tier, it.mods.rarity);
         let half = (w - 38) / 2;
         let mut out = None;
-        if button(c, small, ev, x + 14, by, half, 28, &format!("Reroll  -  {fee} gold"), gold >= fee) {
+        if button(c, small, ev, x + 14, by, half, 28, &format!("Reroll  -  {} gold", item::short_gold(fee)), gold >= fee) {
             out = Some((ws::OP_ENCHANT, slot, 0));
         }
         if button(c, small, ev, x + 24 + half, by, half, 28, &format!("Reroll  -  {ess} Essence"), have[2] >= ess) {
