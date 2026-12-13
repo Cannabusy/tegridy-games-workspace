@@ -222,7 +222,10 @@ pub const P_DETOUR: u32 = 1400;
 /// Loot bag lifetimes (Austin, 2026-12-13): brown 2 minutes, every other colour 5.
 pub const BAG_TTL: u32 = secs(120);
 pub const BAG_TTL_LONG: u32 = secs(300);
-pub const BAGS_PER_OWNER: usize = 6;
+/// The most bags one character has on the ground; past it the one nearest its end gives way.
+/// It was 6 (Austin, 2026-12-13: bags vanished seconds after he walked past them: every kill
+/// at a new spot makes a bag, so the seventh kill took the first bag away).
+pub const BAGS_PER_OWNER: usize = 30;
 
 /// Shared loot (Austin, 2026-12-12): everyone who dealt at least this share of an enemy's
 /// health, and is still near it when it dies, rolls its whole loot table for themselves, into

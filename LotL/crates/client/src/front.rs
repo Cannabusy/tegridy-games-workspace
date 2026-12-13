@@ -893,7 +893,7 @@ impl Front {
             match self.chars.get(slot).cloned() {
                 Some(ce) => {
                     let chosen = self.picked == slot;
-                    let col = CLASS_COLOR[ce.class as usize & 7];
+                    let col = CLASS_COLOR[ce.class as usize % CLASS_COLOR.len()];
                     c.panel(x, y, cw, ch, if chosen { 0x10202E } else { PANEL }, if chosen { col } else if hot { MUTE } else { LINE });
                     if chosen {
                         c.fill(x, y, cw, 3, col);
@@ -1008,7 +1008,7 @@ impl Front {
         y += 24;
         for f in self.fallen.iter().take(((ph - 120) / row_h).max(1) as usize) {
             c.fill(px + 10, y - 4, pw - 20, 1, LINE);
-            let col = CLASS_COLOR[f.class as usize & 7];
+            let col = CLASS_COLOR[f.class as usize % CLASS_COLOR.len()];
             c.text(&art.body, px + cols[0], y + 2, class(f.class).name, col);
             for (i, v) in [f.level.to_string(), f.prestige.to_string(), f.elixirs.to_string(), f.kills.to_string()].iter().enumerate() {
                 c.text(&art.small, px + cols[i + 1], y + 6, v, FROST);

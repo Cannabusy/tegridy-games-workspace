@@ -167,7 +167,7 @@ impl Chat {
                 KIND_TO => (format!("To {}: ", l.name), WHISPER, WHISPER),
                 KIND_TRADE => (format!("{} ", l.name), TRADE_ASK, TRADE_ASK),
                 KIND_CLAN => (format!("[Clan] {}: ", l.name), crate::render::CLAN_TAG, 0xCDEBFF),
-                _ => (format!("{}: ", l.name), CLASS_COLOR[l.class as usize & 7], 0xF2F6FA),
+                _ => (format!("{}: ", l.name), CLASS_COLOR[l.class as usize % CLASS_COLOR.len()], 0xF2F6FA),
             };
             let mut wrapped = wrap(small, &head, &text, w - 16);
             // Colour the name part of the first row.

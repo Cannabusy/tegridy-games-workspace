@@ -98,8 +98,13 @@ this documentation). Now:
     and gear families stay so old saves read; nothing makes, drops, sells or lists them
     (`item::all_gear` skips families nobody wears) and their saved characters are dropped at
     load (`persist::parse_text`).
-  - Next: wider item ids and class field, Wizard/Ninja/Bard/Rogue, a shot of its own for
-    every weapon family, mining/smelting/fishing.
+  - Done: item ids 11 bits and class 4 bits (protocol 50); **Wizard, Ninja, Bard, Rogue**
+    (class ids 8-11, families on id page 1, status Invisible; see gameplay.md).
+  - Fixed: loot bags vanishing seconds after you walked on (`BAGS_PER_OWNER` 6 -> 30: every
+    kill at a new spot makes a bag and the seventh took the first away).
+  - Next: a shot of its own for every weapon family and a balance pass against the reference,
+    awakened signatures and real art for the new families, mining/smelting/fishing, boss
+    toolkit, Untiered as sidegrades, item sets.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 

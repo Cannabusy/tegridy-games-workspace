@@ -2122,7 +2122,7 @@ impl World {
             let in_room = |p: V2, slack: Fx| room.map_or(true, |c| terrain::in_room(c, half + slack, p));
             if m.target != NONE {
                 let t = &self.chars[m.target as usize];
-                if !t.online || t.dead_until != 0 || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + (tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx)) || !in_room(t.pos, BOSS_LEASH_SLACK) {
+                if !t.online || t.dead_until != 0 || (!def.boss && status::has(t.smask(), status::INVISIBLE)) || in_safe(town, t.pos) || t.pos.dist2(m.home) > sq(LEASH + (tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx)) || !in_room(t.pos, BOSS_LEASH_SLACK) {
                     m.target = NONE;
                     m.way_on = false;
                     // A roamer that lost its quarry makes its home where it stands.
@@ -2143,7 +2143,9 @@ impl World {
                 self.char_grid.around(pos, tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx, |id| {
                     let p = chars[id as usize].pos;
                     let d = p.dist2(pos);
-                    if d < best_d && in_room(p, 0) && map.line_open(pos, p, 0, false) {
+                    // An invisible character (a Rogue's cloak) is seen by bosses only.
+                    let hidden = !def.boss && status::has(chars[id as usize].smask(), status::INVISIBLE);
+                    if d < best_d && !hidden && in_room(p, 0) && map.line_open(pos, p, 0, false) {
                         best_d = d;
                         best = id;
                     }

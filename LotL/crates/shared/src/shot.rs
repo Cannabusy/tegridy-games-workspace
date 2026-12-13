@@ -108,8 +108,10 @@ pub struct ShotSprite {
 
 /// The shots the player classes name in code, until weapons are content too. A content
 /// pack must define each of these ids.
-pub const PLAYER_SHOTS: [&str; 11] =
-    ["wand-bolt", "sword-slash", "rifle-round", "arrow", "shield-wave", "frag-shard", "heavy-arrow", "pistol-round", "great-cleave", "crossbow-bolt", "spell-spark"];
+pub const PLAYER_SHOTS: [&str; 16] = [
+    "wand-bolt", "sword-slash", "rifle-round", "arrow", "shield-wave", "frag-shard", "heavy-arrow", "pistol-round", "great-cleave", "crossbow-bolt", "spell-spark", "staff-wave", "katana-slash",
+    "dagger-stab", "shuriken", "lute-note",
+];
 pub const WAND_BOLT: u8 = 0;
 pub const SWORD_SLASH: u8 = 1;
 /// The Soldier's rifle (slot 2 was the Wizard's staff bolt, still in the pack for enemies).
@@ -127,6 +129,16 @@ pub const GREAT_CLEAVE: u8 = 8;
 pub const CROSSBOW_BOLT: u8 = 9;
 /// The Death Knight's ring of souls.
 pub const SOUL_SPARK: u8 = 10;
+/// The Wizard's staff: two bolts that weave across each other.
+pub const STAFF_WAVE: u8 = 11;
+/// The Ninja's katana: a short cut that passes through.
+pub const KATANA_SLASH: u8 = 12;
+/// The Rogue's dagger: quick, mid range.
+pub const DAGGER_STAB: u8 = 13;
+/// The Ninja's thrown star: far, and it passes through.
+pub const SHURIKEN: u8 = 14;
+/// The Bard's notes.
+pub const LUTE_NOTE: u8 = 15;
 
 impl ShotDef {
     pub fn new(id: &str, name: &str) -> ShotDef {

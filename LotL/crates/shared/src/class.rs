@@ -1,4 +1,4 @@
-//! The eight stats, what each one does, and the eight classes.
+//! The eight stats, what each one does, and the classes.
 //!
 //! The stat formulas are the ones Realm of the Mad God uses (RealmEye wiki, "Character Stats"):
 //!
@@ -104,6 +104,10 @@ pub const ELIXIR_CAP: [[u8; STAT_COUNT]; CLASS_COUNT] = [
     /* Death Knight */ [35, 10, 25, 10, 10, 10, 20, 10],
     /* Hunter       */ [20, 15, 25, 5, 15, 20, 15, 15],
     /* Riot Officer */ [35, 10, 15, 12, 15, 15, 25, 10],
+    /* Wizard       */ [15, 30, 25, 5, 15, 25, 10, 25],
+    /* Ninja        */ [30, 10, 25, 6, 20, 25, 20, 20],
+    /* Bard         */ [20, 30, 15, 5, 20, 20, 10, 30],
+    /* Rogue        */ [20, 15, 20, 5, 30, 25, 10, 15],
 ];
 
 /// How many elixirs of `stat` this class may drink.
@@ -121,7 +125,7 @@ pub fn elixirs_drunk(e: &Elixirs) -> u32 {
     e.iter().map(|&n| n as u32).sum()
 }
 
-pub const CLASS_COUNT: usize = 8;
+pub const CLASS_COUNT: usize = 12;
 /// Slot 0 was the Priest; the Paladin has it now (the same healer's numbers, with art).
 pub const PALADIN: u8 = 0;
 pub const PRIEST: u8 = PALADIN;
@@ -137,6 +141,12 @@ pub const HUNTER: u8 = 6;
 /// The Hunter's old name, for code written before Austin renamed the class.
 pub const ARBALEST: u8 = HUNTER;
 pub const RIOT: u8 = 7;
+/// The four classes of 2026-12-13 (Austin). Their weapons and abilities are on the second
+/// page of item ids (`item::weapon_id`). Ids 6 and 7 stay retired, never reused.
+pub const WIZARD: u8 = 8;
+pub const NINJA: u8 = 9;
+pub const BARD: u8 = 10;
+pub const ROGUE: u8 = 11;
 
 const fn deg(d: i32) -> Angle {
     (d * 65536 / 360) as Angle
@@ -204,7 +214,7 @@ pub struct Ability {
 pub const NO_STATUS: u8 = 255;
 const NONE_FOR: (u8, u8) = (NO_STATUS, 0);
 
-use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, CURSED, DAMAGING, EXPOSED, PARALYZED, SLOWED, SPEEDY, WEAK};
+use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, BLEEDING, CURSED, DAMAGING, EXPOSED, HEALING, INSPIRED, INVISIBLE, PARALYZED, SLOWED, SPEEDY, WEAK};
 
 const NO_ABILITY: Ability = Ability {
     name: "",
@@ -303,6 +313,42 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         weapon: Weapon { name: "Baton", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (30, 44), rate_pct: 110 },
         ability: Ability { name: "Shield Charge", item: "Riot Shield", what: "A wide cone that stuns; you are Armored", cost: 30, cooldown: 55, shot: SHIELD_WAVE, shots: 7, spread: deg(12), dmg: 45, dmg_per_level: 5, stun: 90, on_self: (ARMORED, 40), ..NO_ABILITY },
     },
+    // The four below were shaped against the reference pack (2026-12-13): a caster with low
+    // health and long reach, a fast swordsman whose cuts pass through, a support archer, and
+    // the quickest class with a mid-range blade. Weapon numbers are for tier 0.
+    ClassDef {
+        name: "Wizard",
+        blurb: "Two bolts that weave. Fragile, far-reaching, bursts where you aim.",
+        //      HP   MP   ATT DEF SPD DEX VIT WIS
+        base: [105, 130, 14, 2, 11, 13, 8, 16],
+        gain: [(17, 24), (6, 11), (1, 3), (0, 1), (0, 2), (1, 3), (0, 1), (1, 3)],
+        weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (12, 18), rate_pct: 100 },
+        ability: Ability { name: "Arcane Burst", item: "Spellbook", what: "A ring of sparks where you aim", cost: 35, cooldown: 45, shot: SOUL_SPARK, shots: 14, spread: 0, dmg: 48, dmg_per_level: 5, reach: tiles(8), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Ninja",
+        blurb: "A katana that cuts through. Fast, and throws a heavy star.",
+        base: [150, 80, 11, 4, 15, 10, 12, 9],
+        gain: [(22, 30), (2, 6), (1, 3), (0, 2), (1, 2), (1, 3), (1, 2), (1, 2)],
+        weapon: Weapon { name: "Katana", shot: KATANA_SLASH, shots: 1, spread: 0, dmg: (32, 48), rate_pct: 100 },
+        ability: Ability { name: "Star Throw", item: "Shuriken", what: "A heavy star that passes through; you go Speedy", cost: 30, cooldown: 40, shot: SHURIKEN, shots: 1, dmg: 120, dmg_per_level: 12, on_self: (SPEEDY, 30), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Bard",
+        blurb: "Two arrows and a song. Everyone near shoots farther.",
+        base: [120, 120, 12, 2, 13, 10, 8, 14],
+        gain: [(19, 26), (5, 10), (1, 2), (0, 1), (1, 2), (1, 3), (0, 2), (1, 3)],
+        weapon: Weapon { name: "Bow", shot: ARROW, shots: 2, spread: deg(5), dmg: (10, 15), rate_pct: 100 },
+        ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: their shots fly farther", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
+    },
+    ClassDef {
+        name: "Rogue",
+        blurb: "A quick dagger and the fastest feet. Vanishes from sight.",
+        base: [120, 85, 13, 2, 17, 14, 8, 9],
+        gain: [(20, 27), (3, 7), (1, 2), (0, 1), (1, 3), (1, 3), (0, 2), (0, 2)],
+        weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
+        ability: Ability { name: "Vanish", item: "Cloak", what: "Invisible: monsters lose you (bosses still see)", cost: 40, cooldown: 150, on_self: (INVISIBLE, 40), ..NO_ABILITY },
+    },
 ];
 
 // ---- Ability styles ---------------------------------------------------------------------------
@@ -325,6 +371,10 @@ pub const STYLE_NAMES: [[&str; STYLES]; CLASS_COUNT] = [
     ["Dread", "Blood", "Grasping"],
     ["Siege", "Barbs", "Pinning"],
     ["Shock", "Holding", "Tear Gas"],
+    ["Frost", "Hexes", "Force"],
+    ["Shadows", "Venom", "the Wind"],
+    ["Vigor", "War", "Discord"],
+    ["Ambush", "Smoke", "Haste"],
 ];
 
 pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
@@ -376,6 +426,30 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
         Ability { name: "Hold the Line", item: "Riot Shield", what: "All nearby are Armored", cost: 35, cooldown: 90, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
         Ability { name: "Tear Gas", item: "Riot Shield", what: "A ring that Slows and Weakens", cost: 35, cooldown: 75, shot: SHIELD_WAVE, shots: 10, spread: 0, dmg: 25, dmg_per_level: 3, on_hit: (SLOWED, 40), ..NO_ABILITY },
     ],
+    // Wizard.
+    [
+        Ability { name: "Frost Burst", item: "Spellbook", what: "A ring where you aim that Slows", cost: 35, cooldown: 50, shot: SOUL_SPARK, shots: 14, spread: 0, dmg: 34, dmg_per_level: 4, reach: tiles(8), on_hit: (SLOWED, 30), ..NO_ABILITY },
+        Ability { name: "Hex", item: "Spellbook", what: "A ring where you aim that Curses", cost: 40, cooldown: 60, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(8), on_hit: (CURSED, 40), ..NO_ABILITY },
+        Ability { name: "Force Wave", item: "Spellbook", what: "A hard cone from your hands; leaves enemies Weak", cost: 35, cooldown: 45, shot: SOUL_SPARK, shots: 7, spread: deg(10), dmg: 62, dmg_per_level: 6, on_hit: (WEAK, 30), ..NO_ABILITY },
+    ],
+    // Ninja.
+    [
+        Ability { name: "Shadow Stars", item: "Shuriken", what: "Three stars in a fan", cost: 30, cooldown: 40, shot: SHURIKEN, shots: 3, spread: deg(10), dmg: 55, dmg_per_level: 6, ..NO_ABILITY },
+        Ability { name: "Venom Star", item: "Shuriken", what: "A star that leaves enemies Bleeding", cost: 30, cooldown: 45, shot: SHURIKEN, shots: 1, dmg: 80, dmg_per_level: 8, on_hit: (BLEEDING, 40), ..NO_ABILITY },
+        Ability { name: "Wind Step", item: "Shuriken", what: "You go Berserk", cost: 30, cooldown: 90, on_self: (BERSERK, 40), ..NO_ABILITY },
+    ],
+    // Bard.
+    [
+        Ability { name: "Song of Vigor", item: "Lute", what: "A small heal; all nearby are Healing", cost: 40, cooldown: 90, heal: 15, heal_radius: tiles(5), on_allies: (HEALING, 40), ..NO_ABILITY },
+        Ability { name: "War Song", item: "Lute", what: "All nearby go Berserk", cost: 40, cooldown: 90, heal_radius: tiles(5), on_allies: (BERSERK, 30), ..NO_ABILITY },
+        Ability { name: "Discord", item: "Lute", what: "A ring of sour notes; leaves enemies Weak", cost: 35, cooldown: 50, shot: LUTE_NOTE, shots: 10, spread: 0, dmg: 40, dmg_per_level: 4, on_hit: (WEAK, 40), ..NO_ABILITY },
+    ],
+    // Rogue.
+    [
+        Ability { name: "Ambush", item: "Cloak", what: "You are Damaging", cost: 35, cooldown: 120, on_self: (DAMAGING, 40), ..NO_ABILITY },
+        Ability { name: "Smoke Bomb", item: "Cloak", what: "A ring of blades that Slows", cost: 35, cooldown: 50, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 36, dmg_per_level: 4, on_hit: (SLOWED, 30), ..NO_ABILITY },
+        Ability { name: "Haste", item: "Cloak", what: "You go Speedy", cost: 25, cooldown: 90, on_self: (SPEEDY, 50), ..NO_ABILITY },
+    ],
 ];
 
 /// A class's ability in style `style` (0 the standard one).
@@ -400,7 +474,7 @@ pub fn class(id: u8) -> &'static ClassDef {
 /// The classes that can be played, in the order the character screen shows them.
 /// Hunter and Riot Officer were retired (Austin, 2026-12-13): their ids, numbers and gear
 /// families stay so old saves still read, but nobody can make, play, drop or buy them.
-pub const PLAYABLE: [u8; 6] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT];
+pub const PLAYABLE: [u8; 10] = [KNIGHT, SOLDIER, ARCHER, PALADIN, GUNSLINGER, DEATH_KNIGHT, WIZARD, NINJA, BARD, ROGUE];
 
 pub fn playable(id: u8) -> bool {
     PLAYABLE.contains(&id)
@@ -510,7 +584,7 @@ pub fn ability_heal(a: &Ability, wis: u16, tier: u8) -> i32 {
 /// life steal, abilities, pets, the Healing status), in percent of its maximum health, before
 /// the rest counts for a quarter (`OVERHEAL_PCT`). Potions, Second Wind and town do not count.
 /// The healer takes in the most.
-pub const HEAL_CAP_PCT: [i32; CLASS_COUNT] = [8, 6, 5, 5, 5, 7, 5, 6];
+pub const HEAL_CAP_PCT: [i32; CLASS_COUNT] = [8, 6, 5, 5, 5, 7, 5, 6, 5, 5, 6, 5];
 /// What healing past the cap still does, in percent.
 pub const OVERHEAL_PCT: i32 = 25;
 

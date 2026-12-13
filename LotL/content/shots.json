@@ -741,5 +741,58 @@
     "path": { "kind": "straight" },
     "pierce": true,
     "sprite": { "file": "fx/ArrowAzure.png", "frames": 12, "anchor": [156, 4], "length": 2.24, "fps": 20 }
+  },
+  {
+    "id": "staff-wave",
+    "name": "Staff bolt",
+    "speed": 16,
+    "life_ticks": 16,
+    "radius": 0.2,
+    "shape": "orb",
+    "color": "#8FA8FF",
+    "path": { "kind": "wave", "width": 0.5, "period_ticks": 12 }
+  },
+  {
+    "id": "katana-slash",
+    "name": "Katana cut",
+    "speed": 13,
+    "life_ticks": 11,
+    "radius": 0.45,
+    "shape": "slash",
+    "color": "#FF7A9A",
+    "path": { "kind": "straight" },
+    "pierce": true
+  },
+  {
+    "id": "dagger-stab",
+    "name": "Dagger",
+    "speed": 14,
+    "life_ticks": 12,
+    "radius": 0.25,
+    "shape": "blade",
+    "color": "#C9CED6",
+    "path": { "kind": "straight" }
+  },
+  {
+    "id": "shuriken",
+    "name": "Shuriken",
+    "speed": 18,
+    "life_ticks": 18,
+    "radius": 0.3,
+    "shape": "star",
+    "color": "#E6E0D0",
+    "path": { "kind": "straight" },
+    "pierce": true,
+    "spin": true
+  },
+  {
+    "id": "lute-note",
+    "name": "Note",
+    "speed": 12,
+    "life_ticks": 18,
+    "radius": 0.25,
+    "shape": "star",
+    "color": "#FFD36A",
+    "path": { "kind": "wave", "width": 0.4, "period_ticks": 10 }
   }
 ]

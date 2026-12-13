@@ -38,6 +38,23 @@ Character screen order: `PLAYABLE`.
 | 6 | Hunter | Crossbow, piercing bolts | Bolt Storm (Bolt Case): 5 bolts, Armor Broken | Leather | Renamed from Arbalest (art ids still `class-arbalest`) |
 | 7 | Riot Officer | Baton | Shield Charge (Riot Shield): stunning cone, Armored | Plate | Highest HP/DEF |
 
+- **Added 2026-12-13 (Austin; numbers shaped against the reference pack), ids 8-11**
+  (`class::WIZARD`, `NINJA`, `BARD`, `ROGUE`; twelve class ids, four wire bits):
+
+  | Id | Class | Weapon (family) | Ability (item) | Armour | Styles |
+  |---|---|---|---|---|---|
+  | 8 | Wizard | Staff: two bolts that weave (`staff-wave`), 8.5 tiles | Arcane Burst (Spellbook): ring of sparks at the cursor | Robe | Frost (Slowed), Hexes (Cursed), Force (cone, Weak) |
+  | 9 | Ninja | Katana: one cut that passes through, 4.8 tiles | Star Throw (Shuriken): heavy piercing star, you go Speedy | Leather | Shadows (3 stars), Venom (Bleeding), the Wind (Berserk) |
+  | 10 | Bard | Bow (the Archer's family): two piercing arrows | Ballad (Lute): allies Inspired | Robe | Vigor (Healing), War (Berserk), Discord (ring, Weak) |
+  | 11 | Rogue | Dagger: quick, 5.6 tiles | Vanish (Cloak): Invisible 4 s | Leather | Ambush (Damaging), Smoke (ring, Slowed), Haste (Speedy) |
+
+  Their weapons and abilities are families 8-11 on the second id page (`item::FAMILY3_BASE`
+  0x110, sixteen ids a family number). Names are the ones staged in Austin's item viewer;
+  icons from his packs (cloaks have none yet: painted placeholder). Sprites are stand-ins
+  (`content::CLASS_SKINS`: renegade caster, renegade assassin, bowman, the old Hunter) until
+  Austin makes theirs. Divine weapons of the new families have no awakened signature yet.
+  New status **Invisible** (`status::INVISIBLE`, 20): monsters neither keep nor pick an
+  invisible target; bosses see through it.
 - **Retired 2026-12-13 (Austin): Hunter and Riot Officer.** Rows 6 and 7 above are kept only
   so old saves read: `class::PLAYABLE` is the six playable classes, crossbows, bolt cases,
   batons and riot shields no longer drop or sell, and saved characters of those classes are

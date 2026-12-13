@@ -28,6 +28,15 @@ pub fn all() -> HashMap<String, Vec<f32>> {
     put("rifle-round", gunshot(0.2, 4200.0, 110.0, 10), 0.36);
     put("shield-wave", thump(120.0, 60.0, 0.18), 0.45);
     put("frag-shard", boom(0.35, 21), 0.4);
+    // The 2026-12-13 classes: placeholders from the same kit until Austin's sounds.
+    put("staff-wave", zap(1100.0, 500.0, 0.16), 0.3);
+    put("katana-slash", swish(0.14, 1100.0, 3000.0, 3), 0.4);
+    put("dagger-stab", swish(0.1, 1400.0, 3200.0, 4), 0.34);
+    put("shuriken", swish(0.18, 1600.0, 3400.0, 5), 0.36);
+    put("lute-note", zap(880.0, 660.0, 0.2), 0.28);
+    put("cast-shuriken", swish(0.22, 1400.0, 3200.0, 6), 0.5);
+    put("cast-lute-note", zap(660.0, 440.0, 0.4), 0.4);
+    put("cast-dagger-stab", swish(0.3, 300.0, 900.0, 7), 0.5);
     put("attack", swish(0.12, 1200.0, 2400.0, 11), 0.3);
     // Abilities: `cast-<shot>`, or `cast-heal`.
     put("cast-shield-wave", mix(&[thump(110.0, 45.0, 0.32), swish(0.3, 300.0, 900.0, 12)], &[1.0, 0.6]), 0.6);

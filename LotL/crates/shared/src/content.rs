@@ -127,7 +127,10 @@ impl Skin {
 
 /// The skins the player classes name in code, until characters are dressed by their gear.
 /// The skin each class slot is drawn with, in class order (see `class.rs`).
-pub const CLASS_SKINS: [&str; 8] = ["class-paladin", "class-knight", "class-soldier", "class-archer", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot"];
+/// The four of 2026-12-13 wear stand-ins until Austin makes theirs in Herosmith: a renegade
+/// caster, a renegade assassin, a bowman and the old Hunter.
+pub const CLASS_SKINS: [&str; crate::class::CLASS_COUNT] =
+    ["class-paladin", "class-knight", "class-soldier", "class-archer", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot", "renegade-caster", "renegade-assassin", "bowman", "class-arbalest"];
 
 // ---- The pack ------------------------------------------------------------------------------
 
@@ -646,7 +649,7 @@ impl Content {
         // of a class that wields that family. (Families can be shared, e.g. Paladins and Death
         // Knights both wield greatswords: each class only takes the rules that fly like its own.)
         for (i, fx) in self.weapon_fx.iter().enumerate() {
-            let owns: Vec<u8> = (0..8u8).filter(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family).map(|c| self.player_shots[crate::class::class(c).weapon.shot as usize % PLAYER_SHOTS.len()]).collect();
+            let owns: Vec<u8> = (0..crate::class::CLASS_COUNT as u8).filter(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family).map(|c| self.player_shots[crate::class::class(c).weapon.shot as usize % PLAYER_SHOTS.len()]).collect();
             if owns.is_empty() {
                 return Err(format!("world.json: weapon_fx {}: no class uses that weapon family", i + 1));
             }
@@ -1005,7 +1008,7 @@ impl Content {
             .weapon_fx
             .iter()
             .map(|fx| {
-                let mut f = vec![("weapon", s(crate::item::WEAPON_KINDS[fx.family as usize & 7]))];
+                let mut f = vec![("weapon", s(crate::item::WEAPON_KINDS[fx.family as usize % crate::item::WEAPON_KINDS.len()]))];
                 if fx.tiers != (0, u8::MAX) {
                     f.push(("tiers", Json::Arr(vec![n(fx.tiers.0 as f64), n(fx.tiers.1 as f64)])));
                 }

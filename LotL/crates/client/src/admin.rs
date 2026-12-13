@@ -226,7 +226,7 @@ impl Admin {
                         c.fill(lx, ry, 3, row - 2, ACCENT);
                     }
                     let name = if p.ch == panel.me { format!("{} (you)", p.name) } else { p.name.clone() };
-                    c.text(small, lx + 8, ry + 2, &clip_text(small, &name, 120), CLASS_COLOR[p.class as usize % 8]);
+                    c.text(small, lx + 8, ry + 2, &clip_text(small, &name, 120), CLASS_COLOR[p.class as usize % CLASS_COLOR.len()]);
                     c.text(small, lx + 130, ry + 2, &format!("L{}", p.level), SOFT);
                     c.text(small, lx + 166, ry + 2, &clip_text(small, &p.place, if p.muted != 0 || p.admin { 68 } else { 82 }), MUTE);
                     if p.muted != 0 {
@@ -245,7 +245,7 @@ impl Admin {
                     c.text(small, rx, top, "Pick a player on the left.", MUTE);
                     return (out, over);
                 };
-                c.text(body, rx, top - 2, &clip_text(body, &p.name, rw - 30), CLASS_COLOR[p.class as usize % 8]);
+                c.text(body, rx, top - 2, &clip_text(body, &p.name, rw - 30), CLASS_COLOR[p.class as usize % CLASS_COLOR.len()]);
                 if p.admin {
                     c.text(small, rx + rw - 22, top + 2, "A", ACCENT);
                 }

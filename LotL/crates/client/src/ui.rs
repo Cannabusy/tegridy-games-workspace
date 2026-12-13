@@ -482,7 +482,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let past = g.past_tick(now);
     for (&id, e) in &g.ents {
         let at = e.at(past);
-        dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits }.class() as usize & 7] });
+        dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits }.class() as usize % CLASS_COLOR.len()] });
     }
     // Your people, over everyone else: friends as small green figures, clan members as light
     // blue dots, each named when the mouse is on it.
@@ -671,7 +671,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let mut y = my + mh + 12;
     c.text(body, x, y, &g.name, FROST);
     let who = format!("Lv {}  {}", me.level, def.name);
-    c.text(small, x + w - small.width(&who), y + 4, &who, CLASS_COLOR[g.class as usize & 7]);
+    c.text(small, x + w - small.width(&who), y + 4, &who, CLASS_COLOR[g.class as usize % CLASS_COLOR.len()]);
     y += 26;
     bar(c, small, x, y, w, 18, me.hp as u32, me.max_hp as u32, 0xC8382E, &format!("{} / {}", me.hp, me.max_hp));
     bar(c, small, x, y + 21, w, 18, me.mp as u32, me.max_mp as u32, 0x2E6FC8, &format!("{} / {}", me.mp, me.max_mp));
@@ -806,7 +806,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let tint = [0, 0, 0xFF6A4A, 0x8FB4D8, 0x7CFF6A, 0xFFD24A, 0xFF5A7A, 0x7AD7FF];
             let mut ly = top;
             // Who you are: your character on a glowing pad, then name, level and progress.
-            let col = CLASS_COLOR[g.class as usize & 7];
+            let col = CLASS_COLOR[g.class as usize % CLASS_COLOR.len()];
             skin::slot(c, x, ly, 92, 104, false);
             // Centred in its square and scaled to fill it (Austin, 2026-12-13).
             let sk = art.class_skin(g.class);

@@ -435,13 +435,13 @@ pub const fn key(dungeon: u8) -> Gear {
 }
 
 /// A weapon's or ability's kind is its class. Slot 0's were the Priest's Wand and Tome.
-pub const WEAPON_KINDS: [&str; 8] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton"];
-const ABILITY_KINDS: [&str; 8] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield"];
+pub const WEAPON_KINDS: [&str; 11] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton", "Staff", "Katana", "Dagger"];
+const ABILITY_KINDS: [&str; 12] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield", "Spellbook", "Shuriken", "Lute", "Cloak"];
 const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 /// Every weapon, ability and armour has a name of its own, by family and tier: the real thing
 /// where history has one (a gladius, a Brown Bess, a brigandine), and a name from the lore
 /// where it does not. Names only: icons go by `kind_name` and tier, saves by id.
-const WEAPON_NAMES: [[&str; 11]; 8] = [
+const WEAPON_NAMES: [[&str; 11]; 11] = [
     // Paladin: short holy blades.
     ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade", "Sunforged Blade", "Seraph Edge", "Last Dawn"],
     ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper", "Runic Longsword", "Starsteel Sword", "Sword of Ages"],
@@ -454,8 +454,12 @@ const WEAPON_NAMES: [[&str; 11]; 8] = [
     ["Greatsword", "Claymore", "Montante", "Flamberge", "Zweihander", "Executioner's Sword", "Doomblade", "Gravecleaver", "Soulreaver", "Abyssal Greatsword", "Endbringer"],
     ["Hand Crossbow", "Stirrup Crossbow", "Goat's-Foot Crossbow", "Repeating Crossbow", "Cranequin Crossbow", "Windlass Crossbow", "Siege Arbalest", "Starbolt Arbalest", "Stormbolt Arbalest", "Voidbolt Arbalest", "Arbalest of Ruin"],
     ["Truncheon", "Billy Club", "Nightstick", "Side-Handle Baton", "Telescopic Baton", "Stun Baton", "Shock Baton", "Peacebreaker", "Arc Baton", "Ion Baton", "Warden's Rod"],
+    // Staff, Katana, Dagger: the names staged in Austin's item viewer (placeholders until his).
+    ["Apprentice Staff", "Oak Staff", "Ashwood Staff", "Emberwood Staff", "Frostwood Staff", "Stormcaller Staff", "Archmage Staff", "Voidstaff", "Starfire Staff", "Riftstaff", "Staff of Eternity"],
+    ["Wakizashi", "Tachi", "Uchigatana", "Nodachi", "Steel Katana", "Moonlit Katana", "Shadow Katana", "Ember Katana", "Storm Katana", "Void Katana", "Last Breath"],
+    ["Shiv", "Stiletto", "Dirk", "Rondel", "Kris", "Assassin's Blade", "Nightfang", "Venom Fang", "Shadow Fang", "Emerald Fang", "Crimson Fang"],
 ];
-const ABILITY_NAMES: [[&str; 9]; 8] = [
+const ABILITY_NAMES: [[&str; 9]; 12] = [
     ["Rosary", "Pilgrim's Ampulla", "Phial of Holy Water", "Reliquary", "Saint's Bone", "Gilded Icon", "Monstrance", "Shard of the First Light", "Heart of Dawn"],
     ["Buckler", "Targe", "Steel Buckler", "Heater Shield", "Kite Shield", "Round Shield", "Templars Shield", "Dragonscale Shield", "Shield of Aegis"],
     ["Clay Grenade", "Black-Powder Bomb", "Stick Grenade", "Mills Bomb", "Pineapple Grenade", "Frag Grenade", "Thermite Grenade", "Rift Charge", "Plasma Charge"],
@@ -464,6 +468,10 @@ const ABILITY_NAMES: [[&str; 9]; 8] = [
     ["Unholy Blessing", "Toxic Blessing", "Kapala Blessing", "Fortunate Blessing", "Crystal Blessing", "Plague Curse", "Curse of the Lich King", "Curse of the Fallen King", "Eternal Compass"],
     ["Bolt Pouch", "Quarrel Case", "Case of Bodkin Quarrels", "Case of Broadhead Quarrels", "Case of Fire Quarrels", "Case of Barbed Quarrels", "Case of Siege Bolts", "Case of Starbolts", "Case of Voidbolts"],
     ["Wicker Shield", "Plywood Shield", "Steel Riot Shield", "Polycarbonate Shield", "Ballistic Shield", "Shock Shield", "Bulwark Shield", "Last Line", "Aegis Barricade"],
+    ["Primer", "Book of Sparks", "Tome of Frost", "Grimoire of Stars", "Codex of Thorns", "Tome of Flames", "Arcane Codex", "Book of the Inferno", "Grimoire of the Void"],
+    ["Iron Star", "Steel Star", "Throwing Star", "Razor Star", "Ember Star", "Flame Star", "Phoenix Star", "Jade Star", "Ruin Star"],
+    ["Old Lute", "Travel Lute", "Minstrel's Lute", "Court Lute", "Troubadour's Lute", "Fiddle", "War Fiddle", "Golden Lyre", "Lyre of the Tides"],
+    ["Tattered Cloak", "Wool Cloak", "Thief's Cloak", "Dusk Cloak", "Shadow Cloak", "Nightweave Cloak", "Phantom Cloak", "Cloak of the Veil", "Cloak of the Void"],
 ];
 const ARMOR_NAMES: [[&str; 11]; 3] = [
     ["Cassock", "Monk's Habit", "Vestments", "Chasuble", "Cope", "Magister's Robe", "Archon's Robe", "Robe of the Veil", "Starwoven Robe", "Robe of the Rift", "Robe of Eternity"],
@@ -951,13 +959,13 @@ pub struct Item {
 /// Which weapon family each class wields (an index into `WEAPON_KINDS`).
 /// Austin: Paladins and Death Knights share their swords, so both wield greatswords. The old
 /// Blade family drops no more; saved blades load as the greatsword of their tier (`item`).
-pub const WEAPON_FAMILY: [u8; 8] = [5, 1, 2, 3, 4, 5, 6, 7];
+pub const WEAPON_FAMILY: [u8; CLASS_COUNT] = [5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 10];
 /// Which ability family each class uses (an index into `ABILITY_KINDS`).
-pub const ABILITY_FAMILY: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+pub const ABILITY_FAMILY: [u8; CLASS_COUNT] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 /// Which armour each class wears (an index into `ARMOR_KINDS`): Paladins, Knights, Death
 /// Knights and Riot Officers wear plate; the rest leather. (Robes were the Priest's; old ones
 /// still exist and wait for a caster class.)
-pub const ARMOR_FAMILY: [u8; 8] = [1, 1, 2, 2, 2, 1, 2, 1];
+pub const ARMOR_FAMILY: [u8; CLASS_COUNT] = [1, 1, 2, 2, 2, 1, 2, 1, 0, 2, 0, 2];
 
 /// Split a tier into the id's tier and the tier byte: T7-T10 are the T6 id plus 1-4.
 const fn tier_parts(tier: u8, top: u8) -> (u8, Gear) {
@@ -965,26 +973,44 @@ const fn tier_parts(tier: u8, top: u8) -> (u8, Gear) {
 }
 
 /// The id of weapon family `k` at id tier `t` (0-7).
-const fn weapon_id(k: u8, t: u8) -> u8 {
-    if k < 4 { WEAPON_BASE + k * 8 + t } else { CLASS2_BASE + (k - 4) * 16 + t }
+const fn weapon_id(k: u8, t: u8) -> Id {
+    if k < 4 {
+        (WEAPON_BASE + k * 8 + t) as Id
+    } else if k < 8 {
+        (CLASS2_BASE + (k - 4) * 16 + t) as Id
+    } else {
+        FAMILY3_BASE + (k as Id - 8) * 16 + t as Id
+    }
 }
 
-const fn ability_id(k: u8, t: u8) -> u8 {
-    if k < 4 { ABILITY_BASE + k * 8 + t } else { CLASS2_BASE + (k - 4) * 16 + 8 + t }
+const fn ability_id(k: u8, t: u8) -> Id {
+    if k < 4 {
+        (ABILITY_BASE + k * 8 + t) as Id
+    } else if k < 8 {
+        (CLASS2_BASE + (k - 4) * 16 + 8 + t) as Id
+    } else {
+        FAMILY3_BASE + (k as Id - 8) * 16 + 8 + t as Id
+    }
 }
+
+/// Weapon and ability families 8 and up (2026-12-13: Staff, Katana, Dagger; Spellbook,
+/// Shuriken, Lute, Cloak), on the second page of ids: sixteen ids a family number, eight
+/// weapon tiers then eight ability tiers, as `CLASS2_BASE` is laid out.
+const FAMILY3_BASE: Id = 0x110;
+const FAMILY3_END: Id = FAMILY3_BASE + 4 * 16;
 
 pub const fn weapon(class: u8, tier: u8) -> Gear {
     let (t, ext) = tier_parts(if tier > MAX_TIER { MAX_TIER } else { tier }, ID_TOP);
-    weapon_id(WEAPON_FAMILY[(class & 7) as usize], t) as Gear | ext
+    gear_of(weapon_id(WEAPON_FAMILY[class as usize % CLASS_COUNT], t)) | ext
 }
 
 pub const fn ability(class: u8, tier: u8) -> Gear {
     let (t, ext) = tier_parts(if tier > ABILITY_MAX_TIER { ABILITY_MAX_TIER } else { tier }, ID_TOP);
-    ability_id(ABILITY_FAMILY[(class & 7) as usize], t) as Gear | ext
+    gear_of(ability_id(ABILITY_FAMILY[class as usize % CLASS_COUNT], t)) | ext
 }
 
 pub const fn armor_kind(class: u8) -> u8 {
-    ARMOR_FAMILY[(class & 7) as usize]
+    ARMOR_FAMILY[class as usize % CLASS_COUNT]
 }
 
 pub const fn armor(class: u8, tier: u8) -> Gear {
@@ -1001,7 +1027,7 @@ pub const fn ring(stat: u8, tier: u8) -> Gear {
 /// in the game, from world event bosses and (later) the hardest dungeons. Each is (slot,
 /// family, name); its number is its place among its family's entries. Names are
 /// placeholders until Austin names and draws them. Never reorder a family's entries.
-pub const UT_ITEMS: [(u8, u8, &str); 17] = [
+pub const UT_ITEMS: [(u8, u8, &str); 25] = [
     (WEAPON, 1, "Kingsbane"),
     (WEAPON, 2, "Worldsplitter"),
     (WEAPON, 3, "Shattered Sky"),
@@ -1019,6 +1045,14 @@ pub const UT_ITEMS: [(u8, u8, &str); 17] = [
     (ABILITY, 7, "The Last Barricade"),
     (ARMOR, 1, "Riftforged Plate"),
     (ARMOR, 2, "Wanderer's Shroud"),
+    (WEAPON, 8, "Staff of the Shattered Veil"),
+    (WEAPON, 9, "Thousand Cuts"),
+    (WEAPON, 10, "Riftfang"),
+    (ABILITY, 8, "The Living Tome"),
+    (ABILITY, 9, "Star of the Rift"),
+    (ABILITY, 10, "Lyre of Legends"),
+    (ABILITY, 11, "Mantle of Nobody"),
+    (ARMOR, 0, "Mantle of the First Mage"),
 ];
 
 /// Untiered item `n` of a family, if there is one.
@@ -1032,15 +1066,15 @@ pub fn ut(slot: u8, family: u8, n: u8) -> Option<Gear> {
     let id = match slot {
         WEAPON => weapon_id(family, 7),
         ABILITY => ability_id(family, 7),
-        ARMOR => ARMOR_BASE + family * 8 + 7,
+        ARMOR => (ARMOR_BASE + family * 8 + 7) as Id,
         _ => return None,
     };
-    Some(id as Gear | (n as Gear) << EXT_AT)
+    Some(gear_of(id) | (n as Gear) << EXT_AT)
 }
 
 /// Every Untiered item one class could wear, plain.
 pub fn ut_for(class: u8) -> Vec<Gear> {
-    let c = (class & 7) as usize;
+    let c = class as usize % CLASS_COUNT;
     let mut out = Vec::new();
     for (slot, fam) in [(WEAPON, WEAPON_FAMILY[c]), (ABILITY, ABILITY_FAMILY[c]), (ARMOR, ARMOR_FAMILY[c])] {
         let mut n = 0;
@@ -1138,9 +1172,21 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
     gear_item(id as Id, slot, (id - base) / per, (id - base) % per, g)
 }
 
-/// An item whose id is past the first page. None yet.
-fn paged_item(_g: Gear) -> Option<Item> {
-    None
+/// An item whose id is past the first page.
+fn paged_item(g: Gear) -> Option<Item> {
+    let id = base(g);
+    match id {
+        FAMILY3_BASE..FAMILY3_END => {
+            let off = (id - FAMILY3_BASE) as u8;
+            let (slot, family) = (if off % 16 < 8 { WEAPON } else { ABILITY }, 8 + off / 16);
+            let kinds = if slot == WEAPON { WEAPON_KINDS.len() } else { ABILITY_KINDS.len() };
+            if family as usize >= kinds {
+                return None;
+            }
+            gear_item(id, slot, family, off % 8, g)
+        }
+        _ => None,
+    }
 }
 
 /// A worn-slot item from its id's slot, family and id tier, reading the tier byte: past the
@@ -1172,7 +1218,7 @@ fn gear_item(id: Id, slot: u8, kind: u8, id_tier: u8, g: Gear) -> Option<Item> {
 impl Item {
     /// The whole slot value: base and mods.
     pub fn gear(&self) -> Gear {
-        self.id as Gear | self.mods.pack()
+        gear_of(self.id) | self.mods.pack()
     }
 
     pub fn name(&self) -> String {
@@ -1184,11 +1230,11 @@ impl Item {
             },
             WEAPON => match variant_def(self.kind, self.mods.variant) {
                 Some(v) => v.2.to_string(),
-                None => WEAPON_NAMES[self.kind as usize & 7][(self.tier as usize).min(MAX_TIER as usize)].to_string(),
+                None => WEAPON_NAMES[self.kind as usize % WEAPON_NAMES.len()][(self.tier as usize).min(MAX_TIER as usize)].to_string(),
             },
             ABILITY => match self.style_name() {
-                Some(st) => format!("{} of {st}", ABILITY_NAMES[self.kind as usize & 7][(self.tier as usize).min(ABILITY_MAX_TIER as usize)]),
-                None => ABILITY_NAMES[self.kind as usize & 7][(self.tier as usize).min(ABILITY_MAX_TIER as usize)].to_string(),
+                Some(st) => format!("{} of {st}", ABILITY_NAMES[self.kind as usize % ABILITY_NAMES.len()][(self.tier as usize).min(ABILITY_MAX_TIER as usize)]),
+                None => ABILITY_NAMES[self.kind as usize % ABILITY_NAMES.len()][(self.tier as usize).min(ABILITY_MAX_TIER as usize)].to_string(),
             },
             ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][(self.tier as usize).min(MAX_TIER as usize)].to_string(),
             RING => format!("{} Ring of {}", RING_WORDS[(self.tier as usize).min(RING_MAX_TIER as usize)], STAT_NAMES[self.kind as usize]),
@@ -1224,8 +1270,8 @@ impl Item {
     /// What kind of thing it is, without tier or enchantments: "Sword", "Riot Shield", "Plate".
     pub fn kind_name(&self) -> &'static str {
         match self.slot {
-            WEAPON => WEAPON_KINDS[self.kind as usize & 7],
-            ABILITY => ABILITY_KINDS[self.kind as usize & 7],
+            WEAPON => WEAPON_KINDS[self.kind as usize % WEAPON_KINDS.len()],
+            ABILITY => ABILITY_KINDS[self.kind as usize % ABILITY_KINDS.len()],
             ARMOR => ARMOR_KINDS[(self.kind as usize).min(2)],
             RING => "Ring",
             POTION => "Potion",
@@ -1332,8 +1378,8 @@ impl Item {
         self.slot == slot
             && self.slot <= RING
             && match self.slot {
-                WEAPON => self.kind == WEAPON_FAMILY[class as usize & 7],
-                ABILITY => self.kind == ABILITY_FAMILY[class as usize & 7],
+                WEAPON => self.kind == WEAPON_FAMILY[class as usize % CLASS_COUNT],
+                ABILITY => self.kind == ABILITY_FAMILY[class as usize % CLASS_COUNT],
                 ARMOR => self.kind == armor_kind(class),
                 _ => true,
             }
@@ -1382,7 +1428,7 @@ fn roll_mods_for(family: Option<u8>, slot: u8, tier: u8, odds: [u32; 4], least: 
         m.rarity += 1;
     }
     // An awakened weapon's signature is its one unique: the other three are plain.
-    let awaken = m.rarity == MAX_RARITY && slot == WEAPON && family.is_some();
+    let awaken = m.rarity == MAX_RARITY && slot == WEAPON && family.is_some_and(|f| f < 8);
     let plain = if awaken { 3 } else { m.rarity as usize };
     for i in 0..plain {
         rr = mix(rr ^ i as u64);
@@ -1477,7 +1523,7 @@ pub fn forge_rarity(g: Gear, r: u64) -> Gear {
     }
     m.rarity += 1;
     if let Some(free) = m.ench.iter().position(|e| e.kind == 0) {
-        let awaken = m.rarity == MAX_RARITY && it.slot == WEAPON && !m.iter().any(|e| e.def().cat == Cat::Awakened);
+        let awaken = m.rarity == MAX_RARITY && it.slot == WEAPON && it.kind < 8 && !m.iter().any(|e| e.def().cat == Cat::Awakened);
         let e = if awaken { Some(Ench { kind: AWAKENED_BASE + it.kind % 8, grade: 4 }) } else { new_enchant(it.slot, it.tier, &m, m.rarity >= 3, mix(r)) };
         if let Some(e) = e {
             m.ench[free] = e;
@@ -1557,21 +1603,21 @@ pub struct LootBias {
     pub classes: &'static [u8],
 }
 
-use crate::class::{ARCHER, DEATH_KNIGHT, GUNSLINGER, KNIGHT, PALADIN, SOLDIER};
+use crate::class::{ARCHER, BARD, DEATH_KNIGHT, GUNSLINGER, KNIGHT, NINJA, PALADIN, ROGUE, SOLDIER, WIZARD};
 pub const LOOT_BIAS: [LootBias; 7] = [
     LootBias { slots: [35, 30, 20, 15], classes: &[] },
     // Hides and teeth: leather, bows and charms.
-    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER] },
+    LootBias { slots: [25, 40, 15, 20], classes: &[ARCHER, BARD, ROGUE] },
     // Goblins, orcs and trolls: crude blades and plate.
-    LootBias { slots: [45, 30, 15, 10], classes: &[KNIGHT, DEATH_KNIGHT, PALADIN] },
+    LootBias { slots: [45, 30, 15, 10], classes: &[KNIGHT, DEATH_KNIGHT, PALADIN, NINJA] },
     // Renegades, bandits and soldiers: guns, grenades, riot gear.
-    LootBias { slots: [45, 25, 20, 10], classes: &[SOLDIER, GUNSLINGER] },
+    LootBias { slots: [45, 25, 20, 10], classes: &[SOLDIER, GUNSLINGER, ROGUE, NINJA] },
     // The dead: grave goods and what the city's police and army left behind.
     LootBias { slots: [30, 30, 25, 15], classes: &[DEATH_KNIGHT, PALADIN, SOLDIER] },
     // Demons: cursed relics, skulls and rings.
-    LootBias { slots: [30, 20, 25, 25], classes: &[DEATH_KNIGHT, PALADIN] },
+    LootBias { slots: [30, 20, 25, 25], classes: &[DEATH_KNIGHT, PALADIN, WIZARD] },
     // Rift-born things: rings and abilities.
-    LootBias { slots: [20, 15, 30, 35], classes: &[] },
+    LootBias { slots: [20, 15, 30, 35], classes: &[WIZARD, BARD] },
 ];
 
 /// A loot theme guessed from an enemy's id, for enemies whose content does not name one.
@@ -2067,11 +2113,15 @@ mod tests {
             }
         }
         assert_eq!(item(armor(KNIGHT, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT]);
-        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER]);
+        assert_eq!(item(armor(ARCHER, 3)).unwrap().wearers(), vec![SOLDIER, ARCHER, GUNSLINGER, NINJA, ROGUE]);
+        assert_eq!(item(armor(WIZARD, 3)).unwrap().wearers(), vec![WIZARD, BARD]);
+        assert_eq!(item(weapon(BARD, 3)).unwrap().wearers(), vec![ARCHER, BARD], "the Bard shares the Archer's bows");
+        assert_eq!((item(weapon(WIZARD, 9)).unwrap().name(), item(ability(ROGUE, 0)).unwrap().name()), ("Riftstaff".to_string(), "Tattered Cloak".to_string()));
+        assert!(base(weapon(NINJA, 2)) >= 256 && item(weapon(NINJA, 2)).unwrap().kind_name() == "Katana");
         // A retired class's gear still reads, but nobody wears it and no catalogue lists it.
         let bolt = item(weapon(HUNTER, 3)).unwrap();
         assert!(bolt.wearers().is_empty() && !all_gear().contains(&weapon(HUNTER, 3)) && all_gear().contains(&weapon(KNIGHT, 3)));
-        assert_eq!(item(weapon(ARCHER, 3)).unwrap().wearers(), vec![ARCHER]);
+        assert_eq!(item(weapon(ARCHER, 3)).unwrap().wearers(), vec![ARCHER, BARD]);
     }
 
     #[test]
@@ -2119,7 +2169,7 @@ mod tests {
         // Renegades carry guns: most of their gear is Soldier, Gunslinger or Riot Officer.
         let guns = (0..4000u64).filter(|&r| {
             let it = item(drop_for(5, false, None, 3, crate::rng::mix(r))).unwrap();
-            it.slot != RING && [SOLDIER, GUNSLINGER, RIOT].iter().any(|&c| it.fits(c, it.slot))
+            it.slot != RING && [SOLDIER, GUNSLINGER, ROGUE, NINJA].iter().any(|&c| it.fits(c, it.slot))
         }).count();
         assert!(guns > 2600, "{guns}");
         // Beasts leave more armour and rings than weapons.

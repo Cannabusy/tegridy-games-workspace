@@ -398,7 +398,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let low = g.alive() && (g.me.hp as u32) * 5 < g.me.max_hp as u32;
                 let tint = if low && (now * 4.0).fract() < 0.5 { [256, 120, 120] } else { [256, 256, 256] };
                 // Under any debuff, the outline pulses red.
-                let bad = (lw_shared::status::ARMOR_BROKEN..lw_shared::status::COUNT as u8).any(|s| lw_shared::status::has(g.smask(), s));
+                let bad = (lw_shared::status::ARMOR_BROKEN..lw_shared::status::COUNT as u8).filter(|&s| !lw_shared::status::positive(s)).any(|s| lw_shared::status::has(g.smask(), s));
                 let glow_k = if bad { 110 + (146.0 * (0.5 + 0.5 * (now * 5.0).sin())) as u32 } else { 0 };
                 let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, ..Look::PLAIN });
                 // Your own health over your head while you are hurt.

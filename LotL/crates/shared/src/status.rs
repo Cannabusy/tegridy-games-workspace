@@ -6,7 +6,7 @@
 
 use crate::class::TICK_HZ;
 
-pub const COUNT: usize = 20;
+pub const COUNT: usize = 21;
 pub type Statuses = [u16; COUNT];
 
 // Positive.
@@ -52,23 +52,27 @@ pub const WEAK: u8 = 18;
 /// Cannot move.
 pub const PARALYZED: u8 = 19;
 
+/// Monsters cannot see or target the character (a Rogue's cloak). Bosses see through it.
+/// Positive, though it sits after the negative ones (ids are never renumbered).
+pub const INVISIBLE: u8 = 20;
+
 pub const NAMES: [&str; COUNT] = [
     "Armored", "Berserk", "Damaging", "Energized", "Healing", "Speedy", "Inspired", "Invincible", "Armor Broken", "Bleeding", "Cursed", "Dazed", "Exposed", "Quiet", "Sick", "Silenced", "Slowed",
-    "Stunned", "Weak", "Paralyzed",
+    "Stunned", "Weak", "Paralyzed", "Invisible",
 ];
 /// For the HUD: good ones cool, bad ones warm.
 pub const COLORS: [u32; COUNT] = [
     0xB8C8DC, 0xFF6A3A, 0xFF3A6A, 0x7AD7FF, 0x6AFF8A, 0xFFE15A, 0xC9A8FF, 0xFFFFFF, 0xA86AFF, 0xFF4040, 0x9A3AFF, 0xD0C060, 0xFF9AC0, 0x7A8AA0, 0x80C040, 0x6070A0, 0x60A0FF,
-    0xE0E070, 0x909090, 0xFFF07A,
+    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8,
 ];
 /// The ids content files use (`"inflict": "slowed"`).
 pub const IDS: [&str; COUNT] = [
     "armored", "berserk", "damaging", "energized", "healing", "speedy", "inspired", "invincible", "armor-broken", "bleeding", "cursed", "dazed", "exposed", "quiet", "sick", "silenced", "slowed",
-    "stunned", "weak", "paralyzed",
+    "stunned", "weak", "paralyzed", "invisible",
 ];
 
 pub const fn positive(s: u8) -> bool {
-    s < ARMOR_BROKEN
+    s < ARMOR_BROKEN || s == INVISIBLE
 }
 
 /// What bosses shrug off (RotMG's "Immune"): nothing that would stop or slow them.
