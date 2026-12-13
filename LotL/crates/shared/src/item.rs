@@ -133,14 +133,32 @@ pub fn group(n: i64) -> String {
     if n < 0 { format!("-{out}") } else { out }
 }
 
-/// A gold amount in a few letters for tight spots: 950, 16K, 2.5K, 10M, 1.2M.
+/// A gold amount in a few letters, up to three significant digits (Austin: never a long
+/// number): 950, 2.5K, 16K, 160K, 1.25M, 10M, 418M, 1.2B.
 pub fn short_gold(n: i64) -> String {
-    let unit = |n: i64, d: i64, u: &str| if n % d == 0 || n >= 100 * d { format!("{}{u}", n / d) } else { format!("{}.{}{u}", n / d, n % d * 10 / d) };
-    match n.unsigned_abs() as i64 {
-        a if a < 1_000 => n.to_string(),
-        a if a < 1_000_000 => unit(n, 1_000, "K"),
-        _ => unit(n, 1_000_000, "M"),
+    let a = n.unsigned_abs();
+    let (d, u) = match a {
+        0..=999 => return n.to_string(),
+        1_000..=999_999 => (1_000u64, "K"),
+        1_000_000..=999_999_999 => (1_000_000, "M"),
+        _ => (1_000_000_000, "B"),
+    };
+    let whole = a / d;
+    let decimals = match whole {
+        0..=9 => 2,
+        10..=99 => 1,
+        _ => 0,
+    };
+    let mut frac = String::new();
+    let mut rest = a % d;
+    for _ in 0..decimals {
+        rest *= 10;
+        frac.push(char::from(b'0' + (rest / d) as u8));
+        rest %= d;
     }
+    let frac = frac.trim_end_matches('0');
+    let sign = if n < 0 { "-" } else { "" };
+    if frac.is_empty() { format!("{sign}{whole}{u}") } else { format!("{sign}{whole}.{frac}{u}") }
 }
 
 /// A coin amount as Old School RuneScape writes it on a stack (Austin): under 100,000 as it
@@ -1201,7 +1219,7 @@ impl Item {
             WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),
-            TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", group(GOLD_POUCH_MIN), group(GOLD_POUCH_MAX)),
+            TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
             COIN => "Gold. Right-click to split some off. Spent after the bank's coins".to_string(),
             TOKEN if self.kind >= 2 => "Double-click: into your egg basket, to hatch in your hideout's incubator".to_string(),
             TOKEN => "Double-click: eight more bank slots".to_string(),

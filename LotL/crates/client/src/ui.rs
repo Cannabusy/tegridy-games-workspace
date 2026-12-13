@@ -805,7 +805,20 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // Who you are: your character on a glowing pad, then name, level and progress.
             let col = CLASS_COLOR[g.class as usize & 7];
             skin::slot(c, x, ly, 92, 104, false);
-            art.atlas.draw(c, art.class_skin(g.class), IDLE, 16384, At::Time(now), x + 46, ly + 92, &Look::PLAIN);
+            // Centred in its square and scaled to fill it (Austin, 2026-12-13).
+            let sk = art.class_skin(g.class);
+            match art.atlas.bounds(sk, IDLE, 16384, 44) {
+                Some((l, t, r, b)) if r > l && b > t => {
+                    let k = ((92.0 - 12.0) / (r - l)).min((104.0 - 12.0) / (b - t));
+                    let tile = (44.0 * k).round() as i32;
+                    let k = tile as f32 / 44.0;
+                    let (ax, ay) = (x as f32 + 46.0 - (l + r) * 0.5 * k, ly as f32 + 52.0 - (t + b) * 0.5 * k);
+                    art.atlas.draw_sized(c, sk, IDLE, 16384, At::Time(now), ax.round() as i32, ay.round() as i32, &Look::PLAIN, tile);
+                }
+                _ => {
+                    art.atlas.draw(c, sk, IDLE, 16384, At::Time(now), x + 46, ly + 92, &Look::PLAIN);
+                }
+            }
             let tx = x + 104;
             c.text(body, tx, ly + 4, &clip_text(body, &g.name, w - 104), FROST);
             c.text(small, tx, ly + 30, &format!("Lv {}", me.level), RESIN);
@@ -843,7 +856,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 let picks = g.prestige.get(k).copied().unwrap_or(0);
                 let mut after = x + 26 + small.width(full[k]);
                 if picks > 0 {
-                    let pp = format!("+{} prestige", picks as u16 * lw_shared::class::PRESTIGE_GAIN[k]);
+                    let pp = format!("+{}", picks as u16 * lw_shared::class::PRESTIGE_GAIN[k]);
                     c.text(small, after, ly, &pp, 0xC89AFF);
                     after += small.width(&pp) + 6;
                 }

@@ -145,19 +145,9 @@ pub fn station(g: &Game) -> Option<Station> {
     g.alive().then(|| g.map.station_near(g.pos)).flatten()
 }
 
+/// Gold as a short label (2.5K, 160K, 1.25M): Austin wants no long numbers on show.
 pub fn gold_text(n: u64) -> String {
-    if n >= 10_000_000 {
-        return format!("{}M", n / 1_000_000);
-    }
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, ch) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
+    item::short_gold(n.min(i64::MAX as u64) as i64)
 }
 
 /// What a trade code is called.
@@ -1129,7 +1119,8 @@ impl Trade {
             c.text(&art.small, fx, fy, label, MUTE);
             c.fill(fx, fy + 18, 180, 34, 0x060B11);
             c.outline(fx, fy + 18, 180, 34, if focused { ACCENT } else { LINE });
-            c.text(&art.body, fx + 10, fy + 24, &gold_text(v as u64), FROST);
+            // The number being typed stays exact.
+            c.text(&art.body, fx + 10, fy + 24, &item::group(v as i64), FROST);
             ev.click && inside(ev, fx, fy + 18, 180, 34)
         };
         let fy = y + 200;

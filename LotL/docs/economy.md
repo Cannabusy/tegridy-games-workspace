@@ -41,8 +41,12 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
   22M, $40 = 46M, $60 = 72M, $100 = 130M (**1M gold is about $1**, like OSRS). **No payment
   backend yet**: `TR_BUY_GOLD` mints the gold, only on servers started with `--free-gold`.
 - Market sales to other players.
-- The login calendar: 25,000 gold a day for logging in (once per account per UTC day,
-  `data/<world>/daily.tsv`), more on days 14 and 28 (`journey::calendar_reward`).
+- The login calendar: 500K gold a month (15K a day, more on days 14 and 28; once per account
+  per UTC day, `data/<world>/daily.tsv`, `journey::calendar_reward`). The battle pass: 1M a
+  month (400K free, 600K premium).
+- **Gold labels** (Austin 2026-12-13): every amount on show is short, `item::short_gold` (2.5K,
+  160K, 1.25M, 418M), through `trade::gold_text`. Exact numbers stay only where they matter:
+  the coin stack's tooltip, the bank's total line and a Market quantity/price being typed.
 - Daily missions: 15,000 gold each, 30,000 for finishing all three (`journey::MISSION_GOLD`,
   `BONUS`); battle pass tiers pay gold too (`journey::pass_reward`). All through
   `World::give_reward` (into the bank).

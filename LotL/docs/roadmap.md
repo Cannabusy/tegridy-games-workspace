@@ -56,6 +56,10 @@ this documentation). Now:
   for big stacks; Market buy limits account-wide; forge Scrap (15% back); "Nexus" gone from realm
   names. Enchant caps and alternate abilities are a separate job. Then: no starting gold for
   players (residents keep 300K), one window at a time, shorter pass/calendar/missions text.
+  Then (Austin 2026-12-13): calendar 500K a month, pass 1M a month, short gold labels
+  everywhere, pets window abilities scroll, Stats tab prestige shows just "+3" and the
+  character preview is centred and fitted. Still open: daily missions pay up to 75K a day
+  (15K x3 + 30K bonus, ~2.25M a month), more than the calendar and pass together.
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 
