@@ -43,6 +43,22 @@ Character screen order: `PLAYABLE`.
   Archer, Gunslinger, Hunter; Paladin and Death Knight share greatswords. Abilities are one
   family per class. A new class shares gear by pointing at an existing family (no new ids);
   `fits`, drops and tooltips follow. Robe art exists for a future caster armour.
+- **Ability styles** (2026-12-13, `class::ABILITY_STYLES`, `STYLE_NAMES`): each class's ability
+  item also comes in three other styles (the item's `variant` bits, 1-3; half of ability drops
+  are styled), named "<item> of <style>". The worn item's style is the ability
+  (`item::worn_ability`, `Character::ability`). Swap mid-fight with the pack keys (1-0, -, =
+  equip what is in that slot); the cooldown is the character's, so a swap never resets it.
+
+  | Class | Styles (besides the standard one) |
+  |---|---|
+  | Paladin | Valor (allies Berserk), Swiftness (allies Speedy), Warding (small heal, allies Armored) |
+  | Knight | Bulwark (you Armored), Rally (short cone, you Berserk), Sunder (cone, Armor Broken) |
+  | Soldier | Flashbang (stun + Weak blast), Smoke (you Speedy), Incendiary (bigger blast, Cursed) |
+  | Archer | Volley (5-arrow fan), Haste (you Berserk), Snare (heavy arrow, Slowed) |
+  | Gunslinger | Execution (one heavy round, Exposed), Quickdraw (3 rounds, you Speedy), Ricochet (ring, Weak) |
+  | Death Knight | Dread (ring, Weak), Blood Rite (you Damaging), Grasp (cone, stun + Slowed) |
+  | Hunter | Siege Bolt (one huge bolt, Exposed), Barbs (3 bolts, Cursed), Pinning (5 bolts, Paralyzed) |
+  | Riot Officer | Taser (one long stun), Hold the Line (allies Armored), Tear Gas (ring, Slowed) |
 - **Planned**: Ninja next (needs the class field widened on the wire), then 4-6 more classes;
   deduplicate gear across classes. Do this after the full game loop is done.
 
@@ -70,6 +86,27 @@ Character screen order: `PLAYABLE`.
   600, buy limit 40); the Shop does not sell them. Icons: `content/sprites/items/elixirs.png`
   from `tools/make_elixirs.py`. Caps and odds are Claude's first pass, open to Austin's tuning.
 
+## Caps (balance pass 2026-12-13)
+
+Austin: no one build may break the game (a Paladin with an enchanted sword and ring outhealed
+the last boss standing still), but lucky rolls should still make strong builds. All soft caps
+(`class::soft_cap`): full value up to the cap, half past it, never more than half again.
+
+- **Healing per second** (`class::HEAL_CAP_PCT`, `Character::soak`): everything that heals over
+  time (Vitality and enchantment regeneration, Healing, life steal, ability heals received, pet
+  Mend) draws on a budget of max health a second: Paladin 8%, Death Knight 7%, Knight and Riot
+  Officer 6%, the rest 5%. Past it healing counts for a quarter. Potions, Second Wind and town
+  are outside it. Dev knob `heal_cap`.
+- **Enchantment effects** (`item::effect_cap`), summed over worn items: life steal 6%, mana
+  leech 3/hit, HP regen 6/s, MP regen 4/s, damage 40%, fire rate 30%, range 40%, crit 25%,
+  stun 20%, execute 60%, slayer 40%, potency 35%, thrift 30%, haste 30%, Attuned 15%, XP 25%,
+  loot 12%, each proc 15%, Relative/Convert 30% per stat.
+- **Stats from gear, per class** (`class::GEAR_CAP`, applied in `Character::recompute`): bases
+  and enchantments together, e.g. Paladin HP 400 / WIS 25 / VIT 15, Knight HP 500 / DEF 30 /
+  VIT 25, Archer ATT 25 / DEF 12. Elixirs have their own caps (`ELIXIR_CAP`).
+- **Ability heals**: `(heal + WIS) x Wisdom-past-50 x (100 + 15 x tier)%` (was `heal + 3 x WIS`
+  and 20% a tier); Mend every 2 s.
+
 ## Combat
 
 - Hit circle 0.34 tiles (`CHAR_HIT_X100` 34); a character's position is the middle of its body.
@@ -78,7 +115,7 @@ Character screen order: `PLAYABLE`.
 - Every enemy bullet **pierces characters** (groups can't body-block boss fire); each bullet
   hurts each character once (`Character::pierced_by`).
 - Firing from `item::fire_spec` (shots, spread, rate, range, pierce), ability cost/cooldown from
-  `item::ability_cost`: shared by server and client prediction.
+  `item::ability_cost` (the worn style's): shared by server and client prediction.
 - Weapon looks: `content/world.json` `weapon_fx` rules pick a shot by family, tier, enchantment
   or variant; a look must fly exactly like its family's shot (looks never change balance).
   Other players' shots draw their family default.

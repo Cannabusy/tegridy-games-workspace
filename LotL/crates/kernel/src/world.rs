@@ -210,6 +210,9 @@ pub struct Character {
     pub last_pos: V2,
     /// Ticks until the armour's Second Wind can fire again.
     pub wind_cd: u16,
+    /// Healing it can still take in at full strength (`class::heal_cap_pct`): refilled five
+    /// times a second up to one second's worth; past it healing counts for a quarter.
+    pub heal_left: i32,
     /// Goes up whenever worn items, the pack or this character's loot bags change.
     pub inv_rev: u32,
     /// Where this character stepped into the dungeon it is in: where leaving returns it to.
@@ -435,9 +438,33 @@ impl Character {
         status::move_speed(move_speed(status::spd(self.stats[SPD], m)), m)
     }
 
-    /// Every worn item's enchantments with this effect, summed.
+    /// Every worn item's enchantments with this effect, summed, after the effect's cap
+    /// (`item::effect_cap`).
     pub fn worn_sum(&self, e: Effect) -> i32 {
-        self.equip.iter().filter_map(|&g| item::item(g)).map(|i| i.mods.sum(e)).sum()
+        item::capped(e, self.equip.iter().filter_map(|&g| item::item(g)).map(|i| i.mods.sum(e)).sum())
+    }
+
+    /// The ability its worn ability item gives (its style), or the class's standard one.
+    pub fn ability(&self) -> &'static Ability {
+        item::worn_ability(self.class, self.equip[item::ABILITY as usize])
+    }
+
+    /// One second's worth of healing at full strength, in points.
+    pub fn heal_cap(&self, knob_pct: i32) -> i32 {
+        (self.max_hp() as i64 * heal_cap_pct(self.class) as i64 * knob_pct as i64 / 10_000).max(1) as i32
+    }
+
+    /// Heal by `amount` from something that heals over time: in full while `heal_left` lasts,
+    /// a quarter past it. Returns what it healed.
+    pub fn soak(&mut self, amount: i32) -> i32 {
+        if amount <= 0 || self.hp >= self.max_hp() {
+            return 0;
+        }
+        let full = amount.min(self.heal_left.max(0));
+        self.heal_left -= full;
+        let got = (full + (amount - full) * OVERHEAL_PCT / 100).min(self.max_hp() - self.hp);
+        self.hp += got;
+        got
     }
 
     /// Wisdom as abilities see it: raised by Attuned enchantments (RotMG's stat-mod
@@ -500,21 +527,30 @@ impl Character {
             }
         }
         let base = gear;
+        let (mut rel, mut conv) = ([0i32; STAT_COUNT], [[0i32; STAT_COUNT]; STAT_COUNT]);
         for worn in self.equip.iter().filter_map(|&id| item::item(id)) {
             for (e, v) in worn.mods.effects() {
                 match e {
-                    Effect::Relative(st) => gear[st] += base[st].max(0) * v / 100,
-                    Effect::Convert(a, b) => {
-                        let moved = base[a].max(0) * v / 100;
-                        gear[a] -= moved;
-                        gear[b] += moved * item::stat_unit(b) / item::stat_unit(a);
-                    }
+                    Effect::Relative(st) => rel[st] += v,
+                    Effect::Convert(a, b) => conv[a][b] += v,
                     _ => {}
                 }
             }
         }
-        for (stat, g) in s.iter_mut().zip(gear) {
-            *stat = (*stat as i32 + g).clamp(0, 9999) as u16;
+        // Each percentage is capped across the worn items (`item::effect_cap`).
+        for st in 0..STAT_COUNT {
+            gear[st] += base[st].max(0) * item::capped(Effect::Relative(st), rel[st]) / 100;
+            for b in 0..STAT_COUNT {
+                if conv[st][b] != 0 {
+                    let moved = base[st].max(0) * item::capped(Effect::Convert(st, b), conv[st][b]) / 100;
+                    gear[st] -= moved;
+                    gear[b] += moved * item::stat_unit(b) / item::stat_unit(st);
+                }
+            }
+        }
+        // What gear adds to each stat is capped per class (`class::GEAR_CAP`).
+        for (st, (stat, g)) in s.iter_mut().zip(gear).enumerate() {
+            *stat = (*stat as i32 + soft_cap(g, gear_cap(self.class, st))).clamp(0, 9999) as u16;
         }
         self.stats = s;
         self.weapon = item::item(self.equip[0]).map_or(0, |i| i.tier);
@@ -1279,6 +1315,7 @@ impl World {
             pierced_by: [0; PIERCE_MEMORY],
             last_pos: V2::new(0, 0),
             wind_cd: 0,
+            heal_left: 0,
             inv_rev: 1,
             return_to: V2::new(0, 0),
             input: Input::default(),
@@ -1729,6 +1766,8 @@ impl World {
             // Town restores a tenth of both bars a second; elsewhere it is Vitality and Wisdom.
             if (tick + c.id) % 6 == 0 {
                 let (max_hp, max_mp) = (c.max_hp(), c.max_mp());
+                let cap = c.heal_cap(tune.get(tn::HEAL_CAP));
+                c.heal_left = (c.heal_left + cap / 5 + 1).min(cap);
                 if safe {
                     c.hp = (c.hp + max_hp / 50 + 1).min(max_hp);
                     c.mp = (c.mp + max_mp / 50 + 1).min(max_mp);
@@ -1748,7 +1787,8 @@ impl World {
                     }
                     let hp = c.hp_milli as u32 + hp_milli / 5;
                     let mp = c.mp_milli as u32 + mp_milli / 5;
-                    c.hp = (c.hp + (hp / 1000) as i32).min(max_hp);
+                    // Regeneration counts toward the healing cap like any other healing.
+                    c.soak((hp / 1000) as i32);
                     c.mp = (c.mp + (mp / 1000) as i32).min(max_mp);
                     (c.hp_milli, c.mp_milli) = ((hp % 1000) as u16, (mp % 1000) as u16);
                     if status::has(m, status::BLEEDING) {
@@ -1795,9 +1835,10 @@ impl World {
 
             // Ability: needs its item worn, costs mana, has its own cooldown, and scales with
             // the item's tier and Wisdom. Attack does not touch it.
-            let a = &class(c.class).ability;
+            // The worn item's style decides what it does (`class::ABILITY_STYLES`).
+            let a = c.ability();
             let (cost, cooldown) = tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
-            let potency = 100 + item::item(c.equip[1]).map_or(0, |i| i.mods.sum(Effect::Potency));
+            let potency = 100 + c.worn_sum(Effect::Potency);
             if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()), c.ability_tier()) {
                 c.mp -= cost as i32;
                 c.ability_cd = cooldown;
@@ -1813,9 +1854,9 @@ impl World {
                     }
                 }
                 let wis = c.ability_wis();
-                if a.heal > 0 {
+                if a.blesses() {
                     let (st, x10) = a.on_allies;
-                    self.heals.push((c.pos, a.heal_radius, tune.pct(tn::HEAL, (ability_heal(c.class, wis, tier) * potency / 100) as i64) as i32, st, status::ticks(x10 as u32)));
+                    self.heals.push((c.pos, a.heal_radius, tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32, st, status::ticks(x10 as u32)));
                     // A ring for clients to draw.
                     self.new_volleys.push(Volley {
                         origin: c.pos,
@@ -1837,13 +1878,13 @@ impl World {
                 }
                 if a.shots > 0 {
                     let cast = Volley {
-                        origin: ability_origin(c.class, c.pos, c.input.aim, c.input.reach),
+                        origin: ability_origin(a, c.pos, c.input.aim, c.input.reach),
                         start: tick,
                         base: c.input.aim,
                         spread: ring_spread(a.shots, a.spread),
                         count: a.shots,
                         shot: a.shot_in(&content),
-                        dmg: tune.ability_dmg(c.class, ability_damage(c.class, c.level, wis, tier) * potency / 100),
+                        dmg: tune.ability_dmg(c.class, ability_damage(a, c.level, wis, tier) * potency / 100),
                         owner: c.id,
                         hostile: false,
                         live: live_mask(a.shots),
@@ -1889,9 +1930,9 @@ impl World {
             self.char_grid.around(pos, radius, |id| {
                 let c = &mut chars[id as usize];
                 if c.pos.dist2(pos) <= sq(radius) {
-                    // Sick: no healing takes.
+                    // Sick: no healing takes. The healing cap holds for everyone it reaches.
                     if !status::has(c.smask(), status::SICK) {
-                        c.hp = (c.hp + amount).min(c.stats[HP] as i32);
+                        c.soak(amount);
                     }
                     if st != NO_STATUS {
                         status::give(&mut c.status, st, ticks);
@@ -2465,7 +2506,7 @@ impl World {
         if let Some((wm, rm)) = mods {
             let m = &self.monsters[idx as usize];
             let def = content.monster(m.kind);
-            let sum = |e: Effect| wm.sum(e) + rm.sum(e);
+            let sum = |e: Effect| item::capped(e, wm.sum(e) + rm.sum(e));
             let r = roll(seed ^ ((idx as u64) << 20) ^ owner as u64, tick, P_DMG + 7);
             let mut pct = 100;
             if m.hp * 100 < m.max_hp(&content) * 30 {
@@ -2497,7 +2538,7 @@ impl World {
             let c = &mut self.chars[owner as usize];
             let (steal, leech) = (sum(Effect::LifeSteal), sum(Effect::ManaLeech));
             if steal > 0 && dealt > 0 {
-                c.hp = (c.hp + (dealt * steal / 100).max(1)).min(c.max_hp());
+                c.soak((dealt * steal / 100).max(1));
             }
             if leech > 0 {
                 c.mp = (c.mp + leech).min(c.max_mp());

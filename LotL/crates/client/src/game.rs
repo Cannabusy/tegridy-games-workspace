@@ -1184,16 +1184,16 @@ impl Game {
                 struck: 0,
             });
         }
-        let a = &def.ability;
+        let a = item::worn_ability(self.class, self.equip[1]);
         let (cost, cooldown) = self.tune.ability_cost(item::ability_cost(self.class, self.equip[1]));
         if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 && status::can_cast(self.smask()) {
             self.ability_cd = cooldown;
             self.me.mp -= cost;
             self.last_cast = self.ticks as f64;
             self.struck = c.aim;
-            let origin = ability_origin(self.class, self.pos, c.aim, c.reach);
+            let origin = ability_origin(a, self.pos, c.aim, c.reach);
             self.casts.push((self.stats.last_arrival, tiles_f(origin.x), tiles_f(origin.y)));
-            let heal = a.heal > 0;
+            let heal = a.blesses();
             crate::audio::cast((a.shots > 0).then(|| self.content.shot(a.shot_in(&self.content)).id.as_str()));
             self.vols.push(Vol {
                 origin,

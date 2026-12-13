@@ -726,6 +726,7 @@ pub struct Mods {
     pub ench: [Ench; MAX_ENCHANTS],
     /// A weapon's variant (`WEAPON_VARIANTS`): 0 the standard gun, 1 and up another gun of
     /// the same kind and tier, with its own name, picture and projectile. Stats are the same.
+    /// On an ability item, its style (`class::ABILITY_STYLES`): 0 standard, 1-3 another effect.
     pub variant: u8,
 }
 
@@ -924,7 +925,10 @@ impl Item {
                 Some(v) => v.2.to_string(),
                 None => WEAPON_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
             },
-            ABILITY => ABILITY_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+            ABILITY => match self.style_name() {
+                Some(st) => format!("{} of {st}", ABILITY_NAMES[self.kind as usize & 7][self.tier as usize & 7]),
+                None => ABILITY_NAMES[self.kind as usize & 7][self.tier as usize & 7].to_string(),
+            },
             ARMOR => ARMOR_NAMES[(self.kind as usize).min(2)][self.tier as usize & 7].to_string(),
             RING => format!("{} Ring of {}", RING_WORDS[self.tier as usize & 3], STAT_NAMES[self.kind as usize]),
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
@@ -942,6 +946,17 @@ impl Item {
             Some(u) => format!("{} {plain}", u.def().name),
             None => plain,
         }
+    }
+
+    /// An ability item's style name ("Valor"), if it is not the standard style.
+    pub fn style_name(&self) -> Option<&'static str> {
+        let v = self.mods.variant as usize;
+        if self.slot != ABILITY || v == 0 || v > crate::class::STYLES {
+            return None;
+        }
+        // Ability kinds are the classes' families, one class each.
+        let class = ABILITY_FAMILY.iter().position(|&k| k == self.kind)?;
+        Some(crate::class::STYLE_NAMES[class][v - 1])
     }
 
     /// What kind of thing it is, without tier or enchantments: "Sword", "Riot Shield", "Plate".
@@ -1163,8 +1178,11 @@ pub fn smith_upgrade(g: Gear, new_base: Gear, r: u64) -> Gear {
     } else if !growable.is_empty() {
         m.ench[growable[below(r, growable.len() as u32) as usize]].grade += 1;
     }
-    // A variant belongs to its tier: the reworked weapon is the new tier's standard gun.
-    m.variant = 0;
+    // A weapon's variant belongs to its tier: the reworked weapon is the new tier's standard
+    // gun. An ability's style is no tier's and stays.
+    if it.slot == WEAPON {
+        m.variant = 0;
+    }
     it.id as Gear | m.pack()
 }
 
@@ -1314,6 +1332,10 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
             m.variant = vs[(r >> 40) as usize % vs.len()];
         }
     }
+    // Now and then an ability item drops in another style.
+    if it.slot == ABILITY && below(mix(r ^ 0x57E1), STYLE_ODDS) == 0 {
+        m.variant = 1 + below(mix(r ^ 0x57E2), crate::class::STYLES as u32) as u8;
+    }
     base | m.pack()
 }
 
@@ -1437,6 +1459,58 @@ pub fn bag_lasts_long(color: u8) -> bool {
 
 /// Everything a weapon does when fired, from its class and its enchantments. The server
 /// fires with this and the client predicts with it, so both agree.
+// ---- Caps ---------------------------------------------------------------------------------
+
+/// How much of an effect all worn items together can give before the rest counts for half,
+/// up to half again as much (`class::soft_cap`): one top roll reaches the cap, stacking the
+/// same effect on every slot gives little more. Balance pass 2026-12-13 (Austin: a Paladin
+/// with an enchanted ring and sword outhealed the last boss standing still). Stat bonuses
+/// are capped per class instead (`class::GEAR_CAP`). Effects not listed are not capped
+/// (most can only roll on one slot).
+pub const fn effect_cap(e: Effect) -> Option<i32> {
+    match e {
+        Damage => Some(40),
+        FireRate => Some(30),
+        Range => Some(40),
+        Crit => Some(25),
+        LifeSteal => Some(6),
+        ManaLeech => Some(3),
+        Stun => Some(20),
+        Execute => Some(60),
+        Slayer => Some(40),
+        Potency => Some(35),
+        Thrift => Some(30),
+        Haste => Some(30),
+        StatMod => Some(15),
+        RegenHp => Some(6),
+        RegenMp => Some(4),
+        Xp => Some(25),
+        Loot => Some(12),
+        Inflict(_) => Some(15),
+        Relative(_) => Some(30),
+        Convert(_, _) => Some(30),
+        _ => None,
+    }
+}
+
+/// `v` of effect `e` after its cap.
+pub fn capped(e: Effect, v: i32) -> i32 {
+    match effect_cap(e) {
+        Some(c) => crate::class::soft_cap(v, c),
+        None => v,
+    }
+}
+
+/// The ability an ability item gives this class: its style (`class::ABILITY_STYLES`), or
+/// the standard one with no item or the standard style.
+pub fn worn_ability(class_id: u8, worn: Gear) -> &'static crate::class::Ability {
+    let style = item(worn).filter(|i| i.slot == ABILITY).map_or(0, |i| i.mods.variant);
+    crate::class::ability_style(class_id, style)
+}
+
+/// One ability drop in this many comes in another style (one of `class::STYLES`, evenly).
+pub const STYLE_ODDS: u32 = 2;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FireSpec {
     pub shots: u8,
@@ -1454,18 +1528,18 @@ pub fn fire_spec(class_id: u8, worn_weapon: Gear) -> FireSpec {
     FireSpec {
         shots: w.shots + twin as u8,
         spread: if twin && w.spread == 0 { (8 * 65536 / 360) as crate::fx::Angle } else { w.spread },
-        rate_pct: w.rate_pct * (100 + m.sum(Effect::FireRate) as u32) / 100,
-        life_pct: 100 + m.sum(Effect::Range) as u32,
+        rate_pct: w.rate_pct * (100 + capped(Effect::FireRate, m.sum(Effect::FireRate)).max(-50) as u32) / 100,
+        life_pct: 100 + capped(Effect::Range, m.sum(Effect::Range)).max(0) as u32,
         pierce: m.has(Effect::Pierce),
     }
 }
 
 /// An ability's mana cost and cooldown after the worn ability item's enchantments.
-pub fn ability_cost(class_id: u8, worn_ability: Gear) -> (u16, u16) {
-    let a = &crate::class::class(class_id).ability;
-    let m = item(worn_ability).map_or(Mods::default(), |i| i.mods);
-    let cost = a.cost as u32 * (100 - m.sum(Effect::Thrift).min(60) as u32) / 100;
-    let cd = a.cooldown as u32 * (100 - m.sum(Effect::Haste).min(60) as u32) / 100;
+pub fn ability_cost(class_id: u8, worn: Gear) -> (u16, u16) {
+    let a = worn_ability(class_id, worn);
+    let m = item(worn).map_or(Mods::default(), |i| i.mods);
+    let cost = a.cost as u32 * (100 - capped(Effect::Thrift, m.sum(Effect::Thrift)).clamp(-100, 60)) as u32 / 100;
+    let cd = a.cooldown as u32 * (100 - capped(Effect::Haste, m.sum(Effect::Haste)).min(60).max(0)) as u32 / 100;
     (cost as u16, cd.max(1) as u16)
 }
 

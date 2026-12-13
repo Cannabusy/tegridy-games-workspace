@@ -204,7 +204,7 @@ pub struct Ability {
 pub const NO_STATUS: u8 = 255;
 const NONE_FOR: (u8, u8) = (NO_STATUS, 0);
 
-use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, CURSED, DAMAGING, EXPOSED, PARALYZED};
+use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, CURSED, DAMAGING, EXPOSED, PARALYZED, SLOWED, SPEEDY, WEAK};
 
 const NO_ABILITY: Ability = Ability {
     name: "",
@@ -245,7 +245,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [130, 110, 10, 4, 12, 11, 10, 18],
         gain: [(20, 28), (5, 10), (1, 2), (0, 2), (0, 2), (0, 2), (0, 2), (1, 3)],
         weapon: Weapon { name: "Greatsword", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (26, 38), rate_pct: 100 },
-        ability: Ability { name: "Mend", item: "Relic", what: "Heals all nearby and makes them Damaging", cost: 35, cooldown: 45, heal: 40, heal_radius: tiles(5), on_allies: (DAMAGING, 40), ..NO_ABILITY },
+        ability: Ability { name: "Mend", item: "Relic", what: "Heals all nearby and makes them Damaging", cost: 35, cooldown: 60, heal: 40, heal_radius: tiles(5), on_allies: (DAMAGING, 40), ..NO_ABILITY },
     },
     ClassDef {
         name: "Knight",
@@ -304,6 +304,94 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         ability: Ability { name: "Shield Charge", item: "Riot Shield", what: "A wide cone that stuns; you are Armored", cost: 30, cooldown: 55, shot: SHIELD_WAVE, shots: 7, spread: deg(12), dmg: 45, dmg_per_level: 5, stun: 90, on_self: (ARMORED, 40), ..NO_ABILITY },
     },
 ];
+
+// ---- Ability styles ---------------------------------------------------------------------------
+
+/// How many styles each class's ability item comes in besides its standard one.
+pub const STYLES: usize = 3;
+
+/// Other styles of each class's ability: the same item kind and tier with another effect, one
+/// for each way to play (damage, control, support, speed, fury). An item's style is its
+/// `Mods::variant` (0 standard, 1-3 these), so it survives the Market and the bank. A player
+/// carries a few in the pack and swaps mid-fight with the pack keys (1-0, -, =); the cooldown
+/// belongs to the character, so swapping never resets it. The item is named
+/// "<name> of <style>" (`STYLE_NAMES`).
+pub const STYLE_NAMES: [[&str; STYLES]; CLASS_COUNT] = [
+    ["Valor", "Swiftness", "Warding"],
+    ["the Bulwark", "Rallying", "Sundering"],
+    ["Blinding", "Smoke", "Fire"],
+    ["Volleys", "Haste", "Snares"],
+    ["Execution", "Quickdraw", "Ricochets"],
+    ["Dread", "Blood", "Grasping"],
+    ["Siege", "Barbs", "Pinning"],
+    ["Shock", "Holding", "Tear Gas"],
+];
+
+pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
+    // Paladin: the Relic's blessing, three other ways.
+    [
+        Ability { name: "Valor", item: "Relic", what: "All nearby go Berserk", cost: 40, cooldown: 90, heal_radius: tiles(5), on_allies: (BERSERK, 40), ..NO_ABILITY },
+        Ability { name: "Swiftness", item: "Relic", what: "All nearby go Speedy", cost: 30, cooldown: 90, heal_radius: tiles(5), on_allies: (SPEEDY, 50), ..NO_ABILITY },
+        Ability { name: "Warding", item: "Relic", what: "A small heal; all nearby are Armored", cost: 40, cooldown: 90, heal: 15, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
+    ],
+    // Knight.
+    [
+        Ability { name: "Bulwark", item: "Shield", what: "You are Armored", cost: 30, cooldown: 120, on_self: (ARMORED, 50), ..NO_ABILITY },
+        Ability { name: "Rally", item: "Shield", what: "A short cone; you go Berserk", cost: 30, cooldown: 90, shot: SHIELD_WAVE, shots: 3, spread: deg(12), dmg: 35, dmg_per_level: 4, on_self: (BERSERK, 40), ..NO_ABILITY },
+        Ability { name: "Sunder", item: "Shield", what: "A hard cone that breaks armour", cost: 35, cooldown: 60, shot: SHIELD_WAVE, shots: 5, spread: deg(10), dmg: 75, dmg_per_level: 8, on_hit: (ARMOR_BROKEN, 30), ..NO_ABILITY },
+    ],
+    // Soldier.
+    [
+        Ability { name: "Flashbang", item: "Grenade", what: "A blast that stuns and Weakens", cost: 35, cooldown: 75, shot: FRAG_SHARD, shots: 10, spread: 0, dmg: 15, dmg_per_level: 2, stun: 75, reach: tiles(7), on_hit: (WEAK, 40), ..NO_ABILITY },
+        Ability { name: "Smoke", item: "Grenade", what: "You go Speedy", cost: 25, cooldown: 120, on_self: (SPEEDY, 50), ..NO_ABILITY },
+        Ability { name: "Incendiary", item: "Grenade", what: "A bigger blast that Curses", cost: 45, cooldown: 60, shot: FRAG_SHARD, shots: 18, spread: 0, dmg: 45, dmg_per_level: 6, reach: tiles(7), on_hit: (CURSED, 30), ..NO_ABILITY },
+    ],
+    // Archer.
+    [
+        Ability { name: "Volley", item: "Quiver", what: "Five arrows in a fan", cost: 35, cooldown: 45, shot: HEAVY_ARROW, shots: 5, spread: deg(9), dmg: 60, dmg_per_level: 7, ..NO_ABILITY },
+        Ability { name: "Haste", item: "Quiver", what: "You go Berserk", cost: 30, cooldown: 120, on_self: (BERSERK, 50), ..NO_ABILITY },
+        Ability { name: "Snare", item: "Quiver", what: "A heavy arrow that Slows", cost: 30, cooldown: 60, shot: HEAVY_ARROW, shots: 1, dmg: 70, dmg_per_level: 8, stun: 30, on_hit: (SLOWED, 40), ..NO_ABILITY },
+    ],
+    // Gunslinger.
+    [
+        Ability { name: "Execution", item: "Speedloader", what: "One heavy round; leaves it Exposed", cost: 35, cooldown: 60, shot: PISTOL_ROUND, shots: 1, dmg: 160, dmg_per_level: 16, on_hit: (EXPOSED, 40), ..NO_ABILITY },
+        Ability { name: "Quickdraw", item: "Speedloader", what: "Three rounds; you go Speedy", cost: 30, cooldown: 75, shot: PISTOL_ROUND, shots: 3, spread: deg(6), dmg: 35, dmg_per_level: 4, on_self: (SPEEDY, 40), ..NO_ABILITY },
+        Ability { name: "Ricochet", item: "Speedloader", what: "A ring of rounds that Weaken", cost: 35, cooldown: 60, shot: PISTOL_ROUND, shots: 10, spread: 0, dmg: 35, dmg_per_level: 4, on_hit: (WEAK, 30), ..NO_ABILITY },
+    ],
+    // Death Knight.
+    [
+        Ability { name: "Dread", item: "Skull", what: "A ring of souls that Weakens", cost: 35, cooldown: 60, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 40, dmg_per_level: 5, on_hit: (WEAK, 40), ..NO_ABILITY },
+        Ability { name: "Blood Rite", item: "Skull", what: "You hit harder (Damaging)", cost: 30, cooldown: 120, on_self: (DAMAGING, 50), ..NO_ABILITY },
+        Ability { name: "Grasp", item: "Skull", what: "A cone of souls that stuns and Slows", cost: 35, cooldown: 75, shot: SOUL_SPARK, shots: 5, spread: deg(10), dmg: 40, dmg_per_level: 5, stun: 60, on_hit: (SLOWED, 40), ..NO_ABILITY },
+    ],
+    // Hunter.
+    [
+        Ability { name: "Siege Bolt", item: "Bolt Case", what: "One huge bolt; leaves it Exposed", cost: 40, cooldown: 60, shot: CROSSBOW_BOLT, shots: 1, dmg: 190, dmg_per_level: 18, on_hit: (EXPOSED, 40), ..NO_ABILITY },
+        Ability { name: "Barbs", item: "Bolt Case", what: "Three bolts that Curse", cost: 35, cooldown: 50, shot: CROSSBOW_BOLT, shots: 3, spread: deg(8), dmg: 65, dmg_per_level: 7, on_hit: (CURSED, 30), ..NO_ABILITY },
+        Ability { name: "Pinning", item: "Bolt Case", what: "Five bolts that pin (Paralyzed)", cost: 35, cooldown: 75, shot: CROSSBOW_BOLT, shots: 5, spread: deg(8), dmg: 40, dmg_per_level: 4, on_hit: (PARALYZED, 15), ..NO_ABILITY },
+    ],
+    // Riot Officer.
+    [
+        Ability { name: "Taser", item: "Riot Shield", what: "One shot that stuns long", cost: 30, cooldown: 75, shot: PISTOL_ROUND, shots: 1, dmg: 40, dmg_per_level: 4, stun: 150, ..NO_ABILITY },
+        Ability { name: "Hold the Line", item: "Riot Shield", what: "All nearby are Armored", cost: 35, cooldown: 90, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
+        Ability { name: "Tear Gas", item: "Riot Shield", what: "A ring that Slows and Weakens", cost: 35, cooldown: 75, shot: SHIELD_WAVE, shots: 10, spread: 0, dmg: 25, dmg_per_level: 3, on_hit: (SLOWED, 40), ..NO_ABILITY },
+    ],
+];
+
+/// A class's ability in style `style` (0 the standard one).
+pub fn ability_style(class_id: u8, style: u8) -> &'static Ability {
+    match style as usize {
+        1..=STYLES => &ABILITY_STYLES[class_id as usize % CLASS_COUNT][style as usize - 1],
+        _ => &class(class_id).ability,
+    }
+}
+
+impl Ability {
+    /// Does casting it reach allies (a heal or a blessing)?
+    pub fn blesses(&self) -> bool {
+        self.heal > 0 || self.on_allies.0 != NO_STATUS
+    }
+}
 
 pub fn class(id: u8) -> &'static ClassDef {
     &CLASSES[id as usize % CLASS_COUNT]
@@ -389,14 +477,59 @@ pub fn weapon_damage_avg(class_id: u8, tier: u8, att: u16) -> i32 {
 }
 
 /// An ability's damage: its base and level growth, Wisdom past 50, and 20% a tier of the item.
-pub fn ability_damage(class_id: u8, level: u16, wis: u16, tier: u8) -> i32 {
-    let a = &class(class_id).ability;
+pub fn ability_damage(a: &Ability, level: u16, wis: u16, tier: u8) -> i32 {
     (a.dmg + a.dmg_per_level * level as i32) * wis_pct(wis) / 100 * (100 + 20 * tier as i32) / 100
 }
 
-pub fn ability_heal(class_id: u8, wis: u16, tier: u8) -> i32 {
-    let a = &class(class_id).ability;
-    (a.heal + 3 * wis as i32) * wis_pct(wis) / 100 * (100 + 20 * tier as i32) / 100
+/// An ability's heal: its base plus Wisdom, Wisdom past 50, and 15% a tier of the item.
+/// (2026-12-13 balance pass: was base + 3 x WIS and 20% a tier, which let one healer outheal
+/// a final boss standing still.) What a character can take in is capped as well
+/// (`heal_cap_pct`).
+pub fn ability_heal(a: &Ability, wis: u16, tier: u8) -> i32 {
+    if a.heal <= 0 {
+        return 0;
+    }
+    (a.heal + wis as i32) * wis_pct(wis) / 100 * (100 + 15 * tier as i32) / 100
+}
+
+/// Healing a character can take in a second from everything that heals over time (regeneration,
+/// life steal, abilities, pets, the Healing status), in percent of its maximum health, before
+/// the rest counts for a quarter (`OVERHEAL_PCT`). Potions, Second Wind and town do not count.
+/// The healer takes in the most.
+pub const HEAL_CAP_PCT: [i32; CLASS_COUNT] = [8, 6, 5, 5, 5, 7, 5, 6];
+/// What healing past the cap still does, in percent.
+pub const OVERHEAL_PCT: i32 = 25;
+
+pub fn heal_cap_pct(class_id: u8) -> i32 {
+    HEAL_CAP_PCT[class_id as usize % CLASS_COUNT]
+}
+
+/// The most worn gear (bases and enchantments together) may add to each stat, per class: a
+/// class's strengths have room, its weaknesses little. Past it a point counts for half, up to
+/// half again as much (`soft_cap`), so a lucky build still stands out without breaking the
+/// game. Health and mana are in points.
+//                                         HP   MP ATT DEF SPD DEX VIT WIS
+pub const GEAR_CAP: [[i32; STAT_COUNT]; CLASS_COUNT] = [
+    /* Paladin      */ [400, 300, 15, 20, 15, 15, 15, 25],
+    /* Knight       */ [500, 150, 15, 30, 12, 12, 25, 10],
+    /* Soldier      */ [350, 200, 20, 15, 15, 25, 15, 15],
+    /* Archer       */ [300, 200, 25, 12, 20, 20, 15, 15],
+    /* Gunslinger   */ [300, 200, 20, 12, 25, 25, 15, 12],
+    /* Death Knight */ [450, 150, 25, 25, 12, 12, 20, 10],
+    /* Hunter       */ [300, 200, 25, 12, 15, 20, 15, 15],
+    /* Riot Officer */ [500, 150, 15, 30, 15, 15, 25, 10],
+];
+
+pub fn gear_cap(class_id: u8, stat: usize) -> i32 {
+    GEAR_CAP[class_id as usize % CLASS_COUNT][stat % STAT_COUNT]
+}
+
+/// A soft cap: up to `cap` counts in full, past it half, and never more than half again.
+pub fn soft_cap(v: i32, cap: i32) -> i32 {
+    if v <= cap || cap <= 0 {
+        return v;
+    }
+    (cap + (v - cap) / 2).min(cap * 3 / 2)
 }
 
 /// The angle between neighbouring bullets: a spread of 0 with several bullets is a full ring.
@@ -406,8 +539,7 @@ pub fn ring_spread(count: u8, spread: Angle) -> Angle {
 
 /// Where an ability's volley starts: at the caster, or up to `reach` toward the cursor.
 /// `reach_q` is the cursor's distance in quarter tiles, as the input message carries it.
-pub fn ability_origin(class_id: u8, pos: V2, aim: Angle, reach_q: u8) -> V2 {
-    let a = &class(class_id).ability;
+pub fn ability_origin(a: &Ability, pos: V2, aim: Angle, reach_q: u8) -> V2 {
     if a.reach == 0 {
         return pos;
     }

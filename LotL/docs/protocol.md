@@ -121,4 +121,5 @@ decision.
 | 40 | Split carried coins (right-click a coin stack) |
 | 41 | Five realms: `REALM_BYTES` 5 x 6, five seeds in the welcome and `S_REALMS` |
 | 42 | Dev client and live tuning: `C_DEV`/`S_DEV`/`S_LIVE`, the `tune::KNOBS` table (client predicts speed, fire rate, mana, cooldown with it) |
-| 43 | Realm names without "Nexus" (the name list is shared); forge Scrap (`workshop::OP_SCRAP`, `scrap_yield`) |
+| 43 | Balance caps and ability styles: an ability item's `variant` bits are its style (shared rules), knob 44 `heal_cap` |
+| 44 | Realm names without "Nexus" (the name list is shared); forge Scrap (`workshop::OP_SCRAP`, `scrap_yield`) |

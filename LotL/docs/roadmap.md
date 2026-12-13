@@ -37,6 +37,9 @@ change classes. Move items between sections as work lands, with the date.
   44 knobs + per-class weapon/ability tuning, timed boosts, projectile and enemy editing with
   previews, realm open/close/collapse, dungeon portals, player moderation. Kept in `tuning.cfg`.
   Next: per-item stat editing, "save to pack", graphs.
+- Balance caps (2026-12-13, protocol 43): healing-per-second cap per class, soft caps on every
+  stacked enchantment effect, per-class caps on stats from gear, gentler ability heals; and
+  three alternative ability styles per class, swapped mid-fight with the pack keys.
 - UI overhaul (dark slate, tabs, minimap icons, drag preview, settings), cursors, audio with
   Austin's music and voice lines.
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,
@@ -48,7 +51,7 @@ Everything from Austin's long message of 2026-12-12 has landed (coins and repric
 instances, permadeath/Graveyard/elixirs, clans/mute/minimap, missions/events/battle pass, and
 this documentation). Now:
 
-- 2026-12-13 fixes (protocol 43): event boss banner trimmed and shown only in its realm until
+- 2026-12-13 fixes (protocol 44): event boss banner trimmed and shown only in its realm until
   the boss is in sight, blue minimap skull, real realm name in the event notice; bank coin icon
   for big stacks; Market buy limits account-wide; forge Scrap (15% back); "Nexus" gone from realm
   names. Enchant caps and alternate abilities are a separate job.

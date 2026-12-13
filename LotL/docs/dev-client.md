@@ -46,7 +46,8 @@ unchanged). Where each is applied (`World::tune`, `crates/kernel/src/world.rs`):
   the change), player respawn.
 - **Combat** (client predicts these too, from `S_LIVE`): weapon damage, ability damage, healing,
   fire rate (`Tune::fire_period`), move speed (`Tune::move_speed`), mana cost and cooldown
-  (`Tune::ability_cost`). Per class: damage, fire rate, ability.
+  (`Tune::ability_cost`), and the healing cap (`heal_cap`, 2026-12-13: scales every class's
+  healing-per-second budget, `class::HEAL_CAP_PCT`). Per class: damage, fire rate, ability.
 - **Loot**: gear, potion, material, elixir and Gold Pouch drop rates, dungeon portal drops,
   dungeon loot bonus (150%), bag lifetime, loot share line (5%), helper XP (50%).
 - **Economy**: daily gold, starting gold, Market tax (`Exchange::tax_pct`, shown in the client),

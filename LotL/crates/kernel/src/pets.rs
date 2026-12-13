@@ -222,7 +222,8 @@ impl World {
                         if now < max {
                             let add = (max * pet::percent(power) / 100).max(1);
                             if kind == MEND {
-                                ch.hp = (ch.hp + add).min(max);
+                                // Within the owner's healing cap, like any heal over time.
+                                ch.soak(add);
                             } else {
                                 ch.mp = (ch.mp + add).min(max);
                             }

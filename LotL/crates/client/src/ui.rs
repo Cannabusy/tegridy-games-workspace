@@ -843,7 +843,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let spec = item::fire_spec(g.class, g.equip[0]);
             for line in [
                 format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, def.weapon.range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
-                format!("Ability: {} ({} MP)", def.ability.name, g.tune.ability_cost(item::ability_cost(g.class, g.equip[1])).0),
+                format!("Ability: {} ({} MP)", item::worn_ability(g.class, g.equip[1]).name, g.tune.ability_cost(item::ability_cost(g.class, g.equip[1])).0),
             ] {
                 if ly + 16 > quick_y - 4 {
                     break;
@@ -1542,7 +1542,7 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
                 lines.push((format!("{}: fires {} of {}-{} damage, plus the tier bonus", it.kind_name(), shots, w.dmg.0, w.dmg.1), FROST));
             }
             item::ABILITY => {
-                let a = &cd.ability;
+                let a = class::ability_style(c0, it.mods.variant);
                 lines.push((format!("{}: {}", a.name, a.what), FROST));
                 lines.push((format!("Costs {} mana", a.cost), SOFT));
             }

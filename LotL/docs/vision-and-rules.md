@@ -119,6 +119,14 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - Classes with similar weapon, ability or armour types **share equipment families** (plate,
   leather, greatswords...). Apply when adding or changing classes; deduplicate gear that is
   duplicated per class in Shop/Market (2026-12-12).
+- (2026-12-13) **Balance with caps, but leave room for lucky rolls**: enchantments, healing
+  (abilities, pets, enchantments) and stats have per-class caps checked against the reference
+  game, so no one build (e.g. a healer outhealing a final boss standing still) breaks the game,
+  while high rolls can still make strong builds. *Built 2026-12-13* as soft caps (gameplay.md
+  "Caps").
+- (2026-12-13) **Alternative abilities per class**, swapped mid-fight with the number keys, for
+  different jobs (damage, stasis, healing, speed, berserk...). *Built 2026-12-13* as ability
+  styles: ability items in other styles, swapped with the pack keys.
 - (2026-12-12) **Ninja is the next class**; 4-6 more classes after that. Existing classes may
   change, but only after the full game loop is done.
 

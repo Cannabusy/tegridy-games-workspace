@@ -1669,7 +1669,50 @@ game. Full description: [docs/dev-client.md](docs/dev-client.md).
   `protocol dev`, `server dev`. Whole suite green (the audio ducking test is timing-sensitive and
   failed once while a server was running on the same machine; it passes alone).
 
-### Event boss UI, bank coins, account buy limits, forge Scrap, no "Nexus" (2026-12-13, protocol 43)
+### 2026-12-13: balance caps and ability styles (protocol 43)
+
+Austin: a Paladin with only an enchanted ring and sword outhealed the Abyss's last boss
+standing still. He asked for caps on enchantments and healing (checked against how the
+reference game balances classes), still leaving room for rare high rolls, and for alternative
+abilities per class, swapped mid-fight with the number keys.
+
+What made the outheal: Mend healed `40 + 3 x WIS` times Wisdom-past-50 times +20% a tier every
+1.5 s (about 1,000 a cast with Attuned), mana came back from Siphoning on every hit, and life
+steal, Regenerating and Bloodpact stacked across sword and ring with no limit.
+
+- **Healing cap** (`class::HEAL_CAP_PCT`, `Character::soak`, `heal_left`): everything that
+  heals over time (Vitality and enchantment regeneration, the Healing status, life steal,
+  ability heals received, pet Mend) draws on a budget of a share of max health a second
+  (Paladin 8%, Death Knight 7%, Knight/Riot 6%, the rest 5%; refilled five times a second, holds
+  one second). Past it healing counts for a quarter (`OVERHEAL_PCT`). Potions, Second Wind and
+  town do not count. Dev knob `heal_cap` (Combat tab, 100%).
+- **Enchantment caps** (`item::effect_cap`, `item::capped`, `class::soft_cap`): each effect is
+  summed over the worn items, then soft-capped: full up to the cap, half past it, never more
+  than half again. Life steal 6, mana leech 3, HP regen 6, MP regen 4, damage 40, fire rate 30,
+  crit 25, potency 35, thrift/haste 30, Attuned 15, Relative/Convert 30 per stat, procs 15, and
+  more. `Character::worn_sum` applies them; `fire_spec` and `ability_cost` too.
+- **Gear caps per class** (`class::GEAR_CAP`): what worn gear adds to each stat (bases and
+  enchantments) is soft-capped per class, like the reference game's per-class maximums: room in
+  a class's strengths, little in its weaknesses (Paladin VIT 15, Knight VIT 25...).
+- **Ability heal formula**: `(heal + WIS) x Wisdom-past-50 x (100 + 15 x tier)%`; Mend's
+  cooldown 1.5 s -> 2 s. A T5 Mend at 75 WIS heals about 270.
+- **Ability styles** (`class::ABILITY_STYLES`, `STYLE_NAMES`, `item::worn_ability`): every class's
+  ability item comes in three more styles besides the standard one, stored in the item's
+  `variant` bits (so the Market and bank keep them; the forge keeps them). Named "<item> of
+  <style>". Half of ability drops are styled. One for each way to play: Paladin Valor
+  (allies Berserk), Swiftness (allies Speedy), Warding (allies Armored + small heal); Knight
+  Bulwark, Rally, Sunder; Soldier Flashbang, Smoke, Incendiary; Archer Volley, Haste, Snare;
+  Gunslinger Execution, Quickdraw, Ricochet; Death Knight Dread, Blood Rite, Grasp; Hunter Siege
+  Bolt, Barbs, Pinning; Riot Officer Taser, Hold the Line, Tear Gas.
+- **Swapping**: no new UI. The pack keys (1-0, -, =) already equip what is in that slot, so a
+  player keeps two or three ability items in the first pack slots and presses its number. The
+  cooldown is the character's, so a swap never resets it. Kernel, client prediction, bots and the
+  tooltip read the worn style.
+- Tests: `crates/kernel/tests/balance.rs` (the stacked Paladin now heals ~68/s on 602 max HP with
+  a 48/s cap, gear caps, swapping and cooldown, every style named and dropping, soft caps).
+- All numbers are Claude's first pass, open to Austin's tuning (the `heal_cap` knob covers the
+  biggest one live).
+### Event boss UI, bank coins, account buy limits, forge Scrap, no "Nexus" (2026-12-13, protocol 44)
 
 Austin's list of 2026-12-13 (bullets 1-5; enchant caps and alternate abilities are another job).
 
@@ -1694,7 +1737,7 @@ Austin's list of 2026-12-13 (bullets 1-5; enchant caps and alternate abilities a
   get 15% of its making cost back (workbench cost of its tier plus the forge ore its rarity took,
   rounded, at least 1 ore), only if it all fits. Materials minted through the ledger. Test
   `the_forge_scraps_pack_gear_for_a_share_of_its_making`. Headless: `--station scrap`.
-- **Realm names**: "Nexus" removed (54 names). Shared list, so protocol 43.
+- **Realm names**: "Nexus" removed (54 names). Shared list, so protocol 44 (merged after the balance-caps round, which took 43).
 - Checked on a local server at `--size 2560x1369`: banner in the event's realm, blue skull on the
   minimap, the Scrap tab, the bank coin pile. `cargo test --release` green (the audio ducking test
   failed once while the server was starting and passes alone).
