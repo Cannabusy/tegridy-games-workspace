@@ -56,6 +56,14 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
+**Master audit against the reference (2026-12-13)**: seven phases and Austin's open questions
+live in the Claude Doc https://claude.ai/artifact/4LL2jBvshPttCiWQXvE8Qu . Phase 1 (combat
+engine) so far: Stasis, Invulnerable, Petrified, Unstable, Darkness, in-combat regeneration,
+armour-piercing and wall-passing shots (protocol 52). Phase 1 still open: delayed
+acceleration with a speed limit, delayed/stopping turns, homing, looping paths, beams, and
+per-enemy immunity flags. Then phase 2 class abilities, 3 boss toolkit, 4 items, 5 economy,
+6 world, 7 polish.
+
 Everything from Austin's long message of 2026-12-12 has landed (coins and repricing,
 instances, permadeath/Graveyard/elixirs, clans/mute/minimap, missions/events/battle pass, and
 this documentation). Now:

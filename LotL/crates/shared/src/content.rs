@@ -279,6 +279,8 @@ fn read_shot(o: &Json) -> Result<ShotDef, String> {
         radius_x10: int(o, "radius", 10.0, None, (1, 50))? as i32,
         path,
         pierce: flag(o, "pierce"),
+        armor_pierce: flag(o, "armor_pierce"),
+        passes_cover: flag(o, "passes_cover"),
         shape: SHAPES[one_of(o, "shape", &SHAPE_NAMES, Some(0))?],
         color: color(o, "color", 0xFFFFFF)?,
         spin: flag(o, "spin"),
@@ -701,7 +703,7 @@ impl Content {
     /// Two shots that fly the same way (only their look differs).
     pub fn flies_like(&self, a: u8, b: u8) -> bool {
         let (a, b) = (self.shot(a), self.shot(b));
-        (a.speed_x10, a.life, a.radius_x10, a.path, a.pierce) == (b.speed_x10, b.life, b.radius_x10, b.path, b.pierce)
+        (a.speed_x10, a.life, a.radius_x10, a.path, a.pierce, a.armor_pierce, a.passes_cover) == (b.speed_x10, b.life, b.radius_x10, b.path, b.pierce, b.armor_pierce, b.passes_cover)
     }
 
     /// The shot a worn weapon fires: the first `weapon_fx` rule it matches that flies like
@@ -848,6 +850,12 @@ impl Content {
                     f.extend([("shape", s(SHAPE_NAMES[SHAPES.iter().position(|x| *x == d.shape).unwrap_or(0)])), ("color", hex(d.color)), ("path", path)]);
                     if d.pierce {
                         f.push(("pierce", Json::Bool(true)));
+                    }
+                    if d.armor_pierce {
+                        f.push(("armor_pierce", Json::Bool(true)));
+                    }
+                    if d.passes_cover {
+                        f.push(("passes_cover", Json::Bool(true)));
                     }
                     if d.spin {
                         f.push(("spin", Json::Bool(true)));

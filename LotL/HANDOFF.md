@@ -2015,3 +2015,13 @@ the admin is in to fill it, and the dev client's standard settings in the in-gam
 - Not done: bots that follow an admin around (summon only), per-class knobs in the panel.
 - Checked headless at `--size 2560x1369` (players, bots in a realm 76 -> 126/200, tuning pages,
   boosts). Rename and admin grant checked against the save file and `admins.txt`.
+
+### 2026-12-13: master audit, phase 1 first slice (protocol 52)
+
+Austin asked for everything audited against his reference pack, in phases, with questions for
+him: the audit is a Claude Doc (link in docs/roadmap.md "In progress"). First code from it:
+status ids 21-25 in `shared/src/status.rs` (Stasis, Invulnerable, Petrified, Unstable,
+Darkness), `status::aim` (Unstable), `status::frozen` / `untouchable`, half Vitality healing
+for 7 s after a hit, `Monster::stasis_free`, `ShotDef::armor_pierce` and `passes_cover`
+(content flags + dev client fields), `render::darkness` on the client, the Mage's Banish gives
+Stasis. Tests: `kernel/tests/status.rs`. Details in docs/gameplay.md "Status effects".

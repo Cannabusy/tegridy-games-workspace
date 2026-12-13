@@ -53,6 +53,34 @@ impl View {
     }
 }
 
+/// Darkness (`status::DARKNESS`): everything further than a few tiles from the character goes
+/// black, with a dimmer band at the edge. Drawn over the world and under the HUD.
+pub fn darkness(c: &mut Canvas, view: &View, x: f32, y: f32) {
+    let (px, py) = view.at(x, y);
+    let (clear, dim) = (view.tile * 3.0, view.tile * 4.2);
+    let (w, h) = (view.w as i32, view.h as i32);
+    const BAND: i32 = 3;
+    let mut row = 0;
+    while row < h {
+        let dy = row as f32 + BAND as f32 * 0.5 - py;
+        // Half-width of each circle on this row (0 when the row misses it).
+        let half = |r: f32| if dy.abs() < r { (r * r - dy * dy).sqrt() } else { 0.0 };
+        let (a, b) = (half(clear), half(dim));
+        let (l2, l1, r1, r2) = ((px - b) as i32, (px - a) as i32, (px + a) as i32, (px + b) as i32);
+        let mut span = |from: i32, to: i32, alpha: u32| {
+            let (from, to) = (from.clamp(0, w), to.clamp(0, w));
+            if to > from {
+                c.shade(from, row, to - from, BAND, 0x05060A, alpha);
+            }
+        };
+        span(0, l2, 245);
+        span(l2, l1, 150);
+        span(r1, r2, 150);
+        span(r2, w, 245);
+        row += BAND;
+    }
+}
+
 enum Draw<'a> {
     /// A piece of scenery (`decor.rs`).
     Decor(usize),

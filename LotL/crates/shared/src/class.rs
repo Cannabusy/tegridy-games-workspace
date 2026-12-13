@@ -237,7 +237,7 @@ pub struct Ability {
 pub const NO_STATUS: u8 = 255;
 const NONE_FOR: (u8, u8) = (NO_STATUS, 0);
 
-use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, BLEEDING, CURSED, DAMAGING, EXPOSED, HEALING, INSPIRED, INVISIBLE, PARALYZED, SLOWED, SPEEDY, WEAK};
+use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, BLEEDING, CURSED, DAMAGING, EXPOSED, HEALING, INSPIRED, INVISIBLE, PARALYZED, SLOWED, SPEEDY, STASIS, WEAK};
 
 const NO_ABILITY: Ability = Ability {
     name: "",
@@ -413,7 +413,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [105, 130, 13, 2, 12, 13, 8, 17],
         gain: [(20, 26), (6, 11), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
-        ability: Ability { name: "Banish", item: "Orb", what: "A ring where you aim that holds enemies still", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 18, dmg_per_level: 2, stun: 100, reach: tiles(8), ..NO_ABILITY },
+        ability: Ability { name: "Banish", item: "Orb", what: "A ring where you aim that puts enemies in Stasis", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 18, dmg_per_level: 2, reach: tiles(8), on_hit: (STASIS, 30), ..NO_ABILITY },
     },
     ClassDef {
         name: "Witch",

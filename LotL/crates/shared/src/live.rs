@@ -42,11 +42,13 @@ const fn num(key: &'static str, label: &'static str, min: i32, max: i32, step: i
     Field { key, label, kind: Kind::Num { min, max, step, div } }
 }
 
-pub const SHOT_FIELDS: [Field; 11] = [
+pub const SHOT_FIELDS: [Field; 13] = [
     num("speed", "Speed", 1, 600, 5, 10),
     num("life", "Life (ticks)", 1, 600, 1, 1),
     num("radius", "Hit size", 1, 50, 1, 10),
     Field { key: "pierce", label: "Pierce", kind: Kind::Flag },
+    Field { key: "armor_pierce", label: "Ignores DEF", kind: Kind::Flag },
+    Field { key: "passes_cover", label: "Through walls", kind: Kind::Flag },
     Field { key: "path", label: "Path", kind: Kind::Pick(&PATH_NAMES) },
     num("path_a", "Path amount", -7200, 7200, 5, 1),
     num("path_b", "Path period", 2, 600, 1, 1),
@@ -242,6 +244,8 @@ pub fn get(c: &Content, key: &str) -> Option<String> {
                 "life" => s.life.to_string(),
                 "radius" => s.radius_x10.to_string(),
                 "pierce" => (s.pierce as u8).to_string(),
+                "armor_pierce" => (s.armor_pierce as u8).to_string(),
+                "passes_cover" => (s.passes_cover as u8).to_string(),
                 "path" => PATH_NAMES[s.path.index()].to_string(),
                 "path_a" => match s.path {
                     Path::Wave { amp_x100, .. } => amp_x100,
@@ -341,6 +345,8 @@ fn set(c: &mut Content, base: &Content, sprites: &[ShotSprite], key: &str, v: &s
                     }
                 }
                 "pierce" => s.pierce = parse_flag(v),
+                "armor_pierce" => s.armor_pierce = parse_flag(v),
+                "passes_cover" => s.passes_cover = parse_flag(v),
                 "path" => {
                     let Some(k) = pick(&PATH_NAMES, v) else { return false };
                     if k != s.path.index() {

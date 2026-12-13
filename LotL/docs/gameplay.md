@@ -174,6 +174,10 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - Hit circle 0.34 tiles (`CHAR_HIT_X100` 34); a character's position is the middle of its body.
 - **No PvP** (`PVP_ENABLED = false`): shots pass through players. The old 1v1 lock and PvP code
   sits behind the switch.
+- A shot in `content/world.json` can carry `"armor_pierce": true` (its damage ignores DEF, for
+  players' and enemies' bullets alike) and `"passes_cover": true` (flies through walls). Both are
+  flags in the dev client's Projectiles tab. No shipped shot uses them yet (phase 3 and 4 of
+  the master audit).
 - Every enemy bullet **pierces characters** (groups can't body-block boss fire); each bullet
   hurts each character once (`Character::pierced_by`).
 - Firing from `item::fire_spec` (shots, spread, rate, range, pierce), ability cost/cooldown from
@@ -191,9 +195,18 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 
 ## Status effects (`shared/src/status.rs`)
 
-20 effects: Armored, Berserk, Damaging, Energized, Healing, Speedy, Inspired, Invincible; Armor
+26 effects: Armored, Berserk, Damaging, Energized, Healing, Speedy, Inspired, Invincible; Armor
 Broken, Bleeding, Cursed, Dazed, Exposed, Quiet, Sick, Silenced, Slowed, Stunned, Weak,
-Paralyzed. Rules are shared so the client predicts them. Sources: abilities, enemy
+Paralyzed; Invisible; and from the 2026-12-13 master audit (protocol 52): **Stasis** (monsters
+only: cannot act or be hurt; then immune to it for `STASIS_IMMUNE_SECS` 4 s; bosses immune; the
+Mage's Banish), **Invulnerable** (takes no damage, still acts: for boss transitions),
+**Petrified** (no moving, attacking or casting, 10% less damage taken; hard CC),
+**Unstable** (weapon volleys stray up to 30 degrees, `status::aim`, the same on client and
+server because the offset comes from the aim alone), **Darkness** (the client blacks out
+everything past ~3 tiles, `render::darkness`). Any of them can be an enemy attack's
+`"inflict"` (`"unstable"`, `"darkness"`, `"petrified"`). **In combat**: for
+`status::IN_COMBAT_SECS` 7 s after being hit, Vitality heals at half speed (not a status chip).
+Not built: Confused, Blind, Hexed, Drunk, Hallucinating (see the master audit). Rules are shared so the client predicts them. Sources: abilities, enemy
 `"inflict"` in enemies.json, weapon procs, tinctures (Fury = Damaging, Warding = Armored).
 Bosses are immune to stun, paralyze, slow and daze. **Hard CC** (Stunned, Paralyzed, Silenced,
 Dazed) on players lasts at most 1 s and can't land again for 10 s; only bosses' last phases

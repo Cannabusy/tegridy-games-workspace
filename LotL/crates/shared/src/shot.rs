@@ -80,6 +80,10 @@ pub struct ShotDef {
     pub radius_x10: i32,
     pub path: Path,
     pub pierce: bool,
+    /// Its damage ignores Defence (statuses that change damage taken still count).
+    pub armor_pierce: bool,
+    /// Flies through walls.
+    pub passes_cover: bool,
     pub shape: Shape,
     pub color: u32,
     /// The shape spins as it flies.
@@ -142,7 +146,7 @@ pub const LUTE_NOTE: u8 = 15;
 
 impl ShotDef {
     pub fn new(id: &str, name: &str) -> ShotDef {
-        ShotDef { id: id.into(), name: name.into(), speed_x10: 80, life: 40, radius_x10: 3, path: Path::Straight, pierce: false, shape: Shape::Orb, color: 0xFF5A6E, spin: false, sprite: None }
+        ShotDef { id: id.into(), name: name.into(), speed_x10: 80, life: 40, radius_x10: 3, path: Path::Straight, pierce: false, armor_pierce: false, passes_cover: false, shape: Shape::Orb, color: 0xFF5A6E, spin: false, sprite: None }
     }
 
     /// Distance a tick, in fixed point.

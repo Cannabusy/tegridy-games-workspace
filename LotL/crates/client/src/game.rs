@@ -1239,7 +1239,7 @@ impl Game {
             self.vols.push(Vol {
                 origin: self.pos,
                 start: now_tick,
-                base: c.aim,
+                base: status::aim(c.aim, self.smask()),
                 spread: ring_spread(spec.shots, spec.spread),
                 count: spec.shots,
                 shot: self.content.weapon_shot(self.equip[0], w.shot_in(&self.content)),
@@ -1384,7 +1384,7 @@ impl Game {
                 }
                 let (bx, by) = v.bullet(def, i, age);
                 let was = v.live;
-                if map.tile(bx as i32, by as i32) == terrain::WALL {
+                if !def.passes_cover && map.tile(bx as i32, by as i32) == terrain::WALL {
                     v.live &= !(1 << i);
                 } else if hostile {
                     // Enemy bullets pierce (the kernel hurts each character once): they fly on.

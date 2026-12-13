@@ -46,6 +46,8 @@ pub const NONE: u32 = u32::MAX;
 pub const PUBLIC: u32 = u32::MAX - 1;
 /// How long a permadeath's bags lie there for anyone to find.
 pub const PUBLIC_BAG_TTL: u32 = secs(300);
+/// After Stasis wears off, a monster cannot be put in Stasis again for this long.
+pub const STASIS_IMMUNE_SECS: u32 = 4;
 
 /// A character that died for good (`World::fall_for_good`), as it was: for the Graveyard.
 #[derive(Clone, Copy, Debug)]
@@ -689,6 +691,8 @@ pub struct Monster {
     pub respawn_at: u32,
     /// Stunned until this tick: no moving, no firing.
     pub stun_until: u32,
+    /// Stasis cannot land again before this tick (it lasts, then the monster is immune a while).
+    pub stasis_free: u32,
     /// Status effects, ticks left of each (`status::*`): what players' hits put on it.
     pub status: status::Statuses,
     /// Where it is walking to get around a wall, when `way_on`; see `kernel::nav`.
@@ -749,7 +753,7 @@ pub const V_WEAPON: u8 = 8;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0 };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0 };
         m.hp = m.max_hp(content);
         m
     }
@@ -953,6 +957,8 @@ pub struct World {
     pub spawned: Vec<V2>,
     /// The volleys created this tick, in full: replication sends each one once as an event.
     pub new_volleys: Vec<Volley>,
+    /// The hit being applied ignores Defence: set round a bullet's hit by the volley step.
+    armor_pierce: bool,
     commands: Vec<(u32, Command)>,
     char_grid: Grid,
     /// Every living online character, town included: what residents steer around.
@@ -1300,6 +1306,7 @@ impl World {
             stats: TickStats::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
+            armor_pierce: false,
             commands: Vec::new(),
             char_grid: Grid::new(side, 2),
             crowd_grid: Grid::new(side, 2),
@@ -1615,6 +1622,11 @@ impl World {
         self.hurt_monster(idx, owner, dmg, 0, true);
     }
 
+    /// Put a status effect on a monster as if a hit had given it. For tools and tests.
+    pub fn afflict(&mut self, idx: u32, which: u8, secs_x10: u32) {
+        self.inflict_monster(idx, which, secs_x10);
+    }
+
     pub fn set_online(&mut self, id: u32, on: bool) {
         let spawn = self.spawn_point(id);
         self.away_since[id as usize] = self.tick as i64;
@@ -1873,7 +1885,9 @@ impl World {
                     // Energized; Sick stops all of the health, Quiet all of the mana, and
                     // Bleeding stops Vitality and drains 20 a second (never the last point).
                     let m = c.smask();
-                    let mut hp_milli = if status::has(m, status::BLEEDING) { 0 } else { hp_regen_milli(c.stats[VIT]) };
+                    // In combat (hit within the last seconds): Vitality heals at half speed.
+                    let fighting = c.last_hit != 0 && tick - c.last_hit < secs(status::IN_COMBAT_SECS);
+                    let mut hp_milli = if status::has(m, status::BLEEDING) { 0 } else { hp_regen_milli(c.stats[VIT]) / if fighting { 2 } else { 1 } };
                     hp_milli += 1000 * c.worn_sum(Effect::RegenHp).max(0) as u32 + if status::has(m, status::HEALING) { 20_000 } else { 0 };
                     if status::has(m, status::SICK) {
                         hp_milli = 0;
@@ -1911,7 +1925,7 @@ impl World {
                 let shot = Volley {
                     origin: c.pos,
                     start: tick,
-                    base: c.input.aim,
+                    base: status::aim(c.input.aim, c.smask()),
                     spread: ring_spread(spec.shots, spec.spread),
                     count: spec.shots,
                     shot: shot_id,
@@ -2136,6 +2150,7 @@ impl World {
                     }
                 }
                 (m.hp, m.clock, m.way_on, m.stuck) = (max_hp, 0, false, false);
+                status::step(&mut m.status);
                 self.monsters[i] = m;
                 continue;
             }
@@ -2157,7 +2172,7 @@ impl World {
                 }
             }
             status::step(&mut m.status);
-            if tick < m.stun_until {
+            if tick < m.stun_until || status::frozen(status::mask(&m.status)) {
                 self.monsters[i] = m;
                 continue;
             }
@@ -2322,7 +2337,7 @@ impl World {
                     continue;
                 }
                 let (p0, p1) = (shot_pos(sd, v.origin, v.angle(b), b, age - 1), shot_pos(sd, v.origin, v.angle(b), b, age));
-                if p1.x < 0 || p1.y < 0 || p1.x >= side || p1.y >= side || self.terrain.at(p1) == terrain::WALL {
+                if p1.x < 0 || p1.y < 0 || p1.x >= side || p1.y >= side || !sd.passes_cover && self.terrain.at(p1) == terrain::WALL {
                     live &= !bit;
                     continue;
                 }
@@ -2347,7 +2362,9 @@ impl World {
                         let c = &mut self.chars[h as usize];
                         c.pierced_by.rotate_right(1);
                         c.pierced_by[0] = key;
+                        self.armor_pierce = sd.armor_pierce;
                         self.hurt_character(h, v.dmg);
+                        self.armor_pierce = false;
                         if v.inflict != u8::MAX && self.chars[h as usize].smask() & 1 << status::INVINCIBLE == 0 {
                             let c = &mut self.chars[h as usize];
                             status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
@@ -2379,7 +2396,9 @@ impl World {
                         } else {
                             live &= !bit;
                         }
+                        self.armor_pierce = sd.armor_pierce;
                         self.hurt_monster(hit, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
+                        self.armor_pierce = false;
                         if v.inflict != u8::MAX {
                             self.inflict_monster(hit, v.inflict, v.inflict_x10 as u32);
                         }
@@ -2569,7 +2588,9 @@ impl World {
         let dmg = self.pet_guard(id, dmg);
         let c = &mut self.chars[id as usize];
         // Defence, and Armored, Armor Broken, Exposed, Cursed and Invincible.
-        c.hp -= status::damage_taken(dmg, c.stats[DEF] as i32, status::mask(&c.status));
+        // An armour-piercing bullet (`ShotDef::armor_pierce`) ignores the Defence.
+        let def = if self.armor_pierce { 0 } else { c.stats[DEF] as i32 };
+        c.hp -= status::damage_taken(dmg, def, status::mask(&c.status));
         c.last_hit = tick;
         c.combat_until = tick + TELEPORT_CALM;
         c.hits_taken += 1;
@@ -2609,9 +2630,16 @@ impl World {
     /// Put a status effect on a monster, unless it is a boss and immune to that one.
     fn inflict_monster(&mut self, idx: u32, which: u8, secs_x10: u32) {
         let content = self.content.clone();
+        let tick = self.tick;
         let m = &mut self.monsters[idx as usize];
         if m.respawn_at != 0 || content.monster(m.kind).boss && status::boss_immune(which) {
             return;
+        }
+        if which == status::STASIS {
+            if tick < m.stasis_free {
+                return;
+            }
+            m.stasis_free = tick + status::ticks(secs_x10) as u32 + secs(STASIS_IMMUNE_SECS);
         }
         status::give(&mut m.status, which, status::ticks(secs_x10));
     }
@@ -2620,6 +2648,7 @@ impl World {
         let tick = self.tick;
         let seed = self.cfg.seed;
         let content = self.content.clone();
+        let ap = self.armor_pierce;
         let (mut dmg, mut stun) = (dmg, stun);
         // The weapon's on-hit enchantments, and a ring's. Each hit rolls its own chances.
         let mods = if weapon { self.chars.get(owner as usize).map(|c| (c.weapon_mods(), item::item(c.equip[3]).map_or(item::Mods::default(), |i| i.mods))) } else { None };
@@ -2650,7 +2679,7 @@ impl World {
                     procs.push((st, v));
                 }
             }
-            let dealt = status::damage_taken(dmg, monster_def(m.tier), status::mask(&m.status)).min(m.hp.max(0));
+            let dealt = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.tier) }, status::mask(&m.status)).min(m.hp.max(0));
             for (k, (st, chance)) in procs.into_iter().enumerate() {
                 if (below(mix(r ^ (k as u64 + 1) * 0x51), 100) as i32) < chance {
                     self.inflict_monster(idx, st, item::inflict_secs_x10(st));
@@ -2665,9 +2694,13 @@ impl World {
                 c.mp = (c.mp + leech).min(c.max_mp());
             }
         }
+        // In Stasis or Invulnerable nothing lands: no damage, no stun, no loot share.
+        if status::untouchable(status::mask(&self.monsters[idx as usize].status)) {
+            return;
+        }
         let m = &mut self.monsters[idx as usize];
         let def = content.monster(m.kind);
-        let taken = status::damage_taken(dmg, monster_def(m.tier), status::mask(&m.status)).max(1);
+        let taken = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.tier) }, status::mask(&m.status)).max(1);
         // Who hurt it, for sharing its loot and XP (only what it really lost counts).
         if (owner as usize) < self.chars.len() {
             let real = taken.min(m.hp.max(0));

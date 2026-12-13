@@ -887,6 +887,9 @@ fn main() {
             if settings.chat_bubbles {
                 render::bubbles(&mut canvas, &art, g, &view, now, alpha, settings.chat_filter);
             }
+            if lw_shared::status::has(g.smask(), lw_shared::status::DARKNESS) {
+                render::darkness(&mut canvas, &view, me.0, me.1);
+            }
             meter.sprites = g.ents.len() + 1;
             meter.bullets = g.vols.iter().map(|v| v.live.count_ones() as usize).sum();
             hud.keys = settings.keys;

@@ -6,7 +6,7 @@
 
 use crate::class::TICK_HZ;
 
-pub const COUNT: usize = 21;
+pub const COUNT: usize = 26;
 pub type Statuses = [u16; COUNT];
 
 // Positive.
@@ -56,28 +56,49 @@ pub const PARALYZED: u8 = 19;
 /// Positive, though it sits after the negative ones (ids are never renumbered).
 pub const INVISIBLE: u8 = 20;
 
+/// Monsters only: held outside the world. It cannot move, attack or be hurt (a Mage's orb).
+pub const STASIS: u8 = 21;
+/// Takes no damage, but still acts (a boss between phases).
+pub const INVULNERABLE: u8 = 22;
+/// Turned to stone: cannot move, attack or cast, and takes a tenth less damage.
+pub const PETRIFIED: u8 = 23;
+/// Weapon shots fly off at an angle that changes with every aim.
+pub const UNSTABLE: u8 = 24;
+/// The player sees only a small circle around the character. Nothing else changes.
+pub const DARKNESS: u8 = 25;
+
 pub const NAMES: [&str; COUNT] = [
     "Armored", "Berserk", "Damaging", "Energized", "Healing", "Speedy", "Inspired", "Invincible", "Armor Broken", "Bleeding", "Cursed", "Dazed", "Exposed", "Quiet", "Sick", "Silenced", "Slowed",
-    "Stunned", "Weak", "Paralyzed", "Invisible",
+    "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness",
 ];
 /// For the HUD: good ones cool, bad ones warm.
 pub const COLORS: [u32; COUNT] = [
     0xB8C8DC, 0xFF6A3A, 0xFF3A6A, 0x7AD7FF, 0x6AFF8A, 0xFFE15A, 0xC9A8FF, 0xFFFFFF, 0xA86AFF, 0xFF4040, 0x9A3AFF, 0xD0C060, 0xFF9AC0, 0x7A8AA0, 0x80C040, 0x6070A0, 0x60A0FF,
-    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8,
+    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8, 0x8AE0E0, 0xF0F0C0, 0xA09080, 0xFF8A4A, 0x6A5A90,
 ];
 /// The ids content files use (`"inflict": "slowed"`).
 pub const IDS: [&str; COUNT] = [
     "armored", "berserk", "damaging", "energized", "healing", "speedy", "inspired", "invincible", "armor-broken", "bleeding", "cursed", "dazed", "exposed", "quiet", "sick", "silenced", "slowed",
-    "stunned", "weak", "paralyzed", "invisible",
+    "stunned", "weak", "paralyzed", "invisible", "stasis", "invulnerable", "petrified", "unstable", "darkness",
 ];
 
 pub const fn positive(s: u8) -> bool {
-    s < ARMOR_BROKEN || s == INVISIBLE
+    s < ARMOR_BROKEN || s == INVISIBLE || s == INVULNERABLE
 }
 
 /// What bosses shrug off (RotMG's "Immune"): nothing that would stop or slow them.
 pub const fn boss_immune(s: u8) -> bool {
-    matches!(s, STUNNED | PARALYZED | SLOWED | DAZED)
+    matches!(s, STUNNED | PARALYZED | SLOWED | DAZED | STASIS | PETRIFIED)
+}
+
+/// A monster under one of these does nothing at all this tick.
+pub const fn frozen(mask: u32) -> bool {
+    has(mask, STASIS) || has(mask, PETRIFIED)
+}
+
+/// Nothing can hurt it.
+pub const fn untouchable(mask: u32) -> bool {
+    has(mask, INVINCIBLE) || has(mask, INVULNERABLE) || has(mask, STASIS)
 }
 
 /// Seconds to ticks.
@@ -95,7 +116,7 @@ pub fn give(s: &mut Statuses, which: u8, ticks: u16) {
 /// The effects that take control away (no moving, no attacking or no casting). On a player
 /// they last at most `HARD_MAX_X10` tenths of a second and cannot land again for
 /// `HARD_GUARD_X10` tenths after they wear off, so they never chain.
-pub const HARD: [u8; 4] = [STUNNED, PARALYZED, SILENCED, DAZED];
+pub const HARD: [u8; 5] = [STUNNED, PARALYZED, SILENCED, DAZED, PETRIFIED];
 pub const HARD_MAX_X10: u32 = 10;
 pub const HARD_GUARD_X10: u32 = 100;
 
@@ -143,7 +164,7 @@ pub fn spd(spd: u16, mask: u32) -> u16 {
 
 /// A move speed after Speedy and Paralyzed.
 pub fn move_speed(base: crate::fx::Fx, mask: u32) -> crate::fx::Fx {
-    if has(mask, PARALYZED) {
+    if has(mask, PARALYZED) || has(mask, PETRIFIED) {
         0
     } else if has(mask, SPEEDY) && !has(mask, SLOWED) {
         base * 3 / 2
@@ -168,12 +189,28 @@ pub fn far(far: u8, mask: u32) -> u8 {
     if has(mask, INSPIRED) { (far + 2).min(7) } else { far }
 }
 
+/// Half the widest angle an Unstable shot strays by (30 degrees).
+pub const UNSTABLE_SPAN: u32 = 65536 / 12;
+
+/// Where a weapon volley really goes. Unstable throws it off by up to 30 degrees either way;
+/// the offset comes from the aim alone, so the client draws exactly what the server fires.
+pub fn aim(aim: crate::fx::Angle, mask: u32) -> crate::fx::Angle {
+    if !has(mask, UNSTABLE) {
+        return aim;
+    }
+    let off = (crate::rng::mix(aim as u64 ^ 0x5EED_AB1E) % (2 * UNSTABLE_SPAN as u64 + 1)) as i32 - UNSTABLE_SPAN as i32;
+    aim.wrapping_add(off as u16)
+}
+
+/// Seconds after a hit during which Vitality heals at half speed.
+pub const IN_COMBAT_SECS: u32 = 7;
+
 pub fn can_fire(mask: u32) -> bool {
-    !has(mask, STUNNED)
+    !has(mask, STUNNED) && !has(mask, PETRIFIED)
 }
 
 pub fn can_cast(mask: u32) -> bool {
-    !has(mask, SILENCED)
+    !has(mask, SILENCED) && !has(mask, PETRIFIED)
 }
 
 /// Attack for weapon damage, and the percent the hit is scaled by.
@@ -190,7 +227,7 @@ pub fn attack(att: u16, mask: u32) -> (u16, i32) {
 /// Damage taken by something with `def` Defence: Armored, Armor Broken, Exposed and Cursed,
 /// then a tenth always lands. Invincible takes nothing.
 pub fn damage_taken(dmg: i32, def: i32, mask: u32) -> i32 {
-    if has(mask, INVINCIBLE) {
+    if untouchable(mask) {
         return 0;
     }
     let mut d = def;
@@ -203,6 +240,7 @@ pub fn damage_taken(dmg: i32, def: i32, mask: u32) -> i32 {
         d -= 20;
     }
     let after = (dmg - d).max((dmg + 9) / 10).max(1);
+    let after = if has(mask, PETRIFIED) { (after * 9 / 10).max(1) } else { after };
     if has(mask, CURSED) { after * 5 / 4 } else { after }
 }
 
@@ -244,6 +282,24 @@ mod tests {
         assert_eq!(move_speed(100, m(&[SPEEDY])), 150);
         assert_eq!(move_speed(100, m(&[SPEEDY, SLOWED])), 100);
         assert_eq!(move_speed(100, m(&[PARALYZED])), 0);
+        assert_eq!(damage_taken(60, 20, m(&[STASIS])), 0);
+        assert_eq!(damage_taken(60, 20, m(&[INVULNERABLE])), 0);
+        assert_eq!(damage_taken(60, 20, m(&[PETRIFIED])), 36);
+        assert!(!can_fire(m(&[PETRIFIED])) && !can_cast(m(&[PETRIFIED])));
+        assert_eq!(move_speed(100, m(&[PETRIFIED])), 0);
+        assert!(frozen(m(&[STASIS])) && boss_immune(STASIS) && !positive(UNSTABLE) && positive(INVULNERABLE));
+        // Unstable: never further than 30 degrees off, the same every time for one aim, and
+        // different aims stray differently.
+        assert_eq!(aim(1000, 0), 1000);
+        let mut seen = std::collections::BTreeSet::new();
+        for a in (0..65536u32).step_by(97) {
+            let got = aim(a as u16, m(&[UNSTABLE]));
+            assert_eq!(got, aim(a as u16, m(&[UNSTABLE])));
+            let off = got.wrapping_sub(a as u16) as i16 as i32;
+            assert!(off.unsigned_abs() <= UNSTABLE_SPAN, "{a}: {off}");
+            seen.insert(off);
+        }
+        assert!(seen.len() > 500);
         let mut s = [0; COUNT];
         give(&mut s, WEAK, 30);
         give(&mut s, WEAK, 10);
