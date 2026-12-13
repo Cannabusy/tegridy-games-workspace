@@ -50,6 +50,23 @@ pub const AD_SPAWN: u8 = 11;
 pub const AD_MUTE: u8 = 12;
 /// Lift the mute on the account named in `text`.
 pub const AD_UNMUTE: u8 = 13;
+/// Rename the target's character (every class of it on the account) to `text`.
+pub const AD_RENAME: u8 = 14;
+/// Give (`arg` 1) or take away (`arg` 0) admin from the target's account, or from the
+/// account named in `text`. Writes `admins.txt`.
+pub const AD_SET_ADMIN: u8 = 15;
+/// Bring up to `arg` bots (residents) to the dungeon or realm you stand in, up to its cap.
+pub const AD_SUMMON: u8 = 16;
+/// Send every bot in your dungeon or realm home to Pocket Dim.
+pub const AD_SEND_HOME: u8 = 17;
+/// Live tuning, as the dev client does it: set knob `target` to `arg` (an `i32`).
+pub const AD_KNOB: u8 = 18;
+/// Boost `target` to `arg` percent for `text` minutes (0 minutes or 100%: stop it).
+pub const AD_BOOST: u8 = 19;
+/// Put knobs back to their defaults: `text` is `tab.<n>` or `all`.
+pub const AD_RESET: u8 = 20;
+/// Open a portal to dungeon kind `arg` beside you.
+pub const AD_DUNGEON: u8 = 21;
 /// A mute's time left when it never ends on its own.
 pub const MUTE_FOREVER: u32 = u32::MAX;
 
@@ -126,6 +143,8 @@ pub struct PanelPlayer {
     pub place: String,
     /// Seconds left on their mute: 0 if not muted, `MUTE_FOREVER` until lifted.
     pub muted: u32,
+    /// Their account is on the admin list.
+    pub admin: bool,
 }
 
 /// What the panel shows.
@@ -139,6 +158,15 @@ pub struct Panel {
     pub mutes: Vec<(String, u32)>,
     /// The newest bug reports, newest first, each one line.
     pub reports: Vec<String>,
+    /// Accounts on the admin list.
+    pub admins: Vec<String>,
+    /// Where the admin stands, for bot summons: its name, players in it and its cap (cap 0:
+    /// bots can't be brought here, as in Pocket Dim or the hideout).
+    pub here: String,
+    pub here_count: u16,
+    pub here_cap: u16,
+    /// Bots (residents) online on this world.
+    pub bots: u16,
 }
 
 /// The most of each list one panel message carries.
@@ -146,6 +174,7 @@ pub const PANEL_PLAYERS: usize = 200;
 pub const PANEL_BANS: usize = 60;
 pub const PANEL_MUTES: usize = 60;
 pub const PANEL_REPORTS: usize = 30;
+pub const PANEL_ADMINS: usize = 60;
 
 impl Panel {
     pub fn encode(&self) -> Vec<u8> {
@@ -164,6 +193,7 @@ impl Panel {
             text(&mut out, &p.name, 32);
             text(&mut out, &p.place, 32);
             out.extend_from_slice(&p.muted.to_le_bytes());
+            out.push(p.admin as u8);
         }
         out.push(self.bans.len().min(PANEL_BANS) as u8);
         for b in self.bans.iter().take(PANEL_BANS) {
@@ -177,6 +207,14 @@ impl Panel {
         out.push(self.reports.len().min(PANEL_REPORTS) as u8);
         for r in self.reports.iter().take(PANEL_REPORTS) {
             text(&mut out, r, 400);
+        }
+        out.push(self.admins.len().min(PANEL_ADMINS) as u8);
+        for a in self.admins.iter().take(PANEL_ADMINS) {
+            text(&mut out, a, 32);
+        }
+        text(&mut out, &self.here, 32);
+        for n in [self.here_count, self.here_cap, self.bots] {
+            out.extend_from_slice(&n.to_le_bytes());
         }
         out
     }
@@ -209,7 +247,8 @@ impl Panel {
             let class = byte(&mut at)?;
             let level = u16_at(&mut at)?;
             let (name, place) = (text(&mut at)?, text(&mut at)?);
-            p.players.push(PanelPlayer { ch, class, level, name, place, muted: u32_at(&mut at)? });
+            let muted = u32_at(&mut at)?;
+            p.players.push(PanelPlayer { ch, class, level, name, place, muted, admin: byte(&mut at)? != 0 });
         }
         for _ in 0..byte(&mut at)? {
             p.bans.push(text(&mut at)?);
@@ -221,6 +260,11 @@ impl Panel {
         for _ in 0..byte(&mut at)? {
             p.reports.push(text(&mut at)?);
         }
+        for _ in 0..byte(&mut at)? {
+            p.admins.push(text(&mut at)?);
+        }
+        p.here = text(&mut at)?;
+        (p.here_count, p.here_cap, p.bots) = (u16_at(&mut at)?, u16_at(&mut at)?, u16_at(&mut at)?);
         Some(p)
     }
 }
@@ -255,10 +299,15 @@ mod tests {
 
         let p = Panel {
             me: 3,
-            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into(), muted: 0 }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into(), muted: 3600 }],
+            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into(), muted: 0, admin: true }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into(), muted: 3600, admin: false }],
             bans: vec!["spammer".into()],
             mutes: vec![("bob".into(), 3600), ("loud".into(), MUTE_FOREVER)],
             reports: vec!["2026-12-11 10:00  bob  Realm 1 (20, 30)  stuck in a wall".into()],
+            admins: vec!["cannabis".into()],
+            here: "Realm 1".into(),
+            here_count: 37,
+            here_cap: 200,
+            bots: 180,
         };
         assert_eq!(Panel::decode(&p.encode()), Some(p));
         assert_eq!(Panel::decode(&[S_ADMIN, 0]), None);

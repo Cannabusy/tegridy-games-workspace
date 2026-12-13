@@ -37,7 +37,10 @@ change classes. Move items between sections as work lands, with the date.
   pass (premium for gold until Steam) and a 28-day login calendar (2026-12-12, protocol 39).
 - Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles,
   clans (ranks, invites, clan chat, light blue outline and minimap dots; no parties).
-- Admin panel, bans, staff mutes, bug reports, restart warnings and update heads-up.
+- Admin panel, bans, staff mutes, bug reports, restart warnings and update heads-up. Panel tools
+  (2026-12-13, protocol 49): rename a player, give/take admin, summon bots to fill your dungeon or
+  realm (up to its cap) or send them home, open a dungeon portal, and the dev client's knobs and
+  boosts (Tuning tab). Not yet: bots that follow an admin around, per-class knobs in the panel.
 - Dev client `lotl-dev` (2026-12-12, protocol 42): admin-only live control of a running world:
   44 knobs + per-class weapon/ability tuning, timed boosts, projectile and enemy editing with
   previews, realm open/close/collapse, dungeon portals, player moderation. Kept in `tuning.cfg`.

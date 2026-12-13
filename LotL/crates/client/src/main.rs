@@ -619,8 +619,10 @@ fn main() {
                     let target = p.players.iter().find(|q| q.ch != p.me).map_or(p.me, |q| q.ch);
                     if let Some(list) = args.admin_do.take() {
                         let (first, rest) = list.split_once(';').map_or((list.as_str(), None), |(a, b)| (a, Some(b.to_string())));
-                        let mut f = first.splitn(3, ':');
-                        let (op, arg, text) = (f.next().and_then(|v| v.parse().ok()).unwrap_or(0), f.next().and_then(|v| v.parse().ok()).unwrap_or(0), f.next().unwrap_or(""));
+                        // `op:arg:text[:target]`: the target is the first other player unless given.
+                        let mut f = first.splitn(4, ':');
+                        let (op, arg, text) = (f.next().and_then(|v| v.parse().ok()).unwrap_or(0), f.next().and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) as u32, f.next().unwrap_or(""));
+                        let target = f.next().and_then(|v| v.parse().ok()).unwrap_or(target);
                         link.send(&lw_protocol::admin::AdminReq { op, target, arg, text: text.into() }.encode());
                         args.admin_do = rest;
                         last_said = now;

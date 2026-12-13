@@ -21,11 +21,16 @@ pub struct NameList {
     path: PathBuf,
     names: BTreeSet<String>,
     stamp: Option<SystemTime>,
+    /// The comment line the file starts with when written.
+    header: &'static str,
 }
 
+const ADMINS_HEADER: &str = "# Accounts that may open the admin panel (/admin in chat), one a line. Managed from the admin panel.";
+const BANS_HEADER: &str = "# Banned accounts, one a line. Managed from the admin panel.";
+
 impl NameList {
-    pub fn open(path: PathBuf) -> NameList {
-        let mut l = NameList { path, names: BTreeSet::new(), stamp: None };
+    pub fn open(path: PathBuf, header: &'static str) -> NameList {
+        let mut l = NameList { path, names: BTreeSet::new(), stamp: None, header };
         l.refresh();
         l
     }
@@ -35,13 +40,13 @@ impl NameList {
         let path = dir.join("admins.txt");
         if !path.exists() {
             let _ = std::fs::create_dir_all(dir);
-            let _ = std::fs::write(&path, format!("# Accounts that may open the admin panel (/admin in chat), one a line.\n{DEFAULT_ADMIN}\n"));
+            let _ = std::fs::write(&path, format!("{ADMINS_HEADER}\n{DEFAULT_ADMIN}\n"));
         }
-        NameList::open(path)
+        NameList::open(path, ADMINS_HEADER)
     }
 
     pub fn bans(dir: &Path) -> NameList {
-        NameList::open(dir.join("bans.txt"))
+        NameList::open(dir.join("bans.txt"), BANS_HEADER)
     }
 
     fn refresh(&mut self) {
@@ -74,7 +79,7 @@ impl NameList {
         let name = account.to_ascii_lowercase();
         let changed = if present { self.names.insert(name) } else { self.names.remove(&name) };
         if changed {
-            let mut text = String::from("# Banned accounts, one a line. Managed from the admin panel.\n");
+            let mut text = format!("{}\n", self.header);
             for n in &self.names {
                 text += n;
                 text.push('\n');
@@ -210,6 +215,11 @@ mod tests {
         assert!(NameList::bans(&dir).has("BOB"));
         assert!(bans.set("bob", false));
         assert!(!NameList::bans(&dir).has("bob"));
+        // Admins given and taken from the panel are saved under the admins heading.
+        assert!(admins.set("Helper", true));
+        assert!(NameList::admins(&dir).has("helper"));
+        assert!(std::fs::read_to_string(dir.join("admins.txt")).unwrap().starts_with("# Accounts that may open"));
+        assert!(admins.set("helper", false) && !NameList::admins(&dir).has("helper"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -2324,3 +2324,42 @@ fn fortune_elixir_and_loot_enchant() {
     w.step();
     assert_eq!(w.chars[i].loot_pct(), 100);
 }
+
+/// Admin bot summon: residents come to an open realm or a dungeon instance, never past its cap,
+/// and can be sent home again.
+#[test]
+fn summoned_residents_fill_a_place_up_to_its_cap() {
+    let mut h = small(11, 120, 0);
+    for _ in 0..secs(20) {
+        h.step();
+    }
+    // Pocket Dim takes no summons.
+    let town = h.world.spawn_point(0);
+    assert!(h.summon_residents(town, 10).is_err());
+    // A realm: the centre of the first open one.
+    let k = (0..lw_kernel::terrain::REALMS).find(|&k| h.world.realm_open(k)).expect("an open realm");
+    let at = h.world.terrain.realm_center(k);
+    let before = h.world.realm_population(k);
+    let came = h.summon_residents(at, 7).expect("summon to a realm");
+    assert!(came > 0 && came <= 7);
+    assert_eq!(h.world.realm_population(k), before + came);
+    // A dungeon: open one beside the realm centre and summon into it, with the cap set low.
+    let mut t = h.world.tune;
+    t.set(lw_kernel::tune::DUNGEON_CAP, 5);
+    t.set(lw_kernel::tune::ABYSS_CAP, 5);
+    h.world.set_tune(t);
+    let kind = (0..h.world.content.dungeons.len()).find(|&d| h.world.open_instance(d as u8, at, 600, 0)).expect("a dungeon opens");
+    let slot = h.world.instances.iter().position(|i| i.open && i.dungeon == kind as u8).unwrap();
+    let inside = h.world.terrain.pockets[slot].entrance;
+    assert_eq!(h.summon_residents(inside, 50), Ok(5));
+    assert_eq!(h.world.players_in(slot), 5);
+    assert!(h.summon_residents(inside, 1).is_err(), "full");
+    for _ in 0..secs(2) {
+        h.step();
+    }
+    assert!(h.send_residents_home(inside) > 0);
+    for _ in 0..secs(5) {
+        h.step();
+    }
+    assert!(h.world.players_in(slot) < 5, "sent home");
+}

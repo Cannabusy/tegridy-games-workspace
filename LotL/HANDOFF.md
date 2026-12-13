@@ -1994,3 +1994,18 @@ mouse-over "Type /dps to begin"; `/dps` shows the DPS above the dummy after 5 s 
 - Tests: kernel `world::dummies::tests` (hideout only, window maths, give-up, a real shot
   fills the meter), shared `dummy::tests`, client `dummies::tests`.
 
+### Admin panel tools (2026-12-13, protocol 49)
+
+Austin: rename the selected account, give admin, summon the player bots to the dungeon or realm
+the admin is in to fill it, and the dev client's standard settings in the in-game panel.
+- Players tab: Make/Remove admin (`admins.txt`; `NameList` now writes each file's own heading,
+  the admins file used to be rewritten under the bans heading) and Rename (all classes of the
+  character on the account; clans, friends and ignore lists follow; saved at once).
+- Bots tab: `+5 +10 +25 Fill`, Send home, count/cap of where you stand; dungeon portal beside you.
+  Kernel: `Harness::fill_place`, `summon_residents`, `send_residents_home`, `Brain::summoned`,
+  `Brain::send_home`; test `summoned_residents_fill_a_place_up_to_its_cap`.
+- Tuning tab: knob pages and boosts via the dev client's own server path (`dev_request`).
+- Panel places name realms by their names (Oblivion, Entropy...) instead of "Realm N".
+- Not done: bots that follow an admin around (summon only), per-class knobs in the panel.
+- Checked headless at `--size 2560x1369` (players, bots in a realm 76 -> 126/200, tuning pages,
+  boosts). Rename and admin grant checked against the save file and `admins.txt`.

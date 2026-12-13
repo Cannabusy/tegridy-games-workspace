@@ -11,6 +11,14 @@ use crate::rng::{below, mix, roll};
 use crate::seats::Seats;
 use crate::world::{Kind, World};
 
+/// A place residents can be summoned to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Place {
+    /// A dungeon instance, by pocket slot.
+    Dungeon(usize),
+    Realm(usize),
+}
+
 pub struct VisitorPlan {
     pub id: u32,
     pub seed: u64,
@@ -117,6 +125,86 @@ impl Harness {
                 p.next_login = tick + between(roll(p.seed, tick, P_VISIT + 2), self.script.away);
             }
         }
+    }
+
+    /// Where `at` is, for filling it with residents: the dungeon instance or open realm it is
+    /// in, how many are there now and how many it takes. None in Pocket Dim, the hideout or a
+    /// realm that is closing.
+    pub fn fill_place(&self, at: crate::fx::V2) -> Option<(Place, usize, usize)> {
+        let w = &self.world;
+        if w.in_town(at) {
+            return None;
+        }
+        if let Some(slot) = w.terrain.pocket_at(at) {
+            let kind = w.instances.get(slot).filter(|i| i.open)?.dungeon;
+            return Some((Place::Dungeon(slot), w.players_in(slot), w.dungeon_cap(kind)));
+        }
+        let k = w.terrain.realm_of(at).filter(|&k| w.realm_open(k))?;
+        Some((Place::Realm(k), w.realm_population(k), w.tune.get(crate::tune::REALM_CAP).max(1) as usize))
+    }
+
+    /// Admin: bring up to `n` residents to `at`, never past the place's cap (dungeon 50, Abyss
+    /// 200, realm 200 by default; see `fill_place`). Those in Pocket Dim or out in a realm go
+    /// first, the highest level first; ones already in a dungeon are left in theirs. Returns
+    /// how many came, or why none could.
+    pub fn summon_residents(&mut self, at: crate::fx::V2, n: usize) -> Result<usize, &'static str> {
+        use crate::fx::{tiles, Angle};
+        let Some((place, have, cap)) = self.fill_place(at) else { return Err("Stand in a dungeon or an open realm.") };
+        let room = cap.saturating_sub(have).min(n);
+        if room == 0 {
+            return Err("It is full.");
+        }
+        let w = &self.world;
+        let mut pick: Vec<(bool, std::cmp::Reverse<u16>, usize)> = w
+            .chars
+            .iter()
+            .enumerate()
+            .filter(|&(id, c)| c.online && c.alive() && c.kind == Kind::Resident && !self.director.manual[id] && !self.director.brains[id].wind_down)
+            .filter(|(_, c)| match place {
+                Place::Dungeon(slot) => w.terrain.pocket_at(c.pos) != Some(slot),
+                Place::Realm(k) => w.terrain.realm_of(c.pos) != Some(k) || w.terrain.pocket_at(c.pos).is_some(),
+            })
+            .map(|(id, c)| (w.terrain.pocket_at(c.pos).is_some() && !w.terrain.in_hideout(c.pos), std::cmp::Reverse(c.level), id))
+            .collect();
+        pick.sort_unstable();
+        pick.retain(|p| !p.0);
+        pick.truncate(room);
+        for (i, &(_, _, id)) in pick.iter().enumerate() {
+            // A ring round the admin, where the floor is open; otherwise right on the spot.
+            let r = mix(self.world.cfg.seed ^ (id as u64) << 24 ^ self.world.tick as u64);
+            let spot = at.step((r & 0xFFFF) as Angle, (tiles(1) + (i % 3) as i32 * tiles(1) / 2) as i64);
+            let spot = if self.world.terrain.line_open(at, spot, crate::fx::ONE / 3, true) { spot } else { at };
+            let from = self.world.chars[id].pos;
+            let home = if self.world.terrain.realm_of(from).is_some_and(|k| self.world.realm_open(k)) && self.world.terrain.pocket_at(from).is_none() { from } else { self.world.spawn_point(id as u32) };
+            let c = &mut self.world.chars[id];
+            if matches!(place, Place::Dungeon(_)) {
+                c.return_to = home;
+            }
+            c.pos = spot;
+            let me = self.world.chars[id];
+            self.director.brains[id].summoned(&me, &self.world.senses(), self.world.tick);
+        }
+        Ok(pick.len())
+    }
+
+    /// Admin: every resident in the same dungeon or realm as `at` goes home to Pocket Dim.
+    /// Returns how many were sent.
+    pub fn send_residents_home(&mut self, at: crate::fx::V2) -> usize {
+        let Some((place, ..)) = self.fill_place(at) else { return 0 };
+        let w = &self.world;
+        let ids: Vec<usize> = (0..w.chars.len())
+            .filter(|&id| {
+                let c = &w.chars[id];
+                c.online && c.kind == Kind::Resident && !self.director.manual[id] && match place {
+                    Place::Dungeon(slot) => w.terrain.pocket_at(c.pos) == Some(slot),
+                    Place::Realm(k) => w.terrain.realm_of(c.pos) == Some(k) && w.terrain.pocket_at(c.pos).is_none(),
+                }
+            })
+            .collect();
+        for &id in &ids {
+            self.director.brains[id].send_home();
+        }
+        ids.len()
     }
 
     pub fn state_hash(&self) -> u64 {

@@ -130,3 +130,4 @@ decision.
 | 46 | Insurance Agent (`ACT_INSURE` 8, `Command::Insure`); `S_INV` adds the Elixir of Fortune seconds (u16) and insured items (count, Gear each) after the elixirs; item 240 Elixir of Fortune; Fortunate on any slot (max 10%) |
 | 47 | `chat::KIND_ANNOUNCE`: server announcements (admin, update heads-up) go across the top of the view once, never into chat; not replayed to joiners |
 | 48 | Training dummies: `S_DPS` (0x25, `lw_shared::dummy::Meter`), chat `/dps` |
+| 49 | Admin panel tools: `AD_RENAME` 14, `AD_SET_ADMIN` 15, `AD_SUMMON` 16, `AD_SEND_HOME` 17, `AD_KNOB` 18, `AD_BOOST` 19, `AD_RESET` 20, `AD_DUNGEON` 21; `S_ADMIN` adds an admin flag per player, the admin list, where the admin stands (name, count, cap) and bots online |

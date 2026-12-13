@@ -86,7 +86,27 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
 - Actions: go to, bring, heal, kick, ban / unban (online player or any account name), gold to
   a player's bank (ledgered, max 1M at a time), give an item by base id, spawn an enemy beside
   you (not in safe places), announce to the world (shown across the top, not in chat).
-- Tabs: players, reports, mutes, server.
+- Tabs: Players, Bots, Tuning, Reports, Mutes, Server (window 680 x 440).
+- **Players** (2026-12-13): also **Make admin / Remove admin** (`AD_SET_ADMIN`; writes
+  `admins.txt`, the player is told; you can't remove yourself; an "A" marks admins in the list)
+  and **Rename** (`AD_RENAME`, type a name, Enter or the button): every class of that character
+  on the account takes the new name (same rules as a new character: valid, not another
+  account's). Clan membership/invites and every friends and ignore list on disk follow the new
+  name; the save is written at once and the player is told.
+- **Bots**: where you stand and its count/cap, `+5 +10 +25 Fill` and **Send home**
+  (`AD_SUMMON` arg = count, `AD_SEND_HOME`). Only in a dungeon instance or an open realm (not
+  Pocket Dim or the hideout); never past the cap (`tune` dungeon 50, Abyss 200, realm 200).
+  `Harness::summon_residents` takes residents in Pocket Dim or out in realms, highest level first,
+  never ones in another dungeon or winding down; they land in a ring round you, a dungeon's way
+  out leads back where they were (or Pocket Dim). In a dungeon they fight on toward the boss,
+  in a realm they pick a camp there (`Brain::summoned`). Send home = one recall each
+  (`Brain::send_home`). Also **Dungeon portal beside you** (`AD_DUNGEON`, any dungeon kind).
+- **Tuning**: the dev client's knob pages (World, Combat, Loot, Economy, Realms, Dungeons) as
+  `- value +` rows, a blue dot and a default button when changed, Reset page; Boosts page:
+  x1.5 / x2 / x3 for an hour, Stop. Sent as `AD_KNOB`/`AD_BOOST`/`AD_RESET`, carried out by the
+  same code as the dev client (`dev_request`), so `tuning.cfg`, `S_LIVE` and boost announcements
+  are identical. Values shown come from the client's own `S_LIVE` table. Per-class knobs,
+  projectile/enemy edits and realm controls stay in `lotl-dev`.
 - `bans.txt` beside `users.tsv`; the sign-in thread refuses banned accounts (`ACC_BANNED`).
 - **Staff mute** (`AD_MUTE` arg = minutes, 0 = until lifted; `AD_UNMUTE`): an admin-only
   punishment. A muted account can play and trade but its world chat, whispers and clan chat

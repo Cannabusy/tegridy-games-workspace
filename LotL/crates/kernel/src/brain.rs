@@ -557,6 +557,26 @@ impl Brain {
     /// Decide where to hunt next. Among the tiers this character can handle, pick the one
     /// whose hour is believed to be worth most: loot at believed prices for the greedy,
     /// experience for the rest. This is what makes supply follow price.
+    /// An admin brought this resident to where it now stands (`Harness::summon_residents`):
+    /// drop the old plan. In a dungeon the dungeon rule takes over; in a realm it hunts there.
+    pub fn summoned(&mut self, me: &Character, s: &Senses, tick: u32) {
+        self.party = NONE;
+        self.target = NONE;
+        self.wind_down = false;
+        if s.terrain().pocket_at(me.pos).is_none() {
+            self.pick_hunt(me, s, tick);
+        } else {
+            self.activity = Activity::Hunt;
+        }
+    }
+
+    /// An admin sent this resident home: one recall, then its errands in Pocket Dim.
+    pub fn send_home(&mut self) {
+        self.party = NONE;
+        self.target = NONE;
+        self.activity = Activity::ToTown;
+    }
+
     fn pick_hunt(&mut self, me: &Character, s: &Senses, tick: u32) {
         let bold = (self.persona.courage > 190) as u8;
         let mut cap = 1;

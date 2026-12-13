@@ -139,6 +139,21 @@ impl Clans {
         }
     }
 
+    /// A character was renamed by an admin: its clan membership and invites follow it.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        self.scan();
+        let slugs: Vec<String> = self.cache.iter().filter(|(_, (_, c))| c.at(old).is_some() || c.invites.iter().any(|(n, _)| n.eq_ignore_ascii_case(old))).map(|(k, _)| k.clone()).collect();
+        for slug in slugs {
+            let mut clan = self.cache[&slug].1.clone();
+            let names = clan.members.iter_mut().map(|(n, _)| n).chain(clan.invites.iter_mut().map(|(n, _)| n));
+            for n in names.filter(|n| n.eq_ignore_ascii_case(old)) {
+                *n = new.to_string();
+            }
+            self.save(&slug, clan);
+        }
+        self.sent.clear();
+    }
+
     fn disband(&mut self, slug: &str) {
         let _ = std::fs::remove_file(self.dir.join(format!("{slug}.tsv")));
         self.cache.remove(slug);

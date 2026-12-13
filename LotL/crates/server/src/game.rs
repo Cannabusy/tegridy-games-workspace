@@ -470,7 +470,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             },
                             // Only an admin account gets the panel; anyone else hears what any
                             // unknown command gets.
-                            Some(Command::Admin) if admins.has(&who.account) => vec![(ch, admin_panel(&h, ch, &online, &mut bans, &mut mutes, &desk))],
+                            Some(Command::Admin) if admins.has(&who.account) => vec![(ch, admin_panel(&h, ch, &online, &mut bans, &mut mutes, &mut admins, &desk))],
                             Some(Command::Unknown | Command::Admin) => vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", "Commands: /w name message, /c clan message, /clan, /add name, /del name, /tp friend, /ignore name, /unignore name, /dps."))],
                         };
                         let mut log = shared.chat.lock().unwrap();
@@ -480,21 +480,51 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     }
                 }
                 Cmd::Admin { ch, req } => {
+                    use lw_protocol::admin::*;
                     let online = online_players(&h, &accounts, &owners);
                     let Some(me) = online.iter().find(|o| o.ch == ch) else { continue };
                     if !admins.has(&me.account) {
                         continue;
                     }
-                    let note = admin_request(&mut h, me, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared);
-                    if req.op != lw_protocol::admin::AD_REFRESH {
+                    let note = match req.op {
+                        AD_RENAME => match online.iter().find(|o| o.ch == req.target as u32) {
+                            Some(t) => match rename_character(&mut accounts, &owners, t, req.text.trim()) {
+                                Ok(old) => {
+                                    clans.rename(&old, req.text.trim());
+                                    social.rename(&old, req.text.trim());
+                                    save_now = true;
+                                    shared.chat.lock().unwrap().push_to(Some(t.ch), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &format!("An admin renamed you to {}.", req.text.trim())));
+                                    format!("Renamed {old} to {}.", req.text.trim())
+                                }
+                                Err(why) => why,
+                            },
+                            None => "That player is no longer online.".into(),
+                        },
+                        // Live tuning and portals: the dev client's own requests, for this admin.
+                        AD_KNOB | AD_BOOST | AD_RESET | AD_DUNGEON => {
+                            use lw_protocol::dev::*;
+                            let dev = match req.op {
+                                AD_KNOB => DevReq { op: DV_KNOB, a: req.target, b: req.arg as i32, text: String::new() },
+                                AD_BOOST => DevReq { op: DV_BOOST, a: req.target, b: req.arg as i32, text: req.text.clone() },
+                                AD_RESET => DevReq { op: DV_RESET, a: 0, b: 0, text: req.text.clone() },
+                                _ => DevReq { op: DV_DUNGEON, a: req.arg as u16, b: ch as i32, text: String::new() },
+                            };
+                            dev_request(&mut h, &mut live, &me.account, &dev, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared)
+                        }
+                        _ => admin_request(&mut h, me, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared),
+                    };
+                    if req.op != AD_REFRESH {
                         let target = online.iter().find(|o| o.ch == req.target as u32).map_or("-", |o| o.name.as_str());
                         logs.write(crate::reports::Log::Admin, format!("{}\t{}\t{}\top {}\ttarget {}\targ {}\t{}\t{}", crate::reports::stamp(), world_name, me.account, req.op, target, req.arg, req.text, note));
                     }
+                    // Names may have changed: the panel is built from the list as it is now.
+                    let online = online_players(&h, &accounts, &owners);
+                    let panel = admin_panel(&h, ch, &online, &mut bans, &mut mutes, &mut admins, &desk);
                     let mut log = shared.chat.lock().unwrap();
                     if !note.is_empty() {
                         log.push_to(Some(ch), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &note));
                     }
-                    log.push_to(Some(ch), admin_panel(&h, ch, &online, &mut bans, &mut mutes, &desk));
+                    log.push_to(Some(ch), panel);
                 }
                 Cmd::Dev { account, req, worker, conn } => {
                     if !admins.has(&account) {
@@ -1108,24 +1138,53 @@ fn place(w: &lw_kernel::world::World, p: lw_kernel::fx::V2) -> String {
     } else if let Some(k) = w.terrain.pocket_at(p) {
         w.instances.get(k).map_or_else(|| "Dungeon".into(), |i| w.content.dungeon(i.dungeon).name.to_string())
     } else if let Some(k) = w.terrain.realm_of(p) {
-        format!("Realm {}", k + 1)
+        w.terrain.realm_seeds.get(k).map_or_else(|| format!("Realm {}", k + 1), |&s| lw_kernel::terrain::realm_name(s).to_string())
     } else {
         "Elsewhere".into()
     }
 }
 
 /// The admin panel for character `me`: who is on, who is banned, the newest bug reports.
-fn admin_panel(h: &Harness, me: u32, online: &[crate::social::Online], bans: &mut crate::admin::NameList, mutes: &mut crate::admin::MuteList, desk: &crate::reports::Desk) -> Vec<u8> {
+fn admin_panel(h: &Harness, me: u32, online: &[crate::social::Online], bans: &mut crate::admin::NameList, mutes: &mut crate::admin::MuteList, admins: &mut crate::admin::NameList, desk: &crate::reports::Desk) -> Vec<u8> {
     use lw_protocol::admin::{Panel, PanelPlayer};
     let mut players: Vec<PanelPlayer> = online
         .iter()
         .map(|o| {
             let c = &h.world.chars[o.ch as usize];
-            PanelPlayer { ch: o.ch as u16, class: c.class, level: c.level, name: o.name.clone(), place: place(&h.world, c.pos), muted: mutes.left(&o.account).unwrap_or(0) }
+            PanelPlayer { ch: o.ch as u16, class: c.class, level: c.level, name: o.name.clone(), place: place(&h.world, c.pos), muted: mutes.left(&o.account).unwrap_or(0), admin: admins.has(&o.account) }
         })
         .collect();
     players.sort_by(|a, b| (a.ch != me as u16, a.name.to_ascii_lowercase()).cmp(&(b.ch != me as u16, b.name.to_ascii_lowercase())));
-    Panel { me: me as u16, players, bans: bans.names(), mutes: mutes.list(), reports: desk.recent.iter().cloned().collect() }.encode()
+    let at = h.world.chars[me as usize].pos;
+    let (here_count, here_cap) = h.fill_place(at).map_or((0, 0), |(_, n, cap)| (n as u16, cap as u16));
+    let bots = h.world.chars.iter().filter(|c| c.online && c.kind == Kind::Resident).count() as u16;
+    Panel { me: me as u16, players, bans: bans.names(), mutes: mutes.list(), reports: desk.recent.iter().cloned().collect(), admins: admins.names(), here: place(&h.world, at), here_count, here_cap, bots }.encode()
+}
+
+/// Rename the character `t` plays (every class of it on the account) to `new`. Returns the
+/// old name, or why not.
+fn rename_character(accounts: &mut HashMap<String, u32>, owners: &Owners, t: &crate::social::Online, new: &str) -> Result<String, String> {
+    use crate::characters::name_of;
+    if !valid_name(new) {
+        return Err("Not a valid name.".into());
+    }
+    if owners.name_taken(accounts, &t.account, new) {
+        return Err(format!("{new} is taken."));
+    }
+    let old = t.name.clone();
+    if old == new {
+        return Err("That is their name already.".into());
+    }
+    let keys: Vec<(String, u32)> = accounts.iter().filter(|(k, ch)| name_of(k) == old && owners.of.get(ch).is_some_and(|a| *a == t.account)).map(|(k, &ch)| (k.clone(), ch)).collect();
+    let moved: Vec<(String, String, u32)> = keys.into_iter().map(|(k, ch)| (format!("{new}{}", &k[old.len()..]), k, ch)).collect();
+    if moved.iter().any(|(to, ..)| accounts.contains_key(to) && !old.eq_ignore_ascii_case(new)) {
+        return Err(format!("They already have a character called {new}."));
+    }
+    for (to, from, ch) in moved {
+        accounts.remove(&from);
+        accounts.insert(to, ch);
+    }
+    Ok(old)
 }
 
 /// Carry out an admin's request (the caller has checked the account is an admin). Returns
@@ -1259,6 +1318,39 @@ fn admin_request(
             h.world.spawn_monster(kind as u8, tier.max(1), pos);
             format!("Spawned {}.", h.world.content.monsters[kind].name)
         }
+        AD_SET_ADMIN => {
+            // An online player, or an account named in the text.
+            let account = if target.is_some() && target.map(|o| o.ch) != Some(me.ch) { t.account.clone() } else { req.text.trim().to_ascii_lowercase() };
+            let give = req.arg != 0;
+            if account.is_empty() {
+                return "Pick a player, or type an account name.".into();
+            }
+            if !give && account == me.account {
+                return "You can't take admin from yourself.".into();
+            }
+            if !admins.set(&account, give) {
+                return if give { format!("{account} is an admin already.") } else { format!("{account} was not an admin.") };
+            }
+            let mut log = shared.chat.lock().unwrap();
+            for o in online.iter().filter(|o| o.account == account) {
+                log.push_to(Some(o.ch), notice(if give { "You are now an admin. Type /admin." } else { "You are no longer an admin." }));
+            }
+            if give { format!("{account} is now an admin.") } else { format!("{account} is no longer an admin.") }
+        }
+        AD_SUMMON => {
+            let Some(at) = h.world.chars.get(me_ch).map(|c| c.pos) else { return "Not from the dev client.".into() };
+            match h.summon_residents(at, req.arg.min(200) as usize) {
+                Ok(n) => {
+                    let (_, have, cap) = h.fill_place(at).unwrap_or((lw_kernel::harness::Place::Realm(0), 0, 0));
+                    format!("{n} bots came ({have}/{cap}).")
+                }
+                Err(why) => why.into(),
+            }
+        }
+        AD_SEND_HOME => {
+            let Some(at) = h.world.chars.get(me_ch).map(|c| c.pos) else { return "Not from the dev client.".into() };
+            format!("Sent {} bots home.", h.send_residents_home(at))
+        }
         AD_ANNOUNCE => {
             let text = req.text.trim();
             if text.is_empty() {
@@ -1306,7 +1398,7 @@ fn dev_request(
             let mut text = req.text.chars();
             let op = text.next().map_or(0, |c| c as u32 as u8);
             // Going to or bringing someone needs a character; the dev client has none.
-            if matches!(op, AD_GOTO | AD_BRING | AD_SPAWN | AD_REFRESH) || op == 0 {
+            if matches!(op, AD_GOTO | AD_BRING | AD_SPAWN | AD_REFRESH | AD_SUMMON | AD_SEND_HOME | AD_RENAME | AD_KNOB | AD_BOOST | AD_RESET | AD_DUNGEON) || op == 0 {
                 return "Not from the dev client.".into();
             }
             let me = crate::social::Online { account: account.to_string(), name: account.to_string(), ch: u32::MAX, class: 0 };

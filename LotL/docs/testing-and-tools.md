@@ -56,7 +56,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--say "a\|\|b"`, `--chat-open` | Say lines in chat, a second apart; leave the chat line open |
 | `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |
 | `--report "text"`, `--report-send` | Bug report window |
-| `--admin-tab players\|reports\|mutes\|server`, `--admin-do "op:arg:text;..."` | Admin panel |
+| `--admin-tab players\|bots\|tuning[:page]\|reports\|mutes\|server`, `--admin-do "op:arg:text[:target];..."` | Admin panel (target defaults to the first other player) |
 | `--map-zoom`, `--offset-cam`, `--angle`, `--zoom-sweep`, `--busiest` | Camera and perf checks |
 | `--content DIR` | Content folder |
 

@@ -74,6 +74,27 @@ impl Social {
         let _ = std::fs::write(self.list_path(account), body);
     }
 
+    /// A character was renamed by an admin: put the new name in every friends and ignore list
+    /// on disk, and send the lists again.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        for sub in ["friends", "ignore"] {
+            let Ok(dir) = std::fs::read_dir(self.dir.join(sub)) else { continue };
+            for e in dir.flatten() {
+                let path = e.path();
+                let Ok(text) = std::fs::read_to_string(&path) else { continue };
+                if !text.lines().any(|l| l.trim().eq_ignore_ascii_case(old)) {
+                    continue;
+                }
+                let body: String = text.lines().map(|l| if l.trim().eq_ignore_ascii_case(old) { format!("{new}\n") } else { format!("{l}\n") }).collect();
+                let _ = std::fs::write(&path, body);
+            }
+        }
+        self.lists.clear();
+        self.ignores.clear();
+        self.sent.clear();
+        self.sent_ignores.clear();
+    }
+
     /// The name an account was made with, from the accounts file, if there is one.
     pub fn account_name(&self, name: &str) -> Option<String> {
         let users = std::fs::read_to_string(self.dir.join("users.tsv")).ok()?;
