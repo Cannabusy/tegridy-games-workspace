@@ -135,9 +135,9 @@ pub struct ShotSprite {
 
 /// The shots the player classes name in code, until weapons are content too. A content
 /// pack must define each of these ids.
-pub const PLAYER_SHOTS: [&str; 16] = [
+pub const PLAYER_SHOTS: [&str; 17] = [
     "wand-bolt", "sword-slash", "rifle-round", "arrow", "shield-wave", "frag-shard", "heavy-arrow", "pistol-round", "great-cleave", "crossbow-bolt", "spell-spark", "staff-wave", "katana-slash",
-    "dagger-stab", "shuriken", "lute-note",
+    "dagger-stab", "shuriken", "lute-note", "chain-bolt",
 ];
 pub const WAND_BOLT: u8 = 0;
 pub const SWORD_SLASH: u8 = 1;
@@ -166,6 +166,8 @@ pub const DAGGER_STAB: u8 = 13;
 pub const SHURIKEN: u8 = 14;
 /// The Bard's notes.
 pub const LUTE_NOTE: u8 = 15;
+/// The Sorcerer's lightning: it jumps from enemy to enemy (`ShotDef::chain`).
+pub const CHAIN_BOLT: u8 = 16;
 
 impl ShotDef {
     pub fn new(id: &str, name: &str) -> ShotDef {

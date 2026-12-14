@@ -105,7 +105,11 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    Protocol 57: beams (shot path) and homing (seeking devices).
    Open: secondary attacks, enemy-owned devices (phase 4), per-encounter projectile budgets, form looks for other players (needs art and a
    wire field), dev-client pages to place and edit devices and forms.
-3. **Class abilities**: all twenty (Soldier = grenades + chained explosives + tactical
+3. **Class abilities** (in progress). First pass on main (protocol 58): twelve classes on
+   the shared primitives (gameplay.md "Class abilities on the shared primitives"). Open:
+   the ability styles reviewed class by class; Soldier's chained explosives and tactical
+   support styles; Summoner archetypes per mace; Paladin auras as devices; Archer special
+   arrows; per-class tuning by Austin; form art. Originally: all twenty (Soldier = grenades + chained explosives + tactical
    support; Summoner minions by equipped ability; Druid one form per charm).
 4. **Enemy and boss toolkit**: movements, attack patterns, encounter state machine, shields,
    survival, adds, stagger, hazards, enrage, immunities, contribution tracking, budgets.

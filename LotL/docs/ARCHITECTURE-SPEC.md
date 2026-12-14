@@ -49,7 +49,7 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | System | Source of truth (code) | Doc | Registry (append-only) | Owner thread |
 |---|---|---|---|---|
 | Combat maths (damage, defence, fire rate, speed, regeneration) | `shared/src/class.rs` (`after_defense`, stat formulas), `shared/src/status.rs` (`damage_taken`, `attack`, `fire`) | gameplay.md "Combat", "Stats" | none | Rebuild classes and gear |
-| Status effects (ids, rules, caps, resistance, immunities) | `shared/src/status.rs` (`RULES`, `LOCKS`, `BOSS_IMMUNE`); per-enemy `"immune"` in `content/enemies.json` | gameplay.md "Status effects" | status ids in `status.rs` (34 used; the mask is `status::Mask`, 64 bits, all sent on the wire) | Rebuild classes and gear |
+| Status effects (ids, rules, caps, resistance, immunities) | `shared/src/status.rs` (`RULES`, `LOCKS`, `BOSS_IMMUNE`); per-enemy `"immune"` in `content/enemies.json` | gameplay.md "Status effects" | status ids in `status.rs` (35 used; the mask is `status::Mask`, 64 bits, all sent on the wire) | Rebuild classes and gear |
 | Projectiles (paths, flags) and volleys | `shared/src/shot.rs` (`Path`, `ShotDef`), `content/shots.json` / `world.json`, volley step in `kernel/src/world.rs` | gameplay.md "Combat" | shot ids = order in content | Rebuild classes and gear |
 | Devices: everything a character leaves standing (minions, turrets, decoys, traps, thrown explosives, totems, auras, cleanse) | `shared/src/device.rs` (`DeviceDef` and its parts), rows in `content/world.json` `devices`, run only by `kernel/src/devices.rs`; placed by `Ability.device` or `World::deploy` | gameplay.md "Devices" | device kinds = order in content (127 fit the wire) | Rebuild classes and gear |
 | Forms: every transformation (Druid forms, Hexed, set forms) | `shared/src/form.rs` (`FormDef`), rows in `content/world.json` `forms`; `Character.form` in `kernel/src/world.rs`; given by `Ability.form`, the Hexed status or `World::transform` | gameplay.md "Forms" | form numbers = row + 1 (254 fit the wire) | Rebuild classes and gear |
@@ -62,7 +62,7 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Loot and reward eligibility | `shared/src/item.rs` (`drop_for`, `drop_untiered`), `kernel/src/world.rs` (`roll_loot`), `kernel/src/config.rs` | gameplay.md "Loot and XP" | none | Rebuild classes and gear |
 | Enemies, bosses, encounter engine | `shared/src/monster.rs`, `content/enemies.json`, monster step in `kernel/src/world.rs` | world.md, directive section 5 | enemy kinds = order in content (protocol limit in protocol.md) | Rebuild classes and gear |
 | Dungeons and world generation | `shared/src/dungeon.rs`, `dens.rs`, `terrain.rs`, `content/world.json` | world.md | dungeon ids in content | Rebuild classes and gear |
-| Network protocol | `crates/protocol/src/lib.rs` (`PROTOCOL`, message bytes, bit layouts) | protocol.md | version table and message bytes in protocol.md (**now 57**) | whoever changes it claims the next number; Rebuild classes and gear reviews |
+| Network protocol | `crates/protocol/src/lib.rs` (`PROTOCOL`, message bytes, bit layouts) | protocol.md | version table and message bytes in protocol.md (**now 58**) | whoever changes it claims the next number; Rebuild classes and gear reviews |
 | Saves and migrations | `server/src/persist.rs` (`VERSION` 4, named `key=value` fields; unknown kept, missing default) | architecture.md "Saving" | field names; `VERSION` | Rebuild classes and gear reviews every change |
 | Live tuning (knobs) | `shared/src/tune.rs` (`KNOBS`), `shared/src/live.rs` | dev-client.md | knob indices (47; per-class block follows) | Rebuild classes and gear |
 | Asset registry (icons, skins, shots' pictures, provenance) | `content/sprites/**/index.json`, `content/skins.json`, `tools/import_*.py`, `art-src/` | asset-mapping.md, client.md | icon keys (section 4) | Replace placeholder art from asset archive |
@@ -212,6 +212,9 @@ Completed on `main` (not released):
   statuses Time Locked, Temporal Slow, Banished, Hexed on a 64-bit mask.
 - Phase 2 (protocol 56): chain attacks on any shot, hold-and-release on any ability.
 - Phase 2 (protocol 57): beams (a shot path) and homing (a device motion).
+- Phase 3, first pass (protocol 58): twelve class abilities moved onto the primitives
+  (gameplay.md "Class abilities on the shared primitives"); Poisoned and Bleeding tick on
+  monsters; `Ability.leech`, `cleanse`, `on_hold`.
 - Item identity, first step: definition ids (section 3.3).
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).

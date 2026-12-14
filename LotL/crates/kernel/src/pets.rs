@@ -240,7 +240,7 @@ impl World {
                                 live: 0,
                                 flags: V_EVENT | V_HEAL | V_PET,
                                 stun: 0,
-                                pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0,
+                                pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0),
                                 life: 10,
                                 far: 0,
                             });
@@ -318,7 +318,7 @@ impl World {
             live: if count >= 64 { !0 } else { (1u64 << count) - 1 },
             flags: V_EVENT | V_PET | if def.pierce { V_PIERCE } else { 0 },
             stun,
-            pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0,
+            pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0),
             life: def.life,
             far: 0,
         };

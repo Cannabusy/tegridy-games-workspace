@@ -34,6 +34,7 @@ pub fn all() -> HashMap<String, Vec<f32>> {
     put("dagger-stab", swish(0.1, 1400.0, 3200.0, 4), 0.34);
     put("shuriken", swish(0.18, 1600.0, 3400.0, 5), 0.36);
     put("lute-note", zap(880.0, 660.0, 0.2), 0.28);
+    put("chain-bolt", zap(1500.0, 500.0, 0.16), 0.3);
     put("cast-shuriken", swish(0.22, 1400.0, 3200.0, 6), 0.5);
     put("cast-lute-note", zap(660.0, 440.0, 0.4), 0.4);
     put("cast-dagger-stab", swish(0.3, 300.0, 900.0, 7), 0.5);

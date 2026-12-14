@@ -794,5 +794,16 @@
     "shape": "star",
     "color": "#FFD36A",
     "path": { "kind": "wave", "width": 0.4, "period_ticks": 10 }
+  },
+  {
+    "id": "chain-bolt",
+    "name": "Chain lightning",
+    "speed": 18,
+    "life_ticks": 16,
+    "radius": 0.25,
+    "shape": "bolt",
+    "color": "#9AD8FF",
+    "path": { "kind": "straight" },
+    "chain": { "jumps": 3, "range": 4, "keeps_pct": 75 }
   }
 ]

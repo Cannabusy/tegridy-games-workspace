@@ -6,7 +6,7 @@
 
 use crate::class::TICK_HZ;
 
-pub const COUNT: usize = 34;
+pub const COUNT: usize = 35;
 pub type Statuses = [u16; COUNT];
 /// One bit per effect that is on. Sixty-four fit; the wire sends all of them.
 pub type Mask = u64;
@@ -88,19 +88,26 @@ pub const BANISHED: u8 = 32;
 /// Turned into another creature (`form.rs`: the pack's hexed form) for as long as it lasts.
 pub const HEXED: u8 = 33;
 
+/// Loses health every second, past Defence. On a monster it is a share of the hit that
+/// poisoned it (`MONSTER_DOT`); on a player 10 HP a second, never the last point.
+pub const POISONED: u8 = 34;
+/// What a monster loses each second, in percent of the hit that left it Bleeding (through
+/// its Defence) or Poisoned (past it). The strongest hit counts; they do not add up.
+pub const MONSTER_DOT: (i32, i32) = (15, 25);
+
 pub const NAMES: [&str; COUNT] = [
     "Armored", "Berserk", "Damaging", "Energized", "Healing", "Speedy", "Inspired", "Invincible", "Armor Broken", "Bleeding", "Cursed", "Dazed", "Exposed", "Quiet", "Sick", "Silenced", "Slowed",
-    "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness", "Confused", "Blind", "Drunk", "Hallucinating", "Time Locked", "Temporal Slow", "Banished", "Hexed",
+    "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness", "Confused", "Blind", "Drunk", "Hallucinating", "Time Locked", "Temporal Slow", "Banished", "Hexed", "Poisoned",
 ];
 /// For the HUD: good ones cool, bad ones warm.
 pub const COLORS: [u32; COUNT] = [
     0xB8C8DC, 0xFF6A3A, 0xFF3A6A, 0x7AD7FF, 0x6AFF8A, 0xFFE15A, 0xC9A8FF, 0xFFFFFF, 0xA86AFF, 0xFF4040, 0x9A3AFF, 0xD0C060, 0xFF9AC0, 0x7A8AA0, 0x80C040, 0x6070A0, 0x60A0FF,
-    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8, 0x8AE0E0, 0xF0F0C0, 0xA09080, 0xFF8A4A, 0x6A5A90, 0xE070D0, 0x505468, 0xC8A040, 0x70D0A0, 0x9AB8FF, 0x7890C8, 0x4A4A70, 0xB060E0,
+    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8, 0x8AE0E0, 0xF0F0C0, 0xA09080, 0xFF8A4A, 0x6A5A90, 0xE070D0, 0x505468, 0xC8A040, 0x70D0A0, 0x9AB8FF, 0x7890C8, 0x4A4A70, 0xB060E0, 0x70C030,
 ];
 /// The ids content files use (`"inflict": "slowed"`).
 pub const IDS: [&str; COUNT] = [
     "armored", "berserk", "damaging", "energized", "healing", "speedy", "inspired", "invincible", "armor-broken", "bleeding", "cursed", "dazed", "exposed", "quiet", "sick", "silenced", "slowed",
-    "stunned", "weak", "paralyzed", "invisible", "stasis", "invulnerable", "petrified", "unstable", "darkness", "confused", "blind", "drunk", "hallucinating", "time-locked", "temporal-slow", "banished", "hexed",
+    "stunned", "weak", "paralyzed", "invisible", "stasis", "invulnerable", "petrified", "unstable", "darkness", "confused", "blind", "drunk", "hallucinating", "time-locked", "temporal-slow", "banished", "hexed", "poisoned",
 ];
 
 pub const fn positive(s: u8) -> bool {
@@ -172,6 +179,7 @@ pub const RULES: [Rule; COUNT] = {
     r[TEMPORAL_SLOW as usize] = rule(60, 0);
     r[BANISHED as usize] = rule(20, 40);
     r[HEXED as usize] = rule(40, 40);
+    r[POISONED as usize] = rule(80, 0);
     r
 };
 

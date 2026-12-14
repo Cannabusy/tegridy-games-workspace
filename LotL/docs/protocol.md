@@ -141,3 +141,4 @@ decision.
 | 55 | Snapshot head 52 to 57 bytes: the status mask is 64 bits (high half at byte 52), the player's form at byte 56 (0 none, else row + 1 of world.json `forms`). Status ids 30-33 (Time Locked, Temporal Slow, Banished, Hexed). A form with its own attack is sent as a volley event with `VF_DEVICE` and does not move the attack counter |
 | 56 | No wire change: shots may `chain` (each jump is a one-bullet volley event with `VF_DEVICE`), abilities may be held and released (`class::charge_step`, predicted by the client) |
 | 57 | No wire change: shot path `beam` (a line, not bullets; clients draw it and stop nothing on it), device motion `seek` (homing), shipped device row `seeker` |
+| 58 | No wire change: status id 34 (Poisoned); player shot 16 `chain-bolt`; class abilities rebuilt on the shared primitives (phase 3 first pass: thrown grenade, drain per enemy, cleanse, decoy, chain lightning, hold-and-release star, wisp, forms) |

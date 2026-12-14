@@ -705,6 +705,13 @@ pub struct Monster {
     pub stasis_free: u32,
     /// Status effects, ticks left of each (`status::*`): what players' hits put on it.
     pub status: status::Statuses,
+    /// What it loses each second while Bleeding or Poisoned (`status::MONSTER_DOT`), and whose
+    /// doing that is.
+    pub dot: i32,
+    pub dot_by: u32,
+    /// The last draining cast that took health from it (a volley's key): one cast counts an
+    /// enemy once, however many of its bullets strike it.
+    pub leeched: u32,
     /// Where it is walking to get around a wall, when `way_on`; see `kernel::nav`.
     pub way: V2,
     pub way_on: bool,
@@ -752,6 +759,8 @@ pub struct Volley {
     /// Jumps a chaining shot has left (`ShotDef::chain`), once it is a jump itself
     /// (`V_CHAIN`): then `pierced` holds the monsters the chain has already struck.
     pub chain: u8,
+    /// Drain (`Ability::leech`): health each enemy struck gives back, and how many more may.
+    pub leech: (u16, u8),
 }
 
 /// The bullets carry on through what they hit.
@@ -768,7 +777,7 @@ pub const V_CHAIN: u8 = 0x20;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0 };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0 };
         m.hp = m.max_hp(content);
         m
     }
@@ -980,6 +989,9 @@ pub struct World {
     targets: u32,
     /// The hit being applied ignores Defence: set round a bullet's hit by the volley step.
     armor_pierce: bool,
+    /// The hit behind the status effect being given, and whose it was: what a monster's
+    /// Bleeding or Poisoned is a share of (`inflict_monster`).
+    dot_from: (i32, u32),
     commands: Vec<(u32, Command)>,
     char_grid: Grid,
     /// Every living online character, town included: what residents steer around.
@@ -991,7 +1003,7 @@ pub struct World {
     refunds: Vec<Refund>,
     /// Heals cast this tick: where, how far, how much, and a status they give (or `u8::MAX`)
     /// for how many ticks.
-    heals: Vec<(V2, Fx, i32, u8, u16)>,
+    heals: Vec<(V2, Fx, i32, u8, u16, bool)>,
     /// Where the visitors in the realm are this tick: nothing spawns within sight of them.
     hide: Vec<V2>,
     /// Which `WARM_CHUNK`-tile squares have a character within `WARM_REACH` squares this tick.
@@ -1332,6 +1344,7 @@ impl World {
             deploys: Vec::new(),
             targets: 0,
             armor_pierce: false,
+            dot_from: (0, NONE),
             commands: Vec::new(),
             char_grid: Grid::new(side, 2),
             crowd_grid: Grid::new(side, 2),
@@ -1957,6 +1970,9 @@ impl World {
                     if status::has(m, status::BLEEDING) {
                         c.hp = (c.hp - 4).max(c.hp.min(1));
                     }
+                    if status::has(m, status::POISONED) {
+                        c.hp = (c.hp - 2).max(c.hp.min(1));
+                    }
                 }
             }
 
@@ -1999,7 +2015,7 @@ impl World {
                     stun: 0,
                     life: crate::shot::stretched_life(content.shot(shot_id).life, far),
                     far,
-                    pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0,
+                    pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0),
                 };
                 self.volleys.push(shot);
                 self.new_volleys.push(shot);
@@ -2014,10 +2030,14 @@ impl World {
             let ready = c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()) && form.map_or(true, |f| f.casts) && c.ability_tier().is_some();
             // Hold and release (`Ability::charge`): the longer the key was held, the more power.
             let power = charge_step(a, c.input.ability, ready, &mut c.held);
+            if c.held > 0 && a.on_hold != NO_STATUS {
+                status::give(&mut c.status, a.on_hold, 3);
+            }
             let potency = (100 + c.worn_sum(Effect::Potency)) * power.unwrap_or(100) as i32 / 100;
             if let (true, Some(tier)) = (power.is_some(), c.ability_tier()) {
                 c.mp -= cost as i32;
                 c.ability_cd = cooldown;
+                let stood = c.pos;
                 // A step or a dash: toward the cursor in an instant, as far as the ground is open.
                 if a.blink > 0 {
                     let want = (c.input.reach as Fx * ONE / 4).min(a.blink);
@@ -2045,7 +2065,8 @@ impl World {
                 let wis = c.ability_wis();
                 if a.blesses() {
                     let (st, x10) = a.on_allies;
-                    self.heals.push((c.pos, a.heal_radius, tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32, st, status::ticks(x10 as u32)));
+                    let amount = if a.leech > 0 { 0 } else { tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32 };
+                    self.heals.push((c.pos, a.heal_radius, amount, st, status::ticks(x10 as u32), a.cleanse));
                     // A ring for clients to draw.
                     self.new_volleys.push(Volley {
                         origin: c.pos,
@@ -2062,7 +2083,7 @@ impl World {
                         stun: 0,
                         life: 10,
                         far: 0,
-                        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0,
+                        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0),
                     });
                 }
                 if a.shots > 0 {
@@ -2084,6 +2105,7 @@ impl World {
                         pierced: [NONE; 6],
                         inflict: a.on_hit.0,
                         inflict_x10: a.on_hit.1, chain: 0,
+                        leech: if a.leech > 0 { ((tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) / 3).clamp(1, u16::MAX as i64) as u16, a.leech) } else { (0, 0) },
                     };
                     self.volleys.push(cast);
                     self.new_volleys.push(cast);
@@ -2096,7 +2118,9 @@ impl World {
                 // What it leaves standing: placed once everyone has moved (below).
                 if let Some(kind) = content.device_id(a.device).filter(|_| !a.device.is_empty()) {
                     let power = if a.dmg > 0 { tune.ability_dmg(c.class, ability_damage(a, c.level, wis, tier) * potency / 100) } else { tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32 };
-                    self.deploys.push((c.id, kind, ability_origin(a, c.pos, c.input.aim, c.input.reach), power, item::def_id(c.equip[1])));
+                    // After a step or a dash, it is left where the caster stood.
+                    let at = if a.blink > 0 { stood } else { ability_origin(a, c.pos, c.input.aim, c.input.reach) };
+                    self.deploys.push((c.id, kind, at, power, item::def_id(c.equip[1])));
                 }
             }
             self.chars[i] = c;
@@ -2128,7 +2152,7 @@ impl World {
 
         // Heals cast this tick reach the caster and every ally in range.
         for k in 0..self.heals.len() {
-            let (pos, radius, amount, st, ticks) = self.heals[k];
+            let (pos, radius, amount, st, ticks, cleanse) = self.heals[k];
             let chars = &mut self.chars;
             self.char_grid.around(pos, radius, |id| {
                 let c = &mut chars[id as usize];
@@ -2140,9 +2164,16 @@ impl World {
                     if st != NO_STATUS {
                         status::give(&mut c.status, st, ticks);
                     }
+                    if cleanse {
+                        for s in (0..status::COUNT as u8).filter(|&s| !status::positive(s)) {
+                            c.status[s as usize] = 0;
+                        }
+                    }
                 }
             });
         }
+
+        self.monsters_dot();
 
         // 4. Monsters: dungeon health follows the party inside (keeping each one's share of it).
         if tick % PARTY_HP_EVERY == 0 {
@@ -2505,7 +2536,14 @@ impl World {
                         self.hurt_monster(hit, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
                         self.armor_pierce = false;
                         if v.inflict != u8::MAX {
+                            self.dot_from = (v.dmg, v.owner);
                             self.inflict_monster(hit, v.inflict, v.inflict_x10 as u32);
+                        }
+                        // Drain: this enemy gives health back, if the cast still has some to give.
+                        if self.volleys[i].leech.1 > 0 && self.monsters[hit as usize].leeched != v.bullet_key(0) {
+                            self.monsters[hit as usize].leeched = v.bullet_key(0);
+                            self.volleys[i].leech.1 -= 1;
+                            self.leech_heal(v.owner, v.leech.0 as i32);
                         }
                         // A chaining shot jumps on: one new bullet from what it struck toward
                         // the nearest enemy the chain has not touched, a little weaker.
@@ -2685,7 +2723,7 @@ impl World {
             far: 0,
             pierced: [NONE; 6],
             inflict: a.inflict,
-            inflict_x10: a.inflict_x10, chain: 0,
+            inflict_x10: a.inflict_x10, chain: 0, leech: (0, 0),
         };
         self.volleys.push(volley);
         self.new_volleys.push(volley);
@@ -2747,6 +2785,41 @@ impl World {
     }
 
     /// Put a status effect on a monster, unless it is a boss and immune to that one.
+    /// Drain: `amount` of health to `owner` and to allies within the heal radius of the
+    /// ability they wear, by the ordinary healing rules (Sick, the healing cap).
+    fn leech_heal(&mut self, owner: u32, amount: i32) {
+        let Some(c) = self.chars.get(owner as usize).filter(|c| c.alive()) else { return };
+        let (pos, radius) = (c.pos, c.ability().heal_radius.max(ONE));
+        let chars = &mut self.chars;
+        self.char_grid.around(pos, radius, |id| {
+            let c = &mut chars[id as usize];
+            if c.pos.dist2(pos) <= sq(radius) && !status::has(c.smask(), status::SICK) {
+                c.soak(amount);
+            }
+        });
+    }
+
+    /// Bleeding and Poisoned on monsters: once a second each loses its share of the hit that
+    /// did it (`status::MONSTER_DOT`). Poison goes past Defence; the kill is the poisoner's.
+    fn monsters_dot(&mut self) {
+        for i in 0..self.monsters.len() {
+            let m = &self.monsters[i];
+            if m.dot == 0 {
+                continue;
+            }
+            let mask = status::mask(&m.status);
+            let (bleeding, poisoned) = (status::has(mask, status::BLEEDING), status::has(mask, status::POISONED));
+            if m.respawn_at != 0 || !(bleeding || poisoned) {
+                self.monsters[i].dot = 0;
+            } else if (self.tick + i as u32) % TICK_HZ == 0 {
+                let (dmg, by) = (m.dot, m.dot_by);
+                self.armor_pierce = poisoned;
+                self.hurt_monster(i as u32, by, dmg, 0, false);
+                self.armor_pierce = false;
+            }
+        }
+    }
+
     /// Where beam `b` of a volley ends: its full length, or the last open ground before a wall.
     pub fn beam_end(&self, v: &Volley, b: u8) -> V2 {
         let sd = self.content.shot(v.shot);
@@ -2807,6 +2880,7 @@ impl World {
                 self.hurt_monster(h, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
                 self.armor_pierce = false;
                 if v.inflict != u8::MAX && self.monsters[h as usize].respawn_at == 0 {
+                    self.dot_from = (v.dmg, v.owner);
                     self.inflict_monster(h, v.inflict, v.inflict_x10 as u32);
                 }
             }
@@ -2858,10 +2932,16 @@ impl World {
 
     fn inflict_monster(&mut self, idx: u32, which: u8, secs_x10: u32) {
         let content = self.content.clone();
-        let tick = self.tick;
+        let (tick, dot) = (self.tick, std::mem::replace(&mut self.dot_from, (0, NONE)));
         let m = &mut self.monsters[idx as usize];
         if m.respawn_at != 0 || content.monster(m.kind).immune_to(m.phase as usize, which) {
             return;
+        }
+        if matches!(which, status::BLEEDING | status::POISONED) {
+            let pct = if which == status::POISONED { status::MONSTER_DOT.1 } else { status::MONSTER_DOT.0 };
+            if dot.0 > 0 {
+                (m.dot, m.dot_by) = (m.dot.max((dot.0 * pct / 100).max(1)), dot.1);
+            }
         }
         // Whatever holds it outside time shares one resistance window: Stasis, Time Lock and
         // Banish can never be chained to keep an enemy out of the fight.

@@ -31,10 +31,10 @@ Character screen order: `PLAYABLE`.
 |---|---|---|---|---|---|
 | 0 | Paladin | Greatsword (shared with DK), throws holy bolts | Mend (Relic): heal nearby + Damaging | Plate | Replaced the old Priest slot |
 | 1 | Knight | Sword | Shield Bash (Shield): stunning cone | Plate | |
-| 2 | Soldier | Rifle | Frag Grenade (Grenade): ring of shards, Exposed | Leather | Old Wizard slot; only class with true legs/torso split |
+| 2 | Soldier | Rifle | Frag Grenade (Grenade): thrown (0.6 s flight, 0.8 s fuse), ring of shards, Exposed | Leather | Old Wizard slot; only class with true legs/torso split |
 | 3 | Archer | Bow, 3 piercing arrows | Longshot (Quiver): heavy arrow, Paralyzed | Leather | |
 | 4 | Sheriff (was Gunslinger; `GUNSLINGER` in code) | Pistol, 2 rounds | Fan the Hammer (Speedloader): 6-round fan, Berserk | Leather | |
-| 5 | Death Knight | Greatsword cleave (passes through) | Soul Reap (Skull): ring, heals you, Cursed | Plate | |
+| 5 | Death Knight | Greatsword cleave (passes through) | Soul Reap (Skull): ring, Cursed; each enemy struck (up to 3) heals you | Plate | |
 | 6 | Hunter | Crossbow, piercing bolts | Bolt Storm (Bolt Case): 5 bolts, Armor Broken | Leather | Renamed from Arbalest (art ids still `class-arbalest`) |
 | 7 | Riot Officer | Baton | Shield Charge (Riot Shield): stunning cone, Armored | Plate | Highest HP/DEF |
 
@@ -44,16 +44,16 @@ Character screen order: `PLAYABLE`.
 
   | id | Class | Weapon (family) | Ability item: what it does | Armour | Reference role | Gap to the reference |
   |---|---|---|---|---|---|---|
-  | 12 | Priest | Wand (11, new) | Tome: Prayer, heal + Healing | Robe | Priest | none |
-  | 13 | Warrior | Sword (shared with Knight) | Helm: War Cry, Berserk self + Speedy allies | Plate | Warrior | none |
-  | 14 | Assassin | Dagger (shared with Rogue, Witch) | Poison: burst at the cursor, Bleeding 6 s | Leather | Assassin | poison is Bleeding, no status of its own |
-  | 15 | Necromancer | Staff (shared with Wizard, Mage) | Skull (shared with Death Knight): Drain, ring at the cursor + heal near you | Robe | Necromancer | heal is flat, not by damage dealt |
-  | 16 | Mage | Staff | Orb: Banish, ring at the cursor that stuns 3.3 s | Robe | Mystic | no Stasis status (held enemies can still be hurt) |
-  | 17 | Witch | Dagger | Prism: Mirror Step, blink 7 tiles + Invisible 2 s | Leather | Trickster | no decoy |
-  | 18 | Sorcerer | Wand | Scepter: Lightning, five piercing bolts that Slow | Robe | Sorcerer | does not chain between enemies |
-  | 19 | Summoner | Wand | Mace: Summon, burst at the cursor + Damaging | Robe | Summoner | no minions |
-  | 20 | Samurai | Katana (shared with Ninja) | Sheath: Dash, blink 5 tiles + wide cut + Damaging | Plate | Kensei | none |
-  | 21 | Druid | Wand | Charm: Wolf Form (Berserk + Speedy); styles Bear, Hawk, Serpent | Leather | Druid | forms are buffs, no shapeshift or form attacks |
+  | 12 | Priest | Wand (11, new) | Tome: Prayer, heal + cleanse + Healing | Robe | Priest | none |
+  | 13 | Warrior | Sword (shared with Knight) | Helm: War Cry, Damaging to all nearby + Speedy self | Plate | Warrior | none |
+  | 14 | Assassin | Dagger (shared with Rogue, Witch) | Poison: burst at the cursor, Poisoned 6 s (25% of the hit a second, past Defence) | Leather | Assassin | none |
+  | 15 | Necromancer | Staff (shared with Wizard, Mage) | Skull (shared with Death Knight): Drain, ring at the cursor; each enemy struck (up to 4) heals all near you | Robe | Necromancer | none |
+  | 16 | Mage | Staff | Orb: Banish, ring at the cursor, Stasis 3 s | Robe | Mystic | none (Time Locked, Temporal Slow, Banished exist for special orbs) |
+  | 17 | Witch | Dagger | Prism: Mirror Step, blink 7 tiles + Invisible 2 s, a decoy left behind | Leather | Trickster | none |
+  | 18 | Sorcerer | Wand | Scepter: Lightning, two bolts that jump to 3 more enemies at 75% each | Robe | Sorcerer | none |
+  | 19 | Summoner | Wand | Mace: Summon, a wisp that follows and fights, three at most | Robe | Summoner | one minion kind so far; other maces should summon others (phase 6 items) |
+  | 20 | Samurai | Katana (shared with Ninja) | Sheath: Dash, blink 5 tiles + wide cut, Exposed | Plate | Kensei | none |
+  | 21 | Druid | Wand | Charm: Wolf Form (8 s); styles Bear Form, Hawk Form (real forms), Serpent (venom ring, Poisoned) | Leather | Druid | forms have no art of their own yet |
 
   Each has three more styles (`class::ABILITY_STYLES`). `Ability::blink` is new (a step toward
   the cursor that stops at walls). New ability families 12-20 have ids at `item::ABILITY4`
@@ -231,6 +231,33 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   `seek_range`): it flies the way it was sent, turns toward the nearest enemy it can see no
   faster than its turn rate, goes off through its `trigger`, and ends at a wall. Shipped row
   `seeker` (placeholder). Recorded: sent 40 degrees wide over 6 tiles, it hit after 25 ticks.
+
+## Class abilities on the shared primitives (phase 3, first pass, protocol 58)
+
+| Class | Ability | Built from | Recorded (`kernel/tests/abilities.rs`, 2026-12-14) |
+|---|---|---|---|
+| Soldier | Frag Grenade | device `frag-grenade` (thrown, fused burst) | thrown 6 tiles, nothing hurt in the air, then the burst and Exposed |
+| Assassin | Poison Vial | status Poisoned (new, id 34) | burst 235, then poison to 270 over 6 s, stops when it wears off |
+| Necromancer | Drain | `Ability.leech` 4 | 0 / 1 / 4 enemies counted for none / one / nine struck |
+| Death Knight | Soul Reap | `Ability.leech` 3 | more health back when it strikes than when it misses |
+| Priest | Prayer | `Ability.cleanse` | Slowed and Bleeding removed, Healing given |
+| Warrior | War Cry | statuses | Damaging and Speedy |
+| Witch | Mirror Step | blink + device `decoy` left where she stood | decoy within a tile of where she stood, she is 5+ tiles away |
+| Sorcerer | Lightning | shot `chain-bolt` (chain 3, 4 tiles, 75%) | 130 on the first enemy, 90 on one behind it |
+| Ninja | Star Throw | `Ability.charge` (1.5 s, 220%), `on_hold` Speedy | tap 66, full hold 157, Speedy while held, nothing thrown while held |
+| Summoner | Summon | device `wisp-minion` | one wisp per cast, it hurts the enemy |
+| Samurai | Dash | statuses | Exposed |
+| Druid | Wolf / Bear / Hawk Form | forms `wolf`, `bear`, `hawk` | wolf for 8 s then back |
+
+Unchanged this pass (already matched the directive's direction, or wait for items):
+Rogue, Wizard, Mage, Bard, Archer, Knight, Paladin, Sheriff.
+
+Monsters now really lose health to Bleeding (15% of the hit that caused it, each second,
+through Defence) and Poisoned (25%, past Defence); before this Bleeding did nothing to them.
+The strongest hit counts, they do not add up, and the kill is credited to whoever caused it.
+A poisoned player loses 10 HP a second, never the last point.
+
+All numbers here are Claude's placeholders for Austin to tune.
 
 ## Devices (`shared/src/device.rs`, `kernel/src/devices.rs`, `content/world.json` `devices`)
 

@@ -143,7 +143,7 @@ fn every_class_has_its_styles_and_they_drop() {
         for s in 1..=STYLES as u8 {
             let a = ability_style(c, s);
             assert!(!a.name.is_empty() && a.cost > 0 && a.cooldown > 0);
-            assert!(a.shots > 0 || a.blesses() || a.on_self.0 != NO_STATUS, "{} style {s} does nothing", class(c).name);
+            assert!(a.shots > 0 || a.blesses() || a.on_self.0 != NO_STATUS || !a.form.0.is_empty() || !a.device.is_empty(), "{} style {s} does nothing", class(c).name);
             let g = item::ability(c, 3) | Mods { variant: s, ..Mods::default() }.pack();
             let it = item::item(g).unwrap();
             assert!(it.name().ends_with(STYLE_NAMES[c as usize][s as usize - 1]));

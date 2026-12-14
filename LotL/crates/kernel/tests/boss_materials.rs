@@ -61,7 +61,7 @@ fn a_boss_kill_fills_the_bag_with_materials() {
         let at = V2::new(w.terrain.realm().x + tiles(1), w.terrain.realm().y);
         let m = w.spawn_monster(boss, 10, at);
         w.monsters[m as usize].hp = 1;
-        w.volleys.push(Volley { origin: at, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0 });
+        w.volleys.push(Volley { origin: at, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0) });
         for _ in 0..secs(1) {
             w.step();
             let max = w.chars[id as usize].max_hp();

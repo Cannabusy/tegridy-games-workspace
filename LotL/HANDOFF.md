@@ -2179,3 +2179,18 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Homing: device motion `seek` (`DeviceDef.seek`, `Device.heading`), row `seeker`.
 - Phase 2 is functionally complete for players. Left for phase 4: devices and forms owned by
   enemies, encounter projectile budgets. Left for tools: dev-client pages for devices/forms.
+
+### 2026-12-14: phase 3, first pass: class abilities on the primitives (protocol 58)
+
+- `class.rs`: `Ability.on_hold`, `cleanse`, `leech`; twelve abilities rewritten (table in
+  gameplay.md). `shot.rs`: `PLAYER_SHOTS` 17, `CHAIN_BOLT`; `content/shots.json` `chain-bolt`.
+- `status.rs`: Poisoned (34), `MONSTER_DOT`. Kernel: `Monster.dot/dot_by/leeched`,
+  `World.dot_from` (set before `inflict_monster`, consumed by it), `monsters_dot` once a
+  tick before the monster step, `leech_heal`, `Volley.leech`, heals carry `cleanse`, a
+  device placed by an ability with a blink is left where the caster stood.
+- Behaviour worth knowing: a burst opened on top of an enemy puts every shard into that
+  enemy (old behaviour, now also true of the thrown grenade: 722 at point blank in the test).
+  Drain counts an enemy once per cast (`Monster.leeched` holds the volley's key).
+- The client predicts nothing for device-only abilities (grenade, wisp): they appear with
+  the next snapshot.
+- Tests: `cargo test -p lw-kernel --test abilities` (9).
