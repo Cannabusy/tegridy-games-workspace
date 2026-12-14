@@ -2783,11 +2783,29 @@ worlds), recurring hidden touches (fragments, rare wanderers, paired boss drops,
 and per-level enemies, skins, biomes and story beats for danger 11-20. A proposal for Austin;
 no UI text. Logged in `docs/main-chat-work-log.md` section 2.
 
+## 2026-12-14: drop rate calculator (tools only, no protocol change)
+
+- Austin asked for a local tool to check drop rates without grinding. `tools/drop-calc/`:
+  `build.py` compiles the game's own loot code and the content pack to WebAssembly
+  (`sim/`, its own Cargo workspace) and writes `drop-calc.html` (not committed; one file,
+  opens from disk). Pick an enemy or boss, permadeath or softcore, class, Fortunate per
+  piece, Elixir of Fortune, server loot boost, pet Forager, kills; the grid shows each item's
+  count, 1 in N, first kill, rarity spread, bag colour and the 200K-kill long run. Pin a run
+  to compare, download CSV, try knob changes.
+- `World::roll_loot` is private, so `sim/src/lib.rs` `Sim::one_kill` mirrors its steps. Test
+  `matches_the_real_world` kills the same monsters in a real `World` and compares rates
+  (4,000 realm kills, 1,500 lucky boss kills: gear, potions, eggs, mean tier, Common share all
+  agree). **Change `one_kill` with `roll_loot`** and run `python tools/drop-calc/build.py --test`.
+- Seen with it: dungeon-table rows (`dungeon::Loot`) drop through `item::def_gear`, so those
+  unique and set pieces always arrive Common with no enchantments.
+- No game code changed. Docs: tools/drop-calc/README.md, main-chat-work-log.md section 3,
+  testing-and-tools.md, gameplay.md "Loot and XP", ARCHITECTURE-SPEC decision log, roadmap.md.
+
 ## 2026-12-14: Crownless Keep (danger 13) and Austin's new directions (main chat; still protocol 96)
 
 - Crownless Keep: seven enemy rows, Grave Mist and Royal Banner devices, loot table with the
   first paired drop, forge plan 10 (Kingsbane), feats Kingmaker and Regicide. 6 of 6 bot parties
-  clear it. `item::PLANS` 10. Details: `docs/main-chat-work-log.md` section 3.
+  clear it. `item::PLANS` 10. Details: `docs/main-chat-work-log.md` section 4.
 - Austin's 16:24 UTC directions (no release until finished, no placeholder art, world regions to
   danger 20, elites dropping high-tier portals, one dungeon per event boss, story basis) are
-  Register 3 M1-M6 and log section 4.
+  Register 3 M1-M6 and log section 5.

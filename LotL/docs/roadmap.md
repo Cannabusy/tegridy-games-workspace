@@ -54,6 +54,9 @@ change classes. Move items between sections as work lands, with the date.
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,
   content.pak, daily backups.
 
+- Drop rate calculator (2026-12-14): `tools/drop-calc`, the game's loot code in a local HTML
+  page; simulate any enemy by mode, class and loot boosts. Rebuild after content changes.
+
 ## In progress
 
 **Austin's directive (2026-12-13)**: [directive-2026-12-13.md](directive-2026-12-13.md) answers

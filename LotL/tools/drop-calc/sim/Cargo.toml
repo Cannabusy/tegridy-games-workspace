@@ -1,0 +1,24 @@
+# The drop rate calculator's simulator: the game's own loot code (lw-shared, lw-kernel) and
+# content pack, built to WebAssembly and embedded in drop-calc.html by ../build.py.
+# Its own workspace, so the game's workspace and Cargo.lock are untouched.
+[package]
+name = "drop-calc"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+lw-shared = { path = "../../../crates/shared" }
+lw-kernel = { path = "../../../crates/kernel" }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

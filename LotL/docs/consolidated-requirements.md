@@ -126,7 +126,7 @@ then validation, then phase 8 content, with art and integration alongside.
 
 ### Austin's directions, 2026-12-14 16:24 UTC (main chat)
 
-Word for word in `main-chat-work-log.md` section 4. Open work they add:
+Word for word in `main-chat-work-log.md` section 5. Open work they add:
 
 | # | Requirement | Status |
 |---|---|---|

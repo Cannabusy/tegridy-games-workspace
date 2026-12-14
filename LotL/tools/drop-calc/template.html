@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LotL drop rate calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #14161a; --panel: #1d2026; --panel2: #252932; --line: #333845; --text: #e6e8ec;
+    --muted: #8f96a3; --accent: #7fd17a; --warn: #f0b84a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, Segoe UI, sans-serif; }
+  header { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; }
+  header h1 { font-size: 16px; margin: 0; }
+  header .stamp { color: var(--muted); font-size: 11px; }
+  main { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 42px); }
+  aside { background: var(--panel); border-right: 1px solid var(--line); padding: 12px; overflow-y: auto; }
+  section { padding: 12px 16px; overflow-y: auto; }
+  label { display: block; color: var(--muted); font-size: 11px; margin: 10px 0 3px; text-transform: uppercase; letter-spacing: .04em; }
+  select, input[type=number], input[type=text] { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 6px; font: inherit; }
+  .row { display: flex; gap: 6px; }
+  .row > * { flex: 1; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .seg button { flex: 1; background: var(--panel2); color: var(--muted); border: 0; padding: 6px 4px; font: inherit; cursor: pointer; }
+  .seg button.on { background: #2f3a2f; color: var(--accent); font-weight: 600; }
+  .check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 13px; }
+  button.go { width: 100%; margin-top: 14px; padding: 9px; background: #3b7d36; color: #fff; border: 0; border-radius: 4px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  button.go:hover { background: #46923f; }
+  button.small { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; font: inherit; cursor: pointer; }
+  button.small:hover { border-color: var(--muted); }
+  .quick { display: flex; gap: 4px; margin-top: 4px; }
+  .quick button { flex: 1; }
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); }
+  .knob { display: grid; grid-template-columns: 1fr 70px; gap: 6px; align-items: center; margin: 3px 0; }
+  .knob span { font-size: 12px; }
+  .knob span.changed { color: var(--warn); }
+  .info { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .info b { color: var(--text); font-weight: 600; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; min-width: 120px; }
+  .stat .v { font-size: 18px; font-weight: 600; }
+  .stat .k { color: var(--muted); font-size: 11px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .bar select { width: auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--bag); border-radius: 6px; padding: 8px 10px; position: relative; }
+  .card .name { font-weight: 600; padding-right: 34px; }
+  .card .tier { position: absolute; right: 8px; top: 7px; font-size: 11px; font-weight: 700; color: var(--bag); }
+  .card .what { color: var(--muted); font-size: 11px; }
+  .card .what .mine { color: var(--accent); }
+  .card .n { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .card .n small { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .card .lines { font-size: 12px; color: var(--muted); }
+  .card .lines b { color: var(--text); font-weight: 500; }
+  .card .up { color: var(--accent); }
+  .card .down { color: #ff7a7a; }
+  .rar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 6px; background: var(--panel2); }
+  .empty { color: var(--muted); padding: 30px 0; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 11px; margin: 6px 0 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  #busy { color: var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Land of the Lost: drop rate calculator</h1>
+  <span class="stamp">/*STAMP*/</span>
+  <span id="busy"></span>
+</header>
+<main>
+<aside>
+  <label>Enemy or boss</label>
+  <select id="place"></select>
+  <div id="ringBox">
+    <label>Realm ring</label>
+    <select id="ring"></select>
+  </div>
+  <div class="info" id="placeInfo"></div>
+
+  <label>Character mode</label>
+  <div class="seg" id="mode">
+    <button data-v="0" class="on">Permadeath</button>
+    <button data-v="1">Softcore</button>
+  </div>
+
+  <label>Class (40% of gear is for it)</label>
+  <select id="cls"></select>
+
+  <label>Fortunate on worn gear (each piece)</label>
+  <div class="row">
+    <select id="f0" title="Weapon"></select><select id="f1" title="Ability"></select>
+  </div>
+  <div class="row" style="margin-top:4px">
+    <select id="f2" title="Armour"></select><select id="f3" title="Ring"></select>
+  </div>
+  <div class="info" id="luckInfo"></div>
+  <label class="check"><input type="checkbox" id="fortune"> Elixir of Fortune active</label>
+
+  <div class="row">
+    <div><label>Server loot boost %</label><input type="number" id="lootBoost" value="100" min="0" max="1000" step="10"></div>
+    <div><label>Pet Forager %</label><input type="number" id="forager" value="0" min="0" max="200" step="5"></div>
+  </div>
+
+  <label>Kills</label>
+  <input type="number" id="kills" value="1000" min="1" max="2000000">
+  <div class="quick">
+    <button class="small" data-k="100">100</button><button class="small" data-k="1000">1K</button>
+    <button class="small" data-k="10000">10K</button><button class="small" data-k="100000">100K</button>
+  </div>
+  <label class="check"><input type="checkbox" id="fixedSeed"> Same luck every run (fixed seed)</label>
+  <label class="check"><input type="checkbox" id="longRun" checked> Compare with the long run (200K kills)</label>
+  <button class="go" id="go">Simulate</button>
+
+  <details id="adv">
+    <summary>Game knobs (defaults from the code)</summary>
+    <div id="knobs"></div>
+    <button class="small" id="resetKnobs" style="margin-top:6px">Reset to defaults</button>
+  </details>
+</aside>
+
+<section>
+  <div class="stats" id="stats"></div>
+  <div class="bar">
+    <select id="show">
+      <option value="all">Everything</option>
+      <option value="gear">Gear only</option>
+      <option value="mine">Gear for my class</option>
+      <option value="rare">Rare, untiered, set, elixirs, plans</option>
+      <option value="noconsum">Hide potions and eggs</option>
+    </select>
+    <select id="sort">
+      <option value="common">Most common first</option>
+      <option value="rare">Rarest first</option>
+      <option value="tier">Highest tier first</option>
+      <option value="name">By name</option>
+    </select>
+    <button class="small" id="pin" title="Keep this run to compare the next ones against">Pin this run</button>
+    <button class="small" id="unpin" style="display:none">Unpin</button>
+    <button class="small" id="csv">Download CSV</button>
+    <span class="info" id="pinInfo"></span>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="grid" id="grid"><div class="empty">Pick an enemy and press Simulate.</div></div>
+</section>
+</main>
+
+<script>
+const WASM_B64 = "/*WASM_BASE64*/";
+const BAG_CSS = { brown: "#9a6a3a", pink: "#e58cc2", purple: "#a56bdc", egg: "#e3d29a", cyan: "#3fd0e0", blue: "#4a86ec", gold: "#f0c040", orange: "#ff9a2e", red: "#ec4b4b", white: "#f2f2f2" };
+const RARITY = [["Common", "#C9D3DC"], ["Uncommon", "#5FD46A"], ["Rare", "#4FA3FF"], ["Legendary", "#FFA43A"], ["Divine", "#FFF2B0"]];
+const RARE_WHAT = new Set(["Rare gear (T7+)", "Untiered", "Set piece", "Stat elixir", "Forge plan", "Event gear", "Currency", "Token", "Elixir of Fortune"]);
+const $ = (id) => document.getElementById(id);
+let W, CAT, last = null, longRun = null, pinned = null, mode = 0;
+
+function str(ptr) { return new TextDecoder().decode(new Uint8Array(W.memory.buffer, ptr, W.out_len())); }
+function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1000 ? n.toLocaleString() : String(n); }
+function oneIn(count, kills) { if (!count) return "never"; const r = kills / count; return r < 1.05 ? (count / kills).toFixed(2) + " a kill" : "1 in " + (r < 10 ? r.toFixed(1) : fmt(Math.round(r))); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+async function boot() {
+  const bytes = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  W = instance.exports;
+  CAT = JSON.parse(str(W.catalogue()));
+  // Enemies, grouped by where they die.
+  const groups = new Map();
+  CAT.places.forEach((p, i) => { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group).push([i, p]); });
+  for (const [g, list] of groups) {
+    const og = document.createElement("optgroup"); og.label = g;
+    for (const [i, p] of list) { const o = document.createElement("option"); o.value = i; o.textContent = p.label; og.appendChild(o); }
+    $("place").appendChild(og);
+  }
+  for (let r = 1; r <= 10; r++) $("ring").insertAdjacentHTML("beforeend", `<option value="${r}">Ring ${r} (tier ${r})</option>`);
+  for (const c of CAT.classes) $("cls").insertAdjacentHTML("beforeend", `<option value="${c.id}">${esc(c.name)}</option>`);
+  for (let s = 0; s < 4; s++) {
+    $("f" + s).insertAdjacentHTML("beforeend", `<option value="0">${["Weapon", "Ability", "Armour", "Ring"][s]}: none</option>`);
+    for (const g of CAT.fortunate) $("f" + s).insertAdjacentHTML("beforeend", `<option value="${g}">+${g}%</option>`);
+  }
+  // Knobs.
+  const box = $("knobs"); let tab = "";
+  for (const k of CAT.knobs) {
+    if (k.tab !== tab) { tab = k.tab; box.insertAdjacentHTML("beforeend", `<label>${tab}</label>`); }
+    const hint = k.def < 0 ? " (follows All)" : "";
+    box.insertAdjacentHTML("beforeend", `<div class="knob"><span id="kl${k.i}" title="${esc(k.key)}${k.min < 0 ? ': -5 means follow All rewards' : ''}">${esc(k.label)}${hint}</span><input type="number" id="k${k.i}" value="${k.def}" min="${k.min}" max="${k.max}" step="${k.step}"></div>`);
+  }
+  box.addEventListener("input", markKnobs);
+  $("resetKnobs").onclick = () => { for (const k of CAT.knobs) $("k" + k.i).value = k.def; markKnobs(); };
+  $("legend").innerHTML = "Bag colour: " + CAT.bags.map(b => `<span><i style="background:${BAG_CSS[b]}"></i>${b}</span>`).join("") + " &nbsp; Rarity: " + RARITY.map(r => `<span><i style="background:${r[1]}"></i>${r[0]}</span>`).join("");
+  $("place").onchange = placeChanged;
+  $("mode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; mode = +b.dataset.v; for (const x of $("mode").children) x.classList.toggle("on", x === b); };
+  for (const b of document.querySelectorAll(".quick button")) b.onclick = () => { $("kills").value = b.dataset.k; };
+  for (let s = 0; s < 4; s++) $("f" + s).onchange = luckInfo;
+  $("fortune").onchange = luckInfo;
+  $("go").onclick = simulate;
+  $("show").onchange = draw; $("sort").onchange = draw;
+  $("pin").onclick = () => { if (!last) return; pinned = { label: last.label, kills: last.r.kills, map: new Map(last.r.items.map(e => [key(e), e])) }; $("unpin").style.display = ""; $("pinInfo").textContent = "Pinned: " + last.label; draw(); };
+  $("unpin").onclick = () => { pinned = null; $("unpin").style.display = "none"; $("pinInfo").textContent = ""; draw(); };
+  $("csv").onclick = csv;
+  placeChanged(); luckInfo();
+}
+
+function markKnobs() { for (const k of CAT.knobs) $("kl" + k.i).classList.toggle("changed", +$("k" + k.i).value !== k.def); }
+
+function fortunate() { let s = 0; for (let i = 0; i < 4; i++) s += +$("f" + i).value; return s; }
+function luckInfo() {
+  const f = Math.min(fortunate(), CAT.loot_cap), e = $("fortune").checked ? CAT.fortune_pct : 0;
+  $("luckInfo").innerHTML = `Loot rate <b>${100 + f + e}%</b> (Fortunate +${f}%${fortunate() > CAT.loot_cap ? ", capped" : ""}${e ? `, elixir +${e}%` : ""})`;
+}
+
+function placeChanged() {
+  const p = CAT.places[+$("place").value];
+  $("ringBox").style.display = p.realm ? "" : "none";
+  if (p.realm) $("ring").value = p.tier;
+  const bits = [];
+  bits.push(p.realm ? "Realm" : p.dungeon >= 0 ? "Dungeon" : "World event");
+  if (!p.realm) bits.push(`tier <b>${p.tier}</b>, gear by danger <b>${p.danger}</b>`);
+  bits.push(p.final ? "<b>final boss</b>" : p.boss ? "<b>boss</b>" : "ordinary");
+  bits.push(`theme ${esc(p.theme)}`);
+  if (p.event === 2) bits.push("holiday: gear a rarity better");
+  let html = bits.join(" · ");
+  if (p.table.length) html += "<br>Own table: " + p.table.map(t => `${esc(t.name)} ${t.per_1000}/1000`).join(", ");
+  $("placeInfo").innerHTML = html;
+}
+
+function applyKnobs() {
+  for (const k of CAT.knobs) W.set_knob(k.i, +$("k" + k.i).value);
+  W.set_loot_boost(+$("lootBoost").value || 100);
+}
+
+function runOnce(kills, seed) {
+  const p = +$("place").value;
+  return JSON.parse(str(W.run(p, +$("ring").value, +$("cls").value, fortunate(), $("fortune").checked ? 1 : 0, mode, Math.max(0, +$("forager").value || 0), kills, seed >>> 0)));
+}
+
+function settingsKey() {
+  return [$("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
+}
+
+function simulate() {
+  const kills = Math.max(1, Math.min(2000000, Math.floor(+$("kills").value || 1)));
+  $("busy").textContent = "Simulating " + fmt(kills) + " kills...";
+  setTimeout(() => {
+    const t0 = performance.now();
+    applyKnobs();
+    const seed = $("fixedSeed").checked ? 12345 : (Math.random() * 4294967296) >>> 0;
+    const r = runOnce(kills, seed);
+    const sk = settingsKey();
+    if ($("longRun").checked && (!longRun || longRun.key !== sk)) {
+      const lr = runOnce(200000, 987654321);
+      longRun = { key: sk, r: lr, map: new Map(lr.items.map(e => [key(e), e])) };
+    }
+    const p = CAT.places[+$("place").value];
+    const label = `${p.label}${p.realm ? " ring " + $("ring").value : ""}, ${mode ? "softcore" : "permadeath"}, loot ${100 + Math.min(fortunate(), CAT.loot_cap) + ($("fortune").checked ? CAT.fortune_pct : 0)}%`;
+    last = { r, label, ms: performance.now() - t0 };
+    $("busy").textContent = "";
+    draw();
+  }, 20);
+}
+
+function key(e) { return e.name + "|" + e.tier; }
+
+function filtered(items) {
+  const show = $("show").value;
+  const gear = e => e.tier !== "";
+  let list = items.filter(e => show === "all" ? true : show === "gear" ? gear(e) : show === "mine" ? e.fits : show === "rare" ? RARE_WHAT.has(e.what) : !(e.what === "Potion" || e.what === "Egg"));
+  const sort = $("sort").value;
+  const tierN = e => e.tier === "UT" ? 11 : e.tier ? +e.tier.slice(1) : -1;
+  list.sort((a, b) => sort === "common" ? b.count - a.count : sort === "tier" ? tierN(b) - tierN(a) || a.count - b.count : sort === "name" ? a.name.localeCompare(b.name) : a.count - b.count || tierN(b) - tierN(a));
+  return list;
+}
+
+function draw() {
+  if (!last) return;
+  const r = last.r, K = r.kills;
+  const gearN = r.items.filter(e => e.tier).reduce((s, e) => s + e.count, 0);
+  const stat = (v, k) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+  let s = stat(fmt(K), "kills (" + Math.round(last.ms) + " ms)");
+  s += stat(fmt(gearN), "gear pieces, " + oneIn(gearN, K));
+  s += stat((100 * r.kills_with_gear / K).toFixed(1) + "%", "kills that dropped gear");
+  s += stat(`${(r.mats[0] / K).toFixed(2)} / ${(r.mats[1] / K).toFixed(2)} / ${(r.mats[2] / K).toFixed(2)}`, "herb / ore / essence a kill");
+  for (const pt of r.portals) s += stat(oneIn(pt.count, K), "portal to " + esc(pt.name));
+  // By reward category: what the mode multipliers and the knobs act on.
+  const cats = new Map();
+  for (const e of r.items) cats.set(e.what, (cats.get(e.what) || 0) + e.count);
+  const order = ["Ordinary gear", "Rare gear (T7+)", "Untiered", "Set piece", "Event gear", "Forge plan", "Stat elixir", "Elixir of Fortune", "Potion", "Egg", "Currency", "Token", "Key"];
+  const catChips = [...cats].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([w, n]) => `<div class="stat"><div class="v">${fmt(n)}</div><div class="k">${esc(w)}, ${oneIn(n, K)}</div></div>`).join("");
+  $("stats").innerHTML = `<div class="info" style="width:100%">${esc(last.label)}</div>` + s + catChips;
+  const list = filtered(r.items);
+  // What the long run or the pinned run found that this run did not.
+  const missing = [];
+  for (const ref of [longRun && $("longRun").checked ? longRun.map : null, pinned ? pinned.map : null]) {
+    if (!ref) continue;
+    for (const [k, e] of ref) if (!r.items.some(x => key(x) === k) && !missing.some(m => key(m) === k)) missing.push({ ...e, count: 0, rarity: [0, 0, 0, 0, 0], first: 0 });
+  }
+  const extra = filtered(missing);
+  if (!list.length && !extra.length) { $("grid").innerHTML = `<div class="empty">Nothing dropped.</div>`; return; }
+  $("grid").innerHTML = list.concat(extra).map(e => card(e, K)).join("");
+}
+
+function card(e, K) {
+  const bag = BAG_CSS[CAT.bags[e.bag]] || "#888";
+  const tot = e.rarity.reduce((a, b) => a + b, 0);
+  const rar = tot ? `<div class="rar" title="${RARITY.map((x, i) => `${x[0]} ${e.rarity[i]}`).join(", ")}">${e.rarity.map((n, i) => n ? `<div style="width:${100 * n / tot}%;background:${RARITY[i][1]}"></div>` : "").join("")}</div>` : "";
+  let lines = `<div>${oneIn(e.count, K)}${e.first ? ` · first at kill <b>${fmt(e.first)}</b>` : ""}</div>`;
+  const cmp = (label, ref, kills) => {
+    const x = ref.get(key(e));
+    const rate = x ? x.count / kills : 0, mine = e.count / K;
+    let d = "";
+    if (rate > 0 && e.count > 0) { const pct = Math.round(100 * (mine / rate - 1)); d = ` <span class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "+" : ""}${pct}%</span>`; }
+    return `<div>${label}: <b>${x ? oneIn(x.count, kills) : "never"}</b>${d}</div>`;
+  };
+  if (longRun && $("longRun").checked) lines += cmp("Long run", longRun.map, longRun.r.kills);
+  if (pinned) lines += cmp("Pinned", pinned.map, pinned.kills);
+  return `<div class="card" style="--bag:${bag}"><div class="name">${esc(e.name)}</div><div class="tier">${esc(e.tier)}</div>
+    <div class="what">${esc(e.what)}${e.fits ? ' · <span class="mine">your class</span>' : ""}</div>
+    <div class="n">${fmt(e.count)} <small>dropped</small></div><div class="lines">${lines}</div>${rar}</div>`;
+}
+
+function csv() {
+  if (!last) return;
+  const K = last.r.kills;
+  const rows = [["setup", "item", "tier", "category", "your class", "count", "per kill", "kills per drop", "first at kill", ...RARITY.map(r => r[0]), "long run per kill"]];
+  for (const e of filtered(last.r.items)) {
+    const lr = longRun && longRun.map.get(key(e));
+    rows.push([last.label, e.name, e.tier, e.what, e.fits ? "yes" : "", e.count, (e.count / K).toFixed(6), e.count ? (K / e.count).toFixed(1) : "", e.first, ...e.rarity, lr ? (lr.count / longRun.r.kills).toFixed(6) : ""]);
+  }
+  const text = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = "lotl-drops.csv"; a.click();
+}
+
+boot().catch(err => { document.body.insertAdjacentHTML("afterbegin", `<pre style="color:#f77;padding:16px">Could not start: ${esc(err && err.stack || err)}</pre>`); });
+</script>
+</body>
+</html>

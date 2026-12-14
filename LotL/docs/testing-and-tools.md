@@ -82,6 +82,14 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 - `cargo run --release -p lw-shared --example abyss_map -- SEED out.ppm`: the Abyss.
 - `cargo run --release -p lw-shared --example dens_map -- SEED out.ppm`: every dungeon style.
 
+## Drop rate calculator
+
+`python tools/drop-calc/build.py --test` (or `tools/drop-calc/build.bat`) writes
+`tools/drop-calc/drop-calc.html`: the game's loot code and content pack in WebAssembly, one
+file that opens from disk. It simulates kills of any enemy or boss by mode, class and loot
+boosts and shows what dropped. Rebuild after any content or loot change; `--test` checks it
+against a real `World`. Details and limits: [tools/drop-calc/README.md](../tools/drop-calc/README.md).
+
 ## Art tools
 
 See [client.md](client.md#art-pipeline-tools) for `tools/*.py`. Asset packs are zips in the

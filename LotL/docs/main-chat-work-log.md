@@ -70,7 +70,17 @@ Linked from docs/README.md and Register 3 item 14. Order of work from here: 13 C
 14 Deadman's Crossing, 15 Blacksite, 16 Broken Hour, 17 Hollow Prison, 18 Reflection,
 19 Uncreation, then fragments and rare wanderers, then danger 1, 6, 7, 8.
 
-## 3. Crownless Keep (phase 8, danger 13), 2026-12-14
+## 3. Drop rate calculator, 2026-12-14
+
+Austin asked for a local tool to check loot without grinding. `tools/drop-calc/` (tools only,
+no game code or content changed): `python tools/drop-calc/build.py --test` compiles the
+game's loot code and content pack to WebAssembly and writes `tools/drop-calc/drop-calc.html`
+(not committed). `sim/src/lib.rs` `Sim::one_kill` mirrors `World::roll_loot`; its test
+`matches_the_real_world` compares it with kills in a real `World`. **To audit:** after any
+change to `roll_loot`, update `one_kill` and rerun `build.py --test`; after each new dungeon,
+rerun `build.py` so the page lists it. Limits: tools/drop-calc/README.md.
+
+## 4. Crownless Keep (phase 8, danger 13), 2026-12-14
 
 **Content (append-only):** enemies rows 117-123: Fallen Knight (black-knight), Royal Archer
 (shade-archer), Grave Mage (skeleton-mage), Executioner (skeleton-berserker), Spectral Soldier
@@ -87,9 +97,9 @@ the King drops the Usurper's Plate: the first paired drop of the lore plan), blu
 **Tests:** 325 passed, 0 failed. New `the_crownless_keep_bosses_play_their_phases`; Keep added
 to the cast, loot-table and real-damage tests: cleared by 6 of 6 parties.
 
-**Not done:** region outside (see section 4, M3); stand-in skins (section 4, M2).
+**Not done:** region outside (see section 5, M3); stand-in skins (section 5, M2).
 
-## 4. Austin's directions, 2026-12-14 16:24 UTC
+## 5. Austin's directions, 2026-12-14 16:24 UTC
 
 Austin, word for word: "yep, i even added voicelines for the abyss boss (the demon causing the
 dimensional incursions) thats the entire basis a mage whos voice you hear as an intro tells you
