@@ -945,6 +945,7 @@ impl Content {
         let items = if files.items.trim().is_empty() { crate::itemdef::Registry::generated() } else { crate::itemdef::Registry::parse(&files.items)? };
         items.check_against_code()?;
         crate::itemdef::use_names(&items);
+        crate::itemdef::use_stats(&items);
         // Dungeon loot tables name items by their text ids and enemies by theirs.
         for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {
             for (n, l) in o.get("loot").map(Json::items).unwrap_or(&[]).iter().enumerate() {

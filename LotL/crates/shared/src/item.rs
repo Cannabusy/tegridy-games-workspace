@@ -1800,13 +1800,26 @@ impl Item {
     }
 
     /// The tier it counts as where a tier means strength: its own, or `UT_POWER` when untiered.
+    /// The loaded pack's row may say otherwise (`items.json` `power`): it wins.
     pub fn power(&self) -> u8 {
+        crate::itemdef::stats_of(self).and_then(|s| s.0).unwrap_or_else(|| self.code_power())
+    }
+
+    /// The design this copy is of: rarity, enchantments and an ability's style left out.
+    pub fn design(&self) -> DefId {
+        let plain = Item { mods: Mods { variant: if self.slot == WEAPON { self.mods.variant } else { 0 }, ext: self.mods.ext, ..Mods::default() }, ..*self };
+        def_id(plain.gear())
+    }
+
+    /// `power` as the code alone has it.
+    pub fn code_power(&self) -> u8 {
         if self.tier == UT_TIER && (self.slot as usize) < UT_POWER.len() { UT_POWER[self.slot as usize] } else { self.tier }
     }
 
-    /// What it adds to each stat while worn, enchantments included.
-    pub fn bonus(&self) -> [i16; STAT_COUNT] {
-        let t = self.power() as i16;
+    /// What the base adds to each stat while worn, as the code alone has it: the default a
+    /// design's `items.json` row starts from.
+    pub fn code_stats(&self) -> [i16; STAT_COUNT] {
+        let t = self.code_power() as i16;
         let mut b = [0i16; STAT_COUNT];
         match (self.slot, self.kind) {
             (RING, UT_RING_KIND) => {
@@ -1830,6 +1843,18 @@ impl Item {
             (RING, k) => b[k as usize] = if k as usize <= MP { [20, 40, 80, 160, 240, 320][(t as usize).min(5)] } else { 2 * (t + 1) },
             _ => {}
         }
+        b
+    }
+
+    /// What it adds to each stat while worn, enchantments included. The base block is the
+    /// loaded pack's row where it differs from the code's (`items.json` `stats`).
+    pub fn bonus(&self) -> [i16; STAT_COUNT] {
+        self.bonus_over(crate::itemdef::stats_of(self).map(|s| s.1))
+    }
+
+    /// The same, with the base block given (`None`: the code's).
+    pub fn bonus_over(&self, base: Option<[i16; STAT_COUNT]>) -> [i16; STAT_COUNT] {
+        let mut b = base.unwrap_or_else(|| self.code_stats());
         for (e, v) in self.mods.effects() {
             match e {
                 Stat(s) => b[s] += v as i16,
@@ -1852,8 +1877,8 @@ impl Item {
         match self.slot {
             WEAPON if self.untiered() => format!("Untiered. Damage +{}%", 35 * self.power() as u32),
             ABILITY if self.untiered() => format!("Untiered. Power +{}%", 20 * self.power() as u32),
-            WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
-            ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
+            WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.power() as u32),
+            ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.power() as u32),
             KEY => "Double-click to open a portal".to_string(),
             TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
             COIN => "Gold. Right-click to split some off. Spent after the bank's coins".to_string(),

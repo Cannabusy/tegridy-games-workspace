@@ -7,9 +7,13 @@
 //! row the game no longer makes is not marked `retired`. Names and kinds in the file win over
 //! the code's (`item::Item::name`), so an item is renamed by editing its row.
 //!
-//! Statistics still come from the code (`item.rs`): they move here family by family in phase
-//! 6. Instances (one owned copy, with an instance id) are not built yet.
+//! Statistics are in the file too (protocol 80): a gear row's `stats` (what the base adds to
+//! each stat while worn) and `power` (the tier a weapon or ability counts as for damage) win
+//! over the code's, which only supplies the defaults a new row is written with. Shot patterns
+//! still come from the class and the family. Instances (one owned copy, with an instance id)
+//! are not built yet.
 
+use crate::class::{STAT_COUNT, STAT_NAMES};
 use crate::item::{self, DefId};
 use crate::json::Json;
 use std::collections::HashMap;
@@ -45,7 +49,15 @@ pub struct ItemDef {
     pub version: u16,
     /// The game no longer makes it. The number stays taken for good.
     pub retired: bool,
+    /// Weapons and abilities: the tier it counts as where a tier means strength (35% weapon
+    /// damage, 20% ability power a step). A row may differ from its `tier`.
+    pub power: Option<u8>,
+    /// What the base adds to each stat while worn (`class::STAT_NAMES` order).
+    pub stats: [i16; STAT_COUNT],
 }
+
+/// The highest `power` a row may give.
+pub const POWER_MAX: u8 = 15;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Registry {
@@ -69,6 +81,8 @@ fn from_code(d: DefId) -> Option<ItemDef> {
         class: if !gear { OTHER } else if it.tier == item::UT_TIER { UNTIERED } else { TIERED },
         version: 1,
         retired: false,
+        power: (it.slot == item::WEAPON || it.slot == item::ABILITY).then(|| it.code_power()),
+        stats: if gear { it.code_stats() } else { [0; STAT_COUNT] },
     })
 }
 
@@ -118,7 +132,26 @@ impl Registry {
             if slot != "other" && !SLOT_IDS.contains(&slot.as_str()) {
                 return Err(at(&format!("slot: unknown \"{slot}\"")));
             }
+            // A row written before protocol 80 has neither: the code's, as it was then.
+            let code = from_code(def);
+            let power = match o.get("power").map(|p| p.num().filter(|n| n.fract() == 0.0 && (0.0..=POWER_MAX as f64).contains(n))) {
+                Some(Some(n)) => Some(n as u8),
+                Some(None) => return Err(at(&format!("power: a whole number from 0 to {POWER_MAX}"))),
+                None => code.as_ref().and_then(|c| c.power),
+            };
+            let mut stats = code.as_ref().map_or([0; STAT_COUNT], |c| c.stats);
+            if let Some(Json::Obj(fields)) = o.get("stats") {
+                stats = [0; STAT_COUNT];
+                for (k, v) in fields {
+                    let st = STAT_NAMES.iter().position(|n| n == k).ok_or_else(|| at(&format!("stats: unknown \"{k}\" (one of {STAT_NAMES:?})")))?;
+                    stats[st] = v.num().filter(|n| n.fract() == 0.0 && n.abs() <= 2000.0).ok_or_else(|| at(&format!("stats: {k} needs a whole number")))? as i16;
+                }
+            } else if o.get("stats").is_some() {
+                return Err(at("stats: an object such as {\"DEF\": 5}"));
+            }
             defs.push(ItemDef {
+                power,
+                stats,
                 def,
                 name: text("name")?,
                 kind: o.get("kind").and_then(Json::str).unwrap_or(&family).to_string(),
@@ -181,6 +214,13 @@ impl Registry {
                 out.push_str(&format!(", \"tier\": {t}"));
             }
             out.push_str(&format!(", \"class\": {}, \"version\": {}", esc(CLASS_NAMES[d.class as usize % 4]), d.version));
+            if let Some(p) = d.power {
+                out.push_str(&format!(", \"power\": {p}"));
+            }
+            if d.slot == "armor" || d.slot == "ring" || d.stats.iter().any(|&v| v != 0) {
+                let parts: Vec<String> = d.stats.iter().enumerate().filter(|(_, &v)| v != 0).map(|(k, v)| format!("\"{}\": {v}", STAT_NAMES[k])).collect();
+                out.push_str(&format!(", \"stats\": {{{}}}", parts.join(", ")));
+            }
             if d.retired {
                 out.push_str(", \"retired\": true");
             }
@@ -207,9 +247,68 @@ pub fn renamed(d: DefId) -> Option<String> {
     NAMES.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(&d).cloned()
 }
 
+/// A design's `power` and base stat block as its row has them.
+pub type RowStats = (Option<u8>, [i16; STAT_COUNT]);
+
+/// The rows whose statistics differ from the code's defaults. Set when a pack is loaded
+/// (`use_stats`); empty until then, and while every row agrees with the code.
+static STATS: RwLock<Option<HashMap<DefId, RowStats>>> = RwLock::new(None);
+
+/// The rows of a registry that differ from the code's defaults.
+pub fn changed_stats(r: &Registry) -> HashMap<DefId, RowStats> {
+    r.defs.iter().filter(|d| !d.retired).filter(|d| from_code(d.def).is_some_and(|c| c.power != d.power || c.stats != d.stats)).map(|d| (d.def, (d.power, d.stats))).collect()
+}
+
+/// Make this registry's statistics the ones every item has from now on.
+pub fn use_stats(r: &Registry) {
+    let changed = changed_stats(r);
+    *STATS.write().unwrap_or_else(|e| e.into_inner()) = (!changed.is_empty()).then_some(changed);
+}
+
+/// The loaded pack's statistics for this item's design, where they differ from the code's.
+pub fn stats_of(it: &item::Item) -> Option<RowStats> {
+    if it.slot > item::RING {
+        return None;
+    }
+    let held = STATS.read().unwrap_or_else(|e| e.into_inner());
+    held.as_ref()?.get(&it.design()).copied()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_row_holds_its_items_statistics_and_wins_over_the_code() {
+        let r = Registry::generated();
+        // Every weapon and ability row carries its power, every armour and ring its stats.
+        assert!(r.defs.iter().filter(|d| d.slot == "weapon" || d.slot == "ability").all(|d| d.power.is_some()));
+        assert!(r.defs.iter().filter(|d| d.slot == "armor").all(|d| d.stats[crate::class::DEF] > 0));
+        assert!(changed_stats(&r).is_empty());
+        // Edit one armour and one weapon in the text, as a designer would.
+        let armor = r.defs.iter().find(|d| d.slot == "armor" && d.tier == Some(4)).unwrap();
+        let sword = r.defs.iter().find(|d| d.slot == "weapon" && d.tier == Some(9)).unwrap();
+        let one = |d: &ItemDef| Registry::of(vec![d.clone()]).write();
+        let was = one(armor);
+        let text = r.write();
+        let line = was.lines().find(|l| l.contains("\"def\"")).unwrap().trim_end_matches(',');
+        let stats_at = line.find(", \"stats\"").unwrap();
+        let new_line = format!("{}, \"stats\": {{\"DEF\": 40, \"SPD\": -3}}}}", &line[..stats_at]);
+        assert!(text.contains(line));
+        let text = text.replace(line, &new_line).replace(&format!("\"key\": \"{}\", ", sword.key), &format!("\"key\": \"{}\", \"power\": 7, ", sword.key));
+        // The sword row now has two "power" fields; the first one read wins.
+        let edited = Registry::parse(&text).unwrap();
+        let changed = changed_stats(&edited);
+        assert_eq!(changed.len(), 2);
+        let it = item::item(item::def_gear(armor.def)).unwrap();
+        let b = it.bonus_over(changed.get(&it.design()).map(|s| s.1));
+        assert_eq!((b[crate::class::DEF], b[crate::class::SPD], b[crate::class::HP]), (40, -3, 0));
+        assert_eq!(changed[&sword.def].0, Some(7));
+        // It reads back as written, and bad rows are refused.
+        assert_eq!(Registry::parse(&edited.write()).unwrap(), edited);
+        assert!(Registry::parse(&text.replace("\"SPD\": -3", "\"LUCK\": 3")).unwrap_err().contains("LUCK"));
+        assert!(Registry::parse(&text.replace("\"power\": 7", "\"power\": 99")).unwrap_err().contains("power"));
+    }
 
     #[test]
     fn the_registry_round_trips_and_keeps_its_rules() {

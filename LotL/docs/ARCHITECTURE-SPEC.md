@@ -155,8 +155,17 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
 - Adding an item now takes two steps: the code (`item.rs`, until statistics move to the
   file) and `lotl --item-registry content`. Every test that loads the shipped pack fails
   with the missing design's name until the second step is done.
-- Not built: statistics, shot patterns and passives in the file (they move family by family
-  in phase 6), instance ids and the ledger entries that use them, definition versions doing
+- **Statistics are in the file** (protocol 80): every armour and ring row has `stats`
+  (`{"DEF": 9, "HP": 40}`, `class::STAT_NAMES` keys, negative allowed), every weapon and
+  ability row has `power` (the tier it counts as: 35% weapon damage or 20% ability power a
+  step; 0 to 15). Any gear row may carry `stats`, so a weapon or an ability can give stats.
+  The code (`Item::code_stats`, `Item::code_power`) only supplies what a new row is written
+  with; after that the row is the truth and `Item::bonus` / `Item::power` read it
+  (`itemdef::use_stats` at pack load; the rows of the pack loaded last are in force). Changing
+  a formula in the code no longer changes existing items: edit the rows. Effects and passives
+  are data already as one-piece set rows (`world.json` `sets`, section on sets).
+- Not built: shot patterns in the file (a weapon still fires its class's or family's
+  pattern), instance ids and the ledger entries that use them, definition versions doing
   anything beyond being recorded. Anything that needs to name a design uses `DefId` or its
   `key`, never a raw `Gear`, an icon key or a display name.
 

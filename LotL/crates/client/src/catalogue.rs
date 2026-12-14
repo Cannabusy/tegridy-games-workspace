@@ -148,7 +148,7 @@ fn other_sources(it: &Item, content: &Content) -> Vec<String> {
 
 /// Damage line of a weapon for each class that wields it, at this tier.
 fn weapon_lines(it: &Item, wearers: &[u8]) -> Vec<String> {
-    let t = it.tier as i32;
+    let t = it.power() as i32;
     wearers
         .iter()
         .map(|&c| {
@@ -162,7 +162,7 @@ fn weapon_lines(it: &Item, wearers: &[u8]) -> Vec<String> {
 
 fn ability_lines(it: &Item, wearers: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
-    let pow = 100 + 20 * it.tier as i32;
+    let pow = 100 + 20 * it.power() as i32;
     for &c in wearers {
         for style in 0..=class::STYLES as u8 {
             let a = class::ability_style(c, style);

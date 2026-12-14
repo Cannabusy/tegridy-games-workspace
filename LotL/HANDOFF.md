@@ -2504,3 +2504,14 @@ docs/asset-mapping.md "Food icons".
 - Trap found: a visitor's herbs and essence are pack stacks, so `burn_materials` must run
   before any pack copy is written back. Cooking had that bug (herbs and essence came back).
 - Headless: `--station plans` opens the tab.
+
+### 2026-12-14: item statistics in items.json (protocol 80)
+
+- Integration review item 8, first part. `ItemDef.stats` / `ItemDef.power`, written by
+  `lotl --item-registry content` (all 712 rows rewritten once, nothing changed in play).
+  `Item::bonus` and `Item::power` read the row through `itemdef::stats_of`; `code_stats` and
+  `code_power` are the defaults for new rows only. `Item::design()` gives a copy's DefId.
+- The override table is process-wide and set by the last `Content::parse` (like names). Tests
+  that load an edited pack go in their own file (`kernel/tests/item_rows.rs`).
+- Fixed: the item catalogue computed Untiered weapon damage from tier 11 instead of its power.
+- Tooltips "Damage +N%" follow `power`.

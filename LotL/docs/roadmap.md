@@ -203,7 +203,7 @@ playtested / production ready.
 5. Support loot eligibility (healing, buffs, debuffs, minion damage, objectives): **automated tests passed** (protocol 77, `kernel/tests/support.rs`, gameplay.md "Support earns loot"). No on-screen sign yet.
 6. Mastery rewards and account progression (prestige stays): **client rendering verified** for the rank bonuses (protocol 78; five small stat rewards, Record window shows the next one). Not built: titles, cosmetics, achievements, class challenges as mastery sources.
 7. Blueprints, resource sinks, production statistics: **automated tests passed** for blueprints (protocol 79; seven rows, Forge Plans tab seen on screen locked, no forge by hand) and for production counts (Record window Made tab seen with demo data). Not built: blueprints as drops, further sinks, a balance pass.
-8. Item stats and patterns in the item file, instance ids, audit of saves, bank, Market escrow, enchantments, crafting: engine foundation (registry only).
+8. Item stats and patterns in the item file, instance ids, audit of saves, bank, Market escrow, enchantments, crafting: **automated tests passed** for stats and strength in the file (protocol 80: every gear row carries `stats` / `power` and wins over the code; `kernel/tests/item_rows.rs`). Still engine foundation: shot patterns in the file, instance ids, the save and Market audit.
 9. Untiered redesign, T7-T10 identities, enchantment triggers, Summon Power, Nullstone, Ring of Equilibrium, effect text in tooltips: not implemented.
 10. Class ability leftovers (mark-and-return, absorb shields, channels, secondary attacks) and three builds per class: not implemented.
 11. Phase 4 leftovers (stagger meter, destructible hazards, enemy forms, editor pages): not implemented.

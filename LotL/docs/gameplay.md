@@ -393,6 +393,9 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
 - An item's base is **one byte** (id never renumbered); slot, kind, tier and name are computed
   from it. A slot holds a `Gear` (u64) with rarity, enchantments, variant or stack size (layout
   in [protocol.md](protocol.md#gear-u64-sharedsrcitemrs)).
+- **Numbers live in `content/items.json`** (protocol 80): each armour and ring row has
+  `stats`, each weapon and ability row has `power` (the tier it counts as for damage). Edit
+  the row to change the item; the formulas below are only what a new row starts with.
 - Slots: 4 worn (weapon, ability, armour, ring), **20 pack** (`PACK_SLOTS`), **3 quick slots**
   (`QUICK_SLOTS`, any consumable, stacks of 6), loot bags of 8.
 - **Tiers** (2026-12-13, Austin: six was too few): weapons and armour T0-T10 (`MAX_TIER`),
