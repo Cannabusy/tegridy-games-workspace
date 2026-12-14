@@ -772,7 +772,7 @@ fn main() {
                 }
             }
             if ev.hit(b'R') && !g.in_lobby() && !menu_open {
-                // In the Wilderness the server refuses until the combat timer runs out; say so.
+                // The server refuses until the teleport cooldown runs out; say so.
                 if g.teleport_wait() > 0 {
                     hud.denied_at = now;
                 } else {

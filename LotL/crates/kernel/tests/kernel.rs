@@ -495,10 +495,11 @@ fn spawned_enemies_follow_the_content_they_are_given() {
     assert_ne!(w.monsters[m].respawn_at, 0);
 }
 
-/// The Wilderness: PvP is off everywhere (`PVP_ENABLED`), but past the ditch nobody
-/// teleports home within `TELEPORT_CALM` (10 seconds) of a fight.
+/// No Wilderness (Austin, 2026-12-14): PvP is off everywhere (`PVP_ENABLED`), and teleports
+/// work the same in every ring: R home whenever, then `TELEPORT_COOLDOWN` (10 s) before the
+/// next teleport, home or to a friend. A fight does not hold anyone back.
 #[test]
-fn wilderness_has_no_pvp_but_blocks_teleport_in_combat() {
+fn no_pvp_anywhere_and_every_teleport_waits_the_same_cooldown() {
     use lw_kernel::class::*;
     use lw_kernel::world::{Command, Input};
     let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
@@ -529,36 +530,39 @@ fn wilderness_has_no_pvp_but_blocks_teleport_in_combat() {
         w.set_input(from, Input::default());
     };
 
-    // Inside the ditch: shots pass through other players.
-    let inside = V2::new(realm.x + w.terrain.ditch - tiles(10), realm.y);
-    put(&mut w, a, inside);
-    put(&mut w, b, V2::new(inside.x + tiles(3), inside.y));
-    assert!(!w.terrain.in_wilderness(inside));
-    fire_at(&mut w, a, b);
-    assert_eq!(w.chars[b as usize].foe, NONE);
+    // Near the middle and far out in the outer rings alike, shots pass through other players.
+    for at in [V2::new(realm.x + w.terrain.scorch - tiles(10), realm.y), V2::new(realm.x + w.terrain.scorch + tiles(4), realm.y)] {
+        put(&mut w, a, at);
+        put(&mut w, b, V2::new(at.x + tiles(3), at.y));
+        let hits = w.chars[b as usize].hits_taken;
+        fire_at(&mut w, a, b);
+        assert_eq!(w.chars[b as usize].foe, NONE);
+        assert_eq!(w.chars[b as usize].hits_taken, hits);
+    }
 
-    // Past it: PvP is switched off (PVP_ENABLED), so shots still pass through players.
-    let wild = V2::new(realm.x + w.terrain.ditch + tiles(4), realm.y);
-    assert!(w.terrain.in_wilderness(wild));
-    put(&mut w, a, wild);
-    put(&mut w, b, V2::new(wild.x + tiles(3), wild.y));
-    put(&mut w, c, V2::new(wild.x + tiles(3), wild.y + tiles(3)));
-    let hits = w.chars[b as usize].hits_taken;
-    fire_at(&mut w, a, b);
-    assert_eq!(w.chars[b as usize].foe, NONE);
-    assert_eq!(w.chars[b as usize].hits_taken, hits);
-
-    // B cannot teleport home within TELEPORT_CALM (10 s) of a fight (a monster's hit, say)...
-    w.chars[b as usize].combat_until = w.tick + TELEPORT_CALM;
+    // B, out in the outer rings and just hit, goes home at once...
+    let hit_now = w.tick;
+    w.chars[b as usize].last_hit = hit_now;
+    w.command(b, Command::Recall);
+    w.step();
+    assert!(w.in_town(w.chars[b as usize].pos), "a fight holds nobody back");
+    assert_eq!(TELEPORT_COOLDOWN, secs(10));
+    // ...then waits TELEPORT_COOLDOWN before the next teleport: to C, out in the realm.
+    put(&mut w, c, V2::new(realm.x + tiles(30), realm.y));
+    assert!(w.teleport_check(b, c).is_err(), "inside the cooldown");
+    w.command(b, Command::TeleportTo { target: c });
+    w.step();
+    assert!(w.in_town(w.chars[b as usize].pos));
+    while w.tick < w.chars[b as usize].tp_ready {
+        w.step();
+    }
+    w.command(b, Command::TeleportTo { target: c });
+    w.step();
+    assert!(w.chars[b as usize].pos.dist2(w.chars[c as usize].pos) < (tiles(3) as i64).pow(2), "once it ran out");
+    // And that teleport starts the cooldown again, for R home as well.
     w.command(b, Command::Recall);
     w.step();
     assert!(!w.in_town(w.chars[b as usize].pos));
-    assert_eq!(TELEPORT_CALM, secs(10));
-    // ...but can once the timer has run out.
-    w.chars[b as usize].combat_until = w.tick;
-    w.command(b, Command::Recall);
-    w.step();
-    assert!(w.in_town(w.chars[b as usize].pos));
 }
 
 /// Monsters put in one spot spread out instead of stacking into one sprite.
@@ -2025,14 +2029,14 @@ fn market_lists_plain_limits_buys_and_pauses_the_away() {
 }
 
 #[test]
-fn overgrown_portals_stand_past_the_ditch_for_good() {
+fn overgrown_portals_stand_in_the_outer_rings_for_good() {
     use lw_kernel::world::Command;
     let mut w = World::new(WorldConfig::for_seats(9, 16), pack());
     let fixed: Vec<_> = w.sites.iter().filter(|s| s.fixed).copied().collect();
     assert_eq!(fixed.len(), lw_kernel::dungeon::OVERGROWN_PER_REALM * lw_kernel::terrain::REALMS, "two in every realm");
     for s in &fixed {
         assert!(w.content.dungeon(s.dungeon).overgrown());
-        assert!(w.terrain.in_wilderness(s.pos), "past the red ditch: ring {}", w.terrain.ring(s.pos));
+        assert!(w.terrain.ring(s.pos) >= lw_kernel::terrain::OUTER_RING as u8, "in the outer rings: ring {}", w.terrain.ring(s.pos));
     }
     // No key leads there: the shop has none.
     let ds = &w.content.dungeons;

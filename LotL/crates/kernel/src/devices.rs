@@ -324,11 +324,6 @@ impl World {
                     self.support(d.owner, SUPPORT_DEBUFF);
                 }
             }
-            if let Some(o) = self.chars.get_mut(d.owner as usize) {
-                if near[0] != NONE {
-                    o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
-                }
-            }
         }
     }
 
@@ -478,9 +473,6 @@ impl World {
                 } else if let Some(p) = self.device_target(d.foe != NONE, d.pos, tenths(f.range_x10 as i32)) {
                     self.device_volley(&d, &f, d.pos.angle_to(p));
                     d.fire_cd = f.period;
-                    if let Some(o) = self.chars.get_mut(d.owner as usize) {
-                        o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
-                    }
                 }
             }
             // `hp` may have changed under it (nothing here hurts a device, but keep what did).

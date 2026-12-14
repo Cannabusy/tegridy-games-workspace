@@ -19,7 +19,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 101;
+pub const PROTOCOL: u8 = 102;
 
 /// A kernel position (4,096 units a tile) as it goes on the wire in snapshots and volleys:
 /// 1/16 tile in a u16 that wraps every 4,096 tiles (protocol 98). Nothing is sent farther
@@ -161,11 +161,10 @@ pub const IN_WARD: u8 = 64;
 
 pub const SELF_DEAD: u8 = 1;
 pub const SELF_SAFE: u8 = 2;
-/// In the Wilderness and fought within `TELEPORT_CALM` (10 seconds): cannot teleport.
-pub const SELF_COMBAT: u8 = 4;
-/// The top four bits of the flags: whole seconds (rounded up, at most 15) until teleporting
-/// home is allowed again. 0 when it is allowed (or outside the Wilderness).
-pub const SELF_CALM_SHIFT: u8 = 4;
+// Bit 4 (once "in a fight in the Wilderness") is free since protocol 102: no Wilderness.
+/// The top four bits of the flags: whole seconds (rounded up, at most 15) until the next
+/// teleport (home or to a friend) is allowed, `TELEPORT_COOLDOWN` after the last. 0: now.
+pub const SELF_TP_SHIFT: u8 = 4;
 /// Locked in a one-on-one fight with another player.
 pub const SELF_PVP: u8 = 8;
 

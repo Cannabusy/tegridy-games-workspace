@@ -38,14 +38,15 @@ pub const TINCTURE_SECS: u32 = 8;
 pub const POTION_MANA_PCT: i32 = 50;
 pub const CHAR_HIT_TILES: f32 = CHAR_HIT_X100 as f32 / 100.0;
 
-/// Player-versus-player combat past the Wilderness Ditch. Off: players' shots pass through
-/// each other everywhere. The one-on-one lock and the PvP gold drop stay in the code, ready
-/// to switch back on (server and client must agree, so it lives in this shared crate).
+/// Player-versus-player combat. Off for good (Austin, 2026-12-14: no PvP, unless one day an
+/// arena event): players' shots pass through each other everywhere. The one-on-one lock and
+/// the PvP gold drop stay in the code for such an event, which would also say where it holds
+/// (server and client must agree, so it lives in this shared crate).
 pub const PVP_ENABLED: bool = false;
 
-/// Seconds without fighting before a character in the Wilderness may teleport home. The
-/// kernel's `TELEPORT_CALM` is this, in ticks.
-pub const TELEPORT_CALM_SECS: u32 = 10;
+/// Seconds after any teleport before the next (home with R, or to a friend or clan member).
+/// The kernel's `TELEPORT_COOLDOWN` is this, in ticks.
+pub const TELEPORT_COOLDOWN_SECS: u32 = 10;
 pub const MAX_LEVEL: u16 = 20;
 pub const MAX_WEAPON: u8 = 6;
 

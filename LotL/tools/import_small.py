@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Small pixel-art sprites (4 facings, or one): enemy skins and device pictures that are not
+from the big 8-facing packs (Austin, 2026-12-14: 4-way enemy art is fine, as long as player
+classes keep 8 directions).
+
+Sources, copied in from the packs Austin sent (only what the game uses):
+  art-src/small/hunt-animals/  craftpix "Free top-down hunt animals" (Tiled sheets, 32 px cells,
+                               rows facing front, back, left, right)
+  art-src/small/traps/         craftpix "Animated traps" (48 px cells, one row)
+  art-src/small/drones/        Austin's drone sheets (16 x 32 px cells, one row)
+
+Writes content/sprites/chars/<skin>/<Clip>.png (rows in the rig's order: facing right first,
+clockwise) with a rig and skin in content/skins.json (replaced if there), and
+content/sprites/props/dv-<device>.png with its props index entry. Pixel art: drawn unsmoothed;
+device pictures are scaled up by whole pixels.
+
+    python3 tools/import_small.py
+"""
+import json
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "art-src" / "small"
+CHARS = ROOT / "content" / "sprites" / "chars"
+PROPS = ROOT / "content" / "sprites" / "props"
+
+# Hunt-animal rows: front (south), back (north), left (west), right (east). Rigs want east,
+# south, west, north.
+HUNT_ROWS = [3, 0, 2, 1]
+
+# (skin, tiles tall, tint, [(clip, source file, cell, rows, fps, loop)], roles)
+SKINS = [
+    # Sky Predator (Primordial Grove): a black grouse on the wing. No bird of prey exists in
+    # any pack; this is the one bird with a flight cycle.
+    ("sky-predator", 1.1, "#FFFFFF",
+     [("Flight", "hunt-animals/Black_grouse_Flight.png", 32, HUNT_ROWS, 14, True),
+      ("Hurt", "hunt-animals/Black_grouse_Hurt.png", 32, HUNT_ROWS, 14, False),
+      ("Die", "hunt-animals/Black_grouse_Death.png", 32, HUNT_ROWS, 10, False)],
+     {"idle": "Flight", "walk": "Flight", "run": "Flight", "attack": "Flight", "cast": "Flight", "hurt": "Hurt", "die": "Die"}),
+]
+
+# (device, source file, cell (w, h), frames to use, fps, scale, tiles tall)
+DEVICES = [
+    ("snare-trap", "traps/large-trap.png", (48, 48), [0], 1, 2, 0.8),
+    ("turret", "traps/rusty-gun.png", (48, 48), None, 10, 2, 1.0),
+    ("mine", "drones/mine_drone_idle.png", (16, 32), None, 6, 3, 0.7),
+    ("seeker", "drones/elec_drone_charging.png", (16, 32), None, 12, 3, 0.7),
+]
+
+
+def cells(sheet, w, h):
+    return [[sheet.crop((x * w, y * h, (x + 1) * w, (y + 1) * h)) for x in range(sheet.width // w)] for y in range(sheet.height // h)]
+
+
+def bbox_all(images):
+    boxes = [i.getbbox() for i in images if i.getbbox()]
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def main():
+    s = json.load(open(ROOT / "content" / "skins.json"))
+    for sid, tall, tint, clips, roles in SKINS:
+        out = CHARS / sid
+        out.mkdir(parents=True, exist_ok=True)
+        rig_clips, cell, every = [], 32, []
+        for name, src, cell, rows, fps, loop in clips:
+            grid = cells(Image.open(SRC / src).convert("RGBA"), cell, cell)
+            n = min(len(r) for r in grid)
+            sheet = Image.new("RGBA", (cell * n, cell * len(rows)))
+            for d, r in enumerate(rows):
+                for f in range(n):
+                    sheet.paste(grid[r][f], (f * cell, d * cell))
+                    every.append(grid[r][f])
+            sheet.save(out / f"{name}.png", optimize=True)
+            rig_clips.append({"name": name, "file": f"{name}.png", "frames": n, "fps": fps, "loop": loop})
+        x0, y0, x1, y1 = bbox_all(every)
+        rig = {"id": sid, "cell": [cell, cell], "anchor": [cell // 2, y1 - 2], "dirs": 4, "first_faces_deg": 0,
+               "clockwise": True, "tile_px": max(1, round((y1 - y0) / tall)), "smooth": False, "roles": roles, "clips": rig_clips}
+        skin = {"id": sid, "rig": sid, "scale": 1, "layers": [{"folder": f"chars/{sid}", "tint": tint, "gain": 1}]}
+        s["rigs"] = [r for r in s["rigs"] if r["id"] != sid] + [rig]
+        s["skins"] = [k for k in s["skins"] if k["id"] != sid] + [skin]
+        print(f"  skin {sid}: {len(rig_clips)} clips, {cell} px cells, {rig['tile_px']} px a tile")
+    open(ROOT / "content" / "skins.json", "w").write(json.dumps(s, indent=2) + "\n")
+
+    index = json.load(open(PROPS / "index.json"))
+    for did, src, (w, h), use, fps, k, tiles in DEVICES:
+        row = cells(Image.open(SRC / src).convert("RGBA"), w, h)[0]
+        frames = [row[i] for i in use] if use else [f for f in row if f.getbbox()]
+        box = bbox_all(frames)
+        frames = [f.crop(box) for f in frames]
+        fw, fh = frames[0].size
+        strip = Image.new("RGBA", (fw * k * len(frames), fh * k))
+        for i, f in enumerate(frames):
+            strip.paste(f.resize((fw * k, fh * k), Image.NEAREST), (i * fw * k, 0))
+        strip.save(PROPS / f"dv-{did}.png", optimize=True)
+        # Standing things stand on their feet: the anchor is the bottom middle.
+        index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": fw * k, "h": fh * k,
+                              "anchor": [fw * k // 2, fh * k - k], "fps": fps, "tiles": tiles, "fit": False}
+        print(f"  device {did}: {src} ({len(frames)} frames)")
+    json.dump(index, open(PROPS / "index.json", "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

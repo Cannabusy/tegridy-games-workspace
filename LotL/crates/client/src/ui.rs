@@ -11,7 +11,7 @@ use lw_draw::gfx::{Canvas, Font, Look};
 use lw_draw::platform::*;
 use lw_shared::content::{IDLE, RUN};
 use crate::render::{View, CLAN_TAG};
-use lw_protocol::{EntityRec, LAIR_MARK, MONSTER_BIT, SELF_COMBAT, SELF_PVP};
+use lw_protocol::{EntityRec, LAIR_MARK, MONSTER_BIT, SELF_PVP};
 use lw_shared::class::*;
 use lw_shared::dungeon;
 use lw_shared::fx::ONE;
@@ -647,8 +647,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let band = lw_shared::terrain::danger_band(ring);
         if band.map(|b| b.0) != st.band_was.map(|b| b.0) {
             if st.band_was.is_some() || band.is_some() {
-                let wild = band.is_some_and(|b| b.0 as i32 >= lw_shared::terrain::WILD_RING);
-                let text = if wild { format!("Wilderness  Danger {ring}") } else { format!("Danger {ring}") };
+                let text = format!("Danger {ring}");
                 st.band_note = Some((text, band.map_or(SOFT, |b| b.1), now));
             }
             st.band_was = band;
@@ -667,22 +666,22 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         }
     }
 
-    // The combat timer: in the Wilderness you cannot teleport home until TELEPORT_CALM (10 s)
-    // after your last fight. Only while it runs: a small box in the view's top-right corner
+    // The teleport cooldown: after any teleport (R home, a friend on the minimap) the next waits
+    // TELEPORT_COOLDOWN (10 s). Only while it runs: a small box in the view's top-right corner
     // with a draining bar, red for a moment when R is pressed too early. (No PvP: see
     // `PVP_ENABLED`.)
-    if !g.in_lobby() && !g.in_dungeon() && g.map.in_wilderness(g.pos) {
+    if !g.in_lobby() {
         let wait = g.teleport_wait();
         let locked = PVP_ENABLED && me.flags & SELF_PVP != 0;
-        if (wait > 0 && me.flags & SELF_COMBAT != 0) || locked {
+        if wait > 0 || locked {
             let denied = now - st.denied_at < 1.6;
-            let text = if locked { "1v1 fight".to_string() } else { format!("Combat  {wait} s") };
+            let text = if locked { "1v1 fight".to_string() } else { format!("Teleport  {wait} s") };
             let bw = small.width(&text).max(78) + 16;
             // Left of the bug-report button in the view's top-right corner.
             let bx = x0 - bw - 44;
             c.shade(bx, 10, bw, small.line + 12, if denied { 0x5A0000 } else { 0x1A0A0A }, 170);
             c.label(small, bx + 8, 13, &text, if denied { 0xFF6A4A } else { 0xFFC9B8 });
-            let full = (lw_shared::class::TELEPORT_CALM_SECS as i32).max(1);
+            let full = (lw_shared::class::TELEPORT_COOLDOWN_SECS as i32).max(1);
             c.fill(bx + 4, 10 + small.line + 7, bw - 8, 2, 0x200000);
             c.fill(bx + 4, 10 + small.line + 7, (bw - 8) * (wait as i32).min(full) / full, 2, 0xFF6A4A);
         }

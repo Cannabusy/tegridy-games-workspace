@@ -34,9 +34,9 @@ pub const CHAR_RADIUS: Fx = crate::class::CHAR_HIT_X100 * ONE / 100;
 pub const POTION_CD: u16 = 150;
 pub use crate::class::{POTION_HEAL_PCT, POTION_MANA_PCT, TINCTURE_SECS};
 pub const RESPAWN: u32 = secs(6);
-/// In the Wilderness, teleporting home needs this long without fighting (hitting a monster
-/// or being hit). The client shows it counting down.
-pub const TELEPORT_CALM: u32 = secs(crate::class::TELEPORT_CALM_SECS);
+/// After any teleport (home, or to a friend or clan member) the next waits this long: against
+/// hopping about, not against danger (Austin, 2026-12-14). The client shows it counting down.
+pub const TELEPORT_COOLDOWN: u32 = secs(crate::class::TELEPORT_COOLDOWN_SECS);
 /// Players fight one on one: after a player hits another, both are locked to each other
 /// this long, and nobody else can hit either of them.
 pub const PVP_LOCK: u32 = secs(10);

@@ -3175,7 +3175,7 @@
   {
     "id": "sky-predator",
     "name": "Sky Predator",
-    "skin": "imp",
+    "skin": "sky-predator",
     "hp": 95,
     "reward": 125,
     "radius": 0.55,

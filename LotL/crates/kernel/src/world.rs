@@ -136,7 +136,7 @@ pub enum Command {
     /// Leave the realm for the lobby, at once, from anywhere.
     Recall,
     /// To where another character stands, if they are out in an open realm and you are not
-    /// in a dungeon (nor in a fight in the Wilderness). The server only sends it for friends.
+    /// in a dungeon, once every `TELEPORT_COOLDOWN`. The server only sends it for friends.
     TeleportTo { target: u32 },
     /// Step through a portal: the lobby's into the realm, or a dungeon's where one stands.
     EnterRealm,
@@ -295,8 +295,8 @@ pub struct Character {
     /// 0 while alive, otherwise the tick of respawn.
     pub dead_until: u32,
     pub last_hit: u32,
-    /// Fighting (hitting or being hit) until this tick: in the Wilderness, no teleport before it.
-    pub combat_until: u32,
+    /// No teleport (home or to a friend) before this tick: `TELEPORT_COOLDOWN` after the last.
+    pub tp_ready: u32,
     /// The one player this character is locked in a fight with, until `foe_until`.
     pub foe: u32,
     pub foe_until: u32,
@@ -1493,13 +1493,13 @@ fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Conten
         for k in 0..dungeon::OVERGROWN_PER_REALM as u32 {
             let r = roll(seed ^ 0x0F6A, k, P_CAMP);
             let d = overgrown[below(r, overgrown.len() as u32) as usize];
-            let tier = content.dungeons[d].tier.max(terrain::WILD_RING as u8);
+            let tier = content.dungeons[d].tier.max(terrain::OUTER_RING as u8);
             // Not on top of each other: other sites count as spots to keep away from.
             // Room round it for the portal's art (three tiles wide): no wall close by.
             let clear = |p: &V2| (-3..=3).all(|dy| (-3..=3).all(|dx| !terrain::blocked(terrain.at(V2::new(p.x + tiles(dx), p.y + tiles(dy))))));
             let spot = (0..24u64).find_map(|a| find_spot(terrain, rk, tier, mix(r ^ a << 20), &taken).filter(|p| clear(p) && taken.iter().all(|t| t.dist2(*p) > sq(tiles(40)))));
             let spot = spot.or_else(|| (0..8u64).find_map(|a| find_spot(terrain, rk, tier, mix(r ^ a << 20), &taken)));
-            let spot = spot.or_else(|| (terrain::WILD_RING as u8..=MAX_TIER).find_map(|t| find_spot(terrain, rk, t, mix(r ^ 0xF00), &taken)));
+            let spot = spot.or_else(|| (terrain::OUTER_RING as u8..=MAX_TIER).find_map(|t| find_spot(terrain, rk, t, mix(r ^ 0xF00), &taken)));
             if let Some(pos) = spot {
                 taken.push(pos);
                 sites.push(Site { pos, dungeon: d as u8, next: secs(1 + k), fixed: true, realm: rk as u8 });
@@ -1715,7 +1715,7 @@ impl World {
             recall_tag: 0,
             dead_until: 0,
             last_hit: 0,
-            combat_until: 0,
+            tp_ready: 0,
             foe: NONE,
             foe_until: 0,
             kills: 0,
@@ -3232,22 +3232,20 @@ impl World {
                                 self.chain_on(&v, hit, struck, jumps);
                             }
                         }
-                        if let Some(o) = self.chars.get_mut(v.owner as usize) {
-                            o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
-                        }
                     } else if v.flags & V_HEAL == 0 && self.dummy_struck(v.owner, p0, p1, sd.radius()) {
                         // A training dummy in the hideout: the bullet stops, the meter counts.
                         live &= !bit;
                         self.hurt_dummy(v.owner, v.dmg, v.flags & V_WEAPON != 0);
                     } else if v.flags & V_HEAL == 0 {
-                        // The Wilderness: a player's bullet hits another player there, one on one.
+                        // PvP, switched off for good (Austin, 2026-12-14). Kept for a possible arena
+                        // event, which would also have to say where it holds.
                         let reach = sd.radius() + CHAR_RADIUS;
-                        let (chars, terrain) = (&self.chars, &self.terrain);
-                        if let Some(o) = chars.get(v.owner as usize).filter(|o| PVP_ENABLED && o.alive() && terrain.in_wilderness(o.pos)) {
+                        let chars = &self.chars;
+                        if let Some(o) = chars.get(v.owner as usize).filter(|o| PVP_ENABLED && o.alive()) {
                             let free = |c: &Character, other: u32| c.foe == NONE || c.foe == other || tick >= c.foe_until;
                             self.char_grid.query(min, max, |id| {
                                 let c = &chars[id as usize];
-                                if hit == NONE && id != o.id && c.alive() && free(c, o.id) && free(o, id) && terrain.in_wilderness(c.pos) && seg_hit(p0, p1, c.pos, reach) {
+                                if hit == NONE && id != o.id && c.alive() && free(c, o.id) && free(o, id) && seg_hit(p0, p1, c.pos, reach) {
                                     hit = id;
                                 }
                             });
@@ -3257,7 +3255,6 @@ impl World {
                             for (a, b) in [(v.owner, hit), (hit, v.owner)] {
                                 let c = &mut self.chars[a as usize];
                                 (c.foe, c.foe_until) = (b, tick + PVP_LOCK);
-                                c.combat_until = tick + TELEPORT_CALM;
                             }
                             self.hurt_character_by(hit, v.dmg, v.owner);
                         }
@@ -3502,7 +3499,6 @@ impl World {
         if taken > 0 {
             c.last_hit = tick;
         }
-        c.combat_until = tick + TELEPORT_CALM;
         c.hits_taken += 1;
         // Enchantments that answer a hit that hurt (Ironhide, Vengeful), with a rest between.
         if taken > 0 && tick >= c.when_hit_at {
@@ -3557,7 +3553,7 @@ impl World {
         c.deaths += 1;
         c.dead_until = tick + secs(self.tune.get(tn::RESPAWN) as u32).max(1);
         c.input = Input::default();
-        (c.foe, c.foe_until, c.combat_until) = (NONE, 0, 0);
+        (c.foe, c.foe_until) = (NONE, 0);
         if let Some(k) = self.chars.get_mut(by as usize).filter(|_| by != NONE) {
             k.kills += 1;
             (k.foe, k.foe_until) = (NONE, 0);
@@ -3670,9 +3666,6 @@ impl World {
                     self.dot_from = (v.dmg, v.owner);
                     self.inflict_monster(h, v.inflict, v.inflict_x10 as u32);
                 }
-            }
-            if let (true, Some(o)) = (hits[0] != NONE, self.chars.get_mut(v.owner as usize)) {
-                o.combat_until = o.combat_until.max(self.tick + TELEPORT_CALM);
             }
         }
     }
@@ -4463,8 +4456,8 @@ impl World {
         if self.terrain.pocket_at(me.pos).is_some() && !self.terrain.in_hideout(me.pos) {
             return Err("Leave the dungeon first.");
         }
-        if self.terrain.in_wilderness(me.pos) && self.tick < me.combat_until {
-            return Err("You are in a fight in the Wilderness.");
+        if self.tick < me.tp_ready {
+            return Err("You can teleport again in a moment.");
         }
         Ok(them.pos)
     }
@@ -5140,7 +5133,8 @@ impl World {
         match cmd {
             Command::TeleportTo { target } => {
                 if let Some(to) = self.teleport_spot(id, target) {
-                    self.chars[id as usize].pos = to;
+                    let c = &mut self.chars[id as usize];
+                    (c.pos, c.tp_ready) = (to, tick + TELEPORT_COOLDOWN);
                 }
                 return;
             }
@@ -5158,13 +5152,15 @@ impl World {
                 return;
             }
             Command::Recall if !in_town => {
-                // In the Wilderness, home is out of reach until TELEPORT_CALM after the last fight.
-                let c = &self.chars[id as usize];
-                if self.terrain.in_wilderness(c.pos) && tick < c.combat_until {
+                // Home from anywhere out in the world, once every TELEPORT_COOLDOWN (Austin,
+                // 2026-12-14: no Wilderness, no fight lock; teleports all wait the same 10 s).
+                if tick < self.chars[id as usize].tp_ready {
                     return;
                 }
                 self.mark_recall(id);
-                self.chars[id as usize].pos = self.spawn_point(id);
+                let to = self.spawn_point(id);
+                let c = &mut self.chars[id as usize];
+                (c.pos, c.tp_ready) = (to, tick + TELEPORT_COOLDOWN);
                 return;
             }
             // (A dungeon portal opened by a key in Pocket Dim is taken by the arm below.)

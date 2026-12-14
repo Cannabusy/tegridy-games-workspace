@@ -334,9 +334,8 @@ impl Tracker {
                 potions: c.inv[POTION].min(255) as u8,
                 flags: (if c.alive() { 0 } else { SELF_DEAD })
                     | (if world.in_town(c.pos) { SELF_SAFE } else { 0 })
-                    | (if world.tick < c.combat_until && world.terrain.in_wilderness(c.pos) { SELF_COMBAT } else { 0 })
                     | (if world.tick < c.foe_until { SELF_PVP } else { 0 })
-                    | (if world.terrain.in_wilderness(c.pos) { (c.combat_until.saturating_sub(world.tick).div_ceil(TICK_HZ)).min(15) as u8 } else { 0 }) << SELF_CALM_SHIFT,
+                    | ((c.tp_ready.saturating_sub(world.tick).div_ceil(TICK_HZ)).min(15) as u8) << SELF_TP_SHIFT,
                 // The account's gold: the playing character holds all of it (`World::move_purse`).
                 gold: c.purse().max(0) as u64,
                 xp_pct: if c.level >= MAX_LEVEL { 100 } else { (c.xp * 100 / xp_need(c.level)).min(100) as u8 },

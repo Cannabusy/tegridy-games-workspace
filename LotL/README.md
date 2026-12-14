@@ -144,7 +144,7 @@ client, because none of this is in it.
   of its pixels make a tile, its clips, and which clip plays for each role (idle, run, attack,
   die and so on). "Read the folder" makes a clip for every sheet in a folder and guesses the roles.
 - **Places.** Points of interest for the realm generator: name, the danger rings it may stand
-  in (the Wilderness starts at ring 9), how many to place, its size, and its tiles, painted on the stage
+  in (the scorched outer rings start at ring 9), how many to place, its size, and its tiles, painted on the stage
   with the game's own ground (left button paints with the brush, right button clears back to
   whatever ground it lands on). Paint monster camps with the "Monster camp" brush.
 

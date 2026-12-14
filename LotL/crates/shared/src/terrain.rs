@@ -27,10 +27,11 @@ pub const WALL: u8 = 10;
 pub const FLOOR: u8 = 11;
 /// Asphalt: the roads that join the middle to the points of interest.
 pub const ROAD: u8 = 12;
-/// The Wilderness Ditch: a band of red earth. Beyond it is the Wilderness, where players may fight.
+/// Red earth: once the Wilderness Ditch. No longer laid since there is no Wilderness (Austin,
+/// 2026-12-14: no PvP); the id stays (tile ids are never renumbered).
 pub const DITCH: u8 = 13;
 pub const CONCRETE: u8 = 14;
-/// Bare earth: the scorched ground of the Wilderness, and the yards of ruins.
+/// Bare earth: the scorched ground of the outer rings, and the yards of ruins.
 pub const DIRT: u8 = 15;
 /// Grey ash: the ground of hellscapes.
 pub const ASH: u8 = 16;
@@ -60,14 +61,15 @@ pub const fn camp_reach(side_tiles: i32) -> Fx {
 /// (2026-12-14): the open world goes to danger 20. Each ring is as wide as the ten were: the
 /// island doubled (`config::TILES_PER_ROOT_SEAT`).
 pub const RINGS: i32 = 20;
-/// The Wilderness starts with this ring: since the twenty rings (2026-12-14), rings 9-20 lie past
-/// the ditch (the minimap's red line at 9, purple at 15).
-pub const WILD_RING: i32 = 9;
+/// From this ring out the land is scorched and the Overgrown dungeons stand (the minimap's red
+/// line at 9, purple at 15). Until 2026-12-14 the Wilderness started here: there is none now
+/// (no PvP, and teleports work the same everywhere).
+pub const OUTER_RING: i32 = 9;
 pub const RING_INNER: Fx = GLADE_RADIUS + tiles(6);
 /// Where the minimap draws a line round the realm, and its colour: the ring each line starts
-/// (Austin, 2026-12-13: green, yellow and orange for harder ground, red where the Wilderness
-/// starts, purple at 15 once danger goes past 10).
-pub const DANGER_EDGES: [(u8, u32); 5] = [(3, 0x5FD46A), (5, 0xFFE04A), (7, 0xFF9A3A), (WILD_RING as u8, 0xFF3B30), (15, 0xB45CFF)];
+/// (Austin, 2026-12-13: green, yellow and orange for harder ground, red at the outer rings
+/// (where the Wilderness was), purple at 15 once danger goes past 10).
+pub const DANGER_EDGES: [(u8, u32); 5] = [(3, 0x5FD46A), (5, 0xFFE04A), (7, 0xFF9A3A), (OUTER_RING as u8, 0xFF3B30), (15, 0xB45CFF)];
 
 /// The colour of the danger band a ring is in (the last edge at or inside it), if any.
 pub fn danger_band(ring: u8) -> Option<(u8, u32)> {
@@ -80,9 +82,9 @@ pub const fn ring_band(island: i32) -> Fx {
 pub const fn ring_start(island: i32, ring: i32) -> Fx {
     RING_INNER + ring_band(island) * (ring - 1)
 }
-/// The Wilderness Ditch runs where `WILD_RING` starts: everything beyond it is the Wilderness.
-pub const fn ditch_radius(island: i32) -> Fx {
-    ring_start(island, WILD_RING)
+/// Where `OUTER_RING` starts: beyond it the land is scorched.
+pub const fn scorch_radius(island: i32) -> Fx {
+    ring_start(island, OUTER_RING)
 }
 
 /// A boss lair out in the realm: a walled arena with a few doorways and pillars for cover.
@@ -318,8 +320,8 @@ pub struct Terrain {
     pub lairs: Vec<Lair>,
     /// Which region (`zones::WILDS`, `zones::HELLSCAPE`, ...) each tile of the island is in.
     pub zones: Vec<u8>,
-    /// Beyond this distance from the middle is the Wilderness.
-    pub ditch: Fx,
+    /// Beyond this distance from the middle the land is scorched (`OUTER_RING`).
+    pub scorch: Fx,
     /// How many rows of the pocket grid each Abyss takes up.
     pub abyss_rows: i32,
     /// The seed each realm's island was generated from. A realm is an instance: a new island
@@ -478,7 +480,7 @@ impl Terrain {
         let mid = side / 2;
         let reach = side / 2 - 24;
         let glade = GLADE_RADIUS >> FX_SHIFT;
-        let ditch = ditch_radius(island) >> FX_SHIFT;
+        let scorch = scorch_radius(island) >> FX_SHIFT;
         let mut zones = vec![crate::zones::WILDS; (island * island) as usize];
         for y in 0..side {
             for x in 0..side {
@@ -505,8 +507,8 @@ impl Terrain {
                     } else {
                         let wet = noise(seed ^ 1, x, y, 26);
                         let warm = noise(seed ^ 2, x, y, 34);
-                        // Past the ditch the land is scorched: green ground turns to dirt.
-                        let wild = d > ditch + 1 && noise(seed ^ 5, x, y, 7) < 200;
+                        // From the outer rings the land is scorched: green ground turns to dirt.
+                        let wild = d > scorch + 1 && noise(seed ^ 5, x, y, 7) < 200;
                         let n = |salt: u64, cell: i32| noise(seed ^ salt, x, y, cell);
                         let theme = zones[(y * island + x) as usize];
                         let wilds = if noise(seed ^ 3, x, y, 11) > 206 {
@@ -549,7 +551,7 @@ impl Terrain {
                 Grid::new(ox, oy, island, island, OCEAN)
             })
             .collect();
-        let mut terrain = Terrain { seed, side: total, island, realm_grids, lobby_grid: Grid::new(0, 0, 0, 0, OCEAN), pocket_grids: Vec::new(), pockets: Vec::new(), pois, lairs, zones, ditch: ditch_radius(island), abyss_rows, realm_seeds: [0; REALMS] };
+        let mut terrain = Terrain { seed, side: total, island, realm_grids, lobby_grid: Grid::new(0, 0, 0, 0, OCEAN), pocket_grids: Vec::new(), pockets: Vec::new(), pois, lairs, zones, scorch: scorch_radius(island), abyss_rows, realm_seeds: [0; REALMS] };
         // Pocket Dim: a marble platform in its own square, ringed by sea. Only the platform's
         // square is stored.
         let l = terrain.lobby();
@@ -936,11 +938,6 @@ impl Terrain {
         self.realm_of_tile(p.x >> FX_SHIFT, p.y >> FX_SHIFT)
     }
 
-    /// Is this spot in the Wilderness, past the ditch, where players may fight each other?
-    pub fn in_wilderness(&self, p: V2) -> bool {
-        self.realm_of(p).is_some_and(|k| p.dist2(self.realm_center(k)) > sq(self.ditch + ONE))
-    }
-
     /// The danger ring (1..=20) of a spot in a realm: 0 in the landing glade, or outside.
     pub fn ring(&self, p: V2) -> u8 {
         let Some(k) = self.realm_of(p) else { return 0 };
@@ -1036,7 +1033,7 @@ impl Terrain {
 fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef], zones: &[u8]) -> (Vec<PoiSite>, Vec<Lair>) {
     let mid = island / 2;
     let dist = |x: i32, y: i32| (((x - mid) * (x - mid) + (y - mid) * (y - mid)) as u32).isqrt() as i32;
-    let ditch = ditch_radius(island) >> FX_SHIFT;
+    let scorch = scorch_radius(island) >> FX_SHIFT;
     let band = ring_band(island) >> FX_SHIFT;
     let get = |map: &[u8], x: i32, y: i32| if x < 0 || y < 0 || x >= island || y >= island { OCEAN } else { map[(y * total + x) as usize] };
 
@@ -1051,12 +1048,12 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         let (cx, cy) = angle_step(mid, mid, ((r >> 24) & 0xFFFF) as Angle, at);
         let (x0, y0) = (cx - w / 2, cy - h / 2);
         let land = (y0..y0 + h).all(|y| (x0..x0 + w).all(|x| !matches!(get(map, x, y), OCEAN | MARBLE | LAVA)));
-        let clear = (dist(cx, cy) - ditch).abs() > w.max(h) / 2 + 3;
+        let clear = (dist(cx, cy) - scorch).abs() > w.max(h) / 2 + 3;
         (land && clear && apart(taken, x0, y0, w, h, 6) && dist(cx, cy) > (GLADE_RADIUS >> FX_SHIFT) + w.max(h)).then_some((x0, y0))
     };
 
     // Sites: each prefab `count` times, in one of its rings, on dry land, apart from the others
-    // and clear of the ditch. The count is for a full-sized realm and shrinks with a small one.
+    // and clear of the outer rings' edge. The count is for a full-sized realm and shrinks with a small one.
     let scale = |count: u32| (count * (island as u32).min(1000) / 1000).max(count.min(1));
     let mut sites: Vec<PoiSite> = Vec::new();
     for (d, def) in defs.iter().enumerate().take(255) {
@@ -1106,17 +1103,6 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         let &(ax, ay) = joined.iter().min_by_key(|&&(x, y)| (x - bx) * (x - bx) + (y - by) * (y - by)).unwrap();
         lay_road(map, seed ^ n as u64, island, total, (ax, ay), (bx, by));
         joined.push((bx, by));
-    }
-
-    // The ditch: two tiles of red earth on the ring where the Wilderness starts.
-    for y in 0..island {
-        for x in 0..island {
-            let d = dist(x, y);
-            let t = &mut map[(y * total + x) as usize];
-            if (d == ditch || d == ditch + 1) && !matches!(*t, OCEAN | MARBLE) {
-                *t = DITCH;
-            }
-        }
     }
 
     // The prefabs themselves, over everything. Their walls stand as raised walls.
@@ -1431,10 +1417,10 @@ mod tests {
     #[test]
     fn each_place_keeps_its_own_tiles_and_reads_as_the_one_map_did() {
         // Prints taken from the single shared array just before stage C1 (2026-12-14), and
-        // taken again when realms grew to twenty rings (stage D2, same day): the ground changed,
-        // the storage did not.
-        assert_eq!(print_world(7, 200), 0x5e8e14664d3d9e5b);
-        assert_eq!(print_world(99, 320), 0x28a5b9e36ca6f576);
+        // taken again when realms grew to twenty rings (stage D2) and when the Wilderness Ditch
+        // went (same day): the ground changed, the storage did not.
+        assert_eq!(print_world(7, 200), 0x3396cf25894806ac);
+        assert_eq!(print_world(99, 320), 0x516f651287534308);
         // Nothing is stored for the sea between the squares or the rock between the slots.
         let t = Terrain::generate(7, 200, &[]);
         let stored: usize = t.realm_grids.iter().chain([&t.lobby_grid]).chain(&t.pocket_grids).map(|g| g.tiles.len()).sum();
@@ -1493,7 +1479,7 @@ mod tests {
             assert_eq!(a.tile((a.lobby().x >> FX_SHIFT) + dx + 2, (a.lobby().y >> FX_SHIFT) + dy + 2), OCEAN);
         }
         assert!(matches!(a.at(a.realm()), GLADE | ROAD), "roads meet in the landing glade");
-        // Points of interest stand on the map, joined by road; the ditch rings the Wilderness.
+        // Points of interest stand on the map, joined by road; no red ditch since the Wilderness went.
         let defs = crate::content::Content::shipped().pois;
         assert!(a.pois.len() >= 6);
         for s in &a.pois {
@@ -1501,9 +1487,8 @@ mod tests {
         }
         assert!(a.dense().iter().filter(|&&t| t == ROAD).count() > 200);
         let east = |r: Fx| V2::new(a.realm().x + r, a.realm().y);
-        assert!(!a.in_wilderness(a.realm()) && !a.in_wilderness(east(a.ditch - ONE)) && a.in_wilderness(east(a.ditch + tiles(3))));
-        assert!(!a.in_wilderness(a.lobby()));
-        assert_eq!((a.ring(a.realm()), a.ring(east(a.ditch + ONE))), (0, WILD_RING as u8));
+        assert!(!a.dense().contains(&DITCH));
+        assert_eq!((a.ring(a.realm()), a.ring(east(a.scorch + ONE))), (0, OUTER_RING as u8));
         assert_eq!(a.tile(100, 0), OCEAN);
         // Carving a slot again from another seed gives another cave, and the same seed the same.
         let mut d = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);

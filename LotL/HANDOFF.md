@@ -2947,3 +2947,13 @@ content-status.md.
 main-chat-work-log.md section 17. New `docs/art-catalogue-2d-art.md` (linked from README.md and
 asset-mapping.md): every pack in `Cannabusy/2d-art`, used or not, unused art per unbuilt
 danger 11-20 dungeon, and what is missing (bird of prey, drone). No art imported in this step.
+
+## No Wilderness, one teleport cooldown; small pixel art (2026-12-14, main chat, protocol 102)
+
+main-chat-work-log.md section 18. Austin removed PvP for good, so the Wilderness Ditch and the
+fight lock on teleports are gone: R home and friend or clan teleports share one 10 s cooldown
+kept in the kernel (`Character::tp_ready`, `TELEPORT_COOLDOWN_SECS`), shown top-right as
+"Teleport N s". `WILD_RING` is now `OUTER_RING` (scorched ground, Overgrown portals). Wire 102:
+`SELF_COMBAT` removed, `SELF_TP_SHIFT` carries the cooldown. Art from Austin's uploads via the
+new `tools/import_small.py`: Sky Predator is a black grouse in flight; Snare Trap, Turret, Mine
+and Seeker devices have pictures. The First Beast's bird form stays the winged imp (his lore).

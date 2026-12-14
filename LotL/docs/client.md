@@ -67,11 +67,11 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   6 s, steps aside, and returns for its last 10 s.
   Gold counter top-left (small, no background, "+N" floats up). Bug button top-right.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
-- **No Wilderness banner** (2026-12-13): crossing a danger edge shows a short note ("Danger 5",
-  "Wilderness  Danger 9") in the edge's colour at y 74 (under any boss bar) for 2.6 s. The
-  **combat timer** ("Combat  7 s" and a draining bar) is a small box in the view's top-right
-  corner, left of the bug button, shown only in the Wilderness while the teleport is blocked;
-  it flashes red when R is pressed too early.
+- **Danger note** (2026-12-13): crossing a danger edge shows a short note ("Danger 5") in the
+  edge's colour at y 74 (under any boss bar) for 2.6 s. The **teleport cooldown** ("Teleport
+  7 s" and a draining bar, protocol 102, 2026-12-14; was the Wilderness combat timer) is a small
+  box in the view's top-right corner, left of the bug button, shown while the 10 s cooldown
+  after a teleport runs; it flashes red when R is pressed too early.
 - Item slots show `Item::tier_label()` ("T9", "UT"). Every family has its own picture for
   each top tier (Austin's from his review, Claude's picks from his asset archive 2026-12-14,
   `tools/import_tier_icons.py`); a key missing from `sprites/items/index.json` ("Sword/9")

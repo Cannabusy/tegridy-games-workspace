@@ -302,8 +302,12 @@ device's reach. Claude's picks, Austin swaps any he dislikes.
 | set-marshal | status/target-mark (fit) |
 | ring-slipstream | wind/whirlwind |
 
-Still drawn as markers (no fitting art picked yet): decoy, frag-grenade, snare-trap, mine,
-turret, seeker, bomblet, cluster-bomb, fire-bomb, swarmling, guardian, leech-wisp,
+Austin's uploads of 2026-12-14 (imported by `tools/import_small.py`, whole-pixel scale, anchor
+at the bottom middle): snare-trap = the traps pack's large bear trap (still), turret = its rusty
+gun (6 frames), mine = the mine drone idle (3 frames), seeker = the electric drone charging
+(4 frames). Sources in `art-src/small/`.
+
+Still drawn as markers (no fitting art picked yet): decoy, frag-grenade, bomblet, cluster-bomb, fire-bomb, swarmling, guardian, leech-wisp,
 sentinel-eye, containment-control, observatory-instrument, set-phantom-blades, set-echo,
 set-war-cry, set-retaliation, set-moon-slash, set-exile-cut, set-overkill, secondary-*.
 Telegraphs (warn-*) stay drawn shapes on purpose: they must match the attack's exact area.
@@ -330,7 +334,8 @@ beast keeps its idle, a casting one its attack, and the corpse fades on its idle
 | The Ancient Stag | `grove-ancient-stag`: pet sheet `beast-stag`, 1.25x | real art |
 | Thornbeast | `grove-thornbeast`: pet sheet `dino-stegosaurus` | real art |
 | Wild Guardian | `grove-wild-guardian`: pet sheet `beast-mammoth` | real art |
-| Sky Predator, The First Beast (bird form) | `imp` | missing: no bird of prey in the archives or in Austin's 2d-art repo (catalogue: `art-catalogue-2d-art.md`); asked of Austin 2026-12-14 |
+| Sky Predator | `sky-predator` | the black grouse from Austin's top-down hunt animals upload (2026-12-14), its flight cycle as every role, 4 facings, `tools/import_small.py` |
+| The First Beast (bird form) | `imp` | the winged Imp 1, on purpose: Austin's lore, the shapeshifter "had a hiccup" (2026-12-14) |
 | Shots `thorn`, `feather` | PVFX `projectiles/thorn-shot-flight`; `wind/wind-blade` (fit: no feather in any pack), from Austin's 2d-art repo `effects.zip` | real art since stage D2 (2026-12-14) |
 | Devices `bramble-thicket`, `elder-root` | PVFX `nature/poison-cloud` (fitted), `nature/bloom-heal` (`tools/import_vfx.py`) | real art since 2026-12-14 |
 | Fallen Knight, Royal Archer, Grave Mage, Executioner, Spectral Soldier, The Usurper, The Fallen King | black-knight, shade-archer, skeleton-mage, skeleton-berserker, grave-knight, dread-knight, death-lord | real undead knight and skeleton art that fits the Keep; kept |

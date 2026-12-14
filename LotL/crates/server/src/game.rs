@@ -168,10 +168,6 @@ const QUEUE_MAX: usize = 6;
 /// online never feel the newcomers.
 const LOGIN_LOAD_PCT: f64 = 90.0;
 
-/// After any map teleport (to a friend or clan member, and the waystones to come), this long
-/// before the next: a teleport happens at once, then the timer runs (Austin, 2026-12-14: "to
-/// keep people from spam teleporting around").
-const TP_COOLDOWN: Duration = Duration::from_secs(10);
 /// A tick that takes longer than this, or starts this long after the last one, is logged.
 const SLOW_TICK_MS: f64 = 100.0;
 const SLOW_GAP_MS: f64 = 250.0;
@@ -228,7 +224,6 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut social_due = false;
     let mut clans = crate::clans::Clans::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     // When each character may next teleport to a friend.
-    let mut tp_ready: HashMap<u32, Instant> = HashMap::new();
     // The last minimap list of friends and clan members sent to each player (S_MATES).
     let mut last_mates: HashMap<u32, Vec<u8>> = HashMap::new();
     let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), accounts_dir: cfg.accounts_dir.clone(), ..Owners::default() };
@@ -476,17 +471,18 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             Some(Command::ClanSay(said)) => clans.say(who, said, &online, &social),
                             Some(Command::Clan(verb, arg)) => clans.command(who, verb, arg, &online, &social),
                             Some(Command::Teleport(name)) => {
-                                // To a friend out in a realm of this world, once every TP_COOLDOWN.
+                                // To a friend out in a realm of this world. Every teleport (this,
+                                // R home, the waystones to come) then waits the kernel's
+                                // TELEPORT_COOLDOWN (Austin, 2026-12-14: against spam teleporting).
                                 let say = |t: String| vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &t))];
                                 let here = online.iter().find(|o| o.account.eq_ignore_ascii_case(name) || o.name.eq_ignore_ascii_case(name));
-                                let wait = tp_wait(&tp_ready, ch);
+                                let wait = tp_wait(&h.world, ch);
                                 match here {
                                     _ if !social.is_friend(&who.account, name) && !clans.same(&who.name, name) => say(format!("You can only teleport to friends and clan members. Add {name} first.")),
                                     _ if wait > 0 => say(format!("You can teleport again in {wait} s.")),
                                     Some(to) => match h.world.teleport_check(ch, to.ch) {
                                         Ok(_) => {
                                             h.world.command(ch, lw_kernel::world::Command::TeleportTo { target: to.ch });
-                                            tp_ready.insert(ch, Instant::now() + TP_COOLDOWN);
                                             say(format!("Teleporting to {}.", to.name))
                                         }
                                         Err(why) => say(format!("Can't teleport to {}: {why}", to.name)),
@@ -827,7 +823,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             // Once a second: each player's friends and clan members out in the same realm, for
             // the minimap, and their teleport cooldown.
             if h.world.tick % TICK_HZ == 0 {
-                out.extend(mates_out(&h, &online, &mut social, &clans, &tp_ready, &mut last_mates));
+                out.extend(mates_out(&h, &online, &mut social, &clans, &mut last_mates));
             }
             if !out.is_empty() {
                 let mut log = shared.chat.lock().unwrap();
@@ -1671,11 +1667,8 @@ fn account_key(name: &str, class: u8) -> String {
 
 /// The real players on this world now, with their accounts and names.
 /// Whole seconds (rounded up) until this character may teleport again.
-fn tp_wait(tp_ready: &HashMap<u32, Instant>, ch: u32) -> u64 {
-    tp_ready.get(&ch).map_or(0, |t| {
-        let left = t.saturating_duration_since(Instant::now());
-        left.as_secs() + u64::from(left.subsec_nanos() > 0)
-    })
+fn tp_wait(w: &lw_kernel::world::World, ch: u32) -> u64 {
+    w.chars.get(ch as usize).map_or(0, |c| u64::from(c.tp_ready.saturating_sub(w.tick).div_ceil(TICK_HZ)))
 }
 
 /// A player as `mate_lists` sees them: who, their friends (lowercased), their clan, the realm
@@ -1720,7 +1713,7 @@ fn mate_lists(seen: &[Seen]) -> Vec<(u32, Vec<lw_protocol::chat::Mate>)> {
 /// For each online player, `S_MATES`: `mate_lists` and the seconds left on their teleport
 /// cooldown. Only lists that changed since the last are returned; a player who left the realm
 /// gets an empty one once.
-fn mates_out(h: &Harness, online: &[crate::social::Online], social: &mut crate::social::Social, clans: &crate::clans::Clans, tp_ready: &HashMap<u32, Instant>, last: &mut HashMap<u32, Vec<u8>>) -> Vec<(u32, Vec<u8>)> {
+fn mates_out(h: &Harness, online: &[crate::social::Online], social: &mut crate::social::Social, clans: &crate::clans::Clans, last: &mut HashMap<u32, Vec<u8>>) -> Vec<(u32, Vec<u8>)> {
     let w = &h.world;
     let seen: Vec<Seen> = online
         .iter()
@@ -1734,7 +1727,7 @@ fn mates_out(h: &Harness, online: &[crate::social::Online], social: &mut crate::
         .collect();
     let mut out = Vec::new();
     for (ch, mates) in mate_lists(&seen) {
-        let bytes = lw_protocol::chat::encode_mates(tp_wait(tp_ready, ch).min(255) as u8, &mates);
+        let bytes = lw_protocol::chat::encode_mates(tp_wait(w, ch).min(255) as u8, &mates);
         if last.get(&ch) != Some(&bytes) {
             last.insert(ch, bytes.clone());
             out.push((ch, bytes));
@@ -2009,15 +2002,4 @@ mod mates_tests {
         assert!(lists[&5].is_empty() && lists[&6].is_empty());
     }
 
-    #[test]
-    fn the_cooldown_rounds_up_so_no_teleport_comes_early() {
-        let mut ready = HashMap::new();
-        assert_eq!(tp_wait(&ready, 7), 0);
-        ready.insert(7, Instant::now() + Duration::from_millis(9_200));
-        assert_eq!(tp_wait(&ready, 7), 10);
-        ready.insert(7, Instant::now() + Duration::from_millis(300));
-        assert_eq!(tp_wait(&ready, 7), 1, "under a second left still waits");
-        ready.insert(7, Instant::now());
-        assert_eq!(tp_wait(&ready, 7), 0);
-    }
 }

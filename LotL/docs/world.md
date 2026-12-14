@@ -40,8 +40,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 
 - **Twenty danger rings** (`terrain::RINGS`, Austin's Register 3 M3 and M8, stage D2 of
   ARCHITECTURE-SPEC.md 4b, 2026-12-14; ten before), one monster tier each; harder outward, each
-  about 43 tiles wide as before. The red **Wilderness Ditch** is ring 9 (`WILD_RING`); beyond
-  it is the Wilderness, now rings 9-20 (teleport needs 10 s out of combat; PvP where enabled).
+  about 43 tiles wide as before. From ring 9 (`OUTER_RING`) out the ground is scorched and
+  the Overgrown portals stand. There is **no Wilderness any more** (Austin, 2026-12-14: no PvP,
+  ever, outside a possible future arena event): no red ditch, no fight lock on teleports; R home
+  and friend teleports work anywhere, with one 10 s cooldown after any teleport.
   Danger 11-20 use `realm.tiers` rows 11-20, `config::DROPS` rows 11-20 (less ore, more
   essence outward) and gear tiers T7-T10 (`gear_tier_for`); monster health and damage keep
   their slope. Lair bosses past ring 10 come from each region's own boss or the last of the
@@ -149,7 +151,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   run began (realm spot, or Pocket Dim if opened there or the realm has collapsed). Instance
   closes `CLEARED_SECS` (40 s) after, or after `LIMIT_SECS` (600 s) empty.
 - **Party scaling**: dungeon monsters +70% HP per extra character inside, up to 10.
-- **Overgrown dungeons**: 2 per realm at world creation, past the Wilderness Ditch, portal
+- **Overgrown dungeons**: 2 per realm at world creation, in the outer rings (9 and out), portal
   never runs out, a fresh instance reopens behind it. No key or drop leads there. The portal
   shows its stage (overgrown, torn, torn and crackling) by tier and whether someone is inside.
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in

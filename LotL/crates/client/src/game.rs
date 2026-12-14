@@ -525,13 +525,13 @@ impl Game {
         self.map.pocket_at(self.pos).is_some()
     }
 
-    /// Seconds before R can take you home: in the Wilderness, the server counts down from the
-    /// last hit given or taken (`TELEPORT_CALM`). 0 when you can go now.
+    /// Seconds before the next teleport (R home, or to a friend): the server counts down
+    /// `TELEPORT_COOLDOWN` from the last one. 0 when you can go now.
     pub fn teleport_wait(&self) -> u8 {
-        if self.in_lobby() || self.in_dungeon() || !self.map.in_wilderness(self.pos) {
+        if self.in_lobby() {
             return 0;
         }
-        self.me.flags >> SELF_CALM_SHIFT
+        self.me.flags >> SELF_TP_SHIFT
     }
 
     pub fn dex(&self) -> u16 {
@@ -1435,13 +1435,12 @@ impl Game {
                 (*id, p.0, p.1, tiles_f(self.content.monster(e.kind()).radius()))
             })
             .collect();
-        // Other players, for bullets in the Wilderness, where players can hit each other.
+        // Other players, for bullets that may hit them (only with PvP on, which it is not).
         let my_id = self.id;
         let players: Vec<(u16, f32, f32)> = self.ents.iter().filter(|(id, _)| **id & MONSTER_BIT == 0 && **id != my_id).map(|(id, e)| {
             let p = e.at(past);
             (*id, p.0, p.1)
         }).collect();
-        let wild = |map: &Terrain, x: f32, y: f32| map.in_wilderness(V2::new((x * ONE as f32) as i32, (y * ONE as f32) as i32));
         let mut flashed: Vec<u16> = Vec::new();
         // The hideout's training dummies stop your shots (the server counts what lands).
         let dummies = crate::dummies::places(self);
@@ -1520,14 +1519,14 @@ impl Game {
                 } else if let Some(&(k, dx, dy)) = dummies.iter().find(|d| v.mine && v.flags & VF_HEAL == 0 && (bx - d.1).hypot(by - d.2) < radius + dummy_r) {
                     v.live &= !(1 << i);
                     dummy_hits.push((k, dx - tiles_f(v.origin.x), dy - tiles_f(v.origin.y)));
-                } else if lw_shared::class::PVP_ENABLED && wild(map, bx, by) {
+                } else if lw_shared::class::PVP_ENABLED {
                     let near = |x: f32, y: f32| (bx - x).hypot(by - y) < radius + lw_shared::class::CHAR_HIT_TILES;
                     if v.mine {
-                        if let Some(p) = players.iter().find(|p| near(p.1, p.2) && wild(map, p.1, p.2)) {
+                        if let Some(p) = players.iter().find(|p| near(p.1, p.2)) {
                             flashed.push(p.0);
                             v.live &= !(1 << i);
                         }
-                    } else if (alive && near(me.0, me.1) && wild(map, me.0, me.1)) || players.iter().any(|p| near(p.1, p.2) && wild(map, p.1, p.2)) {
+                    } else if (alive && near(me.0, me.1)) || players.iter().any(|p| near(p.1, p.2)) {
                         v.live &= !(1 << i);
                     }
                 }

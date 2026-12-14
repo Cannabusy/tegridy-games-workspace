@@ -32,7 +32,8 @@ change classes. Move items between sections as work lands, with the date.
   new ids (the `Gear` tier byte), placeholder names and tinted icons, T7-T8 from bosses, UT from
   event bosses and the Abyss's last boss, prices to 90M (UT 250M). Minimap danger edges
   (green 3, yellow 5, orange 7, red 9, purple 15), a crossing note instead of the Wilderness
-  banner, and a small top-right combat timer only while it runs.
+  banner, and a small top-right combat timer only while it runs (since 2026-12-14 the Wilderness
+  is gone and that box shows the teleport cooldown).
 - Daily missions at the Wayfinder, world events with holiday-season bosses, a monthly battle
   pass (premium for gold until Steam) and a 28-day login calendar (2026-12-12, protocol 39).
 - Social: world chat, whispers (cross-world on one machine), friends, ignore, names, bubbles,

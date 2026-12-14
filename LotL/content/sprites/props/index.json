@@ -1564,5 +1564,57 @@
   "fps": 14,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-snare-trap": {
+  "file": "props/dv-snare-trap.png",
+  "frames": 1,
+  "w": 82,
+  "h": 20,
+  "anchor": [
+   41,
+   18
+  ],
+  "fps": 1,
+  "tiles": 0.8,
+  "fit": false
+ },
+ "dv-turret": {
+  "file": "props/dv-turret.png",
+  "frames": 6,
+  "w": 82,
+  "h": 46,
+  "anchor": [
+   41,
+   44
+  ],
+  "fps": 10,
+  "tiles": 1.0,
+  "fit": false
+ },
+ "dv-mine": {
+  "file": "props/dv-mine.png",
+  "frames": 3,
+  "w": 42,
+  "h": 60,
+  "anchor": [
+   21,
+   57
+  ],
+  "fps": 6,
+  "tiles": 0.7,
+  "fit": false
+ },
+ "dv-seeker": {
+  "file": "props/dv-seeker.png",
+  "frames": 4,
+  "w": 45,
+  "h": 57,
+  "anchor": [
+   22,
+   54
+  ],
+  "fps": 12,
+  "tiles": 0.7,
+  "fit": false
  }
 }

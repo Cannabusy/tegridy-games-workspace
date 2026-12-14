@@ -25,9 +25,9 @@ other games in game text. LotL is its own game.**
    hideout entrance, player trading.
 3. **Hideout** (private room): bank chest, incubator (pets), forge/anvil, workbench,
    enchanting table, alchemy table.
-4. Step into a **realm**: an island of ten danger rings, harder outward, ten themed regions,
-   roaming monsters, boss lairs (elites), points of interest, dungeon portals. The Wilderness
-   Ditch (ring 9) marks the hardest land.
+4. Step into a **realm**: an island of twenty danger rings, harder outward, ten themed regions,
+   roaming monsters, boss lairs (elites), points of interest, dungeon portals. No PvP and no
+   Wilderness (Austin, 2026-12-14): teleports work anywhere with a 10 s cooldown.
 5. Kill monsters for XP and **personal loot bags** (gear, materials, potions, keys, eggs).
    Damage dealers share loot rolls and XP.
 6. Run **dungeons** (from dropped portals, keys, or the standing Overgrown portals past the

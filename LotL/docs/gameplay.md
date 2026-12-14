@@ -11,7 +11,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | Mouse / left click (hold), T toggles | Aim / attack (aim assist snaps to the enemy nearest the cursor within 3 tiles; Settings) |
 | Right click, or Space | Class ability |
 | Space at a portal or station | Use it instead: portal, hideout station, incubator, Market, Shop, Ascendant |
-| R | Teleport to Pocket Dim (in the Wilderness only 10 s after your last fight) |
+| R | Teleport to Pocket Dim (anywhere; 10 s cooldown after any teleport) |
 | C / V / G | Quick slots 1-3 |
 | 1-9, 0, -, = | Use pack slots 1-12 (equip, drink, open a key); slots 13-20 unbound by default |
 | F | Interact with the item under the mouse (bank in/out, double-click action) |
@@ -197,8 +197,9 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - Weapon looks: `content/world.json` `weapon_fx` rules pick a shot by family, tier, enchantment
   or variant; a look must fly exactly like its family's shot (looks never change balance).
   Other players' shots draw their family default.
-- Teleport out of the Wilderness only 10 s after your last hit (`TELEPORT_CALM_SECS`); 2 s
-  Invincible after any teleport.
+- Any teleport (R home, or to a friend or clan member) starts a 10 s cooldown before the next
+  (`TELEPORT_COOLDOWN_SECS`, kept on the character in the kernel); 2 s Invincible after any
+  teleport. No Wilderness and no fight lock (Austin, 2026-12-14).
 - Monsters: aggro only on players they can see; A* pathfinding round walls (`kernel/src/nav.rs`);
   bosses fight only inside their room and regenerate out of combat; monsters don't stack
   (`MON_SPACING`). Dungeon monsters gain +70% HP per extra character inside, up to 10.

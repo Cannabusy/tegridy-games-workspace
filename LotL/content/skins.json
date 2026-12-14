@@ -8439,6 +8439,54 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "sky-predator",
+      "cell": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        28
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 26,
+      "smooth": false,
+      "roles": {
+        "idle": "Flight",
+        "walk": "Flight",
+        "run": "Flight",
+        "attack": "Flight",
+        "cast": "Flight",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Flight",
+          "file": "Flight.png",
+          "frames": 6,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -9878,6 +9926,18 @@
         {
           "folder": "pets",
           "tint": "#E8F4FF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "sky-predator",
+      "rig": "sky-predator",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/sky-predator",
+          "tint": "#FFFFFF",
           "gain": 1
         }
       ]

@@ -23,7 +23,7 @@ uses. Listed from each zip's own directory, not unpacked here.
 | Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 8 |
 | Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 12 |
 | 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
-| Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | none: a different style from every other enemy; would look out of place |
+| Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care |
 | 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set |
 
 ## Effects, projectiles, items, places
@@ -51,10 +51,19 @@ own when each is built (import only those picked):
 - **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,
   Jaguar, Tiger.
 
-## Missing (none in 2d-art or the archives searched)
+## Austin's uploads (2026-12-14, 20:27 UTC, sent in the main chat)
 
-- **Bird of prey** (eagle, hawk, vulture or similar), 8 facings, fly/attack/hurt/die: Sky
-  Predator and The First Beast's bird form (both drawn as `imp` today).
-- **Drone** (flying machine): Blacksite's Assault Drone (plan says `arcane-elemental` until drone
-  art) and the Drone device kind.
+Sources of the pieces used are in `art-src/small/`; the rest stays out of the repo until used.
+
+| Pack | What is in it | Used |
+|---|---|---|
+| Drones (mine drone, electric drone) | 16x32 cells: idle 3, charging 4, activated 2; 32x32: attack 10, death 2, exploding 7; shadow, electric area | Mine device (mine drone idle), Seeker device (electric drone charging). The electric drone attack, death and explosion sheets are kept back for Blacksite's Assault Drone and a Drone item kind when those are built |
+| Bat (SimpleEnemies) | 32 px, one facing: idle 4, attack 8, windup, hit, death | not yet; fits a cave swarm or a summon |
+| Top-down hunt animals (Black grouse, Boar, Deer, Fox, Hare) | 32 px Tiled sheets, 4 facings; the grouse has a flight cycle | Sky Predator = black grouse (flight, hurt, death) |
+| Animated traps (20 traps, 48 px cells) | bird and animal traps, spikes, axe pendulum, poison dart, fire trap, explosions, circular saw, rusty gun, falling block, electric field, lava, stalactites, laser, drop trap, ballista | Snare Trap device (large trap, still), Turret device (rusty gun). The rest suit dungeon hazards later |
+
+## Missing (none in 2d-art, the archives or the uploads)
+
+- **Bird of prey** proper: covered for now (Sky Predator is the grouse, the First Beast's bird
+  form is the winged imp by Austin's choice).
 - **Feather** projectile (the wind-blade effect stands in).

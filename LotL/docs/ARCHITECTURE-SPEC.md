@@ -475,8 +475,8 @@ count, because nobody receives anything from outside their own instance.
   name and danger; clicking it teleports there at once. Friends' icons on the map work the
   same way (hover for who, click to teleport to them, under the rules `teleport_check`
   already has). **After any teleport a 10 second cooldown runs before the next** (his words:
-  to keep people from spam teleporting). The Wilderness rule (10 s out of combat before
-  teleporting home) stays as it is. **A waystone works only once the character has reached
+  to keep people from spam teleporting). (The Wilderness and its fight lock were removed
+  on 2026-12-14 at Austin's word; R home shares the same cooldown, protocol 102.) **A waystone works only once the character has reached
   it in this realm** (Austin, 18:15 UTC): what each character has reached is kept per realm
   and wiped when the realm closes, so every new realm is found afresh. Waystones are placed by
   the realm's generator (one or more per danger band) and their names come from the realm's

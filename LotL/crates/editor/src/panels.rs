@@ -221,7 +221,7 @@ impl Edit {
         ui.text("Name", &mut p.name);
         ui.text("Id", &mut p.id);
         let (mut lo, mut hi) = (p.rings.0 as i64, p.rings.1 as i64);
-        ui.number("Nearest ring", &mut lo, (1, 5), 1, 1, "(1 safe .. 5 Wilderness)");
+        ui.number("Nearest ring", &mut lo, (1, 5), 1, 1, "(1 safe .. 5 hardest)");
         ui.number("Farthest ring", &mut hi, (lo, 5), 1, 1, "");
         p.rings = (lo as u8, hi.max(lo) as u8);
         num!(ui, "How many", p.count, (0, 50), 1, 1, "per realm (tries)");
@@ -254,9 +254,8 @@ impl Edit {
             "A camp fills with monsters of the ring it lands in.",
             "",
             "The realm generator places each one in its rings,",
-            "on dry land, apart from the others and clear of",
-            "the Wilderness Ditch, then runs a road to it.",
-            "Ring 5 is past the ditch: the Wilderness.",
+            "on dry land, apart from the others,",
+            "then runs a road to it.",
         ] {
             ui.note(line, MUTE);
         }

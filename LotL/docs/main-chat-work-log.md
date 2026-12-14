@@ -411,3 +411,41 @@ form: no bird of prey exists in any pack, so they stay on `imp` and the bird she
 of Austin. Also missing: drone art (Blacksite, Drone device kind). Beholder, Golem2 and Plant1
 are small 4-facing pixel art, unlike every other enemy, so left unused. The catalogue lists
 unused art per unbuilt dungeon, to import only when each is built.
+
+## 18. No Wilderness, one teleport cooldown; Austin's small pixel art (2026-12-14, protocol 102)
+
+Austin (20:27 UTC): PvP is gone for good (maybe an arena event one day), so the Wilderness and
+its fight lock go too; every teleport works the same, with the 10 s cooldown. 4-facing enemy
+art is fine (only player classes need 8). No bird art exists anywhere: the First Beast's bird
+form stays on the winged imp ("the shapeshifter had a hiccup"). He uploaded drone sheets, a Bat
+pack, a top-down hunt animals pack and an animated traps pack.
+
+- **Kernel owns the cooldown.** `Character::combat_until` became `tp_ready`; any teleport (R
+  home from a realm, or to a friend or clan member) sets it to now + `TELEPORT_COOLDOWN` (10 s,
+  `class::TELEPORT_COOLDOWN_SECS`, was `TELEPORT_CALM_SECS`). Hits no longer lock anything.
+  Recall from the hideout is unchanged. The server's own `tp_ready` map is gone; `/tp` and the
+  minimap click read the kernel.
+- **Map.** The red Wilderness Ditch is no longer laid (tile 13 kept, never renumbered).
+  `WILD_RING` became `OUTER_RING` (9): scorched ground and the two Overgrown portals still start
+  there. `in_wilderness` deleted; the PvP bullet code stays switched off for a possible arena.
+  Terrain prints re-recorded.
+- **Wire (102).** `SELF_COMBAT` removed; `SELF_TP_SHIFT` (4) carries the cooldown's seconds.
+  The client's top-right box now reads "Teleport  N s" while the cooldown runs; the danger note
+  lost its "Wilderness" word. Editor text no longer mentions the ditch.
+- **Art.** New `tools/import_small.py` (4-facing or 1-facing pixel art, whole-pixel scale).
+  Sky Predator is now its own `sky-predator` skin: the black grouse's flight cycle (4 facings),
+  with hurt and death. Devices that were plain markers now have pictures: Snare Trap (large bear
+  trap), Turret (rusty gun), Mine (mine drone), Seeker (electric drone). Sources kept in
+  `art-src/small/`. The electric drone's attack, death and explosion sheets wait for Blacksite's
+  Assault Drone and a Drone item kind. Bat, the other animals and the other traps are catalogued
+  only (`art-catalogue-2d-art.md`). Beholder, Golem2 and Plant1 are now usable.
+
+Changed: `kernel/src/world.rs`, `kernel/src/devices.rs`, `kernel/src/config.rs`,
+`shared/src/class.rs`, `shared/src/terrain.rs`, `protocol/src/lib.rs`, `server/src/frame.rs`,
+`server/src/game.rs`, `client/src/ui.rs`, `client/src/game.rs`, `client/src/main.rs`,
+`editor/src/panels.rs`, `kernel/tests/kernel.rs`, `content/enemies.json`, `content/skins.json`,
+`content/sprites/chars/sky-predator/`, `content/sprites/props/` (four `dv-` pictures and index),
+`tools/import_small.py`, `art-src/small/`; docs world.md, client.md, gameplay.md,
+social-and-admin.md, vision-and-rules.md, roadmap.md, protocol.md (102), ARCHITECTURE-SPEC.md,
+consolidated-requirements.md (M11), asset-mapping.md, art-catalogue-2d-art.md, README.md.
+No release.
