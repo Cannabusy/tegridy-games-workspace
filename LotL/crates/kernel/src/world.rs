@@ -101,6 +101,8 @@ pub type Quick = (u8, u8);
 /// The reliable request stream, applied in submission order at the start of the next tick.
 /// Where a set proc's count starts again.
 const SET_COUNT_WRAP: u8 = 240;
+/// How many times an enemy may change form in one fight (`Phase::becomes`).
+const MAX_FORMS: u8 = 4;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Command {
@@ -834,6 +836,15 @@ pub struct Monster {
     pub shield_until: u32,
     /// The monster that called it in (an add), or NONE.
     pub master: u32,
+    /// Its stagger meter (`monster::Stagger`): damage taken since `stagger_from`; nothing
+    /// fills it before `stagger_rest`.
+    pub stagger: i32,
+    pub stagger_from: u32,
+    pub stagger_rest: u32,
+    /// Enemy forms (`Phase::becomes`): how many times it has changed this fight, and the
+    /// enemy row it was before the first.
+    pub forms: u8,
+    pub first_kind: u8,
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -887,7 +898,7 @@ pub const V_CHAIN: u8 = 0x20;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind };
         m.hp = m.max_hp(content);
         m
     }
@@ -897,7 +908,8 @@ impl Monster {
     pub fn state(&self, content: &Content, tick: u32) -> u8 {
         let def = content.monster(self.kind);
         let shielded_phase = def.phases.get(self.phase as usize).is_some_and(|p| p.shield.is_some());
-        if tick < self.stun_until && shielded_phase && self.shield == 0 && self.staged != 0 && status::has(status::mask(&self.status), status::EXPOSED) {
+        let exposed = status::has(status::mask(&self.status), status::EXPOSED);
+        if tick < self.stun_until && exposed && ((shielded_phase && self.shield == 0 && self.staged != 0) || (def.stagger.is_some() && tick < self.stagger_rest)) {
             4
         } else if status::has(status::mask(&self.status), status::INVULNERABLE) {
             2
@@ -908,6 +920,14 @@ impl Monster {
         } else {
             0
         }
+    }
+
+    /// Back to the enemy row it was before its first form (`Phase::becomes`).
+    fn unform(&mut self) {
+        if self.forms > 0 {
+            (self.kind, self.forms) = (self.first_kind, 0);
+        }
+        (self.stagger, self.stagger_rest) = (0, 0);
     }
 
     pub fn max_hp(&self, content: &Content) -> i32 {
@@ -1138,6 +1158,8 @@ pub struct World {
     /// what a proc leaves can never feed itself.
     pub(crate) by_device: bool,
     targets: u32,
+    /// Enemy devices with health this tick: hazards players can destroy.
+    foe_targets: u32,
     /// The hit being applied ignores Defence: set round a bullet's hit by the volley step.
     armor_pierce: bool,
     /// The hit behind the status effect being given, and whose it was: what a monster's
@@ -1505,6 +1527,7 @@ impl World {
             deploys: Vec::new(),
             by_device: false,
             targets: 0,
+            foe_targets: 0,
             armor_pierce: false,
             dot_from: (0, NONE),
             commands: Vec::new(),
@@ -2511,11 +2534,19 @@ impl World {
                     m.target = NONE;
                     (m.phase, m.clock, m.way_on, m.sees) = (0, 0, false, true);
                     (m.fight, m.staged, m.shield) = (0, 0, 0);
+                    m.unform();
                 }
                 self.monsters[i] = m;
                 continue;
             }
             if m.target == NONE && !warm(m.pos, &self.warm) {
+                // Out of everyone's sight, an enemy in another form is itself again, as hurt as it was.
+                if m.forms > 0 {
+                    let share = m.hp as i64 * 1000 / max_hp.max(1) as i64;
+                    m.unform();
+                    m.hp = (m.max_hp(&content) as i64 * share / 1000) as i32;
+                    (m.phase, m.clock, m.staged) = (0, 0, 0);
+                }
                 // Nobody anywhere near: it stands where it is and heals, and only its strolls go
                 // on (so it heads somewhere new once someone comes by). Most of a big realm is this.
                 if m.camp == ROAMER && (tick + i as u32 * 37) % STROLL_EVERY == 0 {
@@ -2617,6 +2648,19 @@ impl World {
                 // A phase's opening, once: its guard, its shield, its adds, its hazard.
                 if m.staged != phase as u8 + 1 {
                     m.staged = phase as u8 + 1;
+                    // An enemy form: it becomes another enemy row, as hurt as it was, and
+                    // that row's phases take over from the next tick. Four changes a fight.
+                    if let Some(kind) = ph.becomes.filter(|_| m.forms < MAX_FORMS) {
+                        if m.forms == 0 {
+                            m.first_kind = m.kind;
+                        }
+                        let share = m.hp as i64 * 1000 / max_hp.max(1) as i64;
+                        (m.kind, m.forms, m.staged, m.clock, m.shield) = (kind, m.forms + 1, 0, 0, 0);
+                        m.hp = ((m.max_hp(&content) as i64 * share / 1000) as i32).max(1);
+                        m.phase = content.monster(kind).phase_at(m.hp * 100 / m.max_hp(&content).max(1)) as u8;
+                        self.monsters[i] = m;
+                        continue;
+                    }
                     if ph.guard_x10 > 0 {
                         let s = &mut m.status[status::INVULNERABLE as usize];
                         *s = (*s).max(status::ticks(ph.guard_x10 as u32));
@@ -2740,6 +2784,13 @@ impl World {
                 // Rested: the fight starts over, openings and all.
                 if !def.boss || m.calm as u32 >= secs(BOSS_CALM_SECS) {
                     (m.fight, m.staged, m.shield) = (0, 0, 0);
+                    // An enemy in another form turns back, as hurt as it was.
+                    if m.forms > 0 {
+                        let share = m.hp as i64 * 1000 / max_hp.max(1) as i64;
+                        m.unform();
+                        m.hp = (m.max_hp(&content) as i64 * share / 1000) as i32;
+                        (m.phase, m.clock) = (0, 0);
+                    }
                 }
                 // A boss waits a while before it heals: walking away for a moment and coming
                 // straight back does not undo the fight.
@@ -2863,6 +2914,10 @@ impl World {
                             hit = id;
                         }
                     });
+                    // A hazard that can be destroyed (an enemy's device with health) is in the way.
+                    if hit == NONE && self.foe_targets > 0 && self.hazards_struck(p0, p1, sd.radius(), v.bullet_key(b), v.dmg) && !pierce {
+                        live &= !bit;
+                    }
                     if hit != NONE {
                         if pierce {
                             (pierced[slot], pierced[slot + 1]) = (hit, pierced[slot]);
@@ -3465,6 +3520,20 @@ impl World {
                 m.status[status::EXPOSED as usize] = m.status[status::EXPOSED as usize].max(stagger);
             }
         }
+        // Its stagger meter: enough damage inside the window staggers it, like a broken shield.
+        if let Some(s) = def.stagger.filter(|_| tick >= m.stagger_rest) {
+            if m.stagger == 0 || tick > m.stagger_from + status::ticks(s.window_x10 as u32) as u32 {
+                (m.stagger, m.stagger_from) = (0, tick);
+            }
+            m.stagger += taken + soaked;
+            let full = (monster_hp(m.danger) as i64 * def.hp_pct as i64 * m.hp_pct as i64 / 10_000 * s.hp_pct as i64 / 100).max(1);
+            if m.stagger as i64 >= full {
+                let ticks = status::ticks(s.secs_x10 as u32);
+                m.stun_until = m.stun_until.max(tick + ticks as u32);
+                m.status[status::EXPOSED as usize] = m.status[status::EXPOSED as usize].max(ticks);
+                (m.stagger, m.stagger_rest) = (0, tick + ticks as u32 + status::ticks(s.rest_x10 as u32) as u32);
+            }
+        }
         // Who hurt it, for sharing its loot and XP (only what it really lost counts; what a
         // shield took counts as well).
         if (owner as usize) < self.chars.len() {
@@ -3952,6 +4021,7 @@ impl World {
             m.danger = d.danger.max(d.tier);
             m.status = [0; status::COUNT];
             (m.fight, m.staged, m.shield, m.master) = (0, 0, 0, NONE);
+            (m.stagger, m.stagger_rest, m.forms, m.first_kind) = (0, 0, 0, m.kind);
             m.hp = m.max_hp(&content);
             self.helped.retain(|h| h.0 != (first + j) as u32);
             self.dealt.remove(&((first + j) as u32));

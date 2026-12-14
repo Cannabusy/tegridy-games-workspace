@@ -542,3 +542,102 @@ fn slice_dungeons_drop_their_own_tables() {
         assert_eq!(got, want, "{id}: the boss leaves its rows");
     }
 }
+
+/// A stagger meter (`"stagger"` on an enemy row): enough damage inside its window staggers
+/// the enemy; too slowly, or during its rest, nothing happens.
+#[test]
+fn a_stagger_meter_fills_with_damage_and_rests_after() {
+    let meter = Stagger { hp_pct: 10, window_x10: 30, secs_x10: 20, rest_x10: 50 };
+    let mut f = fight(5, |d, _| d.stagger = Some(meter));
+    let max = f.max();
+    // Just short of a tenth of its health: not yet. A little more inside three seconds: staggered.
+    f.w.strike(f.m as u32, f.id, max * 8 / 100);
+    assert!(f.state() != 4 && f.mon().stagger > 0);
+    f.run(30);
+    f.w.strike(f.m as u32, f.id, max * 4 / 100);
+    let stagger = f.mon().stun_until - f.w.tick;
+    assert!(f.state() == 4 && status::has(status::mask(&f.mon().status), status::EXPOSED), "filled inside the window");
+    assert!((55..=60).contains(&stagger), "{stagger} ticks");
+    // During the stagger and the five seconds after, the meter does not fill.
+    f.run(70);
+    f.w.strike(f.m as u32, f.id, max * 15 / 100);
+    assert!(f.state() != 4 && f.mon().stagger == 0, "resting");
+    // Too slowly: the window passes and the meter starts again.
+    f.run(160);
+    f.w.strike(f.m as u32, f.id, max * 6 / 100);
+    f.run(100);
+    f.w.strike(f.m as u32, f.id, max * 6 / 100);
+    assert!(f.state() != 4, "two hits more than three seconds apart do not add up");
+    f.w.strike(f.m as u32, f.id, max * 6 / 100);
+    assert_eq!(f.state(), 4);
+    println!("stagger meter: 10% of health inside 3 s staggers for {stagger} ticks, then rests 5 s");
+}
+
+/// A hazard with health can be destroyed: the player's own shots take the shrine down, and
+/// the enemy stops healing.
+#[test]
+fn a_hazard_with_health_falls_to_the_players_shots() {
+    let mut f = fight(8, |_, _| {});
+    let shrine = f.w.content.device_id("mending-shrine").unwrap();
+    f.w.grant_maturity(f.id, 20, 6);
+    let me = f.w.chars[f.id as usize].pos;
+    let slot = f.w.place_hazard(f.m as u32, shrine, V2::new(me.x + tiles(2), me.y), 100).unwrap();
+    let full = f.w.device(slot).unwrap().hp;
+    assert_eq!((full, f.hazards()), (300, 1));
+    // Shots that miss it leave it standing.
+    for _ in 0..30 {
+        let c = &mut f.w.chars[f.id as usize];
+        (c.input.fire, c.input.aim) = (true, 32768);
+        f.run(1);
+    }
+    assert_eq!(f.w.device(slot).unwrap().hp, full);
+    let mut ticks = 0;
+    while f.hazards() == 1 && ticks < 200 {
+        let c = &mut f.w.chars[f.id as usize];
+        (c.input.fire, c.input.aim) = (true, 0);
+        f.run(1);
+        ticks += 1;
+    }
+    assert!(f.hazards() == 0 && ticks < 200, "destroyed before its ten seconds were up");
+    println!("destructible hazard: a shrine of {full} health fell to a level-20 Knight in {ticks} ticks");
+}
+
+/// An enemy form (`"becomes"` on a phase): at half health it turns into another enemy row,
+/// as hurt as it was, and turns back when the fight starts over.
+#[test]
+fn an_enemy_changes_form_at_a_phase_and_turns_back_when_the_fight_ends() {
+    let mut other = 0;
+    let mut f = fight(5, |d, c| {
+        other = c.monsters.iter().position(|m| m.id == "the-carrier").unwrap() as u8;
+        let mut second = d.phases[0].clone();
+        (second.below_pct, second.becomes) = (50, Some(other));
+        d.phases.push(second);
+    });
+    let (first, max) = (f.mon().kind, f.max());
+    assert!(first != other);
+    f.w.strike(f.m as u32, f.id, max * 60 / 100);
+    f.run(3);
+    let m = *f.mon();
+    let share = m.hp as i64 * 100 / f.max() as i64;
+    assert_eq!((m.kind, m.forms, m.first_kind), (other, 1, first), "it is the other enemy now");
+    assert!((36..=41).contains(&share), "as hurt as it was: {share}% of its new health");
+    println!("enemy form: at 40% the Mangler became {} with {share}% of {} health (was {max})", f.w.content.monster(other).name, f.max());
+    // The player leaves; once it has rested it is itself again.
+    f.w.chars[f.id as usize].pos = V2::new(f.w.terrain.realm().x + tiles(60), f.w.terrain.realm().y + tiles(60));
+    f.run(30);
+    assert_eq!((f.mon().kind, f.mon().forms), (first, 0), "out of sight: back in its first form");
+
+    // Still in sight but out of its reach, it turns back once it has rested.
+    let mut f = fight(5, |d, c| {
+        let mut second = d.phases[0].clone();
+        (second.below_pct, second.becomes) = (50, Some(c.monsters.iter().position(|m| m.id == "the-carrier").unwrap() as u8));
+        d.phases.push(second);
+    });
+    let max = f.max();
+    f.w.strike(f.m as u32, f.id, max * 60 / 100);
+    f.run(3);
+    assert_eq!(f.mon().forms, 1);
+    f.w.chars[f.id as usize].pos = V2::new(f.w.terrain.realm().x + tiles(30), f.w.terrain.realm().y);
+    f.run(30 * (BOSS_CALM_SECS + 6));
+    assert_eq!((f.mon().kind, f.mon().forms), (first, 0), "rested: back in its first form");
+}

@@ -161,8 +161,8 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
         assert!(all.iter().filter(|r| r.0 == d && r.1 >= 4).any(|r| r.2.objective_done), "{d}: a party sets the controls right");
     }
     assert!(lost.secs > 10 && lost.hits > 0, "the run goes on after a disconnect");
-    // Two since protocol 83: the melee four cleared it only while a dash made its Samurai
-    // untouchable for two seconds (a bug, fixed there); they now fall with the boss at 17%.
-    assert!(of("quarantine-sector").iter().filter(|o| o.cleared).count() >= 2, "Quarantine Sector falls to parties of four and more");
+    // Four since the minibosses and Patient Zero got stagger meters (protocol 84); it was
+    // two for a moment, after a dash stopped making a Samurai untouchable (protocol 83).
+    assert!(of("quarantine-sector").iter().filter(|o| o.cleared).count() >= 3, "Quarantine Sector falls to parties of four and more");
     assert!(of("dead-observatory").iter().filter(|o| o.cleared).count() >= 4, "the Dead Observatory is cleared about as often as its peer");
 }

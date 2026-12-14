@@ -187,6 +187,19 @@ pub struct Hazard {
     pub dmg_pct: u16,
 }
 
+/// A stagger meter (`"stagger"` on an enemy row): damage fills it, and filled within its
+/// window the enemy is staggered (stunned, a boss too, and Exposed), then cannot be for a rest.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stagger {
+    /// The damage that fills it, in percent of the enemy's full health.
+    pub hp_pct: u16,
+    /// Tenths of a second: the meter empties this long after its first hit, the stagger
+    /// lasts this long, and nothing fills the meter for this long after a stagger ends.
+    pub window_x10: u16,
+    pub secs_x10: u16,
+    pub rest_x10: u16,
+}
+
 /// What an enemy becomes when a fight drags on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Enrage {
@@ -210,11 +223,15 @@ pub struct Phase {
     pub shield: Option<Shield>,
     pub adds: Option<Adds>,
     pub hazard: Option<Hazard>,
+    /// An enemy form: when this phase starts the enemy becomes this other enemy row (its
+    /// look, phases, attacks and size), keeping the share of health it had. It turns back
+    /// when the fight starts over.
+    pub becomes: Option<u8>,
 }
 
 impl Phase {
     pub fn new() -> Phase {
-        Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: Vec::new(), immune: 0, guard_x10: 0, shield: None, adds: None, hazard: None }
+        Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: Vec::new(), immune: 0, guard_x10: 0, shield: None, adds: None, hazard: None, becomes: None }
     }
 }
 
@@ -244,6 +261,7 @@ pub struct MonsterDef {
     /// boss without the list gets `status::BOSS_IMMUNE`).
     pub immune: crate::status::Mask,
     pub enrage: Option<Enrage>,
+    pub stagger: Option<Stagger>,
     /// The most of its own bullets in the air at once; a volley that would pass it is not
     /// fired. 0: the world's own limit only (`config::ENCOUNTER_BULLETS`).
     pub budget: u16,
@@ -253,7 +271,7 @@ pub struct MonsterDef {
 impl MonsterDef {
     pub fn new(id: &str, name: &str) -> MonsterDef {
         let phase = Phase { attacks: vec![Attack::new(0)], ..Phase::new() };
-        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), immune: 0, enrage: None, budget: 0, phases: vec![phase] }
+        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), immune: 0, enrage: None, stagger: None, budget: 0, phases: vec![phase] }
     }
 
     #[inline]

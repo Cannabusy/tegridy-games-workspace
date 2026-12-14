@@ -2600,6 +2600,7 @@
     "aggro": 11,
     "loot": "undead",
     "bullet_budget": 90,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
     "phases": [
       {
         "below": 100,
@@ -2638,6 +2639,7 @@
     "loot": "undead",
     "bullet_budget": 160,
     "enrage": {"secs": 180, "damage": 150, "speed": 125},
+    "stagger": {"hp": 8, "window_secs": 4, "secs": 2.5, "rest_secs": 15},
     "phases": [
       {
         "below": 100,
@@ -2797,6 +2799,7 @@
     "aggro": 12,
     "loot": "arcane",
     "bullet_budget": 140,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
     "phases": [
       {
         "below": 100,
@@ -3004,6 +3007,7 @@
     "aggro": 9,
     "loot": "arcane",
     "bullet_budget": 160,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
     "phases": [
       {
         "below": 100,

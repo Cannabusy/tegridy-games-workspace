@@ -2576,3 +2576,16 @@ docs/asset-mapping.md "Food icons".
 - `kernel/tests/builds.rs` (`three_builds_per_class_measured`) prints the table that is in
   gameplay.md "Three builds per class, measured": run it with `--nocapture` and paste the
   rows again after any change to weapons, abilities, sets or armour.
+
+### 2026-12-14: stagger meter, destructible hazards, enemy forms (protocol 84)
+
+- `monster::Stagger` (`MonsterDef.stagger`, enemies.json `stagger`), filled in
+  `hurt_monster`; `Monster.stagger`, `stagger_from`, `stagger_rest`; `Monster::state` says
+  staggered for it too.
+- `devices::hazards_struck` + `World.foe_targets`: players' bullets hit an enemy's device
+  that has `hp`.
+- `Phase.becomes` (enemies.json phase key): `Monster.forms`, `first_kind`, `unform()`;
+  the change happens at the phase's opening and the new row's phases run from the next
+  tick; undone on a rested fight, a respawn, a reopened pocket, or a cold monster.
+- The real-damage table in gameplay.md was run again (Quarantine 4 of 6, Observatory 6 of 6).
+

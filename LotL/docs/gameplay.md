@@ -1086,9 +1086,24 @@ with them. Recorded 2026-12-14 on the Mangler's row at tier 3 (6,560 health):
 | Aim | fixed: every volley due south-east as set; random 60 degrees: 32 directions in 3 s, all inside the arc |
 | Bullet budgets | heaviest shipped enemies: Malgrath and Hollow Harvester 110 bullets in the air, Drakhar 80; a budget of 2 on the Mangler (35) is refused on load |
 
-Not built yet: a stagger meter filled by hits (stagger comes from breaking a shield only),
-hazards players can destroy (use a guarded add that stands still), enemy forms, bots
-avoiding hazards and telegraphs, editor pages for the new
+Added in protocol 84 (`kernel/tests/encounters.rs`, three tests):
+
+| Where | Key | Fields | What it does |
+|---|---|---|---|
+| enemy | `stagger` | `hp` (% of full health), `window_secs`, `secs`, `rest_secs` | A stagger meter. Damage fills it; `hp` worth inside the window staggers the enemy (stunned in full, a boss too, and Exposed) for `secs`. The meter empties when the window passes, and does not fill during the stagger or for `rest_secs` after. Players see the same stars as a broken shield |
+| device | `hp` on a hazard's row | a number | A hazard that can be destroyed: players' shots hit it (a shot that does not pierce stops there) and it goes when its health does. Enemy shots still pass it by |
+| phase | `becomes` | an enemy id | An enemy form: when the phase starts the enemy becomes that other enemy row (look, size, phases, attacks) with the same share of health. It turns back when the fight starts over or nobody is near. Four changes a fight at most. Loot, kill counts and blueprints go by the row it dies as |
+
+Shipped uses: stagger meters on the Carrier, the Stargazer and the Arbiter (12% of health
+inside 4 s: 2 s, then 12 s of rest) and Patient Zero (8% inside 4 s: 2.5 s, 15 s rest);
+the Architect's Hand's Sentinel Eye (400 health) and the Mending Shrine (300) can be shot
+down. **No shipped enemy changes form yet**: the three outlines do not ask for it, so the
+key is tested on an edited row only. Recorded: 10% inside 3 s staggered the Mangler for 60
+ticks; a 300-health shrine fell to a level-20 Knight in 14 ticks; at 40% the Mangler became
+the Carrier with 39% of the Carrier's health and was itself again once left alone.
+
+Not built yet: a bar that shows the stagger meter filling or a hazard's health, bots
+avoiding hazards and telegraphs or shooting hazards down, editor pages for the new
 parts (the dev client's enemy fields and the editor edit moves and aims only).
 
 ### Telegraphs (protocol 73)
@@ -1156,22 +1171,26 @@ means the boss died by a blow.
 
 | Dungeon | Solo knight | Knight + paladin | Mixed four | Ranged four | Melee four | Mixed eight |
 |---|---|---|---|---|---|---|
-| Renegade Keep (tier 4, older) | cleared 73 s, 0 deaths | timed out, boss at 72% | cleared 101 s, 2 | cleared 36 s, 0 | cleared 53 s, 2 | cleared 50 s, 1 |
-| **Quarantine Sector** (tier 4) | dead 34 s, 100% | dead 76 s, 15% | dead 42 s, 87% | cleared 53 s, 3 | dead 121 s, 17% | cleared 55 s, 2 |
+| Renegade Keep (tier 4, older) | cleared 73 s, 0 deaths | timed out, boss at 72% | cleared 101 s, 2 | cleared 36 s, 0 | cleared 58 s, 2 | cleared 51 s, 0 |
+| **Quarantine Sector** (tier 4) | dead 52 s, 98% | dead 42 s, 79% | cleared 66 s, 1 | cleared 41 s, 1 | cleared 50 s, 0 | cleared 61 s, 3 |
 | Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 | dead 18 s | dead 23 s | cleared 35 s, 0 | cleared 20 s, 1 | cleared 27 s, 0 |
-| **Dead Observatory** (danger 12) | cleared 144 s, 0 | cleared 107 s, 1 | timed out, 10 deaths, 18% | cleared 57 s, 1 | cleared 63 s, 0 | cleared 68 s, 1 |
-| **Convergence** (danger 20) | dead 33 s | dead 77 s, 79% | dead 74 s | 3 dead 1 fled 62 s, 98% | 3 dead 1 fled 90 s, 60% | 7 dead 1 fled 115 s, 59% |
-| Convergence, everyone in their class set | | | 2 dead 2 fled 183 s, 38% | dead 32 s, 98% | dead 60 s | |
+| **Dead Observatory** (danger 12) | cleared 160 s, 0 | cleared 81 s, 0 | cleared 98 s, 3 | cleared 49 s, 0 | cleared 61 s, 0 | cleared 62 s, 1 |
+| **Convergence** (danger 20) | dead 33 s | dead 77 s, 79% | 4 dead 1 fled 111 s, 81% | dead 51 s, 80% | dead 44 s, 88% | 7 dead 1 fled 151 s, 44% |
+| Convergence, everyone in their class set | | | 3 dead 1 fled 161 s, 56% | dead 32 s, 100% | dead 51 s, 88% | |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: the other
-three played on and died at 56 s with the boss at 56%. Every party set the objectives right.
+three played on and cleared it at 87 s with one left standing. Every party set the
+objectives right.
 
-Read as measured: Quarantine Sector (2 of 6) is cleared less often than its older peer
-(5 of 6) and the Dead Observatory (5 of 6) about as often as its own (4 of 6). Quarantine
-was 3 of 6 until protocol 83 took away the two seconds of Invincible a dash gave by mistake:
-the melee four, with its Samurai, now falls with the boss at 17%. It needs another pass.
-**Convergence is not cleared by any of these parties**; the best got its boss to 59%. It is
-the pinnacle and these parties wear no sets, but that is a measurement, not a verdict.
+Read as measured (protocol 84): Quarantine Sector is cleared by every party of four or more
+(4 of 6; its older peer 5 of 6) and the Dead Observatory by all six (its peer 4 of 6).
+**Convergence is not cleared by any of these parties**; the best got its boss to 44%. It is
+the pinnacle, but that is a measurement, not a verdict.
+
+How the table moved: protocol 83 took away the two seconds of Invincible a dash gave by
+mistake, and Quarantine fell to 2 of 6 (the melee four, with its Samurai, died at 17%).
+Protocol 84 gave the Carrier, the Stargazer, the Arbiter and Patient Zero stagger meters
+(below): burst damage now buys the party two seconds, and both dungeons went up.
 
 What the first runs found, and what was changed (the first table, before any fix, had the
 slice dungeons cleared once in eighteen runs):

@@ -186,6 +186,22 @@ impl World {
         }
     }
 
+    /// A player's bullet's step from `p0` to `p1`: an enemy's device with health in its way
+    /// (a hazard that can be destroyed) takes the hit. True if one did.
+    pub(super) fn hazards_struck(&mut self, p0: V2, p1: V2, radius: Fx, key: u32, dmg: i32) -> bool {
+        let (content, tick) = (self.content.clone(), self.tick);
+        let mut any = false;
+        for d in self.devices.iter_mut().filter(|d| d.live && d.foe != NONE) {
+            let def = content.device(d.kind);
+            if def.hp > 0 && d.hp > 0 && !d.struck.contains(&key) && !d.flying(def, tick) && seg_hit(p0, p1, d.pos, radius + def.radius()) {
+                d.struck = [key, d.struck[0]];
+                d.hp -= dmg.max(1);
+                any = true;
+            }
+        }
+        any
+    }
+
     fn device_volley(&mut self, d: &Device, f: &Fire, aim: Angle) {
         let content = self.content.clone();
         let sd = content.shot(f.shot);
@@ -347,6 +363,7 @@ impl World {
         self.taunts.clear();
         self.sealed.clear();
         self.targets = 0;
+        self.foe_targets = 0;
         if self.devices.iter().all(|d| !d.live) {
             self.devices.clear();
             return;
@@ -474,6 +491,7 @@ impl World {
                 self.taunts.push(d.pos);
             }
             self.targets += (def.hp > 0 && d.foe == NONE) as u32;
+            self.foe_targets += (def.hp > 0 && d.foe != NONE) as u32;
         }
         // What went off leaves its own behind: evenly round it, the first toward where it flew.
         for (d, (kind, count, scatter, pct)) in left {

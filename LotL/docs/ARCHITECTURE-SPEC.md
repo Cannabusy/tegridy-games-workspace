@@ -282,6 +282,8 @@ Completed on `main` (not released):
   adds, hazards (devices owned by a monster, `Device.foe`), enrage, bullet budgets, moves
   flee/charge/blink, aims fixed/random; monster wire state `MS_*`. One rule for every thread:
   a boss mechanic is a part of an enemy row, never code for one boss.
+  Protocol 84 added the stagger meter (enemy `stagger`), hazards with `hp` that players
+  can destroy, and enemy forms (phase `becomes`: the entity's kind changes mid-fight).
 - Phase 5 (protocol 62): the three slice dungeons as content rows only (gameplay.md
   "Vertical slice"); dungeon `danger` 1-20 drives combat numbers, `tier` 1-10 drives loot. Enemies and dungeons are appended, never inserted: indices are saved.
 - Dungeon objectives (protocol 63): a device row with `objective_secs` named by a dungeon

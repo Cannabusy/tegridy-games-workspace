@@ -427,6 +427,10 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
                 }
                 None => None,
             },
+            becomes: match p.get("becomes") {
+                Some(_) => Some(find(enemies, p, "becomes", "enemy").map_err(|e| format!("phase {}: {e}", i + 1))? as u8),
+                None => None,
+            },
         });
     }
     let def = MonsterDef {
@@ -444,6 +448,18 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
             Some(e) => {
                 let at = |x: String| format!("enrage: {x}");
                 Some(Enrage { secs: int(e, "secs", 1.0, None, (5, 3600)).map_err(at)? as u16, dmg_pct: int(e, "damage", 1.0, Some(150), (100, 1000)).map_err(at)? as u16, speed_pct: int(e, "speed", 1.0, Some(125), (100, 400)).map_err(at)? as u16 })
+            }
+            None => None,
+        },
+        stagger: match part(o, "stagger") {
+            Some(e) => {
+                let at = |x: String| format!("stagger: {x}");
+                Some(Stagger {
+                    hp_pct: int(e, "hp", 1.0, None, (1, 100)).map_err(at)? as u16,
+                    window_x10: int(e, "window_secs", 10.0, Some(60), (5, 600)).map_err(at)? as u16,
+                    secs_x10: int(e, "secs", 10.0, Some(30), (5, 600)).map_err(at)? as u16,
+                    rest_x10: int(e, "rest_secs", 10.0, Some(100), (0, 6000)).map_err(at)? as u16,
+                })
             }
             None => None,
         },
@@ -1407,6 +1423,9 @@ impl Content {
                                 }
                                 f.push(("hazard", obj(g)));
                             }
+                            if let Some(k) = p.becomes {
+                                f.push(("becomes", s(&self.monsters[k as usize].id)));
+                            }
                             f.push(("attacks", Json::Arr(attacks)));
                             obj(f)
                         })
@@ -1425,6 +1444,9 @@ impl Content {
                     }
                     if let Some(e) = m.enrage {
                         f.push(("enrage", obj(vec![("secs", n(e.secs as f64)), ("damage", n(e.dmg_pct as f64)), ("speed", n(e.speed_pct as f64))])));
+                    }
+                    if let Some(e) = m.stagger {
+                        f.push(("stagger", obj(vec![("hp", n(e.hp_pct as f64)), ("window_secs", n(e.window_x10 as f64 / 10.0)), ("secs", n(e.secs_x10 as f64 / 10.0)), ("rest_secs", n(e.rest_x10 as f64 / 10.0))])));
                     }
                     if m.budget > 0 {
                         f.push(("bullet_budget", n(m.budget as f64)));
