@@ -3652,6 +3652,11 @@ impl World {
     }
 
     fn hurt_monster(&mut self, idx: u32, owner: u32, dmg: i32, stun: u16, weapon: bool) {
+        // What is already dead takes no second blow: a kill pays its loot and its record once,
+        // however many hits were on their way in the same tick.
+        if self.monsters.get(idx as usize).is_none_or(|m| m.respawn_at != 0) {
+            return;
+        }
         let tick = self.tick;
         let seed = self.cfg.seed;
         let content = self.content.clone();

@@ -91,3 +91,10 @@ project files folder; Austin's own pictures are in `LotL/art-src/`.
 
 Screenshots shown to Austin go in the project files folder (`/mnt/project-files/previews/...`)
 and are attached to the reply. Take them at `--size 2560x1369`.
+
+## Combined integration tests
+
+`cargo test --release -p lw-kernel --test integration -- --nocapture` runs the scenes where
+several things happen in one tick (boss deaths, drops, bag races, full dungeons, trades on a
+slow line, effect stacking, load) and prints the measured tick times. Add a scene there when a
+new system can be raced or replayed.

@@ -2715,3 +2715,15 @@ docs/asset-mapping.md "Food icons".
   `item::KEYED_PACK_SLOTS` 12, `World::switch_mode` + `Legacy.mode_swapped`, `ACT_MODE`,
   client create screen buttons and the Insurance window's mode row. gameplay.md
   "Permadeath or softcore", "Potion of Recall". 751 designs.
+
+## 2026-12-14: combined integration tests (register 2, item 13)
+
+- New `crates/kernel/tests/integration.rs`: eight scenes where several things happen at once
+  (see docs/roadmap.md register 2 item 13 for the list). Every scene ends with `World::audit`
+  and `World::check_instances`.
+- `World::hurt_monster` now ignores a monster that is already dead. Bullets, beams, devices
+  and bleeding already skipped the dead; the tools' `strike` did not, and a second strike paid
+  loot and the boss record again.
+- Measured on the build machine: 200 residents use about 0.12 ms of a 33 ms tick; 50 players
+  and 20 bosses firing in one room about 0.06 ms with up to 429 bullets in the air.
+- Not covered: real sockets with delay or loss. No protocol change (94).
