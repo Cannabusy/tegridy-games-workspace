@@ -724,6 +724,16 @@ pub struct Monster {
     /// Ticks since it last had a target (capped): a boss only heals once it has been calm for
     /// `BOSS_CALM_SECS`.
     pub calm: u16,
+    /// Ticks it has been fighting without a rest: what `Enrage` counts.
+    pub fight: u32,
+    /// The phase whose opening (guard, shield, adds, hazard) has happened, plus one; 0: none.
+    pub staged: u8,
+    /// What is left of its phase's shield, and the tick its time runs out. (On a fallen add,
+    /// `shield_until` is when it fell: its place is free a second later.)
+    pub shield: i32,
+    pub shield_until: u32,
+    /// The monster that called it in (an add), or NONE.
+    pub master: u32,
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -777,9 +787,27 @@ pub const V_CHAIN: u8 = 0x20;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0 };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE };
         m.hp = m.max_hp(content);
         m
+    }
+
+    /// What players are shown of its encounter state (`protocol::MS_*`): staggered after
+    /// its shield broke, untouchable, shielded, enraged; 0 for none of these.
+    pub fn state(&self, content: &Content, tick: u32) -> u8 {
+        let def = content.monster(self.kind);
+        let shielded_phase = def.phases.get(self.phase as usize).is_some_and(|p| p.shield.is_some());
+        if tick < self.stun_until && shielded_phase && self.shield == 0 && self.staged != 0 && status::has(status::mask(&self.status), status::EXPOSED) {
+            4
+        } else if status::has(status::mask(&self.status), status::INVULNERABLE) {
+            2
+        } else if self.shield > 0 {
+            1
+        } else if def.enrage.is_some_and(|e| self.fight >= secs(e.secs as u32)) {
+            3
+        } else {
+            0
+        }
     }
 
     pub fn max_hp(&self, content: &Content) -> i32 {
@@ -985,6 +1013,11 @@ pub struct World {
     pub devices: Vec<devices::Device>,
     /// Where this tick's decoys stand, and how many devices enemy bullets can hit.
     taunts: Vec<V2>,
+    /// Monsters whose adds were alive last tick (`Adds::guarded`), and this tick's phase
+    /// openings waiting for the monster pass to end: adds to call, hazards to place.
+    warded: Vec<u32>,
+    calls: Vec<(u32, crate::monster::Adds)>,
+    hazards: Vec<(u32, crate::monster::Hazard)>,
     deploys: Vec<(u32, u8, V2, i32, item::DefId)>,
     targets: u32,
     /// The hit being applied ignores Defence: set round a bullet's hit by the volley step.
@@ -1341,6 +1374,9 @@ impl World {
             new_volleys: Vec::new(),
             devices: Vec::new(),
             taunts: Vec::new(),
+            warded: Vec::new(),
+            calls: Vec::new(),
+            hazards: Vec::new(),
             deploys: Vec::new(),
             targets: 0,
             armor_pierce: false,
@@ -2217,10 +2253,23 @@ impl World {
             let (x, y) = (p.x / tiles(WARM_CHUNK), p.y / tiles(WARM_CHUNK));
             x < 0 || y < 0 || x >= chunks || y >= chunks || warm[(y * chunks + x) as usize]
         };
+        let mut warding: Vec<u32> = Vec::new();
         for i in 0..self.monsters.len() {
             let mut m = self.monsters[i];
             let def = content.monster(m.kind);
             let max_hp = m.max_hp(&content);
+            // An add lasts while the one that called it lives and fights.
+            if m.master != NONE && m.respawn_at == 0 {
+                let boss = self.monsters[m.master as usize];
+                if boss.respawn_at != 0 || boss.calm > ADDS_LINGER {
+                    (m.respawn_at, m.shield_until) = (u32::MAX, tick);
+                    m.target = NONE;
+                    self.dealt.remove(&(i as u32));
+                    self.monsters[i] = m;
+                    continue;
+                }
+                warding.push(m.master);
+            }
             if m.respawn_at != 0 {
                 if tick >= m.respawn_at {
                     if m.camp == ROAMER {
@@ -2346,6 +2395,36 @@ impl World {
                     (m.phase, m.clock) = (phase as u8, 0);
                 }
                 let ph = &def.phases[phase];
+                m.fight = m.fight.saturating_add(1);
+                // A phase's opening, once: its guard, its shield, its adds, its hazard.
+                if m.staged != phase as u8 + 1 {
+                    m.staged = phase as u8 + 1;
+                    if ph.guard_x10 > 0 {
+                        let s = &mut m.status[status::INVULNERABLE as usize];
+                        *s = (*s).max(status::ticks(ph.guard_x10 as u32));
+                    }
+                    (m.shield, m.shield_until) = ph.shield.map_or((0, 0), |s| ((max_hp as i64 * s.hp_pct as i64 / 100) as i32, tick + status::ticks(s.secs_x10 as u32) as u32));
+                    if let Some(a) = ph.adds {
+                        self.calls.push((i as u32, a));
+                        if a.guarded {
+                            m.status[status::INVULNERABLE as usize] = m.status[status::INVULNERABLE as usize].max(4);
+                        }
+                    }
+                    if let Some(h) = ph.hazard {
+                        self.hazards.push((i as u32, h));
+                    }
+                } else if let Some(h) = ph.hazard.filter(|h| h.period > 0 && m.clock > 0 && m.clock % h.period as u32 == 0) {
+                    self.hazards.push((i as u32, h));
+                }
+                // A shield that outlasts its clock: the enemy heals, and the shield is spent.
+                if m.shield > 0 && tick >= m.shield_until {
+                    m.shield = 0;
+                    m.hp = (m.hp as i64 + max_hp as i64 * ph.shield.map_or(0, |s| s.heal_pct) as i64 / 100).min(max_hp as i64) as i32;
+                }
+                if ph.adds.is_some_and(|a| a.guarded) && self.warded.contains(&(i as u32)) {
+                    m.status[status::INVULNERABLE as usize] = m.status[status::INVULNERABLE as usize].max(3);
+                }
+                let enraged = def.enrage.filter(|e| m.fight >= secs(e.secs as u32));
                 // Temporal Slow: it lives every other tick, so it moves and attacks at half speed.
                 if status::has(status::mask(&m.status), status::TEMPORAL_SLOW) && tick % 2 == 0 {
                     self.monsters[i] = m;
@@ -2357,8 +2436,21 @@ impl World {
                 let d2 = m.pos.dist2(tp);
                 let heading = match ph.movement {
                     // With a wall in the way, keeping distance means nothing: go round it.
-                    _ if detour.is_some() && ph.movement != Move::Still => detour,
+                    _ if detour.is_some() && !matches!(ph.movement, Move::Still | Move::Blink(_)) => detour,
                     Move::Chase(keep) => (d2 > sq(tiles(keep))).then_some(aim),
+                    Move::Flee(keep) => (d2 < sq(tiles(keep))).then_some(aim.wrapping_add(HALF)),
+                    Move::Charge(keep) => (rushing(m.clock) || d2 > sq(tiles(keep))).then_some(aim),
+                    Move::Blink(keep) => {
+                        // Every beat it is somewhere else round its target, in sight of it.
+                        if m.clock % crate::monster::BLINK_EVERY == 0 {
+                            let r = roll(self.cfg.seed ^ (i as u64) << 24, tick, P_SPAWN + 9);
+                            let to = tp.step((r & 0xFFFF) as Angle, tiles(keep) as i64);
+                            if !terrain::blocked(self.terrain.at(to)) && in_room(to, -ONE / 2) && self.terrain.line_open(to, tp, walk_r, true) {
+                                m.pos = to;
+                            }
+                        }
+                        None
+                    }
                     Move::Circle(keep) => Some(if d2 > sq(tiles(keep + 1)) {
                         aim
                     } else if d2 < sq(tiles(keep - 1)) {
@@ -2373,7 +2465,8 @@ impl World {
                     // Slowed: half speed. Paralyzed: none.
                     let mask = status::mask(&m.status);
                     let slow = if status::has(mask, status::PARALYZED) { 0 } else if status::has(mask, status::SLOWED) { 50 } else { 100 };
-                    walk(&mut m, a, tune.pct(tn::MON_SPEED, MON_SPEED as i64) as Fx * ph.speed_pct as Fx / 100 * slow / 100, &self.terrain);
+                    let rush = if matches!(ph.movement, Move::Charge(_)) && rushing(m.clock) && detour.is_none() { 3 } else { 1 };
+                    walk(&mut m, a, tune.pct(tn::MON_SPEED, MON_SPEED as i64) as Fx * ph.speed_pct as Fx / 100 * slow / 100 * rush * enraged.map_or(100, |e| e.speed_pct as Fx) / 100, &self.terrain);
                 }
                 let before = m.pos;
                 m.pos = self.spread(i as u32, m.pos, def.radius());
@@ -2384,7 +2477,7 @@ impl World {
                 if m.sees || def.boss {
                     for attack in &ph.attacks {
                         if (m.clock + attack.offset as u32) % attack.period as u32 == 0 {
-                            self.monster_attack(&m, attack, aim);
+                            self.monster_attack(&m, i as u32, attack, aim, enraged.map_or(100, |e| e.dmg_pct as i32));
                             m.volleys += 1;
                         }
                     }
@@ -2408,6 +2501,10 @@ impl World {
                     m.pos = self.spread(i as u32, m.pos, def.radius());
                 }
                 m.calm = m.calm.saturating_add(1);
+                // Rested: the fight starts over, openings and all.
+                if !def.boss || m.calm as u32 >= secs(BOSS_CALM_SECS) {
+                    (m.fight, m.staged, m.shield) = (0, 0, 0);
+                }
                 // A boss waits a while before it heals: walking away for a moment and coming
                 // straight back does not undo the fight.
                 if tick % TICK_HZ == 0 && (!def.boss || m.calm as u32 >= secs(BOSS_CALM_SECS)) {
@@ -2420,6 +2517,9 @@ impl World {
             }
             self.monsters[i] = m;
         }
+
+        self.warded = warding;
+        self.encounter_openings();
 
         // 5. Monster grid.
         self.entries.clear();
@@ -2697,10 +2797,62 @@ impl World {
 
     /// Fire one attack of a monster's phase. Aimed attacks point at the target; spinning ones
     /// turn a little further every time they fire, which is what draws spirals and sweeps.
-    fn monster_attack(&mut self, m: &Monster, a: &Attack, aim: Angle) {
+    /// What this tick's phase openings asked for: adds called in round their master, hazards
+    /// put on the ground.
+    fn encounter_openings(&mut self) {
+        let (seed, tick) = (self.cfg.seed, self.tick);
+        for k in 0..self.calls.len() {
+            let (boss, a) = self.calls[k];
+            let b = self.monsters[boss as usize];
+            let out = self.monsters.iter().filter(|m| m.master == boss && m.respawn_at == 0).count();
+            for n in 0..a.count as u32 {
+                if out + n as usize >= MAX_ADDS {
+                    break;
+                }
+                // Evenly round it, each as far out as the ground is open.
+                let (turn, mut at) = ((n * 65536 / a.count as u32) as Angle, b.pos);
+                for _ in 0..a.radius_x10 as i32 * 4 / 10 {
+                    let next = at.step(turn, (ONE / 4) as i64);
+                    if terrain::blocked(self.terrain.at(next)) {
+                        break;
+                    }
+                    at = next;
+                }
+                let mut m = Monster::new(NONE, b.pocket, a.kind, b.tier, at, &self.content);
+                (m.master, m.target, m.hp_pct) = (boss, b.target, b.hp_pct);
+                m.hp = m.max_hp(&self.content);
+                // A fallen add's place is free for the next one.
+                match self.monsters.iter().position(|o| o.master != NONE && o.respawn_at == u32::MAX && tick >= o.shield_until.saturating_add(TICK_HZ)) {
+                    Some(free) => self.monsters[free] = m,
+                    None => self.monsters.push(m),
+                }
+            }
+        }
+        self.calls.clear();
+        for k in 0..self.hazards.len() {
+            let (foe, h) = self.hazards[k];
+            let m = self.monsters[foe as usize];
+            let power = self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.tier) * h.dmg_pct as i32 / 100) as i64) as i32;
+            let centre = if h.on_target { self.chars.get(m.target as usize).map_or(m.pos, |c| c.pos) } else { m.pos };
+            for n in 0..h.count as u64 {
+                // On the target itself first; the rest (and all of a scattered hazard) anywhere in reach.
+                let r = roll(seed ^ (foe as u64) << 24 ^ n << 8, tick, P_SPAWN + 10);
+                let at = if h.on_target && n == 0 { centre } else { centre.step((r & 0xFFFF) as Angle, below(mix(r), tenths(h.radius_x10 as i32).max(1) as u32) as i64) };
+                self.place_hazard(foe, h.device, at, power);
+            }
+        }
+        self.hazards.clear();
+    }
+
+    fn monster_attack(&mut self, m: &Monster, idx: u32, a: &Attack, aim: Angle, rage_pct: i32) {
         let base = match a.aim {
             Aim::Target(offset) => aim.wrapping_add(deg_x10(offset)),
             Aim::Spin(rate) => ((m.clock / a.period as u32) as i64 * (rate as i64 * 65536 / 3600)) as u16,
+            Aim::Fixed(d) => deg_x10(d),
+            Aim::Random(arc) => {
+                let r = roll(self.cfg.seed ^ (idx as u64) << 24 ^ a.offset as u64, self.tick, P_AIM + 40);
+                aim.wrapping_add(deg_x10(below(r, arc.unsigned_abs().max(1)) as i32 - arc.abs() / 2))
+            }
         };
         // Dazed: half the bullets. Weak: a tenth less damage.
         let mask = status::mask(&m.status);
@@ -2713,7 +2865,7 @@ impl World {
             spread: ring_spread(count, a.spread()),
             count,
             shot: a.shot,
-            dmg: self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.tier) * a.dmg_pct as i32 / 100 * weak / 100) as i64) as i32,
+            dmg: self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.tier) * a.dmg_pct as i32 / 100 * weak / 100 * rage_pct / 100) as i64) as i32,
             owner: NONE,
             hostile: true,
             live: live_mask(count),
@@ -3013,10 +3165,23 @@ impl World {
         }
         let m = &mut self.monsters[idx as usize];
         let def = content.monster(m.kind);
-        let taken = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.tier) }, status::mask(&m.status)).max(1);
-        // Who hurt it, for sharing its loot and XP (only what it really lost counts).
+        let mut taken = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.tier) }, status::mask(&m.status)).max(1);
+        // A phase's shield takes it first. Broken in time, the enemy is staggered: stunned
+        // (a boss too, in full) and Exposed for as long as the phase says.
+        let soaked = taken.min(m.shield.max(0));
+        if soaked > 0 {
+            m.shield -= soaked;
+            taken -= soaked;
+            if m.shield == 0 {
+                let stagger = def.phases.get(m.phase as usize).and_then(|p| p.shield).map_or(0, |s| status::ticks(s.stagger_x10 as u32));
+                m.stun_until = m.stun_until.max(tick + stagger as u32);
+                m.status[status::EXPOSED as usize] = m.status[status::EXPOSED as usize].max(stagger);
+            }
+        }
+        // Who hurt it, for sharing its loot and XP (only what it really lost counts; what a
+        // shield took counts as well).
         if (owner as usize) < self.chars.len() {
-            let real = taken.min(m.hp.max(0));
+            let real = taken.min(m.hp.max(0)) + soaked;
             let book = self.dealt.entry(idx).or_default();
             match book.iter_mut().find(|e| e.0 == owner) {
                 Some(e) => e.1 += real,
@@ -3025,7 +3190,7 @@ impl World {
         }
         m.hp -= taken;
         // Bosses shrug most of a stun off.
-        if stun > 0 {
+        if stun > 0 && soaked == 0 {
             m.stun_until = tick + if def.boss { stun as u32 / 5 } else { stun as u32 };
         }
         // Hit from afar it turns on whoever hit it, unless it is a boss guarding a room and
@@ -3042,6 +3207,7 @@ impl World {
         m.respawn_at = if m.pocket != 255 || m.camp == NONE { u32::MAX } else { tick + secs(self.tune.get(tn::MON_RESPAWN) as u32) * if def.boss { 6 } else { 1 } };
         m.target = NONE;
         m.stun_until = 0;
+        (m.shield, m.shield_until) = (0, tick);
         let (tier, at, kind, pocket, camp) = (m.tier, m.pos, m.kind, m.pocket, m.camp);
         // A boss of the Abyss (the legendary dungeon): which stage's, and whether it is the
         // last, the one on the throne.
@@ -5101,4 +5267,9 @@ fn give_potions(c: &mut Character, n: u32) -> u32 {
 /// The coins lying in a bag (only a permadeath leaves any on the ground).
 fn bag_coins(b: &Bag) -> i64 {
     b.items.iter().filter_map(|&g| item::coins_of(g)).sum()
+}
+
+/// Is a charger (`Move::Charge`) in the rush at the end of its cycle?
+fn rushing(clock: u32) -> bool {
+    clock % crate::monster::CHARGE_CYCLE >= crate::monster::CHARGE_CYCLE - crate::monster::CHARGE_RUSH
 }

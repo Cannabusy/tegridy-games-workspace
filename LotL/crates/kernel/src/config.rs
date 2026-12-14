@@ -200,6 +200,9 @@ pub const VISITOR_CAP_PCT: u32 = 70;
 pub const PERSONAL_SPACE: Fx = tenths(10);
 
 // Roll purposes: one number per kind of decision, so rolls never collide.
+/// The most adds one monster has out at once, and how long (ticks) they outlast its fight.
+pub const MAX_ADDS: usize = 24;
+pub const ADDS_LINGER: u16 = 90;
 pub const P_CAMP: u32 = 100;
 pub const P_LOOT: u32 = 200;
 pub const P_SPAWN: u32 = 300;

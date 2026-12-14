@@ -22,6 +22,9 @@ pub struct Device {
     /// Which row of the pack's devices it is.
     pub kind: u8,
     pub owner: u32,
+    /// The monster whose it is, for one that works against players (a hazard); NONE for a
+    /// player's. A hazard has no `owner`.
+    pub foe: u32,
     pub pos: V2,
     /// A thrown one flies from here to there.
     pub from: V2,
@@ -64,6 +67,26 @@ impl World {
     }
 
     /// The same, from anywhere: what a device leaves starts where the device was.
+    /// Put a device into the world for a monster: it works against players (its pulses and
+    /// shots hurt them, a trap waits for them) and goes when the monster dies or the fight
+    /// ends. `power` is what the row's percentages are of.
+    pub fn place_hazard(&mut self, foe: u32, kind: u8, at: V2, power: i32) -> Option<u32> {
+        let from = self.monsters.get(foe as usize)?.pos;
+        let slot = self.deploy_from(NONE, kind, from, at, power, 0)?;
+        self.devices[slot as usize].foe = foe;
+        // The row's limit is per monster: the oldest of its own goes.
+        let limit = self.content.device(kind).limit as usize;
+        loop {
+            let mine = self.devices.iter().enumerate().filter(|(_, d)| d.live && d.foe == foe && d.kind == kind);
+            if mine.clone().count() <= limit {
+                break;
+            }
+            let oldest = mine.min_by_key(|(_, d)| d.born).map(|(i, _)| i)?;
+            self.devices[oldest].live = false;
+        }
+        Some(slot)
+    }
+
     fn deploy_from(&mut self, owner: u32, kind: u8, from: V2, at: V2, power: i32, gear: DefId) -> Option<u32> {
         let content = self.content.clone();
         let def = content.devices.get(kind as usize)?;
@@ -80,8 +103,8 @@ impl World {
         if terrain::blocked(self.terrain.at(to)) || in_safe(self.town, to) {
             return None;
         }
-        // One more than the owner may have: the oldest goes.
-        loop {
+        // One more than the owner may have: the oldest goes. (A monster's: `place_hazard`.)
+        while owner != NONE {
             let mine = self.devices.iter().enumerate().filter(|(_, d)| d.live && d.owner == owner);
             let (same, all) = (mine.clone().filter(|(_, d)| d.kind == kind).count(), mine.clone().count());
             if same < def.limit as usize && all < MAX_PER_OWNER {
@@ -93,13 +116,13 @@ impl World {
         let slot = match self.devices.iter().position(|d| !d.live) {
             Some(i) => i,
             None if self.devices.len() < MAX_DEVICES => {
-                self.devices.push(Device { kind: 0, owner: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, heading: 0, struck: [0; 2], live: false });
+                self.devices.push(Device { kind: 0, owner: NONE, foe: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, heading: 0, struck: [0; 2], live: false });
                 self.devices.len() - 1
             }
             None => return None,
         };
         let thrown = def.motion == THROWN || def.motion == SEEK;
-        self.devices[slot] = Device { kind, owner, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], live: true };
+        self.devices[slot] = Device { kind, owner, foe: NONE, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], live: true };
         Some(slot as u32)
     }
 
@@ -129,7 +152,7 @@ impl World {
         let (content, tick) = (self.content.clone(), self.tick);
         for d in self.devices.iter_mut().filter(|d| d.live) {
             let def = content.device(d.kind);
-            if def.hp > 0 && !d.struck.contains(&key) && !d.flying(def, tick) && seg_hit(p0, p1, d.pos, radius + def.radius()) {
+            if d.foe == NONE && def.hp > 0 && !d.struck.contains(&key) && !d.flying(def, tick) && seg_hit(p0, p1, d.pos, radius + def.radius()) {
                 d.struck = [key, d.struck[0]];
                 d.hp -= dmg.max(1);
             }
@@ -148,9 +171,9 @@ impl World {
             shot: f.shot,
             dmg: (d.power as i64 * f.dmg_pct as i64 / 100).max(1) as i32,
             owner: d.owner,
-            hostile: false,
+            hostile: d.foe != NONE,
             live: live_mask(f.shots),
-            flags: V_EVENT | V_DEVICE | if sd.pierce { V_PIERCE } else { 0 },
+            flags: if d.foe != NONE { 0 } else { V_EVENT | V_DEVICE | if sd.pierce { V_PIERCE } else { 0 } },
             stun: 0,
             life: sd.life,
             far: 0,
@@ -163,7 +186,44 @@ impl World {
         self.spawned.push(v.origin);
     }
 
+    /// A hazard's pulse: players in it are hurt (past their Defence) and given `enemy`'s effect; monsters in it are
+    /// healed (`heal_pct` of its power).
+    fn hazard_pulse(&mut self, d: &Device, p: &Pulse) {
+        let (pos, radius, town) = (d.pos, tenths(p.radius_x10 as i32), self.town);
+        let dmg = (d.power as i64 * p.dmg_pct as i64 / 100) as i32;
+        let mut near = [NONE; 64];
+        let chars = &self.chars;
+        self.char_grid.around(pos, radius, |id| {
+            let c = &chars[id as usize];
+            if c.online && c.alive() && !in_safe(town, c.pos) && c.pos.dist2(pos) <= sq(radius) {
+                if let Some(free) = near.iter_mut().find(|n| **n == NONE) {
+                    *free = id;
+                }
+            }
+        });
+        for &id in near.iter().filter(|&&n| n != NONE) {
+            // The ground does not care for armour: a hazard's pulse goes past Defence.
+            if dmg > 0 {
+                self.armor_pierce = true;
+                self.hurt_character(id, dmg);
+                self.armor_pierce = false;
+            }
+            if p.enemy.0 != u8::MAX {
+                self.afflict_character(id, p.enemy.0, p.enemy.1 as u32);
+            }
+        }
+        if p.heal_pct > 0 {
+            let (content, heal) = (self.content.clone(), (d.power as i64 * p.heal_pct as i64 / 100) as i32);
+            for m in self.monsters.iter_mut().filter(|m| m.respawn_at == 0 && m.pos.dist2(pos) <= sq(radius)) {
+                m.hp = (m.hp + heal).min(m.max_hp(&content));
+            }
+        }
+    }
+
     fn device_pulse(&mut self, d: &Device, p: &Pulse) {
+        if d.foe != NONE {
+            return self.hazard_pulse(d, p);
+        }
         let (pos, radius, tick) = (d.pos, tenths(p.radius_x10 as i32), self.tick);
         if p.heal_pct > 0 || p.ally.0 != u8::MAX || p.cleanse {
             let heal = (d.power as i64 * p.heal_pct as i64 / 100) as i32;
@@ -219,10 +279,22 @@ impl World {
         }
     }
 
-    /// The nearest living monster a device at `pos` can see within `range`.
-    fn device_target(&self, pos: V2, range: Fx) -> Option<V2> {
+    /// The nearest living monster a device at `pos` can see within `range`; for a hazard
+    /// (`foe`), the nearest player.
+    fn device_target(&self, foe: bool, pos: V2, range: Fx) -> Option<V2> {
         let (mons, map) = (&self.monsters, &self.terrain);
         let mut best = (sq(range), None);
+        if foe {
+            let (chars, town) = (&self.chars, self.town);
+            self.char_grid.around(pos, range, |id| {
+                let c = &chars[id as usize];
+                let d = c.pos.dist2(pos);
+                if c.online && c.alive() && d < best.0 && !in_safe(town, c.pos) && !status::has(c.smask(), status::INVISIBLE) && map.line_open(pos, c.pos, 0, false) {
+                    best = (d, Some(c.pos));
+                }
+            });
+            return best.1;
+        }
         self.mon_grid.around(pos, range, |id| {
             let m = &mons[id as usize];
             let d = m.pos.dist2(pos);
@@ -252,10 +324,16 @@ impl World {
             let age = tick.wrapping_sub(d.born);
             let owner = self.chars.get(d.owner as usize).copied();
             // Whose it is decides whether it stays (the rule for swapping equipment, too).
-            let kept = def.keeps
+            let master = self.monsters.get(d.foe as usize).copied();
+            let kept = if d.foe != NONE {
+                // A hazard lasts while its monster lives and the fight goes on.
+                master.is_some_and(|m| m.respawn_at == 0 && m.target != NONE)
+            } else {
+                def.keeps
                 || owner.is_some_and(|c| {
                     c.online && c.dead_until == 0 && !in_safe(town, c.pos) && c.pos.dist2(d.pos) <= sq(TETHER) && (d.gear == 0 || item::def_id(c.equip[item::ABILITY as usize]) == d.gear)
-                });
+                })
+            };
             if !kept || (def.hp > 0 && d.hp <= 0) {
                 self.devices[i].live = false;
                 continue;
@@ -270,12 +348,12 @@ impl World {
             let set_off = off && def.fuse;
             let mut sprung = false;
             if let (Some((_, r)), true) = (def.trigger, !off && d.armed(def, tick)) {
-                sprung = self.device_target(d.pos, tenths(r as i32)).is_some();
+                sprung = self.device_target(d.foe != NONE, d.pos, tenths(r as i32)).is_some();
                 off |= sprung;
             }
             if sprung || set_off {
                 if let Some(b) = def.burst {
-                    let aim = self.device_target(d.pos, tiles(8)).map_or(0, |p| d.pos.angle_to(p));
+                    let aim = self.device_target(d.foe != NONE, d.pos, tiles(8)).map_or(0, |p| d.pos.angle_to(p));
                     self.device_volley(&d, &b, aim);
                 }
                 // A trap with no burst springs its pulse, once.
@@ -290,7 +368,7 @@ impl World {
             }
             if def.motion == SEEK {
                 // Turn toward the nearest enemy in sight, no faster than the row allows, and fly.
-                if let Some(p) = self.device_target(d.pos, tenths(def.seek.2 as i32)) {
+                if let Some(p) = self.device_target(d.foe != NONE, d.pos, tenths(def.seek.2 as i32)) {
                     let (want, max) = (d.pos.angle_to(p), (def.seek.1 as u32 * 65536 / 360 / TICK_HZ) as i32);
                     let diff = want.wrapping_sub(d.heading) as i16 as i32;
                     d.heading = d.heading.wrapping_add(diff.clamp(-max, max) as i16 as u16);
@@ -302,12 +380,13 @@ impl World {
                 }
                 d.pos = next;
             }
-            if let (FOLLOW, Some(c)) = (def.motion, owner) {
-                let far = d.pos.dist2(c.pos);
-                if far > sq(FOLLOW_SNAP) || !self.terrain.line_open(d.pos, c.pos, 0, true) && far > sq(tiles(4)) {
-                    d.pos = c.pos;
+            // A follower keeps by whoever it belongs to.
+            if let (FOLLOW, Some((at, speed))) = (def.motion, master.filter(|_| d.foe != NONE).map(|m| (m.pos, MON_SPEED * 2)).or(owner.map(|c| (c.pos, c.speed().max(MON_SPEED))))) {
+                let far = d.pos.dist2(at);
+                if far > sq(FOLLOW_SNAP) || !self.terrain.line_open(d.pos, at, 0, true) && far > sq(tiles(4)) {
+                    d.pos = at;
                 } else if far > sq(tenths(def.follow_x10 as i32)) {
-                    d.pos = move_step(d.pos, Some(d.pos.angle_to(c.pos)), c.speed().max(MON_SPEED) * 11 / 10, &self.terrain);
+                    d.pos = move_step(d.pos, Some(d.pos.angle_to(at)), speed * 11 / 10, &self.terrain);
                 }
             }
             // A trap's pulse waits for the trap; any other pulse beats on its own clock, the first
@@ -320,7 +399,7 @@ impl World {
             if let Some(f) = def.fire {
                 if d.fire_cd > 0 {
                     d.fire_cd -= 1;
-                } else if let Some(p) = self.device_target(d.pos, tenths(f.range_x10 as i32)) {
+                } else if let Some(p) = self.device_target(d.foe != NONE, d.pos, tenths(f.range_x10 as i32)) {
                     self.device_volley(&d, &f, d.pos.angle_to(p));
                     d.fire_cd = f.period;
                     if let Some(o) = self.chars.get_mut(d.owner as usize) {
@@ -332,16 +411,18 @@ impl World {
             d.hp = self.devices[i].hp;
             d.struck = self.devices[i].struck;
             self.devices[i] = d;
-            if def.taunt {
+            if def.taunt && d.foe == NONE {
                 self.taunts.push(d.pos);
             }
-            self.targets += (def.hp > 0) as u32;
+            self.targets += (def.hp > 0 && d.foe == NONE) as u32;
         }
         // What went off leaves its own behind: evenly round it, the first toward where it flew.
         for (d, (kind, count, scatter, pct)) in left {
             for k in 0..count as u32 {
                 let at = d.pos.step(d.heading.wrapping_add((k * 65536 / count as u32) as u16), tenths(scatter as i32) as i64);
-                self.deploy_from(d.owner, kind, d.pos, at, d.power * pct as i32 / 100, d.gear);
+                if let Some(slot) = self.deploy_from(d.owner, kind, d.pos, at, d.power * pct as i32 / 100, d.gear) {
+                    self.devices[slot as usize].foe = d.foe;
+                }
             }
         }
     }

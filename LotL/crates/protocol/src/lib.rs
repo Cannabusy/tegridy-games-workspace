@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 59;
+pub const PROTOCOL: u8 = 60;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -341,6 +341,13 @@ pub struct EntityRec {
 /// A plain zero-health record (bits 0 above the health) is a death: clients drop a corpse.
 pub const GONE_AWAY: u16 = 1 << 15;
 
+/// A monster's encounter state: behind a shield, untouchable (a survival phase, or guarded
+/// by its adds), enraged, staggered (its shield was broken in time).
+pub const MS_SHIELDED: u8 = 1;
+pub const MS_UNTOUCHABLE: u8 = 2;
+pub const MS_ENRAGED: u8 = 3;
+pub const MS_STAGGERED: u8 = 4;
+
 pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
     // Health in 15ths, rounded up (a monster's is in 31sts), class in five bits (protocol 51:
     // thirty-two class ids), the volley counter in two, and the aim's top five bits.
@@ -351,8 +358,10 @@ pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
 /// and three bits that are where it faces while it has one (eight ways: every enemy rig has
 /// eight facings). Without a target nothing faces anything, and the three bits say whether
 /// it is stunned (all set). A stunned monster with a target is sent as stunned.
-pub fn monster_bits(hp31: u8, kind: u8, target: bool, stunned: bool, facing: u16) -> u16 {
-    let (target, face) = if stunned { (false, 7) } else if target { (true, facing >> 13) } else { (false, 0) };
+/// Protocol 60: the other values of those three bits without a target are an encounter
+/// state (`MS_*`), sent in place of the facing while it lasts.
+pub fn monster_bits(hp31: u8, kind: u8, target: bool, stunned: bool, facing: u16, state: u8) -> u16 {
+    let (target, face) = if (1..=4).contains(&state) { (false, state as u16) } else if stunned { (false, 7) } else if target { (true, facing >> 13) } else { (false, 0) };
     (hp31 as u16 & 31) | (kind as u16 & 127) << 5 | (target as u16) << 12 | face << 13
 }
 
@@ -392,7 +401,12 @@ impl EntityRec {
         self.bits & 1 << 12 != 0
     }
     pub fn stunned(&self) -> bool {
-        !self.has_target() && self.bits >> 13 == 7
+        !self.has_target() && (self.bits >> 13 == 7 || self.bits >> 13 == MS_STAGGERED as u16)
+    }
+    /// A monster's encounter state (`MS_*`), or 0.
+    pub fn state(&self) -> u8 {
+        let face = (self.bits >> 13) as u8;
+        if self.is_monster() && !self.has_target() && (1..=4).contains(&face) { face } else { 0 }
     }
     /// Where it faces while it has a target (see `monster_bits`).
     pub fn facing(&self) -> u16 {
@@ -478,11 +492,11 @@ mod tests {
         assert_eq!(b.len(), ENTITY_BYTES);
         let e = read_entity(&b);
         assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 21, 2, 0xF800));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 121, true, false, 0xE000) };
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 121, true, false, 0xE000, 0) };
         assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 121, true, false, 0xE000));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, true, true, 0x2000) };
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, true, true, 0x2000, 0) };
         assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned()), (31, 3, false, true));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, false, false, 0xE000) };
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, false, false, 0xE000, 0) };
         assert!(!m.stunned() && !m.has_target());
 
         b.clear();

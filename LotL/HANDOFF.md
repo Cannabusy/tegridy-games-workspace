@@ -2212,3 +2212,21 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
   that reason); the client shows these devices as plain coloured markers until art lands;
   mark-and-return, absorb shields, channels and secondary attacks are not built.
 - All numbers are placeholders for Austin.
+
+### 2026-12-14: phase 4, first slice: enemy and boss toolkit (protocol 60)
+
+- `monster.rs`: `Phase.guard_x10`, `shield: Option<Shield>`, `adds: Option<Adds>`,
+  `hazard: Option<Hazard>`; `MonsterDef.enrage`, `budget`, `peak_bullets`; `Move::Flee/Charge/Blink`;
+  `Aim::Fixed/Random` (`Aim::index/angle/of` replace the two-arm matches in tools).
+- `world.rs`: `Monster.fight/staged/shield/shield_until/master`, `Monster::state`; phase
+  openings queued in `World.calls`/`hazards` and done after the monster pass
+  (`encounter_openings`); `World.warded` (adds alive last tick); shield soak and stagger in
+  `hurt_monster`; `rushing()`.
+- `devices.rs`: `Device.foe`, `World::place_hazard`, `hazard_pulse`; `device_target(foe, ..)`
+  picks players for a hazard. Friendly-only: taunts, being struck by enemy bullets.
+- Wire: `monster_bits(.., state)`, `EntityRec::state()`, `MS_*`. Client draws a ring.
+- Content: world.json rows `fire-pool`, `void-mine`, `sentinel-eye`, `mending-shrine`.
+  No enemy row uses the toolkit yet (phase 5 does).
+- Found while here, not changed: `below(r >> 16, n)` (roamers' stroll distance in `world.rs`)
+  always gives about 0, because `below` reads the top 32 bits.
+- Tests: `kernel/tests/encounters.rs` (5); numbers in gameplay.md.

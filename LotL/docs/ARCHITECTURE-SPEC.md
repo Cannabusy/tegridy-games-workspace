@@ -219,6 +219,11 @@ Completed on `main` (not released):
   bombs, fire left burning); ability styles of Soldier, Archer, Paladin, Mage and Summoner
   rebuilt on devices and the temporal effects (gameplay.md "Ability styles on the
   primitives"). Not built yet: mark-and-return, absorb shields, channels, secondary attacks.
+- Phase 4, first slice (protocol 60): the encounter toolkit as data on enemy rows
+  (gameplay.md "Enemy and boss toolkit"): shields and stagger, survival phases, guarded
+  adds, hazards (devices owned by a monster, `Device.foe`), enrage, bullet budgets, moves
+  flee/charge/blink, aims fixed/random; monster wire state `MS_*`. One rule for every thread:
+  a boss mechanic is a part of an enemy row, never code for one boss.
 - Item identity, first step: definition ids (section 3.3).
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).

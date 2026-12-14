@@ -303,10 +303,7 @@ pub fn get(c: &Content, key: &str) -> Option<String> {
                 }
                 (Some(p), Some(a)) => {
                     let at = m.phases.get(p)?.attacks.get(a)?;
-                    let (aim, angle) = match at.aim {
-                        Aim::Target(d) => (0, d),
-                        Aim::Spin(d) => (1, d),
-                    };
+                    let (aim, angle) = (at.aim.index(), at.aim.angle());
                     Some(match f {
                         "shot" => c.shots.get(at.shot as usize)?.id.clone(),
                         "count" => at.count.to_string(),
@@ -455,10 +452,7 @@ fn set(c: &mut Content, base: &Content, sprites: &[ShotSprite], key: &str, v: &s
                         },
                         "aim" => {
                             let Some(k) = pick(&AIM_NAMES, v) else { return false };
-                            let d = match at.aim {
-                                Aim::Target(d) | Aim::Spin(d) => d,
-                            };
-                            at.aim = if k == 0 { Aim::Target(d) } else { Aim::Spin(d) };
+                            at.aim = Aim::of(k, at.aim.angle());
                         }
                         _ => {
                             let Some(n) = parse_num(v).map(|n| clampn(fd.kind, n)) else { return false };
@@ -468,10 +462,7 @@ fn set(c: &mut Content, base: &Content, sprites: &[ShotSprite], key: &str, v: &s
                                 "every" => at.period = n as u16,
                                 "delay" => at.offset = n as u16,
                                 "angle" => {
-                                    at.aim = match at.aim {
-                                        Aim::Target(_) => Aim::Target(n),
-                                        Aim::Spin(_) => Aim::Spin(n),
-                                    }
+                                    at.aim = Aim::of(at.aim.index(), n)
                                 }
                                 "damage" => at.dmg_pct = n as u16,
                                 _ => return false,

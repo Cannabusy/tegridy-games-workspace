@@ -283,7 +283,7 @@ impl Edit {
         ui.heading("Phases: what it does as its health falls");
         let labels: Vec<String> = m.phases.iter().enumerate().map(|(k, p)| format!("{}: {}%", k + 1, p.below_pct)).collect();
         if ui.tabs(&labels, &mut self.phase, (m.phases.len() < 6).then_some("+")) {
-            let last = m.phases.last().cloned().unwrap_or(Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: Vec::new(), immune: 0 });
+            let last = m.phases.last().cloned().unwrap_or(Phase::new());
             m.phases.push(Phase { below_pct: (last.below_pct / 2).max(1), ..last });
             (self.phase, self.attack) = (m.phases.len() - 1, 0);
             ui.st.changed = true;
@@ -298,8 +298,8 @@ impl Edit {
             num!(ui, "Starts below", p.below_pct, (below_next.min(above), above), 1, 1, "% health");
         }
         let (mut kind, mut dist) = (p.movement.index(), p.movement.distance().max(1) as i64);
-        ui.choice("Movement", &mut kind, &["Close in and hold", "Circle the target", "Stand still"]);
-        if kind < 2 {
+        ui.choice("Movement", &mut kind, &["Close in and hold", "Circle the target", "Stand still", "Keep away", "Hold, then rush", "Blink round the target"]);
+        if kind != 2 {
             ui.number("Distance", &mut dist, (0, 40), 1, 1, "tiles");
             num!(ui, "Speed", p.speed_pct, (0, 1000), 10, 1, "% of normal");
         }
@@ -334,13 +334,10 @@ impl Edit {
         let every = format!("ticks  ({:.2} s)", a.period as f32 / 30.0);
         num!(ui, "Every", a.period, (1, 6000), 1, 1, &every);
         num!(ui, "Delay", a.offset, (0, 6000), 1, 1, "ticks into the cycle");
-        let (mut aim, mut angle) = match a.aim {
-            Aim::Target(d) => (0, d as i64),
-            Aim::Spin(d) => (1, d as i64),
-        };
-        ui.choice("Aim", &mut aim, &["At the target", "Spinning"]);
-        ui.number(if aim == 0 { "Offset" } else { "Turn" }, &mut angle, (-3600, 3600), 10, 10, if aim == 0 { "degrees off target" } else { "degrees each volley" });
-        a.aim = if aim == 0 { Aim::Target(angle as i32) } else { Aim::Spin(angle as i32) };
+        let (mut aim, mut angle) = (a.aim.index(), a.aim.angle() as i64);
+        ui.choice("Aim", &mut aim, &["At the target", "Spinning", "Fixed direction", "Random"]);
+        ui.number(["Offset", "Turn", "Direction", "Arc"][aim.min(3)], &mut angle, (-3600, 3600), 10, 10, ["degrees off target", "degrees each volley", "degrees on the compass", "degrees round the target"][aim.min(3)]);
+        a.aim = Aim::of(aim, angle as i32);
         num!(ui, "Damage", a.dmg_pct, (0, 5000), 10, 1, "% of its tier");
         if ui.buttons(&["Remove this attack"]).is_some() {
             p.attacks.remove(ai);

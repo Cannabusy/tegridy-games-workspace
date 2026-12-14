@@ -517,6 +517,18 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     health_bar(c, sx, top, (reach * 1.6) as i32, r.hp31(), 0xE0483C);
                     art.tag(c, sx, top - art.tag.line - 1, &def.name, 0xFFFFFF);
                 }
+                // Its encounter state, as a ring round it: a shield (blue), untouchable (white),
+                // enraged (red); staggered shows the stun's stars below.
+                let ring = match r.state() {
+                    lw_protocol::MS_SHIELDED => Some(0x60B0FF),
+                    lw_protocol::MS_UNTOUCHABLE => Some(0xFFFFFF),
+                    lw_protocol::MS_ENRAGED => Some(0xFF4030),
+                    _ => None,
+                };
+                if let Some(col) = ring {
+                    let beat = 1.0 + ((now * 4.0).sin() as f32) * 0.04;
+                    c.ring(sx as f32, (sy + mid) as f32 - reach * 0.5, reach * 1.25 * beat, 2.5, col, 200);
+                }
                 if r.stunned() {
                     let spin = (now * 6.0) as f32;
                     for k in 0..3 {

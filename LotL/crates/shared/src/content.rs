@@ -344,7 +344,12 @@ fn status_list(mask: crate::status::Mask) -> Json {
     Json::Arr((0..crate::status::COUNT).filter(|&i| mask >> i & 1 != 0).map(|i| Json::Str(crate::status::IDS[i].to_string())).collect())
 }
 
-fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, String> {
+/// A part of a row that is there and not null.
+fn part<'a>(o: &'a Json, key: &str) -> Option<&'a Json> {
+    o.get(key).filter(|v| !matches!(v, Json::Null))
+}
+
+fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], devices: &[&str]) -> Result<MonsterDef, String> {
     let mut phases = Vec::new();
     for (i, p) in o.get("phases").map(Json::items).unwrap_or(&[]).iter().enumerate() {
         let at = |e: String| format!("phase {}: {e}", i + 1);
@@ -358,7 +363,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, St
                 spread_x10: int(a, "spread", 10.0, Some(0), (0, 3600)).map_err(at)? as i32,
                 period: int(a, "every_ticks", 1.0, None, (1, 6000)).map_err(at)? as u16,
                 offset: int(a, "delay_ticks", 1.0, Some(0), (0, 6000)).map_err(at)? as u16,
-                aim: if one_of(a, "aim", &AIM_NAMES, Some(0)).map_err(at)? == 0 { Aim::Target(angle) } else { Aim::Spin(angle) },
+                aim: Aim::of(one_of(a, "aim", &AIM_NAMES, Some(0)).map_err(at)?, angle),
                 dmg_pct: int(a, "damage", 1.0, Some(100), (0, 5000)).map_err(at)? as u16,
                 inflict: if a.get("inflict").is_some() { one_of(a, "inflict", &crate::status::IDS, None).map_err(at)? as u8 } else { crate::class::NO_STATUS },
                 inflict_x10: int(a, "inflict_secs", 10.0, Some(30), (0, 200)).map_err(at)? as u8,
@@ -370,6 +375,45 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, St
             speed_pct: int(p, "speed", 1.0, Some(100), (0, 1000)).map_err(at)? as u16,
             attacks,
             immune: status_mask(p, "immune").map_err(at)?.unwrap_or(0),
+            guard_x10: int(p, "guard_secs", 10.0, Some(0), (0, 6000)).map_err(at)? as u16,
+            shield: match part(p, "shield") {
+                Some(s) => {
+                    let at = |e: String| format!("phase {} shield: {e}", i + 1);
+                    Some(Shield {
+                        hp_pct: int(s, "hp", 1.0, None, (1, 1000)).map_err(at)? as u16,
+                        secs_x10: int(s, "secs", 10.0, None, (10, 6000)).map_err(at)? as u16,
+                        stagger_x10: int(s, "stagger_secs", 10.0, Some(40), (0, 600)).map_err(at)? as u16,
+                        heal_pct: int(s, "heal", 1.0, Some(0), (0, 100)).map_err(at)? as u8,
+                    })
+                }
+                None => None,
+            },
+            adds: match part(p, "adds") {
+                Some(a) => {
+                    let at = |e: String| format!("phase {} adds: {e}", i + 1);
+                    Some(Adds {
+                        kind: find(enemies, a, "enemy", "enemy").map_err(at)? as u8,
+                        count: int(a, "count", 1.0, Some(1), (1, 12)).map_err(at)? as u8,
+                        radius_x10: int(a, "radius", 10.0, Some(30), (5, 120)).map_err(at)? as u8,
+                        guarded: flag(a, "guarded"),
+                    })
+                }
+                None => None,
+            },
+            hazard: match part(p, "hazard") {
+                Some(h) => {
+                    let at = |e: String| format!("phase {} hazard: {e}", i + 1);
+                    Some(Hazard {
+                        device: find(devices, h, "device", "device").map_err(at)? as u8,
+                        count: int(h, "count", 1.0, Some(1), (1, 8)).map_err(at)? as u8,
+                        radius_x10: int(h, "radius", 10.0, Some(40), (0, 150)).map_err(at)? as u8,
+                        period: int(h, "every_ticks", 1.0, Some(0), (0, 6000)).map_err(at)? as u16,
+                        on_target: flag(h, "on_target"),
+                        dmg_pct: int(h, "damage", 1.0, Some(100), (0, 5000)).map_err(at)? as u16,
+                    })
+                }
+                None => None,
+            },
         });
     }
     let def = MonsterDef {
@@ -383,6 +427,14 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str]) -> Result<MonsterDef, St
         aggro: int(o, "aggro", 1.0, Some(9), (1, 40))? as i32,
         loot: one_of(o, "loot", &crate::item::LOOT_THEMES, Some(crate::item::loot_theme_for(&text(o, "id")?) as usize))? as u8,
         immune: status_mask(o, "immune")?.unwrap_or(if flag(o, "boss") { crate::status::BOSS_IMMUNE } else { 0 }),
+        enrage: match part(o, "enrage") {
+            Some(e) => {
+                let at = |x: String| format!("enrage: {x}");
+                Some(Enrage { secs: int(e, "secs", 1.0, None, (5, 3600)).map_err(at)? as u16, dmg_pct: int(e, "damage", 1.0, Some(150), (100, 1000)).map_err(at)? as u16, speed_pct: int(e, "speed", 1.0, Some(125), (100, 400)).map_err(at)? as u16 })
+            }
+            None => None,
+        },
+        budget: int(o, "bullet_budget", 1.0, Some(0), (0, 4000))? as u16,
         phases,
     };
     def.check(shots.len())?;
@@ -733,7 +785,21 @@ impl Content {
         let rigs = each("skins.json", skins_doc.get("rigs").unwrap_or(&Json::Null), read_rig)?;
         let skins = each("skins.json", skins_doc.get("skins").unwrap_or(&Json::Null), |o| read_skin(o, &rigs))?;
         let skin_ids: Vec<&str> = skins.iter().map(|s| s.id.as_str()).collect();
-        let monsters = each("enemies.json", &enemies_doc, |o| read_enemy(o, &shot_ids, &skin_ids))?;
+        // Enemies name each other (adds) and devices (hazards) by id, wherever those rows are.
+        let id_of = |o: &Json| o.get("id").and_then(Json::str).unwrap_or("").to_string();
+        let (enemy_names, device_names): (Vec<String>, Vec<String>) = (enemies_doc.items().iter().map(id_of).collect(), world.get("devices").map(Json::items).unwrap_or(&[]).iter().map(id_of).collect());
+        let (enemy_names, device_names): (Vec<&str>, Vec<&str>) = (enemy_names.iter().map(String::as_str).collect(), device_names.iter().map(String::as_str).collect());
+        let monsters = each("enemies.json", &enemies_doc, |o| read_enemy(o, &shot_ids, &skin_ids, &enemy_names, &device_names))?;
+        if let Some(m) = monsters.iter().find(|m| m.phases.iter().filter_map(|p| p.adds).any(|a| monsters[a.kind as usize].phases.iter().any(|q| q.adds.is_some()))) {
+            return Err(format!("enemies.json: \"{}\": an enemy it calls in calls in others itself", m.id));
+        }
+        // A declared bullet budget is a promise the pack must keep.
+        for m in monsters.iter().filter(|m| m.budget > 0) {
+            let peak = m.peak_bullets(|s| shots[s as usize].life);
+            if peak > m.budget as u32 {
+                return Err(format!("enemies.json: \"{}\": up to {peak} of its bullets are in the air at once, over its bullet_budget of {}", m.id, m.budget));
+            }
+        }
         let enemy_ids: Vec<&str> = monsters.iter().map(|m| m.id.as_str()).collect();
         let mut dungeons = each("world.json", world.get("dungeons").unwrap_or(&Json::Null), |o| read_dungeon(o, &enemy_ids))?;
         let dungeon_ids: Vec<String> = dungeons.iter().map(|d| d.id.clone()).collect();
@@ -994,8 +1060,12 @@ impl Content {
         if let Some(d) = self.dungeons.iter().find(|d| d.minion == k || d.boss == k || d.dropped_by.contains(&k) || d.minions.contains(&k) || d.elites.contains(&k)) {
             return Err(format!("the dungeon \"{}\" uses it", d.id));
         }
+        if let Some(m) = self.monsters.iter().find(|m| m.phases.iter().any(|p| p.adds.is_some_and(|a| a.kind == k))) {
+            return Err(format!("the enemy \"{}\" calls it in", m.id));
+        }
         self.monsters.remove(i);
         let down = |e: &mut u8| *e -= (*e > k) as u8;
+        self.monsters.iter_mut().flat_map(|m| &mut m.phases).filter_map(|p| p.adds.as_mut()).for_each(|a| down(&mut a.kind));
         self.tiers.iter_mut().flatten().chain(&mut self.lairs).for_each(down);
         self.pois.iter_mut().flat_map(|p| &mut p.kinds).for_each(down);
         for r in &mut self.regions {
@@ -1139,10 +1209,7 @@ impl Content {
                                 .attacks
                                 .iter()
                                 .map(|a| {
-                                    let (aim, angle) = match a.aim {
-                                        Aim::Target(d) => ("target", d),
-                                        Aim::Spin(d) => ("spin", d),
-                                    };
+                                    let (aim, angle) = (AIM_NAMES[a.aim.index()], a.aim.angle());
                                     let fields = vec![("shot", shot_id(a.shot)), ("count", n(a.count as f64)), ("spread", n(a.spread_x10 as f64 / 10.0)), ("every_ticks", n(a.period as f64)), ("delay_ticks", n(a.offset as f64)), ("aim", s(aim)), ("angle", n(angle as f64 / 10.0)), ("damage", n(a.dmg_pct as f64))];
                                     let mut fields = fields;
                                     if let Some(id) = crate::status::IDS.get(a.inflict as usize) {
@@ -1155,6 +1222,26 @@ impl Content {
                             let mut f = vec![("below", n(p.below_pct as f64)), ("move", s(MOVE_NAMES[p.movement.index()])), ("distance", n(p.movement.distance() as f64)), ("speed", n(p.speed_pct as f64))];
                             if p.immune != 0 {
                                 f.push(("immune", status_list(p.immune)));
+                            }
+                            if p.guard_x10 > 0 {
+                                f.push(("guard_secs", n(p.guard_x10 as f64 / 10.0)));
+                            }
+                            if let Some(sh) = p.shield {
+                                f.push(("shield", obj(vec![("hp", n(sh.hp_pct as f64)), ("secs", n(sh.secs_x10 as f64 / 10.0)), ("stagger_secs", n(sh.stagger_x10 as f64 / 10.0)), ("heal", n(sh.heal_pct as f64))])));
+                            }
+                            if let Some(a) = p.adds {
+                                let mut g = vec![("enemy", s(&self.monsters[a.kind as usize].id)), ("count", n(a.count as f64)), ("radius", n(a.radius_x10 as f64 / 10.0))];
+                                if a.guarded {
+                                    g.push(("guarded", Json::Bool(true)));
+                                }
+                                f.push(("adds", obj(g)));
+                            }
+                            if let Some(h) = p.hazard {
+                                let mut g = vec![("device", s(&self.devices[h.device as usize].id)), ("count", n(h.count as f64)), ("radius", n(h.radius_x10 as f64 / 10.0)), ("every_ticks", n(h.period as f64)), ("damage", n(h.dmg_pct as f64))];
+                                if h.on_target {
+                                    g.push(("on_target", Json::Bool(true)));
+                                }
+                                f.push(("hazard", obj(g)));
                             }
                             f.push(("attacks", Json::Arr(attacks)));
                             obj(f)
@@ -1171,6 +1258,12 @@ impl Content {
                     }
                     if m.immune != if m.boss { crate::status::BOSS_IMMUNE } else { 0 } {
                         f.push(("immune", status_list(m.immune)));
+                    }
+                    if let Some(e) = m.enrage {
+                        f.push(("enrage", obj(vec![("secs", n(e.secs as f64)), ("damage", n(e.dmg_pct as f64)), ("speed", n(e.speed_pct as f64))])));
+                    }
+                    if m.budget > 0 {
+                        f.push(("bullet_budget", n(m.budget as f64)));
                     }
                     f.push(("phases", Json::Arr(phases)));
                     obj(f)

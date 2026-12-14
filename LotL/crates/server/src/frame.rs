@@ -175,7 +175,7 @@ impl Tracker {
             let now = (m.respawn_at == 0).then(|| {
                 let target = world.chars.get(m.target as usize);
                 let facing = target.map_or(0, |t| m.pos.angle_to(t.pos));
-                pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), m.kind, target.is_some(), tick < m.stun_until || lw_kernel::status::frozen(lw_kernel::status::mask(&m.status)), facing))
+                pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), m.kind, target.is_some(), tick < m.stun_until || lw_kernel::status::frozen(lw_kernel::status::mask(&m.status)), facing, m.state(&world.content, tick)))
             });
             note(slot, &mut self.rows, side, tick, MONSTER_BIT | i as u16, now, false);
         }

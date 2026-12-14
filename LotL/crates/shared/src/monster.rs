@@ -22,6 +22,39 @@ pub enum Aim {
     Target(i32),
     /// A direction that turns by this much each time the attack fires: spirals and sweeps.
     Spin(i32),
+    /// Always this compass direction (tenths of a degree), wherever its target is: walls of
+    /// bullets, lanes, crosses.
+    Fixed(i32),
+    /// Somewhere within this arc (tenths of a degree) centred on its target, new every
+    /// volley; 3600 is anywhere at all.
+    Random(i32),
+}
+
+impl Aim {
+    pub fn index(&self) -> usize {
+        match self {
+            Aim::Target(_) => 0,
+            Aim::Spin(_) => 1,
+            Aim::Fixed(_) => 2,
+            Aim::Random(_) => 3,
+        }
+    }
+
+    /// The one number each kind carries (tenths of a degree).
+    pub fn angle(&self) -> i32 {
+        match *self {
+            Aim::Target(d) | Aim::Spin(d) | Aim::Fixed(d) | Aim::Random(d) => d,
+        }
+    }
+
+    pub fn of(index: usize, angle: i32) -> Aim {
+        match index {
+            0 => Aim::Target(angle),
+            1 => Aim::Spin(angle),
+            2 => Aim::Fixed(angle),
+            _ => Aim::Random(angle),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -31,10 +64,22 @@ pub enum Move {
     /// Circle the target at this many tiles.
     Circle(i32),
     Still,
+    /// Keep at least this many tiles away: back off when the target comes closer.
+    Flee(i32),
+    /// Hold at this many tiles, then rush the target: two seconds waiting, one second at
+    /// three times its speed (`CHARGE_CYCLE`, `CHARGE_RUSH`).
+    Charge(i32),
+    /// Stand still, and every three seconds appear this many tiles from the target, on a
+    /// side of its own choosing (`BLINK_EVERY`).
+    Blink(i32),
 }
 
-pub const MOVE_NAMES: [&str; 3] = ["chase", "circle", "still"];
-pub const AIM_NAMES: [&str; 2] = ["target", "spin"];
+pub const MOVE_NAMES: [&str; 6] = ["chase", "circle", "still", "flee", "charge", "blink"];
+pub const AIM_NAMES: [&str; 4] = ["target", "spin", "fixed", "random"];
+/// A charger's cycle and how much of its end is the rush; a blinker's beat. In ticks.
+pub const CHARGE_CYCLE: u32 = 90;
+pub const CHARGE_RUSH: u32 = 30;
+pub const BLINK_EVERY: u32 = 90;
 
 impl Move {
     pub fn index(&self) -> usize {
@@ -42,12 +87,15 @@ impl Move {
             Move::Chase(_) => 0,
             Move::Circle(_) => 1,
             Move::Still => 2,
+            Move::Flee(_) => 3,
+            Move::Charge(_) => 4,
+            Move::Blink(_) => 5,
         }
     }
 
     pub fn distance(&self) -> i32 {
         match *self {
-            Move::Chase(d) | Move::Circle(d) => d,
+            Move::Chase(d) | Move::Circle(d) | Move::Flee(d) | Move::Charge(d) | Move::Blink(d) => d,
             Move::Still => 0,
         }
     }
@@ -56,6 +104,9 @@ impl Move {
         match index {
             0 => Move::Chase(distance),
             1 => Move::Circle(distance),
+            3 => Move::Flee(distance),
+            4 => Move::Charge(distance),
+            5 => Move::Blink(distance),
             _ => Move::Still,
         }
     }
@@ -91,6 +142,55 @@ impl Attack {
     }
 }
 
+/// A shield a phase starts with: it takes the damage first. Break it before its time runs
+/// out and the enemy is staggered (stunned and Exposed); fail and it heals.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Shield {
+    /// Its size, in percent of the enemy's full health.
+    pub hp_pct: u16,
+    /// How long the players have, and how long the stagger lasts (tenths of a second).
+    pub secs_x10: u16,
+    pub stagger_x10: u16,
+    /// What it heals if the shield outlasts the clock, in percent of full health.
+    pub heal_pct: u8,
+}
+
+/// Helpers a phase calls in when it starts.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Adds {
+    /// Which enemy, how many, and how far round it they appear (tenths of a tile).
+    pub kind: u8,
+    pub count: u8,
+    pub radius_x10: u8,
+    /// While any of them lives, nothing hurts the one that called them.
+    pub guarded: bool,
+}
+
+/// Something an enemy leaves on the ground while a phase lasts: a device row (`device.rs`)
+/// that works against players. Arena hazards.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Hazard {
+    pub device: u8,
+    /// How many each time, how far from the enemy at most (tenths of a tile), and how often
+    /// (ticks; 0: once, when the phase starts).
+    pub count: u8,
+    pub radius_x10: u8,
+    pub period: u16,
+    /// Dropped on its target instead of round itself.
+    pub on_target: bool,
+    /// Damage as a percentage of the standard for the enemy's tier.
+    pub dmg_pct: u16,
+}
+
+/// What an enemy becomes when a fight drags on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Enrage {
+    /// Seconds of fighting before it happens.
+    pub secs: u16,
+    pub dmg_pct: u16,
+    pub speed_pct: u16,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Phase {
     /// This phase applies while health is at or below this percentage.
@@ -100,6 +200,23 @@ pub struct Phase {
     pub attacks: Vec<Attack>,
     /// Status effects it also shrugs off during this phase, one bit each.
     pub immune: crate::status::Mask,
+    /// Tenths of a second nothing can hurt it when the phase starts: a survival phase.
+    pub guard_x10: u16,
+    pub shield: Option<Shield>,
+    pub adds: Option<Adds>,
+    pub hazard: Option<Hazard>,
+}
+
+impl Phase {
+    pub fn new() -> Phase {
+        Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: Vec::new(), immune: 0, guard_x10: 0, shield: None, adds: None, hazard: None }
+    }
+}
+
+impl Default for Phase {
+    fn default() -> Phase {
+        Phase::new()
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -121,13 +238,17 @@ pub struct MonsterDef {
     /// Status effects that never land on it, one bit each (`"immune"` in enemies.json; a
     /// boss without the list gets `status::BOSS_IMMUNE`).
     pub immune: crate::status::Mask,
+    pub enrage: Option<Enrage>,
+    /// The most of its own bullets in the air at once; a volley that would pass it is not
+    /// fired. 0: the world's own limit only (`config::ENCOUNTER_BULLETS`).
+    pub budget: u16,
     pub phases: Vec<Phase>,
 }
 
 impl MonsterDef {
     pub fn new(id: &str, name: &str) -> MonsterDef {
-        let phase = Phase { below_pct: 100, movement: Move::Chase(4), speed_pct: 100, attacks: vec![Attack::new(0)], immune: 0 };
-        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), immune: 0, phases: vec![phase] }
+        let phase = Phase { attacks: vec![Attack::new(0)], ..Phase::new() };
+        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), immune: 0, enrage: None, budget: 0, phases: vec![phase] }
     }
 
     #[inline]
@@ -143,6 +264,13 @@ impl MonsterDef {
     /// Does this effect fail to land on it in this phase?
     pub fn immune_to(&self, phase: usize, status: u8) -> bool {
         crate::status::has(self.immune | self.phases.get(phase).map_or(0, |p| p.immune), status)
+    }
+
+    /// The most of its own bullets that can be in the air at once: for each phase, every
+    /// attack's bullets times the volleys that overlap (`life` is a shot's life in ticks).
+    /// Bullets are pure functions of the schedule, so this is exact, not a guess.
+    pub fn peak_bullets(&self, life: impl Fn(u8) -> u16) -> u32 {
+        self.phases.iter().map(|p| p.attacks.iter().map(|a| a.count as u32 * (life(a.shot) as u32 / a.period.max(1) as u32 + 1)).sum::<u32>()).max().unwrap_or(0)
     }
 
     /// Which phase applies at this share of health: the last one whose threshold is met.

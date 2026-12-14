@@ -470,7 +470,11 @@
     {"id": "guardian", "name": "Guardian", "color": "#80A0FF", "motion": "follow", "follow": 1.5, "life_ticks": 600, "hp": 1500, "radius": 0.6, "limit": 1, "taunt": true, "pulse": {"every_ticks": 30, "radius": 4, "ally": {"status": "armored", "secs": 2}}},
     {"id": "leech-wisp", "name": "Hungry Wisp", "color": "#C04080", "motion": "follow", "follow": 2, "life_ticks": 600, "hp": 300, "radius": 0.4, "limit": 2, "fire": {"shot": "wisp", "shots": 1, "damage_pct": 60, "every_ticks": 24, "range": 7}, "pulse": {"every_ticks": 60, "radius": 3, "heal_pct": 15}},
     {"id": "valor-aura", "name": "Aura of Valor", "color": "#F0C040", "motion": "follow", "follow": 0.5, "life_ticks": 240, "limit": 1, "pulse": {"every_ticks": 30, "radius": 5, "ally": {"status": "berserk", "secs": 2}}},
-    {"id": "warding-aura", "name": "Aura of Warding", "color": "#60B0F0", "motion": "follow", "follow": 0.5, "life_ticks": 240, "limit": 1, "pulse": {"every_ticks": 30, "radius": 5, "heal_pct": 25, "ally": {"status": "armored", "secs": 2}}}
+    {"id": "warding-aura", "name": "Aura of Warding", "color": "#60B0F0", "motion": "follow", "follow": 0.5, "life_ticks": 240, "limit": 1, "pulse": {"every_ticks": 30, "radius": 5, "heal_pct": 25, "ally": {"status": "armored", "secs": 2}}},
+    {"id": "fire-pool", "name": "Fire Pool", "color": "#FF3020", "life_ticks": 240, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 40}},
+    {"id": "void-mine", "name": "Void Mine", "color": "#A040E0", "life_ticks": 600, "limit": 8, "trigger": {"arm_ticks": 30, "radius": 1.2}, "burst": {"shot": "spell-spark", "shots": 10, "damage_pct": 80}},
+    {"id": "sentinel-eye", "name": "Sentinel Eye", "color": "#E0E060", "life_ticks": 450, "limit": 3, "fire": {"shot": "spell-spark", "shots": 1, "damage_pct": 60, "every_ticks": 20, "range": 9}},
+    {"id": "mending-shrine", "name": "Mending Shrine", "color": "#40C080", "life_ticks": 300, "limit": 1, "pulse": {"every_ticks": 30, "radius": 5, "heal_pct": 200}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},

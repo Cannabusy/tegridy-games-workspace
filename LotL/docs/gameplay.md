@@ -627,3 +627,48 @@ now day N of a 28-day calendar: logging in on a new UTC day takes the next day's
 +50K on day 28: 500K a month in all, Austin 2026-12-13, `CALENDAR_GOLD_MONTH`), plus
 materials, tinctures, keys and eggs on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
 logged in, not dates; it starts again each month; days past 28 give pass points only.
+
+## Enemy and boss toolkit (phase 4, first slice, protocol 60)
+
+An encounter is still only an enemy row in `enemies.json`: nothing in the engine knows any
+boss by name. The row and its phases gained these parts (all optional; old rows read as
+before). Code: `shared/src/monster.rs`, the monster pass and `encounter_openings` in
+`kernel/src/world.rs`, hazards in `kernel/src/devices.rs`. Tests: `kernel/tests/encounters.rs`.
+
+| Where | Key | Fields | What it does |
+|---|---|---|---|
+| phase | `move` | `flee`, `charge`, `blink` (+ `distance`) | Keeps that far away; holds there then rushes at three times its speed (2 s wait, 1 s rush); every 3 s appears that far from its target |
+| attack | `aim` | `fixed`, `random` (+ `angle`) | Always that compass direction; anywhere in an arc of that many degrees round the target (360: anywhere) |
+| phase | `guard_secs` | seconds | A survival phase: nothing hurts it for that long after the phase starts |
+| phase | `shield` | `hp` (% of full health), `secs`, `stagger_secs`, `heal` (%) | A shield takes the damage first. Broken in time: stunned in full (bosses too) and Exposed for `stagger_secs`. Still up when `secs` run out: it heals `heal` |
+| phase | `adds` | `enemy`, `count`, `radius`, `guarded` | Calls enemies in round it when the phase starts. `guarded`: nothing hurts it while one lives. Adds go when it dies or the fight ends; 24 out at most; an add cannot call adds |
+| phase | `hazard` | `device`, `count`, `radius`, `every_ticks`, `on_target`, `damage` | Puts a device row on the ground that works against players (pools, mines, turrets, shrines that heal enemies). Gone with its monster or when the fight ends |
+| enemy | `enrage` | `secs`, `damage` (%), `speed` (%) | After that long fighting without a rest its damage and speed change |
+| enemy | `bullet_budget` | a number | The pack is refused if more of its bullets than this can be in the air at once (counted exactly from its attack schedule) |
+
+A hazard's pulse goes past Defence. A hazard's device row is an ordinary device row; its
+percentages are of the enemy's standard damage for its tier times `damage`. Shipped hazard
+rows: `fire-pool`, `void-mine`, `sentinel-eye`, `mending-shrine`.
+
+Players see the state as a ring round the enemy: blue shielded, white untouchable, red
+enraged; a staggered enemy shows the stun's stars. Damage a shield takes counts toward the
+loot share, like health.
+
+No shipped enemy uses these yet: the three vertical-slice dungeons (phase 5) are built
+with them. Recorded 2026-12-14 on the Mangler's row at tier 3 (6,560 health):
+
+| Mechanic | Result |
+|---|---|
+| Shield 20%, 5 s, stagger 4 s | 1,312 absorbed, the rest spilled to health, staggered 120 ticks, a 1,000 hit then took 1,014 |
+| Shield left up | healed 30% (3,280 to 5,248) when its 5 s ran out |
+| Survival 3 s + 3 guarded adds at 50% | untouchable for 3 s and while any add lived; a 500 hit took 494 after the last fell; adds vanish with their caller |
+| Enrage at 5 s, 200% | a volley's damage 37 to 74 |
+| Flee 8 / Charge 6 / Blink 4 | 3.6 to 8.0 tiles in 8 s / holds at 5.9 then rushes to 1.7 / from 9 to 3.9 tiles |
+| Hazards | two fire pools on a player took 39 of 160 in 1.3 s; six out after 6 s (the row's limit); gone when the monster died; enemy turret shots worth 22; shrine healed the enemy 148 in 2 s |
+| Aim | fixed: every volley due south-east as set; random 60 degrees: 32 directions in 3 s, all inside the arc |
+| Bullet budgets | heaviest shipped enemies: Malgrath and Hollow Harvester 110 bullets in the air, Drakhar 80; a budget of 2 on the Mangler (35) is refused on load |
+
+Not built yet: a stagger meter filled by hits (stagger comes from breaking a shield only),
+hazards players can destroy (use a guarded add that stands still), enemy forms, telegraphs
+drawn on the ground before a hazard lands, bots avoiding hazards, editor pages for the new
+parts (the dev client's enemy fields and the editor edit moves and aims only).

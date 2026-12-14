@@ -111,8 +111,12 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    support styles; Summoner archetypes per mace; Paladin auras as devices; Archer special
    arrows; per-class tuning by Austin; form art. Originally: all twenty (Soldier = grenades + chained explosives + tactical
    support; Summoner minions by equipped ability; Druid one form per charm).
-4. **Enemy and boss toolkit**: movements, attack patterns, encounter state machine, shields,
-   survival, adds, stagger, hazards, enrage, immunities, contribution tracking, budgets.
+4. **Enemy and boss toolkit** (in progress). First slice on main (protocol 60; gameplay.md
+   "Enemy and boss toolkit"): shields and stagger, survival phases, guarded adds, hazards
+   (enemy-owned devices), enrage, bullet budgets, flee/charge/blink, fixed/random aim, per
+   enemy and per phase immunities (earlier), contribution (damage book, shields count).
+   Open: a stagger meter, destructible hazards, telegraphs, enemy forms, editor pages; no
+   shipped enemy uses the toolkit until the vertical slice.
 5. **Vertical slice**: one early, one mid, one endgame dungeon, entry to reward.
 6. **Equipment**: the 35 untiered redesigned as sidegrades, 20 class sets on a general set
    system, untiered rings, enchantment triggers, T7-T10 identities, Summon Power.

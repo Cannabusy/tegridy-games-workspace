@@ -1141,6 +1141,9 @@ fn enemies(ui: &mut Ui, fonts: &Fonts, d: &Data, st: &DevState, v: &mut View, ou
             let base = match a.aim {
                 lw_shared::monster::Aim::Target(off) => lw_shared::monster::deg_x10(off),
                 lw_shared::monster::Aim::Spin(rate) => ((start / period) * (rate as i64 * 65536 / 3600)) as u16,
+                lw_shared::monster::Aim::Fixed(d) => lw_shared::monster::deg_x10(d),
+                // A preview has no dice: show the middle of the arc.
+                lw_shared::monster::Aim::Random(_) => 0,
             };
             let spread = lw_shared::class::ring_spread(a.count, a.spread());
             for i in 0..a.count {
