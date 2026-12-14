@@ -573,10 +573,16 @@ impl Character {
         self.fire_cd < 256
     }
 
+    /// How long an enemy's status effect lasts on this character, in tenths of a second,
+    /// after what it wears shortens it (`set::FX_RESIST`, Nullstone).
+    pub fn resisted(&self, secs_x10: u32) -> u32 {
+        (secs_x10 * (100 - (self.set_fx[crate::set::FX_RESIST] as i32).clamp(0, crate::set::RESIST_MAX)) as u32 / 100).max(1)
+    }
+
     /// Expected damage per second against no Defence, for a resident's planning.
     pub fn dps(&self) -> i64 {
         let w = self.fire_spec();
-        weapon_avg(self.weapon_def(), self.weapon, self.stats[ATT]) as i64 * (100 + self.weapon_mods().sum(Effect::Damage)) as i64 / 100 * w.shots as i64 * 256 * TICK_HZ as i64
+        weapon_avg(self.weapon_def(), self.weapon, self.stats[ATT]) as i64 * (100 + self.weapon_mods().sum(Effect::Damage)) as i64 / 100 * w.dmg_pct as i64 / 100 * w.shots as i64 * 256 * TICK_HZ as i64
             / self.fire_period() as i64
     }
 
@@ -653,6 +659,13 @@ impl Character {
         }
         for (stat, g) in s.iter_mut().zip(gear) {
             *stat = (*stat as i32 + g).clamp(0, 9999) as u16;
+        }
+        // Equilibrium (`set::FX_EQUAL`): the lowest of the six combat stats is pulled toward
+        // the highest, capped.
+        let eq = self.set_fx[crate::set::FX_EQUAL] as i32;
+        if eq > 0 {
+            let (lo, hi) = (ATT..STAT_COUNT).fold((ATT, ATT), |(lo, hi), k| (if s[k] < s[lo] { k } else { lo }, if s[k] > s[hi] { k } else { hi }));
+            s[lo] += ((s[hi] - s[lo]) as i32 * eq.min(100) / 100).min(crate::set::EQUALIZE_MAX) as u16;
         }
         self.stats = s;
         self.weapon = item::item(self.equip[0]).map_or(0, |i| i.power());
@@ -2137,7 +2150,7 @@ impl World {
                 let w = c.weapon_def();
                 let spec = c.fire_spec();
                 // The weapon's own look (`Content::weapon_shot`): it flies like the family's shot.
-                let shot_id = content.weapon_shot(c.equip[0], w.shot_in(&content));
+                let shot_id = spec.shot.unwrap_or_else(|| content.weapon_shot(c.equip[0], w.shot_in(&content)));
                 c.fire_cd += crate::form::fire_period(tune.fire_period(c.class, c.fire_period()), form);
                 c.shots += 1;
                 // A form with its own attack: every client draws it from the event, since
@@ -2146,7 +2159,7 @@ impl World {
                 // Another family than the class's own fires its own way, which no client can
                 // tell from the attack counter either: an event too (the wielder's client
                 // drew its own already and drops the echo).
-                let other = own.is_none() && other_family(c.class, c.equip[0]).is_some();
+                let other = own.is_none() && item::fires_as_event(c.class, c.equip[0]);
                 if own.is_none() && !other {
                     c.shot_count = c.shot_count.wrapping_add(1);
                 }
@@ -2168,7 +2181,7 @@ impl World {
                     spread: if own.is_some() { ring_spread(spec.shots, spec.spread) } else { spec.spread },
                     count: spec.shots,
                     shot: shot_id,
-                    dmg: (tune.weapon_dmg(c.class, weapon_roll(w, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100) as i64 * form_dmg as i64 / 100).max(1) as i32,
+                    dmg: (tune.weapon_dmg(c.class, weapon_roll(w, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100) as i64 * form_dmg as i64 / 100 * spec.dmg_pct as i64 / 100).max(1) as i32,
                     owner: c.id,
                     hostile: false,
                     live: live_mask(spec.shots),
@@ -2769,7 +2782,8 @@ impl World {
                         if v.inflict != u8::MAX && self.chars[h as usize].smask() & 1 << status::INVINCIBLE == 0 {
                             let c = &mut self.chars[h as usize];
                             if !content.form(c.form).is_some_and(|f| status::has(f.immune, v.inflict)) {
-                                status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
+                                let secs = c.resisted(v.inflict_x10 as u32);
+                                status::give_player(&mut c.status, &mut c.guard, v.inflict, secs);
                             }
                         }
                     }
@@ -3209,7 +3223,8 @@ impl World {
                 self.armor_pierce = false;
                 let c = &mut self.chars[h as usize];
                 if v.inflict != u8::MAX && c.smask() & 1 << status::INVINCIBLE == 0 && !content.form(c.form).is_some_and(|f| status::has(f.immune, v.inflict)) {
-                    status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
+                    let secs = c.resisted(v.inflict_x10 as u32);
+                    status::give_player(&mut c.status, &mut c.guard, v.inflict, secs);
                 }
             }
         } else {

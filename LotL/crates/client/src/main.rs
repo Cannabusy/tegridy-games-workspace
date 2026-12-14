@@ -295,7 +295,7 @@ fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, bool, f64)>) -> a
 fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Option<(u8, u8)>) {
     let me = g.me_at(1.0);
     let past = g.past_tick(now);
-    let range = lw_shared::class::wielded(g.class, g.equip[0]).range(&g.content) as f32 / ONE as f32;
+    let range = lw_shared::item::weapon_reach(&g.content, g.class, g.equip[0]) as f32 / ONE as f32;
     let mut c = Controls::default();
     let toward = |x: f32, y: f32| game::angle_of(y - me.1, x - me.0);
     if g.in_lobby() {

@@ -198,9 +198,10 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   - Not built: ids on the wire (the owner's client is not sent them), a check of all offline
     saves against each other at server start, causes on events (the log says made, not
     "dropped by" or "crafted").
-- Not built: shot patterns in the file (a weapon still fires its class's or family's
-  pattern), definition versions doing
-  anything beyond being recorded. Anything that needs to name a design uses `DefId` or its
+- **Fire patterns are in the file** (protocol 81): a weapon row's `pattern` object (`shot`,
+  `shots`, `spread_deg`, `rate_pct`, `damage_pct`, `range_pct`, `pierce`; `itemdef::Pattern`,
+  `item::fire_spec`). A weapon without one fires its class's or family's way.
+- Not built: definition versions doing anything beyond being recorded. Anything that needs to name a design uses `DefId` or its
   `key`, never a raw `Gear`, an icon key or a display name.
 
 ## 4. Other contracts

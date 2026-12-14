@@ -54,6 +54,80 @@ pub struct ItemDef {
     pub power: Option<u8>,
     /// What the base adds to each stat while worn (`class::STAT_NAMES` order).
     pub stats: [i16; STAT_COUNT],
+    /// Weapons: how this one fires, where that is not its wielder's usual way.
+    pub pattern: Option<PatternRow>,
+}
+
+/// A weapon's own fire pattern, as its row writes it (`"pattern": {...}`). Every key is
+/// optional; one left out keeps what the wielder's class or the weapon's family does.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct PatternRow {
+    /// A `shots.json` id: the projectile (its speed, reach, path, piercing and look).
+    pub shot: Option<String>,
+    pub shots: Option<u8>,
+    /// Degrees between neighbouring shots.
+    pub spread_deg: Option<u16>,
+    /// Percent of the usual: rate of fire, damage of each shot, reach (100 to 170: a shorter
+    /// reach is a shot row with a shorter life).
+    pub rate_pct: u16,
+    pub damage_pct: u16,
+    pub range_pct: u16,
+    pub pierce: bool,
+}
+
+/// A pattern ready for use: the shot as its place in the loaded pack.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Pattern {
+    pub shot: Option<u8>,
+    pub shots: Option<u8>,
+    pub spread: Option<crate::fx::Angle>,
+    pub rate_pct: u16,
+    pub damage_pct: u16,
+    pub range_pct: u16,
+    pub pierce: bool,
+}
+
+fn read_pattern(o: &Json, at: &dyn Fn(&str) -> String) -> Result<PatternRow, String> {
+    let Json::Obj(fields) = o else { return Err(at("pattern: an object such as {\"shots\": 3, \"spread_deg\": 12}")) };
+    let mut p = PatternRow { rate_pct: 100, damage_pct: 100, range_pct: 100, ..PatternRow::default() };
+    for (k, v) in fields {
+        let whole = |lo: f64, hi: f64| v.num().filter(|n| n.fract() == 0.0 && (lo..=hi).contains(n)).ok_or_else(|| at(&format!("pattern: {k} needs a whole number from {lo} to {hi}")));
+        match k.as_str() {
+            "shot" => p.shot = Some(v.str().ok_or_else(|| at("pattern: shot is a shots.json id"))?.to_string()),
+            "shots" => p.shots = Some(whole(1.0, 12.0)? as u8),
+            "spread_deg" => p.spread_deg = Some(whole(0.0, 180.0)? as u16),
+            "rate_pct" => p.rate_pct = whole(10.0, 400.0)? as u16,
+            "damage_pct" => p.damage_pct = whole(5.0, 500.0)? as u16,
+            "range_pct" => p.range_pct = whole(100.0, 170.0)? as u16,
+            "pierce" => p.pierce = v.bool().ok_or_else(|| at("pattern: pierce is true or false"))?,
+            _ => return Err(at(&format!("pattern: unknown \"{k}\" (shot, shots, spread_deg, rate_pct, damage_pct, range_pct, pierce)"))),
+        }
+    }
+    Ok(p)
+}
+
+impl PatternRow {
+    fn write(&self) -> String {
+        let mut parts = Vec::new();
+        if let Some(s) = &self.shot {
+            parts.push(format!("\"shot\": {}", Json::Str(s.clone()).write().trim()));
+        }
+        if let Some(n) = self.shots {
+            parts.push(format!("\"shots\": {n}"));
+        }
+        if let Some(d) = self.spread_deg {
+            parts.push(format!("\"spread_deg\": {d}"));
+        }
+        for (k, v) in [("rate_pct", self.rate_pct), ("damage_pct", self.damage_pct), ("range_pct", self.range_pct)] {
+            if v != 100 {
+                parts.push(format!("\"{k}\": {v}"));
+            }
+        }
+        if self.pierce {
+            parts.push("\"pierce\": true".to_string());
+        }
+        format!("{{{}}}", parts.join(", "))
+    }
 }
 
 /// The highest `power` a row may give.
@@ -83,6 +157,7 @@ fn from_code(d: DefId) -> Option<ItemDef> {
         retired: false,
         power: (it.slot == item::WEAPON || it.slot == item::ABILITY).then(|| it.code_power()),
         stats: if gear { it.code_stats() } else { [0; STAT_COUNT] },
+        pattern: None,
     })
 }
 
@@ -151,7 +226,13 @@ impl Registry {
             } else if o.get("stats").is_some() {
                 return Err(at("stats: an object such as {\"DEF\": 5}"));
             }
+            let pattern = match o.get("pattern") {
+                Some(_) if slot != "weapon" => return Err(at("pattern: only a weapon has one")),
+                Some(p) => Some(read_pattern(p, &at)?),
+                None => None,
+            };
             defs.push(ItemDef {
+                pattern,
                 power,
                 stats,
                 def,
@@ -223,6 +304,9 @@ impl Registry {
                 let parts: Vec<String> = d.stats.iter().enumerate().filter(|(_, &v)| v != 0).map(|(k, v)| format!("\"{}\": {v}", STAT_NAMES[k])).collect();
                 out.push_str(&format!(", \"stats\": {{{}}}", parts.join(", ")));
             }
+            if let Some(p) = &d.pattern {
+                out.push_str(&format!(", \"pattern\": {}", p.write()));
+            }
             if d.retired {
                 out.push_str(", \"retired\": true");
             }
@@ -265,6 +349,33 @@ pub fn changed_stats(r: &Registry) -> HashMap<DefId, RowStats> {
 pub fn use_stats(r: &Registry) {
     let changed = changed_stats(r);
     *STATS.write().unwrap_or_else(|e| e.into_inner()) = (!changed.is_empty()).then_some(changed);
+}
+
+/// The weapons of the loaded pack that fire their own way (`use_patterns`).
+static PATTERNS: RwLock<Option<HashMap<DefId, Pattern>>> = RwLock::new(None);
+
+/// Make this registry's fire patterns the ones in force. `shots` are the pack's shot ids in
+/// order; a pattern naming a shot that is not among them is refused.
+pub fn use_patterns(r: &Registry, shots: &[&str]) -> Result<(), String> {
+    let mut held = HashMap::new();
+    for d in r.defs.iter().filter(|d| !d.retired) {
+        let Some(p) = &d.pattern else { continue };
+        let shot = match &p.shot {
+            Some(id) => Some(shots.iter().position(|s| s == id).ok_or_else(|| format!("items.json: \"{}\": pattern: no shot \"{id}\" in shots.json", d.key))? as u8),
+            None => None,
+        };
+        held.insert(d.def, Pattern { shot, shots: p.shots, spread: p.spread_deg.map(|d| (d as u32 * 65536 / 360) as crate::fx::Angle), rate_pct: p.rate_pct, damage_pct: p.damage_pct, range_pct: p.range_pct, pierce: p.pierce });
+    }
+    *PATTERNS.write().unwrap_or_else(|e| e.into_inner()) = (!held.is_empty()).then_some(held);
+    Ok(())
+}
+
+/// How this weapon fires, if its row gives it a pattern of its own.
+pub fn pattern_of(g: item::Gear) -> Option<Pattern> {
+    let held = PATTERNS.read().unwrap_or_else(|e| e.into_inner());
+    let held = held.as_ref()?;
+    let it = item::item(g).filter(|it| it.slot == item::WEAPON)?;
+    held.get(&it.design()).copied()
 }
 
 /// The loaded pack's statistics for this item's design, where they differ from the code's.

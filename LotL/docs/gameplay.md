@@ -560,8 +560,12 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   Chamber an echo every 2nd, Unbroken Promise an Armored aura every 3rd, Black Sun a
   cursing burst when a Cursed enemy dies. Stats only, as designed: Heart of the Mountain,
   Band of the Berserker, Glass Halo, Ring of the Wanderer, Soulstone, Ring of the
-  Colossus. NOT built: Nullstone (status resistance), Ring of Equilibrium (stat
-  conversion), and Black Sun's "damage to cursed targets" is a kill proc instead.
+  Colossus. Black Sun's "damage to cursed targets" is a kill proc instead. Protocol 81:
+  Nullstone (enemy status effects last 40% less, `status_resist_pct`, 60% at most from
+  everything worn), Ring of Equilibrium (the lowest of the six combat stats climbs half the
+  way to the highest, 12 at most, `equalize_pct`), and Summon Power (`summon_power_pct`:
+  what a wearer's minions and turrets do; Ring of the Familiar +20%, The Shepherd's Bell
+  +25%).
   Measured (`equipment.rs`): all 33 procs (20 class sets, 5 shared sets, 8 rings) fired,
   each on a class that can wear it; the 31 on an ability or a kill fired first on exactly
   the count they name and not before (the two on a hit taken fired, but the test does not
@@ -581,6 +585,56 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
 - Materials: Herb, Ore, Essence (items 215-217), stack to 999 (`STACK_MAX`).
 - Coins (250, slot `COIN`): gold as a stack, see [economy.md](economy.md).
 - Tokens: Gold Pouch (209, 1,000-100,000 coins into the pack), Bank Expansion (206, +8 bank slots), pet eggs, keys.
+
+### Untiered redesign (protocol 81)
+
+The 32 old Untiered placeholders are sidegrades with their own mechanics now, all as data.
+
+**Weapons fire their own pattern.** A weapon row of `items.json` may carry `pattern`:
+`shot` (a `shots.json` id: the projectile's speed, reach, path, piercing), `shots`,
+`spread_deg`, `rate_pct`, `damage_pct`, `range_pct` (100-170), `pierce`. What is left out
+stays the wielder's. `item::fire_spec` applies it on the server and in the client's own
+prediction; such a weapon's volleys go out as events (`item::fires_as_event`), like another
+family's. Nine projectiles were appended to `shots.json` (`ut-*`). Measured on a held
+monster, 12 seconds, each in its own class's hands (`equipment.rs`
+`untiered_weapons_fire_their_own_patterns_as_sidegrades`); one target only, so piercing,
+chaining and fans show less than they are worth in a crowd:
+
+| Weapon | Fires | vs its tier-8 twin at 1.5 tiles | at 3.5 tiles |
+|---|---|---|---|
+| sword-crownbreaker (Knight) | One wide, slow, piercing wave; 80% rate, 130% damage | 104% | 108% |
+| rifle-worldsplitter (Soldier) | One fast round that pierces enemies and armour; 45% rate, 170% damage | 103% | 105% |
+| bow-shattered-sky (Archer) | Five arrows in a wide fan at 80% each: best point blank, weak at range | 104% | 62% |
+| pistol-paradox (Sheriff) | One piercing round that flies out and comes back; 170% damage | 103% | 103% |
+| greatsword-riftreaver (Paladin) | One huge piercing cleave instead of three; 110% damage | 110% | 110% |
+| crossbow-voidstring (Archer) | The bolt jumps to two more enemies (60% each jump); 90% damage | 88% | 88% |
+| staff-staff-of-the-shattered-veil (Wizard) | Three bolts on wide waves at 75% each | 99% | 96% |
+| katana-thousand-cuts (Ninja) | Short cuts at 220% rate and 50% damage: more hits for on-hit effects | 95% | 97% |
+| dagger-riftfang (Rogue) | Two short blades that ignore armour, 50% each | 112% | 112% |
+| wand-wand-of-the-last-word (Priest) | One big piercing orb that starts slow and speeds up; 65% rate, 150% damage | 106% | 106% |
+
+**Abilities and armour have their own effect** (a set of one in `world.json` `sets`, ids
+`effect-*`): Heart of the Incursion (warding aura every 2nd ability), Disc of Ra
+(retaliation every 5th hit taken), Singularity (cluster bomb every 2nd), Quiver of Falling
+Stars (bomblet every 2nd), Hand of Fate (crit +8%), Buda's Blessing (life steal 3%, +2
+health regen), The Living Tome (25% mana back), Star of the Rift (slipstream every ability),
+Lyre of Legends (refrain every 2nd), Mantle of Nobody (a decoy every ability), Book of
+Unwritten Names (mending totem every 2nd), Crown of the Unbowed (second wind 20%, war cry
+every 3rd), Widow's Tear (contamination when a Poisoned enemy dies), Eye of Nowhere (hex
+circle every 2nd), The Liar's Facet (phantom blades every 2nd), Skybreaker (discharge every
+2nd), The Shepherd's Bell (+25% Summon Power, a guardian every 3rd), Sheath of the Empty Hand
+(+10% to the wounded, crit +5%), Heart of the Elder Oak (+4 health regen, wild heart every
+3rd); Mantle of the First Mage (15% mana back, +3 mana regen), Riftforged Plate (second wind
+30%, debuffs 20% shorter), Wanderer's Shroud (crit +6%, +4 SPD). All 48 procs in the pack
+fire on their trigger (`every_proc_fires_on_its_trigger_and_not_before`).
+
+**Tooltips say what an item does**: its own effect in a line or two, a set's thresholds
+(lit when reached), and a patterned weapon's shot count, damage and projectile. Not seen on
+screen yet.
+
+Every number and pairing here is Claude's first pick. Not built: T7-T10 identities (the
+rows can carry them now: `stats`, `power`, `pattern`), new enchantment triggers, secondary
+attacks, the three retired families' Untiered pieces.
 
 ## Loot and XP
 

@@ -185,7 +185,7 @@ fn set_gear(w: &World, id: &str) -> [item::Gear; 4] {
 #[test]
 fn every_class_has_one_set_it_can_wear_whole() {
     let content = lw_kernel::content::Content::shipped();
-    assert_eq!(content.sets.len(), 44);
+    assert_eq!(content.sets.len(), 68);
     for &c in PLAYABLE.iter() {
         let whole: Vec<&str> = content
             .sets
@@ -510,7 +510,7 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
         tested += 1;
     }
     println!("{tested} procs tested");
-    assert_eq!(tested, 20 + 5 + 8);
+    assert_eq!(tested, 20 + 5 + 8 + 15, "class sets, shared sets, rings, Untiered abilities");
 }
 
 #[test]
@@ -579,4 +579,88 @@ fn ring_effects_do_what_they_say() {
         }
     }
     assert!(caught, "Last Breath never caught its wearer (lowest {low} of {max})");
+}
+
+/// The ten old Untiered weapons fire their own way (`items.json` `pattern`): each is measured
+/// against the tier-8 weapon of its family, in its own class's hands, at two ranges. A
+/// sidegrade: none is a plain upgrade at both ranges or useless at both. Numbers go to
+/// docs/gameplay.md "Untiered weapons".
+#[test]
+fn untiered_weapons_fire_their_own_patterns_as_sidegrades() {
+    let rows = [(item::SWORD, "sword-crownbreaker"), (item::RIFLE, "rifle-worldsplitter"), (item::BOW, "bow-shattered-sky"), (item::PISTOL, "pistol-paradox"), (item::GREATSWORD, "greatsword-riftreaver"), (item::CROSSBOW, "crossbow-voidstring"), (item::STAFF, "staff-staff-of-the-shattered-veil"), (item::KATANA, "katana-thousand-cuts"), (item::DAGGER, "dagger-riftfang"), (item::WAND, "wand-wand-of-the-last-word")];
+    let content = lw_kernel::content::Content::shipped();
+    for (family, key) in rows {
+        let class = item::WEAPON_FAMILY.iter().enumerate().position(|(c, &f)| f == family && PLAYABLE.contains(&(c as u8))).unwrap_or_else(|| (0..CLASS_COUNT).find(|&c| PLAYABLE.contains(&(c as u8)) && item::wields(c as u8, family)).unwrap()) as u8;
+        let ut = item::def_gear(content.items.by_key(key).unwrap().def);
+        let it = item::item(ut).unwrap();
+        assert!(it.untiered() && it.kind == family && lw_shared::itemdef::pattern_of(ut).is_some(), "{key}");
+        assert!(item::fires_as_event(class, ut), "{key}: its volleys are events");
+        let mut line = format!("{key} ({}):", lw_kernel::class::class(class).name);
+        let mut ratios = Vec::new();
+        for back in [15, 35] {
+            let mut dmg = [0i64; 2];
+            for (k, gear) in [item::weapon_in(family, 8), ut].into_iter().enumerate() {
+                let (mut w, id, mon) = scene_at(class, family, back);
+                w.chars[id as usize].equip[0] = gear;
+                w.chars[id as usize].recompute();
+                let (d, volleys, _, events, _) = fire(&mut w, id, mon, 12);
+                assert!(volleys > 0, "{key} fires");
+                assert_eq!(events, k == 1 || item::fires_as_event(class, gear), "{key}");
+                dmg[k] = d;
+            }
+            let pct = if dmg[0] > 0 { dmg[1] * 100 / dmg[0] } else if dmg[1] > 0 { 999 } else { 0 };
+            line += &format!("  {:.1} tiles {} vs {} ({pct}%)", back as f32 / 10.0, dmg[1], dmg[0]);
+            ratios.push(pct);
+        }
+        println!("{line}");
+        assert!(ratios.iter().any(|&r| r >= 60), "{key} is useless at both ranges: {ratios:?}");
+        assert!(ratios.iter().all(|&r| r <= 190), "{key} is far too strong: {ratios:?}");
+    }
+}
+
+/// Nullstone, the Ring of Equilibrium and Summon Power (integration review, item 9).
+#[test]
+fn resistance_equilibrium_and_summon_power_do_what_they_say() {
+    let content = Arc::new(lw_kernel::content::Content::shipped());
+    let ring = |key: &str| item::def_gear(content.items.by_key(key).unwrap().def);
+    let wearing = |class: u8, key: Option<&str>| {
+        let (mut w, id, _) = scene_at(class, item::WEAPON_FAMILY[class as usize], 40);
+        let c = &mut w.chars[id as usize];
+        c.equip[3] = key.map_or(0, ring);
+        c.recompute();
+        (w, id)
+    };
+    // Nullstone: an enemy's status effect lasts 40% less; nothing else changes how long.
+    let (w, id) = wearing(KNIGHT, Some("ring-nullstone"));
+    assert_eq!(w.chars[id as usize].resisted(100), 60);
+    let (w, id) = wearing(KNIGHT, None);
+    assert_eq!(w.chars[id as usize].resisted(100), 100);
+
+    // Equilibrium: the lowest combat stat climbs half the way to the highest, 12 at most,
+    // on top of the ring's own stats.
+    let (w0, id0) = wearing(KNIGHT, None);
+    let (w1, id1) = wearing(KNIGHT, Some("ring-ring-of-equilibrium"));
+    let (plain, worn) = (w0.chars[id0 as usize].stats, w1.chars[id1 as usize].stats);
+    let own = item::item(ring("ring-ring-of-equilibrium")).unwrap().bonus();
+    let with_ring: Vec<i32> = (0..STAT_COUNT).map(|k| plain[k] as i32 + own[k] as i32).collect();
+    let lo = (ATT..STAT_COUNT).min_by_key(|&k| (with_ring[k], k)).unwrap();
+    let hi = (ATT..STAT_COUNT).map(|k| with_ring[k]).max().unwrap();
+    let lift = ((hi - with_ring[lo]) / 2).min(12);
+    assert!(lift > 0, "a Knight's stats are not all equal");
+    for k in ATT..STAT_COUNT {
+        assert_eq!(worn[k] as i32, with_ring[k] + if k == lo { lift } else { 0 }, "{}", STAT_NAMES[k]);
+    }
+    println!("Equilibrium on a Knight: {} +{lift}", STAT_NAMES[lo]);
+
+    // Summon Power: the Ring of the Familiar's 20% is on what a minion or a turret does,
+    // and on nothing that neither follows nor fires.
+    let power = |key: Option<&str>, device: &str| {
+        let (mut w, id) = wearing(SUMMONER, key);
+        let at = w.chars[id as usize].pos;
+        let slot = w.deploy(id, content.device_id(device).unwrap(), at, 1000, 0).unwrap();
+        w.device(slot).unwrap().power
+    };
+    assert_eq!((power(None, "wisp-minion"), power(Some("ring-ring-of-the-familiar"), "wisp-minion")), (1000, 1200));
+    assert_eq!((power(None, "turret"), power(Some("ring-ring-of-the-familiar"), "turret")), (1000, 1200));
+    assert_eq!(power(Some("ring-ring-of-the-familiar"), "decoy"), 1000);
 }

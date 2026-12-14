@@ -547,7 +547,7 @@ impl Brain {
     /// Close in, back off, or circle, depending on this resident's preferred range.
     fn keep_range(&self, me: &Character, target: V2, content: &crate::content::Content) -> Angle {
         // Never prefer to stand further off than the weapon reaches: a knight must close in.
-        let reach = me.weapon_def().range(content) * 3 / 4;
+        let reach = item::weapon_reach(content, me.class, me.equip[0]) * 3 / 4;
         let pref = (tiles(4) + self.persona.range_pref as i32 * tiles(5) / 255).min(reach);
         let me = me.pos;
         let to = me.angle_to(target);
@@ -793,14 +793,14 @@ impl Brain {
                 input.reach = (d2.isqrt() * 4 / ONE as i64).min(255) as u8;
             }
             // A blessing on yourself (Berserk, Speedy, Armored...): when a fight is on.
-            if ready && ability.shots == 0 && !ability.blesses() && d2 <= sq(me.weapon_def().range(s.content())) && chance(roll(self.seed, tick, P_CAST), 20) {
+            if ready && ability.shots == 0 && !ability.blesses() && d2 <= sq(item::weapon_reach(s.content(), me.class, me.equip[0])) && chance(roll(self.seed, tick, P_CAST), 20) {
                 input.ability = true;
             }
-            if d2 <= sq(me.weapon_def().range(s.content())) || input.ability {
+            if d2 <= sq(item::weapon_reach(s.content(), me.class, me.equip[0])) || input.ability {
                 let spread = self.aim_spread();
                 let error = below(roll(self.seed, tick, P_AIM), 2 * spread + 1) as i32 - spread as i32;
                 input.aim = me.pos.angle_to(m.pos).wrapping_add(error as u16);
-                input.fire = d2 <= sq(me.weapon_def().range(s.content()));
+                input.fire = d2 <= sq(item::weapon_reach(s.content(), me.class, me.equip[0]));
                 if me.can_fire() {
                     self.shots += 1;
                 }

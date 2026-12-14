@@ -881,7 +881,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // The weapon and ability in numbers.
             let spec = item::fire_spec(g.class, g.equip[0]);
             for line in [
-                format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, lw_shared::class::wielded(g.class, g.equip[0]).range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
+                format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, item::weapon_reach(&g.content, g.class, g.equip[0]) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
                 format!("Ability: {} ({} MP)", item::worn_ability(g.class, g.equip[1]).name, g.tune.ability_cost(item::ability_cost(g.class, g.equip[1])).0),
             ] {
                 if ly + 16 > quick_y - 4 {
@@ -1584,18 +1584,41 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
     let mut lines: Vec<(String, u32)> = Vec::new();
     let who = if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) { it.wearers() } else { Vec::new() };
+    let device_name = |id: &str| g.content.devices.iter().find(|d| d.id == id).map_or(id.to_string(), |d| d.name.clone());
     // A set piece: its set, and how many of it are worn.
     if let Some((set, set_name, of)) = lw_shared::set::of(item::def_id(code)) {
         let worn = lw_shared::set::bonus(&g.equip).worn.iter().find(|w| w.0 == set).map_or(0, |w| w.1);
         lines.push((format!("{set_name} {worn}/{of}"), item::UNIQUE_COLOR));
+        for (n, text) in lw_shared::set::set_lines(set, &device_name) {
+            lines.push((format!("{n}: {text}"), if worn >= n { FROST } else { MUTE }));
+        }
     }
     // What it does, from the class that uses it.
     if let Some(&c0) = who.first() {
         match it.slot {
             item::WEAPON => {
-                let w = class::wielded(c0, item::gear_of(it.id));
-                let shots = if w.shots == 1 { "1 shot".to_string() } else { format!("{} shots", w.shots) };
-                lines.push((format!("{}: fires {} of {}-{} damage, plus the tier bonus", it.kind_name(), shots, w.dmg.0, w.dmg.1), FROST));
+                // In the hands of whoever is looking, where they can wield it; with the
+                // weapon's own pattern where its row has one.
+                let c0 = if it.fits(g.class, item::WEAPON) { g.class } else { c0 };
+                let (w, spec) = (class::wielded(c0, code), item::fire_spec(c0, item::plain_gear(code)));
+                let shots = if spec.shots == 1 { "1 shot".to_string() } else { format!("{} shots", spec.shots) };
+                let k = spec.dmg_pct as i32;
+                lines.push((format!("{}: fires {} of {}-{} damage, plus the tier bonus", it.kind_name(), shots, w.dmg.0 * k / 100, w.dmg.1 * k / 100), FROST));
+                if let Some(p) = lw_shared::itemdef::pattern_of(code) {
+                    let mut own = Vec::new();
+                    if let Some(s) = p.shot {
+                        own.push(g.content.shot(s).name.clone());
+                    }
+                    if p.rate_pct != 100 {
+                        own.push(format!("rate {}%", p.rate_pct));
+                    }
+                    if p.pierce || p.shot.is_some_and(|s| g.content.shot(s).pierce) {
+                        own.push("pierces".to_string());
+                    }
+                    if !own.is_empty() {
+                        lines.push((own.join(", "), item::UNIQUE_COLOR));
+                    }
+                }
             }
             item::ABILITY => {
                 let a = class::ability_style(c0, it.mods.variant);
@@ -1607,6 +1630,10 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
         }
     }
     lines.push((it.describe(), SOFT));
+    // Its own effect (an Untiered piece's, a ring's), in a line or two.
+    if it.slot <= item::RING {
+        lines.extend(lw_shared::set::effect_lines(it.design(), &device_name).into_iter().map(|l| (l, item::UNIQUE_COLOR)));
+    }
     if it.slot == item::ELIXIR && it.kind != item::FORTUNE_KIND {
         let k = it.kind as usize % class::STAT_COUNT;
         let (n, cap) = (g.elixirs[k], class::elixir_cap(g.class, k));

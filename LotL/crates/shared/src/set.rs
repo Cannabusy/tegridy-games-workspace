@@ -24,9 +24,78 @@ pub const ON_NAMES: [&str; 3] = ["ability", "kill", "hit"];
 
 /// Item effects a threshold can give: the same effects enchantments give (`item::Effect`,
 /// with the same caps), plus mana back for each ability used. By row key in `world.json`.
-pub const FX_COUNT: usize = 10;
-pub const FX_NAMES: [&str; FX_COUNT] = ["lifesteal_pct", "mana_per_hit", "boss_damage_pct", "execute_pct", "crit_pct", "second_wind_pct", "potency_pct", "regen_hp", "regen_mp", "mana_refund_pct"];
+pub const FX_COUNT: usize = 13;
+pub const FX_NAMES: [&str; FX_COUNT] = ["lifesteal_pct", "mana_per_hit", "boss_damage_pct", "execute_pct", "crit_pct", "second_wind_pct", "potency_pct", "regen_hp", "regen_mp", "mana_refund_pct", "status_resist_pct", "summon_power_pct", "equalize_pct"];
 pub const FX_REFUND: usize = 9;
+/// Enemy status effects on the wearer last this much shorter (at most `RESIST_MAX`).
+pub const FX_RESIST: usize = 10;
+pub const RESIST_MAX: i32 = 60;
+/// Summon Power: what the wearer's minions and turrets (devices that follow or fire) do, in
+/// percent added.
+pub const FX_SUMMON: usize = 11;
+/// Equilibrium: the wearer's lowest of Attack, Defence, Speed, Dexterity, Vitality and Wisdom
+/// is raised by this percent of the gap to the highest, by `EQUALIZE_MAX` at most.
+pub const FX_EQUAL: usize = 12;
+pub const EQUALIZE_MAX: i32 = 12;
+
+/// An effect in a player's words ("Life steal 3%"), for a tooltip line.
+pub fn fx_text(i: usize, v: i32) -> String {
+    match i {
+        0 => format!("Life steal {v}%"),
+        1 => format!("+{v} mana a hit"),
+        2 => format!("+{v}% damage to bosses"),
+        3 => format!("+{v}% damage to the wounded"),
+        4 => format!("Critical hits +{v}%"),
+        5 => format!("Second wind {v}%"),
+        6 => format!("+{v}% ability power"),
+        7 => format!("+{v} health regen"),
+        8 => format!("+{v} mana regen"),
+        9 => format!("{v}% mana back on an ability"),
+        FX_RESIST => format!("Debuffs {v}% shorter"),
+        FX_SUMMON => format!("+{v}% Summon Power"),
+        _ => "Raises your lowest stat".to_string(),
+    }
+}
+
+impl Threshold {
+    /// What it gives, one short line each; `device` gives a device row's name.
+    pub fn lines(&self, device: &dyn Fn(&str) -> String) -> Vec<String> {
+        let mut out = Vec::new();
+        let stats: Vec<String> = self.stats.iter().enumerate().filter(|(_, &v)| v != 0).map(|(k, v)| format!("{}{v} {}", if *v > 0 { "+" } else { "" }, crate::class::STAT_NAMES[k])).collect();
+        if !stats.is_empty() {
+            out.push(stats.join("  "));
+        }
+        if self.dmg_pct != 0 {
+            out.push(format!("{}{}% weapon damage", if self.dmg_pct > 0 { "+" } else { "" }, self.dmg_pct));
+        }
+        out.extend(self.fx.iter().enumerate().filter(|(_, &v)| v != 0).map(|(i, &v)| fx_text(i, v as i32)));
+        if let Some(p) = &self.proc {
+            let nth = |n: u8| match n {
+                1 => String::new(),
+                2 => "2nd ".to_string(),
+                3 => "3rd ".to_string(),
+                n => format!("{n}th "),
+            };
+            let when = match p.on {
+                ON_ABILITY => format!("Every {}ability", nth(p.every)),
+                ON_KILL => format!("Every {}kill", nth(p.every)),
+                _ => format!("Every {}hit taken", nth(p.every)),
+            };
+            out.push(format!("{when}: {}", device(&p.device)));
+        }
+        out
+    }
+}
+
+/// An item's own effect (its set of one), as tooltip lines.
+pub fn effect_lines(d: DefId, device: &dyn Fn(&str) -> String) -> Vec<String> {
+    all().iter().filter(|s| s.pieces.len() == 1 && s.pieces[0] == d).flat_map(|s| s.thresholds.iter().flat_map(|t| t.lines(device)).collect::<Vec<_>>()).collect()
+}
+
+/// A set's thresholds as tooltip lines: "2: +4 SPD  +4 DEX".
+pub fn set_lines(set: u16, device: &dyn Fn(&str) -> String) -> Vec<(u8, String)> {
+    all().get(set as usize).map_or(Vec::new(), |s| s.thresholds.iter().map(|t| (t.pieces, t.lines(device).join(", "))).collect())
+}
 
 /// Which place in a `Bonus::fx` an enchantment effect has, if sets can give it.
 pub fn fx_of(e: crate::item::Effect) -> Option<usize> {

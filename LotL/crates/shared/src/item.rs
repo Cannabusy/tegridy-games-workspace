@@ -2430,18 +2430,45 @@ pub struct FireSpec {
     /// Shot life, in percent of the shot type's own.
     pub life_pct: u32,
     pub pierce: bool,
+    /// The weapon's own projectile (its row's `pattern.shot`), if it has one.
+    pub shot: Option<u8>,
+    /// Damage of each shot, in percent of the usual (a row's `pattern.damage_pct`).
+    pub dmg_pct: u32,
+}
+
+/// Does this weapon, in this class's hands, fire in a way other clients cannot tell from the
+/// attack counter? Another family than the class's own, or a weapon with its own pattern:
+/// its volleys are sent as events.
+pub fn fires_as_event(class_id: u8, worn_weapon: Gear) -> bool {
+    crate::class::other_family(class_id, worn_weapon).is_some() || crate::itemdef::pattern_of(worn_weapon).is_some()
+}
+
+/// How far this weapon's shots fly in this class's hands, before enchantments: its own
+/// projectile's reach where its row has a pattern, else the wielder's.
+pub fn weapon_reach(content: &crate::content::Content, class_id: u8, worn_weapon: Gear) -> crate::fx::Fx {
+    match crate::itemdef::pattern_of(worn_weapon).and_then(|p| p.shot) {
+        Some(shot) => content.shot(shot).range(),
+        None => crate::class::wielded(class_id, worn_weapon).range(content),
+    }
 }
 
 pub fn fire_spec(class_id: u8, worn_weapon: Gear) -> FireSpec {
     let w = crate::class::wielded(class_id, worn_weapon);
     let m = item(worn_weapon).map_or(Mods::default(), |i| i.mods);
     let twin = m.has(Effect::Twin);
+    // The weapon's own pattern (`items.json`), where its row has one: it replaces the
+    // wielder's shot count and spread and scales rate, damage and reach.
+    let p = crate::itemdef::pattern_of(worn_weapon);
+    let (shots, spread) = (p.and_then(|p| p.shots).unwrap_or(w.shots), p.and_then(|p| p.spread).unwrap_or(w.spread));
+    let (rate, dmg, range) = p.map_or((100, 100, 100), |p| (p.rate_pct as u32, p.damage_pct as u32, p.range_pct as u32));
     FireSpec {
-        shots: w.shots + twin as u8,
-        spread: if twin && w.spread == 0 { (8 * 65536 / 360) as crate::fx::Angle } else { w.spread },
-        rate_pct: w.rate_pct * (100 + capped(Effect::FireRate, m.sum(Effect::FireRate)).max(-50) as u32) / 100,
-        life_pct: 100 + capped(Effect::Range, m.sum(Effect::Range)).max(0) as u32,
-        pierce: m.has(Effect::Pierce),
+        shots: shots + twin as u8,
+        spread: if twin && spread == 0 { (8 * 65536 / 360) as crate::fx::Angle } else { spread },
+        rate_pct: (w.rate_pct * rate / 100 * (100 + capped(Effect::FireRate, m.sum(Effect::FireRate)).max(-50) as u32) / 100).max(1),
+        life_pct: (100 + capped(Effect::Range, m.sum(Effect::Range)).max(0) as u32) * range / 100,
+        pierce: m.has(Effect::Pierce) || p.is_some_and(|p| p.pierce),
+        shot: p.and_then(|p| p.shot),
+        dmg_pct: dmg,
     }
 }
 

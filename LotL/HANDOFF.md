@@ -2532,3 +2532,18 @@ docs/asset-mapping.md "Food icons".
   clock and `cfg.here`.
 - Local test servers: capture the pid in the same subshell that starts the server; a stale
   pid file left one running on 7777 once.
+
+### 2026-12-14: Untiered redesign (protocol 81)
+
+- Integration review item 9, most of it. `itemdef::PatternRow` / `Pattern` /
+  `use_patterns` / `pattern_of`; `item::FireSpec` gained `shot` and `dmg_pct`;
+  `item::fires_as_event`, `item::weapon_reach` (bots and the client's reach text use it).
+  Reach cannot be shortened by `range_pct` (the wire's reach steps only stretch): use a shot
+  row with a shorter life.
+- `set::FX_COUNT` 13: `FX_RESIST` (`Character::resisted`, both enemy-shot inflict sites),
+  `FX_SUMMON` (in `deploy_from`, devices that follow or fire), `FX_EQUAL` (end of
+  `recompute`). `set::fx_text`, `Threshold::lines`, `effect_lines`, `set_lines` feed the
+  tooltip (`ui::item_tip`).
+- Content: 9 `ut-*` shots appended, 10 `pattern`s, 24 `effect-*` set rows (68 sets).
+  Multi-shot volleys: several shots of one volley can hit one target when the fan is tight;
+  the measured table is single-target.

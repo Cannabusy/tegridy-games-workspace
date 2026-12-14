@@ -145,6 +145,9 @@ impl World {
             }
             None => return None,
         };
+        // Summon Power: a character's minions and turrets (what follows or fires) hit harder.
+        let summon = self.chars.get(owner as usize).filter(|_| def.motion == FOLLOW || def.fire.is_some()).map_or(0, |c| c.set_fx[crate::set::FX_SUMMON] as i64);
+        let power = (power as i64 * (100 + summon) / 100) as i32;
         let thrown = def.motion == THROWN || def.motion == SEEK;
         self.devices[slot] = Device { kind, owner, foe: NONE, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], live: true };
         Some(slot as u32)

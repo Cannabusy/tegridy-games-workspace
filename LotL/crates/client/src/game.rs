@@ -1292,11 +1292,13 @@ impl Game {
                 crate::audio::attack(&self.content.shot(self.content.weapon_shot(self.equip[0], own)).id, &self.content.shot(own).id);
             }
             let far = status::far(((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8, self.smask());
+            // A weapon with its own pattern fires its own projectile.
+            let fired = spec.shot.unwrap_or_else(|| self.content.weapon_shot(self.equip[0], w.shot_in(&self.content)));
             // A form with its own attack is drawn from the server's event, like anyone's.
             if self.form().and_then(|f| f.weapon).is_none() {
             // Another family than the class's own comes back as an event for everyone else's
             // sake: remember this one, so its echo is dropped like a cast's.
-            if lw_shared::class::other_family(self.class, self.equip[0]).is_some() {
+            if item::fires_as_event(self.class, self.equip[0]) {
                 self.casts.push((self.stats.last_arrival, tiles_f(self.pos.x), tiles_f(self.pos.y)));
             }
             self.vols.push(Vol {
@@ -1305,8 +1307,8 @@ impl Game {
                 base: status::aim(c.aim, self.smask()),
                 spread: spec.spread,
                 count: spec.shots,
-                shot: self.content.weapon_shot(self.equip[0], w.shot_in(&self.content)),
-                flags: (self.content.shot(w.shot_in(&self.content)).pierce || spec.pierce) as u8 * VF_PIERCE | far << VF_FAR_SHIFT,
+                shot: fired,
+                flags: (self.content.shot(fired).pierce || spec.pierce) as u8 * VF_PIERCE | far << VF_FAR_SHIFT,
                 live: (1u64 << spec.shots) - 1,
                 delayed: false,
                 mine: true,
