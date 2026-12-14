@@ -260,14 +260,46 @@ pub struct Brew {
     pub essence: u32,
     /// The table tier that knows it.
     pub tier: u8,
+    /// Cooking (phase 7): so many fish as well, common (the first four kinds) or fine (the
+    /// last four). Any mix of the group will do; the commonest go first.
+    pub fish: u32,
+    pub fine: bool,
 }
 
-pub const BREWS: [Brew; 4] = [
-    Brew { kind: 0, herbs: 5, essence: 0, tier: 1 },
-    Brew { kind: 1, herbs: 5, essence: 1, tier: 1 },
-    Brew { kind: 2, herbs: 12, essence: 4, tier: 2 },
-    Brew { kind: 3, herbs: 12, essence: 4, tier: 3 },
+impl Brew {
+    /// The fish kinds (`item::RES_FISH` + these) this recipe takes.
+    pub fn fish_kinds(&self) -> std::ops::Range<u8> {
+        let half = (crate::item::FISH / 2) as u8;
+        if self.fine { half..crate::item::FISH as u8 } else { 0..half }
+    }
+}
+
+/// The first four are brewed from herbs and essence; the last four are cooked from fish
+/// (Claude's first picks: fish had no use). Append only: a row's index is what the client sends.
+pub const BREWS: [Brew; 8] = [
+    Brew { kind: 0, herbs: 5, essence: 0, tier: 1, fish: 0, fine: false },
+    Brew { kind: 1, herbs: 5, essence: 1, tier: 1, fish: 0, fine: false },
+    Brew { kind: 2, herbs: 12, essence: 4, tier: 2, fish: 0, fine: false },
+    Brew { kind: 3, herbs: 12, essence: 4, tier: 3, fish: 0, fine: false },
+    Brew { kind: 0, herbs: 0, essence: 0, tier: 1, fish: 2, fine: false },
+    Brew { kind: 1, herbs: 0, essence: 0, tier: 1, fish: 3, fine: false },
+    Brew { kind: 2, herbs: 4, essence: 0, tier: 2, fish: 2, fine: true },
+    Brew { kind: 3, herbs: 4, essence: 0, tier: 3, fish: 2, fine: true },
 ];
+
+/// How many fish of a recipe's group a pack holds.
+pub fn fish_held(pack: &[Gear], brew: &Brew) -> u32 {
+    brew.fish_kinds().map(|k| item::id_total(pack, item::base(item::resource(item::RES_FISH + k, 1)))).sum()
+}
+
+/// Take `n` fish of a recipe's group out of a pack, the commonest first. Returns how many went.
+pub fn fish_out(pack: &mut [Gear], brew: &Brew, n: u32) -> u32 {
+    let mut left = n;
+    for k in brew.fish_kinds() {
+        left -= item::id_out(pack, item::base(item::resource(item::RES_FISH + k, 1)), left);
+    }
+    n - left
+}
 
 // ---- A character's stations -----------------------------------------------------------------
 

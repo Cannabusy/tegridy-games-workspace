@@ -2343,3 +2343,12 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
   Server: `legacy_field` / `restore_saved` (`legacy=` in the character line; older servers
   keep unknown fields as they are).
 - No wire message and no client window yet; mastery ranks give nothing.
+
+### 2026-12-14: phase 7: cooking (protocol 67)
+
+- `workshop::Brew` gains `fish` and `fine`; `BREWS` rows 4-7 cook the four consumables from
+  fish (`fish_held`, `fish_out`); `stations.rs` `OP_BREW` checks and takes them. Client: the
+  alchemy window has Brew and Cook tabs (eight rows in one list ran into the upgrade line:
+  seen in a headless screenshot and fixed). The Brew tab was seen in a screenshot; the Cook
+  tab was not (headless cannot click it). No new food items: cooking makes the existing
+  consumables, so fish have a use without new ids.

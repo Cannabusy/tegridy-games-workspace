@@ -134,6 +134,26 @@ fn the_bench_makes_gear_and_the_alchemy_table_brews() {
     job(&mut w, id, ws::OP_BREW, 2, 1);
     assert_eq!(w.chars[id as usize].inv[HERB], herbs);
     w.audit().expect("herbs in, potions out, all through the ledger");
+    // Cooking (phase 7): two common fish a Health Potion, any mix, the commonest first; no
+    // herbs asked. Without the fish nothing is made; fine fish are not taken for it.
+    let fish = |w: &World, k: u8| item::id_total(&w.chars[id as usize].pack, item::base(item::resource(item::RES_FISH + k, 1)));
+    let (pots, herbs) = (w.chars[id as usize].inv[POTION], w.chars[id as usize].inv[HERB]);
+    job(&mut w, id, ws::OP_BREW, 4, 1);
+    assert_eq!(w.chars[id as usize].inv[POTION], pots, "no fish, no potion");
+    let free: Vec<usize> = (0..item::PACK_SLOTS).filter(|&k| w.chars[id as usize].pack[k] == 0).take(3).collect();
+    w.chars[id as usize].pack[free[0]] = item::resource(item::RES_FISH, 3);
+    w.chars[id as usize].pack[free[1]] = item::resource(item::RES_FISH + 2, 4);
+    w.chars[id as usize].pack[free[2]] = item::resource(item::RES_FISH + 6, 5);
+    w.chars[id as usize].inv[POTION] = 0;
+    job(&mut w, id, ws::OP_BREW, 4, 2);
+    assert_eq!((w.chars[id as usize].inv[POTION], w.chars[id as usize].inv[HERB]), (2, herbs));
+    assert_eq!((fish(&w, 0), fish(&w, 2), fish(&w, 6)), (0, 3, 5), "four common fish went, the commonest first");
+    w.chars[id as usize].pack[free[1]] = item::resource(item::RES_FISH + 2, 1);
+    w.chars[id as usize].pack[free[0]] = 0;
+    job(&mut w, id, ws::OP_BREW, 4, 1);
+    assert_eq!((w.chars[id as usize].inv[POTION], fish(&w, 2), fish(&w, 6)), (2, 1, 5), "one common fish is not enough, and fine fish do not count");
+    w.ledger.burned[POTION] += pots as u64;
+    w.audit().expect("fish in, potions out, all through the ledger");
 }
 
 #[test]

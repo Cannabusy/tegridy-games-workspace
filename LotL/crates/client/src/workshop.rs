@@ -40,11 +40,13 @@ pub struct Shop {
     scrap: Option<u8>,
     /// The tier picked on the workbench's Tools tab.
     tool_tier: u8,
+    /// The alchemy table's tab: brewing (false) or cooking.
+    cooking: bool,
 }
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, tool_tier: 0 }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, tool_tier: 0, cooking: false }
     }
 }
 
@@ -234,7 +236,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         req = match st {
             FORGE | ENCHANT => gear_job(c, art, g, ev, x, top, w, st, tier, have, gold),
             BENCH => bench_job(c, art, g, ev, x, top, w, tier, have),
-            _ => brew_job(c, art, ev, x, top, w, tier, have),
+            _ => brew_job(c, art, g, ev, x, top, w, tier, have),
         };
     }
     // The station's own upgrade, at the foot of the window.
@@ -290,6 +292,9 @@ const SCRAP_TAB: u8 = 255;
 const SMELT_TAB: u8 = 254;
 /// The workbench's last tab: pickaxes and fishing rods.
 const TOOLS_TAB: u8 = 253;
+/// The alchemy table's two: potions from herbs, and from fish.
+const BREW_TAB: u8 = 252;
+const COOK_TAB: u8 = 251;
 
 /// A row of tabs (worn slots, and the forge's Scrap) across `w`; returns the one picked.
 fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, picked: u8, slots: &[u8]) -> u8 {
@@ -302,6 +307,8 @@ fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, pic
             SCRAP_TAB => "Scrap",
             SMELT_TAB => "Smelt",
             TOOLS_TAB => "Tools",
+            BREW_TAB => "Brew",
+            COOK_TAB => "Cook",
             _ => item::SLOT_NAMES[s as usize],
         };
         if button(c, &art.small, ev, bx, y, tw, 24, label, s != picked) {
@@ -561,11 +568,15 @@ fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
 }
 
 #[allow(clippy::too_many_arguments)]
-fn brew_job(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     let mut out = None;
-    for (k, b) in ws::BREWS.iter().enumerate() {
-        let ry = y + k as i32 * 46;
+    // Two tabs, so the list never reaches the upgrade line below it.
+    g.workshop.cooking = slot_tabs(c, art, ev, x, y, w, if g.workshop.cooking { COOK_TAB } else { BREW_TAB }, &[BREW_TAB, COOK_TAB]) == COOK_TAB;
+    let cooking = g.workshop.cooking;
+    let y = y + 32;
+    for (row, (k, b)) in ws::BREWS.iter().enumerate().filter(|(_, b)| (b.fish > 0) == cooking).enumerate() {
+        let ry = y + row as i32 * 46;
         c.fill(x + 14, ry, w - 28, 40, 0x0D1620);
         let icon = item::consumable(b.kind);
         if let Some(s) = art.icon(icon) {
@@ -575,12 +586,19 @@ fn brew_job(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, tier
         let known = b.tier <= tier;
         c.text(&art.body, x + 58, ry + 2, item::POTION_NAMES[b.kind as usize], if known { FROST } else { MUTE });
         let cost = [b.herbs, 0, b.essence];
-        let note = if known { format!("each: {}", cost_text(cost)) } else { format!("Needs a tier {} table", b.tier) };
+        let fish = if b.fish > 0 { format!("{} {} fish", b.fish, if b.fine { "fine" } else { "common" }) } else { String::new() };
+        let each = match (b.fish > 0, b.herbs + b.essence > 0) {
+            (true, true) => format!("{fish}, {}", cost_text(cost)),
+            (true, false) => fish,
+            _ => cost_text(cost),
+        };
+        let held = ws::fish_held(&g.pack, b);
+        let note = if known { format!("each: {each}") } else { format!("Needs a tier {} table", b.tier) };
         c.text(small, x + 58, ry + 22, &note, MUTE);
         for (j, n) in [1u32, 5].into_iter().enumerate() {
             let bx = x + w - 150 + j as i32 * 68;
             let c5 = [b.herbs * n, 0, b.essence * n];
-            if button(c, small, ev, bx, ry + 8, 62, 24, &format!("Brew {n}"), known && affords(have, c5)) {
+            if button(c, small, ev, bx, ry + 8, 62, 24, &format!("{} {n}", if b.fish > 0 { "Cook" } else { "Brew" }), known && affords(have, c5) && held >= b.fish * n) {
                 out = Some((ws::OP_BREW, k as u8, n as u8));
             }
         }

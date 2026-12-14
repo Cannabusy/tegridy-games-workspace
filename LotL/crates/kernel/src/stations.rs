@@ -259,10 +259,11 @@ impl World {
                 let room = c.quick_room(brew.kind) + c.pack.iter().filter(|&&x| x == 0).count() as u32;
                 let n = (b as u32).clamp(1, 10).min(room);
                 let cost = [brew.herbs * n, 0, brew.essence * n];
-                if n == 0 || !self.has_materials(id, cost) {
+                if n == 0 || !self.has_materials(id, cost) || ws::fish_held(&c.pack, brew) < brew.fish * n {
                     return;
                 }
                 self.burn_materials(id, cost);
+                ws::fish_out(&mut self.chars[i].pack, brew, brew.fish * n);
                 let ch = &mut self.chars[i];
                 if brew.kind == 0 {
                     let minted = give_potions(ch, n);

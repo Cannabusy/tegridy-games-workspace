@@ -657,7 +657,7 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   first `t + 2` of the eight fish, rarer ones less often.
 - **Items** (id page 2, `item::RESOURCE`, stack to 999 in pack and bank): six ores (iron ore is
   the old "Iron Ore" material), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
-  Pufferfish, Swordfish, Rift Koi). Fish have no use yet. Ores, ingots, coal and fish trade on the Market by the stack since
+  Pufferfish, Swordfish, Rift Koi). **Cooking** (protocol 67, the alchemy table's Cook tab): 2 common fish a Health Potion, 3 a Mana Potion; 2 fine fish and 4 Ditch Weed a Tincture of Fury (tier 2 table) or of Warding (tier 3). Common = Perch, Catfish, Trout, Eel; fine = the other four; any mix, the commonest taken first (`workshop::BREWS` rows 4-7, `fish_held`, `fish_out`; numbers are first picks). Ores, ingots, coal and fish trade on the Market by the stack since
   protocol 66 (as the thing itself; buy limit 2,000; taken from and collected into the pack's
   stacks); they trade between players.
 - **Smelting** (forge, Smelt tab, `OP_SMELT`): 2 ore an ingot, plus 1 coal for cobalt,
