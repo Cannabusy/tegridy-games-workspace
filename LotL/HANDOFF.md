@@ -2839,3 +2839,16 @@ Register 3 M4. Dungeon rows may name `realm_elites` `{from_ring, per_1000}`: a l
 far out may leave a portal to it. Grove from ring 9, Observatory and Keep from ring 10. Test
 `realm_elites_far_out_leave_portals_to_higher_dungeons`. Details: section 8 of
 `docs/main-chat-work-log.md`. No protocol bump (server-side).
+
+---
+
+## 2026-12-14 (main chat): world event bosses' own dungeons, first four (protocol 97)
+
+Register 3 M5. Dungeon rows with `"event": true` open only where their event boss falls as
+the world event (120 s portal, news line); no key, shop, reward key or mission leads there
+(`DungeonDef::keyed`). Built: Titan's Breach, The Dread Court, The Prime Foundry (danger 8),
+Rimefather's Hall (danger 9). Forge plan ids now skip page-0-only low bytes (rows 12+).
+Device pictures for six older objectives and hazards. Details: section 9 of
+`docs/main-chat-work-log.md`. **Protocol 97.** Next: the other four holiday bosses'
+dungeons; then the instance architecture Austin asked for (each realm, Pocket Dim and dungeon
+its own instance and coordinates, worlds to danger 20).

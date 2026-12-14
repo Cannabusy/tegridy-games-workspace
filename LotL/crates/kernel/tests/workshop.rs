@@ -382,6 +382,8 @@ fn a_plan_teaches_its_blueprint_and_a_rare_recipe_needs_one() {
     assert!(item::plan(item::PLANS as u8).is_none());
     for (n, bp) in content.blueprints.iter().enumerate() {
         let g = item::plan(n as u8).unwrap();
+        // Rows 0-11 kept their first ids (saves hold them); later ones skip the potions' bytes.
+        assert!(n >= 12 || item::base(g) == 0x280 + n as item::Id, "row {n} kept its id");
         let it = item::item(g).unwrap();
         assert_eq!((it.slot, it.kind as usize, item::def_gear(item::def_id(g))), (item::PLAN, n, g));
         assert_eq!(it.name(), format!("Plan: {}", item::item(item::def_gear(bp.def)).unwrap().name()));
@@ -452,7 +454,9 @@ fn feats_are_read_off_the_record_and_a_title_is_worn_only_when_earned() {
     for &c in PLAYABLE.iter() {
         assert!(content.feats.iter().any(|f| f.kind == feat::CLASS_RANK && f.of == c as u16 && !f.title.is_empty()), "{}", class(c).name);
     }
-    assert_eq!(content.feats[row("every-dungeon")].count as usize, content.dungeons.len(), "the tour is every dungeon: raise it when one is added");
+    // (A world event boss's own dungeon opens only when that boss falls, some once a year:
+    // any of them counts, but the tour does not wait for them.)
+    assert_eq!(content.feats[row("every-dungeon")].count as usize, content.dungeons.iter().filter(|d| !d.event).count(), "the tour is every dungeon: raise it when one is added");
     // A fresh record has done nothing, and no title can be worn.
     let fresh = Legacy::default();
     assert!(content.feats.iter().all(|f| !f.done(&fresh) && f.progress(&fresh) == 0));

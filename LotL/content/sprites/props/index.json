@@ -1421,5 +1421,148 @@
   "fps": 15,
   "tiles": 1.3,
   "fit": false
+ },
+ "dv-elder-root": {
+  "file": "props/dv-elder-root.png",
+  "frames": 22,
+  "w": 36,
+  "h": 61,
+  "anchor": [
+   16,
+   54
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-bramble-thicket": {
+  "file": "props/dv-bramble-thicket.png",
+  "frames": 24,
+  "w": 64,
+  "h": 47,
+  "anchor": [
+   32,
+   23
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-royal-banner": {
+  "file": "props/dv-royal-banner.png",
+  "frames": 14,
+  "w": 51,
+  "h": 56,
+  "anchor": [
+   25,
+   50
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-grave-mist": {
+  "file": "props/dv-grave-mist.png",
+  "frames": 19,
+  "w": 91,
+  "h": 78,
+  "anchor": [
+   45,
+   39
+  ],
+  "fps": 13,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-observatory-instrument": {
+  "file": "props/dv-observatory-instrument.png",
+  "frames": 20,
+  "w": 71,
+  "h": 51,
+  "anchor": [
+   35,
+   43
+  ],
+  "fps": 14,
+  "tiles": 1.3,
+  "fit": false
+ },
+ "dv-containment-control": {
+  "file": "props/dv-containment-control.png",
+  "frames": 16,
+  "w": 38,
+  "h": 67,
+  "anchor": [
+   19,
+   61
+  ],
+  "fps": 13,
+  "tiles": 1.6,
+  "fit": false
+ },
+ "dv-breach-anchor": {
+  "file": "props/dv-breach-anchor.png",
+  "frames": 22,
+  "w": 102,
+  "h": 114,
+  "anchor": [
+   50,
+   95
+  ],
+  "fps": 12,
+  "tiles": 1.6,
+  "fit": false
+ },
+ "dv-sovereign-seal": {
+  "file": "props/dv-sovereign-seal.png",
+  "frames": 22,
+  "w": 57,
+  "h": 56,
+  "anchor": [
+   29,
+   29
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-forge-core": {
+  "file": "props/dv-forge-core.png",
+  "frames": 24,
+  "w": 115,
+  "h": 123,
+  "anchor": [
+   57,
+   91
+  ],
+  "fps": 17,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-frozen-hearth": {
+  "file": "props/dv-frozen-hearth.png",
+  "frames": 16,
+  "w": 59,
+  "h": 39,
+  "anchor": [
+   30,
+   32
+  ],
+  "fps": 13,
+  "tiles": 1.2,
+  "fit": false
+ },
+ "dv-black-ice": {
+  "file": "props/dv-black-ice.png",
+  "frames": 64,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   64
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
  }
 }

@@ -15,6 +15,9 @@ PICKS = [
     ("grove-first-beast-bear", "beast-grizzly", 3.0, "#D8C8B8", 100),
     ("grove-thornbeast", "dino-stegosaurus", 1.8, "#FFFFFF", 100),
     ("grove-wild-guardian", "beast-mammoth", 2.6, "#FFFFFF", 100),
+    # Rimefather's Hall (event dungeon, Register 3 M5)
+    ("snowpelt-tiger", "beast-white-tiger", 1.7, "#F4FAFF", 100),
+    ("hoarfang", "beast-polar-bear", 2.8, "#E8F4FF", 115),
 ]
 
 def feet_and_height(path):

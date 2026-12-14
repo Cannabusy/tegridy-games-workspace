@@ -29,6 +29,11 @@ pub struct DungeonDef {
     /// dungeons may also drop from the elites at those levels). World.json `realm_elites`:
     /// `{"from_ring": 9, "per_1000": 6}`.
     pub realm_elites: Option<(u8, u16)>,
+    /// A world event boss's own dungeon (Austin, 2026-12-14, Register 3 M5): its portal opens
+    /// only where the boss it names in `dropped_by` falls as the world event, for
+    /// `EVENT_PORTAL_SECS`. No key, shop, mission or ordinary drop leads there. World.json
+    /// `"event": true`.
+    pub event: bool,
     pub color: u32,
     /// More kinds that fill it alongside `minion`, taking turns.
     pub minions: Vec<u16>,
@@ -98,6 +103,12 @@ impl DungeonDef {
         self.portal == PORTAL_OVERGROWN
     }
 
+    /// Can a key lead here (the shop's keys, a reward's "key for your level", missions)? Not
+    /// to the legendary dungeon, the Overgrown ones, or a world event boss's own.
+    pub fn keyed(&self) -> bool {
+        !self.legendary && !self.overgrown() && !self.event
+    }
+
     /// Which of the three Overgrown looks it stands in while nobody is inside (0 overgrown,
     /// 1 torn): the tier-10 one is torn already. With someone inside fighting, the client
     /// shows it a stage further gone (2: torn and crackling).
@@ -121,6 +132,9 @@ pub const MAX_DANGER: u8 = 20;
 
 /// How long a portal stands, in seconds, by how it came to be.
 pub const DROPPED_SECS: u32 = 40;
+/// How long the portal a world event boss leaves to its own dungeon stays open: everyone who
+/// fought it has time to gather and go in.
+pub const EVENT_PORTAL_SECS: u32 = 120;
 pub const KEYED_SECS: u32 = 60;
 pub const STANDING_SECS: u32 = 120;
 /// A standing portal's site is quiet for this long between portals.

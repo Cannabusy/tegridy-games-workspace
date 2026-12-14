@@ -8329,6 +8329,116 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "snowpelt-tiger",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        69
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 23,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "beast-white-tiger-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "beast-white-tiger-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "beast-white-tiger-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "beast-white-tiger-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hoarfang",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        70
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 18,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "beast-polar-bear-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "beast-polar-bear-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "beast-polar-bear-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "beast-polar-bear-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -9744,6 +9854,30 @@
         {
           "folder": "chars/dire-wolf",
           "tint": "#B8A8A0",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "snowpelt-tiger",
+      "rig": "snowpelt-tiger",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#F4FAFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hoarfang",
+      "rig": "hoarfang",
+      "scale": 1.15,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#E8F4FF",
           "gain": 1
         }
       ]

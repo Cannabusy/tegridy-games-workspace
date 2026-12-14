@@ -160,7 +160,7 @@ pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
         let Some(it) = item::item(g) else { continue };
         let ok = match it.slot {
             item::POTION => it.kind > 0,
-            item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| !d.legendary && !d.overgrown()),
+            item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| d.keyed()),
             item::TOKEN => it.id == item::BANK_EXPANSION as item::Id,
             item::RECALL => true,
             _ => false,
@@ -190,7 +190,7 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
     Some(match it.slot {
         item::POTION if it.kind == 1 => SHOP_POTION_PRICE,
         item::POTION if it.kind > 1 => SHOP_TINCTURE_PRICE,
-        item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| !d.legendary && !d.overgrown())?) * 3 / 2, 50),
+        item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| d.keyed())?) * 3 / 2, 50),
         item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
         item::RECALL => SHOP_RECALL_PRICE,
         item::WEAPON | item::ABILITY | item::ARMOR | item::RING if !it.untiered() => round(default_price(item::plain_gear(code)) * 2, 100).min(MAX_PRICE),

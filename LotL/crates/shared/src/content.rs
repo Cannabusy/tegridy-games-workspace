@@ -860,6 +860,7 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
             )),
             None => None,
         },
+        event: flag(o, "event"),
         color: color(o, "color", 0xFFFFFF)?,
         minions,
         elites,
@@ -1562,6 +1563,9 @@ impl Content {
                 }
                 if d.legendary {
                     f.push(("legendary", Json::Bool(true)));
+                }
+                if d.event {
+                    f.push(("event", Json::Bool(true)));
                 }
                 f.push(("portal", s(crate::dungeon::PORTAL_THEMES[d.portal as usize])));
                 if let Some((dev, count)) = d.objective {

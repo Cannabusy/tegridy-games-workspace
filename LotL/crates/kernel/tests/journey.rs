@@ -168,13 +168,56 @@ fn a_world_event_comes_down_where_players_are_and_pays_when_slain() {
     let idx = w.event.idx.unwrap();
     let points = w.journey(id).points;
     w.chars[id as usize].pos = w.monsters[idx as usize].pos;
+    let fell = w.monsters[idx as usize].pos;
     w.strike(idx, id, 10_000_000);
     assert!(!w.event_view().active);
     assert!(w.journey(id).points >= points + jn::PASS_EVENT);
+    // Its own dungeon opens where it fell (Register 3 M5), and the news says so.
+    let hall = w.content.dungeons.iter().position(|d| d.id == "rimefathers-hall").unwrap() as u8;
+    assert!(w.portals.iter().any(|p| p.dungeon == hall && (p.pos.x - fell.x).abs() < 3 * ONE && (p.pos.y - fell.y).abs() < 3 * ONE), "Rimefather's Hall opens where Rimefather fell");
+    assert!(w.news.iter().any(|n| n.contains("Rimefather's Hall")));
     assert!(w.event_view().next_secs > 0);
     // The same slot is used for the next one.
     w.chars[id as usize].pos = w.terrain.realm_center(k);
     assert!(w.start_event());
     assert_eq!(w.event.idx, Some(idx));
     let _ = item::MAX_TIER;
+}
+
+/// Each world event boss opens its own dungeon where it falls as the event, and nothing else
+/// does: no key in the shop, no reward key, no mission (Austin 2026-12-14, Register 3 M5).
+#[test]
+fn every_event_boss_opens_its_own_dungeon() {
+    let (mut w, id) = world();
+    let content = w.content.clone();
+    let events: Vec<u8> = (0..content.dungeons.len() as u8).filter(|&d| content.dungeon(d).event).collect();
+    assert!(events.len() >= 4);
+    for &d in &events {
+        let def = content.dungeon(d);
+        assert_eq!(def.dropped_by.len(), 1, "{}: one boss", def.name);
+        assert!(!def.keyed() && !lw_kernel::town::shop_catalogue(&content.dungeons).contains(&(item::key(d) as u64)), "{}: no key is sold", def.name);
+        assert!(events.iter().filter(|&&o| content.dungeon(o).dropped_by == def.dropped_by).count() == 1, "{}: its boss has one dungeon", def.name);
+        w.chars[id as usize].pos = w.terrain.realm_center(0);
+        assert!(w.start_event());
+        let idx = w.event.idx.unwrap();
+        w.monsters[idx as usize].kind = def.dropped_by[0];
+        w.chars[id as usize].pos = w.monsters[idx as usize].pos;
+        let before = w.portals.iter().filter(|p| p.dungeon == d).count();
+        w.strike(idx, id, 2_000_000_000);
+        assert_eq!(w.portals.iter().filter(|p| p.dungeon == d).count(), before + 1, "{} opens when its boss falls", def.name);
+        w.event.next_at = 0;
+    }
+    // The same boss slain outside an event leaves no portal: only the event opens the way.
+    let d = events[0];
+    let kind = content.dungeon(d).dropped_by[0];
+    let at = w.terrain.realm_center(0);
+    let m = lw_kernel::world::Monster::new(lw_kernel::world::NONE, 255, kind, 6, at, &content);
+    w.monsters.push(m);
+    let idx = (w.monsters.len() - 1) as u32;
+    w.monsters[idx as usize].hp = w.monsters[idx as usize].max_hp(&content);
+    w.chars[id as usize].pos = at;
+    let before = w.portals.iter().filter(|p| p.dungeon == d).count();
+    w.strike(idx, id, 2_000_000_000);
+    w.step();
+    assert_eq!(w.portals.iter().filter(|p| p.dungeon == d).count(), before);
 }

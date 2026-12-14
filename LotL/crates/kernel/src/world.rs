@@ -4009,7 +4009,8 @@ impl World {
         // to a higher dungeon that names the elites (`DungeonDef::realm_elites`): a roll of its
         // own, after the dungeon's own enemies' (2026-12-14, Register 3 M4).
         let elite = def.boss && pocket == 255 && camp != NONE;
-        for (d, dd) in content.dungeons.iter().enumerate() {
+        // (A world event boss's own dungeon opens in `event_slain`, never by a roll.)
+        for (d, dd) in content.dungeons.iter().enumerate().filter(|(_, dd)| !dd.event) {
             if dd.dropped_by.contains(&kind) && below(roll(seed ^ ((idx as u64) << 8), tick, P_GEAR + 1 + d as u32), 1000) < self.tune.pct(tn::PORTALS, dd.drop_per_1000 as i64) as u32 {
                 self.open_instance(d as u8, at, dungeon::DROPPED_SECS, 2);
             } else if let Some(per) = dd.realm_elites.filter(|&(ring, _)| elite && tier >= ring).map(|(_, per)| per) {

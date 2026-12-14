@@ -269,17 +269,48 @@ const KEY_FIRST: u8 = 16;
 const KEY_END: u8 = KEY_BASE + KEY_FIRST;
 /// Keys of dungeons 16 and up (protocol 72): one id each, up to `MAX_DUNGEONS`.
 /// Forge plans: one id per blueprint row, in row order. Rows are only ever appended, so a
-/// plan's id never changes. `PLANS` says how many rows have a plan (tested against the pack);
-/// the block has room for 200, the most blueprints a pack may hold.
+/// plan's id never changes. `PLANS` says how many rows have a plan (tested against the pack).
+/// Ids whose low byte is page 0 only (`page0_only`: the potions at 140-141, the materials,
+/// tinctures, coins) are skipped (2026-12-14: rows 12 and 13 would have read as potions);
+/// rows 0-11 keep `PLAN_BASE` + row. The block has room for well over 200 rows.
 /// The Potion of Recall's one id.
 pub const RECALL_POTION: Id = 0x230;
 const PLAN_BASE: Id = 0x280;
-pub const PLANS: Id = 10;
-const PLAN_END: Id = PLAN_BASE + PLANS;
+pub const PLANS: Id = 14;
+const PLAN_END: Id = plan_id(PLANS - 1) + 1;
+
+/// The id of blueprint row `row`'s plan.
+const fn plan_id(row: Id) -> Id {
+    let (mut id, mut n) = (PLAN_BASE, 0);
+    loop {
+        if !page0_only(id as u8) {
+            if n == row {
+                return id;
+            }
+            n += 1;
+        }
+        id += 1;
+    }
+}
+
+/// The blueprint row a plan id is for.
+const fn plan_row(id: Id) -> Option<u8> {
+    if id < PLAN_BASE || id >= PLAN_END || page0_only(id as u8) {
+        return None;
+    }
+    let (mut at, mut n) = (PLAN_BASE, 0u8);
+    while at < id {
+        if !page0_only(at as u8) {
+            n += 1;
+        }
+        at += 1;
+    }
+    Some(n)
+}
 
 /// The plan for blueprint row `row`, if that row has one.
 pub fn plan(row: u8) -> Option<Gear> {
-    ((row as Id) < PLANS).then(|| gear_of(PLAN_BASE + row as Id))
+    ((row as Id) < PLANS).then(|| gear_of(plan_id(row as Id)))
 }
 
 const KEY2_BASE: Id = 0x240;
@@ -1724,7 +1755,7 @@ fn paged_item(g: Gear) -> Option<Item> {
         ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),
         KEY2_BASE..KEY2_END => Some(Item { id, slot: KEY, kind: KEY_FIRST + (id - KEY2_BASE) as u8, tier: 0, mods: Mods::default() }),
         RECALL_POTION => Some(Item { id, slot: RECALL, kind: 0, tier: 0, mods: Mods::default() }),
-        PLAN_BASE..PLAN_END => Some(Item { id, slot: PLAN, kind: (id - PLAN_BASE) as u8, tier: 0, mods: Mods::default() }),
+        PLAN_BASE..PLAN_END => plan_row(id).map(|kind| Item { id, slot: PLAN, kind, tier: 0, mods: Mods::default() }),
         _ => None,
     }
 }

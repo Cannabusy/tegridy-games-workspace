@@ -176,3 +176,43 @@ ring of its own danger instead.
 **Tests:** new `realm_elites_far_out_leave_portals_to_higher_dungeons` (encounters.rs): an
 elite inside the ring opens nothing, one from it out opens the Grove. 327 passed, 0 failed.
 Server-side rule and content only: no protocol bump.
+
+## 9. World event bosses' own dungeons, first four (M5), 2026-12-14 (protocol 97)
+
+**Rule:** dungeon rows may carry `"event": true` (`DungeonDef::event`). In `event_slain`
+(journeys.rs) the event boss's own dungeon (the event row whose `dropped_by` names it) opens
+where it fell for `dungeon::EVENT_PORTAL_SECS` (120 s, no pocket held back) and a news line
+names it. The ordinary drop loop in `world.rs` skips event rows, so killing the same enemy
+outside an event opens nothing. `DungeonDef::keyed()` (not legendary, Overgrown or event) now
+decides shop keys (`town.rs`), the reward key and missions (`journeys.rs`). `report.rs` counts
+an event boss as a way in.
+
+**Forge plan id fix (shared):** plan ids were `0x280 + row`, but low bytes 140-141 (and the
+other page-0-only stackables) cannot be used on any page, so rows 12 and 13 would have read as
+potions. `item::plan_id`/`plan_row` skip those bytes; rows 0-11 keep their ids (test in
+workshop.rs). With the shop catalogue change this is protocol 97.
+
+**Content (append-only):** enemies rows 124-134: Gharak the Riftborn, Korrgath, The Herald of
+Ash, The Dread Sovereign Enthroned, Foundry Sentinel, Spark Wisp, The Overseer, Golem Prime
+Heart of the Forge, Snowpelt Tiger, Hoarfang, Rimefather King of the Long Winter (all real art,
+see asset-mapping.md). Devices `breach-anchor`, `sovereign-seal`, `forge-core`,
+`frozen-hearth` (objectives) and `black-ice` (hazard). Dungeons `titans-breach`, `dread-court`,
+`prime-foundry` (tier 6, danger 8) and `rimefathers-hall` (tier 7, danger 9), each with a
+miniboss, a four-phase boss (adds, shield, hazard, enrage, stagger), an objective, a loot
+table of existing Untiered pieces (paired drops: Hoarfang gives Yesterday, Rimefather
+Tomorrow), blueprints 11-14 with plans, and two feats each (titles Titanbreaker, Giantsbane,
+Unbowed, Dreadbane, Forgebreaker, Scrapper, Winterborn, Thawbringer). `item::PLANS` 14. The
+tour feat stays at 15: it counts dungeons without `event`. Device pictures for these and for
+the older `elder-root`, `bramble-thicket`, `royal-banner`, `grave-mist`,
+`observatory-instrument`, `containment-control` (M2). Lore in lore-and-progression-plan.md.
+
+**Tests:** 329 passed, 0 failed. New `every_event_boss_opens_its_own_dungeon` (journey.rs),
+`the_event_dungeon_bosses_play_their_phases` (encounters.rs); the Frostfall event test now
+checks Rimefather's Hall opens; the four added to the cast, loot-table and real-damage tests.
+Real-damage runs (level 15 gear 7, the Hall level 16): Breach 5 of 6 parties, Court 6, Foundry
+6, Hall 3 (the knight + paladin pair and the party of eight ran out the 600 s clock with
+people alive: **to audit**, likely the harness in the cave layout). At level 14 gear 6 most
+parties died, so these are for parties a little past the event boss's ring. Numbers are
+Claude's provisional picks for Austin's tuning. Drop calculator rebuilt.
+Rimefather's shield was eased (8 hits, heals 10%) after the first runs showed it healing back
+above its phase faster than steady damage broke it.

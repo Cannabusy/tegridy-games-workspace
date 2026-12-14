@@ -145,7 +145,7 @@ impl World {
             }
         }
         kinds.sort_unstable();
-        let dungeons: Vec<u8> = (0..self.content.dungeons.len() as u8).filter(|&d| self.content.dungeon(d).tier <= band + 1 && !self.content.dungeon(d).legendary).collect();
+        let dungeons: Vec<u8> = (0..self.content.dungeons.len() as u8).filter(|&d| self.content.dungeon(d).tier <= band + 1 && !self.content.dungeon(d).legendary && !self.content.dungeon(d).event).collect();
         let b = band as u16;
         for attempt in 0..24u32 {
             let r = mix(roll(seed ^ (day as u64) << 20, salt * 64 + attempt, P_MISSION));
@@ -277,7 +277,7 @@ impl World {
     /// The dungeon key a reward's "key for your level" means for this character.
     fn key_for(&self, id: u32) -> Gear {
         let band = jn::band(self.chars[id as usize].level);
-        let best = (0..self.content.dungeons.len() as u8).filter(|&d| !self.content.dungeon(d).legendary && self.content.dungeon(d).tier <= band + 1).max_by_key(|&d| (self.content.dungeon(d).tier, std::cmp::Reverse(d)));
+        let best = (0..self.content.dungeons.len() as u8).filter(|&d| !self.content.dungeon(d).legendary && !self.content.dungeon(d).event && self.content.dungeon(d).tier <= band + 1).max_by_key(|&d| (self.content.dungeon(d).tier, std::cmp::Reverse(d)));
         item::key(best.unwrap_or(0))
     }
 
@@ -598,6 +598,13 @@ impl World {
             self.add_pass_points(id, jn::PASS_EVENT);
         }
         self.news.push(format!("{name} has been slain! {} fighters share its spoils.", ids.len()));
+        // Its own dungeon (Register 3 M5): the way it came stays open where it fell.
+        let (kind, at) = (self.monsters[idx as usize].kind, self.monsters[idx as usize].pos);
+        if let Some(d) = self.content.dungeons.iter().position(|d| d.event && d.dropped_by.contains(&kind)) {
+            if self.open_instance(d as u8, at, crate::dungeon::EVENT_PORTAL_SECS, 0) {
+                self.news.push(format!("The way into {} stays open where it fell.", self.content.dungeons[d].name));
+            }
+        }
         self.end_event();
     }
 }

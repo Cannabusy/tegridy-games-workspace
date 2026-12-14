@@ -348,6 +348,118 @@
       "realm_elites": { "from_ring": 10, "per_1000": 5 },
       "color": "#8A6AC8",
       "objective": {"device": "royal-banner", "count": 3}
+    },
+    {
+      "id": "titans-breach",
+      "name": "Titan's Breach",
+      "tier": 6,
+      "danger": 8,
+      "minion": "orc-skullcrusher",
+      "boss": "korrgath",
+      "dropped_by": ["rift-titan"],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "event": true,
+      "color": "#9A7A50",
+      "minions": ["hobgoblin-brute", "goblin-quillshot", "orc-bonecaller"],
+      "elites": ["gharak-the-riftborn"],
+      "style": "fort",
+      "portal": "rift",
+      "objective": {"device": "breach-anchor", "count": 3},
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-11", "per_1000": 4},
+        {"item": "rifle-worldsplitter", "per_1000": 4},
+        {"item": "ring-ring-of-the-colossus", "per_1000": 6},
+        {"item": "ring-heart-of-the-mountain", "per_1000": 6},
+        {"item": "sword-crownbreaker", "per_1000": 4},
+        {"item": "plate-riftforged-plate", "per_1000": 5},
+        {"item": "ring-band-of-the-berserker", "per_1000": 8, "from": "gharak-the-riftborn"}
+      ]
+    },
+    {
+      "id": "dread-court",
+      "name": "The Dread Court",
+      "tier": 6,
+      "danger": 8,
+      "minion": "demon-spawn",
+      "boss": "dread-sovereign-enthroned",
+      "dropped_by": ["dread-sovereign"],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "event": true,
+      "color": "#B03A2E",
+      "minions": ["infernal-knight", "abyssal-shade", "hellbeast"],
+      "elites": ["herald-of-ash"],
+      "style": "keep",
+      "portal": "ember",
+      "objective": {"device": "sovereign-seal", "count": 3},
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-12", "per_1000": 4},
+        {"item": "helm-crown-of-the-unbowed", "per_1000": 4},
+        {"item": "ring-signet-of-conquest", "per_1000": 6},
+        {"item": "helm-warlord-s-helm", "per_1000": 5},
+        {"item": "plate-bloodbound-plate", "per_1000": 5},
+        {"item": "robe-bloodbound-vestment", "per_1000": 5},
+        {"item": "leather-bloodbound-garb", "per_1000": 5},
+        {"item": "ring-bloodstone", "per_1000": 8, "from": "herald-of-ash"}
+      ]
+    },
+    {
+      "id": "prime-foundry",
+      "name": "The Prime Foundry",
+      "tier": 6,
+      "danger": 8,
+      "minion": "foundry-sentinel",
+      "boss": "golem-prime-forge",
+      "dropped_by": ["golem-prime"],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "event": true,
+      "color": "#8A9AA8",
+      "minions": ["spark-wisp", "bloodrock-golem", "renegade-hammer"],
+      "elites": ["the-overseer"],
+      "style": "fort",
+      "portal": "arcane",
+      "objective": {"device": "forge-core", "count": 3},
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-13", "per_1000": 4},
+        {"item": "shield-unbroken-wall", "per_1000": 4},
+        {"item": "plate-mechanist-plate", "per_1000": 5},
+        {"item": "robe-mechanist-vestment", "per_1000": 5},
+        {"item": "leather-mechanist-garb", "per_1000": 5},
+        {"item": "ring-heart-of-the-mountain", "per_1000": 4},
+        {"item": "ring-command-insignia", "per_1000": 8, "from": "the-overseer"}
+      ]
+    },
+    {
+      "id": "rimefathers-hall",
+      "name": "Rimefather's Hall",
+      "tier": 7,
+      "danger": 9,
+      "minion": "zombie-frostbitten",
+      "boss": "rimefather-enthroned",
+      "dropped_by": ["frost-tyrant"],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "event": true,
+      "color": "#9AD8FF",
+      "minions": ["rimeclaw-bear", "frostbite-hound", "snowpelt-tiger"],
+      "elites": ["hoarfang"],
+      "style": "cave",
+      "portal": "tide",
+      "objective": {"device": "frozen-hearth", "count": 3},
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-14", "per_1000": 4},
+        {"item": "plate-eternal-plate", "per_1000": 5},
+        {"item": "robe-shroud-of-mourning", "per_1000": 5},
+        {"item": "ring-glass-halo", "per_1000": 6},
+        {"item": "ring-tomorrow", "per_1000": 6, "from": "rimefather-enthroned"},
+        {"item": "staff-yesterday", "per_1000": 6, "from": "hoarfang"}
+      ]
     }
   ],
   "pois": [
@@ -648,7 +760,12 @@
     {"id": "bramble-thicket", "name": "Brambles", "color": "#3F8A3A", "life_ticks": 360, "delay_ticks": 30, "hp": 250, "radius": 0.7, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "slowed", "secs": 2}}},
     {"id": "elder-root", "name": "Elder Root", "color": "#7FD06A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "grave-mist", "name": "Grave Mist", "color": "#8A6AC8", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 30, "enemy": {"status": "cursed", "secs": 3}}},
-    {"id": "royal-banner", "name": "Royal Banner", "color": "#E0C060", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
+    {"id": "royal-banner", "name": "Royal Banner", "color": "#E0C060", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "breach-anchor", "name": "Breach Anchor", "color": "#C08AFF", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "sovereign-seal", "name": "Sovereign's Seal", "color": "#FF6A3C", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "forge-core", "name": "Forge Core", "color": "#9AE0FF", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "frozen-hearth", "name": "Frozen Hearth", "color": "#FFB060", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "black-ice", "name": "Black Ice", "color": "#B8E0FF", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "slowed", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -744,7 +861,11 @@
     {"item": "ring-riftwalker", "boss": "the-architect", "kills": 5, "metal": "riftstone", "ingots": 60, "essence": 80, "component": "ring-mythril-ring-of-spd", "forge_tier": 3},
     {"item": "staff-event-horizon", "boss": "the-last-astronomer", "kills": 0, "metal": "riftstone", "ingots": 40, "essence": 50, "component": "staff-starfire-staff", "forge_tier": 3},
     {"item": "charm-heart-of-the-wild", "boss": "the-first-beast", "kills": 10, "metal": "crimsonite", "ingots": 30, "essence": 30, "component": "charm-charm-of-the-old-forest", "forge_tier": 3},
-    {"item": "greatsword-kingsbane", "boss": "the-fallen-king", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "greatsword-soulreaver", "forge_tier": 3}
+    {"item": "greatsword-kingsbane", "boss": "the-fallen-king", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "greatsword-soulreaver", "forge_tier": 3},
+    {"item": "ring-ring-of-the-colossus", "boss": "korrgath", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "ring-signet-ring-of-hp", "forge_tier": 2},
+    {"item": "helm-crown-of-the-unbowed", "boss": "dread-sovereign-enthroned", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "helm-helm-of-fury", "forge_tier": 2},
+    {"item": "shield-unbroken-wall", "boss": "golem-prime-forge", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "shield-templars-shield", "forge_tier": 2},
+    {"item": "staff-yesterday", "boss": "rimefather-enthroned", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "staff-archmage-staff", "forge_tier": 2}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -797,6 +918,14 @@
     {"id": "grove-25", "name": "Clear Primordial Grove 25 times", "kind": "dungeon", "of": "primordial-grove", "count": 25, "title": "Wildborn"},
     {"id": "first-beast-50", "name": "Slay The First Beast 50 times", "kind": "boss", "of": "the-first-beast", "count": 50, "title": "Beastbane"},
     {"id": "keep-25", "name": "Clear Crownless Keep 25 times", "kind": "dungeon", "of": "crownless-keep", "count": 25, "title": "Kingmaker"},
-    {"id": "fallen-king-50", "name": "Slay The Fallen King 50 times", "kind": "boss", "of": "the-fallen-king", "count": 50, "title": "Regicide"}
+    {"id": "fallen-king-50", "name": "Slay The Fallen King 50 times", "kind": "boss", "of": "the-fallen-king", "count": 50, "title": "Regicide"},
+    {"id": "breach-25", "name": "Clear Titan's Breach 25 times", "kind": "dungeon", "of": "titans-breach", "count": 25, "title": "Titanbreaker"},
+    {"id": "korrgath-50", "name": "Slay Korrgath 50 times", "kind": "boss", "of": "korrgath", "count": 50, "title": "Giantsbane"},
+    {"id": "court-25", "name": "Clear The Dread Court 25 times", "kind": "dungeon", "of": "dread-court", "count": 25, "title": "Unbowed"},
+    {"id": "sovereign-50", "name": "Slay the Enthroned Sovereign 50 times", "kind": "boss", "of": "dread-sovereign-enthroned", "count": 50, "title": "Dreadbane"},
+    {"id": "foundry-25", "name": "Clear The Prime Foundry 25 times", "kind": "dungeon", "of": "prime-foundry", "count": 25, "title": "Forgebreaker"},
+    {"id": "golem-prime-50", "name": "Slay the Heart of the Forge 50 times", "kind": "boss", "of": "golem-prime-forge", "count": 50, "title": "Scrapper"},
+    {"id": "hall-25", "name": "Clear Rimefather's Hall 25 times", "kind": "dungeon", "of": "rimefathers-hall", "count": 25, "title": "Winterborn"},
+    {"id": "rimefather-50", "name": "Slay Rimefather 50 times", "kind": "boss", "of": "rimefather-enthroned", "count": 50, "title": "Thawbringer"}
   ]
 }

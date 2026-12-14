@@ -14,7 +14,11 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Renegade Keep | 4 | 4 | 1 | 0 | 3 | 0 of 8 | 0 | Automated tests passed | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat, a portal source (key only) |
 | Quarantine Sector | 4 | 4 | 4 | 1 | 3 | 3 of 8 | 10 | Automated tests passed | nothing |
 | Demon Pit | 5 | 5 | 1 | 0 | 3 | 0 of 8 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
+| Titan's Breach | 8 | 6 | 4 | 1 | 4 | 6 of 8 | 7 | Automated tests passed | nothing |
+| The Dread Court | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 8 | Automated tests passed | nothing |
+| The Prime Foundry | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 7 | Automated tests passed | nothing |
 | The Overgrown Crypt | 9 | 9 | 5 | 0 | 3 | 0 of 7 | 0 | Content configured | a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
+| Rimefather's Hall | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Abyssal Gate | 10 | 10 | 4 | 2 | 3 | 0 of 7 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | Halls of Cinder | 10 | 10 | 3 | 2 | 4 | 0 of 9 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | The Hollow Throne | 10 | 10 | 5 | 2 | 4 | 0 of 11 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan |
@@ -35,8 +39,8 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 5 | Demon Pit |
 | 6 | none |
 | 7 | none |
-| 8 | none |
-| 9 | The Overgrown Crypt |
+| 8 | Titan's Breach, The Dread Court, The Prime Foundry |
+| 9 | The Overgrown Crypt, Rimefather's Hall |
 | 10 | The Abyssal Gate, Halls of Cinder, The Hollow Throne, Riftbloom Hollow |
 | 11 | Primordial Grove |
 | 12 | Dead Observatory |
@@ -49,4 +53,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | none |
 | 20 | Convergence |
 
-15 dungeons; 4 meet the phase 8 standard; 10 of 20 danger levels have no dungeon.
+19 dungeons; 8 meet the phase 8 standard; 9 of 20 danger levels have no dungeon.

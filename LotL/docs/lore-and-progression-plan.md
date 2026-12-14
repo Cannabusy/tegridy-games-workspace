@@ -92,3 +92,17 @@ in her pocket dimension (Pocket Dim) between fights. So the Architect's collecti
 incursions tore open; the demon is why the worlds are breaking, the Architect is who keeps them.
 Event bosses each get their own dungeon; higher-tier dungeons can also drop from elites at high
 danger; no placeholder art (Register 3 M1-M6).
+
+## World event bosses' own dungeons (2026-12-14, built; Register 3 M5)
+
+Every world event boss came through an incursion: the demon's tearing of the worlds drops a
+lord of some other world into ours. Slain, it leaves the tear open behind it for two minutes,
+and the way leads to the world it ruled. No text says so; the portal, the boss and the loot do.
+
+| Event boss | Its dungeon (danger) | Who waits | Lore touches |
+|---|---|---|---|
+| The Rift Titan | Titan's Breach (8) | Gharak the Riftborn; Korrgath, Titan of the Breach | The Titan we fight is one of Korrgath's brood. Three Breach Anchors hold the tear open. Worldsplitter, Ring of the Colossus, Heart of the Mountain |
+| The Dread Sovereign | The Dread Court (8) | The Herald of Ash; the Sovereign, Enthroned | The Sovereign rules a court of the demon's vassals; three seals keep the throne. Crown of the Unbowed, Signet of Conquest, the Bloodbound pieces |
+| Golem Prime | The Prime Foundry (8) | The Overseer; Golem Prime, Heart of the Forge | A foundry whose makers are long gone; the machines kept building. The Mechanist pieces, Unbroken Wall, Command Insignia |
+| Rimefather (Frostfall) | Rimefather's Hall (9) | Hoarfang, the Old Bear; Rimefather, King of the Long Winter | A winter that froze time: Hoarfang drops Yesterday, Rimefather drops Tomorrow. Light the three Frozen Hearths. Eternal Plate, Glass Halo |
+| Vaela, the Thornmother, Solgarath, the Hollow Harvester | to build | | Solgarath's world is the dinosaurs' (the pet sheets' raptors and armoured rex) |

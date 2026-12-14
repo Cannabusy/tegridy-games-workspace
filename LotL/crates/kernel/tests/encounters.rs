@@ -349,6 +349,10 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("convergence", ["rift-guardian", "convergent-entity", "world-fragment", "architects-hand", "the-arbiter", "the-architect"]),
         ("primordial-grove", ["dire-wolf", "thornbeast", "wild-guardian", "sky-predator", "the-ancient-stag", "the-first-beast"]),
         ("crownless-keep", ["fallen-knight", "royal-archer", "grave-mage", "executioner", "the-usurper", "the-fallen-king"]),
+        ("titans-breach", ["orc-skullcrusher", "hobgoblin-brute", "goblin-quillshot", "orc-bonecaller", "gharak-the-riftborn", "korrgath"]),
+        ("dread-court", ["demon-spawn", "infernal-knight", "abyssal-shade", "hellbeast", "herald-of-ash", "dread-sovereign-enthroned"]),
+        ("prime-foundry", ["foundry-sentinel", "spark-wisp", "bloodrock-golem", "renegade-hammer", "the-overseer", "golem-prime-forge"]),
+        ("rimefathers-hall", ["zombie-frostbitten", "rimeclaw-bear", "frostbite-hound", "snowpelt-tiger", "hoarfang", "rimefather-enthroned"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -500,7 +504,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -660,6 +664,19 @@ fn the_crownless_keep_bosses_play_their_phases() {
     assert!(in_order(&r) && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 150);
     let r = run_boss("the-fallen-king", 13, 150);
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 4 && r.untouchable > 30 && r.pools >= 1 && r.bullets <= 340);
+}
+
+/// The world event bosses' own dungeons (Register 3 M5): every miniboss plays both phases and
+/// calls its adds; every boss plays its four, calls adds and shields itself.
+#[test]
+fn the_event_dungeon_bosses_play_their_phases() {
+    for (mini, boss, danger) in [("gharak-the-riftborn", "korrgath", 8), ("herald-of-ash", "dread-sovereign-enthroned", 8), ("the-overseer", "golem-prime-forge", 8), ("hoarfang", "rimefather-enthroned", 9)] {
+        let r = run_boss(mini, danger, 40);
+        assert!(in_order(&r) && r.began.len() == 2, "{mini}: {:?}", r.began);
+        let r = run_boss(boss, danger, 30);
+        println!("{boss}: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+        assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 0, "{boss}");
+    }
 }
 
 /// A boss that changed form is credited as the row it began as: the First Beast falls as a

@@ -332,11 +332,23 @@ beast keeps its idle, a casting one its attack, and the corpse fades on its idle
 | Wild Guardian | `grove-wild-guardian`: pet sheet `beast-mammoth` | real art |
 | Sky Predator, The First Beast (bird form) | `imp` | missing: no bird of prey in the repo; needs Austin's bird sheets from the archives |
 | Shots `thorn`, `feather` | plain shapes | missing |
-| Devices `bramble-thicket`, `elder-root` | plain markers | missing |
+| Devices `bramble-thicket`, `elder-root` | PVFX `nature/poison-cloud` (fitted), `nature/bloom-heal` (`tools/import_vfx.py`) | real art since 2026-12-14 |
 | Fallen Knight, Royal Archer, Grave Mage, Executioner, Spectral Soldier, The Usurper, The Fallen King | black-knight, shade-archer, skeleton-mage, skeleton-berserker, grave-knight, dread-knight, death-lord | real undead knight and skeleton art that fits the Keep; kept |
-| Devices `grave-mist`, `royal-banner` | plain markers | missing |
+| Devices `grave-mist`, `royal-banner` | PVFX `shadow/necro-summon-circle` (fitted), `status/power-up-aura` | real art since 2026-12-14 |
+| Devices `observatory-instrument`, `containment-control` (older objectives) | PVFX `arcane/mana-shield`, `ui/waypoint-beacon` | real art since 2026-12-14 |
 
 The asset archives (Herosmith and 2D packs) sit in Austin's "Land of the Lost" project
 library, hundreds of MB each, too large to open from the main chat. Austin's other GitHub
-repositories were searched too (2026-12-14): no bird art there. Bird sheets and device pictures
-need those archives, or Austin uploading the few files.
+repositories were searched too (2026-12-14): no bird art there. Bird sheets and the two shot
+pictures need those archives, or Austin uploading the few files. Device pictures reuse the
+PVFX effects already in `art-src/vfx/pvfx` (every effect there is now in use at least once).
+
+## World event bosses' dungeons art (2026-12-14, main chat, Register 3 M5)
+
+Everything is real art already in the pack. Enemies reuse shipped skins (ogre, hobgoblin,
+demon-lord, dread-knight, golem, iron-warden, arcane-elemental, winter-walker) and two new pet
+sheet skins from `tools/beast_skins.py`: `snowpelt-tiger` (`beast-white-tiger`, 1.7 tiles) and
+`hoarfang` (`beast-polar-bear`, 2.8 tiles, 1.15x). Devices from `tools/import_vfx.py`:
+`breach-anchor` arcane/portal-summon, `sovereign-seal` shadow/hex-sigil, `forge-core`
+lightning/storm-field, `frozen-hearth` fire/ground-flames, `black-ice` smoke/ash-drift (fitted).
+Hazards reuse `rift-tear`, `fire-pool`, `scorch`. Shots are all existing ones.

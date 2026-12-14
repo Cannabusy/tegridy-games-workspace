@@ -284,7 +284,7 @@ Register 2 above is history. Austin's words: [integration-review-3-2026-12-14.md
   and each family's eighth id). Each class with its own weapon + ability family takes 16 ids. Ninja fits;
   4-6 more do not, unless they share families (Austin's dedupe goal) or the base id grows
   (a save-format and wire decision). Never renumber ids.
-- **Enemy kinds**: 32,000 max (protocol 89), 124 used. **Shots**: 1,024, 89 used. **Device kinds**: 511, 57 used. **Dungeons**: 64 max, 15 used (2026-12-14).
+- **Enemy kinds**: 32,000 max (protocol 89), 135 used. **Shots**: 1,024, 89 used. **Device kinds**: 511, 62 used. **Dungeons**: 64 max, 19 used (2026-12-14).
 - Per-class stat caps for elixirs are `class::ELIXIR_CAP` (Claude's numbers; Austin to tune).
 
 ## Open questions for Austin

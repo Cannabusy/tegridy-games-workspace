@@ -71,6 +71,19 @@ DEVICES = [
     ("set-spectral-king", "shadow/necro-summon-circle", True, 1.0),
     ("set-marshal", "status/target-mark", True, 1.0),
     ("ring-slipstream", "wind/whirlwind", False, 1.3),
+    # Dungeon objectives and hazards that were plain markers (main chat, 2026-12-14, Register 3 M2)
+    ("elder-root", "nature/bloom-heal", False, 1.4),
+    ("bramble-thicket", "nature/poison-cloud", True, 1.0),
+    ("royal-banner", "status/power-up-aura", False, 1.4),
+    ("grave-mist", "shadow/necro-summon-circle", True, 1.0),
+    ("observatory-instrument", "arcane/mana-shield", False, 1.3),
+    ("containment-control", "ui/waypoint-beacon", False, 1.6),
+    # World event bosses' own dungeons (Register 3 M5)
+    ("breach-anchor", "arcane/portal-summon", False, 1.6),
+    ("sovereign-seal", "shadow/hex-sigil", False, 1.4),
+    ("forge-core", "lightning/storm-field", False, 1.4),
+    ("frozen-hearth", "fire/ground-flames", False, 1.2),
+    ("black-ice", "smoke/ash-drift", True, 1.0),
 ]
 
 

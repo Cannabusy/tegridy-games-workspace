@@ -1351,16 +1351,19 @@ fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
 
     // Keys cost more the harder the dungeon, and the shop asks more than the Market's guide.
     let ds = &w.content.dungeons;
-    let keyed: Vec<_> = ds.iter().filter(|d| d.tier < 10).collect();
+    let keyed: Vec<_> = ds.iter().filter(|d| d.tier < 10 && d.keyed()).collect();
     for pair in keyed.windows(2) {
         if pair[1].tier > pair[0].tier {
             assert!(town::key_price(pair[1]) > town::key_price(pair[0]), "{} vs {}", pair[1].name, pair[0].name);
         }
     }
     for d in 0..ds.len() as u8 {
-        if !ds[d as usize].legendary && !ds[d as usize].overgrown() {
+        if ds[d as usize].keyed() {
             let worth = town::key_price(&ds[d as usize]);
             assert!(town::shop_cost(item::key(d), ds).unwrap() > worth);
+        } else if ds[d as usize].event {
+            // A world event boss's own dungeon: no key is sold.
+            assert!(town::shop_cost(item::key(d), ds).is_none() && !town::shop_catalogue(ds).contains(&(item::key(d) as u64)), "{}", ds[d as usize].name);
         }
     }
 }

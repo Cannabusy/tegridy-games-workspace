@@ -63,7 +63,7 @@ pub fn check(content: &Content, k: usize) -> Check {
         loot_rows: d.loot.len(),
         plan: d.loot.iter().any(|l| is_plan(l.def)),
         feat: content.feats.iter().any(|f| f.kind == crate::feat::DUNGEON && f.of as usize == k || f.kind == crate::feat::BOSS && f.of == d.boss),
-        way_in: d.in_world || d.realm_elites.is_some() || d.legendary || d.overgrown() || !d.dropped_by.is_empty() && d.drop_per_1000 > 0 || content.dungeons.iter().any(|o| o.next == Some(k as u8)),
+        way_in: d.in_world || d.realm_elites.is_some() || d.event && !d.dropped_by.is_empty() || d.legendary || d.overgrown() || !d.dropped_by.is_empty() && d.drop_per_1000 > 0 || content.dungeons.iter().any(|o| o.next == Some(k as u8)),
     }
 }
 
