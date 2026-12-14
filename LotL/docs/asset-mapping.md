@@ -61,6 +61,56 @@ weapon Shadow, Behind, body, weapon Front.
 The cloak tier order (plain to ornate) is Claude's proposal, not Austin's: change the list in
 `tools/import_cloak_icons.py`.
 
+### Top-tier icons (T7-T10, UT), 2026-12-14
+
+Families that showed their T6 picture tinted. Claude's picks, on Austin's go-ahead ("Claude
+proposes, you swap later"); tier order is not his. `tools/import_tier_icons.py` (`PICKS`),
+copies under `art-src/icons/tiers/<pack>/`. Every family now has its own picture for every
+tier it can drop; the tint (`assets.rs` `HIGH_TINT`) remains only as a fallback.
+
+| Production key | Original file | Archive folder |
+|---|---|---|
+| `Sword/7` | `Icon40.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Sword/8` | `Icon42.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Sword/9` | `Icon43.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Sword/10` | `Icon48.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Sword/UT` | `Icon46.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Blade/7` | `Icon18.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Blade/8` | `Icon35.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Blade/9` | `Icon14.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Blade/10` | `Icon23.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Blade/UT` | `Icon31.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Greatsword/7` | `Icon38.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Greatsword/8` | `Icon47.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Greatsword/9` | `Icon27.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Greatsword/10` | `Icon2.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Greatsword/UT` | `Icon34.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent |
+| `Bow/7` | `Icon1.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-996288-free-bow-and-crossbow-pixel-art-icons/PNG/Transperent |
+| `Bow/8` | `Icon19.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-996288-free-bow-and-crossbow-pixel-art-icons/PNG/Transperent |
+| `Bow/9` | `Icon15.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-996288-free-bow-and-crossbow-pixel-art-icons/PNG/Transperent |
+| `Bow/10` | `Icon12.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-996288-free-bow-and-crossbow-pixel-art-icons/PNG/Transperent |
+| `Bow/UT` | `Icon13.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-996288-free-bow-and-crossbow-pixel-art-icons/PNG/Transperent |
+| `Katana/10` | `Icon_4_10.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-977974-100-pixel-art-weapon-icon-pack-4/Icons |
+| `Katana/UT` | `icon_32_2_30.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-547388-32x32-pixel-art-weapons-free-collection/Icons |
+| `Pistol/8` | `Pistol-2.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Pistol/9` | `Pistol-1.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Pistol/10` | `Pistol-5.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Pistol/UT` | `SMG-1.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Rifle/8` | `M4A1.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Rifles/Png |
+| `Rifle/9` | `M82_Barrett.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Sniper_Rifles/Png |
+| `Rifle/10` | `AWP.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Sniper_Rifles/Png |
+| `Rifle/UT` | `Gauss_Gun.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Others/Png |
+| `Relic/7` | `Icon25.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Abilities/32x32/craftpix-net-572657-magic-artifacts-pixel-art-icons/PNG/Transperent |
+| `Relic/8` | `Icon28.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Abilities/32x32/craftpix-net-572657-magic-artifacts-pixel-art-icons/PNG/Transperent |
+| `Relic/UT` | `Icon47.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Abilities/32x32/craftpix-net-572657-magic-artifacts-pixel-art-icons/PNG/Transperent |
+| `Speedloader/7` | `Amo5.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Speedloader/8` | `Amo6.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Speedloader/UT` | `Amo3.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Grenade/7` | `Icon_5_66.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-196353-100-pixel-art-weapon-icons-pack-5/Icons |
+| `Grenade/8` | `Icon_5_67.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-196353-100-pixel-art-weapon-icons-pack-5/Icons |
+| `Grenade/UT` | `Icon_5_69.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-196353-100-pixel-art-weapon-icons-pack-5/Icons |
+| `Robe/UT` | `Icon43.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Armor/32x32/craftpix-net-316145-cuirass-rpg-pixel-art-icons/PNG/Transperent |
+
 ## World art
 
 | Production file | Original file | Pack |
@@ -69,10 +119,6 @@ The cloak tier order (plain to ornate) is Claude's proposal, not Austin's: chang
 
 ## Still open (Austin's call)
 
-- **T7-T10 / UT icons** still drawn as tinted T6 art: weapons Sword, Blade, Bow, Greatsword
-  (T7-T10, UT), Katana (T10, UT), Pistol and Rifle (T8-T10, UT); abilities Relic, Speedloader,
-  Grenade (T7, T8, UT); Robe UT. Choosing which picture is which tier is a judgment from looks,
-  so it waits for his picks (item viewer) or his go-ahead for Claude's proposals.
 - **Sheath** (Samurai ability): no sheath or scabbard art anywhere in the archive.
 - Real class sprites (Austin's own Herosmith builds, ideally with layers on for run-and-shoot).
 - The archive's fourteen nested RARs that failed to extract (`Metadata/errors.txt`).

@@ -82,8 +82,9 @@ in phase 6, keeping their value. He also wants the local item viewer folded into
 client so there is one app for testing, editing and item design (directive 7.8 item editor).
 
 **Art from Austin's asset archive (2026-12-14)**: Herosmith stand-ins for the fourteen new
-classes, Cloak icons, ore vein world art. Still waiting on Austin: T7-T10/UT icons for the
-families that show tinted T6 art, Sheath icons (no art), real class sprites. Status and the
+classes, Cloak icons, ore vein world art, T7-T10/UT icons for every family that showed tinted T6 art
+(Claude's picks, Austin swaps any he dislikes). Still waiting on Austin: Sheath icons (no art),
+real class sprites. Status and the
 file mapping: [asset-mapping.md](asset-mapping.md).
 
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,

@@ -72,9 +72,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   **combat timer** ("Combat  7 s" and a draining bar) is a small box in the view's top-right
   corner, left of the bug button, shown only in the Wilderness while the teleport is blocked;
   it flashes red when R is pressed too early.
-- Item slots show `Item::tier_label()` ("T9", "UT"); T7-T10, rings T4-T5 and UT use the T6
-  (Signet) picture tinted per tier (`assets.rs` `HIGH_TINT`) until Austin's icons arrive: a
-  key in `sprites/items/index.json` ("Sword/9", "Sword/UT") wins over the tint.
+- Item slots show `Item::tier_label()` ("T9", "UT"). Every family has its own picture for
+  each top tier (Austin's from his review, Claude's picks from his asset archive 2026-12-14,
+  `tools/import_tier_icons.py`); a key missing from `sprites/items/index.json` ("Sword/9")
+  falls back to the T6 picture tinted per tier (`assets.rs` `HIGH_TINT`).
 - **Esc menu** (compact): Resume, Settings, Shop (Purchase Gold), Battle pass, Login calendar,
   Switch character, Log out, Quit game. A Pass button sits under the gold counter.
 - **One window at a time** (Austin 2026-12-13, `main.rs`, `last_windows`): station windows
@@ -143,6 +144,7 @@ Art comes from purchased packs (zips in the project files folder) and Austin's o
 | `compose_ranger.py --src <ranger 64px/iso> --out <dir>` | Flat sheets from the layered Herosmith Ranger pack (look + weapon), read by `import_art.py` as "hs_ranger" |
 | `make_veins.py` | Ore vein and coal seam world art (`props/veins.png`): `art-src/veins/rock.png` with the ore icon set in it |
 | `import_cloak_icons.py` | Cloak T0-T8 + UT icons from `art-src/icons/cloak/` |
+| `import_tier_icons.py` | T7-T10/UT icons for the families that had none (`PICKS`, sources in `art-src/icons/tiers/`) |
 | `import_pets.py --packs <dir>` | Pet sprites (reads the 73k-file mega pack zip directly) |
 | `import_decor.py` | Scenery props per region and dungeon style |
 | `import_space.py` | Login backdrop planets and asteroids |
