@@ -69,9 +69,13 @@ slice for phase 5 is Quarantine Sector (danger 4, Patient Zero), Dead Observator
 Astronomer) and Convergence (20, The Architect). Austin 2026-12-14 (addendum at the end of the
 directive file): the Abyss always stays as the realm-close finale; danger scales smoothly 1-20
 and the world grows to fit; dimensions get procedural settings weighted by their name; the
-equipment architecture may change where play improves. The proposal for that (multi-family
-classes, four new weapon families, ability kinds, per-item definitions) awaits his yes:
-https://claude.ai/artifact/DMGwYrJPjM7xaFCFMKXe5H .
+equipment architecture may change where play improves. The equipment overhaul (multi-family classes, Axe, Hammer, Scythe, Shotgun,
+Crossbow revived, ability kinds, per-item definitions) is APPROVED with amendments:
+[equipment-review-2026-12-14.md](equipment-review-2026-12-14.md). Added work from it: review
+item id capacity before the content expansion (never renumber), engine-level rules for
+equipment swapping (active abilities, summons, forms, cooldowns, set bonuses, proc and
+projectile limits), alternative families dropping from T2-T3, Rogue + Crossbow and Assassin +
+Katana as experiments to test, a missing-asset manifest checked against the art archives.
 
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
    Unstable, Darkness, in-combat regeneration (knobs), armour-piercing and wall-passing shots,
