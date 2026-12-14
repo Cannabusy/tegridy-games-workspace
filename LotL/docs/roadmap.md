@@ -247,6 +247,13 @@ The open-work list from protocol 95 on is **[consolidated-requirements.md](conso
 Register 2 above is history. Austin's words: [integration-review-3-2026-12-14.md](integration-review-3-2026-12-14.md),
 [softcore-economy-directive-2026-12-14.md](softcore-economy-directive-2026-12-14.md).
 
+**Stability and economic integrity pass (2026-12-14, feature freeze until it ends).** Register 3
+S-items in consolidated-requirements.md. Done: S1-S6 (P0 integrity fixes), S7-S10 (Austin's
+rulings: permadeath destroys gear, insurance removed, no equipment buy limit, shop T0-T3).
+Next: P1 telemetry (admin gold, calendar gold), Market trade and price history, 64-bit prices,
+abuse guards, asset-path and load tests, then the audit package and calculator rebuilt from one
+commit. Dungeon work resumes after the pass.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the

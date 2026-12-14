@@ -72,7 +72,7 @@ numbers times `town::GOLD_SCALE`; item worths have their own table below.
 - Sells **everything** plain (`town::shop_catalogue`): potions, tinctures, every weapon /
   ability / armour / ring of every tier for every class (My class / All classes toggle), every
   non-legendary key, the Bank Expansion. Not: Gold Pouch, eggs, materials.
-- The Shop sells every tiered piece up to T10 but never Untiered items; every price is capped at `MAX_PRICE` (2B).
+- The Shop sells tiered equipment from T0 to T3 only (`town::SHOP_GEAR_MAX_TIER`, Austin 2026-12-14) and never Untiered items; consumables and utility goods are unchanged, and so are prices. Every price is capped at `MAX_PRICE` (2B).
 - Prices (`town::shop_cost`): gear and rings 2x their worth, keys 1.5x, potions 1,000,
   tinctures 5,000, bank expansion 750,000. Always above the Market default. Up to 100 consumables at a time.
 - **Never buys** anything.
@@ -90,7 +90,8 @@ After the OSRS Grand Exchange:
 - **Guide price** per item (`Exchange::guides`): seeded at its default worth, each trade pulls
   it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more
   waiting and 1/50 back toward the default, clamped 1/4..4x. Saved in `data/<world>/guides.tsv`.
-- **Buy limits** per account per item per 4 h (`town::buy_limit`: gear 8, keys 25, eggs 10,
+- **Buy limits** per account per item per 4 h (`town::buy_limit`: gear unlimited since
+  2026-12-14, Austin's ruling in the stability pass; keys 25, eggs 10,
   materials 2,000...). The counts move with the account's purse (`Exchange::move_limits` from
   `World::move_purse`), so a new or other character never gets fresh room (Austin 2026-12-13:
   limits were bypassed by making a character, buying, banking, deleting).

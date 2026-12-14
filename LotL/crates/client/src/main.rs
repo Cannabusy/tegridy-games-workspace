@@ -848,7 +848,6 @@ fn main() {
                         let mv = insurance::visit(g);
                         if mv.is_none() && !insure.open && want == "insurance" {
                             insure.space();
-                            insure.pick_all(g);
                         }
                         (mv, None)
                     } else if want == "prestige" {
@@ -1018,15 +1017,11 @@ fn main() {
                 g.action(link, ACT_PRESTIGE, stat, 0);
             }
             hud.busy |= over_ascend;
-            let (insure_at, insure_hover, over_insure) = insure.frame(&mut canvas, &art, g, &ev, view_w);
-            for at in insure_at {
-                g.action(link, ACT_INSURE, at, 0);
-            }
+            let over_insure = insure.frame(&mut canvas, &art, g, &ev, view_w);
             if std::mem::take(&mut insure.switch) {
                 g.action(link, ACT_MODE, 0, 0);
             }
             hud.busy |= over_insure;
-            let insure_tip = insure_hover.and_then(|code| ui::item_tip(g, code));
             missions::banner(&mut canvas, &art, g, view_w, now);
             if page == ui::Page::Closed && missions::pass_button(&mut canvas, &art, g, &ev) {
                 journeys.open_pass(false);
@@ -1094,7 +1089,7 @@ fn main() {
                 None => {}
             }
             // The item being carried, over every window.
-            ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), insure_tip.as_ref(), hud.item_tip.as_ref()]);
+            ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), hud.item_tip.as_ref()]);
             if let (true, Some(keys)) = (args.headless, &args.tip) {
                 let across = keys.split(',').count().max(1) as i32;
                 for (n, key) in keys.split(',').enumerate() {

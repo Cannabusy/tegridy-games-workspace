@@ -173,3 +173,7 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S4 | P0 Taking over a crashed world's account read its half-written batch | Fixed: `Store::take_over_read` finishes that world's journal first; test |
 | S5 | P0 Save files durable against power loss | Done: flushed before rename, folder flushed after (no test: needs a power cut) |
 | S6 | P1 Barter substitution after accept (finding 5) | Fixed: a moved offered item comes off the offer at the final accept too; test reproduced the swap |
+| S7 | Ruling: Permadeath destroys worn and carried gear, no 5-minute public bags, destroyed items in telemetry (findings 8) | Done: `fall_for_good` destroys and counts; tests |
+| S8 | Ruling: insurance removed; Softcore keeps worn gear, loses the rest (findings 7) | Done: `Command::Insure` does nothing, old cover paid back on load, agent window only converts mode; test |
+| S9 | Ruling: no equipment buy limit on the Market; abuse protection without economic limits | Limit removed (test); abuse guards come with the P1 work |
+| S10 | Ruling: NPC shop sells tiered gear T0 to T3 only, prices unchanged | Done: `town::SHOP_GEAR_MAX_TIER`; test |

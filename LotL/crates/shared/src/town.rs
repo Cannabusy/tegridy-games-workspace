@@ -149,9 +149,12 @@ pub const SHOP_RECALL_PRICE: i64 = 25_000;
 /// What the shop asks for a tincture.
 pub const SHOP_TINCTURE_PRICE: i64 = 5_000;
 
-/// Everything the Pocket Dim shop sells (Austin: every item in the game): consumables (the
-/// health potion as its stackable code), every weapon, ability, armour and ring of every
-/// tier (plain), the key of every dungeon that has one, and the bank expansion. Not the Gold
+/// The highest tier of ordinary equipment the shop sells (Austin, 2026-12-14 22:03 UTC).
+pub const SHOP_GEAR_MAX_TIER: u8 = 3;
+
+/// Everything the Pocket Dim shop sells: consumables (the health potion as its stackable
+/// code), every weapon, ability, armour and ring of tiers T0 to T3 (plain;
+/// `SHOP_GEAR_MAX_TIER`, Austin 2026-12-14), the key of every dungeon that has one, and the bank expansion. Not the Gold
 /// Pouch, pet eggs (the Pet Sitter sells those) or crafting materials (those are earned).
 /// Untiered items are never sold: they only drop.
 pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
@@ -169,7 +172,9 @@ pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
             all.push(g);
         }
     }
-    all.extend(item::all_gear().into_iter().filter(|&g| item::item(g).is_some_and(|it| !it.untiered())));
+    // Ordinary tiered equipment up to `SHOP_GEAR_MAX_TIER` only (Austin, 2026-12-14 22:03 UTC):
+    // higher tiers come from play, crafting and other players.
+    all.extend(item::all_gear().into_iter().filter(|&g| item::item(g).is_some_and(|it| !it.untiered() && it.tier <= SHOP_GEAR_MAX_TIER)));
     all.sort_unstable_by_key(|&g| item::list_order(g));
     all
 }
@@ -390,6 +395,8 @@ pub fn buy_limit(code: u64) -> u32 {
         return if code & !STACKABLE == 3 { 500 } else { 2_000 };
     }
     match item::item(code).map(|it| it.slot) {
+        // Equipment: no limit (Austin, 2026-12-14 22:03 UTC: unrestricted player trading).
+        Some(item::WEAPON | item::ABILITY | item::ARMOR | item::RING) => u32::MAX,
         Some(item::RESOURCE) => 2_000,
         Some(item::FOOD) => 200,
         Some(item::KEY) => 25,
@@ -442,7 +449,8 @@ mod tests {
         let shop = shop_catalogue(&dungeons);
         assert!(shop.contains(&(item::BANK_EXPANSION as u64)) && !shop.contains(&(item::GOLD_POUCH as u64)));
         for class in crate::class::PLAYABLE {
-            assert!(shop.contains(&item::weapon(class, 6)) && shop.contains(&item::armor(class, 1)));
+            assert!(shop.contains(&item::weapon(class, 3)) && shop.contains(&item::armor(class, 1)));
+            assert!(!shop.contains(&item::weapon(class, 4)), "T0-T3 only (Austin 2026-12-14)");
         }
         for &code in &shop {
             let cost = shop_cost(code, &dungeons).expect("priced");

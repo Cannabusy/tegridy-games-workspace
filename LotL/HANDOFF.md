@@ -3040,3 +3040,23 @@ Register 3 S1-S6 (consolidated-requirements.md). Each was reproduced by a failin
 Changed: `kernel/src/world.rs`, `kernel/src/exchange.rs`, `kernel/src/barter.rs`,
 `server/src/game.rs`, `server/src/store.rs`; new `kernel/tests/economic_integrity.rs`; docs
 consolidated-requirements.md (S1-S6), FINDINGS.md. No protocol change. No release.
+
+## Stability pass, part 2: Austin's rulings (2026-12-14, main chat)
+
+Register 3 S7-S10. Each has a test in `kernel/tests/economic_integrity.rs` that failed before.
+- **Permadeath** (`World::fall_for_good`): worn, carried and quick-slot items and carried coins
+  are destroyed in the step of the death; no public bags, no five-minute recovery. Coins count
+  as `gold_burned` and econ `gold_removed`, items as `lost_to_death`. Bank, pets, stations and
+  account progress stay. `PUBLIC_BAG_TTL` remains for other public bags.
+- **Insurance removed**: `Command::Insure` does nothing (`ACT_INSURE` still parses, so no protocol
+  bump). Saved cover from an older build is paid back into the bank at its old price on load
+  (`restore_insurance`, `World::insurance_refunded`, minted in the ledger). `fall_soft` no longer
+  keeps any pack item. The client's agent window now only converts Permadeath to Softcore.
+- **Market**: no buy limit on weapons, abilities, armour and rings (`town::buy_limit`). Other
+  limits (keys, eggs, materials) are unchanged. Abuse guards come with the P1 work.
+- **Shop**: tiered gear T0-T3 only (`town::SHOP_GEAR_MAX_TIER`); prices unchanged.
+- Changed test: `swapping_or_dropping_gear_at_the_moment_of_death_saves_and_copies_nothing`
+  now expects the permadeath items destroyed, not bagged.
+- Docs: gameplay.md (permadeath, insurance, mode table), economy.md (shop, buy limits),
+  vision-and-rules.md, consolidated-requirements.md, FINDINGS 7 and 8.
+

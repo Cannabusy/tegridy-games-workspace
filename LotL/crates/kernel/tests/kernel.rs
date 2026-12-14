@@ -1896,22 +1896,10 @@ fn elixirs_and_max_level_permadeath() {
     assert_eq!((me(&w).prestige, me(&w).elixirs), ([0; STAT_COUNT], [0; STAT_COUNT]));
     assert_eq!(me(&w).equip, item::starter(KNIGHT));
     assert!(me(&w).pack.iter().all(|&g| g == 0));
-    let public: Vec<_> = w.bags.iter().filter(|b| b.owner == PUBLIC).copied().collect();
-    let dropped: Vec<item::Gear> = public.iter().flat_map(|b| b.items).filter(|&g| g != 0).collect();
-    assert!(dropped.contains(&t6) && dropped.len() >= 4 + 12, "everything worn and carried: {dropped:?}");
-    assert!(public.iter().all(|b| b.pos.dist2(fell_at) <= (ONE as i64 * 2).pow(2)));
-    // Anyone may take from them: the other player stands on the first and takes a slot.
-    while !me(&w).alive() {
-        w.step();
-    }
-    let first = public[0].pos;
-    w.chars[other as usize].pos = first;
-    w.chars[other as usize].pack = [0; item::PACK_SLOTS];
-    let had: Vec<item::Gear> = w.bags.iter().filter(|b| b.owner == PUBLIC && b.pos == first).flat_map(|b| b.items).collect();
-    let pick = had.iter().position(|&g| g != 0).unwrap();
-    w.command(other, Command::MoveItem { from: item::AT_BAG + pick as u8, to: item::AT_PACK });
-    w.step();
-    assert_eq!(w.chars[other as usize].pack[0], had[pick]);
+    // Destroyed, not dropped (Austin 2026-12-14): nothing lies about for anyone to take.
+    assert!(!w.bags.iter().any(|b| b.owner == PUBLIC), "nothing is left in public bags");
+    assert!(w.chars.iter().all(|c| !c.equip.contains(&t6) && !c.pack.contains(&t6)), "the T6 weapon is gone");
+    let _ = (fell_at, other);
 }
 
 #[test]
@@ -2053,10 +2041,11 @@ fn market_lists_plain_limits_buys_and_pauses_the_away() {
     assert!(w.exchange.paused[ai]);
     w.chars[bi].bank = 100_000;
     w.ledger.gold_minted += 100_000 - START_GOLD;
-    // A buy for 20 swords is cut to the limit of 8; nothing trades while a is away.
+    // A buy for 20 swords stands whole (no equipment buy limit since Austin's ruling of
+    // 2026-12-14); nothing trades while a is away.
     run(&mut w, b, Command::Offer { slot: 0, code: sword, buy: true, qty: 20, price: 600 });
     let o = w.exchange.offers[bi][0];
-    assert_eq!((o.qty, o.done), (town::buy_limit(sword), 0));
+    assert_eq!((o.qty, o.done), (20, 0));
     w.exchange.check().unwrap();
     // a comes back: the sword sells at once, at the waiting buyer's price.
     w.set_online(a, true);
@@ -2085,7 +2074,7 @@ fn market_lists_plain_limits_buys_and_pauses_the_away() {
     assert_eq!(w2.guide(sword), w.guide(sword));
     assert_eq!(w2.tick as i64 - w2.away_since[a2 as usize], (86_400 + 10) * TICK_HZ as i64);
     let room = w2.exchange.buy_room(b2, sword, w2.tick as i64, BUY_WINDOW, town::buy_limit(sword));
-    assert_eq!(room, town::buy_limit(sword) - 8, "b already bought its 8");
+    assert_eq!(room, town::buy_limit(sword) - 20, "b's 20 still count, against no real limit");
 }
 
 #[test]
@@ -2210,7 +2199,7 @@ fn residents_only_sell_on_the_market() {
 
 /// Gold is coins (Austin, 2026-12-12): the bank's coins and the carried stack move at the
 /// chest, the account's whole purse follows the character played, dying costs no gold, and a
-/// permadeath leaves the carried coins on the ground for anyone, until the bag runs out.
+/// permadeath destroys the carried coins (Austin, 2026-12-14).
 #[test]
 fn coins_bank_purse_and_deaths() {
     use lw_kernel::class::*;
@@ -2274,9 +2263,8 @@ fn coins_bank_purse_and_deaths() {
     w.audit().unwrap();
     assert_eq!((w.chars[a as usize].purse(), w.chars[b as usize].purse()), (total, 0));
 
-    // A death costs no gold fee, but it is for good at any level (Austin, 2026-12-13): the
-    // carried coins go on the ground with the rest (the bank's stay), and are gone when the
-    // bag runs out.
+    // A death costs no gold fee, but it is for good at any level (Austin, 2026-12-13), and the
+    // carried coins are destroyed in that step (Austin, 2026-12-14); the bank's stay.
     let p2 = w.chars[a as usize].pack.iter().position(|&g| g == 0).unwrap();
     w.chars[a as usize].pack[p2] = item::coins(5_000);
     w.ledger.gold_minted += 5_000;
@@ -2290,13 +2278,8 @@ fn coins_bank_purse_and_deaths() {
     assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack_coins()), (banked, 0));
     let on_ground: i64 = w.bags.iter().flat_map(|b| b.items).filter_map(item::coins_of).sum();
     let carried = 5_000 + 25_000;
-    assert_eq!(on_ground, carried);
-    assert_eq!(w.money_supply(), money, "nothing is burned yet");
-    for _ in 0..lw_kernel::world::PUBLIC_BAG_TTL + 3 * TICK_HZ {
-        w.step();
-    }
-    w.audit().unwrap();
-    assert_eq!(w.money_supply(), money - carried, "the bag ran out, and its coins with it");
+    assert_eq!(on_ground, 0, "nothing is left on the ground");
+    assert_eq!(w.money_supply(), money - carried, "the carried coins are burned at once");
 }
 
 /// Residents anywhere inside a walled lair, alive boss and all, walk out through a doorway on
@@ -2349,10 +2332,10 @@ fn residents_walk_out_of_lairs_without_pacing() {
     }
 }
 
-/// The Insurance Agent (Austin 2026-12-13): only at the agent, 15% of stock value, one cover
-/// per item; insured items stay out of the death bags and come back, and the cover is used up.
+/// Insurance was removed (Austin, 2026-12-14): the agent takes no gold and covers nothing, and a
+/// permadeath destroys what was worn and carried.
 #[test]
-fn insurance_keeps_items_through_one_death() {
+fn insurance_is_gone_and_covers_nothing() {
     use lw_kernel::class::*;
     use lw_kernel::item;
     use lw_kernel::world::{Command, PUBLIC};
@@ -2361,46 +2344,26 @@ fn insurance_keeps_items_through_one_death() {
     w.set_online(id, true);
     let sword = item::weapon(KNIGHT, 6);
     let spare = item::weapon(KNIGHT, 3);
-    let ring = item::ring(ATT as u8, 2);
     let i = id as usize;
     w.chars[i].equip[0] = sword;
     w.chars[i].pack = [0; item::PACK_SLOTS];
     w.chars[i].pack[1] = spare;
-    w.chars[i].pack[2] = ring;
     w.chars[i].bank = 10_000_000;
     w.chars[i].recompute();
-    let cost = lw_kernel::town::insurance_cost(sword, &w.content.dungeons).unwrap();
-    assert_eq!(cost, lw_kernel::town::price_in(sword, &w.content.dungeons) * 15 / 100);
-    // Away from the agent nothing happens.
-    w.command(id, Command::Insure { at: 0 });
-    w.step();
-    assert!(w.insured[i].is_empty());
     w.chars[i].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::INSURANCE);
     let burned = w.ledger.gold_burned;
     w.command(id, Command::Insure { at: 0 });
-    w.command(id, Command::Insure { at: 0 });
     w.command(id, Command::Insure { at: item::AT_PACK + 1 });
     w.step();
-    assert_eq!(w.insured[i], vec![sword, spare], "one cover per item");
-    let spare_cost = lw_kernel::town::insurance_cost(spare, &w.content.dungeons).unwrap();
-    assert_eq!(w.ledger.gold_burned - burned, (cost + spare_cost) as _);
-    assert_eq!(w.chars[i].bank, 10_000_000 - cost - spare_cost);
-    // Coins can't be insured.
-    w.chars[i].pack[3] = item::coins(500);
-    w.command(id, Command::Insure { at: item::AT_PACK + 3 });
-    w.step();
-    assert_eq!(w.insured[i].len(), 2);
-    // Death: the sword comes back worn, the spare in the pack, the ring drops.
+    assert!(w.insured[i].is_empty());
+    assert_eq!((w.ledger.gold_burned, w.chars[i].bank), (burned, 10_000_000));
     w.chars[i].level = 5;
     w.chars[i].status = [0; lw_kernel::status::COUNT];
     w.wound(id, 1_000_000);
-    assert_eq!(w.fallen.last().unwrap().kept, 2);
-    assert_eq!(w.chars[i].equip[0], sword);
-    assert_eq!(w.chars[i].pack[0], spare);
-    assert_eq!(w.chars[i].level, 1);
-    let dropped: Vec<item::Gear> = w.bags.iter().filter(|b| b.owner == PUBLIC).flat_map(|b| b.items).filter(|&g| g != 0).collect();
-    assert!(dropped.contains(&ring) && !dropped.contains(&sword) && !dropped.contains(&spare));
-    assert!(w.insured[i].is_empty(), "the cover is used up");
+    assert_eq!(w.fallen.last().unwrap().kept, 0);
+    assert_eq!(w.chars[i].equip, item::starter(KNIGHT));
+    assert_eq!(w.chars[i].pack, [0; item::PACK_SLOTS]);
+    assert!(!w.bags.iter().any(|b| b.owner == PUBLIC));
 }
 
 /// Fortunate rolls at most 10% a piece; an Elixir of Fortune adds 15% for 30 minutes of play.

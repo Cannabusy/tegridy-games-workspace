@@ -570,7 +570,7 @@ fn a_potion_of_recall_leads_back_to_where_you_died_or_left_from() {
     w.step();
     assert_eq!((w.chars[id as usize].pos, w.chars[id as usize].pack[0]), (out, 0), "back, and the potion is gone");
     assert!(!w.can_recall(id), "one trip a potion");
-    // Dying there: the gear falls where it fell, and a potion leads back to it.
+    // Dying there: the gear is destroyed (Austin 2026-12-14), and a potion still leads back.
     for _ in 0..70 {
         w.step();
     }
@@ -588,7 +588,7 @@ fn a_potion_of_recall_leads_back_to_where_you_died_or_left_from() {
     w.command(id, Command::UseItem { slot: 0 });
     w.step();
     assert_eq!(w.chars[id as usize].pos, out);
-    assert!(w.bags.iter().any(|b| b.pos.dist2(out) < lw_kernel::fx::sq(lw_kernel::fx::tiles(3)) && b.items.contains(&sword)), "what it dropped is there to pick up");
+    assert!(!w.bags.iter().any(|b| b.items.contains(&sword)), "what it wore was destroyed, not dropped");
     // It does nothing outside Pocket Dim.
     w.chars[id as usize].pack[0] = potion;
     (w.chars[id as usize].recall_to, w.chars[id as usize].recall_tag) = (out, w.place_tag(out));

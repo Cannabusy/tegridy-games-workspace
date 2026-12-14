@@ -966,13 +966,14 @@ no repair fee; carried coins stay in the pack. Pets and stations are untouched.
 max-level grace period): anywhere (`World::permadeath`, `permadeath_at` is the place hook and
 is true everywhere), every player death is for good (`World::fall_for_good`), so the ordinary
 death above is now only the residents':
-- Everything worn, in the pack and in the quick slots drops in **public bags** (owner
-  `world::PUBLIC`, 8 items a bag in a small ring round the spot, `PUBLIC_BAG_TTL` 5 min) that
-  any player can see and open; `World::public_rev` makes the server resend every inventory.
+- Everything worn, in the pack and in the quick slots, coins included, is **destroyed** in the
+  step of the death (Austin 2026-12-14, stability pass): no public bags, no five-minute recovery.
+  The coins count as gold removed and the items as lost to death in the economy telemetry
+  (`econ.by[PERMADEATH]`, `ledger.gold_burned`).
 - Prestige picks and elixirs are wiped; the character keeps its slot and starts again at level
   1, XP 0, starter gear. (Characters have no own names, so a "new" one of the same class is the
   same slot; bank, its coins, pets and stations are account things and stay. Coins carried in
-  the pack drop with the rest.)
+  the pack are destroyed with the rest.)
 - What it was goes to `World::fallen`; the server writes it to the account's **Graveyard**
   (`server/src/graveyard.rs`: `<accounts dir>/graveyard/<account>.tsv`, one line each: time,
   class, level, prestige picks, elixirs, kills, place) and tells the player in chat.
@@ -981,17 +982,11 @@ death above is now only the residents':
   "FALLEN FOR GOOD" and the Stats tab always shows "Permadeath".
 - Residents (bots) never permadie. Test: `elixirs_and_max_level_permadeath` (kernel; it now
   kills a level 3 character).
-- **Insurance** (Austin 2026-12-13; the Insurance Agent in Pocket Dim, `town::INSURANCE`):
-  Space there, pick worn or pack items, pay `INSURANCE_PCT` 15% of each item's stock value
-  (`town::insurance_cost` = `price_in` of the item as it is, rarity and enchantments included;
-  burned as a gold sink). On a permadeath insured items stay out of the bags and come back
-  (worn ones worn, replacing the starter piece; the rest in the pack). **One death per cover**
-  (Claude's pick: permanent cover for 15% once would make permadeath toothless); the chat
-  notice says how many were kept. Cover is matched by value (`World::insured`, saved as
-  `insured=` hex codes): an item sold, traded or changed (forged, re-enchanted: it is worth more)
-  loses it (`prune_insured`). Not coins, materials or consumables (`town::insurable`).
-  `Command::Insure { at }` / `ACT_INSURE`. Insured items show a green frame in the agent's window
-  and "Insured" in their tooltip. Test: `insurance_keeps_items_through_one_death`.
+- **Insurance was removed** (Austin 2026-12-14, stability pass: Softcore already protects worn
+  gear). `Command::Insure` does nothing; cover saved by an older build is paid back into the
+  bank at its old price on load (`restore_insurance`, `World::insurance_refunded`, minted in the
+  ledger). The Insurance Agent stays in Pocket Dim as the place to convert to Softcore. Test:
+  `insurance_is_removed_and_old_cover_is_paid_back`.
 
 Leaving alive (hideout, portal, recall, logout) is not a death: others see a beam, no corpse.
 
@@ -1037,8 +1032,8 @@ items, with no limit or tax between them.
 
 | | Permadeath | Softcore |
 |---|---|---|
-| Death | Everything worn and carried is left where it fell; level, prestige and elixirs are lost (`fall_for_good`) | The four worn pieces, level, experience, elixirs and prestige stay. **Everything else carried is destroyed in the step of the death**: the whole pack, its coins, the quick slots. It never touches the ground, so nobody can pick it up and a reconnect brings nothing back (`fall_soft`). The bank is untouched |
-| Insurance | An insured item stays | An insured pack item stays (the cover is used up) |
+| Death | Everything worn and carried is destroyed; level, prestige and elixirs are lost (`fall_for_good`) | The four worn pieces, level, experience, elixirs and prestige stay. **Everything else carried is destroyed in the step of the death**: the whole pack, its coins, the quick slots. It never touches the ground, so nobody can pick it up and a reconnect brings nothing back (`fall_soft`). The bank is untouched |
+| Insurance | Removed (2026-12-14) | Removed (2026-12-14) |
 | Rewards | 100% of everything | Experience 50%, rare loot 25% (see the multipliers) |
 | Graveyard | An entry | None |
 
@@ -1050,7 +1045,7 @@ its items are untouched.
 
 **Indicators.** Character cards say "Level N - Permadeath/Softcore" (seen on screen). Pointing
 at another player shows their mode over their name and title (`S_TITLES` now lists everyone
-online with a mode byte; not seen on screen with two clients). The Insurance window shows the
+online with a mode byte; not seen on screen with two clients). The agent's window shows the
 mode, "Softcore (converted)" after a conversion.
 
 **Reward multipliers** (`shared/src/tune.rs`, `Tune::mode_pct`): two pages of live knobs,

@@ -477,9 +477,10 @@ fn swapping_or_dropping_gear_at_the_moment_of_death_saves_and_copies_nothing() {
         until_up(&mut w, id);
         sound(&w, "after coming back");
     }
-    // Permadeath: the same commands; everything it had lies in public bags once, and the
-    // character holds only a starter kit.
-    let (mut w, id, worn, spare) = doomed(false);
+    // Permadeath (Austin 2026-12-14): the same commands; what it wore and carried is
+    // destroyed, never bagged, and the character holds only a starter kit.
+    let (mut w, id, _worn, spare) = doomed(false);
+    let bags = w.bags.len();
     w.wound(id, 100_000);
     w.command(id, Command::MoveItem { from: item::AT_EQUIP, to: item::AT_PACK });
     w.step();
@@ -488,9 +489,10 @@ fn swapping_or_dropping_gear_at_the_moment_of_death_saves_and_copies_nothing() {
         w.command(id, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK });
         w.step();
     }
-    assert_eq!((copies_of(&w, worn), copies_of(&w, spare)), (1, 1), "each thing exists once");
+    assert_eq!(copies_of(&w, spare), 0, "the carried T2 weapon is destroyed");
+    assert_eq!(w.bags.len(), bags, "and nothing is dropped for others");
     let c = &w.chars[id as usize];
-    assert!(!c.equip.contains(&worn) && !c.pack.contains(&worn) && !c.pack.contains(&spare), "and not on the dead: they cannot loot their own bags while down");
+    assert_eq!(c.pack, [0; item::PACK_SLOTS], "the pack is empty");
     sound(&w, "after a permadeath with commands in flight");
 }
 

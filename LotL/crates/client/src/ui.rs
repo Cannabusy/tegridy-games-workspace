@@ -1714,9 +1714,6 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     } else if it.slot == item::RING {
         lines.push(("Class: any".to_string(), 0x9DFF7A));
     }
-    if g.insured.contains(&code) {
-        lines.push(("Insured".to_string(), 0x9DFF7A));
-    }
     lines.push(price_line);
     let band = (it.mods.rarity > 0).then(|| it.rarity_color());
     Some(Tip { name, name_col: band.unwrap_or(FROST), band, lines })

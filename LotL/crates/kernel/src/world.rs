@@ -1157,6 +1157,8 @@ pub struct World {
     pub save_soon: bool,
     /// Goods from damaged saves that had nowhere to go (`pay_out_offer`): for the operators.
     pub unplaced: u64,
+    /// Gold paid back for insurance cover bought before insurance was removed.
+    pub insurance_refunded: i64,
     /// Who has hurt each wounded monster and how much (by monster index): who shares its
     /// loot and XP when it dies. Dropped when it dies or heals back to full.
     pub dealt: std::collections::HashMap<u32, Vec<(u32, i32)>>,
@@ -1594,6 +1596,7 @@ impl World {
             fallen: Vec::new(),
             save_soon: false,
             unplaced: 0,
+            insurance_refunded: 0,
             dealt: std::collections::HashMap::new(),
             portals: Vec::new(),
             instances,
@@ -1881,9 +1884,17 @@ impl World {
     }
 
     /// Put a saved character's insured items and Fortune time back (after `restore_character`).
+    ///
+    /// Insurance is gone (Austin, 2026-12-14 22:03 UTC: softcore already keeps what is worn).
+    /// Cover bought before is paid back into the bank at what it costs now, through the
+    /// ledger, and nothing stays insured.
     pub fn restore_insurance(&mut self, id: u32, saved: Vec<Gear>, luck_secs: u32) {
         self.insured[id as usize] = saved;
         self.prune_insured(id);
+        let refund: i64 = std::mem::take(&mut self.insured[id as usize]).iter().filter_map(|&g| town::insurance_cost(g, &self.content.dungeons)).sum();
+        self.chars[id as usize].bank += refund;
+        self.ledger.gold_minted += refund;
+        self.insurance_refunded += refund;
         let c = &mut self.chars[id as usize];
         c.luck = secs(luck_secs.min(item::LOOT_BOOST_SECS));
         c.inv_rev += 1;
@@ -1992,21 +2003,10 @@ impl World {
     /// back. Only what the Insurance Agent covers stays (and the cover is used up). The bank
     /// is not touched.
     fn fall_soft(&mut self, id: u32) {
-        self.prune_insured(id);
-        let mut cover = std::mem::take(&mut self.insured[id as usize]);
+        self.insured[id as usize].clear();
         let c = &mut self.chars[id as usize];
-        // Worn pieces that were insured use their cover up too: it was for this death.
-        for g in c.equip {
-            if let Some(p) = cover.iter().position(|&h| h == g && g != 0) {
-                cover.swap_remove(p);
-            }
-        }
         let (mut lost, mut coins) = (0u32, 0i64);
         for g in c.pack.iter_mut().filter(|g| **g != 0) {
-            if let Some(p) = cover.iter().position(|&h| h == *g) {
-                cover.swap_remove(p);
-                continue;
-            }
             coins += item::coins_of(*g).unwrap_or(0);
             lost += 1;
             *g = 0;
@@ -2047,62 +2047,29 @@ impl World {
     }
 
 
-    /// A permadeath: everything worn and carried is left on the ground where it fell, in bags
-    /// anyone may open; the character's prestige and elixirs are gone; and it starts over in
-    /// its slot at level 1 with a starter kit. What it was goes to `fallen`, for the Graveyard.
+    /// A permadeath (Austin, 2026-12-14 22:03 UTC): everything worn and carried (pack, coins,
+    /// quick slots) is destroyed for good in the same step; nothing is left on the ground. The
+    /// character's prestige and elixirs are gone and it starts over in its slot at level 1
+    /// with a starter kit. The bank and what the account keeps are untouched. What it was goes
+    /// to `fallen`, for the Graveyard; what was destroyed is counted in the statistics.
     fn fall_for_good(&mut self, id: u32, by: u32) {
-        // Insured items (the Insurance Agent) stay out of the bags and come back with the
-        // character; the cover is used up.
-        self.prune_insured(id);
-        let mut cover = std::mem::take(&mut self.insured[id as usize]);
-        let mut covered = |g: Gear| match cover.iter().position(|&h| h == g && g != 0) {
-            Some(p) => {
-                cover.swap_remove(p);
-                true
-            }
-            None => false,
-        };
+        self.insured[id as usize].clear();
         let c = self.chars[id as usize];
-        let kept_worn: [Gear; EQUIP_SLOTS] = std::array::from_fn(|k| if covered(c.equip[k]) { c.equip[k] } else { 0 });
-        let kept_pack: Vec<Gear> = c.pack.iter().copied().filter(|&g| covered(g)).collect();
-        let mut loot: Vec<Gear> = c.equip.iter().enumerate().filter(|&(k, _)| kept_worn[k] == 0).map(|(_, &g)| g).chain(c.pack.iter().copied()).filter(|&g| g != 0).collect();
-        for &g in &kept_pack {
-            if let Some(p) = loot.iter().position(|&h| h == g) {
-                loot.remove(p);
-            }
-        }
-        for &(kind, n) in c.quick.iter() {
-            loot.extend(std::iter::repeat(item::consumable(kind)).take(n as usize));
-        }
-        let left = loot.len() as u64;
-        self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: loot.len() as u32, kept: (kept_worn.iter().filter(|&&g| g != 0).count() + kept_pack.len()) as u32 });
-        // Health potions in the quick slots are a ledgered good: they leave the books here and
-        // come back as items whoever picks them up.
+        let held = c.equip.iter().chain(c.pack.iter()).filter(|&&g| g != 0);
+        let coins: i64 = held.clone().filter_map(|&g| item::coins_of(g)).sum();
+        let lost = held.count() as u64 + c.quick.iter().map(|q| q.1 as u64).sum::<u64>();
+        self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: lost as u32, kept: 0 });
+        // Health potions in the quick slots are a ledgered good, and so are carried coins.
         self.ledger.burned[POTION] += c.inv[POTION] as u64;
-        // Bags of eight, in a small ring round where it fell, so each can be stood on.
-        let tick = self.tick;
-        for (k, chunk) in loot.chunks(BAG_SLOTS).enumerate() {
-            let mut items = [0; BAG_SLOTS];
-            items[..chunk.len()].copy_from_slice(chunk);
-            let at = if k == 0 { c.pos } else { c.pos.step(((k as u32 * 65536 / 7) & 0xFFFF) as Angle, ONE as i64 * 3 / 2) };
-            let at = if terrain::blocked(self.terrain.at(at)) { c.pos } else { at };
-            self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL, tags: Default::default() });
-        }
-        self.public_rev += 1;
+        self.ledger.gold_burned += coins;
+        self.lost_to_death += lost;
         if let Some(e) = self.econ_of(id) {
-            e.lost_to_death += left;
+            e.lost_to_death += lost;
+            e.gold_removed += coins;
         }
         let c = &mut self.chars[id as usize];
         c.equip = item::starter(c.class);
         c.pack = [0; PACK_SLOTS];
-        for k in 0..EQUIP_SLOTS {
-            if kept_worn[k] != 0 {
-                c.equip[k] = kept_worn[k];
-            }
-        }
-        for (slot, g) in c.pack.iter_mut().zip(kept_pack) {
-            *slot = g;
-        }
         c.quick = [(0, 0); QUICK_SLOTS];
         c.inv[POTION] = 0;
         c.prestige = [0; STAT_COUNT];
@@ -5544,25 +5511,9 @@ impl World {
                 c.refresh();
             }
             // Only at the Insurance Agent, alive, one cover per item held.
-            Command::Insure { at } if in_town && c.alive() && c.pos.dist2(crate::town::station_at(self.terrain.lobby(), crate::town::INSURANCE)) <= sq(crate::town::STATION_REACH) => {
-                let g = match at as usize {
-                    k if k < EQUIP_SLOTS => c.equip[k],
-                    k if (AT_PACK as usize..AT_BAG as usize).contains(&k) => c.pack[k - AT_PACK as usize],
-                    _ => return,
-                };
-                let Some(cost) = town::insurance_cost(g, &self.content.dungeons) else { return };
-                let i = id as usize;
-                self.prune_insured(id);
-                let c = &self.chars[i];
-                let held = c.equip.iter().chain(c.pack.iter()).filter(|&&h| h == g).count();
-                if self.insured[i].iter().filter(|&&h| h == g).count() >= held || !self.chars[i].pay(cost) {
-                    return;
-                }
-                self.ledger.gold_burned += cost;
-                self.insured[i].push(g);
-                self.chars[i].inv_rev += 1;
-                self.exchange.rev[i] += 1;
-            }
+            // Insurance is no longer sold (Austin, 2026-12-14 22:03 UTC). The command stays
+            // on the wire for old clients and does nothing.
+            Command::Insure { .. } => {}
             Command::Deposit if in_town => {
                 let n = c.pack_coins();
                 for g in c.pack.iter_mut().filter(|g| item::coins_of(**g).is_some()) {

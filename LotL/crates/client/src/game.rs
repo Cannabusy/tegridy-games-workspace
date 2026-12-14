@@ -701,19 +701,6 @@ impl Game {
         (self.luck.0 as f64 - (now - self.luck.1)).max(0.0).ceil() as u32
     }
 
-    /// Which worn/pack slots (`item::AT_*` order, 0..24) hold an insured item: each insured
-    /// entry marks one slot holding that item.
-    pub fn insured_slots(&self) -> [bool; EQUIP_SLOTS + PACK_SLOTS] {
-        let mut left = self.insured.clone();
-        let mut out = [false; EQUIP_SLOTS + PACK_SLOTS];
-        for (k, g) in self.equip.iter().chain(self.pack.iter()).enumerate() {
-            if let Some(p) = left.iter().position(|h| h == g && *g != 0) {
-                left.swap_remove(p);
-                out[k] = true;
-            }
-        }
-        out
-    }
 
     // ---- Messages from the server ---------------------------------------------------------
 

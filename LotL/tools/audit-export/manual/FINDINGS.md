@@ -6,8 +6,8 @@ Found while preparing this package, read in the code at the exported commit. Sta
 4. **Possible unrecorded Market tax** when offers move between a player's characters (`World::move_purse` → `Exchange::hand_over` does not burn the `taxed` delta). Read in code, not reproduced.
 5. **Possible barter swap after accept** (`barter.rs::barter_finish` only `debug_assert`s the offered slot). Needs a test. **[Fixed 2026-12-14, S6: reproduced by `a_barter_never_hands_over_a_substitute`, then fixed in `barter_finish`.]**
 6. **A server crash inside the 20 s save window can undo a Softcore death** (`fall_soft` sets no `save_now`). **[Fixed 2026-12-14, S1: `World::save_soon`; test `a_softcore_death_is_saved_at_once`.]**
-7. **Permadeath drops stay recoverable for 300 s** in public bags (`PUBLIC_BAG_TTL`); the directive says they are lost.
-8. **Insurance keeps insured pack items through a Softcore death**, against the directive's "no protected slots".
+7. **Permadeath drops stay recoverable for 300 s** in public bags (`PUBLIC_BAG_TTL`); the directive says they are lost. **[Fixed 2026-12-14, S7, Austin's ruling: permadeath destroys worn and carried items, no bags; test `a_permadeath_destroys_what_was_worn_and_carried`.]**
+8. **Insurance keeps insured pack items through a Softcore death**, against the directive's "no protected slots". **[Fixed 2026-12-14, S8, Austin's ruling: insurance removed, old cover paid back; test `insurance_is_removed_and_old_cover_is_paid_back`.]**
 9. **Mode conversion has no server-side location check** (`World::switch_mode`; the confirmation is client-only) and no dated history entry.
 10. **The Market keeps no transaction or price history**; `World::restore_trade` silently drops offers it cannot restore. **[Restore fixed 2026-12-14, S2: test `restoring_market_offers_never_loses_what_they_hold`. History: see the P1 items.]**
 11. **No economic segregation by character mode exists** anywhere in Market, barter, bank, purse, shop or tax, as the directive asks. No test covers a cross-mode trade.

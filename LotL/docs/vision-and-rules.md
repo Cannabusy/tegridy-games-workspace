@@ -90,7 +90,7 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - **Bots never buy anything** on the Market (2026-12-12). They only sell, at stock (guide)
   prices: materials, eggs, keys and spare loot.
 - Market works like the OSRS Grand Exchange (2026-12-11): offer slots, price matching, 4 h buy
-  limits, a small tax sink, prices that drift with demand. Listed items have their enchantments
+  limits (none on equipment since 2026-12-14), a small tax sink, prices that drift with demand. Listed items have their enchantments
   wiped so listings stack.
 - Keys are priced and iconed by dungeon tier.
 - **Player trades carry items only, no gold** (2026-12-12): gold is not a physical item. If gold
