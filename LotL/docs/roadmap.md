@@ -66,7 +66,12 @@ Content to build toward is Austin's catalogue of 2026-12-14,
 [content-design-2026-12-14.md](content-design-2026-12-14.md): per-class special gear and sets,
 name ladders, 20 dungeons (danger 1-20), shared rings and sets, seasonal bosses. Its vertical
 slice for phase 5 is Quarantine Sector (danger 4, Patient Zero), Dead Observatory (12, The Last
-Astronomer) and Convergence (20, The Architect). Open points put to Austin are in the audit doc.
+Astronomer) and Convergence (20, The Architect). Austin 2026-12-14 (addendum at the end of the
+directive file): the Abyss always stays as the realm-close finale; danger scales smoothly 1-20
+and the world grows to fit; dimensions get procedural settings weighted by their name; the
+equipment architecture may change where play improves. The proposal for that (multi-family
+classes, four new weapon families, ability kinds, per-item definitions) awaits his yes:
+https://claude.ai/artifact/DMGwYrJPjM7xaFCFMKXe5H .
 
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
    Unstable, Darkness, in-combat regeneration (knobs), armour-piercing and wall-passing shots,
