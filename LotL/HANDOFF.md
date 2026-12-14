@@ -2051,3 +2051,10 @@ full original -> production mapping are in `docs/asset-mapping.md`.
 - Open for Austin: T7-T10/UT icons still tinted for several families, no Sheath art.
 - Checked headless: character screen (all twenty), Necromancer and Knight in a realm, veins at
   `--size 2560x1369`.
+
+### 2026-12-14: top-tier icons from the asset archive (no protocol change)
+
+Austin chose "Claude proposes, you swap later" for the tiers that still showed tinted T6 art.
+`tools/import_tier_icons.py` puts 40 pictures in the item atlas: Sword, Blade, Greatsword, Bow
+T7-T10 + UT, Katana T10 + UT, Pistol and Rifle T8-T10 + UT, Relic, Speedloader, Grenade T7, T8,
+UT, Robe UT. Sources copied to `art-src/icons/tiers/`; full mapping in docs/asset-mapping.md.

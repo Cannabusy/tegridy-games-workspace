@@ -74,8 +74,9 @@ classes, four new weapon families, ability kinds, per-item definitions) awaits h
 https://claude.ai/artifact/DMGwYrJPjM7xaFCFMKXe5H .
 
 **Art from Austin's asset archive (2026-12-14)**: Herosmith stand-ins for the fourteen new
-classes, Cloak icons, ore vein world art. Still waiting on Austin: T7-T10/UT icons for the
-families that show tinted T6 art, Sheath icons (no art), real class sprites. Status and the
+classes, Cloak icons, ore vein world art, T7-T10/UT icons for every family that showed tinted T6 art
+(Claude's picks, Austin swaps any he dislikes). Still waiting on Austin: Sheath icons (no art),
+real class sprites. Status and the
 file mapping: [asset-mapping.md](asset-mapping.md).
 
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
