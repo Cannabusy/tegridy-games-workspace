@@ -86,8 +86,8 @@ what memory, the wire, saves and records hold.
 | Items | see section 3 | | 2,048 base ids, tier byte | ~450 | saves |
 
 - **Bandwidth.** The widening used bits the records already carried, so an entity record is
-  still 9 bytes and a volley 13 (pinned by `message_sizes_are_pinned`). Measured on a local
-  server before and after: the same bytes a second. Three rare messages grew by one byte
+  still 9 bytes and a volley 13 (pinned by `message_sizes_are_pinned`), which is all a
+  snapshot's size depends on; no traffic capture was compared. Three rare messages grew by one byte
   each: the world event (15 to 16), a mission (3 a player), a boss or dungeon line of the
   Record window.
 - **Saves.** Nothing was renumbered; every number an old save holds reads as the same row.
