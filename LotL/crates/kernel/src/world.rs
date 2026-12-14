@@ -214,6 +214,12 @@ pub struct Character {
     /// One at a time: another replaces it.
     /// Set by an admin for testing: nothing hurts it, and its health and mana stay full.
     pub god: bool,
+    /// Softcore: death is not for good (`World::fall_soft`), drops are rarer, experience halved.
+    pub soft: bool,
+    /// Where a Potion of Recall takes it: the spot it last died at or went home from, and
+    /// what stood there (`World::place_tag`; 0: nowhere).
+    pub recall_to: V2,
+    pub recall_tag: u64,
     pub food: u8,
     pub food_ticks: u32,
     pub weapon: u8,
@@ -1662,6 +1668,9 @@ impl World {
             form_until: 0,
             form_hexed: false,
             god: false,
+            soft: false,
+            recall_to: V2::default(),
+            recall_tag: 0,
             dead_until: 0,
             last_hit: 0,
             combat_until: 0,
@@ -1820,6 +1829,45 @@ impl World {
         c.inv_rev += 1;
     }
 
+    /// What stands at `p`, as a number that changes when it is gone: a realm's island (its
+    /// seed) or an open dungeon instance (its seed, marked). 0 in Pocket Dim, the hideout and
+    /// anywhere a Potion of Recall cannot lead.
+    pub fn place_tag(&self, p: V2) -> u64 {
+        if self.terrain.in_hideout(p) || self.in_town(p) {
+            return 0;
+        }
+        if let Some(pk) = self.terrain.pocket_at(p) {
+            return self.instances.get(pk).filter(|i| i.open).map_or(0, |i| i.seed as u64 | 1 << 63);
+        }
+        match self.terrain.realm_of(p) {
+            Some(k) if self.realm_open(k) => self.terrain.realm_seeds[k] | 1,
+            _ => 0,
+        }
+    }
+
+    /// Remember where `id` stands as the place its Potion of Recall leads back to.
+    fn mark_recall(&mut self, id: u32) {
+        let p = self.chars[id as usize].pos;
+        let tag = self.place_tag(p);
+        if tag != 0 {
+            let c = &mut self.chars[id as usize];
+            (c.recall_to, c.recall_tag) = (p, tag);
+        }
+    }
+
+    /// Whether `id`'s Potion of Recall would work now: it stands in Pocket Dim, has a place
+    /// to go back to, that place still stands, and it has room.
+    pub fn can_recall(&self, id: u32) -> bool {
+        let c = &self.chars[id as usize];
+        if c.recall_tag == 0 || !self.in_town(c.pos) || self.terrain.in_hideout(c.pos) || self.place_tag(c.recall_to) != c.recall_tag {
+            return false;
+        }
+        match self.terrain.pocket_at(c.recall_to) {
+            Some(pk) => self.players_in(pk) < self.dungeon_cap(self.instances[pk].dungeon),
+            None => self.terrain.realm_of(c.recall_to).is_some_and(|k| self.realm_population(k) < self.tune.get(tn::REALM_CAP) as usize),
+        }
+    }
+
     /// An admin's free shop: put `count` of design `def` in `id`'s pack. Stacking things come
     /// as a stack (materials through the ledger), anything else as one piece. The name of
     /// what was given, or why not.
@@ -1868,13 +1916,60 @@ impl World {
     /// their levels.
     pub fn permadeath(&self, id: u32) -> bool {
         let c = &self.chars[id as usize];
-        c.kind == Kind::Visitor && self.permadeath_at(c.pos)
+        c.kind == Kind::Visitor && !c.soft && self.permadeath_at(c.pos)
     }
 
     /// Where a death is for good: everywhere for now. A safe area (an arena, say) would say
     /// false here.
     pub fn permadeath_at(&self, _p: V2) -> bool {
         true
+    }
+
+    /// A softcore death: what is worn stays, and so does what sits in the pack slots a key can
+    /// be bound to (`item::KEYED_PACK_SLOTS`) and the quick slots. The rest of the pack is left
+    /// where it fell, in bags anyone may open. Nothing else is lost: no level, no prestige.
+    fn fall_soft(&mut self, id: u32) {
+        let c = self.chars[id as usize];
+        let loot: Vec<Gear> = c.pack[item::KEYED_PACK_SLOTS..].iter().copied().filter(|&g| g != 0).collect();
+        if loot.is_empty() {
+            return;
+        }
+        let tick = self.tick;
+        for (k, chunk) in loot.chunks(BAG_SLOTS).enumerate() {
+            let mut items = [0; BAG_SLOTS];
+            items[..chunk.len()].copy_from_slice(chunk);
+            let at = if k == 0 { c.pos } else { c.pos.step(((k as u32 * 65536 / 7) & 0xFFFF) as Angle, ONE as i64 * 3 / 2) };
+            let at = if terrain::blocked(self.terrain.at(at)) { c.pos } else { at };
+            self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL, tags: Default::default() });
+        }
+        self.public_rev += 1;
+        let c = &mut self.chars[id as usize];
+        for g in c.pack[item::KEYED_PACK_SLOTS..].iter_mut() {
+            *g = 0;
+        }
+        c.inv_rev += 1;
+        self.sync_stock(id);
+    }
+
+    /// Switch `id` between permadeath and softcore: in Pocket Dim, and once per account, ever
+    /// (the switch is on the account's record, so no character of it can switch again).
+    pub fn switch_mode(&mut self, id: u32) -> bool {
+        let c = &self.chars[id as usize];
+        if c.kind != Kind::Visitor || !c.alive() || !self.in_town(c.pos) || self.mode_swapped(id) {
+            return false;
+        }
+        let l = self.legacy_mut(id);
+        l.mode_swapped = true;
+        l.rev += 1;
+        let c = &mut self.chars[id as usize];
+        c.soft = !c.soft;
+        c.inv_rev += 1;
+        true
+    }
+
+    /// Whether `id`'s account has used its one switch.
+    pub fn mode_swapped(&self, id: u32) -> bool {
+        self.legacies.get(id as usize).is_some_and(|l| l.mode_swapped)
     }
 
     /// A permadeath: everything worn and carried is left on the ground where it fell, in bags
@@ -3359,8 +3454,11 @@ impl World {
         }
         // Death: respawn in town later, losing half the crafting materials carried; never any
         // gold (Austin, 2026-12-12). A player's death is for good at any level (`fall_for_good`).
+        self.mark_recall(id);
         if self.permadeath(id) {
             self.fall_for_good(id, by);
+        } else if self.chars[id as usize].kind == Kind::Visitor {
+            self.fall_soft(id);
         }
         let c = &mut self.chars[id as usize];
         c.deaths += 1;
@@ -3850,6 +3948,7 @@ impl World {
     fn give_xp(&mut self, id: u32, xp: u32) {
         let tick = self.tick;
         let c = &mut self.chars[id as usize];
+        let xp = if c.soft { xp * SOFT_XP_PCT / 100 } else { xp };
         c.xp += xp * (100 + c.worn_sum(Effect::Xp).max(0) as u32) / 100;
         let before = c.level;
         while c.level < MAX_LEVEL && c.xp >= xp_need(c.level) {
@@ -3989,7 +4088,12 @@ impl World {
         for m in (0..3).filter(|&m| mats[m] > 0) {
             self.drop_material(who, at, m as u8, mats[m]);
         }
-        for id in drops.into_iter().chain(own).filter(|&id| id != 0) {
+        // Softcore: each thing falls far less often (potions aside).
+        let soft = self.chars[who as usize].soft;
+        for (n, id) in drops.into_iter().chain(own).enumerate().filter(|&(_, id)| id != 0) {
+            if soft && item::item(id).is_some_and(|it| it.slot != item::POTION) && below(mix(g ^ 0x50F7C0DE ^ (n as u64) << 8), 100) >= SOFT_LOOT_PCT {
+                continue;
+            }
             let c = &mut self.chars[who as usize];
             if c.kind == Kind::Visitor {
                 self.drop_item(who, at, id);
@@ -4898,6 +5002,7 @@ impl World {
                 if self.terrain.in_wilderness(c.pos) && tick < c.combat_until {
                     return;
                 }
+                self.mark_recall(id);
                 self.chars[id as usize].pos = self.spawn_point(id);
                 return;
             }
@@ -4962,6 +5067,18 @@ impl World {
                     let left = item::stack_count(g).saturating_sub(1);
                     c.pack[slot as usize] = if left == 0 { 0 } else { item::with_stack(g, left) };
                     c.eat(kind);
+                    return;
+                }
+                // A Potion of Recall: back to where it last died or went home from, if that
+                // place still stands. Otherwise the potion is kept.
+                if let Some(item::Item { slot: item::RECALL, .. }) = held {
+                    if self.can_recall(id) {
+                        let c = &mut self.chars[id as usize];
+                        c.pack[slot as usize] = 0;
+                        c.inv_rev += 1;
+                        c.pos = c.recall_to;
+                        c.recall_tag = 0;
+                    }
                     return;
                 }
                 // A plan is read: the account knows its blueprint from now on, and the paper is

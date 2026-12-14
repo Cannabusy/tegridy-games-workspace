@@ -998,6 +998,17 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
             h.world.chars[ch as usize].restore_food(kind, left);
         }
         h.world.chars[ch as usize].god = persist::take_field(&mut s.extra, "god").is_some();
+        h.world.chars[ch as usize].soft = persist::take_field(&mut s.extra, "soft").is_some();
+        // Where its Potion of Recall leads: kept across a login, useless once that place is gone.
+        let spot = persist::take_field(&mut s.extra, "recall").and_then(|v| {
+            let mut p = v.split(',');
+            Some((p.next()?.parse().ok()?, p.next()?.parse().ok()?, u64::from_str_radix(p.next()?, 16).ok()?))
+        });
+        let c = &mut h.world.chars[ch as usize];
+        match spot {
+            Some((x, y, tag)) => (c.recall_to, c.recall_tag) = (lw_kernel::fx::V2::new(x, y), tag),
+            None => c.recall_tag = 0,
+        }
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
         h.world.restore_prestige(ch, persist::parse_prestige(&saved));
@@ -1206,6 +1217,12 @@ fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let c = &world.chars[ch as usize];
     if c.food > 0 && c.food_ticks > 0 {
         out += &format!("\tfood={}:{}", c.food, c.food_ticks.div_ceil(lw_kernel::class::TICK_HZ));
+    }
+    if c.recall_tag != 0 {
+        out += &format!("\trecall={},{},{:x}", c.recall_to.x, c.recall_to.y, c.recall_tag);
+    }
+    if c.soft {
+        out += "\tsoft=1";
     }
     if c.god {
         out += "\tgod=1";
@@ -1659,6 +1676,9 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         }
         ACT_RECORD => h.world.ask_legacy(ch),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
+        ACT_MODE => {
+            h.world.switch_mode(ch);
+        }
         ACT_SPLIT => {
             if let Some(&amount) = SPLIT_AMOUNTS.get(b as usize) {
                 h.world.command(ch, Command::SplitCoins { slot: a, amount });
@@ -1747,6 +1767,7 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
             }
             let first = owners.mine(accounts, account).is_empty();
             let ch = new_visitor(h, accounts, acks, name, class);
+            h.world.chars[ch as usize].soft = mode == PLAY_NEW_SOFT;
             owners.of.insert(ch, account.to_string());
             // Starting gold is the account's, once: a second character does not bring more.
             if !first {

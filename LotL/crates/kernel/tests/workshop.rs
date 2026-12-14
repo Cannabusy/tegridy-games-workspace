@@ -541,3 +541,115 @@ fn the_free_shop_gives_every_design_and_god_mode_takes_no_harm() {
     w.step();
     assert!(!w.chars[id as usize].alive(), "and without it the same wound kills");
 }
+
+/// The Potion of Recall (Austin, 2026-12-14): back to where you last were, also after dying.
+#[test]
+fn a_potion_of_recall_leads_back_to_where_you_died_or_left_from() {
+    let (mut w, id) = world();
+    let potion = item::def_gear(w.content.items.by_key("potion-potion-of-recall").expect("the registry row").def);
+    assert_eq!(item::item(potion).unwrap().slot, item::RECALL);
+    assert!(lw_kernel::town::shop_cost(potion, &w.content.dungeons) == Some(lw_kernel::town::SHOP_RECALL_PRICE) && lw_kernel::town::shop_catalogue(&w.content.dungeons).contains(&potion));
+    let town = w.chars[id as usize].pos;
+    // Nowhere to go back to yet: the potion is kept.
+    w.chars[id as usize].pack[0] = potion;
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    assert!(w.chars[id as usize].pack[0] == potion && !w.can_recall(id));
+    // Out in the realm, then home by the recall key: the potion leads back to that spot.
+    let out = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
+    w.chars[id as usize].pos = out;
+    w.step();
+    w.command(id, Command::Recall);
+    w.step();
+    assert!(w.in_town(w.chars[id as usize].pos) && w.can_recall(id));
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    assert_eq!((w.chars[id as usize].pos, w.chars[id as usize].pack[0]), (out, 0), "back, and the potion is gone");
+    assert!(!w.can_recall(id), "one trip a potion");
+    // Dying there: the gear falls where it fell, and a potion leads back to it.
+    for _ in 0..70 {
+        w.step();
+    }
+    let sword = w.chars[id as usize].equip[0];
+    w.wound(id, 100_000);
+    for _ in 0..400 {
+        w.step();
+        if w.chars[id as usize].alive() {
+            break;
+        }
+    }
+    assert!(w.chars[id as usize].alive() && w.in_town(w.chars[id as usize].pos));
+    assert_eq!(w.chars[id as usize].recall_to, out);
+    w.chars[id as usize].pack[0] = potion;
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    assert_eq!(w.chars[id as usize].pos, out);
+    assert!(w.bags.iter().any(|b| b.pos.dist2(out) < lw_kernel::fx::sq(lw_kernel::fx::tiles(3)) && b.items.contains(&sword)), "what it dropped is there to pick up");
+    // It does nothing outside Pocket Dim.
+    w.chars[id as usize].pack[0] = potion;
+    (w.chars[id as usize].recall_to, w.chars[id as usize].recall_tag) = (out, w.place_tag(out));
+    w.command(id, Command::UseItem { slot: 0 });
+    w.step();
+    assert_eq!(w.chars[id as usize].pack[0], potion);
+    let _ = town;
+}
+
+/// Softcore (Austin, 2026-12-14): death keeps the gear, the key-bound pack slots and all
+/// progress, and drops the rest of the pack; experience is halved, drops are far rarer; and
+/// an account may switch a character's mode once, ever.
+#[test]
+fn softcore_keeps_gear_and_progress_and_pays_for_it_in_loot_and_xp() {
+    let (mut w, id) = world();
+    let out = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
+    assert!(w.permadeath(id), "a character is permadeath unless it chose otherwise");
+    // The switch: in Pocket Dim, once for the account.
+    assert!(w.switch_mode(id) && w.chars[id as usize].soft && !w.permadeath(id) && w.mode_swapped(id));
+    assert!(!w.switch_mode(id) && w.chars[id as usize].soft, "no way back");
+    assert!(lw_kernel::legacy::Legacy::load(&w.legacy(id).save()).mode_swapped, "saved on the account's record");
+    // A softcore death.
+    w.grant_maturity(id, 12, 3);
+    let worn = w.chars[id as usize].equip;
+    let (bound, loose) = (item::weapon(KNIGHT, 2), item::armor(KNIGHT, 2));
+    w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+    w.chars[id as usize].pack[item::KEYED_PACK_SLOTS - 1] = bound;
+    w.chars[id as usize].pack[item::KEYED_PACK_SLOTS] = loose;
+    w.chars[id as usize].pos = out;
+    for _ in 0..70 {
+        w.step();
+    }
+    let fallen = w.fallen.len();
+    w.wound(id, 100_000);
+    for _ in 0..400 {
+        w.step();
+        if w.chars[id as usize].alive() {
+            break;
+        }
+    }
+    let c = &w.chars[id as usize];
+    assert!(c.alive() && w.in_town(c.pos));
+    assert_eq!((c.level, c.equip, c.pack[item::KEYED_PACK_SLOTS - 1], c.pack[item::KEYED_PACK_SLOTS]), (12, worn, bound, 0));
+    assert_eq!(w.fallen.len(), fallen, "no Graveyard entry");
+    assert!(w.bags.iter().any(|b| b.items.contains(&loose) && !b.items.contains(&bound)), "the unbound slot's item lies where it fell");
+    // Half the experience of a permadeath character for the same kill, and a fraction of the loot.
+    let count = |soft: bool| {
+        let (mut w, id) = world();
+        w.chars[id as usize].soft = soft;
+        w.chars[id as usize].pos = out;
+        let (mut found, xp0) = (0usize, w.chars[id as usize].xp);
+        for n in 0..300u32 {
+            let m = w.spawn_monster(0, 6, lw_kernel::fx::V2::new(out.x + lw_kernel::fx::tiles(1), out.y));
+            w.monsters[m as usize].stun_until = u32::MAX;
+            w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+            w.strike(m, id, 1_000_000);
+            w.step();
+            found += w.bags.iter().map(|b| b.items.iter().filter(|&&g| g != 0 && item::item(g).is_some_and(|i| i.slot <= item::RING)).count()).sum::<usize>();
+            w.bags.clear();
+            w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+            let _ = n;
+        }
+        (found, w.chars[id as usize].xp - xp0 + w.chars[id as usize].level as u32 * 1_000_000)
+    };
+    let (hard, soft) = (count(false), count(true));
+    println!("300 kills: permadeath {} gear drops, softcore {}", hard.0, soft.0);
+    assert!(hard.0 >= 15 && soft.0 * 2 < hard.0 && soft.0 > 0 && soft.1 < hard.1, "{hard:?} {soft:?}");
+}

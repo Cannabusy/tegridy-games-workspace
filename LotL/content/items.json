@@ -425,6 +425,7 @@
     {"def": 556, "key": "tool-steel-rod", "name": "Steel Rod", "family": "Tool", "slot": "other", "class": "other", "version": 1},
     {"def": 557, "key": "tool-mystic-rod", "name": "Mystic Rod", "family": "Tool", "slot": "other", "class": "other", "version": 1},
     {"def": 558, "key": "tool-rift-rod", "name": "Rift Rod", "family": "Tool", "slot": "other", "class": "other", "version": 1},
+    {"def": 560, "key": "potion-potion-of-recall", "name": "Potion of Recall", "family": "Potion", "slot": "other", "class": "other", "version": 1},
     {"def": 576, "key": "key-16", "name": "Key", "family": "Key", "slot": "key", "class": "other", "version": 1},
     {"def": 577, "key": "key-17", "name": "Key", "family": "Key", "slot": "key", "class": "other", "version": 1},
     {"def": 578, "key": "key-18", "name": "Key", "family": "Key", "slot": "key", "class": "other", "version": 1},

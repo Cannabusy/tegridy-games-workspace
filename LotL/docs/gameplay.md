@@ -1018,6 +1018,39 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
+### Permadeath or softcore (protocol 94, Austin 2026-12-14)
+
+A character is one or the other, chosen on the new character screen (two buttons under
+"Create and play"; permadeath is the default and what every older character is).
+
+| | Permadeath | Softcore |
+|---|---|---|
+| Death | Everything worn and carried is left where it fell; level, prestige and elixirs are lost (`fall_for_good`) | Worn gear, the quick slots and the twelve key-bound pack slots are kept; the other eight pack slots are left where it fell; nothing else is lost (`fall_soft`) |
+| Experience | Full | Half (`config::SOFT_XP_PCT` 50) |
+| Loot | Full | Each thing a kill would drop falls one time in four, potions aside (`SOFT_LOOT_PCT` 25) |
+| Graveyard | An entry | None |
+
+The **Insurance Agent** in Pocket Dim shows the character's mode and switches it: once per
+account, ever, asked twice (`ACT_MODE`, `World::switch_mode`; the use is on the account's
+record, `Legacy.mode_swapped`, so no other character of the account can switch afterwards).
+Both numbers are Claude's provisional reading of "greatly reduced" and "half". Tested
+(`workshop.rs` `softcore_keeps_gear_and_progress_and_pays_for_it_in_loot_and_xp`: 300 kills
+gave 24 gear drops to a permadeath character and 8 to a softcore one); both screens seen.
+Not built: a mark on other players showing their mode; separate leaderboards.
+
+### Potion of Recall (protocol 94)
+
+Item slot `RECALL`, one id (`item::RECALL_POTION`), one to a pack slot; the Shop sells it for
+25K (provisional) and it trades on the Market. Double-clicked in Pocket Dim it takes the
+character back to **where it last left the world from**: the spot it died at, or the spot it
+pressed the recall key at (`Character.recall_to`, set by `World::mark_recall`). It works only
+while that place still stands and has room (`World::can_recall`: the same realm island, or
+the same open dungeon instance, compared by seed); otherwise the potion is kept. One trip a
+potion. The spot is saved with the character. So after a permadeath, a potion leads straight
+back to the bags. Tested (`a_potion_of_recall_leads_back_to_where_you_died_or_left_from`);
+icon is a drawn stand-in (`tools/make_plan.py`, key `recall`). A dungeon that closed after
+its last player died cannot be returned to.
+
 ### Content report (phase 8 tooling)
 
 `server --content-report --content content` prints [content-status.md](content-status.md):

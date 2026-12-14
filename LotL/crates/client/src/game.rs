@@ -283,6 +283,9 @@ pub struct Game {
     pub names: std::collections::HashMap<u16, String>,
     /// The titles worn on this world, by entity id (S_TITLES; `feat::title`'s number).
     pub titles: std::collections::HashMap<u16, u8>,
+    /// This character's mode: softcore, and whether the account's one switch is used.
+    pub soft: bool,
+    pub mode_swapped: bool,
     /// The mouse, in canvas pixels: the name of a character under it shows.
     pub mouse: (i32, i32),
     /// The admin panel's contents, when the server has sent them (admin accounts only), and a
@@ -442,6 +445,8 @@ impl Game {
             ignored: Vec::new(),
             names: std::collections::HashMap::new(),
             titles: std::collections::HashMap::new(),
+            soft: false,
+            mode_swapped: false,
             mouse: (-1000, -1000),
             restart: Default::default(),
             kicked: None,
@@ -749,6 +754,9 @@ impl Game {
                 self.insured = b.get(at + 3..at + 3 + 8 * count).map_or(Vec::new(), |r| r.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect());
                 if let Some(f) = b.get(at + 3 + 8 * count..at + 6 + 8 * count) {
                     self.food = (f[0], u16::from_le_bytes([f[1], f[2]]), arrival);
+                }
+                if let Some(&m) = b.get(at + 6 + 8 * count) {
+                    (self.soft, self.mode_swapped) = (m & 1 != 0, m & 2 != 0);
                 }
                 self.inv_seen = true;
                 self.bags = b[INV_HEAD + 1..]

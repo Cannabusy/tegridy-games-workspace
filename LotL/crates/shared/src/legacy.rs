@@ -57,6 +57,8 @@ pub struct Legacy {
     pub plans: std::collections::BTreeSet<DefId>,
     /// The title worn: a feat's row plus one (`feat::title`), 0 for none.
     pub title: u8,
+    /// The account has used its one switch between permadeath and softcore.
+    pub mode_swapped: bool,
 }
 
 /// The rank `points` have reached (0 to `MASTERY_RANKS.len()`).
@@ -70,7 +72,7 @@ fn map_text<K: std::fmt::LowerHex>(m: &BTreeMap<K, u32>) -> String {
 
 impl Legacy {
     pub fn is_plain(&self) -> bool {
-        self.items.is_empty() && self.bosses.is_empty() && self.dungeons.is_empty() && self.made.is_empty() && self.plans.is_empty() && self.title == 0 && self.mastery.iter().all(|&m| m == 0)
+        self.items.is_empty() && self.bosses.is_empty() && self.dungeons.is_empty() && self.made.is_empty() && self.plans.is_empty() && self.title == 0 && !self.mode_swapped && self.mastery.iter().all(|&m| m == 0)
     }
 
     /// Returns whether it is the first of its design.
@@ -141,6 +143,7 @@ impl Legacy {
         if self.title == 0 {
             self.title = other.title;
         }
+        self.mode_swapped |= other.mode_swapped;
         self.rev += 1;
     }
 
@@ -222,7 +225,7 @@ impl Legacy {
     pub fn save(&self) -> String {
         let mastery: Vec<String> = self.mastery.iter().map(|m| m.to_string()).collect();
         let plans: Vec<String> = self.plans.iter().map(|d| format!("{d:x}")).collect();
-        format!("{};{};{};{};{};{};{}", map_text(&self.items), map_text(&self.bosses), map_text(&self.dungeons), mastery.join(","), map_text(&self.made), plans.join(","), self.title)
+        format!("{};{};{};{};{};{};{};{}", map_text(&self.items), map_text(&self.bosses), map_text(&self.dungeons), mastery.join(","), map_text(&self.made), plans.join(","), self.title, self.mode_swapped as u8)
     }
 
     /// Reads `save`'s text leniently: anything unreadable is skipped.
@@ -243,6 +246,7 @@ impl Legacy {
         // And one from before protocol 91 no sixth: no plans read.
         l.plans = parts.get(5).map(|p| p.split(',').filter_map(|k| u32::from_str_radix(k.trim(), 16).ok()).collect()).unwrap_or_default();
         l.title = parts.get(6).and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+        l.mode_swapped = parts.get(7).is_some_and(|t| t.trim() == "1");
         l
     }
 }

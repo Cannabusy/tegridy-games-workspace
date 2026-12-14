@@ -260,6 +260,7 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
         item::RESOURCE => format!("res/{}", it.kind),
         item::FOOD => format!("food/{}", it.kind),
         item::PLAN => "plan".to_string(),
+        item::RECALL => "recall".to_string(),
         item::TOOL => format!("{}/{}", if it.kind == item::ROD { "rod" } else { "pick" }, it.tier),
         // A reskinned gun has a picture of its own.
         item::WEAPON if it.mods.variant > 0 => match item::variant_def(it.kind, it.mods.variant) {

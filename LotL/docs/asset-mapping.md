@@ -310,3 +310,5 @@ Telegraphs (warn-*) stay drawn shapes on purpose: they must match the attack's e
 Other effect packs in the archive without a licence file (DarkSpells, Dark_VFX, Fires,
 Thunder/Ice/Smoke/Fire/Hit_Effect, Holy_VFX, Acid_VFX, GameFX) were not used.
 
+
+Potion of Recall (protocol 94): drawn stand-in icon, key `recall` (`tools/make_plan.py`). Status: missing, stand-in in use.

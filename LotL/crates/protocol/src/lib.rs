@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 93;
+pub const PROTOCOL: u8 = 94;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -111,6 +111,9 @@ pub const ACT_INSURE: u8 = 8;
 pub const ACT_GATHER: u8 = 9;
 /// Ask for the account's permanent record (`S_LEGACY`): the Record window does, when open.
 pub const ACT_RECORD: u8 = 10;
+/// The Insurance Agent: switch this character between permadeath and softcore. Once per
+/// account, ever (`World::switch_mode`).
+pub const ACT_MODE: u8 = 11;
 pub const SPLIT_AMOUNTS: [i64; 6] = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;

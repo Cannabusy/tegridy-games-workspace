@@ -1021,6 +1021,9 @@ fn main() {
             for at in insure_at {
                 g.action(link, ACT_INSURE, at, 0);
             }
+            if std::mem::take(&mut insure.switch) {
+                g.action(link, ACT_MODE, 0, 0);
+            }
             hud.busy |= over_insure;
             let insure_tip = insure_hover.and_then(|code| ui::item_tip(g, code));
             missions::banner(&mut canvas, &art, g, view_w, now);

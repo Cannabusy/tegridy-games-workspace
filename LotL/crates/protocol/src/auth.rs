@@ -190,6 +190,9 @@ pub const PLAY_EXISTING: u8 = 0;
 pub const PLAY_NEW: u8 = 1;
 /// Play the character, creating it first if it does not exist. For bots and automatic tests.
 pub const PLAY_ANY: u8 = 2;
+/// A new character in softcore: `PLAY_NEW`, but death is not for good (`World::fall_soft`),
+/// drops are far rarer and experience is halved.
+pub const PLAY_NEW_SOFT: u8 = 3;
 
 /// The answer to a login, a failed play or a delete:
 /// `S_ACCOUNT, result`, and when signed in, the account and this world's roster (see `Roster`).

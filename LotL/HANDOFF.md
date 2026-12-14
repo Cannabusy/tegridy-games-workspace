@@ -2706,3 +2706,12 @@ docs/asset-mapping.md "Food icons".
   reach when `fit`. Devices without an entry still draw the marker. No protocol change.
 - New device or shot rows: add a pick to `DEVICES`/`SHOTS` in the tool and re-run it.
 
+
+## 2026-12-14: Potion of Recall and softcore (protocol 94)
+
+- Austin 13:37 UTC. `item::RECALL` (id 0x230), `World::place_tag/mark_recall/can_recall`,
+  `Character.recall_to/recall_tag` (save `recall=`). Softcore: `Character.soft` (save
+  `soft=1`), `PLAY_NEW_SOFT`, `World::fall_soft`, `config::SOFT_XP_PCT/SOFT_LOOT_PCT`,
+  `item::KEYED_PACK_SLOTS` 12, `World::switch_mode` + `Legacy.mode_swapped`, `ACT_MODE`,
+  client create screen buttons and the Insurance window's mode row. gameplay.md
+  "Permadeath or softcore", "Potion of Recall". 751 designs.

@@ -24,6 +24,9 @@ pub struct Insurance {
     pub open: bool,
     /// Slots picked (worn 0..4, then pack), waiting for the Insure button.
     pick: [bool; SLOTS],
+    /// The mode switch was clicked once (it asks twice), and then confirmed: sent by `main`.
+    confirm: bool,
+    pub switch: bool,
 }
 
 /// The agent's skin index, for warming the atlas.
@@ -101,7 +104,7 @@ impl Insurance {
         }
         let (cell, gap, cols) = (44, 6, 8);
         let w = cols * (cell + gap) - gap + 28;
-        let h = 44 + (cell + 20) + 3 * (cell + gap) + 96;
+        let h = 44 + (cell + 20) + 3 * (cell + gap) + 96 + 40;
         let (x, y) = ((view_w - w) / 2, (vh - h) / 2 - 30);
         let over = ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h;
         c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
@@ -151,7 +154,7 @@ impl Insurance {
             }
         }
         // The bill.
-        let foot = y + h - 82;
+        let foot = y + h - 122;
         let total: i64 = (0..SLOTS).filter(|&k| self.pick[k]).filter_map(|k| town::insurance_cost(held(g, k), &g.content.dungeons)).sum();
         let purse = g.trade.as_ref().map_or(0, |t| t.bank as i64) + g.pack.iter().filter_map(|&p| item::coins_of(p)).sum::<i64>();
         let n = self.pick.iter().filter(|&&p| p).count();
@@ -161,9 +164,19 @@ impl Insurance {
         c.text(small, x + w - 14 - small.width(&price), foot, &price, if total > purse { EMBER } else { RESIN });
         let mut out = Vec::new();
         let label = if n == 0 { "Insure".to_string() } else { format!("Insure {n}") };
-        if button(c, small, ev, x + 14, y + h - 46, w - 28, 30, &label, n > 0 && total <= purse) {
+        if button(c, small, ev, x + 14, y + h - 86, w - 28, 30, &label, n > 0 && total <= purse) {
             out = (0..SLOTS).filter(|&k| self.pick[k]).map(|k| if k < EQUIP_SLOTS { k as u8 } else { AT_PACK + (k - EQUIP_SLOTS) as u8 }).collect();
             self.pick = [false; SLOTS];
+        }
+        // The character's mode, and the account's one switch (asked twice: it cannot be undone).
+        c.fill(x + 14, y + h - 48, w - 28, 1, LINE);
+        c.text(small, x + 14, y + h - 34, if g.soft { "Softcore" } else { "Permadeath" }, FROST);
+        let label = if g.mode_swapped { "Switch used" } else if self.confirm { "Confirm, once per account" } else if g.soft { "Switch to Permadeath" } else { "Switch to Softcore" };
+        if button(c, small, ev, x + w - 14 - 220, y + h - 40, 220, 28, label, !g.mode_swapped) {
+            if self.confirm {
+                self.switch = true;
+            }
+            self.confirm = !self.confirm;
         }
         (out, hover, over)
     }

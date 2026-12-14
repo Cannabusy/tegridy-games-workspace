@@ -107,6 +107,8 @@ pub struct Front {
     pub fallen: Vec<lw_protocol::auth::FallenEntry>,
     pub graveyard_open: bool,
     pub new_class: u8,
+    /// The new character is softcore (else permadeath).
+    pub new_soft: bool,
     link: Option<net::Link>,
     waiting: Option<(Wait, f64)>,
     last_click: (i32, f64),
@@ -156,6 +158,7 @@ impl Front {
             fallen: Vec::new(),
             graveyard_open: false,
             new_class: lw_shared::class::KNIGHT,
+            new_soft: false,
             link: None,
             waiting: None,
             last_click: (-1, 0.0),
@@ -1051,12 +1054,23 @@ impl Front {
         let owned = self.chars.iter().any(|ch| ch.class == self.new_class);
         let ready = !owned && self.waiting.is_none() && playable(self.new_class);
         let by = (top + 412).min(h - 80);
+        // Permadeath or softcore: chosen here, changed once per account at the Insurance Agent.
+        let my = by + 56;
+        for (k, (label, soft)) in [("Permadeath", false), ("Softcore", true)].into_iter().enumerate() {
+            let bx = w / 2 - 130 + k as i32 * 134;
+            let on = self.new_soft == soft;
+            if button(c, &art.small, ev, bx, my, 126, 28, &if on { format!("[{label}]") } else { label.to_string() }, self.waiting.is_none()) {
+                self.new_soft = soft;
+            }
+        }
+        let what = if self.new_soft { "Death drops your unbound pack slots only. Far less loot, half XP." } else { "Death drops everything and resets the character. Full loot and XP." };
+        c.text(&art.small, w / 2 - art.small.width(what) / 2, my + 34, what, SOFT);
         if button(c, &art.body, ev, w / 2 - 130, by, 260, 46, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
             let (class, name) = (self.new_class, self.account());
-            self.play(PLAY_NEW, class, &name, now);
+            self.play(if self.new_soft { PLAY_NEW_SOFT } else { PLAY_NEW }, class, &name, now);
         }
         let note = if owned { format!("You already have a {} on {world}.", class(self.new_class).name) } else { String::new() };
-        message(c, art, w / 2, by + 58, if self.error.is_empty() { &note } else { &self.error }, &self.notice);
+        message(c, art, w / 2, by + 114, if self.error.is_empty() { &note } else { &self.error }, &self.notice);
         let _ = now;
     }
 }

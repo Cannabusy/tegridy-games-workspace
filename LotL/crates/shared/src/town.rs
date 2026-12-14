@@ -144,6 +144,8 @@ pub const GOLD_PACKS: [GoldPack; 6] = [
 
 /// What the shop asks for a health potion (residents never pay more on the Market).
 pub const SHOP_POTION_PRICE: i64 = 1_000;
+/// What the shop asks for a Potion of Recall. Provisional.
+pub const SHOP_RECALL_PRICE: i64 = 25_000;
 /// What the shop asks for a tincture.
 pub const SHOP_TINCTURE_PRICE: i64 = 5_000;
 
@@ -160,6 +162,7 @@ pub fn shop_catalogue(dungeons: &[crate::dungeon::DungeonDef]) -> Vec<u64> {
             item::POTION => it.kind > 0,
             item::KEY => dungeons.get(it.kind as usize).is_some_and(|d| !d.legendary && !d.overgrown()),
             item::TOKEN => it.id == item::BANK_EXPANSION as item::Id,
+            item::RECALL => true,
             _ => false,
         };
         if ok {
@@ -189,6 +192,7 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
         item::POTION if it.kind > 1 => SHOP_TINCTURE_PRICE,
         item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| !d.legendary && !d.overgrown())?) * 3 / 2, 50),
         item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
+        item::RECALL => SHOP_RECALL_PRICE,
         item::WEAPON | item::ABILITY | item::ARMOR | item::RING if !it.untiered() => round(default_price(item::plain_gear(code)) * 2, 100).min(MAX_PRICE),
         _ => return None,
     })
@@ -245,6 +249,7 @@ pub fn default_price(code: u64) -> i64 {
         item::FOOD => return FOOD_PRICES[it.kind as usize % item::FOOD_KINDS],
         item::TOOL => return 6 * resource_price(item::RES_INGOT + it.tier),
         item::PLAN => return PLAN_PRICE,
+        item::RECALL => return SHOP_RECALL_PRICE * 4 / 5,
         item::KEY => 4 * KEY_PRICE_UNIT,
         // A Gold Pouch is worth what it holds, on average.
         item::TOKEN if it.kind == 1 => (item::GOLD_POUCH_MIN + item::GOLD_POUCH_MAX) / 2,
@@ -372,6 +377,7 @@ pub fn buy_limit(code: u64) -> u32 {
         Some(item::RESOURCE) => 2_000,
         Some(item::FOOD) => 200,
         Some(item::KEY) => 25,
+        Some(item::RECALL) => 25,
         Some(item::POTION) => 100,
         Some(item::TOKEN) => 2,
         Some(item::ELIXIR) => 40,

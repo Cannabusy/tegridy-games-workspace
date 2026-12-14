@@ -336,6 +336,8 @@ impl Tracker {
             // Last, the food eaten (its kind plus one; 0 none) and its seconds left (u16).
             inv_bytes.push(if c.food_ticks > 0 { c.food } else { 0 });
             inv_bytes.extend_from_slice(&(c.food_ticks.div_ceil(TICK_HZ).min(u16::MAX as u32) as u16).to_le_bytes());
+            // Then the mode: bit 0 softcore, bit 1 the account's one switch is used.
+            inv_bytes.push(c.soft as u8 | (world.mode_swapped(c.id) as u8) << 1);
             inv_at[c.id as usize] = (c.inv_rev.wrapping_add(world.public_rev), from as u32, (inv_bytes.len() - from) as u32);
         }
 

@@ -67,10 +67,17 @@ pub const FOOD: u8 = 12;
 /// blueprint without the boss kills it otherwise asks for, and the paper is used up. One to a
 /// slot; it drops, trades and sells like any other item.
 pub const PLAN: u8 = 13;
+/// Not worn: the Potion of Recall. Drunk in Pocket Dim, it takes the character back to where
+/// it last left the world from: the spot it died at, or the spot it went home from, if that
+/// realm or dungeon still stands. One to a slot.
+pub const RECALL: u8 = 14;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
 /// then the four quick slots (any consumable in any of them).
+/// The pack slots a key can be bound to (the first twelve: 1 to 0, - and =). A softcore
+/// character keeps what is in them when it dies; the rest of the pack is dropped.
+pub const KEYED_PACK_SLOTS: usize = 12;
 pub const AT_EQUIP: u8 = 0;
 pub const AT_PACK: u8 = 4;
 pub const AT_BAG: u8 = 24;
@@ -264,6 +271,8 @@ const KEY_END: u8 = KEY_BASE + KEY_FIRST;
 /// Forge plans: one id per blueprint row, in row order. Rows are only ever appended, so a
 /// plan's id never changes. `PLANS` says how many rows have a plan (tested against the pack);
 /// the block has room for 200, the most blueprints a pack may hold.
+/// The Potion of Recall's one id.
+pub const RECALL_POTION: Id = 0x230;
 const PLAN_BASE: Id = 0x280;
 pub const PLANS: Id = 8;
 const PLAN_END: Id = PLAN_BASE + PLANS;
@@ -1714,6 +1723,7 @@ fn paged_item(g: Gear) -> Option<Item> {
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
         ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),
         KEY2_BASE..KEY2_END => Some(Item { id, slot: KEY, kind: KEY_FIRST + (id - KEY2_BASE) as u8, tier: 0, mods: Mods::default() }),
+        RECALL_POTION => Some(Item { id, slot: RECALL, kind: 0, tier: 0, mods: Mods::default() }),
         PLAN_BASE..PLAN_END => Some(Item { id, slot: PLAN, kind: (id - PLAN_BASE) as u8, tier: 0, mods: Mods::default() }),
         _ => None,
     }
@@ -1800,6 +1810,7 @@ impl Item {
             RESOURCE => RESOURCE_NAMES[self.kind as usize % RESOURCES].to_string(),
             FOOD => FOODS[self.kind as usize % FOOD_KINDS].name.to_string(),
             PLAN => format!("Forge Plan {}", self.kind as u32 + 1),
+            RECALL => "Potion of Recall".to_string(),
             TOOL if self.kind == ROD => ROD_NAMES[self.tier as usize % METALS].to_string(),
             TOOL => PICKAXE_NAMES[self.tier as usize % METALS].to_string(),
             ELIXIR if self.kind == FORTUNE_KIND => "Elixir of Fortune".to_string(),
@@ -1841,6 +1852,7 @@ impl Item {
             RESOURCE => "Resource",
             FOOD => "Food",
             PLAN => "Plan",
+            RECALL => "Potion",
             TOOL => "Tool",
             TOKEN => "Token",
             COIN => "Coins",
@@ -1966,6 +1978,7 @@ impl Item {
             RESOURCE => "A catch".to_string(),
             FOOD => format!("Double-click: {}", FOODS[self.kind as usize % FOOD_KINDS].label()),
             PLAN => "Double-click to learn. Forge it at the Forge".to_string(),
+            RECALL => "Double-click in Pocket Dim: return to where you last were".to_string(),
             TOOL if self.kind == ROD => "Keep in your pack. Press F by a fishing spot".to_string(),
             TOOL => format!("Keep in your pack. Press F by a vein, up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {
@@ -2417,6 +2430,7 @@ pub fn bag_color_of(it: &Item) -> u8 {
         POTION if it.kind >= 2 => BAG_PINK,
         POTION | MATERIAL | RESOURCE | TOOL | FOOD => BAG_BROWN,
         PLAN => BAG_CYAN,
+        RECALL => BAG_PINK,
         COIN => BAG_GOLD,
         TOKEN if it.kind >= 2 => BAG_EGG,
         TOKEN => BAG_WHITE,
