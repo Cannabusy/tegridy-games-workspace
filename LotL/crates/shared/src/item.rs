@@ -252,7 +252,12 @@ const ABILITY_BASE: u8 = 33;
 const ARMOR_BASE: u8 = 65;
 const RING_BASE: u8 = 89;
 const KEY_BASE: u8 = 121;
-const KEY_END: u8 = KEY_BASE + crate::dungeon::MAX_DUNGEONS as u8;
+/// The first sixteen dungeons' keys: these ids are in saves, so the block never grows.
+const KEY_FIRST: u8 = 16;
+const KEY_END: u8 = KEY_BASE + KEY_FIRST;
+/// Keys of dungeons 16 and up (protocol 72): one id each, up to `MAX_DUNGEONS`.
+const KEY2_BASE: Id = 0x240;
+const KEY2_END: Id = KEY2_BASE + (crate::dungeon::MAX_DUNGEONS as Id - KEY_FIRST as Id);
 /// Consumables. A potion on the ground or in the pack is an item; in a quick slot it is a count.
 pub const HEALTH_POTION: u8 = 140;
 pub const MANA_POTION: u8 = 141;
@@ -574,7 +579,7 @@ pub const fn quick_item(q: usize) -> Gear {
 
 /// The key to a dungeon.
 pub const fn key(dungeon: u8) -> Gear {
-    (KEY_BASE + dungeon) as Gear
+    if dungeon < KEY_FIRST { (KEY_BASE + dungeon) as Gear } else { gear_of(KEY2_BASE + (dungeon - KEY_FIRST) as Id) }
 }
 
 /// A weapon's or ability's kind is its class. Slot 0's were the Priest's Wand and Tome.
@@ -1646,6 +1651,7 @@ fn paged_item(g: Gear) -> Option<Item> {
         RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
         ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),
+        KEY2_BASE..KEY2_END => Some(Item { id, slot: KEY, kind: KEY_FIRST + (id - KEY2_BASE) as u8, tier: 0, mods: Mods::default() }),
         _ => None,
     }
 }
@@ -2851,4 +2857,24 @@ mod tests {
         assert_eq!(def_id(coins | 0xFFFF_FFFF << 8), def_id(coins));
         println!("{} designs, e.g. {:?}", defs.len(), [sword, reskin, orb, high].map(|g| def_key(def_id(g)).unwrap()));
     }
+
+    /// Keys are saved by id. The first sixteen dungeons keep the ids they always had, and
+    /// every later dungeon has a key of its own that reads back as that dungeon.
+    #[test]
+    fn dungeon_keys_keep_their_ids_past_sixteen() {
+        for d in 0..16u8 {
+            assert_eq!(key(d), 121 + d as Gear, "dungeon {d}'s key id is in old saves");
+        }
+        assert!(item(137 as Gear).is_none(), "the id after the old key block stays free");
+        let mut seen = std::collections::BTreeSet::new();
+        for d in 0..crate::dungeon::MAX_DUNGEONS as u8 {
+            let k = key(d);
+            let it = item(k).unwrap_or_else(|| panic!("dungeon {d} has no key"));
+            assert_eq!((it.slot, it.kind), (KEY, d));
+            assert!(base(k) <= MAX_ID && seen.insert(base(k)), "key ids are distinct and fit the wire");
+            assert_eq!(def_key(def_id(k)).unwrap(), format!("key-{d}"));
+        }
+        assert!(item(gear_of(KEY2_END)).is_none());
+    }
+
 }

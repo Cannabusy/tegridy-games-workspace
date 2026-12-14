@@ -14,7 +14,7 @@ Current version: **`PROTOCOL = 50`** (`crates/protocol/src/lib.rs`). Checked 202
   forces an update through the launcher.
 - Appending bytes at the end of a message an old client ignores (as prestige did on `S_INV`, or
   the new `S_RESTART`) can skip the bump; say so in the commit.
-- Sizes are pinned by tests in `protocol/src/lib.rs` (entity 8 bytes, volley 13, input 9,
+- Sizes are pinned by tests in `protocol/src/lib.rs` (entity 9 bytes, volley 13, input 9,
   action 5, portal 12, `INV_HEAD` 199). Keep them small: see [ENGINE-RULES.md](ENGINE-RULES.md).
 
 ## Messages
@@ -40,7 +40,7 @@ Current version: **`PROTOCOL = 50`** (`crates/protocol/src/lib.rs`). Checked 202
 | Id | Name | File | What |
 |---|---|---|---|
 | 1 | `S_WELCOME` | lib.rs | Seed, content-rules hash, your entity id, then each realm's island seed (u64 x 3, `WELCOME_SEEDS`), then the camp/lair list (tier byte, `LAIR_MARK` 255 for a lair) |
-| 2 | `S_SNAP` | lib.rs | Snapshot: self state head (48 bytes incl. status), entity records (8 bytes), volleys (13 bytes) |
+| 2 | `S_SNAP` | lib.rs | Snapshot: self state head (48 bytes incl. status), entity records (9 bytes), volleys (13 bytes) |
 | 3 | `S_REFUSED` | lib.rs | `REFUSED_FULL`, `ONLINE`, `BUSY`, `VERSION`, `KICKED`, `REPLACED` |
 | 4 | `S_INV` | lib.rs | worn[4] + pack[20] (`Gear` u64 each), quick slots[3] (kind, count), your loot bags then the public (permadeath) bags (x, y, items[8]), then prestige picks (u8 x 8), then elixirs drunk (u8 x 8) |
 | 5 | `S_PORTALS` | lib.rs | Once a second: portals near you (12 bytes: x, y, dungeon, seconds left, slot, players inside, seed), each realm's state (6 bytes: up/shut flags, population, elites slain/needed, seconds to collapse, open Abyss gates), a bit per lair with its boss alive |
@@ -67,13 +67,15 @@ NO_CHAR, BUSY, DELETED, ONLINE, BANNED (13), ELSEWHERE (14).
 
 ## Bit layouts that limit the game
 
-### Entity record (8 bytes)
+### Entity record (9 bytes)
+
+The ninth byte (`ext`, protocol 72) is a monster's kind, all 256 values; it is 0 for everything else.
 
 - **Character** `char_bits`: health 4 bits (15ths; `EntityRec::hp31` widens it), **class 4 bits**
   (sixteen ids, protocol 50), shot counter 2 bits, aim 6 bits.
   **Eight classes, all used. The Ninja (a ninth class) needs this widened: a protocol change.**
   Plan it together with the next class rather than one class at a time (4-6 more are planned).
-- **Monster** `monster_bits`: health 5 bits, kind 7 bits (**128 enemy kinds**, 89 used),
+- **Monster** `monster_bits`: health 5 bits, 7 bits free since protocol 72 (they held the kind; kept for telegraphs; the kind is the ninth byte, **250 enemy kinds**, 109 used),
   has-target 1 bit, facing 3 bits (all set + no target = stunned).
 
 ### `Gear` (u64, `shared/src/item.rs`)
@@ -155,3 +157,4 @@ decision.
 | 69 | No wire change: untiered rings 21-40 (the shared rings) are item id 0x1C1 with the tier byte counting from 0 (`item::UT_RING_ID_2`); 36 untiered armours and twelve shared sets added (`UT_ITEMS` 171 rows, items.json 658 designs) |
 | 70 | No wire change: sets may have one piece (an item's own effect), thresholds may give effects (`set::FX_NAMES`), procs may be `on: hit`, every worn set keeps its own proc; a proc's device belongs to any worn piece of its set |
 | 71 | The inventory message ends with the food eaten: `kind + 1 (u8, 0 none), seconds left (u16)`. `ACT_WORKSHOP + OP_COOK` (9): cook food `a`, `b` of it. Six food items (resource ids 0x217-0x21C, slot `FOOD`); `workshop::BREWS` is four rows again (the fish-into-potions rows of protocol 67 are gone) |
+| 72 | Entity records are 9 bytes: the ninth is a monster's kind (`EntityRec::ext`), so a pack may hold 250 enemy kinds (`MAX_ENEMIES`, was 128); the 7 kind bits in `monster_bits` are free. `MAX_DUNGEONS` 64 (was 16): dungeons 0-15 keep key ids 121-136, dungeons 16-63 get key ids 0x240-0x26F (48 new registry rows, 712 designs). No save change; old keys read unchanged (`item::tests::dungeon_keys_keep_their_ids_past_sixteen`). |

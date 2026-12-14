@@ -45,6 +45,8 @@ pub struct Controls {
 
 pub struct Ent {
     pub bits: u16,
+    /// A monster's kind (`EntityRec::ext`).
+    pub ext: u8,
     /// The last three positions the server sent: (tick, x, y) in tiles, newest last.
     samples: [(f64, f32, f32); 3],
     count: usize,
@@ -61,7 +63,7 @@ pub struct Ent {
 impl Ent {
     /// Which enemy it is, if it is one (see `lw_protocol::monster_bits`).
     pub fn kind(&self) -> u8 {
-        (self.bits >> 5 & 127) as u8
+        self.ext
     }
 
     /// Where to draw it at `tick`: between two real samples, or holding the newest.
@@ -613,7 +615,7 @@ impl Game {
     /// The boss whose health bar shows across the top: the world event's boss when it is in
     /// sight, otherwise any other boss in sight.
     pub fn boss_bar(&self) -> Option<EntityRec> {
-        let bosses = || self.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).map(|(id, e)| EntityRec { id: *id, x: 0, y: 0, bits: e.bits }).filter(|r| self.content.monster(r.kind()).boss);
+        let bosses = || self.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).map(|(id, e)| EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext }).filter(|r| self.content.monster(r.kind()).boss);
         let ev = &self.journal.event;
         bosses().find(|r| ev.active && r.kind() == ev.boss).or_else(|| bosses().next())
     }
@@ -1120,9 +1122,9 @@ impl Game {
                 return;
             }
             let serial = self.serial;
-            let e = self.devices.entry(r.id).or_insert_with(|| Ent { bits: r.bits, samples: [(tick, x, y); 3], count: 1, cell, seen: serial, last_shot: tick, hit_at: -1000.0, heading: 16384, moving: false });
+            let e = self.devices.entry(r.id).or_insert_with(|| Ent { bits: r.bits, ext: r.ext, samples: [(tick, x, y); 3], count: 1, cell, seen: serial, last_shot: tick, hit_at: -1000.0, heading: 16384, moving: false });
             e.push(tick, x, y);
-            if r.hp31() < (EntityRec { bits: e.bits, ..r }).hp31() {
+            if r.hp31() < (EntityRec { bits: e.bits, ext: e.ext, ..r }).hp31() {
                 e.hit_at = now;
             }
             (e.cell, e.seen, e.bits) = (cell, serial, r.bits);
@@ -1138,7 +1140,7 @@ impl Game {
                 return;
             }
             if let Some(e) = self.ents.remove(&r.id) {
-                let old = EntityRec { bits: e.bits, ..r };
+                let old = EntityRec { bits: e.bits, ext: e.ext, ..r };
                 let (skin, heading) = if r.is_monster() { (self.content.monster(old.kind()).skin, old.facing()) } else { (self.content.class_skins[old.class() as usize % lw_shared::class::CLASS_COUNT], e.heading) };
                 if r.is_monster() && self.slain.len() < 64 {
                     self.slain.push(old.kind());
@@ -1169,6 +1171,7 @@ impl Game {
         let serial = self.serial;
         let e = self.ents.entry(r.id).or_insert_with(|| Ent {
             bits: r.bits,
+            ext: r.ext,
             samples: [(tick, x, y); 3],
             count: 1,
             cell,
@@ -1180,8 +1183,9 @@ impl Game {
         });
         e.push(tick, x, y);
         (e.cell, e.seen) = (cell, serial);
-        let old = EntityRec { bits: e.bits, ..r };
+        let old = EntityRec { bits: e.bits, ext: e.ext, ..r };
         e.bits = r.bits;
+        e.ext = r.ext;
         if r.hp31() < old.hp31() {
             e.hit_at = now;
         }

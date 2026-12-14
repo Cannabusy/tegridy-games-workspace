@@ -175,7 +175,7 @@ impl Tracker {
             let now = (m.respawn_at == 0).then(|| {
                 let target = world.chars.get(m.target as usize);
                 let facing = target.map_or(0, |t| m.pos.angle_to(t.pos));
-                pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), m.kind, target.is_some(), tick < m.stun_until || lw_kernel::status::frozen(lw_kernel::status::mask(&m.status)), facing, m.state(&world.content, tick)))
+                pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), target.is_some(), tick < m.stun_until || lw_kernel::status::frozen(lw_kernel::status::mask(&m.status)), facing, m.state(&world.content, tick))) | (m.kind as u64) << 48
             });
             note(slot, &mut self.rows, side, tick, MONSTER_BIT | i as u16, now, false);
         }
@@ -213,7 +213,7 @@ impl Tracker {
         for &(cell, class, id, r) in &self.rows {
             let cursor = &mut cursors[class as usize][cell as usize];
             rec.clear();
-            write_entity(&mut rec, id, r as u16, (r >> 16) as u16, (r >> 32) as u16);
+            write_entity(&mut rec, id, r as u16, (r >> 16) as u16, (r >> 32) as u16, (r >> 48) as u8);
             let at = *cursor as usize * ENTITY_BYTES;
             ents[at..at + ENTITY_BYTES].copy_from_slice(&rec);
             *cursor += 1;

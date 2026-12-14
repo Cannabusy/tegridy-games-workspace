@@ -431,7 +431,7 @@ pub fn banner_wanted(g: &Game) -> bool {
 /// True when the world event's boss is among the things you can see.
 pub fn event_boss_seen(g: &Game) -> bool {
     let e = &g.journal.event;
-    e.active && g.ents.iter().any(|(id, en)| *id & lw_protocol::MONSTER_BIT != 0 && lw_protocol::EntityRec { id: *id, x: 0, y: 0, bits: en.bits }.kind() == e.boss)
+    e.active && g.ents.iter().any(|(id, en)| *id & lw_protocol::MONSTER_BIT != 0 && lw_protocol::EntityRec { id: *id, x: 0, y: 0, bits: en.bits, ext: en.ext }.kind() == e.boss)
 }
 
 /// The time the world event has left, as the boss bar shows it: "17:39".

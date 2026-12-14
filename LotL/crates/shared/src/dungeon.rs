@@ -93,7 +93,9 @@ impl DungeonDef {
 
 /// A dungeon's key is an item, and items are saved by id: so a content pack may hold this
 /// many dungeons, and a dungeon keeps its place in the list for as long as its keys exist.
-pub const MAX_DUNGEONS: usize = 16;
+/// The first sixteen keep their first-page key ids; the rest have a block on a later page
+/// (`item::key`). It was 16 until protocol 72.
+pub const MAX_DUNGEONS: usize = 64;
 /// The top of the danger scale (Austin, 2026-12-14: danger runs smoothly 1-20).
 pub const MAX_DANGER: u8 = 20;
 

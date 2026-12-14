@@ -889,7 +889,7 @@ Contamination set wait for item definitions in phase 6; today it drops the undea
 ordinary gear), real art (zombie stand-ins; Patient Zero wears `zombie-clown`), an
 objective beyond "kill the boss", a played run by a person.
 
-Limits met on the way: enemy kinds are 7 bits on the wire (128; 95 used, the twenty
+Both limits were widened in protocol 72 (250 enemy kinds, 64 dungeons). As first met: enemy kinds were 7 bits on the wire (128; 95 used, the twenty
 dungeons of the design need about 120 more); `MAX_DUNGEONS` is 16 (11 used). Both must be
 widened before phase 8.
 

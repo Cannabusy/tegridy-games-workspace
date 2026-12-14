@@ -355,8 +355,8 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let ground = |sy: f32, what: &Draw| -> f32 {
         sy + match what {
             Draw::Me => me_mid,
-            Draw::Char(e, id) => art.atlas.body_mid(art.class_skin(EntityRec { id: *id, x: 0, y: 0, bits: e.bits }.class())) as f32,
-            Draw::Monster(e, id) => art.atlas.body_mid(g.content.monster(EntityRec { id: *id, x: 0, y: 0, bits: e.bits }.kind()).skin as usize) as f32,
+            Draw::Char(e, id) => art.atlas.body_mid(art.class_skin(EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext }.class())) as f32,
+            Draw::Monster(e, id) => art.atlas.body_mid(g.content.monster(EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext }.kind()).skin as usize) as f32,
             // Effects stay just in front of whoever they are on.
             Draw::Vfx(i) => {
                 let fx = &g.vfx[*i];
@@ -466,7 +466,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 }
             }
             Draw::Char(e, id) => {
-                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
+                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext };
                 let skin = art.class_skin(r.class());
                 let attacking = past - e.last_shot < 15.0;
                 let swing = ((past - e.last_shot) / 9.0) as f32;
@@ -496,7 +496,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 }
             }
             Draw::Monster(e, id) => {
-                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
+                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext };
                 let def = g.content.monster(r.kind());
                 // Hallucinating: each enemy wears some other enemy's look (the same one for
                 // as long as it lasts). Its size, health and attacks are its own.
@@ -538,7 +538,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 }
             }
             Draw::Device(e, id) => {
-                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
+                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext };
                 let def = g.content.device(r.kind());
                 let size = def.radius_x10 as f32 / 10.0 * v.tile;
                 // What it reaches, faintly on the ground: a pulse's ring beats outward, a

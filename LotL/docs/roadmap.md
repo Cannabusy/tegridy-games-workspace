@@ -189,6 +189,28 @@ this documentation). Now:
 - **Combined test** of everything before any release. **Releases are on hold** until Austin's
   batch is finished, tested, verified correct and clean.
 
+## Outstanding-work register (Austin's integration review, 2026-12-14)
+
+The one list of work owed before phase 8 content, in order. Mirrors the master audit doc.
+Statuses use the ladder: not implemented / engine foundation / content configured /
+automated tests passed / client rendering verified / multiplayer verified / human
+playtested / production ready.
+
+1. Widen enemy-kind and dungeon limits: **automated tests passed** (protocol 72: 250 kinds, 64 dungeons, old key ids kept).
+2. Boss telegraphs and encounter feedback for the three slice bosses: not implemented.
+3. Loot tables and set sources for the three slice dungeons: not implemented.
+4. Real-damage dungeon runs (deaths, healing, classes, builds, party sizes, disconnects): not implemented.
+5. Support loot eligibility (healing, buffs, debuffs, minion damage, objectives): not implemented.
+6. Mastery rewards and account progression (prestige stays): engine foundation (points are counted).
+7. Blueprints, resource sinks, production statistics: not implemented.
+8. Item stats and patterns in the item file, instance ids, audit of saves, bank, Market escrow, enchantments, crafting: engine foundation (registry only).
+9. Untiered redesign, T7-T10 identities, enchantment triggers, Summon Power, Nullstone, Ring of Equilibrium, effect text in tooltips: not implemented.
+10. Class ability leftovers (mark-and-return, absorb shields, channels, secondary attacks) and three builds per class: not implemented.
+11. Phase 4 leftovers (stagger meter, destructible hazards, enemy forms, editor pages): not implemented.
+12. Equipment-swap checks (active abilities, summons, forms, cooldowns, set bonus removal, proc recursion): partly tested.
+13. A development build for Austin to play: needs his yes to release.
+14. Then phase 8. Old dungeons are kept; twenty dungeons is a target, not a cap.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the
@@ -229,7 +251,7 @@ this documentation). Now:
   and each family's eighth id). Each class with its own weapon + ability family takes 16 ids. Ninja fits;
   4-6 more do not, unless they share families (Austin's dedupe goal) or the base id grows
   (a save-format and wire decision). Never renumber ids.
-- **Enemy kinds**: 7 bits, 128 max, 89 used.
+- **Enemy kinds**: one byte, 250 max (protocol 72), 109 used. **Dungeons**: 64 max, 13 used.
 - Per-class stat caps for elixirs are `class::ELIXIR_CAP` (Claude's numbers; Austin to tune).
 
 ## Open questions for Austin

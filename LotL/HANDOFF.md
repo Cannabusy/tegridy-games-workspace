@@ -2419,3 +2419,17 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
 `tools/import_food_icons.py` replaces the six `food/*` stand-in cells with cooked fish and dish
 pictures from the archive (fishing pack 912940, food pack 272220); keys unchanged. Mapping in
 docs/asset-mapping.md "Food icons".
+
+### 2026-12-14: enemy-kind and dungeon limits widened (protocol 72)
+
+- Austin's integration review, item 1. Entity records are 9 bytes: the ninth (`EntityRec::ext`)
+  is a monster's kind, so `MAX_ENEMIES` is 250 (was 128, seven bits). `monster_bits` no longer
+  takes the kind; its bits 5-11 are free (meant for telegraph state). Server `frame.rs` carries
+  the kind in bits 48-55 of the packed row. Client `Ent.ext`, `Ent::kind()`.
+- `MAX_DUNGEONS` 64 (was 16). Key ids 121-136 stay with dungeons 0-15 for ever (`KEY_FIRST`);
+  dungeons 16-63 get `KEY2_BASE` 0x240-0x26F. Ids 137-139 stay free. Registry: 48 key rows
+  added (712 designs).
+- Cost: one more byte per entity record in every snapshot.
+- Devices still have 7 kind bits in their record (128 device rows).
+- Tests: `item::tests::dungeon_keys_keep_their_ids_past_sixteen`, protocol entity tests with
+  kind 249. Not done: no pack with more than 128 enemies has been loaded and drawn.

@@ -482,7 +482,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     let past = g.past_tick(now);
     for (&id, e) in &g.ents {
         let at = e.at(past);
-        dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits }.class() as usize % CLASS_COLOR.len()] });
+        dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits, ext: e.ext }.class() as usize % CLASS_COLOR.len()] });
     }
     // Your people, over everyone else: friends as small green figures, clan members as light
     // blue dots, each named when the mouse is on it.

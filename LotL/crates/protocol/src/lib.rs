@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 71;
+pub const PROTOCOL: u8 = 72;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -171,7 +171,7 @@ pub const VF_PET: u8 = 0x40;
 pub const VF_DEVICE: u8 = 0x80;
 
 pub const INPUT_BYTES: usize = 9;
-pub const ENTITY_BYTES: usize = 8;
+pub const ENTITY_BYTES: usize = 9;
 pub const VOLLEY_BYTES: usize = 13;
 pub const SNAP_HEAD: usize = 57;
 /// The head, then the seed of each realm's island (u64 x 5), then the camps.
@@ -339,6 +339,8 @@ pub struct EntityRec {
     pub x: u16,
     pub y: u16,
     pub bits: u16,
+    /// A monster's kind (which row of the pack's enemies: all 256 values); 0 for anything else.
+    pub ext: u8,
 }
 
 /// The state bits of a record with zero health that says the entity went away alive (stepped
@@ -359,15 +361,16 @@ pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
     ((hp31 as u16 & 31) * 15).div_ceil(31) | (class as u16 & 31) << 4 | (shots as u16 & 3) << 9 | (aim >> 11) << 11
 }
 
-/// A monster's record: health (5 bits), kind (7 bits: 128 kinds), whether it has a target,
+/// A monster's record: health (5 bits), seven bits kept free (they held the kind until
+/// protocol 72; the kind is the record's ninth byte now, `EntityRec::ext`), whether it has a target,
 /// and three bits that are where it faces while it has one (eight ways: every enemy rig has
 /// eight facings). Without a target nothing faces anything, and the three bits say whether
 /// it is stunned (all set). A stunned monster with a target is sent as stunned.
 /// Protocol 60: the other values of those three bits without a target are an encounter
 /// state (`MS_*`), sent in place of the facing while it lasts.
-pub fn monster_bits(hp31: u8, kind: u8, target: bool, stunned: bool, facing: u16, state: u8) -> u16 {
+pub fn monster_bits(hp31: u8, target: bool, stunned: bool, facing: u16, state: u8) -> u16 {
     let (target, face) = if (1..=4).contains(&state) { (false, state as u16) } else if stunned { (false, 7) } else if target { (true, facing >> 13) } else { (false, 0) };
-    (hp31 as u16 & 31) | (kind as u16 & 127) << 5 | (target as u16) << 12 | face << 13
+    (hp31 as u16 & 31) | (target as u16) << 12 | face << 13
 }
 
 impl EntityRec {
@@ -400,7 +403,7 @@ impl EntityRec {
     }
     /// Which monster definition it is.
     pub fn kind(&self) -> u8 {
-        (self.bits >> 5 & 127) as u8
+        if self.is_monster() { self.ext } else { (self.bits >> 5 & 127) as u8 }
     }
     pub fn has_target(&self) -> bool {
         self.bits & 1 << 12 != 0
@@ -420,11 +423,12 @@ impl EntityRec {
 }
 
 /// Append one entity record.
-pub fn write_entity(out: &mut Vec<u8>, id: u16, x: u16, y: u16, bits: u16) {
+pub fn write_entity(out: &mut Vec<u8>, id: u16, x: u16, y: u16, bits: u16, ext: u8) {
     out.extend_from_slice(&id.to_le_bytes());
     out.extend_from_slice(&x.to_le_bytes());
     out.extend_from_slice(&y.to_le_bytes());
     out.extend_from_slice(&bits.to_le_bytes());
+    out.push(ext);
 }
 
 pub fn read_entity(b: &[u8]) -> EntityRec {
@@ -433,6 +437,7 @@ pub fn read_entity(b: &[u8]) -> EntityRec {
         x: u16::from_le_bytes([b[2], b[3]]),
         y: u16::from_le_bytes([b[4], b[5]]),
         bits: u16::from_le_bytes([b[6], b[7]]),
+        ext: b[8],
     }
 }
 
@@ -493,15 +498,15 @@ mod tests {
         assert_eq!(INV_HEAD, 199);
 
         b.clear();
-        write_entity(&mut b, 1, 2, 3, char_bits(31, 21, 2, 0xF800));
+        write_entity(&mut b, 1, 2, 3, char_bits(31, 21, 2, 0xF800), 0);
         assert_eq!(b.len(), ENTITY_BYTES);
         let e = read_entity(&b);
         assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 21, 2, 0xF800));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, 121, true, false, 0xE000, 0) };
-        assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 121, true, false, 0xE000));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, true, true, 0x2000, 0) };
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, true, false, 0xE000, 0), ext: 249 };
+        assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 249, true, false, 0xE000));
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, true, true, 0x2000, 0), ext: 3 };
         assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned()), (31, 3, false, true));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, 3, false, false, 0xE000, 0) };
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, false, false, 0xE000, 0), ext: 3 };
         assert!(!m.stunned() && !m.has_target());
 
         b.clear();
