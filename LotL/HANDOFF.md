@@ -2413,3 +2413,9 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
   resource read "tool"); the table is right now, but rows already in `items.json` keep the
   slot text they were written with (14 old rows say the wrong slot; harmless, only text).
 - Icons: `tools/make_food.py` stand-ins, keys `food/0`..`food/5`.
+
+### 2026-12-14: real food icons (no protocol change)
+
+`tools/import_food_icons.py` replaces the six `food/*` stand-in cells with cooked fish and dish
+pictures from the archive (fishing pack 912940, food pack 272220); keys unchanged. Mapping in
+docs/asset-mapping.md "Food icons".

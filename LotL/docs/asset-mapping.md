@@ -217,4 +217,15 @@ come from `LotL_Review_Effects.zip`, not yet surveyed.
 
 ## Food icons (stand-ins, 2026-12-14)
 
-`food/0`..`food/5` (Grilled Perch, Smoked Trout, Fisherman's Stew, Spiced Salmon, Abyssal Fish Fillet, Hunter's Feast) are made by `tools/make_food.py` from the fish icons already in the atlas (`res/14`, `res/16`, `res/15`, `res/18`, `res/21`, `res/20`), browned and put on a plate. Replace with real cooked-food art when the archive has it; keep the keys.
+`food/0`..`food/5` (Grilled Perch, Smoked Trout, Fisherman's Stew, Spiced Salmon, Abyssal Fish Fillet, Hunter's Feast) are made by `tools/make_food.py` from the fish icons already in the atlas (`res/14`, `res/16`, `res/15`, `res/18`, `res/21`, `res/20`), browned and put on a plate. Since 2026-12-14 (art thread) `tools/import_food_icons.py` paints real pictures over those cells (run it after `make_food.py`); Claude's picks:
+
+| Production key | Original file | Archive folder |
+|---|---|---|
+| `food/0` Grilled Perch | `Icon13.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Consumables/32x32/craftpix-net-272220-food-icons-pixel-art-pack/PNG/Transperent |
+| `food/1` Smoked Trout | `Icon_38_82.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Gathering/32x32/craftpix-net-912940-pixel-art-medieval-fishing-32x32-icon-pack/Icons |
+| `food/2` Fisherman's Stew | `Icon43.png` | same food pack |
+| `food/3` Spiced Salmon | `Icon_38_83.png` | same fishing pack |
+| `food/4` Abyssal Fish Fillet | `Icon_38_81.png` | same fishing pack |
+| `food/5` Hunter's Feast | `Icon46.png` | same food pack |
+
+Copies under `art-src/icons/food/<pack>/`.
