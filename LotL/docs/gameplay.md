@@ -632,9 +632,23 @@ fire on their trigger (`every_proc_fires_on_its_trigger_and_not_before`).
 (lit when reached), and a patterned weapon's shot count, damage and projectile. Not seen on
 screen yet.
 
+**Enchantment triggers** (protocol 82): next to the ability triggers (Rallying, Bracing),
+five that answer a kill or a hit taken, rolled like any enchantment: Bloodlust (weapon: a
+kill makes you Berserk 2-5 s), Fleetfoot (armour, ring: Speedy 2-5 s on a kill), Reaping
+(weapon, ring: a kill heals 1-4% of health, 5% at most from everything worn), Ironhide
+(armour: a hit that hurts makes you Armored 1-3 s) and Vengeful (ring: Damaging 2-5 s on a
+hit that hurts); the two hit triggers share one 10 s rest per character
+(`item::WHEN_HIT_REST_SECS`). Tested: `enchantments_trigger_on_a_kill_and_on_a_hit_taken`.
+
+**Swapping equipment** gains nothing (`swapping_equipment_resets_nothing_in_the_players_favour`):
+the ability and weapon cooldowns are the character's and carry over, a proc's count starts
+again when its item comes off, a minion left by an item goes when the item does, set
+bonuses follow what is worn, and health and mana come down with a maximum that drops and
+are not filled by one that rises.
+
 Every number and pairing here is Claude's first pick. Not built: T7-T10 identities (the
-rows can carry them now: `stats`, `power`, `pattern`), new enchantment triggers, secondary
-attacks, the three retired families' Untiered pieces.
+rows can carry them now: `stats`, `power`, `pattern`; what each tier should be known for is
+Austin's call), secondary attacks, the three retired families' Untiered pieces.
 
 ## Loot and XP
 

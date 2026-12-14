@@ -282,6 +282,8 @@ pub struct Character {
     pub deaths: u32,
     pub shots: u32,
     pub hits_taken: u32,
+    /// The tick from which a `WhenHit` enchantment may trigger again.
+    pub when_hit_at: u32,
     /// Its class's mastery rank on this account (`legacy::mastery_bonus`); kept in step by
     /// `World::sync_mastery`.
     pub mastery: u8,
@@ -1582,6 +1584,7 @@ impl World {
             deaths: 0,
             shots: 0,
             hits_taken: 0,
+            when_hit_at: 0,
             mastery: 0,
             support: 0,
             support_at: 0,
@@ -3098,6 +3101,19 @@ impl World {
         }
         c.combat_until = tick + TELEPORT_CALM;
         c.hits_taken += 1;
+        // Enchantments that answer a hit that hurt (Ironhide, Vengeful), with a rest between.
+        if taken > 0 && tick >= c.when_hit_at {
+            let mut gave = false;
+            for (e, v) in c.equip.iter().filter_map(|&g| item::item(g)).flat_map(|it| it.mods.effects().collect::<Vec<_>>()) {
+                if let Effect::WhenHit(st) = e {
+                    status::give(&mut c.status, st, status::ticks(10 * v.max(0) as u32));
+                    gave = true;
+                }
+            }
+            if gave {
+                c.when_hit_at = tick + secs(item::WHEN_HIT_REST_SECS);
+            }
+        }
         // A worn set's proc on being hit (`set.rs`): its device, where the wearer stands.
         if taken > 0 && by == NONE {
             let procs: Vec<_> = crate::set::bonus(&c.equip).procs.into_iter().filter(|p| p.0.on == crate::set::ON_HIT).collect();
@@ -3432,6 +3448,21 @@ impl World {
             self.elite_slain(at, tier);
         }
         self.pets_on_kill(owner, idx, tier, def.boss);
+        // Enchantments that answer a kill (Bloodlust, Fleetfoot, Reaping), whatever worn
+        // item they are on. The heal is capped across items like any percentage.
+        if let Some(c) = self.chars.get_mut(owner as usize).filter(|c| c.alive()) {
+            let mut heal = 0;
+            for (e, v) in c.equip.iter().filter_map(|&g| item::item(g)).flat_map(|it| it.mods.effects().collect::<Vec<_>>()) {
+                match e {
+                    Effect::OnKill(st) => status::give(&mut c.status, st, status::ticks(10 * v.max(0) as u32)),
+                    Effect::KillHeal => heal += v,
+                    _ => {}
+                }
+            }
+            if heal > 0 {
+                c.hp = (c.hp + c.max_hp() * item::capped(Effect::KillHeal, heal) / 100).min(c.max_hp());
+            }
+        }
         // A worn set's proc on a kill (`set.rs`): its device, where the monster fell.
         if let Some(c) = self.chars.get(owner as usize).copied() {
             let procs: Vec<_> = crate::set::bonus(&c.equip).procs.into_iter().filter(|(p, _)| !self.by_device && p.on == crate::set::ON_KILL && (p.status == NO_STATUS || had & (1 << p.status) != 0)).collect();

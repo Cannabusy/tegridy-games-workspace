@@ -664,3 +664,176 @@ fn resistance_equilibrium_and_summon_power_do_what_they_say() {
     assert_eq!((power(None, "turret"), power(Some("ring-ring-of-the-familiar"), "turret")), (1000, 1200));
     assert_eq!(power(Some("ring-ring-of-the-familiar"), "decoy"), 1000);
 }
+
+/// Cast the ability once (waiting out the cooldown first); returns after the tick it went off.
+fn cast_once(w: &mut World, id: u32) {
+    for _ in 0..30 * 60 {
+        let c = &mut w.chars[id as usize];
+        (c.mp, c.hp) = (c.max_mp(), c.max_hp());
+        c.input.ability = c.ability_cd == 0;
+        c.input.reach = 16;
+        let cd0 = c.ability_cd;
+        w.step();
+        if w.chars[id as usize].ability_cd > cd0 {
+            w.chars[id as usize].input.ability = false;
+            return;
+        }
+    }
+    panic!("the ability never went off");
+}
+
+/// Austin's integration review, 3: swapping equipment mid-fight gains nothing. Cooldowns
+/// carry over, a proc's count starts again, what an item summoned goes with the item, a set
+/// bonus goes with its pieces, and health and mana never sit above their new maximums.
+#[test]
+fn swapping_equipment_resets_nothing_in_the_players_favour() {
+    use lw_kernel::world::Command;
+    let content = Arc::new(lw_kernel::content::Content::shipped());
+    let by_key = |key: &str| item::def_gear(content.items.by_key(key).unwrap().def);
+    let (mut w, id, _) = scene_at(WIZARD, item::STAFF, 40);
+    let swap = |w: &mut World, pack: u8, worn: u8| {
+        w.command(id, Command::MoveItem { from: item::AT_PACK + pack, to: worn });
+        w.step();
+    };
+
+    // 1. The ability's cooldown is the character's, not the item's: another spellbook does
+    //    not make it ready.
+    let c = &mut w.chars[id as usize];
+    let book = c.equip[1];
+    c.pack[0] = item::ability(WIZARD, 2);
+    cast_once(&mut w, id);
+    let cd = w.chars[id as usize].ability_cd;
+    assert!(cd > 30, "a cooldown to carry: {cd}");
+    swap(&mut w, 0, 1);
+    assert_eq!(w.chars[id as usize].equip[1], item::ability(WIZARD, 2));
+    assert_eq!(w.chars[id as usize].ability_cd, cd - 1, "one tick passed, nothing more");
+    swap(&mut w, 0, 1);
+    assert_eq!(w.chars[id as usize].equip[1], book);
+
+    // 2. Nor the weapon's: a second staff cannot fire before the first one's pause is over.
+    w.chars[id as usize].pack[1] = item::weapon_in(item::STAFF, 3);
+    let shots0 = w.chars[id as usize].shots;
+    w.chars[id as usize].input.fire = true;
+    w.step();
+    assert_eq!(w.chars[id as usize].shots, shots0 + 1);
+    let wait = w.chars[id as usize].fire_cd;
+    assert!(wait >= 512, "more than a tick to wait: {wait}");
+    swap(&mut w, 1, 0);
+    assert_eq!(w.chars[id as usize].shots, shots0 + 1, "the swap fired nothing");
+    w.chars[id as usize].input.fire = false;
+
+    // 3. A proc's count starts again when its item comes off: Echo Chamber fires on every
+    //    second cast, and one cast before a swap is not kept for after it.
+    let echo = content.device_id("set-echo").unwrap();
+    let echoes = |w: &World| w.devices.iter().filter(|d| d.live && d.kind == echo).count();
+    w.chars[id as usize].equip[3] = by_key("ring-echo-chamber");
+    w.chars[id as usize].pack[2] = item::ring(0, 0);
+    w.chars[id as usize].recompute();
+    cast_once(&mut w, id);
+    assert_eq!(echoes(&w), 0, "the first cast of two");
+    swap(&mut w, 2, 3);
+    swap(&mut w, 2, 3);
+    assert_eq!(w.chars[id as usize].equip[3], by_key("ring-echo-chamber"));
+    cast_once(&mut w, id);
+    assert_eq!(echoes(&w), 0, "the count began again with the ring back on");
+    cast_once(&mut w, id);
+    assert_eq!(echoes(&w), 1, "and the second cast after that fires it");
+
+    // 4. What an item summoned goes when the item does: the Ring of the Familiar's wisp.
+    let wisp = content.device_id("wisp-minion").unwrap();
+    let wisps = |w: &World| w.devices.iter().filter(|d| d.live && d.kind == wisp && d.owner == id).count();
+    w.chars[id as usize].equip[3] = by_key("ring-ring-of-the-familiar");
+    w.chars[id as usize].recompute();
+    for _ in 0..4 {
+        cast_once(&mut w, id);
+    }
+    assert_eq!(wisps(&w), 1);
+    w.chars[id as usize].pack[2] = item::ring(0, 0);
+    swap(&mut w, 2, 3);
+    w.step();
+    assert_eq!(wisps(&w), 0, "the wisp left with the ring");
+    // And a ring put on gives no wisp for free.
+    swap(&mut w, 2, 3);
+    w.step();
+    assert_eq!(wisps(&w), 0);
+
+    // 5. Health and mana never stay above a maximum that dropped.
+    let c = &mut w.chars[id as usize];
+    c.equip[3] = item::ring(HP as u8, 5);
+    c.pack[2] = item::ring(MP as u8, 5);
+    c.recompute();
+    (c.hp, c.mp) = (c.max_hp(), c.max_mp());
+    let (hp_ring, mp_plain) = (c.max_hp(), c.max_mp());
+    swap(&mut w, 2, 3);
+    let c = &w.chars[id as usize];
+    assert!(c.max_hp() < hp_ring && c.hp == c.max_hp(), "health came down with its maximum");
+    assert!(c.max_mp() > mp_plain && c.mp == mp_plain, "and the new mana is not handed over full");
+}
+
+/// Enchantments that trigger on a kill or on a hit taken (integration review, item 9).
+#[test]
+fn enchantments_trigger_on_a_kill_and_on_a_hit_taken() {
+    use lw_kernel::item::{Ench, Mods};
+    use lw_kernel::status::{ARMORED, BERSERK};
+    let with = |g: item::Gear, kind: u8, grade: u8| {
+        let mut ench = [Ench::default(); item::MAX_ENCHANTS];
+        ench[0] = Ench { kind, grade };
+        item::plain_gear(g) | Mods { rarity: 1, ench, variant: 0, ext: 0 }.pack()
+    };
+    let named = |name: &str| item::ENCHANTS.iter().position(|e| e.name == name).unwrap() as u8;
+    assert_eq!((named("Bloodlust"), named("Reaping")), (80, 84), "kinds are saved: never renumber");
+    // The eight kinds before them stay blank: a Divine weapon of families 8-15 holds one.
+    assert!((72..80).all(|k| item::ENCHANTS[k].name.is_empty()));
+
+    // A kill: Berserk for 3 s (Bloodlust II on the weapon), 4% health back (Reaping IV on
+    // the ring).
+    let (mut w, id, mon) = scene_at(KNIGHT, item::SWORD, 15);
+    let c = &mut w.chars[id as usize];
+    c.equip[0] = with(item::weapon_in(item::SWORD, 6), named("Bloodlust"), 2);
+    c.equip[3] = with(item::ring(DEF as u8, 2), named("Reaping"), 4);
+    // At the top level, so the kill's experience changes nothing.
+    c.level = MAX_LEVEL;
+    c.recompute();
+    c.hp = c.max_hp() / 2;
+    let (hp0, max) = (c.hp, c.max_hp());
+    assert_eq!(c.smask() & 1 << BERSERK, 0);
+    w.monsters[mon as usize].hp = 1;
+    for _ in 0..60 {
+        w.chars[id as usize].input.fire = true;
+        w.step();
+        if w.monsters[mon as usize].respawn_at != 0 {
+            break;
+        }
+    }
+    assert!(w.monsters[mon as usize].respawn_at != 0, "the monster died");
+    let c = &w.chars[id as usize];
+    assert!(c.smask() & 1 << BERSERK != 0, "Berserk from the kill");
+    assert_eq!(c.hp, hp0 + max * 4 / 100, "4% of {max} back");
+    let left = c.status[BERSERK as usize];
+    assert!((80..=90).contains(&left), "about 3 s of it: {left} ticks");
+
+    // A hit that hurts: Armored for 2 s (Ironhide II on the armour), then not again for 10 s
+    // however often the wearer is hit.
+    let (mut w, id, mon) = scene_at(KNIGHT, item::SWORD, 15);
+    let c = &mut w.chars[id as usize];
+    c.equip[2] = with(item::armor(KNIGHT, 3), named("Ironhide"), 2);
+    c.recompute();
+    w.monsters[mon as usize].stun_until = 0;
+    let mut first = 0;
+    let mut armored_ticks = 0;
+    for t in 0..30 * 9 {
+        let c = &mut w.chars[id as usize];
+        c.hp = c.max_hp();
+        w.step();
+        let c = &w.chars[id as usize];
+        if c.smask() & 1 << ARMORED != 0 {
+            armored_ticks += 1;
+            if first == 0 {
+                first = t;
+            }
+        }
+    }
+    let c = &w.chars[id as usize];
+    assert!(c.hits_taken >= 3, "the monster hit it {} times", c.hits_taken);
+    assert!(first > 0 && (55..=62).contains(&armored_ticks), "Armored once, for 2 s, in 9 s of hits: {armored_ticks} ticks");
+}

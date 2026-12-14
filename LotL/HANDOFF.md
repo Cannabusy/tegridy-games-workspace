@@ -2547,3 +2547,13 @@ docs/asset-mapping.md "Food icons".
 - Content: 9 `ut-*` shots appended, 10 `pattern`s, 24 `effect-*` set rows (68 sets).
   Multi-shot volleys: several shots of one volley can hit one target when the fan is tight;
   the measured table is single-target.
+
+### 2026-12-14: enchantment triggers and swap checks (protocol 82)
+
+- `Effect::OnKill(status)`, `WhenHit(status)`, `KillHeal`; `ENCHANTS` is 85 long. Kinds
+  72-79 are blank on purpose: `AWAKENED_BASE` (64) + family reaches them for families 8-15,
+  and a Divine staff already holds kind 72. New enchantments go after 84.
+- Hooks: `hurt_character_by` (hit that hurt, `Character.when_hit_at` rest) and the kill
+  handler beside `pets_on_kill`.
+- `swapping_equipment_resets_nothing_in_the_players_favour` in `equipment.rs` is the swap
+  rule test (register item 12); it found nothing to fix.

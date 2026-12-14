@@ -730,6 +730,13 @@ pub enum Effect {
     Inflict(u8),
     /// Using the ability gives you this status for this many seconds.
     OnAbility(u8),
+    /// A kill gives you this status for this many seconds.
+    OnKill(u8),
+    /// A hit that hurts gives you this status for this many seconds, at most once every
+    /// `WHEN_HIT_REST_SECS`.
+    WhenHit(u8),
+    /// A kill heals this percent of maximum health.
+    KillHeal,
     /// Several effects at fixed strength: a unique's big swing or an awakened item's
     /// signature (see `COMPOSITES`).
     Composite(u8),
@@ -795,7 +802,10 @@ const SMALL: [i16; 4] = [1, 1, 2, 3];
 const PCT: [i16; 4] = [10, 15, 20, 25];
 
 /// Every enchantment, by kind number. Kind 0 is "none". Never renumber: saves hold these.
-pub const ENCHANTS: [Enchant; 72] = [
+/// Seconds between two `Effect::WhenHit` triggers on one character.
+pub const WHEN_HIT_REST_SECS: u32 = 10;
+
+pub const ENCHANTS: [Enchant; 85] = [
     e("", Damage, [0; 4], 0, Cat::None),
     // 1-23: the first set.
     e("Sharp", Damage, [5, 10, 15, 20], W, Cat::Weapon),
@@ -878,6 +888,22 @@ pub const ENCHANTS: [Enchant; 72] = [
     e("Soul Harvest", Composite(9), [1; 4], 0, Cat::Awakened),
     e("Skewer", Composite(10), [1; 4], 0, Cat::Awakened),
     e("Crowd Control", Composite(11), [1; 4], 0, Cat::Awakened),
+    // 72-79: kept for the awakened signatures of weapon families 8-15 (`AWAKENED_BASE` +
+    // family), which have none yet: blank, as they read before the table grew.
+    e("", Damage, [0; 4], 0, Cat::None),
+    e("", Damage, [0; 4], 0, Cat::None),
+    e("", Damage, [0; 4], 0, Cat::None),
+    e("", Damage, [0; 4], 0, Cat::None),
+    e("", Damage, [0; 4], 0, Cat::None),
+    e("", Damage, [0; 4], 0, Cat::None),
+    e("", Damage, [0; 4], 0, Cat::None),
+    e("", Damage, [0; 4], 0, Cat::None),
+    // 80-84: triggers on a kill and on a hit taken (protocol 82).
+    e("Bloodlust", OnKill(BERSERK), [2, 3, 4, 5], W, Cat::Other),
+    e("Fleetfoot", OnKill(SPEEDY), [2, 3, 4, 5], AR | R, Cat::Other),
+    e("Ironhide", WhenHit(ARMORED), [1, 2, 2, 3], AR, Cat::Other),
+    e("Vengeful", WhenHit(DAMAGING), [2, 3, 4, 5], R, Cat::Other),
+    e("Reaping", KillHeal, [1, 2, 3, 4], W | R, Cat::Other),
 ];
 
 /// The awakened enchantment of each weapon family: kind 64 + family.
@@ -964,6 +990,9 @@ fn effect_words(effect: Effect, v: i32) -> String {
         Loot => format!("+{v}% loot drop rate"),
         Inflict(s) => format!("{v}% chance a hit makes an enemy {} ({} s)", crate::status::NAMES[s as usize], inflict_secs_x10(s) / 10),
         OnAbility(s) => format!("Your ability makes you {} for {v} s", crate::status::NAMES[s as usize]),
+        OnKill(s) => format!("A kill makes you {} for {v} s", crate::status::NAMES[s as usize]),
+        WhenHit(s) => format!("A hit taken makes you {} for {v} s (every {WHEN_HIT_REST_SECS} s)", crate::status::NAMES[s as usize]),
+        KillHeal => format!("A kill heals {v}% of your health"),
         Composite(i) => COMPOSITES[i as usize % COMPOSITES.len()].iter().map(|&(e, v)| effect_words(e, v as i32)).collect::<Vec<_>>().join("; "),
     }
 }
@@ -2398,6 +2427,7 @@ pub const fn effect_cap(e: Effect) -> Option<i32> {
         // Each piece rolls at most `LOOT_ENCHANT_MAX`; four pieces add up in full.
         Loot => Some(4 * LOOT_ENCHANT_MAX as i32),
         Inflict(_) => Some(15),
+        KillHeal => Some(5),
         Relative(_) => Some(30),
         Convert(_, _) => Some(30),
         _ => None,
