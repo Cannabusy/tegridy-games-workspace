@@ -1579,6 +1579,11 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
     let mut lines: Vec<(String, u32)> = Vec::new();
     let who = if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) { it.wearers() } else { Vec::new() };
+    // A set piece: its set, and how many of it are worn.
+    if let Some((set, set_name, of)) = lw_shared::set::of(item::def_id(code)) {
+        let worn = lw_shared::set::bonus(&g.equip).worn.iter().find(|w| w.0 == set).map_or(0, |w| w.1);
+        lines.push((format!("{set_name} {worn}/{of}"), item::UNIQUE_COLOR));
+    }
     // What it does, from the class that uses it.
     if let Some(&c0) = who.first() {
         match it.slot {

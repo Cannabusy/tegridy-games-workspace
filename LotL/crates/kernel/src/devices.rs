@@ -280,7 +280,9 @@ impl World {
             });
             for &id in near.iter().filter(|&&n| n != NONE) {
                 if p.dmg_pct > 0 {
+                    self.by_device = true;
                     self.hurt_monster(id, d.owner, dmg.max(1), 0, false);
+                    self.by_device = false;
                 }
                 if p.enemy.0 != u8::MAX && self.monsters[id as usize].respawn_at == 0 {
                     self.dot_from = (dmg.max(1), d.owner);

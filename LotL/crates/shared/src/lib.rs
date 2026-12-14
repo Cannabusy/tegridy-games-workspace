@@ -16,6 +16,7 @@ pub mod content;
 pub mod dummy;
 pub mod dungeon;
 pub mod form;
+pub mod set;
 pub mod fx;
 pub mod gather;
 pub mod item;

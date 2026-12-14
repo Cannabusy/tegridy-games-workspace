@@ -564,7 +564,7 @@ const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 const WEAPON_NAMES: [[&str; 11]; 16] = [
     // Paladin: short holy blades.
     ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade", "Sunforged Blade", "Seraph Edge", "Last Dawn"],
-    ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper", "Runic Longsword", "Starsteel Sword", "Sword of Ages"],
+    ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Vowkeeper", "Runic Longsword", "Starsteel Sword", "Sword of Ages"],
     // Soldier: rifles, each named for exactly the gun its icon shows (tools/make_props.py).
     // T7-T10 names past the real guns are placeholders until Austin names them.
     ["Martini-Henry", "Winchester 1873", "AK-47", "IMI Galil", "M4A1 Carbine", "FN F2000", "Barrett M82", "Gauss Rifle", "Coilgun", "Pulse Rifle", "Rift Lance"],
@@ -581,7 +581,7 @@ const WEAPON_NAMES: [[&str; 11]; 16] = [
     // Wand and the abilities below it: Claude's placeholder names until Austin's.
     ["Twig Wand", "Willow Wand", "Bone Wand", "Ember Wand", "Frost Wand", "Storm Wand", "Wand of Dusk", "Wand of the Deep", "Starcaller Wand", "Riftwand", "Wand of First Light"],
     // Axe, Hammer, Scythe, Shotgun (2026-12-14): Claude's placeholder names until Austin's.
-    ["Hatchet", "Bearded Axe", "Francisca", "Battle Axe", "Dane Axe", "Bardiche", "Headsman's Axe", "Stormcleaver", "Emberfall Axe", "Riftcleaver", "Worldsplitter"],
+    ["Hatchet", "Bearded Axe", "Francisca", "Battle Axe", "Dane Axe", "Bardiche", "Headsman's Axe", "Stormcleaver", "Emberfall Axe", "Riftcleaver", "Sundering Edge"],
     ["Mallet", "Flanged Mace", "Morning Star", "War Hammer", "Lucerne Hammer", "Maul", "Templar's Maul", "Thunderhead", "Starfall Hammer", "Rift Maul", "Hammer of the Last Oath"],
     ["Sickle", "Grain Scythe", "War Scythe", "Reaping Hook", "Gravedigger's Scythe", "Mourner's Scythe", "Soulreaper", "Pale Harvest", "Scythe of Dusk", "Rift Scythe", "The Final Harvest"],
     ["Blunderbuss", "Coach Gun", "Trench Gun", "Pump Shotgun", "Riot Shotgun", "Combat Shotgun", "Auto Shotgun", "Slug Cannon", "Scattercoil", "Pulse Scattergun", "Rift Breaker"],
@@ -600,7 +600,7 @@ const ABILITY_NAMES: [[&str; 9]; 21] = [
     ["Old Lute", "Travel Lute", "Minstrel's Lute", "Court Lute", "Troubadour's Lute", "Fiddle", "War Fiddle", "Golden Lyre", "Lyre of the Tides"],
     ["Tattered Cloak", "Wool Cloak", "Thief's Cloak", "Dusk Cloak", "Shadow Cloak", "Nightweave Cloak", "Phantom Cloak", "Cloak of the Veil", "Cloak of the Void"],
     ["Prayer Book", "Hymnal", "Tome of Mending", "Tome of Mercy", "Tome of Light", "Tome of Renewal", "Tome of Grace", "Tome of Miracles", "Tome of the Dawn"],
-    ["Leather Cap", "Iron Helm", "Horned Helm", "Steel Helm", "Crested Helm", "Warlord's Helm", "Helm of Fury", "Helm of the Juggernaut", "Helm of the Conqueror"],
+    ["Leather Cap", "Iron Helm", "Horned Helm", "Steel Helm", "Crested Helm", "Chieftain's Helm", "Helm of Fury", "Helm of the Juggernaut", "Helm of the Conqueror"],
     ["Nettle Extract", "Spider Venom", "Nightshade", "Viper Venom", "Black Lotus", "Wyvern Bile", "Basilisk Venom", "Plaguebrew", "Baneblood"],
     ["Glass Orb", "Quartz Orb", "Moonstone Orb", "Seer's Orb", "Orb of Mists", "Orb of Echoes", "Orb of Binding", "Orb of the Far Plane", "Orb of Conflict"],
     ["Cracked Prism", "Clear Prism", "Trick Prism", "Mirror Prism", "Prism of Lies", "Prism of Shadows", "Prism of Phantoms", "Prism of Figments", "Prism of Apparitions"],
@@ -1239,8 +1239,8 @@ pub const fn ring(stat: u8, tier: u8) -> Gear {
 /// in the game, from world event bosses and (later) the hardest dungeons. Each is (slot,
 /// family, name); its number is its place among its family's entries. Names are
 /// placeholders until Austin names and draws them. Never reorder a family's entries.
-pub const UT_ITEMS: [(u8, u8, &str); 35] = [
-    (WEAPON, 1, "Kingsbane"),
+pub const UT_ITEMS: [(u8, u8, &str); 115] = [
+    (WEAPON, 1, "Crownbreaker"),
     (WEAPON, 2, "Worldsplitter"),
     (WEAPON, 3, "Shattered Sky"),
     (WEAPON, 4, "Paradox"),
@@ -1275,7 +1275,62 @@ pub const UT_ITEMS: [(u8, u8, &str); 35] = [
     (ABILITY, 19, "Sheath of the Empty Hand"),
     (ABILITY, 20, "Heart of the Elder Oak"),
     (ARMOR, 0, "Mantle of the First Mage"),
+    // The twenty class sets (Austin's master content design, 2026-12-14): weapon, ability,
+    // armour and ring of each, in his order. Appended: never reorder a family's entries.
+    (WEAPON, 10, "Silence"), (ABILITY, 11, "Veil of Nothing"), (ARMOR, 2, "Shadowstitched Vest"), (RING, UT_RING_KIND, "The Missing Finger"), // Rogue
+    (WEAPON, 8, "Dead Star"), (ABILITY, 8, "Celestial Collapse"), (ARMOR, 0, "Robes of the Observatory"), (RING, UT_RING_KIND, "Orbit of Eternity"), // Wizard
+    (WEAPON, 11, "Benediction"), (ABILITY, 12, "Testament of Grace"), (ARMOR, 0, "Saint's Vestments"), (RING, UT_RING_KIND, "Halo of Mercy"), // Priest
+    (WEAPON, 1, "Legionbreaker"), (ABILITY, 13, "Warlord's Helm"), (ARMOR, 1, "Legionnaire Plate"), (RING, UT_RING_KIND, "Signet of Conquest"), // Warrior
+    (WEAPON, 10, "Patient Zero"), (ABILITY, 14, "Final Infection"), (ARMOR, 2, "Containment Suit"), (RING, UT_RING_KIND, "Carrier's Seal"), // Assassin
+    (WEAPON, 8, "Shepherd's Crook"), (ABILITY, 5, "Skull of the Nameless"), (ARMOR, 0, "Shroud of Mourning"), (RING, UT_RING_KIND, "Soulkeeper's Band"), // Necromancer
+    (WEAPON, 8, "Yesterday"), (ABILITY, 15, "The Final Second"), (ARMOR, 0, "Chronomancer's Mantle"), (RING, UT_RING_KIND, "Tomorrow"), // Mage
+    (WEAPON, 10, "Witching Hour"), (ABILITY, 16, "False Idol"), (ARMOR, 2, "Coven Mother's Robe"), (RING, UT_RING_KIND, "Binding Circle"), // Witch
+    (WEAPON, 11, "Thunderstrike"), (ABILITY, 17, "Eye of the Tempest"), (ARMOR, 0, "Stormcaller's Mantle"), (RING, UT_RING_KIND, "Charged Halo"), // Sorcerer
+    (WEAPON, 9, "Moonless Blade"), (ABILITY, 9, "Falling Star"), (ARMOR, 2, "Nightwalker Garb"), (RING, UT_RING_KIND, "Eclipse Band"), // Ninja
+    (WEAPON, 3, "Final Verse"), (ABILITY, 10, "Instrument of Echoes"), (ARMOR, 0, "Wandering Maestro's Coat"), (RING, UT_RING_KIND, "Ring of Harmony"), // Bard
+    (WEAPON, 11, "Covenant"), (ABILITY, 18, "Mace of the Gatekeeper"), (ARMOR, 0, "Pactbound Robes"), (RING, UT_RING_KIND, "Otherworld Seal"), // Summoner
+    (WEAPON, 9, "Dishonor"), (ABILITY, 19, "Empty Sheath"), (ARMOR, 1, "Exile's Armor"), (RING, UT_RING_KIND, "Broken Crest"), // Samurai
+    (WEAPON, 11, "Ancient Root"), (ABILITY, 20, "Heart of the Wild"), (ARMOR, 2, "Primordial Hide"), (RING, UT_RING_KIND, "Circle of Life"), // Druid
+    (WEAPON, 3, "Huntsman's Oath"), (ABILITY, 3, "Endless Quiver"), (ARMOR, 2, "Stalker's Hide"), (RING, UT_RING_KIND, "Hunter's Mark"), // Archer
+    (WEAPON, 1, "Oathkeeper"), (ABILITY, 1, "Unbroken Wall"), (ARMOR, 1, "Eternal Plate"), (RING, UT_RING_KIND, "Guardian's Signet"), // Knight
+    (WEAPON, 1, "Sacred Flame"), (ABILITY, 0, "Seal of Redemption"), (ARMOR, 1, "Ashen Plate"), (RING, UT_RING_KIND, "Ring of Faith"), // Paladin
+    (WEAPON, 5, "Kingsbane"), (ABILITY, 5, "Heart of the Fallen"), (ARMOR, 1, "Usurper's Plate"), (RING, UT_RING_KIND, "Crownless Signet"), // Death Knight
+    (WEAPON, 4, "Frontier Justice"), (ABILITY, 4, "Badge of the Marshal"), (ARMOR, 2, "Dustwalker Coat"), (RING, UT_RING_KIND, "Outlaw's End"), // Sheriff
+    (WEAPON, 2, "Final Directive"), (ABILITY, 2, "Project Overkill"), (ARMOR, 2, "Black Division Carrier"), (RING, UT_RING_KIND, "Command Insignia"), // Soldier
 ];
+
+/// Untiered rings are one "family" of their own: every one of them is this id, the tier byte
+/// saying which (`UT_ITEMS` rows of slot `RING`). Their `kind` is `UT_RING_KIND`, not a stat.
+pub const UT_RING_ID: Id = 0x1C0;
+pub const UT_RING_KIND: u8 = 31;
+/// What each untiered ring adds, in the order of their `UT_ITEMS` rows: two stats each
+/// (plain amounts). Claude's first picks, after each set's theme.
+pub const UT_RING_BONUS: [[(usize, i16); 2]; 20] = [
+    [(SPD, 8), (DEX, 6)],    // The Missing Finger
+    [(MP, 120), (ATT, 6)],   // Orbit of Eternity
+    [(WIS, 8), (HP, 120)],   // Halo of Mercy
+    [(ATT, 7), (HP, 140)],   // Signet of Conquest
+    [(DEX, 8), (MP, 80)],    // Carrier's Seal
+    [(WIS, 7), (MP, 120)],   // Soulkeeper's Band
+    [(WIS, 8), (SPD, 5)],    // Tomorrow
+    [(MP, 140), (WIS, 6)],   // Binding Circle
+    [(ATT, 6), (DEX, 7)],    // Charged Halo
+    [(SPD, 7), (ATT, 7)],    // Eclipse Band
+    [(WIS, 7), (VIT, 7)],    // Ring of Harmony
+    [(MP, 160), (WIS, 5)],   // Otherworld Seal
+    [(ATT, 8), (SPD, 5)],    // Broken Crest
+    [(VIT, 8), (HP, 140)],   // Circle of Life
+    [(DEX, 8), (ATT, 5)],    // Hunter's Mark
+    [(DEF, 8), (HP, 160)],   // Guardian's Signet
+    [(WIS, 6), (DEF, 7)],    // Ring of Faith
+    [(ATT, 7), (VIT, 7)],    // Crownless Signet
+    [(DEX, 9), (SPD, 4)],    // Outlaw's End
+    [(ATT, 6), (HP, 150)],   // Command Insignia
+];
+/// How strong an untiered item is where a tier counts (damage, power, armour): untiered
+/// gear is a sidegrade with its own identity, not a stronger copy of the top tier (Austin's
+/// directive, question 7). By slot: weapon, ability, armour.
+pub const UT_POWER: [u8; 3] = [8, 6, 8];
 
 /// Untiered item `n` of a family, if there is one.
 pub fn ut_def(slot: u8, family: u8, n: u8) -> Option<&'static (u8, u8, &'static str)> {
@@ -1289,6 +1344,7 @@ pub fn ut(slot: u8, family: u8, n: u8) -> Option<Gear> {
         WEAPON => weapon_id(family, 7),
         ABILITY => ability_id(family, 7),
         ARMOR => (ARMOR_BASE + family * 8 + 7) as Id,
+        RING if family == UT_RING_KIND => UT_RING_ID,
         _ => return None,
     };
     Some(gear_of(id) | (n as Gear) << EXT_AT)
@@ -1306,6 +1362,12 @@ pub fn ut_for(class: u8) -> Vec<Gear> {
             n += 1;
         }
     }
+    // Untiered rings fit every class: the ring of a set the class can wear whole is listed
+    // with its other pieces, the rest stay with their own classes.
+    let sets = crate::set::all();
+    let is_ring = |g: Gear| item(g).is_some_and(|it| it.slot == RING);
+    let rings: Vec<Gear> = sets.iter().filter(|s| s.pieces.iter().all(|&d| is_ring(def_gear(d)) || out.contains(&def_gear(d)))).flat_map(|s| s.pieces.iter().map(|&d| def_gear(d))).filter(|&g| is_ring(g)).collect();
+    out.extend(rings);
     out
 }
 
@@ -1486,6 +1548,11 @@ fn paged_item(g: Gear) -> Option<Item> {
             let off = (id - WEAPON5_BASE) as u8;
             gear_item(id, WEAPON, 12 + off / 8, off % 8, g)
         }
+        UT_RING_ID => {
+            let mods = Mods::unpack(g);
+            ut_def(RING, UT_RING_KIND, mods.ext)?;
+            Some(Item { id, slot: RING, kind: UT_RING_KIND, tier: UT_TIER, mods })
+        }
         RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
         ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),
@@ -1622,18 +1689,28 @@ impl Item {
 
     /// Is it an Untiered item?
     pub fn untiered(&self) -> bool {
-        self.tier == UT_TIER && self.slot <= ARMOR
+        self.tier == UT_TIER && self.slot <= RING
     }
 
     pub fn rarity_color(&self) -> u32 {
         RARITY_COLORS[(self.mods.rarity as usize).min(4)]
     }
 
+    /// The tier it counts as where a tier means strength: its own, or `UT_POWER` when untiered.
+    pub fn power(&self) -> u8 {
+        if self.tier == UT_TIER && (self.slot as usize) < UT_POWER.len() { UT_POWER[self.slot as usize] } else { self.tier }
+    }
+
     /// What it adds to each stat while worn, enchantments included.
     pub fn bonus(&self) -> [i16; STAT_COUNT] {
-        let t = self.tier as i16;
+        let t = self.power() as i16;
         let mut b = [0i16; STAT_COUNT];
         match (self.slot, self.kind) {
+            (RING, UT_RING_KIND) => {
+                for (st, v) in UT_RING_BONUS[self.mods.ext as usize % UT_RING_BONUS.len()] {
+                    b[st] += v;
+                }
+            }
             (ARMOR, 0) => {
                 b[DEF] = 1 + t;
                 b[WIS] = t;
@@ -1670,8 +1747,8 @@ impl Item {
     /// What its base does, for a tooltip's first line.
     pub fn describe(&self) -> String {
         match self.slot {
-            WEAPON if self.untiered() => format!("Untiered. Damage +{}%", 35 * self.tier as u32),
-            ABILITY if self.untiered() => format!("Untiered. Power +{}%", 20 * self.tier as u32),
+            WEAPON if self.untiered() => format!("Untiered. Damage +{}%", 35 * self.power() as u32),
+            ABILITY if self.untiered() => format!("Untiered. Power +{}%", 20 * self.power() as u32),
             WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.tier as u32),
             ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.tier as u32),
             KEY => "Double-click to open a portal".to_string(),

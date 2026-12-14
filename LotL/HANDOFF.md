@@ -2307,3 +2307,21 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 T9-UT yet: tinted fallback), Crossbow T7-UT as aliases of the old spare crossbow pictures.
 `scythe-sweep` in content/shots.json gets `fx/MeleeAoe.png`. Mapping in docs/asset-mapping.md.
 Whole workspace `cargo test --release --no-fail-fast`: all passed.
+
+### 2026-12-14: phase 6, sets and untiered sidegrades (protocol 65)
+
+- `shared/src/set.rs`: `SetDef`, `Threshold`, `Proc`, `bonus`/`bonus_in`, `of`, `install`
+  (the loaded pack's sets are a process-wide list, like the registry's names, because
+  `Character::recompute` has no pack in reach). `world.json` `sets`: 20 rows; 18 `set-*`
+  device rows. `content.rs` `read_set` checks pieces against items.json, thresholds in
+  order, devices by name, and that no two sets share a piece.
+- Kernel: `Character.set_dmg`, `set_count`; procs in the ability block and in
+  `hurt_monster`'s death branch; `World.by_device` keeps device kills from firing procs.
+- Items: 80 set pieces appended to `UT_ITEMS` (115 rows), `UT_RING_ID` 0x1C0 /
+  `UT_RING_KIND` / `UT_RING_BONUS`, `UT_POWER` and `Item::power()`; `untiered()` now covers
+  rings. Renamed to make room for Austin's names: Sword T7 Oathkeeper is Vowkeeper, Helm T5
+  Warlord's Helm is Chieftain's Helm, the old untiered sword Kingsbane is Crownbreaker, Axe
+  T10 is Sundering Edge (rows edited in items.json: numbers kept). 602 designs.
+- A full set's proc on chain bolts and form attacks: those volleys carry the device flag,
+  so their kills fire no kill proc. Only the Black Plague uses a kill proc today.
+- Client: a set piece's tooltip line. Not seen in a running game.

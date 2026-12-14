@@ -182,6 +182,8 @@ pub struct Content {
     pub items: crate::itemdef::Registry,
     /// What characters can be turned into (`form.rs`). A form's number is its row plus one.
     pub forms: Vec<crate::form::FormDef>,
+    /// Equipment sets (`set.rs`), also installed for every character's stats (`set::install`).
+    pub sets: Vec<crate::set::SetDef>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u8; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -617,6 +619,60 @@ fn read_form(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::form::Fo
     })
 }
 
+/// world.json's `sets`: see `set.rs`. Pieces are named by their text ids in items.json.
+fn read_set(o: &Json, items: &crate::itemdef::Registry, devices: &[&str]) -> Result<crate::set::SetDef, String> {
+    use crate::set::*;
+    let id = text(o, "id")?;
+    let mut pieces = Vec::new();
+    for p in o.get("pieces").map(Json::items).unwrap_or(&[]) {
+        let key = p.str().ok_or("\"pieces\" must be a list of item text ids")?;
+        let def = items.by_key(key).ok_or_else(|| format!("pieces: items.json has no item \"{key}\""))?;
+        if pieces.contains(&def.def) {
+            return Err(format!("pieces: \"{key}\" is listed twice"));
+        }
+        pieces.push(def.def);
+    }
+    if pieces.len() < 2 || pieces.len() > 8 {
+        return Err("a set has two to eight pieces".into());
+    }
+    let mut thresholds = Vec::new();
+    for t in o.get("bonuses").map(Json::items).unwrap_or(&[]) {
+        let at = |e: String| format!("bonuses: {e}");
+        let n = int(t, "pieces", 1.0, None, (1, pieces.len() as i64)).map_err(at)? as u8;
+        if thresholds.iter().any(|x: &Threshold| x.pieces >= n) {
+            return Err("bonuses: list them by \"pieces\", fewest first, each count once".into());
+        }
+        let mut stats = [0i16; crate::class::STAT_COUNT];
+        if let Some(st) = t.get("stats") {
+            for (i, name) in crate::class::STAT_NAMES.iter().enumerate() {
+                stats[i] = int(st, &name.to_lowercase(), 1.0, Some(0), (-500, 500)).map_err(at)? as i16;
+            }
+        }
+        let proc = match t.get("proc").filter(|v| !matches!(v, Json::Null)) {
+            Some(p) => {
+                let at = |e: String| format!("proc: {e}");
+                let status = match p.get("status").and_then(Json::str) {
+                    Some(name) => crate::status::IDS.iter().position(|n| *n == name).ok_or_else(|| format!("proc: there is no status called \"{name}\""))? as u8,
+                    None => crate::class::NO_STATUS,
+                };
+                Some(Proc {
+                    on: one_of(p, "on", &ON_NAMES, None).map_err(at)? as u8,
+                    every: int(p, "every", 1.0, Some(1), (1, 50)).map_err(at)? as u8,
+                    status,
+                    device: devices[find(devices, p, "device", "device").map_err(at)?].to_string(),
+                    power_pct: int(p, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16,
+                })
+            }
+            None => None,
+        };
+        thresholds.push(Threshold { pieces: n, stats, dmg_pct: int(t, "weapon_damage_pct", 1.0, Some(0), (-50, 100)).map_err(at)? as i16, proc });
+    }
+    if thresholds.is_empty() {
+        return Err("a set needs at least one entry in \"bonuses\"".into());
+    }
+    Ok(SetDef { name: o.get("name").and_then(Json::str).unwrap_or(&id).to_string(), pieces, thresholds, src: o.write(), id })
+}
+
 /// world.json's `devices`: see `device.rs`.
 fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Result<crate::device::DeviceDef, String> {
     use crate::device::*;
@@ -854,7 +910,15 @@ impl Content {
         let items = if files.items.trim().is_empty() { crate::itemdef::Registry::generated() } else { crate::itemdef::Registry::parse(&files.items)? };
         items.check_against_code()?;
         crate::itemdef::use_names(&items);
-        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, ..Content::default() };
+        let sets = each("world.json", world.get("sets").unwrap_or(&Json::Null), |o| read_set(o, &items, &device_ids))?;
+        unique(&sets.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "sets")?;
+        for (i, a) in sets.iter().enumerate() {
+            if let Some(b) = sets[..i].iter().find(|b| b.pieces.iter().any(|p| a.pieces.contains(p))) {
+                return Err(format!("world.json: sets \"{}\" and \"{}\" share a piece", b.id, a.id));
+            }
+        }
+        crate::set::install(&sets);
+        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -1409,7 +1473,7 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
+        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("sets", Json::Arr(self.sets.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
 
         Files { items: self.items.write(), shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }
@@ -1468,6 +1532,12 @@ mod tests {
         }
         for fx in &mut c.weapon_fx {
             fx.shot += (fx.shot >= 1) as u8;
+        }
+        for f in c.devices.iter_mut().flat_map(|d| d.fire.iter_mut().chain(&mut d.burst)) {
+            f.shot += (f.shot >= 1) as u8;
+        }
+        for w in c.forms.iter_mut().filter_map(|f| f.weapon.as_mut()) {
+            w.0 += (w.0 >= 1) as u8;
         }
         c.remove_shot(1).unwrap();
         assert_eq!((c.shots.len(), names(&c)), (spare, before.clone()));

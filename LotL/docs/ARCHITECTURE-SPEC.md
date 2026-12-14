@@ -134,7 +134,7 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   gives a plain copy. `item::def_key(def)` gives the text id: family, then name, lower case
   with dashes; keys are `key-<number>` because a key's name is its dungeon's. The number is
   what gets stored; the text id may change when an item is renamed.
-- `item::all_defs()` lists every design: 522 today. The test
+- `item::all_defs()` lists every design: 602 today. The test
   `every_item_design_has_one_number_and_one_text_id` checks each has one number, one text id,
   and that a plain copy leads back to it. New items must keep it passing.
 - `lotl --item-catalogue` exports `def` and `key` for every row, so the dev client's Items
@@ -246,6 +246,11 @@ Completed on `main` (not released):
   one answer to how it fires (the class's pattern for its own family, `FAMILY_WEAPONS` for
   another). Nothing else may read `ClassDef::weapon` to decide what a worn weapon does.
   Sixteen families, ids 0x1A0-0x1BF for Axe, Hammer, Scythe, Shotgun; 522 designs.
+- Sets (protocol 65): `shared/src/set.rs` is the one set system; rows live in `world.json`
+  `sets` and name pieces by their items.json text ids. `set::bonus(equip)` is the only place
+  a set's effect is worked out, from what is worn, every time. A set mechanic is a `proc`
+  that leaves a device; nothing may add code for one set. `Item::power()` (not `tier`) is
+  what strength reads: untiered items are T8/T6 strong. 602 designs.
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).
 

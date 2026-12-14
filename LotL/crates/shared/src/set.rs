@@ -1,0 +1,166 @@
+//! Equipment sets: one system for every set (class, family, dungeon, boss; any size).
+//!
+//! A set is a list of item designs and a list of thresholds. Wearing `pieces` or more of the
+//! designs gives that threshold's bonus, and thresholds are **cumulative**: four pieces give
+//! the two-piece and three-piece bonuses too. A bonus is stats, a weapon damage percentage,
+//! and at most one proc: a device (`device.rs`) left when something happens. Devices are the
+//! shared primitive for zones, auras, bursts, minions and traps, so a set mechanic is a row,
+//! never code for one set.
+//!
+//! Sets are content (`world.json` `sets`). What a character gets is worked out from what it
+//! wears every time its stats are (`bonus`), so swapping gear can never apply one twice.
+
+use crate::class::STAT_COUNT;
+use crate::item::{DefId, Gear};
+use std::sync::{Arc, RwLock};
+
+/// When a proc fires.
+pub const ON_ABILITY: u8 = 0;
+pub const ON_KILL: u8 = 1;
+pub const ON_NAMES: [&str; 2] = ["ability", "kill"];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proc {
+    pub on: u8,
+    /// Every how many (abilities used, kills): 1 is every time.
+    pub every: u8,
+    /// `ON_KILL` only: the status the killed monster must have had (`class::NO_STATUS`: any).
+    pub status: u8,
+    /// The device row it leaves (its id): at the ability's origin, or where the monster died.
+    pub device: String,
+    /// The device's power, in percent of the ability's (or, on a kill, the weapon's) damage.
+    pub power_pct: u16,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Threshold {
+    pub pieces: u8,
+    pub stats: [i16; STAT_COUNT],
+    /// Weapon damage, in percent added.
+    pub dmg_pct: i16,
+    pub proc: Option<Proc>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SetDef {
+    pub id: String,
+    pub name: String,
+    pub pieces: Vec<DefId>,
+    pub thresholds: Vec<Threshold>,
+    /// The row as written, for writing the pack back out.
+    pub src: String,
+}
+
+/// What a character gets from the sets it wears.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Bonus {
+    pub stats: [i32; STAT_COUNT],
+    pub dmg_pct: i32,
+    /// The proc of the highest threshold reached that has one.
+    pub proc: Option<Proc>,
+    /// Each set with a piece worn: (its index, pieces worn).
+    pub worn: Vec<(u16, u8)>,
+}
+
+/// The loaded pack's sets (`install`); none until a pack is loaded.
+static SETS: RwLock<Option<Arc<Vec<SetDef>>>> = RwLock::new(None);
+
+/// Make these the sets every character's gear is read against from now on.
+pub fn install(sets: &[SetDef]) {
+    *SETS.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(sets.to_vec()));
+}
+
+pub fn all() -> Arc<Vec<SetDef>> {
+    SETS.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
+}
+
+/// The set a design belongs to, and how many pieces that set has.
+pub fn of(d: DefId) -> Option<(u16, String, u8)> {
+    all().iter().enumerate().find(|(_, s)| s.pieces.contains(&d)).map(|(i, s)| (i as u16, s.name.clone(), s.pieces.len() as u8))
+}
+
+/// What these worn items give, against `sets`. A design worn twice counts once.
+pub fn bonus_in(sets: &[SetDef], equip: &[Gear]) -> Bonus {
+    let mut out = Bonus::default();
+    if sets.is_empty() {
+        return out;
+    }
+    let mut worn: Vec<DefId> = equip.iter().filter(|&&g| g != 0).map(|&g| crate::item::def_id(g)).collect();
+    worn.sort_unstable();
+    worn.dedup();
+    let mut best = 0;
+    for (i, set) in sets.iter().enumerate() {
+        let n = set.pieces.iter().filter(|d| worn.contains(d)).count() as u8;
+        if n == 0 {
+            continue;
+        }
+        out.worn.push((i as u16, n));
+        for t in set.thresholds.iter().filter(|t| t.pieces <= n) {
+            for (o, s) in out.stats.iter_mut().zip(t.stats) {
+                *o += s as i32;
+            }
+            out.dmg_pct += t.dmg_pct as i32;
+            if t.proc.is_some() && t.pieces >= best {
+                (best, out.proc) = (t.pieces, t.proc.clone());
+            }
+        }
+    }
+    out
+}
+
+/// What these worn items give, against the loaded pack's sets.
+pub fn bonus(equip: &[Gear]) -> Bonus {
+    bonus_in(&all(), equip)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::class::{ATT, DEX, NO_STATUS};
+    use crate::item;
+
+    fn two_sets() -> (Vec<SetDef>, [Gear; 4], [Gear; 4]) {
+        let a = [item::weapon(1, 3), item::ability(1, 3), item::armor(1, 3), item::ring(2, 1)];
+        let b = [item::weapon(3, 3), item::ability(3, 3), item::armor(3, 3), item::ring(5, 1)];
+        let stats = |st: usize, v: i16| {
+            let mut s = [0; STAT_COUNT];
+            s[st] = v;
+            s
+        };
+        let proc = Proc { on: ON_ABILITY, every: 3, status: NO_STATUS, device: "x".into(), power_pct: 50 };
+        let set = |id: &str, pieces: [Gear; 4], st: usize| SetDef {
+            id: id.into(),
+            name: id.into(),
+            pieces: pieces.iter().map(|&g| item::def_id(g)).collect(),
+            thresholds: vec![
+                Threshold { pieces: 2, stats: stats(st, 4), ..Threshold::default() },
+                Threshold { pieces: 3, stats: stats(st, 6), dmg_pct: 5, ..Threshold::default() },
+                Threshold { pieces: 4, proc: Some(proc.clone()), ..Threshold::default() },
+            ],
+            src: String::new(),
+        };
+        (vec![set("a", a, ATT), set("b", b, DEX)], a, b)
+    }
+
+    #[test]
+    fn thresholds_add_up_and_never_twice() {
+        let (sets, a, b) = two_sets();
+        assert_eq!(bonus_in(&sets, &[a[0], 0, 0, 0]), Bonus { worn: vec![(0, 1)], ..Bonus::default() });
+        let two = bonus_in(&sets, &[a[0], a[1], 0, 0]);
+        assert_eq!((two.stats[ATT], two.dmg_pct, two.proc.is_some()), (4, 0, false));
+        let three = bonus_in(&sets, &[a[0], a[1], a[2], 0]);
+        assert_eq!((three.stats[ATT], three.dmg_pct, three.proc.is_some()), (10, 5, false));
+        let four = bonus_in(&sets, &a);
+        assert_eq!((four.stats[ATT], four.dmg_pct, four.proc.as_ref().map(|p| p.every)), (10, 5, Some(3)));
+        // Rarity and enchantments do not change which design a piece is.
+        let fancy = a.map(|g| g | item::Mods { rarity: 2, ..item::Mods::default() }.pack());
+        assert_eq!(bonus_in(&sets, &fancy), four);
+        // Reading the same gear again gives the same: nothing is kept between reads.
+        assert_eq!(bonus_in(&sets, &a), four);
+        // Two pieces of each of two sets: both two-piece bonuses, no more.
+        let mixed = bonus_in(&sets, &[a[0], a[1], b[2], b[3]]);
+        assert_eq!((mixed.stats[ATT], mixed.stats[DEX], mixed.dmg_pct, mixed.proc.is_some(), mixed.worn.len()), (4, 4, 0, false, 2));
+        // Another design of the same family is not a piece.
+        assert_eq!(bonus_in(&sets, &[item::weapon(1, 4), a[1], 0, 0]).stats[ATT], 0);
+    }
+}

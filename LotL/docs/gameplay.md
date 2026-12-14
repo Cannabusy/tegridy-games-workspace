@@ -479,6 +479,46 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   work and belongs to the balance pass. Open: the bench only makes a class's own family,
   bots only start with their own, no untiered items for the new families, the wielder's
   attack swing on other screens (an event volley does not move the attack counter).
+- **Untiered items are sidegrades** (protocol 65, Austin's directive question 7): where a
+  tier means strength an untiered item counts as T8 (weapons, armour) or T6 (abilities)
+  (`item::UT_POWER`, `Item::power()`), not as a tier above ten; its label stays "UT". What
+  makes one worth wearing is its set or its own mechanic. **Untiered rings** exist now: all
+  of them are id 0x1C0, the tier byte saying which (`UT_RING_ID`, `UT_RING_BONUS`: two
+  stats each). The 35 older placeholders still have no mechanic of their own.
+- **Sets** (`shared/src/set.rs`, `world.json` `sets`, protocol 65): one system for every
+  kind of set. A row has `id`, `name`, `pieces` (item text ids from items.json, two to
+  eight) and `bonuses`, each with `pieces` (how many worn), `stats`, `weapon_damage_pct`
+  and at most one `proc`. Thresholds are **cumulative**: four pieces give the two and three
+  piece bonuses too. A proc is `on` (`ability` or `kill`), `every` (so many casts or
+  kills), `status` (kill only: what the monster must have had), `device` and `power_pct`:
+  it leaves a device (zone, aura, burst, minion), so a set mechanic is a row and never code
+  for one set. A kill made by a device fires no proc, so nothing a proc leaves can feed
+  itself. Bonuses are read from what is worn whenever stats are worked out
+  (`Character::recompute`), so swapping gear cannot leave one behind or apply one twice. A
+  piece's tooltip shows its set and how many are worn ("The Iron Legion 2/4").
+  **The twenty class sets** are in: Austin's names for all 80 pieces (weapon, ability,
+  armour, ring), each class able to wear one set whole. Every set: 2 pieces two stats, 3
+  pieces two more, 4 pieces +5% weapon damage and the proc. Procs, after his set mechanics:
+  Unseen (blades burst after each cloak), Last Astronomer (echo every third spell),
+  Forgotten Saint (armoured aura), Iron Legion (radial slashes with the cry), Black Plague
+  (a poisoned kill leaves contamination), Pale Shepherd (healing zone), Timekeeper (echo
+  every second cast), Hollow Coven (cursing burst when the decoy's time is up), Living
+  Storm (chain discharge every third cast), Silent Moon (returning slashes), Last Ballad
+  (damage aura), Otherworldly Pact (a Gatekeeper minion), Exiled Shogun (delayed cuts where
+  the dash began), First Wild (healing aura), Last Hunt (a seeker every second quiver),
+  Eternal Bastion (shield waves), Ashen Crusade (burning, healing ground), Fallen King
+  (spectral cleaves every third drain), Last Lawman (three aimed shots), Black Division (an
+  extra blast and scorch every second grenade). All stats, percentages and devices are
+  Claude's first picks. Measured (`kernel/tests/equipment.rs`): Iron Legion with 0-4 pieces
+  worn gives ATT 14 / 14 / 18 / 21 / 28 and weapon damage +0/0/0/0/5% (the fourth piece is
+  the ring, ATT +7 of its own); Last Astronomer left an echo on casts 3, 6 and 9 of 9; a
+  poisoned kill left one contamination pool, and a second poisoned monster that died in
+  the pool left none. Set pieces drop wherever untiered items do (a class's own pieces and
+  its set's ring are in `item::ut_for`). Open: per-dungeon sources (Austin names one per
+  set; most of those dungeons do not exist yet), individual mechanics for the weapons, the
+  2- and 3-piece bonuses beyond stats, percentage stats, status resistance, appearance
+  overrides, shared sets and shared rings, icons (every untiered item of a family shares
+  one picture).
 - **Fixed 2026-12-14**: a weapon with several shots and no spread was fired as a ring, so
   every staff (Wizard, Mage, Necromancer) sent one bolt to each side and hit nothing it was
   aimed at. A weapon's shots now fly together; only abilities, devices and a form's own

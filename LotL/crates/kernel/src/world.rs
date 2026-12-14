@@ -251,6 +251,10 @@ pub struct Character {
     pub shot_count: u8,
     /// The form it is in (`form.rs`: 0 none, else the pack's row plus one), until this tick,
     /// and whether Hexed put it there (so it ends with Hexed).
+    /// Weapon damage its worn sets add, in percent (`set.rs`), and how many times its set's
+    /// proc has been counted toward its next firing. Both follow from what is worn.
+    pub set_dmg: i16,
+    pub set_count: u8,
     pub form: u8,
     pub form_until: u32,
     pub form_hexed: bool,
@@ -538,7 +542,7 @@ impl Character {
 
     /// Tier of the worn ability item, or None with the slot empty.
     pub fn ability_tier(&self) -> Option<u8> {
-        item::item(self.equip[item::ABILITY as usize]).map(|i| i.tier)
+        item::item(self.equip[item::ABILITY as usize]).map(|i| i.power())
     }
 
     /// Stats from class, seed and level, plus prestige and what is worn. Health and mana keep
@@ -558,6 +562,15 @@ impl Character {
             for (g, bonus) in gear.iter_mut().zip(worn.bonus()) {
                 *g += bonus as i32;
             }
+        }
+        // Sets: read afresh from what is worn, so a swap can never leave a bonus behind.
+        let sets = crate::set::bonus(&self.equip);
+        for (g, bonus) in gear.iter_mut().zip(sets.stats) {
+            *g += bonus;
+        }
+        self.set_dmg = sets.dmg_pct.clamp(-100, 1000) as i16;
+        if sets.proc.is_none() {
+            self.set_count = 0;
         }
         let base = gear;
         let (mut rel, mut conv) = ([0i32; STAT_COUNT], [[0i32; STAT_COUNT]; STAT_COUNT]);
@@ -587,7 +600,7 @@ impl Character {
             *stat = (*stat as i32 + g).clamp(0, 9999) as u16;
         }
         self.stats = s;
-        self.weapon = item::item(self.equip[0]).map_or(0, |i| i.tier);
+        self.weapon = item::item(self.equip[0]).map_or(0, |i| i.power());
         self.hp = self.hp.min(self.max_hp());
         self.mp = self.mp.min(self.max_mp());
     }
@@ -1024,6 +1037,9 @@ pub struct World {
     calls: Vec<(u32, crate::monster::Adds)>,
     hazards: Vec<(u32, crate::monster::Hazard)>,
     deploys: Vec<(u32, u8, V2, i32, item::DefId)>,
+    /// Set while a device's own damage is being dealt: a kill it makes fires no set proc, so
+    /// what a proc leaves can never feed itself.
+    pub(crate) by_device: bool,
     targets: u32,
     /// The hit being applied ignores Defence: set round a bullet's hit by the volley step.
     armor_pierce: bool,
@@ -1384,6 +1400,7 @@ impl World {
             calls: Vec::new(),
             hazards: Vec::new(),
             deploys: Vec::new(),
+            by_device: false,
             targets: 0,
             armor_pierce: false,
             dot_from: (0, NONE),
@@ -1456,6 +1473,8 @@ impl World {
             hp_milli: 0,
             mp_milli: 0,
             shot_count: 0,
+            set_dmg: 0,
+            set_count: 0,
             form: 0,
             form_until: 0,
             form_hexed: false,
@@ -2042,7 +2061,7 @@ impl World {
                     None => (shot_id, spec),
                 };
                 let form_dmg = form.map_or(100, |f| f.dmg_pct as i32);
-                let sharp = 100 + c.weapon_mods().sum(Effect::Damage);
+                let sharp = (100 + c.weapon_mods().sum(Effect::Damage)) * (100 + c.set_dmg as i32) / 100;
                 let far = status::far(((spec.life_pct - 100) / 10).min(7) as u8, c.smask());
                 // Weak: Attack counts for nothing. Damaging: a quarter more.
                 let (att, damaging) = status::attack(c.stats[ATT], c.smask());
@@ -2169,6 +2188,18 @@ impl World {
                     // After a step or a dash, it is left where the caster stood.
                     let at = if a.blink > 0 { stood } else { ability_origin(a, c.pos, c.input.aim, c.input.reach) };
                     self.deploys.push((c.id, kind, at, power, item::def_id(c.equip[1])));
+                }
+                // A worn set's proc (`set.rs`): every so many casts it leaves its device too.
+                if let Some(p) = crate::set::bonus(&c.equip).proc.filter(|p| p.on == crate::set::ON_ABILITY) {
+                    c.set_count += 1;
+                    if c.set_count >= p.every {
+                        c.set_count = 0;
+                        if let Some(kind) = content.device_id(&p.device) {
+                            let base = if a.dmg > 0 { tune.ability_dmg(c.class, ability_damage(a, c.level, wis, tier) * potency / 100) } else { weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]) };
+                            let at = if a.blink > 0 { stood } else { ability_origin(a, c.pos, c.input.aim, c.input.reach) };
+                            self.deploys.push((c.id, kind, at, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, item::def_id(c.equip[1])));
+                        }
+                    }
                 }
             }
             self.chars[i] = c;
@@ -2650,7 +2681,9 @@ impl World {
                             live &= !bit;
                         }
                         self.armor_pierce = sd.armor_pierce;
+                        self.by_device = v.flags & devices::V_DEVICE != 0;
                         self.hurt_monster(hit, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
+                        self.by_device = false;
                         self.armor_pierce = false;
                         if v.inflict != u8::MAX {
                             self.dot_from = (v.dmg, v.owner);
@@ -3220,6 +3253,7 @@ impl World {
         if m.hp > 0 {
             return;
         }
+        let had = status::mask(&m.status);
         // In the realm monsters come back. In a dungeon they stay dead until it is opened anew.
         m.respawn_at = if m.pocket != 255 || m.camp == NONE { u32::MAX } else { tick + secs(self.tune.get(tn::MON_RESPAWN) as u32) * if def.boss { 6 } else { 1 } };
         m.target = NONE;
@@ -3237,6 +3271,17 @@ impl World {
             self.elite_slain(at, tier);
         }
         self.pets_on_kill(owner, idx, tier, def.boss);
+        // A worn set's proc on a kill (`set.rs`): its device, where the monster fell.
+        if let Some(c) = self.chars.get(owner as usize).copied() {
+            if let Some(p) = crate::set::bonus(&c.equip).proc.filter(|p| !self.by_device && p.on == crate::set::ON_KILL && (p.status == NO_STATUS || had & (1 << p.status) != 0)) {
+                let n = c.set_count + 1;
+                self.chars[owner as usize].set_count = if n >= p.every { 0 } else { n };
+                if let (true, Some(kind)) = (n >= p.every, content.device_id(&p.device)) {
+                    let power = (weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]) as i64 * p.power_pct as i64 / 100).max(1) as i32;
+                    self.deploys.push((owner, kind, at, power, item::def_id(c.equip[0])));
+                }
+            }
+        }
         self.chars[owner as usize].kills += 1;
 
         // Sharing (Austin, 2026-12-12). Loot: the killer, and everyone still near who dealt at

@@ -279,7 +279,7 @@ pub fn write(art: &Art, content: &Content, dir: &Path) -> std::io::Result<usize>
             item::ELIXIR => "Elixir",
             _ => "Coins",
         };
-        let ring_stat = (it.slot == item::RING).then(|| STAT_NAMES[it.kind as usize]);
+        let ring_stat = (it.slot == item::RING).then(|| STAT_NAMES.get(it.kind as usize).copied().unwrap_or("Untiered"));
         rows.push(format!(
             "{{\"n\":{n},\"def\":{},\"key\":{},\"code\":{},\"id\":{},\"ext\":{},\"variant\":{},\"name\":{},\"slot\":{},\"family\":{},\"tier\":{},\"tierNum\":{},\"untiered\":{},\"wearers\":{},\"describe\":{},\"stats\":{},\"lines\":{},\"extra\":{},\"sources\":{},\"price\":{price},\"shop\":{},\"maxGrade\":{grade},\"rarities\":{},\"variantOf\":{},\"ringStat\":{},\"iconKey\":{},\"iconSource\":{}}}",
             item::def_id(g),

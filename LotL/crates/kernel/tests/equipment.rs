@@ -169,3 +169,140 @@ fn a_staff_sends_both_bolts_ahead() {
         assert!(count == 2 && dmg > 0, "{}: {dmg} from {volleys} pulls", class(c).name);
     }
 }
+
+// ---- Sets and untiered items --------------------------------------------------------------
+
+fn set_gear(w: &World, id: &str) -> [item::Gear; 4] {
+    let set = w.content.sets.iter().find(|s| s.id == id).expect("the set exists");
+    let mut out = [0; 4];
+    for &d in &set.pieces {
+        let g = item::def_gear(d);
+        out[item::item(g).unwrap().slot as usize] = g;
+    }
+    out
+}
+
+#[test]
+fn every_class_has_one_set_it_can_wear_whole() {
+    let content = lw_kernel::content::Content::shipped();
+    assert_eq!(content.sets.len(), 20);
+    for &c in PLAYABLE.iter() {
+        let whole: Vec<&str> = content
+            .sets
+            .iter()
+            .filter(|s| s.pieces.len() == 4 && s.pieces.iter().all(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.untiered() && it.fits(c, it.slot))))
+            .map(|s| s.id.as_str())
+            .collect();
+        assert!(!whole.is_empty(), "{} has no set", class(c).name);
+        println!("{:<13} {}", class(c).name, whole.join(", "));
+    }
+    // An untiered item is a sidegrade: it counts as tier 8 (ability 6), not as a tier above ten.
+    let ut = item::item(item::def_gear(content.sets[0].pieces[0])).unwrap();
+    assert_eq!((ut.tier, ut.power(), ut.tier_label()), (item::UT_TIER, 8, "UT".to_string()));
+}
+
+#[test]
+fn set_bonuses_follow_what_is_worn() {
+    let (mut w, id, _) = scene(WARRIOR, item::SWORD);
+    let gear = set_gear(&w, "the-iron-legion");
+    let plain = [item::weapon_in(item::SWORD, 8), item::ability(WARRIOR, 6), item::armor(WARRIOR, 8), item::ring(0, 0)];
+    let mut read = |worn: usize| {
+        let c = &mut w.chars[id as usize];
+        for s in 0..4 {
+            c.equip[s] = if s < worn { gear[s] } else { plain[s] };
+        }
+        c.recompute();
+        (c.stats[ATT], c.stats[DEF], c.set_dmg)
+    };
+    let (none, one, two, three, four) = (read(0), read(1), read(2), read(3), read(4));
+    println!("Iron Legion, pieces worn 0-4 (ATT, DEF, weapon damage %): {none:?} {one:?} {two:?} {three:?} {four:?}");
+    assert_eq!(one.2, 0);
+    assert_eq!((two.0 - one.0, two.2), (4, 0), "two pieces: ATT +4");
+    assert_eq!(three.0 - two.0, 3, "three pieces add ATT +3 to that");
+    assert_eq!(four.2, 5, "four pieces: weapon damage +5%");
+    // Taking pieces off again leaves nothing behind, however often it is done.
+    for _ in 0..3 {
+        assert_eq!((read(4), read(2), read(0)), (four, two, none));
+    }
+}
+
+#[test]
+fn a_full_set_leaves_its_device_on_the_cast_it_names() {
+    // The Last Astronomer: every third spell leaves an echo that bursts a second later.
+    let (mut w, id, mon) = scene_at(WIZARD, item::STAFF, 40);
+    w.chars[id as usize].equip = set_gear(&w, "the-last-astronomer");
+    w.chars[id as usize].recompute();
+    let echo = w.content.device_id("set-echo").unwrap();
+    let (mut casts, mut echoes, mut at_cast) = (0, 0, Vec::new());
+    let hp0 = w.monsters[mon as usize].hp;
+    for t in 0..30 * 40 {
+        let c = &mut w.chars[id as usize];
+        let ready = c.ability_cd == 0;
+        c.input.ability = ready && t % 2 == 0;
+        c.input.reach = 16;
+        c.mp = c.max_mp();
+        let before = w.devices.iter().filter(|d| d.live && d.kind == echo).count();
+        let cd0 = w.chars[id as usize].ability_cd;
+        w.step();
+        if w.chars[id as usize].ability_cd > cd0 {
+            casts += 1;
+            let now = w.devices.iter().filter(|d| d.live && d.kind == echo).count();
+            if now > before {
+                echoes += 1;
+                at_cast.push(casts);
+            }
+        }
+        if casts >= 9 {
+            break;
+        }
+    }
+    println!("Last Astronomer: {casts} casts, {echoes} echoes, on casts {at_cast:?}, monster lost {}", hp0 - w.monsters[mon as usize].hp);
+    assert_eq!((casts, echoes, at_cast), (9, 3, vec![3, 6, 9]));
+    // One piece off: no more echoes.
+    w.chars[id as usize].equip[3] = 0;
+    w.chars[id as usize].recompute();
+    assert_eq!(w.chars[id as usize].set_count, 0);
+}
+
+#[test]
+fn a_kill_proc_never_feeds_itself() {
+    // The Black Plague: a poisoned monster that dies leaves contamination; what the
+    // contamination kills leaves none.
+    let (mut w, id, mon) = scene(ASSASSIN, item::DAGGER);
+    w.chars[id as usize].equip = set_gear(&w, "the-black-plague");
+    w.chars[id as usize].recompute();
+    let pool = w.content.device_id("set-contamination").unwrap();
+    let pools = |w: &World| w.devices.iter().filter(|d| d.live && d.kind == pool).count();
+    // Not poisoned: nothing.
+    w.monsters[mon as usize].hp = 1;
+    fire(&mut w, id, mon, 1);
+    assert!(w.monsters[mon as usize].hp <= 0 && pools(&w) == 0, "an unpoisoned kill leaves nothing");
+    // Poisoned: one pool where it fell.
+    let (mut w, id, mon) = scene(ASSASSIN, item::DAGGER);
+    w.chars[id as usize].equip = set_gear(&w, "the-black-plague");
+    w.chars[id as usize].recompute();
+    w.monsters[mon as usize].hp = 1;
+    lw_kernel::status::give(&mut w.monsters[mon as usize].status, lw_kernel::status::POISONED, 300);
+    for _ in 0..TICK_HZ {
+        w.chars[id as usize].input.fire = true;
+        w.step();
+        if pools(&w) > 0 {
+            break;
+        }
+    }
+    assert_eq!(pools(&w), 1, "a poisoned kill leaves one pool");
+    // A second monster, poisoned and nearly dead, stands in the pool: the pool kills it,
+    // and no second pool appears.
+    let at = w.devices.iter().find(|d| d.live && d.kind == pool).unwrap().pos;
+    let other = (0..w.monsters.len() as u32).find(|&i| i != mon && w.monsters[i as usize].respawn_at == 0 && !w.content.monster(w.monsters[i as usize].kind).boss).unwrap();
+    let m = &mut w.monsters[other as usize];
+    (m.pos, m.hp, m.stun_until) = (at, 1, u32::MAX);
+    lw_kernel::status::give(&mut m.status, lw_kernel::status::POISONED, 300);
+    w.chars[id as usize].input.fire = false;
+    for _ in 0..TICK_HZ {
+        w.chars[id as usize].input.fire = false;
+        w.step();
+    }
+    assert!(w.monsters[other as usize].hp <= 0, "the pool killed it");
+    assert_eq!(pools(&w), 1, "and left no pool of its own");
+}
