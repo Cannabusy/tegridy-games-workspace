@@ -138,9 +138,18 @@ pub fn monster_hp(tier: u8) -> i32 {
 }
 
 /// Damage of one monster bullet, before the target's Defence.
+/// Past danger 10 it climbs half as fast (3 a level, not 6): Defence is taken off each bullet
+/// whole, so the old slope made danger 20 hit a plated character four times as hard as danger
+/// 10, and real-damage runs (`tests/dungeon_runs.rs`) had full parties dead in ten seconds.
 pub fn monster_dmg(tier: u8) -> i32 {
     let t = tier as i32;
-    if t <= 5 { 10 + 9 * t } else { 55 + 6 * (t - 5) }
+    if t <= 5 {
+        10 + 9 * t
+    } else if t <= 10 {
+        55 + 6 * (t - 5)
+    } else {
+        85 + 3 * (t - 10)
+    }
 }
 
 /// Monsters have Defence too: it blunts weapons that fire many light shots.

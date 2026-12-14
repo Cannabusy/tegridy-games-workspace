@@ -2455,3 +2455,14 @@ docs/asset-mapping.md "Food icons".
   `roll_loot` after everything else and joins the same bag.
 - Content: tables on quarantine-sector, dead-observatory, convergence (gameplay.md "Dungeon
   loot tables"). Missing designed items are listed there.
+
+### 2026-12-14: real-damage dungeon runs (protocol 75)
+
+- Integration review item 4. `kernel/tests/dungeon_runs.rs` `run(dungeon, classes, level, gear,
+  limit, drop_out)`: a `Harness` of residents, placed at the pocket's entrance and `summoned`.
+  "Cleared" means the boss died by a blow (`hp <= 0`), not that the instance closed empty.
+- Findings and the table: gameplay.md "Real-damage runs". The slice dungeons fail this measure.
+- `config::monster_dmg` slope past danger 10 halved. `Senses::objective` + `brain.rs`: residents
+  go to a sealed boss's controls.
+- Next: tune Quarantine Sector, Dead Observatory, Convergence against this test (enemy rows'
+  hp/damage, minion counts, objective seconds), keeping the older dungeons as the yardstick.

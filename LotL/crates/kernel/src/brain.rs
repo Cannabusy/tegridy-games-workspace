@@ -315,7 +315,17 @@ impl Brain {
                     self.target = near.map_or(NONE, |m| m.id);
                 }
             }
+            // A sealed boss cannot be hurt: leave it, and go and stand by the nearest control
+            // until it is set right (a resident within reach of one does that).
+            let control = s.objective(slot, me.pos);
+            if control.is_some_and(|(boss, _)| boss == self.target) {
+                self.target = NONE;
+            }
             let seen = if self.target != NONE { s.monster(self.target, me.pos) } else { None };
+            if let (Some((_, at)), None) = (control, seen) {
+                let desired = (me.pos.dist2(at) > sq(tiles(3))).then(|| me.pos.angle_to(at));
+                return self.act(me, s, sc, tick, desired, None);
+            }
             // The boss is down: out through the nearest way out, as a player would, and on to
             // the errands at home.
             if let Some(exit) = s.way_out(slot, me.pos).filter(|_| seen.is_none()) {

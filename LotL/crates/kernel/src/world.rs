@@ -5484,6 +5484,16 @@ impl Senses<'_> {
         w.portals.iter().filter(|p| p.pocket as usize == slot && w.terrain.pocket_at(p.pos) == Some(slot)).map(|p| p.pos).chain([entrance]).min_by_key(|p| p.dist2(from))
     }
 
+    /// While the boss of the instance in `slot` is sealed by an objective: the boss, and the
+    /// nearest control to `from` that still has to be set right.
+    pub fn objective(&self, slot: usize, from: V2) -> Option<(u32, V2)> {
+        let w = self.0;
+        let inst = w.instances.get(slot).filter(|i| i.open && i.count > 0)?;
+        let boss = inst.first + inst.count - 1;
+        let content = &w.content;
+        w.devices.iter().filter(|d| d.live && d.foe == boss && content.device(d.kind).objective > 0).map(|d| d.pos).min_by_key(|p| p.dist2(from)).map(|p| (boss, p))
+    }
+
     /// Is this monster alive, wherever it is: a party knows whether its boss still stands.
     pub fn monster_alive(&self, id: u32) -> bool {
         self.0.monsters.get(id as usize).is_some_and(|m| m.respawn_at == 0)

@@ -1,0 +1,140 @@
+//! Real-damage runs of the three slice dungeons (Austin's integration review, 2026-12-14):
+//! parties of residents, played by the resident brain, who can be hurt, drink, die and leave.
+//! Nobody is invulnerable and nothing is scripted; what is measured is what happened.
+
+use lw_kernel::config::*;
+use lw_kernel::content::Content;
+use lw_kernel::harness::Harness;
+use lw_kernel::world::Kind;
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Copy)]
+struct Outcome {
+    cleared: bool,
+    secs: u32,
+    deaths: u32,
+    hits: u32,
+    alive_inside: usize,
+    boss_left_pct: i32,
+    minions_left: usize,
+    objective_done: bool,
+    fled: u32,
+}
+
+/// `classes` enter `dungeon` together at `level` in tier `gear`, and play until its boss is
+/// dead, none of them is left inside, or `limit_secs` pass. `drop_out`: the first of them
+/// loses its connection that many seconds in.
+fn run(dungeon: &str, classes: &[u8], level: u16, gear: u8, limit_secs: u32, drop_out: Option<u32>) -> Outcome {
+    let content = Arc::new(Content::shipped());
+    let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
+    let mut h = Harness::new(WorldConfig::for_seats(0xD06 + classes.len() as u64, classes.len() as u32), content.clone(), 0);
+    h.world.sites.clear();
+    let at = h.world.terrain.realm();
+    assert!(h.world.open_instance(kind, at, 3600, 0));
+    let slot = h.world.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
+    let inst = h.world.instances[slot];
+    let entrance = h.world.terrain.pockets[slot].entrance;
+    let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| h.world.chars[i].kind == Kind::Resident).collect();
+    assert_eq!(ids.len(), classes.len());
+    for (&id, &class) in ids.iter().zip(classes) {
+        h.world.chars[id].class = class;
+        h.world.grant_maturity(id as u32, level, gear);
+        let c = &mut h.world.chars[id];
+        if gear > lw_kernel::class::MAX_WEAPON {
+            // Endgame: the tier asked for in every slot, a ring, and every elixir drunk.
+            use lw_kernel::item;
+            c.equip = [item::weapon(class, gear), item::ability(class, gear), item::armor(class, gear), item::ring(0, 5)];
+            c.elixirs = std::array::from_fn(|k| lw_kernel::class::elixir_cap(class, k));
+            c.recompute();
+        }
+        c.hp = c.max_hp();
+        if std::env::var("RUN_STATS").is_ok() {
+            println!("    class {class} level {level} tier {gear}: {} health, {} Defence, {} damage a second", c.max_hp(), c.stats[lw_kernel::class::DEF], c.dps());
+        }
+        c.pos = entrance;
+        let me = h.world.chars[id];
+        h.director.brains[id].summoned(&me, &h.world.senses(), h.world.tick);
+    }
+    let boss = (inst.first + inst.count - 1) as usize;
+    let boss_max = h.world.monsters[boss].max_hp(&content);
+    let inside = |h: &Harness| ids.iter().filter(|&&i| h.world.chars[i].online && h.world.chars[i].alive() && h.world.terrain.pocket_at(h.world.chars[i].pos) == Some(slot)).count();
+    let mut t = 0;
+    let (mut sealed_once, mut controls, mut low, mut fled, mut minions_left) = (false, 0, boss_max, 0u32, 0);
+    let mut was_in: Vec<bool> = vec![true; ids.len()];
+    while t < limit_secs * 30 && h.world.monsters[boss].respawn_at == 0 && h.world.instances[slot].open && (t < 60 || inside(&h) > 0) {
+        minions_left = (inst.first as usize..boss).filter(|&m| h.world.monsters[m].respawn_at == 0).count();
+        h.step();
+        t += 1;
+        if h.world.instances[slot].open && h.world.monsters[boss].respawn_at == 0 {
+            controls = h.world.devices.iter().filter(|d| d.live && content.device(d.kind).objective > 0).count();
+            sealed_once |= controls > 0;
+            low = low.min(h.world.monsters[boss].hp);
+        }
+        for (k, &i) in ids.iter().enumerate() {
+            let c = &h.world.chars[i];
+            let here = c.online && c.alive() && h.world.terrain.pocket_at(c.pos) == Some(slot);
+            // Walked or recalled out alive: not a death, but it left the fight.
+            fled += (was_in[k] && !here && c.alive() && c.online) as u32;
+            was_in[k] = here;
+        }
+        if drop_out == Some(t / 30) && t % 30 == 0 {
+            h.world.set_online(ids[0] as u32, false);
+        }
+    }
+    // Dead by a blow, not put away because the dungeon emptied and closed.
+    let cleared = h.world.monsters[boss].respawn_at != 0 && h.world.monsters[boss].hp <= 0;
+    let low = if cleared { 0 } else { low };
+    Outcome {
+        cleared,
+        secs: t / 30,
+        deaths: ids.iter().map(|&i| h.world.chars[i].deaths).sum(),
+        hits: ids.iter().map(|&i| h.world.chars[i].hits_taken).sum(),
+        alive_inside: inside(&h),
+        boss_left_pct: (low as i64 * 100 / boss_max.max(1) as i64) as i32,
+        minions_left,
+        objective_done: !sealed_once || controls == 0,
+        fled,
+    }
+}
+
+fn show(what: &str, o: &Outcome) {
+    println!("{what}: {} in {} s; deaths {}, left alive {}, hits taken {}, alive inside at the end {}, boss health left {}%, minions left {}, objective done {}", if o.cleared { "CLEARED" } else { "not cleared" }, o.secs, o.deaths, o.fled, o.hits, o.alive_inside, o.boss_left_pct, o.minions_left, o.objective_done);
+}
+
+/// The table in docs/gameplay.md "Real-damage runs" is this test's output. What it asserts
+/// is only what is true today: the harness can clear dungeons (the older ones of the same
+/// tiers), damage and death are real, parties set the objectives right, and a run goes on
+/// when one of the party loses its connection. It does NOT assert that the slice dungeons
+/// are fair: as measured here, they are not clearable by these parties yet.
+#[test]
+fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
+    use lw_kernel::class::*;
+    let parties: [(&str, &[u8]); 6] = [
+        ("solo knight", &[KNIGHT]),
+        ("knight + paladin", &[KNIGHT, PALADIN]),
+        ("mixed four", &[KNIGHT, PALADIN, ARCHER, MAGE]),
+        ("ranged four", &[ARCHER, MAGE, WIZARD, HUNTER]),
+        ("melee four", &[KNIGHT, WARRIOR, SAMURAI, NINJA]),
+        ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
+    ];
+    let mut all = Vec::new();
+    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10)] {
+        for (name, party) in parties {
+            let o = run(d, party, level, gear, 900, None);
+            show(&format!("{d} | level {level} tier {gear} | {name}"), &o);
+            all.push((d, party.len(), o));
+        }
+    }
+    let lost = run("quarantine-sector", parties[2].1, 12, 4, 900, Some(10));
+    show("quarantine-sector | level 12 tier 4 | mixed four, one disconnects at 10 s", &lost);
+
+    let of = |d: &str| all.iter().filter(move |r| r.0 == d).map(|r| r.2).collect::<Vec<_>>();
+    assert!(of("renegade-keep").iter().filter(|o| o.cleared).count() >= 5, "the harness clears an older dungeon of the same tier");
+    assert!(of("riftbloom-hollow").iter().any(|o| o.cleared), "and an older top-tier one");
+    assert!(all.iter().all(|r| r.2.hits > 0), "everyone can be hurt");
+    assert!(all.iter().map(|r| r.2.deaths).sum::<u32>() > 10, "and people die");
+    for d in ["quarantine-sector", "dead-observatory"] {
+        assert!(all.iter().filter(|r| r.0 == d && r.1 >= 4).any(|r| r.2.objective_done), "{d}: a party sets the controls right");
+    }
+    assert!(lost.secs > 10 && lost.hits > 0, "the run goes on after a disconnect");
+}
