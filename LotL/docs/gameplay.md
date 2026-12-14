@@ -889,8 +889,16 @@ whole power are used), and sources for the seventeen sets whose dungeons do not 
   10; 25% one lower, 10% one higher). Gear 5-11% of kills by ring, potions 6-9%, dungeons x1.5.
   Bosses: one piece always, a second 50%, a potion, +1 tier, better rarity. Up to danger 10
   ordinary monsters stop at T6 (`WILD_TOP_TIER`) and bosses at T8 (ring-10 bosses: T7 most of
-  the time, T8 one in ten). Danger past 10 (planned up to 20) climbs on to T10
-  (`gear_tier_for`: 10-20 = T6-T10). The Abyss's last boss drops `FINAL_TIER` T8.
+  the time, T8 one in ten). The Abyss's last boss drops `FINAL_TIER` T8.
+- **Tiers 7 to 10 by danger** (protocol 87; Austin, integration review 2). The four top
+  tiers are identities of strength, not names: **T7 Elite, T8 Ascendant, T9 Relic, T10
+  Transcendent**; every family keeps its own item names. A dungeon enemy's gear goes by
+  its dungeon's `danger` when that is over 10 (`KillLoot.danger`): danger 11-13 drops T7,
+  14-16 T8, 17-19 T9, 20 T10. Bands overlap: an ordinary enemy drops the tier below a
+  quarter of the time and the tier above one time in ten; a boss never drops the tier
+  below and drops the tier above four times in ten (no flat +1 past danger 10). So the
+  Dead Observatory (danger 12) gives T7 with some T6 and T8, and Convergence (20) T10 with
+  some T9. Tested: `tiers_seven_to_ten_drop_by_danger`. Numbers provisional.
 - **Materials** (`config::DROPS`): each kill rolls herb, ore and essence once each (1-19%
   by ring). **Bosses** (any `boss` kind, event bosses, the Abyss's last boss, per looter) also
   get `config::boss_materials`: about pct x (ring + 2) / 15 of each, give or take half (ring 1

@@ -2618,3 +2618,8 @@ docs/asset-mapping.md "Food icons".
 - One flaky test seen once in a full run and green three times alone:
   `audio::mixer::tests::music_fades_in_crossfades_and_falls_silent`.
 
+### 2026-12-14: tiers 7-10 drop by danger (protocol 87)
+
+- `item::gear_tier_for` bands 11-13/14-16/17-19/20; `drop_for` boss roll past danger 10;
+  `KillLoot.danger` (the monster's danger, or its tier) is what gear drops go by.
+

@@ -2144,11 +2144,17 @@ pub fn forge_cost(tier: u8, reroll: bool) -> i64 {
 
 /// The gear tier a monster of danger `tier` usually drops: T0 in the first two rings, T6
 /// only in the tenth. Spread out so every couple of rings brings a new tier. Danger past 10
-/// (none yet; Austin plans it up to 20) climbs on to T10.
+/// (dungeons with a `danger`) climbs on to T10.
 pub const fn gear_tier_for(tier: u8) -> u8 {
+    // Austin, integration review 2: T7 Elite at danger 11-13, T8 Ascendant 14-16, T9 Relic
+    // 17-19, T10 Transcendent at 20. The roll in `drop_for` makes neighbouring bands overlap.
     if tier > 10 {
-        let g = WILD_TOP_TIER + (tier - 10) * (MAX_TIER - WILD_TOP_TIER) / 10;
-        return if g > MAX_TIER { MAX_TIER } else { g };
+        return match tier {
+            11..=13 => 7,
+            14..=16 => 8,
+            17..=19 => 9,
+            _ => MAX_TIER,
+        };
     }
     let t = if tier == 0 { 0 } else { tier - 1 };
     t * WILD_TOP_TIER / 9
@@ -2231,13 +2237,17 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
     let base_t = gear_tier_for(tier);
     let roll = below(mix(r ^ 0x71E2), 100);
     let t = match roll {
+        // Past danger 10 a boss does not drop a whole tier higher: it never drops the tier
+        // below, and drops the tier above four times as often.
+        0..=59 if tier > 10 && boss => base_t,
+        _ if tier > 10 && boss => base_t + 1,
         0..=24 => base_t.saturating_sub(1),
         25..=89 => base_t,
         _ => base_t + 1,
     };
     // Up to danger 10 ordinary monsters stop at T6; bosses reach T7, now and then T8.
     let cap = if tier <= 10 { WILD_TOP_TIER + 2 * boss as u8 } else { MAX_TIER };
-    let t = (t + boss as u8).min(cap);
+    let t = (t + (boss && tier <= 10) as u8).min(cap);
     let bias = &LOOT_BIAS[(theme as usize).min(LOOT_BIAS.len() - 1)];
     let class = themed_class(for_class, bias, 40, r);
     let base = piece(class, t, bias.slots, r);
@@ -2661,6 +2671,30 @@ mod tests {
         // Ring-10 bosses reach T8 now and then; nothing ordinary goes past T6.
         let tops: Vec<u8> = (0..4000u64).map(|r| item(drop_for(10, true, Some(1), LOOT_ANY, mix(r))).unwrap()).filter(|it| it.slot == WEAPON).map(|it| it.tier).collect();
         assert!(tops.contains(&8) && tops.iter().all(|&t| t <= 8));
+    }
+
+    /// Austin's acquisition ranges (integration review 2): each band's own tier is what it
+    /// mostly drops, with the tier below and above now and then, and nothing further off.
+    #[test]
+    fn tiers_seven_to_ten_drop_by_danger() {
+        assert_eq!((11..=20).map(gear_tier_for).collect::<Vec<_>>(), vec![7, 7, 7, 8, 8, 8, 9, 9, 9, 10]);
+        for (danger, own) in [(11u8, 7u8), (13, 7), (14, 8), (16, 8), (17, 9), (19, 9), (20, 10)] {
+            for boss in [false, true] {
+                let mut seen = [0u32; MAX_TIER as usize + 1];
+                for r in 0..4000u64 {
+                    let it = item(drop_for(danger, boss, Some(1), LOOT_ANY, crate::rng::mix(r ^ (danger as u64) << 20))).unwrap();
+                    if it.slot == WEAPON || it.slot == ARMOR {
+                        seen[it.tier as usize] += 1;
+                    }
+                }
+                let total: u32 = seen.iter().sum();
+                let lo = if boss { own } else { own - 1 };
+                let hi = (own + 1).min(MAX_TIER);
+                assert!(seen.iter().enumerate().all(|(t, &n)| n == 0 || (lo as usize..=hi as usize).contains(&t)), "danger {danger} boss {boss}: {seen:?}");
+                assert!(seen[own as usize] * 2 > total, "danger {danger}: its own tier is the usual drop");
+                assert!(own == MAX_TIER || seen[own as usize + 1] > 0, "danger {danger}: the next tier now and then");
+            }
+        }
     }
 
     #[test]

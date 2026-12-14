@@ -741,6 +741,9 @@ struct KillLoot {
     final_boss: bool,
     /// The world event's boss: 1 an ordinary one, 2 a holiday season's.
     event: u8,
+    /// What its gear drops go by (`item::gear_tier_for`): its tier, or its dungeon's danger
+    /// when that is higher (11-20).
+    danger: u8,
 }
 
 /// A way into a dungeon instance. It does not last.
@@ -3674,7 +3677,7 @@ impl World {
             self.give_xp(id, (xp as u64 * self.tune.get(tn::XP_SHARE) as u64 / 100) as u32);
         }
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
-        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, kind, pocket, at, final_boss, event };
+        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, kind, pocket, at, final_boss, event, danger: self.monsters[idx as usize].danger.max(tier) };
         for (k, &id) in looters.iter().enumerate() {
             // The killer's rolls are the ones this kill always made; each helper's its own.
             // (The Abyss's last boss rewards everyone in its room in `legendary_stage_cleared`.)
@@ -3833,9 +3836,9 @@ impl World {
                 drops[4] = item::drop_untiered(Some(class), mix(g ^ 0x07A4));
             }
         } else if k.boss {
-            drops[0] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g));
+            drops[0] = item::drop_for(k.danger, true, Some(c.class), k.loot, mix(g));
             if below(mix(g ^ 2), 100) < (50 * lucky / 100).min(100) {
-                drops[1] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g ^ 3));
+                drops[1] = item::drop_for(k.danger, true, Some(c.class), k.loot, mix(g ^ 3));
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
             // Now and then an Elixir of Fortune in the potion's place; world event bosses often.
@@ -3846,7 +3849,7 @@ impl World {
                 // A world event's boss: always two pieces, often an egg, and a holiday
                 // season's boss leaves its gear a rarity better.
                 if drops[1] == 0 {
-                    drops[1] = item::drop_for(tier, true, Some(c.class), k.loot, mix(g ^ 3));
+                    drops[1] = item::drop_for(k.danger, true, Some(c.class), k.loot, mix(g ^ 3));
                 }
                 if k.event == 2 {
                     drops[0] = item::forge_rarity(drops[0], mix(g ^ 7));
@@ -3868,7 +3871,7 @@ impl World {
             }
         } else {
             if below(g, 1000) < (item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100) * tune.get(tn::GEAR) as u32 / 100 * luck / 100 {
-                drops[0] = item::drop_for(tier, false, Some(c.class), k.loot, mix(g));
+                drops[0] = item::drop_for(k.danger, false, Some(c.class), k.loot, mix(g));
             }
             if below(mix(g ^ 5), 1000) < (item::POTION_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100 {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
