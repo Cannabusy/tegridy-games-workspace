@@ -117,6 +117,39 @@ tier it can drop; the tint (`assets.rs` `HIGH_TINT`) remains only as a fallback.
 |---|---|---|
 | `content/sprites/props/veins.png` (8 frames: copper, iron, silver, gold, cobalt, crimsonite, riftstone, coal) | `Rock4_1.png` (copy: `art-src/veins/rock.png`), plus the game's own ore icons `res/0`, `ore`, `res/1`..`res/6` | craftpix "Free Rocks and Stones" top-down (`Review/World/Props_and_locations/64x64/craftpix-net-974061-free-rocks-and-stones-top-down-pixel-art/PNG/Objects_separately`) |
 
+## Missing-asset manifest: equipment overhaul (2026-12-14)
+
+For the families and ability kinds Austin approved on 2026-12-14 (equipment-review-2026-12-14.md),
+checked against every icon in the archive by eye (contact sheets), not by file name: most packs
+number their files. "Need" is a weapon family's T0-T10 + UT (12) or an ability kind's few
+pictures. Nothing below is imported yet: the art thread imports a family when the class and
+gear thread claims its ids (spec rule 3), as `<Family>/<tier>` keys, one script, one mapping
+table each.
+
+| Family / kind | Need | In the archive (candidates) | Verdict |
+|---|---|---|---|
+| Axe | 12 | craftpix "Axe RPG icons" 761889: 48 axes in the same glowing style as the Sword/Bow top tiers; also 100-weapon pack A81-A90 (plain), RPG Arsenal axes (white outline, other style) | **Enough** |
+| Hammer | 12 | craftpix "Mace" 368239: unused hammer-shaped heads (HIcon 1, 7, 11, 25, 31, 33 and more; 1-8, 10-12 already Mace/Scepter); 100-weapon pack A51-A60 (10 hammers, plain); DarkFantasy SpikedWarhammer | **Enough** (mixed: say if plain or glowing) |
+| Scythe | 12 | 100-weapon pack 3 (288318) C41-C60: 10 sickles + 10 scythes, the Katana's style; DarkFantasy CrescentScythe | **Enough** |
+| Shotgun | 12 | Deymoon guns (5: Combat, Benelli M4, SPAS-12, Sawed-off, AA-12; small, like the rifles), free-guns Shotgun-1..4, Gun pack 3/4 (AA-12, SPAS-12, Sawed-off) | **Enough**, three gun styles mixed |
+| Crossbow (revived) | 12 | Already in the atlas: `crossbow/0`..`crossbow/23` (the bow pack 996288), unused since the Hunter retired | **Have** (keys to rename into `Crossbow/<tier>` by a new import, old keys stay) |
+| Drum (kind) | 3+ | Instruments pack 177937 I41-I50 (drums, tambourines); Lute already uses I09-I15, I50, I54-I55 | **Enough** |
+| Horn (kind) | 3+ | Instruments pack I32-I40 (horns, trumpets); DarkFantasy DemonHorn | **Enough** |
+| Grimoire (kind) | 3+ | Magic books 198003: 24 unused books (Tome uses 1-6, 10, 19-21, 24) | **Enough** |
+| Badge (kind) | 3+ | Sigils 186553 (48 emblems, unused), DarkFantasy LostBadge | **Candidates** (emblems, not police badges) |
+| Catalyst (kind) | 3+ | Magic artifacts 572657 unused orbs/crystals, gem packs (craftpix 754441, 897691) | **Candidates** |
+| Hourglass (kind) | 3+ | One: rpgiab `hourglass.png` (16/32 px, other style) | **Missing** |
+| Effigy / Doll (kind) | 3+ | Nothing that reads as a doll; the artifacts pack's tribal mask (MIcon16) and skulls are the nearest | **Missing** |
+| Totem (kind) | 3+ | Nothing | **Missing** |
+| Beacon (kind) | 3+ | Nothing | **Missing** |
+| Drone (kind) | 3+ | Nothing | **Missing** |
+
+Character art for the new families: Herosmith has TwoHanded clips (axe, hammer, scythe swings
+on any two-handed character) and Rifle clips (shotguns); no Herosmith character holds an axe,
+hammer or scythe in its own art except the orc/knight two-handers, so the class sprites show
+their own weapon until Austin builds layered characters. Shot pictures for the new families
+come from `LotL_Review_Effects.zip`, not yet surveyed.
+
 ## Still open (Austin's call)
 
 - **Sheath** (Samurai ability): no sheath or scabbard art anywhere in the archive.

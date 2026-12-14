@@ -2066,3 +2066,9 @@ of truth per shared system, append-only registries (protocol, item/class/status 
 save fields, icon keys), the item identity model (definition vs instance vs wire form; decided,
 built at the start of phase 6), the consolidated review checklist and a decision log. Linked
 from `CLAUDE.md` and `docs/README.md`. No code changed.
+
+### 2026-12-14: missing-asset manifest for the equipment overhaul (docs only)
+
+`docs/asset-mapping.md` "Missing-asset manifest": what the archive has for Axe, Hammer, Scythe,
+Shotgun, Crossbow and the new ability kinds, checked by eye on contact sheets. Nothing imported;
+each family is imported when its ids are claimed. Decision-log row added to ARCHITECTURE-SPEC.md.

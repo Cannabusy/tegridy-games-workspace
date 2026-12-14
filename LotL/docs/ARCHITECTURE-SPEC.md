@@ -206,3 +206,4 @@ The main development thread repeats it when another thread reports a substantial
 | 2026-12-14 | Blade folds into Sword; item viewer moves into the dev client (own thread) | Austin | roadmap |
 | 2026-12-14 | Item identity: definition id, version, family, kind, tier, rarity class on the definition; quality, enchantments, instance id on the instance; wire form separate | Austin (requirement), main thread (model) | section 3 |
 | 2026-12-14 | This file is the single authoritative spec; one owner per shared system; append-only registries; consolidated review before substantial merges | Austin | this file |
+| 2026-12-14 | Missing-asset manifest for the overhaul families and ability kinds: Axe, Hammer, Scythe, Shotgun, Crossbow, Drum, Horn, Grimoire have art; Badge, Catalyst candidates; Hourglass, Effigy, Totem, Beacon, Drone missing | art thread | asset-mapping.md |
