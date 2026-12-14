@@ -574,6 +574,12 @@
   "food/2": 564,
   "food/3": 565,
   "food/4": 566,
-  "food/5": 567
+  "food/5": 567,
+  "def/poison-vial-of-black-rot": 568,
+  "def/staff-event-horizon": 569,
+  "def/greatsword-realitybreaker": 570,
+  "def/orb-the-origin": 571,
+  "def/robe-mantle-of-creation": 572,
+  "def/ring-architect-s-seal": 573
  }
 }
