@@ -10,7 +10,17 @@
       { "plain": "zombie-soldier", "harsh": "toxic-zombie" },
       { "plain": "renegade-hammer", "harsh": "renegade-assassin" },
       { "plain": "zombie-abomination", "harsh": "renegade-crusader" },
-      { "plain": "zombie-hulk", "harsh": "renegade-sniper" }
+      { "plain": "zombie-hulk", "harsh": "renegade-sniper" },
+      { "plain": "dire-wolf", "harsh": "frostbite-hound" },
+      { "plain": "bone-sorcerer", "harsh": "grave-knight" },
+      { "plain": "grave-knight", "harsh": "dread-knight" },
+      { "plain": "bandit-shooter", "harsh": "renegade-sniper" },
+      { "plain": "renegade-crusader", "harsh": "zombie-brute" },
+      { "plain": "ossuary-brute", "harsh": "necromancer" },
+      { "plain": "infernal-knight", "harsh": "hellbeast" },
+      { "plain": "frost-troll", "harsh": "frostborn-berserker" },
+      { "plain": "dread-knight", "harsh": "bone-sorcerer" },
+      { "plain": "infernal-knight", "harsh": "dread-knight" }
     ],
     "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord", "zombie-general", "iron-warden"]
   },

@@ -1398,8 +1398,10 @@ fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Conten
         let k = camps.len() as u32;
         let (pos, tier) = (lair.center(), lair.ring.clamp(1, MAX_TIER));
         let r = roll(seed ^ 0x1A12, n as u32, P_CAMP);
-        let span = (terrain::RINGS - 2).max(1) as usize;
-        let pick = ((tier as usize).saturating_sub(3) * content.lairs.len() / span + (r & 1) as usize).min(content.lairs.len() - 1);
+        // The list of lair bosses spreads over rings 3-10; past 10 the last ones stand (and
+        // most outer regions name a boss of their own).
+        let span = 8;
+        let pick = ((tier.min(10) as usize).saturating_sub(3) * content.lairs.len() / span + (r & 1) as usize).min(content.lairs.len() - 1);
         // A region with a boss of its own keeps its lairs for it: demon lords in hellscapes.
         let zone = terrain.zone(pos);
         let boss = content.regions.get(zone as usize).and_then(|reg| reg.boss).unwrap_or(content.lairs[pick]);
@@ -1438,7 +1440,7 @@ fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Conten
         let area = 355 * (r1 * r1 - r0 * r0) / 113;
         // The first rings, where everyone starts, are kept busier than their land alone
         // would make them.
-        let busy = [0, 300, 250, 200, 150, 120, 100, 100, 100, 100, 100][tier as usize];
+        let busy = [300, 250, 200, 150, 120].get(tier as usize - 1).copied().unwrap_or(100);
         let count = (area * ROAMERS_PER_MTILE as i64 * busy / 100 / 1_000_000 * roamers_pct as i64 / 100) as u32;
         for j in 0..count {
             let r = roll(seed ^ 0x40A3 ^ (tier as u64) << 40, j, P_CAMP + 5);

@@ -55,10 +55,13 @@ pub const fn camp_reach(side_tiles: i32) -> Fx {
     tiles(side_tiles / 2 - 24)
 }
 
-/// Danger comes in ten rings around the middle, from just outside the landing glade out to
-/// where camps stop. Ring `t` (1..=10) starts at `ring_start(island, t)`.
-pub const RINGS: i32 = 10;
-/// The Wilderness starts with this ring: the last two rings lie past the ditch.
+/// Danger comes in twenty rings around the middle, from just outside the landing glade out to
+/// where camps stop. Ring `t` (1..=20) starts at `ring_start(island, t)`. Was ten; Austin
+/// (2026-12-14): the open world goes to danger 20. The island grew as far as the wire allows
+/// (`config::TILES_PER_ROOT_SEAT`); each ring is about half as wide as the ten were.
+pub const RINGS: i32 = 20;
+/// The Wilderness starts with this ring: everything past the ditch (rings 9-20) is the
+/// Wilderness, with the minimap's purple line at 15 (`DANGER_EDGES`).
 pub const WILD_RING: i32 = 9;
 pub const RING_INNER: Fx = GLADE_RADIUS + tiles(6);
 /// Where the minimap draws a line round the realm, and its colour: the ring each line starts
@@ -123,7 +126,7 @@ pub struct PoiDef {
     pub cells: Vec<u8>,
     /// Monster camps inside it, in tiles from its corner.
     pub camps: Vec<(u8, u8)>,
-    /// The danger rings (1..=10) it may stand in, and how many the generator tries to place.
+    /// The danger rings (1..=20) it may stand in, and how many the generator tries to place.
     pub rings: (u8, u8),
     pub count: u8,
     /// The enemies that live in its camps (content enemy indices). Empty: whatever lives in
@@ -823,7 +826,7 @@ impl Terrain {
         self.realm_of(p).is_some_and(|k| p.dist2(self.realm_center(k)) > sq(self.ditch + ONE))
     }
 
-    /// The danger ring (1..=10) of a spot in a realm: 0 in the landing glade, or outside.
+    /// The danger ring (1..=20) of a spot in a realm: 0 in the landing glade, or outside.
     pub fn ring(&self, p: V2) -> u8 {
         let Some(k) = self.realm_of(p) else { return 0 };
         let d = ((p.dist2(self.realm_center(k)) as u64).isqrt()) as Fx;
@@ -929,13 +932,39 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
     };
     // A spot for something w x h somewhere in ring `ring`, from roll `r`: its top-left corner.
     let spot = |map: &[u8], taken: &[(i32, i32, i32, i32)], r: u64, ring: i32, w: i32, h: i32| -> Option<(i32, i32)> {
-        let at = (ring_start(island, ring) >> FX_SHIFT) + w.max(h) / 2 + 1 + ((r >> 8) % (band - w.max(h) / 2).max(1) as u64) as i32;
+        // Its middle anywhere in the ring: with twenty rings (2026-12-14) a ring is narrower
+        // than a lair, so a lair may reach into the rings either side of its own.
+        let at = (ring_start(island, ring) >> FX_SHIFT) + ((r >> 8) % band.max(1) as u64) as i32;
         let (cx, cy) = angle_step(mid, mid, ((r >> 24) & 0xFFFF) as Angle, at);
         let (x0, y0) = (cx - w / 2, cy - h / 2);
         let land = (y0..y0 + h).all(|y| (x0..x0 + w).all(|x| !matches!(get(map, x, y), OCEAN | MARBLE | LAVA)));
         let clear = (dist(cx, cy) - ditch).abs() > w.max(h) / 2 + 3;
-        (land && clear && apart(taken, x0, y0, w, h, 6) && dist(cx, cy) > (GLADE_RADIUS >> FX_SHIFT) + w.max(h)).then_some((x0, y0))
+        (land && clear && apart(taken, x0, y0, w, h, 6) && dist(cx, cy) > (GLADE_RADIUS >> FX_SHIFT) + w.max(h) / 2 + 6).then_some((x0, y0))
     };
+
+    // Boss lairs, the realm's elites: walled arenas in every ring, more the further out (six
+    // from the tenth on, on a full-sized realm). Placed before
+    // the prefabs since the twenty rings (2026-12-14): the inner rings are narrow now, and the
+    // elites come first.
+    let mut lairs: Vec<Lair> = Vec::new();
+    let full = island >= 800;
+    for ring in 1..=RINGS {
+        // Twenty rings half as wide as the ten were (2026-12-14): half as many to a ring, so
+        // the elites stand as thick on the ground as before; past ring 10 the count stays at
+        // ring 10's (about 95 in a full realm, was 75).
+        let count = if full { (2 + ring.min(10)) / 2 } else { 1 + ring.min(10) / 4 };
+        for k in 0..count {
+            // Many tries: a narrow inner ring crowded by prefabs can take a while to fit one.
+            for attempt in 0..400u32 {
+                let r = mix(seed ^ 0x1A12_0000 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
+                if let Some(corner) = spot(map, &taken, r, ring, LAIR_SIDE, LAIR_SIDE) {
+                    lairs.push(Lair { corner, ring: ring as u8, realm: 0 });
+                    taken.push((corner.0, corner.1, LAIR_SIDE, LAIR_SIDE));
+                    break;
+                }
+            }
+        }
+    }
 
     // Sites: each prefab `count` times, in one of its rings, on dry land, apart from the others
     // and clear of the ditch. The count is for a full-sized realm and shrinks with a small one.
@@ -951,25 +980,6 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
                 if let Some((x0, y0)) = spot(map, &taken, r, ring, w, h) {
                     sites.push(PoiSite { def: d as u8, corner: (x0, y0), ring: ring as u8, realm: 0 });
                     taken.push((x0, y0, w, h));
-                    break;
-                }
-            }
-        }
-    }
-
-    // Boss lairs, the realm's elites: walled arenas in every ring, at least three in the first
-    // and more the further out (twelve in the tenth on a full-sized realm).
-    let mut lairs: Vec<Lair> = Vec::new();
-    let full = island >= 800;
-    for ring in 1..=RINGS {
-        let count = if full { 2 + ring } else { 1 + ring / 4 };
-        for k in 0..count {
-            // Many tries: a narrow inner ring crowded by prefabs can take a while to fit one.
-            for attempt in 0..400u32 {
-                let r = mix(seed ^ 0x1A12_0000 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
-                if let Some(corner) = spot(map, &taken, r, ring, LAIR_SIDE, LAIR_SIDE) {
-                    lairs.push(Lair { corner, ring: ring as u8, realm: 0 });
-                    taken.push((corner.0, corner.1, LAIR_SIDE, LAIR_SIDE));
                     break;
                 }
             }
@@ -1433,10 +1443,11 @@ mod tests {
     }
 
     /// Every dungeon style carved into a real map can be walked from the entrance to the
-    /// boss, and the bigger lairs still fit in every ring of a full-sized realm.
+    /// boss, and the bigger lairs still fit in every ring of a full-sized realm (150 seats:
+    /// 1,068 tiles since the twenty rings).
     #[test]
     fn styled_dungeons_walk_through_and_lairs_fit() {
-        let mut a = Terrain::generate(42, 960, &crate::content::Content::shipped().pois);
+        let mut a = Terrain::generate(42, 1068, &crate::content::Content::shipped().pois);
         let slot = REALMS + 1;
         for style in 1..crate::dens::STYLES as u8 {
             for seed in 0..6 {
@@ -1451,8 +1462,7 @@ mod tests {
             assert!(n >= 60, "realm {k} has only {n} lairs");
             for ring in 1..=RINGS as u8 {
                 let n = a.lairs.iter().filter(|l| l.realm == k && l.ring == ring).count();
-                // The first ring is narrow beside the glade: a lair or more; the rest, several.
-                assert!(n >= if ring == 1 { 1 } else { 2 + ring as usize }, "realm {k} ring {ring}: {n} lairs");
+                assert!(n >= (2 + ring.min(10) as usize) / 2, "realm {k} ring {ring}: {n} lairs");
             }
         }
     }

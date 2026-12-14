@@ -164,7 +164,11 @@ fn sorcerer_lightning_jumps_between_enemies() {
     let mut s = scene(SORCERER, 5);
     let (kind, tier) = (s.w.monsters[s.mon as usize].kind, s.w.monsters[s.mon as usize].tier);
     // A second enemy three tiles behind the first, out of the bolts' own reach past it.
-    let behind = s.w.spawn_monster(kind, tier, V2::new(s.at.x + tiles(3), s.at.y + tiles(2)));
+    // On open ground in plain sight of the first (the realm's ground is the seed's, so the
+    // first offset that is clear: 2026-12-14, a wall stood at the old fixed spot once the
+    // island grew for twenty rings).
+    let spot = [(3, 2), (3, -2), (3, 0), (2, 3), (2, -3)].iter().map(|&(dx, dy)| V2::new(s.at.x + tiles(dx), s.at.y + tiles(dy))).find(|&p| s.w.terrain.line_open(s.at, p, tenths(5), true)).expect("open ground behind the first enemy");
+    let behind = s.w.spawn_monster(kind, tier, spot);
     s.w.monsters[behind as usize].stun_until = u32::MAX;
     let full = (s.mon_hp(), s.w.monsters[behind as usize].hp);
     s.cast(1, 40);
@@ -268,12 +272,18 @@ fn soldier_sentry_and_archer_seeker_and_snare() {
     println!("soldier sentry: {} damage in three seconds", full - s.mon_hp());
 
     // Aimed away from the enemy: the arrow turns round and finds it.
-    let mut s = styled(ARCHER, 2, 5);
-    let full = s.mon_hp();
-    s.me().input.aim = 16384;
-    s.cast(1, 90);
-    assert!(s.mon_hp() < full, "the seeker found it");
-    println!("archer seeker: {} damage, fired a quarter turn off target", full - s.mon_hp());
+    // A quarter turn off to one side or the other: the seed's walls may stand on one side
+    // (2026-12-14: south of this enemy once the island grew for twenty rings).
+    let found = [16384u16, 49152].iter().map(|&aim| {
+        let mut s = styled(ARCHER, 2, 5);
+        let full = s.mon_hp();
+        s.me().input.aim = aim;
+        s.cast(1, 90);
+        full - s.mon_hp()
+    });
+    let lost = found.max().unwrap();
+    assert!(lost > 0, "the seeker found it");
+    println!("archer seeker: {lost} damage, fired a quarter turn off target");
 
     let mut s = styled(ARCHER, 3, 6);
     let full = s.mon_hp();
@@ -460,3 +470,4 @@ fn witch_shadow_step_and_samurai_gale_return_to_their_mark() {
         println!("{}: steps {} tiles, returns within {} s", a.name, a.blink / tiles(1), a.recall / 10);
     }
 }
+
