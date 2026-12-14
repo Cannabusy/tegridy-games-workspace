@@ -196,9 +196,14 @@ fn every_class_has_one_set_it_can_wear_whole() {
         assert!(!whole.is_empty(), "{} has no set", class(c).name);
         println!("{:<13} {}", class(c).name, whole.join(", "));
     }
-    // An untiered item is a sidegrade: it counts as tier 8 (ability 6), not as a tier above ten.
-    let ut = item::item(item::def_gear(content.sets[0].pieces[0])).unwrap();
-    assert_eq!((ut.tier, ut.power(), ut.tier_label()), (item::UT_TIER, 8, "UT".to_string()));
+    // An untiered item has its own strength, written in its row (`tools/ut_budgets.py`): by
+    // how hard it is to get, never above tier ten. The Unseen drops at danger 18; the Pale
+    // Shepherd at danger 3.
+    let power = |set: &str| item::item(item::def_gear(content.sets.iter().find(|s| s.id == set).unwrap().pieces[0])).unwrap();
+    let ut = power("the-unseen");
+    assert_eq!((ut.tier, ut.power(), ut.tier_label()), (item::UT_TIER, 10, "UT".to_string()));
+    assert_eq!(power("the-pale-shepherd").power(), 8);
+    assert_eq!(power("the-last-lawman").power(), 9);
 }
 
 #[test]
@@ -603,7 +608,7 @@ fn untiered_weapons_fire_their_own_patterns_as_sidegrades() {
         let mut ratios = Vec::new();
         for back in [15, 35] {
             let mut dmg = [0i64; 2];
-            for (k, gear) in [item::weapon_in(family, 8), ut].into_iter().enumerate() {
+            for (k, gear) in [item::weapon_in(family, it.power()), ut].into_iter().enumerate() {
                 let (mut w, id, mon) = scene_at(class, family, back);
                 w.chars[id as usize].equip[0] = gear;
                 w.chars[id as usize].recompute();

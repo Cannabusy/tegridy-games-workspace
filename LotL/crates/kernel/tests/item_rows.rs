@@ -16,8 +16,10 @@ fn an_edited_row_changes_the_worn_item_in_the_world() {
     let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap();
     let files = |items: String| Files { items, shots: read(FILE_NAMES[0]), enemies: read(FILE_NAMES[1]), skins: read(FILE_NAMES[2]), world: read(FILE_NAMES[3]) };
     let shipped = Content::parse(&files(read("items.json"))).unwrap();
-    // As shipped, every row agrees with the code: nothing is overridden.
-    assert!(lw_shared::itemdef::changed_stats(&shipped.items).is_empty());
+    // As shipped, every tiered row agrees with the code. Only Untiered rows differ: each
+    // has its own strength since protocol 86 (`tools/ut_budgets.py`).
+    let changed = lw_shared::itemdef::changed_stats(&shipped.items);
+    assert!(!changed.is_empty() && changed.keys().all(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.untiered())));
 
     // A Knight in tier-4 plate with a tier-9 sword, before any edit.
     let class = 1;
@@ -49,7 +51,7 @@ fn an_edited_row_changes_the_worn_item_in_the_world() {
         text.replace_range(start + at..start + stop, &new);
     }
     let edited = Content::parse(&files(text)).unwrap();
-    assert_eq!(lw_shared::itemdef::changed_stats(&edited.items).len(), 2);
+    assert_eq!(lw_shared::itemdef::changed_stats(&edited.items).len(), changed.len() + 2);
     let after = worn(edited);
     assert_eq!(after.0 as i32, before.0 as i32 + 2);
     assert_eq!(after.1 as i32, before.1 as i32 - 3);

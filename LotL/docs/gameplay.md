@@ -304,90 +304,119 @@ Not seen on screen: the shield has no bar of its own (only the Warded effect ico
 is not drawn, and the dash back is not predicted by the client (the server moves you, as
 with every step). All numbers are Claude's first picks.
 
-### Three builds per class, measured (`kernel/tests/builds.rs`)
+### Three builds per class, measured on whole power (`kernel/tests/builds.rs`, protocol 86)
 
-For every playable class, three builds it can wear today: **tiered** (tier 10 of its own
-family, ability and armour, a tier-5 ring), its **class set** (four Untiered pieces), and
-**another family** (the first other weapon family it wields at tier 10, the ability item in
-its second style, and a shared set's ring and armour). Level 20, every elixir drunk, ten
-seconds on one held monster at 2.5 tiles: the weapon alone, then weapon and ability
-together. An ability that steps (it would carry the caster off the target) or puts the
-target in Stasis is not pressed, so those rows show the same number twice. One target
-only, so rings, piercing, chains, minions' range and all support are undersold.
+For every playable class: **tiered** (tier 10 of its own family, ability and armour, with a
+tier-5 health ring, and again with a tier-5 attack ring), its **class set** (four Untiered
+pieces), and **another family** (the first other weapon family it wields at tier 10, the
+ability item in its second style, and a shared set's ring and armour). Level 20, every
+elixir drunk, ten seconds of weapon and ability on targets that cannot die: one at 2.5
+tiles, then a block of six. An ability that steps or puts the target in Stasis is not
+pressed. "Bullets stood" is health over what Defence leaves of a 100-damage bullet.
+"Whole power" is the mean of the two damage shares times the share of bullets stood, as a
+square root, against the health-ring tiered build.
 
-| Class | Build | Wears | Health | Defence | Weapon, 10 s | With ability | vs tiered |
-|---|---|---|---|---|---|---|---|
-| Rogue | Tiered | tier 10 Dagger, Vanish | 1038 | 40 | 23057 | 23057 | 100% |
-|  | Class set | The Unseen | 718 | 37 | 22413 | 22413 | 97% |
-|  | Other family | tier 10 Crossbow, Ambush, Riftwalker | 718 | 37 | 14209 | 17828 | 77% |
-| Wizard | Tiered | tier 10 Staff, Arcane Burst | 986 | 34 | 19746 | 64434 | 100% |
-|  | Class set | The Last Astronomer | 666 | 32 | 19812 | 68002 | 105% |
-|  | Other family | tier 10 Wand, Frost Burst, Bloodbound | 666 | 32 | 20257 | 48901 | 75% |
-| Priest | Tiered | tier 10 Wand, Prayer | 986 | 34 | 16485 | 16485 | 100% |
-|  | Class set | The Forgotten Saint | 846 | 32 | 14465 | 14465 | 87% |
-|  | Other family | tier 10 Staff, Grace, Prospector | 746 | 32 | 18710 | 18710 | 113% |
-| Warrior | Tiered | tier 10 Sword, War Cry | 1265 | 51 | 22711 | 28419 | 100% |
-|  | Class set | The Iron Legion | 1145 | 51 | 22890 | 31159 | 109% |
-|  | Other family | tier 10 Axe, Fury, Survivor | 1025 | 57 | 20540 | 25158 | 88% |
-| Assassin | Tiered | tier 10 Dagger, Poison Vial | 1030 | 40 | 27554 | 47904 | 100% |
-|  | Class set | The Black Plague | 710 | 37 | 28064 | 45132 | 94% |
-|  | Other family | tier 10 Katana, Venom, Nullguard | 970 | 50 | 29600 | 50464 | 105% |
-| Necromancer | Tiered | tier 10 Staff, Drain | 986 | 34 | 20198 | 45638 | 100% |
-|  | Class set | The Pale Shepherd | 746 | 32 | 17614 | 40654 | 89% |
-|  | Other family | tier 10 Scythe, Dread, Astral Conductor | 666 | 32 | 18330 | 58722 | 128% |
-| Mage | Tiered | tier 10 Staff, Banish | 986 | 34 | 19244 | 19244 | 100% |
-|  | Class set | The Timekeeper | 666 | 32 | 17394 | 17394 | 90% |
-|  | Other family | tier 10 Wand, Stillness, Iron Vanguard | 946 | 48 | 17273 | 28793 | 149% |
-| Witch | Tiered | tier 10 Dagger, Mirror Step | 1030 | 40 | 27554 | 27554 | 100% |
-|  | Class set | The Hollow Coven | 710 | 37 | 25886 | 25886 | 93% |
-|  | Other family | tier 10 Wand, Shadow Step, Wild Hunt | 710 | 37 | 28582 | 28582 | 103% |
-| Sorcerer | Tiered | tier 10 Wand, Lightning | 986 | 34 | 17581 | 26653 | 100% |
-|  | Class set | The Living Storm | 666 | 32 | 19095 | 26865 | 100% |
-|  | Other family | tier 10 Staff, Storm, Soulbound | 666 | 32 | 19978 | 29470 | 110% |
-| Ninja | Tiered | tier 10 Katana, Star Throw | 1112 | 43 | 30272 | 34864 | 100% |
-|  | Class set | The Silent Moon | 852 | 40 | 36409 | 40280 | 115% |
-|  | Other family | tier 10 Dagger, Shadow Stars, Revenant | 792 | 40 | 31462 | 44758 | 128% |
-| Bard | Tiered | tier 10 Bow, Ballad | 1030 | 34 | 11356 | 11356 | 100% |
-|  | Class set | The Last Ballad | 710 | 32 | 10442 | 13424 | 118% |
-|  | Other family | tier 10 Crossbow, Song of Vigor, Mechanist | 710 | 36 | 13580 | 14062 | 123% |
-| Summoner | Tiered | tier 10 Wand, Summon | 986 | 34 | 16939 | 20131 | 100% |
-|  | Class set | The Otherworldly Pact | 726 | 32 | 14842 | 21011 | 104% |
-|  | Other family | tier 10 Staff, Swarm, Alchemist | 666 | 49 | 20094 | 31719 | 157% |
-| Samurai | Tiered | tier 10 Katana, Dash | 1231 | 50 | 21295 | 21295 | 100% |
-|  | Class set | The Exiled Shogun | 971 | 46 | 22262 | 22262 | 104% |
-|  | Other family | tier 10 Greatsword, Gale, Riftwalker | 891 | 46 | 27744 | 27744 | 130% |
-| Druid | Tiered | tier 10 Wand, Wolf Form | 1035 | 41 | 18827 | 20400 | 100% |
-|  | Class set | The First Wild | 935 | 41 | 16051 | 17823 | 87% |
-|  | Other family | tier 10 Staff, Bear Form, Bloodbound | 715 | 38 | 23444 | 32315 | 158% |
-| Soldier | Tiered | tier 10 Rifle, Frag Grenade | 1029 | 43 | 18529 | 54229 | 100% |
-|  | Class set | The Black Division | 919 | 43 | 18155 | 59339 | 109% |
-|  | Other family | tier 10 Shotgun, Cluster Bomb, Prospector | 789 | 40 | 31390 | 46790 | 86% |
-| Sheriff | Tiered | tier 10 Pistol, Fan the Hammer | 994 | 41 | 19792 | 36368 | 100% |
-|  | Class set | The Last Lawman | 674 | 38 | 20446 | 43772 | 120% |
-|  | Other family | tier 10 Rifle, Execution, Survivor | 774 | 48 | 15754 | 24999 | 68% |
-| Archer | Tiered | tier 10 Bow, Longshot | 994 | 41 | 16926 | 23212 | 100% |
-|  | Class set | The Last Hunt | 674 | 38 | 18054 | 25172 | 108% |
-|  | Other family | tier 10 Crossbow, Volley, Nullguard | 934 | 51 | 12700 | 27940 | 120% |
-| Knight | Tiered | tier 10 Sword, Shield Bash | 1260 | 64 | 17155 | 28230 | 100% |
-|  | Class set | The Eternal Bastion | 1180 | 76 | 15096 | 27381 | 96% |
-|  | Other family | tier 10 Hammer, Bulwark, Astral Conductor | 920 | 60 | 15207 | 15659 | 55% |
-| Paladin | Tiered | tier 10 Greatsword, Mend | 1129 | 51 | 16834 | 21117 | 100% |
-|  | Class set | The Ashen Crusade | 869 | 58 | 17338 | 22648 | 107% |
-|  | Other family | tier 10 Sword, Valor, Iron Vanguard | 1069 | 63 | 18962 | 23012 | 108% |
-| Death Knight | Tiered | tier 10 Greatsword, Soul Reap | 1270 | 50 | 29748 | 41441 | 100% |
-|  | Class set | The Fallen King | 1030 | 49 | 29181 | 41170 | 99% |
-|  | Other family | tier 10 Scythe, Dread, Wild Hunt | 930 | 46 | 20550 | 24070 | 58% |
+| Class | Build | Wears | Health | Defence | Bullets stood | One target | Six targets | Whole power |
+|---|---|---|---|---|---|---|---|---|
+| Rogue | Tiered, health ring | tier 10 Dagger, Vanish | 1038 | 40 | 17.3 | 23978 | 23978 | 100% |
+|  | Tiered, attack ring |  | 718 | 40 | 11.9 | 27537 | 27537 | 88% |
+|  | Class set | The Unseen | 718 | 40 | 11.9 | 28891 | 29779 | 91% |
+|  | Other family | tier 10 Crossbow, Ambush, Riftwalker | 718 | 37 | 11.3 | 18602 | 37204 | 87% |
+| Wizard | Tiered, health ring | tier 10 Staff, Arcane Burst | 986 | 34 | 14.9 | 28930 | 66602 | 100% |
+|  | Tiered, attack ring |  | 666 | 34 | 10.0 | 31924 | 69628 | 85% |
+|  | Class set | The Last Astronomer | 666 | 32 | 9.7 | 30452 | 70572 | 83% |
+|  | Other family | tier 10 Wand, Frost Burst, Bloodbound | 666 | 32 | 9.7 | 25019 | 50311 | 72% |
+| Priest | Tiered, health ring | tier 10 Wand, Prayer | 986 | 34 | 14.9 | 17101 | 17101 | 100% |
+|  | Tiered, attack ring |  | 666 | 34 | 10.0 | 19255 | 19255 | 87% |
+|  | Class set | The Forgotten Saint | 846 | 32 | 12.4 | 15110 | 15110 | 85% |
+|  | Other family | tier 10 Staff, Grace, Prospector | 746 | 32 | 10.9 | 19755 | 19916 | 92% |
+| Warrior | Tiered, health ring | tier 10 Sword, War Cry | 1265 | 51 | 25.8 | 28332 | 28332 | 100% |
+|  | Tiered, attack ring |  | 945 | 51 | 19.2 | 31701 | 31701 | 91% |
+|  | Class set | The Iron Legion | 1145 | 51 | 23.3 | 31162 | 31162 | 99% |
+|  | Other family | tier 10 Axe, Fury, Survivor | 1025 | 57 | 23.8 | 27064 | 161414 | 175% |
+| Assassin | Tiered, health ring | tier 10 Dagger, Poison Vial | 1030 | 40 | 17.1 | 33117 | 49172 | 100% |
+|  | Tiered, attack ring |  | 710 | 40 | 11.8 | 36678 | 52733 | 86% |
+|  | Class set | The Black Plague | 770 | 37 | 12.2 | 33245 | 47039 | 83% |
+|  | Other family | tier 10 Katana, Venom, Nullguard | 970 | 50 | 19.4 | 39607 | 195318 | 171% |
+| Necromancer | Tiered, health ring | tier 10 Staff, Drain | 986 | 34 | 14.9 | 25559 | 47532 | 100% |
+|  | Tiered, attack ring |  | 666 | 34 | 10.0 | 28079 | 50072 | 85% |
+|  | Class set | The Pale Shepherd | 746 | 32 | 10.9 | 22655 | 42608 | 80% |
+|  | Other family | tier 10 Scythe, Dread, Astral Conductor | 666 | 32 | 9.7 | 25637 | 271765 | 148% |
+| Mage | Tiered, health ring | tier 10 Staff, Banish | 986 | 34 | 14.9 | 20690 | 20836 | 100% |
+|  | Tiered, attack ring |  | 666 | 34 | 10.0 | 23600 | 23766 | 87% |
+|  | Class set | The Timekeeper | 726 | 33 | 10.8 | 20586 | 20730 | 84% |
+|  | Other family | tier 10 Wand, Stillness, Iron Vanguard | 946 | 48 | 18.1 | 19431 | 29415 | 119% |
+| Witch | Tiered, health ring | tier 10 Dagger, Mirror Step | 1030 | 40 | 17.1 | 28424 | 28424 | 100% |
+|  | Tiered, attack ring |  | 710 | 40 | 11.8 | 31985 | 31985 | 88% |
+|  | Class set | The Hollow Coven | 790 | 37 | 12.5 | 26981 | 26981 | 83% |
+|  | Other family | tier 10 Wand, Shadow Step, Wild Hunt | 710 | 37 | 11.2 | 29583 | 29583 | 82% |
+| Sorcerer | Tiered, health ring | tier 10 Wand, Lightning | 986 | 34 | 14.9 | 27418 | 43434 | 100% |
+|  | Tiered, attack ring |  | 666 | 34 | 10.0 | 29583 | 45599 | 84% |
+|  | Class set | The Living Storm | 666 | 32 | 9.7 | 28199 | 57989 | 87% |
+|  | Other family | tier 10 Staff, Storm, Soulbound | 666 | 32 | 9.7 | 23315 | 31366 | 71% |
+| Ninja | Tiered, health ring | tier 10 Katana, Star Throw | 1112 | 43 | 19.5 | 35668 | 186476 | 100% |
+|  | Tiered, attack ring |  | 792 | 43 | 13.8 | 39426 | 207954 | 88% |
+|  | Class set | The Silent Moon | 852 | 40 | 14.2 | 34581 | 205248 | 86% |
+|  | Other family | tier 10 Dagger, Shadow Stars, Revenant | 792 | 40 | 13.2 | 46530 | 85018 | 76% |
+| Bard | Tiered, health ring | tier 10 Bow, Ballad | 1030 | 34 | 15.6 | 13308 | 26616 | 100% |
+|  | Tiered, attack ring |  | 710 | 34 | 10.7 | 15304 | 30608 | 88% |
+|  | Class set | The Last Ballad | 710 | 32 | 10.4 | 15031 | 30062 | 86% |
+|  | Other family | tier 10 Crossbow, Song of Vigor, Mechanist | 710 | 36 | 11.0 | 14184 | 28050 | 86% |
+| Summoner | Tiered, health ring | tier 10 Wand, Summon | 986 | 34 | 14.9 | 21288 | 21288 | 100% |
+|  | Tiered, attack ring |  | 666 | 34 | 10.0 | 23874 | 23874 | 87% |
+|  | Class set | The Otherworldly Pact | 726 | 34 | 11.0 | 26609 | 26609 | 95% |
+|  | Other family | tier 10 Staff, Swarm, Alchemist | 666 | 49 | 13.0 | 31275 | 34114 | 115% |
+| Samurai | Tiered, health ring | tier 10 Katana, Dash | 1231 | 50 | 24.6 | 21648 | 123123 | 100% |
+|  | Tiered, attack ring |  | 911 | 50 | 18.2 | 24497 | 139330 | 91% |
+|  | Class set | The Exiled Shogun | 971 | 46 | 17.9 | 22889 | 129950 | 87% |
+|  | Other family | tier 10 Greatsword, Gale, Riftwalker | 891 | 46 | 16.5 | 30267 | 147675 | 93% |
+| Druid | Tiered, health ring | tier 10 Wand, Wolf Form | 1035 | 41 | 17.5 | 21162 | 21586 | 100% |
+|  | Tiered, attack ring |  | 715 | 41 | 12.1 | 24166 | 24650 | 89% |
+|  | Class set | The First Wild | 935 | 41 | 15.8 | 18653 | 18839 | 88% |
+|  | Other family | tier 10 Staff, Bear Form, Bloodbound | 715 | 38 | 11.5 | 12221 | 36111 | 85% |
+| Soldier | Tiered, health ring | tier 10 Rifle, Frag Grenade | 1029 | 43 | 18.0 | 24031 | 52409 | 100% |
+|  | Tiered, attack ring |  | 709 | 43 | 12.4 | 26543 | 54937 | 85% |
+|  | Class set | The Black Division | 919 | 44 | 16.4 | 29559 | 61684 | 104% |
+|  | Other family | tier 10 Shotgun, Cluster Bomb, Prospector | 789 | 40 | 13.1 | 25028 | 54328 | 86% |
+| Sheriff | Tiered, health ring | tier 10 Pistol, Fan the Hammer | 994 | 41 | 16.8 | 31932 | 46866 | 100% |
+|  | Tiered, attack ring |  | 674 | 41 | 11.4 | 34974 | 50309 | 85% |
+|  | Class set | The Last Lawman | 674 | 39 | 11.0 | 40515 | 61198 | 91% |
+|  | Other family | tier 10 Rifle, Execution, Survivor | 774 | 48 | 14.8 | 23719 | 23719 | 74% |
+| Archer | Tiered, health ring | tier 10 Bow, Longshot | 994 | 41 | 16.8 | 25708 | 76450 | 100% |
+|  | Tiered, attack ring |  | 674 | 41 | 11.4 | 27865 | 83658 | 85% |
+|  | Class set | The Last Hunt | 674 | 38 | 10.8 | 27553 | 83246 | 83% |
+|  | Other family | tier 10 Crossbow, Volley, Nullguard | 934 | 51 | 19.0 | 22528 | 65588 | 99% |
+| Knight | Tiered, health ring | tier 10 Sword, Shield Bash | 1260 | 64 | 35.0 | 24171 | 28721 | 100% |
+|  | Tiered, attack ring |  | 940 | 64 | 26.1 | 26879 | 31429 | 90% |
+|  | Class set | The Eternal Bastion | 1180 | 76 | 49.1 | 23570 | 28036 | 117% |
+|  | Other family | tier 10 Hammer, Bulwark, Astral Conductor | 920 | 60 | 23.0 | 15920 | 109489 | 120% |
+| Paladin | Tiered, health ring | tier 10 Greatsword, Mend | 1129 | 51 | 23.0 | 22224 | 22224 | 100% |
+|  | Tiered, attack ring |  | 809 | 51 | 16.5 | 25653 | 25653 | 90% |
+|  | Class set | The Ashen Crusade | 869 | 58 | 20.6 | 23991 | 29691 | 103% |
+|  | Other family | tier 10 Sword, Valor, Iron Vanguard | 1069 | 63 | 28.8 | 24485 | 24772 | 117% |
+| Death Knight | Tiered, health ring | tier 10 Greatsword, Soul Reap | 1270 | 50 | 25.4 | 33734 | 155964 | 100% |
+|  | Tiered, attack ring |  | 950 | 50 | 19.0 | 37454 | 174396 | 91% |
+|  | Class set | The Fallen King | 1030 | 49 | 20.1 | 33576 | 152695 | 88% |
+|  | Other family | tier 10 Scythe, Dread, Wild Hunt | 930 | 46 | 17.2 | 24892 | 280963 | 92% |
 
 Read as measured:
-- **Every class set costs about 300 health against the tiered build** (Untiered armour
-  counts as tier 8) for damage within about a tenth of it. As numbers stand a set is a
-  sidegrade in damage and a downgrade in survival. Whether Untiered gear should count
-  higher is Austin's call.
-- The third build is a real alternative for most classes. After protocol 85 (below) the
-  low rows are the Knight's Hammer with Bulwark and the Death Knight's Scythe on one target;
-  both trade that for groups and armour, which this table cannot show.
-- The test only holds every build between 40% and 200% of the tiered one. Nothing here was
-  played by a person, and no support, defence or crowd value is measured.
+- **A correction.** An earlier note here said every class set costs about 300 health
+  because Untiered armour counted as tier 8. That was wrong about the cause: the 300 is the
+  tier-5 health ring the tiered build wore (+320 health) where a set wears its own ring.
+  Against the tiered build with an attack ring, the like-for-like yardstick, most sets were
+  already within a few points.
+- Untiered items no longer all count as tier 8 (see "Untiered power budgets" under Items).
+  After that and four small changes made set by set (Hollow Coven +80 health at two pieces,
+  Black Plague +60 at three, Timekeeper +60 at two, Black Division's Overkill 80% to 60%),
+  every class set sits between 80% and 117% whole power, and within about five points of
+  its class's attack-ring build except the three plate sets, which stand well above it on
+  Defence (Eternal Bastion 117%: 49 bullets stood).
+- What this table cannot see, and so undersells: healing and shields given to others, crowd
+  control (Hollow Coven's hex, Timekeeper's Stasis), on-kill effects (Black Plague: nothing
+  dies here), mobility, mana efficiency. Those need the party runs and a person.
+- A weapon that passes through enemies scores very high on six targets (Axe, Katana,
+  Greatsword, Scythe, Hammer); read the two damage columns, not only the last one.
+- The test only refuses a build under 60% whole power. Nothing here was played by a person.
 
 ### Weapon families where they differ (`kernel/tests/families.rs`, protocol 85)
 
@@ -658,7 +687,8 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   bots only start with their own, no untiered items for the new families, the wielder's
   attack swing on other screens (an event volley does not move the attack counter).
 - **Untiered items are sidegrades** (protocol 65, Austin's directive question 7): where a
-  tier means strength an untiered item counts as T8 (weapons, armour) or T6 (abilities)
+  tier means strength an untiered item counted as T8 (weapons, armour) or T6 (abilities)
+  until protocol 86; each now has its own strength in its row ("Untiered power budgets" below)
   (`item::UT_POWER`, `Item::power()`), not as a tier above ten; its label stays "UT". What
   makes one worth wearing is its set or its own mechanic. **Untiered rings** exist now: all
   of them are id 0x1C0, the tier byte saying which (`UT_RING_ID`, `UT_RING_BONUS`: two
@@ -825,6 +855,33 @@ are not filled by one that rises.
 Every number and pairing here is Claude's first pick. Not built: T7-T10 identities (the
 rows can carry them now: `stats`, `power`, `pattern`; what each tier should be known for is
 Austin's call), the three retired families' Untiered pieces.
+
+### Untiered power budgets (protocol 86, `tools/ut_budgets.py`)
+
+Austin, integration review 2: Untiered items are not all tier 8. Each one's strength is in
+its `items.json` row (`power` for weapons and abilities, `stats` for armour), and the
+script writes it from one rule so it can be changed in one place:
+
+| Hardest place it drops | Weapon counts as | Ability | Class-set armour |
+|---|---|---|---|
+| danger 13 and under | tier 8 | 6 | tier 8 stats |
+| danger 14-16 | tier 9 | 7 | tier 9 stats |
+| danger 17-20 | tier 10 | 8 | tier 10 stats |
+
+A class set's danger is its source in the master content catalogue: Pale Shepherd 3, Iron
+Legion 5, Hollow Coven 6, Silent Moon and Exiled Shogun 8, Black Plague 9, Forgotten Saint
+and Ashen Crusade 10, First Wild and Last Hunt 11, Last Astronomer and Living Storm 12, Last
+Ballad, Eternal Bastion and Fallen King 13 (all tier 8); Last Lawman 14, Black Division 15,
+Timekeeper 16 (tier 9); Otherworldly Pact 17, The Unseen 18 (tier 10). Untiered items in no
+class set (event bosses and the Abyss, 1 in 400 or rarer) count as danger 16: tier 9,
+abilities 7; their armour keeps its own stats and effect. Rings are budgeted one by one
+(`UT_RING_BONUS`). The ten patterned Untiered weapons are still measured against the tiered
+weapon of the tier they count as (88% to 112%).
+
+Tier, rarity, enchantments and identity stay independent: `power` only says how hard the
+base hits. Every number is provisional. Not done: a budget that also weighs each item's
+utility and trade-offs one by one (today only acquisition difficulty and the set's measured
+whole power are used), and sources for the seventeen sets whose dungeons do not exist yet.
 
 ## Loot and XP
 
@@ -1257,7 +1314,7 @@ Read as measured (protocol 84): Quarantine Sector is cleared by every party of f
 **Convergence is cleared once in nine runs**: by the mixed eight, with six deaths; the
 mixed four got the Architect to 4%. That is about where a pinnacle should sit for parties
 that cannot dodge, but it is a measurement, not a verdict. The same parties in class sets do
-worse (the sets' armour counts as tier 8).
+worse (measured before the Untiered power budgets of protocol 86).
 
 How the table moved: protocol 83 took away the two seconds of Invincible a dash gave by
 mistake, and Quarantine fell to 2 of 6 (the melee four, with its Samurai, died at 17%).

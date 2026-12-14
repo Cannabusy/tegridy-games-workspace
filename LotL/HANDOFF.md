@@ -2606,3 +2606,15 @@ docs/asset-mapping.md "Food icons".
   pierces; world.json form `bear` damage 60; a form's own attack multiplies by the worn
   weapon's shot count (`world.rs`, fire path).
 
+### 2026-12-14: Untiered power budgets and whole-power builds (protocol 86)
+
+- `tools/ut_budgets.py` writes `power` / `stats` of every Untiered row from the danger of
+  its source (table in gameplay.md "Untiered power budgets"). Run it again after changing
+  the table; `item::UT_POWER` is only the default for a row without `power`.
+- `kernel/tests/builds.rs` rewritten: arena at the realm centre, targets that cannot die,
+  four builds per class, columns for bullets stood and six targets, a whole-power index.
+- world.json: Hollow Coven, Black Plague, Timekeeper thresholds gained health; Black
+  Division's proc 60%.
+- One flaky test seen once in a full run and green three times alone:
+  `audio::mixer::tests::music_fades_in_crossfades_and_falls_silent`.
+
