@@ -94,7 +94,7 @@ impl World {
         let w = self.workshop(id);
         let station = match op {
             ws::OP_UPGRADE => a,
-            ws::OP_FORGE | ws::OP_SCRAP | ws::OP_SMELT => FORGE,
+            ws::OP_FORGE | ws::OP_SCRAP | ws::OP_SMELT | ws::OP_BLUEPRINT => FORGE,
             ws::OP_ENCHANT => ENCHANT,
             ws::OP_CRAFT | ws::OP_TOOL => BENCH,
             ws::OP_BREW | ws::OP_COOK => ALCHEMY,
@@ -193,6 +193,7 @@ impl World {
                 let free = ch.pack.iter().position(|&x| x == 0).unwrap_or(free);
                 ch.pack[free] = made;
                 ch.inv_rev += 1;
+                self.legacy_mut(id).made(item::def_id(made));
             }
             ws::OP_TOOL => {
                 if a > item::ROD || b >= item::TOOL_TIERS || ws::metal_tier(b) > tier {
@@ -218,6 +219,7 @@ impl World {
                     ch.pack[free] = item::tool(a, b);
                 }
                 ch.inv_rev += 1;
+                self.legacy_mut(id).made(item::def_id(item::tool(a, b)));
             }
             ws::OP_SMELT => {
                 if a as usize >= item::METALS || ws::metal_tier(a) > tier {
@@ -253,6 +255,7 @@ impl World {
                 let ch = &mut self.chars[i];
                 item::stack_id_into(&mut ch.pack, ingot, n);
                 ch.inv_rev += 1;
+                self.legacy_mut(id).made_n(item::def_id(item::ingot(a, 1)), n);
             }
             ws::OP_BREW => {
                 let Some(brew) = ws::BREWS.get(a as usize).filter(|r| r.tier <= tier) else { return };
@@ -276,6 +279,40 @@ impl World {
                     }
                     ch.inv_rev += 1;
                 }
+                self.legacy_mut(id).made_n(item::def_id(item::consumable(brew.kind)), n);
+            }
+            ws::OP_BLUEPRINT => {
+                let content = self.content.clone();
+                let Some(bp) = content.blueprints.get(a as usize).filter(|r| r.tier <= tier) else { return };
+                // Known to the account: its record holds the kills.
+                if !bp.known(&self.legacy(id)) {
+                    return;
+                }
+                let ingot = item::base(item::ingot(bp.metal, 1));
+                let part = bp.component.and_then(|d| c.pack.iter().position(|&g| g != 0 && item::stack_count(g) <= 1 && item::def_id(g) == d));
+                if item::id_total(&c.pack, ingot) < bp.ingots as u32 || !self.has_materials(id, [0, 0, bp.essence as u32]) || bp.component.is_some() && part.is_none() {
+                    return;
+                }
+                // What it burns leaves the pack first, so the room that makes counts.
+                let mut pack = c.pack;
+                item::id_out(&mut pack, ingot, bp.ingots as u32);
+                if let Some(p) = part {
+                    pack[p] = 0;
+                }
+                if !pack.iter().any(|&g| g == 0) {
+                    return;
+                }
+                // The essence is a stack in the pack too: burn it, then work on what is left.
+                self.burn_materials(id, [0, 0, bp.essence as u32]);
+                let ch = &mut self.chars[i];
+                item::id_out(&mut ch.pack, ingot, bp.ingots as u32);
+                if let Some(p) = part {
+                    ch.pack[p] = 0;
+                }
+                let Some(free) = ch.pack.iter().position(|&g| g == 0) else { return };
+                ch.pack[free] = item::def_gear(bp.def);
+                ch.inv_rev += 1;
+                self.legacy_mut(id).made(bp.def);
             }
             ws::OP_COOK => {
                 let Some(cook) = ws::COOKS.get(a as usize).filter(|r| r.tier <= tier) else { return };
@@ -291,11 +328,14 @@ impl World {
                 if item::id_room(&pack, food) < n {
                     return;
                 }
-                item::stack_id_into(&mut pack, food, n);
+                // Herbs and essence are stacks in the pack too: burn them, then work on what
+                // is left (writing the copy back would have put them back).
                 self.burn_materials(id, cost);
                 let ch = &mut self.chars[i];
-                ch.pack = pack;
+                cook.take(&mut ch.pack, n);
+                item::stack_id_into(&mut ch.pack, food, n);
                 ch.inv_rev += 1;
+                self.legacy_mut(id).made_n(item::def_id(item::food(cook.food, 1)), n);
             }
             _ => {}
         }

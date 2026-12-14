@@ -706,6 +706,34 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
+### Blueprints (protocol 79)
+
+The Forge's **Plans** tab forges an Untiered piece from a blueprint: rows in `world.json`
+`blueprints` (`item`, `boss`, `kills`, `metal`, `ingots`, `essence`, `component`, `forge_tier`;
+`workshop::Blueprint`, `OP_BLUEPRINT`). A blueprint is known once the account's record holds
+`kills` of `boss`; forging burns the ingots, the essence and the `component`, a piece of gear
+from the pack (any rarity), so ordinary loot keeps a use and metal has a late sink. Until it
+is known the row shows the boss and the count. Seven rows, all Claude's first numbers:
+
+| Makes | Known after | Burns | Forge |
+|---|---|---|---|
+| Patient Zero (dagger) | 10 Patient Zero | 20 Gold ingots, 20 essence, Kris | 2 |
+| Containment Suit | 10 Patient Zero | 20 Gold ingots, 20 essence, Duster | 2 |
+| Carrier's Seal | 15 The Carrier | 25 Silver ingots, 15 essence, Gold Ring of VIT | 2 |
+| Dead Star (staff) | 10 The Last Astronomer | 30 Riftstone ingots, 40 essence, Starfire Staff | 3 |
+| Robes of the Observatory | 10 The Last Astronomer | 30 Riftstone ingots, 40 essence, Starwoven Robe | 3 |
+| Orbit of Eternity | 15 The Stargazer | 30 Crimsonite ingots, 30 essence, Mythril Ring of WIS | 3 |
+| Riftwalker | 5 The Architect | 60 Riftstone ingots, 80 essence, Mythril Ring of SPD | 3 |
+
+Tested (`kernel/tests/workshop.rs`): refused before the kills, forged after, each cost burned,
+the count kept on the record. The Plans tab was seen in a screenshot with every row locked;
+a forge by hand has not been done. Not built: blueprints as drops or Market goods, other
+sinks (repair, rerolling a set piece), a balance pass on the numbers.
+
+**Production counts**: everything made at a station (blueprint pieces, bench gear, tools,
+ingots, brews, food) is counted per design on the account's record (`Legacy.made`), and the
+Record window's **Made** tab shows it (seen with demo data).
+
 ## Gathering: mining and fishing (`shared/src/gather.rs`, `kernel/src/gather.rs`, `client/src/gather.rs`)
 
 Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
@@ -836,6 +864,7 @@ adds everything up and loses nothing). Saved in the character line as `legacy=`.
   designs found from 11 drops; the record read back from its save text unchanged, and moved
   whole to the account's next character.
 - The **Record** window (Esc menu, protocol 68) shows it: Collection (found gear designs with counts), Bosses (bosses slain, dungeons cleared), Mastery (rank per class, and what the next rank gives; seen in a screenshot). The client asks (`ACT_RECORD`), the server answers (`S_LEGACY`).
+- Protocol 79: the record also counts what the account made at its stations (`made`, the Made tab).
 - Open: known drop
   sources, set and dimension collections, milestones, titles and achievements; mastery from
   class challenges; first-acquisition as distinct from found.

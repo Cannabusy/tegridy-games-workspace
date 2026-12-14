@@ -48,7 +48,40 @@ pub const OP_SMELT: u8 = 7;
 pub const OP_TOOL: u8 = 8;
 /// The alchemy table: cook food `a` (`COOKS`), `b` of it (1-10).
 pub const OP_COOK: u8 = 9;
-pub const OP_LAST: u8 = OP_COOK;
+/// Forge an Untiered piece from its blueprint (`Blueprint`, world.json "blueprints"): `a`
+/// is the blueprint's row.
+pub const OP_BLUEPRINT: u8 = 10;
+pub const OP_LAST: u8 = OP_BLUEPRINT;
+
+/// A blueprint (Austin's directive, section "Crafting and blueprints"): a sure way to one
+/// Untiered piece for those who have beaten its boss often enough. It is known to an account
+/// once its record (`legacy.rs`) holds `kills` of `boss`; forging it at the Forge burns ingots
+/// and essence, and a `component`: a piece of gear from the pack, so combat loot keeps its worth.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Blueprint {
+    /// What it makes (`items.json` design).
+    pub def: crate::item::DefId,
+    /// Ingots: which metal (`item::METAL_NAMES`) and how many.
+    pub metal: u8,
+    pub ingots: u16,
+    pub essence: u16,
+    /// A design that is used up from the pack (any rarity or enchantment), if any.
+    pub component: Option<crate::item::DefId>,
+    /// The enemy to have slain, and how many times, before the blueprint is known.
+    pub boss: u8,
+    pub kills: u16,
+    /// The Forge tier it needs.
+    pub tier: u8,
+    /// The row as written, so a pack saved by a tool keeps it word for word.
+    pub src: String,
+}
+
+impl Blueprint {
+    /// Does this record know it yet?
+    pub fn known(&self, l: &crate::legacy::Legacy) -> bool {
+        l.bosses.get(&self.boss).copied().unwrap_or(0) >= self.kills as u32
+    }
+}
 
 /// Where each station stands, in tiles from the hideout pocket's corner (see `town::ROOM`):
 /// the forge and the enchanting table either side of the bank chest, the workbench west of

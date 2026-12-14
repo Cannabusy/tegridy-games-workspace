@@ -2493,3 +2493,14 @@ docs/asset-mapping.md "Food icons".
   `Character.mastery`; `World::sync_mastery`; `recompute` adds the bonus. Record window writes
   the next rank's reward between the class name and the rank (checked at 1280x720).
 - Not saved on the character: the rank is derived from the saved record (`legacy=`).
+
+### 2026-12-14: blueprints and production counts (protocol 79)
+
+- Integration review item 7. `workshop::Blueprint` rows from `world.json` `blueprints`
+  (`Content.blueprints`), `OP_BLUEPRINT` in `kernel/src/stations.rs`, client `plans_job`
+  (Forge "Plans" tab, four to a page; asks for the record through `Shop.want_record`).
+- `Legacy.made` (+ `made_n`): counted at craft, tool, smelt, brew, cook and blueprint; on the
+  wire after mastery, in the save as a fifth part; Record window tab "Made" (`--station record:made+demo`).
+- Trap found: a visitor's herbs and essence are pack stacks, so `burn_materials` must run
+  before any pack copy is written back. Cooking had that bug (herbs and essence came back).
+- Headless: `--station plans` opens the tab.

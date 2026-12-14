@@ -632,5 +632,14 @@
     {"id": "effect-black-sun", "name": "Black Sun", "pieces": ["ring-black-sun"], "bonuses": [{"pieces": 1, "proc": {"on": "kill", "every": 1, "status": "cursed", "device": "set-hex-circle", "power_pct": 60}}]},
     {"id": "effect-echo-chamber", "name": "Echo Chamber", "pieces": ["ring-echo-chamber"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "set-echo", "power_pct": 40}}]},
     {"id": "effect-unbroken-promise", "name": "Unbroken Promise", "pieces": ["ring-unbroken-promise"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 3, "device": "set-sanctuary", "power_pct": 100}}]}
+  ],
+  "blueprints": [
+    {"item": "dagger-patient-zero", "boss": "patient-zero", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "dagger-kris", "forge_tier": 2},
+    {"item": "leather-containment-suit", "boss": "patient-zero", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "leather-duster", "forge_tier": 2},
+    {"item": "ring-carrier-s-seal", "boss": "the-carrier", "kills": 15, "metal": "silver", "ingots": 25, "essence": 15, "component": "ring-gold-ring-of-vit", "forge_tier": 2},
+    {"item": "staff-dead-star", "boss": "the-last-astronomer", "kills": 10, "metal": "riftstone", "ingots": 30, "essence": 40, "component": "staff-starfire-staff", "forge_tier": 3},
+    {"item": "robe-robes-of-the-observatory", "boss": "the-last-astronomer", "kills": 10, "metal": "riftstone", "ingots": 30, "essence": 40, "component": "robe-starwoven-robe", "forge_tier": 3},
+    {"item": "ring-orbit-of-eternity", "boss": "the-stargazer", "kills": 15, "metal": "crimsonite", "ingots": 30, "essence": 30, "component": "ring-mythril-ring-of-wis", "forge_tier": 3},
+    {"item": "ring-riftwalker", "boss": "the-architect", "kills": 5, "metal": "riftstone", "ingots": 60, "essence": 80, "component": "ring-mythril-ring-of-spd", "forge_tier": 3}
   ]
 }

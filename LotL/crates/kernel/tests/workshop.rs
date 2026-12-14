@@ -301,3 +301,70 @@ fn ore_smelts_into_ingots_and_ingots_make_tools_and_gear() {
     assert_eq!(total(&w, item::ingot(1, 1)), 0);
     w.audit().expect("the books balance");
 }
+
+/// Blueprints: a sure way to an Untiered piece. Known once the account's record holds the
+/// boss kills; forged at a good enough Forge from ingots, essence and a piece of gear, all of
+/// which are used up; refused, with nothing taken, when anything is missing.
+#[test]
+fn a_blueprint_forges_its_untiered_piece_and_burns_what_it_asks() {
+    use lw_kernel::legacy::Legacy;
+    let (mut w, id) = world();
+    let content = w.content.clone();
+    let n = content.blueprints.iter().position(|b| content.items.by_key("dagger-patient-zero").is_some_and(|i| i.def == b.def)).expect("the shipped blueprint") as u8;
+    let bp = content.blueprints[n as usize].clone();
+    let (ingot, part) = (item::base(item::ingot(bp.metal, 1)), item::def_gear(bp.component.unwrap()));
+    let made = item::def_gear(bp.def);
+    println!("blueprint: {} = {} {} ingots + {} essence + {} at a tier {} Forge, known after {} kills of {}", item::item(made).unwrap().name(), bp.ingots, item::METAL_NAMES[bp.metal as usize], bp.essence, item::item(part).unwrap().name(), bp.tier, bp.kills, content.monster(bp.boss).name);
+    w.chars[id as usize].pos = ws::anvil(&w.terrain);
+    let mut shop = w.workshop(id);
+    shop.tiers[FORGE as usize] = bp.tier;
+    w.restore_workshop(id, shop, 0);
+    let fill = |w: &mut World| {
+        let c = &mut w.chars[id as usize];
+        // (The essence is a stack in the pack too: leave it be.)
+        item::id_out(&mut c.pack, ingot, 999);
+        item::stack_id_into(&mut c.pack, ingot, bp.ingots as u32 + 5);
+        c.pack[7] = part;
+    };
+    stock(&mut w, id, ESSENCE, bp.essence as u32 + 3);
+    fill(&mut w);
+    let has = |w: &World| w.chars[id as usize].pack.iter().any(|&g| g == made);
+    // Not known yet: nothing happens, nothing is taken.
+    job(&mut w, id, ws::OP_BLUEPRINT, n, 0);
+    assert!(!has(&w) && item::id_total(&w.chars[id as usize].pack, ingot) == bp.ingots as u32 + 5);
+    // One kill short is still not known.
+    let mut l = Legacy::default();
+    l.bosses.insert(bp.boss, bp.kills as u32 - 1);
+    w.restore_legacy(id, l.clone());
+    job(&mut w, id, ws::OP_BLUEPRINT, n, 0);
+    assert!(!has(&w));
+    l.bosses.insert(bp.boss, bp.kills as u32);
+    w.restore_legacy(id, l);
+    // Known, but without the component, or short of ingots: refused whole.
+    w.chars[id as usize].pack[7] = 0;
+    job(&mut w, id, ws::OP_BLUEPRINT, n, 0);
+    assert!(!has(&w) && w.chars[id as usize].inv[ESSENCE] == bp.essence as u32 + 3);
+    fill(&mut w);
+    item::id_out(&mut w.chars[id as usize].pack, ingot, 6);
+    job(&mut w, id, ws::OP_BLUEPRINT, n, 0);
+    assert!(!has(&w) && w.chars[id as usize].pack[7] == part);
+    // Everything there: the piece is made, and exactly what it asks is gone.
+    fill(&mut w);
+    job(&mut w, id, ws::OP_BLUEPRINT, n, 0);
+    let c = &w.chars[id as usize];
+    assert!(has(&w), "forged");
+    assert_eq!((item::id_total(&c.pack, ingot), c.inv[ESSENCE], c.pack.iter().filter(|&&g| g == part).count()), (5, 3, 0));
+    assert_eq!(item::item(made).unwrap().tier, item::UT_TIER);
+    assert_eq!(w.legacy(id).made.get(&bp.def), Some(&1), "production is on the record");
+    let again = Legacy::load(&w.legacy(id).save());
+    assert_eq!(again.made, w.legacy(id).made, "and is saved");
+    assert_eq!(Legacy::load("1:2;;;").made.len(), 0, "an older save reads as nothing made");
+    let mut bytes = Vec::new();
+    w.legacy(id).encode(0x27, &mut bytes);
+    assert_eq!(Legacy::decode(&bytes).unwrap().made, w.legacy(id).made);
+    w.audit().expect("essence burned through the ledger");
+    // Every shipped blueprint makes an Untiered piece out of real things.
+    for b in &content.blueprints {
+        assert!(item::item(item::def_gear(b.def)).is_some_and(|i| i.tier == item::UT_TIER) && content.monster(b.boss).boss && b.component.is_some_and(|d| item::item(item::def_gear(d)).is_some()));
+    }
+}

@@ -42,11 +42,16 @@ pub struct Shop {
     tool_tier: u8,
     /// The alchemy table's tab: brewing (false) or cooking.
     cooking: bool,
+    /// The forge's Blueprints tab: the page shown, and frames until the record is asked for again.
+    plan_page: u8,
+    plan_wait: u16,
+    /// Set when the Blueprints tab wants the account's record from the server.
+    pub want_record: bool,
 }
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, tool_tier: 0, cooking: false }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false }
     }
 }
 
@@ -295,6 +300,8 @@ const TOOLS_TAB: u8 = 253;
 /// The alchemy table's two: potions from herbs, and from fish.
 const BREW_TAB: u8 = 252;
 const COOK_TAB: u8 = 251;
+/// The forge's last tab: Untiered pieces made from blueprints.
+const PLANS_TAB: u8 = 250;
 
 /// A row of tabs (worn slots, and the forge's Scrap) across `w`; returns the one picked.
 fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, picked: u8, slots: &[u8]) -> u8 {
@@ -309,6 +316,7 @@ fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, pic
             TOOLS_TAB => "Tools",
             BREW_TAB => "Brew",
             COOK_TAB => "Cook",
+            PLANS_TAB => "Plans",
             _ => item::SLOT_NAMES[s as usize],
         };
         if button(c, &art.small, ev, bx, y, tw, 24, label, s != picked) {
@@ -400,12 +408,16 @@ fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, h: i32, g: Gear)
 #[allow(clippy::too_many_arguments)]
 fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, st: u8, tier: u8, have: [u32; 3], gold: i64) -> Option<(u8, u8, u8)> {
     let small = &art.small;
-    let tabs: &[u8] = if st == FORGE { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING, SCRAP_TAB, SMELT_TAB] } else { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING] };
-    if st != FORGE && g.workshop.slot >= SMELT_TAB {
+    let tabs: &[u8] = if st == FORGE { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING, SCRAP_TAB, SMELT_TAB, PLANS_TAB] } else { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING] };
+    if st != FORGE && g.workshop.slot >= PLANS_TAB {
         g.workshop.slot = item::WEAPON;
     }
     g.workshop.slot = slot_tabs(c, art, ev, x, y, w, g.workshop.slot, tabs);
     let slot = g.workshop.slot;
+    if slot == PLANS_TAB {
+        return plans_job(c, art, g, ev, x, y + 32, w, tier, have);
+    }
+    g.workshop.plan_wait = 0;
     if slot == SMELT_TAB {
         return smelt_job(c, art, g, ev, x, y + 32, w, tier);
     }
@@ -528,6 +540,67 @@ fn smelt_job(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w
     out
 }
 
+/// The forge's Plans tab: blueprints, four to a page. One is known once the account's record
+/// holds enough kills of its boss; forging burns ingots, essence and a piece of gear.
+#[allow(clippy::too_many_arguments)]
+fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+    const ROWS: usize = 4;
+    let small = &art.small;
+    // The record says which are known: ask when the tab opens, and again now and then.
+    if g.workshop.plan_wait == 0 {
+        g.workshop.plan_wait = 300;
+        g.workshop.want_record = true;
+    }
+    g.workshop.plan_wait -= 1;
+    let content = g.content.clone();
+    let pages = content.blueprints.len().div_ceil(ROWS).max(1) as u8;
+    g.workshop.plan_page = g.workshop.plan_page.min(pages - 1);
+    let page = g.workshop.plan_page as usize;
+    let room = g.pack.contains(&0);
+    let mut out = None;
+    for (row, (k, bp)) in content.blueprints.iter().enumerate().skip(page * ROWS).take(ROWS).enumerate() {
+        let ry = y + row as i32 * 44;
+        c.fill(x + 14, ry, w - 28, 40, 0x0D1620);
+        let made = item::def_gear(bp.def);
+        if let Some(s) = art.icon(made) {
+            c.blit_scaled(s, x + 34, ry + 20, 32.0 / s.w.max(s.h).max(1) as f32, &Look::PLAIN);
+        }
+        let slain = g.record.bosses.get(&bp.boss).copied().unwrap_or(0);
+        let known = g.records > 0 && bp.known(&g.record);
+        let name = item::item(made).map_or(String::new(), |it| it.name());
+        c.text(small, x + 58, ry + 4, &crate::ui::clip_text(small, &name, w - 170), if known { FROST } else { MUTE });
+        let part = bp.component.map(|d| item::item(item::def_gear(d)).map_or(String::new(), |it| it.name()));
+        let note = if bp.tier > tier {
+            format!("Tier {} forge", bp.tier)
+        } else if !known {
+            format!("{}: {}/{} slain", content.monster(bp.boss).name, slain.min(bp.kills as u32), bp.kills)
+        } else {
+            let mut t = format!("{} {} ingots, {} essence", bp.ingots, item::METAL_NAMES[bp.metal as usize], bp.essence);
+            if let Some(p) = &part {
+                t.push_str(&format!(", {p}"));
+            }
+            t
+        };
+        c.text(small, x + 58, ry + 21, &crate::ui::clip_text(small, &note, w - 170), MUTE);
+        let holds = bp.component.is_none_or(|d| g.pack.iter().any(|&p| p != 0 && item::stack_count(p) <= 1 && item::def_id(p) == d));
+        let ok = known && bp.tier <= tier && room && holds && affords(have, [0, 0, bp.essence as u32]) && has_ingots(g, Some((bp.metal, bp.ingots as u32)));
+        if button(c, small, ev, x + w - 98, ry + 8, 74, 24, "Forge", ok) {
+            out = Some((ws::OP_BLUEPRINT, k as u8, 0));
+        }
+    }
+    if pages > 1 {
+        let py = y + ROWS as i32 * 44 + 2;
+        if button(c, small, ev, x + w - 98, py, 34, 22, "<", page > 0) {
+            g.workshop.plan_page -= 1;
+        }
+        if button(c, small, ev, x + w - 58, py, 34, 22, ">", page + 1 < pages as usize) {
+            g.workshop.plan_page += 1;
+        }
+        c.text(small, x + 14, py + 4, &format!("Page {} of {pages}", page + 1), MUTE);
+    }
+    out
+}
+
 /// The workbench's Tools tab: the pickaxe and the rod of the tier picked.
 fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
@@ -631,6 +704,9 @@ pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
     if which == "smelt" {
         g.workshop.slot = SMELT_TAB;
     }
+    if which == "plans" {
+        g.workshop.slot = PLANS_TAB;
+    }
     if which == "cook" {
         g.workshop.cooking = true;
     }
@@ -638,7 +714,7 @@ pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
         g.workshop.bench_slot = TOOLS_TAB;
     }
     let st = match which {
-        "forge" | "anvil" | "scrap" | "smelt" => FORGE,
+        "forge" | "anvil" | "scrap" | "smelt" | "plans" => FORGE,
         "bench" | "workbench" | "tools" => BENCH,
         "enchant" | "enchanting" => ENCHANT,
         _ => ALCHEMY,

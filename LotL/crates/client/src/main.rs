@@ -865,7 +865,7 @@ fn main() {
                         (mv, None)
                     } else if want == "pets" && g.map.in_hideout(g.pos) {
                         (pets::visit(g), None)
-                    } else if matches!(want.split(':').next().unwrap_or(""), "forge" | "scrap" | "smelt" | "tools" | "cook" | "bench" | "enchant" | "alchemy") {
+                    } else if matches!(want.split(':').next().unwrap_or(""), "forge" | "scrap" | "smelt" | "plans" | "tools" | "cook" | "bench" | "enchant" | "alchemy") {
                         if g.map.in_hideout(g.pos) { (workshop::visit(g, want), None) } else { stations.visit(g, "bank") }
                     } else { stations.visit(g, if want == "pets" || want.starts_with("dummy") { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
@@ -1029,7 +1029,7 @@ fn main() {
             for (op, a, b) in asks {
                 g.action(link, ACT_JOURNEY + op, a, b);
             }
-            if journeys.record.wants(now) {
+            if journeys.record.wants(now) | std::mem::take(&mut g.workshop.want_record) {
                 g.action(link, ACT_RECORD, 0, 0);
             }
             hud.busy |= over_journey;

@@ -15,7 +15,7 @@ use lw_shared::item;
 use lw_shared::legacy::{mastery_rank, MASTERY_RANKS};
 
 const GOLD: u32 = 0xFFD36A;
-const TABS: [&str; 3] = ["Collection", "Bosses", "Mastery"];
+const TABS: [&str; 4] = ["Collection", "Bosses", "Mastery", "Made"];
 /// Seconds between askings while the window is open.
 const ASK_EVERY: f64 = 4.0;
 const COLS: usize = 12;
@@ -48,7 +48,7 @@ impl Window {
 
     /// Headless: pick the tab by name (":bosses", ":mastery").
     pub fn show(&mut self, tab: &str) {
-        self.tab = if tab.starts_with(":bosses") { 1 } else if tab.starts_with(":mastery") { 2 } else { 0 };
+        self.tab = if tab.starts_with(":bosses") { 1 } else if tab.starts_with(":mastery") { 2 } else if tab.starts_with(":made") { 3 } else { 0 };
     }
 
     /// Draws the window. True while the mouse is over it.
@@ -78,19 +78,27 @@ impl Window {
         }
         let l = &g.record;
         let pages = match self.tab {
-            0 => {
+            0 | 3 => {
+                // The collection log, and what the account has made at its stations: one grid.
+                let made = self.tab == 3;
+                let shown = if made { &l.made } else { &l.items };
                 if self.designs == 0 {
                     // Only gear goes on the log (`World::drop_item`).
                     self.designs = item::all_defs().into_iter().filter(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.slot <= item::RING)).count();
                 }
-                c.text(body, x + 14, top, &format!("{} / {}", l.items.len(), self.designs), FROST);
-                bar(c, x + 130, top + 6, 220, 12, l.items.len() as u32, self.designs as u32, GOLD);
+                if made {
+                    let total: u64 = shown.values().map(|&n| n as u64).sum();
+                    c.text(body, x + 14, top, &total.to_string(), FROST);
+                } else {
+                    c.text(body, x + 14, top, &format!("{} / {}", l.items.len(), self.designs), FROST);
+                    bar(c, x + 130, top + 6, 220, 12, l.items.len() as u32, self.designs as u32, GOLD);
+                }
                 let per = COLS * ROWS;
-                let pages = l.items.len().div_ceil(per).max(1);
+                let pages = shown.len().div_ceil(per).max(1);
                 self.page = self.page.min(pages - 1);
                 let (cell, gx, gy) = (50, x + 20, top + 30);
                 let mut hover = None;
-                for (k, (&d, &n)) in l.items.iter().skip(self.page * per).take(per).enumerate() {
+                for (k, (&d, &n)) in shown.iter().skip(self.page * per).take(per).enumerate() {
                     let (cx, cy) = (gx + (k % COLS) as i32 * cell, gy + (k / COLS) as i32 * cell);
                     let hot = inside(ev, cx, cy, 44, 44);
                     crate::skin::slot(c, cx, cy, 44, 44, hot);
@@ -182,6 +190,9 @@ pub fn demo(content: &lw_shared::content::Content) -> lw_shared::legacy::Legacy 
     }
     for (k, m) in content.monsters.iter().enumerate().filter(|(_, m)| m.boss).take(40) {
         l.bosses.insert(k as u8, 3 + k as u32 * 11 % 400 + m.name.len() as u32);
+    }
+    for (k, d) in item::all_defs().into_iter().enumerate().filter(|(k, _)| k % 9 == 2).take(30) {
+        l.made.insert(d, 1 + (k as u32 * 13) % 700);
     }
     for k in 0..content.dungeons.len() {
         l.dungeons.insert(k as u8, 1 + k as u32 * 37 % 90);

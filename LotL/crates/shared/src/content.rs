@@ -186,6 +186,7 @@ pub struct Content {
     pub forms: Vec<crate::form::FormDef>,
     /// Equipment sets (`set.rs`), also installed for every character's stats (`set::install`).
     pub sets: Vec<crate::set::SetDef>,
+    pub blueprints: Vec<crate::workshop::Blueprint>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u8; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -966,7 +967,27 @@ impl Content {
             }
         }
         crate::set::install(&sets);
-        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, ..Content::default() };
+        let blueprints = each("world.json", world.get("blueprints").unwrap_or(&Json::Null), |o| {
+            let item_of = |key: &str| -> Result<crate::item::DefId, String> {
+                let k = text(o, key)?;
+                items.by_key(&k).filter(|i| !i.retired).map(|i| i.def).ok_or_else(|| format!("\"{key}\": items.json has no item \"{k}\""))
+            };
+            Ok(crate::workshop::Blueprint {
+                def: item_of("item")?,
+                metal: one_of(o, "metal", &crate::item::METAL_NAMES.map(|m| m.to_ascii_lowercase()).each_ref().map(|m| m.as_str()), None)? as u8,
+                ingots: int(o, "ingots", 1.0, None, (1, 999))? as u16,
+                essence: int(o, "essence", 1.0, Some(0), (0, 999))? as u16,
+                component: if o.get("component").is_some() { Some(item_of("component")?) } else { None },
+                boss: find(&enemy_ids, o, "boss", "enemy")? as u8,
+                kills: int(o, "kills", 1.0, None, (1, 1000))? as u16,
+                tier: int(o, "forge_tier", 1.0, Some(1), (1, crate::workshop::MAX_TIER as i64))? as u8,
+                src: o.write(),
+            })
+        })?;
+        if blueprints.len() > 200 {
+            return Err("world.json: at most 200 blueprints".into());
+        }
+        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, blueprints, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -1534,7 +1555,7 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("sets", Json::Arr(self.sets.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
+        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("sets", Json::Arr(self.sets.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("blueprints", Json::Arr(self.blueprints.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
 
         Files { items: self.items.write(), shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }
