@@ -2478,3 +2478,11 @@ docs/asset-mapping.md "Food icons".
   Architect's Hand stream. Table and reasons: gameplay.md "Real-damage runs".
 - `RUN_TRACE=<dungeon id prefix>` and `RUN_STATS=1` print a timeline and the party's numbers
   from `dungeon_runs.rs`.
+
+### 2026-12-14: support earns loot (protocol 77)
+
+- Integration review item 5. `Character.support/support_at`, `World::support`, `World::helped`
+  (boss, character), `heals` tuples carry the caster. Points and the line in `config.rs`
+  (`SUPPORT_*`). Looters = damage dealers + supporters (kill handling in `world.rs`).
+- Not saved: support points are a 20 s thing; `helped` lives until the boss dies or its
+  pocket reopens.

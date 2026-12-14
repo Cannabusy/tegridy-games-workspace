@@ -243,6 +243,20 @@ pub const BAGS_PER_OWNER: usize = 30;
 /// health, and is still near it when it dies, rolls its whole loot table for themselves, into
 /// their own bag. The killer always rolls. Dealing more past the line does not raise the odds.
 pub const LOOT_SHARE_PCT: i32 = 5;
+/// Support counts too (Austin, 2026-12-14): health given back to others, buffs and cleanses
+/// on others, debuffs laid on enemies by a device, and objectives set right are points; a
+/// character near a kill with `SUPPORT_LOOT` points earned in the last `SUPPORT_SECS` rolls
+/// its loot as a damage dealer would. (Minion and turret damage is its owner's damage.)
+pub const SUPPORT_LOOT: u32 = 100;
+pub const SUPPORT_SECS: u32 = 20;
+/// Points: `SUPPORT_HEAL` for each hundredth of someone else's full health actually given
+/// back (a quarter of a health bar is the line); these for each other character buffed or
+/// cleansed and each enemy debuffed; and for an objective set right (which also makes its
+/// boss's loot the helper's, whenever it dies).
+pub const SUPPORT_HEAL: u32 = 4;
+pub const SUPPORT_BUFF: u32 = 25;
+pub const SUPPORT_DEBUFF: u32 = 15;
+pub const SUPPORT_OBJECTIVE: u32 = 100;
 /// How near (in tiles) a helper must be to an enemy when it dies to share its loot or XP.
 pub const SHARE_RANGE: Fx = tiles(16);
 /// Shared XP: the killer gets the whole kill's XP; everyone else who hurt it, or stood within

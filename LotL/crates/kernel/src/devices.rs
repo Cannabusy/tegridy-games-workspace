@@ -252,25 +252,32 @@ impl World {
         if p.heal_pct > 0 || p.ally.0 != u8::MAX || p.cleanse {
             let heal = (d.power as i64 * p.heal_pct as i64 / 100) as i32;
             let chars = &mut self.chars;
+            let (owner, mut points) = (d.owner, 0);
             self.char_grid.around(pos, radius, |id| {
                 let c = &mut chars[id as usize];
                 if c.pos.dist2(pos) > sq(radius) {
                     return;
                 }
+                let other = (id != owner) as u32;
                 if heal > 0 && !status::has(c.smask(), status::SICK) {
-                    c.soak(heal);
+                    points += (c.soak(heal) as i64 * 100 * SUPPORT_HEAL as i64 / c.max_hp().max(1) as i64) as u32 * other;
                 }
                 if p.ally.0 != u8::MAX {
                     status::give(&mut c.status, p.ally.0, status::ticks(p.ally.1 as u32));
+                    points += SUPPORT_BUFF * other;
                 }
                 if p.cleanse {
+                    let mut cleared = false;
                     for s in 0..status::COUNT as u8 {
                         if !status::positive(s) {
+                            cleared |= c.status[s as usize] > 0;
                             c.status[s as usize] = 0;
                         }
                     }
+                    points += SUPPORT_BUFF * other * cleared as u32;
                 }
             });
+            self.support(owner, points);
             // The ring clients draw for a heal.
             self.new_volleys.push(Volley { origin: pos, start: tick, base: 0, spread: 0, count: 0, shot: 0, dmg: 0, owner: d.owner, hostile: false, live: 0, flags: V_EVENT | V_HEAL | V_DEVICE, stun: 0, life: 10, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0) });
         }
@@ -295,6 +302,7 @@ impl World {
                 if p.enemy.0 != u8::MAX && self.monsters[id as usize].respawn_at == 0 {
                     self.dot_from = (dmg.max(1), d.owner);
                     self.inflict_monster(id, p.enemy.0, p.enemy.1 as u32);
+                    self.support(d.owner, SUPPORT_DEBUFF);
                 }
             }
             if let Some(o) = self.chars.get_mut(d.owner as usize) {

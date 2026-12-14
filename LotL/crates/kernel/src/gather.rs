@@ -94,6 +94,12 @@ impl World {
                 // Set right: it goes, and with the last of them its boss's seal.
                 match self.objective_near(node.pos()) {
                     Some((slot, _, _)) => {
+                        // Its boss's loot is this character's too, and it counts as support.
+                        let boss = self.devices[slot].foe;
+                        if !self.helped.contains(&(boss, id)) {
+                            self.helped.push((boss, id));
+                        }
+                        self.support(id, crate::config::SUPPORT_OBJECTIVE);
                         self.devices[slot].live = false;
                         self.gather_say(id, ga::DONE, Some(node), 0);
                     }

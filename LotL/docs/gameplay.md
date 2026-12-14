@@ -615,6 +615,29 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   best item decides. Brown bags last 2 min, every other colour 5 min (Austin 2026-12-13; knob `bag_secs` 120 is the brown time, others 2.5x). Only the owner is sent a bag.
 - **No gold drops from anything** (see [economy.md](economy.md)).
 
+### Support earns loot (protocol 77)
+
+A character who deals no damage still rolls a kill's loot, in their own bag, if they are
+within `SHARE_RANGE` when it dies and either hold `SUPPORT_LOOT` (100) support points earned
+in the last `SUPPORT_SECS` (20 s), or set right one of that boss's objectives. Points
+(`config.rs`, all Claude's picks):
+
+| What | Points |
+|---|---|
+| Health actually given back to someone else (ability heals, healing devices) | 4 for each hundredth of their full health: a quarter of a health bar is the line |
+| A buff landing on someone else (ability or device pulse) | 25 each |
+| A cleanse that removed something from someone else | 25 each |
+| A device pulse's debuff landing on an enemy | 15 each |
+| A dungeon objective set right | 100, and that boss's loot whenever it dies (`World::helped`) |
+
+Healing or buffing yourself earns nothing. Minion, turret and trap damage was already its
+owner's damage. Debuffs carried by a hit count through the hit's damage as before. Code:
+`World::support`, the kill's `supporters`, `devices.rs`, `gather.rs`. Tests:
+`kernel/tests/support.rs` (a level 1 priest's prayers gave a knight 61 health and the priest
+124 points; five beats of a war banner on one ally gave 125; a bystander got nothing; points
+lapse after 20 s; the priest who restored both Quarantine controls shared Patient Zero's loot).
+Not done: nothing on screen tells a player they qualified; XP share is unchanged.
+
 ## Death
 
 `World::hurt_character_by` death branch: respawn in Pocket Dim after 6 s and lose half of

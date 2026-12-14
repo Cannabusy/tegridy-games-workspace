@@ -279,6 +279,9 @@ pub struct Character {
     pub deaths: u32,
     pub shots: u32,
     pub hits_taken: u32,
+    /// Support points (`config::SUPPORT_LOOT`) and the tick they were last earned.
+    pub support: u32,
+    pub support_at: u32,
 }
 
 impl Character {
@@ -1112,7 +1115,9 @@ pub struct World {
     refunds: Vec<Refund>,
     /// Heals cast this tick: where, how far, how much, and a status they give (or `u8::MAX`)
     /// for how many ticks.
-    heals: Vec<(V2, Fx, i32, u8, u16, bool)>,
+    heals: Vec<(V2, Fx, i32, u8, u16, bool, u32)>,
+    /// Who set right an objective of which boss: its loot is theirs too, if they are near.
+    pub helped: Vec<(u32, u32)>,
     /// Where the visitors in the realm are this tick: nothing spawns within sight of them.
     hide: Vec<V2>,
     /// Which `WARM_CHUNK`-tile squares have a character within `WARM_REACH` squares this tick.
@@ -1471,6 +1476,7 @@ impl World {
             entries: Vec::new(),
             refunds: Vec::new(),
             heals: Vec::new(),
+            helped: Vec::new(),
             hide: Vec::new(),
             warm: Vec::new(),
             nav: Nav::default(),
@@ -1548,6 +1554,8 @@ impl World {
             deaths: 0,
             shots: 0,
             hits_taken: 0,
+            support: 0,
+            support_at: 0,
         });
         self.market.fills.push([0; ITEM_COUNT * 2]);
         self.exchange.add_trader();
@@ -2203,7 +2211,7 @@ impl World {
                 if a.blesses() {
                     let (st, x10) = a.on_allies;
                     let amount = if a.leech > 0 { 0 } else { tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32 };
-                    self.heals.push((c.pos, a.heal_radius, amount, st, status::ticks(x10 as u32), a.cleanse));
+                    self.heals.push((c.pos, a.heal_radius, amount, st, status::ticks(x10 as u32), a.cleanse, c.id));
                     // A ring for clients to draw.
                     self.new_volleys.push(Volley {
                         origin: c.pos,
@@ -2303,25 +2311,32 @@ impl World {
 
         // Heals cast this tick reach the caster and every ally in range.
         for k in 0..self.heals.len() {
-            let (pos, radius, amount, st, ticks, cleanse) = self.heals[k];
+            let (pos, radius, amount, st, ticks, cleanse, by) = self.heals[k];
             let chars = &mut self.chars;
+            let mut points = 0;
             self.char_grid.around(pos, radius, |id| {
                 let c = &mut chars[id as usize];
                 if c.pos.dist2(pos) <= sq(radius) {
+                    let other = (id != by) as u32;
                     // Sick: no healing takes. The healing cap holds for everyone it reaches.
                     if !status::has(c.smask(), status::SICK) {
-                        c.soak(amount);
+                        points += (c.soak(amount) as i64 * 100 * SUPPORT_HEAL as i64 / c.max_hp().max(1) as i64) as u32 * other;
                     }
                     if st != NO_STATUS {
                         status::give(&mut c.status, st, ticks);
+                        points += SUPPORT_BUFF * other;
                     }
                     if cleanse {
+                        let mut cleared = false;
                         for s in (0..status::COUNT as u8).filter(|&s| !status::positive(s)) {
+                            cleared |= c.status[s as usize] > 0;
                             c.status[s as usize] = 0;
                         }
+                        points += SUPPORT_BUFF * other * cleared as u32;
                     }
                 }
             });
+            self.support(by, points);
         }
 
         self.monsters_dot();
@@ -3413,6 +3428,22 @@ impl World {
                 looters.push(id);
             }
         }
+        // Support earns it as damage does: whoever kept the fight going, or set right one of
+        // this boss's objectives, and is still near.
+        let (tick, chars) = (self.tick, &self.chars);
+        let mut supporters: Vec<u32> = self.helped.iter().filter(|h| h.0 == idx).map(|h| h.1).collect();
+        self.char_grid.around(at, SHARE_RANGE, |id| {
+            let c = &chars[id as usize];
+            if c.support >= SUPPORT_LOOT && tick.wrapping_sub(c.support_at) <= secs(SUPPORT_SECS) {
+                supporters.push(id);
+            }
+        });
+        for id in supporters {
+            if !looters.contains(&id) && near(&self.chars[id as usize]) {
+                looters.push(id);
+            }
+        }
+        self.helped.retain(|h| h.0 != idx);
         let mut helpers: Vec<u32> = book.iter().map(|e| e.0).filter(|&id| id != owner && near(&self.chars[id as usize])).collect();
         let chars = &self.chars;
         self.char_grid.around(at, XP_NEAR_RANGE, |id| {
@@ -3502,6 +3533,18 @@ impl World {
             if dd.dropped_by.contains(&kind) && below(roll(seed ^ ((idx as u64) << 8), tick, P_GEAR + 1 + d as u32), 1000) < self.tune.pct(tn::PORTALS, dd.drop_per_1000 as i64) as u32 {
                 self.open_instance(d as u8, at, dungeon::DROPPED_SECS, 2);
             }
+        }
+    }
+
+    /// Support points for `who` (`config::SUPPORT_LOOT`): they count for `SUPPORT_SECS`
+    /// after the last of them was earned.
+    pub(crate) fn support(&mut self, who: u32, points: u32) {
+        let tick = self.tick;
+        if let Some(c) = self.chars.get_mut(who as usize).filter(|_| points > 0) {
+            if tick.wrapping_sub(c.support_at) > secs(SUPPORT_SECS) {
+                c.support = 0;
+            }
+            (c.support, c.support_at) = ((c.support + points).min(100_000), tick);
         }
     }
 
@@ -3785,6 +3828,7 @@ impl World {
             m.status = [0; status::COUNT];
             (m.fight, m.staged, m.shield, m.master) = (0, 0, 0, NONE);
             m.hp = m.max_hp(&content);
+            self.helped.retain(|h| h.0 != (first + j) as u32);
             self.dealt.remove(&((first + j) as u32));
         }
         // Its objectives: spread along the way in, each beside a home; the boss is sealed

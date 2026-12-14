@@ -162,3 +162,4 @@ decision.
 | 74 | No wire change: dungeon rows may carry a `loot` table (item key, enemy, odds per thousand), rolled per looter when that enemy dies in that dungeon; the three slice dungeons have theirs. |
 | 75 | No wire change. Rule: monster damage past danger 10 climbs 3 a level, not 6. Residents go to a sealed boss's controls instead of shooting it. |
 | 76 | No wire change. Rule: only a dungeon's own boss (the last of its cast) clears it; a miniboss with a boss's row no longer opens the exit and closes the instance. Residents aim at what can be hurt first. Content: Quarantine Sector and Convergence tuned on real-damage runs. |
+| 77 | No wire change. Rule: support earns loot (healing, buffing or cleansing others, device debuffs, objectives): `config::SUPPORT_*`, `World::support`. |
