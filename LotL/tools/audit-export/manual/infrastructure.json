@@ -1,0 +1,438 @@
+{
+  "_meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "generated": "2026-12-14",
+    "conventions": "Every value carries kind (configured = constant/data in repo; theoretical = derived by computation from configured values; measured = recorded run result with measured_at; unknown = null). source is 'path::symbol' or 'doc-file#section', relative to LotL/. Gold amounts are in-game coins (town::GOLD_SCALE = 1000 coins per old unit)."
+  },
+  "hosting": {
+    "provider_plan": {
+      "value": "Hostinger KVM 2, Boston, Ubuntu 24.04",
+      "kind": "configured",
+      "source": "docs/operations.md#The test server"
+    },
+    "vcpu": {
+      "value": null,
+      "kind": "unknown",
+      "source": "docs/operations.md#The test server",
+      "note": "not documented in repo"
+    },
+    "ram_gb": {
+      "value": null,
+      "kind": "unknown",
+      "source": "docs/operations.md#The test server",
+      "note": "not documented in repo"
+    },
+    "monthly_cost_usd": {
+      "value": null,
+      "kind": "unknown",
+      "source": null,
+      "note": "not documented in repo"
+    },
+    "bandwidth_allowance": {
+      "value": null,
+      "kind": "unknown",
+      "source": null,
+      "note": "not documented in repo"
+    },
+    "region_latency": {
+      "value": "~70 ms ping from Chicago",
+      "kind": "measured",
+      "source": "docs/operations.md#The test server",
+      "measured_at": "checked 2026-12-12"
+    }
+  },
+  "tick": {
+    "tick_hz": {
+      "value": 30,
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs::TICK_HZ",
+      "note": "33.3 ms per tick"
+    },
+    "bots_check_tick_p99_budget_ms": {
+      "value": 8,
+      "kind": "configured",
+      "source": "crates/bots/src/main.rs::TICK_P99_MS"
+    },
+    "bots_check_snapshot_gap_p99_budget_ms": {
+      "value": 150,
+      "kind": "configured",
+      "source": "crates/bots/src/main.rs::GAP_P99_MS"
+    }
+  },
+  "concurrency_caps": {
+    "world_cap": {
+      "value": 1000,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::WORLD_CAP"
+    },
+    "realm_cap": {
+      "value": 200,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::REALM_CAP"
+    },
+    "residents_min_max": {
+      "value": [
+        150,
+        200
+      ],
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::MIN_SEATS / MAX_SEATS"
+    },
+    "free_player_slots": {
+      "value": 800,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::FREE_SLOTS",
+      "note": "WORLD_CAP - MAX_SEATS"
+    },
+    "realms_per_world": {
+      "value": 5,
+      "kind": "configured",
+      "source": "crates/shared/src/terrain.rs::REALMS"
+    },
+    "resident_share_pct": {
+      "value": 75,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::RESIDENT_SHARE"
+    },
+    "planned_players_per_machine": {
+      "value": "2,000 as 2 worlds (plan, docs only)",
+      "kind": "configured",
+      "source": "docs/main-chat-work-log.md#12. Austin on waystones, generation and scale (M9-M13), 2026-12-14 (docs)"
+    }
+  },
+  "load_measurements": [
+    {
+      "value": {
+        "world": "150 bots on VPS",
+        "ram_mb": 21,
+        "cpu": "~10% of a core",
+        "tick_ms": 0.6,
+        "per_player_kbps": 3
+      },
+      "kind": "measured",
+      "source": "docs/operations.md#The test server",
+      "measured_at": "2026-12-12, production VPS"
+    },
+    {
+      "value": {
+        "seats": 300,
+        "bots": 100,
+        "tick_mean_ms": 0.33,
+        "tick_p99_ms": 0.83,
+        "gap_p99_ms": 70,
+        "per_client_kbs": 4.3,
+        "total_out_mbs": 0.4
+      },
+      "kind": "measured",
+      "source": "docs/ENGINE-RULES.md#Measured",
+      "measured_at": "Phase 1 first slice (undated), 2-vCPU container, server+bots co-located"
+    },
+    {
+      "value": {
+        "seats": 3000,
+        "bots": 1000,
+        "tick_mean_ms": 2.7,
+        "tick_p99_ms": 5.4,
+        "gap_p99_ms": 72,
+        "per_client_kbs": 7.8,
+        "total_out_mbs": 7.5
+      },
+      "kind": "measured",
+      "source": "docs/ENGINE-RULES.md#Measured",
+      "measured_at": "Phase 1 first slice (undated), 2-vCPU container"
+    },
+    {
+      "value": {
+        "seats": 3000,
+        "bots": 2100,
+        "tick_mean_ms": 2.8,
+        "tick_p99_ms": 7.59,
+        "gap_p99_ms": 76,
+        "per_client_kbs": 8.3,
+        "total_out_mbs": 17
+      },
+      "kind": "measured",
+      "source": "docs/ENGINE-RULES.md#Measured",
+      "measured_at": "Phase 1 first slice (undated), 2-vCPU container"
+    },
+    {
+      "value": {
+        "seats": 1500,
+        "bots": 1050,
+        "residents": 450,
+        "monsters": 14300,
+        "tick_mean_ms": 5.1,
+        "tick_p99_ms": 7.9,
+        "world_step_ms": 1.8
+      },
+      "kind": "measured",
+      "source": "HANDOFF.md#2026-12-10: bigger realm, themed regions and ruined towns",
+      "measured_at": "2026-12-10, one 4-core box running server and bots"
+    },
+    {
+      "value": {
+        "residents": 200,
+        "bots": 600,
+        "tick_mean_ms": 5.1,
+        "tick_p99_ms": 7.8,
+        "per_player_kbs": 17,
+        "total_out_mbs": 2.9
+      },
+      "kind": "measured",
+      "source": "HANDOFF.md#2026-12-12: population caps and 150-200 bots",
+      "measured_at": "2026-12-12, dev container"
+    },
+    {
+      "value": {
+        "residents": 200,
+        "bots": 800,
+        "players_total": 1000,
+        "tick_mean_ms": 6.9,
+        "tick_p99_ms": 10,
+        "total_out_mbs": 7,
+        "total_out_mbit": 56,
+        "monsters": 35000
+      },
+      "kind": "measured",
+      "source": "HANDOFF.md#2026-12-12: five realms per world and Austin's realm names",
+      "measured_at": "2026-12-12, dev container"
+    },
+    {
+      "value": {
+        "bots": 150,
+        "tick_p99_ms_after": 5.0,
+        "tick_p99_ms_before": 5.3
+      },
+      "kind": "measured",
+      "source": "HANDOFF.md#Dodging, weapon looks for every family, party-scaled dungeons (2026-12-11)",
+      "measured_at": "2026-12-11, cheat-check overhead"
+    },
+    {
+      "value": {
+        "bots": 300,
+        "tick_ms": 2.5
+      },
+      "kind": "measured",
+      "source": "HANDOFF.md#7. What changed in this round (2026-12-09)",
+      "measured_at": "2026-12-09"
+    },
+    {
+      "value": {
+        "scenario": "50 players + 20 bosses in one room",
+        "tick_ms": 0.06,
+        "bullets_peak": 429
+      },
+      "kind": "measured",
+      "source": "HANDOFF.md#2026-12-14: combined integration tests (register 2, item 13)",
+      "measured_at": "2026-12-14, kernel test"
+    },
+    {
+      "value": {
+        "stage": "B (protocol 98)",
+        "bots": 20,
+        "tick_p99_ms": "8.8-8.9",
+        "machine_floor_ms": 9.3
+      },
+      "kind": "measured",
+      "source": "docs/main-chat-work-log.md#11. Instance plan stage B: positions read nearest the viewer (M7), 2026-12-14 (protocol 98)",
+      "measured_at": "2026-12-14"
+    },
+    {
+      "value": {
+        "stage": "C1",
+        "bots": 20,
+        "tick_p99_ms": 6.3,
+        "gap_p99_ms": 70
+      },
+      "kind": "measured",
+      "source": "docs/main-chat-work-log.md#13. Instance plan stage C1: each place keeps its own tiles (M7), 2026-12-14 (no protocol change)",
+      "measured_at": "2026-12-14"
+    },
+    {
+      "value": {
+        "stage": "T (protocol 99)",
+        "tick_p99_ms": 8.5,
+        "machine_floor_ms": 8.3,
+        "gap_p99_ms": 70
+      },
+      "kind": "measured",
+      "source": "docs/main-chat-work-log.md#14. Stage T: friends on the minimap, click to teleport, 10 s cooldown (M10, M11), and Austin on waystones, 2026-12-14 (protocol 99)",
+      "measured_at": "2026-12-14"
+    },
+    {
+      "value": {
+        "stage": "D1 (protocol 100)",
+        "bots": 20,
+        "seats": 200,
+        "tick_p99_ms": 9.0,
+        "gap_p99_ms": 70,
+        "monster_slots": 35203
+      },
+      "kind": "measured",
+      "source": "docs/main-chat-work-log.md#15. Instance plan stage D1: monster ids per place, bag and portal positions without a size limit (M7), 2026-12-14 (protocol 100)",
+      "measured_at": "2026-12-14"
+    },
+    {
+      "value": {
+        "stage": "D2 (protocol 101)",
+        "seats": 200,
+        "players": 0,
+        "tick_ms": 10.5,
+        "sim_ms": 5.0,
+        "frame_ms": 5.1,
+        "ram_mb": 96,
+        "monster_slots": 117850,
+        "tick_ms_before_cuts": 13.3,
+        "tick_ms_pre_D2": 7.1
+      },
+      "kind": "measured",
+      "source": "docs/main-chat-work-log.md#16. Instance plan stage D2: twenty danger rings, realms twice as wide (M3, M8, M4), 2026-12-14 (protocol 101)",
+      "measured_at": "2026-12-14, dev machine, no players"
+    },
+    {
+      "value": {
+        "stage": "D2 (protocol 101)",
+        "bots": 20,
+        "tick_mean_ms": 13.7,
+        "tick_p99_ms": 22.6,
+        "gap_p99_ms": 74
+      },
+      "kind": "measured",
+      "source": "docs/main-chat-work-log.md#16. Instance plan stage D2: twenty danger rings, realms twice as wide (M3, M8, M4), 2026-12-14 (protocol 101)",
+      "measured_at": "2026-12-14; fails the bots check's 8 ms p99 line (log notes it failed before D2 too); next cut planned before stage L load test"
+    }
+  ],
+  "latest_status": {
+    "value": "tick p99 22.6 ms with 20 bots after D2 vs 8 ms check budget (33.3 ms hard tick); full-world (1,000 player) load not re-measured since D2",
+    "kind": "theoretical",
+    "source": "docs/main-chat-work-log.md#16. Instance plan stage D2: twenty danger rings, realms twice as wide (M3, M8, M4), 2026-12-14 (protocol 101)"
+  },
+  "p95": {
+    "value": null,
+    "kind": "unknown",
+    "source": null,
+    "note": "no p95 figures recorded anywhere in docs; only mean and p99"
+  },
+  "ram_at_full_world_post_D2": {
+    "value": null,
+    "kind": "unknown",
+    "source": null,
+    "note": "only 96 MB at 200 seats with no players is recorded"
+  },
+  "bandwidth": {
+    "target_per_client_kbs": {
+      "value": 3,
+      "kind": "configured",
+      "source": "docs/ENGINE-RULES.md#Measured",
+      "note": "'over the 3 KB/s target'"
+    },
+    "measured_per_player_kbs_range": {
+      "value": "3-17 KB/s depending on crowding",
+      "kind": "measured",
+      "source": "docs/operations.md#The test server / HANDOFF.md#2026-12-12: population caps and 150-200 bots",
+      "measured_at": "2026-12-12"
+    }
+  },
+  "storage": {
+    "database": {
+      "value": "none: flat TSV/text files",
+      "kind": "configured",
+      "source": "crates/server/src/store.rs",
+      "note": "no database dependency found"
+    },
+    "files": {
+      "value": [
+        "data/users.tsv",
+        "data/characters/<account>.tsv",
+        "characters/journal/<world>.batch",
+        "graveyard/<account>.tsv",
+        "data/<world>/daily.tsv",
+        "guides.tsv",
+        "deleted.tsv",
+        "friends / ignore / presence / mail files",
+        "admins.txt",
+        "bans.txt",
+        "tuning.cfg",
+        "items.log"
+      ],
+      "kind": "configured",
+      "source": "crates/server/src/store.rs / crates/server/src/characters.rs / crates/server/src/graveyard.rs / crates/server/src/main.rs",
+      "note": "also seen: accounts.tsv, mutes.tsv, economy.tsv; exact per-path layout not re-verified file by file"
+    },
+    "log_rotation": {
+      "value": "reports.log, admin.log: 512 KB + one .old.log; slow.log records ticks over 100 ms",
+      "kind": "configured",
+      "source": "docs/operations.md#Logs and troubleshooting"
+    },
+    "save_cadence_secs": {
+      "value": 20,
+      "kind": "configured",
+      "source": "docs/operations.md#Known operational gaps",
+      "note": "no save on unplanned shutdown"
+    },
+    "backups": {
+      "value": "daily at 05:00, 2 newest kept (prune 05:10), on the same VPS; no off-site copy",
+      "kind": "configured",
+      "source": "docs/operations.md#The test server"
+    },
+    "growth_rate": {
+      "value": null,
+      "kind": "unknown",
+      "source": null,
+      "note": "not measured"
+    }
+  },
+  "dungeon_capacity": {
+    "dungeon_kinds_max": {
+      "value": 64,
+      "kind": "configured",
+      "source": "crates/shared/src/dungeon.rs::MAX_DUNGEONS"
+    },
+    "players_per_instance": {
+      "value": 50,
+      "kind": "configured",
+      "source": "crates/shared/src/dungeon.rs::PLAYER_CAP"
+    },
+    "abyss_cap": {
+      "value": 200,
+      "kind": "configured",
+      "source": "crates/shared/src/dungeon.rs::ABYSS_CAP"
+    },
+    "instance_time_limit_secs": {
+      "value": 600,
+      "kind": "configured",
+      "source": "crates/shared/src/dungeon.rs::LIMIT_SECS"
+    },
+    "close_after_clear_secs": {
+      "value": 40,
+      "kind": "configured",
+      "source": "crates/shared/src/dungeon.rs::CLEARED_SECS"
+    },
+    "portal_secs": {
+      "value": {
+        "dropped": 40,
+        "keyed": 60,
+        "standing": 120,
+        "event": 120
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/dungeon.rs::DROPPED_SECS / KEYED_SECS / STANDING_SECS / EVENT_PORTAL_SECS"
+    },
+    "overgrown_per_realm": {
+      "value": 2,
+      "kind": "configured",
+      "source": "crates/shared/src/dungeon.rs::OVERGROWN_PER_REALM"
+    },
+    "concurrent_instance_slots": {
+      "value": {
+        "150_seats": 224,
+        "175_seats": 245,
+        "200_seats": 269
+      },
+      "kind": "theoretical",
+      "source": "crates/shared/src/terrain.rs::finish",
+      "note": "slots = 5 + 3*(total/64 - 5*abyss_rows) minus 5 Abyss and 1 hideout; dropped portals keep 2 slots in reserve, keyed/event 0. docs/world.md's '16 at once' is stale"
+    }
+  }
+}

@@ -514,3 +514,23 @@ index.json}`, `art-src/vfx/pvfx/ambient/candle-flame`, `shared/src/item.rs` (PLA
 `tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
 asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5), protocol.md
 (104), content-status.md. Drop calculator rebuilt. No release.
+
+## 21. Economy, loot and monetization audit package (2026-12-14, tooling only)
+
+Austin asked for an external audit package (16 sections). Built from code, nothing invented,
+no balance change, no deploy. Audit this before relying on it:
+
+- `tools/audit-export/exporter/src/main.rs`: read-only exporter over `lw-shared`, `lw-kernel`,
+  `lw-protocol`. Copies the client's `icon_key` (keep in step with `client/src/assets.rs`).
+- `tools/audit-export/build_package.py`: joins exporter output, `manual/`, the calculator,
+  icons and source; writes schemas, `validation_report.md/json`, `data_dictionary.md`.
+- `tools/audit-export/manual/`: hand-researched JSON with code references, `FINDINGS.md`
+  (possible bugs and doc/code mismatches found while reading, none fixed: they need Austin).
+- `tools/drop-calc/sim/src/lib.rs`: `one_kill` now takes the game's key and tick and uses
+  `roll` with the game's purposes (gear, loot, pet find, portal salts), realm elites, all 20
+  dangers; `exact_json` gives exact per-kill chances. Tests `exact_match_realm`,
+  `exact_match_lair_elites`, `exact_match_dungeons`, `exact_agrees_with_runs`.
+- `tools/drop-calc/template.html`: materials boost, seed, elites, exact panel, batch, JSON.
+
+Unfinished: no production telemetry (server unreachable from the build machine), VPS cost and
+specs, a p95 tick figure, art for 59 items without an atlas cell.

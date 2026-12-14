@@ -1,0 +1,721 @@
+{
+  "meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "audited_on": "2026-12-14",
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+  },
+  "currency": {
+    "name": "Gold (coins)",
+    "item_id": 250,
+    "item_id_ref": "crates/shared/src/item.rs::COINS",
+    "item_slot": {
+      "value": 9,
+      "ref": "crates/shared/src/item.rs::COIN"
+    },
+    "encoding": "A coin stack is a Gear (u64) whose base id is 250 and whose amount sits in the bits from COIN_SHIFT (8) up; coins(n) clamps n to COIN_MAX, coins_of(g) reads it back.",
+    "encoding_refs": [
+      "crates/shared/src/item.rs::COIN_SHIFT",
+      "crates/shared/src/item.rs::coins",
+      "crates/shared/src/item.rs::coins_of"
+    ],
+    "max_stack": {
+      "value": 2147483647,
+      "ref": "crates/shared/src/item.rs::COIN_MAX",
+      "note": "Per pack slot. coins(n) silently clamps above it (test coins_stack_and_label)."
+    },
+    "precision": "Whole coins only. All amounts are i64 integers; every percentage (tax, insurance, multipliers) uses integer division and truncates toward zero.",
+    "precision_refs": [
+      "crates/kernel/src/world.rs::Character::bank",
+      "crates/shared/src/town.rs::tax_at",
+      "crates/shared/src/tune.rs::pct"
+    ],
+    "balances": {
+      "bank": {
+        "type": "i64 (Character.bank), one coin stack shown above the bank grid, takes no bank slot",
+        "max": null,
+        "note": "No cap or saturating arithmetic found: every credit is a plain `bank += n` (world.rs, journeys.rs, server/src/game.rs AD_GOLD). Practical limit is i64::MAX.",
+        "ref": "crates/kernel/src/world.rs::Character::bank"
+      },
+      "pack": {
+        "type": "coin stacks in the 20 pack slots (Character.pack), each up to COIN_MAX",
+        "max": "20 x 2,147,483,647 (PACK_SLOTS x COIN_MAX)",
+        "refs": [
+          "crates/shared/src/item.rs::PACK_SLOTS",
+          "crates/kernel/src/world.rs::Character::carry_coins"
+        ],
+        "note": "carry_coins returns what does not fit; callers bank the remainder (Gold Pouch) or leave it banked (BankCoins)."
+      },
+      "purse": {
+        "type": "i64: Character::purse() = bank + pack_coins(); spending (Character::pay) draws the bank first, then pack coins, all-or-nothing",
+        "refs": [
+          "crates/kernel/src/world.rs::Character::purse",
+          "crates/kernel/src/world.rs::Character::pay"
+        ],
+        "wire": "HUD counter sent as u64 (server/src/frame.rs gold: c.purse().max(0) as u64); character roster shows purse clamped to u32 (server/src/characters.rs CharEntry gold)."
+      },
+      "account_wide": "When a character joins, every offline sibling's bank and carried coins move to its bank, with bank slots, Market offers, buy-limit counts, pets, stations, journey and legacy (World::move_purse, called from server enter()).",
+      "account_wide_refs": [
+        "crates/kernel/src/world.rs::World::move_purse",
+        "crates/server/src/game.rs::enter"
+      ]
+    },
+    "other_limits": [
+      {
+        "what": "Market price per item",
+        "value": 2000000000,
+        "ref": "crates/shared/src/town.rs::MAX_PRICE"
+      },
+      {
+        "what": "Coins taken out of the bank per request",
+        "value": 2147483647,
+        "ref": "crates/server/src/game.rs::trade (TR_COINS clamps to COIN_MAX)"
+      },
+      {
+        "what": "Admin gold per request",
+        "value": 1000000,
+        "ref": "crates/protocol/src/admin.rs::GOLD_MAX"
+      },
+      {
+        "what": "Split amounts offered to players",
+        "value": [
+          0,
+          1000,
+          10000,
+          100000,
+          1000000,
+          10000000
+        ],
+        "ref": "crates/protocol/src/lib.rs::SPLIT_AMOUNTS",
+        "note": "0 means half the stack."
+      }
+    ],
+    "ledger": "World.ledger (gold_minted, gold_burned) is the conservation record; World::audit checks purses + coins in bags + legacy market escrow + Market-held gold == minted - burned.",
+    "ledger_refs": [
+      "crates/kernel/src/world.rs::Ledger",
+      "crates/kernel/src/world.rs::World::audit",
+      "crates/kernel/src/world.rs::World::money_supply"
+    ],
+    "telemetry": "Per-mode econ counters gold_made / gold_removed are filled from the ledger delta of each queued Command inside World::step, plus explicit adds in grant_daily and fall_soft. Anything minted or burned outside the command loop is NOT counted (see each source's ledger_path).",
+    "telemetry_refs": [
+      "crates/kernel/src/world.rs::World::step",
+      "crates/kernel/src/econ.rs::Counts",
+      "crates/kernel/src/econ.rs::World::econ_of"
+    ]
+  },
+  "sources": [
+    {
+      "id": "gold_pouch",
+      "name": "Gold Pouch drop (opened into coins)",
+      "status": "implemented",
+      "amount_or_range": {
+        "min": 1000,
+        "max": 100000,
+        "distribution": "uniform integer: GOLD_POUCH_MIN + below(roll, MAX-MIN+1)",
+        "mean": 50500
+      },
+      "probability": "1 in (GOLD_POUCH_ODDS x 100 / pouch knob) per looter roll per kill = 1 in 500,000 at the default knob (100%). Knob 0 disables the drop (tune.on(POUCH)).",
+      "frequency": "Any monster, any danger ring, any place, every looter roll (killer and qualifying sharers each roll their own table: World::roll_loot)",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": {
+        "category": "M_GOLD",
+        "knobs": [
+          "pd_gold",
+          "sc_gold"
+        ],
+        "permadeath_default_pct": 100,
+        "softcore_default_pct": 100,
+        "resolution": "pd_gold default -5 -> follows pd_all (100); sc_gold default -5 -> follows sc_all (100)",
+        "applies_to": "Applied once to the dropped pouch item (loot_category returns M_GOLD for GOLD_POUCH): below 100% it is the chance the pouch is kept, above 100% the chance of one more copy, at most 4 copies. The coin amount when opened is NOT scaled.",
+        "code_refs": [
+          "crates/shared/src/tune.rs::KNOBS",
+          "crates/shared/src/tune.rs::Tune::mode_pct"
+        ]
+      },
+      "other_knobs": [
+        {
+          "key": "pouch",
+          "label": "Gold pouch drops",
+          "default": 100,
+          "min": 0,
+          "max": 1000,
+          "ref": "crates/shared/src/tune.rs::KNOBS"
+        }
+      ],
+      "difficulty_modifiers": "None. The pouch roll does not use the monster's tier, boss flag, the Dungeon loot knob, the Loot boost (B_LOOT) or the character's loot% (Fortune/Fortunate).",
+      "eligibility": "Whoever rolls the kill's loot (killer; others within share range who dealt at least the loot_share % or qualify by support). Residents roll loot too, but how a resident handles a pouch was not traced (note).",
+      "repeatability": "Unlimited",
+      "account_restrictions": "None",
+      "delivery": "The pouch is a TOKEN item (id GOLD_POUCH) dropped in the looter's own bag (white bag); tradeable on the Market and by barter. Opening (UseItem, anywhere) puts the coins in the pack, the remainder in the bank.",
+      "ledger_path": "ledger.gold_minted += amount at OPENING (Command::UseItem), not at drop. econ gold_made is credited to the opener's mode via the command delta in World::step (testers/residents excluded).",
+      "code_refs": [
+        "crates/shared/src/item.rs::GOLD_POUCH",
+        "crates/shared/src/item.rs::GOLD_POUCH_ODDS",
+        "crates/shared/src/item.rs::GOLD_POUCH_MIN",
+        "crates/shared/src/item.rs::GOLD_POUCH_MAX",
+        "crates/kernel/src/world.rs::World::roll_loot",
+        "crates/kernel/src/world.rs::loot_category",
+        "crates/kernel/src/world.rs::World::apply (Command::UseItem, gold pouch branch)"
+      ],
+      "note": "item.rs doc comment on GOLD_POUCH still says '1 to 100 gold' (old scale); constants are 1,000-100,000."
+    },
+    {
+      "id": "login_calendar",
+      "name": "Login calendar (replaces the old daily gold for players)",
+      "status": "implemented",
+      "amount_or_range": {
+        "per_day": 15000,
+        "day_14_total": 45000,
+        "day_28_total": 65000,
+        "per_month_max": 500000,
+        "refs": [
+          "crates/shared/src/journey.rs::LOGIN_GOLD",
+          "crates/shared/src/journey.rs::calendar_reward",
+          "crates/shared/src/journey.rs::CALENDAR_GOLD_MONTH"
+        ]
+      },
+      "probability": "Guaranteed",
+      "frequency": "Once per account per UTC day, on entering the world; day N of a 28-day calendar counted by days logged in, restarting each calendar month; days past 28 give pass points only",
+      "daily_or_weekly_limit": "1 claim per account per UTC day; 500,000 gold per calendar month (28 claims)",
+      "character_mode_modifiers": {
+        "category": "M_SEASON",
+        "knobs": [
+          "pd_season",
+          "sc_season"
+        ],
+        "permadeath_default_pct": 100,
+        "softcore_default_pct": 100,
+        "resolution": "pd_season default -5 -> follows pd_all (100); sc_season default -5 -> follows sc_all (100)",
+        "applies_to": "Scales the gold (and materials/XP) once in World::give_reward; items, keys and pass points are never scaled.",
+        "code_refs": [
+          "crates/shared/src/tune.rs::KNOBS",
+          "crates/shared/src/tune.rs::Tune::mode_pct"
+        ]
+      },
+      "other_knobs": "None. The 'Daily gold' knob (daily_gold) and the 'Daily gold' boost (B_GOLD) do NOT affect it.",
+      "difficulty_modifiers": "None",
+      "eligibility": "Players (Visitor characters) entering a world; the server must decide a new day for the account",
+      "repeatability": "Daily",
+      "account_restrictions": "Per account: Owners::claim_daily (data/<world>/daily.tsv and the daily= field in the account file header) plus Journey.cal_last in the kernel refuses a second claim the same day. Several accounts per person are not detected.",
+      "ledger_path": "ledger.gold_minted in World::give_reward (gold into the bank). NOT in econ gold_made: login_day is called by server enter() outside the World::step command loop and give_reward does not call econ_of.",
+      "code_refs": [
+        "crates/kernel/src/journeys.rs::World::login_day",
+        "crates/kernel/src/journeys.rs::World::give_reward",
+        "crates/server/src/game.rs::enter",
+        "crates/server/src/characters.rs::Owners::claim_daily",
+        "crates/shared/src/journey.rs::calendar_reward"
+      ],
+      "note": "A full pack only drops the extra item: gold and points are retried alone (login_day)."
+    },
+    {
+      "id": "daily_missions",
+      "name": "Daily missions (Wayfinder) and the all-three bonus",
+      "status": "implemented",
+      "amount_or_range": {
+        "per_mission": 4000,
+        "bonus": 4000,
+        "per_day_max": 16000,
+        "per_31_day_month_max": 496000,
+        "refs": [
+          "crates/shared/src/journey.rs::MISSION_GOLD",
+          "crates/shared/src/journey.rs::BONUS",
+          "crates/shared/src/journey.rs::MISSIONS_GOLD_MONTH"
+        ]
+      },
+      "probability": "Guaranteed on completion",
+      "frequency": "3 missions rolled per UTC day (journey_fresh), one free reroll a day; bonus once all three are claimed",
+      "daily_or_weekly_limit": "16,000 gold per account per UTC day",
+      "character_mode_modifiers": {
+        "category": "M_QUEST",
+        "knobs": [
+          "pd_quest",
+          "sc_quest"
+        ],
+        "permadeath_default_pct": 100,
+        "softcore_default_pct": 100,
+        "resolution": "pd_quest default -5 -> follows pd_all (100); sc_quest default -5 -> follows sc_all (100)",
+        "applies_to": "Scales mission and bonus gold, materials and XP% once in World::give_reward; the bonus key and pass points are guaranteed.",
+        "code_refs": [
+          "crates/shared/src/tune.rs::KNOBS",
+          "crates/shared/src/tune.rs::Tune::mode_pct"
+        ]
+      },
+      "difficulty_modifiers": "Gold is the same in every band; only the material part grows with journey::band (mission_reward).",
+      "eligibility": "Visitor, alive, in town, standing at the Wayfinder (journey_command OP_CLAIM / OP_BONUS)",
+      "repeatability": "Daily",
+      "account_restrictions": "Missions live in the Journey record, which moves with the purse (World::move_journey), so one set per account per day, not per character.",
+      "ledger_path": "ledger.gold_minted in World::give_reward; econ gold_made counted (claimed through Command::Journey inside World::step).",
+      "code_refs": [
+        "crates/shared/src/journey.rs::mission_reward",
+        "crates/shared/src/journey.rs::BONUS",
+        "crates/kernel/src/journeys.rs::World::journey_command",
+        "crates/kernel/src/journeys.rs::World::move_journey"
+      ]
+    },
+    {
+      "id": "battle_pass_free",
+      "name": "Battle pass, free track gold",
+      "status": "implemented",
+      "amount_or_range": {
+        "tiers": {
+          "3": 28000,
+          "6": 31000,
+          "9": 34000,
+          "12": 37000,
+          "18": 43000,
+          "21": 46000,
+          "24": 49000,
+          "27": 52000,
+          "30": 80000
+        },
+        "per_month_total": 400000,
+        "formula": "tiers t%3==0 that are not 10/20/30 and not t%5==0: (25+t) x GOLD_SCALE; tier 30: 80 x GOLD_SCALE with an egg"
+      },
+      "probability": "Guaranteed per tier reached",
+      "frequency": "30 tiers of 500 points per UTC calendar month; claims reset monthly",
+      "daily_or_weekly_limit": "400,000 gold per account per month",
+      "character_mode_modifiers": {
+        "category": "M_SEASON",
+        "knobs": [
+          "pd_season",
+          "sc_season"
+        ],
+        "permadeath_default_pct": 100,
+        "softcore_default_pct": 100,
+        "resolution": "pd_season default -5 -> follows pd_all (100); sc_season default -5 -> follows sc_all (100)",
+        "applies_to": "Scales gold/materials once in give_reward.",
+        "code_refs": [
+          "crates/shared/src/tune.rs::KNOBS",
+          "crates/shared/src/tune.rs::Tune::mode_pct"
+        ]
+      },
+      "difficulty_modifiers": "Indirect: points come from missions (100), bonus (200), login (100), clears (40), elites (25), event boss (300), realm kills (1, up to 150 a day).",
+      "eligibility": "Visitor, alive, in town (anywhere safe), tier reached by points",
+      "repeatability": "Monthly",
+      "account_restrictions": "Per account (Journey moves with the purse)",
+      "ledger_path": "ledger.gold_minted in World::give_reward; econ gold_made counted (Command::Journey OP_PASS_CLAIM).",
+      "code_refs": [
+        "crates/shared/src/journey.rs::pass_reward",
+        "crates/shared/src/journey.rs::PASS_GOLD_MONTH",
+        "crates/kernel/src/journeys.rs::World::journey_command"
+      ]
+    },
+    {
+      "id": "battle_pass_premium",
+      "name": "Battle pass, premium track gold",
+      "status": "implemented",
+      "amount_or_range": {
+        "tiers": {
+          "3": 33000,
+          "6": 36000,
+          "9": 39000,
+          "12": 42000,
+          "18": 48000,
+          "20": 90000,
+          "21": 51000,
+          "24": 54000,
+          "27": 57000,
+          "30": 150000
+        },
+        "per_month_total": 600000,
+        "formula": "tiers t%3==0 that are not 10/15/20/25/30 and not t%5==0: (30+t) x GOLD_SCALE; tier 20: 90 x GOLD_SCALE + egg; tier 30: 150 x GOLD_SCALE + egg"
+      },
+      "probability": "Guaranteed per tier reached, after buying premium",
+      "frequency": "Monthly",
+      "daily_or_weekly_limit": "600,000 gold per account per month",
+      "character_mode_modifiers": {
+        "category": "M_SEASON",
+        "knobs": [
+          "pd_season",
+          "sc_season"
+        ],
+        "permadeath_default_pct": 100,
+        "softcore_default_pct": 100,
+        "resolution": "pd_season default -5 -> follows pd_all (100); sc_season default -5 -> follows sc_all (100)",
+        "applies_to": "Scales gold/materials once in give_reward.",
+        "code_refs": [
+          "crates/shared/src/tune.rs::KNOBS",
+          "crates/shared/src/tune.rs::Tune::mode_pct"
+        ]
+      },
+      "difficulty_modifiers": "As the free track",
+      "eligibility": "Premium bought this month for PASS_PRICE (10,000,000 gold, burned): net of its own gold the pass is a 9.4M sink",
+      "repeatability": "Monthly",
+      "account_restrictions": "Per account",
+      "ledger_path": "ledger.gold_minted in World::give_reward; econ gold_made counted.",
+      "code_refs": [
+        "crates/shared/src/journey.rs::pass_reward",
+        "crates/shared/src/journey.rs::PASS_PRICE",
+        "crates/kernel/src/journeys.rs::World::journey_command"
+      ],
+      "note": "Premium tiers 15 and 25 give a Bank Expansion token (worth VAULT_UPGRADE_PRICE in gold terms)."
+    },
+    {
+      "id": "gold_packs",
+      "name": "Gold packs (Esc > Shop > Purchase Gold)",
+      "status": "implemented_disabled_by_default",
+      "amount_or_range": {
+        "packs": [
+          {
+            "name": "Coin Pouch",
+            "usd_cents": 500,
+            "gold": 5000000
+          },
+          {
+            "name": "Coin Purse",
+            "usd_cents": 1000,
+            "gold": 10500000
+          },
+          {
+            "name": "Gold Chest",
+            "usd_cents": 2000,
+            "gold": 22000000
+          },
+          {
+            "name": "Treasure Hoard",
+            "usd_cents": 4000,
+            "gold": 46000000
+          },
+          {
+            "name": "Royal Vault",
+            "usd_cents": 6000,
+            "gold": 72000000
+          },
+          {
+            "name": "Dragon's Hoard",
+            "usd_cents": 10000,
+            "gold": 130000000
+          }
+        ],
+        "ref": "crates/shared/src/town.rs::GOLD_PACKS"
+      },
+      "probability": "Guaranteed",
+      "frequency": "On request, unlimited",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None (not scaled by any mode knob)",
+      "difficulty_modifiers": "None",
+      "eligibility": "Any Visitor. The server refuses TR_BUY_GOLD with 'Gold purchases are not open yet.' unless started with --free-gold; then the gold is granted for nothing. No payment backend exists.",
+      "repeatability": "Unlimited",
+      "account_restrictions": "None; the buyer is not marked as a tester",
+      "ledger_path": "ledger.gold_minted in Command::BuyGold (gold to the bank); econ gold_made counted (command delta).",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::apply (Command::BuyGold)",
+        "crates/server/src/game.rs::Config::free_gold",
+        "crates/server/src/game.rs::run (Cmd::Trade TR_BUY_GOLD refusal)",
+        "crates/server/src/main.rs::main (--free-gold)",
+        "crates/protocol/src/trade.rs::TR_BUY_GOLD"
+      ]
+    },
+    {
+      "id": "starting_gold",
+      "name": "Starting gold for a new character",
+      "status": "implemented",
+      "amount_or_range": {
+        "default": 0,
+        "knob_min": 0,
+        "knob_max": 100000000,
+        "knob_step": 50000
+      },
+      "probability": "Guaranteed",
+      "frequency": "Once per character creation",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None (not scaled by M_GOLD or any mode knob)",
+      "other_knobs": [
+        {
+          "key": "start_gold",
+          "label": "Starting gold",
+          "default": 0,
+          "min": 0,
+          "max": 100000000,
+          "ref": "crates/shared/src/tune.rs::KNOBS"
+        }
+      ],
+      "difficulty_modifiers": "None",
+      "eligibility": "Visitor characters (residents get RESIDENT_GOLD instead)",
+      "repeatability": "Once per account in effect: a second character on an account burns min(start_gold, bank) back (World::forfeit_start_gold).",
+      "account_restrictions": "First character on the account only",
+      "ledger_path": "ledger.gold_minted in World::add_character; not in econ gold_made (outside the command loop).",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::add_character",
+        "crates/kernel/src/world.rs::World::start_gold",
+        "crates/kernel/src/world.rs::World::forfeit_start_gold",
+        "crates/kernel/src/config.rs::START_GOLD",
+        "crates/server/src/game.rs::join (forfeit for non-first characters)"
+      ],
+      "note": "config::START_GOLD (0) is a constant used by tests; the live value is the start_gold knob."
+    },
+    {
+      "id": "daily_gold_knob",
+      "name": "Daily gold (World::grant_daily)",
+      "status": "test_only",
+      "amount_or_range": {
+        "default": 25000,
+        "formula": "daily_gold knob x B_GOLD boost% x mode_pct(M_GOLD)"
+      },
+      "probability": "Guaranteed when called",
+      "frequency": "For players: never. The only live caller is the residents' once-a-day-of-uptime loop in World::step; kernel tests call it for a visitor.",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": {
+        "category": "M_GOLD",
+        "knobs": [
+          "pd_gold",
+          "sc_gold"
+        ],
+        "permadeath_default_pct": 100,
+        "softcore_default_pct": 100,
+        "resolution": "pd_gold default -5 -> follows pd_all (100); sc_gold default -5 -> follows sc_all (100)",
+        "applies_to": "Applied in grant_daily, which players never reach.",
+        "code_refs": [
+          "crates/shared/src/tune.rs::KNOBS",
+          "crates/shared/src/tune.rs::Tune::mode_pct"
+        ]
+      },
+      "other_knobs": [
+        {
+          "key": "daily_gold",
+          "label": "Daily gold",
+          "default": 25000,
+          "min": 0,
+          "max": 100000000,
+          "ref": "crates/shared/src/tune.rs::KNOBS"
+        },
+        {
+          "key": "boost.daily_gold",
+          "label": "Daily gold (timed boost)",
+          "ref": "crates/shared/src/tune.rs::BOOSTS"
+        }
+      ],
+      "difficulty_modifiers": "None",
+      "eligibility": "Residents only (bots), once per 86,400 s of uptime while online",
+      "repeatability": "Daily (residents)",
+      "account_restrictions": null,
+      "ledger_path": "ledger.gold_minted and an explicit econ gold_made add (econ_of returns None for residents, so nothing is counted live).",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::grant_daily",
+        "crates/kernel/src/world.rs::World::step (residents' daily reward)",
+        "crates/kernel/src/config.rs::DAILY_GOLD"
+      ],
+      "note": "economy-config.md and gameplay.md present 'Daily gold' and the Currency multiplier as live player sources; for players they do nothing. Status 'test_only' refers to player relevance; it is implemented for residents."
+    },
+    {
+      "id": "resident_purse",
+      "name": "Resident (bot) starting purse and daily gold",
+      "status": "implemented",
+      "amount_or_range": {
+        "start": 300000,
+        "daily": 25000
+      },
+      "probability": "Guaranteed",
+      "frequency": "On resident creation; daily per day of uptime",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None in practice (residents are never softcore)",
+      "difficulty_modifiers": "None",
+      "eligibility": "Residents only",
+      "repeatability": "Per resident",
+      "account_restrictions": "Not reachable by players: residents never place buy offers (refused in World::trade Command::Offer) and barter is Visitor-only. Gold only flows players -> residents (Market sales).",
+      "ledger_path": "ledger.gold_minted; excluded from econ telemetry.",
+      "code_refs": [
+        "crates/kernel/src/config.rs::RESIDENT_GOLD",
+        "crates/kernel/src/world.rs::World::add_character",
+        "crates/kernel/src/world.rs::World::grant_daily"
+      ]
+    },
+    {
+      "id": "market_sales",
+      "name": "Market sales to other players (transfer, not creation)",
+      "status": "implemented",
+      "amount_or_range": "trade price x quantity minus seller tax, price chosen by players (1 .. MAX_PRICE per item)",
+      "probability": null,
+      "frequency": "On match",
+      "daily_or_weekly_limit": "Buyer side only: town::buy_limit per item per buy window",
+      "character_mode_modifiers": "None. No mode check anywhere in the Market.",
+      "difficulty_modifiers": "None",
+      "eligibility": "Any character in town (Pocket Dim or hideout); residents may only sell",
+      "repeatability": "Unlimited",
+      "account_restrictions": "12 offer slots per character (account purse holds all of them)",
+      "ledger_path": "No mint. Buyer's coins leave the purse into Market escrow (Exchange held_gold, counted by World::audit); seller's takings wait in the slot and go to the bank on Collect. Tax is burned. econ market_units/market_gold credited to whoever's command caused the match.",
+      "code_refs": [
+        "crates/kernel/src/exchange.rs::Exchange::fill",
+        "crates/kernel/src/world.rs::World::trade (Command::Offer, Command::Collect)"
+      ]
+    },
+    {
+      "id": "barter",
+      "name": "Player-to-player trade (coins as items)",
+      "status": "implemented",
+      "amount_or_range": "Any coin stack in the pack (split first for an exact amount)",
+      "probability": null,
+      "frequency": "On both accepts",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "difficulty_modifiers": "None",
+      "eligibility": "Two online, alive Visitors in Pocket Dim (not the hideout), within 3 tiles",
+      "repeatability": "Unlimited",
+      "account_restrictions": "None; no tax",
+      "ledger_path": "No mint or burn; coins move between packs (barter_finish, merge_coins).",
+      "code_refs": [
+        "crates/kernel/src/barter.rs::World::barter_finish",
+        "crates/kernel/src/barter.rs::World::barter_check"
+      ]
+    },
+    {
+      "id": "admin_gold",
+      "name": "Admin panel / dev client 'Give gold (bank)'",
+      "status": "admin_only",
+      "amount_or_range": {
+        "per_request_max": 1000000,
+        "ref": "crates/protocol/src/admin.rs::GOLD_MAX"
+      },
+      "probability": "Guaranteed",
+      "frequency": "On admin request, no limit on repeats",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "difficulty_modifiers": "None",
+      "eligibility": "Requested by an account in admins.txt (DEFAULT_ADMIN 'cannabis' when no list exists); target is any online player",
+      "repeatability": "Unlimited",
+      "account_restrictions": "Admins only",
+      "ledger_path": "ledger.gold_minted; NOT in econ gold_made, and the recipient is NOT marked as a tester (AD_ITEM, AD_GIVE and AD_GOD do mark testers), so whatever the gold buys later is counted as legitimate activity.",
+      "code_refs": [
+        "crates/server/src/game.rs::admin_request (AD_GOLD)",
+        "crates/server/src/admin.rs::DEFAULT_ADMIN",
+        "crates/dev/src/main.rs (Give gold (bank) button)"
+      ]
+    },
+    {
+      "id": "admin_free_shop",
+      "name": "Admin free shop (AD_GIVE) and admin item grant (AD_ITEM)",
+      "status": "admin_only",
+      "amount_or_range": "No coins: admin_give refuses the COIN slot ('Give gold with the gold buttons.'). Gold Pouch tokens (and any tradeable item) can be given and then opened or sold, which mints or moves gold.",
+      "probability": null,
+      "frequency": "On admin request",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "difficulty_modifiers": "None",
+      "eligibility": "Admins only",
+      "repeatability": "Unlimited",
+      "account_restrictions": "Recipient is marked tester (Character.tester, saved test=1): excluded from econ statistics for good. Items given can still be sold on the Market or bartered to non-testers (economy-config.md acknowledges this is not traced).",
+      "ledger_path": "Items only; opening a given pouch mints through the pouch path but is not counted in econ (tester).",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::admin_give",
+        "crates/server/src/game.rs::admin_request (AD_GIVE, AD_ITEM)",
+        "crates/kernel/src/econ.rs::World::mark_tester"
+      ],
+      "note": "AD_ITEM excludes only POTION and MATERIAL slots; the COINS id would produce a zero-coin stack (coins_of = 0). No gold is created that way."
+    },
+    {
+      "id": "old_save_migration",
+      "name": "Old-save economy migration (GOLD_SCALE)",
+      "status": "implemented",
+      "amount_or_range": "bank = (gold + bank) x 1,000; Market offers' price, value and waiting gold x 1,000 (price capped at MAX_PRICE)",
+      "probability": null,
+      "frequency": "Once, when a save line without econ=2 (or a v2/v3 positional line) is read",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "difficulty_modifiers": "None",
+      "eligibility": "Pre-2026-12-12 saves",
+      "repeatability": "One-time per save (the next save writes econ=2)",
+      "account_restrictions": null,
+      "ledger_path": "Appears as ledger.gold_minted through World::restore_character / restore_trade (restore deltas).",
+      "code_refs": [
+        "crates/server/src/persist.rs::migrate_economy",
+        "crates/server/src/persist.rs::ECONOMY",
+        "crates/shared/src/town.rs::GOLD_SCALE"
+      ],
+      "note": "A live buy offer whose price x 1,000 exceeds MAX_PRICE is clamped to MAX_PRICE, so its escrow shrinks (value lost, not created)."
+    }
+  ],
+  "code_paths_creating_gold": [
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::apply (Command::UseItem, gold pouch branch)",
+      "description": "Opening a Gold Pouch: 1,000-100,000 coins into the pack (rest banked); ledger.gold_minted",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/journeys.rs::World::give_reward",
+      "description": "Mission, bonus, battle-pass and calendar gold into the bank; ledger.gold_minted",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::apply (Command::BuyGold)",
+      "description": "Gold pack granted for nothing; reachable only with --free-gold",
+      "legitimate": false,
+      "admin_only": false,
+      "note": "Server operator flag; no payment check."
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::add_character",
+      "description": "Starting gold (start_gold knob, 0 by default) for players; RESIDENT_GOLD 300,000 for residents",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::grant_daily",
+      "description": "Daily gold knob; called live for residents only",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::grant_maturity",
+      "description": "Benchmark set-up (--mature server flag, editor arena): start gold / RESIDENT_GOLD again",
+      "legitimate": false,
+      "admin_only": false,
+      "note": "Operator/test flag, not gameplay."
+    },
+    {
+      "code_ref": "crates/server/src/game.rs::admin_request (AD_GOLD)",
+      "description": "Admin gives up to 1,000,000 gold per request into a bank",
+      "legitimate": false,
+      "admin_only": true
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::restore_character",
+      "description": "Restoring a save mints the difference between saved and current coins (ledger bookkeeping when a character loads or moves worlds; carried gold of old saves is banked)",
+      "legitimate": true,
+      "admin_only": false,
+      "note": "Not economic creation as long as the save itself is honest; it is where old-save scaling and any save tampering would enter."
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::restore_trade",
+      "description": "Restored Market offers mint their held gold into the ledger (bookkeeping)",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/server/src/persist.rs::migrate_economy",
+      "description": "x1,000 scaling of pre-coin saves",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/server/src/store.rs::merge",
+      "description": "One-time move into the shared store: two copies of one character from two worlds are merged and their gold, bank and pack coins ADDED together",
+      "legitimate": true,
+      "admin_only": false,
+      "note": "Migration only (store::migrate); can double gold that both copies inherited from one earlier state."
+    }
+  ],
+  "not_sources": [
+    {
+      "what": "Kills",
+      "detail": "No coin drops from monsters; only the Gold Pouch token.",
+      "ref": "crates/kernel/src/world.rs::World::roll_loot"
+    },
+    {
+      "what": "Selling to NPCs",
+      "detail": "The Shop never buys anything; there is no NPC purchase price.",
+      "ref": "crates/shared/src/town.rs::shop_cost"
+    },
+    {
+      "what": "Scrapping",
+      "detail": "Scrap returns materials only.",
+      "ref": "crates/shared/src/workshop.rs::scrap_yield"
+    },
+    {
+      "what": "Prestige, feats, mastery, legacy",
+      "detail": "No gold rewards found.",
+      "ref": "crates/shared/src/legacy.rs"
+    }
+  ]
+}

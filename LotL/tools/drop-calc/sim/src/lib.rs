@@ -11,18 +11,20 @@
 //!
 //! What is mirrored, because it is a private method of `World`: the control flow of
 //! `World::roll_loot` (one looter's roll of a kill) and the egg roll of
-//! `World::pets_on_kill`, line for line with the same hashes, in `one_kill` below. **When
-//! `roll_loot` changes, change `one_kill` the same way.** `tests::mirror_matches_constants`
-//! only pins the constants; the control flow is checked by reading.
+//! `World::pets_on_kill`, line for line with the same hashes, and the realm portal rolls at
+//! the end of `World::hurt_monster`, in `one_kill` below. **When `roll_loot` changes, change
+//! `one_kill` the same way.** `tests::exact_match_*` kill monsters in a real `World` and
+//! check that `one_kill`, given the same monster index and tick, returns the very same items,
+//! materials and portal, kill for kill (since 2026-12-14, audit package).
 
-use lw_kernel::config::{boss_materials, DROPS, ESSENCE, HERB, ORE};
+use lw_kernel::config::{boss_materials, DROPS, ESSENCE, HERB, MAX_TIER, ORE, P_GEAR, P_LOOT};
 use lw_kernel::world::journeys::{EVENT_BOSSES, SEASON_BOSSES};
 use lw_kernel::world::loot_category;
 use lw_shared::class;
 use lw_shared::content::{Content, Files};
 use lw_shared::item::{self, Gear};
 use lw_shared::pet;
-use lw_shared::rng::{below, mix};
+use lw_shared::rng::{below, mix, roll};
 use lw_shared::tune::{self as tn, Tune};
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -45,12 +47,21 @@ pub struct Place {
     pub final_boss: bool,
     /// 1 a world event's boss, 2 a holiday season's.
     pub event: u8,
+    /// A realm boss: one of the realm's elites when it guards a lair (`camp != NONE`), which
+    /// may open a higher dungeon's portal (`DungeonDef::realm_elites`). The page can turn this
+    /// off for a boss met outside a lair.
+    pub elite: bool,
 }
+
+/// `pets.rs::P_PET_FIND` (private there; `tests::exact_match_*` would fail if it moved).
+pub const P_PET_FIND: u32 = 1702;
 
 pub struct Sim {
     pub content: Content,
     pub places: Vec<Place>,
     pub tune: Tune,
+    /// Count realm bosses as lair elites (portal rolls of `realm_elites`).
+    pub elites: bool,
 }
 
 /// One looter's settings.
@@ -68,7 +79,9 @@ pub struct Looter {
 #[derive(Default, Clone, Copy)]
 pub struct Extra {
     pub mats: [u32; 3],
-    /// A dungeon portal opened where it fell (`dd.dropped_by`), which dungeon.
+    /// A dungeon portal opened where it fell, which dungeon (`dd.dropped_by`, a realm
+    /// elite's `realm_elites` roll, or a world event boss's own dungeon). The game opens it
+    /// only while a dungeon pocket is free; the calculator does not model pockets.
     pub portal: Option<u8>,
 }
 
@@ -83,16 +96,21 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default() }
+        Sim { content, places, tune: Tune::default(), elites: true }
     }
 
     /// One kill of `p` (at realm ring `ring` where it stands in the realm), rolled by one
     /// looter: the items it gives them after the mode's multipliers, and the rest.
     ///
-    /// Mirrors `World::roll_loot` (salt 0, the killer) and the egg of `World::pets_on_kill`.
-    pub fn one_kill(&self, p: &Place, ring: u8, who: Looter, g: u64, r: u64, out: &mut Vec<Gear>) -> Extra {
+    /// `key` is the game's `cfg.seed ^ (monster index << 8)` and `tick` the tick it died on:
+    /// with those the rolls are the game's own, bit for bit (`roll(key, tick, P_GEAR)` and so
+    /// on). Mirrors `World::roll_loot` (salt 0, the killer), the egg of `World::pets_on_kill`
+    /// and the portal rolls of `World::hurt_monster`.
+    pub fn one_kill(&self, p: &Place, ring: u8, who: Looter, key: u64, tick: u32, out: &mut Vec<Gear>) -> Extra {
         let tune = self.tune;
-        let tier = if p.realm { ring.clamp(1, 10) } else { p.tier };
+        let g = roll(key, tick, P_GEAR);
+        let r = roll(key, tick, P_LOOT);
+        let tier = if p.realm { ring.clamp(1, MAX_TIER) } else { p.tier };
         let danger = if p.realm { tier } else { p.danger };
         let in_dungeon = p.dungeon.is_some();
         let lucky = who.lucky;
@@ -195,16 +213,28 @@ impl Sim {
         }
 
         // The killer's pet finds an egg now and then (`World::pets_on_kill`; its own roll).
-        let pr = mix(r ^ 0x9E7_E66);
+        let pr = roll(key, tick, P_PET_FIND);
         if below(pr, 10_000) < pet::egg_chance(tier, p.boss) * (100 + who.forager) / 100 {
             out.push(item::egg_item(pet::found_rarity(tier, p.boss, mix(pr))));
         }
 
-        // Out in the realm some monsters leave a portal to their dungeon (once a kill).
-        if p.dungeon.is_none() {
-            for (d, dd) in self.content.dungeons.iter().enumerate() {
-                if dd.dropped_by.contains(&p.kind) && below(mix(g ^ 0xD00D ^ (d as u64 + 1) << 24), 1000) < tune.pct(tn::PORTALS, dd.drop_per_1000 as i64) as u32 {
+        // Out in the realm some monsters leave a portal to their dungeon, and a lair's elite far
+        // enough out may open a higher one (`World::hurt_monster`, after the loot). The game
+        // opens each one that rolls; the last is kept here.
+        if p.event > 0 {
+            // A world event's boss always opens its own dungeon (`World::event_slain`).
+            if let Some(d) = self.content.dungeons.iter().position(|d| d.event && d.dropped_by.contains(&p.kind)) {
+                extra.portal = Some(d as u8);
+            }
+        } else if p.dungeon.is_none() {
+            let elite = p.elite && self.elites;
+            for (d, dd) in self.content.dungeons.iter().enumerate().filter(|(_, dd)| !dd.event) {
+                if dd.dropped_by.contains(&p.kind) && below(roll(key, tick, P_GEAR + 1 + d as u32), 1000) < tune.pct(tn::PORTALS, dd.drop_per_1000 as i64) as u32 {
                     extra.portal = Some(d as u8);
+                } else if let Some(per) = dd.realm_elites.filter(|&(ring, _)| elite && tier >= ring).map(|(_, per)| per) {
+                    if below(roll(key ^ 0xE117E, tick, P_GEAR + 1 + d as u32), 1000) < tune.pct(tn::PORTALS, per as i64) as u32 {
+                        extra.portal = Some(d as u8);
+                    }
                 }
             }
         }
@@ -254,6 +284,7 @@ pub fn places(c: &Content) -> Vec<Place> {
                 realm: false,
                 final_boss: final_stage && k == dd.boss,
                 event: 0,
+                elite: false,
             });
         }
     }
@@ -278,6 +309,7 @@ pub fn places(c: &Content) -> Vec<Place> {
             realm: true,
             final_boss: false,
             event: 0,
+            elite: def.boss,
         });
     }
     // World event bosses: tier 6 in the realm (`World::event_tick`).
@@ -295,6 +327,7 @@ pub fn places(c: &Content) -> Vec<Place> {
                     realm: false,
                     final_boss: false,
                     event,
+                    elite: false,
                 });
             }
         }
@@ -316,6 +349,9 @@ pub struct Entry {
     pub count: u64,
     pub rarity: [u64; 5],
     pub first: u64,
+    /// Kills that left at least one of it (for "chance of at least one a kill").
+    pub kills_with: u64,
+    last: u64,
 }
 
 /// What `kills` kills gave one looter.
@@ -327,6 +363,9 @@ pub struct Tally {
     pub mats: [u64; 3],
     pub kills_with_gear: u64,
     pub portals: Vec<u64>,
+    pub seed: u64,
+    /// Kills that left any of each material.
+    pub kills_with_mats: [u64; 3],
 }
 
 pub fn category_name(g: Gear, event: bool) -> &'static str {
@@ -357,10 +396,12 @@ impl Sim {
         let mut out = Vec::new();
         for n in 0..kills {
             out.clear();
-            let base = mix(seed ^ mix(n.wrapping_mul(0x9E37_79B9_7F4A_7C15)));
-            let ex = self.one_kill(p, ring, who, mix(base ^ 0x6EA2), mix(base ^ 0x1007), &mut out);
+            // A monster key and a tick per kill, as a world full of monsters would give.
+            let key = mix(seed ^ mix(n.wrapping_mul(0x9E37_79B9_7F4A_7C15)));
+            let ex = self.one_kill(p, ring, who, key, (n & 0xFFFF_FFFF) as u32, &mut out);
             for m in 0..3 {
                 t.mats[m] += ex.mats[m] as u64;
+                t.kills_with_mats[m] += (ex.mats[m] > 0) as u64;
             }
             if let Some(d) = ex.portal {
                 t.portals[d as usize] += 1;
@@ -387,6 +428,10 @@ impl Sim {
                 });
                 let e = &mut t.entries[i];
                 e.count += 1;
+                if e.last != n + 1 {
+                    e.last = n + 1;
+                    e.kills_with += 1;
+                }
                 if is_gear {
                     e.rarity[(it.mods.rarity as usize).min(4)] += 1;
                 }
@@ -394,7 +439,132 @@ impl Sim {
             t.kills_with_gear += gear as u64;
         }
         t.kills = kills;
+        t.seed = seed;
         t
+    }
+}
+
+// ---- Exact chances --------------------------------------------------------------------------
+
+/// The mode multiplier as the game applies it (`World::roll_loot`): `pct / 100` copies and one
+/// more with chance `pct % 100` percent, never more than 4. Returns (chance of at least one
+/// copy, expected copies) for one dropped thing.
+pub fn mode_copies(pct: u32) -> (f64, f64) {
+    if pct >= 400 {
+        return (1.0, 4.0);
+    }
+    let whole = (pct / 100) as f64;
+    let frac = (pct % 100) as f64 / 100.0;
+    (if pct >= 100 { 1.0 } else { frac }, whole + frac)
+}
+
+impl Sim {
+    /// The chances a kill's top-level rolls come up, worked out from the same integer
+    /// arithmetic as `one_kill` (exact, given a uniform hash), before the character mode's
+    /// copies. What drops inside a gear roll (tier, slot, class, rarity) is `item::drop_for`'s
+    /// and is counted by `run`; `realm_dangers.json` in the audit package gives its spread.
+    pub fn exact_json(&self, place: usize, ring: u8, who: Looter) -> String {
+        let p = &self.places[place.min(self.places.len() - 1)];
+        let tune = self.tune;
+        let tier = if p.realm { ring.clamp(1, MAX_TIER) } else { p.tier };
+        let danger = if p.realm { tier } else { p.danger };
+        let lucky = who.lucky;
+        let boost = if p.dungeon.is_some() { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
+        let luck = tune.boost(tn::B_LOOT) as u32;
+        let ring_i = (tier as usize).clamp(1, 10) - 1;
+        let mut rows: Vec<String> = Vec::new();
+        let mut add = |what: &str, p: f64, per: &str, note: &str| {
+            rows.push(format!("{{\"roll\":{},\"p\":{},\"one_in\":{},\"unit\":{},\"note\":{}}}", esc(what), p, if p > 0.0 { format!("{}", 1.0 / p) } else { "null".into() }, esc(per), esc(note)));
+        };
+        let mats_pct = tune.get(tn::MATS) as i64 * tune.boost(tn::B_MATS) as i64 / 100;
+        let (h, o, e) = DROPS[tier as usize - 1];
+        for (n, v) in [("herb", h), ("ore", o), ("essence", e)] {
+            add(&format!("material: {n} (1)"), tn::pct(v as i64, mats_pct as i32).clamp(0, 100) as f64 / 100.0, "per kill", "never scaled by character mode");
+        }
+        if p.boss || p.final_boss {
+            add("boss materials (extra stacks)", 1.0, "per kill", "config::boss_materials; sizes are random, see run's materials a kill");
+        }
+        let pouch = if tune.on(tn::POUCH) { 1.0 / (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as f64 } else { 0.0 };
+        add("gold pouch", pouch, "per kill", "opens for 1,000 to 100,000 coins; mode: Gold");
+        let elixir_odds = item::ELIXIR_ODDS / if p.boss { 10 } else { 1 } * 100 / boost;
+        let ex = if tune.on(tn::ELIXIRS) && tier >= item::ELIXIR_TIER { 1.0 / (elixir_odds as u64 * 100 / tune.get(tn::ELIXIRS) as u64).clamp(1, u32::MAX as u64) as f64 } else { 0.0 };
+        add("stat elixir", ex, "per kill", "from tier 6; mode: Elixirs");
+        add("bank expansion", if p.boss && tier >= item::BANK_EXPANSION_TIER { 1.0 / item::BANK_EXPANSION_ODDS as f64 } else { 0.0 }, "per kill", "bosses from tier 9; never scaled");
+        if p.final_boss {
+            add("gear pieces (3, T8)", 1.0, "per kill", "item::drop_final_boss");
+            add("untiered piece", 1.0 / item::UT_FINAL_ODDS as f64, "per kill", "");
+        } else if p.boss {
+            add("gear piece 1", 1.0, "per kill", &format!("item::drop_for(danger {danger}, boss)"));
+            let second = if p.event > 0 { 1.0 } else { (50 * lucky / 100).min(100) as f64 / 100.0 };
+            add("gear piece 2", second, "per kill", "50% x loot rate, max 100%; world event bosses always");
+            let fortune = 1.0 / if p.event > 0 { item::FORTUNE_EVENT_ODDS } else { item::FORTUNE_BOSS_ODDS } as f64;
+            add("Elixir of Fortune (instead of the potion)", fortune, "per kill", "");
+            add("potion", 1.0 - fortune, "per kill", "");
+            if p.event > 0 {
+                add("untiered piece", 1.0 / (item::UT_EVENT_ODDS / p.event as u32) as f64, "per kill", "");
+                add("event egg", if p.event == 2 { 0.60 } else { 0.35 }, "per kill", "Legendary 5%, Rare 25%, Uncommon 70%");
+            }
+        } else {
+            let gear = (item::GEAR_DROP_PCT[ring_i] * 10 * boost / 100 * lucky / 100) * tune.get(tn::GEAR) as u32 / 100 * luck / 100;
+            let pot = (item::POTION_DROP_PCT[ring_i] * 10 * boost / 100 * lucky / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100;
+            add("gear piece", (gear.min(1000)) as f64 / 1000.0, "per kill", &format!("item::drop_for(danger {danger}); {gear} in 1000"));
+            add("potion", (pot.min(1000)) as f64 / 1000.0, "per kill", &format!("{pot} in 1000"));
+        }
+        if let Some(d) = p.dungeon {
+            for l in self.content.dungeon(d).loot.iter().filter(|l| l.from == p.kind) {
+                let c = (l.per_1000 as u32 * lucky / 100 * luck / 100).min(1000);
+                let name = item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name());
+                add(&format!("table: {name}"), c as f64 / 1000.0, "per kill", "own row, plain item (Common, unenchanted)");
+            }
+        }
+        let egg = (pet::egg_chance(tier, p.boss) * (100 + who.forager) / 100).min(10_000);
+        add("pet egg (killer's pet find)", egg as f64 / 10_000.0, "per kill", "x (100 + Forager) / 100");
+        if p.event > 0 {
+            if let Some(d) = self.content.dungeons.iter().position(|d| d.event && d.dropped_by.contains(&p.kind)) {
+                add(&format!("portal: {}", self.content.dungeons[d].name), 1.0, "per kill", "while a dungeon pocket is free");
+            }
+        } else if p.dungeon.is_none() {
+            let elite = p.elite && self.elites;
+            for dd in self.content.dungeons.iter().filter(|dd| !dd.event) {
+                let a = if dd.dropped_by.contains(&p.kind) { (tune.pct(tn::PORTALS, dd.drop_per_1000 as i64).clamp(0, 1000)) as f64 / 1000.0 } else { 0.0 };
+                let b = match dd.realm_elites.filter(|&(ring, _)| elite && tier >= ring) {
+                    Some((_, per)) => tune.pct(tn::PORTALS, per as i64).clamp(0, 1000) as f64 / 1000.0,
+                    None => 0.0,
+                };
+                let pt = a + (1.0 - a) * b;
+                if pt > 0.0 {
+                    add(&format!("portal: {}", dd.name), pt, "per kill", if b > 0.0 { "includes the realm elite roll" } else { "" });
+                }
+            }
+        }
+        let cats: Vec<String> = [tn::M_GEAR, tn::M_RARE, tn::M_UT, tn::M_SET, tn::M_ELIXIR, tn::M_PLAN, tn::M_EVENT, tn::M_GOLD]
+            .iter()
+            .map(|&c| {
+                let pct = tune.mode_pct(who.soft, c);
+                let (atl, exp) = mode_copies(pct);
+                format!("{{\"category\":{},\"pct\":{pct},\"p_kept\":{atl},\"expected_copies\":{exp}}}", esc(category_label(c)))
+            })
+            .collect();
+        format!(
+            "{{\"place\":{},\"tier\":{tier},\"effective_danger\":{danger},\"loot_rate_pct\":{lucky},\"soft\":{},\"rolls\":[{}],\"mode_copies\":[{}]}}",
+            esc(&p.label),
+            who.soft,
+            rows.join(","),
+            cats.join(",")
+        )
+    }
+}
+
+fn category_label(c: usize) -> &'static str {
+    match c {
+        tn::M_GEAR => "Ordinary gear",
+        tn::M_RARE => "Rare gear (T7+)",
+        tn::M_UT => "Untiered",
+        tn::M_SET => "Set piece",
+        tn::M_ELIXIR => "Stat elixir",
+        tn::M_PLAN => "Forge plan",
+        tn::M_EVENT => "Event gear",
+        _ => "Currency",
     }
 }
 
@@ -478,7 +648,8 @@ impl Sim {
         }
         let _ = write!(
             s,
-            "],\"fortunate\":[3,5,8,{}],\"fortune_pct\":{},\"loot_cap\":{},\"share_pct\":{},\"bags\":[{}]}}",
+            "],\"rings\":{},\"fortunate\":[3,5,8,{}],\"fortune_pct\":{},\"loot_cap\":{},\"share_pct\":{},\"bags\":[{}]}}",
+            MAX_TIER,
             item::LOOT_ENCHANT_MAX,
             item::LOOT_BOOST_PCT,
             item::capped(item::Effect::Loot, 1000),
@@ -492,7 +663,7 @@ impl Sim {
 impl Tally {
     pub fn json(&self, sim: &Sim) -> String {
         let mut s = String::new();
-        let _ = write!(s, "{{\"kills\":{},\"kills_with_gear\":{},\"mats\":[{},{},{}],\"portals\":[", self.kills, self.kills_with_gear, self.mats[0], self.mats[1], self.mats[2]);
+        let _ = write!(s, "{{\"kills\":{},\"seed\":\"{}\",\"kills_with_gear\":{},\"mats\":[{},{},{}],\"kills_with_mats\":[{},{},{}],\"portals\":[", self.kills, self.seed, self.kills_with_gear, self.mats[0], self.mats[1], self.mats[2], self.kills_with_mats[0], self.kills_with_mats[1], self.kills_with_mats[2]);
         let mut first = true;
         for (d, &n) in self.portals.iter().enumerate().filter(|(_, &n)| n > 0) {
             if !first {
@@ -508,13 +679,14 @@ impl Tally {
             }
             let _ = write!(
                 s,
-                "{{\"name\":{},\"what\":{},\"tier\":{},\"bag\":{},\"fits\":{},\"count\":{},\"rarity\":[{}],\"first\":{}}}",
+                "{{\"name\":{},\"what\":{},\"tier\":{},\"bag\":{},\"fits\":{},\"count\":{},\"kills_with\":{},\"rarity\":[{}],\"first\":{}}}",
                 esc(&e.name),
                 esc(e.what),
                 esc(&e.tier),
                 e.bag,
                 e.fits,
                 e.count,
+                e.kills_with,
                 e.rarity.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(","),
                 e.first
             );
@@ -581,12 +753,28 @@ mod wasm {
         with(|s| s.tune.boost[tn::B_MATS] = (pct.clamp(0, tn::BOOST_MAX), if pct == 100 { 0 } else { u64::MAX }));
     }
 
+    /// Count realm bosses as lair elites (their `realm_elites` portal rolls). On by default.
+    #[no_mangle]
+    pub extern "C" fn set_elites(on: u32) {
+        with(|s| s.elites = on != 0);
+    }
+
+    fn looter(class_id: u32, fortunate: i32, fortune_elixir: u32, soft: u32, forager: u32) -> Looter {
+        let lucky = 100 + item::capped(item::Effect::Loot, fortunate.max(0)).max(0) as u32 + if fortune_elixir != 0 { item::LOOT_BOOST_PCT } else { 0 };
+        Looter { class: class_id as u8, lucky, soft: soft != 0, forager }
+    }
+
+    /// The exact chances of a kill's top-level rolls (`Sim::exact_json`).
+    #[no_mangle]
+    pub extern "C" fn exact(place: u32, ring: u32, class_id: u32, fortunate: i32, fortune_elixir: u32, soft: u32, forager: u32) -> *const u8 {
+        put(with(|s| s.exact_json(place as usize, ring as u8, looter(class_id, fortunate, fortune_elixir, soft, forager))))
+    }
+
     /// `fortunate`: the Fortunate total over worn pieces (capped here as the game caps it).
     #[no_mangle]
     pub extern "C" fn run(place: u32, ring: u32, class_id: u32, fortunate: i32, fortune_elixir: u32, soft: u32, forager: u32, kills: u32, seed: u32) -> *const u8 {
         put(with(|s| {
-            let lucky = 100 + item::capped(item::Effect::Loot, fortunate.max(0)).max(0) as u32 + if fortune_elixir != 0 { item::LOOT_BOOST_PCT } else { 0 };
-            let who = Looter { class: class_id as u8, lucky, soft: soft != 0, forager };
+            let who = looter(class_id, fortunate, fortune_elixir, soft, forager);
             s.run(place as usize, ring as u8, who, kills as u64, mix(seed as u64 ^ 0xD20C_A1C)).json(s)
         }))
     }
@@ -632,91 +820,162 @@ mod tests {
         let ratio = soft / hard;
         assert!((0.2..0.3).contains(&ratio), "softcore/permadeath rare gear {ratio}");
     }
-    /// What one kind of thing a list of drops holds: gear, potions, eggs, stat elixirs; and the
-    /// gear's tiers and rarities summed.
-    #[derive(Default, Debug)]
-    struct Counts {
-        gear: f64,
-        potions: f64,
-        eggs: f64,
-        elixirs: f64,
-        tier_sum: f64,
-        common: f64,
-    }
-
-    fn count_into(c: &mut Counts, g: Gear) {
-        let Some(it) = item::item(g) else { return };
-        match it.slot {
-            s if s <= item::RING => {
-                c.gear += 1.0;
-                c.tier_sum += it.tier as f64;
-                c.common += (it.mods.rarity == 0) as u8 as f64;
+    /// Kill a monster in a real `World` and the same one in the calculator, with the monster's
+    /// own key and tick: the bag must hold exactly what `one_kill` says, item for item, and
+    /// the materials and portal must match. `who` is the killer, alone and far from others.
+    fn kill_both(w: &mut lw_kernel::world::World, sim: &Sim, place: &Place, ring: u8, m: u32, who: u32, lucky: u32) -> (Vec<Gear>, Vec<Gear>, [u32; 3], [u32; 3], Option<u8>, Option<u8>) {
+        use lw_kernel::world::Kind;
+        let _ = Kind::Visitor;
+        w.bags.clear();
+        let portals_before = w.portals.len();
+        let tick = w.tick;
+        let key = w.cfg.seed ^ ((m as u64) << 8);
+        w.monsters[m as usize].stun_until = u32::MAX;
+        // One blow that kills: bosses' phases and shields only slow a real fight down.
+        (w.monsters[m as usize].hp, w.monsters[m as usize].shield) = (1, 0);
+        assert_eq!(w.monsters[m as usize].respawn_at, 0, "monster {m} is not up");
+        w.monsters[m as usize].status = [0; 36];
+        w.strike(m, who, i32::MAX / 4);
+        assert!(w.monsters[m as usize].hp <= 0, "monster {m} did not die");
+        let mut real: Vec<Gear> = Vec::new();
+        let mut real_mats = [0u32; 3];
+        for b in &w.bags {
+            for &g in b.items.iter().filter(|&&g| g != 0) {
+                match item::material_of(g) {
+                    Some(k) => real_mats[k as usize] += item::stack_count(g),
+                    None => real.push(g),
+                }
             }
-            item::POTION => c.potions += 1.0,
-            item::ELIXIR => c.elixirs += 1.0,
-            item::TOKEN if it.kind >= 2 => c.eggs += 1.0,
-            _ => {}
         }
+        let real_portal = w.portals.get(portals_before).map(|p| p.dungeon);
+        let looter = Looter { class: w.chars[who as usize].class, lucky, soft: w.chars[who as usize].soft, forager: 0 };
+        let mut ours = Vec::new();
+        let ex = sim.one_kill(place, ring, looter, key, tick, &mut ours);
+        real.sort_unstable();
+        ours.sort_unstable();
+        (real, ours, real_mats, ex.mats, real_portal, ex.portal)
     }
 
-    /// The mirror against the game itself: the same monster killed in a real `World` and in
-    /// the calculator gives the same rates, within what chance allows.
-    #[test]
-    fn matches_the_real_world() {
+    fn world() -> (lw_kernel::world::World, u32) {
         use lw_kernel::config::WorldConfig;
         use lw_kernel::world::{Kind, World};
         let content = std::sync::Arc::new(Content::shipped());
-        let sim = Sim::new();
-        for (kind, kills, lucky) in [(0u16, 4000u32, false), (10u16, 1500u32, true)] {
-            let mut w = World::new(WorldConfig::for_seats(11, 16), content.clone());
-            let id = w.add_character(Kind::Visitor, 21, class::KNIGHT);
-            w.set_online(id, true);
-            if lucky {
-                w.chars[id as usize].luck = u32::MAX / 2;
-            }
-            let out = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
-            w.chars[id as usize].pos = out;
-            let mut real = Counts::default();
-            for _ in 0..kills {
-                let m = w.spawn_monster(kind, 6, lw_kernel::fx::V2::new(out.x + lw_kernel::fx::tiles(1), out.y));
-                w.monsters[m as usize].stun_until = u32::MAX;
-                w.strike(m, id, 1_000_000);
-                w.step();
-                for b in &w.bags {
-                    for &g in b.items.iter().filter(|&&g| g != 0) {
-                        count_into(&mut real, g);
+        let mut w = World::new(WorldConfig::for_seats(11, 16), content);
+        let id = w.add_character(Kind::Visitor, 21, class::KNIGHT);
+        w.set_online(id, true);
+        (w, id)
+    }
+
+    /// Exact, kill for kill: every realm enemy and boss, rings 1 to 20.
+    #[test]
+    fn exact_match_realm() {
+        let sim = {
+            let mut s = Sim::new();
+            s.elites = false; // spawned here, not guarding a lair
+            s
+        };
+        let (mut w, id) = world();
+        let at = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
+        let (mut kills, mut items, mut portals) = (0, 0, 0);
+        for (pi, p) in sim.places.iter().enumerate().filter(|(_, p)| p.realm) {
+            for ring in 1..=MAX_TIER {
+                for rep in 0..if p.boss { 6 } else { 3 } {
+                    w.chars[id as usize].pos = at;
+                    w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+                    let m = w.spawn_monster(p.kind, ring, lw_kernel::fx::V2::new(at.x + lw_kernel::fx::tiles(1), at.y));
+                    let (real, ours, rm, om, rp, op) = kill_both(&mut w, &sim, p, ring, m, id, 100);
+                    assert_eq!(real, ours, "{} (place {pi}) ring {ring} kill {rep}: items", p.label);
+                    assert_eq!(rm, om, "{} ring {ring}: materials", p.label);
+                    if rp.is_some() {
+                        assert_eq!(rp, op, "{} ring {ring}: portal", p.label);
                     }
-                }
-                w.bags.clear();
-                w.chars[id as usize].hp = w.chars[id as usize].max_hp();
-            }
-            let place = sim.places.iter().position(|p| p.realm && p.kind == kind).expect("in the realm");
-            let who = Looter { class: class::KNIGHT, lucky: if lucky { 100 + item::LOOT_BOOST_PCT } else { 100 }, soft: false, forager: 0 };
-            let mut ours = Counts::default();
-            let p = &sim.places[place];
-            let mut out_items = Vec::new();
-            for n in 0..kills as u64 * 10 {
-                out_items.clear();
-                let base = mix(n ^ 0xABCD);
-                sim.one_kill(p, 6, who, mix(base ^ 1), mix(base ^ 2), &mut out_items);
-                for &g in &out_items {
-                    count_into(&mut ours, g);
+                    kills += 1;
+                    items += real.len();
+                    portals += rp.is_some() as u32;
+                    w.step();
                 }
             }
-            let k = kills as f64;
-            let per = |x: f64, n: f64| x / n;
-            println!("kind {kind}: real {real:?} over {k} kills; ours {ours:?} over {} kills", k * 10.0);
-            // Rates per kill, within four standard errors of the real world's count.
-            for (name, a, b) in [("gear", real.gear, ours.gear), ("potions", real.potions, ours.potions), ("eggs", real.eggs, ours.eggs)] {
-                let (ra, rb) = (per(a, k), per(b, k * 10.0));
-                let se = (rb.max(1.0 / k) / k).sqrt();
-                assert!((ra - rb).abs() <= 4.0 * se + 0.002, "{name}: real {ra:.4} a kill, calculator {rb:.4}");
-            }
-            let (ta, tb) = (real.tier_sum / real.gear.max(1.0), ours.tier_sum / ours.gear.max(1.0));
-            assert!((ta - tb).abs() < 0.25, "mean gear tier: real {ta:.2}, calculator {tb:.2}");
-            let (ca, cb) = (real.common / real.gear.max(1.0), ours.common / ours.gear.max(1.0));
-            assert!((ca - cb).abs() < 0.08, "share of Common gear: real {ca:.2}, calculator {cb:.2}");
         }
+        println!("{kills} realm kills matched exactly, {items} items, {portals} portals");
+        assert!(kills > 1000 && items > 0);
+    }
+
+    /// Exact, kill for kill: the realm's own lair elites, where they stand, with their
+    /// higher-dungeon portal rolls (`realm_elites`), as a Softcore character.
+    #[test]
+    fn exact_match_lair_elites() {
+        let sim = Sim::new();
+        let (mut w, id) = world();
+        w.chars[id as usize].soft = true; // and the Softcore multipliers, kill for kill
+        let elites: Vec<u32> = (0..w.monsters.len() as u32).filter(|&m| {
+            let mm = &w.monsters[m as usize];
+            mm.pocket == 255 && mm.camp != u32::MAX && w.content.monster(mm.kind).boss && mm.hp > 0 && mm.respawn_at == 0
+        }).collect();
+        let mut n = 0;
+        for m in elites {
+            let (kind, tier, pos) = (w.monsters[m as usize].kind, w.monsters[m as usize].tier, w.monsters[m as usize].pos);
+            let Some(p) = sim.places.iter().find(|p| p.realm && p.kind == kind) else { continue };
+            w.chars[id as usize].pos = lw_kernel::fx::V2::new(pos.x + lw_kernel::fx::tiles(1), pos.y);
+            w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+            let (real, ours, rm, om, rp, op) = kill_both(&mut w, &sim, p, tier, m, id, 100);
+            assert_eq!(real, ours, "elite {} ring {tier}: items", p.label);
+            assert_eq!(rm, om, "elite {} ring {tier}: materials", p.label);
+            if rp.is_some() {
+                assert_eq!(rp, op, "elite {} ring {tier}: portal", p.label);
+            }
+            n += 1;
+        }
+        println!("{n} lair elites matched exactly");
+        assert!(n > 0, "no lair elites stood in the test world");
+    }
+
+    /// Exact, kill for kill: every dungeon's cast inside an opened dungeon (its own table,
+    /// the Dungeon loot knob), with the Elixir of Fortune on.
+    #[test]
+    fn exact_match_dungeons() {
+        let sim = Sim::new();
+        let mut n = 0;
+        for (d, dd) in sim.content.dungeons.iter().enumerate() {
+            if dd.legendary {
+                continue; // the Abyss opens only when a realm closes
+            }
+            let (mut w, id) = world();
+            w.chars[id as usize].luck = u32::MAX / 2;
+            let at = lw_kernel::fx::V2::new(w.terrain.realm().x, w.terrain.realm().y);
+            if !w.open_instance(d as u8, at, 600, 0) {
+                continue;
+            }
+            let pocket = w.portals.last().map(|p| p.pocket).unwrap();
+            let ms: Vec<u32> = (0..w.monsters.len() as u32).filter(|&m| w.monsters[m as usize].pocket == pocket && w.monsters[m as usize].hp > 0).collect();
+            for m in ms {
+                let kind = w.monsters[m as usize].kind;
+                let kind = if w.monsters[m as usize].forms > 0 { w.monsters[m as usize].first_kind } else { kind };
+                let Some(p) = sim.places.iter().find(|p| p.dungeon == Some(d as u8) && p.kind == kind) else { continue };
+                assert_eq!(w.monsters[m as usize].tier, p.tier, "{}: tier", p.label);
+                let pos = w.monsters[m as usize].pos;
+                w.chars[id as usize].pos = lw_kernel::fx::V2::new(pos.x + lw_kernel::fx::tiles(1), pos.y);
+                w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+                let (real, ours, rm, om, _, _) = kill_both(&mut w, &sim, p, 1, m, id, 100 + item::LOOT_BOOST_PCT);
+                assert_eq!(real, ours, "{} in {}: items", p.label, dd.name);
+                assert_eq!(rm, om, "{} in {}: materials", p.label, dd.name);
+                n += 1;
+            }
+        }
+        println!("{n} dungeon kills matched exactly");
+        assert!(n > 50);
+    }
+
+    /// The exact chances agree with a long run of the calculator.
+    #[test]
+    fn exact_agrees_with_runs() {
+        let sim = Sim::new();
+        let who = Looter { class: class::KNIGHT, lucky: 100, soft: false, forager: 0 };
+        let Some(i) = sim.places.iter().position(|p| p.realm && !p.boss) else { return };
+        let t = sim.run(i, 14, who, 200_000, 5);
+        let gear: u64 = t.entries.iter().filter(|e| !e.tier.is_empty()).map(|e| e.count).sum();
+        let exact = sim.exact_json(i, 14, who);
+        let p = exact.split("\"roll\":\"gear piece\",\"p\":").nth(1).and_then(|r| r.split(',').next()).and_then(|v| v.parse::<f64>().ok()).expect("gear row");
+        let rate = gear as f64 / 200_000.0;
+        assert!((rate - p).abs() < 0.004, "gear a kill: runs {rate:.4}, exact {p:.4}");
     }
 }
-

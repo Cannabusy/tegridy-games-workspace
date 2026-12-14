@@ -1,0 +1,62 @@
+# Data dictionary
+
+## Units
+- **per_1000**: chance in a thousand, per looter, per kill. `per_10000` likewise.
+- **_pct**: percent (100 = no change). A knob at 0 turns its thing off.
+- **p / probability**: a fraction from 0 to 1.
+- **one_in**: 1 / p.
+- **Gold**: coins. 1 gold = 1 coin. Provisional valuation in the brief: 1,000,000 gold = $1 (not in the code).
+- **Ticks**: 30 a second (`TICK_HZ`). `_secs` = seconds, `_tenths` = tenths of a second.
+- **Tiles**: world distance; 1 tile = 1 grid square.
+- **Danger**: what a monster's health, damage and gear tier go by. In the realm, its ring (1-20). In a dungeon, the dungeon's `danger` when higher than its tier. "Effective danger" is that value.
+
+## How a kill pays
+Every looter of a kill (the killer, and anyone near who dealt at least `loot_share`% of its health or earned support points) rolls the whole table for themselves. The rolls, in order, are in `loot_tables.json → rules.rolls`:
+- **independent**: its own chance, whatever else drops.
+- **guaranteed**: always.
+- **conditional**: only if a condition holds (boss, tier, inside a dungeon).
+- **weighted pool**: one pick from weights (gear slot, class, rarity, potion kind, untiered item).
+After all rolls, each dropped thing is copied by the character mode's percentage for its category (`tuning_knobs.json` Permadeath and Softcore tabs): pct/100 copies and one more with chance pct%100, at most 4. Materials, potions, keys, eggs and the Elixir of Fortune are never scaled.
+
+## Measured vs theoretical
+- **theoretical_formula / theoretical**: computed from the game's formulas and constants.
+- **sampled**: counted over a fixed-seed run of the game's own functions; the sample size is given.
+- **exact**: worked out from the game's integer arithmetic, assuming its hash is uniform.
+- **measured**: from a recorded run (bots or players), with its source.
+
+## Status values
+implemented, planned, retired, disabled, admin-only, unimplemented (see build_info.json `status_vocabulary`). Item `acquisition_status`: obtainable, retired, unused_id (a key id reserved for a dungeon not built yet), unobtainable_by_design (with unobtainable_reason), no_source_found.
+
+## Files
+| File | What |
+|---|---|
+| build_info.json | Commit, protocol, dates, test server build, discrepancies |
+| items.json | Every item definition: identity, class, slot, family, tier, classes it fits, base stats, enchantment limits, prices, Market rules, stacking, loot category, set, icon key, acquisition |
+| item_variants.csv | Every gear item at every rarity, with enchantment slots and reference price |
+| item_effects.json, enchantments.json | Enchantments: effect, values by grade, slots, caps, uniqueness, rarity odds |
+| weapons.json | Weapon families: pattern, shots, spread, damage by tier, rate, range, pierce |
+| abilities.json | Each class's ability and its styles; ability items by wearer (cost, cooldown) |
+| classes.json | 22 class definitions (20 playable): stats, gains, caps, weapons, abilities, formulas |
+| sets.json | Sets, pieces and thresholds |
+| pets.json | Species, abilities, rarities, prices, egg chances |
+| enemies.json, bosses.json | Every enemy: where it appears, phases, immunities, stats by danger |
+| dungeons.json | Every dungeon: cast, entry, keys, own loot table, proof status |
+| realm_dangers.json | Danger 1-20: monster stats, drop chances, gear tier and rarity distributions |
+| loot_tables.json | The reward rules and every table row |
+| reward_sources.json | Every source of rewards, with status and code reference |
+| reachable_by_rolls.json | Which items each roll function can give (sampled) |
+| crafting.json, resources.json | Recipes, stations, costs, gathering yields |
+| gold_sources.json, gold_sinks.json | Every code path that creates or destroys gold (hand-checked) |
+| market_config.json | Market and barter rules |
+| store_config.json | Shop, gold packs (unimplemented payment), proposals marked unimplemented |
+| battlepass.json, missions.json, achievements.json, events.json, progression.json, death_rules.json | Hand-checked sections with code references, plus computed tables |
+| combat_benchmarks.csv | Theoretical DPS and ability values per class, family and tier |
+| encounter_benchmarks.csv | Measured dungeon runs, kept apart from theoretical rows |
+| economic_telemetry.json | Live telemetry (unavailable in this export) |
+| infrastructure.json | Hosting, tick, capacity, load tests |
+| tuning_knobs.json, price_tables.json | Every knob default and range; price tables |
+| drop-calc.html | The drop calculator (opens from disk) |
+| validation_report.md/.json | Checks and what is missing |
+| schemas/ | A JSON schema per file, inferred from this export |
+| icons/ | The item atlas, its index, one PNG per item with art |
+| source/ | The game code and content the numbers come from |

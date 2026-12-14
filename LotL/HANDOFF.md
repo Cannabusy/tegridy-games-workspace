@@ -2974,3 +2974,20 @@ opens only where Vaela falls in Heartsong. Six new enemies on unused 2d-art demo
 the Oathsworn as miniboss; Vaela, Keeper of the Broken Vow as boss), objective Vow Candles,
 Untiered loot with paired rings, blueprint and Forge Plan 15 (Oathkeeper; `item::PLANS` 15),
 two feats. Left: the Thornmother, Solgarath, the Hollow Harvester.
+
+## Economy, loot and monetization audit package (2026-12-14, main chat)
+
+main-chat-work-log.md section 21. Tooling only: no game code, content, balance, price or drop
+rate changed, nothing deployed. New `tools/audit-export/` builds
+`LotL_Economy_Audit_Package.zip` for an outside reviewer: `exporter/` (own workspace, links
+`lw-shared`, `lw-kernel`, `lw-protocol`) dumps items, variants, loot rules, dungeons, classes,
+combat formulas, crafting, prices, tuning knobs and the battle pass straight from the code;
+`manual/` holds researched gold sources and sinks, market, death rules, events, missions,
+store and infrastructure, each with code references, plus `FINDINGS.md`; `build_package.py`
+joins them with the calculator, icons, source and a validation report. The drop calculator
+now covers dangers 1 to 20, realm elites, seeds, exact per-kill chances, batch export and JSON,
+and its tests compare against a real `World` kill for kill. Run from `LotL/`:
+`python tools/audit-export/build_package.py` (output in `target/audit`).
+Changed: `tools/drop-calc/sim/src/lib.rs`, `tools/drop-calc/template.html`,
+`tools/drop-calc/README.md`, new `tools/audit-export/`; docs testing-and-tools.md, roadmap.md,
+main-chat-work-log.md. No release.

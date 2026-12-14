@@ -1,0 +1,1204 @@
+{
+  "_meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "generated": "2026-12-14",
+    "conventions": "Every value carries kind (configured = constant/data in repo; theoretical = derived by computation from configured values; measured = recorded run result with measured_at; unknown = null). source is 'path::symbol' or 'doc-file#section', relative to LotL/. Gold amounts are in-game coins (town::GOLD_SCALE = 1000 coins per old unit)."
+  },
+  "world_events": {
+    "first_event_after_server_start_secs": {
+      "value": 600,
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::EVENT_FIRST_SECS",
+      "note": "LOTL_EVENT_IN=N env var overrides for testing"
+    },
+    "gap_after_event_end_secs": {
+      "value": 2700,
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::EVENT_EVERY_SECS",
+      "note": "next event is scheduled 45 min after the previous one ends (end_event)"
+    },
+    "event_duration_secs": {
+      "value": 1200,
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::EVENT_LIFE_SECS",
+      "note": "boss despawns and event ends after 20 min if not killed"
+    },
+    "retry_when_no_players_secs": {
+      "value": 60,
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::EVENT_RETRY_SECS"
+    },
+    "max_events_per_hour": {
+      "value": 0.92,
+      "kind": "theoretical",
+      "source": "crates/kernel/src/journeys.rs::EVENT_EVERY_SECS + EVENT_LIFE_SECS",
+      "note": "upper bound if every event runs full 20 min: one per 65 min (~0.92/h); a fast kill shortens the cycle toward one per 45 min plus kill time"
+    },
+    "max_events_per_day": {
+      "value": 22.2,
+      "kind": "theoretical",
+      "source": "crates/kernel/src/journeys.rs::EVENT_EVERY_SECS + EVENT_LIFE_SECS",
+      "note": "~22 per day per world if every event times out; more if killed quickly (bounded by ~32/day at instant kills)"
+    },
+    "placement": {
+      "value": "open realm with the most players, ring 4",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::start_event / crates/kernel/src/journeys.rs::EVENT_RING"
+    },
+    "boss_danger": {
+      "value": 6,
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::EVENT_TIER"
+    },
+    "ordinary_rotation": {
+      "value": [
+        "rift-titan",
+        "dread-sovereign",
+        "golem-prime"
+      ],
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES",
+      "note": "taken in turn"
+    },
+    "season_override": {
+      "value": true,
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::event_boss",
+      "note": "in a holiday season the season boss always spawns instead of the rotation"
+    },
+    "on_kill": {
+      "pass_points_to_each_sharer": {
+        "value": 300,
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::PASS_EVENT"
+      },
+      "portal_opens_if_boss_has_event_dungeon": {
+        "value": true,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_slain"
+      },
+      "portal_secs": {
+        "value": 120,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::EVENT_PORTAL_SECS"
+      },
+      "realm_retired_ends_event": {
+        "value": true,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_slain"
+      }
+    },
+    "bosses": [
+      {
+        "id": "rift-titan",
+        "name": {
+          "value": "The Rift Titan",
+          "kind": "configured",
+          "source": "content/enemies.json::rift-titan.name"
+        },
+        "role": {
+          "value": "ordinary rotation (EVENT_BOSSES[0])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::rift-titan.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::rift-titan.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": "titans-breach",
+          "kind": "configured",
+          "source": "content/world.json::dungeons[event=true].opened_by"
+        }
+      },
+      {
+        "id": "dread-sovereign",
+        "name": {
+          "value": "The Dread Sovereign",
+          "kind": "configured",
+          "source": "content/enemies.json::dread-sovereign.name"
+        },
+        "role": {
+          "value": "ordinary rotation (EVENT_BOSSES[1])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::dread-sovereign.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::dread-sovereign.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": "dread-court",
+          "kind": "configured",
+          "source": "content/world.json::dungeons[event=true].opened_by"
+        }
+      },
+      {
+        "id": "golem-prime",
+        "name": {
+          "value": "Golem Prime",
+          "kind": "configured",
+          "source": "content/enemies.json::golem-prime.name"
+        },
+        "role": {
+          "value": "ordinary rotation (EVENT_BOSSES[2])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::golem-prime.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::golem-prime.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": "prime-foundry",
+          "kind": "configured",
+          "source": "content/world.json::dungeons[event=true].opened_by"
+        }
+      },
+      {
+        "id": "frost-tyrant",
+        "name": {
+          "value": "Rimefather, the Frost Tyrant",
+          "kind": "configured",
+          "source": "content/enemies.json::frost-tyrant.name"
+        },
+        "role": {
+          "value": "Frostfall season boss (SEASON_BOSSES[1])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::frost-tyrant.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::frost-tyrant.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": "rimefathers-hall",
+          "kind": "configured",
+          "source": "content/world.json::dungeons[event=true].opened_by"
+        }
+      },
+      {
+        "id": "heartrender",
+        "name": {
+          "value": "Vaela the Heartrender",
+          "kind": "configured",
+          "source": "content/enemies.json::heartrender.name"
+        },
+        "role": {
+          "value": "Heartsong season boss (SEASON_BOSSES[2])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::heartrender.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::heartrender.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": null,
+          "kind": "configured",
+          "source": "content/world.json::dungeons",
+          "note": "no event dungeon exists for this boss; docs/consolidated-requirements.md M5 lists the remaining event dungeons as in progress"
+        }
+      },
+      {
+        "id": "bloom-warden",
+        "name": {
+          "value": "The Thornmother",
+          "kind": "configured",
+          "source": "content/enemies.json::bloom-warden.name"
+        },
+        "role": {
+          "value": "Bloomtide season boss (SEASON_BOSSES[3])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::bloom-warden.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::bloom-warden.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": null,
+          "kind": "configured",
+          "source": "content/world.json::dungeons",
+          "note": "no event dungeon exists for this boss; docs/consolidated-requirements.md M5 lists the remaining event dungeons as in progress"
+        }
+      },
+      {
+        "id": "sun-wyrm",
+        "name": {
+          "value": "Solgarath the Sun Wyrm",
+          "kind": "configured",
+          "source": "content/enemies.json::sun-wyrm.name"
+        },
+        "role": {
+          "value": "Sunfire season boss (SEASON_BOSSES[4])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::sun-wyrm.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::sun-wyrm.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": null,
+          "kind": "configured",
+          "source": "content/world.json::dungeons",
+          "note": "no event dungeon exists for this boss; docs/consolidated-requirements.md M5 lists the remaining event dungeons as in progress"
+        }
+      },
+      {
+        "id": "hollow-harvester",
+        "name": {
+          "value": "The Hollow Harvester",
+          "kind": "configured",
+          "source": "content/enemies.json::hollow-harvester.name"
+        },
+        "role": {
+          "value": "Hollow Moon season boss (SEASON_BOSSES[5])",
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_BOSSES / crates/kernel/src/journeys.rs::SEASON_BOSSES"
+        },
+        "hp_pct": {
+          "value": 5000,
+          "kind": "configured",
+          "source": "content/enemies.json::hollow-harvester.hp",
+          "note": "percent of monster_hp(danger); see crates/kernel/src/world.rs::Monster::max_hp"
+        },
+        "reward_pct": {
+          "value": 4000,
+          "kind": "configured",
+          "source": "content/enemies.json::hollow-harvester.reward",
+          "note": "XP reward percentage"
+        },
+        "danger": {
+          "value": 6,
+          "kind": "configured",
+          "source": "crates/kernel/src/journeys.rs::EVENT_TIER",
+          "note": "event boss danger = EVENT_TIER (crates/kernel/src/world.rs::Monster::new)"
+        },
+        "event_dungeon": {
+          "value": null,
+          "kind": "configured",
+          "source": "content/world.json::dungeons",
+          "note": "no event dungeon exists for this boss; docs/consolidated-requirements.md M5 lists the remaining event dungeons as in progress"
+        }
+      }
+    ]
+  },
+  "event_drops": {
+    "gear_pieces_per_kill": {
+      "value": 2,
+      "kind": "configured",
+      "source": "crates/kernel/src/world.rs::roll_loot",
+      "note": "always 2 boss gear pieces"
+    },
+    "gear_tier_distribution": {
+      "value": {
+        "T3": 0.25,
+        "T4": 0.65,
+        "T5": 0.1
+      },
+      "kind": "theoretical",
+      "source": "crates/shared/src/item.rs::drop_for / crates/shared/src/item.rs::gear_tier_for",
+      "note": "danger 6: gear_tier_for(6)=3, roll 2/3/4 at 25/65/10%, +1 for a boss"
+    },
+    "holiday_gear_rarity_uplift": {
+      "value": "+1 rarity via forge_rarity on each holiday event piece",
+      "kind": "configured",
+      "source": "crates/kernel/src/world.rs::roll_loot"
+    },
+    "loot_category_knob": {
+      "value": "tune::M_EVENT",
+      "kind": "configured",
+      "source": "crates/kernel/src/world.rs::loot_category",
+      "note": "event gear scaled by the event loot tune knob"
+    },
+    "untiered_odds": {
+      "ordinary": {
+        "value": "1/400",
+        "kind": "theoretical",
+        "source": "crates/shared/src/item.rs::UT_EVENT_ODDS",
+        "note": "UT_EVENT_ODDS / event, event=1"
+      },
+      "holiday": {
+        "value": "1/200",
+        "kind": "theoretical",
+        "source": "crates/shared/src/item.rs::UT_EVENT_ODDS",
+        "note": "event=2 in a season"
+      }
+    },
+    "egg_chance": {
+      "ordinary": {
+        "value": 0.35,
+        "kind": "configured",
+        "source": "crates/kernel/src/world.rs::roll_loot"
+      },
+      "holiday": {
+        "value": 0.6,
+        "kind": "configured",
+        "source": "crates/kernel/src/world.rs::roll_loot"
+      },
+      "rarity_weights": {
+        "value": {
+          "Uncommon": 0.7,
+          "Rare": 0.25,
+          "Legendary": 0.05
+        },
+        "kind": "configured",
+        "source": "crates/kernel/src/world.rs::roll_loot"
+      }
+    },
+    "killer_pet_egg_chance": {
+      "value": 0.25,
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::egg_chance",
+      "note": "separate pets_on_kill roll for a boss: 2500/10000"
+    },
+    "elixir_of_fortune": {
+      "replaces_potion_odds_event": {
+        "value": "1/4",
+        "kind": "configured",
+        "source": "crates/shared/src/item.rs::FORTUNE_EVENT_ODDS"
+      },
+      "replaces_potion_odds_normal_boss": {
+        "value": "1/25",
+        "kind": "configured",
+        "source": "crates/shared/src/item.rs::FORTUNE_BOSS_ODDS"
+      },
+      "effect": {
+        "value": "+15% loot for 1800 s",
+        "kind": "configured",
+        "source": "crates/shared/src/item.rs::LOOT_BOOST_PCT / LOOT_BOOST_SECS"
+      },
+      "value_coins": {
+        "value": 150000,
+        "kind": "configured",
+        "source": "crates/shared/src/town.rs::FORTUNE_PRICE"
+      }
+    },
+    "boss_materials_jackpot_odds": {
+      "event": {
+        "value": "1/10",
+        "kind": "configured",
+        "source": "crates/kernel/src/config.rs::boss_materials"
+      },
+      "other_boss": {
+        "value": "1/20",
+        "kind": "configured",
+        "source": "crates/kernel/src/config.rs::JACKPOT_ODDS"
+      }
+    },
+    "base_xp_per_kill": {
+      "value": 38000,
+      "kind": "theoretical",
+      "source": "crates/kernel/src/config.rs::xp_per_kill",
+      "note": "xp_per_kill(6)=950 x reward 4000% = 38,000 before XP_SHARE and mode tune"
+    }
+  },
+  "holiday_seasons": [
+    {
+      "id": 1,
+      "name": {
+        "value": "Frostfall",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_NAMES"
+      },
+      "dates_utc": {
+        "value": "Dec 10 - Jan 6 (Dec 10-31 and Jan 1-6)",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASONS / crates/shared/src/journey.rs::season_of"
+      },
+      "length_days": {
+        "value": 28,
+        "kind": "theoretical",
+        "source": "crates/shared/src/journey.rs::SEASONS",
+        "note": "inclusive day count computed from the date ranges"
+      },
+      "season_boss": {
+        "value": "frost-tyrant",
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::SEASON_BOSSES"
+      },
+      "replaces_ordinary_rotation": {
+        "value": true,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_boss",
+        "note": "during any season every event spawns the season boss; Rift Titan, Dread Sovereign and Golem Prime do not spawn"
+      },
+      "event_dungeon_available": {
+        "value": true,
+        "kind": "theoretical",
+        "source": "content/world.json::dungeons[event=true]",
+        "note": "rimefathers-hall only"
+      },
+      "color": {
+        "value": "0x9fd8ff",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_COLORS"
+      }
+    },
+    {
+      "id": 2,
+      "name": {
+        "value": "Heartsong",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_NAMES"
+      },
+      "dates_utc": {
+        "value": "Feb 7 - Feb 21",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASONS / crates/shared/src/journey.rs::season_of"
+      },
+      "length_days": {
+        "value": 15,
+        "kind": "theoretical",
+        "source": "crates/shared/src/journey.rs::SEASONS",
+        "note": "inclusive day count computed from the date ranges"
+      },
+      "season_boss": {
+        "value": "heartrender",
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::SEASON_BOSSES"
+      },
+      "replaces_ordinary_rotation": {
+        "value": true,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_boss",
+        "note": "during any season every event spawns the season boss; Rift Titan, Dread Sovereign and Golem Prime do not spawn"
+      },
+      "event_dungeon_available": {
+        "value": false,
+        "kind": "theoretical",
+        "source": "content/world.json::dungeons[event=true]",
+        "note": "no event dungeon for this season boss, so no event portal opens for the whole season"
+      },
+      "color": {
+        "value": "0xff7fa8",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_COLORS"
+      }
+    },
+    {
+      "id": 3,
+      "name": {
+        "value": "Bloomtide",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_NAMES"
+      },
+      "dates_utc": {
+        "value": "Mar 20 - Apr 20",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASONS / crates/shared/src/journey.rs::season_of"
+      },
+      "length_days": {
+        "value": 32,
+        "kind": "theoretical",
+        "source": "crates/shared/src/journey.rs::SEASONS",
+        "note": "inclusive day count computed from the date ranges"
+      },
+      "season_boss": {
+        "value": "bloom-warden",
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::SEASON_BOSSES"
+      },
+      "replaces_ordinary_rotation": {
+        "value": true,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_boss",
+        "note": "during any season every event spawns the season boss; Rift Titan, Dread Sovereign and Golem Prime do not spawn"
+      },
+      "event_dungeon_available": {
+        "value": false,
+        "kind": "theoretical",
+        "source": "content/world.json::dungeons[event=true]",
+        "note": "no event dungeon for this season boss, so no event portal opens for the whole season"
+      },
+      "color": {
+        "value": "0x8fe07a",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_COLORS"
+      }
+    },
+    {
+      "id": 4,
+      "name": {
+        "value": "Sunfire",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_NAMES"
+      },
+      "dates_utc": {
+        "value": "Jun 21 - Jul 20",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASONS / crates/shared/src/journey.rs::season_of"
+      },
+      "length_days": {
+        "value": 30,
+        "kind": "theoretical",
+        "source": "crates/shared/src/journey.rs::SEASONS",
+        "note": "inclusive day count computed from the date ranges"
+      },
+      "season_boss": {
+        "value": "sun-wyrm",
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::SEASON_BOSSES"
+      },
+      "replaces_ordinary_rotation": {
+        "value": true,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_boss",
+        "note": "during any season every event spawns the season boss; Rift Titan, Dread Sovereign and Golem Prime do not spawn"
+      },
+      "event_dungeon_available": {
+        "value": false,
+        "kind": "theoretical",
+        "source": "content/world.json::dungeons[event=true]",
+        "note": "no event dungeon for this season boss, so no event portal opens for the whole season"
+      },
+      "color": {
+        "value": "0xffb347",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_COLORS"
+      }
+    },
+    {
+      "id": 5,
+      "name": {
+        "value": "Hollow Moon",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_NAMES"
+      },
+      "dates_utc": {
+        "value": "Oct 15 - Nov 5",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASONS / crates/shared/src/journey.rs::season_of"
+      },
+      "length_days": {
+        "value": 22,
+        "kind": "theoretical",
+        "source": "crates/shared/src/journey.rs::SEASONS",
+        "note": "inclusive day count computed from the date ranges"
+      },
+      "season_boss": {
+        "value": "hollow-harvester",
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::SEASON_BOSSES"
+      },
+      "replaces_ordinary_rotation": {
+        "value": true,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_boss",
+        "note": "during any season every event spawns the season boss; Rift Titan, Dread Sovereign and Golem Prime do not spawn"
+      },
+      "event_dungeon_available": {
+        "value": false,
+        "kind": "theoretical",
+        "source": "content/world.json::dungeons[event=true]",
+        "note": "no event dungeon for this season boss, so no event portal opens for the whole season"
+      },
+      "color": {
+        "value": "0xb07cff",
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::SEASON_COLORS"
+      }
+    }
+  ],
+  "seasonal_loot_note": {
+    "value": "Seasonal loot is only better loot from the season boss (holiday uplift); there are no season-unique items",
+    "kind": "configured",
+    "source": "docs/gameplay.md#Missions, events, battle pass"
+  },
+  "current_season_at_generation": {
+    "value": "Frostfall (2026-12-14 falls in Dec 10 - Jan 6)",
+    "kind": "theoretical",
+    "source": "crates/shared/src/journey.rs::season_of"
+  },
+  "event_dungeons": [
+    {
+      "index": 15,
+      "id": "titans-breach",
+      "tier": 6,
+      "danger": 8,
+      "opened_by": "rift-titan",
+      "loot": [
+        [
+          "plan-forge-plan-11",
+          "4/1000"
+        ],
+        [
+          "rifle-worldsplitter",
+          "4/1000"
+        ],
+        [
+          "ring-ring-of-the-colossus",
+          "6/1000"
+        ],
+        [
+          "ring-heart-of-the-mountain",
+          "6/1000"
+        ],
+        [
+          "sword-crownbreaker",
+          "4/1000"
+        ],
+        [
+          "plate-riftforged-plate",
+          "5/1000"
+        ],
+        [
+          "ring-band-of-the-berserker",
+          "8/1000 (from gharak)"
+        ]
+      ],
+      "feats": [
+        [
+          "breach-25",
+          "Titanbreaker"
+        ],
+        [
+          "korrgath-50",
+          "Giantsbane"
+        ]
+      ],
+      "source": "content/world.json::dungeons[15]",
+      "kind": "configured",
+      "loot_note": "item ids as written in content/world.json loot tables (bloodbound/mechanist family ids abbreviated with *); every gear piece here is class 'untiered' in content/items.json",
+      "portal_secs": {
+        "value": 120,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::EVENT_PORTAL_SECS"
+      },
+      "portal_reserve_slots": {
+        "value": 0,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_slain",
+        "note": "event portals keep no dungeon slots in reserve"
+      },
+      "keyed": {
+        "value": false,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::keyed",
+        "note": "event dungeons cannot be opened with a key; only the boss kill portal"
+      }
+    },
+    {
+      "index": 16,
+      "id": "dread-court",
+      "tier": 6,
+      "danger": 8,
+      "opened_by": "dread-sovereign",
+      "loot": [
+        [
+          "plan-forge-plan-12",
+          "4/1000"
+        ],
+        [
+          "helm-crown-of-the-unbowed",
+          "4/1000"
+        ],
+        [
+          "ring-signet-of-conquest",
+          "6/1000"
+        ],
+        [
+          "helm-warlord-s-helm",
+          "5/1000"
+        ],
+        [
+          "plate-bloodbound-*",
+          "5/1000"
+        ],
+        [
+          "robe-bloodbound-*",
+          "5/1000"
+        ],
+        [
+          "leather-bloodbound-*",
+          "5/1000"
+        ],
+        [
+          "ring-bloodstone",
+          "8/1000 (from herald-of-ash)"
+        ]
+      ],
+      "feats": [
+        [
+          "court-25",
+          "Unbowed"
+        ],
+        [
+          "sovereign-50",
+          "Dreadbane"
+        ]
+      ],
+      "source": "content/world.json::dungeons[16]",
+      "kind": "configured",
+      "loot_note": "item ids as written in content/world.json loot tables (bloodbound/mechanist family ids abbreviated with *); every gear piece here is class 'untiered' in content/items.json",
+      "portal_secs": {
+        "value": 120,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::EVENT_PORTAL_SECS"
+      },
+      "portal_reserve_slots": {
+        "value": 0,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_slain",
+        "note": "event portals keep no dungeon slots in reserve"
+      },
+      "keyed": {
+        "value": false,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::keyed",
+        "note": "event dungeons cannot be opened with a key; only the boss kill portal"
+      }
+    },
+    {
+      "index": 17,
+      "id": "prime-foundry",
+      "tier": 6,
+      "danger": 8,
+      "opened_by": "golem-prime",
+      "loot": [
+        [
+          "plan-forge-plan-13",
+          "4/1000"
+        ],
+        [
+          "shield-unbroken-wall",
+          "4/1000"
+        ],
+        [
+          "plate-mechanist-*",
+          "5/1000"
+        ],
+        [
+          "robe-mechanist-*",
+          "5/1000"
+        ],
+        [
+          "leather-mechanist-*",
+          "5/1000"
+        ],
+        [
+          "ring-heart-of-the-mountain",
+          "4/1000"
+        ],
+        [
+          "ring-command-insignia",
+          "8/1000 (from the-overseer)"
+        ]
+      ],
+      "feats": [
+        [
+          "foundry-25",
+          "Forgebreaker"
+        ],
+        [
+          "golem-prime-50",
+          "Scrapper"
+        ]
+      ],
+      "source": "content/world.json::dungeons[17]",
+      "kind": "configured",
+      "loot_note": "item ids as written in content/world.json loot tables (bloodbound/mechanist family ids abbreviated with *); every gear piece here is class 'untiered' in content/items.json",
+      "portal_secs": {
+        "value": 120,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::EVENT_PORTAL_SECS"
+      },
+      "portal_reserve_slots": {
+        "value": 0,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_slain",
+        "note": "event portals keep no dungeon slots in reserve"
+      },
+      "keyed": {
+        "value": false,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::keyed",
+        "note": "event dungeons cannot be opened with a key; only the boss kill portal"
+      }
+    },
+    {
+      "index": 18,
+      "id": "rimefathers-hall",
+      "tier": 7,
+      "danger": 9,
+      "opened_by": "frost-tyrant",
+      "loot": [
+        [
+          "plan-forge-plan-14",
+          "4/1000"
+        ],
+        [
+          "plate-eternal-plate",
+          "5/1000"
+        ],
+        [
+          "robe-shroud-of-mourning",
+          "5/1000"
+        ],
+        [
+          "ring-glass-halo",
+          "6/1000"
+        ],
+        [
+          "ring-tomorrow",
+          "6/1000 (from rimefather-enthroned)"
+        ],
+        [
+          "staff-yesterday",
+          "6/1000 (from hoarfang)"
+        ]
+      ],
+      "feats": [
+        [
+          "hall-25",
+          "Winterborn"
+        ],
+        [
+          "rimefather-50",
+          "Thawbringer"
+        ]
+      ],
+      "source": "content/world.json::dungeons[18]",
+      "kind": "configured",
+      "loot_note": "item ids as written in content/world.json loot tables (bloodbound/mechanist family ids abbreviated with *); every gear piece here is class 'untiered' in content/items.json",
+      "portal_secs": {
+        "value": 120,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::EVENT_PORTAL_SECS"
+      },
+      "portal_reserve_slots": {
+        "value": 0,
+        "kind": "configured",
+        "source": "crates/kernel/src/journeys.rs::event_slain",
+        "note": "event portals keep no dungeon slots in reserve"
+      },
+      "keyed": {
+        "value": false,
+        "kind": "configured",
+        "source": "crates/shared/src/dungeon.rs::keyed",
+        "note": "event dungeons cannot be opened with a key; only the boss kill portal"
+      }
+    }
+  ],
+  "event_dungeon_measured_runs": {
+    "value": {
+      "titans-breach": "5/6 parties cleared",
+      "dread-court": "6/6 cleared",
+      "prime-foundry": "6/6 cleared",
+      "rimefathers-hall": "3/6 cleared (two parties ran out the 600 s clock)"
+    },
+    "kind": "measured",
+    "source": "docs/main-chat-work-log.md#9",
+    "measured_at": "2026-12-14, protocol 97, real-damage bot runs",
+    "note": "level 15 with T7 gear (level 16 for the Hall); at level 14 with T6 gear most parties died"
+  },
+  "event_bosses_without_dungeon": {
+    "value": [
+      "heartrender",
+      "bloom-warden",
+      "sun-wyrm",
+      "hollow-harvester"
+    ],
+    "kind": "configured",
+    "source": "content/world.json::dungeons[event=true]",
+    "note": "4 of 8 event bosses lack a dungeon; docs/consolidated-requirements.md M5 'In progress'"
+  },
+  "availability": {
+    "titans-breach / dread-court / prime-foundry": {
+      "value": "only outside all holiday seasons (about 238 days/year); unavailable during Frostfall and the other four seasons because the season boss replaces the rotation",
+      "kind": "theoretical",
+      "source": "crates/kernel/src/journeys.rs::event_boss"
+    },
+    "rimefathers-hall": {
+      "value": "only during Frostfall (28 days/year)",
+      "kind": "theoretical",
+      "source": "crates/kernel/src/journeys.rs::event_boss"
+    },
+    "heartsong / bloomtide / sunfire / hollow_moon": {
+      "value": "no event dungeon opens at all during these seasons (99 days/year combined)",
+      "kind": "theoretical",
+      "source": "content/world.json::dungeons[event=true]"
+    },
+    "days_per_year_outside_seasons": {
+      "value": 238,
+      "kind": "theoretical",
+      "source": "crates/shared/src/journey.rs::SEASONS",
+      "note": "365 minus 28+15+32+30+22 = 127 season days (non-leap year)"
+    }
+  },
+  "reward_exclusivity": [
+    {
+      "value": {
+        "item": "plan-forge-plan-14 and rimefathers-hall gear",
+        "exclusive_to": "Frostfall (28 days/yr)",
+        "recurring": true
+      },
+      "kind": "theoretical",
+      "source": "content/world.json::dungeons[18]"
+    },
+    {
+      "value": {
+        "item": "plan-forge-plan-11/12/13",
+        "exclusive_to": "event dungeons 15-17 outside seasons",
+        "recurring": true
+      },
+      "kind": "theoretical",
+      "source": "content/world.json::dungeons[15..17]",
+      "note": "plans 11-13 only appear in event dungeon loot tables"
+    },
+    {
+      "value": {
+        "item": "titles from event dungeon feats (Titanbreaker, Giantsbane, Unbowed, Dreadbane, Forgebreaker, Scrapper, Winterborn, Thawbringer)",
+        "exclusive_to": "event dungeons",
+        "recurring": true
+      },
+      "kind": "theoretical",
+      "source": "content/world.json::feats[51..58]"
+    },
+    {
+      "value": {
+        "item": "untiered pieces listed in event dungeon tables",
+        "exclusive_to": "not exclusive: untiered may also drop via item::ut_for/drop_untiered elsewhere",
+        "recurring": true
+      },
+      "kind": "theoretical",
+      "source": "crates/shared/src/item.rs::ut_for",
+      "note": "per-item cross-source not verified"
+    }
+  ],
+  "discontinued": {
+    "value": "No discontinued event rewards found; no limited-time (one-off) events exist - all events and seasons recur on the fixed schedule",
+    "kind": "configured",
+    "source": "crates/kernel/src/journeys.rs::event_boss / crates/shared/src/journey.rs::SEASONS"
+  },
+  "legacy_item_identities": [
+    {
+      "value": {
+        "what": "24 retired registry rows: bolt-case x8, baton x8, riot-shield x8 (Hunter / Riot Officer families)",
+        "handling": "excluded from all_gear; still load"
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::retired_defs / content/items.json"
+    },
+    {
+      "value": {
+        "what": "old Blade family (WEAPON_BASE..+6)",
+        "handling": "loads as the Sword of the same tier"
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::item"
+    },
+    {
+      "value": {
+        "what": "class slot history: slot 0 Priest->Paladin, slot 2 Wizard->Soldier",
+        "handling": "slot renamed"
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs"
+    },
+    {
+      "value": {
+        "what": "20 retired bird pet species",
+        "handling": "converted to live species on load"
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs"
+    },
+    {
+      "value": {
+        "what": "Fortune pet ability",
+        "handling": "loads as Static"
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs"
+    },
+    {
+      "value": {
+        "what": "Hunter and Riot Officer classes",
+        "handling": "retired; not in PLAYABLE; elixir cap rows kept"
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs::PLAYABLE"
+    }
+  ],
+  "cosmetic_and_collectible_rewards": {
+    "cosmetics": {
+      "value": "unimplemented",
+      "kind": "configured",
+      "source": "docs/gameplay.md",
+      "note": "'Not built: cosmetics'"
+    },
+    "titles": {
+      "value": "only cosmetic reward; from feats, names only, no stats",
+      "kind": "configured",
+      "source": "crates/shared/src/feat.rs"
+    },
+    "pet_looks": {
+      "value": "from egg looks and species only",
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs"
+    },
+    "collection_log": {
+      "value": "Legacy.items counts designs dropped",
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs"
+    }
+  },
+  "unobtainable_items": [
+    {
+      "item": "keys to event dungeons (indices 15-18)",
+      "reason": "no source in shop or loot; dungeon::keyed() is false for event dungeons, so a key would not open them anyway",
+      "kind": "theoretical",
+      "source": "crates/shared/src/dungeon.rs::keyed"
+    },
+    {
+      "item": "Abyss stage keys (indices 5-7)",
+      "reason": "no source; open_instance refuses legendary dungeons",
+      "kind": "theoretical",
+      "source": "crates/shared/src/dungeon.rs::keyed"
+    },
+    {
+      "item": "usable Overgrown keys (indices 8-9)",
+      "reason": "not sold and key use checks !overgrown(); BUT journeys.rs::World::key_for does NOT exclude overgrown, so KEY_FOR_LEVEL rewards at band 8-10 (level 15-20) hand out unusable Overgrown Crypt / Riftbloom Hollow keys (tradeable on Market). Found by code reading, not verified at runtime; no test in crates/kernel/tests/journey.rs",
+      "kind": "theoretical",
+      "source": "crates/kernel/src/journeys.rs::World::key_for"
+    },
+    {
+      "item": "season-unique items",
+      "reason": "none exist",
+      "kind": "configured",
+      "source": "docs/gameplay.md#Missions, events, battle pass"
+    },
+    {
+      "item": "Heartsong/Bloomtide/Sunfire/Hollow Moon event dungeon rewards",
+      "reason": "dungeons not built",
+      "kind": "configured",
+      "source": "content/world.json::dungeons"
+    },
+    {
+      "item": "retired bolt-case / baton / riot-shield gear",
+      "reason": "retired_defs excluded from all_gear (no drops)",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::retired_defs"
+    },
+    {
+      "item": "Fortune pet ability",
+      "reason": "retired; loads as Static",
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs"
+    },
+    {
+      "item": "cosmetics",
+      "reason": "unimplemented",
+      "kind": "configured",
+      "source": "docs/gameplay.md"
+    },
+    {
+      "item": "Bank Expansion token",
+      "reason": "NOT unobtainable: sold in shop at 750,000 coins (shop_cost x3/2 of VAULT_UPGRADE_PRICE 500K), premium pass tiers 15 and 25, and a 1/1,000,000 drop from tier-9+ bosses",
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::shop_cost / crates/shared/src/item.rs::BANK_EXPANSION_ODDS"
+    }
+  ]
+}

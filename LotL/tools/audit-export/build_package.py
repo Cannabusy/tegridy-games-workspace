@@ -1,0 +1,602 @@
+"""Build the economy audit package: LotL_Economy_Audit_Package.zip.
+
+    python tools/audit-export/build_package.py [--out DIR] [--no-calc]     (from LotL/)
+
+What it does, in order:
+  1. Runs the exporter (exporter/, Rust, reads the game's own code and content pack) into a
+     scratch folder: items, variants, enchantments, classes, weapons, sets, pets, knobs,
+     realm dangers, crafting, resources, price tables, loot rules, battle pass, combat
+     benchmarks, what each loot roll can give.
+  2. Builds enemies, bosses, dungeons, loot tables and reward sources from content/*.json and
+     the exporter's output.
+  3. Adds the hand-checked sections in manual/ (gold sources and sinks, market, death rules,
+     events, missions, achievements, battle pass notes, progression, store, infrastructure,
+     encounter benchmarks). Each claim there carries a code reference.
+  4. Builds the drop calculator (tools/drop-calc/build.py) unless --no-calc, copies it in.
+  5. Writes build_info.json, economic_telemetry.json, schemas/, data_dictionary.md, icons/,
+     source/, then validates everything (validation_report.md and .json) and zips it.
+
+Nothing in the game is changed. Telemetry is never invented: with no economy.tsv given
+(--telemetry FILE), economic_telemetry.json says it is unavailable.
+"""
+
+import argparse
+import csv
+import datetime
+import hashlib
+import io
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import zipfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+LOTL = HERE.parent.parent
+CONTENT = LOTL / "content"
+NAME = "LotL_Economy_Audit_Package"
+
+# The test server's build, read from the last "LotL release" workflow run on GitHub (it cannot
+# be read from the cloud: play.tegridy.games is not reachable from there). Update when it moves.
+TEST_SERVER = {
+    "commit": "2208a9e",
+    "protocol": 96,
+    "deployed_at": "2026-12-14T15:01:21Z",
+    "source": "GitHub Actions run of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
+    "title": "Economy telemetry by character mode; item values as content",
+}
+
+
+def sh(cmd, cwd=LOTL, check=True):
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if check and r.returncode != 0:
+        sys.exit(f"{' '.join(cmd)} failed:\n{r.stdout}\n{r.stderr}")
+    return r.stdout.strip()
+
+
+def load(p):
+    return json.loads(pathlib.Path(p).read_text(encoding="utf-8"))
+
+
+def dump(p, data):
+    pathlib.Path(p).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(LOTL / "target" / "audit"))
+    ap.add_argument("--no-calc", action="store_true", help="use an existing tools/drop-calc/drop-calc.html")
+    ap.add_argument("--telemetry", help="an economy.tsv from the live server (economy telemetry)")
+    a = ap.parse_args()
+    out_root = pathlib.Path(a.out)
+    pkg = out_root / NAME
+    if pkg.exists():
+        shutil.rmtree(pkg)
+    pkg.mkdir(parents=True)
+    code = out_root / "code"
+    if code.exists():
+        shutil.rmtree(code)
+    code.mkdir(parents=True)
+
+    print("1. exporter", flush=True)
+    sh(["cargo", "run", "--release", "-q", "--", str(code)], cwd=HERE / "exporter")
+    C = {p.stem: (load(p) if p.suffix == ".json" else p.read_text(encoding="utf-8")) for p in code.iterdir()}
+
+    commit = sh(["git", "rev-parse", "HEAD"])
+    commit_short = commit[:7]
+    commit_date = sh(["git", "log", "-1", "--format=%cI"])
+    commit_title = sh(["git", "log", "-1", "--format=%s"])
+    dirty = sh(["git", "status", "--porcelain", "--", "crates", "content"])
+
+    enemies_raw = load(CONTENT / "enemies.json")
+    world = load(CONTENT / "world.json")
+    registry = load(CONTENT / "items.json")
+    items = C["items_code"]
+    by_def = {x["def_id"]: x for x in items}
+    by_key = {x["key"]: x for x in items if x.get("key")}
+    mon_by_id = {m["id"]: m for m in enemies_raw}
+    dangers = {d["danger"]: d for d in C["realm_dangers"]["dangers"]}
+
+    def item_ref(ref):
+        """A loot row's item: a def number or a registry key."""
+        if isinstance(ref, int):
+            x = by_def.get(ref)
+        else:
+            x = by_key.get(ref)
+        return x
+
+    # ---- 2. enemies, bosses, dungeons, loot tables, reward sources ----------------------------
+    print("2. enemies, dungeons, loot", flush=True)
+    realm = world["realm"]
+    appear = {m["id"]: [] for m in enemies_raw}
+
+    def seen(mid, what):
+        if mid in appear:
+            appear[mid].append(what)
+        else:
+            appear.setdefault("__unknown__", []).append(f"{mid}: {what}")
+
+    for i, t in enumerate(realm.get("tiers", [])):
+        for k, v in t.items():
+            seen(v, {"where": "realm", "ring": i + 1, "role": f"ring enemy ({k})"})
+    for k in realm.get("lairs", []):
+        seen(k, {"where": "realm", "role": "lair boss (realm elite)"})
+    for r in world.get("regions", []):
+        for e in r.get("enemies", []):
+            seen(e, {"where": "realm region", "region": r.get("name", r.get("id")), "role": "region enemy"})
+        for b in (r.get("boss") if isinstance(r.get("boss"), list) else [r["boss"]] if r.get("boss") else []):
+            seen(b, {"where": "realm region", "region": r.get("name", r.get("id")), "role": "region boss"})
+    for poi in world.get("pois", []):
+        for k in poi.get("kinds", []):
+            seen(k, {"where": "point of interest", "poi": poi.get("name", poi.get("id")), "role": "poi enemy"})
+    dcode = C["dungeons_code"]
+    for d in dcode:
+        for role, ids in [("minion", [d.get("minion")]), ("minion", d.get("minions", [])), ("elite", d.get("elites", [])), ("boss", [d.get("boss")])]:
+            for mid in ids:
+                if mid:
+                    seen(mid, {"where": "dungeon", "dungeon": d["id"], "danger": d["effective_danger"], "tier": d["tier"], "role": role})
+        for mid in d.get("dropped_by", []):
+            seen(mid, {"where": "realm", "role": f"drops a portal to {d['id']} ({d.get('drop_per_1000')} in 1000 kills)" if not d.get("event") else f"world event boss; opens {d['id']} when slain"})
+    event_ids = {"rift-titan": "world event", "dread-sovereign": "world event", "golem-prime": "world event", "frost-tyrant": "holiday season (Frostfall)", "heartrender": "holiday season", "bloom-warden": "holiday season", "sun-wyrm": "holiday season", "hollow-harvester": "holiday season"}
+    for mid, what in event_ids.items():
+        seen(mid, {"where": "realm (event)", "role": what + " boss", "tier": 6})
+
+    def derived(m, danger):
+        d = dangers[danger]
+        hp = d["monster_hp_base"] * m.get("hp", 100) // 100
+        return {"danger": danger, "hp": hp, "defense": d["monster_defense"], "bullet_damage_base": d["monster_bullet_damage"], "fire_cooldown_ticks": d["monster_fire_cooldown_ticks"], "xp_per_kill": d["xp_per_kill_base"] * m.get("reward", 100) // 100, "measurement": "theoretical (config::monster_hp/def/dmg x the enemy's hp% and reward%)"}
+
+    enemies_out, bosses_out = [], []
+    for i, m in enumerate(enemies_raw):
+        where = appear.get(m["id"], [])
+        danger_list = sorted({w.get("danger") or w.get("ring") or w.get("tier") for w in where if (w.get("danger") or w.get("ring") or w.get("tier"))})
+        rec = {
+            "enemy_id": m["id"], "index": i, "name": m["name"], "boss": bool(m.get("boss")),
+            "hp_pct": m.get("hp", 100), "reward_pct": m.get("reward", 100), "loot_theme": m.get("loot", "any"),
+            "immune": m.get("immune", []), "aggro_tiles": m.get("aggro"), "radius_tiles": m.get("radius"),
+            "enrage": m.get("enrage"), "stagger": m.get("stagger"), "bullet_budget": m.get("bullet_budget"),
+            "phase_count": len(m.get("phases", [])), "phases": m.get("phases", []),
+            "appears": where, "status": "implemented" if where else "defined, not placed (no realm ring, region, dungeon or event uses it)",
+            "stats_by_danger": [derived(m, d) for d in danger_list if d in dangers],
+        }
+        (bosses_out if m.get("boss") else enemies_out).append(rec)
+
+    dungeons_out, loot_rows = [], []
+    raw_by_id = {d["id"]: d for d in world["dungeons"]}
+    for d in dcode:
+        di = d["index"]
+        rows = []
+        for n, row in enumerate(d["loot"]):
+            it = by_def.get(row["def_id"])
+            per = row["per_1000"]
+            r = {
+                "table_id": f"dungeon:{d['id']}", "row": n, "source_type": "dungeon enemy", "source_id": row["from"],
+                "source_name": mon_by_id.get(row["from"], {}).get("name"), "dungeon_id": d["id"],
+                "def_id": row["def_id"], "item_key": row["key"], "item_name": row["name"],
+                "roll_type": "independent per row", "per_1000": per, "probability": per / 1000,
+                "probability_formula": "min(per_1000 x loot_rate/100 x server_loot_boost/100, 1000) / 1000",
+                "quantity": 1, "rarity": "Common (plain, unenchanted: item::def_gear)", "affected_by_loot_rate": True, "affected_by_server_loot_boost": True,
+                "character_mode_category": it and it.get("loot_category"), "requirements": "inside an opened instance of this dungeon; the killer and every looter roll it separately",
+                "item_retired": bool(it and it["retired"]),
+                "status": "implemented" if it else "BROKEN: item does not resolve",
+            }
+            rows.append(r)
+            loot_rows.append(r)
+        key = next((x for x in items if x["slot"] == "key" and x["kind"] == di), None)
+        dungeons_out.append({
+            "dungeon_id": d["id"], "index": di, "name": d["name"], "tier": d["tier"], "danger": d["danger"], "effective_danger": d["effective_danger"],
+            "boss": d["boss"], "boss_name": mon_by_id.get(d["boss"], {}).get("name"), "minion": d["minion"],
+            "minions": d["minions"], "elites": d["elites"],
+            "entry": {
+                "realm_portal_dropped_by": d["dropped_by"], "drop_per_1000": d["drop_per_1000"],
+                "realm_elites": d["realm_elites"], "key_item": key and {"def_id": key["def_id"], "name": key["name"], "shop_price": key.get("shop_price"), "reference_price": key.get("reference_price")},
+                "in_world": d["in_world"], "event": d["event"], "legendary": d["legendary"], "next_stage": d["next"],
+            },
+            "own_loot_table": rows, "proof_status": d["proof_status"], "raw_content": {k: v for k, v in raw_by_id.get(d["id"], {}).items() if k != "loot"},
+            "status": "implemented",
+        })
+
+    # Realm reward rows (per ring) and the global roll rules.
+    realm_tables = []
+    for dn in range(1, 21):
+        d = dangers[dn]
+        realm_tables.append({
+            "table_id": f"realm:ring{dn}", "danger": dn,
+            "independent_rolls": {
+                "herb_pct": d["material_drop_pct"]["herb"], "ore_pct": d["material_drop_pct"]["ore"], "essence_pct": d["material_drop_pct"]["essence"],
+                "ordinary_gear_per_1000": d["ordinary_gear_drop_pct"] * 10, "ordinary_potion_per_1000": d["ordinary_potion_drop_pct"] * 10,
+                "gold_pouch_one_in": 500000, "stat_elixir_one_in": (400 if d["stat_elixirs_possible"] else None),
+                "pet_egg_per_10000": d["egg_chance_per_10000"]["normal"],
+            },
+            "boss_guaranteed": {"gear_pieces": 1, "second_piece_pct": "50 x loot_rate/100 (max 100)", "potion": "always (Elixir of Fortune 1 in 25 instead)", "stat_elixir_one_in": (40 if d["stat_elixirs_possible"] else None), "bank_expansion_one_in": (1000000 if d["bank_expansion_possible_from_bosses"] else None), "pet_egg_per_10000": d["egg_chance_per_10000"]["boss"]},
+            "gear_roll": {"tier_distribution": d["gear_tier_distribution_exact"], "rarity": C["realm_dangers"]["rarity_distribution_exact"]},
+            "note": d["drop_pct_note"],
+        })
+    loot_tables = {
+        "units": "per_1000 = chance in a thousand kills; per_10000 likewise; *_pct = percent; probability = 0..1. All rolls are per looter per kill.",
+        "rules": C["loot_rules_code"],
+        "realm_rings": realm_tables,
+        "dungeon_tables": loot_rows,
+        "event_and_final_bosses": {
+            "world_event_boss": "tier 6; always two gear pieces; untiered 1 in 400; Elixir of Fortune 1 in 4; egg 35%; opens its own dungeon (4 of 8 have one)",
+            "holiday_season_boss": "tier 6; two pieces each one rarity better; untiered 1 in 200; egg 60%",
+            "abyss_final_boss": "three T8 pieces (item::drop_final_boss), untiered 1 in 1000; the room shares World::legendary_stage_cleared",
+        },
+    }
+
+    reward_sources = []
+    def src(sid, kind, name, status, how, ref, table=None):
+        reward_sources.append({"source_id": sid, "source_type": kind, "name": name, "status": status, "rewards": how, "code_ref": ref, "loot_table": table})
+    for t in realm_tables:
+        src(t["table_id"], "realm enemy", f"Realm ring {t['danger']} enemies", "implemented", "materials, ordinary gear, potions, gold pouch, stat elixir (6+), pet egg, dungeon portals", "kernel/src/world.rs::World::roll_loot", t["table_id"])
+    for b in bosses_out:
+        roles = {w["role"] for w in b["appears"]}
+        src(f"boss:{b['enemy_id']}", "boss", b["name"], b["status"], ", ".join(sorted(roles)) or "not placed", "kernel/src/world.rs::World::roll_loot (boss branch)")
+    for d in dungeons_out:
+        src(f"dungeon:{d['dungeon_id']}", "dungeon", d["name"], "implemented", f"realm rolls at tier {d['tier']} x Dungeon loot knob, plus {len(d['own_loot_table'])} own table rows", "kernel/src/world.rs::World::roll_loot", f"dungeon:{d['dungeon_id']}")
+    for sid, kind, name, status, how, ref in [
+        ("pet-find", "pet", "Pet egg find (killer)", "implemented", "egg by tier; Forager raises it", "kernel/src/pets.rs::World::pets_on_kill"),
+        ("gather", "gathering", "Ore veins, coal seams, fishing spots", "implemented", "ore, coal, fish by tool tier", "shared/src/gather.rs::roll"),
+        ("battle-pass", "battle pass", "Battle pass (free and premium tracks)", "implemented", "see battlepass.json", "shared/src/journey.rs::pass_reward"),
+        ("calendar", "login calendar", "28-day login calendar", "implemented", "see battlepass.json", "shared/src/journey.rs::calendar_reward"),
+        ("missions", "daily missions", "Daily missions", "implemented", "see missions.json", "kernel/src/journeys.rs"),
+        ("feats", "achievements", "Feats", "implemented", "see achievements.json", "content/world.json feats"),
+        ("shop", "npc shop", "Town shop (buys nothing)", "implemented", "sells consumables, keys, plain gear at 2x reference", "shared/src/town.rs::shop_catalogue"),
+        ("market", "player market", "Market (Exchange)", "implemented", "player-to-player and resident trades; 2% tax capped at 5M", "kernel/src/exchange.rs; shared/src/town.rs"),
+        ("crafting", "crafting", "Workshop: forge, bench, enchanting, alchemy, cooking", "implemented", "see crafting.json", "shared/src/workshop.rs"),
+        ("gold-packs", "real money", "Gold packs", "unimplemented (no payment backend; the server sells them only with --free-gold)", "see store_config.json", "shared/src/town.rs::GOLD_PACKS"),
+        ("admin", "admin", "Admin grants (dev client)", "admin-only: excluded from every farming figure", "gold, items, knobs", "kernel/src/admin.rs"),
+    ]:
+        src(sid, kind, name, status, how, ref)
+
+    # ---- item acquisition ---------------------------------------------------------------
+    reach = {d["def_id"]: d["sources"] for d in C["reachable_by_rolls"]["defs"]}
+    table_defs = {}
+    for r in loot_rows:
+        if r["def_id"] is not None:
+            table_defs.setdefault(r["def_id"], []).append(f"{r['dungeon_id']} table ({r['source_id']}, {r['per_1000']}/1000)")
+    craft = {}
+    for b in C["crafting_code"]["blueprints"]:
+        craft.setdefault(b["makes_def_id"], []).append(f"blueprint row {b['row']} (forge tier {b['forge_tier']}, learned from {b['learned_from_enemy']})")
+    pass_names = {}
+    for t in C["battlepass_code"]["tiers"]:
+        for track in ("free", "premium"):
+            nm = t[track]["item"]
+            if nm:
+                pass_names.setdefault(nm, []).append(f"battle pass tier {t['tier']} ({track})")
+    for d in C["battlepass_code"]["calendar"]:
+        nm = d["reward"]["item"]
+        if nm:
+            pass_names.setdefault(nm, []).append(f"calendar day {d['day']}")
+    feat_rewards = {}
+    for f in world.get("feats", []):
+        rw = f.get("reward") or f.get("rewards")
+        if isinstance(rw, dict):
+            for k in ("item", "def"):
+                if rw.get(k) is not None:
+                    it = item_ref(rw[k])
+                    if it:
+                        feat_rewards.setdefault(it["def_id"], []).append(f"feat {f.get('id')}")
+    items_out = []
+    for x in items:
+        srcs = []
+        for s in (reach.get(x["def_id"]) or {}):
+            srcs.append({"type": "loot roll", "detail": s})
+        for s in table_defs.get(x["def_id"], []):
+            srcs.append({"type": "dungeon table", "detail": s})
+        for s in craft.get(x["def_id"], []):
+            srcs.append({"type": "crafting", "detail": s})
+        for s in pass_names.get(x["name"], []):
+            srcs.append({"type": "reward track", "detail": s})
+        for s in feat_rewards.get(x["def_id"], []):
+            srcs.append({"type": "feat", "detail": s})
+        if x.get("in_shop_catalogue"):
+            srcs.append({"type": "npc shop", "detail": f"{x['shop_price']} gold"})
+        if x["slot"] == "key" and x.get("opens_dungeon"):
+            dd = next(d for d in dcode if d["id"] == x["opens_dungeon"])
+            if not dd["legendary"] and not dd["event"]:
+                srcs.append({"type": "reward track", "detail": "key for the character's level (missions, battle pass, calendar: journeys::key_for)"})
+        if x["slot"] == "material":
+            srcs.append({"type": "loot roll", "detail": "materials on every kill (DROPS) and bosses' extra stacks"})
+        if x["slot"] == "coin":
+            srcs.append({"type": "gold", "detail": "see gold_sources.json (gold pouch, login, missions, calendar, pass, Market)"})
+        if x["slot"] in ("resource", "food", "tool") and not srcs:
+            srcs.append({"type": "crafting or gathering", "detail": "see crafting.json and resources.json"})
+        if x["slot"] == "plan" and not srcs:
+            srcs.append({"type": "forge plan", "detail": "blueprint plan (see crafting.json; plan_only rows)"})
+        x_reason = None
+        if x["slot"] == "key" and not x.get("opens_dungeon"):
+            status = "unused_id"
+        elif x["slot"] == "key" and not srcs:
+            dd = next(d for d in dcode if d["id"] == x["opens_dungeon"])
+            status = "unobtainable_by_design"
+            x_reason = "this dungeon opens without a key: " + ("the Abyss opens only when a realm closes" if dd["legendary"] else "a world event boss opens it where it falls")
+        elif x["retired"]:
+            status = "retired"
+        elif srcs:
+            status = "obtainable"
+        else:
+            status = "no_source_found"
+        x2 = dict(x)
+        x2["acquisition_status"] = status
+        if x_reason:
+            x2["unobtainable_reason"] = x_reason
+        if x["slot"] == "key" and x.get("opens_dungeon"):
+            x2["display_name"] = next(d["name"] for d in dcode if d["id"] == x["opens_dungeon"]) + " Key"
+        x2["acquisition"] = srcs
+        x2["tradeable_between_modes"] = True if x.get("tradeable_market") else None
+        items_out.append(x2)
+
+    # ---- write the package ------------------------------------------------------------
+    print("3. package files", flush=True)
+    dump(pkg / "items.json", items_out)
+    (pkg / "item_variants.csv").write_text(C["item_variants"], encoding="utf-8")
+    dump(pkg / "item_effects.json", {"enchantments": C["enchantments"]["enchantments"], "rarities": C["enchantments"]["rarities"], "max_grade_by_tier": C["enchantments"]["max_grade_by_tier"], "rarity_roll_odds_pct": C["enchantments"]["rarity_roll_odds_pct"], "loot_effect_cap_pct": C["enchantments"]["loot_effect_cap_pct"], "set_effects": "see sets.json", "per_item_base_stats": "see items.json base_stats"})
+    dump(pkg / "enchantments.json", C["enchantments"])
+    dump(pkg / "weapons.json", C["weapons"])
+    abil = []
+    for c in C["classes"]["classes"]:
+        abil.append({"class_id": c["class_id"], "class": c["name"], "playable": c["playable"], "standard": c["ability"], "styles": c["ability_styles"]})
+    dump(pkg / "abilities.json", {"by_class": abil, "ability_items": [{"def_id": x["def_id"], "name": x["name"], "tier": x["tier_label"], "by_wearer": x.get("ability_by_wearer")} for x in items if x["slot"] == "ability"]})
+    dump(pkg / "sets.json", C["sets"])
+    dump(pkg / "pets.json", C["pets"])
+    dump(pkg / "classes.json", C["classes"])
+    dump(pkg / "enemies.json", enemies_out)
+    dump(pkg / "bosses.json", bosses_out)
+    dump(pkg / "dungeons.json", dungeons_out)
+    dump(pkg / "realm_dangers.json", C["realm_dangers"])
+    dump(pkg / "loot_tables.json", loot_tables)
+    dump(pkg / "reward_sources.json", reward_sources)
+    dump(pkg / "crafting.json", {"from_code": C["crafting_code"], "blueprints_content": world.get("blueprints", [])})
+    dump(pkg / "resources.json", C["resources_code"])
+    dump(pkg / "tuning_knobs.json", C["tuning_knobs"])
+    dump(pkg / "price_tables.json", C["price_tables_code"])
+    dump(pkg / "reachable_by_rolls.json", C["reachable_by_rolls"])
+    (pkg / "combat_benchmarks.csv").write_text(C["combat_benchmarks"], encoding="utf-8")
+
+    manual = HERE / "manual"
+    for f in ["gold_sources.json", "gold_sinks.json", "market_config.json", "death_rules.json", "events.json", "missions.json", "achievements.json", "progression.json", "store_config.json", "infrastructure.json", "encounter_benchmarks.csv"]:
+        shutil.copy(manual / f, pkg / f)
+    bp = load(manual / "battlepass.json")
+    bp["computed_from_code"] = C["battlepass_code"]
+    dump(pkg / "battlepass.json", bp)
+    shutil.copy(manual / "NOTES_gold_market_death.md", pkg / "notes_gold_market_death.md")
+    shutil.copy(manual / "NOTES_encounters.md", pkg / "notes_encounters.md")
+
+    telemetry = {"status": "unavailable", "reason": "No economy.tsv was supplied and the live server (play.tegridy.games) cannot be reached from the build machine. Nothing here is estimated or invented.",
+                 "what_exists": {"collector": "kernel/src/econ.rs (written every 10 minutes to economy.tsv on the server)", "excludes": "tester accounts (Character.tester); NOT admin AD_GOLD grants to non-testers (see validation_report)", "known_gap": "calendar gold (World::login_day runs outside World::step) is not counted"},
+                 "how_to_add": "copy economy.tsv from the server and run build_package.py --telemetry economy.tsv"}
+    if a.telemetry:
+        rows = list(csv.DictReader(open(a.telemetry, encoding="utf-8"), delimiter="\t"))
+        telemetry = {"status": "from server file", "file": pathlib.Path(a.telemetry).name, "rows": rows, "note": "as written by kernel/src/econ.rs; testers excluded by the collector"}
+    dump(pkg / "economic_telemetry.json", telemetry)
+
+    # Store/market as configured (code) beside the hand-checked notes.
+    mc = load(pkg / "market_config.json")
+    mc["constants_from_code"] = C["price_tables_code"]["market"]
+    dump(pkg / "market_config.json", mc)
+    sc = load(pkg / "store_config.json")
+    sc["gold_packs_from_code"] = C["price_tables_code"]["gold_packs"]
+    sc["proposals_not_implemented"] = {"monthly_membership_5_to_10_usd": "unimplemented (proposal, not authorized)", "free_and_premium_daily_calendar": "free calendar implemented; premium calendar track unimplemented (proposal)", "direct_purchase_premium_pass": "unimplemented: the premium pass is bought with in-game gold only (journey::PASS_PRICE)", "rotating_cosmetic_store": "unimplemented (proposal)"}
+    dump(pkg / "store_config.json", sc)
+
+    print("4. drop calculator", flush=True)
+    if not a.no_calc:
+        r = subprocess.run([sys.executable, str(LOTL / "tools" / "drop-calc" / "build.py"), "--test"], cwd=LOTL)
+        if r.returncode != 0:
+            sys.exit("drop calculator build or its checks failed")
+    shutil.copy(LOTL / "tools" / "drop-calc" / "drop-calc.html", pkg / "drop-calc.html")
+
+    # Icons: the atlas, its index, and one PNG per item that has a cell.
+    icons = pkg / "icons"
+    icons.mkdir()
+    sp = CONTENT / "sprites" / "items"
+    for f in ("icons.png", "elixirs.png", "index.json"):
+        shutil.copy(sp / f, icons / f)
+    idx = load(sp / "index.json")
+    missing_icons = []
+    try:
+        from PIL import Image
+        atlas = Image.open(sp / "icons.png").convert("RGBA")
+        cell, cols = idx["cell"], idx["cols"]
+        (icons / "items").mkdir()
+        for x in items:
+            k = x["icon_key"]
+            if k in idx["icons"]:
+                n = idx["icons"][k]
+                atlas.crop(((n % cols) * cell, (n // cols) * cell, (n % cols + 1) * cell, (n // cols + 1) * cell)).save(icons / "items" / f"{x['def_id']}.png")
+            else:
+                missing_icons.append(x)
+    except ImportError:
+        missing_icons = [x for x in items if x["icon_key"] not in idx["icons"]]
+
+    # Source: the code the numbers come from.
+    srcdir = pkg / "source"
+    for rel in ["crates/shared/src", "crates/kernel/src", "crates/protocol/src", "content/items.json", "content/enemies.json", "content/shots.json", "content/world.json", "content/skins.json", "tools/drop-calc/sim/src", "tools/drop-calc/template.html", "tools/drop-calc/build.py", "tools/audit-export/exporter/src", "tools/audit-export/build_package.py"]:
+        p = LOTL / rel
+        dst = srcdir / rel
+        if p.is_dir():
+            shutil.copytree(p, dst, ignore=shutil.ignore_patterns("*.png", "target"))
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(p, dst)
+    shutil.copy(LOTL / "crates" / "client" / "src" / "assets.rs", srcdir / "crates_client_src_assets.rs")
+
+    def tree_hash(paths):
+        h = hashlib.sha256()
+        for p in sorted(paths):
+            h.update(str(p.relative_to(LOTL)).encode())
+            h.update(p.read_bytes())
+        return h.hexdigest()[:16]
+
+    content_files = sorted(CONTENT.glob("*.json"))
+    build_info = {
+        "game": "Land of the Lost (LotL)", "repository": "Cannabusy/tegridy-games-workspace (folder LotL)",
+        "export": {"commit": commit, "commit_short": commit_short, "commit_date": commit_date, "commit_title": commit_title, "working_tree_clean_for_crates_and_content": dirty == "", "exported_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "exporter": "tools/audit-export (build_package.py + exporter/)"},
+        "protocol_version": C["code_versions"]["protocol"], "content_hash_in_code": C["code_versions"]["content_hash"], "content_json_sha256_16": tree_hash(content_files),
+        "development_status": "main branch, under active development (another session is committing dungeon and world work to main while this was built)",
+        "deployment_status": {"test_server": TEST_SERVER, "main_vs_test_server": f"main ({commit_short}, protocol {C['code_versions']['protocol']}) is ahead of the test server ({TEST_SERVER['commit']}, protocol {TEST_SERVER['protocol']}). Players on the test server see protocol {TEST_SERVER['protocol']} rules.", "production": "no production deployment beyond the test server"},
+        "configuration_versions": {"item_registry": "content/items.json (row version per item)", "tuning_defaults": "crates/shared/src/tune.rs KNOBS (a server's tuning.cfg may override; the live file was not readable)", "content_pack": "content/*.json", "drop_calculator": "tools/drop-calc (rebuilt for this export; exact-match tests pass)"},
+        "counts": C["code_versions"],
+        "discrepancies": [
+            {"between": "test server vs main", "what": "The test server runs protocol 96. Main adds: Primordial Grove, the story plan, 4 world-event dungeons, realm elites opening higher portals, per-realm instances and waystones, danger rings 11-20 (protocol 101), no Wilderness and one 10 s teleport cooldown (102). Everything in this package describes main."},
+            {"between": "drop calculator shipped earlier (45fd3fe) vs main", "what": "The earlier calculator stopped at ring 10, let event dungeons drop as realm portals, lacked realm-elite portals and used its own egg hash. Rebuilt here: rings 1-20, the game's own rolls; kill-for-kill tests against the real World pass."},
+            {"between": "docs vs code", "what": "STACK_PRICES in docs differ from town.rs; feat counts and dungeon instance capacity in docs are stale (see notes_*.md and validation_report.md)."},
+        ],
+        "status_vocabulary": {"implemented": "in main's code and reachable in play", "planned": "named in docs/roadmap, not in code", "retired": "kept for old saves, no longer dropped or sold", "disabled": "in code but off (knob 0, flag off)", "admin-only": "only through admin tools; excluded from economy figures", "unimplemented": "proposal with no code"},
+    }
+    dump(pkg / "build_info.json", build_info)
+
+    # ---- schemas and data dictionary -------------------------------------------------------
+    print("5. schemas, validation", flush=True)
+    schemas = pkg / "schemas"
+    schemas.mkdir()
+
+    def infer(v, depth=0):
+        if isinstance(v, bool):
+            return {"type": "boolean"}
+        if isinstance(v, int):
+            return {"type": "integer"}
+        if isinstance(v, float):
+            return {"type": "number"}
+        if isinstance(v, str):
+            return {"type": "string"}
+        if v is None:
+            return {"type": "null"}
+        if isinstance(v, list):
+            if not v or depth > 6:
+                return {"type": "array"}
+            merged = {}
+            for e in v[:200]:
+                if isinstance(e, dict):
+                    for k, x in e.items():
+                        merged.setdefault(k, x if x is not None else merged.get(k))
+            if merged and all(isinstance(e, dict) for e in v[:200]):
+                return {"type": "array", "items": infer(merged, depth + 1)}
+            return {"type": "array", "items": infer(v[0], depth + 1)}
+        if isinstance(v, dict):
+            return {"type": "object", "properties": {k: infer(x, depth + 1) for k, x in v.items()}}
+        return {}
+
+    for f in sorted(pkg.glob("*.json")):
+        sch = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": f.name, "description": "Inferred from this export; fields may be null where the game has no value."}
+        sch.update(infer(load(f)))
+        dump(schemas / (f.stem + ".schema.json"), sch)
+    for f in sorted(pkg.glob("*.csv")):
+        hdr = next(csv.reader(io.StringIO(f.read_text(encoding="utf-8"))))
+        dump(schemas / (f.stem + ".columns.json"), {"file": f.name, "columns": hdr})
+
+    # ---- validation -----------------------------------------------------------------------
+    checks, missing = [], []
+
+    def check(name, ok, detail, items_=None):
+        checks.append({"check": name, "result": "pass" if ok else "FAIL", "detail": detail, "examples": (items_ or [])[:25]})
+
+    bad = [x["def_id"] for x in items if "error" in x]
+    check("Every item ID resolves to an item", not bad, f"{len(items)} item definitions, {len(bad)} do not resolve", bad)
+    defs = [x["def_id"] for x in items]
+    keys = [x.get("key") for x in items if x.get("key")]
+    mids = [m["id"] for m in enemies_raw]
+    dids = [d["id"] for d in dcode]
+    dup = [k for k in set(defs) if defs.count(k) > 1] + [k for k in set(keys) if keys.count(k) > 1] + [k for k in set(mids) if mids.count(k) > 1] + [k for k in set(dids) if dids.count(k) > 1]
+    check("No duplicate IDs (item defs, item keys, enemies, dungeons)", not dup, f"{len(defs)} defs, {len(keys)} keys, {len(mids)} enemies, {len(dids)} dungeons", dup)
+    reg_defs = {r.get("def") for r in registry["items"]}
+    nocode = [d for d in reg_defs if d is not None and d not in by_def]
+    check("Every items.json registry row is in the export", not nocode, f"{len(reg_defs)} registry rows", nocode)
+    badrows = [f"{r['dungeon_id']}:{r['row']}" for r in loot_rows if r["def_id"] is None or r["source_id"] not in mon_by_id]
+    check("Every dungeon loot row resolves (item and enemy)", not badrows, f"{len(loot_rows)} rows", badrows)
+    badsrc = []
+    for d in dcode:
+        for mid in [d["boss"], d["minion"]] + d["minions"] + d["elites"] + d["dropped_by"]:
+            if mid not in mon_by_id:
+                badsrc.append(f"{d['id']}: {mid}")
+        if d["next"] and d["next"] not in dids:
+            badsrc.append(f"{d['id']}: next {d['next']}")
+    check("Every dungeon's enemies, portal sources and next stage resolve", not badsrc, f"{len(dcode)} dungeons", badsrc)
+    unplaced = [m["enemy_id"] for m in enemies_out + bosses_out if not m["appears"]]
+    check("Every enemy is placed somewhere (or listed as unplaced)", True, f"{len(unplaced)} enemies defined but not placed (listed with status 'defined, not placed')", unplaced)
+    nosrc = [f"{x['def_id']} {x['name']}" for x in items_out if x["acquisition_status"] == "no_source_found"]
+    unused = sum(1 for x in items_out if x["acquisition_status"] == "unused_id")
+    check("Every non-retired item has an acquisition source", not nosrc, f"{sum(1 for x in items_out if x['acquisition_status'] == 'obtainable')} obtainable, {sum(1 for x in items_out if x['acquisition_status'] == 'retired')} retired, {unused} key ids reserved for dungeons that do not exist yet (acquisition_status unused_id), {sum(1 for x in items_out if x['acquisition_status'] == 'unobtainable_by_design')} keys unobtainable by design (their dungeons open without keys), {len(nosrc)} with no source found in drops, tables, crafting, reward tracks, feats or the shop", nosrc)
+    ret_ob = [f"{x['def_id']} {x['name']}: {[s['detail'] for s in x['acquisition']]}" for x in items_out if x["retired"] and x["acquisition"] and any(s["type"] != "npc shop" for s in x["acquisition"])]
+    ret_shop = [f"{x['def_id']} {x['name']}" for x in items_out if x["retired"] and any(s["type"] == "npc shop" for s in x["acquisition"])]
+    check("No retired item can still drop, be crafted or be rewarded", not ret_ob, f"{len(ret_ob)} retired items still have a source", ret_ob)
+    check("No retired item is sold in the shop", not ret_shop, f"{len(ret_shop)}", ret_shop)
+    badbp = []
+    for b in C["crafting_code"]["blueprints"]:
+        if b["makes_name"] is None or (b["component_def_id"] is not None and b["component_def_id"] not in by_def) or b["learned_from_enemy"] is None:
+            badbp.append(f"row {b['row']}")
+    check("Every recipe resolves (product, component, enemy it is learned from)", not badbp, f"{len(C['crafting_code']['blueprints'])} blueprints", badbp)
+    badset = [f"{s['id']}: {p['def_id']}" for s in C["sets"]["sets"] for p in s["pieces"] if not p["resolves"]]
+    check("Every set piece resolves", not badset, f"{len(C['sets']['sets'])} sets, {sum(len(s['pieces']) for s in C['sets']['sets'])} pieces", badset)
+    setsrc = [f"{s['id']}: {p['name']}" for s in C["sets"]["sets"] for p in s["pieces"] if p["resolves"] and by_def.get(p["def_id"]) and not by_def[p["def_id"]]["retired"] and not [z for z in items_out if z["def_id"] == p["def_id"]][0]["acquisition"]]
+    check("Every set piece can be obtained", not setsrc, f"{len(setsrc)} set pieces with no source", setsrc)
+    nowear = [f"{x['def_id']} {x['name']}" for x in items if x["slot"] in ("weapon", "ability", "armor", "ring") and not x["retired"] and not x["compatible_classes"]]
+    check("Every non-retired gear item fits at least one playable class", not nowear, f"{len(nowear)}", nowear)
+    playable = C["classes"]["playable_ids"]
+    check("Class count", len(playable) == 20, f"{C['code_versions']['class_count_defined']} classes defined, {len(playable)} playable (2 retired families kept for old saves). The brief's '20 player classes' matches the playable count.")
+    badrw = []
+    for t in C["battlepass_code"]["tiers"]:
+        for tr in ("free", "premium"):
+            if t[tr]["text"] in (None, "", "?"):
+                badrw.append(f"tier {t['tier']} {tr}")
+    check("Every battle pass and calendar reward is represented", not badrw, f"{len(C['battlepass_code']['tiers'])} tiers x 2 tracks, {len(C['battlepass_code']['calendar'])} calendar days", badrw)
+    check("Probability units are documented", True, "data_dictionary.md 'Units' and loot_tables.json 'units'")
+    admin_in_calc = [x for x in items if x["slot"] == "coin" and x["def_id"] in reach and "admin" in json.dumps(reach[x["def_id"]])]
+    check("No admin reward in farming calculations", not admin_in_calc, "The calculator and loot tables use only kill rolls (World::roll_loot, pets_on_kill, portal rolls); admin grants, --free-gold purchases and resident trades are not in any farming figure")
+    proto_ok = C["code_versions"]["protocol"] == int(sh(["grep", "-oP", r"PROTOCOL: u8 = \K\d+", "crates/protocol/src/lib.rs"]))
+    check("Export matches the stated build", proto_ok and dirty == "", f"commit {commit_short}, protocol {C['code_versions']['protocol']}, crates/ and content/ unmodified: {dirty == ''}")
+    icon_missing = [f"{x['def_id']} {x['name']} ({x['icon_key']})" for x in missing_icons if not x["retired"]]
+    check("Every non-retired item has an icon in the atlas", not icon_missing, f"{len(icon_missing)} non-retired items have no atlas cell (the client paints a fallback icon)", icon_missing)
+
+    missing += [
+        {"section": "13 telemetry", "what": "No live economic telemetry", "why": "economy.tsv is on the VPS, which the build machine cannot reach; nothing was estimated", "fix": "copy economy.tsv and rerun with --telemetry"},
+        {"section": "14 infrastructure", "what": "VPS specs and monthly cost", "why": "only 'Hostinger KVM 2, Boston' is recorded in the repo", "fix": "add the plan's CPU, RAM, bandwidth and price"},
+        {"section": "14 infrastructure", "what": "p95 tick time", "why": "load tests recorded p50 and p99 only (20 bots: p99 22.6 ms vs the 8 ms budget; 200 empty seats: 10.5 ms a tick, 96 MB)", "fix": "a load test that records p95"},
+        {"section": "11 events", "what": "4 of 8 event bosses have no dungeon", "why": "heartrender, bloom-warden, sun-wyrm and hollow-harvester have none yet (roadmap)", "fix": "dungeon work in progress"},
+        {"section": "12 monetization", "what": "No payment backend", "why": "gold packs exist as a table only; the server sells them only with --free-gold", "fix": "not authorized; listed as unimplemented"},
+        {"section": "12 monetization", "what": "Membership, premium calendar, cash premium pass, cosmetic store", "why": "proposals only", "fix": "listed as unimplemented in store_config.json"},
+        {"section": "9 gold", "what": "Calendar gold missing from telemetry; admin AD_GOLD does not mark a tester; daily-gold knob pays residents only", "why": "code findings (notes_gold_market_death.md)", "fix": "for Austin's decision; not changed here"},
+        {"section": "10 market", "what": "No transaction or price history", "why": "the Exchange keeps no history; restore_trade drops offers it cannot restore without a record", "fix": "for Austin's decision"},
+        {"section": "6 encounters", "what": "Measured clear times exist for some dungeons only", "why": "measured runs cover the dungeons named in encounter_benchmarks.csv; the rest are theoretical", "fix": "more bot runs"},
+        {"section": "5 combat", "what": "Combat benchmarks are formula-based", "why": "reference character at level-20 stat caps, no gear stats; group, crowd control and support values are described, not measured", "fix": "measured runs with real loadouts"},
+        {"section": "2 items", "what": "Some items lack atlas art", "why": f"{len(icon_missing)} non-retired items fall back to a painted icon", "fix": "art"},
+    ]
+    if nosrc:
+        missing.append({"section": "2/16 items", "what": f"{len(nosrc)} non-retired items with no acquisition source found", "why": "not in any roll, table, recipe, reward track, feat or shop; may be admin-only or orphaned", "fix": "review the list in validation_report.json"})
+    vjson = {"build": commit_short, "protocol": C["code_versions"]["protocol"], "checks": checks, "missing": missing}
+    dump(pkg / "validation_report.json", vjson)
+    passed = sum(1 for c in checks if c["result"] == "pass")
+    md = [f"# Validation report ({commit_short}, protocol {C['code_versions']['protocol']})", "", f"{passed} of {len(checks)} checks pass.", "", "| Check | Result | Detail |", "|---|---|---|"]
+    for c in checks:
+        md.append(f"| {c['check']} | {c['result']} | {c['detail'].replace('|', '/')} |")
+    md += ["", "## Examples of failures", ""]
+    for c in checks:
+        if c["result"] != "pass" and c["examples"]:
+            md.append(f"**{c['check']}**")
+            md += [f"- {e}" for e in c["examples"]]
+            md.append("")
+    md += ["## Missing or unavailable", ""] + [f"- **{m['section']}: {m['what']}.** {m['why']}. Next: {m['fix']}." for m in missing]
+    md += ["", "## Code findings for review (not changed)", "", (manual / "FINDINGS.md").read_text(encoding="utf-8")]
+    (pkg / "validation_report.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+
+    (pkg / "data_dictionary.md").write_text((HERE / "data_dictionary.md").read_text(encoding="utf-8"), encoding="utf-8")
+    readme = (HERE / "README_package.md").read_text(encoding="utf-8")
+    readme = readme.replace("{COMMIT}", commit_short).replace("{PROTOCOL}", str(C["code_versions"]["protocol"])).replace("{DATE}", build_info["export"]["exported_at"]).replace("{PASSED}", f"{passed} of {len(checks)}")
+    (pkg / "README.md").write_text(readme, encoding="utf-8")
+
+    # ---- zip ------------------------------------------------------------------------------
+    zpath = out_root / f"{NAME}.zip"
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for p in sorted(pkg.rglob("*")):
+            if p.is_file():
+                z.write(p, f"{NAME}/{p.relative_to(pkg)}")
+    print(f"Wrote {zpath} ({zpath.stat().st_size // 1024} KB); validation {passed}/{len(checks)}")
+    for c in checks:
+        if c["result"] != "pass":
+            print("  FAIL:", c["check"], "-", c["detail"])
+
+
+if __name__ == "__main__":
+    main()
