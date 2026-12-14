@@ -349,6 +349,9 @@ pub struct Game {
     /// Server tick the newest local input lands on, minus the local tick count.
     lead: Option<f64>,
     serial: u32,
+    /// Where the server last said we stand (kernel units): records' wrapped positions are read
+    /// nearest it (`near16`, protocol 98).
+    anchor: (i32, i32),
     fire_cd: u16,
     pub ability_cd: u16,
     pub channeling: bool,
@@ -479,6 +482,7 @@ impl Game {
             clock: None,
             lead: None,
             serial: 0,
+            anchor: (0, 0),
             fire_cd: 0,
             ability_cd: 0,
             channeling: false,
@@ -961,6 +965,9 @@ impl Game {
             _ => target,
         });
 
+        // Records' positions are read nearest the server's own record of where we stand.
+        self.anchor = (me.x, me.y);
+
         // Entity records, cell by cell.
         let mut keyed: Vec<(u8, u8)> = Vec::new();
         let segs = b.get(SNAP_HEAD).copied().unwrap_or(0);
@@ -997,7 +1004,8 @@ impl Game {
 
         for rec in b[at.min(b.len())..].chunks_exact(VOLLEY_BYTES).take(volleys) {
             let v = VolleyMsg::decode(rec);
-            let (x, y) = (v.x as f32 / 16.0, v.y as f32 / 16.0);
+            let (wx, wy) = (near16(v.x, self.anchor.0), near16(v.y, self.anchor.1));
+            let (x, y) = (wx as f32 / 16.0, wy as f32 / 16.0);
             let hostile = v.flags & VF_HOSTILE != 0;
             // An ability this client already drew when the key was pressed.
             self.pets.on_volley(x, y, v.flags, v.base, arrival);
@@ -1015,7 +1023,7 @@ impl Game {
                 }
             }
             self.vols.push(Vol {
-                origin: V2::new((v.x as Fx) << 8, (v.y as Fx) << 8),
+                origin: V2::new(wx << 8, wy << 8),
                 start: t - v.age as f64,
                 base: v.base,
                 spread: v.spread,
@@ -1137,7 +1145,8 @@ impl Game {
         if r.id == self.id {
             return;
         }
-        let (x, y) = (r.x as f32 / 16.0, r.y as f32 / 16.0);
+        let (wx, wy) = (near16(r.x, self.anchor.0), near16(r.y, self.anchor.1));
+        let (x, y) = (wx as f32 / 16.0, wy as f32 / 16.0);
         if r.is_device() {
             // A device is no player and no monster: it only stands (or flies) and is drawn.
             if r.hp31() == 0 {
@@ -1221,7 +1230,7 @@ impl Game {
             }
             let w = &class(r.class()).weapon;
             self.vols.push(Vol {
-                origin: V2::new((r.x as Fx) << 8, (r.y as Fx) << 8),
+                origin: V2::new(wx << 8, wy << 8),
                 start: tick,
                 base: r.aim(),
                 spread: w.spread,

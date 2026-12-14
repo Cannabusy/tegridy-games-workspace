@@ -104,7 +104,7 @@ fn cell_of(side: i32, x: Fx, y: Fx) -> usize {
 
 #[inline]
 fn wire(v: Fx) -> u16 {
-    (v >> 8).clamp(0, 65535) as u16
+    wire16(v)
 }
 
 /// An entity's record as one number: x, y in 1/16 tile, then its 16 state bits.

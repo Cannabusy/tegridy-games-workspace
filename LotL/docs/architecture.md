@@ -97,8 +97,10 @@ hideout. Nothing of one place is drawn, put on the minimap or replicated in anot
                                                                        │ slots, last slot = hideout
 ```
 Five realms (Austin 2026-12-12: 5 x `REALM_CAP` 200 = `WORLD_CAP` 1,000), `SQUARE_COLUMNS` 3.
-The map side at 200 seats is about 3,700 tiles, under the wire's 4,096-tile limit (positions
-are u16 in 1/16 tile; pinned by `a_full_realm_opens_the_next`). Islands are built side by side
+The map side at 200 seats is about 3,700 tiles. Snapshot and volley positions no longer limit
+it (protocol 98: a wrapping u16 in 1/16 tile, read nearest the viewer); ground bags and the
+portal list still carry absolute u16 tiles, so the map stays under 4,096 tiles until stage C or
+D of ARCHITECTURE-SPEC.md 4b (pinned by `a_full_realm_opens_the_next`). Islands are built side by side
 on threads (`Terrain::generate_with`).
 
 - **Seeing**: `Terrain::bounds(space)` / `Terrain::seen(x, y, space)` give the square (or pocket)

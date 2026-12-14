@@ -1,7 +1,9 @@
 //! The game wire protocol: every message a client and the world server exchange.
 //!
-//! All numbers are little-endian. Positions in snapshots are 1/16 of a tile in a u16; a
-//! client's own position is sent exactly, in kernel fixed-point (4096 units per tile).
+//! All numbers are little-endian. Positions in snapshots are 1/16 of a tile in a u16 that
+//! wraps every 4,096 tiles (`wire16`), read as the value nearest the receiver's own position
+//! (`near16`); a client's own position is sent exactly, in kernel fixed-point (4096 units per
+//! tile).
 //! There are no developer messages here, and there never will be: tooling has its own protocol.
 //!
 //! Sizes are part of the contract and pinned by tests. Every byte on a common message is
@@ -17,7 +19,24 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 97;
+pub const PROTOCOL: u8 = 98;
+
+/// A kernel position (4,096 units a tile) as it goes on the wire in snapshots and volleys:
+/// 1/16 tile in a u16 that wraps every 4,096 tiles (protocol 98). Nothing is sent farther
+/// than a few cells from its viewer, so the receiver can always tell which wrap is meant
+/// (`near16`), and no map or realm size limits positions any more.
+#[inline]
+pub const fn wire16(v: i32) -> u16 {
+    (v >> 8) as u16
+}
+
+/// Read a `wire16` position as the one, in 1/16 tile, nearest `anchor` (a kernel position:
+/// the receiver's own, exact from the snapshot head). Right for anything within 2,048 tiles.
+#[inline]
+pub const fn near16(w: u16, anchor: i32) -> i32 {
+    let a = anchor >> 8;
+    a + w.wrapping_sub(a as u16) as i16 as i32
+}
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -544,4 +563,15 @@ mod tests {
         assert_eq!(b.len(), SNAP_HEAD);
         assert_eq!(read_snap_head(&b), Some((4242, me, 12, 3)));
     }
+    #[test]
+    fn positions_wrap_and_read_back_nearest_the_viewer() {
+        // Protocol 98: any map size, as long as what is sent is near the viewer.
+        let t = |tiles: i32| tiles * 4096;
+        for (me, it) in [(t(10), t(12) + 300), (t(5_000), t(5_010)), (t(4_100), t(4_090)), (t(70_000), t(69_990) + 17), (t(2), 0)] {
+            assert_eq!(near16(wire16(it), me), it >> 8, "{me} {it}");
+        }
+        // Inside 4,096 tiles the bytes are what they always were.
+        assert_eq!(wire16(t(3_000) + 2_048), (t(3_000) + 2_048 >> 8) as u16);
+    }
+
 }

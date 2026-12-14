@@ -253,3 +253,12 @@ Notes for the audit:
   dungeon idle times) are first picks for Austin to tune.
 - Next: stage A (server only), then B. The event boss dungeons for Vaela, the Thornmother,
   Solgarath and the Hollow Harvester (M5) and phase 8 dungeons 14-19 are still open.
+
+## 11. Instance plan stage B: positions read nearest the viewer (M7), 2026-12-14 (protocol 98)
+
+Files: `protocol/src/lib.rs` (`wire16`, `near16`, PROTOCOL 98, test
+`positions_wrap_and_read_back_nearest_the_viewer`), `server/src/frame.rs` (`wire` wraps
+instead of clamping), `client/src/game.rs` (`anchor` from the snapshot head; entity records and
+volleys read with `near16`), `bots/src/main.rs` (same). Docs: protocol.md row 98,
+ARCHITECTURE-SPEC.md 4b.4 and the stage table, architecture.md "The map and instances",
+Register 3 M7. To audit: ground bags and portals still absolute (by design until stage C/D).

@@ -2864,3 +2864,23 @@ realms with 20 rings, folding in `lotl/world-20-rings-wip`; E: `realm_names`; F:
 stepping; G: gateway and instance hosts, later). Register 3 M7 and M8; M3 updated;
 architecture.md notes the change; main-chat-work-log.md section 10. No code or protocol
 change in this commit.
+
+## Stage B of the instance plan: positions read nearest the viewer (2026-12-14, main chat, protocol 98)
+
+First code stage of ARCHITECTURE-SPEC.md 4b (Register 3 M7). Snapshot entity records and
+volley origins keep their 1/16-tile u16 positions, but the u16 now wraps every 4,096 tiles
+(`protocol::wire16`, used by `frame.rs` `wire`), and receivers read each as the value nearest
+their own exact position from the snapshot head (`protocol::near16`: the client's
+`Game::anchor`, the headless bots). Inside 4,096 tiles the bytes are exactly what they were;
+past it, what is in view still reads right, so this part of the wire no longer limits map or
+realm size. Ground bags (`S_INV`) and portals (`S_PORTALS`) still carry absolute u16 tiles
+(the map stays under 4,096 tiles until stage C or D). The design section now describes the
+wrap instead of per-viewer offsets: records are still built once per tick and copied to every
+viewer. Protocol 98 (protocol.md); architecture.md updated.
+
+Tests: full suite, 0 failed; new `positions_wrap_and_read_back_nearest_the_viewer`
+(protocol). Headless check: 20 bots on a local server, all in, 15 snapshots a second each,
+11 records a snapshot, none dropped. Its tick p99 check read 8.8-8.9 ms against the 8 ms
+budget on this 4-core cloud machine; the protocol 97 server measured 9.3 ms there with nobody
+playing, so that is the machine, not this change (the change only drops a clamp). Bots of
+protocol 98 are refused by a protocol 97 server, as they should be.

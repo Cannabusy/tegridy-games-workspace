@@ -66,7 +66,7 @@ fn rand(state: &mut u64) -> u64 {
 }
 
 /// Fold a snapshot's records into the bot's picture of nearby monsters. Returns the record count.
-fn for_each_entity_count(snap: &[u8], known: &mut HashMap<u16, (f64, f64)>) -> u64 {
+fn for_each_entity_count(snap: &[u8], me: (i32, i32), known: &mut HashMap<u16, (f64, f64)>) -> u64 {
     let mut n = 0;
     for_each_entity(snap, |e| {
         n += 1;
@@ -74,7 +74,7 @@ fn for_each_entity_count(snap: &[u8], known: &mut HashMap<u16, (f64, f64)>) -> u
             if e.hp31() == 0 {
                 known.remove(&e.id);
             } else {
-                known.insert(e.id, (e.x as f64 / 16.0, e.y as f64 / 16.0));
+                known.insert(e.id, (near16(e.x, me.0) as f64 / 16.0, near16(e.y, me.1) as f64 / 16.0));
             }
         }
     });
@@ -227,7 +227,7 @@ impl Bot {
                     // Remember the monsters in view (a snapshot only lists what changed), and aim
                     // at the nearest.
                     let known = &mut self.known;
-                    self.entities += for_each_entity_count(b, known);
+                    self.entities += for_each_entity_count(b, (me.x, me.y), known);
                     let (mx, my) = (me.x as f64 / UNITS, me.y as f64 / UNITS);
                     known.retain(|_, m| (m.0 - mx).hypot(m.1 - my) < 24.0);
                     self.nearest = known.values().copied().min_by(|a, b| (a.0 - mx).hypot(a.1 - my).total_cmp(&(b.0 - mx).hypot(b.1 - my)));

@@ -143,5 +143,5 @@ Word for word in `main-chat-work-log.md` section 10. Design: ARCHITECTURE-SPEC.m
 
 | # | Requirement | Status |
 |---|---|---|
-| M7 | Every realm, Pocket Dim and dungeon its own instance with its own coordinates, not one flat map per world; scale to 20,000+ players (instances able to move to other threads, then other processes or machines); network efficiency and reliable connections first | Designed (2026-12-14, ARCHITECTURE-SPEC.md 4b); to build in stages A-G on `main` |
+| M7 | Every realm, Pocket Dim and dungeon its own instance with its own coordinates, not one flat map per world; scale to 20,000+ players (instances able to move to other threads, then other processes or machines); network efficiency and reliable connections first | In progress: designed (ARCHITECTURE-SPEC.md 4b); stage B built (protocol 98, positions read nearest the viewer, automated test); stages A, C-G next |
 | M8 | Realms fully procedurally generated, harder outward from the entrance up to danger 20, as large as needed; lore names for realms that weight their biomes, modifiers and procgen seed | Designed (4b.8); built at stages D (chunks, 20 rings) and E (`realm_names`) |
