@@ -120,3 +120,25 @@ that calculator to test through all current enemy drop rates"
 
 Recorded as Register 3 items M1-M6 in consolidated-requirements.md. Release of Primordial Grove
 is held (M1).
+
+## 6. Grove beasts on real art (M2), 2026-12-14
+
+**Changed:** `content/skins.json` gains four rigs and five skins: `grove-ancient-stag`
+(pet sheet `beast-stag`, 1.25x), `grove-first-beast-bear` (`beast-grizzly`),
+`grove-thornbeast` (`dino-stegosaurus`), `grove-wild-guardian` (`beast-mammoth`), and
+`grove-first-beast-wolf` (the Dire Wolf art, 1.45x, darker). `content/enemies.json`: the
+`skin` field of thornbeast, wild-guardian, the-ancient-stag, the-first-beast and
+the-first-beast-bear now names them (rows edited in place; no id, row or order change).
+New `tools/beast_skins.py` (adds the pet-sheet rigs; skips ids already there) and test
+`crates/draw/tests/enemy_art.rs` (every enemy skin draws; it fails if a folder or file
+name is wrong). Server-only content plus a test: no protocol bump.
+
+**Checked:** 326 tests pass; a headless client against a local server warms every skin with
+no sheet problems; a side-by-side picture at game scale checked size and foot placement
+against the Dire Wolf and War Rhino.
+
+**Still missing (Austin's art):** a bird of prey for Sky Predator and the First Beast's bird
+form (still `imp`); pictures for shots `thorn`, `feather` and devices `bramble-thicket`,
+`elder-root`, `grave-mist`, `royal-banner`. The repo and Austin's other GitHub repositories
+have none; the asset archives in his "Land of the Lost" project are too large to open from
+here. The Keep's undead knight and skeleton skins are real art that fits, so they stay.

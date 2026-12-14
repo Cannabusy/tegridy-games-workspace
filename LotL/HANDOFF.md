@@ -2809,3 +2809,14 @@ no UI text. Logged in `docs/main-chat-work-log.md` section 2.
 - Austin's 16:24 UTC directions (no release until finished, no placeholder art, world regions to
   danger 20, elites dropping high-tier portals, one dungeon per event boss, story basis) are
   Register 3 M1-M6 and log section 5.
+
+---
+
+## 2026-12-14 (main chat): Grove beasts drawn from the pet animal sheets
+
+Austin asked for no stand-in sprites (Register 3 M2). The Primordial Grove's stag, primal bear,
+thornbeast and wild guardian now use the animal and dinosaur sheets pets already ship, through
+new rigs made by `tools/beast_skins.py`; the First Beast's wolf form is a larger, darker Dire
+Wolf. New test `crates/draw/tests/enemy_art.rs` checks that every enemy skin draws. Birds,
+shot and device pictures are still missing: see `docs/asset-mapping.md` and section 6 of
+`docs/main-chat-work-log.md`. No protocol bump (content and a test only).

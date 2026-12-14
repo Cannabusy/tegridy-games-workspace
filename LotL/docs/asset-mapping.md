@@ -313,19 +313,30 @@ Thunder/Ice/Smoke/Fire/Hit_Effect, Holy_VFX, Acid_VFX, GameFX) were not used.
 
 Potion of Recall (protocol 94): drawn stand-in icon, key `recall` (`tools/make_plan.py`). Status: missing, stand-in in use.
 
-## Primordial Grove stand-ins (2026-12-14, main chat)
+## Primordial Grove and Crownless Keep art (2026-12-14, main chat)
 
-Missing art, all drawn with stand-ins until Austin picks real pictures:
+Austin (2026-12-14): no stand-ins; use the art already uploaded. The Grove's beasts now use the
+animal and dinosaur sheets that pets already ship (`sprites/pets/<name>-{idle,walk,run,attack}.png`,
+eight frames a row, eight facings from facing right, clockwise). `tools/beast_skins.py` adds one
+rig and skin per sheet; nothing is copied. Those packs have no hurt, cast or death clips: a hurt
+beast keeps its idle, a casting one its attack, and the corpse fades on its idle frame.
+`crates/draw/tests/enemy_art.rs` checks that every enemy skin draws.
 
-| What | Stand-in now | Needs |
+| What | Art now | Status |
 |---|---|---|
-| Dire Wolf (also The First Beast, wolf form) | skin `dire-wolf` | fine as is, or a larger alpha wolf for the boss |
-| Thornbeast | `beast-boar` | a thorned beast |
-| Wild Guardian | `golem` | a wood or moss guardian |
-| Sky Predator, The First Beast (bird form) | `imp` | a great bird of prey |
-| The Ancient Stag | `war-rhino` | a giant stag |
-| The First Beast (bear form) | `beast-brown-bear` | a larger primal bear |
-| Shots `thorn`, `feather` | plain shapes | shot pictures |
-| Devices `bramble-thicket`, `elder-root` | plain markers | `dv-` pictures |
-| Fallen Knight, Royal Archer, Grave Mage, Executioner, Spectral Soldier, The Usurper, The Fallen King (Crownless Keep) | black-knight, shade-archer, skeleton-mage, skeleton-berserker, grave-knight, dread-knight, death-lord | Austin (2026-12-14): use unused archive art, no stand-ins (Register 3 M2) |
-| Devices `grave-mist`, `royal-banner` | plain markers | `dv-` pictures |
+| Dire Wolf | skin `dire-wolf` | real art |
+| The First Beast, wolf form | `grove-first-beast-wolf`: the Dire Wolf art, 1.45x, darker | real art |
+| The First Beast, bear form | `grove-first-beast-bear`: pet sheet `beast-grizzly`, 3 tiles tall | real art |
+| The Ancient Stag | `grove-ancient-stag`: pet sheet `beast-stag`, 1.25x | real art |
+| Thornbeast | `grove-thornbeast`: pet sheet `dino-stegosaurus` | real art |
+| Wild Guardian | `grove-wild-guardian`: pet sheet `beast-mammoth` | real art |
+| Sky Predator, The First Beast (bird form) | `imp` | missing: no bird of prey in the repo; needs Austin's bird sheets from the archives |
+| Shots `thorn`, `feather` | plain shapes | missing |
+| Devices `bramble-thicket`, `elder-root` | plain markers | missing |
+| Fallen Knight, Royal Archer, Grave Mage, Executioner, Spectral Soldier, The Usurper, The Fallen King | black-knight, shade-archer, skeleton-mage, skeleton-berserker, grave-knight, dread-knight, death-lord | real undead knight and skeleton art that fits the Keep; kept |
+| Devices `grave-mist`, `royal-banner` | plain markers | missing |
+
+The asset archives (Herosmith and 2D packs) sit in Austin's "Land of the Lost" project
+library, hundreds of MB each, too large to open from the main chat. Austin's other GitHub
+repositories were searched too (2026-12-14): no bird art there. Bird sheets and device pictures
+need those archives, or Austin uploading the few files.

@@ -8109,6 +8109,226 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "grove-ancient-stag",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        66
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 19,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "beast-stag-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "beast-stag-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "beast-stag-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "beast-stag-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "grove-first-beast-bear",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        69
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 16,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "beast-grizzly-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "beast-grizzly-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "beast-grizzly-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "beast-grizzly-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "grove-thornbeast",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        51
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 19,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "dino-stegosaurus-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "dino-stegosaurus-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "dino-stegosaurus-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "dino-stegosaurus-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "grove-wild-guardian",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        103
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 28,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "beast-mammoth-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "beast-mammoth-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "beast-mammoth-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "beast-mammoth-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -9464,6 +9684,66 @@
         {
           "folder": "chars/hero-druid",
           "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "grove-ancient-stag",
+      "rig": "grove-ancient-stag",
+      "scale": 1.25,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "grove-first-beast-bear",
+      "rig": "grove-first-beast-bear",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#D8C8B8",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "grove-thornbeast",
+      "rig": "grove-thornbeast",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "grove-wild-guardian",
+      "rig": "grove-wild-guardian",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "grove-first-beast-wolf",
+      "rig": "dire-wolf",
+      "scale": 1.45,
+      "layers": [
+        {
+          "folder": "chars/dire-wolf",
+          "tint": "#B8A8A0",
           "gain": 1
         }
       ]

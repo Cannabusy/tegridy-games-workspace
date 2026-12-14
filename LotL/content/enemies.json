@@ -3130,7 +3130,7 @@
   {
     "id": "thornbeast",
     "name": "Thornbeast",
-    "skin": "beast-boar",
+    "skin": "grove-thornbeast",
     "hp": 135,
     "reward": 135,
     "radius": 0.65,
@@ -3152,7 +3152,7 @@
   {
     "id": "wild-guardian",
     "name": "Wild Guardian",
-    "skin": "golem",
+    "skin": "grove-wild-guardian",
     "hp": 170,
     "reward": 150,
     "radius": 0.75,
@@ -3197,7 +3197,7 @@
   {
     "id": "the-ancient-stag",
     "name": "The Ancient Stag",
-    "skin": "war-rhino",
+    "skin": "grove-ancient-stag",
     "boss": true,
     "hp": 600,
     "reward": 800,
@@ -3234,7 +3234,7 @@
   {
     "id": "the-first-beast",
     "name": "The First Beast",
-    "skin": "dire-wolf",
+    "skin": "grove-first-beast-wolf",
     "boss": true,
     "hp": 1500,
     "reward": 2200,
@@ -3272,7 +3272,7 @@
   {
     "id": "the-first-beast-bear",
     "name": "The First Beast",
-    "skin": "beast-brown-bear",
+    "skin": "grove-first-beast-bear",
     "boss": true,
     "hp": 1900,
     "reward": 2200,
