@@ -2691,6 +2691,12 @@ docs/asset-mapping.md "Food icons".
   in encounters.rs compares). Dungeon row `status` = ladder id, set by hand with evidence.
   After any content change: `server --content-report --content content > docs/content-status.md`.
 
+## 2026-12-14: admin free shop and god mode (protocol 93)
+
+- `/admin` Items tab (client `admin.rs` `shop_list`, built from `item::all_defs()`, nothing to
+  maintain), `AD_GIVE` -> `World::admin_give`; `AD_GOD` -> `Character.god` (Invincible every
+  tick, full health and mana; save field `god=1`). docs/dev-client.md.
+
 ### 2026-12-14: real effects for shots and devices (art thread)
 - Austin: swap placeholder projectile sprites and effects for real VFX from his packs.
   `tools/import_vfx.py` (PVFX Foundry, CC0) gives 13 shots a picture (10 had none; axe-cleave,

@@ -74,6 +74,12 @@ pub const AD_QUARANTINE: u8 = 22;
 pub const AD_RELEASE: u8 = 23;
 /// Remove the target's quarantined item number `arg` for good (the false copy).
 pub const AD_DISCARD: u8 = 24;
+/// Turn the target's god mode on (`arg` 1) or off (0): nothing hurts them, health and mana
+/// stay full. For testing.
+pub const AD_GOD: u8 = 25;
+/// The free shop: put design `arg & 0xFFFFF` (`item::DefId`) in the target's pack,
+/// `(arg >> 20) + 1` of it where it stacks.
+pub const AD_GIVE: u8 = 26;
 /// A mute's time left when it never ends on its own.
 pub const MUTE_FOREVER: u32 = u32::MAX;
 
@@ -152,6 +158,8 @@ pub struct PanelPlayer {
     pub muted: u32,
     /// Their account is on the admin list.
     pub admin: bool,
+    /// God mode is on for them (`AD_GOD`).
+    pub god: bool,
 }
 
 /// What the panel shows.
@@ -200,7 +208,7 @@ impl Panel {
             text(&mut out, &p.name, 32);
             text(&mut out, &p.place, 32);
             out.extend_from_slice(&p.muted.to_le_bytes());
-            out.push(p.admin as u8);
+            out.push(p.admin as u8 | (p.god as u8) << 1);
         }
         out.push(self.bans.len().min(PANEL_BANS) as u8);
         for b in self.bans.iter().take(PANEL_BANS) {
@@ -255,7 +263,8 @@ impl Panel {
             let level = u16_at(&mut at)?;
             let (name, place) = (text(&mut at)?, text(&mut at)?);
             let muted = u32_at(&mut at)?;
-            p.players.push(PanelPlayer { ch, class, level, name, place, muted, admin: byte(&mut at)? != 0 });
+            let flags = byte(&mut at)?;
+            p.players.push(PanelPlayer { ch, class, level, name, place, muted, admin: flags & 1 != 0, god: flags & 2 != 0 });
         }
         for _ in 0..byte(&mut at)? {
             p.bans.push(text(&mut at)?);
@@ -306,7 +315,7 @@ mod tests {
 
         let p = Panel {
             me: 3,
-            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into(), muted: 0, admin: true }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into(), muted: 3600, admin: false }],
+            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into(), muted: 0, admin: true, god: true }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into(), muted: 3600, admin: false, god: false }],
             bans: vec!["spammer".into()],
             mutes: vec![("bob".into(), 3600), ("loud".into(), MUTE_FOREVER)],
             reports: vec!["2026-12-11 10:00  bob  Realm 1 (20, 30)  stuck in a wall".into()],
