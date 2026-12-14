@@ -101,9 +101,11 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    the whole damage pipeline with documented order and rounding, regen knobs.
 2. **Shared primitives** (in progress). Done (protocol 54): devices, one system for summons,
    turrets, decoys, traps, thrown and fused explosives, totems, auras, cleanse and triggers
-   (gameplay.md "Devices"). Open: transformations (also Hexed), chain attacks, hold and
-   release, secondary attacks, stateful bullets (homing, beams), per-encounter projectile
-   budgets, a dev-client page to place and edit devices.
+   (gameplay.md "Devices"). Protocol 55: forms, one transformation system (gameplay.md
+   "Forms"), with Hexed, Time Locked, Temporal Slow and Banished on a 64-bit status mask.
+   Open: chain attacks, hold and release, secondary attacks, stateful bullets (homing,
+   beams), per-encounter projectile budgets, form looks for other players (needs art and a
+   wire field), dev-client pages to place and edit devices and forms.
 3. **Class abilities**: all twenty (Soldier = grenades + chained explosives + tactical
    support; Summoner minions by equipped ability; Druid one form per charm).
 4. **Enemy and boss toolkit**: movements, attack patterns, encounter state machine, shields,

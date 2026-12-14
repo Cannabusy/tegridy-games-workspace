@@ -2135,3 +2135,22 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Known limits: decoys only divert enemies that already fight someone; bosses ignore them. A
   device's own bullets are not predicted by the owner's client (drawn from the event).
 - Tests: `cargo test -p lw-kernel --test devices` (6), results in gameplay.md "Devices".
+
+### 2026-12-14: phase 2, forms and temporal effects (protocol 55)
+
+- `status::Mask` is u64 everywhere (shared, kernel, monster `immune`, wire: snapshot head
+  57 bytes). `COUNT` 34: Time Locked, Temporal Slow, Banished, Hexed (rules in `RULES`,
+  `LOCKS`, `HARD`; `frozen`, `untouchable`, `move_speed`, `fire`, `can_fire`, `can_cast`).
+- Monsters: `inflict_monster` shares `stasis_free` between Stasis, Time Locked and Banished;
+  Banished drops the target and friendly bullets skip it; Temporal Slow skips the engaged
+  step every other tick.
+- Forms: `shared/src/form.rs`, world.json `forms` (four rows), `Content::form` / `form_id` /
+  `hex_form`; `Character.form`, `form_until`, `form_hexed`; applied in the character step
+  (speed, fire period, weapon shot, damage, cast gate), `hurt_character_by` (Defence) and the
+  hostile-bullet inflict (immunity). `Ability.form` hook; `World::transform` and
+  `afflict_character` for tests and tools. `SelfState.form` for the owner's prediction.
+- Client: `Game::form()`, speed and fire period through `lw_shared::form`, no predicted
+  volley while a form has its own weapon (drawn from the server's event), own skin override.
+- Known limits: other players do not see someone else's form look (needs art and a wire
+  field; their bullets are right). No class or enemy uses forms or the new effects yet.
+- Tests: `cargo test -p lw-kernel --test forms` (3), results in gameplay.md.

@@ -24,4 +24,4 @@ pub mod nav;
 pub mod seats;
 pub mod world;
 
-pub use lw_shared::{class, content, device, dummy, dungeon, fx, gather, item, journey, live, monster, pet, rng, shot, status, terrain, town, tune, workshop};
+pub use lw_shared::{class, content, device, dummy, dungeon, form, fx, gather, item, journey, live, monster, pet, rng, shot, status, terrain, town, tune, workshop};

@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 54;
+pub const PROTOCOL: u8 = 55;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -168,7 +168,7 @@ pub const VF_DEVICE: u8 = 0x80;
 pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
 pub const VOLLEY_BYTES: usize = 13;
-pub const SNAP_HEAD: usize = 52;
+pub const SNAP_HEAD: usize = 57;
 /// The head, then the seed of each realm's island (u64 x 5), then the camps.
 pub const WELCOME_HEAD: usize = 28;
 pub const WELCOME_SEEDS: usize = 8 * 5;
@@ -244,7 +244,9 @@ pub struct SelfState {
     /// Inputs waiting on the server: its jitter buffer for this player.
     pub queue: u8,
     /// Status effects on the player, one bit each (`lw_shared::status`).
-    pub status: u32,
+    pub status: u64,
+    /// The form the player is in (`lw_shared::form`: 0 none, else the row plus one).
+    pub form: u8,
 }
 
 pub fn write_snap_head(out: &mut Vec<u8>, tick: u32, s: &SelfState, entities: u16, volleys: u16) {
@@ -265,8 +267,10 @@ pub fn write_snap_head(out: &mut Vec<u8>, tick: u32, s: &SelfState, entities: u1
     out.push(s.class);
     out.extend_from_slice(&s.stats);
     out.push(s.queue);
-    out.extend_from_slice(&s.status.to_le_bytes());
+    out.extend_from_slice(&(s.status as u32).to_le_bytes());
     out.extend_from_slice(&((s.gold >> 32) as u32).to_le_bytes());
+    out.extend_from_slice(&((s.status >> 32) as u32).to_le_bytes());
+    out.push(s.form);
 }
 
 /// Returns (tick, own state, entity count, volley count).
@@ -293,7 +297,8 @@ pub fn read_snap_head(b: &[u8]) -> Option<(u32, SelfState, usize, usize)> {
         class: b[36],
         stats: [b[37], b[38], b[39], b[40], b[41], b[42]],
         queue: b[43],
-        status: i32at(44) as u32,
+        status: i32at(44) as u32 as u64 | (i32at(52) as u32 as u64) << 32,
+        form: b[56],
     };
     Some((i32at(1) as u32, s, u16at(28) as usize, u16at(30) as usize))
 }
@@ -487,7 +492,7 @@ mod tests {
         assert_eq!(VolleyMsg::decode(&b), v);
 
         b.clear();
-        let me = SelfState { status: 0x8_0401, x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 6_000_001_234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };
+        let me = SelfState { form: 3, status: 0x21_0008_0401, x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 6_000_001_234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };
         write_snap_head(&mut b, 4242, &me, 12, 3);
         assert_eq!(b.len(), SNAP_HEAD);
         assert_eq!(read_snap_head(&b), Some((4242, me, 12, 3)));

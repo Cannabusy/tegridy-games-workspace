@@ -218,7 +218,7 @@ impl World {
         self.mon_grid.around(pos, range, |id| {
             let m = &mons[id as usize];
             let d = m.pos.dist2(pos);
-            if m.respawn_at == 0 && d < best.0 && !status::has(status::mask(&m.status), status::STASIS) && map.line_open(pos, m.pos, 0, false) {
+            if m.respawn_at == 0 && d < best.0 && !status::untouchable(status::mask(&m.status)) && map.line_open(pos, m.pos, 0, false) {
                 best = (d, Some(m.pos));
             }
         });

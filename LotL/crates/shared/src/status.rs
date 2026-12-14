@@ -6,8 +6,10 @@
 
 use crate::class::TICK_HZ;
 
-pub const COUNT: usize = 30;
+pub const COUNT: usize = 34;
 pub type Statuses = [u16; COUNT];
+/// One bit per effect that is on. Sixty-four fit; the wire sends all of them.
+pub type Mask = u64;
 
 // Positive.
 /// Defence counts half again in damage taken.
@@ -76,19 +78,29 @@ pub const DRUNK: u8 = 28;
 /// Enemies look like other enemies. Nothing else changes.
 pub const HALLUCINATING: u8 = 29;
 
+/// Held in time: cannot move, attack or cast, but takes damage as usual.
+pub const TIME_LOCKED: u8 = 30;
+/// Time runs slow for it: moves at 60% speed and attacks 60% as often. Monsters: half of each.
+pub const TEMPORAL_SLOW: u8 = 31;
+/// Out of the fight for a moment: it cannot act, nothing can hurt it, shots pass through
+/// where it stood, and a monster forgets who it was fighting.
+pub const BANISHED: u8 = 32;
+/// Turned into another creature (`form.rs`: the pack's hexed form) for as long as it lasts.
+pub const HEXED: u8 = 33;
+
 pub const NAMES: [&str; COUNT] = [
     "Armored", "Berserk", "Damaging", "Energized", "Healing", "Speedy", "Inspired", "Invincible", "Armor Broken", "Bleeding", "Cursed", "Dazed", "Exposed", "Quiet", "Sick", "Silenced", "Slowed",
-    "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness", "Confused", "Blind", "Drunk", "Hallucinating",
+    "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness", "Confused", "Blind", "Drunk", "Hallucinating", "Time Locked", "Temporal Slow", "Banished", "Hexed",
 ];
 /// For the HUD: good ones cool, bad ones warm.
 pub const COLORS: [u32; COUNT] = [
     0xB8C8DC, 0xFF6A3A, 0xFF3A6A, 0x7AD7FF, 0x6AFF8A, 0xFFE15A, 0xC9A8FF, 0xFFFFFF, 0xA86AFF, 0xFF4040, 0x9A3AFF, 0xD0C060, 0xFF9AC0, 0x7A8AA0, 0x80C040, 0x6070A0, 0x60A0FF,
-    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8, 0x8AE0E0, 0xF0F0C0, 0xA09080, 0xFF8A4A, 0x6A5A90, 0xE070D0, 0x505468, 0xC8A040, 0x70D0A0,
+    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8, 0x8AE0E0, 0xF0F0C0, 0xA09080, 0xFF8A4A, 0x6A5A90, 0xE070D0, 0x505468, 0xC8A040, 0x70D0A0, 0x9AB8FF, 0x7890C8, 0x4A4A70, 0xB060E0,
 ];
 /// The ids content files use (`"inflict": "slowed"`).
 pub const IDS: [&str; COUNT] = [
     "armored", "berserk", "damaging", "energized", "healing", "speedy", "inspired", "invincible", "armor-broken", "bleeding", "cursed", "dazed", "exposed", "quiet", "sick", "silenced", "slowed",
-    "stunned", "weak", "paralyzed", "invisible", "stasis", "invulnerable", "petrified", "unstable", "darkness", "confused", "blind", "drunk", "hallucinating",
+    "stunned", "weak", "paralyzed", "invisible", "stasis", "invulnerable", "petrified", "unstable", "darkness", "confused", "blind", "drunk", "hallucinating", "time-locked", "temporal-slow", "banished", "hexed",
 ];
 
 pub const fn positive(s: u8) -> bool {
@@ -97,20 +109,20 @@ pub const fn positive(s: u8) -> bool {
 
 /// What a boss shrugs off unless its own `"immune"` list in enemies.json says otherwise:
 /// nothing that would stop or slow it.
-pub const BOSS_IMMUNE: u32 = 1 << STUNNED | 1 << PARALYZED | 1 << SLOWED | 1 << DAZED | 1 << STASIS | 1 << PETRIFIED;
+pub const BOSS_IMMUNE: Mask = 1 << STUNNED | 1 << PARALYZED | 1 << SLOWED | 1 << DAZED | 1 << STASIS | 1 << PETRIFIED | 1 << TIME_LOCKED | 1 << TEMPORAL_SLOW | 1 << BANISHED;
 
 pub const fn boss_immune(s: u8) -> bool {
     has(BOSS_IMMUNE, s)
 }
 
 /// A monster under one of these does nothing at all this tick.
-pub const fn frozen(mask: u32) -> bool {
-    has(mask, STASIS) || has(mask, PETRIFIED)
+pub const fn frozen(mask: Mask) -> bool {
+    has(mask, STASIS) || has(mask, PETRIFIED) || has(mask, TIME_LOCKED) || has(mask, BANISHED)
 }
 
 /// Nothing can hurt it.
-pub const fn untouchable(mask: u32) -> bool {
-    has(mask, INVINCIBLE) || has(mask, INVULNERABLE) || has(mask, STASIS)
+pub const fn untouchable(mask: Mask) -> bool {
+    has(mask, INVINCIBLE) || has(mask, INVULNERABLE) || has(mask, STASIS) || has(mask, BANISHED)
 }
 
 /// Seconds to ticks.
@@ -156,14 +168,18 @@ pub const RULES: [Rule; COUNT] = {
     r[BLIND as usize] = rule(40, 0);
     r[DRUNK as usize] = rule(80, 0);
     r[HALLUCINATING as usize] = rule(80, 0);
+    r[TIME_LOCKED as usize] = rule(20, 40);
+    r[TEMPORAL_SLOW as usize] = rule(60, 0);
+    r[BANISHED as usize] = rule(20, 40);
+    r[HEXED as usize] = rule(40, 40);
     r
 };
 
 /// The effects that stop a player moving or attacking. One landing starts the resistance
 /// window of all of them, so different ones can never be chained into a lock.
-pub const LOCKS: [u8; 3] = [STUNNED, PARALYZED, PETRIFIED];
+pub const LOCKS: [u8; 5] = [STUNNED, PARALYZED, PETRIFIED, TIME_LOCKED, BANISHED];
 /// The effects with a resistance window (`RULES`): they never refresh while on.
-pub const HARD: [u8; 4] = [STUNNED, PARALYZED, SILENCED, PETRIFIED];
+pub const HARD: [u8; 7] = [STUNNED, PARALYZED, SILENCED, PETRIFIED, TIME_LOCKED, BANISHED, HEXED];
 
 /// An effect from an enemy's hit on a player. `guard` holds the ticks left during which each
 /// cannot land again. Effects with a resistance window do not refresh while on or resisted;
@@ -199,25 +215,26 @@ pub fn step(s: &mut Statuses) {
 }
 
 /// Which are on, one bit each.
-pub fn mask(s: &Statuses) -> u32 {
+pub fn mask(s: &Statuses) -> Mask {
     s.iter().enumerate().filter(|(_, &t)| t > 0).fold(0, |m, (i, _)| m | 1 << i)
 }
 
 #[inline]
-pub const fn has(mask: u32, s: u8) -> bool {
+pub const fn has(mask: Mask, s: u8) -> bool {
     mask & 1 << s != 0
 }
 
 // ---- What they do (shared by server and client) ------------------------------------------
 
 /// The Speed a character moves with.
-pub fn spd(spd: u16, mask: u32) -> u16 {
+pub fn spd(spd: u16, mask: Mask) -> u16 {
     if has(mask, SLOWED) { 0 } else { spd }
 }
 
 /// A move speed after Speedy and Paralyzed.
-pub fn move_speed(base: crate::fx::Fx, mask: u32) -> crate::fx::Fx {
-    if has(mask, PARALYZED) || has(mask, PETRIFIED) {
+pub fn move_speed(base: crate::fx::Fx, mask: Mask) -> crate::fx::Fx {
+    let base = if has(mask, TEMPORAL_SLOW) { base * 3 / 5 } else { base };
+    if has(mask, PARALYZED) || has(mask, PETRIFIED) || has(mask, TIME_LOCKED) || has(mask, BANISHED) {
         0
     } else if has(mask, SPEEDY) && !has(mask, SLOWED) {
         base * 3 / 2
@@ -227,7 +244,8 @@ pub fn move_speed(base: crate::fx::Fx, mask: u32) -> crate::fx::Fx {
 }
 
 /// Dexterity for the fire rate, and the rate itself in percent.
-pub fn fire(dex: u16, rate_pct: u32, mask: u32) -> (u16, u32) {
+pub fn fire(dex: u16, rate_pct: u32, mask: Mask) -> (u16, u32) {
+    let rate_pct = if has(mask, TEMPORAL_SLOW) { rate_pct * 3 / 5 } else { rate_pct };
     if has(mask, DAZED) {
         (0, rate_pct)
     } else if has(mask, BERSERK) {
@@ -238,13 +256,13 @@ pub fn fire(dex: u16, rate_pct: u32, mask: u32) -> (u16, u32) {
 }
 
 /// Weapon shots' extra range, in tenths (the volley's `far`), after Inspired.
-pub fn far(far: u8, mask: u32) -> u8 {
+pub fn far(far: u8, mask: Mask) -> u8 {
     if has(mask, INSPIRED) { (far + 2).min(7) } else { far }
 }
 
 /// Where a character really walks: Confused turns the steering a quarter turn. Shared, so
 /// the client predicts the same step the server takes.
-pub fn steer(mv: Option<crate::fx::Angle>, mask: u32) -> Option<crate::fx::Angle> {
+pub fn steer(mv: Option<crate::fx::Angle>, mask: Mask) -> Option<crate::fx::Angle> {
     if has(mask, CONFUSED) { mv.map(|a| a.wrapping_add(crate::fx::QUARTER)) } else { mv }
 }
 
@@ -253,7 +271,7 @@ pub const UNSTABLE_SPAN: u32 = 65536 / 12;
 
 /// Where a weapon volley really goes. Unstable throws it off by up to 30 degrees either way;
 /// the offset comes from the aim alone, so the client draws exactly what the server fires.
-pub fn aim(aim: crate::fx::Angle, mask: u32) -> crate::fx::Angle {
+pub fn aim(aim: crate::fx::Angle, mask: Mask) -> crate::fx::Angle {
     if !has(mask, UNSTABLE) {
         return aim;
     }
@@ -264,16 +282,16 @@ pub fn aim(aim: crate::fx::Angle, mask: u32) -> crate::fx::Angle {
 /// Seconds after a hit during which Vitality heals at half speed.
 pub const IN_COMBAT_SECS: u32 = 7;
 
-pub fn can_fire(mask: u32) -> bool {
-    !has(mask, STUNNED) && !has(mask, PETRIFIED)
+pub fn can_fire(mask: Mask) -> bool {
+    !has(mask, STUNNED) && !has(mask, PETRIFIED) && !has(mask, TIME_LOCKED) && !has(mask, BANISHED)
 }
 
-pub fn can_cast(mask: u32) -> bool {
-    !has(mask, SILENCED) && !has(mask, PETRIFIED)
+pub fn can_cast(mask: Mask) -> bool {
+    !has(mask, SILENCED) && !has(mask, PETRIFIED) && !has(mask, TIME_LOCKED) && !has(mask, BANISHED)
 }
 
 /// Attack for weapon damage, and the percent the hit is scaled by.
-pub fn attack(att: u16, mask: u32) -> (u16, i32) {
+pub fn attack(att: u16, mask: Mask) -> (u16, i32) {
     if has(mask, WEAK) {
         (0, 100)
     } else if has(mask, DAMAGING) {
@@ -285,7 +303,7 @@ pub fn attack(att: u16, mask: u32) -> (u16, i32) {
 
 /// Damage taken by something with `def` Defence: Armored, Armor Broken, Exposed and Cursed,
 /// then a tenth always lands. Invincible takes nothing.
-pub fn damage_taken(dmg: i32, def: i32, mask: u32) -> i32 {
+pub fn damage_taken(dmg: i32, def: i32, mask: Mask) -> i32 {
     if untouchable(mask) {
         return 0;
     }
@@ -309,7 +327,7 @@ mod tests {
 
     #[test]
     fn statuses_do_what_they_say() {
-        let m = |s: &[u8]| s.iter().fold(0u32, |m, &x| m | 1 << x);
+        let m = |s: &[u8]| s.iter().fold(0 as Mask, |m, &x| m | 1 << x);
         // Control on a player: capped per effect, then resisted for its window.
         let (mut s, mut g) = ([0u16; COUNT], [0u16; COUNT]);
         give_player(&mut s, &mut g, PARALYZED, 90);
@@ -429,7 +447,7 @@ mod tests {
         };
         let mut checked = 0;
         for bits in 0..1u32 << touching.len() {
-            let mask = touching.iter().enumerate().filter(|(i, _)| bits >> i & 1 != 0).fold(0u32, |m, (_, &s)| m | 1 << s);
+            let mask = touching.iter().enumerate().filter(|(i, _)| bits >> i & 1 != 0).fold(0 as Mask, |m, (_, &s)| m | 1 << s);
             for dmg in [1, 2, 9, 10, 11, 37, 100, 250, 999, 5000] {
                 for def in [0, 1, 5, 19, 20, 21, 40, 75, 100, 400] {
                     let want = model(dmg, def, &|s| has(mask, s));
@@ -443,7 +461,7 @@ mod tests {
         }
         assert_eq!(checked, 256 * 100);
         // The named cases of the directive's checklist.
-        let m = |s: &[u8]| s.iter().fold(0u32, |m, &x| m | 1 << x);
+        let m = |s: &[u8]| s.iter().fold(0 as Mask, |m, &x| m | 1 << x);
         assert_eq!(damage_taken(100, 30, 0), 70, "defence");
         assert_eq!(damage_taken(100, 500, 0), 10, "the floor");
         assert_eq!(damage_taken(5, 500, 0), 1, "the floor rounds up");

@@ -1786,7 +1786,7 @@ fn elixirs_and_max_level_permadeath() {
     }
     w.chars[id as usize].recompute();
     let fell_at = me(&w).pos;
-    w.chars[id as usize].status = Default::default();
+    w.chars[id as usize].status = [0; lw_kernel::status::COUNT];
     w.wound(id, 1_000_000);
     assert_eq!(w.fallen.len(), 1);
     assert_eq!((w.fallen[0].id, w.fallen[0].level, w.fallen[0].prestige[DEF]), (id, 3, 1));
@@ -2181,7 +2181,7 @@ fn coins_bank_purse_and_deaths() {
     w.chars[a as usize].pos = w.terrain.chest(0);
     let banked = w.chars[a as usize].bank;
     let money = w.money_supply();
-    w.chars[a as usize].status = Default::default();
+    w.chars[a as usize].status = [0; lw_kernel::status::COUNT];
     w.wound(a, 1_000_000);
     w.step();
     w.audit().unwrap();
@@ -2290,7 +2290,7 @@ fn insurance_keeps_items_through_one_death() {
     assert_eq!(w.insured[i].len(), 2);
     // Death: the sword comes back worn, the spare in the pack, the ring drops.
     w.chars[i].level = 5;
-    w.chars[i].status = Default::default();
+    w.chars[i].status = [0; lw_kernel::status::COUNT];
     w.wound(id, 1_000_000);
     assert_eq!(w.fallen.last().unwrap().kept, 2);
     assert_eq!(w.chars[i].equip[0], sword);

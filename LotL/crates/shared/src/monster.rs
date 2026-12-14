@@ -99,7 +99,7 @@ pub struct Phase {
     pub speed_pct: u16,
     pub attacks: Vec<Attack>,
     /// Status effects it also shrugs off during this phase, one bit each.
-    pub immune: u32,
+    pub immune: crate::status::Mask,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -120,7 +120,7 @@ pub struct MonsterDef {
     pub loot: u8,
     /// Status effects that never land on it, one bit each (`"immune"` in enemies.json; a
     /// boss without the list gets `status::BOSS_IMMUNE`).
-    pub immune: u32,
+    pub immune: crate::status::Mask,
     pub phases: Vec<Phase>,
 }
 

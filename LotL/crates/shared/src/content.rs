@@ -173,6 +173,8 @@ pub struct Content {
     pub weapon_fx: Vec<WeaponFx>,
     /// What characters can leave standing in the world (`device.rs`).
     pub devices: Vec<crate::device::DeviceDef>,
+    /// What characters can be turned into (`form.rs`). A form's number is its row plus one.
+    pub forms: Vec<crate::form::FormDef>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u8; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -319,7 +321,7 @@ fn read_shot(o: &Json) -> Result<ShotDef, String> {
 }
 
 /// A list of status ids (`"immune": ["stunned", "stasis"]`) as a bit mask.
-fn status_mask(o: &Json, key: &str) -> Result<Option<u32>, String> {
+fn status_mask(o: &Json, key: &str) -> Result<Option<crate::status::Mask>, String> {
     let Some(list) = o.get(key) else { return Ok(None) };
     let mut mask = 0;
     for it in list.items() {
@@ -330,7 +332,7 @@ fn status_mask(o: &Json, key: &str) -> Result<Option<u32>, String> {
     Ok(Some(mask))
 }
 
-fn status_list(mask: u32) -> Json {
+fn status_list(mask: crate::status::Mask) -> Json {
     Json::Arr((0..crate::status::COUNT).filter(|&i| mask >> i & 1 != 0).map(|i| Json::Str(crate::status::IDS[i].to_string())).collect())
 }
 
@@ -517,6 +519,34 @@ fn read_fire(o: &Json, shots: &[&str], timed: bool) -> Result<crate::device::Fir
         period: if timed { int(o, "every_ticks", 1.0, None, (3, 6000))? as u16 } else { 0 },
         range_x10: if timed { int(o, "range", 10.0, Some(80), (5, 200))? as u16 } else { 0 },
         inflict: status_for(o, "inflict")?,
+    })
+}
+
+/// world.json's `forms`: see `form.rs`.
+fn read_form(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::form::FormDef, String> {
+    let id = text(o, "id")?;
+    Ok(crate::form::FormDef {
+        name: o.get("name").and_then(Json::str).unwrap_or(&id).to_string(),
+        skin: match o.get("skin").filter(|v| !matches!(v, Json::Null)) {
+            Some(_) => Some(find(skins, o, "skin", "skin")? as u16),
+            None => None,
+        },
+        speed_pct: int(o, "speed_pct", 1.0, Some(100), (10, 300))? as u16,
+        rate_pct: int(o, "fire_rate_pct", 1.0, Some(100), (10, 400))? as u16,
+        dmg_pct: int(o, "damage_pct", 1.0, Some(100), (0, 500))? as u16,
+        def_add: int(o, "defense", 1.0, Some(0), (-100, 100))? as i16,
+        casts: o.get("casts").and_then(Json::bool).unwrap_or(true),
+        immune: status_mask(o, "immune")?.unwrap_or(0),
+        hexed: flag(o, "hexed"),
+        weapon: match o.get("weapon").filter(|v| !matches!(v, Json::Null)) {
+            Some(w) => {
+                let at = |e: String| format!("weapon: {e}");
+                Some((find(shots, w, "shot", "shot").map_err(at)? as u8, int(w, "shots", 1.0, Some(1), (1, 20)).map_err(at)? as u8, int(w, "spread_deg", 1.0, Some(0), (0, 180)).map_err(at)? as u16))
+            }
+            None => None,
+        },
+        src: o.write(),
+        id,
     })
 }
 
@@ -714,7 +744,8 @@ impl Content {
         let regions = read_regions(world.get("regions"), &enemy_ids)?;
         let weapon_fx = each("world.json", world.get("weapon_fx").unwrap_or(&Json::Null), |o| read_weapon_fx(o, &shot_ids))?;
         let devices = each("world.json", world.get("devices").unwrap_or(&Json::Null), |o| read_device(o, &shot_ids, &skin_ids))?;
-        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, ..Content::default() };
+        let forms = each("world.json", world.get("forms").unwrap_or(&Json::Null), |o| read_form(o, &shot_ids, &skin_ids))?;
+        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -728,6 +759,10 @@ impl Content {
         unique(&self.dungeons.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "dungeons")?;
         unique(&self.pois.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "points of interest")?;
         unique(&self.devices.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "devices")?;
+        unique(&self.forms.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "forms")?;
+        if self.forms.len() > 254 || self.forms.iter().filter(|f| f.hexed).count() > 1 {
+            return Err("world.json: at most 254 forms, and one of them \"hexed\"".into());
+        }
         if self.devices.len() > 127 {
             return Err("world.json: at most 127 devices".into());
         }
@@ -839,6 +874,21 @@ impl Content {
     }
 
     #[inline]
+    /// The form with this number (0: none; else its row plus one).
+    pub fn form(&self, n: u8) -> Option<&crate::form::FormDef> {
+        self.forms.get((n as usize).wrapping_sub(1))
+    }
+
+    /// A form's number by its id, or 0.
+    pub fn form_id(&self, id: &str) -> u8 {
+        self.forms.iter().position(|f| f.id == id).map_or(0, |i| i as u8 + 1)
+    }
+
+    /// The form Hexed gives, or 0 if the pack has none.
+    pub fn hex_form(&self) -> u8 {
+        self.forms.iter().position(|f| f.hexed).map_or(0, |i| i as u8 + 1)
+    }
+
     pub fn device(&self, kind: u8) -> &crate::device::DeviceDef {
         &self.devices[kind as usize % self.devices.len().max(1)]
     }
@@ -886,12 +936,18 @@ impl Content {
         if self.weapon_fx.iter().any(|fx| fx.shot as usize == i) {
             return Err("a weapon fires it (world.json weapon_fx)".into());
         }
+        if let Some(f) = self.forms.iter().find(|f| f.weapon.is_some_and(|w| w.0 as usize == i)) {
+            return Err(format!("form \"{}\" fires it", f.id));
+        }
         if let Some(d) = self.devices.iter().find(|d| d.fire.iter().chain(&d.burst).any(|f| f.shot as usize == i)) {
             return Err(format!("device \"{}\" fires it", d.id));
         }
         self.shots.remove(i);
         for f in self.devices.iter_mut().flat_map(|d| d.fire.iter_mut().chain(&mut d.burst)) {
             f.shot -= (f.shot as usize > i) as u8;
+        }
+        for w in self.forms.iter_mut().filter_map(|f| f.weapon.as_mut()) {
+            w.0 -= (w.0 as usize > i) as u8;
         }
         for fx in &mut self.weapon_fx {
             fx.shot -= (fx.shot as usize > i) as u8;
@@ -940,12 +996,18 @@ impl Content {
         if CLASS_SKINS.contains(&self.skins[i].id.as_str()) {
             return Err("a player class wears it".into());
         }
+        if let Some(f) = self.forms.iter().find(|f| f.skin == Some(i as u16)) {
+            return Err(format!("form \"{}\" wears it", f.id));
+        }
         if let Some(d) = self.devices.iter().find(|d| d.skin == Some(i as u16)) {
             return Err(format!("device \"{}\" wears it", d.id));
         }
         self.skins.remove(i);
         for d in &mut self.devices {
             d.skin = d.skin.map(|k| k - (k as usize > i) as u16);
+        }
+        for f in &mut self.forms {
+            f.skin = f.skin.map(|k| k - (k as usize > i) as u16);
         }
         for m in &mut self.monsters {
             m.skin -= (m.skin as usize > i) as u16;
@@ -1196,7 +1258,7 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
+        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
 
         Files { shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }

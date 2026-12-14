@@ -414,7 +414,8 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
     {
         match what {
             Draw::Me => {
-                let skin = art.class_skin(g.class);
+                // In a form that has its own look, that is what you are.
+                let skin = g.form().and_then(|f| f.skin).map_or(art.class_skin(g.class), |k| k as usize);
                 let attacking = local - g.last_shot < 15.0;
                 let swing = ((local - g.last_shot) / g.fire_period().max(1.0)) as f32;
                 let cast = ((local - g.last_cast) / 12.0) as f32;

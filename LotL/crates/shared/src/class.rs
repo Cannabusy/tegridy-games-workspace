@@ -235,6 +235,9 @@ pub struct Ability {
     /// A device it places where the volley would start (`device.rs`; the id of a row of
     /// world.json's `devices`), or "". Its power is the ability's damage, or its heal.
     pub device: &'static str,
+    /// A form the caster takes (`form.rs`; the id of a row of world.json's `forms`), or "",
+    /// and for how many tenths of a second.
+    pub form: (&'static str, u16),
 }
 
 pub const NO_STATUS: u8 = 255;
@@ -262,6 +265,7 @@ const NO_ABILITY: Ability = Ability {
     on_hit: NONE_FOR,
     blink: 0,
     device: "",
+    form: ("", 0),
 };
 
 pub struct ClassDef {

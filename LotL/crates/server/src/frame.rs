@@ -281,6 +281,7 @@ impl Tracker {
                 class: c.class,
                 stats: [ATT, DEF, SPD, DEX, VIT, WIS].map(|i| c.stats[i].min(255) as u8),
                 status: c.smask(),
+                form: c.form,
             })
             .collect();
 

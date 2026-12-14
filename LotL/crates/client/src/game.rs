@@ -500,19 +500,24 @@ impl Game {
     }
 
     /// Status effects on this character, as the last snapshot had them.
-    pub fn smask(&self) -> u32 {
+    pub fn smask(&self) -> u64 {
         self.me.status
     }
 
     fn speed(&self) -> Fx {
         let m = self.smask();
-        self.tune.move_speed(status::move_speed(move_speed(status::spd(self.me.stats[2] as u16, m)), m))
+        lw_shared::form::speed(self.tune.move_speed(status::move_speed(move_speed(status::spd(self.me.stats[2] as u16, m)), m)), self.form())
+    }
+
+    /// The form this character is in, as the last snapshot had it.
+    pub fn form(&self) -> Option<&lw_shared::form::FormDef> {
+        self.content.form(self.me.form)
     }
 
     /// Dexterity and rate of fire after Berserk and Dazed.
     fn fire_q8(&self, rate_pct: u32) -> u16 {
         let (dex, rate) = status::fire(self.dex(), rate_pct, self.smask());
-        self.tune.fire_period(self.class, fire_period_q8(dex, rate))
+        lw_shared::form::fire_period(self.tune.fire_period(self.class, fire_period_q8(dex, rate)), self.form())
     }
 
     /// Ticks between this character's attacks.
@@ -1258,6 +1263,8 @@ impl Game {
                 crate::audio::attack(&self.content.shot(self.content.weapon_shot(self.equip[0], own)).id, &self.content.shot(own).id);
             }
             let far = status::far(((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8, self.smask());
+            // A form with its own attack is drawn from the server's event, like anyone's.
+            if self.form().and_then(|f| f.weapon).is_none() {
             self.vols.push(Vol {
                 origin: self.pos,
                 start: now_tick,
@@ -1273,10 +1280,11 @@ impl Game {
                 flashed: false,
                 struck: 0,
             });
+            }
         }
         let a = item::worn_ability(self.class, self.equip[1]);
         let (cost, cooldown) = self.tune.ability_cost(item::ability_cost(self.class, self.equip[1]));
-        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 && status::can_cast(self.smask()) {
+        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 && status::can_cast(self.smask()) && self.form().map_or(true, |f| f.casts) {
             self.ability_cd = cooldown;
             self.me.mp -= cost;
             self.last_cast = self.ticks as f64;

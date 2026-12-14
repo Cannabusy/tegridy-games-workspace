@@ -247,6 +247,11 @@ pub struct Character {
     pub mp_milli: u16,
     /// Counts attacks, wrapping: lets a client draw another character's shots on time.
     pub shot_count: u8,
+    /// The form it is in (`form.rs`: 0 none, else the pack's row plus one), until this tick,
+    /// and whether Hexed put it there (so it ends with Hexed).
+    pub form: u8,
+    pub form_until: u32,
+    pub form_hexed: bool,
     /// 0 while alive, otherwise the tick of respawn.
     pub dead_until: u32,
     pub last_hit: u32,
@@ -455,7 +460,7 @@ impl Character {
     }
 
     /// Status effects on it, one bit each.
-    pub fn smask(&self) -> u32 {
+    pub fn smask(&self) -> status::Mask {
         status::mask(&self.status)
     }
 
@@ -1388,6 +1393,9 @@ impl World {
             hp_milli: 0,
             mp_milli: 0,
             shot_count: 0,
+            form: 0,
+            form_until: 0,
+            form_hexed: false,
             dead_until: 0,
             last_hit: 0,
             combat_until: 0,
@@ -1636,6 +1644,20 @@ impl World {
     }
 
     /// Put a status effect on a monster as if a hit had given it. For tools and tests.
+    /// Put a character in a form for a while (tests and tools; abilities use `Ability.form`).
+    pub fn transform(&mut self, id: u32, form: u8, secs_x10: u32) {
+        let until = self.tick + status::ticks(secs_x10) as u32;
+        if let Some(c) = self.chars.get_mut(id as usize).filter(|c| !c.form_hexed) {
+            (c.form, c.form_until) = (form, until);
+        }
+    }
+
+    /// An enemy's status effect on a character, by the players' rules (tests and tools).
+    pub fn afflict_character(&mut self, id: u32, which: u8, secs_x10: u32) {
+        let c = &mut self.chars[id as usize];
+        status::give_player(&mut c.status, &mut c.guard, which, secs_x10);
+    }
+
     pub fn afflict(&mut self, idx: u32, which: u8, secs_x10: u32) {
         self.inflict_monster(idx, which, secs_x10);
     }
@@ -1861,6 +1883,7 @@ impl World {
             if c.dead_until != 0 {
                 if tick >= c.dead_until {
                     c.dead_until = 0;
+                    (c.form, c.form_hexed) = (0, false);
                     c.pos = self.spawn_point(c.id);
                     c.hp = c.max_hp();
                     c.mp = c.max_mp();
@@ -1880,7 +1903,15 @@ impl World {
             if c.pos.dist2(c.last_pos) > sq(tiles(3)) {
                 status::give(&mut c.status, status::INVINCIBLE, status::ticks(20));
             }
-            c.pos = walk_step(c.pos, status::steer(c.input.mv, c.smask()), tune.move_speed(c.speed()), &self.terrain);
+            // Forms: Hexed holds its own for as long as it lasts; any other ends on its time.
+            let hexed = status::has(c.smask(), status::HEXED) && content.hex_form() != 0;
+            if hexed {
+                (c.form, c.form_hexed, c.form_until) = (content.hex_form(), true, u32::MAX);
+            } else if c.form != 0 && (c.form_hexed || tick >= c.form_until) {
+                (c.form, c.form_hexed) = (0, false);
+            }
+            let form = content.form(c.form);
+            c.pos = walk_step(c.pos, status::steer(c.input.mv, c.smask()), crate::form::speed(tune.move_speed(c.speed()), form), &self.terrain);
             c.last_pos = c.pos;
             let safe = in_safe(town, c.pos);
 
@@ -1928,9 +1959,19 @@ impl World {
                 let spec = c.fire_spec();
                 // The weapon's own look (`Content::weapon_shot`): it flies like the family's shot.
                 let shot_id = content.weapon_shot(c.equip[0], w.shot_in(&content));
-                c.fire_cd += tune.fire_period(c.class, c.fire_period());
+                c.fire_cd += crate::form::fire_period(tune.fire_period(c.class, c.fire_period()), form);
                 c.shots += 1;
-                c.shot_count = c.shot_count.wrapping_add(1);
+                // A form with its own attack: every client draws it from the event, since
+                // none of them can tell from the attack counter what was fired.
+                let own = form.and_then(|f| f.weapon);
+                if own.is_none() {
+                    c.shot_count = c.shot_count.wrapping_add(1);
+                }
+                let (shot_id, spec) = match own {
+                    Some((shot, shots, deg)) => (shot, item::FireSpec { shots, spread: (deg as u32 * 65536 / 360) as Angle, ..spec }),
+                    None => (shot_id, spec),
+                };
+                let form_dmg = form.map_or(100, |f| f.dmg_pct as i32);
                 let sharp = 100 + c.weapon_mods().sum(Effect::Damage);
                 let far = status::far(((spec.life_pct - 100) / 10).min(7) as u8, c.smask());
                 // Weak: Attack counts for nothing. Damaging: a quarter more.
@@ -1942,11 +1983,11 @@ impl World {
                     spread: ring_spread(spec.shots, spec.spread),
                     count: spec.shots,
                     shot: shot_id,
-                    dmg: tune.weapon_dmg(c.class, weapon_damage(c.class, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100),
+                    dmg: (tune.weapon_dmg(c.class, weapon_damage(c.class, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100) as i64 * form_dmg as i64 / 100).max(1) as i32,
                     owner: c.id,
                     hostile: false,
                     live: live_mask(spec.shots),
-                    flags: V_WEAPON | if content.shot(shot_id).pierce || spec.pierce { V_PIERCE } else { 0 },
+                    flags: V_WEAPON | if own.is_some() { V_EVENT | devices::V_DEVICE } else { 0 } | if content.shot(shot_id).pierce || spec.pierce { V_PIERCE } else { 0 },
                     stun: 0,
                     life: crate::shot::stretched_life(content.shot(shot_id).life, far),
                     far,
@@ -1963,7 +2004,7 @@ impl World {
             let a = c.ability();
             let (cost, cooldown) = tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
             let potency = 100 + c.worn_sum(Effect::Potency);
-            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()), c.ability_tier()) {
+            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()) && form.map_or(true, |f| f.casts), c.ability_tier()) {
                 c.mp -= cost as i32;
                 c.ability_cd = cooldown;
                 // A step or a dash: toward the cursor in an instant, as far as the ground is open.
@@ -2036,6 +2077,10 @@ impl World {
                     self.volleys.push(cast);
                     self.new_volleys.push(cast);
                     self.spawned.push(cast.origin);
+                }
+                // The form it gives. Hexed is not shaken off by changing shape.
+                if let (n @ 1.., false) = (content.form_id(a.form.0), c.form_hexed) {
+                    (c.form, c.form_until) = (n, tick + status::ticks(a.form.1 as u32) as u32);
                 }
                 // What it leaves standing: placed once everyone has moved (below).
                 if let Some(kind) = content.device_id(a.device).filter(|_| !a.device.is_empty()) {
@@ -2259,6 +2304,11 @@ impl World {
                     (m.phase, m.clock) = (phase as u8, 0);
                 }
                 let ph = &def.phases[phase];
+                // Temporal Slow: it lives every other tick, so it moves and attacks at half speed.
+                if status::has(status::mask(&m.status), status::TEMPORAL_SLOW) && tick % 2 == 0 {
+                    self.monsters[i] = m;
+                    continue;
+                }
                 m.clock += 1;
                 let tp = lure.unwrap_or(self.chars[m.target as usize].pos);
                 let aim = m.pos.angle_to(tp);
@@ -2397,7 +2447,9 @@ impl World {
                         self.armor_pierce = false;
                         if v.inflict != u8::MAX && self.chars[h as usize].smask() & 1 << status::INVINCIBLE == 0 {
                             let c = &mut self.chars[h as usize];
-                            status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
+                            if !content.form(c.form).is_some_and(|f| status::has(f.immune, v.inflict)) {
+                                status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
+                            }
                         }
                     }
                     self.devices_struck(p0, p1, sd.radius(), key, v.dmg);
@@ -2417,7 +2469,7 @@ impl World {
                         let m = &mons[id as usize];
                         // The query reaches far enough for a boss; each monster is tested at its own size.
                         let reach = sd.radius() + content.monster(m.kind).radius();
-                        if hit == NONE && id != skip.0 && id != skip.1 && m.respawn_at == 0 && seg_hit(p0, p1, m.pos, reach) {
+                        if hit == NONE && id != skip.0 && id != skip.1 && m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, reach) {
                             hit = id;
                         }
                     });
@@ -2620,7 +2672,7 @@ impl World {
         let c = &mut self.chars[id as usize];
         // Defence, and Armored, Armor Broken, Exposed, Cursed and Invincible.
         // An armour-piercing bullet (`ShotDef::armor_pierce`) ignores the Defence.
-        let def = if self.armor_pierce { 0 } else { c.stats[DEF] as i32 };
+        let def = if self.armor_pierce { 0 } else { c.stats[DEF] as i32 + self.content.form(c.form).map_or(0, |f| f.def_add as i32) };
         let taken = status::damage_taken(dmg, def, status::mask(&c.status));
         c.hp -= taken;
         // In combat (`tune::COMBAT_SECS`) starts and refreshes only on damage really taken.
@@ -2670,11 +2722,16 @@ impl World {
         if m.respawn_at != 0 || content.monster(m.kind).immune_to(m.phase as usize, which) {
             return;
         }
-        if which == status::STASIS {
+        // Whatever holds it outside time shares one resistance window: Stasis, Time Lock and
+        // Banish can never be chained to keep an enemy out of the fight.
+        if matches!(which, status::STASIS | status::TIME_LOCKED | status::BANISHED) {
             if tick < m.stasis_free {
                 return;
             }
             m.stasis_free = tick + status::ticks(secs_x10) as u32 + secs(STASIS_IMMUNE_SECS);
+            if which == status::BANISHED {
+                (m.target, m.way_on) = (NONE, false);
+            }
         }
         status::give(&mut m.status, which, status::ticks(secs_x10));
     }

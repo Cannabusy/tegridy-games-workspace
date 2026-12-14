@@ -239,6 +239,28 @@ and Slowed; grenade flies 18 ticks, bursts at 24, Exposed; totem 52 health after
 23 without; beacon removes Slowed and leaves Speedy; decoy takes the enemy's fire and one
 owner keeps one; three wisps at most, they keep up with a walking owner and leave with them.
 
+## Forms (`shared/src/form.rs`, `content/world.json` `forms`)
+
+One system for every transformation: Druid forms, Hexed, later set forms. A row may set
+`skin`, `speed_pct`, `fire_rate_pct`, `damage_pct`, `defense` (added), `casts` (false: no
+ability), `immune` (status ids), `weapon` (`shot`, `shots`, `spread_deg`: what the attack
+fires instead; damage is still the worn weapon's roll) and `hexed` (the one row Hexed uses).
+
+A form never changes health, mana, their maximums, cooldowns or equipment, entering or
+leaving. One form at a time. An ability gives one through `Ability.form` (id, tenths of a
+second); Hexed gives the `hexed` row for as long as it lasts (4 s at most, then 4 s during
+which it cannot land again) and changing shape does not shake it off. Dying ends a form.
+
+Starter rows (placeholders, no class uses them yet; no skins, so the character keeps its
+look): `wolf` (130% speed, 125% rate, 90% damage, claws), `bear` (85% speed, 80% rate, 140%
+damage, +12 DEF, immune to Slowed and Dazed, three claws), `hawk` (120% speed, two arrows),
+`critter` (Hexed: 80% speed, 60% rate, 30% damage, -5 DEF, no ability).
+
+Recorded test results (`kernel/tests/forms.rs`, 2026-12-14): wolf speed 129% of normal; six
+claw volleys in a second, sent as events; a 40-damage blow takes 34 plain and 22 as a bear;
+health, mana, maximums, cooldown, stats and equipment identical before, during and after;
+Hexed holds 4 s, blocks the ability, ignores a shape change, and is resisted for 4 s after.
+
 ## Status effects (`shared/src/status.rs`)
 
 30 effects: Armored, Berserk, Damaging, Energized, Healing, Speedy, Inspired, Invincible; Armor
@@ -274,6 +296,17 @@ Darkness 6 s. Effects with a window never refresh while on. Stunned, Paralyzed a
 constant fire of all three a player is locked at most 3 s at a time and under half the time
 (tested). **In combat** starts and refreshes only when damage is really taken; it slows only
 Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client's Combat tab).
+
+- Protocol 55, temporal effects (directive question 4), all three sharing Stasis's 4 s
+  resistance window on a monster so they cannot be chained, and all three shrugged off by
+  bosses unless their `immune` list says otherwise:
+  **Time Locked** (30): held like Stasis but takes damage. **Temporal Slow** (31): a monster
+  lives every other tick (half speed, half attack rate); a player moves and fires at 60%.
+  **Banished** (32): cannot act, cannot be hurt, shots pass through it, and a monster forgets
+  its target. **Hexed** (33): see "Forms". Player rules: Time Locked 2 s then 4 s resistance,
+  Banished 2 s then 4 s, Temporal Slow 6 s, Hexed 4 s then 4 s. Recorded: Time Locked held and
+  hurt; Banished untouched with target dropped; slowed attack clock 30 against 60 in 2 s.
+- The status mask is 64 bits (`status::Mask`); 34 effects exist.
 
 ## Items (`shared/src/item.rs`)
 
