@@ -168,7 +168,9 @@ const QUEUE_MAX: usize = 6;
 /// online never feel the newcomers.
 const LOGIN_LOAD_PCT: f64 = 90.0;
 
-/// How often a player may teleport to a friend.
+/// After any map teleport (to a friend or clan member, and the waystones to come), this long
+/// before the next: a teleport happens at once, then the timer runs (Austin, 2026-12-14: "to
+/// keep people from spam teleporting around").
 const TP_COOLDOWN: Duration = Duration::from_secs(10);
 /// A tick that takes longer than this, or starts this long after the last one, is logged.
 const SLOW_TICK_MS: f64 = 100.0;
@@ -227,6 +229,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut clans = crate::clans::Clans::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     // When each character may next teleport to a friend.
     let mut tp_ready: HashMap<u32, Instant> = HashMap::new();
+    // The last minimap list of friends and clan members sent to each player (S_MATES).
+    let mut last_mates: HashMap<u32, Vec<u8>> = HashMap::new();
     let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), accounts_dir: cfg.accounts_dir.clone(), ..Owners::default() };
     owners.load_daily(cfg.data.join("daily.tsv"));
     // Set when characters are made or deleted, so the change is on disk at once.
@@ -475,10 +479,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                                 // To a friend out in a realm of this world, once every TP_COOLDOWN.
                                 let say = |t: String| vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &t))];
                                 let here = online.iter().find(|o| o.account.eq_ignore_ascii_case(name) || o.name.eq_ignore_ascii_case(name));
-                                let wait = tp_ready.get(&ch).map_or(0, |t: &Instant| t.saturating_duration_since(Instant::now()).as_secs());
+                                let wait = tp_wait(&tp_ready, ch);
                                 match here {
                                     _ if !social.is_friend(&who.account, name) && !clans.same(&who.name, name) => say(format!("You can only teleport to friends and clan members. Add {name} first.")),
-                                    _ if wait > 0 => say(format!("You can teleport again in {} s.", wait + 1)),
+                                    _ if wait > 0 => say(format!("You can teleport again in {wait} s.")),
                                     Some(to) => match h.world.teleport_check(ch, to.ch) {
                                         Ok(_) => {
                                             h.world.command(ch, lw_kernel::world::Command::TeleportTo { target: to.ch });
@@ -819,6 +823,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     shared.chat.lock().unwrap().push(bytes.clone());
                     last_titles = bytes;
                 }
+            }
+            // Once a second: each player's friends and clan members out in the same realm, for
+            // the minimap, and their teleport cooldown.
+            if h.world.tick % TICK_HZ == 0 {
+                out.extend(mates_out(&h, &online, &mut social, &clans, &tp_ready, &mut last_mates));
             }
             if !out.is_empty() {
                 let mut log = shared.chat.lock().unwrap();
@@ -1661,6 +1670,82 @@ fn account_key(name: &str, class: u8) -> String {
 }
 
 /// The real players on this world now, with their accounts and names.
+/// Whole seconds (rounded up) until this character may teleport again.
+fn tp_wait(tp_ready: &HashMap<u32, Instant>, ch: u32) -> u64 {
+    tp_ready.get(&ch).map_or(0, |t| {
+        let left = t.saturating_duration_since(Instant::now());
+        left.as_secs() + u64::from(left.subsec_nanos() > 0)
+    })
+}
+
+/// A player as `mate_lists` sees them: who, their friends (lowercased), their clan, the realm
+/// they are out in (None in Pocket Dim, a dungeon or a hideout) and where (kernel units).
+struct Seen {
+    ch: u32,
+    name: String,
+    friends: Vec<String>,
+    clan: Option<String>,
+    realm: Option<usize>,
+    at: (i32, i32),
+}
+
+/// Each player's friends and clan members out in the same realm as them, anywhere in it.
+/// Players not out in a realm get an empty list.
+fn mate_lists(seen: &[Seen]) -> Vec<(u32, Vec<lw_protocol::chat::Mate>)> {
+    use lw_protocol::chat::{Mate, MATE_CLAN, MATE_FRIEND};
+    let mut by_realm: HashMap<usize, Vec<&Seen>> = HashMap::new();
+    for s in seen {
+        if let Some(k) = s.realm {
+            by_realm.entry(k).or_default().push(s);
+        }
+    }
+    seen.iter()
+        .map(|me| {
+            let here = me.realm.and_then(|k| by_realm.get(&k)).map_or(&[][..], |v| &v[..]);
+            let mates = here
+                .iter()
+                .filter(|p| p.ch != me.ch)
+                .filter_map(|p| {
+                    let friend = me.friends.iter().any(|f| f.eq_ignore_ascii_case(&p.name));
+                    let clan = me.clan.is_some() && p.clan == me.clan;
+                    let flags = u8::from(friend) * MATE_FRIEND | u8::from(clan) * MATE_CLAN;
+                    (flags != 0).then(|| Mate { id: p.ch as u16, x: lw_protocol::chat::mate_tile(p.at.0), y: lw_protocol::chat::mate_tile(p.at.1), flags })
+                })
+                .collect();
+            (me.ch, mates)
+        })
+        .collect()
+}
+
+/// For each online player, `S_MATES`: `mate_lists` and the seconds left on their teleport
+/// cooldown. Only lists that changed since the last are returned; a player who left the realm
+/// gets an empty one once.
+fn mates_out(h: &Harness, online: &[crate::social::Online], social: &mut crate::social::Social, clans: &crate::clans::Clans, tp_ready: &HashMap<u32, Instant>, last: &mut HashMap<u32, Vec<u8>>) -> Vec<(u32, Vec<u8>)> {
+    let w = &h.world;
+    let seen: Vec<Seen> = online
+        .iter()
+        .map(|o| {
+            let p = w.chars[o.ch as usize].pos;
+            let realm = w.terrain.realm_of(p).filter(|_| w.terrain.pocket_at(p).is_none());
+            // Only someone out in a realm needs their lists looked at.
+            let (friends, clan) = if realm.is_some() { (social.friends_lower(&o.account), clans.clan_of(&o.name)) } else { (Vec::new(), None) };
+            Seen { ch: o.ch, name: o.name.clone(), friends, clan, realm, at: (p.x, p.y) }
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (ch, mates) in mate_lists(&seen) {
+        let bytes = lw_protocol::chat::encode_mates(tp_wait(tp_ready, ch).min(255) as u8, &mates);
+        if last.get(&ch) != Some(&bytes) {
+            last.insert(ch, bytes.clone());
+            out.push((ch, bytes));
+        }
+    }
+    // Forget whoever went offline, so a return gets its list afresh.
+    let here: std::collections::HashSet<u32> = online.iter().map(|o| o.ch).collect();
+    last.retain(|ch, _| here.contains(ch));
+    out
+}
+
 fn online_players(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners) -> Vec<crate::social::Online> {
     accounts
         .iter()
@@ -1890,4 +1975,49 @@ pub fn realms_msg(w: &lw_kernel::world::World) -> Vec<u8> {
     b.extend_from_slice(&(w.camps.len() as u16).to_le_bytes());
     put_camps(w, &mut b);
     b
+}
+
+#[cfg(test)]
+mod mates_tests {
+    use super::*;
+    use lw_protocol::chat::{MATE_CLAN, MATE_FRIEND};
+
+    fn seen(ch: u32, name: &str, friends: &[&str], clan: Option<&str>, realm: Option<usize>, tile: i32) -> Seen {
+        let one = lw_kernel::fx::ONE;
+        Seen { ch, name: name.into(), friends: friends.iter().map(|f| f.to_ascii_lowercase()).collect(), clan: clan.map(String::from), realm, at: (tile * one, 5000 * one) }
+    }
+
+    #[test]
+    fn friends_and_clan_anywhere_in_your_realm_are_on_your_map() {
+        let people = [
+            seen(1, "Austin", &["brakka"], Some("lost"), Some(0), 10),
+            seen(2, "Brakka", &[], None, Some(0), 3000),       // a friend, far off in the same realm
+            seen(3, "Cyra", &[], Some("lost"), Some(0), 20),     // a clanmate
+            seen(4, "Dax", &[], None, Some(0), 30),              // a stranger
+            seen(5, "Eld", &[], Some("lost"), Some(1), 40),      // clan, but another realm
+            seen(6, "Fen", &["austin"], Some("lost"), None, 50), // in Pocket Dim: no list, not listed
+        ];
+        let lists: HashMap<u32, Vec<lw_protocol::chat::Mate>> = mate_lists(&people).into_iter().collect();
+        let a: Vec<(u16, u8)> = lists[&1].iter().map(|m| (m.id, m.flags)).collect();
+        assert_eq!(a, vec![(2, MATE_FRIEND), (3, MATE_CLAN)]);
+        // Whole tiles, read back near the viewer however far off in the realm.
+        let far = lists[&1][0];
+        assert_eq!(lw_protocol::chat::near_tile(far.x, 10), 3000);
+        // Friendship is one-way: Brakka has no friends listed and no clan.
+        assert!(lists[&2].is_empty());
+        assert_eq!(lists[&3].iter().map(|m| m.id).collect::<Vec<_>>(), vec![1]);
+        assert!(lists[&5].is_empty() && lists[&6].is_empty());
+    }
+
+    #[test]
+    fn the_cooldown_rounds_up_so_no_teleport_comes_early() {
+        let mut ready = HashMap::new();
+        assert_eq!(tp_wait(&ready, 7), 0);
+        ready.insert(7, Instant::now() + Duration::from_millis(9_200));
+        assert_eq!(tp_wait(&ready, 7), 10);
+        ready.insert(7, Instant::now() + Duration::from_millis(300));
+        assert_eq!(tp_wait(&ready, 7), 1, "under a second left still waits");
+        ready.insert(7, Instant::now());
+        assert_eq!(tp_wait(&ready, 7), 0);
+    }
 }

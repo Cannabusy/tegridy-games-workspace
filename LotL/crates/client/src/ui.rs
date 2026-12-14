@@ -485,17 +485,29 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         dot(c, at.0, at.1, 2, if id & MONSTER_BIT != 0 { 0xE0483C } else { CLASS_COLOR[EntityRec { id, x: 0, y: 0, bits: e.bits, ext: e.ext }.class() as usize % CLASS_COLOR.len()] });
     }
     // Your people, over everyone else: friends as small green figures, clan members as light
-    // blue dots, each named when the mouse is on it.
+    // blue dots, each named when the mouse is on it. Out in a realm the server also says where
+    // the ones out of view are (S_MATES), so the whole realm's are shown; a click on one
+    // teleports you there, then the 10 s cooldown runs (Austin, 2026-12-14).
+    let out_in_realm = g.inside().is_none() && !g.in_lobby();
+    let mut people: Vec<(u16, f32, f32, bool, bool)> = Vec::new();
     for (&id, e) in &g.ents {
         if id & MONSTER_BIT != 0 || id == g.id {
             continue;
         }
         let (friend, clan) = (g.friend(id), g.clanmate(id));
-        if !friend && !clan {
-            continue;
+        if friend || clan {
+            let at = e.at(past);
+            people.push((id, at.0, at.1, friend, clan));
         }
-        let at = e.at(past);
-        let (px, py) = to_map(at.0, at.1);
+    }
+    if out_in_realm {
+        use lw_protocol::chat::{MATE_CLAN, MATE_FRIEND};
+        for &(id, mx, mly, flags) in g.mates.iter().filter(|m| m.0 != g.id && !g.ents.contains_key(&m.0)) {
+            people.push((id, mx, mly, flags & MATE_FRIEND != 0, flags & MATE_CLAN != 0));
+        }
+    }
+    for (id, wx, wy, friend, clan) in people {
+        let (px, py) = to_map(wx, wy);
         if px <= x + 3 || px >= x + mw - 3 || py <= my + 3 || py >= my + mh - 3 {
             continue;
         }
@@ -508,7 +520,15 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if (ev.mouse.0 - px).abs() <= 4 && (ev.mouse.1 - py).abs() <= 4 && st.drag.is_none() {
             let name = g.names.get(&id).cloned().unwrap_or_default();
             let what = if friend && clan { "Friend, in your clan" } else if friend { "Friend" } else { "Clan member" };
-            map_tip = Some(Tip { name, name_col: if friend { 0x9DFF7A } else { CLAN_TAG }, band: None, lines: vec![(what.to_string(), SOFT)] });
+            let mut lines = vec![(what.to_string(), SOFT)];
+            if out_in_realm && !name.is_empty() {
+                let wait = (g.tp_ready_at - now).ceil();
+                lines.push(if wait > 0.0 { (format!("Teleport in {wait} s"), SOFT) } else { ("Click to teleport".to_string(), 0x9DFF7A) });
+                if ev.click {
+                    acts.push(Act::Say(format!("/tp {name}")));
+                }
+            }
+            map_tip = Some(Tip { name, name_col: if friend { 0x9DFF7A } else { CLAN_TAG }, band: None, lines });
         }
     }
     // Tiny icons for what you can go to (elite lairs, portals, Pocket Dim's stations), each

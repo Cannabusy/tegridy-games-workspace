@@ -283,6 +283,11 @@ pub struct Game {
     pub names: std::collections::HashMap<u16, String>,
     /// The titles worn on this world, by entity id (S_TITLES; `feat::title`'s number).
     pub titles: std::collections::HashMap<u16, (u8, u8)>,
+    /// Friends and clan members out in the realm you are in, wherever they are in it (S_MATES):
+    /// entity id, tile position, `MATE_*` flags. Drawn on the minimap when out of view.
+    pub mates: Vec<(u16, f32, f32, u8)>,
+    /// When (on the arrival clock) you may teleport again: one cooldown after any map teleport.
+    pub tp_ready_at: f64,
     /// This character's mode: softcore, and whether the account's one switch is used.
     pub soft: bool,
     pub mode_swapped: bool,
@@ -448,6 +453,8 @@ impl Game {
             ignored: Vec::new(),
             names: std::collections::HashMap::new(),
             titles: std::collections::HashMap::new(),
+            mates: Vec::new(),
+            tp_ready_at: 0.0,
             soft: false,
             mode_swapped: false,
             mouse: (-1000, -1000),
@@ -879,6 +886,14 @@ impl Game {
             Some(&lw_protocol::chat::S_TITLES) => {
                 if let Some(list) = lw_protocol::chat::decode_titles(b) {
                     self.titles = list.into_iter().map(|(id, t, m)| (id, (t, m))).collect();
+                }
+            }
+            Some(&lw_protocol::chat::S_MATES) => {
+                if let Some((wait, list)) = lw_protocol::chat::decode_mates(b) {
+                    self.tp_ready_at = arrival + wait as f64;
+                    use lw_protocol::chat::near_tile;
+                    let (ax, ay) = (self.anchor.0 >> FX_SHIFT, self.anchor.1 >> FX_SHIFT);
+                    self.mates = list.into_iter().map(|m| (m.id, near_tile(m.x, ax) as f32 + 0.5, near_tile(m.y, ay) as f32 + 0.5, m.flags)).collect();
                 }
             }
             Some(&lw_protocol::chat::S_CLAN) => {

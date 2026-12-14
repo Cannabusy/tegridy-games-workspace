@@ -164,6 +164,12 @@ impl Clans {
         self.cache.iter().find(|(_, (_, c))| c.at(name).is_some()).map(|(k, _)| k.clone())
     }
 
+    /// The clan this player is in (its slug), if any: compare two to tell clanmates apart
+    /// without a scan of every clan for each pair.
+    pub fn clan_of(&self, name: &str) -> Option<String> {
+        self.of(name)
+    }
+
     /// Are these two players in the same clan?
     pub fn same(&self, a: &str, b: &str) -> bool {
         self.of(a).is_some_and(|k| self.cache[&k].1.at(b).is_some())

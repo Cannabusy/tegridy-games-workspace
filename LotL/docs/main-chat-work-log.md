@@ -303,3 +303,27 @@ prints of every tile of two whole maps (with dungeons of every style carved and 
 opened) taken from the old array before the change match after it, and less than half the old
 array's size is stored. Same tiles on both sides, so no protocol bump. To audit: speed of
 `Terrain::tile` (a few more branches than one array index).
+
+## 14. Stage T: friends on the minimap, click to teleport, 10 s cooldown (M10, M11), and Austin on waystones, 2026-12-14 (protocol 99)
+
+Austin's answer on waystones (18:15 UTC), word for word: "yeah we can save progress on
+waystones per realm an wipe progress on realm close". Recorded in ARCHITECTURE-SPEC.md 4b.8
+and the register (M9); built at stage D.
+
+Stage T. Server (`server/src/game.rs`): `mate_lists` works out, for every player out in a
+realm, the friends (their own list) and clan members out in the same realm, anywhere in it;
+`mates_out` sends each player `S_MATES` once a second when it changed, with the seconds left
+on their teleport cooldown (`tp_wait`, now rounded up: under a second left used to count as
+none, so the cooldown was really about 9 s). `TP_COOLDOWN` (10 s) is documented as the one
+cooldown after any map teleport. `social.rs` `friends_lower`, `clans.rs` `clan_of` (so pairs
+are compared without scanning every clan). Protocol (`protocol/src/chat.rs`): `S_MATES` 0x29,
+`Mate`, `mate_tile`/`near_tile` (whole tiles wrapping every 65,536, so a realm of any size
+works). Client: `Game::mates`, `Game::tp_ready_at`; the minimap (`ui.rs` hud) draws friends
+and clan members in view as before plus those the server lists out of view; hovering one says
+who, then "Click to teleport" or "Teleport in N s"; a click sends `/tp name`, which the server
+checks as before (`teleport_check`). Not offered in Pocket Dim, dungeons or the hideout, where
+the minimap shows that place. Tests: `mates_tests` (2) and the `S_MATES` round trip in
+`names_and_ignores_round_trip`; full suite 333 passed, 0 failed. Bots (20): all in, snapshot
+gap p99 70 ms; tick p99 8.5 ms against the check's 8 ms, the same as this machine gives with
+nobody playing (8.3 ms just before), so it is the machine. To audit: the cost of
+`mate_lists` at a full realm (pairs of players in one realm, once a second).

@@ -2900,3 +2900,18 @@ reads as before (prints of two whole maps taken from the old array match), so no
 bump. Tests: 331 passed, 0 failed (new
 `each_place_keeps_its_own_tiles_and_reads_as_the_one_map_did`). Headless check: 20 bots on a
 local server, all in, tick p99 6.3 ms of 8, snapshot gap p99 70 ms.
+
+## Stage T: friends on the minimap, click to teleport, 10 s cooldown; Austin on waystones (2026-12-14, main chat, protocol 99)
+
+Austin (18:15 UTC): a waystone works only once the character has reached it, kept per realm
+and wiped when the realm closes (ARCHITECTURE-SPEC.md 4b.8, register M9; built at stage D).
+
+Stage T (main-chat-work-log.md section 14): new `S_MATES` (0x29) lists each player's friends and
+clan members out in the same realm, anywhere in it, once a second when it changes, with the
+seconds left on the teleport cooldown. The minimap shows them, hover says who and whether you
+can teleport, a click sends `/tp name`. The 10 s cooldown now rounds up (it let a teleport
+through with under a second left). Changed: `protocol/src/chat.rs`, `protocol/src/lib.rs`
+(PROTOCOL 99), `server/src/game.rs` (`mate_lists`, `mates_out`, `tp_wait`, `mates_tests`),
+`server/src/social.rs`, `server/src/clans.rs`, `client/src/game.rs`, `client/src/ui.rs`; docs
+protocol.md (99), social-and-admin.md, ARCHITECTURE-SPEC.md (4b.8, stage T, decision log), consolidated-requirements.md
+(M9-M11). 333 tests pass.

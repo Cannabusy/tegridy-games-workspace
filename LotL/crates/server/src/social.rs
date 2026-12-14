@@ -101,6 +101,11 @@ impl Social {
         users.lines().filter_map(|l| l.split('\t').find_map(|f| f.strip_prefix("user="))).find(|u| u.eq_ignore_ascii_case(name)).map(String::from)
     }
 
+    /// `account`'s friends list, lowercased.
+    pub fn friends_lower(&mut self, account: &str) -> Vec<String> {
+        self.list(account).iter().map(|n| n.to_ascii_lowercase()).collect()
+    }
+
     /// Is `name` on `account`'s friends list?
     pub fn is_friend(&mut self, account: &str, name: &str) -> bool {
         self.list(account).iter().any(|n| n.eq_ignore_ascii_case(name))

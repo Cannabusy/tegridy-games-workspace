@@ -331,6 +331,61 @@ pub fn decode_titles(b: &[u8]) -> Option<Vec<(u16, u8, u8)>> {
     Some(body.chunks(4).map(|e| (u16::from_le_bytes([e[0], e[1]]), e[2], e[3])).collect())
 }
 
+/// Your friends and clan members out in the realm you are in, wherever they are in it, so
+/// the minimap can show them even out of view; a click on one teleports you there (`/tp`).
+/// Also how long until you may teleport again: one 10 s cooldown after any map teleport.
+/// Sent about once a second when it changes; an empty list when you are not out in a realm.
+pub const S_MATES: u8 = 0x29;
+
+/// A friend or clan member on the minimap: entity id, the tile they stand on (whole tiles in a
+/// u16 that wraps every 65,536, read back as the one nearest your own tile with `near_tile`, so
+/// a realm of any size works), and bit 0 friend, bit 1 clan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mate {
+    pub id: u16,
+    pub x: u16,
+    pub y: u16,
+    pub flags: u8,
+}
+
+/// A kernel position (4,096 units a tile) as the whole tile it is on, as `Mate` sends it.
+pub const fn mate_tile(v: i32) -> u16 {
+    (v >> 12) as u16
+}
+
+/// A `Mate` tile read back as the one nearest the receiver's own tile.
+pub const fn near_tile(w: u16, my_tile: i32) -> i32 {
+    my_tile + w.wrapping_sub(my_tile as u16) as i16 as i32
+}
+
+pub const MATE_FRIEND: u8 = 1;
+pub const MATE_CLAN: u8 = 2;
+
+/// `S_MATES, seconds until you may teleport (u8), count (u8), then each: id (u16), x (u16),
+/// y (u16), flags (u8)`. At most 255 are listed.
+pub fn encode_mates(wait: u8, mates: &[Mate]) -> Vec<u8> {
+    let n = mates.len().min(u8::MAX as usize);
+    let mut out = Vec::with_capacity(3 + n * 7);
+    out.extend_from_slice(&[S_MATES, wait, n as u8]);
+    for m in mates.iter().take(n) {
+        out.extend_from_slice(&m.id.to_le_bytes());
+        out.extend_from_slice(&m.x.to_le_bytes());
+        out.extend_from_slice(&m.y.to_le_bytes());
+        out.push(m.flags);
+    }
+    out
+}
+
+pub fn decode_mates(b: &[u8]) -> Option<(u8, Vec<Mate>)> {
+    if b.len() < 3 || b[0] != S_MATES {
+        return None;
+    }
+    let n = b[2] as usize;
+    let body = b.get(3..3 + n * 7)?;
+    let le = |e: &[u8], i: usize| u16::from_le_bytes([e[i], e[i + 1]]);
+    Some((b[1], body.chunks(7).map(|e| Mate { id: le(e, 0), x: le(e, 2), y: le(e, 4), flags: e[6] }).collect()))
+}
+
 #[cfg(test)]
 mod names_tests {
     use super::*;
@@ -341,6 +396,14 @@ mod names_tests {
         assert_eq!(decode_names(&encode_names(&v)), Some(v));
         let t = vec![(3u16, 7u8, 0u8), (400, 250, 3)];
         assert_eq!(decode_titles(&encode_titles(&t)), Some(t));
+        let m = vec![Mate { id: 3, x: 0, y: 65535, flags: MATE_FRIEND }, Mate { id: 400, x: 1234, y: 77, flags: MATE_FRIEND | MATE_CLAN }];
+        assert_eq!(decode_mates(&encode_mates(7, &m)), Some((7, m)));
+        assert_eq!(decode_mates(&encode_mates(0, &[])), Some((0, Vec::new())));
+        // Tiles wrap every 65,536 and read back nearest the receiver, either way.
+        for (me, them) in [(10, 3000), (3000, 10), (65_530, 65_545), (-20, 15)] {
+            assert_eq!(near_tile(mate_tile(them * 4096 + 77), me), them);
+        }
+        assert_eq!(decode_mates(&encode_mates(0, &[Mate { id: 1, x: 2, y: 3, flags: 1 }])[..9]), None, "a cut message is refused");
         let i = vec!["Rude".to_string(), "Spammer".to_string()];
         assert_eq!(decode_ignores(&encode_ignores(&i)), Some(i));
         assert_eq!(command("/ignore Bob"), Some(Command::Ignore("Bob")));

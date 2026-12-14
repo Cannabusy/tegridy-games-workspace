@@ -53,7 +53,9 @@ icons added the same day, protocol 38).
   members solid with a **light blue outline** (`Game::ally` = `friend` or `clanmate`,
   `render::CLAN_GLOW`); health bars default to yourself + friends and clan.
 - Minimap: friends are tiny **green figures**, clan members **light blue dots**, drawn over
-  everyone else, named on hover.
+  everyone else, named on hover. Out in a realm they show **anywhere in that realm**, not only
+  in view (`S_MATES`, once a second), and a **click teleports** to them (`/tp name`); hover
+  shows "Click to teleport" or the seconds left on the 10 s cooldown that follows any teleport.
 - Files beside `users.tsv`: `friends/<account>.txt`, `ignore/<account>.txt`,
   `presence/<world>.tsv` (who is on, every 3 s), `mail/<world>/*.msg` (cross-world whispers,
   read twice a second). **Worlds on other machines can't see each other's players** (all
