@@ -241,6 +241,8 @@ pub struct Character {
     /// Until the next attack, in 1/256 of a tick: below 256 means ready.
     pub fire_cd: u16,
     pub ability_cd: u16,
+    /// Ticks the ability key has been held, for an ability that is held and released.
+    pub held: u16,
     pub potion_cd: u16,
     /// Thousandths of a point of regeneration not yet paid out.
     pub hp_milli: u16,
@@ -747,6 +749,9 @@ pub struct Volley {
     /// this many tenths of a second.
     pub inflict: u8,
     pub inflict_x10: u8,
+    /// Jumps a chaining shot has left (`ShotDef::chain`), once it is a jump itself
+    /// (`V_CHAIN`): then `pierced` holds the monsters the chain has already struck.
+    pub chain: u8,
 }
 
 /// The bullets carry on through what they hit.
@@ -757,6 +762,8 @@ pub const V_EVENT: u8 = 2;
 pub const V_HEAL: u8 = 4;
 /// A weapon's attack: the weapon's on-hit enchantments apply.
 pub const V_WEAPON: u8 = 8;
+/// One jump of a chaining shot: it never strikes what the chain already struck.
+pub const V_CHAIN: u8 = 0x20;
 
 impl Monster {
     /// A monster at full health at `home`.
@@ -1389,6 +1396,7 @@ impl World {
             input: Input::default(),
             fire_cd: 0,
             ability_cd: 0,
+            held: 0,
             potion_cd: 0,
             hp_milli: 0,
             mp_milli: 0,
@@ -1991,7 +1999,7 @@ impl World {
                     stun: 0,
                     life: crate::shot::stretched_life(content.shot(shot_id).life, far),
                     far,
-                    pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0,
+                    pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0,
                 };
                 self.volleys.push(shot);
                 self.new_volleys.push(shot);
@@ -2003,8 +2011,11 @@ impl World {
             // The worn item's style decides what it does (`class::ABILITY_STYLES`).
             let a = c.ability();
             let (cost, cooldown) = tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
-            let potency = 100 + c.worn_sum(Effect::Potency);
-            if let (true, Some(tier)) = (c.input.ability && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()) && form.map_or(true, |f| f.casts), c.ability_tier()) {
+            let ready = c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()) && form.map_or(true, |f| f.casts) && c.ability_tier().is_some();
+            // Hold and release (`Ability::charge`): the longer the key was held, the more power.
+            let power = charge_step(a, c.input.ability, ready, &mut c.held);
+            let potency = (100 + c.worn_sum(Effect::Potency)) * power.unwrap_or(100) as i32 / 100;
+            if let (true, Some(tier)) = (power.is_some(), c.ability_tier()) {
                 c.mp -= cost as i32;
                 c.ability_cd = cooldown;
                 // A step or a dash: toward the cursor in an instant, as far as the ground is open.
@@ -2051,7 +2062,7 @@ impl World {
                         stun: 0,
                         life: 10,
                         far: 0,
-                        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0,
+                        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0,
                     });
                 }
                 if a.shots > 0 {
@@ -2072,7 +2083,7 @@ impl World {
                         far: 0,
                         pierced: [NONE; 6],
                         inflict: a.on_hit.0,
-                        inflict_x10: a.on_hit.1,
+                        inflict_x10: a.on_hit.1, chain: 0,
                     };
                     self.volleys.push(cast);
                     self.new_volleys.push(cast);
@@ -2461,7 +2472,8 @@ impl World {
                         life: v.life,
                     });
                 } else {
-                    let pierce = v.flags & V_PIERCE != 0 && b < 3;
+                    let chained = v.flags & V_CHAIN != 0;
+                    let pierce = v.flags & V_PIERCE != 0 && b < 3 && !chained;
                     let slot = 2 * b as usize % 6;
                     let skip = if pierce { (pierced[slot], pierced[slot + 1]) } else { (NONE, NONE) };
                     let mons = &self.monsters;
@@ -2469,7 +2481,7 @@ impl World {
                         let m = &mons[id as usize];
                         // The query reaches far enough for a boss; each monster is tested at its own size.
                         let reach = sd.radius() + content.monster(m.kind).radius();
-                        if hit == NONE && id != skip.0 && id != skip.1 && m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, reach) {
+                        if hit == NONE && id != skip.0 && id != skip.1 && !(chained && v.pierced.contains(&id)) && m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, reach) {
                             hit = id;
                         }
                     });
@@ -2484,6 +2496,16 @@ impl World {
                         self.armor_pierce = false;
                         if v.inflict != u8::MAX {
                             self.inflict_monster(hit, v.inflict, v.inflict_x10 as u32);
+                        }
+                        // A chaining shot jumps on: one new bullet from what it struck toward
+                        // the nearest enemy the chain has not touched, a little weaker.
+                        let jumps = if chained { v.chain } else { sd.chain.0 };
+                        if jumps > 0 && (chained || sd.chain.0 > 0) {
+                            let mut struck = if chained { v.pierced } else { [NONE; 6] };
+                            if let Some(free) = struck.iter_mut().find(|k| **k == NONE) {
+                                *free = hit;
+                                self.chain_on(&v, hit, struck, jumps);
+                            }
                         }
                         if let Some(o) = self.chars.get_mut(v.owner as usize) {
                             o.combat_until = o.combat_until.max(tick + TELEPORT_CALM);
@@ -2653,7 +2675,7 @@ impl World {
             far: 0,
             pierced: [NONE; 6],
             inflict: a.inflict,
-            inflict_x10: a.inflict_x10,
+            inflict_x10: a.inflict_x10, chain: 0,
         };
         self.volleys.push(volley);
         self.new_volleys.push(volley);
@@ -2715,6 +2737,46 @@ impl World {
     }
 
     /// Put a status effect on a monster, unless it is a boss and immune to that one.
+    /// The next jump of a chaining shot (`ShotDef::chain`): from monster `from` to the nearest
+    /// living monster in reach that is not in `struck` and has no wall in between.
+    fn chain_on(&mut self, v: &Volley, from: u32, struck: [u32; 6], jumps: u8) {
+        let content = self.content.clone();
+        let sd = content.shot(v.shot);
+        let (pos, range) = (self.monsters[from as usize].pos, tenths(sd.chain.1 as i32));
+        let (mons, map) = (&self.monsters, &self.terrain);
+        let mut best = (sq(range), NONE);
+        self.mon_grid.around(pos, range, |id| {
+            let m = &mons[id as usize];
+            let d = m.pos.dist2(pos);
+            if d < best.0 && !struck.contains(&id) && m.respawn_at == 0 && !status::untouchable(status::mask(&m.status)) && map.line_open(pos, m.pos, 0, false) {
+                best = (d, id);
+            }
+        });
+        if best.1 == NONE {
+            return;
+        }
+        let aim = pos.angle_to(self.monsters[best.1 as usize].pos);
+        // It leaves from the edge of what it struck, so no client sees it stop where it starts.
+        let clear = content.monster(self.monsters[from as usize].kind).radius() + sd.radius() + tenths(3);
+        let jump = Volley {
+            origin: if best.0 > sq(clear * 2) { pos.step(aim, clear as i64) } else { pos },
+            start: self.tick,
+            base: aim,
+            spread: 0,
+            count: 1,
+            dmg: (v.dmg as i64 * sd.chain.2 as i64 / 100).max(1) as i32,
+            live: 1,
+            // An event for every client, the owner's included: nobody predicted it.
+            flags: (v.flags & V_WEAPON) | V_EVENT | V_CHAIN | devices::V_DEVICE,
+            stun: 0,
+            pierced: struck,
+            chain: jumps - 1,
+            ..*v
+        };
+        self.volleys.push(jump);
+        self.new_volleys.push(jump);
+    }
+
     fn inflict_monster(&mut self, idx: u32, which: u8, secs_x10: u32) {
         let content = self.content.clone();
         let tick = self.tick;

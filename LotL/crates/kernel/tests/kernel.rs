@@ -92,7 +92,7 @@ fn bullets_are_pure_functions() {
         stun: 0,
         life: 60,
         far: 0,
-        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0,
+        pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0,
     };
     // The middle bullet of a fan flies along the base angle.
     assert_eq!(v.angle(2), v.base);
@@ -480,7 +480,7 @@ fn spawned_enemies_follow_the_content_they_are_given() {
     // Killed, it stays dead: nothing spawned by hand comes back.
     w.monsters[m].hp = 1;
     let sword = w.content.player_shots[1];
-    w.volleys.push(Volley { origin: pos, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0 });
+    w.volleys.push(Volley { origin: pos, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0 });
     for _ in 0..secs(30) {
         w.step();
     }
@@ -1346,7 +1346,7 @@ fn hits_bring_status_effects() {
     let normal = w.chars[id as usize].speed();
     // An enemy bullet that slows: it lands, and for two seconds Speed counts for nothing.
     let shot = w.content.shots.iter().position(|s| s.id == "fireball").unwrap() as u8;
-    w.volleys.push(Volley { origin: V2::new(at.x - tiles(1), at.y), start: w.tick, base: 0, spread: 0, count: 1, shot, dmg: 10, owner: NONE, hostile: true, live: 1, flags: 0, stun: 0, pierced: [NONE; 6], inflict: status::SLOWED, inflict_x10: 20, life: w.content.shot(shot).life, far: 0 });
+    w.volleys.push(Volley { origin: V2::new(at.x - tiles(1), at.y), start: w.tick, base: 0, spread: 0, count: 1, shot, dmg: 10, owner: NONE, hostile: true, live: 1, flags: 0, stun: 0, pierced: [NONE; 6], inflict: status::SLOWED, inflict_x10: 20, chain: 0, life: w.content.shot(shot).life, far: 0 });
     for _ in 0..10 {
         w.step();
     }
@@ -1402,7 +1402,7 @@ fn materials_drop_in_the_bag_and_stack() {
         let at = V2::new(w.terrain.realm().x + tiles(1), w.terrain.realm().y);
         let m = w.spawn_monster(0, 5, at);
         w.monsters[m as usize].hp = 1;
-        w.volleys.push(Volley { origin: at, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0 });
+        w.volleys.push(Volley { origin: at, start: w.tick, base: 0, spread: 0, count: 1, shot: sword, dmg: 500, owner: id, hostile: false, live: 1, flags: 0, stun: 0, life: 30, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0 });
         for _ in 0..secs(1) {
             w.step();
             w.chars[id as usize].hp = me(&w).max_hp();

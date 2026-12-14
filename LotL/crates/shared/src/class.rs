@@ -238,6 +238,26 @@ pub struct Ability {
     /// A form the caster takes (`form.rs`; the id of a row of world.json's `forms`), or "",
     /// and for how many tenths of a second.
     pub form: (&'static str, u16),
+    /// Hold and release: ticks of holding the key for full power, and that power in percent
+    /// (of damage, healing and what it places). (0, ..): it casts the moment the key goes down.
+    pub charge: (u16, u16),
+}
+
+/// One tick of the ability key for an ability that may be held (`Ability::charge`), the same
+/// on the server and in the client's prediction. `ready`: it could be cast now (cooldown,
+/// mana, not silenced). `held` counts the ticks the key has been down. Returns the power in
+/// percent when it casts this tick.
+pub fn charge_step(a: &Ability, key: bool, ready: bool, held: &mut u16) -> Option<u32> {
+    if a.charge.0 == 0 {
+        return (key && ready).then_some(100);
+    }
+    if key && ready {
+        *held = (*held + 1).min(a.charge.0);
+        return None;
+    }
+    // Let go (or stopped from casting): what was held is spent either way.
+    let h = std::mem::take(held) as u32;
+    (h > 0 && ready).then(|| 100 + (a.charge.1 as u32).saturating_sub(100) * h / a.charge.0 as u32)
 }
 
 pub const NO_STATUS: u8 = 255;
@@ -266,6 +286,7 @@ const NO_ABILITY: Ability = Ability {
     blink: 0,
     device: "",
     form: ("", 0),
+    charge: (0, 0),
 };
 
 pub struct ClassDef {
@@ -831,5 +852,34 @@ mod tests {
             assert!(a.iter().all(|&v| v < 1000));
         }
         assert_ne!(stats_at(SOLDIER, 1, 20), stats_at(SOLDIER, 2, 20));
+    }
+
+    /// Hold and release: nothing while held, power by how long on release, and an ordinary
+    /// ability is untouched by any of it.
+    #[test]
+    fn a_held_ability_casts_on_release_with_power_by_time() {
+        let plain = NO_ABILITY;
+        let mut held = 0;
+        assert_eq!(charge_step(&plain, true, true, &mut held), Some(100));
+        assert_eq!(charge_step(&plain, true, false, &mut held), None);
+        let bow = Ability { charge: (60, 250), ..NO_ABILITY };
+        let run = |ticks: u32| {
+            let mut held = 0;
+            for _ in 0..ticks {
+                assert_eq!(charge_step(&bow, true, true, &mut held), None, "nothing while held");
+            }
+            (charge_step(&bow, false, true, &mut held), held)
+        };
+        assert_eq!(run(0), (None, 0), "never pressed");
+        assert_eq!(run(1).0, Some(102));
+        assert_eq!(run(30).0, Some(175));
+        assert_eq!(run(60).0, Some(250));
+        assert_eq!(run(600), (Some(250), 0), "full is full, and letting go spends it");
+        // Silenced (or out of mana) while holding: the charge is lost, nothing is cast.
+        let mut held = 0;
+        for _ in 0..30 {
+            charge_step(&bow, true, true, &mut held);
+        }
+        assert_eq!((charge_step(&bow, true, false, &mut held), held), (None, 0));
     }
 }

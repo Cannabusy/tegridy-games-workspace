@@ -149,7 +149,7 @@ impl World {
             far: 0,
             pierced: [NONE; 6],
             inflict: f.inflict.0,
-            inflict_x10: f.inflict.1,
+            inflict_x10: f.inflict.1, chain: 0,
         };
         self.volleys.push(v);
         self.new_volleys.push(v);
@@ -181,7 +181,7 @@ impl World {
                 }
             });
             // The ring clients draw for a heal.
-            self.new_volleys.push(Volley { origin: pos, start: tick, base: 0, spread: 0, count: 0, shot: 0, dmg: 0, owner: d.owner, hostile: false, live: 0, flags: V_EVENT | V_HEAL | V_DEVICE, stun: 0, life: 10, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0 });
+            self.new_volleys.push(Volley { origin: pos, start: tick, base: 0, spread: 0, count: 0, shot: 0, dmg: 0, owner: d.owner, hostile: false, live: 0, flags: V_EVENT | V_HEAL | V_DEVICE, stun: 0, life: 10, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0 });
         }
         if p.dmg_pct > 0 || p.enemy.0 != u8::MAX {
             let dmg = (d.power as i64 * p.dmg_pct as i64 / 100) as i32;

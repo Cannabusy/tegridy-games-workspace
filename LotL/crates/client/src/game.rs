@@ -337,6 +337,8 @@ pub struct Game {
     serial: u32,
     fire_cd: u16,
     pub ability_cd: u16,
+    /// Ticks the ability key has been held (an ability that is held and released).
+    pub held: u16,
     /// Local tick of the last attack and the last ability, for animation.
     pub last_shot: f64,
     pub last_cast: f64,
@@ -457,6 +459,7 @@ impl Game {
             serial: 0,
             fire_cd: 0,
             ability_cd: 0,
+            held: 0,
             last_shot: -1000.0,
             last_cast: -1000.0,
             struck: 16384,
@@ -1284,7 +1287,8 @@ impl Game {
         }
         let a = item::worn_ability(self.class, self.equip[1]);
         let (cost, cooldown) = self.tune.ability_cost(item::ability_cost(self.class, self.equip[1]));
-        if c.ability && self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 && status::can_cast(self.smask()) && self.form().map_or(true, |f| f.casts) {
+        let ready = self.ability_cd == 0 && !safe && self.me.mp >= cost && self.equip[1] != 0 && status::can_cast(self.smask()) && self.form().map_or(true, |f| f.casts);
+        if lw_shared::class::charge_step(a, c.ability, ready, &mut self.held).is_some() {
             self.ability_cd = cooldown;
             self.me.mp -= cost;
             self.last_cast = self.ticks as f64;

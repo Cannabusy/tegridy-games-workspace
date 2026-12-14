@@ -414,6 +414,12 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
     {
         match what {
             Draw::Me => {
+                // Holding an ability: a ring closes in on you as it fills, and turns white when full.
+                let full = lw_shared::item::worn_ability(g.class, g.equip[1]).charge.0;
+                if g.held > 0 && full > 0 {
+                    let t = g.held as f32 / full as f32;
+                    c.ring(sx as f32, sy as f32, (1.6 - 0.9 * t) * v.tile, 2.0, if t >= 1.0 { 0xFFFFFF } else { 0xFFD060 }, 110 + (120.0 * t) as u32);
+                }
                 // In a form that has its own look, that is what you are.
                 let skin = g.form().and_then(|f| f.skin).map_or(art.class_skin(g.class), |k| k as usize);
                 let attacking = local - g.last_shot < 15.0;

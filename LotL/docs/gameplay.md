@@ -205,6 +205,20 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - Attack audit rules for `content/enemies.json`: aimed fans narrow enough to step out of or
   with 1.1-tile gaps at 4 tiles; at most 8 bullets/s per ordinary enemy, 40 per boss phase.
 
+- **Chain attacks** (protocol 56). Any shot in `content/shots.json` may carry
+  `"chain": {"jumps": 3, "range": 4, "keeps_pct": 75}`: when it strikes an enemy, one new
+  bullet leaves that enemy for the nearest living enemy in range that the chain has not
+  struck yet and that no wall hides, with `keeps_pct` of the damage and the same on-hit
+  effect; up to 5 jumps. Weapons, abilities and devices get it by firing such a shot. A
+  piercing shot starts a chain at every enemy it passes through. No shipped shot chains yet.
+  Recorded (`kernel/tests/chain.rs`): one arrow, three jumps keeping half, past Defence:
+  24, 12, 6, 3 on four enemies in a row and nothing on the fifth.
+- **Hold and release** (protocol 56). An ability with `charge: (ticks, percent)` does nothing
+  while the key is held and casts when it is let go, with power between 100% and `percent`
+  by how long it was held (damage, healing, and the power of what it places). Mana and the
+  cooldown are taken on release. Being silenced or running out of mana while holding loses
+  the charge. The player sees a ring close in, white when full. No shipped ability uses it yet.
+
 ## Devices (`shared/src/device.rs`, `kernel/src/devices.rs`, `content/world.json` `devices`)
 
 One system for everything a character leaves standing in the world (phase 2 of the

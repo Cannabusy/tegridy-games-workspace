@@ -2154,3 +2154,16 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Known limits: other players do not see someone else's form look (needs art and a wire
   field; their bullets are right). No class or enemy uses forms or the new effects yet.
 - Tests: `cargo test -p lw-kernel --test forms` (3), results in gameplay.md.
+
+### 2026-12-14: phase 2, chain attacks and hold-and-release (protocol 56)
+
+- Chain: `ShotDef.chain` (jumps, range in tenths, percent kept), read and written by
+  `content.rs`; `Volley.chain` + `V_CHAIN` (then `pierced` lists what the chain struck);
+  `World::chain_on` spawns each jump as a real one-bullet volley from the edge of the struck
+  monster, so collision, loot credit and drawing are the ordinary ones. Friendly shots only:
+  an enemy's shot does not chain between players yet.
+- Hold and release: `Ability.charge`, `class::charge_step` (shared), `Character.held`,
+  client `Game.held` and the ring in `render.rs` `Draw::Me`.
+- Tests: `kernel/tests/chain.rs`, `class::tests::a_held_ability_casts_on_release_with_power_by_time`.
+- Phase 2 still open: stateful bullets (homing, beams), secondary attacks, encounter
+  projectile budgets, dev-client pages for devices and forms.

@@ -98,6 +98,9 @@ pub struct ShotDef {
     pub armor_pierce: bool,
     /// Flies through walls.
     pub passes_cover: bool,
+    /// A hit jumps on to the nearest other enemy: how many times, how far (tenths of a tile),
+    /// and what share of the damage each jump keeps, in percent. (0, ..): it does not chain.
+    pub chain: (u8, u8, u8),
     pub shape: Shape,
     pub color: u32,
     /// The shape spins as it flies.
@@ -160,7 +163,7 @@ pub const LUTE_NOTE: u8 = 15;
 
 impl ShotDef {
     pub fn new(id: &str, name: &str) -> ShotDef {
-        ShotDef { id: id.into(), name: name.into(), speed_x10: 80, life: 40, radius_x10: 3, path: Path::Straight, pierce: false, armor_pierce: false, passes_cover: false, shape: Shape::Orb, color: 0xFF5A6E, spin: false, sprite: None }
+        ShotDef { id: id.into(), name: name.into(), speed_x10: 80, life: 40, radius_x10: 3, path: Path::Straight, pierce: false, armor_pierce: false, passes_cover: false, chain: (0, 0, 0), shape: Shape::Orb, color: 0xFF5A6E, spin: false, sprite: None }
     }
 
     /// Distance a tick, in fixed point.

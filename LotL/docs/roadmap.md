@@ -103,8 +103,8 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    turrets, decoys, traps, thrown and fused explosives, totems, auras, cleanse and triggers
    (gameplay.md "Devices"). Protocol 55: forms, one transformation system (gameplay.md
    "Forms"), with Hexed, Time Locked, Temporal Slow and Banished on a 64-bit status mask.
-   Open: chain attacks, hold and release, secondary attacks, stateful bullets (homing,
-   beams), per-encounter projectile budgets, form looks for other players (needs art and a
+   Protocol 56: chain attacks on any shot, hold and release on any ability.
+   Open: secondary attacks, stateful bullets (homing, beams), per-encounter projectile budgets, form looks for other players (needs art and a
    wire field), dev-client pages to place and edit devices and forms.
 3. **Class abilities**: all twenty (Soldier = grenades + chained explosives + tactical
    support; Summoner minions by equipped ability; Druid one form per charm).
