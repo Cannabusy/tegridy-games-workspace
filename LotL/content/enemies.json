@@ -2491,5 +2491,192 @@
         ]
       }
     ]
+  },
+  {
+    "id": "infected-survivor",
+    "name": "Infected Survivor",
+    "skin": "zombie-shambler",
+    "hp": 90,
+    "reward": 90,
+    "radius": 0.6,
+    "aggro": 9,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 95,
+        "attacks": [
+          {"shot": "claw", "count": 2, "spread": 24, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "bile", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110, "inflict": "sick", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "infected-runner",
+    "name": "Runner",
+    "skin": "zombie-jogger",
+    "hp": 70,
+    "reward": 80,
+    "radius": 0.55,
+    "aggro": 11,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 110,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 22, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bloated-infected",
+    "name": "Bloated Infected",
+    "skin": "zombie-bloater",
+    "hp": 190,
+    "reward": 170,
+    "radius": 0.85,
+    "aggro": 8,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 65,
+        "hazard": {"device": "infection-pool", "count": 1, "radius": 1, "every_ticks": 120, "damage": 70},
+        "attacks": [
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 90}
+        ]
+      },
+      {
+        "below": 30,
+        "move": "chase",
+        "distance": 1,
+        "speed": 90,
+        "hazard": {"device": "infection-pool", "count": 2, "radius": 2, "every_ticks": 60, "damage": 70},
+        "attacks": [
+          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "infected-soldier",
+    "name": "Infected Soldier",
+    "skin": "zombie-soldier",
+    "hp": 110,
+    "reward": 110,
+    "radius": 0.6,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 5,
+        "speed": 95,
+        "attacks": [
+          {"shot": "rifle-round", "count": 3, "spread": 6, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "rifle-round", "count": 1, "spread": 0, "every_ticks": 6, "delay_ticks": 90, "aim": "random", "angle": 40, "damage": 70}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-carrier",
+    "name": "The Carrier",
+    "skin": "zombie-hazmat",
+    "boss": true,
+    "hp": 520,
+    "reward": 600,
+    "radius": 0.85,
+    "aggro": 11,
+    "loot": "undead",
+    "bullet_budget": 90,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 90, "on_target": true, "damage": 80},
+        "attacks": [
+          {"shot": "bile", "count": 5, "spread": 22, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 20, "damage": 85}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "flee",
+        "distance": 6,
+        "speed": 115,
+        "adds": {"enemy": "infected-runner", "count": 3, "radius": 3},
+        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 75, "on_target": true, "damage": 80},
+        "attacks": [
+          {"shot": "bile", "count": 7, "spread": 18, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": -17, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "patient-zero",
+    "name": "Patient Zero",
+    "skin": "zombie-clown",
+    "boss": true,
+    "hp": 1500,
+    "reward": 1700,
+    "radius": 1.0,
+    "aggro": 13,
+    "loot": "undead",
+    "bullet_budget": 160,
+    "enrage": {"secs": 180, "damage": 150, "speed": 125},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 90,
+        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 120, "on_target": true, "damage": 90},
+        "attacks": [
+          {"shot": "claw", "count": 5, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
+          {"shot": "bile", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 14, "damage": 90, "inflict": "sick", "inflict_secs": 3}
+        ]
+      },
+      {
+        "below": 65,
+        "move": "charge",
+        "distance": 6,
+        "speed": 110,
+        "guard_secs": 2,
+        "adds": {"enemy": "infected-runner", "count": 4, "radius": 4},
+        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 90, "on_target": true, "damage": 90},
+        "attacks": [
+          {"shot": "claw", "count": 7, "spread": 16, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150},
+          {"shot": "meat-hook", "count": 2, "spread": 30, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 170},
+          {"shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": -19, "damage": 95}
+        ]
+      },
+      {
+        "below": 30,
+        "move": "circle",
+        "distance": 5,
+        "speed": 130,
+        "shield": {"hp": 12, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "hazard": {"device": "infection-pool", "count": 3, "radius": 4, "every_ticks": 75, "on_target": true, "damage": 90},
+        "attacks": [
+          {"shot": "bile", "count": 4, "spread": 0, "every_ticks": 8, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 90, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "claw", "count": 7, "spread": 14, "every_ticks": 24, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150},
+          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "random", "angle": 360, "damage": 100}
+        ]
+      }
+    ]
   }
 ]

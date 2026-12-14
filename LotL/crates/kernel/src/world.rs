@@ -2293,6 +2293,7 @@ impl World {
                     m.hp = m.max_hp(&content);
                     m.target = NONE;
                     (m.phase, m.clock, m.way_on, m.sees) = (0, 0, false, true);
+                    (m.fight, m.staged, m.shield) = (0, 0, 0);
                 }
                 self.monsters[i] = m;
                 continue;
@@ -3550,11 +3551,20 @@ impl World {
         let chain = self.legendary_chain(kind);
         let pocket = &self.terrain.pockets[i];
         let boss_at = count - 1;
+        // An ordinary dungeon with minibosses (`elites`): each stands at a home about halfway
+        // from the way in to the boss.
+        let mut minis: Vec<usize> = Vec::new();
+        if pocket.elites.is_empty() && !content.dungeon(kind).elites.is_empty() {
+            let mid = V2::new((pocket.entrance.x + pocket.boss.x) / 2, (pocket.entrance.y + pocket.boss.y) / 2);
+            minis = (0..boss_at.min(pocket.homes.len())).collect();
+            minis.sort_by_key(|&j| (pocket.homes[j].dist2(mid), j));
+            minis.truncate(content.dungeon(kind).elites.len().min(3));
+        }
         for (j, m) in self.monsters[first..first + count].iter_mut().enumerate() {
             let s = pocket.stages.iter().position(|&(a, b)| j >= a && j <= b).unwrap_or(0);
             let (from, to) = pocket.stages.get(s).copied().unwrap_or((0, 0));
             let d = content.dungeon(chain[s.min(chain.len() - 1)]);
-            let elite = pocket.elites.iter().position(|&e| e == j).filter(|_| !d.elites.is_empty());
+            let elite = pocket.elites.iter().chain(&minis).position(|&e| e == j).filter(|_| !d.elites.is_empty());
             m.kind = if j == boss_at {
                 content.dungeon(*chain.last().unwrap()).boss
             } else if j == to {
@@ -3567,6 +3577,7 @@ impl World {
             m.home = if j == boss_at { pocket.boss } else { pocket.homes[j] };
             (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until, m.way_on) = (d.tier, m.home, NONE, 0, 0, 0, 0, false);
             m.status = [0; status::COUNT];
+            (m.fight, m.staged, m.shield, m.master) = (0, 0, 0, NONE);
             m.hp = m.max_hp(&content);
             self.dealt.remove(&((first + j) as u32));
         }

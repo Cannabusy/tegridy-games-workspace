@@ -672,3 +672,40 @@ Not built yet: a stagger meter filled by hits (stagger comes from breaking a shi
 hazards players can destroy (use a guarded add that stands still), enemy forms, telegraphs
 drawn on the ground before a hazard lands, bots avoiding hazards, editor pages for the new
 parts (the dev client's enemy fields and the editor edit moves and aims only).
+
+## Vertical slice 1: Quarantine Sector (phase 5, protocol 61)
+
+The first of the three slice dungeons (Austin's content design, dungeon 04, danger 4:
+infection pools and charges). Tier 4, `fort` layout, key dropped by the ruined town's
+zombies (15 in 1,000). Everything is rows in `enemies.json` and `world.json`; no code names
+any of it.
+
+| Enemy | Row | What it does |
+|---|---|---|
+| Infected Survivor | `infected-survivor` | closes in, claws, spits bile (Sick) |
+| Runner | `infected-runner` | `charge`: holds at 5 tiles, then rushes |
+| Bloated Infected | `bloated-infected` | slow; leaves an infection pool every 4 s, two every 2 s below 30% |
+| Infected Soldier | `infected-soldier` | `flee`: keeps 5 tiles away, rifle bursts and stray shots (`random` aim) |
+| The Carrier (miniboss) | `the-carrier` | pools on its target; at 50% calls three Runners and keeps away |
+| Patient Zero (boss) | `patient-zero` | 100%: claws, bile ring, a pool on its target every 4 s. 65%: untouchable 2 s, calls four Runners, charges. 30%: a 12% shield for 8 s (broken: staggered 4 s; kept: heals 10%), bile spiral, three pools at a time. Enrages after 3 minutes |
+
+Infection pools (`infection-pool`): 30% of the enemy's damage every half second past
+Defence, and Poisoned for 3 s. Minibosses: an ordinary dungeon's `elites` now stand at the
+homes nearest the midpoint between the way in and the boss (up to three).
+
+Recorded 2026-12-14 (`kernel/tests/encounters.rs`): the dungeon opened with 3 Survivors,
+3 Runners, 2 Bloated, 3 Soldiers, The Carrier and Patient Zero (a five-seat test world; a
+full one has more homes). Patient Zero at tier 4 has 10,350 health; against a steady 1,800
+damage a second its phases began at 0 s, 3.0 s and 7.4 s and it fell at 9.7 s; 4 adds out
+at most, 6 pools at most, 41 hostile bullets in the air at most (its own schedule peaks at
+59, budget 160; The Carrier 34 of 90), untouchable for 60 ticks, staggered once, and a
+player who never moved would have been hit 132 times. Its Runners and pools went with it.
+
+Open for this dungeon: its own rewards (the content design's class items and the
+Contamination set wait for item definitions in phase 6; today it drops the undead theme's
+ordinary gear), real art (zombie stand-ins; Patient Zero wears `zombie-clown`), an
+objective beyond "kill the boss", a played run by a person.
+
+Limits met on the way: enemy kinds are 7 bits on the wire (128; 95 used, the twenty
+dungeons of the design need about 120 more); `MAX_DUNGEONS` is 16 (11 used). Both must be
+widened before phase 8.

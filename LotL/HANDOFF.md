@@ -2230,3 +2230,15 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Found while here, not changed: `below(r >> 16, n)` (roamers' stroll distance in `world.rs`)
   always gives about 0, because `below` reads the top 32 bits.
 - Tests: `kernel/tests/encounters.rs` (5); numbers in gameplay.md.
+
+### 2026-12-14: phase 5, first dungeon: Quarantine Sector (protocol 61)
+
+- Content only: `enemies.json` rows `infected-survivor`, `infected-runner`,
+  `bloated-infected`, `infected-soldier`, `the-carrier`, `patient-zero` (appended: kinds
+  89-94); `world.json` dungeon `quarantine-sector` (appended: dungeon 10, so its key is a
+  new item and no old key changes) and device `infection-pool`.
+- Code: `open_instance` places an ordinary dungeon's `elites` as minibosses; new monster
+  fields reset on opening and respawn.
+- Tests: `quarantine_sector_opens_with_its_cast`, `patient_zero_plays_its_three_phases`.
+- Never insert a dungeon or an enemy in the middle of its list: keys and saves hold indices.
+- Limits: 128 enemy kinds on the wire (95 used), `MAX_DUNGEONS` 16 (11 used).

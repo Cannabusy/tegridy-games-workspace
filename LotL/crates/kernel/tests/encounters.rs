@@ -251,3 +251,75 @@ fn fixed_and_random_aim_and_bullet_budgets() {
     println!("bullet budgets: {err}");
     assert!(err.contains("bullet_budget"));
 }
+
+/// The vertical slice's first dungeon, opened and looked over: its own enemies, a miniboss
+/// on the way, the boss in its hall, and every one of them inside its bullet budget.
+#[test]
+fn quarantine_sector_opens_with_its_cast() {
+    let content = Arc::new(Content::shipped());
+    let kind = content.dungeons.iter().position(|d| d.id == "quarantine-sector").unwrap() as u8;
+    let d = content.dungeon(kind);
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+    let at = w.terrain.realm();
+    assert!(w.open_instance(kind, at, 600, 0));
+    let inst = w.instances.iter().find(|i| i.open && i.dungeon == kind).copied().unwrap();
+    let cast = &w.monsters[inst.first as usize..(inst.first + inst.count) as usize];
+    let count = |id: &str| cast.iter().filter(|m| content.monster(m.kind).id == id).count();
+    let names = ["infected-survivor", "infected-runner", "bloated-infected", "infected-soldier", "the-carrier", "patient-zero"];
+    let counts: Vec<usize> = names.iter().map(|n| count(n)).collect();
+    println!("quarantine sector (tier {}): {:?}", d.tier, names.iter().zip(&counts).collect::<Vec<_>>());
+    assert!(counts[..4].iter().all(|&n| n > 0) && counts[4] == 1 && counts[5] == 1 && counts.iter().sum::<usize>() == cast.len());
+    for n in names {
+        let m = content.monsters.iter().find(|m| m.id == n).unwrap();
+        println!("  {n}: up to {} bullets in the air (budget {})", m.peak_bullets(|s| content.shot(s).life), m.budget);
+    }
+}
+
+/// Patient Zero from the shipped pack, fought to the end by a player who cannot be hurt and
+/// hits for a steady 60 a tick: the phases come in order, each with what its row promises.
+#[test]
+fn patient_zero_plays_its_three_phases() {
+    let content = Arc::new(Content::shipped());
+    let kind = content.monsters.iter().position(|m| m.id == "patient-zero").unwrap() as u8;
+    let def = content.monster(kind);
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+    w.sites.clear();
+    let id = w.add_character(Kind::Visitor, 1, 1);
+    w.set_online(id, true);
+    w.chars[id as usize].pos = w.terrain.realm();
+    let m = w.spawn_monster(kind, 4, V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(5))) as usize;
+    let max = w.monsters[m].max_hp(&content);
+    let (mut seen, mut adds, mut pools, mut bullets, mut staggered, mut guarded, mut hurt) = (vec![0u32; 3], 0, 0, 0u32, false, 0u32, 0i32);
+    let mut t = 0u32;
+    while w.monsters[m].respawn_at == 0 && t < 30 * 240 {
+        w.step();
+        t += 1;
+        // The player stands there and cannot be hurt: every hit is counted instead.
+        let c = &mut w.chars[id as usize];
+        c.status[status::INVINCIBLE as usize] = 30;
+        hurt = c.hits_taken as i32;
+        if t > 20 {
+            w.strike(m as u32, id, 60);
+        }
+        let b = w.monsters[m];
+        if b.respawn_at != 0 {
+            break;
+        }
+        if seen[b.phase as usize] == 0 {
+            seen[b.phase as usize] = t;
+        }
+        adds = adds.max(w.monsters.iter().filter(|a| a.master == m as u32 && a.respawn_at == 0).count());
+        pools = pools.max(w.devices.iter().filter(|d| d.live && d.foe == m as u32).count());
+        bullets = bullets.max(w.volleys.iter().filter(|v| v.hostile).map(|v| v.live.count_ones()).sum());
+        staggered |= b.state(&content, w.tick) == 4;
+        guarded += (b.state(&content, w.tick) == 2) as u32;
+    }
+    println!("patient zero (tier 4, {max} health): phases began at {:.1} s / {:.1} s / {:.1} s, dead at {:.1} s", seen[0] as f32 / 30.0, seen[1] as f32 / 30.0, seen[2] as f32 / 30.0, t as f32 / 30.0);
+    println!("  most adds out {adds}, most pools {pools}, most hostile bullets in the air {bullets} (its own budget {}), untouchable {guarded} ticks, staggered {staggered}, hits on a player who never moved {hurt}", def.budget);
+    assert!(w.monsters[m].respawn_at != 0 && seen[1] > seen[0] && seen[2] > seen[1]);
+    assert!(adds == 4 && pools >= 3 && staggered && (55..=70).contains(&guarded));
+    w.step();
+    w.step();
+    assert!(w.monsters.iter().all(|a| a.master != m as u32 || a.respawn_at != 0), "its runners went with it");
+    assert_eq!(w.devices.iter().filter(|d| d.live && d.foe == m as u32).count(), 0);
+}
