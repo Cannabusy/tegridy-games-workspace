@@ -158,7 +158,8 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     let present = g.present_tick(alpha);
 
     let (bounds, outside) = g.map.bounds(g.space());
-    let ground = Ground { tiles: &g.map.tiles, side: g.map.side, texels: &art.texels, warp: &art.warp, drift: (now * 3.0) as i32, bounds, outside };
+    let (tiles, side, origin) = g.map.grid_for(g.space()).map_or((&[][..], 0, (0, 0)), |gr| (&gr.tiles[..], gr.w, (gr.x0, gr.y0)));
+    let ground = Ground { tiles, side, origin, texels: &art.texels, warp: &art.warp, drift: (now * 3.0) as i32, bounds, outside };
     c.ground(&ground, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
     c.walls(&ground, &WallLook { side: &art.wall_side, height: WALL_HEIGHT }, v.w as usize, v.cx, v.cy, v.cos, v.sin, v.tile, v.w * 0.5, v.h * 0.5);
 

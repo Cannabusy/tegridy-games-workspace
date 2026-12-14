@@ -140,13 +140,11 @@ mod tests {
         let (x0, y0) = (60, 60);
         for y in y0..y0 + 30 {
             for x in x0..x0 + 30 {
-                let side = t.side;
-                t.tiles[(y * side + x) as usize] = crate::terrain::GRASS;
+                t.set_tile(x, y, crate::terrain::GRASS);
             }
         }
         for x in x0 + 2..x0 + 26 {
-            let side = t.side;
-            t.tiles[((y0 + 15) * side + x) as usize] = WALL;
+            t.set_tile(x, y0 + 15, WALL);
         }
         let (a, b) = (V2::new(tiles(x0 + 14), tiles(y0 + 8)), V2::new(tiles(x0 + 14), tiles(y0 + 22)));
         assert!(!t.line_open(a, b, ONE / 3, true));

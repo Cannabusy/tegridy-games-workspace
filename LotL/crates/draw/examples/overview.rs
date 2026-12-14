@@ -27,7 +27,7 @@ fn main() {
     let views: Vec<(f32, f32)> = a.get(4).map(|v| v.split(';').filter_map(|p| p.split_once(',')).map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())).collect()).unwrap_or_default();
     if std::env::var_os("BENCH").is_some() {
         let mut c = lw_draw::gfx::Canvas::new(1920, 1080);
-        let g = lw_draw::gfx::Ground { tiles: &t.tiles, side: t.side, texels: &texels, warp: &warp, drift: 0, bounds: (0, 0, t.island, t.island), outside: OCEAN };
+        let g = lw_draw::gfx::Ground { tiles: &t.realm_grids[0].tiles, side: t.island, origin: (0, 0), texels: &texels, warp: &warp, drift: 0, bounds: (0, 0, t.island, t.island), outside: OCEAN };
         for tile in [20.0f32, 40.0, 64.0] {
             let start = std::time::Instant::now();
             for f in 0..30 {
@@ -38,7 +38,7 @@ fn main() {
     }
     for (i, &(x, y)) in views.iter().enumerate() {
         let mut c = lw_draw::gfx::Canvas::new(960, 600);
-        let g = lw_draw::gfx::Ground { tiles: &t.tiles, side: t.side, texels: &texels, warp: &warp, drift: 0, bounds: (0, 0, t.island, t.island), outside: OCEAN };
+        let g = lw_draw::gfx::Ground { tiles: &t.realm_grids[0].tiles, side: t.island, origin: (0, 0), texels: &texels, warp: &warp, drift: 0, bounds: (0, 0, t.island, t.island), outside: OCEAN };
         c.ground(&g, 960, x, y, 1.0, 0.0, 40.0, 480.0, 300.0);
         std::fs::write(format!("{out}.view{i}.png"), lw_draw::png::encode_rgb(960, 600, &c.px)).unwrap();
     }

@@ -145,3 +145,15 @@ Word for word in `main-chat-work-log.md` section 10. Design: ARCHITECTURE-SPEC.m
 |---|---|---|
 | M7 | Every realm, Pocket Dim and dungeon its own instance with its own coordinates, not one flat map per world; scale to 20,000+ players (instances able to move to other threads, then other processes or machines); network efficiency and reliable connections first | In progress: designed (ARCHITECTURE-SPEC.md 4b); stage B built (protocol 98, positions read nearest the viewer, automated test); stages A, C-G next |
 | M8 | Realms fully procedurally generated, harder outward from the entrance up to danger 20, as large as needed; lore names for realms that weight their biomes, modifiers and procgen seed | Designed (4b.8); built at stages D (chunks, 20 rings) and E (`realm_names`) |
+
+### Austin's directions, 2026-12-14 18:07 UTC (main chat)
+
+Word for word in `main-chat-work-log.md` section 12. Design: ARCHITECTURE-SPEC.md 4b.7, 4b.8.
+
+| # | Requirement | Status |
+|---|---|---|
+| M9 | Waystones across each realm as tiny minimap icons; hover shows name and difficulty; click teleports | Designed (4b.8); built at stage D. Open: whether an unreached waystone works |
+| M10 | Friends' icons on the map: the same hover and click to teleport | Designed (4b.8, stage T) |
+| M11 | After any teleport, a 10 second cooldown before the next (no teleport spam) | Designed (4b.8, stage T) |
+| M12 | The server generates every tile of a realm up front; nothing generated on demand as players move, never on a client's request | Designed (4b.8); stage D. Replaces the on-demand chunks of the first draft |
+| M13 | Up to 2,000 players per machine (two worlds per VPS), scale by adding machines; load-test one machine once mechanics and networking are done | Designed (4b.7, stage L) |

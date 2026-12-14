@@ -39,7 +39,7 @@ impl Painter {
                 }
             })
             .collect();
-        let g = Ground { tiles: &tiles, side: gw, texels: &self.texels, warp: &self.warp, drift: 0, bounds: (0, 0, gw, gh), outside: GRASS };
+        let g = Ground { tiles: &tiles, side: gw, origin: (0, 0), texels: &self.texels, warp: &self.warp, drift: 0, bounds: (0, 0, gw, gh), outside: GRASS };
         let t = GROUND_TEX as i32;
         for py in 0..gh * cell {
             let row = (y0 + py) as usize;

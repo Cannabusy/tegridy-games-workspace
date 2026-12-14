@@ -2884,3 +2884,19 @@ Tests: full suite, 0 failed; new `positions_wrap_and_read_back_nearest_the_viewe
 budget on this 4-core cloud machine; the protocol 97 server measured 9.3 ms there with nobody
 playing, so that is the machine, not this change (the change only drops a clamp). Bots of
 protocol 98 are refused by a protocol 97 server, as they should be.
+
+## Austin's waystone, generation and scale directions; stage C1, each place keeps its own tiles (2026-12-14, main chat, no protocol change)
+
+Austin (18:07 UTC): waystones and friends as minimap icons (hover for name and danger, click
+to teleport), a 10 second cooldown after any teleport, realms generated whole by the server
+before anyone enters (no on-demand generation), 2,000 players per machine as two worlds,
+scale by machines, load test the limit later. ARCHITECTURE-SPEC.md 4b.7, 4b.8 and the stage
+table now say so (stages T and L added; the first draft's on-demand chunks dropped);
+Register 3 M9-M13; main-chat-work-log.md section 12.
+
+Stage C1 (main-chat-work-log.md section 13): `terrain::Grid`; every realm, Pocket Dim's
+platform and each dungeon slot keeps its own tiles and the map-sized array is gone. Every tile
+reads as before (prints of two whole maps taken from the old array match), so no protocol
+bump. Tests: 331 passed, 0 failed (new
+`each_place_keeps_its_own_tiles_and_reads_as_the_one_map_did`). Headless check: 20 bots on a
+local server, all in, tick p99 6.3 ms of 8, snapshot gap p99 70 ms.

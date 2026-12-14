@@ -764,10 +764,9 @@ fn monsters_path_around_walls() {
     }
     // A clearing with a long wall across it.
     let (x0, y0) = ((w.terrain.realm().x >> FX_SHIFT) + 30, (w.terrain.realm().y >> FX_SHIFT) - 15);
-    let side = w.terrain.side;
     for y in y0..y0 + 30 {
         for x in x0..x0 + 30 {
-            w.terrain.tiles[(y * side + x) as usize] = if y == y0 + 15 && (x0 + 3..x0 + 27).contains(&x) { WALL } else { GRASS };
+            w.terrain.set_tile(x, y, if y == y0 + 15 && (x0 + 3..x0 + 27).contains(&x) { WALL } else { GRASS });
         }
     }
     let at = |x: i32, y: i32| V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);

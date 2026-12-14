@@ -268,13 +268,47 @@ impl Pocket {
     }
 }
 
+/// One place's own tiles: a rectangle of the map, row by row from its top-left tile.
+#[derive(Clone, Debug)]
+pub struct Grid {
+    pub x0: i32,
+    pub y0: i32,
+    pub w: i32,
+    pub h: i32,
+    pub tiles: Vec<u8>,
+}
+
+impl Grid {
+    pub fn new(x0: i32, y0: i32, w: i32, h: i32, fill: u8) -> Grid {
+        Grid { x0, y0, w, h, tiles: vec![fill; (w.max(0) * h.max(0)) as usize] }
+    }
+
+    /// The tile at map tile (x, y), if the grid covers it.
+    #[inline]
+    pub fn get(&self, x: i32, y: i32) -> Option<u8> {
+        let (dx, dy) = (x - self.x0, y - self.y0);
+        ((dx as u32) < self.w as u32 && (dy as u32) < self.h as u32).then(|| self.tiles[(dy * self.w + dx) as usize])
+    }
+
+    #[inline]
+    pub fn get_mut(&mut self, x: i32, y: i32) -> Option<&mut u8> {
+        let (dx, dy) = (x - self.x0, y - self.y0);
+        ((dx as u32) < self.w as u32 && (dy as u32) < self.h as u32).then(|| &mut self.tiles[(dy * self.w + dx) as usize])
+    }
+}
+
 pub struct Terrain {
     pub seed: u64,
     /// The whole map's side in tiles: the island's square plus the strip of dungeon pockets.
     pub side: i32,
     /// The island's square.
     pub island: i32,
-    pub tiles: Vec<u8>,
+    /// Each place's own tiles (ARCHITECTURE-SPEC.md 4b, stage C1): every realm's island, Pocket
+    /// Dim's platform and every dungeon slot is a grid of its own, and nothing is stored for the
+    /// sea between them. Read through `tile`, written through `set_tile`.
+    pub realm_grids: Vec<Grid>,
+    pub lobby_grid: Grid,
+    pub pocket_grids: Vec<Grid>,
     pub pockets: Vec<Pocket>,
     pub pois: Vec<PoiSite>,
     /// Boss lairs out in the realm.
@@ -311,6 +345,13 @@ pub enum Space {
     Pocket(usize),
     /// The open sea between them: nobody stands here.
     Sea,
+}
+
+#[derive(Clone, Copy)]
+enum GridAt {
+    Realm(usize),
+    Lobby,
+    Slot(usize),
 }
 
 /// How many realms a world has: islands side by side, opened one after another as they fill
@@ -398,11 +439,8 @@ impl Terrain {
     /// As `generate`, with each realm's island from its own seed (a server that has been up a
     /// while has opened new realms since it started).
     pub fn generate_with(seed: u64, seeds: [u64; REALMS], island: i32, pois: &[PoiDef]) -> Terrain {
-        let strip_x = SQUARE_COLUMNS * (island + REALM_GAP) - REALM_GAP;
-        let total = strip_x + STRIP;
-        let map = vec![OCEAN; (total * total) as usize];
         let zones = vec![crate::zones::WILDS; REALMS * (island * island) as usize];
-        let mut t = Self::finish(seed, island, map, zones, Vec::new(), Vec::new());
+        let mut t = Self::finish(seed, island, zones, Vec::new(), Vec::new());
         // The islands are independent of each other: build them side by side.
         let islands: Vec<Island> = std::thread::scope(|sc| {
             let jobs: Vec<_> = seeds.iter().map(|&s| sc.spawn(move || Self::island(s, island, pois))).collect();
@@ -417,11 +455,9 @@ impl Terrain {
     /// Put a newly generated island in realm `k`'s square, in place of whatever was there.
     pub fn install(&mut self, k: usize, isl: Island) {
         let (ox, oy) = realm_origin(self.island, k);
-        let (n, side) = (self.island as usize, self.side);
-        for y in 0..self.island {
-            let row = ((oy + y) * side + ox) as usize;
-            self.tiles[row..row + n].copy_from_slice(&isl.tiles[y as usize * n..(y as usize + 1) * n]);
-        }
+        let n = self.island as usize;
+        debug_assert_eq!(isl.tiles.len(), n * n);
+        self.realm_grids[k] = Grid { x0: ox, y0: oy, w: self.island, h: self.island, tiles: isl.tiles };
         self.zones[k * n * n..(k + 1) * n * n].copy_from_slice(&isl.zones);
         self.pois.retain(|p| p.realm as usize != k);
         self.pois.extend(isl.pois.into_iter().map(|s| PoiSite { corner: (s.corner.0 + ox, s.corner.1 + oy), realm: k as u8, ..s }));
@@ -497,33 +533,44 @@ impl Terrain {
         Island { seed, tiles: map, zones, pois, lairs }
     }
 
-    fn finish(seed: u64, island: i32, mut map: Vec<u8>, zones: Vec<u8>, pois: Vec<PoiSite>, lairs: Vec<Lair>) -> Terrain {
+    fn finish(seed: u64, island: i32, zones: Vec<u8>, pois: Vec<PoiSite>, lairs: Vec<Lair>) -> Terrain {
         let strip_x = SQUARE_COLUMNS * (island + REALM_GAP) - REALM_GAP;
         let total = strip_x + STRIP;
-        // Instance space: a strip of solid rock beside the islands, never part of a realm.
-        // Each slot gets a cave now so its monsters have somewhere to sleep; a new cave is
-        // carved over it, from a new seed, every time an instance opens there.
-        for y in 0..total {
-            for x in strip_x..total {
-                map[(y * total + x) as usize] = WALL;
-            }
-        }
         // The Abysses (one for each realm) take the first rows; the other slots are ordinary
         // dungeons, and the last of those is the hideout.
         let abyss_rows = (total / POCKET_PITCH / 2 / REALMS as i32).clamp(1, 4);
-        let mut terrain = Terrain { seed, side: total, island, tiles: map, pockets: Vec::new(), pois, lairs, zones, ditch: ditch_radius(island), abyss_rows, realm_seeds: [0; REALMS] };
-        // Pocket Dim: a marble platform in its own square, ringed by sea.
+        // Each realm's square is sea until its island is installed.
+        let realm_grids = (0..REALMS)
+            .map(|k| {
+                let (ox, oy) = realm_origin(island, k);
+                Grid::new(ox, oy, island, island, OCEAN)
+            })
+            .collect();
+        let mut terrain = Terrain { seed, side: total, island, realm_grids, lobby_grid: Grid::new(0, 0, 0, 0, OCEAN), pocket_grids: Vec::new(), pockets: Vec::new(), pois, lairs, zones, ditch: ditch_radius(island), abyss_rows, realm_seeds: [0; REALMS] };
+        // Pocket Dim: a marble platform in its own square, ringed by sea. Only the platform's
+        // square is stored.
         let l = terrain.lobby();
         let (lx0, ly0, lr) = (l.x >> FX_SHIFT, l.y >> FX_SHIFT, LOBBY_RADIUS >> FX_SHIFT);
+        terrain.lobby_grid = Grid::new(lx0 - lr, ly0 - lr, 2 * lr + 1, 2 * lr + 1, OCEAN);
         for y in -lr..=lr {
             for x in -lr..=lr {
                 if x * x + y * y <= lr * lr {
-                    terrain.tiles[((ly0 + y) * total + lx0 + x) as usize] = crate::town::lobby_tile(x, y, lr);
+                    terrain.set_tile(lx0 + x, ly0 + y, crate::town::lobby_tile(x, y, lr));
                 }
             }
         }
-        for slot in 0..REALMS + (COLUMNS * (total / POCKET_PITCH - REALMS as i32 * abyss_rows)) as usize {
+        // Instance space: a strip of solid rock beside the islands, never part of a realm. Each
+        // slot is a grid of its own; the rock between them is not stored (`tile` reads it as
+        // wall). Each slot gets a cave now so its monsters have somewhere to sleep; a new cave
+        // is carved over it, from a new seed, every time an instance opens there.
+        let slots = REALMS + (COLUMNS * (total / POCKET_PITCH - REALMS as i32 * abyss_rows)) as usize;
+        for slot in 0..slots {
             terrain.pockets.push(Pocket::empty());
+            let (px, py) = terrain.slot_corner(slot);
+            let (w, h) = terrain.slot_size(slot);
+            terrain.pocket_grids.push(Grid::new(px, py, w, h, WALL));
+        }
+        for slot in 0..slots {
             terrain.carve(slot, seed ^ slot as u64);
         }
         // The last slot is never a dungeon: it is the hideout, a room every player has to
@@ -534,7 +581,7 @@ impl Terrain {
         let at = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
         for y in 0..POCKET {
             for x in 0..POCKET {
-                terrain.tiles[((py + y) * total + px + x) as usize] = crate::town::hideout_tile(x, y);
+                terrain.set_tile(px + x, py + y, crate::town::hideout_tile(x, y));
             }
         }
         terrain.pockets[slot] = Pocket { entrance: at(crate::town::HIDEOUT_DOOR), boss: at((20, 20)), homes: vec![at((20, 20)); homes], corner: (px, py), stages: vec![(0, homes)], ..Pocket::empty() };
@@ -591,10 +638,10 @@ impl Terrain {
             return self.carve_abyss(slot, seed);
         }
         if let Some(l) = crate::dens::layout(style, seed ^ slot as u64) {
-            let (total, (px, py)) = (self.side, self.slot_corner(slot));
+            let (px, py) = self.slot_corner(slot);
             for y in 0..POCKET {
                 for x in 0..POCKET {
-                    self.tiles[((py + y) * total + px + x) as usize] = l.tiles[(y * POCKET + x) as usize];
+                    self.set_tile(px + x, py + y, l.tiles[(y * POCKET + x) as usize]);
                 }
             }
             let at = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
@@ -611,14 +658,10 @@ impl Terrain {
             };
             return;
         }
-        let (total, i) = (self.side, slot as i32);
+        let i = slot as i32;
         let (px, py) = self.slot_corner(slot);
-        let map = &mut self.tiles;
-        for y in py..py + POCKET {
-            for x in px..px + POCKET {
-                map[(y * total + x) as usize] = WALL;
-            }
-        }
+        let grid = &mut self.pocket_grids[slot];
+        grid.tiles.fill(WALL);
         let mut rooms = vec![(20, 35, 4)];
         for k in 1..=4 {
             rooms.push((7 + (hash(seed ^ 0xD06, i, k) % 26) as i32, 35 - k * 6, 3 + (hash(seed ^ 0xD07, i, k) % 2) as i32));
@@ -628,7 +671,7 @@ impl Terrain {
             for y in (cy - r).max(1)..=(cy + r).min(POCKET - 2) {
                 for x in (cx - r).max(1)..=(cx + r).min(POCKET - 2) {
                     if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + 1 {
-                        map[((py + y) * total + px + x) as usize] = FLOOR;
+                        *grid.get_mut(px + x, py + y).expect("in the slot") = FLOOR;
                     }
                 }
             }
@@ -661,17 +704,18 @@ impl Terrain {
         (self.strip_x() + ISOLATION + (g % COLUMNS) * POCKET_PITCH, (g / COLUMNS) * POCKET_PITCH + ISOLATION / 2)
     }
 
+    /// How many tiles a slot's grid covers: an Abyss spans every column of its rows.
+    fn slot_size(&self, slot: usize) -> (i32, i32) {
+        if slot < REALMS { (POCKET + (COLUMNS - 1) * POCKET_PITCH, POCKET + (self.abyss_rows - 1) * POCKET_PITCH) } else { (POCKET, POCKET) }
+    }
+
     /// Carve Abyss `k` (`abyss.rs`): the great set-piece dungeon on a full-sized map, a small
     /// one on a small map. Its gates start shut.
     fn carve_abyss(&mut self, k: usize, seed: u64) {
         let (px, py) = self.slot_corner(k);
-        let (w, h) = (POCKET + (COLUMNS - 1) * POCKET_PITCH, POCKET + (self.abyss_rows - 1) * POCKET_PITCH);
+        let (w, h) = self.slot_size(k);
         let l = if h >= 150 { crate::abyss::layout(seed, w, h) } else { crate::abyss::small(seed, w, h) };
-        let total = self.side;
-        for y in 0..h {
-            let row = ((py + y) * total + px) as usize;
-            self.tiles[row..row + w as usize].copy_from_slice(&l.tiles[(y * w) as usize..((y + 1) * w) as usize]);
-        }
+        self.pocket_grids[k].tiles.copy_from_slice(&l.tiles[..(w * h) as usize]);
         let at = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
         self.pockets[k] = Pocket {
             style: crate::dens::PIT, // its scenery: flesh, skulls, hellish ruins
@@ -692,7 +736,7 @@ impl Terrain {
         let Some(&(x0, y0, x1, y1)) = self.pockets.get(slot).and_then(|p| p.gates.get(g)) else { return };
         for y in y0..=y1 {
             for x in x0..=x1 {
-                self.tiles[(y * self.side + x) as usize] = if open { FLOOR } else { WALL };
+                self.set_tile(x, y, if open { FLOOR } else { WALL });
             }
         }
     }
@@ -721,21 +765,92 @@ impl Terrain {
 
     /// Which instance slot a position is inside, if any.
     pub fn pocket_at(&self, p: V2) -> Option<usize> {
-        let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
-        let per = COLUMNS * self.abyss_rows;
-        (x >= self.strip_x() && y >= 0)
-            .then(|| (y / POCKET_PITCH) * COLUMNS + ((x - self.strip_x()) / POCKET_PITCH).min(COLUMNS - 1))
-            .map(|g| if g < per * REALMS as i32 { (g / per) as usize } else { (g - per * REALMS as i32) as usize + REALMS })
-            .filter(|&i| i < self.pockets.len())
+        self.slot_of_tile(p.x >> FX_SHIFT, p.y >> FX_SHIFT)
     }
 
     #[inline]
     pub fn tile(&self, x: i32, y: i32) -> u8 {
         if x < 0 || y < 0 || x >= self.side || y >= self.side {
-            OCEAN
-        } else {
-            self.tiles[(y * self.side + x) as usize]
+            return OCEAN;
         }
+        match self.grid_at(x, y) {
+            Some(g) => g.get(x, y).unwrap_or(OCEAN),
+            // Rock between the dungeon slots.
+            None if x >= self.strip_x() => WALL,
+            None => OCEAN,
+        }
+    }
+
+    /// The grid holding map tile (x, y), if any: a realm's square, Pocket Dim's platform or a
+    /// dungeon slot. Pure arithmetic on the layout, no search.
+    #[inline]
+    pub fn grid_at(&self, x: i32, y: i32) -> Option<&Grid> {
+        self.grid_index(x, y).map(|i| match i {
+            GridAt::Realm(k) => &self.realm_grids[k],
+            GridAt::Lobby => &self.lobby_grid,
+            GridAt::Slot(s) => &self.pocket_grids[s],
+        })
+    }
+
+    #[inline]
+    fn grid_index(&self, x: i32, y: i32) -> Option<GridAt> {
+        if x < 0 || y < 0 {
+            return None;
+        }
+        let strip = self.strip_x();
+        if x >= strip {
+            let slot = self.slot_of_tile(x, y)?;
+            return self.pocket_grids[slot].get(x, y).is_some().then_some(GridAt::Slot(slot));
+        }
+        let p = self.island + REALM_GAP;
+        let (col, row) = (x / p, y / p);
+        if x % p >= self.island || y % p >= self.island {
+            return None;
+        }
+        match (col, row) {
+            (0, 0) => Some(GridAt::Realm(0)),
+            (1, 0) => Some(GridAt::Realm(1)),
+            (0, 1) => Some(GridAt::Realm(2)),
+            (2, 0) => Some(GridAt::Realm(3)),
+            (2, 1) => Some(GridAt::Realm(4)),
+            (1, 1) => self.lobby_grid.get(x, y).is_some().then_some(GridAt::Lobby),
+            _ => None,
+        }
+    }
+
+    /// Write one tile of a place. Tiles outside every place (the sea, the rock between slots)
+    /// cannot be written.
+    pub fn set_tile(&mut self, x: i32, y: i32, t: u8) {
+        let g = match self.grid_index(x, y) {
+            Some(GridAt::Realm(k)) => &mut self.realm_grids[k],
+            Some(GridAt::Lobby) => &mut self.lobby_grid,
+            Some(GridAt::Slot(s)) => &mut self.pocket_grids[s],
+            None => return,
+        };
+        if let Some(v) = g.get_mut(x, y) {
+            *v = t;
+        }
+    }
+
+    /// The tiles a renderer draws for someone in `space`: its grid (what is stored) and what
+    /// to draw in its bounds outside that grid.
+    pub fn grid_for(&self, space: Space) -> Option<&Grid> {
+        match space {
+            Space::Realm(k) => self.realm_grids.get(k),
+            Space::PocketDim => Some(&self.lobby_grid),
+            Space::Pocket(slot) => self.pocket_grids.get(slot),
+            Space::Sea => None,
+        }
+    }
+
+    /// Which dungeon slot's cell a tile east of the realms is in (see `pocket_at`).
+    #[inline]
+    fn slot_of_tile(&self, x: i32, y: i32) -> Option<usize> {
+        let per = COLUMNS * self.abyss_rows;
+        (x >= self.strip_x() && y >= 0)
+            .then(|| (y / POCKET_PITCH) * COLUMNS + ((x - self.strip_x()) / POCKET_PITCH).min(COLUMNS - 1))
+            .map(|g| if g < per * REALMS as i32 { (g / per) as usize } else { (g - per * REALMS as i32) as usize + REALMS })
+            .filter(|&i| i < self.pockets.len())
     }
 
     #[inline]
@@ -1276,6 +1391,49 @@ mod tests {
 
     /// Three realms, each an island of its own with sea between, rings and regions measured
     /// from its own middle; Pocket Dim off the first one's corner.
+    impl Terrain {
+        /// The whole map as one array, as it was stored before stage C1: for comparing maps.
+        fn dense(&self) -> Vec<u8> {
+            (0..self.side * self.side).map(|i| self.tile(i % self.side, i / self.side)).collect()
+        }
+    }
+
+    /// Every tile of the whole map, folded into one number, after carving dungeons of every
+    /// style and opening a gate: pins that the per-place storage (ARCHITECTURE-SPEC.md 4b, stage
+    /// C1) reads exactly what the one shared array did.
+    fn map_print(t: &Terrain) -> u64 {
+        let mut h = 0xCBF2_9CE4_8422_2325u64;
+        for y in -2..t.side + 2 {
+            for x in -2..t.side + 2 {
+                h = (h ^ t.tile(x, y) as u64).wrapping_mul(0x100_0000_01B3);
+            }
+        }
+        h
+    }
+
+    fn print_world(seed: u64, island: i32) -> u64 {
+        let mut t = Terrain::generate(seed, island, &[]);
+        for (i, slot) in (REALMS..t.hideout_slot()).step_by(3).enumerate() {
+            t.carve_styled(slot, seed ^ i as u64, (i % 8) as u8);
+        }
+        t.carve_abyss(1, seed ^ 77);
+        if !t.pockets[1].gates.is_empty() {
+            t.set_gate(1, 0, true);
+        }
+        map_print(&t)
+    }
+
+    #[test]
+    fn each_place_keeps_its_own_tiles_and_reads_as_the_one_map_did() {
+        // Prints taken from the single shared array just before stage C1 (2026-12-14).
+        assert_eq!(print_world(7, 200), 0xb4843dfb61e35193);
+        assert_eq!(print_world(99, 320), 0x3931d9d44106d72b);
+        // Nothing is stored for the sea between the squares or the rock between the slots.
+        let t = Terrain::generate(7, 200, &[]);
+        let stored: usize = t.realm_grids.iter().chain([&t.lobby_grid]).chain(&t.pocket_grids).map(|g| g.tiles.len()).sum();
+        assert!(stored < (t.side * t.side) as usize / 2, "{stored} of {}", t.side * t.side);
+    }
+
     #[test]
     fn three_realms_side_by_side() {
         let a = Terrain::generate(3, 300, &crate::content::Content::shipped().pois);
@@ -1298,28 +1456,28 @@ mod tests {
     fn a_realm_is_rebuilt_from_a_new_seed() {
         let pois = crate::content::Content::shipped().pois;
         let mut a = Terrain::generate(7, 200, &pois);
-        let before = a.tiles.clone();
+        let before = a.dense();
         let (lairs0, pois0) = (a.lairs.iter().filter(|l| l.realm == 0).count(), a.pois.iter().filter(|p| p.realm == 0).count());
         a.install(1, Terrain::island(realm_seed_n(7, 1, 1), 200, &pois));
         assert_eq!(a.realm_seeds[1], realm_seed_n(7, 1, 1));
         // Only realm 1's square changed; realm 0 kept its lairs and sites.
         let (ox, oy) = realm_origin(200, 1);
-        let changed: Vec<usize> = (0..a.tiles.len()).filter(|&i| a.tiles[i] != before[i]).collect();
+        let changed: Vec<usize> = { let now = a.dense(); (0..now.len()).filter(|&i| now[i] != before[i]).collect::<Vec<usize>>() }.into_iter().collect();
         assert!(!changed.is_empty());
         assert!(changed.iter().all(|&i| a.realm_of_tile(i as i32 % a.side, i as i32 / a.side) == Some(1)));
         assert!(ox > 0 && oy == 0);
         assert_eq!((a.lairs.iter().filter(|l| l.realm == 0).count(), a.pois.iter().filter(|p| p.realm == 0).count()), (lairs0, pois0));
         // The same seeds make the same map, however it was come by.
         let b = Terrain::generate_with(7, a.realm_seeds, 200, &pois);
-        assert_eq!(a.tiles, b.tiles);
+        assert_eq!(a.dense(), b.dense());
         assert_eq!(a.zones, b.zones);
     }
 
     #[test]
     fn a_seed_is_a_world_and_different_seeds_differ() {
         let (a, b, c) = (Terrain::generate(7, 200, &crate::content::Content::shipped().pois), Terrain::generate(7, 200, &crate::content::Content::shipped().pois), Terrain::generate(8, 200, &crate::content::Content::shipped().pois));
-        assert_eq!(a.tiles, b.tiles);
-        assert_ne!(a.tiles, c.tiles);
+        assert_eq!(a.dense(), b.dense());
+        assert_ne!(a.dense(), c.dense());
         // The lobby and the landing glade are where they should be, and the edge is sea.
         assert_eq!(a.at(a.lobby()), MARBLE);
         assert!(a.in_lobby(a.portal()) && !blocked(a.at(a.portal())));
@@ -1334,7 +1492,7 @@ mod tests {
         for s in &a.pois {
             assert!(a.poi_at(s.center(&defs), &defs).is_some());
         }
-        assert!(a.tiles.iter().filter(|&&t| t == ROAD).count() > 200);
+        assert!(a.dense().iter().filter(|&&t| t == ROAD).count() > 200);
         let east = |r: Fx| V2::new(a.realm().x + r, a.realm().y);
         assert!(!a.in_wilderness(a.realm()) && !a.in_wilderness(east(a.ditch - ONE)) && a.in_wilderness(east(a.ditch + tiles(3))));
         assert!(!a.in_wilderness(a.lobby()));
@@ -1343,9 +1501,9 @@ mod tests {
         // Carving a slot again from another seed gives another cave, and the same seed the same.
         let mut d = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);
         d.carve(0, 99);
-        assert_ne!(d.tiles, a.tiles);
+        assert_ne!(d.dense(), a.dense());
         d.carve(0, 7);
-        assert_eq!(d.tiles, a.tiles);
+        assert_eq!(d.dense(), a.dense());
         assert_eq!((a.seen(a.island + 10, 10, Space::Realm(0)), a.seen(5, 5, Space::Pocket(0))), (OCEAN, WALL));
         // Pocket Dim is an instance of its own: nothing of any realm is seen from it, and it
         // is seen from none of them.
@@ -1377,7 +1535,7 @@ mod tests {
         }
         let mut e = Terrain::generate(7, 200, &crate::content::Content::shipped().pois);
         e.carve(a.hideout_slot(), 1234);
-        assert_eq!(e.tiles, a.tiles, "a dungeon never opens in the hideout");
+        assert_eq!(e.dense(), a.dense(), "a dungeon never opens in the hideout");
         let l = a.lobby();
         assert_eq!(a.station_near(crate::town::station_at(l, crate::town::EXCHANGE)), Some(crate::town::Station::Exchange));
         assert_eq!(a.station_near(crate::town::station_at(l, crate::town::HIDEOUT_PORTAL)), Some(crate::town::Station::HideoutPortal));

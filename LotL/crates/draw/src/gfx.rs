@@ -576,8 +576,11 @@ pub const GROUND_HARD: [u8; 2] = [10, 11];
 /// The ground as a rotated tile map: what tile is where, one `GROUND_PERIOD` square texture
 /// for each kind of tile, and a warp field that makes the edges between kinds wander.
 pub struct Ground<'a> {
+    /// The tiles of the place being drawn, `side` wide, whose top-left is map tile `origin`
+    /// (each place keeps its own grid: ARCHITECTURE-SPEC.md 4b stage C1).
     pub tiles: &'a [u8],
     pub side: i32,
+    pub origin: (i32, i32),
     pub texels: &'a [Vec<u32>],
     /// `GROUND_PERIOD` squared offsets: x in the low byte, y in the next, each biased by 128.
     pub warp: &'a [u32],
@@ -593,7 +596,14 @@ impl Ground<'_> {
     #[inline]
     fn kind(&self, tx: i32, ty: i32) -> usize {
         let (x0, y0, x1, y1) = self.bounds;
-        if tx < x0 || ty < y0 || tx >= x1 || ty >= y1 { self.outside as usize } else { self.tiles[(ty * self.side + tx) as usize] as usize }
+        if tx < x0 || ty < y0 || tx >= x1 || ty >= y1 {
+            return self.outside as usize;
+        }
+        let (dx, dy) = (tx - self.origin.0, ty - self.origin.1);
+        if dx < 0 || dy < 0 || dx >= self.side {
+            return self.outside as usize;
+        }
+        self.tiles.get((dy * self.side + dx) as usize).map_or(self.outside as usize, |&t| t as usize)
     }
 
     #[inline]

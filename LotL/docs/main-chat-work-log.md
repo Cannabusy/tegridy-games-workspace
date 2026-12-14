@@ -262,3 +262,44 @@ instead of clamping), `client/src/game.rs` (`anchor` from the snapshot head; ent
 volleys read with `near16`), `bots/src/main.rs` (same). Docs: protocol.md row 98,
 ARCHITECTURE-SPEC.md 4b.4 and the stage table, architecture.md "The map and instances",
 Register 3 M7. To audit: ground bags and portals still absolute (by design until stage C/D).
+
+## 12. Austin on waystones, generation and scale (M9-M13), 2026-12-14 (docs)
+
+Austin, 18:07 UTC (word for word):
+
+> instead just have waystones across the minimap you can see via tiny icon like other stuff,
+> and allow hover to show the name difficulty and click to teleport with 10s teleport delay
+> also allow same option for friend icons on map. and the server should fully generate the
+> world so that every tile is pre-existent when a fast moving group of players runs across
+> multiple tiles quickly we shouldnt get requests to generate from client if it already exists
+> its even less on the client/server in real-time too. if we keep vps capped at 2000 per
+> machine (2 worlds per server/vps) we could scale like this, and test limits to see how much
+> 1 vps can handle. wont really know what exactly we can handle until we finish all
+> mechanics/network stuff etc.
+
+Austin, 18:07 UTC, a moment later (word for word):
+
+> no click to teleport if the user has teleported it starts the 10s timer before they can
+> teleport again.. its to keep people from spam teleporting around
+
+So the 10 seconds is a cooldown after any teleport, not a delay before one. ARCHITECTURE-SPEC.md
+4b.7 (2,000 per machine, two worlds, load test stage L) and 4b.8 (realms generated whole
+before anyone enters; waystones and friend icons on the minimap, hover and click, 10 s
+cooldown; stage T) and the stage table are updated; Register 3 M9-M13. Open for Austin:
+whether a waystone a character has never reached can be used.
+
+## 13. Instance plan stage C1: each place keeps its own tiles (M7), 2026-12-14 (no protocol change)
+
+`terrain::Grid`: every realm's island, Pocket Dim's platform and each dungeon slot is now its
+own grid; the single map-sized array (`Terrain::tiles`) is gone, and nothing is stored for the
+sea between the squares or the rock between the slots. `Terrain::tile` finds the grid by
+arithmetic on the layout (`grid_index`), `set_tile` writes, `grid_for(space)` gives the
+renderer a place's grid. Changed: `shared/src/terrain.rs` (install moves the island's tiles in
+instead of copying; carving, gates, Pocket Dim and the hideout write their own grid),
+`draw/src/gfx.rs` (`Ground::origin`), `client/src/render.rs`, `editor/src/places.rs`,
+`draw/examples/overview.rs`, `kernel/src/nav.rs` and `kernel/tests/kernel.rs` (tests write
+through `set_tile`). New test `each_place_keeps_its_own_tiles_and_reads_as_the_one_map_did`:
+prints of every tile of two whole maps (with dungeons of every style carved and an Abyss gate
+opened) taken from the old array before the change match after it, and less than half the old
+array's size is stored. Same tiles on both sides, so no protocol bump. To audit: speed of
+`Terrain::tile` (a few more branches than one array index).
