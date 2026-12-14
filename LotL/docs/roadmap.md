@@ -76,6 +76,10 @@ item id capacity before the content expansion (never renumber), engine-level rul
 equipment swapping (active abilities, summons, forms, cooldowns, set bonuses, proc and
 projectile limits), alternative families dropping from T2-T3, Rogue + Crossbow and Assassin +
 Katana as experiments to test, a missing-asset manifest checked against the art archives.
+Austin 2026-12-14 (later): Blade is not a family of its own any more: old Blade items belong
+to the Sword family (short swords, shared by the sword classes) when item definitions land
+in phase 6, keeping their value. He also wants the local item viewer folded into the dev
+client so there is one app for testing, editing and item design (directive 7.8 item editor).
 
 **Art from Austin's asset archive (2026-12-14)**: Herosmith stand-ins for the fourteen new
 classes, Cloak icons, ore vein world art. Still waiting on Austin: T7-T10/UT icons for the
