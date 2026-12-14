@@ -334,7 +334,7 @@ only, so rings, piercing, chains, minions' range and all support are undersold.
 |  | Other family | tier 10 Katana, Venom, Nullguard | 970 | 50 | 29600 | 50464 | 105% |
 | Necromancer | Tiered | tier 10 Staff, Drain | 986 | 34 | 20198 | 45638 | 100% |
 |  | Class set | The Pale Shepherd | 746 | 32 | 17614 | 40654 | 89% |
-|  | Other family | tier 10 Scythe, Dread, Astral Conductor | 666 | 32 | 16304 | 56194 | 123% |
+|  | Other family | tier 10 Scythe, Dread, Astral Conductor | 666 | 32 | 18330 | 58722 | 128% |
 | Mage | Tiered | tier 10 Staff, Banish | 986 | 34 | 19244 | 19244 | 100% |
 |  | Class set | The Timekeeper | 666 | 32 | 17394 | 17394 | 90% |
 |  | Other family | tier 10 Wand, Stillness, Iron Vanguard | 946 | 48 | 17273 | 28793 | 149% |
@@ -358,7 +358,7 @@ only, so rings, piercing, chains, minions' range and all support are undersold.
 |  | Other family | tier 10 Greatsword, Gale, Riftwalker | 891 | 46 | 27744 | 27744 | 130% |
 | Druid | Tiered | tier 10 Wand, Wolf Form | 1035 | 41 | 18827 | 20400 | 100% |
 |  | Class set | The First Wild | 935 | 41 | 16051 | 17823 | 87% |
-|  | Other family | tier 10 Staff, Bear Form, Bloodbound | 715 | 38 | 23444 | 38063 | 186% |
+|  | Other family | tier 10 Staff, Bear Form, Bloodbound | 715 | 38 | 23444 | 32315 | 158% |
 | Soldier | Tiered | tier 10 Rifle, Frag Grenade | 1029 | 43 | 18529 | 54229 | 100% |
 |  | Class set | The Black Division | 919 | 43 | 18155 | 59339 | 109% |
 |  | Other family | tier 10 Shotgun, Cluster Bomb, Prospector | 789 | 40 | 31390 | 46790 | 86% |
@@ -370,25 +370,94 @@ only, so rings, piercing, chains, minions' range and all support are undersold.
 |  | Other family | tier 10 Crossbow, Volley, Nullguard | 934 | 51 | 12700 | 27940 | 120% |
 | Knight | Tiered | tier 10 Sword, Shield Bash | 1260 | 64 | 17155 | 28230 | 100% |
 |  | Class set | The Eternal Bastion | 1180 | 76 | 15096 | 27381 | 96% |
-|  | Other family | tier 10 Hammer, Bulwark, Astral Conductor | 920 | 60 | 13680 | 14084 | 49% |
+|  | Other family | tier 10 Hammer, Bulwark, Astral Conductor | 920 | 60 | 15207 | 15659 | 55% |
 | Paladin | Tiered | tier 10 Greatsword, Mend | 1129 | 51 | 16834 | 21117 | 100% |
 |  | Class set | The Ashen Crusade | 869 | 58 | 17338 | 22648 | 107% |
 |  | Other family | tier 10 Sword, Valor, Iron Vanguard | 1069 | 63 | 18962 | 23012 | 108% |
 | Death Knight | Tiered | tier 10 Greatsword, Soul Reap | 1270 | 50 | 29748 | 41441 | 100% |
 |  | Class set | The Fallen King | 1030 | 49 | 29181 | 41170 | 99% |
-|  | Other family | tier 10 Scythe, Dread, Wild Hunt | 930 | 46 | 18253 | 21773 | 52% |
+|  | Other family | tier 10 Scythe, Dread, Wild Hunt | 930 | 46 | 20550 | 24070 | 58% |
 
 Read as measured:
 - **Every class set costs about 300 health against the tiered build** (Untiered armour
   counts as tier 8) for damage within about a tenth of it. As numbers stand a set is a
   sidegrade in damage and a downgrade in survival. Whether Untiered gear should count
   higher is Austin's call.
-- The third build is a real alternative for most classes (75% to 157% of the tiered one).
-  Outliers to look at in the balancing pass: Druid with a staff in Bear Form (186%), the
-  Scythe on a Death Knight (52%) and Necromancer (weapon 81%), the Hammer on a Knight (49%;
-  Bulwark is a shield and does no damage), a Sheriff's Rifle (68%).
+- The third build is a real alternative for most classes. After protocol 85 (below) the
+  low rows are the Knight's Hammer with Bulwark and the Death Knight's Scythe on one target;
+  both trade that for groups and armour, which this table cannot show.
 - The test only holds every build between 40% and 200% of the tiered one. Nothing here was
   played by a person, and no support, defence or crowd value is measured.
+
+### Weapon families where they differ (`kernel/tests/families.rs`, protocol 85)
+
+Austin's integration review 2: a family is judged on more than one held target. Level 20,
+tier 10 weapon, every elixir, ten seconds of held fire, aimed at the target with no lead:
+one target at 1.5 and at 5.5 tiles, a block of six (2 to 3 tiles away, a tile apart), one
+armoured target (Defence 40), one crossing the line of fire at 3 tiles a second, and a
+boss-sized one at 3 tiles.
+
+| Class | Weapon | Near 1.5 | Far 5.5 | Group of six | Armoured | Moving | Boss | Volleys |
+|---|---|---|---|---|---|---|---|---|
+| Warrior | Sword | 22762 | 0 | 22762 | 20602 | 22264 | 22762 | 55 |
+| Warrior | Axe | 22712 | 0 | 134083 | 18792 | 12259 | 22314 | 49 |
+| Warrior | Greatsword | 24981 | 0 | 122259 | 20061 | 13872 | 24414 | 41 |
+| Knight | Sword | 17346 | 0 | 17346 | 15186 | 16966 | 17346 | 55 |
+| Knight | Hammer | 15873 | 0 | 108537 | 15873 | 14926 | 15444 | 33 |
+| Paladin | Greatsword | 17857 | 0 | 17857 | 15457 | 17514 | 17857 | 61 |
+| Paladin | Sword | 20011 | 0 | 20011 | 17611 | 19626 | 20011 | 61 |
+| Paladin | Hammer | 17688 | 0 | 123283 | 17688 | 17688 | 17688 | 37 |
+| Death Knight | Greatsword | 29964 | 0 | 149244 | 24804 | 16468 | 29964 | 44 |
+| Death Knight | Scythe | 15469 | 14694 | 203627 | 13949 | 15103 | 15103 | 38 |
+| Death Knight | Sword | 23588 | 0 | 23222 | 21268 | 23222 | 23222 | 58 |
+| Necromancer | Staff | 21372 | 20680 | 21372 | 16012 | 20908 | 21372 | 68 |
+| Necromancer | Scythe | 19054 | 18249 | 247963 | 17294 | 18679 | 18679 | 44 |
+| Soldier | Rifle | 19058 | 18625 | 19058 | 13738 | 18931 | 18931 | 134 |
+| Soldier | Shotgun | 20955 | 0 | 34993 | 22495 | 10925 | 20751 | 63 |
+| Sheriff | Pistol | 22072 | 21694 | 22072 | 13192 | 21797 | 21900 | 111 |
+| Sheriff | Rifle | 16558 | 16282 | 16558 | 11518 | 16558 | 16558 | 127 |
+| Sheriff | Shotgun | 20811 | 0 | 34685 | 22085 | 10983 | 20811 | 64 |
+| Archer | Bow | 18294 | 17766 | 60516 | 10494 | 12724 | 18294 | 66 |
+| Archer | Crossbow | 12624 | 12624 | 25248 | 11064 | 12624 | 12624 | 40 |
+| Bard | Bow | 13464 | 13124 | 26616 | 7384 | 12661 | 13308 | 76 |
+| Bard | Crossbow | 11869 | 11633 | 23502 | 10029 | 11633 | 11633 | 46 |
+| Rogue | Dagger | 24016 | 23224 | 23798 | 20176 | 23798 | 23798 | 96 |
+| Rogue | Crossbow | 14204 | 13927 | 28408 | 12124 | 14204 | 14204 | 53 |
+| Assassin | Dagger | 28476 | 27536 | 28217 | 24636 | 28217 | 28217 | 96 |
+| Assassin | Katana | 30354 | 29355 | 171069 | 26874 | 30053 | 30053 | 87 |
+| Ninja | Katana | 30256 | 29041 | 168314 | 26896 | 29857 | 29857 | 84 |
+| Ninja | Dagger | 27652 | 26747 | 27385 | 23972 | 27385 | 27385 | 92 |
+| Samurai | Katana | 21648 | 20913 | 123123 | 19008 | 21648 | 21648 | 67 |
+| Samurai | Greatsword | 28389 | 0 | 139551 | 22389 | 15332 | 27876 | 50 |
+| Mage | Staff | 20836 | 20222 | 20836 | 14596 | 20191 | 20836 | 79 |
+| Mage | Wand | 17895 | 17393 | 17895 | 14775 | 17656 | 17895 | 79 |
+| Priest | Wand | 17101 | 16837 | 17101 | 14421 | 16837 | 17101 | 68 |
+| Priest | Staff | 19916 | 19272 | 19916 | 14556 | 19484 | 19916 | 68 |
+| Druid | Wand | 19369 | 18928 | 19164 | 16049 | 19164 | 19164 | 83 |
+| Druid | Staff | 22613 | 21938 | 22500 | 16086 | 22500 | 22500 | 83 |
+| Druid | Wand, bear form | 27126 | 0 | 27126 | 19206 | 0 | 0 | 67 |
+| Druid | Staff, bear form | 31671 | 0 | 31671 | 23751 | 0 | 0 | 67 |
+
+What it showed, and what protocol 85 changed:
+- **Bear Form** was three claws at 140% of the whole weapon each: 63,420 with a wand at
+  arm's length, over three times the wand itself. Each claw is 60% now (27,126 with a wand:
+  1.4 times the weapon, only inside 2 tiles, slower, +12 Defence). A form's own attack also
+  goes by the worn weapon's whole volley, so a staff (two bolts) is worth as much to a claw
+  as a wand; before, a staff made the bear weaker than no form at all.
+- **Hammer** was worse than a sword everywhere, armour included (14,293 against 15,186 on
+  Defence 40). Its blow now passes through enemies and does a little more (58-80): still
+  under a sword on one soft target, ahead on armour and six times it on a group.
+- **Scythe** does half a greatsword's damage to one target but reaches 5.5 tiles, where a
+  greatsword does nothing, and is the best weapon here against a group. Raised a little
+  (38-56); the trade is kept.
+- Left as found, for the balancing pass: a Sword has no group value (it does not pass
+  through) and wins only on moving targets; the trial pair Assassin + Katana beats the
+  dagger everywhere; multi-shot bows lose most to armour.
+
+Before the change: | Knight | Hammer | 14293 | 0 | 14293 | 14293 | 13434 | 13905 | 33 | | Death Knight | Scythe | 13822 | 13125 | 181858 | 12302 | 13491 | 13491 | 38 | | Druid | Wand, bear form | 63420 | 0 | 63420 | 55500 | 0 | 0 | 67 | | Druid | Staff, bear form | 36987 | 0 | 36987 | 29067 | 0 | 0 | 67 |
+
+Not measured here: survivability (that is the build's, see the table above), ability and
+equipment synergy beyond Bear Form, enemies that shoot back. All numbers are provisional.
 
 ## Devices (`shared/src/device.rs`, `kernel/src/devices.rs`, `content/world.json` `devices`)
 

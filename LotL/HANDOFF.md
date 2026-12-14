@@ -2598,3 +2598,11 @@ docs/asset-mapping.md "Food icons".
   `docs/roadmap.md` "Register 2". Protocol 84 (059d474) was released to the test server
   on his card (run 49275184988).
 
+### 2026-12-14: weapon families measured on six situations (protocol 85)
+
+- `kernel/tests/families.rs` prints the table in gameplay.md "Weapon families where they
+  differ"; `builds.rs` table pasted again. Run both with `--nocapture` after weapon changes.
+- `class::FAMILY_WEAPONS` Hammer (58, 80), Scythe (38, 56); shots.json `hammer-smash`
+  pierces; world.json form `bear` damage 60; a form's own attack multiplies by the worn
+  weapon's shot count (`world.rs`, fire path).
+

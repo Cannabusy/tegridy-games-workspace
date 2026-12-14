@@ -2208,7 +2208,9 @@ impl World {
                     Some((shot, shots, deg)) => (shot, item::FireSpec { shots, spread: (deg as u32 * 65536 / 360) as Angle, ..spec }),
                     None => (shot_id, spec),
                 };
-                let form_dmg = form.map_or(100, |f| f.dmg_pct as i32);
+                // A form's own attack goes by the whole of the worn weapon's volley, so a weapon
+                // that splits its damage over several shots is worth as much to a claw as any other.
+                let form_dmg = form.map_or(100, |f| f.dmg_pct as i32) * if own.is_some() { w.shots.max(1) as i32 } else { 1 };
                 let sharp = (100 + c.weapon_mods().sum(Effect::Damage)) * (100 + c.set_dmg as i32) / 100;
                 let far = status::far(((spec.life_pct - 100) / 10).min(7) as u8, c.smask());
                 // Weak: Attack counts for nothing. Damaging: a quarter more.

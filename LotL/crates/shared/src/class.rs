@@ -805,7 +805,7 @@ pub fn wis_pct(wis: u16) -> i32 {
 /// (`item::WEAPON_ALSO`), by family number. A class's own family fires the class's way
 /// (`ClassDef::weapon`), so nothing that existed before 2026-12-14 plays differently.
 /// The four new families: Axe (two broad cleaves that pass through), Hammer (slow, ignores
-/// Defence), Scythe (flies out and back, passing through), Shotgun (five pellets, short).
+/// Defence and passes through), Scythe (flies out and back, passing through), Shotgun (five pellets, short).
 /// All numbers here are Claude's first picks.
 pub const FAMILY_WEAPONS: [Weapon; 16] = [
     Weapon { name: "Blade", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
@@ -821,8 +821,8 @@ pub const FAMILY_WEAPONS: [Weapon; 16] = [
     Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
     Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
     Weapon { name: "Axe", shot: AXE_CLEAVE, shots: 2, spread: deg(24), dmg: (20, 30), rate_pct: 90 },
-    Weapon { name: "Hammer", shot: HAMMER_SMASH, shots: 1, spread: 0, dmg: (52, 72), rate_pct: 60 },
-    Weapon { name: "Scythe", shot: SCYTHE_SWEEP, shots: 1, spread: 0, dmg: (34, 50), rate_pct: 65 },
+    Weapon { name: "Hammer", shot: HAMMER_SMASH, shots: 1, spread: 0, dmg: (58, 80), rate_pct: 60 },
+    Weapon { name: "Scythe", shot: SCYTHE_SWEEP, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 65 },
     Weapon { name: "Shotgun", shot: SHOTGUN_PELLET, shots: 5, spread: deg(9), dmg: (11, 15), rate_pct: 80 },
 ];
 
