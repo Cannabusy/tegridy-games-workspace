@@ -2915,3 +2915,13 @@ through with under a second left). Changed: `protocol/src/chat.rs`, `protocol/sr
 `server/src/social.rs`, `server/src/clans.rs`, `client/src/game.rs`, `client/src/ui.rs`; docs
 protocol.md (99), social-and-admin.md, ARCHITECTURE-SPEC.md (4b.8, stage T, decision log), consolidated-requirements.md
 (M9-M11). 333 tests pass.
+
+## Stage D1: monster ids per place, bag and portal positions u32 (2026-12-14, main chat, protocol 100)
+
+main-chat-work-log.md section 15. A monster's entity id is now numbered within its realm
+(`World::monster_tag`), the rest past the largest realm block, so the world may hold more than
+32,768 monsters (it already held 35,203 at 200 seats, and ids wrapped). Loot bag and portal
+positions are u32 1/16 tile. Changed: `kernel/src/world.rs` (`MonsterTags`), `server/src/frame.rs`,
+`protocol/src/lib.rs` (PROTOCOL 100, `wire32`, `BAG_BYTES`, `PORTAL_BYTES`), `client/src/game.rs`,
+`kernel/tests/kernel.rs` (new test); docs protocol.md (100), ARCHITECTURE-SPEC.md (stage D1).
+334 tests pass.

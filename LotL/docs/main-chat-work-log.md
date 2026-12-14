@@ -327,3 +327,24 @@ the minimap shows that place. Tests: `mates_tests` (2) and the `S_MATES` round t
 gap p99 70 ms; tick p99 8.5 ms against the check's 8 ms, the same as this machine gives with
 nobody playing (8.3 ms just before), so it is the machine. To audit: the cost of
 `mate_lists` at a full realm (pairs of players in one realm, once a second).
+
+## 15. Instance plan stage D1: monster ids per place, bag and portal positions without a size limit (M7), 2026-12-14 (protocol 100)
+
+Why first: the world already holds 35,203 monsters at 200 seats (five realm blocks of about
+6,600 slots each, plus 2,298 in dungeon pockets), and a monster went on the wire as
+`MONSTER_BIT | index`, 15 bits, so indexes past 32,767 wrapped onto others (harmless only
+because those were in other places). Realms twice as wide (stage D2) need about four times
+the monsters, so ids had to stop being global first.
+
+Kernel (`world.rs`): `World::monster_tag`/`monster_tags` (`MonsterTags`): a realm's monster is
+numbered within its realm's block (blocks are fixed at world creation, so the number is stable
+while the realm lives and nobody ever sees two realms at once: they are 64 tiles apart and a
+viewer's area is 24 tiles); every other monster (dungeon pockets, event bosses, adds) is
+numbered past the largest block, the same for everyone. `monster_tags_fit` says whether a world
+fits. Server `frame.rs` uses it. Protocol: `wire32`; loot bags (`S_INV`) and portals
+(`S_PORTALS`) carry u32 positions (they could be anywhere on the map and were read as absolute
+u16, which would break past 4,096 tiles); `BAG_BYTES` 72, `PORTAL_BYTES` 16. Client reads them
+with `u32_at`. New test `monster_tags_are_unique_where_anyone_can_see_them`. Full suite 334
+passed, 0 failed. Bots (20, against 200 seats): all in, snapshot gap p99 70 ms, tick p99 9.0 ms
+(this machine's floor is about 8.3 ms with nobody playing). To audit: that no client code keys
+anything else on a monster's entity id across places.

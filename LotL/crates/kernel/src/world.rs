@@ -1332,6 +1332,25 @@ pub struct RealmBlock {
     pub live: u32,
 }
 
+/// `World::monster_tag` worked out once for a pass over every monster.
+pub struct MonsterTags {
+    blocks: [(u32, u32); REALMS],
+    end: u32,
+    widest: u32,
+}
+
+impl MonsterTags {
+    pub fn tag(&self, i: usize) -> u16 {
+        let i = i as u32;
+        if i < self.end {
+            if let Some(&(from, _)) = self.blocks.iter().find(|&&(from, to)| i >= from && i < to) {
+                return (i - from) as u16 & 0x7FFF;
+            }
+        }
+        (self.widest + i.saturating_sub(self.end)) as u16 & 0x7FFF
+    }
+}
+
 /// A camp slot nobody uses: spare room in a realm's block.
 pub const NO_CAMP: Camp = Camp { pos: V2 { x: 0, y: 0 }, tier: 0, realm: u8::MAX, boss: false };
 
@@ -4443,6 +4462,29 @@ impl World {
 
     fn teleport_spot(&self, id: u32, target: u32) -> Option<V2> {
         self.teleport_check(id, target).ok()
+    }
+
+    /// How monster `i` is named on the wire, in 15 bits (the client adds the monster bit).
+    /// A realm's monsters are numbered within their realm's block, from 0, since nobody ever
+    /// sees two realms at once; everything after the blocks (dungeon pockets, event bosses,
+    /// adds) is numbered past the largest block, the same for every viewer. So a world may hold
+    /// far more than 32,768 monsters, as long as one realm's block plus the rest fit
+    /// (`monster_tags_fit`). For many at once, `monster_tags`.
+    pub fn monster_tag(&self, i: usize) -> u16 {
+        self.monster_tags().tag(i)
+    }
+
+    /// `monster_tag` for a whole pass over the monsters.
+    pub fn monster_tags(&self) -> MonsterTags {
+        let b = &self.realm_blocks;
+        MonsterTags { blocks: std::array::from_fn(|k| (b[k].mons, b[k].mons + b[k].mon_cap)), end: b.iter().map(|b| b.mons + b.mon_cap).max().unwrap_or(0), widest: b.iter().map(|b| b.mon_cap).max().unwrap_or(0) }
+    }
+
+    /// Do all the monster tags fit in 15 bits as the world stands (`monster_tag`)?
+    pub fn monster_tags_fit(&self) -> bool {
+        let end = self.realm_blocks.iter().map(|b| b.mons + b.mon_cap).max().unwrap_or(0) as usize;
+        let widest = self.realm_blocks.iter().map(|b| b.mon_cap).max().unwrap_or(0) as usize;
+        widest + self.monsters.len().saturating_sub(end) <= 0x8000
     }
 
     pub fn realm_open(&self, k: usize) -> bool {

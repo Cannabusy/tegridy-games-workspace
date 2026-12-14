@@ -773,7 +773,7 @@ impl Game {
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
                     .take(b[INV_HEAD] as usize)
-                    .map(|r| Bag { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, items: std::array::from_fn(|i| u64::from_le_bytes(r[4 + 8 * i..12 + 8 * i].try_into().unwrap())) })
+                    .map(|r| Bag { x: u32_at(r, 0) as f32 / 16.0, y: u32_at(r, 4) as f32 / 16.0, items: std::array::from_fn(|i| u64::from_le_bytes(r[8 + 8 * i..16 + 8 * i].try_into().unwrap())) })
                     .collect();
             }
             Some(&S_BARTER) => {
@@ -823,7 +823,7 @@ impl Game {
                 self.portals = b[2..]
                     .chunks_exact(PORTAL_BYTES)
                     .take(b[1] as usize)
-                    .map(|r| Portal { x: u16::from_le_bytes([r[0], r[1]]) as f32 / 16.0, y: u16::from_le_bytes([r[2], r[3]]) as f32 / 16.0, dungeon: r[4], secs: r[5], slot: r[6], players: r[7], seed: u32::from_le_bytes([r[8], r[9], r[10], r[11]]) })
+                    .map(|r| Portal { x: u32_at(r, 0) as f32 / 16.0, y: u32_at(r, 4) as f32 / 16.0, dungeon: r[8], secs: r[9], slot: r[10], players: r[11], seed: u32_at(r, 12) })
                     .collect();
                 self.routes.extend(self.portals.iter().map(|p| (p.slot, (p.seed, p.dungeon))));
                 let at = 2 + b[1] as usize * PORTAL_BYTES;
@@ -1561,4 +1561,9 @@ impl Game {
     pub fn action(&mut self, link: &mut Link, kind: u8, a: u8, b: u8) {
         link.send(&[C_ACTION, kind, a, b, 0]);
     }
+}
+
+/// A little-endian u32 at `at` in a record already cut to size.
+fn u32_at(r: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes([r[at], r[at + 1], r[at + 2], r[at + 3]])
 }

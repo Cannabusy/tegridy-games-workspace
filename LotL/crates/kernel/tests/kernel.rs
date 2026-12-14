@@ -2399,3 +2399,29 @@ fn summoned_residents_fill_a_place_up_to_its_cap() {
     }
     assert!(h.world.players_in(slot) < 5, "sent home");
 }
+
+/// Monsters are named on the wire in 15 bits: within its realm for a realm's monster, past the
+/// largest realm block for the rest. A full-sized world (more than 32,768 monsters in all) still
+/// gives every monster a name nobody near it shares: none twice in one realm, and the rest
+/// (dungeons, events, adds) each once.
+#[test]
+fn monster_tags_are_unique_where_anyone_can_see_them() {
+    let w = World::new(WorldConfig::for_seats(7, MAX_SEATS), pack());
+    assert!(w.monster_tags_fit(), "{} monsters", w.monsters.len());
+    let tags = w.monster_tags();
+    let widest = w.realm_blocks.iter().map(|b| b.mon_cap).max().unwrap() as u16;
+    let end = w.realm_blocks.iter().map(|b| b.mons + b.mon_cap).max().unwrap() as usize;
+    for b in &w.realm_blocks {
+        let mut seen: Vec<u16> = (b.mons as usize..(b.mons + b.mon_cap) as usize).map(|i| tags.tag(i)).collect();
+        assert!(seen.iter().all(|&t| t < widest));
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), b.mon_cap as usize);
+    }
+    let mut rest: Vec<u16> = (end..w.monsters.len()).map(|i| tags.tag(i)).collect();
+    assert!(rest.iter().all(|&t| t >= widest && t < 0x8000));
+    rest.sort_unstable();
+    rest.dedup();
+    assert_eq!(rest.len(), w.monsters.len() - end);
+    assert_eq!(w.monster_tag(end), widest);
+}

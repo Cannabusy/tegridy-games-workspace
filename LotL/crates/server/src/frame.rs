@@ -171,13 +171,14 @@ impl Tracker {
             });
             note(slot, &mut self.rows, side, tick, c.id as u16, now, c.alive());
         }
+        let tags = world.monster_tags();
         for (i, (m, slot)) in world.monsters.iter().zip(self.monsters.iter_mut()).enumerate() {
             let now = (m.respawn_at == 0).then(|| {
                 let target = world.chars.get(m.target as usize);
                 let facing = target.map_or(0, |t| m.pos.angle_to(t.pos));
                 pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), target.is_some(), tick < m.stun_until || lw_kernel::status::frozen(lw_kernel::status::mask(&m.status)), facing, m.state(&world.content, tick), m.kind)) | (m.kind as u64 & 255) << 48
             });
-            note(slot, &mut self.rows, side, tick, MONSTER_BIT | i as u16, now, false);
+            note(slot, &mut self.rows, side, tick, MONSTER_BIT | tags.tag(i), now, false);
         }
 
         // Devices: slots come and go, so a slot is tracked for as long as it was ever used.
@@ -318,8 +319,8 @@ impl Tracker {
             inv_bytes.push(mine.clone().count() as u8);
             for &i in mine {
                 let bag = &world.bags[i];
-                inv_bytes.extend_from_slice(&wire(bag.pos.x).to_le_bytes());
-                inv_bytes.extend_from_slice(&wire(bag.pos.y).to_le_bytes());
+                inv_bytes.extend_from_slice(&wire32(bag.pos.x).to_le_bytes());
+                inv_bytes.extend_from_slice(&wire32(bag.pos.y).to_le_bytes());
                 for g in &bag.items {
                     inv_bytes.extend_from_slice(&g.to_le_bytes());
                 }
@@ -351,11 +352,11 @@ impl Tracker {
             .portals
             .iter()
             .map(|p| {
-                let (x, y) = (wire(p.pos.x).to_le_bytes(), wire(p.pos.y).to_le_bytes());
+                let (x, y) = (wire32(p.pos.x).to_le_bytes(), wire32(p.pos.y).to_le_bytes());
                 let seed = world.instances[p.pocket as usize].seed.to_le_bytes();
                 let secs = (p.expires.saturating_sub(tick) / TICK_HZ).min(255) as u8;
                 let everywhere = world.content.dungeon(p.dungeon).legendary;
-                (p.pos, everywhere, [x[0], x[1], y[0], y[1], p.dungeon, secs, p.pocket, inside[p.pocket as usize], seed[0], seed[1], seed[2], seed[3]])
+                (p.pos, everywhere, [x[0], x[1], x[2], x[3], y[0], y[1], y[2], y[3], p.dungeon, secs, p.pocket, inside[p.pocket as usize], seed[0], seed[1], seed[2], seed[3]])
             })
             .collect();
 

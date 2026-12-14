@@ -19,7 +19,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 99;
+pub const PROTOCOL: u8 = 100;
 
 /// A kernel position (4,096 units a tile) as it goes on the wire in snapshots and volleys:
 /// 1/16 tile in a u16 that wraps every 4,096 tiles (protocol 98). Nothing is sent farther
@@ -33,6 +33,12 @@ pub const fn wire16(v: i32) -> u16 {
 /// Read a `wire16` position as the one, in 1/16 tile, nearest `anchor` (a kernel position:
 /// the receiver's own, exact from the snapshot head). Right for anything within 2,048 tiles.
 #[inline]
+/// A kernel position as 1/16 tile in a u32, absolute: for the few positions sent outside
+/// the snapshot (loot bags, portals), which may be anywhere on a map of any size.
+pub const fn wire32(v: i32) -> u32 {
+    (v >> 8) as u32
+}
+
 pub const fn near16(w: u16, anchor: i32) -> i32 {
     let a = anchor >> 8;
     a + w.wrapping_sub(a as u16) as i16 as i32
@@ -51,21 +57,21 @@ pub const S_SNAP: u8 = 2;
 pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
 /// `op, worn[4], pack[20], quick slots[3] (consumable kind u8, count u8), bags, then per bag:
-/// x, y (u16, 1/16 tile), items[8]`, then the prestige picks per stat (u8 x 8; an older server
+/// x, y (u32, 1/16 tile, `wire32`), items[8]`, then the prestige picks per stat (u8 x 8; an older server
 /// sends none), the elixirs drunk (u8 x 8), the Elixir of Fortune's seconds left (u16) and the
 /// insured items (count u8, then Gear each). Every item is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
 pub const INV_HEAD: usize = 1 + 8 * (4 + 20) + 2 * 3;
-pub const BAG_BYTES: usize = 4 + 8 * 8;
+pub const BAG_BYTES: usize = 8 + 8 * 8;
 /// The dungeon portals near the player, once a second.
-/// `op, count, then per portal: x, y (u16, 1/16 tile), dungeon, seconds left, instance slot,
+/// `op, count, then per portal: x, y (u32, 1/16 tile, `wire32`), dungeon, seconds left, instance slot,
 /// players inside, and the seed (u32) the instance's map is generated from`; then each
 /// realm's state (`REALM_BYTES` in all, `REALM_STATE` each): flags (1 up, 2 shut),
 /// population, elites slain, elites that collapse it, seconds until it collapses (0: not
 /// collapsing), and the gates of its Abyss standing open (a bit each); then which lairs have
 /// their boss alive, a bit per camp of the welcome's list (bit `k % 8` of byte `k / 8`).
 pub const S_PORTALS: u8 = 5;
-pub const PORTAL_BYTES: usize = 12;
+pub const PORTAL_BYTES: usize = 16;
 pub const REALM_STATE: usize = 6;
 pub const REALM_BYTES: usize = 5 * REALM_STATE;
 /// A realm holds this many before the next one opens (`kernel::config::REALM_CAP`).
@@ -526,7 +532,7 @@ mod tests {
         // describing it. A loot bag is a position and eight items; a portal a position, a
         // dungeon and its seconds left.
         assert_eq!(ACTION_BYTES, 5);
-        assert_eq!((BAG_BYTES, PORTAL_BYTES), (2 + 2 + 8 * 8, 2 + 2 + 1 + 1 + 1 + 1 + 4));
+        assert_eq!((BAG_BYTES, PORTAL_BYTES), (4 + 4 + 8 * 8, 4 + 4 + 1 + 1 + 1 + 1 + 4));
         assert_eq!(INV_HEAD, 199);
 
         b.clear();
