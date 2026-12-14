@@ -853,6 +853,13 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
         dropped_by,
         drop_per_1000: int(o, "drop_per_1000", 1.0, Some(0), (0, 1000))? as u32,
         in_world: flag(o, "in_world"),
+        realm_elites: match part(o, "realm_elites") {
+            Some(re) => Some((
+                int(re, "from_ring", 1.0, None, (1, crate::terrain::RINGS as i64)).map_err(|e| format!("realm_elites: {e}"))? as u8,
+                int(re, "per_1000", 1.0, None, (1, 1000)).map_err(|e| format!("realm_elites: {e}"))? as u16,
+            )),
+            None => None,
+        },
         color: color(o, "color", 0xFFFFFF)?,
         minions,
         elites,
@@ -1540,6 +1547,9 @@ impl Content {
                 let mut f: Vec<(&str, Json)> = head.into_iter().chain([("dropped_by", dropped), ("drop_per_1000", n(d.drop_per_1000 as f64)), ("in_world", Json::Bool(d.in_world)), ("color", hex(d.color))]).collect();
                 if d.danger != d.tier {
                     f.push(("danger", n(d.danger as f64)));
+                }
+                if let Some((ring, per)) = d.realm_elites {
+                    f.push(("realm_elites", obj(vec![("from_ring", n(ring as f64)), ("per_1000", n(per as f64))])));
                 }
                 if !d.minions.is_empty() {
                     f.push(("minions", Json::Arr(d.minions.iter().map(|&k| enemy_id(k)).collect())));

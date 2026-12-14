@@ -24,6 +24,11 @@ pub struct DungeonDef {
     pub drop_per_1000: u32,
     /// The realm's seed places standing portals to it.
     pub in_world: bool,
+    /// Out in the realm, a lair boss (one of the realm's elites) from this danger ring out may
+    /// leave a portal here, this often per thousand kills (Austin, 2026-12-14: the higher
+    /// dungeons may also drop from the elites at those levels). World.json `realm_elites`:
+    /// `{"from_ring": 9, "per_1000": 6}`.
+    pub realm_elites: Option<(u8, u16)>,
     pub color: u32,
     /// More kinds that fill it alongside `minion`, taking turns.
     pub minions: Vec<u16>,

@@ -2830,3 +2830,12 @@ so twenty rings fit only at half today's width. The work is on branch
 `lotl/world-20-rings-wip`, not main, until Austin picks: rings half as wide, or positions
 sent per realm square so islands can grow. See section 7 of `docs/main-chat-work-log.md`.
 No code change on main.
+
+---
+
+## 2026-12-14 (main chat): realm elites drop higher dungeons' portals
+
+Register 3 M4. Dungeon rows may name `realm_elites` `{from_ring, per_1000}`: a lair boss that
+far out may leave a portal to it. Grove from ring 9, Observatory and Keep from ring 10. Test
+`realm_elites_far_out_leave_portals_to_higher_dungeons`. Details: section 8 of
+`docs/main-chat-work-log.md`. No protocol bump (server-side).

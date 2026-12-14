@@ -161,3 +161,18 @@ sees fewer fights (142 bullets, wants 200) and the Quarantine Sector real-damage
 change how positions are sent (each realm's positions relative to its own square) so islands
 can grow to hold twenty full-width rings. (b) is a protocol change in the frame and client
 code that the "Rebuild classes and gear" thread owns; audit together.
+
+## 8. Realm elites drop higher dungeons' portals (M4), 2026-12-14
+
+**Changed:** dungeon rows may name `realm_elites` `{from_ring, per_1000}`
+(`DungeonDef::realm_elites`, read and written in `content.rs`, counted as a way in by
+`report.rs`). In `world.rs` a lair boss out in the realm (the same test as `elite_slain`) in
+that ring or further out rolls for the portal, after the dungeon's own `dropped_by` roll, and
+the portal opens where it fell (`DROPPED_SECS`, like any dropped portal; tuned by the PORTALS
+knob). world.json: Primordial Grove from ring 9 at 6 in 1,000; Dead Observatory and Crownless
+Keep from ring 10 at 5 in 1,000. When the world reaches danger 20 (M3), set each from the
+ring of its own danger instead.
+
+**Tests:** new `realm_elites_far_out_leave_portals_to_higher_dungeons` (encounters.rs): an
+elite inside the ring opens nothing, one from it out opens the Grove. 327 passed, 0 failed.
+Server-side rule and content only: no protocol bump.

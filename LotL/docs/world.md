@@ -117,6 +117,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 
 - Each opening carves a fresh layout in a free pocket (16 at once, `MAX_DUNGEONS`; 50 players
   each). Entry: portals dropped by monsters (40 s), keys (60 s), standing sites (120 s).
+- **Realm elites** (Register 3 M4, 2026-12-14): a dungeon row may name `realm_elites`
+  `{from_ring, per_1000}`: a lair boss in that danger ring or further out may leave a portal
+  to it, a roll of its own after the dungeon's own `dropped_by`. Primordial Grove from ring 9
+  (6 in 1,000), Dead Observatory and Crownless Keep from ring 10 (5 in 1,000).
 - **Keys** work in the realm and in Pocket Dim (not the hideout or a dungeon); the portal
   stands where used. Key icons by tier: rusty iron (1-2), silver (3-4), jewelled gold (5+).
 - **Way out**: when a dungeon boss dies, a portal opens 3 tiles north of it back to where the

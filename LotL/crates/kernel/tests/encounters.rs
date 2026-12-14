@@ -817,3 +817,35 @@ fn the_content_report_is_current_and_the_slice_meets_the_standard() {
     assert!(content.dungeons.iter().all(|d| (d.status as usize) < report::STATUS.len()));
     assert_eq!(content.dungeons.iter().find(|d| d.id == "wolf-den").unwrap().status, report::CONFIGURED);
 }
+
+/// Register 3 M4 (Austin, 2026-12-14): the higher dungeons may also drop from the realm's
+/// elites at those levels. A lair boss from the row's ring out leaves a portal; one nearer the
+/// middle does not.
+#[test]
+fn realm_elites_far_out_leave_portals_to_higher_dungeons() {
+    let mut sure = Content::shipped();
+    let grove = sure.dungeons.iter().position(|d| d.id == "primordial-grove").unwrap();
+    let (ring, _) = sure.dungeons[grove].realm_elites.expect("the Grove names the realm's elites");
+    sure.dungeons[grove].realm_elites = Some((ring, 1000));
+    sure.dungeons[grove].dropped_by.clear();
+    let mut w = World::new(WorldConfig::for_seats(5, 16), Arc::new(sure));
+    let me = w.add_character(Kind::Visitor, 1, 1);
+    w.set_online(me, true);
+    let elite = |w: &World, far: bool| {
+        (0..w.monsters.len() as u32).find(|&m| {
+            let mon = &w.monsters[m as usize];
+            mon.pocket == 255 && mon.respawn_at == 0 && mon.camp != u32::MAX && (mon.camp as usize) < w.camps.len() && w.camps[mon.camp as usize].boss && w.content.monster(mon.kind).boss && (mon.tier >= ring) == far
+        })
+    };
+    let opened = |w: &World| w.instances.iter().filter(|i| i.open && i.dungeon == grove as u8).count();
+    let near = elite(&w, false).expect("an elite nearer the middle");
+    w.chars[me as usize].pos = w.monsters[near as usize].pos;
+    w.strike(near, me, 2_000_000_000);
+    w.step();
+    assert_eq!(opened(&w), 0, "an elite inside ring {ring} opens nothing");
+    let far = elite(&w, true).expect("an elite far out");
+    w.chars[me as usize].pos = w.monsters[far as usize].pos;
+    w.strike(far, me, 2_000_000_000);
+    w.step();
+    assert_eq!(opened(&w), 1, "an elite from ring {ring} out opens the Primordial Grove");
+}
