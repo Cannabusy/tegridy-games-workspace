@@ -256,7 +256,7 @@ impl Barter {
                 if let (Some(sprite), Some(it)) = (art.icon(code), item::item(code)) {
                     c.blit_scaled(sprite, sx + S / 2, sy + S / 2, (S - 8) as f32 / ICON_FIT as f32, &Look::PLAIN);
                     crate::ui::coin_amount(c, small, sx, sy, code);
-                    if it.slot == item::MATERIAL {
+                    if matches!(it.slot, item::MATERIAL | item::RESOURCE | item::FOOD) {
                         let n = item::stack_count(code).to_string();
                         c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
                     }

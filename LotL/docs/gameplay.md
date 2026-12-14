@@ -1087,6 +1087,15 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
 - Not done: Market listings for the new items, a use for fish (cooking), mining animation and
   sounds, node art of its own, residents (bots) gathering, cutting back `config::boss_materials`.
 
+**Skilling audit (2026-12-14, after Austin mined three veins and saw one ore).** The server
+was counting correctly; the client drew a stack's count only on materials, so ore, ingots, coal,
+fish and food all looked like a single item. Pack, loot bag and trade windows now draw the count
+for materials, resources and food alike; shift-click from a bag joins an existing stack; the
+Market header, bank and coin tooltip show gold as short labels. `kernel/tests/gathering.rs`
+`every_node_kind_adds_up_over_several_nodes` works several nodes of every kind and checks the
+pack total against the floating +N numbers, a full pack that already holds the stack, and a
+full pack that does not (refused, node unspent). Not rechecked on screen: Smelt and Cook tabs.
+
 ## Missions, events, battle pass
 
 Built 2026-12-12 (protocol 39). Rules and every reward table: `shared/src/journey.rs`;
@@ -1285,13 +1294,30 @@ to certain: the boss leaves exactly its rows, the miniboss its own, a minion non
 |---|---|---|---|
 | Quarantine Sector | The Black Plague: Patient Zero, Final Infection, Containment Suit (6 each); Survivor: Last Breath, Survivor Garb (3 each) | The Carrier: Carrier's Seal (8) | 3.2% |
 | Dead Observatory | The Last Astronomer: Dead Star, Celestial Collapse, Robes of the Observatory; The Living Storm: Thunderstrike, Eye of the Tempest, Stormcaller's Mantle (5 each); Astral Conductor: Endless Circuit, Vestment (3 each) | The Stargazer: Orbit of Eternity, Charged Halo (8 each) | 5.2% |
-| Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each) | The Arbiter: Echo Chamber (8) | 5.6% |
+| Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each); Architect's Seal, Realitybreaker, The Origin, Mantle of Creation (6 each) | The Arbiter: Echo Chamber (8) | 8.0% |
 
 Sources follow the content design's "Source:" lines; every number is Claude's pick. Not
-built: the items the design names that do not exist yet (Vial of Black Rot, Event Horizon,
-and Convergence's four: Architect's Seal, Realitybreaker, The Origin, Mantle of Creation,
-whose slot and class the design does not say); no window shows a dungeon's table; the other
-ten dungeons have no table; set pieces also still drop from the old Untiered rolls.
+built: no window shows a dungeon's table; the other ten dungeons have no table; set pieces
+also still drop from the old Untiered rolls.
+
+**The six unique rewards (protocol 90, integration review 2 item 6).** The design named them
+without slot, class or mechanic for the Convergence four, so everything in this table is
+Claude's provisional definition, to be changed in playtesting. All are Untiered rows appended
+to `item::UT_ITEMS`; each has an `effect-*` one-piece set row and, for the weapons, a `pattern`.
+
+| Item | Slot, who wears it | Source (per 1,000) | Budget | Mechanic |
+|---|---|---|---|---|
+| Vial of Black Rot | Poison ability, Assassin | Quarantine Sector boss, 6 | danger 4, ability power 6 | Every throw also leaves a contamination pool (50%) |
+| Event Horizon | Staff, staff classes | Dead Observatory boss, 5 | danger 12, power 8 | Two piercing bolts leave 18 degrees apart and curve back across each other, 110% damage each, 120% range; measured 108-111% of a T8 staff on one target |
+| Realitybreaker | Greatsword, greatsword classes | Convergence boss, 6 | danger 20, power 10 | Piercing swing at 130% range and 85% rate; every fifth swing throws a second arc (80%); measured 114% close, 90% at 3.5 tiles of a T10 greatsword |
+| The Origin | Orb ability, orb classes | Convergence boss, 6 | danger 20, ability power 8 | Every second cast repeats as an echo (60%) |
+| Mantle of Creation | Robe armour | Convergence boss, 6 | danger 20 | MP 50, DEF 11, WIS 10; enemy status effects last 25% less |
+| Architect's Seal | Ring, everyone (shared ring 41) | Convergence boss, 6 | danger 20 | HP 120, ATT 7; status effects last 15% less; every third kill discharges (60%) |
+
+Dungeon share of one clear's Untiered odds rises with the added rows (Quarantine 3.8%,
+Observatory 5.7%, Convergence 8.0%). Icons are stand-ins from their families; see the
+missing-art register. Level: automated tests passed (every proc fired one by one, both weapons
+measured); none seen in a human run.
 
 ### Real-damage runs (protocols 75-76, table of protocol 87)
 

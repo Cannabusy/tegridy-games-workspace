@@ -229,3 +229,9 @@ come from `LotL_Review_Effects.zip`, not yet surveyed.
 | `food/5` Hunter's Feast | `Icon46.png` | same food pack |
 
 Copies under `art-src/icons/food/<pack>/`.
+
+### Unique rewards without their own icon (2026-12-14, protocol 90)
+
+Six Untiered rewards use their family's Untiered stand-in until real art is picked: Vial of
+Black Rot (Poison), Event Horizon (Staff), Realitybreaker (Greatsword), The Origin (Orb),
+Mantle of Creation (Robe), Architect's Seal (Ring). Status: missing, stand-in in use.

@@ -1310,7 +1310,7 @@ pub const fn ring(stat: u8, tier: u8) -> Gear {
 /// in the game, from world event bosses and (later) the hardest dungeons. Each is (slot,
 /// family, name); its number is its place among its family's entries. Names are
 /// placeholders until Austin names and draws them. Never reorder a family's entries.
-pub const UT_ITEMS: [(u8, u8, &str); 171] = [
+pub const UT_ITEMS: [(u8, u8, &str); 177] = [
     (WEAPON, 1, "Crownbreaker"),
     (WEAPON, 2, "Worldsplitter"),
     (WEAPON, 3, "Shattered Sky"),
@@ -1387,6 +1387,14 @@ pub const UT_ITEMS: [(u8, u8, &str); 171] = [
     (ARMOR, 0, "Revenant Vestment"), (ARMOR, 1, "Revenant Plate"), (ARMOR, 2, "Revenant Garb"),
     (ARMOR, 0, "Mechanist Vestment"), (ARMOR, 1, "Mechanist Plate"), (ARMOR, 2, "Mechanist Garb"),
     (ARMOR, 0, "Alchemist Vestment"), (ARMOR, 1, "Alchemist Plate"), (ARMOR, 2, "Alchemist Garb"),
+    // The slice dungeons' own rewards the design names (integration review 2, item 6). Slot,
+    // family and mechanic are Claude's provisional picks where the design gives only a name.
+    (ABILITY, 14, "Vial of Black Rot"),
+    (WEAPON, 8, "Event Horizon"),
+    (WEAPON, 5, "Realitybreaker"),
+    (ABILITY, 15, "The Origin"),
+    (ARMOR, 0, "Mantle of Creation"),
+    (RING, UT_RING_KIND, "Architect's Seal"),
 ];
 
 /// Untiered rings are one "family" of their own: every one of them is this id, the tier byte
@@ -1399,7 +1407,7 @@ pub const UT_RING_ID_2: Id = 0x1C1;
 pub const UT_RINGS_PER_ID: u8 = 20;
 /// What each untiered ring adds, in the order of their `UT_ITEMS` rows: two stats each
 /// (plain amounts). Claude's first picks, after each set's theme.
-pub const UT_RING_BONUS: [[(usize, i16); 2]; 40] = [
+pub const UT_RING_BONUS: [[(usize, i16); 2]; 41] = [
     [(SPD, 8), (DEX, 6)],    // The Missing Finger
     [(MP, 120), (ATT, 6)],   // Orbit of Eternity
     [(WIS, 8), (HP, 120)],   // Halo of Mercy
@@ -1440,6 +1448,7 @@ pub const UT_RING_BONUS: [[(usize, i16); 2]; 40] = [
     [(DEX, 10), (MP, 60)], // Echo Chamber
     [(VIT, 8), (WIS, 7)], // Unbroken Promise
     [(ATT, 5), (DEF, 5)], // Ring of Equilibrium
+    [(HP, 120), (ATT, 7)], // Architect's Seal
 ];
 /// How strong an untiered item is where a tier counts (damage, power, armour): untiered
 /// gear is a sidegrade with its own identity, not a stronger copy of the top tier (Austin's

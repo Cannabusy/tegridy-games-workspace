@@ -212,7 +212,7 @@
     {
       "id": "quarantine-sector",
       "loot": [
-        {"item": "dagger-patient-zero", "per_1000": 6},
+        {"item": "poison-vial-of-black-rot", "per_1000": 6}, {"item": "dagger-patient-zero", "per_1000": 6},
         {"item": "poison-final-infection", "per_1000": 6},
         {"item": "leather-containment-suit", "per_1000": 6},
         {"item": "ring-carrier-s-seal", "from": "the-carrier", "per_1000": 8},
@@ -236,7 +236,7 @@
     {
       "id": "dead-observatory",
       "loot": [
-        {"item": "staff-dead-star", "per_1000": 5},
+        {"item": "staff-event-horizon", "per_1000": 5}, {"item": "staff-dead-star", "per_1000": 5},
         {"item": "spellbook-celestial-collapse", "per_1000": 5},
         {"item": "robe-robes-of-the-observatory", "per_1000": 5},
         {"item": "wand-thunderstrike", "per_1000": 5},
@@ -265,7 +265,7 @@
     {
       "id": "convergence",
       "loot": [
-        {"item": "ring-riftwalker", "per_1000": 8},
+        {"item": "ring-architect-s-seal", "per_1000": 6}, {"item": "greatsword-realitybreaker", "per_1000": 6}, {"item": "orb-the-origin", "per_1000": 6}, {"item": "robe-mantle-of-creation", "per_1000": 6}, {"item": "ring-riftwalker", "per_1000": 8},
         {"item": "robe-riftwalker-vestment", "per_1000": 8},
         {"item": "plate-riftwalker-plate", "per_1000": 8},
         {"item": "leather-riftwalker-garb", "per_1000": 8},
@@ -661,7 +661,12 @@
     {"id": "effect-ring-of-equilibrium", "name": "Ring of Equilibrium", "pieces": ["ring-ring-of-equilibrium"], "bonuses": [{"pieces": 1, "equalize_pct": 50}]},
     {"id": "effect-moonless-blade", "name": "Moonless Blade", "pieces": ["katana-moonless-blade"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 5, "device": "secondary-crescent", "power_pct": 60}}]},
     {"id": "effect-thunderstrike", "name": "Thunderstrike", "pieces": ["wand-thunderstrike"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 6, "device": "secondary-arc", "power_pct": 60}}]},
-    {"id": "effect-frontier-justice", "name": "Frontier Justice", "pieces": ["pistol-frontier-justice"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 6, "device": "secondary-ricochet", "power_pct": 50}}]}
+    {"id": "effect-frontier-justice", "name": "Frontier Justice", "pieces": ["pistol-frontier-justice"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 6, "device": "secondary-ricochet", "power_pct": 50}}]},
+    {"id": "effect-vial-of-black-rot", "name": "Vial of Black Rot", "pieces": ["poison-vial-of-black-rot"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 1, "device": "set-contamination", "power_pct": 50}}]},
+    {"id": "effect-realitybreaker", "name": "Realitybreaker", "pieces": ["greatsword-realitybreaker"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 5, "device": "secondary-arc", "power_pct": 80}}]},
+    {"id": "effect-the-origin", "name": "The Origin", "pieces": ["orb-the-origin"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "set-echo", "power_pct": 60}}]},
+    {"id": "effect-mantle-of-creation", "name": "Mantle of Creation", "pieces": ["robe-mantle-of-creation"], "bonuses": [{"pieces": 1, "status_resist_pct": 25}]},
+    {"id": "effect-architect-s-seal", "name": "Architect's Seal", "pieces": ["ring-architect-s-seal"], "bonuses": [{"pieces": 1, "status_resist_pct": 15, "proc": {"on": "kill", "every": 3, "device": "set-discharge", "power_pct": 60}}]}
   ],
   "blueprints": [
     {"item": "dagger-patient-zero", "boss": "patient-zero", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "dagger-kris", "forge_tier": 2},

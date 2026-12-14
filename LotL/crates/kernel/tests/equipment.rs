@@ -185,7 +185,7 @@ fn set_gear(w: &World, id: &str) -> [item::Gear; 4] {
 #[test]
 fn every_class_has_one_set_it_can_wear_whole() {
     let content = lw_kernel::content::Content::shipped();
-    assert_eq!(content.sets.len(), 71);
+    assert_eq!(content.sets.len(), 76);
     for &c in PLAYABLE.iter() {
         let whole: Vec<&str> = content
             .sets
@@ -317,15 +317,15 @@ fn shared_rings_and_sets_fit_every_class() {
     let content = lw_kernel::content::Content::shipped();
     // Twenty shared rings on their own id, each read back as itself.
     let rings: Vec<item::Gear> = (item::UT_RINGS_PER_ID..).map_while(|n| item::ut(item::RING, item::UT_RING_KIND, n)).collect();
-    assert_eq!(rings.len(), 20);
+    assert_eq!(rings.len(), 21);
     for (n, &g) in rings.iter().enumerate() {
         let it = item::item(g).unwrap();
         assert_eq!((it.id, it.ut_n() as usize, it.untiered(), item::def_gear(item::def_id(g))), (item::UT_RING_ID_2, 20 + n, true, g));
         assert!(PLAYABLE.iter().all(|&c| it.fits(c, item::RING) && item::ut_for(c).contains(&g)), "{} fits everyone", it.name());
     }
     assert_eq!(item::item(rings[0]).unwrap().name(), "Heart of the Mountain");
-    // The first ring id does not read past its twenty.
-    assert!(item::ut(item::RING, item::UT_RING_KIND, 40).is_none());
+    // Neither ring id reads past what it holds (the twenty-first shared ring is the Architect's Seal).
+    assert!(item::ut(item::RING, item::UT_RING_KIND, 41).is_none());
     // Twelve shared sets: the ring and the armour of the wearer's own kind complete one.
     let shared: Vec<_> = content.sets.iter().filter(|s| s.pieces.len() == 4 && s.thresholds.last().is_some_and(|t| t.pieces == 2)).collect();
     assert_eq!(shared.len(), 12);
@@ -519,7 +519,7 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
         tested += 1;
     }
     println!("{tested} procs tested");
-    assert_eq!(tested, 20 + 5 + 8 + 15, "class sets, shared sets, rings, Untiered abilities");
+    assert_eq!(tested, 20 + 5 + 8 + 18, "class sets, shared sets, rings, Untiered abilities");
 }
 
 #[test]
@@ -596,7 +596,7 @@ fn ring_effects_do_what_they_say() {
 /// docs/gameplay.md "Untiered weapons".
 #[test]
 fn untiered_weapons_fire_their_own_patterns_as_sidegrades() {
-    let rows = [(item::SWORD, "sword-crownbreaker"), (item::RIFLE, "rifle-worldsplitter"), (item::BOW, "bow-shattered-sky"), (item::PISTOL, "pistol-paradox"), (item::GREATSWORD, "greatsword-riftreaver"), (item::CROSSBOW, "crossbow-voidstring"), (item::STAFF, "staff-staff-of-the-shattered-veil"), (item::KATANA, "katana-thousand-cuts"), (item::DAGGER, "dagger-riftfang"), (item::WAND, "wand-wand-of-the-last-word")];
+    let rows = [(item::SWORD, "sword-crownbreaker"), (item::RIFLE, "rifle-worldsplitter"), (item::BOW, "bow-shattered-sky"), (item::PISTOL, "pistol-paradox"), (item::GREATSWORD, "greatsword-riftreaver"), (item::CROSSBOW, "crossbow-voidstring"), (item::STAFF, "staff-staff-of-the-shattered-veil"), (item::KATANA, "katana-thousand-cuts"), (item::DAGGER, "dagger-riftfang"), (item::WAND, "wand-wand-of-the-last-word"), (item::STAFF, "staff-event-horizon"), (item::GREATSWORD, "greatsword-realitybreaker")];
     let content = lw_kernel::content::Content::shipped();
     for (family, key) in rows {
         let class = item::WEAPON_FAMILY.iter().enumerate().position(|(c, &f)| f == family && PLAYABLE.contains(&(c as u8))).unwrap_or_else(|| (0..CLASS_COUNT).find(|&c| PLAYABLE.contains(&(c as u8)) && item::wields(c as u8, family)).unwrap()) as u8;
@@ -853,7 +853,7 @@ fn enchantments_trigger_on_a_kill_and_on_a_hit_taken() {
 fn secondary_attacks_fire_on_the_volley_they_name() {
     let content = Arc::new(lw_kernel::content::Content::shipped());
     let rows: Vec<_> = content.sets.iter().filter(|s| s.thresholds.iter().any(|b| b.proc.as_ref().map_or(false, |p| p.on == lw_kernel::set::ON_ATTACK))).collect();
-    assert_eq!(rows.len(), 3);
+    assert_eq!(rows.len(), 4);
     for set in rows {
         let p = set.thresholds[0].proc.clone().unwrap();
         let gear = item::def_gear(set.pieces[0]);

@@ -2647,3 +2647,15 @@ docs/asset-mapping.md "Food icons".
 - Dungeons stay u8 / 64 (keys); the way to widen is in ARCHITECTURE-SPEC "Content ids".
 - When writing `x as u8` for an enemy, shot or device number: don't. It compiles and truncates.
 
+
+## 2026-12-14: stack counts, skilling audit, six unique rewards (protocol 90)
+
+- Austin mined three veins and saw one ore: the kernel was right, the client only drew stack
+  counts on `MATERIAL`. `client/src/ui.rs`, `barter.rs` now draw them for `RESOURCE` and `FOOD`
+  too; shift-click from a bag stacks resources and food; Market header, bank and coin tooltip
+  use short gold labels. New test `gathering.rs::every_node_kind_adds_up_over_several_nodes`.
+- Register 2 item 6: Vial of Black Rot, Event Horizon, Realitybreaker, The Origin, Mantle of
+  Creation, Architect's Seal exist (appended to `UT_ITEMS`; the Seal is shared ring 41, so
+  `UT_RING_BONUS` has 41 rows). Slots, classes, numbers are Claude's provisional picks; table
+  in gameplay.md "Dungeon loot tables". `tools/ut_budgets.py` has `ITEM_DANGER` for single
+  pieces with a known dungeon. Pinned counts: 742 designs, 76 sets, 21 shared rings.

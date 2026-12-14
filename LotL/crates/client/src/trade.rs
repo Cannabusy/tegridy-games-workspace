@@ -549,7 +549,7 @@ impl Trade {
     fn gold_line(c: &mut Canvas, art: &Art, g: &Game, x: i32, y: i32) {
         coin(c, art, x + 8, y + 9);
         // What can be spent: the bank's coins and the carried ones.
-        c.text(&art.small, x + 22, y + 1, &format!("{} gold (bank and carried)", item::group(g.me.gold as i64)), RESIN);
+        c.text(&art.small, x + 22, y + 1, &format!("{} gold (bank and carried)", gold_text(g.me.gold)), RESIN);
     }
 
     fn tooltip(c: &mut Canvas, art: &Art, ev: &Events, lines: &[(String, u32)]) {
@@ -734,7 +734,7 @@ impl Trade {
         let coin_code = item::coins(st.bank as i64);
         let coin_hot = slot_box(c, art, ev, gx, cy, s, coin_code, 1, ACCENT);
         crate::ui::coin_amount(c, &art.small, gx, cy, coin_code);
-        c.text(&art.body, gx + s + 12, cy + 4, &format!("{} gold", item::group(st.bank as i64)), RESIN);
+        c.text(&art.body, gx + s + 12, cy + 4, &format!("{} gold", gold_text(st.bank as u64)), RESIN);
         c.text(&art.small, gx + s + 12, cy + 30, "Take out: buttons, or drag it", MUTE);
         let mut bx = x + w - 16;
         for (label, amount) in [("All", 0u64), ("1M", 1_000_000), ("100K", 100_000), ("10K", 10_000), ("1K", 1_000)].iter() {

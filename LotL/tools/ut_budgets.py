@@ -25,6 +25,12 @@ SET_DANGER = {
     "the-exiled-shogun": 8, "the-first-wild": 11, "the-last-hunt": 11, "the-eternal-bastion": 13,
     "the-ashen-crusade": 10, "the-fallen-king": 13, "the-last-lawman": 14, "the-black-division": 15,
 }
+# Single pieces with a known source that is not a set's (integration review 2, item 6): the
+# slice dungeons' own rewards, by the danger of the dungeon that drops them.
+ITEM_DANGER = {
+    "poison-vial-of-black-rot": 4, "staff-event-horizon": 12,
+    "greatsword-realitybreaker": 20, "orb-the-origin": 20, "robe-mantle-of-creation": 20,
+}
 # Everything Untiered that is in no class set: event bosses and the Abyss, 1 in 400 or rarer.
 OTHER_DANGER = 16
 
@@ -44,6 +50,7 @@ def main():
         if s["id"] in SET_DANGER:
             for k in s["pieces"]:
                 danger[k] = SET_DANGER[s["id"]]
+    danger.update(ITEM_DANGER)
     tiered_armor = {(r["family"], r["tier"]): r.get("stats", {}) for r in rows if r["slot"] == "armor" and r.get("class") == "tiered"}
     changed = 0
     lines = text.split("\n")

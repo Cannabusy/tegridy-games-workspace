@@ -1196,8 +1196,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if let (Some(sprite), Some(it)) = (art.icon(id), item::item(id)) {
             c.blit_scaled(sprite, sx + S / 2, sy + S / 2, icon_k, &Look::PLAIN);
             coin_amount(c, small, sx, sy, id);
-            // A stack shows how many.
-            if it.slot == item::MATERIAL {
+            // A stack shows how many: materials, and ore, ingots, coal, fish and food too.
+            if matches!(it.slot, item::MATERIAL | item::RESOURCE | item::FOOD) {
                 let n = item::stack_count(id).to_string();
                 c.label(small, sx + S - small.width(&n) - 3, sy + S - 17, &n, FROST);
             }
@@ -1228,7 +1228,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 }
                 for (k, &amount) in lw_protocol::SPLIT_AMOUNTS.iter().enumerate() {
                     if k == 0 && n >= 2 {
-                        items.push((format!("Split off half ({})", item::group(n / 2)), Act::Split(slot, 0)));
+                        items.push((format!("Split off half ({})", item::short_gold((n / 2) as i64)), Act::Split(slot, 0)));
                     } else if k > 0 && amount < n {
                         items.push((format!("Split off {}", item::coin_label(amount).0), Act::Split(slot, k as u8)));
                     }
@@ -1513,6 +1513,12 @@ pub fn quick_move(g: &Game, at: u8) -> Option<Act> {
             let stack = g.pack.iter().position(|&p| item::material_of(p) == Some(it.kind) && item::stack_count(p) < item::STACK_MAX);
             stack.map(|i| AT_PACK + i as u8).or(free).map(|to| Act::Move(at, to))
         }
+        (AT_BAG..AT_QUICK, Some(it)) if matches!(it.slot, item::RESOURCE | item::FOOD) => {
+            // The same for ore, ingots, coal, fish and food: onto its stack first.
+            let sid = item::bank_stack(it.gear());
+            let stack = g.pack.iter().position(|&p| p != 0 && sid.is_some() && item::bank_stack(p) == sid && item::stack_count(p) < item::STACK_MAX);
+            stack.map(|i| AT_PACK + i as u8).or(free).map(|to| Act::Move(at, to))
+        }
         (0..AT_PACK, _) | (AT_BAG..AT_QUICK, _) => free.map(|to| Act::Move(at, to)),
         _ => None,
     }
@@ -1571,7 +1577,7 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     }
     // Coins: the exact amount.
     if let Some(n) = item::coins_of(code) {
-        let lines = vec![(format!("{} gold", item::group(n)), 0xE8C060), (item::item(code).map(|it| it.describe()).unwrap_or_default(), SOFT)];
+        let lines = vec![(format!("{} gold", item::short_gold(n as i64)), 0xE8C060), (item::item(code).map(|it| it.describe()).unwrap_or_default(), SOFT)];
         return Some(Tip { name: "Coins".to_string(), name_col: 0xFFD24A, band: None, lines });
     }
     let price = town::price_in(code, &g.content.dungeons).max(0);

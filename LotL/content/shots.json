@@ -819,5 +819,6 @@
   {"id": "ut-veil-wave", "name": "Shattered Veil bolt", "speed": 15, "life_ticks": 18, "radius": 0.22, "shape": "orb", "color": "#C8A0FF", "path": {"kind": "wave", "width": 1.2, "period_ticks": 16}},
   {"id": "ut-cut", "name": "Thousand Cuts", "speed": 14, "life_ticks": 8, "radius": 0.4, "shape": "slash", "color": "#FFB0C0", "path": {"kind": "straight"}, "pierce": true},
   {"id": "ut-fang", "name": "Riftfang", "speed": 15, "life_ticks": 9, "radius": 0.22, "shape": "blade", "color": "#B0F0E0", "path": {"kind": "straight"}, "armor_pierce": true},
-  {"id": "ut-last-word", "name": "The Last Word", "speed": 5, "life_ticks": 30, "radius": 0.5, "shape": "orb", "color": "#FFF0B0", "path": {"kind": "accel", "tiles_per_s2": 14}, "pierce": true, "sprite": {"file": "fx/HolySpell.png", "frames": 7, "anchor": [90, 10], "length": 2.0, "fps": 20}}
+  {"id": "ut-last-word", "name": "The Last Word", "speed": 5, "life_ticks": 30, "radius": 0.5, "shape": "orb", "color": "#FFF0B0", "path": {"kind": "accel", "tiles_per_s2": 14}, "pierce": true, "sprite": {"file": "fx/HolySpell.png", "frames": 7, "anchor": [90, 10], "length": 2.0, "fps": 20}},
+  {"id": "ut-event-horizon", "name": "Event Horizon bolt", "speed": 13, "life_ticks": 22, "radius": 0.24, "shape": "orb", "color": "#8FA8FF", "path": {"kind": "curve", "deg_per_s": 55}, "pierce": true}
 ]

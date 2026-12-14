@@ -111,3 +111,82 @@ fn fishing_takes_a_rod() {
     let fish: u32 = w.chars[id as usize].pack.iter().filter(|&&g| item::resource_of(g).is_some_and(|k| k >= item::RES_FISH)).map(|&g| item::stack_count(g)).sum();
     assert!((1..=3).contains(&fish) && fish == v.count as u32);
 }
+
+/// The audit Austin asked for (2026-12-14) after ore looked as if it was not adding up: for
+/// every kind of node the map has (each metal's vein, coal, fishing spots), a player works
+/// several of them and ends with exactly what the "+N" lines said, in as few slots as the
+/// stack size allows. With the pack full but for a stack of that ore, it still goes onto the
+/// stack; with no room at all the node refuses and stays unspent.
+#[test]
+fn every_node_kind_adds_up_over_several_nodes() {
+    let mut w = World::new(WorldConfig::for_seats(5, 16), std::sync::Arc::new(lw_kernel::content::Content::shipped()));
+    let id = w.add_character(Kind::Visitor, 22, lw_kernel::class::KNIGHT);
+    w.set_online(id, true);
+    let i = id as usize;
+    let all = nodes(&w);
+    // Nothing fights back: this is about the counting.
+    w.monsters.iter_mut().for_each(|m| m.stun_until = u32::MAX);
+    let work = |w: &mut World, n: Node| -> ga::View {
+        // Stand on open ground beside it (veins come in rows: the next tile may be another).
+        let p = n.pos();
+        let at = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .map(|&(dx, dy)| V2::new(p.x + dx * ONE, p.y + dy * ONE))
+            .find(|&q| !lw_kernel::terrain::blocked(w.terrain.at(q)) && ga::node_at(&w.terrain, q.x.div_euclid(ONE), q.y.div_euclid(ONE)).is_none())
+            .expect("open ground beside the node");
+        w.chars[i].pos = at;
+        w.command(id, Command::Gather);
+        for _ in 0..secs(ga::GATHER_SECS) + 5 {
+            w.chars[i].pos = at;
+            w.chars[i].hp = w.chars[i].stats[0] as i32;
+            w.step();
+        }
+        w.gather_view(id).1
+    };
+    let held = |w: &World, base: item::Id| -> (u32, usize) {
+        let slots: Vec<u32> = w.chars[i].pack.iter().filter(|&&g| g != 0 && item::base(g) == base).map(|&g| item::stack_count(g)).collect();
+        (slots.iter().sum(), slots.len())
+    };
+    let mut kinds_seen = 0;
+    for kind in 0..ga::KINDS as u8 {
+        let mine: Vec<Node> = all.iter().copied().filter(|n| n.kind == kind).take(4).collect();
+        if mine.is_empty() {
+            continue;
+        }
+        kinds_seen += 1;
+        w.chars[i].pack = [0; item::PACK_SLOTS];
+        w.chars[i].pack[0] = item::tool(item::PICKAXE, item::METALS as u8 - 1);
+        w.chars[i].pack[1] = item::tool(item::ROD, 0);
+        let mut said: std::collections::BTreeMap<item::Id, u32> = Default::default();
+        for &n in &mine {
+            let v = work(&mut w, n);
+            assert_eq!(v.state, ga::DONE, "kind {kind}: {:?} alive {} pos {:?} node {:?} v {:?}", n, w.chars[i].alive(), w.chars[i].pos, n.pos(), v);
+            assert!(v.count > 0);
+            *said.entry(v.item).or_default() += v.count as u32;
+        }
+        for (&base, &n) in &said {
+            let (total, slots) = held(&w, base);
+            assert_eq!(total, n, "kind {kind}: the pack holds what the +N lines said of item {base:#x}");
+            assert_eq!(slots as u32, n.div_ceil(item::STACK_MAX), "kind {kind}: in one stack");
+        }
+    }
+    assert!(kinds_seen >= 5, "veins of most metals, coal or fish were there to try: {kinds_seen}");
+
+    // A pack with no free slot but a stack of copper ore with room: it goes onto the stack.
+    let copper: Vec<Node> = all.iter().copied().filter(|n| n.kind == 0).skip(4).take(2).collect();
+    assert_eq!(copper.len(), 2, "two more copper veins");
+    w.chars[i].pack = [item::weapon(lw_kernel::class::KNIGHT, 1); item::PACK_SLOTS];
+    w.chars[i].pack[0] = item::tool(item::PICKAXE, 0);
+    w.chars[i].pack[1] = item::ore(0, 7);
+    let v = work(&mut w, copper[0]);
+    assert_eq!(v.state, ga::DONE);
+    assert_eq!(held(&w, item::base(item::ore(0, 1))), (7 + v.count as u32, 1));
+    // No room at all: refused, and the vein is still there for when there is.
+    w.chars[i].pack[1] = item::weapon(lw_kernel::class::KNIGHT, 1);
+    let v = work(&mut w, copper[1]);
+    assert_eq!(v.state, ga::PACK_FULL);
+    w.chars[i].pack[1] = 0;
+    let v = work(&mut w, copper[1]);
+    assert_eq!((v.state, held(&w, item::base(item::ore(0, 1)))), (ga::DONE, (v.count as u32, 1)));
+    w.audit().expect("the books balance after all of it");
+}
