@@ -110,15 +110,18 @@ struct Args {
     trade_menu: Option<String>,
     /// Write every item's data and icon to this folder and quit (`tools/item_viewer.py`).
     item_catalogue: Option<String>,
+    /// Bring this content folder's items.json up to date with the game and quit.
+    item_registry: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--headless" => a.headless = true,
             "--item-catalogue" => a.item_catalogue = it.next(),
+            "--item-registry" => a.item_registry = it.next(),
             "--idle" => a.idle = true,
             "--offset-cam" => a.offset_cam = true,
             "--map-zoom" => a.map_zoom = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -426,6 +429,27 @@ fn main() {
         }
     };
     let mut art = assets::Art::load(&dir, content.clone());
+    if let Some(dir) = args.item_registry.take() {
+        // `lotl --item-registry <content folder>`: rows the file has are kept as written,
+        // new designs are added, ones the game no longer makes are marked retired.
+        use lw_shared::itemdef::Registry;
+        let path = std::path::Path::new(&dir).join(lw_shared::content::ITEMS_FILE);
+        let old = match std::fs::read_to_string(&path) {
+            Ok(text) => Registry::parse(&text).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }),
+            Err(_) => Registry::default(),
+        };
+        let new = old.merged();
+        let (added, retired) = (new.defs.len() - old.defs.len(), new.defs.iter().filter(|d| d.retired).count());
+        if let Err(e) = std::fs::write(&path, new.write()) {
+            eprintln!("{}: {e}", path.display());
+            std::process::exit(1);
+        }
+        println!("{}: {} designs ({added} added, {retired} retired)", path.display(), new.defs.len());
+        return;
+    }
     if let Some(out) = args.item_catalogue.take() {
         match catalogue::write(&art, &content, std::path::Path::new(&out)) {
             Ok(n) => println!("item catalogue: {n} items written to {out}"),

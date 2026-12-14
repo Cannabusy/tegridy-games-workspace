@@ -123,7 +123,7 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    Objectives are in (protocol 63: the boss is sealed until the dungeon's controls are set
    right with the interact key). Open: the dungeons' own drops (phase 6), an objective
    counter on screen, real art, a played run and tuning.
-6. **Equipment**: the 35 untiered redesigned as sidegrades, 20 class sets on a general set
+6. **Equipment** (started: the item registry is content, `content/items.json`, ARCHITECTURE-SPEC 3.3; next the new families and Blade into Sword, then statistics into the file, untiered items and sets): the 35 untiered redesigned as sidegrades, 20 class sets on a general set
    system, untiered rings, enchantment triggers, T7-T10 identities, Summon Power.
 7. **Economy, gathering, permanent progression**: Market for ores/ingots/fish, cooking,
    blueprints, production statistics, support loot share, collection log, class mastery and

@@ -2265,3 +2265,14 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
   within `RESIDENT_REACH` (8 tiles), counted in the device's `fire_cd`.
 - Client: `gather::objective_near/objective_progress`, tag and bar in `Draw::Device`; F now
   also sends `ACT_GATHER` inside dungeons when an objective is in reach.
+
+### 2026-12-14: phase 6, first step: the item registry as content
+
+- `shared/src/itemdef.rs`: `ItemDef`, `Registry` (`generated`, `parse`, `merged`, `write`,
+  `check_against_code`), `use_names`/`renamed`. `content/items.json` (466 rows) is the pack's
+  fifth file (`content::ITEMS_FILE`, `Files.items`, `Content.items`); a pack without it gets
+  the code's registry.
+- `Item::name()` asks the registry first (`name_from`); `Item::code_name()` is the old body
+  and what `def_key` is built from, so a rename never changes a text id.
+- `lotl --item-registry content` after adding or removing any item in `item.rs`.
+- No protocol bump: nothing on the wire or in a rule changed.

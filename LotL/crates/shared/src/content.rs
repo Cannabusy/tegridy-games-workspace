@@ -139,6 +139,9 @@ pub const CLASS_SKINS: [&str; crate::class::CLASS_COUNT] =
 /// The four files of a pack, as text.
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Files {
+    /// The registry of item designs (`itemdef`). Empty: a pack from before it existed, which
+    /// gets the registry the code generates.
+    pub items: String,
     pub shots: String,
     pub enemies: String,
     pub skins: String,
@@ -146,6 +149,8 @@ pub struct Files {
 }
 
 pub const FILE_NAMES: [&str; 4] = ["shots.json", "enemies.json", "skins.json", "world.json"];
+/// The fifth file, read if it is there (`Files::items`).
+pub const ITEMS_FILE: &str = "items.json";
 
 /// The most enemy kinds a pack may hold: an entity record on the wire has seven bits for it.
 pub const MAX_ENEMIES: usize = 128;
@@ -173,6 +178,8 @@ pub struct Content {
     pub weapon_fx: Vec<WeaponFx>,
     /// What characters can leave standing in the world (`device.rs`).
     pub devices: Vec<crate::device::DeviceDef>,
+    /// Every item design (`content/items.json`): numbers, text ids, names, families.
+    pub items: crate::itemdef::Registry,
     /// What characters can be turned into (`form.rs`). A form's number is its row plus one.
     pub forms: Vec<crate::form::FormDef>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
@@ -842,7 +849,12 @@ impl Content {
             read_device(o, &shot_ids, &skin_ids, &device_ids[..row - 1])
         })?;
         let forms = each("world.json", world.get("forms").unwrap_or(&Json::Null), |o| read_form(o, &shot_ids, &skin_ids))?;
-        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, ..Content::default() };
+        // The item registry: the file's, checked against what the game can make; a pack
+        // without the file gets the code's own.
+        let items = if files.items.trim().is_empty() { crate::itemdef::Registry::generated() } else { crate::itemdef::Registry::parse(&files.items)? };
+        items.check_against_code()?;
+        crate::itemdef::use_names(&items);
+        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -924,14 +936,15 @@ impl Content {
     /// Read a pack from a folder.
     pub fn load(dir: &FsPath) -> Result<Content, String> {
         let read = |name: &str| crate::pak::read_to_string(dir.join(name)).map_err(|e| format!("{}: {e}", dir.join(name).display()));
-        Content::parse(&Files { shots: read(FILE_NAMES[0])?, enemies: read(FILE_NAMES[1])?, skins: read(FILE_NAMES[2])?, world: read(FILE_NAMES[3])? })
+        let items = crate::pak::read_to_string(dir.join(ITEMS_FILE)).unwrap_or_default();
+        Content::parse(&Files { items, shots: read(FILE_NAMES[0])?, enemies: read(FILE_NAMES[1])?, skins: read(FILE_NAMES[2])?, world: read(FILE_NAMES[3])? })
     }
 
     /// Write a pack to a folder. Each file is written beside the old one and then swapped in,
     /// so a crash cannot leave half a file.
     pub fn save(&self, dir: &FsPath) -> Result<(), String> {
         let files = self.to_files();
-        for (name, text) in FILE_NAMES.iter().zip([&files.shots, &files.enemies, &files.skins, &files.world]) {
+        for (name, text) in FILE_NAMES.iter().chain([&ITEMS_FILE]).zip([&files.shots, &files.enemies, &files.skins, &files.world, &files.items]) {
             let (path, tmp) = (dir.join(name), dir.join(format!("{name}.tmp")));
             std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("{}: {e}", path.display()))?;
         }
@@ -1394,7 +1407,7 @@ impl Content {
             .collect();
         let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
 
-        Files { shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
+        Files { items: self.items.write(), shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }
 }
 

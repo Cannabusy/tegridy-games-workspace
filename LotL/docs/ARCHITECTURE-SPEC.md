@@ -69,7 +69,7 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Dev client pages | `crates/dev` (pages), `server/src/dev.rs` (server side) | dev-client.md | dev message ops | Items page: Merge item viewer into the dev client. Everything else: Rebuild classes and gear |
 | Economy (Market, Shop, prices, ledger) | `shared/src/town.rs`, `kernel/src/market.rs`, `exchange.rs` | economy.md | Market stackable list | Rebuild classes and gear |
 
-## 3. Item identity (decided 2026-12-14; definition ids built, instances not yet)
+## 3. Item identity (decided 2026-12-14; definition ids and the registry file built, instances not yet)
 
 Austin's requirement: separate **what an item is** from **which copy someone owns** and from
 **how it travels on the wire**.
@@ -143,10 +143,22 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   spare steps above T10 on its T6 id. Austin's lifetime targets (42 untiered weapons over 14
   families, 60 untiered abilities, 30 untiered armours) fit without spending ids. About 450
   of 2,048 ids are used; the planned families (Axe, Hammer, Scythe, Shotgun) take 8 each.
-- Not built: definitions as content (`content/items.json`), definition versions, instance
-  ids and the ledger entries that use them. Those land at the start of phase 6 with the
-  migration above. Until then anything that needs to name a design uses `DefId`, never a raw
-  `Gear`, an icon key or a display name.
+- **The registry is content** (2026-12-14, `shared/src/itemdef.rs`, `content/items.json`):
+  one row per design with `def`, `key`, `name`, `family`, `kind` (when it differs from the
+  family), `slot`, `tier`, `class` (tiered / untiered / set / other), `version`, `retired`.
+  It is the fifth file of a pack (`Content.items`), read on load and refused when: two rows
+  share a number or a text id; the game can make a design the file lacks; a row the game no
+  longer makes is not marked `retired`. Numbers are never reused. `lotl --item-registry
+  <content folder>` brings the file up to date (adds new designs, marks retired ones, keeps
+  every row as written). A row's `name` wins over the code's (`Item::name`), so an item is
+  renamed by editing its row; its `key` and number stay.
+- Adding an item now takes two steps: the code (`item.rs`, until statistics move to the
+  file) and `lotl --item-registry content`. Every test that loads the shipped pack fails
+  with the missing design's name until the second step is done.
+- Not built: statistics, shot patterns and passives in the file (they move family by family
+  in phase 6), instance ids and the ledger entries that use them, definition versions doing
+  anything beyond being recorded. Anything that needs to name a design uses `DefId` or its
+  `key`, never a raw `Gear`, an icon key or a display name.
 
 ## 4. Other contracts
 

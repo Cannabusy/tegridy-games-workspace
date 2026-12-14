@@ -19,6 +19,7 @@ pub mod form;
 pub mod fx;
 pub mod gather;
 pub mod item;
+pub mod itemdef;
 pub mod journey;
 pub mod json;
 pub mod live;

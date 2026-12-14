@@ -1289,7 +1289,7 @@ pub fn def_key(d: DefId) -> Option<String> {
         out.trim_end_matches('-').to_string()
     };
     let family = it.kind_name();
-    let name = Item { mods: Mods { variant: if it.slot == WEAPON { it.mods.variant } else { 0 }, ..it.mods }, ..it }.name();
+    let name = Item { mods: Mods { variant: if it.slot == WEAPON { it.mods.variant } else { 0 }, ..it.mods }, ..it }.code_name();
     Some(match it.slot {
         // A key's name is its dungeon's, which is content: here it is its number.
         KEY => format!("key-{}", it.kind),
@@ -1432,7 +1432,31 @@ impl Item {
         gear_of(self.id) | self.mods.pack()
     }
 
+    /// Its name as shown: the loaded pack's own name for the design where it gives one
+    /// (`itemdef`, items.json), else the code's.
     pub fn name(&self) -> String {
+        self.name_from(crate::itemdef::renamed)
+    }
+
+    /// The same, asking `own` for a design's own name.
+    pub fn name_from(&self, own: impl Fn(DefId) -> Option<String>) -> String {
+        if self.slot > RING {
+            return self.code_name();
+        }
+        let plain = Item { mods: Mods { variant: if self.slot == WEAPON { self.mods.variant } else { 0 }, ext: self.mods.ext, ..Mods::default() }, ..*self };
+        let Some(own) = own(def_id(plain.gear())) else { return self.code_name() };
+        let named = match self.style_name() {
+            Some(st) if self.slot == ABILITY => format!("{own} of {st}"),
+            _ => own,
+        };
+        match self.mods.iter().find(|e| e.def().unique()) {
+            Some(u) => format!("{} {named}", u.def().name),
+            None => named,
+        }
+    }
+
+    /// The name the code gives it, whatever the pack says.
+    pub fn code_name(&self) -> String {
         let ut = (self.tier == UT_TIER).then(|| ut_def(self.slot, self.kind, self.mods.ext).map_or("Untiered", |d| d.2));
         let plain = match self.slot {
             _ if ut.is_some() => match self.style_name() {
