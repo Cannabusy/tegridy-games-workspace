@@ -75,8 +75,10 @@ impl Node {
 }
 
 /// The best metal a vein in this danger ring can be: copper by the glade, riftstone at the rim.
+/// Each metal holds three rings since the open world went to twenty (2026-12-14; was one and a
+/// half of the ten), so each covers the same land it did: riftstone from ring 19.
 pub fn ring_metal(ring: u8) -> u8 {
-    (ring.saturating_sub(1) * 2 / 3).min(item::METALS as u8 - 1)
+    (ring.saturating_sub(1) / 3).min(item::METALS as u8 - 1)
 }
 
 /// The node on tile (x, y), if there is one.
@@ -104,7 +106,7 @@ pub fn node_at(map: &Terrain, x: i32, y: i32) -> Option<Node> {
     let top = ring_metal(ring);
     // One vein in seven is coal, from where cobalt can first turn up; the rest are the ring's
     // best metal or one of the two below it.
-    let kind = if (h >> 12) % 7 == 0 && ring >= 5 { COAL_SEAM } else { top.saturating_sub(((h >> 20) % 3) as u8) };
+    let kind = if (h >> 12) % 7 == 0 && ring >= 9 { COAL_SEAM } else { top.saturating_sub(((h >> 20) % 3) as u8) };
     Some(Node { kind, x, y })
 }
 
@@ -213,7 +215,7 @@ mod tests {
     #[test]
     fn rings_run_copper_to_riftstone() {
         assert_eq!(ring_metal(1), 0);
-        assert_eq!(ring_metal(10), 6);
-        assert!((1..10).all(|r| ring_metal(r) <= ring_metal(r + 1)));
+        assert_eq!(ring_metal(20), 6);
+        assert!((1..20).all(|r| ring_metal(r) <= ring_metal(r + 1)));
     }
 }

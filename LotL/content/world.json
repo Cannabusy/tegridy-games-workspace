@@ -10,7 +10,17 @@
       { "plain": "zombie-soldier", "harsh": "toxic-zombie" },
       { "plain": "renegade-hammer", "harsh": "renegade-assassin" },
       { "plain": "zombie-abomination", "harsh": "renegade-crusader" },
-      { "plain": "zombie-hulk", "harsh": "renegade-sniper" }
+      { "plain": "zombie-hulk", "harsh": "renegade-sniper" },
+      { "plain": "dire-wolf", "harsh": "frostbite-hound" },
+      { "plain": "bone-sorcerer", "harsh": "grave-knight" },
+      { "plain": "grave-knight", "harsh": "dread-knight" },
+      { "plain": "bandit-shooter", "harsh": "renegade-sniper" },
+      { "plain": "renegade-crusader", "harsh": "zombie-brute" },
+      { "plain": "ossuary-brute", "harsh": "necromancer" },
+      { "plain": "infernal-knight", "harsh": "hellbeast" },
+      { "plain": "frost-troll", "harsh": "frostborn-berserker" },
+      { "plain": "dread-knight", "harsh": "bone-sorcerer" },
+      { "plain": "infernal-knight", "harsh": "dread-knight" }
     ],
     "lairs": ["old-grizzly", "orc-warlord", "renegade-commander", "demon-lord", "zombie-general", "iron-warden"]
   },
@@ -265,7 +275,7 @@
       "dropped_by": ["necromancer", "bone-sorcerer", "dread-knight"],
       "drop_per_1000": 10,
       "in_world": false,
-      "realm_elites": { "from_ring": 10, "per_1000": 5 },
+      "realm_elites": { "from_ring": 12, "per_1000": 5 },
       "color": "#6FA8FF",
       "objective": {"device": "observatory-instrument", "count": 3}
     },
@@ -318,7 +328,7 @@
       "dropped_by": ["rimeclaw-bear", "frostbite-hound", "old-tuskfrost"],
       "drop_per_1000": 10,
       "in_world": false,
-      "realm_elites": { "from_ring": 9, "per_1000": 6 },
+      "realm_elites": { "from_ring": 11, "per_1000": 6 },
       "color": "#5FBF4A",
       "objective": {"device": "elder-root", "count": 3}
     },
@@ -345,7 +355,7 @@
       "dropped_by": ["grave-knight", "ossuary-brute", "sir-mordrake"],
       "drop_per_1000": 10,
       "in_world": false,
-      "realm_elites": { "from_ring": 10, "per_1000": 5 },
+      "realm_elites": { "from_ring": 13, "per_1000": 5 },
       "color": "#8A6AC8",
       "objective": {"device": "royal-banner", "count": 3}
     },
@@ -538,8 +548,8 @@
     {
       "id": "irradiated-bunker",
       "name": "Irradiated Bunker",
-      "rings": [6, 8],
-      "count": 6,
+      "rings": [6, 18],
+      "count": 14,
       "enemies": ["toxic-zombie", "zombie-soldier"],
       "rows": [
         "..rrrrrrr..",
@@ -636,8 +646,8 @@
     {
       "id": "quarantine-zone",
       "name": "Quarantine Zone",
-      "rings": [6, 8],
-      "count": 7,
+      "rings": [6, 14],
+      "count": 12,
       "enemies": ["zombie-shambler", "zombie-cop", "zombie-soldier"],
       "rows": [
         "##.######.##",
@@ -653,8 +663,8 @@
     {
       "id": "overrun-hospital",
       "name": "Overrun Hospital",
-      "rings": [7, 9],
-      "count": 6,
+      "rings": [7, 15],
+      "count": 12,
       "enemies": ["toxic-zombie", "zombie-abomination"],
       "rows": [
         "##############",
@@ -669,8 +679,8 @@
     {
       "id": "renegade-fortress",
       "name": "Renegade Fortress",
-      "rings": [8, 10],
-      "count": 6,
+      "rings": [8, 16],
+      "count": 12,
       "enemies": ["renegade-hammer", "renegade-crusader", "renegade-sniper"],
       "rows": [
         "#####...#####",
@@ -687,8 +697,8 @@
     {
       "id": "hulk-crater",
       "name": "Hulk Crater",
-      "rings": [9, 10],
-      "count": 6,
+      "rings": [9, 20],
+      "count": 14,
       "enemies": ["zombie-hulk", "zombie-abomination"],
       "rows": [
         "...rrrrrr...",

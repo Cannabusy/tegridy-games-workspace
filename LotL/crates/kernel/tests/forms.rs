@@ -23,6 +23,13 @@ fn scene(back: i32) -> (World, u32, u32, V2) {
         .expect("a lone monster with open ground beside it") as u32;
     let at = w.monsters[mon as usize].pos;
     w.monsters[mon as usize].stun_until = u32::MAX;
+    // Nothing else comes near while the test runs (2026-12-14: with twenty rings a roamer
+    // could wander into the test's ground and fight the character).
+    for (i, m) in w.monsters.iter_mut().enumerate() {
+        if i != mon as usize && m.respawn_at == 0 && m.pos.dist2(at) < (tiles(48) as i64).pow(2) {
+            m.respawn_at = u32::MAX;
+        }
+    }
     w.chars[id as usize].pos = V2::new(at.x - tiles(back), at.y);
     (w, id, mon, at)
 }

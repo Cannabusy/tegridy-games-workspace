@@ -43,6 +43,9 @@ SHOTS = [
     ("ut-void-bolt", "projectiles/shadow-bolt-flight", 0, None, "pivot", 1.5, None),
     ("axe-cleave", "melee/axe-smear", 1, 4, "center", 1.6, 14),
     ("scythe-sweep", "melee/scythe-reap", 1, 5, "center", 1.3, 16),
+    # Primordial Grove (2026-12-14, from Austin's 2d-art repo, effects.zip: the same PVFX pack).
+    ("thorn", "projectiles/thorn-shot-flight", 0, None, "pivot", 1.0, None),
+    ("feather", "wind/wind-blade", 0, None, "pivot", 1.1, None),  # a wing's cut of air (fit)
 ]
 
 # (device id, effect, fit to reach, tiles tall when not fitted)

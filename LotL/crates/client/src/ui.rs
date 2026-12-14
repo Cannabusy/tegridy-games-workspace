@@ -617,8 +617,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let mut ly = my + mh - small.line - 3;
         if ring > 0 {
             let danger = format!("Danger {ring}/{}", lw_shared::terrain::RINGS);
-            const DANGER: [u32; 11] = [SOFT, SOFT, SOFT, 0xFFE27A, 0xFFD24A, 0xFFB43A, 0xFF9A3A, 0xFF7A4A, 0xFF5A3A, 0xFF3B30, 0xE0202A];
-            c.label(small, x + 4, ly, &danger, DANGER[(ring as usize).min(10)]);
+            // Past 10 the reds deepen, then purple from 15 like the minimap's last line.
+            const DANGER: [u32; 21] = [SOFT, SOFT, SOFT, 0xFFE27A, 0xFFD24A, 0xFFB43A, 0xFF9A3A, 0xFF7A4A, 0xFF5A3A, 0xFF3B30, 0xE0202A, 0xE0202A, 0xD81A3A, 0xD0164A, 0xC8125A, 0xB45CFF, 0xB050FF, 0xA844F8, 0xA038F0, 0x982CE8, 0x9020E0];
+            c.label(small, x + 4, ly, &danger, DANGER[(ring as usize).min(20)]);
             ly -= small.line;
         }
         c.label(small, x + 4, ly, &clip_text(small, here, mw - 12), SOFT);

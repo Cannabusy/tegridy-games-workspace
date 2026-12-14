@@ -40,9 +40,30 @@ pub const THEME_NAMES: [&str; THEMES] = [
     "Frostfang Reach",
 ];
 
-/// Where each kind of region may lie, as danger rings (first, last), and how common it is
-/// there. Each is commonest in the middle of its span.
-const SPAN: [(i32, i32, u32); THEMES] = [(1, 4, 7), (2, 5, 5), (3, 7, 4), (4, 8, 4), (4, 8, 4), (6, 10, 5), (5, 10, 5), (8, 10, 3), (3, 7, 4), (5, 9, 4)];
+/// Where each kind of region may lie, as (region, first ring, last ring, how common), each
+/// commonest in the middle of its span. A region may have more than one span. Danger 11-20
+/// (2026-12-14) brings the harsher regions back further out, stronger (a ring's monsters take
+/// its danger), in the order of the lore plan (lore-and-progression-plan.md): the wilds and
+/// the frost by 11, the Blightmire through 13, the dunes by 14, the Dead City by 15, the ruins
+/// by 16, the Burning Scar from 16, the frost again by 18, and the Burning Scar alone at 20.
+const SPANS: [(u8, i32, i32, u32); 16] = [
+    (WILDS, 1, 4, 7),
+    (WILDS, 10, 12, 3),
+    (1, 2, 5, 5),
+    (2, 3, 7, 4),
+    (3, 4, 8, 4),
+    (4, 4, 8, 4),
+    (4, 15, 17, 4),
+    (5, 6, 13, 5),
+    (6, 5, 10, 5),
+    (6, 16, 20, 6),
+    (7, 8, 16, 4),
+    (8, 3, 7, 4),
+    (8, 12, 15, 4),
+    (9, 5, 9, 4),
+    (9, 10, 12, 4),
+    (9, 17, 19, 5),
+];
 
 /// Regions are about this many tiles across.
 pub const ZONE_CELL: i32 = 88;
@@ -66,14 +87,15 @@ fn theme_of_site(seed: u64, island: i32, x: i32, y: i32) -> u8 {
         return WILDS;
     }
     let weight = |t: usize| {
-        let (lo, hi, w) = SPAN[t];
-        if ring < lo || ring > hi {
-            return 0;
-        }
-        // Peaks in the middle of the span, never below half.
-        let mid2 = lo + hi;
-        let off = (2 * ring - mid2).unsigned_abs();
-        w * (2 * (hi - lo + 1) as u32 - off) / (hi - lo + 1) as u32
+        SPANS
+            .iter()
+            .filter(|&&(theme, lo, hi, _)| theme as usize == t && ring >= lo && ring <= hi)
+            .map(|&(_, lo, hi, w)| {
+                // Peaks in the middle of the span, never below half.
+                let off = (2 * ring - (lo + hi)).unsigned_abs();
+                w * (2 * (hi - lo + 1) as u32 - off) / (hi - lo + 1) as u32
+            })
+            .sum::<u32>()
     };
     let total: u32 = (0..THEMES).map(weight).sum();
     let mut r = (hash(seed ^ 0x2E61, x, y) >> 20) as u32 % total.max(1);

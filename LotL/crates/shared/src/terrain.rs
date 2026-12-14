@@ -55,10 +55,13 @@ pub const fn camp_reach(side_tiles: i32) -> Fx {
     tiles(side_tiles / 2 - 24)
 }
 
-/// Danger comes in ten rings around the middle, from just outside the landing glade out to
-/// where camps stop. Ring `t` (1..=10) starts at `ring_start(island, t)`.
-pub const RINGS: i32 = 10;
-/// The Wilderness starts with this ring: the last two rings lie past the ditch.
+/// Danger comes in twenty rings around the middle, from just outside the landing glade out to
+/// where camps stop. Ring `t` (1..=20) starts at `ring_start(island, t)`. Was ten; Austin
+/// (2026-12-14): the open world goes to danger 20. Each ring is as wide as the ten were: the
+/// island doubled (`config::TILES_PER_ROOT_SEAT`).
+pub const RINGS: i32 = 20;
+/// The Wilderness starts with this ring: since the twenty rings (2026-12-14), rings 9-20 lie past
+/// the ditch (the minimap's red line at 9, purple at 15).
 pub const WILD_RING: i32 = 9;
 pub const RING_INNER: Fx = GLADE_RADIUS + tiles(6);
 /// Where the minimap draws a line round the realm, and its colour: the ring each line starts
@@ -123,7 +126,7 @@ pub struct PoiDef {
     pub cells: Vec<u8>,
     /// Monster camps inside it, in tiles from its corner.
     pub camps: Vec<(u8, u8)>,
-    /// The danger rings (1..=10) it may stand in, and how many the generator tries to place.
+    /// The danger rings (1..=20) it may stand in, and how many the generator tries to place.
     pub rings: (u8, u8),
     pub count: u8,
     /// The enemies that live in its camps (content enemy indices). Empty: whatever lives in
@@ -938,7 +941,7 @@ impl Terrain {
         self.realm_of(p).is_some_and(|k| p.dist2(self.realm_center(k)) > sq(self.ditch + ONE))
     }
 
-    /// The danger ring (1..=10) of a spot in a realm: 0 in the landing glade, or outside.
+    /// The danger ring (1..=20) of a spot in a realm: 0 in the landing glade, or outside.
     pub fn ring(&self, p: V2) -> u8 {
         let Some(k) = self.realm_of(p) else { return 0 };
         let d = ((p.dist2(self.realm_center(k)) as u64).isqrt()) as Fx;
@@ -1073,7 +1076,9 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
     }
 
     // Boss lairs, the realm's elites: walled arenas in every ring, at least three in the first
-    // and more the further out (twelve in the tenth on a full-sized realm).
+    // and more the further out (twelve in the tenth, twenty-two in the twentieth on a
+    // full-sized realm: about as thick on the ground everywhere, since a ring's length grows
+    // with how far out it is).
     let mut lairs: Vec<Lair> = Vec::new();
     let full = island >= 800;
     for ring in 1..=RINGS {
@@ -1425,9 +1430,11 @@ mod tests {
 
     #[test]
     fn each_place_keeps_its_own_tiles_and_reads_as_the_one_map_did() {
-        // Prints taken from the single shared array just before stage C1 (2026-12-14).
-        assert_eq!(print_world(7, 200), 0xb4843dfb61e35193);
-        assert_eq!(print_world(99, 320), 0x3931d9d44106d72b);
+        // Prints taken from the single shared array just before stage C1 (2026-12-14), and
+        // taken again when realms grew to twenty rings (stage D2, same day): the ground changed,
+        // the storage did not.
+        assert_eq!(print_world(7, 200), 0x5e8e14664d3d9e5b);
+        assert_eq!(print_world(99, 320), 0x28a5b9e36ca6f576);
         // Nothing is stored for the sea between the squares or the rock between the slots.
         let t = Terrain::generate(7, 200, &[]);
         let stored: usize = t.realm_grids.iter().chain([&t.lobby_grid]).chain(&t.pocket_grids).map(|g| g.tiles.len()).sum();
@@ -1594,7 +1601,7 @@ mod tests {
     /// boss, and the bigger lairs still fit in every ring of a full-sized realm.
     #[test]
     fn styled_dungeons_walk_through_and_lairs_fit() {
-        let mut a = Terrain::generate(42, 960, &crate::content::Content::shipped().pois);
+        let mut a = Terrain::generate(42, 1920, &crate::content::Content::shipped().pois);
         let slot = REALMS + 1;
         for style in 1..crate::dens::STYLES as u8 {
             for seed in 0..6 {

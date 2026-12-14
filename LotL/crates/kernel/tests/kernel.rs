@@ -1244,12 +1244,14 @@ fn a_full_realm_opens_the_next() {
     assert!(w.terrain.in_lobby(w.chars[extra as usize].pos), "the first realm is full");
     assert_eq!((REALM_CAP, lw_kernel::dungeon::PLAYER_CAP, lw_kernel::dungeon::ABYSS_CAP, lw_kernel::config::WORLD_CAP), (200, 50, 200, 1000));
     assert_eq!(lw_kernel::config::MAX_SEATS + lw_kernel::config::FREE_SLOTS, lw_kernel::config::WORLD_CAP);
-    // Five realms (Austin) hold a full world, and the biggest map still fits the wire's
-    // 1/16-tile u16 positions.
+    // Five realms (Austin) hold a full world. Positions in view travel as 1/16 tile read near
+    // the receiver, bags and portals as u32 (protocol 100), so the map's size no longer has to
+    // fit 4,096 tiles; what is still sent in whole tiles as u16 (the map, the minimap's
+    // friends) has 65,536 (stage D2, 2026-12-14: twenty rings made the map 7,040 tiles across).
     assert_eq!(lw_shared::terrain::REALMS * REALM_CAP, lw_kernel::config::WORLD_CAP as usize);
     let big = WorldConfig::for_seats(1, lw_kernel::config::MAX_SEATS).side_tiles;
     let side = lw_shared::terrain::SQUARE_COLUMNS * (big + lw_shared::terrain::REALM_GAP) - lw_shared::terrain::REALM_GAP + lw_shared::dungeon::STRIP;
-    assert!(side < 4096, "map side {side} tiles");
+    assert!(side < 65_536, "map side {side} tiles");
     assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }
 

@@ -2925,3 +2925,19 @@ positions are u32 1/16 tile. Changed: `kernel/src/world.rs` (`MonsterTags`), `se
 `protocol/src/lib.rs` (PROTOCOL 100, `wire32`, `BAG_BYTES`, `PORTAL_BYTES`), `client/src/game.rs`,
 `kernel/tests/kernel.rs` (new test); docs protocol.md (100), ARCHITECTURE-SPEC.md (stage D1).
 334 tests pass.
+
+## Stage D2: twenty danger rings, realms twice as wide (2026-12-14, main chat, protocol 101)
+
+main-chat-work-log.md section 16. `terrain::RINGS` 20, `TILES_PER_ROOT_SEAT` 160 (rings keep
+their width), the 20-ring branch folded in (tiers, drops, lairs, veins), regions and points of
+interest spread over 11-20, realm-elite portals from each dungeon's danger. Snapshot frame cell
+index sparse and sleeping monster slots skipped: 10.5 ms a tick at 200 seats (7.1 before; 13.3
+without the cuts). Shots `thorn` and `feather` have pictures. Changed: `shared/src/terrain.rs`,
+`shared/src/zones.rs`, `shared/src/gather.rs`, `shared/src/dungeon.rs` (comment),
+`kernel/src/config.rs`, `kernel/src/world.rs`, `server/src/frame.rs`, `client/src/ui.rs`,
+`protocol/src/lib.rs` (PROTOCOL 101), `content/world.json`, `content/shots.json`,
+`content/sprites/fx/PvThornShotFlight.png`, `PvWindBlade.png`, `art-src/vfx/pvfx` (two
+effects), `tools/import_vfx.py`; tests in `kernel/tests` (abilities, devices, forms, kernel,
+dungeon_runs) and `shared/src/terrain.rs`; docs world.md, protocol.md (101),
+ARCHITECTURE-SPEC.md (stage D2), consolidated-requirements.md (M3, M4, M8), asset-mapping.md,
+content-status.md.

@@ -76,8 +76,11 @@ pub const PATHS_PER_TICK: u32 = 48;
 /// Drop chance per kill in percent for (herb, ore, essence), by tier. About a quarter of what
 /// it once was (Austin, 2026-12-10: materials dropped too often): roughly one kill in five
 /// leaves something.
-pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] =
-    [(12, 8, 0), (8, 12, 2), (5, 14, 5), (3, 15, 8), (2, 15, 11), (2, 15, 13), (1, 15, 15), (1, 14, 16), (1, 14, 18), (1, 13, 19)];
+/// Rings 11-20 (2026-12-14) carry on the slope: less ore, more essence.
+pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] = [
+    (12, 8, 0), (8, 12, 2), (5, 14, 5), (3, 15, 8), (2, 15, 11), (2, 15, 13), (1, 15, 15), (1, 14, 16), (1, 14, 18), (1, 13, 19),
+    (1, 13, 20), (1, 12, 21), (1, 12, 22), (1, 11, 23), (1, 11, 24), (1, 10, 25), (1, 10, 26), (1, 9, 27), (1, 9, 28), (1, 8, 30),
+];
 pub const HERBS_PER_POTION: u32 = 3;
 
 /// Boss materials (Austin, 2026-12-13), on top of the ordinary roll above, until ore veins and
@@ -308,12 +311,16 @@ pub const REALM_SHUT_SECS: u32 = 900;
 /// `WARM_CHUNK` tiles: at least 32 tiles off, well past anyone's screen and any aggro range.
 pub const WARM_CHUNK: i32 = 16;
 pub const WARM_REACH: i32 = 3;
-pub const TILES_PER_ROOT_SEAT: i32 = 80;
+/// Was 80 with ten danger rings; 160 since the open world went to twenty (Austin,
+/// 2026-12-14, Register 3 M3 and M8): each ring as wide as before (about 43 tiles), twice as
+/// far out, so a realm has four times the land (1,920 tiles across at 150 seats). Positions
+/// no longer limit the map's size (ARCHITECTURE-SPEC.md 4b stages B, C1, D1).
+pub const TILES_PER_ROOT_SEAT: i32 = 160;
 /// A world's residents: each start picks between `MIN_SEATS` and `MAX_SEATS` at random (Austin,
 /// 2026-12-12: 150 to 200 bots). Players get the rest of `WORLD_CAP` (1000; maybe 2000 later):
 /// `Seats::free`, at least `FREE_SLOTS`. The first `FREE_SLOTS` players take empty slots;
 /// each one after that takes a resident's place (players come first). Each realm is sized
-/// for the residents: at 150 seats a 960-tile island.
+/// for the residents: at 150 seats a 1,920-tile island.
 pub const MIN_SEATS: u32 = 150;
 pub const MAX_SEATS: u32 = 200;
 pub const WORLD_CAP: u32 = 1000;

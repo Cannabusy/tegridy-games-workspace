@@ -23,8 +23,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   (Terminus, Null, Avaris, Gehenna, Earth-404 ...), picked by the island's seed; the server never
   gives two realms the same name at once (`unique_name_n`). No lore text in the UI (Austin: keep
   UI text short; the lore list was a reference).
-- **Realms** (`terrain::REALMS` 5, Austin): each an island of `sqrt(seats) * 80` tiles (980 at 150 bots,
-  1,131 at 200), own seed. A realm opens (portal in Pocket Dim, labelled "Name 54/200") when every
+- **Realms** (`terrain::REALMS` 5, Austin): each an island of `sqrt(seats) * 160` tiles (about 1,960
+  at 150 bots, 2,262 at 200; `TILES_PER_ROOT_SEAT`, doubled for twenty rings on 2026-12-14),
+  own seed. A realm opens (portal in Pocket Dim, labelled "Name 54/200") when every
   open one has `REALM_CAP` (200) characters or residents need it (`RESIDENT_SHARE` 75 per realm, so
   151+ residents bring up the third; players fill the rest, 5 x 200 = 1,000).
   Portals in Pocket Dim: an arc across the north (`realm_portal`); the Wayfinder moved south
@@ -37,15 +38,23 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 
 ## A realm
 
-- **Ten danger rings** (`terrain::RINGS`), one monster tier each; harder outward. The red
-  **Wilderness Ditch** is ring 9 (`WILD_RING`); beyond it is the Wilderness (teleport needs 10 s
-  out of combat). **Danger edges** (2026-12-13, `terrain::DANGER_EDGES`, `Terrain::danger_edge`):
+- **Twenty danger rings** (`terrain::RINGS`, Austin's Register 3 M3 and M8, stage D2 of
+  ARCHITECTURE-SPEC.md 4b, 2026-12-14; ten before), one monster tier each; harder outward, each
+  about 43 tiles wide as before. The red **Wilderness Ditch** is ring 9 (`WILD_RING`); beyond
+  it is the Wilderness, now rings 9-20 (teleport needs 10 s out of combat; PvP where enabled).
+  Danger 11-20 use `realm.tiers` rows 11-20, `config::DROPS` rows 11-20 (less ore, more
+  essence outward) and gear tiers T7-T10 (`gear_tier_for`); monster health and damage keep
+  their slope. Lair bosses past ring 10 come from each region's own boss or the last of the
+  list. Ore and coal veins: the metal steps up every three rings, coal from ring 9. **Danger edges** (2026-12-13, `terrain::DANGER_EDGES`, `Terrain::danger_edge`):
   the minimap draws a line where rings 3 (green), 5 (yellow), 7 (orange) and 9 (red, the
   ditch) start, and purple at 15 once danger goes past 10 (Austin plans danger up to 20, with
   levels 10-20 dropping T6-T10). Roads are 18% faster (`ROAD_SPEED_PCT` 118) for characters only.
-- **Ten regions** (`shared/src/zones.rs`, warped Voronoi cells, each allowed only in a span of
-  rings so they get harsher outward), each with its own ground, enemies and lair boss
-  (`content/world.json` `regions`):
+- **Ten regions** (`shared/src/zones.rs`, warped Voronoi cells, each allowed only in spans of
+  rings so they get harsher outward; `SPANS`, a region may have several), each with its own
+  ground, enemies and lair boss (`content/world.json` `regions`). Danger 11-20 (stage D2) reuse
+  them: the Greenreach again at 10-12, the Blightmire 6-13, the Dead City 8-16, Sunscorch Dunes
+  12-15, Ruins of Hollowmere 15-17, the Burning Scar 16-20, Frostfang Reach 10-12 and 17-19.
+  New regions of their own for 11-20 come with the story plan (lore-and-progression-plan.md):
 
 | Id | Name | Lair boss |
 |---|---|---|
@@ -123,8 +132,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   each). Entry: portals dropped by monsters (40 s), keys (60 s), standing sites (120 s).
 - **Realm elites** (Register 3 M4, 2026-12-14): a dungeon row may name `realm_elites`
   `{from_ring, per_1000}`: a lair boss in that danger ring or further out may leave a portal
-  to it, a roll of its own after the dungeon's own `dropped_by`. Primordial Grove from ring 9
-  (6 in 1,000), Dead Observatory and Crownless Keep from ring 10 (5 in 1,000).
+  to it, a roll of its own after the dungeon's own `dropped_by`. Primordial Grove from ring 11
+  (6 in 1,000), Dead Observatory from ring 12 and Crownless Keep from ring 13 (5 in 1,000);
+  each its own danger since the world reached 20 (stage D2, 2026-12-14; 9 and 10 before).
 - **Event boss dungeons** (Register 3 M5, 2026-12-14, protocol 97): a row with `"event": true`
   belongs to the world event boss it names in `dropped_by`. When that boss falls as the world
   event, its portal opens where it fell for `EVENT_PORTAL_SECS` (120 s; no pocket held back)

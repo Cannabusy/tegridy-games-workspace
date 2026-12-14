@@ -42,12 +42,18 @@ const GONE: u64 = 1 << 63;
 pub struct TickFrame {
     pub tick: u32,
     side: i32,
-    /// Per cell: where its records start, where those changed in the last 2 ticks end (`near`),
-    /// and where those changed in the last 4 ticks end (`far`). The rest did not change.
+    /// The cells that hold anything, in order (stage D2, 2026-12-14: a realm of twenty rings
+    /// has about 780,000 cells, nearly all empty, and dense per-cell tables cost 16 ms a tick).
+    /// Per occupied cell `k`: where its records start, where those changed in the last 2 ticks
+    /// end (`near`), and where those changed in the last 4 ticks end (`far`); `start[k + 1]` is
+    /// its end. The rest did not change.
+    cells: Vec<u32>,
     start: Vec<u32>,
     near: Vec<u32>,
     far: Vec<u32>,
     ents: Vec<u8>,
+    /// The same for volleys: occupied cells in order and where each one's records start.
+    vol_cells: Vec<u32>,
     vol_start: Vec<u32>,
     vols: Vec<u8>,
     pub selfs: Vec<SelfState>,
@@ -91,6 +97,9 @@ pub struct Tracker {
     monsters: Vec<(u64, u32)>,
     devices: Vec<(u64, u32)>,
     rows: Vec<Row>,
+    /// Per map cell, its index among this tick's occupied cells while a frame is built
+    /// (`u32::MAX` otherwise): kept between ticks so only touched cells are reset.
+    slot: Vec<u32>,
     /// The last `S_REALMS` built, and the world's map revision it was built at.
     map: Option<Arc<(u32, Vec<u8>)>>,
 }
@@ -100,6 +109,27 @@ fn cell_of(side: i32, x: Fx, y: Fx) -> usize {
     let cx = (x >> AOI_SHIFT).clamp(0, side - 1);
     let cy = (y >> AOI_SHIFT).clamp(0, side - 1);
     (cy * side + cx) as usize
+}
+
+/// Sort cell numbers (all under 2^22) in two passes of 11 bits: an occupied realm has tens of
+/// thousands of them a tick, and a comparison sort of those was a third of the frame's time.
+fn radix_sort(v: &mut Vec<u32>) {
+    let mut tmp = vec![0u32; v.len()];
+    for shift in [0u32, 11] {
+        let mut count = [0u32; 2049];
+        for &x in v.iter() {
+            count[((x >> shift) & 2047) as usize + 1] += 1;
+        }
+        for i in 1..2049 {
+            count[i] += count[i - 1];
+        }
+        for &x in v.iter() {
+            let d = ((x >> shift) & 2047) as usize;
+            tmp[count[d] as usize] = x;
+            count[d] += 1;
+        }
+        std::mem::swap(v, &mut tmp);
+    }
 }
 
 #[inline]
@@ -202,43 +232,67 @@ impl Tracker {
             note(slot, &mut self.rows, side, tick, DEVICE_BASE + i as u16, now, true);
         }
 
-        // Counting sort by cell, most recently changed first within each cell.
-        let mut start = vec![0u32; cells + 1];
-        let mut class_count = vec![[0u32; 2]; cells];
+        // Counting sort by occupied cell, most recently changed first within each cell.
+        if self.slot.len() != cells {
+            self.slot = vec![u32::MAX; cells];
+        }
+        let occupied = |slot: &mut Vec<u32>, cells_of: &mut dyn Iterator<Item = u32>| {
+            let mut list = Vec::new();
+            for c in cells_of {
+                if slot[c as usize] == u32::MAX {
+                    slot[c as usize] = 0;
+                    list.push(c);
+                }
+            }
+            radix_sort(&mut list);
+            for (k, &c) in list.iter().enumerate() {
+                slot[c as usize] = k as u32;
+            }
+            list
+        };
+        let ent_cells = occupied(&mut self.slot, &mut self.rows.iter().map(|r| r.0));
+        let n = ent_cells.len();
+        let mut start = vec![0u32; n + 1];
+        let mut class_count = vec![[0u32; 2]; n];
         for &(cell, class, ..) in &self.rows {
-            start[cell as usize + 1] += 1;
+            let k = self.slot[cell as usize] as usize;
+            start[k + 1] += 1;
             if class < 2 {
-                class_count[cell as usize][class as usize] += 1;
+                class_count[k][class as usize] += 1;
             }
         }
-        for i in 1..=cells {
+        for i in 1..=n {
             start[i] += start[i - 1];
         }
-        let near: Vec<u32> = (0..cells).map(|c| start[c] + class_count[c][0]).collect();
-        let far: Vec<u32> = (0..cells).map(|c| near[c] + class_count[c][1]).collect();
-        let mut cursors = [start[..cells].to_vec(), near.clone(), far.clone()];
+        let near: Vec<u32> = (0..n).map(|k| start[k] + class_count[k][0]).collect();
+        let far: Vec<u32> = (0..n).map(|k| near[k] + class_count[k][1]).collect();
+        let mut cursors = [start[..n].to_vec(), near.clone(), far.clone()];
         let mut ents = vec![0u8; self.rows.len() * ENTITY_BYTES];
         let mut rec = Vec::with_capacity(VOLLEY_BYTES);
         for &(cell, class, id, r) in &self.rows {
-            let cursor = &mut cursors[class as usize][cell as usize];
+            let cursor = &mut cursors[class as usize][self.slot[cell as usize] as usize];
             rec.clear();
             write_entity(&mut rec, id, r as u16, (r >> 16) as u16, (r >> 32) as u16, (r >> 48) as u8);
             let at = *cursor as usize * ENTITY_BYTES;
             ents[at..at + ENTITY_BYTES].copy_from_slice(&rec);
             *cursor += 1;
         }
+        for &c in &ent_cells {
+            self.slot[c as usize] = u32::MAX;
+        }
 
         // Volley events from the last few ticks, sorted the same way.
-        let mut vol_start = vec![0u32; cells + 1];
         let shown = |v: &&Volley| !world.terrain.in_hideout(v.origin);
+        let vol_cells = occupied(&mut self.slot, &mut recent.iter().flatten().filter(shown).map(|v| cell_of(side, v.origin.x, v.origin.y) as u32));
+        let mut vol_start = vec![0u32; vol_cells.len() + 1];
         for v in recent.iter().flatten().filter(shown) {
-            vol_start[cell_of(side, v.origin.x, v.origin.y) + 1] += 1;
+            vol_start[self.slot[cell_of(side, v.origin.x, v.origin.y)] as usize + 1] += 1;
         }
-        for i in 1..=cells {
+        for i in 1..=vol_cells.len() {
             vol_start[i] += vol_start[i - 1];
         }
-        let mut cursor: Vec<u32> = vol_start[..cells].to_vec();
-        let mut vols = vec![0u8; vol_start[cells] as usize * VOLLEY_BYTES];
+        let mut cursor: Vec<u32> = vol_start[..vol_cells.len()].to_vec();
+        let mut vols = vec![0u8; vol_start[vol_cells.len()] as usize * VOLLEY_BYTES];
         for v in recent.iter().flatten().filter(shown) {
             rec.clear();
             VolleyMsg {
@@ -258,10 +312,13 @@ impl Tracker {
                 who: if v.hostile { 0 } else { world.chars.get(v.owner as usize).map_or(0, |c| c.class + 1) },
             }
             .encode(&mut rec);
-            let cell = cell_of(side, v.origin.x, v.origin.y);
-            let at = cursor[cell] as usize * VOLLEY_BYTES;
+            let k = self.slot[cell_of(side, v.origin.x, v.origin.y)] as usize;
+            let at = cursor[k] as usize * VOLLEY_BYTES;
             vols[at..at + VOLLEY_BYTES].copy_from_slice(&rec);
-            cursor[cell] += 1;
+            cursor[k] += 1;
+        }
+        for &c in &vol_cells {
+            self.slot[c as usize] = u32::MAX;
         }
 
         let selfs = world
@@ -411,13 +468,13 @@ impl Tracker {
             self.map = Some(Arc::new((world.map_rev, crate::game::realms_msg(world))));
         }
         let map = self.map.clone().unwrap_or_default();
-        TickFrame { tick, side, start, near, far, ents, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
+        TickFrame { tick, side, cells: ent_cells, start, near, far, ents, vol_cells, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, start: vec![0, 0], near: vec![0], far: vec![0], ents: Vec::new(), vol_start: vec![0, 0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
+        Self { tick: 0, side: 1, cells: Vec::new(), start: vec![0], near: Vec::new(), far: Vec::new(), ents: Vec::new(), vol_cells: Vec::new(), vol_start: vec![0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.
@@ -482,7 +539,7 @@ impl TickFrame {
 
                     // Volleys from every cell in range, every snapshot: they are never rate-limited.
                     // Byte 4 is the volley's age: send it only if it started after the last snapshot.
-                    let (a, b) = (self.vol_start[cell] as usize, self.vol_start[cell + 1] as usize);
+                    let (a, b) = self.vol_cells.binary_search(&(cell as u32)).map_or((0, 0), |k| (self.vol_start[k] as usize, self.vol_start[k + 1] as usize));
                     for rec in self.vols[a * VOLLEY_BYTES..b * VOLLEY_BYTES].chunks_exact(VOLLEY_BYTES) {
                         if self.tick.wrapping_sub(rec[4] as u32) > since {
                             volleys.extend_from_slice(rec);
@@ -494,14 +551,19 @@ impl TickFrame {
                     if ring == 2 && !outer_turn && !key {
                         continue;
                     }
-                    let a = self.start[cell] as usize;
-                    let b = if key {
-                        self.start[cell + 1]
-                    } else if ring == 2 {
-                        self.far[cell]
-                    } else {
-                        self.near[cell]
-                    } as usize;
+                    let (a, b) = match self.cells.binary_search(&(cell as u32)) {
+                        Ok(k) => (
+                            self.start[k] as usize,
+                            if key {
+                                self.start[k + 1]
+                            } else if ring == 2 {
+                                self.far[k]
+                            } else {
+                                self.near[k]
+                            } as usize,
+                        ),
+                        Err(_) => (0, 0),
+                    };
                     if a == b && !key {
                         continue;
                     }

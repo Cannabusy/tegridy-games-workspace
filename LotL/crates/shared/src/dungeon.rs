@@ -27,7 +27,7 @@ pub struct DungeonDef {
     /// Out in the realm, a lair boss (one of the realm's elites) from this danger ring out may
     /// leave a portal here, this often per thousand kills (Austin, 2026-12-14: the higher
     /// dungeons may also drop from the elites at those levels). World.json `realm_elites`:
-    /// `{"from_ring": 9, "per_1000": 6}`.
+    /// `{"from_ring": 11, "per_1000": 6}`.
     pub realm_elites: Option<(u8, u16)>,
     /// A world event boss's own dungeon (Austin, 2026-12-14, Register 3 M5): its portal opens
     /// only where the boss it names in `dropped_by` falls as the world event, for

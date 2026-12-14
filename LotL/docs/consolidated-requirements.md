@@ -132,8 +132,8 @@ Word for word in `main-chat-work-log.md` section 5. Open work they add:
 |---|---|---|
 | M1 | No release (test or live) until everything that can be finished is finished | In force |
 | M2 | No placeholder sprites: use unused art from the uploaded asset archives and the repo; replace the Grove and Keep stand-ins | In progress: Grove beasts on the pet animal sheets (2026-12-14); birds, shots and device pictures still missing (docs/asset-mapping.md) |
-| M3 | Open world regions up to danger 20 (realms are their own instances, so size is free; cap at 20); every dungeon gets a region and portal source there | In progress: Austin chose true instances (M7, 17:29 UTC). The twenty rings on branch `lotl/world-20-rings-wip` fold in at stage D of ARCHITECTURE-SPEC.md 4b, once positions are per instance |
-| M4 | Higher-tier dungeons at high danger may also drop from elites at those danger levels | Implemented, automated test (2026-12-14): dungeon field `realm_elites`; Grove, Observatory, Keep use it. Rings to set again once the world reaches 20 (M3) |
+| M3 | Open world regions up to danger 20 (realms are their own instances, so size is free; cap at 20); every dungeon gets a region and portal source there | Built 2026-12-14 (stage D2, protocol 101): twenty rings, islands twice as wide, regions reused across 11-20; new regions of their own for 11-20 and a portal source for every dungeon there still to come with the story plan |
+| M4 | Higher-tier dungeons at high danger may also drop from elites at those danger levels | Implemented, automated test (2026-12-14): dungeon field `realm_elites`; Grove from ring 11, Observatory 12, Keep 13 (each its danger, set at stage D2) |
 | M5 | Each seasonal or world event boss opens its own dungeon, themed to its season or enemy type | In progress (2026-12-14, protocol 97): the rule (`"event": true`, opens only where the event boss falls) and four dungeons, automated tests passed: Titan's Breach, The Dread Court, The Prime Foundry, Rimefather's Hall. Left: Vaela, the Thornmother, Solgarath, the Hollow Harvester |
 | M6 | Story basis: the Abyss boss is the demon behind the dimensional incursions; the mage of the voiced intro keeps players safe in her pocket dimension (Pocket Dim). The Architect plan (lore-and-progression-plan.md) is approved to continue | In force |
 
@@ -144,7 +144,7 @@ Word for word in `main-chat-work-log.md` section 10. Design: ARCHITECTURE-SPEC.m
 | # | Requirement | Status |
 |---|---|---|
 | M7 | Every realm, Pocket Dim and dungeon its own instance with its own coordinates, not one flat map per world; scale to 20,000+ players (instances able to move to other threads, then other processes or machines); network efficiency and reliable connections first | In progress: designed (ARCHITECTURE-SPEC.md 4b); stage B built (protocol 98, positions read nearest the viewer, automated test); stages A, C-G next |
-| M8 | Realms fully procedurally generated, harder outward from the entrance up to danger 20, as large as needed; lore names for realms that weight their biomes, modifiers and procgen seed | Designed (4b.8); built at stages D (chunks, 20 rings) and E (`realm_names`) |
+| M8 | Realms fully procedurally generated, harder outward from the entrance up to danger 20, as large as needed; lore names for realms that weight their biomes, modifiers and procgen seed | Designed (4b.8); twenty rings built (stage D2, 2026-12-14); whole-realm generation was already true; `realm_names` at stage E |
 
 ### Austin's directions, 2026-12-14 18:07 UTC (main chat)
 

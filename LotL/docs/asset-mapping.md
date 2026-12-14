@@ -331,7 +331,7 @@ beast keeps its idle, a casting one its attack, and the corpse fades on its idle
 | Thornbeast | `grove-thornbeast`: pet sheet `dino-stegosaurus` | real art |
 | Wild Guardian | `grove-wild-guardian`: pet sheet `beast-mammoth` | real art |
 | Sky Predator, The First Beast (bird form) | `imp` | missing: no bird of prey in the repo; needs Austin's bird sheets from the archives |
-| Shots `thorn`, `feather` | plain shapes | missing |
+| Shots `thorn`, `feather` | PVFX `projectiles/thorn-shot-flight`; `wind/wind-blade` (fit: no feather in any pack), from Austin's 2d-art repo `effects.zip` | real art since stage D2 (2026-12-14) |
 | Devices `bramble-thicket`, `elder-root` | PVFX `nature/poison-cloud` (fitted), `nature/bloom-heal` (`tools/import_vfx.py`) | real art since 2026-12-14 |
 | Fallen Knight, Royal Archer, Grave Mage, Executioner, Spectral Soldier, The Usurper, The Fallen King | black-knight, shade-archer, skeleton-mage, skeleton-berserker, grave-knight, dread-knight, death-lord | real undead knight and skeleton art that fits the Keep; kept |
 | Devices `grave-mist`, `royal-banner` | PVFX `shadow/necro-summon-circle` (fitted), `status/power-up-aura` | real art since 2026-12-14 |

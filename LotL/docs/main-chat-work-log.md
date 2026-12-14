@@ -348,3 +348,55 @@ with `u32_at`. New test `monster_tags_are_unique_where_anyone_can_see_them`. Ful
 passed, 0 failed. Bots (20, against 200 seats): all in, snapshot gap p99 70 ms, tick p99 9.0 ms
 (this machine's floor is about 8.3 ms with nobody playing). To audit: that no client code keys
 anything else on a monster's entity id across places.
+
+## 16. Instance plan stage D2: twenty danger rings, realms twice as wide (M3, M8, M4), 2026-12-14 (protocol 101)
+
+Austin: the open world goes to danger 20 (Register 3 M3), harder outward from the entrance
+(M8). Rings keep their width (about 43 tiles), so the island doubles: `TILES_PER_ROOT_SEAT`
+80 to 160 (about 1,960 tiles at 150 seats, 2,262 at 200; the whole map 7,040 tiles across,
+which positions allow since stages B, C1 and D1). `terrain::RINGS` 20, and with it
+`config::MAX_TIER`, `content::REALM_TIERS`, the danger colours on the HUD and the admin spawn
+range.
+
+Folded in from branch `lotl/world-20-rings-wip` (db7c4db, its two failing tests now fixed):
+`realm.tiers` rows 11-20 in world.json (plain and harsh picks from enemies already in the
+pack), `config::DROPS` rows 11-20 (less ore, more essence outward), lair boss pick spread over
+rings 3-10 with the last bosses standing past 10, busier first rings kept as a list, ore and
+coal by ring in `gather.rs` (metal steps up every three rings, coal from 9). Mine: regions
+(`zones.rs` `SPANS`, several spans a region) reuse the ten regions across 11-20 (listed in
+world.md); points of interest reach the new rings (irradiated bunker 6-18, quarantine zone
+6-14, overrun hospital 7-15, renegade fortress 8-16, hulk crater 9-20, more of each); the
+realm-elite portals now start at each dungeon's own danger (Grove 11, Observatory 12, Keep 13).
+
+Kept as it was, for Austin to decide: the Wilderness (PvP where enabled, 10 s out of combat to
+teleport) still starts at ring 9 and now covers rings 9-20.
+
+Cost, measured on this machine at 200 seats, one world, no players: tick 13.3 ms against
+7.1 ms before (117,850 monster slots against 35,203). Two cuts: the snapshot frame's per-cell
+tables became sparse (only the cells holding anything, found with a two-pass radix sort;
+dense tables over 780,000 cells cost 16 ms with three worlds on the machine), and the monster
+step skips sleeping slots (`respawn_at == u32::MAX`, three in four of them: the realms not open)
+instead of copying each out and back. Now 10.5 ms (sim 5.0, frame 5.1), 96 MB. Bots (20): all
+in, snapshot gap p99 74 ms; tick mean 13.7 ms, p99 22.6 ms of the 33 ms budget (the bots
+check's 8 ms line failed before this stage too). The rest of the cost is the live monsters of
+the open realm (four times as many) and the frame rows built for all of them every tick, wanted
+or not: the next cut is building rows only for cells a player can see, before the load test
+(stage L).
+
+Tests moved by the bigger ground (none of them about rings): abilities, devices and forms
+scenes now put every other monster within 48 tiles to sleep (a roamer walked in and fought the
+character); the sorcerer and archer scenes take the first open spot or side (from the branch);
+`a_full_realm_opens_the_next` checks the map against 65,536 tiles (whole-tile u16 is what is
+still sent) instead of 4,096; the C1 map prints are taken again (the ground changed, the
+storage did not); the lair test uses a full-size 1,920-tile island; the real-damage runs: every
+party of four or more clears Quarantine Sector (the pair and the solo knight lost close runs in
+the new world), and the pinnacle may take up to seven worlds for the party of eight (it clears
+in two of five before and in the third world now). Full suite passes.
+
+Art: shots `thorn` (Primordial Grove's) and `feather` (Sky Predator's) were plain shapes. From
+Austin's 2d-art repository (effects.zip is the PVFX pack already in art-src): `thorn` is
+`projectiles/thorn-shot-flight`, `feather` is `wind/wind-blade` (a wing's cut of air; a fit,
+there is no feather), via `tools/import_vfx.py`.
+
+To audit: the realm-elite rings (M4); the region spans for 11-20 until regions of their own
+come; whether the Wilderness should start further out; the tick cost above.
