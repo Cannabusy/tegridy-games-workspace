@@ -507,7 +507,7 @@ impl Character {
     }
 
     pub fn weapon_def(&self) -> &'static Weapon {
-        &class(self.class).weapon
+        wielded(self.class, self.equip[0])
     }
 
     pub fn fire_period(&self) -> u16 {
@@ -532,7 +532,7 @@ impl Character {
     /// Expected damage per second against no Defence, for a resident's planning.
     pub fn dps(&self) -> i64 {
         let w = self.fire_spec();
-        weapon_damage_avg(self.class, self.weapon, self.stats[ATT]) as i64 * (100 + self.weapon_mods().sum(Effect::Damage)) as i64 / 100 * w.shots as i64 * 256 * TICK_HZ as i64
+        weapon_avg(self.weapon_def(), self.weapon, self.stats[ATT]) as i64 * (100 + self.weapon_mods().sum(Effect::Damage)) as i64 / 100 * w.shots as i64 * 256 * TICK_HZ as i64
             / self.fire_period() as i64
     }
 
@@ -2030,7 +2030,11 @@ impl World {
                 // A form with its own attack: every client draws it from the event, since
                 // none of them can tell from the attack counter what was fired.
                 let own = form.and_then(|f| f.weapon);
-                if own.is_none() {
+                // Another family than the class's own fires its own way, which no client can
+                // tell from the attack counter either: an event too (the wielder's client
+                // drew its own already and drops the echo).
+                let other = own.is_none() && other_family(c.class, c.equip[0]).is_some();
+                if own.is_none() && !other {
                     c.shot_count = c.shot_count.wrapping_add(1);
                 }
                 let (shot_id, spec) = match own {
@@ -2046,14 +2050,16 @@ impl World {
                     origin: c.pos,
                     start: tick,
                     base: status::aim(c.input.aim, c.smask()),
-                    spread: ring_spread(spec.shots, spec.spread),
+                    // A weapon's shots fly together unless it says otherwise (a staff's two bolts
+                    // weave along one line); only a form's own attack may be a ring.
+                    spread: if own.is_some() { ring_spread(spec.shots, spec.spread) } else { spec.spread },
                     count: spec.shots,
                     shot: shot_id,
-                    dmg: (tune.weapon_dmg(c.class, weapon_damage(c.class, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100) as i64 * form_dmg as i64 / 100).max(1) as i32,
+                    dmg: (tune.weapon_dmg(c.class, weapon_roll(w, c.weapon, att, roll(c.seed, tick, P_DMG)) * sharp / 100 * damaging / 100) as i64 * form_dmg as i64 / 100).max(1) as i32,
                     owner: c.id,
                     hostile: false,
                     live: live_mask(spec.shots),
-                    flags: V_WEAPON | if own.is_some() { V_EVENT | devices::V_DEVICE } else { 0 } | if content.shot(shot_id).pierce || spec.pierce { V_PIERCE } else { 0 },
+                    flags: V_WEAPON | if own.is_some() { V_EVENT | devices::V_DEVICE } else if other { V_EVENT } else { 0 } | if content.shot(shot_id).pierce || spec.pierce { V_PIERCE } else { 0 },
                     stun: 0,
                     life: crate::shot::stretched_life(content.shot(shot_id).life, far),
                     far,
@@ -4557,7 +4563,8 @@ impl World {
                     // The smith reworks what is worn: weapon and armour both go up a tier.
                     let weapon = c.weapon + 1;
                     // Enchantments are kept, and the weapon's grow (see `item::smith_upgrade`).
-                    c.equip[0] = item::smith_upgrade(c.equip[0], item::weapon(c.class, weapon), roll(c.seed, tick, P_GEAR + 98));
+                    let family = item::item(c.equip[0]).filter(|i| item::wields(c.class, i.kind)).map_or(item::WEAPON_FAMILY[c.class as usize % CLASS_COUNT], |i| i.kind);
+                    c.equip[0] = item::smith_upgrade(c.equip[0], item::weapon_in(family, weapon), roll(c.seed, tick, P_GEAR + 98));
                     let armour = weapon.max(item::item(c.equip[2]).map_or(0, |i| i.tier));
                     c.equip[2] = item::with_base(c.equip[2], item::armor(c.class, armour));
                     c.inv_rev += 1;

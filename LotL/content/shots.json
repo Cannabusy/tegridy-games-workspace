@@ -806,5 +806,9 @@
     "path": { "kind": "straight" },
     "chain": { "jumps": 3, "range": 4, "keeps_pct": 75 }
   },
-  {"id": "star-orbit", "name": "Orbiting star", "speed": 7, "life_ticks": 150, "radius": 0.3, "shape": "star", "color": "#9AD8FF", "path": {"kind": "orbit", "deg_per_s": 100, "radius": 3.5}, "spin": true, "sprite": {"file": "fx/SphereAoe.png", "frames": 4, "anchor": [56, 80], "length": 0.9, "fps": 20}}
+  {"id": "star-orbit", "name": "Orbiting star", "speed": 7, "life_ticks": 150, "radius": 0.3, "shape": "star", "color": "#9AD8FF", "path": {"kind": "orbit", "deg_per_s": 100, "radius": 3.5}, "spin": true, "sprite": {"file": "fx/SphereAoe.png", "frames": 4, "anchor": [56, 80], "length": 0.9, "fps": 20}},
+  {"id": "axe-cleave", "name": "Axe cleave", "speed": 10, "life_ticks": 9, "radius": 0.6, "shape": "slash", "color": "#E0A15A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 1.6, "fps": 20, "faces": -140}},
+  {"id": "hammer-smash", "name": "Hammer blow", "speed": 9, "life_ticks": 9, "radius": 0.7, "shape": "slash", "color": "#F2E3A0", "path": {"kind": "straight"}, "armor_pierce": true, "sprite": {"file": "fx/LightArcSpell.png", "frames": 8, "anchor": [116, 44], "length": 1.7, "fps": 20}},
+  {"id": "scythe-sweep", "name": "Scythe sweep", "speed": 12, "life_ticks": 30, "radius": 0.5, "shape": "slash", "color": "#8CF0C0", "path": {"kind": "boomerang"}, "pierce": true, "spin": true},
+  {"id": "shotgun-pellet", "name": "Shotgun pellet", "speed": 20, "life_ticks": 5, "radius": 0.1, "shape": "bolt", "color": "#FFB36A", "path": {"kind": "straight"}, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 0.6, "fps": 20}}
 ]

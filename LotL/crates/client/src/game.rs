@@ -1174,7 +1174,7 @@ impl Game {
                 origin: V2::new((r.x as Fx) << 8, (r.y as Fx) << 8),
                 start: tick,
                 base: r.aim(),
-                spread: ring_spread(w.shots, w.spread),
+                spread: w.spread,
                 count: w.shots,
                 shot: w.shot_in(&self.content),
                 flags: self.content.shot(w.shot_in(&self.content)).pierce as u8 * VF_PIERCE,
@@ -1247,9 +1247,8 @@ impl Game {
         let now_tick = self.landing_tick();
         self.fire_cd = self.fire_cd.saturating_sub(256);
         self.ability_cd = self.ability_cd.saturating_sub(1);
-        let def = class(self.class);
         if c.fire && self.fire_cd < 256 && !safe && self.equip[0] != 0 && status::can_fire(self.smask()) {
-            let w = &def.weapon;
+            let w = lw_shared::class::wielded(self.class, self.equip[0]);
             let spec = item::fire_spec(self.class, self.equip[0]);
             self.fire_cd += self.fire_q8(spec.rate_pct);
             self.last_shot = self.ticks as f64;
@@ -1268,11 +1267,16 @@ impl Game {
             let far = status::far(((spec.life_pct - 100) / 10).min(VF_FAR_MASK as u32) as u8, self.smask());
             // A form with its own attack is drawn from the server's event, like anyone's.
             if self.form().and_then(|f| f.weapon).is_none() {
+            // Another family than the class's own comes back as an event for everyone else's
+            // sake: remember this one, so its echo is dropped like a cast's.
+            if lw_shared::class::other_family(self.class, self.equip[0]).is_some() {
+                self.casts.push((self.stats.last_arrival, tiles_f(self.pos.x), tiles_f(self.pos.y)));
+            }
             self.vols.push(Vol {
                 origin: self.pos,
                 start: now_tick,
                 base: status::aim(c.aim, self.smask()),
-                spread: ring_spread(spec.shots, spec.spread),
+                spread: spec.spread,
                 count: spec.shots,
                 shot: self.content.weapon_shot(self.equip[0], w.shot_in(&self.content)),
                 flags: (self.content.shot(w.shot_in(&self.content)).pierce || spec.pierce) as u8 * VF_PIERCE | far << VF_FAR_SHIFT,

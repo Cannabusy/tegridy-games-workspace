@@ -2276,3 +2276,27 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
   and what `def_key` is built from, so a rename never changes a text id.
 - `lotl --item-registry content` after adding or removing any item in `item.rs`.
 - No protocol bump: nothing on the wire or in a rule changed.
+
+### 2026-12-14: phase 6, weapon families (protocol 64)
+
+- Sixteen weapon families: Axe, Hammer, Scythe, Shotgun are new (ids 0x1A0-0x1BF, shots
+  `axe-cleave`, `hammer-smash`, `scythe-sweep`, `shotgun-pellet`), the Crossbow drops again,
+  Blade and Baton stay retired. An old Blade reads as the Sword of its tier (was Greatsword).
+- A class wields its own family plus one or two more (`item::WEAPON_ALSO`, Austin's approved
+  table). `item::wields` decides who may hold what; `class::wielded` decides how it fires:
+  the class's pattern for its own family, `class::FAMILY_WEAPONS` for another. Volleys of
+  another family are events; the wielder's client matches the echo like a cast.
+- Alternatives drop from T2, one weapon drop in three (`ALSO_FROM_TIER`, `ALSO_ODDS`). The
+  Smith's upgrade keeps the family in hand (not covered by a test).
+- `lotl --item-registry` now runs before the pack is loaded (a pack behind the game is
+  refused, so it could not bring its own file up to date). `content/items.json`: 522 rows.
+- **Bug fixed**: a weapon with several shots and no spread went out as a ring, so staffs
+  fired one bolt to each side. Weapons no longer ring (`world.rs` fire, client `game.rs`).
+  Found by the new measurement test; it was live on the test server since the staff classes
+  were added.
+- Tests: `kernel/tests/equipment.rs` (6); the table of measured damage is in gameplay.md
+  "Items". Not seen in a running game: the new shots' looks (they reuse existing sprites),
+  new families' icons (none yet: the art thread imports them).
+- Open: bench recipes and bot starts for the alternatives, untiered items for the new
+  families, real names (placeholders), the swing animation of other players who fire an
+  alternative family, Paladin starting with a Sword (Austin said "may"; still Greatsword).

@@ -35,6 +35,11 @@ pub fn all() -> HashMap<String, Vec<f32>> {
     put("shuriken", swish(0.18, 1600.0, 3400.0, 5), 0.36);
     put("lute-note", zap(880.0, 660.0, 0.2), 0.28);
     put("chain-bolt", zap(1500.0, 500.0, 0.16), 0.3);
+    // The 2026-12-14 weapon families: placeholders from the same kit.
+    put("axe-cleave", swish(0.18, 700.0, 2200.0, 8), 0.42);
+    put("hammer-smash", thump(150.0, 55.0, 0.22), 0.45);
+    put("scythe-sweep", swish(0.24, 800.0, 2800.0, 9), 0.4);
+    put("shotgun-pellet", gunshot(0.24, 2600.0, 90.0, 11), 0.42);
     put("cast-shuriken", swish(0.22, 1400.0, 3200.0, 6), 0.5);
     put("cast-lute-note", zap(660.0, 440.0, 0.4), 0.4);
     put("cast-dagger-stab", swish(0.3, 300.0, 900.0, 7), 0.5);

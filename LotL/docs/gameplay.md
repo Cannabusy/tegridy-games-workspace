@@ -415,6 +415,74 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   with tier.
 - **Weapon variants** (`WEAPON_VARIANTS`): reskinned guns with their own name/icon/shot look,
   same stats (1 in 8 weapon drops where a tier has one). Never reorder a family's entries.
+- **Weapon families** (phase 6, protocol 64): sixteen (`WEAPON_KINDS`): Sword, Rifle, Bow,
+  Pistol, Greatsword, Crossbow (back in play), Staff, Katana, Dagger, Wand, and four new
+  ones, Axe, Hammer, Scythe, Shotgun (ids 0x1A0-0x1BF, eight each); Blade and Baton stay
+  retired. An old Blade is now the **Sword of its tier** (it loaded as a greatsword until
+  2026-12-14). A class has its own family (`WEAPON_FAMILY`: what it starts with and what the
+  bench makes) and one or two more (`WEAPON_ALSO`, Austin's approved table); `item::wields`
+  is the one rule for who may hold what. Its own family fires the class's way
+  (`ClassDef::weapon`), so nothing older plays differently; another family fires the
+  **family's** way (`class::FAMILY_WEAPONS`, `class::wielded`): Axe two broad cleaves that
+  pass through, Hammer one slow blow that ignores Defence, Scythe a sweep that flies out and
+  comes back through everything, Shotgun five pellets that die about three tiles out,
+  Crossbow one slow bolt that passes through. Such a volley is sent as an event (no client
+  can tell it from the attack counter); the wielder's client draws its own at once and drops
+  the echo. Alternatives drop from T2 (`ALSO_FROM_TIER`), one weapon drop in three for the
+  class the drop is for (`ALSO_ODDS`; measured 34%). The Smith's upgrade keeps the family in
+  hand. Rogue + Crossbow and Assassin + Katana are Austin's "test, don't force" pairs: in,
+  on trial. Names of the four new families are placeholders; icons come from the art thread
+  (`Axe/<tier>` and so on). Every number is a first pick. Measured, ten seconds of held fire
+  at 1.5 / 2.5 / 4 / 6 tiles, T6 weapon, level 22, one held monster
+  (`kernel/tests/equipment.rs`):
+
+  | Class | Family | 1.5 | 2.5 | 4 | 6 |
+  |---|---|---|---|---|---|
+  | Warrior | Sword (own) | 2402 | 2402 | 2402 | 0 |
+  | Warrior | Axe | 2038 | 2038 | 1918 | 0 |
+  | Warrior | Greatsword | 2463 | 2463 | 821 | 0 |
+  | Knight | Sword (own) | 2262 | 2262 | 2262 | 0 |
+  | Knight | Hammer | 2034 | 2034 | 1869 | 0 |
+  | Paladin | Greatsword (own) | 1883 | 1883 | 1820 | 0 |
+  | Paladin | Sword | 2156 | 2156 | 2084 | 0 |
+  | Paladin | Hammer | 2093 | 2093 | 2093 | 0 |
+  | Death Knight | Greatsword (own) | 2772 | 2772 | 924 | 0 |
+  | Death Knight | Scythe | 1280 | 1280 | 1172 | 1172 |
+  | Death Knight | Sword | 2257 | 2257 | 2257 | 0 |
+  | Necromancer | Staff (own) | 1574 | 1574 | 1492 | 1492 |
+  | Necromancer | Scythe | 1589 | 1589 | 1589 | 1513 |
+  | Soldier | Rifle (own) | 1146 | 1146 | 1146 | 1146 |
+  | Soldier | Shotgun | 1870 | 1870 | 1122 | 0 |
+  | Sheriff | Pistol (own) | 1146 | 1106 | 1106 | 1106 |
+  | Sheriff | Rifle | 1100 | 1100 | 1100 | 1071 |
+  | Sheriff | Shotgun | 2115 | 2115 | 1269 | 0 |
+  | Archer | Bow (own) | 801 | 801 | 801 | 801 |
+  | Archer | Crossbow | 1233 | 1233 | 1145 | 1145 |
+  | Bard | Bow (own) | 758 | 758 | 758 | 720 |
+  | Bard | Crossbow | 1015 | 1015 | 927 | 927 |
+  | Rogue | Dagger (own) | 2120 | 2120 | 2120 | 2044 |
+  | Rogue | Crossbow | 1272 | 1272 | 1181 | 1181 |
+  | Assassin | Dagger (own) | 2120 | 2120 | 2120 | 2044 |
+  | Assassin | Katana | 2218 | 2120 | 2120 | 2120 |
+  | Ninja | Katana (own) | 1822 | 1822 | 1822 | 1734 |
+  | Ninja | Dagger | 1579 | 1579 | 1579 | 1579 |
+  | Samurai | Katana (own) | 1954 | 1954 | 1889 | 1889 |
+  | Samurai | Greatsword | 2346 | 2346 | 750 | 0 |
+  | Mage | Staff (own) | 1510 | 1446 | 1446 | 1446 |
+  | Mage | Wand | 1541 | 1541 | 1478 | 1478 |
+  | Priest | Wand (own) | 1472 | 1472 | 1402 | 1402 |
+  | Priest | Staff | 1454 | 1454 | 1378 | 1378 |
+
+  One monster only: it says nothing yet about crowds (where Axe, Scythe, Crossbow and the
+  cleaves pass through) or armoured bosses (where the Hammer ignores Defence). The Bow reads
+  low because three small arrows each lose the monster's Defence; that is older than this
+  work and belongs to the balance pass. Open: the bench only makes a class's own family,
+  bots only start with their own, no untiered items for the new families, the wielder's
+  attack swing on other screens (an event volley does not move the attack counter).
+- **Fixed 2026-12-14**: a weapon with several shots and no spread was fired as a ring, so
+  every staff (Wizard, Mage, Necromancer) sent one bolt to each side and hit nothing it was
+  aimed at. A weapon's shots now fly together; only abilities, devices and a form's own
+  attack make rings.
 - Consumables: Healing Draught (40% HP), Mana Draught (50% MP), Tincture of Fury (+25% damage
   8 s), Tincture of Warding (-30% damage taken 8 s).
 - Materials: Herb, Ore, Essence (items 215-217), stack to 999 (`STACK_MAX`).

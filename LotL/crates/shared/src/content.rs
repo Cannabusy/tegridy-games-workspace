@@ -913,7 +913,11 @@ impl Content {
         // of a class that wields that family. (Families can be shared, e.g. Paladins and Death
         // Knights both wield greatswords: each class only takes the rules that fly like its own.)
         for (i, fx) in self.weapon_fx.iter().enumerate() {
-            let owns: Vec<u8> = (0..crate::class::CLASS_COUNT as u8).filter(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family).map(|c| self.player_shots[crate::class::class(c).weapon.shot as usize % PLAYER_SHOTS.len()]).collect();
+            let mut owns: Vec<u8> = (0..crate::class::CLASS_COUNT as u8).filter(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family).map(|c| self.player_shots[crate::class::class(c).weapon.shot as usize % PLAYER_SHOTS.len()]).collect();
+            // And the family's own way of firing, where another class may wield it.
+            if crate::item::WEAPON_ALSO.iter().any(|also| also.contains(&fx.family)) {
+                owns.push(self.player_shots[crate::class::FAMILY_WEAPONS[fx.family as usize % crate::class::FAMILY_WEAPONS.len()].shot as usize % PLAYER_SHOTS.len()]);
+            }
             if owns.is_empty() {
                 return Err(format!("world.json: weapon_fx {}: no class uses that weapon family", i + 1));
             }

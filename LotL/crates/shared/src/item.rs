@@ -541,13 +541,27 @@ pub const fn key(dungeon: u8) -> Gear {
 }
 
 /// A weapon's or ability's kind is its class. Slot 0's were the Priest's Wand and Tome.
-pub const WEAPON_KINDS: [&str; 12] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton", "Staff", "Katana", "Dagger", "Wand"];
+pub const WEAPON_KINDS: [&str; 16] = ["Blade", "Sword", "Rifle", "Bow", "Pistol", "Greatsword", "Crossbow", "Baton", "Staff", "Katana", "Dagger", "Wand", "Axe", "Hammer", "Scythe", "Shotgun"];
+pub const SWORD: u8 = 1;
+pub const RIFLE: u8 = 2;
+pub const BOW: u8 = 3;
+pub const PISTOL: u8 = 4;
+pub const GREATSWORD: u8 = 5;
+pub const CROSSBOW: u8 = 6;
+pub const STAFF: u8 = 8;
+pub const KATANA: u8 = 9;
+pub const DAGGER: u8 = 10;
+pub const WAND: u8 = 11;
+pub const AXE: u8 = 12;
+pub const HAMMER: u8 = 13;
+pub const SCYTHE: u8 = 14;
+pub const SHOTGUN: u8 = 15;
 const ABILITY_KINDS: [&str; 21] = ["Relic", "Shield", "Grenade", "Quiver", "Speedloader", "Skull", "Bolt Case", "Riot Shield", "Spellbook", "Shuriken", "Lute", "Cloak", "Tome", "Helm", "Poison", "Orb", "Prism", "Scepter", "Mace", "Sheath", "Charm"];
 const ARMOR_KINDS: [&str; 3] = ["Robe", "Plate", "Leather"];
 /// Every weapon, ability and armour has a name of its own, by family and tier: the real thing
 /// where history has one (a gladius, a Brown Bess, a brigandine), and a name from the lore
 /// where it does not. Names only: icons go by `kind_name` and tier, saves by id.
-const WEAPON_NAMES: [[&str; 11]; 12] = [
+const WEAPON_NAMES: [[&str; 11]; 16] = [
     // Paladin: short holy blades.
     ["Seax", "Gladius", "Spatha", "Falchion", "Messer", "Estoc", "Templar Blade", "Dawnblade", "Sunforged Blade", "Seraph Edge", "Last Dawn"],
     ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Oathkeeper", "Runic Longsword", "Starsteel Sword", "Sword of Ages"],
@@ -566,6 +580,11 @@ const WEAPON_NAMES: [[&str; 11]; 12] = [
     ["Shiv", "Stiletto", "Dirk", "Rondel", "Kris", "Assassin's Blade", "Nightfang", "Venom Fang", "Shadow Fang", "Emerald Fang", "Crimson Fang"],
     // Wand and the abilities below it: Claude's placeholder names until Austin's.
     ["Twig Wand", "Willow Wand", "Bone Wand", "Ember Wand", "Frost Wand", "Storm Wand", "Wand of Dusk", "Wand of the Deep", "Starcaller Wand", "Riftwand", "Wand of First Light"],
+    // Axe, Hammer, Scythe, Shotgun (2026-12-14): Claude's placeholder names until Austin's.
+    ["Hatchet", "Bearded Axe", "Francisca", "Battle Axe", "Dane Axe", "Bardiche", "Headsman's Axe", "Stormcleaver", "Emberfall Axe", "Riftcleaver", "Worldsplitter"],
+    ["Mallet", "Flanged Mace", "Morning Star", "War Hammer", "Lucerne Hammer", "Maul", "Templar's Maul", "Thunderhead", "Starfall Hammer", "Rift Maul", "Hammer of the Last Oath"],
+    ["Sickle", "Grain Scythe", "War Scythe", "Reaping Hook", "Gravedigger's Scythe", "Mourner's Scythe", "Soulreaper", "Pale Harvest", "Scythe of Dusk", "Rift Scythe", "The Final Harvest"],
+    ["Blunderbuss", "Coach Gun", "Trench Gun", "Pump Shotgun", "Riot Shotgun", "Combat Shotgun", "Auto Shotgun", "Slug Cannon", "Scattercoil", "Pulse Scattergun", "Rift Breaker"],
 ];
 const ABILITY_NAMES: [[&str; 9]; 21] = [
     ["Rosary", "Pilgrim's Ampulla", "Phial of Holy Water", "Reliquary", "Saint's Bone", "Gilded Icon", "Monstrance", "Shard of the First Light", "Heart of Dawn"],
@@ -1073,10 +1092,71 @@ pub struct Item {
 // fires its own way), armour is shared already. Drops pick a class and then its families,
 // so shared gear is wanted by everyone who can wear it.
 
-/// Which weapon family each class wields (an index into `WEAPON_KINDS`).
-/// Austin: Paladins and Death Knights share their swords, so both wield greatswords. The old
-/// Blade family drops no more; saved blades load as the greatsword of their tier (`item`).
+/// The weapon family each class was built around (an index into `WEAPON_KINDS`): what it
+/// starts with, and the family whose fire pattern is the class's own (`class::wielded`).
+/// The old Blade family drops no more; saved blades load as the sword of their tier (`item`).
 pub const WEAPON_FAMILY: [u8; CLASS_COUNT] = [5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 10, 11, 1, 10, 8, 8, 10, 11, 11, 9, 11];
+/// The other weapon families a class may wield (Austin's approved table, 2026-12-14). In a
+/// class's hands they fire the family's own way (`class::FAMILY_WEAPONS`), so the weapon
+/// changes how the class plays. Rogue + Crossbow and Assassin + Katana are his "test, don't
+/// force" pairs: in, and marked in docs/gameplay.md as on trial.
+pub const WEAPON_ALSO: [&[u8]; CLASS_COUNT] = [
+    &[SWORD, HAMMER],       // Paladin
+    &[HAMMER],              // Knight
+    &[SHOTGUN],             // Soldier
+    &[CROSSBOW],            // Archer
+    &[RIFLE, SHOTGUN],      // Sheriff
+    &[SCYTHE, SWORD],       // Death Knight
+    &[],                    // Hunter (retired)
+    &[],                    // Riot Officer (retired)
+    &[WAND],                // Wizard
+    &[DAGGER],              // Ninja
+    &[CROSSBOW],            // Bard
+    &[CROSSBOW],            // Rogue
+    &[STAFF],               // Priest
+    &[AXE, GREATSWORD],     // Warrior
+    &[KATANA],              // Assassin
+    &[SCYTHE],              // Necromancer
+    &[WAND],                // Mage
+    &[WAND],                // Witch
+    &[STAFF],               // Sorcerer
+    &[STAFF],               // Summoner
+    &[GREATSWORD],          // Samurai
+    &[STAFF],               // Druid
+];
+/// Alternative families drop from this tier on (Austin: from T2-T3, not mid game).
+pub const ALSO_FROM_TIER: u8 = 2;
+/// One weapon drop in this many, for a class with alternatives, is one of them.
+pub const ALSO_ODDS: u32 = 3;
+
+/// May this class wield this weapon family?
+pub fn wields(class: u8, family: u8) -> bool {
+    let c = class as usize % CLASS_COUNT;
+    WEAPON_FAMILY[c] == family || WEAPON_ALSO[c].contains(&family)
+}
+
+/// Every weapon family a class may wield, its own first.
+pub fn weapon_families(class: u8) -> Vec<u8> {
+    let c = class as usize % CLASS_COUNT;
+    std::iter::once(WEAPON_FAMILY[c]).chain(WEAPON_ALSO[c].iter().copied()).collect()
+}
+
+/// The weapon of a family at a tier.
+pub const fn weapon_in(family: u8, tier: u8) -> Gear {
+    let (t, ext) = tier_parts(if tier > MAX_TIER { MAX_TIER } else { tier }, ID_TOP);
+    gear_of(weapon_id(family, t)) | ext
+}
+
+/// A weapon drop for a class: its own family, or from `ALSO_FROM_TIER` up now and then one
+/// of its alternatives.
+pub fn weapon_drop(class: u8, tier: u8, r: u64) -> Gear {
+    let also = WEAPON_ALSO[class as usize % CLASS_COUNT];
+    if tier >= ALSO_FROM_TIER && !also.is_empty() && below(mix(r ^ 0xA150), ALSO_ODDS) == 0 {
+        return weapon_in(also[below(mix(r ^ 0xA151), also.len() as u32) as usize], tier);
+    }
+    weapon(class, tier)
+}
+
 /// Which ability family each class uses (an index into `ABILITY_KINDS`).
 pub const ABILITY_FAMILY: [u8; CLASS_COUNT] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 5, 15, 16, 17, 18, 19, 20];
 /// Which armour each class wears (an index into `ARMOR_KINDS`): Paladins, Knights, Death
@@ -1095,10 +1175,17 @@ const fn weapon_id(k: u8, t: u8) -> Id {
         (WEAPON_BASE + k * 8 + t) as Id
     } else if k < 8 {
         (CLASS2_BASE + (k - 4) * 16 + t) as Id
-    } else {
+    } else if k < 12 {
         FAMILY3_BASE + (k as Id - 8) * 16 + t as Id
+    } else {
+        WEAPON5_BASE + (k as Id - 12) * 8 + t as Id
     }
 }
+
+/// Weapon families 12 and up (2026-12-14: Axe, Hammer, Scythe, Shotgun) have no ability
+/// half: eight ids each from here (0x1A0-0x1BF).
+const WEAPON5_BASE: Id = 0x1A0;
+const WEAPON5_END: Id = WEAPON5_BASE + 4 * 8;
 
 const fn ability_id(k: u8, t: u8) -> Id {
     if k < 4 {
@@ -1211,7 +1298,8 @@ pub fn ut(slot: u8, family: u8, n: u8) -> Option<Gear> {
 pub fn ut_for(class: u8) -> Vec<Gear> {
     let c = class as usize % CLASS_COUNT;
     let mut out = Vec::new();
-    for (slot, fam) in [(WEAPON, WEAPON_FAMILY[c]), (ABILITY, ABILITY_FAMILY[c]), (ARMOR, ARMOR_FAMILY[c])] {
+    let weapons = weapon_families(class).into_iter().map(|f| (WEAPON, f));
+    for (slot, fam) in weapons.chain([(ABILITY, ABILITY_FAMILY[c]), (ARMOR, ARMOR_FAMILY[c])]) {
         let mut n = 0;
         while let Some(g) = ut(slot, fam, n) {
             out.push(g);
@@ -1349,9 +1437,10 @@ pub fn item(g: impl Into<Gear>) -> Option<Item> {
         return paged_item(g);
     }
     let id = base0(g);
-    // A Paladin's old blade (family 0) is now the greatsword of its tier.
+    // An old blade (family 0) is a short sword now: the Sword of its tier, worth the same
+    // (Austin 2026-12-14; until then it loaded as a greatsword).
     if id >= WEAPON_BASE && id < WEAPON_BASE + 8 && id - WEAPON_BASE <= ID_TOP {
-        return item((g & !ID_MASK) | (CLASS2_BASE + 16 + (id - WEAPON_BASE)) as Gear);
+        return item((g & !ID_MASK) | (WEAPON_BASE + 8 + (id - WEAPON_BASE)) as Gear);
     }
     let (slot, base, per) = match id {
         WEAPON_BASE..ABILITY_BASE => (WEAPON, WEAPON_BASE, 8),
@@ -1392,6 +1481,10 @@ fn paged_item(g: Gear) -> Option<Item> {
         FAMILY3_END..ABILITY4_END => {
             let k = ABILITY4.iter().position(|&b| id >= b && id < b + 8)?;
             gear_item(id, ABILITY, 12 + k as u8, (id - ABILITY4[k]) as u8, g)
+        }
+        WEAPON5_BASE..WEAPON5_END => {
+            let off = (id - WEAPON5_BASE) as u8;
+            gear_item(id, WEAPON, 12 + off / 8, off % 8, g)
         }
         RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
@@ -1624,7 +1717,7 @@ impl Item {
         self.slot == slot
             && self.slot <= RING
             && match self.slot {
-                WEAPON => self.kind == WEAPON_FAMILY[class as usize % CLASS_COUNT],
+                WEAPON => wields(class, self.kind),
                 ABILITY => self.kind == ABILITY_FAMILY[class as usize % CLASS_COUNT],
                 ARMOR => self.kind == armor_kind(class),
                 _ => true,
@@ -1944,7 +2037,7 @@ fn piece(class: u8, t: u8, slots: [u32; 4], r: u64) -> Gear {
         slot += 1;
     }
     match slot {
-        0 => weapon(class, t),
+        0 => weapon_drop(class, t, r),
         1 => armor(class, t),
         2 => ability(class, ability_tier_for(t)),
         _ => ring((r >> 14 & 7) as u8, ring_tier_for(t)),
@@ -2127,7 +2220,7 @@ pub struct FireSpec {
 }
 
 pub fn fire_spec(class_id: u8, worn_weapon: Gear) -> FireSpec {
-    let w = &crate::class::class(class_id).weapon;
+    let w = crate::class::wielded(class_id, worn_weapon);
     let m = item(worn_weapon).map_or(Mods::default(), |i| i.mods);
     let twin = m.has(Effect::Twin);
     FireSpec {
@@ -2231,11 +2324,12 @@ mod tests {
         // Saved characters hold these numbers. They are never renumbered: new items take new ids.
         // (Slot 0 is the Paladin now, in plate: robes, from 65, are no class's any more.)
         assert_eq!((weapon(5, 0), ability(0, 0), armor(0, 0), ring(0, 0), key(0)), (158, 33, 73, 89, 121));
-        // Paladins and Death Knights share greatswords; an old blade (id 1..) loads as one.
+        // Paladins and Death Knights share greatswords; an old blade (id 1..) loads as the
+        // Sword of its tier (2026-12-14; a greatsword before that).
         assert_eq!(weapon(0, 3), weapon(5, 3));
         let old = item(4u8 as Gear | Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 }.pack()).unwrap();
-        assert_eq!((old.id as Gear, old.mods.rarity), (weapon(5, 3), 1));
-        assert!(old.fits(0, WEAPON) && old.fits(5, WEAPON));
+        assert_eq!((old.id as Gear, old.mods.rarity), (weapon(1, 3), 1));
+        assert!(old.fits(0, WEAPON) && old.fits(1, WEAPON) && old.fits(5, WEAPON));
         assert_eq!((weapon(4, 0), ability(4, 0), weapon(7, 6), ability(7, 6)), (142, 150, 196, 204));
         assert_eq!((weapon(3, 6), ability(3, 5), armor(3, 6), ring(7, 3), key(4)), (31, 62, 87, 120, 125));
         assert_eq!((HEALTH_POTION, MANA_POTION), (140, 141));
@@ -2365,8 +2459,13 @@ mod tests {
         assert_eq!((item(weapon(WIZARD, 9)).unwrap().name(), item(ability(ROGUE, 0)).unwrap().name()), ("Riftstaff".to_string(), "Tattered Cloak".to_string()));
         assert!(base(weapon(NINJA, 2)) >= 256 && item(weapon(NINJA, 2)).unwrap().kind_name() == "Katana");
         // A retired class's gear still reads, but nobody wears it and no catalogue lists it.
-        let bolt = item(weapon(HUNTER, 3)).unwrap();
-        assert!(bolt.wearers().is_empty() && !all_gear().contains(&weapon(HUNTER, 3)) && all_gear().contains(&weapon(KNIGHT, 3)));
+        let baton = item(weapon(RIOT, 3)).unwrap();
+        assert!(baton.wearers().is_empty() && !all_gear().contains(&weapon(RIOT, 3)) && all_gear().contains(&weapon(KNIGHT, 3)));
+        // The Hunter is gone, the crossbow is not: three classes took it up (2026-12-14).
+        assert_eq!(item(weapon(HUNTER, 3)).unwrap().wearers(), vec![ARCHER, BARD, ROGUE]);
+        assert_eq!(item(weapon_in(AXE, 3)).unwrap().wearers(), vec![WARRIOR]);
+        assert_eq!(item(weapon_in(SHOTGUN, 3)).unwrap().wearers(), vec![SOLDIER, GUNSLINGER]);
+        assert_eq!(item(weapon_in(SWORD, 3)).unwrap().wearers(), vec![PALADIN, KNIGHT, DEATH_KNIGHT, WARRIOR]);
         assert_eq!(item(weapon(ARCHER, 3)).unwrap().wearers(), vec![ARCHER, BARD]);
     }
 

@@ -152,7 +152,7 @@ fn weapon_lines(it: &Item, wearers: &[u8]) -> Vec<String> {
     wearers
         .iter()
         .map(|&c| {
-            let w = &class::class(c).weapon;
+            let w = class::wielded(c, item::gear_of(it.id));
             let k = 100 + 35 * t;
             let spread = if w.shots > 1 { format!(" x{} shots", w.shots) } else { String::new() };
             format!("{}: {}-{} dmg{spread}, rate {}%", class::class(c).name, w.dmg.0 * k / 100, w.dmg.1 * k / 100, w.rate_pct)

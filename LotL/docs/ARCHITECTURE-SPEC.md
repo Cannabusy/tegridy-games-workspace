@@ -134,15 +134,15 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   gives a plain copy. `item::def_key(def)` gives the text id: family, then name, lower case
   with dashes; keys are `key-<number>` because a key's name is its dungeon's. The number is
   what gets stored; the text id may change when an item is renamed.
-- `item::all_defs()` lists every design: 466 today. The test
+- `item::all_defs()` lists every design: 522 today. The test
   `every_item_design_has_one_number_and_one_text_id` checks each has one number, one text id,
   and that a plain copy leads back to it. New items must keep it passing.
 - `lotl --item-catalogue` exports `def` and `key` for every row, so the dev client's Items
   page and review files can refer to designs by them.
 - Capacity: a family has 5 bits of tier byte, so up to 31 untiered items on its 8th id and 25
   spare steps above T10 on its T6 id. Austin's lifetime targets (42 untiered weapons over 14
-  families, 60 untiered abilities, 30 untiered armours) fit without spending ids. About 450
-  of 2,048 ids are used; the planned families (Axe, Hammer, Scythe, Shotgun) take 8 each.
+  families, 60 untiered abilities, 30 untiered armours) fit without spending ids. About 480
+  of 2,048 ids are used; Axe, Hammer, Scythe and Shotgun took 8 each (0x1A0-0x1BF).
 - **The registry is content** (2026-12-14, `shared/src/itemdef.rs`, `content/items.json`):
   one row per design with `def`, `key`, `name`, `family`, `kind` (when it differs from the
   family), `slot`, `tier`, `class` (tiered / untiered / set / other), `version`, `retired`.
@@ -241,6 +241,11 @@ Completed on `main` (not released):
 - Dungeon objectives (protocol 63): a device row with `objective_secs` named by a dungeon
   row; the interact key and `S_GATHER` are the one way a player works anything in the world.
 - Item identity, first step: definition ids (section 3.3).
+- Weapon families (protocol 64): `item::wields(class, family)` is the one rule for who may
+  hold a weapon (`WEAPON_FAMILY` own + `WEAPON_ALSO`); `class::wielded(class, worn)` is the
+  one answer to how it fires (the class's pattern for its own family, `FAMILY_WEAPONS` for
+  another). Nothing else may read `ClassDef::weapon` to decide what a worn weapon does.
+  Sixteen families, ids 0x1A0-0x1BF for Axe, Hammer, Scythe, Shotgun; 522 designs.
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).
 

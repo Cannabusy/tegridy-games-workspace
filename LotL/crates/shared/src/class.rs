@@ -770,17 +770,66 @@ pub fn wis_pct(wis: u16) -> i32 {
     100 + (wis as i32 - 50).max(0)
 }
 
-/// Damage of one weapon volley: the weapon's roll, raised 35% per weapon tier, times Attack.
-pub fn weapon_damage(class_id: u8, tier: u8, att: u16, r: u64) -> i32 {
-    let (lo, hi) = class(class_id).weapon.dmg;
+/// How each weapon family fires in the hands of a class that was not built around it
+/// (`item::WEAPON_ALSO`), by family number. A class's own family fires the class's way
+/// (`ClassDef::weapon`), so nothing that existed before 2026-12-14 plays differently.
+/// The four new families: Axe (two broad cleaves that pass through), Hammer (slow, ignores
+/// Defence), Scythe (flies out and back, passing through), Shotgun (five pellets, short).
+/// All numbers here are Claude's first picks.
+pub const FAMILY_WEAPONS: [Weapon; 16] = [
+    Weapon { name: "Blade", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
+    Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
+    Weapon { name: "Rifle", shot: RIFLE_ROUND, shots: 1, spread: 0, dmg: (13, 18), rate_pct: 160 },
+    Weapon { name: "Bow", shot: ARROW, shots: 3, spread: deg(7), dmg: (8, 13), rate_pct: 100 },
+    Weapon { name: "Pistol", shot: PISTOL_ROUND, shots: 2, spread: deg(4), dmg: (9, 14), rate_pct: 140 },
+    Weapon { name: "Greatsword", shot: GREAT_CLEAVE, shots: 3, spread: deg(16), dmg: (19, 28), rate_pct: 75 },
+    Weapon { name: "Crossbow", shot: CROSSBOW_BOLT, shots: 1, spread: 0, dmg: (30, 44), rate_pct: 60 },
+    Weapon { name: "Baton", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (30, 44), rate_pct: 110 },
+    Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
+    Weapon { name: "Katana", shot: KATANA_SLASH, shots: 1, spread: 0, dmg: (32, 48), rate_pct: 100 },
+    Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
+    Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
+    Weapon { name: "Axe", shot: AXE_CLEAVE, shots: 2, spread: deg(24), dmg: (20, 30), rate_pct: 90 },
+    Weapon { name: "Hammer", shot: HAMMER_SMASH, shots: 1, spread: 0, dmg: (52, 72), rate_pct: 60 },
+    Weapon { name: "Scythe", shot: SCYTHE_SWEEP, shots: 1, spread: 0, dmg: (34, 50), rate_pct: 65 },
+    Weapon { name: "Shotgun", shot: SHOTGUN_PELLET, shots: 5, spread: deg(9), dmg: (11, 15), rate_pct: 80 },
+];
+
+/// The weapon family a class holds when it wears `worn`, if it is not the class's own.
+pub fn other_family(class_id: u8, worn: crate::item::Gear) -> Option<u8> {
+    let it = crate::item::item(worn).filter(|it| it.slot == crate::item::WEAPON)?;
+    (it.kind != crate::item::WEAPON_FAMILY[class_id as usize % CLASS_COUNT] && crate::item::wields(class_id, it.kind)).then_some(it.kind)
+}
+
+/// How a class fires with the weapon it wears: its own way with its own family (or with
+/// nothing, or something it may not wield), else the family's way (`FAMILY_WEAPONS`).
+pub fn wielded(class_id: u8, worn: crate::item::Gear) -> &'static Weapon {
+    match other_family(class_id, worn) {
+        Some(f) => &FAMILY_WEAPONS[f as usize % FAMILY_WEAPONS.len()],
+        None => &class(class_id).weapon,
+    }
+}
+
+/// Damage of one volley of weapon `w`: its roll, raised 35% per weapon tier, times Attack.
+pub fn weapon_roll(w: &Weapon, tier: u8, att: u16, r: u64) -> i32 {
+    let (lo, hi) = w.dmg;
     let base = lo + below(r, (hi - lo + 1) as u32) as i32;
     (base * (100 + 35 * tier as i32) / 100 * attack_pct(att) / 100).max(1)
 }
 
-/// The middle of the weapon's damage roll, for estimates.
+/// The middle of weapon `w`'s damage roll, for estimates.
+pub fn weapon_avg(w: &Weapon, tier: u8, att: u16) -> i32 {
+    ((w.dmg.0 + w.dmg.1) / 2 * (100 + 35 * tier as i32) / 100 * attack_pct(att) / 100).max(1)
+}
+
+/// Damage of one volley of a class's own weapon.
+pub fn weapon_damage(class_id: u8, tier: u8, att: u16, r: u64) -> i32 {
+    weapon_roll(&class(class_id).weapon, tier, att, r)
+}
+
+/// The middle of the class's own weapon's damage roll, for estimates.
 pub fn weapon_damage_avg(class_id: u8, tier: u8, att: u16) -> i32 {
-    let (lo, hi) = class(class_id).weapon.dmg;
-    ((lo + hi) / 2 * (100 + 35 * tier as i32) / 100 * attack_pct(att) / 100).max(1)
+    weapon_avg(&class(class_id).weapon, tier, att)
 }
 
 /// An ability's damage: its base and level growth, Wisdom past 50, and 20% a tier of the item.

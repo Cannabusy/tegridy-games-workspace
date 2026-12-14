@@ -881,7 +881,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // The weapon and ability in numbers.
             let spec = item::fire_spec(g.class, g.equip[0]);
             for line in [
-                format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, def.weapon.range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
+                format!("{} shot{} a pull, reach {:.1} tiles", spec.shots, if spec.shots == 1 { "" } else { "s" }, lw_shared::class::wielded(g.class, g.equip[0]).range(&g.content) as f32 * spec.life_pct as f32 / 100.0 / ONE as f32),
                 format!("Ability: {} ({} MP)", item::worn_ability(g.class, g.equip[1]).name, g.tune.ability_cost(item::ability_cost(g.class, g.equip[1])).0),
             ] {
                 if ly + 16 > quick_y - 4 {
@@ -1581,10 +1581,9 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     let who = if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) { it.wearers() } else { Vec::new() };
     // What it does, from the class that uses it.
     if let Some(&c0) = who.first() {
-        let cd = class::class(c0);
         match it.slot {
             item::WEAPON => {
-                let w = &cd.weapon;
+                let w = class::wielded(c0, item::gear_of(it.id));
                 let shots = if w.shots == 1 { "1 shot".to_string() } else { format!("{} shots", w.shots) };
                 lines.push((format!("{}: fires {} of {}-{} damage, plus the tier bonus", it.kind_name(), shots, w.dmg.0, w.dmg.1), FROST));
             }

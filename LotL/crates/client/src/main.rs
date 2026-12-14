@@ -294,8 +294,7 @@ fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, bool, f64)>) -> a
 fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Option<(u8, u8)>) {
     let me = g.me_at(1.0);
     let past = g.past_tick(now);
-    let def = class(g.class);
-    let range = def.weapon.range(&g.content) as f32 / ONE as f32;
+    let range = lw_shared::class::wielded(g.class, g.equip[0]).range(&g.content) as f32 / ONE as f32;
     let mut c = Controls::default();
     let toward = |x: f32, y: f32| game::angle_of(y - me.1, x - me.0);
     if g.in_lobby() {
@@ -411,24 +410,7 @@ const SILENCE_SECS: f64 = 6.0;
 
 fn main() {
     let mut args = args();
-    // The content pack: beside the executable in a tester's copy, or in the working folder
-    // when run from the source tree.
-    // A player's install has content.pak (built by the launcher) instead of the folder.
-    let dir = args.content.clone().map(std::path::PathBuf::from).unwrap_or_else(|| if beside("content").is_dir() || beside("content.pak").is_file() { beside("content") } else { "content".into() });
-    if args.content.is_none() && !beside("content").is_dir() && beside("content.pak").is_file() {
-        if let Err(e) = lw_shared::pak::mount(&dir, &beside("content.pak")) {
-            eprintln!("content.pak cannot be read: {e}");
-            return;
-        }
-    }
-    let content = match Content::load(&dir) {
-        Ok(c) => Arc::new(c),
-        Err(e) => {
-            eprintln!("The content folder ({}) cannot be used:\n  {e}", dir.display());
-            return;
-        }
-    };
-    let mut art = assets::Art::load(&dir, content.clone());
+    // Before the pack is loaded: a pack whose registry is behind the game is refused.
     if let Some(dir) = args.item_registry.take() {
         // `lotl --item-registry <content folder>`: rows the file has are kept as written,
         // new designs are added, ones the game no longer makes are marked retired.
@@ -450,6 +432,24 @@ fn main() {
         println!("{}: {} designs ({added} added, {retired} retired)", path.display(), new.defs.len());
         return;
     }
+    // The content pack: beside the executable in a tester's copy, or in the working folder
+    // when run from the source tree.
+    // A player's install has content.pak (built by the launcher) instead of the folder.
+    let dir = args.content.clone().map(std::path::PathBuf::from).unwrap_or_else(|| if beside("content").is_dir() || beside("content.pak").is_file() { beside("content") } else { "content".into() });
+    if args.content.is_none() && !beside("content").is_dir() && beside("content.pak").is_file() {
+        if let Err(e) = lw_shared::pak::mount(&dir, &beside("content.pak")) {
+            eprintln!("content.pak cannot be read: {e}");
+            return;
+        }
+    }
+    let content = match Content::load(&dir) {
+        Ok(c) => Arc::new(c),
+        Err(e) => {
+            eprintln!("The content folder ({}) cannot be used:\n  {e}", dir.display());
+            return;
+        }
+    };
+    let mut art = assets::Art::load(&dir, content.clone());
     if let Some(out) = args.item_catalogue.take() {
         match catalogue::write(&art, &content, std::path::Path::new(&out)) {
             Ok(n) => println!("item catalogue: {n} items written to {out}"),
