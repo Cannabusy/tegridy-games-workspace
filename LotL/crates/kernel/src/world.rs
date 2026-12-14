@@ -982,6 +982,53 @@ pub struct MonsterView {
     pub untouchable: bool,
 }
 
+/// Ground a player can see is about to hurt, or hurts now: an enemy's telegraph, pool or
+/// trap. What the client draws, and so what a resident may know.
+#[derive(Clone, Copy, Debug)]
+pub struct HazardView {
+    pub pos: V2,
+    /// `device::MARK_*`: a ring round `pos`, or a cone or line from it along `heading`.
+    pub shape: u8,
+    pub len: Fx,
+    /// A cone's whole arc in degrees; a line's whole width in tenths of a tile.
+    pub width: u16,
+    pub heading: Angle,
+    /// Ticks it has been showing.
+    pub age: u16,
+    /// Players' shots can break it (`DeviceDef.hp`).
+    pub breakable: bool,
+}
+
+impl HazardView {
+    /// How deep inside it a spot is (0: outside): how far there is to go to be out of it.
+    pub fn depth(&self, p: V2, margin: Fx) -> Fx {
+        let d = self.pos.dist2(p).isqrt() as Fx;
+        let reach = self.len + margin;
+        if d >= reach {
+            return 0;
+        }
+        let gap = self.pos.angle_to(p).wrapping_sub(self.heading);
+        let gap = (gap as i64).min(65536 - gap as i64);
+        match self.shape {
+            crate::device::MARK_CONE => {
+                let half = self.width as i64 * 65536 / 720;
+                // The arc's edge, as a distance sideways at this range (10430 units a radian).
+                let side = (d as i64 * (half - gap) / 10430) as Fx + margin;
+                if d > ONE / 2 && side <= 0 { 0 } else { side.max(1).min(reach - d) }
+            }
+            crate::device::MARK_LINE => {
+                if gap > 16384 {
+                    return 0;
+                }
+                let across = (d as i64 * gap.min(16384) / 10430) as Fx;
+                let half = tenths(self.width as i32) / 2 + margin;
+                if across >= half { 0 } else { (half - across).min(reach - d) }
+            }
+            _ => reach - d,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct BulletView {
     pub pos: V2,
@@ -5762,6 +5809,46 @@ impl Senses<'_> {
     /// Is this monster alive, wherever it is: a party knows whether its boss still stands.
     pub fn monster_alive(&self, id: u32) -> bool {
         self.0.monsters.get(id as usize).is_some_and(|m| m.respawn_at == 0)
+    }
+
+    /// The enemy ground effects in view that hurt or are about to: telegraphs
+    /// (`DeviceDef.mark`), pools and totems that pulse harm, traps.
+    pub fn hazards_near(&self, pos: V2, out: &mut Vec<HazardView>) {
+        out.clear();
+        let w = self.0;
+        for d in w.devices.iter().filter(|d| d.live && d.foe != NONE) {
+            let def = w.content.device(d.kind);
+            if def.objective > 0 || d.flying(def, w.tick) {
+                continue;
+            }
+            let (shape, len, width) = match (&def.mark, &def.pulse, def.trigger) {
+                (Some(m), _, _) => (m.shape, tenths(m.len_x10 as i32), m.width),
+                (None, Some(p), _) if p.dmg_pct > 0 || p.enemy.0 != crate::class::NO_STATUS => (crate::device::MARK_RING, tenths(p.radius_x10 as i32), 0),
+                (None, _, Some((_, near))) => (crate::device::MARK_RING, tenths(near as i32), 0),
+                _ if def.hp > 0 => (crate::device::MARK_RING, 0, 0),
+                _ => continue,
+            };
+            if d.pos.dist2(pos) <= sq(DANGER_RADIUS + len) {
+                out.push(HazardView { pos: d.pos, shape, len, width, heading: d.heading, age: w.tick.wrapping_sub(d.born).min(60_000) as u16, breakable: def.hp > 0 && d.hp > 0 });
+            }
+        }
+    }
+
+    /// The most badly hurt living character within `radius` of `pos`, other than `me`: where
+    /// it stands and its health in percent. A healer sees the bars of those round it.
+    pub fn wounded_near(&self, me: u32, pos: V2, radius: Fx) -> Option<(V2, i32)> {
+        let (w, r2) = (self.0, sq(radius));
+        let mut worst: Option<(V2, i32)> = None;
+        w.crowd_grid.around(pos, radius, |id| {
+            let c = &w.chars[id as usize];
+            if id != me && c.hp > 0 && c.pos.dist2(pos) <= r2 {
+                let pct = c.hp * 100 / c.max_hp().max(1);
+                if worst.is_none_or(|(_, p)| pct < p) {
+                    worst = Some((c.pos, pct));
+                }
+            }
+        });
+        worst
     }
 
     pub fn bullets_near(&self, pos: V2, out: &mut Vec<BulletView>) {

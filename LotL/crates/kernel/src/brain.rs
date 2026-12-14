@@ -17,7 +17,7 @@ use crate::item;
 use crate::market::Side;
 use crate::town;
 use crate::rng::{below, chance, mix, roll, StateHash};
-use crate::world::{BulletView, Character, Command, Input, MonsterView, Senses, NONE};
+use crate::world::{BulletView, Character, Command, HazardView, Input, MonsterView, Senses, NONE};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Activity {
@@ -70,6 +70,7 @@ impl Persona {
 pub struct Scratch {
     pub monsters: Vec<MonsterView>,
     pub bullets: Vec<BulletView>,
+    pub hazards: Vec<HazardView>,
     pub commands: Vec<Command>,
     pub crowd: Vec<(u32, V2)>,
     /// Path search buffers, shared by every brain (see `kernel::nav`).
@@ -136,8 +137,22 @@ fn skill(talent: u8, practice: u32, half_life: u32) -> u32 {
 const COMPASS: [Angle; 8] = [0, 8192, 16384, 24576, 32768, 40960, 49152, 57344];
 
 /// How dangerous is standing at `pos` and moving along `mv` for the next few ticks?
-fn danger(pos: V2, mv: Option<Angle>, speed: Fx, bullets: &[BulletView]) -> i32 {
+fn danger(pos: V2, mv: Option<Angle>, speed: Fx, bullets: &[BulletView], hazards: &[HazardView]) -> i32 {
     let mut score = 0;
+    // Ground that hurts or is about to: where would eight ticks of this move leave us, and
+    // how far inside? Deeper is worse, so the way out is always the better move.
+    if !hazards.is_empty() {
+        let p = match mv {
+            Some(a) => pos.step(a, (speed * 8) as i64),
+            None => pos,
+        };
+        for h in hazards {
+            let depth = h.depth(p, CHAR_RADIUS);
+            if depth > 0 {
+                score += 16 + depth / tenths(1);
+            }
+        }
+    }
     for (ahead, weight) in [(2i32, 8), (4, 4), (7, 2)] {
         let p = match mv {
             Some(a) => pos.step(a, (speed * ahead) as i64),
@@ -162,8 +177,8 @@ fn angle_gap(a: Angle, b: Angle) -> u32 {
 }
 
 /// Pick the safest of ten candidate moves, preferring the one closest to what we wanted.
-fn best_move(pos: V2, desired: Option<Angle>, speed: Fx, bullets: &[BulletView]) -> Option<Angle> {
-    let wanted = danger(pos, desired, speed, bullets);
+fn best_move(pos: V2, desired: Option<Angle>, speed: Fx, bullets: &[BulletView], hazards: &[HazardView]) -> Option<Angle> {
+    let wanted = danger(pos, desired, speed, bullets, hazards);
     if wanted == 0 {
         return desired;
     }
@@ -174,7 +189,7 @@ fn best_move(pos: V2, desired: Option<Angle>, speed: Fx, bullets: &[BulletView])
             (None, None) => 0,
             _ => 20000,
         };
-        let cand = (danger(pos, mv, speed, bullets), gap, mv);
+        let cand = (danger(pos, mv, speed, bullets, hazards), gap, mv);
         if (cand.0, cand.1) < (best.0, best.1) {
             best = cand;
         }
@@ -548,7 +563,9 @@ impl Brain {
     fn keep_range(&self, me: &Character, target: V2, content: &crate::content::Content) -> Angle {
         // Never prefer to stand further off than the weapon reaches: a knight must close in.
         let reach = item::weapon_reach(content, me.class, me.equip[0]) * 3 / 4;
-        let pref = (tiles(4) + self.persona.range_pref as i32 * tiles(5) / 255).min(reach);
+        // A long weapon is used at length: never nearer than three fifths of what it reaches.
+        let long = if reach > tiles(4) { reach * 4 / 5 } else { 0 };
+        let pref = (tiles(4) + self.persona.range_pref as i32 * tiles(5) / 255).max(long).min(reach);
         let me = me.pos;
         let to = me.angle_to(target);
         let d2 = me.dist2(target);
@@ -761,27 +778,47 @@ impl Brain {
         desired: Option<Angle>,
         target: Option<MonsterView>,
     ) -> Input {
+        let ability = me.ability();
+        let mut desired = desired;
+        // A healer goes to whoever is badly hurt and out of its reach.
+        let mend = if ability.heal_radius > 0 { ability.heal_radius } else { tiles(4) };
+        let hurt = if ability.blesses() && !s.in_town(me.pos) { s.wounded_near(me.id, me.pos, tiles(9)) } else { None };
+        if let Some((at, pct)) = hurt {
+            if ability.heal > 0 && pct < 50 && me.pos.dist2(at) > sq(mend * 3 / 4) {
+                desired = Some(me.pos.angle_to(at));
+            }
+        }
         let mut mv = desired;
         s.bullets_near(me.pos, &mut sc.bullets);
-        // A bullet younger than the reaction delay has not registered yet.
+        s.hazards_near(me.pos, &mut sc.hazards);
+        // Something of the enemy's that shots can break, in reach: it goes first.
+        let weapon = item::weapon_reach(s.content(), me.class, me.equip[0]);
+        let breakable = sc.hazards.iter().filter(|h| h.breakable && h.pos.dist2(me.pos) <= sq(weapon) && s.terrain().line_open(me.pos, h.pos, 0, false)).min_by_key(|h| h.pos.dist2(me.pos)).map(|h| h.pos);
+        // A bullet or a warning younger than the reaction delay has not registered yet.
         let react = self.reaction_ticks();
         sc.bullets.retain(|b| b.age >= react);
-        if !sc.bullets.is_empty() {
-            self.exposure += 1;
+        sc.hazards.retain(|h| h.len > 0 && h.age >= react);
+        if !sc.bullets.is_empty() || !sc.hazards.is_empty() {
+            self.exposure += !sc.bullets.is_empty() as u32;
             mv = if chance(roll(self.seed, tick, P_DODGE), self.lapse_per_1024()) {
                 self.last_mv // a lapse: keep doing whatever we were doing
             } else {
-                best_move(me.pos, desired, me.speed(), &sc.bullets)
+                best_move(me.pos, desired, me.speed(), &sc.bullets, &sc.hazards)
             };
         }
+        let pressed = !sc.bullets.is_empty();
         let mv = self.steer(me, s, sc, tick, mv);
         self.last_mv = mv;
 
         let mut input = Input { mv, ..Input::default() };
-        let ability = me.ability();
         let ready = me.ability_cd == 0 && me.mp >= ability.cost as i32 && !s.in_town(me.pos);
-        // A healer mends when hurt, with or without a target.
-        if ready && ability.blesses() && me.hp * 100 < me.max_hp() * 65 {
+        // A healer mends when it is hurt or someone in its reach is, with or without a target.
+        let ally_hurt = hurt.is_some_and(|(at, pct)| pct < 65 && me.pos.dist2(at) <= sq(mend));
+        if ready && ability.blesses() && (me.hp * 100 < me.max_hp() * 65 || ally_hurt) {
+            input.ability = true;
+        }
+        // A shield goes up when shots are coming and it is down, not on a whim.
+        if ready && ability.ward > 0 && me.ward == 0 && pressed && me.hp * 100 < me.max_hp() * 90 {
             input.ability = true;
         }
         if let Some(m) = target {
@@ -805,6 +842,10 @@ impl Brain {
                     self.shots += 1;
                 }
             }
+        }
+        if let Some(at) = breakable {
+            input.aim = me.pos.angle_to(at);
+            input.fire = true;
         }
         input
     }
@@ -933,5 +974,54 @@ impl Brain {
         for &(lo, hi) in &self.belief {
             h.put(lo as u64 ^ (hi as u64) << 32);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::device::{MARK_CONE, MARK_LINE, MARK_RING};
+
+    fn hazard(shape: u8, len: Fx, width: u16, heading: Angle) -> HazardView {
+        HazardView { pos: V2::new(tiles(50), tiles(50)), shape, len, width, heading, age: 30, breakable: false }
+    }
+
+    /// Walk a resident by `best_move` alone until it is out, or 90 ticks pass.
+    fn walk_out(h: HazardView, from: V2, wanted: Option<Angle>) -> (bool, u32) {
+        let (mut p, speed) = (from, ONE / 8);
+        for t in 0..90 {
+            if h.depth(p, CHAR_RADIUS) == 0 {
+                return (true, t);
+            }
+            if let Some(a) = best_move(p, wanted, speed, &[], &[h]) {
+                p = p.step(a, speed as i64);
+            }
+        }
+        (false, 90)
+    }
+
+    #[test]
+    fn a_resident_walks_out_of_warned_ground_by_the_short_way() {
+        let c = V2::new(tiles(50), tiles(50));
+        // A ring three tiles wide, standing two tiles east of its middle, wanting to stand
+        // still: out by the east, a little over a tile, not across the middle.
+        let ring = hazard(MARK_RING, tiles(3), 0, 0);
+        let (out, ticks) = walk_out(ring, V2::new(c.x + tiles(2), c.y), None);
+        assert!(out && ticks <= 16, "out of a ring in {ticks} ticks");
+        // A cone of 60 degrees pointing east, standing in it three tiles out: out sideways.
+        let cone = hazard(MARK_CONE, tiles(8), 60, 0);
+        let (out, ticks) = walk_out(cone, V2::new(c.x + tiles(3), c.y + tenths(5)), None);
+        assert!(out && ticks <= 30, "out of a cone in {ticks} ticks");
+        assert_eq!(cone.depth(V2::new(c.x - tiles(3), c.y), CHAR_RADIUS), 0, "behind a cone is safe");
+        // A line two tiles wide, ten long: standing on it, wanting to walk along it.
+        let line = hazard(MARK_LINE, tiles(10), 20, 0);
+        let (out, ticks) = walk_out(line, V2::new(c.x + tiles(4), c.y + tenths(3)), Some(0));
+        assert!(out && ticks <= 20, "off a line in {ticks} ticks");
+        assert_eq!(line.depth(V2::new(c.x + tiles(4), c.y + tiles(3)), CHAR_RADIUS), 0, "beside a line is safe");
+        // And nobody walks into one: wanting to go west through the ring from outside it.
+        let outside = V2::new(c.x + tiles(3) + CHAR_RADIUS + tenths(2), c.y);
+        let mv = best_move(outside, Some(HALF), ONE / 8, &[], &[ring]);
+        let after = mv.map_or(outside, |a| outside.step(a, (ONE / 8 * 8) as i64));
+        assert_eq!(ring.depth(after, CHAR_RADIUS), 0, "a resident does not walk into warned ground");
     }
 }

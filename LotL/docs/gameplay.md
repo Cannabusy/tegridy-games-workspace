@@ -1293,7 +1293,7 @@ and Convergence's four: Architect's Seal, Realitybreaker, The Origin, Mantle of 
 whose slot and class the design does not say); no window shows a dungeon's table; the other
 ten dungeons have no table; set pieces also still drop from the old Untiered rolls.
 
-### Real-damage runs (protocols 75-76)
+### Real-damage runs (protocols 75-76, table of protocol 87)
 
 `kernel/tests/dungeon_runs.rs`: parties of residents played by the resident brain enter a
 dungeon through its entrance and play it. Nobody is invulnerable and nothing is scripted:
@@ -1306,23 +1306,46 @@ means the boss died by a blow.
 
 | Dungeon | Solo knight | Knight + paladin | Mixed four | Ranged four | Melee four | Mixed eight |
 |---|---|---|---|---|---|---|
-| Renegade Keep (tier 4, older) | cleared 73 s, 0 deaths | timed out, boss at 72% | cleared 101 s, 2 | cleared 36 s, 0 | cleared 58 s, 2 | cleared 51 s, 0 |
-| **Quarantine Sector** (tier 4) | dead 52 s, 98% | dead 42 s, 79% | cleared 66 s, 1 | cleared 41 s, 1 | cleared 50 s, 0 | cleared 61 s, 3 |
-| Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 | dead 18 s | dead 23 s | cleared 35 s, 0 | cleared 20 s, 1 | cleared 27 s, 0 |
-| **Dead Observatory** (danger 12) | cleared 160 s, 0 | cleared 81 s, 0 | cleared 98 s, 3 | cleared 49 s, 0 | cleared 61 s, 0 | cleared 62 s, 1 |
-| **Convergence** (danger 20) | fled 106 s, 82% | dead 67 s, 80% | 2 dead 2 fled 171 s, 4% | dead 38 s, 91% | dead 110 s, 53% | **cleared 126 s, 6 deaths** |
-| Convergence, everyone in their class set | | | dead 97 s, 82% | dead 49 s, 80% | dead 164 s, 53% | |
+| Renegade Keep (tier 4, older) | cleared 73 s, 0 deaths | timed out, boss at 72% | cleared 47 s, 0 deaths | cleared 39 s, 0 deaths | cleared 51 s, 0 deaths | cleared 45 s, 0 deaths |
+| **Quarantine Sector** (tier 4) | cleared 95 s, 0 deaths | cleared 117 s, 1 deaths | cleared 81 s, 3 deaths | cleared 44 s, 0 deaths | cleared 42 s, 0 deaths | cleared 41 s, 2 deaths |
+| Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 deaths | timed out, boss at 20% | cleared 46 s, 3 deaths | cleared 234 s, 4 deaths | cleared 21 s, 1 deaths | cleared 39 s, 2 deaths |
+| **Dead Observatory** (danger 12) | cleared 152 s, 0 deaths | cleared 93 s, 2 deaths | cleared 98 s, 2 deaths | cleared 52 s, 0 deaths | cleared 61 s, 1 deaths | cleared 58 s, 0 deaths |
+| **Convergence** (danger 20) | lost 40 s, boss at 98% | lost 42 s, boss at 84% | lost 45 s, boss at 100% | lost 31 s, boss at 80% | lost 32 s, boss at 100% | cleared 109 s, 5 deaths |
+| Convergence, everyone in their class set |  |  | lost 23 s, boss at 99% | lost 36 s, boss at 99% |  | lost 106 s, boss at 57% |
 
-One of a mixed four losing its connection ten seconds into Quarantine Sector: the other
-three played on and cleared it at 87 s with one left standing. Every party set the
-objectives right.
+One of a mixed four losing its connection ten seconds into Quarantine Sector: lost 42 s, boss at 97%
+(the three left are not enough for it). Every party set the objectives right.
 
-Read as measured (protocol 84): Quarantine Sector is cleared by every party of four or more
-(4 of 6; its older peer 5 of 6) and the Dead Observatory by all six (its peer 4 of 6).
-**Convergence is cleared once in nine runs**: by the mixed eight, with six deaths; the
-mixed four got the Architect to 4%. That is about where a pinnacle should sit for parties
-that cannot dodge, but it is a measurement, not a verdict. The same parties in class sets do
-worse (measured before the Untiered power budgets of protocol 86).
+Read as measured (after the residents learned to read the ground, below): Quarantine Sector
+is cleared by all six parties (it was 4 of 6; its older peer 5 of 6) and the Dead
+Observatory by all six (its peer 5 of 6). **Convergence is cleared once in nine runs**, by
+the mixed eight with five deaths, at its **designed damage**: the fifth taken off its
+ordinary enemies and the Arbiter for the residents' sake (e5931f9) is put back, as Austin's
+second integration review asks (a pinnacle is not made easier because bots cannot play it).
+Parties of four die there in 25 to 45 seconds with most of the minions standing: they lose
+to the number of shots in the first rooms, not to the Architect's telegraphs, which they
+now walk out of. That is numerical pressure, and whether it is right is for a human run.
+
+#### Residents that read the ground (integration review 2, item 5)
+
+What a resident does now that it did not, all through what a client can see (`Senses`):
+- **Telegraphs and ground effects.** `Senses::hazards_near` lists the enemy's marks, pools
+  that pulse harm and traps (`HazardView`: ring, cone or line, as drawn). `brain::danger`
+  scores where eight ticks of a move would leave it by how deep inside it would stand, so
+  it leaves by the short way and does not walk in. Its reaction delay and lapses apply as
+  they do to bullets. Unit test `a_resident_walks_out_of_warned_ground_by_the_short_way`.
+- **Breakable hazards first.** A Sentinel Eye or Mending Shrine in weapon reach and in
+  sight is shot before the enemy it serves.
+- **Weapon distance.** A weapon that reaches past four tiles is used at three fifths of
+  its reach or more (`keep_range`), whatever the resident's taste for closing in.
+- **Healing and support.** A class whose ability reaches allies casts it when anyone in
+  its reach is under 65% health (`Senses::wounded_near`), not only when it is hurt itself,
+  and a healer walks to someone under 50% who is out of reach.
+- **Abilities.** An absorb shield goes up when shots are near and it is down.
+- Unchanged: objectives before a sealed boss, what can be hurt before what cannot, potions
+  by health, fleeing when out of them.
+Not done: stepping out of a line of fire to save an ally, saving burst for a stagger
+window, choosing a consumable other than the health potion.
 
 How the table moved: protocol 83 took away the two seconds of Invincible a dash gave by
 mistake, and Quarantine fell to 2 of 6 (the melee four, with its Samurai, died at 17%).

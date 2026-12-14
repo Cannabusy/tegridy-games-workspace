@@ -2623,3 +2623,10 @@ docs/asset-mapping.md "Food icons".
 - `item::gear_tier_for` bands 11-13/14-16/17-19/20; `drop_for` boss roll past danger 10;
   `KillLoot.danger` (the monster's danger, or its tier) is what gear drops go by.
 
+### 2026-12-14: review 2 item 5: residents read the ground
+- `Senses::hazards_near` / `wounded_near`, `HazardView::depth`, `brain::danger` and `best_move` take hazards;
+  breakable hazards shot first; long weapons kept at length; healers heal and go to others; shields under fire.
+- Convergence enemies back at designed damage (e5931f9's x0.8 undone). Bot runs: Quarantine 6/6,
+  Observatory 6/6, Convergence 1/6 (mixed eight). `dungeon_runs.rs` asserts Quarantine >= 5.
+- No protocol change (server-side behaviour and enemy numbers only).
+
