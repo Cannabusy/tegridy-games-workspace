@@ -1727,6 +1727,9 @@ pub struct Settings {
     pub chat_filter: bool,
     /// What players say shows in a bubble over their heads.
     pub chat_bubbles: bool,
+    /// Accessibility: no view sway (Drunk) and no swapped enemy looks (Hallucinating). The
+    /// effects still apply and still show their chip; nothing that changes the rules is hidden.
+    pub reduce_fx: bool,
     /// The rebindable keys.
     pub keys: Keys,
     /// Volumes, in percent: master, music, effects, interface, voice (Settings > Sound).
@@ -1739,7 +1742,7 @@ impl Default for Settings {
     /// Austin's own settings (2026-12-12) are every new player's defaults. Cursor 5 is the
     /// "Red dot" in `cursors.json`.
     fn default() -> Settings {
-        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: true, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: true, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, reduce_fx: false, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -1766,6 +1769,7 @@ impl Settings {
                 "health_bars" => s.health_bars = num.unwrap_or(s.health_bars as u32).min(2) as u8,
                 "chat_filter" => s.chat_filter = v == "1" || v == "true",
                 "chat_bubbles" => s.chat_bubbles = v == "1" || v == "true",
+                "reduce_fx" => s.reduce_fx = v == "1" || v == "true",
                 "quick_keys" | "pack_keys" => {
                     let keys: Vec<u8> = v.split(',').map(|k| k.trim().parse().unwrap_or(0)).collect();
                     let into: &mut [u8] = if k == "quick_keys" { &mut s.keys.quick } else { &mut s.keys.pack };
@@ -1800,8 +1804,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nreduce_fx={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, self.reduce_fx as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -1936,11 +1940,11 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             // Compact rows of 30 px in the small font; in a short window the list scrolls
             // between the title and the buttons.
             const R: i32 = 30;
-            let (w, ph) = (400, (44 + 13 * R + 8 + 76).min(h - 16));
+            let (w, ph) = (400, (44 + 14 * R + 8 + 76).min(h - 16));
             let (x, y) = (cx - w / 2, (h - ph) / 2);
             skin::panel(c, x, y, w, ph);
             heading(c, body, cx, y, "SETTINGS");
-            let sc = Scroll::new(c, ev, Page::Settings, (x, y, w, ph), y + 40, y + ph - 76, 13 * R + 8);
+            let sc = Scroll::new(c, ev, Page::Settings, (x, y, w, ph), y + 40, y + ph - 76, 14 * R + 8);
             let mut row = sc.y(y + 44);
             // A row: name on the left, value in the middle, - and + (or a toggle) on the right.
             let stepper = |c: &mut Canvas, name: &str, value: String, row: i32| -> i32 {
@@ -2007,6 +2011,11 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             let d = stepper(c, "Chat bubbles", if s.chat_bubbles { "On" } else { "Off" }.into(), row);
             if d != 0 {
                 s.chat_bubbles = d > 0;
+            }
+            row += R;
+            let d = stepper(c, "Reduce screen effects", if s.reduce_fx { "On" } else { "Off" }.into(), row);
+            if d != 0 {
+                s.reduce_fx = d > 0;
             }
             c.text(small, x + 20, y + ph - 66, "Saved as you change them (settings.cfg).", MUTE);
             if button(c, small, ev, cx - 170, y + ph - 40, 106, 28, "Controls", true) {

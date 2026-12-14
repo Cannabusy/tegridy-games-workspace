@@ -1867,7 +1867,7 @@ impl World {
             if c.pos.dist2(c.last_pos) > sq(tiles(3)) {
                 status::give(&mut c.status, status::INVINCIBLE, status::ticks(20));
             }
-            c.pos = walk_step(c.pos, c.input.mv, tune.move_speed(c.speed()), &self.terrain);
+            c.pos = walk_step(c.pos, status::steer(c.input.mv, c.smask()), tune.move_speed(c.speed()), &self.terrain);
             c.last_pos = c.pos;
             let safe = in_safe(town, c.pos);
 
@@ -2337,7 +2337,11 @@ impl World {
                     continue;
                 }
                 let (p0, p1) = (shot_pos(sd, v.origin, v.angle(b), b, age - 1), shot_pos(sd, v.origin, v.angle(b), b, age));
-                if p1.x < 0 || p1.y < 0 || p1.x >= side || p1.y >= side || !sd.passes_cover && self.terrain.at(p1) == terrain::WALL {
+                // A bullet that moves more than three quarters of a tile a tick could step over a
+                // wall between two ticks: for those the whole step is checked, not only its end.
+                let fast = p0.dist2(p1) > sq(ONE * 3 / 4);
+                let outside = p1.x < 0 || p1.y < 0 || p1.x >= side || p1.y >= side;
+                if outside || !sd.passes_cover && (self.terrain.at(p1) == terrain::WALL || fast && !self.terrain.line_open(p0, p1, 0, false)) {
                     live &= !bit;
                     continue;
                 }

@@ -42,7 +42,7 @@ const fn num(key: &'static str, label: &'static str, min: i32, max: i32, step: i
     Field { key, label, kind: Kind::Num { min, max, step, div } }
 }
 
-pub const SHOT_FIELDS: [Field; 13] = [
+pub const SHOT_FIELDS: [Field; 14] = [
     num("speed", "Speed", 1, 600, 5, 10),
     num("life", "Life (ticks)", 1, 600, 1, 1),
     num("radius", "Hit size", 1, 50, 1, 10),
@@ -51,7 +51,8 @@ pub const SHOT_FIELDS: [Field; 13] = [
     Field { key: "passes_cover", label: "Through walls", kind: Kind::Flag },
     Field { key: "path", label: "Path", kind: Kind::Pick(&PATH_NAMES) },
     num("path_a", "Path amount", -7200, 7200, 5, 1),
-    num("path_b", "Path period", 2, 600, 1, 1),
+    num("path_b", "Path period", 0, 600, 1, 1),
+    num("path_c", "Path limit", 0, 6000, 5, 1),
     Field { key: "shape", label: "Shape", kind: Kind::Pick(&SHAPE_NAMES) },
     Field { key: "color", label: "Color", kind: Kind::Color },
     Field { key: "sprite", label: "Picture", kind: Kind::Sprite },
@@ -249,13 +250,22 @@ pub fn get(c: &Content, key: &str) -> Option<String> {
                 "path" => PATH_NAMES[s.path.index()].to_string(),
                 "path_a" => match s.path {
                     Path::Wave { amp_x100, .. } => amp_x100,
-                    Path::Accel { x10 } => x10,
-                    Path::Curve { deg_x10 } => deg_x10,
+                    Path::Accel { x10, .. } => x10,
+                    Path::Curve { deg_x10, .. } | Path::Orbit { deg_x10, .. } => deg_x10,
+                    Path::Loop { size_x100, .. } => size_x100,
                     _ => 0,
                 }
                 .to_string(),
                 "path_b" => match s.path {
-                    Path::Wave { period, .. } => period as i32,
+                    Path::Wave { period, .. } | Path::Loop { period, .. } => period as i32,
+                    Path::Accel { delay, .. } | Path::Curve { delay, .. } => delay as i32,
+                    _ => 0,
+                }
+                .to_string(),
+                "path_c" => match s.path {
+                    Path::Accel { cap_x10, .. } => cap_x10,
+                    Path::Curve { stop, .. } => stop as i32,
+                    Path::Orbit { radius_x100, .. } => radius_x100,
                     _ => 0,
                 }
                 .to_string(),
@@ -322,7 +332,7 @@ fn set(c: &mut Content, base: &Content, sprites: &[ShotSprite], key: &str, v: &s
             let Some(f) = find_field(&SHOT_FIELDS, field) else { return false };
             let s = &mut c.shots[i];
             match field {
-                "speed" | "life" | "radius" | "path_a" | "path_b" | "size" => {
+                "speed" | "life" | "radius" | "path_a" | "path_b" | "path_c" | "size" => {
                     let Some(n) = parse_num(v).map(|n| clampn(f.kind, n)) else { return false };
                     match field {
                         "speed" => s.speed_x10 = n,
@@ -330,12 +340,20 @@ fn set(c: &mut Content, base: &Content, sprites: &[ShotSprite], key: &str, v: &s
                         "radius" => s.radius_x10 = n,
                         "path_a" => match &mut s.path {
                             Path::Wave { amp_x100, .. } => *amp_x100 = n.clamp(0, 1000),
-                            Path::Accel { x10 } => *x10 = n.clamp(-2000, 2000),
-                            Path::Curve { deg_x10 } => *deg_x10 = n,
+                            Path::Accel { x10, .. } => *x10 = n.clamp(-2000, 2000),
+                            Path::Curve { deg_x10, .. } | Path::Orbit { deg_x10, .. } => *deg_x10 = n,
+                            Path::Loop { size_x100, .. } => *size_x100 = n.clamp(10, 6000),
                             _ => return false,
                         },
                         "path_b" => match &mut s.path {
-                            Path::Wave { period, .. } => *period = n as u16,
+                            Path::Wave { period, .. } | Path::Loop { period, .. } => *period = n.max(2) as u16,
+                            Path::Accel { delay, .. } | Path::Curve { delay, .. } => *delay = n as u16,
+                            _ => return false,
+                        },
+                        "path_c" => match &mut s.path {
+                            Path::Accel { cap_x10, .. } => *cap_x10 = n.clamp(0, 600),
+                            Path::Curve { stop, .. } => *stop = n as u16,
+                            Path::Orbit { radius_x100, .. } => *radius_x100 = n.clamp(10, 6000),
                             _ => return false,
                         },
                         _ => match &mut s.sprite {

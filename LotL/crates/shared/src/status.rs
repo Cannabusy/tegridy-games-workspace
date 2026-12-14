@@ -6,7 +6,7 @@
 
 use crate::class::TICK_HZ;
 
-pub const COUNT: usize = 26;
+pub const COUNT: usize = 30;
 pub type Statuses = [u16; COUNT];
 
 // Positive.
@@ -67,19 +67,28 @@ pub const UNSTABLE: u8 = 24;
 /// The player sees only a small circle around the character. Nothing else changes.
 pub const DARKNESS: u8 = 25;
 
+/// Movement goes a quarter turn off from where the player steers.
+pub const CONFUSED: u8 = 26;
+/// Like Darkness, but almost nothing is left to see: a tile and a half around the character.
+pub const BLIND: u8 = 27;
+/// The view sways. Nothing else changes (and nothing at all with reduced screen effects).
+pub const DRUNK: u8 = 28;
+/// Enemies look like other enemies. Nothing else changes.
+pub const HALLUCINATING: u8 = 29;
+
 pub const NAMES: [&str; COUNT] = [
     "Armored", "Berserk", "Damaging", "Energized", "Healing", "Speedy", "Inspired", "Invincible", "Armor Broken", "Bleeding", "Cursed", "Dazed", "Exposed", "Quiet", "Sick", "Silenced", "Slowed",
-    "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness",
+    "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness", "Confused", "Blind", "Drunk", "Hallucinating",
 ];
 /// For the HUD: good ones cool, bad ones warm.
 pub const COLORS: [u32; COUNT] = [
     0xB8C8DC, 0xFF6A3A, 0xFF3A6A, 0x7AD7FF, 0x6AFF8A, 0xFFE15A, 0xC9A8FF, 0xFFFFFF, 0xA86AFF, 0xFF4040, 0x9A3AFF, 0xD0C060, 0xFF9AC0, 0x7A8AA0, 0x80C040, 0x6070A0, 0x60A0FF,
-    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8, 0x8AE0E0, 0xF0F0C0, 0xA09080, 0xFF8A4A, 0x6A5A90,
+    0xE0E070, 0x909090, 0xFFF07A, 0xA8B4C8, 0x8AE0E0, 0xF0F0C0, 0xA09080, 0xFF8A4A, 0x6A5A90, 0xE070D0, 0x505468, 0xC8A040, 0x70D0A0,
 ];
 /// The ids content files use (`"inflict": "slowed"`).
 pub const IDS: [&str; COUNT] = [
     "armored", "berserk", "damaging", "energized", "healing", "speedy", "inspired", "invincible", "armor-broken", "bleeding", "cursed", "dazed", "exposed", "quiet", "sick", "silenced", "slowed",
-    "stunned", "weak", "paralyzed", "invisible", "stasis", "invulnerable", "petrified", "unstable", "darkness",
+    "stunned", "weak", "paralyzed", "invisible", "stasis", "invulnerable", "petrified", "unstable", "darkness", "confused", "blind", "drunk", "hallucinating",
 ];
 
 pub const fn positive(s: u8) -> bool {
@@ -143,6 +152,10 @@ pub const RULES: [Rule; COUNT] = {
     r[EXPOSED as usize] = rule(60, 0);
     r[UNSTABLE as usize] = rule(40, 0);
     r[DARKNESS as usize] = rule(60, 0);
+    r[CONFUSED as usize] = rule(30, 40);
+    r[BLIND as usize] = rule(40, 0);
+    r[DRUNK as usize] = rule(80, 0);
+    r[HALLUCINATING as usize] = rule(80, 0);
     r
 };
 
@@ -229,6 +242,12 @@ pub fn far(far: u8, mask: u32) -> u8 {
     if has(mask, INSPIRED) { (far + 2).min(7) } else { far }
 }
 
+/// Where a character really walks: Confused turns the steering a quarter turn. Shared, so
+/// the client predicts the same step the server takes.
+pub fn steer(mv: Option<crate::fx::Angle>, mask: u32) -> Option<crate::fx::Angle> {
+    if has(mask, CONFUSED) { mv.map(|a| a.wrapping_add(crate::fx::QUARTER)) } else { mv }
+}
+
 /// Half the widest angle an Unstable shot strays by (30 degrees).
 pub const UNSTABLE_SPAN: u32 = 65536 / 12;
 
@@ -279,7 +298,7 @@ pub fn damage_taken(dmg: i32, def: i32, mask: u32) -> i32 {
     if has(mask, EXPOSED) {
         d -= 20;
     }
-    let after = (dmg - d).max((dmg + 9) / 10).max(1);
+    let after = crate::class::after_defense(dmg, d);
     let after = if has(mask, PETRIFIED) { (after * 9 / 10).max(1) } else { after };
     if has(mask, CURSED) { after * 5 / 4 } else { after }
 }
@@ -353,6 +372,10 @@ mod tests {
         assert!(frozen(m(&[STASIS])) && boss_immune(STASIS) && !positive(UNSTABLE) && positive(INVULNERABLE));
         // Unstable: never further than 30 degrees off, the same every time for one aim, and
         // different aims stray differently.
+        assert_eq!(steer(Some(100), 0), Some(100));
+        assert_eq!(steer(Some(100), m(&[CONFUSED])), Some(100 + crate::fx::QUARTER));
+        assert_eq!(steer(None, m(&[CONFUSED])), None);
+        assert!(RULES[CONFUSED as usize].resist_x10 > 0 && !positive(BLIND));
         assert_eq!(aim(1000, 0), 1000);
         let mut seen = std::collections::BTreeSet::new();
         for a in (0..65536u32).step_by(97) {
@@ -368,5 +391,81 @@ mod tests {
         give(&mut s, WEAK, 10);
         assert_eq!(s[WEAK as usize], 30);
         assert_eq!(mask(&s), 1 << WEAK);
+    }
+
+    /// The whole damage pipeline against a second, plainly written model of the rules in
+    /// docs/ARCHITECTURE-SPEC.md ("Damage pipeline"): every combination of the effects that
+    /// touch damage, over a spread of hits and defences. Deterministic: no rolls.
+    #[test]
+    fn the_damage_pipeline_matches_its_written_order() {
+        let touching = [INVINCIBLE, INVULNERABLE, STASIS, ARMORED, ARMOR_BROKEN, EXPOSED, CURSED, PETRIFIED];
+        let model = |dmg: i32, def: i32, on: &dyn Fn(u8) -> bool| -> i32 {
+            // 1. Untouchable targets take nothing.
+            if on(INVINCIBLE) || on(INVULNERABLE) || on(STASIS) {
+                return 0;
+            }
+            // 2. Defence: Armor Broken removes it (and beats Armored); Armored is half again.
+            let mut d = def;
+            if on(ARMOR_BROKEN) {
+                d = d.min(0);
+            } else if on(ARMORED) {
+                d = d * 3 / 2;
+            }
+            // 3. Exposed takes 20 more off, below zero if need be.
+            if on(EXPOSED) {
+                d -= 20;
+            }
+            // 4. Subtract, but a tenth (rounded up) always lands, and never less than 1.
+            let floor = (dmg + 9) / 10;
+            let mut out = (dmg - d).max(floor).max(1);
+            // 5. Petrified takes a tenth less, 6. Cursed a quarter more. Rounded down.
+            if on(PETRIFIED) {
+                out = (out * 9 / 10).max(1);
+            }
+            if on(CURSED) {
+                out = out * 5 / 4;
+            }
+            out
+        };
+        let mut checked = 0;
+        for bits in 0..1u32 << touching.len() {
+            let mask = touching.iter().enumerate().filter(|(i, _)| bits >> i & 1 != 0).fold(0u32, |m, (_, &s)| m | 1 << s);
+            for dmg in [1, 2, 9, 10, 11, 37, 100, 250, 999, 5000] {
+                for def in [0, 1, 5, 19, 20, 21, 40, 75, 100, 400] {
+                    let want = model(dmg, def, &|s| has(mask, s));
+                    assert_eq!(damage_taken(dmg, def, mask), want, "dmg {dmg} def {def} mask {mask:#x}");
+                    // Bounds that must hold whatever is on: never negative, never more than
+                    // the raw hit with every worsening effect (Exposed's 20, then Curse).
+                    assert!(want >= 0 && want <= (dmg + 20) * 5 / 4);
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 256 * 100);
+        // The named cases of the directive's checklist.
+        let m = |s: &[u8]| s.iter().fold(0u32, |m, &x| m | 1 << x);
+        assert_eq!(damage_taken(100, 30, 0), 70, "defence");
+        assert_eq!(damage_taken(100, 500, 0), 10, "the floor");
+        assert_eq!(damage_taken(5, 500, 0), 1, "the floor rounds up");
+        assert_eq!(damage_taken(100, 0, 0), 100, "armour piercing passes DEF 0");
+        assert_eq!(damage_taken(100, 40, m(&[ARMORED])), 40);
+        assert_eq!(damage_taken(100, 40, m(&[ARMOR_BROKEN])), 100);
+        assert_eq!(damage_taken(100, 40, m(&[ARMORED, ARMOR_BROKEN])), 100, "broken beats armored");
+        assert_eq!(damage_taken(100, 40, m(&[EXPOSED])), 80);
+        assert_eq!(damage_taken(100, 10, m(&[EXPOSED])), 110, "exposed goes below zero");
+        assert_eq!(damage_taken(100, 40, m(&[CURSED])), 75, "curse after defence");
+        assert_eq!(damage_taken(100, 40, m(&[ARMORED, EXPOSED, CURSED])), 75, "60 - 20 = 40 DEF, 60 lands, x1.25");
+        // The attacker's side: Weak and Dazed zero the stat, they do not halve the result.
+        assert_eq!(attack(50, m(&[WEAK])), (0, 100));
+        assert_eq!(attack(50, m(&[WEAK, DAMAGING])), (0, 100), "weak beats damaging");
+        assert_eq!(attack(50, m(&[DAMAGING])), (50, 125));
+        assert_eq!(fire(50, 100, m(&[DAZED])), (0, 100));
+        assert_eq!(crate::class::attack_pct(0), 50);
+        assert_eq!(crate::class::attack_pct(50), 150);
+        // A weapon hit end to end, no rolls: 40 base at ATT 50 is 60; Damaging 75; against
+        // DEF 20 Armored (30) it is 45; Cursed 56.
+        let raw = 40 * crate::class::attack_pct(50) / 100;
+        let (_, pct) = attack(50, m(&[DAMAGING]));
+        assert_eq!(damage_taken(raw * pct / 100, 20, m(&[ARMORED, CURSED])), 56);
     }
 }

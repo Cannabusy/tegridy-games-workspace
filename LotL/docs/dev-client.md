@@ -28,7 +28,7 @@ weapons, abilities, items/loot, economy, server modifiers and boosts, realm and 
 | Realms | Plus the live realm table |
 | Dungeons | Plus open instances (players in, time left) and "Open a portal" (any dungeon, beside any player) |
 | Boosts | XP, Loot, Materials, Daily gold: multiplier and minutes, Start / Stop. Everyone is told in chat when one starts and ends |
-| Projectiles | Every shot in the pack: speed, life, hit size, pierce, ignores DEF, through walls, path (straight/wave/boomerang/accel/curve and its amount), shape, colour, picture (any shot picture in the pack, or none), picture size. Live preview stage |
+| Projectiles | Every shot in the pack: speed, life, hit size, pierce, ignores DEF, through walls, path (straight/wave/boomerang/accel/curve/loop/orbit with its amount, start delay, limit or radius), shape, colour, picture (any shot picture in the pack, or none), picture size. Live preview stage |
 | Enemies | Health %, XP reward, hit size, sight, boss, look (any skin); per phase: below-health, movement, distance, speed; per attack: projectile, count, spread, period, delay, aim, angle, damage. Preview of the phase's attack pattern; Spawn beside a player |
 | Players | Online list; Heal, Kick, Ban, Mute 1h / 1d / until lifted, Unmute, give gold (bank), give item by id, spawn an enemy or open a dungeon portal beside them; Announce to the world; lift a ban by name |
 | Items | "Open item viewer" (also on the sign-in screen, no server needed): see below |

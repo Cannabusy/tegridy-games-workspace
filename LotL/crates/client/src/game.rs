@@ -1016,7 +1016,7 @@ impl Game {
         }
         if !dead {
             for &(_, mv) in &self.pending {
-                p = walk_step(p, mv, speed, &self.map);
+                p = walk_step(p, status::steer(mv, self.smask()), speed, &self.map);
             }
         }
         if p != self.pos {
@@ -1209,7 +1209,7 @@ impl Game {
         if !alive {
             return sent;
         }
-        self.pos = walk_step(self.pos, mv, self.speed(), &self.map);
+        self.pos = walk_step(self.pos, status::steer(mv, self.smask()), self.speed(), &self.map);
 
         // The same attack and ability timing the server runs, so they show the instant they
         // are pressed. These bullets are for the eye: the server alone decides what was hit.

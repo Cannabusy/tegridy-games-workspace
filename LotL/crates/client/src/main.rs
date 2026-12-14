@@ -779,6 +779,7 @@ fn main() {
             if ev.hit(b'Z') {
                 turn = 0.0;
             }
+            render::REDUCE_FX.store(settings.reduce_fx, std::sync::atomic::Ordering::Relaxed);
             let camera = (turn.rem_euclid(1.0) * 65536.0) as u32 as u16;
             let tile = art.tile_px as f32;
             // The offset camera puts you low on the screen, so more of what lies ahead (up the
@@ -881,14 +882,19 @@ fn main() {
             let view = {
                 let a = camera as f32 / 65536.0 * std::f32::consts::TAU;
                 let k = lift / tile;
-                render::View::new(me.0 + a.sin() * k, me.1 - a.cos() * k, tile, view_w as f32, canvas.h as f32, camera)
+                // Drunk: only the picture sways a few degrees, slowly; steering and aim keep
+                // the true camera. Not with reduced screen effects.
+                let drunk = lw_shared::status::has(g.smask(), lw_shared::status::DRUNK) && !settings.reduce_fx;
+                let sway = if drunk { ((now * 1.3).sin() * 0.017 * 65536.0) as i32 } else { 0 };
+                render::View::new(me.0 + a.sin() * k, me.1 - a.cos() * k, tile, view_w as f32, canvas.h as f32, camera.wrapping_add(sway as u16))
             };
             render::world(&mut canvas, &art, g, &view, now, alpha, settings.player_alpha(), settings.hit_ring, settings.pet_alpha(), settings.shot_alpha(), settings.health_bars);
             if settings.chat_bubbles {
                 render::bubbles(&mut canvas, &art, g, &view, now, alpha, settings.chat_filter);
             }
-            if lw_shared::status::has(g.smask(), lw_shared::status::DARKNESS) {
-                render::darkness(&mut canvas, &view, me.0, me.1);
+            let blind = lw_shared::status::has(g.smask(), lw_shared::status::BLIND);
+            if blind || lw_shared::status::has(g.smask(), lw_shared::status::DARKNESS) {
+                render::darkness(&mut canvas, &view, me.0, me.1, blind);
             }
             meter.sprites = g.ents.len() + 1;
             meter.bullets = g.vols.iter().map(|v| v.live.count_ones() as usize).sum();

@@ -2091,3 +2091,17 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
   protocol or save change; `cargo build --release` no warnings; `cargo test --release
   --no-fail-fast` whole workspace, 17 test binaries all ok, 0 failed; dev client signed in to a
   local server (headless client joined it first); `lotl-dev --item-viewer` wrote 571 items.
+
+### 2026-12-14: phase 1, third slice (protocol 53)
+
+- `shot::Path`: `Accel` gains `delay` and `cap_x10`, `Curve` gains `delay` and `stop`, new
+  `Loop` and `Orbit`. Content keys in gameplay.md "Combat"; editor and dev client fields
+  (`path_c`). Test `delayed_capped_turning_looping_and_orbiting_paths`.
+- Fast bullets: the volley step checks the whole step against walls past 0.75 tile a tick.
+- `status::damage_taken` now calls `class::after_defense` (one floor rule), and the test
+  `the_damage_pipeline_matches_its_written_order` checks every combination.
+- Status ids 26-29 Confused (`status::steer`, server and client prediction), Blind, Drunk,
+  Hallucinating; `Settings::reduce_fx` ("Reduce screen effects"), `render::REDUCE_FX`.
+- Known limits: Drunk sways the picture only, so the cursor's aim is up to 6 degrees off what is
+  drawn while it lasts; the client still tests its own drawn bullets against walls by point.
+  Homing, beams, Hexed and the temporal effects are not built (see roadmap).

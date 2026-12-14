@@ -268,8 +268,18 @@ fn read_shot(o: &Json) -> Result<ShotDef, String> {
     let path = match one_of(&path, "kind", &PATH_NAMES, Some(0))? {
         1 => Path::Wave { amp_x100: int(&path, "width", 100.0, None, (0, 1000))? as i32, period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16 },
         2 => Path::Boomerang,
-        3 => Path::Accel { x10: int(&path, "tiles_per_s2", 10.0, None, (-2000, 2000))? as i32 },
-        4 => Path::Curve { deg_x10: int(&path, "deg_per_s", 10.0, None, (-7200, 7200))? as i32 },
+        3 => Path::Accel {
+            x10: int(&path, "tiles_per_s2", 10.0, None, (-2000, 2000))? as i32,
+            delay: int(&path, "delay_ticks", 1.0, Some(0), (0, 600))? as u16,
+            cap_x10: int(&path, "speed_limit", 10.0, Some(0), (0, 600))? as i32,
+        },
+        4 => Path::Curve {
+            deg_x10: int(&path, "deg_per_s", 10.0, None, (-7200, 7200))? as i32,
+            delay: int(&path, "delay_ticks", 1.0, Some(0), (0, 600))? as u16,
+            stop: int(&path, "turn_ticks", 1.0, Some(0), (0, 6000))? as u16,
+        },
+        5 => Path::Loop { size_x100: int(&path, "size", 100.0, None, (10, 6000))? as i32, period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16 },
+        6 => Path::Orbit { deg_x10: int(&path, "deg_per_s", 10.0, None, (-7200, 7200))? as i32, radius_x100: int(&path, "radius", 100.0, None, (10, 6000))? as i32 },
         _ => Path::Straight,
     };
     Ok(ShotDef {
@@ -862,8 +872,28 @@ impl Content {
                         Path::Straight => obj(vec![("kind", s("straight"))]),
                         Path::Wave { amp_x100, period } => obj(vec![("kind", s("wave")), ("width", n(amp_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))]),
                         Path::Boomerang => obj(vec![("kind", s("boomerang"))]),
-                        Path::Accel { x10 } => obj(vec![("kind", s("accel")), ("tiles_per_s2", n(x10 as f64 / 10.0))]),
-                        Path::Curve { deg_x10 } => obj(vec![("kind", s("curve")), ("deg_per_s", n(deg_x10 as f64 / 10.0))]),
+                        Path::Accel { x10, delay, cap_x10 } => {
+                            let mut f = vec![("kind", s("accel")), ("tiles_per_s2", n(x10 as f64 / 10.0))];
+                            if delay > 0 {
+                                f.push(("delay_ticks", n(delay as f64)));
+                            }
+                            if cap_x10 > 0 {
+                                f.push(("speed_limit", n(cap_x10 as f64 / 10.0)));
+                            }
+                            obj(f)
+                        }
+                        Path::Curve { deg_x10, delay, stop } => {
+                            let mut f = vec![("kind", s("curve")), ("deg_per_s", n(deg_x10 as f64 / 10.0))];
+                            if delay > 0 {
+                                f.push(("delay_ticks", n(delay as f64)));
+                            }
+                            if stop > 0 {
+                                f.push(("turn_ticks", n(stop as f64)));
+                            }
+                            obj(f)
+                        }
+                        Path::Loop { size_x100, period } => obj(vec![("kind", s("loop")), ("size", n(size_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))]),
+                        Path::Orbit { deg_x10, radius_x100 } => obj(vec![("kind", s("orbit")), ("deg_per_s", n(deg_x10 as f64 / 10.0)), ("radius", n(radius_x100 as f64 / 100.0))]),
                     };
                     let mut f = vec![("id", s(&d.id)), ("name", s(&d.name)), ("speed", n(d.speed_x10 as f64 / 10.0)), ("life_ticks", n(d.life as f64)), ("radius", n(d.radius_x10 as f64 / 10.0))];
                     f.extend([("shape", s(SHAPE_NAMES[SHAPES.iter().position(|x| *x == d.shape).unwrap_or(0)])), ("color", hex(d.color)), ("path", path)]);

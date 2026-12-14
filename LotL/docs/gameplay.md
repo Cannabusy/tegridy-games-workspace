@@ -176,6 +176,16 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - Hit circle 0.34 tiles (`CHAR_HIT_X100` 34); a character's position is the middle of its body.
 - **No PvP** (`PVP_ENABLED = false`): shots pass through players. The old 1v1 lock and PvP code
   sits behind the switch.
+- **Shot paths** (`shot::Path`, one pure function of the tick for server and client):
+  straight, wave, boomerang, accel (`tiles_per_s2`, optional `delay_ticks` and `speed_limit`:
+  a top speed when speeding up, a floor when slowing), curve (`deg_per_s`, optional
+  `delay_ticks` and `turn_ticks`, then straight on), loop (a figure of eight through the
+  muzzle: `size`, `period_ticks`) and orbit (`radius`, `deg_per_s`). Old content flies exactly
+  as before. A bullet moving over three quarters of a tile a tick has its whole step checked
+  against walls, so nothing fast skips over one. Not built: homing and beams, which need
+  bullets that carry state (planned with the phase 2 building blocks).
+- **Damage order** is written in ARCHITECTURE-SPEC.md "Damage pipeline" and held by the test
+  `the_damage_pipeline_matches_its_written_order` (25,600 cases against a second model).
 - A shot in `content/world.json` can carry `"armor_pierce": true` (its damage ignores DEF, for
   players' and enemies' bullets alike) and `"passes_cover": true` (flies through walls). Both are
   flags in the dev client's Projectiles tab. No shipped shot uses them yet (phase 3 and 4 of
@@ -197,7 +207,7 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 
 ## Status effects (`shared/src/status.rs`)
 
-26 effects: Armored, Berserk, Damaging, Energized, Healing, Speedy, Inspired, Invincible; Armor
+30 effects: Armored, Berserk, Damaging, Energized, Healing, Speedy, Inspired, Invincible; Armor
 Broken, Bleeding, Cursed, Dazed, Exposed, Quiet, Sick, Silenced, Slowed, Stunned, Weak,
 Paralyzed; Invisible; and from the 2026-12-13 master audit (protocol 52): **Stasis** (monsters
 only: cannot act or be hurt; then immune to it for `STASIS_IMMUNE_SECS` 4 s; bosses immune; the
@@ -208,7 +218,14 @@ server because the offset comes from the aim alone), **Darkness** (the client bl
 everything past ~3 tiles, `render::darkness`). Any of them can be an enemy attack's
 `"inflict"` (`"unstable"`, `"darkness"`, `"petrified"`). **In combat**: for
 `status::IN_COMBAT_SECS` 7 s after being hit, Vitality heals at half speed (not a status chip).
-Not built: Confused, Blind, Hexed, Drunk, Hallucinating (see the master audit). Rules are shared so the client predicts them. Sources: abilities, enemy
+Protocol 53 adds **Confused** (movement goes a quarter turn off the steering,
+`status::steer`, predicted; 3 s at most, then 4 s resisted), **Blind** (Darkness down to a tile
+and a half; 4 s), **Drunk** (only the picture sways; 8 s) and **Hallucinating** (enemies wear
+other enemies' looks; 8 s). Settings > **Reduce screen effects** turns off the sway and the
+swapped looks only; the chips still show and no rule changes (Darkness, Blind, Confused and
+Unstable are rules, so the setting never touches them). Not built: Hexed (needs the phase 2
+transformation system), Time Lock, Temporal Slow, Temporal Banish. The status mask is 32 bits:
+30 are used, so it must widen to 64 before those four are added. Rules are shared so the client predicts them. Sources: abilities, enemy
 `"inflict"` in enemies.json, weapon procs, tinctures (Fury = Damaging, Warding = Armored).
 **Immunities** are each enemy's own: `"immune": ["stunned", ...]` on an enemy in enemies.json
 and on any of its phases (`MonsterDef::immune_to`). A boss without the list keeps

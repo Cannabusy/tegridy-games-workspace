@@ -90,7 +90,12 @@ file mapping: [asset-mapping.md](asset-mapping.md).
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
    Unstable, Darkness, in-combat regeneration (knobs), armour-piercing and wall-passing shots,
    per-effect crowd-control durations and resistance windows, per-enemy and per-phase
-   immunities. Open: configurable status rules (stacks, ticks, cleanse), Blind, Confused, Hexed, Drunk, Hallucinating with accessibility settings, Time
+   immunities. Protocol 53: Confused, Blind, Drunk, Hallucinating with the Reduce screen effects
+   setting; delayed acceleration with speed limits, delayed and stopping turns, loop and
+   orbit paths; fast bullets no longer skip walls; the full damage pipeline test. Open:
+   homing and beams (stateful bullets, with phase 2), Hexed (phase 2 transformations), Time
+   Lock / Temporal Slow / Banish (need a 64-bit status mask), status rules as content data
+   (stacks, ticks, cleanse). Listed again below as first written: Blind, Confused, Hexed, Drunk, Hallucinating with accessibility settings, Time
    Lock / Temporal Slow / Temporal Banish, delayed acceleration and speed limits, delayed and
    stopping turns, homing, parametric paths, beams, swept collision, a deterministic test of
    the whole damage pipeline with documented order and rounding, regen knobs.

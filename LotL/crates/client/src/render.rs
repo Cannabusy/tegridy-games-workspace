@@ -55,9 +55,13 @@ impl View {
 
 /// Darkness (`status::DARKNESS`): everything further than a few tiles from the character goes
 /// black, with a dimmer band at the edge. Drawn over the world and under the HUD.
-pub fn darkness(c: &mut Canvas, view: &View, x: f32, y: f32) {
+/// With reduced screen effects (Settings): Drunk does not sway the view and Hallucinating does
+/// not swap what enemies look like. Both still show their chip. Set every frame by `main`.
+pub static REDUCE_FX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn darkness(c: &mut Canvas, view: &View, x: f32, y: f32, blind: bool) {
     let (px, py) = view.at(x, y);
-    let (clear, dim) = (view.tile * 3.0, view.tile * 4.2);
+    let (clear, dim) = if blind { (view.tile * 1.5, view.tile * 2.2) } else { (view.tile * 3.0, view.tile * 4.2) };
     let (w, h) = (view.w as i32, view.h as i32);
     const BAND: i32 = 3;
     let mut row = 0;
@@ -478,7 +482,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Monster(e, id) => {
                 let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
                 let def = g.content.monster(r.kind());
-                let skin = def.skin as usize;
+                // Hallucinating: each enemy wears some other enemy's look (the same one for
+                // as long as it lasts). Its size, health and attacks are its own.
+                let swap = lw_shared::status::has(g.smask(), lw_shared::status::HALLUCINATING) && !REDUCE_FX.load(std::sync::atomic::Ordering::Relaxed);
+                let skin = if swap { g.content.monsters[(*id as usize).wrapping_mul(7919) % g.content.monsters.len()].skin as usize } else { def.skin as usize };
                 let bob_tiles = g.content.skins.get(skin).map_or(0.0, |k| k.bob_x100 as f32 / 100.0);
                 let bob = if r.stunned() { 0.0 } else { ((now * 3.0 + *id as f64).sin() as f32) * bob_tiles * v.tile };
                 let flash = ((1.0 - (now - e.hit_at) / 0.12).clamp(0.0, 1.0) * 220.0) as u32;

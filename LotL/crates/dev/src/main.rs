@@ -1024,9 +1024,15 @@ fn shots(ui: &mut Ui, fonts: &Fonts, d: &Data, v: &mut View, out: &mut Vec<DevRe
         let label = match (f.key, path) {
             ("path_a", 1) => "Wave width",
             ("path_a", 3) => "Acceleration",
-            ("path_a", 4) => "Turn",
-            ("path_a", _) | ("path_b", 0 | 2 | 3 | 4) => continue,
+            ("path_a", 4 | 6) => "Turn",
+            ("path_a", 5) => "Loop size",
+            ("path_a", _) | ("path_b", 0 | 2 | 6) | ("path_c", 0 | 1 | 2 | 5) => continue,
+            ("path_b", 3 | 4) => "Starts after",
+            ("path_b", 5) => "Loop period",
             ("path_b", _) => "Wave period",
+            ("path_c", 3) => "Speed limit",
+            ("path_c", 4) => "Turns for",
+            ("path_c", _) => "Radius",
             ("size", _) if s.sprite.is_none() => continue,
             _ => f.label,
         };

@@ -370,7 +370,7 @@ impl Edit {
         ui.heading("Flight");
         ui.toggle("Pierces", &mut d.pierce);
         let mut kind = d.path.index();
-        if ui.choice("Path", &mut kind, &["Straight", "Wave", "Boomerang", "Speeds up or slows", "Curves"]) {
+        if ui.choice("Path", &mut kind, &["Straight", "Wave", "Boomerang", "Speeds up or slows", "Curves", "Figure of eight", "Orbits"]) {
             d.path = Path::of(kind);
         }
         match &mut d.path {
@@ -379,13 +379,25 @@ impl Edit {
                 num!(ui, "Period", *period, (2, 600), 1, 1, "ticks a weave");
                 ui.note("Every other bullet weaves the opposite way.", MUTE);
             }
-            Path::Accel { x10 } => {
+            Path::Accel { x10, delay, cap_x10 } => {
                 num!(ui, "Change", *x10, (-2000, 2000), 5, 10, "tiles/s each second");
-                ui.note("Negative slows it to a stop.", MUTE);
+                num!(ui, "Starts after", *delay, (0, 600), 1, 1, "ticks");
+                num!(ui, "Speed limit", *cap_x10, (0, 600), 5, 10, "tiles/s (0: none)");
+                ui.note("Negative slows it to the limit, or to a stop.", MUTE);
             }
-            Path::Curve { deg_x10 } => {
+            Path::Curve { deg_x10, delay, stop } => {
                 num!(ui, "Turns", *deg_x10, (-7200, 7200), 50, 10, "degrees a second");
+                num!(ui, "Starts after", *delay, (0, 600), 1, 1, "ticks");
+                num!(ui, "Turns for", *stop, (0, 6000), 1, 1, "ticks (0: for good)");
                 ui.note("Every other bullet turns the opposite way.", MUTE);
+            }
+            Path::Loop { size_x100, period } => {
+                num!(ui, "Size", *size_x100, (10, 6000), 10, 100, "tiles");
+                num!(ui, "Period", *period, (2, 600), 1, 1, "ticks a loop");
+            }
+            Path::Orbit { deg_x10, radius_x100 } => {
+                num!(ui, "Turns", *deg_x10, (-7200, 7200), 50, 10, "degrees a second");
+                num!(ui, "Radius", *radius_x100, (10, 6000), 10, 100, "tiles");
             }
             Path::Boomerang => ui.note("Flies out for half its life, then back.", MUTE),
             Path::Straight => {}
