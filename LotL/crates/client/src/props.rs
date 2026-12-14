@@ -173,6 +173,9 @@ pub struct Props {
     pub teleport: Option<Prop>,
     pub sparkle: Option<Prop>,
     pub coins: Option<Prop>,
+    /// Ore veins and the coal seam standing in the realms, a frame per node kind
+    /// (`tools/make_veins.py`).
+    pub veins: Option<Prop>,
     /// The hideout's crafting stations (Austin's sheets, `tools/import_stations.py`): every
     /// "st-" entry of the index, by name without the prefix.
     pub stations: Vec<(String, Prop)>,
@@ -251,6 +254,7 @@ impl Props {
             teleport: read("pt-teleport", 2.6),
             sparkle: read("sparkle", 2.0),
             coins: read("coins", 0.9),
+            veins: read("veins", 1.8),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
         }
     }
@@ -261,7 +265,7 @@ impl Props {
                 p.rescale(tile_px);
             }
         }
-        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.hideout].into_iter().chain(self.keepers.iter_mut()).flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.veins, &mut self.hideout].into_iter().chain(self.keepers.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
         for (_, p) in self.stations.iter_mut().chain(self.dummies.iter_mut()) {

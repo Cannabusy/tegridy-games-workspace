@@ -58,8 +58,10 @@ Character screen order: `PLAYABLE`.
   Each has three more styles (`class::ABILITY_STYLES`). `Ability::blink` is new (a step toward
   the cursor that stops at walls). New ability families 12-20 have ids at `item::ABILITY4`
   (0x150-0x19F, stepping round the low bytes the first stackables own); the Wand is weapon
-  family 11 (0x140-0x147). Stand-in sprites are enemy skins (`content::CLASS_SKINS`); icons
-  are Claude's picks from Austin's packs (`tools/import_class_icons.py`), none for Sheath.
+  family 11 (0x140-0x147). Stand-in sprites are Herosmith characters ("hero-*" skins in
+  `content::CLASS_SKINS`, 2026-12-14; which one each class wears is in
+  [asset-mapping.md](asset-mapping.md)); icons are Claude's picks from Austin's packs
+  (`tools/import_class_icons.py`), none for Sheath (no sheath art in any pack yet).
 - **Audit against the reference's maxed stats, all twenty (2026-12-13)**: level-20 average +
   elixirs is now within 15% (or 8 points) of the matching reference class on every stat,
   except: Death Knight DEF 30 (Warrior 25; it is the heavy one), Soldier and Sheriff (no
@@ -80,9 +82,9 @@ Character screen order: `PLAYABLE`.
 
   Their weapons and abilities are families 8-11 on the second id page (`item::FAMILY3_BASE`
   0x110, sixteen ids a family number). Names are the ones staged in Austin's item viewer;
-  icons from his packs (cloaks have none yet: painted placeholder). Sprites are stand-ins
-  (`content::CLASS_SKINS`: renegade caster, renegade assassin, bowman, the old Hunter) until
-  Austin makes theirs. Divine weapons of the new families have no awakened signature yet.
+  icons from his packs (Cloak T0-T8 + UT since 2026-12-14, `tools/import_cloak_icons.py`, tier
+  order Claude's proposal). Sprites are Herosmith stand-ins (`content::CLASS_SKINS`, see
+  [asset-mapping.md](asset-mapping.md)) until Austin makes theirs. Divine weapons of the new families have no awakened signature yet.
   New status **Invisible** (`status::INVISIBLE`, 20): monsters neither keep nor pick an
   invisible target; bosses see through it.
 - **Retired 2026-12-13 (Austin): Hunter and Riot Officer.** Rows 6 and 7 above are kept only
@@ -367,6 +369,8 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   and the tile (`gather::node_at`), so server and clients agree with nothing sent. Ore veins on
   open ground, one tile in 600 (C); fishing spots on shallow water by a shore, one in 40 (C).
   About 75 veins and 15-20 spots a realm.
+  In the world a vein or coal seam is a mossy boulder with its ore in it (`props/veins.png`,
+  `tools/make_veins.py`, 2026-12-14); a fishing spot still shows its icon.
 - **Vein metal by danger ring**: `ring_metal(ring) = (ring - 1) * 2 / 3`, so copper by the glade
   and riftstone at the rim; a vein is its ring's best metal or one of the two below. One vein in
   seven from ring 5 out is a coal seam. Metals: Copper, Iron, Silver, Gold, Cobalt, Crimsonite,

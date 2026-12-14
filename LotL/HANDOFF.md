@@ -2034,3 +2034,20 @@ window on players), `status::LOCKS` (no chaining of different locks), `"immune"`
 enemy and per phase (`MonsterDef::immune`, `Phase::immune`, `immune_to`), knobs `combat_regen`
 and `combat_secs` (two new knob indices before the per-class ones). Tests in
 `shared/src/status.rs` and `kernel/tests/status.rs`.
+
+### 2026-12-14: art from Austin's asset archive (no protocol change)
+
+Austin consolidated his art into archives in the project files (not in git); rules and the
+full original -> production mapping are in `docs/asset-mapping.md`.
+- The fourteen classes of 2026-12-13 now wear Herosmith characters instead of enemy skins:
+  skins `hero-<class>` (`content::CLASS_SKINS`), built by `tools/import_art.py` from the Knights
+  and Survivors zips and the layered Ranger pack (`tools/compose_ranger.py` stacks look +
+  weapon layers into flat sheets and crops 224 -> 128 px cells, 192 for the spear). New clip
+  tables `HS_KNIFE`, `HS_THROW`, `HS_BARE`; `trim` cuts a spinning sword attack to 2 frames.
+- Ore veins and coal seams draw as a boulder with their ore in it (`props/veins.png` from
+  `tools/make_veins.py`, `Props::veins`, `client/src/gather.rs` `draw`); fishing spots keep
+  their icon.
+- Cloak T0-T8 + UT icons (`tools/import_cloak_icons.py`, order is Claude's proposal).
+- Open for Austin: T7-T10/UT icons still tinted for several families, no Sheath art.
+- Checked headless: character screen (all twenty), Necromancer and Knight in a realm, veins at
+  `--size 2560x1369`.

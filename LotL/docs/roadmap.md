@@ -77,6 +77,11 @@ equipment swapping (active abilities, summons, forms, cooldowns, set bonuses, pr
 projectile limits), alternative families dropping from T2-T3, Rogue + Crossbow and Assassin +
 Katana as experiments to test, a missing-asset manifest checked against the art archives.
 
+**Art from Austin's asset archive (2026-12-14)**: Herosmith stand-ins for the fourteen new
+classes, Cloak icons, ore vein world art. Still waiting on Austin: T7-T10/UT icons for the
+families that show tinted T6 art, Sheath icons (no art), real class sprites. Status and the
+file mapping: [asset-mapping.md](asset-mapping.md).
+
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
    Unstable, Darkness, in-combat regeneration (knobs), armour-piercing and wall-passing shots,
    per-effect crowd-control durations and resistance windows, per-enemy and per-phase

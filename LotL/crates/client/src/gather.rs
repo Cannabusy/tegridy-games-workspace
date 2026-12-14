@@ -73,7 +73,11 @@ pub fn draw(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, node: Node,
     let spent = g.gathering.is_spent(node.x, node.y, now);
     let look = if spent { Look { alpha: 90, ..Look::PLAIN } } else { Look::PLAIN };
     let top = sy - (0.95 * t) as i32;
+    // Veins and the coal seam: a boulder with the ore in it (`tools/make_veins.py`); the
+    // fishing spot, or a vein with no art, draws its icon.
+    let vein = art.props.veins.as_ref().filter(|p| (node.kind as usize) < p.frames());
     match art.named_icon(&icon_key(node.kind)) {
+        _ if vein.is_some() => vein.unwrap().draw(c, node.kind as usize, sx, sy + (0.25 * t) as i32, t, 1.0, &look),
         Some(s) => c.blit_scaled(s, sx, sy - (0.4 * t) as i32, t / 28.0, &look),
         None => c.disc(sx as f32, sy as f32 - 0.3 * t, 0.3 * t, if node.kind == ga::FISHING_SPOT { 0x6FB6E8 } else { 0x9A8F80 }, if spent { 90 } else { 255 }),
     }
