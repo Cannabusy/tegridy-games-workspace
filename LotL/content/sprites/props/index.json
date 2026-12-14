@@ -1668,5 +1668,18 @@
   "fps": 13,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-stilled-sundial": {
+  "file": "props/dv-stilled-sundial.png",
+  "frames": 19,
+  "w": 46,
+  "h": 96,
+  "anchor": [
+   23,
+   88
+  ],
+  "fps": 14,
+  "tiles": 1.6,
+  "fit": false
  }
 }

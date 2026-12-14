@@ -524,6 +524,33 @@
         {"item": "charm-heart-of-the-elder-oak", "per_1000": 6, "from": "thornmother-everspring"},
         {"item": "ring-ring-of-the-hunt", "per_1000": 6, "from": "bramblewarden"}
       ]
+    },
+    {
+      "id": "the-last-noon",
+      "name": "The Last Noon",
+      "tier": 7,
+      "danger": 9,
+      "minion": "noon-raptor",
+      "boss": "solgarath-last-noon",
+      "dropped_by": ["sun-wyrm"],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "event": true,
+      "color": "#FFC040",
+      "minions": ["sunstalker", "spitfang", "sunhorn"],
+      "elites": ["ashjaw"],
+      "style": "den",
+      "portal": "ember",
+      "objective": {"device": "stilled-sundial", "count": 3},
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-17", "per_1000": 4},
+        {"item": "bow-shattered-sky", "per_1000": 5},
+        {"item": "scepter-skybreaker", "per_1000": 5},
+        {"item": "leather-dustwalker-coat", "per_1000": 5},
+        {"item": "shield-disc-of-ra", "per_1000": 6, "from": "solgarath-last-noon"},
+        {"item": "quiver-quiver-of-falling-stars", "per_1000": 6, "from": "ashjaw"}
+      ]
     }
   ],
   "pois": [
@@ -832,7 +859,8 @@
     {"id": "black-ice", "name": "Black Ice", "color": "#B8E0FF", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "slowed", "secs": 2}}},
     {"id": "vow-candle", "name": "Vow Candle", "color": "#FFD27A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "unwilting-bloom", "name": "Unwilting Bloom", "color": "#FF9AD0", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "pollen-haze", "name": "Pollen Haze", "color": "#E8E070", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "weak", "secs": 2}}}
+    {"id": "pollen-haze", "name": "Pollen Haze", "color": "#E8E070", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "weak", "secs": 2}}},
+    {"id": "stilled-sundial", "name": "Stilled Sundial", "color": "#FFE080", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -934,7 +962,8 @@
     {"item": "shield-unbroken-wall", "boss": "golem-prime-forge", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "shield-templars-shield", "forge_tier": 2},
     {"item": "staff-yesterday", "boss": "rimefather-enthroned", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "staff-archmage-staff", "forge_tier": 2},
     {"item": "sword-oathkeeper", "boss": "vaela-unwed", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "sword-knightly-longsword", "forge_tier": 2},
-    {"item": "charm-heart-of-the-elder-oak", "boss": "thornmother-everspring", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "charm-charm-of-the-grove", "forge_tier": 2}
+    {"item": "charm-heart-of-the-elder-oak", "boss": "thornmother-everspring", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "charm-charm-of-the-grove", "forge_tier": 2},
+    {"item": "bow-shattered-sky", "boss": "solgarath-last-noon", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "bow-warbow", "forge_tier": 2}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -999,6 +1028,8 @@
     {"id": "vow-25", "name": "Clear The Broken Vow 25 times", "kind": "dungeon", "of": "the-broken-vow", "count": 25, "title": "Vowbreaker"},
     {"id": "vaela-50", "name": "Slay Vaela 50 times", "kind": "boss", "of": "vaela-unwed", "count": 50, "title": "Heartmender"},
     {"id": "everspring-25", "name": "Clear The Everspring 25 times", "kind": "dungeon", "of": "the-everspring", "count": 25, "title": "Seasonturner"},
-    {"id": "thornmother-50", "name": "Slay the Thornmother 50 times", "kind": "boss", "of": "thornmother-everspring", "count": 50, "title": "Thornbreaker"}
+    {"id": "thornmother-50", "name": "Slay the Thornmother 50 times", "kind": "boss", "of": "thornmother-everspring", "count": 50, "title": "Thornbreaker"},
+    {"id": "noon-25", "name": "Clear The Last Noon 25 times", "kind": "dungeon", "of": "the-last-noon", "count": 25, "title": "Sundowner"},
+    {"id": "solgarath-50", "name": "Slay Solgarath 50 times", "kind": "boss", "of": "solgarath-last-noon", "count": 50, "title": "Dusk-Bringer"}
   ]
 }

@@ -9252,6 +9252,281 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "noon-raptor",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        47
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 27,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "dino-red-raptor-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "dino-red-raptor-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "dino-red-raptor-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "dino-red-raptor-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "sunstalker",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        45
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 22,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "dino-velociraptor-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "dino-velociraptor-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "dino-velociraptor-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "dino-velociraptor-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "spitfang",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        47
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 22,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "dino-dilophosaurus-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "dino-dilophosaurus-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "dino-dilophosaurus-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "dino-dilophosaurus-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "sunhorn",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        81
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 30,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "dino-armored-triceratops-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "dino-armored-triceratops-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "dino-armored-triceratops-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "dino-armored-triceratops-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "ashjaw",
+      "cell": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        74
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 20,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Idle",
+        "die": "Idle"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "dino-armored-t-rex-idle.png",
+          "frames": 8,
+          "fps": 7,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "dino-armored-t-rex-walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "dino-armored-t-rex-run.png",
+          "frames": 8,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "dino-armored-t-rex-attack.png",
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -10823,6 +11098,66 @@
         {
           "folder": "chars/bramblewarden",
           "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "noon-raptor",
+      "rig": "noon-raptor",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFE8C8",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "sunstalker",
+      "rig": "sunstalker",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFF0D0",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "spitfang",
+      "rig": "spitfang",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "sunhorn",
+      "rig": "sunhorn",
+      "scale": 1.0,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFE0B0",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "ashjaw",
+      "rig": "ashjaw",
+      "scale": 1.15,
+      "layers": [
+        {
+          "folder": "pets",
+          "tint": "#FFD8A8",
           "gain": 1
         }
       ]

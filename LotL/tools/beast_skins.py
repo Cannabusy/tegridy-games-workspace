@@ -18,6 +18,12 @@ PICKS = [
     # Rimefather's Hall (event dungeon, Register 3 M5)
     ("snowpelt-tiger", "beast-white-tiger", 1.7, "#F4FAFF", 100),
     ("hoarfang", "beast-polar-bear", 2.8, "#E8F4FF", 115),
+    # The Last Noon (Solgarath's own, event dungeon): the dinosaur sheets, sun-warmed.
+    ("noon-raptor", "dino-red-raptor", 1.2, "#FFE8C8", 100),
+    ("sunstalker", "dino-velociraptor", 1.1, "#FFF0D0", 100),
+    ("spitfang", "dino-dilophosaurus", 1.5, "#FFFFFF", 100),
+    ("sunhorn", "dino-armored-triceratops", 2.0, "#FFE0B0", 100),
+    ("ashjaw", "dino-armored-t-rex", 3.0, "#FFD8A8", 115),
 ]
 
 def feet_and_height(path):

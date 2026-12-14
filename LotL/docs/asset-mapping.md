@@ -371,5 +371,11 @@ The Everspring (the Thornmother's own, 2026-12-14): Austin's 4-facing 2d-art pac
 `tribal-shaman` skin. Devices `unwilting-bloom` nature/sprout-burst, `pollen-haze`
 nature/pollen-drift (fitted, the hazard).
 
+The Last Noon (Solgarath's own, 2026-12-14): dinosaur pet sheets through `tools/beast_skins.py`
+(nothing copied): `noon-raptor` (red raptor), `sunstalker` (velociraptor), `spitfang`
+(dilophosaurus), `sunhorn` (armoured triceratops), `ashjaw` (armoured T-rex, the miniboss).
+Solgarath keeps the event boss's `dragon-knight` skin. Device `stilled-sundial` is PVFX
+holy/divine-beam; the hazard reuses `scorch`.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

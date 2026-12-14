@@ -1280,7 +1280,7 @@ Loot: every looter (damage threshold as usual) gets two boss pieces and a 35% eg
 egg chance is 60%. Everyone who shared the kill gets 300 pass points. The boss's own dungeon
 opens where it fell, for two minutes (Register 3 M5, protocol 97; [world.md](world.md#dungeons-shareddungeonrs-densrs-contentworldjson-dungeons)):
 Titan's Breach, The Dread Court, The Prime Foundry, Rimefather's Hall, The Broken Vow (Vaela's),
-The Everspring (the Thornmother's); Solgarath's and the Hollow Harvester's are next. Start, kill and leaving
+The Everspring (the Thornmother's), The Last Noon (Solgarath's); the Hollow Harvester's is left. Start, kill and leaving
 are one `[Event]` chat line each (`World::news`, drained by the server), naming the realm by
 its name. The client shows a short banner (boss name, health %, time left; season colour) at the
 top of the view only in the boss's own realm, and hides it once the boss is in sight: then the

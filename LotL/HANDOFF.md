@@ -3000,3 +3000,11 @@ Plant1 and Golem2 art (Bramblewarden miniboss; The Thornmother, Keeper of the Ev
 boss), Unwilting Bloom objective, Pollen Haze hazard, the Wild Hunt set and Heart of the Elder
 Oak as loot, blueprint and Forge Plan 16 (`item::PLANS` 16), two feats. Left: Solgarath, the
 Hollow Harvester.
+
+## The Last Noon: Solgarath's own dungeon (2026-12-14, main chat, protocol 106)
+
+main-chat-work-log.md section 23. Seventh world event boss dungeon (Register 3 M5): danger 9,
+opens only where Solgarath falls in Sunfire. Six new enemies on the dinosaur pet sheets (Ashjaw,
+the Noon Tyrant miniboss; Solgarath, the Sun That Would Not Set boss), Stilled Sundial
+objective, falling-sky Untiered loot, blueprint and Forge Plan 17 (`item::PLANS` 17), two
+feats. The Hollow Harvester's dungeon is left, at Austin's P3 (after the stability pass).

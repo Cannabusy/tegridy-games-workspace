@@ -567,3 +567,33 @@ dv-pollen-haze}.png` and `index.json`, `art-src/small/{plants,golems}`,
 `tools/{import_small,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
 asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5), protocol.md
 (105), content-status.md. Drop calculator rebuilt. No release.
+
+## 23. The Last Noon: Solgarath's own dungeon (2026-12-14, Register 3 M5, protocol 106)
+
+Seventh of eight world event boss dungeons: Sunfire's Solgarath (`sun-wyrm`). Austin then put
+the last one (the Hollow Harvester's) at P3, after the stability pass (21:46 UTC), so dungeon
+work pauses here.
+
+- **Dungeon** `the-last-noon` (tier 7, danger 9, den, ember portal, colour #FFC040):
+  `"event": true`, `dropped_by: ["sun-wyrm"]`, opens only where Solgarath falls as the world
+  event (Sunfire, Jun 21-Jul 20). Objective: turn three Stilled Sundials (new device
+  `stilled-sundial`). Hazard: the existing `scorch`.
+- **Enemies** (6 new rows on the dinosaur pet sheets via `tools/beast_skins.py`): Noon Raptor,
+  Sunstalker, Spitfang (sickening bile), Sunhorn; miniboss Ashjaw, the Noon Tyrant (armoured
+  T-rex; two phases, calls Noon Raptors, stagger); boss Solgarath, the Sun That Would Not Set
+  (the event boss's `dragon-knight` skin; four phases like its peers: guarded Spitfangs and
+  scorch at 75%, a shield at 45%, Sunhorns at 20%; enrage 240 s; stagger).
+- **Loot** (Untiered pieces that dropped nowhere): Shattered Sky, Skybreaker, Dustwalker Coat;
+  Ashjaw drops the Quiver of Falling Stars, Solgarath the Disc of Ra; Forge Plan 17. Lore riff:
+  the falling sky the great beasts never saw.
+- **Blueprint 17**: Shattered Sky from Solgarath (10 kills, gold, 25 ingots, 25 essence, Warbow,
+  forge tier 2). `item::PLANS` 17, protocol 106.
+- **Feats**: Clear The Last Noon 25 times (Sundowner), Slay Solgarath 50 times (Dusk-Bringer).
+- **Tests**: encounters, dungeon_runs, journey (seven event dungeons).
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/props/{dv-stilled-sundial.png,
+index.json}`, `art-src/vfx/pvfx/holy/divine-beam`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (106), `kernel/tests/{encounters,dungeon_runs,journey}.rs`,
+`tools/{beast_skins,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, consolidated-requirements.md (M5), protocol.md (106), content-status.md.
+Drop calculator rebuilt. No release.

@@ -97,6 +97,8 @@ DEVICES = [
     # The Everspring (the Thornmother): blooms that will not wilt, and her pollen.
     ("unwilting-bloom", "nature/sprout-burst", False, 1.2),
     ("pollen-haze", "nature/pollen-drift", True, 1.0),
+    # The Last Noon (Solgarath): sundials stilled under a sun that would not set.
+    ("stilled-sundial", "holy/divine-beam", False, 1.6),
 ]
 
 
