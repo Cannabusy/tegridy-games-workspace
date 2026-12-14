@@ -185,7 +185,7 @@ fn set_gear(w: &World, id: &str) -> [item::Gear; 4] {
 #[test]
 fn every_class_has_one_set_it_can_wear_whole() {
     let content = lw_kernel::content::Content::shipped();
-    assert_eq!(content.sets.len(), 20);
+    assert_eq!(content.sets.len(), 32);
     for &c in PLAYABLE.iter() {
         let whole: Vec<&str> = content
             .sets
@@ -305,4 +305,67 @@ fn a_kill_proc_never_feeds_itself() {
     }
     assert!(w.monsters[other as usize].hp <= 0, "the pool killed it");
     assert_eq!(pools(&w), 1, "and left no pool of its own");
+}
+
+#[test]
+fn shared_rings_and_sets_fit_every_class() {
+    let content = lw_kernel::content::Content::shipped();
+    // Twenty shared rings on their own id, each read back as itself.
+    let rings: Vec<item::Gear> = (item::UT_RINGS_PER_ID..).map_while(|n| item::ut(item::RING, item::UT_RING_KIND, n)).collect();
+    assert_eq!(rings.len(), 20);
+    for (n, &g) in rings.iter().enumerate() {
+        let it = item::item(g).unwrap();
+        assert_eq!((it.id, it.ut_n() as usize, it.untiered(), item::def_gear(item::def_id(g))), (item::UT_RING_ID_2, 20 + n, true, g));
+        assert!(PLAYABLE.iter().all(|&c| it.fits(c, item::RING) && item::ut_for(c).contains(&g)), "{} fits everyone", it.name());
+    }
+    assert_eq!(item::item(rings[0]).unwrap().name(), "Heart of the Mountain");
+    // The first ring id does not read past its twenty.
+    assert!(item::ut(item::RING, item::UT_RING_KIND, 40).is_none());
+    // Twelve shared sets: the ring and the armour of the wearer's own kind complete one.
+    let shared: Vec<_> = content.sets.iter().filter(|s| s.thresholds.last().is_some_and(|t| t.pieces == 2)).collect();
+    assert_eq!(shared.len(), 12);
+    for &c in PLAYABLE.iter() {
+        let (mut w, id, _) = scene(c, item::WEAPON_FAMILY[c as usize]);
+        for set in &shared {
+            let mine: Vec<item::Gear> = set.pieces.iter().map(|&d| item::def_gear(d)).filter(|&g| item::item(g).is_some_and(|it| it.fits(c, it.slot))).collect();
+            assert_eq!(mine.len(), 2, "{} wears two of {}", class(c).name, set.name);
+            let ch = &mut w.chars[id as usize];
+            let plain = [ch.equip[0], ch.equip[1], item::armor(c, 8), item::ring(0, 0)];
+            ch.equip = plain;
+            ch.recompute();
+            let before = ch.stats;
+            ch.equip[item::ARMOR as usize] = *mine.iter().find(|&&g| item::item(g).unwrap().slot == item::ARMOR).unwrap();
+            ch.recompute();
+            let armour_only = ch.stats;
+            ch.equip[item::RING as usize] = *mine.iter().find(|&&g| item::item(g).unwrap().slot == item::RING).unwrap();
+            ch.recompute();
+            let both = lw_kernel::set::bonus(&ch.equip);
+            assert_eq!(both.worn.iter().map(|w| w.1).max(), Some(2));
+            assert!(both.stats.iter().any(|&v| v > 0), "{} gives something", set.name);
+            // Untiered armour counts as tier 8: alone it changes nothing against tier 8 armour.
+            assert_eq!(armour_only, before, "{} armour alone on a {}", set.name, class(c).name);
+            assert!(ch.stats.iter().all(|&v| v < 5_000));
+            assert_eq!(lw_kernel::set::of(item::def_id(mine[0])).map(|o| o.2), Some(2));
+        }
+    }
+    // Two pieces of a class set and a whole shared set work together.
+    let (mut w, id, _) = scene(WARRIOR, item::SWORD);
+    let legion = set_gear(&w, "the-iron-legion");
+    let vanguard = content.sets.iter().find(|s| s.id == "iron-vanguard").unwrap();
+    let plate = vanguard.pieces.iter().map(|&d| item::def_gear(d)).find(|&g| item::item(g).unwrap().fits(WARRIOR, item::ARMOR) && item::item(g).unwrap().slot == item::ARMOR).unwrap();
+    let ring = vanguard.pieces.iter().map(|&d| item::def_gear(d)).find(|&g| item::item(g).unwrap().slot == item::RING).unwrap();
+    let ch = &mut w.chars[id as usize];
+    ch.equip = [legion[0], legion[1], plate, ring];
+    ch.recompute();
+    let b = lw_kernel::set::bonus(&ch.equip);
+    println!("Warrior, Iron Legion 2 + Iron Vanguard 2: set stats {:?}, ATT {} DEF {} HP {}", b.stats, ch.stats[ATT], ch.stats[DEF], ch.max_hp());
+    assert_eq!((b.stats[ATT], b.stats[DEF], b.worn.len()), (4, 8, 2));
+    // Glass Halo costs defence but never takes it below nothing.
+    let halo = rings[2];
+    let (mut w, id, _) = scene(WIZARD, item::STAFF);
+    let ch = &mut w.chars[id as usize];
+    ch.equip = [ch.equip[0], ch.equip[1], 0, halo];
+    ch.recompute();
+    println!("Wizard, no armour, Glass Halo: ATT {} DEF {}", ch.stats[ATT], ch.stats[DEF]);
+    assert!(ch.stats[DEF] < 100);
 }

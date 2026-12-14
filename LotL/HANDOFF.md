@@ -2368,3 +2368,15 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
   screenshots with the demo; the plain one showed the server's answer for a new account
   (0 found). Nobody has earned a real record in a running game and looked at it.
 - Mastery still gives nothing: ranks are shown only.
+
+### 2026-12-14: phase 6: shared rings and shared sets (protocol 69)
+
+- `item.rs`: `UT_ITEMS` 171 rows (20 shared rings, 36 shared-set armours appended),
+  `UT_RING_ID_2` 0x1C1 + `UT_RINGS_PER_ID` (a tier byte holds 32 untiered items; rings past
+  twenty are the second id), `Item::ut_n`, `UT_RING_BONUS` 40 rows, `ut_for` lists the
+  shared rings for every class. `all_gear` lists the second id's rings with the first.
+- `world.json` `sets`: 12 rows appended (32). A shared set = a ring + one armour per kind;
+  complete at two pieces. `set::of` now reports the last threshold as the set's size.
+- `content/items.json` regenerated: 658 designs (56 added, none renumbered).
+- Test: `equipment.rs` `shared_rings_and_sets_fit_every_class`. Nothing played; no icons
+  of their own; the rings' named mechanics are not built (stats only).

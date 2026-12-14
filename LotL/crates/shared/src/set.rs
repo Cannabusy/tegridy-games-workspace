@@ -74,9 +74,10 @@ pub fn all() -> Arc<Vec<SetDef>> {
     SETS.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
 }
 
-/// The set a design belongs to, and how many pieces that set has.
+/// The set a design belongs to, and how many pieces complete it: its last threshold (a
+/// shared set lists an armour of each kind, of which one is worn).
 pub fn of(d: DefId) -> Option<(u16, String, u8)> {
-    all().iter().enumerate().find(|(_, s)| s.pieces.contains(&d)).map(|(i, s)| (i as u16, s.name.clone(), s.pieces.len() as u8))
+    all().iter().enumerate().find(|(_, s)| s.pieces.contains(&d)).map(|(i, s)| (i as u16, s.name.clone(), s.thresholds.last().map_or(s.pieces.len() as u8, |t| t.pieces)))
 }
 
 /// What these worn items give, against `sets`. A design worn twice counts once.

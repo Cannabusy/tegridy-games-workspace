@@ -517,8 +517,29 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   its set's ring are in `item::ut_for`). Open: per-dungeon sources (Austin names one per
   set; most of those dungeons do not exist yet), individual mechanics for the weapons, the
   2- and 3-piece bonuses beyond stats, percentage stats, status resistance, appearance
-  overrides, shared sets and shared rings, icons (every untiered item of a family shares
-  one picture).
+  overrides, icons (every untiered item of a family shares one picture).
+- **Shared rings and sets** (protocol 69). Austin's twenty shared rings are untiered rings
+  any class wears, on a second ring id (0x1C1, `UT_RING_ID_2`: a tier byte holds 32, so
+  rings 21-40 count on from there; `Item::ut_n`), two stats each (`UT_RING_BONUS` rows
+  21-40; Glass Halo ATT +12 DEF -10, Ring of the Colossus HP +260 SPD -6; a stat never goes
+  below 0). His twelve shared sets are rows in `world.json` `sets` like any other: each
+  lists one of the shared rings and an untiered armour of each kind ("<Set> Vestment",
+  "Plate", "Garb": Claude's names), so the ring plus the wearer's own armour complete it
+  at two pieces and it combines with two pieces of a class set. Ring by set: Riftwalker
+  Riftwalker, Bloodbound Bloodstone, Prospector Ring of the Wanderer, Survivor Last Breath,
+  Nullguard Nullstone, Astral Conductor Endless Circuit, Iron Vanguard Heart of the
+  Mountain, Wild Hunt Ring of the Hunt, Soulbound Ring of the Familiar, Revenant Black Sun,
+  Mechanist Echo Chamber, Alchemist Ring of Equilibrium (the other eight rings stand
+  alone). Bonuses are stats, and five have a proc on existing devices (Bloodbound a healing
+  ground every third kill, Astral Conductor an echo every third cast, Soulbound a wisp and
+  Mechanist a turret every fourth cast, Revenant a cursing burst every second kill). All
+  numbers and the pairing are Claude's first picks. Measured: every playable class
+  completes each of the twelve with exactly two pieces; a Warrior with two Iron Legion
+  pieces and Iron Vanguard gets set ATT +4, DEF +8, HP +180. Not built: what the design
+  names for each ring beyond stats (lifesteal, mana refund, retaliation, emergency
+  defence, stat conversion, summon and elite bonuses), gathering and consumable effects for
+  Prospector and Alchemist, the five procs untested one by one. The set tooltip counts to
+  the set's last threshold (`set::of`).
 - **Fixed 2026-12-14**: a weapon with several shots and no spread was fired as a ring, so
   every staff (Wizard, Mage, Necromancer) sent one bolt to each side and hit nothing it was
   aimed at. A weapon's shots now fly together; only abilities, devices and a form's own

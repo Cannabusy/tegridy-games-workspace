@@ -1239,7 +1239,7 @@ pub const fn ring(stat: u8, tier: u8) -> Gear {
 /// in the game, from world event bosses and (later) the hardest dungeons. Each is (slot,
 /// family, name); its number is its place among its family's entries. Names are
 /// placeholders until Austin names and draws them. Never reorder a family's entries.
-pub const UT_ITEMS: [(u8, u8, &str); 115] = [
+pub const UT_ITEMS: [(u8, u8, &str); 171] = [
     (WEAPON, 1, "Crownbreaker"),
     (WEAPON, 2, "Worldsplitter"),
     (WEAPON, 3, "Shattered Sky"),
@@ -1297,15 +1297,38 @@ pub const UT_ITEMS: [(u8, u8, &str); 115] = [
     (WEAPON, 5, "Kingsbane"), (ABILITY, 5, "Heart of the Fallen"), (ARMOR, 1, "Usurper's Plate"), (RING, UT_RING_KIND, "Crownless Signet"), // Death Knight
     (WEAPON, 4, "Frontier Justice"), (ABILITY, 4, "Badge of the Marshal"), (ARMOR, 2, "Dustwalker Coat"), (RING, UT_RING_KIND, "Outlaw's End"), // Sheriff
     (WEAPON, 2, "Final Directive"), (ABILITY, 2, "Project Overkill"), (ARMOR, 2, "Black Division Carrier"), (RING, UT_RING_KIND, "Command Insignia"), // Soldier
+    // The twenty shared rings (Austin's content design, 2026-12-14): any class wears them.
+    (RING, UT_RING_KIND, "Heart of the Mountain"), (RING, UT_RING_KIND, "Band of the Berserker"), (RING, UT_RING_KIND, "Glass Halo"), (RING, UT_RING_KIND, "Endless Circuit"),
+    (RING, UT_RING_KIND, "Ring of the Wanderer"), (RING, UT_RING_KIND, "Bloodstone"), (RING, UT_RING_KIND, "Soulstone"), (RING, UT_RING_KIND, "Last Breath"),
+    (RING, UT_RING_KIND, "Broken Compass"), (RING, UT_RING_KIND, "Crown of Thorns"), (RING, UT_RING_KIND, "Riftwalker"), (RING, UT_RING_KIND, "Ring of the Colossus"),
+    (RING, UT_RING_KIND, "Ring of the Familiar"), (RING, UT_RING_KIND, "Twin Soul"), (RING, UT_RING_KIND, "Ring of the Hunt"), (RING, UT_RING_KIND, "Nullstone"),
+    (RING, UT_RING_KIND, "Black Sun"), (RING, UT_RING_KIND, "Echo Chamber"), (RING, UT_RING_KIND, "Unbroken Promise"), (RING, UT_RING_KIND, "Ring of Equilibrium"),
+    // The twelve shared sets: a ring above and one armour of each kind (robe, heavy, leather).
+    (ARMOR, 0, "Riftwalker Vestment"), (ARMOR, 1, "Riftwalker Plate"), (ARMOR, 2, "Riftwalker Garb"),
+    (ARMOR, 0, "Bloodbound Vestment"), (ARMOR, 1, "Bloodbound Plate"), (ARMOR, 2, "Bloodbound Garb"),
+    (ARMOR, 0, "Prospector Vestment"), (ARMOR, 1, "Prospector Plate"), (ARMOR, 2, "Prospector Garb"),
+    (ARMOR, 0, "Survivor Vestment"), (ARMOR, 1, "Survivor Plate"), (ARMOR, 2, "Survivor Garb"),
+    (ARMOR, 0, "Nullguard Vestment"), (ARMOR, 1, "Nullguard Plate"), (ARMOR, 2, "Nullguard Garb"),
+    (ARMOR, 0, "Astral Conductor Vestment"), (ARMOR, 1, "Astral Conductor Plate"), (ARMOR, 2, "Astral Conductor Garb"),
+    (ARMOR, 0, "Iron Vanguard Vestment"), (ARMOR, 1, "Iron Vanguard Plate"), (ARMOR, 2, "Iron Vanguard Garb"),
+    (ARMOR, 0, "Wild Hunt Vestment"), (ARMOR, 1, "Wild Hunt Plate"), (ARMOR, 2, "Wild Hunt Garb"),
+    (ARMOR, 0, "Soulbound Vestment"), (ARMOR, 1, "Soulbound Plate"), (ARMOR, 2, "Soulbound Garb"),
+    (ARMOR, 0, "Revenant Vestment"), (ARMOR, 1, "Revenant Plate"), (ARMOR, 2, "Revenant Garb"),
+    (ARMOR, 0, "Mechanist Vestment"), (ARMOR, 1, "Mechanist Plate"), (ARMOR, 2, "Mechanist Garb"),
+    (ARMOR, 0, "Alchemist Vestment"), (ARMOR, 1, "Alchemist Plate"), (ARMOR, 2, "Alchemist Garb"),
 ];
 
 /// Untiered rings are one "family" of their own: every one of them is this id, the tier byte
 /// saying which (`UT_ITEMS` rows of slot `RING`). Their `kind` is `UT_RING_KIND`, not a stat.
 pub const UT_RING_ID: Id = 0x1C0;
 pub const UT_RING_KIND: u8 = 31;
+/// A tier byte holds 32: untiered rings past the first `UT_RINGS_PER_ID` (the shared rings)
+/// are the next id, counted on from there. Same kind, same rules.
+pub const UT_RING_ID_2: Id = 0x1C1;
+pub const UT_RINGS_PER_ID: u8 = 20;
 /// What each untiered ring adds, in the order of their `UT_ITEMS` rows: two stats each
 /// (plain amounts). Claude's first picks, after each set's theme.
-pub const UT_RING_BONUS: [[(usize, i16); 2]; 20] = [
+pub const UT_RING_BONUS: [[(usize, i16); 2]; 40] = [
     [(SPD, 8), (DEX, 6)],    // The Missing Finger
     [(MP, 120), (ATT, 6)],   // Orbit of Eternity
     [(WIS, 8), (HP, 120)],   // Halo of Mercy
@@ -1326,6 +1349,26 @@ pub const UT_RING_BONUS: [[(usize, i16); 2]; 20] = [
     [(ATT, 7), (VIT, 7)],    // Crownless Signet
     [(DEX, 9), (SPD, 4)],    // Outlaw's End
     [(ATT, 6), (HP, 150)],   // Command Insignia
+    [(HP, 180), (DEF, 8)], // Heart of the Mountain
+    [(ATT, 8), (DEX, 8)], // Band of the Berserker
+    [(ATT, 12), (DEF, -10)], // Glass Halo
+    [(MP, 140), (WIS, 8)], // Endless Circuit
+    [(SPD, 10), (VIT, 4)], // Ring of the Wanderer
+    [(ATT, 6), (VIT, 8)], // Bloodstone
+    [(MP, 220), (WIS, 4)], // Soulstone
+    [(DEF, 10), (VIT, 6)], // Last Breath
+    [(SPD, 8), (DEX, 5)], // Broken Compass
+    [(DEF, 8), (ATT, 6)], // Crown of Thorns
+    [(SPD, 9), (MP, 80)], // Riftwalker
+    [(HP, 260), (SPD, -6)], // Ring of the Colossus
+    [(WIS, 8), (MP, 100)], // Ring of the Familiar
+    [(WIS, 9), (VIT, 6)], // Twin Soul
+    [(DEX, 9), (ATT, 5)], // Ring of the Hunt
+    [(DEF, 7), (HP, 140)], // Nullstone
+    [(ATT, 9), (WIS, 4)], // Black Sun
+    [(DEX, 10), (MP, 60)], // Echo Chamber
+    [(VIT, 8), (WIS, 7)], // Unbroken Promise
+    [(ATT, 5), (DEF, 5)], // Ring of Equilibrium
 ];
 /// How strong an untiered item is where a tier counts (damage, power, armour): untiered
 /// gear is a sidegrade with its own identity, not a stronger copy of the top tier (Austin's
@@ -1344,7 +1387,7 @@ pub fn ut(slot: u8, family: u8, n: u8) -> Option<Gear> {
         WEAPON => weapon_id(family, 7),
         ABILITY => ability_id(family, 7),
         ARMOR => (ARMOR_BASE + family * 8 + 7) as Id,
-        RING if family == UT_RING_KIND => UT_RING_ID,
+        RING if family == UT_RING_KIND => return Some(if n < UT_RINGS_PER_ID { gear_of(UT_RING_ID) | (n as Gear) << EXT_AT } else { gear_of(UT_RING_ID_2) | ((n - UT_RINGS_PER_ID) as Gear) << EXT_AT }),
         _ => return None,
     };
     Some(gear_of(id) | (n as Gear) << EXT_AT)
@@ -1368,6 +1411,8 @@ pub fn ut_for(class: u8) -> Vec<Gear> {
     let is_ring = |g: Gear| item(g).is_some_and(|it| it.slot == RING);
     let rings: Vec<Gear> = sets.iter().filter(|s| s.pieces.iter().all(|&d| is_ring(def_gear(d)) || out.contains(&def_gear(d)))).flat_map(|s| s.pieces.iter().map(|&d| def_gear(d))).filter(|&g| is_ring(g)).collect();
     out.extend(rings);
+    // The shared rings are everybody's.
+    out.extend((UT_RINGS_PER_ID..).map_while(|n| ut(RING, UT_RING_KIND, n)));
     out
 }
 
@@ -1471,6 +1516,10 @@ pub fn all_gear() -> Vec<Gear> {
         if it.slot > RING || it.id != id || (it.slot != RING && it.wearers().is_empty()) {
             continue;
         }
+        if it.id == UT_RING_ID_2 {
+            // Listed with the first ring id, just below.
+            continue;
+        }
         if it.tier == UT_TIER {
             let mut n = 0;
             while let Some(g) = ut(it.slot, it.kind, n) {
@@ -1548,9 +1597,12 @@ fn paged_item(g: Gear) -> Option<Item> {
             let off = (id - WEAPON5_BASE) as u8;
             gear_item(id, WEAPON, 12 + off / 8, off % 8, g)
         }
-        UT_RING_ID => {
+        UT_RING_ID | UT_RING_ID_2 => {
             let mods = Mods::unpack(g);
-            ut_def(RING, UT_RING_KIND, mods.ext)?;
+            if id == UT_RING_ID && mods.ext >= UT_RINGS_PER_ID {
+                return None;
+            }
+            ut_def(RING, UT_RING_KIND, mods.ext + if id == UT_RING_ID_2 { UT_RINGS_PER_ID } else { 0 })?;
             Some(Item { id, slot: RING, kind: UT_RING_KIND, tier: UT_TIER, mods })
         }
         RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
@@ -1617,7 +1669,7 @@ impl Item {
 
     /// The name the code gives it, whatever the pack says.
     pub fn code_name(&self) -> String {
-        let ut = (self.tier == UT_TIER).then(|| ut_def(self.slot, self.kind, self.mods.ext).map_or("Untiered", |d| d.2));
+        let ut = (self.tier == UT_TIER).then(|| ut_def(self.slot, self.kind, self.ut_n()).map_or("Untiered", |d| d.2));
         let plain = match self.slot {
             _ if ut.is_some() => match self.style_name() {
                 Some(st) if self.slot == ABILITY => format!("{} of {st}", ut.unwrap_or_default()),
@@ -1688,6 +1740,11 @@ impl Item {
     }
 
     /// Is it an Untiered item?
+    /// Which of its family's untiered items it is (`UT_ITEMS`, counted within the family).
+    pub fn ut_n(&self) -> u8 {
+        self.mods.ext + if self.id == UT_RING_ID_2 { UT_RINGS_PER_ID } else { 0 }
+    }
+
     pub fn untiered(&self) -> bool {
         self.tier == UT_TIER && self.slot <= RING
     }
@@ -1707,7 +1764,7 @@ impl Item {
         let mut b = [0i16; STAT_COUNT];
         match (self.slot, self.kind) {
             (RING, UT_RING_KIND) => {
-                for (st, v) in UT_RING_BONUS[self.mods.ext as usize % UT_RING_BONUS.len()] {
+                for (st, v) in UT_RING_BONUS[self.ut_n() as usize % UT_RING_BONUS.len()] {
                     b[st] += v;
                 }
             }
