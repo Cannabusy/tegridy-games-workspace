@@ -82,6 +82,10 @@ the budgets (tick p99 < 8 ms), sizes and overload protections, each pinned by a 
 
 ## The map and instances
 
+> **Changing (Austin, 2026-12-14):** every realm, Pocket Dim and dungeon is to become an
+> instance with its own coordinates and state, built in stages (ARCHITECTURE-SPEC.md section
+> 4b). This section describes the code until each stage lands.
+
 A world is **one big tile map in one simulation**, but every place on it is an **instance** of
 its own (`terrain::Space`, `Terrain::space_at`): a realm, Pocket Dim, a dungeon slot or the
 hideout. Nothing of one place is drawn, put on the minimap or replicated in another.

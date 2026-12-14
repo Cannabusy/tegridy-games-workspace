@@ -309,6 +309,196 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
 - **Server authority, data-driven content, shared primitives, performance budgets**: directive
   section 7 and ENGINE-RULES.md apply to every thread.
 
+## 4b. Instances: every realm, Pocket Dim and dungeon a space of its own (design, 2026-12-14)
+
+**Austin, 2026-12-14 17:29 UTC** (main chat, word for word in main-chat-work-log.md section
+10): each realm, Pocket Dim and each dungeon should be its **own instance with its own
+coordinates**, not one flat map per world with every instance packed on it; built to scale
+to **20,000+ players**, with network efficiency and reliable connections the goal; every
+realm **fully procedurally generated**, harder **outward from the entrance** up to danger 20,
+as large as it needs to be; realms get **lore names that weight their biomes, modifiers and
+seed**. This section is the design. It is built in the stages of 4b.9, each on `main` with
+its tests, a protocol bump where the wire changes, and a HANDOFF section. Until a stage
+lands, architecture.md "The map and instances" describes the code as it is.
+
+### 4b.1 What is wrong today
+
+- A world is one tile array: five realm squares, Pocket Dim's square and a strip of dungeon
+  slots, kept apart by sea (`REALM_GAP` 64) and rock (`ISOLATION` 24). `terrain::Space` already
+  names the place a character is in, but everything shares one coordinate frame, one entity
+  grid and one array of tiles.
+- Snapshot positions are u16 in 1/16 tile, so **the whole map must stay under 4,096 tiles**.
+  Five 960-tile realms already use about 3,700. Twenty danger rings at a playable width cannot
+  fit (the reason branch `lotl/world-20-rings-wip` is parked).
+- Every square is allocated whether anyone is in it, the gaps cost memory and frame-building
+  checks, and nothing can be moved to another thread or machine because nothing has its own
+  state.
+
+### 4b.2 The model
+
+- **An instance** is one place with its own coordinate frame starting at (0, 0), its own
+  terrain, entities, entity grid, ground items and devices. Kinds: `Realm` (k, generation n),
+  `PocketDim`, `Dungeon` (row, layout seed), `Abyss` (realm k), `Hideout`.
+- **`InstanceId`**: a u32, minted by the world when an instance opens, never reused while
+  the world runs (low bits: a slot; high bits: a generation counter, so a stale id from an
+  old message never reaches a new instance). Not saved.
+- **A position is (instance, local Fx)**. Kernel positions stay `Fx` (i32, 4,096 units a
+  tile), which allows 524,288 tiles a side; the realm size limit becomes a design choice, not
+  a wire one.
+- Instances **never read each other's state**. Everything that crosses them (a transfer, chat,
+  news, the Market, the ledger, party and clan lists, world events) goes through the world's
+  ordered outbox, applied between ticks (4b.6). This is what lets an instance later run on
+  another thread or another machine without changing the rules.
+- **Isolation by construction**: two characters in different instances share no grid, so the
+  sea gaps, the rock between pockets and the hideout's "replicate nobody" rule all go away.
+  The hideout becomes one instance per account (each is a tiny room).
+
+### 4b.3 Lifecycle
+
+| Kind | Opens | Closes |
+|---|---|---|
+| Realm | At world start (the first), then the next as the open ones fill (as today: `REALM_CAP` 200 a realm) | Empty for `REALM_IDLE_SECS`, or collapses into its Abyss; a new generation (new name, new seed) next time it opens |
+| Pocket Dim | World start, one per world (scales by sharding into copies later: 4b.7) | Never |
+| Dungeon | A portal opens it (drop, key, standing site, event boss, realm elite) | `CLEARED_SECS` after the boss dies, `LIMIT_SECS` at most, or empty for 60 s |
+| Abyss | Its realm collapses | When the fight ends, as today |
+| Hideout | Its owner goes in | Empty for 60 s |
+
+An instance that closes sends anyone still inside to Pocket Dim (as `retire_realm` does today)
+and releases its memory. A dungeon's layout comes from its seed, as now; a realm's from its
+seed and name (4b.8).
+
+### 4b.4 The wire
+
+- **Snapshot positions become relative to the viewer.** The snapshot already carries the
+  client's own position exactly (i32 Fx); every other record's x and y become **i16 offsets
+  from it in 1/16 tile** (plus or minus 2,048 tiles, against a view reach of 23). Same bytes
+  per record as today, so no bandwidth cost, and no map size limit. Volley origins and any
+  other in-view position follow the same rule.
+- **Out-of-view positions** (portal list, minimap markers, waypoints, party members) are
+  instance-local tiles as u16 pairs while realms stay under 4,096 tiles, and i32 pairs past
+  that; whichever stage lifts the realm past 4,096 makes the change.
+- **`S_ENTER`** (new message, next free type number when built): sent after the welcome and on
+  every transfer. It carries the instance id, its kind, everything the client needs to build
+  the same terrain (seed, realm name row and generation, or dungeon row, style and layout
+  seed), its bounds, and the character's local position. The client drops every entity it was
+  tracking, builds or loads the new terrain (on its thread, as it does for a rebuilt realm
+  today), and the next snapshot is in the new frame. The welcome stops carrying every realm's
+  seed; `S_REALMS` keeps only the realm list the realm picker shows.
+- Every stage that changes the wire bumps `PROTOCOL` and adds its protocol.md row.
+
+### 4b.5 Interest management
+
+- Each instance owns its own grid of 8 x 8-tile cells. A realm's grid is **sparse**: cells are
+  stored by 64 x 64-tile chunk and only chunks with someone or something in them exist, so a
+  huge realm costs only where it is used. Dungeons, Pocket Dim and hideouts keep a small dense
+  grid.
+- The rules per viewer are unchanged (5 x 5 cells, inner 3 x 3 at 15 Hz, outer ring at
+  7.5 Hz, 320 entities at most), but a viewer is only ever looked up in its own instance's
+  grid, so a busy dungeon never costs a realm anything.
+- Monsters keep idling away from characters (`WARM_CHUNK`, `WARM_REACH`). In a large realm,
+  **camps are spawned when their chunk warms** and put to sleep when it cools (4b.8), so the
+  number of live monsters follows the players, not the area.
+
+### 4b.6 Transfers between instances
+
+- A transfer (portal, return to Pocket Dim, death to Pocket Dim, hideout, realm collapse to the
+  Abyss, teleport to a party member elsewhere) is a request queued during the tick. At the end
+  of the tick the character, their pets, and their carried state are taken out of instance A
+  (others see a `GONE_AWAY` record, as today) and put into instance B at the start of the
+  next tick, at the arrival point. Devices they left are removed, as when they leave today.
+- During the hand-over nothing can hit them, they cannot act, and the ledger sees no change:
+  the character is moved, never copied.
+- The server sends `S_ENTER`; inputs numbered before it are dropped, so prediction never
+  replays a move from the old frame in the new one.
+- A realm collapse moves up to 200 characters in one tick: the move is a list operation, the
+  client work is on the client.
+- **Across processes later** (4b.7) a transfer is the same thing with a hop: the source host
+  hands the character's record (the save line `persist.rs` already writes) to the target host;
+  the connection stays where it is. The cross-world hand-over that exists today
+  (`World::evict`, the holder line) is the same pattern and is kept.
+
+### 4b.7 Scaling: threads, then processes
+
+1. **One process, instances stepped in turn** (first): the separation is logical; behaviour
+   and determinism are as today.
+2. **One process, instances stepped in parallel**: content is read-only and shared; each
+   instance steps on a worker thread; cross-instance effects collect in per-instance outboxes
+   that are merged in instance id order after the tick, so the result is the same whatever
+   thread ran what. Budgets per instance go in ENGINE-RULES.md (a 200-player realm must still
+   meet the tick budget alone).
+3. **Several processes** (when a world outgrows one machine): a **gateway** keeps the
+   WebSocket connections, sign-in and routing; **instance hosts** run sets of instances and
+   build the snapshots for the players in them; a **directory** holds what is account- or
+   world-wide (characters' holder, the Market, mail, clans, the ledger journal). The binary
+   stays one; the role is a flag. Nothing here is built until the numbers call for it, but
+   stages 1-2 keep every cross-instance effect in messages so it can be.
+
+Rough sizing for 20,000 players at once: 200 a realm is 100 realm instances plus dungeons;
+at a few realms per core that is a handful of hosts, and with today's limits (320 entities
+and about 15 Hz per client) the bytes per player do not grow with the player count, because
+nobody receives anything from outside their own instance.
+
+### 4b.8 Realms: procedural, harder outward, named
+
+- **Generated by chunk.** A realm's terrain is a pure function of (realm seed, tile): ground
+  and coast from noise (as now), regions from warped Voronoi points placed per macro-cell,
+  points of interest and lairs on a jittered grid per macro-cell, roads as a graph between
+  macro-cells. Server and client generate a 64 x 64 chunk on demand and drop it when no one is
+  near; the minimap samples the same functions at low resolution. Nothing global has to be
+  built first, so a realm can be as large as the design wants.
+- **Danger rises outward from the entrance.** The entrance (where Pocket Dim's portal lands)
+  is the centre. Danger is the ring of the distance from it, with a noisy edge, from 1 to
+  `MAX_DANGER` 20; ring width is a content setting (a first pick of about 110 tiles makes a
+  realm about 4,500 tiles across, a starting value for Austin to tune by play). The
+  minimap's danger edges stay. Ring-crossing waystones (one per danger edge a character has
+  reached) bring a character back out to the farthest ring they have reached, so the size is
+  never a long walk.
+- **Regions per ring span** as today, extended to danger 20 (the work on branch
+  `lotl/world-20-rings-wip`: 20 rings, tier and drop tables to 20, lair placement, folded in at
+  stage D). New regions for danger 11-20 follow lore-and-progression-plan.md and use art
+  already in the repository (rule M2).
+- **Lore names weight the realm** (Austin's idea; it appears once in the directive addendum,
+  "realms (dimensions) have their procedural settings weighted based on dimension name
+  selected", and was never designed until now):
+  - Content gets a `realm_names` table in world.json: each row has a name, region weights
+    (which regions this world favours where the ring allows them), modifiers, and a seed salt.
+  - When a realm opens, a name is drawn from the world seed and the generation (never one
+    already open on that world). The realm seed is `mix(world seed, name salt, generation)`, so
+    a name always has its character and still a new layout each time.
+  - Modifiers are a small closed list built once from existing parts (hazard devices,
+    spawn and loot weights, darkness, weather): for example more burning ground, longer
+    nights with more elites, frozen shallows, richer chests. No modifier is a special case in
+    code; each is a row's parameters.
+  - Lore: each realm is one of the worlds the incursions tore open, kept by the Architect; its
+    name is what that world was called. The name shows once on entering and in the realm
+    picker, nothing more (minimal UI).
+  - First names to propose to Austin when the table is built (his to rename): Cinderreach
+    (fire and badlands, burning ground), the Pale Expanse (frost, frozen shallows), Mirefall
+    (blight, fog), Ashen Meridian (ruins and the dead city, long nights), Saltglass (dunes,
+    heat storms), Verdant Hollow (forest, richer chests), Ironwake (wastes, renegade
+    patrols).
+
+### 4b.9 Stages (each on `main`, tests green, saves loading, no release)
+
+| Stage | What | Wire | Proves it |
+|---|---|---|---|
+| A | `InstanceId` and an `Instance` record per place; the kernel looks places up by instance, not by square; behaviour unchanged | none (server only) | all tests unchanged; a test that no query crosses instances |
+| B | Viewer-relative snapshot and volley positions | bump | an entity at tile 6,000 replicates exactly; integration load test unchanged in bytes |
+| C | Each instance its own terrain and frame; Pocket Dim, dungeons, Abyss and hideouts move out of the shared map; `S_ENTER`; gaps and strip removed | bump | transfer tests (no ghost rows, nothing hits in transit, ledger audit), headless client walks realm, Pocket Dim, dungeon and back |
+| D | Realms generated by chunk, centred entrance, 20 rings, the wip branch folded in, sparse grid, camps spawned by warm chunk | bump | determinism of chunks (server = client), the branch's two failing tests fixed, tick budget at 200 players spread over the realm |
+| E | `realm_names` with weights and modifiers; names on the picker and the entering banner | bump (content hash) | same name + generation gives the same realm; weights change region shares measurably |
+| F | Instances stepped in parallel with ordered outboxes | none | the same world after N ticks on 1 and on 8 threads; load test at several full realms |
+| G | Gateway, instance hosts, directory | bump | later, when the player numbers call for it |
+
+### 4b.10 Saves and compatibility
+
+- Character saves hold no position (a character joins in Pocket Dim), and realms, monsters and
+  residents are new every start, so stages A-F rewrite no save data. If a later stage keeps a
+  character's place across a reconnect, that is a new optional field, never a changed one.
+- Item ids, dungeon rows and content rows are untouched; dungeon keys and portals keep their
+  meaning.
+- Old clients are refused by the protocol bump at each wire stage, as with any bump.
+
 ## 5. State of the work
 
 Completed on `main` (not released):
@@ -417,3 +607,4 @@ The main development thread repeats it when another thread reports a substantial
 | 2026-12-14 | A boss that changes form (`becomes`) is credited as the row it began the fight as (`first_kind`) for loot tables, kills, blueprints, missions and feats; `remove_enemy` follows `becomes`. Primordial Grove built from Austin's main chat while the owner thread is paused; audit it first (main-chat-work-log.md) | Austin (go-ahead), main chat | gameplay.md toolkit, main-chat-work-log.md |
 | 2026-12-14 | Drop rate calculator `tools/drop-calc` mirrors `World::roll_loot` in `Sim::one_kill` (a tool, not a second loot roll in the game); its test compares it with a real `World`. Whoever changes `roll_loot` updates the mirror and runs `build.py --test` | drop calculator thread (Austin asked) | tools/drop-calc/README.md |
 | 2026-12-14 | No release until everything that can be finished is; world regions to danger 20; one dungeon per event boss; elites at high danger may drop high-tier portals; no placeholder art (Register 3 M1-M6) | Austin | consolidated-requirements.md |
+| 2026-12-14 | Every realm, Pocket Dim and dungeon its own instance with its own coordinates; viewer-relative positions on the wire; realms generated by chunk, harder outward from the entrance to danger 20; lore names weight a realm's regions, modifiers and seed; built in stages A-G toward 20,000+ players | Austin (requirement), main chat (design) | section 4b |

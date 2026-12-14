@@ -2852,3 +2852,15 @@ Device pictures for six older objectives and hazards. Details: section 9 of
 `docs/main-chat-work-log.md`. **Protocol 97.** Next: the other four holiday bosses'
 dungeons; then the instance architecture Austin asked for (each realm, Pocket Dim and dungeon
 its own instance and coordinates, worlds to danger 20).
+
+## Instances for every realm, Pocket Dim and dungeon: design (2026-12-14, main chat, docs only)
+
+Austin asked (17:29 UTC) for true instance separation instead of one flat map per world,
+built to scale to 20,000+ players, realms procedurally generated and harder outward from the
+entrance to danger 20, and lore names that weight a realm's biomes, modifiers and seed. The
+design is ARCHITECTURE-SPEC.md section 4b, built in stages A-G on `main` (A: instance records,
+server only; B: viewer-relative positions; C: separate terrains and `S_ENTER`; D: chunked
+realms with 20 rings, folding in `lotl/world-20-rings-wip`; E: `realm_names`; F: parallel
+stepping; G: gateway and instance hosts, later). Register 3 M7 and M8; M3 updated;
+architecture.md notes the change; main-chat-work-log.md section 10. No code or protocol
+change in this commit.

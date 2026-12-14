@@ -216,3 +216,40 @@ parties died, so these are for parties a little past the event boss's ring. Numb
 Claude's provisional picks for Austin's tuning. Drop calculator rebuilt.
 Rimefather's shield was eased (8 hits, heals 10%) after the first runs showed it healing back
 above its phase faster than steady damage broke it.
+
+## 10. Instances and a world to danger 20: the design (M7, M8), 2026-12-14 (docs only)
+
+Austin's answer to the map question of section 7 (17:29 UTC, word for word):
+
+> ive described many times to that chat to try to make it use different instances for things
+> and it doesnt listen, if you can do that safely yeah, we alway want to improve
+> architecturally to handle scaling at great heights if we were to miraculously hit 20000+
+> players in a huge growth spurt after release we have to be able to manage that feat you
+> know? since we are fully building the entire game engine and backend with rust we have
+> slight advantages over those who use unity/unreal engine/godot for their games. think of how
+> large the runescape map is. we want every realm to be fully procedurally generated
+> increasing difficulty outwards from the entrance (i had also thought of picking really good
+> lore friendly/similar names for the realms and the names could influence the weight for
+> specific biomes/realm modifiers/procedural generation seed influence) if we are continuing
+> to dive into the lore of the game and bosses its a good plan in my opinion but i dont think i
+> ever managed to get that workspace to even document this idea. so worlds (servers are
+> worlds) ended up as a flat pancake with every instance packed on it which wasnt my intention
+> i wanted to absolutely improve network performance and reliable client connection and play
+> without any problems as efficiently and cleanly as possible. is that a better answer to your
+> question?
+
+What this commit does: writes the design as ARCHITECTURE-SPEC.md section 4b (instance model,
+lifecycle, viewer-relative positions on the wire, `S_ENTER`, per-instance sparse interest
+grids, transfers, threads then processes, chunk-generated realms with danger rising outward
+to 20, name-weighted realms, stages A-G, saves). Register 3 gets M7 and M8; M3 now points at
+stage D. architecture.md "The map and instances" carries a note that it is changing. No code,
+no protocol change.
+
+Notes for the audit:
+- The name idea was recorded once, in one line of the directive addendum (2026-12-14,
+  "procedural settings weighted based on dimension name"), and in the decision log; 4b.8 is
+  its first design.
+- Numbers in 4b (ring width about 110 tiles, realm about 4,500 tiles across, hideout and
+  dungeon idle times) are first picks for Austin to tune.
+- Next: stage A (server only), then B. The event boss dungeons for Vaela, the Thornmother,
+  Solgarath and the Hollow Harvester (M5) and phase 8 dungeons 14-19 are still open.
