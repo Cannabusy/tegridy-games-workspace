@@ -67,6 +67,8 @@ fn held_of(g: &Game, code: u64) -> u32 {
         item::stack_total(&g.pack, (code & !STACKABLE) as u8)
     } else if code & STACKABLE != 0 {
         g.me.potions as u32
+    } else if item::resource_of(code).is_some() {
+        item::id_total(&g.pack, item::base(code))
     } else {
         g.pack.iter().filter(|&&i| i != 0 && town::plain(i) == code).count() as u32
     }
@@ -1236,7 +1238,7 @@ impl Trade {
         if button(c, &art.body, ev, x + w - 136, y + 290, 120, 38, "Back", true) {
             self.ex.mode = Mode::Slots;
         }
-        if o.items > 0 && o.code & STACKABLE == 0 && g.pack.iter().all(|&i| i != 0) {
+        if o.items > 0 && o.code & STACKABLE == 0 && g.pack.iter().all(|&i| i != 0) && (item::resource_of(o.code).is_none() || item::id_room(&g.pack, item::base(o.code)) == 0) {
             c.text(&art.small, x + 16, y + 340, "Your pack is full: make room to collect the items.", EMBER);
         }
     }

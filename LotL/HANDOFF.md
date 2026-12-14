@@ -2325,3 +2325,21 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
 - A full set's proc on chain bolts and form attacks: those volleys carry the device flag,
   so their kills fire no kill proc. Only the Black Plague uses a kill proc today.
 - Client: a set piece's tooltip line. Not seen in a running game.
+
+### 2026-12-14: phase 7, first step: resources on the Market (protocol 66)
+
+- `town::tradeable` lets `RESOURCE` items through; `town::plain` strips a resource's stack
+  count; `Command::Offer`/`Collect` take from and give to the pack's stacks
+  (`item::id_total`, `id_out`, `id_room`, `stack_id_into`); client `held_of` counts stacks.
+  Tested inside `hideout_bank_shop_and_exchange` (list 70, over-listing refused, buy 50,
+  abort, collect). Bots do not list resources. Not seen in the client's Market window.
+
+### 2026-12-14: phase 7: the account's permanent record
+
+- `shared/src/legacy.rs` (`Legacy`: `found`, `slew`, `cleared`, `merge`, `save`, `load`,
+  `mastery_rank`); `World.legacies`, `legacy`, `legacy_mut`, `restore_legacy`,
+  `move_legacy` (from `move_purse`); hooks in `drop_item` (gear for a player), the death
+  branch of `hurt_monster` (bosses, for sharers), `legacy_clear` beside `journey_clear`.
+  Server: `legacy_field` / `restore_saved` (`legacy=` in the character line; older servers
+  keep unknown fields as they are).
+- No wire message and no client window yet; mastery ranks give nothing.

@@ -344,6 +344,10 @@ pub fn plain(code: u64) -> u64 {
     if let Some(k) = item::material_of(code) {
         return stackable(k as usize);
     }
+    // An ore, ingot, coal or fish: the thing itself, whatever the stack held.
+    if item::resource_of(code).is_some() {
+        return item::gear_of(item::base(code));
+    }
     item::plain_gear(code)
 }
 
@@ -357,6 +361,7 @@ pub fn buy_limit(code: u64) -> u32 {
         return if code & !STACKABLE == 3 { 500 } else { 2_000 };
     }
     match item::item(code).map(|it| it.slot) {
+        Some(item::RESOURCE) => 2_000,
         Some(item::KEY) => 25,
         Some(item::POTION) => 100,
         Some(item::TOKEN) => 2,
@@ -370,15 +375,15 @@ pub fn tradeable(code: u64) -> bool {
         (code & !STACKABLE) < STACK_NAMES.len() as u64 || egg_of(code).is_some()
     } else {
         // Coins are the money itself, never a listing.
-        // Ores, ingots and fish are not on the Market yet (its stackables are a fixed list).
-        item::item(code).is_some_and(|it| it.slot != item::COIN && it.slot != item::RESOURCE)
+        // Ores, ingots, coal and fish trade as what they are, by the stack (phase 7).
+        item::item(code).is_some_and(|it| it.slot != item::COIN)
     }
 }
 
 /// Every plain thing the exchange can list, for a client's search: the stackables, then
 /// every item id there is.
 pub fn catalogue() -> Vec<u64> {
-    let other = item::other_items().into_iter().filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::RESOURCE && it.slot != item::COIN));
+    let other = item::other_items().into_iter().filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN));
     let mut gear: Vec<u64> = item::all_gear().into_iter().chain(other).collect();
     gear.sort_unstable_by_key(|&g| item::list_order(g));
     (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain(gear).collect()

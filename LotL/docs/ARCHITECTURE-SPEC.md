@@ -251,6 +251,10 @@ Completed on `main` (not released):
   a set's effect is worked out, from what is worn, every time. A set mechanic is a `proc`
   that leaves a device; nothing may add code for one set. `Item::power()` (not `tier`) is
   what strength reads: untiered items are T8/T6 strong. 602 designs.
+- Permanent progression (phase 7): `shared/src/legacy.rs` `Legacy` is the one account record
+  (collection log by definition number, boss and dungeon counts, mastery points by class),
+  kept in `World.legacies`, moved with the purse, saved as `legacy=`. Anything permanent
+  that is not a character's own goes there, not into a new per-system store.
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).
 

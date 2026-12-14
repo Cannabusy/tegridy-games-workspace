@@ -657,8 +657,9 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   first `t + 2` of the eight fish, rarer ones less often.
 - **Items** (id page 2, `item::RESOURCE`, stack to 999 in pack and bank): six ores (iron ore is
   the old "Iron Ore" material), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
-  Pufferfish, Swordfish, Rift Koi). Fish have no use yet. Not on the Market yet (its stackables
-  are a fixed list); they trade between players.
+  Pufferfish, Swordfish, Rift Koi). Fish have no use yet. Ores, ingots, coal and fish trade on the Market by the stack since
+  protocol 66 (as the thing itself; buy limit 2,000; taken from and collected into the pack's
+  stacks); they trade between players.
 - **Smelting** (forge, Smelt tab, `OP_SMELT`): 2 ore an ingot, plus 1 coal for cobalt,
   crimsonite and riftsteel. Copper and iron at a tier 1 forge, silver and gold tier 2, the rest
   tier 3 (`workshop::metal_tier`).
@@ -735,6 +736,30 @@ now day N of a 28-day calendar: logging in on a new UTC day takes the next day's
 +50K on day 28: 500K a month in all, Austin 2026-12-13, `CALENDAR_GOLD_MONTH`), plus
 materials, tinctures, keys and eggs on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
 logged in, not dates; it starts again each month; days past 28 give pass points only.
+
+## The account's permanent record (phase 7, `shared/src/legacy.rs`)
+
+Austin's three layers: a character's own progression (lost with it), class mastery, and the
+account's. The last two are one record per account, `Legacy`, held by whichever of its
+characters plays and handed on with the purse (`World::move_purse` calls `move_legacy`, which
+adds everything up and loses nothing). Saved in the character line as `legacy=`.
+
+- **Collection log**: every design of worn gear that drops for the player, and how many
+  times (`items`, by definition number). Counted when it drops, not when it is picked up, so
+  nothing done with a bag counts twice. Only players' drops, never bots'.
+- **Boss records**: kills by enemy kind, for everyone who shared the kill. **Dungeon
+  records**: clears by dungeon, for everyone inside when the last boss fell.
+- **Class mastery points**: the boss's danger (its dungeon's `danger`, or the realm ring) to
+  the class that shared the kill; twice the danger more for a clear. Ranks at 100 / 400 /
+  1,200 / 3,000 / 7,500 points (`MASTERY_RANKS`). **A rank gives nothing yet**: the directive
+  leaves mastery rewards to their own balancing pass, so this is the record only.
+- Measured (`kernel/tests/legacy.rs`): six realm bosses slain by one Knight put 3 kinds and 6
+  kills on the record, 34 Knight mastery points and none for any other class, and 11 gear
+  designs found from 11 drops; the record read back from its save text unchanged, and moved
+  whole to the account's next character.
+- Open: nothing shows it to the player yet (no window, nothing on the wire); known drop
+  sources, set and dimension collections, milestones, titles and achievements; mastery from
+  class challenges; first-acquisition as distinct from found.
 
 ## Enemy and boss toolkit (phase 4, first slice, protocol 60)
 

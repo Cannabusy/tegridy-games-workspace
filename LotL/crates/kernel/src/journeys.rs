@@ -234,6 +234,16 @@ impl World {
         }
     }
 
+    /// A dungeon cleared: on the permanent record of every player inside, with mastery for
+    /// their class.
+    pub(super) fn legacy_clear(&mut self, pocket: u8, dungeon: u8) {
+        let danger = self.content.dungeon(dungeon).danger as u32;
+        let inside: Vec<(u32, u8)> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && self.terrain.pocket_at(c.pos) == Some(pocket as usize)).map(|c| (c.id, c.class)).collect();
+        for (id, class) in inside {
+            self.legacy_mut(id).cleared(dungeon, class, danger.max(1) * crate::legacy::MASTERY_CLEAR_BONUS);
+        }
+    }
+
     /// Logging in on a new day: the calendar's next reward (it includes the old daily gold).
     /// The server decides it is a new day for the account; this also refuses a second claim
     /// the same day. Returns the calendar day taken (1-based), if any.

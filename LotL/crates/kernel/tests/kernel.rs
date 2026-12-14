@@ -925,6 +925,32 @@ fn hideout_bank_shop_and_exchange() {
     run(&mut w, a, Command::Collect { slot: 0 });
     assert_eq!(w.chars[a as usize].bank, ab + 200 - 4, "2% tax");
     assert_eq!(w.exchange.offers[a as usize][0].code, 0, "a collected offer frees its slot");
+    // Ore trades by the stack (phase 7): 70 of a's 120 silver ore listed, b buys 50, a takes
+    // the unsold 20 back; the counts add up and nothing else in either pack moves.
+    let ore = |w: &World, who: u32| item::id_total(&w.chars[who as usize].pack, item::base(item::ore(2, 1)));
+    w.chars[a as usize].pack[5] = item::ore(2, 120);
+    let listed = item::ore(2, 120);
+    assert!(town::tradeable(town::plain(listed)) && town::plain(listed) == town::plain(item::ore(2, 3)));
+    run(&mut w, a, Command::Offer { slot: 0, code: listed, buy: false, qty: 70, price: 30 });
+    assert_eq!(ore(&w, a), 50, "seventy are held by the Market");
+    run(&mut w, a, Command::Offer { slot: 3, code: listed, buy: false, qty: 51, price: 30 });
+    assert_eq!((ore(&w, a), w.exchange.offers[a as usize][3].code), (50, 0), "more than it has is refused");
+    let (ab, bb) = (w.chars[a as usize].bank, w.chars[b as usize].bank);
+    run(&mut w, b, Command::Offer { slot: 2, code: town::plain(listed), buy: true, qty: 50, price: 30 });
+    run(&mut w, b, Command::Collect { slot: 2 });
+    assert_eq!((ore(&w, b), w.chars[b as usize].bank), (50, bb - 1500));
+    run(&mut w, a, Command::AbortOffer { slot: 0 });
+    run(&mut w, a, Command::Collect { slot: 0 });
+    assert_eq!((ore(&w, a), w.chars[a as usize].bank, w.exchange.offers[a as usize][0].code), (70, ab + 1500 - town::tax(30, 50), 0));
+    w.chars[a as usize].pack[5] = 0;
+    for k in 0..item::PACK_SLOTS {
+        if item::resource_of(w.chars[b as usize].pack[k]).is_some() {
+            w.chars[b as usize].pack[k] = 0;
+        }
+        if item::resource_of(w.chars[a as usize].pack[k]).is_some() {
+            w.chars[a as usize].pack[k] = 0;
+        }
+    }
     // Potions trade as a stack; an aborted offer hands back what did not sell.
     let p = w.chars[a as usize].inv[POTION];
     run(&mut w, a, Command::Offer { slot: 1, code: town::stackable(POTION), buy: false, qty: 3, price: 40 });

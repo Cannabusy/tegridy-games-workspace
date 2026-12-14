@@ -1006,6 +1006,8 @@ pub struct World {
     /// Each character's daily missions, battle pass and login calendar (the account's,
     /// with whoever plays; by id, missing: none yet).
     pub journeys: Vec<crate::journey::Journey>,
+    /// Each account's permanent record (`legacy.rs`), held by its playing character.
+    pub legacies: Vec<crate::legacy::Legacy>,
     /// Today, as the server's clock says (UTC days since 1970; 0 until it says), and the
     /// holiday season it falls in.
     pub today: u32,
@@ -1382,6 +1384,7 @@ impl World {
             gathering: Vec::new(),
             spent_nodes: Default::default(),
             journeys: Vec::new(),
+            legacies: Vec::new(),
             today: 0,
             season: 0,
             event: Default::default(),
@@ -1869,6 +1872,7 @@ impl World {
         self.move_pets(from, to);
         self.move_workshop(from, to);
         self.move_journey(from, to);
+        self.move_legacy(from, to);
     }
 
     /// The daily reward for logging in: `DAILY_GOLD` into the bank. The server decides when
@@ -3309,6 +3313,18 @@ impl World {
         let elite = def.boss && pocket == 255 && camp != NONE;
         let sharers: Vec<u32> = std::iter::once(owner).chain(helpers.iter().copied()).collect();
         self.journey_kill(&sharers, kind, elite);
+        // The permanent record: a boss counts for every player who shared it, and gives
+        // their class mastery by how dangerous it was.
+        if def.boss {
+            let danger = if pocket != 255 { self.content.dungeon(self.instances[pocket as usize].dungeon).danger as u32 } else { tier as u32 };
+            for &s in &sharers {
+                let c = &self.chars[s as usize];
+                if c.kind == Kind::Visitor {
+                    let class = c.class;
+                    self.legacy_mut(s).slew(kind, class, danger.max(1) * crate::legacy::MASTERY_PER_DANGER);
+                }
+            }
+        }
         let event = if self.is_event_boss(idx) { 1 + (self.event.season != crate::journey::SEASON_NONE) as u8 } else { 0 };
         if event > 0 {
             self.event_slain(&sharers);
@@ -3347,6 +3363,7 @@ impl World {
                 // entrance or wait for the instance to close. A little off the loot.
                 let (close_at, dungeon) = (inst.close_at, inst.dungeon);
                 self.journey_clear(pocket, dungeon);
+                self.legacy_clear(pocket, dungeon);
                 let off = at.step(QUARTER * 3, tiles(3) as i64);
                 let pos = if terrain::blocked(self.terrain.at(off)) || self.terrain.pocket_at(off) != Some(pocket as usize) { at } else { off };
                 let pos = self.portal_spot(pos);
@@ -4059,7 +4076,39 @@ impl World {
 
     /// Put an item on the ground for `owner` (never coins: see `move_item`): into their bag at this spot if one has room,
     /// otherwise a new bag. Each owner has a few bags at most; the oldest gives way.
+    /// An account's permanent record (`legacy.rs`); empty if it has none yet.
+    pub fn legacy(&self, id: u32) -> crate::legacy::Legacy {
+        self.legacies.get(id as usize).cloned().unwrap_or_default()
+    }
+
+    pub(crate) fn legacy_mut(&mut self, id: u32) -> &mut crate::legacy::Legacy {
+        if self.legacies.len() <= id as usize {
+            self.legacies.resize(id as usize + 1, Default::default());
+        }
+        &mut self.legacies[id as usize]
+    }
+
+    /// Put a saved record back.
+    pub fn restore_legacy(&mut self, id: u32, l: crate::legacy::Legacy) {
+        let rev = self.legacies.get(id as usize).map_or(0, |l| l.rev) + 1;
+        *self.legacy_mut(id) = crate::legacy::Legacy { rev, ..l };
+    }
+
+    /// The record is the account's: the playing character takes all of it.
+    pub fn move_legacy(&mut self, from: u32, to: u32) {
+        if from == to || self.legacies.get(from as usize).is_none_or(|l| l.is_plain()) {
+            return;
+        }
+        let src = std::mem::take(self.legacy_mut(from));
+        self.legacy_mut(to).merge(&src);
+    }
+
     fn drop_item(&mut self, owner: u32, at: V2, id: Gear) {
+        // The collection log: worn gear that drops for a player is found, whether or not it
+        // is picked up (so nothing a player can do with a bag counts twice).
+        if self.chars.get(owner as usize).is_some_and(|c| c.kind == Kind::Visitor) && item::item(id).is_some_and(|it| it.slot <= item::RING) {
+            self.legacy_mut(owner).found(item::def_id(id));
+        }
         let tick = self.tick;
         self.chars[owner as usize].inv_rev += 1;
         if let Some(bag) = self.bags.iter_mut().find(|b| b.owner == owner && b.pos.dist2(at) <= sq(ONE * 3 / 2) && b.items.contains(&0)) {
@@ -4940,6 +4989,13 @@ impl World {
                     } else {
                         c.inv[k] -= qty;
                     }
+                } else if let Some(rid) = item::resource_of(code).map(|_| item::base(code)) {
+                    // Ores, ingots, coal and fish: so many out of the pack's stacks.
+                    if item::id_total(&c.pack, rid) < qty {
+                        return;
+                    }
+                    item::id_out(&mut c.pack, rid, qty);
+                    c.inv_rev += 1;
                 } else {
                     // Any of this item will do, enchanted or not: the one offered first, then
                     // the plainest.
@@ -4983,6 +5039,7 @@ impl World {
                     Some(POTION) => potion_room(&self.chars[i]),
                     Some(k) if k < POTION => self.chars[i].stock_room(k),
                     Some(_) => u32::MAX,
+                    None if item::resource_of(o.code).is_some() => item::id_room(&self.chars[i].pack, item::base(o.code)),
                     None => self.chars[i].pack.iter().filter(|&&x| x == 0).count() as u32,
                 };
                 let (code, gold, items) = self.exchange.collect(id, slot as usize, room);
@@ -4993,6 +5050,10 @@ impl World {
                     Some(POTION) => self.ledger.burned[POTION] += (items - give_potions(c, items)) as u64,
                     Some(k) if k < POTION => self.ledger.burned[k] += (items - c.give_stock(k, items)) as u64,
                     Some(k) => c.inv[k] += items,
+                    None if item::resource_of(code).is_some() => {
+                        item::stack_id_into(&mut c.pack, item::base(code), items);
+                        c.inv_rev += (items > 0) as u32;
+                    }
                     None => {
                         for _ in 0..items {
                             if let Some(free) = free_pack(c) {

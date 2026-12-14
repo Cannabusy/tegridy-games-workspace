@@ -925,7 +925,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
         bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
         inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
     }
-    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &insurance_field(&h.world, ch) + &journey_field(&h.world, ch) + &market_field(&h.world, ch) })
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &insurance_field(&h.world, ch) + &journey_field(&h.world, ch) + &legacy_field(&h.world, ch) + &market_field(&h.world, ch) })
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
@@ -963,6 +963,9 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
         h.world.restore_prestige(ch, persist::parse_prestige(&saved));
+    }
+    if let Some(saved) = persist::take_field(&mut s.extra, "legacy") {
+        h.world.restore_legacy(ch, lw_kernel::legacy::Legacy::load(&saved));
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "journey") {
         h.world.restore_journey(ch, lw_kernel::journey::Journey::load(&saved));
@@ -1087,6 +1090,11 @@ fn market_field(world: &lw_kernel::world::World, ch: u32) -> String {
 /// Today, as whole UTC days since 1970.
 fn utc_day() -> u32 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as u32)
+}
+
+fn legacy_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let l = world.legacy(ch);
+    if l.is_plain() { String::new() } else { format!("\tlegacy={}", l.save()) }
 }
 
 fn journey_field(world: &lw_kernel::world::World, ch: u32) -> String {
