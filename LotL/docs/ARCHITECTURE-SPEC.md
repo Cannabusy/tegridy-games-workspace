@@ -298,7 +298,8 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   needs old data rewritten ships with an explicit migration and a test on an old save.
 - **Assets.** One icon atlas index (`content/sprites/items/icons.png` + `index.json`) and one
   skin list. Icon keys follow the existing scheme (`<Family>/<tier>`, `res/<kind>`,
-  `pick/<tier>`, `rod/<tier>`, `node/<kind>`, `<Family>/UT`). Every import is a
+  `pick/<tier>`, `rod/<tier>`, `node/<kind>`, `<Family>/UT`, and `def/<items.json key>` for
+  an Untiered item's own picture, which the client prefers over `<Family>/UT`). Every import is a
   script in `tools/` plus a row in asset-mapping.md (source file, production file, licence or
   origin). Art threads add keys; they do not rename existing ones. Code threads never
   hand-edit the atlas.
@@ -411,3 +412,4 @@ The main development thread repeats it when another thread reports a substantial
 | 2026-12-14 | This file is the single authoritative spec; one owner per shared system; append-only registries; consolidated review before substantial merges | Austin | this file |
 | 2026-12-14 | Missing-asset manifest for the overhaul families and ability kinds: Axe, Hammer, Scythe, Shotgun, Crossbow, Drum, Horn, Grimoire have art; Badge, Catalyst candidates; Hourglass, Effigy, Totem, Beacon, Drone missing | art thread | asset-mapping.md |
 | 2026-12-14 | Icons for Axe, Hammer, Scythe, Shotgun (T0-UT; Shotgun T9-UT missing) and Crossbow T7-UT as aliases; scythe-sweep shot picture | art thread | asset-mapping.md, `tools/import_family_icons.py` |
+| 2026-12-14 | Per-definition icon keys `def/<items.json key>` for Untiered items (client `Art::def_icon_key`, falls back to `<Family>/UT`); first six: the protocol 90 unique rewards | art thread | asset-mapping.md, `tools/import_unique_icons.py` |

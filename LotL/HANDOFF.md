@@ -2660,6 +2660,16 @@ docs/asset-mapping.md "Food icons".
   in gameplay.md "Dungeon loot tables". `tools/ut_budgets.py` has `ITEM_DANGER` for single
   pieces with a known dungeon. Pinned counts: 742 designs, 76 sets, 21 shared rings.
 
+### 2026-12-14: own icons for the six unique rewards (art thread)
+- New icon key scheme `def/<items.json key>` for an Untiered item's own picture. Client
+  `assets.rs` `Art::def_icon_key(g)` (Untiered only, key present in the atlas) is tried before
+  `icon_key()`; the item catalogue uses it too. No protocol change.
+- `tools/import_unique_icons.py` appends six cells (Vial of Black Rot, Event Horizon,
+  Realitybreaker, The Origin, Mantle of Creation, Architect's Seal); sources in
+  `art-src/icons/unique/`, table in asset-mapping.md. To give another Untiered item its own
+  picture, add a PICKS row with its items.json key and re-run.
+
+
 ## 2026-12-14: forge plans (protocol 91)
 
 - Blueprints as drops, tradeable, and rare recipes: `item::PLAN` slot, one id per blueprint

@@ -146,6 +146,7 @@ Art comes from purchased packs (zips in the project files folder) and Austin's o
 | `import_cloak_icons.py` | Cloak T0-T8 + UT icons from `art-src/icons/cloak/` |
 | `import_family_icons.py` | Axe, Hammer, Scythe, Shotgun icons and Crossbow T7-UT aliases (`PICKS`, `ALIASES`, sources in `art-src/icons/families/`) |
 | `import_food_icons.py` | Real food pictures over the `food/0..5` stand-ins (after `make_food.py`) |
+| `import_unique_icons.py` | Own pictures for single Untiered items, keys `def/<items.json key>` (preferred over `<Family>/UT`) |
 | `import_tier_icons.py` | T7-T10/UT icons for the families that had none (`PICKS`, sources in `art-src/icons/tiers/`) |
 | `import_pets.py --packs <dir>` | Pet sprites (reads the 73k-file mega pack zip directly) |
 | `import_decor.py` | Scenery props per region and dungeon style |

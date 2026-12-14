@@ -213,7 +213,7 @@ pub fn write(art: &Art, content: &Content, dir: &Path) -> std::io::Result<usize>
                 0 => "coin".to_string(),
                 k => format!("coins/{k}"),
             },
-            None => icon_key(&it, content),
+            None => art.def_icon_key(g).unwrap_or_else(|| icon_key(&it, content)),
         };
         let source = if art.has_raw_icon(&key) || key.starts_with("elixir/") {
             "art"

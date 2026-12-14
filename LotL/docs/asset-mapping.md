@@ -232,9 +232,22 @@ Copies under `art-src/icons/food/<pack>/`.
 
 ### Unique rewards without their own icon (2026-12-14, protocol 90)
 
-Six Untiered rewards use their family's Untiered stand-in until real art is picked: Vial of
-Black Rot (Poison), Event Horizon (Staff), Realitybreaker (Greatsword), The Origin (Orb),
-Mantle of Creation (Robe), Architect's Seal (Ring). Status: missing, stand-in in use.
+Six Untiered rewards used their family's Untiered stand-in. Since 2026-12-14 (art thread) they
+have their own pictures under per-definition keys `def/<items.json key>`, written by
+`tools/import_unique_icons.py` (sources in `art-src/icons/unique/<pack>/`, all craftpix,
+licence https://craftpix.net/file-licenses/). The client uses `def/<key>` for an Untiered item
+when the atlas has it, else `<Family>/UT`. Claude's picks, Austin swaps any he dislikes:
+
+| Item | Key | Source file |
+|---|---|---|
+| Vial of Black Rot | `def/poison-vial-of-black-rot` | craftpix-net-665232-100-potion-pixel-art-icons/Icons/9/Icons_12_9_12.png |
+| Event Horizon | `def/staff-event-horizon` | craftpix-net-666382-staff-pixel-art-rpg-icons/PNG/Transperent/Icon28.png |
+| Realitybreaker | `def/greatsword-realitybreaker` | craftpix-net-463078-sword-rpg-icons-pixel-art/PNG/Transperent/Icon22.png |
+| The Origin | `def/orb-the-origin` | craftpix-net-572657-magic-artifacts-pixel-art-icons/PNG/Transperent/Icon7.png |
+| Mantle of Creation | `def/robe-mantle-of-creation` | craftpix-net-316145-cuirass-rpg-pixel-art-icons/PNG/Transperent/Icon46.png |
+| Architect's Seal | `def/ring-architect-s-seal` | craftpix-net-686386-ring-and-jewellery-pixel-art-icons/PNG/Transperent/Icon11.png |
+
+The unlicensed "Staffs" set in the archive (no licence file) was skipped for Event Horizon.
 
 Forge plans (protocol 91) share one drawn stand-in icon, key `plan` (`tools/make_plan.py`).
 Status: missing, stand-in in use.

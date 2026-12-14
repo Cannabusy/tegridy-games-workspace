@@ -545,6 +545,9 @@ impl Art {
                 return Some(s);
             }
         }
+        if let Some(s) = self.def_icon_key(g).and_then(|k| self.icon_art.get(&k)) {
+            return Some(s);
+        }
         if let Some(s) = self.icon_art.get(&icon_key(&it, &self.content)) {
             return Some(s);
         }
@@ -559,6 +562,16 @@ impl Art {
     /// outline, centred on `cx`, its top at `y`.
     pub fn tag(&self, c: &mut lw_draw::gfx::Canvas, cx: i32, y: i32, s: &str, color: u32) {
         c.outlined(&self.tag, cx - self.tag.width(s) / 2, y, s, color);
+    }
+
+    /// An Untiered item's own picture, `def/<definition key>` (tools/import_unique_icons.py),
+    /// when the atlas has one; other items share their family's `<Family>/<tier>` picture.
+    pub fn def_icon_key(&self, g: item::Gear) -> Option<String> {
+        if !item::item(g)?.untiered() {
+            return None;
+        }
+        let key = format!("def/{}", item::def_key(item::def_id(g))?);
+        self.icon_art.contains_key(&key).then_some(key)
     }
 
     /// Is there sheet art (not a tinted placeholder) under this icon key?
