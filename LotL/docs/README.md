@@ -34,6 +34,7 @@ own docs; the final pass checked them for consistency.
 | [content-design-2026-12-14.md](content-design-2026-12-14.md) | Austin's content catalogue: special gear and one set per class, T1-T10 name ladders, 20 dungeons with enemies and bosses, three boss fights in outline, shared rings and sets, seasonal bosses | designing any item, set, enemy, boss or dungeon |
 | [equipment-review-2026-12-14.md](equipment-review-2026-12-14.md) | Austin's approval of the equipment overhaul (new weapon families, class table, ability kinds) with amendments: id capacity, swap exploits, early alternative families, content targets | any item, family, class compatibility or id work |
 | [asset-mapping.md](asset-mapping.md) | Austin's 2026-12-14 asset archive: what was imported from it, original file -> production file, what still needs his pick | importing or replacing art |
+| [art-catalogue-2d-art.md](art-catalogue-2d-art.md) | Austin's 2d-art GitHub repo: every pack, what is used, unused art that fits the planned dungeons, art still missing | picking art for new enemies |
 | [roadmap.md](roadmap.md) | Done, in progress, planned (in order), open questions, known gaps and inconsistencies | picking the next job |
 | [ENGINE-RULES.md](ENGINE-RULES.md) | Performance budgets and the rules that keep one world fast | changing `kernel`, `protocol` or `server` |
 

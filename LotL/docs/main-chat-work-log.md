@@ -400,3 +400,14 @@ there is no feather), via `tools/import_vfx.py`.
 
 To audit: the realm-elite rings (M4); the region spans for 11-20 until regions of their own
 come; whether the Wilderness should start further out; the tick cost above.
+
+## 17. Austin's 2d-art repository catalogued (2026-12-14)
+
+Austin gave his art repository (`Cannabusy/2d-art`, 41 zips in Git LFS). Listed every zip's
+contents from its directory without unpacking: `docs/art-catalogue-2d-art.md`. Most packs are
+the ones the import tools already read. All enemies in the danger 11-20 plan have real skins
+(the Grove beasts were swapped earlier today) except Sky Predator and the First Beast's bird
+form: no bird of prey exists in any pack, so they stay on `imp` and the bird sheets were asked
+of Austin. Also missing: drone art (Blacksite, Drone device kind). Beholder, Golem2 and Plant1
+are small 4-facing pixel art, unlike every other enemy, so left unused. The catalogue lists
+unused art per unbuilt dungeon, to import only when each is built.

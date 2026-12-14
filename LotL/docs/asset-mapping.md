@@ -330,7 +330,7 @@ beast keeps its idle, a casting one its attack, and the corpse fades on its idle
 | The Ancient Stag | `grove-ancient-stag`: pet sheet `beast-stag`, 1.25x | real art |
 | Thornbeast | `grove-thornbeast`: pet sheet `dino-stegosaurus` | real art |
 | Wild Guardian | `grove-wild-guardian`: pet sheet `beast-mammoth` | real art |
-| Sky Predator, The First Beast (bird form) | `imp` | missing: no bird of prey in the repo; needs Austin's bird sheets from the archives |
+| Sky Predator, The First Beast (bird form) | `imp` | missing: no bird of prey in the archives or in Austin's 2d-art repo (catalogue: `art-catalogue-2d-art.md`); asked of Austin 2026-12-14 |
 | Shots `thorn`, `feather` | PVFX `projectiles/thorn-shot-flight`; `wind/wind-blade` (fit: no feather in any pack), from Austin's 2d-art repo `effects.zip` | real art since stage D2 (2026-12-14) |
 | Devices `bramble-thicket`, `elder-root` | PVFX `nature/poison-cloud` (fitted), `nature/bloom-heal` (`tools/import_vfx.py`) | real art since 2026-12-14 |
 | Fallen Knight, Royal Archer, Grave Mage, Executioner, Spectral Soldier, The Usurper, The Fallen King | black-knight, shade-archer, skeleton-mage, skeleton-berserker, grave-knight, dread-knight, death-lord | real undead knight and skeleton art that fits the Keep; kept |
@@ -352,3 +352,6 @@ sheet skins from `tools/beast_skins.py`: `snowpelt-tiger` (`beast-white-tiger`, 
 `breach-anchor` arcane/portal-summon, `sovereign-seal` shadow/hex-sigil, `forge-core`
 lightning/storm-field, `frozen-hearth` fire/ground-flames, `black-ice` smoke/ash-drift (fitted).
 Hazards reuse `rift-tear`, `fire-pool`, `scorch`. Shots are all existing ones.
+
+Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
+what is used, what is unused and fits the planned dungeons, and what is still missing.

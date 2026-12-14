@@ -1,0 +1,60 @@
+# Austin's 2d-art repository: catalogue (2026-12-14, main chat)
+
+Austin's art packs on GitHub, `Cannabusy/2d-art` (41 zips, about 4.5 GB, stored with Git LFS:
+a plain clone gives pointer files; the media URLs give the zips). Most are the same packs as
+the archives in his "Land of the Lost" project library that `tools/import_art.py`,
+`tools/beast_skins.py` and `tools/import_vfx.py` already read. Rule (Austin, 2026-12-14): use
+art that isn't used yet before asking for more, and import into this repo only what the game
+uses. Listed from each zip's own directory, not unpacked here.
+
+## Creatures and characters
+
+| Pack | What is in it | Layout | In the game |
+|---|---|---|---|
+| 2D Animals mega Pack 1 | 55 animals: wolves (Grey, ELITE), bears (Brown, Grizzly, Polar), big cats (Lion, Lioness, Tiger, White Tiger, Jaguar), Mammoth, Elephant, Rhino, Hippo, Bison, Bull, Boar, Stag, Deer, Ram, Crocodile, Hyena, horses, camel, farm and pet animals, Chicken, Ostrich, Penguin | single frames per clip and facing (8 facings; clips Idle/Idle2/Idle3, Walk, Run, Attack1/2, TakeDamage, Die, Taunt) | many (beasts, frost, desert enemies; pets) |
+| 2D Dinosaurs Pack 1 | raptors (Blue, Green, Red, Velociraptor), T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Brachiosaurus, Gallimimus, Dilophosaurus, Crocodile; ELITE and ELITE Armored T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Crocodile | sheets and frames, 8 facings | pets; Thornbeast (Stegosaurus) |
+| 2D HD Enemy pack 1 | 13 humans: Hammer, Shooter, Footsoldier, Assassin, Bruiser, Crusader, Sniper, Brawler, Commander, Caster, Arcane elemental, Guard, Shepard | frames, 8 facings | 11 of 13 (not Brawler, Shepard) |
+| 2D HD Barbarian pack 1 | Ogre, Golem, Nomad, Berserker, BarbArcher, Barbarian, BowMan, Witchdoctor, Shaman | frames, 8 facings | all, as the tribes |
+| Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; **most unused** |
+| 2D Orcs and Goblins | Goblin 01-17, Orc 01-12, two mounts | combined sheets, 8 facings | a handful of goblins and orcs |
+| CharacterPack1, CharacterPack2 | 18 heroes: Knight, Archer, Wizard, Paladin, CamoArcher, Mage, DeathKnight, DarkLord, Samurai; Spearman, DayWalker, Shaman, Krotos, Ninja, Druid, Sentinel, Spirit, Broadsword | sheets, 8 facings | the old class skins; most unused |
+| Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 17 |
+| Herosmith Orcs & Goblins | 25 (goblin archer, bomber, king, shaman, slinger, sneak; hobgoblin; orc brute, berserker, shaman, warlord ...) | Herosmith iso sheets | 6 |
+| Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 8 |
+| Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 12 |
+| 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
+| Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | none: a different style from every other enemy; would look out of place |
+| 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set |
+
+## Effects, projectiles, items, places
+
+| Pack | What is in it | In the game |
+|---|---|---|
+| effects (PVFX Foundry) | 22 groups: arcane, fire, ice, lightning, nature, shadow, holy, wind, water, smoke, explosions, impacts, telegraphs, status, projectiles, movement, crafting, ui, scifi, emotes, ambient, melee (lit grid sheets) | the same pack as `art-src/vfx/pvfx`; about 60 effects in use, many unused |
+| Projectile packs (Character pack 1 and 2, HD Character pack 1, Barbarian HD) | arrows, spells, area effects | in use for shots |
+| Acid, Dark 1-2, DarkSpell, Holy, Smoke, Thunder VFX; Animation Pack (energy ball, fire, ice) | effect strips | partly |
+| Traps, Staffs, SnoopethDuckDuck Swords and Staffs, rpg arsenal | trap pictures, weapon and item icons | partly |
+| 2D HD Zombie City and Rural tilesets, RF Castle, RF Catacombs, AnimatedTreeFree | ground, walls, props | partly |
+
+## What fits the planned danger 11-20 dungeons
+
+Every enemy in `lore-and-progression-plan.md` now has a real skin of its own art (the Grove
+beasts were swapped earlier the same day, see asset-mapping.md), except the two below. For the
+dungeons not built yet the plan's skins exist; unused art that would give them faces of their
+own when each is built (import only those picked):
+
+- **Hollow Prison (17):** Demon Elite 1, 3-6 and Demon Beast 2-5 (bound horrors, the Jailer);
+  Herosmith Zombies `prison-brute`, `asylum-patient` as escaped inmates.
+- **Blacksite (15):** Herosmith Survivors `soldier`, `marksman`; HD Enemy `Brawler`.
+- **Deadman's Crossing (14):** Herosmith Survivors `hunter`, `drifter`, `biker`.
+- **Uncreation (19):** Demon Spawn 4-13 (Nullborn), Imp 2-10 tinted.
+- **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,
+  Jaguar, Tiger.
+
+## Missing (none in 2d-art or the archives searched)
+
+- **Bird of prey** (eagle, hawk, vulture or similar), 8 facings, fly/attack/hurt/die: Sky
+  Predator and The First Beast's bird form (both drawn as `imp` today).
+- **Drone** (flying machine): Blacksite's Assault Drone (plan says `arcane-elemental` until drone
+  art) and the Drone device kind.
+- **Feather** projectile (the wind-blade effect stands in).

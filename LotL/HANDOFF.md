@@ -2941,3 +2941,9 @@ effects), `tools/import_vfx.py`; tests in `kernel/tests` (abilities, devices, fo
 dungeon_runs) and `shared/src/terrain.rs`; docs world.md, protocol.md (101),
 ARCHITECTURE-SPEC.md (stage D2), consolidated-requirements.md (M3, M4, M8), asset-mapping.md,
 content-status.md.
+
+## Austin's 2d-art repository catalogued (2026-12-14, main chat)
+
+main-chat-work-log.md section 17. New `docs/art-catalogue-2d-art.md` (linked from README.md and
+asset-mapping.md): every pack in `Cannabusy/2d-art`, used or not, unused art per unbuilt
+danger 11-20 dungeon, and what is missing (bird of prey, drone). No art imported in this step.
