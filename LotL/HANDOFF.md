@@ -2300,3 +2300,10 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Open: bench recipes and bot starts for the alternatives, untiered items for the new
   families, real names (placeholders), the swing animation of other players who fire an
   alternative family, Paladin starting with a Sword (Austin said "may"; still Greatsword).
+
+### 2026-12-14: icons for the new weapon families (no protocol change)
+
+`tools/import_family_icons.py`: Axe, Hammer, Scythe T0-T10 + UT, Shotgun T0-T8 (no art for
+T9-UT yet: tinted fallback), Crossbow T7-UT as aliases of the old spare crossbow pictures.
+`scythe-sweep` in content/shots.json gets `fx/MeleeAoe.png`. Mapping in docs/asset-mapping.md.
+Whole workspace `cargo test --release --no-fail-fast`: all passed.

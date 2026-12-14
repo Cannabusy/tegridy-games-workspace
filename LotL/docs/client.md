@@ -144,6 +144,7 @@ Art comes from purchased packs (zips in the project files folder) and Austin's o
 | `compose_ranger.py --src <ranger 64px/iso> --out <dir>` | Flat sheets from the layered Herosmith Ranger pack (look + weapon), read by `import_art.py` as "hs_ranger" |
 | `make_veins.py` | Ore vein and coal seam world art (`props/veins.png`): `art-src/veins/rock.png` with the ore icon set in it |
 | `import_cloak_icons.py` | Cloak T0-T8 + UT icons from `art-src/icons/cloak/` |
+| `import_family_icons.py` | Axe, Hammer, Scythe, Shotgun icons and Crossbow T7-UT aliases (`PICKS`, `ALIASES`, sources in `art-src/icons/families/`) |
 | `import_tier_icons.py` | T7-T10/UT icons for the families that had none (`PICKS`, sources in `art-src/icons/tiers/`) |
 | `import_pets.py --packs <dir>` | Pet sprites (reads the 73k-file mega pack zip directly) |
 | `import_decor.py` | Scenery props per region and dungeon style |

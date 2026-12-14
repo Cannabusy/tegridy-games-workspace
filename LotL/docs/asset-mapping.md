@@ -111,6 +111,64 @@ tier it can drop; the tint (`assets.rs` `HIGH_TINT`) remains only as a fallback.
 | `Grenade/UT` | `Icon_5_69.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-196353-100-pixel-art-weapon-icons-pack-5/Icons |
 | `Robe/UT` | `Icon43.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Armor/32x32/craftpix-net-316145-cuirass-rpg-pixel-art-icons/PNG/Transperent |
 
+### New weapon families (Axe, Hammer, Scythe, Shotgun) and Crossbow top tiers, 2026-12-14
+
+Claimed by the class and gear thread in b3458dd (item::WEAPON_KINDS 12-15). Claude's picks,
+tier order not Austin's; `tools/import_family_icons.py` (`PICKS`, `ALIASES`), copies under
+`art-src/icons/families/<pack>/`. Crossbow T7-T10 and UT point at pictures already in the atlas
+(`Crossbow/7` = `crossbow/0`, `/8` = `crossbow/21`, `/9` = `crossbow/1`, `/10` = `crossbow/20`,
+`/UT` = `crossbow/18`, the bow pack 996288). Shotgun T9, T10 and UT have none yet (tinted T6
+fallback): the archive's other shotguns (Gun pack 3/4) are drawn far finer than a slot.
+The scythe sweep shot uses `fx/MeleeAoe.png` (the whirling blade's picture).
+
+| Production key | Original file | Archive folder |
+|---|---|---|
+| `Axe/0` | `Icon6.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/1` | `Icon7.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/2` | `Icon25.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/3` | `Icon20.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/4` | `Icon17.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/5` | `Icon13.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/6` | `Icon14.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/7` | `Icon9.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/8` | `Icon43.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/9` | `Icon40.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/10` | `Icon24.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Axe/UT` | `Icon46.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-761889-axe-rpg-icons-pixel-art/PNG/Transperent |
+| `Hammer/0` | `icon_51.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-204068-100-pixel-art-weapon-icons/Icons |
+| `Hammer/1` | `icon_52.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-204068-100-pixel-art-weapon-icons/Icons |
+| `Hammer/2` | `icon_53.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-204068-100-pixel-art-weapon-icons/Icons |
+| `Hammer/3` | `icon_54.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-204068-100-pixel-art-weapon-icons/Icons |
+| `Hammer/4` | `icon_55.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-204068-100-pixel-art-weapon-icons/Icons |
+| `Hammer/5` | `icon_56.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-204068-100-pixel-art-weapon-icons/Icons |
+| `Hammer/6` | `Icon33.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-368239-mace-pixel-art-game-icons/PNG/Transperent |
+| `Hammer/7` | `Icon34.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-368239-mace-pixel-art-game-icons/PNG/Transperent |
+| `Hammer/8` | `Icon35.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-368239-mace-pixel-art-game-icons/PNG/Transperent |
+| `Hammer/9` | `Icon46.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-368239-mace-pixel-art-game-icons/PNG/Transperent |
+| `Hammer/10` | `Icon41.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-368239-mace-pixel-art-game-icons/PNG/Transperent |
+| `Hammer/UT` | `Icon36.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-368239-mace-pixel-art-game-icons/PNG/Transperent |
+| `Scythe/0` | `icon_3_51.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/1` | `icon_3_52.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/2` | `icon_3_53.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/3` | `icon_3_54.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/4` | `icon_3_55.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/5` | `icon_3_56.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/6` | `icon_3_57.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/7` | `icon_3_58.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/8` | `icon_3_59.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/9` | `icon_3_60.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/10` | `icon_3_48.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Scythe/UT` | `icon_3_50.png` | LotL_Icons_and_Audit.zip: Candidate/Icons/Weapons/32x32/craftpix-net-288318-100-pixel-art-weapon-icons-pack-3/Icons |
+| `Shotgun/0` | `Sawed_off_Shotgun.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Shotguns/Png |
+| `Shotgun/1` | `Combat_Shotgun.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Shotguns/Png |
+| `Shotgun/2` | `Shotgun-4.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Shotgun/3` | `Shotgun-1.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Shotgun/4` | `SPAS_12.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Shotguns/Png |
+| `Shotgun/5` | `Shotgun-3.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Shotgun/6` | `Benelli_M4_Super_90.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Shotguns/Png |
+| `Shotgun/7` | `Shotgun-2.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/free-guns-pixel-art/free-guns-pixel-art |
+| `Shotgun/8` | `AA-12.png` | LotL_Review_Icons.zip: Review/Icons/Weapons/Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Guns/Shotguns/Png |
+
 ## World art
 
 | Production file | Original file | Pack |
@@ -128,11 +186,11 @@ table each.
 
 | Family / kind | Need | In the archive (candidates) | Verdict |
 |---|---|---|---|
-| Axe | 12 | craftpix "Axe RPG icons" 761889: 48 axes in the same glowing style as the Sword/Bow top tiers; also 100-weapon pack A81-A90 (plain), RPG Arsenal axes (white outline, other style) | **Enough** |
-| Hammer | 12 | craftpix "Mace" 368239: unused hammer-shaped heads (HIcon 1, 7, 11, 25, 31, 33 and more; 1-8, 10-12 already Mace/Scepter); 100-weapon pack A51-A60 (10 hammers, plain); DarkFantasy SpikedWarhammer | **Enough** (mixed: say if plain or glowing) |
-| Scythe | 12 | 100-weapon pack 3 (288318) C41-C60: 10 sickles + 10 scythes, the Katana's style; DarkFantasy CrescentScythe | **Enough** |
-| Shotgun | 12 | Deymoon guns (5: Combat, Benelli M4, SPAS-12, Sawed-off, AA-12; small, like the rifles), free-guns Shotgun-1..4, Gun pack 3/4 (AA-12, SPAS-12, Sawed-off) | **Enough**, three gun styles mixed |
-| Crossbow (revived) | 12 | Already in the atlas: `crossbow/0`..`crossbow/23` (the bow pack 996288), unused since the Hunter retired | **Have** (keys to rename into `Crossbow/<tier>` by a new import, old keys stay) |
+| Axe | 12 | craftpix "Axe RPG icons" 761889: 48 axes in the same glowing style as the Sword/Bow top tiers; also 100-weapon pack A81-A90 (plain), RPG Arsenal axes (white outline, other style) | **Imported** 2026-12-14 |
+| Hammer | 12 | craftpix "Mace" 368239: unused hammer-shaped heads (HIcon 1, 7, 11, 25, 31, 33 and more; 1-8, 10-12 already Mace/Scepter); 100-weapon pack A51-A60 (10 hammers, plain); DarkFantasy SpikedWarhammer | **Imported** 2026-12-14 (T0-T5 plain, T6-UT glowing) |
+| Scythe | 12 | 100-weapon pack 3 (288318) C41-C60: 10 sickles + 10 scythes, the Katana's style; DarkFantasy CrescentScythe | **Imported** 2026-12-14 |
+| Shotgun | 12 | Deymoon guns (5: Combat, Benelli M4, SPAS-12, Sawed-off, AA-12; small, like the rifles), free-guns Shotgun-1..4, Gun pack 3/4 (AA-12, SPAS-12, Sawed-off) | **Imported** T0-T8 (2026-12-14); T9-UT missing |
+| Crossbow (revived) | 12 | Already in the atlas: `crossbow/0`..`crossbow/23` (the bow pack 996288), unused since the Hunter retired | **Imported** 2026-12-14 (aliases; old keys stay) |
 | Drum (kind) | 3+ | Instruments pack 177937 I41-I50 (drums, tambourines); Lute already uses I09-I15, I50, I54-I55 | **Enough** |
 | Horn (kind) | 3+ | Instruments pack I32-I40 (horns, trumpets); DarkFantasy DemonHorn | **Enough** |
 | Grimoire (kind) | 3+ | Magic books 198003: 24 unused books (Tome uses 1-6, 10, 19-21, 24) | **Enough** |
