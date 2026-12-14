@@ -1039,8 +1039,25 @@ is known the row shows the boss and the count. Seven rows, all Claude's first nu
 
 Tested (`kernel/tests/workshop.rs`): refused before the kills, forged after, each cost burned,
 the count kept on the record. The Plans tab was seen in a screenshot with every row locked;
-a forge by hand has not been done. Not built: blueprints as drops or Market goods, other
-sinks (repair, rerolling a set piece), a balance pass on the numbers.
+a forge by hand has not been done. Not built: other sinks (repair, rerolling a set piece), a
+balance pass on the numbers.
+
+**Forge plans (protocol 91, integration review 2 item 8).** A blueprint also exists on paper:
+an item of slot `PLAN` (`item::plan(row)`, ids `0x280 +` the blueprint's row, so rows are
+append-only), named "Plan: <what it makes>" from the loaded pack. Double-clicked from the
+pack, the account learns the blueprint without the kills (`Legacy.plans`, by the design it
+makes; saved in `legacy=`, sent in `S_LEGACY`) and the paper is used up; a plan for a
+blueprint already known stays in the pack. One to a slot, cyan bag, trades hand to hand and
+on the Market like any item (base price 60M, buy limit 8). A row with `kills: 0` is a **rare
+recipe**: no number of kills teaches it, only its plan; the Plans tab says "Needs its plan".
+
+Sources are ordinary dungeon `loot` rows (`plan-forge-plan-<row + 1>`): each plan drops from
+the boss its blueprint names, 4 in 1,000 per looter. The one rare recipe is **Event Horizon**
+(row 8: 40 Riftstone ingots, 50 essence, Starfire Staff, tier 3 Forge), whose plan drops from
+the Dead Observatory's boss at 2 in 1,000. `item::PLANS` must equal the number of blueprint
+rows (tested). All numbers are Claude's provisional picks. The icon is a drawn stand-in
+(`tools/make_plan.py`). Tested (`workshop.rs` `a_plan_teaches_its_blueprint_and_a_rare_recipe_needs_one`);
+the tooltip was seen on screen, the icon in a pack and a Market sale by hand were not.
 
 **Production counts**: everything made at a station (blueprint pieces, bench gear, tools,
 ingots, brews, food) is counted per design on the account's record (`Legacy.made`), and the

@@ -1003,11 +1003,12 @@ impl Content {
                 essence: int(o, "essence", 1.0, Some(0), (0, 999))? as u16,
                 component: if o.get("component").is_some() { Some(item_of("component")?) } else { None },
                 boss: find(&enemy_ids, o, "boss", "enemy")? as u16,
-                kills: int(o, "kills", 1.0, None, (1, 1000))? as u16,
+                kills: int(o, "kills", 1.0, None, (0, 1000))? as u16,
                 tier: int(o, "forge_tier", 1.0, Some(1), (1, crate::workshop::MAX_TIER as i64))? as u8,
                 src: o.write(),
             })
         })?;
+        crate::workshop::use_plan_names(blueprints.iter().map(|b| format!("Plan: {}", items.get(b.def).map_or(String::new(), |d| d.name.clone()))).collect());
         if blueprints.len() > 200 {
             return Err("world.json: at most 200 blueprints".into());
         }

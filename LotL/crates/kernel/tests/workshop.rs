@@ -368,3 +368,72 @@ fn a_blueprint_forges_its_untiered_piece_and_burns_what_it_asks() {
         assert!(item::item(item::def_gear(b.def)).is_some_and(|i| i.tier == item::UT_TIER) && content.monster(b.boss).boss && b.component.is_some_and(|d| item::item(item::def_gear(d)).is_some()));
     }
 }
+
+/// Forge plans (integration review 2, item 9): a blueprint on paper. Reading one teaches the
+/// account its blueprint without the kills and uses the paper up; a rare recipe (`kills` 0) is
+/// known no other way; plans drop from their dungeon, sell on the Market and are saved.
+#[test]
+fn a_plan_teaches_its_blueprint_and_a_rare_recipe_needs_one() {
+    use lw_kernel::legacy::Legacy;
+    let (mut w, id) = world();
+    let content = w.content.clone();
+    // Every shipped blueprint row has its plan, named after what it makes, and a source.
+    assert_eq!(content.blueprints.len(), item::PLANS as usize);
+    assert!(item::plan(item::PLANS as u8).is_none());
+    for (n, bp) in content.blueprints.iter().enumerate() {
+        let g = item::plan(n as u8).unwrap();
+        let it = item::item(g).unwrap();
+        assert_eq!((it.slot, it.kind as usize, item::def_gear(item::def_id(g))), (item::PLAN, n, g));
+        assert_eq!(it.name(), format!("Plan: {}", item::item(item::def_gear(bp.def)).unwrap().name()));
+        assert!(lw_kernel::town::tradeable(g) && lw_kernel::town::default_price(g) == lw_kernel::town::PLAN_PRICE && lw_kernel::town::catalogue().contains(&g));
+        let sources = content.dungeons.iter().flat_map(|d| d.loot.iter()).filter(|l| l.def == item::def_id(g)).count();
+        assert_eq!(sources, 1, "{} drops in one dungeon", it.name());
+    }
+    // The ordinary one: unknown, read, known; the paper is gone and a second copy stays.
+    let n = content.blueprints.iter().position(|b| !b.plan_only()).unwrap();
+    let bp = &content.blueprints[n];
+    let paper = item::plan(n as u8).unwrap();
+    w.chars[id as usize].pack[3] = paper;
+    w.chars[id as usize].pack[4] = paper;
+    assert!(!bp.known(&w.legacy(id)));
+    w.command(id, Command::UseItem { slot: 3 });
+    w.step();
+    assert!(bp.known(&w.legacy(id)) && w.chars[id as usize].pack[3] == 0);
+    w.command(id, Command::UseItem { slot: 4 });
+    w.step();
+    assert_eq!(w.chars[id as usize].pack[4], paper, "a known blueprint's plan is kept, to trade");
+    // The rare recipe: no number of kills teaches it.
+    let r = content.blueprints.iter().position(|b| b.plan_only()).expect("a shipped rare recipe");
+    let rare = &content.blueprints[r];
+    let mut l = w.legacy(id);
+    l.bosses.insert(rare.boss, 5000);
+    w.restore_legacy(id, l);
+    assert!(!rare.known(&w.legacy(id)));
+    w.chars[id as usize].pack[5] = item::plan(r as u8).unwrap();
+    w.command(id, Command::UseItem { slot: 5 });
+    w.step();
+    assert!(rare.known(&w.legacy(id)) && w.chars[id as usize].pack[5] == 0);
+    // Saved, sent, merged; an older save reads as none read.
+    let mine = w.legacy(id);
+    assert_eq!(mine.plans.len(), 2);
+    assert_eq!(Legacy::load(&mine.save()).plans, mine.plans);
+    assert!(Legacy::load("1:2;;;;").plans.is_empty());
+    let mut bytes = Vec::new();
+    mine.encode(0x27, &mut bytes);
+    assert_eq!(Legacy::decode(&bytes).unwrap().plans, mine.plans);
+    let mut other = Legacy::default();
+    other.merge(&mine);
+    assert_eq!(other.plans, mine.plans);
+    // And the forge takes the learned blueprint like one earned by kills.
+    w.chars[id as usize].pos = ws::anvil(&w.terrain);
+    let mut shop = w.workshop(id);
+    shop.tiers[FORGE as usize] = bp.tier;
+    w.restore_workshop(id, shop, 0);
+    stock(&mut w, id, ESSENCE, bp.essence as u32);
+    let c = &mut w.chars[id as usize];
+    item::stack_id_into(&mut c.pack, item::base(item::ingot(bp.metal, 1)), bp.ingots as u32);
+    c.pack[7] = item::def_gear(bp.component.unwrap());
+    job(&mut w, id, ws::OP_BLUEPRINT, n as u8, 0);
+    assert!(w.chars[id as usize].pack.contains(&item::def_gear(bp.def)), "forged from a plan's knowledge");
+    w.audit().expect("ledger");
+}

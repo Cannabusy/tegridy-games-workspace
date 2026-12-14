@@ -244,6 +244,7 @@ pub fn default_price(code: u64) -> i64 {
         item::RESOURCE => return resource_price(it.kind),
         item::FOOD => return FOOD_PRICES[it.kind as usize % item::FOOD_KINDS],
         item::TOOL => return 6 * resource_price(item::RES_INGOT + it.tier),
+        item::PLAN => return PLAN_PRICE,
         item::KEY => 4 * KEY_PRICE_UNIT,
         // A Gold Pouch is worth what it holds, on average.
         item::TOKEN if it.kind == 1 => (item::GOLD_POUCH_MIN + item::GOLD_POUCH_MAX) / 2,
@@ -265,6 +266,9 @@ pub fn default_price(code: u64) -> i64 {
 /// What one of a gathered resource is worth (Claude's first pass, beside iron ore's 196): ore by
 /// its metal, an ingot two and a half ores, fish by how rare the catch is.
 /// What a food is worth: a little over the fish and herbs in it (Claude's first pass).
+/// A forge plan: a quarter of an Untiered piece, since the forging still costs ingots, essence
+/// and a component. Provisional.
+pub const PLAN_PRICE: i64 = 60_000_000;
 pub const FOOD_PRICES: [i64; item::FOOD_KINDS] = [300, 1_000, 1_600, 4_500, 45_000, 16_000];
 
 pub fn resource_price(kind: u8) -> i64 {

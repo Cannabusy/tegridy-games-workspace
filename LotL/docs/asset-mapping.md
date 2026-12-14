@@ -235,3 +235,6 @@ Copies under `art-src/icons/food/<pack>/`.
 Six Untiered rewards use their family's Untiered stand-in until real art is picked: Vial of
 Black Rot (Poison), Event Horizon (Staff), Realitybreaker (Greatsword), The Origin (Orb),
 Mantle of Creation (Robe), Architect's Seal (Ring). Status: missing, stand-in in use.
+
+Forge plans (protocol 91) share one drawn stand-in icon, key `plan` (`tools/make_plan.py`).
+Status: missing, stand-in in use.

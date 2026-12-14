@@ -53,6 +53,8 @@ pub struct Legacy {
     pub mastery: [u32; CLASS_COUNT],
     /// Production: what this account forged from blueprints, by design, and how often.
     pub made: BTreeMap<DefId, u32>,
+    /// Blueprints learned from a plan (`item::PLAN`), by the design each makes.
+    pub plans: std::collections::BTreeSet<DefId>,
 }
 
 /// The rank `points` have reached (0 to `MASTERY_RANKS.len()`).
@@ -66,7 +68,7 @@ fn map_text<K: std::fmt::LowerHex>(m: &BTreeMap<K, u32>) -> String {
 
 impl Legacy {
     pub fn is_plain(&self) -> bool {
-        self.items.is_empty() && self.bosses.is_empty() && self.dungeons.is_empty() && self.made.is_empty() && self.mastery.iter().all(|&m| m == 0)
+        self.items.is_empty() && self.bosses.is_empty() && self.dungeons.is_empty() && self.made.is_empty() && self.plans.is_empty() && self.mastery.iter().all(|&m| m == 0)
     }
 
     /// Returns whether it is the first of its design.
@@ -87,6 +89,13 @@ impl Legacy {
         let n = self.made.entry(d).or_insert(0);
         *n = n.saturating_add(count);
         self.rev += 1;
+    }
+
+    /// Read a plan: the blueprint that makes `d` is known from now on. False if it already was.
+    pub fn learn(&mut self, d: DefId) -> bool {
+        let new = self.plans.insert(d);
+        self.rev += new as u32;
+        new
     }
 
     pub fn slew(&mut self, kind: u16, class: u8, points: u32) {
@@ -126,6 +135,7 @@ impl Legacy {
             let e = self.made.entry(*k).or_insert(0);
             *e = e.saturating_add(*n);
         }
+        self.plans.extend(other.plans.iter().copied());
         self.rev += 1;
     }
 
@@ -155,6 +165,11 @@ impl Legacy {
         for (d, c) in self.made.iter().take(n) {
             out.extend(d.to_le_bytes());
             out.extend(((*c).min(u16::MAX as u32) as u16).to_le_bytes());
+        }
+        // Protocol 91: blueprints learned from plans.
+        out.extend((self.plans.len().min(u16::MAX as usize) as u16).to_le_bytes());
+        for d in self.plans.iter().take(u16::MAX as usize) {
+            out.extend(d.to_le_bytes());
         }
     }
 
@@ -188,13 +203,18 @@ impl Legacy {
             let e = take(6)?;
             l.made.insert(u32::from_le_bytes(e[..4].try_into().ok()?), u16::from_le_bytes([e[4], e[5]]) as u32);
         }
+        let n = u16::from_le_bytes(take(2)?.try_into().ok()?);
+        for _ in 0..n {
+            l.plans.insert(u32::from_le_bytes(take(4)?.try_into().ok()?));
+        }
         Some(l)
     }
 
     /// The `legacy=` save field (without the name): hex keys, decimal counts.
     pub fn save(&self) -> String {
         let mastery: Vec<String> = self.mastery.iter().map(|m| m.to_string()).collect();
-        format!("{};{};{};{};{}", map_text(&self.items), map_text(&self.bosses), map_text(&self.dungeons), mastery.join(","), map_text(&self.made))
+        let plans: Vec<String> = self.plans.iter().map(|d| format!("{d:x}")).collect();
+        format!("{};{};{};{};{};{}", map_text(&self.items), map_text(&self.bosses), map_text(&self.dungeons), mastery.join(","), map_text(&self.made), plans.join(","))
     }
 
     /// Reads `save`'s text leniently: anything unreadable is skipped.
@@ -212,6 +232,8 @@ impl Legacy {
         }
         // A save from before protocol 79 has no fifth part: nothing made.
         l.made = pairs(4).into_iter().collect();
+        // And one from before protocol 91 no sixth: no plans read.
+        l.plans = parts.get(5).map(|p| p.split(',').filter_map(|k| u32::from_str_radix(k.trim(), 16).ok()).collect()).unwrap_or_default();
         l
     }
 }

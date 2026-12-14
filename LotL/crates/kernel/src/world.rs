@@ -4896,6 +4896,19 @@ impl World {
                     c.eat(kind);
                     return;
                 }
+                // A plan is read: the account knows its blueprint from now on, and the paper is
+                // gone. One the account already knows (by a plan or by the kills) stays in the pack.
+                if let Some(item::Item { slot: item::PLAN, kind, .. }) = held {
+                    let content = self.content.clone();
+                    let Some(bp) = content.blueprints.get(kind as usize) else { return };
+                    if bp.known(&self.legacy(id)) {
+                        return;
+                    }
+                    self.chars[id as usize].pack[slot as usize] = 0;
+                    self.chars[id as usize].inv_rev += 1;
+                    self.legacy_mut(id).learn(bp.def);
+                    return;
+                }
                 // Gear that fits goes on, and what was worn there takes its place in the pack.
                 if let Some(it) = held.filter(|it| (it.slot as usize) < EQUIP_SLOTS && it.fits(c.class, it.slot)) {
                     return self.move_item(id, AT_PACK + slot, it.slot);

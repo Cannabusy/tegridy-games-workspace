@@ -62,6 +62,11 @@ pub const TOOL: u8 = 11;
 /// bonus (`FOODS`). Carried in stacks like a resource (its ids follow the fish), but a
 /// category of its own: `kind` indexes `FOODS`.
 pub const FOOD: u8 = 12;
+/// Not worn: a forge plan, the paper form of a blueprint (`workshop::Blueprint`, world.json
+/// "blueprints"). `kind` is the blueprint's row. Double-clicked, the account learns the
+/// blueprint without the boss kills it otherwise asks for, and the paper is used up. One to a
+/// slot; it drops, trades and sells like any other item.
+pub const PLAN: u8 = 13;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
@@ -256,6 +261,18 @@ const KEY_BASE: u8 = 121;
 const KEY_FIRST: u8 = 16;
 const KEY_END: u8 = KEY_BASE + KEY_FIRST;
 /// Keys of dungeons 16 and up (protocol 72): one id each, up to `MAX_DUNGEONS`.
+/// Forge plans: one id per blueprint row, in row order. Rows are only ever appended, so a
+/// plan's id never changes. `PLANS` says how many rows have a plan (tested against the pack);
+/// the block has room for 200, the most blueprints a pack may hold.
+const PLAN_BASE: Id = 0x280;
+pub const PLANS: Id = 8;
+const PLAN_END: Id = PLAN_BASE + PLANS;
+
+/// The plan for blueprint row `row`, if that row has one.
+pub fn plan(row: u8) -> Option<Gear> {
+    ((row as Id) < PLANS).then(|| gear_of(PLAN_BASE + row as Id))
+}
+
 const KEY2_BASE: Id = 0x240;
 const KEY2_END: Id = KEY2_BASE + (crate::dungeon::MAX_DUNGEONS as Id - KEY_FIRST as Id);
 /// Consumables. A potion on the ground or in the pack is an item; in a quick slot it is a count.
@@ -1697,6 +1714,7 @@ fn paged_item(g: Gear) -> Option<Item> {
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
         ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),
         KEY2_BASE..KEY2_END => Some(Item { id, slot: KEY, kind: KEY_FIRST + (id - KEY2_BASE) as u8, tier: 0, mods: Mods::default() }),
+        PLAN_BASE..PLAN_END => Some(Item { id, slot: PLAN, kind: (id - PLAN_BASE) as u8, tier: 0, mods: Mods::default() }),
         _ => None,
     }
 }
@@ -1741,6 +1759,9 @@ impl Item {
 
     /// The same, asking `own` for a design's own name.
     pub fn name_from(&self, own: impl Fn(DefId) -> Option<String>) -> String {
+        if self.slot == PLAN {
+            return crate::workshop::plan_name(self.kind).unwrap_or_else(|| self.code_name());
+        }
         if self.slot > RING {
             return self.code_name();
         }
@@ -1778,6 +1799,7 @@ impl Item {
             MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
             RESOURCE => RESOURCE_NAMES[self.kind as usize % RESOURCES].to_string(),
             FOOD => FOODS[self.kind as usize % FOOD_KINDS].name.to_string(),
+            PLAN => format!("Forge Plan {}", self.kind as u32 + 1),
             TOOL if self.kind == ROD => ROD_NAMES[self.tier as usize % METALS].to_string(),
             TOOL => PICKAXE_NAMES[self.tier as usize % METALS].to_string(),
             ELIXIR if self.kind == FORTUNE_KIND => "Elixir of Fortune".to_string(),
@@ -1818,6 +1840,7 @@ impl Item {
             ELIXIR => "Elixir",
             RESOURCE => "Resource",
             FOOD => "Food",
+            PLAN => "Plan",
             TOOL => "Tool",
             TOKEN => "Token",
             COIN => "Coins",
@@ -1942,6 +1965,7 @@ impl Item {
             RESOURCE if self.kind < RES_FISH => "Metal for the workbench".to_string(),
             RESOURCE => "A catch".to_string(),
             FOOD => format!("Double-click: {}", FOODS[self.kind as usize % FOOD_KINDS].label()),
+            PLAN => "Double-click to learn. Forge it at the Forge".to_string(),
             TOOL if self.kind == ROD => "Keep in your pack. Press F by a fishing spot".to_string(),
             TOOL => format!("Keep in your pack. Press F by a vein, up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {
@@ -2392,6 +2416,7 @@ pub fn bag_color_of(it: &Item) -> u8 {
         KEY => BAG_GOLD,
         POTION if it.kind >= 2 => BAG_PINK,
         POTION | MATERIAL | RESOURCE | TOOL | FOOD => BAG_BROWN,
+        PLAN => BAG_CYAN,
         COIN => BAG_GOLD,
         TOKEN if it.kind >= 2 => BAG_EGG,
         TOKEN => BAG_WHITE,

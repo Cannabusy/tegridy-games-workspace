@@ -2659,3 +2659,11 @@ docs/asset-mapping.md "Food icons".
   `UT_RING_BONUS` has 41 rows). Slots, classes, numbers are Claude's provisional picks; table
   in gameplay.md "Dungeon loot tables". `tools/ut_budgets.py` has `ITEM_DANGER` for single
   pieces with a known dungeon. Pinned counts: 742 designs, 76 sets, 21 shared rings.
+
+## 2026-12-14: forge plans (protocol 91)
+
+- Blueprints as drops, tradeable, and rare recipes: `item::PLAN` slot, one id per blueprint
+  row from `0x280` (`item::PLANS` = number of rows; bump it and run `lotl --item-registry
+  content` when a blueprint row is appended; never insert a row). `Command::UseItem` on a plan
+  learns it (`Legacy::learn`, `Legacy.plans`). `Blueprint::plan_only()` = `kills: 0`.
+  Names come from `workshop::use_plan_names`, set in `Content::parse`. 750 designs.

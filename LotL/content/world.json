@@ -212,6 +212,7 @@
     {
       "id": "quarantine-sector",
       "loot": [
+        {"item": "plan-forge-plan-1", "per_1000": 4}, {"item": "plan-forge-plan-2", "per_1000": 4}, {"item": "plan-forge-plan-3", "from": "the-carrier", "per_1000": 4},
         {"item": "poison-vial-of-black-rot", "per_1000": 6}, {"item": "dagger-patient-zero", "per_1000": 6},
         {"item": "poison-final-infection", "per_1000": 6},
         {"item": "leather-containment-suit", "per_1000": 6},
@@ -236,6 +237,7 @@
     {
       "id": "dead-observatory",
       "loot": [
+        {"item": "plan-forge-plan-8", "per_1000": 2}, {"item": "plan-forge-plan-4", "per_1000": 4}, {"item": "plan-forge-plan-5", "per_1000": 4}, {"item": "plan-forge-plan-6", "from": "the-stargazer", "per_1000": 4},
         {"item": "staff-event-horizon", "per_1000": 5}, {"item": "staff-dead-star", "per_1000": 5},
         {"item": "spellbook-celestial-collapse", "per_1000": 5},
         {"item": "robe-robes-of-the-observatory", "per_1000": 5},
@@ -265,6 +267,7 @@
     {
       "id": "convergence",
       "loot": [
+        {"item": "plan-forge-plan-7", "per_1000": 4},
         {"item": "ring-architect-s-seal", "per_1000": 6}, {"item": "greatsword-realitybreaker", "per_1000": 6}, {"item": "orb-the-origin", "per_1000": 6}, {"item": "robe-mantle-of-creation", "per_1000": 6}, {"item": "ring-riftwalker", "per_1000": 8},
         {"item": "robe-riftwalker-vestment", "per_1000": 8},
         {"item": "plate-riftwalker-plate", "per_1000": 8},
@@ -675,6 +678,7 @@
     {"item": "staff-dead-star", "boss": "the-last-astronomer", "kills": 10, "metal": "riftstone", "ingots": 30, "essence": 40, "component": "staff-starfire-staff", "forge_tier": 3},
     {"item": "robe-robes-of-the-observatory", "boss": "the-last-astronomer", "kills": 10, "metal": "riftstone", "ingots": 30, "essence": 40, "component": "robe-starwoven-robe", "forge_tier": 3},
     {"item": "ring-orbit-of-eternity", "boss": "the-stargazer", "kills": 15, "metal": "crimsonite", "ingots": 30, "essence": 30, "component": "ring-mythril-ring-of-wis", "forge_tier": 3},
-    {"item": "ring-riftwalker", "boss": "the-architect", "kills": 5, "metal": "riftstone", "ingots": 60, "essence": 80, "component": "ring-mythril-ring-of-spd", "forge_tier": 3}
+    {"item": "ring-riftwalker", "boss": "the-architect", "kills": 5, "metal": "riftstone", "ingots": 60, "essence": 80, "component": "ring-mythril-ring-of-spd", "forge_tier": 3},
+    {"item": "staff-event-horizon", "boss": "the-last-astronomer", "kills": 0, "metal": "riftstone", "ingots": 40, "essence": 50, "component": "staff-starfire-staff", "forge_tier": 3}
   ]
 }

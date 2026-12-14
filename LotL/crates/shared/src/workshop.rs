@@ -67,7 +67,8 @@ pub struct Blueprint {
     pub essence: u16,
     /// A design that is used up from the pack (any rarity or enchantment), if any.
     pub component: Option<crate::item::DefId>,
-    /// The enemy to have slain, and how many times, before the blueprint is known.
+    /// The enemy to have slain, and how many times, before the blueprint is known. 0 kills:
+    /// a rare recipe, known only from its plan (`plan_only`).
     pub boss: u16,
     pub kills: u16,
     /// The Forge tier it needs.
@@ -77,10 +78,27 @@ pub struct Blueprint {
 }
 
 impl Blueprint {
-    /// Does this record know it yet?
+    /// Does this record know it yet? By the kills, or by a plan it read (`item::PLAN`).
     pub fn known(&self, l: &crate::legacy::Legacy) -> bool {
-        l.bosses.get(&self.boss).copied().unwrap_or(0) >= self.kills as u32
+        l.plans.contains(&self.def) || !self.plan_only() && l.bosses.get(&self.boss).copied().unwrap_or(0) >= self.kills as u32
     }
+
+    /// A rare recipe: `kills` 0 in the row. No number of kills teaches it, only its plan.
+    pub fn plan_only(&self) -> bool {
+        self.kills == 0
+    }
+}
+
+/// What the plans of the loaded pack are called ("Plan: Dead Star"), by blueprint row. Set by
+/// `Content::parse`, like the item names; the last pack parsed wins.
+static PLAN_NAMES: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+pub fn use_plan_names(names: Vec<String>) {
+    *PLAN_NAMES.write().unwrap() = names;
+}
+
+pub fn plan_name(row: u8) -> Option<String> {
+    PLAN_NAMES.read().unwrap().get(row as usize).cloned()
 }
 
 /// Where each station stands, in tiles from the hideout pocket's corner (see `town::ROOM`):

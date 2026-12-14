@@ -572,6 +572,8 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         let part = bp.component.map(|d| item::item(item::def_gear(d)).map_or(String::new(), |it| it.name()));
         let note = if bp.tier > tier {
             format!("Tier {} forge", bp.tier)
+        } else if !known && bp.plan_only() {
+            "Needs its plan".to_string()
         } else if !known {
             format!("{}: {}/{} slain", content.monster(bp.boss).name, slain.min(bp.kills as u32), bp.kills)
         } else {
