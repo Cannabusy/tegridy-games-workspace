@@ -182,15 +182,43 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
     enchanting); what came from nowhere is minted; what is left over is gone. New item code
     therefore needs nothing, and cannot forget an id. The one rule: **move an item within one
     tick** (take it and place it in the same command), or it reads as gone and made again.
-  - Events (`Made`, `Moved`, `Gone`, `Duplicate`) are kept for what touches a player
-    (residents' gear has ids, no events); the server appends them to `items.log` in the
-    world's data folder: `unix time, tick, id, design key, what, where`.
-  - Saved with the character: `ids=` (worn then pack, hex) and `vids=` (bank). A save
-    without them (older) gets ids on arrival. `World::restore_instances` keeps an id only for
-    gear of its design, and when the world already holds that id it records `DUPLICATE` and
-    gives the second copy a new id. `World::check_instances` is the invariant (every piece of
-    gear has one id of its design, no id twice); `kernel/tests/copies.rs` runs it over a
-    busy world.
+  - Events (`Made`, `Moved`, `Gone`, `Quarantined`, `Released`) are kept for what touches a
+    player (residents' gear has ids, no events); the server appends them to `items.log` in
+    the world's data folder: `unix time, tick, id, design key, what, where`.
+  - Saved with the character: `ids=` (worn then pack, hex), `vids=` (bank) and `quar=`
+    (quarantined copies, `gear:id`). A save without them (older) gets ids on arrival.
+    `World::check_instances` is the invariant (every piece of gear has one id of its design,
+    no id twice); `kernel/tests/copies.rs` runs it over a busy world.
+  - **Item integrity (protocol 88; Austin, integration review 2: quarantine, never destroy).**
+    - *In the world* a transfer is one command in one tick of a single-threaded kernel: a
+      trade, a pickup, a Market fill or a craft either happened or did not. The ledger
+      (`World::audit`) checks gold; `check_instances` checks copies.
+    - *On disk* every account is one file, written whole and renamed into place. What changed
+      since the last save is written as **one batch** (`store::Store::commit`): the batch goes
+      to `characters/journal/<world>.batch` first, then each file, then the journal is
+      removed. `Store::recover` at start finishes a batch a crash cut short, so an item that
+      moved between two accounts is never in both files or in neither.
+    - *Across saves* the server reads every account's file at start (`Store::duplicate_ids`)
+      and hands the kernel the ids claimed more than once (`Instances::suspect`).
+      `server --scan-items` prints the same report and changes nothing.
+    - *A duplicate* (an id already on something in the world, or a suspect one) is **taken
+      out of play into its owner's quarantine** by `World::restore_instances`: not destroyed,
+      not usable, saved with the character, logged `DUPLICATE quarantined`. With a suspect id
+      every copy is quarantined, since neither can be told from the other.
+    - *An admin decides*: the panel's Players tab has Quarantine (lists them), Release (first
+      one back into the pack under a new id, logged) and Discard (`AD_QUARANTINE`,
+      `AD_RELEASE`, `AD_DISCARD`; every use is in the admin log).
+    - *Market escrow*: a listed item is in the offer, which is saved in its owner's own file,
+      so it travels in the same batch; an offer is collected once (`kernel.rs`
+      `the Grand Exchange` test, `persist.rs` audit test).
+    - *Crafting and dismantling* take and give inside one command; materials are burned
+      before the result is written (the cooking bug of protocol 79 was this rule broken).
+    - *Rewards* (missions, pass tiers, calendar, login gold) are flags in the same account
+      file as what they paid, so a crash cannot pay twice; `kernel/tests/journey.rs` claims
+      each twice and is paid once.
+    - Open: ids are not sent to the client; the scan does not read the Graveyard or mail;
+      Release and Discard act on the first quarantined copy only; nobody has killed a real
+      server mid-save by hand.
   - **The Market holds no instances**: a listed item loses rarity and enchantments and
     stacks (Austin's rule), so its id ends at listing and a bought copy gets a new one.
     Insured gear that comes back later, graveyard items and bags that run out likewise end

@@ -90,6 +90,18 @@ fn main() {
     println!("  world: {} ({} in the list)", list[here as usize].entry.name, list.len());
     let child = args.iter().any(|a| a == "--child");
     let accounts_dir = users_path.parent().map_or_else(|| PathBuf::from("."), |p| p.to_path_buf());
+    // `--scan-items`: read every account's save for item instance ids claimed more than once,
+    // print them and stop. Changes nothing; safe beside a running server.
+    if args.iter().any(|a| a == "--scan-items") {
+        let store = store::Store::new(&accounts_dir, "scan");
+        let (all, dupes) = (store.instance_ids(), store.duplicate_ids());
+        println!("{} item ids in {}", all.len(), accounts_dir.join("characters").display());
+        for (id, places) in &dupes {
+            println!("DUPLICATE {id:x}: {}", places.join(", "));
+        }
+        println!("{} claimed more than once", dupes.len());
+        std::process::exit(if dupes.is_empty() { 0 } else { 1 });
+    }
     if !child {
         // Characters are shared by every world: once, before any world starts, the ones each
         // world kept on its own move into the shared store.

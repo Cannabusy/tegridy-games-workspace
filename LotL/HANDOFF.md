@@ -2630,3 +2630,11 @@ docs/asset-mapping.md "Food icons".
   Observatory 6/6, Convergence 1/6 (mixed eight). `dungeon_runs.rs` asserts Quarantine >= 5.
 - No protocol change (server-side behaviour and enemy numbers only).
 
+### 2026-12-14: review 2 item 7: item integrity (protocol 88)
+- `copies.rs`: `What::Quarantined/Released` replace `Duplicate`; `Instances.suspect` and `.quarantine`;
+  `restore_quarantine` (always call before `restore_instances`), `release_quarantined`, `discard_quarantined`.
+- `store.rs`: `commit` (journalled batch), `recover`, `instance_ids`, `duplicate_ids`; the saver sends
+  what changed as one batch. `main.rs --scan-items`. `game.rs`: recover + scan at start, `quar=` field,
+  admin ops 22-24; client admin panel buttons on the Give row.
+- Austin's order (12:04 UTC): integrity and scalable content ids before mass content.
+

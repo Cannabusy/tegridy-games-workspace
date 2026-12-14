@@ -116,3 +116,16 @@ work means the machine paused the process.
 - Off-site backups: none (only 2 local daily backups).
 - Real payments: none (`TR_BUY_GOLD` is a placeholder).
 - Accounts are per machine (`users.tsv`); worlds on different machines share nothing.
+
+## Item duplicates (protocol 88)
+
+- At start the server prints how many item ids more than one save claims; those copies are
+  quarantined when their characters load, and each is a `DUPLICATE` line in `items.log`.
+- `server --scan-items --data <dir>` prints the same report without starting a world (exit
+  code 1 when there are any). Safe beside a running server.
+- In game: admin panel, Players tab, pick the player: Quarantine lists what is held back,
+  Release gives the first one back, Discard removes it. Decide from `items.log` (who had the
+  id first, where it moved).
+- `characters/journal/<world>.batch` exists only while a save is being written. If it is
+  there after a crash, the next start finishes that save; do not delete it by hand.
+

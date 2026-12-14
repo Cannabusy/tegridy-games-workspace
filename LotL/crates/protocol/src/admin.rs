@@ -67,6 +67,13 @@ pub const AD_BOOST: u8 = 19;
 pub const AD_RESET: u8 = 20;
 /// Open a portal to dungeon kind `arg` beside you.
 pub const AD_DUNGEON: u8 = 21;
+/// List the target's quarantined items (copies whose instance id something else also
+/// claimed): the reply names each with its number.
+pub const AD_QUARANTINE: u8 = 22;
+/// Give the target's quarantined item number `arg` back, into their pack.
+pub const AD_RELEASE: u8 = 23;
+/// Remove the target's quarantined item number `arg` for good (the false copy).
+pub const AD_DISCARD: u8 = 24;
 /// A mute's time left when it never ends on its own.
 pub const MUTE_FOREVER: u32 = u32::MAX;
 

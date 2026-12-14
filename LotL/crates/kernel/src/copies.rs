@@ -49,8 +49,12 @@ pub enum What {
     Moved { from: Place },
     /// Scrapped, listed, lost with a death, left in a bag that ran out.
     Gone,
-    /// A save brought an id the world already holds: the second copy got a new id.
-    Duplicate { new_id: u64 },
+    /// A save brought an id that is on something else (in this world, or in another save:
+    /// `Instances::suspect`): the copy was taken out of play into its owner's quarantine.
+    /// Never destroyed: a person decides (`release_quarantined`).
+    Quarantined,
+    /// An admin put a quarantined copy back in its owner's pack; it got the id `new_id`.
+    Released { new_id: u64 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -85,11 +89,17 @@ pub struct Instances {
     pub events: Vec<ItemEvent>,
     /// How many ids were minted, events or not.
     pub minted: u64,
+    /// Ids the saves on disk hold more than once (the server's scan at start, sorted): every
+    /// copy that arrives with one is quarantined, since none can be told from the other.
+    pub suspect: Vec<u64>,
+    /// Each character's quarantined copies: the gear and the id it claimed. Saved with the
+    /// character (`quar=`); out of play until an admin releases them.
+    pub quarantine: Vec<Vec<(Gear, u64)>>,
 }
 
 impl Default for Instances {
     fn default() -> Self {
-        Instances { held: Vec::new(), vaults: Vec::new(), next: 1, events: Vec::new(), minted: 0 }
+        Instances { held: Vec::new(), vaults: Vec::new(), next: 1, events: Vec::new(), minted: 0, suspect: Vec::new(), quarantine: Vec::new() }
     }
 }
 
@@ -147,8 +157,9 @@ impl World {
     /// Put a saved character's ids back, after its items (`restore_character`,
     /// `restore_trade`). An id is kept when the slot holds gear of the id's design and the
     /// world does not hold that id already; a second copy of an id is the mark of a
-    /// duplicated item, so it is recorded and the copy gets a new id. Slots without a saved
-    /// id (an old save) get theirs at the next tick.
+    /// duplicated item, so it is recorded and the copy goes into the character's quarantine
+    /// (never destroyed, never left in play). Slots without a saved id (an old save) get
+    /// theirs at the next tick.
     pub fn restore_instances(&mut self, id: u32, held: &[u64], vault: &[u64]) {
         let i = id as usize;
         self.size_instances();
@@ -171,14 +182,22 @@ impl World {
             }
             let mut tag = Tag { seen: g, id: 0 };
             if saved != 0 && instance_def(saved) == item::def_id(g) {
-                if seen_here.contains(&saved) || self.holds_instance(saved) {
-                    let new_id = self.inst.mint(g);
-                    self.inst.events.push(ItemEvent { tick, id: saved, what: What::Duplicate { new_id }, at: place });
-                    tag.id = new_id;
+                if seen_here.contains(&saved) || self.inst.suspect.binary_search(&saved).is_ok() || self.holds_instance(saved) {
+                    self.inst.events.push(ItemEvent { tick, id: saved, what: What::Quarantined, at: place });
+                    self.inst.quarantine[i].push((g, saved));
+                    if k < EQUIP_SLOTS {
+                        self.chars[i].equip[k] = 0;
+                    } else if k < HELD {
+                        self.chars[i].pack[k - EQUIP_SLOTS] = 0;
+                    } else {
+                        self.vaults[i][k - HELD] = 0;
+                    }
+                    self.chars[i].inv_rev += 1;
+                    tag = Tag::default();
                 } else {
                     tag.id = saved;
+                    seen_here.push(saved);
                 }
-                seen_here.push(tag.id);
             } else {
                 // No id, or one for another design: a new copy, minted here so the save that
                 // follows has it.
@@ -192,7 +211,43 @@ impl World {
         }
     }
 
+    /// A saved character's quarantined copies (`quar=`), put back before its ids are: always
+    /// called, so a seat never keeps the last character's.
+    pub fn restore_quarantine(&mut self, id: u32, saved: Vec<(Gear, u64)>) {
+        self.size_instances();
+        self.inst.quarantine[id as usize] = saved.into_iter().filter(|&(g, _)| bears_instance(g)).collect();
+    }
+
+    pub fn quarantined(&self, id: u32) -> &[(Gear, u64)] {
+        self.inst.quarantine.get(id as usize).map_or(&[], |q| &q[..])
+    }
+
+    /// An admin's decision: put a character's quarantined copy `n` back in its pack. It gets
+    /// a new id (the old one stays on the record as the disputed one). Err: no such copy, or
+    /// no room.
+    pub fn release_quarantined(&mut self, id: u32, n: usize) -> Result<Gear, &'static str> {
+        let i = id as usize;
+        let Some(&(g, old)) = self.inst.quarantine.get(i).and_then(|q| q.get(n)) else { return Err("No such quarantined item.") };
+        let Some(slot) = self.chars[i].pack.iter().position(|&p| p == 0) else { return Err("Their pack is full.") };
+        self.inst.quarantine[i].remove(n);
+        let new_id = self.inst.mint(g);
+        self.chars[i].pack[slot] = g;
+        self.chars[i].inv_rev += 1;
+        self.inst.held[i][EQUIP_SLOTS + slot] = Tag { seen: g, id: new_id };
+        self.inst.events.push(ItemEvent { tick: self.tick, id: old, what: What::Released { new_id }, at: Place::Held(id) });
+        Ok(g)
+    }
+
+    /// An admin's other decision: the quarantined copy is the false one and goes for good.
+    pub fn discard_quarantined(&mut self, id: u32, n: usize) -> Result<Gear, &'static str> {
+        let Some(q) = self.inst.quarantine.get_mut(id as usize).filter(|q| n < q.len()) else { return Err("No such quarantined item.") };
+        let (g, old) = q.remove(n);
+        self.inst.events.push(ItemEvent { tick: self.tick, id: old, what: What::Gone, at: Place::Held(id) });
+        Ok(g)
+    }
+
     fn size_instances(&mut self) {
+        self.inst.quarantine.resize(self.chars.len(), Vec::new());
         self.inst.held.resize(self.chars.len(), [Tag::default(); HELD]);
         self.inst.vaults.resize(self.vaults.len(), Vec::new());
         for (tags, v) in self.inst.vaults.iter_mut().zip(&self.vaults) {

@@ -173,3 +173,4 @@ decision.
 | 85 | No wire change. Rules: Hammer blows pass through enemies (58-80), Scythe 38-56, Bear Form's claws 60% each, and a form's own attack goes by the worn weapon's whole volley. |
 | 86 | No wire change. Content rule: Untiered items carry individual strength in their rows (`tools/ut_budgets.py`: tier 8, 9 or 10 by the danger of their source; abilities two under); four class sets adjusted one by one. |
 | 87 | No wire change. Rule: gear drops in a dungeon with `danger` over 10 go by that danger (`item::gear_tier_for`: 11-13 T7, 14-16 T8, 17-19 T9, 20 T10; bosses there roll the tier above more often and get no flat +1). |
+| 88 | Admin requests `AD_QUARANTINE` 22, `AD_RELEASE` 23, `AD_DISCARD` 24 (target: a player; `arg`: which quarantined copy). Save field `quar=`. Duplicated item copies are quarantined, not re-issued. |

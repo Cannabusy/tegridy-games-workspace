@@ -248,6 +248,18 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut parked: HashMap<String, u32> = HashMap::new();
     let mut waiting: Vec<Waiting> = Vec::new();
     let mut ready: VecDeque<Cmd> = VecDeque::new();
+    // A batch of saves a crash cut short is finished first; then every save is read for
+    // instance ids that more than one of them claims (`copies::Instances::suspect`).
+    let recovered = store.recover();
+    if recovered > 0 {
+        println!("  finished an interrupted save: {recovered} account files put right");
+    }
+    let dupes = store.duplicate_ids();
+    if !dupes.is_empty() {
+        println!("  {} item ids are claimed by more than one save: those copies go to quarantine (items.log)", dupes.len());
+    }
+    h.world.inst.suspect = dupes.iter().map(|d| d.0).collect();
+    let dupes_text: String = dupes.iter().map(|(id, places)| format!("{}\t0\t{id:x}\t?\tDUPLICATE in saves\t{}\n", unix_now(), places.join(" "))).collect();
     for (account, a) in store.held(|holder| holder == me || (cfg.primary && !known.iter().any(|k| k == holder))) {
         let orphan = a.holder != me;
         import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a);
@@ -270,6 +282,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // across restarts and worlds; what happens to players' copies goes to `items.log`.
     h.world.inst.start_at(unix_now(), cfg.here);
     let items_log = persist::appender(cfg.data.join("items.log"));
+    if !dupes_text.is_empty() {
+        let _ = items_log.send(dupes_text);
+    }
     let mut recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
     let mut tracker = Tracker::default();
 
@@ -990,6 +1005,8 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
     // has none, and its gear gets ids here.
     let ids = |v: Option<String>| v.map_or(Vec::new(), |v| v.split(',').map(|x| u64::from_str_radix(x, 16).unwrap_or(0)).collect::<Vec<u64>>());
     let (held, vault) = (ids(persist::take_field(&mut s.extra, "ids")), ids(persist::take_field(&mut s.extra, "vids")));
+    let quar = persist::take_field(&mut s.extra, "quar").map_or(Vec::new(), |v| v.split(',').filter_map(|x| x.split_once(':').and_then(|(g, i)| Some((u64::from_str_radix(g, 16).ok()?, u64::from_str_radix(i, 16).ok()?)))).collect());
+    h.world.restore_quarantine(ch, quar);
     h.world.restore_instances(ch, &held, &vault);
     extras.remove(&ch);
     if !s.extra.is_empty() {
@@ -1114,7 +1131,9 @@ fn utc_day() -> u32 {
 fn ids_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let (held, vault) = world.instances_of(ch);
     let list = |key: &str, v: &[u64]| if v.iter().all(|&i| i == 0) { String::new() } else { format!("\t{key}={}", v.iter().map(|i| format!("{i:x}")).collect::<Vec<_>>().join(",")) };
-    list("ids", &held) + &list("vids", &vault)
+    let quar = world.quarantined(ch);
+    let quar = if quar.is_empty() { String::new() } else { format!("\tquar={}", quar.iter().map(|(g, i)| format!("{g:x}:{i:x}")).collect::<Vec<_>>().join(",")) };
+    list("ids", &held) + &list("vids", &vault) + &quar
 }
 
 /// Lines for `items.log`: `unix time, tick, id, design, what, where`, one per event.
@@ -1132,7 +1151,8 @@ fn item_log_text(world: &lw_kernel::world::World, events: &[lw_kernel::world::co
             What::Made => "made".to_string(),
             What::Moved { from } => format!("moved from {}", place(from)),
             What::Gone => "gone".to_string(),
-            What::Duplicate { new_id } => format!("DUPLICATE now {new_id:x}"),
+            What::Quarantined => "DUPLICATE quarantined".to_string(),
+            What::Released { new_id } => format!("released from quarantine as {new_id:x}"),
         };
         out += &format!("{now}\t{}\t{:x}\t{design}\t{what}\t{}\n", e.tick, e.id, place(e.at));
     }
@@ -1270,7 +1290,7 @@ fn admin_request(
         }
     };
     let target = online.iter().find(|o| o.ch == req.target as u32);
-    let needs_target = matches!(req.op, AD_KICK | AD_GOTO | AD_BRING | AD_GOLD | AD_HEAL | AD_ITEM);
+    let needs_target = matches!(req.op, AD_KICK | AD_GOTO | AD_BRING | AD_GOLD | AD_HEAL | AD_ITEM | AD_QUARANTINE | AD_RELEASE | AD_DISCARD);
     let Some(t) = target.or((!needs_target).then_some(me)) else { return "That player is no longer online.".into() };
     let (me_ch, t_ch) = (me.ch as usize, t.ch as usize);
     match req.op {
@@ -1362,6 +1382,21 @@ fn admin_request(
             c.pack[slot] = it.gear();
             c.inv_rev += 1;
             format!("Gave {} {}.", t.name, it.name())
+        }
+        AD_QUARANTINE => {
+            let q = h.world.quarantined(t.ch);
+            if q.is_empty() {
+                return format!("{} has nothing in quarantine.", t.name);
+            }
+            let names: Vec<String> = q.iter().enumerate().map(|(n, &(g, id))| format!("{n}: {} ({id:x})", lw_kernel::item::item(g).map_or("?".to_string(), |it| it.name().to_string()))).collect();
+            format!("{}'s quarantine: {}", t.name, names.join(", "))
+        }
+        AD_RELEASE | AD_DISCARD => {
+            let done = if req.op == AD_RELEASE { h.world.release_quarantined(t.ch, req.arg as usize) } else { h.world.discard_quarantined(t.ch, req.arg as usize) };
+            match done {
+                Ok(g) => format!("{} {}'s {}.", if req.op == AD_RELEASE { "Released" } else { "Discarded" }, t.name, lw_kernel::item::item(g).map_or("?".to_string(), |it| it.name().to_string())),
+                Err(why) => why.to_string(),
+            }
         }
         AD_SPAWN => {
             let kind = (req.arg & 0xFF) as usize;

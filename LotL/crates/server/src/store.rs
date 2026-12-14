@@ -173,8 +173,126 @@ impl Store {
         std::fs::metadata(self.presence.join(format!("{world}.tsv"))).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age < STALE)
     }
 
+    /// This world's journal: the batch of account files being written, whole, until the last
+    /// of them is on disk.
+    fn journal(&self) -> PathBuf {
+        self.dir.join("journal").join(format!("{}.batch", self.me))
+    }
+
+    /// Write several accounts' files as one: all of them or, after a crash, all of them at
+    /// the next start. An item that went from one account to another (a trade, a Market
+    /// sale) is in both files of the batch, so it can never be in both or in neither on
+    /// disk. The batch goes to the journal first (one file, renamed into place); then each
+    /// file is written; then the journal goes. Returns the accounts written.
+    fn commit(&self, batch: &[(String, String)]) -> Vec<String> {
+        let _held = self.lock.lock().unwrap();
+        let mine: Vec<&(String, String)> = batch
+            .iter()
+            .filter(|(account, _)| file_safe(account) && !std::fs::read_to_string(self.file(account)).ok().map(|t| parse(&t).holder).is_some_and(|h| h != self.me))
+            .collect();
+        let journal = self.journal();
+        if mine.len() > 1 {
+            let mut text = String::new();
+            for (account, body) in &mine {
+                text += &format!("@@account\t{account}\t{}\n{body}", body.len());
+            }
+            text += "@@end\n";
+            if let Some(dir) = journal.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if !write_whole(&journal, &text) {
+                eprintln!("could not write the save journal {}", journal.display());
+            }
+        }
+        let mut done = Vec::new();
+        for (account, body) in &mine {
+            if write_whole(&self.file(account), body) {
+                done.push(account.clone());
+            } else {
+                eprintln!("could not save characters to {}", self.file(account).display());
+            }
+        }
+        if mine.len() > 1 && done.len() == mine.len() {
+            let _ = std::fs::remove_file(&journal);
+        }
+        done
+    }
+
+    /// At start, before anything is loaded: finish a batch a crash interrupted. Every file
+    /// of a complete journal is written again (those this world still holds); a journal cut
+    /// short was never acted on (it is renamed into place whole) and is dropped. Returns how
+    /// many files were put right.
+    pub fn recover(&self) -> usize {
+        let journal = self.journal();
+        let Ok(text) = std::fs::read_to_string(&journal) else { return 0 };
+        let mut batch = Vec::new();
+        let (mut rest, mut complete) = (text.as_str(), false);
+        while let Some(head) = rest.strip_prefix("@@account\t") {
+            let Some((line, after)) = head.split_once('\n') else { break };
+            let Some((account, len)) = line.split_once('\t').and_then(|(a, l)| Some((a, l.parse::<usize>().ok()?))) else { break };
+            if after.len() < len || !after.is_char_boundary(len) {
+                break;
+            }
+            batch.push((account.to_string(), after[..len].to_string()));
+            rest = &after[len..];
+        }
+        if rest == "@@end\n" {
+            complete = true;
+        }
+        let mut n = 0;
+        if complete {
+            let _held = self.lock.lock().unwrap();
+            for (account, body) in &batch {
+                let holder = std::fs::read_to_string(self.file(account)).ok().map(|t| parse(&t).holder);
+                if file_safe(account) && !holder.is_some_and(|h| h != self.me) && write_whole(&self.file(account), body) {
+                    n += 1;
+                }
+            }
+        }
+        let _ = std::fs::remove_file(&journal);
+        n
+    }
+
+    /// Every instance id in every account's file, whoever holds it, with where it is
+    /// (`account/character/ids|vids|quar`): the offline half of duplicate detection.
+    pub fn instance_ids(&self) -> Vec<(u64, String)> {
+        let mut out = Vec::new();
+        let Ok(dir) = std::fs::read_dir(&self.dir) else { return out };
+        for e in dir.flatten() {
+            let path = e.path();
+            if path.extension().and_then(|x| x.to_str()) != Some("tsv") {
+                continue;
+            }
+            let (Some(account), Ok(text)) = (path.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&path)) else { continue };
+            for c in parse(&text).chars {
+                let mut extra = c.extra.clone();
+                for key in ["ids", "vids"] {
+                    for id in persist::take_field(&mut extra, key).unwrap_or_default().split(',').filter_map(|x| u64::from_str_radix(x, 16).ok()).filter(|&i| i != 0) {
+                        out.push((id, format!("{account}/{}/{key}", c.name)));
+                    }
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// The ids more than one saved thing claims, each with everywhere it was found.
+    pub fn duplicate_ids(&self) -> Vec<(u64, Vec<String>)> {
+        let mut out: Vec<(u64, Vec<String>)> = Vec::new();
+        for (id, at) in self.instance_ids() {
+            match out.last_mut() {
+                Some((last, places)) if *last == id => places.push(at),
+                _ => out.push((id, vec![at])),
+            }
+        }
+        out.retain(|(_, places)| places.len() > 1);
+        out
+    }
+
     /// The saver thread: send it (account, whole file) for the accounts this world holds.
-    /// It writes only what changed, and never an account another world holds now.
+    /// It writes only what changed, and never an account another world holds now. What
+    /// changed since the last save is written as one batch (`commit`).
     pub fn saver(&self) -> Sender<Vec<(String, String)>> {
         let (tx, rx) = channel::<Vec<(String, String)>>();
         let store = self.clone();
@@ -183,21 +301,13 @@ impl Store {
             .spawn(move || {
                 let mut last: HashMap<String, String> = HashMap::new();
                 while let Ok(batch) = rx.recv() {
-                    for (account, text) in batch {
-                        if last.get(&account) == Some(&text) || !file_safe(&account) {
-                            continue;
-                        }
-                        let _held = store.lock.lock().unwrap();
-                        let path = store.file(&account);
-                        let holder = std::fs::read_to_string(&path).ok().map(|t| parse(&t).holder);
-                        if holder.as_deref().is_some_and(|h| h != store.me) {
-                            last.remove(&account);
-                            continue;
-                        }
-                        if write_whole(&path, &text) {
+                    let changed: Vec<(String, String)> = batch.into_iter().filter(|(account, text)| last.get(account) != Some(text)).collect();
+                    let done = store.commit(&changed);
+                    for (account, text) in changed {
+                        if done.contains(&account) {
                             last.insert(account, text);
                         } else {
-                            eprintln!("could not save characters to {}", path.display());
+                            last.remove(&account);
                         }
                     }
                 }
@@ -359,6 +469,31 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(store.read("austin").unwrap().holder, "us-north-east-1");
         assert!(store.claim_new("carol", 3) && !store.claim_new("carol", 3));
+        // A batch is all or nothing. A trade moved an item from Dana to Erin; the crash came
+        // after the journal and Dana's file, before Erin's: at the next start both are right.
+        let me = Store::new(&root, "us-north-east-1");
+        let saved = |name: &str, account: &str, extra: &str| header("us-north-east-1", 0) + &line(Saved { name: name.into(), account: account.into(), class: 1, level: 5, extra: extra.into(), ..Saved::default() });
+        assert_eq!(me.commit(&[("dana".into(), saved("Dana", "dana", "\tids=abc")), ("erin".into(), saved("Erin", "erin", ""))]).len(), 2);
+        assert!(!me.journal().exists(), "a finished batch leaves no journal");
+        let after = [("dana".to_string(), saved("Dana", "dana", "")), ("erin".to_string(), saved("Erin", "erin", "\tids=abc"))];
+        let mut text = String::new();
+        for (a, body) in &after {
+            text += &format!("@@account\t{a}\t{}\n{body}", body.len());
+        }
+        std::fs::create_dir_all(me.journal().parent().unwrap()).unwrap();
+        std::fs::write(me.journal(), text.clone() + "@@end\n").unwrap();
+        std::fs::write(root.join("characters/dana.tsv"), &after[0].1).unwrap();
+        // Before recovery the id is in neither file: lost. After it, in Erin's alone.
+        assert!(me.instance_ids().is_empty());
+        assert_eq!(me.recover(), 2);
+        assert_eq!(me.instance_ids(), vec![(0xabc, "erin/Erin/ids".to_string())]);
+        assert!(!me.journal().exists() && me.recover() == 0);
+        // A journal that is not whole is never acted on.
+        std::fs::write(me.journal(), &text[..text.len() - 10]).unwrap();
+        std::fs::write(root.join("characters/dana.tsv"), saved("Dana", "dana", "\tvids=0,abc")).unwrap();
+        assert_eq!(me.recover(), 0);
+        // And the scan: the same id in two saves is found, with where.
+        assert_eq!(me.duplicate_ids(), vec![(0xabc, vec!["dana/Dana/vids".to_string(), "erin/Erin/ids".to_string()])]);
         store.want("austin");
         assert_eq!(store.wants(), vec![("austin".to_string(), "us-north-east-2".to_string())]);
         store.unwant("austin");

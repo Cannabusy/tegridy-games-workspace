@@ -118,19 +118,43 @@ fn ids_are_saved_with_the_character_and_a_second_copy_of_one_is_caught() {
     assert_eq!(w.inst.minted, minted);
     w.inst.events.clear();
 
-    // Someone else's save claims the same ring: the mark of a duplicated item. It is
-    // recorded, and the second copy gets an id of its own so the two can be told apart.
+    // Someone else's save claims the same ring: the mark of a duplicated item. The copy is
+    // not destroyed and not left in play: it goes into that character's quarantine.
     w.chars[b as usize].pack[5] = ring;
     let mut claim = vec![0; item::EQUIP_SLOTS + item::PACK_SLOTS];
     claim[item::EQUIP_SLOTS + 5] = ring_id;
+    w.restore_quarantine(b, Vec::new());
     w.restore_instances(b, &claim, &[]);
-    let new_id = w.instance_at(b, AT_PACK + 5);
-    assert!(new_id != 0 && new_id != ring_id);
-    assert!(w.inst.events.iter().any(|e| e.id == ring_id && e.what == What::Duplicate { new_id } && e.at == Place::Held(b)));
+    assert_eq!(w.chars[b as usize].pack[5], 0, "out of the pack");
+    assert_eq!(w.quarantined(b), &[(ring, ring_id)], "and kept");
+    assert!(w.inst.events.iter().any(|e| e.id == ring_id && e.what == What::Quarantined && e.at == Place::Held(b)));
+    assert!(w.holds_instance(ring_id), "the first holder keeps theirs");
     // An old save has no ids at all: its gear gets them on arrival.
     assert!(w.instance_at(b, 0) != 0);
     w.step();
     w.check_instances().unwrap();
+    // An admin gives it back: it returns to the pack under a new id, on the record.
+    assert_eq!(w.release_quarantined(b, 0), Ok(ring));
+    let slot = w.chars[b as usize].pack.iter().position(|&g| g == ring).unwrap();
+    let new_id = w.instance_at(b, AT_PACK + slot as u8);
+    assert!(new_id != 0 && new_id != ring_id && w.quarantined(b).is_empty());
+    assert!(w.inst.events.iter().any(|e| e.id == ring_id && e.what == What::Released { new_id }));
+    w.step();
+    w.check_instances().unwrap();
+    assert_eq!(w.instance_at(b, AT_PACK + slot as u8), new_id, "the id it was released under stays");
+    // An id the saves on disk hold twice (the server's scan): every copy arriving with it
+    // is quarantined, the first too, since neither can be told from the other.
+    let sus = item::def_id(item::weapon_in(item::AXE, 6)) as u64;
+    let sus_id = sus << 44 | 77;
+    w.inst.suspect = vec![sus_id];
+    w.chars[b as usize].pack[7] = item::weapon_in(item::AXE, 6);
+    claim[item::EQUIP_SLOTS + 5] = 0;
+    claim[item::EQUIP_SLOTS + 7] = sus_id;
+    w.restore_instances(b, &claim, &[]);
+    assert_eq!((w.chars[b as usize].pack[7], w.quarantined(b).len()), (0, 1));
+    assert_eq!(w.discard_quarantined(b, 0), Ok(item::weapon_in(item::AXE, 6)));
+    w.chars[b as usize].pack[slot] = 0;
+    w.step();
 
     // An id for another design is not believed.
     w.chars[b as usize].pack[6] = item::weapon_in(item::SWORD, 2);

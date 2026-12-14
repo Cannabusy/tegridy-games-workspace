@@ -328,6 +328,18 @@ impl Admin {
                         out.push(req(AD_ITEM, p.ch, *id, ""));
                     }
                 }
+                // Copies held back as duplicates (same row as Give): see them, give the first
+                // back, or remove it.
+                if found.is_empty() {
+                    by += 32;
+                }
+                let qx = rx + bw + 6;
+                let qw = (rw - bw - 18) / 3;
+                for (k, (label, op)) in [("Quarantine", AD_QUARANTINE), ("Release", AD_RELEASE), ("Discard", AD_DISCARD)].into_iter().enumerate() {
+                    if button(c, small, ev, qx + k as i32 * (qw + 6), by, qw, 26, label, true) {
+                        out.push(req(op, p.ch, 0, ""));
+                    }
+                }
             }
             Tab::Bots => {
                 let (sx, sw) = (x + 14, w - 28);
