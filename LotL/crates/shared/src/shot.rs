@@ -32,9 +32,13 @@ pub enum Path {
     /// Flies out to `radius_x100` hundredths of a tile and circles the point it was fired
     /// from, by this many tenths of a degree a second. Alternate bullets circle the other way.
     Orbit { deg_x10: i32, radius_x100: i32 },
+    /// Not a bullet but a beam: a line from where it was fired, `length_x100` hundredths of a
+    /// tile long (cut short by a wall), that stays for the shot's life and hurts whatever
+    /// stands in it once every `every` ticks. `radius` is half its width; speed means nothing.
+    Beam { length_x100: i32, every: u16 },
 }
 
-pub const PATH_NAMES: [&str; 7] = ["straight", "wave", "boomerang", "accel", "curve", "loop", "orbit"];
+pub const PATH_NAMES: [&str; 8] = ["straight", "wave", "boomerang", "accel", "curve", "loop", "orbit", "beam"];
 
 impl Path {
     pub fn index(&self) -> usize {
@@ -46,6 +50,7 @@ impl Path {
             Path::Curve { .. } => 4,
             Path::Loop { .. } => 5,
             Path::Orbit { .. } => 6,
+            Path::Beam { .. } => 7,
         }
     }
 
@@ -58,6 +63,7 @@ impl Path {
             4 => Path::Curve { deg_x10: 600, delay: 0, stop: 0 },
             5 => Path::Loop { size_x100: 300, period: 60 },
             6 => Path::Orbit { deg_x10: 1200, radius_x100: 300 },
+            7 => Path::Beam { length_x100: 800, every: 6 },
             _ => Path::Straight,
         }
     }
@@ -182,6 +188,7 @@ impl ShotDef {
             // These stay round where they were fired: their reach is their size.
             Path::Loop { size_x100, .. } => return ONE * size_x100 / 100,
             Path::Orbit { radius_x100, .. } => return ONE * radius_x100 / 100,
+            Path::Beam { length_x100, .. } => return ONE * length_x100 / 100,
             _ => {}
         }
         let far = shot_pos(self, V2::new(0, 0), 0, 0, if self.path == Path::Boomerang { self.life as u32 / 2 } else { self.life as u32 });
@@ -258,6 +265,8 @@ pub fn shot_pos(d: &ShotDef, origin: V2, angle: Angle, index: u8, age: u32) -> V
             let across = V2::new(0, 0).step(phase.wrapping_mul(2), size / 2).y as i64 * flip;
             origin.step(angle, along).step(angle.wrapping_add(QUARTER), across)
         }
+        // A beam's "bullet" is its far end (before any wall): the line is origin to here.
+        Path::Beam { length_x100, .. } => origin.step(angle, (ONE * length_x100 / 100) as i64),
         Path::Orbit { deg_x10, radius_x100 } => {
             let turn = deg_x10 as i64 * 65536 / 108_000 * flip;
             let r = (speed * t).min((ONE * radius_x100 / 100) as i64);

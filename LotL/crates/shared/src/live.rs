@@ -253,12 +253,14 @@ pub fn get(c: &Content, key: &str) -> Option<String> {
                     Path::Accel { x10, .. } => x10,
                     Path::Curve { deg_x10, .. } | Path::Orbit { deg_x10, .. } => deg_x10,
                     Path::Loop { size_x100, .. } => size_x100,
+                    Path::Beam { length_x100, .. } => length_x100,
                     _ => 0,
                 }
                 .to_string(),
                 "path_b" => match s.path {
                     Path::Wave { period, .. } | Path::Loop { period, .. } => period as i32,
                     Path::Accel { delay, .. } | Path::Curve { delay, .. } => delay as i32,
+                    Path::Beam { every, .. } => every as i32,
                     _ => 0,
                 }
                 .to_string(),
@@ -343,11 +345,13 @@ fn set(c: &mut Content, base: &Content, sprites: &[ShotSprite], key: &str, v: &s
                             Path::Accel { x10, .. } => *x10 = n.clamp(-2000, 2000),
                             Path::Curve { deg_x10, .. } | Path::Orbit { deg_x10, .. } => *deg_x10 = n,
                             Path::Loop { size_x100, .. } => *size_x100 = n.clamp(10, 6000),
+                            Path::Beam { length_x100, .. } => *length_x100 = n.clamp(50, 4000),
                             _ => return false,
                         },
                         "path_b" => match &mut s.path {
                             Path::Wave { period, .. } | Path::Loop { period, .. } => *period = n.max(2) as u16,
                             Path::Accel { delay, .. } | Path::Curve { delay, .. } => *delay = n as u16,
+                            Path::Beam { every, .. } => *every = n.clamp(2, 600) as u16,
                             _ => return false,
                         },
                         "path_c" => match &mut s.path {

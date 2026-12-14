@@ -2167,3 +2167,15 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Tests: `kernel/tests/chain.rs`, `class::tests::a_held_ability_casts_on_release_with_power_by_time`.
 - Phase 2 still open: stateful bullets (homing, beams), secondary attacks, encounter
   projectile budgets, dev-client pages for devices and forms.
+
+### 2026-12-14: phase 2, beams and homing (protocol 57)
+
+- Beam: `shot::Path::Beam { length_x100, every }` (content `beam`, live fields path_a/b,
+  editor panel). Kernel: beams skip the bullet step; `World::beam_end` clips at walls,
+  `beam_strike` hits up to 24 targets per beam per beat through the ordinary damage code.
+  Client: `render::bullet` draws the line, `Game` never stops a beam on a monster.
+  Limits: fixed once fired (does not sweep with the aim); not in the bots' bullet view, so
+  residents do not dodge beams; the drawing has not been looked at in a running game yet.
+- Homing: device motion `seek` (`DeviceDef.seek`, `Device.heading`), row `seeker`.
+- Phase 2 is functionally complete for players. Left for phase 4: devices and forms owned by
+  enemies, encounter projectile budgets. Left for tools: dev-client pages for devices/forms.

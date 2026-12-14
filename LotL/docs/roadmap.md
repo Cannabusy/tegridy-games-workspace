@@ -92,10 +92,8 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    per-effect crowd-control durations and resistance windows, per-enemy and per-phase
    immunities. Protocol 53: Confused, Blind, Drunk, Hallucinating with the Reduce screen effects
    setting; delayed acceleration with speed limits, delayed and stopping turns, loop and
-   orbit paths; fast bullets no longer skip walls; the full damage pipeline test. Open:
-   homing and beams (stateful bullets, with phase 2), Hexed (phase 2 transformations), Time
-   Lock / Temporal Slow / Banish (need a 64-bit status mask), status rules as content data
-   (stacks, ticks, cleanse). Listed again below as first written: Blind, Confused, Hexed, Drunk, Hallucinating with accessibility settings, Time
+   orbit paths; fast bullets no longer skip walls; the full damage pipeline test. Homing, beams, Hexed and the temporal effects landed with phase 2. Open: status rules as
+   content data (stacks, ticks, cleanse). Listed again below as first written: Blind, Confused, Hexed, Drunk, Hallucinating with accessibility settings, Time
    Lock / Temporal Slow / Temporal Banish, delayed acceleration and speed limits, delayed and
    stopping turns, homing, parametric paths, beams, swept collision, a deterministic test of
    the whole damage pipeline with documented order and rounding, regen knobs.
@@ -104,7 +102,8 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    (gameplay.md "Devices"). Protocol 55: forms, one transformation system (gameplay.md
    "Forms"), with Hexed, Time Locked, Temporal Slow and Banished on a 64-bit status mask.
    Protocol 56: chain attacks on any shot, hold and release on any ability.
-   Open: secondary attacks, stateful bullets (homing, beams), per-encounter projectile budgets, form looks for other players (needs art and a
+   Protocol 57: beams (shot path) and homing (seeking devices).
+   Open: secondary attacks, enemy-owned devices (phase 4), per-encounter projectile budgets, form looks for other players (needs art and a
    wire field), dev-client pages to place and edit devices and forms.
 3. **Class abilities**: all twenty (Soldier = grenades + chained explosives + tactical
    support; Summoner minions by equipped ability; Druid one form per charm).

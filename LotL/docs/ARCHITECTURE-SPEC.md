@@ -55,13 +55,14 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Forms: every transformation (Druid forms, Hexed, set forms) | `shared/src/form.rs` (`FormDef`), rows in `content/world.json` `forms`; `Character.form` in `kernel/src/world.rs`; given by `Ability.form`, the Hexed status or `World::transform` | gameplay.md "Forms" | form numbers = row + 1 (254 fit the wire) | Rebuild classes and gear |
 | Chain attacks | `ShotDef.chain` (shots.json `chain`: `jumps`, `range`, `keeps_pct`), `World::chain_on` in `kernel/src/world.rs` | gameplay.md "Combat" | none | Rebuild classes and gear |
 | Hold and release | `Ability.charge` and `class::charge_step` (one function for server and client) | gameplay.md "Combat" | none | Rebuild classes and gear |
-| Other ability primitives (stateful bullets: homing, beams; secondary attacks) | not built yet: will live in `shared/src/` beside `class.rs`, executed only in `kernel` | directive section 4.4 | none yet | Rebuild classes and gear |
+| Homing and beams | Homing = a device with `motion: seek` (`device.rs`); a beam = a shot with path `beam` (`shot::Path::Beam`, `World::beam_strike`) | gameplay.md "Combat", "Devices" | none | Rebuild classes and gear |
+| Other ability primitives (secondary attacks, enemy-owned devices) | not built yet: will live in `shared/src/` beside `class.rs`, executed only in `kernel` | directive section 4.4 | none yet | Rebuild classes and gear |
 | Classes and equipment compatibility | `shared/src/class.rs` (`PLAYABLE`, `ClassDef`), `shared/src/item.rs` (`WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`) | gameplay.md "Classes" | class ids (22 used of 32) | Rebuild classes and gear |
 | Items (ids, families, tiers, names, stats) | `shared/src/item.rs` only. No other crate or tool keeps its own item table: tools read `lotl --item-catalogue` | gameplay.md "Items", section 3 here | item ids and id pages in `item.rs` | Rebuild classes and gear |
 | Loot and reward eligibility | `shared/src/item.rs` (`drop_for`, `drop_untiered`), `kernel/src/world.rs` (`roll_loot`), `kernel/src/config.rs` | gameplay.md "Loot and XP" | none | Rebuild classes and gear |
 | Enemies, bosses, encounter engine | `shared/src/monster.rs`, `content/enemies.json`, monster step in `kernel/src/world.rs` | world.md, directive section 5 | enemy kinds = order in content (protocol limit in protocol.md) | Rebuild classes and gear |
 | Dungeons and world generation | `shared/src/dungeon.rs`, `dens.rs`, `terrain.rs`, `content/world.json` | world.md | dungeon ids in content | Rebuild classes and gear |
-| Network protocol | `crates/protocol/src/lib.rs` (`PROTOCOL`, message bytes, bit layouts) | protocol.md | version table and message bytes in protocol.md (**now 56**) | whoever changes it claims the next number; Rebuild classes and gear reviews |
+| Network protocol | `crates/protocol/src/lib.rs` (`PROTOCOL`, message bytes, bit layouts) | protocol.md | version table and message bytes in protocol.md (**now 57**) | whoever changes it claims the next number; Rebuild classes and gear reviews |
 | Saves and migrations | `server/src/persist.rs` (`VERSION` 4, named `key=value` fields; unknown kept, missing default) | architecture.md "Saving" | field names; `VERSION` | Rebuild classes and gear reviews every change |
 | Live tuning (knobs) | `shared/src/tune.rs` (`KNOBS`), `shared/src/live.rs` | dev-client.md | knob indices (47; per-class block follows) | Rebuild classes and gear |
 | Asset registry (icons, skins, shots' pictures, provenance) | `content/sprites/**/index.json`, `content/skins.json`, `tools/import_*.py`, `art-src/` | asset-mapping.md, client.md | icon keys (section 4) | Replace placeholder art from asset archive |
@@ -210,6 +211,7 @@ Completed on `main` (not released):
 - Phase 2, second primitive (protocol 55): forms (section 4), four starter rows, and the
   statuses Time Locked, Temporal Slow, Banished, Hexed on a 64-bit mask.
 - Phase 2 (protocol 56): chain attacks on any shot, hold-and-release on any ability.
+- Phase 2 (protocol 57): beams (a shot path) and homing (a device motion).
 - Item identity, first step: definition ids (section 3.3).
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).

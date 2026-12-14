@@ -461,7 +461,8 @@
     {"id": "cleansing-beacon", "name": "Cleansing Beacon", "color": "#F0F0A0", "life_ticks": 180, "limit": 1, "pulse": {"every_ticks": 30, "radius": 4, "cleanse": true}},
     {"id": "scorch", "name": "Scorched Ground", "color": "#FF7030", "life_ticks": 120, "limit": 4, "keeps": true, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 12}},
     {"id": "turret", "name": "Turret", "color": "#B0B8C8", "life_ticks": 450, "hp": 500, "radius": 0.5, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 25, "every_ticks": 10, "range": 8}},
-    {"id": "wisp-minion", "name": "Wisp", "color": "#B890FF", "motion": "follow", "follow": 2.5, "life_ticks": 900, "hp": 350, "radius": 0.4, "limit": 3, "fire": {"shot": "wisp", "shots": 1, "damage_pct": 30, "every_ticks": 24, "range": 7}}
+    {"id": "wisp-minion", "name": "Wisp", "color": "#B890FF", "motion": "follow", "follow": 2.5, "life_ticks": 900, "hp": 350, "radius": 0.4, "limit": 3, "fire": {"shot": "wisp", "shots": 1, "damage_pct": 30, "every_ticks": 24, "range": 7}},
+    {"id": "seeker", "name": "Seeker", "color": "#FF60C0", "motion": "seek", "speed": 7, "turn_deg_per_s": 200, "seek_range": 9, "life_ticks": 120, "limit": 4, "keeps": true, "trigger": {"arm_ticks": 3, "radius": 0.7}, "pulse": {"every_ticks": 600, "radius": 0.9, "damage_pct": 100}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},

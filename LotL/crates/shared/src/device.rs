@@ -7,7 +7,8 @@
 //! runs them; clients are sent them as entities and draw them from the same row.
 //!
 //! Parts, all optional and freely combined:
-//! - `motion`: stays where it was put, follows its owner, or flies to where it was thrown.
+//! - `motion`: stays where it was put, follows its owner, flies to where it was thrown, or
+//!   seeks the nearest enemy (homing).
 //! - `taunt`: enemies fighting nearby turn on it instead of on players (a decoy).
 //! - `fire`: shoots a volley at the nearest enemy every so often (a minion, a turret).
 //! - `pulse`: every so often, everything within a radius is healed, hurt or given a status
@@ -22,10 +23,13 @@
 
 use crate::fx::*;
 
-pub const MOTION_NAMES: [&str; 3] = ["fixed", "follow", "thrown"];
+pub const MOTION_NAMES: [&str; 4] = ["fixed", "follow", "thrown", "seek"];
 pub const FIXED: u8 = 0;
 pub const FOLLOW: u8 = 1;
 pub const THROWN: u8 = 2;
+/// Flies from its owner the way it was sent and turns toward the nearest enemy it can see:
+/// a homing missile. With a `trigger` it goes off on reaching one; a wall ends it.
+pub const SEEK: u8 = 3;
 
 /// A volley a device fires. `dmg_pct` is of the power it was placed with.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -78,6 +82,9 @@ pub struct DeviceDef {
     pub taunt: bool,
     /// How far from its owner a follower lets itself fall behind, in tenths of a tile.
     pub follow_x10: u8,
+    /// A seeker's speed (tenths of a tile a second), how fast it can turn (degrees a second)
+    /// and how far away it notices an enemy (tenths of a tile).
+    pub seek: (u16, u16, u16),
     pub fire: Option<Fire>,
     pub pulse: Option<Pulse>,
     /// Ticks until it is armed, and how near an enemy sets it off (tenths of a tile).

@@ -284,6 +284,7 @@ fn read_shot(o: &Json) -> Result<ShotDef, String> {
         },
         5 => Path::Loop { size_x100: int(&path, "size", 100.0, None, (10, 6000))? as i32, period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16 },
         6 => Path::Orbit { deg_x10: int(&path, "deg_per_s", 10.0, None, (-7200, 7200))? as i32, radius_x100: int(&path, "radius", 100.0, None, (10, 6000))? as i32 },
+        7 => Path::Beam { length_x100: int(&path, "length", 100.0, None, (50, 4000))? as i32, every: int(&path, "every_ticks", 1.0, Some(6), (2, 600))? as u16 },
         _ => Path::Straight,
     };
     Ok(ShotDef {
@@ -578,6 +579,7 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::device
         keeps: flag(o, "keeps"),
         taunt: flag(o, "taunt"),
         follow_x10: int(o, "follow", 10.0, Some(20), (5, 100))? as u8,
+        seek: (int(o, "speed", 10.0, Some(60), (5, 300))? as u16, int(o, "turn_deg_per_s", 1.0, Some(240), (0, 3600))? as u16, int(o, "seek_range", 10.0, Some(80), (5, 200))? as u16),
         fire: match part("fire") {
             Some(f) => Some(read_fire(f, shots, true).map_err(|e| format!("fire: {e}"))?),
             None => None,
@@ -1071,6 +1073,7 @@ impl Content {
                         }
                         Path::Loop { size_x100, period } => obj(vec![("kind", s("loop")), ("size", n(size_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))]),
                         Path::Orbit { deg_x10, radius_x100 } => obj(vec![("kind", s("orbit")), ("deg_per_s", n(deg_x10 as f64 / 10.0)), ("radius", n(radius_x100 as f64 / 100.0))]),
+                        Path::Beam { length_x100, every } => obj(vec![("kind", s("beam")), ("length", n(length_x100 as f64 / 100.0)), ("every_ticks", n(every as f64))]),
                     };
                     let mut f = vec![("id", s(&d.id)), ("name", s(&d.name)), ("speed", n(d.speed_x10 as f64 / 10.0)), ("life_ticks", n(d.life as f64)), ("radius", n(d.radius_x10 as f64 / 10.0))];
                     f.extend([("shape", s(SHAPE_NAMES[SHAPES.iter().position(|x| *x == d.shape).unwrap_or(0)])), ("color", hex(d.color)), ("path", path)]);

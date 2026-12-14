@@ -2416,6 +2416,16 @@ impl World {
                 i += 1;
                 continue;
             }
+            // A beam does not fly: it is a line that hurts what stands in it, on its own beat.
+            if let crate::shot::Path::Beam { every, .. } = sd.path {
+                if age % every.max(2) as u32 == 0 {
+                    for b in 0..v.count.min(16) {
+                        self.beam_strike(&v, b);
+                    }
+                }
+                i += 1;
+                continue;
+            }
             let mut live = v.live;
             let mut pierced = v.pierced;
             for b in 0..v.count {
@@ -2737,6 +2747,75 @@ impl World {
     }
 
     /// Put a status effect on a monster, unless it is a boss and immune to that one.
+    /// Where beam `b` of a volley ends: its full length, or the last open ground before a wall.
+    pub fn beam_end(&self, v: &Volley, b: u8) -> V2 {
+        let sd = self.content.shot(v.shot);
+        let far = v.bullet_at(&self.content, b, 1);
+        if sd.passes_cover {
+            return far;
+        }
+        let (aim, len) = (v.angle(b), v.origin.dist2(far));
+        let mut end = v.origin;
+        loop {
+            let next = end.step(aim, (ONE / 4) as i64);
+            if v.origin.dist2(next) > len || self.terrain.at(next) == terrain::WALL {
+                return end;
+            }
+            end = next;
+        }
+    }
+
+    /// One beat of a beam: everyone on the other side who stands in the line is hit once.
+    fn beam_strike(&mut self, v: &Volley, b: u8) {
+        let content = self.content.clone();
+        let sd = content.shot(v.shot);
+        let (p0, p1) = (v.origin, self.beam_end(v, b));
+        let pad = sd.radius() + tiles(2);
+        let (min, max) = (V2::new(p0.x.min(p1.x) - pad, p0.y.min(p1.y) - pad), V2::new(p0.x.max(p1.x) + pad, p0.y.max(p1.y) + pad));
+        let mut hits = [NONE; 24];
+        if v.hostile {
+            let chars = &self.chars;
+            self.char_grid.query(min, max, |id| {
+                let c = &chars[id as usize];
+                if c.dead_until == 0 && seg_hit(p0, p1, c.pos, sd.radius() + CHAR_RADIUS) {
+                    if let Some(free) = hits.iter_mut().find(|h| **h == NONE) {
+                        *free = id;
+                    }
+                }
+            });
+            for &h in hits.iter().filter(|&&h| h != NONE) {
+                self.armor_pierce = sd.armor_pierce;
+                self.hurt_character(h, v.dmg);
+                self.armor_pierce = false;
+                let c = &mut self.chars[h as usize];
+                if v.inflict != u8::MAX && c.smask() & 1 << status::INVINCIBLE == 0 && !content.form(c.form).is_some_and(|f| status::has(f.immune, v.inflict)) {
+                    status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
+                }
+            }
+        } else {
+            let mons = &self.monsters;
+            self.mon_grid.query(min, max, |id| {
+                let m = &mons[id as usize];
+                if m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, sd.radius() + content.monster(m.kind).radius()) {
+                    if let Some(free) = hits.iter_mut().find(|h| **h == NONE) {
+                        *free = id;
+                    }
+                }
+            });
+            for &h in hits.iter().filter(|&&h| h != NONE) {
+                self.armor_pierce = sd.armor_pierce;
+                self.hurt_monster(h, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
+                self.armor_pierce = false;
+                if v.inflict != u8::MAX && self.monsters[h as usize].respawn_at == 0 {
+                    self.inflict_monster(h, v.inflict, v.inflict_x10 as u32);
+                }
+            }
+            if let (true, Some(o)) = (hits[0] != NONE, self.chars.get_mut(v.owner as usize)) {
+                o.combat_until = o.combat_until.max(self.tick + TELEPORT_CALM);
+            }
+        }
+    }
+
     /// The next jump of a chaining shot (`ShotDef::chain`): from monster `from` to the nearest
     /// living monster in reach that is not in `struck` and has no wall in between.
     fn chain_on(&mut self, v: &Volley, from: u32, struck: [u32; 6], jumps: u8) {

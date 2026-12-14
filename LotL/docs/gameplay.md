@@ -219,6 +219,19 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   cooldown are taken on release. Being silenced or running out of mana while holding loses
   the charge. The player sees a ring close in, white when full. No shipped ability uses it yet.
 
+- **Beams** (protocol 57). A shot with `"path": {"kind": "beam", "length": 8, "every_ticks": 6}`
+  is a line from where it was fired, cut short by a wall, that stays for the shot's
+  `life_ticks` and hits everything on the other side standing in it once every `every_ticks`
+  (the first beat comes one beat after it appears, so it can be seen first). `radius` is half
+  its width. It works for weapons, abilities, devices and enemies. It does not follow the
+  aim after it is fired. No shipped shot is a beam yet. Recorded (`kernel/tests/chain.rs`):
+  8 tiles for 1 s: five beats on each of two enemies in line, none on one beyond its end or
+  one beside it.
+- **Homing** (protocol 57) is a device with `"motion": "seek"` (`speed`, `turn_deg_per_s`,
+  `seek_range`): it flies the way it was sent, turns toward the nearest enemy it can see no
+  faster than its turn rate, goes off through its `trigger`, and ends at a wall. Shipped row
+  `seeker` (placeholder). Recorded: sent 40 degrees wide over 6 tiles, it hit after 25 ticks.
+
 ## Devices (`shared/src/device.rs`, `kernel/src/devices.rs`, `content/world.json` `devices`)
 
 One system for everything a character leaves standing in the world (phase 2 of the
@@ -227,7 +240,7 @@ directive). A device is a content row made of optional parts:
 | Part | Keys | What it does |
 |---|---|---|
 | Body | `life_ticks`, `hp` (0: nothing can hit it), `radius`, `limit` (per owner), `keeps`, `skin` or `color` | How long it lasts, whether enemy bullets wear it down, how many one owner may have |
-| `motion` | `fixed`, `follow` (+ `follow` tiles), `thrown` (+ `flight_ticks`) | Stays, walks after its owner, or flies to where it was thrown and does nothing until it lands |
+| `motion` | `fixed`, `follow` (+ `follow` tiles), `thrown` (+ `flight_ticks`), `seek` (+ `speed`, `turn_deg_per_s`, `seek_range`) | Stays, walks after its owner, flies to where it was thrown and does nothing until it lands, or homes in on the nearest enemy |
 | `taunt` | true | Ordinary enemies that are fighting and can see it attack it instead (bosses ignore it) |
 | `fire` | `shot`, `shots`, `spread_deg`, `damage_pct`, `every_ticks`, `range`, `inflict` | Shoots the nearest enemy it can see |
 | `pulse` | `every_ticks`, `radius`, `heal_pct`, `damage_pct`, `ally`, `enemy`, `cleanse` | Heals, hurts, gives effects or removes harmful effects in a radius |

@@ -198,3 +198,21 @@ fn a_minion_follows_its_owner_and_leaves_with_them() {
     s.w.step();
     assert!(slots.iter().all(|&k| s.w.device(k).is_none()), "they leave with their owner");
 }
+
+#[test]
+fn a_seeker_turns_toward_an_enemy_and_goes_off_on_reaching_it() {
+    let mut s = scene(6, true);
+    let full = s.mon_hp();
+    let me = s.w.chars[s.id as usize].pos;
+    // Sent off at a slant, 40 degrees from the monster: it has to turn to get there.
+    let aside = me.step((40u32 * 65536 / 360) as Angle, tiles(3) as i64);
+    let slot = s.w.deploy(s.id, s.kind("seeker"), aside, 100, 0).unwrap();
+    let mut ticks = 0;
+    while s.w.device(slot).is_some() && ticks < 120 {
+        s.run(1);
+        ticks += 1;
+    }
+    assert!(ticks < 60, "it reached the monster in {ticks} ticks rather than flying on");
+    assert!(s.mon_hp() < full, "and went off on it");
+    println!("seeker: sent 40 degrees wide over 6 tiles, hit after {ticks} ticks for {}", full - s.mon_hp());
+}

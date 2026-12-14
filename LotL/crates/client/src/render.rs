@@ -646,6 +646,28 @@ fn bullet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, pr
         !swept || (ddx / 0.85).powi(2) + (ddy / ry).powi(2) >= 1.0
     };
     let (bx, by) = vol.bullet(d, i, age);
+    // A beam: a bright line from where it was fired to its end (or the wall in its way),
+    // pulsing on the beat it hurts on.
+    if let lw_shared::shot::Path::Beam { every, .. } = d.path {
+        let len = (bx - ox).hypot(by - oy).max(0.01);
+        let (dx, dy) = ((bx - ox) / len, (by - oy) / len);
+        let width = d.radius_x10 as f32 / 10.0 * v.tile;
+        let fade = ((d.life as f32 - age) / 4.0).clamp(0.0, 1.0) * (age / 2.0).clamp(0.0, 1.0);
+        let beat = 0.75 + 0.25 * (1.0 - (age / every.max(2) as f32).fract());
+        let lift = if vol.flags & VF_HOSTILE != 0 { 0.0 } else { CHEST * v.tile };
+        let mut t = 0.0;
+        while t <= len {
+            let (x, y) = (ox + dx * t, oy + dy * t);
+            if !d.passes_cover && g.map.tile(x as i32, y as i32) == lw_shared::terrain::WALL {
+                break;
+            }
+            let (px, py) = v.at(x, y);
+            c.disc(px, py - lift, width * 1.6, d.color, (50.0 * fade * beat) as u32);
+            c.disc(px, py - lift, width * 0.8, 0xFFFFFF, (220.0 * fade * beat) as u32);
+            t += (width / v.tile).max(0.12);
+        }
+        return;
+    }
     if !out((bx, by)) {
         return;
     }

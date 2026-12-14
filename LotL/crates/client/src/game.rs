@@ -1412,6 +1412,10 @@ impl Game {
                     sparks.push(Vfx::new(kind, ox, oy, now));
                 }
             }
+            // A beam is a line, not bullets: nothing to stop. It stays for its life.
+            if matches!(def.path, lw_shared::shot::Path::Beam { .. }) {
+                return true;
+            }
             for i in 0..v.count.min(64) {
                 if v.live & 1 << i == 0 {
                     continue;

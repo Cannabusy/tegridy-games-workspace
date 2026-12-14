@@ -6,7 +6,7 @@
 //! own attacks (`hurt_monster`, `inflict_monster`, volleys).
 
 use super::*;
-use crate::device::{DeviceDef, Fire, Pulse, FOLLOW, MAX_DEVICES, MAX_PER_OWNER, THROWN};
+use crate::device::{DeviceDef, Fire, Pulse, FOLLOW, MAX_DEVICES, MAX_PER_OWNER, SEEK, THROWN};
 use crate::item::DefId;
 
 /// A volley a device fired: clients never mistake it for the owner's own cast.
@@ -34,6 +34,8 @@ pub struct Device {
     /// when its owner no longer wears that item.
     pub gear: DefId,
     pub fire_cd: u16,
+    /// Where a seeker is heading.
+    pub heading: Angle,
     /// The last enemy bullets that struck it, so one bullet hurts it once.
     pub struck: [u32; 2],
     /// False: a free slot.
@@ -86,13 +88,13 @@ impl World {
         let slot = match self.devices.iter().position(|d| !d.live) {
             Some(i) => i,
             None if self.devices.len() < MAX_DEVICES => {
-                self.devices.push(Device { kind: 0, owner: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, struck: [0; 2], live: false });
+                self.devices.push(Device { kind: 0, owner: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, heading: 0, struck: [0; 2], live: false });
                 self.devices.len() - 1
             }
             None => return None,
         };
-        let thrown = def.motion == THROWN;
-        self.devices[slot] = Device { kind, owner, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), struck: [0; 2], live: true };
+        let thrown = def.motion == THROWN || def.motion == SEEK;
+        self.devices[slot] = Device { kind, owner, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], live: true };
         Some(slot as u32)
     }
 
@@ -277,6 +279,20 @@ impl World {
             if off {
                 self.devices[i].live = false;
                 continue;
+            }
+            if def.motion == SEEK {
+                // Turn toward the nearest enemy in sight, no faster than the row allows, and fly.
+                if let Some(p) = self.device_target(d.pos, tenths(def.seek.2 as i32)) {
+                    let (want, max) = (d.pos.angle_to(p), (def.seek.1 as u32 * 65536 / 360 / TICK_HZ) as i32);
+                    let diff = want.wrapping_sub(d.heading) as i16 as i32;
+                    d.heading = d.heading.wrapping_add(diff.clamp(-max, max) as i16 as u16);
+                }
+                let next = d.pos.step(d.heading, (tenths(def.seek.0 as i32) / TICK_HZ as Fx) as i64);
+                if terrain::blocked(self.terrain.at(next)) {
+                    self.devices[i].live = false;
+                    continue;
+                }
+                d.pos = next;
             }
             if let (FOLLOW, Some(c)) = (def.motion, owner) {
                 let far = d.pos.dist2(c.pos);

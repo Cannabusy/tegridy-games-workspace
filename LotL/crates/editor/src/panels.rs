@@ -399,6 +399,11 @@ impl Edit {
                 num!(ui, "Turns", *deg_x10, (-7200, 7200), 50, 10, "degrees a second");
                 num!(ui, "Radius", *radius_x100, (10, 6000), 10, 100, "tiles");
             }
+            Path::Beam { length_x100, every } => {
+                num!(ui, "Length", *length_x100, (50, 4000), 50, 100, "tiles");
+                num!(ui, "Hurts every", *every, (2, 600), 1, 1, "ticks");
+                ui.note("A line that stays for the shot's life. Radius is half its width.", MUTE);
+            }
             Path::Boomerang => ui.note("Flies out for half its life, then back.", MUTE),
             Path::Straight => {}
         }
