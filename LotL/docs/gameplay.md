@@ -1054,7 +1054,8 @@ means the boss died by a blow.
 | **Quarantine Sector** (tier 4) | dead 34 s, 100% | dead 76 s, 15% | dead 42 s, 87% | cleared 53 s, 3 | cleared 85 s, 2 | cleared 55 s, 2 |
 | Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 | dead 18 s | dead 23 s | cleared 35 s, 0 | cleared 20 s, 1 | cleared 27 s, 0 |
 | **Dead Observatory** (danger 12) | cleared 144 s, 0 | cleared 107 s, 1 | timed out, 10 deaths, 18% | cleared 57 s, 1 | cleared 63 s, 0 | cleared 68 s, 1 |
-| **Convergence** (danger 20) | dead 34 s, 88% | dead 36 s | dead 40 s | 3 dead 1 fled, 80% | dead 33 s | all dead 121 s, 59% |
+| **Convergence** (danger 20) | dead 33 s | dead 77 s, 79% | dead 74 s | 3 dead 1 fled 62 s, 98% | dead 101 s, 60% | 7 dead 1 fled 115 s, 59% |
+| Convergence, everyone in their class set | | | 2 dead 2 fled 183 s, 38% | dead 32 s, 98% | dead 60 s | |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: the other
 three played on and died at 56 s with the boss at 56%. Every party set the objectives right.
@@ -1082,8 +1083,20 @@ slice dungeons cleared once in eighteen runs):
 - Convergence: laid out as a keep, not one pit (the whole cast woke at the door); the
   Architect notices from 11 tiles (was 15); the Architect's Hand streams every 12 ticks (was 8).
 
-Not done: Convergence tuned until a full party clears it; runs with set and Untiered builds;
-a human playing any of it.
+- Convergence, second pass (after protocol 82): its enemies notice from closer (Rift Guardian
+  and Convergent Entity 7 tiles, Architect's Hand 8, the Arbiter and the Architect 9; were
+  10-12), so a party meets the keep a pack at a time. Parties now last one to three minutes
+  where they lasted half a minute, and still none clears it. The Architect was left as
+  designed: tuning a pinnacle boss down until bots that cannot dodge beat it would make it
+  trivial for a person.
+- **A finding on builds:** a class set is weaker than plain tier 10 where raw numbers decide.
+  Untiered pieces count as tier 8 (abilities tier 6), so a level-20 Mage has 667 health in
+  its set against 986 in tier 10 with a health ring. Sets trade that for their bonuses and
+  proc; in these runs the trade did not pay (ranged four in sets died in 32 s, in tier 10
+  lasted 62 s; the mixed four did better in sets). Whether Untiered and set gear should
+  count as tier 8 now that tiers 9-10 exist is Austin's call.
+
+Not done: Convergence cleared by any bot party; a human playing any of it.
 
 ## Vertical slice 1: Quarantine Sector (phase 5, protocol 61)
 

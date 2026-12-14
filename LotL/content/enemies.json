@@ -2877,7 +2877,7 @@
     "hp": 220,
     "reward": 240,
     "radius": 0.75,
-    "aggro": 10,
+    "aggro": 7,
     "loot": "arcane",
     "phases": [
       {
@@ -2900,7 +2900,7 @@
     "hp": 140,
     "reward": 180,
     "radius": 0.6,
-    "aggro": 11,
+    "aggro": 7,
     "loot": "arcane",
     "phases": [
       {
@@ -2955,7 +2955,7 @@
     "hp": 170,
     "reward": 220,
     "radius": 0.7,
-    "aggro": 12,
+    "aggro": 8,
     "loot": "arcane",
     "phases": [
       {
@@ -3001,7 +3001,7 @@
     "hp": 760,
     "reward": 1100,
     "radius": 0.9,
-    "aggro": 12,
+    "aggro": 9,
     "loot": "arcane",
     "bullet_budget": 160,
     "phases": [
@@ -3038,7 +3038,7 @@
     "hp": 2400,
     "reward": 4000,
     "radius": 1.1,
-    "aggro": 11,
+    "aggro": 9,
     "loot": "arcane",
     "bullet_budget": 420,
     "enrage": {"secs": 480, "damage": 130, "speed": 115},

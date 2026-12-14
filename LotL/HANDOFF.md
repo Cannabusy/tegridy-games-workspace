@@ -2557,3 +2557,5 @@ docs/asset-mapping.md "Food icons".
   handler beside `pets_on_kill`.
 - `swapping_equipment_resets_nothing_in_the_players_favour` in `equipment.rs` is the swap
   rule test (register item 12); it found nothing to fix.
+- `dungeon_runs.rs` `run_in(.., sets: true)` dresses every bot in its class set; Convergence
+  aggro ranges lowered (enemies.json). Table in gameplay.md "Real-damage runs".

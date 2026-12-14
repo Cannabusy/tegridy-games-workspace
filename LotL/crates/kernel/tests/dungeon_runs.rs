@@ -25,6 +25,12 @@ struct Outcome {
 /// dead, none of them is left inside, or `limit_secs` pass. `drop_out`: the first of them
 /// loses its connection that many seconds in.
 fn run(dungeon: &str, classes: &[u8], level: u16, gear: u8, limit_secs: u32, drop_out: Option<u32>) -> Outcome {
+    run_in(dungeon, classes, level, gear, limit_secs, drop_out, false)
+}
+
+/// `sets`: everyone wears the four pieces of their class's own set (Untiered gear with its
+/// set bonuses and proc) instead of the plain tier.
+fn run_in(dungeon: &str, classes: &[u8], level: u16, gear: u8, limit_secs: u32, drop_out: Option<u32>, sets: bool) -> Outcome {
     let content = Arc::new(Content::shipped());
     let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
     let mut h = Harness::new(WorldConfig::for_seats(0xD06 + classes.len() as u64, classes.len() as u32), content.clone(), 0);
@@ -45,6 +51,14 @@ fn run(dungeon: &str, classes: &[u8], level: u16, gear: u8, limit_secs: u32, dro
             use lw_kernel::item;
             c.equip = [item::weapon(class, gear), item::ability(class, gear), item::armor(class, gear), item::ring(0, 5)];
             c.elixirs = std::array::from_fn(|k| lw_kernel::class::elixir_cap(class, k));
+            if sets {
+                // The set all of whose pieces this class can wear.
+                let own = content.sets.iter().find(|s| s.pieces.len() == 4 && s.pieces.iter().all(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.fits(class, it.slot))));
+                for &d in own.map_or(&[][..], |s| &s.pieces[..]) {
+                    let it = item::item(item::def_gear(d)).unwrap();
+                    c.equip[it.slot as usize] = it.gear();
+                }
+            }
             c.recompute();
         }
         c.hp = c.max_hp();
@@ -129,6 +143,11 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
             show(&format!("{d} | level {level} tier {gear} | {name}"), &o);
             all.push((d, party.len(), o));
         }
+    }
+    // The pinnacle again, everyone in their class's set.
+    for (name, party) in [parties[2], parties[3], parties[5]] {
+        let o = run_in("convergence", party, 20, 10, 900, None, true);
+        show(&format!("convergence | level 20, class sets | {name}"), &o);
     }
     let lost = run("quarantine-sector", parties[2].1, 12, 4, 900, Some(10));
     show("quarantine-sector | level 12 tier 4 | mixed four, one disconnects at 10 s", &lost);
