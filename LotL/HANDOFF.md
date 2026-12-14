@@ -2058,3 +2058,11 @@ Austin chose "Claude proposes, you swap later" for the tiers that still showed t
 `tools/import_tier_icons.py` puts 40 pictures in the item atlas: Sword, Blade, Greatsword, Bow
 T7-T10 + UT, Katana T10 + UT, Pistol and Rifle T8-T10 + UT, Relic, Speedloader, Grenade T7, T8,
 UT, Robe UT. Sources copied to `art-src/icons/tiers/`; full mapping in docs/asset-mapping.md.
+
+### 2026-12-14: authoritative architecture spec
+
+Austin asked for one spec all threads follow. `docs/ARCHITECTURE-SPEC.md`: owners and sources
+of truth per shared system, append-only registries (protocol, item/class/status ids, knobs,
+save fields, icon keys), the item identity model (definition vs instance vs wire form; decided,
+built at the start of phase 6), the consolidated review checklist and a decision log. Linked
+from `CLAUDE.md` and `docs/README.md`. No code changed.

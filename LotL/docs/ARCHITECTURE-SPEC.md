@@ -1,0 +1,208 @@
+# LotL architecture specification (authoritative)
+
+**Every development thread reads this before touching a shared system, and follows it.**
+Austin asked for it on 2026-12-14: several threads work on LotL at once, and two good pieces
+of work can still be incompatible. This file says, for each shared system, where its one
+implementation lives, who owns it, what is decided, and how changes are merged.
+
+- Owner of this file: the **"Rebuild classes and gear"** thread (the main development thread).
+  Other threads propose a change by editing the section they need **in the same commit** as the
+  code, and adding a line to the decision log at the end. Never leave the spec behind the code.
+- Order of authority when two texts disagree: Austin's latest message, then
+  [directive-2026-12-13.md](directive-2026-12-13.md) (with its addendum),
+  [equipment-review-2026-12-14.md](equipment-review-2026-12-14.md),
+  [content-design-2026-12-14.md](content-design-2026-12-14.md), then this file, then the topic
+  docs in this folder, then `HANDOFF.md` (history only).
+- [architecture.md](architecture.md) describes how the code is laid out today (crates, tick,
+  saving). [ENGINE-RULES.md](ENGINE-RULES.md) holds the performance budgets. This file is about
+  **shared contracts and who may change them**.
+- Nothing is released or deployed without Austin's explicit approval.
+
+## 1. Rules for every thread
+
+1. **One implementation per mechanic.** Before building anything in the table of section 2,
+   find the existing one and extend it. If it cannot do what you need, extend it there. Do not
+   add a second damage formula, status rule, projectile path, item table, compatibility
+   check, loot roll, encounter primitive or asset index anywhere else, however small.
+2. **Stay inside your system.** A thread changes the systems it owns. For a change in a
+   system it does not own, it makes the smallest change that works, says so in its commit
+   message and in the decision log, and tells the owner thread.
+3. **Wire and saves are shared by everyone.** Protocol numbers, item ids, class ids, status
+   ids, knob indices, message type bytes and save fields are **append-only**: never renumber,
+   never reuse, never change the meaning of an existing one. Claim the next free value in the
+   registry named in section 2, in the same commit that uses it.
+4. **Merge discipline.** Work lands on `main` in small commits. Before every push: fetch
+   `main`, merge it into your branch (never rebase or force-push shared history), build, run
+   the tests your change can affect, then push. If the merge touched a registry (section 2,
+   "registry" column), re-check that your claimed numbers are still free.
+5. **Substantial changes get a consolidated review** (section 6) before they are treated as
+   done: a change to a shared schema, a protocol bump, a save format change, a new family,
+   class, status or item id range, or a new dev-client page that edits shared data.
+6. **Docs in the same commit**: the topic doc, `HANDOFF.md`, and this file when a contract
+   changed.
+7. **Do not restart or redesign working systems.** Extend them. A redesign needs Austin's yes.
+
+## 2. Shared systems: source of truth, owner, registry
+
+"Owner" is the thread that decides the system's shape. Everyone else follows rule 2.
+
+| System | Source of truth (code) | Doc | Registry (append-only) | Owner thread |
+|---|---|---|---|---|
+| Combat maths (damage, defence, fire rate, speed, regeneration) | `shared/src/class.rs` (`after_defense`, stat formulas), `shared/src/status.rs` (`damage_taken`, `attack`, `fire`) | gameplay.md "Combat", "Stats" | none | Rebuild classes and gear |
+| Status effects (ids, rules, caps, resistance, immunities) | `shared/src/status.rs` (`RULES`, `LOCKS`, `BOSS_IMMUNE`); per-enemy `"immune"` in `content/enemies.json` | gameplay.md "Status effects" | status ids in `status.rs` (26 used, 32 fit the mask) | Rebuild classes and gear |
+| Projectiles (paths, flags) and volleys | `shared/src/shot.rs` (`Path`, `ShotDef`), `content/shots.json` / `world.json`, volley step in `kernel/src/world.rs` | gameplay.md "Combat" | shot ids = order in content | Rebuild classes and gear |
+| Ability primitives (summons, decoys, traps, forms, auras, chains) | not built yet: will live in `shared/src/` beside `class.rs`, executed only in `kernel` | directive section 4.4 | none yet | Rebuild classes and gear |
+| Classes and equipment compatibility | `shared/src/class.rs` (`PLAYABLE`, `ClassDef`), `shared/src/item.rs` (`WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`) | gameplay.md "Classes" | class ids (22 used of 32) | Rebuild classes and gear |
+| Items (ids, families, tiers, names, stats) | `shared/src/item.rs` only. No other crate or tool keeps its own item table: tools read `lotl --item-catalogue` | gameplay.md "Items", section 3 here | item ids and id pages in `item.rs` | Rebuild classes and gear |
+| Loot and reward eligibility | `shared/src/item.rs` (`drop_for`, `drop_untiered`), `kernel/src/world.rs` (`roll_loot`), `kernel/src/config.rs` | gameplay.md "Loot and XP" | none | Rebuild classes and gear |
+| Enemies, bosses, encounter engine | `shared/src/monster.rs`, `content/enemies.json`, monster step in `kernel/src/world.rs` | world.md, directive section 5 | enemy kinds = order in content (protocol limit in protocol.md) | Rebuild classes and gear |
+| Dungeons and world generation | `shared/src/dungeon.rs`, `dens.rs`, `terrain.rs`, `content/world.json` | world.md | dungeon ids in content | Rebuild classes and gear |
+| Network protocol | `crates/protocol/src/lib.rs` (`PROTOCOL`, message bytes, bit layouts) | protocol.md | version table and message bytes in protocol.md (**now 52**) | whoever changes it claims the next number; Rebuild classes and gear reviews |
+| Saves and migrations | `server/src/persist.rs` (`VERSION` 4, named `key=value` fields; unknown kept, missing default) | architecture.md "Saving" | field names; `VERSION` | Rebuild classes and gear reviews every change |
+| Live tuning (knobs) | `shared/src/tune.rs` (`KNOBS`), `shared/src/live.rs` | dev-client.md | knob indices (47; per-class block follows) | Rebuild classes and gear |
+| Asset registry (icons, skins, shots' pictures, provenance) | `content/sprites/**/index.json`, `content/skins.json`, `tools/import_*.py`, `art-src/` | asset-mapping.md, client.md | icon keys (section 4) | Replace placeholder art from asset archive |
+| Dev client pages | `crates/dev` (pages), `server/src/dev.rs` (server side) | dev-client.md | dev message ops | Items page: Merge item viewer into the dev client. Everything else: Rebuild classes and gear |
+| Economy (Market, Shop, prices, ledger) | `shared/src/town.rs`, `kernel/src/market.rs`, `exchange.rs` | economy.md | Market stackable list | Rebuild classes and gear |
+
+## 3. Item identity (decided 2026-12-14, not built yet)
+
+Austin's requirement: separate **what an item is** from **which copy someone owns** and from
+**how it travels on the wire**.
+
+### 3.1 Today
+
+An item anywhere (pack, bank, Market, save file, packet) is one `Gear` u64
+(protocol.md "Gear"): an 11-bit item id (low byte + 3-bit page), rarity, enchantment rolls, a
+variant or style, a stack count, and a tier byte that carries T7-T10 and the untiered item's
+number inside its family. A family spends 8 ids. There is no per-copy identity: two equal
+`Gear` values are indistinguishable, which is fine for stacking and Market listings but gives
+the ledger nothing to track a single valuable item by. About 450 of 2,048 ids are used.
+
+### 3.2 Target model
+
+| Property | Meaning | Where it lives |
+|---|---|---|
+| Definition id | The specific item design ("Event Horizon", "Steel Sword") | A stable text id (`sword-t3`, `ut-event-horizon`) plus a number, **16 bits**, allocated once and never reused |
+| Definition version | Bumped when a definition changes shape (not for number tuning) | On the definition; an instance stores the version it was made under |
+| Family id | Equipment classification (Sword, Skull, Plate, Ring) | A field of the definition, never derived from the name |
+| Item kind | The sub-kind shown to players (Drum, Hourglass, Beacon) | A field of the definition; does not affect who can wear it |
+| Tier | Progression step T0-T10, or none | A field of the definition |
+| Rarity class | Tiered, Untiered, Set, or other | A field of the definition. The rolled quality (Common .. Divine) stays on the instance |
+| Enchantments | Individual rolled modifiers | On the instance |
+| Instance id | One owned copy | 64 bits, minted by the server when a non-stackable item enters the world; stackables have none |
+
+- **Definitions** are content (`content/items.json`), validated at load like enemies and shots.
+  Tiered items are generated into it from family defaults; untiered and set items override
+  pattern, effect and passives (directive 6.1, equipment review section 6). The numbering is an
+  append-only registry kept in the same file. Stats are never copied onto instances, so a
+  balance change reaches every copy at once.
+- **Compatibility** reads the definition's family against the class's list of families
+  (section 2). Names and kinds never decide it.
+- **Instances** are what saves, banks and the Market hold: definition number, version made
+  under, rolled quality, enchantment rolls, stack count for stackables, instance id for the
+  rest. The ledger records instance ids on creation, trade, listing, scrap and drop, which is
+  what makes duplication detectable.
+- **Wire form** stays a compact u64 for the hot paths (ground bags, other players' worn
+  gear): definition number, quality, the bits the client needs to draw and predict. The
+  instance id is sent only to the owner, in the messages that list their own items. The wire
+  layout may change with any protocol bump; the persistent form may not lose information.
+- **Migration** (when this is built, at the start of phase 6): every existing `Gear` maps to
+  exactly one definition by a fixed table (id + tier byte + untiered number), keeps its
+  quality and enchantments, and gets an instance id minted on first load. Old saves stay
+  readable; a test loads a representative old save and checks every item, pet and Market offer.
+  Retired families (Baton) stay as definitions nobody can wear. Blade definitions join the
+  Sword family (Austin, 2026-12-14).
+- **Until it is built**: new items are added only in `shared/src/item.rs`, on a new id range
+  claimed in its header comment. Nobody builds a parallel item list, schema or id scheme. The
+  item viewer and the dev client's Items page read the catalogue the game exports
+  (`lotl --item-catalogue`) and write proposals (the review JSON), not game data.
+
+## 4. Other contracts
+
+- **Status effects.** One id space, one rules table (`status::RULES`: longest duration and
+  resistance window per effect on players), one lock group (`status::LOCKS`), immunities per
+  enemy and per phase in content. A new effect is a new id at the end, a rule row, a name, a
+  colour, a content id, and a line in gameplay.md. Stacking, tick and cleanse rules will be
+  added to the same table, not beside it.
+- **Damage pipeline.** Order today: weapon roll, x attack multiplier (Weak sets ATT to 0),
+  x Damaging, x weapon enchantments, then on the target `status::damage_taken`: untouchable
+  (Invincible, Invulnerable, Stasis) = 0; DEF after Armor Broken or Armored, minus Exposed;
+  subtract with a 10% floor and a minimum of 1; Petrified x0.9; Curse x1.25. Armour-piercing
+  shots pass DEF 0. Integer maths, rounding down. Anything that deals damage calls this.
+- **Projectiles.** A path is a `shot::Path` variant used by weapons, abilities and enemies
+  alike; flags (`pierce`, `armor_pierce`, `passes_cover`) live on `ShotDef`. Client and server
+  compute positions from the same shared function, by tick, never by frame time.
+- **Protocol.** One bump per merged change that alters what either side expects, including
+  rule changes the client predicts. The bumping commit adds the row to protocol.md. Two
+  threads needing a bump at once: the second to merge takes the next number.
+- **Saves.** Fields are named and optional; never rename or repurpose one. A change that
+  needs old data rewritten ships with an explicit migration and a test on an old save.
+- **Assets.** One icon atlas index (`content/sprites/items/icons.png` + `index.json`) and one
+  skin list. Icon keys follow the existing scheme (`<Family>/<tier>`, `res/<kind>`,
+  `pick/<tier>`, `rod/<tier>`, `node/<kind>`, `<Family>/UT`). Every import is a
+  script in `tools/` plus a row in asset-mapping.md (source file, production file, licence or
+  origin). Art threads add keys; they do not rename existing ones. Code threads never
+  hand-edit the atlas.
+- **Dev tools.** A dev-client page edits shared data only through the server's dev path
+  (`server/src/dev.rs`) and the shared definitions (`live.rs`, `tune.rs`). It keeps no copy of
+  rules or tables. Admin-only, never in a production player's client.
+- **Server authority, data-driven content, shared primitives, performance budgets**: directive
+  section 7 and ENGINE-RULES.md apply to every thread.
+
+## 5. State of the work
+
+Completed on `main` (not released):
+
+- Twenty classes, stat growth and caps matched to the reference; mining, fishing, smelting,
+  tools, ingot recipes (protocol 50-51).
+- Phase 1 so far (protocol 52): Stasis, Invulnerable, Petrified, Unstable, Darkness;
+  per-effect control rules; per-enemy and per-phase immunities; combat regeneration knobs;
+  armour-piercing and wall-passing shots.
+- Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
+  (asset-mapping.md).
+
+Dependencies:
+
+- Phase 2 primitives need phase 1's status and projectile work. Phase 3 (class abilities) and
+  phase 4 (boss toolkit) both sit on phase 2 and must share it (minions = adds, grenades =
+  bombs, forms = Hexed, decoys = targeting).
+- The item identity model (section 3) must land before any untiered redesign, set, new
+  weapon family or the dev client's item **editor** (its viewer can come first).
+- New weapon families need icons and swing or shot art: the art thread's missing-asset
+  manifest is the input.
+
+Unresolved:
+
+- Exact persistent encoding of an instance (field list in `persist.rs`) and the compact wire
+  layout: to be written here before the code, at the start of phase 6.
+- Whether the Market keeps wiping enchantments on listing once instances exist (it does
+  today so listings stack). Austin's call when phase 7 starts.
+- Rogue + Crossbow and Assassin + Katana are experiments to test, not decided.
+
+## 6. Consolidated review before a substantial merge
+
+The thread making the change does this and writes the result in its `HANDOFF.md` section.
+The main development thread repeats it when another thread reports a substantial change.
+
+1. Fetch and merge `main`. Resolve conflicts by keeping both sides' registry rows.
+2. Check section 2: no second implementation of a listed system; claimed ids, bytes, knob
+   indices and protocol number are unique.
+3. `cargo build --release` with no new warnings.
+4. `cargo test --release --no-fail-fast` for the whole workspace. Known flaky under load and
+   fine when re-run alone: client `audio::mixer` (`voice_lines...`, `music_fades...`).
+5. Content loads: `Content::shipped()` tests pass, and a headless client joins a local server
+   (testing-and-tools.md).
+6. If saves, items or the Market were touched: load an old save and check nothing is lost.
+7. Record what was run and the result. "Tests passed" without the list is not a record.
+
+## 7. Decision log
+
+| Date | Decision | By | Where |
+|---|---|---|---|
+| 2026-12-13 | Nine-phase roadmap; shared systems before content; vertical slice before mass redesign | Austin | directive |
+| 2026-12-13 | Crowd control: per-effect durations and resistance windows replace the 1 s cap; immunities per enemy and phase | Austin | directive q2; `status.rs` |
+| 2026-12-14 | Abyss always stays; danger 1-20 smooth, world grows; dimensions weighted by name | Austin | directive addendum |
+| 2026-12-14 | Equipment overhaul approved: multi-family classes, Axe, Hammer, Scythe, Shotgun, Crossbow revived, ability kinds inside families, armour stays three | Austin | equipment review |
+| 2026-12-14 | Blade folds into Sword; item viewer moves into the dev client (own thread) | Austin | roadmap |
+| 2026-12-14 | Item identity: definition id, version, family, kind, tier, rarity class on the definition; quality, enchantments, instance id on the instance; wire form separate | Austin (requirement), main thread (model) | section 3 |
+| 2026-12-14 | This file is the single authoritative spec; one owner per shared system; append-only registries; consolidated review before substantial merges | Austin | this file |

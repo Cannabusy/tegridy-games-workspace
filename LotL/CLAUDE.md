@@ -1,5 +1,7 @@
 # Working on LotL
 
+- **Read `docs/ARCHITECTURE-SPEC.md` first.** Several threads work here at once: it says who
+  owns each shared system, where its one implementation lives, and how to merge. Follow it.
 - Read `docs/README.md` before any change, and the topic file it points to. Austin's standing
   rules are in `docs/vision-and-rules.md`; check a plan against them.
 - Build and test from this folder: `cargo test --release`. Read `docs/ENGINE-RULES.md` before
