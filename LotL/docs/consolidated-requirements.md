@@ -187,3 +187,5 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S18 | P2 Danger 11-20 loot scaling (finding 15) | Investigated, nothing changed: gear and potion chance stop at ring 10; tier, materials and eggs still scale. Report 1a-1b |
 | S19 | P2 Exclusive Untiered items in other pools | Investigated, nothing changed: 174 of 177 also drop from the generic event and Abyss pool; 15 effect rings count twice. Report Q2 |
 | S20 | P2 "Key for your level" gave unusable keys at 15-20 (finding 14) | Fixed: only keyed dungeons; test reproduced a Riftbloom Hollow key |
+| S21 | Phase 2 asset paths under abuse (disconnects, deaths, replays, malformed and extreme requests) | Tested, nothing broke: `asset_paths.rs` fuzzes every gold and item path; books and copies checked each step |
+| S22 | Phase 5 stress and load | Extremes pass (largest balances and prices, save and reload). Load: 500 players fit the tick, 1,000 take 53 ms a step (budget 33). docs/stability-pass-load-report.md |

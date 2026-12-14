@@ -251,8 +251,10 @@ Register 2 above is history. Austin's words: [integration-review-3-2026-12-14.md
 S-items in consolidated-requirements.md. Done: S1-S6 (P0 integrity fixes), S7-S10 (Austin's
 rulings: permadeath destroys gear, insurance removed, no equipment buy limit, shop T0-T3),
 S11-S16 (P1: admin and calendar gold telemetry, purse-move tax, Market history, 64-bit prices,
-abuse protection verified). Next: asset-path and load tests, P2 investigations, then the audit package and calculator rebuilt from one
-commit. Dungeon work resumes after the pass.
+abuse protection verified), S17-S20 (P2: tooltip and key fixes, loot investigations), S21-S22
+(asset-path abuse and stress tests; 1,000 players a world measured at 53 ms a step, over budget).
+Next: the cross-world Market requirements doc, then the audit package and calculator rebuilt
+from one commit. Dungeon work resumes after the pass.
 
 ## Planned (suggested order, not all approved by Austin)
 

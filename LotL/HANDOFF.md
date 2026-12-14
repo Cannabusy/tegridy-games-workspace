@@ -3093,3 +3093,13 @@ Register 3 S17-S20. Report: [docs/stability-pass-p2-investigation.md](docs/stabi
   drops plain Common; Untiered items in the generic pool and 15 effect rings counted twice; six
   unique rewards differ from their approved identities; "Budas Blessing" name vs docs.
 
+
+## Stability pass, part 5: asset-path abuse and stress tests (2026-12-14, main chat)
+
+Register 3 S21-S22. Report: [docs/stability-pass-load-report.md](docs/stability-pass-load-report.md).
+- `kernel/tests/asset_paths.rs`: random commands on every gold and item path with disconnects,
+  deaths and purse moves; books and copies checked after every step. Passes; no code changed.
+- `kernel/tests/stress.rs`: `extremes_hold` (largest balances, every offer slot at the top price
+  and quantity, save and reload compared) passes; `load_report` (ignored) times one world.
+- Measured: 500 players average 19 ms a step, 1,000 average 53 ms against the 33 ms budget, so
+  the 1,000-a-world target in ARCHITECTURE-SPEC 4b needs its speed work first.
