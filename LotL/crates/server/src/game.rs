@@ -960,6 +960,9 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
         let insured = persist::take_field(&mut s.extra, "insured").map_or(Vec::new(), |v| v.split(',').filter_map(|g| u64::from_str_radix(g, 16).ok()).filter(|&g| g != 0).collect());
         let luck = persist::take_field(&mut s.extra, "luck").and_then(|v| v.parse().ok()).unwrap_or(0);
         h.world.restore_insurance(ch, insured, luck);
+        if let Some((kind, left)) = persist::take_field(&mut s.extra, "food").and_then(|v| v.split_once(':').and_then(|(k, l)| Some((k.parse::<u8>().ok()?, l.parse::<u32>().ok()?)))) {
+            h.world.chars[ch as usize].restore_food(kind, left);
+        }
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
         h.world.restore_prestige(ch, persist::parse_prestige(&saved));
@@ -1124,6 +1127,10 @@ fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let luck = world.chars[ch as usize].luck;
     if luck > 0 {
         out += &format!("\tluck={}", luck.div_ceil(lw_kernel::class::TICK_HZ));
+    }
+    let c = &world.chars[ch as usize];
+    if c.food > 0 && c.food_ticks > 0 {
+        out += &format!("\tfood={}:{}", c.food, c.food_ticks.div_ceil(lw_kernel::class::TICK_HZ));
     }
     out
 }

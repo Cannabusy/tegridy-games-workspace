@@ -46,7 +46,9 @@ pub const OP_SCRAP: u8 = 6;
 pub const OP_SMELT: u8 = 7;
 /// Make a gathering tool at the workbench: `a` its kind (`item::PICKAXE`, `item::ROD`), `b` its tier.
 pub const OP_TOOL: u8 = 8;
-pub const OP_LAST: u8 = OP_TOOL;
+/// The alchemy table: cook food `a` (`COOKS`), `b` of it (1-10).
+pub const OP_COOK: u8 = 9;
+pub const OP_LAST: u8 = OP_COOK;
 
 /// Where each station stands, in tiles from the hideout pocket's corner (see `town::ROOM`):
 /// the forge and the enchanting table either side of the bank chest, the workbench west of
@@ -260,45 +262,63 @@ pub struct Brew {
     pub essence: u32,
     /// The table tier that knows it.
     pub tier: u8,
-    /// Cooking (phase 7): so many fish as well, common (the first four kinds) or fine (the
-    /// last four). Any mix of the group will do; the commonest go first.
-    pub fish: u32,
-    pub fine: bool,
 }
 
-impl Brew {
-    /// The fish kinds (`item::RES_FISH` + these) this recipe takes.
-    pub fn fish_kinds(&self) -> std::ops::Range<u8> {
-        let half = (crate::item::FISH / 2) as u8;
-        if self.fine { half..crate::item::FISH as u8 } else { 0..half }
-    }
-}
-
-/// The first four are brewed from herbs and essence; the last four are cooked from fish
-/// (Claude's first picks: fish had no use). Append only: a row's index is what the client sends.
-pub const BREWS: [Brew; 8] = [
-    Brew { kind: 0, herbs: 5, essence: 0, tier: 1, fish: 0, fine: false },
-    Brew { kind: 1, herbs: 5, essence: 1, tier: 1, fish: 0, fine: false },
-    Brew { kind: 2, herbs: 12, essence: 4, tier: 2, fish: 0, fine: false },
-    Brew { kind: 3, herbs: 12, essence: 4, tier: 3, fish: 0, fine: false },
-    Brew { kind: 0, herbs: 0, essence: 0, tier: 1, fish: 2, fine: false },
-    Brew { kind: 1, herbs: 0, essence: 0, tier: 1, fish: 3, fine: false },
-    Brew { kind: 2, herbs: 4, essence: 0, tier: 2, fish: 2, fine: true },
-    Brew { kind: 3, herbs: 4, essence: 0, tier: 3, fish: 2, fine: true },
+/// Potions and tinctures: short and strong. Append only: a row's index is what the client sends.
+pub const BREWS: [Brew; 4] = [
+    Brew { kind: 0, herbs: 5, essence: 0, tier: 1 },
+    Brew { kind: 1, herbs: 5, essence: 1, tier: 1 },
+    Brew { kind: 2, herbs: 12, essence: 4, tier: 2 },
+    Brew { kind: 3, herbs: 12, essence: 4, tier: 3 },
 ];
 
-/// How many fish of a recipe's group a pack holds.
-pub fn fish_held(pack: &[Gear], brew: &Brew) -> u32 {
-    brew.fish_kinds().map(|k| item::id_total(pack, item::base(item::resource(item::RES_FISH + k, 1)))).sum()
+/// Cooking (Austin, 2026-12-14): fish become food, a category of its own (`item::FOODS`):
+/// long, mild bonuses, one at a time. Better food needs a better table.
+pub struct Cook {
+    /// The food made (`item::FOODS`).
+    pub food: u8,
+    /// Fish taken: (kind among the fish, how many); a count of 0 is nothing.
+    pub fish: [(u8, u32); 2],
+    pub herbs: u32,
+    pub essence: u32,
+    pub coal: u32,
+    pub tier: u8,
 }
 
-/// Take `n` fish of a recipe's group out of a pack, the commonest first. Returns how many went.
-pub fn fish_out(pack: &mut [Gear], brew: &Brew, n: u32) -> u32 {
-    let mut left = n;
-    for k in brew.fish_kinds() {
-        left -= item::id_out(pack, item::base(item::resource(item::RES_FISH + k, 1)), left);
+/// Recipes are Claude's first picks. Append only: a row's index is what the client sends.
+pub const COOKS: [Cook; item::FOOD_KINDS] = [
+    Cook { food: 0, fish: [(0, 2), (0, 0)], herbs: 0, essence: 0, coal: 0, tier: 1 },
+    Cook { food: 1, fish: [(2, 2), (0, 0)], herbs: 0, essence: 0, coal: 1, tier: 1 },
+    Cook { food: 2, fish: [(1, 1), (3, 1)], herbs: 2, essence: 0, coal: 0, tier: 2 },
+    Cook { food: 3, fish: [(4, 2), (0, 0)], herbs: 3, essence: 0, coal: 0, tier: 2 },
+    Cook { food: 4, fish: [(7, 2), (0, 0)], herbs: 0, essence: 1, coal: 0, tier: 3 },
+    Cook { food: 5, fish: [(6, 1), (5, 1)], herbs: 4, essence: 1, coal: 0, tier: 3 },
+];
+
+impl Cook {
+    /// What it takes from the pack: (resource kind, how many) for one.
+    pub fn takes(&self) -> impl Iterator<Item = (u8, u32)> + '_ {
+        self.fish.iter().filter(|f| f.1 > 0).map(|&(k, n)| (item::RES_FISH + k, n)).chain((self.coal > 0).then_some((item::RES_COAL, self.coal)))
     }
-    n - left
+
+    /// "2 Trout, 1 Coal, 2 herbs".
+    pub fn text(&self) -> String {
+        let mut parts: Vec<String> = self.takes().map(|(k, n)| format!("{n} {}", item::RESOURCE_NAMES[k as usize])).collect();
+        parts.extend([(self.herbs, MATERIALS[0]), (self.essence, MATERIALS[2])].into_iter().filter(|p| p.0 > 0).map(|(n, m)| format!("{n} {m}")));
+        parts.join(", ")
+    }
+
+    /// Whether a pack holds the fish and coal for `n`.
+    pub fn held(&self, pack: &[Gear], n: u32) -> bool {
+        self.takes().all(|(k, each)| item::id_total(pack, item::base(item::resource(k, 1))) >= each * n)
+    }
+
+    /// Take the fish and coal for `n` out of a pack.
+    pub fn take(&self, pack: &mut [Gear], n: u32) {
+        for (k, each) in self.takes() {
+            item::id_out(pack, item::base(item::resource(k, 1)), each * n);
+        }
+    }
 }
 
 // ---- A character's stations -----------------------------------------------------------------

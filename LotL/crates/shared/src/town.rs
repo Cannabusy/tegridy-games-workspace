@@ -242,6 +242,7 @@ pub fn default_price(code: u64) -> i64 {
     let plain = match it.slot {
         item::COIN => return 0,
         item::RESOURCE => return resource_price(it.kind),
+        item::FOOD => return FOOD_PRICES[it.kind as usize % item::FOOD_KINDS],
         item::TOOL => return 6 * resource_price(item::RES_INGOT + it.tier),
         item::KEY => 4 * KEY_PRICE_UNIT,
         // A Gold Pouch is worth what it holds, on average.
@@ -263,6 +264,9 @@ pub fn default_price(code: u64) -> i64 {
 
 /// What one of a gathered resource is worth (Claude's first pass, beside iron ore's 196): ore by
 /// its metal, an ingot two and a half ores, fish by how rare the catch is.
+/// What a food is worth: a little over the fish and herbs in it (Claude's first pass).
+pub const FOOD_PRICES: [i64; item::FOOD_KINDS] = [300, 1_000, 1_600, 4_500, 45_000, 16_000];
+
 pub fn resource_price(kind: u8) -> i64 {
     const ORE: [i64; item::METALS] = [120, 196, 400, 900, 2_000, 5_000, 12_000];
     const FISH: [i64; item::FISH] = [100, 180, 350, 800, 1_800, 4_000, 9_000, 20_000];
@@ -362,6 +366,7 @@ pub fn buy_limit(code: u64) -> u32 {
     }
     match item::item(code).map(|it| it.slot) {
         Some(item::RESOURCE) => 2_000,
+        Some(item::FOOD) => 200,
         Some(item::KEY) => 25,
         Some(item::POTION) => 100,
         Some(item::TOKEN) => 2,

@@ -2397,3 +2397,19 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
   `ring_effects_do_what_they_say`.
 - The Last Breath test line overstates: the heal seen includes the hp the test loop did
   not reset; the assertion is only "more than 20% came back in one tick".
+
+### 2026-12-14: real food (protocol 71)
+
+- Austin corrected cooking: food is its own consumable category, not a second way to make
+  potions. `item.rs`: slot `FOOD`, `FOODS`, `food()`, `RES_FOOD` (food ids follow the fish
+  inside the resource id range, so every stack, bank, trade and Market path already
+  handles them; `item()` reports slot `FOOD`). `workshop.rs`: `BREWS` back to four,
+  `Cook`/`COOKS`, `OP_COOK`. `stations.rs` cooks; `world.rs` `Character::food`,
+  `food_ticks`, `eat`, `restore_food`, flat stats in `recompute`, `UseItem` eats one of a
+  stack. Server: `food=` save field, three bytes at the end of the inventory message.
+  Client: Cook tab (six rows in the room of four brews; seen in a screenshot, nothing
+  overlaps), a chip with the bonus and minutes (not seen: headless cannot eat).
+- `itemdef::SLOT_IDS` was out of step with the slot numbers (token read "material",
+  resource read "tool"); the table is right now, but rows already in `items.json` keep the
+  slot text they were written with (14 old rows say the wrong slot; harmless, only text).
+- Icons: `tools/make_food.py` stand-ins, keys `food/0`..`food/5`.

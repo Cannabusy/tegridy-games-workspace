@@ -213,3 +213,8 @@ come from `LotL_Review_Effects.zip`, not yet surveyed.
 - **Sheath** (Samurai ability): no sheath or scabbard art anywhere in the archive.
 - Real class sprites (Austin's own Herosmith builds, ideally with layers on for run-and-shoot).
 - The archive's fourteen nested RARs that failed to extract (`Metadata/errors.txt`).
+
+
+## Food icons (stand-ins, 2026-12-14)
+
+`food/0`..`food/5` (Grilled Perch, Smoked Trout, Fisherman's Stew, Spiced Salmon, Abyssal Fish Fillet, Hunter's Feast) are made by `tools/make_food.py` from the fish icons already in the atlas (`res/14`, `res/16`, `res/15`, `res/18`, `res/21`, `res/20`), browned and put on a plate. Replace with real cooked-food art when the archive has it; keep the keys.

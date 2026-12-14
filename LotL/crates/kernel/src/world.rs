@@ -205,6 +205,10 @@ pub struct Character {
     pub elixirs: Elixirs,
     /// Ticks of play left on an Elixir of Fortune (`item::LOOT_BOOST_PCT` more loot).
     pub luck: u32,
+    /// The food it has eaten (`item::FOODS` index plus one; 0: none) and the ticks it lasts.
+    /// One at a time: another replaces it.
+    pub food: u8,
+    pub food_ticks: u32,
     pub weapon: u8,
     /// The coins in the bank: one stack, shown as the bank's first slot (it takes no room).
     /// Carried coins are `item::coins` stacks in the pack. Spending draws on the bank first,
@@ -432,6 +436,23 @@ impl Character {
         given
     }
 
+    /// Eat food `kind` (`item::FOODS`): its bonus for its minutes, in place of any other food.
+    pub fn eat(&mut self, kind: u8) {
+        let k = kind as usize % item::FOOD_KINDS;
+        (self.food, self.food_ticks) = (k as u8 + 1, secs(item::FOODS[k].mins as u32 * 60));
+        self.recompute();
+        self.inv_rev += 1;
+    }
+
+    /// Put saved food back: its kind plus one and the seconds it had left.
+    pub fn restore_food(&mut self, food: u8, left_secs: u32) {
+        if let Some(f) = item::FOODS.get((food as usize).wrapping_sub(1)).filter(|_| left_secs > 0) {
+            (self.food, self.food_ticks) = (food, secs(left_secs.min(f.mins as u32 * 60)));
+            self.recompute();
+            self.inv_rev += 1;
+        }
+    }
+
     /// Whether drinking this consumable kind now would do anything.
     pub fn can_drink(&self, kind: u8) -> bool {
         match kind {
@@ -611,6 +632,12 @@ impl Character {
         }
         // Gear adds in full (Austin, 2026-12-13: the cap is on the class's own stats,
         // `class::base_cap`, so gear builds can stand out).
+        // Food adds flat, after everything gear does.
+        if let Some(f) = item::FOODS.get((self.food as usize).wrapping_sub(1)).filter(|_| self.food_ticks > 0) {
+            for (st, v) in f.stats {
+                gear[st] += v as i32;
+            }
+        }
         for (stat, g) in s.iter_mut().zip(gear) {
             *stat = (*stat as i32 + g).clamp(0, 9999) as u16;
         }
@@ -1470,6 +1497,8 @@ impl World {
             prestige: [0; STAT_COUNT],
             elixirs: [0; STAT_COUNT],
             luck: 0,
+            food: 0,
+            food_ticks: 0,
             weapon: 0,
             bank: start_gold,
             inv,
@@ -2003,6 +2032,14 @@ impl World {
             c.mana_cd = c.mana_cd.saturating_sub(1);
             c.wind_cd = c.wind_cd.saturating_sub(1);
             c.luck = c.luck.saturating_sub(1);
+            if c.food_ticks > 0 {
+                c.food_ticks -= 1;
+                if c.food_ticks == 0 {
+                    c.food = 0;
+                    c.recompute();
+                    c.inv_rev += 1;
+                }
+            }
             status::step(&mut c.status);
             status::step(&mut c.guard);
             // Arriving somewhere new (a portal, the realm, a recall): two seconds untouchable.
@@ -4493,6 +4530,15 @@ impl World {
                         c.pack[slot as usize] = 0;
                         c.drink(kind);
                     }
+                    return;
+                }
+                // Food is eaten on the spot: one of the stack, and it replaces what was eaten before.
+                if let Some(item::Item { slot: item::FOOD, kind, .. }) = held {
+                    let c = &mut self.chars[id as usize];
+                    let g = c.pack[slot as usize];
+                    let left = item::stack_count(g).saturating_sub(1);
+                    c.pack[slot as usize] = if left == 0 { 0 } else { item::with_stack(g, left) };
+                    c.eat(kind);
                     return;
                 }
                 // Gear that fits goes on, and what was worn there takes its place in the pack.

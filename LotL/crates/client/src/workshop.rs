@@ -575,8 +575,31 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
     g.workshop.cooking = slot_tabs(c, art, ev, x, y, w, if g.workshop.cooking { COOK_TAB } else { BREW_TAB }, &[BREW_TAB, COOK_TAB]) == COOK_TAB;
     let cooking = g.workshop.cooking;
     let y = y + 32;
-    for (row, (k, b)) in ws::BREWS.iter().enumerate().filter(|(_, b)| (b.fish > 0) == cooking).enumerate() {
-        let ry = y + row as i32 * 46;
+    if cooking {
+        // Six foods in the room of four brews.
+        for (k, r) in ws::COOKS.iter().enumerate() {
+            let ry = y + k as i32 * 30;
+            c.fill(x + 14, ry, w - 28, 28, 0x0D1620);
+            if let Some(s) = art.icon(item::food(r.food, 1)) {
+                let kf = 24.0 / s.w.max(s.h).max(1) as f32;
+                c.blit_scaled(s, x + 30, ry + 14, kf, &Look::PLAIN);
+            }
+            let known = r.tier <= tier;
+            let f = &item::FOODS[r.food as usize];
+            c.text(small, x + 50, ry, &crate::ui::clip_text(small, &format!("{}   {}", f.name, f.label()), w - 210), if known { FROST } else { MUTE });
+            let note = if known { r.text() } else { format!("Needs a tier {} table", r.tier) };
+            c.text(small, x + 50, ry + 13, &crate::ui::clip_text(small, &note, w - 210), MUTE);
+            for (j, n) in [1u32, 5].into_iter().enumerate() {
+                let bx = x + w - 150 + j as i32 * 68;
+                if button(c, small, ev, bx, ry + 3, 62, 22, &format!("Cook {n}"), known && affords(have, [r.herbs * n, 0, r.essence * n]) && r.held(&g.pack, n)) {
+                    out = Some((ws::OP_COOK, k as u8, n as u8));
+                }
+            }
+        }
+        return out;
+    }
+    for (k, b) in ws::BREWS.iter().enumerate() {
+        let ry = y + k as i32 * 46;
         c.fill(x + 14, ry, w - 28, 40, 0x0D1620);
         let icon = item::consumable(b.kind);
         if let Some(s) = art.icon(icon) {
@@ -586,19 +609,11 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         let known = b.tier <= tier;
         c.text(&art.body, x + 58, ry + 2, item::POTION_NAMES[b.kind as usize], if known { FROST } else { MUTE });
         let cost = [b.herbs, 0, b.essence];
-        let fish = if b.fish > 0 { format!("{} {} fish", b.fish, if b.fine { "fine" } else { "common" }) } else { String::new() };
-        let each = match (b.fish > 0, b.herbs + b.essence > 0) {
-            (true, true) => format!("{fish}, {}", cost_text(cost)),
-            (true, false) => fish,
-            _ => cost_text(cost),
-        };
-        let held = ws::fish_held(&g.pack, b);
-        let note = if known { format!("each: {each}") } else { format!("Needs a tier {} table", b.tier) };
+        let note = if known { format!("each: {}", cost_text(cost)) } else { format!("Needs a tier {} table", b.tier) };
         c.text(small, x + 58, ry + 22, &note, MUTE);
         for (j, n) in [1u32, 5].into_iter().enumerate() {
             let bx = x + w - 150 + j as i32 * 68;
-            let c5 = [b.herbs * n, 0, b.essence * n];
-            if button(c, small, ev, bx, ry + 8, 62, 24, &format!("{} {n}", if b.fish > 0 { "Cook" } else { "Brew" }), known && affords(have, c5) && held >= b.fish * n) {
+            if button(c, small, ev, bx, ry + 8, 62, 24, &format!("Brew {n}"), known && affords(have, [b.herbs * n, 0, b.essence * n])) {
                 out = Some((ws::OP_BREW, k as u8, n as u8));
             }
         }
@@ -615,6 +630,9 @@ pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
     }
     if which == "smelt" {
         g.workshop.slot = SMELT_TAB;
+    }
+    if which == "cook" {
+        g.workshop.cooking = true;
     }
     if which == "tools" {
         g.workshop.bench_slot = TOOLS_TAB;

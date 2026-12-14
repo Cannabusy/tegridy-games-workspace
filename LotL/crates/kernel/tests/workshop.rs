@@ -134,26 +134,57 @@ fn the_bench_makes_gear_and_the_alchemy_table_brews() {
     job(&mut w, id, ws::OP_BREW, 2, 1);
     assert_eq!(w.chars[id as usize].inv[HERB], herbs);
     w.audit().expect("herbs in, potions out, all through the ledger");
-    // Cooking (phase 7): two common fish a Health Potion, any mix, the commonest first; no
-    // herbs asked. Without the fish nothing is made; fine fish are not taken for it.
-    let fish = |w: &World, k: u8| item::id_total(&w.chars[id as usize].pack, item::base(item::resource(item::RES_FISH + k, 1)));
-    let (pots, herbs) = (w.chars[id as usize].inv[POTION], w.chars[id as usize].inv[HERB]);
-    job(&mut w, id, ws::OP_BREW, 4, 1);
-    assert_eq!(w.chars[id as usize].inv[POTION], pots, "no fish, no potion");
+    // Cooking (Austin, 2026-12-14): fish become food, never potions. Grilled Perch takes two
+    // Perch; without them nothing is made, and another fish will not do.
+    let count = |w: &World, g: item::Gear| item::id_total(&w.chars[id as usize].pack, item::base(g));
     let free: Vec<usize> = (0..item::PACK_SLOTS).filter(|&k| w.chars[id as usize].pack[k] == 0).take(3).collect();
-    w.chars[id as usize].pack[free[0]] = item::resource(item::RES_FISH, 3);
-    w.chars[id as usize].pack[free[1]] = item::resource(item::RES_FISH + 2, 4);
-    w.chars[id as usize].pack[free[2]] = item::resource(item::RES_FISH + 6, 5);
-    w.chars[id as usize].inv[POTION] = 0;
-    job(&mut w, id, ws::OP_BREW, 4, 2);
-    assert_eq!((w.chars[id as usize].inv[POTION], w.chars[id as usize].inv[HERB]), (2, herbs));
-    assert_eq!((fish(&w, 0), fish(&w, 2), fish(&w, 6)), (0, 3, 5), "four common fish went, the commonest first");
-    w.chars[id as usize].pack[free[1]] = item::resource(item::RES_FISH + 2, 1);
-    w.chars[id as usize].pack[free[0]] = 0;
-    job(&mut w, id, ws::OP_BREW, 4, 1);
-    assert_eq!((w.chars[id as usize].inv[POTION], fish(&w, 2), fish(&w, 6)), (2, 1, 5), "one common fish is not enough, and fine fish do not count");
-    w.ledger.burned[POTION] += pots as u64;
-    w.audit().expect("fish in, potions out, all through the ledger");
+    w.chars[id as usize].pack[free[0]] = item::resource(item::RES_FISH + 2, 4);
+    job(&mut w, id, ws::OP_COOK, 0, 1);
+    assert_eq!((count(&w, item::food(0, 1)), count(&w, item::resource(item::RES_FISH + 2, 1))), (0, 4), "trout is not perch");
+    w.chars[id as usize].pack[free[1]] = item::resource(item::RES_FISH, 5);
+    job(&mut w, id, ws::OP_COOK, 0, 2);
+    assert_eq!((count(&w, item::food(0, 1)), count(&w, item::resource(item::RES_FISH, 1))), (2, 1), "four perch, two Grilled Perch");
+    job(&mut w, id, ws::OP_COOK, 0, 1);
+    assert_eq!(count(&w, item::food(0, 1)), 2, "one perch is not enough");
+    // Smoked Trout wants coal as well; Spiced Salmon wants a better table.
+    job(&mut w, id, ws::OP_COOK, 1, 1);
+    assert_eq!(count(&w, item::food(1, 1)), 0, "no coal, no smoking");
+    let empty = w.chars[id as usize].pack.iter().position(|&g| g == 0).unwrap();
+    w.chars[id as usize].pack[empty] = item::resource(item::RES_COAL, 1);
+    job(&mut w, id, ws::OP_COOK, 1, 1);
+    assert_eq!((count(&w, item::food(1, 1)), count(&w, item::resource(item::RES_COAL, 1)), count(&w, item::resource(item::RES_FISH + 2, 1))), (1, 0, 2));
+    job(&mut w, id, ws::OP_COOK, 3, 1);
+    assert_eq!(count(&w, item::food(3, 1)), 0);
+    // Food is its own kind of thing, with its own name, and stacks.
+    let it = item::item(item::food(0, 2)).unwrap();
+    assert_eq!((it.slot, it.kind_name(), it.name().as_str(), item::stack_count(item::food(0, 2))), (item::FOOD, "Food", "Grilled Perch", 2));
+    // Eating: one of the stack goes, its bonus holds for its minutes, and a second food
+    // replaces the first instead of adding to it. A tincture is another matter: both hold.
+    let slot_of = |w: &World, g: item::Gear| w.chars[id as usize].pack.iter().position(|&p| item::base(p) == item::base(g) && p != 0).unwrap() as u8;
+    let hp0 = w.chars[id as usize].max_hp();
+    let vit0 = w.chars[id as usize].stats[VIT];
+    let s = slot_of(&w, item::food(0, 1));
+    w.command(id, lw_kernel::world::Command::UseItem { slot: s });
+    w.step();
+    assert_eq!((count(&w, item::food(0, 1)), w.chars[id as usize].max_hp() - hp0, w.chars[id as usize].food), (1, 20, 1));
+    lw_kernel::status::give(&mut w.chars[id as usize].status, lw_kernel::status::DAMAGING, 300);
+    let s = slot_of(&w, item::food(1, 1));
+    w.command(id, lw_kernel::world::Command::UseItem { slot: s });
+    w.step();
+    let c = &w.chars[id as usize];
+    assert_eq!((c.max_hp() - hp0, c.stats[VIT] - vit0, c.food, c.food_ticks), (0, 3, 2, 20 * 60 * TICK_HZ - 1), "Smoked Trout in place of Grilled Perch");
+    assert!(lw_kernel::status::has(lw_kernel::status::mask(&c.status), lw_kernel::status::DAMAGING), "the tincture's effect is untouched");
+    // It runs out by itself.
+    w.chars[id as usize].food_ticks = 2;
+    w.step();
+    w.step();
+    let c = &w.chars[id as usize];
+    assert_eq!((c.food, c.stats[VIT]), (0, vit0));
+    // Saved food comes back, never for longer than the food lasts.
+    w.chars[id as usize].restore_food(6, 999_999);
+    let c = &w.chars[id as usize];
+    assert_eq!((c.food, c.food_ticks, c.max_hp() - hp0), (6, 30 * 60 * TICK_HZ, 40));
+    w.audit().expect("fish in, food out: neither is a ledgered good");
 }
 
 #[test]

@@ -325,6 +325,9 @@ impl Tracker {
             for g in insured {
                 inv_bytes.extend_from_slice(&g.to_le_bytes());
             }
+            // Last, the food eaten (its kind plus one; 0 none) and its seconds left (u16).
+            inv_bytes.push(if c.food_ticks > 0 { c.food } else { 0 });
+            inv_bytes.extend_from_slice(&(c.food_ticks.div_ceil(TICK_HZ).min(u16::MAX as u32) as u16).to_le_bytes());
             inv_at[c.id as usize] = (c.inv_rev.wrapping_add(world.public_rev), from as u32, (inv_bytes.len() - from) as u32);
         }
 

@@ -97,7 +97,7 @@ impl World {
             ws::OP_FORGE | ws::OP_SCRAP | ws::OP_SMELT => FORGE,
             ws::OP_ENCHANT => ENCHANT,
             ws::OP_CRAFT | ws::OP_TOOL => BENCH,
-            ws::OP_BREW => ALCHEMY,
+            ws::OP_BREW | ws::OP_COOK => ALCHEMY,
             _ => return,
         };
         if station != at || w.upgrading == Some(station) {
@@ -259,11 +259,10 @@ impl World {
                 let room = c.quick_room(brew.kind) + c.pack.iter().filter(|&&x| x == 0).count() as u32;
                 let n = (b as u32).clamp(1, 10).min(room);
                 let cost = [brew.herbs * n, 0, brew.essence * n];
-                if n == 0 || !self.has_materials(id, cost) || ws::fish_held(&c.pack, brew) < brew.fish * n {
+                if n == 0 || !self.has_materials(id, cost) {
                     return;
                 }
                 self.burn_materials(id, cost);
-                ws::fish_out(&mut self.chars[i].pack, brew, brew.fish * n);
                 let ch = &mut self.chars[i];
                 if brew.kind == 0 {
                     let minted = give_potions(ch, n);
@@ -277,6 +276,26 @@ impl World {
                     }
                     ch.inv_rev += 1;
                 }
+            }
+            ws::OP_COOK => {
+                let Some(cook) = ws::COOKS.get(a as usize).filter(|r| r.tier <= tier) else { return };
+                let n = (b as u32).clamp(1, 10);
+                let cost = [cook.herbs * n, 0, cook.essence * n];
+                if !cook.held(&c.pack, n) || !self.has_materials(id, cost) {
+                    return;
+                }
+                // The fish come out first, so the room they leave counts.
+                let food = item::base(item::food(cook.food, 1));
+                let mut pack = c.pack;
+                cook.take(&mut pack, n);
+                if item::id_room(&pack, food) < n {
+                    return;
+                }
+                item::stack_id_into(&mut pack, food, n);
+                self.burn_materials(id, cost);
+                let ch = &mut self.chars[i];
+                ch.pack = pack;
+                ch.inv_rev += 1;
             }
             _ => {}
         }

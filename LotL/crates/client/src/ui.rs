@@ -1400,6 +1400,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         if luck > 0 {
             on.insert(0, (format!("Fortune {}m", luck.div_ceil(60)), 0x22C08A, false));
         }
+        // Food: what it gives and its minutes left.
+        if let Some((f, left)) = g.fed(now) {
+            let what: Vec<String> = f.stats.iter().filter(|s| s.1 != 0).map(|&(st, v)| format!("+{v} {}", lw_shared::class::STAT_NAMES[st])).collect();
+            on.insert(0, (format!("{} {}m", what.join(" "), left.div_ceil(60)), 0xE0A050, false));
+        }
         if !on.is_empty() {
             let ws: Vec<i32> = on.iter().map(|(n, _, _)| small.width(n) + 18).collect();
             let total: i32 = ws.iter().sum::<i32>() + 6 * (ws.len() as i32 - 1);

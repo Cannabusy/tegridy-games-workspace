@@ -23,7 +23,7 @@ pub const UNTIERED: u8 = 1;
 pub const SET: u8 = 2;
 pub const OTHER: u8 = 3;
 
-pub const SLOT_IDS: [&str; 11] = ["weapon", "ability", "armor", "ring", "key", "potion", "material", "token", "elixir", "resource", "tool"];
+pub const SLOT_IDS: [&str; 13] = ["weapon", "ability", "armor", "ring", "key", "potion", "token", "material", "elixir", "coin", "resource", "tool", "food"];
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ItemDef {

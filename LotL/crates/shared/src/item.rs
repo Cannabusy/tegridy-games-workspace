@@ -58,6 +58,10 @@ pub const RESOURCE: u8 = 10;
 /// Not worn: a gathering tool, carried in the pack. `kind` 0 a pickaxe, 1 a fishing rod; its
 /// tier says which veins or waters it works.
 pub const TOOL: u8 = 11;
+/// Not worn: food, cooked at the alchemy table and eaten from the pack for a long, mild
+/// bonus (`FOODS`). Carried in stacks like a resource (its ids follow the fish), but a
+/// category of its own: `kind` indexes `FOODS`.
+pub const FOOD: u8 = 12;
 pub const SLOT_NAMES: [&str; 4] = ["Weapon", "Ability", "Armour", "Ring"];
 
 /// Slot addresses in a move request: worn slots, then the pack, then the bag underfoot,
@@ -132,11 +136,44 @@ pub const RES_COAL: u8 = 6;
 pub const RES_INGOT: u8 = 7;
 pub const RES_FISH: u8 = 14;
 pub const FISH: usize = 8;
-pub const RESOURCES: usize = RES_FISH as usize + FISH;
+pub const RES_FOOD: u8 = RES_FISH + FISH as u8;
+pub const FOOD_KINDS: usize = 6;
+pub const RESOURCES: usize = RES_FOOD as usize + FOOD_KINDS;
+
+/// A food: its name, the two stats it raises while it lasts (an amount of 0: nothing) and
+/// for how many minutes. One food at a time: eating another replaces it. Milder and far
+/// longer than a tincture (Austin, 2026-12-14; his illustrative numbers).
+pub struct Food {
+    pub name: &'static str,
+    pub stats: [(usize, i16); 2],
+    pub mins: u16,
+}
+pub const FOODS: [Food; FOOD_KINDS] = [
+    Food { name: "Grilled Perch", stats: [(crate::class::HP, 20), (crate::class::HP, 0)], mins: 15 },
+    Food { name: "Smoked Trout", stats: [(crate::class::VIT, 3), (crate::class::HP, 0)], mins: 20 },
+    Food { name: "Fisherman's Stew", stats: [(crate::class::DEF, 3), (crate::class::HP, 0)], mins: 15 },
+    Food { name: "Spiced Salmon", stats: [(crate::class::ATT, 3), (crate::class::HP, 0)], mins: 15 },
+    Food { name: "Abyssal Fish Fillet", stats: [(crate::class::WIS, 5), (crate::class::HP, 0)], mins: 20 },
+    Food { name: "Hunter's Feast", stats: [(crate::class::HP, 40), (crate::class::DEF, 2)], mins: 30 },
+];
+
+impl Food {
+    /// "+40 HP +2 DEF, 30 min".
+    pub fn label(&self) -> String {
+        let parts: Vec<String> = self.stats.iter().filter(|s| s.1 != 0).map(|&(st, v)| format!("+{v} {}", crate::class::STAT_NAMES[st])).collect();
+        format!("{}, {} min", parts.join(" "), self.mins)
+    }
+}
+
+/// A stack of `n` of food `kind`.
+pub const fn food(kind: u8, n: u32) -> Gear {
+    resource(RES_FOOD + kind, n)
+}
 pub const RESOURCE_NAMES: [&str; RESOURCES] = [
     "Copper Ore", "Silver Ore", "Gold Ore", "Cobalt Ore", "Crimsonite Ore", "Riftstone Ore", "Coal",
     "Copper Ingot", "Iron Ingot", "Silver Ingot", "Gold Ingot", "Cobalt Ingot", "Crimsonite Ingot", "Riftsteel Ingot",
     "Perch", "Catfish", "Trout", "Eel", "Salmon", "Pufferfish", "Swordfish", "Rift Koi",
+    "Grilled Perch", "Smoked Trout", "Fisherman's Stew", "Spiced Salmon", "Abyssal Fish Fillet", "Hunter's Feast",
 ];
 const RESOURCE_BASE: Id = 0x201;
 const RESOURCE_END: Id = RESOURCE_BASE + RESOURCES as Id;
@@ -1605,6 +1642,7 @@ fn paged_item(g: Gear) -> Option<Item> {
             ut_def(RING, UT_RING_KIND, mods.ext + if id == UT_RING_ID_2 { UT_RINGS_PER_ID } else { 0 })?;
             Some(Item { id, slot: RING, kind: UT_RING_KIND, tier: UT_TIER, mods })
         }
+        RESOURCE_BASE..RESOURCE_END if id - RESOURCE_BASE >= RES_FOOD as Id => Some(Item { id, slot: FOOD, kind: (id - RESOURCE_BASE) as u8 - RES_FOOD, tier: 0, mods: Mods::default() }),
         RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
         ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),
@@ -1688,6 +1726,7 @@ impl Item {
             POTION => POTION_NAMES[self.kind as usize & 3].to_string(),
             MATERIAL => MATERIAL_NAMES[(self.kind as usize).min(2)].to_string(),
             RESOURCE => RESOURCE_NAMES[self.kind as usize % RESOURCES].to_string(),
+            FOOD => FOODS[self.kind as usize % FOOD_KINDS].name.to_string(),
             TOOL if self.kind == ROD => ROD_NAMES[self.tier as usize % METALS].to_string(),
             TOOL => PICKAXE_NAMES[self.tier as usize % METALS].to_string(),
             ELIXIR if self.kind == FORTUNE_KIND => "Elixir of Fortune".to_string(),
@@ -1727,6 +1766,7 @@ impl Item {
             POTION => "Potion",
             ELIXIR => "Elixir",
             RESOURCE => "Resource",
+            FOOD => "Food",
             TOOL => "Tool",
             TOKEN => "Token",
             COIN => "Coins",
@@ -1825,6 +1865,7 @@ impl Item {
             RESOURCE if self.kind < RES_INGOT => "Smelt two into an ingot at the forge".to_string(),
             RESOURCE if self.kind < RES_FISH => "Metal for the workbench".to_string(),
             RESOURCE => "A catch".to_string(),
+            FOOD => format!("Double-click: {}", FOODS[self.kind as usize % FOOD_KINDS].label()),
             TOOL if self.kind == ROD => "Keep in your pack. Press F by a fishing spot".to_string(),
             TOOL => format!("Keep in your pack. Press F by a vein, up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {
@@ -2264,7 +2305,7 @@ pub fn bag_color_of(it: &Item) -> u8 {
     let by_kind = match it.slot {
         KEY => BAG_GOLD,
         POTION if it.kind >= 2 => BAG_PINK,
-        POTION | MATERIAL | RESOURCE | TOOL => BAG_BROWN,
+        POTION | MATERIAL | RESOURCE | TOOL | FOOD => BAG_BROWN,
         COIN => BAG_GOLD,
         TOKEN if it.kind >= 2 => BAG_EGG,
         TOKEN => BAG_WHITE,

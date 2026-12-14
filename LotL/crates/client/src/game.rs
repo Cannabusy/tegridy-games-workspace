@@ -302,6 +302,8 @@ pub struct Game {
     pub prestige: lw_shared::class::Prestige,
     /// The Elixir of Fortune's seconds left when last told, and when that was.
     pub luck: (u16, f64),
+    /// The food eaten (`item::FOODS` index plus one; 0 none), its seconds left and when that was heard.
+    pub food: (u8, u16, f64),
     /// Insured items (the Insurance Agent), matched by value against what you hold.
     pub insured: Vec<u64>,
     /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
@@ -443,6 +445,7 @@ impl Game {
             bags: Vec::new(),
             prestige: [0; lw_shared::class::STAT_COUNT],
             luck: (0, 0.0),
+            food: (0, 0, 0.0),
             insured: Vec::new(),
             elixirs: [0; lw_shared::class::STAT_COUNT],
             inv_seen: false,
@@ -657,6 +660,12 @@ impl Game {
     }
 
     /// Seconds left on an Elixir of Fortune, counted down since the server last said.
+    /// The food eaten and its seconds left, if any.
+    pub fn fed(&self, now: f64) -> Option<(&'static item::Food, u32)> {
+        let left = (self.food.1 as f64 - (now - self.food.2)).max(0.0).ceil() as u32;
+        item::FOODS.get((self.food.0 as usize).wrapping_sub(1)).filter(|_| left > 0).map(|f| (f, left))
+    }
+
     pub fn luck_left(&self, now: f64) -> u32 {
         (self.luck.0 as f64 - (now - self.luck.1)).max(0.0).ceil() as u32
     }
@@ -726,6 +735,9 @@ impl Game {
                 }
                 let count = b.get(at + 2).copied().unwrap_or(0) as usize;
                 self.insured = b.get(at + 3..at + 3 + 8 * count).map_or(Vec::new(), |r| r.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect());
+                if let Some(f) = b.get(at + 3 + 8 * count..at + 6 + 8 * count) {
+                    self.food = (f[0], u16::from_le_bytes([f[1], f[2]]), arrival);
+                }
                 self.inv_seen = true;
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
