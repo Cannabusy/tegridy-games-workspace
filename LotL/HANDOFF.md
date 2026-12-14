@@ -2782,3 +2782,12 @@ Full list in `docs/main-chat-work-log.md` section 1; audit it before building on
 worlds), recurring hidden touches (fragments, rare wanderers, paired boss drops, feat titles),
 and per-level enemies, skins, biomes and story beats for danger 11-20. A proposal for Austin;
 no UI text. Logged in `docs/main-chat-work-log.md` section 2.
+
+## 2026-12-14: Crownless Keep (danger 13) and Austin's new directions (main chat; still protocol 96)
+
+- Crownless Keep: seven enemy rows, Grave Mist and Royal Banner devices, loot table with the
+  first paired drop, forge plan 10 (Kingsbane), feats Kingmaker and Regicide. 6 of 6 bot parties
+  clear it. `item::PLANS` 10. Details: `docs/main-chat-work-log.md` section 3.
+- Austin's 16:24 UTC directions (no release until finished, no placeholder art, world regions to
+  danger 20, elites dropping high-tier portals, one dungeon per event boss, story basis) are
+  Register 3 M1-M6 and log section 4.

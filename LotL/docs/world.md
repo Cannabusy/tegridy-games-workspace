@@ -112,6 +112,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | overgrown-crypt | The Overgrown Crypt | 9 | den | overgrown | Sir Mordrake |
 | riftbloom-hollow | Riftbloom Hollow | 10 | warren | overgrown | Tomb King |
 | primordial-grove | Primordial Grove (danger 11; portal from Frostfang Reach beasts) | 10 | den | verdant | The First Beast (wolf, bear, great bird) |
+| crownless-keep | Crownless Keep (danger 13; portal from Grave Knights, Ossuary Brutes and Sir Mordrake) | 10 | keep | arcane | The Fallen King |
 | abyss-gate / -halls / -throne | Abyss stages | 10 | Abyss | arcane | Vorthak / Drakhar / Malgrath |
 
 - Each opening carves a fresh layout in a free pocket (16 at once, `MAX_DUNGEONS`; 50 players

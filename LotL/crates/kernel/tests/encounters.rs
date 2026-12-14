@@ -348,6 +348,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("dead-observatory", ["astral-wraith", "orbiting-eye", "starborn-construct", "void-scholar", "the-stargazer", "the-last-astronomer"]),
         ("convergence", ["rift-guardian", "convergent-entity", "world-fragment", "architects-hand", "the-arbiter", "the-architect"]),
         ("primordial-grove", ["dire-wolf", "thornbeast", "wild-guardian", "sky-predator", "the-ancient-stag", "the-first-beast"]),
+        ("crownless-keep", ["fallen-knight", "royal-archer", "grave-mage", "executioner", "the-usurper", "the-fallen-king"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -499,7 +500,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -648,6 +649,17 @@ fn the_primordial_grove_bosses_play_their_phases_and_forms() {
     assert!(w.monsters[m].respawn_at != 0, "it fell");
     assert!(bullets <= budget && pools >= 1 && adds >= 2);
     assert!(w.monsters.iter().all(|a| a.master != m as u32 || a.respawn_at != 0) && w.devices.iter().all(|d| !d.live || d.foe != m as u32), "the fight cleans up");
+}
+
+/// Crownless Keep (phase 8, danger 13): the Usurper and the Fallen King. The King hides
+/// behind his spectral army at 75%, drains behind a healing shield at 45%, and raises the
+/// army again at 20%; his Grave Mist curses whoever stands in it.
+#[test]
+fn the_crownless_keep_bosses_play_their_phases() {
+    let r = run_boss("the-usurper", 13, 60);
+    assert!(in_order(&r) && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 150);
+    let r = run_boss("the-fallen-king", 13, 150);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 4 && r.untouchable > 30 && r.pools >= 1 && r.bullets <= 340);
 }
 
 /// A boss that changed form is credited as the row it began as: the First Beast falls as a

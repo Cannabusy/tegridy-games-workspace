@@ -319,6 +319,32 @@
       "in_world": false,
       "color": "#5FBF4A",
       "objective": {"device": "elder-root", "count": 3}
+    },
+    {
+      "id": "crownless-keep",
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-10", "per_1000": 4},
+        {"item": "greatsword-kingsbane", "per_1000": 6}, {"item": "skull-heart-of-the-fallen", "per_1000": 6},
+        {"item": "plate-usurper-s-plate", "per_1000": 6},
+        {"item": "bow-final-verse", "per_1000": 3}, {"item": "lute-instrument-of-echoes", "per_1000": 3},
+        {"item": "robe-wandering-maestro-s-coat", "per_1000": 3}, {"item": "ring-ring-of-harmony", "per_1000": 3},
+        {"item": "ring-crownless-signet", "from": "the-usurper", "per_1000": 8}
+      ],
+      "portal": "arcane",
+      "style": "keep",
+      "name": "Crownless Keep",
+      "tier": 10,
+      "danger": 13,
+      "minion": "fallen-knight",
+      "minions": ["royal-archer", "grave-mage", "executioner"],
+      "elites": ["the-usurper"],
+      "boss": "the-fallen-king",
+      "dropped_by": ["grave-knight", "ossuary-brute", "sir-mordrake"],
+      "drop_per_1000": 10,
+      "in_world": false,
+      "color": "#8A6AC8",
+      "objective": {"device": "royal-banner", "count": 3}
     }
   ],
   "pois": [
@@ -617,7 +643,9 @@
     {"id": "secondary-arc", "name": "Arc", "color": "#FFF080", "life_ticks": 5, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "chain-bolt", "shots": 4, "damage_pct": 100}},
     {"id": "secondary-ricochet", "name": "Ricochet", "color": "#E0C080", "life_ticks": 5, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "magnum-round", "shots": 8, "damage_pct": 100}},
     {"id": "bramble-thicket", "name": "Brambles", "color": "#3F8A3A", "life_ticks": 360, "delay_ticks": 30, "hp": 250, "radius": 0.7, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "slowed", "secs": 2}}},
-    {"id": "elder-root", "name": "Elder Root", "color": "#7FD06A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
+    {"id": "elder-root", "name": "Elder Root", "color": "#7FD06A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "grave-mist", "name": "Grave Mist", "color": "#8A6AC8", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 30, "enemy": {"status": "cursed", "secs": 3}}},
+    {"id": "royal-banner", "name": "Royal Banner", "color": "#E0C060", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -712,7 +740,8 @@
     {"item": "ring-orbit-of-eternity", "boss": "the-stargazer", "kills": 15, "metal": "crimsonite", "ingots": 30, "essence": 30, "component": "ring-mythril-ring-of-wis", "forge_tier": 3},
     {"item": "ring-riftwalker", "boss": "the-architect", "kills": 5, "metal": "riftstone", "ingots": 60, "essence": 80, "component": "ring-mythril-ring-of-spd", "forge_tier": 3},
     {"item": "staff-event-horizon", "boss": "the-last-astronomer", "kills": 0, "metal": "riftstone", "ingots": 40, "essence": 50, "component": "staff-starfire-staff", "forge_tier": 3},
-    {"item": "charm-heart-of-the-wild", "boss": "the-first-beast", "kills": 10, "metal": "crimsonite", "ingots": 30, "essence": 30, "component": "charm-charm-of-the-old-forest", "forge_tier": 3}
+    {"item": "charm-heart-of-the-wild", "boss": "the-first-beast", "kills": 10, "metal": "crimsonite", "ingots": 30, "essence": 30, "component": "charm-charm-of-the-old-forest", "forge_tier": 3},
+    {"item": "greatsword-kingsbane", "boss": "the-fallen-king", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "greatsword-soulreaver", "forge_tier": 3}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -722,7 +751,7 @@
     {"id": "dungeons-10", "name": "Clear 10 dungeons", "kind": "dungeons", "count": 10},
     {"id": "dungeons-100", "name": "Clear 100 dungeons", "kind": "dungeons", "count": 100, "title": "Delver"},
     {"id": "dungeons-1000", "name": "Clear 1,000 dungeons", "kind": "dungeons", "count": 1000, "title": "Deepwalker"},
-    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 14, "title": "Wayfarer"},
+    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 15, "title": "Wayfarer"},
     {"id": "collect-50", "name": "Find 50 different items", "kind": "collect", "count": 50},
     {"id": "collect-150", "name": "Find 150 different items", "kind": "collect", "count": 150, "title": "Collector"},
     {"id": "collect-300", "name": "Find 300 different items", "kind": "collect", "count": 300, "title": "Curator"},
@@ -763,6 +792,8 @@
     {"id": "master-paladin", "name": "Reach mastery rank 5 as Paladin", "kind": "class_rank", "of": "paladin", "count": 5, "title": "Master Paladin"},
     {"id": "master-death-knight", "name": "Reach mastery rank 5 as Death Knight", "kind": "class_rank", "of": "death-knight", "count": 5, "title": "Master Death Knight"},
     {"id": "grove-25", "name": "Clear Primordial Grove 25 times", "kind": "dungeon", "of": "primordial-grove", "count": 25, "title": "Wildborn"},
-    {"id": "first-beast-50", "name": "Slay The First Beast 50 times", "kind": "boss", "of": "the-first-beast", "count": 50, "title": "Beastbane"}
+    {"id": "first-beast-50", "name": "Slay The First Beast 50 times", "kind": "boss", "of": "the-first-beast", "count": 50, "title": "Beastbane"},
+    {"id": "keep-25", "name": "Clear Crownless Keep 25 times", "kind": "dungeon", "of": "crownless-keep", "count": 25, "title": "Kingmaker"},
+    {"id": "fallen-king-50", "name": "Slay The Fallen King 50 times", "kind": "boss", "of": "the-fallen-king", "count": 50, "title": "Regicide"}
   ]
 }

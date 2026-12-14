@@ -21,6 +21,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Riftbloom Hollow | 10 | 10 | 5 | 0 | 3 | 0 of 7 | 0 | Automated tests passed | a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | Primordial Grove | 11 | 10 | 4 | 1 | 2 | 2 of 3 | 7 | Automated tests passed | nothing |
 | Dead Observatory | 12 | 10 | 4 | 1 | 3 | 3 of 8 | 15 | Automated tests passed | nothing |
+| Crownless Keep | 13 | 10 | 4 | 1 | 4 | 6 of 10 | 9 | Automated tests passed | nothing |
 | Convergence | 20 | 10 | 4 | 1 | 5 | 3 of 12 | 12 | Automated tests passed | an objective |
 
 ## Dungeons by danger
@@ -39,7 +40,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 10 | The Abyssal Gate, Halls of Cinder, The Hollow Throne, Riftbloom Hollow |
 | 11 | Primordial Grove |
 | 12 | Dead Observatory |
-| 13 | none |
+| 13 | Crownless Keep |
 | 14 | none |
 | 15 | none |
 | 16 | none |
@@ -48,4 +49,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | none |
 | 20 | Convergence |
 
-14 dungeons; 3 meet the phase 8 standard; 11 of 20 danger levels have no dungeon.
+15 dungeons; 4 meet the phase 8 standard; 10 of 20 danger levels have no dungeon.

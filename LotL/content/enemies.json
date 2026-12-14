@@ -3345,5 +3345,214 @@
         ]
       }
     ]
+  },
+  {
+    "id": "fallen-knight",
+    "name": "Fallen Knight",
+    "skin": "black-knight",
+    "hp": 150,
+    "reward": 140,
+    "radius": 0.65,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 90,
+        "attacks": [
+          {"shot": "sword-slash-crimson", "count": 3, "spread": 22, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "great-cleave", "count": 3, "spread": 26, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone", "inflict": "cursed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "royal-archer",
+    "name": "Royal Archer",
+    "skin": "shade-archer",
+    "hp": 100,
+    "reward": 135,
+    "radius": 0.55,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 100,
+        "attacks": [
+          {"shot": "heavy-arrow", "count": 3, "spread": 10, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "arrow", "count": 1, "spread": 0, "every_ticks": 14, "delay_ticks": 7, "aim": "random", "angle": 40, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grave-mage",
+    "name": "Grave Mage",
+    "skin": "skeleton-mage",
+    "hp": 105,
+    "reward": 140,
+    "radius": 0.55,
+    "aggro": 11,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 90,
+        "hazard": {"device": "grave-mist", "count": 1, "radius": 2, "every_ticks": 150, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "wisp", "count": 4, "spread": 18, "every_ticks": 44, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105},
+          {"shot": "bone-shard", "count": 8, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 22, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "executioner",
+    "name": "Executioner",
+    "skin": "skeleton-berserker",
+    "hp": 190,
+    "reward": 160,
+    "radius": 0.75,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 4,
+        "speed": 100,
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 1, "spread": 0, "every_ticks": 80, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 175, "warn": "warn-line"},
+          {"shot": "axe-cleave", "count": 3, "spread": 26, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 120, "inflict": "bleeding", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spectral-soldier",
+    "name": "Spectral Soldier",
+    "skin": "grave-knight",
+    "hp": 80,
+    "reward": 40,
+    "radius": 0.6,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 100,
+        "attacks": [
+          {"shot": "sword-slash", "count": 2, "spread": 20, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-usurper",
+    "name": "The Usurper",
+    "skin": "dread-knight",
+    "boss": true,
+    "hp": 650,
+    "reward": 850,
+    "radius": 0.85,
+    "aggro": 12,
+    "loot": "undead",
+    "bullet_budget": 150,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 4,
+        "speed": 110,
+        "attacks": [
+          {"shot": "dagger-stab", "count": 5, "spread": 14, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "dagger", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 18, "damage": 95, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "charge",
+        "distance": 5,
+        "speed": 120,
+        "adds": {"enemy": "fallen-knight", "count": 2, "radius": 4},
+        "hazard": {"device": "grave-mist", "count": 2, "radius": 3, "every_ticks": 120, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 5, "spread": 24, "every_ticks": 80, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 135, "warn": "warn-cone-wide", "inflict": "cursed", "inflict_secs": 3},
+          {"shot": "dagger", "count": 14, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -13, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-fallen-king",
+    "name": "The Fallen King",
+    "skin": "death-lord",
+    "boss": true,
+    "hp": 1800,
+    "reward": 2600,
+    "radius": 1.0,
+    "aggro": 14,
+    "loot": "undead",
+    "bullet_budget": 340,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 60,
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 5, "spread": 20, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone", "inflict": "cursed", "inflict_secs": 3},
+          {"shot": "bone-shard", "count": 12, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 15, "damage": 95, "warn": "warn-burst"},
+          {"shot": "wisp", "count": 3, "spread": 16, "every_ticks": 30, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "spectral-soldier", "count": 4, "radius": 6, "guarded": true},
+        "attacks": [
+          {"shot": "wisp", "count": 16, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 95, "warn": "warn-burst"},
+          {"shot": "bone-shard", "count": 3, "spread": 18, "every_ticks": 30, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "chase",
+        "distance": 3,
+        "speed": 70,
+        "shield": {"hp": 12, "secs": 8, "stagger_secs": 4, "heal": 15},
+        "hazard": {"device": "grave-mist", "count": 2, "radius": 3, "every_ticks": 120, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 180, "warn": "warn-line", "inflict": "cursed", "inflict_secs": 3},
+          {"shot": "wisp", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -14, "damage": 95},
+          {"shot": "bone-shard", "count": 5, "spread": 14, "every_ticks": 34, "delay_ticks": 17, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "charge",
+        "distance": 4,
+        "speed": 115,
+        "adds": {"enemy": "spectral-soldier", "count": 3, "radius": 5},
+        "attacks": [
+          {"shot": "bone-shard", "count": 20, "spread": 0, "every_ticks": 40, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 95, "warn": "warn-burst"},
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 30, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 145, "warn": "warn-cone-wide"}
+        ]
+      }
+    ]
   }
 ]

@@ -69,3 +69,44 @@ have, some lore dungeons with lore-tied drops, and hidden story touches. Written
 Linked from docs/README.md and Register 3 item 14. Order of work from here: 13 Crownless Keep,
 14 Deadman's Crossing, 15 Blacksite, 16 Broken Hour, 17 Hollow Prison, 18 Reflection,
 19 Uncreation, then fragments and rare wanderers, then danger 1, 6, 7, 8.
+
+## 3. Crownless Keep (phase 8, danger 13), 2026-12-14
+
+**Content (append-only):** enemies rows 117-123: Fallen Knight (black-knight), Royal Archer
+(shade-archer), Grave Mage (skeleton-mage), Executioner (skeleton-berserker), Spectral Soldier
+(grave-knight; the King's army), The Usurper (dread-knight, miniboss), The Fallen King
+(death-lord: spectral army guards him at 75%, drains behind a healing shield at 45%, army rises
+again at 20%). Devices `grave-mist` (curses) and `royal-banner` (objective, three to raise).
+Dungeon `crownless-keep` (tier 10, danger 13, keep style, arcane portal; portal drops from
+Grave Knight, Ossuary Brute, Sir Mordrake at 10 in 1,000), loot table of 9 rows (the Fallen
+King set pieces and The Last Ballad set; the Usurper keeps the King's Crownless Signet while
+the King drops the Usurper's Plate: the first paired drop of the lore plan), blueprint 10
+(Kingsbane) and its plan, feats `keep-25` (Kingmaker) and `fallen-king-50` (Regicide);
+`every-dungeon` 15. `item::PLANS` 10. No code change beyond that constant; no protocol bump.
+
+**Tests:** 325 passed, 0 failed. New `the_crownless_keep_bosses_play_their_phases`; Keep added
+to the cast, loot-table and real-damage tests: cleared by 6 of 6 parties.
+
+**Not done:** region outside (see section 4, M3); stand-in skins (section 4, M2).
+
+## 4. Austin's directions, 2026-12-14 16:24 UTC
+
+Austin, word for word: "yep, i even added voicelines for the abyss boss (the demon causing the
+dimensional incursions) thats the entire basis a mage whos voice you hear as an intro tells you
+the short story quickly describing the goals of the game and why and that they will be safe in
+her pocket dimension anytime they need to regain their strength to continue the good fight in
+less words lol. the more i go down the rabbit hole the more i like the story and concept of the
+game in its entirety. we should worry about finishing everything we can before pushing to live
+server. we dont need to use placeholder sprites there are literal thousands of each kinda sprite
+we need look into the assets that are uploaded to the directory or check github there are
+literal shit tons just use what isnt being used, and you should expand world region to 20 like
+ive mentioned previously in other threads. if each worlds realm has its own instance it can
+realistically be as big as we want it to be maybe even practically infinite but we only want it
+to go to level 20. and yeah that lore does sound cool i like it lets keep going. and no seasonal
+world event bosses should only spawn a dungeon specific to their season/enemy type in other words
+his own dungeon for each event boss we make. A lot of the higher tier dungeons in higher
+difficulty could also optionally drop from elites in those difficulty levels. still waiting on
+that calculator to test through all current enemy drop rates"
+
+Recorded as Register 3 items M1-M6 in consolidated-requirements.md. Release of Primordial Grove
+is held (M1).

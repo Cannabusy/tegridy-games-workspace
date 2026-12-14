@@ -75,7 +75,7 @@ The ninth byte (`ext`, protocol 72) is a monster's kind, all 256 values; it is 0
   (sixteen ids, protocol 50), shot counter 2 bits, aim 6 bits.
   **Eight classes, all used. The Ninja (a ninth class) needs this widened: a protocol change.**
   Plan it together with the next class rather than one class at a time (4-6 more are planned).
-- **Monster** `monster_bits`: health 5 bits, 7 bits free since protocol 72 (they held the kind; kept for telegraphs; since protocol 89 they are the kind's high bits and the ninth byte its low eight: **32,768 enemy kinds**, 117 used),
+- **Monster** `monster_bits`: health 5 bits, 7 bits free since protocol 72 (they held the kind; kept for telegraphs; since protocol 89 they are the kind's high bits and the ninth byte its low eight: **32,768 enemy kinds**, 124 used),
   has-target 1 bit, facing 3 bits (all set + no target = stunned).
 
 ### `Gear` (u64, `shared/src/item.rs`)

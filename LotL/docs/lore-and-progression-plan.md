@@ -83,3 +83,12 @@ thread's world work. Nothing is released without Austin's go.
 - Fragments, rare wanderers and paired drops are proposals; say which to keep.
 - Real art for the stand-ins (asset-mapping.md "Primordial Grove stand-ins" and the table above).
 - Whether Reflection's copies may wear the players' own class looks (it is the strongest touch).
+
+## Austin's answer (2026-12-14 16:24 UTC)
+
+He likes the plan: keep going. His story basis sits above it: the Abyss boss is the demon
+causing the dimensional incursions, and the mage whose voice opens the game keeps players safe
+in her pocket dimension (Pocket Dim) between fights. So the Architect's collection is what the
+incursions tore open; the demon is why the worlds are breaking, the Architect is who keeps them.
+Event bosses each get their own dungeon; higher-tier dungeons can also drop from elites at high
+danger; no placeholder art (Register 3 M1-M6).

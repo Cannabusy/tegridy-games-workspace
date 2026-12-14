@@ -106,7 +106,7 @@ then validation, then phase 8 content, with art and integration alongside.
 | 11 | Mastery challenges, survival feats, cosmetics, cosmetic ability effects | G | Client rendering verified for feats and titles; cosmetics not implemented |
 | 12 | Convergence objective with anchors that change the final fight; optional harder variant | H | Not implemented (a plain four-seal objective was tried and withdrawn: testers died at the seals) |
 | 13 | Testers: stagger-window burst, consumables | H | Not implemented |
-| 14 | Phase 8: the twelve missing danger levels from the master catalogue, region and dungeon together (1 Forgotten Hamlet, 6 Witchmire, 7 Bunker 17, 8 Crimson Monastery, 11 Primordial Grove, 13 Crownless Keep, 14 Deadman's Crossing, 15 Blacksite, 16 Broken Hour, 17 Hollow Prison, 18 Reflection, 19 Uncreation) | I | 11 Primordial Grove: automated tests passed (dungeon only; its region waits for the danger 11+ world; see main-chat-work-log.md). The other eleven: not implemented; tooling done. Art, biome and story picks per level: lore-and-progression-plan.md (proposal) |
+| 14 | Phase 8: the twelve missing danger levels from the master catalogue, region and dungeon together (1 Forgotten Hamlet, 6 Witchmire, 7 Bunker 17, 8 Crimson Monastery, 11 Primordial Grove, 13 Crownless Keep, 14 Deadman's Crossing, 15 Blacksite, 16 Broken Hour, 17 Hollow Prison, 18 Reflection, 19 Uncreation) | I | 11 Primordial Grove and 13 Crownless Keep: automated tests passed (dungeons only; their regions wait for the danger 11+ world; see main-chat-work-log.md). The other ten: not implemented; tooling done. Art, biome and story picks per level: lore-and-progression-plan.md (proposal) |
 | 15 | Older dungeons raised to their standard one by one, after 14 | I1 | Not implemented |
 | 16 | Load tests and capacity limits from results | J | Engine foundation (kernel load scenes; no network or persistence measurements) |
 | 17 | Server-side hatch and station timers with offline progress | K | To audit: timers exist; confirm they are saved as completion times |
@@ -123,3 +123,16 @@ then validation, then phase 8 content, with art and integration alongside.
 - "Rare equipment" means tiered gear of T7 and above. A set piece counts as set, an untiered piece that is in no set as untiered. A world event boss's drops all count as event rewards.
 - Coins carried in the pack are carried items: a softcore death destroys them, as a permadeath drops them. Banked coins are safe in both modes.
 - Quick-slot potions are carried consumables and are lost too.
+
+### Austin's directions, 2026-12-14 16:24 UTC (main chat)
+
+Word for word in `main-chat-work-log.md` section 4. Open work they add:
+
+| # | Requirement | Status |
+|---|---|---|
+| M1 | No release (test or live) until everything that can be finished is finished | In force |
+| M2 | No placeholder sprites: use unused art from the uploaded asset archives and the repo; replace the Grove and Keep stand-ins | Not implemented |
+| M3 | Open world regions up to danger 20 (realms are their own instances, so size is free; cap at 20); every dungeon gets a region and portal source there | Not implemented (needs the world generator, owned by the main thread: audit together) |
+| M4 | Higher-tier dungeons at high danger may also drop from elites at those danger levels | Not implemented |
+| M5 | Each seasonal or world event boss opens its own dungeon, themed to its season or enemy type | Not implemented |
+| M6 | Story basis: the Abyss boss is the demon behind the dimensional incursions; the mage of the voiced intro keeps players safe in her pocket dimension (Pocket Dim). The Architect plan (lore-and-progression-plan.md) is approved to continue | In force |

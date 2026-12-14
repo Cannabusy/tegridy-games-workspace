@@ -327,3 +327,5 @@ Missing art, all drawn with stand-ins until Austin picks real pictures:
 | The First Beast (bear form) | `beast-brown-bear` | a larger primal bear |
 | Shots `thorn`, `feather` | plain shapes | shot pictures |
 | Devices `bramble-thicket`, `elder-root` | plain markers | `dv-` pictures |
+| Fallen Knight, Royal Archer, Grave Mage, Executioner, Spectral Soldier, The Usurper, The Fallen King (Crownless Keep) | black-knight, shade-archer, skeleton-mage, skeleton-berserker, grave-knight, dread-knight, death-lord | Austin (2026-12-14): use unused archive art, no stand-ins (Register 3 M2) |
+| Devices `grave-mist`, `royal-banner` | plain markers | `dv-` pictures |
