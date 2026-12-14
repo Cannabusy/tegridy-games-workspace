@@ -89,6 +89,7 @@ pub struct Tracker {
     board_seen: u32,
     chars: Vec<(u64, u32)>,
     monsters: Vec<(u64, u32)>,
+    devices: Vec<(u64, u32)>,
     rows: Vec<Row>,
     /// The last `S_REALMS` built, and the world's map revision it was built at.
     map: Option<Arc<(u32, Vec<u8>)>>,
@@ -179,6 +180,19 @@ impl Tracker {
             note(slot, &mut self.rows, side, tick, MONSTER_BIT | i as u16, now, false);
         }
 
+        // Devices: slots come and go, so a slot is tracked for as long as it was ever used.
+        if self.devices.len() < world.devices.len() {
+            self.devices.resize(world.devices.len(), (0, 0));
+        }
+        for (i, slot) in self.devices.iter_mut().enumerate() {
+            let now = world.devices.get(i).filter(|d| d.live && !world.terrain.in_hideout(d.pos)).map(|d| {
+                let def = world.content.device(d.kind);
+                let hp = if def.hp == 0 { 31 } else { hp31(d.hp, def.hp as i32) };
+                pack(d.pos, device_bits(hp, d.kind, d.armed(def, tick)))
+            });
+            note(slot, &mut self.rows, side, tick, DEVICE_BASE + i as u16, now, true);
+        }
+
         // Counting sort by cell, most recently changed first within each cell.
         let mut start = vec![0u32; cells + 1];
         let mut class_count = vec![[0u32; 2]; cells];
@@ -230,7 +244,8 @@ impl Tracker {
                     | (v.flags & V_PIERCE != 0) as u8 * VF_PIERCE
                     | (v.flags & V_HEAL != 0) as u8 * VF_HEAL
                     | (v.far & VF_FAR_MASK) << VF_FAR_SHIFT
-                    | (v.flags & lw_kernel::world::pets::V_PET != 0) as u8 * VF_PET,
+                    | (v.flags & lw_kernel::world::pets::V_PET != 0) as u8 * VF_PET
+                    | (v.flags & lw_kernel::world::devices::V_DEVICE != 0) as u8 * VF_DEVICE,
                 who: if v.hostile { 0 } else { world.chars.get(v.owner as usize).map_or(0, |c| c.class + 1) },
             }
             .encode(&mut rec);

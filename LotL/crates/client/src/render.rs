@@ -91,6 +91,8 @@ enum Draw<'a> {
     Me,
     Char(&'a Ent, u16),
     Monster(&'a Ent, u16),
+    /// Something a character left standing (`lw_shared::device`).
+    Device(&'a Ent, u16),
     Corpse(usize),
     Bag(usize),
     Vfx(usize),
@@ -235,6 +237,13 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         if v.sees(x, y) {
             let (sx, sy) = v.at(x, y);
             order.push((sx, sy, if id & MONSTER_BIT != 0 { Draw::Monster(e, id) } else { Draw::Char(e, id) }));
+        }
+    }
+    for (&id, e) in &g.devices {
+        let (x, y) = e.at(past);
+        if v.sees(x, y) {
+            let (sx, sy) = v.at(x, y);
+            order.push((sx, sy, Draw::Device(e, id)));
         }
     }
     for (i, corpse) in g.corpses.iter().enumerate() {
@@ -507,6 +516,53 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         let a = spin + k as f32 * 2.094;
                         c.disc(sx as f32 + a.cos() * 0.35 * v.tile, top as f32 - 6.0 + a.sin() * 0.12 * v.tile, 3.0, 0xFFE066, 256);
                     }
+                }
+            }
+            Draw::Device(e, id) => {
+                let r = EntityRec { id: *id, x: 0, y: 0, bits: e.bits };
+                let def = g.content.device(r.kind());
+                let size = def.radius_x10 as f32 / 10.0 * v.tile;
+                // What it reaches, faintly on the ground: a pulse's ring beats outward, a
+                // trap's shows once it is armed.
+                if let Some(p) = def.pulse.filter(|_| def.trigger.is_none()) {
+                    let reach = p.radius_x10 as f32 / 10.0 * v.tile;
+                    let beat = ((past - e.last_shot) / p.period as f64).fract() as f32;
+                    c.disc(sx as f32, sy as f32, reach, def.color, 14);
+                    c.ring(sx as f32, sy as f32, reach * beat, 2.0, def.color, (90.0 * (1.0 - beat)) as u32);
+                }
+                if let Some((_, tr)) = def.trigger.filter(|_| r.armed()) {
+                    c.ring(sx as f32, sy as f32, tr as f32 / 10.0 * v.tile, 1.5, def.color, 70);
+                }
+                // In the air it rises and falls; on the ground it has a shadow under it.
+                let flying = def.motion == lw_shared::device::THROWN && !r.armed();
+                let lift = if flying { ((past - e.last_shot) / def.flight.max(1) as f64).clamp(0.0, 1.0) as f32 } else { 0.0 };
+                let up = (4.0 * lift * (1.0 - lift) * 1.6 * v.tile) as i32;
+                c.disc(sx as f32, sy as f32, size * 0.8, 0x000000, 50);
+                let flash = ((1.0 - (now - e.hit_at) / 0.12).clamp(0.0, 1.0) * 220.0) as u32;
+                let top = match def.skin {
+                    Some(skin) => {
+                        let skin = skin as usize;
+                        let p = art.atlas.pose(skin, e.walking(past), e.heading, None, None, None, now + *id as f64 * 0.37, v.angle);
+                        let mid = art.atlas.body_mid(skin);
+                        sy + mid - up - art.atlas.draw_pose(c, skin, &p, sx, sy + mid - up, &Look { white: flash, ..Look::PLAIN })
+                    }
+                    None => {
+                        // No art yet: a plain marker in the row's colour, a bead on a short post.
+                        let h = if def.hp > 0 || def.fire.is_some() { 0.9 * v.tile } else { 0.25 * v.tile };
+                        let color = if flash > 0 { 0xFFFFFF } else { def.color };
+                        if h > 0.5 * v.tile {
+                            c.disc(sx as f32, sy as f32 - h * 0.5 - up as f32, size * 0.35, 0x303038, 256);
+                        }
+                        c.disc(sx as f32, sy as f32 - h - up as f32, size * 0.6 + 1.0, 0x101014, 256);
+                        c.disc(sx as f32, sy as f32 - h - up as f32, size * 0.6, color, 256);
+                        if def.trigger.is_some() && !r.armed() {
+                            c.disc(sx as f32, sy as f32 - h - up as f32, size * 0.3, 0x101014, 256);
+                        }
+                        sy - h as i32 - up - size as i32
+                    }
+                };
+                if def.hp > 0 && r.hp31() < 31 {
+                    health_bar(c, sx, top - 4, (size * 2.4) as i32, r.hp31(), 0x60C0FF);
                 }
             }
             Draw::Corpse(i) => {

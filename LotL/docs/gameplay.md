@@ -205,6 +205,40 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - Attack audit rules for `content/enemies.json`: aimed fans narrow enough to step out of or
   with 1.1-tile gaps at 4 tiles; at most 8 bullets/s per ordinary enemy, 40 per boss phase.
 
+## Devices (`shared/src/device.rs`, `kernel/src/devices.rs`, `content/world.json` `devices`)
+
+One system for everything a character leaves standing in the world (phase 2 of the
+directive). A device is a content row made of optional parts:
+
+| Part | Keys | What it does |
+|---|---|---|
+| Body | `life_ticks`, `hp` (0: nothing can hit it), `radius`, `limit` (per owner), `keeps`, `skin` or `color` | How long it lasts, whether enemy bullets wear it down, how many one owner may have |
+| `motion` | `fixed`, `follow` (+ `follow` tiles), `thrown` (+ `flight_ticks`) | Stays, walks after its owner, or flies to where it was thrown and does nothing until it lands |
+| `taunt` | true | Ordinary enemies that are fighting and can see it attack it instead (bosses ignore it) |
+| `fire` | `shot`, `shots`, `spread_deg`, `damage_pct`, `every_ticks`, `range`, `inflict` | Shoots the nearest enemy it can see |
+| `pulse` | `every_ticks`, `radius`, `heal_pct`, `damage_pct`, `ally`, `enemy`, `cleanse` | Heals, hurts, gives effects or removes harmful effects in a radius |
+| `trigger` | `arm_ticks`, `radius` | Once armed, an enemy stepping near sets it off |
+| `burst` + `fuse` | as `fire`, without timing | The volley when set off, or when its time runs out |
+
+Percentages are of the power it was placed with: the ability's damage (or its heal when it
+has no damage) for a device placed by `Ability.device`. Hits, kills, loot and experience are
+the owner's. Healing respects Sick and the healing cap.
+
+Starter rows (numbers are Claude's placeholders, not yet used by any class): `decoy`,
+`frag-grenade`, `snare-trap`, `mine`, `mending-totem`, `war-banner`, `cleansing-beacon`,
+`scorch`, `turret`, `wisp-minion`. Without a skin a device is drawn as a coloured marker.
+
+Rules: at most `limit` of a row, 12 devices per owner, 1,024 per world; one more removes the
+oldest. Nothing can be placed inside a wall or a safe area. Unless `keeps`, a device goes when
+its owner dies, logs out, enters a safe area, is more than 24 tiles away, or takes off or swaps
+the ability item that placed it.
+
+Recorded test results (`kernel/tests/devices.rs`, 2026-12-14, power 100): turret 104 damage in
+3 s and removed on item swap; mine waits 30 ticks then 648 damage point blank; snare 48 damage
+and Slowed; grenade flies 18 ticks, bursts at 24, Exposed; totem 52 health after 3 s against
+23 without; beacon removes Slowed and leaves Speedy; decoy takes the enemy's fire and one
+owner keeps one; three wisps at most, they keep up with a walking owner and leave with them.
+
 ## Status effects (`shared/src/status.rs`)
 
 30 effects: Armored, Berserk, Damaging, Energized, Healing, Speedy, Inspired, Invincible; Armor

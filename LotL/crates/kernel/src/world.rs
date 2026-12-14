@@ -40,6 +40,9 @@ pub mod barter;
 
 #[path = "journeys.rs"]
 pub mod journeys;
+/// Minions, turrets, decoys, traps, thrown explosives, totems and auras.
+#[path = "devices.rs"]
+pub mod devices;
 
 pub const NONE: u32 = u32::MAX;
 /// The owner of a bag anyone may open: what a permadeath leaves where the character fell.
@@ -957,6 +960,12 @@ pub struct World {
     pub spawned: Vec<V2>,
     /// The volleys created this tick, in full: replication sends each one once as an event.
     pub new_volleys: Vec<Volley>,
+    /// Everything characters have left standing (`devices.rs`); a slot with `live` false is free.
+    pub devices: Vec<devices::Device>,
+    /// Where this tick's decoys stand, and how many devices enemy bullets can hit.
+    taunts: Vec<V2>,
+    deploys: Vec<(u32, u8, V2, i32, item::DefId)>,
+    targets: u32,
     /// The hit being applied ignores Defence: set round a bullet's hit by the volley step.
     armor_pierce: bool,
     commands: Vec<(u32, Command)>,
@@ -1306,6 +1315,10 @@ impl World {
             stats: TickStats::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
+            devices: Vec::new(),
+            taunts: Vec::new(),
+            deploys: Vec::new(),
+            targets: 0,
             armor_pierce: false,
             commands: Vec::new(),
             char_grid: Grid::new(side, 2),
@@ -2024,9 +2037,19 @@ impl World {
                     self.new_volleys.push(cast);
                     self.spawned.push(cast.origin);
                 }
+                // What it leaves standing: placed once everyone has moved (below).
+                if let Some(kind) = content.device_id(a.device).filter(|_| !a.device.is_empty()) {
+                    let power = if a.dmg > 0 { tune.ability_dmg(c.class, ability_damage(a, c.level, wis, tier) * potency / 100) } else { tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32 };
+                    self.deploys.push((c.id, kind, ability_origin(a, c.pos, c.input.aim, c.input.reach), power, item::def_id(c.equip[1])));
+                }
             }
             self.chars[i] = c;
         }
+        for k in 0..self.deploys.len() {
+            let (owner, kind, at, power, gear) = self.deploys[k];
+            self.deploy(owner, kind, at, power, gear);
+        }
+        self.deploys.clear();
         self.pets_step();
         self.workshops_step();
         self.journeys_step();
@@ -2196,7 +2219,9 @@ impl World {
             // Where it is going (its target, or home), and whether a wall is in the way: then
             // it follows a path round (re-planned every `PATH_EVERY` ticks, staggered).
             let walk_r = def.radius().min(tenths(3));
-            let dest = if m.target != NONE { self.chars[m.target as usize].pos } else { m.home };
+            // A decoy in sight draws an ordinary enemy off whoever it is fighting.
+            let lure = if m.target != NONE && !def.boss && !self.taunts.is_empty() { self.lure(m.pos, tune.pct(tn::MON_SIGHT, def.aggro() as i64) as Fx) } else { None };
+            let dest = if m.target != NONE { lure.unwrap_or(self.chars[m.target as usize].pos) } else { m.home };
             let reached = m.way_on && m.pos.dist2(m.way) < sq(ONE / 4);
             if ((tick + i as u32) % PATH_EVERY == 0 || reached || m.stuck) && m.pos.dist2(dest) > sq(ONE / 2) {
                 m.stuck = false;
@@ -2235,7 +2260,7 @@ impl World {
                 }
                 let ph = &def.phases[phase];
                 m.clock += 1;
-                let tp = self.chars[m.target as usize].pos;
+                let tp = lure.unwrap_or(self.chars[m.target as usize].pos);
                 let aim = m.pos.angle_to(tp);
                 let d2 = m.pos.dist2(tp);
                 let heading = match ph.movement {
@@ -2312,6 +2337,7 @@ impl World {
             }
         }
         self.mon_grid.rebuild(&self.entries);
+        self.devices_step();
 
         // 6. Volleys: every bullet is recomputed from its volley, swept, and tested.
         self.bullets.clear();
@@ -2374,6 +2400,7 @@ impl World {
                             status::give_player(&mut c.status, &mut c.guard, v.inflict, v.inflict_x10 as u32);
                         }
                     }
+                    self.devices_struck(p0, p1, sd.radius(), key, v.dmg);
                     self.bullets.push(BulletView {
                         pos: p1,
                         vel: V2::new(p1.x - p0.x, p1.y - p0.y),
@@ -4576,6 +4603,10 @@ impl World {
             h.put(m.hp as u32 as u64 | (m.target as u64) << 32);
             h.put(m.respawn_at as u64 | (m.fire_cd as u64) << 32);
             h.put(m.stun_until as u64 | (m.phase as u64) << 32 | (m.clock as u64 & 0xFFFF) << 40);
+        }
+        for d in self.devices.iter().filter(|d| d.live) {
+            h.put(d.pos.x as u32 as u64 | (d.pos.y as u32 as u64) << 32);
+            h.put(d.hp as u32 as u64 | (d.born as u64) << 32);
         }
         for v in &self.volleys {
             h.put(v.origin.x as u32 as u64 | (v.origin.y as u32 as u64) << 32);

@@ -252,6 +252,9 @@ pub struct Game {
     /// moment after, everyone around is new to us, and none of them gets an arrival beam.
     settled_at: f64,
     pub ents: HashMap<u16, Ent>,
+    /// Devices in view (turrets, traps, decoys, totems...), by entity id: kept apart from
+    /// `ents`, which is players and monsters.
+    pub devices: HashMap<u16, Ent>,
     pub vols: Vec<Vol>,
     pub corpses: Vec<Corpse>,
     /// Kinds of the monsters seen dying since the frame last took them (voice lines).
@@ -409,6 +412,7 @@ impl Game {
             was_dead: false,
             settled_at: f64::MAX,
             ents: HashMap::new(),
+            devices: HashMap::new(),
             vols: Vec::new(),
             corpses: Vec::new(),
             slain: Vec::new(),
@@ -928,10 +932,12 @@ impl Game {
         if !keyed.is_empty() {
             let serial = self.serial;
             self.ents.retain(|_, e| e.seen == serial || !keyed.contains(&e.cell));
+            self.devices.retain(|_, e| e.seen == serial || !keyed.contains(&e.cell));
         }
         // And anything far outside the area the server sends is forgotten.
         let (mx, my) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
         self.ents.retain(|_, e| (e.samples[2].1 - mx).abs() < 30.0 && (e.samples[2].2 - my).abs() < 30.0);
+        self.devices.retain(|_, e| (e.samples[2].1 - mx).abs() < 30.0 && (e.samples[2].2 - my).abs() < 30.0);
 
         for rec in b[at.min(b.len())..].chunks_exact(VOLLEY_BYTES).take(volleys) {
             let v = VolleyMsg::decode(rec);
@@ -939,7 +945,7 @@ impl Game {
             let hostile = v.flags & VF_HOSTILE != 0;
             // An ability this client already drew when the key was pressed.
             self.pets.on_volley(x, y, v.flags, v.base, arrival);
-            if !hostile && v.who == self.class + 1 && v.flags & VF_PET == 0 {
+            if !hostile && v.who == self.class + 1 && v.flags & (VF_PET | VF_DEVICE) == 0 {
                 if let Some(i) = self.casts.iter().position(|c| (c.1 - x).abs() < 1.5 && (c.2 - y).abs() < 1.5) {
                     self.casts.swap_remove(i);
                     continue;
@@ -1045,6 +1051,7 @@ impl Game {
                 if err >= 3.0 {
                     self.vols.clear();
                     self.ents.clear();
+                    self.devices.clear();
                 }
                 self.settled_at = now;
             }
@@ -1075,6 +1082,21 @@ impl Game {
             return;
         }
         let (x, y) = (r.x as f32 / 16.0, r.y as f32 / 16.0);
+        if r.is_device() {
+            // A device is no player and no monster: it only stands (or flies) and is drawn.
+            if r.hp31() == 0 {
+                self.devices.remove(&r.id);
+                return;
+            }
+            let serial = self.serial;
+            let e = self.devices.entry(r.id).or_insert_with(|| Ent { bits: r.bits, samples: [(tick, x, y); 3], count: 1, cell, seen: serial, last_shot: tick, hit_at: -1000.0, heading: 16384, moving: false });
+            e.push(tick, x, y);
+            if r.hp31() < (EntityRec { bits: e.bits, ..r }).hp31() {
+                e.hit_at = now;
+            }
+            (e.cell, e.seen, e.bits) = (cell, serial, r.bits);
+            return;
+        }
         if r.hp31() == 0 {
             // A player who went away alive (a portal, the hideout, a recall, logging out):
             // the beam lifts them away. No corpse: only a death leaves one.

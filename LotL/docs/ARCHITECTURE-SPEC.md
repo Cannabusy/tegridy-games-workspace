@@ -51,13 +51,14 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Combat maths (damage, defence, fire rate, speed, regeneration) | `shared/src/class.rs` (`after_defense`, stat formulas), `shared/src/status.rs` (`damage_taken`, `attack`, `fire`) | gameplay.md "Combat", "Stats" | none | Rebuild classes and gear |
 | Status effects (ids, rules, caps, resistance, immunities) | `shared/src/status.rs` (`RULES`, `LOCKS`, `BOSS_IMMUNE`); per-enemy `"immune"` in `content/enemies.json` | gameplay.md "Status effects" | status ids in `status.rs` (30 used, 32 fit the mask: widen the mask to 64 bits, with a protocol bump, before adding a 33rd) | Rebuild classes and gear |
 | Projectiles (paths, flags) and volleys | `shared/src/shot.rs` (`Path`, `ShotDef`), `content/shots.json` / `world.json`, volley step in `kernel/src/world.rs` | gameplay.md "Combat" | shot ids = order in content | Rebuild classes and gear |
-| Ability primitives (summons, decoys, traps, forms, auras, chains) | not built yet: will live in `shared/src/` beside `class.rs`, executed only in `kernel` | directive section 4.4 | none yet | Rebuild classes and gear |
+| Devices: everything a character leaves standing (minions, turrets, decoys, traps, thrown explosives, totems, auras, cleanse) | `shared/src/device.rs` (`DeviceDef` and its parts), rows in `content/world.json` `devices`, run only by `kernel/src/devices.rs`; placed by `Ability.device` or `World::deploy` | gameplay.md "Devices" | device kinds = order in content (127 fit the wire) | Rebuild classes and gear |
+| Other ability primitives (transformations, chain attacks, hold and release, stateful bullets) | not built yet: will live in `shared/src/` beside `class.rs`, executed only in `kernel` | directive section 4.4 | none yet | Rebuild classes and gear |
 | Classes and equipment compatibility | `shared/src/class.rs` (`PLAYABLE`, `ClassDef`), `shared/src/item.rs` (`WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`) | gameplay.md "Classes" | class ids (22 used of 32) | Rebuild classes and gear |
 | Items (ids, families, tiers, names, stats) | `shared/src/item.rs` only. No other crate or tool keeps its own item table: tools read `lotl --item-catalogue` | gameplay.md "Items", section 3 here | item ids and id pages in `item.rs` | Rebuild classes and gear |
 | Loot and reward eligibility | `shared/src/item.rs` (`drop_for`, `drop_untiered`), `kernel/src/world.rs` (`roll_loot`), `kernel/src/config.rs` | gameplay.md "Loot and XP" | none | Rebuild classes and gear |
 | Enemies, bosses, encounter engine | `shared/src/monster.rs`, `content/enemies.json`, monster step in `kernel/src/world.rs` | world.md, directive section 5 | enemy kinds = order in content (protocol limit in protocol.md) | Rebuild classes and gear |
 | Dungeons and world generation | `shared/src/dungeon.rs`, `dens.rs`, `terrain.rs`, `content/world.json` | world.md | dungeon ids in content | Rebuild classes and gear |
-| Network protocol | `crates/protocol/src/lib.rs` (`PROTOCOL`, message bytes, bit layouts) | protocol.md | version table and message bytes in protocol.md (**now 53**) | whoever changes it claims the next number; Rebuild classes and gear reviews |
+| Network protocol | `crates/protocol/src/lib.rs` (`PROTOCOL`, message bytes, bit layouts) | protocol.md | version table and message bytes in protocol.md (**now 54**) | whoever changes it claims the next number; Rebuild classes and gear reviews |
 | Saves and migrations | `server/src/persist.rs` (`VERSION` 4, named `key=value` fields; unknown kept, missing default) | architecture.md "Saving" | field names; `VERSION` | Rebuild classes and gear reviews every change |
 | Live tuning (knobs) | `shared/src/tune.rs` (`KNOBS`), `shared/src/live.rs` | dev-client.md | knob indices (47; per-class block follows) | Rebuild classes and gear |
 | Asset registry (icons, skins, shots' pictures, provenance) | `content/sprites/**/index.json`, `content/skins.json`, `tools/import_*.py`, `art-src/` | asset-mapping.md, client.md | icon keys (section 4) | Replace placeholder art from asset archive |
@@ -158,6 +159,15 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
 - **Projectiles.** A path is a `shot::Path` variant used by weapons, abilities and enemies
   alike; flags (`pierce`, `armor_pierce`, `passes_cover`) live on `ShotDef`. Client and server
   compute positions from the same shared function, by tick, never by frame time.
+- **Devices.** Anything a character or (later) an enemy leaves standing is a row of
+  `devices`, built from the shared parts (`motion`, `taunt`, `fire`, `pulse`, `trigger`,
+  `burst`, `fuse`): never a new entity type, timer or special case in a class. A mechanic the
+  parts cannot express gets a new part in `device.rs`, usable by every row. A device's damage
+  and effects are its owner's and go through `hurt_monster` / `inflict_monster` like any
+  shot. Limits: `limit` per row, 12 per owner, 1,024 per world. Unless a row says `keeps`, a
+  device is removed when its owner dies, leaves, enters a safe area, moves 24 tiles away, or
+  no longer wears the ability item that placed it (the equipment-swap rule). Entity ids
+  `0x7C00` and up are devices on the wire.
 - **Protocol.** One bump per merged change that alters what either side expects, including
   rule changes the client predicts. The bumping commit adds the row to protocol.md. Two
   threads needing a bump at once: the second to merge takes the next number.
@@ -186,6 +196,9 @@ Completed on `main` (not released):
   test). Earlier in phase 1 (protocol 52): Stasis, Invulnerable, Petrified, Unstable, Darkness;
   per-effect control rules; per-enemy and per-phase immunities; combat regeneration knobs;
   armour-piercing and wall-passing shots.
+- Phase 2, first primitive (protocol 54): devices (section 4), ten starter rows, six kernel
+  tests. No class uses one yet: phase 3 points abilities at rows.
+- Item identity, first step: definition ids (section 3.3).
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).
 

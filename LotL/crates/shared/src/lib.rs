@@ -10,6 +10,7 @@
 
 pub mod abyss;
 pub mod dens;
+pub mod device;
 pub mod class;
 pub mod content;
 pub mod dummy;

@@ -2118,3 +2118,20 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Test recorded: `every_item_design_has_one_number_and_one_text_id` (466 designs, each one
   number and one text id, plain copy leads back, rolls/style/stack size leave it unchanged).
 - Next for identity (phase 6 start): definitions as content, versions, instance ids, ledger.
+
+### 2026-12-14: phase 2, devices (protocol 54)
+
+- New shared primitive: `shared/src/device.rs` (definition and parts), `kernel/src/devices.rs`
+  (the only code that runs them), rows in `content/world.json` `devices` (read and written
+  by `content.rs`; a row keeps its text in `DeviceDef.src` so tools save it unchanged).
+- Hooks in `kernel/src/world.rs`: `devices_step` after the monster grid; `lure` in the monster
+  step (decoys); `devices_struck` in the hostile bullet step; `Ability.device` in the cast
+  (deferred through `World.deploys`); devices are in `state_hash`.
+- Wire: entity ids `0x7C00`+ (`DEVICE_BASE`), `device_bits`, `VF_DEVICE`. Server
+  `frame.rs` tracks device slots like monsters. Client keeps them in `Game.devices` (not in
+  `ents`, so nothing that lists players or monsters sees them) and draws `Draw::Device`.
+- No class uses a device yet (phase 3). Rows and numbers are placeholders.
+- Not saved: devices are gone after a restart, like bullets.
+- Known limits: decoys only divert enemies that already fight someone; bosses ignore them. A
+  device's own bullets are not predicted by the owner's client (drawn from the event).
+- Tests: `cargo test -p lw-kernel --test devices` (6), results in gameplay.md "Devices".

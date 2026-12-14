@@ -171,6 +171,8 @@ pub struct Content {
     pub regions: Vec<RegionDef>,
     /// Which projectile each weapon fires (`WeaponFx`), in order: the first that matches.
     pub weapon_fx: Vec<WeaponFx>,
+    /// What characters can leave standing in the world (`device.rs`).
+    pub devices: Vec<crate::device::DeviceDef>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u8; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -498,6 +500,87 @@ pub struct RegionDef {
     pub boss: Option<u8>,
 }
 
+/// One status effect and how long: `{"status": "slowed", "secs": 3}`.
+fn status_for(o: &Json, key: &str) -> Result<(u8, u8), String> {
+    let Some(v) = o.get(key) else { return Ok((u8::MAX, 0)) };
+    let at = |e: String| format!("{key}: {e}");
+    let i = one_of(v, "status", &crate::status::IDS, None).map_err(at)?;
+    Ok((i as u8, int(v, "secs", 10.0, None, (1, 255)).map_err(at)? as u8))
+}
+
+fn read_fire(o: &Json, shots: &[&str], timed: bool) -> Result<crate::device::Fire, String> {
+    Ok(crate::device::Fire {
+        shot: find(shots, o, "shot", "shot")? as u8,
+        shots: int(o, "shots", 1.0, Some(1), (1, 60))? as u8,
+        spread_deg: int(o, "spread_deg", 1.0, Some(0), (0, 180))? as u16,
+        dmg_pct: int(o, "damage_pct", 1.0, Some(100), (0, 2000))? as u16,
+        period: if timed { int(o, "every_ticks", 1.0, None, (3, 6000))? as u16 } else { 0 },
+        range_x10: if timed { int(o, "range", 10.0, Some(80), (5, 200))? as u16 } else { 0 },
+        inflict: status_for(o, "inflict")?,
+    })
+}
+
+/// world.json's `devices`: see `device.rs`.
+fn read_device(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::device::DeviceDef, String> {
+    use crate::device::*;
+    let id = text(o, "id")?;
+    let part = |key: &'static str| o.get(key).filter(|v| !matches!(v, Json::Null));
+    let d = DeviceDef {
+        name: o.get("name").and_then(Json::str).unwrap_or(&id).to_string(),
+        skin: match part("skin") {
+            Some(_) => Some(find(skins, o, "skin", "skin")? as u16),
+            None => None,
+        },
+        color: color(o, "color", 0xFFFFFF)?,
+        motion: one_of(o, "motion", &MOTION_NAMES, Some(0))? as u8,
+        life: int(o, "life_ticks", 1.0, None, (1, 18_000))? as u16,
+        flight: int(o, "flight_ticks", 1.0, Some(0), (0, 300))? as u16,
+        hp: int(o, "hp", 1.0, Some(0), (0, 60_000))? as u16,
+        radius_x10: int(o, "radius", 10.0, Some(4), (1, 50))? as u8,
+        limit: int(o, "limit", 1.0, Some(1), (1, MAX_PER_OWNER as i64))? as u8,
+        keeps: flag(o, "keeps"),
+        taunt: flag(o, "taunt"),
+        follow_x10: int(o, "follow", 10.0, Some(20), (5, 100))? as u8,
+        fire: match part("fire") {
+            Some(f) => Some(read_fire(f, shots, true).map_err(|e| format!("fire: {e}"))?),
+            None => None,
+        },
+        pulse: match part("pulse") {
+            Some(p) => {
+                let at = |e: String| format!("pulse: {e}");
+                Some(Pulse {
+                    period: int(p, "every_ticks", 1.0, None, (3, 6000)).map_err(at)? as u16,
+                    radius_x10: int(p, "radius", 10.0, None, (5, 200)).map_err(at)? as u16,
+                    heal_pct: int(p, "heal_pct", 1.0, Some(0), (0, 2000)).map_err(at)? as u16,
+                    dmg_pct: int(p, "damage_pct", 1.0, Some(0), (0, 2000)).map_err(at)? as u16,
+                    ally: status_for(p, "ally").map_err(at)?,
+                    enemy: status_for(p, "enemy").map_err(at)?,
+                    cleanse: flag(p, "cleanse"),
+                })
+            }
+            None => None,
+        },
+        trigger: match part("trigger") {
+            Some(t) => Some((int(t, "arm_ticks", 1.0, Some(15), (0, 600)).map_err(|e| format!("trigger: {e}"))? as u16, int(t, "radius", 10.0, None, (3, 100)).map_err(|e| format!("trigger: {e}"))? as u16)),
+            None => None,
+        },
+        burst: match part("burst") {
+            Some(f) => Some(read_fire(f, shots, false).map_err(|e| format!("burst: {e}"))?),
+            None => None,
+        },
+        fuse: flag(o, "fuse"),
+        src: o.write(),
+        id,
+    };
+    if d.motion == THROWN && (d.flight == 0 || d.flight >= d.life) {
+        return Err("a thrown device needs \"flight_ticks\" above 0 and below \"life_ticks\"".into());
+    }
+    if (d.trigger.is_some() || d.fuse) && d.burst.is_none() && d.pulse.is_none() {
+        return Err("a trigger or a fuse needs a \"burst\" or a \"pulse\" to set off".into());
+    }
+    Ok(d)
+}
+
 /// world.json's `regions`: one entry per kind of region that has its own inhabitants.
 fn read_regions(v: Option<&Json>, enemies: &[&str]) -> Result<Vec<RegionDef>, String> {
     let mut out = vec![RegionDef::default(); crate::zones::THEMES];
@@ -630,7 +713,8 @@ impl Content {
 
         let regions = read_regions(world.get("regions"), &enemy_ids)?;
         let weapon_fx = each("world.json", world.get("weapon_fx").unwrap_or(&Json::Null), |o| read_weapon_fx(o, &shot_ids))?;
-        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, ..Content::default() };
+        let devices = each("world.json", world.get("devices").unwrap_or(&Json::Null), |o| read_device(o, &shot_ids, &skin_ids))?;
+        let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -643,6 +727,10 @@ impl Content {
         unique(&self.skins.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "skins")?;
         unique(&self.dungeons.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "dungeons")?;
         unique(&self.pois.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "points of interest")?;
+        unique(&self.devices.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "devices")?;
+        if self.devices.len() > 127 {
+            return Err("world.json: at most 127 devices".into());
+        }
         if self.pois.len() > 255 {
             return Err("a pack may hold 255 points of interest at most".into());
         }
@@ -751,6 +839,14 @@ impl Content {
     }
 
     #[inline]
+    pub fn device(&self, kind: u8) -> &crate::device::DeviceDef {
+        &self.devices[kind as usize % self.devices.len().max(1)]
+    }
+
+    pub fn device_id(&self, id: &str) -> Option<u8> {
+        self.devices.iter().position(|d| d.id == id).map(|i| i as u8)
+    }
+
     pub fn monster(&self, kind: u8) -> &MonsterDef {
         &self.monsters[kind as usize % self.monsters.len()]
     }
@@ -790,7 +886,13 @@ impl Content {
         if self.weapon_fx.iter().any(|fx| fx.shot as usize == i) {
             return Err("a weapon fires it (world.json weapon_fx)".into());
         }
+        if let Some(d) = self.devices.iter().find(|d| d.fire.iter().chain(&d.burst).any(|f| f.shot as usize == i)) {
+            return Err(format!("device \"{}\" fires it", d.id));
+        }
         self.shots.remove(i);
+        for f in self.devices.iter_mut().flat_map(|d| d.fire.iter_mut().chain(&mut d.burst)) {
+            f.shot -= (f.shot as usize > i) as u8;
+        }
         for fx in &mut self.weapon_fx {
             fx.shot -= (fx.shot as usize > i) as u8;
         }
@@ -838,7 +940,13 @@ impl Content {
         if CLASS_SKINS.contains(&self.skins[i].id.as_str()) {
             return Err("a player class wears it".into());
         }
+        if let Some(d) = self.devices.iter().find(|d| d.skin == Some(i as u16)) {
+            return Err(format!("device \"{}\" wears it", d.id));
+        }
         self.skins.remove(i);
+        for d in &mut self.devices {
+            d.skin = d.skin.map(|k| k - (k as usize > i) as u16);
+        }
         for m in &mut self.monsters {
             m.skin -= (m.skin as usize > i) as u16;
         }
@@ -1088,7 +1196,7 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois))]);
+        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
 
         Files { shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }

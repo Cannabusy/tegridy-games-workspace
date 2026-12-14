@@ -1,0 +1,100 @@
+//! Devices: things a character leaves standing in the world for a while.
+//!
+//! One implementation for every such thing (directive of 2026-12-13, phase 2): a summoned
+//! minion, a turret, a decoy, a trap, a thrown and fused explosive, a totem, an aura. A device
+//! is a row of `world.json`'s `devices`, built from a few independent parts; what a class
+//! ability or an item places is only a choice of row. The kernel (`kernel::world::devices`)
+//! runs them; clients are sent them as entities and draw them from the same row.
+//!
+//! Parts, all optional and freely combined:
+//! - `motion`: stays where it was put, follows its owner, or flies to where it was thrown.
+//! - `taunt`: enemies fighting nearby turn on it instead of on players (a decoy).
+//! - `fire`: shoots a volley at the nearest enemy every so often (a minion, a turret).
+//! - `pulse`: every so often, everything within a radius is healed, hurt or given a status
+//!   effect (a totem, an aura, a burning patch).
+//! - `trigger`: once armed, an enemy stepping near sets it off (a trap, a mine).
+//! - `burst`: the volley it fires when set off, or when its time runs out (`fuse`).
+//!
+//! A device belongs to its owner: its shots and pulses are the owner's for damage, loot and
+//! experience. It goes when its time is up, when its health is gone, when the owner has more
+//! of its kind than `limit`, and (unless `keeps`) when the owner dies, leaves, or takes off or
+//! swaps the ability item that placed it.
+
+use crate::fx::*;
+
+pub const MOTION_NAMES: [&str; 3] = ["fixed", "follow", "thrown"];
+pub const FIXED: u8 = 0;
+pub const FOLLOW: u8 = 1;
+pub const THROWN: u8 = 2;
+
+/// A volley a device fires. `dmg_pct` is of the power it was placed with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Fire {
+    pub shot: u8,
+    pub shots: u8,
+    /// Degrees between neighbouring shots; 0 with several shots is a full ring.
+    pub spread_deg: u16,
+    pub dmg_pct: u16,
+    /// Ticks between volleys, and how far away it picks a target (tenths of a tile).
+    pub period: u16,
+    pub range_x10: u16,
+    /// A status effect its bullets give (`status::*`; 255: none), in tenths of a second.
+    pub inflict: (u8, u8),
+}
+
+/// What a device does to everything round it every `period` ticks.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Pulse {
+    pub period: u16,
+    pub radius_x10: u16,
+    /// Healing to allies and damage to enemies, in percent of the power it was placed with.
+    pub heal_pct: u16,
+    pub dmg_pct: u16,
+    /// Status effects (`status::*`; 255: none) and tenths of a second, for allies and enemies.
+    pub ally: (u8, u8),
+    pub enemy: (u8, u8),
+    /// Allies in reach also lose every harmful effect (a cleanse).
+    pub cleanse: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DeviceDef {
+    pub id: String,
+    pub name: String,
+    /// Which skin it is drawn with (`skins.json`), or none: a plain marker in `color`.
+    pub skin: Option<u16>,
+    pub color: u32,
+    pub motion: u8,
+    /// How long it lasts, in ticks. A thrown one flies for `flight` of them first.
+    pub life: u16,
+    pub flight: u16,
+    /// Health: enemy bullets that reach it wear it down. 0: nothing can hit it.
+    pub hp: u16,
+    pub radius_x10: u8,
+    /// How many of this kind one owner may have out; placing one more removes the oldest.
+    pub limit: u8,
+    /// Stays when its owner dies, leaves or changes the ability item that placed it.
+    pub keeps: bool,
+    pub taunt: bool,
+    /// How far from its owner a follower lets itself fall behind, in tenths of a tile.
+    pub follow_x10: u8,
+    pub fire: Option<Fire>,
+    pub pulse: Option<Pulse>,
+    /// Ticks until it is armed, and how near an enemy sets it off (tenths of a tile).
+    pub trigger: Option<(u16, u16)>,
+    pub burst: Option<Fire>,
+    /// Its burst also goes off when its time runs out.
+    pub fuse: bool,
+    /// The row as written, so a pack saved by a tool keeps it word for word.
+    pub src: String,
+}
+
+impl DeviceDef {
+    pub fn radius(&self) -> Fx {
+        tenths(self.radius_x10 as i32)
+    }
+}
+
+/// The most devices in one world, and of one owner (whatever the rows allow).
+pub const MAX_DEVICES: usize = 1024;
+pub const MAX_PER_OWNER: usize = 12;

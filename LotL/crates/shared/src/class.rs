@@ -232,6 +232,9 @@ pub struct Ability {
     /// The caster first steps this far toward the cursor in an instant (0: stays put),
     /// stopping at anything that blocks.
     pub blink: Fx,
+    /// A device it places where the volley would start (`device.rs`; the id of a row of
+    /// world.json's `devices`), or "". Its power is the ability's damage, or its heal.
+    pub device: &'static str,
 }
 
 pub const NO_STATUS: u8 = 255;
@@ -258,6 +261,7 @@ const NO_ABILITY: Ability = Ability {
     on_allies: NONE_FOR,
     on_hit: NONE_FOR,
     blink: 0,
+    device: "",
 };
 
 pub struct ClassDef {

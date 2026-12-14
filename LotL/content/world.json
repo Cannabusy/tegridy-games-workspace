@@ -450,5 +450,17 @@
         "...rrrrrr..."
       ]
     }
+  ],
+  "devices": [
+    {"id": "decoy", "name": "Decoy", "color": "#9AD0FF", "life_ticks": 150, "hp": 400, "radius": 0.5, "limit": 1, "taunt": true},
+    {"id": "frag-grenade", "name": "Frag Grenade", "color": "#D8C060", "motion": "thrown", "life_ticks": 24, "flight_ticks": 18, "limit": 3, "keeps": true, "fuse": true, "burst": {"shot": "frag-shard", "shots": 14, "damage_pct": 100, "inflict": {"status": "exposed", "secs": 4}}},
+    {"id": "snare-trap", "name": "Snare Trap", "color": "#C08040", "life_ticks": 600, "limit": 2, "trigger": {"arm_ticks": 20, "radius": 1.5}, "pulse": {"every_ticks": 600, "radius": 2.5, "damage_pct": 60, "enemy": {"status": "slowed", "secs": 4}}},
+    {"id": "mine", "name": "Mine", "color": "#E06040", "life_ticks": 900, "limit": 3, "trigger": {"arm_ticks": 30, "radius": 1.2}, "burst": {"shot": "frag-shard", "shots": 12, "damage_pct": 120}},
+    {"id": "mending-totem", "name": "Mending Totem", "color": "#70E090", "life_ticks": 300, "hp": 300, "radius": 0.5, "limit": 1, "pulse": {"every_ticks": 30, "radius": 4, "heal_pct": 20, "ally": {"status": "healing", "secs": 2}}},
+    {"id": "war-banner", "name": "War Banner", "color": "#F0A040", "life_ticks": 360, "hp": 300, "radius": 0.5, "limit": 1, "pulse": {"every_ticks": 30, "radius": 5, "ally": {"status": "damaging", "secs": 2}}},
+    {"id": "cleansing-beacon", "name": "Cleansing Beacon", "color": "#F0F0A0", "life_ticks": 180, "limit": 1, "pulse": {"every_ticks": 30, "radius": 4, "cleanse": true}},
+    {"id": "scorch", "name": "Scorched Ground", "color": "#FF7030", "life_ticks": 120, "limit": 4, "keeps": true, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 12}},
+    {"id": "turret", "name": "Turret", "color": "#B0B8C8", "life_ticks": 450, "hp": 500, "radius": 0.5, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 25, "every_ticks": 10, "range": 8}},
+    {"id": "wisp-minion", "name": "Wisp", "color": "#B890FF", "motion": "follow", "follow": 2.5, "life_ticks": 900, "hp": 350, "radius": 0.4, "limit": 3, "fire": {"shot": "wisp", "shots": 1, "damage_pct": 30, "every_ticks": 24, "range": 7}}
   ]
 }

@@ -99,8 +99,11 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    Lock / Temporal Slow / Temporal Banish, delayed acceleration and speed limits, delayed and
    stopping turns, homing, parametric paths, beams, swept collision, a deterministic test of
    the whole damage pipeline with documented order and rounding, regen knobs.
-2. **Shared primitives**: summons, decoys, traps, thrown explosives, transformations, auras,
-   totems, chains, cleanse, timed effects, triggers, secondary attacks, hold and release.
+2. **Shared primitives** (in progress). Done (protocol 54): devices, one system for summons,
+   turrets, decoys, traps, thrown and fused explosives, totems, auras, cleanse and triggers
+   (gameplay.md "Devices"). Open: transformations (also Hexed), chain attacks, hold and
+   release, secondary attacks, stateful bullets (homing, beams), per-encounter projectile
+   budgets, a dev-client page to place and edit devices.
 3. **Class abilities**: all twenty (Soldier = grenades + chained explosives + tactical
    support; Summoner minions by equipped ability; Druid one form per charm).
 4. **Enemy and boss toolkit**: movements, attack patterns, encounter state machine, shields,

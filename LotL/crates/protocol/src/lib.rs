@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 53;
+pub const PROTOCOL: u8 = 54;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -139,6 +139,19 @@ pub const SELF_PVP: u8 = 8;
 /// Entity ids with this bit set are monsters; without it, characters. The wire never says
 /// whether a character is a resident or a visitor.
 pub const MONSTER_BIT: u16 = 0x8000;
+/// Character ids from here up are devices (`lw_shared::device`): what characters have left
+/// standing. The id is this plus the device's slot. A world never has this many characters.
+pub const DEVICE_BASE: u16 = 0x7C00;
+
+pub const fn is_device(id: u16) -> bool {
+    id & MONSTER_BIT == 0 && id >= DEVICE_BASE
+}
+
+/// A device's record: health in 31sts (31 for one nothing can hit), which row of the pack's
+/// devices it is (7 bits), and whether it is armed (a trap that is ready; anything at work).
+pub fn device_bits(hp31: u8, kind: u8, armed: bool) -> u16 {
+    (hp31 as u16 & 31) | (kind as u16 & 127) << 5 | (armed as u16) << 12
+}
 
 pub const VF_HOSTILE: u8 = 1;
 pub const VF_PIERCE: u8 = 2;
@@ -149,6 +162,8 @@ pub const VF_FAR_SHIFT: u8 = 3;
 pub const VF_FAR_MASK: u8 = 7;
 /// A pet's attack or ring: drawn from the pet, a ring coloured by `shot` (1 health, 2 mana).
 pub const VF_PET: u8 = 0x40;
+/// A device's volley or ring: never one of the receiving player's own casts.
+pub const VF_DEVICE: u8 = 0x80;
 
 pub const INPUT_BYTES: usize = 9;
 pub const ENTITY_BYTES: usize = 8;
@@ -342,7 +357,14 @@ impl EntityRec {
     }
     /// Health in 31sts. A character's is sent in 15ths (`char_bits`) and widened here.
     pub fn hp31(&self) -> u8 {
-        if self.is_monster() { (self.bits & 31) as u8 } else { ((self.bits & 15) * 31 / 15) as u8 }
+        if self.is_monster() || self.is_device() { (self.bits & 31) as u8 } else { ((self.bits & 15) * 31 / 15) as u8 }
+    }
+    pub fn is_device(&self) -> bool {
+        is_device(self.id)
+    }
+    /// A device that is armed (see `device_bits`).
+    pub fn armed(&self) -> bool {
+        self.bits & 1 << 12 != 0
     }
     /// A zero-health record for something that left alive (see `GONE_AWAY`), not a death.
     pub fn gone_away(&self) -> bool {
