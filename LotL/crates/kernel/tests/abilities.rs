@@ -227,3 +227,105 @@ fn samurai_dash_exposes_and_death_knight_reap_heals_per_enemy() {
     q.cast(1, 20);
     assert!(with > q.me().hp, "struck {with}, missed {}", q.me().hp);
 }
+
+/// The same scene with the ability item in one of its other styles (1-3).
+fn styled(class: u8, style: u8, back: i32) -> Scene {
+    let mut s = scene(class, back);
+    let c = s.me();
+    c.equip[1] |= lw_kernel::item::Mods { variant: style, ..Default::default() }.pack();
+    assert_eq!(c.ability().name, ability_style(class, style).name);
+    s
+}
+
+#[test]
+fn soldier_cluster_bomb_scatters_bomblets_and_fire_bomb_leaves_fire() {
+    let mut s = styled(SOLDIER, 1, 6);
+    let full = s.mon_hp();
+    s.cast(1, 26);
+    let first = full - s.mon_hp();
+    assert!(first > 0 && s.devices() == 3, "the bomb has burst and three bomblets are in the air: {} devices", s.devices());
+    s.cast(0, 20);
+    let all = full - s.mon_hp();
+    assert!(all > first && s.devices() == 0);
+    println!("soldier cluster bomb: {first} from the first burst, {all} once the three bomblets went off");
+
+    let mut s = styled(SOLDIER, 3, 6);
+    let full = s.mon_hp();
+    s.cast(1, 26);
+    let burst = full - s.mon_hp();
+    assert!(burst > 0 && s.mon_has(status::CURSED) && s.devices() == 1, "burst, Cursed, and fire on the ground");
+    s.cast(0, 60);
+    println!("soldier incendiary: {burst} from the blast, {} more from two seconds of fire", full - s.mon_hp() - burst);
+    assert!(full - s.mon_hp() > burst);
+}
+
+#[test]
+fn soldier_sentry_and_archer_seeker_and_snare() {
+    let mut s = styled(SOLDIER, 2, 5);
+    let full = s.mon_hp();
+    s.cast(1, 90);
+    assert!(s.devices() == 1 && s.mon_hp() < full);
+    println!("soldier sentry: {} damage in three seconds", full - s.mon_hp());
+
+    // Aimed away from the enemy: the arrow turns round and finds it.
+    let mut s = styled(ARCHER, 2, 5);
+    let full = s.mon_hp();
+    s.me().input.aim = 16384;
+    s.cast(1, 90);
+    assert!(s.mon_hp() < full, "the seeker found it");
+    println!("archer seeker: {} damage, fired a quarter turn off target", full - s.mon_hp());
+
+    let mut s = styled(ARCHER, 3, 6);
+    let full = s.mon_hp();
+    s.cast(1, 40);
+    assert!(s.mon_hp() < full && s.mon_has(status::SLOWED));
+    println!("archer snare: {} damage and Slowed", full - s.mon_hp());
+}
+
+#[test]
+fn mage_orbs_bend_time() {
+    let mut s = styled(MAGE, 1, 6);
+    s.cast(1, 12);
+    assert!(s.mon_has(status::TIME_LOCKED));
+    let mut s = styled(MAGE, 2, 6);
+    s.cast(1, 12);
+    assert!(s.mon_has(status::TEMPORAL_SLOW));
+    println!("mage: Stillness gives Time Locked, Slow Time gives Temporal Slow");
+}
+
+#[test]
+fn paladin_auras_follow_and_summoner_styles_call_other_minions() {
+    let mut s = styled(PALADIN, 1, 16);
+    s.cast(1, 3);
+    assert!(s.devices() == 1 && status::has(s.me().smask(), status::BERSERK));
+    // Walk off for two seconds: the aura comes along and still beats.
+    let start = s.me().pos;
+    for _ in 0..60 {
+        s.me().input.mv = Some(0);
+        s.w.step();
+    }
+    let (me, aura) = (s.me().pos, s.w.devices.iter().find(|d| d.live).unwrap().pos);
+    assert!(me.dist2(start) > (tiles(3) as i64).pow(2) && aura.dist2(me) < (tiles(2) as i64).pow(2));
+    assert!(status::has(s.me().smask(), status::BERSERK));
+    println!("paladin: Valor aura followed {} tenths of a tile and kept Berserk up", ((me.dist2(start) as f64).sqrt() / (tiles(1) as f64) * 10.0) as i32);
+
+    let mut s = styled(PALADIN, 3, 12);
+    let c = s.me();
+    c.hp = c.max_hp() / 2;
+    let low = c.hp;
+    s.cast(1, 62);
+    assert!(s.me().hp > low && status::has(s.me().smask(), status::ARMORED));
+    println!("paladin: Warding aura mended {} in two seconds, Armored", s.me().hp - low);
+
+    for (style, limit) in [(1u8, 5usize), (2, 1), (3, 2)] {
+        let mut s = styled(SUMMONER, style, 5);
+        let full = s.mon_hp();
+        for _ in 0..limit + 1 {
+            s.me().ability_cd = 0;
+            s.cast(1, 2);
+        }
+        assert_eq!(s.devices(), limit, "style {style}");
+        s.cast(0, 90);
+        println!("summoner style {style} ({}): {limit} out at most, {} damage in three seconds", ability_style(SUMMONER, style).name, full - s.mon_hp());
+    }
+}

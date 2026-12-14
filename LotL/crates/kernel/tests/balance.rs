@@ -124,6 +124,10 @@ fn ability_styles_swap_from_the_pack() {
     w.step();
     let cost = ability_style(PALADIN, 1).cost as i32;
     assert_eq!(w.chars[id as usize].mp, mp - cost);
+    // The aura's first beat comes the tick after it is cast.
+    w.set_input(id, Input::default());
+    w.step();
+    w.step();
     for c in [id, ally] {
         assert!(lw_kernel::status::has(w.chars[c as usize].smask(), lw_kernel::status::BERSERK));
     }

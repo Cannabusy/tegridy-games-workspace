@@ -92,6 +92,10 @@ pub struct DeviceDef {
     pub burst: Option<Fire>,
     /// Its burst also goes off when its time runs out.
     pub fuse: bool,
+    /// What it leaves when it goes off: a device kind (an earlier row), how many, how far
+    /// round it they land (tenths of a tile) and their power in percent of its own. A cluster
+    /// bomb's bomblets, the fire a fire bomb leaves burning.
+    pub leaves: Option<(u8, u8, u8, u16)>,
     /// The row as written, so a pack saved by a tool keeps it word for word.
     pub src: String,
 }

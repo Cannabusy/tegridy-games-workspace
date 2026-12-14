@@ -142,3 +142,4 @@ decision.
 | 56 | No wire change: shots may `chain` (each jump is a one-bullet volley event with `VF_DEVICE`), abilities may be held and released (`class::charge_step`, predicted by the client) |
 | 57 | No wire change: shot path `beam` (a line, not bullets; clients draw it and stop nothing on it), device motion `seek` (homing), shipped device row `seeker` |
 | 58 | No wire change: status id 34 (Poisoned); player shot 16 `chain-bolt`; class abilities rebuilt on the shared primitives (phase 3 first pass: thrown grenade, drain per enemy, cleanse, decoy, chain lightning, hold-and-release star, wisp, forms) |
+| 59 | No wire change: device rows may leave other devices when they go off (`leaves`), a pulse first beats the tick after placing; ability styles rebuilt for Soldier (Cluster Bomb, Sentry, Incendiary), Archer (Seeker, Snare trap), Paladin (aura devices), Mage (Time Locked, Temporal Slow), Summoner (three minion kinds). |

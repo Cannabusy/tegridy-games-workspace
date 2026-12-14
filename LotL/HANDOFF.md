@@ -2194,3 +2194,21 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - The client predicts nothing for device-only abilities (grenade, wisp): they appear with
   the next snapshot.
 - Tests: `cargo test -p lw-kernel --test abilities` (9).
+
+### 2026-12-14: phase 3, second pass: ability styles on the primitives (protocol 59)
+
+- `DeviceDef.leaves` (world.json `leaves`): when a device goes off it places other devices
+  (a row above its own, so rows cannot loop), thrown out from where it was. `World::deploy_from`.
+- A pulse now first beats the tick after the device is placed (it used to wait one period),
+  so an aura works at once.
+- New rows: `bomblet`, `cluster-bomb`, `fire-bomb`, `swarmling`, `guardian`, `leech-wisp`,
+  `valor-aura`, `warding-aura`. Turret damage 25% to 60%.
+- `class::ABILITY_STYLES`: Soldier (Cluster Bomb, Sentry, Incendiary), Archer (Seeker, Snare
+  trap), Paladin (Valor and Warding as auras that follow), Mage (Stillness = Time Locked,
+  Slow Time = Temporal Slow), Summoner (Swarm, Guardian, Hunger as minions). Style names
+  changed: Soldier "Clusters"/"the Sentry", Archer "Seeking", Mage "Slowing".
+- Tests: `kernel/tests/abilities.rs` (four new, numbers in gameplay.md). 
+- Known limits: small pulses are eaten by Defence at low level (scorch is left at 300% for
+  that reason); the client shows these devices as plain coloured markers until art lands;
+  mark-and-return, absorb shields, channels and secondary attacks are not built.
+- All numbers are placeholders for Austin.

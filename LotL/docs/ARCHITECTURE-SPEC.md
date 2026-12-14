@@ -215,6 +215,10 @@ Completed on `main` (not released):
 - Phase 3, first pass (protocol 58): twelve class abilities moved onto the primitives
   (gameplay.md "Class abilities on the shared primitives"); Poisoned and Bleeding tick on
   monsters; `Ability.leech`, `cleanse`, `on_hold`.
+- Phase 3, second pass (protocol 59): a device may leave other devices (`leaves`: cluster
+  bombs, fire left burning); ability styles of Soldier, Archer, Paladin, Mage and Summoner
+  rebuilt on devices and the temporal effects (gameplay.md "Ability styles on the
+  primitives"). Not built yet: mark-and-return, absorb shields, channels, secondary attacks.
 - Item identity, first step: definition ids (section 3.3).
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).

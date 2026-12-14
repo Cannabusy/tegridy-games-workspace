@@ -252,6 +252,31 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 Unchanged this pass (already matched the directive's direction, or wait for items):
 Rogue, Wizard, Mage, Bard, Archer, Knight, Paladin, Sheriff.
 
+### Ability styles on the primitives (phase 3, second pass, protocol 59)
+
+An ability item's style (1-3) swaps the class ability for another. These five classes had
+styles that were plain copies of each other; they are now built from devices and the
+temporal effects. Recorded 2026-12-14 with a level 1 character against one ordinary monster.
+
+| Class | Style | Built from | Recorded |
+|---|---|---|---|
+| Soldier | Cluster Bomb ("of Clusters") | device `cluster-bomb`, leaves 3 `bomblet` | 120 from the first burst, 210 once the bomblets went off |
+| Soldier | Sentry ("of the Sentry") | device `turret` (15 s, one out) | 120 in 3 s |
+| Soldier | Incendiary ("of Fire") | device `fire-bomb`, leaves `scorch` | 222 and Cursed from the blast, 28 more from 2 s of fire |
+| Archer | Seeker ("of Seeking") | device `seeker` (homing) | 88, fired a quarter turn off target |
+| Archer | Snare ("of Snares") | device `snare-trap` where you aim | 34 and Slowed when stepped on |
+| Paladin | Valor | device `valor-aura` (follows, 8 s) | followed 9.7 tiles, Berserk kept up |
+| Paladin | Warding | device `warding-aura` | 34 health back in 2 s, Armored |
+| Mage | Stillness | status Time Locked (2 s) | given |
+| Mage | Slow Time ("of Slowing") | status Temporal Slow (6 s) | given |
+| Summoner | Swarm | device `swarmling` (5 out) | 116 in 3 s with five out |
+| Summoner | Guardian | device `guardian` (taunts, Armors allies, 1 out) | one out at most |
+| Summoner | Hunger | device `leech-wisp` (fights and mends, 2 out) | 42 in 3 s with two out |
+
+Replaced: Soldier's Flashbang and Smoke, Archer's Haste, Mage's Frenzy. Items already held
+keep their style number, so a "Grenade of Blinding" is now a "Grenade of Clusters".
+Unchanged: Paladin's Swiftness, Archer's Volley, Mage's Curse, and the other classes' styles.
+
 Monsters now really lose health to Bleeding (15% of the hit that caused it, each second,
 through Defence) and Poisoned (25%, past Defence); before this Bleeding did nothing to them.
 The strongest hit counts, they do not add up, and the kill is credited to whoever caused it.
@@ -273,6 +298,7 @@ directive). A device is a content row made of optional parts:
 | `pulse` | `every_ticks`, `radius`, `heal_pct`, `damage_pct`, `ally`, `enemy`, `cleanse` | Heals, hurts, gives effects or removes harmful effects in a radius |
 | `trigger` | `arm_ticks`, `radius` | Once armed, an enemy stepping near sets it off |
 | `burst` + `fuse` | as `fire`, without timing | The volley when set off, or when its time runs out |
+| `leaves` | `device` (a row above this one), `count` 1-8, `scatter` tiles, `power_pct` | What it leaves when it goes off: bomblets thrown out round it, fire on the ground (protocol 59) |
 
 Percentages are of the power it was placed with: the ability's damage (or its heal when it
 has no damage) for a device placed by `Ability.device`. Hits, kills, loot and experience are

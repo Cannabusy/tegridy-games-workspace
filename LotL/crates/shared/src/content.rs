@@ -559,7 +559,7 @@ fn read_form(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::form::Fo
 }
 
 /// world.json's `devices`: see `device.rs`.
-fn read_device(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::device::DeviceDef, String> {
+fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Result<crate::device::DeviceDef, String> {
     use crate::device::*;
     let id = text(o, "id")?;
     let part = |key: &'static str| o.get(key).filter(|v| !matches!(v, Json::Null));
@@ -608,6 +608,13 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::device
             None => None,
         },
         fuse: flag(o, "fuse"),
+        leaves: match part("leaves") {
+            Some(l) => {
+                let at = |e: String| format!("leaves: {e} (a device leaves only a row above its own)");
+                Some((find(earlier, l, "device", "device").map_err(at)? as u8, int(l, "count", 1.0, Some(1), (1, 8)).map_err(at)? as u8, int(l, "scatter", 10.0, Some(0), (0, 80)).map_err(at)? as u8, int(l, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16))
+            }
+            None => None,
+        },
         src: o.write(),
         id,
     };
@@ -752,7 +759,13 @@ impl Content {
 
         let regions = read_regions(world.get("regions"), &enemy_ids)?;
         let weapon_fx = each("world.json", world.get("weapon_fx").unwrap_or(&Json::Null), |o| read_weapon_fx(o, &shot_ids))?;
-        let devices = each("world.json", world.get("devices").unwrap_or(&Json::Null), |o| read_device(o, &shot_ids, &skin_ids))?;
+        let device_rows = world.get("devices").map(Json::items).unwrap_or(&[]);
+        let device_ids: Vec<&str> = device_rows.iter().map(|o| o.get("id").and_then(Json::str).unwrap_or("")).collect();
+        let mut row = 0;
+        let devices = each("world.json", world.get("devices").unwrap_or(&Json::Null), |o| {
+            row += 1;
+            read_device(o, &shot_ids, &skin_ids, &device_ids[..row - 1])
+        })?;
         let forms = each("world.json", world.get("forms").unwrap_or(&Json::Null), |o| read_form(o, &shot_ids, &skin_ids))?;
         let mut content = Content { shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, ..Content::default() };
         content.link()?;

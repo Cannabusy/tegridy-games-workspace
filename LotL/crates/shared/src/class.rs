@@ -511,8 +511,8 @@ pub const STYLES: usize = 3;
 pub const STYLE_NAMES: [[&str; STYLES]; CLASS_COUNT] = [
     ["Valor", "Swiftness", "Warding"],
     ["the Bulwark", "Rallying", "Sundering"],
-    ["Blinding", "Smoke", "Fire"],
-    ["Volleys", "Haste", "Snares"],
+    ["Clusters", "the Sentry", "Fire"],
+    ["Volleys", "Seeking", "Snares"],
     ["Execution", "Quickdraw", "Ricochets"],
     ["Dread", "Blood", "Grasping"],
     ["Siege", "Barbs", "Pinning"],
@@ -525,7 +525,7 @@ pub const STYLE_NAMES: [[&str; STYLES]; CLASS_COUNT] = [
     ["Fury", "Iron", "Thunder"],
     ["Venom", "Nerve Toxin", "Rot"],
     ["Dread", "Blood", "Grasping"],
-    ["Stillness", "Frenzy", "Curses"],
+    ["Stillness", "Slowing", "Curses"],
     ["Shadows", "Flight", "Trickery"],
     ["Storms", "Sparks", "Ruin"],
     ["Swarms", "Guardians", "Hunger"],
@@ -536,9 +536,9 @@ pub const STYLE_NAMES: [[&str; STYLES]; CLASS_COUNT] = [
 pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     // Paladin: the Relic's blessing, three other ways.
     [
-        Ability { name: "Valor", item: "Relic", what: "All nearby go Berserk", cost: 40, cooldown: 90, heal_radius: tiles(5), on_allies: (BERSERK, 40), ..NO_ABILITY },
+        Ability { name: "Valor", item: "Relic", what: "An aura round you: all nearby go Berserk", cost: 40, cooldown: 120, device: "valor-aura", ..NO_ABILITY },
         Ability { name: "Swiftness", item: "Relic", what: "All nearby go Speedy", cost: 30, cooldown: 90, heal_radius: tiles(5), on_allies: (SPEEDY, 50), ..NO_ABILITY },
-        Ability { name: "Warding", item: "Relic", what: "A small heal; all nearby are Armored", cost: 40, cooldown: 90, heal: 15, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
+        Ability { name: "Warding", item: "Relic", what: "An aura round you that mends and Armors", cost: 40, cooldown: 120, heal: 15, device: "warding-aura", ..NO_ABILITY },
     ],
     // Knight.
     [
@@ -548,15 +548,15 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Soldier.
     [
-        Ability { name: "Flashbang", item: "Grenade", what: "A blast that stuns and Weakens", cost: 35, cooldown: 75, shot: FRAG_SHARD, shots: 10, spread: 0, dmg: 15, dmg_per_level: 2, stun: 75, reach: tiles(7), on_hit: (WEAK, 40), ..NO_ABILITY },
-        Ability { name: "Smoke", item: "Grenade", what: "You go Speedy", cost: 25, cooldown: 120, on_self: (SPEEDY, 50), ..NO_ABILITY },
-        Ability { name: "Incendiary", item: "Grenade", what: "A bigger blast that Curses", cost: 45, cooldown: 60, shot: FRAG_SHARD, shots: 18, spread: 0, dmg: 45, dmg_per_level: 6, reach: tiles(7), on_hit: (CURSED, 30), ..NO_ABILITY },
+        Ability { name: "Cluster Bomb", item: "Grenade", what: "Bursts, then scatters three bomblets", cost: 40, cooldown: 60, dmg: 40, dmg_per_level: 5, reach: tiles(7), device: "cluster-bomb", ..NO_ABILITY },
+        Ability { name: "Sentry", item: "Grenade", what: "A turret that stands and shoots", cost: 40, cooldown: 120, dmg: 40, dmg_per_level: 5, reach: tiles(2), device: "turret", ..NO_ABILITY },
+        Ability { name: "Incendiary", item: "Grenade", what: "A blast that Curses and leaves fire", cost: 45, cooldown: 60, dmg: 45, dmg_per_level: 6, reach: tiles(7), device: "fire-bomb", ..NO_ABILITY },
     ],
     // Archer.
     [
         Ability { name: "Volley", item: "Quiver", what: "Five arrows in a fan", cost: 35, cooldown: 45, shot: HEAVY_ARROW, shots: 5, spread: deg(9), dmg: 60, dmg_per_level: 7, ..NO_ABILITY },
-        Ability { name: "Haste", item: "Quiver", what: "You go Berserk", cost: 30, cooldown: 120, on_self: (BERSERK, 50), ..NO_ABILITY },
-        Ability { name: "Snare", item: "Quiver", what: "A heavy arrow that Slows", cost: 30, cooldown: 60, shot: HEAVY_ARROW, shots: 1, dmg: 70, dmg_per_level: 8, stun: 30, on_hit: (SLOWED, 40), ..NO_ABILITY },
+        Ability { name: "Seeker", item: "Quiver", what: "An arrow that hunts the nearest enemy", cost: 30, cooldown: 30, dmg: 90, dmg_per_level: 10, reach: tiles(1), device: "seeker", ..NO_ABILITY },
+        Ability { name: "Snare", item: "Quiver", what: "A trap where you aim that Slows", cost: 30, cooldown: 60, dmg: 70, dmg_per_level: 8, reach: tiles(7), device: "snare-trap", ..NO_ABILITY },
     ],
     // Gunslinger.
     [
@@ -632,8 +632,8 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Mage.
     [
-        Ability { name: "Stillness", item: "Orb", what: "A wide ring where you aim that pins (Paralyzed)", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 16, spread: 0, dmg: 14, dmg_per_level: 2, reach: tiles(8), on_hit: (PARALYZED, 20), ..NO_ABILITY },
-        Ability { name: "Frenzy", item: "Orb", what: "You go Berserk", cost: 35, cooldown: 90, on_self: (BERSERK, 50), ..NO_ABILITY },
+        Ability { name: "Stillness", item: "Orb", what: "A wide ring where you aim that Time Locks", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 16, spread: 0, dmg: 14, dmg_per_level: 2, reach: tiles(8), on_hit: (crate::status::TIME_LOCKED, 20), ..NO_ABILITY },
+        Ability { name: "Slow Time", item: "Orb", what: "A ring where you aim that slows time for enemies", cost: 35, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 20, dmg_per_level: 2, reach: tiles(8), on_hit: (crate::status::TEMPORAL_SLOW, 60), ..NO_ABILITY },
         Ability { name: "Curse", item: "Orb", what: "A ring where you aim that Curses", cost: 40, cooldown: 60, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(8), on_hit: (CURSED, 40), ..NO_ABILITY },
     ],
     // Witch.
@@ -650,9 +650,9 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Summoner.
     [
-        Ability { name: "Swarm", item: "Mace", what: "A wide burst of spirits where you aim", cost: 40, cooldown: 50, shot: STAFF_WAVE, shots: 16, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(6), ..NO_ABILITY },
-        Ability { name: "Guardian", item: "Mace", what: "All nearby are Armored", cost: 35, cooldown: 90, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
-        Ability { name: "Hunger", item: "Mace", what: "Spirits that feed: a burst where you aim, and a heal", cost: 40, cooldown: 75, heal: 25, heal_radius: tiles(1), shot: STAFF_WAVE, shots: 10, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(6), ..NO_ABILITY },
+        Ability { name: "Swarm", item: "Mace", what: "Calls a small quick spirit; five at most", cost: 25, cooldown: 30, dmg: 30, dmg_per_level: 3, reach: tiles(2), device: "swarmling", ..NO_ABILITY },
+        Ability { name: "Guardian", item: "Mace", what: "Calls a guardian that draws enemies and Armors allies", cost: 45, cooldown: 150, reach: tiles(2), device: "guardian", ..NO_ABILITY },
+        Ability { name: "Hunger", item: "Mace", what: "Calls a wisp that fights and mends; two at most", cost: 40, cooldown: 75, dmg: 30, dmg_per_level: 3, reach: tiles(2), device: "leech-wisp", ..NO_ABILITY },
     ],
     // Samurai.
     [

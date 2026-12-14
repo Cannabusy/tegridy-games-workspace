@@ -59,9 +59,14 @@ impl World {
     /// Put a device of `kind` into the world for `owner`, at `at` (a thrown one flies there
     /// from the owner). Returns its slot, or None if it cannot stand there.
     pub fn deploy(&mut self, owner: u32, kind: u8, at: V2, power: i32, gear: DefId) -> Option<u32> {
+        let from = self.chars.get(owner as usize)?.pos;
+        self.deploy_from(owner, kind, from, at, power, gear)
+    }
+
+    /// The same, from anywhere: what a device leaves starts where the device was.
+    fn deploy_from(&mut self, owner: u32, kind: u8, from: V2, at: V2, power: i32, gear: DefId) -> Option<u32> {
         let content = self.content.clone();
         let def = content.devices.get(kind as usize)?;
-        let from = self.chars.get(owner as usize)?.pos;
         // As far toward the spot as the ground is open: nothing lands inside a wall.
         let (aim, want) = (from.angle_to(at), from.dist2(at));
         let mut to = from;
@@ -237,6 +242,7 @@ impl World {
             return;
         }
         let (content, tick, town) = (self.content.clone(), self.tick, self.town);
+        let mut left: Vec<(Device, (u8, u8, u8, u16))> = Vec::new();
         for i in 0..self.devices.len() {
             let mut d = self.devices[i];
             if !d.live {
@@ -276,6 +282,7 @@ impl World {
                 if let (Some(p), true) = (def.pulse, def.trigger.is_some() || def.burst.is_none()) {
                     self.device_pulse(&d, &p);
                 }
+                left.extend(def.leaves.map(|l| (d, l)));
             }
             if off {
                 self.devices[i].live = false;
@@ -303,9 +310,10 @@ impl World {
                     d.pos = move_step(d.pos, Some(d.pos.angle_to(c.pos)), c.speed().max(MON_SPEED) * 11 / 10, &self.terrain);
                 }
             }
-            // A trap's pulse waits for the trap; any other pulse beats on its own clock.
+            // A trap's pulse waits for the trap; any other pulse beats on its own clock, the first
+            // beat the tick after it is placed.
             if let (Some(p), None) = (def.pulse, def.trigger) {
-                if age > 0 && (age - def.flight as u32) % p.period as u32 == 0 {
+                if age > def.flight as u32 && (age - def.flight as u32 - 1) % p.period as u32 == 0 {
                     self.device_pulse(&d, &p);
                 }
             }
@@ -328,6 +336,13 @@ impl World {
                 self.taunts.push(d.pos);
             }
             self.targets += (def.hp > 0) as u32;
+        }
+        // What went off leaves its own behind: evenly round it, the first toward where it flew.
+        for (d, (kind, count, scatter, pct)) in left {
+            for k in 0..count as u32 {
+                let at = d.pos.step(d.heading.wrapping_add((k * 65536 / count as u32) as u16), tenths(scatter as i32) as i64);
+                self.deploy_from(d.owner, kind, d.pos, at, d.power * pct as i32 / 100, d.gear);
+            }
         }
     }
 }

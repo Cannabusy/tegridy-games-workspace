@@ -105,7 +105,7 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    Protocol 57: beams (shot path) and homing (seeking devices).
    Open: secondary attacks, enemy-owned devices (phase 4), per-encounter projectile budgets, form looks for other players (needs art and a
    wire field), dev-client pages to place and edit devices and forms.
-3. **Class abilities** (in progress). First pass on main (protocol 58): twelve classes on
+3. **Class abilities** (in progress). Second pass on main (protocol 59: styles of Soldier, Archer, Paladin, Mage, Summoner on devices and temporal effects; a device may leave others). First pass (protocol 58): twelve classes on
    the shared primitives (gameplay.md "Class abilities on the shared primitives"). Open:
    the ability styles reviewed class by class; Soldier's chained explosives and tactical
    support styles; Summoner archetypes per mace; Paladin auras as devices; Archer special
