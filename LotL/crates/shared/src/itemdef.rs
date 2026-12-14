@@ -87,9 +87,11 @@ fn from_code(d: DefId) -> Option<ItemDef> {
 }
 
 impl Registry {
-    /// Every design the code can make, as rows.
+    /// Every design the code can make, as rows, and the retired families' gear (which old
+    /// saves may still hold) as `retired` rows.
     pub fn generated() -> Registry {
-        Registry::of(item::all_defs().into_iter().filter_map(from_code).collect())
+        let retired = item::retired_defs().into_iter().filter_map(from_code).map(|d| ItemDef { retired: true, ..d });
+        Registry::of(item::all_defs().into_iter().filter_map(from_code).chain(retired).collect())
     }
 
     fn of(mut defs: Vec<ItemDef>) -> Registry {
@@ -113,7 +115,7 @@ impl Registry {
         let code = Registry::generated();
         let mut defs = self.defs.clone();
         for d in &mut defs {
-            d.retired = code.get(d.def).is_none();
+            d.retired = code.get(d.def).is_none_or(|c| c.retired);
         }
         defs.extend(code.defs.iter().filter(|d| self.get(d.def).is_none()).cloned());
         Registry::of(defs)
@@ -192,10 +194,10 @@ impl Registry {
     /// row the code no longer makes must say `retired`.
     pub fn check_against_code(&self) -> Result<(), String> {
         let code = Registry::generated();
-        if let Some(missing) = code.defs.iter().find(|d| self.get(d.def).is_none_or(|r| r.retired)) {
+        if let Some(missing) = code.defs.iter().find(|d| self.get(d.def).is_none_or(|r| r.retired && !d.retired)) {
             return Err(format!("items.json: \"{}\" ({}) is in the game but not in the registry; run `lotl --item-registry <content folder>`", missing.key, missing.def));
         }
-        if let Some(gone) = self.defs.iter().find(|d| !d.retired && code.get(d.def).is_none()) {
+        if let Some(gone) = self.defs.iter().find(|d| !d.retired && code.get(d.def).is_none_or(|c| c.retired)) {
             return Err(format!("items.json: \"{}\" ({}) is no longer in the game; mark it \"retired\": true (its number is never reused)", gone.key, gone.def));
         }
         Ok(())

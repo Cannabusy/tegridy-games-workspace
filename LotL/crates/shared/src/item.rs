@@ -1547,6 +1547,13 @@ pub fn all_defs() -> Vec<DefId> {
     out
 }
 
+/// Gear of the retired families (a retired class's weapon and ability): nothing makes it any
+/// more, but a piece in an old save, bank or Market offer still loads, so each keeps its
+/// number and a `retired` row in the registry.
+pub fn retired_defs() -> Vec<DefId> {
+    (1..=MAX_ID).filter(|&id| item(gear_of(id)).is_some_and(|it| it.slot < RING && it.id == id && it.wearers().is_empty())).map(|id| def_id(gear_of(id))).collect()
+}
+
 /// Every plain piece of gear there is: each id, the T7-T10 (rings T4-T5) on the top ids, and
 /// every Untiered item. For catalogues.
 pub fn all_gear() -> Vec<Gear> {

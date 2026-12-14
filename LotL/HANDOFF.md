@@ -2515,3 +2515,7 @@ docs/asset-mapping.md "Food icons".
   that load an edited pack go in their own file (`kernel/tests/item_rows.rs`).
 - Fixed: the item catalogue computed Untiered weapon damage from tier 11 instead of its power.
 - Tooltips "Damage +N%" follow `power`.
+- Compatibility audit (same day, no protocol change): `persist.rs` test
+  `every_design_survives_a_save_the_bank_the_forge_and_the_market`. It found the retired
+  families' 24 pieces without registry rows: `item::retired_defs`, rows written `retired`.
+  `Registry::generated()` now includes them, so filter `!retired` where only live designs are meant.

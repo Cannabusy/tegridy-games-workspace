@@ -164,6 +164,11 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   (`itemdef::use_stats` at pack load; the rows of the pack loaded last are in force). Changing
   a formula in the code no longer changes existing items: edit the rows. Effects and passives
   are data already as one-piece set rows (`world.json` `sets`, section on sets).
+- **Retired gear has rows** (2026-12-14): the 24 pieces of the retired families (Baton,
+  Shield, Bolt Pouch) still load from old saves, so `item::retired_defs` lists them and the
+  registry holds them as `retired` rows (736 rows: 712 live). The compatibility audit test
+  (`server/src/persist.rs`) walks every design through a save line, the bank, the forge, a
+  reroll and a Market offer, and every 11-bit id an old save could hold.
 - Not built: shot patterns in the file (a weapon still fires its class's or family's
   pattern), instance ids and the ledger entries that use them, definition versions doing
   anything beyond being recorded. Anything that needs to name a design uses `DefId` or its

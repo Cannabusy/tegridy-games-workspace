@@ -324,6 +324,84 @@ pub fn saver(path: PathBuf) -> Sender<String> {
 mod tests {
     use super::*;
 
+    /// The compatibility audit (integration review, register item 8): every design the game
+    /// has, as a rolled copy or a stack, comes back bit for bit from a save line (worn, pack,
+    /// bank), keeps its design number through the forge and a reroll, lists on the Market as
+    /// the same design, and names a live row of `items.json`. And every id an old save could
+    /// hold still reads as an item with a row.
+    #[test]
+    fn every_design_survives_a_save_the_bank_the_forge_and_the_market() {
+        use lw_kernel::{exchange, item, town};
+        let reg = lw_kernel::content::Content::shipped().items;
+        let live: Vec<_> = reg.defs.iter().filter(|d| !d.retired).collect();
+        assert!(live.len() > 600);
+        let (mut rolled, mut stacked, mut listed) = (0, 0, 0);
+        for (n, chunk) in live.chunks(item::PACK_SLOTS).enumerate() {
+            let mut s = Saved { name: "Audit".into(), account: "audit".into(), class: 1, ..Saved::default() };
+            let mut copies = Vec::new();
+            for (k, d) in chunk.iter().enumerate() {
+                let plain = item::def_gear(d.def);
+                let it = item::item(plain).unwrap_or_else(|| panic!("{} is no item", d.key));
+                assert_eq!((item::def_id(plain), item::def_key(d.def).as_deref()), (d.def, Some(d.key.as_str())));
+                let copy = if it.slot <= item::RING {
+                    // Up the rarities at the forge, then a reroll at the table: still this design.
+                    let mut g = plain;
+                    for r in 0..3 {
+                        g = item::forge_rarity(g, 7 + r + d.def as u64);
+                        assert_eq!(item::def_id(g), d.def, "{} after the forge", d.key);
+                    }
+                    g = item::reroll(g, 99 + d.def as u64);
+                    rolled += (g != plain) as u32;
+                    g
+                } else if matches!(it.slot, item::MATERIAL | item::RESOURCE | item::FOOD) {
+                    stacked += 1;
+                    item::with_stack(plain, 5 + k as u32)
+                } else {
+                    plain
+                };
+                assert_eq!(item::def_id(copy), d.def, "{}", d.key);
+                s.pack[k] = copy;
+                copies.push((d, copy));
+            }
+            s.equip = std::array::from_fn(|k| copies.get(k).map_or(0, |c| c.1));
+            s.vault = copies.iter().map(|c| c.1).chain([0, 0]).collect();
+            // What the Market holds for each: the plain thing, the same design.
+            for (slot, (d, copy)) in copies.iter().enumerate() {
+                let code = town::plain(*copy);
+                if !town::tradeable(code) {
+                    continue;
+                }
+                if code & town::STACKABLE == 0 {
+                    assert_eq!(item::def_id(code), d.def, "{} listed", d.key);
+                }
+                listed += 1;
+                let o = exchange::Offer { code, buy: slot % 2 == 0, qty: 3, done: 1, price: 50, value: 50, gold: 0, items: 1, aborted: false };
+                assert_eq!(exchange::offer_parse(&exchange::offer_text(&o)), Some(o));
+                if s.offers.len() < 8 {
+                    s.offers.push((s.offers.len(), o));
+                }
+            }
+            let back = parse(line(&s).trim_end_matches('\n')).unwrap_or_else(|| panic!("save {n} did not read back"));
+            assert_eq!(back, s, "save {n}");
+        }
+        assert!(rolled > 400 && stacked > 20 && listed > 600, "{rolled} rolled, {stacked} stacked, {listed} listed");
+        // Any id an old save could hold: if the game still reads it as an item, its design
+        // has a row (old blades read as swords, retired families keep theirs).
+        let (mut old, mut retired) = (0, 0);
+        for id in 1..=item::MAX_ID {
+            let g = item::gear_of(id);
+            if let Some(it) = item::item(g) {
+                old += 1;
+                let d = item::def_id(it.gear());
+                let row = reg.get(d).unwrap_or_else(|| panic!("id {id} ({}) reads as design {d}, which has no row", it.name()));
+                // Only a retired family's gear has a retired row, and nobody can wear it.
+                assert_eq!(row.retired, it.slot < item::RING && it.wearers().is_empty(), "{}", row.key);
+                retired += row.retired as u32;
+            }
+        }
+        assert!(old > 400 && retired == 24, "{old} ids read, {retired} retired");
+    }
+
     #[test]
     fn prestige_field_reads_leniently() {
         assert_eq!(parse_prestige("1,2,x,0,0,0,0,3"), [1, 2, 0, 0, 0, 0, 0, 3]);
