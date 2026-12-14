@@ -301,6 +301,44 @@
       "kind": "measured",
       "source": "docs/main-chat-work-log.md#16. Instance plan stage D2: twenty danger rings, realms twice as wide (M3, M8, M4), 2026-12-14 (protocol 101)",
       "measured_at": "2026-12-14; fails the bots check's 8 ms p99 line (log notes it failed before D2 too); next cut planned before stage L load test"
+    },
+    {
+      "value": {
+        "players": [
+          100,
+          250,
+          500,
+          1000
+        ],
+        "avg_ms": [
+          2.21,
+          7.42,
+          19.1,
+          53.19
+        ],
+        "p95_ms": [
+          2.5,
+          8.08,
+          21.95,
+          61.11
+        ],
+        "p99_ms": [
+          2.73,
+          8.8,
+          23.79,
+          64.28
+        ],
+        "max_ms": [
+          7.19,
+          11.01,
+          50.51,
+          73.09
+        ],
+        "budget_ms": 33.3
+      },
+      "kind": "measured",
+      "source": "docs/stability-pass-load-report.md (kernel/tests/stress.rs::load_report)",
+      "measured_at": "2026-12-14, 4-core build machine, one world, built-in AI players, World::step only (no networking)"
     }
   ],
   "latest_status": {
@@ -309,10 +347,15 @@
     "source": "docs/main-chat-work-log.md#16. Instance plan stage D2: twenty danger rings, realms twice as wide (M3, M8, M4), 2026-12-14 (protocol 101)"
   },
   "p95": {
-    "value": null,
-    "kind": "unknown",
-    "source": null,
-    "note": "no p95 figures recorded anywhere in docs; only mean and p99"
+    "value": {
+      "100": 2.5,
+      "250": 8.08,
+      "500": 21.95,
+      "1000": 61.11
+    },
+    "kind": "measured",
+    "source": "docs/stability-pass-load-report.md",
+    "note": "World::step only; 1,000 players a world is over the 33.3 ms budget today"
   },
   "ram_at_full_world_post_D2": {
     "value": null,

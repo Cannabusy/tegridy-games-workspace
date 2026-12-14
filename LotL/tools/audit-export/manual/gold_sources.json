@@ -3,7 +3,8 @@
     "repo": "LotL",
     "commit": "f22b704",
     "audited_on": "2026-12-14",
-    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/.",
+    "updated_for": "Stability pass, 2026-12-14 (Austin's rulings 22:03 UTC; register 3 S1-S22)"
   },
   "currency": {
     "name": "Gold (coins)",
@@ -205,7 +206,8 @@
         "crates/server/src/characters.rs::Owners::claim_daily",
         "crates/shared/src/journey.rs::calendar_reward"
       ],
-      "note": "A full pack only drops the extra item: gold and points are retried alone (login_day)."
+      "note": "A full pack only drops the extra item: gold and points are retried alone (login_day).",
+      "telemetry": "Counted in econ gold_made and the new calendar_gold column of economy.tsv (stability pass S12)."
     },
     {
       "id": "daily_missions",
@@ -574,7 +576,7 @@
       "eligibility": "Requested by an account in admins.txt (DEFAULT_ADMIN 'cannabis' when no list exists); target is any online player",
       "repeatability": "Unlimited",
       "account_restrictions": "Admins only",
-      "ledger_path": "ledger.gold_minted; NOT in econ gold_made, and the recipient is NOT marked as a tester (AD_ITEM, AD_GIVE and AD_GOD do mark testers), so whatever the gold buys later is counted as legitimate activity.",
+      "ledger_path": "World::admin_gold: ledger.gold_minted and Econ.admin_gold (economy.tsv 'admin' line), never in player gold_made; the receiver is marked a tester (stability pass S11).",
       "code_refs": [
         "crates/server/src/game.rs::admin_request (AD_GOLD)",
         "crates/server/src/admin.rs::DEFAULT_ADMIN",
@@ -600,7 +602,8 @@
         "crates/server/src/game.rs::admin_request (AD_GIVE, AD_ITEM)",
         "crates/kernel/src/econ.rs::World::mark_tester"
       ],
-      "note": "AD_ITEM excludes only POTION and MATERIAL slots; the COINS id would produce a zero-coin stack (coins_of = 0). No gold is created that way."
+      "note": "AD_ITEM excludes only POTION and MATERIAL slots; the COINS id would produce a zero-coin stack (coins_of = 0). No gold is created that way.",
+      "telemetry": "Items given are counted in Econ.admin_items (stability pass S11)."
     },
     {
       "id": "old_save_migration",

@@ -3,7 +3,8 @@
     "repo": "LotL",
     "commit": "f22b704",
     "audited_on": "2026-12-14",
-    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/.",
+    "updated_for": "Stability pass, 2026-12-14 (Austin's rulings 22:03 UTC; register 3 S1-S22)"
   },
   "overview": {
     "summary": "OSRS Grand Exchange style order book (Exchange) inside each World. Offers escrow on placing, match immediately at the resting offer's price (best price, then oldest), keep trading while the owner is offline, and wait in the slot to be collected. A second, older order book (kernel/src/market.rs, Market) only remains for residents' learned prices and the conservation audit; nothing places orders in it any more.",
@@ -62,7 +63,7 @@
     "crates/kernel/src/exchange.rs::Exchange::restore"
   ],
   "price_precision": {
-    "unit": "whole gold per item, i64 in the kernel; u32 on the wire (TradeReq.price)",
+    "unit": "whole gold per item, i64 in the kernel; u64 on the wire since protocol 107 (TradeReq.price, OfferRec.price, quote bid/ask/last/guide)",
     "min": 1,
     "max": 2000000000,
     "refs": [
@@ -74,7 +75,7 @@
     "value": 10000,
     "ref": "crates/shared/src/town.rs::MAX_QTY"
   },
-  "max_balances": "Bank i64 without a cap; pack coin stacks COIN_MAX each (gold_sources.json currency). Takings are paid to the bank on Collect, so a sale can never overflow a pack stack.",
+  "max_balances": "Bank i64 without a cap (tested at i64::MAX/4 with a 4 trillion gold fill: kernel/tests/stress.rs::extremes_hold); pack coin stacks COIN_MAX each. Takings are paid to the bank on Collect.",
   "currency_escrow": {
     "rule": "A buy offer takes price x qty from the purse (bank first, then pack coins, all-or-nothing, Character::pay) when placed. Held as Offer.held_gold until it trades; a buyer whose limit is above the trade price gets the difference back in the slot.",
     "code_refs": [
@@ -183,7 +184,9 @@
     "Every coin is minted or burned only through World.ledger; World::audit checks holdings (purses, bag coins, legacy Market escrow, Exchange held gold and stacks) against minted - burned; harness audit runs in tests",
     "An account is held by one world at a time (store.rs holder line, wants/hand-over under a lock)",
     "Saves are journalled whole-file batches",
-    "Gear instance ids (copies.rs) with quarantine of duplicates found in saves (Store::duplicate_ids, items.log). The Market itself holds no instances: listing ends an id, buying mints a new one"
+    "Gear instance ids (copies.rs) with quarantine of duplicates found in saves (Store::duplicate_ids, items.log). The Market itself holds no instances: listing ends an id, buying mints a new one",
+    "Stability pass: escrow is restored on every restore path (restore_trade, Exchange::restore_closed); an account handed to another world goes through the saver first (no copy on two worlds); a take-over reads only whole batches; barter re-checks both sides at finish; tested by kernel/tests/economic_integrity.rs and the random-abuse test kernel/tests/asset_paths.rs",
+    "Repeated or malformed offers take nothing (test duplicated_and_malformed_market_requests_take_nothing); per-tick input cap and the 300/s flood disconnect stay. No economic limit added."
   ],
   "duplicate_prevention_refs": [
     "crates/kernel/src/world.rs::World::audit",
@@ -205,25 +208,23 @@
   },
   "admin_transactions": {
     "status": "unimplemented",
-    "detail": "No admin request touches the Exchange (no admin cancel, refund, listing removal or price set). Admins can give gold (AD_GOLD) and items (AD_GIVE/AD_ITEM) directly.",
+    "detail": "No admin request touches the Exchange (no admin cancel, refund, listing removal or price set). Admins can give gold (AD_GOLD) and items (AD_GIVE/AD_ITEM) directly. Since the stability pass admin gold is counted apart (Econ admin_gold, economy.tsv 'admin' line) and its receiver is marked a tester.",
     "code_refs": [
       "crates/server/src/game.rs::admin_request"
     ]
   },
   "transaction_history": {
-    "status": "unimplemented",
-    "detail": "No per-trade record is kept or written. What exists: each Offer's running value/done (average price), Book.last and Book.volume since server start (board), Exchange.traded totals, econ market_units/market_gold per mode in economy.tsv every 600 s, and items.log 'gone'/'made' instance events at listing/collect.",
+    "status": "implemented (stability pass S14)",
+    "detail": "Every fill is an exchange::Trade (tick, code, qty, price, tax, buyer, seller), kept up to TRADES_KEPT (100,000; older ones counted in trades_dropped). The server appends them to market-trades.tsv every second.",
     "code_refs": [
-      "crates/kernel/src/exchange.rs::Offer",
-      "crates/kernel/src/exchange.rs::Exchange::board",
-      "crates/kernel/src/econ.rs::Counts",
-      "crates/server/src/game.rs::item_log_text"
+      "crates/kernel/src/exchange.rs::Trade",
+      "crates/server/src/market_log.rs"
     ]
   },
   "price_history_and_guides": {
     "price_history": {
-      "status": "unimplemented",
-      "detail": "No price history is stored (economy.md: not needed, Austin 2026-12-12)."
+      "status": "implemented (stability pass S14)",
+      "detail": "market-prices.tsv gets one line per traded item each hour: trades, units, gold, low, high, average, last, guide (server/src/market_log.rs::Prices)."
     },
     "guide_seed": "First time a code is offered: town::price_in(code) (its default worth), at least 1 (World::seed_guide). A trade only nudges an existing guide.",
     "per_trade_nudge": "guide += clamp((price - guide)/10, -max(guide/20,1), +max(guide/20,1)); a zero step moves 1 toward the price (exchange::nudge). Not clamped to the 1/4..4x band.",
@@ -261,7 +262,8 @@
       "POTION items": 100,
       "TOKEN (Gold Pouch, Bank Expansion)": 2,
       "ELIXIR": 40,
-      "everything else (gear, plans, ...)": 8
+      "equipment (WEAPON, ABILITY, ARMOR, RING)": "no limit (Austin: unrestricted player trading); QuoteRec.limit = NO_LIMIT",
+      "other non-stackables (plans, tokens covered above, ...)": 8
     },
     "scaling_knob": {
       "key": "buy_limits",

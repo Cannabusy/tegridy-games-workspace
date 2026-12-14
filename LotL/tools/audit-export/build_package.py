@@ -30,6 +30,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import re
 import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -68,6 +69,7 @@ def main():
     ap.add_argument("--out", default=str(LOTL / "target" / "audit"))
     ap.add_argument("--no-calc", action="store_true", help="use an existing tools/drop-calc/drop-calc.html")
     ap.add_argument("--telemetry", help="an economy.tsv from the live server (economy telemetry)")
+    ap.add_argument("--tests", help="output of `cargo test --release --workspace` at this commit (integrity regression results)")
     a = ap.parse_args()
     out_root = pathlib.Path(a.out)
     pkg = out_root / NAME
@@ -326,11 +328,36 @@ def main():
             x2["display_name"] = next(d["name"] for d in dcode if d["id"] == x["opens_dungeon"]) + " Key"
         x2["acquisition"] = srcs
         x2["tradeable_between_modes"] = True if x.get("tradeable_market") else None
+        # Stability pass rulings: no equipment buy limit, insurance removed.
+        if x2.get("market_buy_limit_4h") == 4294967295:
+            x2["market_buy_limit_4h"] = None
+            x2["market_buy_limit_note"] = "no limit on equipment (Austin, 2026-12-14)"
+        for k in ("insurable", "insurance_cost"):
+            x2.pop(k, None)
         items_out.append(x2)
 
     # ---- write the package ------------------------------------------------------------
     print("3. package files", flush=True)
     dump(pkg / "items.json", items_out)
+    # Item utility benchmarks: every obtainable weapon, ability, armor and ring (theoretical, from code).
+    stats = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"]
+    rows = ["def_id,name,slot,tier,classes,set," + ",".join(stats) + ",reference_price,acquisition_types,measurement"]
+    for x in items_out:
+        if x["slot"] in ("weapon", "ability", "armor", "ring") and x["acquisition_status"] == "obtainable":
+            bs = x.get("base_stats") or {}
+            types = "|".join(sorted({a["type"] for a in x["acquisition"]}))
+            setn = (x.get("set") or {}).get("name", "") if isinstance(x.get("set"), dict) else ""
+            rows.append(",".join(['%s' % x["def_id"], '"%s"' % x["name"].replace('"', "'"), x["slot"], x.get("tier_label", ""), str(len(x.get("compatible_classes") or [])), '"%s"' % setn] + [str(bs.get(k, 0)) for k in stats] + [str(x.get("reference_price") or ""), types, "theoretical: base stats from code; weapon and ability damage per class and tier in combat_benchmarks.csv"]))
+    (pkg / "item_utility_benchmarks.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    # Named-item acquisition paths: every Untiered or set item that can be obtained.
+    rows = ["def_id,name,slot,tier,set,acquisition_status,paths"]
+    for x in items_out:
+        named = x.get("untiered") or isinstance(x.get("set"), dict)
+        if named and x["slot"] in ("weapon", "ability", "armor", "ring") and not x["retired"]:
+            setn = x["set"]["name"] if isinstance(x.get("set"), dict) else ""
+            paths = " | ".join(f"{a['type']}: {a['detail']}" if isinstance(a['detail'], str) else f"{a['type']}: {json.dumps(a['detail'])}" for a in x["acquisition"])
+            rows.append(",".join(['%s' % x["def_id"], '"%s"' % x["name"].replace('"', "'"), x["slot"], x.get("tier_label", ""), '"%s"' % setn, x["acquisition_status"], '"%s"' % paths.replace('"', "'")]))
+    (pkg / "named_item_acquisition_paths.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
     (pkg / "item_variants.csv").write_text(C["item_variants"], encoding="utf-8")
     dump(pkg / "item_effects.json", {"enchantments": C["enchantments"]["enchantments"], "rarities": C["enchantments"]["rarities"], "max_grade_by_tier": C["enchantments"]["max_grade_by_tier"], "rarity_roll_odds_pct": C["enchantments"]["rarity_roll_odds_pct"], "loot_effect_cap_pct": C["enchantments"]["loot_effect_cap_pct"], "set_effects": "see sets.json", "per_item_base_stats": "see items.json base_stats"})
     dump(pkg / "enchantments.json", C["enchantments"])
@@ -363,6 +390,19 @@ def main():
     dump(pkg / "battlepass.json", bp)
     shutil.copy(manual / "NOTES_gold_market_death.md", pkg / "notes_gold_market_death.md")
     shutil.copy(manual / "NOTES_encounters.md", pkg / "notes_encounters.md")
+    # Stability pass outputs.
+    for src, dst in [(LOTL / "docs" / "stability-pass-load-report.md", "stability_pass_load_report.md"), (LOTL / "docs" / "stability-pass-p2-investigation.md", "stability_pass_loot_investigation.md"), (LOTL / "docs" / "cross-world-market-requirements.md", "cross_world_market_requirements.md"), (manual / "proposed_changes_and_migrations.md", "proposed_changes_and_migrations.md"), (manual / "balancing_audit_data_needs.md", "balancing_audit_data_needs.md")]:
+        shutil.copy(src, pkg / dst)
+    if a.tests:
+        lines = pathlib.Path(a.tests).read_text(encoding="utf-8", errors="replace").splitlines()
+        res = [l for l in lines if l.startswith("test result:") or l.startswith("     Running ") or "FAILED" in l or "panicked" in l]
+        tot = [0, 0, 0]
+        for l in lines:
+            m = re.match(r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", l)
+            if m:
+                tot = [tot[i] + int(m.group(i + 1)) for i in range(3)]
+        md = [f"# Integrity regression test results", "", f"`cargo test --release --workspace` at this package's commit: **{tot[0]} passed, {tot[1]} failed, {tot[2]} ignored** (ignored: long-running reports run by hand, such as the load report).", "", "Integrity tests: `crates/kernel/tests/economic_integrity.rs`, `asset_paths.rs` (random abuse of every gold and item path), `stress.rs` (extremes, save and reload), `persist.rs`, `server/src/market_log.rs`.", "", "```"] + res + ["```"]
+        (pkg / "integrity_test_results.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     telemetry = {"status": "unavailable", "reason": "No economy.tsv was supplied and the live server (play.tegridy.games) cannot be reached from the build machine. Nothing here is estimated or invented.",
                  "what_exists": {"collector": "kernel/src/econ.rs (written every 10 minutes to economy.tsv on the server)", "excludes": "tester accounts (Character.tester); NOT admin AD_GOLD grants to non-testers (see validation_report)", "known_gap": "calendar gold (World::login_day runs outside World::step) is not counted"},
@@ -443,6 +483,7 @@ def main():
             {"between": "test server vs main", "what": "The test server runs protocol 96. Main adds: Primordial Grove, the story plan, 4 world-event dungeons, realm elites opening higher portals, per-realm instances and waystones, danger rings 11-20 (protocol 101), no Wilderness and one 10 s teleport cooldown (102). Everything in this package describes main."},
             {"between": "drop calculator shipped earlier (45fd3fe) vs main", "what": "The earlier calculator stopped at ring 10, let event dungeons drop as realm portals, lacked realm-elite portals and used its own egg hash. Rebuilt here: rings 1-20, the game's own rolls; kill-for-kill tests against the real World pass."},
             {"between": "docs vs code", "what": "STACK_PRICES in docs differ from town.rs; feat counts and dungeon instance capacity in docs are stale (see notes_*.md and validation_report.md)."},
+            {"between": "earlier package (f22b704, protocol 102) vs this one", "what": "The stability pass changed: death rules (permadeath destroys worn and carried, softcore destroys carried, no bags), insurance removed, no equipment buy limit, shop gear T0-T3, admin and calendar telemetry, Market trade and price history, 64-bit prices (protocol 107), tooltip and key fixes. No price, drop rate or store change. See proposed_changes_and_migrations.md."},
         ],
         "status_vocabulary": {"implemented": "in main's code and reachable in play", "planned": "named in docs/roadmap, not in code", "retired": "kept for old saves, no longer dropped or sold", "disabled": "in code but off (knob 0, flag off)", "admin-only": "only through admin tools; excluded from economy figures", "unimplemented": "proposal with no code"},
     }
@@ -553,12 +594,12 @@ def main():
     missing += [
         {"section": "13 telemetry", "what": "No live economic telemetry", "why": "economy.tsv is on the VPS, which the build machine cannot reach; nothing was estimated", "fix": "copy economy.tsv and rerun with --telemetry"},
         {"section": "14 infrastructure", "what": "VPS specs and monthly cost", "why": "only 'Hostinger KVM 2, Boston' is recorded in the repo", "fix": "add the plan's CPU, RAM, bandwidth and price"},
-        {"section": "14 infrastructure", "what": "p95 tick time", "why": "load tests recorded p50 and p99 only (20 bots: p99 22.6 ms vs the 8 ms budget; 200 empty seats: 10.5 ms a tick, 96 MB)", "fix": "a load test that records p95"},
-        {"section": "11 events", "what": "4 of 8 event bosses have no dungeon", "why": "heartrender, bloom-warden, sun-wyrm and hollow-harvester have none yet (roadmap)", "fix": "dungeon work in progress"},
+        {"section": "14 infrastructure", "what": "Networked load test", "why": "step times are measured (stability_pass_load_report.md, with p95); bytes out, snapshot gaps and memory under networked load are not", "fix": "the bots load test planned in ARCHITECTURE-SPEC 4b"},
+        {"section": "11 events", "what": "1 of 8 event bosses has no dungeon", "why": "Hollow Harvester's dungeon is not built (dungeon work frozen during the stability pass)", "fix": "dungeon work after the pass"},
         {"section": "12 monetization", "what": "No payment backend", "why": "gold packs exist as a table only; the server sells them only with --free-gold", "fix": "not authorized; listed as unimplemented"},
         {"section": "12 monetization", "what": "Membership, premium calendar, cash premium pass, cosmetic store", "why": "proposals only", "fix": "listed as unimplemented in store_config.json"},
-        {"section": "9 gold", "what": "Calendar gold missing from telemetry; admin AD_GOLD does not mark a tester; daily-gold knob pays residents only", "why": "code findings (notes_gold_market_death.md)", "fix": "for Austin's decision; not changed here"},
-        {"section": "10 market", "what": "No transaction or price history", "why": "the Exchange keeps no history; restore_trade drops offers it cannot restore without a record", "fix": "for Austin's decision"},
+        {"section": "9 gold", "what": "Daily-gold knob pays residents only", "why": "code finding 2 (calendar and admin telemetry were fixed in the stability pass)", "fix": "for Austin's decision; not changed here"},
+        {"section": "10 market", "what": "No real trading history yet", "why": "history files exist since the stability pass but no server has run this build", "fix": "collect market-trades.tsv and market-prices.tsv after a play test"},
         {"section": "6 encounters", "what": "Measured clear times exist for some dungeons only", "why": "measured runs cover the dungeons named in encounter_benchmarks.csv; the rest are theoretical", "fix": "more bot runs"},
         {"section": "5 combat", "what": "Combat benchmarks are formula-based", "why": "reference character at level-20 stat caps, no gear stats; group, crowd control and support values are described, not measured", "fix": "measured runs with real loadouts"},
         {"section": "2 items", "what": "Some items lack atlas art", "why": f"{len(icon_missing)} non-retired items fall back to a painted icon", "fix": "art"},

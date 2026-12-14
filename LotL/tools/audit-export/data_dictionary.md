@@ -51,6 +51,14 @@ implemented, planned, retired, disabled, admin-only, unimplemented (see build_in
 | store_config.json | Shop, gold packs (unimplemented payment), proposals marked unimplemented |
 | battlepass.json, missions.json, achievements.json, events.json, progression.json, death_rules.json | Hand-checked sections with code references, plus computed tables |
 | combat_benchmarks.csv | Theoretical DPS and ability values per class, family and tier |
+| item_utility_benchmarks.csv | Every obtainable weapon, ability, armor and ring: base stats, classes, set, reference price, acquisition types (theoretical, from code) |
+| named_item_acquisition_paths.csv | Every Untiered or set item and each way to get it |
+| integrity_test_results.md | Test run at this commit (passed, failed, ignored per test binary) |
+| stability_pass_load_report.md | Measured World::step times at 100-1,000 players (average, P95, P99, max) |
+| stability_pass_loot_investigation.md | P2 loot findings (ring 11-20, Untiered pools, unique rewards); nothing changed |
+| cross_world_market_requirements.md | Requirements for a Market shared by all worlds (design only) |
+| proposed_changes_and_migrations.md | Stability pass changes, save migrations, proposals not made |
+| balancing_audit_data_needs.md | Inputs for the consolidated balancing audit, present and missing |
 | encounter_benchmarks.csv | Measured dungeon runs, kept apart from theoretical rows |
 | economic_telemetry.json | Live telemetry (unavailable in this export) |
 | infrastructure.json | Hosting, tick, capacity, load tests |

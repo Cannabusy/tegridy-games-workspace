@@ -3103,3 +3103,15 @@ Register 3 S21-S22. Report: [docs/stability-pass-load-report.md](docs/stability-
   and quantity, save and reload compared) passes; `load_report` (ignored) times one world.
 - Measured: 500 players average 19 ms a step, 1,000 average 53 ms against the 33 ms budget, so
   the 1,000-a-world target in ARCHITECTURE-SPEC 4b needs its speed work first.
+
+## Stability pass, part 6: cross-world Market requirements, package tooling (2026-12-14, main chat)
+
+Register 3 S23-S24.
+- [docs/cross-world-market-requirements.md](docs/cross-world-market-requirements.md): what one
+  Market shared by all worlds must guarantee (exactly-once fills, real escrow, durability before
+  acknowledgement, deterministic worlds, migration, tests). Design only; two questions for Austin.
+- `tools/audit-export`: manual files updated for Austin's rulings (death rules, insurance
+  removed, no equipment buy limit, telemetry, history, 64-bit prices, load numbers); new package
+  files: item_utility_benchmarks.csv, named_item_acquisition_paths.csv, integrity_test_results.md
+  (`--tests FILE`), stability-pass reports, proposed_changes_and_migrations.md,
+  balancing_audit_data_needs.md. Equipment shows no buy limit; insurance fields dropped.

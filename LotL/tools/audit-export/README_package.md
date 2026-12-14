@@ -16,6 +16,16 @@ Machine-readable exports of the game's items, loot, enemies, classes, crafting, 
 - Admin grants and test activity are kept out of every farming figure.
 - Measured values and theoretical values are labelled and kept apart.
 
+## Stability pass (2026-12-14)
+This build includes the Stability and Economic Integrity Pass. New files:
+- **proposed_changes_and_migrations.md**: what changed, save migrations, and what is proposed but not made.
+- **integrity_test_results.md**: the full test run at this commit, including the integrity, random-abuse and extremes tests.
+- **stability_pass_load_report.md**: measured step times (average, P95, P99, max) at 100 to 1,000 players.
+- **stability_pass_loot_investigation.md**: ring 11-20 loot, the Untiered pools and the unique rewards (findings for decision, nothing changed).
+- **cross_world_market_requirements.md**: requirements for one Market across worlds (design only).
+- **item_utility_benchmarks.csv** and **named_item_acquisition_paths.csv**: every obtainable weapon, ability, armor and ring, and where each named item comes from.
+- **balancing_audit_data_needs.md**: what the consolidated balancing audit has here and what it still lacks.
+
 ## The drop calculator
 `drop-calc.html` opens straight from disk. It runs the game's own loot code (compiled to WebAssembly) for every enemy, boss and dungeon, rings 1-20, all 20 playable classes, Permadeath and Softcore, Fortunate, the Elixir of Fortune, Pet Forager, server loot and materials boosts, every loot knob (0 included) and lair elites. It shows exact per-kill chances, the chance of at least one, expected counts per kill, takes a seed, runs a batch over every enemy and exports CSV and JSON. Its tests kill thousands of monsters in the real game world and check that the calculator gives the same items, kill for kill.
 

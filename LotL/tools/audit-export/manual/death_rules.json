@@ -3,7 +3,8 @@
     "repo": "LotL",
     "commit": "f22b704",
     "audited_on": "2026-12-14",
-    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/.",
+    "updated_for": "Stability pass, 2026-12-14 (Austin's rulings 22:03 UTC; register 3 S1-S22)"
   },
   "which_death": {
     "rule": "A Visitor (player) that is not softcore dies for good (fall_for_good) anywhere and at any level (permadeath_at is always true). A softcore Visitor takes fall_soft. Residents (bots) lose nothing but the material halving and keep their levels.",
@@ -42,8 +43,8 @@
     "status": "implemented",
     "function": "crates/kernel/src/world.rs::World::fall_soft",
     "outcomes": {
-      "equipped_items": "Kept (all worn slots). Insurance on a worn item is used up anyway.",
-      "pack_items": "Destroyed in the step of the death (set to 0), except items with insurance cover (cover used up). Never dropped, so nothing can be picked up.",
+      "equipped_items": "Kept (all worn slots).",
+      "pack_items": "Destroyed in the step of the death (set to 0). Never dropped, so nothing can be picked up. No item is protected (insurance removed).",
       "pack_coins": "Destroyed; counted in ledger gold_burned and econ gold_removed",
       "quick_slots_health_potions": "Destroyed (ledger potions burned)",
       "bank_gold_and_vault": "Untouched",
@@ -57,11 +58,11 @@
       "mastery_legacy_record": "Untouched",
       "graveyard_entry": "None (no Fallen pushed)"
     },
-    "persistence": "No immediate save is forced (save_now is set only for a permadeath, a restart, account changes and similar). The next save is the 20 s batch, so if the server process dies within that window the character is restored from the previous batch with its pack and coins.",
+    "persistence": "A softcore death forces a save within the step's save pass (save_soon), so a crash after the death cannot bring the pack back (fixed in the stability pass, S1; test softcore_death_is_saved_at_once).",
     "persistence_refs": [
       "crates/server/src/game.rs::run (save_now, 20 s batch)"
     ],
-    "docs_check": "gameplay.md table and directive section 3 match the code (worn kept, everything else carried destroyed, bank untouched), except: (1) insured pack items survive, which directive section 3 ('All unequipped items carried ... are lost', 'no protected inventory slots') does not mention; (2) herb/ore/essence counters keep half; (3) 'server interruption during death' (directive section 9) is untested and, per the persistence note, can restore the pack.",
+    "docs_check": "Matches Austin's ruling: equipped gear, levels and stats kept; unequipped carried items destroyed; reduced reward rates kept. Herb/ore/essence counters keep half (common rule).",
     "tests": [
       "crates/kernel/tests/workshop.rs::softcore_keeps_what_is_worn_destroys_the_pack_and_is_paid_by_category",
       "crates/kernel/tests/integration.rs (death scenes, both modes)"
@@ -71,10 +72,10 @@
     "status": "implemented",
     "function": "crates/kernel/src/world.rs::World::fall_for_good",
     "outcomes": {
-      "equipped_items": "Dropped into PUBLIC bags at the death spot (except insured ones, which stay worn); slots refilled with the class starter kit (item::starter, T0)",
-      "pack_items": "Dropped into PUBLIC bags (except insured ones, which stay in the pack); the pack is emptied",
-      "pack_coins": "Dropped as coin items in the PUBLIC bags (not burned at death). Burned only if the bag expires unopened (bag_coins on expiry); anyone, including the dead player's next life, can pick them up meanwhile",
-      "quick_slots_health_potions": "Dropped as potion items in the bags (ledger potions burned, they return as items)",
+      "equipped_items": "Destroyed (counted in lost_to_death and econ lost_to_death); slots refilled with the class starter kit (item::starter, T0)",
+      "pack_items": "Destroyed; the pack is emptied. No public bags, no recovery.",
+      "pack_coins": "Destroyed at once: ledger gold_burned and econ gold_removed",
+      "quick_slots_health_potions": "Destroyed (ledger potions burned)",
       "bank_gold_and_vault": "Untouched",
       "market_offers_and_escrow": "Untouched",
       "materials_herb_ore_essence": "Half burned (common rule); the other half kept, not dropped",
@@ -89,13 +90,8 @@
       "graveyard_entry": "A Fallen entry (class, level, prestige, elixirs, kills, killer, place, items left, items kept) is pushed to World.fallen; the server writes it to graveyard/<account>.tsv (shown 30, kept 200) and forces an immediate save"
     },
     "bags": {
-      "owner": "PUBLIC (anyone may open)",
-      "per_bag": 8,
-      "lifetime_secs": 300,
-      "lifetime_ref": "crates/kernel/src/world.rs::PUBLIC_BAG_TTL",
-      "lifetime_tunable": false,
-      "persisted": false,
-      "note": "Bags live only in World.bags; a server restart within the 5 minutes destroys them without a ledger entry in any file (the world's ledger restarts from saved holdings)."
+      "status": "removed",
+      "detail": "No death bags since the stability pass (Austin: remove the five-minute public equipment recovery). Destroyed items are counted in telemetry (lost_to_death, gold_removed) and in the Fallen record (items)."
     },
     "code_refs": [
       "crates/kernel/src/world.rs::World::fall_for_good",
@@ -105,27 +101,14 @@
       "crates/server/src/graveyard.rs::SHOWN",
       "crates/server/src/graveyard.rs::KEPT"
     ],
-    "docs_check": "Directive section 4 says equipment and carried inventory 'are lost'. Code leaves them recoverable by anyone (the dead player included, via a new walk or a Potion of Recall) for 300 s. 'Preserve the existing permanent character death system' may intend exactly this; flag for the owner."
+    "docs_check": "Matches Austin's ruling: equipped and carried items destroyed permanently; bank, account storage, progression records and account-wide benefits untouched."
   },
   "insurance": {
-    "status": "implemented",
-    "where": "Command::Insure at the Insurance Agent (town::INSURANCE, within STATION_REACH), alive, in town",
-    "cost": "town::insurance_cost = max(1, price_in(item as it is) x INSURANCE_PCT / 100), INSURANCE_PCT = 15; burned",
-    "insurable": "Any worn or pack item with a price, except slot COIN, MATERIAL and POTION (town::insurable)",
-    "matching": "By gear value, one cover per copy held; prune_insured drops cover for anything no longer worn or in the pack (sold, banked, forged, re-enchanted)",
-    "on_death": "One cover used per item kept, in both modes; a softcore death uses up cover on worn items although those are kept anyway",
-    "persisted_as": "insured= hex list in the save line",
-    "notes": [
-      "Resource/food stacks (ores, ingots, fish, food) are priced as one unit by price_in, so a whole stack is insured for the price of one item (unverified against price_in's handling of stack counts beyond reading the code).",
-      "Banking an insured item loses its cover at the next prune."
-    ],
+    "status": "removed",
+    "detail": "Austin removed insurance (Softcore already protects equipment). Command::Insure does nothing; the client window only offers Convert to Softcore. Cover saved by older builds is paid back to the bank at its saved cost once on load (World::restore_insurance; minted in the ledger, counted as insurance_refunded). The town NPC is still named 'Insurance Agent' (rename is Austin's call).",
     "code_refs": [
-      "crates/kernel/src/world.rs::World::apply (Command::Insure)",
-      "crates/kernel/src/world.rs::World::prune_insured",
-      "crates/shared/src/town.rs::insurance_cost",
-      "crates/shared/src/town.rs::insurable",
-      "crates/shared/src/town.rs::INSURANCE_PCT",
-      "crates/server/src/game.rs::save_line"
+      "crates/kernel/src/world.rs::World::restore_insurance",
+      "crates/kernel/src/world.rs::World::apply (Command::Insure)"
     ]
   },
   "conversion_permadeath_to_softcore": {
@@ -157,13 +140,13 @@
       "ref": "crates/shared/src/tune.rs::KNOBS"
     },
     "loot_bags_other_colours": "bag_secs x BAG_TTL_LONG / BAG_TTL = x 2.5 (300 s at default)",
-    "death_bags": "PUBLIC_BAG_TTL 300 s, fixed",
+    "death_bags": "None (removed in the stability pass)",
     "bags_per_owner": {
       "value": 30,
       "rule": "Older bags are evicted and their coins burned",
       "ref": "crates/kernel/src/config.rs::BAGS_PER_OWNER"
     },
-    "coins_in_bags": "Players cannot move coins into a bag (move_item); coins appear in bags only from permadeath drops. Expiry burns bag_coins.",
+    "coins_in_bags": "Players cannot move coins into a bag (move_item), and deaths no longer drop bags, so no bag holds coins.",
     "code_refs": [
       "crates/kernel/src/world.rs::bag_ttl",
       "crates/kernel/src/config.rs::BAG_TTL",

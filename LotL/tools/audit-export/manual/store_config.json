@@ -326,9 +326,9 @@
     }
   },
   "insurance_pct": {
-    "value": 15,
-    "kind": "configured",
-    "source": "crates/shared/src/town.rs::INSURANCE_PCT"
+    "value": null,
+    "kind": "removed",
+    "source": "insurance removed in the stability pass; town::INSURANCE_PCT is no longer charged"
   },
   "bundles": {
     "value": "unimplemented",

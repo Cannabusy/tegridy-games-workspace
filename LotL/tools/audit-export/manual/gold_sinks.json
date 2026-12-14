@@ -3,7 +3,8 @@
     "repo": "LotL",
     "commit": "f22b704",
     "audited_on": "2026-12-14",
-    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/.",
+    "updated_for": "Stability pass, 2026-12-14 (Austin's rulings 22:03 UTC; register 3 S1-S22)"
   },
   "currency_ref": "See gold_sources.json 'currency'.",
   "sinks": [
@@ -102,7 +103,8 @@
         "crates/kernel/src/world.rs::World::set_tune",
         "crates/kernel/src/world.rs::World::set_online"
       ],
-      "note": "World::move_purse -> Exchange::hand_over can call Exchange::fill (a paused offer handed to an unpaused character) without the ledger burning the tax difference; that path would make World::audit fail. Not covered by a test that I found."
+      "note": "World::move_purse -> Exchange::hand_over can call Exchange::fill (a paused offer handed to an unpaused character) without the ledger burning the tax difference; that path would make World::audit fail. Not covered by a test that I found.",
+      "stability_pass": "A purse move to a new character that trades on the way now burns its tax too (finding 4)."
     },
     {
       "id": "bank_upgrade",
@@ -130,7 +132,7 @@
     {
       "id": "insurance",
       "name": "Insurance Agent cover (one death)",
-      "status": "implemented",
+      "status": "removed",
       "amount_or_range": {
         "formula": "max(1, price_in(item as it is) x 15 / 100)",
         "pct": 15,
@@ -149,7 +151,7 @@
         "crates/kernel/src/world.rs::World::apply (Command::Insure)",
         "crates/kernel/src/world.rs::World::prune_insured"
       ],
-      "note": "Resources and food (stacks) are insurable and priced per single unit (code_price returns the unit price whatever the stack size), so a whole 999 stack is covered for 15% of one unit. A softcore death also uses up the cover of insured WORN items, which softcore keeps anyway (fall_soft)."
+      "note": "Removed by Austin's ruling; old cover is refunded to the bank once on load."
     },
     {
       "id": "pet_eggs",
@@ -451,7 +453,7 @@
       "id": "softcore_death_coins",
       "name": "Coins carried by a softcore character at death",
       "status": "implemented",
-      "amount_or_range": "All coin stacks in the pack that are not covered (coins are not insurable)",
+      "amount_or_range": "All coin stacks in the pack",
       "frequency": "Per softcore death",
       "daily_or_weekly_limit": null,
       "character_mode_modifiers": "Softcore only",
@@ -465,16 +467,16 @@
       "note": "A softcore death does not force an immediate save (permadeath sets save_now); a server crash within the 20 s save interval would restore the lost pack and coins."
     },
     {
-      "id": "permadeath_coins_expired",
-      "name": "Coins left in a permadeath's public bags that nobody picks up",
+      "id": "permadeath_death_coins",
+      "name": "Coins carried by a permadeath character at death",
       "status": "implemented",
-      "amount_or_range": "Whatever coin stacks the pack held; anyone (including the same player) may pick them up for PUBLIC_BAG_TTL (300 s)",
+      "amount_or_range": "All coin stacks worn or carried",
       "frequency": "Per permadeath with carried coins",
       "daily_or_weekly_limit": null,
       "character_mode_modifiers": "Permadeath only",
       "eligibility": "Permadeath Visitor dies carrying coins",
-      "destroys": "Gold, only if the bag expires",
-      "ledger_path": "ledger.gold_burned (bag_coins) when the bag expires in World::step housekeeping; not credited to econ gold_removed.",
+      "destroys": "Gold, at once",
+      "ledger_path": "ledger.gold_burned and econ gold_removed in World::fall_for_good",
       "code_refs": [
         "crates/kernel/src/world.rs::World::fall_for_good",
         "crates/kernel/src/world.rs::PUBLIC_BAG_TTL",
@@ -492,7 +494,7 @@
       "daily_or_weekly_limit": null,
       "character_mode_modifiers": "None",
       "eligibility": "Only owner bags are evicted; players cannot put coins in a bag (World::move_item), so in practice these bags hold no coins",
-      "destroys": "Gold (effectively never)",
+      "destroys": "Gold (never: no bag holds coins)",
       "ledger_path": "ledger.gold_burned in World::drop_item",
       "code_refs": [
         "crates/kernel/src/config.rs::BAGS_PER_OWNER",

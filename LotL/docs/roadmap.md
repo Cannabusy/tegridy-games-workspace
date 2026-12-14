@@ -253,8 +253,8 @@ rulings: permadeath destroys gear, insurance removed, no equipment buy limit, sh
 S11-S16 (P1: admin and calendar gold telemetry, purse-move tax, Market history, 64-bit prices,
 abuse protection verified), S17-S20 (P2: tooltip and key fixes, loot investigations), S21-S22
 (asset-path abuse and stress tests; 1,000 players a world measured at 53 ms a step, over budget).
-Next: the cross-world Market requirements doc, then the audit package and calculator rebuilt
-from one commit. Dungeon work resumes after the pass.
+S23 (cross-world Market requirements, design only), S24 (audit package tooling updated). Next:
+the package and calculator rebuilt from one commit, then the final report to Austin. Dungeon work resumes after the pass.
 
 ## Planned (suggested order, not all approved by Austin)
 
