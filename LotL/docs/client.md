@@ -117,6 +117,11 @@ zoom (36), camera turn speed (150%), camera Centred / Offset ahead, hit ring (of
   Herosmith exports arrive, redo every class like the Soldier.
 - Feet pinned on Attack/Cast (`tools/pin_feet.py`, not on idles). Herosmith sword clips spin
   the body: Knight/Paladin/Riot attacks keep the first 2 frames of `Sword_Regular_A`.
+- **Class stand-ins (2026-12-14)**: the fourteen classes of 2026-12-13 wear Herosmith
+  characters ("hero-*" skins, `tools/import_art.py`): Knights, Survivors and the layered Ranger
+  pack (stacked into flat sheets by `tools/compose_ranger.py`). Which character each class
+  wears, and where every imported file came from: [asset-mapping.md](asset-mapping.md).
+  A `trim` entry in `import_art.py` cuts a spinning sword clip to its first frames.
 - Herosmith export settings: 128x128 cells, 8 directions, pivot (0.5, 0.75), untrimmed grid,
   Layers on for split classes.
 
@@ -135,6 +140,9 @@ Art comes from purchased packs (zips in the project files folder) and Austin's o
 | `import_dummies.py` | Hideout training dummies ("dm-" props) from `art-src/dummies/` (craftpix training arena pack: mannequin hit sheets, archery targets) |
 | `import_keeper.py <png> [hideout]` | Market/Shop keeper pictures, hideout bunker |
 | `import_tab_icons.py` | Sidebar tab icons |
+| `compose_ranger.py --src <ranger 64px/iso> --out <dir>` | Flat sheets from the layered Herosmith Ranger pack (look + weapon), read by `import_art.py` as "hs_ranger" |
+| `make_veins.py` | Ore vein and coal seam world art (`props/veins.png`): `art-src/veins/rock.png` with the ore icon set in it |
+| `import_cloak_icons.py` | Cloak T0-T8 + UT icons from `art-src/icons/cloak/` |
 | `import_pets.py --packs <dir>` | Pet sprites (reads the 73k-file mega pack zip directly) |
 | `import_decor.py` | Scenery props per region and dungeon style |
 | `import_space.py` | Login backdrop planets and asteroids |

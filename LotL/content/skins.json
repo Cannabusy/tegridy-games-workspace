@@ -7045,6 +7045,1070 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "hero-wizard",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 42,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-ninja",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 34,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 2,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 19,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-bard",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 37,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 38,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 10,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 38,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-rogue",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 37,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 6,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 23,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-priest",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        99
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 33,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 20,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 20,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-warrior",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 40,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-assassin",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 39,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 6,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 23,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-necromancer",
+      "cell": [
+        192,
+        192
+      ],
+      "anchor": [
+        96,
+        147
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 39,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-mage",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 40,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-witch",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        99
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 33,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 20,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 17,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 17,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-sorcerer",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        99
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 35,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 30,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 60,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-summoner",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        99
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 33,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 30,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 60,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-samurai",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        99
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 33,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 2,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 19,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "hero-druid",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        100
+      ],
+      "dirs": 8,
+      "first_faces_deg": 90,
+      "clockwise": true,
+      "tile_px": 38,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 20,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 16,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 14,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 30,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 45,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 29,
+          "fps": 15,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -8231,6 +9295,174 @@
       "layers": [
         {
           "folder": "chars/seraph-knight",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-wizard",
+      "rig": "hero-wizard",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-wizard",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-ninja",
+      "rig": "hero-ninja",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-ninja",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-bard",
+      "rig": "hero-bard",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-bard",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-rogue",
+      "rig": "hero-rogue",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-rogue",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-priest",
+      "rig": "hero-priest",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-priest",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-warrior",
+      "rig": "hero-warrior",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-warrior",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-assassin",
+      "rig": "hero-assassin",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-assassin",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-necromancer",
+      "rig": "hero-necromancer",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-necromancer",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-mage",
+      "rig": "hero-mage",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-mage",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-witch",
+      "rig": "hero-witch",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-witch",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-sorcerer",
+      "rig": "hero-sorcerer",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-sorcerer",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-summoner",
+      "rig": "hero-summoner",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-summoner",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-samurai",
+      "rig": "hero-samurai",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-samurai",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "hero-druid",
+      "rig": "hero-druid",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/hero-druid",
           "tint": "#FFFFFF",
           "gain": 1
         }

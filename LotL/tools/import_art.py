@@ -52,6 +52,8 @@ ZIPS = {
     "hs_survivors": "herosmith-unlimited-survivors-sprites.zip",
     "hs_zombies": "herosmith-unlimited-zombies-sprites.zip",
     "hs_orcs": "herosmith-unlimited-orcs-goblins-sprites.zip",
+    # A folder: the layered Ranger pack stacked into flat sheets by tools/compose_ranger.py.
+    "hs_ranger": "hs-ranger",
     # Two packs that both unpack to "Spritesheets/": the undead (skeletons, death lord,
     # necromancer) and the tribes (ogre, golem, barbarians, witchdoctor).
     "undead": "Spritesheets.zip",
@@ -96,6 +98,13 @@ HS_CASTER = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop
              "Cast": ["Celebration", "Idle_Talking_Loop"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
 HS_BOW = {"Idle": ["Bow_Aim_Neutral", "Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Bow_Shoot"],
           "Cast": ["Bow_Notch"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+# The Ranger pack (composed): its Sword_Light_A strikes facing one way, no spin.
+HS_KNIFE = {**HS_SWORD, "Attack": ["Sword_Light_A", "Sword_Regular_A"], "Cast": ["Sword_Attack_Standing", "Sword_Heavy_A"]}
+# Unarmed figures that cast by gesture (medic throws, the Ranger's bare body reaches out).
+HS_THROW = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["OverhandThrow"],
+            "Cast": ["Flashlight_Idle_Loop", "OverhandThrow"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
+HS_BARE = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Interact"],
+           "Cast": ["Drink", "Interact"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
 HS_O = "Herosmith Orcs & Goblins sprites/"
 HS_K = "Herosmith Knights sprites/"
 HS_S = "Herosmith Survivors sprites/"
@@ -156,6 +165,23 @@ CHARS = [
     dict(id="class-arbalest", zip="hs_knights", kind="hero", src=HS_K + "arbalester/arbalester_iso_", clips=HS_RIFLE, tall=1.6),
     dict(id="class-gunslinger", zip="hs_survivors", kind="hero", src=HS_S + "sheriff/sheriff_iso_", clips=HS_PISTOL, tall=1.6),
     dict(id="class-riot", zip="hs_survivors", kind="hero", src=HS_S + "riot-cop/riot-cop_iso_", clips=HS_SWORD, tall=1.6),
+    # The fourteen classes of 2026-12-13, in class order (Wizard .. Druid): Herosmith stand-ins
+    # until Austin makes each one himself (he said any Herosmith character will do for now).
+    # trim: keep only the first frames of a clip whose later frames spin the body round.
+    dict(id="hero-wizard", zip="hs_knights", kind="hero", src=HS_K + "royal-guard/royal-guard_iso_", clips=HS_TWOHAND, tall=1.65),
+    dict(id="hero-ninja", zip="hs_survivors", kind="hero", src=HS_S + "blade/blade_iso_", clips=HS_SWORD, tall=1.6, trim={"Attack": 2}),
+    dict(id="hero-bard", zip="hs_knights", kind="hero", src=HS_K + "forester/forester_iso_", clips=HS_BOW, tall=1.6),
+    dict(id="hero-rogue", zip="hs_ranger", kind="hero", src="ranger-rogue/ranger-rogue_iso_", clips=HS_KNIFE, tall=1.6),
+    dict(id="hero-priest", zip="hs_survivors", kind="hero", src=HS_S + "medic/medic_iso_", clips=HS_THROW, tall=1.6),
+    dict(id="hero-warrior", zip="hs_knights", kind="hero", src=HS_K + "champion/champion_iso_", clips=HS_TWOHAND, tall=1.7),
+    dict(id="hero-assassin", zip="hs_ranger", kind="hero", src="ranger-assassin/ranger-assassin_iso_", clips=HS_KNIFE, tall=1.6),
+    dict(id="hero-necromancer", zip="hs_ranger", kind="hero", src="ranger-necromancer/ranger-necromancer_iso_", clips=HS_TWOHAND, tall=1.6),
+    dict(id="hero-mage", zip="hs_knights", kind="hero", src=HS_K + "castellan/castellan_iso_", clips=HS_TWOHAND, tall=1.65),
+    dict(id="hero-witch", zip="hs_survivors", kind="hero", src=HS_S + "skater/skater_iso_", clips=HS_TWOHAND, tall=1.55),
+    dict(id="hero-sorcerer", zip="hs_knights", kind="hero", src=HS_K + "herald/herald_iso_", clips=HS_CASTER, tall=1.6),
+    dict(id="hero-summoner", zip="hs_knights", kind="hero", src=HS_K + "squire/squire_iso_", clips=HS_CASTER, tall=1.55),
+    dict(id="hero-samurai", zip="hs_knights", kind="hero", src=HS_K + "blademaster/blademaster_iso_", clips=HS_SWORD, tall=1.65, trim={"Attack": 2}),
+    dict(id="hero-druid", zip="hs_ranger", kind="hero", src="ranger-druid/ranger-druid_iso_", clips=HS_BARE, tall=1.6),
     # The undead, for the modern-ruin rings (Herosmith Zombies).
     dict(id="zombie-shambler", zip="hs_zombies", kind="hero", src=HS_Z + "neighbour/neighbour_iso_", clips=HS_SHAMBLER, tall=1.55),
     dict(id="zombie-nurse", zip="hs_zombies", kind="hero", src=HS_Z + "nurse/nurse_iso_", clips=HS_RUNNER, tall=1.55),
@@ -404,6 +430,9 @@ def build_chars(packs, out_dir, only=None):
                 print(f"  {ch['id']}: no {name} clip (looked for {wanted})")
                 continue
             frames = load_clip(packs, ch, src)
+            keep = ch.get("trim", {}).get(name)
+            if keep:
+                frames = [row[:keep] for row in frames]
             cell = frames[0][0].width
             n = len(frames[0])
             sheet = Image.new("RGBA", (cell * n, cell * 8))

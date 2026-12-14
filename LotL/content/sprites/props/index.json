@@ -1088,5 +1088,26 @@
    24
   ],
   "fps": 0
+ },
+ "veins": {
+  "file": "props/veins.png",
+  "frames": 8,
+  "w": 64,
+  "h": 64,
+  "anchor": [
+   32,
+   52
+  ],
+  "fps": 0,
+  "names": [
+   "copper",
+   "iron",
+   "silver",
+   "gold",
+   "cobalt",
+   "crimsonite",
+   "riftstone",
+   "coal"
+  ]
  }
 }

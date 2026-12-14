@@ -127,11 +127,12 @@ impl Skin {
 
 /// The skins the player classes name in code, until characters are dressed by their gear.
 /// The skin each class slot is drawn with, in class order (see `class.rs`).
-/// The four of 2026-12-13 wear stand-ins until Austin makes theirs in Herosmith: a renegade
-/// caster, a renegade assassin, a bowman and the old Hunter.
+/// The fourteen classes of 2026-12-13 wear Herosmith stand-ins ("hero-*", picked 2026-12-14
+/// from the Knights, Survivors and Ranger packs; see `tools/import_art.py`) until Austin makes
+/// each one himself.
 pub const CLASS_SKINS: [&str; crate::class::CLASS_COUNT] =
-    ["class-paladin", "class-knight", "class-soldier", "class-archer", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot", "renegade-caster", "renegade-assassin", "bowman", "class-arbalest",
-     "tribal-shaman", "barbarian", "dust-raider", "necromancer", "orc-shaman", "witchdoctor", "skeleton-mage", "goblin-shaman", "black-knight", "sand-nomad"];
+    ["class-paladin", "class-knight", "class-soldier", "class-archer", "class-gunslinger", "class-deathknight", "class-arbalest", "class-riot", "hero-wizard", "hero-ninja", "hero-bard", "hero-rogue",
+     "hero-priest", "hero-warrior", "hero-assassin", "hero-necromancer", "hero-mage", "hero-witch", "hero-sorcerer", "hero-summoner", "hero-samurai", "hero-druid"];
 
 // ---- The pack ------------------------------------------------------------------------------
 

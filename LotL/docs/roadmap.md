@@ -68,6 +68,11 @@ name ladders, 20 dungeons (danger 1-20), shared rings and sets, seasonal bosses.
 slice for phase 5 is Quarantine Sector (danger 4, Patient Zero), Dead Observatory (12, The Last
 Astronomer) and Convergence (20, The Architect). Open points put to Austin are in the audit doc.
 
+**Art from Austin's asset archive (2026-12-14)**: Herosmith stand-ins for the fourteen new
+classes, Cloak icons, ore vein world art. Still waiting on Austin: T7-T10/UT icons for the
+families that show tinted T6 art, Sheath icons (no art), real class sprites. Status and the
+file mapping: [asset-mapping.md](asset-mapping.md).
+
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
    Unstable, Darkness, in-combat regeneration (knobs), armour-piercing and wall-passing shots,
    per-effect crowd-control durations and resistance windows, per-enemy and per-phase
