@@ -67,3 +67,35 @@ fn bosses_drops_and_mastery_go_on_the_record_and_follow_the_account() {
     w.move_purse(id, next);
     assert_eq!(w.legacy(next).bosses, l.bosses);
 }
+
+/// Mastery ranks give every character of that class a little, for good: the bonus follows
+/// the account's record, counts for that class only, and moves with the record.
+#[test]
+fn mastery_ranks_give_their_class_a_small_permanent_bonus() {
+    use lw_kernel::class::{ATT, DEF, HP, KNIGHT, MAGE, MP, SPD};
+    use lw_kernel::legacy::{mastery_bonus, Legacy, MASTERY_RANKS};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), std::sync::Arc::new(lw_kernel::content::Content::shipped()));
+    let (a, b, m) = (w.add_character(Kind::Visitor, 7, KNIGHT), w.add_character(Kind::Visitor, 7, KNIGHT), w.add_character(Kind::Visitor, 7, MAGE));
+    let plain = w.chars[a as usize].stats;
+    assert_eq!(w.chars[b as usize].stats, plain, "same seed, same class: same stats");
+    // Rank 1: +10 health. Mage points do nothing for a knight.
+    let mut l = Legacy::default();
+    l.mastery[KNIGHT as usize] = MASTERY_RANKS[0];
+    l.mastery[MAGE as usize] = 0;
+    w.restore_legacy(a, l.clone());
+    assert_eq!((w.chars[a as usize].mastery, w.chars[a as usize].stats[HP]), (1, plain[HP] + 10));
+    // Every rank: +10 health, +10 mana, +1 Attack, +1 Defence, +1 Speed, and nothing more.
+    l.mastery[KNIGHT as usize] = MASTERY_RANKS[4];
+    w.restore_legacy(a, l.clone());
+    let top = w.chars[a as usize].stats;
+    let gained: Vec<i32> = (0..top.len()).map(|k| top[k] as i32 - plain[k] as i32).collect();
+    println!("mastery: all five ranks give a knight {gained:?} (HP, MP, ATT, DEF, SPD, DEX, VIT, WIS)");
+    assert_eq!(gained, mastery_bonus(5).to_vec());
+    assert_eq!((gained[HP], gained[MP], gained[ATT], gained[DEF], gained[SPD]), (10, 10, 1, 1, 1));
+    // The mage on another record has none of it; given this record, still none (no mage points).
+    w.restore_legacy(m, l.clone());
+    assert_eq!(w.chars[m as usize].mastery, 0);
+    // The record moves to the account's next knight: so does the bonus, and the old one's goes.
+    w.move_legacy(a, b);
+    assert_eq!((w.chars[a as usize].stats, w.chars[b as usize].stats), (plain, top));
+}

@@ -145,6 +145,12 @@ impl Window {
                     c.text(small, cx + 8, ry + 2, &clip_text(small, class::class(id).name, 120), if points > 0 { FROST } else { MUTE });
                     let t = format!("Rank {rank}");
                     c.text(small, cx + half - small.width(&t) - 8, ry + 2, &t, if rank > 0 { GOLD } else { MUTE });
+                    // What the next rank gives, between the name and the rank.
+                    let next = lw_shared::legacy::mastery_reward_text(rank + 1);
+                    let room = half - 136 - small.width(&t) - 20;
+                    if !next.is_empty() && small.width(&next) <= room {
+                        c.text(small, cx + 136, ry + 2, &next, MUTE);
+                    }
                     let (from, to) = (if rank == 0 { 0 } else { MASTERY_RANKS[rank - 1] }, MASTERY_RANKS.get(rank).copied());
                     match to {
                         Some(to) => bar(c, cx + 8, ry + 20, half - 16, 8, points - from, to - from, HAZE),

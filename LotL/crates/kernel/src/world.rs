@@ -279,6 +279,9 @@ pub struct Character {
     pub deaths: u32,
     pub shots: u32,
     pub hits_taken: u32,
+    /// Its class's mastery rank on this account (`legacy::mastery_bonus`); kept in step by
+    /// `World::sync_mastery`.
+    pub mastery: u8,
     /// Support points (`config::SUPPORT_LOOT`) and the tick they were last earned.
     pub support: u32,
     pub support_at: u32,
@@ -588,6 +591,10 @@ impl Character {
         }
         for (v, b) in s.iter_mut().zip(elixir_bonus(&self.elixirs)) {
             *v += b;
+        }
+        // Class mastery: the account's, small, and for good.
+        for (v, b) in s.iter_mut().zip(crate::legacy::mastery_bonus(self.mastery)) {
+            *v += b as u16;
         }
         // What worn gear adds, then the enchantments that work on that: more of a stat's
         // gear bonus (Relative), or part of one stat's bonus turned into another (Convert).
@@ -1554,6 +1561,7 @@ impl World {
             deaths: 0,
             shots: 0,
             hits_taken: 0,
+            mastery: 0,
             support: 0,
             support_at: 0,
         });
@@ -3465,6 +3473,7 @@ impl World {
                 if c.kind == Kind::Visitor {
                     let class = c.class;
                     self.legacy_mut(s).slew(kind, class, danger.max(1) * crate::legacy::MASTERY_PER_DANGER);
+                    self.sync_mastery(s);
                 }
             }
         }
@@ -4280,6 +4289,18 @@ impl World {
     pub fn restore_legacy(&mut self, id: u32, l: crate::legacy::Legacy) {
         let rev = self.legacies.get(id as usize).map_or(0, |l| l.rev) + 1;
         *self.legacy_mut(id) = crate::legacy::Legacy { rev, ..l };
+        self.sync_mastery(id);
+    }
+
+    /// Keep a character's mastery rank (and so its stats) in step with its account's record.
+    pub fn sync_mastery(&mut self, id: u32) {
+        let Some(c) = self.chars.get(id as usize) else { return };
+        let rank = self.legacies.get(id as usize).map_or(0, |l| crate::legacy::mastery_rank(l.mastery[c.class as usize % CLASS_COUNT]));
+        if c.mastery != rank {
+            let c = &mut self.chars[id as usize];
+            c.mastery = rank;
+            c.recompute();
+        }
     }
 
     /// The record is the account's: the playing character takes all of it.
@@ -4289,6 +4310,8 @@ impl World {
         }
         let src = std::mem::take(self.legacy_mut(from));
         self.legacy_mut(to).merge(&src);
+        self.sync_mastery(from);
+        self.sync_mastery(to);
     }
 
     fn drop_item(&mut self, owner: u32, at: V2, id: Gear) {

@@ -201,7 +201,7 @@ playtested / production ready.
 3. Loot tables and set sources for the three slice dungeons: **automated tests passed** (protocol 74; six designed items do not exist yet; no window shows a table).
 4. Real-damage dungeon runs (deaths, healing, classes, builds, party sizes, disconnects): **automated tests passed** (protocols 75-76, `kernel/tests/dungeon_runs.rs`, table in gameplay.md "Real-damage runs"). Found and fixed a miniboss kill closing the dungeon. Quarantine Sector and Dead Observatory clear about as often as older dungeons of their tiers; Convergence is not cleared by any bot party (best 59%). Owed: Convergence tuning, set and Untiered builds, a human run.
 5. Support loot eligibility (healing, buffs, debuffs, minion damage, objectives): **automated tests passed** (protocol 77, `kernel/tests/support.rs`, gameplay.md "Support earns loot"). No on-screen sign yet.
-6. Mastery rewards and account progression (prestige stays): engine foundation (points are counted).
+6. Mastery rewards and account progression (prestige stays): **client rendering verified** for the rank bonuses (protocol 78; five small stat rewards, Record window shows the next one). Not built: titles, cosmetics, achievements, class challenges as mastery sources.
 7. Blueprints, resource sinks, production statistics: not implemented.
 8. Item stats and patterns in the item file, instance ids, audit of saves, bank, Market escrow, enchantments, crafting: engine foundation (registry only).
 9. Untiered redesign, T7-T10 identities, enchantment triggers, Summon Power, Nullstone, Ring of Equilibrium, effect text in tooltips: not implemented.

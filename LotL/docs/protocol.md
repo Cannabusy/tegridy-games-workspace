@@ -163,3 +163,4 @@ decision.
 | 75 | No wire change. Rule: monster damage past danger 10 climbs 3 a level, not 6. Residents go to a sealed boss's controls instead of shooting it. |
 | 76 | No wire change. Rule: only a dungeon's own boss (the last of its cast) clears it; a miniboss with a boss's row no longer opens the exit and closes the instance. Residents aim at what can be hurt first. Content: Quarantine Sector and Convergence tuned on real-damage runs. |
 | 77 | No wire change. Rule: support earns loot (healing, buffing or cleansing others, device debuffs, objectives): `config::SUPPORT_*`, `World::support`. |
+| 78 | No wire change. Rule: a class's mastery rank adds to its characters' stats (`legacy::MASTERY_REWARDS`: +10 HP, +10 MP, +1 ATT, +1 DEF, +1 SPD by rank 5). |

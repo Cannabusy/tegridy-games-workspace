@@ -2486,3 +2486,10 @@ docs/asset-mapping.md "Food icons".
   (`SUPPORT_*`). Looters = damage dealers + supporters (kill handling in `world.rs`).
 - Not saved: support points are a 20 s thing; `helped` lives until the boss dies or its
   pocket reopens.
+
+### 2026-12-14: mastery rewards (protocol 78)
+
+- Integration review item 6. `legacy::MASTERY_REWARDS`, `mastery_bonus`, `mastery_reward_text`;
+  `Character.mastery`; `World::sync_mastery`; `recompute` adds the bonus. Record window writes
+  the next rank's reward between the class name and the rank (checked at 1280x720).
+- Not saved on the character: the rank is derived from the saved record (`legacy=`).

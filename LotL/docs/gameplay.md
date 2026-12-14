@@ -824,13 +824,18 @@ adds everything up and loses nothing). Saved in the character line as `legacy=`.
   records**: clears by dungeon, for everyone inside when the last boss fell.
 - **Class mastery points**: the boss's danger (its dungeon's `danger`, or the realm ring) to
   the class that shared the kill; twice the danger more for a clear. Ranks at 100 / 400 /
-  1,200 / 3,000 / 7,500 points (`MASTERY_RANKS`). **A rank gives nothing yet**: the directive
-  leaves mastery rewards to their own balancing pass, so this is the record only.
+  1,200 / 3,000 / 7,500 points (`MASTERY_RANKS`). **Each rank gives every character of that class a small
+  permanent bonus** (protocol 78, `legacy::MASTERY_REWARDS`): rank 1 +10 HP, rank 2 +10 MP,
+  rank 3 +1 ATT, rank 4 +1 DEF, rank 5 +1 SPD. All five together are less than two prestige
+  picks; prestige is untouched. `Character.mastery` is kept in step by `World::sync_mastery`
+  (on a boss kill, a clear, a restored or moved record) and read in `recompute`. Claude's
+  picks, awaiting the balancing pass. Test: `legacy.rs`
+  `mastery_ranks_give_their_class_a_small_permanent_bonus`.
 - Measured (`kernel/tests/legacy.rs`): six realm bosses slain by one Knight put 3 kinds and 6
   kills on the record, 34 Knight mastery points and none for any other class, and 11 gear
   designs found from 11 drops; the record read back from its save text unchanged, and moved
   whole to the account's next character.
-- The **Record** window (Esc menu, protocol 68) shows it: Collection (found gear designs with counts), Bosses (bosses slain, dungeons cleared), Mastery (rank per class). The client asks (`ACT_RECORD`), the server answers (`S_LEGACY`). Mastery ranks give nothing yet.
+- The **Record** window (Esc menu, protocol 68) shows it: Collection (found gear designs with counts), Bosses (bosses slain, dungeons cleared), Mastery (rank per class, and what the next rank gives; seen in a screenshot). The client asks (`ACT_RECORD`), the server answers (`S_LEGACY`).
 - Open: known drop
   sources, set and dimension collections, milestones, titles and achievements; mastery from
   class challenges; first-acquisition as distinct from found.

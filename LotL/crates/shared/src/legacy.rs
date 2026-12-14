@@ -20,6 +20,26 @@ pub const MASTERY_RANKS: [u32; 5] = [100, 400, 1_200, 3_000, 7_500];
 pub const MASTERY_PER_DANGER: u32 = 1;
 pub const MASTERY_CLEAR_BONUS: u32 = 2;
 
+/// What each mastery rank gives every character of that class, for good: (stat, amount).
+/// Modest on purpose (Austin: no permanent advantage that leaves new players behind): all
+/// five ranks together are worth less than two prestige picks and a tier of armour.
+/// Claude's first picks, awaiting the balancing pass.
+pub const MASTERY_REWARDS: [(usize, i32); 5] = [(crate::class::HP, 10), (crate::class::MP, 10), (crate::class::ATT, 1), (crate::class::DEF, 1), (crate::class::SPD, 1)];
+
+/// Everything ranks 1 to `rank` give, by stat.
+pub fn mastery_bonus(rank: u8) -> [i32; crate::class::STAT_COUNT] {
+    let mut s = [0; crate::class::STAT_COUNT];
+    for &(stat, n) in MASTERY_REWARDS.iter().take(rank as usize) {
+        s[stat] += n;
+    }
+    s
+}
+
+/// A rank's reward as the Record window writes it: "+10 HP".
+pub fn mastery_reward_text(rank: usize) -> String {
+    MASTERY_REWARDS.get(rank.wrapping_sub(1)).map_or(String::new(), |&(stat, n)| format!("+{n} {}", crate::class::STAT_NAMES[stat]))
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Legacy {
     /// Goes up on every change.

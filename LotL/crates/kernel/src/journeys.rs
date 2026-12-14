@@ -241,6 +241,7 @@ impl World {
         let inside: Vec<(u32, u8)> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && self.terrain.pocket_at(c.pos) == Some(pocket as usize)).map(|c| (c.id, c.class)).collect();
         for (id, class) in inside {
             self.legacy_mut(id).cleared(dungeon, class, danger.max(1) * crate::legacy::MASTERY_CLEAR_BONUS);
+            self.sync_mastery(id);
         }
     }
 
