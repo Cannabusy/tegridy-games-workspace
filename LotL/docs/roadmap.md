@@ -229,9 +229,10 @@ are provisional and recorded; work goes on without stopping for minor balance ca
 9. Mastery beyond stat bonuses: **client rendering verified** for feats and titles (protocol 92; gameplay.md "Feats and titles"; 47 feats, 31 titles, no stats; Feats tab seen on screen, title over a name not). Not built: cosmetics, per-run challenges.
 10. Phase 8 preparation and tooling, then the danger 11-20 world from the master content catalogue (regions, populations, rare enemies and spawn limits, flying enemies, conditional portals, world events, room graphs, minibosses, optional objectives, treasure rooms, personal loot tables); each dungeon validated on its own: tooling **automated tests passed** (`server --content-report`, docs/content-status.md, dungeon row `status`; 2 of 13 dungeons meet the standard, 12 of 20 danger levels have no dungeon); the danger 11-20 content itself: not implemented.
 11. Art: Herosmith direction, no mismatched stand-ins, an explicit missing-art register for every sprite, animation, icon, projectile and effect: the register exists for items only (asset-mapping.md); owned with the art thread.
-12. Master audit tables refreshed; old "missing" findings marked historical: owed with every commit.
+12. Master audit tables refreshed; old "missing" findings marked historical: done 2026-12-14 14:20 UTC (status table of 32 systems, this register, a "Needs your call" list of ten provisional readings); owed again with every commit.
 13. Combined integration tests: high latency, disconnects, simultaneous boss deaths, reward replay, full instances, item transactions, effect stacking, projectile stress: not implemented as one suite (parts exist).
 14. A private development build apart from public deployment; no public release without his yes: the test server is the only deployment today.
+15. Asked by Austin 2026-12-14 12:45-13:37 UTC, all built: stack counts for resources and food (protocol 90), admin free shop and god mode (protocol 93, **client rendering verified**, live since run 49301674317), Potion of Recall and permadeath or softcore per character (protocol 94, **client rendering verified** for the screens, release run 49307203590), real projectile and device effects (art thread, 5df1f35).
 
 ## Planned (suggested order, not all approved by Austin)
 
