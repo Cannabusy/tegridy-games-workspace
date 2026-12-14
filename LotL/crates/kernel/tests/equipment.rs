@@ -185,7 +185,7 @@ fn set_gear(w: &World, id: &str) -> [item::Gear; 4] {
 #[test]
 fn every_class_has_one_set_it_can_wear_whole() {
     let content = lw_kernel::content::Content::shipped();
-    assert_eq!(content.sets.len(), 68);
+    assert_eq!(content.sets.len(), 71);
     for &c in PLAYABLE.iter() {
         let whole: Vec<&str> = content
             .sets
@@ -261,7 +261,7 @@ fn a_full_set_leaves_its_device_on_the_cast_it_names() {
     // One piece off: no more echoes.
     w.chars[id as usize].equip[3] = 0;
     w.chars[id as usize].recompute();
-    assert_eq!(w.chars[id as usize].set_count, [0; 3]);
+    assert_eq!(w.chars[id as usize].set_count, [0; 4]);
 }
 
 #[test]
@@ -398,6 +398,10 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
     let mut tested = 0;
     for set in content.sets.iter() {
         let Some((need, p)) = set.thresholds.iter().rev().find_map(|t| t.proc.clone().map(|p| (t.pieces, p))) else { continue };
+        // Secondary attacks have their own test (`secondary_attacks_fire_on_the_volley_they_name`).
+        if p.on == lw_kernel::set::ON_ATTACK {
+            continue;
+        }
         let kind = content.device_id(&p.device).expect("the proc's device exists");
         // A class that can wear enough of it, and whose own ability does not leave the same device.
         let class = PLAYABLE.iter().copied().find(|&c| {
@@ -506,7 +510,7 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
         let c = &mut w.chars[id as usize];
         c.equip = [item::weapon_in(item::WEAPON_FAMILY[class as usize], 6), item::ability(class, 6), item::armor(class, 6), item::ring(0, 0)];
         c.recompute();
-        assert_eq!((c.set_count, c.set_fx, c.set_dmg), ([0; 3], [0; lw_kernel::set::FX_COUNT], 0));
+        assert_eq!((c.set_count, c.set_fx, c.set_dmg), ([0; 4], [0; lw_kernel::set::FX_COUNT], 0));
         tested += 1;
     }
     println!("{tested} procs tested");
@@ -836,4 +840,41 @@ fn enchantments_trigger_on_a_kill_and_on_a_hit_taken() {
     let c = &w.chars[id as usize];
     assert!(c.hits_taken >= 3, "the monster hit it {} times", c.hits_taken);
     assert!(first > 0 && (55..=62).contains(&armored_ticks), "Armored once, for 2 s, in 9 s of hits: {armored_ticks} ticks");
+}
+
+/// Secondary attacks (`set::ON_ATTACK`): a weapon with its own effect leaves a device on
+/// every so many of its volleys, and on none before.
+#[test]
+fn secondary_attacks_fire_on_the_volley_they_name() {
+    let content = Arc::new(lw_kernel::content::Content::shipped());
+    let rows: Vec<_> = content.sets.iter().filter(|s| s.thresholds.iter().any(|b| b.proc.as_ref().map_or(false, |p| p.on == lw_kernel::set::ON_ATTACK))).collect();
+    assert_eq!(rows.len(), 3);
+    for set in rows {
+        let p = set.thresholds[0].proc.clone().unwrap();
+        let gear = item::def_gear(set.pieces[0]);
+        let class = (0..CLASS_COUNT as u8).find(|&c| item::WEAPON_FAMILY[c as usize] == item::item(gear).unwrap().kind).unwrap();
+        let (mut w, id, _) = scene_at(class, item::WEAPON_FAMILY[class as usize], 40);
+        let c = &mut w.chars[id as usize];
+        c.equip[0] = gear;
+        c.recompute();
+        assert!(c.set_attack);
+        let (mut made, mut first) = (0, 0);
+        let mut seen = 0;
+        for _ in 0..30 * 20 {
+            w.chars[id as usize].input.fire = true;
+            let before = w.chars[id as usize].shots;
+            let live = w.devices.iter().filter(|d| d.live).count();
+            w.step();
+            seen += (w.chars[id as usize].shots - before) as u32;
+            if w.devices.iter().filter(|d| d.live).count() > live {
+                made += 1;
+                if first == 0 {
+                    first = seen;
+                }
+            }
+        }
+        assert_eq!(first, p.every as u32, "{}", set.id);
+        assert!(made >= 3);
+        println!("{:<26} every {} volleys -> {} ({} in 20 s of {} volleys)", set.id, p.every, p.device, made, seen);
+    }
 }

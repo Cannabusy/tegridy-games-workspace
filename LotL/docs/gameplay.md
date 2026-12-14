@@ -105,7 +105,7 @@ Character screen order: `PLAYABLE`.
   | Class | Styles (besides the standard one) |
   |---|---|
   | Paladin | Valor (allies Berserk), Swiftness (allies Speedy), Warding (small heal, allies Armored) |
-  | Knight | Bulwark (you Armored), Rally (short cone, you Berserk), Sunder (cone, Armor Broken) |
+  | Knight | Bulwark (a shield over all nearby that soaks damage, protocol 83), Rally (short cone, you Berserk), Sunder (cone, Armor Broken) |
   | Soldier | Flashbang (stun + Weak blast), Smoke (you Speedy), Incendiary (bigger blast, Cursed) |
   | Archer | Volley (5-arrow fan), Haste (you Berserk), Snare (heavy arrow, Slowed) |
   | Gunslinger | Execution (one heavy round, Exposed), Quickdraw (3 rounds, you Speedy), Ricochet (ring, Weak) |
@@ -284,6 +284,26 @@ A poisoned player loses 10 HP a second, never the last point.
 
 All numbers here are Claude's placeholders for Austin to tune.
 
+### Shields, channels, mark-and-return, secondary attacks (protocol 83)
+
+The last four ability primitives of the directive's section 4.4, as fields of an ability
+row (`class::Ability`) or of an item's effect row, never as code for one class:
+
+| Primitive | Field | Rule | First user | Recorded in tests |
+|---|---|---|---|---|
+| Absorb shield | `ward` (tenths of a second) | The heal number is not healed: it stands in front of the health of everyone the ability reaches, as the effect Warded (id 35). Damage empties the shield first; the effect ends with the shield or its time. Shields do not add up, the larger stays. Shielding someone else earns support points. | Knight, Bulwark | shield of 100 + Wisdom on all within 4 tiles for 6 s |
+| Hold to channel | `channel` (ticks between casts) | While the key stays down it casts again on that beat, paying each time; the cooldown starts when the key is let go; out of mana it stops. `on_hold` is given while it runs. | Sorcerer, Storm; Bard, Song of Vigor | Storm: 64 for a tap, 576 over three seconds held for 126 mana, Slowed meanwhile; Song: 73 health over three seconds |
+| Mark and return | `recall` (tenths of a second) | A step (`blink`) leaves a mark where the caster stood. A fresh press while it lasts steps back, free, even during the cooldown; holding the key does not. Only within 14 tiles of the mark. | Witch, Shadow Step (4 s); Samurai, Gale (3 s) | both return to the exact tile |
+| Secondary attack | set proc `"on": "attack"` | Every so many weapon volleys the item leaves its device where the wearer stands, at a share of the weapon's average hit. | Moonless Blade (a ring of six cuts every 5th cut, 60%), Thunderstrike (four jumping bolts every 6th, 60%), Frontier Justice (a ring of eight rounds every 6th shot, 50%); devices `secondary-*` | each fires on exactly the volley it names |
+
+Fixed with it: a step or dash of more than three tiles counted as "arriving somewhere new"
+and made the caster Invincible for two seconds, so Gale (2 s cooldown) could keep a Samurai
+untouchable for good. A step of one's own no longer does that; portals and recalls still do.
+
+Not seen on screen: the shield has no bar of its own (only the Warded effect icon), the mark
+is not drawn, and the dash back is not predicted by the client (the server moves you, as
+with every step). All numbers are Claude's first picks.
+
 ## Devices (`shared/src/device.rs`, `kernel/src/devices.rs`, `content/world.json` `devices`)
 
 One system for everything a character leaves standing in the world (phase 2 of the
@@ -386,7 +406,7 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   its target. **Hexed** (33): see "Forms". Player rules: Time Locked 2 s then 4 s resistance,
   Banished 2 s then 4 s, Temporal Slow 6 s, Hexed 4 s then 4 s. Recorded: Time Locked held and
   hurt; Banished untouched with target dropped; slowed attack clock 30 against 60 in 2 s.
-- The status mask is 64 bits (`status::Mask`); 34 effects exist.
+- The status mask is 64 bits (`status::Mask`); 36 effects exist (ids 0-35; Warded, 35, is a shield in front of health).
 
 ## Items (`shared/src/item.rs`)
 
@@ -648,7 +668,7 @@ are not filled by one that rises.
 
 Every number and pairing here is Claude's first pick. Not built: T7-T10 identities (the
 rows can carry them now: `stats`, `power`, `pattern`; what each tier should be known for is
-Austin's call), secondary attacks, the three retired families' Untiered pieces.
+Austin's call), the three retired families' Untiered pieces.
 
 ## Loot and XP
 
@@ -1051,17 +1071,19 @@ means the boss died by a blow.
 | Dungeon | Solo knight | Knight + paladin | Mixed four | Ranged four | Melee four | Mixed eight |
 |---|---|---|---|---|---|---|
 | Renegade Keep (tier 4, older) | cleared 73 s, 0 deaths | timed out, boss at 72% | cleared 101 s, 2 | cleared 36 s, 0 | cleared 53 s, 2 | cleared 50 s, 1 |
-| **Quarantine Sector** (tier 4) | dead 34 s, 100% | dead 76 s, 15% | dead 42 s, 87% | cleared 53 s, 3 | cleared 85 s, 2 | cleared 55 s, 2 |
+| **Quarantine Sector** (tier 4) | dead 34 s, 100% | dead 76 s, 15% | dead 42 s, 87% | cleared 53 s, 3 | dead 121 s, 17% | cleared 55 s, 2 |
 | Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 | dead 18 s | dead 23 s | cleared 35 s, 0 | cleared 20 s, 1 | cleared 27 s, 0 |
 | **Dead Observatory** (danger 12) | cleared 144 s, 0 | cleared 107 s, 1 | timed out, 10 deaths, 18% | cleared 57 s, 1 | cleared 63 s, 0 | cleared 68 s, 1 |
-| **Convergence** (danger 20) | dead 33 s | dead 77 s, 79% | dead 74 s | 3 dead 1 fled 62 s, 98% | dead 101 s, 60% | 7 dead 1 fled 115 s, 59% |
+| **Convergence** (danger 20) | dead 33 s | dead 77 s, 79% | dead 74 s | 3 dead 1 fled 62 s, 98% | 3 dead 1 fled 90 s, 60% | 7 dead 1 fled 115 s, 59% |
 | Convergence, everyone in their class set | | | 2 dead 2 fled 183 s, 38% | dead 32 s, 98% | dead 60 s | |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: the other
 three played on and died at 56 s with the boss at 56%. Every party set the objectives right.
 
-Read as measured: Quarantine Sector (3 of 6) and the Dead Observatory (5 of 6) are now
-cleared about as often as the older dungeons of their tiers (5 of 6 and 4 of 6).
+Read as measured: Quarantine Sector (2 of 6) is cleared less often than its older peer
+(5 of 6) and the Dead Observatory (5 of 6) about as often as its own (4 of 6). Quarantine
+was 3 of 6 until protocol 83 took away the two seconds of Invincible a dash gave by mistake:
+the melee four, with its Samurai, now falls with the boss at 17%. It needs another pass.
 **Convergence is not cleared by any of these parties**; the best got its boss to 59%. It is
 the pinnacle and these parties wear no sets, but that is a measurement, not a verdict.
 

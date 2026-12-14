@@ -329,3 +329,134 @@ fn paladin_auras_follow_and_summoner_styles_call_other_minions() {
         println!("summoner style {style} ({}): {limit} out at most, {} damage in three seconds", ability_style(SUMMONER, style).name, full - s.mon_hp());
     }
 }
+
+/// Absorb shields (`Ability::ward`): Bulwark puts a shield in front of health. Damage empties
+/// the shield first, what is left over reaches health, and the effect ends with the shield.
+#[test]
+fn knight_bulwark_is_a_shield_that_soaks_damage_first() {
+    let mut s = styled(KNIGHT, 1, 12);
+    // Placed by hand, the scene's character is untouchable for two seconds, as after a portal.
+    s.cast(0, 70);
+    s.cast(1, 2);
+    let (hp, ward) = (s.me().hp, s.me().ward);
+    assert!(ward > 0 && status::has(s.me().smask(), status::WARDED), "shield {ward}");
+    assert_eq!(hp, s.me().max_hp(), "a shield heals nothing");
+    let def = s.me().stats[lw_kernel::class::DEF] as i32;
+    // A hit smaller than the shield: health untouched.
+    let small = ward / 2 + def;
+    s.w.wound(s.id, small);
+    let left = s.me().ward;
+    assert!(left > 0 && left < ward && s.me().hp == hp, "{ward} -> {left}");
+    // A hit larger than what is left: the rest reaches health and the effect is gone.
+    s.w.wound(s.id, left + 50 + def);
+    assert!(s.me().hp < hp && s.me().ward == 0 && !status::has(s.me().smask(), status::WARDED));
+    println!("knight Bulwark: a shield of {ward}; {} health lost to a hit {} over it", hp - s.me().hp, 50);
+
+    // Shields do not add up, and time ends one that was never hit.
+    let mut s = styled(KNIGHT, 1, 12);
+    s.cast(1, 2);
+    let one = s.me().ward;
+    s.me().ability_cd = 0;
+    s.cast(1, 2);
+    assert_eq!(s.me().ward, one);
+    s.cast(0, 30 * 7);
+    assert!(!status::has(s.me().smask(), status::WARDED));
+    let hp = s.me().hp;
+    s.w.wound(s.id, 60);
+    let c = s.me();
+    assert!(c.hp < hp, "an ended shield soaks nothing: {hp} -> {}, ward {}, mask {:b}", c.hp, c.ward, c.smask());
+}
+
+/// Hold to channel (`Ability::channel`): Storm strikes again and again while the key is
+/// down, paying each time, and the cooldown starts when the key is let go.
+#[test]
+fn sorcerer_storm_and_bard_song_last_as_long_as_the_key_is_held() {
+    let a = ability_style(SORCERER, 1);
+    let mut s = styled(SORCERER, 1, 6);
+    let full = s.mon_hp();
+    s.cast(1, 20);
+    let tap = full - s.mon_hp();
+    assert!(tap > 0 && s.me().ability_cd > 0, "a tap strikes once and the cooldown runs");
+
+    let mut s = styled(SORCERER, 1, 6);
+    let mut spent = 0;
+    for _ in 0..90 {
+        let c = s.me();
+        c.input.ability = true;
+        let before = c.mp;
+        s.w.step();
+        spent += (before - s.me().mp).max(0);
+    }
+    let held = full - s.mon_hp();
+    assert!(status::has(s.me().smask(), status::SLOWED), "channelling slows the caster");
+    assert!(held > tap * 6, "three seconds held: {held} against {tap} for a tap");
+    assert!(spent >= a.cost as i32 * 6, "each strike is paid for: {spent} mana");
+    assert!(s.me().ability_cd <= a.channel);
+    s.me().input.ability = false;
+    s.w.step();
+    assert!(s.me().ability_cd > a.channel, "letting go starts the cooldown: {}", s.me().ability_cd);
+    println!("sorcerer Storm: {tap} for a tap, {held} for three seconds held, {spent} mana");
+
+    // Out of mana, the channel stops by itself.
+    let mut s = styled(SORCERER, 1, 6);
+    s.me().mp = a.cost as i32 * 2;
+    let mut casts = 0;
+    for _ in 0..60 {
+        let before = s.me().mp;
+        s.me().input.ability = true;
+        s.w.step();
+        casts += (s.me().mp < before) as u32;
+    }
+    assert!(casts <= 3, "{casts} casts on mana for two");
+
+    let mut s = styled(BARD, 1, 12);
+    let c = s.me();
+    c.hp = c.max_hp() / 4;
+    let low = c.hp;
+    for _ in 0..90 {
+        let c = s.me();
+        c.input.ability = true;
+        c.mp = c.max_mp();
+        s.w.step();
+    }
+    assert!(s.me().hp > low);
+    println!("bard Song of Vigor: {} health over three seconds held", s.me().hp - low);
+}
+
+/// Mark and return (`Ability::recall`): a step leaves a mark; a fresh press while it lasts
+/// steps back, free; held down it does not; and after its time the press is a new cast.
+#[test]
+fn witch_shadow_step_and_samurai_gale_return_to_their_mark() {
+    for class in [WITCH, SAMURAI] {
+        let a = ability_style(class, 1);
+        let mut s = styled(class, 1, 12);
+        s.me().input.reach = 24;
+        s.cast(0, 70);
+        let start = s.me().pos;
+        s.cast(3, 0);
+        let there = s.me().pos;
+        assert!(there.dist2(start) >= (tiles(5) as i64).pow(2), "held for three ticks: one step, no return");
+        s.cast(0, 5);
+        // A step of one's own is not an arrival through a portal: no two seconds untouchable.
+        assert!(!status::has(s.me().smask(), status::INVINCIBLE), "{}", a.name);
+        let mp = s.me().mp;
+        assert!(s.me().ability_cd > 0);
+        s.me().input.ability = true;
+        s.w.step();
+        assert_eq!((s.me().pos, s.me().mp >= mp), (start, true), "{}: back at the mark, free, during the cooldown", a.name);
+        // The mark is spent: another press during the cooldown does nothing.
+        s.cast(0, 2);
+        s.cast(1, 1);
+        assert_eq!(s.me().pos, start);
+
+        // After the mark's time, a press is a new step.
+        let mut s = styled(class, 1, 12);
+        s.me().input.reach = 24;
+        s.cast(1, a.recall as u32 * 3 + 5);
+        let there = s.me().pos;
+        s.me().ability_cd = 0;
+        s.cast(1, 1);
+        assert!(s.me().pos.x > there.x, "{}: a second step, not a return", a.name);
+        println!("{}: steps {} tiles, returns within {} s", a.name, a.blink / tiles(1), a.recall / 10);
+    }
+}

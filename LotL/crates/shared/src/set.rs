@@ -20,7 +20,9 @@ pub const ON_ABILITY: u8 = 0;
 pub const ON_KILL: u8 = 1;
 /// When the wearer takes a hit: the device is left where they stand.
 pub const ON_HIT: u8 = 2;
-pub const ON_NAMES: [&str; 3] = ["ability", "kill", "hit"];
+/// A secondary attack: every so many weapon volleys, the device is left where the wearer stands.
+pub const ON_ATTACK: u8 = 3;
+pub const ON_NAMES: [&str; 4] = ["ability", "kill", "hit", "attack"];
 
 /// Item effects a threshold can give: the same effects enchantments give (`item::Effect`,
 /// with the same caps), plus mana back for each ability used. By row key in `world.json`.
@@ -79,6 +81,7 @@ impl Threshold {
             let when = match p.on {
                 ON_ABILITY => format!("Every {}ability", nth(p.every)),
                 ON_KILL => format!("Every {}kill", nth(p.every)),
+                ON_ATTACK => format!("Every {}attack", nth(p.every)),
                 _ => format!("Every {}hit taken", nth(p.every)),
             };
             out.push(format!("{when}: {}", device(&p.device)));

@@ -2559,3 +2559,18 @@ docs/asset-mapping.md "Food icons".
   rule test (register item 12); it found nothing to fix.
 - `dungeon_runs.rs` `run_in(.., sets: true)` dresses every bot in its class set; Convergence
   aggro ranges lowered (enemies.json). Table in gameplay.md "Real-damage runs".
+
+### 2026-12-14: shields, channels, mark-and-return, secondary attacks (protocol 83)
+
+- `class::Ability` gained `ward`, `channel`, `recall`; `class::channel_step` and `cast_wait`
+  are shared by the server and the client's cooldown prediction; `RECALL_REACH` 14 tiles.
+- `Character.ward`, `key_was`, `channeling`, `mark`; `status::WARDED` (35, `COUNT` 36). The
+  shield is taken off in `hurt_character_by` before health; `World.heals` carries the
+  shield's time as its eighth field.
+- `set::ON_ATTACK` (3): `Character.set_attack` (kept by `recompute`) and `set_count[3]`;
+  three `effect-*` rows and three `secondary-*` devices in world.json (71 sets, 53 devices).
+- Fix: an ability's own step sets `last_pos`, so it no longer earns the two seconds of
+  Invincible meant for portals.
+- Tests: four in `kernel/tests/abilities.rs` and `equipment.rs`
+  (`secondary_attacks_fire_on_the_volley_they_name`).
+

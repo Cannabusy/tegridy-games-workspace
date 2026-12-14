@@ -579,7 +579,10 @@
     {"id": "warn-burst", "name": "Warning", "color": "#FF5A3C", "life_ticks": 24, "limit": 2, "mark": {"shape": "ring", "length": 3}},
     {"id": "warn-cone", "name": "Warning", "color": "#FF5A3C", "life_ticks": 20, "limit": 2, "mark": {"shape": "cone", "length": 7, "arc": 70}},
     {"id": "warn-cone-wide", "name": "Warning", "color": "#FF5A3C", "life_ticks": 24, "limit": 2, "mark": {"shape": "cone", "length": 7, "arc": 90}},
-    {"id": "warn-line", "name": "Warning", "color": "#FF5A3C", "life_ticks": 24, "limit": 2, "mark": {"shape": "line", "length": 9, "width": 1.2}}
+    {"id": "warn-line", "name": "Warning", "color": "#FF5A3C", "life_ticks": 24, "limit": 2, "mark": {"shape": "line", "length": 9, "width": 1.2}},
+    {"id": "secondary-crescent", "name": "Crescent", "color": "#D0D8FF", "life_ticks": 5, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "katana-slash", "shots": 6, "damage_pct": 100}},
+    {"id": "secondary-arc", "name": "Arc", "color": "#FFF080", "life_ticks": 5, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "chain-bolt", "shots": 4, "damage_pct": 100}},
+    {"id": "secondary-ricochet", "name": "Ricochet", "color": "#E0C080", "life_ticks": 5, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "magnum-round", "shots": 8, "damage_pct": 100}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -655,7 +658,10 @@
     {"id": "effect-riftforged-plate", "name": "Riftforged Plate", "pieces": ["plate-riftforged-plate"], "bonuses": [{"pieces": 1, "second_wind_pct": 30, "status_resist_pct": 20}]},
     {"id": "effect-wanderer-s-shroud", "name": "Wanderer's Shroud", "pieces": ["leather-wanderer-s-shroud"], "bonuses": [{"pieces": 1, "crit_pct": 6, "stats": {"spd": 4}}]},
     {"id": "effect-nullstone", "name": "Nullstone", "pieces": ["ring-nullstone"], "bonuses": [{"pieces": 1, "status_resist_pct": 40}]},
-    {"id": "effect-ring-of-equilibrium", "name": "Ring of Equilibrium", "pieces": ["ring-ring-of-equilibrium"], "bonuses": [{"pieces": 1, "equalize_pct": 50}]}
+    {"id": "effect-ring-of-equilibrium", "name": "Ring of Equilibrium", "pieces": ["ring-ring-of-equilibrium"], "bonuses": [{"pieces": 1, "equalize_pct": 50}]},
+    {"id": "effect-moonless-blade", "name": "Moonless Blade", "pieces": ["katana-moonless-blade"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 5, "device": "secondary-crescent", "power_pct": 60}}]},
+    {"id": "effect-thunderstrike", "name": "Thunderstrike", "pieces": ["wand-thunderstrike"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 6, "device": "secondary-arc", "power_pct": 60}}]},
+    {"id": "effect-frontier-justice", "name": "Frontier Justice", "pieces": ["pistol-frontier-justice"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 6, "device": "secondary-ricochet", "power_pct": 50}}]}
   ],
   "blueprints": [
     {"item": "dagger-patient-zero", "boss": "patient-zero", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "dagger-kris", "forge_tier": 2},

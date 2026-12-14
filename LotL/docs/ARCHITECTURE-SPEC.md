@@ -56,7 +56,7 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Chain attacks | `ShotDef.chain` (shots.json `chain`: `jumps`, `range`, `keeps_pct`), `World::chain_on` in `kernel/src/world.rs` | gameplay.md "Combat" | none | Rebuild classes and gear |
 | Hold and release | `Ability.charge` and `class::charge_step` (one function for server and client) | gameplay.md "Combat" | none | Rebuild classes and gear |
 | Homing and beams | Homing = a device with `motion: seek` (`device.rs`); a beam = a shot with path `beam` (`shot::Path::Beam`, `World::beam_strike`) | gameplay.md "Combat", "Devices" | none | Rebuild classes and gear |
-| Other ability primitives (secondary attacks, enemy-owned devices) | not built yet: will live in `shared/src/` beside `class.rs`, executed only in `kernel` | directive section 4.4 | none yet | Rebuild classes and gear |
+| Other ability primitives (enemy-owned devices beyond hazards) | not built yet: will live in `shared/src/` beside `class.rs`, executed only in `kernel` | directive section 4.4 | none yet | Rebuild classes and gear |
 | Classes and equipment compatibility | `shared/src/class.rs` (`PLAYABLE`, `ClassDef`), `shared/src/item.rs` (`WEAPON_FAMILY`, `ABILITY_FAMILY`, `ARMOR_FAMILY`) | gameplay.md "Classes" | class ids (22 used of 32) | Rebuild classes and gear |
 | Items (ids, families, tiers, names, stats) | `shared/src/item.rs` only. No other crate or tool keeps its own item table: tools read `lotl --item-catalogue` | gameplay.md "Items", section 3 here | item ids and id pages in `item.rs` | Rebuild classes and gear |
 | Loot and reward eligibility | `shared/src/item.rs` (`drop_for`, `drop_untiered`), `kernel/src/world.rs` (`roll_loot`), `kernel/src/config.rs` | gameplay.md "Loot and XP" | none | Rebuild classes and gear |
@@ -274,7 +274,9 @@ Completed on `main` (not released):
 - Phase 3, second pass (protocol 59): a device may leave other devices (`leaves`: cluster
   bombs, fire left burning); ability styles of Soldier, Archer, Paladin, Mage and Summoner
   rebuilt on devices and the temporal effects (gameplay.md "Ability styles on the
-  primitives"). Not built yet: mark-and-return, absorb shields, channels, secondary attacks.
+  primitives"). Protocol 83 added the last four: `Ability.ward` (absorb shield, effect
+  Warded), `Ability.channel`, `Ability.recall` (mark and return) and set procs on `attack`
+  (secondary attacks).
 - Phase 4, first slice (protocol 60): the encounter toolkit as data on enemy rows
   (gameplay.md "Enemy and boss toolkit"): shields and stagger, survival phases, guarded
   adds, hazards (devices owned by a monster, `Device.foe`), enrage, bullet budgets, moves

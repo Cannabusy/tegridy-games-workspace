@@ -264,7 +264,9 @@ pub struct Character {
     /// Weapon damage its worn sets add, in percent (`set.rs`), and how many times its set's
     /// proc has been counted toward its next firing. Both follow from what is worn.
     pub set_dmg: i16,
-    pub set_count: [u8; 3],
+    pub set_count: [u8; 4],
+    /// A worn set answers the wearer's attacks (`set::ON_ATTACK`), kept by `recompute`.
+    pub set_attack: bool,
     /// Item effects its worn sets give (`set::FX_NAMES`).
     pub set_fx: [i16; crate::set::FX_COUNT],
     pub form: u8,
@@ -284,6 +286,13 @@ pub struct Character {
     pub hits_taken: u32,
     /// The tick from which a `WhenHit` enchantment may trigger again.
     pub when_hit_at: u32,
+    /// What is left of a shield in front of its health (`Ability::ward`), while Warded.
+    pub ward: i32,
+    /// The ability key was down last tick; a channel is running (`Ability::channel`).
+    pub key_was: bool,
+    pub channeling: bool,
+    /// Where a step left its mark and until which tick it may be returned to (`Ability::recall`).
+    pub mark: (V2, u32),
     /// Its class's mastery rank on this account (`legacy::mastery_bonus`); kept in step by
     /// `World::sync_mastery`.
     pub mastery: u8,
@@ -624,11 +633,12 @@ impl Character {
         for (o, v) in self.set_fx.iter_mut().zip(sets.fx) {
             *o = v.clamp(0, 1000) as i16;
         }
-        for on in 0..3 {
+        for on in 0..4 {
             if !sets.procs.iter().any(|p| p.0.on as usize == on) {
                 self.set_count[on] = 0;
             }
         }
+        self.set_attack = sets.procs.iter().any(|p| p.0.on == crate::set::ON_ATTACK);
         let base = gear;
         let (mut rel, mut conv) = ([0i32; STAT_COUNT], [[0i32; STAT_COUNT]; STAT_COUNT]);
         for worn in self.equip.iter().filter_map(|&id| item::item(id)) {
@@ -1144,7 +1154,7 @@ pub struct World {
     refunds: Vec<Refund>,
     /// Heals cast this tick: where, how far, how much, and a status they give (or `u8::MAX`)
     /// for how many ticks.
-    heals: Vec<(V2, Fx, i32, u8, u16, bool, u32)>,
+    heals: Vec<(V2, Fx, i32, u8, u16, bool, u32, u16)>,
     /// Who set right an objective of which boss: its loot is theirs too, if they are near.
     pub helped: Vec<(u32, u32)>,
     /// Where the visitors in the realm are this tick: nothing spawns within sight of them.
@@ -1570,7 +1580,8 @@ impl World {
             mp_milli: 0,
             shot_count: 0,
             set_dmg: 0,
-            set_count: [0; 3],
+            set_count: [0; 4],
+            set_attack: false,
             set_fx: [0; crate::set::FX_COUNT],
             form: 0,
             form_until: 0,
@@ -1585,6 +1596,10 @@ impl World {
             shots: 0,
             hits_taken: 0,
             when_hit_at: 0,
+            ward: 0,
+            key_was: false,
+            channeling: false,
+            mark: (V2::default(), 0),
             mastery: 0,
             support: 0,
             support_at: 0,
@@ -2197,6 +2212,17 @@ impl World {
                 self.volleys.push(shot);
                 self.new_volleys.push(shot);
                 self.spawned.push(c.pos);
+                // A secondary attack (`set::ON_ATTACK`): every so many volleys a worn item
+                // leaves its device where the wearer stands, at a share of the weapon's hit.
+                if c.set_attack {
+                    c.set_count[3] = (c.set_count[3] + 1) % SET_COUNT_WRAP;
+                    for (p, piece) in crate::set::bonus(&c.equip).procs.iter().filter(|p| p.0.on == crate::set::ON_ATTACK) {
+                        if let (true, Some(kind)) = (c.set_count[3] % p.every == 0, content.device_id(&p.device)) {
+                            let base = weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]);
+                            self.deploys.push((c.id, kind, c.pos, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, *piece));
+                        }
+                    }
+                }
             }
 
             // Ability: needs its item worn, costs mana, has its own cooldown, and scales with
@@ -2204,17 +2230,32 @@ impl World {
             // The worn item's style decides what it does (`class::ABILITY_STYLES`).
             let a = c.ability();
             let (cost, cooldown) = tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
-            let ready = c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()) && form.map_or(true, |f| f.casts) && c.ability_tier().is_some();
+            // Hold to channel (`Ability::channel`): letting go starts the cooldown.
+            crate::class::channel_step(c.input.ability, &mut c.channeling, &mut c.ability_cd, cooldown);
+            // Mark and return (`Ability::recall`): a fresh press while the mark lasts steps back
+            // to it, free and whatever the cooldown says; that press casts nothing.
+            let pressed = c.input.ability && !c.key_was;
+            c.key_was = c.input.ability;
+            let back = pressed && a.recall > 0 && c.mark.1 > tick && status::can_cast(c.smask()) && c.pos.dist2(c.mark.0) <= sq(crate::class::RECALL_REACH);
+            if back {
+                c.pos = c.mark.0;
+                c.mark.1 = 0;
+                c.last_pos = c.pos;
+            }
+            let ready = !back && c.ability_cd == 0 && !safe && c.mp >= cost as i32 && status::can_cast(c.smask()) && form.map_or(true, |f| f.casts) && c.ability_tier().is_some();
             // Hold and release (`Ability::charge`): the longer the key was held, the more power.
-            let power = charge_step(a, c.input.ability, ready, &mut c.held);
-            if c.held > 0 && a.on_hold != NO_STATUS {
+            let power = charge_step(a, c.input.ability && !back, ready, &mut c.held);
+            if (c.held > 0 || c.channeling) && a.on_hold != NO_STATUS {
                 status::give(&mut c.status, a.on_hold, 3);
             }
             let potency = (100 + c.worn_sum(Effect::Potency)) * power.unwrap_or(100) as i32 / 100;
             if let (true, Some(tier)) = (power.is_some(), c.ability_tier()) {
                 c.mp -= cost as i32 - cost as i32 * (c.set_fx[crate::set::FX_REFUND] as i32).min(60) / 100;
-                c.ability_cd = cooldown;
+                c.ability_cd = crate::class::cast_wait(a, &mut c.channeling, cooldown);
                 let stood = c.pos;
+                if a.recall > 0 && a.blink > 0 {
+                    c.mark = (stood, tick + status::ticks(a.recall as u32) as u32);
+                }
                 // A step or a dash: toward the cursor in an instant, as far as the ground is open.
                 if a.blink > 0 {
                     let want = (c.input.reach as Fx * ONE / 4).min(a.blink);
@@ -2227,6 +2268,8 @@ impl World {
                         c.pos = to;
                         gone += ONE / 4;
                     }
+                    // A step of one's own is not an arrival: it earns no two seconds untouchable.
+                    c.last_pos = c.pos;
                 }
                 // What the ability and its item's enchantments (Rallying, Bracing) give you.
                 if a.on_self.0 != NO_STATUS {
@@ -2243,7 +2286,7 @@ impl World {
                 if a.blesses() {
                     let (st, x10) = a.on_allies;
                     let amount = if a.leech > 0 { 0 } else { tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32 };
-                    self.heals.push((c.pos, a.heal_radius, amount, st, status::ticks(x10 as u32), a.cleanse, c.id));
+                    self.heals.push((c.pos, a.heal_radius, amount, st, status::ticks(x10 as u32), a.cleanse, c.id, status::ticks(a.ward as u32)));
                     // A ring for clients to draw.
                     self.new_volleys.push(Volley {
                         origin: c.pos,
@@ -2343,7 +2386,7 @@ impl World {
 
         // Heals cast this tick reach the caster and every ally in range.
         for k in 0..self.heals.len() {
-            let (pos, radius, amount, st, ticks, cleanse, by) = self.heals[k];
+            let (pos, radius, amount, st, ticks, cleanse, by, ward) = self.heals[k];
             let chars = &mut self.chars;
             let mut points = 0;
             self.char_grid.around(pos, radius, |id| {
@@ -2351,7 +2394,15 @@ impl World {
                 if c.pos.dist2(pos) <= sq(radius) {
                     let other = (id != by) as u32;
                     // Sick: no healing takes. The healing cap holds for everyone it reaches.
-                    if !status::has(c.smask(), status::SICK) {
+                    if ward > 0 {
+                        // A shield, not a heal: the larger one stays, for the new one's time.
+                        if !status::has(c.smask(), status::WARDED) {
+                            c.ward = 0;
+                        }
+                        c.ward = c.ward.max(amount);
+                        c.status[status::WARDED as usize] = ward;
+                        points += SUPPORT_BUFF * other;
+                    } else if !status::has(c.smask(), status::SICK) {
                         points += (c.soak(amount) as i64 * 100 * SUPPORT_HEAL as i64 / c.max_hp().max(1) as i64) as u32 * other;
                     }
                     if st != NO_STATUS {
@@ -3093,7 +3144,16 @@ impl World {
         // Defence, and Armored, Armor Broken, Exposed, Cursed and Invincible.
         // An armour-piercing bullet (`ShotDef::armor_pierce`) ignores the Defence.
         let def = if self.armor_pierce { 0 } else { c.stats[DEF] as i32 + self.content.form(c.form).map_or(0, |f| f.def_add as i32) };
-        let taken = status::damage_taken(dmg, def, status::mask(&c.status));
+        let mut taken = status::damage_taken(dmg, def, status::mask(&c.status));
+        // Warded: the shield goes first, and the effect with it once it is empty.
+        if c.status[status::WARDED as usize] > 0 && taken > 0 {
+            let soaked = taken.min(c.ward.max(0));
+            c.ward -= soaked;
+            taken -= soaked;
+            if c.ward <= 0 {
+                c.status[status::WARDED as usize] = 0;
+            }
+        }
         c.hp -= taken;
         // In combat (`tune::COMBAT_SECS`) starts and refreshes only on damage really taken.
         if taken > 0 {

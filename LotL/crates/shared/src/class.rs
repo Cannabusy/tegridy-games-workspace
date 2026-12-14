@@ -249,6 +249,34 @@ pub struct Ability {
     /// this many, gives a third of the heal to the caster and to allies within `heal_radius`
     /// of the caster. 0: an ordinary heal.
     pub leech: u8,
+    /// A shield instead of a heal: the heal number is not healed but stands in front of the
+    /// health of everyone it reaches (Warded) for this many tenths of a second, soaking
+    /// damage until it is used up. Shields do not add up: the larger one stays.
+    pub ward: u16,
+    /// Hold to channel: while the key stays down it casts again every this many ticks, each
+    /// cast at its cost; the cooldown starts when the key is let go. 0: not channelled.
+    pub channel: u16,
+    /// Mark and return: a step (`blink`) leaves a mark where the caster stood for this many
+    /// tenths of a second; pressing the key again while it lasts brings them back, free.
+    pub recall: u16,
+}
+
+/// How far from its mark a caster may be and still return to it (`Ability::recall`).
+pub const RECALL_REACH: Fx = tiles(14);
+
+/// One tick of a channelled ability (`Ability::channel`), the same on the server and in the
+/// client's prediction: letting go of the key ends the channel and starts the cooldown.
+pub fn channel_step(key: bool, channeling: &mut bool, cd: &mut u16, cooldown: u16) {
+    if *channeling && !key {
+        *channeling = false;
+        *cd = cooldown;
+    }
+}
+
+/// The wait after a cast: the channel's beat while the key is held, else the cooldown.
+pub fn cast_wait(a: &Ability, channeling: &mut bool, cooldown: u16) -> u16 {
+    *channeling = a.channel > 0;
+    if a.channel > 0 { a.channel } else { cooldown }
 }
 
 /// One tick of the ability key for an ability that may be held (`Ability::charge`), the same
@@ -298,6 +326,9 @@ const NO_ABILITY: Ability = Ability {
     on_hold: NO_STATUS,
     cleanse: false,
     leech: 0,
+    ward: 0,
+    channel: 0,
+    recall: 0,
 };
 
 pub struct ClassDef {
@@ -542,7 +573,7 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Knight.
     [
-        Ability { name: "Bulwark", item: "Shield", what: "You are Armored", cost: 30, cooldown: 120, on_self: (ARMORED, 50), ..NO_ABILITY },
+        Ability { name: "Bulwark", item: "Shield", what: "A shield over all nearby that soaks damage", cost: 45, cooldown: 100, heal: 100, heal_radius: tiles(4), ward: 60, ..NO_ABILITY },
         Ability { name: "Rally", item: "Shield", what: "A short cone; you go Berserk", cost: 30, cooldown: 90, shot: SHIELD_WAVE, shots: 3, spread: deg(12), dmg: 35, dmg_per_level: 4, on_self: (BERSERK, 40), ..NO_ABILITY },
         Ability { name: "Sunder", item: "Shield", what: "A hard cone that breaks armour", cost: 35, cooldown: 60, shot: SHIELD_WAVE, shots: 5, spread: deg(10), dmg: 75, dmg_per_level: 8, on_hit: (ARMOR_BROKEN, 30), ..NO_ABILITY },
     ],
@@ -596,7 +627,7 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Bard.
     [
-        Ability { name: "Song of Vigor", item: "Lute", what: "A small heal; all nearby are Healing", cost: 40, cooldown: 90, heal: 15, heal_radius: tiles(5), on_allies: (HEALING, 40), ..NO_ABILITY },
+        Ability { name: "Song of Vigor", item: "Lute", what: "Hold: a song that keeps mending all nearby", cost: 12, cooldown: 90, heal: 10, heal_radius: tiles(5), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
         Ability { name: "War Song", item: "Lute", what: "All nearby go Berserk", cost: 40, cooldown: 90, heal_radius: tiles(5), on_allies: (BERSERK, 30), ..NO_ABILITY },
         Ability { name: "Discord", item: "Lute", what: "A ring of sour notes; leaves enemies Weak", cost: 35, cooldown: 50, shot: LUTE_NOTE, shots: 10, spread: 0, dmg: 40, dmg_per_level: 4, on_hit: (WEAK, 40), ..NO_ABILITY },
     ],
@@ -638,13 +669,13 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Witch.
     [
-        Ability { name: "Shadow Step", item: "Prism", what: "Step to where you aim; you are Damaging", cost: 35, cooldown: 75, on_self: (DAMAGING, 30), blink: tiles(7), ..NO_ABILITY },
+        Ability { name: "Shadow Step", item: "Prism", what: "Step to where you aim, Damaging; press again to step back", cost: 35, cooldown: 75, on_self: (DAMAGING, 30), blink: tiles(7), recall: 40, ..NO_ABILITY },
         Ability { name: "Flight", item: "Prism", what: "A long step; you go Speedy", cost: 30, cooldown: 60, on_self: (SPEEDY, 30), blink: tiles(10), ..NO_ABILITY },
         Ability { name: "Trick", item: "Prism", what: "Step away and leave a ring of blades that Slows", cost: 35, cooldown: 60, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (SLOWED, 30), blink: tiles(6), ..NO_ABILITY },
     ],
     // Sorcerer.
     [
-        Ability { name: "Storm", item: "Scepter", what: "A ring of lightning where you aim", cost: 40, cooldown: 50, shot: WAND_BOLT, shots: 12, spread: 0, dmg: 44, dmg_per_level: 5, reach: tiles(7), ..NO_ABILITY },
+        Ability { name: "Storm", item: "Scepter", what: "Hold: lightning keeps striking where you aim", cost: 14, cooldown: 50, shot: WAND_BOLT, shots: 8, spread: 0, dmg: 18, dmg_per_level: 2, reach: tiles(7), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
         Ability { name: "Spark", item: "Scepter", what: "One heavy bolt that stuns", cost: 30, cooldown: 45, shot: WAND_BOLT, shots: 1, dmg: 110, dmg_per_level: 11, stun: 45, ..NO_ABILITY },
         Ability { name: "Ruin", item: "Scepter", what: "Five bolts in a fan that leave enemies Exposed", cost: 35, cooldown: 60, shot: WAND_BOLT, shots: 5, spread: deg(6), dmg: 46, dmg_per_level: 5, on_hit: (EXPOSED, 40), ..NO_ABILITY },
     ],
@@ -656,7 +687,7 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Samurai.
     [
-        Ability { name: "Gale", item: "Sheath", what: "A long dash; you go Speedy", cost: 30, cooldown: 60, on_self: (SPEEDY, 40), blink: tiles(8), ..NO_ABILITY },
+        Ability { name: "Gale", item: "Sheath", what: "A long dash, Speedy; press again to dash back", cost: 30, cooldown: 60, on_self: (SPEEDY, 40), blink: tiles(8), recall: 30, ..NO_ABILITY },
         Ability { name: "Focus", item: "Sheath", what: "You go Berserk", cost: 30, cooldown: 90, on_self: (BERSERK, 40), ..NO_ABILITY },
         Ability { name: "Open Vein", item: "Sheath", what: "Dash and cut wide; leaves enemies Bleeding", cost: 30, cooldown: 50, shot: KATANA_SLASH, shots: 5, spread: deg(24), dmg: 45, dmg_per_level: 5, on_hit: (BLEEDING, 40), blink: tiles(5), ..NO_ABILITY },
     ],
