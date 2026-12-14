@@ -472,7 +472,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             Some(Command::Clan(verb, arg)) => clans.command(who, verb, arg, &online, &social),
                             Some(Command::Teleport(name)) => {
                                 // To a friend out in a realm of this world. Every teleport (this,
-                                // R home, the waystones to come) then waits the kernel's
+                                // R home, a waystone) then waits the kernel's
                                 // TELEPORT_COOLDOWN (Austin, 2026-12-14: against spam teleporting).
                                 let say = |t: String| vec![(ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &t))];
                                 let here = online.iter().find(|o| o.account.eq_ignore_ascii_case(name) || o.name.eq_ignore_ascii_case(name));
@@ -1727,7 +1727,7 @@ fn mates_out(h: &Harness, online: &[crate::social::Online], social: &mut crate::
         .collect();
     let mut out = Vec::new();
     for (ch, mates) in mate_lists(&seen) {
-        let bytes = lw_protocol::chat::encode_mates(tp_wait(w, ch).min(255) as u8, &mates);
+        let bytes = lw_protocol::chat::encode_mates(tp_wait(w, ch).min(255) as u8, w.waystones_reached(ch), &mates);
         if last.get(&ch) != Some(&bytes) {
             last.insert(ch, bytes.clone());
             out.push((ch, bytes));
@@ -1771,6 +1771,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
     match kind {
         ACT_MOVE => h.world.command(ch, Command::MoveItem { from: a, to: b }),
         ACT_RECALL => h.world.command(ch, Command::Recall),
+        ACT_WAYSTONE => h.world.command(ch, Command::Waystone { index: a }),
         ACT_ENTER => h.world.command(ch, Command::EnterRealm),
         ACT_GATHER => h.world.command(ch, Command::Gather),
         // The record: `a` 0 asks for it; `a` 1 wears the title of feat row `b - 1` (0: none).

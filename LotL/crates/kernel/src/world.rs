@@ -138,6 +138,9 @@ pub enum Command {
     /// To where another character stands, if they are out in an open realm and you are not
     /// in a dungeon, once every `TELEPORT_COOLDOWN`. The server only sends it for friends.
     TeleportTo { target: u32 },
+    /// To waystone `index` of the realm you are out in, once you have reached it there, once
+    /// every `TELEPORT_COOLDOWN` (Austin, 2026-12-14).
+    Waystone { index: u8 },
     /// Step through a portal: the lobby's into the realm, or a dungeon's where one stands.
     EnterRealm,
     /// Use up an item in the pack: a key opens a portal to its dungeon where you stand; a
@@ -295,8 +298,14 @@ pub struct Character {
     /// 0 while alive, otherwise the tick of respawn.
     pub dead_until: u32,
     pub last_hit: u32,
-    /// No teleport (home or to a friend) before this tick: `TELEPORT_COOLDOWN` after the last.
+    /// No teleport (home, to a friend or to a waystone) before this tick: `TELEPORT_COOLDOWN`
+    /// after the last.
     pub tp_ready: u32,
+    /// The waystones this character has reached, per realm: that island's seed and one bit a
+    /// waystone (`Terrain::realm_waystones` order). A new island in the realm has another seed,
+    /// so what was reached in the old one counts for nothing (Austin, 2026-12-14: kept per
+    /// realm, wiped when the realm closes). Not saved: realms never outlive the server.
+    pub waystones: [(u64, u64); REALMS],
     /// The one player this character is locked in a fight with, until `foe_until`.
     pub foe: u32,
     pub foe_until: u32,
@@ -1716,6 +1725,7 @@ impl World {
             dead_until: 0,
             last_hit: 0,
             tp_ready: 0,
+            waystones: [(0, 0); REALMS],
             foe: NONE,
             foe_until: 0,
             kills: 0,
@@ -2418,6 +2428,10 @@ impl World {
             c.pos = walk_step(c.pos, status::steer(c.input.mv, c.smask()), crate::form::speed(tune.move_speed(c.speed()), form), &self.terrain);
             c.last_pos = c.pos;
             let safe = in_safe(town, c.pos);
+            // Waystones walked up to work for this character in this realm until it closes.
+            if (tick + c.id) % 5 == 0 {
+                reach_waystones(&self.terrain, &mut c);
+            }
 
             // Regeneration, five times a second, staggered so the cost is spread over ticks.
             // Town restores a tenth of both bars a second; elsewhere it is Vitality and Wisdom.
@@ -4462,6 +4476,38 @@ impl World {
         Ok(them.pos)
     }
 
+    /// The waystones of the realm `id` stands in that it has reached (bit i: the realm's i-th).
+    pub fn waystones_reached(&self, id: u32) -> u64 {
+        let Some(c) = self.chars.get(id as usize) else { return 0 };
+        match self.terrain.realm_of(c.pos).filter(|_| self.terrain.pocket_at(c.pos).is_none()) {
+            Some(k) if c.waystones[k].0 == self.terrain.realm_seeds[k] => c.waystones[k].1,
+            _ => 0,
+        }
+    }
+
+    /// Where `id` would land teleporting to waystone `i` of the realm it stands in, or why not:
+    /// see `Command::Waystone`.
+    pub fn waystone_check(&self, id: u32, i: u8) -> Result<V2, &'static str> {
+        let Some(me) = self.chars.get(id as usize).filter(|c| c.online) else { return Err("Not here.") };
+        let Some(k) = self.terrain.realm_of(me.pos).filter(|_| self.terrain.pocket_at(me.pos).is_none()) else {
+            return Err("Waystones work out in a realm.");
+        };
+        let Some(w) = self.terrain.realm_waystones(k).nth(i as usize) else { return Err("No such waystone.") };
+        if !self.realm_open(k) {
+            return Err("The realm is closing.");
+        }
+        if self.waystones_reached(id) & (1u64 << (i as u32 % 64)) == 0 || i as usize >= terrain::MAX_WAYSTONES {
+            return Err("Reach that waystone first.");
+        }
+        if me.dead_until != 0 {
+            return Err("Not while dead.");
+        }
+        if self.tick < me.tp_ready {
+            return Err("You can teleport again in a moment.");
+        }
+        Ok(w.landing())
+    }
+
     fn teleport_spot(&self, id: u32, target: u32) -> Option<V2> {
         self.teleport_check(id, target).ok()
     }
@@ -5133,6 +5179,13 @@ impl World {
         match cmd {
             Command::TeleportTo { target } => {
                 if let Some(to) = self.teleport_spot(id, target) {
+                    let c = &mut self.chars[id as usize];
+                    (c.pos, c.tp_ready) = (to, tick + TELEPORT_COOLDOWN);
+                }
+                return;
+            }
+            Command::Waystone { index } => {
+                if let Ok(to) = self.waystone_check(id, index) {
                     let c = &mut self.chars[id as usize];
                     (c.pos, c.tp_ready) = (to, tick + TELEPORT_COOLDOWN);
                 }
@@ -6314,4 +6367,19 @@ fn bag_coins(b: &Bag) -> i64 {
 /// Is a charger (`Move::Charge`) in the rush at the end of its cycle?
 fn rushing(clock: u32) -> bool {
     clock % crate::monster::CHARGE_CYCLE >= crate::monster::CHARGE_CYCLE - crate::monster::CHARGE_RUSH
+}
+
+/// Mark every waystone of the realm `c` stands in that it is within `WAYSTONE_REACH` of. A new
+/// island in that realm (another seed) starts its bits afresh.
+fn reach_waystones(terrain: &Terrain, c: &mut Character) {
+    let Some(k) = terrain.realm_of(c.pos).filter(|_| terrain.pocket_at(c.pos).is_none()) else { return };
+    let seed = terrain.realm_seeds[k];
+    if c.waystones[k].0 != seed {
+        c.waystones[k] = (seed, 0);
+    }
+    for (i, w) in terrain.realm_waystones(k).enumerate().take(terrain::MAX_WAYSTONES) {
+        if c.pos.dist2(w.center()) <= sq(terrain::WAYSTONE_REACH) {
+            c.waystones[k].1 |= 1 << i;
+        }
+    }
 }

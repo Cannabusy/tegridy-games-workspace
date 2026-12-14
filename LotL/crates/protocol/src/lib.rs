@@ -19,7 +19,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 102;
+pub const PROTOCOL: u8 = 103;
 
 /// A kernel position (4,096 units a tile) as it goes on the wire in snapshots and volleys:
 /// 1/16 tile in a u16 that wraps every 4,096 tiles (protocol 98). Nothing is sent farther
@@ -139,6 +139,9 @@ pub const ACT_RECORD: u8 = 10;
 /// The Insurance Agent: switch this character between permadeath and softcore. Once per
 /// account, ever (`World::switch_mode`).
 pub const ACT_MODE: u8 = 11;
+/// Teleport to waystone `a` of the realm you are out in (`lw_kernel::world::Command::Waystone`;
+/// it must have been reached there, and the teleport cooldown must be over).
+pub const ACT_WAYSTONE: u8 = 12;
 pub const SPLIT_AMOUNTS: [i64; 6] = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;

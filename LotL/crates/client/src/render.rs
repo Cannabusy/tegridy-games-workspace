@@ -105,6 +105,8 @@ enum Draw<'a> {
     Dummy(usize),
     /// An ore vein or a fishing spot (`lw_shared::gather`).
     Node(lw_shared::gather::Node),
+    /// Waystone i of the realm you are in.
+    Waystone(u8),
     /// The Ascendant in Pocket Dim (prestige).
     Ascendant,
     /// The Wayfinder in Pocket Dim (daily missions).
@@ -274,6 +276,15 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     if g.alive() && g.have_state {
         let (sx, sy) = v.at(me.0, me.1);
         order.push((sx, sy, Draw::Me));
+    }
+    // Waystones in view: a glowing crystal on its plaza, dim until you have reached it.
+    if let Some(k) = g.map.realm_of(g.pos).filter(|_| g.inside().is_none() && !g.in_lobby()) {
+        for (i, w) in g.map.realm_waystones(k).enumerate().take(lw_shared::terrain::MAX_WAYSTONES) {
+            let (sx, sy) = v.at(w.at.0 as f32 + 0.5, w.at.1 as f32 + 0.5);
+            if sx > -2.0 * v.tile && sx < v.w + 2.0 * v.tile && sy > -v.tile && sy < v.h + 3.0 * v.tile {
+                order.push((sx, sy, Draw::Waystone(i as u8)));
+            }
+        }
     }
     // Scenery on the tiles in view: the realm's by region, a dungeon's by its style (the
     // hideout has none).
@@ -675,6 +686,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Station(st) => crate::workshop::draw_station(c, art, g, v, now, *st, sx, sy),
             Draw::Dummy(k) => crate::dummies::draw(c, art, g, v, now, *k, sx, sy),
             Draw::Node(node) => crate::gather::draw(c, art, g, v, now, *node, sx, sy),
+            Draw::Waystone(i) => draw_waystone(c, art, g, v, now, *i, sx, sy),
             Draw::Ascendant => crate::prestige::draw_world(c, art, g, v, now, sx, sy),
             Draw::Wayfinder => crate::missions::draw_world(c, art, g, v, now, sx, sy),
             Draw::Insurance => crate::insurance::draw_world(c, art, g, v, now, sx, sy),
@@ -959,5 +971,22 @@ pub fn bubbles(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f
                 c.text(font, bx + 5, by + 3 + i as i32 * font.line, r, 0x14181F);
             }
         }
+    }
+}
+
+/// Waystone `i` of the realm you are in, standing on its tile's middle (sx, sy): its crystal,
+/// faded until you have reached it, and its name over it while you stand by it.
+fn draw_waystone(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, i: u8, sx: i32, sy: i32) {
+    let Some(k) = g.map.realm_of(g.pos) else { return };
+    let Some(w) = g.map.realm_waystones(k).nth(i as usize) else { return };
+    let reached = g.waystones & (1u64 << i) != 0;
+    let look = if reached { Look::PLAIN } else { Look { alpha: 150, ..Look::PLAIN } };
+    let t = v.tile;
+    match &art.props.waystone {
+        Some(p) => p.draw(c, p.frame_at(now + i as f64 * 0.41), sx, sy + (0.3 * t) as i32, t, 1.0, &look),
+        None => c.disc(sx as f32, sy as f32 - 0.5 * t, 0.4 * t, crate::ui::WAYSTONE_LIT, look.alpha),
+    }
+    if g.pos.dist2(w.center()) <= lw_shared::fx::sq(lw_shared::terrain::WAYSTONE_REACH) {
+        art.tag(c, sx, sy - (2.2 * t) as i32 - art.tag.line, w.name(), crate::ui::WAYSTONE_LIT);
     }
 }

@@ -499,6 +499,66 @@ fn spawned_enemies_follow_the_content_they_are_given() {
 /// work the same in every ring: R home whenever, then `TELEPORT_COOLDOWN` (10 s) before the
 /// next teleport, home or to a friend. A fight does not hold anyone back.
 #[test]
+fn a_waystone_works_once_reached_in_its_realm_and_is_forgotten_when_the_realm_closes() {
+    use lw_kernel::world::Command;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    let a = w.add_character(Kind::Visitor, 77, lw_kernel::class::ARCHER);
+    w.set_online(a, true);
+    for m in &mut w.monsters {
+        m.respawn_at = u32::MAX;
+    }
+    let k = 1;
+    assert!(w.dev_open_realm(k));
+    let stones: Vec<_> = w.terrain.realm_waystones(k).copied().collect();
+    assert!(!stones.is_empty(), "realm {k} has waystones");
+    let away = w.terrain.realm_center(k);
+    w.chars[a as usize].pos = away;
+    w.step();
+    assert_eq!(w.waystones_reached(a), 0);
+    // Not reached yet: no teleport there.
+    assert!(w.waystone_check(a, 0).is_err());
+    w.command(a, Command::Waystone { index: 0 });
+    w.step();
+    assert!(w.chars[a as usize].pos.dist2(stones[0].landing()) > (tiles(5) as i64).pow(2));
+    // Walk up to it (stand by it for a few ticks): it works from now on in this realm.
+    w.chars[a as usize].pos = stones[0].landing();
+    for _ in 0..6 {
+        w.step();
+    }
+    assert_eq!(w.waystones_reached(a) & 1, 1);
+    // From anywhere else in the realm, a click takes you there, then the cooldown runs.
+    w.chars[a as usize].pos = away;
+    w.step();
+    assert!(w.waystone_check(a, 0).is_ok());
+    w.command(a, Command::Waystone { index: 0 });
+    w.step();
+    assert!(w.chars[a as usize].pos.dist2(stones[0].landing()) <= (tiles(1) as i64).pow(2), "landed by the stone");
+    assert!(w.chars[a as usize].tp_ready > w.tick);
+    w.chars[a as usize].pos = away;
+    w.step();
+    assert_eq!(w.waystone_check(a, 0), Err("You can teleport again in a moment."));
+    // Not from Pocket Dim (it is out in a realm that they work).
+    w.chars[a as usize].tp_ready = 0;
+    w.command(a, Command::Recall);
+    w.step();
+    assert!(w.waystone_check(a, 0).is_err() && w.waystones_reached(a) == 0);
+    // The realm closes; its next island is a new one: nothing reached there any more.
+    let old = w.terrain.realm_seeds[k];
+    assert!(w.dev_close_realm(k));
+    while !w.realm_ready(k) {
+        w.step();
+    }
+    assert!(w.dev_open_realm(k));
+    assert_ne!(w.terrain.realm_seeds[k], old);
+    w.chars[a as usize].pos = w.terrain.realm_center(k);
+    for _ in 0..6 {
+        w.step();
+    }
+    assert_eq!(w.waystones_reached(a), 0, "found afresh in every new realm");
+    assert!(w.waystone_check(a, 0).is_err());
+}
+
+#[test]
 fn no_pvp_anywhere_and_every_teleport_waits_the_same_cooldown() {
     use lw_kernel::class::*;
     use lw_kernel::world::{Command, Input};

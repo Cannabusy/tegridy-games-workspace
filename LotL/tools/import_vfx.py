@@ -48,6 +48,11 @@ SHOTS = [
     ("feather", "wind/wind-blade", 0, None, "pivot", 1.1, None),  # a wing's cut of air (fit)
 ]
 
+# World props that are not devices: (props index key, effect, tiles tall).
+PROPS_FX = [
+    # Waystones (Austin, 2026-12-14): a glowing crystal on each plaza.
+    ("waystone", "ambient/crystal-glow", 2.2),
+]
 # (device id, effect, fit to reach, tiles tall when not fitted)
 DEVICES = [
     ("mending-totem", "holy/regen-aura", False, 1.4),
@@ -154,7 +159,7 @@ def set_shot_sprite(text, sid, sp):
 def main():
     if "--from" in sys.argv:
         src = Path(sys.argv[sys.argv.index("--from") + 1])
-        for effect in sorted({e for _, e, *_ in SHOTS} | {e for _, e, *_ in DEVICES}):
+        for effect in sorted({e for _, e, *_ in SHOTS} | {e for _, e, *_ in DEVICES} | {e for _, e, _ in PROPS_FX}):
             to = SRC / effect
             to.mkdir(parents=True, exist_ok=True)
             for f in ("sprite-sheet.png", "manifest.json"):
@@ -188,6 +193,15 @@ def main():
         index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": w, "h": h, "anchor": anchor,
                               "fps": round(1000 / ms), "tiles": tiles, "fit": fit}
         print(f"  device {did}: {effect} ({len(frames)} frames)")
+    for key, effect, tiles in PROPS_FX:
+        frames, pivot, ms = frames_of(effect)
+        frames, pivot = trim(frames, pivot)
+        w, h = frames[0].size
+        strip(frames).save(PROPS / f"{key}.png", optimize=True)
+        # Stands on the bottom middle of its picture.
+        index[key] = {"file": f"props/{key}.png", "frames": len(frames), "w": w, "h": h, "anchor": [w // 2, h - 1],
+                      "fps": round(1000 / ms), "tiles": tiles, "fit": False}
+        print(f"  prop {key}: {effect} ({len(frames)} frames)")
     json.dump(index, open(PROPS / "index.json", "w"), indent=1)
 
 

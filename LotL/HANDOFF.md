@@ -2957,3 +2957,12 @@ kept in the kernel (`Character::tp_ready`, `TELEPORT_COOLDOWN_SECS`), shown top-
 `SELF_COMBAT` removed, `SELF_TP_SHIFT` carries the cooldown. Art from Austin's uploads via the
 new `tools/import_small.py`: Sky Predator is a black grouse in flight; Snare Trap, Turret, Mine
 and Seeker devices have pictures. The First Beast's bird form stays the winged imp (his lore).
+
+## Waystones (2026-12-14, main chat, stage D3, protocol 103)
+
+main-chat-work-log.md section 19. Each realm's generator places named waystones on road
+plazas from ring 2 out (53 on a full realm). Walking within 4 tiles unlocks one for that
+character in that realm (keyed by the island's seed, so gone when the realm closes); a click
+on its minimap crystal teleports there with the shared 10 s cooldown (`ACT_WAYSTONE`,
+`Command::Waystone`). `S_MATES` carries the reached bits. In the world: a glowing crystal (PVFX
+`ambient/crystal-glow`). Terrain prints re-recorded.

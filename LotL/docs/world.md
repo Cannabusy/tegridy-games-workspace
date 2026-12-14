@@ -151,6 +151,16 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   run began (realm spot, or Pocket Dim if opened there or the realm has collapsed). Instance
   closes `CLEARED_SECS` (40 s) after, or after `LIMIT_SECS` (600 s) empty.
 - **Party scaling**: dungeon monsters +70% HP per extra character inside, up to 10.
+- **Waystones** (Austin, 2026-12-14; stage D3, protocol 103): glowing crystals on little road
+  plazas, placed by the realm's generator from ring 2 out: one in rings 2-4, two in 5-9, three
+  in 10-14, four in 15-19 and five in ring 20 on a full-sized realm (53; one every fourth ring
+  on a small test realm), at most 64 (`terrain::MAX_WAYSTONES`). Each has a name from
+  `terrain::WAYSTONE_NAMES` that no other in its realm shares, and roads join them to the rest.
+  Walking within 4 tiles (`WAYSTONE_REACH`) unlocks one for that character in that realm
+  (`Character::waystones`, keyed by the island's seed, so a realm that closes and comes back as
+  a new island is found afresh; not saved). On the minimap each shows as a tiny crystal, bright
+  once reached; hover shows its name and danger, a click on a reached one teleports there (just
+  south of the crystal). Every teleport shares the one 10 s cooldown.
 - **Overgrown dungeons**: 2 per realm at world creation, in the outer rings (9 and out), portal
   never runs out, a fresh instance reopens behind it. No key or drop leads there. The portal
   shows its stage (overgrown, torn, torn and crackling) by tier and whether someone is inside.

@@ -288,6 +288,8 @@ pub struct Game {
     pub mates: Vec<(u16, f32, f32, u8)>,
     /// When (on the arrival clock) you may teleport again: one cooldown after any map teleport.
     pub tp_ready_at: f64,
+    /// The waystones of the realm you are in that you have reached (bit i: its i-th), from `S_MATES`.
+    pub waystones: u64,
     /// This character's mode: softcore, and whether the account's one switch is used.
     pub soft: bool,
     pub mode_swapped: bool,
@@ -455,6 +457,7 @@ impl Game {
             titles: std::collections::HashMap::new(),
             mates: Vec::new(),
             tp_ready_at: 0.0,
+            waystones: 0,
             soft: false,
             mode_swapped: false,
             mouse: (-1000, -1000),
@@ -889,8 +892,8 @@ impl Game {
                 }
             }
             Some(&lw_protocol::chat::S_MATES) => {
-                if let Some((wait, list)) = lw_protocol::chat::decode_mates(b) {
-                    self.tp_ready_at = arrival + wait as f64;
+                if let Some((wait, reached, list)) = lw_protocol::chat::decode_mates(b) {
+                    (self.tp_ready_at, self.waystones) = (arrival + wait as f64, reached);
                     use lw_protocol::chat::near_tile;
                     let (ax, ay) = (self.anchor.0 >> FX_SHIFT, self.anchor.1 >> FX_SHIFT);
                     self.mates = list.into_iter().map(|m| (m.id, near_tile(m.x, ax) as f32 + 0.5, near_tile(m.y, ay) as f32 + 0.5, m.flags)).collect();

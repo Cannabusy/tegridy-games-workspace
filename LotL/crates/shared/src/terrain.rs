@@ -110,6 +110,58 @@ impl Lair {
     }
 }
 
+/// A waystone out in a realm (Austin, 2026-12-14): a glowing crystal on a little road plaza,
+/// shown on the minimap. Once a character has walked up to it (`WAYSTONE_REACH`) it can teleport
+/// there from anywhere in the same realm, until the realm closes. Placed by the generator, a
+/// few in every ring from the second out, so client and server know them without telling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waystone {
+    /// Its tile (the crystal stands in the middle of it).
+    pub at: (i32, i32),
+    pub ring: u8,
+    pub realm: u8,
+    /// Index into `WAYSTONE_NAMES`; no two in one realm share a name.
+    pub name: u8,
+}
+
+impl Waystone {
+    pub fn center(&self) -> V2 {
+        V2::new(tiles(self.at.0) + ONE / 2, tiles(self.at.1) + ONE / 2)
+    }
+    /// Where a teleport to it lands: just south of the crystal, on the plaza.
+    pub fn landing(&self) -> V2 {
+        V2::new(tiles(self.at.0) + ONE / 2, tiles(self.at.1 + 2) + ONE / 2)
+    }
+    pub fn name(&self) -> &'static str {
+        WAYSTONE_NAMES[self.name as usize % WAYSTONE_NAMES.len()]
+    }
+}
+
+/// How near a character must come to a waystone for it to work for them in this realm.
+pub const WAYSTONE_REACH: Fx = tiles(4);
+/// At most this many in one realm (each character keeps one bit a waystone).
+pub const MAX_WAYSTONES: usize = 64;
+/// The plaza round a waystone: road, `PLAZA` tiles each way from the crystal.
+const PLAZA: i32 = 2;
+
+/// Waystone names. Lore notes (not shown in the game): the Architect drew these worlds and
+/// stopped them mid-stroke, so the stones carry a draughtsman's words (seams, hinges, margins,
+/// drafts) next to plain travellers' names.
+pub const WAYSTONE_NAMES: [&str; 72] = [
+    "Hollow Stair", "Cinder Mile", "Glasswater Cross", "The Quiet Nail", "Architect's Seam", "Thawing Gate",
+    "Lantern Rest", "Saltwind Post", "Ninth Hinge", "Stopped Clock", "Ember Ford", "Pale Lantern",
+    "Hushmoor", "Ashen Sill", "Drowned Bell", "Mirror Ford", "Lastlight", "Stillwater Post",
+    "Rook's Rest", "Wanderer's Knot", "Cracked Lens", "Seventh Seam", "Splintered Arch", "Old Tether",
+    "Riftwatch", "Sunken Hinge", "The Long Pause", "Brightmarrow", "Thornstep", "Moth Lantern",
+    "Coldforge Cross", "Gloam Rest", "Starfall Post", "Unfinished Arch", "The Patient Stone", "Whisper Ford",
+    "Duskward", "Hearthless Post", "Copper Seam", "Quietus Cross", "Fenlight", "Bonewind",
+    "Echo Rest", "Shard Hollow", "Keystone Rise", "Grey Vigil", "Last Ember", "Halfway Hinge",
+    "Iron Hush", "Frozen Hourglass", "Driftmark", "Vesper Post", "Woven Gate", "Shiver Ford",
+    "Broken Compass", "Tidelock", "Mournstep", "Cairn of Names", "Blind Lantern", "Pilgrim's Thread",
+    "Seamstone", "Watcher's Nail", "Undertow Rest", "Highmarrow", "Glimmerdeep", "Kindling Cross",
+    "The First Draft", "Erased Mile", "Margin's Edge", "Redline Post", "Ink Hollow", "Plumbline Rest",
+];
+
 /// Is `p` inside the square room of half-width `half` around `c`? Boss rooms are squares.
 #[inline]
 pub fn in_room(c: V2, half: Fx, p: V2) -> bool {
@@ -318,6 +370,9 @@ pub struct Terrain {
     pub pois: Vec<PoiSite>,
     /// Boss lairs out in the realm.
     pub lairs: Vec<Lair>,
+    /// Waystones, each realm's in the order its generator placed them (that order is the
+    /// index a character's reached bits and `Command::Waystone` use).
+    pub waystones: Vec<Waystone>,
     /// Which region (`zones::WILDS`, `zones::HELLSCAPE`, ...) each tile of the island is in.
     pub zones: Vec<u8>,
     /// Beyond this distance from the middle the land is scorched (`OUTER_RING`).
@@ -338,6 +393,7 @@ pub struct Island {
     pub zones: Vec<u8>,
     pub pois: Vec<PoiSite>,
     pub lairs: Vec<Lair>,
+    pub waystones: Vec<Waystone>,
 }
 
 /// Where somebody is, as far as what they can see goes. Every place is its own instance: a
@@ -468,6 +524,8 @@ impl Terrain {
         self.pois.extend(isl.pois.into_iter().map(|s| PoiSite { corner: (s.corner.0 + ox, s.corner.1 + oy), realm: k as u8, ..s }));
         self.lairs.retain(|l| l.realm as usize != k);
         self.lairs.extend(isl.lairs.into_iter().map(|l| Lair { corner: (l.corner.0 + ox, l.corner.1 + oy), realm: k as u8, ..l }));
+        self.waystones.retain(|w| w.realm as usize != k);
+        self.waystones.extend(isl.waystones.into_iter().map(|w| Waystone { at: (w.at.0 + ox, w.at.1 + oy), realm: k as u8, ..w }));
         self.realm_seeds[k] = isl.seed;
     }
 
@@ -534,8 +592,8 @@ impl Terrain {
                 map[(y * total + x) as usize] = tile;
             }
         }
-        let (pois, lairs) = place_pois(&mut map, seed, island, total, pois, &zones);
-        Island { seed, tiles: map, zones, pois, lairs }
+        let (pois, lairs, waystones) = place_pois(&mut map, seed, island, total, pois, &zones);
+        Island { seed, tiles: map, zones, pois, lairs, waystones }
     }
 
     fn finish(seed: u64, island: i32, zones: Vec<u8>, pois: Vec<PoiSite>, lairs: Vec<Lair>) -> Terrain {
@@ -551,7 +609,7 @@ impl Terrain {
                 Grid::new(ox, oy, island, island, OCEAN)
             })
             .collect();
-        let mut terrain = Terrain { seed, side: total, island, realm_grids, lobby_grid: Grid::new(0, 0, 0, 0, OCEAN), pocket_grids: Vec::new(), pockets: Vec::new(), pois, lairs, zones, scorch: scorch_radius(island), abyss_rows, realm_seeds: [0; REALMS] };
+        let mut terrain = Terrain { seed, side: total, island, realm_grids, lobby_grid: Grid::new(0, 0, 0, 0, OCEAN), pocket_grids: Vec::new(), pockets: Vec::new(), pois, lairs, waystones: Vec::new(), zones, scorch: scorch_radius(island), abyss_rows, realm_seeds: [0; REALMS] };
         // Pocket Dim: a marble platform in its own square, ringed by sea. Only the platform's
         // square is stored.
         let l = terrain.lobby();
@@ -1022,6 +1080,11 @@ impl Terrain {
         }
     }
 
+    /// Realm `k`'s waystones, in their index order.
+    pub fn realm_waystones(&self, k: usize) -> impl Iterator<Item = &Waystone> {
+        self.waystones.iter().filter(move |w| w.realm as usize == k)
+    }
+
     pub fn lair_at(&self, p: V2) -> Option<usize> {
         self.lairs.iter().position(|l| in_room(l.center(), LAIR_HALF, p))
     }
@@ -1030,7 +1093,7 @@ impl Terrain {
 /// Place the points of interest and boss lairs, join them to the middle with roads, dig the
 /// Wilderness Ditch, stamp the prefabs and lairs, and scatter ruined walls over the open land.
 /// Integers only, like the rest of generation.
-fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef], zones: &[u8]) -> (Vec<PoiSite>, Vec<Lair>) {
+fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef], zones: &[u8]) -> (Vec<PoiSite>, Vec<Lair>, Vec<Waystone>) {
     let mid = island / 2;
     let dist = |x: i32, y: i32| (((x - mid) * (x - mid) + (y - mid) * (y - mid)) as u32).isqrt() as i32;
     let scorch = scorch_radius(island) >> FX_SHIFT;
@@ -1093,10 +1156,38 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         }
     }
 
+    // Waystones (Austin, 2026-12-14): from the second ring out, more the further out (a ring's
+    // length grows with its distance): one in rings 2-4, two in 5-9, three in 10-14, four in
+    // 15-19, five in the twentieth on a full-sized realm (53); one every fourth ring on a small
+    // one. Each gets a name no other in the realm has.
+    let mut waystones: Vec<Waystone> = Vec::new();
+    let side = 2 * PLAZA + 1;
+    let mut names: Vec<u8> = (0..WAYSTONE_NAMES.len() as u8).collect();
+    for i in (1..names.len()).rev() {
+        names.swap(i, (mix(seed ^ 0x3A75_0000 ^ i as u64) % (i as u64 + 1)) as usize);
+    }
+    for ring in 2..=RINGS {
+        let count = if full { 1 + ring / 5 } else { (ring % 4 == 2) as i32 };
+        for k in 0..count {
+            for attempt in 0..400u32 {
+                let r = mix(seed ^ 0x3A75_5701 ^ (ring as u64) << 32 ^ (k as u64) << 16 ^ attempt as u64);
+                if waystones.len() >= MAX_WAYSTONES.min(names.len()) {
+                    break;
+                }
+                if let Some(corner) = spot(map, &taken, r, ring, side, side) {
+                    waystones.push(Waystone { at: (corner.0 + PLAZA, corner.1 + PLAZA), ring: ring as u8, realm: 0, name: names[waystones.len()] });
+                    taken.push((corner.0, corner.1, side, side));
+                    break;
+                }
+            }
+        }
+    }
+
     // Roads: nearest to the middle first, each joins the closest place already on the network
     // (the middle, or a place nearer the middle), so the roads branch outward like a tree.
     let mut centres: Vec<(i32, i32)> = sites.iter().map(|s| (s.corner.0 + defs[s.def as usize].w as i32 / 2, s.corner.1 + defs[s.def as usize].h as i32 / 2)).collect();
     centres.extend(lairs.iter().map(|l| (l.corner.0 + LAIR_SIDE / 2, l.corner.1 + LAIR_SIDE / 2)));
+    centres.extend(waystones.iter().map(|w| w.at));
     centres.sort_by_key(|&(x, y)| (dist(x, y), x, y));
     let mut joined: Vec<(i32, i32)> = vec![(mid, mid)];
     for (n, &(bx, by)) in centres.iter().enumerate() {
@@ -1162,6 +1253,17 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         }
     }
 
+    // Each waystone's plaza: road all round the crystal, so it can always be stood at.
+    for w in &waystones {
+        for y in w.at.1 - PLAZA..=w.at.1 + PLAZA {
+            for x in w.at.0 - PLAZA..=w.at.0 + PLAZA {
+                if x >= 0 && y >= 0 && x < island && y < island {
+                    map[(y * total + x) as usize] = ROAD;
+                }
+            }
+        }
+    }
+
     // Towns of ruined houses, hellish spires: each region's own buildings.
     {
         let glade = (GLADE_RADIUS >> FX_SHIFT) + 4;
@@ -1198,7 +1300,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
             }
         }
     }
-    (sites, lairs)
+    (sites, lairs, waystones)
 }
 
 /// Integer step from (x, y) by `r` tiles at `angle`.
@@ -1415,12 +1517,45 @@ mod tests {
     }
 
     #[test]
+    fn waystones_stand_on_road_plazas_in_their_rings_with_their_own_names() {
+        // A full-sized island: a few in every ring from the second, more further out.
+        let pois = crate::content::Content::shipped().pois;
+        let isl = Terrain::island(41, 900, &pois);
+        let n = isl.waystones.len();
+        assert!((45..=MAX_WAYSTONES).contains(&n), "{n} waystones");
+        let mid = 900 / 2;
+        for w in &isl.waystones {
+            assert!((2..=RINGS as u8).contains(&w.ring));
+            assert_eq!(isl.tiles[(w.at.1 * 900 + w.at.0) as usize], ROAD, "{w:?} stands on its plaza");
+            let d = tiles((((w.at.0 - mid).pow(2) + (w.at.1 - mid).pow(2)) as u32).isqrt() as i32);
+            assert!(d >= ring_start(900, w.ring as i32) && d < ring_start(900, w.ring as i32 + 1), "{w:?} in its ring");
+        }
+        let mut names: Vec<u8> = isl.waystones.iter().map(|w| w.name).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), n, "no two share a name");
+        assert!(isl.waystones.iter().filter(|w| w.ring == 20).count() > isl.waystones.iter().filter(|w| w.ring == 2).count());
+        // The same seed gives the same stones (client and server never send them).
+        assert_eq!(Terrain::island(41, 900, &pois).waystones, isl.waystones);
+        // Installed, each realm keeps its own, moved into its square, still on road.
+        let t = Terrain::generate(7, 200, &pois);
+        for k in 0..REALMS {
+            assert!(t.realm_waystones(k).count() >= 1, "realm {k}");
+            for w in t.realm_waystones(k) {
+                assert_eq!(t.realm_of_tile(w.at.0, w.at.1), Some(k));
+                assert_eq!(t.tile(w.at.0, w.at.1), ROAD);
+                assert!(!blocked(t.at(w.landing())));
+            }
+        }
+    }
+
+    #[test]
     fn each_place_keeps_its_own_tiles_and_reads_as_the_one_map_did() {
         // Prints taken from the single shared array just before stage C1 (2026-12-14), and
         // taken again when realms grew to twenty rings (stage D2) and when the Wilderness Ditch
-        // went (same day): the ground changed, the storage did not.
-        assert_eq!(print_world(7, 200), 0x3396cf25894806ac);
-        assert_eq!(print_world(99, 320), 0x516f651287534308);
+        // went and the waystones came (same day): the ground changed, the storage did not.
+        assert_eq!(print_world(7, 200), 0x159e2b8388986a65);
+        assert_eq!(print_world(99, 320), 0x94c261409a46b7c1);
         // Nothing is stored for the sea between the squares or the rock between the slots.
         let t = Terrain::generate(7, 200, &[]);
         let stored: usize = t.realm_grids.iter().chain([&t.lobby_grid]).chain(&t.pocket_grids).map(|g| g.tiles.len()).sum();

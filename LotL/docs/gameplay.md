@@ -199,7 +199,8 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   Other players' shots draw their family default.
 - Any teleport (R home, or to a friend or clan member) starts a 10 s cooldown before the next
   (`TELEPORT_COOLDOWN_SECS`, kept on the character in the kernel); 2 s Invincible after any
-  teleport. No Wilderness and no fight lock (Austin, 2026-12-14).
+  teleport. No Wilderness and no fight lock (Austin, 2026-12-14). Waystones: walk up to one to
+  unlock it for this realm, then click it on the minimap to teleport there (same cooldown).
 - Monsters: aggro only on players they can see; A* pathfinding round walls (`kernel/src/nav.rs`);
   bosses fight only inside their room and regenerate out of combat; monsters don't stack
   (`MON_SPACING`). Dungeon monsters gain +70% HP per extra character inside, up to 10.

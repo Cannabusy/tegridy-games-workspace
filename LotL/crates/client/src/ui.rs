@@ -382,6 +382,8 @@ pub enum Act {
     Say(String),
     /// Hop to this world (the first name) and teleport to this friend (the second) there.
     HopTo(String, String),
+    /// Teleport to this waystone of the realm you are in.
+    Waystone(u8),
 }
 
 /// What is in a slot. A quick slot shows its potion while it holds any.
@@ -529,6 +531,35 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 }
             }
             map_tip = Some(Tip { name, name_col: if friend { 0x9DFF7A } else { CLAN_TAG }, band: None, lines });
+        }
+    }
+    // Waystones (Austin, 2026-12-14): a tiny crystal each, bright once you have reached it in
+    // this realm. The mouse on one names it and its danger; a click on a reached one teleports
+    // there, then the 10 s cooldown runs.
+    if out_in_realm {
+        if let Some(k) = g.map.realm_of(g.pos) {
+            for (i, w) in g.map.realm_waystones(k).enumerate().take(lw_shared::terrain::MAX_WAYSTONES) {
+                let reached = g.waystones & (1u64 << i) != 0;
+                let (px, py) = to_map(w.at.0 as f32 + 0.5, w.at.1 as f32 + 0.5);
+                if px <= x + 4 || px >= x + mw - 4 || py <= my + 4 || py >= my + mh - 4 {
+                    continue;
+                }
+                let col = if reached { WAYSTONE_LIT } else { 0x56707E };
+                mini_icon(c, px, py, &MINI_CRYSTAL, col);
+                if (ev.mouse.0 - px).abs() <= 4 && (ev.mouse.1 - py).abs() <= 5 && st.drag.is_none() {
+                    let mut lines = vec![(format!("Danger {}", w.ring), SOFT)];
+                    if reached {
+                        let wait = (g.tp_ready_at - now).ceil();
+                        lines.push(if wait > 0.0 { (format!("Teleport in {wait} s"), SOFT) } else { ("Click to teleport".to_string(), 0x9DFF7A) });
+                        if ev.click && wait <= 0.0 {
+                            acts.push(Act::Waystone(i as u8));
+                        }
+                    } else {
+                        lines.push(("Not reached yet".to_string(), SOFT));
+                    }
+                    map_tip = Some(Tip { name: w.name().to_string(), name_col: col, band: None, lines });
+                }
+            }
         }
     }
     // Tiny icons for what you can go to (elite lairs, portals, Pocket Dim's stations), each
@@ -1566,6 +1597,10 @@ const MINI_BENCH: [&str; 4] = ["#######", "#######", ".#...#.", ".#...#."];
 const MINI_FLASK: [&str; 6] = ["..#..", "..#..", ".###.", "#####", "#####", ".###."];
 const MINI_CAVE: [&str; 5] = [".###.", "#####", "##.##", "#...#", "#...#"];
 const MINI_STAR: [&str; 5] = ["..#..", ".###.", "#####", ".###.", "..#.."];
+/// A waystone: a little crystal.
+const MINI_CRYSTAL: [&str; 6] = ["..#..", ".###.", ".###.", "#####", ".###.", "..#.."];
+/// A reached waystone's colour, on the minimap and over its crystal.
+pub const WAYSTONE_LIT: u32 = 0x7FE8FF;
 /// A friend: a tiny figure (head and shoulders).
 const MINI_FRIEND: [&str; 4] = [".#.", "###", ".#.", "#.#"];
 

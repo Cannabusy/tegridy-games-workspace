@@ -66,6 +66,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   countdown, which beats the boss bar and event banner; with a boss bar up the countdown shows
   6 s, steps aside, and returns for its last 10 s.
   Gold counter top-left (small, no background, "+N" floats up). Bug button top-right.
+- **Waystones** (2026-12-14): a glowing crystal in the world (faded until reached, its name over
+  it while you stand by it) and a tiny crystal on the minimap (bright once reached). Hover:
+  name and "Danger N", then "Click to teleport", "Teleport in N s" or "Not reached yet". A
+  click sends `ACT_WAYSTONE`.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
 - **Danger note** (2026-12-13): crossing a danger edge shows a short note ("Danger 5") in the
   edge's colour at y 74 (under any boss bar) for 2.6 s. The **teleport cooldown** ("Teleport

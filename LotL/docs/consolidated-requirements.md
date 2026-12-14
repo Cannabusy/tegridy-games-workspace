@@ -152,8 +152,8 @@ Word for word in `main-chat-work-log.md` section 12. Design: ARCHITECTURE-SPEC.m
 
 | # | Requirement | Status |
 |---|---|---|
-| M9 | Waystones across each realm as tiny minimap icons; hover shows name and difficulty; click teleports | Designed (4b.8); built at stage D. Austin 18:15: a waystone works only once reached, kept per realm, wiped when the realm closes |
-| M10 | Friends' icons on the map: the same hover and click to teleport | Done 2026-12-14 (stage T, protocol 99): friends and clan members anywhere in your realm; waystones at D |
-| M11 | After any teleport, a 10 second cooldown before the next (no teleport spam) | Done for friend and clan teleports (stage T) and R home (2026-12-14: Wilderness removed, one cooldown kept in the kernel, protocol 102); waystones share it at D |
+| M9 | Waystones across each realm as tiny minimap icons; hover shows name and difficulty; click teleports | Done 2026-12-14 (stage D3, protocol 103): 53 per full realm from ring 2 out, named, unlocked by walking up, kept per realm and gone with it, minimap click teleports with the 10 s cooldown |
+| M10 | Friends' icons on the map: the same hover and click to teleport | Done 2026-12-14 (stage T, protocol 99): friends and clan members anywhere in your realm; waystones too since stage D3 |
+| M11 | After any teleport, a 10 second cooldown before the next (no teleport spam) | Done for friend and clan teleports (stage T) and R home (2026-12-14: Wilderness removed, one cooldown kept in the kernel, protocol 102); waystones share it (stage D3, built 2026-12-14) |
 | M12 | The server generates every tile of a realm up front; nothing generated on demand as players move, never on a client's request | Designed (4b.8); stage D. Replaces the on-demand chunks of the first draft |
 | M13 | Up to 2,000 players per machine (two worlds per VPS), scale by adding machines; load-test one machine once mechanics and networking are done | Designed (4b.7, stage L) |

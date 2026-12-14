@@ -449,3 +449,35 @@ Changed: `kernel/src/world.rs`, `kernel/src/devices.rs`, `kernel/src/config.rs`,
 social-and-admin.md, vision-and-rules.md, roadmap.md, protocol.md (102), ARCHITECTURE-SPEC.md,
 consolidated-requirements.md (M11), asset-mapping.md, art-catalogue-2d-art.md, README.md.
 No release.
+
+## 19. Waystones (2026-12-14, stage D3, protocol 103)
+
+Austin's Register 3 M9 and his 18:07 and 18:15 UTC words: waystones across each realm as tiny
+minimap icons, hover for name and difficulty, click to teleport, 10 s cooldown after any
+teleport; a waystone works only once reached, kept per realm, wiped when the realm closes.
+
+- **Placement** (`shared/src/terrain.rs`): the realm generator places them after the lairs,
+  from ring 2 out, `1 + ring / 5` in each ring on a full-sized realm (53 in all; one every
+  fourth ring on a small one), at most 64. Each stands on a 5x5 road plaza, roads join it to the
+  network, and it gets a name from the new `WAYSTONE_NAMES` (72 names; lore riffs on the
+  Architect's drafting: seams, hinges, margins, "The First Draft") that no other in the realm
+  shares. Client and server place them from the same seed, so nothing about them is sent.
+- **Unlocking** (`kernel/src/world.rs`): every fifth tick a character out in a realm marks the
+  waystones within 4 tiles (`Character::waystones`: per realm, the island's seed and 64 bits).
+  A new island in that realm has another seed, so its stones are found afresh. Not saved.
+- **Teleport**: `Command::Waystone { index }` / `ACT_WAYSTONE` (12), checked by
+  `World::waystone_check` (out in that realm, open, reached, alive, cooldown over); lands just
+  south of the crystal and starts the shared 10 s cooldown.
+- **Wire (103)**: `S_MATES` carries the reached bits (u64) after the wait.
+- **Client**: the crystal (PVFX `ambient/crystal-glow`, imported by `tools/import_vfx.py` as
+  the prop `waystone`), faded until reached, its name over it while you stand by it; a tiny
+  crystal on the minimap, bright once reached; hover shows the name and "Danger N", then
+  "Click to teleport", "Teleport in N s" or "Not reached yet".
+
+Changed: `shared/src/terrain.rs` (Waystone, names, placement, plazas, test, prints re-recorded),
+`kernel/src/world.rs`, `kernel/tests/kernel.rs` (new test), `protocol/src/lib.rs` (103,
+`ACT_WAYSTONE`), `protocol/src/chat.rs` (`S_MATES`), `server/src/game.rs`,
+`client/src/{game,ui,main,render,props}.rs`, `tools/import_vfx.py`,
+`art-src/vfx/pvfx/ambient/crystal-glow`, `content/sprites/props/{waystone.png,index.json}`;
+docs world.md, client.md, gameplay.md, protocol.md (103), ARCHITECTURE-SPEC.md (stage D3),
+consolidated-requirements.md (M9, M10, M11). No release.
