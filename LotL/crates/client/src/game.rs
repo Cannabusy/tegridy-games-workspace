@@ -1127,7 +1127,7 @@ impl Game {
             if r.hp31() < (EntityRec { bits: e.bits, ext: e.ext, ..r }).hp31() {
                 e.hit_at = now;
             }
-            (e.cell, e.seen, e.bits) = (cell, serial, r.bits);
+            (e.cell, e.seen, e.bits, e.ext) = (cell, serial, r.bits, r.ext);
             return;
         }
         if r.hp31() == 0 {

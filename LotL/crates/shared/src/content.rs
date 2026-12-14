@@ -378,6 +378,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
                 dmg_pct: int(a, "damage", 1.0, Some(100), (0, 5000)).map_err(at)? as u16,
                 inflict: if a.get("inflict").is_some() { one_of(a, "inflict", &crate::status::IDS, None).map_err(at)? as u8 } else { crate::class::NO_STATUS },
                 inflict_x10: int(a, "inflict_secs", 10.0, Some(30), (0, 200)).map_err(at)? as u8,
+                warn: if a.get("warn").is_some() { find(devices, a, "warn", "device").map_err(at)? as u8 + 1 } else { 0 },
             });
         }
         phases.push(Phase {
@@ -729,6 +730,19 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Re
             None => None,
         },
         fuse: flag(o, "fuse"),
+        delay: int(o, "delay_ticks", 1.0, Some(0), (0, 300))? as u16,
+        mark: match part("mark") {
+            Some(m) => {
+                let at = |e: String| format!("mark: {e}");
+                let shape = one_of(m, "shape", &crate::device::MARK_NAMES, None).map_err(at)? as u8;
+                Some(crate::device::Mark {
+                    shape,
+                    len_x10: int(m, "length", 10.0, None, (5, 250)).map_err(at)? as u8,
+                    width: if shape == crate::device::MARK_CONE { int(m, "arc", 1.0, None, (5, 360)).map_err(at)? as u16 } else { int(m, "width", 10.0, Some(10), (2, 100)).map_err(at)? as u16 },
+                })
+            }
+            None => None,
+        },
         objective: int(o, "objective_secs", 1.0, Some(0), (0, 60))? as u8,
         leaves: match part("leaves") {
             Some(l) => {
@@ -742,6 +756,9 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Re
     };
     if d.motion == THROWN && (d.flight == 0 || d.flight >= d.life) {
         return Err("a thrown device needs \"flight_ticks\" above 0 and below \"life_ticks\"".into());
+    }
+    if d.mark.is_some() && (d.pulse.is_some() || d.burst.is_some() || d.fire.is_some() || d.trigger.is_some() || d.hp > 0 || d.life > 150) {
+        return Err("a \"mark\" only shows: no pulse, burst, fire, trigger or hp, and at most 150 \"life_ticks\"".into());
     }
     if (d.trigger.is_some() || d.fuse) && d.burst.is_none() && d.pulse.is_none() {
         return Err("a trigger or a fuse needs a \"burst\" or a \"pulse\" to set off".into());
@@ -910,6 +927,15 @@ impl Content {
             row += 1;
             read_device(o, &shot_ids, &skin_ids, &device_ids[..row - 1])
         })?;
+        // An attack's warning is a mark, and is over before the attack comes round again.
+        for m in &monsters {
+            for a in m.phases.iter().flat_map(|p| &p.attacks).filter(|a| a.warn > 0) {
+                let d = &devices[a.warn as usize - 1];
+                if d.mark.is_none() || d.life >= a.period {
+                    return Err(format!("enemies.json: \"{}\": \"warn\": \"{}\" must be a device with a \"mark\" that lasts less than the attack's every_ticks", m.id, d.id));
+                }
+            }
+        }
         let forms = each("world.json", world.get("forms").unwrap_or(&Json::Null), |o| read_form(o, &shot_ids, &skin_ids))?;
         // The item registry: the file's, checked against what the game can make; a pack
         // without the file gets the code's own.
@@ -1309,6 +1335,9 @@ impl Content {
                                     let (aim, angle) = (AIM_NAMES[a.aim.index()], a.aim.angle());
                                     let fields = vec![("shot", shot_id(a.shot)), ("count", n(a.count as f64)), ("spread", n(a.spread_x10 as f64 / 10.0)), ("every_ticks", n(a.period as f64)), ("delay_ticks", n(a.offset as f64)), ("aim", s(aim)), ("angle", n(angle as f64 / 10.0)), ("damage", n(a.dmg_pct as f64))];
                                     let mut fields = fields;
+                                    if a.warn > 0 {
+                                        fields.push(("warn", s(self.devices.get(a.warn as usize - 1).map_or("", |d| d.id.as_str()))));
+                                    }
                                     if let Some(id) = crate::status::IDS.get(a.inflict as usize) {
                                         fields.push(("inflict", s(id)));
                                         fields.push(("inflict_secs", n(a.inflict_x10 as f64 / 10.0)));

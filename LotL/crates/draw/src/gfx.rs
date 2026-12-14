@@ -369,6 +369,46 @@ impl Canvas {
         }
     }
 
+    /// A slice of a disc: everything within `r` of the centre and within `half` radians of
+    /// the direction `(ux, uy)` (a unit vector). `half` of pi or more is the whole disc.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sector(&mut self, cx: f32, cy: f32, r: f32, ux: f32, uy: f32, half: f32, color: u32, alpha: u32) {
+        let Some((x0, y0, x1, y1)) = self.clip((cx - r - 1.0) as i32, (cy - r - 1.0) as i32, (2.0 * r + 3.0) as i32, (2.0 * r + 3.0) as i32) else { return };
+        let cos = half.min(std::f32::consts::PI).cos();
+        for y in y0..y1 {
+            let dy = y as f32 + 0.5 - cy;
+            for x in x0..x1 {
+                let dx = x as f32 + 0.5 - cx;
+                let d = (dx * dx + dy * dy).sqrt();
+                if d <= r && dx * ux + dy * uy >= d * cos {
+                    let p = &mut self.px[y * self.w + x];
+                    *p = mix(*p, color, alpha);
+                }
+            }
+        }
+    }
+
+    /// A straight band from one point to another, `thick` pixels wide.
+    #[allow(clippy::too_many_arguments)]
+    pub fn band(&mut self, ax: f32, ay: f32, bx: f32, by: f32, thick: f32, color: u32, alpha: u32) {
+        let (vx, vy) = (bx - ax, by - ay);
+        let len = (vx * vx + vy * vy).sqrt().max(0.001);
+        let (ux, uy, h) = (vx / len, vy / len, thick * 0.5);
+        let (lx, ly) = (ax.min(bx) - h - 1.0, ay.min(by) - h - 1.0);
+        let Some((x0, y0, x1, y1)) = self.clip(lx as i32, ly as i32, ((ax - bx).abs() + thick + 3.0) as i32, ((ay - by).abs() + thick + 3.0) as i32) else { return };
+        for y in y0..y1 {
+            let dy = y as f32 + 0.5 - ay;
+            for x in x0..x1 {
+                let dx = x as f32 + 0.5 - ax;
+                let (along, across) = (dx * ux + dy * uy, (dx * uy - dy * ux).abs());
+                if along >= 0.0 && along <= len && across <= h {
+                    let p = &mut self.px[y * self.w + x];
+                    *p = mix(*p, color, alpha);
+                }
+            }
+        }
+    }
+
     /// A circle outline `thick` pixels wide. Only the two arcs of each row are visited, so
     /// a ring that fills the screen costs its outline, not its area.
     pub fn ring(&mut self, cx: f32, cy: f32, r: f32, thick: f32, color: u32, alpha: u32) {

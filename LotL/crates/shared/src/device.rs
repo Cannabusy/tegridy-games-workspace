@@ -99,9 +99,30 @@ pub struct DeviceDef {
     /// A dungeon objective (`DungeonDef.objective`): seconds a player must stand by it
     /// holding the interact key to set it right. 0: not an objective.
     pub objective: u8,
+    /// Ticks after it is placed before its pulse starts: the warning players get. Until
+    /// then it is not armed, and is drawn as an outline filling up.
+    pub delay: u16,
+    /// A telegraph: it does nothing but show, for its whole life, where an enemy's attack
+    /// is about to land (`Attack.warn`). Drawn on the ground in its shape.
+    pub mark: Option<Mark>,
     /// The row as written, so a pack saved by a tool keeps it word for word.
     pub src: String,
 }
+
+/// The shape a telegraph draws on the ground, from where its enemy stands.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Mark {
+    pub shape: u8,
+    /// How far it reaches, in tenths of a tile (a ring's radius).
+    pub len_x10: u8,
+    /// A cone's whole arc in degrees; a line's whole width in tenths of a tile.
+    pub width: u16,
+}
+
+pub const MARK_RING: u8 = 0;
+pub const MARK_CONE: u8 = 1;
+pub const MARK_LINE: u8 = 2;
+pub const MARK_NAMES: [&str; 3] = ["ring", "cone", "line"];
 
 impl DeviceDef {
     pub fn radius(&self) -> Fx {

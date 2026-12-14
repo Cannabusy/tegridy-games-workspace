@@ -241,6 +241,14 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     }
     for (&id, e) in &g.devices {
         let (x, y) = e.at(past);
+        let r = EntityRec { id, x: 0, y: 0, bits: e.bits, ext: e.ext };
+        if let Some(m) = g.content.device(r.kind()).mark {
+            // A telegraph lies on the ground under everything, and is drawn even when
+            // the enemy it belongs to is off the screen.
+            let (sx, sy) = v.at(x, y);
+            mark(c, v, &m, g.content.device(r.kind()).color, sx as f32, sy as f32, (e.ext as u16) << 8, (r.hp31().max(1) - 1) as f32 / 30.0);
+            continue;
+        }
         if v.sees(x, y) {
             let (sx, sy) = v.at(x, y);
             order.push((sx, sy, Draw::Device(e, id)));
@@ -543,7 +551,13 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let size = def.radius_x10 as f32 / 10.0 * v.tile;
                 // What it reaches, faintly on the ground: a pulse's ring beats outward, a
                 // trap's shows once it is armed.
-                if let Some(p) = def.pulse.filter(|_| def.trigger.is_none()) {
+                if let Some(p) = def.pulse.filter(|_| def.delay > 0 && !r.armed()) {
+                    // Not at work yet: where it will be, filling up as its time comes.
+                    let reach = p.radius_x10 as f32 / 10.0 * v.tile;
+                    let fill = ((past - e.last_shot) / def.delay as f64).clamp(0.0, 1.0) as f32;
+                    c.disc(sx as f32, sy as f32, reach * fill, def.color, 50);
+                    c.ring(sx as f32, sy as f32, reach, 2.0, 0xFFFFFF, 150);
+                } else if let Some(p) = def.pulse.filter(|_| def.trigger.is_none()) {
                     let reach = p.radius_x10 as f32 / 10.0 * v.tile;
                     let beat = ((past - e.last_shot) / p.period as f64).fract() as f32;
                     c.disc(sx as f32, sy as f32, reach, def.color, 14);
@@ -642,6 +656,42 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
             Draw::Insurance => crate::insurance::draw_world(c, art, g, v, now, sx, sy),
             Draw::Lobby(k) => crate::trade::draw_lobby(c, art, g, v, now, *k, sx as f32, sy as f32),
             Draw::Bullet(..) => {}
+        }
+    }
+}
+
+/// An enemy's telegraph: the whole shape faintly, an outline, and a fill that grows from
+/// the enemy outward until the attack comes. Readable by shape and motion, not by colour.
+#[allow(clippy::too_many_arguments)]
+fn mark(c: &mut Canvas, v: &View, m: &lw_shared::device::Mark, color: u32, sx: f32, sy: f32, heading: u16, fill: f32) {
+    use lw_shared::device::{MARK_CONE, MARK_LINE};
+    let len = m.len_x10 as f32 / 10.0 * v.tile;
+    let (ux, uy) = screen_dir(heading, v);
+    let fill = fill.clamp(0.0, 1.0);
+    match m.shape {
+        MARK_CONE => {
+            let half = (m.width as f32).to_radians() * 0.5;
+            c.sector(sx, sy, len, ux, uy, half, color, 36);
+            c.sector(sx, sy, len * fill, ux, uy, half, color, 70);
+            for side in [-half, half] {
+                let (s, k) = side.sin_cos();
+                let (ex, ey) = (ux * k - uy * s, ux * s + uy * k);
+                c.band(sx, sy, sx + ex * len, sy + ey * len, 2.0, 0xFFFFFF, 150);
+            }
+        }
+        MARK_LINE => {
+            let w = m.width as f32 / 10.0 * v.tile;
+            c.band(sx, sy, sx + ux * len, sy + uy * len, w, color, 36);
+            c.band(sx, sy, sx + ux * len * fill, sy + uy * len * fill, w, color, 70);
+            let (px, py) = (-uy * w * 0.5, ux * w * 0.5);
+            for k in [-1.0f32, 1.0] {
+                c.band(sx + px * k, sy + py * k, sx + px * k + ux * len, sy + py * k + uy * len, 2.0, 0xFFFFFF, 150);
+            }
+        }
+        _ => {
+            c.disc(sx, sy, len, color, 30);
+            c.disc(sx, sy, len * fill, color, 60);
+            c.ring(sx, sy, len, 2.0, 0xFFFFFF, 150);
         }
     }
 }

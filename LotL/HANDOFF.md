@@ -2433,3 +2433,16 @@ docs/asset-mapping.md "Food icons".
 - Devices still have 7 kind bits in their record (128 device rows).
 - Tests: `item::tests::dungeon_keys_keep_their_ids_past_sixteen`, protocol entity tests with
   kind 249. Not done: no pack with more than 128 enemies has been loaded and drawn.
+
+### 2026-12-14: telegraphs (protocol 73)
+
+- Integration review item 2. `shared/device.rs`: `DeviceDef.mark` (`Mark{shape,len_x10,width}`,
+  `MARK_RING/CONE/LINE`), `DeviceDef.delay`. `shared/monster.rs`: `Attack.warn` (device + 1).
+  `kernel/world.rs`: `winds` (monster, phase, attack, aim, tick), `attack_base`, the monster
+  pass lays the mark a mark's life ahead and fires at the kept aim; `monster_attack(.., locked)`.
+  `kernel/devices.rs`: `place_mark`, `armed` and the pulse clock respect `delay`.
+- Wire: `server/frame.rs` sends a device's heading in the ninth byte and a mark's fill as its
+  hp31. Client: `render.rs` `mark`, `gfx.rs` `Canvas::sector` and `Canvas::band`.
+- Content: four `warn-*` rows appended to devices; 16 attacks on the six slice bosses carry
+  `warn`; three pools wait 30 ticks.
+- Docs: gameplay.md "Telegraphs". Open: sound cue, bots do not dodge marks, other bosses.

@@ -56,7 +56,7 @@ impl Device {
     /// A trap that is ready, or anything else that is doing its work.
     pub fn armed(&self, def: &DeviceDef, tick: u32) -> bool {
         let age = tick.wrapping_sub(self.born);
-        !self.flying(def, tick) && def.trigger.map_or(true, |(arm, _)| age >= def.flight as u32 + arm as u32)
+        !self.flying(def, tick) && age >= def.flight as u32 + def.delay as u32 && def.trigger.map_or(true, |(arm, _)| age >= def.flight as u32 + arm as u32)
     }
 }
 
@@ -86,6 +86,14 @@ impl World {
             let oldest = mine.min_by_key(|(_, d)| d.born).map(|(i, _)| i)?;
             self.devices[oldest].live = false;
         }
+        Some(slot)
+    }
+
+    /// Show a telegraph (`DeviceDef.mark`) for the monster `foe`, at `at`, pointing `heading`.
+    pub(super) fn place_mark(&mut self, foe: u32, kind: u8, at: V2, heading: Angle) -> Option<u32> {
+        let slot = self.deploy_from(NONE, kind, at, at, 0, 0)?;
+        let d = &mut self.devices[slot as usize];
+        (d.foe, d.heading) = (foe, heading);
         Some(slot)
     }
 
@@ -431,7 +439,8 @@ impl World {
             // A trap's pulse waits for the trap; any other pulse beats on its own clock, the first
             // beat the tick after it is placed.
             if let (Some(p), None) = (def.pulse, def.trigger) {
-                if age > def.flight as u32 && (age - def.flight as u32 - 1) % p.period as u32 == 0 {
+                let wait = def.flight as u32 + def.delay as u32;
+                if age > wait && (age - wait - 1) % p.period as u32 == 0 {
                     self.device_pulse(&d, &p);
                 }
             }

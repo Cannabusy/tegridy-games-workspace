@@ -129,11 +129,16 @@ pub struct Attack {
     /// tenths of a second.
     pub inflict: u8,
     pub inflict_x10: u8,
+    /// A telegraph: a device row with a `mark`, plus one (0: none). The mark shows for its
+    /// life before the attack fires, where the attack will go; the aim is fixed when the
+    /// mark appears, and the enemy stands still until it has fired. An attack whose mark
+    /// could not be shown does not fire.
+    pub warn: u8,
 }
 
 impl Attack {
     pub fn new(shot: u8) -> Attack {
-        Attack { shot, count: 1, spread_x10: 0, period: 40, offset: 0, aim: Aim::Target(0), dmg_pct: 100, inflict: crate::class::NO_STATUS, inflict_x10: 0 }
+        Attack { shot, count: 1, spread_x10: 0, period: 40, offset: 0, aim: Aim::Target(0), dmg_pct: 100, inflict: crate::class::NO_STATUS, inflict_x10: 0, warn: 0 }
     }
 
     #[inline]

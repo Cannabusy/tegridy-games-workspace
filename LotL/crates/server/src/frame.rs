@@ -187,8 +187,16 @@ impl Tracker {
         for (i, slot) in self.devices.iter_mut().enumerate() {
             let now = world.devices.get(i).filter(|d| d.live && !world.terrain.in_hideout(d.pos)).map(|d| {
                 let def = world.content.device(d.kind);
-                let hp = if def.hp == 0 { 31 } else { hp31(d.hp, def.hp as i32) };
-                pack(d.pos, device_bits(hp, d.kind, d.armed(def, tick)))
+                // A telegraph's "health" is how far it has filled (1-31), and every device's
+                // ninth byte is the way it points.
+                let hp = if def.mark.is_some() {
+                    (1 + tick.wrapping_sub(d.born) * 30 / def.life.max(1) as u32).min(31) as u8
+                } else if def.hp == 0 {
+                    31
+                } else {
+                    hp31(d.hp, def.hp as i32)
+                };
+                pack(d.pos, device_bits(hp, d.kind, d.armed(def, tick))) | ((d.heading >> 8) as u64) << 48
             });
             note(slot, &mut self.rows, side, tick, DEVICE_BASE + i as u16, now, true);
         }

@@ -853,9 +853,40 @@ with them. Recorded 2026-12-14 on the Mangler's row at tier 3 (6,560 health):
 | Bullet budgets | heaviest shipped enemies: Malgrath and Hollow Harvester 110 bullets in the air, Drakhar 80; a budget of 2 on the Mangler (35) is refused on load |
 
 Not built yet: a stagger meter filled by hits (stagger comes from breaking a shield only),
-hazards players can destroy (use a guarded add that stands still), enemy forms, telegraphs
-drawn on the ground before a hazard lands, bots avoiding hazards, editor pages for the new
+hazards players can destroy (use a guarded add that stands still), enemy forms, bots
+avoiding hazards and telegraphs, editor pages for the new
 parts (the dev client's enemy fields and the editor edit moves and aims only).
+
+### Telegraphs (protocol 73)
+
+Two kinds of warning, both data. Tests: `encounters.rs`
+`a_telegraphed_attack_shows_its_mark_first_and_keeps_its_aim`, `a_delayed_hazard_warns_before_it_hurts`.
+
+- **A mark before an attack.** A device row with `"mark": {"shape": "ring" | "cone" | "line",
+  "length": tiles, "arc": degrees (cone) | "width": tiles (line)}` only shows: no pulse, burst,
+  fire, trigger or hp, life at most 150 ticks. An attack row names one with `"warn": "<device>"`.
+  The mark is laid where the enemy stands, the mark's life before the attack fires, pointing
+  where the attack will go. The aim is fixed at that moment (walking out of it works), the
+  enemy stands still until it has fired, and an attack whose mark was never shown (the phase
+  began mid-beat) does not fire. The pack is refused if `warn` names a device without a mark or
+  one that lasts as long as the attack's `every_ticks`. Shipped marks: `warn-burst` (ring 3
+  tiles, 0.8 s), `warn-cone` (70 degrees, 7 tiles, 0.67 s), `warn-cone-wide` (90 degrees, 0.8 s),
+  `warn-line` (9 by 1.2 tiles, 0.8 s). A ring mark means "a burst all round is coming"; its
+  radius is a sign, not the bullets' reach.
+- **A hazard that waits.** A pulsing device row with `"delay_ticks"` does nothing for that long
+  and is drawn as a white outline filling up. Fire Pool, Infection Pool and Rift Tear wait 30
+  ticks (1 s).
+- **Drawn** (`client/render.rs` `mark`): the whole shape faintly, white edges, and a fill that
+  grows from the enemy outward until the attack comes, so it reads by shape and motion, not
+  colour. Marks lie on the ground under everything.
+- **Who has them now** (16 attacks, Claude's picks): The Carrier (spore burst), Patient Zero
+  (meat hook line, spore bursts), The Stargazer and The Last Astronomer (star orbits, arc-orb
+  ring), The Arbiter (great cleave cone, whirl blades), The Architect (great orb cones and ring).
+  Fast patterns (every third of a second) are not telegraphed: they are the bullet field.
+- Measured: mark shown 24 ticks (0.8 s) before the attack, aim kept after the target moved 5
+  tiles; an infection pool first hurt at its tick 33 with a 30-tick warning.
+- Seen on screen: the cone (one headless screenshot on a test pack). Not seen: ring, line, the
+  hazard outline; nothing played by a person. No sound cue yet. No other boss has marks.
 
 ## Vertical slice 1: Quarantine Sector (phase 5, protocol 61)
 

@@ -1083,6 +1083,9 @@ pub struct World {
     sealed: Vec<u32>,
     calls: Vec<(u32, crate::monster::Adds)>,
     hazards: Vec<(u32, crate::monster::Hazard)>,
+    /// Telegraphed attacks whose mark is showing: (monster, phase, attack, aim, tick made).
+    /// The attack fires at this aim when its time comes; one not listed does not fire.
+    winds: Vec<(u32, u8, u8, Angle, u32)>,
     deploys: Vec<(u32, u8, V2, i32, item::DefId)>,
     /// Set while a device's own damage is being dealt: a kill it makes fires no set proc, so
     /// what a proc leaves can never feed itself.
@@ -1448,6 +1451,7 @@ impl World {
             sealed: Vec::new(),
             calls: Vec::new(),
             hazards: Vec::new(),
+            winds: Vec::new(),
             deploys: Vec::new(),
             by_device: false,
             targets: 0,
@@ -2571,6 +2575,8 @@ impl World {
                     }),
                     Move::Still => None,
                 };
+                // Winding up a telegraphed attack, it stands where its mark is.
+                let heading = heading.filter(|_| !self.winds.iter().any(|w| w.0 == i as u32 && w.1 == phase as u8));
                 if let Some(a) = heading {
                     // The same walking rule as characters: slide along a wall, never stick.
                     // Slowed: half speed. Paralyzed: none.
@@ -2586,9 +2592,25 @@ impl World {
                 }
                 // Nothing to shoot at through a wall; a boss's patterns go on regardless.
                 if m.sees || def.boss {
-                    for attack in &ph.attacks {
+                    for (k, attack) in ph.attacks.iter().enumerate() {
+                        let mut locked = None;
+                        if attack.warn > 0 {
+                            // Its mark goes down a mark's life ahead, with the aim it will keep.
+                            let ahead = self.content.device(attack.warn - 1).life as u32;
+                            if (m.clock + attack.offset as u32 + ahead) % attack.period as u32 == 0 {
+                                let base = self.attack_base(i as u32, attack, aim, m.clock + ahead);
+                                if self.place_mark(i as u32, attack.warn - 1, m.pos, base).is_some() {
+                                    self.winds.push((i as u32, phase as u8, k as u8, base, tick));
+                                }
+                            }
+                        }
                         if (m.clock + attack.offset as u32) % attack.period as u32 == 0 {
-                            self.monster_attack(&m, i as u32, attack, aim, enraged.map_or(100, |e| e.dmg_pct as i32));
+                            if attack.warn > 0 {
+                                // No warning shown (the phase began mid-beat): no attack.
+                                let Some(at) = self.winds.iter().position(|w| w.0 == i as u32 && w.1 == phase as u8 && w.2 == k as u8) else { continue };
+                                locked = Some(self.winds.swap_remove(at).3);
+                            }
+                            self.monster_attack(&m, i as u32, attack, aim, enraged.map_or(100, |e| e.dmg_pct as i32), locked);
                             m.volleys += 1;
                         }
                     }
@@ -2955,18 +2977,26 @@ impl World {
             }
         }
         self.hazards.clear();
+        // A mark whose attack never came (the phase changed, the fight ended) is forgotten.
+        let tick = self.tick;
+        self.winds.retain(|w| tick.wrapping_sub(w.4) <= 160);
     }
 
-    fn monster_attack(&mut self, m: &Monster, idx: u32, a: &Attack, aim: Angle, rage_pct: i32) {
-        let base = match a.aim {
+    /// Which way an attack's first bullet goes, fired when the monster's phase clock reads `clock`.
+    fn attack_base(&self, idx: u32, a: &Attack, aim: Angle, clock: u32) -> Angle {
+        match a.aim {
             Aim::Target(offset) => aim.wrapping_add(deg_x10(offset)),
-            Aim::Spin(rate) => ((m.clock / a.period as u32) as i64 * (rate as i64 * 65536 / 3600)) as u16,
+            Aim::Spin(rate) => ((clock / a.period as u32) as i64 * (rate as i64 * 65536 / 3600)) as u16,
             Aim::Fixed(d) => deg_x10(d),
             Aim::Random(arc) => {
                 let r = roll(self.cfg.seed ^ (idx as u64) << 24 ^ a.offset as u64, self.tick, P_AIM + 40);
                 aim.wrapping_add(deg_x10(below(r, arc.unsigned_abs().max(1)) as i32 - arc.abs() / 2))
             }
-        };
+        }
+    }
+
+    fn monster_attack(&mut self, m: &Monster, idx: u32, a: &Attack, aim: Angle, rage_pct: i32, locked: Option<Angle>) {
+        let base = locked.unwrap_or_else(|| self.attack_base(idx, a, aim, m.clock));
         // Dazed: half the bullets. Weak: a tenth less damage.
         let mask = status::mask(&m.status);
         let count = if status::has(mask, status::DAZED) { a.count.div_ceil(2) } else { a.count };

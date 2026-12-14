@@ -423,3 +423,70 @@ fn quarantine_sector_boss_is_sealed_until_both_controls_are_restored() {
     println!("objective: 2 Containment Controls, 3 s each; Patient Zero sealed until both were restored, then a 5000 hit took {}", full - w.monsters[boss as usize].hp);
     assert!(w.monsters[boss as usize].hp < full);
 }
+
+/// A telegraphed attack: its mark lies on the ground for the mark's life first, pointing
+/// where the attack will go; the enemy stands still meanwhile; the attack keeps that aim
+/// even if its target walks away; and it never fires without its mark.
+#[test]
+fn a_telegraphed_attack_shows_its_mark_first_and_keeps_its_aim() {
+    let mut f = fight(6, |d, c| {
+        let claw = c.shots.iter().position(|s| s.id == "claw").unwrap() as u8;
+        d.phases[0].movement = Move::Chase(2);
+        d.phases[0].attacks.push(Attack { period: 60, warn: c.device_id("warn-line").unwrap() + 1, ..Attack::new(claw) });
+    });
+    let line = f.w.content.device_id("warn-line").unwrap();
+    let life = f.w.content.device(line).life as u32;
+    let marks = |f: &Fight| f.w.devices.iter().filter(|d| d.live && d.kind == line).map(|d| (d.pos, d.heading)).collect::<Vec<_>>();
+    let (mut shown_at, mut aim, mut stood, mut fired) = (0, 0, V2::new(0, 0), 0);
+    for _ in 0..200 {
+        f.run(1);
+        let hostile = f.w.volleys.iter().filter(|v| v.hostile && v.start + 1 >= f.w.tick).map(|v| v.base).next();
+        if shown_at == 0 {
+            assert!(hostile.is_none(), "no attack before its mark");
+            if let Some(&(pos, heading)) = marks(&f).first() {
+                (shown_at, aim, stood) = (f.w.tick, heading, f.mon().pos);
+                assert_eq!(pos, stood, "the mark lies where the enemy stands");
+                assert_eq!(aim, stood.angle_to(f.w.chars[f.id as usize].pos), "and points at its target");
+                // The target steps well aside: the attack must not follow.
+                f.w.chars[f.id as usize].pos.x += tiles(5);
+            }
+        } else if let Some(base) = hostile {
+            fired = f.w.tick;
+            assert_eq!(base, aim, "fired where the mark pointed, not at where the target went");
+            assert_eq!(f.mon().pos, stood, "it stood still while winding up");
+            break;
+        }
+    }
+    println!("telegraph: mark shown {} ticks ({:.1} s) before the attack; aim kept after the target moved 5 tiles", fired - shown_at, (fired - shown_at) as f32 / 30.0);
+    assert!(shown_at > 0 && fired - shown_at == life);
+    f.run(2);
+    assert!(marks(&f).is_empty(), "the mark is gone once the attack has fired");
+    let before = f.mon().pos;
+    f.run(10);
+    assert!(f.mon().pos != before, "and it moves again");
+}
+
+/// A hazard with a warning does nothing until its warning is over.
+#[test]
+fn a_delayed_hazard_warns_before_it_hurts() {
+    let mut f = fight(5, |d, c| {
+        d.phases[0].hazard = Some(Hazard { device: c.device_id("infection-pool").unwrap(), count: 1, radius_x10: 0, period: 0, on_target: true, dmg_pct: 100 });
+    });
+    // `fight` has run 15 ticks with the pool down; a fresh one is easier to time.
+    let pool = f.w.content.device_id("infection-pool").unwrap();
+    let delay = f.w.content.device(pool).delay as u32;
+    assert!(delay >= 20, "the shipped pool gives at least two thirds of a second");
+    let d = *f.w.devices.iter().find(|d| d.live && d.kind == pool).unwrap();
+    let age = f.w.tick - d.born;
+    let full = f.w.chars[f.id as usize].max_hp();
+    let mut first_hurt = 0;
+    for t in age..delay + 20 {
+        f.w.chars[f.id as usize].pos = d.pos;
+        f.w.step();
+        if f.w.chars[f.id as usize].hp < full && first_hurt == 0 {
+            first_hurt = t + 1;
+        }
+    }
+    println!("delayed hazard: stood in an infection pool from tick {age}; first hurt at its tick {first_hurt} (warning {delay} ticks)");
+    assert!(first_hurt > delay, "nothing before the warning is over");
+}
