@@ -310,8 +310,9 @@ impl Brain {
                 s.monsters_near(me.pos, &mut sc.monsters);
                 // Only what it can see: a wall hides a monster, as it does from a player.
                 let map = s.terrain();
-                let near = sc.monsters.iter().filter(|m| m.pos.dist2(me.pos) <= sq(tiles(9)) && map.line_open(me.pos, m.pos, 0, false)).min_by_key(|m| (m.pos.dist2(me.pos), m.id));
-                if self.target == NONE || s.monster(self.target, me.pos).is_none_or(|m| !map.line_open(me.pos, m.pos, 0, false)) {
+                // What can be hurt comes first: a boss behind its guards is left for the guards.
+                let near = sc.monsters.iter().filter(|m| m.pos.dist2(me.pos) <= sq(tiles(11)) && map.line_open(me.pos, m.pos, 0, false)).min_by_key(|m| (m.untouchable, m.pos.dist2(me.pos), m.id));
+                if self.target == NONE || s.monster(self.target, me.pos).is_none_or(|m| m.untouchable || !map.line_open(me.pos, m.pos, 0, false)) {
                     self.target = near.map_or(NONE, |m| m.id);
                 }
             }

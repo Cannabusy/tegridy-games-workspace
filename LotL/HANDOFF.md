@@ -2466,3 +2466,15 @@ docs/asset-mapping.md "Food icons".
   go to a sealed boss's controls.
 - Next: tune Quarantine Sector, Dead Observatory, Convergence against this test (enemy rows'
   hp/damage, minion counts, objective seconds), keeping the older dungeons as the yardstick.
+
+### 2026-12-14: what the real-damage runs found (protocol 76)
+
+- BUG fixed in `world.rs` (kill handling): `def.boss` alone no longer clears a dungeon; the
+  monster must be the instance's last (`inst.first + inst.count - 1`) or the Abyss's final boss.
+  Before, a miniboss kill opened the exit, counted the clear (journey, legacy) and closed the
+  instance after `CLEARED_SECS`.
+- `MonsterView.untouchable`; `brain.rs` dungeon targeting prefers what can be hurt (range 11).
+- Content tuning: Quarantine Sector rows, Convergence style keep, Architect aggro 11,
+  Architect's Hand stream. Table and reasons: gameplay.md "Real-damage runs".
+- `RUN_TRACE=<dungeon id prefix>` and `RUN_STATS=1` print a timeline and the party's numbers
+  from `dungeon_runs.rs`.

@@ -70,6 +70,11 @@ fn run(dungeon: &str, classes: &[u8], level: u16, gear: u8, limit_secs: u32, dro
             sealed_once |= controls > 0;
             low = low.min(h.world.monsters[boss].hp);
         }
+        if t % 150 == 0 && std::env::var("RUN_TRACE").is_ok_and(|v| dungeon.starts_with(&v)) {
+            let w = &h.world;
+            let engaged: Vec<String> = (inst.first as usize..=boss).filter(|&m| w.monsters[m].respawn_at == 0 && w.monsters[m].target != lw_kernel::world::NONE).map(|m| content.monster(w.monsters[m].kind).id.clone()).collect();
+            println!("    {:>3} s: inside {}, potions {}, health {}%, minions {}, controls {}, boss {}%, fighting {:?}", t / 30, inside(&h), ids.iter().map(|&i| w.chars[i].inv[lw_kernel::config::POTION]).sum::<u32>(), ids.iter().map(|&i| w.chars[i].hp.max(0) as i64 * 100 / w.chars[i].max_hp() as i64).sum::<i64>() / ids.len() as i64, minions_left, controls, w.monsters[boss].hp as i64 * 100 / boss_max as i64, engaged);
+        }
         for (k, &i) in ids.iter().enumerate() {
             let c = &h.world.chars[i];
             let here = c.online && c.alive() && h.world.terrain.pocket_at(c.pos) == Some(slot);
@@ -101,11 +106,11 @@ fn show(what: &str, o: &Outcome) {
     println!("{what}: {} in {} s; deaths {}, left alive {}, hits taken {}, alive inside at the end {}, boss health left {}%, minions left {}, objective done {}", if o.cleared { "CLEARED" } else { "not cleared" }, o.secs, o.deaths, o.fled, o.hits, o.alive_inside, o.boss_left_pct, o.minions_left, o.objective_done);
 }
 
-/// The table in docs/gameplay.md "Real-damage runs" is this test's output. What it asserts
-/// is only what is true today: the harness can clear dungeons (the older ones of the same
-/// tiers), damage and death are real, parties set the objectives right, and a run goes on
-/// when one of the party loses its connection. It does NOT assert that the slice dungeons
-/// are fair: as measured here, they are not clearable by these parties yet.
+/// The table in docs/gameplay.md "Real-damage runs" is this test's output. It asserts what
+/// is true today: the harness clears the older dungeons, damage and death are real, parties
+/// set the objectives right, a run goes on when one of the party loses its connection, and
+/// the first two slice dungeons are cleared by parties of four about as often as their
+/// peers. Convergence (the pinnacle) is not cleared by any of these parties yet.
 #[test]
 fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
     use lw_kernel::class::*;
@@ -137,4 +142,6 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
         assert!(all.iter().filter(|r| r.0 == d && r.1 >= 4).any(|r| r.2.objective_done), "{d}: a party sets the controls right");
     }
     assert!(lost.secs > 10 && lost.hits > 0, "the run goes on after a disconnect");
+    assert!(of("quarantine-sector").iter().filter(|o| o.cleared).count() >= 3, "Quarantine Sector falls to parties of four and more");
+    assert!(of("dead-observatory").iter().filter(|o| o.cleared).count() >= 4, "the Dead Observatory is cleared about as often as its peer");
 }

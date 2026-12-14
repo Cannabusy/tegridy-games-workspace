@@ -914,6 +914,9 @@ pub struct MonsterView {
     pub tier: u8,
     /// It guards a boss lair (the boss or its guards): one to take on in a group.
     pub lair: bool,
+    /// Nothing can hurt it just now (a survival phase, guards still standing): what a player
+    /// sees as the pale ring round it.
+    pub untouchable: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -3465,7 +3468,11 @@ impl World {
         // always held back from these, so a key can still be used.
         if pocket != 255 {
             // (In the Abyss only the one on the throne: its stage bosses just clear the way.)
-            if def.boss && (stage.is_none() || final_boss) {
+            // The dungeon's own boss, the last of its cast: a miniboss on the way (an elite
+            // with a boss's row) clears nothing. Real-damage runs found the Stargazer's death
+            // closing the Dead Observatory under its party.
+            let last = self.instances[pocket as usize].first + self.instances[pocket as usize].count - 1;
+            if def.boss && (final_boss || stage.is_none() && idx == last) {
                 let inst = &mut self.instances[pocket as usize];
                 inst.close_at = inst.close_at.min(tick + secs(self.tune.get(tn::CLEARED_SECS) as u32));
                 // A way out opens beside where it fell (Austin): nobody has to walk back to the
@@ -5459,7 +5466,7 @@ impl Senses<'_> {
         w.mon_grid.around(pos, VIEW_RADIUS, |id| {
             let m = &w.monsters[id as usize];
             if m.respawn_at == 0 && m.pos.dist2(pos) <= r2 {
-                out.push(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier, lair: w.camps.get(m.camp as usize).is_some_and(|c| c.boss) && m.pocket == 255 });
+                out.push(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier, lair: w.camps.get(m.camp as usize).is_some_and(|c| c.boss) && m.pocket == 255, untouchable: m.status[status::INVULNERABLE as usize] > 0 });
             }
         });
     }
@@ -5468,7 +5475,7 @@ impl Senses<'_> {
     pub fn monster(&self, id: u32, from: V2) -> Option<MonsterView> {
         let m = self.0.monsters.get(id as usize)?;
         (m.respawn_at == 0 && m.pos.dist2(from) <= sq(VIEW_RADIUS))
-            .then_some(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier, lair: self.0.camps.get(m.camp as usize).is_some_and(|c| c.boss) && m.pocket == 255 })
+            .then_some(MonsterView { id, pos: m.pos, hp: m.hp, tier: m.tier, lair: self.0.camps.get(m.camp as usize).is_some_and(|c| c.boss) && m.pocket == 255, untouchable: m.status[status::INVULNERABLE as usize] > 0 })
     }
 
     /// Once the boss of the instance in `slot` is dead: the nearest way out of it to `from`

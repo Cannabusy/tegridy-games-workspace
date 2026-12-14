@@ -909,42 +909,53 @@ and Convergence's four: Architect's Seal, Realitybreaker, The Origin, Mantle of 
 whose slot and class the design does not say); no window shows a dungeon's table; the other
 ten dungeons have no table; set pieces also still drop from the old Untiered rolls.
 
-### Real-damage runs (protocol 75)
+### Real-damage runs (protocols 75-76)
 
 `kernel/tests/dungeon_runs.rs`: parties of residents played by the resident brain enter a
 dungeon through its entrance and play it. Nobody is invulnerable and nothing is scripted:
-they are hurt, drink their five potions, die, flee when out of potions, and set objectives
-right by standing at them. Gear: level 12 in tier 4 for the tier 4 dungeons; level 20 in
-T10 weapon and armour, T8 ability, a T5 ring and every elixir for the others. Two older
-dungeons of the same tiers run beside the slice as the yardstick. A bot is a poor dodger,
-so read the rows against the yardstick, not as what a person would do.
+they are hurt, drink potions, die, flee when out of potions, and set objectives right by
+standing at them. Gear: level 12 in tier 4 for the tier 4 dungeons; level 20 in T10 weapon
+and armour, T8 ability, a T5 ring and every elixir for the others (no sets, no Untiered).
+Two older dungeons of the same tiers run beside the slice as the yardstick. A bot is a poor
+dodger, so read the rows against the yardstick, not as what a person would do. "Cleared"
+means the boss died by a blow.
 
 | Dungeon | Solo knight | Knight + paladin | Mixed four | Ranged four | Melee four | Mixed eight |
 |---|---|---|---|---|---|---|
-| Renegade Keep (tier 4, older) | cleared 76 s, 0 deaths | cleared 49 s, 0 | cleared 45 s, 1 | cleared 37 s, 2 | cleared 39 s, 2 | cleared 36 s, 1 |
-| **Quarantine Sector** (tier 4) | all dead 53 s, boss at 69% | all dead 68 s, 74% | all dead 55 s, 45% | all dead 21 s, 100% | all dead 99 s, 12% | **cleared 52 s, 4 deaths** |
-| Riftbloom Hollow (tier 10, older) | cleared 56 s, 0 | all dead 18 s | all dead 22 s | cleared 36 s, 2 | cleared 20 s, 1 | cleared 34 s, 0 |
-| **Dead Observatory** (danger 12) | fled 96 s, boss at 75% | 2 dead 1 fled, 75% | 3 dead 2 fled, 100% | 4 fled, 100% | 4 fled, 100% | 8 fled, 100% |
-| **Convergence** (danger 20) | dead 11 s | dead 15 s | dead 14 s | dead 11 s | dead 31 s, 95% | all dead 50 s, 99% |
+| Renegade Keep (tier 4, older) | cleared 73 s, 0 deaths | timed out, boss at 72% | cleared 101 s, 2 | cleared 36 s, 0 | cleared 53 s, 2 | cleared 50 s, 1 |
+| **Quarantine Sector** (tier 4) | dead 34 s, 100% | dead 76 s, 15% | dead 42 s, 87% | cleared 53 s, 3 | cleared 85 s, 2 | cleared 55 s, 2 |
+| Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 | dead 18 s | dead 23 s | cleared 35 s, 0 | cleared 20 s, 1 | cleared 27 s, 0 |
+| **Dead Observatory** (danger 12) | cleared 144 s, 0 | cleared 107 s, 1 | timed out, 10 deaths, 18% | cleared 57 s, 1 | cleared 63 s, 0 | cleared 68 s, 1 |
+| **Convergence** (danger 20) | dead 34 s, 88% | dead 36 s | dead 40 s | 3 dead 1 fled, 80% | dead 33 s | all dead 121 s, 59% |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: the other
-three played on and died at 33 s with the boss at 69%. Every party of four or more set the
-objectives right.
+three played on and died at 56 s with the boss at 56%. Every party set the objectives right.
 
-What this says, as measured: by the same bots that clear the older dungeons of the same
-tier, **the slice dungeons are not clearable yet** except Quarantine Sector by eight. The
-Dead Observatory drains every potion before its boss is touched (minions, then standing at
-three instruments); Convergence kills at the door. This is the tuning work still owed.
+Read as measured: Quarantine Sector (3 of 6) and the Dead Observatory (5 of 6) are now
+cleared about as often as the older dungeons of their tiers (5 of 6 and 4 of 6).
+**Convergence is not cleared by any of these parties**; the best got its boss to 59%. It is
+the pinnacle and these parties wear no sets, but that is a measurement, not a verdict.
 
-Changed on these measurements:
+What the first runs found, and what was changed (the first table, before any fix, had the
+slice dungeons cleared once in eighteen runs):
+- **A bug:** any enemy with a boss's row dying in a dungeon counted as its clear: an exit
+  opened and the instance closed soon after. The Carrier, the Stargazer and the Arbiter are
+  such minibosses, so killing one put the party out of the dungeon about a minute later.
+  Only the dungeon's own boss (the last of its cast) clears it now (`world.rs`).
 - `config::monster_dmg` climbs 3 a danger level past 10, not 6 (danger 20: 115 a bullet,
-  was 145; danger 12: 91, was 97). Defence comes off each bullet whole, so the old slope hit
-  a plated character four times as hard at danger 20 as at danger 10.
-- Residents leave a sealed boss alone and go to stand by the nearest control
-  (`Senses::objective`, `brain.rs`); before, they shot at the sealed boss until they fled.
+  was 145). Defence comes off each bullet whole, so the old slope hit a plated character
+  four times as hard at danger 20 as at danger 10.
+- Residents leave a sealed boss alone and stand by the nearest control (`Senses::objective`),
+  and aim at what can be hurt before what cannot (`MonsterView.untouchable`): a boss behind
+  its anchors is left for the anchors.
+- Quarantine Sector: every attack but the telegraphed meat hook does a fifth less, the
+  soldier's stream fires every 10 ticks at 60% (was 6 at 70%), Patient Zero's last claw fan is
+  5 wide (was 7).
+- Convergence: laid out as a keep, not one pit (the whole cast woke at the door); the
+  Architect notices from 11 tiles (was 15); the Architect's Hand streams every 12 ticks (was 8).
 
-Not done: tuning the three dungeons until parties of four clear them; runs with set and
-Untiered builds; a human playing any of it.
+Not done: Convergence tuned until a full party clears it; runs with set and Untiered builds;
+a human playing any of it.
 
 ## Vertical slice 1: Quarantine Sector (phase 5, protocol 61)
 

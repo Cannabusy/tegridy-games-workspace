@@ -2508,8 +2508,8 @@
         "distance": 2,
         "speed": 95,
         "attacks": [
-          {"shot": "claw", "count": 2, "spread": 24, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
-          {"shot": "bile", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110, "inflict": "sick", "inflict_secs": 2}
+          {"shot": "claw", "count": 2, "spread": 24, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80},
+          {"shot": "bile", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 90, "inflict": "sick", "inflict_secs": 2}
         ]
       }
     ]
@@ -2530,7 +2530,7 @@
         "distance": 5,
         "speed": 110,
         "attacks": [
-          {"shot": "claw", "count": 3, "spread": 22, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95}
+          {"shot": "claw", "count": 3, "spread": 22, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 75}
         ]
       }
     ]
@@ -2550,9 +2550,9 @@
         "move": "chase",
         "distance": 3,
         "speed": 65,
-        "hazard": {"device": "infection-pool", "count": 1, "radius": 1, "every_ticks": 120, "damage": 70},
+        "hazard": {"device": "infection-pool", "count": 1, "radius": 1, "every_ticks": 120, "damage": 55},
         "attacks": [
-          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 90}
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 70}
         ]
       },
       {
@@ -2560,9 +2560,9 @@
         "move": "chase",
         "distance": 1,
         "speed": 90,
-        "hazard": {"device": "infection-pool", "count": 2, "radius": 2, "every_ticks": 60, "damage": 70},
+        "hazard": {"device": "infection-pool", "count": 2, "radius": 2, "every_ticks": 60, "damage": 55},
         "attacks": [
-          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 90}
+          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 70}
         ]
       }
     ]
@@ -2583,8 +2583,8 @@
         "distance": 5,
         "speed": 95,
         "attacks": [
-          {"shot": "rifle-round", "count": 3, "spread": 6, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
-          {"shot": "rifle-round", "count": 1, "spread": 0, "every_ticks": 6, "delay_ticks": 90, "aim": "random", "angle": 40, "damage": 70}
+          {"shot": "rifle-round", "count": 3, "spread": 6, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 85},
+          {"shot": "rifle-round", "count": 1, "spread": 0, "every_ticks": 10, "delay_ticks": 90, "aim": "random", "angle": 40, "damage": 60}
         ]
       }
     ]
@@ -2606,10 +2606,10 @@
         "move": "circle",
         "distance": 5,
         "speed": 100,
-        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 90, "on_target": true, "damage": 80},
+        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 90, "on_target": true, "damage": 65},
         "attacks": [
-          {"shot": "bile", "count": 5, "spread": 22, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
-          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 20, "damage": 85, "warn": "warn-burst"}
+          {"shot": "bile", "count": 5, "spread": 22, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 20, "damage": 70, "warn": "warn-burst"}
         ]
       },
       {
@@ -2618,10 +2618,10 @@
         "distance": 6,
         "speed": 115,
         "adds": {"enemy": "infected-runner", "count": 3, "radius": 3},
-        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 75, "on_target": true, "damage": 80},
+        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 75, "on_target": true, "damage": 65},
         "attacks": [
-          {"shot": "bile", "count": 7, "spread": 18, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
-          {"shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": -17, "damage": 90, "warn": "warn-burst"}
+          {"shot": "bile", "count": 7, "spread": 18, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": -17, "damage": 70, "warn": "warn-burst"}
         ]
       }
     ]
@@ -2645,8 +2645,8 @@
         "distance": 5,
         "speed": 100,
         "attacks": [
-          {"shot": "claw", "count": 5, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
-          {"shot": "bile", "count": 7, "spread": 12, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "claw", "count": 5, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "bile", "count": 7, "spread": 12, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 80, "inflict": "sick", "inflict_secs": 3},
           {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 170, "warn": "warn-line"}
         ]
       },
@@ -2656,10 +2656,10 @@
         "distance": 5,
         "speed": 110,
         "adds": {"enemy": "infected-runner", "count": 4, "radius": 4},
-        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 75, "on_target": true, "damage": 90},
+        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 75, "on_target": true, "damage": 70},
         "attacks": [
-          {"shot": "bile", "count": 5, "spread": 18, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
-          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "random", "angle": 360, "damage": 95, "warn": "warn-burst"}
+          {"shot": "bile", "count": 5, "spread": 18, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "random", "angle": 360, "damage": 75, "warn": "warn-burst"}
         ]
       },
       {
@@ -2667,11 +2667,11 @@
         "move": "charge",
         "distance": 4,
         "speed": 125,
-        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 120, "on_target": true, "damage": 90},
+        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 120, "on_target": true, "damage": 70},
         "attacks": [
-          {"shot": "bile", "count": 14, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 95, "inflict": "sick", "inflict_secs": 3},
-          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 45, "delay_ticks": 22, "aim": "spin", "angle": -17, "damage": 100, "warn": "warn-burst"},
-          {"shot": "claw", "count": 7, "spread": 14, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150}
+          {"shot": "bile", "count": 14, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 75, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 45, "delay_ticks": 22, "aim": "spin", "angle": -17, "damage": 80, "warn": "warn-burst"},
+          {"shot": "claw", "count": 5, "spread": 14, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120}
         ]
       }
     ]
@@ -2966,7 +2966,7 @@
         "hazard": {"device": "sentinel-eye", "count": 1, "radius": 3, "every_ticks": 240, "damage": 100},
         "attacks": [
           {"shot": "fireball", "count": 3, "spread": 10, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
-          {"shot": "wisp", "count": 1, "spread": 0, "every_ticks": 8, "delay_ticks": 4, "aim": "random", "angle": 70, "damage": 85}
+          {"shot": "wisp", "count": 1, "spread": 0, "every_ticks": 12, "delay_ticks": 4, "aim": "random", "angle": 70, "damage": 85}
         ]
       }
     ]
@@ -3038,7 +3038,7 @@
     "hp": 2400,
     "reward": 4000,
     "radius": 1.1,
-    "aggro": 15,
+    "aggro": 11,
     "loot": "arcane",
     "bullet_budget": 420,
     "enrage": {"secs": 480, "damage": 130, "speed": 115},

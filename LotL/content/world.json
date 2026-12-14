@@ -274,7 +274,7 @@
         {"item": "ring-echo-chamber", "from": "the-arbiter", "per_1000": 8}
       ],
       "portal": "arcane",
-      "style": "pit",
+      "style": "keep",
       "name": "Convergence",
       "tier": 10,
       "danger": 20,
