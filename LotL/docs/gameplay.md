@@ -909,6 +909,43 @@ and Convergence's four: Architect's Seal, Realitybreaker, The Origin, Mantle of 
 whose slot and class the design does not say); no window shows a dungeon's table; the other
 ten dungeons have no table; set pieces also still drop from the old Untiered rolls.
 
+### Real-damage runs (protocol 75)
+
+`kernel/tests/dungeon_runs.rs`: parties of residents played by the resident brain enter a
+dungeon through its entrance and play it. Nobody is invulnerable and nothing is scripted:
+they are hurt, drink their five potions, die, flee when out of potions, and set objectives
+right by standing at them. Gear: level 12 in tier 4 for the tier 4 dungeons; level 20 in
+T10 weapon and armour, T8 ability, a T5 ring and every elixir for the others. Two older
+dungeons of the same tiers run beside the slice as the yardstick. A bot is a poor dodger,
+so read the rows against the yardstick, not as what a person would do.
+
+| Dungeon | Solo knight | Knight + paladin | Mixed four | Ranged four | Melee four | Mixed eight |
+|---|---|---|---|---|---|---|
+| Renegade Keep (tier 4, older) | cleared 76 s, 0 deaths | cleared 49 s, 0 | cleared 45 s, 1 | cleared 37 s, 2 | cleared 39 s, 2 | cleared 36 s, 1 |
+| **Quarantine Sector** (tier 4) | all dead 53 s, boss at 69% | all dead 68 s, 74% | all dead 55 s, 45% | all dead 21 s, 100% | all dead 99 s, 12% | **cleared 52 s, 4 deaths** |
+| Riftbloom Hollow (tier 10, older) | cleared 56 s, 0 | all dead 18 s | all dead 22 s | cleared 36 s, 2 | cleared 20 s, 1 | cleared 34 s, 0 |
+| **Dead Observatory** (danger 12) | fled 96 s, boss at 75% | 2 dead 1 fled, 75% | 3 dead 2 fled, 100% | 4 fled, 100% | 4 fled, 100% | 8 fled, 100% |
+| **Convergence** (danger 20) | dead 11 s | dead 15 s | dead 14 s | dead 11 s | dead 31 s, 95% | all dead 50 s, 99% |
+
+One of a mixed four losing its connection ten seconds into Quarantine Sector: the other
+three played on and died at 33 s with the boss at 69%. Every party of four or more set the
+objectives right.
+
+What this says, as measured: by the same bots that clear the older dungeons of the same
+tier, **the slice dungeons are not clearable yet** except Quarantine Sector by eight. The
+Dead Observatory drains every potion before its boss is touched (minions, then standing at
+three instruments); Convergence kills at the door. This is the tuning work still owed.
+
+Changed on these measurements:
+- `config::monster_dmg` climbs 3 a danger level past 10, not 6 (danger 20: 115 a bullet,
+  was 145; danger 12: 91, was 97). Defence comes off each bullet whole, so the old slope hit
+  a plated character four times as hard at danger 20 as at danger 10.
+- Residents leave a sealed boss alone and go to stand by the nearest control
+  (`Senses::objective`, `brain.rs`); before, they shot at the sealed boss until they fled.
+
+Not done: tuning the three dungeons until parties of four clear them; runs with set and
+Untiered builds; a human playing any of it.
+
 ## Vertical slice 1: Quarantine Sector (phase 5, protocol 61)
 
 The first of the three slice dungeons (Austin's content design, dungeon 04, danger 4:
