@@ -198,7 +198,7 @@ playtested / production ready.
 
 1. Widen enemy-kind and dungeon limits: **automated tests passed** (protocol 72: 250 kinds, 64 dungeons, old key ids kept).
 2. Boss telegraphs and encounter feedback for the three slice bosses: **automated tests passed**, cone seen on screen (protocol 73; ring, line and hazard outline not yet seen; no sound cue).
-3. Loot tables and set sources for the three slice dungeons: not implemented.
+3. Loot tables and set sources for the three slice dungeons: **automated tests passed** (protocol 74; six designed items do not exist yet; no window shows a table).
 4. Real-damage dungeon runs (deaths, healing, classes, builds, party sizes, disconnects): not implemented.
 5. Support loot eligibility (healing, buffs, debuffs, minion damage, objectives): not implemented.
 6. Mastery rewards and account progression (prestige stays): engine foundation (points are counted).

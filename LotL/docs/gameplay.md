@@ -888,6 +888,27 @@ Two kinds of warning, both data. Tests: `encounters.rs`
 - Seen on screen: the cone (one headless screenshot on a test pack). Not seen: ring, line, the
   hazard outline; nothing played by a person. No sound cue yet. No other boss has marks.
 
+### Dungeon loot tables (protocol 74)
+
+A dungeon row in `world.json` may carry `"loot": [{"item": "<items.json key>", "from":
+"<enemy id>" (default: its boss), "per_1000": odds}]`, at most 24 rows. When that enemy dies
+in that dungeon, every row is rolled on its own for every looter, on top of the ordinary
+drops, and scaled by the looter's loot luck and the loot boost. Code: `dungeon::Loot`,
+`World::roll_loot`. Test: `encounters.rs` `slice_dungeons_drop_their_own_tables` (odds turned
+to certain: the boss leaves exactly its rows, the miniboss its own, a minion none).
+
+| Dungeon | From the last boss | From the miniboss | Some piece per clear |
+|---|---|---|---|
+| Quarantine Sector | The Black Plague: Patient Zero, Final Infection, Containment Suit (6 each); Survivor: Last Breath, Survivor Garb (3 each) | The Carrier: Carrier's Seal (8) | 3.2% |
+| Dead Observatory | The Last Astronomer: Dead Star, Celestial Collapse, Robes of the Observatory; The Living Storm: Thunderstrike, Eye of the Tempest, Stormcaller's Mantle (5 each); Astral Conductor: Endless Circuit, Vestment (3 each) | The Stargazer: Orbit of Eternity, Charged Halo (8 each) | 5.2% |
+| Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each) | The Arbiter: Echo Chamber (8) | 5.6% |
+
+Sources follow the content design's "Source:" lines; every number is Claude's pick. Not
+built: the items the design names that do not exist yet (Vial of Black Rot, Event Horizon,
+and Convergence's four: Architect's Seal, Realitybreaker, The Origin, Mantle of Creation,
+whose slot and class the design does not say); no window shows a dungeon's table; the other
+ten dungeons have no table; set pieces also still drop from the old Untiered rolls.
+
 ## Vertical slice 1: Quarantine Sector (phase 5, protocol 61)
 
 The first of the three slice dungeons (Austin's content design, dungeon 04, danger 4:

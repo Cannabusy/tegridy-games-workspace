@@ -846,6 +846,8 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
         },
         // Joined up by id once every dungeon is read (see `read_dungeons`' caller).
         next: None,
+        // Read once the item registry is (`Content::parse`).
+        loot: Vec::new(),
     })
 }
 
@@ -942,6 +944,19 @@ impl Content {
         let items = if files.items.trim().is_empty() { crate::itemdef::Registry::generated() } else { crate::itemdef::Registry::parse(&files.items)? };
         items.check_against_code()?;
         crate::itemdef::use_names(&items);
+        // Dungeon loot tables name items by their text ids and enemies by theirs.
+        for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {
+            for (n, l) in o.get("loot").map(Json::items).unwrap_or(&[]).iter().enumerate() {
+                let at = |e: String| format!("world.json: dungeon \"{}\": loot {}: {e}", d.id, n + 1);
+                let key = text(l, "item").map_err(at)?;
+                let def = items.by_key(&key).filter(|i| !i.retired).ok_or_else(|| at(format!("items.json has no item \"{key}\"")))?.def;
+                let from = if l.get("from").is_some() { find(&enemy_ids, l, "from", "enemy").map_err(at)? as u8 } else { d.boss };
+                d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (1, 1000)).map_err(at)? as u16 });
+            }
+            if d.loot.len() > 24 {
+                return Err(format!("world.json: dungeon \"{}\": a loot table holds 24 rows at most", d.id));
+            }
+        }
         let sets = each("world.json", world.get("sets").unwrap_or(&Json::Null), |o| read_set(o, &items, &device_ids))?;
         unique(&sets.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "sets")?;
         for (i, a) in sets.iter().enumerate() {
@@ -1460,6 +1475,16 @@ impl Content {
                 }
                 if let Some(next) = d.next {
                     f.push(("next", s(&self.dungeons[next as usize].id)));
+                }
+                if !d.loot.is_empty() {
+                    f.push(("loot", Json::Arr(d.loot.iter().map(|l| {
+                        let mut g = vec![("item", s(&crate::item::def_key(l.def).unwrap_or_default()))];
+                        if l.from != d.boss {
+                            g.push(("from", enemy_id(l.from)));
+                        }
+                        g.push(("per_1000", n(l.per_1000 as f64)));
+                        obj(g)
+                    }).collect())));
                 }
                 obj(f)
             })

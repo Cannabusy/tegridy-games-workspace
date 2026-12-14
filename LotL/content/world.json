@@ -211,6 +211,14 @@
     },
     {
       "id": "quarantine-sector",
+      "loot": [
+        {"item": "dagger-patient-zero", "per_1000": 6},
+        {"item": "poison-final-infection", "per_1000": 6},
+        {"item": "leather-containment-suit", "per_1000": 6},
+        {"item": "ring-carrier-s-seal", "from": "the-carrier", "per_1000": 8},
+        {"item": "ring-last-breath", "per_1000": 3},
+        {"item": "leather-survivor-garb", "per_1000": 3}
+      ],
       "portal": "tide",
       "style": "fort",
       "name": "Quarantine Sector",
@@ -227,6 +235,18 @@
     },
     {
       "id": "dead-observatory",
+      "loot": [
+        {"item": "staff-dead-star", "per_1000": 5},
+        {"item": "spellbook-celestial-collapse", "per_1000": 5},
+        {"item": "robe-robes-of-the-observatory", "per_1000": 5},
+        {"item": "wand-thunderstrike", "per_1000": 5},
+        {"item": "scepter-eye-of-the-tempest", "per_1000": 5},
+        {"item": "robe-stormcaller-s-mantle", "per_1000": 5},
+        {"item": "ring-orbit-of-eternity", "from": "the-stargazer", "per_1000": 8},
+        {"item": "ring-charged-halo", "from": "the-stargazer", "per_1000": 8},
+        {"item": "ring-endless-circuit", "per_1000": 3},
+        {"item": "robe-astral-conductor-vestment", "per_1000": 3}
+      ],
       "portal": "arcane",
       "style": "keep",
       "name": "Dead Observatory",
@@ -244,6 +264,15 @@
     },
     {
       "id": "convergence",
+      "loot": [
+        {"item": "ring-riftwalker", "per_1000": 8},
+        {"item": "robe-riftwalker-vestment", "per_1000": 8},
+        {"item": "plate-riftwalker-plate", "per_1000": 8},
+        {"item": "leather-riftwalker-garb", "per_1000": 8},
+        {"item": "ring-nullstone", "per_1000": 8},
+        {"item": "ring-black-sun", "per_1000": 8},
+        {"item": "ring-echo-chamber", "from": "the-arbiter", "per_1000": 8}
+      ],
       "portal": "arcane",
       "style": "pit",
       "name": "Convergence",

@@ -490,3 +490,55 @@ fn a_delayed_hazard_warns_before_it_hurts() {
     println!("delayed hazard: stood in an infection pool from tick {age}; first hurt at its tick {first_hurt} (warning {delay} ticks)");
     assert!(first_hurt > delay, "nothing before the warning is over");
 }
+
+/// The slice dungeons' own loot tables: every row names a real item and an enemy of that
+/// dungeon; with the odds turned up to certain, the boss leaves exactly its rows and the
+/// miniboss its own, in the bag of whoever fought, and nothing of the table drops elsewhere.
+#[test]
+fn slice_dungeons_drop_their_own_tables() {
+    use lw_kernel::item;
+    let shipped = Content::shipped();
+    for id in ["quarantine-sector", "dead-observatory", "convergence"] {
+        let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
+        let d = &shipped.dungeons[kind];
+        assert!(d.loot.len() >= 6, "{id} has a table");
+        let chance: u32 = d.loot.iter().map(|l| l.per_1000 as u32).sum();
+        let names: Vec<String> = d.loot.iter().map(|l| format!("{} ({}/1000 from {})", item::item(item::def_gear(l.def)).unwrap().name(), l.per_1000, shipped.monster(l.from).name)).collect();
+        println!("{}: {} rows, {:.1}% a clear for some piece: {}", d.name, d.loot.len(), chance as f32 / 10.0, names.join(", "));
+        assert!(d.loot.iter().all(|l| item::item(item::def_gear(l.def)).is_some_and(|i| i.tier == item::UT_TIER)), "every row is an Untiered piece");
+
+        let mut sure = shipped.clone();
+        sure.dungeons[kind].loot.iter_mut().for_each(|l| l.per_1000 = 1000);
+        let mut w = World::new(WorldConfig::for_seats(5, 16), Arc::new(sure));
+        let me = w.add_character(Kind::Visitor, 1, 1);
+        w.set_online(me, true);
+        let at = w.terrain.realm();
+        assert!(w.open_instance(kind as u8, at, 600, 0));
+        let inst = w.instances.iter().find(|i| i.open && i.dungeon == kind as u8).copied().unwrap();
+        let table = w.content.dungeon(kind as u8).loot.clone();
+        let mut found = |w: &mut World, m: u32| -> Vec<item::DefId> {
+            w.bags.clear();
+            w.devices.iter_mut().for_each(|d| d.live = false);
+            w.step();
+            w.chars[me as usize].pos = w.monsters[m as usize].pos;
+            w.strike(m, me, 2_000_000_000);
+            w.step();
+            w.step();
+            w.bags.iter().filter(|b| b.owner == me).flat_map(|b| b.items).filter(|&g| g != 0).map(item::def_id).filter(|d| table.iter().any(|l| l.def == *d)).collect()
+        };
+        let cast: Vec<u32> = (inst.first..inst.first + inst.count).collect();
+        let boss = *cast.last().unwrap();
+        let mini = cast.iter().copied().find(|&m| w.content.monster(w.monsters[m as usize].kind).boss && m != boss).unwrap();
+        let minion = cast[0];
+        assert!(found(&mut w, minion).is_empty(), "a minion leaves nothing of the table");
+        let (mini_kind, boss_kind) = (w.monsters[mini as usize].kind, w.monsters[boss as usize].kind);
+        let mut got = found(&mut w, mini);
+        let mut want: Vec<_> = table.iter().filter(|l| l.from == mini_kind).map(|l| l.def).collect();
+        (got.sort(), want.sort());
+        assert_eq!(got, want, "{id}: the miniboss leaves its rows");
+        let mut got = found(&mut w, boss);
+        let mut want: Vec<_> = table.iter().filter(|l| l.from == boss_kind).map(|l| l.def).collect();
+        (got.sort(), want.sort());
+        assert_eq!(got, want, "{id}: the boss leaves its rows");
+    }
+}

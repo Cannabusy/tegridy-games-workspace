@@ -44,6 +44,18 @@ pub struct DungeonDef {
     /// What must be set right before its boss can be hurt: a device row with `objective`
     /// seconds, and how many stand about the dungeon.
     pub objective: Option<(u8, u8)>,
+    /// Its own loot table: what its enemies may leave besides the ordinary drops. Each row
+    /// is rolled on its own, for every looter of the kill.
+    pub loot: Vec<Loot>,
+}
+
+/// One row of a dungeon's loot table: the enemy that leaves it (in that dungeon only), the
+/// item design, and its odds per thousand kills.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Loot {
+    pub from: u8,
+    pub def: crate::item::DefId,
+    pub per_1000: u16,
 }
 
 /// Portal art, by name in world.json's dungeon `portal`. Rift is the realm's gate and the way

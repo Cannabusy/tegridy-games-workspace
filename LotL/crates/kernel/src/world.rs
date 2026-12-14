@@ -692,6 +692,8 @@ struct KillLoot {
     tier: u8,
     boss: bool,
     loot: u8,
+    /// Which enemy it was, for its dungeon's own loot table.
+    kind: u8,
     pocket: u8,
     at: V2,
     final_boss: bool,
@@ -3442,7 +3444,7 @@ impl World {
             self.give_xp(id, (xp as u64 * self.tune.get(tn::XP_SHARE) as u64 / 100) as u32);
         }
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
-        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, pocket, at, final_boss, event };
+        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, kind, pocket, at, final_boss, event };
         for (k, &id) in looters.iter().enumerate() {
             // The killer's rolls are the ones this kill always made; each helper's its own.
             // (The Abyss's last boss rewards everyone in its room in `legendary_stage_cleared`.)
@@ -3626,10 +3628,21 @@ impl World {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
+        // The dungeon's own table: every row its own roll, on top of all the above.
+        let mut own: Vec<item::Gear> = Vec::new();
+        if pocket != 255 {
+            let content = self.content.clone();
+            let table = &content.dungeon(self.instances[pocket as usize].dungeon).loot;
+            for (n, l) in table.iter().enumerate().filter(|(_, l)| l.from == k.kind) {
+                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < l.per_1000 as u32 * lucky / 100 * luck / 100 {
+                    own.push(item::def_gear(l.def));
+                }
+            }
+        }
         for m in (0..3).filter(|&m| mats[m] > 0) {
             self.drop_material(who, at, m as u8, mats[m]);
         }
-        for id in drops.into_iter().filter(|&id| id != 0) {
+        for id in drops.into_iter().chain(own).filter(|&id| id != 0) {
             let c = &mut self.chars[who as usize];
             if c.kind == Kind::Visitor {
                 self.drop_item(who, at, id);

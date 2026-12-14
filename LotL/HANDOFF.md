@@ -2446,3 +2446,12 @@ docs/asset-mapping.md "Food icons".
 - Content: four `warn-*` rows appended to devices; 16 attacks on the six slice bosses carry
   `warn`; three pools wait 30 ticks.
 - Docs: gameplay.md "Telegraphs". Open: sound cue, bots do not dodge marks, other bosses.
+
+### 2026-12-14: dungeon loot tables (protocol 74)
+
+- Integration review item 3. `shared/dungeon.rs` `Loot{from, def, per_1000}`,
+  `DungeonDef.loot`; read in `Content::parse` after the item registry (keys from items.json),
+  written back by the pack writer. `kernel/world.rs`: `KillLoot.kind`, the table is rolled in
+  `roll_loot` after everything else and joins the same bag.
+- Content: tables on quarantine-sector, dead-observatory, convergence (gameplay.md "Dungeon
+  loot tables"). Missing designed items are listed there.
