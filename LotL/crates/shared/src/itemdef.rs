@@ -56,6 +56,10 @@ pub struct ItemDef {
     pub stats: [i16; STAT_COUNT],
     /// Weapons: how this one fires, where that is not its wielder's usual way.
     pub pattern: Option<PatternRow>,
+    /// Its base value in gold, where the row sets one (`"value"`): what the Market's guide
+    /// price starts from, what insurance is reckoned on, and half of what the shop asks.
+    /// None: the code's price table (`town::default_price`).
+    pub value: Option<i64>,
 }
 
 /// A weapon's own fire pattern, as its row writes it (`"pattern": {...}`). Every key is
@@ -145,6 +149,7 @@ fn from_code(d: DefId) -> Option<ItemDef> {
     let family = it.kind_name().to_string();
     let gear = it.slot <= item::RING;
     Some(ItemDef {
+        value: None,
         def: d,
         key: item::def_key(d)?,
         name: it.code_name(),
@@ -226,12 +231,18 @@ impl Registry {
             } else if o.get("stats").is_some() {
                 return Err(at("stats: an object such as {\"DEF\": 5}"));
             }
+            let value = match o.get("value").map(|p| p.num().filter(|n| n.fract() == 0.0 && (0.0..=crate::town::MAX_PRICE as f64).contains(n))) {
+                Some(Some(n)) => Some(n as i64),
+                Some(None) => return Err(at(&format!("value: a whole number of gold from 0 to {}", crate::town::MAX_PRICE))),
+                None => None,
+            };
             let pattern = match o.get("pattern") {
                 Some(_) if slot != "weapon" => return Err(at("pattern: only a weapon has one")),
                 Some(p) => Some(read_pattern(p, &at)?),
                 None => None,
             };
             defs.push(ItemDef {
+                value,
                 pattern,
                 power,
                 stats,
@@ -307,6 +318,9 @@ impl Registry {
             if let Some(p) = &d.pattern {
                 out.push_str(&format!(", \"pattern\": {}", p.write()));
             }
+            if let Some(v) = d.value {
+                out.push_str(&format!(", \"value\": {v}"));
+            }
             if d.retired {
                 out.push_str(", \"retired\": true");
             }
@@ -349,6 +363,20 @@ pub fn changed_stats(r: &Registry) -> HashMap<DefId, RowStats> {
 pub fn use_stats(r: &Registry) {
     let changed = changed_stats(r);
     *STATS.write().unwrap_or_else(|e| e.into_inner()) = (!changed.is_empty()).then_some(changed);
+}
+
+/// The base values the loaded pack's rows set (`use_values`); empty until then.
+static VALUES: RwLock<Option<HashMap<DefId, i64>>> = RwLock::new(None);
+
+/// Make this registry's base values the ones in force.
+pub fn use_values(r: &Registry) {
+    let held: HashMap<DefId, i64> = r.defs.iter().filter(|d| !d.retired).filter_map(|d| d.value.map(|v| (d.def, v))).collect();
+    *VALUES.write().unwrap_or_else(|e| e.into_inner()) = (!held.is_empty()).then_some(held);
+}
+
+/// The base value a design's row sets, if it sets one.
+pub fn value_of(d: DefId) -> Option<i64> {
+    VALUES.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(&d).copied()
 }
 
 /// The weapons of the loaded pack that fire their own way (`use_patterns`).

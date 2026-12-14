@@ -105,6 +105,8 @@ pub struct Exchange {
     pub board_rev: u32,
     /// All the tax ever taken.
     pub taxed: i64,
+    /// Everything ever traded: units and gold (for the economy's statistics).
+    pub traded: (u64, i64),
     /// The tax on sales in percent (`town::EXCHANGE_TAX_PCT`; the live "Market tax" knob).
     pub tax_pct: i64,
     /// Each thing's guide price (see the module notes). Missing: its default worth.
@@ -317,6 +319,7 @@ impl Exchange {
             so.value += p * q as i64;
             so.gold += p * q as i64 - tax;
             self.taxed += tax;
+            self.traded = (self.traded.0 + q as u64, self.traded.1 + p * q as i64);
             self.rev[other.who as usize] += 1;
             book.last = p;
             book.volume += q as u64;

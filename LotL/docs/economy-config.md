@@ -1,0 +1,59 @@
+# Economy configuration and telemetry
+
+Austin balances prices, values and drop rates himself (directive of 2026-12-14, sections 6
+and 7; [consolidated-requirements.md](consolidated-requirements.md) C). This page says where
+each number lives **today**, so he can change one without touching another, and what is still
+only in code. Nothing here is final and nothing is tuned automatically.
+
+"Knob" means a live value in the dev client and the in-game admin panel's Tuning tab
+(`shared/src/tune.rs`, saved in `tuning.cfg`, no restart). "Content" means a row in the pack's
+files, loaded at start (a new build or a pack swap). "Code" means a constant in the source:
+an engine change today, and so on Register 3 item 6 to move out.
+
+| What | Where it is set | Kind |
+|---|---|---|
+| Item base value | `items.json` row `"value"` (gold). Without it, the code's price tables (`town::code_price`: by slot and tier, times rarity) | Content, falling back to code |
+| Shop sale price | Twice the base value for tiered gear; fixed prices for potions (1K), tinctures (5K), Potion of Recall (25K), keys by dungeon tier (`town::shop_cost`) | Follows the value; the fixed ones are code |
+| Shop purchase price | The shop never buys (Austin's rule) | None |
+| Market reference price | Starts at the base value, then drifts with trades (`Exchange.guides`, saved in the world's guides file); drift speed is the knob "Guide price drift" | Content plus knob |
+| Market fee | Knob "Market tax" | Knob |
+| Market buy limits | Knobs "Buy limits" and "Buy-limit window" | Knob |
+| Ordinary enemy drops | Odds by danger ring in code (`item::GEAR_DROP_PCT`, `POTION_DROP_PCT`), scaled by the knobs "Gear", "Potions", "Materials", "Elixirs", "Gold Pouch", "Dungeon loot" and the timed boosts | Knobs over code |
+| Dungeon and boss drop tables | `world.json` dungeon rows `"loot"`: item, which enemy, chance per 1,000 | Content |
+| Boss materials | `config::boss_materials` (stack sizes by ring), scaled by the Materials knob | Knob over code |
+| Untiered drop odds | `item::UT_EVENT_ODDS`, `UT_FINAL_ODDS` | Code |
+| Character mode multipliers | 28 knobs, pages Permadeath and Softcore | Knob |
+| Resource production | `gather::roll` (amount by tool tier and node), scaled per mode by the Gathering knob; node respawn in code | Knob over code |
+| Crafting costs | Blueprints: `world.json` `"blueprints"` rows (ingots, essence, component, forge tier). Smelting, cooking, brewing, enchanting and anvil costs: `workshop.rs` constants | Content for blueprints; code for the rest |
+| Blueprint acquisition | Plan drops are dungeon `"loot"` rows; kills needed are the blueprint row's `"kills"` | Content |
+| Currency sources | Knobs "Daily gold", "Starting gold", "Gold Pouch"; pouch size, mission, pass and calendar gold in code (`item::GOLD_POUCH_*`, `journey.rs`); gold packs `town::GOLD_PACKS` | Knobs and code |
+| Currency sinks | Market tax (knob); shop prices (above); bank upgrade, insurance, pet and station fees in code (`town.rs`, `pet.rs`, `workshop.rs`) | Knob and code |
+
+## Telemetry (`kernel/src/econ.rs`)
+
+The world counts, per character mode, what its players did. Residents are not counted. A
+character that has had god mode on or was given anything from the admin free shop is a
+**tester** from then on (`Character.tester`, saved as `test=1`): nothing it does is counted,
+and its kills, clears and finds stay off the account record.
+
+The server appends the running totals to `economy.tsv` in the world's data folder every ten
+minutes, one line per mode: `unix_time, world_secs, mode`, then
+
+| Column | Meaning |
+|---|---|
+| played_secs | Seconds its players were online. With `levels`: progression time |
+| levels, kills, deaths | Levels gained, enemies killed (as the killer), deaths |
+| gold_made | Daily gold, pouches, mission, pass and calendar gold, gold packs |
+| gold_removed | Shop purchases, fees, Market tax, upgrades, coins destroyed by a softcore death |
+| gear_dropped, rare_dropped | Gear dropped for them; of it, T7 and above, untiered and set pieces |
+| lost_to_death | Things destroyed by softcore deaths, things left on the ground by permadeaths |
+| used_in_crafting | Pack items and materials used up at a station or the anvil |
+| clears, clear_secs | Dungeons cleared, and the summed seconds each had stood open |
+| market_units, market_gold | Market trades their offers started |
+| gathered | Units taken from veins and fishing spots |
+| gear_held | Item supply now: gear worn, carried and banked by the mode's characters in this world |
+
+Rates per hour are the difference between two lines divided by the hours between them (or by
+`played_secs` for a rate per hour played). Totals restart with the server; the file keeps the
+history. Limits: a made item traded from a tester to a player is not traced; Market volume is
+credited to whoever's offer completed the trade; gold given by an admin is not in `gold_made`.

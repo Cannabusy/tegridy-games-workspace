@@ -283,6 +283,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // across restarts and worlds; what happens to players' copies goes to `items.log`.
     h.world.inst.start_at(unix_now(), cfg.here);
     let items_log = persist::appender(cfg.data.join("items.log"));
+    // The economy by character mode (`lw_kernel::world::econ`): the running counters, every ten
+    // minutes, one line per mode with the time. Rates per hour are differences between lines.
+    let econ_path = cfg.data.join("economy.tsv");
+    let econ_new = !econ_path.exists();
+    let econ_log = persist::appender(econ_path);
+    if econ_new {
+        let _ = econ_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::econ::COLUMNS.join("\t")));
+    }
     if !dupes_text.is_empty() {
         let _ = items_log.send(dupes_text);
     }
@@ -870,6 +878,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let _ = char_saver.send(batch);
             let _ = guides_saver.send(h.world.guides_text());
         }
+        if h.world.tick % (TICK_HZ * 600) == 0 && h.world.tick > 0 {
+            let _ = econ_log.send(h.world.econ.lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ), h.world.gear_held()));
+        }
         if h.world.tick % TICK_HZ == 0 && !h.world.inst.events.is_empty() {
             let events = std::mem::take(&mut h.world.inst.events);
             let text = item_log_text(&h.world, &events, &owners.of, unix_now());
@@ -998,6 +1009,7 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
             h.world.chars[ch as usize].restore_food(kind, left);
         }
         h.world.chars[ch as usize].god = persist::take_field(&mut s.extra, "god").is_some();
+        h.world.chars[ch as usize].tester = persist::take_field(&mut s.extra, "test").is_some() || h.world.chars[ch as usize].god;
         // soft=1: softcore from the start; soft=2: converted from permadeath (never back).
         let mode = persist::take_field(&mut s.extra, "soft");
         let c = &mut h.world.chars[ch as usize];
@@ -1224,6 +1236,9 @@ fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
     if c.recall_tag != 0 {
         out += &format!("\trecall={},{},{:x}", c.recall_to.x, c.recall_to.y, c.recall_tag);
     }
+    if c.tester {
+        out += "\ttest=1";
+    }
     if c.soft {
         out += if c.converted { "\tsoft=2" } else { "\tsoft=1" };
     }
@@ -1414,16 +1429,24 @@ fn admin_request(
             let c = &mut h.world.chars[t_ch];
             let Some(slot) = c.pack.iter().position(|&g| g == 0) else { return format!("{}'s pack is full.", t.name) };
             c.pack[slot] = it.gear();
+            c.tester = true;
             c.inv_rev += 1;
             format!("Gave {} {}.", t.name, it.name())
         }
         AD_GOD => {
             let on = req.arg != 0;
             h.world.chars[t_ch].god = on;
+            if on {
+                h.world.mark_tester(t_ch as u32);
+            }
             format!("God mode {} for {}.", if on { "on" } else { "off" }, t.name)
         }
         AD_GIVE => match h.world.admin_give(t.ch, req.arg & 0xFFFFF, (req.arg >> 20) + 1) {
-            Ok(what) => format!("Gave {} {what}.", t.name),
+            Ok(what) => {
+                // A made item: its holder is a tester from here on (out of the statistics).
+                h.world.mark_tester(t.ch);
+                format!("Gave {} {what}.", t.name)
+            }
             Err(why) => why.to_string(),
         },
         AD_QUARANTINE => {
@@ -1771,6 +1794,7 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
             let first = owners.mine(accounts, account).is_empty();
             let ch = new_visitor(h, accounts, acks, name, class);
             (h.world.chars[ch as usize].soft, h.world.chars[ch as usize].converted) = (mode == PLAY_NEW_SOFT, false);
+            h.world.chars[ch as usize].tester = false;
             owners.of.insert(ch, account.to_string());
             // Starting gold is the account's, once: a second character does not bring more.
             if !first {

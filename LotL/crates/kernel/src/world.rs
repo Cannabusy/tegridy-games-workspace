@@ -47,6 +47,10 @@ pub mod journeys;
 #[path = "devices.rs"]
 pub mod devices;
 
+/// Economy telemetry by character mode.
+#[path = "econ.rs"]
+pub mod econ;
+
 pub const NONE: u32 = u32::MAX;
 /// The owner of a bag anyone may open: what a permadeath leaves where the character fell.
 pub const PUBLIC: u32 = u32::MAX - 1;
@@ -219,6 +223,9 @@ pub struct Character {
     /// It began as a permadeath character and was converted at the Insurance Agent: never
     /// eligible for permadeath-only records.
     pub converted: bool,
+    /// It has had god mode or the admin free shop: left out of the economy's statistics and
+    /// of the account record from then on (`econ.rs`).
+    pub tester: bool,
     /// Where a Potion of Recall takes it: the spot it last died at or went home from, and
     /// what stood there (`World::place_tag`; 0: nowhere).
     pub recall_to: V2,
@@ -778,6 +785,8 @@ pub struct Instance {
     pub count: u32,
     /// What its map was generated from. Clients are told it by the portal.
     pub seed: u32,
+    /// The tick it was opened at.
+    pub opened: u32,
 }
 
 /// A place the realm's seed chose for a standing portal, which reopens after a rest.
@@ -1199,6 +1208,8 @@ pub struct World {
     /// Things destroyed by softcore deaths since the world began (pack items and quick-slot
     /// consumables), for tests and the economy report.
     pub lost_to_death: u64,
+    /// What players made, spent and lost, by character mode (`econ.rs`).
+    pub econ: econ::Econ,
     /// Origins of the volleys created this tick: what replication would send as events.
     pub spawned: Vec<V2>,
     /// The volleys created this tick, in full: replication sends each one once as an event.
@@ -1515,7 +1526,7 @@ impl World {
         for (i, p) in terrain.pockets.iter().enumerate() {
             // The hideout's slot is never free for a dungeon: it is held open for good.
             let hideout = i == terrain.hideout_slot();
-            instances.push(Instance { open: hideout, dungeon: 0, close_at: if hideout { u32::MAX } else { 0 }, first: monsters.len() as u32, count: p.homes.len() as u32 + 1, seed: 0 });
+            instances.push(Instance { open: hideout, dungeon: 0, close_at: if hideout { u32::MAX } else { 0 }, first: monsters.len() as u32, count: p.homes.len() as u32 + 1, seed: 0, opened: 0 });
             for &home in p.homes.iter().chain(std::iter::once(&p.boss)) {
                 let mut m = Monster::new(0, i as u8, 0, 1, home, &content);
                 (m.hp, m.respawn_at) = (1, u32::MAX);
@@ -1580,6 +1591,7 @@ impl World {
             barter_end: Vec::new(),
             stats: TickStats::default(),
             lost_to_death: 0,
+            econ: econ::Econ::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
             devices: Vec::new(),
@@ -1677,6 +1689,7 @@ impl World {
             god: false,
             soft: false,
             converted: false,
+            tester: false,
             recall_to: V2::default(),
             recall_tag: 0,
             dead_until: 0,
@@ -1967,6 +1980,10 @@ impl World {
         self.ledger.gold_burned += coins;
         self.sync_stock(id);
         self.lost_to_death += lost as u64;
+        if let Some(e) = self.econ_of(id) {
+            e.lost_to_death += lost as u64;
+            e.gold_removed += coins;
+        }
     }
 
     /// The Insurance Agent's conversion: a permadeath character becomes softcore, in Pocket
@@ -2016,6 +2033,7 @@ impl World {
         for &(kind, n) in c.quick.iter() {
             loot.extend(std::iter::repeat(item::consumable(kind)).take(n as usize));
         }
+        let left = loot.len() as u64;
         self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: loot.len() as u32, kept: (kept_worn.iter().filter(|&&g| g != 0).count() + kept_pack.len()) as u32 });
         // Health potions in the quick slots are a ledgered good: they leave the books here and
         // come back as items whoever picks them up.
@@ -2030,6 +2048,9 @@ impl World {
             self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL, tags: Default::default() });
         }
         self.public_rev += 1;
+        if let Some(e) = self.econ_of(id) {
+            e.lost_to_death += left;
+        }
         let c = &mut self.chars[id as usize];
         c.equip = item::starter(c.class);
         c.pack = [0; PACK_SLOTS];
@@ -2227,6 +2248,9 @@ impl World {
         let daily = daily * self.tune.mode_pct(c.soft, tn::M_GOLD) as i64 / 100;
         c.bank += daily;
         self.ledger.gold_minted += daily;
+        if let Some(e) = self.econ_of(id) {
+            e.gold_made += daily;
+        }
         self.exchange.rev[id as usize] += 1;
     }
 
@@ -2295,9 +2319,24 @@ impl World {
         // 1. Commands, in submission order.
         let mut cmds = std::mem::take(&mut self.commands);
         for (id, cmd) in cmds.drain(..) {
+            // What the command did to the books is this character's doing (`econ.rs`).
+            let before = (self.ledger.gold_minted, self.ledger.gold_burned, self.exchange.traded);
+            let crafting = matches!(cmd, Command::Workshop { .. } | Command::Upgrade | Command::Craft { .. });
+            let held = |w: &World| w.chars.get(id as usize).map_or(0, |c| c.pack.iter().filter(|&&g| g != 0).count() as u64 + c.inv[HERB] as u64 + c.inv[ORE] as u64 + c.inv[ESSENCE] as u64);
+            let had = if crafting { held(self) } else { 0 };
             self.apply(id, cmd);
             self.sync_stock(id);
+            let (made, removed, traded) = (self.ledger.gold_minted - before.0, self.ledger.gold_burned - before.1, (self.exchange.traded.0 - before.2 .0, self.exchange.traded.1 - before.2 .1));
+            let used = if crafting { had.saturating_sub(held(self)) } else { 0 };
+            if let Some(e) = self.econ_of(id) {
+                e.gold_made += made;
+                e.gold_removed += removed;
+                e.market_units += traded.0;
+                e.market_gold += traded.1;
+                e.used_in_crafting += used;
+            }
         }
+        self.econ_step();
         self.commands = cmds;
         self.barter_step();
         self.dps_step();
@@ -3483,6 +3522,9 @@ impl World {
         } else if self.chars[id as usize].kind == Kind::Visitor {
             self.fall_soft(id);
         }
+        if let Some(e) = self.econ_of(id) {
+            e.deaths += 1;
+        }
         let c = &mut self.chars[id as usize];
         c.deaths += 1;
         c.dead_until = tick + secs(self.tune.get(tn::RESPAWN) as u32).max(1);
@@ -3884,7 +3926,7 @@ impl World {
             let danger = if pocket != 255 { self.content.dungeon(self.instances[pocket as usize].dungeon).danger as u32 } else { tier as u32 };
             for &s in &sharers {
                 let c = &self.chars[s as usize];
-                if c.kind == Kind::Visitor {
+                if c.kind == Kind::Visitor && !c.tester {
                     let class = c.class;
                     self.legacy_mut(s).slew(kind, class, danger.max(1) * crate::legacy::MASTERY_PER_DANGER);
                     self.sync_mastery(s);
@@ -3900,6 +3942,9 @@ impl World {
         let moded = |w: &World, id: u32, xp: u64| (xp * w.tune.mode_pct(w.chars[id as usize].soft, tn::M_XP) as u64 / 100).min(u32::MAX as u64) as u32;
         let own = moded(self, owner, xp as u64);
         self.give_xp(owner, own);
+        if let Some(e) = self.econ_of(owner) {
+            e.kills += 1;
+        }
         for &id in &helpers {
             let part = moded(self, id, xp as u64 * self.tune.get(tn::XP_SHARE) as u64 / 100);
             self.give_xp(id, part);
@@ -3987,6 +4032,13 @@ impl World {
             c.level += 1;
             c.refresh();
         }
+        let gained = (c.level - before) as u64;
+        if gained > 0 {
+            if let Some(e) = self.econ_of(id) {
+                e.levels += gained;
+            }
+        }
+        let c = &self.chars[id as usize];
         for level in before + 1..=c.level {
             if !self.level_seen[level as usize] {
                 self.level_seen[level as usize] = true;
@@ -4235,7 +4287,7 @@ impl World {
         let layout = (roll(self.cfg.seed ^ 0xD0_0D, tick, i as u32) >> 16) as u32;
         self.terrain.carve_styled(i, layout as u64, self.content.dungeon(kind).style);
         let life = if legendary { self.tune.get(tn::ABYSS_SECS) as u32 } else { self.tune.get(tn::DUNGEON_SECS) as u32 };
-        self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout };
+        self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout, opened: tick };
         // Stage by stage: the Abyss's stages are the legendary chain's dungeons in turn.
         let chain = self.legendary_chain(kind);
         let pocket = &self.terrain.pockets[i];
@@ -4767,8 +4819,13 @@ impl World {
     fn drop_item(&mut self, owner: u32, at: V2, id: Gear) {
         // The collection log: worn gear that drops for a player is found, whether or not it
         // is picked up (so nothing a player can do with a bag counts twice).
-        if self.chars.get(owner as usize).is_some_and(|c| c.kind == Kind::Visitor) && item::item(id).is_some_and(|it| it.slot <= item::RING) {
+        if self.chars.get(owner as usize).is_some_and(|c| c.kind == Kind::Visitor && !c.tester) && item::item(id).is_some_and(|it| it.slot <= item::RING) {
             self.legacy_mut(owner).found(item::def_id(id));
+            let rare = matches!(loot_category(id, false), Some(tn::M_RARE | tn::M_UT | tn::M_SET));
+            if let Some(e) = self.econ_of(owner) {
+                e.gear_dropped += 1;
+                e.rare_dropped += rare as u64;
+            }
         }
         let tick = self.tick;
         self.chars[owner as usize].inv_rev += 1;

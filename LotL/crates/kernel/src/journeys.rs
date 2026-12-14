@@ -223,7 +223,12 @@ impl World {
     /// A dungeon's boss fell: everyone inside it has cleared it.
     pub(super) fn journey_clear(&mut self, pocket: u8, dungeon: u8) {
         let inside: Vec<u32> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && self.terrain.pocket_at(c.pos) == Some(pocket as usize)).map(|c| c.id).collect();
+        let took = (self.tick.saturating_sub(self.instances[pocket as usize].opened) / TICK_HZ) as u64;
         for id in inside {
+            if let Some(e) = self.econ_of(id) {
+                e.clears += 1;
+                e.clear_secs += took;
+            }
             self.journey_fresh(id);
             let j = self.journey_mut(id);
             for m in j.missions.iter_mut().filter(|m| m.kind == jn::M_CLEAR && m.target == dungeon as u16 && !m.claimed && m.have < m.need) {
@@ -238,7 +243,7 @@ impl World {
     /// their class.
     pub(super) fn legacy_clear(&mut self, pocket: u8, dungeon: u8) {
         let danger = self.content.dungeon(dungeon).danger as u32;
-        let inside: Vec<(u32, u8)> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && self.terrain.pocket_at(c.pos) == Some(pocket as usize)).map(|c| (c.id, c.class)).collect();
+        let inside: Vec<(u32, u8)> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && !c.tester && self.terrain.pocket_at(c.pos) == Some(pocket as usize)).map(|c| (c.id, c.class)).collect();
         for (id, class) in inside {
             self.legacy_mut(id).cleared(dungeon as u16, class, danger.max(1) * crate::legacy::MASTERY_CLEAR_BONUS);
             self.sync_mastery(id);

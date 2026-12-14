@@ -127,6 +127,9 @@ impl World {
                 }
                 None => item::bank_stack(thing).map_or(0, |sid| item::stack_id_into(&mut self.chars[i].pack, sid, n)),
             };
+            if let Some(e) = self.econ_of(id) {
+                e.gathered += given as u64;
+            }
             // What the pack could not take lies in a bag at the player's feet.
             if given < n {
                 match item::material_of(thing) {

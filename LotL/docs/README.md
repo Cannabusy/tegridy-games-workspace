@@ -13,6 +13,7 @@ own docs; the final pass checked them for consistency.
 | File | What it covers | Read it before |
 |---|---|---|
 | [ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md) | **The authoritative spec for every thread**: one implementation and one owner per shared system, append-only registries, the item identity model, merge and review rules, decision log | **any work at all** |
+- [consolidated-requirements.md](consolidated-requirements.md): the merged requirements from Integration Review 3 and the softcore and economy directive, the superseded decisions, and Register 3 (the open-work list). [economy-config.md](economy-config.md): where every price, rate and multiplier is set, and the telemetry columns.
 | [vision-and-rules.md](vision-and-rules.md) | The pitch, the core game loop, and **every standing rule Austin has set** (economy, design, art, UI, naming, process) | any work at all |
 | [architecture.md](architecture.md) | Crates, processes, the tick, determinism, prediction, the map layout and instances, accounts, worlds, saving, files on disk | touching code |
 | [protocol.md](protocol.md) | Every message on the wire, bit layouts, the `Gear` u64 layout, version rules and the limits that need a bump (classes, enemy kinds) | changing anything sent between client and server |

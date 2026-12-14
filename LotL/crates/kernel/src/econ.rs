@@ -1,0 +1,109 @@
+//! Economy telemetry by character mode (Austin's directive of 2026-12-14, section 7): what
+//! the players of each mode made, spent, lost and did, counted as it happens. It restricts
+//! nothing and decides nothing: Austin reads it to balance prices and drop rates by hand.
+//!
+//! Only real play is counted. Residents are left out, and so is every character marked as a
+//! tester (`Character.tester`: it has had god mode on or taken something from the admin free
+//! shop), from that moment on and for good.
+//!
+//! Counters run from when the world started; the server writes them to `economy.tsv` every
+//! ten minutes with the time, so rates per hour are differences between lines.
+
+use super::*;
+
+pub const PERMADEATH: usize = 0;
+pub const SOFTCORE: usize = 1;
+pub const MODE_NAMES: [&str; 2] = ["permadeath", "softcore"];
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Counts {
+    /// Seconds players of this mode were online, and levels they gained in them.
+    pub played_secs: u64,
+    pub levels: u64,
+    pub kills: u64,
+    /// Gold that came into being for them (daily gold, pouches, mission and pass gold, gold
+    /// packs) and gold that left the game through them (shop, fees, tax, upgrades, coins lost
+    /// to a softcore death).
+    pub gold_made: i64,
+    pub gold_removed: i64,
+    /// Gear dropped for them, and how much of it was rare (T7 and above, untiered, set).
+    pub gear_dropped: u64,
+    pub rare_dropped: u64,
+    /// Things destroyed by a softcore death or left behind by a permadeath, and things used
+    /// up at a crafting station or the anvil.
+    pub lost_to_death: u64,
+    pub used_in_crafting: u64,
+    pub deaths: u64,
+    /// Dungeons cleared, and the seconds each stood open before it was (summed).
+    pub clears: u64,
+    pub clear_secs: u64,
+    /// Market trades their offers started: units and gold.
+    pub market_units: u64,
+    pub market_gold: i64,
+    /// Ore, coal and fish taken from veins and fishing spots.
+    pub gathered: u64,
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Econ {
+    pub by: [Counts; 2],
+}
+
+pub const COLUMNS: [&str; 17] = ["mode", "played_secs", "levels", "kills", "gold_made", "gold_removed", "gear_dropped", "rare_dropped", "lost_to_death", "used_in_crafting", "deaths", "clears", "clear_secs", "market_units", "market_gold", "gathered", "gear_held"];
+
+impl Econ {
+    /// One line per mode, tab-separated, in `COLUMNS` order after whatever `lead` is. `held`
+    /// is the item supply now (`World::gear_held`).
+    pub fn lines(&self, lead: &str, held: [u64; 2]) -> String {
+        let mut out = String::new();
+        for (m, c) in self.by.iter().enumerate() {
+            out += &format!(
+                "{lead}{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                MODE_NAMES[m], c.played_secs, c.levels, c.kills, c.gold_made, c.gold_removed, c.gear_dropped, c.rare_dropped, c.lost_to_death, c.used_in_crafting, c.deaths, c.clears, c.clear_secs, c.market_units, c.market_gold, c.gathered, held[m]
+            );
+        }
+        out
+    }
+}
+
+impl World {
+    /// The counters `id` counts toward, or none for a resident or a tester.
+    pub(super) fn econ_of(&mut self, id: u32) -> Option<&mut Counts> {
+        let c = self.chars.get(id as usize)?;
+        if c.kind != Kind::Visitor || c.tester {
+            return None;
+        }
+        Some(&mut self.econ.by[c.soft as usize])
+    }
+
+    /// Mark `id` as a tester: nothing it does counts in the economy's statistics again.
+    pub fn mark_tester(&mut self, id: u32) {
+        if let Some(c) = self.chars.get_mut(id as usize) {
+            c.tester = true;
+        }
+    }
+
+    /// The item supply by mode: pieces of gear worn, carried and banked by its players'
+    /// characters in this world now (testers left out).
+    pub fn gear_held(&self) -> [u64; 2] {
+        let mut out = [0; 2];
+        for c in self.chars.iter().filter(|c| c.kind == Kind::Visitor && !c.tester) {
+            let gear = |g: &&Gear| item::item(**g).is_some_and(|it| it.slot <= item::RING);
+            out[c.soft as usize] += (c.equip.iter().filter(gear).count() + c.pack.iter().filter(gear).count() + self.vaults[c.id as usize].iter().filter(gear).count()) as u64;
+        }
+        out
+    }
+
+    /// Once a second: time played, by mode.
+    pub(super) fn econ_step(&mut self) {
+        if self.tick % TICK_HZ != 0 {
+            return;
+        }
+        for i in 0..self.chars.len() {
+            let c = &self.chars[i];
+            if c.online && c.kind == Kind::Visitor && !c.tester {
+                self.econ.by[c.soft as usize].played_secs += 1;
+            }
+        }
+    }
+}

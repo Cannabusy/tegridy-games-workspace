@@ -235,6 +235,22 @@ pub fn price_in(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> i64 {
 /// and the price residents start from when they buy and sell. The shop never buys anything
 /// back; gold only changes hands between players (and residents, who play like them).
 pub fn default_price(code: u64) -> i64 {
+    // A design whose `items.json` row sets a `value` is worth that (gear: times its rarity,
+    // as below), whatever the tables here say.
+    if code & STACKABLE == 0 && egg_of(code).is_none() {
+        if let Some((it, v)) = item::item(code).and_then(|it| crate::itemdef::value_of(it.design()).map(|v| (it, v))) {
+            if it.slot > item::RING {
+                return v.min(MAX_PRICE);
+            }
+            let unique = it.mods.iter().any(|e| e.def().unique());
+            return (v * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }).min(MAX_PRICE);
+        }
+    }
+    code_price(code)
+}
+
+/// A thing's worth by the code's own price tables: the default until a row sets a `value`.
+pub fn code_price(code: u64) -> i64 {
     if let Some(r) = egg_of(code) {
         // A little under what the Pet Sitter asks for one.
         return crate::pet::EGG_PRICE[r as usize] * 4 / 5;

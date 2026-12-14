@@ -551,3 +551,37 @@ fn the_two_modes_trade_and_share_a_purse_without_limits() {
     assert!(holds(&w, a, sword), "a converted character keeps its things");
     sound(&w, "after a conversion");
 }
+
+#[test]
+fn the_economy_is_counted_by_mode_and_testers_are_left_out() {
+    use lw_kernel::world::econ::{PERMADEATH, SOFTCORE};
+    let (mut w, id, _, _) = doomed(true);
+    let before = w.econ;
+    // A softcore player's daily gold, a kill, and a death that destroys the pack.
+    w.grant_daily(id);
+    let rat = w.spawn_monster(0, 3, V2::new(w.chars[id as usize].pos.x + tiles(1), w.chars[id as usize].pos.y));
+    w.strike(rat, id, 1_000_000);
+    w.step();
+    w.wound(id, 100_000);
+    for _ in 0..TICK_HZ * 2 {
+        w.step();
+    }
+    let (soft, hard) = (w.econ.by[SOFTCORE], w.econ.by[PERMADEATH]);
+    assert!(soft.gold_made > before.by[SOFTCORE].gold_made && soft.kills == 1 && soft.deaths == 1 && soft.lost_to_death >= 2 && soft.played_secs >= 2, "{soft:?}");
+    assert_eq!(hard, before.by[PERMADEATH], "nothing of it is on the other mode's line");
+    println!("{}", w.econ.lines("", w.gear_held()));
+    // A tester: god mode or the free shop marks the character, and nothing counts after.
+    let (mut w, id, _, _) = doomed(false);
+    w.mark_tester(id);
+    let before = w.econ;
+    w.grant_daily(id);
+    let rat = w.spawn_monster(0, 3, V2::new(w.chars[id as usize].pos.x + tiles(1), w.chars[id as usize].pos.y));
+    w.strike(rat, id, 1_000_000);
+    w.step();
+    w.wound(id, 100_000);
+    for _ in 0..TICK_HZ * 2 {
+        w.step();
+    }
+    assert_eq!(w.econ, before, "a tester's play is not in the statistics");
+    assert!(w.legacy(id).is_plain(), "nor on the account's record");
+}

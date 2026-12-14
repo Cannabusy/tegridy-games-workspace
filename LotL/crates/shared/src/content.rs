@@ -971,6 +971,7 @@ impl Content {
         items.check_against_code()?;
         crate::itemdef::use_names(&items);
         crate::itemdef::use_stats(&items);
+        crate::itemdef::use_values(&items);
         crate::itemdef::use_patterns(&items, &shot_ids)?;
         // Dungeon loot tables name items by their text ids and enemies by theirs.
         for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {

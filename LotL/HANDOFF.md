@@ -2746,3 +2746,15 @@ docs/asset-mapping.md "Food icons".
   hit on a dead character was another death; a strike on a dead monster paid again.
 - One economy: nothing in the code separates the modes at the bank, Market or trade, and a
   test trades across them. Do not add such a limit.
+
+## 2026-12-14: economy telemetry and item values as content (protocol 96)
+
+- `kernel/src/econ.rs`: counters by character mode (`World.econ`), fed at the command loop
+  (gold made and removed, Market volume, crafting use are read off the ledger before and
+  after each command), at deaths, drops, kills, level-ups, clears and gathering. The server
+  writes `economy.tsv` every ten minutes. `Character.tester` (god mode, admin shop) keeps a
+  character out of it and off the account record.
+- `items.json` rows may set `"value"`; `town::default_price` reads it first, `code_price` is
+  the old table. Test alone in `kernel/tests/item_values.rs` (the table is process-wide).
+- `Instance.opened`, `Exchange.traded` added for the counters.
+- docs/economy-config.md: where each economic number lives, and what is still code.
