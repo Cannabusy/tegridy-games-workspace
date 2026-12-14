@@ -362,6 +362,18 @@ impl Exchange {
         }
     }
 
+    /// Put back a saved offer that can no longer trade (its thing cannot be listed any
+    /// more): closed, with its unsold goods or unspent gold waiting in the slot to be
+    /// collected, so nothing it held is lost. Never enters a book.
+    pub fn restore_closed(&mut self, who: u32, slot: usize, o: Offer) {
+        if slot >= OFFER_SLOTS || o.code == 0 {
+            return;
+        }
+        let (gold, items) = (o.held_gold(), o.held_items());
+        self.offers[who as usize][slot] = Offer { gold, items, aborted: true, ..o };
+        self.rev[who as usize] += 1;
+    }
+
     /// Take an offer out of the exchange altogether, as it stands: its character is going to
     /// another world, which restores it into its own books. Returns what the slot held.
     pub fn withdraw(&mut self, who: u32, slot: usize) -> Offer {
@@ -491,7 +503,15 @@ pub fn offer_parse(s: &str) -> Option<Offer> {
         return None;
     }
     let o = Offer { code: f[0] as u64, buy: f[1] != 0, qty: f[2] as u32, done: f[3] as u32, price: f[4], value: f[5], gold: f[6], items: f[7] as u32, aborted: f[8] != 0 };
-    (o.code != 0 && o.done <= o.qty && o.price <= MAX_PRICE && o.qty <= MAX_QTY).then_some(o)
+    if o.code == 0 || o.done > o.qty {
+        return None;
+    }
+    // Past today's limits (a limit lowered since it was saved): it cannot trade again, but
+    // what it holds still comes back, waiting in a closed offer (economy audit finding 10).
+    if o.price > MAX_PRICE || o.qty > MAX_QTY {
+        return Some(Offer { gold: o.held_gold(), items: o.held_items(), aborted: true, ..o });
+    }
+    Some(o)
 }
 
 #[cfg(test)]
@@ -634,5 +654,17 @@ mod tests {
         assert_eq!((e.offers[0][0].done, e.offers[1][1].done), (1, 1));
         assert_eq!(e.offers[1][1].gold, 0, "the buyer's offer was there first: it pays its own price");
         e.check().unwrap();
+    }
+
+    /// Economy audit finding 10: a saved offer past today's price or quantity limit used to
+    /// read back as nothing, and the gold or goods it held were gone.
+    #[test]
+    fn a_saved_offer_past_the_limits_keeps_what_it_holds() {
+        let buy = Offer { code: stackable(0), buy: true, qty: 3, done: 1, price: MAX_PRICE + 1, value: 0, gold: 7, items: 1, aborted: false };
+        let back = offer_parse(&offer_text(&buy)).expect("it reads back");
+        assert_eq!((back.held_gold(), back.held_items(), back.live()), (buy.held_gold(), buy.held_items(), false));
+        let sell = Offer { code: stackable(0), buy: false, qty: MAX_QTY + 5, done: 2, price: 10, value: 20, gold: 19, items: 0, aborted: false };
+        let back = offer_parse(&offer_text(&sell)).expect("it reads back");
+        assert_eq!((back.held_gold(), back.held_items(), back.live()), (sell.held_gold(), sell.held_items(), false));
     }
 }

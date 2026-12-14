@@ -157,3 +157,19 @@ Word for word in `main-chat-work-log.md` section 12. Design: ARCHITECTURE-SPEC.m
 | M11 | After any teleport, a 10 second cooldown before the next (no teleport spam) | Done for friend and clan teleports (stage T) and R home (2026-12-14: Wilderness removed, one cooldown kept in the kernel, protocol 102); waystones share it (stage D3, built 2026-12-14) |
 | M12 | The server generates every tile of a realm up front; nothing generated on demand as players move, never on a client's request | Designed (4b.8); stage D. Replaces the on-demand chunks of the first draft |
 | M13 | Up to 2,000 players per machine (two worlds per VPS), scale by adding machines; load-test one machine once mechanics and networking are done | Designed (4b.7, stage L) |
+
+### Stability and economic integrity pass (Austin, 2026-12-14 21:46-22:03 UTC, main chat)
+
+Austin's priority list, his integrity spec and his rulings of 22:03 UTC. Each item is
+reproduced by a failing test before code changes (`crates/kernel/tests/economic_integrity.rs`,
+server tests in `store.rs`, `game.rs`); findings by number are in
+`tools/audit-export/manual/FINDINGS.md`. No deploy, no loot, price or store changes.
+
+| # | Item | Status |
+|---|---|---|
+| S1 | P0 Softcore death undone by a crash in the 20 s save window (finding 6) | Fixed: the world asks for a save in the same step (`World::save_soon`); test |
+| S2 | P0 Market escrow lost when saved offers are restored (finding 10) | Fixed: taken or bad slot goes to a free slot, unlistable thing comes back closed, no slot pays out, past-limit offers read back closed; tests |
+| S3 | P0 Duplication: a hand-over to another world wrote one account alone while its trade partners were only in memory | Fixed: hand-over goes through the saver in one journaled batch with everyone's newest state, after earlier saves; test reproduced 600 gold in two files |
+| S4 | P0 Taking over a crashed world's account read its half-written batch | Fixed: `Store::take_over_read` finishes that world's journal first; test |
+| S5 | P0 Save files durable against power loss | Done: flushed before rename, folder flushed after (no test: needs a power cut) |
+| S6 | P1 Barter substitution after accept (finding 5) | Fixed: a moved offered item comes off the offer at the final accept too; test reproduced the swap |

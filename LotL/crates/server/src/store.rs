@@ -73,9 +73,24 @@ pub fn parse(text: &str) -> Account {
     a
 }
 
+/// Write a whole file: to a temporary beside it, flushed to the disk, then renamed into
+/// place and the folder flushed, so a crash or a power cut leaves the old file or the new
+/// one, never an empty or half one.
 fn write_whole(path: &Path, text: &str) -> bool {
+    use std::io::Write;
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, path)).is_ok()
+    let wrote = std::fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(text.as_bytes())?;
+        f.sync_all()
+    });
+    if wrote.and_then(|_| std::fs::rename(&tmp, path)).is_err() {
+        return false;
+    }
+    if let Some(dir) = path.parent() {
+        // Not every system can open a folder to flush it; the rename is done either way.
+        let _ = std::fs::File::open(dir).and_then(|d| d.sync_all());
+    }
+    true
 }
 
 impl Store {
@@ -176,7 +191,25 @@ impl Store {
     /// This world's journal: the batch of account files being written, whole, until the last
     /// of them is on disk.
     fn journal(&self) -> PathBuf {
-        self.dir.join("journal").join(format!("{}.batch", self.me))
+        self.journal_of(&self.me)
+    }
+
+    fn journal_of(&self, world: &str) -> PathBuf {
+        self.dir.join("journal").join(format!("{world}.batch"))
+    }
+
+    /// Read an account to take it over from a world that is not running: that world's
+    /// unfinished batch (if a crash cut one short) is finished first, so what is taken over
+    /// is never half of a trade (economy audit, duplication).
+    pub fn take_over_read(&self, account: &str) -> Option<Account> {
+        let a = self.read(account)?;
+        if !a.holder.is_empty() && a.holder != self.me && file_safe(&a.holder) {
+            if self.recover_as(&a.holder) > 0 {
+                println!("  finished {}'s interrupted save before taking {account} over", a.holder);
+            }
+            return self.read(account);
+        }
+        Some(a)
     }
 
     /// Write several accounts' files as one: all of them or, after a crash, all of them at
@@ -223,7 +256,13 @@ impl Store {
     /// short was never acted on (it is renamed into place whole) and is dropped. Returns how
     /// many files were put right.
     pub fn recover(&self) -> usize {
-        let journal = self.journal();
+        self.recover_as(&self.me)
+    }
+
+    /// `recover` for world `world`'s journal: each file is written only while `world` still
+    /// holds it (or nobody does).
+    fn recover_as(&self, world: &str) -> usize {
+        let journal = self.journal_of(world);
         let Ok(text) = std::fs::read_to_string(&journal) else { return 0 };
         let mut batch = Vec::new();
         let (mut rest, mut complete) = (text.as_str(), false);
@@ -244,7 +283,7 @@ impl Store {
             let _held = self.lock.lock().unwrap();
             for (account, body) in &batch {
                 let holder = std::fs::read_to_string(self.file(account)).ok().map(|t| parse(&t).holder);
-                if file_safe(account) && !holder.is_some_and(|h| h != self.me) && write_whole(&self.file(account), body) {
+                if file_safe(account) && !holder.is_some_and(|h| h != world) && write_whole(&self.file(account), body) {
                     n += 1;
                 }
             }
@@ -292,16 +331,18 @@ impl Store {
 
     /// The saver thread: send it (account, whole file) for the accounts this world holds.
     /// It writes only what changed, and never an account another world holds now. What
-    /// changed since the last save is written as one batch (`commit`).
-    pub fn saver(&self) -> Sender<Vec<(String, String)>> {
-        let (tx, rx) = channel::<Vec<(String, String)>>();
+    /// changed since the last save is written as one batch (`commit`). Jobs are written in
+    /// the order sent; one with an `ack` answers with the accounts it wrote, once they are on
+    /// disk (a hand-over waits for that).
+    pub fn saver(&self) -> Sender<SaveJob> {
+        let (tx, rx) = channel::<SaveJob>();
         let store = self.clone();
         std::thread::Builder::new()
             .name("char-saver".into())
             .spawn(move || {
                 let mut last: HashMap<String, String> = HashMap::new();
-                while let Ok(batch) = rx.recv() {
-                    let changed: Vec<(String, String)> = batch.into_iter().filter(|(account, text)| last.get(account) != Some(text)).collect();
+                while let Ok(job) = rx.recv() {
+                    let changed: Vec<(String, String)> = job.batch.into_iter().filter(|(account, text)| last.get(account) != Some(text)).collect();
                     let done = store.commit(&changed);
                     for (account, text) in changed {
                         if done.contains(&account) {
@@ -310,10 +351,26 @@ impl Store {
                             last.remove(&account);
                         }
                     }
+                    if let Some(ack) = job.ack {
+                        let _ = ack.send(done);
+                    }
                 }
             })
             .expect("spawn character saver");
         tx
+    }
+}
+
+/// What the saver thread is sent: whole account files, and, for a write the sender must
+/// wait for, where to say which were written.
+pub struct SaveJob {
+    pub batch: Vec<(String, String)>,
+    pub ack: Option<Sender<Vec<String>>>,
+}
+
+impl From<Vec<(String, String)>> for SaveJob {
+    fn from(batch: Vec<(String, String)>) -> SaveJob {
+        SaveJob { batch, ack: None }
     }
 }
 
@@ -464,7 +521,7 @@ mod tests {
         // The holder writes; another world's saver leaves the file alone.
         assert_eq!(store.held(|h| h == "us-north-east-2").len(), 1);
         let tx = store.saver();
-        tx.send(vec![("austin".into(), header("us-north-east-2", 0))]).unwrap();
+        tx.send(vec![("austin".into(), header("us-north-east-2", 0))].into()).unwrap();
         drop(tx);
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(store.read("austin").unwrap().holder, "us-north-east-1");
@@ -500,4 +557,36 @@ mod tests {
         assert!(store.wants().is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    /// Economy audit (P0, duplication): a world that crashed in the middle of a batch leaves
+    /// a journal that only it reads, at its own next start. Another world taking over one of
+    /// its accounts before then read the half-written files: a trade on disk on one side
+    /// only. A take-over first finishes the dead world's journal.
+    #[test]
+    fn taking_over_from_a_crashed_world_finishes_its_half_written_batch() {
+        let root = std::env::temp_dir().join(format!("lotl-takeover-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let dead = Store::new(&root, "w2");
+        let saved = |name: &str, account: &str, bank: i64| header("w2", 0) + &persist::line(&Saved { name: name.into(), account: account.into(), class: 1, level: 5, bank, ..Saved::default() });
+        // Last good state: 1,000 each.
+        assert!(dead.write("dana", &saved("Dana", "dana", 1_000)) && dead.write("erin", &saved("Erin", "erin", 1_000)));
+        // Erin paid Dana 600. The batch's journal is whole; the crash came after Dana's file.
+        let after = [("dana".to_string(), saved("Dana", "dana", 1_600)), ("erin".to_string(), saved("Erin", "erin", 400))];
+        let mut text = String::new();
+        for (a, body) in &after {
+            text += &format!("@@account\t{a}\t{}\n{body}", body.len());
+        }
+        std::fs::create_dir_all(dead.journal().parent().unwrap()).unwrap();
+        std::fs::write(dead.journal(), text + "@@end\n").unwrap();
+        std::fs::write(dead.file("dana"), &after[0].1).unwrap();
+        // w1 takes Erin over (w2 is not running) the way `acquire` does.
+        let me = Store::new(&root, "w1");
+        let erin = me.take_over_read("erin").unwrap();
+        let dana = me.read("dana").unwrap();
+        assert_eq!((dana.chars[0].bank, erin.chars[0].bank), (1_600, 400), "the dead world's batch is finished first");
+        assert!(!dead.journal().exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
+

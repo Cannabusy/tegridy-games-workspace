@@ -238,6 +238,27 @@ impl World {
     fn barter_finish(&mut self, k: usize) {
         let b = self.barters[k];
         let [x, y] = b.sides;
+        // What was offered must still be where it was offered: an item moved out of its slot
+        // (and another put there) in the same tick as the last accept comes off the offer and
+        // both must accept again, so nobody is ever handed a substitute (economy audit
+        // finding 5). `barter_step` does the same between ticks.
+        let mut moved = false;
+        for s in 0..2 {
+            let side = b.sides[s];
+            for at in 0..BARTER_SLOTS {
+                let p = side.slots[at];
+                if p != NO_SLOT && self.chars[side.who as usize].pack[p as usize] != side.gear[at] {
+                    let side = &mut self.barters[k].sides[s];
+                    side.slots[at] = NO_SLOT;
+                    side.gear[at] = 0;
+                    side.changed |= 1 << at;
+                    moved = true;
+                }
+            }
+        }
+        if moved {
+            return self.barter_changed(k);
+        }
         // Room: the empty pack slots, plus the ones the offer frees.
         for (s, (me, them)) in [(&x, &y), (&y, &x)].into_iter().enumerate() {
             let free = self.chars[me.who as usize].pack.iter().filter(|&&g| g == 0).count();
@@ -249,7 +270,7 @@ impl World {
         let take = |w: &mut World, side: &BarterSide| -> Vec<Gear> {
             let c = &mut w.chars[side.who as usize];
             side.slots.iter().zip(&side.gear).filter(|(&p, _)| p != NO_SLOT).map(|(&p, &g)| {
-                debug_assert_eq!(c.pack[p as usize], g);
+                assert_eq!(c.pack[p as usize], g, "checked above");
                 std::mem::take(&mut c.pack[p as usize])
             }).collect()
         };

@@ -1151,6 +1151,12 @@ pub struct World {
     pub public_rev: u32,
     /// Characters that died for good since the server last looked (it takes them).
     pub fallen: Vec<Fallen>,
+    /// Set when something happened that must reach the disk now, not at the next timed save
+    /// (a softcore death: a crash before the save would bring the destroyed pack back). The
+    /// server takes it and saves at once.
+    pub save_soon: bool,
+    /// Goods from damaged saves that had nowhere to go (`pay_out_offer`): for the operators.
+    pub unplaced: u64,
     /// Who has hurt each wounded monster and how much (by monster index): who shares its
     /// loot and XP when it dies. Dropped when it dies or heals back to full.
     pub dealt: std::collections::HashMap<u32, Vec<(u32, i32)>>,
@@ -1586,6 +1592,8 @@ impl World {
             bags: Vec::new(),
             public_rev: 0,
             fallen: Vec::new(),
+            save_soon: false,
+            unplaced: 0,
             dealt: std::collections::HashMap::new(),
             portals: Vec::new(),
             instances,
@@ -2015,6 +2023,8 @@ impl World {
             e.lost_to_death += lost as u64;
             e.gold_removed += coins;
         }
+        // On disk now: a crash before the next timed save must not bring the pack back.
+        self.save_soon = true;
     }
 
     /// The Insurance Agent's conversion: a permadeath character becomes softcore, in Pocket
@@ -2185,17 +2195,72 @@ impl World {
         let size = vault.len().div_ceil(VAULT_STEP).clamp(1, VAULT_MAX / VAULT_STEP) * VAULT_STEP;
         let size = size.max(self.vaults[id as usize].len());
         self.vaults[id as usize] = (0..size).map(|k| vault.get(k).copied().filter(|&v| item::item(v).is_some()).unwrap_or(0)).collect();
+        // Every saved offer comes back with what it holds (economy audit finding 10). One that
+        // cannot have its old slot (taken, or out of range) takes a free one; one whose thing
+        // can no longer be listed comes back closed, its unsold goods or unspent gold waiting
+        // to be collected; one with no free slot at all is paid out to its owner.
         for &(slot, o) in offers {
-            if slot >= OFFER_SLOTS || self.exchange.offers[id as usize][slot].code != 0 || !town::tradeable(o.code) {
+            if o.code == 0 {
                 continue;
             }
-            self.exchange.restore(id, slot, o);
+            let free = |w: &World, s: usize| s < OFFER_SLOTS && w.exchange.offers[id as usize][s].code == 0;
+            let at = if free(self, slot) { Some(slot) } else { (0..OFFER_SLOTS).find(|&s| free(self, s)) };
             self.ledger.gold_minted += o.held_gold();
-            if o.code & town::STACKABLE != 0 && town::egg_of(o.code).is_none() {
+            let stack = o.code & town::STACKABLE != 0 && town::egg_of(o.code).is_none();
+            if stack {
                 self.ledger.minted[(o.code & !town::STACKABLE) as usize] += o.held_items() as u64;
+            }
+            match at {
+                Some(s) if town::tradeable(town::plain(o.code)) => self.exchange.restore(id, s, o),
+                Some(s) => self.exchange.restore_closed(id, s, o),
+                None => self.pay_out_offer(id, o),
             }
         }
         self.exchange.rev[id as usize] += 1;
+    }
+
+    /// An offer that has nowhere to go back to, paid to its owner: its gold to the bank, its
+    /// goods into the stock, the egg basket, the bank chests or the pack, whichever takes
+    /// them. Anything with no room at all leaves through the ledger and is counted in
+    /// `unplaced` (for the operators; only a damaged save can get here).
+    fn pay_out_offer(&mut self, id: u32, o: crate::exchange::Offer) {
+        let (gold, mut items) = (o.held_gold(), o.held_items());
+        self.chars[id as usize].bank += gold;
+        if let Some(r) = town::egg_of(o.code) {
+            let seed = self.chars[id as usize].seed ^ self.tick as u64;
+            let b = self.book_mut(id);
+            for n in 0..items {
+                b.eggs.push(crate::pet::Egg { rarity: r, look: crate::pet::egg_look(r, mix(seed ^ n as u64)) });
+            }
+            b.rev += 1;
+            items = 0;
+        } else if o.code & town::STACKABLE != 0 {
+            let k = (o.code & !town::STACKABLE) as usize;
+            let c = &mut self.chars[id as usize];
+            let given = match k {
+                POTION => give_potions(c, items),
+                k if k < POTION => c.give_stock(k, items),
+                _ => {
+                    c.inv[k] += items;
+                    items
+                }
+            };
+            self.ledger.burned[k] += (items - given) as u64;
+            self.unplaced += (items - given) as u64;
+            items = 0;
+        }
+        let code = town::plain(o.code);
+        for _ in 0..items {
+            let v = &mut self.vaults[id as usize];
+            if let Some(k) = v.iter().position(|&x| x == 0) {
+                v[k] = code;
+            } else if let Some(k) = self.chars[id as usize].pack.iter().position(|&x| x == 0) {
+                self.chars[id as usize].pack[k] = code;
+            } else {
+                self.unplaced += 1;
+            }
+        }
+        self.chars[id as usize].inv_rev += 1;
     }
 
     /// Take everything a character has out of this world, because it is going to play on

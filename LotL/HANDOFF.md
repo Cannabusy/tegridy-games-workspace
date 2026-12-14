@@ -3016,3 +3016,27 @@ main-chat-work-log.md section 24. Austin's P2: 54 new atlas pictures from existi
 rpg arsenal rings) plus `Ring/11`, Sheath/0-8 and Sheath/UT (Katana pictures in a scabbard),
 Empty Sheath, Shotgun/9 and /10 (recolours). The 5 pet eggs were a false positive (client
 draws them from pets/eggs.png). Atlas and docs only; no code or protocol change.
+
+## Stability pass, part 1: P0 integrity fixes (2026-12-14, main chat)
+
+Register 3 S1-S6 (consolidated-requirements.md). Each was reproduced by a failing test first.
+- **Softcore death and a crash.** `fall_soft` sets `World::save_soon`; the server saves at once
+  (it already did for a permadeath). Before, a crash within 20 s brought the destroyed pack back.
+- **Market offers on restore.** `World::restore_trade` no longer drops an offer whose slot is
+  taken or out of range (it takes a free slot) or whose thing can no longer be listed (it comes
+  back closed, `Exchange::restore_closed`, its holdings waiting to be collected); with no free
+  slot it is paid out (`pay_out_offer`). `offer_parse` reads an offer past today's price or
+  quantity limit back closed instead of as nothing.
+- **Hand-over duplication.** `game.rs::handover` (was `release`) sends the leaving account's
+  file through the saver with the newest state of every other account held, one journaled batch,
+  after any save already queued, and waits for it (`store::SaveJob` with an ack). Before, the
+  leaving file was written alone: gold or items just traded were on disk in both files.
+- **Take-over after a crash.** `Store::take_over_read` finishes the dead world's journal before
+  an account is taken over (also for orphans at start).
+- **Durable writes.** `store::write_whole` flushes the file before the rename and the folder after.
+- **Barter.** `barter_finish` checks every offered slot still holds what was offered; if not, the
+  item comes off and both accept again. Before, a swap in the same tick as the last accept handed
+  over the substitute.
+Changed: `kernel/src/world.rs`, `kernel/src/exchange.rs`, `kernel/src/barter.rs`,
+`server/src/game.rs`, `server/src/store.rs`; new `kernel/tests/economic_integrity.rs`; docs
+consolidated-requirements.md (S1-S6), FINDINGS.md. No protocol change. No release.
