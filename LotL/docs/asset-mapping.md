@@ -364,5 +364,12 @@ The Broken Vow (Vaela the Heartrender's own, 2026-12-14): five skins from Austin
 (Imp 3), `crimson-votary` (Demon Spawn 5), `kindled-imp` (Imp 5). Vaela keeps the
 `flame-knight` skin of the event boss. Device `vow-candle` is PVFX ambient/candle-flame.
 
+The Everspring (the Thornmother's own, 2026-12-14): Austin's 4-facing 2d-art packs through
+`tools/import_small.py` (sources in `art-src/small/plants` and `art-src/small/golems`):
+`snapjaw-bloom` (Plant1), `bulbspitter` (Plant2), `thornmaw` (Plant3), `rootbound-golem`
+(Golem1), `bramblewarden` (Golem2, the miniboss). The Thornmother keeps the event boss's
+`tribal-shaman` skin. Devices `unwilting-bloom` nature/sprout-burst, `pollen-haze`
+nature/pollen-drift (fitted, the hazard).
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

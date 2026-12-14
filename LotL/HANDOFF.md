@@ -2974,3 +2974,12 @@ opens only where Vaela falls in Heartsong. Six new enemies on unused 2d-art demo
 the Oathsworn as miniboss; Vaela, Keeper of the Broken Vow as boss), objective Vow Candles,
 Untiered loot with paired rings, blueprint and Forge Plan 15 (Oathkeeper; `item::PLANS` 15),
 two feats. Left: the Thornmother, Solgarath, the Hollow Harvester.
+
+## The Everspring: the Thornmother's own dungeon (2026-12-14, main chat, protocol 105)
+
+main-chat-work-log.md section 21. Sixth world event boss dungeon (Register 3 M5): danger 9,
+opens only where the Thornmother falls in Bloomtide. Six new enemies on Austin's 4-facing
+Plant1 and Golem2 art (Bramblewarden miniboss; The Thornmother, Keeper of the Everspring
+boss), Unwilting Bloom objective, Pollen Haze hazard, the Wild Hunt set and Heart of the Elder
+Oak as loot, blueprint and Forge Plan 16 (`item::PLANS` 16), two feats. Left: Solgarath, the
+Hollow Harvester.

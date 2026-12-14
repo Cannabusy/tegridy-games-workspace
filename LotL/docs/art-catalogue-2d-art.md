@@ -23,7 +23,7 @@ uses. Listed from each zip's own directory, not unpacked here.
 | Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 8 |
 | Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 12 |
 | 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
-| Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care |
+| Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care. Used (2026-12-14): Plant1-3 and Golem1-2 in The Everspring |
 | 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set |
 
 ## Effects, projectiles, items, places

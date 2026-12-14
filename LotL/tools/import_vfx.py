@@ -94,6 +94,9 @@ DEVICES = [
     ("black-ice", "smoke/ash-drift", True, 1.0),
     # The Broken Vow (Vaela the Heartrender): the candles of a wedding never finished.
     ("vow-candle", "ambient/candle-flame", False, 1.2),
+    # The Everspring (the Thornmother): blooms that will not wilt, and her pollen.
+    ("unwilting-bloom", "nature/sprout-burst", False, 1.2),
+    ("pollen-haze", "nature/pollen-drift", True, 1.0),
 ]
 
 

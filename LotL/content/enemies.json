@@ -4174,5 +4174,186 @@
         ]
       }
     ]
+  },
+  {
+    "id": "snapjaw-bloom",
+    "name": "Snapjaw Bloom",
+    "skin": "snapjaw-bloom",
+    "hp": 80,
+    "reward": 80,
+    "radius": 0.45,
+    "aggro": 10,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 120,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 28, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95, "inflict": "bleeding", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bulbspitter",
+    "name": "Bulbspitter",
+    "skin": "bulbspitter",
+    "hp": 100,
+    "reward": 110,
+    "radius": 0.5,
+    "aggro": 11,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 90,
+        "attacks": [
+          {"shot": "spore-cloud", "count": 3, "spread": 22, "every_ticks": 44, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95, "inflict": "sick", "inflict_secs": 3}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "thornmaw",
+    "name": "Thornmaw",
+    "skin": "thornmaw",
+    "hp": 140,
+    "reward": 150,
+    "radius": 0.65,
+    "aggro": 9,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 95,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 30, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "thorn", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 22, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rootbound-golem",
+    "name": "Rootbound Golem",
+    "skin": "rootbound-golem",
+    "hp": 190,
+    "reward": 180,
+    "radius": 0.8,
+    "aggro": 9,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 70,
+        "attacks": [
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line"},
+          {"shot": "thorn", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 30, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bramblewarden",
+    "name": "Bramblewarden",
+    "skin": "bramblewarden",
+    "boss": true,
+    "hp": 720,
+    "reward": 950,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "beast",
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 85,
+        "attacks": [
+          {"shot": "boulder", "count": 3, "spread": 26, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone"},
+          {"shot": "thorn", "count": 12, "spread": 0, "every_ticks": 84, "delay_ticks": 42, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "charge",
+        "distance": 5,
+        "speed": 120,
+        "adds": {"enemy": "snapjaw-bloom", "count": 3, "radius": 4},
+        "attacks": [
+          {"shot": "boulder", "count": 5, "spread": 32, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide", "inflict": "slowed", "inflict_secs": 3},
+          {"shot": "thorn", "count": 10, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -13, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "thornmother-everspring",
+    "name": "The Thornmother, Keeper of the Everspring",
+    "skin": "tribal-shaman",
+    "boss": true,
+    "hp": 1800,
+    "reward": 2700,
+    "radius": 1.2,
+    "aggro": 14,
+    "loot": "beast",
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 70,
+        "attacks": [
+          {"shot": "slime-blob", "count": 5, "spread": 25, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone"},
+          {"shot": "thorn", "count": 14, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 11, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bulbspitter", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "pollen-haze", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "spore-cloud", "count": 3, "spread": 0, "every_ticks": 8, "delay_ticks": 0, "aim": "spin", "angle": 14, "damage": 85},
+          {"shot": "thorn", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone", "inflict": "bleeding", "inflict_secs": 3}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "circle",
+        "distance": 4,
+        "speed": 120,
+        "shield": {"hp": 8, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "attacks": [
+          {"shot": "slime-blob", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 190, "warn": "warn-line", "inflict": "slowed", "inflict_secs": 3},
+          {"shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 190}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "rootbound-golem", "count": 2, "radius": 5},
+        "attacks": [
+          {"shot": "thorn", "count": 6, "spread": 0, "every_ticks": 9, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 85},
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 44, "delay_ticks": 22, "aim": "spin", "angle": 22, "damage": 150, "warn": "warn-burst"},
+          {"shot": "slime-blob", "count": 3, "spread": 6, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120}
+        ]
+      }
+    ]
   }
 ]

@@ -130,6 +130,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | prime-foundry | The Prime Foundry (danger 8; Golem Prime's own) | 6 | fort | arcane | Golem Prime, Heart of the Forge |
 | rimefathers-hall | Rimefather's Hall (danger 9; Rimefather's own, Frostfall) | 7 | cave | tide | Rimefather, King of the Long Winter |
 | the-broken-vow | The Broken Vow (danger 9; Vaela the Heartrender's own, Heartsong) | 7 | keep | ember | Vaela, Keeper of the Broken Vow |
+| the-everspring | The Everspring (danger 9; the Thornmother's own, Bloomtide) | 7 | den | verdant | The Thornmother, Keeper of the Everspring |
 
 - Each opening carves a fresh layout in a free pocket (16 at once, `MAX_DUNGEONS`; 50 players
   each). Entry: portals dropped by monsters (40 s), keys (60 s), standing sites (120 s).
@@ -143,8 +144,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   event, its portal opens where it fell for `EVENT_PORTAL_SECS` (120 s; no pocket held back)
   and an `[Event]` news line names the dungeon. Nothing else opens it: no roll on an ordinary
   kill, no key in the shop, no reward key or mission (`DungeonDef::keyed`). Each event boss
-  has one. Five so far (the three ordinary bosses, Frostfall's Rimefather and Heartsong's
-  Vaela); the Thornmother's, Solgarath's and the Hollow Harvester's are next. Any of them counts toward the tour feat, which does not wait for
+  has one. Six so far (the three ordinary bosses, Frostfall's Rimefather, Heartsong's Vaela
+  and Bloomtide's Thornmother); Solgarath's and the Hollow Harvester's are next. Any of them counts toward the tour feat, which does not wait for
   them (its count is the dungeons without `event`).
 - **Keys** work in the realm and in Pocket Dim (not the hideout or a dungeon); the portal
   stands where used. Key icons by tier: rusty iron (1-2), silver (3-4), jewelled gold (5+).

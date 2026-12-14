@@ -8,6 +8,10 @@ Sources, copied in from the packs Austin sent (only what the game uses):
                                rows facing front, back, left, right)
   art-src/small/traps/         craftpix "Animated traps" (48 px cells, one row)
   art-src/small/drones/        Austin's drone sheets (16 x 32 px cells, one row)
+  art-src/small/plants/        2d-art Plant1 pack: three biting plants (64 px cells, rows front,
+                               back, left, right, as the hunt animals)
+  art-src/small/golems/        2d-art Golem2 pack: two of its three rock golems (128 px cells,
+                               same rows)
 
 Writes content/sprites/chars/<skin>/<Clip>.png (rows in the rig's order: facing right first,
 clockwise) with a rig and skin in content/skins.json (replaced if there), and
@@ -39,6 +43,26 @@ SKINS = [
       ("Hurt", "hunt-animals/Black_grouse_Hurt.png", 32, HUNT_ROWS, 14, False),
       ("Die", "hunt-animals/Black_grouse_Death.png", 32, HUNT_ROWS, 10, False)],
      {"idle": "Flight", "walk": "Flight", "run": "Flight", "attack": "Flight", "cast": "Flight", "hurt": "Hurt", "die": "Die"}),
+    # The Everspring (the Thornmother's own dungeon, 2026-12-14): Austin's Plant1 and Golem2.
+]
+
+
+def small_set(sid, tall, folder, stem, cell, frames_fps):
+    """A Plant1/Golem2-style set: one sheet per clip, rows front, back, left, right."""
+    clips = [(clip, f"{folder}/{stem}_{src}_without_shadow.png", cell, HUNT_ROWS, fps, clip in ("Idle", "Walk", "Run"))
+             for clip, src, fps in frames_fps]
+    roles = {"idle": "Idle", "walk": "Walk", "run": "Run", "attack": "Attack", "cast": "Attack", "hurt": "Hurt", "die": "Die"}
+    return (sid, tall, "#FFFFFF", clips, roles)
+
+
+SMALL_CLIPS = [("Idle", "Idle", 8), ("Walk", "Walk", 10), ("Run", "Run", 12), ("Attack", "Attack", 14),
+               ("Hurt", "Hurt", 12), ("Die", "Death", 10)]
+SKINS += [
+    small_set("snapjaw-bloom", 1.0, "plants", "Plant1", 64, SMALL_CLIPS),
+    small_set("bulbspitter", 1.0, "plants", "Plant2", 64, SMALL_CLIPS),
+    small_set("thornmaw", 1.3, "plants", "Plant3", 64, SMALL_CLIPS),
+    small_set("rootbound-golem", 1.7, "golems", "Golem1", 128, SMALL_CLIPS),
+    small_set("bramblewarden", 2.7, "golems", "Golem2", 128, SMALL_CLIPS),
 ]
 
 # (device, source file, cell (w, h), frames to use, fps, scale, tiles tall)

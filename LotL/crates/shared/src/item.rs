@@ -276,7 +276,7 @@ const KEY_END: u8 = KEY_BASE + KEY_FIRST;
 /// The Potion of Recall's one id.
 pub const RECALL_POTION: Id = 0x230;
 const PLAN_BASE: Id = 0x280;
-pub const PLANS: Id = 15;
+pub const PLANS: Id = 16;
 const PLAN_END: Id = plan_id(PLANS - 1) + 1;
 
 /// The id of blueprint row `row`'s plan.

@@ -1642,5 +1642,31 @@
   "fps": 13,
   "tiles": 1.2,
   "fit": false
+ },
+ "dv-unwilting-bloom": {
+  "file": "props/dv-unwilting-bloom.png",
+  "frames": 30,
+  "w": 28,
+  "h": 33,
+  "anchor": [
+   14,
+   31
+  ],
+  "fps": 14,
+  "tiles": 1.2,
+  "fit": false
+ },
+ "dv-pollen-haze": {
+  "file": "props/dv-pollen-haze.png",
+  "frames": 32,
+  "w": 35,
+  "h": 83,
+  "anchor": [
+   17,
+   41
+  ],
+  "fps": 13,
+  "tiles": 1.0,
+  "fit": true
  }
 }

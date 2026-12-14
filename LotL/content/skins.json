@@ -8441,54 +8441,6 @@
       ]
     },
     {
-      "id": "sky-predator",
-      "cell": [
-        32,
-        32
-      ],
-      "anchor": [
-        16,
-        28
-      ],
-      "dirs": 4,
-      "first_faces_deg": 0,
-      "clockwise": true,
-      "tile_px": 26,
-      "smooth": false,
-      "roles": {
-        "idle": "Flight",
-        "walk": "Flight",
-        "run": "Flight",
-        "attack": "Flight",
-        "cast": "Flight",
-        "hurt": "Hurt",
-        "die": "Die"
-      },
-      "clips": [
-        {
-          "name": "Flight",
-          "file": "Flight.png",
-          "frames": 6,
-          "fps": 14,
-          "loop": true
-        },
-        {
-          "name": "Hurt",
-          "file": "Hurt.png",
-          "frames": 4,
-          "fps": 14,
-          "loop": false
-        },
-        {
-          "name": "Die",
-          "file": "Die.png",
-          "frames": 6,
-          "fps": 10,
-          "loop": false
-        }
-      ]
-    },
-    {
       "id": "oathsworn-knight",
       "cell": [
         128,
@@ -8904,6 +8856,399 @@
           "file": "Die.png",
           "frames": 15,
           "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "sky-predator",
+      "cell": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        28
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 26,
+      "smooth": false,
+      "roles": {
+        "idle": "Flight",
+        "walk": "Flight",
+        "run": "Flight",
+        "attack": "Flight",
+        "cast": "Flight",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Flight",
+          "file": "Flight.png",
+          "frames": 6,
+          "fps": 14,
+          "loop": true
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "snapjaw-bloom",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        62
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 52,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 8,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 12,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 10,
+          "fps": 10,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "bulbspitter",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        62
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 53,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 8,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 12,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 10,
+          "fps": 10,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "thornmaw",
+      "cell": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        62
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 42,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 8,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 5,
+          "fps": 12,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 10,
+          "fps": 10,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "rootbound-golem",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        93
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 42,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 8,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 9,
+          "fps": 14,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "bramblewarden",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        93
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 30,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "cast": "Attack",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 8,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 9,
+          "fps": 14,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 8,
+          "fps": 10,
           "loop": false
         }
       ]
@@ -10351,18 +10696,6 @@
       ]
     },
     {
-      "id": "sky-predator",
-      "rig": "sky-predator",
-      "scale": 1,
-      "layers": [
-        {
-          "folder": "chars/sky-predator",
-          "tint": "#FFFFFF",
-          "gain": 1
-        }
-      ]
-    },
-    {
       "id": "oathsworn-knight",
       "rig": "oathsworn-knight",
       "scale": 1,
@@ -10417,6 +10750,78 @@
       "layers": [
         {
           "folder": "chars/kindled-imp",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "sky-predator",
+      "rig": "sky-predator",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/sky-predator",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "snapjaw-bloom",
+      "rig": "snapjaw-bloom",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/snapjaw-bloom",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "bulbspitter",
+      "rig": "bulbspitter",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/bulbspitter",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "thornmaw",
+      "rig": "thornmaw",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/thornmaw",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "rootbound-golem",
+      "rig": "rootbound-golem",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/rootbound-golem",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "bramblewarden",
+      "rig": "bramblewarden",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/bramblewarden",
           "tint": "#FFFFFF",
           "gain": 1
         }

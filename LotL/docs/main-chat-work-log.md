@@ -514,3 +514,36 @@ index.json}`, `art-src/vfx/pvfx/ambient/candle-flame`, `shared/src/item.rs` (PLA
 `tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
 asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5), protocol.md
 (104), content-status.md. Drop calculator rebuilt. No release.
+
+## 21. The Everspring: the Thornmother's own dungeon (2026-12-14, Register 3 M5, protocol 105)
+
+Sixth of eight world event boss dungeons: Bloomtide's Thornmother (`bloom-warden`).
+
+- **Dungeon** `the-everspring` (tier 7, danger 9, den, verdant portal, colour #9BE05A):
+  `"event": true`, `dropped_by: ["bloom-warden"]`, opens only where the Thornmother falls as the
+  world event (Bloomtide, Mar 20-Apr 20). Objective: tend three Unwilting Blooms (new device
+  `unwilting-bloom`). New hazard device `pollen-haze` (pulses 25%, leaves players weak 2 s).
+- **Enemies** (6 new rows, all on Austin's unused 4-facing 2d-art packs Plant1 and Golem2, via
+  `tools/import_small.py`): Snapjaw Bloom, Bulbspitter (sickening spores), Thornmaw, Rootbound
+  Golem; miniboss Bramblewarden (two phases, calls Snapjaw Blooms, stagger); boss The
+  Thornmother, Keeper of the Everspring (the event boss's `tribal-shaman` skin; four phases:
+  guarded Bulbspitters and Pollen Haze at 75%, a shield at 45%, Rootbound Golems at 20%;
+  enrage at 240 s; stagger). Numbers follow Rimefather's Hall and The Broken Vow.
+- **Loot** (Untiered pieces that dropped nowhere): the whole Wild Hunt set (plate, garb and
+  vestment from the dungeon, Ring of the Hunt from Bramblewarden), Heart of the Elder Oak
+  from the Thornmother, Forge Plan 16.
+- **Blueprint 16**: Heart of the Elder Oak from the Thornmother (10 kills, gold, 25 ingots, 25
+  essence, Charm of the Grove, forge tier 2). `item::PLANS` 16, protocol 105.
+- **Feats**: Clear The Everspring 25 times (Seasonturner), Slay the Thornmother 50 times
+  (Thornbreaker).
+- **Tests**: encounters (cast, tables, both bosses play their phases), dungeon_runs (real
+  damage runs, cleared by most parties), journey (six event dungeons).
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/{snapjaw-bloom,
+bulbspitter,thornmaw,rootbound-golem,bramblewarden}`, `content/sprites/props/{dv-unwilting-bloom,
+dv-pollen-haze}.png` and `index.json`, `art-src/small/{plants,golems}`,
+`art-src/vfx/pvfx/nature/{sprout-burst,pollen-drift}`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (105), `kernel/tests/{encounters,dungeon_runs,journey}.rs`,
+`tools/{import_small,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5), protocol.md
+(105), content-status.md. Drop calculator rebuilt. No release.
