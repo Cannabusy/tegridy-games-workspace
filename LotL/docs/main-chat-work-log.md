@@ -142,3 +142,22 @@ form (still `imp`); pictures for shots `thorn`, `feather` and devices `bramble-t
 `elder-root`, `grave-mist`, `royal-banner`. The repo and Austin's other GitHub repositories
 have none; the asset archives in his "Land of the Lost" project are too large to open from
 here. The Keep's undead knight and skeleton skins are real art that fits, so they stay.
+
+## 7. Open world to danger 20 (M3): parked on a branch, 2026-12-14
+
+**Found:** every realm, Pocket Dim and the dungeon strip sit in one map, and positions travel
+as 1/16 tile in a u16, so the whole map must stay under 4,096 tiles across
+(`a_full_realm_opens_the_next`). At 200 seats today's 1,120-tile island makes it 3,682; the
+most an island can be is about 1,250. Twenty rings therefore fit only at about half the
+width of today's ten, and the levelling rings 1-10 would get about a quarter of today's land.
+
+**Done, on branch `lotl/world-20-rings-wip` (db7c4db), not on main:** `terrain::RINGS` 20,
+island at the wire's limit (`TILES_PER_ROOT_SEAT` 89), `config::DROPS` to 20, realm tiers
+11-20 in world.json, lairs per ring halved and placed before prefabs, metals three rings
+each, coal from ring 9, and test fixes. Still failing there: the 200-resident load test
+sees fewer fights (142 bullets, wants 200) and the Quarantine Sector real-damage run.
+
+**Waiting on Austin:** whether to (a) take that version, rings half as wide, or (b) first
+change how positions are sent (each realm's positions relative to its own square) so islands
+can grow to hold twenty full-width rings. (b) is a protocol change in the frame and client
+code that the "Rebuild classes and gear" thread owns; audit together.

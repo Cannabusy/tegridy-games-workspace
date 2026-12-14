@@ -132,7 +132,7 @@ Word for word in `main-chat-work-log.md` section 5. Open work they add:
 |---|---|---|
 | M1 | No release (test or live) until everything that can be finished is finished | In force |
 | M2 | No placeholder sprites: use unused art from the uploaded asset archives and the repo; replace the Grove and Keep stand-ins | In progress: Grove beasts on the pet animal sheets (2026-12-14); birds, shots and device pictures still missing (docs/asset-mapping.md) |
-| M3 | Open world regions up to danger 20 (realms are their own instances, so size is free; cap at 20); every dungeon gets a region and portal source there | Not implemented (needs the world generator, owned by the main thread: audit together) |
+| M3 | Open world regions up to danger 20 (realms are their own instances, so size is free; cap at 20); every dungeon gets a region and portal source there | In progress: twenty rings on branch `lotl/world-20-rings-wip`; the wire caps the map at 4,096 tiles, so full-width rings need positions sent per realm square; Austin to pick (main-chat-work-log.md section 7) |
 | M4 | Higher-tier dungeons at high danger may also drop from elites at those danger levels | Not implemented |
 | M5 | Each seasonal or world event boss opens its own dungeon, themed to its season or enemy type | Not implemented |
 | M6 | Story basis: the Abyss boss is the demon behind the dimensional incursions; the mage of the voiced intro keeps players safe in her pocket dimension (Pocket Dim). The Architect plan (lore-and-progression-plan.md) is approved to continue | In force |

@@ -2820,3 +2820,13 @@ new rigs made by `tools/beast_skins.py`; the First Beast's wolf form is a larger
 Wolf. New test `crates/draw/tests/enemy_art.rs` checks that every enemy skin draws. Birds,
 shot and device pictures are still missing: see `docs/asset-mapping.md` and section 6 of
 `docs/main-chat-work-log.md`. No protocol bump (content and a test only).
+
+---
+
+## 2026-12-14 (main chat): open world to danger 20 parked on a branch
+
+The map's size is capped by the wire (1/16-tile u16 positions, whole map under 4,096 tiles),
+so twenty rings fit only at half today's width. The work is on branch
+`lotl/world-20-rings-wip`, not main, until Austin picks: rings half as wide, or positions
+sent per realm square so islands can grow. See section 7 of `docs/main-chat-work-log.md`.
+No code change on main.
