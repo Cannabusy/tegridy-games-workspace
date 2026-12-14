@@ -224,8 +224,8 @@ Completed on `main` (not released):
   adds, hazards (devices owned by a monster, `Device.foe`), enrage, bullet budgets, moves
   flee/charge/blink, aims fixed/random; monster wire state `MS_*`. One rule for every thread:
   a boss mechanic is a part of an enemy row, never code for one boss.
-- Phase 5, first dungeon (protocol 61): Quarantine Sector, content rows only (gameplay.md
-  "Vertical slice 1"). Enemies and dungeons are appended, never inserted: indices are saved.
+- Phase 5 (protocol 62): the three slice dungeons as content rows only (gameplay.md
+  "Vertical slice"); dungeon `danger` 1-20 drives combat numbers, `tier` 1-10 drives loot. Enemies and dungeons are appended, never inserted: indices are saved.
 - Item identity, first step: definition ids (section 3.3).
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).

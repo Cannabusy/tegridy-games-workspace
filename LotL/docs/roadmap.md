@@ -117,10 +117,11 @@ file mapping: [asset-mapping.md](asset-mapping.md).
    enemy and per phase immunities (earlier), contribution (damage book, shields count).
    Open: a stagger meter, destructible hazards, telegraphs, enemy forms, editor pages; no
    shipped enemy uses the toolkit until the vertical slice.
-5. **Vertical slice** (in progress): Quarantine Sector (tier 4) is on main (protocol 61;
-   gameplay.md "Vertical slice 1"). Next: Dead Observatory (danger 12), Convergence
-   (danger 20). Danger above 10 does not exist yet: they are built at tier 10 until phase 8
-   stretches the scale. Rewards wait for phase 6 item definitions.
+5. **Vertical slice** (built, unplayed): Quarantine Sector (danger 4), Dead Observatory
+   (danger 12) and Convergence (danger 20) are on main (protocol 62; gameplay.md "Vertical
+   slice"). Dungeon rows carry `danger` 1-20 for combat numbers; `tier` stays 1-10 for loot.
+   Open: dungeon objectives (interactable objects), the dungeons' own drops (phase 6),
+   real art, a played run and tuning.
 6. **Equipment**: the 35 untiered redesigned as sidegrades, 20 class sets on a general set
    system, untiered rings, enchantment triggers, T7-T10 identities, Summon Power.
 7. **Economy, gathering, permanent progression**: Market for ores/ingots/fish, cooking,

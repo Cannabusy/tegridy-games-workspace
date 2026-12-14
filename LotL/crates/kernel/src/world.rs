@@ -691,6 +691,9 @@ pub struct Monster {
     pub phase: u8,
     pub clock: u32,
     pub tier: u8,
+    /// What its health, damage and Defence go by (`monster_hp` and the rest): its tier,
+    /// or a dungeon's `danger` when that is higher (up to 20).
+    pub danger: u8,
     pub home: V2,
     pub pos: V2,
     pub hp: i32,
@@ -787,7 +790,7 @@ pub const V_CHAIN: u8 = 0x20;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE };
         m.hp = m.max_hp(content);
         m
     }
@@ -811,7 +814,7 @@ impl Monster {
     }
 
     pub fn max_hp(&self, content: &Content) -> i32 {
-        (monster_hp(self.tier) as i64 * content.monster(self.kind).hp_pct as i64 * self.hp_pct as i64 / 10_000) as i32
+        (monster_hp(self.danger) as i64 * content.monster(self.kind).hp_pct as i64 * self.hp_pct as i64 / 10_000) as i32
     }
 }
 
@@ -2820,7 +2823,7 @@ impl World {
                     at = next;
                 }
                 let mut m = Monster::new(NONE, b.pocket, a.kind, b.tier, at, &self.content);
-                (m.master, m.target, m.hp_pct) = (boss, b.target, b.hp_pct);
+                (m.master, m.target, m.hp_pct, m.danger) = (boss, b.target, b.hp_pct, b.danger);
                 m.hp = m.max_hp(&self.content);
                 // A fallen add's place is free for the next one.
                 match self.monsters.iter().position(|o| o.master != NONE && o.respawn_at == u32::MAX && tick >= o.shield_until.saturating_add(TICK_HZ)) {
@@ -2833,7 +2836,7 @@ impl World {
         for k in 0..self.hazards.len() {
             let (foe, h) = self.hazards[k];
             let m = self.monsters[foe as usize];
-            let power = self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.tier) * h.dmg_pct as i32 / 100) as i64) as i32;
+            let power = self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.danger) * h.dmg_pct as i32 / 100) as i64) as i32;
             let centre = if h.on_target { self.chars.get(m.target as usize).map_or(m.pos, |c| c.pos) } else { m.pos };
             for n in 0..h.count as u64 {
                 // On the target itself first; the rest (and all of a scattered hazard) anywhere in reach.
@@ -2866,7 +2869,7 @@ impl World {
             spread: ring_spread(count, a.spread()),
             count,
             shot: a.shot,
-            dmg: self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.tier) * a.dmg_pct as i32 / 100 * weak / 100 * rage_pct / 100) as i64) as i32,
+            dmg: self.tune.pct(if m.pocket == 255 { tn::MON_DMG } else { tn::DUNGEON_DMG }, (monster_dmg(m.danger) * a.dmg_pct as i32 / 100 * weak / 100 * rage_pct / 100) as i64) as i32,
             owner: NONE,
             hostile: true,
             live: live_mask(count),
@@ -3145,7 +3148,7 @@ impl World {
                     procs.push((st, v));
                 }
             }
-            let dealt = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.tier) }, status::mask(&m.status)).min(m.hp.max(0));
+            let dealt = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.danger) }, status::mask(&m.status)).min(m.hp.max(0));
             for (k, (st, chance)) in procs.into_iter().enumerate() {
                 if (below(mix(r ^ (k as u64 + 1) * 0x51), 100) as i32) < chance {
                     self.inflict_monster(idx, st, item::inflict_secs_x10(st));
@@ -3166,7 +3169,7 @@ impl World {
         }
         let m = &mut self.monsters[idx as usize];
         let def = content.monster(m.kind);
-        let mut taken = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.tier) }, status::mask(&m.status)).max(1);
+        let mut taken = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.danger) }, status::mask(&m.status)).max(1);
         // A phase's shield takes it first. Broken in time, the enemy is staggered: stunned
         // (a boss too, in full) and Exposed for as long as the phase says.
         let soaked = taken.min(m.shield.max(0));
@@ -3576,6 +3579,7 @@ impl World {
             };
             m.home = if j == boss_at { pocket.boss } else { pocket.homes[j] };
             (m.tier, m.pos, m.target, m.respawn_at, m.phase, m.clock, m.stun_until, m.way_on) = (d.tier, m.home, NONE, 0, 0, 0, 0, false);
+            m.danger = d.danger.max(d.tier);
             m.status = [0; status::COUNT];
             (m.fight, m.staged, m.shield, m.master) = (0, 0, 0, NONE);
             m.hp = m.max_hp(&content);

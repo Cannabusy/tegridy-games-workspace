@@ -252,74 +252,117 @@ fn fixed_and_random_aim_and_bullet_budgets() {
     assert!(err.contains("bullet_budget"));
 }
 
-/// The vertical slice's first dungeon, opened and looked over: its own enemies, a miniboss
-/// on the way, the boss in its hall, and every one of them inside its bullet budget.
-#[test]
-fn quarantine_sector_opens_with_its_cast() {
-    let content = Arc::new(Content::shipped());
-    let kind = content.dungeons.iter().position(|d| d.id == "quarantine-sector").unwrap() as u8;
-    let d = content.dungeon(kind);
-    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
-    let at = w.terrain.realm();
-    assert!(w.open_instance(kind, at, 600, 0));
-    let inst = w.instances.iter().find(|i| i.open && i.dungeon == kind).copied().unwrap();
-    let cast = &w.monsters[inst.first as usize..(inst.first + inst.count) as usize];
-    let count = |id: &str| cast.iter().filter(|m| content.monster(m.kind).id == id).count();
-    let names = ["infected-survivor", "infected-runner", "bloated-infected", "infected-soldier", "the-carrier", "patient-zero"];
-    let counts: Vec<usize> = names.iter().map(|n| count(n)).collect();
-    println!("quarantine sector (tier {}): {:?}", d.tier, names.iter().zip(&counts).collect::<Vec<_>>());
-    assert!(counts[..4].iter().all(|&n| n > 0) && counts[4] == 1 && counts[5] == 1 && counts.iter().sum::<usize>() == cast.len());
-    for n in names {
-        let m = content.monsters.iter().find(|m| m.id == n).unwrap();
-        println!("  {n}: up to {} bullets in the air (budget {})", m.peak_bullets(|s| content.shot(s).life), m.budget);
-    }
+/// What a scripted fight with a shipped boss showed.
+struct Run {
+    max: i32,
+    /// The second each phase began.
+    began: Vec<f32>,
+    dead_at: f32,
+    adds: usize,
+    pools: usize,
+    bullets: u32,
+    untouchable: u32,
+    staggered: bool,
+    hits: u32,
+    cleaned_up: bool,
 }
 
-/// Patient Zero from the shipped pack, fought to the end by a player who cannot be hurt and
-/// hits for a steady 60 a tick: the phases come in order, each with what its row promises.
-#[test]
-fn patient_zero_plays_its_three_phases() {
+/// A shipped boss at `danger`, fought to the end by a player who cannot be hurt and never
+/// moves, hitting for `dmg` a tick: its guarding adds first, then the boss.
+fn run_boss(id: &str, danger: u8, dmg: i32) -> Run {
     let content = Arc::new(Content::shipped());
-    let kind = content.monsters.iter().position(|m| m.id == "patient-zero").unwrap() as u8;
+    let kind = content.monsters.iter().position(|m| m.id == id).unwrap() as u8;
     let def = content.monster(kind);
     let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
     w.sites.clear();
     let id = w.add_character(Kind::Visitor, 1, 1);
     w.set_online(id, true);
     w.chars[id as usize].pos = w.terrain.realm();
-    let m = w.spawn_monster(kind, 4, V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(5))) as usize;
+    let m = w.spawn_monster(kind, danger.min(10), V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(5))) as usize;
+    w.monsters[m].danger = danger;
     let max = w.monsters[m].max_hp(&content);
-    let (mut seen, mut adds, mut pools, mut bullets, mut staggered, mut guarded, mut hurt) = (vec![0u32; 3], 0, 0, 0u32, false, 0u32, 0i32);
+    w.monsters[m].hp = max;
+    let mut r = Run { max, began: vec![-1.0; def.phases.len()], dead_at: 0.0, adds: 0, pools: 0, bullets: 0, untouchable: 0, staggered: false, hits: 0, cleaned_up: false };
     let mut t = 0u32;
-    while w.monsters[m].respawn_at == 0 && t < 30 * 240 {
+    while w.monsters[m].respawn_at == 0 && t < 30 * 600 {
         w.step();
         t += 1;
-        // The player stands there and cannot be hurt: every hit is counted instead.
         let c = &mut w.chars[id as usize];
         c.status[status::INVINCIBLE as usize] = 30;
-        hurt = c.hits_taken as i32;
-        if t > 20 {
-            w.strike(m as u32, id, 60);
-        }
+        r.hits = c.hits_taken as u32;
         let b = w.monsters[m];
-        if b.respawn_at != 0 {
+        let state = b.state(&content, w.tick);
+        let adds: Vec<u32> = (0..w.monsters.len() as u32).filter(|&a| w.monsters[a as usize].master == m as u32 && w.monsters[a as usize].respawn_at == 0).collect();
+        if t > 20 {
+            // What guards it falls first.
+            match adds.first().filter(|_| state == 2) {
+                Some(&a) => w.strike(a, id, dmg),
+                None => w.strike(m as u32, id, dmg),
+            }
+        }
+        if w.monsters[m].respawn_at != 0 {
             break;
         }
-        if seen[b.phase as usize] == 0 {
-            seen[b.phase as usize] = t;
+        if r.began[b.phase as usize] < 0.0 {
+            r.began[b.phase as usize] = t as f32 / 30.0;
         }
-        adds = adds.max(w.monsters.iter().filter(|a| a.master == m as u32 && a.respawn_at == 0).count());
-        pools = pools.max(w.devices.iter().filter(|d| d.live && d.foe == m as u32).count());
-        bullets = bullets.max(w.volleys.iter().filter(|v| v.hostile).map(|v| v.live.count_ones()).sum());
-        staggered |= b.state(&content, w.tick) == 4;
-        guarded += (b.state(&content, w.tick) == 2) as u32;
+        r.adds = r.adds.max(adds.len());
+        r.pools = r.pools.max(w.devices.iter().filter(|d| d.live && d.foe == m as u32).count());
+        r.bullets = r.bullets.max(w.volleys.iter().filter(|v| v.hostile).map(|v| v.live.count_ones()).sum());
+        r.staggered |= state == 4;
+        r.untouchable += (state == 2) as u32;
     }
-    println!("patient zero (tier 4, {max} health): phases began at {:.1} s / {:.1} s / {:.1} s, dead at {:.1} s", seen[0] as f32 / 30.0, seen[1] as f32 / 30.0, seen[2] as f32 / 30.0, t as f32 / 30.0);
-    println!("  most adds out {adds}, most pools {pools}, most hostile bullets in the air {bullets} (its own budget {}), untouchable {guarded} ticks, staggered {staggered}, hits on a player who never moved {hurt}", def.budget);
-    assert!(w.monsters[m].respawn_at != 0 && seen[1] > seen[0] && seen[2] > seen[1]);
-    assert!(adds == 4 && pools >= 3 && staggered && (55..=70).contains(&guarded));
+    r.dead_at = t as f32 / 30.0;
     w.step();
     w.step();
-    assert!(w.monsters.iter().all(|a| a.master != m as u32 || a.respawn_at != 0), "its runners went with it");
-    assert_eq!(w.devices.iter().filter(|d| d.live && d.foe == m as u32).count(), 0);
+    r.cleaned_up = w.monsters[m].respawn_at != 0 && w.monsters.iter().all(|a| a.master != m as u32 || a.respawn_at != 0) && w.devices.iter().all(|d| !d.live || d.foe != m as u32);
+    println!("{} (danger {danger}, {max} health, {dmg} a tick): phases began at {:?} s, dead at {:.1} s", def.name, r.began.iter().map(|b| (b * 10.0).round() / 10.0).collect::<Vec<_>>(), r.dead_at);
+    println!("  most adds out {}, most hazards {}, most hostile bullets in the air {} (schedule peak {}, budget {}), untouchable {} ticks, staggered {}, hits on a player who never moved {}", r.adds, r.pools, r.bullets, def.peak_bullets(|s| content.shot(s).life), def.budget, r.untouchable, r.staggered, r.hits);
+    r
+}
+
+fn in_order(r: &Run) -> bool {
+    r.cleaned_up && r.began[0] >= 0.0 && r.began.windows(2).all(|w| w[1] > w[0])
+}
+
+/// The three slice bosses from the shipped pack, each through all of its phases.
+#[test]
+fn the_slice_bosses_play_their_phases() {
+    let r = run_boss("patient-zero", 4, 60);
+    assert!(in_order(&r) && r.adds == 4 && r.pools >= 3 && r.untouchable == 0);
+    // The Astronomer hides behind three anchors; the fight goes on once they fall.
+    let r = run_boss("the-last-astronomer", 12, 150);
+    assert!(in_order(&r) && r.adds == 3 && r.untouchable > 30 && r.bullets <= 320);
+    // The Architect: four anchors, twenty seconds nobody can shorten, an arena that fills.
+    let r = run_boss("the-architect", 20, 300);
+    assert!(in_order(&r) && r.began.len() == 5 && r.adds == 4 && r.untouchable >= 600 && r.pools >= 2 && r.bullets <= 420);
+}
+
+/// The slice's dungeons, opened and looked over: their own enemies, a miniboss on the way,
+/// the boss in its hall, at the danger the row gives.
+#[test]
+fn the_slice_dungeons_open_with_their_casts() {
+    let content = Arc::new(Content::shipped());
+    for (id, names) in [
+        ("quarantine-sector", ["infected-survivor", "infected-runner", "bloated-infected", "infected-soldier", "the-carrier", "patient-zero"]),
+        ("dead-observatory", ["astral-wraith", "orbiting-eye", "starborn-construct", "void-scholar", "the-stargazer", "the-last-astronomer"]),
+        ("convergence", ["rift-guardian", "convergent-entity", "world-fragment", "architects-hand", "the-arbiter", "the-architect"]),
+    ] {
+        let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
+        let d = content.dungeon(kind);
+        let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+        let at = w.terrain.realm();
+        assert!(w.open_instance(kind, at, 600, 0));
+        let inst = w.instances.iter().find(|i| i.open && i.dungeon == kind).copied().unwrap();
+        let cast = &w.monsters[inst.first as usize..(inst.first + inst.count) as usize];
+        let counts: Vec<usize> = names.iter().map(|n| cast.iter().filter(|m| content.monster(m.kind).id == *n).count()).collect();
+        let boss = cast.last().unwrap();
+        println!("{} (tier {}, danger {}): {:?}; boss health {}, a minion's {}, a boss bullet {} before Defence", d.name, d.tier, d.danger, names.iter().zip(&counts).collect::<Vec<_>>(), boss.max_hp(&content), cast[0].max_hp(&content), monster_dmg(boss.danger));
+        assert!(counts[..4].iter().all(|&n| n > 0) && counts[4] == 1 && counts[5] == 1 && counts.iter().sum::<usize>() == cast.len());
+        assert!(cast.iter().all(|m| m.danger == d.danger && m.tier == d.tier));
+        for n in names {
+            let m = content.monsters.iter().find(|m| m.id == n).unwrap();
+            assert!(m.budget == 0 || m.peak_bullets(|s| content.shot(s).life) <= m.budget as u32);
+        }
+    }
 }

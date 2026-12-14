@@ -12,6 +12,10 @@ pub struct DungeonDef {
     pub name: String,
     /// Difficulty of everything inside, on the same scale as the realm's rings.
     pub tier: u8,
+    /// How hard its enemies hit and how much they take, on the 1-20 danger scale: the same
+    /// as `tier` unless the row says more. `tier` stays 1-10: it is what loot, keys, portals
+    /// and experience go by until the world itself reaches past ring 10 (phase 8).
+    pub danger: u8,
     /// Which of the content's enemies fill it, and which is its boss.
     pub minion: u8,
     pub boss: u8,
@@ -87,6 +91,8 @@ impl DungeonDef {
 /// A dungeon's key is an item, and items are saved by id: so a content pack may hold this
 /// many dungeons, and a dungeon keeps its place in the list for as long as its keys exist.
 pub const MAX_DUNGEONS: usize = 16;
+/// The top of the danger scale (Austin, 2026-12-14: danger runs smoothly 1-20).
+pub const MAX_DANGER: u8 = 20;
 
 /// How long a portal stands, in seconds, by how it came to be.
 pub const DROPPED_SECS: u32 = 40;

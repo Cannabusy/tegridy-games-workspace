@@ -2641,40 +2641,462 @@
     "phases": [
       {
         "below": 100,
-        "move": "chase",
-        "distance": 3,
-        "speed": 90,
-        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 120, "on_target": true, "damage": 90},
+        "move": "charge",
+        "distance": 5,
+        "speed": 100,
         "attacks": [
           {"shot": "claw", "count": 5, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
-          {"shot": "bile", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 14, "damage": 90, "inflict": "sick", "inflict_secs": 3}
+          {"shot": "bile", "count": 7, "spread": 12, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 170}
         ]
       },
       {
-        "below": 65,
+        "below": 70,
+        "move": "circle",
+        "distance": 5,
+        "speed": 110,
+        "adds": {"enemy": "infected-runner", "count": 4, "radius": 4},
+        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 75, "on_target": true, "damage": 90},
+        "attacks": [
+          {"shot": "bile", "count": 5, "spread": 18, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "random", "angle": 360, "damage": 95}
+        ]
+      },
+      {
+        "below": 35,
+        "move": "charge",
+        "distance": 4,
+        "speed": 125,
+        "hazard": {"device": "infection-pool", "count": 1, "radius": 2, "every_ticks": 120, "on_target": true, "damage": 90},
+        "attacks": [
+          {"shot": "bile", "count": 14, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 95, "inflict": "sick", "inflict_secs": 3},
+          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 45, "delay_ticks": 22, "aim": "spin", "angle": -17, "damage": 100},
+          {"shot": "claw", "count": 7, "spread": 14, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "astral-wraith",
+    "name": "Astral Wraith",
+    "skin": "abyssal-shade",
+    "hp": 110,
+    "reward": 130,
+    "radius": 0.6,
+    "aggro": 11,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 4,
+        "speed": 100,
+        "attacks": [
+          {"shot": "wisp", "count": 5, "spread": 16, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "frost-shard", "count": 1, "spread": 0, "every_ticks": 12, "delay_ticks": 6, "aim": "random", "angle": 50, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "orbiting-eye",
+    "name": "Orbiting Eye",
+    "skin": "arcane-elemental",
+    "hp": 120,
+    "reward": 140,
+    "radius": 0.6,
+    "aggro": 10,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 110,
+        "attacks": [
+          {"shot": "star-orbit", "count": 4, "spread": 0, "every_ticks": 150, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90},
+          {"shot": "spell-spark", "count": 3, "spread": 14, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "starborn-construct",
+    "name": "Starborn Construct",
+    "skin": "golem",
+    "hp": 240,
+    "reward": 220,
+    "radius": 0.9,
+    "aggro": 9,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 70,
+        "shield": {"hp": 25, "secs": 6, "stagger_secs": 3, "heal": 0},
+        "attacks": [
+          {"shot": "boulder", "count": 3, "spread": 24, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
+          {"shot": "ember-star", "count": 10, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 18, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "void-scholar",
+    "name": "Void Scholar",
+    "skin": "skeleton-mage",
+    "hp": 100,
+    "reward": 130,
+    "radius": 0.55,
+    "aggro": 11,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 6,
+        "speed": 100,
+        "hazard": {"device": "void-mine", "count": 1, "radius": 2, "every_ticks": 150, "damage": 100, "on_target": true},
+        "attacks": [
+          {"shot": "arc-orb", "count": 4, "spread": 20, "every_ticks": 44, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "arc-orb", "count": 8, "spread": 0, "every_ticks": 130, "delay_ticks": 65, "aim": "spin", "angle": 22, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "shield-anchor",
+    "name": "Shield Anchor",
+    "skin": "arcane-elemental",
+    "hp": 260,
+    "reward": 60,
+    "radius": 0.7,
+    "aggro": 6,
+    "loot": "arcane",
+    "immune": ["stunned", "paralyzed", "slowed", "stasis", "petrified", "time-locked", "banished"],
+    "phases": [
+      {
+        "below": 100,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": []
+      }
+    ]
+  },
+  {
+    "id": "the-stargazer",
+    "name": "The Stargazer",
+    "skin": "shade-archer",
+    "boss": true,
+    "hp": 620,
+    "reward": 800,
+    "radius": 0.85,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 140,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          {"shot": "star-orbit", "count": 6, "spread": 0, "every_ticks": 150, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "frost-shard", "count": 5, "spread": 12, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "blink",
+        "distance": 5,
+        "speed": 100,
+        "hazard": {"device": "void-mine", "count": 2, "radius": 4, "every_ticks": 120, "damage": 100, "on_target": true},
+        "attacks": [
+          {"shot": "star-orbit", "count": 8, "spread": 0, "every_ticks": 150, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "frost-shard", "count": 7, "spread": 10, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "arc-orb", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 17, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-last-astronomer",
+    "name": "The Last Astronomer",
+    "skin": "seraph-knight",
+    "boss": true,
+    "hp": 1700,
+    "reward": 2400,
+    "radius": 1.0,
+    "aggro": 14,
+    "loot": "arcane",
+    "bullet_budget": 320,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "star-orbit", "count": 8, "spread": 0, "every_ticks": 150, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "star-orbit", "count": 8, "spread": 0, "every_ticks": 150, "delay_ticks": 75, "aim": "fixed", "angle": 22.5, "damage": 100},
+          {"shot": "frost-shard", "count": 5, "spread": 14, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "ember-star", "count": 1, "spread": 0, "every_ticks": 10, "delay_ticks": 5, "aim": "random", "angle": 360, "damage": 90}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "shield-anchor", "count": 3, "radius": 6, "guarded": true},
+        "attacks": [
+          {"shot": "arc-orb", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 95},
+          {"shot": "frost-shard", "count": 3, "spread": 18, "every_ticks": 30, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          {"shot": "arc-orb", "count": 20, "spread": 15, "every_ticks": 10, "delay_ticks": 0, "aim": "spin", "angle": 6, "damage": 100},
+          {"shot": "ember-star", "count": 3, "spread": 0, "every_ticks": 8, "delay_ticks": 4, "aim": "spin", "angle": -13, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rift-guardian",
+    "name": "Rift Guardian",
+    "skin": "abyssal-knight",
+    "hp": 220,
+    "reward": 240,
+    "radius": 0.75,
+    "aggro": 10,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 100,
+        "shield": {"hp": 20, "secs": 6, "stagger_secs": 3, "heal": 0},
+        "attacks": [
+          {"shot": "great-cleave", "count": 3, "spread": 20, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
+          {"shot": "whirl-blade", "count": 6, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 20, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "convergent-entity",
+    "name": "Convergent Entity",
+    "skin": "abyssal-shade",
+    "hp": 140,
+    "reward": 180,
+    "radius": 0.6,
+    "aggro": 11,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          {"shot": "arc-orb", "count": 6, "spread": 14, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "star-orbit", "count": 4, "spread": 0, "every_ticks": 150, "delay_ticks": 75, "aim": "target", "angle": 0, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "world-fragment",
+    "name": "World Fragment",
+    "skin": "golem",
+    "hp": 300,
+    "reward": 260,
+    "radius": 0.95,
+    "aggro": 8,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 60,
+        "attacks": [
+          {"shot": "boulder", "count": 5, "spread": 18, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150},
+          {"shot": "ember-star", "count": 12, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "fixed", "angle": 0, "damage": 95}
+        ]
+      },
+      {
+        "below": 40,
+        "move": "chase",
+        "distance": 1,
+        "speed": 80,
+        "hazard": {"device": "rift-tear", "count": 1, "radius": 2, "every_ticks": 90, "damage": 100},
+        "attacks": [
+          {"shot": "boulder", "count": 5, "spread": 18, "every_ticks": 44, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150},
+          {"shot": "ember-star", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "fixed", "angle": 15, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "architects-hand",
+    "name": "Architect's Hand",
+    "skin": "pit-fiend",
+    "hp": 170,
+    "reward": 220,
+    "radius": 0.7,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 6,
+        "speed": 110,
+        "hazard": {"device": "sentinel-eye", "count": 1, "radius": 3, "every_ticks": 240, "damage": 100},
+        "attacks": [
+          {"shot": "fireball", "count": 3, "spread": 10, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "wisp", "count": 1, "spread": 0, "every_ticks": 8, "delay_ticks": 4, "aim": "random", "angle": 70, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dimensional-anchor",
+    "name": "Dimensional Anchor",
+    "skin": "arcane-elemental",
+    "hp": 340,
+    "reward": 80,
+    "radius": 0.75,
+    "aggro": 6,
+    "loot": "arcane",
+    "immune": ["stunned", "paralyzed", "slowed", "stasis", "petrified", "time-locked", "banished"],
+    "phases": [
+      {
+        "below": 100,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          {"shot": "spell-spark", "count": 6, "spread": 0, "every_ticks": 90, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-arbiter",
+    "name": "The Arbiter",
+    "skin": "dragon-knight",
+    "boss": true,
+    "hp": 760,
+    "reward": 1100,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 160,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 90,
+        "attacks": [
+          {"shot": "great-cleave", "count": 5, "spread": 16, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150},
+          {"shot": "arc-orb", "count": 12, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "fixed", "angle": 0, "damage": 100},
+          {"shot": "arc-orb", "count": 12, "spread": 0, "every_ticks": 80, "delay_ticks": 0, "aim": "fixed", "angle": 15, "damage": 100}
+        ]
+      },
+      {
+        "below": 50,
         "move": "charge",
         "distance": 6,
         "speed": 110,
         "guard_secs": 2,
-        "adds": {"enemy": "infected-runner", "count": 4, "radius": 4},
-        "hazard": {"device": "infection-pool", "count": 2, "radius": 3, "every_ticks": 90, "on_target": true, "damage": 90},
+        "adds": {"enemy": "convergent-entity", "count": 2, "radius": 4},
         "attacks": [
-          {"shot": "claw", "count": 7, "spread": 16, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150},
-          {"shot": "meat-hook", "count": 2, "spread": 30, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 170},
-          {"shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": -19, "damage": 95}
+          {"shot": "great-cleave", "count": 7, "spread": 14, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 155},
+          {"shot": "whirl-blade", "count": 8, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 19, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-architect",
+    "name": "The Architect",
+    "skin": "void-herald",
+    "boss": true,
+    "hp": 2400,
+    "reward": 4000,
+    "radius": 1.1,
+    "aggro": 15,
+    "loot": "arcane",
+    "bullet_budget": 420,
+    "enrage": {"secs": 480, "damage": 130, "speed": 115},
+    "phases": [
+      {
+        "below": 100,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "attacks": [
+          {"shot": "arc-orb", "count": 18, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "fixed", "angle": 0, "damage": 100},
+          {"shot": "arc-orb", "count": 18, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "fixed", "angle": 10, "damage": 100},
+          {"shot": "frost-shard", "count": 5, "spread": 12, "every_ticks": 44, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 115}
         ]
       },
       {
-        "below": 30,
-        "move": "circle",
-        "distance": 5,
-        "speed": 130,
-        "shield": {"hp": 12, "secs": 8, "stagger_secs": 4, "heal": 10},
-        "hazard": {"device": "infection-pool", "count": 3, "radius": 4, "every_ticks": 75, "on_target": true, "damage": 90},
+        "below": 80,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "dimensional-anchor", "count": 4, "radius": 7, "guarded": true},
         "attacks": [
-          {"shot": "bile", "count": 4, "spread": 0, "every_ticks": 8, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 90, "inflict": "sick", "inflict_secs": 3},
-          {"shot": "claw", "count": 7, "spread": 14, "every_ticks": 24, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150},
-          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "random", "angle": 360, "damage": 100}
+          {"shot": "ember-star", "count": 4, "spread": 0, "every_ticks": 9, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 95},
+          {"shot": "great-orb", "count": 3, "spread": 28, "every_ticks": 80, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 180}
+        ]
+      },
+      {
+        "below": 60,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "guard_secs": 20,
+        "attacks": [
+          {"shot": "great-orb", "count": 29, "spread": 12, "every_ticks": 50, "delay_ticks": 0, "aim": "spin", "angle": 47, "damage": 170},
+          {"shot": "frost-shard", "count": 3, "spread": 16, "every_ticks": 36, "delay_ticks": 18, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 40,
+        "move": "circle",
+        "distance": 6,
+        "speed": 80,
+        "hazard": {"device": "rift-tear", "count": 2, "radius": 9, "every_ticks": 75, "damage": 100},
+        "attacks": [
+          {"shot": "arc-orb", "count": 14, "spread": 0, "every_ticks": 64, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 100},
+          {"shot": "fireball", "count": 5, "spread": 14, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 120}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "blink",
+        "distance": 5,
+        "speed": 100,
+        "hazard": {"device": "rift-tear", "count": 1, "radius": 6, "every_ticks": 90, "damage": 100, "on_target": true},
+        "attacks": [
+          {"shot": "arc-orb", "count": 18, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "fixed", "angle": 0, "damage": 105},
+          {"shot": "ember-star", "count": 4, "spread": 0, "every_ticks": 9, "delay_ticks": 0, "aim": "spin", "angle": -11, "damage": 95},
+          {"shot": "great-orb", "count": 5, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 180}
         ]
       }
     ]

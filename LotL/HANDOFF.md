@@ -2242,3 +2242,16 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Tests: `quarantine_sector_opens_with_its_cast`, `patient_zero_plays_its_three_phases`.
 - Never insert a dungeon or an enemy in the middle of its list: keys and saves hold indices.
 - Limits: 128 enemy kinds on the wire (95 used), `MAX_DUNGEONS` 16 (11 used).
+
+### 2026-12-14: phase 5: Dead Observatory, Convergence, dungeon danger (protocol 62)
+
+- `DungeonDef.danger` (world.json `danger`, 1-20, default the tier), `Monster.danger`
+  (set in `open_instance`, copied to adds): `monster_hp/dmg/def` go by it. `tier` unchanged.
+- Content appended: enemy kinds 95-108 (seven per dungeon, incl. `shield-anchor`,
+  `dimensional-anchor`), dungeons 11 and 12, shot `star-orbit`, device `rift-tear`.
+- Patient Zero rewritten to the outline in content-design-2026-12-14.md ("encounter
+  laboratory"): read those three outlines before touching the slice bosses.
+- Tests: `kernel/tests/encounters.rs` `run_boss` scripts any shipped boss to the end and
+  reports stages, adds, hazards, bullets; use it for every new boss.
+- `content::tests::removing_keeps_every_reference_true` removes `arcane-elemental`: no
+  dungeon may list that enemy in `dropped_by`.

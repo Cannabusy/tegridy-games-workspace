@@ -805,5 +805,6 @@
     "color": "#9AD8FF",
     "path": { "kind": "straight" },
     "chain": { "jumps": 3, "range": 4, "keeps_pct": 75 }
-  }
+  },
+  {"id": "star-orbit", "name": "Orbiting star", "speed": 7, "life_ticks": 150, "radius": 0.3, "shape": "star", "color": "#9AD8FF", "path": {"kind": "orbit", "deg_per_s": 100, "radius": 3.5}, "spin": true, "sprite": {"file": "fx/SphereAoe.png", "frames": 4, "anchor": [56, 80], "length": 0.9, "fps": 20}}
 ]

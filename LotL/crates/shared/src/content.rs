@@ -732,6 +732,10 @@ fn read_dungeon(o: &Json, enemies: &[&str]) -> Result<DungeonDef, String> {
         id: text(o, "id")?,
         name: text(o, "name")?,
         tier: int(o, "tier", 1.0, None, (1, crate::terrain::RINGS as i64))? as u8,
+        danger: {
+            let tier = int(o, "tier", 1.0, None, (1, crate::terrain::RINGS as i64))?;
+            int(o, "danger", 1.0, Some(tier), (tier, crate::dungeon::MAX_DANGER as i64))? as u8
+        },
         minion: find(enemies, o, "minion", "enemy")? as u8,
         boss: find(enemies, o, "boss", "enemy")? as u8,
         dropped_by,
@@ -1313,6 +1317,9 @@ impl Content {
                 let dropped = Json::Arr(d.dropped_by.iter().map(|&k| enemy_id(k)).collect());
                 let head = vec![("id", s(&d.id)), ("name", s(&d.name)), ("tier", n(d.tier as f64)), ("minion", enemy_id(d.minion)), ("boss", enemy_id(d.boss))];
                 let mut f: Vec<(&str, Json)> = head.into_iter().chain([("dropped_by", dropped), ("drop_per_1000", n(d.drop_per_1000 as f64)), ("in_world", Json::Bool(d.in_world)), ("color", hex(d.color))]).collect();
+                if d.danger != d.tier {
+                    f.push(("danger", n(d.danger as f64)));
+                }
                 if !d.minions.is_empty() {
                     f.push(("minions", Json::Arr(d.minions.iter().map(|&k| enemy_id(k)).collect())));
                 }

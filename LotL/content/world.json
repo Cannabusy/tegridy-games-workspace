@@ -223,6 +223,38 @@
       "drop_per_1000": 15,
       "in_world": false,
       "color": "#8FCB4A"
+    },
+    {
+      "id": "dead-observatory",
+      "portal": "arcane",
+      "style": "keep",
+      "name": "Dead Observatory",
+      "tier": 10,
+      "danger": 12,
+      "minion": "astral-wraith",
+      "minions": ["orbiting-eye", "starborn-construct", "void-scholar"],
+      "elites": ["the-stargazer"],
+      "boss": "the-last-astronomer",
+      "dropped_by": ["necromancer", "bone-sorcerer", "dread-knight"],
+      "drop_per_1000": 10,
+      "in_world": false,
+      "color": "#6FA8FF"
+    },
+    {
+      "id": "convergence",
+      "portal": "arcane",
+      "style": "pit",
+      "name": "Convergence",
+      "tier": 10,
+      "danger": 20,
+      "minion": "rift-guardian",
+      "minions": ["convergent-entity", "world-fragment", "architects-hand"],
+      "elites": ["the-arbiter"],
+      "boss": "the-architect",
+      "dropped_by": ["demon-lord", "sir-mordrake", "tomb-king"],
+      "drop_per_1000": 30,
+      "in_world": false,
+      "color": "#C040FF"
     }
   ],
   "pois": [
@@ -490,6 +522,7 @@
     {"id": "void-mine", "name": "Void Mine", "color": "#A040E0", "life_ticks": 600, "limit": 8, "trigger": {"arm_ticks": 30, "radius": 1.2}, "burst": {"shot": "spell-spark", "shots": 10, "damage_pct": 80}},
     {"id": "sentinel-eye", "name": "Sentinel Eye", "color": "#E0E060", "life_ticks": 450, "limit": 3, "fire": {"shot": "spell-spark", "shots": 1, "damage_pct": 60, "every_ticks": 20, "range": 9}},
     {"id": "infection-pool", "name": "Infection Pool", "color": "#70C030", "life_ticks": 240, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 30, "enemy": {"status": "poisoned", "secs": 3}}},
+    {"id": "rift-tear", "name": "Rift Tear", "color": "#C040FF", "life_ticks": 900, "limit": 12, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 35}},
     {"id": "mending-shrine", "name": "Mending Shrine", "color": "#40C080", "life_ticks": 300, "limit": 1, "pulse": {"every_ticks": 30, "radius": 5, "heal_pct": 200}}
   ],
   "forms": [

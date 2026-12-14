@@ -687,7 +687,7 @@ any of it.
 | Bloated Infected | `bloated-infected` | slow; leaves an infection pool every 4 s, two every 2 s below 30% |
 | Infected Soldier | `infected-soldier` | `flee`: keeps 5 tiles away, rifle bursts and stray shots (`random` aim) |
 | The Carrier (miniboss) | `the-carrier` | pools on its target; at 50% calls three Runners and keeps away |
-| Patient Zero (boss) | `patient-zero` | 100%: claws, bile ring, a pool on its target every 4 s. 65%: untouchable 2 s, calls four Runners, charges. 30%: a 12% shield for 8 s (broken: staggered 4 s; kept: heals 10%), bile spiral, three pools at a time. Enrages after 3 minutes |
+| Patient Zero (boss) | `patient-zero` | Austin's outline. 100-70%: aimed fans (claws, bile, a hook) and charges. 70-35%: infection pools on its target and four Runners (the adds cap holds). 35-0%: radial bile and spore rings turning against each other, and charges. Enrages after 3 minutes |
 
 Infection pools (`infection-pool`): 30% of the enemy's damage every half second past
 Defence, and Poisoned for 3 s. Minibosses: an ordinary dungeon's `elites` now stand at the
@@ -695,11 +695,10 @@ homes nearest the midpoint between the way in and the boss (up to three).
 
 Recorded 2026-12-14 (`kernel/tests/encounters.rs`): the dungeon opened with 3 Survivors,
 3 Runners, 2 Bloated, 3 Soldiers, The Carrier and Patient Zero (a five-seat test world; a
-full one has more homes). Patient Zero at tier 4 has 10,350 health; against a steady 1,800
-damage a second its phases began at 0 s, 3.0 s and 7.4 s and it fell at 9.7 s; 4 adds out
-at most, 6 pools at most, 41 hostile bullets in the air at most (its own schedule peaks at
-59, budget 160; The Carrier 34 of 90), untouchable for 60 ticks, staggered once, and a
-player who never moved would have been hit 132 times. Its Runners and pools went with it.
+full one has more homes). Patient Zero has 10,350 health; against a steady 1,800 damage a
+second its stages began at 0 s, 2.7 s and 5.0 s and it fell at 7.4 s, with 4 adds, 3 pools
+and 53 hostile bullets in the air at most (its schedule peaks at 71, budget 160); a player
+who never moved would have been hit 55 times. Its Runners and pools went with it.
 
 Open for this dungeon: its own rewards (the content design's class items and the
 Contamination set wait for item definitions in phase 6; today it drops the undead theme's
@@ -709,3 +708,54 @@ objective beyond "kill the boss", a played run by a person.
 Limits met on the way: enemy kinds are 7 bits on the wire (128; 95 used, the twenty
 dungeons of the design need about 120 more); `MAX_DUNGEONS` is 16 (11 used). Both must be
 widened before phase 8.
+
+## Vertical slice 2 and 3: Dead Observatory and Convergence (phase 5, protocol 62)
+
+**Danger.** A dungeon row may give `danger` (1-20) above its `tier`. Health, damage and
+Defence of everything inside (adds and hazards too) go by danger, on the same formulas the
+rings use, which run on past 10 unchanged. `tier` stays 1-10 and is what loot, keys, portal
+art and experience go by until the world itself grows (phase 8). At danger 12 a standard
+enemy has 2,100 health and a bullet does 97 before Defence; at danger 20, 3,300 and 145.
+
+**Dead Observatory** (`dead-observatory`, tier 10, danger 12, `keep` layout; key from
+necromancers, bone sorcerers and dread knights, 10 in 1,000). Orbit, gravity, convergence.
+
+| Enemy | What it does |
+|---|---|
+| Astral Wraith | `blink` round its target, hex fans, stray shards |
+| Orbiting Eye | circles; stars that orbit where they were fired (`star-orbit`) |
+| Starborn Construct | slow; opens with a 25% shield (6 s; broken: staggered 3 s) |
+| Void Scholar | `flee`; arc orbs; lays a void mine under its target |
+| The Stargazer (miniboss) | orbiting stars and shard fans; below 50% blinks and lays mines |
+| The Last Astronomer (boss) | Austin's outline. 100-75%: two rings of orbiting stars and the shards and embers that leave them. 75-45%: three Shield Anchors guard it; destroy them. 45-0%: a ring with one open wedge that turns (20 orbs over 300 degrees, 6 degrees a volley) and a counter-spiral. Enrages after 4 minutes |
+
+**Convergence** (`convergence`, tier 10, danger 20, `pit` layout; key from the Demon Lord,
+Sir Mordrake and the Tomb King, 30 in 1,000). The pinnacle; the Abyss stays the realm's finale.
+
+| Enemy | What it does |
+|---|---|
+| Rift Guardian | `charge`; opens with a 20% shield |
+| Convergent Entity | `blink`; orbs and orbiting stars |
+| World Fragment | slow, rocks and fixed-direction rings; below 40% tears the ground (`rift-tear`) |
+| Architect's Hand | `flee`; fireballs; sets a Sentinel Eye (an enemy turret) |
+| The Arbiter (miniboss) | cleaves and two fixed rings that interleave; at 50% untouchable 2 s, calls two Entities, charges |
+| The Architect (boss) | Austin's outline, five stages. 100-80%: alternating rings. 80-60%: four Dimensional Anchors guard it. 60-40%: twenty seconds nobody can shorten, walls of great orbs with one gap that jumps 47 degrees each wall. 40-20%: the arena fills with rift tears (up to 12). 20-0%: rings, spiral, orbs and tears together, blinking. Bounded enrage: 130% after 8 minutes |
+
+Recorded 2026-12-14 (`the_slice_dungeons_open_with_their_casts`, `the_slice_bosses_play_their_phases`):
+
+| Boss | Health | Fought at | Stages began (s) | Fell | Adds | Hazards | Bullets in the air (most / schedule / budget) | Untouchable | Hits on a player who never moved |
+|---|---|---|---|---|---|---|---|---|---|
+| Patient Zero, danger 4 | 10,350 | 1,800/s | 0, 2.7, 5.0 | 7.4 s | 4 | 3 | 53 / 71 / 160 | 0 | 55 |
+| The Last Astronomer, danger 12 | 35,700 | 4,500/s | 0, 2.9, 9.9 | 14.1 s | 3 | 0 | 164 / 164 / 320 | 129 ticks | 21 |
+| The Architect, danger 20 | 79,200 | 9,000/s | 0, 2.6, 10.2, 32.1, 34.1 | 36.1 s | 4 | 3 | 63 / 61 / 420 | 771 ticks | 53 |
+
+Each dungeon opened with its four enemies, one miniboss and its boss, all at the row's
+danger. These fights are scripted (a player who cannot be hurt, a steady hit every tick),
+so they prove the stages run in order and clean up after themselves, not that the fights
+are fair: nobody has played them.
+
+Open for the whole slice: objectives (containment controls, instruments, the Stargazer's
+treasure chamber need interactable objects in dungeons, which do not exist yet); the
+dungeons' own drops (phase 6); a rotating safe wedge and gap walls are built from fans and
+rings, not true walls; real art (all stand-ins: Astronomer wears `seraph-knight`, Architect
+`void-herald`, anchors `arcane-elemental`); tuning by play.
