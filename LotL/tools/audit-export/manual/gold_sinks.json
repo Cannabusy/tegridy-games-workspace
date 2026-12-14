@@ -1,0 +1,651 @@
+{
+  "meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "audited_on": "2026-12-14",
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+  },
+  "currency_ref": "See gold_sources.json 'currency'.",
+  "sinks": [
+    {
+      "id": "shop_purchases",
+      "name": "Pocket Dim Shop purchases",
+      "status": "implemented",
+      "amount_or_range": {
+        "rules": [
+          "Health potion (stackable code 3): 1,000 each (SHOP_POTION_PRICE)",
+          "Mana potion (POTION kind 1): 1,000; tinctures (POTION kind > 1): 5,000 (SHOP_TINCTURE_PRICE)",
+          "Potion of Recall: 25,000 (SHOP_RECALL_PRICE, provisional)",
+          "Bank Expansion token: VAULT_UPGRADE_PRICE x 3/2 = 750,000",
+          "Key: round up to 50 of key_price(dungeon) x 3/2, where key_price = 5,000 x tier^2, x1.5 if the dungeon's portal never drops (drop_per_1000 == 0); only keyed() dungeons (not legendary, overgrown or event)",
+          "Weapon/ability/armour/ring of any tier (never Untiered): round up to 100 of default_price(plain_gear) x 2, capped at MAX_PRICE"
+        ],
+        "plain_common_weapon": {
+          "T0": 2000,
+          "T1": 12000,
+          "T2": 60000,
+          "T3": 240000,
+          "T4": 800000,
+          "T5": 2400000,
+          "T6": 7000000,
+          "T7": 16000000,
+          "T8": 36000000,
+          "T9": 80000000,
+          "T10": 180000000
+        },
+        "plain_common_ability_or_armour": {
+          "T0": 1600,
+          "T1": 9600,
+          "T2": 48000,
+          "T3": 192000,
+          "T4": 640000,
+          "T5": 1920000,
+          "T6": 5600000,
+          "T7": 12800000,
+          "T8": 28800000,
+          "T9": 64000000,
+          "T10": 144000000
+        },
+        "plain_common_ring": {
+          "T0": 16000,
+          "T1": 100000,
+          "T2": 600000,
+          "T3": 3000000,
+          "T4": 10000000,
+          "T5": 30000000
+        },
+        "per_purchase_qty": "Consumables 1-100 at a time (limited by quick-slot and pack room); everything else 1"
+      },
+      "frequency": "On purchase",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "In town (Pocket Dim or hideout); catalogue check town::shop_catalogue. No Shop-stall proximity check in World::trade for ShopBuy.",
+      "destroys": "Gold is burned (ledger.gold_burned); items are created (gear is not ledgered; health potions are).",
+      "ledger_path": "ledger.gold_burned in World::trade (Command::ShopBuy); econ gold_removed via command delta.",
+      "code_refs": [
+        "crates/shared/src/town.rs::shop_catalogue",
+        "crates/shared/src/town.rs::shop_cost",
+        "crates/shared/src/town.rs::key_price",
+        "crates/kernel/src/world.rs::World::trade (Command::ShopBuy)"
+      ],
+      "note": "items.json has no 'value' rows at this commit, so every price comes from the code tables (town::code_price). Shop never buys anything back."
+    },
+    {
+      "id": "market_tax",
+      "name": "Market tax (seller pays, burned)",
+      "status": "implemented",
+      "amount_or_range": {
+        "formula": "tax = min(floor(price x pct / 100), EXCHANGE_TAX_CAP) x qty, per match, at the match price",
+        "pct_default": 2,
+        "pct_knob": {
+          "key": "tax",
+          "label": "Market tax",
+          "default": 2,
+          "min": 0,
+          "max": 50
+        },
+        "cap_per_item": 5000000,
+        "minimum": "No explicit minimum: flooring makes items under 50 gold tax-free at 2% (under ceil(100/pct) in general)",
+        "rounding": "Down, per item"
+      },
+      "frequency": "Every match",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None: same rate for both modes (no mode-specific tax)",
+      "eligibility": "Every Market sale, including a player's own offers matching each other, and resident sales",
+      "destroys": "Gold",
+      "ledger_path": "Exchange.taxed rises in Exchange::fill; World burns the difference after Exchange::place (World::trade Command::Offer and the egg branch) and after Exchange::set_paused in World::set_online. econ gold_removed is credited to the mode of whoever's command triggered the match (buyer or seller), not necessarily the seller; matches triggered by a resident or by a returning player's resumed offers are not counted.",
+      "code_refs": [
+        "crates/shared/src/town.rs::tax_at",
+        "crates/shared/src/town.rs::EXCHANGE_TAX_PCT",
+        "crates/shared/src/town.rs::EXCHANGE_TAX_CAP",
+        "crates/kernel/src/exchange.rs::Exchange::fill",
+        "crates/kernel/src/world.rs::World::set_tune",
+        "crates/kernel/src/world.rs::World::set_online"
+      ],
+      "note": "World::move_purse -> Exchange::hand_over can call Exchange::fill (a paused offer handed to an unpaused character) without the ledger burning the tax difference; that path would make World::audit fail. Not covered by a test that I found."
+    },
+    {
+      "id": "bank_upgrade",
+      "name": "Bank upgrade (+8 slots)",
+      "status": "implemented",
+      "amount_or_range": {
+        "per_upgrade": 500000,
+        "slots": "8 to 160 in steps of 8",
+        "upgrades_to_max": 19,
+        "total_to_max": 9500000,
+        "alternative": "Bank Expansion token (drop 1 in 1,000,000 kills of tier 9+ bosses, premium pass tiers 15 and 25, Shop 750,000)"
+      },
+      "frequency": "Until 160 slots",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "In town (VaultUpgrade has no chest-proximity check, unlike the other vault commands)",
+      "destroys": "Gold",
+      "ledger_path": "ledger.gold_burned in World::trade (Command::VaultUpgrade); econ gold_removed via command delta.",
+      "code_refs": [
+        "crates/shared/src/town.rs::VAULT_UPGRADE_PRICE",
+        "crates/shared/src/town.rs::VAULT_MAX",
+        "crates/kernel/src/world.rs::World::trade (Command::VaultUpgrade)"
+      ]
+    },
+    {
+      "id": "insurance",
+      "name": "Insurance Agent cover (one death)",
+      "status": "implemented",
+      "amount_or_range": {
+        "formula": "max(1, price_in(item as it is) x 15 / 100)",
+        "pct": 15,
+        "insurable": "Items whose slot is not COIN, MATERIAL or POTION and whose default_price > 0"
+      },
+      "frequency": "Per item per cover; one cover per held copy",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Alive, standing at the Insurance Agent (town::INSURANCE) in town; item worn or in the pack",
+      "destroys": "Gold",
+      "ledger_path": "ledger.gold_burned in World::apply (Command::Insure); econ gold_removed via command delta.",
+      "code_refs": [
+        "crates/shared/src/town.rs::INSURANCE_PCT",
+        "crates/shared/src/town.rs::insurable",
+        "crates/shared/src/town.rs::insurance_cost",
+        "crates/kernel/src/world.rs::World::apply (Command::Insure)",
+        "crates/kernel/src/world.rs::World::prune_insured"
+      ],
+      "note": "Resources and food (stacks) are insurable and priced per single unit (code_price returns the unit price whatever the stack size), so a whole 999 stack is covered for 15% of one unit. A softcore death also uses up the cover of insured WORN items, which softcore keeps anyway (fall_soft)."
+    },
+    {
+      "id": "pet_eggs",
+      "name": "Pet egg purchase at the incubator",
+      "status": "implemented",
+      "amount_or_range": {
+        "Common": 30000,
+        "Uncommon": 100000,
+        "Rare": 400000,
+        "Legendary": 1500000,
+        "Divine": 6000000
+      },
+      "frequency": "On purchase, up to MAX_EGGS (30) in the basket",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "In own hideout by the incubator (pet::at_pets)",
+      "destroys": "Gold (egg created; eggs sell on the Market with a default guide of 4/5 of this price)",
+      "ledger_path": "ledger.gold_burned in World::pay (pets.rs); econ gold_removed via command delta (Command::Pet).",
+      "code_refs": [
+        "crates/shared/src/pet.rs::EGG_PRICE",
+        "crates/kernel/src/pets.rs::World::pet_command (PET_BUY)",
+        "crates/kernel/src/pets.rs::World::pay"
+      ]
+    },
+    {
+      "id": "pet_upgrade",
+      "name": "Pet level up",
+      "status": "implemented",
+      "amount_or_range": {
+        "formula": "40 x GOLD_SCALE x level^2 x (rarity + 1), level 1..9 -> next (MAX_LEVEL 10)",
+        "table": {
+          "Common": {
+            "L1->L2": 40000,
+            "L2->L3": 160000,
+            "L3->L4": 360000,
+            "L4->L5": 640000,
+            "L5->L6": 1000000,
+            "L6->L7": 1440000,
+            "L7->L8": 1960000,
+            "L8->L9": 2560000,
+            "L9->L10": 3240000
+          },
+          "Uncommon": {
+            "L1->L2": 80000,
+            "L2->L3": 320000,
+            "L3->L4": 720000,
+            "L4->L5": 1280000,
+            "L5->L6": 2000000,
+            "L6->L7": 2880000,
+            "L7->L8": 3920000,
+            "L8->L9": 5120000,
+            "L9->L10": 6480000
+          },
+          "Rare": {
+            "L1->L2": 120000,
+            "L2->L3": 480000,
+            "L3->L4": 1080000,
+            "L4->L5": 1920000,
+            "L5->L6": 3000000,
+            "L6->L7": 4320000,
+            "L7->L8": 5880000,
+            "L8->L9": 7680000,
+            "L9->L10": 9720000
+          },
+          "Legendary": {
+            "L1->L2": 160000,
+            "L2->L3": 640000,
+            "L3->L4": 1440000,
+            "L4->L5": 2560000,
+            "L5->L6": 4000000,
+            "L6->L7": 5760000,
+            "L7->L8": 7840000,
+            "L8->L9": 10240000,
+            "L9->L10": 12960000
+          },
+          "Divine": {
+            "L1->L2": 200000,
+            "L2->L3": 800000,
+            "L3->L4": 1800000,
+            "L4->L5": 3200000,
+            "L5->L6": 5000000,
+            "L6->L7": 7200000,
+            "L7->L8": 9800000,
+            "L8->L9": 12800000,
+            "L9->L10": 16200000
+          }
+        },
+        "total_1_to_10": {
+          "Common": 11400000,
+          "Uncommon": 22800000,
+          "Rare": 34200000,
+          "Legendary": 45600000,
+          "Divine": 57000000
+        }
+      },
+      "frequency": "Per level",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "At the incubator",
+      "destroys": "Gold",
+      "ledger_path": "ledger.gold_burned (pets.rs World::pay); econ gold_removed via command delta.",
+      "code_refs": [
+        "crates/shared/src/pet.rs::upgrade_price",
+        "crates/shared/src/pet.rs::MAX_LEVEL",
+        "crates/kernel/src/pets.rs::World::pet_command (PET_UPGRADE)"
+      ]
+    },
+    {
+      "id": "pet_reroll",
+      "name": "Pet ability reroll",
+      "status": "implemented",
+      "amount_or_range": {
+        "formula": "150 x GOLD_SCALE x (rarity + 1)^2",
+        "table": {
+          "Common": 150000,
+          "Uncommon": 600000,
+          "Rare": 1350000,
+          "Legendary": 2400000,
+          "Divine": 3750000
+        }
+      },
+      "frequency": "Unlimited",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "At the incubator",
+      "destroys": "Gold",
+      "ledger_path": "ledger.gold_burned (pets.rs World::pay); econ gold_removed via command delta.",
+      "code_refs": [
+        "crates/shared/src/pet.rs::reroll_price",
+        "crates/kernel/src/pets.rs::World::pet_command (PET_REROLL)"
+      ]
+    },
+    {
+      "id": "enchant_reroll",
+      "name": "Enchanting Table reroll (gold option)",
+      "status": "implemented",
+      "amount_or_range": {
+        "formula": "item::forge_cost(tier, true) = 80 x GOLD_SCALE x (tier + 1)",
+        "table_by_item_tier_field": {
+          "tier 0": 80000,
+          "tier 1": 160000,
+          "tier 2": 240000,
+          "tier 3": 320000,
+          "tier 4": 400000,
+          "tier 5": 480000,
+          "tier 6": 560000,
+          "tier 7": 640000,
+          "tier 8": 720000,
+          "tier 9": 800000,
+          "tier 10": 880000,
+          "tier 11": 960000
+        },
+        "essence_alternative": "12 x (tier + 1) x (rarity + 1) essence (workshop::enchant_essence)"
+      },
+      "frequency": "Unlimited",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Worn item (weapon/ability/armour/ring) of rarity above Common, at the Enchanting Table in the hideout",
+      "destroys": "Gold (or essence)",
+      "ledger_path": "ledger.gold_burned in World::workshop_command (stations.rs OP_ENCHANT); econ gold_removed via command delta.",
+      "code_refs": [
+        "crates/shared/src/workshop.rs::enchant_gold",
+        "crates/shared/src/item.rs::forge_cost",
+        "crates/shared/src/workshop.rs::enchant_essence",
+        "crates/kernel/src/stations.rs::World::workshop_command"
+      ],
+      "note": "'tier 11' is listed because UT_TIER is 11; whether an Untiered item's Item.tier field holds 11 was not checked (value may differ)."
+    },
+    {
+      "id": "forge_and_stations",
+      "name": "Forge rarity raise, scrap, smelting, workbench, alchemy, station upgrades",
+      "status": "implemented",
+      "amount_or_range": {
+        "gold": 0,
+        "materials": "Forge: forge_ore = 10 x rarity^2 x (item tier + 2) ore. Station upgrades: workshop::upgrade_cost (herb/ore/essence, x3 for tier 3). Workbench: bench_cost and bench_ingots. None of these takes gold."
+      },
+      "frequency": null,
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Hideout stations",
+      "destroys": "Materials only",
+      "ledger_path": "Materials through ledger.burned[herb/ore/essence]; econ used_in_crafting.",
+      "code_refs": [
+        "crates/shared/src/workshop.rs::forge_ore",
+        "crates/shared/src/workshop.rs::upgrade_cost",
+        "crates/shared/src/workshop.rs::bench_cost",
+        "crates/shared/src/workshop.rs::scrap_yield"
+      ]
+    },
+    {
+      "id": "smith_upgrade",
+      "name": "Old Smith weapon upgrade (Command::Upgrade)",
+      "status": "implemented",
+      "amount_or_range": {
+        "formula": "250 x GOLD_SCALE x (weapon + 1)^2 gold, 6 x (weapon + 1) ore, 2 x weapon essence",
+        "table": {
+          "T0->T1": {
+            "gold": 250000,
+            "ore": 6,
+            "essence": 0
+          },
+          "T1->T2": {
+            "gold": 1000000,
+            "ore": 12,
+            "essence": 2
+          },
+          "T2->T3": {
+            "gold": 2250000,
+            "ore": 18,
+            "essence": 4
+          },
+          "T3->T4": {
+            "gold": 4000000,
+            "ore": 24,
+            "essence": 6
+          },
+          "T4->T5": {
+            "gold": 6250000,
+            "ore": 30,
+            "essence": 8
+          },
+          "T5->T6": {
+            "gold": 9000000,
+            "ore": 36,
+            "essence": 10
+          },
+          "T6->T7": {
+            "gold": 12250000,
+            "ore": 42,
+            "essence": 12
+          },
+          "T7->T8": {
+            "gold": 16000000,
+            "ore": 48,
+            "essence": 14
+          },
+          "T8->T9": {
+            "gold": 20250000,
+            "ore": 54,
+            "essence": 16
+          },
+          "T9->T10": {
+            "gold": 25000000,
+            "ore": 60,
+            "essence": 18
+          }
+        }
+      },
+      "frequency": "Per tier",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Residents only in practice: only the resident brain sends Command::Upgrade; the server's action/trade mapping never produces it for players",
+      "destroys": "Gold (resident gold)",
+      "ledger_path": "ledger.gold_burned in World::apply (Command::Upgrade); residents are excluded from econ.",
+      "code_refs": [
+        "crates/kernel/src/config.rs::upgrade_cost",
+        "crates/kernel/src/world.rs::World::apply (Command::Upgrade)",
+        "crates/kernel/src/brain.rs::Brain::enter_workshop"
+      ]
+    },
+    {
+      "id": "premium_pass",
+      "name": "Premium battle pass",
+      "status": "implemented",
+      "amount_or_range": {
+        "price": 10000000,
+        "per": "account per calendar month"
+      },
+      "frequency": "Monthly",
+      "daily_or_weekly_limit": "Once per month",
+      "character_mode_modifiers": "None",
+      "eligibility": "Visitor, alive, in town, journey season set",
+      "destroys": "Gold (net 9.4M after the premium track's 600K gold)",
+      "ledger_path": "ledger.gold_burned in World::journey_command (OP_PASS_BUY); econ gold_removed via command delta.",
+      "code_refs": [
+        "crates/shared/src/journey.rs::PASS_PRICE",
+        "crates/kernel/src/journeys.rs::World::journey_command"
+      ]
+    },
+    {
+      "id": "prestige",
+      "name": "Prestige",
+      "status": "unimplemented",
+      "amount_or_range": {
+        "gold": 0,
+        "note": "Prestige at the Ascendant costs nothing: it resets level and elixirs for +1 stat pick."
+      },
+      "frequency": null,
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Max level, at the Ascendant",
+      "destroys": "Nothing in gold",
+      "ledger_path": null,
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::apply (Command::Prestige)"
+      ]
+    },
+    {
+      "id": "softcore_death_coins",
+      "name": "Coins carried by a softcore character at death",
+      "status": "implemented",
+      "amount_or_range": "All coin stacks in the pack that are not covered (coins are not insurable)",
+      "frequency": "Per softcore death",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "Softcore only",
+      "eligibility": "Softcore Visitor dies",
+      "destroys": "Gold (destroyed in the step of the death; never on the ground)",
+      "ledger_path": "ledger.gold_burned and explicit econ gold_removed in World::fall_soft.",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::fall_soft",
+        "crates/kernel/src/world.rs::World::hurt_character_by"
+      ],
+      "note": "A softcore death does not force an immediate save (permadeath sets save_now); a server crash within the 20 s save interval would restore the lost pack and coins."
+    },
+    {
+      "id": "permadeath_coins_expired",
+      "name": "Coins left in a permadeath's public bags that nobody picks up",
+      "status": "implemented",
+      "amount_or_range": "Whatever coin stacks the pack held; anyone (including the same player) may pick them up for PUBLIC_BAG_TTL (300 s)",
+      "frequency": "Per permadeath with carried coins",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "Permadeath only",
+      "eligibility": "Permadeath Visitor dies carrying coins",
+      "destroys": "Gold, only if the bag expires",
+      "ledger_path": "ledger.gold_burned (bag_coins) when the bag expires in World::step housekeeping; not credited to econ gold_removed.",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::fall_for_good",
+        "crates/kernel/src/world.rs::PUBLIC_BAG_TTL",
+        "crates/kernel/src/world.rs::bag_coins",
+        "crates/kernel/src/world.rs::World::step (bag expiry)"
+      ],
+      "note": "Bags are not saved: a restart removes all bags; their coins are simply absent after the restart (the ledger is rebuilt from saves)."
+    },
+    {
+      "id": "bag_eviction",
+      "name": "Coins in a bag evicted by the 30-bag cap",
+      "status": "implemented",
+      "amount_or_range": "bag_coins of the evicted bag",
+      "frequency": "When an owner exceeds BAGS_PER_OWNER (30)",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Only owner bags are evicted; players cannot put coins in a bag (World::move_item), so in practice these bags hold no coins",
+      "destroys": "Gold (effectively never)",
+      "ledger_path": "ledger.gold_burned in World::drop_item",
+      "code_refs": [
+        "crates/kernel/src/config.rs::BAGS_PER_OWNER",
+        "crates/kernel/src/world.rs::World::drop_item",
+        "crates/kernel/src/world.rs::World::move_item"
+      ]
+    },
+    {
+      "id": "forfeit_start_gold",
+      "name": "Second character gives back starting gold",
+      "status": "implemented",
+      "amount_or_range": "min(start_gold knob, bank); 0 at the default knob",
+      "frequency": "Each non-first character creation",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Account that already has a character",
+      "destroys": "Gold",
+      "ledger_path": "ledger.gold_burned; not in econ (outside the command loop).",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::forfeit_start_gold",
+        "crates/server/src/game.rs::join"
+      ]
+    },
+    {
+      "id": "market_to_residents",
+      "name": "Gold paid to residents on the Market",
+      "status": "implemented",
+      "amount_or_range": "Whatever players pay for resident sell offers (at guide price)",
+      "frequency": "On match",
+      "daily_or_weekly_limit": null,
+      "character_mode_modifiers": "None",
+      "eligibility": "Players buying goods residents sell",
+      "destroys": "Nothing (transfer), but the gold never returns to players: residents cannot buy on the Market or barter. Residents burn some of it on smith upgrades.",
+      "ledger_path": "No ledger burn; stays in resident purses (counted by World::audit, excluded from econ).",
+      "code_refs": [
+        "crates/kernel/src/world.rs::World::trade (Command::Offer, resident buy refusal)",
+        "crates/kernel/src/brain.rs::Brain::trade_goods",
+        "crates/kernel/src/barter.rs::World::barter_check"
+      ]
+    }
+  ],
+  "code_paths_destroying_gold": [
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::trade (Command::ShopBuy)",
+      "description": "Shop purchase",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::trade (Command::Offer)",
+      "description": "Market tax burned after Exchange::place (item and egg branches)",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::set_online",
+      "description": "Market tax burned when a returning player's paused offers resume and match",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::trade (Command::VaultUpgrade)",
+      "description": "Bank upgrade 500,000",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::apply (Command::Insure)",
+      "description": "Insurance cover",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/pets.rs::World::pay",
+      "description": "Egg purchase, pet level up, pet reroll",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/stations.rs::World::workshop_command",
+      "description": "Enchanting Table gold reroll",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/journeys.rs::World::journey_command",
+      "description": "Premium pass 10,000,000",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::apply (Command::Upgrade)",
+      "description": "Smith upgrade fee (residents only)",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::fall_soft",
+      "description": "Softcore death destroys carried coins",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::step (bag expiry)",
+      "description": "Coins in expired public bags",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::drop_item",
+      "description": "Coins in a bag evicted by the 30-bag cap",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::forfeit_start_gold",
+      "description": "Second character burns starting gold back",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::evict",
+      "description": "Character leaving for another world: offers' held gold burned in this world's ledger (minted again by the other world on restore)",
+      "legitimate": true,
+      "admin_only": false,
+      "note": "Bookkeeping, not economic destruction."
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::restore_character",
+      "description": "Negative restore delta burned (bookkeeping)",
+      "legitimate": true,
+      "admin_only": false
+    },
+    {
+      "code_ref": "crates/kernel/src/world.rs::World::restore_trade",
+      "description": "Saved offers that fail the checks (slot taken, not tradeable) are skipped: their held gold/items are dropped silently, never minted or refunded",
+      "legitimate": false,
+      "admin_only": false,
+      "note": "Silent loss on load; also persist::offer_parse rejects offers with price > MAX_PRICE or qty > MAX_QTY."
+    }
+  ],
+  "not_sinks": [
+    {
+      "what": "Death repair fee / gold loss on permadeath",
+      "detail": "None; permadeath coins go to public bags (see above)."
+    },
+    {
+      "what": "Station upgrades, forge, workbench, alchemy, smelting, cooking",
+      "detail": "Materials only."
+    },
+    {
+      "what": "Barter",
+      "detail": "No tax or fee."
+    }
+  ]
+}

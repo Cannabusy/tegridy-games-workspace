@@ -2975,9 +2975,26 @@ the Oathsworn as miniboss; Vaela, Keeper of the Broken Vow as boss), objective V
 Untiered loot with paired rings, blueprint and Forge Plan 15 (Oathkeeper; `item::PLANS` 15),
 two feats. Left: the Thornmother, Solgarath, the Hollow Harvester.
 
+## Economy, loot and monetization audit package (2026-12-14, main chat)
+
+main-chat-work-log.md section 21. Tooling only: no game code, content, balance, price or drop
+rate changed, nothing deployed. New `tools/audit-export/` builds
+`LotL_Economy_Audit_Package.zip` for an outside reviewer: `exporter/` (own workspace, links
+`lw-shared`, `lw-kernel`, `lw-protocol`) dumps items, variants, loot rules, dungeons, classes,
+combat formulas, crafting, prices, tuning knobs and the battle pass straight from the code;
+`manual/` holds researched gold sources and sinks, market, death rules, events, missions,
+store and infrastructure, each with code references, plus `FINDINGS.md`; `build_package.py`
+joins them with the calculator, icons, source and a validation report. The drop calculator
+now covers dangers 1 to 20, realm elites, seeds, exact per-kill chances, batch export and JSON,
+and its tests compare against a real `World` kill for kill. Run from `LotL/`:
+`python tools/audit-export/build_package.py` (output in `target/audit`).
+Changed: `tools/drop-calc/sim/src/lib.rs`, `tools/drop-calc/template.html`,
+`tools/drop-calc/README.md`, new `tools/audit-export/`; docs testing-and-tools.md, roadmap.md,
+main-chat-work-log.md. No release.
+
 ## The Everspring: the Thornmother's own dungeon (2026-12-14, main chat, protocol 105)
 
-main-chat-work-log.md section 21. Sixth world event boss dungeon (Register 3 M5): danger 9,
+main-chat-work-log.md section 22. Sixth world event boss dungeon (Register 3 M5): danger 9,
 opens only where the Thornmother falls in Bloomtide. Six new enemies on Austin's 4-facing
 Plant1 and Golem2 art (Bramblewarden miniboss; The Thornmother, Keeper of the Everspring
 boss), Unwilting Bloom objective, Pollen Haze hazard, the Wild Hunt set and Heart of the Elder

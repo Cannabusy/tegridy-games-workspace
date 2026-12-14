@@ -57,6 +57,8 @@ change classes. Move items between sections as work lands, with the date.
 
 - Drop rate calculator (2026-12-14): `tools/drop-calc`, the game's loot code in a local HTML
   page; simulate any enemy by mode, class and loot boosts. Rebuild after content changes.
+- Economy audit package (2026-12-14): `tools/audit-export`, data export, validation report and
+  findings for an outside economy review; calculator extended to danger 20 with exact chances.
 
 ## In progress
 

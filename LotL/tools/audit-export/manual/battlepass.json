@@ -1,0 +1,727 @@
+{
+  "_meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "generated": "2026-12-14",
+    "conventions": "Every value carries kind (configured = constant/data in repo; theoretical = derived by computation from configured values; measured = recorded run result with measured_at; unknown = null). source is 'path::symbol' or 'doc-file#section', relative to LotL/. Gold amounts are in-game coins (town::GOLD_SCALE = 1000 coins per old unit)."
+  },
+  "battle_pass": {
+    "tiers": {
+      "value": 30,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_TIERS"
+    },
+    "points_per_tier": {
+      "value": 500,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_STEP"
+    },
+    "points_for_all_tiers": {
+      "value": 15000,
+      "kind": "theoretical",
+      "source": "crates/shared/src/journey.rs::PASS_TIERS x PASS_STEP"
+    },
+    "reset": {
+      "value": "each calendar month (UTC)",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs"
+    },
+    "premium_price": {
+      "value": {
+        "amount": 10000000,
+        "currency": "in-game coins",
+        "burned": true
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_PRICE / OP_PASS_BUY",
+      "note": "code comment: 'Real money comes later with Steam'; no real-money price exists"
+    },
+    "premium_real_money_price": {
+      "value": "unimplemented",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_PRICE",
+      "note": "no direct purchase with real money"
+    },
+    "points_sources": {
+      "value": {
+        "mission": 100,
+        "all_missions_bonus": 200,
+        "daily_login": 100,
+        "dungeon_clear": 40,
+        "elite_kill": 25,
+        "world_event_kill": 300,
+        "monster_kill": 1,
+        "monster_kill_daily_cap": 150
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_MISSION/PASS_BONUS/PASS_LOGIN/PASS_CLEAR/PASS_ELITE/PASS_EVENT/PASS_KILL/PASS_KILL_CAP"
+    },
+    "theoretical_daily_points_without_clears_or_events": {
+      "value": 750,
+      "kind": "theoretical",
+      "source": "crates/shared/src/journey.rs::PASS_*",
+      "note": "login 100 + 3 missions 300 + bonus 200 + kill cap 150 = 750/day; 15,000 points needs 20 such days, fewer with clears (40 each) and events (300)"
+    },
+    "gold_month_total": {
+      "free": {
+        "value": 400000,
+        "kind": "theoretical",
+        "source": "crates/shared/src/journey.rs::pass_reward"
+      },
+      "premium": {
+        "value": 600000,
+        "kind": "theoretical",
+        "source": "crates/shared/src/journey.rs::pass_reward"
+      },
+      "cap": {
+        "value": 1000000,
+        "kind": "configured",
+        "source": "crates/shared/src/journey.rs::PASS_GOLD_MONTH"
+      }
+    },
+    "track_rewards": {
+      "value": [
+        {
+          "tier": 1,
+          "points_to_reach": 500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Fury",
+            "count": 3
+          }
+        },
+        {
+          "tier": 2,
+          "points_to_reach": 1000,
+          "free": {
+            "materials": {
+              "herb": 12,
+              "ore": 7,
+              "essence": 1
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 24,
+              "ore": 14,
+              "essence": 3
+            }
+          }
+        },
+        {
+          "tier": 3,
+          "points_to_reach": 1500,
+          "free": {
+            "gold": 28000
+          },
+          "premium": {
+            "gold": 33000
+          }
+        },
+        {
+          "tier": 4,
+          "points_to_reach": 2000,
+          "free": {
+            "materials": {
+              "herb": 14,
+              "ore": 8,
+              "essence": 1
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 28,
+              "ore": 16,
+              "essence": 4
+            }
+          }
+        },
+        {
+          "tier": 5,
+          "points_to_reach": 2500,
+          "free": {
+            "item": "Key for your level",
+            "count": 1
+          },
+          "premium": {
+            "item": "Key for your level",
+            "count": 2
+          }
+        },
+        {
+          "tier": 6,
+          "points_to_reach": 3000,
+          "free": {
+            "gold": 31000
+          },
+          "premium": {
+            "gold": 36000
+          }
+        },
+        {
+          "tier": 7,
+          "points_to_reach": 3500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Warding",
+            "count": 3
+          }
+        },
+        {
+          "tier": 8,
+          "points_to_reach": 4000,
+          "free": {
+            "materials": {
+              "herb": 18,
+              "ore": 10,
+              "essence": 2
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 36,
+              "ore": 20,
+              "essence": 5
+            }
+          }
+        },
+        {
+          "tier": 9,
+          "points_to_reach": 4500,
+          "free": {
+            "gold": 34000
+          },
+          "premium": {
+            "gold": 39000
+          }
+        },
+        {
+          "tier": 10,
+          "points_to_reach": 5000,
+          "free": {
+            "item": "Uncommon egg",
+            "count": 1
+          },
+          "premium": {
+            "item": "Legendary egg",
+            "count": 1
+          }
+        },
+        {
+          "tier": 11,
+          "points_to_reach": 5500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Warding",
+            "count": 3
+          }
+        },
+        {
+          "tier": 12,
+          "points_to_reach": 6000,
+          "free": {
+            "gold": 37000
+          },
+          "premium": {
+            "gold": 42000
+          }
+        },
+        {
+          "tier": 13,
+          "points_to_reach": 6500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Fury",
+            "count": 3
+          }
+        },
+        {
+          "tier": 14,
+          "points_to_reach": 7000,
+          "free": {
+            "materials": {
+              "herb": 24,
+              "ore": 13,
+              "essence": 3
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 48,
+              "ore": 26,
+              "essence": 6
+            }
+          }
+        },
+        {
+          "tier": 15,
+          "points_to_reach": 7500,
+          "free": {
+            "item": "Key for your level",
+            "count": 1
+          },
+          "premium": {
+            "item": "Bank Expansion",
+            "count": 1
+          }
+        },
+        {
+          "tier": 16,
+          "points_to_reach": 8000,
+          "free": {
+            "materials": {
+              "herb": 26,
+              "ore": 14,
+              "essence": 3
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 52,
+              "ore": 28,
+              "essence": 7
+            }
+          }
+        },
+        {
+          "tier": 17,
+          "points_to_reach": 8500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Fury",
+            "count": 3
+          }
+        },
+        {
+          "tier": 18,
+          "points_to_reach": 9000,
+          "free": {
+            "gold": 43000
+          },
+          "premium": {
+            "gold": 48000
+          }
+        },
+        {
+          "tier": 19,
+          "points_to_reach": 9500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Warding",
+            "count": 3
+          }
+        },
+        {
+          "tier": 20,
+          "points_to_reach": 10000,
+          "free": {
+            "item": "Rare egg",
+            "count": 1
+          },
+          "premium": {
+            "item": "Legendary egg",
+            "count": 1,
+            "gold": 90000
+          }
+        },
+        {
+          "tier": 21,
+          "points_to_reach": 10500,
+          "free": {
+            "gold": 46000
+          },
+          "premium": {
+            "gold": 51000
+          }
+        },
+        {
+          "tier": 22,
+          "points_to_reach": 11000,
+          "free": {
+            "materials": {
+              "herb": 32,
+              "ore": 17,
+              "essence": 4
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 64,
+              "ore": 34,
+              "essence": 8
+            }
+          }
+        },
+        {
+          "tier": 23,
+          "points_to_reach": 11500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Warding",
+            "count": 3
+          }
+        },
+        {
+          "tier": 24,
+          "points_to_reach": 12000,
+          "free": {
+            "gold": 49000
+          },
+          "premium": {
+            "gold": 54000
+          }
+        },
+        {
+          "tier": 25,
+          "points_to_reach": 12500,
+          "free": {
+            "item": "Key for your level",
+            "count": 1
+          },
+          "premium": {
+            "item": "Bank Expansion",
+            "count": 1
+          }
+        },
+        {
+          "tier": 26,
+          "points_to_reach": 13000,
+          "free": {
+            "materials": {
+              "herb": 36,
+              "ore": 19,
+              "essence": 5
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 72,
+              "ore": 38,
+              "essence": 9
+            }
+          }
+        },
+        {
+          "tier": 27,
+          "points_to_reach": 13500,
+          "free": {
+            "gold": 52000
+          },
+          "premium": {
+            "gold": 57000
+          }
+        },
+        {
+          "tier": 28,
+          "points_to_reach": 14000,
+          "free": {
+            "materials": {
+              "herb": 38,
+              "ore": 20,
+              "essence": 5
+            }
+          },
+          "premium": {
+            "materials": {
+              "herb": 76,
+              "ore": 40,
+              "essence": 10
+            }
+          }
+        },
+        {
+          "tier": 29,
+          "points_to_reach": 14500,
+          "free": {
+            "item": "Mana Potion",
+            "count": 3
+          },
+          "premium": {
+            "item": "Tincture of Fury",
+            "count": 3
+          }
+        },
+        {
+          "tier": 30,
+          "points_to_reach": 15000,
+          "free": {
+            "item": "Legendary egg",
+            "count": 1,
+            "gold": 80000
+          },
+          "premium": {
+            "item": "Divine egg",
+            "count": 1,
+            "gold": 150000
+          }
+        }
+      ],
+      "kind": "theoretical",
+      "source": "crates/shared/src/journey.rs::pass_reward",
+      "note": "evaluated for tiers 1-30; consumable(1)=Mana Potion, (2)=Tincture of Fury, (3)=Tincture of Warding (crates/shared/src/item.rs::consumable); eggs via item::egg_item rarity; 'Key for your level' = KEY_FOR_LEVEL resolved by crates/kernel/src/journeys.rs::World::key_for"
+    },
+    "tune_knob": {
+      "value": "tune::M_SEASON",
+      "kind": "configured",
+      "source": "crates/shared/src/tune.rs"
+    }
+  },
+  "daily_login_calendar": {
+    "days": {
+      "value": 28,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::CALENDAR_DAYS"
+    },
+    "claims": {
+      "value": "one claim per account per UTC day; the Nth day logged in this month gets reward N (a missed date loses nothing but that day)",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::calendar_reward / crates/server/src/game.rs::owners.claim_daily"
+    },
+    "after_day_28": {
+      "value": "100 pass points only",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::calendar_reward"
+    },
+    "gold_month_total": {
+      "value": 500000,
+      "kind": "theoretical",
+      "source": "crates/shared/src/journey.rs::calendar_reward",
+      "note": "matches CALENDAR_GOLD_MONTH"
+    },
+    "gold_cap": {
+      "value": 500000,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::CALENDAR_GOLD_MONTH"
+    },
+    "calendar_reward": {
+      "value": [
+        {
+          "day": 1,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 2,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 3,
+          "gold": 15000,
+          "pass_points": 100,
+          "materials": {
+            "herb": 15,
+            "ore": 10,
+            "essence": 2
+          }
+        },
+        {
+          "day": 4,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 5,
+          "gold": 15000,
+          "pass_points": 100,
+          "item": "Tincture of Fury",
+          "count": 2
+        },
+        {
+          "day": 6,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 7,
+          "gold": 15000,
+          "pass_points": 100,
+          "item": "Key for your level",
+          "count": 1
+        },
+        {
+          "day": 8,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 9,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 10,
+          "gold": 15000,
+          "pass_points": 100,
+          "materials": {
+            "herb": 15,
+            "ore": 10,
+            "essence": 2
+          }
+        },
+        {
+          "day": 11,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 12,
+          "gold": 15000,
+          "pass_points": 100,
+          "item": "Tincture of Warding",
+          "count": 2
+        },
+        {
+          "day": 13,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 14,
+          "gold": 45000,
+          "pass_points": 100,
+          "item": "Uncommon egg",
+          "count": 1
+        },
+        {
+          "day": 15,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 16,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 17,
+          "gold": 15000,
+          "pass_points": 100,
+          "materials": {
+            "herb": 15,
+            "ore": 10,
+            "essence": 2
+          }
+        },
+        {
+          "day": 18,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 19,
+          "gold": 15000,
+          "pass_points": 100,
+          "item": "Tincture of Fury",
+          "count": 2
+        },
+        {
+          "day": 20,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 21,
+          "gold": 15000,
+          "pass_points": 100,
+          "item": "Key for your level",
+          "count": 2
+        },
+        {
+          "day": 22,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 23,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 24,
+          "gold": 15000,
+          "pass_points": 100,
+          "materials": {
+            "herb": 15,
+            "ore": 10,
+            "essence": 2
+          }
+        },
+        {
+          "day": 25,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 26,
+          "gold": 15000,
+          "pass_points": 100,
+          "item": "Tincture of Warding",
+          "count": 2
+        },
+        {
+          "day": 27,
+          "gold": 15000,
+          "pass_points": 100
+        },
+        {
+          "day": 28,
+          "gold": 65000,
+          "pass_points": 100,
+          "item": "Rare egg",
+          "count": 1
+        }
+      ],
+      "kind": "theoretical",
+      "source": "crates/shared/src/journey.rs::calendar_reward",
+      "note": "evaluated for days 1-28"
+    },
+    "premium_calendar_track": {
+      "value": "unimplemented",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::calendar_reward",
+      "note": "single track only"
+    },
+    "legacy_daily_gold": {
+      "value": {
+        "amount": 25000,
+        "applies_to": "residents only"
+      },
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::DAILY_GOLD / crates/kernel/src/world.rs::grant_daily"
+    }
+  },
+  "monthly_gold_from_dailies": {
+    "value": {
+      "missions_31_day": 496000,
+      "calendar": 500000,
+      "pass_free": 400000,
+      "pass_premium": 600000,
+      "total_with_premium": 1996000
+    },
+    "kind": "theoretical",
+    "source": "crates/shared/src/journey.rs::MISSIONS_GOLD_MONTH / CALENDAR_GOLD_MONTH / PASS_GOLD_MONTH",
+    "note": "excludes kill drops, market, events"
+  }
+}

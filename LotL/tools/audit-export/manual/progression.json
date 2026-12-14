@@ -1,0 +1,1297 @@
+{
+  "_meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "generated": "2026-12-14",
+    "conventions": "Every value carries kind (configured = constant/data in repo; theoretical = derived by computation from configured values; measured = recorded run result with measured_at; unknown = null). source is 'path::symbol' or 'doc-file#section', relative to LotL/. Gold amounts are in-game coins (town::GOLD_SCALE = 1000 coins per old unit)."
+  },
+  "levels": {
+    "max_level": {
+      "value": 20,
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs::MAX_LEVEL"
+    },
+    "xp_need_formula": {
+      "value": "30 * level^2 (XP from level L to L+1)",
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::xp_need"
+    },
+    "xp_table": {
+      "value": [
+        {
+          "level": 1,
+          "xp_to_next": 30,
+          "cumulative_xp_to_reach": 0
+        },
+        {
+          "level": 2,
+          "xp_to_next": 120,
+          "cumulative_xp_to_reach": 30
+        },
+        {
+          "level": 3,
+          "xp_to_next": 270,
+          "cumulative_xp_to_reach": 150
+        },
+        {
+          "level": 4,
+          "xp_to_next": 480,
+          "cumulative_xp_to_reach": 420
+        },
+        {
+          "level": 5,
+          "xp_to_next": 750,
+          "cumulative_xp_to_reach": 900
+        },
+        {
+          "level": 6,
+          "xp_to_next": 1080,
+          "cumulative_xp_to_reach": 1650
+        },
+        {
+          "level": 7,
+          "xp_to_next": 1470,
+          "cumulative_xp_to_reach": 2730
+        },
+        {
+          "level": 8,
+          "xp_to_next": 1920,
+          "cumulative_xp_to_reach": 4200
+        },
+        {
+          "level": 9,
+          "xp_to_next": 2430,
+          "cumulative_xp_to_reach": 6120
+        },
+        {
+          "level": 10,
+          "xp_to_next": 3000,
+          "cumulative_xp_to_reach": 8550
+        },
+        {
+          "level": 11,
+          "xp_to_next": 3630,
+          "cumulative_xp_to_reach": 11550
+        },
+        {
+          "level": 12,
+          "xp_to_next": 4320,
+          "cumulative_xp_to_reach": 15180
+        },
+        {
+          "level": 13,
+          "xp_to_next": 5070,
+          "cumulative_xp_to_reach": 19500
+        },
+        {
+          "level": 14,
+          "xp_to_next": 5880,
+          "cumulative_xp_to_reach": 24570
+        },
+        {
+          "level": 15,
+          "xp_to_next": 6750,
+          "cumulative_xp_to_reach": 30450
+        },
+        {
+          "level": 16,
+          "xp_to_next": 7680,
+          "cumulative_xp_to_reach": 37200
+        },
+        {
+          "level": 17,
+          "xp_to_next": 8670,
+          "cumulative_xp_to_reach": 44880
+        },
+        {
+          "level": 18,
+          "xp_to_next": 9720,
+          "cumulative_xp_to_reach": 53550
+        },
+        {
+          "level": 19,
+          "xp_to_next": 10830,
+          "cumulative_xp_to_reach": 63270
+        },
+        {
+          "level": 20,
+          "xp_to_next": null,
+          "cumulative_xp_to_reach": 74100
+        }
+      ],
+      "kind": "theoretical",
+      "source": "crates/kernel/src/config.rs::xp_need",
+      "note": "level 20 is the cap so has no next-level need"
+    },
+    "total_xp_1_to_20": {
+      "value": 74100,
+      "kind": "theoretical",
+      "source": "crates/kernel/src/config.rs::xp_need"
+    },
+    "measured_pace": {
+      "value": "residents reach level 20 in ~20 min at best; median level 17 at 30 min",
+      "kind": "measured",
+      "source": "HANDOFF.md#Shared loot and XP, Austin's ten loot bags (2026-12-12)",
+      "measured_at": "2026-12-12, level_pace_report (kernel test, resident bots)"
+    }
+  },
+  "xp_per_kill": {
+    "formula": {
+      "value": "tier<=5: 30*t^2; else 750 + 200*(t-5); multiplied by the enemy's reward percentage",
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::xp_per_kill"
+    },
+    "by_tier": {
+      "value": [
+        {
+          "tier": 1,
+          "xp_per_kill_base": 30,
+          "recommended_level": 1,
+          "gear_tier_dropped_center": 0
+        },
+        {
+          "tier": 2,
+          "xp_per_kill_base": 120,
+          "recommended_level": 5,
+          "gear_tier_dropped_center": 0
+        },
+        {
+          "tier": 3,
+          "xp_per_kill_base": 270,
+          "recommended_level": 9,
+          "gear_tier_dropped_center": 1
+        },
+        {
+          "tier": 4,
+          "xp_per_kill_base": 480,
+          "recommended_level": 13,
+          "gear_tier_dropped_center": 2
+        },
+        {
+          "tier": 5,
+          "xp_per_kill_base": 750,
+          "recommended_level": 17,
+          "gear_tier_dropped_center": 2
+        },
+        {
+          "tier": 6,
+          "xp_per_kill_base": 950,
+          "recommended_level": 18,
+          "gear_tier_dropped_center": 3
+        },
+        {
+          "tier": 7,
+          "xp_per_kill_base": 1150,
+          "recommended_level": 19,
+          "gear_tier_dropped_center": 4
+        },
+        {
+          "tier": 8,
+          "xp_per_kill_base": 1350,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 4
+        },
+        {
+          "tier": 9,
+          "xp_per_kill_base": 1550,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 5
+        },
+        {
+          "tier": 10,
+          "xp_per_kill_base": 1750,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 6
+        },
+        {
+          "tier": 11,
+          "xp_per_kill_base": 1950,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 7
+        },
+        {
+          "tier": 12,
+          "xp_per_kill_base": 2150,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 7
+        },
+        {
+          "tier": 13,
+          "xp_per_kill_base": 2350,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 7
+        },
+        {
+          "tier": 14,
+          "xp_per_kill_base": 2550,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 8
+        },
+        {
+          "tier": 15,
+          "xp_per_kill_base": 2750,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 8
+        },
+        {
+          "tier": 16,
+          "xp_per_kill_base": 2950,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 8
+        },
+        {
+          "tier": 17,
+          "xp_per_kill_base": 3150,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 9
+        },
+        {
+          "tier": 18,
+          "xp_per_kill_base": 3350,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 9
+        },
+        {
+          "tier": 19,
+          "xp_per_kill_base": 3550,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 9
+        },
+        {
+          "tier": 20,
+          "xp_per_kill_base": 3750,
+          "recommended_level": 20,
+          "gear_tier_dropped_center": 10
+        }
+      ],
+      "kind": "theoretical",
+      "source": "crates/kernel/src/config.rs::xp_per_kill / crates/kernel/src/config.rs::tier_level / crates/shared/src/item.rs::gear_tier_for",
+      "note": "base before reward_pct, mode tune and helper share; tiers 1-20 = terrain::RINGS (crates/shared/src/terrain.rs::RINGS)"
+    },
+    "helper_share_pct": {
+      "value": 50,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::XP_SHARE_PCT"
+    },
+    "mission_xp": {
+      "value": "25% of current level's xp_need per mission",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::mission_reward"
+    }
+  },
+  "prestige": {
+    "max": {
+      "value": 20,
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs::PRESTIGE_MAX"
+    },
+    "gain_per_prestige": {
+      "value": {
+        "HP": 5,
+        "MP": 5,
+        "ATT": 1,
+        "DEF": 1,
+        "SPD": 1,
+        "DEX": 1,
+        "VIT": 1,
+        "WIS": 1
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs::PRESTIGE_GAIN"
+    },
+    "cost": {
+      "value": 0,
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs",
+      "note": "free; requires max level; resets to level 1 and wipes drunk elixirs"
+    },
+    "npc": {
+      "value": "Ascendant at (6,8)",
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::PRESTIGE"
+    },
+    "max_total_gain": {
+      "value": {
+        "HP": 100,
+        "MP": 100,
+        "ATT": 20,
+        "DEF": 20,
+        "SPD": 20,
+        "DEX": 20,
+        "VIT": 20,
+        "WIS": 20
+      },
+      "kind": "theoretical",
+      "source": "crates/shared/src/class.rs::PRESTIGE_MAX x PRESTIGE_GAIN"
+    }
+  },
+  "elixirs": {
+    "gain_per_elixir": {
+      "value": {
+        "HP": 5,
+        "MP": 5,
+        "ATT": 1,
+        "DEF": 1,
+        "SPD": 1,
+        "DEX": 1,
+        "VIT": 1,
+        "WIS": 1
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs::ELIXIR_GAIN"
+    },
+    "drop": {
+      "value": "monsters tier >= 6 at 1/400; bosses 10x; dungeons x1.5; not sold in shop",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::ELIXIR_TIER / ELIXIR_ODDS"
+    },
+    "default_value_coins": {
+      "value": 250000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::code_price"
+    },
+    "caps_per_class": [
+      {
+        "index": 0,
+        "class": "Paladin",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 15,
+          "ATT": 15,
+          "DEF": 8,
+          "SPD": 22,
+          "DEX": 22,
+          "VIT": 28,
+          "WIS": 25
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 75,
+          "ATT": 15,
+          "DEF": 8,
+          "SPD": 22,
+          "DEX": 22,
+          "VIT": 28,
+          "WIS": 25
+        },
+        "elixirs_total": 160,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[0]",
+        "kind": "configured"
+      },
+      {
+        "index": 1,
+        "class": "Knight",
+        "playable": true,
+        "caps": {
+          "HP": 30,
+          "MP": 28,
+          "ATT": 12,
+          "DEF": 8,
+          "SPD": 16,
+          "DEX": 16,
+          "VIT": 25,
+          "WIS": 30
+        },
+        "max_stat_gain": {
+          "HP": 150,
+          "MP": 140,
+          "ATT": 12,
+          "DEF": 8,
+          "SPD": 16,
+          "DEX": 16,
+          "VIT": 25,
+          "WIS": 30
+        },
+        "elixirs_total": 165,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[1]",
+        "kind": "configured"
+      },
+      {
+        "index": 2,
+        "class": "Soldier",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 28,
+          "ATT": 20,
+          "DEF": 6,
+          "SPD": 15,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 28
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 140,
+          "ATT": 20,
+          "DEF": 6,
+          "SPD": 15,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 28
+        },
+        "elixirs_total": 162,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[2]",
+        "kind": "configured"
+      },
+      {
+        "index": 3,
+        "class": "Archer",
+        "playable": true,
+        "caps": {
+          "HP": 20,
+          "MP": 15,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 10,
+          "VIT": 15,
+          "WIS": 15
+        },
+        "max_stat_gain": {
+          "HP": 100,
+          "MP": 75,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 10,
+          "VIT": 15,
+          "WIS": 15
+        },
+        "elixirs_total": 125,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[3]",
+        "kind": "configured"
+      },
+      {
+        "index": 4,
+        "class": "Sheriff",
+        "playable": true,
+        "caps": {
+          "HP": 20,
+          "MP": 30,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 25,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 28
+        },
+        "max_stat_gain": {
+          "HP": 100,
+          "MP": 150,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 25,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 28
+        },
+        "elixirs_total": 168,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[4]",
+        "kind": "configured",
+        "note": "source comment labels this row 'Gunslinger'; the class's display name is Sheriff (crates/shared/src/class.rs CLASSES name)"
+      },
+      {
+        "index": 5,
+        "class": "Death Knight",
+        "playable": true,
+        "caps": {
+          "HP": 30,
+          "MP": 28,
+          "ATT": 30,
+          "DEF": 4,
+          "SPD": 16,
+          "DEX": 22,
+          "VIT": 22,
+          "WIS": 30
+        },
+        "max_stat_gain": {
+          "HP": 150,
+          "MP": 140,
+          "ATT": 30,
+          "DEF": 4,
+          "SPD": 16,
+          "DEX": 22,
+          "VIT": 22,
+          "WIS": 30
+        },
+        "elixirs_total": 182,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[5]",
+        "kind": "configured"
+      },
+      {
+        "index": 6,
+        "class": "Hunter",
+        "playable": false,
+        "caps": {
+          "HP": 20,
+          "MP": 15,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 15,
+          "DEX": 20,
+          "VIT": 15,
+          "WIS": 15
+        },
+        "max_stat_gain": {
+          "HP": 100,
+          "MP": 75,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 15,
+          "DEX": 20,
+          "VIT": 15,
+          "WIS": 15
+        },
+        "elixirs_total": 130,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[6]",
+        "kind": "configured",
+        "note": "retired class, not in PLAYABLE"
+      },
+      {
+        "index": 7,
+        "class": "Riot Officer",
+        "playable": false,
+        "caps": {
+          "HP": 35,
+          "MP": 10,
+          "ATT": 15,
+          "DEF": 12,
+          "SPD": 15,
+          "DEX": 15,
+          "VIT": 25,
+          "WIS": 10
+        },
+        "max_stat_gain": {
+          "HP": 175,
+          "MP": 50,
+          "ATT": 15,
+          "DEF": 12,
+          "SPD": 15,
+          "DEX": 15,
+          "VIT": 25,
+          "WIS": 10
+        },
+        "elixirs_total": 137,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[7]",
+        "kind": "configured",
+        "note": "retired class, not in PLAYABLE"
+      },
+      {
+        "index": 8,
+        "class": "Wizard",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 25,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 18
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 125,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 18
+        },
+        "elixirs_total": 153,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[8]",
+        "kind": "configured"
+      },
+      {
+        "index": 9,
+        "class": "Ninja",
+        "playable": true,
+        "caps": {
+          "HP": 30,
+          "MP": 28,
+          "ATT": 25,
+          "DEF": 6,
+          "SPD": 20,
+          "DEX": 25,
+          "VIT": 20,
+          "WIS": 30
+        },
+        "max_stat_gain": {
+          "HP": 150,
+          "MP": 140,
+          "ATT": 25,
+          "DEF": 6,
+          "SPD": 20,
+          "DEX": 25,
+          "VIT": 20,
+          "WIS": 30
+        },
+        "elixirs_total": 184,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[9]",
+        "kind": "configured"
+      },
+      {
+        "index": 10,
+        "class": "Bard",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 25,
+          "ATT": 15,
+          "DEF": 5,
+          "SPD": 15,
+          "DEX": 22,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 125,
+          "ATT": 15,
+          "DEF": 5,
+          "SPD": 15,
+          "DEX": 22,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "elixirs_total": 147,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[10]",
+        "kind": "configured"
+      },
+      {
+        "index": 11,
+        "class": "Rogue",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 20,
+          "ATT": 15,
+          "DEF": 5,
+          "SPD": 22,
+          "DEX": 25,
+          "VIT": 12,
+          "WIS": 20
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 100,
+          "ATT": 15,
+          "DEF": 5,
+          "SPD": 22,
+          "DEX": 25,
+          "VIT": 12,
+          "WIS": 20
+        },
+        "elixirs_total": 144,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[11]",
+        "kind": "configured"
+      },
+      {
+        "index": 12,
+        "class": "Priest",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 25,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 18,
+          "DEX": 20,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 125,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 18,
+          "DEX": 20,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "elixirs_total": 153,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[12]",
+        "kind": "configured"
+      },
+      {
+        "index": 13,
+        "class": "Warrior",
+        "playable": true,
+        "caps": {
+          "HP": 30,
+          "MP": 28,
+          "ATT": 24,
+          "DEF": 6,
+          "SPD": 16,
+          "DEX": 16,
+          "VIT": 25,
+          "WIS": 15
+        },
+        "max_stat_gain": {
+          "HP": 150,
+          "MP": 140,
+          "ATT": 24,
+          "DEF": 6,
+          "SPD": 16,
+          "DEX": 16,
+          "VIT": 25,
+          "WIS": 15
+        },
+        "elixirs_total": 160,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[13]",
+        "kind": "configured"
+      },
+      {
+        "index": 14,
+        "class": "Assassin",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 20,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 22,
+          "DEX": 25,
+          "VIT": 12,
+          "WIS": 20
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 100,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 22,
+          "DEX": 25,
+          "VIT": 12,
+          "WIS": 20
+        },
+        "elixirs_total": 149,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[14]",
+        "kind": "configured"
+      },
+      {
+        "index": 15,
+        "class": "Necromancer",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 25,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 16,
+          "DEX": 20,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 125,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 16,
+          "DEX": 20,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "elixirs_total": 156,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[15]",
+        "kind": "configured"
+      },
+      {
+        "index": 16,
+        "class": "Mage",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 25,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 18,
+          "DEX": 22,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 125,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 18,
+          "DEX": 22,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "elixirs_total": 155,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[16]",
+        "kind": "configured"
+      },
+      {
+        "index": 17,
+        "class": "Witch",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 20,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 30,
+          "DEX": 25,
+          "VIT": 12,
+          "WIS": 20
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 100,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 30,
+          "DEX": 25,
+          "VIT": 12,
+          "WIS": 20
+        },
+        "elixirs_total": 157,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[17]",
+        "kind": "configured"
+      },
+      {
+        "index": 18,
+        "class": "Sorcerer",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 25,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 20,
+          "VIT": 25,
+          "WIS": 18
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 125,
+          "ATT": 25,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 20,
+          "VIT": 25,
+          "WIS": 18
+        },
+        "elixirs_total": 163,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[18]",
+        "kind": "configured"
+      },
+      {
+        "index": 19,
+        "class": "Summoner",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 25,
+          "ATT": 18,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 125,
+          "ATT": 18,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 25,
+          "VIT": 15,
+          "WIS": 25
+        },
+        "elixirs_total": 158,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[19]",
+        "kind": "configured"
+      },
+      {
+        "index": 20,
+        "class": "Samurai",
+        "playable": true,
+        "caps": {
+          "HP": 30,
+          "MP": 28,
+          "ATT": 15,
+          "DEF": 6,
+          "SPD": 18,
+          "DEX": 20,
+          "VIT": 20,
+          "WIS": 15
+        },
+        "max_stat_gain": {
+          "HP": 150,
+          "MP": 140,
+          "ATT": 15,
+          "DEF": 6,
+          "SPD": 18,
+          "DEX": 20,
+          "VIT": 20,
+          "WIS": 15
+        },
+        "elixirs_total": 152,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[20]",
+        "kind": "configured"
+      },
+      {
+        "index": 21,
+        "class": "Druid",
+        "playable": true,
+        "caps": {
+          "HP": 25,
+          "MP": 20,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 22,
+          "VIT": 15,
+          "WIS": 32
+        },
+        "max_stat_gain": {
+          "HP": 125,
+          "MP": 100,
+          "ATT": 20,
+          "DEF": 5,
+          "SPD": 20,
+          "DEX": 22,
+          "VIT": 15,
+          "WIS": 32
+        },
+        "elixirs_total": 159,
+        "source": "crates/shared/src/class.rs::ELIXIR_CAP[21]",
+        "kind": "configured"
+      }
+    ],
+    "playable_classes": {
+      "value": 20,
+      "kind": "configured",
+      "source": "crates/shared/src/class.rs::PLAYABLE"
+    }
+  },
+  "mastery": {
+    "ranks": {
+      "value": [
+        100,
+        400,
+        1200,
+        3000,
+        7500
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs::MASTERY_RANKS"
+    },
+    "points": {
+      "value": "boss kill danger x1; dungeon clear danger x2",
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs::MASTERY_PER_DANGER / MASTERY_CLEAR_BONUS"
+    },
+    "rewards": {
+      "value": [
+        "+10 HP",
+        "+10 MP",
+        "+1 ATT",
+        "+1 DEF",
+        "+1 SPD"
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs::MASTERY_REWARDS"
+    },
+    "example_clears_to_rank5_at_danger_20": {
+      "value": 188,
+      "kind": "theoretical",
+      "source": "crates/shared/src/legacy.rs",
+      "note": "7500 / (20x2) = 188 Convergence clears ignoring boss-kill points"
+    }
+  },
+  "pets": {
+    "max_level": {
+      "value": 10,
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::MAX_LEVEL"
+    },
+    "max_pets": {
+      "value": 30,
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::MAX_PETS"
+    },
+    "max_eggs": {
+      "value": 30,
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::MAX_EGGS"
+    },
+    "hatch_secs": {
+      "value": 60,
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::HATCH_SECS",
+      "note": "test value 'while the feature is being tried out'"
+    },
+    "hatch_rarity_up_chance": {
+      "value": "1/12",
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs"
+    },
+    "egg_drop_chance_per_10000": {
+      "value": "boss 2500; else 40 + 30*tier",
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::egg_chance"
+    },
+    "upgrade_price_formula": {
+      "value": "40,000 * level^2 * (rarity+1)",
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::upgrade_price"
+    },
+    "reroll_price_formula": {
+      "value": "150,000 * (rarity+1)^2",
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::reroll_price"
+    },
+    "by_rarity": {
+      "value": [
+        {
+          "rarity": 0,
+          "rarity_name": "Common",
+          "egg_price": 30000,
+          "ability_slots": 1,
+          "ability_strength_pct": 100,
+          "upgrade_cost_to_level_10_total": 11400000,
+          "reroll_price": 150000
+        },
+        {
+          "rarity": 1,
+          "rarity_name": "Uncommon",
+          "egg_price": 100000,
+          "ability_slots": 2,
+          "ability_strength_pct": 120,
+          "upgrade_cost_to_level_10_total": 22800000,
+          "reroll_price": 600000
+        },
+        {
+          "rarity": 2,
+          "rarity_name": "Rare",
+          "egg_price": 400000,
+          "ability_slots": 2,
+          "ability_strength_pct": 145,
+          "upgrade_cost_to_level_10_total": 34200000,
+          "reroll_price": 1350000
+        },
+        {
+          "rarity": 3,
+          "rarity_name": "Legendary",
+          "egg_price": 1500000,
+          "ability_slots": 3,
+          "ability_strength_pct": 175,
+          "upgrade_cost_to_level_10_total": 45600000,
+          "reroll_price": 2400000
+        },
+        {
+          "rarity": 4,
+          "rarity_name": "Divine",
+          "egg_price": 6000000,
+          "ability_slots": 3,
+          "ability_strength_pct": 210,
+          "upgrade_cost_to_level_10_total": 57000000,
+          "reroll_price": 3750000
+        }
+      ],
+      "kind": "theoretical",
+      "source": "crates/shared/src/pet.rs::EGG_PRICE / RARITY_SLOTS / RARITY_PCT / upgrade_price / reroll_price",
+      "note": "upgrade total sums levels 1..9"
+    },
+    "gold_spent_is_burned": {
+      "value": true,
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs",
+      "note": "Pet Sitter purchases are a gold sink"
+    }
+  },
+  "equipment": {
+    "max_tier": {
+      "value": 10,
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::MAX_TIER"
+    },
+    "untiered_tier": {
+      "value": 11,
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::UT_TIER"
+    },
+    "wild_top_tier": {
+      "value": 6,
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::WILD_TOP_TIER"
+    },
+    "drop_tier_rule": {
+      "value": "gear_tier_for(danger) then roll -1/0/+1 at 25/65/10%; boss +1 up to danger 10 (cap T8); past danger 10 bosses drop base 60% / base+1 40%",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::drop_for"
+    },
+    "gear_drop_pct_by_ring_1_10": {
+      "value": [
+        5,
+        5,
+        6,
+        6,
+        7,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::GEAR_DROP_PCT"
+    },
+    "potion_drop_pct_by_ring_1_10": {
+      "value": [
+        9,
+        9,
+        8,
+        8,
+        8,
+        7,
+        7,
+        7,
+        6,
+        6
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::POTION_DROP_PCT"
+    },
+    "ability_tier_for": {
+      "value": "t<=5: t; else 5 + (t-5)*3/5 (T10 gear -> T8)",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::ability_tier_for"
+    },
+    "ring_tier_for": {
+      "value": "t/2 up to RING_MAX_TIER",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::ring_tier_for"
+    },
+    "forge_cost": {
+      "value": "upgrade 150K*(t+1)^2 gold; reroll 80K*(t+1) gold",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::forge_cost"
+    },
+    "forge_ore": {
+      "value": "10 * r^2 * (tier+2)",
+      "kind": "configured",
+      "source": "crates/shared/src/workshop.rs::forge_ore"
+    },
+    "station_upgrade_secs": {
+      "value": [
+        120,
+        600
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/workshop.rs::UPGRADE_SECS"
+    },
+    "scrap_return_pct": {
+      "value": 15,
+      "kind": "configured",
+      "source": "crates/shared/src/workshop.rs::SCRAP_PCT"
+    },
+    "weapon_upgrade_cost": {
+      "value": "(ore 6(w+1), essence 2w, gold 250K*(w+1)^2)",
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::upgrade_cost"
+    }
+  },
+  "unlocks": {
+    "tier_level_formula": {
+      "value": "tier<=5: 4(t-1)+1; else min(12+t, 20)",
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::tier_level"
+    },
+    "mission_kinds_by_band": {
+      "value": "elite missions and essence bring from band 3 (level 5+)",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::roll_mission"
+    },
+    "event_dungeon_level_guidance": {
+      "value": "level 15 / T7 gear clears Breach/Court/Foundry; level 16 for Rimefather's Hall; level 14 / T6 mostly fails",
+      "kind": "measured",
+      "source": "docs/main-chat-work-log.md#9",
+      "measured_at": "2026-12-14, protocol 97"
+    }
+  },
+  "farming_efficiency_factors": {
+    "mode_multipliers": {
+      "value": {
+        "permadeath": "all categories 100%",
+        "softcore": {
+          "xp": 50,
+          "rare_T7plus": 25,
+          "untiered": 25,
+          "set": 25,
+          "elixirs": 25,
+          "plans": 25,
+          "everything_else": 100
+        }
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/tune.rs::KNOBS (pd_*, sc_*)",
+      "note": "-5 means 'use the mode's All rewards' (100%)"
+    },
+    "dungeon_loot_pct": {
+      "value": 150,
+      "kind": "configured",
+      "source": "crates/shared/src/tune.rs::KNOBS dungeon_loot"
+    },
+    "party_hp_per_extra_player_pct": {
+      "value": 70,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::PARTY_HP_PCT",
+      "note": "dungeon enemy HP scales with party size"
+    },
+    "loot_share_threshold_pct_of_hp": {
+      "value": 5,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::LOOT_SHARE_PCT",
+      "note": "every helper dealing 5%+ rolls the full table"
+    },
+    "support_points_for_loot": {
+      "value": 100,
+      "kind": "configured",
+      "source": "crates/kernel/src/config.rs::SUPPORT_LOOT"
+    },
+    "elixir_of_fortune": {
+      "value": "+15% loot 30 min",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::LOOT_BOOST_PCT"
+    },
+    "fortunate_enchant_and_loot_cap": {
+      "value": "Fortunate <=10% per piece; total loot bonus capped at 40%",
+      "kind": "configured",
+      "source": "crates/shared/src/item.rs::LOOT_ENCHANT_MAX / crates/kernel/src/world.rs::Character::loot_pct / docs/gameplay.md#Caps (balance pass 2026-12-13)"
+    },
+    "timed_server_boosts": {
+      "value": [
+        "XP",
+        "Loot",
+        "Materials",
+        "Daily gold"
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/tune.rs::BOOSTS"
+    },
+    "keys_cost": {
+      "value": "key_price = 5000*tier^2 (x1.5 if no portal drops); shop x1.5 rounded up to 50",
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::key_price / shop_cost"
+    },
+    "xp_by_tier": {
+      "value": "see xp_per_kill.by_tier",
+      "kind": "theoretical",
+      "source": "crates/kernel/src/config.rs::xp_per_kill"
+    }
+  }
+}

@@ -100,8 +100,13 @@
 
   <div class="row">
     <div><label>Server loot boost %</label><input type="number" id="lootBoost" value="100" min="0" max="1000" step="10"></div>
-    <div><label>Pet Forager %</label><input type="number" id="forager" value="0" min="0" max="200" step="5"></div>
+    <div><label>Materials boost %</label><input type="number" id="matsBoost" value="100" min="0" max="1000" step="10"></div>
   </div>
+  <div class="row">
+    <div><label>Pet Forager %</label><input type="number" id="forager" value="0" min="0" max="200" step="5"></div>
+    <div><label>Seed (blank: random)</label><input type="text" id="seed" placeholder="random"></div>
+  </div>
+  <label class="check" id="eliteBox"><input type="checkbox" id="elites" checked> Realm bosses guard a lair (elite portal rolls)</label>
 
   <label>Kills</label>
   <input type="number" id="kills" value="1000" min="1" max="2000000">
@@ -109,9 +114,12 @@
     <button class="small" data-k="100">100</button><button class="small" data-k="1000">1K</button>
     <button class="small" data-k="10000">10K</button><button class="small" data-k="100000">100K</button>
   </div>
-  <label class="check"><input type="checkbox" id="fixedSeed"> Same luck every run (fixed seed)</label>
   <label class="check"><input type="checkbox" id="longRun" checked> Compare with the long run (200K kills)</label>
   <button class="go" id="go">Simulate</button>
+  <div class="quick" style="margin-top:6px">
+    <button class="small" id="batch" title="Every enemy, boss and dungeon with these settings (realm enemies at the ring picked above); downloads JSON">Batch: every enemy</button>
+    <button class="small" id="json" title="This run, its exact chances and every setting, as JSON">Download JSON</button>
+  </div>
 
   <details id="adv">
     <summary>Game knobs (defaults from the code)</summary>
@@ -142,6 +150,7 @@
     <span class="info" id="pinInfo"></span>
   </div>
   <div class="legend" id="legend"></div>
+  <details id="exactBox" open><summary>Exact chances a kill (the game's own arithmetic, before the character mode's copies)</summary><div id="exact" class="info"></div></details>
   <div class="grid" id="grid"><div class="empty">Pick an enemy and press Simulate.</div></div>
 </section>
 </main>
@@ -172,7 +181,7 @@ async function boot() {
     for (const [i, p] of list) { const o = document.createElement("option"); o.value = i; o.textContent = p.label; og.appendChild(o); }
     $("place").appendChild(og);
   }
-  for (let r = 1; r <= 10; r++) $("ring").insertAdjacentHTML("beforeend", `<option value="${r}">Ring ${r} (tier ${r})</option>`);
+  for (let r = 1; r <= (CAT.rings || 10); r++) $("ring").insertAdjacentHTML("beforeend", `<option value="${r}">Ring ${r} (tier ${r})</option>`);
   for (const c of CAT.classes) $("cls").insertAdjacentHTML("beforeend", `<option value="${c.id}">${esc(c.name)}</option>`);
   for (let s = 0; s < 4; s++) {
     $("f" + s).insertAdjacentHTML("beforeend", `<option value="0">${["Weapon", "Ability", "Armour", "Ring"][s]}: none</option>`);
@@ -198,6 +207,9 @@ async function boot() {
   $("pin").onclick = () => { if (!last) return; pinned = { label: last.label, kills: last.r.kills, map: new Map(last.r.items.map(e => [key(e), e])) }; $("unpin").style.display = ""; $("pinInfo").textContent = "Pinned: " + last.label; draw(); };
   $("unpin").onclick = () => { pinned = null; $("unpin").style.display = "none"; $("pinInfo").textContent = ""; draw(); };
   $("csv").onclick = csv;
+  $("json").onclick = downloadJson;
+  $("batch").onclick = batch;
+  $("ring").onchange = placeChanged;
   placeChanged(); luckInfo();
 }
 
@@ -212,10 +224,12 @@ function luckInfo() {
 function placeChanged() {
   const p = CAT.places[+$("place").value];
   $("ringBox").style.display = p.realm ? "" : "none";
-  if (p.realm) $("ring").value = p.tier;
+  $("eliteBox").style.display = p.realm && p.boss ? "" : "none";
+  if (p.realm && this !== $("ring")) $("ring").value = p.tier;
   const bits = [];
   bits.push(p.realm ? "Realm" : p.dungeon >= 0 ? "Dungeon" : "World event");
-  if (!p.realm) bits.push(`tier <b>${p.tier}</b>, gear by danger <b>${p.danger}</b>`);
+  if (!p.realm) bits.push(`tier <b>${p.tier}</b>, effective danger <b>${p.danger}</b> (gear by it)`);
+  else bits.push(`effective danger <b>${$("ring").value}</b> (the ring)`);
   bits.push(p.final ? "<b>final boss</b>" : p.boss ? "<b>boss</b>" : "ordinary");
   bits.push(`theme ${esc(p.theme)}`);
   if (p.event === 2) bits.push("holiday: gear a rarity better");
@@ -226,16 +240,26 @@ function placeChanged() {
 
 function applyKnobs() {
   for (const k of CAT.knobs) W.set_knob(k.i, +$("k" + k.i).value);
-  W.set_loot_boost(+$("lootBoost").value || 100);
+  const lb = $("lootBoost").value === "" ? 100 : +$("lootBoost").value, mb = $("matsBoost").value === "" ? 100 : +$("matsBoost").value;
+  W.set_loot_boost(lb);
+  W.set_mats_boost(mb);
+  W.set_elites($("elites").checked ? 1 : 0);
+}
+function looterArgs() { return [+$("cls").value, fortunate(), $("fortune").checked ? 1 : 0, mode, Math.max(0, +$("forager").value || 0)]; }
+function exactFor(place, ring) { return JSON.parse(str(W.exact(place, ring, ...looterArgs()))); }
+function settings() {
+  return { place: CAT.places[+$("place").value].label, ring: +$("ring").value, class: $("cls").selectedOptions[0].textContent, fortunate_total: fortunate(), fortune_elixir: $("fortune").checked, mode: mode ? "softcore" : "permadeath", pet_forager_pct: +$("forager").value || 0, server_loot_boost_pct: +$("lootBoost").value, materials_boost_pct: +$("matsBoost").value, realm_bosses_are_lair_elites: $("elites").checked, knobs: Object.fromEntries(CAT.knobs.map(k => [k.key + " (" + k.tab + ")", +$("k" + k.i).value])) };
 }
 
-function runOnce(kills, seed) {
-  const p = +$("place").value;
-  return JSON.parse(str(W.run(p, +$("ring").value, +$("cls").value, fortunate(), $("fortune").checked ? 1 : 0, mode, Math.max(0, +$("forager").value || 0), kills, seed >>> 0)));
+function runOnce(kills, seed, place) {
+  const p = place === undefined ? +$("place").value : place;
+  const ring = CAT.places[p].realm ? +$("ring").value : CAT.places[p].tier;
+  return JSON.parse(str(W.run(p, ring, ...looterArgs(), kills, seed >>> 0)));
 }
+function pickSeed() { const v = $("seed").value.trim(); return v === "" ? (Math.random() * 4294967296) >>> 0 : (parseInt(v, 10) >>> 0); }
 
 function settingsKey() {
-  return [$("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
+  return [$("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, $("matsBoost").value, $("elites").checked, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
 }
 
 function simulate() {
@@ -244,8 +268,9 @@ function simulate() {
   setTimeout(() => {
     const t0 = performance.now();
     applyKnobs();
-    const seed = $("fixedSeed").checked ? 12345 : (Math.random() * 4294967296) >>> 0;
+    const seed = pickSeed();
     const r = runOnce(kills, seed);
+    r.seed_given = seed;
     const sk = settingsKey();
     if ($("longRun").checked && (!longRun || longRun.key !== sk)) {
       const lr = runOnce(200000, 987654321);
@@ -253,7 +278,7 @@ function simulate() {
     }
     const p = CAT.places[+$("place").value];
     const label = `${p.label}${p.realm ? " ring " + $("ring").value : ""}, ${mode ? "softcore" : "permadeath"}, loot ${100 + Math.min(fortunate(), CAT.loot_cap) + ($("fortune").checked ? CAT.fortune_pct : 0)}%`;
-    last = { r, label, ms: performance.now() - t0 };
+    last = { r, label, ms: performance.now() - t0, exact: exactFor(+$("place").value, +$("ring").value), settings: settings() };
     $("busy").textContent = "";
     draw();
   }, 20);
@@ -276,7 +301,7 @@ function draw() {
   const r = last.r, K = r.kills;
   const gearN = r.items.filter(e => e.tier).reduce((s, e) => s + e.count, 0);
   const stat = (v, k) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
-  let s = stat(fmt(K), "kills (" + Math.round(last.ms) + " ms)");
+  let s = stat(fmt(K), "kills (" + Math.round(last.ms) + " ms), seed " + r.seed_given);
   s += stat(fmt(gearN), "gear pieces, " + oneIn(gearN, K));
   s += stat((100 * r.kills_with_gear / K).toFixed(1) + "%", "kills that dropped gear");
   s += stat(`${(r.mats[0] / K).toFixed(2)} / ${(r.mats[1] / K).toFixed(2)} / ${(r.mats[2] / K).toFixed(2)}`, "herb / ore / essence a kill");
@@ -287,6 +312,10 @@ function draw() {
   const order = ["Ordinary gear", "Rare gear (T7+)", "Untiered", "Set piece", "Event gear", "Forge plan", "Stat elixir", "Elixir of Fortune", "Potion", "Egg", "Currency", "Token", "Key"];
   const catChips = [...cats].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([w, n]) => `<div class="stat"><div class="v">${fmt(n)}</div><div class="k">${esc(w)}, ${oneIn(n, K)}</div></div>`).join("");
   $("stats").innerHTML = `<div class="info" style="width:100%">${esc(last.label)}</div>` + s + catChips;
+  const ex = last.exact;
+  $("exact").innerHTML = `Effective danger <b>${ex.effective_danger}</b>, loot rate <b>${ex.loot_rate_pct}%</b>.<table style="margin-top:6px;border-collapse:collapse">` +
+    ex.rolls.filter(x => x.p > 0).map(x => `<tr><td style="padding:1px 10px 1px 0">${esc(x.roll)}</td><td style="padding:1px 10px 1px 0"><b>${x.p >= 0.9995 ? "always" : (100 * x.p).toPrecision(3) + "%"}</b></td><td style="padding:1px 10px 1px 0">${x.p > 0 && x.p < 1 ? "1 in " + fmt(Math.round(x.one_in)) : ""}</td><td>${esc(x.note)}</td></tr>`).join("") +
+    `</table><div style="margin-top:6px">Character mode (${mode ? "Softcore" : "Permadeath"}), copies of each dropped thing: ` + ex.mode_copies.map(c => `${esc(c.category)} ${c.pct}%`).join(", ") + `</div>`;
   const list = filtered(r.items);
   // What the long run or the pinned run found that this run did not.
   const missing = [];
@@ -304,6 +333,7 @@ function card(e, K) {
   const tot = e.rarity.reduce((a, b) => a + b, 0);
   const rar = tot ? `<div class="rar" title="${RARITY.map((x, i) => `${x[0]} ${e.rarity[i]}`).join(", ")}">${e.rarity.map((n, i) => n ? `<div style="width:${100 * n / tot}%;background:${RARITY[i][1]}"></div>` : "").join("")}</div>` : "";
   let lines = `<div>${oneIn(e.count, K)}${e.first ? ` · first at kill <b>${fmt(e.first)}</b>` : ""}</div>`;
+  if (e.kills_with) lines += `<div>At least one: <b>${(100 * e.kills_with / K).toPrecision(3)}%</b> of kills · ${(e.count / K).toPrecision(3)} a kill</div>`;
   const cmp = (label, ref, kills) => {
     const x = ref.get(key(e));
     const rate = x ? x.count / kills : 0, mine = e.count / K;
@@ -321,10 +351,10 @@ function card(e, K) {
 function csv() {
   if (!last) return;
   const K = last.r.kills;
-  const rows = [["setup", "item", "tier", "category", "your class", "count", "per kill", "kills per drop", "first at kill", ...RARITY.map(r => r[0]), "long run per kill"]];
+  const rows = [["setup", "seed", "item", "tier", "category", "your class", "count", "per kill", "chance of at least one a kill", "kills per drop", "first at kill", ...RARITY.map(r => r[0]), "long run per kill"]];
   for (const e of filtered(last.r.items)) {
     const lr = longRun && longRun.map.get(key(e));
-    rows.push([last.label, e.name, e.tier, e.what, e.fits ? "yes" : "", e.count, (e.count / K).toFixed(6), e.count ? (K / e.count).toFixed(1) : "", e.first, ...e.rarity, lr ? (lr.count / longRun.r.kills).toFixed(6) : ""]);
+    rows.push([last.label, last.r.seed_given, e.name, e.tier, e.what, e.fits ? "yes" : "", e.count, (e.count / K).toFixed(6), (e.kills_with / K).toFixed(6), e.count ? (K / e.count).toFixed(1) : "", e.first, ...e.rarity, lr ? (lr.count / longRun.r.kills).toFixed(6) : ""]);
   }
   const text = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(",")).join("\n");
   const a = document.createElement("a");
@@ -332,6 +362,29 @@ function csv() {
   a.download = "lotl-drops.csv"; a.click();
 }
 
+function save(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click();
+}
+function downloadJson() {
+  if (!last) return;
+  save("lotl-drops.json", JSON.stringify({ build: document.querySelector(".stamp").textContent, settings: last.settings, exact: last.exact, run: last.r }, null, 1), "application/json");
+}
+function batch() {
+  const kills = Math.max(1, Math.min(200000, Math.floor(+$("kills").value || 1)));
+  $("busy").textContent = `Batch: ${CAT.places.length} enemies x ${fmt(kills)} kills...`;
+  setTimeout(() => {
+    applyKnobs();
+    const seed = pickSeed(), out = [];
+    CAT.places.forEach((p, i) => {
+      const ring = p.realm ? +$("ring").value : p.tier;
+      out.push({ place: p.label, group: p.group, id: p.id, ring, exact: exactFor(i, ring), run: runOnce(kills, seed, i) });
+    });
+    $("busy").textContent = "";
+    save("lotl-drops-batch.json", JSON.stringify({ build: document.querySelector(".stamp").textContent, seed, kills_each: kills, settings: settings(), results: out }), "application/json");
+  }, 20);
+}
 boot().catch(err => { document.body.insertAdjacentHTML("afterbegin", `<pre style="color:#f77;padding:16px">Could not start: ${esc(err && err.stack || err)}</pre>`); });
 </script>
 </body>

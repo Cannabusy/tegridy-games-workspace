@@ -11,6 +11,13 @@ a 200K-kill long run. **Pin this run** keeps a run to compare the next one again
 example permadeath against softcore). **Download CSV** saves the grid. **Game knobs** holds
 every loot and mode knob at the code's defaults, to try a change before making it.
 
+Added for the economy audit (2026-12-14): all 20 realm dangers, effective danger shown, a
+materials boost, realm elites (lair bosses opening dungeon portals) on or off, a seed (blank =
+random) so any run can be repeated, an **Exact chances** panel (per-kill probability of each
+drop category, chance of at least one, expected copies by mode), **Batch: every enemy** (exact
+chances and a run for every place, as JSON), **Download JSON**, and CSV columns for the seed
+and the chance of at least one.
+
 ## Build or refresh it
 
 From `LotL/`:
@@ -35,8 +42,12 @@ result in `template.html`.
   `mode_pct`) and `Content::parse`.
 - **Mirrored:** `World::roll_loot` is a private method of `World`, so `Sim::one_kill` copies
   its steps with the same hashes. **Whoever changes `roll_loot` changes `one_kill` the same
-  way** and runs `build.py --test`: `matches_the_real_world` kills the same monsters in a real
-  `World` and fails if gear, potion or egg rates, mean tier or rarity drift apart.
+  way** and runs `build.py --test`. `one_kill` uses the game's own hashes (`roll` with
+  `P_GEAR`, `P_LOOT`, `P_PET_FIND` and the portal salts), so the tests compare kill for kill:
+  `exact_match_realm` (rings 1 to 20), `exact_match_lair_elites` and `exact_match_dungeons`
+  kill the same monsters with the same seed and tick in a real `World` and fail if a single
+  item, material total or portal differs. `exact_agrees_with_runs` checks the exact panel
+  against long runs.
 - Where a monster dies sets its tier and danger as in `World::open_pocket` and `World::kill`:
   a dungeon's tier and danger, the realm ring you pick, or tier 6 for world event bosses.
 
@@ -46,8 +57,6 @@ result in `template.html`.
   table for themselves, so the rates shown are per player whatever the party.
 - **The Abyss's last boss**: the killer's roll. The others in the throne room get three pieces
   and materials from `World::legendary_stage_cleared`, not shown.
-- **Eggs from kills and dungeon portals** use the calculator's own random draws, at the game's
-  odds (the game rolls them on other hashes).
 - **Realm rings**: you pick the ring. Regions and points of interest decide where an enemy
   really stands; the list does not limit the ring.
 - **Live server values**: the knobs start at the code's defaults; a server's `tuning.cfg` or a

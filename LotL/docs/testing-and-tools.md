@@ -88,7 +88,15 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 `tools/drop-calc/drop-calc.html`: the game's loot code and content pack in WebAssembly, one
 file that opens from disk. It simulates kills of any enemy or boss by mode, class and loot
 boosts and shows what dropped. Rebuild after any content or loot change; `--test` checks it
-against a real `World`. Details and limits: [tools/drop-calc/README.md](../tools/drop-calc/README.md).
+against a real `World`, kill for kill. Details and limits: [tools/drop-calc/README.md](../tools/drop-calc/README.md).
+
+## Economy audit package
+
+`python tools/audit-export/build_package.py` builds `target/audit/LotL_Economy_Audit_Package.zip`:
+every item, loot table, dungeon, class, combat formula, price, gold source and sink, event and
+store setting exported from the code, with the calculator, icons, source, schemas and a
+validation report. `--no-calc` skips the calculator rebuild, `--telemetry FILE` adds real
+server figures. Details: `tools/audit-export/README_package.md` and `manual/FINDINGS.md`.
 
 ## Art tools
 

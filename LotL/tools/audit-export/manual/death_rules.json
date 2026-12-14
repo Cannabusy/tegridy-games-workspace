@@ -1,0 +1,534 @@
+{
+  "meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "audited_on": "2026-12-14",
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+  },
+  "which_death": {
+    "rule": "A Visitor (player) that is not softcore dies for good (fall_for_good) anywhere and at any level (permadeath_at is always true). A softcore Visitor takes fall_soft. Residents (bots) lose nothing but the material halving and keep their levels.",
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::permadeath",
+      "crates/kernel/src/world.rs::World::permadeath_at",
+      "crates/kernel/src/world.rs::World::hurt_character_by"
+    ],
+    "mode_chosen": "On the new character screen (PLAY_NEW_SOFT -> soft=true); every older character and the default is permadeath",
+    "mode_refs": [
+      "crates/server/src/game.rs::join"
+    ]
+  },
+  "common_to_every_death": {
+    "materials_halved": "Half (rounded down) of the herb, iron ore and essence counters (inv[HERB/ORE/ESSENCE]) is burned, in both modes and for residents. These counters are not pack items, so permadeath does not drop them and softcore does not destroy them; only half goes.",
+    "respawn_delay": {
+      "key": "respawn",
+      "label": "Player respawn",
+      "default": 6,
+      "min": 0,
+      "max": 60,
+      "unit": "seconds",
+      "effective_min": "1 tick (max(1))",
+      "ref": "crates/shared/src/tune.rs::KNOBS"
+    },
+    "recall_point": "mark_recall stores where the character died; a Potion of Recall used in Pocket Dim can take it back there while the realm or instance still stands and has room",
+    "counters": "Character.deaths, stats.deaths, econ deaths (non-testers) and the killer's kills",
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::hurt_character_by",
+      "crates/kernel/src/world.rs::World::mark_recall",
+      "crates/kernel/src/world.rs::World::can_recall"
+    ],
+    "stale_comment": "The comment at the death branch still says a death loses 'never any gold (Austin, 2026-12-12)'; both modes now lose carried coins."
+  },
+  "softcore": {
+    "status": "implemented",
+    "function": "crates/kernel/src/world.rs::World::fall_soft",
+    "outcomes": {
+      "equipped_items": "Kept (all worn slots). Insurance on a worn item is used up anyway.",
+      "pack_items": "Destroyed in the step of the death (set to 0), except items with insurance cover (cover used up). Never dropped, so nothing can be picked up.",
+      "pack_coins": "Destroyed; counted in ledger gold_burned and econ gold_removed",
+      "quick_slots_health_potions": "Destroyed (ledger potions burned)",
+      "bank_gold_and_vault": "Untouched",
+      "market_offers_and_escrow": "Untouched (not carried)",
+      "materials_herb_ore_essence": "Half burned (common rule); the other half kept",
+      "level_xp": "Kept",
+      "elixirs": "Kept",
+      "prestige": "Kept",
+      "pets_and_eggs": "Untouched (World.pets is not read on death)",
+      "luck_fortune_time_and_food": "Not touched",
+      "mastery_legacy_record": "Untouched",
+      "graveyard_entry": "None (no Fallen pushed)"
+    },
+    "persistence": "No immediate save is forced (save_now is set only for a permadeath, a restart, account changes and similar). The next save is the 20 s batch, so if the server process dies within that window the character is restored from the previous batch with its pack and coins.",
+    "persistence_refs": [
+      "crates/server/src/game.rs::run (save_now, 20 s batch)"
+    ],
+    "docs_check": "gameplay.md table and directive section 3 match the code (worn kept, everything else carried destroyed, bank untouched), except: (1) insured pack items survive, which directive section 3 ('All unequipped items carried ... are lost', 'no protected inventory slots') does not mention; (2) herb/ore/essence counters keep half; (3) 'server interruption during death' (directive section 9) is untested and, per the persistence note, can restore the pack.",
+    "tests": [
+      "crates/kernel/tests/workshop.rs::softcore_keeps_what_is_worn_destroys_the_pack_and_is_paid_by_category",
+      "crates/kernel/tests/integration.rs (death scenes, both modes)"
+    ]
+  },
+  "permadeath": {
+    "status": "implemented",
+    "function": "crates/kernel/src/world.rs::World::fall_for_good",
+    "outcomes": {
+      "equipped_items": "Dropped into PUBLIC bags at the death spot (except insured ones, which stay worn); slots refilled with the class starter kit (item::starter, T0)",
+      "pack_items": "Dropped into PUBLIC bags (except insured ones, which stay in the pack); the pack is emptied",
+      "pack_coins": "Dropped as coin items in the PUBLIC bags (not burned at death). Burned only if the bag expires unopened (bag_coins on expiry); anyone, including the dead player's next life, can pick them up meanwhile",
+      "quick_slots_health_potions": "Dropped as potion items in the bags (ledger potions burned, they return as items)",
+      "bank_gold_and_vault": "Untouched",
+      "market_offers_and_escrow": "Untouched",
+      "materials_herb_ore_essence": "Half burned (common rule); the other half kept, not dropped",
+      "level_xp": "Reset to level 1, xp 0",
+      "elixirs": "Reset to 0",
+      "prestige": "Reset to 0",
+      "weapon_selection": "Reset to 0",
+      "pets_and_eggs": "Untouched",
+      "luck_fortune_time_and_food": "Not reset (Character.luck and food are not touched by fall_for_good)",
+      "mastery_legacy_record": "Untouched (account-wide record; matches directive section 4 'mastery ... remain unaffected')",
+      "character_slot": "The character is NOT deleted: it keeps its name and slot and continues at level 1",
+      "graveyard_entry": "A Fallen entry (class, level, prestige, elixirs, kills, killer, place, items left, items kept) is pushed to World.fallen; the server writes it to graveyard/<account>.tsv (shown 30, kept 200) and forces an immediate save"
+    },
+    "bags": {
+      "owner": "PUBLIC (anyone may open)",
+      "per_bag": 8,
+      "lifetime_secs": 300,
+      "lifetime_ref": "crates/kernel/src/world.rs::PUBLIC_BAG_TTL",
+      "lifetime_tunable": false,
+      "persisted": false,
+      "note": "Bags live only in World.bags; a server restart within the 5 minutes destroys them without a ledger entry in any file (the world's ledger restarts from saved holdings)."
+    },
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::fall_for_good",
+      "crates/kernel/src/world.rs::Fallen",
+      "crates/server/src/game.rs::run (bury, save_now)",
+      "crates/server/src/graveyard.rs::bury",
+      "crates/server/src/graveyard.rs::SHOWN",
+      "crates/server/src/graveyard.rs::KEPT"
+    ],
+    "docs_check": "Directive section 4 says equipment and carried inventory 'are lost'. Code leaves them recoverable by anyone (the dead player included, via a new walk or a Potion of Recall) for 300 s. 'Preserve the existing permanent character death system' may intend exactly this; flag for the owner."
+  },
+  "insurance": {
+    "status": "implemented",
+    "where": "Command::Insure at the Insurance Agent (town::INSURANCE, within STATION_REACH), alive, in town",
+    "cost": "town::insurance_cost = max(1, price_in(item as it is) x INSURANCE_PCT / 100), INSURANCE_PCT = 15; burned",
+    "insurable": "Any worn or pack item with a price, except slot COIN, MATERIAL and POTION (town::insurable)",
+    "matching": "By gear value, one cover per copy held; prune_insured drops cover for anything no longer worn or in the pack (sold, banked, forged, re-enchanted)",
+    "on_death": "One cover used per item kept, in both modes; a softcore death uses up cover on worn items although those are kept anyway",
+    "persisted_as": "insured= hex list in the save line",
+    "notes": [
+      "Resource/food stacks (ores, ingots, fish, food) are priced as one unit by price_in, so a whole stack is insured for the price of one item (unverified against price_in's handling of stack counts beyond reading the code).",
+      "Banking an insured item loses its cover at the next prune."
+    ],
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::apply (Command::Insure)",
+      "crates/kernel/src/world.rs::World::prune_insured",
+      "crates/shared/src/town.rs::insurance_cost",
+      "crates/shared/src/town.rs::insurable",
+      "crates/shared/src/town.rs::INSURANCE_PCT",
+      "crates/server/src/game.rs::save_line"
+    ]
+  },
+  "conversion_permadeath_to_softcore": {
+    "status": "implemented",
+    "rule": "switch_mode: a living Visitor in town (Pocket Dim or hideout) that is not already softcore becomes soft = true, converted = true. One way only; items untouched. Saved as soft=2 (born softcore is soft=1).",
+    "proximity_check": "None on the server: ACT_MODE calls World::switch_mode directly, so a crafted client can convert from anywhere in town without the Insurance Agent. The 'asked twice' confirmation is client-side.",
+    "records": "Character.converted lets permadeath-only records leave the character out; the character list shows mode 3 for soft=2",
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::switch_mode",
+      "crates/kernel/src/world.rs::World::mode_swapped",
+      "crates/server/src/game.rs::act (ACT_MODE)",
+      "crates/server/src/characters.rs"
+    ],
+    "softcore_to_permadeath": {
+      "status": "unimplemented",
+      "note": "Deliberately absent (directive section 8)."
+    },
+    "history_record": "Only the converted flag; no timestamped entry in a character history (directive section 8 asks to 'record the conversion in character history')."
+  },
+  "bag_lifetimes": {
+    "loot_bags_brown": {
+      "key": "bag_secs",
+      "label": "Bag lifetime",
+      "default": 120,
+      "min": 10,
+      "max": 600,
+      "step": 10,
+      "unit": "seconds",
+      "ref": "crates/shared/src/tune.rs::KNOBS"
+    },
+    "loot_bags_other_colours": "bag_secs x BAG_TTL_LONG / BAG_TTL = x 2.5 (300 s at default)",
+    "death_bags": "PUBLIC_BAG_TTL 300 s, fixed",
+    "bags_per_owner": {
+      "value": 30,
+      "rule": "Older bags are evicted and their coins burned",
+      "ref": "crates/kernel/src/config.rs::BAGS_PER_OWNER"
+    },
+    "coins_in_bags": "Players cannot move coins into a bag (move_item); coins appear in bags only from permadeath drops. Expiry burns bag_coins.",
+    "code_refs": [
+      "crates/kernel/src/world.rs::bag_ttl",
+      "crates/kernel/src/config.rs::BAG_TTL",
+      "crates/kernel/src/config.rs::BAG_TTL_LONG",
+      "crates/kernel/src/world.rs::PUBLIC_BAG_TTL",
+      "crates/kernel/src/world.rs::World::drop_item",
+      "crates/kernel/src/world.rs::World::step (bag expiry)"
+    ]
+  },
+  "reward_multipliers": {
+    "how": "Tune::mode_pct(soft, cat): the mode's category knob, or its 'All rewards' knob while the category is at -5 ('All'); never below 0. Applied once per reward: drops roll keep/extra-copy by loot_category (at most 4 copies), XP in World::kill, amounts of mission/pass/calendar rewards in give_reward.",
+    "storage": "Live knobs in tuning.cfg (server/src/dev.rs::FILE), written by the world an admin is connected to and re-read by every world on the machine",
+    "knobs": [
+      {
+        "key": "pd_all",
+        "tab": "Permadeath",
+        "label": "All rewards",
+        "default": 100,
+        "min": 0,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_xp",
+        "tab": "Permadeath",
+        "label": "Experience",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_gear",
+        "tab": "Permadeath",
+        "label": "Ordinary equipment",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_rare",
+        "tab": "Permadeath",
+        "label": "Rare equipment (T7+)",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_untiered",
+        "tab": "Permadeath",
+        "label": "Untiered equipment",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_set",
+        "tab": "Permadeath",
+        "label": "Set equipment",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_elixirs",
+        "tab": "Permadeath",
+        "label": "Stat elixirs",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_plans",
+        "tab": "Permadeath",
+        "label": "Forge plans",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_gathering",
+        "tab": "Permadeath",
+        "label": "Gathering",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_boss_mats",
+        "tab": "Permadeath",
+        "label": "Boss materials",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_event",
+        "tab": "Permadeath",
+        "label": "Event rewards",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_gold",
+        "tab": "Permadeath",
+        "label": "Currency",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_quest",
+        "tab": "Permadeath",
+        "label": "Quest rewards",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "pd_season",
+        "tab": "Permadeath",
+        "label": "Seasonal rewards",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_all",
+        "tab": "Softcore",
+        "label": "All rewards",
+        "default": 100,
+        "min": 0,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_xp",
+        "tab": "Softcore",
+        "label": "Experience",
+        "default": 50,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 50,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_gear",
+        "tab": "Softcore",
+        "label": "Ordinary equipment",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_rare",
+        "tab": "Softcore",
+        "label": "Rare equipment (T7+)",
+        "default": 25,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 25,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_untiered",
+        "tab": "Softcore",
+        "label": "Untiered equipment",
+        "default": 25,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 25,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_set",
+        "tab": "Softcore",
+        "label": "Set equipment",
+        "default": 25,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 25,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_elixirs",
+        "tab": "Softcore",
+        "label": "Stat elixirs",
+        "default": 25,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 25,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_plans",
+        "tab": "Softcore",
+        "label": "Forge plans",
+        "default": 25,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 25,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_gathering",
+        "tab": "Softcore",
+        "label": "Gathering",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_boss_mats",
+        "tab": "Softcore",
+        "label": "Boss materials",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_event",
+        "tab": "Softcore",
+        "label": "Event rewards",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_gold",
+        "tab": "Softcore",
+        "label": "Currency",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_quest",
+        "tab": "Softcore",
+        "label": "Quest rewards",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      },
+      {
+        "key": "sc_season",
+        "tab": "Softcore",
+        "label": "Seasonal rewards",
+        "default": -5,
+        "min": -5,
+        "max": 1000,
+        "step": 5,
+        "unit": "%",
+        "effective_default_pct": 100,
+        "ref": "crates/shared/src/tune.rs::KNOBS"
+      }
+    ],
+    "code_refs": [
+      "crates/shared/src/tune.rs::Tune::mode_pct",
+      "crates/shared/src/tune.rs::MODE_BASE",
+      "crates/kernel/src/world.rs::World::loot_category",
+      "crates/kernel/src/journeys.rs::World::give_reward",
+      "crates/server/src/dev.rs::LiveStore"
+    ],
+    "not_scaled": "Potions, keys, eggs and tokens other than the Gold Pouch (loot_category returns None for them). The Gold Pouch drop is scaled by the Currency category (M_GOLD); the Elixir of Fortune is not scaled."
+  },
+  "directive_test_matrix_status": {
+    "equipment_swapping_during_death": "Tested (integration.rs per gameplay.md)",
+    "inventory_transfers_during_death": "Tested for drops/swaps; barter/market during death not separately seen",
+    "disconnecting_during_death": "Tested (integration.rs per gameplay.md)",
+    "server_interruption_during_death": "Not tested (gameplay.md says so)",
+    "insurance_conversion": "Tested: conversion leaves items alone",
+    "note": "Statuses taken from docs/gameplay.md; tests not run by this audit."
+  }
+}

@@ -1,0 +1,748 @@
+{
+  "_meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "generated": "2026-12-14",
+    "conventions": "Every value carries kind (configured = constant/data in repo; theoretical = derived by computation from configured values; measured = recorded run result with measured_at; unknown = null). source is 'path::symbol' or 'doc-file#section', relative to LotL/. Gold amounts are in-game coins (town::GOLD_SCALE = 1000 coins per old unit)."
+  },
+  "feats": [
+    {
+      "index": 0,
+      "id": "first-blood",
+      "name": "Slay a boss",
+      "kind": "bosses",
+      "count": 1,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[0]"
+    },
+    {
+      "index": 1,
+      "id": "bosses-100",
+      "name": "Slay 100 bosses",
+      "kind": "bosses",
+      "count": 100,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[1]"
+    },
+    {
+      "index": 2,
+      "id": "bosses-1000",
+      "name": "Slay 1,000 bosses",
+      "kind": "bosses",
+      "count": 1000,
+      "title": "Slayer",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[2]"
+    },
+    {
+      "index": 3,
+      "id": "bosses-10000",
+      "name": "Slay 10,000 bosses",
+      "kind": "bosses",
+      "count": 10000,
+      "title": "Godslayer",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[3]"
+    },
+    {
+      "index": 4,
+      "id": "dungeons-10",
+      "name": "Clear 10 dungeons",
+      "kind": "dungeons",
+      "count": 10,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[4]"
+    },
+    {
+      "index": 5,
+      "id": "dungeons-100",
+      "name": "Clear 100 dungeons",
+      "kind": "dungeons",
+      "count": 100,
+      "title": "Delver",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[5]"
+    },
+    {
+      "index": 6,
+      "id": "dungeons-1000",
+      "name": "Clear 1,000 dungeons",
+      "kind": "dungeons",
+      "count": 1000,
+      "title": "Deepwalker",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[6]"
+    },
+    {
+      "index": 7,
+      "id": "every-dungeon",
+      "name": "Clear every dungeon once",
+      "kind": "different_dungeons",
+      "count": 15,
+      "title": "Wayfarer",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[7]"
+    },
+    {
+      "index": 8,
+      "id": "collect-50",
+      "name": "Find 50 different items",
+      "kind": "collect",
+      "count": 50,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[8]"
+    },
+    {
+      "index": 9,
+      "id": "collect-150",
+      "name": "Find 150 different items",
+      "kind": "collect",
+      "count": 150,
+      "title": "Collector",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[9]"
+    },
+    {
+      "index": 10,
+      "id": "collect-300",
+      "name": "Find 300 different items",
+      "kind": "collect",
+      "count": 300,
+      "title": "Curator",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[10]"
+    },
+    {
+      "index": 11,
+      "id": "collect-500",
+      "name": "Find 500 different items",
+      "kind": "collect",
+      "count": 500,
+      "title": "Archivist",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[11]"
+    },
+    {
+      "index": 12,
+      "id": "made-100",
+      "name": "Make 100 things at your stations",
+      "kind": "made",
+      "count": 100,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[12]"
+    },
+    {
+      "index": 13,
+      "id": "made-2000",
+      "name": "Make 2,000 things at your stations",
+      "kind": "made",
+      "count": 2000,
+      "title": "Artisan",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[13]"
+    },
+    {
+      "index": 14,
+      "id": "plans-1",
+      "name": "Read a forge plan",
+      "kind": "plans",
+      "count": 1,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[14]"
+    },
+    {
+      "index": 15,
+      "id": "plans-5",
+      "name": "Read 5 forge plans",
+      "kind": "plans",
+      "count": 5,
+      "title": "Planwright",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[15]"
+    },
+    {
+      "index": 16,
+      "id": "abyss-10",
+      "name": "Clear The Hollow Throne 10 times",
+      "kind": "dungeon",
+      "count": 10,
+      "of": "abyss-throne",
+      "title": "Abysswalker",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[16]"
+    },
+    {
+      "index": 17,
+      "id": "quarantine-25",
+      "name": "Clear Quarantine Sector 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "quarantine-sector",
+      "title": "Plaguebreaker",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[17]"
+    },
+    {
+      "index": 18,
+      "id": "observatory-25",
+      "name": "Clear Dead Observatory 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "dead-observatory",
+      "title": "Starwatcher",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[18]"
+    },
+    {
+      "index": 19,
+      "id": "convergence-1",
+      "name": "Clear Convergence",
+      "kind": "dungeon",
+      "count": 1,
+      "of": "convergence",
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[19]"
+    },
+    {
+      "index": 20,
+      "id": "convergence-10",
+      "name": "Clear Convergence 10 times",
+      "kind": "dungeon",
+      "count": 10,
+      "of": "convergence",
+      "title": "Unmaker",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[20]"
+    },
+    {
+      "index": 21,
+      "id": "architect-50",
+      "name": "Slay The Architect 50 times",
+      "kind": "boss",
+      "count": 50,
+      "of": "the-architect",
+      "title": "Architect's Bane",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[21]"
+    },
+    {
+      "index": 22,
+      "id": "rank1-5",
+      "name": "Reach mastery rank 1 with 5 classes",
+      "kind": "classes_at_rank",
+      "count": 5,
+      "rank": 1,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[22]"
+    },
+    {
+      "index": 23,
+      "id": "rank1-20",
+      "name": "Reach mastery rank 1 with every class",
+      "kind": "classes_at_rank",
+      "count": 20,
+      "rank": 1,
+      "title": "Jack of All Trades",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[23]"
+    },
+    {
+      "index": 24,
+      "id": "rank5-1",
+      "name": "Reach mastery rank 5 with a class",
+      "kind": "classes_at_rank",
+      "count": 1,
+      "rank": 5,
+      "title": null,
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[24]"
+    },
+    {
+      "index": 25,
+      "id": "rank5-5",
+      "name": "Reach mastery rank 5 with 5 classes",
+      "kind": "classes_at_rank",
+      "count": 5,
+      "rank": 5,
+      "title": "Grandmaster",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[25]"
+    },
+    {
+      "index": 26,
+      "id": "rank5-20",
+      "name": "Reach mastery rank 5 with every class",
+      "kind": "classes_at_rank",
+      "count": 20,
+      "rank": 5,
+      "title": "Paragon",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[26]"
+    },
+    {
+      "index": 27,
+      "id": "master-rogue",
+      "name": "Reach mastery rank 5 as Rogue",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "rogue",
+      "title": "Master Rogue",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[27]"
+    },
+    {
+      "index": 28,
+      "id": "master-wizard",
+      "name": "Reach mastery rank 5 as Wizard",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "wizard",
+      "title": "Master Wizard",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[28]"
+    },
+    {
+      "index": 29,
+      "id": "master-priest",
+      "name": "Reach mastery rank 5 as Priest",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "priest",
+      "title": "Master Priest",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[29]"
+    },
+    {
+      "index": 30,
+      "id": "master-warrior",
+      "name": "Reach mastery rank 5 as Warrior",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "warrior",
+      "title": "Master Warrior",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[30]"
+    },
+    {
+      "index": 31,
+      "id": "master-assassin",
+      "name": "Reach mastery rank 5 as Assassin",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "assassin",
+      "title": "Master Assassin",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[31]"
+    },
+    {
+      "index": 32,
+      "id": "master-necromancer",
+      "name": "Reach mastery rank 5 as Necromancer",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "necromancer",
+      "title": "Master Necromancer",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[32]"
+    },
+    {
+      "index": 33,
+      "id": "master-mage",
+      "name": "Reach mastery rank 5 as Mage",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "mage",
+      "title": "Master Mage",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[33]"
+    },
+    {
+      "index": 34,
+      "id": "master-witch",
+      "name": "Reach mastery rank 5 as Witch",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "witch",
+      "title": "Master Witch",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[34]"
+    },
+    {
+      "index": 35,
+      "id": "master-sorcerer",
+      "name": "Reach mastery rank 5 as Sorcerer",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "sorcerer",
+      "title": "Master Sorcerer",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[35]"
+    },
+    {
+      "index": 36,
+      "id": "master-ninja",
+      "name": "Reach mastery rank 5 as Ninja",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "ninja",
+      "title": "Master Ninja",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[36]"
+    },
+    {
+      "index": 37,
+      "id": "master-bard",
+      "name": "Reach mastery rank 5 as Bard",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "bard",
+      "title": "Master Bard",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[37]"
+    },
+    {
+      "index": 38,
+      "id": "master-summoner",
+      "name": "Reach mastery rank 5 as Summoner",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "summoner",
+      "title": "Master Summoner",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[38]"
+    },
+    {
+      "index": 39,
+      "id": "master-samurai",
+      "name": "Reach mastery rank 5 as Samurai",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "samurai",
+      "title": "Master Samurai",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[39]"
+    },
+    {
+      "index": 40,
+      "id": "master-druid",
+      "name": "Reach mastery rank 5 as Druid",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "druid",
+      "title": "Master Druid",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[40]"
+    },
+    {
+      "index": 41,
+      "id": "master-soldier",
+      "name": "Reach mastery rank 5 as Soldier",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "soldier",
+      "title": "Master Soldier",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[41]"
+    },
+    {
+      "index": 42,
+      "id": "master-sheriff",
+      "name": "Reach mastery rank 5 as Sheriff",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "sheriff",
+      "title": "Master Sheriff",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[42]"
+    },
+    {
+      "index": 43,
+      "id": "master-archer",
+      "name": "Reach mastery rank 5 as Archer",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "archer",
+      "title": "Master Archer",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[43]"
+    },
+    {
+      "index": 44,
+      "id": "master-knight",
+      "name": "Reach mastery rank 5 as Knight",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "knight",
+      "title": "Master Knight",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[44]"
+    },
+    {
+      "index": 45,
+      "id": "master-paladin",
+      "name": "Reach mastery rank 5 as Paladin",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "paladin",
+      "title": "Master Paladin",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[45]"
+    },
+    {
+      "index": 46,
+      "id": "master-death-knight",
+      "name": "Reach mastery rank 5 as Death Knight",
+      "kind": "class_rank",
+      "count": 5,
+      "of": "death-knight",
+      "title": "Master Death Knight",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[46]"
+    },
+    {
+      "index": 47,
+      "id": "grove-25",
+      "name": "Clear Primordial Grove 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "primordial-grove",
+      "title": "Wildborn",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[47]"
+    },
+    {
+      "index": 48,
+      "id": "first-beast-50",
+      "name": "Slay The First Beast 50 times",
+      "kind": "boss",
+      "count": 50,
+      "of": "the-first-beast",
+      "title": "Beastbane",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[48]"
+    },
+    {
+      "index": 49,
+      "id": "keep-25",
+      "name": "Clear Crownless Keep 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "crownless-keep",
+      "title": "Kingmaker",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[49]"
+    },
+    {
+      "index": 50,
+      "id": "fallen-king-50",
+      "name": "Slay The Fallen King 50 times",
+      "kind": "boss",
+      "count": 50,
+      "of": "the-fallen-king",
+      "title": "Regicide",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[50]"
+    },
+    {
+      "index": 51,
+      "id": "breach-25",
+      "name": "Clear Titan's Breach 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "titans-breach",
+      "title": "Titanbreaker",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[51]"
+    },
+    {
+      "index": 52,
+      "id": "korrgath-50",
+      "name": "Slay Korrgath 50 times",
+      "kind": "boss",
+      "count": 50,
+      "of": "korrgath",
+      "title": "Giantsbane",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[52]"
+    },
+    {
+      "index": 53,
+      "id": "court-25",
+      "name": "Clear The Dread Court 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "dread-court",
+      "title": "Unbowed",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[53]"
+    },
+    {
+      "index": 54,
+      "id": "sovereign-50",
+      "name": "Slay the Enthroned Sovereign 50 times",
+      "kind": "boss",
+      "count": 50,
+      "of": "dread-sovereign-enthroned",
+      "title": "Dreadbane",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[54]"
+    },
+    {
+      "index": 55,
+      "id": "foundry-25",
+      "name": "Clear The Prime Foundry 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "prime-foundry",
+      "title": "Forgebreaker",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[55]"
+    },
+    {
+      "index": 56,
+      "id": "golem-prime-50",
+      "name": "Slay the Heart of the Forge 50 times",
+      "kind": "boss",
+      "count": 50,
+      "of": "golem-prime-forge",
+      "title": "Scrapper",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[56]"
+    },
+    {
+      "index": 57,
+      "id": "hall-25",
+      "name": "Clear Rimefather's Hall 25 times",
+      "kind": "dungeon",
+      "count": 25,
+      "of": "rimefathers-hall",
+      "title": "Winterborn",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[57]"
+    },
+    {
+      "index": 58,
+      "id": "rimefather-50",
+      "name": "Slay Rimefather 50 times",
+      "kind": "boss",
+      "count": 50,
+      "of": "rimefather-enthroned",
+      "title": "Thawbringer",
+      "kind_of_value": "configured",
+      "source": "content/world.json::feats[58]"
+    }
+  ],
+  "feat_count": {
+    "value": 59,
+    "kind": "configured",
+    "source": "content/world.json::feats"
+  },
+  "titled_feat_count": {
+    "value": 50,
+    "kind": "theoretical",
+    "source": "content/world.json::feats",
+    "note": "rows with a title field"
+  },
+  "max_feats": {
+    "value": 250,
+    "kind": "configured",
+    "source": "crates/shared/src/feat.rs::MAX_FEATS"
+  },
+  "feat_kinds": {
+    "value": [
+      "boss",
+      "dungeon",
+      "bosses",
+      "dungeons",
+      "different_dungeons",
+      "collect",
+      "made",
+      "plans",
+      "class_rank",
+      "classes_at_rank"
+    ],
+    "kind": "configured",
+    "source": "crates/shared/src/feat.rs::KINDS"
+  },
+  "feat_rewards": {
+    "value": "title name only; no feat grants a stat, gold or item",
+    "kind": "configured",
+    "source": "crates/shared/src/feat.rs",
+    "note": "titles are the only cosmetic reward in the game"
+  },
+  "doc_drift": [
+    {
+      "doc": "docs/gameplay.md",
+      "claim": "51 feat rows / 42 titles",
+      "actual": "59 rows / 50 titles",
+      "kind": "theoretical",
+      "source": "content/world.json::feats"
+    },
+    {
+      "doc": "docs/roadmap.md",
+      "claim": "47 feats / 31 titles",
+      "actual": "59 rows / 50 titles",
+      "kind": "theoretical",
+      "source": "content/world.json::feats"
+    }
+  ],
+  "mastery": {
+    "rank_thresholds_points": {
+      "value": [
+        100,
+        400,
+        1200,
+        3000,
+        7500
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs::MASTERY_RANKS"
+    },
+    "points_per_boss_kill": {
+      "value": "danger x 1",
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs::MASTERY_PER_DANGER"
+    },
+    "points_per_dungeon_clear": {
+      "value": "danger x 2",
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs::MASTERY_CLEAR_BONUS / crates/kernel/src/journeys.rs::legacy_clear"
+    },
+    "rank_rewards": {
+      "value": [
+        "+10 HP",
+        "+10 MP",
+        "+1 ATT",
+        "+1 DEF",
+        "+1 SPD"
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs::MASTERY_REWARDS",
+      "note": "one per rank, per class"
+    },
+    "measured_sample": {
+      "value": "6 realm bosses killed by one Knight -> 34 mastery points",
+      "kind": "measured",
+      "source": "crates/kernel/tests/legacy.rs",
+      "measured_at": "test fixture (deterministic test, not live play)"
+    },
+    "testers_excluded": {
+      "value": true,
+      "kind": "configured",
+      "source": "crates/shared/src/legacy.rs"
+    }
+  },
+  "collection_log": {
+    "value": "Legacy.items counts distinct designs dropped; feats collect 50/150/300/500",
+    "kind": "configured",
+    "source": "crates/shared/src/legacy.rs::Legacy.items / content/world.json::feats[8..11]"
+  }
+}

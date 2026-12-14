@@ -1,0 +1,506 @@
+{
+  "_meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "generated": "2026-12-14",
+    "conventions": "Every value carries kind (configured = constant/data in repo; theoretical = derived by computation from configured values; measured = recorded run result with measured_at; unknown = null). source is 'path::symbol' or 'doc-file#section', relative to LotL/. Gold amounts are in-game coins (town::GOLD_SCALE = 1000 coins per old unit)."
+  },
+  "daily_missions": {
+    "value": 3,
+    "kind": "configured",
+    "source": "crates/shared/src/journey.rs::MISSIONS"
+  },
+  "rerolls_per_day": {
+    "value": 1,
+    "kind": "configured",
+    "source": "crates/shared/src/journey.rs::REROLLS"
+  },
+  "band_formula": {
+    "value": "clamp(1 + (level-1)/2, 1, 10)",
+    "kind": "configured",
+    "source": "crates/shared/src/journey.rs::band"
+  },
+  "kinds": {
+    "M_KILL": {
+      "value": "kill 12 + 3b + 0..8 monsters (below(r,9))",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::roll_mission"
+    },
+    "M_ELITE": {
+      "value": "band >= 3; kill 1 + b/5 elites",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::roll_mission"
+    },
+    "M_BRING": {
+      "value": "bring herb 20+5b / ore 15+4b / essence 3+b (essence only band>=3)",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::roll_mission"
+    },
+    "M_GEAR": {
+      "value": "bring 1 gear of tier ceil(band/2) clamped 1..10",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::roll_mission"
+    },
+    "M_CLEAR": {
+      "value": "clear one of the top 3 eligible dungeons with tier <= band+1, not legendary, not event (overgrown allowed); need 1 + 0..1, +1 if dungeon tier + 3 <= band",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::roll_mission"
+    },
+    "fallback": {
+      "value": "bring herb 20+5b",
+      "kind": "configured",
+      "source": "crates/kernel/src/journeys.rs::roll_mission"
+    }
+  },
+  "pick_weights_of_9": {
+    "value": {
+      "kill": 3,
+      "elite": 1,
+      "bring": 2,
+      "gear": 1,
+      "clear": 2
+    },
+    "kind": "configured",
+    "source": "crates/kernel/src/journeys.rs::roll_mission",
+    "note": "below(r,9): 0-2 kill, 3 elite, 4-5 bring, 6 gear, 7-8 clear"
+  },
+  "reward_per_mission": {
+    "gold": {
+      "value": 4000,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::MISSION_GOLD"
+    },
+    "xp_pct_of_current_level_need": {
+      "value": 25,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::mission_reward"
+    },
+    "pass_points": {
+      "value": 100,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_MISSION"
+    }
+  },
+  "all_three_bonus": {
+    "gold": {
+      "value": 4000,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::BONUS"
+    },
+    "item": {
+      "value": "1 key for your level (KEY_FOR_LEVEL)",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::BONUS",
+      "note": "at level 15+ this key is an unusable overgrown key, see events.json unobtainable_items"
+    },
+    "pass_points": {
+      "value": 200,
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_BONUS"
+    }
+  },
+  "gold_per_day_max": {
+    "value": 16000,
+    "kind": "theoretical",
+    "source": "crates/shared/src/journey.rs::MISSION_GOLD",
+    "note": "3 x 4K + 4K bonus"
+  },
+  "gold_cap_per_month": {
+    "value": 500000,
+    "kind": "configured",
+    "source": "crates/shared/src/journey.rs::MISSIONS_GOLD_MONTH",
+    "note": "a 31-day month pays 496K"
+  },
+  "pass_points_per_day_from_missions": {
+    "value": 500,
+    "kind": "theoretical",
+    "source": "crates/shared/src/journey.rs::PASS_MISSION / PASS_BONUS"
+  },
+  "claim_npc": {
+    "value": "Wayfinder at (0,11)",
+    "kind": "configured",
+    "source": "crates/shared/src/town.rs::WAYFINDER"
+  },
+  "tune_knob": {
+    "value": "tune::M_QUEST scales mission rewards",
+    "kind": "configured",
+    "source": "crates/shared/src/tune.rs"
+  },
+  "per_band": {
+    "value": [
+      {
+        "band": 1,
+        "levels": [
+          1,
+          2
+        ],
+        "kill_need_range": [
+          15,
+          23
+        ],
+        "elite_need": null,
+        "bring_need": {
+          "herb": 25,
+          "ore": 19,
+          "essence": null
+        },
+        "gear_tier": 1,
+        "clear_dungeon_max_tier": 2,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            6,
+            1
+          ],
+          "clear": [
+            0,
+            0,
+            3
+          ],
+          "gear": [
+            0,
+            0,
+            1
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [8, 5, 1]"
+        }
+      },
+      {
+        "band": 2,
+        "levels": [
+          3,
+          4
+        ],
+        "kill_need_range": [
+          18,
+          26
+        ],
+        "elite_need": null,
+        "bring_need": {
+          "herb": 30,
+          "ore": 23,
+          "essence": null
+        },
+        "gear_tier": 1,
+        "clear_dungeon_max_tier": 3,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            8,
+            2
+          ],
+          "clear": [
+            0,
+            0,
+            4
+          ],
+          "gear": [
+            0,
+            0,
+            2
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [10, 6, 2]"
+        }
+      },
+      {
+        "band": 3,
+        "levels": [
+          5,
+          6
+        ],
+        "kill_need_range": [
+          21,
+          29
+        ],
+        "elite_need": 1,
+        "bring_need": {
+          "herb": 35,
+          "ore": 27,
+          "essence": 6
+        },
+        "gear_tier": 2,
+        "clear_dungeon_max_tier": 4,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            10,
+            2
+          ],
+          "clear": [
+            0,
+            0,
+            5
+          ],
+          "gear": [
+            0,
+            0,
+            2
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [12, 7, 2]"
+        }
+      },
+      {
+        "band": 4,
+        "levels": [
+          7,
+          8
+        ],
+        "kill_need_range": [
+          24,
+          32
+        ],
+        "elite_need": 1,
+        "bring_need": {
+          "herb": 40,
+          "ore": 31,
+          "essence": 7
+        },
+        "gear_tier": 2,
+        "clear_dungeon_max_tier": 5,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            12,
+            3
+          ],
+          "clear": [
+            0,
+            0,
+            6
+          ],
+          "gear": [
+            0,
+            0,
+            3
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [14, 8, 3]"
+        }
+      },
+      {
+        "band": 5,
+        "levels": [
+          9,
+          10
+        ],
+        "kill_need_range": [
+          27,
+          35
+        ],
+        "elite_need": 2,
+        "bring_need": {
+          "herb": 45,
+          "ore": 35,
+          "essence": 8
+        },
+        "gear_tier": 3,
+        "clear_dungeon_max_tier": 6,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            14,
+            3
+          ],
+          "clear": [
+            0,
+            0,
+            7
+          ],
+          "gear": [
+            0,
+            0,
+            3
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [16, 9, 3]"
+        }
+      },
+      {
+        "band": 6,
+        "levels": [
+          11,
+          12
+        ],
+        "kill_need_range": [
+          30,
+          38
+        ],
+        "elite_need": 2,
+        "bring_need": {
+          "herb": 50,
+          "ore": 39,
+          "essence": 9
+        },
+        "gear_tier": 3,
+        "clear_dungeon_max_tier": 7,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            16,
+            4
+          ],
+          "clear": [
+            0,
+            0,
+            8
+          ],
+          "gear": [
+            0,
+            0,
+            4
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [18, 10, 4]"
+        }
+      },
+      {
+        "band": 7,
+        "levels": [
+          13,
+          14
+        ],
+        "kill_need_range": [
+          33,
+          41
+        ],
+        "elite_need": 2,
+        "bring_need": {
+          "herb": 55,
+          "ore": 43,
+          "essence": 10
+        },
+        "gear_tier": 4,
+        "clear_dungeon_max_tier": 8,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            18,
+            4
+          ],
+          "clear": [
+            0,
+            0,
+            9
+          ],
+          "gear": [
+            0,
+            0,
+            4
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [20, 11, 4]"
+        }
+      },
+      {
+        "band": 8,
+        "levels": [
+          15,
+          16
+        ],
+        "kill_need_range": [
+          36,
+          44
+        ],
+        "elite_need": 2,
+        "bring_need": {
+          "herb": 60,
+          "ore": 47,
+          "essence": 11
+        },
+        "gear_tier": 4,
+        "clear_dungeon_max_tier": 9,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            20,
+            5
+          ],
+          "clear": [
+            0,
+            0,
+            10
+          ],
+          "gear": [
+            0,
+            0,
+            5
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [22, 12, 5]"
+        }
+      },
+      {
+        "band": 9,
+        "levels": [
+          17,
+          18
+        ],
+        "kill_need_range": [
+          39,
+          47
+        ],
+        "elite_need": 2,
+        "bring_need": {
+          "herb": 65,
+          "ore": 51,
+          "essence": 12
+        },
+        "gear_tier": 5,
+        "clear_dungeon_max_tier": 10,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            22,
+            5
+          ],
+          "clear": [
+            0,
+            0,
+            11
+          ],
+          "gear": [
+            0,
+            0,
+            5
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [24, 13, 5]"
+        }
+      },
+      {
+        "band": 10,
+        "levels": [
+          19,
+          20
+        ],
+        "kill_need_range": [
+          42,
+          50
+        ],
+        "elite_need": 3,
+        "bring_need": {
+          "herb": 70,
+          "ore": 55,
+          "essence": 13
+        },
+        "gear_tier": 5,
+        "clear_dungeon_max_tier": 11,
+        "reward_materials": {
+          "kill_or_elite": [
+            0,
+            24,
+            6
+          ],
+          "clear": [
+            0,
+            0,
+            12
+          ],
+          "gear": [
+            0,
+            0,
+            6
+          ],
+          "bring": "pays back the two materials not brought: herb 6+2b, ore 4+b, essence 1+b/2 -> [26, 14, 6]"
+        }
+      }
+    ],
+    "kind": "theoretical",
+    "source": "crates/shared/src/journey.rs::mission_reward / crates/kernel/src/journeys.rs::roll_mission",
+    "note": "computed from formulas; elite/essence null where band too low"
+  }
+}

@@ -1,0 +1,385 @@
+{
+  "meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "audited_on": "2026-12-14",
+    "method": "Static reading of the source at the pinned commit; no code was run. Paths are relative to LotL/."
+  },
+  "overview": {
+    "summary": "OSRS Grand Exchange style order book (Exchange) inside each World. Offers escrow on placing, match immediately at the resting offer's price (best price, then oldest), keep trading while the owner is offline, and wait in the slot to be collected. A second, older order book (kernel/src/market.rs, Market) only remains for residents' learned prices and the conservation audit; nothing places orders in it any more.",
+    "code_refs": [
+      "crates/kernel/src/exchange.rs::Exchange",
+      "crates/kernel/src/world.rs::World::trade",
+      "crates/kernel/src/market.rs::Market"
+    ],
+    "scope": "One Exchange per World (per server process). An account's offers live in the world that holds the account and travel with it (World::evict withdraws them, World::restore_trade puts them into the next world's books). guides.tsv is per world data folder. So listings are shared by every player on the same world, not across worlds.",
+    "scope_refs": [
+      "crates/kernel/src/world.rs::World::evict",
+      "crates/kernel/src/world.rs::World::restore_trade",
+      "crates/server/src/store.rs"
+    ],
+    "where": "Command::Offer, AbortOffer and Collect run only in town (Pocket Dim or the hideout); unlike the bank commands, no proximity check to the Market stall (town::EXCHANGE) is made.",
+    "where_refs": [
+      "crates/kernel/src/world.rs::World::apply (in_town gate for trade commands)",
+      "crates/kernel/src/world.rs::World::trade"
+    ]
+  },
+  "offer_slots": {
+    "value": 12,
+    "ref": "crates/shared/src/town.rs::OFFER_SLOTS"
+  },
+  "listing_creation": {
+    "command": "Command::Offer { slot, code, buy, qty, price } from TR_OFFER (server/src/game.rs::trade); residents also via Command::Place for stackables",
+    "steps": [
+      "Residents' buy offers are refused (only Visitors may buy)",
+      "code = town::plain(code)",
+      "Buy qty is cut to the remaining buy room (town::buy_limit x buy_limits knob %, at least 1)",
+      "slot 255 = first free slot; refused if the slot is used, the code is not tradeable, qty is 0 or above MAX_QTY, or price <= 0 or above MAX_PRICE",
+      "Escrow is taken (see currency_escrow / item_escrow); if the seller lacks the goods or the buyer the gold, nothing happens",
+      "Buy limit counted (count_bought), guide seeded (seed_guide), Exchange::place matches at once and rests the rest; tax burned"
+    ],
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::trade (Command::Offer)",
+      "crates/kernel/src/exchange.rs::Exchange::place",
+      "crates/server/src/game.rs::trade"
+    ],
+    "note": "World::trade ignores the Result of Exchange::place (let _ =). Its pre-checks mirror place's, so escrow is not stranded today, but nothing enforces that they stay in step."
+  },
+  "plain_listings_enchantment_removal": {
+    "rule": "Gear is listed as item::plain_gear: base id (with its page), weapon variant and tier byte kept; rarity and every enchantment (including uniques) wiped. A material stack lists as its stackable code; an ore/ingot/coal/fish/food stack as its single base item.",
+    "which_copy_is_taken": "The copy the player picked first, then the plainest (lowest rarity), then by pack slot",
+    "consequence": "Listing an enchanted or rare item destroys its rolls: the seller is paid at the plain price set by the market, the buyer receives a plain Common copy. Item instance identity ends at listing; a bought copy gets a new id (copies.rs).",
+    "code_refs": [
+      "crates/shared/src/item.rs::plain_gear",
+      "crates/shared/src/town.rs::plain",
+      "crates/kernel/src/world.rs::World::trade (Command::Offer)",
+      "crates/kernel/src/copies.rs"
+    ]
+  },
+  "item_standardization": "Every listing of a thing has the same code (town::plain), so all offers for it are fungible and share one book; Exchange::restore also re-plains codes from saves.",
+  "item_standardization_refs": [
+    "crates/shared/src/town.rs::plain",
+    "crates/kernel/src/exchange.rs::Exchange::restore"
+  ],
+  "price_precision": {
+    "unit": "whole gold per item, i64 in the kernel; u32 on the wire (TradeReq.price)",
+    "min": 1,
+    "max": 2000000000,
+    "refs": [
+      "crates/shared/src/town.rs::MAX_PRICE",
+      "crates/protocol/src/trade.rs::TradeReq"
+    ]
+  },
+  "max_qty": {
+    "value": 10000,
+    "ref": "crates/shared/src/town.rs::MAX_QTY"
+  },
+  "max_balances": "Bank i64 without a cap; pack coin stacks COIN_MAX each (gold_sources.json currency). Takings are paid to the bank on Collect, so a sale can never overflow a pack stack.",
+  "currency_escrow": {
+    "rule": "A buy offer takes price x qty from the purse (bank first, then pack coins, all-or-nothing, Character::pay) when placed. Held as Offer.held_gold until it trades; a buyer whose limit is above the trade price gets the difference back in the slot.",
+    "code_refs": [
+      "crates/kernel/src/world.rs::Character::pay",
+      "crates/kernel/src/exchange.rs::Offer::held_gold",
+      "crates/kernel/src/exchange.rs::Exchange::fill"
+    ]
+  },
+  "item_escrow": {
+    "rule": "A sell offer removes the goods when placed: herb/ore/essence via take_stock, health potions from the quick slots, ores/ingots/fish/food via id_out from pack stacks, eggs from the egg basket, gear and other single items from pack slots. Worn and banked items cannot be listed directly.",
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::trade (Command::Offer)",
+      "crates/kernel/src/exchange.rs::Offer::held_items"
+    ]
+  },
+  "matching": {
+    "rule": "Price-time priority; trade at the resting offer's price; own offers match each other; paused owners' resting offers are skipped",
+    "atomicity": "Exchange::fill updates both offers, the tax and the guide in one call inside the single-threaded World::step; settlement into purses happens later on Collect, so there is no half-settled trade.",
+    "code_refs": [
+      "crates/kernel/src/exchange.rs::Exchange::fill",
+      "crates/kernel/src/world.rs::World::step"
+    ]
+  },
+  "cancellation_abort": {
+    "rule": "AbortOffer: the untraded remainder goes back into the slot (gold for a buy at the offer's limit price, goods for a sell), the offer is marked aborted and leaves the book; the unfilled buy quantity is taken off the buy-limit count. Nothing returns to the purse until Collect.",
+    "code_refs": [
+      "crates/kernel/src/exchange.rs::Exchange::abort",
+      "crates/kernel/src/world.rs::World::trade (Command::AbortOffer)"
+    ]
+  },
+  "completed_transactions_collect": {
+    "rule": "Collect takes all waiting coins (to the bank) and as many goods as there is room for (pack slots, stack room, quick slots, egg basket up to 30); the rest keeps waiting. The slot frees itself when the offer is no longer live and holds nothing. TR_COLLECT with slot 255 collects every slot.",
+    "code_refs": [
+      "crates/kernel/src/exchange.rs::Exchange::collect",
+      "crates/kernel/src/world.rs::World::trade (Command::Collect)",
+      "crates/server/src/game.rs::trade"
+    ]
+  },
+  "refund_behaviour": [
+    "Buyer price improvement: (limit - trade price) x qty waits in the slot (Exchange::fill)",
+    "Abort: remainder waits in the slot (Exchange::abort)",
+    "Legacy resident Market orders: expired after ORDER_TTL (600 s) and refunded (World::refund)",
+    "No automatic refund on offline/paused offers; they stay in escrow",
+    "Restore failures: a saved offer that cannot be restored (slot taken, untradeable code, unreadable) is dropped with its escrow (World::restore_trade, persist::parse -> exchange::offer_parse)"
+  ],
+  "refund_refs": [
+    "crates/kernel/src/exchange.rs::Exchange::fill",
+    "crates/kernel/src/exchange.rs::Exchange::abort",
+    "crates/kernel/src/world.rs::World::refund",
+    "crates/kernel/src/config.rs::ORDER_TTL",
+    "crates/kernel/src/world.rs::World::restore_trade",
+    "crates/kernel/src/exchange.rs::offer_parse"
+  ],
+  "tax": {
+    "formula": "min(floor(price x pct / 100), 5,000,000) x qty, at the trade price, paid by the seller (deducted from the seller's takings)",
+    "pct_default": 2,
+    "knob": {
+      "key": "tax",
+      "label": "Market tax",
+      "default": 2,
+      "min": 0,
+      "max": 50,
+      "step": 1,
+      "ref": "crates/shared/src/tune.rs::KNOBS"
+    },
+    "rounding": "Down, per item",
+    "minimum": "None explicit; at 2% anything under 50 gold pays 0",
+    "cap": {
+      "value": 5000000,
+      "per": "item",
+      "ref": "crates/shared/src/town.rs::EXCHANGE_TAX_CAP"
+    },
+    "destination": "Burned (ledger.gold_burned)",
+    "mode_specific": false,
+    "code_refs": [
+      "crates/shared/src/town.rs::tax_at",
+      "crates/shared/src/town.rs::tax",
+      "crates/kernel/src/exchange.rs::Exchange::fill",
+      "crates/kernel/src/world.rs::World::set_tune"
+    ],
+    "docs_check": "economy.md says 'none under 50 gold' - true only as a consequence of flooring at 2%."
+  },
+  "persistence": {
+    "offers": "In each character's save line as offers=slot@code:buy:qty:done:price:value:gold:items:aborted;... inside the account file <accounts>/characters/<account>.tsv (shared by every world on the machine).",
+    "buy_limits_and_away_time": "market=away;code:start:count,... field (unix times), restored so windows and time away keep counting while the server is down.",
+    "guides": "data/<world>/guides.tsv, code<TAB>price per line, separate saver thread, same 20 s cadence; not part of the journalled batch.",
+    "when": "Every 20 s (TICK_HZ x 20), about 3 s before an announced restart, and right after any permadeath (save_now).",
+    "format_and_atomicity": "Whole files written to .tmp and renamed; all accounts the world holds go out as one batch through a journal (characters/journal/<world>.batch) that Store::recover finishes or drops at the next start.",
+    "not_persisted": "Order-book ordering beyond what restore rebuilds, Book.last/volume, Exchange.traded and Exchange.taxed, paused flags (recomputed within 60 s), legacy Market (resident) orders (folded back into bank/inventory when saving: save_line).",
+    "code_refs": [
+      "crates/server/src/persist.rs::line",
+      "crates/kernel/src/exchange.rs::offer_text",
+      "crates/kernel/src/exchange.rs::offer_parse",
+      "crates/kernel/src/world.rs::World::market_field",
+      "crates/kernel/src/world.rs::World::restore_market",
+      "crates/kernel/src/world.rs::World::guides_text",
+      "crates/kernel/src/world.rs::World::restore_guides",
+      "crates/server/src/game.rs::run (20 s save)",
+      "crates/server/src/game.rs::save_line",
+      "crates/server/src/store.rs::Store::saver",
+      "crates/server/src/store.rs::Store::recover"
+    ]
+  },
+  "duplicate_prevention": [
+    "Escrow is taken before an offer exists (World::trade)",
+    "Every coin is minted or burned only through World.ledger; World::audit checks holdings (purses, bag coins, legacy Market escrow, Exchange held gold and stacks) against minted - burned; harness audit runs in tests",
+    "An account is held by one world at a time (store.rs holder line, wants/hand-over under a lock)",
+    "Saves are journalled whole-file batches",
+    "Gear instance ids (copies.rs) with quarantine of duplicates found in saves (Store::duplicate_ids, items.log). The Market itself holds no instances: listing ends an id, buying mints a new one"
+  ],
+  "duplicate_prevention_refs": [
+    "crates/kernel/src/world.rs::World::audit",
+    "crates/kernel/src/world.rs::Ledger",
+    "crates/server/src/store.rs::Store::duplicate_ids",
+    "crates/kernel/src/copies.rs"
+  ],
+  "recovery_after_crash": {
+    "rule": "On restart Store::recover completes an interrupted journal batch (or drops one cut short); characters are restored from the last batch. Offers are put back as saved (Exchange::restore): live ones rest in the book again WITHOUT matching; anything they had waiting stays waiting. Trades made after the last batch are lost for both sides together, since every held account is in the same snapshot.",
+    "max_loss_window_secs": 20,
+    "paused_after_restart": "Paused flags are not saved; offers of long-away players are unpaused until the 60 s check runs again (they still only trade if a new incoming order reaches them).",
+    "code_refs": [
+      "crates/server/src/store.rs::Store::recover",
+      "crates/kernel/src/exchange.rs::Exchange::restore",
+      "crates/kernel/src/world.rs::World::restore_trade",
+      "crates/kernel/src/world.rs::World::step (pause check every 60 s)"
+    ],
+    "tests": "consolidated-requirements.md Register 3 #20 says interruption tests per transaction type (Market purchase and cancellation) are still open."
+  },
+  "admin_transactions": {
+    "status": "unimplemented",
+    "detail": "No admin request touches the Exchange (no admin cancel, refund, listing removal or price set). Admins can give gold (AD_GOLD) and items (AD_GIVE/AD_ITEM) directly.",
+    "code_refs": [
+      "crates/server/src/game.rs::admin_request"
+    ]
+  },
+  "transaction_history": {
+    "status": "unimplemented",
+    "detail": "No per-trade record is kept or written. What exists: each Offer's running value/done (average price), Book.last and Book.volume since server start (board), Exchange.traded totals, econ market_units/market_gold per mode in economy.tsv every 600 s, and items.log 'gone'/'made' instance events at listing/collect.",
+    "code_refs": [
+      "crates/kernel/src/exchange.rs::Offer",
+      "crates/kernel/src/exchange.rs::Exchange::board",
+      "crates/kernel/src/econ.rs::Counts",
+      "crates/server/src/game.rs::item_log_text"
+    ]
+  },
+  "price_history_and_guides": {
+    "price_history": {
+      "status": "unimplemented",
+      "detail": "No price history is stored (economy.md: not needed, Austin 2026-12-12)."
+    },
+    "guide_seed": "First time a code is offered: town::price_in(code) (its default worth), at least 1 (World::seed_guide). A trade only nudges an existing guide.",
+    "per_trade_nudge": "guide += clamp((price - guide)/10, -max(guide/20,1), +max(guide/20,1)); a zero step moves 1 toward the price (exchange::nudge). Not clamped to the 1/4..4x band.",
+    "drift": "Every drift_secs (knob, default 300 s, 30..3600) for every code that has a guide: n = g + (default - g)/50 + g x 2 x (bids - asks) / (100 x (bids + asks)), where bids/asks are open quantities; clamped to [max(default/4, 1), default x 4] (Exchange::drift)",
+    "file": "data/<world>/guides.tsv (code<TAB>price); restore re-plains codes and keeps only tradeable codes with p > 0",
+    "who_uses_it": "Residents price their sell offers at the guide (Brain::trade_goods); client shows it",
+    "code_refs": [
+      "crates/kernel/src/exchange.rs::nudge",
+      "crates/kernel/src/exchange.rs::Exchange::drift",
+      "crates/kernel/src/world.rs::World::seed_guide",
+      "crates/kernel/src/world.rs::World::restore_guides",
+      "crates/shared/src/tune.rs::KNOBS (drift_secs)"
+    ],
+    "docs_check": "economy.md: 'each trade pulls it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more waiting and 1/50 back toward the default, clamped 1/4..4x' - matches, except the clamp applies only in drift."
+  },
+  "circulating_supply_tracking": {
+    "gold": "World::money_supply() = gold_minted - gold_burned; World::audit proves it equals holdings. Not written to disk.",
+    "items": "econ gear_held per mode: pieces of gear worn, carried and banked by non-tester players' characters in this world (excludes gear in Market escrow, in bags and held by residents); written to economy.tsv every 600 s.",
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::money_supply",
+      "crates/kernel/src/world.rs::World::audit",
+      "crates/kernel/src/econ.rs::World::gear_held",
+      "crates/server/src/game.rs::run (economy.tsv every 600 s)"
+    ]
+  },
+  "buy_limits": {
+    "table": {
+      "pet egg (by rarity)": 10,
+      "health potion (stackable 3)": 500,
+      "herb / ore / essence (stackable 0-2)": 2000,
+      "RESOURCE (ores, ingots, coal, fish)": 2000,
+      "FOOD": 200,
+      "KEY": 25,
+      "RECALL": 25,
+      "POTION items": 100,
+      "TOKEN (Gold Pouch, Bank Expansion)": 2,
+      "ELIXIR": 40,
+      "everything else (gear, plans, ...)": 8
+    },
+    "scaling_knob": {
+      "key": "buy_limits",
+      "label": "Buy limits",
+      "default": 100,
+      "min": 10,
+      "max": 1000,
+      "unit": "%",
+      "result_min": 1
+    },
+    "window_knob": {
+      "key": "buy_hours",
+      "label": "Buy limit window",
+      "default": 4,
+      "min": 1,
+      "max": 48,
+      "unit": "hours"
+    },
+    "window_type": "Fixed window starting at the first counted buy; reset when a buy comes after start + window",
+    "counted": "At placement (requested qty after the cut); an abort gives back the unfilled part",
+    "scope": "Per character id, but moved and added up with the purse (Exchange::move_limits), so effectively per account; persisted in market=",
+    "sell_limits": "None",
+    "code_refs": [
+      "crates/shared/src/town.rs::buy_limit",
+      "crates/kernel/src/exchange.rs::Exchange::buy_room",
+      "crates/kernel/src/exchange.rs::Exchange::count_bought",
+      "crates/kernel/src/exchange.rs::Exchange::move_limits",
+      "crates/kernel/src/world.rs::World::buy_window"
+    ]
+  },
+  "paused_offers": {
+    "rule": "A character offline for OFFERS_PAUSE_AFTER (3 days) has its offers paused (checked every 60 s): they stay in the book but are skipped when matching. Coming back online (World::set_online) resumes them and they match at once; the tax is burned there.",
+    "code_refs": [
+      "crates/kernel/src/config.rs::OFFERS_PAUSE_AFTER",
+      "crates/kernel/src/exchange.rs::Exchange::set_paused",
+      "crates/kernel/src/world.rs::World::set_online"
+    ]
+  },
+  "residents": {
+    "rules": [
+      "Residents never buy: World::trade refuses a non-Visitor buy offer",
+      "They sell surplus herbs/ore/essence/potions (Command::Place), eggs and pack loot (gear, keys, tokens) at the current guide price (Brain::enter_trade, Brain::trade_goods)",
+      "Each town visit they abort every offer and collect (World::settle_offers); gear in the pack is worn if better",
+      "Their tax is burned like anyone's; their activity is excluded from econ statistics"
+    ],
+    "code_refs": [
+      "crates/kernel/src/world.rs::World::trade (Command::Offer)",
+      "crates/kernel/src/world.rs::World::settle_offers",
+      "crates/kernel/src/brain.rs::Brain::trade_goods",
+      "crates/kernel/src/brain.rs::Brain::enter_trade"
+    ]
+  },
+  "player_to_player_trading": {
+    "where": "Pocket Dim only (not the hideout), both online, alive Visitors; ask from 16 tiles, opens within 3, closes beyond 3",
+    "slots": 12,
+    "what": "Any non-empty pack item, coins included (coin stacks merge on arrival); no worn or banked items; no tradeability filter",
+    "accept": "An accept must name the current offer revision; any change clears both accepts; both accepted -> barter_finish swaps everything or, if either side lacks room, un-accepts",
+    "tax": "None; nothing minted or burned",
+    "ends": "Leaving Pocket Dim, logout, death, distance, decline",
+    "code_refs": [
+      "crates/kernel/src/barter.rs::BARTER_SLOTS",
+      "crates/kernel/src/barter.rs::BARTER_REACH",
+      "crates/kernel/src/barter.rs::ASK_REACH",
+      "crates/kernel/src/barter.rs::World::barter_check",
+      "crates/kernel/src/barter.rs::World::barter_finish",
+      "crates/kernel/src/barter.rs::World::barter_step"
+    ],
+    "risk": "barter_finish takes whatever is in each offered pack slot at that moment and only debug_asserts it equals what was offered. barter_step (which detects a changed slot and resets accepts) runs after all commands of a tick, so a MoveItem and the final BarterAccept sent in the same tick appear to let a player pull or swap an offered item after the other side accepted. Not confirmed by a test.",
+    "docs_check": "barter.rs module comment still says gold is not traded because it is not an item; coins are items since 2026-12-12 and do trade."
+  },
+  "unified_economy_permadeath_softcore": {
+    "segregation_found": false,
+    "checked": [
+      "Market: no read of Character.soft anywhere in exchange.rs or World::trade",
+      "Barter: barter_check / barter_finish do not read the mode",
+      "Bank and purse: World::move_purse moves gold, bank slots, offers and limits between any characters of an account regardless of mode",
+      "Shop, insurance, pets, stations: no mode checks",
+      "Tax: one rate (Exchange.tax_pct)"
+    ],
+    "where_mode_is_read": [
+      "Reward multipliers: kill XP (World::kill), drop categories (World::roll_loot via loot_category), boss materials, gathering (gather.rs), mission/pass/calendar amounts (World::give_reward), daily gold (residents only)",
+      "Death handling (World::permadeath, fall_soft, fall_for_good)",
+      "Telemetry buckets (econ.rs) and display (frame.rs, characters.rs, game.rs titles)",
+      "Conversion (World::switch_mode)"
+    ],
+    "code_refs": [
+      "crates/kernel/src/exchange.rs",
+      "crates/kernel/src/barter.rs",
+      "crates/kernel/src/world.rs::World::move_purse",
+      "crates/shared/src/tune.rs::Tune::mode_pct",
+      "crates/kernel/src/econ.rs::World::econ_of"
+    ],
+    "tests": "Register 3 #3 lists Market trades across modes as not tested; integration.rs covers cross-mode barter and shared purse per gameplay.md."
+  },
+  "tradeability": {
+    "market_rule": "town::tradeable(code): a STACKABLE code is tradeable if it is one of the four STACK_NAMES (herb, ore, essence, health potion) or an egg code; any other code is tradeable if item::item(code) exists and its slot is not COIN.",
+    "market_can_list": [
+      "Herb, iron ore, essence, health potion (stackable codes 0-3)",
+      "Pet eggs by rarity (STACKABLE | 16 + rarity), from the egg basket",
+      "Weapons, abilities, armour, rings of every tier including Untiered and set pieces (listed plain)",
+      "Keys, Potion of Recall, elixirs (incl. Fortune), forge plans, tokens (Gold Pouch, Bank Expansion)",
+      "Ores, ingots, coal, fish, food (by the stack, as the single item code)",
+      "Other POTION-slot items (mana potion, tinctures) pass town::tradeable, but town::catalogue (the client's search list) leaves POTION and MATERIAL slot items out"
+    ],
+    "market_cannot_list": [
+      "Coins (slot COIN)",
+      "Unknown ids / code 0",
+      "STACKABLE codes outside 0-3 and the egg range"
+    ],
+    "barter": "Any pack item, including coins; no list of exclusions",
+    "shop_buys": "Nothing (the Shop never buys)",
+    "soulbound_or_mode_bound": "None found",
+    "code_refs": [
+      "crates/shared/src/town.rs::tradeable",
+      "crates/shared/src/town.rs::catalogue",
+      "crates/shared/src/town.rs::STACK_NAMES",
+      "crates/shared/src/town.rs::egg_code",
+      "crates/kernel/src/barter.rs::World::barter_command"
+    ]
+  }
+}

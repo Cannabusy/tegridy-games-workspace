@@ -1,0 +1,384 @@
+{
+  "_meta": {
+    "repo": "LotL",
+    "commit": "f22b704",
+    "generated": "2026-12-14",
+    "conventions": "Every value carries kind (configured = constant/data in repo; theoretical = derived by computation from configured values; measured = recorded run result with measured_at; unknown = null). source is 'path::symbol' or 'doc-file#section', relative to LotL/. Gold amounts are in-game coins (town::GOLD_SCALE = 1000 coins per old unit)."
+  },
+  "payment_backend": {
+    "value": "none",
+    "kind": "configured",
+    "source": "docs/operations.md#Known operational gaps",
+    "note": "'Real payments: none (TR_BUY_GOLD is a placeholder)'; server answers 'Gold purchases are not open yet.' unless started with --free-gold (crates/server/src/game.rs)"
+  },
+  "planned_payment_provider": {
+    "value": "Steam (no Stripe/PayPal)",
+    "kind": "configured",
+    "source": "docs/roadmap.md#Planned"
+  },
+  "gold_packs": [
+    {
+      "name": "Coin Pouch",
+      "price_usd": 5.0,
+      "gold": 5000000,
+      "gold_per_usd": 1000000,
+      "badge": null,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::GOLD_PACKS",
+      "status": "defined; purchase not live"
+    },
+    {
+      "name": "Coin Purse",
+      "price_usd": 10.0,
+      "gold": 10500000,
+      "gold_per_usd": 1050000,
+      "badge": null,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::GOLD_PACKS",
+      "status": "defined; purchase not live"
+    },
+    {
+      "name": "Gold Chest",
+      "price_usd": 20.0,
+      "gold": 22000000,
+      "gold_per_usd": 1100000,
+      "badge": "Most popular",
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::GOLD_PACKS",
+      "status": "defined; purchase not live"
+    },
+    {
+      "name": "Treasure Hoard",
+      "price_usd": 40.0,
+      "gold": 46000000,
+      "gold_per_usd": 1150000,
+      "badge": null,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::GOLD_PACKS",
+      "status": "defined; purchase not live"
+    },
+    {
+      "name": "Royal Vault",
+      "price_usd": 60.0,
+      "gold": 72000000,
+      "gold_per_usd": 1200000,
+      "badge": null,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::GOLD_PACKS",
+      "status": "defined; purchase not live"
+    },
+    {
+      "name": "Dragon's Hoard",
+      "price_usd": 100.0,
+      "gold": 130000000,
+      "gold_per_usd": 1300000,
+      "badge": "Best value",
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::GOLD_PACKS",
+      "status": "defined; purchase not live"
+    }
+  ],
+  "premium_pass": {
+    "price": {
+      "value": {
+        "coins": 10000000,
+        "usd_equivalent_at_best_pack": 7.69
+      },
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_PRICE",
+      "note": "usd equivalent is theoretical: 10M / 1.3M coins per $ (Dragon's Hoard)"
+    },
+    "direct_real_money_purchase": {
+      "value": "unimplemented",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_PRICE"
+    }
+  },
+  "account_upgrades": {
+    "value": "unimplemented",
+    "kind": "configured",
+    "source": "crates/shared/src/town.rs",
+    "note": "no account-level purchasable upgrades in code"
+  },
+  "character_slots": {
+    "count": {
+      "value": 8,
+      "kind": "configured",
+      "source": "crates/protocol/src/auth.rs::SLOTS"
+    },
+    "purchasable": {
+      "value": "unimplemented",
+      "kind": "configured",
+      "source": "crates/protocol/src/auth.rs::SLOTS",
+      "note": "no code sells slots; docs/architecture.md describes one per class"
+    }
+  },
+  "bank_expansions": {
+    "start_slots": {
+      "value": 8,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::VAULT_START"
+    },
+    "step": {
+      "value": 8,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::VAULT_STEP"
+    },
+    "max": {
+      "value": 160,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::VAULT_MAX"
+    },
+    "upgrade_at_chest_coins": {
+      "value": 500000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::VAULT_UPGRADE_PRICE"
+    },
+    "token_in_shop_coins": {
+      "value": 750000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::shop_cost",
+      "note": "VAULT_UPGRADE_PRICE x 3/2"
+    },
+    "token_other_sources": {
+      "value": [
+        "premium pass tiers 15 and 25",
+        "1/1,000,000 drop from tier 9+ bosses"
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::pass_reward / crates/shared/src/item.rs::BANK_EXPANSION_ODDS / BANK_EXPANSION_TIER"
+    },
+    "upgrades_to_max": {
+      "value": 19,
+      "kind": "theoretical",
+      "source": "crates/shared/src/town.rs::VAULT_*",
+      "note": "(160-8)/8"
+    },
+    "coins_to_max_at_chest": {
+      "value": 9500000,
+      "kind": "theoretical",
+      "source": "crates/shared/src/town.rs::VAULT_UPGRADE_PRICE"
+    },
+    "real_money": {
+      "value": "unimplemented",
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs"
+    }
+  },
+  "cosmetics": {
+    "value": "unimplemented",
+    "kind": "configured",
+    "source": "docs/gameplay.md",
+    "note": "'Not built: cosmetics'"
+  },
+  "pets": {
+    "eggs_from_pet_sitter_coins": {
+      "value": [
+        30000,
+        100000,
+        400000,
+        1500000,
+        6000000
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs::EGG_PRICE",
+      "note": "Common..Divine; gold burned"
+    },
+    "real_money": {
+      "value": "unimplemented",
+      "kind": "configured",
+      "source": "crates/shared/src/pet.rs"
+    }
+  },
+  "in_game_shop_coins": {
+    "health_potion": {
+      "value": 1000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::SHOP_POTION_PRICE"
+    },
+    "recall": {
+      "value": 25000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::SHOP_RECALL_PRICE",
+      "note": "'Provisional'"
+    },
+    "tincture": {
+      "value": 5000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::SHOP_TINCTURE_PRICE"
+    },
+    "tiered_gear": {
+      "value": "2 x default (plain) price, rounded up to 100",
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::shop_cost"
+    },
+    "keys": {
+      "value": [
+        {
+          "dungeon": "wolf-den",
+          "tier": 2,
+          "key_worth": 20000,
+          "shop_price": 30000
+        },
+        {
+          "dungeon": "goblin-warren",
+          "tier": 3,
+          "key_worth": 45000,
+          "shop_price": 67500
+        },
+        {
+          "dungeon": "orc-stronghold",
+          "tier": 3,
+          "key_worth": 67500,
+          "shop_price": 101250
+        },
+        {
+          "dungeon": "renegade-keep",
+          "tier": 4,
+          "key_worth": 120000,
+          "shop_price": 180000
+        },
+        {
+          "dungeon": "demon-pit",
+          "tier": 5,
+          "key_worth": 125000,
+          "shop_price": 187500
+        },
+        {
+          "dungeon": "quarantine-sector",
+          "tier": 4,
+          "key_worth": 80000,
+          "shop_price": 120000
+        },
+        {
+          "dungeon": "dead-observatory",
+          "tier": 10,
+          "key_worth": 500000,
+          "shop_price": 750000
+        },
+        {
+          "dungeon": "convergence",
+          "tier": 10,
+          "key_worth": 500000,
+          "shop_price": 750000
+        },
+        {
+          "dungeon": "primordial-grove",
+          "tier": 10,
+          "key_worth": 500000,
+          "shop_price": 750000
+        },
+        {
+          "dungeon": "crownless-keep",
+          "tier": 10,
+          "key_worth": 500000,
+          "shop_price": 750000
+        }
+      ],
+      "kind": "theoretical",
+      "source": "crates/shared/src/town.rs::key_price / shop_cost",
+      "note": "keyed dungeons only (not legendary/overgrown/event)"
+    },
+    "never_sold": {
+      "value": [
+        "untiered items",
+        "pet eggs (Pet Sitter instead)",
+        "Gold Pouch",
+        "crafting materials",
+        "stat elixirs"
+      ],
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::shop_catalogue"
+    },
+    "buys_back": {
+      "value": false,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::default_price",
+      "note": "'The shop never buys anything back'"
+    }
+  },
+  "market": {
+    "tax_pct": {
+      "value": 2,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::EXCHANGE_TAX_PCT",
+      "note": "burned; per item, rounded down"
+    },
+    "tax_cap_per_item": {
+      "value": 5000000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::EXCHANGE_TAX_CAP"
+    },
+    "offer_slots": {
+      "value": 12,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::OFFER_SLOTS"
+    },
+    "buy_limit_window_hours": {
+      "value": 4,
+      "kind": "configured",
+      "source": "crates/shared/src/tune.rs::KNOBS buy_hours"
+    },
+    "max_price": {
+      "value": 2000000000,
+      "kind": "configured",
+      "source": "crates/shared/src/town.rs::MAX_PRICE"
+    }
+  },
+  "insurance_pct": {
+    "value": 15,
+    "kind": "configured",
+    "source": "crates/shared/src/town.rs::INSURANCE_PCT"
+  },
+  "bundles": {
+    "value": "unimplemented",
+    "kind": "configured",
+    "source": "crates/shared/src/town.rs"
+  },
+  "rotations": {
+    "value": "unimplemented",
+    "kind": "configured",
+    "source": "crates/shared/src/town.rs"
+  },
+  "discounts": {
+    "value": "unimplemented",
+    "kind": "configured",
+    "source": "crates/shared/src/town.rs"
+  },
+  "premium_services": {
+    "value": "unimplemented",
+    "kind": "configured",
+    "source": "crates/shared/src/town.rs",
+    "note": "no membership, name change, server transfer or similar paid services in code"
+  },
+  "proposals_not_implemented": [
+    {
+      "proposal": "monthly membership at $5-10",
+      "status": "unimplemented; not found in repo docs or code",
+      "kind": "configured",
+      "source": null,
+      "note": "proposal came from the audit brief, not the repo"
+    },
+    {
+      "proposal": "free + premium daily login calendar",
+      "status": "unimplemented; calendar has one track",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::calendar_reward",
+      "note": "proposal from the audit brief"
+    },
+    {
+      "proposal": "direct-purchase premium pass (real money)",
+      "status": "unimplemented; pass costs 10M in-game coins",
+      "kind": "configured",
+      "source": "crates/shared/src/journey.rs::PASS_PRICE",
+      "note": "proposal from the audit brief; code comment says real money comes later with Steam"
+    },
+    {
+      "proposal": "rotating cosmetic store",
+      "status": "unimplemented; no cosmetics exist",
+      "kind": "configured",
+      "source": "docs/gameplay.md",
+      "note": "proposal from the audit brief"
+    }
+  ]
+}
