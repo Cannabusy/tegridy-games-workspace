@@ -52,7 +52,7 @@ enum Page {
     Items,
 }
 
-const PAGES: [(&str, Page); 12] = [
+const PAGES: [(&str, Page); 14] = [
     ("Overview", Page::Overview),
     ("World", Page::Knobs(tune::T_WORLD)),
     ("Combat", Page::Knobs(tune::T_COMBAT)),
@@ -60,6 +60,8 @@ const PAGES: [(&str, Page); 12] = [
     ("Economy", Page::Knobs(tune::T_ECONOMY)),
     ("Realms", Page::Knobs(tune::T_REALMS)),
     ("Dungeons", Page::Knobs(tune::T_DUNGEONS)),
+    ("Permadeath", Page::Knobs(tune::T_PERMADEATH)),
+    ("Softcore", Page::Knobs(tune::T_SOFTCORE)),
     ("Boosts", Page::Boosts),
     ("Projectiles", Page::Shots),
     ("Enemies", Page::Enemies),

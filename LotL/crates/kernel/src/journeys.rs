@@ -260,8 +260,8 @@ impl World {
         let day = days as usize + 1;
         let reward = if day <= jn::CALENDAR_DAYS { jn::calendar_reward(day) } else { Reward { points: jn::PASS_LOGIN, ..Reward::default() } };
         // A full pack only keeps the extra back: the gold and points always come.
-        if !self.give_reward(id, &reward) {
-            self.give_reward(id, &Reward { gold: reward.gold, points: reward.points, ..Reward::default() });
+        if !self.give_reward(id, &reward, tn::M_SEASON) {
+            self.give_reward(id, &Reward { gold: reward.gold, points: reward.points, ..Reward::default() }, tn::M_SEASON);
         }
         let j = self.journey_mut(id);
         (j.cal_month, j.cal_days, j.cal_last) = (month, day.min(255) as u8, today);
@@ -277,7 +277,13 @@ impl World {
     }
 
     /// Pay a reward, all of it or nothing: false if the pack and bank have no room.
-    fn give_reward(&mut self, id: u32, r: &Reward) -> bool {
+    /// `cat` is the reward's category for the character mode's multiplier (`tune::M_QUEST`,
+    /// `M_SEASON`): it scales the amounts (gold, materials, experience) once. An item, a key
+    /// and pass points are guaranteed and are never scaled.
+    fn give_reward(&mut self, id: u32, r: &Reward, cat: usize) -> bool {
+        let pct = self.tune.mode_pct(self.chars[id as usize].soft, cat) as u64;
+        let scaled = Reward { gold: (r.gold as u64 * pct / 100) as i64, mats: r.mats.map(|n| (n as u64 * pct / 100).min(u16::MAX as u64) as u16), xp_pct: (r.xp_pct as u64 * pct / 100).min(255) as u8, ..*r };
+        let r = &scaled;
         let i = id as usize;
         let thing = if r.item == jn::KEY_FOR_LEVEL { self.key_for(id) } else { r.item };
         // Try it on copies first: materials into the pack's stacks, items into the pack
@@ -361,7 +367,7 @@ impl World {
         match op {
             jn::OP_CLAIM if at_npc => {
                 let Some(m) = j.missions.get(slot).filter(|m| m.ready()) else { return };
-                if self.give_reward(id, &jn::mission_reward(m, j.band)) {
+                if self.give_reward(id, &jn::mission_reward(m, j.band), tn::M_QUEST) {
                     self.journey_mut(id).missions[slot].claimed = true;
                 }
             }
@@ -397,7 +403,7 @@ impl World {
                 jm.rerolls += 1;
             }
             jn::OP_BONUS if at_npc => {
-                if j.bonus_ready() && self.give_reward(id, &jn::BONUS) {
+                if j.bonus_ready() && self.give_reward(id, &jn::BONUS, tn::M_QUEST) {
                     self.journey_mut(id).bonus = true;
                 }
             }
@@ -410,7 +416,7 @@ impl World {
                 if (if premium { j.prem } else { j.free }) & bit != 0 {
                     return;
                 }
-                if self.give_reward(id, &jn::pass_reward(tier, premium)) {
+                if self.give_reward(id, &jn::pass_reward(tier, premium), tn::M_SEASON) {
                     let jm = self.journey_mut(id);
                     if premium {
                         jm.prem |= bit;

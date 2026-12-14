@@ -168,15 +168,18 @@ impl Insurance {
             out = (0..SLOTS).filter(|&k| self.pick[k]).map(|k| if k < EQUIP_SLOTS { k as u8 } else { AT_PACK + (k - EQUIP_SLOTS) as u8 }).collect();
             self.pick = [false; SLOTS];
         }
-        // The character's mode, and the account's one switch (asked twice: it cannot be undone).
+        // The character's mode. A permadeath character may convert to softcore, once, for
+        // good (asked twice: it cannot be undone). There is no way back.
         c.fill(x + 14, y + h - 48, w - 28, 1, LINE);
-        c.text(small, x + 14, y + h - 34, if g.soft { "Softcore" } else { "Permadeath" }, FROST);
-        let label = if g.mode_swapped { "Switch used" } else if self.confirm { "Confirm, once per account" } else if g.soft { "Switch to Permadeath" } else { "Switch to Softcore" };
-        if button(c, small, ev, x + w - 14 - 220, y + h - 40, 220, 28, label, !g.mode_swapped) {
-            if self.confirm {
-                self.switch = true;
+        c.text(small, x + 14, y + h - 34, if g.mode_swapped { "Softcore (converted)" } else if g.soft { "Softcore" } else { "Permadeath" }, FROST);
+        if !g.soft {
+            let label = if self.confirm { "Confirm: no way back" } else { "Convert to Softcore" };
+            if button(c, small, ev, x + w - 14 - 220, y + h - 40, 220, 28, label, true) {
+                if self.confirm {
+                    self.switch = true;
+                }
+                self.confirm = !self.confirm;
             }
-            self.confirm = !self.confirm;
         }
         (out, hover, over)
     }

@@ -906,7 +906,8 @@ impl Front {
                     // Every character carries the account's name, so the card leads with the class.
                     let cname = class(ce.class).name;
                     c.text(&art.body, x + (cw - art.body.width(cname)) / 2, y + 140, cname, col);
-                    let what = if ce.name.eq_ignore_ascii_case(&self.account()) { format!("Level {}", ce.level) } else { format!("Level {}  -  {}", ce.level, ce.name) };
+                    let mode = if ce.mode & 1 != 0 { "Softcore" } else { "Permadeath" };
+                    let what = if ce.name.eq_ignore_ascii_case(&self.account()) { format!("Level {}  -  {mode}", ce.level) } else { format!("Level {}  -  {}  -  {mode}", ce.level, ce.name) };
                     c.text(&art.small, x + (cw - art.small.width(&what)) / 2, y + 164, &what, SOFT);
                     // What it wields.
                     skin::slot(c, x + 16, y + 186, 36, 36, false);
@@ -1063,7 +1064,7 @@ impl Front {
                 self.new_soft = soft;
             }
         }
-        let what = if self.new_soft { "Death drops your unbound pack slots only. Far less loot, half XP." } else { "Death drops everything and resets the character. Full loot and XP." };
+        let what = if self.new_soft { "Death keeps worn gear and loses the pack. Half XP, rare loot 1 in 4." } else { "Death drops everything and resets the character. Full loot and XP." };
         c.text(&art.small, w / 2 - art.small.width(what) / 2, my + 34, what, SOFT);
         if button(c, &art.body, ev, w / 2 - 130, by, 260, 46, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
             let (class, name) = (self.new_class, self.account());

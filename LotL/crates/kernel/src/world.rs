@@ -216,6 +216,9 @@ pub struct Character {
     pub god: bool,
     /// Softcore: death is not for good (`World::fall_soft`), drops are rarer, experience halved.
     pub soft: bool,
+    /// It began as a permadeath character and was converted at the Insurance Agent: never
+    /// eligible for permadeath-only records.
+    pub converted: bool,
     /// Where a Potion of Recall takes it: the spot it last died at or went home from, and
     /// what stood there (`World::place_tag`; 0: nowhere).
     pub recall_to: V2,
@@ -1193,6 +1196,9 @@ pub struct World {
     pub barter_rev: Vec<u32>,
     pub barter_end: Vec<(u8, u32)>,
     pub stats: TickStats,
+    /// Things destroyed by softcore deaths since the world began (pack items and quick-slot
+    /// consumables), for tests and the economy report.
+    pub lost_to_death: u64,
     /// Origins of the volleys created this tick: what replication would send as events.
     pub spawned: Vec<V2>,
     /// The volleys created this tick, in full: replication sends each one once as an event.
@@ -1573,6 +1579,7 @@ impl World {
             barter_rev: Vec::new(),
             barter_end: Vec::new(),
             stats: TickStats::default(),
+            lost_to_death: 0,
             spawned: Vec::new(),
             new_volleys: Vec::new(),
             devices: Vec::new(),
@@ -1669,6 +1676,7 @@ impl World {
             form_hexed: false,
             god: false,
             soft: false,
+            converted: false,
             recall_to: V2::default(),
             recall_tag: 0,
             dead_until: 0,
@@ -1925,52 +1933,61 @@ impl World {
         true
     }
 
-    /// A softcore death: what is worn stays, and so does what sits in the pack slots a key can
-    /// be bound to (`item::KEYED_PACK_SLOTS`) and the quick slots. The rest of the pack is left
-    /// where it fell, in bags anyone may open. Nothing else is lost: no level, no prestige.
+    /// A softcore death (Austin's directive, 2026-12-14): what is worn stays, with level,
+    /// experience, elixirs and prestige. Everything else carried is gone for good: the whole
+    /// pack, its coins and the quick slots are destroyed here, in the same step as the death,
+    /// and never touch the ground, so nobody can pick them up and no reconnect brings them
+    /// back. Only what the Insurance Agent covers stays (and the cover is used up). The bank
+    /// is not touched.
     fn fall_soft(&mut self, id: u32) {
-        let c = self.chars[id as usize];
-        let loot: Vec<Gear> = c.pack[item::KEYED_PACK_SLOTS..].iter().copied().filter(|&g| g != 0).collect();
-        if loot.is_empty() {
-            return;
-        }
-        let tick = self.tick;
-        for (k, chunk) in loot.chunks(BAG_SLOTS).enumerate() {
-            let mut items = [0; BAG_SLOTS];
-            items[..chunk.len()].copy_from_slice(chunk);
-            let at = if k == 0 { c.pos } else { c.pos.step(((k as u32 * 65536 / 7) & 0xFFFF) as Angle, ONE as i64 * 3 / 2) };
-            let at = if terrain::blocked(self.terrain.at(at)) { c.pos } else { at };
-            self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL, tags: Default::default() });
-        }
-        self.public_rev += 1;
+        self.prune_insured(id);
+        let mut cover = std::mem::take(&mut self.insured[id as usize]);
         let c = &mut self.chars[id as usize];
-        for g in c.pack[item::KEYED_PACK_SLOTS..].iter_mut() {
+        // Worn pieces that were insured use their cover up too: it was for this death.
+        for g in c.equip {
+            if let Some(p) = cover.iter().position(|&h| h == g && g != 0) {
+                cover.swap_remove(p);
+            }
+        }
+        let (mut lost, mut coins) = (0u32, 0i64);
+        for g in c.pack.iter_mut().filter(|g| **g != 0) {
+            if let Some(p) = cover.iter().position(|&h| h == *g) {
+                cover.swap_remove(p);
+                continue;
+            }
+            coins += item::coins_of(*g).unwrap_or(0);
+            lost += 1;
             *g = 0;
         }
+        lost += c.quick.iter().map(|q| q.1 as u32).sum::<u32>();
+        c.quick = [(0, 0); QUICK_SLOTS];
+        let potions = std::mem::take(&mut c.inv[POTION]);
         c.inv_rev += 1;
+        self.ledger.burned[POTION] += potions as u64;
+        self.ledger.gold_burned += coins;
         self.sync_stock(id);
+        self.lost_to_death += lost as u64;
     }
 
-    /// Switch `id` between permadeath and softcore: in Pocket Dim, and once per account, ever
-    /// (the switch is on the account's record, so no character of it can switch again).
+    /// The Insurance Agent's conversion: a permadeath character becomes softcore, in Pocket
+    /// Dim, once and for good. There is no way back. The character is marked as converted
+    /// (saved with it) so it never counts for permadeath-only records; its items are untouched.
     pub fn switch_mode(&mut self, id: u32) -> bool {
         let c = &self.chars[id as usize];
-        if c.kind != Kind::Visitor || !c.alive() || !self.in_town(c.pos) || self.mode_swapped(id) {
+        if c.kind != Kind::Visitor || !c.alive() || !self.in_town(c.pos) || c.soft {
             return false;
         }
-        let l = self.legacy_mut(id);
-        l.mode_swapped = true;
-        l.rev += 1;
         let c = &mut self.chars[id as usize];
-        c.soft = !c.soft;
+        (c.soft, c.converted) = (true, true);
         c.inv_rev += 1;
         true
     }
 
-    /// Whether `id`'s account has used its one switch.
+    /// Whether `id` was converted from permadeath (it can never go back).
     pub fn mode_swapped(&self, id: u32) -> bool {
-        self.legacies.get(id as usize).is_some_and(|l| l.mode_swapped)
+        self.chars.get(id as usize).is_some_and(|c| c.converted)
     }
+
 
     /// A permadeath: everything worn and carried is left on the ground where it fell, in bags
     /// anyone may open; the character's prestige and elixirs are gone; and it starts over in
@@ -2207,6 +2224,7 @@ impl World {
     pub fn grant_daily(&mut self, id: u32) {
         let Some(c) = self.chars.get_mut(id as usize) else { return };
         let daily = self.tune.get(tn::DAILY_GOLD) as i64 * self.tune.boost(tn::B_GOLD) as i64 / 100;
+        let daily = daily * self.tune.mode_pct(c.soft, tn::M_GOLD) as i64 / 100;
         c.bank += daily;
         self.ledger.gold_minted += daily;
         self.exchange.rev[id as usize] += 1;
@@ -3391,6 +3409,11 @@ impl World {
     /// Damage a character; `by` is the player who fired, or NONE for a monster. Dying costs
     /// no gold (Austin, 2026-12-12): no carried-gold loss, no repair fee.
     fn hurt_character_by(&mut self, id: u32, dmg: i32, by: u32) {
+        // The dead die once: a hit on a character that is already down does nothing, so a
+        // death's losses, its Graveyard entry and its count can never happen twice.
+        if !self.chars.get(id as usize).is_some_and(|c| c.alive()) {
+            return;
+        }
         let tick = self.tick;
         let dmg = self.pet_guard(id, dmg);
         let c = &mut self.chars[id as usize];
@@ -3873,9 +3896,13 @@ impl World {
             self.event_slain(&sharers);
         }
         let xp = (self.tune.pct(tn::XP, (xp_per_kill(tier) * def.reward_pct / 100) as i64) * self.tune.boost(tn::B_XP) as i64 / 100).min(u32::MAX as i64) as u32;
-        self.give_xp(owner, xp);
+        // The character mode's experience multiplier, once, here: quest experience has its own.
+        let moded = |w: &World, id: u32, xp: u64| (xp * w.tune.mode_pct(w.chars[id as usize].soft, tn::M_XP) as u64 / 100).min(u32::MAX as u64) as u32;
+        let own = moded(self, owner, xp as u64);
+        self.give_xp(owner, own);
         for &id in &helpers {
-            self.give_xp(id, (xp as u64 * self.tune.get(tn::XP_SHARE) as u64 / 100) as u32);
+            let part = moded(self, id, xp as u64 * self.tune.get(tn::XP_SHARE) as u64 / 100);
+            self.give_xp(id, part);
         }
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
         let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, kind, pocket, at, final_boss, event, danger: self.monsters[idx as usize].danger.max(tier) };
@@ -3953,7 +3980,6 @@ impl World {
     fn give_xp(&mut self, id: u32, xp: u32) {
         let tick = self.tick;
         let c = &mut self.chars[id as usize];
-        let xp = if c.soft { xp * SOFT_XP_PCT / 100 } else { xp };
         c.xp += xp * (100 + c.worn_sum(Effect::Xp).max(0) as u32) / 100;
         let before = c.level;
         while c.level < MAX_LEVEL && c.xp >= xp_need(c.level) {
@@ -3982,6 +4008,7 @@ impl World {
         let (herb, ore, essence) = DROPS[tier as usize - 1];
         let tune = self.tune;
         let mats_pct = tune.get(tn::MATS) as i64 * tune.boost(tn::B_MATS) as i64 / 100;
+        let boss_mats_pct = tune.mode_pct(c.soft, tn::M_BOSS_MATS) as i64;
         let (herb, ore, essence) = (tn::pct(herb as i64, mats_pct as i32) as u32, tn::pct(ore as i64, mats_pct as i32) as u32, tn::pct(essence as i64, mats_pct as i32) as u32);
         let r = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_LOOT);
         let visitor = c.kind == Kind::Visitor;
@@ -3995,7 +4022,7 @@ impl World {
         if k.boss || k.final_boss {
             let extra = boss_materials(tier, k.event, k.final_boss, mix(r ^ 0xB055));
             for m in 0..3 {
-                mats[m] += tn::pct(extra[m] as i64, mats_pct as i32).clamp(0, item::STACK_MAX as i64 * 4) as u32;
+                mats[m] += (tn::pct(extra[m] as i64, mats_pct as i32) * boss_mats_pct / 100).clamp(0, item::STACK_MAX as i64 * 4) as u32;
             }
         }
         if !visitor {
@@ -4093,12 +4120,20 @@ impl World {
         for m in (0..3).filter(|&m| mats[m] > 0) {
             self.drop_material(who, at, m as u8, mats[m]);
         }
-        // Softcore: each thing falls far less often (potions aside).
+        // The character mode's multiplier for each thing's reward category, once, here. A
+        // percentage below 100 is the chance it is kept; above 100, the chance of one more.
         let soft = self.chars[who as usize].soft;
+        let event = k.event > 0;
+        let mut scaled: Vec<item::Gear> = Vec::new();
         for (n, id) in drops.into_iter().chain(own).enumerate().filter(|&(_, id)| id != 0) {
-            if soft && item::item(id).is_some_and(|it| it.slot != item::POTION) && below(mix(g ^ 0x50F7C0DE ^ (n as u64) << 8), 100) >= SOFT_LOOT_PCT {
-                continue;
-            }
+            let pct = match loot_category(id, event) {
+                Some(cat) => tune.mode_pct(soft, cat),
+                None => 100,
+            };
+            let copies = pct / 100 + (below(mix(g ^ 0x50F7C0DE ^ (n as u64) << 8), 100) < pct % 100) as u32;
+            scaled.extend(std::iter::repeat(id).take(copies.min(4) as usize));
+        }
+        for id in scaled {
             let c = &mut self.chars[who as usize];
             if c.kind == Kind::Visitor {
                 self.drop_item(who, at, id);
@@ -6127,6 +6162,34 @@ fn give_potions(c: &mut Character, n: u32) -> u32 {
 }
 
 /// The coins lying in a bag (only a permadeath leaves any on the ground).
+/// The reward category (`tune::M_*`) a dropped thing is scaled by for its looter's character
+/// mode, or none for what is never scaled (potions, keys, eggs, tokens). One category each: a
+/// world event boss's gear is an event reward; else a forge plan, a stat elixir, a set piece,
+/// an untiered piece, tiered gear of T7 and above ("rare"), ordinary gear; a gold pouch is
+/// currency.
+pub fn loot_category(g: item::Gear, event: bool) -> Option<usize> {
+    let it = item::item(g)?;
+    if g == item::GOLD_POUCH as item::Gear {
+        return Some(tn::M_GOLD);
+    }
+    match it.slot {
+        item::PLAN => Some(tn::M_PLAN),
+        item::ELIXIR if g != item::FORTUNE_ELIXIR as item::Gear => Some(tn::M_ELIXIR),
+        item::WEAPON | item::ABILITY | item::ARMOR | item::RING => Some(if event {
+            tn::M_EVENT
+        } else if crate::set::of(item::def_id(g)).is_some() {
+            tn::M_SET
+        } else if it.tier >= item::UT_TIER {
+            tn::M_UT
+        } else if it.tier >= 7 {
+            tn::M_RARE
+        } else {
+            tn::M_GEAR
+        }),
+        _ => None,
+    }
+}
+
 fn bag_coins(b: &Bag) -> i64 {
     b.items.iter().filter_map(|&g| item::coins_of(g)).sum()
 }

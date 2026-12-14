@@ -2727,3 +2727,22 @@ docs/asset-mapping.md "Food icons".
 - Measured on the build machine: 200 residents use about 0.12 ms of a 33 ms tick; 50 players
   and 20 bosses firing in one room about 0.06 ms with up to 429 bullets in the air.
 - Not covered: real sockets with delay or loss. No protocol change (94).
+
+## 2026-12-14: softcore by Austin's directive, mode multipliers, one requirements document (protocol 95)
+
+- Austin's Integration Review 3 and his Revised Softcore, Permadeath and Economy Directive are
+  saved word for word (docs/integration-review-3-2026-12-14.md,
+  docs/softcore-economy-directive-2026-12-14.md) and merged in
+  **docs/consolidated-requirements.md**: requirements in force, superseded decisions, and
+  Register 3 (23 items), the open-work list from here on.
+- `World::fall_soft` destroys the whole pack, its coins and the quick slots (insured items
+  aside); nothing is dropped. `World::switch_mode` converts permadeath to softcore only and
+  marks `Character.converted` (`soft=2`). `Legacy.mode_swapped` is still read and written but
+  no longer decides anything.
+- 28 reward knobs (`tune::MODE_BASE`, `Tune::mode_pct`, `world::loot_category`); the old
+  `config::SOFT_XP_PCT` / `SOFT_LOOT_PCT` are gone. `give_reward` takes the category.
+- Mode on character cards, nameplates (`S_TITLES` four-byte entries) and the Insurance window.
+- `kernel/tests/integration.rs` has twelve scenes now (four on death). Found and closed: a
+  hit on a dead character was another death; a strike on a dead monster paid again.
+- One economy: nothing in the code separates the modes at the bank, Market or trade, and a
+  test trades across them. Do not add such a limit.

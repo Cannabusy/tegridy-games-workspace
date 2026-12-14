@@ -234,6 +234,13 @@ are provisional and recorded; work goes on without stopping for minor balance ca
 14. A private development build apart from public deployment; no public release without his yes: the test server is the only deployment today.
 15. Asked by Austin 2026-12-14 12:45-13:37 UTC, all built: stack counts for resources and food (protocol 90), admin free shop and god mode (protocol 93, **client rendering verified**, live since run 49301674317), Potion of Recall and permadeath or softcore per character (protocol 94, **client rendering verified** for the screens, release run 49307203590), real projectile and device effects (art thread, 5df1f35).
 
+## Register 3 (Integration Review 3 and the softcore and economy directive, 2026-12-14)
+
+The open-work list from protocol 95 on is **[consolidated-requirements.md](consolidated-requirements.md)**
+("Register 3", 23 items, with the merged requirements and the list of superseded decisions).
+Register 2 above is history. Austin's words: [integration-review-3-2026-12-14.md](integration-review-3-2026-12-14.md),
+[softcore-economy-directive-2026-12-14.md](softcore-economy-directive-2026-12-14.md).
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the

@@ -247,10 +247,6 @@ pub const LOOT_SHARE_PCT: i32 = 5;
 /// on others, debuffs laid on enemies by a device, and objectives set right are points; a
 /// character near a kill with `SUPPORT_LOOT` points earned in the last `SUPPORT_SECS` rolls
 /// its loot as a damage dealer would. (Minion and turret damage is its owner's damage.)
-/// Softcore (Austin, 2026-12-14): a softcore character earns this share of experience, and
-/// each thing a kill would have dropped for it (potions aside) falls this often. Provisional.
-pub const SOFT_XP_PCT: u32 = 50;
-pub const SOFT_LOOT_PCT: u32 = 25;
 pub const SUPPORT_LOOT: u32 = 100;
 pub const SUPPORT_SECS: u32 = 20;
 /// Points: `SUPPORT_HEAL` for each hundredth of someone else's full health actually given

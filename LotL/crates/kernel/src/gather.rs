@@ -114,6 +114,9 @@ impl World {
             };
             let r = roll(self.cfg.seed ^ ((id as u64) << 40) ^ (node.x as u32 as u64) << 20 ^ node.y as u32 as u64, tick, P_GATHER);
             let (thing, n) = ga::roll(node.kind, tier, r);
+            // The character mode's gathering multiplier, once: a working always gives one.
+            let pct = self.tune.mode_pct(c.soft, crate::tune::M_GATHER);
+            let n = (n * pct / 100 + (below(mix(r ^ 0x6A7E), 100) < n * pct % 100) as u32).max(1);
             let pos = c.pos;
             // Iron ore is the old material: it goes through the stock count and the ledger.
             let given = match item::material_of(thing) {

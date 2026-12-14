@@ -282,7 +282,7 @@ pub struct Game {
     /// Every character's name on this world, by entity id (the server's S_NAMES).
     pub names: std::collections::HashMap<u16, String>,
     /// The titles worn on this world, by entity id (S_TITLES; `feat::title`'s number).
-    pub titles: std::collections::HashMap<u16, u8>,
+    pub titles: std::collections::HashMap<u16, (u8, u8)>,
     /// This character's mode: softcore, and whether the account's one switch is used.
     pub soft: bool,
     pub mode_swapped: bool,
@@ -874,7 +874,7 @@ impl Game {
             }
             Some(&lw_protocol::chat::S_TITLES) => {
                 if let Some(list) = lw_protocol::chat::decode_titles(b) {
-                    self.titles = list.into_iter().collect();
+                    self.titles = list.into_iter().map(|(id, t, m)| (id, (t, m))).collect();
                 }
             }
             Some(&lw_protocol::chat::S_CLAN) => {

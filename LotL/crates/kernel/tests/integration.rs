@@ -379,3 +379,175 @@ fn fifty_players_and_twenty_bosses_shooting_in_one_room_stay_within_a_tick() {
     assert!(mean.as_millis() < 12, "a tick takes {mean:?} on average");
     sound(&w, "after the storm");
 }
+
+// ---- Death, in both character modes (Austin's directive of 2026-12-14, section 9) ----------
+
+/// A level 12 knight out in the realm with a second sword and an armour in the pack, past
+/// the moment of arrival when nothing can hurt it.
+fn doomed(soft: bool) -> (World, u32, item::Gear, item::Gear) {
+    let (mut w, ids, _) = party(1);
+    let id = ids[0];
+    w.grant_maturity(id, 12, 3);
+    w.chars[id as usize].soft = soft;
+    w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+    w.admin_give(id, item::def_id(item::weapon(KNIGHT, 2)), 1).unwrap();
+    w.admin_give(id, item::def_id(item::armor(KNIGHT, 2)), 1).unwrap();
+    for _ in 0..70 {
+        w.step();
+    }
+    let c = &w.chars[id as usize];
+    let (worn, spare) = (c.equip[0], c.pack[0]);
+    assert!(worn != 0 && spare != 0 && c.alive());
+    (w, id, worn, spare)
+}
+
+/// Everywhere a thing could be: how many of `g` exist in packs, on bodies and in bags.
+fn copies_of(w: &World, g: item::Gear) -> usize {
+    w.chars.iter().map(|c| c.equip.iter().chain(c.pack.iter()).filter(|&&h| h == g).count()).sum::<usize>() + w.bags.iter().map(|b| b.items.iter().filter(|&&h| h == g).count()).sum::<usize>()
+}
+
+fn until_up(w: &mut World, id: u32) {
+    for _ in 0..600 {
+        w.step();
+        if w.chars[id as usize].alive() {
+            return;
+        }
+    }
+    panic!("never came back");
+}
+
+#[test]
+fn many_lethal_hits_in_one_tick_are_one_death_in_either_mode() {
+    for soft in [true, false] {
+        let (mut w, id, _, _) = doomed(soft);
+        let (deaths, fallen, lost) = (w.chars[id as usize].deaths, w.fallen.len(), w.lost_to_death);
+        for _ in 0..6 {
+            w.wound(id, 100_000);
+        }
+        w.step();
+        w.wound(id, 100_000);
+        w.step();
+        let (bags, lost_once) = (w.bags.len(), w.lost_to_death);
+        for _ in 0..5 {
+            w.wound(id, 100_000);
+            w.step();
+        }
+        assert_eq!(w.chars[id as usize].deaths, deaths + 1, "soft {soft}: one death");
+        assert_eq!(w.bags.len(), bags, "soft {soft}: the dead drop nothing more");
+        if soft {
+            assert!(w.fallen.len() == fallen && lost_once >= lost + 2 && w.lost_to_death == lost_once, "the pack's things and the quick-slot potions were destroyed, once");
+            assert!(w.bags.is_empty(), "and never lay on the ground");
+        } else {
+            assert_eq!(w.fallen.len(), fallen + 1, "one Graveyard entry");
+        }
+        sound(&w, "after many lethal hits");
+        until_up(&mut w, id);
+        sound(&w, "after coming back");
+    }
+}
+
+#[test]
+fn swapping_or_dropping_gear_at_the_moment_of_death_saves_and_copies_nothing() {
+    // Softcore. The swap and the drop are sent in the very tick of the lethal hit, and again
+    // every tick while dead.
+    for dropping in [false, true] {
+        let (mut w, id, worn, spare) = doomed(true);
+        let send = |w: &mut World| {
+            if dropping {
+                w.command(id, Command::MoveItem { from: item::AT_PACK, to: item::AT_BAG });
+            } else {
+                w.command(id, Command::MoveItem { from: item::AT_EQUIP, to: item::AT_PACK });
+            }
+        };
+        w.wound(id, 100_000);
+        send(&mut w);
+        w.step();
+        for _ in 0..10 {
+            send(&mut w);
+            w.step();
+        }
+        assert!(!w.chars[id as usize].alive());
+        if !dropping {
+            assert_eq!(copies_of(&w, worn) + copies_of(&w, spare), 1, "of a swap pair one is worn, the other is gone");
+        }
+        assert!(copies_of(&w, worn) <= 1 && copies_of(&w, spare) <= 1, "nothing is doubled");
+        assert_eq!(w.chars[id as usize].pack, [0; item::PACK_SLOTS], "the pack is empty whatever was sent");
+        assert!(w.chars[id as usize].equip[0] != 0, "and a weapon is still worn");
+        sound(&w, "after a swap or drop at death");
+        until_up(&mut w, id);
+        sound(&w, "after coming back");
+    }
+    // Permadeath: the same commands; everything it had lies in public bags once, and the
+    // character holds only a starter kit.
+    let (mut w, id, worn, spare) = doomed(false);
+    w.wound(id, 100_000);
+    w.command(id, Command::MoveItem { from: item::AT_EQUIP, to: item::AT_PACK });
+    w.step();
+    for _ in 0..10 {
+        w.command(id, Command::MoveItem { from: item::AT_EQUIP, to: item::AT_PACK });
+        w.command(id, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK });
+        w.step();
+    }
+    assert_eq!((copies_of(&w, worn), copies_of(&w, spare)), (1, 1), "each thing exists once");
+    let c = &w.chars[id as usize];
+    assert!(!c.equip.contains(&worn) && !c.pack.contains(&worn) && !c.pack.contains(&spare), "and not on the dead: they cannot loot their own bags while down");
+    sound(&w, "after a permadeath with commands in flight");
+}
+
+#[test]
+fn dropping_the_line_while_dying_brings_nothing_back() {
+    let (mut w, id, worn, spare) = doomed(true);
+    w.wound(id, 100_000);
+    w.set_online(id, false);
+    w.step();
+    // The hit landed on a character that was already gone from the world, or it did not:
+    // either way what follows a reconnect is consistent.
+    w.set_online(id, true);
+    w.step();
+    let died = w.chars[id as usize].deaths > 0;
+    assert_eq!(copies_of(&w, spare), if died { 0 } else { 1 }, "died {died}");
+    // Now the other order: the hit lands, then the line drops before the respawn.
+    let (mut w, id, worn2, spare2) = doomed(true);
+    w.wound(id, 100_000);
+    w.step();
+    assert!(!w.chars[id as usize].alive());
+    w.set_online(id, false);
+    for _ in 0..30 {
+        w.step();
+    }
+    w.set_online(id, true);
+    w.step();
+    let c = &w.chars[id as usize];
+    assert!(c.alive() && c.equip[0] == worn2 && c.pack == [0; item::PACK_SLOTS], "back, wearing what was worn, with an empty pack");
+    assert_eq!(copies_of(&w, spare2), 0, "a reconnect does not bring back what the death destroyed");
+    sound(&w, "after a drop while dead");
+    let _ = worn;
+}
+
+#[test]
+fn the_two_modes_trade_and_share_a_purse_without_limits() {
+    // A softcore and a permadeath character trade as any two players do.
+    let (mut w, a, b, sword, bow) = trade();
+    w.chars[a as usize].soft = true;
+    assert!(w.permadeath(b) && !w.permadeath(a));
+    let rev = w.barter_of(a).unwrap().offer_rev;
+    for id in [a, b] {
+        w.command(id, Command::BarterAccept { rev });
+        w.step();
+    }
+    assert!(holds(&w, a, bow) && holds(&w, b, sword), "the trade went through across modes");
+    // The same item is the same thing in either mode's hands: same design, same value.
+    assert_eq!(item::def_id(sword), item::def_id(item::weapon(KNIGHT, 4)));
+    // One account's purse and bank move between its characters of different modes.
+    w.chars[a as usize].bank += 90_000;
+    w.ledger.gold_minted += 90_000;
+    let before = w.chars[a as usize].purse() + w.chars[b as usize].purse();
+    w.move_purse(a, b);
+    assert_eq!(w.chars[b as usize].purse(), before, "all of it moved to the permadeath character");
+    sound(&w, "after cross-mode trade and purse");
+    // Conversion mid-trade changes nothing about what is held.
+    let (mut w, a, _b, sword, _) = trade();
+    assert!(w.switch_mode(a) && w.chars[a as usize].converted);
+    assert!(holds(&w, a, sword), "a converted character keeps its things");
+    sound(&w, "after a conversion");
+}

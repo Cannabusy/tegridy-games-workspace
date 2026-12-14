@@ -594,31 +594,44 @@ fn a_potion_of_recall_leads_back_to_where_you_died_or_left_from() {
     let _ = town;
 }
 
-/// Softcore (Austin, 2026-12-14): death keeps the gear, the key-bound pack slots and all
-/// progress, and drops the rest of the pack; experience is halved, drops are far rarer; and
-/// an account may switch a character's mode once, ever.
+/// Austin's directive of 2026-12-14: a softcore death keeps what is worn and the character's
+/// progress, and destroys everything else carried, for good. A permadeath character may
+/// convert to softcore once; nothing converts back. Rewards are scaled per mode and category
+/// by knobs, each thing once.
 #[test]
-fn softcore_keeps_gear_and_progress_and_pays_for_it_in_loot_and_xp() {
+fn softcore_keeps_what_is_worn_destroys_the_pack_and_is_paid_by_category() {
+    use lw_kernel::tune as tn;
     let (mut w, id) = world();
     let out = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
     assert!(w.permadeath(id), "a character is permadeath unless it chose otherwise");
-    // The switch: in Pocket Dim, once for the account.
-    assert!(w.switch_mode(id) && w.chars[id as usize].soft && !w.permadeath(id) && w.mode_swapped(id));
+    // The conversion: in Pocket Dim, one way.
+    assert!(w.switch_mode(id) && w.chars[id as usize].soft && w.chars[id as usize].converted && !w.permadeath(id) && w.mode_swapped(id));
     assert!(!w.switch_mode(id) && w.chars[id as usize].soft, "no way back");
-    assert!(lw_kernel::legacy::Legacy::load(&w.legacy(id).save()).mode_swapped, "saved on the account's record");
-    // A softcore death.
+    // A softcore death with a full mix in the pack: gear, a plan, ore, coins, and potions in
+    // the quick slots.
     w.grant_maturity(id, 12, 3);
     let worn = w.chars[id as usize].equip;
-    let (bound, loose) = (item::weapon(KNIGHT, 2), item::armor(KNIGHT, 2));
     w.chars[id as usize].pack = [0; item::PACK_SLOTS];
-    w.chars[id as usize].pack[item::KEYED_PACK_SLOTS - 1] = bound;
-    w.chars[id as usize].pack[item::KEYED_PACK_SLOTS] = loose;
+    for def in [item::def_id(item::weapon(KNIGHT, 2)), item::def_id(item::armor(KNIGHT, 2)), item::def_id(item::plan(0).unwrap())] {
+        w.admin_give(id, def, 1).unwrap();
+    }
+    let given = w.chars[id as usize].give_stock(lw_kernel::config::ORE, 7);
+    w.ledger.minted[lw_kernel::config::ORE] += given as u64;
+    assert_eq!(w.chars[id as usize].carry_coins(40_000), 0);
+    w.ledger.gold_minted += 40_000;
+    let (bank, vault) = (w.chars[id as usize].bank, w.vaults[id as usize].clone());
     w.chars[id as usize].pos = out;
     for _ in 0..70 {
         w.step();
     }
-    let fallen = w.fallen.len();
+    assert!(w.chars[id as usize].pack.iter().filter(|&&g| g != 0).count() >= 5);
+    w.audit().unwrap();
+    let (fallen, bags, lost) = (w.fallen.len(), w.bags.len(), w.lost_to_death);
     w.wound(id, 100_000);
+    w.step();
+    assert!(!w.chars[id as usize].alive());
+    assert_eq!(w.chars[id as usize].pack, [0; item::PACK_SLOTS], "the whole pack is gone in the step of the death");
+    assert_eq!(w.bags.len(), bags, "and none of it lies on the ground for anyone");
     for _ in 0..400 {
         w.step();
         if w.chars[id as usize].alive() {
@@ -626,17 +639,42 @@ fn softcore_keeps_gear_and_progress_and_pays_for_it_in_loot_and_xp() {
         }
     }
     let c = &w.chars[id as usize];
-    assert!(c.alive() && w.in_town(c.pos));
-    assert_eq!((c.level, c.equip, c.pack[item::KEYED_PACK_SLOTS - 1], c.pack[item::KEYED_PACK_SLOTS]), (12, worn, bound, 0));
+    assert!(c.alive() && w.in_town(c.pos), "back in the safe zone");
+    assert_eq!((c.level, c.equip, c.pack, c.pack_coins()), (12, worn, [0; item::PACK_SLOTS], 0));
+    assert!(c.quick.iter().all(|q| q.1 == 0), "quick-slot potions are carried things too");
+    assert_eq!((c.bank, &w.vaults[id as usize]), (bank, &vault), "the bank is untouched");
     assert_eq!(w.fallen.len(), fallen, "no Graveyard entry");
-    assert!(w.bags.iter().any(|b| b.items.contains(&loose) && !b.items.contains(&bound)), "the unbound slot's item lies where it fell");
-    // Half the experience of a permadeath character for the same kill, and a fraction of the loot.
-    let count = |soft: bool| {
+    assert!(w.lost_to_death >= lost + 5, "counted as destroyed by death");
+    w.audit().expect("the ore, potions and coins left the books");
+    w.check_instances().expect("the destroyed gear's ids are retired, none twice");
+
+    // The multipliers: defaults, categories, and one thing scaled once.
+    let t = w.tune;
+    for cat in 0..tn::MODE_FIELDS {
+        assert_eq!(t.mode_pct(false, cat), 100, "permadeath is the measure");
+    }
+    assert_eq!((t.mode_pct(true, tn::M_XP), t.mode_pct(true, tn::M_RARE), t.mode_pct(true, tn::M_UT), t.mode_pct(true, tn::M_SET)), (50, 25, 25, 25));
+    assert_eq!((t.mode_pct(true, tn::M_GEAR), t.mode_pct(true, tn::M_GATHER), t.mode_pct(true, tn::M_QUEST), t.mode_pct(true, tn::M_GOLD)), (100, 100, 100, 100), "what is not rare follows All rewards");
+    use lw_kernel::world::loot_category as cat;
+    let key = |k: &str| item::def_gear(item::all_defs().into_iter().find(|&d| item::def_key(d).as_deref() == Some(k)).unwrap_or_else(|| panic!("no item {k}")));
+    assert_eq!(cat(item::weapon(KNIGHT, 5), false), Some(tn::M_GEAR));
+    assert_eq!(cat(item::weapon_in(item::SWORD, 8), false), Some(tn::M_RARE));
+    assert_eq!(cat(key("staff-event-horizon"), false), Some(tn::M_UT));
+    assert_eq!(cat(key("ring-riftwalker"), false), Some(tn::M_SET));
+    assert_eq!(cat(item::weapon(KNIGHT, 5), true), Some(tn::M_EVENT), "an event boss's gear is an event reward, whatever it is");
+    assert_eq!(cat(item::plan(0).unwrap(), false), Some(tn::M_PLAN));
+    assert_eq!(cat(item::elixir(0), false), Some(tn::M_ELIXIR));
+    assert_eq!(cat(item::consumable(0), false), None, "potions are never scaled");
+    // Measured: the same 300 kills in each mode, at the defaults and with ordinary gear cut.
+    let count = |soft: bool, gear_pct: i32| {
         let (mut w, id) = world();
+        let mut t = w.tune;
+        t.set(tn::MODE_BASE + tn::MODE_FIELDS + tn::M_GEAR, gear_pct);
+        w.set_tune(t);
         w.chars[id as usize].soft = soft;
         w.chars[id as usize].pos = out;
         let (mut found, xp0) = (0usize, w.chars[id as usize].xp);
-        for n in 0..300u32 {
+        for _ in 0..300u32 {
             let m = w.spawn_monster(0, 6, lw_kernel::fx::V2::new(out.x + lw_kernel::fx::tiles(1), out.y));
             w.monsters[m as usize].stun_until = u32::MAX;
             w.chars[id as usize].pack = [0; item::PACK_SLOTS];
@@ -645,11 +683,12 @@ fn softcore_keeps_gear_and_progress_and_pays_for_it_in_loot_and_xp() {
             found += w.bags.iter().map(|b| b.items.iter().filter(|&&g| g != 0 && item::item(g).is_some_and(|i| i.slot <= item::RING)).count()).sum::<usize>();
             w.bags.clear();
             w.chars[id as usize].hp = w.chars[id as usize].max_hp();
-            let _ = n;
         }
         (found, w.chars[id as usize].xp - xp0 + w.chars[id as usize].level as u32 * 1_000_000)
     };
-    let (hard, soft) = (count(false), count(true));
-    println!("300 kills: permadeath {} gear drops, softcore {}", hard.0, soft.0);
-    assert!(hard.0 >= 15 && soft.0 * 2 < hard.0 && soft.0 > 0 && soft.1 < hard.1, "{hard:?} {soft:?}");
+    let (hard, soft, cut) = (count(false, -5), count(true, -5), count(true, 25));
+    println!("300 kills of a tier 6 enemy: permadeath {} ordinary gear drops, softcore {} at the defaults, {} with ordinary gear set to 25%", hard.0, soft.0, cut.0);
+    assert!(hard.0 >= 15 && soft.0 == hard.0, "ordinary gear is not rare loot: {hard:?} {soft:?}");
+    assert!(cut.0 * 2 < hard.0 && cut.0 > 0, "the knob cuts it: {cut:?}");
+    assert!(soft.1 < hard.1, "half the experience");
 }

@@ -49,13 +49,15 @@ pub struct Knob {
     pub unit: Unit,
 }
 
-pub const TABS: [&str; 6] = ["World", "Combat", "Loot", "Economy", "Realms", "Dungeons"];
+pub const TABS: [&str; 8] = ["World", "Combat", "Loot", "Economy", "Realms", "Dungeons", "Permadeath", "Softcore"];
 pub const T_WORLD: usize = 0;
 pub const T_COMBAT: usize = 1;
 pub const T_LOOT: usize = 2;
 pub const T_ECONOMY: usize = 3;
 pub const T_REALMS: usize = 4;
 pub const T_DUNGEONS: usize = 5;
+pub const T_PERMADEATH: usize = 6;
+pub const T_SOFTCORE: usize = 7;
 
 const fn k(key: &'static str, tab: usize, label: &'static str, def: i32, min: i32, max: i32, step: i32, unit: Unit) -> Knob {
     Knob { key, tab, label, def, min, max, step, unit }
@@ -124,7 +126,29 @@ const G: i32 = crate::town::GOLD_SCALE as i32;
 
 /// Every knob, in the order the dev client shows them. Never renumber: the index is what
 /// goes on the wire (a change bumps `PROTOCOL`), the key is what is saved.
-pub const KNOBS: [Knob; 47] = [
+/// Reward multipliers by character mode (Austin, 2026-12-14): fourteen knobs for permadeath
+/// from `MODE_BASE`, then fourteen for softcore. The first of each is the mode's multiplier
+/// for everything; each of the others is one reward category, and overrides it unless it is
+/// below zero ("follows All rewards": shown as -5%, one step under 0). `Tune::mode_pct` reads them. A reward is put in one
+/// category and scaled once.
+pub const MODE_BASE: usize = 47;
+pub const MODE_FIELDS: usize = 14;
+pub const M_ALL: usize = 0;
+pub const M_XP: usize = 1;
+pub const M_GEAR: usize = 2;
+pub const M_RARE: usize = 3;
+pub const M_UT: usize = 4;
+pub const M_SET: usize = 5;
+pub const M_ELIXIR: usize = 6;
+pub const M_PLAN: usize = 7;
+pub const M_GATHER: usize = 8;
+pub const M_BOSS_MATS: usize = 9;
+pub const M_EVENT: usize = 10;
+pub const M_GOLD: usize = 11;
+pub const M_QUEST: usize = 12;
+pub const M_SEASON: usize = 13;
+
+pub const KNOBS: [Knob; 75] = [
     k("xp", T_WORLD, "XP", 100, 0, 1000, 10, Unit::Pct),
     k("enemy_hp", T_WORLD, "Enemy health", 100, 10, 1000, 10, Unit::Pct),
     k("enemy_dmg", T_WORLD, "Enemy damage", 100, 0, 1000, 10, Unit::Pct),
@@ -171,7 +195,34 @@ pub const KNOBS: [Knob; 47] = [
     k("cleared_secs", T_DUNGEONS, "Close after clear", 40, 5, 600, 5, Unit::Secs),
     k("heal_cap", T_COMBAT, "Healing cap", 100, 10, 1000, 10, Unit::Pct),
     k("combat_regen", T_COMBAT, "Regen in combat", 50, 0, 100, 5, Unit::Pct),
-    k("combat_secs", T_COMBAT, "In combat for", crate::status::IN_COMBAT_SECS as i32, 0, 60, 1, Unit::Secs),
+    k("combat_secs", T_COMBAT, "In combat for", crate::status::IN_COMBAT_SECS as i32, 0, 60, 1, Unit::Secs),    k("pd_all", T_PERMADEATH, "All rewards", 100, 0, 1000, 5, Unit::Pct),
+    k("pd_xp", T_PERMADEATH, "Experience", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_gear", T_PERMADEATH, "Ordinary equipment", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_rare", T_PERMADEATH, "Rare equipment (T7+)", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_untiered", T_PERMADEATH, "Untiered equipment", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_set", T_PERMADEATH, "Set equipment", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_elixirs", T_PERMADEATH, "Stat elixirs", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_plans", T_PERMADEATH, "Forge plans", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_gathering", T_PERMADEATH, "Gathering", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_boss_mats", T_PERMADEATH, "Boss materials", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_event", T_PERMADEATH, "Event rewards", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_gold", T_PERMADEATH, "Currency", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_quest", T_PERMADEATH, "Quest rewards", -5, -5, 1000, 5, Unit::Pct),
+    k("pd_season", T_PERMADEATH, "Seasonal rewards", -5, -5, 1000, 5, Unit::Pct),
+    k("sc_all", T_SOFTCORE, "All rewards", 100, 0, 1000, 5, Unit::Pct),
+    k("sc_xp", T_SOFTCORE, "Experience", 50, -5, 1000, 5, Unit::Pct),
+    k("sc_gear", T_SOFTCORE, "Ordinary equipment", -5, -5, 1000, 5, Unit::Pct),
+    k("sc_rare", T_SOFTCORE, "Rare equipment (T7+)", 25, -5, 1000, 5, Unit::Pct),
+    k("sc_untiered", T_SOFTCORE, "Untiered equipment", 25, -5, 1000, 5, Unit::Pct),
+    k("sc_set", T_SOFTCORE, "Set equipment", 25, -5, 1000, 5, Unit::Pct),
+    k("sc_elixirs", T_SOFTCORE, "Stat elixirs", 25, -5, 1000, 5, Unit::Pct),
+    k("sc_plans", T_SOFTCORE, "Forge plans", 25, -5, 1000, 5, Unit::Pct),
+    k("sc_gathering", T_SOFTCORE, "Gathering", -5, -5, 1000, 5, Unit::Pct),
+    k("sc_boss_mats", T_SOFTCORE, "Boss materials", -5, -5, 1000, 5, Unit::Pct),
+    k("sc_event", T_SOFTCORE, "Event rewards", -5, -5, 1000, 5, Unit::Pct),
+    k("sc_gold", T_SOFTCORE, "Currency", -5, -5, 1000, 5, Unit::Pct),
+    k("sc_quest", T_SOFTCORE, "Quest rewards", -5, -5, 1000, 5, Unit::Pct),
+    k("sc_season", T_SOFTCORE, "Seasonal rewards", -5, -5, 1000, 5, Unit::Pct),
 ];
 
 /// Per class, on top of the Combat tab's: weapon damage, fire rate, ability damage.
@@ -221,6 +272,14 @@ impl Tune {
     #[inline]
     pub fn get(&self, k: usize) -> i32 {
         self.v[k]
+    }
+
+    /// The reward multiplier for a character mode and a category (`M_*`), in percent: the
+    /// category's own knob, or the mode's "All rewards" while that is below zero.
+    pub fn mode_pct(&self, soft: bool, cat: usize) -> u32 {
+        let base = MODE_BASE + soft as usize * MODE_FIELDS;
+        let v = self.v[base + cat.min(MODE_FIELDS - 1)];
+        (if v < 0 { self.v[base + M_ALL] } else { v }).max(0) as u32
     }
 
     /// Scale `x` by knob `k` (a percentage).

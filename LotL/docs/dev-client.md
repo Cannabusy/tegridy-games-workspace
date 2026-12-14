@@ -79,6 +79,12 @@ unchanged). Where each is applied (`World::tune`, `crates/kernel/src/world.rs`):
 - **Dungeons**: health per extra player (70%), dungeon cap, Abyss cap, enemy health and damage
   in dungeons, time limit, close-after-clear.
 
+- **Permadeath** and **Softcore** (protocol 95): the reward multipliers by character mode,
+  fourteen each: All rewards, then one per category (experience, ordinary / rare / untiered /
+  set equipment, stat elixirs, forge plans, gathering, boss materials, event, currency, quest,
+  seasonal). A category at -5% ("All" in the in-game panel) follows All rewards. Where each is
+  applied: gameplay.md "Permadeath or softcore". 75 global knobs now.
+
 Boosts multiply on top: XP, Loot (gear and potions), Materials, Daily gold. The server ends them
 by the clock (`Tune::expire`), the kernel only sees the percentage.
 

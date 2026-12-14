@@ -1018,25 +1018,74 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
-### Permadeath or softcore (protocol 94, Austin 2026-12-14)
+### Permadeath or softcore (protocol 95; Austin's directive of 2026-12-14)
+
+Austin's words: [softcore-economy-directive-2026-12-14.md](softcore-economy-directive-2026-12-14.md);
+merged requirements: [consolidated-requirements.md](consolidated-requirements.md). The first
+build (protocol 94: twelve protected pack slots, a switch either way) is **superseded**.
 
 A character is one or the other, chosen on the new character screen (two buttons under
-"Create and play"; permadeath is the default and what every older character is).
+"Create and play"; permadeath is the default and what every older character is). Both modes
+play in the same worlds and share one economy: the same bank, Market, trades, crafting and
+items, with no limit or tax between them.
 
 | | Permadeath | Softcore |
 |---|---|---|
-| Death | Everything worn and carried is left where it fell; level, prestige and elixirs are lost (`fall_for_good`) | Worn gear, the quick slots and the twelve key-bound pack slots are kept; the other eight pack slots are left where it fell; nothing else is lost (`fall_soft`) |
-| Experience | Full | Half (`config::SOFT_XP_PCT` 50) |
-| Loot | Full | Each thing a kill would drop falls one time in four, potions aside (`SOFT_LOOT_PCT` 25) |
+| Death | Everything worn and carried is left where it fell; level, prestige and elixirs are lost (`fall_for_good`) | The four worn pieces, level, experience, elixirs and prestige stay. **Everything else carried is destroyed in the step of the death**: the whole pack, its coins, the quick slots. It never touches the ground, so nobody can pick it up and a reconnect brings nothing back (`fall_soft`). The bank is untouched |
+| Insurance | An insured item stays | An insured pack item stays (the cover is used up) |
+| Rewards | 100% of everything | Experience 50%, rare loot 25% (see the multipliers) |
 | Graveyard | An entry | None |
 
-The **Insurance Agent** in Pocket Dim shows the character's mode and switches it: once per
-account, ever, asked twice (`ACT_MODE`, `World::switch_mode`; the use is on the account's
-record, `Legacy.mode_swapped`, so no other character of the account can switch afterwards).
-Both numbers are Claude's provisional reading of "greatly reduced" and "half". Tested
-(`workshop.rs` `softcore_keeps_gear_and_progress_and_pays_for_it_in_loot_and_xp`: 300 kills
-gave 24 gear drops to a permadeath character and 8 to a softcore one); both screens seen.
-Not built: a mark on other players showing their mode; separate leaderboards.
+**Conversion.** The Insurance Agent in Pocket Dim turns a permadeath character into a softcore
+one: once, asked twice, for good (`ACT_MODE`, `World::switch_mode`). Nothing turns a softcore
+character back. The character is marked converted (`Character.converted`, saved as `soft=2`;
+a softcore character from the start is `soft=1`) so permadeath-only records can leave it out;
+its items are untouched.
+
+**Indicators.** Character cards say "Level N - Permadeath/Softcore" (seen on screen). Pointing
+at another player shows their mode over their name and title (`S_TITLES` now lists everyone
+online with a mode byte; not seen on screen with two clients). The Insurance window shows the
+mode, "Softcore (converted)" after a conversion.
+
+**Reward multipliers** (`shared/src/tune.rs`, `Tune::mode_pct`): two pages of live knobs,
+Permadeath and Softcore, fourteen each. "All rewards" is the mode's multiplier; each category
+knob overrides it, or follows it while set to "All" (-5%, one step under 0).
+
+| Category | Where it is applied (once) | Permadeath | Softcore |
+|---|---|---|---|
+| Experience | experience from kills (`World::kill`), for the killer and for helpers | 100 | 50 |
+| Ordinary equipment | tiered gear below T7 from a kill | 100 | 100 |
+| Rare equipment | tiered gear of T7 and above | 100 | 25 |
+| Untiered equipment | an untiered piece that is in no set | 100 | 25 |
+| Set equipment | a piece of a class or shared set | 100 | 25 |
+| Stat elixirs | elixir drops (not the Elixir of Fortune) | 100 | 25 |
+| Forge plans | plan drops | 100 | 25 |
+| Gathering | what a vein or fishing spot gives (never less than one) | 100 | 100 |
+| Boss materials | the extra materials a boss leaves | 100 | 100 |
+| Event rewards | every piece of gear a world event boss drops (instead of its own category) | 100 | 100 |
+| Currency | the Gold Pouch drop, the daily gold | 100 | 100 |
+| Quest rewards | gold, materials and experience of daily missions and their bonus | 100 | 100 |
+| Seasonal rewards | gold, materials and experience of the battle pass and the login calendar | 100 | 100 |
+
+A dropped thing has one category (`world::loot_category`) and is rolled once: below 100 the
+percentage is the chance it is kept, above 100 the chance of one more. Potions, keys, eggs and
+tokens are never scaled. **Guaranteed rewards stay guaranteed**: a reward's item, its key and
+its pass points are given whatever the knobs say; only amounts scale. Austin's numbers are
+experience 50 and rare loot 25; that untiered, set, elixirs and plans count as rare loot is
+Claude's reading. All provisional.
+
+Tested: `workshop.rs` `softcore_keeps_what_is_worn_destroys_the_pack_and_is_paid_by_category`
+(300 kills of a tier 6 enemy gave a permadeath and a softcore character 24 ordinary drops each,
+and 8 with the ordinary knob at 25%), and the death scenes in `integration.rs` (below).
+
+**Death under load** (`kernel/tests/integration.rs`, both modes): many lethal hits in one tick
+are one death; a swap or a drop sent in the tick of the death, and every tick while dead,
+saves nothing and doubles nothing; dropping the line while dying and coming back brings
+nothing back; a softcore and a permadeath character trade and share a purse without limit; a
+conversion leaves items alone. Found and closed: a hit on a character already down counted as
+another death (twelve deaths from one), which for a permadeath character meant a second
+Graveyard entry. Not tested here: the server stopping mid-death (the save is written as one
+journalled batch, but no test kills a server at that moment), and Market trades across modes.
 
 ### Potion of Recall (protocol 94)
 

@@ -1,0 +1,125 @@
+# Consolidated requirements and outstanding-work register (from 2026-12-14)
+
+This is the one implementation document Austin asked for on 2026-12-14 14:29 UTC. It merges
+
+- [Integration Review 3](integration-review-3-2026-12-14.md) (phase 8 authorization and design decisions), and
+- the [Revised Softcore, Permadeath and Economy Directive](softcore-economy-directive-2026-12-14.md), which amends it,
+
+on top of everything approved before (the nine-phase directive, integration reviews 1 and 2,
+[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md), [vision-and-rules.md](vision-and-rules.md)).
+Nothing approved earlier is dropped. Where the two documents differ the directive wins, and
+the losing text is listed under "Superseded" so nobody builds it again. Statuses use the
+ladder: not implemented, engine foundation, content configured, automated tests passed,
+client rendering verified, multiplayer verified, human playtested, production ready.
+
+Register 2 in [roadmap.md](roadmap.md) stays as the history of what was built up to protocol
+94. **This register (Register 3) is the open-work list from here on.** Update it with every commit.
+
+## Superseded decisions (do not build)
+
+| Was | Now | Source |
+|---|---|---|
+| Softcore death keeps the 12 key-bound pack slots and drops the other 8 in bags (protocol 94; Review 3 §1) | Softcore death keeps the four worn pieces only. The whole pack is lost and destroyed: nobody can pick it up | Directive §3 |
+| Softcore experience 75%, rare loot 50% (Review 3 §1) | Softcore experience 50%, rare loot 25%; permadeath 100% and 100%. Provisional | Directive §5 |
+| Softcore loot penalty on every non-potion drop (protocol 94) | One multiplier per mode and reward category, as data; guaranteed rewards never scaled into chance; applied once | Directive §5, Review 3 §1 |
+| The mode switch works either way, once per account (protocol 94) | Permadeath to softcore only, never back, recorded on the character | Both |
+| "Do not introduce unrestricted economic interactions between modes without evaluating" (Review 3 §1) | One economy: shared bank, Market, trading, crafting, resources, items, worlds. No mode-bound gear, currency, Market, tax or transfer limit. The evaluation becomes telemetry by mode | Directive §1, §7 |
+| Claude's provisional prices and drop rates treated as tuning to finish | Austin rebuilds prices, values and drop rates himself. Everything is exposed as configuration and nothing is finalized automatically | Directive §1, §6 |
+| A private deployment apart from the test server (Review 2 §14) | Not needed now. The test server serves development and playtests | Review 3 §14 |
+
+## Requirements in force
+
+### A. Character modes and death
+1. Two modes, chosen at creation. Permadeath: the character, worn gear, pack, elixirs, level and prestige are lost; account progress, mastery, bank and unlocks stay. Softcore: worn weapon, ability, armour and ring, level, experience, elixirs, prestige and account progress stay; **everything else carried is lost for good**, with no protected slots.
+2. Lost items are not recoverable by another character, account or player, or by reconnecting. The character returns to the safe zone. Death never bypasses dungeon restrictions or earns extra encounter rewards.
+3. Conversion at the Insurance Agent: permadeath to softcore, once, irreversible, recorded in the character's history. A converted character never qualifies for permadeath-only records. Its items stay usable.
+4. Mode indicators at character selection, player inspection, nameplates, records and leaderboards. Competitive records and achievements are separate where the mode changes difficulty.
+5. One unified economy (see Superseded). Shared worlds, events and dungeons.
+6. All death item removal and persistence is decided by the server and is transactional.
+
+### B. Reward multipliers
+1. Per mode: one multiplier for everything, and an override per category: experience, ordinary equipment, rare equipment, untiered equipment, set equipment, stat elixirs, forge plans, gathering resources, boss materials, event rewards, currency, quest rewards, seasonal rewards.
+2. Defaults (provisional): permadeath all 100%; softcore experience 50%, rare loot 25%.
+3. A reward is in one category and is scaled once. Guaranteed rewards and progression unlocks are never turned into chances.
+
+### C. Economy configuration and telemetry
+1. Central configuration or admin editing for: item base values, shop buy and sell prices, Market reference prices and fees, enemy and boss drop tables, mode multipliers, resource production rates, crafting costs, blueprint rates, currency sources and sinks. Each adjustable on its own; none finalized by Claude.
+2. Telemetry by mode: currency generated and removed per hour, items generated, items destroyed by death and by crafting or scrapping, rare equipment rates, dungeon completion times, death frequency, Market volume, item supply, resource production, progression time.
+3. Admin free shop, god mode and generated items are excluded from statistics, competitive records and progression, and are limited to authorized development accounts.
+4. Measure gold production, sinks, resource production, recipe costs and acquisition times (also per mode) before any price or rate is called final.
+
+### D. Potion of Recall
+25K provisional. The server validates the destination. No recall into an expired, completed, full or inaccessible instance. No bypass of encounter restrictions, objectives, combat restrictions or reward eligibility. No extra boss reward rolls and no unlimited retries.
+
+### E. Unique rewards
+Classifications approved: Vial of Black Rot (Assassin poison), Event Horizon (staff), Realitybreaker (greatsword), The Origin (Mage orb), Mantle of Creation (robe), Architect's Seal (universal ring). Review each against its identity: contagious poison that spreads a limited number of times when an infected enemy dies; converging celestial shots and a singularity near maximum range; heavy sweeps with delayed dimensional fractures; temporal anomaly, control and boss vulnerability; mana spent builds to a protective pulse; weaker ability echoes with a strict cooldown and no recursion. Keep an existing mechanic where it is the stronger identity. Document mechanics, statistics, classes, sources and budgets. 0.6% is a testing default; work out expected time to obtain in both modes; consider crafting, rare materials, boss tokens and dismantling duplicates as slower routes.
+
+### F. Forge plans
+Physical drops, tradeable, exclusive recipes: approved. 0.4% and 60M provisional. More plan-only recipes than Event Horizon. Plans should give reasons to gather, craft, trade and run dungeons.
+
+### G. Mastery, feats, prestige
+The five mastery stat rewards are approved; mastery stays permanent, per account and per class; prestige stays per character (+5 HP/MP per matching pick, provisional). Grow mastery through class combat challenges, support challenges, boss and dungeon accomplishments, collection milestones, survival accomplishments, titles, cosmetic appearances and cosmetic ability effects. No large permanent stat advantages.
+
+### H. Convergence
+No numerical cuts because testers fail; wait for a human run. A distinctive objective: dimensional anchors that change the final fight (suppress hazards, steady areas, give short safe zones); leaving anchors unstable on purpose may be a harder, better-paid variant. Mechanics over numbers. Testers learn stagger-window burst and consumables.
+
+### I. Existing dungeons and phase 8
+1. Nothing is retired. Fill the twelve missing danger levels first, then raise older dungeons one by one. Early dungeons stay simple, readable and quick; complexity grows with danger. The Abyss stays the realm-close finale. Twenty dungeons is a target, not a cap.
+2. Each region and its dungeon is one unit: terrain identity, enemy populations with distinct behaviours, rare enemies, spawn caps, world events, conditional portals, resource nodes, dungeon sources, unique rewards, minibosses and bosses, optional encounters, hazards. No reskins of existing encounters.
+3. Every region and dungeon goes through the content report, simulated runs and its difficulty standard, inside performance budgets for projectiles, enemies, devices, effects and replication.
+
+### J. World capacity
+No arbitrary permanent cap. Load tests measure tick time, CPU, memory, bandwidth per player, interest management, entity and projectile replication, large boss fights, many dungeon instances, persistence throughput, connect and disconnect bursts. Limits come from the results; total world population and players in one fight are separate numbers; all configurable.
+
+### K. Timers and accessibility
+Hatch and crafting-station timers are real, run on the server, are saved as completion times and progress while offline. Aim assist is optional, configurable, off by default for mouse and keyboard. Visual and control accessibility settings stay.
+
+### L. Artwork
+The missing-art register covers all twenty classes, directional and equipment-dependent attack animations, enemies, bosses, Druid forms, summons and devices, Sheath icons, projectile and status effects, terrain, dungeon props, food icons, portals. Herosmith direction; no mismatched stand-ins; real character sprites first.
+
+### M. Item integrity
+Duplicate scan over every stored item location (Graveyard and mail where they hold real instances). Instance ids on the client where needed. Server interruption tested during Market purchase and cancellation, crafting, inventory and bank transfers, death, conversion, reward distribution, multi-account saves; recovery without duplication, loss or wrong owner. Quarantine keeps evidence.
+
+### N. Combined integration tests
+One suite: high latency, disconnects, simultaneous boss deaths, full instances, effect stacking, equipment swapping, reward replay, projectile stress, softcore deaths, Recall, item transfers, crash recovery. Keep the ladder's distinctions.
+
+### O. Deployment and documentation
+Test server only; compatible saves and a rollback procedure; **no public release without Austin's explicit approval**; each test-server release still needs his yes. Keep this register, the phase summaries, commit hashes, protocol rows, test results, provisional values and limits current; label history and superseded decisions. Do not stop for minor naming or balance decisions: pick a provisional default and write it down.
+
+## Register 3: outstanding work
+
+Order follows Austin's priorities: death and economy rules first (they change live behaviour),
+then validation, then phase 8 content, with art and integration alongside.
+
+| # | Work | Requirement | Status |
+|---|---|---|---|
+| 1 | Softcore death loses the whole pack for good; conversion one way, recorded | A1-A3, A6 | Automated tests passed (protocol 95); Insurance window seen on screen; not played |
+| 2 | Reward multipliers per mode and category as knobs | B | Automated tests passed (protocol 95; gameplay.md table says where each applies); the two knob pages not seen on screen |
+| 3 | Death validation tests: simultaneous lethal damage, swap, transfer and disconnect during death, replay, conversion, shared bank, cross-mode trade, Market, persistence | A6, Directive §9 | Automated tests passed for all but three: server stopped mid-death, Market trades across modes, save and reload of a converted character through the server |
+| 4 | Mode indicators (selection, inspection, nameplates, records); separate records by mode | A4 | Client rendering verified for character cards; nameplate mode built, unseen; Record window and separate records not implemented |
+| 5 | Economy telemetry by mode, admin activity excluded | C2, C3 | Not implemented (ledger totals and production counts exist) |
+| 6 | Central economy configuration: inventory of what is already data (knobs, items.json, world.json loot rows, blueprints) and editing for what is not (shop prices, Market reference prices and fees, crafting costs, gather rates, enemy drop odds) | C1 | Engine foundation |
+| 7 | Admin free shop and god mode limited to listed accounts (done: admins.txt) and kept out of records, statistics and progression | C3, O | Engine foundation |
+| 8 | Recall rules: completed or full instance, combat, objectives, no second reward roll, retry limit | D | Automated tests passed for expired instances only |
+| 9 | Unique rewards reviewed against their identities; documented budgets; acquisition time per mode; slower routes | E | Automated tests passed for the first definitions |
+| 10 | More plan-only recipes; measured costs | F, C4 | Automated tests passed for one recipe |
+| 11 | Mastery challenges, survival feats, cosmetics, cosmetic ability effects | G | Client rendering verified for feats and titles; cosmetics not implemented |
+| 12 | Convergence objective with anchors that change the final fight; optional harder variant | H | Not implemented (a plain four-seal objective was tried and withdrawn: testers died at the seals) |
+| 13 | Testers: stagger-window burst, consumables | H | Not implemented |
+| 14 | Phase 8: the twelve missing danger levels from the master catalogue, region and dungeon together (1 Forgotten Hamlet, 6 Witchmire, 7 Bunker 17, 8 Crimson Monastery, 11 Primordial Grove, 13 Crownless Keep, 14 Deadman's Crossing, 15 Blacksite, 16 Broken Hour, 17 Hollow Prison, 18 Reflection, 19 Uncreation) | I | Not implemented; tooling done |
+| 15 | Older dungeons raised to their standard one by one, after 14 | I1 | Not implemented |
+| 16 | Load tests and capacity limits from results | J | Engine foundation (kernel load scenes; no network or persistence measurements) |
+| 17 | Server-side hatch and station timers with offline progress | K | To audit: timers exist; confirm they are saved as completion times |
+| 18 | Aim assist optional, off by default | K | To audit |
+| 19 | Missing-art register for everything in L | L | Items only (asset-mapping.md); art thread |
+| 20 | Integrity: Graveyard and mail in the scan, ids to the client, interruption tests per transaction type | M | Automated tests passed for saves; rest open |
+| 21 | Integration suite: add softcore deaths, Recall, equipment swapping, crash recovery, real sockets | N | Automated tests passed for eight scenes |
+| 22 | Rollback procedure written and tried | O | Not implemented |
+| 23 | Convergence, slice dungeons and the new systems played by a person | all | Waiting on a playtest |
+
+## Provisional values (Claude's picks unless marked)
+
+- Mode multipliers: permadeath everything 100%. Softcore: experience 50% and rare equipment 25% (Austin); untiered, set, stat elixirs and forge plans also 25% (Claude: they are the rare loot); ordinary equipment, gathering, boss materials, event, currency, quest and seasonal 100%.
+- "Rare equipment" means tiered gear of T7 and above. A set piece counts as set, an untiered piece that is in no set as untiered. A world event boss's drops all count as event rewards.
+- Coins carried in the pack are carried items: a softcore death destroys them, as a permadeath drops them. Banked coins are safe in both modes.
+- Quick-slot potions are carried consumables and are lost too.

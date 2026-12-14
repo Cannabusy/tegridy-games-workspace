@@ -804,7 +804,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     last_names = bytes;
                 }
                 // And the titles they wear.
-                let mut titles: Vec<(u16, u8)> = online.iter().map(|o| (o.ch as u16, h.world.title_of(o.ch))).filter(|t| t.1 != 0).collect();
+                let mut titles: Vec<(u16, u8, u8)> = online.iter().map(|o| (o.ch as u16, h.world.title_of(o.ch), h.world.chars[o.ch as usize].soft as u8 | (h.world.chars[o.ch as usize].converted as u8) << 1)).collect();
                 titles.sort_unstable();
                 let bytes = lw_protocol::chat::encode_titles(&titles);
                 if bytes != last_titles {
@@ -998,7 +998,10 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
             h.world.chars[ch as usize].restore_food(kind, left);
         }
         h.world.chars[ch as usize].god = persist::take_field(&mut s.extra, "god").is_some();
-        h.world.chars[ch as usize].soft = persist::take_field(&mut s.extra, "soft").is_some();
+        // soft=1: softcore from the start; soft=2: converted from permadeath (never back).
+        let mode = persist::take_field(&mut s.extra, "soft");
+        let c = &mut h.world.chars[ch as usize];
+        (c.soft, c.converted) = (mode.is_some(), mode.as_deref().is_some_and(|m| m.trim() == "2"));
         // Where its Potion of Recall leads: kept across a login, useless once that place is gone.
         let spot = persist::take_field(&mut s.extra, "recall").and_then(|v| {
             let mut p = v.split(',');
@@ -1222,7 +1225,7 @@ fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
         out += &format!("\trecall={},{},{:x}", c.recall_to.x, c.recall_to.y, c.recall_tag);
     }
     if c.soft {
-        out += "\tsoft=1";
+        out += if c.converted { "\tsoft=2" } else { "\tsoft=1" };
     }
     if c.god {
         out += "\tgod=1";
@@ -1767,7 +1770,7 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
             }
             let first = owners.mine(accounts, account).is_empty();
             let ch = new_visitor(h, accounts, acks, name, class);
-            h.world.chars[ch as usize].soft = mode == PLAY_NEW_SOFT;
+            (h.world.chars[ch as usize].soft, h.world.chars[ch as usize].converted) = (mode == PLAY_NEW_SOFT, false);
             owners.of.insert(ch, account.to_string());
             // Starting gold is the account's, once: a second character does not bring more.
             if !first {

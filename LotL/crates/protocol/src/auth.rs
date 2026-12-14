@@ -318,6 +318,8 @@ pub struct CharEntry {
     /// What it holds in its weapon slot, for the picture on its card.
     pub weapon: u64,
     pub gold: u32,
+    /// Its mode: bit 0 softcore, bit 1 converted from permadeath.
+    pub mode: u8,
 }
 
 /// A character of the account that died for good (a permadeath at the highest level): one
@@ -379,6 +381,7 @@ impl Roster {
             out.extend_from_slice(&[c.class, c.level]);
             out.extend_from_slice(&c.weapon.to_le_bytes());
             out.extend_from_slice(&c.gold.to_le_bytes());
+            out.push(c.mode);
             put_str(out, &c.name);
         }
         out.push(self.fallen.len().min(255) as u8);
@@ -403,9 +406,9 @@ impl Roster {
         let n = *b.get(at + 1)? as usize;
         at += 2;
         for _ in 0..n {
-            let f = b.get(at..at + 14)?;
-            at += 14;
-            r.chars.push(CharEntry { class: f[0], level: f[1], weapon: u64::from_le_bytes(f[2..10].try_into().ok()?), gold: u32::from_le_bytes([f[10], f[11], f[12], f[13]]), name: get_str(b, &mut at)? });
+            let f = b.get(at..at + 15)?;
+            at += 15;
+            r.chars.push(CharEntry { class: f[0], level: f[1], weapon: u64::from_le_bytes(f[2..10].try_into().ok()?), gold: u32::from_le_bytes([f[10], f[11], f[12], f[13]]), mode: f[14], name: get_str(b, &mut at)? });
         }
         let n = b.get(at).copied().unwrap_or(0) as usize;
         at += 1;
@@ -472,7 +475,7 @@ mod tests {
             account: "Austin".into(),
             here: 1,
             worlds: vec![WorldEntry { group: "Main".into(), name: "World 1".into(), address: ":7777".into(), note: "".into() }, WorldEntry { group: "Main".into(), name: "World 2".into(), address: "10.0.0.2:7778".into(), note: "quiet".into() }],
-            chars: vec![CharEntry { name: "Austin".into(), class: 2, level: 14, weapon: 18, gold: 4000 }],
+            chars: vec![CharEntry { name: "Austin".into(), class: 2, level: 14, weapon: 18, gold: 4000, mode: 3 }],
             slots: SLOTS as u8,
             fallen: vec![FallenEntry { class: 1, level: 20, prestige: 3, elixirs: 12, kills: 4321, when: 1_797_000_000, place: "Realm 1".into() }],
         };

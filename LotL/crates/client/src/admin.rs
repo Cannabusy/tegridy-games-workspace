@@ -526,6 +526,7 @@ impl Admin {
                     match k.unit {
                         tune::Unit::Flag => (if v != 0 { "On" } else { "Off" }).to_string(),
                         tune::Unit::Gold => item::short_gold(v as i64),
+                        _ if v < 0 => "All".to_string(),
                         u => format!("{v}{}", u.suffix()),
                     }
                 };
