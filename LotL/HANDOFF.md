@@ -2059,6 +2059,14 @@ Austin chose "Claude proposes, you swap later" for the tiers that still showed t
 T7-T10 + UT, Katana T10 + UT, Pistol and Rifle T8-T10 + UT, Relic, Speedloader, Grenade T7, T8,
 UT, Robe UT. Sources copied to `art-src/icons/tiers/`; full mapping in docs/asset-mapping.md.
 
+### 2026-12-14: authoritative architecture spec
+
+Austin asked for one spec all threads follow. `docs/ARCHITECTURE-SPEC.md`: owners and sources
+of truth per shared system, append-only registries (protocol, item/class/status ids, knobs,
+save fields, icon keys), the item identity model (definition vs instance vs wire form; decided,
+built at the start of phase 6), the consolidated review checklist and a decision log. Linked
+from `CLAUDE.md` and `docs/README.md`. No code changed.
+
 ### 2026-12-14: item viewer moved into the dev client (no protocol change)
 
 Austin wants one app for dev testing and item design, and chose to commit the item viewer
@@ -2073,3 +2081,7 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
   it); it is now `item::MAX_ID + 1` long.
 - Checked: viewer page in Chromium (513 items and 58 pets with icons, staged changes, eggs, no
   console errors), dev client sign-in and Items page headless, `cargo test -p lw-dev`.
+- Review (ARCHITECTURE-SPEC section 6), after merging main c80f5d6: no new item table, ids,
+  protocol or save change; `cargo build --release` no warnings; `cargo test --release
+  --no-fail-fast` whole workspace, 17 test binaries all ok, 0 failed; dev client signed in to a
+  local server (headless client joined it first); `lotl-dev --item-viewer` wrote 571 items.
