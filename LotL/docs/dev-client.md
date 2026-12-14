@@ -116,3 +116,19 @@ flight too.
   still by hand or script.
 - "Save to pack": write the live edits into `content/*.json` so they ship with the next build.
 - Graphs over time (players, load), and the bug report list (still in `/admin`).
+
+## In-game admin panel: free shop and god mode (2026-12-14, protocol 93)
+
+Austin asked for a shop where everything is free, for testing, that he never has to update.
+`/admin` has an **Items** tab: five groups (Weapons, Abilities, Armour, Rings, Supplies), the
+families inside each read from the items themselves (`Item::kind_name`), a search box, and a
+grid of every design `item::all_defs()` makes (so a new item, tier, Untiered piece, resource,
+food, key or plan appears with no list to maintain). A click gives it to the player picked on
+the Players tab, or to yourself: one piece, or a stack of 50 for materials, resources and
+food, six for potions (`AD_GIVE`, `World::admin_give`; materials go through the ledger).
+
+The Players tab has a **God** button per player (`AD_GOD`, `Character.god`): nothing hurts
+them and health and mana stay full, until it is turned off. It is saved with the character
+(`god=1`) so a tester keeps it across logins, and shown as `[God]` in the panel. Admin only,
+like everything in the panel. Tested (`workshop.rs`
+`the_free_shop_gives_every_design_and_god_mode_takes_no_harm`) and seen on screen.

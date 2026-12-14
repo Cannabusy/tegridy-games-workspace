@@ -212,6 +212,8 @@ pub struct Character {
     pub luck: u32,
     /// The food it has eaten (`item::FOODS` index plus one; 0: none) and the ticks it lasts.
     /// One at a time: another replaces it.
+    /// Set by an admin for testing: nothing hurts it, and its health and mana stay full.
+    pub god: bool,
     pub food: u8,
     pub food_ticks: u32,
     pub weapon: u8,
@@ -1659,6 +1661,7 @@ impl World {
             form: 0,
             form_until: 0,
             form_hexed: false,
+            god: false,
             dead_until: 0,
             last_hit: 0,
             combat_until: 0,
@@ -1815,6 +1818,49 @@ impl World {
         let c = &mut self.chars[id as usize];
         c.luck = secs(luck_secs.min(item::LOOT_BOOST_SECS));
         c.inv_rev += 1;
+    }
+
+    /// An admin's free shop: put `count` of design `def` in `id`'s pack. Stacking things come
+    /// as a stack (materials through the ledger), anything else as one piece. The name of
+    /// what was given, or why not.
+    pub fn admin_give(&mut self, id: u32, def: item::DefId, count: u32) -> Result<String, &'static str> {
+        let gear = item::def_gear(def);
+        let it = item::item(gear).filter(|_| item::def_id(gear) == def).ok_or("Not an item.")?;
+        let count = count.clamp(1, 999);
+        let name = if it.slot == item::KEY { format!("{} Key", self.content.dungeon(it.kind).name) } else { it.name() };
+        let c = self.chars.get_mut(id as usize).ok_or("No such player.")?;
+        let given = match it.slot {
+            item::COIN => return Err("Give gold with the gold buttons."),
+            item::MATERIAL => {
+                let k = (it.kind as usize).min(2);
+                let n = c.give_stock(k, count);
+                self.ledger.minted[k] += n as u64;
+                n
+            }
+            item::RESOURCE | item::FOOD => item::stack_id_into(&mut c.pack, it.id, count),
+            item::POTION => {
+                let mut n = 0;
+                for slot in c.pack.iter_mut().filter(|g| **g == 0).take(count.min(8) as usize) {
+                    *slot = gear;
+                    n += 1;
+                }
+                n
+            }
+            _ => match c.pack.iter().position(|&g| g == 0) {
+                Some(slot) => {
+                    c.pack[slot] = gear;
+                    1
+                }
+                None => 0,
+            },
+        };
+        if given == 0 {
+            return Err("Their pack is full.");
+        }
+        let c = &mut self.chars[id as usize];
+        c.inv_rev += 1;
+        self.sync_stock(id);
+        Ok(if given > 1 { format!("{given} {name}") } else { name })
     }
 
     /// Whether dying here is for good. Austin (2026-12-13): at any level, anywhere (the old
@@ -2179,6 +2225,11 @@ impl World {
             }
             status::step(&mut c.status);
             status::step(&mut c.guard);
+            // An admin's god toggle: untouchable, and full of health and mana.
+            if c.god {
+                status::give(&mut c.status, status::INVINCIBLE, 3);
+                (c.hp, c.mp) = (c.max_hp(), c.max_mp());
+            }
             // Arriving somewhere new (a portal, the realm, a recall): two seconds untouchable.
             if c.pos.dist2(c.last_pos) > sq(tiles(3)) {
                 status::give(&mut c.status, status::INVINCIBLE, status::ticks(20));

@@ -997,6 +997,7 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
         if let Some((kind, left)) = persist::take_field(&mut s.extra, "food").and_then(|v| v.split_once(':').and_then(|(k, l)| Some((k.parse::<u8>().ok()?, l.parse::<u32>().ok()?)))) {
             h.world.chars[ch as usize].restore_food(kind, left);
         }
+        h.world.chars[ch as usize].god = persist::take_field(&mut s.extra, "god").is_some();
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "prestige") {
         h.world.restore_prestige(ch, persist::parse_prestige(&saved));
@@ -1206,6 +1207,9 @@ fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
     if c.food > 0 && c.food_ticks > 0 {
         out += &format!("\tfood={}:{}", c.food, c.food_ticks.div_ceil(lw_kernel::class::TICK_HZ));
     }
+    if c.god {
+        out += "\tgod=1";
+    }
     out
 }
 
@@ -1240,7 +1244,7 @@ fn admin_panel(h: &Harness, me: u32, online: &[crate::social::Online], bans: &mu
         .iter()
         .map(|o| {
             let c = &h.world.chars[o.ch as usize];
-            PanelPlayer { ch: o.ch as u16, class: c.class, level: c.level, name: o.name.clone(), place: place(&h.world, c.pos), muted: mutes.left(&o.account).unwrap_or(0), admin: admins.has(&o.account) }
+            PanelPlayer { ch: o.ch as u16, class: c.class, level: c.level, name: o.name.clone(), place: place(&h.world, c.pos), muted: mutes.left(&o.account).unwrap_or(0), admin: admins.has(&o.account), god: c.god }
         })
         .collect();
     players.sort_by(|a, b| (a.ch != me as u16, a.name.to_ascii_lowercase()).cmp(&(b.ch != me as u16, b.name.to_ascii_lowercase())));
@@ -1300,7 +1304,7 @@ fn admin_request(
         }
     };
     let target = online.iter().find(|o| o.ch == req.target as u32);
-    let needs_target = matches!(req.op, AD_KICK | AD_GOTO | AD_BRING | AD_GOLD | AD_HEAL | AD_ITEM | AD_QUARANTINE | AD_RELEASE | AD_DISCARD);
+    let needs_target = matches!(req.op, AD_KICK | AD_GOTO | AD_BRING | AD_GOLD | AD_HEAL | AD_ITEM | AD_QUARANTINE | AD_RELEASE | AD_DISCARD | AD_GOD | AD_GIVE);
     let Some(t) = target.or((!needs_target).then_some(me)) else { return "That player is no longer online.".into() };
     let (me_ch, t_ch) = (me.ch as usize, t.ch as usize);
     match req.op {
@@ -1393,6 +1397,15 @@ fn admin_request(
             c.inv_rev += 1;
             format!("Gave {} {}.", t.name, it.name())
         }
+        AD_GOD => {
+            let on = req.arg != 0;
+            h.world.chars[t_ch].god = on;
+            format!("God mode {} for {}.", if on { "on" } else { "off" }, t.name)
+        }
+        AD_GIVE => match h.world.admin_give(t.ch, req.arg & 0xFFFFF, (req.arg >> 20) + 1) {
+            Ok(what) => format!("Gave {} {what}.", t.name),
+            Err(why) => why.to_string(),
+        },
         AD_QUARANTINE => {
             let q = h.world.quarantined(t.ch);
             if q.is_empty() {

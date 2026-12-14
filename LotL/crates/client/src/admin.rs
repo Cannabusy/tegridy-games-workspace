@@ -17,6 +17,7 @@ use lw_shared::item;
 enum Tab {
     #[default]
     Players,
+    Items,
     Bots,
     Tuning,
     Reports,
@@ -56,6 +57,48 @@ pub struct Admin {
     dungeon_kind: usize,
     /// Where the window was last drawn.
     rect: (i32, i32, i32, i32),
+    /// The free shop: every design there is, listed once (`shop_list`), the group and family
+    /// shown (family 0: all of the group), and what the mouse was last over.
+    shop: Vec<ShopItem>,
+    shop_group: usize,
+    shop_family: usize,
+}
+
+/// One thing in the free shop.
+struct ShopItem {
+    def: item::DefId,
+    group: usize,
+    family: String,
+    name: String,
+    /// How many one click gives.
+    count: u32,
+}
+
+/// The free shop's groups: the four worn slots, then everything else. Families inside a group
+/// are whatever the items say they are (`Item::kind_name`), so a new family, tier, Untiered
+/// piece, resource, food or plan shows up here without anyone listing it.
+const SHOP_GROUPS: [&str; 5] = ["Weapons", "Abilities", "Armour", "Rings", "Supplies"];
+
+/// Every design the game can make, in list order.
+fn shop_list(g: &Game) -> Vec<ShopItem> {
+    let mut defs = item::all_defs();
+    defs.sort_unstable_by_key(|&d| item::list_order(item::def_gear(d)));
+    defs.dedup();
+    defs.into_iter()
+        .filter_map(|def| {
+            let it = item::item(item::def_gear(def))?;
+            if it.slot == item::COIN || it.slot == item::KEY && it.kind as usize >= g.content.dungeons.len() {
+                return None;
+            }
+            let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else if it.slot <= item::RING { format!("{} ({})", it.name(), it.tier_label()) } else { it.name() };
+            let count = match it.slot {
+                item::MATERIAL | item::RESOURCE | item::FOOD => 50,
+                item::POTION => 6,
+                _ => 1,
+            };
+            Some(ShopItem { def, group: (it.slot as usize).min(4), family: it.kind_name().to_string(), name, count })
+        })
+        .collect()
 }
 
 /// The mute buttons: their labels and minutes (0: until lifted).
@@ -137,9 +180,12 @@ impl Admin {
         let (name, page) = name.split_once(':').map_or((name, None), |(a, b)| (a, b.parse().ok()));
         if let Some(n) = page {
             self.tune_page = n;
+            // `items:N` opens group N of the free shop.
+            self.shop_group = n.min(SHOP_GROUPS.len() - 1);
         }
         self.tab = match name {
             "reports" => Tab::Reports,
+            "items" => Tab::Items,
             "bots" => Tab::Bots,
             "tuning" => Tab::Tuning,
             "server" => Tab::Server,
@@ -182,14 +228,14 @@ impl Admin {
         let req = |op: u8, target: u16, arg: u32, text: &str| AdminReq { op, target, arg, text: text.to_string() };
         // Tabs, refresh, close.
         let mut tx = x + 74;
-        for (t, name) in [(Tab::Players, "Players"), (Tab::Bots, "Bots"), (Tab::Tuning, "Tuning"), (Tab::Reports, "Reports"), (Tab::Mutes, "Mutes"), (Tab::Server, "Server")] {
+        for (t, name) in [(Tab::Players, "Players"), (Tab::Items, "Items"), (Tab::Bots, "Bots"), (Tab::Tuning, "Tuning"), (Tab::Reports, "Reports"), (Tab::Mutes, "Mutes"), (Tab::Server, "Server")] {
             let label = if t == self.tab { format!("[{name}]") } else { name.to_string() };
-            if button(c, small, ev, tx, y + 10, 76, 24, &label, true) {
+            if button(c, small, ev, tx, y + 10, 66, 24, &label, true) {
                 self.tab = t;
                 self.scroll = 0;
                 self.focus = None;
             }
-            tx += 80;
+            tx += 70;
         }
         if button(c, small, ev, x + w - 104, y + 10, 64, 24, "Refresh", true) {
             out.push(req(AD_REFRESH, panel.me, 0, ""));
@@ -252,10 +298,15 @@ impl Admin {
                 c.text(small, rx, top + 22, &format!("{} L{}, {}", lw_shared::class::class(p.class).name, p.level, p.place), SOFT);
                 let bw = (rw - 12) / 3;
                 let mut by = top + 48;
+                let qw = (rw - 18) / 4;
                 for (k, (label, op)) in [("Go to", AD_GOTO), ("Bring", AD_BRING), ("Heal", AD_HEAL)].into_iter().enumerate() {
-                    if button(c, small, ev, rx + k as i32 * (bw + 6), by, bw, 26, label, p.ch != panel.me || op == AD_HEAL) {
+                    if button(c, small, ev, rx + k as i32 * (qw + 6), by, qw, 26, label, p.ch != panel.me || op == AD_HEAL) {
                         out.push(req(op, p.ch, 0, ""));
                     }
+                }
+                // God mode: nothing hurts them, health and mana stay full.
+                if button(c, small, ev, rx + 3 * (qw + 6), by, qw, 26, if p.god { "[God]" } else { "God" }, true) {
+                    out.push(req(AD_GOD, p.ch, !p.god as u32, ""));
                 }
                 by += 34;
                 let mine = p.ch == panel.me;
@@ -340,6 +391,82 @@ impl Admin {
                         out.push(req(op, p.ch, 0, ""));
                     }
                 }
+            }
+            Tab::Items => {
+                // The free shop: every item there is, by group and family; a click gives it.
+                if self.shop.is_empty() {
+                    self.shop = shop_list(g);
+                }
+                let to = self.picked.and_then(|ch| panel.players.iter().find(|p| p.ch == ch)).or(panel.players.iter().find(|p| p.ch == panel.me));
+                let gw = 84;
+                for (k, name) in SHOP_GROUPS.iter().enumerate() {
+                    let label = if k == self.shop_group { format!("[{name}]") } else { name.to_string() };
+                    if button(c, small, ev, x + 12 + k as i32 * (gw + 4), top, gw, 24, &label, true) {
+                        (self.shop_group, self.shop_family, self.scroll) = (k, 0, 0);
+                    }
+                }
+                let sx = x + 12 + SHOP_GROUPS.len() as i32 * (gw + 4) + 4;
+                if field(c, sx, top - 1, x + w - 12 - sx, &self.item_search, "Search...", self.focus == Some(Focus::Item)) {
+                    self.focus = Some(Focus::Item);
+                }
+                // Families of the group, as the items name them.
+                let mut families: Vec<&str> = Vec::new();
+                for it in self.shop.iter().filter(|it| it.group == self.shop_group) {
+                    if !families.contains(&it.family.as_str()) {
+                        families.push(&it.family);
+                    }
+                }
+                let (fy, fw, fh) = (top + 32, 112, 17);
+                let room = ((y + h - 34 - fy) / fh) as usize;
+                self.shop_family = self.shop_family.min(families.len());
+                for (k, name) in ["All"].into_iter().chain(families.iter().copied()).take(room).enumerate() {
+                    let on = k == self.shop_family;
+                    let hot = inside(ev, x + 12, fy + k as i32 * fh, fw, fh);
+                    if on || hot {
+                        c.fill(x + 12, fy + k as i32 * fh, fw, fh, if on { PANEL_2 } else { 0x0D1720 });
+                    }
+                    c.text(small, x + 18, fy + k as i32 * fh, &clip_text(small, name, fw - 10), if on { FROST } else { SOFT });
+                    if ev.click && hot {
+                        (self.shop_family, self.scroll) = (k, 0);
+                    }
+                }
+                let family = (self.shop_family > 0).then(|| families[self.shop_family - 1].to_string());
+                let search = self.item_search.trim().to_ascii_lowercase();
+                let shown: Vec<&ShopItem> = self.shop.iter().filter(|it| if search.is_empty() { it.group == self.shop_group && family.as_ref().is_none_or(|f| *f == it.family) } else { it.name.to_ascii_lowercase().contains(&search) }).collect();
+                let (gx, gy, cell) = (x + 12 + fw + 10, top + 32, 40);
+                let cols = ((x + w - 12 - gx) / cell).max(1) as usize;
+                let rows = ((y + h - 34 - gy) / cell).max(1) as usize;
+                self.scroll = self.scroll.min(shown.len().div_ceil(cols).saturating_sub(rows));
+                let mut hover = None;
+                for (k, it) in shown.iter().skip(self.scroll * cols).take(cols * rows).enumerate() {
+                    let (cx, cy) = (gx + (k % cols) as i32 * cell, gy + (k / cols) as i32 * cell);
+                    let hot = inside(ev, cx, cy, cell - 4, cell - 4);
+                    crate::skin::slot(c, cx, cy, cell - 4, cell - 4, hot);
+                    if let Some(sprite) = art.icon(item::def_gear(it.def)) {
+                        c.blit_scaled(sprite, cx + 18, cy + 18, 28.0 / crate::assets::ICON_FIT as f32, &lw_draw::gfx::Look::PLAIN);
+                    }
+                    if hot {
+                        hover = Some(*it);
+                        if let (true, Some(p)) = (ev.click, to) {
+                            out.push(req(AD_GIVE, p.ch, it.def | (it.count - 1) << 20, ""));
+                        }
+                    }
+                }
+                // The foot: what the mouse is on, who gets it, how far down the list is.
+                let fy = y + h - 26;
+                match (hover, to) {
+                    (Some(it), Some(p)) => {
+                        let t = if it.count > 1 { format!("{} x{} to {}", it.name, it.count, p.name) } else { format!("{} to {}", it.name, p.name) };
+                        c.text(small, x + 14, fy, &clip_text(small, &t, w - 150), RESIN);
+                    }
+                    (None, Some(p)) => {
+                        c.text(small, x + 14, fy, &clip_text(small, &format!("Click an item to give it to {}", p.name), w - 150), MUTE);
+                    }
+                    _ => {}
+                }
+                let pages = shown.len().div_ceil(cols).saturating_sub(rows) + 1;
+                let t = format!("{} items  {} / {pages}", shown.len(), self.scroll + 1);
+                c.text(small, x + w - 14 - small.width(&t), fy, &t, SOFT);
             }
             Tab::Bots => {
                 let (sx, sw) = (x + 14, w - 28);

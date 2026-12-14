@@ -494,3 +494,50 @@ fn feats_are_read_off_the_record_and_a_title_is_worn_only_when_earned() {
     w.step();
     assert_eq!(w.chars[id as usize].stats, before);
 }
+
+/// Testing tools (Austin, 2026-12-14): the admin's free shop gives any design there is, and
+/// god mode keeps a character whole.
+#[test]
+fn the_free_shop_gives_every_design_and_god_mode_takes_no_harm() {
+    let (mut w, id) = world();
+    // Every design the game can make can be given (coins aside), one after another.
+    let mut given = 0;
+    for def in item::all_defs() {
+        let it = item::item(item::def_gear(def)).unwrap();
+        w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+        let r = w.admin_give(id, def, 50);
+        if it.slot == item::COIN {
+            assert!(r.is_err());
+            continue;
+        }
+        assert!(r.is_ok(), "{}: {r:?}", it.name());
+        let pack = w.chars[id as usize].pack;
+        assert!(pack.iter().any(|&g| g != 0 && item::item(g).is_some_and(|p| p.slot == it.slot)), "{} is in the pack", it.name());
+        if matches!(it.slot, item::RESOURCE | item::FOOD) {
+            assert_eq!(item::id_total(&pack, it.id), 50, "{} comes as a stack", it.name());
+        }
+        given += 1;
+    }
+    assert!(given > 700);
+    w.audit().expect("materials went through the ledger");
+    // A full pack says so.
+    w.chars[id as usize].pack = [item::weapon(KNIGHT, 1); item::PACK_SLOTS];
+    assert!(w.admin_give(id, item::def_id(item::weapon(KNIGHT, 2)), 1).is_err());
+    // God mode: a wound that would kill does nothing, and mana stays full.
+    for _ in 0..70 {
+        w.step();
+    }
+    w.chars[id as usize].god = true;
+    w.step();
+    let full = w.chars[id as usize].max_hp();
+    w.wound(id, 100_000);
+    w.step();
+    assert!(w.chars[id as usize].alive() && w.chars[id as usize].hp == full);
+    w.chars[id as usize].god = false;
+    for _ in 0..10 {
+        w.step();
+    }
+    w.wound(id, 100_000);
+    w.step();
+    assert!(!w.chars[id as usize].alive(), "and without it the same wound kills");
+}
