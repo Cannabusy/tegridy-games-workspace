@@ -27,14 +27,15 @@ an engine change today, and so on Register 3 item 6 to move out.
 | Crafting costs | Blueprints: `world.json` `"blueprints"` rows (ingots, essence, component, forge tier). Smelting, cooking, brewing, enchanting and anvil costs: `workshop.rs` constants | Content for blueprints; code for the rest |
 | Blueprint acquisition | Plan drops are dungeon `"loot"` rows; kills needed are the blueprint row's `"kills"` | Content |
 | Currency sources | Knobs "Daily gold", "Starting gold", "Gold Pouch"; pouch size, mission, pass and calendar gold in code (`item::GOLD_POUCH_*`, `journey.rs`); gold packs `town::GOLD_PACKS` | Knobs and code |
-| Currency sinks | Market tax (knob); shop prices (above); bank upgrade, insurance, pet and station fees in code (`town.rs`, `pet.rs`, `workshop.rs`) | Knob and code |
+| Currency sinks | Market tax (knob); shop prices (above); bank upgrade, pet and station fees (insurance removed 2026-12-14) in code (`town.rs`, `pet.rs`, `workshop.rs`) | Knob and code |
 
 ## Telemetry (`kernel/src/econ.rs`)
 
 The world counts, per character mode, what its players did. Residents are not counted. A
 character that has had god mode on or was given anything from the admin free shop is a
 **tester** from then on (`Character.tester`, saved as `test=1`): nothing it does is counted,
-and its kills, clears and finds stay off the account record.
+and its kills, clears and finds stay off the account record. Admin gold (`World::admin_gold`)
+also makes the receiver a tester (since 2026-12-14; finding 3 of the economy audit).
 
 The server appends the running totals to `economy.tsv` in the world's data folder every ten
 minutes, one line per mode: `unix_time, world_secs, mode`, then
@@ -46,14 +47,30 @@ minutes, one line per mode: `unix_time, world_secs, mode`, then
 | gold_made | Daily gold, pouches, mission, pass and calendar gold, gold packs |
 | gold_removed | Shop purchases, fees, Market tax, upgrades, coins destroyed by a softcore death |
 | gear_dropped, rare_dropped | Gear dropped for them; of it, T7 and above, untiered and set pieces |
-| lost_to_death | Things destroyed by softcore deaths, things left on the ground by permadeaths |
+| lost_to_death | Things destroyed by a death (softcore: the pack; permadeath: worn, carried, quick slots) |
 | used_in_crafting | Pack items and materials used up at a station or the anvil |
 | clears, clear_secs | Dungeons cleared, and the summed seconds each had stood open |
 | market_units, market_gold | Market trades their offers started |
 | gathered | Units taken from veins and fishing spots |
 | gear_held | Item supply now: gear worn, carried and banked by the mode's characters in this world |
+| calendar_gold | The part of `gold_made` the login calendar paid (counted since 2026-12-14; finding 1) |
+
+After the two mode lines comes an `admin` line: admin gold in `gold_made`, admin-made items in
+`gear_dropped`, every other column 0. They are in the ledger and never in a mode's counters.
 
 Rates per hour are the difference between two lines divided by the hours between them (or by
 `played_secs` for a rate per hour played). Totals restart with the server; the file keeps the
 history. Limits: a made item traded from a tester to a player is not traced; Market volume is
-credited to whoever's offer completed the trade; gold given by an admin is not in `gold_made`.
+credited to whoever's offer completed the trade; gold given by an admin is not in `gold_made`
+(it is on the `admin` line).
+
+## Market history (`server/src/market_log.rs`, since 2026-12-14)
+
+- `market-trades.tsv`: every completed trade, written within a second: `unix_time, world_secs,
+  code (hex), item, qty, price_each, total, tax, buyer, seller` (accounts). Taken from
+  `Exchange::trades`; a crash can lose at most the last second's trades.
+- `market-prices.tsv`: each hour, one line per thing that traded: `unix_time, code, item,
+  trades, qty, low, high, avg, guide` (the guide price at the end of the hour).
+- Both only grow and are never read by the game. Prices are 64-bit everywhere (kernel i64,
+  wire u64 since protocol 107, decimal text in saves); the game's cap is still
+  `town::MAX_PRICE` (2B) and can be raised by that one constant.

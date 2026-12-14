@@ -7,7 +7,7 @@
 
 /// `C_TRADE, op, a, b, code (u64), quantity (u32), price (u32)`.
 pub const C_TRADE: u8 = 4;
-pub const TRADE_BYTES: usize = 20;
+pub const TRADE_BYTES: usize = 24;
 /// Move between bank slot `a` and pack slot `b` (255: the first free one); `qty` 1 means into
 /// the bank, 0 out of it. Materials join stacks of the same; anything else swaps.
 pub const TR_VAULT: u8 = 1;
@@ -140,7 +140,9 @@ pub struct TradeReq {
     pub b: u8,
     pub code: u64,
     pub qty: u32,
-    pub price: u32,
+    /// Gold each: 64 bits on the wire since protocol 107 (stability pass), so a price past
+    /// 4.29 billion needs no new format. The game's own cap is `town::MAX_PRICE`.
+    pub price: u64,
 }
 
 impl TradeReq {
@@ -154,7 +156,7 @@ impl TradeReq {
     pub fn decode(b: &[u8]) -> Option<Self> {
         let u = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
         let code = |i: usize| u(i) as u64 | (u(i + 4) as u64) << 32;
-        (b.len() == TRADE_BYTES && b[0] == C_TRADE).then(|| Self { op: b[1], a: b[2], b: b[3], code: code(4), qty: u(12), price: u(16) })
+        (b.len() == TRADE_BYTES && b[0] == C_TRADE).then(|| Self { op: b[1], a: b[2], b: b[3], code: code(4), qty: u(12), price: code(16) })
     }
 }
 
@@ -165,7 +167,7 @@ pub struct OfferRec {
     pub aborted: bool,
     pub qty: u32,
     pub done: u32,
-    pub price: u32,
+    pub price: u64,
     pub value: u64,
     pub gold: u64,
     pub items: u32,
@@ -174,15 +176,16 @@ pub struct OfferRec {
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct QuoteRec {
     pub code: u64,
-    pub bid: u32,
+    /// Prices are 64 bits since protocol 107; counts stay 32.
+    pub bid: u64,
     pub bid_qty: u32,
-    pub ask: u32,
+    pub ask: u64,
     pub ask_qty: u32,
-    pub last: u32,
+    pub last: u64,
     pub volume: u32,
     /// The guide price, and how many more the player may buy in this four hours (0 on the
-    /// board).
-    pub guide: u32,
+    /// board; `NO_LIMIT` when the thing has no buy limit).
+    pub guide: u64,
     pub limit: u32,
 }
 
@@ -195,11 +198,19 @@ pub struct TradeState {
     pub board: Vec<QuoteRec>,
 }
 
+/// `QuoteRec::limit` for a thing with no buy limit (equipment since 2026-12-14).
+pub const NO_LIMIT: u32 = u32::MAX;
+
 fn put_quote(out: &mut Vec<u8>, q: &QuoteRec) {
     out.extend_from_slice(&q.code.to_le_bytes());
-    for v in [q.bid, q.bid_qty, q.ask, q.ask_qty, q.last, q.volume, q.guide, q.limit] {
-        out.extend_from_slice(&v.to_le_bytes());
-    }
+    out.extend_from_slice(&q.bid.to_le_bytes());
+    out.extend_from_slice(&q.bid_qty.to_le_bytes());
+    out.extend_from_slice(&q.ask.to_le_bytes());
+    out.extend_from_slice(&q.ask_qty.to_le_bytes());
+    out.extend_from_slice(&q.last.to_le_bytes());
+    out.extend_from_slice(&q.volume.to_le_bytes());
+    out.extend_from_slice(&q.guide.to_le_bytes());
+    out.extend_from_slice(&q.limit.to_le_bytes());
 }
 
 struct Reader<'a>(&'a [u8], usize);
@@ -220,7 +231,7 @@ impl Reader<'_> {
         self.take::<8>().map(u64::from_le_bytes)
     }
     fn quote(&mut self) -> Option<QuoteRec> {
-        Some(QuoteRec { code: self.u64()?, bid: self.u32()?, bid_qty: self.u32()?, ask: self.u32()?, ask_qty: self.u32()?, last: self.u32()?, volume: self.u32()?, guide: self.u32()?, limit: self.u32()? })
+        Some(QuoteRec { code: self.u64()?, bid: self.u64()?, bid_qty: self.u32()?, ask: self.u64()?, ask_qty: self.u32()?, last: self.u64()?, volume: self.u32()?, guide: self.u64()?, limit: self.u32()? })
     }
 }
 
@@ -236,9 +247,9 @@ impl TradeState {
         for o in &self.offers {
             out.extend_from_slice(&o.code.to_le_bytes());
             out.push(o.buy as u8 | (o.aborted as u8) << 1);
-            for v in [o.qty, o.done, o.price] {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
+            out.extend_from_slice(&o.qty.to_le_bytes());
+            out.extend_from_slice(&o.done.to_le_bytes());
+            out.extend_from_slice(&o.price.to_le_bytes());
             out.extend_from_slice(&o.value.to_le_bytes());
             out.extend_from_slice(&o.gold.to_le_bytes());
             out.extend_from_slice(&o.items.to_le_bytes());
@@ -263,7 +274,7 @@ impl TradeState {
         for _ in 0..n {
             let code = r.u64()?;
             let flags = r.u8()?;
-            offers.push(OfferRec { code, buy: flags & 1 != 0, aborted: flags & 2 != 0, qty: r.u32()?, done: r.u32()?, price: r.u32()?, value: r.u64()?, gold: r.u64()?, items: r.u32()? });
+            offers.push(OfferRec { code, buy: flags & 1 != 0, aborted: flags & 2 != 0, qty: r.u32()?, done: r.u32()?, price: r.u64()?, value: r.u64()?, gold: r.u64()?, items: r.u32()? });
         }
         let quote = r.quote()?;
         let n = r.u8()?;
@@ -278,7 +289,7 @@ mod tests {
 
     #[test]
     fn trade_messages_round_trip() {
-        let req = TradeReq { op: TR_OFFER, a: 3, b: 1, code: 0x8000_0003, qty: 40, price: 27 };
+        let req = TradeReq { op: TR_OFFER, a: 3, b: 1, code: 0x8000_0003, qty: 40, price: 6_000_000_027 };
         let mut out = Vec::new();
         req.encode(&mut out);
         assert_eq!(out.len(), TRADE_BYTES);
@@ -286,8 +297,8 @@ mod tests {
         let st = TradeState {
             bank: 12345,
             vault: (0..48).collect(),
-            offers: vec![OfferRec { code: 9, buy: true, aborted: true, qty: 5, done: 2, price: 100, value: 200, gold: 300, items: 2 }; 8],
-            quote: QuoteRec { code: 9, bid: 90, bid_qty: 1, ask: 110, ask_qty: 2, last: 100, volume: 7, guide: 105, limit: 8 },
+            offers: vec![OfferRec { code: 9, buy: true, aborted: true, qty: 5, done: 2, price: 5_000_000_100, value: 200, gold: 300, items: 2 }; 8],
+            quote: QuoteRec { code: 9, bid: 90, bid_qty: 1, ask: 4_300_000_110, ask_qty: 2, last: 100, volume: 7, guide: 9_000_000_105, limit: NO_LIMIT },
             board: vec![QuoteRec::default(); 3],
         };
         let mut out = Vec::new();

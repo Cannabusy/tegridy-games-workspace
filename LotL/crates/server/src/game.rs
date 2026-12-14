@@ -292,6 +292,20 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if econ_new {
         let _ = econ_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::econ::COLUMNS.join("\t")));
     }
+    // The Market's history (`market_log`): every trade, and each hour's prices.
+    let trades_path = cfg.data.join("market-trades.tsv");
+    let trades_new = !trades_path.exists();
+    let trades_log = persist::appender(trades_path);
+    if trades_new {
+        let _ = trades_log.send(crate::market_log::TRADES_HEADER.to_string());
+    }
+    let prices_path = cfg.data.join("market-prices.tsv");
+    let prices_new = !prices_path.exists();
+    let prices_log = persist::appender(prices_path);
+    if prices_new {
+        let _ = prices_log.send(crate::market_log::PRICES_HEADER.to_string());
+    }
+    let mut prices = crate::market_log::Prices::default();
     if !dupes_text.is_empty() {
         let _ = items_log.send(dupes_text);
     }
@@ -887,6 +901,20 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let _ = char_saver.send(crate::store::SaveJob { batch, ack: None });
             let _ = guides_saver.send(h.world.guides_text());
         }
+        if h.world.tick % TICK_HZ == 0 && !h.world.exchange.trades.is_empty() {
+            let trades = std::mem::take(&mut h.world.exchange.trades);
+            for t in &trades {
+                prices.add(t);
+            }
+            let text = crate::market_log::trade_lines(&trades, unix_now(), TICK_HZ, |c| owners.of.get(&c).cloned().unwrap_or_else(|| "-".into()));
+            let _ = trades_log.send(text);
+        }
+        if h.world.tick % (TICK_HZ * 3600) == 0 && h.world.tick > 0 {
+            let text = prices.take_lines(unix_now(), |code| h.world.guide(code));
+            if !text.is_empty() {
+                let _ = prices_log.send(text);
+            }
+        }
         if h.world.tick % (TICK_HZ * 600) == 0 && h.world.tick > 0 {
             let _ = econ_log.send(h.world.econ.lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ), h.world.gear_held()));
         }
@@ -1433,9 +1461,7 @@ fn admin_request(
         }
         AD_GOLD => {
             let n = req.arg.min(GOLD_MAX) as i64;
-            h.world.chars[t_ch].bank += n;
-            h.world.ledger.gold_minted += n;
-            h.world.exchange.rev[t_ch] += 1;
+            h.world.admin_gold(t_ch as u32, n);
             format!("Gave {} {n} gold (banked).", t.name)
         }
         AD_HEAL => {
@@ -1456,6 +1482,7 @@ fn admin_request(
             c.pack[slot] = it.gear();
             c.tester = true;
             c.inv_rev += 1;
+            h.world.econ.admin_items += 1;
             format!("Gave {} {}.", t.name, it.name())
         }
         AD_GOD => {
@@ -1830,7 +1857,7 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         TR_VAULT => Command::Vault { slot: r.a, pack: r.b, into_bank: r.qty == 1 },
         TR_COINS => Command::BankCoins { amount: r.code.min(lw_kernel::item::COIN_MAX as u64) as i64 },
         TR_SHOP_BUY => Command::ShopBuy { code: r.code, qty: r.qty },
-        TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price as i64 },
+        TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price.min(i64::MAX as u64) as i64 },
         TR_ABORT => Command::AbortOffer { slot: r.a },
         TR_COLLECT if r.a == 255 => {
             for slot in 0..lw_kernel::town::OFFER_SLOTS as u8 {

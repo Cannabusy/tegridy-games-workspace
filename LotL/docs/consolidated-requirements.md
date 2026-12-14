@@ -177,3 +177,9 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S8 | Ruling: insurance removed; Softcore keeps worn gear, loses the rest (findings 7) | Done: `Command::Insure` does nothing, old cover paid back on load, agent window only converts mode; test |
 | S9 | Ruling: no equipment buy limit on the Market; abuse protection without economic limits | Limit removed (test); abuse guards come with the P1 work |
 | S10 | Ruling: NPC shop sells tiered gear T0 to T3 only, prices unchanged | Done: `town::SHOP_GEAR_MAX_TIER`; test |
+| S11 | P1 Admin gold and items in player statistics (finding 3) | Fixed: admin gold marks the receiver a tester; admin gold and items counted apart (`admin` line in economy.tsv); test |
+| S12 | P1 Calendar gold missing from issuance statistics (finding 1) | Fixed: counted in `gold_made` and its own `calendar_gold` column; test reproduced 0 vs 15,000 |
+| S13 | P1 Market tax not burned when offers move with the purse (finding 4) | Fixed: `move_purse` burns the tax; test reproduced a 1,200 gold gap |
+| S14 | P1 Market transaction and price history (finding 10) | Done: `Exchange::trades`, `market-trades.tsv` per trade, `market-prices.tsv` hourly; tests |
+| S15 | P1 64-bit Market prices across wire and UI | Done: protocol 107 (prices u64 on the wire, client fields u64); kernel, saves and gold already 64-bit; cap `MAX_PRICE` unchanged |
+| S16 | Ruling: Market abuse protection without economic limits | Verified by test: repeated and malformed offers take nothing; existing per-tick input cap and flood disconnect stay; no new limit |

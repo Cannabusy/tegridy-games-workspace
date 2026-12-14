@@ -265,8 +265,15 @@ impl World {
         let day = days as usize + 1;
         let reward = if day <= jn::CALENDAR_DAYS { jn::calendar_reward(day) } else { Reward { points: jn::PASS_LOGIN, ..Reward::default() } };
         // A full pack only keeps the extra back: the gold and points always come.
+        let minted = self.ledger.gold_minted;
         if !self.give_reward(id, &reward, tn::M_SEASON) {
             self.give_reward(id, &Reward { gold: reward.gold, points: reward.points, ..Reward::default() }, tn::M_SEASON);
+        }
+        // Paid outside `step`, so counted here (finding 1 of the economy audit).
+        let paid = self.ledger.gold_minted - minted;
+        if let Some(e) = self.econ_of(id) {
+            e.gold_made += paid;
+            e.calendar_gold += paid;
         }
         let j = self.journey_mut(id);
         (j.cal_month, j.cal_days, j.cal_last) = (month, day.min(255) as u8, today);

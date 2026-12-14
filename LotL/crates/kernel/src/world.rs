@@ -1976,6 +1976,7 @@ impl World {
         if given == 0 {
             return Err("Their pack is full.");
         }
+        self.econ.admin_items += given as u64;
         let c = &mut self.chars[id as usize];
         c.inv_rev += 1;
         self.sync_stock(id);
@@ -2287,11 +2288,14 @@ impl World {
             self.vaults[to as usize][free] = v;
             self.vaults[from as usize][k] = 0;
         }
+        // A paused offer may trade on the way: its tax leaves the game (finding 4).
+        let taxed = self.exchange.taxed;
         for slot in 0..OFFER_SLOTS {
             if !self.exchange.hand_over(from, slot, to) {
                 break;
             }
         }
+        self.ledger.gold_burned += self.exchange.taxed - taxed;
         // Buy limits are the account's too, so a fresh character cannot buy past them
         // (Austin, 2026-12-13: make one, buy to the limit, bank it, delete it, repeat).
         self.exchange.move_limits(from, to, self.tick as i64, self.buy_window());
@@ -2378,6 +2382,7 @@ impl World {
         self.spawned.clear();
         self.new_volleys.clear();
         self.stats = TickStats::default();
+        self.exchange.clock = self.tick as i64;
 
         // 1. Commands, in submission order.
         let mut cmds = std::mem::take(&mut self.commands);

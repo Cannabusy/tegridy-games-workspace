@@ -42,26 +42,34 @@ pub struct Counts {
     pub market_gold: i64,
     /// Ore, coal and fish taken from veins and fishing spots.
     pub gathered: u64,
+    /// The part of `gold_made` the login calendar paid (it pays outside `World::step`).
+    pub calendar_gold: i64,
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Econ {
     pub by: [Counts; 2],
+    /// Gold and items made by the admin tools (stability pass, 2026-12-14): in the ledger, never
+    /// in a mode's counters. The receiver is a tester from then on.
+    pub admin_gold: i64,
+    pub admin_items: u64,
 }
 
-pub const COLUMNS: [&str; 17] = ["mode", "played_secs", "levels", "kills", "gold_made", "gold_removed", "gear_dropped", "rare_dropped", "lost_to_death", "used_in_crafting", "deaths", "clears", "clear_secs", "market_units", "market_gold", "gathered", "gear_held"];
+pub const COLUMNS: [&str; 18] = ["mode", "played_secs", "levels", "kills", "gold_made", "gold_removed", "gear_dropped", "rare_dropped", "lost_to_death", "used_in_crafting", "deaths", "clears", "clear_secs", "market_units", "market_gold", "gathered", "gear_held", "calendar_gold"];
 
 impl Econ {
-    /// One line per mode, tab-separated, in `COLUMNS` order after whatever `lead` is. `held`
-    /// is the item supply now (`World::gear_held`).
+    /// One line per mode, tab-separated, in `COLUMNS` order after whatever `lead` is, then an
+    /// `admin` line (admin gold as `gold_made`, admin items as `gear_dropped`, the rest 0).
+    /// `held` is the item supply now (`World::gear_held`).
     pub fn lines(&self, lead: &str, held: [u64; 2]) -> String {
         let mut out = String::new();
         for (m, c) in self.by.iter().enumerate() {
             out += &format!(
-                "{lead}{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
-                MODE_NAMES[m], c.played_secs, c.levels, c.kills, c.gold_made, c.gold_removed, c.gear_dropped, c.rare_dropped, c.lost_to_death, c.used_in_crafting, c.deaths, c.clears, c.clear_secs, c.market_units, c.market_gold, c.gathered, held[m]
+                "{lead}{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                MODE_NAMES[m], c.played_secs, c.levels, c.kills, c.gold_made, c.gold_removed, c.gear_dropped, c.rare_dropped, c.lost_to_death, c.used_in_crafting, c.deaths, c.clears, c.clear_secs, c.market_units, c.market_gold, c.gathered, held[m], c.calendar_gold
             );
         }
+        out += &format!("{lead}admin\t0\t0\t0\t{}\t0\t{}\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n", self.admin_gold, self.admin_items);
         out
     }
 }
@@ -74,6 +82,18 @@ impl World {
             return None;
         }
         Some(&mut self.econ.by[c.soft as usize])
+    }
+
+    /// Admin gold into `id`'s bank: in the ledger, counted as admin gold, and the receiver is a
+    /// tester from now on (finding 3 of the economy audit).
+    pub fn admin_gold(&mut self, id: u32, n: i64) {
+        let Some(c) = self.chars.get_mut(id as usize) else { return };
+        let n = n.clamp(0, i64::MAX - c.bank.max(0));
+        c.bank += n;
+        c.tester = true;
+        self.ledger.gold_minted += n;
+        self.econ.admin_gold += n;
+        self.exchange.rev[id as usize] += 1;
     }
 
     /// Mark `id` as a tester: nothing it does counts in the economy's statistics again.

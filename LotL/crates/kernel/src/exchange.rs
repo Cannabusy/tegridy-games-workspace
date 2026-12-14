@@ -94,6 +94,24 @@ pub struct Quote {
     pub volume: u64,
 }
 
+/// One completed trade, for the Market's history (stability pass, 2026-12-14): the server
+/// takes these from `Exchange::trades` and appends them to `market-trades.tsv`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Trade {
+    pub tick: i64,
+    pub code: u64,
+    pub qty: u32,
+    /// Gold each, and the tax the seller paid on the whole trade.
+    pub price: i64,
+    pub tax: i64,
+    pub buyer: u32,
+    pub seller: u32,
+}
+
+/// Trades kept waiting for the server to take them; past this the newest are counted in
+/// `trades_dropped` instead (only if nothing ever takes them, as in tests).
+pub const TRADES_KEPT: usize = 100_000;
+
 #[derive(Default)]
 pub struct Exchange {
     /// Every character's offer slots, by character id.
@@ -116,6 +134,11 @@ pub struct Exchange {
     pub bought: BTreeMap<(u32, u64), (i64, u32)>,
     /// Characters whose offers are paused (away for days), by character id.
     pub paused: Vec<bool>,
+    /// The world's tick, set every step, to stamp trades with.
+    pub clock: i64,
+    /// Completed trades not yet taken by the server, and how many did not fit.
+    pub trades: Vec<Trade>,
+    pub trades_dropped: u64,
 }
 
 /// The guide moves a tenth of the way to each trade's price, at most 5% (and at least 1).
@@ -320,6 +343,11 @@ impl Exchange {
             so.gold += p * q as i64 - tax;
             self.taxed += tax;
             self.traded = (self.traded.0 + q as u64, self.traded.1 + p * q as i64);
+            if self.trades.len() < TRADES_KEPT {
+                self.trades.push(Trade { tick: self.clock, code, qty: q, price: p, tax, buyer: b.0, seller: s.0 });
+            } else {
+                self.trades_dropped += 1;
+            }
             self.rev[other.who as usize] += 1;
             book.last = p;
             book.volume += q as u64;

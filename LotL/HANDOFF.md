@@ -3060,3 +3060,23 @@ Register 3 S7-S10. Each has a test in `kernel/tests/economic_integrity.rs` that 
 - Docs: gameplay.md (permadeath, insurance, mode table), economy.md (shop, buy limits),
   vision-and-rules.md, consolidated-requirements.md, FINDINGS 7 and 8.
 
+## Stability pass, part 3: P1 telemetry, Market history, 64-bit prices (2026-12-14, main chat)
+
+Register 3 S11-S16; tests in `kernel/tests/economic_integrity.rs` and `server/src/market_log.rs`.
+- **Admin grants** (finding 3): `World::admin_gold` banks, mints in the ledger, marks the receiver a
+  tester and adds to `Econ::admin_gold`; `admin_give` and `AD_ITEM` add to `Econ::admin_items`.
+  economy.tsv gets an `admin` line after the two mode lines.
+- **Calendar gold** (finding 1): `login_day` counts what it paid in `gold_made` and the new
+  `calendar_gold` column (economy.tsv has 18 columns now; the new one is last).
+- **Tax on a purse move** (finding 4): `move_purse` burns the tax of offers that trade on the way.
+- **Market history** (finding 10): `Exchange::trades` (stamped by `Exchange::clock`, set each
+  step; capped at `TRADES_KEPT`). The server writes `market-trades.tsv` every second and
+  `market-prices.tsv` every hour (`server/src/market_log.rs`).
+- **64-bit prices** (protocol 107): `TradeReq.price`, `OfferRec.price`, quote bid/ask/last/guide
+  are u64; C_TRADE is 24 bytes. Client price fields are u64. `MAX_PRICE` (2B) unchanged.
+  `QuoteRec.limit` is `NO_LIMIT` for equipment; the client says "No buy limit on equipment".
+- **Abuse protection**: verified, not changed: offers into a used slot and malformed offers take
+  nothing (`duplicated_and_malformed_market_requests_take_nothing`); the per-tick input cap and
+  the 300 a second flood disconnect stay. No economic limit added.
+- Docs: economy-config.md (telemetry, Market history), protocol.md 107, register, FINDINGS 1, 3, 4, 10.
+

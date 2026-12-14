@@ -20,6 +20,7 @@ mod dev;
 mod frame;
 mod game;
 mod graveyard;
+mod market_log;
 mod net;
 mod persist;
 mod petframe;

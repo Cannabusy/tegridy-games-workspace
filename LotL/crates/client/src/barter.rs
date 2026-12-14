@@ -47,7 +47,7 @@ pub struct Barter {
 }
 
 /// A request to send.
-fn req(op: u8, a: u8, code: u64, qty: u32, price: u32) -> TradeReq {
+fn req(op: u8, a: u8, code: u64, qty: u32, price: u64) -> TradeReq {
     TradeReq { op, a, b: 0, code, qty, price }
 }
 

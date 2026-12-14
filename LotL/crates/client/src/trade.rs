@@ -48,7 +48,7 @@ struct Ex {
     slot: u8,
     code: u64,
     qty: u32,
-    price: u32,
+    price: u64,
     /// 1: typing the quantity, 2: typing the price.
     focus: u8,
     tab: u8,
@@ -264,8 +264,8 @@ fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
 }
 
 /// What a sensible price is when nothing has traded yet: the default worth (`town::default_price`).
-fn fallback_price(g: &Game, code: u64) -> u32 {
-    town::price_in(code, &g.content.dungeons).clamp(1, u32::MAX as i64) as u32
+fn fallback_price(g: &Game, code: u64) -> u64 {
+    town::price_in(code, &g.content.dungeons).max(1) as u64
 }
 
 impl Trade {
@@ -1110,7 +1110,7 @@ impl Trade {
             c.text(&art.small, x + 200, *ly, &v, col);
             *ly += 20;
         };
-        let pq = |v: u32, n: u32| if v == 0 { "none".to_string() } else { format!("{} gold  ({} waiting)", gold_text(v as u64), n) };
+        let pq = |v: u64, n: u32| if v == 0 { "none".to_string() } else { format!("{} gold  ({} waiting)", gold_text(v), n) };
         match q {
             Some(q) => {
                 line(c, &mut ly, "Guide price", format!("{} gold", gold_text(q.guide as u64)), FROST);
@@ -1122,16 +1122,16 @@ impl Trade {
         }
 
         // Quantity and price: buttons, or click the box and type.
-        let field = |c: &mut Canvas, fx: i32, fy: i32, label: &str, v: u32, focused: bool| -> bool {
+        let field = |c: &mut Canvas, fx: i32, fy: i32, label: &str, v: u64, focused: bool| -> bool {
             c.text(&art.small, fx, fy, label, MUTE);
             c.fill(fx, fy + 18, 180, 34, 0x060B11);
             c.outline(fx, fy + 18, 180, 34, if focused { ACCENT } else { LINE });
             // The number being typed stays exact.
-            c.text(&art.body, fx + 10, fy + 24, &item::group(v as i64), FROST);
+            c.text(&art.body, fx + 10, fy + 24, &item::group(v.min(i64::MAX as u64) as i64), FROST);
             ev.click && inside(ev, fx, fy + 18, 180, 34)
         };
         let fy = y + 200;
-        if field(c, x + 16, fy, "QUANTITY", self.ex.qty, self.ex.focus == 1) {
+        if field(c, x + 16, fy, "QUANTITY", self.ex.qty as u64, self.ex.focus == 1) {
             self.ex.focus = 1;
         }
         if field(c, x + 360, fy, "PRICE EACH", self.ex.price, self.ex.focus == 2) {
@@ -1171,13 +1171,14 @@ impl Trade {
             }
         }
         self.ex.qty = qty.clamp(0, (town::MAX_QTY as i64).min(held as i64)) as u32;
-        self.ex.price = price.clamp(0, town::MAX_PRICE) as u32;
+        self.ex.price = price.clamp(0, town::MAX_PRICE) as u64;
 
         let total = self.ex.qty as i64 * self.ex.price as i64;
         let ty = fy + 100;
         if buy {
             c.text(&art.body, x + 16, ty, &format!("Total: {} gold, held until it trades", gold_text(total as u64)), RESIN);
-            c.text(&art.small, x + 16, ty + 46, &format!("Buy limit: {held} more in the next {} hours.", g.tune.get(lw_shared::tune::BUY_HOURS)), MUTE);
+            let note = if held == u32::MAX { "No buy limit on equipment.".to_string() } else { format!("Buy limit: {held} more in the next {} hours.", g.tune.get(lw_shared::tune::BUY_HOURS)) };
+            c.text(&art.small, x + 16, ty + 46, &note, MUTE);
         } else {
             let tax = town::tax_at(self.ex.price as i64, self.ex.qty, g.tune.get(lw_shared::tune::TAX) as i64);
             c.text(&art.body, x + 16, ty, &format!("Total: {} gold. Tax {} gold. You get {} gold.", gold_text(total as u64), gold_text(tax as u64), gold_text((total - tax) as u64)), RESIN);

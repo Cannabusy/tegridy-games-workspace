@@ -436,13 +436,13 @@ impl Tracker {
             }
             let q = |q: lw_kernel::exchange::Quote| QuoteRec {
                 code: q.code,
-                bid: q.bid as u32,
+                bid: q.bid.max(0) as u64,
                 bid_qty: q.bid_qty,
-                ask: q.ask as u32,
+                ask: q.ask.max(0) as u64,
                 ask_qty: q.ask_qty,
-                last: q.last as u32,
+                last: q.last.max(0) as u64,
                 volume: q.volume.min(u32::MAX as u64) as u32,
-                guide: world.guide(q.code).clamp(0, u32::MAX as i64) as u32,
+                guide: world.guide(q.code).max(0) as u64,
                 limit: 0,
             };
             let watched = world.watching[i];
@@ -452,7 +452,7 @@ impl Tracker {
                 vault: world.vaults[i].to_vec(),
                 offers: ex.offers[i]
                     .iter()
-                    .map(|o| OfferRec { code: o.code, buy: o.buy, aborted: o.aborted, qty: o.qty, done: o.done, price: o.price as u32, value: o.value as u64, gold: o.gold as u64, items: o.items })
+                    .map(|o| OfferRec { code: o.code, buy: o.buy, aborted: o.aborted, qty: o.qty, done: o.done, price: o.price.max(0) as u64, value: o.value.max(0) as u64, gold: o.gold.max(0) as u64, items: o.items })
                     .collect(),
                 quote: QuoteRec { limit, ..q(ex.quote(watched)) },
                 board: ex.board(16).into_iter().map(q).collect(),

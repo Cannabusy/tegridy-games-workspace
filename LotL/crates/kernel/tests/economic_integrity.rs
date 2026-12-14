@@ -280,3 +280,139 @@ fn the_shop_sells_tiered_equipment_up_to_t3_only() {
     let t3 = item::weapon(KNIGHT, 3);
     assert_eq!(town::shop_cost(t3, &c.dungeons), Some((town::default_price(item::plain_gear(t3)) * 2 + 99) / 100 * 100), "price unchanged");
 }
+
+/// Finding 3 (P1): admin gold left the receiver in the player statistics, so a test grant
+/// looked like gold made by play. Admin gold and items now mark the receiver a tester and are
+/// counted apart (`Econ::admin_gold`, `admin_items`), still in the ledger.
+#[test]
+fn admin_grants_stay_out_of_player_statistics() {
+    let mut w = world();
+    let id = player(&mut w, 41, false);
+    let before = w.econ.by;
+    w.admin_gold(id, 1_000_000);
+    assert!(w.chars[id as usize].tester, "the receiver is a tester from now on");
+    assert_eq!(w.econ.by, before, "nothing counts as made by play");
+    assert_eq!(w.econ.admin_gold, 1_000_000);
+    w.admin_give(id, item::def_id(item::weapon(KNIGHT, 9)), 1).unwrap();
+    assert_eq!(w.econ.admin_items, 1);
+    w.audit().expect("the ledger still sees the gold");
+}
+
+/// Finding 1 (P1): the login calendar pays outside `World::step`, so its gold never reached
+/// the gold-made statistics. It now counts there, and on its own as `calendar_gold`.
+#[test]
+fn calendar_gold_counts_as_gold_made() {
+    let mut w = world();
+    let id = player(&mut w, 42, true);
+    w.today = 20_000;
+    let minted = w.ledger.gold_minted;
+    assert_eq!(w.login_day(id), Some(1));
+    let paid = w.ledger.gold_minted - minted;
+    assert!(paid > 0);
+    let e = w.econ.by[lw_kernel::world::econ::SOFTCORE];
+    assert_eq!((e.gold_made, e.calendar_gold), (paid, paid));
+}
+
+/// Finding 4 (P1): moving an account's purse to another of its characters hands its Market
+/// offers over; a paused offer that trades at once on the way was taxed without the tax
+/// being burned in the ledger, so the books no longer balanced.
+#[test]
+fn a_purse_move_that_trades_burns_its_tax() {
+    use lw_kernel::world::Command;
+    let mut w = world();
+    let (a, b, c) = (player(&mut w, 51, false), player(&mut w, 52, false), player(&mut w, 53, false));
+    let sword = item::weapon(KNIGHT, 2);
+    w.chars[a as usize].pack = [0; item::PACK_SLOTS];
+    w.chars[a as usize].pack[0] = sword;
+    w.command(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price: 50_000 });
+    w.step();
+    assert_eq!(w.exchange.offers[a as usize][0].code, sword);
+    // a is away for days: the offer pauses, and a buyer comes along.
+    w.set_online(a, false);
+    w.away_since[a as usize] = -OFFERS_PAUSE_AFTER;
+    for _ in 0..secs(61) {
+        w.step();
+    }
+    assert!(w.exchange.paused[a as usize]);
+    w.chars[c as usize].bank += 100_000;
+    w.ledger.gold_minted += 100_000;
+    w.command(c, Command::Offer { slot: 0, code: sword, buy: true, qty: 1, price: 60_000 });
+    w.step();
+    assert_eq!(w.exchange.offers[c as usize][0].done, 0, "nothing trades while a is away");
+    // The account plays b now: a's offer comes with the purse and trades on the way.
+    w.move_purse(a, b);
+    assert_eq!(w.exchange.offers[c as usize][0].done, 1, "it traded");
+    w.audit().expect("the tax is burned");
+}
+
+/// Finding 10 (P1): the Market kept no record of its trades. Every completed trade is now
+/// kept for the server to write down (`Exchange::trades`): who, what, how many, at what price
+/// and tax, and when.
+#[test]
+fn every_market_trade_is_recorded() {
+    use lw_kernel::world::Command;
+    let mut w = world();
+    let (a, c) = (player(&mut w, 61, false), player(&mut w, 62, false));
+    let sword = item::weapon(KNIGHT, 2);
+    w.chars[a as usize].pack = [0; item::PACK_SLOTS];
+    w.chars[a as usize].pack[0] = sword;
+    w.command(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price: 50_000 });
+    w.step();
+    w.chars[c as usize].bank += 100_000;
+    w.ledger.gold_minted += 100_000;
+    w.command(c, Command::Offer { slot: 0, code: sword, buy: true, qty: 1, price: 60_000 });
+    w.step();
+    let t = *w.exchange.trades.last().expect("recorded");
+    assert_eq!((t.code, t.qty, t.price, t.buyer, t.seller), (sword, 1, 50_000, c, a));
+    assert_eq!(t.tax, town::tax(50_000, 1));
+    assert_eq!(t.tick, w.tick as i64, "stamped with the step it happened in");
+}
+
+/// Austin's Market ruling: protection against duplicated, malformed and automated requests
+/// without economic limits. A request sent twice into the same slot places one offer and takes
+/// one escrow; malformed offers (no quantity, no or too high a price, a slot that is not
+/// there, a thing that cannot be traded) take nothing. Many orders in a row are fine.
+#[test]
+fn duplicated_and_malformed_market_requests_take_nothing() {
+    use lw_kernel::world::Command;
+    let mut w = world();
+    let id = player(&mut w, 71, false);
+    let i = id as usize;
+    w.chars[i].bank += 1_000_000;
+    w.ledger.gold_minted += 1_000_000;
+    let sword = item::weapon(KNIGHT, 2);
+    let gold = |w: &World| w.chars[i].purse();
+    // Sent twice in one step, and again in the next: one offer, one escrow.
+    let buy = Command::Offer { slot: 0, code: sword, buy: true, qty: 2, price: 10_000 };
+    w.command(id, buy.clone());
+    w.command(id, buy.clone());
+    w.step();
+    w.command(id, buy);
+    w.step();
+    assert_eq!(gold(&w), 1_000_000 + lw_kernel::config::START_GOLD - 20_000, "escrow taken once");
+    assert_eq!(w.exchange.offers[i].iter().filter(|o| o.code != 0).count(), 1);
+    // Malformed: nothing is placed or taken.
+    let before = (gold(&w), w.exchange.offers[i]);
+    for bad in [
+        Command::Offer { slot: 1, code: sword, buy: true, qty: 0, price: 10 },
+        Command::Offer { slot: 1, code: sword, buy: true, qty: 1, price: 0 },
+        Command::Offer { slot: 1, code: sword, buy: true, qty: 1, price: -5 },
+        Command::Offer { slot: 1, code: sword, buy: true, qty: 1, price: town::MAX_PRICE + 1 },
+        Command::Offer { slot: 1, code: sword, buy: true, qty: town::MAX_QTY + 1, price: 10 },
+        Command::Offer { slot: 200, code: sword, buy: true, qty: 1, price: 10 },
+        Command::Offer { slot: 1, code: item::coins(5), buy: true, qty: 1, price: 10 },
+        Command::Offer { slot: 1, code: 0xFFFF_FFFF_FFFF, buy: false, qty: 1, price: 10 },
+    ] {
+        w.command(id, bad);
+        w.step();
+        assert_eq!((gold(&w), w.exchange.offers[i]), before);
+    }
+    // A burst of honest orders is not limited: every slot fills.
+    for slot in 1..town::OFFER_SLOTS as u8 {
+        w.command(id, Command::Offer { slot, code: sword, buy: true, qty: 1, price: 1_000 });
+    }
+    w.step();
+    assert!(w.exchange.offers[i].iter().all(|o| o.code != 0));
+    w.audit().expect("conservation");
+    w.exchange.check().unwrap();
+}
