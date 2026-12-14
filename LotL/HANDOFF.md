@@ -2592,3 +2592,9 @@ docs/asset-mapping.md "Food icons".
   architects-hand and the-arbiter times 0.8 (enemies.json); bots clear it for the first time
   (mixed eight). `dungeon_runs.rs` asserts one clear.
 
+### 2026-12-14: integration review 2 recorded
+
+- Austin's second review is in `docs/integration-review-2-2026-12-14.md`; its work list is
+  `docs/roadmap.md` "Register 2". Protocol 84 (059d474) was released to the test server
+  on his card (run 49275184988).
+

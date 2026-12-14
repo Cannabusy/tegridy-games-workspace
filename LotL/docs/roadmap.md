@@ -211,6 +211,28 @@ playtested / production ready.
 13. A development build for Austin to play: needs his yes to release.
 14. Then phase 8. Old dungeons are kept; twenty dungeons is a target, not a cap.
 
+## Register 2 (Austin's integration review 2, 2026-12-14 11:32 UTC)
+
+His words: [integration-review-2-2026-12-14.md](integration-review-2-2026-12-14.md).
+Protocol 84 is accepted; the register above is closed except its item 13 (the build was
+released to the test server on his card, run 49275184988). Same ladder for statuses. Numbers
+are provisional and recorded; work goes on without stopping for minor balance calls.
+
+1. Tier identities and where tiers drop (T7 Elite danger 11-13, T8 Ascendant 14-16, T9 Relic 17-19, T10 Transcendent 20 and endgame, overlapping): not implemented (drops still go by ring; danger 11-20 has no world yet).
+2. Untiered items with individual power budgets (not all tier 8); each class set balanced on its whole effective power, not raised to tier 10 wholesale: not implemented.
+3. Investigate Druid staff with Bear Form, Death Knight Scythe, Knight Hammer; measure every weapon family against single targets, groups, high Defence, moving targets, bosses, short and long range, survivability, synergy: not implemented (only one held target is measured today).
+4. Content identifier capacity: evaluate 16-bit content ids with compact wire forms; audit enemy, dungeon, device, projectile, effect registries; measure bandwidth; keep saves: not implemented.
+5. Smarter automated testers (dodge telegraphs, leave ground effects, keep weapon distance, pick objectives and vulnerable enemies, coordinate healing, use abilities and consumables); then Convergence balanced on mechanics, not on bots' limits: not implemented. Note: e5931f9 cut Convergence's ordinary enemies' damage by a fifth for bots; to be judged again once bots dodge.
+6. Convergence's and the slice's missing unique rewards (Vial of Black Rot, Event Horizon, Architect's Seal, Realitybreaker, The Origin, Mantle of Creation): define slot, classes, source, mechanic from the master catalogue, then build: not implemented.
+7. Item integrity: globally unique instance ids, atomic transfers, recovery after interruption, duplicate detection across offline and online inventories, Market escrow, crafting and dismantling consistency, reward replay protection, admin audit and recovery tools; duplicates are quarantined, never destroyed: engine foundation (ids, log and in-world duplicate catch exist; a duplicate is re-minted today, not quarantined).
+8. Blueprints as physical drops, rare recipe unlocks, tradeable blueprints: not implemented (kill unlocks only). Food stays apart from potions (done).
+9. Mastery beyond stat bonuses: class challenges, achievements, titles, cosmetics, collection milestones; prestige apart; no large permanent stats: not implemented.
+10. Phase 8 preparation and tooling, then the danger 11-20 world from the master content catalogue (regions, populations, rare enemies and spawn limits, flying enemies, conditional portals, world events, room graphs, minibosses, optional objectives, treasure rooms, personal loot tables); each dungeon validated on its own: not implemented.
+11. Art: Herosmith direction, no mismatched stand-ins, an explicit missing-art register for every sprite, animation, icon, projectile and effect: the register exists for items only (asset-mapping.md); owned with the art thread.
+12. Master audit tables refreshed; old "missing" findings marked historical: owed with every commit.
+13. Combined integration tests: high latency, disconnects, simultaneous boss deaths, reward replay, full instances, item transactions, effect stacking, projectile stress: not implemented as one suite (parts exist).
+14. A private development build apart from public deployment; no public release without his yes: the test server is the only deployment today.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the
