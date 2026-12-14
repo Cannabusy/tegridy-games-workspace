@@ -62,6 +62,12 @@ order. Shared systems first, one implementation per mechanic, a vertical slice b
 boss or item redesign, everything data-driven and server-authoritative, results recorded per
 phase in the audit doc. Release only on his explicit approval.
 
+Content to build toward is Austin's catalogue of 2026-12-14,
+[content-design-2026-12-14.md](content-design-2026-12-14.md): per-class special gear and sets,
+name ladders, 20 dungeons (danger 1-20), shared rings and sets, seasonal bosses. Its vertical
+slice for phase 5 is Quarantine Sector (danger 4, Patient Zero), Dead Observatory (12, The Last
+Astronomer) and Convergence (20, The Architect). Open points put to Austin are in the audit doc.
+
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,
    Unstable, Darkness, in-combat regeneration (knobs), armour-piercing and wall-passing shots,
    per-effect crowd-control durations and resistance windows, per-enemy and per-phase

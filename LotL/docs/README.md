@@ -24,6 +24,7 @@ own docs; the final pass checked them for consistency.
 | [testing-and-tools.md](testing-and-tools.md) | Tests, headless client flags, env vars, examples, `tools/*.py` | verifying a change |
 | [dev-client.md](dev-client.md) | The dev client (`lotl-dev`): live knobs, boosts, projectile/enemy edits, realm/dungeon/player controls, `tuning.cfg` | changing balance live, or adding a knob |
 | [directive-2026-12-13.md](directive-2026-12-13.md) | Austin's full development directive: answers to the master audit, engineering rules, the 9-phase roadmap with acceptance criteria, the testing checklist | any class, combat, item, boss, economy or progression work |
+| [content-design-2026-12-14.md](content-design-2026-12-14.md) | Austin's content catalogue: special gear and one set per class, T1-T10 name ladders, 20 dungeons with enemies and bosses, three boss fights in outline, shared rings and sets, seasonal bosses | designing any item, set, enemy, boss or dungeon |
 | [roadmap.md](roadmap.md) | Done, in progress, planned (in order), open questions, known gaps and inconsistencies | picking the next job |
 | [ENGINE-RULES.md](ENGINE-RULES.md) | Performance budgets and the rules that keep one world fast | changing `kernel`, `protocol` or `server` |
 
