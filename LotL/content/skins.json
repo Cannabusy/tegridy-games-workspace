@@ -8487,6 +8487,426 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "oathsworn-knight",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        89
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 23,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "heart-fiend",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        91
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 27,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "banner-imp",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        78
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 31,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "crimson-votary",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        80
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 22,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "kindled-imp",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        78
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 21,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -9937,6 +10357,66 @@
       "layers": [
         {
           "folder": "chars/sky-predator",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "oathsworn-knight",
+      "rig": "oathsworn-knight",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/oathsworn-knight",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "heart-fiend",
+      "rig": "heart-fiend",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/heart-fiend",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "banner-imp",
+      "rig": "banner-imp",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/banner-imp",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "crimson-votary",
+      "rig": "crimson-votary",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/crimson-votary",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "kindled-imp",
+      "rig": "kindled-imp",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/kindled-imp",
           "tint": "#FFFFFF",
           "gain": 1
         }

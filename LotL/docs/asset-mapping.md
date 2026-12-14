@@ -358,5 +358,11 @@ sheet skins from `tools/beast_skins.py`: `snowpelt-tiger` (`beast-white-tiger`, 
 lightning/storm-field, `frozen-hearth` fire/ground-flames, `black-ice` smoke/ash-drift (fitted).
 Hazards reuse `rift-tear`, `fire-pool`, `scorch`. Shots are all existing ones.
 
+The Broken Vow (Vaela the Heartrender's own, 2026-12-14): five skins from Austin's 2d-art
+`demons.zip` (zip key `demons2` in `tools/import_art.py`, folders under `Demons/`):
+`oathsworn-knight` (Demon Elite 5, Caddric), `heart-fiend` (Demon Beast 2), `banner-imp`
+(Imp 3), `crimson-votary` (Demon Spawn 5), `kindled-imp` (Imp 5). Vaela keeps the
+`flame-knight` skin of the event boss. Device `vow-candle` is PVFX ambient/candle-flame.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

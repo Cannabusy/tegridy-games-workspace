@@ -2966,3 +2966,11 @@ character in that realm (keyed by the island's seed, so gone when the realm clos
 on its minimap crystal teleports there with the shared 10 s cooldown (`ACT_WAYSTONE`,
 `Command::Waystone`). `S_MATES` carries the reached bits. In the world: a glowing crystal (PVFX
 `ambient/crystal-glow`). Terrain prints re-recorded.
+
+## The Broken Vow: Vaela the Heartrender's own dungeon (2026-12-14, main chat, protocol 104)
+
+main-chat-work-log.md section 20. Fifth world event boss dungeon (Register 3 M5): danger 9,
+opens only where Vaela falls in Heartsong. Six new enemies on unused 2d-art demons (Caddric,
+the Oathsworn as miniboss; Vaela, Keeper of the Broken Vow as boss), objective Vow Candles,
+Untiered loot with paired rings, blueprint and Forge Plan 15 (Oathkeeper; `item::PLANS` 15),
+two feats. Left: the Thornmother, Solgarath, the Hollow Harvester.

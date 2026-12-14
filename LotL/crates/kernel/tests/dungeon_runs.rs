@@ -144,7 +144,7 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
         ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
     ];
     let mut all = Vec::new();
-    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10), ("crownless-keep", 20, 10), ("titans-breach", 15, 7), ("dread-court", 15, 7), ("prime-foundry", 15, 7), ("rimefathers-hall", 16, 7)] {
+    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10), ("crownless-keep", 20, 10), ("titans-breach", 15, 7), ("dread-court", 15, 7), ("prime-foundry", 15, 7), ("rimefathers-hall", 16, 7), ("the-broken-vow", 16, 7)] {
         for (name, party) in parties {
             let o = run(d, party, level, gear, 900, None);
             show(&format!("{d} | level {level} tier {gear} | {name}"), &o);
@@ -190,7 +190,7 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
     assert!(of("crownless-keep").iter().filter(|o| o.cleared).count() >= 4, "Crownless Keep is cleared about as often as its peers");
     // The world event bosses' own dungeons (Register 3 M5): parties of the level the event
     // boss's ring brings, in gear a little ahead of it.
-    for d in ["titans-breach", "dread-court", "prime-foundry", "rimefathers-hall"] {
+    for d in ["titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow"] {
         assert!(of(d).iter().filter(|o| o.cleared).count() >= 3, "{d} is cleared by most parties");
     }
 }

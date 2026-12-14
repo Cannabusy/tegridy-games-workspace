@@ -47,7 +47,8 @@ own when each is built (import only those picked):
   Herosmith Zombies `prison-brute`, `asylum-patient` as escaped inmates.
 - **Blacksite (15):** Herosmith Survivors `soldier`, `marksman`; HD Enemy `Brawler`.
 - **Deadman's Crossing (14):** Herosmith Survivors `hunter`, `drifter`, `biker`.
-- **Uncreation (19):** Demon Spawn 4-13 (Nullborn), Imp 2-10 tinted.
+- **Uncreation (19):** Demon Spawn 4-13 (Nullborn), Imp 2-10 tinted (less Demon Spawn 5, Imp 3
+  and Imp 5, now The Broken Vow's, with Demon Elite 5 and Demon Beast 2).
 - **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,
   Jaguar, Tiger.
 

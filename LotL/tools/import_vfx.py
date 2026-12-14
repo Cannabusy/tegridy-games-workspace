@@ -92,6 +92,8 @@ DEVICES = [
     ("forge-core", "lightning/storm-field", False, 1.4),
     ("frozen-hearth", "fire/ground-flames", False, 1.2),
     ("black-ice", "smoke/ash-drift", True, 1.0),
+    # The Broken Vow (Vaela the Heartrender): the candles of a wedding never finished.
+    ("vow-candle", "ambient/candle-flame", False, 1.2),
 ]
 
 

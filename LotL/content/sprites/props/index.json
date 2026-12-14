@@ -1629,5 +1629,18 @@
   "fps": 12,
   "tiles": 2.2,
   "fit": false
+ },
+ "dv-vow-candle": {
+  "file": "props/dv-vow-candle.png",
+  "frames": 16,
+  "w": 10,
+  "h": 19,
+  "anchor": [
+   5,
+   18
+  ],
+  "fps": 13,
+  "tiles": 1.2,
+  "fit": false
  }
 }

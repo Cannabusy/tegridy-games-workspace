@@ -3993,5 +3993,186 @@
         ]
       }
     ]
+  },
+  {
+    "id": "kindled-imp",
+    "name": "Kindled Imp",
+    "skin": "kindled-imp",
+    "hp": 80,
+    "reward": 80,
+    "radius": 0.45,
+    "aggro": 11,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 3,
+        "speed": 160,
+        "attacks": [
+          {"shot": "fireball", "count": 2, "spread": 14, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "crimson-votary",
+    "name": "Crimson Votary",
+    "skin": "crimson-votary",
+    "hp": 120,
+    "reward": 120,
+    "radius": 0.55,
+    "aggro": 9,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 85,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 30, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "ember-star", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 30, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vowbanner-imp",
+    "name": "Vowbanner Imp",
+    "skin": "banner-imp",
+    "hp": 100,
+    "reward": 120,
+    "radius": 0.5,
+    "aggro": 10,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 110,
+        "attacks": [
+          {"shot": "ember-arrow", "count": 3, "spread": 20, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "weak", "inflict_secs": 3}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "heartthorn-fiend",
+    "name": "Heartthorn Fiend",
+    "skin": "heart-fiend",
+    "hp": 170,
+    "reward": 170,
+    "radius": 0.8,
+    "aggro": 9,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 4,
+        "speed": 125,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 26, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 125, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "thorn", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "caddric-oathsworn",
+    "name": "Caddric, the Oathsworn",
+    "skin": "oathsworn-knight",
+    "boss": true,
+    "hp": 700,
+    "reward": 950,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "demon",
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 95,
+        "attacks": [
+          {"shot": "sword-slash-crimson", "count": 3, "spread": 24, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 135, "warn": "warn-cone"},
+          {"shot": "ember-star", "count": 12, "spread": 0, "every_ticks": 84, "delay_ticks": 42, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "charge",
+        "distance": 5,
+        "speed": 125,
+        "adds": {"enemy": "crimson-votary", "count": 2, "radius": 4},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 28, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 145, "warn": "warn-cone-wide", "inflict": "armor-broken", "inflict_secs": 3},
+          {"shot": "fireball", "count": 10, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -13, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vaela-unwed",
+    "name": "Vaela, Keeper of the Broken Vow",
+    "skin": "flame-knight",
+    "boss": true,
+    "hp": 1800,
+    "reward": 2700,
+    "radius": 1.2,
+    "aggro": 14,
+    "loot": "demon",
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 110,
+        "attacks": [
+          {"shot": "fireball", "count": 3, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"},
+          {"shot": "ember-star", "count": 14, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 11, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "vowbanner-imp", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "fire-pool", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "ember-star", "count": 3, "spread": 0, "every_ticks": 7, "delay_ticks": 0, "aim": "spin", "angle": 14, "damage": 85},
+          {"shot": "ember-arrow", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone", "inflict": "weak", "inflict_secs": 3}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "chase",
+        "distance": 2,
+        "speed": 120,
+        "shield": {"hp": 8, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 1, "spread": 0, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 190, "warn": "warn-line", "inflict": "bleeding", "inflict_secs": 3},
+          {"shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 190}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "heartthorn-fiend", "count": 2, "radius": 5},
+        "attacks": [
+          {"shot": "fireball", "count": 6, "spread": 0, "every_ticks": 9, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 85},
+          {"shot": "ember-star", "count": 8, "spread": 0, "every_ticks": 44, "delay_ticks": 22, "aim": "spin", "angle": 22, "damage": 150, "warn": "warn-burst"},
+          {"shot": "ember-arrow", "count": 3, "spread": 6, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120}
+        ]
+      }
+    ]
   }
 ]

@@ -42,6 +42,8 @@ ZIPS = {
     "zombies": "2D HD Zombie pack 1 V1.1.zip",
     "orcs": "2D Orcs and Goblins - TopDown - V1.0.zip",
     "demons": "2D Demons - TopDown assetpack v1.1.zip",
+    # Austin's 2d-art repo copy of the same demon pack: folders under "Demons/" instead of "Combined/".
+    "demons2": "demons.zip",
     "animals": "2D Animals mega Pack 1 V2.zip",
     "tiles": "Fantasy tileset - 2D Isometric V1.1.zip",
     "fx_barb": "Projectiles - Barbarian pack HD.zip",
@@ -156,6 +158,12 @@ CHARS = [
     dict(id="demon-lord", zip="demons", kind="sheet", src="Combined/Demon Elite 2", clips=TOPDOWN, tall=3.2),
     # In the pack for the editor, not spawned yet.
     dict(id="imp", zip="demons", kind="sheet", src="Combined/Imp 1", clips=TOPDOWN, tall=1.2),
+    # The Broken Vow, Vaela the Heartrender's own dungeon (2026-12-14, from Austin's 2d-art repo).
+    dict(id="oathsworn-knight", zip="demons2", kind="sheet", src="Demons/Demon Elite 5", clips=TOPDOWN, tall=2.7),
+    dict(id="heart-fiend", zip="demons2", kind="sheet", src="Demons/Demon Beast 2", clips=TOPDOWN, tall=1.9),
+    dict(id="banner-imp", zip="demons2", kind="sheet", src="Demons/Imp 3", clips=TOPDOWN, tall=1.25),
+    dict(id="crimson-votary", zip="demons2", kind="sheet", src="Demons/Demon Spawn 5", clips=TOPDOWN, tall=1.7),
+    dict(id="kindled-imp", zip="demons2", kind="sheet", src="Demons/Imp 5", clips=TOPDOWN, tall=1.2),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),

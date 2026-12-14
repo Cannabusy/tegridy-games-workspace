@@ -481,3 +481,36 @@ Changed: `shared/src/terrain.rs` (Waystone, names, placement, plazas, test, prin
 `art-src/vfx/pvfx/ambient/crystal-glow`, `content/sprites/props/{waystone.png,index.json}`;
 docs world.md, client.md, gameplay.md, protocol.md (103), ARCHITECTURE-SPEC.md (stage D3),
 consolidated-requirements.md (M9, M10, M11). No release.
+
+## 20. The Broken Vow: Vaela the Heartrender's own dungeon (2026-12-14, Register 3 M5, protocol 104)
+
+Austin's 16:24 UTC words: each seasonal or world event boss opens only its own dungeon. Fifth
+of eight, after the four in section 9: Heartsong's Vaela the Heartrender.
+
+- **Dungeon** `the-broken-vow` (tier 7, danger 9, keep, ember portal, colour #FF5A7A):
+  `"event": true`, `dropped_by: ["heartrender"]`, opens only where Vaela falls as the world
+  event (Heartsong, Feb 7-21). Objective: light three Vow Candles (new device `vow-candle`).
+- **Enemies** (6, all new rows, all on unused art from Austin's 2d-art `demons.zip`):
+  Kindled Imp (Imp 5), Crimson Votary (Demon Spawn 5), Vowbanner Imp (Imp 3), Heartthorn
+  Fiend (Demon Beast 2); miniboss Caddric, the Oathsworn (Demon Elite 5; two phases, calls
+  Votaries, stagger); boss Vaela, Keeper of the Broken Vow (the event boss's `flame-knight`
+  skin; four phases: guarded Vowbanner Imps and Fire Pools at 75%, a shield at 45%, Heartthorn
+  Fiends at 20%; enrage at 240 s; stagger). Numbers follow Rimefather's Hall, its peer.
+- **Loot** (existing Untiered pieces that dropped nowhere): Ashen Plate, Sacred Flame, Crown
+  of Thorns; Caddric drops Twin Soul and Vaela drops Unbroken Promise (paired rings: the
+  knight who kept his oath, the bride whose vow broke); Forge Plan 15.
+- **Blueprint 15**: Oathkeeper from Vaela (10 kills, gold, 25 ingots, 25 essence, Knightly
+  Longsword, forge tier 2). `item::PLANS` 15, protocol 104.
+- **Feats**: Clear The Broken Vow 25 times (title Vowbreaker), Slay Vaela 50 times (Heartmender).
+- **Art**: `tools/import_art.py` zip key `demons2` (Austin's `demons.zip`, `Demons/<name>/`),
+  five new skins; `tools/import_vfx.py` device `vow-candle` (PVFX ambient/candle-flame).
+- **Tests**: encounters (cast, tables, both bosses play their phases), dungeon_runs (real
+  damage runs, cleared by most parties), journey (five event dungeons).
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/{oathsworn-knight,
+heart-fiend,banner-imp,crimson-votary,kindled-imp}`, `content/sprites/props/{dv-vow-candle.png,
+index.json}`, `art-src/vfx/pvfx/ambient/candle-flame`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (104), `kernel/tests/{encounters,dungeon_runs,journey}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5), protocol.md
+(104), content-status.md. Drop calculator rebuilt. No release.
