@@ -89,8 +89,8 @@ in phase 6, keeping their value. The local item viewer is now in the dev client
 
 **Art from Austin's asset archive (2026-12-14)**: Herosmith stand-ins for the fourteen new
 classes, Cloak icons, ore vein world art, T7-T10/UT icons for every family that showed tinted T6 art
-(Claude's picks, Austin swaps any he dislikes). Still waiting on Austin: Sheath icons (no art),
-real class sprites. Status and the
+(Claude's picks, Austin swaps any he dislikes). Sheath icons are made from the Katana pictures since
+2026-12-14 (real scabbard art welcome). Still waiting on Austin: real class sprites. Status and the
 file mapping: [asset-mapping.md](asset-mapping.md).
 
 1. **Combat engine** (in progress). Done (protocol 52): Stasis, Invulnerable, Petrified,

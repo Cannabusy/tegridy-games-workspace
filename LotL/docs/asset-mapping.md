@@ -118,7 +118,9 @@ tier order not Austin's; `tools/import_family_icons.py` (`PICKS`, `ALIASES`), co
 `art-src/icons/families/<pack>/`. Crossbow T7-T10 and UT point at pictures already in the atlas
 (`Crossbow/7` = `crossbow/0`, `/8` = `crossbow/21`, `/9` = `crossbow/1`, `/10` = `crossbow/20`,
 `/UT` = `crossbow/18`, the bow pack 996288). Shotgun T9, T10 and UT have none yet (tinted T6
-fallback): the archive's other shotguns (Gun pack 3/4) are drawn far finer than a slot.
+fallback): the archive's other shotguns (Gun pack 3/4) are drawn far finer than a slot. T9 and
+T10 have recoloured pictures since 2026-12-14 (see "Items the economy audit found without an
+icon").
 The scythe sweep shot uses `fx/MeleeAoe.png` (the whirling blade's picture).
 
 | Production key | Original file | Archive folder |
@@ -211,7 +213,9 @@ come from `LotL_Review_Effects.zip`: axe and scythe have their own since 2026-12
 
 ## Still open (Austin's call)
 
-- **Sheath** (Samurai ability): no sheath or scabbard art anywhere in the archive.
+- **Sheath** (Samurai ability): no sheath or scabbard art anywhere in the archive. Since
+  2026-12-14 the Sheath icons are made from the Katana pictures (see "Items the economy audit
+  found without an icon" below); real scabbard art would still be better.
 - Real class sprites (Austin's own Herosmith builds, ideally with layers on for run-and-shoot).
 - The archive's fourteen nested RARs that failed to extract (`Metadata/errors.txt`).
 
@@ -249,6 +253,24 @@ when the atlas has it, else `<Family>/UT`. Claude's picks, Austin swaps any he d
 | Architect's Seal | `def/ring-architect-s-seal` | craftpix-net-686386-ring-and-jewellery-pixel-art-icons/PNG/Transperent/Icon11.png |
 
 The unlicensed "Staffs" set in the archive (no licence file) was skipped for Event Horizon.
+
+### Items the economy audit found without an icon (2026-12-14, main chat, Austin's P2)
+
+The economy audit package listed 59 items with no atlas cell. Austin: "Fix using appropriate
+existing art". `tools/import_derived_icons.py` makes every picture from art already in the repo
+or in Austin's 2d-art repo; Claude's picks, Austin swaps any he dislikes (change a line, run it
+again; it repaints the same cells and only adds keys).
+
+| Keys | Made from |
+|---|---|
+| `def/<key>` for the 40 Untiered rings, and `Ring/11` (their family picture) | Austin's 2d-art `rpg aresenal.zip`, `rings_and_necklaces/rpg_iconsN.png` (18 of its 24, the outlined "selected" copies left out), copies in `art-src/icons/unique/rpg-arsenal-rings/`. Gem hue or band tint changed per ring so no two match; which ring gets which picture and colour is the `RINGS` list. `Ring/11` is `rpg_icons13` |
+| `Sheath/0`..`Sheath/8`, `Sheath/UT` (Sheath of the Empty Hand), `def/sheath-empty-sheath` | The atlas `Katana/<tier>` picture (`Katana/10` for Sheath/UT) with the blade cased in a lacquered scabbard, a lacquer and trim colour per tier (`SHEATHS`). Empty Sheath is the `Katana/UT` scabbard with no hilt |
+| `Shotgun/9` (Pulse Scattergun), `Shotgun/10` (Rift Breaker) | `art-src/icons/families/free-guns-pixel-art/Shotgun-2.png` with energy-blue light parts; `.../Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/AA-12.png` tinted violet |
+
+Not changed: the five pet eggs (the client draws them from `pets/eggs.png`, so the audit's
+`icon_key` "egg" is a false positive) and the Architect's Seal (already `def/ring-architect-s-seal`;
+the audit counts family keys only, which `Ring/11` now covers). With these, every non-retired
+item has atlas art except the eggs, which have their own.
 
 Forge plans (protocol 91) share one drawn stand-in icon, key `plan` (`tools/make_plan.py`).
 Status: missing, stand-in in use.

@@ -597,3 +597,28 @@ index.json}`, `art-src/vfx/pvfx/holy/divine-beam`, `shared/src/item.rs` (PLANS),
 `tools/{beast_skins,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
 asset-mapping.md, consolidated-requirements.md (M5), protocol.md (106), content-status.md.
 Drop calculator rebuilt. No release.
+
+## 24. Icons for the items the economy audit found without one (2026-12-14, Austin's P2)
+
+The audit package (f22b704) listed 59 non-retired items with no atlas cell. Austin: "Fix using
+appropriate existing art". Dungeon work is paused for the stability pass; this round touches
+only the item atlas, a new tool and docs (no code, no content rows, no protocol change).
+
+- **40 Untiered rings** get their own pictures, `def/<items key>`, from Austin's 2d-art
+  `rpg aresenal.zip` rings and necklaces (copies in `art-src/icons/unique/rpg-arsenal-rings/`),
+  each with its gem or band recoloured so no two match; `Ring/11`, the Untiered ring family
+  picture, is added too.
+- **Sheath/0-8 and Sheath/UT** (Samurai ability, no scabbard art in any pack): each tier's
+  Katana picture with its blade cased in a lacquered scabbard; Empty Sheath gets the bare
+  scabbard (`def/sheath-empty-sheath`).
+- **Shotgun/9 and Shotgun/10** (Pulse Scattergun, Rift Breaker), which showed a tinted T6:
+  recolours of two existing shotgun pictures.
+- Not changed: the 5 pet eggs (drawn from `pets/eggs.png` by the client; the audit's "egg"
+  key is a false positive) and the Architect's Seal (already had `def/` art; covered now by
+  `Ring/11` for the audit's family-key check).
+- Recount against the package's items.json: every non-retired item now has atlas art, eggs
+  aside. 54 new cells (630 total).
+
+Changed: `content/sprites/items/{icons.png,index.json}`, new `tools/import_derived_icons.py`,
+`art-src/icons/unique/rpg-arsenal-rings/`; docs asset-mapping.md, gameplay.md, roadmap.md.
+Client tests pass. No release.

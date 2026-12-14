@@ -61,7 +61,8 @@ Character screen order: `PLAYABLE`.
   family 11 (0x140-0x147). Stand-in sprites are Herosmith characters ("hero-*" skins in
   `content::CLASS_SKINS`, 2026-12-14; which one each class wears is in
   [asset-mapping.md](asset-mapping.md)); icons are Claude's picks from Austin's packs
-  (`tools/import_class_icons.py`), none for Sheath (no sheath art in any pack yet).
+  (`tools/import_class_icons.py`); Sheath icons are made from the Katana pictures
+  (`tools/import_derived_icons.py`, no scabbard art in any pack yet).
 - **Audit against the reference's maxed stats, all twenty (2026-12-13)**: level-20 average +
   elixirs is now within 15% (or 8 points) of the matching reference class on every stat,
   except: Death Knight DEF 30 (Warrior 25; it is the heavy one), Soldier and Sheriff (no

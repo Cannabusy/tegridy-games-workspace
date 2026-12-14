@@ -3008,3 +3008,11 @@ opens only where Solgarath falls in Sunfire. Six new enemies on the dinosaur pet
 the Noon Tyrant miniboss; Solgarath, the Sun That Would Not Set boss), Stilled Sundial
 objective, falling-sky Untiered loot, blueprint and Forge Plan 17 (`item::PLANS` 17), two
 feats. The Hollow Harvester's dungeon is left, at Austin's P3 (after the stability pass).
+
+## Icons for the items the economy audit found without one (2026-12-14, main chat)
+
+main-chat-work-log.md section 24. Austin's P2: 54 new atlas pictures from existing art
+(`tools/import_derived_icons.py`): the 40 Untiered rings (`def/` keys, from his 2d-art
+rpg arsenal rings) plus `Ring/11`, Sheath/0-8 and Sheath/UT (Katana pictures in a scabbard),
+Empty Sheath, Shotgun/9 and /10 (recolours). The 5 pet eggs were a false positive (client
+draws them from pets/eggs.png). Atlas and docs only; no code or protocol change.
