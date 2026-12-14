@@ -312,3 +312,18 @@ Thunder/Ice/Smoke/Fire/Hit_Effect, Holy_VFX, Acid_VFX, GameFX) were not used.
 
 
 Potion of Recall (protocol 94): drawn stand-in icon, key `recall` (`tools/make_plan.py`). Status: missing, stand-in in use.
+
+## Primordial Grove stand-ins (2026-12-14, main chat)
+
+Missing art, all drawn with stand-ins until Austin picks real pictures:
+
+| What | Stand-in now | Needs |
+|---|---|---|
+| Dire Wolf (also The First Beast, wolf form) | skin `dire-wolf` | fine as is, or a larger alpha wolf for the boss |
+| Thornbeast | `beast-boar` | a thorned beast |
+| Wild Guardian | `golem` | a wood or moss guardian |
+| Sky Predator, The First Beast (bird form) | `imp` | a great bird of prey |
+| The Ancient Stag | `war-rhino` | a giant stag |
+| The First Beast (bear form) | `beast-brown-bear` | a larger primal bear |
+| Shots `thorn`, `feather` | plain shapes | shot pictures |
+| Devices `bramble-thicket`, `elder-root` | plain markers | `dv-` pictures |

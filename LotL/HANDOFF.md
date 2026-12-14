@@ -1,5 +1,11 @@
 # LotL (Land of the Lost): change log
 
+> **Audit first (Austin, 2026-12-14).** Phase 8 dungeon work is also being done from Austin's
+> main Claude chat while the "Rebuild classes and gear" thread is paused. Before touching
+> anything when work resumes, read [`docs/main-chat-work-log.md`](docs/main-chat-work-log.md)
+> and audit every change it lists (files, content rows, tests, what is unfinished). Keep it and
+> this file current with every commit.
+
 **For the current state of the game, read [`docs/README.md`](docs/README.md) first.** That
 folder is the maintained reference (architecture, protocol, every system, Austin's rules,
 operations, roadmap), audited against the code on 2026-12-12.
@@ -2758,3 +2764,14 @@ docs/asset-mapping.md "Food icons".
   the old table. Test alone in `kernel/tests/item_values.rs` (the table is process-wide).
 - `Instance.opened`, `Exchange.traded` added for the counters.
 - docs/economy-config.md: where each economic number lives, and what is still code.
+
+## 2026-12-14: Primordial Grove, the first phase 8 dungeon (from Austin's main chat; still protocol 96)
+
+Full list in `docs/main-chat-work-log.md` section 1; audit it before building on it.
+- Primordial Grove (danger 11): four enemy kinds, The Ancient Stag, The First Beast as wolf,
+  bear and great bird (the first shipped enemy forms), Brambles hazard, three Elder Roots to
+  restore, its own loot table, forge plan 9 (Heart of the Wild), feats Wildborn and Beastbane.
+- A boss that changes form is credited as its first row (`world.rs`, server-only, no bump).
+- `remove_enemy` follows `becomes`.
+- Real-damage runs: cleared by 5 of 6 parties. Region outside the dungeon not built (no danger 11
+  ring yet); portal drops in Frostfang Reach.

@@ -3836,7 +3836,11 @@ impl World {
         m.target = NONE;
         m.stun_until = 0;
         (m.shield, m.shield_until) = (0, tick);
-        let (tier, at, kind, pocket, camp) = (m.tier, m.pos, m.kind, m.pocket, m.camp);
+        // An enemy that changed form (`Phase::becomes`) is credited as the row it began the
+        // fight as: its dungeon's loot table, kill counts, blueprints, missions and feats name
+        // that one enemy whatever form it falls in (the First Beast, 2026-12-14).
+        let kind = if m.forms > 0 { m.first_kind } else { m.kind };
+        let (tier, at, pocket, camp) = (m.tier, m.pos, m.pocket, m.camp);
         // A boss of the Abyss (the legendary dungeon): which stage's, and whether it is the
         // last, the one on the throne.
         let inst = (pocket != 255).then(|| self.instances[pocket as usize]);

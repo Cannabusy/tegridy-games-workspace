@@ -19,6 +19,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Halls of Cinder | 10 | 10 | 3 | 2 | 4 | 0 of 9 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | The Hollow Throne | 10 | 10 | 5 | 2 | 4 | 0 of 11 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan |
 | Riftbloom Hollow | 10 | 10 | 5 | 0 | 3 | 0 of 7 | 0 | Automated tests passed | a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
+| Primordial Grove | 11 | 10 | 4 | 1 | 2 | 2 of 3 | 7 | Automated tests passed | nothing |
 | Dead Observatory | 12 | 10 | 4 | 1 | 3 | 3 of 8 | 15 | Automated tests passed | nothing |
 | Convergence | 20 | 10 | 4 | 1 | 5 | 3 of 12 | 12 | Automated tests passed | an objective |
 
@@ -36,7 +37,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 8 | none |
 | 9 | The Overgrown Crypt |
 | 10 | The Abyssal Gate, Halls of Cinder, The Hollow Throne, Riftbloom Hollow |
-| 11 | none |
+| 11 | Primordial Grove |
 | 12 | Dead Observatory |
 | 13 | none |
 | 14 | none |
@@ -47,4 +48,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | none |
 | 20 | Convergence |
 
-13 dungeons; 2 meet the phase 8 standard; 12 of 20 danger levels have no dungeon.
+14 dungeons; 3 meet the phase 8 standard; 11 of 20 danger levels have no dungeon.

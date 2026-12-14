@@ -111,6 +111,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | demon-pit | Demon Pit | 5 | pit | ember | Demon Lord |
 | overgrown-crypt | The Overgrown Crypt | 9 | den | overgrown | Sir Mordrake |
 | riftbloom-hollow | Riftbloom Hollow | 10 | warren | overgrown | Tomb King |
+| primordial-grove | Primordial Grove (danger 11; portal from Frostfang Reach beasts) | 10 | den | verdant | The First Beast (wolf, bear, great bird) |
 | abyss-gate / -halls / -throne | Abyss stages | 10 | Abyss | arcane | Vorthak / Drakhar / Malgrath |
 
 - Each opening carves a fresh layout in a free pocket (16 at once, `MAX_DUNGEONS`; 50 players

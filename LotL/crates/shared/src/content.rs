@@ -1275,9 +1275,13 @@ impl Content {
         if let Some(m) = self.monsters.iter().find(|m| m.phases.iter().any(|p| p.adds.is_some_and(|a| a.kind == k))) {
             return Err(format!("the enemy \"{}\" calls it in", m.id));
         }
+        if let Some(m) = self.monsters.iter().find(|m| m.phases.iter().any(|p| p.becomes == Some(k))) {
+            return Err(format!("the enemy \"{}\" becomes it", m.id));
+        }
         self.monsters.remove(i);
         let down = |e: &mut u16| *e -= (*e > k) as u16;
         self.monsters.iter_mut().flat_map(|m| &mut m.phases).filter_map(|p| p.adds.as_mut()).for_each(|a| down(&mut a.kind));
+        self.monsters.iter_mut().flat_map(|m| &mut m.phases).filter_map(|p| p.becomes.as_mut()).for_each(down);
         self.tiers.iter_mut().flatten().chain(&mut self.lairs).for_each(down);
         self.pois.iter_mut().flat_map(|p| &mut p.kinds).for_each(down);
         for r in &mut self.regions {
@@ -1697,6 +1701,11 @@ mod tests {
         c.link().unwrap();
         assert_eq!(names(&c), before.into_iter().filter(|b| b.0 != "arcane-elemental").collect::<Vec<_>>());
         assert_eq!(c.monster(c.dungeon(0).boss).id, "old-grizzly");
+        // A form (`becomes`) is a reference too: refused while used, and followed when rows move.
+        let bear = c.monsters.iter().position(|m| m.id == "the-first-beast-bear").unwrap();
+        assert!(c.remove_enemy(bear).unwrap_err().contains("becomes"));
+        let beast = c.monsters.iter().position(|m| m.id == "the-first-beast").unwrap();
+        assert_eq!(c.monster(c.monsters[beast].phases[1].becomes.unwrap()).id, "the-first-beast-bear");
     }
 
     #[test]

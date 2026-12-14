@@ -347,6 +347,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("quarantine-sector", ["infected-survivor", "infected-runner", "bloated-infected", "infected-soldier", "the-carrier", "patient-zero"]),
         ("dead-observatory", ["astral-wraith", "orbiting-eye", "starborn-construct", "void-scholar", "the-stargazer", "the-last-astronomer"]),
         ("convergence", ["rift-guardian", "convergent-entity", "world-fragment", "architects-hand", "the-arbiter", "the-architect"]),
+        ("primordial-grove", ["dire-wolf", "thornbeast", "wild-guardian", "sky-predator", "the-ancient-stag", "the-first-beast"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -498,7 +499,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -600,6 +601,96 @@ fn a_hazard_with_health_falls_to_the_players_shots() {
     }
     assert!(f.hazards() == 0 && ticks < 200, "destroyed before its ten seconds were up");
     println!("destructible hazard: a shrine of {full} health fell to a level-20 Knight in {ticks} ticks");
+}
+
+/// Primordial Grove's miniboss and boss (phase 8, danger 11). The First Beast is the first
+/// boss with forms: a wolf, a bear below 70%, a great bird below 40%. Each form plays its
+/// own phases, stays inside its bullet budget, and the fight cleans up after it; the Ancient
+/// Stag plays its two phases with its pack and brambles.
+#[test]
+fn the_primordial_grove_bosses_play_their_phases_and_forms() {
+    let r = run_boss("the-ancient-stag", 11, 60);
+    assert!(in_order(&r) && r.adds == 3 && r.pools >= 1 && r.untouchable == 0);
+    assert!(r.bullets <= 140);
+
+    let content = Arc::new(Content::shipped());
+    let row = |id: &str| content.monsters.iter().position(|m| m.id == id).unwrap() as u16;
+    let (wolf, bear, bird) = (row("the-first-beast"), row("the-first-beast-bear"), row("the-first-beast-avian"));
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+    w.sites.clear();
+    let me = w.add_character(Kind::Visitor, 1, 1);
+    w.set_online(me, true);
+    w.chars[me as usize].pos = w.terrain.realm();
+    let m = w.spawn_monster(wolf, 10, V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(5))) as usize;
+    w.monsters[m].danger = 11;
+    w.monsters[m].hp = w.monsters[m].max_hp(&content);
+    let (mut seen, mut t, mut bullets, mut pools, mut adds) = (vec![wolf], 0u32, 0u32, 0usize, 0usize);
+    while w.monsters[m].respawn_at == 0 && t < 30 * 600 {
+        w.step();
+        t += 1;
+        w.chars[me as usize].status[status::INVINCIBLE as usize] = 30;
+        let b = w.monsters[m];
+        if b.kind != *seen.last().unwrap() {
+            seen.push(b.kind);
+        }
+        bullets = bullets.max(w.volleys.iter().filter(|v| v.hostile).map(|v| v.live.count_ones()).sum());
+        pools = pools.max(w.devices.iter().filter(|d| d.live && d.foe == m as u32).count());
+        adds = adds.max((0..w.monsters.len()).filter(|&a| w.monsters[a].master == m as u32 && w.monsters[a].respawn_at == 0).count());
+        if t > 20 && t % 10 == 0 {
+            w.strike(m as u32, me, 60);
+        }
+    }
+    w.step();
+    w.step();
+    let budget = [wolf, bear, bird].iter().map(|&k| content.monster(k).budget as u32).max().unwrap();
+    println!("The First Beast (danger 11): forms {:?}, dead after {:.1} s, most bullets {bullets} (budget {budget}), most hazards {pools}, most adds {adds}", seen.iter().map(|&k| content.monster(k).id.as_str()).collect::<Vec<_>>(), t as f32 / 30.0);
+    assert_eq!(seen, vec![wolf, bear, bird], "wolf, then bear, then bird");
+    assert!(w.monsters[m].respawn_at != 0, "it fell");
+    assert!(bullets <= budget && pools >= 1 && adds >= 2);
+    assert!(w.monsters.iter().all(|a| a.master != m as u32 || a.respawn_at != 0) && w.devices.iter().all(|d| !d.live || d.foe != m as u32), "the fight cleans up");
+}
+
+/// A boss that changed form is credited as the row it began as: the First Beast falls as a
+/// bird and still leaves the Grove's rows that name the First Beast, and none of the Stag's.
+#[test]
+fn a_boss_that_changed_form_leaves_its_own_rows() {
+    use lw_kernel::item;
+    let mut sure = Content::shipped();
+    let kind = sure.dungeons.iter().position(|d| d.id == "primordial-grove").unwrap();
+    sure.dungeons[kind].loot.iter_mut().for_each(|l| l.per_1000 = 1000);
+    let content = Arc::new(sure);
+    let first = content.monsters.iter().position(|m| m.id == "the-first-beast").unwrap() as u16;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+    let me = w.add_character(Kind::Visitor, 1, 1);
+    w.set_online(me, true);
+    let at = w.terrain.realm();
+    assert!(w.open_instance(kind as u8, at, 600, 0));
+    let inst = w.instances.iter().find(|i| i.open && i.dungeon == kind as u8).copied().unwrap();
+    let boss = inst.first + inst.count - 1;
+    w.chars[me as usize].pos = w.monsters[boss as usize].pos;
+    let mut t = 0;
+    while w.monsters[boss as usize].forms < 2 && t < 30 * 300 {
+        w.chars[me as usize].status[status::INVINCIBLE as usize] = 30;
+        w.step();
+        t += 1;
+        if t % 10 == 0 {
+            // The elder roots set right (the objective), so the boss can be hurt.
+            w.devices.iter_mut().filter(|d| content.device(d.kind).objective > 0).for_each(|d| d.live = false);
+            let max = w.monsters[boss as usize].max_hp(&content);
+            w.strike(boss, me, max / 12);
+        }
+    }
+    assert_eq!((w.monsters[boss as usize].forms, w.monsters[boss as usize].first_kind), (2, first), "it is the bird now");
+    w.bags.clear();
+    w.strike(boss, me, 2_000_000_000);
+    w.step();
+    w.step();
+    let table = content.dungeon(kind as u8).loot.clone();
+    let mut got: Vec<_> = w.bags.iter().filter(|b| b.owner == me).flat_map(|b| b.items).filter(|&g| g != 0).map(item::def_id).filter(|d| table.iter().any(|l| l.def == *d)).collect();
+    let mut want: Vec<_> = table.iter().filter(|l| l.from == first).map(|l| l.def).collect();
+    (got.sort(), want.sort());
+    assert!(!want.is_empty());
+    assert_eq!(got, want, "credited as the First Beast");
 }
 
 /// An enemy form (`"becomes"` on a phase): at half health it turns into another enemy row,

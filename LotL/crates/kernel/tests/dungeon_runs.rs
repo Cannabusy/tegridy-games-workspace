@@ -1,4 +1,4 @@
-//! Real-damage runs of the three slice dungeons (Austin's integration review, 2026-12-14):
+//! Real-damage runs of the slice dungeons and the phase 8 ones (Austin's integration review, 2026-12-14):
 //! parties of residents, played by the resident brain, who can be hurt, drink, die and leave.
 //! Nobody is invulnerable and nothing is scripted; what is measured is what happened.
 
@@ -137,7 +137,7 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
         ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
     ];
     let mut all = Vec::new();
-    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10)] {
+    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10)] {
         for (name, party) in parties {
             let o = run(d, party, level, gear, 900, None);
             show(&format!("{d} | level {level} tier {gear} | {name}"), &o);
@@ -167,4 +167,6 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
     assert!(of("quarantine-sector").iter().filter(|o| o.cleared).count() >= 5, "Quarantine Sector falls to parties of four and more");
     assert!(of("convergence").iter().any(|o| o.cleared), "the pinnacle falls to the largest party at least");
     assert!(of("dead-observatory").iter().filter(|o| o.cleared).count() >= 4, "the Dead Observatory is cleared about as often as its peer");
+    // Primordial Grove (phase 8, danger 11, 2026-12-14): five of six parties at first run.
+    assert!(of("primordial-grove").iter().filter(|o| o.cleared).count() >= 4, "Primordial Grove is cleared about as often as its peers");
 }

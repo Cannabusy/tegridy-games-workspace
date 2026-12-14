@@ -3104,5 +3104,246 @@
         ]
       }
     ]
+  },
+  {
+    "id": "dire-wolf",
+    "name": "Dire Wolf",
+    "skin": "dire-wolf",
+    "hp": 105,
+    "reward": 125,
+    "radius": 0.6,
+    "aggro": 11,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 130,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 24, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "thorn", "count": 6, "spread": 50, "every_ticks": 75, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "thornbeast",
+    "name": "Thornbeast",
+    "skin": "beast-boar",
+    "hp": 135,
+    "reward": 135,
+    "radius": 0.65,
+    "aggro": 10,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 90,
+        "attacks": [
+          {"shot": "thorn", "count": 10, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 90},
+          {"shot": "thorn", "count": 3, "spread": 18, "every_ticks": 34, "delay_ticks": 17, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wild-guardian",
+    "name": "Wild Guardian",
+    "skin": "golem",
+    "hp": 170,
+    "reward": 150,
+    "radius": 0.75,
+    "aggro": 10,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 80,
+        "hazard": {"device": "mending-shrine", "count": 1, "radius": 2, "every_ticks": 300, "damage": 100},
+        "attacks": [
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
+          {"shot": "slime-blob", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 80, "inflict": "slowed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sky-predator",
+    "name": "Sky Predator",
+    "skin": "imp",
+    "hp": 95,
+    "reward": 125,
+    "radius": 0.55,
+    "aggro": 12,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 4,
+        "speed": 120,
+        "attacks": [
+          {"shot": "feather", "count": 5, "spread": 14, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "feather", "count": 1, "spread": 0, "every_ticks": 14, "delay_ticks": 7, "aim": "random", "angle": 60, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-ancient-stag",
+    "name": "The Ancient Stag",
+    "skin": "war-rhino",
+    "boss": true,
+    "hp": 600,
+    "reward": 800,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "beast",
+    "bullet_budget": 140,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 6,
+        "speed": 110,
+        "attacks": [
+          {"shot": "great-cleave-emerald", "count": 3, "spread": 30, "every_ticks": 90, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone"},
+          {"shot": "thorn", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": 15, "damage": 90}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "charge",
+        "distance": 5,
+        "speed": 125,
+        "adds": {"enemy": "dire-wolf", "count": 3, "radius": 4},
+        "hazard": {"device": "bramble-thicket", "count": 2, "radius": 3, "every_ticks": 120, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "great-cleave-emerald", "count": 5, "spread": 24, "every_ticks": 80, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 135, "warn": "warn-cone-wide"},
+          {"shot": "thorn", "count": 16, "spread": 0, "every_ticks": 50, "delay_ticks": 25, "aim": "spin", "angle": -13, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-first-beast",
+    "name": "The First Beast",
+    "skin": "dire-wolf",
+    "boss": true,
+    "hp": 1500,
+    "reward": 2200,
+    "radius": 1.0,
+    "aggro": 14,
+    "loot": "beast",
+    "bullet_budget": 260,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 130,
+        "adds": {"enemy": "dire-wolf", "count": 2, "radius": 5},
+        "attacks": [
+          {"shot": "claw", "count": 5, "spread": 20, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "great-cleave-emerald", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 170, "warn": "warn-line"},
+          {"shot": "thorn", "count": 12, "spread": 0, "every_ticks": 120, "delay_ticks": 60, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 70,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "becomes": "the-first-beast-bear",
+        "attacks": [
+
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-first-beast-bear",
+    "name": "The First Beast",
+    "skin": "beast-brown-bear",
+    "boss": true,
+    "hp": 1900,
+    "reward": 2200,
+    "radius": 1.1,
+    "aggro": 14,
+    "loot": "beast",
+    "bullet_budget": 260,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 80,
+        "shield": {"hp": 15, "secs": 8, "stagger_secs": 4, "heal": 20},
+        "hazard": {"device": "bramble-thicket", "count": 3, "radius": 5, "every_ticks": 150, "damage": 80},
+        "attacks": [
+          {"shot": "hammer-smash", "count": 7, "spread": 15, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone-wide"},
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 45, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 150},
+          {"shot": "thorn", "count": 16, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 11, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 40,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "becomes": "the-first-beast-avian",
+        "attacks": [
+
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-first-beast-avian",
+    "name": "The First Beast",
+    "skin": "imp",
+    "boss": true,
+    "hp": 1300,
+    "reward": 2200,
+    "radius": 0.9,
+    "aggro": 14,
+    "loot": "beast",
+    "bullet_budget": 260,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 6,
+        "speed": 120,
+        "attacks": [
+          {"shot": "feather", "count": 7, "spread": 12, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "feather", "count": 1, "spread": 0, "every_ticks": 8, "delay_ticks": 4, "aim": "random", "angle": 360, "damage": 90},
+          {"shot": "great-cleave-emerald", "count": 1, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "target", "angle": 0, "damage": 170, "warn": "warn-line"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "circle",
+        "distance": 6,
+        "speed": 110,
+        "adds": {"enemy": "sky-predator", "count": 3, "radius": 6},
+        "hazard": {"device": "bramble-thicket", "count": 1, "radius": 2, "every_ticks": 90, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "feather", "count": 14, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 95, "warn": "warn-burst"},
+          {"shot": "feather", "count": 5, "spread": 14, "every_ticks": 36, "delay_ticks": 18, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      }
+    ]
   }
 ]

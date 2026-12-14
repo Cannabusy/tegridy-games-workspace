@@ -1130,7 +1130,7 @@ is saved as its row plus one, `Legacy.title`).
 
 A feat with a `title` lets the account wear it once done: the Record window's **Feats** tab
 lists feats (done first, nine to a page) with a Wear button; the title shows in gold over the
-player's name when the mouse is on them. 47 rows, 31 titles, all Claude's provisional names
+player's name when the mouse is on them. 49 rows, 40 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts), all Claude's provisional names
 and numbers: totals (Slayer at 1,000 bosses, Godslayer at 10,000, Delver at 100 clears,
 Deepwalker at 1,000, Wayfarer for every dungeon once), collection milestones (Collector 150,
 Curator 300, Archivist 500), production (Artisan 2,000 made, Planwright 5 plans read),
@@ -1180,7 +1180,7 @@ recipe**: no number of kills teaches it, only its plan; the Plans tab says "Need
 Sources are ordinary dungeon `loot` rows (`plan-forge-plan-<row + 1>`): each plan drops from
 the boss its blueprint names, 4 in 1,000 per looter. The one rare recipe is **Event Horizon**
 (row 8: 40 Riftstone ingots, 50 essence, Starfire Staff, tier 3 Forge), whose plan drops from
-the Dead Observatory's boss at 2 in 1,000. `item::PLANS` must equal the number of blueprint
+the Dead Observatory's boss at 2 in 1,000. Row 9 (2026-12-14): Heart of the Wild, 10 First Beasts, 30 Crimsonite ingots, 30 essence and a Charm of the Old Forest at a tier 3 Forge; its plan drops from The First Beast. `item::PLANS` must equal the number of blueprint
 rows (tested). All numbers are Claude's provisional picks. The icon is a drawn stand-in
 (`tools/make_plan.py`). Tested (`workshop.rs` `a_plan_teaches_its_blueprint_and_a_rare_recipe_needs_one`);
 the tooltip was seen on screen, the icon in a pack and a Market sale by hand were not.
@@ -1379,7 +1379,7 @@ Added in protocol 84 (`kernel/tests/encounters.rs`, three tests):
 |---|---|---|---|
 | enemy | `stagger` | `hp` (% of full health), `window_secs`, `secs`, `rest_secs` | A stagger meter. Damage fills it; `hp` worth inside the window staggers the enemy (stunned in full, a boss too, and Exposed) for `secs`. The meter empties when the window passes, and does not fill during the stagger or for `rest_secs` after. Players see the same stars as a broken shield |
 | device | `hp` on a hazard's row | a number | A hazard that can be destroyed: players' shots hit it (a shot that does not pierce stops there) and it goes when its health does. Enemy shots still pass it by |
-| phase | `becomes` | an enemy id | An enemy form: when the phase starts the enemy becomes that other enemy row (look, size, phases, attacks) with the same share of health. It turns back when the fight starts over or nobody is near. Four changes a fight at most. Loot, kill counts and blueprints go by the row it dies as |
+| phase | `becomes` | an enemy id | An enemy form: when the phase starts the enemy becomes that other enemy row (look, size, phases, attacks) with the same share of health. It turns back when the fight starts over or nobody is near. Four changes a fight at most. Loot, kill counts, blueprints, missions and feats go by the row it began the fight as (`first_kind`, 2026-12-14), so a dungeon names one boss whatever form it falls in. First shipped use: The First Beast (Primordial Grove) |
 
 Shipped uses: stagger meters on the Carrier, the Stargazer and the Arbiter (12% of health
 inside 4 s: 2 s, then 12 s of rest) and Patient Zero (8% inside 4 s: 2.5 s, 15 s rest);
@@ -1437,6 +1437,7 @@ to certain: the boss leaves exactly its rows, the miniboss its own, a minion non
 |---|---|---|---|
 | Quarantine Sector | The Black Plague: Patient Zero, Final Infection, Containment Suit (6 each); Survivor: Last Breath, Survivor Garb (3 each) | The Carrier: Carrier's Seal (8) | 3.2% |
 | Dead Observatory | The Last Astronomer: Dead Star, Celestial Collapse, Robes of the Observatory; The Living Storm: Thunderstrike, Eye of the Tempest, Stormcaller's Mantle (5 each); Astral Conductor: Endless Circuit, Vestment (3 each) | The Stargazer: Orbit of Eternity, Charged Halo (8 each) | 5.2% |
+| Primordial Grove | The First Beast (any form): Ancient Root, Heart of the Wild, Primordial Hide, Circle of Life (6 each); Plan: Heart of the Wild (4) | The Ancient Stag: Huntsman's Oath (5), Hunter's Mark (8) | 4.1% |
 | Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each); Architect's Seal, Realitybreaker, The Origin, Mantle of Creation (6 each) | The Arbiter: Echo Chamber (8) | 8.0% |
 
 Sources follow the content design's "Source:" lines; every number is Claude's pick. Not
@@ -1480,6 +1481,7 @@ means the boss died by a blow.
 | Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 deaths | timed out, boss at 20% | cleared 46 s, 3 deaths | cleared 234 s, 4 deaths | cleared 21 s, 1 deaths | cleared 39 s, 2 deaths |
 | **Dead Observatory** (danger 12) | cleared 152 s, 0 deaths | cleared 93 s, 2 deaths | cleared 98 s, 2 deaths | cleared 52 s, 0 deaths | cleared 61 s, 1 deaths | cleared 58 s, 0 deaths |
 | **Convergence** (danger 20) | lost 40 s, boss at 98% | lost 42 s, boss at 84% | lost 45 s, boss at 100% | lost 31 s, boss at 80% | lost 32 s, boss at 100% | cleared 109 s, 5 deaths |
+| **Primordial Grove** (danger 11) | cleared 75 s, 0 deaths | lost 24 s, boss at 100% | cleared 49 s, 1 deaths | cleared 28 s, 1 deaths | cleared 34 s, 1 deaths | cleared 37 s, 2 deaths |
 | Convergence, everyone in their class set |  |  | lost 23 s, boss at 99% | lost 36 s, boss at 99% |  | lost 106 s, boss at 57% |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: lost 42 s, boss at 97%

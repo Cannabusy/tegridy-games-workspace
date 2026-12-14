@@ -826,5 +826,7 @@
   {"id": "ut-cut", "name": "Thousand Cuts", "speed": 14, "life_ticks": 8, "radius": 0.4, "shape": "slash", "color": "#FFB0C0", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/PvRapierFlurry.png", "frames": 11, "anchor": [49, 28], "length": 1.4, "fps": 30}},
   {"id": "ut-fang", "name": "Riftfang", "speed": 15, "life_ticks": 9, "radius": 0.22, "shape": "blade", "color": "#B0F0E0", "path": {"kind": "straight"}, "armor_pierce": true, "sprite": {"file": "fx/PvSpearThrust.png", "frames": 6, "anchor": [36, 12], "length": 1.5, "fps": 20}},
   {"id": "ut-last-word", "name": "The Last Word", "speed": 5, "life_ticks": 30, "radius": 0.5, "shape": "orb", "color": "#FFF0B0", "path": {"kind": "accel", "tiles_per_s2": 14}, "pierce": true, "sprite": {"file": "fx/HolySpell.png", "frames": 7, "anchor": [90, 10], "length": 2.0, "fps": 20}},
-  {"id": "ut-event-horizon", "name": "Event Horizon bolt", "speed": 13, "life_ticks": 22, "radius": 0.24, "shape": "orb", "color": "#8FA8FF", "path": {"kind": "curve", "deg_per_s": 55}, "pierce": true, "sprite": {"file": "fx/PvGravityWell.png", "frames": 24, "anchor": [49, 40], "length": 1.6, "fps": 14}}
+  {"id": "ut-event-horizon", "name": "Event Horizon bolt", "speed": 13, "life_ticks": 22, "radius": 0.24, "shape": "orb", "color": "#8FA8FF", "path": {"kind": "curve", "deg_per_s": 55}, "pierce": true, "sprite": {"file": "fx/PvGravityWell.png", "frames": 24, "anchor": [49, 40], "length": 1.6, "fps": 14}},
+  {"id": "thorn", "name": "Thorn", "speed": 10, "life_ticks": 30, "radius": 0.2, "shape": "shard", "color": "#5FBF4A", "path": {"kind": "straight"}},
+  {"id": "feather", "name": "Feather", "speed": 13, "life_ticks": 26, "radius": 0.2, "shape": "blade", "color": "#C8B48A", "path": {"kind": "straight"}}
 ]
