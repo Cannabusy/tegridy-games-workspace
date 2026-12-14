@@ -1,4 +1,5 @@
-//! Equipment sets: one system for every set (class, family, dungeon, boss; any size).
+//! Equipment sets: one system for every set (class, family, dungeon, boss; any size), and
+//! for an item's own effect: that is a set of one piece.
 //!
 //! A set is a list of item designs and a list of thresholds. Wearing `pieces` or more of the
 //! designs gives that threshold's bonus, and thresholds are **cumulative**: four pieces give
@@ -17,7 +18,32 @@ use std::sync::{Arc, RwLock};
 /// When a proc fires.
 pub const ON_ABILITY: u8 = 0;
 pub const ON_KILL: u8 = 1;
-pub const ON_NAMES: [&str; 2] = ["ability", "kill"];
+/// When the wearer takes a hit: the device is left where they stand.
+pub const ON_HIT: u8 = 2;
+pub const ON_NAMES: [&str; 3] = ["ability", "kill", "hit"];
+
+/// Item effects a threshold can give: the same effects enchantments give (`item::Effect`,
+/// with the same caps), plus mana back for each ability used. By row key in `world.json`.
+pub const FX_COUNT: usize = 10;
+pub const FX_NAMES: [&str; FX_COUNT] = ["lifesteal_pct", "mana_per_hit", "boss_damage_pct", "execute_pct", "crit_pct", "second_wind_pct", "potency_pct", "regen_hp", "regen_mp", "mana_refund_pct"];
+pub const FX_REFUND: usize = 9;
+
+/// Which place in a `Bonus::fx` an enchantment effect has, if sets can give it.
+pub fn fx_of(e: crate::item::Effect) -> Option<usize> {
+    use crate::item::Effect::*;
+    Some(match e {
+        LifeSteal => 0,
+        ManaLeech => 1,
+        Slayer => 2,
+        Execute => 3,
+        Crit => 4,
+        SecondWind => 5,
+        Potency => 6,
+        RegenHp => 7,
+        RegenMp => 8,
+        _ => return None,
+    })
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Proc {
@@ -38,6 +64,8 @@ pub struct Threshold {
     pub stats: [i16; STAT_COUNT],
     /// Weapon damage, in percent added.
     pub dmg_pct: i16,
+    /// Item effects (`FX_NAMES`).
+    pub fx: [i16; FX_COUNT],
     pub proc: Option<Proc>,
 }
 
@@ -56,8 +84,10 @@ pub struct SetDef {
 pub struct Bonus {
     pub stats: [i32; STAT_COUNT],
     pub dmg_pct: i32,
-    /// The proc of the highest threshold reached that has one.
-    pub proc: Option<Proc>,
+    pub fx: [i32; FX_COUNT],
+    /// Of each set worn, the proc of the highest threshold reached that has one.
+    /// With a worn piece of that set: what the device it leaves belongs to.
+    pub procs: Vec<(Proc, DefId)>,
     /// Each set with a piece worn: (its index, pieces worn).
     pub worn: Vec<(u16, u8)>,
 }
@@ -74,10 +104,11 @@ pub fn all() -> Arc<Vec<SetDef>> {
     SETS.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
 }
 
-/// The set a design belongs to, and how many pieces complete it: its last threshold (a
+/// The set a design belongs to (an item's own effect, a set of one, is not one), and how
+/// many pieces complete it: its last threshold (a
 /// shared set lists an armour of each kind, of which one is worn).
 pub fn of(d: DefId) -> Option<(u16, String, u8)> {
-    all().iter().enumerate().find(|(_, s)| s.pieces.contains(&d)).map(|(i, s)| (i as u16, s.name.clone(), s.thresholds.last().map_or(s.pieces.len() as u8, |t| t.pieces)))
+    all().iter().enumerate().find(|(_, s)| s.pieces.len() > 1 && s.pieces.contains(&d)).map(|(i, s)| (i as u16, s.name.clone(), s.thresholds.last().map_or(s.pieces.len() as u8, |t| t.pieces)))
 }
 
 /// What these worn items give, against `sets`. A design worn twice counts once.
@@ -89,7 +120,6 @@ pub fn bonus_in(sets: &[SetDef], equip: &[Gear]) -> Bonus {
     let mut worn: Vec<DefId> = equip.iter().filter(|&&g| g != 0).map(|&g| crate::item::def_id(g)).collect();
     worn.sort_unstable();
     worn.dedup();
-    let mut best = 0;
     for (i, set) in sets.iter().enumerate() {
         let n = set.pieces.iter().filter(|d| worn.contains(d)).count() as u8;
         if n == 0 {
@@ -101,10 +131,13 @@ pub fn bonus_in(sets: &[SetDef], equip: &[Gear]) -> Bonus {
                 *o += s as i32;
             }
             out.dmg_pct += t.dmg_pct as i32;
-            if t.proc.is_some() && t.pieces >= best {
-                (best, out.proc) = (t.pieces, t.proc.clone());
+            for (o, s) in out.fx.iter_mut().zip(t.fx) {
+                *o += s as i32;
             }
         }
+        // Thresholds are listed fewest pieces first: the last one reached with a proc wins.
+        let piece = set.pieces.iter().copied().find(|d| worn.contains(d)).unwrap_or(0);
+        out.procs.extend(set.thresholds.iter().filter(|t| t.pieces <= n && t.proc.is_some()).last().and_then(|t| t.proc.clone()).map(|p| (p, piece)));
     }
     out
 }
@@ -148,11 +181,11 @@ mod tests {
         let (sets, a, b) = two_sets();
         assert_eq!(bonus_in(&sets, &[a[0], 0, 0, 0]), Bonus { worn: vec![(0, 1)], ..Bonus::default() });
         let two = bonus_in(&sets, &[a[0], a[1], 0, 0]);
-        assert_eq!((two.stats[ATT], two.dmg_pct, two.proc.is_some()), (4, 0, false));
+        assert_eq!((two.stats[ATT], two.dmg_pct, !two.procs.is_empty()), (4, 0, false));
         let three = bonus_in(&sets, &[a[0], a[1], a[2], 0]);
-        assert_eq!((three.stats[ATT], three.dmg_pct, three.proc.is_some()), (10, 5, false));
+        assert_eq!((three.stats[ATT], three.dmg_pct, !three.procs.is_empty()), (10, 5, false));
         let four = bonus_in(&sets, &a);
-        assert_eq!((four.stats[ATT], four.dmg_pct, four.proc.as_ref().map(|p| p.every)), (10, 5, Some(3)));
+        assert_eq!((four.stats[ATT], four.dmg_pct, four.procs.first().map(|p| p.0.every)), (10, 5, Some(3)));
         // Rarity and enchantments do not change which design a piece is.
         let fancy = a.map(|g| g | item::Mods { rarity: 2, ..item::Mods::default() }.pack());
         assert_eq!(bonus_in(&sets, &fancy), four);
@@ -160,7 +193,7 @@ mod tests {
         assert_eq!(bonus_in(&sets, &a), four);
         // Two pieces of each of two sets: both two-piece bonuses, no more.
         let mixed = bonus_in(&sets, &[a[0], a[1], b[2], b[3]]);
-        assert_eq!((mixed.stats[ATT], mixed.stats[DEX], mixed.dmg_pct, mixed.proc.is_some(), mixed.worn.len()), (4, 4, 0, false, 2));
+        assert_eq!((mixed.stats[ATT], mixed.stats[DEX], mixed.dmg_pct, !mixed.procs.is_empty(), mixed.worn.len()), (4, 4, 0, false, 2));
         // Another design of the same family is not a piece.
         assert_eq!(bonus_in(&sets, &[item::weapon(1, 4), a[1], 0, 0]).stats[ATT], 0);
     }

@@ -185,7 +185,7 @@ fn set_gear(w: &World, id: &str) -> [item::Gear; 4] {
 #[test]
 fn every_class_has_one_set_it_can_wear_whole() {
     let content = lw_kernel::content::Content::shipped();
-    assert_eq!(content.sets.len(), 32);
+    assert_eq!(content.sets.len(), 44);
     for &c in PLAYABLE.iter() {
         let whole: Vec<&str> = content
             .sets
@@ -261,7 +261,7 @@ fn a_full_set_leaves_its_device_on_the_cast_it_names() {
     // One piece off: no more echoes.
     w.chars[id as usize].equip[3] = 0;
     w.chars[id as usize].recompute();
-    assert_eq!(w.chars[id as usize].set_count, 0);
+    assert_eq!(w.chars[id as usize].set_count, [0; 3]);
 }
 
 #[test]
@@ -322,7 +322,7 @@ fn shared_rings_and_sets_fit_every_class() {
     // The first ring id does not read past its twenty.
     assert!(item::ut(item::RING, item::UT_RING_KIND, 40).is_none());
     // Twelve shared sets: the ring and the armour of the wearer's own kind complete one.
-    let shared: Vec<_> = content.sets.iter().filter(|s| s.thresholds.last().is_some_and(|t| t.pieces == 2)).collect();
+    let shared: Vec<_> = content.sets.iter().filter(|s| s.pieces.len() == 4 && s.thresholds.last().is_some_and(|t| t.pieces == 2)).collect();
     assert_eq!(shared.len(), 12);
     for &c in PLAYABLE.iter() {
         let (mut w, id, _) = scene(c, item::WEAPON_FAMILY[c as usize]);
@@ -368,4 +368,215 @@ fn shared_rings_and_sets_fit_every_class() {
     ch.recompute();
     println!("Wizard, no armour, Glass Halo: ATT {} DEF {}", ch.stats[ATT], ch.stats[DEF]);
     assert!(ch.stats[DEF] < 100);
+}
+
+/// The pieces of a set this class can wear, one a slot, on top of its plain tier-6 gear.
+fn wear(w: &mut World, id: u32, set: &lw_kernel::set::SetDef) -> usize {
+    let class = w.chars[id as usize].class;
+    let mut equip = [item::weapon_in(item::WEAPON_FAMILY[class as usize], 6), item::ability(class, 6), item::armor(class, 6), item::ring(0, 0)];
+    let mut worn = 0;
+    for &d in &set.pieces {
+        let g = item::def_gear(d);
+        let it = item::item(g).unwrap();
+        if it.fits(class, it.slot) && item::def_id(equip[it.slot as usize]) != d && !set.pieces.contains(&item::def_id(equip[it.slot as usize])) {
+            equip[it.slot as usize] = g;
+            worn += 1;
+        }
+    }
+    let c = &mut w.chars[id as usize];
+    c.equip = equip;
+    c.recompute();
+    worn
+}
+
+/// Austin's integration review, 3: every class set, shared set and ring proc, one by one,
+/// on the trigger it names, and not before its count.
+#[test]
+fn every_proc_fires_on_its_trigger_and_not_before() {
+    use lw_kernel::set::{ON_ABILITY, ON_HIT, ON_KILL};
+    let content = Arc::new(lw_kernel::content::Content::shipped());
+    let mut tested = 0;
+    for set in content.sets.iter() {
+        let Some((need, p)) = set.thresholds.iter().rev().find_map(|t| t.proc.clone().map(|p| (t.pieces, p))) else { continue };
+        let kind = content.device_id(&p.device).expect("the proc's device exists");
+        // A class that can wear enough of it, and whose own ability does not leave the same device.
+        let class = PLAYABLE.iter().copied().find(|&c| {
+            let fits = (0..4u8).filter(|&slot| set.pieces.iter().any(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.slot == slot && it.fits(c, slot)))).count();
+            fits >= need as usize && ability_style(c, 0).device != p.device
+        });
+        let class = class.unwrap_or_else(|| panic!("{}: no class can show its proc", set.name));
+        let (mut w, id, mon) = scene_at(class, item::WEAPON_FAMILY[class as usize], if p.on == ON_ABILITY { 40 } else { 15 });
+        assert!(wear(&mut w, id, set) >= need as usize, "{} worn by a {}", set.name, lw_kernel::class::class(class).name);
+        let live = |w: &World| w.devices.iter().filter(|d| d.live && d.kind == kind).count();
+        let mut made = 0;
+        let mut first_at = 0;
+        let mut events = 0u32;
+        match p.on {
+            ON_ABILITY => {
+                let mut held = 0;
+                for _ in 0..30 * 90 {
+                    let c = &mut w.chars[id as usize];
+                    // Press for a few ticks, let go for a few: works for held abilities too.
+                    held = (held + 1) % 12;
+                    c.input.ability = c.ability_cd == 0 && held < 8;
+                    c.input.reach = 16;
+                    (c.mp, c.hp) = (c.max_mp(), c.max_hp());
+                    let (cd0, before) = (c.ability_cd, live(&w));
+                    w.step();
+                    if w.chars[id as usize].ability_cd > cd0 {
+                        events += 1;
+                        if live(&w) > before {
+                            made += 1;
+                            if first_at == 0 {
+                                first_at = events;
+                            }
+                        }
+                    }
+                    if events >= p.every as u32 * 2 {
+                        break;
+                    }
+                }
+            }
+            ON_KILL => {
+                for n in 1..=p.every as u32 * 2 {
+                    let m = &mut w.monsters[mon as usize];
+                    (m.hp, m.respawn_at, m.stun_until) = (1, 0, u32::MAX);
+                    m.status = [0; lw_kernel::status::COUNT];
+                    if p.status != NO_STATUS {
+                        lw_kernel::status::give(&mut m.status, p.status, 300);
+                    }
+                    let t0 = w.tick;
+                    for _ in 0..TICK_HZ * 2 {
+                        let c = &mut w.chars[id as usize];
+                        c.input.fire = true;
+                        c.hp = c.max_hp();
+                        w.step();
+                        if w.monsters[mon as usize].hp <= 0 {
+                            break;
+                        }
+                    }
+                    assert!(w.monsters[mon as usize].hp <= 0, "{}: the monster dies", set.name);
+                    events = n;
+                    w.chars[id as usize].input.fire = false;
+                    w.step();
+                    w.step();
+                    if w.devices.iter().any(|d| d.live && d.kind == kind && d.born >= t0) {
+                        made += 1;
+                        if first_at == 0 {
+                            first_at = n;
+                        }
+                    }
+                }
+            }
+            _ => {
+                assert_eq!(p.on, ON_HIT);
+                // Let the monster loose beside the wearer, who cannot die.
+                w.monsters[mon as usize].stun_until = 0;
+                let mut hits = w.chars[id as usize].hits_taken;
+                for _ in 0..TICK_HZ * 120 {
+                    let c = &mut w.chars[id as usize];
+                    c.hp = c.max_hp();
+                    c.input.fire = false;
+                    let before = live(&w);
+                    w.monsters[mon as usize].hp = 10_000_000;
+                    w.step();
+                    let now = w.chars[id as usize].hits_taken;
+                    if now != hits {
+                        events += now.wrapping_sub(hits) as u32;
+                        hits = now;
+                    }
+                    if live(&w) > before {
+                        made += 1;
+                        if first_at == 0 {
+                            first_at = events;
+                        }
+                    }
+                    if made >= 2 {
+                        break;
+                    }
+                }
+            }
+        }
+        println!("{:<22} {:<13} on {:<7} every {} -> {:<20} first on event {first_at}, {made} left in {events} events", set.name, lw_kernel::class::class(class).name, lw_kernel::set::ON_NAMES[p.on as usize], p.every, p.device);
+        assert!(made >= 1, "{}: its device never appeared", set.name);
+        if p.on != ON_HIT {
+            assert_eq!(first_at, p.every as u32, "{}: first on its count, not before", set.name);
+        }
+        // Pieces off: the count goes with them.
+        let c = &mut w.chars[id as usize];
+        c.equip = [item::weapon_in(item::WEAPON_FAMILY[class as usize], 6), item::ability(class, 6), item::armor(class, 6), item::ring(0, 0)];
+        c.recompute();
+        assert_eq!((c.set_count, c.set_fx, c.set_dmg), ([0; 3], [0; lw_kernel::set::FX_COUNT], 0));
+        tested += 1;
+    }
+    println!("{tested} procs tested");
+    assert_eq!(tested, 20 + 5 + 8);
+}
+
+#[test]
+fn ring_effects_do_what_they_say() {
+    let content = Arc::new(lw_kernel::content::Content::shipped());
+    let ring = |key: &str| item::def_gear(content.items.by_key(key).unwrap().def);
+    // Endless Circuit: a fifth of an ability's mana comes straight back.
+    let spent = |with: bool| {
+        let (mut w, id, _) = scene_at(WIZARD, item::STAFF, 40);
+        let c = &mut w.chars[id as usize];
+        c.equip[3] = if with { ring("ring-endless-circuit") } else { item::ring(0, 0) };
+        c.recompute();
+        c.mp = c.max_mp();
+        let mp0 = c.mp;
+        c.input.ability = true;
+        c.input.reach = 16;
+        w.step();
+        mp0 - w.chars[id as usize].mp
+    };
+    let (plain, circuit) = (spent(false), spent(true));
+    println!("Wizard spell: {plain} MP, with Endless Circuit {circuit} MP");
+    assert!(plain > 0 && circuit == plain - plain * 20 / 100);
+    // Bloodstone: weapon hits heal a little of what they do.
+    let healed = |with: bool| {
+        let (mut w, id, mon) = scene(WARRIOR, item::SWORD);
+        let c = &mut w.chars[id as usize];
+        c.equip[3] = if with { ring("ring-bloodstone") } else { item::ring(0, 0) };
+        c.recompute();
+        c.hp = 1;
+        let dealt = fire(&mut w, id, mon, 3).0;
+        (w.chars[id as usize].hp - 1, dealt)
+    };
+    let ((plain, _), (blood, dealt)) = (healed(false), healed(true));
+    println!("Warrior, 3 s of hits ({dealt} damage): healed {plain} without, {blood} with Bloodstone");
+    assert!(blood > plain && ((blood - plain) as i64) <= dealt * 4 / 100 + 20);
+    // Ring of the Hunt and Last Breath are read as the enchantments they share code with.
+    let (mut w, id, _) = scene(ARCHER, item::BOW);
+    let c = &mut w.chars[id as usize];
+    c.equip[3] = ring("ring-ring-of-the-hunt");
+    c.recompute();
+    assert_eq!(c.set_effect(item::Effect::Slayer), 8);
+    c.equip[3] = ring("ring-last-breath");
+    c.recompute();
+    assert_eq!(c.set_effect(item::Effect::SecondWind), 25);
+    // Last Breath, for real: a hit that leaves its wearer low gives a quarter of their health back.
+    let (mut w, id, mon) = scene_at(KNIGHT, item::SWORD, 10);
+    let c = &mut w.chars[id as usize];
+    c.equip[3] = ring("ring-last-breath");
+    c.recompute();
+    let max = c.max_hp();
+    c.hp = max * 31 / 100;
+    w.monsters[mon as usize].stun_until = 0;
+    let (mut caught, mut low) = (false, max);
+    for _ in 0..TICK_HZ * 120 {
+        let before = w.chars[id as usize].hp;
+        w.step();
+        let c = &w.chars[id as usize];
+        low = low.min(before);
+        if c.hp > before + max * 20 / 100 {
+            caught = true;
+            println!("Knight at {before} of {max} was hit and Last Breath brought them to {}", c.hp);
+            break;
+        }
+        if c.hp <= 0 {
+            break;
+        }
+    }
+    assert!(caught, "Last Breath never caught its wearer (lowest {low} of {max})");
 }

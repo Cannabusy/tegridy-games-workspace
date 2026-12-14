@@ -545,7 +545,8 @@
     {"id": "set-wild-heart", "name": "Wild Heart", "color": "#70E090", "motion": "follow", "follow": 0.5, "life_ticks": 240, "limit": 1, "pulse": {"every_ticks": 30, "radius": 3, "heal_pct": 10, "ally": {"status": "healing", "secs": 2}}},
     {"id": "set-spectral-king", "name": "Spectral King", "color": "#B48CFF", "life_ticks": 10, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "great-cleave", "shots": 8, "damage_pct": 100}},
     {"id": "set-marshal", "name": "Marshal's Aim", "color": "#FFD27A", "motion": "follow", "follow": 0.5, "life_ticks": 40, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 100, "every_ticks": 12, "range": 9}},
-    {"id": "set-overkill", "name": "Overkill", "color": "#FF5020", "life_ticks": 12, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "frag-shard", "shots": 12, "damage_pct": 100}, "leaves": {"device": "scorch", "count": 1, "power_pct": 100}}
+    {"id": "set-overkill", "name": "Overkill", "color": "#FF5020", "life_ticks": 12, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "frag-shard", "shots": 12, "damage_pct": 100}, "leaves": {"device": "scorch", "count": 1, "power_pct": 100}},
+    {"id": "ring-slipstream", "name": "Slipstream", "color": "#9AE0FF", "motion": "follow", "follow": 0.5, "life_ticks": 90, "limit": 1, "pulse": {"every_ticks": 30, "radius": 2, "ally": {"status": "speedy", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -585,6 +586,18 @@
     {"id": "soulbound", "name": "Soulbound", "pieces": ["robe-soulbound-vestment", "plate-soulbound-plate", "leather-soulbound-garb", "ring-ring-of-the-familiar"], "bonuses": [{"pieces": 2, "stats": {"wis": 5, "mp": 100}, "proc": {"on": "ability", "every": 4, "device": "wisp-minion", "power_pct": 100}}]},
     {"id": "revenant", "name": "Revenant", "pieces": ["robe-revenant-vestment", "plate-revenant-plate", "leather-revenant-garb", "ring-black-sun"], "bonuses": [{"pieces": 2, "stats": {"att": 6, "wis": 4}, "proc": {"on": "kill", "every": 2, "device": "set-hex-circle", "power_pct": 60}}]},
     {"id": "mechanist", "name": "Mechanist", "pieces": ["robe-mechanist-vestment", "plate-mechanist-plate", "leather-mechanist-garb", "ring-echo-chamber"], "bonuses": [{"pieces": 2, "stats": {"dex": 5, "def": 4}, "proc": {"on": "ability", "every": 4, "device": "turret", "power_pct": 100}}]},
-    {"id": "alchemist", "name": "Alchemist", "pieces": ["robe-alchemist-vestment", "plate-alchemist-plate", "leather-alchemist-garb", "ring-ring-of-equilibrium"], "bonuses": [{"pieces": 2, "stats": {"vit": 6, "wis": 6}}]}
+    {"id": "alchemist", "name": "Alchemist", "pieces": ["robe-alchemist-vestment", "plate-alchemist-plate", "leather-alchemist-garb", "ring-ring-of-equilibrium"], "bonuses": [{"pieces": 2, "stats": {"vit": 6, "wis": 6}}]},
+    {"id": "effect-endless-circuit", "name": "Endless Circuit", "pieces": ["ring-endless-circuit"], "bonuses": [{"pieces": 1, "mana_refund_pct": 20}]},
+    {"id": "effect-bloodstone", "name": "Bloodstone", "pieces": ["ring-bloodstone"], "bonuses": [{"pieces": 1, "lifesteal_pct": 3}]},
+    {"id": "effect-last-breath", "name": "Last Breath", "pieces": ["ring-last-breath"], "bonuses": [{"pieces": 1, "second_wind_pct": 25}]},
+    {"id": "effect-broken-compass", "name": "Broken Compass", "pieces": ["ring-broken-compass"], "bonuses": [{"pieces": 1, "proc": {"on": "hit", "every": 4, "device": "ring-slipstream", "power_pct": 100}}]},
+    {"id": "effect-crown-of-thorns", "name": "Crown of Thorns", "pieces": ["ring-crown-of-thorns"], "bonuses": [{"pieces": 1, "proc": {"on": "hit", "every": 3, "device": "set-retaliation", "power_pct": 50}}]},
+    {"id": "effect-riftwalker", "name": "Riftwalker", "pieces": ["ring-riftwalker"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 1, "device": "ring-slipstream", "power_pct": 100}}]},
+    {"id": "effect-ring-of-the-familiar", "name": "Ring of the Familiar", "pieces": ["ring-ring-of-the-familiar"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 4, "device": "wisp-minion", "power_pct": 80}}]},
+    {"id": "effect-twin-soul", "name": "Twin Soul", "pieces": ["ring-twin-soul"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 3, "device": "set-pale-flock", "power_pct": 60}}]},
+    {"id": "effect-ring-of-the-hunt", "name": "Ring of the Hunt", "pieces": ["ring-ring-of-the-hunt"], "bonuses": [{"pieces": 1, "boss_damage_pct": 8}]},
+    {"id": "effect-black-sun", "name": "Black Sun", "pieces": ["ring-black-sun"], "bonuses": [{"pieces": 1, "proc": {"on": "kill", "every": 1, "status": "cursed", "device": "set-hex-circle", "power_pct": 60}}]},
+    {"id": "effect-echo-chamber", "name": "Echo Chamber", "pieces": ["ring-echo-chamber"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "set-echo", "power_pct": 40}}]},
+    {"id": "effect-unbroken-promise", "name": "Unbroken Promise", "pieces": ["ring-unbroken-promise"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 3, "device": "set-sanctuary", "power_pct": 100}}]}
   ]
 }

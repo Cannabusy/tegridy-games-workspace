@@ -153,3 +153,4 @@ decision.
 | 67 | No wire change: `workshop::BREWS` grows to eight rows; rows 4-7 are cooked from fish (`OP_BREW` with `a` 4-7 takes fish from the pack: common = the first four kinds, fine = the last four) |
 | 68 | `S_LEGACY` (0x27): the account's permanent record, sent for each `ACT_RECORD` (10) the client's Record window makes: `items (u16) x (design u32, count u16), bosses (u16) x (kind u8, count u32), dungeons (u16) x (index u8, count u32), mastery (u32 x class count)` |
 | 69 | No wire change: untiered rings 21-40 (the shared rings) are item id 0x1C1 with the tier byte counting from 0 (`item::UT_RING_ID_2`); 36 untiered armours and twelve shared sets added (`UT_ITEMS` 171 rows, items.json 658 designs) |
+| 70 | No wire change: sets may have one piece (an item's own effect), thresholds may give effects (`set::FX_NAMES`), procs may be `on: hit`, every worn set keeps its own proc; a proc's device belongs to any worn piece of its set |

@@ -2380,3 +2380,20 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
 - `content/items.json` regenerated: 658 designs (56 added, none renumbered).
 - Test: `equipment.rs` `shared_rings_and_sets_fit_every_class`. Nothing played; no icons
   of their own; the rings' named mechanics are not built (stats only).
+
+### 2026-12-14: Austin's integration review; item effects (protocol 70)
+
+- **Read `docs/integration-review-2026-12-14.md` first.** Austin's review of phases 6-7:
+  what must be finished and validated before phase 8, and the status ladder every audit
+  entry must use (configured is not tested, tested is not played).
+- Item effects: `set.rs` `FX_NAMES`/`fx_of`, `Threshold::fx`, `Bonus::fx`, `Bonus::procs`
+  (a Vec with the worn piece each belongs to), `ON_HIT`; sets of one piece are allowed and
+  may share their piece with a real set (`content.rs`); `Character::set_fx`,
+  `set_effect`, `set_count: [u8; 3]`; `worn_sum` and the on-hit sums in `hurt_monster`
+  include set effects; mana refund where an ability is paid for; hit procs in
+  `hurt_character_by`. `devices.rs`: a device stays while any worn item is its `gear`.
+- Content: device `ring-slipstream`, twelve `effect-*` rows.
+- Tests: `equipment.rs` `every_proc_fires_on_its_trigger_and_not_before` (33 procs),
+  `ring_effects_do_what_they_say`.
+- The Last Breath test line overstates: the heal seen includes the hp the test loop did
+  not reset; the assertion is only "more than 20% came back in one tick".

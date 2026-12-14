@@ -370,7 +370,7 @@ impl World {
             } else {
                 def.keeps
                 || owner.is_some_and(|c| {
-                    c.online && c.dead_until == 0 && !in_safe(town, c.pos) && c.pos.dist2(d.pos) <= sq(TETHER) && (d.gear == 0 || item::def_id(c.equip[item::ABILITY as usize]) == d.gear)
+                    c.online && c.dead_until == 0 && !in_safe(town, c.pos) && c.pos.dist2(d.pos) <= sq(TETHER) && (d.gear == 0 || c.equip.iter().any(|&g| g != 0 && item::def_id(g) == d.gear))
                 })
             };
             if !kept || (def.hp > 0 && d.hp <= 0) {

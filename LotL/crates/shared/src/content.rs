@@ -632,8 +632,8 @@ fn read_set(o: &Json, items: &crate::itemdef::Registry, devices: &[&str]) -> Res
         }
         pieces.push(def.def);
     }
-    if pieces.len() < 2 || pieces.len() > 8 {
-        return Err("a set has two to eight pieces".into());
+    if pieces.is_empty() || pieces.len() > 8 {
+        return Err("a set has one to eight pieces".into());
     }
     let mut thresholds = Vec::new();
     for t in o.get("bonuses").map(Json::items).unwrap_or(&[]) {
@@ -665,7 +665,11 @@ fn read_set(o: &Json, items: &crate::itemdef::Registry, devices: &[&str]) -> Res
             }
             None => None,
         };
-        thresholds.push(Threshold { pieces: n, stats, dmg_pct: int(t, "weapon_damage_pct", 1.0, Some(0), (-50, 100)).map_err(at)? as i16, proc });
+        let mut fx = [0i16; FX_COUNT];
+        for (i, name) in FX_NAMES.iter().enumerate() {
+            fx[i] = int(t, name, 1.0, Some(0), (0, 100)).map_err(at)? as i16;
+        }
+        thresholds.push(Threshold { pieces: n, stats, fx, dmg_pct: int(t, "weapon_damage_pct", 1.0, Some(0), (-50, 100)).map_err(at)? as i16, proc });
     }
     if thresholds.is_empty() {
         return Err("a set needs at least one entry in \"bonuses\"".into());
@@ -913,7 +917,8 @@ impl Content {
         let sets = each("world.json", world.get("sets").unwrap_or(&Json::Null), |o| read_set(o, &items, &device_ids))?;
         unique(&sets.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), "sets")?;
         for (i, a) in sets.iter().enumerate() {
-            if let Some(b) = sets[..i].iter().find(|b| b.pieces.iter().any(|p| a.pieces.contains(p))) {
+            // An item's own effect (a set of one) may be a piece of a real set as well.
+            if let Some(b) = sets[..i].iter().find(|b| a.pieces.len().min(b.pieces.len()) > 1 && b.pieces.iter().any(|p| a.pieces.contains(p))) {
                 return Err(format!("world.json: sets \"{}\" and \"{}\" share a piece", b.id, a.id));
             }
         }

@@ -535,11 +535,40 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   Mechanist a turret every fourth cast, Revenant a cursing burst every second kill). All
   numbers and the pairing are Claude's first picks. Measured: every playable class
   completes each of the twelve with exactly two pieces; a Warrior with two Iron Legion
-  pieces and Iron Vanguard gets set ATT +4, DEF +8, HP +180. Not built: what the design
-  names for each ring beyond stats (lifesteal, mana refund, retaliation, emergency
-  defence, stat conversion, summon and elite bonuses), gathering and consumable effects for
-  Prospector and Alchemist, the five procs untested one by one. The set tooltip counts to
-  the set's last threshold (`set::of`).
+  pieces and Iron Vanguard gets set ATT +4, DEF +8, HP +180. The set tooltip counts to the
+  set's last threshold (`set::of`).
+- **Item effects** (protocol 70): an item's own mechanic is a set of one piece, so it is a
+  row in `world.json` `sets` (id `effect-...`) and never code for one item. A threshold may
+  now also give effects (`set::FX_NAMES`: `lifesteal_pct`, `mana_per_hit`,
+  `boss_damage_pct`, `execute_pct`, `crit_pct`, `second_wind_pct`, `potency_pct`,
+  `regen_hp`, `regen_mp`: the same effects enchantments give, added before the same caps;
+  and `mana_refund_pct`: that share of an ability's mana straight back, at most 60), and a
+  proc may be `"on": "hit"` (the wearer takes a hit from a monster; the device is left
+  where they stand). Every set worn keeps its own proc (the last threshold reached that
+  has one), so a ring's effect, a shared set and two class pieces all work at once; counts
+  are kept per trigger (`Character::set_count`). A device a proc leaves belongs to a worn
+  piece of its set: take every piece carrying it off and it goes (`devices.rs`; before,
+  only the ability item counted, so kill and hit devices that do not keep vanished at
+  once). Rings built: Endless Circuit refund 20%, Bloodstone lifesteal 3% (cap 6 with
+  enchantments), Last Breath second wind 25% (20 s rest, shared with the enchantment),
+  Ring of the Hunt +8% to bosses, Broken Compass Speedy after every 4th hit taken, Crown
+  of Thorns a retaliation burst every 3rd hit taken, Riftwalker Speedy on every ability,
+  Ring of the Familiar a wisp every 4th ability, Twin Soul healing ground every 3rd, Echo
+  Chamber an echo every 2nd, Unbroken Promise an Armored aura every 3rd, Black Sun a
+  cursing burst when a Cursed enemy dies. Stats only, as designed: Heart of the Mountain,
+  Band of the Berserker, Glass Halo, Ring of the Wanderer, Soulstone, Ring of the
+  Colossus. NOT built: Nullstone (status resistance), Ring of Equilibrium (stat
+  conversion), and Black Sun's "damage to cursed targets" is a kill proc instead.
+  Measured (`equipment.rs`): all 33 procs (20 class sets, 5 shared sets, 8 rings) fired,
+  each on a class that can wear it; the 31 on an ability or a kill fired first on exactly
+  the count they name and not before (the two on a hit taken fired, but the test does not
+  pin their count: hits that do no damage are not counted by the proc),
+  and taking the pieces off cleared count, effects and damage bonus; Wizard spell 35 MP,
+  28 with Endless Circuit; Warrior healed 16 in 3 s of hits without and 29 with
+  Bloodstone (834 damage); a Knight hit down to 6 of 160 HP was brought back to full by
+  Last Breath plus regeneration that tick (the ring gives 25%; the rest was the test's
+  monster missing). All numbers are Claude's first picks. Players cannot yet read an
+  effect anywhere in the client (tooltips show only the set's name and count).
 - **Fixed 2026-12-14**: a weapon with several shots and no spread was fired as a ring, so
   every staff (Wizard, Mage, Necromancer) sent one bolt to each side and hit nothing it was
   aimed at. A weapon's shots now fly together; only abilities, devices and a form's own

@@ -96,6 +96,9 @@ pub struct Input {
 pub type Quick = (u8, u8);
 
 /// The reliable request stream, applied in submission order at the start of the next tick.
+/// Where a set proc's count starts again.
+const SET_COUNT_WRAP: u8 = 240;
+
 #[derive(Clone, Copy, Debug)]
 pub enum Command {
     /// Drink a health potion (a player's from whichever quick slot holds one).
@@ -254,7 +257,9 @@ pub struct Character {
     /// Weapon damage its worn sets add, in percent (`set.rs`), and how many times its set's
     /// proc has been counted toward its next firing. Both follow from what is worn.
     pub set_dmg: i16,
-    pub set_count: u8,
+    pub set_count: [u8; 3],
+    /// Item effects its worn sets give (`set::FX_NAMES`).
+    pub set_fx: [i16; crate::set::FX_COUNT],
     pub form: u8,
     pub form_until: u32,
     pub form_hexed: bool,
@@ -477,8 +482,13 @@ impl Character {
 
     /// Every worn item's enchantments with this effect, summed, after the effect's cap
     /// (`item::effect_cap`).
+    /// What its worn sets give of an enchantment effect (before the cap).
+    pub fn set_effect(&self, e: Effect) -> i32 {
+        crate::set::fx_of(e).map_or(0, |i| self.set_fx[i] as i32)
+    }
+
     pub fn worn_sum(&self, e: Effect) -> i32 {
-        item::capped(e, self.equip.iter().filter_map(|&g| item::item(g)).map(|i| i.mods.sum(e)).sum())
+        item::capped(e, self.equip.iter().filter_map(|&g| item::item(g)).map(|i| i.mods.sum(e)).sum::<i32>() + self.set_effect(e))
     }
 
     /// The ability its worn ability item gives (its style), or the class's standard one.
@@ -569,8 +579,13 @@ impl Character {
             *g += bonus;
         }
         self.set_dmg = sets.dmg_pct.clamp(-100, 1000) as i16;
-        if sets.proc.is_none() {
-            self.set_count = 0;
+        for (o, v) in self.set_fx.iter_mut().zip(sets.fx) {
+            *o = v.clamp(0, 1000) as i16;
+        }
+        for on in 0..3 {
+            if !sets.procs.iter().any(|p| p.0.on as usize == on) {
+                self.set_count[on] = 0;
+            }
         }
         let base = gear;
         let (mut rel, mut conv) = ([0i32; STAT_COUNT], [[0i32; STAT_COUNT]; STAT_COUNT]);
@@ -1481,7 +1496,8 @@ impl World {
             mp_milli: 0,
             shot_count: 0,
             set_dmg: 0,
-            set_count: 0,
+            set_count: [0; 3],
+            set_fx: [0; crate::set::FX_COUNT],
             form: 0,
             form_until: 0,
             form_hexed: false,
@@ -2110,7 +2126,7 @@ impl World {
             }
             let potency = (100 + c.worn_sum(Effect::Potency)) * power.unwrap_or(100) as i32 / 100;
             if let (true, Some(tier)) = (power.is_some(), c.ability_tier()) {
-                c.mp -= cost as i32;
+                c.mp -= cost as i32 - cost as i32 * (c.set_fx[crate::set::FX_REFUND] as i32).min(60) / 100;
                 c.ability_cd = cooldown;
                 let stood = c.pos;
                 // A step or a dash: toward the cursor in an instant, as far as the ground is open.
@@ -2198,14 +2214,16 @@ impl World {
                     self.deploys.push((c.id, kind, at, power, item::def_id(c.equip[1])));
                 }
                 // A worn set's proc (`set.rs`): every so many casts it leaves its device too.
-                if let Some(p) = crate::set::bonus(&c.equip).proc.filter(|p| p.on == crate::set::ON_ABILITY) {
-                    c.set_count += 1;
-                    if c.set_count >= p.every {
-                        c.set_count = 0;
+                let procs = crate::set::bonus(&c.equip).procs;
+                if procs.iter().any(|p| p.0.on == crate::set::ON_ABILITY) {
+                    c.set_count[0] = (c.set_count[0] + 1) % SET_COUNT_WRAP;
+                }
+                for (p, piece) in procs.iter().filter(|p| p.0.on == crate::set::ON_ABILITY) {
+                    if c.set_count[0] % p.every == 0 {
                         if let Some(kind) = content.device_id(&p.device) {
                             let base = if a.dmg > 0 { tune.ability_dmg(c.class, ability_damage(a, c.level, wis, tier) * potency / 100) } else { weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]) };
                             let at = if a.blink > 0 { stood } else { ability_origin(a, c.pos, c.input.aim, c.input.reach) };
-                            self.deploys.push((c.id, kind, at, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, item::def_id(c.equip[1])));
+                            self.deploys.push((c.id, kind, at, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, *piece));
                         }
                     }
                 }
@@ -2961,9 +2979,23 @@ impl World {
         }
         c.combat_until = tick + TELEPORT_CALM;
         c.hits_taken += 1;
+        // A worn set's proc on being hit (`set.rs`): its device, where the wearer stands.
+        if taken > 0 && by == NONE {
+            let procs: Vec<_> = crate::set::bonus(&c.equip).procs.into_iter().filter(|p| p.0.on == crate::set::ON_HIT).collect();
+            if !procs.is_empty() {
+                c.set_count[2] = (c.set_count[2] + 1) % SET_COUNT_WRAP;
+                let (n, at, id, power) = (c.set_count[2], c.pos, c.id, weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]));
+                for (p, src) in procs {
+                    if let (true, Some(kind)) = (n % p.every == 0, self.content.device_id(&p.device)) {
+                        self.deploys.push((id, kind, at, (power as i64 * p.power_pct as i64 / 100).max(1) as i32, src));
+                    }
+                }
+            }
+        }
+        let c = &mut self.chars[id as usize];
         // Second Wind: armour that catches its wearer when a hit leaves them low.
         if c.hp > 0 && c.wind_cd == 0 && c.hp * 100 < c.max_hp() * 30 {
-            let wind = item::item(c.equip[2]).map_or(0, |i| i.mods.sum(Effect::SecondWind));
+            let wind = item::item(c.equip[2]).map_or(0, |i| i.mods.sum(Effect::SecondWind)) + c.set_effect(Effect::SecondWind);
             if wind > 0 {
                 c.hp = (c.hp + c.max_hp() * wind / 100).min(c.max_hp());
                 c.wind_cd = item::SECOND_WIND_REST;
@@ -3178,7 +3210,8 @@ impl World {
         if let Some((wm, rm)) = mods {
             let m = &self.monsters[idx as usize];
             let def = content.monster(m.kind);
-            let sum = |e: Effect| item::capped(e, wm.sum(e) + rm.sum(e));
+            let set_fx = self.chars[owner as usize].set_fx;
+            let sum = |e: Effect| item::capped(e, wm.sum(e) + rm.sum(e) + crate::set::fx_of(e).map_or(0, |i| set_fx[i] as i32));
             let r = roll(seed ^ ((idx as u64) << 20) ^ owner as u64, tick, P_DMG + 7);
             let mut pct = 100;
             if m.hp * 100 < m.max_hp(&content) * 30 {
@@ -3281,12 +3314,15 @@ impl World {
         self.pets_on_kill(owner, idx, tier, def.boss);
         // A worn set's proc on a kill (`set.rs`): its device, where the monster fell.
         if let Some(c) = self.chars.get(owner as usize).copied() {
-            if let Some(p) = crate::set::bonus(&c.equip).proc.filter(|p| !self.by_device && p.on == crate::set::ON_KILL && (p.status == NO_STATUS || had & (1 << p.status) != 0)) {
-                let n = c.set_count + 1;
-                self.chars[owner as usize].set_count = if n >= p.every { 0 } else { n };
-                if let (true, Some(kind)) = (n >= p.every, content.device_id(&p.device)) {
+            let procs: Vec<_> = crate::set::bonus(&c.equip).procs.into_iter().filter(|(p, _)| !self.by_device && p.on == crate::set::ON_KILL && (p.status == NO_STATUS || had & (1 << p.status) != 0)).collect();
+            let n = (c.set_count[1] + 1) % SET_COUNT_WRAP;
+            if !procs.is_empty() {
+                self.chars[owner as usize].set_count[1] = n;
+            }
+            for (p, piece) in procs {
+                if let (true, Some(kind)) = (n % p.every == 0, content.device_id(&p.device)) {
                     let power = (weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]) as i64 * p.power_pct as i64 / 100).max(1) as i32;
-                    self.deploys.push((owner, kind, at, power, item::def_id(c.equip[0])));
+                    self.deploys.push((owner, kind, at, power, piece));
                 }
             }
         }
