@@ -873,6 +873,7 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
         next: None,
         // Read once the item registry is (`Content::parse`).
         loot: Vec::new(),
+        status: one_of(o, "status", &crate::report::STATUS_IDS, Some(crate::report::CONFIGURED as usize))? as u8,
     })
 }
 
@@ -1553,6 +1554,9 @@ impl Content {
                 }
                 if let Some(next) = d.next {
                     f.push(("next", s(&self.dungeons[next as usize].id)));
+                }
+                if d.status != crate::report::CONFIGURED {
+                    f.push(("status", s(crate::report::STATUS_IDS[d.status as usize])));
                 }
                 if !d.loot.is_empty() {
                     f.push(("loot", Json::Arr(d.loot.iter().map(|l| {

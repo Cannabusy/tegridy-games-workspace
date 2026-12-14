@@ -29,6 +29,7 @@ pub mod live;
 pub mod monster;
 pub mod pak;
 pub mod pet;
+pub mod report;
 pub mod rng;
 pub mod shot;
 pub mod status;

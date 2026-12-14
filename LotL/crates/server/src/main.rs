@@ -37,6 +37,19 @@ use std::sync::{Arc, Condvar, Mutex};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // `--content-report [--content <dir>]`: every dungeon against the phase 8 standard, as
+    // docs/content-status.md is written. Nothing else is printed, nothing is started.
+    if args.iter().any(|a| a == "--content-report") {
+        let dir = args.iter().position(|a| a == "--content").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "content".into());
+        match lw_kernel::content::Content::load(std::path::Path::new(&dir)) {
+            Ok(c) => print!("{}", lw_kernel::report::markdown(&c)),
+            Err(e) => {
+                eprintln!("the content pack in {dir:?} cannot be used:\n    {e}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let number = |name: &str, default: u64| value(name).and_then(|v| v.parse().ok()).unwrap_or(default);
     let port = number("--port", 7777);

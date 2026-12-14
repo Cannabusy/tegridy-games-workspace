@@ -2684,3 +2684,9 @@ docs/asset-mapping.md "Food icons".
   achievements derived from `Legacy`, titles worn via `ACT_RECORD` a=1 (`World::wear_title`),
   `S_TITLES` broadcast next to `S_NAMES`, Record window Feats tab (`--station record:feats+demo`).
   Adding a dungeon: raise the count of feat "every-dungeon".
+
+## 2026-12-14: content report (phase 8 tooling)
+
+- `shared/src/report.rs`, `server --content-report`, docs/content-status.md (generated; a test
+  in encounters.rs compares). Dungeon row `status` = ladder id, set by hand with evidence.
+  After any content change: `server --content-report --content content > docs/content-status.md`.

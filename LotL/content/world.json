@@ -110,6 +110,7 @@
     },
     {
       "id": "renegade-keep",
+      "status": "automated-tests-passed",
       "portal": "tide",
       "style": "keep",
       "name": "Renegade Keep",
@@ -197,6 +198,7 @@
     },
     {
       "id": "riftbloom-hollow",
+      "status": "automated-tests-passed",
       "portal": "overgrown",
       "style": "warren",
       "name": "Riftbloom Hollow",
@@ -211,6 +213,7 @@
     },
     {
       "id": "quarantine-sector",
+      "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-1", "per_1000": 4}, {"item": "plan-forge-plan-2", "per_1000": 4}, {"item": "plan-forge-plan-3", "from": "the-carrier", "per_1000": 4},
         {"item": "poison-vial-of-black-rot", "per_1000": 6}, {"item": "dagger-patient-zero", "per_1000": 6},
@@ -236,6 +239,7 @@
     },
     {
       "id": "dead-observatory",
+      "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-8", "per_1000": 2}, {"item": "plan-forge-plan-4", "per_1000": 4}, {"item": "plan-forge-plan-5", "per_1000": 4}, {"item": "plan-forge-plan-6", "from": "the-stargazer", "per_1000": 4},
         {"item": "staff-event-horizon", "per_1000": 5}, {"item": "staff-dead-star", "per_1000": 5},
@@ -266,6 +270,7 @@
     },
     {
       "id": "convergence",
+      "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-7", "per_1000": 4},
         {"item": "ring-architect-s-seal", "per_1000": 6}, {"item": "greatsword-realitybreaker", "per_1000": 6}, {"item": "orb-the-origin", "per_1000": 6}, {"item": "robe-mantle-of-creation", "per_1000": 6}, {"item": "ring-riftwalker", "per_1000": 8},

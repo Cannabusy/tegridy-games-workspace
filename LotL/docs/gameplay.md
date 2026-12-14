@@ -1018,6 +1018,23 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
+### Content report (phase 8 tooling)
+
+`server --content-report --content content` prints [content-status.md](content-status.md):
+one line per dungeon with what the pack holds (enemy kinds, minibosses, boss phases,
+telegraphed attacks, own loot rows) and what it **lacks** against the phase 8 standard
+(`shared/src/report.rs` `Check::missing`: three enemy kinds, a miniboss, boss phases, a
+telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat,
+a portal source), then the dungeons at each danger level 1 to 20. A test fails when the file
+and the pack disagree, so it is rewritten with every content change.
+
+A dungeon row's `status` is the one thing a person sets: an id from Austin's ladder
+(`not-implemented` ... `production-ready`; absent = `content-configured`). It is raised only
+with evidence: the five dungeons with real-damage bot runs say `automated-tests-passed`; the
+older dens stay at the default until someone records a played run (they have been on the test
+server for days, so Austin's own play may lift them). The older dungeons are kept (Austin);
+the report shows what each would need to reach the new standard, not a plan to retire them.
+
 ### Feats and titles (protocol 92, integration review 2 item 9)
 
 Mastery beyond stat bonuses. A **feat** is a row of `world.json` `feats` (`shared/src/feat.rs`):

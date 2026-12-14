@@ -47,6 +47,9 @@ pub struct DungeonDef {
     /// Its own loot table: what its enemies may leave besides the ordinary drops. Each row
     /// is rolled on its own, for every looter of the kill.
     pub loot: Vec<Loot>,
+    /// How far it has been proven, on Austin's ladder (`report::STATUS`): set by a person in
+    /// the row, never worked out. Without one: content configured.
+    pub status: u8,
 }
 
 /// One row of a dungeon's loot table: the enemy that leaves it (in that dungeon only), the

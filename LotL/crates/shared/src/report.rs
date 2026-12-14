@@ -1,0 +1,141 @@
+//! The content report: every dungeon measured against the standard phase 8 content is held to
+//! (Austin's integration review 2: "validate each dungeon individually before considering it
+//! complete"), and how many dungeons stand at each danger level.
+//!
+//! `server --content-report [--content <dir>]` prints it; `docs/content-status.md` is that
+//! output, and a test keeps the file equal to what the pack says. A dungeon's `status` is
+//! the one thing a person sets (world.json dungeon row, `STATUS_IDS`): the rest is counted.
+
+use crate::content::Content;
+use crate::dungeon::DungeonDef;
+
+/// The status ladder, lowest first (Austin, 2026-12-14). A dungeon row's `status` is one of
+/// `STATUS_IDS`; without one it is "content-configured", which is all the pack can know.
+pub const STATUS: [&str; 8] = ["Not implemented", "Engine foundation", "Content configured", "Automated tests passed", "Client rendering verified", "Multiplayer verified", "Human playtested", "Production ready"];
+pub const STATUS_IDS: [&str; 8] = ["not-implemented", "engine-foundation", "content-configured", "automated-tests-passed", "client-rendering-verified", "multiplayer-verified", "human-playtested", "production-ready"];
+pub const CONFIGURED: u8 = 2;
+
+/// What one dungeon has, counted from the pack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Check {
+    /// Different enemy kinds that fill it (not the boss, not the guards).
+    pub cast: usize,
+    /// Minibosses or guards: `elites`, and enemies its loot table names besides the boss.
+    pub minibosses: usize,
+    pub boss_phases: usize,
+    /// Boss attacks, and how many of them show a mark first.
+    pub boss_attacks: usize,
+    pub telegraphed: usize,
+    /// The boss has a phase mechanic: a shield, adds, a hazard, a guard, enrage or stagger.
+    pub mechanic: bool,
+    pub objective: bool,
+    pub loot_rows: usize,
+    /// A forge plan drops here.
+    pub plan: bool,
+    /// A feat counts its clears or its boss.
+    pub feat: bool,
+    /// A way in besides its key: a portal dropped by an enemy, a standing portal, or the
+    /// realm closing.
+    pub way_in: bool,
+}
+
+pub fn check(content: &Content, k: usize) -> Check {
+    let d: &DungeonDef = &content.dungeons[k];
+    let boss = content.monster(d.boss);
+    let mut cast: Vec<u16> = d.minions.clone();
+    cast.push(d.minion);
+    cast.sort_unstable();
+    cast.dedup();
+    let mut minis: Vec<u16> = d.elites.clone();
+    minis.extend(d.loot.iter().map(|l| l.from).filter(|&f| f != d.boss));
+    minis.sort_unstable();
+    minis.dedup();
+    let attacks: Vec<&crate::monster::Attack> = boss.phases.iter().flat_map(|p| p.attacks.iter()).collect();
+    let is_plan = |def| crate::item::item(crate::item::def_gear(def)).is_some_and(|it| it.slot == crate::item::PLAN);
+    Check {
+        cast: cast.len(),
+        minibosses: minis.len(),
+        boss_phases: boss.phases.len(),
+        boss_attacks: attacks.len(),
+        telegraphed: attacks.iter().filter(|a| a.warn != 0).count(),
+        mechanic: boss.enrage.is_some() || boss.stagger.is_some() || boss.phases.iter().any(|p| p.shield.is_some() || p.adds.is_some() || p.hazard.is_some() || p.guard_x10 > 0 || p.becomes.is_some()),
+        objective: d.objective.is_some(),
+        loot_rows: d.loot.len(),
+        plan: d.loot.iter().any(|l| is_plan(l.def)),
+        feat: content.feats.iter().any(|f| f.kind == crate::feat::DUNGEON && f.of as usize == k || f.kind == crate::feat::BOSS && f.of == d.boss),
+        way_in: d.in_world || d.legendary || d.overgrown() || !d.dropped_by.is_empty() && d.drop_per_1000 > 0 || content.dungeons.iter().any(|o| o.next == Some(k as u8)),
+    }
+}
+
+impl Check {
+    /// What the phase 8 standard asks for that this dungeon lacks, in words. Empty: it meets it.
+    pub fn missing(&self) -> Vec<&'static str> {
+        let mut m = Vec::new();
+        if self.cast < 3 {
+            m.push("three enemy kinds");
+        }
+        if self.minibosses == 0 {
+            m.push("a miniboss");
+        }
+        if self.boss_phases < 2 {
+            m.push("boss phases");
+        }
+        if self.telegraphed == 0 {
+            m.push("a telegraphed attack");
+        }
+        if !self.mechanic {
+            m.push("a boss mechanic");
+        }
+        if !self.objective {
+            m.push("an objective");
+        }
+        if self.loot_rows == 0 {
+            m.push("its own loot table");
+        }
+        if !self.plan {
+            m.push("a forge plan");
+        }
+        if !self.feat {
+            m.push("a feat");
+        }
+        if !self.way_in {
+            m.push("a portal source (key only)");
+        }
+        m
+    }
+}
+
+/// The whole report, as the markdown of `docs/content-status.md`.
+pub fn markdown(content: &Content) -> String {
+    let mut out = String::from("# Content status\n\nWritten by `server --content-report`; do not edit by hand. A test fails when this file and the\ncontent pack disagree. \"Lacks\" is measured against the phase 8 standard (`shared/src/report.rs`);\n\"Status\" is the dungeon row's `status` in world.json, set by a person on Austin's ladder.\n\n## Dungeons\n\n");
+    out.push_str("| Dungeon | Danger | Loot tier | Cast | Minibosses | Boss phases | Telegraphed | Own loot rows | Status | Lacks |\n|---|---|---|---|---|---|---|---|---|---|\n");
+    let mut order: Vec<usize> = (0..content.dungeons.len()).collect();
+    order.sort_by_key(|&k| (content.dungeons[k].danger, k));
+    for &k in &order {
+        let (d, c) = (&content.dungeons[k], check(content, k));
+        let lacks = c.missing();
+        out.push_str(&format!(
+            "| {} | {} | {} | {} | {} | {} | {} of {} | {} | {} | {} |\n",
+            d.name,
+            d.danger,
+            d.tier,
+            c.cast,
+            c.minibosses,
+            c.boss_phases,
+            c.telegraphed,
+            c.boss_attacks,
+            c.loot_rows,
+            STATUS[d.status as usize % STATUS.len()],
+            if lacks.is_empty() { "nothing".to_string() } else { lacks.join(", ") }
+        ));
+    }
+    out.push_str("\n## Dungeons by danger\n\n| Danger | Dungeons |\n|---|---|\n");
+    for danger in 1..=crate::dungeon::MAX_DANGER {
+        let names: Vec<&str> = content.dungeons.iter().filter(|d| d.danger == danger).map(|d| d.name.as_str()).collect();
+        out.push_str(&format!("| {danger} | {} |\n", if names.is_empty() { "none".to_string() } else { names.join(", ") }));
+    }
+    let meets = order.iter().filter(|&&k| check(content, k).missing().is_empty()).count();
+    let empty = (1..=crate::dungeon::MAX_DANGER).filter(|&x| content.dungeons.iter().all(|d| d.danger != x)).count();
+    out.push_str(&format!("\n{} dungeons; {meets} meet the phase 8 standard; {empty} of {} danger levels have no dungeon.\n", content.dungeons.len(), crate::dungeon::MAX_DANGER));
+    out
+}

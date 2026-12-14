@@ -691,3 +691,26 @@ fn kinds_past_a_byte_work_like_any_other() {
     assert!(fired, "it fired shot 699");
     assert!(laid, "it laid device 399");
 }
+
+/// The content report (integration review 2, phase 8 tooling): every dungeon measured against
+/// the phase 8 standard, and docs/content-status.md kept equal to what the pack says.
+/// After changing content: `server --content-report --content content > docs/content-status.md`.
+#[test]
+fn the_content_report_is_current_and_the_slice_meets_the_standard() {
+    use lw_kernel::report;
+    let content = Content::shipped();
+    let written = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/content-status.md")).expect("docs/content-status.md");
+    assert!(written == report::markdown(&content), "docs/content-status.md is out of date: run `server --content-report --content content > docs/content-status.md`");
+    let of = |id: &str| report::check(&content, content.dungeons.iter().position(|d| d.id == id).unwrap());
+    // The two finished slice dungeons lack nothing; Convergence has no objective by design.
+    assert!(of("quarantine-sector").missing().is_empty() && of("dead-observatory").missing().is_empty());
+    assert_eq!(of("convergence").missing(), vec!["an objective"]);
+    // An old den is counted honestly: one enemy kind, no telegraph, no table.
+    let den = of("wolf-den");
+    assert_eq!((den.cast, den.telegraphed, den.loot_rows, den.way_in), (1, 0, 0, true));
+    assert!(den.missing().contains(&"a miniboss"));
+    // A status is only what a person wrote: the ladder's ids, and the default.
+    assert_eq!(report::STATUS.len(), report::STATUS_IDS.len());
+    assert!(content.dungeons.iter().all(|d| (d.status as usize) < report::STATUS.len()));
+    assert_eq!(content.dungeons.iter().find(|d| d.id == "wolf-den").unwrap().status, report::CONFIGURED);
+}

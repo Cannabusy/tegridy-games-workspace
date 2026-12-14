@@ -17,6 +17,7 @@ own docs; the final pass checked them for consistency.
 | [architecture.md](architecture.md) | Crates, processes, the tick, determinism, prediction, the map layout and instances, accounts, worlds, saving, files on disk | touching code |
 | [protocol.md](protocol.md) | Every message on the wire, bit layouts, the `Gear` u64 layout, version rules and the limits that need a bump (classes, enemy kinds) | changing anything sent between client and server |
 | [gameplay.md](gameplay.md) | Classes, stats, status effects, combat, items, rarity and enchantments, loot and XP, death, prestige, pets, hideout stations | gameplay work |
+| [content-status.md](content-status.md) | Generated: every dungeon against the phase 8 standard, dungeons by danger level (`server --content-report`) | content work |
 | [world.md](world.md) | Realms, rings, regions, elites, collapse and the Abyss, dungeons, Overgrown dungeons, Pocket Dim, the hideout, residents (bots) | world, enemy, dungeon or bot work |
 | [economy.md](economy.md) | Gold, bank, Shop, Market, player trading, prices, the ledger | anything that moves gold or items |
 | [social-and-admin.md](social-and-admin.md) | Chat, friends, whispers, ignore, names, admin panel, bans, bug reports | chat, social or moderation work |
