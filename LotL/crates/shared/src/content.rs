@@ -193,6 +193,8 @@ pub struct Content {
     /// Equipment sets (`set.rs`), also installed for every character's stats (`set::install`).
     pub sets: Vec<crate::set::SetDef>,
     pub blueprints: Vec<crate::workshop::Blueprint>,
+    /// Challenges, achievements and the titles they give (world.json "feats"; `feat.rs`).
+    pub feats: Vec<crate::feat::Feat>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u16; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -1012,7 +1014,31 @@ impl Content {
         if blueprints.len() > 200 {
             return Err("world.json: at most 200 blueprints".into());
         }
-        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, blueprints, ..Content::default() };
+        let class_ids: Vec<String> = (0..crate::class::CLASS_COUNT as u8).map(|c| crate::class::class(c).name.to_ascii_lowercase().replace(' ', "-")).collect();
+        let feats = each("world.json", world.get("feats").unwrap_or(&Json::Null), |o| {
+            use crate::feat as ft;
+            let kind = one_of(o, "kind", &ft::KINDS, None)? as u8;
+            let of = match kind {
+                ft::BOSS => find(&enemy_ids, o, "of", "enemy")?,
+                ft::DUNGEON => find(&dungeon_ids.iter().map(|d| d.as_str()).collect::<Vec<_>>(), o, "of", "dungeon")?,
+                ft::CLASS_RANK => find(&class_ids.iter().map(|d| d.as_str()).collect::<Vec<_>>(), o, "of", "class")?,
+                ft::CLASSES_AT_RANK => int(o, "rank", 1.0, None, (1, crate::legacy::MASTERY_RANKS.len() as i64))? as usize,
+                _ => 0,
+            };
+            Ok(ft::Feat { id: text(o, "id")?, name: text(o, "name")?, kind, of: of as u16, count: int(o, "count", 1.0, None, (1, 10_000_000))? as u32, title: o.get("title").and_then(Json::str).unwrap_or("").to_string(), src: o.write() })
+        })?;
+        if feats.len() > crate::feat::MAX_FEATS {
+            return Err(format!("world.json: at most {} feats", crate::feat::MAX_FEATS));
+        }
+        for (i, f) in feats.iter().enumerate() {
+            if feats[..i].iter().any(|g| g.id == f.id || !f.title.is_empty() && g.title == f.title) {
+                return Err(format!("world.json: feat \"{}\" repeats an id or a title", f.id));
+            }
+            if f.name.len() > 40 || f.title.len() > 24 {
+                return Err(format!("world.json: feat \"{}\": a name is at most 40 letters, a title 24", f.id));
+            }
+        }
+        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, blueprints, feats, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -1586,7 +1612,7 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("sets", Json::Arr(self.sets.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("blueprints", Json::Arr(self.blueprints.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
+        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("sets", Json::Arr(self.sets.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("blueprints", Json::Arr(self.blueprints.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("feats", Json::Arr(self.feats.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
 
         Files { items: self.items.write(), shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }

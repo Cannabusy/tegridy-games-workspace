@@ -1018,6 +1018,33 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
+### Feats and titles (protocol 92, integration review 2 item 9)
+
+Mastery beyond stat bonuses. A **feat** is a row of `world.json` `feats` (`shared/src/feat.rs`):
+`id`, `name`, `kind`, `count`, and for some an `of` (enemy, dungeon or class id) or a `rank`,
+and an optional `title`. Kinds: `boss`, `dungeon` (one named enemy or dungeon), `bosses`,
+`dungeons` (all told), `different_dungeons`, `collect` (designs found), `made`, `plans`,
+`class_rank` (a class challenge: that class's mastery rank), `classes_at_rank`. Nothing is
+stored for a feat: it is read off the account's record every time, so a feat added later
+counts what was already done. **No feat gives a stat.** Rows are append-only (the title worn
+is saved as its row plus one, `Legacy.title`).
+
+A feat with a `title` lets the account wear it once done: the Record window's **Feats** tab
+lists feats (done first, nine to a page) with a Wear button; the title shows in gold over the
+player's name when the mouse is on them. 47 rows, 31 titles, all Claude's provisional names
+and numbers: totals (Slayer at 1,000 bosses, Godslayer at 10,000, Delver at 100 clears,
+Deepwalker at 1,000, Wayfarer for every dungeon once), collection milestones (Collector 150,
+Curator 300, Archivist 500), production (Artisan 2,000 made, Planwright 5 plans read),
+dungeon challenges (Abysswalker, Plaguebreaker, Starwatcher, Unmaker, Architect's Bane),
+mastery (Jack of All Trades, Grandmaster, Paragon) and one class challenge per class
+("Master Knight" at rank 5). "every-dungeon" counts the dungeons there are: raise it when one
+is added (tested).
+
+Tested (`workshop.rs` `feats_are_read_off_the_record_and_a_title_is_worn_only_when_earned`).
+The Feats tab was seen on screen with demo data; the title over another player's name was not.
+Not built: cosmetics, per-run challenges (no hit taken, time limits), which need the dungeon
+run to report more than a clear.
+
 ### Blueprints (protocol 79)
 
 The Forge's **Plans** tab forges an Untiered piece from a blueprint: rows in `world.json`

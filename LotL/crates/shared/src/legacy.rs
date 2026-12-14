@@ -55,6 +55,8 @@ pub struct Legacy {
     pub made: BTreeMap<DefId, u32>,
     /// Blueprints learned from a plan (`item::PLAN`), by the design each makes.
     pub plans: std::collections::BTreeSet<DefId>,
+    /// The title worn: a feat's row plus one (`feat::title`), 0 for none.
+    pub title: u8,
 }
 
 /// The rank `points` have reached (0 to `MASTERY_RANKS.len()`).
@@ -68,7 +70,7 @@ fn map_text<K: std::fmt::LowerHex>(m: &BTreeMap<K, u32>) -> String {
 
 impl Legacy {
     pub fn is_plain(&self) -> bool {
-        self.items.is_empty() && self.bosses.is_empty() && self.dungeons.is_empty() && self.made.is_empty() && self.plans.is_empty() && self.mastery.iter().all(|&m| m == 0)
+        self.items.is_empty() && self.bosses.is_empty() && self.dungeons.is_empty() && self.made.is_empty() && self.plans.is_empty() && self.title == 0 && self.mastery.iter().all(|&m| m == 0)
     }
 
     /// Returns whether it is the first of its design.
@@ -136,6 +138,9 @@ impl Legacy {
             *e = e.saturating_add(*n);
         }
         self.plans.extend(other.plans.iter().copied());
+        if self.title == 0 {
+            self.title = other.title;
+        }
         self.rev += 1;
     }
 
@@ -171,6 +176,8 @@ impl Legacy {
         for d in self.plans.iter().take(u16::MAX as usize) {
             out.extend(d.to_le_bytes());
         }
+        // Protocol 92: the title worn.
+        out.push(self.title);
     }
 
     /// Reads `encode`'s bytes (with the op); `None` if they are cut short.
@@ -207,6 +214,7 @@ impl Legacy {
         for _ in 0..n {
             l.plans.insert(u32::from_le_bytes(take(4)?.try_into().ok()?));
         }
+        l.title = take(1)?[0];
         Some(l)
     }
 
@@ -214,7 +222,7 @@ impl Legacy {
     pub fn save(&self) -> String {
         let mastery: Vec<String> = self.mastery.iter().map(|m| m.to_string()).collect();
         let plans: Vec<String> = self.plans.iter().map(|d| format!("{d:x}")).collect();
-        format!("{};{};{};{};{};{}", map_text(&self.items), map_text(&self.bosses), map_text(&self.dungeons), mastery.join(","), map_text(&self.made), plans.join(","))
+        format!("{};{};{};{};{};{};{}", map_text(&self.items), map_text(&self.bosses), map_text(&self.dungeons), mastery.join(","), map_text(&self.made), plans.join(","), self.title)
     }
 
     /// Reads `save`'s text leniently: anything unreadable is skipped.
@@ -234,6 +242,7 @@ impl Legacy {
         l.made = pairs(4).into_iter().collect();
         // And one from before protocol 91 no sixth: no plans read.
         l.plans = parts.get(5).map(|p| p.split(',').filter_map(|k| u32::from_str_radix(k.trim(), 16).ok()).collect()).unwrap_or_default();
+        l.title = parts.get(6).and_then(|t| t.trim().parse().ok()).unwrap_or(0);
         l
     }
 }

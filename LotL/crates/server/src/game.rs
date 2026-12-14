@@ -221,6 +221,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // Fields of a saved character that this version does not know, kept to be written back.
     let mut extras: HashMap<u32, String> = HashMap::new();
     let mut last_names: Vec<u8> = Vec::new();
+    let mut last_titles: Vec<u8> = Vec::new();
     let mut social = crate::social::Social::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
     let mut social_due = false;
     let mut clans = crate::clans::Clans::new(cfg.accounts_dir.clone(), &cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone()));
@@ -354,6 +355,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         social.joined(ch);
                         clans.joined(ch);
                         last_names.clear();
+                        last_titles.clear();
                         social_due = true;
                     }
                     let _ = replies[worker].send(reply);
@@ -800,6 +802,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 if bytes != last_names {
                     shared.chat.lock().unwrap().push(bytes.clone());
                     last_names = bytes;
+                }
+                // And the titles they wear.
+                let mut titles: Vec<(u16, u8)> = online.iter().map(|o| (o.ch as u16, h.world.title_of(o.ch))).filter(|t| t.1 != 0).collect();
+                titles.sort_unstable();
+                let bytes = lw_protocol::chat::encode_titles(&titles);
+                if bytes != last_titles {
+                    shared.chat.lock().unwrap().push(bytes.clone());
+                    last_titles = bytes;
                 }
             }
             if !out.is_empty() {
@@ -1629,6 +1639,11 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         ACT_RECALL => h.world.command(ch, Command::Recall),
         ACT_ENTER => h.world.command(ch, Command::EnterRealm),
         ACT_GATHER => h.world.command(ch, Command::Gather),
+        // The record: `a` 0 asks for it; `a` 1 wears the title of feat row `b - 1` (0: none).
+        ACT_RECORD if a == 1 => {
+            h.world.wear_title(ch, b);
+            h.world.ask_legacy(ch);
+        }
         ACT_RECORD => h.world.ask_legacy(ch),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
         ACT_SPLIT => {

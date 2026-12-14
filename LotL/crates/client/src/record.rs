@@ -15,7 +15,9 @@ use lw_shared::item;
 use lw_shared::legacy::{mastery_rank, MASTERY_RANKS};
 
 const GOLD: u32 = 0xFFD36A;
-const TABS: [&str; 4] = ["Collection", "Bosses", "Mastery", "Made"];
+const TABS: [&str; 5] = ["Collection", "Bosses", "Mastery", "Made", "Feats"];
+/// Feats to a page.
+const FEATS: usize = 9;
 /// Seconds between askings while the window is open.
 const ASK_EVERY: f64 = 4.0;
 const COLS: usize = 12;
@@ -30,6 +32,8 @@ pub struct Window {
     asked: Option<f64>,
     /// How many designs there are, counted once.
     designs: usize,
+    /// The Feats tab asked to wear this title (`feat::title`'s number; 0 none): sent once.
+    pub wear: Option<u8>,
 }
 
 impl Window {
@@ -48,7 +52,7 @@ impl Window {
 
     /// Headless: pick the tab by name (":bosses", ":mastery").
     pub fn show(&mut self, tab: &str) {
-        self.tab = if tab.starts_with(":bosses") { 1 } else if tab.starts_with(":mastery") { 2 } else if tab.starts_with(":made") { 3 } else { 0 };
+        self.tab = if tab.starts_with(":bosses") { 1 } else if tab.starts_with(":mastery") { 2 } else if tab.starts_with(":made") { 3 } else if tab.starts_with(":feats") { 4 } else { 0 };
     }
 
     /// Draws the window. True while the mouse is over it.
@@ -59,7 +63,7 @@ impl Window {
         if frame(c, art, ev, x, y, w, h, "Record", GOLD) {
             self.open = false;
         }
-        let tw = 110;
+        let tw = 92;
         for (k, name) in TABS.iter().enumerate() {
             let tx = x + w - 60 - (TABS.len() - k) as i32 * (tw + 6);
             let on = self.tab == k;
@@ -142,6 +146,38 @@ impl Window {
                 }
                 pages
             }
+            4 => {
+                // Feats: what the record has reached, and the titles that gives. Done ones first.
+                let feats = &g.content.feats;
+                let mut order: Vec<usize> = (0..feats.len()).collect();
+                order.sort_by_key(|&k| (!feats[k].done(l), k));
+                let done = feats.iter().filter(|f| f.done(l)).count();
+                c.text(body, x + 14, top, &format!("{done} / {}", feats.len()), FROST);
+                if let Some(t) = lw_shared::feat::title(feats, l.title) {
+                    c.text(small, x + 130, top + 4, t, GOLD);
+                }
+                let pages = feats.len().div_ceil(FEATS).max(1);
+                self.page = self.page.min(pages - 1);
+                for (row, &k) in order.iter().skip(self.page * FEATS).take(FEATS).enumerate() {
+                    let f = &feats[k];
+                    let (ry, rw) = (top + 30 + row as i32 * 38, w - 28);
+                    let (have, is_done) = (f.progress(l), f.done(l));
+                    c.fill(x + 14, ry, rw, 34, PANEL_2);
+                    c.outline(x + 14, ry, rw, 34, if is_done { GOLD } else { LINE });
+                    c.text(small, x + 22, ry + 3, &clip_text(small, &f.name, 300), if is_done { FROST } else { MUTE });
+                    let t = format!("{} / {}", item::short_gold(have as i64), item::short_gold(f.count as i64));
+                    c.text(small, x + 330, ry + 3, &t, if is_done { GOLD } else { HAZE });
+                    bar(c, x + 22, ry + 22, 400, 7, have, f.count, if is_done { GOLD } else { HAZE });
+                    if !f.title.is_empty() {
+                        let worn = l.title as usize == k + 1;
+                        c.text(small, x + 434, ry + 9, &clip_text(small, &f.title, 110), if is_done { GOLD } else { MUTE });
+                        if button(c, small, ev, x + w - 86, ry + 5, 62, 24, if worn { "Worn" } else { "Wear" }, is_done) {
+                            self.wear = Some(if worn { 0 } else { k as u8 + 1 });
+                        }
+                    }
+                }
+                pages
+            }
             _ => {
                 let half = (w - 40) / 2;
                 for (k, &id) in class::PLAYABLE.iter().enumerate() {
@@ -197,6 +233,8 @@ pub fn demo(content: &lw_shared::content::Content) -> lw_shared::legacy::Legacy 
     for k in 0..content.dungeons.len() {
         l.dungeons.insert(k as u16, 1 + k as u32 * 37 % 90);
     }
+    l.plans.extend(content.blueprints.iter().take(3).map(|b| b.def));
+    l.title = content.feats.iter().position(|f| f.id == "dungeons-100").map_or(0, |k| k as u8 + 1);
     for (k, &id) in class::PLAYABLE.iter().enumerate() {
         l.mastery[id as usize] = [0, 40, 250, 900, 2_000, 5_000, 9_000][k % 7];
     }

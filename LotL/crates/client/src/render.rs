@@ -496,6 +496,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         let col = if friend { tag_col } else { 0xFFFFFF };
                         let ny = sy + mid - top - art.tag.line - if (bars >= BARS_ALL || bars >= BARS_FRIENDS && friend) && r.hp31() < 31 { (0.2 * v.tile) as i32 + 6 } else { 2 };
                         art.tag(c, sx, ny, name, col);
+                        // The title they wear, over the name.
+                        if let Some(t) = g.titles.get(id).and_then(|&t| lw_shared::feat::title(&g.content.feats, t)) {
+                            art.tag(c, sx, ny - art.tag.line, t, 0xFFD36A);
+                        }
                     }
                 }
                 let shown = bars >= BARS_ALL || bars >= BARS_FRIENDS && friend;

@@ -4516,6 +4516,23 @@ impl World {
         (n != 0 && self.tick.wrapping_sub(at) <= 8).then(|| (n, self.legacies.get(id as usize).unwrap_or_else(|| EMPTY.get_or_init(Default::default))))
     }
 
+    /// The title `id`'s account wears (`feat::title`'s number; 0 none).
+    pub fn title_of(&self, id: u32) -> u8 {
+        self.legacies.get(id as usize).map_or(0, |l| l.title)
+    }
+
+    /// Wear the title of feat row `worn - 1`, or none with 0. Refused unless that feat is
+    /// done on the account's record and gives a title.
+    pub fn wear_title(&mut self, id: u32, worn: u8) {
+        let content = self.content.clone();
+        let ok = worn == 0 || crate::feat::title(&content.feats, worn).is_some() && self.legacies.get(id as usize).is_some_and(|l| content.feats[worn as usize - 1].done(l));
+        if ok && self.title_of(id) != worn {
+            let l = self.legacy_mut(id);
+            l.title = worn;
+            l.rev += 1;
+        }
+    }
+
     pub(crate) fn legacy_mut(&mut self, id: u32) -> &mut crate::legacy::Legacy {
         if self.legacies.len() <= id as usize {
             self.legacies.resize(id as usize + 1, Default::default());

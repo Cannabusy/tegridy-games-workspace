@@ -305,6 +305,31 @@ pub fn decode_names(b: &[u8]) -> Option<Vec<(u16, String)>> {
     Some(out)
 }
 
+/// The titles worn on this world, by entity id (`lw_shared::feat::title`'s number). Only
+/// those who wear one are listed. Sent when it changes.
+pub const S_TITLES: u8 = 0x28;
+
+/// `S_TITLES, count (u16), then each: id (u16), title (u8)`.
+pub fn encode_titles(titles: &[(u16, u8)]) -> Vec<u8> {
+    let n = titles.len().min(u16::MAX as usize);
+    let mut out = vec![S_TITLES];
+    out.extend_from_slice(&(n as u16).to_le_bytes());
+    for (id, t) in titles.iter().take(n) {
+        out.extend_from_slice(&id.to_le_bytes());
+        out.push(*t);
+    }
+    out
+}
+
+pub fn decode_titles(b: &[u8]) -> Option<Vec<(u16, u8)>> {
+    if b.len() < 3 || b[0] != S_TITLES {
+        return None;
+    }
+    let n = u16::from_le_bytes([b[1], b[2]]) as usize;
+    let body = b.get(3..3 + n * 3)?;
+    Some(body.chunks(3).map(|e| (u16::from_le_bytes([e[0], e[1]]), e[2])).collect())
+}
+
 #[cfg(test)]
 mod names_tests {
     use super::*;
@@ -313,6 +338,8 @@ mod names_tests {
     fn names_and_ignores_round_trip() {
         let v = vec![(3u16, "Austin".to_string()), (400, "Brakka".to_string())];
         assert_eq!(decode_names(&encode_names(&v)), Some(v));
+        let t = vec![(3u16, 7u8), (400, 250)];
+        assert_eq!(decode_titles(&encode_titles(&t)), Some(t));
         let i = vec!["Rude".to_string(), "Spammer".to_string()];
         assert_eq!(decode_ignores(&encode_ignores(&i)), Some(i));
         assert_eq!(command("/ignore Bob"), Some(Command::Ignore("Bob")));

@@ -281,6 +281,8 @@ pub struct Game {
     pub ignored: Vec<String>,
     /// Every character's name on this world, by entity id (the server's S_NAMES).
     pub names: std::collections::HashMap<u16, String>,
+    /// The titles worn on this world, by entity id (S_TITLES; `feat::title`'s number).
+    pub titles: std::collections::HashMap<u16, u8>,
     /// The mouse, in canvas pixels: the name of a character under it shows.
     pub mouse: (i32, i32),
     /// The admin panel's contents, when the server has sent them (admin accounts only), and a
@@ -439,6 +441,7 @@ impl Game {
             clan: Default::default(),
             ignored: Vec::new(),
             names: std::collections::HashMap::new(),
+            titles: std::collections::HashMap::new(),
             mouse: (-1000, -1000),
             restart: Default::default(),
             kicked: None,
@@ -859,6 +862,11 @@ impl Game {
             Some(&lw_protocol::chat::S_NAMES) => {
                 if let Some(list) = lw_protocol::chat::decode_names(b) {
                     self.names = list.into_iter().collect();
+                }
+            }
+            Some(&lw_protocol::chat::S_TITLES) => {
+                if let Some(list) = lw_protocol::chat::decode_titles(b) {
+                    self.titles = list.into_iter().collect();
                 }
             }
             Some(&lw_protocol::chat::S_CLAN) => {

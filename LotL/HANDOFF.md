@@ -2677,3 +2677,10 @@ docs/asset-mapping.md "Food icons".
   content` when a blueprint row is appended; never insert a row). `Command::UseItem` on a plan
   learns it (`Legacy::learn`, `Legacy.plans`). `Blueprint::plan_only()` = `kills: 0`.
   Names come from `workshop::use_plan_names`, set in `Content::parse`. 750 designs.
+
+## 2026-12-14: feats and titles (protocol 92)
+
+- `shared/src/feat.rs`, `world.json` "feats" (append-only, at most 250): challenges and
+  achievements derived from `Legacy`, titles worn via `ACT_RECORD` a=1 (`World::wear_title`),
+  `S_TITLES` broadcast next to `S_NAMES`, Record window Feats tab (`--station record:feats+demo`).
+  Adding a dungeon: raise the count of feat "every-dungeon".

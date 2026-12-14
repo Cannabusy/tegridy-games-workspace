@@ -1032,6 +1032,9 @@ fn main() {
             for (op, a, b) in asks {
                 g.action(link, ACT_JOURNEY + op, a, b);
             }
+            if let Some(t) = journeys.record.wear.take() {
+                g.action(link, ACT_RECORD, 1, t);
+            }
             if journeys.record.wants(now) | std::mem::take(&mut g.workshop.want_record) {
                 g.action(link, ACT_RECORD, 0, 0);
             }

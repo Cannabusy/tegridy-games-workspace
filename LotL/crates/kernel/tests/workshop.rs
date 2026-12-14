@@ -437,3 +437,60 @@ fn a_plan_teaches_its_blueprint_and_a_rare_recipe_needs_one() {
     assert!(w.chars[id as usize].pack.contains(&item::def_gear(bp.def)), "forged from a plan's knowledge");
     w.audit().expect("ledger");
 }
+
+/// Feats (integration review 2, item 9): challenges and achievements read off the account's
+/// record, and titles that are a name and nothing else.
+#[test]
+fn feats_are_read_off_the_record_and_a_title_is_worn_only_when_earned() {
+    use lw_kernel::feat;
+    use lw_kernel::legacy::Legacy;
+    let (mut w, id) = world();
+    let content = w.content.clone();
+    let row = |fid: &str| content.feats.iter().position(|f| f.id == fid).unwrap_or_else(|| panic!("feat {fid}"));
+    assert!(content.feats.len() >= 40 && content.feats.iter().filter(|f| !f.title.is_empty()).count() >= 25);
+    // Every playable class has its own challenge and title; every dungeon counts for the tour.
+    for &c in PLAYABLE.iter() {
+        assert!(content.feats.iter().any(|f| f.kind == feat::CLASS_RANK && f.of == c as u16 && !f.title.is_empty()), "{}", class(c).name);
+    }
+    assert_eq!(content.feats[row("every-dungeon")].count as usize, content.dungeons.len(), "the tour is every dungeon: raise it when one is added");
+    // A fresh record has done nothing, and no title can be worn.
+    let fresh = Legacy::default();
+    assert!(content.feats.iter().all(|f| !f.done(&fresh) && f.progress(&fresh) == 0));
+    let slayer = row("bosses-1000") as u8 + 1;
+    w.wear_title(id, slayer);
+    assert_eq!(w.title_of(id), 0, "not earned, not worn");
+    // Kills count toward it, and no further than its number.
+    let boss = content.monsters.iter().position(|m| m.boss).unwrap() as u16;
+    let mut l = Legacy::default();
+    l.bosses.insert(boss, 999);
+    assert_eq!((content.feats[row("bosses-1000")].progress(&l), content.feats[row("bosses-100")].done(&l)), (999, true));
+    l.bosses.insert(boss, 5000);
+    assert_eq!(content.feats[row("bosses-1000")].progress(&l), 1000);
+    // Mastery: one class at rank 5 is its own title and one of the five a Grandmaster needs.
+    l.mastery[KNIGHT as usize] = lw_kernel::legacy::MASTERY_RANKS[4];
+    assert!(content.feats[row("master-knight")].done(&l) && content.feats[row("rank5-1")].done(&l));
+    assert_eq!(content.feats[row("rank5-5")].progress(&l), 1);
+    assert!(!content.feats[row("master-paladin")].done(&l));
+    w.restore_legacy(id, l);
+    // Earned: worn, changed, taken off; a row without a title is refused.
+    w.wear_title(id, slayer);
+    assert_eq!((w.title_of(id), feat::title(&content.feats, w.title_of(id))), (slayer, Some("Slayer")));
+    w.wear_title(id, row("bosses-100") as u8 + 1);
+    w.wear_title(id, row("master-paladin") as u8 + 1);
+    w.wear_title(id, 251);
+    assert_eq!(w.title_of(id), slayer);
+    // Saved and sent with the record; an older save wears none.
+    let mine = w.legacy(id);
+    assert_eq!(Legacy::load(&mine.save()).title, slayer);
+    assert_eq!(Legacy::load("1:2;;;;;").title, 0);
+    let mut bytes = Vec::new();
+    mine.encode(0x27, &mut bytes);
+    assert_eq!(Legacy::decode(&bytes).unwrap().title, slayer);
+    w.wear_title(id, 0);
+    assert_eq!(w.title_of(id), 0);
+    // A title changes no number of the character.
+    let before = w.chars[id as usize].stats;
+    w.wear_title(id, slayer);
+    w.step();
+    assert_eq!(w.chars[id as usize].stats, before);
+}
