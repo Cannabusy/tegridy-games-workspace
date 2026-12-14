@@ -183,3 +183,7 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S14 | P1 Market transaction and price history (finding 10) | Done: `Exchange::trades`, `market-trades.tsv` per trade, `market-prices.tsv` hourly; tests |
 | S15 | P1 64-bit Market prices across wire and UI | Done: protocol 107 (prices u64 on the wire, client fields u64); kernel, saves and gold already 64-bit; cap `MAX_PRICE` unchanged |
 | S16 | Ruling: Market abuse protection without economic limits | Verified by test: repeated and malformed offers take nothing; existing per-tick input cap and flood disconnect stay; no new limit |
+| S17 | P2 Item descriptions vs mechanics | Fixed the text: 39 Untiered ring and armour tooltips showed another item's stats; kill procs now name the status they need; device renamed Hex Circle; gameplay.md numbers; tests. Six unique rewards differ from their approved identities: Austin's decision ([stability-pass-p2-investigation.md](stability-pass-p2-investigation.md) 3b) |
+| S18 | P2 Danger 11-20 loot scaling (finding 15) | Investigated, nothing changed: gear and potion chance stop at ring 10; tier, materials and eggs still scale. Report 1a-1b |
+| S19 | P2 Exclusive Untiered items in other pools | Investigated, nothing changed: 174 of 177 also drop from the generic event and Abyss pool; 15 effect rings count twice. Report Q2 |
+| S20 | P2 "Key for your level" gave unusable keys at 15-20 (finding 14) | Fixed: only keyed dungeons; test reproduced a Riftbloom Hollow key |

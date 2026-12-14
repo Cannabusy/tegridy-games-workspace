@@ -282,9 +282,10 @@ impl World {
     }
 
     /// The dungeon key a reward's "key for your level" means for this character.
+    /// Only dungeons a key opens (`DungeonDef::keyed`; finding 14 of the economy audit).
     fn key_for(&self, id: u32) -> Gear {
         let band = jn::band(self.chars[id as usize].level);
-        let best = (0..self.content.dungeons.len() as u8).filter(|&d| !self.content.dungeon(d).legendary && !self.content.dungeon(d).event && self.content.dungeon(d).tier <= band + 1).max_by_key(|&d| (self.content.dungeon(d).tier, std::cmp::Reverse(d)));
+        let best = (0..self.content.dungeons.len() as u8).filter(|&d| self.content.dungeon(d).keyed() && self.content.dungeon(d).tier <= band + 1).max_by_key(|&d| (self.content.dungeon(d).tier, std::cmp::Reverse(d)));
         item::key(best.unwrap_or(0))
     }
 

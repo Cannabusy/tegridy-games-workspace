@@ -2014,7 +2014,8 @@ impl Item {
             TOOL => format!("Keep in your pack. Press F by a vein, up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {
                 // The base's own bonuses only: enchantments get their own lines.
-                let plain = Item { mods: Mods::default(), ..*self };
+                // Keep the tier byte: it says which Untiered item this is (stability pass).
+                let plain = Item { mods: Mods { ext: self.mods.ext, variant: self.mods.variant, ..Mods::default() }, ..*self };
                 plain.bonus().iter().enumerate().filter(|(_, &v)| v != 0).map(|(i, v)| format!("+{} {}", v, STAT_NAMES[i])).collect::<Vec<_>>().join("  ")
             }
         }
@@ -2603,6 +2604,26 @@ pub fn ability_cost(class_id: u8, worn: Gear) -> (u16, u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every Untiered item's tooltip stat line is its own (stability pass: it showed the first
+    /// item sharing its id, so the Architect's Seal read "+180 HP  +8 DEF").
+    #[test]
+    fn every_untiered_tooltip_shows_its_own_stats() {
+        let mut wrong = Vec::new();
+        for slot in [WEAPON, ABILITY, ARMOR, RING] {
+            for family in 0..=UT_RING_KIND.max(16) {
+                for n in 0..64u8 {
+                    let Some(g) = ut(slot, family, n) else { continue };
+                    let Some(it) = item(g) else { continue };
+                    let want = it.bonus().iter().enumerate().filter(|(_, &v)| v != 0).map(|(i, v)| format!("+{} {}", v, crate::class::STAT_NAMES[i])).collect::<Vec<_>>().join("  ");
+                    if slot != WEAPON && slot != ABILITY && it.describe() != want {
+                        wrong.push(format!("{}: {} vs {}", it.name(), it.describe(), want));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} wrong: {:?}", wrong.len(), &wrong[..wrong.len().min(5)]);
+    }
 
     /// Gold coins (Austin, 2026-12-12): any amount in one stack, labelled as OSRS does.
     #[test]

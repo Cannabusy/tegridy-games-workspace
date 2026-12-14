@@ -3080,3 +3080,16 @@ Register 3 S11-S16; tests in `kernel/tests/economic_integrity.rs` and `server/sr
   the 300 a second flood disconnect stay. No economic limit added.
 - Docs: economy-config.md (telemetry, Market history), protocol.md 107, register, FINDINGS 1, 3, 4, 10.
 
+## Stability pass, part 4: P2 investigation and text fixes (2026-12-14, main chat)
+
+Register 3 S17-S20. Report: [docs/stability-pass-p2-investigation.md](docs/stability-pass-p2-investigation.md).
+- **Tooltips**: `Item::describe` kept no tier byte, so 39 Untiered rings and armours showed the
+  stats of the first item sharing their id (Architect's Seal read "+180 HP +8 DEF"; it is HP 120,
+  ATT 7). Fixed; test `every_untiered_tooltip_shows_its_own_stats`. Kill procs that need a status
+  now say "Every kill of a Cursed enemy" (`set.rs`, test). Device `set-hex-circle` renamed
+  "Hex Circle" (it shared "Binding Circle" with a ring). gameplay.md numbers corrected.
+- **`key_for`** now only picks dungeons a key opens (finding 14; test).
+- **Not changed (Austin's decision)**: gear and potion chance flat past ring 10; dungeon table
+  drops plain Common; Untiered items in the generic pool and 15 effect rings counted twice; six
+  unique rewards differ from their approved identities; "Budas Blessing" name vs docs.
+

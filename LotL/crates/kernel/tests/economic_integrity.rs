@@ -416,3 +416,23 @@ fn duplicated_and_malformed_market_requests_take_nothing() {
     w.audit().expect("conservation");
     w.exchange.check().unwrap();
 }
+
+/// Finding 14 (P2): "a key for your level" gave levels 15 to 20 the key of a dungeon reached
+/// only by its overgrown portal, which no key opens, so the reward could not be used.
+#[test]
+fn the_key_for_your_level_opens_a_dungeon() {
+    let mut w = world();
+    let id = player(&mut w, 81, false);
+    w.chars[id as usize].level = 20;
+    let start = (20_000..20_100).find(|&d| lw_shared::journey::month_index(d) == lw_shared::journey::month_index(d + 6)).unwrap();
+    for d in start..start + 7 {
+        w.today = d;
+        w.login_day(id);
+    }
+    let i = id as usize;
+    let keys: Vec<u8> = w.chars[i].pack.iter().chain(w.vaults[i].iter()).filter_map(|&g| item::item(g).filter(|it| it.slot == item::KEY).map(|it| it.kind)).collect();
+    assert!(!keys.is_empty(), "day 7 pays a key");
+    for k in keys {
+        assert!(w.content.dungeon(k).keyed(), "{} is not opened by a key", w.content.dungeon(k).name);
+    }
+}

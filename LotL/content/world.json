@@ -832,7 +832,7 @@
     {"id": "set-retaliation", "name": "Retaliation", "color": "#A0C0F0", "life_ticks": 2, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "shield-wave", "shots": 8, "damage_pct": 100}},
     {"id": "set-contamination", "name": "Contamination", "color": "#70C030", "life_ticks": 150, "limit": 3, "keeps": true, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 20, "enemy": {"status": "poisoned", "secs": 3}}},
     {"id": "set-pale-flock", "name": "Pale Flock", "color": "#C0F0D0", "life_ticks": 150, "limit": 1, "pulse": {"every_ticks": 30, "radius": 3, "heal_pct": 15}},
-    {"id": "set-hex-circle", "name": "Binding Circle", "color": "#A060C0", "life_ticks": 150, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "spell-spark", "shots": 12, "damage_pct": 100, "inflict": {"status": "cursed", "secs": 4}}},
+    {"id": "set-hex-circle", "name": "Hex Circle", "color": "#A060C0", "life_ticks": 150, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "spell-spark", "shots": 12, "damage_pct": 100, "inflict": {"status": "cursed", "secs": 4}}},
     {"id": "set-moon-slash", "name": "Moon Slash", "color": "#D0D8FF", "life_ticks": 5, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "scythe-sweep", "shots": 4, "damage_pct": 100}},
     {"id": "set-gatekeeper", "name": "Gatekeeper", "color": "#8060E0", "motion": "follow", "follow": 2, "life_ticks": 600, "hp": 600, "radius": 0.5, "limit": 1, "fire": {"shot": "wisp", "shots": 1, "damage_pct": 100, "every_ticks": 18, "range": 7}},
     {"id": "set-exile-cut", "name": "Exile's Cut", "color": "#FF7A9A", "life_ticks": 15, "limit": 2, "keeps": true, "fuse": true, "burst": {"shot": "katana-slash", "shots": 8, "damage_pct": 100}},

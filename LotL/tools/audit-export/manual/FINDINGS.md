@@ -13,10 +13,10 @@ Found while preparing this package, read in the code at the exported commit. Sta
 11. **No economic segregation by character mode exists** anywhere in Market, barter, bank, purse, shop or tax, as the directive asks. No test covers a cross-mode trade.
 12. **Bank Expansion is obtainable three ways**: the 1-in-a-million boss drop, the shop (750,000 gold) and premium pass tiers 15 and 25.
 13. **Seasons replace the normal world event rotation**: Titan's Breach, Dread Court, Prime Foundry and plans 11-13 come only on non-season days; Rimefather's Hall and plan 14 only in Frostfall.
-14. **Likely bug:** `kernel/src/journeys.rs::World::key_for` gives Overgrown dungeon keys for levels 15-20.
-15. **Realm drop tables stop growing at ring 10**: `GEAR_DROP_PCT` and `POTION_DROP_PCT` have 10 entries and `World::roll_loot` clamps, so rings 11-20 use ring 10's gear and potion chances (materials, elixirs, eggs and gear tiers do keep scaling).
+14. **Likely bug:** `kernel/src/journeys.rs::World::key_for` gives Overgrown dungeon keys for levels 15-20. **[Confirmed and fixed 2026-12-14, S20: test `the_key_for_your_level_opens_a_dungeon`.]**
+15. **Realm drop tables stop growing at ring 10**: `GEAR_DROP_PCT` and `POTION_DROP_PCT` have 10 entries and `World::roll_loot` clamps, so rings 11-20 use ring 10's gear and potion chances (materials, elixirs, eggs and gear tiers do keep scaling). **[Confirmed 2026-12-14, S18; elixirs are flat at 1 in 400 from tier 6, they do not scale. No change: report in docs/stability-pass-p2-investigation.md.]**
 16. **Docs vs code:** economy.md stack prices (200/400/2500/800) differ from `town::STACK_PRICES` [169, 196, 420, 800]; feat counts and dungeon instance capacity in the docs are stale; several code comments are out of date (listed in notes_gold_market_death.md).
-17. **Dungeon tables drop plain items** (Common, unenchanted, `item::def_gear`), while realm and boss gear rolls carry rarity and enchantments.
+17. **Dungeon tables drop plain items** (Common, unenchanted, `item::def_gear`), while realm and boss gear rolls carry rarity and enchantments. **[Confirmed 2026-12-14 (`def_gear`); no change, a loot decision for Austin.]**
 
 ## Found during the stability pass
 

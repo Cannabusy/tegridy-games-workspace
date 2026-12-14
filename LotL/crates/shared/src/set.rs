@@ -80,6 +80,7 @@ impl Threshold {
             };
             let when = match p.on {
                 ON_ABILITY => format!("Every {}ability", nth(p.every)),
+                ON_KILL if p.status != crate::class::NO_STATUS => format!("Every {}kill of a {} enemy", nth(p.every), crate::status::NAMES.get(p.status as usize).copied().unwrap_or("marked")),
                 ON_KILL => format!("Every {}kill", nth(p.every)),
                 ON_ATTACK => format!("Every {}attack", nth(p.every)),
                 _ => format!("Every {}hit taken", nth(p.every)),
@@ -222,6 +223,13 @@ pub fn bonus(equip: &[Gear]) -> Bonus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A kill proc that needs a status says so in its tooltip (stability pass).
+    #[test]
+    fn a_kill_proc_with_a_status_names_it() {
+        let t = Threshold { pieces: 1, proc: Some(Proc { on: ON_KILL, every: 1, status: crate::status::CURSED, device: "x".into(), power_pct: 50 }), ..Threshold::default() };
+        assert_eq!(t.lines(&|_| "Burst".to_string()), vec!["Every kill of a Cursed enemy: Burst".to_string()]);
+    }
     use crate::class::{ATT, DEX, NO_STATUS};
     use crate::item;
 

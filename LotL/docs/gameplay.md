@@ -608,7 +608,7 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
 - **Tiers** (2026-12-13, Austin: six was too few): weapons and armour T0-T10 (`MAX_TIER`),
   abilities T0-T8 (`ABILITY_MAX_TIER`), rings T0-T5 (Bronze, Silver, Gold, Signet, Platinum,
   Mythril; `RING_MAX_TIER`), plus **Untiered (UT)** (`UT_TIER` 11 wherever a tier counts:
-  damage +385%, power, stats, grades). No new ids: T7-T10 are the T6 id (rings: the Signet id)
+  damage from the item's power, +280% to +350% for power 8 to 10, stats, grades). No new ids: T7-T10 are the T6 id (rings: the Signet id)
   with the **tier byte** (`Gear` bits 56-63, `EXT_AT`) set to 1-4; each family's spare eighth id
   holds its UT items, the tier byte saying which (`UT_ITEMS`, 17 placeholders: one per weapon
   family, ability family, plate and leather; no UT rings yet). `item::all_gear()` lists every
@@ -709,11 +709,11 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   piece's tooltip shows its set and how many are worn ("The Iron Legion 2/4").
   **The twenty class sets** are in: Austin's names for all 80 pieces (weapon, ability,
   armour, ring), each class able to wear one set whole. Every set: 2 pieces two stats, 3
-  pieces two more, 4 pieces +5% weapon damage and the proc. Procs, after his set mechanics:
+  pieces two more (Black Plague 3, Timekeeper 2 and Hollow Coven 2 give three), 4 pieces +5% weapon damage and the proc. Procs, after his set mechanics:
   Unseen (blades burst after each cloak), Last Astronomer (echo every third spell),
   Forgotten Saint (armoured aura), Iron Legion (radial slashes with the cry), Black Plague
   (a poisoned kill leaves contamination), Pale Shepherd (healing zone), Timekeeper (echo
-  every second cast), Hollow Coven (cursing burst when the decoy's time is up), Living
+  every second cast), Hollow Coven (a Hex Circle after every cast that bursts with cursing sparks 5 s later), Living
   Storm (chain discharge every third cast), Silent Moon (returning slashes), Last Ballad
   (damage aura), Otherworldly Pact (a Gatekeeper minion), Exiled Shogun (delayed cuts where
   the dash began), First Wild (healing aura), Last Hunt (a seeker every second quiver),
@@ -782,8 +782,8 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   28 with Endless Circuit; Warrior healed 16 in 3 s of hits without and 29 with
   Bloodstone (834 damage); a Knight hit down to 6 of 160 HP was brought back to full by
   Last Breath plus regeneration that tick (the ring gives 25%; the rest was the test's
-  monster missing). All numbers are Claude's first picks. Players cannot yet read an
-  effect anywhere in the client (tooltips show only the set's name and count).
+  monster missing). All numbers are Claude's first picks. Tooltips show each
+  item's effect lines (`set::effect_lines`), and a kill proc that needs a status names it.
 - **Fixed 2026-12-14**: a weapon with several shots and no spread was fired as a ring, so
   every staff (Wizard, Mage, Necromancer) sent one bolt to each side and hit nothing it was
   aimed at. A weapon's shots now fly together; only abilities, devices and a form's own
@@ -912,8 +912,8 @@ whole power are used), and sources for the seventeen sets whose dungeons do not 
 - **Untiered drops** (`item::drop_untiered`, at least Rare, the killer's class 3 in 5): world
   event bosses one looter roll in `UT_EVENT_ODDS` 400 (holiday bosses 200), the Abyss's last
   boss one in `UT_FINAL_ODDS` 1,000 per rewarded player. Later: the hardest dungeons. White
-  bag. The Shop never sells UT. Odds are Claude's first pass. Slot weights:
-  weapon 35, armour 30, ability 20, ring 15. Divine: 2% of drops that reach Legendary (6%
+  bag. The Shop never sells UT. Odds are Claude's first pass. There are no slot weights in code: a drop picks from
+  the class's pool, measured 10% weapon, 31% armour, 3% ability, 56% ring (2026-12-14). Divine: 2% of drops that reach Legendary (6%
   bosses). Gold Pouch 1 in 500,000 kills; Bank Expansion 1 in a million from tier 9+ bosses.
 - **Loot themes** (`LOOT_THEMES`): any, beast, greenskin, renegade, undead, demon, arcane, from
   `"loot"` in enemies.json or guessed from the enemy id; 40% of gear is for your own class, two
@@ -1457,9 +1457,9 @@ to `item::UT_ITEMS`; each has an `effect-*` one-piece set row and, for the weapo
 | Item | Slot, who wears it | Source (per 1,000) | Budget | Mechanic |
 |---|---|---|---|---|
 | Vial of Black Rot | Poison ability, Assassin | Quarantine Sector boss, 6 | danger 4, ability power 6 | Every throw also leaves a contamination pool (50%) |
-| Event Horizon | Staff, staff classes | Dead Observatory boss, 5 | danger 12, power 8 | Two piercing bolts leave 18 degrees apart and curve back across each other, 110% damage each, 120% range; measured 108-111% of a T8 staff on one target |
+| Event Horizon | Staff, staff classes | Dead Observatory boss, 5 | danger 12, power 8 | Two piercing bolts leave 36 degrees apart and curve back across each other, 110% damage each, 120% range; measured 108-111% of a T8 staff on one target |
 | Realitybreaker | Greatsword, greatsword classes | Convergence boss, 6 | danger 20, power 10 | Piercing swing at 130% range and 85% rate; every fifth swing throws a second arc (80%); measured 114% close, 90% at 3.5 tiles of a T10 greatsword |
-| The Origin | Orb ability, orb classes | Convergence boss, 6 | danger 20, ability power 8 | Every second cast repeats as an echo (60%) |
+| The Origin | Orb ability, orb classes | Convergence boss, 6 | danger 20, ability power 8 | Every second cast leaves an Echo that bursts 12 sparks at 60% a second later |
 | Mantle of Creation | Robe armour | Convergence boss, 6 | danger 20 | MP 50, DEF 11, WIS 10; enemy status effects last 25% less |
 | Architect's Seal | Ring, everyone (shared ring 41) | Convergence boss, 6 | danger 20 | HP 120, ATT 7; status effects last 15% less; every third kill discharges (60%) |
 
