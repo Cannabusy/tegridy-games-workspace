@@ -1665,13 +1665,18 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
 /// last in the frame, with `draw_drag`.
 pub fn draw_tips(c: &mut Canvas, art: &Art, ev: &Events, tips: &[Option<&Tip>]) {
     let Some(t) = tips.iter().flatten().next() else { return };
+    draw_tip_at(c, art, t, ev.mouse);
+}
+
+/// One tooltip, as if the mouse were at `mouse`.
+pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     let (small, body) = (&art.small, &art.body);
     let tw = t.lines.iter().map(|(l, _)| small.width(l)).max().unwrap_or(0).max(body.width(&t.name)) + 24;
     let th = 34 + t.lines.len() as i32 * 18;
     let h = c.h as i32;
     // Left of the mouse when there is room (the sidebar is on the right), else right of it.
-    let tx = if ev.mouse.0 - tw - 14 >= 4 { ev.mouse.0 - tw - 14 } else { (ev.mouse.0 + 18).min(c.w as i32 - tw - 4) };
-    let ty = (ev.mouse.1 - 20).clamp(4, (h - th - 4).max(4));
+    let tx = if mouse.0 - tw - 14 >= 4 { mouse.0 - tw - 14 } else { (mouse.0 + 18).min(c.w as i32 - tw - 4) };
+    let ty = (mouse.1 - 20).clamp(4, (h - th - 4).max(4));
     skin::boxed(c, tx, ty, tw, th);
     if let Some(col) = t.band {
         c.fill(tx + 5, ty + 3, tw - 10, 2, col);

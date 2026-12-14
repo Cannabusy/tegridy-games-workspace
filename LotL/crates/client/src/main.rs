@@ -90,6 +90,8 @@ struct Args {
     stop: Option<String>,
     /// Headless: walk to a station (shop, exchange, bank, pets) and open it.
     station: Option<String>,
+    /// Headless: draw the tooltips of these items (items.json keys, comma separated), side by side.
+    tip: Option<String>,
     /// Headless: keep the chat line open (to see the open box).
     chat_open: bool,
     /// Headless: say this in chat once in the world.
@@ -116,7 +118,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -132,6 +134,7 @@ fn args() -> Args {
             "--content" => a.content = it.next(),
             "--menu" => a.menu = it.next(),
             "--station" => a.station = it.next(),
+            "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
             "--say" => a.say = it.next(),
             "--tab" => a.tab = it.next(),
@@ -1085,6 +1088,16 @@ fn main() {
             }
             // The item being carried, over every window.
             ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), insure_tip.as_ref(), hud.item_tip.as_ref()]);
+            if let (true, Some(keys)) = (args.headless, &args.tip) {
+                let across = keys.split(',').count().max(1) as i32;
+                for (n, key) in keys.split(',').enumerate() {
+                    let tip = g.content.items.by_key(key).and_then(|d| ui::item_tip(g, lw_shared::item::def_gear(d.def)));
+                    if let Some(t) = tip {
+                        let x = canvas.w as i32 * (n as i32 + 1) / across - 20;
+                        ui::draw_tip_at(&mut canvas, &art, &t, (x, 60 + 150 * (n as i32 % 2)));
+                    }
+                }
+            }
             ui::draw_drag(&mut canvas, &art, g, &ev, &hud);
             stations.carried(&mut canvas, &art, &ev);
             hud.carrying = stations.carry.is_some();

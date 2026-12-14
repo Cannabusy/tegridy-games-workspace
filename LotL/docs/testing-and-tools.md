@@ -53,6 +53,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--menu main\|settings\|controls\|shop` | Open the Esc menu page |
 | `--tab inventory\|gear\|stats\|social\|clan\|ignored` | Open a side tab |
 | `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|insurance\|forge\|scrap\|bench\|enchant\|alchemy\|dummy` | Walk there and open it (`forge:look`, `shop:look` etc. only walk there; `scrap` opens the forge's Scrap tab); `dummy` types `/dps` and shoots the middle mannequin, `dummy:hover` points the mouse at it |
+| `--tip key[,key...]` | Draw the tooltips of those items (`items.json` keys) side by side, as the mouse would show them |
 | `--dungeon` | Enter a dungeon (with server `LOTL_KEY`) |
 | `--say "a\|\|b"`, `--chat-open` | Say lines in chat, a second apart; leave the chat line open |
 | `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |

@@ -735,8 +735,9 @@ circle every 2nd), The Liar's Facet (phantom blades every 2nd), Skybreaker (disc
 fire on their trigger (`every_proc_fires_on_its_trigger_and_not_before`).
 
 **Tooltips say what an item does**: its own effect in a line or two, a set's thresholds
-(lit when reached), and a patterned weapon's shot count, damage and projectile. Not seen on
-screen yet.
+(lit when reached), and a patterned weapon's shot count, damage and projectile. Seen on
+screen 2026-12-14 with the headless `--tip` flag (Moonless Blade, Nullstone, Disc of Ra,
+Shattered Sky); not hovered by a person.
 
 **Enchantment triggers** (protocol 82): next to the ability triggers (Rallying, Bracing),
 five that answer a kill or a hit taken, rolled like any enchantment: Bloodlust (weapon: a
