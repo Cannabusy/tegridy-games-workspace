@@ -320,6 +320,27 @@ pub fn saver(path: PathBuf) -> Sender<String> {
     tx
 }
 
+/// A thread that adds text to the end of a file (a log), so the game loop never waits on disk.
+pub fn appender(path: PathBuf) -> Sender<String> {
+    let (tx, rx) = channel::<String>();
+    std::thread::Builder::new()
+        .name("appender".into())
+        .spawn(move || {
+            use std::io::Write;
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            while let Ok(text) = rx.recv() {
+                let done = std::fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut f| f.write_all(text.as_bytes()));
+                if done.is_err() {
+                    eprintln!("could not write to {}", path.display());
+                }
+            }
+        })
+        .expect("spawn appender");
+    tx
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

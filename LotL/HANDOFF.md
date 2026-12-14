@@ -2519,3 +2519,16 @@ docs/asset-mapping.md "Food icons".
   `every_design_survives_a_save_the_bank_the_forge_and_the_market`. It found the retired
   families' 24 pieces without registry rows: `item::retired_defs`, rows written `retired`.
   `Registry::generated()` now includes them, so filter `!retired` where only live designs are meant.
+
+### 2026-12-14: item instance ids (no protocol change)
+
+- `kernel/src/copies.rs` (module `world::copies`; the name `instances` was taken by the
+  realm instances). `World.inst`, `Bag.tags`, `settle_instances` at the end of `step`,
+  `restore_instances`, `instances_of`, `check_instances`, `holds_instance`, `instance_at`.
+- Ids follow items by comparing slots tick to tick, so item code is untouched. Keep moves
+  inside one tick. Spec section 3.3 has the rules.
+- Server: `ids=` / `vids=` save fields (`ids_field`, read last in `restore_saved`),
+  `persist::appender` and `items.log` in the world's data folder, serials started from the
+  clock and `cfg.here`.
+- Local test servers: capture the pid in the same subshell that starts the server; a stale
+  pid file left one running on 7777 once.

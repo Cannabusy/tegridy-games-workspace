@@ -69,7 +69,7 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Dev client pages | `crates/dev` (pages), `server/src/dev.rs` (server side) | dev-client.md | dev message ops | Items page: Merge item viewer into the dev client. Everything else: Rebuild classes and gear |
 | Economy (Market, Shop, prices, ledger) | `shared/src/town.rs`, `kernel/src/market.rs`, `exchange.rs` | economy.md | Market stackable list | Rebuild classes and gear |
 
-## 3. Item identity (decided 2026-12-14; definition ids and the registry file built, instances not yet)
+## 3. Item identity (decided 2026-12-14; definition ids, the registry file and instance ids built)
 
 Austin's requirement: separate **what an item is** from **which copy someone owns** and from
 **how it travels on the wire**.
@@ -169,8 +169,37 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   registry holds them as `retired` rows (736 rows: 712 live). The compatibility audit test
   (`server/src/persist.rs`) walks every design through a save line, the bank, the forge, a
   reroll and a Market offer, and every 11-bit id an old save could hold.
+- **Instance ids are built** (2026-12-14, `kernel/src/copies.rs`). Every copy of gear
+  (weapon, ability, armour, ring) has a 64-bit id: its design number in the top 20 bits, a
+  serial in the low 44 (28 bits of seconds since 2026-12-01, 4 of world number, 12 counted),
+  so ids are unique across restarts and the worlds of one machine and an id cannot sit on
+  another design. Stackables, keys, tools and consumables have none.
+  - **No item code carries ids.** Beside every slot that can hold gear (worn, pack, bank,
+    loot bag) sits a tag: the `Gear` last seen and its id. Once a tick, last thing in
+    `World::step`, `settle_instances` looks at the slots that changed: a copy that left one
+    slot and turned up bit for bit in another moved (a swap, a trade, a pickup, a deposit, a
+    death drop); the same design in the same slot with other rolls was reworked (forge,
+    enchanting); what came from nowhere is minted; what is left over is gone. New item code
+    therefore needs nothing, and cannot forget an id. The one rule: **move an item within one
+    tick** (take it and place it in the same command), or it reads as gone and made again.
+  - Events (`Made`, `Moved`, `Gone`, `Duplicate`) are kept for what touches a player
+    (residents' gear has ids, no events); the server appends them to `items.log` in the
+    world's data folder: `unix time, tick, id, design key, what, where`.
+  - Saved with the character: `ids=` (worn then pack, hex) and `vids=` (bank). A save
+    without them (older) gets ids on arrival. `World::restore_instances` keeps an id only for
+    gear of its design, and when the world already holds that id it records `DUPLICATE` and
+    gives the second copy a new id. `World::check_instances` is the invariant (every piece of
+    gear has one id of its design, no id twice); `kernel/tests/copies.rs` runs it over a
+    busy world.
+  - **The Market holds no instances**: a listed item loses rarity and enchantments and
+    stacks (Austin's rule), so its id ends at listing and a bought copy gets a new one.
+    Insured gear that comes back later, graveyard items and bags that run out likewise end
+    and start ids rather than carry them.
+  - Not built: ids on the wire (the owner's client is not sent them), a check of all offline
+    saves against each other at server start, causes on events (the log says made, not
+    "dropped by" or "crafted").
 - Not built: shot patterns in the file (a weapon still fires its class's or family's
-  pattern), instance ids and the ledger entries that use them, definition versions doing
+  pattern), definition versions doing
   anything beyond being recorded. Anything that needs to name a design uses `DefId` or its
   `key`, never a raw `Gear`, an icon key or a display name.
 

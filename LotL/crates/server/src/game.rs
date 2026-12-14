@@ -266,6 +266,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         h.world.restore_guides(&text);
     }
     let guides_saver = persist::saver(guides_path);
+    // Item instance ids: serials from the clock and this world's number, so they stay unique
+    // across restarts and worlds; what happens to players' copies goes to `items.log`.
+    h.world.inst.start_at(unix_now(), cfg.here);
+    let items_log = persist::appender(cfg.data.join("items.log"));
     let mut recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
     let mut tracker = Tracker::default();
 
@@ -841,6 +845,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let _ = char_saver.send(batch);
             let _ = guides_saver.send(h.world.guides_text());
         }
+        if h.world.tick % TICK_HZ == 0 && !h.world.inst.events.is_empty() {
+            let events = std::mem::take(&mut h.world.inst.events);
+            let text = item_log_text(&h.world, &events, &owners.of, unix_now());
+            let _ = items_log.send(text);
+        }
 
         // Twice a second: hand over accounts other worlds ask for (once nobody plays them
         // here), and see whether the ones this world waits for have come.
@@ -925,7 +934,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
         bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
         inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
     }
-    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &insurance_field(&h.world, ch) + &journey_field(&h.world, ch) + &legacy_field(&h.world, ch) + &market_field(&h.world, ch) })
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &insurance_field(&h.world, ch) + &journey_field(&h.world, ch) + &legacy_field(&h.world, ch) + &market_field(&h.world, ch) + &ids_field(&h.world, ch) })
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
@@ -977,6 +986,11 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
         h.world.restore_market(ch, &saved, unix_now());
     }
     h.world.restore_trade(ch, &s.vault, &s.offers);
+    // Instance ids, last: they sit beside the items just put back. A save from before them
+    // has none, and its gear gets ids here.
+    let ids = |v: Option<String>| v.map_or(Vec::new(), |v| v.split(',').map(|x| u64::from_str_radix(x, 16).unwrap_or(0)).collect::<Vec<u64>>());
+    let (held, vault) = (ids(persist::take_field(&mut s.extra, "ids")), ids(persist::take_field(&mut s.extra, "vids")));
+    h.world.restore_instances(ch, &held, &vault);
     extras.remove(&ch);
     if !s.extra.is_empty() {
         extras.insert(ch, s.extra);
@@ -1093,6 +1107,36 @@ fn market_field(world: &lw_kernel::world::World, ch: u32) -> String {
 /// Today, as whole UTC days since 1970.
 fn utc_day() -> u32 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as u32)
+}
+
+/// The instance ids beside a character's worn and pack slots (`ids=`) and bank (`vids=`), in
+/// hex, slot by slot; left out when there are none.
+fn ids_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let (held, vault) = world.instances_of(ch);
+    let list = |key: &str, v: &[u64]| if v.iter().all(|&i| i == 0) { String::new() } else { format!("\t{key}={}", v.iter().map(|i| format!("{i:x}")).collect::<Vec<_>>().join(",")) };
+    list("ids", &held) + &list("vids", &vault)
+}
+
+/// Lines for `items.log`: `unix time, tick, id, design, what, where`, one per event.
+fn item_log_text(world: &lw_kernel::world::World, events: &[lw_kernel::world::copies::ItemEvent], owners: &HashMap<u32, String>, now: i64) -> String {
+    use lw_kernel::world::copies::{instance_def, Place, What};
+    let place = |p: Place| match p {
+        Place::Held(c) => format!("held:{}#{c}", owners.get(&c).map_or("-", |a| a.as_str())),
+        Place::Vault(c) => format!("bank:{}#{c}", owners.get(&c).map_or("-", |a| a.as_str())),
+        Place::Bag(c) => format!("bag:{}", owners.get(&c).map_or("-", |a| a.as_str())),
+    };
+    let mut out = String::new();
+    for e in events {
+        let design = world.content.items.get(instance_def(e.id)).map_or("?", |d| d.key.as_str());
+        let what = match e.what {
+            What::Made => "made".to_string(),
+            What::Moved { from } => format!("moved from {}", place(from)),
+            What::Gone => "gone".to_string(),
+            What::Duplicate { new_id } => format!("DUPLICATE now {new_id:x}"),
+        };
+        out += &format!("{now}\t{}\t{:x}\t{design}\t{what}\t{}\n", e.tick, e.id, place(e.at));
+    }
+    out
 }
 
 fn legacy_field(world: &lw_kernel::world::World, ch: u32) -> String {

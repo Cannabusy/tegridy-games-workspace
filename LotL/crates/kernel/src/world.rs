@@ -28,6 +28,9 @@ pub mod pets;
 /// The hideout's crafting stations: forge, workbench, enchanting and alchemy tables.
 #[path = "stations.rs"]
 pub mod stations;
+/// Item instance ids: which copy of a piece of gear someone owns.
+#[path = "copies.rs"]
+pub mod copies;
 /// The hideout's training dummies and the `/dps` meter.
 #[path = "dummies.rs"]
 pub mod dummies;
@@ -687,6 +690,8 @@ pub struct Bag {
     pub items: [Gear; BAG_SLOTS],
     pub owner: u32,
     pub expires: u32,
+    /// The instance id beside each slot (`copies.rs`).
+    pub tags: [copies::Tag; BAG_SLOTS],
 }
 
 /// How long a bag holding these lasts: a brown bag the Bag lifetime knob (`BAG_TTL`, 2 min by
@@ -1039,6 +1044,8 @@ pub struct World {
     /// Each character's bank: its length is how many slots it has (`town::VAULT_START` and
     /// up, a multiple of `town::VAULT_STEP`).
     pub vaults: Vec<Vec<Gear>>,
+    /// Item instance ids, beside every slot that can hold gear (`copies.rs`).
+    pub inst: copies::Instances,
     /// Each character's insured items (the Insurance Agent): kept through the next death, then
     /// the cover is used up. Matched by value, so an item that leaves (sold, traded) or changes
     /// (forged, re-enchanted: it is worth more now) is no longer covered; `prune_insured`
@@ -1438,6 +1445,7 @@ impl World {
             market: Market::default(),
             exchange: Exchange::new(),
             vaults: Vec::new(),
+            inst: copies::Instances::default(),
             insured: Vec::new(),
             away_since: Vec::new(),
             watching: Vec::new(),
@@ -1757,7 +1765,7 @@ impl World {
             items[..chunk.len()].copy_from_slice(chunk);
             let at = if k == 0 { c.pos } else { c.pos.step(((k as u32 * 65536 / 7) & 0xFFFF) as Angle, ONE as i64 * 3 / 2) };
             let at = if terrain::blocked(self.terrain.at(at)) { c.pos } else { at };
-            self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL });
+            self.bags.push(Bag { pos: at, items, owner: PUBLIC, expires: tick + PUBLIC_BAG_TTL, tags: Default::default() });
         }
         self.public_rev += 1;
         let c = &mut self.chars[id as usize];
@@ -2912,6 +2920,8 @@ impl World {
             }
             self.refunds = refunds;
         }
+        // Last: every copy of gear keeps or gets its instance id, wherever this tick put it.
+        self.settle_instances();
     }
 
     /// Push a monster out of any neighbour it overlaps, so a pack spreads around its target
@@ -4337,7 +4347,7 @@ impl World {
         }
         let mut items = [0; BAG_SLOTS];
         items[0] = id;
-        self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items, self.tune.get(tn::BAG_SECS)) });
+        self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items, self.tune.get(tn::BAG_SECS)), tags: Default::default() });
     }
 
     /// `n` of a crafting material into the owner's loot bag here: onto stacks of it with room
@@ -4430,7 +4440,7 @@ impl World {
         // Putting something down where there is no bag makes one.
         let bag = if bag.is_none() && (from >= AT_BAG || to >= AT_BAG) {
             let pos = self.chars[id as usize].pos;
-            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32) });
+            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32), tags: Default::default() });
             Some(self.bags.len() - 1)
         } else {
             bag
@@ -4513,7 +4523,7 @@ impl World {
                 }
                 let bag = if bag.is_none() && to >= AT_BAG {
                     let pos = self.chars[id as usize].pos;
-                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32) });
+                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32), tags: Default::default() });
                     Some(self.bags.len() - 1)
                 } else {
                     bag
