@@ -2058,3 +2058,18 @@ Austin chose "Claude proposes, you swap later" for the tiers that still showed t
 `tools/import_tier_icons.py` puts 40 pictures in the item atlas: Sword, Blade, Greatsword, Bow
 T7-T10 + UT, Katana T10 + UT, Pistol and Rifle T8-T10 + UT, Relic, Speedloader, Grenade T7, T8,
 UT, Robe UT. Sources copied to `art-src/icons/tiers/`; full mapping in docs/asset-mapping.md.
+
+### 2026-12-14: item viewer moved into the dev client (no protocol change)
+
+Austin wants one app for dev testing and item design, and chose to commit the item viewer
+(it was a local-only tool). lotl-dev has an Items page and an "Item viewer" button on its
+sign-in screen (works without a server): it runs `lotl --item-catalogue`, builds
+`item-review.html` beside lotl-dev from `crates/dev/viewer/` (the page, Claude's staged
+proposals, egg templates) and opens it in the browser. All viewer features kept; review work
+stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headless:
+`lotl-dev --item-viewer out.html`. Details in docs/dev-client.md.
+- Fix: the client's lazily painted icon table was 256 long while item ids go to 0x7FF since
+  the 11-bit ids, so drawing a painted icon for an id over 255 crashed (the catalogue dump hit
+  it); it is now `item::MAX_ID + 1` long.
+- Checked: viewer page in Chromium (513 items and 58 pets with icons, staged changes, eggs, no
+  console errors), dev client sign-in and Items page headless, `cargo test -p lw-dev`.

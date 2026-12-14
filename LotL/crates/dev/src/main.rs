@@ -11,12 +11,14 @@
 //! Testing flags: --headless --frames N --shot out.png --size WxH --page NAME --select N
 //! --do REQ (may repeat: `knob:xp=300`, `boost:xp=200,60`, `edit:shot.arrow.speed=200`,
 //! `reset:all`, `realm:1=open`), sent once the first state arrives.
+//! `--item-viewer out.html` builds the item viewer and exits (no window, no server).
 
 #[path = "../../editor/src/kit.rs"]
 mod kit;
 #[path = "../../client/src/net.rs"]
 #[allow(dead_code)]
 mod net;
+mod viewer;
 
 use kit::*;
 use lw_draw::gfx::{Canvas, Look};
@@ -47,9 +49,10 @@ enum Page {
     Shots,
     Enemies,
     Players,
+    Items,
 }
 
-const PAGES: [(&str, Page); 11] = [
+const PAGES: [(&str, Page); 12] = [
     ("Overview", Page::Overview),
     ("World", Page::Knobs(tune::T_WORLD)),
     ("Combat", Page::Knobs(tune::T_COMBAT)),
@@ -61,6 +64,7 @@ const PAGES: [(&str, Page); 11] = [
     ("Projectiles", Page::Shots),
     ("Enemies", Page::Enemies),
     ("Players", Page::Players),
+    ("Items", Page::Items),
 ];
 
 struct Args {
@@ -75,10 +79,11 @@ struct Args {
     page: usize,
     select: Option<usize>,
     script: Vec<String>,
+    item_viewer: Option<String>,
 }
 
 fn args() -> Args {
-    let mut a = Args { server: None, user: None, pass: None, content: None, size: (1360, 820), headless: false, frames: 120, shot: None, page: 0, select: None, script: Vec::new() };
+    let mut a = Args { server: None, user: None, pass: None, content: None, size: (1360, 820), headless: false, frames: 120, shot: None, page: 0, select: None, script: Vec::new(), item_viewer: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -97,6 +102,7 @@ fn args() -> Args {
             "--page" => a.page = it.next().and_then(|v| PAGES.iter().position(|p| p.0.eq_ignore_ascii_case(&v))).unwrap_or(0),
             "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
             "--do" => a.script.extend(it.next()),
+            "--item-viewer" => a.item_viewer = it.next(),
             other => eprintln!("unknown option {other}"),
         }
     }
@@ -204,6 +210,8 @@ struct App {
     note: (String, u32, f64),
     data: Data,
     view: View,
+    viewer: Viewer,
+    content_dir: PathBuf,
 }
 
 impl App {
@@ -325,8 +333,12 @@ impl App {
     }
 }
 
+fn content_dir(dir: Option<PathBuf>) -> PathBuf {
+    dir.unwrap_or_else(|| if beside("content").is_dir() || beside("content.pak").is_file() { beside("content") } else { "content".into() })
+}
+
 fn load_content(dir: Option<PathBuf>) -> Option<(Arc<Content>, PathBuf)> {
-    let dir = dir.unwrap_or_else(|| if beside("content").is_dir() || beside("content.pak").is_file() { beside("content") } else { "content".into() });
+    let dir = content_dir(dir);
     if !dir.is_dir() && beside("content.pak").is_file() {
         lw_shared::pak::mount(&dir, &beside("content.pak")).ok()?;
     }
@@ -334,8 +346,51 @@ fn load_content(dir: Option<PathBuf>) -> Option<(Arc<Content>, PathBuf)> {
     Some((Arc::new(c), dir.join("sprites")))
 }
 
+/// The item viewer, built on a thread (the client draws every icon, about a second) and opened.
+#[derive(Default)]
+struct Viewer {
+    busy: Option<std::sync::mpsc::Receiver<Result<usize, String>>>,
+    last: String,
+}
+
+impl Viewer {
+    fn start(&mut self, content: PathBuf) {
+        if self.busy.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.busy = Some(rx);
+        std::thread::spawn(move || {
+            let out = beside("item-review.html");
+            let r = viewer::build(&content, &out);
+            if r.is_ok() {
+                viewer::open(&out);
+            }
+            let _ = tx.send(r);
+        });
+    }
+
+    /// The build's result, once, when it is done.
+    fn poll(&mut self) -> Option<Result<usize, String>> {
+        let r = self.busy.as_ref()?.try_recv().ok()?;
+        self.busy = None;
+        self.last = match &r {
+            Ok(n) => format!("{n} items, opened in your browser."),
+            Err(e) => e.clone(),
+        };
+        Some(r)
+    }
+}
+
 fn main() {
     let args = args();
+    if let Some(out) = &args.item_viewer {
+        match viewer::build(&content_dir(args.content.clone()), std::path::Path::new(out)) {
+            Ok(n) => println!("item viewer: {n} items written to {out}"),
+            Err(e) => eprintln!("item viewer: {e}"),
+        }
+        return;
+    }
     let mut window = match Window::open("LotL Dev", args.size.0, args.size.1, args.headless) {
         Ok(w) => w,
         Err(e) => {
@@ -366,6 +421,8 @@ fn main() {
         retry_at: None,
         note: (String::new(), SOFT, 0.0),
         data: Data { state: None, live: Live::default(), base, edited: None, shots: None, sprites, sprite_files, built: None },
+        viewer: Viewer::default(),
+        content_dir: content_dir(args.content.clone()),
         view: View {
             page: args.page,
             shot: 0,
@@ -410,6 +467,10 @@ fn main() {
         let now = start.elapsed().as_secs_f64();
         frame += 1;
         app.pump(now);
+        if let Some(r) = app.viewer.poll() {
+            let ok = r.is_ok();
+            app.say(format!("Item viewer: {}", app.viewer.last), if ok { LEAF } else { EMBER }, now);
+        }
         if app.data.state.is_some() && !script.is_empty() {
             for line in std::mem::take(&mut script) {
                 match scripted(&line, &app.data) {
@@ -423,13 +484,14 @@ fn main() {
         state.changed = false;
         let mut out: Vec<DevReq> = Vec::new();
         let mut connect = false;
+        let open_viewer: bool;
         {
             let mut ui = Ui::new(&mut canvas, &ev, &fonts.small, &mut state);
             ui.c.fill(0, 0, w, h, BG);
             if app.data.state.is_none() {
-                connect = login(&mut ui, &fonts, &mut app, w, h);
+                (connect, open_viewer) = login(&mut ui, &fonts, &mut app, w, h);
             } else {
-                frame_ui(&mut ui, &fonts, &app.data, &mut app.view, &mut out, w, h, now);
+                open_viewer = frame_ui(&mut ui, &fonts, &app.data, &mut app.view, &app.viewer, &mut out, w, h, now);
             }
             // The bottom line: the last thing that happened.
             ui.c.fill(0, h - FOOT, w, FOOT, PANEL);
@@ -445,6 +507,10 @@ fn main() {
         }
         if connect {
             app.connect(now);
+        }
+        if open_viewer {
+            app.viewer.start(app.content_dir.clone());
+            app.say("Item viewer: drawing every icon...", SOFT, now);
         }
         window.present(&canvas);
         let spent = start.elapsed().as_secs_f64() - now;
@@ -489,8 +555,8 @@ fn scripted(line: &str, d: &Data) -> Option<DevReq> {
     })
 }
 
-/// The sign-in screen. True when Connect is pressed.
-fn login(ui: &mut Ui, fonts: &Fonts, app: &mut App, w: i32, h: i32) -> bool {
+/// The sign-in screen. (Connect pressed, Item viewer pressed): the viewer needs no server.
+fn login(ui: &mut Ui, fonts: &Fonts, app: &mut App, w: i32, h: i32) -> (bool, bool) {
     let (pw, ph) = (420, 250);
     let (x, y) = ((w - pw) / 2, (h - ph) / 2 - 20);
     ui.c.panel(x, y, pw, ph, PANEL, LINE);
@@ -509,7 +575,8 @@ fn login(ui: &mut Ui, fonts: &Fonts, app: &mut App, w: i32, h: i32) -> bool {
     let ready = app.link.is_none();
     let label = if !ready { "Signing in..." } else if app.saved.key.is_some() && app.pass.is_empty() { "Connect (saved)" } else { "Connect" };
     let hit = ui.button_at(x + 20, ui.y, pw - 40, label, ready) && ready;
-    hit || ready && ui.ev.hit(KEY_ENTER) && !ui.st.typing()
+    let items = ui.button_at(x + 20, y + ph - 44, pw - 40, if app.viewer.busy.is_some() { "Item viewer: building..." } else { "Item viewer" }, false);
+    (hit || ready && ui.ev.hit(KEY_ENTER) && !ui.st.typing(), items)
 }
 
 fn clock(secs: u32) -> String {
@@ -517,8 +584,8 @@ fn clock(secs: u32) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn frame_ui(ui: &mut Ui, fonts: &Fonts, d: &Data, v: &mut View, out: &mut Vec<DevReq>, w: i32, h: i32, now: f64) {
-    let Some(st) = &d.state else { return };
+fn frame_ui(ui: &mut Ui, fonts: &Fonts, d: &Data, v: &mut View, vw: &Viewer, out: &mut Vec<DevReq>, w: i32, h: i32, now: f64) -> bool {
+    let Some(st) = &d.state else { return false };
     // ---- Header: the world, how it is doing, boosts on.
     ui.c.fill(0, 0, w, TOP, PANEL);
     ui.c.fill(0, TOP - 1, w, 1, LINE);
@@ -575,7 +642,24 @@ fn frame_ui(ui: &mut Ui, fonts: &Fonts, d: &Data, v: &mut View, out: &mut Vec<De
         Page::Shots => shots(ui, fonts, d, v, out, cx, cy, cw, ch, now),
         Page::Enemies => enemies(ui, fonts, d, st, v, out, cx, cy, cw, ch, now),
         Page::Players => players(ui, fonts, d, st, v, out, cx, cy, cw, ch),
+        Page::Items => return items(ui, fonts, vw, cx, cy, cw),
     }
+    false
+}
+
+/// The item viewer page: one button. True when it is pressed.
+fn items(ui: &mut Ui, fonts: &Fonts, vw: &Viewer, x: i32, y: i32, w: i32) -> bool {
+    heading(ui, fonts, x, y, "Item viewer");
+    ui.column(x, y + 34, w.min(520));
+    ui.note("Opens in your browser. Your review is kept there between rebuilds.", MUTE);
+    ui.gap(8);
+    let busy = vw.busy.is_some();
+    let hit = ui.button_at(x, ui.y, 240, if busy { "Building..." } else { "Open item viewer" }, false) && !busy;
+    ui.gap(36);
+    if !vw.last.is_empty() {
+        ui.note(&vw.last, if vw.last.contains(" items,") { LEAF } else { EMBER });
+    }
+    hit
 }
 
 fn heading(ui: &mut Ui, fonts: &Fonts, x: i32, y: i32, text: &str) {

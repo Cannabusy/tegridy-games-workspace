@@ -31,10 +31,30 @@ weapons, abilities, items/loot, economy, server modifiers and boosts, realm and 
 | Projectiles | Every shot in the pack: speed, life, hit size, pierce, ignores DEF, through walls, path (straight/wave/boomerang/accel/curve and its amount), shape, colour, picture (any shot picture in the pack, or none), picture size. Live preview stage |
 | Enemies | Health %, XP reward, hit size, sight, boss, look (any skin); per phase: below-health, movement, distance, speed; per attack: projectile, count, spread, period, delay, aim, angle, damage. Preview of the phase's attack pattern; Spawn beside a player |
 | Players | Online list; Heal, Kick, Ban, Mute 1h / 1d / until lifted, Unmute, give gold (bank), give item by id, spawn an enemy or open a dungeon portal beside them; Announce to the world; lift a ban by name |
+| Items | "Open item viewer" (also on the sign-in screen, no server needed): see below |
 
 Go-to and bring stay in the in-game `/admin` panel (they need a character). Since 2026-12-13
 the panel also has the knob pages and boosts (its Tuning tab), bot summons and dungeon portals,
 through the same server code.
+
+## Item viewer (`crates/dev/src/viewer.rs`, `crates/dev/viewer/`)
+
+Added 2026-12-14 (Austin: one app for dev testing and item design). The item review page Claude
+first made as a local tool now lives in lotl-dev and in the repo (Austin's 12-14 choice).
+
+- Button on the Items page and on the sign-in screen. It runs the game client beside lotl-dev
+  (`lotl --item-catalogue`, so icons are drawn exactly as slots draw them; `dev.bat` builds both),
+  encodes the icons as PNG, adds Claude's staged proposals (`viewer/seeds.json`) and the egg
+  templates (`viewer/egg-*.png`), writes `item-review.html` beside lotl-dev and opens it in the
+  browser. About 15 s, on a thread.
+- The page (`viewer/item_viewer.html`) keeps every feature: Icon/Name/Stats/Good checkboxes,
+  notes, edit details, PNG import (drag onto an item, "+ New item", missing tier cells), tier
+  grid, gaps, pets, egg editor, recipes, staged-change Apply/Dismiss, and Export (review + images
+  JSON, which `tools/apply_item_review.py` applies). Work is kept in the browser's local storage
+  (`lotl-item-review-v1`), so rebuilding never loses it.
+- Headless: `lotl-dev --item-viewer out.html [--content dir]`.
+- New staged proposals: replace `viewer/seeds.json` (an array of `{id, summary, data}`; the page
+  offers each id once).
 
 ## The knobs (`crates/shared/src/tune.rs`)
 
@@ -92,6 +112,7 @@ flight too.
 ## Not yet (next steps)
 
 - Item stat editing per item (items are code in `shared/src/item.rs`; loot rates and per-class
-  weapon/ability tuning are live now).
+  weapon/ability tuning are live now). The item viewer reviews and proposes; applying stats is
+  still by hand or script.
 - "Save to pack": write the live edits into `content/*.json` so they ship with the next build.
 - Graphs over time (players, load), and the bug report list (still in `/admin`).

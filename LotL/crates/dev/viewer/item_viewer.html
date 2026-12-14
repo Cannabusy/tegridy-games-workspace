@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LotL Item Review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#12161c;--panel:#1a2029;--panel2:#212935;--line:#2c3644;--text:#d8dee8;--dim:#8b96a6;--acc:#e0b04a;--red:#e2575b;--orange:#e89a3c;--green:#5fd46a;--blue:#4fa3ff;--purple:#c07cff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.35 system-ui,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:#3a2f14;border-color:#7a6125;color:#ffd77a}
+input[type=text],input[type=search],input[type=number],select,textarea{background:#0f1318;border:1px solid var(--line);border-radius:5px;padding:4px 7px}
+textarea{resize:vertical;width:100%}
+header{position:sticky;top:0;z-index:20;background:#0e1217;border-bottom:1px solid var(--line)}
+.bar{display:flex;gap:8px;align-items:center;padding:7px 12px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.3px;margin-right:6px}
+.brand small{color:var(--dim);font-weight:400;margin-left:6px}
+.tabs{display:flex;gap:2px}
+.tab{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:6px 8px;color:var(--dim)}
+.tab.on{color:var(--text);border-bottom-color:var(--acc)}
+.sp{flex:1}
+.filters{border-top:1px solid var(--line);background:#11161c}
+.count{color:var(--dim)}
+main{padding:10px 12px 80px}
+.view{display:none}.view.on{display:block}
+/* list */
+.group{margin:14px 0 4px;display:flex;align-items:baseline;gap:10px}
+.group h2{font-size:15px;margin:0}
+.group .meta{color:var(--dim);font-size:12px}
+table.items{width:100%;border-collapse:collapse;table-layout:fixed}
+.items th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim);text-align:left;font-weight:600;padding:3px 6px;border-bottom:1px solid var(--line)}
+.items td{padding:4px 6px;border-bottom:1px solid #1e252f;vertical-align:top}
+.items tr.row:hover td{background:#161c24}
+.items tr.row.drop td{background:#2a2412}
+.items tr.row.sel td{background:#1b2230}
+.items tr.flagged td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.ic{width:66px;height:66px;border-radius:6px;background:#0b0e12;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;position:relative}
+.ic img{image-rendering:pixelated;width:60px;height:60px;object-fit:contain}
+#hov{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;pointer-events:none;display:none;flex-direction:column;align-items:center;gap:6px;background:rgba(11,14,18,.94);border:1px solid var(--line);border-radius:10px;padding:14px 18px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#hov img{image-rendering:pixelated;width:240px;height:240px;object-fit:contain}
+#hov div{color:var(--dim);font-size:12px}
+.ic.ph-t{border:1px dashed var(--orange)}
+.ic.ph-p{border:1px dashed var(--red)}
+.ic.new{border:1px dashed #445;color:#556;font-size:10px;text-align:center;cursor:pointer}
+.ic.new.has{border:1px solid var(--green)}
+.nm{font-weight:600}
+.sub{color:var(--dim);font-size:11px}
+.chip{display:inline-block;font-size:10px;padding:0 5px;border-radius:8px;margin:1px 3px 1px 0;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.chip.o{border-color:#7a5420;color:var(--orange)}
+.chip.r{border-color:#7a2a2c;color:var(--red)}
+.chip.g{border-color:#2f6a35;color:var(--green)}
+.chip.p{border-color:#5a3a7a;color:var(--purple)}
+.chip.b{border-color:#2a4f7a;color:var(--blue)}
+.tier{font-weight:700}
+.t-UT{color:var(--purple)}
+.lines{color:var(--dim);font-size:11px;margin-top:2px}
+.lines div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;align-content:start}
+.checks label{display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap;cursor:pointer}
+.notes input{width:100%}
+.prop{color:var(--acc);font-size:11px;margin-top:2px}
+.exp{background:#141a22}
+.exp td{padding:10px 12px}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px}
+.form > *{min-width:0}
+.form input,.form select{width:100%;min-width:0}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dim)}
+.form .w2{grid-column:span 2}.form .w4{grid-column:span 4}
+.form .cls{display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--text);font-size:12px}
+.form .cls label{flex-direction:row;color:var(--text);font-size:12px;align-items:center}
+.cur{color:var(--dim);font-size:11px}
+/* grid */
+.tg{border-collapse:separate;border-spacing:3px}
+.tg th{font-size:11px;color:var(--dim);font-weight:600;padding:2px 4px;text-align:center}
+.tg th.fam{text-align:left;white-space:nowrap;padding-right:10px}
+.tg th.fam small{display:block;color:#66717f;font-weight:400}
+.cell{width:54px;height:54px;border-radius:6px;background:#0b0e12;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.cell img{image-rendering:pixelated;max-width:48px;max-height:48px}
+.cell.na{background:repeating-linear-gradient(45deg,#11151a,#11151a 4px,#151a20 4px,#151a20 8px);border-color:#1b2028;cursor:default}
+.cell.miss{border:1px dashed var(--red);color:var(--red);font-size:10px}
+.cell.ph-t{border:1px dashed var(--orange)}
+.cell.ph-p{border:1px dashed var(--red)}
+.cell.drop{outline:2px solid var(--acc)}
+.cell .dot{position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.cell .nw{position:absolute;bottom:1px;left:2px;font-size:9px;color:var(--green);font-weight:700}
+.cell .sw{position:absolute;bottom:1px;right:2px;font-size:9px;color:var(--green)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:12px;margin:6px 0 10px}
+.legend span{display:flex;gap:5px;align-items:center}
+.sw-box{width:14px;height:14px;border-radius:3px;border:1px solid var(--line);display:inline-block}
+.misc{display:flex;flex-wrap:wrap;gap:4px}
+/* sprites */
+.lib{display:grid;gap:6px}
+.tile{background:#0b0e12;border:1px solid var(--line);border-radius:6px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:grab;position:relative}
+.tile.used{border-color:#2f6a35}
+.tile.pick{outline:2px solid var(--acc)}
+.tile .im{display:flex;align-items:center;justify-content:center;width:100%}
+.tile img{image-rendering:pixelated;max-width:100%;max-height:100%}
+.tile .x{position:absolute;top:1px;right:3px;color:var(--dim);font-size:13px;line-height:1;cursor:pointer;display:none}
+.tile:hover .x{display:block}
+.tile .x:hover{color:var(--red)}
+.tile .fn{font-size:10px;color:var(--dim);width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bg-light .tile,.bg-light .ic,.bg-light .cell{background:#d9dde3}
+.bg-check .tile .im,.bg-check .ic,.bg-check .cell:not(.na){background:conic-gradient(#20262e 25%,#2b323c 0 50%,#20262e 0 75%,#2b323c 0) 0 0/12px 12px}
+.drophint{border:2px dashed var(--line);border-radius:10px;padding:26px;text-align:center;color:var(--dim);margin:10px 0}
+.drophint.on{border-color:var(--acc);color:var(--acc)}
+/* gaps / misc tables */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 10px}
+.card h3{margin:0 0 6px;font-size:14px}
+.card ul{margin:4px 0 0 18px;padding:0}
+.card li{margin:2px 0}
+.card a{color:var(--blue);cursor:pointer;text-decoration:none}
+.kv{color:var(--dim)}
+table.plain{border-collapse:collapse;width:100%}
+.plain td,.plain th{border-bottom:1px solid #1e252f;padding:4px 6px;text-align:left;vertical-align:top;font-size:12px}
+.plain th{color:var(--dim);font-size:11px;text-transform:uppercase}
+.pets{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.pet{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px}
+.pet img{image-rendering:pixelated;width:64px;height:64px}
+.pet .checks{display:flex;gap:8px;flex-wrap:wrap}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#2a2412;border:1px solid #7a6125;color:#ffd77a;padding:7px 14px;border-radius:7px;display:none;z-index:50}
+#preview{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:60;flex-direction:column;gap:8px}
+#preview img{image-rendering:pixelated;max-width:90vw;max-height:80vh;min-width:128px;background:conic-gradient(#20262e 25%,#2b323c 0 50%,#20262e 0 75%,#2b323c 0) 0 0/16px 16px}
+.hidden{display:none!important}
+#eggEd{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:70}
+#eggEd .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;width:min(1100px,96vw);max-height:94vh;overflow:auto;display:grid;grid-template-columns:300px 1fr;gap:16px}
+#eggEd canvas{image-rendering:pixelated;background:conic-gradient(#20262e 25%,#2b323c 0 50%,#20262e 0 75%,#2b323c 0) 0 0/16px 16px;border-radius:6px}
+#eggEd .lyr{display:flex;gap:6px;align-items:center;padding:4px 6px;border:1px solid var(--line);border-radius:6px;margin:3px 0;cursor:pointer}
+#eggEd .lyr.on{border-color:var(--acc)}
+#eggEd .lyr canvas{width:32px;height:32px;background:none}
+#eggEd input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+#eggEd .designs{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:3px;margin-top:6px}
+#eggEd .designs canvas{width:40px;height:40px;cursor:pointer;background:#0b0e12;border:1px solid var(--line)}
+#eggEd .designs canvas.on{border-color:var(--acc)}
+#eggEd .row2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.dim{opacity:.45}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:8px}
+.cc{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.cc.rm{border-color:#7a2a2c}.cc.nw{border-color:#2f6a35}.cc.mb{border-color:#7a5420}
+.cc .hd{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.cc .hd input{font-weight:700;flex:1}
+.cc .thumbs{display:flex;gap:4px}
+.cc .thumbs img{width:34px;height:34px;image-rendering:pixelated;background:#0b0e12;border:1px solid var(--line);border-radius:4px}
+.stats8{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.stats8 input{width:100%;padding:3px 4px}
+.cur2{color:var(--dim);font-size:11px;background:#141a22;border-radius:5px;padding:5px 7px;margin:4px 0}
+table.rec input,table.rec select{width:100%}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <span class="brand">LotL Item Review<small id="ver"></small></span>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-v="list">Items</button>
+      <button class="tab" data-v="grid">Tier grid</button>
+      <button class="tab" data-v="sprites">Sprites <span id="libn" class="count"></span></button>
+      <button class="tab" data-v="gaps">Gaps</button>
+      <button class="tab" data-v="ench">Enchantments</button>
+      <button class="tab" data-v="pets">Pets</button>
+      <button class="tab" data-v="classes">Classes</button>
+      <button class="tab" data-v="design">Design</button>
+      <button class="tab" data-v="recipes">Recipes</button>
+    </div>
+    <span class="sp"></span>
+    <button class="pri" id="newItem" title="Or drop PNGs here to make one item per file">+ New item</button>
+    <button id="loadFolder" title="Pick the assets folder next to this file">Load assets folder</button>
+    <select id="exportSel"><option value="">Export / import…</option><option value="json">Export review (JSON)</option><option value="jsonimg">Export review + images (JSON)</option><option value="csv">Export review (CSV)</option><option value="sheet">Export full equipment sheet (CSV)</option><option value="import">Import review (JSON)</option><option value="reset">Clear all review data</option></select>
+    <input type="file" id="folderIn" webkitdirectory directory multiple class="hidden">
+    <input type="file" id="filesIn" accept="image/png,image/*" multiple class="hidden">
+    <input type="file" id="importIn" accept=".json,application/json" class="hidden">
+  </div>
+  <div class="bar filters" id="itemFilters">
+    <input type="search" id="q" placeholder="Search name, id, family, notes…" style="width:220px">
+    <select id="fType"><option value="">All types</option></select>
+    <select id="fClass"><option value="">All classes</option></select>
+    <select id="fTier"><option value="">All tiers</option></select>
+    <select id="fShow">
+      <option value="">Everything</option>
+      <option value="ph">Placeholder icon</option>
+      <option value="phn">Placeholder name</option>
+      <option value="todo">Marked for change</option>
+      <option value="untouched">Not reviewed yet</option>
+      <option value="new">New items</option>
+      <option value="nodrop">Not dropped yet</option>
+    </select>
+    <select id="fBg" title="Icon background"><option value="">Dark bg</option><option value="bg-check">Checker bg</option><option value="bg-light">Light bg</option></select>
+    <span class="count" id="count"></span>
+  </div>
+</header>
+<div id="seedBar" class="bar hidden" style="background:#1d2a1d;border-bottom:1px solid #2f6a35"></div>
+<main>
+  <section class="view on" id="v-list"></section>
+  <section class="view" id="v-grid"></section>
+  <section class="view" id="v-sprites">
+    <div class="bar" style="padding:0 0 8px">
+      <input type="search" id="lq" placeholder="Search file names…" style="width:220px">
+      <select id="lFolder"><option value="">All folders</option></select>
+      <select id="lShow"><option value="">All sprites</option><option value="unused">Not assigned yet</option><option value="used">Assigned</option></select>
+      <label class="count">Size <input type="range" id="lSize" min="40" max="200" value="72"></label>
+      <button id="addFiles">Add PNG files</button>
+      <button id="clearUnused" title="Remove every sprite not assigned to an item">Clear unused</button>
+      <button id="clearLib" title="Remove every sprite from this list (assigned icons stay on their items)">Clear all</button>
+      <span class="count" id="lcount"></span>
+      <span class="sp"></span>
+      <span class="count" id="pickHint"></span>
+    </div>
+    <div class="drophint" id="libDrop">Drop PNG files or whole folders anywhere, or use <b>Load assets folder</b>.<br>Drag a sprite onto an item (list or tier grid) to set its new icon, or onto <b>+ New item</b> to make an item from it.</div>
+    <div class="lib" id="lib"></div>
+  </section>
+  <section class="view" id="v-gaps"></section>
+  <section class="view" id="v-ench"></section>
+  <section class="view" id="v-pets"></section>
+  <section class="view" id="v-classes"></section>
+  <section class="view" id="v-design"></section>
+  <section class="view" id="v-recipes"></section>
+</main>
+<div id="toast"></div>
+<div id="eggEd"><div class="box">
+  <div>
+    <canvas id="egBig" width="16" height="16" style="width:256px;height:256px"></canvas>
+    <canvas id="egStrip" width="208" height="16" style="width:296px;height:23px;margin-top:8px"></canvas>
+    <div class="sub" style="margin-top:4px">Hatching frames (as the incubator plays them)</div>
+    <div class="row2" style="margin-top:10px"><button id="egRand">Random</button><button id="egPng">Download icon</button><button id="egStripPng">Download strip</button></div>
+  </div>
+  <div>
+    <div class="row2"><b id="egTitle" style="font-size:15px">Egg editor</b><span class="sp"></span><button id="egCancel">Cancel</button><button class="pri" id="egSave">Save as icon</button></div>
+    <div class="row2">
+      <label class="sub">Shell <input type="color" id="egBase"></label>
+      <label class="sub">Outline <input type="color" id="egLine"></label>
+      <label class="sub">Inside <input type="color" id="egIn"></label>
+      <label class="sub"><input type="checkbox" id="egShade"> Shading</label>
+    </div>
+    <div class="row2"><b class="sub" style="color:var(--text)">Pattern layers</b><span class="sub">top of the list is drawn last (on top)</span><span class="sp"></span><button id="egAdd">+ Add layer</button></div>
+    <div id="egLayers"></div>
+    <div class="sub" style="margin-top:8px">Pattern for the selected layer:</div>
+    <div class="designs" id="egDesigns"></div>
+  </div>
+</div></div>
+<div id="hov"><img alt=""><div></div></div>
+<div id="preview"><img id="pvImg" alt=""><div id="pvTxt" class="count"></div></div>
+<script>
+const DATA = /*__DATA__*/null;
+// lotl-dev sends the icons as one map by item number.
+if (DATA.icons) for (const it of DATA.items.concat(DATA.pets)) it.icon = DATA.icons[it.n] || "";
+const LS = "lotl-item-review-v1";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gold = n => n >= 1e9 ? +(n/1e9).toFixed(1)+"B" : n >= 1e6 ? +(n/1e6).toFixed(1)+"M" : n >= 1e3 ? +(n/1e3).toFixed(1)+"K" : String(n);
+const TYPES = ["Weapon","Ability","Armour","Ring","Tool","Key","Consumable","Elixir","Egg","Material","Ore","Ingot","Fish","Resource node","Token","Coins","Other"];
+const STATS = ["HP","MP","ATT","DEF","SPD","DEX","VIT","WIS"];
+const STATUS = {keep: "Keep", new: "New", remove: "Remove", maybe: "Maybe remove"};
+const TIERS = ["T0","T1","T2","T3","T4","T5","T6","T7","T8","T9","T10","UT"];
+let CLASSES = DATA.classes.map(c => c.name);
+$("#ver").textContent = `protocol ${DATA.protocol} · ${DATA.items.length} items`;
+
+// ---------- state ----------
+let S = {rev:{}, custom:[], seq:1, classes:null, families:null, recipes:[]};
+try { Object.assign(S, JSON.parse(localStorage.getItem(LS) || "{}")); } catch(e) {}
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) { toast("Browser storage is full: export your review"); } };
+const rev = k => S.rev[k] || (S.rev[k] = {});
+const touched = r => r && (r.icon || r.rename || r.stats || r.ok || r.notes || r.img || (r.p && Object.values(r.p).some(v => v && (!Array.isArray(v) || v.length))));
+const marked = r => r && (r.icon || r.rename || r.stats || r.img || (r.p && Object.values(r.p).some(v => v && (!Array.isArray(v) || v.length))));
+
+// Images (full size) live in IndexedDB, so the review survives without the assets folder.
+const IMG = new Map(); // id -> {name, path, url}
+let db;
+function idb() {
+  return new Promise(res => {
+    const rq = indexedDB.open("lotl-item-review", 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore("img");
+    rq.onsuccess = () => { db = rq.result; res(); };
+    rq.onerror = () => res();
+  });
+}
+function idbAll() {
+  return new Promise(res => {
+    if (!db) return res();
+    const tx = db.transaction("img"), st = tx.objectStore("img"), rq = st.openCursor();
+    rq.onsuccess = () => { const c = rq.result; if (c) { IMG.set(c.key, c.value); c.continue(); } else res(); };
+    rq.onerror = () => res();
+  });
+}
+function putImg(rec) {
+  const id = "img" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  IMG.set(id, rec);
+  if (db) db.transaction("img", "readwrite").objectStore("img").put(rec, id);
+  return id;
+}
+const readURL = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+async function imgFromFile(file, path) {
+  return putImg({name: file.name, path: path || ("assets/" + file.name), url: await readURL(file)});
+}
+const imgURL = id => IMG.get(id)?.url || "";
+
+// ---------- items ----------
+const ITEMS = DATA.items.map(it => {
+  it.key = "i:" + it.code;
+  it.phIcon = it.iconSource !== "art" && it.iconSource !== "pet egg art";
+  it.phName = (it.tierNum >= 7 && it.slot !== "Ring") || it.untiered;
+  it.noDrop = it.sources.some(s => s.startsWith("Not dropped")) || (it.slot === "Armour" && !it.wearers.length);
+  return it;
+});
+const iconUse = {};
+ITEMS.forEach(it => (iconUse[it.iconKey] = iconUse[it.iconKey] || []).push(it));
+const GAME_FAMS = [...new Set(ITEMS.map(i => i.family))];
+// Classes and gear families: start from the game, then edited here.
+const MAXT = {Weapon: DATA.maxTier, Ability: DATA.abilityMaxTier, Armour: DATA.maxTier, Tool: 10};
+function initDesign() {
+  if (!S.classes) S.classes = DATA.classes.map(c => ({id: c.name, name: c.name, desc: c.blurb, status: "keep", weapon: c.weapon, ability: c.ability, armor: c.armor, base: c.base.slice(), notes: ""}));
+  if (!S.families) {
+    S.families = [];
+    for (const slot of ["Weapon", "Ability", "Armour"]) for (const fam of [...new Set(ITEMS.filter(i => i.slot === slot).map(i => i.family))])
+      S.families.push({id: slot + ":" + fam, slot, name: fam, status: "keep", maxTier: MAXT[slot], d: {}, notes: ""});
+  }
+  S.recipes = S.recipes || [];
+}
+initDesign();
+const famsOf = slot => S.families.filter(f => f.slot === slot);
+const famByName = (slot, name) => S.families.find(f => f.slot === slot && f.name === name);
+const wieldersOf = f => S.classes.filter(c => c.status !== "remove" && (f.slot === "Weapon" ? c.weapon : f.slot === "Ability" ? c.ability : c.armor) === f.name).map(c => c.name);
+const FAMILIES_ = () => [...new Set(GAME_FAMS.concat(S.families.map(f => f.name)))];
+let FAMILIES = FAMILIES_();
+function syncNames() { CLASSES = S.classes.filter(c => c.status !== "remove").map(c => c.name); FAMILIES = FAMILIES_(); }
+syncNames();
+
+function customAsItem(c) {
+  const r = rev(c.key);
+  return {key:c.key, custom:true, n:c.key, code:"", id:"new", name:c.name || "New item", slot:c.slot || "Other", family:c.family || c.slot || "Other",
+    staged:!!c.staged, tier:c.tier || "-", tierNum:TIERS.indexOf(c.tier), untiered:c.tier === "UT", wearers:(c.classes && c.classes.length) ? c.classes : (famByName(c.slot, c.family) ? wieldersOf(famByName(c.slot, c.family)) : []), describe:c.stats || "", stats:[], lines:[],
+    extra:[], sources:c.source ? [c.source] : [], price:+c.price || 0, shop:null, rarities:c.rarity || "-", iconKey:"", iconSource:"new", icon:imgURL(r.img), phIcon:false, phName:false, noDrop:false};
+}
+const allRows = () => ITEMS.concat(S.custom.map(customAsItem));
+
+// ---------- filters ----------
+TYPES.forEach(t => $("#fType").add(new Option(t, t)));
+CLASSES.forEach(c => $("#fClass").add(new Option(c, c)));
+TIERS.forEach(t => $("#fTier").add(new Option(t, t)));
+const F = () => ({q:$("#q").value.trim().toLowerCase(), type:$("#fType").value, cls:$("#fClass").value, tier:$("#fTier").value, show:$("#fShow").value});
+function pass(it, f) {
+  const r = S.rev[it.key];
+  if (f.type && it.slot !== f.type) return false;
+  if (f.cls && !it.wearers.includes(f.cls)) return false;
+  if (f.tier && it.tier !== f.tier) return false;
+  if (f.show === "ph" && !it.phIcon) return false;
+  if (f.show === "phn" && !it.phName) return false;
+  if (f.show === "todo" && !marked(r)) return false;
+  if (f.show === "untouched" && touched(r)) return false;
+  if (f.show === "new" && !it.custom) return false;
+  if (f.show === "nodrop" && !it.noDrop) return false;
+  if (f.q) {
+    const hay = [it.name, it.id, it.code, it.family, it.slot, it.tier, it.iconKey, r?.notes, r?.p?.name, ...it.wearers].join(" ").toLowerCase();
+    if (!hay.includes(f.q)) return false;
+  }
+  return true;
+}
+
+// ---------- list view ----------
+let open = null;       // key of the expanded row
+let target = null;     // key that a sprite click assigns to
+function chips(it) {
+  const c = [];
+  if (it.custom) c.push(`<span class="chip g">NEW</span>`);
+  if (it.iconSource === "tinted placeholder") c.push(`<span class="chip o" title="Top-tier art recoloured by the game">tinted icon</span>`);
+  if (it.iconSource === "painted placeholder") c.push(`<span class="chip r" title="No art: the game paints a shape">painted icon</span>`);
+  if (it.phName) c.push(`<span class="chip o" title="Name is a placeholder in code">placeholder name</span>`);
+  if (!it.custom && iconUse[it.iconKey]?.length > 1 && it.slot !== "Coins") c.push(`<span class="chip b" title="${esc(iconUse[it.iconKey].map(x => x.name).join(", "))}">icon shared x${iconUse[it.iconKey].length}</span>`);
+  if (it.variantOf) c.push(`<span class="chip p">variant</span>`);
+  const fam = famByName(it.slot, it.family);
+  if (fam && fam.status === "remove") c.push(`<span class="chip r">family removed</span>`);
+  else if (fam && fam.status === "maybe") c.push(`<span class="chip o">family maybe removed</span>`);
+  if (it.custom && it.staged) c.push(`<span class="chip b" title="Placeholder Claude staged for review">staged</span>`);
+  if (it.noDrop) c.push(`<span class="chip r">${it.slot === "Armour" && !it.wearers.length ? "no class wears it" : "not dropped yet"}</span>`);
+  return c.join("");
+}
+function propLine(r) {
+  if (!r?.p) return "";
+  const p = r.p, b = [];
+  if (p.name) b.push("→ " + esc(p.name));
+  if (p.tier) b.push("tier " + esc(p.tier));
+  if (p.rarity) b.push(esc(p.rarity));
+  if (p.classes?.length) b.push(esc(p.classes.join(", ")));
+  if (p.stats) b.push("stats changed");
+  if (p.source) b.push("source changed");
+  if (p.price) b.push("price " + esc(p.price));
+  if (p.dmg || p.rate || p.range || p.pattern || p.vfx) b.push("design changed");
+  if (p.pros) b.push("pros/cons");
+  return b.length ? `<div class="prop">${b.join(" · ")}</div>` : "";
+}
+function rowHTML(it) {
+  const r = S.rev[it.key] || {};
+  const icCls = it.iconSource === "tinted placeholder" ? "ph-t" : it.iconSource === "painted placeholder" ? "ph-p" : "";
+  const newImg = r.img && imgURL(r.img);
+  const lines = [it.describe, ...it.stats.length && !it.describe.includes("+") ? it.stats : [], ...it.lines, ...it.extra].filter(Boolean);
+  const cls = it.wearers.length ? it.wearers.join(", ") : (["Weapon","Ability","Armour"].includes(it.slot) ? "<span class='chip r'>none</span>" : (it.slot === "Ring" ? "All" : "-"));
+  return `<tr class="row ${marked(r) ? "flagged" : ""} ${open === it.key ? "sel" : ""} ${target === it.key ? "sel" : ""}" data-k="${esc(it.key)}">
+    <td>${it.custom ? `<div class="ic new ${newImg ? "has" : ""}">${newImg ? `<img src="${newImg}">` : "drop<br>PNG"}</div>` : `<div class="ic ${icCls}" data-t="${esc(it.iconKey)} (${esc(it.iconSource)})"><img src="${it.icon}" alt=""></div>`}</td>
+    <td>${it.custom ? "" : `<div class="ic new ${newImg ? "has" : ""}" data-act="pick" title="Drop a PNG or sprite here, or click then click a sprite">${newImg ? `<img src="${newImg}" title="${esc(IMG.get(r.img)?.name)}">` : "new<br>icon"}</div>`}</td>
+    <td><div class="nm" style="color:${it.untiered ? "var(--purple)" : "inherit"}">${esc(it.name)}</div>
+      <div class="sub">${it.custom ? "new item" : `id ${it.id}${it.ext ? " · ext " + it.ext : ""}${it.variant ? " · var " + it.variant : ""}`} · ${esc(it.family)}</div>
+      <div>${chips(it)}</div>${propLine(r)}</td>
+    <td><span class="tier t-${esc(it.tier)}">${esc(it.tier)}</span>${it.maxGrade ? `<div class="sub" title="Rolls ${esc(it.rarities)}; best enchant grade ${["","I","II","III","IV"][it.maxGrade]}">grade&nbsp;≤${["","I","II","III","IV"][it.maxGrade]}</div>` : ""}</td>
+    <td class="sub" style="color:var(--text)">${cls}</td>
+    <td><div class="lines">${lines.map(l => `<div title="${esc(l)}">${esc(l)}</div>`).join("")}</div></td>
+    <td class="lines">${it.sources.map(s => `<div title="${esc(s)}">${esc(s)}</div>`).join("")}</td>
+    <td class="sub" style="color:var(--text)">${it.price ? gold(it.price) : "-"}${it.shop ? `<div class="sub">shop ${gold(it.shop)}</div>` : ""}</td>
+    <td class="checks">
+      <label><input type="checkbox" data-f="icon" ${r.icon ? "checked" : ""}> Icon</label>
+      <label><input type="checkbox" data-f="rename" ${r.rename ? "checked" : ""}> Name</label>
+      <label><input type="checkbox" data-f="stats" ${r.stats ? "checked" : ""}> Stats</label>
+      <label class="sub"><input type="checkbox" data-f="ok" ${r.ok ? "checked" : ""}> Good</label></td>
+    <td class="notes"><input type="text" data-f="notes" value="${esc(r.notes)}" placeholder="Notes…"><div><a class="sub" data-act="edit" style="cursor:pointer">${open === it.key ? "▾ close" : "▸ edit details"}</a></div></td>
+  </tr>${open === it.key ? editorHTML(it) : ""}`;
+}
+function editorHTML(it) {
+  const r = rev(it.key), p = r.p || {};
+  const c = it.custom ? S.custom.find(x => x.key === it.key) : null;
+  const v = (f, cur) => esc(c ? (c[f] ?? "") : (p[f] ?? ""));
+  const ph = (cur) => it.custom ? "" : `placeholder="${esc(cur)}"`;
+  const classes = c ? (c.classes || []) : (p.classes || []);
+  const img = r.img && IMG.get(r.img);
+  return `<tr class="exp" data-k="${esc(it.key)}"><td colspan="10"><div class="form">
+    <label class="w2">${it.custom ? "Name" : "New name"}<input type="text" data-p="name" value="${v("name")}" ${ph(it.name)}></label>
+    <label>Type<select data-p="slot" ${it.custom ? "" : "disabled"}>${TYPES.map(t => `<option ${t === (c ? c.slot : it.slot) ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label>Family / kind<input type="text" list="famList" data-p="family" value="${c ? esc(c.family ?? "") : ""}" ${it.custom ? "" : `disabled value="${esc(it.family)}"`} placeholder="${esc(it.family)}"></label>
+    <label>${it.custom ? "Tier" : "New tier"}<select data-p="tier"><option value="">${it.custom ? "-" : "keep " + esc(it.tier)}</option>${TIERS.map(t => `<option ${t === (c ? c.tier : p.tier) ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label>${it.custom ? "Rarity" : "New rarity"}<input type="text" data-p="rarity" value="${v("rarity")}" ${ph(it.rarities)}></label>
+    <label>${it.custom ? "Price (gold)" : "New price"}<input type="text" data-p="price" value="${v("price")}" ${ph(it.price ? gold(it.price) : "")}></label>
+    <label>${it.custom ? "Drop source" : "New source"}<input type="text" data-p="source" value="${v("source")}" ${ph(it.sources.join("; "))}></label>
+    ${["Weapon","Ability","Tool"].includes(c ? c.slot : it.slot) ? `
+    <label>Damage<input type="text" data-p="dmg" value="${v("dmg")}" placeholder="e.g. 40-60"></label>
+    <label>${(c ? c.slot : it.slot) === "Ability" ? "Mana / cooldown" : "Rate of fire %"}<input type="text" data-p="rate" value="${v("rate")}" placeholder="${(c ? c.slot : it.slot) === "Ability" ? "35 MP / 2 s" : "100"}"></label>
+    <label>Range (tiles)<input type="text" data-p="range" value="${v("range")}"></label>
+    <label>Shots / pattern<input type="text" data-p="pattern" value="${v("pattern")}" placeholder="e.g. 3 shots, 10° fan, wave"></label>
+    <label class="w2">Projectile / VFX<input type="text" data-p="vfx" value="${v("vfx")}" placeholder="sprite name or description"></label>` : ""}
+    ${["Weapon","Ability","Armour","Ring"].includes(c ? c.slot : it.slot) ? `<label class="w2">Pros / cons<input type="text" data-p="pros" value="${v("pros")}" placeholder="what it is good at, what it costs you"></label>` : ""}
+    <label class="w4">Classes<div class="cls">${CLASSES.map(n => `<label><input type="checkbox" data-pc="${esc(n)}" ${classes.includes(n) ? "checked" : ""}> ${esc(n)}</label>`).join("")}${it.custom ? "" : `<span class="cur">now: ${esc(it.wearers.join(", ") || "-")}</span>`}</div></label>
+    <label class="w4">${it.custom ? "Stats / data" : "New stats / data"}<textarea rows="3" data-p="stats" placeholder="${esc(it.custom ? "e.g. +12 DEF  +40 HP, damage 60-90, ability effect…" : [it.describe, ...it.lines].join("\n"))}">${v("stats")}</textarea></label>
+    ${(c ? c.slot : it.slot) === "Egg" ? `<label class="w4">Egg design<span class="cur"><button data-act="eggedit">Open egg editor</button> layers, colours and the 13 hatching frames${(c && c.eggRecipe) || p.eggRecipe ? " · saved design" : ""}</span></label>` : ""}
+    <label class="w2">Icon<span class="cur">${img ? `${esc(img.name)} <span class="kv">(${esc(img.path)})</span> · <a data-act="clearimg" style="cursor:pointer;color:var(--red)">remove</a>` : "Drop a PNG on this row, or drag one from the Sprites tab"}</span></label>
+    <label class="w2">${it.custom ? "Delete" : "Current"}<span class="cur">${it.custom ? `<a data-act="del" style="cursor:pointer;color:var(--red)">Delete this new item</a>` : `${esc(it.iconKey)} · ${esc(it.iconSource)} · code ${esc(it.code)}`}</span></label>
+  </div></td></tr>`;
+}
+function groupKey(it) { return it.slot + "|" + it.family; }
+function renderList() {
+  const f = F(), rows = allRows().filter(it => pass(it, f));
+  $("#count").textContent = `${rows.length} shown · ${Object.values(S.rev).filter(marked).length} marked · ${S.custom.length} new`;
+  const groups = new Map();
+  rows.sort((a, b) => TYPES.indexOf(a.slot) - TYPES.indexOf(b.slot) || FAMILIES.indexOf(a.family) - FAMILIES.indexOf(b.family) || (a.ringStat || "").localeCompare(b.ringStat || "") || (a.custom ? 99 : a.tierNum) - (b.custom ? 99 : b.tierNum));
+  rows.forEach(it => { const k = groupKey(it); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); });
+  let h = `<datalist id="famList">${FAMILIES.map(x => `<option value="${esc(x)}">`).join("")}</datalist>`;
+  for (const [k, list] of groups) {
+    const [slot, fam] = k.split("|");
+    const who = [...new Set(list.flatMap(i => i.wearers))];
+    const ph = list.filter(i => i.phIcon).length;
+    h += `<div class="group"><h2>${esc(fam === slot ? slot : fam + " · " + slot)}</h2><span class="meta">${list.length} item${list.length > 1 ? "s" : ""}${who.length && slot !== "Ring" ? " · " + esc(who.join(", ")) : ""}${ph ? ` · <span style="color:var(--orange)">${ph} placeholder icon${ph > 1 ? "s" : ""}</span>` : ""}</span></div>
+      <table class="items"><colgroup><col style="width:78px"><col style="width:78px"><col style="width:18%"><col style="width:70px"><col style="width:9%"><col><col style="width:15%"><col style="width:64px"><col style="width:170px"><col style="width:13%"></colgroup>
+      <tr><th>Now</th><th>New</th><th>Item</th><th>Tier</th><th>Classes</th><th>Stats / data</th><th>Source</th><th>Value</th><th>Change</th><th>Notes</th></tr>
+      ${list.map(rowHTML).join("")}</table>`;
+  }
+  if (!rows.length) h += `<p class="count">Nothing matches.</p>`;
+  $("#v-list").innerHTML = h;
+}
+
+// ---------- tier grid ----------
+function cellHTML(it, extra = "") {
+  const r = S.rev[it.key] || {};
+  const img = r.img ? imgURL(r.img) : it.icon;
+  const cls = r.img ? "" : it.iconSource === "tinted placeholder" ? "ph-t" : it.iconSource === "painted placeholder" ? "ph-p" : "";
+  return `<div class="cell ${cls}" data-k="${esc(it.key)}" title="${esc(it.name)} (${esc(it.tier)})${r.notes ? "\n" + esc(r.notes) : ""}">${img ? `<img src="${img}">` : `<span class="sub">${esc(it.name.slice(0, 8))}</span>`}${marked(r) ? `<span class="dot"></span>` : ""}${it.custom ? `<span class="nw">NEW</span>` : r.img ? `<span class="sw">new</span>` : ""}${extra}</div>`;
+}
+function renderGrid() {
+  const rows = allRows();
+  const fams = [];
+  const add = (label, sub, slot, match, max, ut, status) => fams.push({label, sub, slot, match, max, ut, status});
+  for (const slot of ["Weapon", "Ability", "Armour"]) for (const f of famsOf(slot)) {
+    const who = wieldersOf(f);
+    add(f.name, (STATUS[f.status] && f.status !== "keep" ? STATUS[f.status] + " · " : "") + (who.join(", ") || "no class"), slot, i => i.slot === slot && i.family === f.name && !i.variantOf, f.maxTier ?? MAXT[slot], true, f.status);
+  }
+  for (const st of ["HP","MP","ATT","DEF","SPD","DEX","VIT","WIS"]) add("Ring of " + st, "all classes", "Ring", i => i.slot === "Ring" && (i.ringStat === st || (i.custom && i.family === "Ring of " + st)), DATA.ringMaxTier, true);
+  let h = `<div class="legend"><span><i class="sw-box"></i>game art</span><span><i class="sw-box" style="border:1px dashed var(--orange)"></i>tinted placeholder</span><span><i class="sw-box" style="border:1px dashed var(--red)"></i>painted placeholder</span><span><i class="sw-box" style="border:1px dashed var(--red);background:none"></i>missing (drop a sprite to create)</span><span><i class="sw-box" style="background:repeating-linear-gradient(45deg,#11151a,#11151a 3px,#1a2028 3px,#1a2028 6px)"></i>past the family's top tier</span><span><span style="width:8px;height:8px;border-radius:50%;background:var(--acc);display:inline-block"></span>marked for change</span></div>
+    <table class="tg"><tr><th></th>${TIERS.map(t => `<th>${t}</th>`).join("")}</tr>`;
+  let lastSlot = "";
+  for (const fm of fams) {
+    if (fm.slot !== lastSlot) { h += `<tr><th class="fam" colspan="13" style="padding-top:10px;color:var(--text)">${fm.slot === "Armour" ? "Armour" : fm.slot + "s"}</th></tr>`; lastSlot = fm.slot; }
+    h += `<tr class="${fm.status === "remove" ? "dim" : ""}"><th class="fam" style="color:${fm.status === "new" ? "var(--green)" : fm.status === "remove" ? "var(--red)" : fm.status === "maybe" ? "var(--orange)" : "inherit"}">${esc(fm.label)}<small>${esc(fm.sub)}</small></th>`;
+    TIERS.forEach((t, ti) => {
+      const here = rows.filter(i => fm.match(i) && i.tier === t);
+      const beyond = t !== "UT" && ti > fm.max;
+      if (here.length) h += `<td>${cellHTML(here[0], here.length > 1 ? `<span class="nw" style="left:auto;right:2px;color:var(--dim)">+${here.length - 1}</span>` : "")}</td>`;
+      else if (beyond) h += `<td><div class="cell na" title="${esc(fm.label)} stops at T${fm.max}"></div></td>`;
+      else h += `<td><div class="cell miss" data-miss="${esc(fm.slot + "|" + (fm.slot === "Ring" ? fm.label : fm.label) + "|" + t)}" title="Missing: drop a sprite here or click to create">missing</div></td>`;
+    });
+    h += `</tr>`;
+  }
+  h += `</table>`;
+  const vars = rows.filter(i => i.variantOf);
+  if (vars.length) h += `<div class="group"><h2>Weapon variants</h2><span class="meta">reskins that drop 1 in 8 at their tier</span></div><div class="misc">${vars.map(i => cellHTML(i, `<span class="nw" style="color:var(--dim)">${esc(i.tier)}</span>`)).join("")}</div>`;
+  for (const slot of ["Tool","Ore","Ingot","Fish","Resource node","Key","Consumable","Elixir","Egg","Material","Token","Coins","Other"]) {
+    const list = rows.filter(i => i.slot === slot && (slot !== "Ring"));
+    if (!list.length && !["Tool","Ore","Ingot","Fish","Resource node"].includes(slot)) continue;
+    h += `<div class="group"><h2>${slot === "Coins" || slot === "Fish" || slot === "Ore" ? slot : slot + "s"}</h2><span class="meta">${list.length}</span></div><div class="misc">${list.map(i => cellHTML(i)).join("")}<div class="cell miss" style="color:var(--dim);border-color:var(--line)" data-miss="${esc(slot)}||" title="New ${esc(slot)}: click or drop a sprite">+ new</div></div>`;
+  }
+  const loose = rows.filter(i => i.custom && ["Weapon","Ability","Armour","Ring"].includes(i.slot) && !fams.some(fm => fm.match(i) && TIERS.includes(i.tier)));
+  if (loose.length) h += `<div class="group"><h2>New gear without a family/tier slot</h2></div><div class="misc">${loose.map(i => cellHTML(i)).join("")}</div>`;
+  $("#v-grid").innerHTML = h;
+}
+
+// ---------- sprites library ----------
+let LIB = []; // {path, name, folder, url, file, w, h}
+let pick = null; // library index picked for click-assign
+function addFiles(files) {
+  let n = 0;
+  for (const {file, path} of files) {
+    if (!/\.(png|gif|webp|jpe?g)$/i.test(file.name)) continue;
+    if (LIB.some(l => l.path === path)) continue;
+    const parts = path.split("/");
+    const folder = parts.slice(0, -1).join("/") || "(top)";
+    const e = {path, name: file.name, folder, url: URL.createObjectURL(file), file, w: 0, h: 0};
+    LIB.push(e); n++;
+    const im = new Image(); im.onload = () => { e.w = im.naturalWidth; e.h = im.naturalHeight; }; im.src = e.url;
+  }
+  LIB.sort((a, b) => a.path.localeCompare(b.path, undefined, {numeric: true}));
+  const folders = [...new Set(LIB.map(l => l.folder))];
+  $("#lFolder").innerHTML = `<option value="">All folders (${LIB.length})</option>` + folders.map(f => `<option value="${esc(f)}">${esc(f)} (${LIB.filter(l => l.folder === f).length})</option>`).join("");
+  $("#libn").textContent = LIB.length ? `(${LIB.length})` : "";
+  if (n) toast(`${n} sprite${n > 1 ? "s" : ""} added`);
+  renderLib();
+}
+const usedPaths = () => new Set(Object.values(S.rev).filter(r => r.img).map(r => IMG.get(r.img)?.path));
+const isUsed = (used, l) => used.has(assetPath(l.path));
+function dropLib(keep) {
+  const before = LIB.length;
+  LIB = LIB.filter(l => { const k = keep(l); if (!k) URL.revokeObjectURL(l.url); return k; });
+  pick = null;
+  // Images saved for icons that were later replaced or removed: free them too.
+  const live = new Set(Object.values(S.rev).map(r => r.img).filter(Boolean));
+  for (const id of [...IMG.keys()]) if (!live.has(id)) { IMG.delete(id); if (db) db.transaction("img", "readwrite").objectStore("img").delete(id); }
+  addFiles([]);
+  toast(`${before - LIB.length} sprite${before - LIB.length === 1 ? "" : "s"} removed`);
+}
+function renderLib() {
+  const q = $("#lq").value.trim().toLowerCase(), fo = $("#lFolder").value, sh = $("#lShow").value, sz = +$("#lSize").value;
+  const used = usedPaths();
+  const list = LIB.map((l, i) => [l, i]).filter(([l]) => (!q || l.path.toLowerCase().includes(q)) && (!fo || l.folder === fo) && (!sh || (sh === "used") === isUsed(used, l)));
+  $("#lcount").textContent = LIB.length ? `${list.length} of ${LIB.length}` : "";
+  $("#libDrop").classList.toggle("hidden", LIB.length > 0);
+  const lib = $("#lib");
+  lib.style.gridTemplateColumns = `repeat(auto-fill,minmax(${sz + 10}px,1fr))`;
+  lib.innerHTML = list.slice(0, 3000).map(([l, i]) => `<div class="tile ${isUsed(used, l) ? "used" : ""} ${pick === i ? "pick" : ""}" draggable="true" data-li="${i}" title="${esc(l.path)}${l.w ? ` (${l.w}x${l.h})` : ""}"><div class="im" style="height:${sz}px"><img src="${l.url}" loading="lazy" style="${l.w && l.w < sz / 2 ? `width:${Math.floor(sz / l.w) * l.w > sz ? sz : Math.floor(sz / l.w) * l.w}px` : ""}"></div><div class="fn">${esc(l.name)}</div><span class="x" data-act="rmtile" title="Remove from list">×</span></div>`).join("") + (list.length > 3000 ? `<p class="count">First 3000 shown: narrow the search.</p>` : "");
+  $("#pickHint").textContent = target ? `Click a sprite to set the new icon of: ${allRows().find(i => i.key === target)?.name || ""} (Esc to cancel)` : pick !== null ? "Now click an item's “new icon” box (Esc to cancel)" : "";
+}
+async function walkEntry(entry, prefix, out) {
+  if (entry.isFile) { const file = await new Promise(r => entry.file(r)); out.push({file, path: prefix + file.name}); }
+  else if (entry.isDirectory) {
+    const rd = entry.createReader();
+    let batch;
+    do { batch = await new Promise(r => rd.readEntries(r)); for (const e of batch) await walkEntry(e, prefix + entry.name + "/", out); } while (batch.length);
+  }
+}
+async function filesFromDrop(dt) {
+  const out = [];
+  const entries = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (entries.length) for (const e of entries) await walkEntry(e, "", out);
+  else for (const f of dt.files) out.push({file: f, path: f.name});
+  // A dropped "assets" folder: paths are relative to this page's folder already.
+  return out.map(o => ({file: o.file, path: o.path.startsWith("assets/") ? o.path : (o.path.includes("/") ? o.path : o.path)}));
+}
+
+// ---------- assigning icons, creating items ----------
+const prettify = n => n.replace(/\.[^.]+$/, "").replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, c => c.toUpperCase());
+async function libImg(i) { const l = LIB[i]; return putImg({name: l.name, path: assetPath(l.path), url: await readURL(l.file)}); }
+const assetPath = p => p.startsWith("assets/") ? p : "assets/" + p;
+async function assign(key, imgId) {
+  const r = rev(key); r.img = imgId; r.icon = key.startsWith("i:") ? true : r.icon; save(); rerender();
+  toast("New icon set");
+}
+async function newItem(fields = {}, imgId = null, openIt = true) {
+  const key = "c:" + (S.seq++);
+  S.custom.push(Object.assign({key, name: "", slot: "Weapon", family: "", tier: "", rarity: "", classes: [], stats: "", source: "", price: ""}, fields));
+  if (imgId) rev(key).img = imgId;
+  save();
+  if (openIt) { open = key; switchView("list"); $("#fShow").value = ""; }
+  rerender();
+  return key;
+}
+async function newItemsFromImgs(ids, base = {}) {
+  let last;
+  for (const id of ids) last = await newItem(Object.assign({name: prettify(IMG.get(id).name)}, base), id, false);
+  open = last; switchView("list"); rerender();
+  setTimeout(() => document.querySelector(`tr.row[data-k="${CSS.escape(last)}"]`)?.scrollIntoView({block: "center"}), 30);
+  toast(`${ids.length} new item${ids.length > 1 ? "s" : ""} made`);
+}
+function missToFields(miss) {
+  const [slot, fam, tier] = miss.split("|");
+  return {slot, family: fam, tier, classes: []};
+}
+
+// ---------- gaps ----------
+function renderGaps() {
+  const rows = allRows();
+  const by = f => ITEMS.filter(f);
+  const link = (label, set) => `<a data-filter='${esc(JSON.stringify(set))}'>${esc(label)}</a>`;
+  const tinted = by(i => i.iconSource === "tinted placeholder"), painted = by(i => i.iconSource === "painted placeholder");
+  const painFams = [...new Set(painted.map(i => i.family))];
+  const phn = by(i => i.phName);
+  const shared = Object.entries(iconUse).filter(([k, v]) => v.length > 1 && !k.startsWith("coin"));
+  const nodrop = by(i => i.sources.some(s => s.startsWith("Not dropped")));
+  const robe = by(i => i.slot === "Armour" && !i.wearers.length);
+  const fams = {Weapon: [...new Set(by(i => i.slot === "Weapon").map(i => i.family))], Ability: [...new Set(by(i => i.slot === "Ability").map(i => i.family))], Armour: [...new Set(by(i => i.slot === "Armour").map(i => i.family))]};
+  const noUT = [];
+  for (const [slot, list] of Object.entries(fams)) for (const fam of list) if (!rows.some(i => i.slot === slot && i.family === fam && i.tier === "UT")) noUT.push(`${fam} (${slot})`);
+  const keys = by(i => i.slot === "Key");
+  const done = Object.values(S.rev).filter(marked).length;
+  const clsLines = S.classes.map(c => {
+    const miss = [["weapon", "Weapon"], ["ability", "Ability"], ["armor", "Armour"]].map(([k, slot]) => {
+      if (!c[k]) return `no ${slot.toLowerCase()} family`;
+      const f = famByName(slot, c[k]); const top = f ? (f.maxTier ?? MAXT[slot]) : MAXT[slot];
+      const have = new Set(rows.filter(i => i.slot === slot && i.family === c[k]).map(i => i.tier));
+      const need = TIERS.slice(0, top + 1).concat("UT").filter(t => !have.has(t));
+      return need.length ? `${esc(c[k])}: ${need.length} missing` : "";
+    }).filter(Boolean);
+    return c.status === "remove" ? `<li><b style="color:var(--red)">${esc(c.name)}</b>: being removed</li>` : miss.length ? `<li><b>${esc(c.name)}</b>${c.status !== "keep" ? ` (${STATUS[c.status].toLowerCase()})` : ""}: ${miss.join(" · ")}</li>` : "";
+  }).filter(Boolean);
+  let h = `<div class="card"><h3>Classes</h3><ul>${clsLines.join("") || "<li>Every class has a full set.</li>"}</ul><div class="kv" style="margin-top:4px">${link("Open the tier grid", {view: "grid"})} and drop sprites on the red cells to fill them.</div></div>
+  <div class="card"><h3>Review progress</h3><span class="kv">${Object.values(S.rev).filter(touched).length} of ${ITEMS.length} items touched · ${done} marked for change · ${Object.values(S.rev).filter(r => r.ok).length} marked good · ${Object.values(S.rev).filter(r => r.img).length} new icons assigned · ${S.custom.length} new items</span></div>
+  <div class="card"><h3>Placeholder icons: ${tinted.length + painted.length}</h3><ul>
+    <li>${link(`${painted.length} painted shapes (no art at all)`, {show: "ph"})}: ${esc(painFams.join(", "))} families have no icon art at any tier.</li>
+    <li>${tinted.length} tinted copies of the top-tier picture: every T7-T10 weapon and armour, T7-T8 abilities, Platinum/Mythril rings and all Untiered items.</li></ul></div>
+  <div class="card"><h3>Placeholder names: ${phn.length}</h3><ul><li>${link("All T7-T10 and Untiered names", {show: "phn"})} are marked as placeholders in the code, waiting for your names.</li></ul></div>
+  <div class="card"><h3>Shared icons</h3><ul>${shared.map(([k, v]) => `<li><b>${esc(k)}</b> is used by ${v.length}: ${esc(v.slice(0, 6).map(i => i.name).join(", "))}${v.length > 6 ? "…" : ""}</li>`).join("")}</ul><div class="kv" style="margin-top:4px">Dungeon keys use 3 pictures by difficulty; ability styles (e.g. "of Valor") share their item's icon.</div></div>
+  <div class="card"><h3>Missing items</h3><ul>
+    <li>No Untiered rings exist (rings stop at T5 Mythril). ${link("Ring grid", {view: "grid"})}</li>
+    ${noUT.length ? `<li>No Untiered item for: ${esc(noUT.join(", "))}</li>` : ""}
+    <li>Abilities stop at T8 (by design), so T9, T10 are empty for every ability family.</li>
+    <li>Only ${by(i => i.variantOf).length} weapon variants exist (Rifle and Pistol only).</li>
+    <li>The Ninja (next class) has no weapon, ability or armour family yet.</li>
+    <li>Only 3 crafting materials (Herb, Ore, Essence) and 4 potions.</li></ul></div>
+  <div class="card"><h3>Items that never reach players</h3><ul>
+    <li>${link(`${nodrop.length} items are not dropped yet`, {show: "nodrop"})}: T9-T10 gear, T7-T8 abilities and Mythril rings wait for danger 11-20.</li>
+    ${robe.length ? `<li>${robe.length} Robes: no class wears Robes since the Priest left (they wait for a caster class).</li>` : ""}
+    <li>${keys.filter(k => k.sources[0]?.startsWith("None")).length} legendary-stage keys exist as ids but are never given out.</li></ul></div>`;
+  $("#v-gaps").innerHTML = h;
+}
+
+// ---------- enchantments, pets ----------
+function checks(key, fields) {
+  const r = S.rev[key] || {};
+  return fields.map(([f, l]) => `<label><input type="checkbox" data-f="${f}" ${r[f] ? "checked" : ""}> ${l}</label>`).join("");
+}
+function renderEnch() {
+  $("#v-ench").innerHTML = `<p class="count">Every enchantment and its four grades, as items roll them. Mark what should change.</p><table class="plain"><tr><th>#</th><th>Name</th><th>Category</th><th>Slots</th><th>I</th><th>II</th><th>III</th><th>IV</th><th>Change</th><th style="width:16%">Notes</th></tr>${DATA.enchants.map(e => {
+    const k = "e:" + e.kind, r = S.rev[k] || {};
+    return `<tr class="row" data-k="${k}"><td class="kv">${e.kind}</td><td><b style="color:${/Unique|Awakened/.test(e.cat) ? "var(--purple)" : "inherit"}">${esc(e.name)}</b></td><td class="kv">${esc(e.cat)}</td><td class="kv">${esc(e.slots.join(", "))}</td>${e.grades.map(g => `<td class="kv">${esc(g.replace(/^[^:]*: /, ""))}</td>`).join("")}<td class="checks">${checks(k, [["stats", "Change"], ["rename", "Rename"]])}</td><td class="notes"><input type="text" data-f="notes" value="${esc(r.notes)}" placeholder="Notes…"></td></tr>`;
+  }).join("")}</table>`;
+}
+const PET_FAMILIES = ["Aquatic","Automaton","Avian","Canine","Exotic","Farm","Feline","Humanoid","Insect","Penguin","Reptile","Spooky","Woodland","Miscellaneous"];
+function renderPets() {
+  S.petFam = S.petFam || {};
+  const fams = PET_FAMILIES.concat(["Unassigned"]);
+  const eggOf = f => allRows().find(i => i.slot === "Egg" && i.family === "Pet egg" && i.name.startsWith(f + " "));
+  const RAR = ["Common","Uncommon","Rare","Legendary","Divine"];
+  let h = `<p class="count">Every pet that hatches, grouped by egg family. Change a pet's family with its menu. The egg's rarity sets the lowest rarity the pet can hatch at.</p>`;
+  for (const f of fams) {
+    const list = DATA.pets.filter(p => (S.petFam[p.species] || "Unassigned") === f);
+    if (f === "Unassigned" && !list.length) continue;
+    const egg = eggOf(f), eggImg = egg && ((S.rev[egg.key]?.img && imgURL(S.rev[egg.key].img)) || egg.icon);
+    const byR = RAR.map(r => list.filter(p => p.rarity === r).length);
+    h += `<div class="group">${eggImg ? `<img src="${eggImg}" style="width:32px;height:32px;image-rendering:pixelated">` : ""}<h2>${esc(f)}</h2><span class="meta">${list.length ? list.length + " pets · " + RAR.map((r, i) => byR[i] ? byR[i] + " " + r : "").filter(Boolean).join(", ") : `<span style="color:var(--red)">no pets yet</span>`}${egg ? "" : f !== "Unassigned" ? ` · <span style="color:var(--orange)">no egg item</span>` : ""}</span></div><div class="pets">`;
+    h += list.map(p => {
+      const k = "p:" + p.species, r = S.rev[k] || {};
+      const img = r.img && imgURL(r.img);
+      return `<div class="pet row" data-k="${k}"><div class="ic new ${img ? "has" : ""}" style="width:68px;height:68px" data-act="pick" title="Drop a new picture here">${img ? `<img src="${img}">` : `<img src="${p.icon}">`}</div><div style="flex:1;min-width:0"><div class="nm">${esc(p.name)}</div><div class="sub">${esc(p.rarity)} · <select data-petfam="${p.species}" style="padding:0 4px;font-size:11px">${fams.map(x => `<option ${x === f ? "selected" : ""}>${x}</option>`).join("")}</select></div><div class="checks">${checks(k, [["icon", "Art"], ["rename", "Name"], ["stats", "Data"]])}</div><div class="notes"><input type="text" data-f="notes" value="${esc(r.notes)}" placeholder="Notes…"></div></div></div>`;
+    }).join("") + `</div>`;
+  }
+  $("#v-pets").innerHTML = h;
+}
+
+// ---------- classes ----------
+const famIcon = (slot, name) => { const it = allRows().filter(i => i.slot === slot && i.family === name && !i.variantOf).sort((a, b) => a.tierNum - b.tierNum)[0]; if (!it) return ""; const r = S.rev[it.key]; return (r && r.img && imgURL(r.img)) || it.icon || ""; };
+const famOptions = (slot, cur) => `<option value="">(none)</option>` + famsOf(slot).map(f => `<option ${f.name === cur ? "selected" : ""} value="${esc(f.name)}">${esc(f.name)}${f.status !== "keep" ? " (" + STATUS[f.status].toLowerCase() + ")" : ""}</option>`).join("");
+function renderClasses() {
+  const game = Object.fromEntries(DATA.classes.map(c => [c.name, c]));
+  let h = `<div class="bar" style="padding:0 0 8px"><button class="pri" data-act="addclass">+ Add class</button><span class="count">${S.classes.filter(c => c.status !== "remove").length} classes playable after changes · a class picks one weapon, ability and armour family (families can be shared)</span></div><div class="cards">`;
+  S.classes.forEach((c, i) => {
+    const g = game[c.id];
+    const cls = c.status === "remove" ? "rm" : c.status === "new" ? "nw" : c.status === "maybe" ? "mb" : "";
+    h += `<div class="cc ${cls}" data-ed="classes" data-i="${i}">
+      <div class="hd"><input type="text" data-f="name" value="${esc(c.name)}"><select data-f="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${c.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>${g ? "" : `<button data-act="delclass" title="Delete this new class">✕</button>`}</div>
+      <textarea rows="2" data-f="desc" placeholder="Short description">${esc(c.desc)}</textarea>
+      <div class="form" style="grid-template-columns:repeat(3,1fr);margin-top:6px">
+        ${[["weapon", "Weapon", "Weapon"], ["ability", "Ability", "Ability"], ["armor", "Armour", "Armour"]].map(([f, slot, l]) => `<label>${l}<span style="display:flex;gap:4px;align-items:center">${famIcon(slot, c[f]) ? `<img src="${famIcon(slot, c[f])}" style="width:28px;height:28px;image-rendering:pixelated">` : ""}<select data-f="${f}" style="flex:1">${famOptions(slot, c[f])}</select></span></label>`).join("")}
+      </div>
+      <div style="margin-top:6px" class="sub">Base stats (level 1)</div>
+      <div class="stats8">${STATS.map((st, k) => `<label class="sub" style="display:flex;flex-direction:column">${st}<input type="number" data-f="base" data-sk="${k}" value="${c.base?.[k] ?? ""}"></label>`).join("")}</div>
+      ${g ? `<div class="cur2">Now: ${esc(g.weapon)} ${esc(g.w.dmg)} dmg, ${g.w.shots > 1 ? g.w.shots + " shots, " : ""}rate ${g.w.rate}%, ${g.w.range} tiles (${esc(g.w.shot)}). Ability ${esc(g.a.name)}: ${esc(g.a.what)} (${g.a.cost} MP, ${g.a.cooldown} s).</div>` : ""}
+      <input type="text" data-f="notes" value="${esc(c.notes)}" placeholder="Notes…" style="width:100%;margin-top:4px">
+    </div>`;
+  });
+  $("#v-classes").innerHTML = h + `</div>`;
+}
+
+// ---------- weapon and ability design ----------
+const PATTERNS = ["straight", "fan / spread", "wave", "boomerang", "orbit", "ring burst", "cone", "homing", "beam", "melee arc", "lobbed / area", "other"];
+function renderDesign() {
+  const game = DATA.classes;
+  let h = `<div class="bar" style="padding:0 0 8px"><select id="nfSlot"><option>Weapon</option><option>Ability</option><option>Armour</option><option>Tool</option></select><input type="text" id="nfName" placeholder="New family name (e.g. Staff)" style="width:220px"><button class="pri" data-act="addfam">+ Add family</button><span class="count">Each family is a weapon/ability/armour type shared by the classes that pick it. Fill only what should change.</span></div>`;
+  for (const slot of ["Weapon", "Ability", "Armour", "Tool"]) {
+    const list = S.families.map((f, i) => [f, i]).filter(([f]) => f.slot === slot);
+    if (!list.length) continue;
+    h += `<div class="group"><h2>${slot === "Armour" ? "Armour" : slot + "s"}</h2></div><div class="cards">`;
+    for (const [f, i] of list) {
+      const now = game.filter(c => (slot === "Weapon" ? c.weapon : slot === "Ability" ? c.ability : c.armor) === f.name);
+      const cls = f.status === "remove" ? "rm" : f.status === "new" ? "nw" : f.status === "maybe" ? "mb" : "";
+      const d = f.d || {};
+      const thumbs = allRows().filter(it => it.slot === slot && it.family === f.name && !it.variantOf).sort((a, b) => a.tierNum - b.tierNum).map(it => { const r = S.rev[it.key]; return (r && r.img && imgURL(r.img)) || it.icon; }).filter(Boolean).slice(0, 12);
+      const n0 = now[0];
+      const cur = n0 ? (slot === "Weapon" ? {dmg: n0.w.dmg, rate: n0.w.rate, range: n0.w.range, shots: n0.w.shots, spread: n0.w.spread, pattern: "", pierce: n0.w.pierce ? "pierces" : "", vfx: n0.w.shot} : slot === "Ability" ? {name: n0.a.name, cost: n0.a.cost, cooldown: n0.a.cooldown, effect: n0.a.what} : {}) : {};
+      const fld = (k, l, ph = "", w = "") => `<label class="${w}">${l}<input type="text" data-f="d.${k}" value="${esc(d[k])}" placeholder="${esc(cur[k] ?? (now.length ? "" : ph))}"></label>`;
+      h += `<div class="cc ${cls}" data-ed="families" data-i="${i}">
+        <div class="hd"><input type="text" data-f="name" value="${esc(f.name)}"><select data-f="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${f.status === k ? "selected" : ""}>${v}</option>`).join("")}</select><label class="sub">top tier <select data-f="maxTier">${[...Array(11).keys()].map(t => `<option ${+f.maxTier === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>${f.id.startsWith("new:") ? `<button data-act="delfam" title="Delete this new family">✕</button>` : ""}</div>
+        <div class="thumbs">${thumbs.map(u => `<img src="${u}">`).join("")}</div>
+        <div class="sub" style="margin:4px 0">Used by: ${esc(wieldersOf(f).join(", ") || "no class")}</div>
+        ${now.length && slot === "Weapon" ? `<div class="cur2">Now: ${now.map(c => `${esc(c.name)} ${esc(c.w.dmg)} dmg, ${c.w.shots} shot${c.w.shots > 1 ? "s" : ""}${c.w.spread ? " " + c.w.spread + "°" : ""}, rate ${c.w.rate}%, ${c.w.range} tiles, ${esc(c.w.shot)}${c.w.pierce ? ", pierces" : ""}`).join("<br>")}. Damage +35% per tier.</div>` : ""}
+        ${now.length && slot === "Ability" ? `<div class="cur2">Now: ${now.map(c => `${esc(c.a.name)}: ${esc(c.a.what)} (${c.a.cost} MP, ${c.a.cooldown} s)`).join("<br>")}. Power +20% per tier; 3 extra styles per class.</div>` : ""}
+        <div class="form" style="grid-template-columns:repeat(4,1fr)">
+          ${slot === "Weapon" || slot === "Tool" ? fld("dmg", "Damage (T0)", "40-60") + fld("rate", "Rate %", "100") + fld("range", "Range (tiles)", "7") + fld("shots", "Shots", "1") +
+            `<label>Pattern<select data-f="d.pattern"><option value=""></option>${PATTERNS.map(x => `<option ${d.pattern === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>` + fld("spread", "Spread °", "0") + fld("perTier", "Per tier", "+35% damage") + fld("pierce", "Pierce / special", "") : ""}
+          ${slot === "Ability" ? fld("name", "Ability name", "") + fld("cost", "Mana", "35") + fld("cooldown", "Cooldown s", "2") + fld("perTier", "Per tier", "+20% power") + fld("effect", "Effect", "what it does", "w4") + fld("styles", "Styles / variants", "alternate versions", "w4") : ""}
+          ${slot === "Armour" ? fld("stats", "Stats per tier", "+3 DEF, +10 HP", "w2") + fld("perTier", "Scaling", "", "w2") : ""}
+          ${fld("vfx", "Projectile / VFX / sound", "", "w2")}${fld("pros", "Pros / cons", "", "w2")}
+        </div>
+        <input type="text" data-f="notes" value="${esc(f.notes)}" placeholder="Notes…" style="width:100%;margin-top:6px">
+      </div>`;
+    }
+    h += `</div>`;
+  }
+  $("#v-design").innerHTML = h;
+}
+
+// ---------- recipes ----------
+const STATIONS = ["Forge (smelting)", "Anvil", "Workbench", "Alchemy table", "Enchanting table", "Cooking fire", "Other"];
+function renderRecipes() {
+  const names = [...new Set(allRows().map(i => (S.rev[i.key]?.p?.name) || i.name))];
+  let h = `<div class="bar" style="padding:0 0 8px"><button class="pri" data-act="addrec">+ Add recipe</button><span class="count">${S.recipes.length} recipes · inputs as "2 Copper Ore, 1 Coal"</span></div>
+  <datalist id="itemNames">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+  <table class="plain rec"><tr><th style="width:13%">Station</th><th style="width:7%">Station tier</th><th style="width:20%">Makes</th><th style="width:5%">Qty</th><th>Needs</th><th style="width:7%">Time</th><th style="width:16%">Notes</th><th style="width:30px"></th></tr>`;
+  S.recipes.forEach((r, i) => {
+    h += `<tr data-ed="recipes" data-i="${i}"><td><select data-f="station">${STATIONS.map(x => `<option ${r.station === x ? "selected" : ""}>${x}</option>`).join("")}</select></td><td><input type="text" data-f="stationTier" value="${esc(r.stationTier)}"></td><td><input type="text" list="itemNames" data-f="output" value="${esc(r.output)}"></td><td><input type="text" data-f="qty" value="${esc(r.qty)}"></td><td><input type="text" data-f="inputs" value="${esc(r.inputs)}"></td><td><input type="text" data-f="time" value="${esc(r.time)}"></td><td><input type="text" data-f="notes" value="${esc(r.notes)}"></td><td><button data-act="delrec" title="Delete">✕</button></td></tr>`;
+  });
+  $("#v-recipes").innerHTML = h + `</table>`;
+}
+
+
+// ---------- egg editor (Onocentaur egg templates: outline, shell, pattern, inside) ----------
+const EGG = {sheets: [], ready: false};
+function loadEggSheets() {
+  if (!DATA.eggTpl || EGG.ready) return Promise.resolve();
+  return Promise.all(["designs", "letters"].map(k => new Promise(res => {
+    const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0); EGG.sheets.push({k, w: im.width, rows: DATA.eggTpl[k + "Rows"], px: x.getImageData(0, 0, im.width, im.height).data}); res(); }; im.src = DATA.eggTpl[k];
+  }))).then(() => { EGG.sheets.sort((a, b) => a.k < b.k ? -1 : 1); EGG.designs = EGG.sheets.find(s => s.k === "designs"); EGG.letters = EGG.sheets.find(s => s.k === "letters"); EGG.ready = true; });
+}
+// Template colours: outline, shell, pattern, inside.
+const kindAt = (sh, row, f, x, y) => { const i = ((row * 16 + y) * sh.w + f * 16 + x) * 4, p = sh.px; if (p[i + 3] < 128) return 0; const r = p[i], g = p[i + 1]; return r === 38 && g === 43 ? 1 : r === 255 ? 2 : r === 139 ? 3 : r === 90 ? 4 : 1; };
+const ALL_PATTERNS = () => { const out = []; for (let r = 1; r < EGG.designs.rows; r++) out.push({sheet: "designs", row: r}); for (let r = 0; r < EGG.letters.rows; r++) out.push({sheet: "letters", row: r}); return out; };
+const hex2 = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const shade = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))));
+function eggFrame(cfg, f, img, ox) {
+  const base = hex2(cfg.base), line = hex2(cfg.line), inside = hex2(cfg.inside || "#5a6988");
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const k0 = kindAt(EGG.designs, 0, f, x, y);
+    let col = null;
+    if (k0 === 1) col = line; else if (k0 === 4) col = inside;
+    else if (k0 === 2 || k0 === 3) {
+      col = base;
+      for (const L of cfg.layers) { if (L.hide) continue; const sh = EGG[L.sheet]; if (kindAt(sh, L.row, f, x, y) === 3) col = hex2(L.color); }
+      if (cfg.shade) {
+        const up = kindAt(EGG.designs, 0, f, x, y - 1) === 1 || kindAt(EGG.designs, 0, f, x - 1, y) === 1;
+        const dn = kindAt(EGG.designs, 0, f, x, y + 1) === 1 || kindAt(EGG.designs, 0, f, x + 1, y) === 1;
+        if (up && x < 9 && y < 9) col = shade(col, 0.35); else if (dn && (x > 6 || y > 9)) col = shade(col, -0.28);
+      }
+    }
+    const i = (y * img.width + ox + x) * 4;
+    if (col) { img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255; } else img.data[i + 3] = 0;
+  }
+}
+function eggCanvas(cfg, frames = 1, f0 = 0) {
+  const c = document.createElement("canvas"); c.width = 16 * frames; c.height = 16;
+  const x = c.getContext("2d"), img = x.createImageData(16 * frames, 16);
+  for (let f = 0; f < frames; f++) eggFrame(cfg, f0 + f, img, f * 16);
+  x.putImageData(img, 0, 0); return c;
+}
+const scaled = (c, k) => { const o = document.createElement("canvas"); o.width = c.width * k; o.height = c.height * k; const x = o.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, o.width, o.height); return o; };
+let EG = null; // {key, cfg, sel}
+const rndHex = () => "#" + [0, 0, 0].map(() => Math.floor(40 + Math.random() * 200).toString(16).padStart(2, "0")).join("");
+function egDraw() {
+  const cfg = EG.cfg;
+  const big = $("#egBig").getContext("2d"); big.clearRect(0, 0, 16, 16); big.drawImage(eggCanvas(cfg), 0, 0);
+  const st = $("#egStrip").getContext("2d"); st.clearRect(0, 0, 208, 16); st.drawImage(eggCanvas(cfg, 13), 0, 0);
+  $("#egLayers").innerHTML = cfg.layers.map((L, i) => ({L, i})).reverse().map(({L, i}) => `<div class="lyr ${EG.sel === i ? "on" : ""}" data-li="${i}"><canvas width="16" height="16" data-thumb="${i}"></canvas><span class="sub" style="flex:1">${L.sheet === "letters" ? "Letter/number " + (L.row + 1) : "Pattern " + L.row}</span><input type="color" value="${L.color}" data-lc="${i}"><button data-lop="up" data-i="${i}" title="Move up">▲</button><button data-lop="down" data-i="${i}" title="Move down">▼</button><button data-lop="hide" data-i="${i}" title="Show/hide">${L.hide ? "◌" : "●"}</button><button data-lop="del" data-i="${i}" title="Remove">✕</button></div>`).join("") || `<p class="sub">No pattern layers: a plain egg. Add one.</p>`;
+  document.querySelectorAll("#egLayers canvas[data-thumb]").forEach(c => { const L = cfg.layers[+c.dataset.thumb]; c.getContext("2d").drawImage(eggCanvas({base: "#ffffff", line: "#262b44", layers: [Object.assign({}, L, {hide: false})]}), 0, 0); });
+  const sel = cfg.layers[EG.sel];
+  document.querySelectorAll("#egDesigns canvas").forEach(c => c.classList.toggle("on", !!sel && sel.sheet === c.dataset.sheet && sel.row === +c.dataset.row));
+}
+async function openEggEditor(key) {
+  await loadEggSheets();
+  if (!EGG.ready) return toast("Egg templates missing from this build");
+  const it = allRows().find(i => i.key === key), r = rev(key), c = S.custom.find(x => x.key === key);
+  const saved = (c && c.eggRecipe) || r.p?.eggRecipe;
+  EG = {key, cfg: saved ? JSON.parse(JSON.stringify(saved)) : {base: "#f3e7c9", line: "#262b44", inside: "#5a6988", shade: true, layers: [{sheet: "designs", row: 5, color: "#c0703a"}]}, sel: 0};
+  $("#egTitle").textContent = "Egg editor: " + (it?.name || "");
+  $("#egBase").value = EG.cfg.base; $("#egLine").value = EG.cfg.line; $("#egIn").value = EG.cfg.inside || "#5a6988"; $("#egShade").checked = !!EG.cfg.shade;
+  $("#egDesigns").innerHTML = ALL_PATTERNS().map(p => `<canvas width="16" height="16" data-sheet="${p.sheet}" data-row="${p.row}" title="${p.sheet === "letters" ? "Letter/number " + (p.row + 1) : "Pattern " + p.row}"></canvas>`).join("");
+  document.querySelectorAll("#egDesigns canvas").forEach(c => c.getContext("2d").drawImage(eggCanvas({base: "#ffffff", line: "#262b44", layers: [{sheet: c.dataset.sheet, row: +c.dataset.row, color: "#8b9bb4"}]}), 0, 0));
+  $("#eggEd").style.display = "flex"; egDraw();
+}
+$("#egBase").oninput = e => { EG.cfg.base = e.target.value; egDraw(); };
+$("#egLine").oninput = e => { EG.cfg.line = e.target.value; egDraw(); };
+$("#egIn").oninput = e => { EG.cfg.inside = e.target.value; egDraw(); };
+$("#egShade").onchange = e => { EG.cfg.shade = e.target.checked; egDraw(); };
+$("#egAdd").onclick = () => { EG.cfg.layers.push({sheet: "designs", row: 1 + Math.floor(Math.random() * 31), color: rndHex()}); EG.sel = EG.cfg.layers.length - 1; egDraw(); };
+$("#egRand").onclick = () => { const P = ALL_PATTERNS().filter(p => p.sheet === "designs"); EG.cfg = {base: rndHex(), line: "#262b44", inside: "#5a6988", shade: true, layers: [...Array(1 + Math.floor(Math.random() * 2))].map(() => Object.assign({color: rndHex()}, P[Math.floor(Math.random() * P.length)]))}; EG.sel = 0; $("#egBase").value = EG.cfg.base; egDraw(); };
+$("#egCancel").onclick = () => { $("#eggEd").style.display = "none"; EG = null; };
+$("#egLayers").addEventListener("input", e => { const i = e.target.dataset.lc; if (i !== undefined) { EG.cfg.layers[+i].color = e.target.value; egDraw(); } });
+$("#egLayers").addEventListener("click", e => {
+  const b = e.target.closest("[data-lop]"), L = EG.cfg.layers;
+  if (b) { const i = +b.dataset.i, op = b.dataset.lop;
+    if (op === "del") { L.splice(i, 1); EG.sel = Math.min(EG.sel, L.length - 1); }
+    if (op === "hide") L[i].hide = !L[i].hide;
+    if (op === "up" && i < L.length - 1) { [L[i], L[i + 1]] = [L[i + 1], L[i]]; EG.sel = i + 1; }
+    if (op === "down" && i > 0) { [L[i], L[i - 1]] = [L[i - 1], L[i]]; EG.sel = i - 1; }
+    return egDraw(); }
+  if (e.target.type === "color") return;
+  const row = e.target.closest(".lyr"); if (row) { EG.sel = +row.dataset.li; egDraw(); }
+});
+$("#egDesigns").addEventListener("click", e => { const c = e.target.closest("canvas"); if (!c) return; const L = EG.cfg.layers[EG.sel]; if (!L) { EG.cfg.layers.push({sheet: c.dataset.sheet, row: +c.dataset.row, color: rndHex()}); EG.sel = EG.cfg.layers.length - 1; } else { L.sheet = c.dataset.sheet; L.row = +c.dataset.row; } egDraw(); });
+const dlCanvas = (c, name) => { const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = name; a.click(); };
+const eggFile = () => (allRows().find(i => i.key === EG.key)?.name || "egg").replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-").toLowerCase();
+$("#egPng").onclick = () => dlCanvas(eggCanvas(EG.cfg), eggFile() + ".png");
+$("#egStripPng").onclick = () => dlCanvas(eggCanvas(EG.cfg, 13), eggFile() + "-hatch.png");
+$("#egSave").onclick = () => {
+  const name = eggFile();
+  const icon = scaled(eggCanvas(EG.cfg), 2).toDataURL("image/png"), strip = eggCanvas(EG.cfg, 13).toDataURL("image/png");
+  const id = putImg({name: name + ".png", path: "custom-eggs/" + name + ".png", url: icon});
+  const c = S.custom.find(x => x.key === EG.key), r = rev(EG.key);
+  if (c) { c.eggRecipe = EG.cfg; c.eggStrip = strip; } else { r.p = r.p || {}; r.p.eggRecipe = EG.cfg; r.p.eggStrip = strip; }
+  r.img = id; if (!c) r.icon = true; save();
+  $("#eggEd").style.display = "none"; EG = null; rerender(); toast("Egg saved");
+};
+
+// ---------- export / import ----------
+function describeKey(k) {
+  if (k.startsWith("i:") || k.startsWith("c:")) return allRows().find(i => i.key === k);
+  if (k.startsWith("e:")) { const e = DATA.enchants.find(x => "e:" + x.kind === k); return e && {name: e.name, slot: "Enchantment", family: e.cat, tier: "-", id: e.kind, code: "", wearers: [], iconKey: "", iconSource: "", sources: [], describe: e.grades.join(" / ")}; }
+  if (k.startsWith("p:")) { const p = DATA.pets.find(x => "p:" + x.species === k); return p && {name: p.name, slot: "Pet", family: p.sheet, tier: p.rarity, id: p.species, code: "", wearers: [], iconKey: p.sheet, iconSource: "", sources: [], describe: ""}; }
+}
+function reviewRecords(withImages) {
+  const out = [];
+  for (const [k, r] of Object.entries(S.rev)) {
+    if (!touched(r) || k.startsWith("c:")) continue;
+    const it = describeKey(k); if (!it) continue;
+    const img = r.img && IMG.get(r.img);
+    out.push({key: k, kind: k[0] === "i" ? "item" : k[0] === "e" ? "enchantment" : "pet", id: it.id, code: it.code, name: it.name, type: it.slot, family: it.family, tier: it.tier, classes: it.wearers,
+      current: {icon: it.iconKey, iconSource: it.iconSource, data: it.describe, source: it.sources.join("; "), price: it.price || null},
+      change: {icon: !!r.icon, name: !!r.rename, statsData: !!r.stats, looksGood: !!r.ok},
+      proposed: Object.assign({}, r.p || {}, img ? {iconFile: img.name, iconPath: img.path} : {}, withImages && img ? {iconData: img.url} : {}),
+      notes: r.notes || ""});
+  }
+  const news = S.custom.map(c => { const r = S.rev[c.key] || {}, img = r.img && IMG.get(r.img); return Object.assign({}, c, {notes: r.notes || "", iconFile: img?.name || "", iconPath: img?.path || ""}, withImages && img ? {iconData: img.url} : {}); });
+  return {tool: "LotL item review", version: 2, exported: new Date().toISOString(), protocol: DATA.protocol, reviewed: out, newItems: news, classes: S.classes, families: S.families, recipes: S.recipes, petFamilies: S.petFam || {}};
+}
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const csvCell = v => { v = Array.isArray(v) ? v.join("; ") : (v ?? ""); v = String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+const csv = rows => rows.map(r => r.map(csvCell).join(",")).join("\r\n");
+const stamp = () => new Date().toISOString().slice(0, 10);
+function doExport(kind) {
+  if (kind === "json" || kind === "jsonimg") return download(`lotl-item-review-${stamp()}.json`, JSON.stringify(reviewRecords(kind === "jsonimg"), null, 1), "application/json");
+  if (kind === "csv") {
+    const r = reviewRecords(false);
+    const rows = [["kind","id","code","name","type","family","tier","classes","change icon","change name","change stats/data","looks good","new name","new tier","new rarity","new classes","new stats/data","new source","new price","new icon file","new icon path","notes"]];
+    r.reviewed.forEach(x => rows.push([x.kind, x.id, x.code, x.name, x.type, x.family, x.tier, x.classes, x.change.icon ? "x" : "", x.change.name ? "x" : "", x.change.statsData ? "x" : "", x.change.looksGood ? "x" : "", x.proposed.name, x.proposed.tier, x.proposed.rarity, x.proposed.classes, x.proposed.stats, x.proposed.source, x.proposed.price, x.proposed.iconFile, x.proposed.iconPath, x.notes]));
+    r.newItems.forEach(x => rows.push(["NEW item", "", "", x.name, x.slot, x.family, x.tier, x.classes, "", "", "", "", x.name, x.tier, x.rarity, x.classes, x.stats, x.source, x.price, x.iconFile, x.iconPath, x.notes]));
+    return download(`lotl-item-review-${stamp()}.csv`, csv(rows), "text/csv");
+  }
+  if (kind === "sheet") {
+    const rows = [["id","code","name","type","family","tier","rarity","classes","stats/data","drop source","value","shop","icon key","icon status","change icon","change name","change stats","new name","new tier","new rarity","new classes","new stats/data","new source","new price","new icon","notes"]];
+    allRows().forEach(it => { const r = S.rev[it.key] || {}, p = r.p || {}, img = r.img && IMG.get(r.img);
+      rows.push([it.id, it.code, it.name, it.slot, it.family, it.tier, it.rarities, it.wearers, [it.describe, ...it.lines].filter(Boolean).join(" | "), it.sources, it.price || "", it.shop || "", it.iconKey, it.custom ? "new" : it.iconSource, r.icon ? "x" : "", r.rename ? "x" : "", r.stats ? "x" : "", p.name, p.tier, p.rarity, p.classes, p.stats, p.source, p.price, img?.path || "", r.notes]); });
+    return download(`lotl-equipment-sheet-${stamp()}.csv`, csv(rows), "text/csv");
+  }
+  if (kind === "import") return $("#importIn").click();
+  if (kind === "reset" && confirm("Clear every checkbox, note, new icon and new item? Export first if you want to keep them.")) { S = {rev: {}, custom: [], seq: 1, classes: null, families: null, recipes: []}; initDesign(); syncNames(); save(); if (db) db.transaction("img", "readwrite").objectStore("img").clear(); IMG.clear(); rerender(); }
+}
+async function doImport(file) {
+  const j = typeof file.text === "function" ? JSON.parse(await file.text()) : file;
+  let n = 0;
+  const imgFrom = x => x.iconData ? putImg({name: x.iconFile || "icon.png", path: x.iconPath || "", url: x.iconData}) : x.iconPath ? putImg({name: x.iconFile || x.iconPath, path: x.iconPath, url: x.iconPath}) : null;
+  for (const x of j.reviewed || []) {
+    const r = rev(x.key);
+    Object.assign(r, {icon: x.change?.icon, rename: x.change?.name, stats: x.change?.statsData, ok: x.change?.looksGood, notes: x.notes});
+    const p = Object.assign({}, x.proposed); delete p.iconFile; delete p.iconPath; delete p.iconData; r.p = p;
+    const id = imgFrom(x.proposed || {}); if (id) r.img = id;
+    n++;
+  }
+  for (const x of j.newItems || []) {
+    if (S.custom.some(c => c.key === x.key)) continue;
+    const c = Object.assign({}, x); const id = imgFrom(x); ["notes", "iconFile", "iconPath", "iconData"].forEach(k => delete c[k]);
+    if (!c.key || !c.key.startsWith("c:")) c.key = "c:" + (S.seq++);
+    S.seq = Math.max(S.seq, +c.key.slice(2) + 1 || S.seq);
+    S.custom.push(c); const r = rev(c.key); r.notes = x.notes; if (id) r.img = id; n++;
+  }
+  const upsert = (list, items, key = "id") => { for (const x of items || []) { const i = list.findIndex(y => y[key] === x[key]); if (i >= 0) list[i] = Object.assign({}, list[i], x); else list.push(x); n++; } };
+  if (j.petFamilies) { S.petFam = Object.assign(S.petFam || {}, j.petFamilies); n += Object.keys(j.petFamilies).length; }
+  upsert(S.classes, j.classes); upsert(S.families, j.families); upsert(S.recipes, j.recipes);
+  syncNames(); save(); rerender(); toast(`Imported ${n} entries`);
+}
+
+// ---------- events ----------
+let view = "list";
+function switchView(v) {
+  view = v;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.v === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  $("#itemFilters").classList.toggle("hidden", !(v === "list"));
+  rerender();
+}
+function rerender() {
+  if (view === "list") renderList();
+  if (view === "grid") renderGrid();
+  if (view === "sprites") renderLib();
+  if (view === "gaps") renderGaps();
+  if (view === "ench") renderEnch();
+  if (view === "pets") renderPets();
+  if (view === "classes") renderClasses();
+  if (view === "design") renderDesign();
+  if (view === "recipes") renderRecipes();
+  const fc = $("#fClass"), cur = fc.value; fc.innerHTML = `<option value="">All classes</option>` + CLASSES.map(c => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("");
+}
+let toastT;
+function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => e.style.display = "none", 2200); }
+
+$("#tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) switchView(b.dataset.v); });
+["q","fType","fClass","fTier","fShow"].forEach(id => $("#" + id).addEventListener("input", renderList));
+$("#fBg").addEventListener("input", () => { document.body.classList.remove("bg-light", "bg-check"); if ($("#fBg").value) document.body.classList.add($("#fBg").value); });
+["lq","lFolder","lShow","lSize"].forEach(id => $("#" + id).addEventListener("input", renderLib));
+$("#loadFolder").onclick = () => $("#folderIn").click();
+$("#addFiles").onclick = () => $("#filesIn").click();
+$("#clearUnused").onclick = () => { const used = usedPaths(); dropLib(l => used.has(assetPath(l.path))); };
+$("#clearLib").onclick = () => { if (LIB.length && confirm("Remove every sprite from the list? Icons already set on items stay.")) dropLib(() => false); };
+$("#folderIn").onchange = e => { addFiles([...e.target.files].map(f => ({file: f, path: f.webkitRelativePath || f.name}))); switchView("sprites"); e.target.value = ""; };
+$("#filesIn").onchange = e => { addFiles([...e.target.files].map(f => ({file: f, path: f.name}))); e.target.value = ""; };
+$("#importIn").onchange = e => { if (e.target.files[0]) doImport(e.target.files[0]).catch(err => toast("Import failed: " + err.message)); e.target.value = ""; };
+$("#exportSel").onchange = e => { const v = e.target.value; e.target.value = ""; if (v) doExport(v); };
+$("#newItem").onclick = () => newItem();
+
+// Checkboxes, notes and detail fields (list, enchantments, pets).
+document.addEventListener("change", e => {
+  if (e.target.dataset.petfam) { S.petFam = S.petFam || {}; S.petFam[e.target.dataset.petfam] = e.target.value; save(); return renderPets(); }
+  const ed = e.target.closest("[data-ed]");
+  if (ed && e.target.dataset.f) {
+    const el = e.target, obj = S[ed.dataset.ed][+ed.dataset.i], f = el.dataset.f;
+    const val = el.type === "checkbox" ? el.checked : el.value;
+    if (f === "base") { obj.base = obj.base || []; obj.base[+el.dataset.sk] = el.value === "" ? null : +el.value; }
+    else if (f.startsWith("d.")) { obj.d = obj.d || {}; obj.d[f.slice(2)] = val; }
+    else if (f === "name" && ed.dataset.ed === "families") {
+      const old = obj.name; obj.name = val;
+      S.classes.forEach(c => { for (const k of ["weapon", "ability", "armor"]) if (c[k] === old) c[k] = val; });
+      S.custom.forEach(c => { if (c.slot === obj.slot && c.family === old) c.family = val; });
+    }
+    else obj[f] = f === "maxTier" ? +val : val;
+    save(); syncNames();
+    if (["status", "weapon", "ability", "armor", "maxTier"].includes(f) || (f === "name" && ed.dataset.ed === "families")) rerender();
+    return;
+  }
+  const el = e.target, row = el.closest("[data-k]"); if (!row) return;
+  const k = row.dataset.k, r = rev(k);
+  if (el.dataset.f) { r[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; save(); if (el.type === "checkbox" && view === "list") { row.classList.toggle("flagged", !!marked(r)); $("#count").textContent = `${allRows().filter(it => pass(it, F())).length} shown · ${Object.values(S.rev).filter(marked).length} marked · ${S.custom.length} new`; } return; }
+  const c = S.custom.find(x => x.key === k);
+  if (el.dataset.p) {
+    if (c) c[el.dataset.p] = el.value; else { r.p = r.p || {}; r.p[el.dataset.p] = el.value; }
+    if (!c) { if (el.dataset.p === "name" && el.value) r.rename = true; if (el.dataset.p === "stats" && el.value) r.stats = true; }
+    save(); rerender(); return;
+  }
+  if (el.dataset.pc) {
+    const list = c ? (c.classes = c.classes || []) : ((r.p = r.p || {}).classes = r.p.classes || []);
+    const i = list.indexOf(el.dataset.pc); if (el.checked && i < 0) list.push(el.dataset.pc); if (!el.checked && i >= 0) list.splice(i, 1);
+    save(); return;
+  }
+});
+document.addEventListener("click", async e => {
+  const t = e.target;
+  const filt = t.closest("[data-filter]");
+  if (filt) { const f = JSON.parse(filt.dataset.filter); if (f.view) return switchView(f.view); $("#fShow").value = f.show || ""; return switchView("list"); }
+  const act = t.closest("[data-act]")?.dataset.act;
+  const row = t.closest("[data-k]");
+  if (act === "eggedit") { const k = t.closest("[data-k]").dataset.k; return openEggEditor(k); }
+  if (act === "addclass") { S.classes.push({id: "new:" + Date.now(), name: "New class", desc: "", status: "new", weapon: "", ability: "", armor: "", base: [120, 90, 12, 3, 12, 12, 10, 10], notes: ""}); save(); syncNames(); return rerender(); }
+  if (act === "delclass") { const i = +t.closest("[data-ed]").dataset.i; if (confirm("Delete this class?")) { S.classes.splice(i, 1); save(); syncNames(); rerender(); } return; }
+  if (act === "addfam") { const name = $("#nfName").value.trim(), slot = $("#nfSlot").value; if (!name) return toast("Name the family first"); if (famByName(slot, name)) return toast("That family exists"); S.families.push({id: "new:" + slot + ":" + name, slot, name, status: "new", maxTier: MAXT[slot] ?? 10, d: {}, notes: ""}); save(); syncNames(); return rerender(); }
+  if (act === "delfam") { const i = +t.closest("[data-ed]").dataset.i; if (confirm("Delete this family? Its new items stay (move them in Items).")) { S.families.splice(i, 1); save(); syncNames(); rerender(); } return; }
+  if (act === "addrec") { S.recipes.push({id: "r" + Date.now(), station: STATIONS[0], stationTier: "", output: "", qty: "1", inputs: "", time: "", notes: ""}); save(); return rerender(); }
+  if (act === "delrec") { S.recipes.splice(+t.closest("[data-ed]").dataset.i, 1); save(); return rerender(); }
+  if (act === "edit" && row) { open = open === row.dataset.k ? null : row.dataset.k; return renderList(); }
+  if (act === "del" && row) { if (!confirm("Delete this new item?")) return; S.custom = S.custom.filter(c => c.key !== row.dataset.k); delete S.rev[row.dataset.k]; open = null; save(); return rerender(); }
+  if (act === "clearimg" && row) { delete rev(row.dataset.k).img; save(); return rerender(); }
+  if (act === "pick" && row) {
+    if (pick !== null) { const id = await libImg(pick); pick = null; return assign(row.dataset.k, id); }
+    if (!LIB.length) { target = row.dataset.k; $("#filesIn").dataset.for = target; return pickFile(row.dataset.k); }
+    target = row.dataset.k; switchView("sprites"); return;
+  }
+  if (act === "rmtile") { const i = +t.closest(".tile").dataset.li; URL.revokeObjectURL(LIB[i].url); LIB.splice(i, 1); pick = null; addFiles([]); return; }
+  const tile = t.closest(".tile");
+  if (tile) {
+    const i = +tile.dataset.li;
+    if (target) { const id = await libImg(i); const k = target; target = null; await assign(k, id); switchView(k.startsWith("p:") ? "pets" : "list"); setTimeout(() => document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.scrollIntoView({block: "center"}), 30); return; }
+    if (e.detail === 2 || e.shiftKey) return showPreview(i);
+    pick = pick === i ? null : i; return renderLib();
+  }
+  const cell = t.closest(".cell");
+  if (cell && cell.dataset.k) {
+    if (pick !== null) { const id = await libImg(pick); pick = null; return assign(cell.dataset.k, id); }
+    open = cell.dataset.k; $("#fShow").value = ""; $("#q").value = ""; switchView("list");
+    setTimeout(() => document.querySelector(`tr.row[data-k="${CSS.escape(open)}"]`)?.scrollIntoView({block: "center"}), 30); return;
+  }
+  if (cell && cell.dataset.miss) {
+    const id = pick !== null ? await libImg(pick) : null; pick = null;
+    return newItem(missToFields(cell.dataset.miss), id);
+  }
+});
+// Hovering an icon shows it large in the middle of the screen (never off-screen, never clipped).
+document.addEventListener("mouseover", e => {
+  const im = e.target.closest(".ic img, .cell img"), h = $("#hov");
+  if (!im) { h.style.display = "none"; return; }
+  h.querySelector("img").src = im.src;
+  const row = im.closest("[data-k]"), it = row && allRows().find(i => i.key === row.dataset.k);
+  h.querySelector("div").textContent = (it ? it.name + (it.tier && it.tier !== "-" ? " · " + it.tier : "") + " · " : "") + (im.closest(".ic")?.dataset.t || "");
+  h.style.display = "flex";
+});
+document.addEventListener("dblclick", e => { const tile = e.target.closest(".tile"); if (tile) showPreview(+tile.dataset.li); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { target = null; pick = null; $("#preview").style.display = "none"; if (view === "sprites") renderLib(); } });
+$("#preview").onclick = () => $("#preview").style.display = "none";
+function showPreview(i) { const l = LIB[i]; $("#pvImg").src = l.url; $("#pvTxt").textContent = `${l.path} · ${l.w}x${l.h}`; $("#preview").style.display = "flex"; }
+function pickFile(key) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = async () => { target = null; if (inp.files[0]) assign(key, await imgFromFile(inp.files[0])); };
+  inp.click();
+}
+
+// Drag and drop: library tiles and files from the desktop.
+document.addEventListener("dragstart", e => { const tile = e.target.closest(".tile"); if (tile) { e.dataTransfer.setData("text/x-lib", tile.dataset.li); e.dataTransfer.effectAllowed = "copy"; } });
+function dropTarget(el) { return el.closest("tr.row[data-k], .pet[data-k], .cell[data-k], .cell[data-miss], #newItem"); }
+let hot = null;
+document.addEventListener("dragover", e => {
+  e.preventDefault();
+  const d = dropTarget(e.target);
+  if (hot !== d) { hot?.classList.remove("drop"); hot = d; hot?.classList.add("drop"); }
+  $("#libDrop").classList.add("on");
+});
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) { hot?.classList.remove("drop"); hot = null; $("#libDrop").classList.remove("on"); } });
+document.addEventListener("drop", async e => {
+  e.preventDefault();
+  hot?.classList.remove("drop"); hot = null; $("#libDrop").classList.remove("on");
+  const d = dropTarget(e.target);
+  const li = e.dataTransfer.getData("text/x-lib");
+  let ids = [];
+  if (li !== "") { if (!d) return; ids = [await libImg(+li)]; }
+  else {
+    const files = (await filesFromDrop(e.dataTransfer)).filter(f => /\.(png|gif|webp|jpe?g)$/i.test(f.file.name));
+    if (!files.length) return;
+    if (!d || (files.length > 1 && d.id !== "newItem" && !d.dataset.miss)) { addFiles(files); if (!d) switchView("sprites"); else toast(`${files.length} files added to Sprites: drop one at a time on an item`); return; }
+    addFiles(files);
+    for (const f of files) ids.push(await imgFromFile(f.file, assetPath(f.path)));
+  }
+  if (d.id === "newItem") return newItemsFromImgs(ids);
+  if (d.dataset.miss) return newItemsFromImgs(ids, missToFields(d.dataset.miss));
+  assign(d.dataset.k, ids[0]);
+});
+
+const SEEDS = DATA.seeds || (DATA.seed ? [DATA.seed] : []);
+const pendingSeeds = () => SEEDS.filter(sd => !(S.seedsDone || []).includes(sd.id));
+function seedBar() {
+  const bar = $("#seedBar"), list = pendingSeeds();
+  if (!list.length) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  bar.innerHTML = `<b>Claude's staged changes</b><span class="count" style="color:#bfe3c0">${list.map(sd => esc(sd.summary)).join(" <br>")}</span><span class="sp"></span><button class="pri" data-act="seedapply">Apply</button><button data-act="seeddismiss">Dismiss</button>`;
+}
+document.addEventListener("click", async e => {
+  const a = e.target.closest("[data-act]")?.dataset.act;
+  if (a !== "seedapply" && a !== "seeddismiss") return;
+  const list = pendingSeeds();
+  S.seedsDone = (S.seedsDone || []).concat(list.map(sd => sd.id)); save();
+  if (a === "seedapply") for (const sd of list) await doImport(sd.data);
+  seedBar();
+});
+(async () => { await idb(); await idbAll(); seedBar(); renderList(); })();
+</script>
+</body>
+</html>

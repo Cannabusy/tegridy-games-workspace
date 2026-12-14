@@ -445,7 +445,7 @@ impl Art {
             content_rev: 0,
             content,
             tile_px: 0,
-            icons: (0..256).map(|_| OnceCell::new()).collect(),
+            icons: (0..=item::MAX_ID as usize).map(|_| OnceCell::new()).collect(),
             bag: Sprite::from_rgba(&[0; 4], 1, 1, 0, 0),
             props: crate::props::Props::load(&dir.join("sprites")),
             decor: crate::decor::Decor::load(&dir.join("sprites")),

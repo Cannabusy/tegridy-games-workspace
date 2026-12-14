@@ -31,7 +31,8 @@ budget; flags `--count --seconds --hours --host --ramp --threads --visitors --se
 `lotl-dev --headless --frames 120 --server 127.0.0.1:7777 --user A --pass secret1 --page Enemies
 --select 3 --shot out.png [--do knob:xp=300 --do edit:shot.arrow.speed=220 ...]`: signs in (the account
 must be in the server's `admins.txt`), sends the `--do` requests once the first state arrives, and
-prints what it saw. See [dev-client.md](dev-client.md).
+prints what it saw. `lotl-dev --item-viewer out.html` builds the item viewer page and exits.
+See [dev-client.md](dev-client.md).
 
 ## Headless client
 

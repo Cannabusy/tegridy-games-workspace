@@ -24,3 +24,6 @@ desktop.ini
 __pycache__/
 *.pyc
 login.dat
+
+# The dev client's item viewer, rebuilt from the pack on every open.
+item-review.html

@@ -1,5 +1,5 @@
 //! `lotl --item-catalogue <dir>`: write every item in the game, as the client shows it, for
-//! the item review viewer (`tools/item_viewer.py`). No server, no window.
+//! the item viewer in the dev client (`crates/dev/src/viewer.rs`). No server, no window.
 //!
 //! Writes `<dir>/items.json` (every item's data, read straight from `lw_shared`) and
 //! `<dir>/icons/<n>.rgba` (each icon exactly as a slot draws it: 4-byte width, 4-byte height,

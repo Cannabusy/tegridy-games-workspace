@@ -78,8 +78,8 @@ projectile limits), alternative families dropping from T2-T3, Rogue + Crossbow a
 Katana as experiments to test, a missing-asset manifest checked against the art archives.
 Austin 2026-12-14 (later): Blade is not a family of its own any more: old Blade items belong
 to the Sword family (short swords, shared by the sword classes) when item definitions land
-in phase 6, keeping their value. He also wants the local item viewer folded into the dev
-client so there is one app for testing, editing and item design (directive 7.8 item editor).
+in phase 6, keeping their value. The local item viewer is now in the dev client
+(Items page, 2026-12-14); live item stat editing (directive 7.8 item editor) is still to come.
 
 **Art from Austin's asset archive (2026-12-14)**: Herosmith stand-ins for the fourteen new
 classes, Cloak icons, ore vein world art, T7-T10/UT icons for every family that showed tinted T6 art
