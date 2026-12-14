@@ -2573,4 +2573,6 @@ docs/asset-mapping.md "Food icons".
   Invincible meant for portals.
 - Tests: four in `kernel/tests/abilities.rs` and `equipment.rs`
   (`secondary_attacks_fire_on_the_volley_they_name`).
-
+- `kernel/tests/builds.rs` (`three_builds_per_class_measured`) prints the table that is in
+  gameplay.md "Three builds per class, measured": run it with `--nocapture` and paste the
+  rows again after any change to weapons, abilities, sets or armour.

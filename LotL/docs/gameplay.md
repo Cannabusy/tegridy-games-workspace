@@ -304,6 +304,92 @@ Not seen on screen: the shield has no bar of its own (only the Warded effect ico
 is not drawn, and the dash back is not predicted by the client (the server moves you, as
 with every step). All numbers are Claude's first picks.
 
+### Three builds per class, measured (`kernel/tests/builds.rs`)
+
+For every playable class, three builds it can wear today: **tiered** (tier 10 of its own
+family, ability and armour, a tier-5 ring), its **class set** (four Untiered pieces), and
+**another family** (the first other weapon family it wields at tier 10, the ability item in
+its second style, and a shared set's ring and armour). Level 20, every elixir drunk, ten
+seconds on one held monster at 2.5 tiles: the weapon alone, then weapon and ability
+together. An ability that steps (it would carry the caster off the target) or puts the
+target in Stasis is not pressed, so those rows show the same number twice. One target
+only, so rings, piercing, chains, minions' range and all support are undersold.
+
+| Class | Build | Wears | Health | Defence | Weapon, 10 s | With ability | vs tiered |
+|---|---|---|---|---|---|---|---|
+| Rogue | Tiered | tier 10 Dagger, Vanish | 1038 | 40 | 23057 | 23057 | 100% |
+|  | Class set | The Unseen | 718 | 37 | 22413 | 22413 | 97% |
+|  | Other family | tier 10 Crossbow, Ambush, Riftwalker | 718 | 37 | 14209 | 17828 | 77% |
+| Wizard | Tiered | tier 10 Staff, Arcane Burst | 986 | 34 | 19746 | 64434 | 100% |
+|  | Class set | The Last Astronomer | 666 | 32 | 19812 | 68002 | 105% |
+|  | Other family | tier 10 Wand, Frost Burst, Bloodbound | 666 | 32 | 20257 | 48901 | 75% |
+| Priest | Tiered | tier 10 Wand, Prayer | 986 | 34 | 16485 | 16485 | 100% |
+|  | Class set | The Forgotten Saint | 846 | 32 | 14465 | 14465 | 87% |
+|  | Other family | tier 10 Staff, Grace, Prospector | 746 | 32 | 18710 | 18710 | 113% |
+| Warrior | Tiered | tier 10 Sword, War Cry | 1265 | 51 | 22711 | 28419 | 100% |
+|  | Class set | The Iron Legion | 1145 | 51 | 22890 | 31159 | 109% |
+|  | Other family | tier 10 Axe, Fury, Survivor | 1025 | 57 | 20540 | 25158 | 88% |
+| Assassin | Tiered | tier 10 Dagger, Poison Vial | 1030 | 40 | 27554 | 47904 | 100% |
+|  | Class set | The Black Plague | 710 | 37 | 28064 | 45132 | 94% |
+|  | Other family | tier 10 Katana, Venom, Nullguard | 970 | 50 | 29600 | 50464 | 105% |
+| Necromancer | Tiered | tier 10 Staff, Drain | 986 | 34 | 20198 | 45638 | 100% |
+|  | Class set | The Pale Shepherd | 746 | 32 | 17614 | 40654 | 89% |
+|  | Other family | tier 10 Scythe, Dread, Astral Conductor | 666 | 32 | 16304 | 56194 | 123% |
+| Mage | Tiered | tier 10 Staff, Banish | 986 | 34 | 19244 | 19244 | 100% |
+|  | Class set | The Timekeeper | 666 | 32 | 17394 | 17394 | 90% |
+|  | Other family | tier 10 Wand, Stillness, Iron Vanguard | 946 | 48 | 17273 | 28793 | 149% |
+| Witch | Tiered | tier 10 Dagger, Mirror Step | 1030 | 40 | 27554 | 27554 | 100% |
+|  | Class set | The Hollow Coven | 710 | 37 | 25886 | 25886 | 93% |
+|  | Other family | tier 10 Wand, Shadow Step, Wild Hunt | 710 | 37 | 28582 | 28582 | 103% |
+| Sorcerer | Tiered | tier 10 Wand, Lightning | 986 | 34 | 17581 | 26653 | 100% |
+|  | Class set | The Living Storm | 666 | 32 | 19095 | 26865 | 100% |
+|  | Other family | tier 10 Staff, Storm, Soulbound | 666 | 32 | 19978 | 29470 | 110% |
+| Ninja | Tiered | tier 10 Katana, Star Throw | 1112 | 43 | 30272 | 34864 | 100% |
+|  | Class set | The Silent Moon | 852 | 40 | 36409 | 40280 | 115% |
+|  | Other family | tier 10 Dagger, Shadow Stars, Revenant | 792 | 40 | 31462 | 44758 | 128% |
+| Bard | Tiered | tier 10 Bow, Ballad | 1030 | 34 | 11356 | 11356 | 100% |
+|  | Class set | The Last Ballad | 710 | 32 | 10442 | 13424 | 118% |
+|  | Other family | tier 10 Crossbow, Song of Vigor, Mechanist | 710 | 36 | 13580 | 14062 | 123% |
+| Summoner | Tiered | tier 10 Wand, Summon | 986 | 34 | 16939 | 20131 | 100% |
+|  | Class set | The Otherworldly Pact | 726 | 32 | 14842 | 21011 | 104% |
+|  | Other family | tier 10 Staff, Swarm, Alchemist | 666 | 49 | 20094 | 31719 | 157% |
+| Samurai | Tiered | tier 10 Katana, Dash | 1231 | 50 | 21295 | 21295 | 100% |
+|  | Class set | The Exiled Shogun | 971 | 46 | 22262 | 22262 | 104% |
+|  | Other family | tier 10 Greatsword, Gale, Riftwalker | 891 | 46 | 27744 | 27744 | 130% |
+| Druid | Tiered | tier 10 Wand, Wolf Form | 1035 | 41 | 18827 | 20400 | 100% |
+|  | Class set | The First Wild | 935 | 41 | 16051 | 17823 | 87% |
+|  | Other family | tier 10 Staff, Bear Form, Bloodbound | 715 | 38 | 23444 | 38063 | 186% |
+| Soldier | Tiered | tier 10 Rifle, Frag Grenade | 1029 | 43 | 18529 | 54229 | 100% |
+|  | Class set | The Black Division | 919 | 43 | 18155 | 59339 | 109% |
+|  | Other family | tier 10 Shotgun, Cluster Bomb, Prospector | 789 | 40 | 31390 | 46790 | 86% |
+| Sheriff | Tiered | tier 10 Pistol, Fan the Hammer | 994 | 41 | 19792 | 36368 | 100% |
+|  | Class set | The Last Lawman | 674 | 38 | 20446 | 43772 | 120% |
+|  | Other family | tier 10 Rifle, Execution, Survivor | 774 | 48 | 15754 | 24999 | 68% |
+| Archer | Tiered | tier 10 Bow, Longshot | 994 | 41 | 16926 | 23212 | 100% |
+|  | Class set | The Last Hunt | 674 | 38 | 18054 | 25172 | 108% |
+|  | Other family | tier 10 Crossbow, Volley, Nullguard | 934 | 51 | 12700 | 27940 | 120% |
+| Knight | Tiered | tier 10 Sword, Shield Bash | 1260 | 64 | 17155 | 28230 | 100% |
+|  | Class set | The Eternal Bastion | 1180 | 76 | 15096 | 27381 | 96% |
+|  | Other family | tier 10 Hammer, Bulwark, Astral Conductor | 920 | 60 | 13680 | 14084 | 49% |
+| Paladin | Tiered | tier 10 Greatsword, Mend | 1129 | 51 | 16834 | 21117 | 100% |
+|  | Class set | The Ashen Crusade | 869 | 58 | 17338 | 22648 | 107% |
+|  | Other family | tier 10 Sword, Valor, Iron Vanguard | 1069 | 63 | 18962 | 23012 | 108% |
+| Death Knight | Tiered | tier 10 Greatsword, Soul Reap | 1270 | 50 | 29748 | 41441 | 100% |
+|  | Class set | The Fallen King | 1030 | 49 | 29181 | 41170 | 99% |
+|  | Other family | tier 10 Scythe, Dread, Wild Hunt | 930 | 46 | 18253 | 21773 | 52% |
+
+Read as measured:
+- **Every class set costs about 300 health against the tiered build** (Untiered armour
+  counts as tier 8) for damage within about a tenth of it. As numbers stand a set is a
+  sidegrade in damage and a downgrade in survival. Whether Untiered gear should count
+  higher is Austin's call.
+- The third build is a real alternative for most classes (75% to 157% of the tiered one).
+  Outliers to look at in the balancing pass: Druid with a staff in Bear Form (186%), the
+  Scythe on a Death Knight (52%) and Necromancer (weapon 81%), the Hammer on a Knight (49%;
+  Bulwark is a shield and does no damage), a Sheriff's Rifle (68%).
+- The test only holds every build between 40% and 200% of the tiered one. Nothing here was
+  played by a person, and no support, defence or crowd value is measured.
+
 ## Devices (`shared/src/device.rs`, `kernel/src/devices.rs`, `content/world.json` `devices`)
 
 One system for everything a character leaves standing in the world (phase 2 of the
