@@ -17,18 +17,18 @@ pub struct DungeonDef {
     /// and experience go by until the world itself reaches past ring 10 (phase 8).
     pub danger: u8,
     /// Which of the content's enemies fill it, and which is its boss.
-    pub minion: u8,
-    pub boss: u8,
+    pub minion: u16,
+    pub boss: u16,
     /// Enemy kinds that may leave a portal here when killed, and how often, per thousand kills.
-    pub dropped_by: Vec<u8>,
+    pub dropped_by: Vec<u16>,
     pub drop_per_1000: u32,
     /// The realm's seed places standing portals to it.
     pub in_world: bool,
     pub color: u32,
     /// More kinds that fill it alongside `minion`, taking turns.
-    pub minions: Vec<u8>,
+    pub minions: Vec<u16>,
     /// Elite demons standing guard in the Abyss's stages (each a boss of its own).
-    pub elites: Vec<u8>,
+    pub elites: Vec<u16>,
     /// How it is laid out and dressed (`dens::STYLE_IDS`: den, warren, fort, keep, pit; the
     /// old cave when not given).
     pub style: u8,
@@ -43,7 +43,7 @@ pub struct DungeonDef {
     pub portal: u8,
     /// What must be set right before its boss can be hurt: a device row with `objective`
     /// seconds, and how many stand about the dungeon.
-    pub objective: Option<(u8, u8)>,
+    pub objective: Option<(u16, u8)>,
     /// Its own loot table: what its enemies may leave besides the ordinary drops. Each row
     /// is rolled on its own, for every looter of the kill.
     pub loot: Vec<Loot>,
@@ -53,7 +53,7 @@ pub struct DungeonDef {
 /// item design, and its odds per thousand kills.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Loot {
-    pub from: u8,
+    pub from: u16,
     pub def: crate::item::DefId,
     pub per_1000: u16,
 }
@@ -98,7 +98,7 @@ impl DungeonDef {
     }
 
     /// Which enemy stands at minion place `j` (0..MINIONS).
-    pub fn minion_at(&self, j: usize) -> u8 {
+    pub fn minion_at(&self, j: usize) -> u16 {
         if self.minions.is_empty() { self.minion } else { [self.minion].iter().chain(&self.minions).nth(j % (self.minions.len() + 1)).copied().unwrap_or(self.minion) }
     }
 }

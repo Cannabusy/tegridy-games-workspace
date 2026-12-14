@@ -116,7 +116,7 @@ fn main() {
     let mut arena = Arena::new(live.clone(), 3, 3);
     let painter = places::Painter::new();
     if args.fight {
-        arena.fight(e.sel[ENEMIES] as u8);
+        arena.fight(e.sel[ENEMIES] as u16);
     }
     let mut problem: Option<String> = None;
     let mut state = State::default();
@@ -164,8 +164,8 @@ fn main() {
         ui.c.fill(0, 0, w, h, BG);
         if in_arena {
             let tile = small.tile_px() as f32;
-            arena.emitter = (e.tab == SHOTS).then_some(e.sel[SHOTS] as u8);
-            let selected = (e.tab == ENEMIES).then_some(e.sel[ENEMIES] as u8);
+            arena.emitter = (e.tab == SHOTS).then_some(e.sel[SHOTS] as u16);
+            let selected = (e.tab == ENEMIES).then_some(e.sel[ENEMIES] as u16);
             let free = !ui.st.typing() && !ui.st.busy() && !ctrl;
             let mut controls = arena.controls(&ev, stage, tile, free);
             controls.fire &= over_stage;

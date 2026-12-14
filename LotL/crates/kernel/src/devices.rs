@@ -22,7 +22,7 @@ const RESIDENT_REACH: Fx = tiles(8);
 #[derive(Clone, Copy, Debug)]
 pub struct Device {
     /// Which row of the pack's devices it is.
-    pub kind: u8,
+    pub kind: u16,
     pub owner: u32,
     /// The monster whose it is, for one that works against players (a hazard); NONE for a
     /// player's. A hazard has no `owner`.
@@ -63,7 +63,7 @@ impl Device {
 impl World {
     /// Put a device of `kind` into the world for `owner`, at `at` (a thrown one flies there
     /// from the owner). Returns its slot, or None if it cannot stand there.
-    pub fn deploy(&mut self, owner: u32, kind: u8, at: V2, power: i32, gear: DefId) -> Option<u32> {
+    pub fn deploy(&mut self, owner: u32, kind: u16, at: V2, power: i32, gear: DefId) -> Option<u32> {
         let from = self.chars.get(owner as usize)?.pos;
         self.deploy_from(owner, kind, from, at, power, gear)
     }
@@ -72,7 +72,7 @@ impl World {
     /// Put a device into the world for a monster: it works against players (its pulses and
     /// shots hurt them, a trap waits for them) and goes when the monster dies or the fight
     /// ends. `power` is what the row's percentages are of.
-    pub fn place_hazard(&mut self, foe: u32, kind: u8, at: V2, power: i32) -> Option<u32> {
+    pub fn place_hazard(&mut self, foe: u32, kind: u16, at: V2, power: i32) -> Option<u32> {
         let from = self.monsters.get(foe as usize)?.pos;
         let slot = self.deploy_from(NONE, kind, from, at, power, 0)?;
         self.devices[slot as usize].foe = foe;
@@ -90,7 +90,7 @@ impl World {
     }
 
     /// Show a telegraph (`DeviceDef.mark`) for the monster `foe`, at `at`, pointing `heading`.
-    pub(super) fn place_mark(&mut self, foe: u32, kind: u8, at: V2, heading: Angle) -> Option<u32> {
+    pub(super) fn place_mark(&mut self, foe: u32, kind: u16, at: V2, heading: Angle) -> Option<u32> {
         let slot = self.deploy_from(NONE, kind, at, at, 0, 0)?;
         let d = &mut self.devices[slot as usize];
         (d.foe, d.heading) = (foe, heading);
@@ -99,7 +99,7 @@ impl World {
 
     /// Stand a dungeon's objective (`DeviceDef.objective`) at `at`, the boss `foe`'s: while
     /// it stands the boss cannot be hurt; a player sets it right with the interact key.
-    pub fn place_objective(&mut self, foe: u32, kind: u8, at: V2) -> Option<u32> {
+    pub fn place_objective(&mut self, foe: u32, kind: u16, at: V2) -> Option<u32> {
         let slot = self.deploy_from(NONE, kind, at, at, 0, 0)?;
         self.devices[slot as usize].foe = foe;
         Some(slot)
@@ -111,7 +111,7 @@ impl World {
         self.devices.iter().enumerate().filter(|(_, d)| d.live && d.foe != NONE && content.device(d.kind).objective > 0 && d.pos.dist2(pos) <= sq(crate::gather::REACH)).min_by_key(|(_, d)| d.pos.dist2(pos)).map(|(i, d)| (i, d.pos, content.device(d.kind).objective))
     }
 
-    fn deploy_from(&mut self, owner: u32, kind: u8, from: V2, at: V2, power: i32, gear: DefId) -> Option<u32> {
+    fn deploy_from(&mut self, owner: u32, kind: u16, from: V2, at: V2, power: i32, gear: DefId) -> Option<u32> {
         let content = self.content.clone();
         let def = content.devices.get(kind as usize)?;
         // As far toward the spot as the ground is open: nothing lands inside a wall.
@@ -369,7 +369,7 @@ impl World {
             return;
         }
         let (content, tick, town) = (self.content.clone(), self.tick, self.town);
-        let mut left: Vec<(Device, (u8, u8, u8, u16))> = Vec::new();
+        let mut left: Vec<(Device, (u16, u8, u8, u16))> = Vec::new();
         for i in 0..self.devices.len() {
             let mut d = self.devices[i];
             if !d.live {

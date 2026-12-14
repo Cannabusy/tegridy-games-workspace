@@ -62,8 +62,13 @@ pub struct Ent {
 
 impl Ent {
     /// Which enemy it is, if it is one (see `lw_protocol::monster_bits`).
-    pub fn kind(&self) -> u8 {
-        self.ext
+    pub fn kind(&self) -> u16 {
+        self.ext as u16 | (self.bits >> 5 & 127) << 8
+    }
+
+    /// Which device it is, if it is one (see `lw_protocol::device_bits`).
+    pub fn device_kind(&self) -> u16 {
+        (self.bits >> 5 & 127) | (self.bits >> 13 & 3) << 7
     }
 
     /// Where to draw it at `tick`: between two real samples, or holding the newest.
@@ -125,7 +130,7 @@ pub struct Vol {
     pub base: u16,
     pub spread: u16,
     pub count: u8,
-    pub shot: u8,
+    pub shot: u16,
     pub flags: u8,
     pub live: u64,
     /// Drawn on the delayed timeline, with the characters it came from.
@@ -260,7 +265,7 @@ pub struct Game {
     pub vols: Vec<Vol>,
     pub corpses: Vec<Corpse>,
     /// Kinds of the monsters seen dying since the frame last took them (voice lines).
-    pub slain: Vec<u8>,
+    pub slain: Vec<u16>,
     pub floats: Vec<Float>,
     /// Warp beams and sparkles (see `vfx.rs`).
     pub vfx: Vec<crate::vfx::Vfx>,

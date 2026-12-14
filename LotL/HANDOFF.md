@@ -2638,3 +2638,12 @@ docs/asset-mapping.md "Food icons".
   admin ops 22-24; client admin panel buttons on the Give row.
 - Austin's order (12:04 UTC): integrity and scalable content ids before mass content.
 
+### 2026-12-14: review 2 item 4: scalable content ids (protocol 89)
+- Enemy, device and shot kinds are `u16` in shared, kernel, server, client, editor and dev. Wire: enemy 15
+  bits (`monster_bits` takes the kind; `EntityRec::kind()`), device 9 bits (`device_bits`), shot 10 bits
+  (`VolleyMsg`); record sizes unchanged. `content::MAX_ENEMIES` 32,000, `MAX_SHOTS` 1,024, `MAX_DEVICE_KINDS` 511.
+- Client `Ent::kind()` (enemy) and `Ent::device_kind()`; never read `ext` or the bits by hand.
+- `Mission.target`, `EventView.boss`, `Legacy.bosses/dungeons` keys, `Blueprint.boss` are u16.
+- Dungeons stay u8 / 64 (keys); the way to widen is in ARCHITECTURE-SPEC "Content ids".
+- When writing `x as u8` for an enemy, shot or device number: don't. It compiles and truncates.
+

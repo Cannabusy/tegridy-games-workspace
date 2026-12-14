@@ -735,7 +735,7 @@ struct KillLoot {
     boss: bool,
     loot: u8,
     /// Which enemy it was, for its dungeon's own loot table.
-    kind: u8,
+    kind: u16,
     pocket: u8,
     at: V2,
     final_boss: bool,
@@ -788,7 +788,7 @@ pub struct Monster {
     /// The dungeon pocket it belongs to, or 255 for the open realm.
     pub pocket: u8,
     /// Which of the content pack's enemies it is.
-    pub kind: u8,
+    pub kind: u16,
     /// Its current phase, and ticks spent fighting in it: attacks are timed off this clock.
     pub phase: u8,
     pub clock: u32,
@@ -847,7 +847,7 @@ pub struct Monster {
     /// Enemy forms (`Phase::becomes`): how many times it has changed this fight, and the
     /// enemy row it was before the first.
     pub forms: u8,
-    pub first_kind: u8,
+    pub first_kind: u16,
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -860,7 +860,7 @@ pub struct Volley {
     pub spread: Angle,
     pub count: u8,
     /// Which of the content pack's shots its bullets are: speed, life, size and path.
-    pub shot: u8,
+    pub shot: u16,
     pub dmg: i32,
     pub owner: u32,
     pub hostile: bool,
@@ -900,7 +900,7 @@ pub const V_CHAIN: u8 = 0x20;
 
 impl Monster {
     /// A monster at full health at `home`.
-    pub fn new(camp: u32, pocket: u8, kind: u8, tier: u8, home: V2, content: &Content) -> Monster {
+    pub fn new(camp: u32, pocket: u8, kind: u16, tier: u8, home: V2, content: &Content) -> Monster {
         let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind };
         m.hp = m.max_hp(content);
         m
@@ -1203,7 +1203,7 @@ pub struct World {
     /// Telegraphed attacks whose mark is showing: (monster, phase, attack, aim, tick made).
     /// The attack fires at this aim when its time comes; one not listed does not fire.
     winds: Vec<(u32, u8, u8, Angle, u32)>,
-    deploys: Vec<(u32, u8, V2, i32, item::DefId)>,
+    deploys: Vec<(u32, u16, V2, i32, item::DefId)>,
     /// Set while a device's own damage is being dealt: a kill it makes fires no set proc, so
     /// what a proc leaves can never feed itself.
     pub(crate) by_device: bool,
@@ -1897,7 +1897,7 @@ impl World {
 
     /// Put one more enemy into the realm at `pos`, belonging to no camp: it does not come
     /// back when killed. For tools and tests; the game itself spawns from camps and dungeons.
-    pub fn spawn_monster(&mut self, kind: u8, tier: u8, pos: V2) -> u32 {
+    pub fn spawn_monster(&mut self, kind: u16, tier: u8, pos: V2) -> u32 {
         let mut m = Monster::new(NONE, 255, kind, tier.clamp(1, MAX_TIER), pos, &self.content);
         m.hp = m.max_hp(&self.content);
         self.monsters.push(m);

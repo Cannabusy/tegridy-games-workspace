@@ -13,7 +13,7 @@ use std::sync::Arc;
 /// A knight who will strike a boss and a second character of `class` beside them.
 fn pair(class: u8) -> (World, u32, u32, u32) {
     let content = Arc::new(Content::shipped());
-    let boss = content.monsters.iter().position(|m| m.boss).unwrap() as u8;
+    let boss = content.monsters.iter().position(|m| m.boss).unwrap() as u16;
     let mut w = World::new(WorldConfig { seed: 21, seats: 0, side_tiles: 160, camps: 0 }, content);
     w.sites.clear();
     let (a, b) = (w.add_character(Kind::Visitor, 1, KNIGHT), w.add_character(Kind::Visitor, 2, class));

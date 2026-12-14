@@ -41,7 +41,7 @@ fn scene(back: i32, held: bool) -> Scene {
 }
 
 impl Scene {
-    fn kind(&self, id: &str) -> u8 {
+    fn kind(&self, id: &str) -> u16 {
         self.w.content.device_id(id).unwrap_or_else(|| panic!("the pack has no device \"{id}\""))
     }
     /// Run for `ticks`, the soldier standing still and kept alive.

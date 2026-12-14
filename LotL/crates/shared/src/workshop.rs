@@ -68,7 +68,7 @@ pub struct Blueprint {
     /// A design that is used up from the pack (any rarity or enchantment), if any.
     pub component: Option<crate::item::DefId>,
     /// The enemy to have slain, and how many times, before the blueprint is known.
-    pub boss: u8,
+    pub boss: u16,
     pub kills: u16,
     /// The Forge tier it needs.
     pub tier: u8,

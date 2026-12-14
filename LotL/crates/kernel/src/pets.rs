@@ -26,8 +26,8 @@ pub const PET_RELEASE: u8 = 6;
 /// A volley a pet made: clients draw it from the pet, and colour a ring by its `shot`
 /// (`RING_MEND`, `RING_FOCUS`) when it is not bullets.
 pub const V_PET: u8 = 0x40;
-pub const RING_MEND: u8 = 1;
-pub const RING_FOCUS: u8 = 2;
+pub const RING_MEND: u16 = 1;
+pub const RING_FOCUS: u16 = 2;
 
 // Roll purposes, apart from every other kind of decision.
 const P_PET_EGG: u32 = 1700;
@@ -303,7 +303,7 @@ impl World {
     /// A pet's volley from `origin`: `count` shots `spread` apart around `aim`, made by its owner.
     #[allow(clippy::too_many_arguments)]
     fn pet_volley(&mut self, c: &Character, origin: V2, aim: u16, count: u8, spread: u16, name: &str, dmg: i32, stun: u16) {
-        let shot = self.content.shots.iter().position(|d| d.id == name).unwrap_or(0) as u8;
+        let shot = self.content.shots.iter().position(|d| d.id == name).unwrap_or(0) as u16;
         let def = self.content.shot(shot);
         let v = Volley {
             origin,

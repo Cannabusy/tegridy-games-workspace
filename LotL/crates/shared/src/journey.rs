@@ -33,7 +33,7 @@ pub const M_CLEAR: u8 = 5;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mission {
     pub kind: u8,
-    pub target: u8,
+    pub target: u16,
     pub need: u16,
     pub have: u16,
     /// Its reward has been taken.
@@ -139,7 +139,8 @@ impl Journey {
     pub fn encode(&self, out: &mut Vec<u8>) {
         out.extend_from_slice(&self.day.to_le_bytes());
         for m in &self.missions {
-            out.extend_from_slice(&[m.kind, m.target]);
+            out.push(m.kind);
+            out.extend_from_slice(&m.target.to_le_bytes());
             out.extend_from_slice(&m.need.to_le_bytes());
             out.extend_from_slice(&m.have.to_le_bytes());
             out.push(m.claimed as u8);
@@ -161,7 +162,7 @@ impl Journey {
         let mut r = Reader { b, at: 0 };
         let mut j = Journey { day: r.u32()?, ..Journey::default() };
         for m in j.missions.iter_mut() {
-            *m = Mission { kind: r.u8()?, target: r.u8()?, need: r.u16()?, have: r.u16()?, claimed: r.u8()? != 0 };
+            *m = Mission { kind: r.u8()?, target: r.u16()?, need: r.u16()?, have: r.u16()?, claimed: r.u8()? != 0 };
         }
         j.rerolls = r.u8()?;
         j.bonus = r.u8()? != 0;
@@ -197,7 +198,7 @@ impl Journey {
         (j.day, j.band, j.rerolls, j.bonus, j.kill_points) = (n(&a, 0) as u32, n(&a, 1) as u8, n(&a, 2) as u8, n(&a, 3) != 0, n(&a, 4) as u16);
         for (k, m) in parts.get(1).map(|p| p.split('/').collect::<Vec<_>>()).unwrap_or_default().iter().take(MISSIONS).enumerate() {
             let f: Vec<u64> = m.split(':').map(|v| v.trim().parse().unwrap_or(0)).collect();
-            j.missions[k] = Mission { kind: n(&f, 0) as u8, target: n(&f, 1) as u8, need: n(&f, 2) as u16, have: n(&f, 3) as u16, claimed: n(&f, 4) != 0 };
+            j.missions[k] = Mission { kind: n(&f, 0) as u8, target: n(&f, 1) as u16, need: n(&f, 2) as u16, have: n(&f, 3) as u16, claimed: n(&f, 4) != 0 };
         }
         let p = nums(2);
         (j.season, j.points, j.premium, j.free, j.prem) = (n(&p, 0) as u32, n(&p, 1) as u32, n(&p, 2) != 0, n(&p, 3) as u32, n(&p, 4) as u32);
@@ -300,7 +301,7 @@ pub fn season_of(day: u32) -> u8 {
 pub struct EventView {
     pub active: bool,
     /// The boss (content enemy index), its realm, and where it is in tiles.
-    pub boss: u8,
+    pub boss: u16,
     pub realm: u8,
     pub x: u16,
     pub y: u16,
@@ -313,11 +314,13 @@ pub struct EventView {
     pub next_secs: u32,
 }
 
-pub const EVENT_BYTES: usize = 15;
+pub const EVENT_BYTES: usize = 16;
 
 impl EventView {
     pub fn encode(&self, out: &mut Vec<u8>) {
-        out.extend_from_slice(&[self.active as u8, self.boss, self.realm]);
+        out.push(self.active as u8);
+        out.extend_from_slice(&self.boss.to_le_bytes());
+        out.push(self.realm);
         out.extend_from_slice(&self.x.to_le_bytes());
         out.extend_from_slice(&self.y.to_le_bytes());
         out.extend_from_slice(&self.secs_left.to_le_bytes());
@@ -327,7 +330,7 @@ impl EventView {
 
     pub fn decode(b: &[u8]) -> Option<EventView> {
         let mut r = Reader { b, at: 0 };
-        Some(EventView { active: r.u8()? != 0, boss: r.u8()?, realm: r.u8()?, x: r.u16()?, y: r.u16()?, secs_left: r.u16()?, hp_pct: r.u8()?, season: r.u8()?, next_secs: r.u32()? })
+        Some(EventView { active: r.u8()? != 0, boss: r.u16()?, realm: r.u8()?, x: r.u16()?, y: r.u16()?, secs_left: r.u16()?, hp_pct: r.u8()?, season: r.u8()?, next_secs: r.u32()? })
     }
 }
 

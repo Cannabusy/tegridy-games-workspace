@@ -189,13 +189,13 @@ pub fn demo(content: &lw_shared::content::Content) -> lw_shared::legacy::Legacy 
         l.items.insert(d, 1 + (k as u32 * 7) % 23 * (k as u32 % 4 / 3 * 60 + 1));
     }
     for (k, m) in content.monsters.iter().enumerate().filter(|(_, m)| m.boss).take(40) {
-        l.bosses.insert(k as u8, 3 + k as u32 * 11 % 400 + m.name.len() as u32);
+        l.bosses.insert(k as u16, 3 + k as u32 * 11 % 400 + m.name.len() as u32);
     }
     for (k, d) in item::all_defs().into_iter().enumerate().filter(|(k, _)| k % 9 == 2).take(30) {
         l.made.insert(d, 1 + (k as u32 * 13) % 700);
     }
     for k in 0..content.dungeons.len() {
-        l.dungeons.insert(k as u8, 1 + k as u32 * 37 % 90);
+        l.dungeons.insert(k as u16, 1 + k as u32 * 37 % 90);
     }
     for (k, &id) in class::PLAYABLE.iter().enumerate() {
         l.mastery[id as usize] = [0, 40, 250, 900, 2_000, 5_000, 9_000][k % 7];

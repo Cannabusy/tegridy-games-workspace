@@ -66,7 +66,7 @@ fn a_form_changes_how_a_character_fights_and_nothing_else() {
 
     // Its own attack: claws, not rifle rounds, sent as an event (the attack counter stays).
     w.transform(id, wolf, 50);
-    let claw = content.shots.iter().position(|s| s.id == "claw").unwrap() as u8;
+    let claw = content.shots.iter().position(|s| s.id == "claw").unwrap() as u16;
     let count = w.chars[id as usize].shot_count;
     let mut fired = 0;
     for _ in 0..30 {

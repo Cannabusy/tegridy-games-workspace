@@ -73,7 +73,7 @@ pub struct Arena {
     pub kills: u32,
     pub since: u32,
     /// Fire the selected shot from the middle, to look at it (the Shots tab).
-    pub emitter: Option<u8>,
+    pub emitter: Option<u16>,
 }
 
 fn tiles_f(v: Fx) -> f32 {
@@ -135,7 +135,7 @@ impl Arena {
         self.player_was = home;
     }
 
-    pub fn spawn(&mut self, kind: u8, at: V2) {
+    pub fn spawn(&mut self, kind: u16, at: V2) {
         if (kind as usize) < self.world.content.monsters.len() {
             self.world.spawn_monster(kind, self.tier, at);
         }
@@ -153,7 +153,7 @@ impl Arena {
     }
 
     /// Clear, reset, and spawn one of `kind` in front of the test character.
-    pub fn fight(&mut self, kind: u8) {
+    pub fn fight(&mut self, kind: u16) {
         self.clear();
         self.reset_player();
         self.spawn(kind, V2::new(self.centre().x, self.centre().y - tiles(3)));
@@ -175,7 +175,7 @@ impl Arena {
     }
 
     /// Put every spawned monster of `kind` at the start of one of its phases.
-    pub fn force_phase(&mut self, kind: u8, phase: usize) {
+    pub fn force_phase(&mut self, kind: u16, phase: usize) {
         let content = self.world.content.clone();
         let Some(below) = content.monster(kind).phases.get(phase).map(|p| p.below_pct as i64) else { return };
         for m in self.world.monsters[self.base..].iter_mut().filter(|m| m.kind == kind && m.respawn_at == 0) {
@@ -271,7 +271,7 @@ impl Arena {
 
     /// Draw the arena into `rect` = (x, y, w, h), centred on the test character.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(&self, c: &mut Canvas, fonts: &Fonts, atlas: &Atlas, shots: &Shots, rect: (i32, i32, i32, i32), selected: Option<u8>, now: f64) {
+    pub fn draw(&self, c: &mut Canvas, fonts: &Fonts, atlas: &Atlas, shots: &Shots, rect: (i32, i32, i32, i32), selected: Option<u16>, now: f64) {
         let content = &self.world.content;
         let (rx, ry, rw, rh) = rect;
         let tile = atlas.tile_px() as f32;

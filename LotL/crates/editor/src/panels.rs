@@ -328,7 +328,7 @@ impl Edit {
         ui.scope((i * 4096 + pi * 64 + ai + 1) as u64);
         let mut shot = a.shot as usize;
         ui.choice("Shot", &mut shot, &shots);
-        a.shot = shot as u8;
+        a.shot = shot as u16;
         num!(ui, "Bullets", a.count, (1, 64), 1, 1, "");
         num!(ui, "Spread", a.spread_x10, (0, 3600), 10, 10, if a.count > 1 && a.spread_x10 == 0 { "0 = a full ring" } else { "degrees apart" });
         let every = format!("ticks  ({:.2} s)", a.period as f32 / 30.0);

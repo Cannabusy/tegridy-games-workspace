@@ -138,7 +138,7 @@ impl World {
     fn roll_mission(&self, id: u32, band: u8, day: u32, salt: u32, taken: &[Mission]) -> Mission {
         let seed = self.chars[id as usize].seed;
         // The realm's ordinary monsters near this band, and the dungeons it can take on.
-        let mut kinds: Vec<u8> = Vec::new();
+        let mut kinds: Vec<u16> = Vec::new();
         for m in self.monsters.iter().filter(|m| m.pocket == 255 && m.camp != NONE && m.tier + 1 >= band && m.tier <= band) {
             if !self.content.monster(m.kind).boss && !kinds.contains(&m.kind) {
                 kinds.push(m.kind);
@@ -159,16 +159,16 @@ impl World {
                 4 | 5 => {
                     let mat = below(mix(r), if band >= 3 { 3 } else { 2 }) as u8;
                     let need = [20 + 5 * b, 15 + 4 * b, 3 + b][mat as usize];
-                    Mission { kind: jn::M_BRING, target: mat, need, ..Mission::default() }
+                    Mission { kind: jn::M_BRING, target: mat as u16, need, ..Mission::default() }
                 }
-                6 => Mission { kind: jn::M_GEAR, target: band.div_ceil(2).clamp(1, item::MAX_TIER), need: 1, ..Mission::default() },
+                6 => Mission { kind: jn::M_GEAR, target: band.div_ceil(2).clamp(1, item::MAX_TIER) as u16, need: 1, ..Mission::default() },
                 _ if !dungeons.is_empty() => {
                     // The harder end of what it can take on, most of the time.
                     let top = dungeons.len() as u32;
                     let k = top - 1 - below(mix(r), top.min(3));
                     let d = dungeons[k as usize];
                     let easy = self.content.dungeon(d).tier + 3 <= band;
-                    Mission { kind: jn::M_CLEAR, target: d, need: 1 + below(mix(r ^ 2), 2) as u16 + easy as u16, ..Mission::default() }
+                    Mission { kind: jn::M_CLEAR, target: d as u16, need: 1 + below(mix(r ^ 2), 2) as u16 + easy as u16, ..Mission::default() }
                 }
                 _ => continue,
             };
@@ -191,7 +191,7 @@ impl World {
     }
 
     /// A kill: count it for whoever shared it (`ids`, the killer first).
-    pub(super) fn journey_kill(&mut self, ids: &[u32], kind: u8, elite: bool) {
+    pub(super) fn journey_kill(&mut self, ids: &[u32], kind: u16, elite: bool) {
         for &id in ids {
             if self.chars[id as usize].kind != Kind::Visitor || self.today == 0 {
                 continue;
@@ -226,7 +226,7 @@ impl World {
         for id in inside {
             self.journey_fresh(id);
             let j = self.journey_mut(id);
-            for m in j.missions.iter_mut().filter(|m| m.kind == jn::M_CLEAR && m.target == dungeon && !m.claimed && m.have < m.need) {
+            for m in j.missions.iter_mut().filter(|m| m.kind == jn::M_CLEAR && m.target == dungeon as u16 && !m.claimed && m.have < m.need) {
                 m.have += 1;
             }
             j.points = j.points.saturating_add(jn::PASS_CLEAR);
@@ -240,7 +240,7 @@ impl World {
         let danger = self.content.dungeon(dungeon).danger as u32;
         let inside: Vec<(u32, u8)> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && self.terrain.pocket_at(c.pos) == Some(pocket as usize)).map(|c| (c.id, c.class)).collect();
         for (id, class) in inside {
-            self.legacy_mut(id).cleared(dungeon, class, danger.max(1) * crate::legacy::MASTERY_CLEAR_BONUS);
+            self.legacy_mut(id).cleared(dungeon as u16, class, danger.max(1) * crate::legacy::MASTERY_CLEAR_BONUS);
             self.sync_mastery(id);
         }
     }
@@ -375,7 +375,7 @@ impl World {
                         self.journey_mut(id).missions[slot].have += taken as u16;
                     }
                     _ => {
-                        let fits = |g: Gear| item::item(g).is_some_and(|it| it.slot <= item::RING && it.tier >= m.target);
+                        let fits = |g: Gear| item::item(g).is_some_and(|it| it.slot <= item::RING && it.tier as u16 >= m.target);
                         let pick = if (b as usize) < PACK_SLOTS && fits(c.pack[b as usize]) { Some(b as usize) } else { c.pack.iter().position(|&g| fits(g)) };
                         let Some(p) = pick else { return };
                         let ch = &mut self.chars[i];
@@ -475,8 +475,8 @@ impl World {
     }
 
     /// The boss a new event brings: the season's in a holiday season, else the next ordinary one.
-    fn event_boss(&self) -> Option<(u8, u8)> {
-        let find = |id: &str| self.content.monsters.iter().position(|m| m.id == id).map(|k| k as u8);
+    fn event_boss(&self) -> Option<(u16, u8)> {
+        let find = |id: &str| self.content.monsters.iter().position(|m| m.id == id).map(|k| k as u16);
         if self.season != jn::SEASON_NONE {
             if let Some(k) = find(SEASON_BOSSES[self.season as usize]) {
                 return Some((k, self.season));

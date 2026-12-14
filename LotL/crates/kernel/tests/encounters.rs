@@ -34,7 +34,7 @@ fn fight(back: i32, edit: impl FnOnce(&mut MonsterDef, &Content)) -> Fight {
     w.set_online(id, true);
     w.chars[id as usize].pos = w.terrain.realm();
     let at = V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(back));
-    let m = w.spawn_monster(kind as u8, 3, at) as usize;
+    let m = w.spawn_monster(kind as u16, 3, at) as usize;
     let mut f = Fight { w, id, m };
     f.run(15);
     assert_eq!(f.w.monsters[m].target, id, "it noticed the player");
@@ -107,7 +107,7 @@ fn a_shield_broken_in_time_staggers_and_one_left_standing_heals() {
 #[test]
 fn a_survival_phase_and_adds_that_guard() {
     let mut f = fight(5, |d, c| {
-        let add = c.monsters.iter().position(|m| !m.boss && m.phases.iter().all(|p| p.adds.is_none())).unwrap() as u8;
+        let add = c.monsters.iter().position(|m| !m.boss && m.phases.iter().all(|p| p.adds.is_none())).unwrap() as u16;
         let mut second = d.phases[0].clone();
         (second.below_pct, second.guard_x10) = (50, 30);
         second.adds = Some(Adds { kind: add, count: 3, radius_x10: 30, guarded: true });
@@ -135,7 +135,7 @@ fn a_survival_phase_and_adds_that_guard() {
 
     // Adds do not outlive the one that called them.
     let mut f = fight(5, |d, c| {
-        let add = c.monsters.iter().position(|m| !m.boss && m.phases.iter().all(|p| p.adds.is_none())).unwrap() as u8;
+        let add = c.monsters.iter().position(|m| !m.boss && m.phases.iter().all(|p| p.adds.is_none())).unwrap() as u16;
         d.phases[0].adds = Some(Adds { kind: add, count: 4, radius_x10: 30, guarded: false });
     });
     assert_eq!(f.adds().len(), 4);
@@ -148,7 +148,7 @@ fn a_survival_phase_and_adds_that_guard() {
 fn enrage_and_the_new_ways_of_moving() {
     let mut f = fight(5, |d, c| {
         d.enrage = Some(Enrage { secs: 5, dmg_pct: 200, speed_pct: 150 });
-        d.phases[0].attacks.push(Attack { period: 30, ..Attack::new(c.shots.iter().position(|s| s.id == "claw").unwrap() as u8) });
+        d.phases[0].attacks.push(Attack { period: 30, ..Attack::new(c.shots.iter().position(|s| s.id == "claw").unwrap() as u16) });
     });
     let calm = f.peak_dmg(60);
     assert_eq!(f.state(), 0);
@@ -219,13 +219,13 @@ fn hazards_work_against_players_and_go_with_their_monster() {
 #[test]
 fn fixed_and_random_aim_and_bullet_budgets() {
     let mut f = fight(5, |d, c| {
-        let claw = c.shots.iter().position(|s| s.id == "claw").unwrap() as u8;
+        let claw = c.shots.iter().position(|s| s.id == "claw").unwrap() as u16;
         d.phases[0].attacks.push(Attack { period: 10, aim: Aim::Fixed(900), ..Attack::new(claw) });
     });
     f.run(30);
     assert!(f.w.volleys.iter().filter(|v| v.hostile).all(|v| v.base == deg_x10(900)));
     let mut f = fight(5, |d, c| {
-        let claw = c.shots.iter().position(|s| s.id == "claw").unwrap() as u8;
+        let claw = c.shots.iter().position(|s| s.id == "claw").unwrap() as u16;
         d.phases[0].attacks.push(Attack { period: 3, aim: Aim::Random(600), ..Attack::new(claw) });
     });
     let aim = f.mon().pos.angle_to(f.w.chars[f.id as usize].pos);
@@ -271,7 +271,7 @@ struct Run {
 /// moves, hitting for `dmg` a tick: its guarding adds first, then the boss.
 fn run_boss(id: &str, danger: u8, dmg: i32) -> Run {
     let content = Arc::new(Content::shipped());
-    let kind = content.monsters.iter().position(|m| m.id == id).unwrap() as u8;
+    let kind = content.monsters.iter().position(|m| m.id == id).unwrap() as u16;
     let def = content.monster(kind);
     let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
     w.sites.clear();
@@ -430,7 +430,7 @@ fn quarantine_sector_boss_is_sealed_until_both_controls_are_restored() {
 #[test]
 fn a_telegraphed_attack_shows_its_mark_first_and_keeps_its_aim() {
     let mut f = fight(6, |d, c| {
-        let claw = c.shots.iter().position(|s| s.id == "claw").unwrap() as u8;
+        let claw = c.shots.iter().position(|s| s.id == "claw").unwrap() as u16;
         d.phases[0].movement = Move::Chase(2);
         d.phases[0].attacks.push(Attack { period: 60, warn: c.device_id("warn-line").unwrap() + 1, ..Attack::new(claw) });
     });
@@ -608,7 +608,7 @@ fn a_hazard_with_health_falls_to_the_players_shots() {
 fn an_enemy_changes_form_at_a_phase_and_turns_back_when_the_fight_ends() {
     let mut other = 0;
     let mut f = fight(5, |d, c| {
-        other = c.monsters.iter().position(|m| m.id == "the-carrier").unwrap() as u8;
+        other = c.monsters.iter().position(|m| m.id == "the-carrier").unwrap() as u16;
         let mut second = d.phases[0].clone();
         (second.below_pct, second.becomes) = (50, Some(other));
         d.phases.push(second);
@@ -630,7 +630,7 @@ fn an_enemy_changes_form_at_a_phase_and_turns_back_when_the_fight_ends() {
     // Still in sight but out of its reach, it turns back once it has rested.
     let mut f = fight(5, |d, c| {
         let mut second = d.phases[0].clone();
-        (second.below_pct, second.becomes) = (50, Some(c.monsters.iter().position(|m| m.id == "the-carrier").unwrap() as u8));
+        (second.below_pct, second.becomes) = (50, Some(c.monsters.iter().position(|m| m.id == "the-carrier").unwrap() as u16));
         d.phases.push(second);
     });
     let max = f.max();
@@ -640,4 +640,54 @@ fn an_enemy_changes_form_at_a_phase_and_turns_back_when_the_fight_ends() {
     f.w.chars[f.id as usize].pos = V2::new(f.w.terrain.realm().x + tiles(30), f.w.terrain.realm().y);
     f.run(30 * (BOSS_CALM_SECS + 6));
     assert_eq!((f.mon().kind, f.mon().forms), (first, 0), "rested: back in its first form");
+}
+
+/// Protocol 89: enemy, device and shot kinds are sixteen bits in memory. A pack with far
+/// more than a byte's worth of each loads, links, and the high-numbered ones work: the enemy
+/// is spawned, fires its high-numbered shot, lays its high-numbered hazard and is killed.
+#[test]
+fn kinds_past_a_byte_work_like_any_other() {
+    let mut content = Content::shipped();
+    let (enemies, shots, devices) = (content.monsters.len(), content.shots.len(), content.devices.len());
+    let bruiser = content.monsters.iter().position(|m| m.id == "the-bruiser").unwrap();
+    let claw = content.monsters[bruiser].phases[0].attacks[0].shot;
+    let pool = content.device_id("fire-pool").unwrap();
+    while content.shots.len() < 700 {
+        let mut s = content.shot(claw).clone();
+        s.id = format!("wide-shot-{}", content.shots.len());
+        content.shots.push(s);
+    }
+    while content.devices.len() < 400 {
+        let mut d = content.device(pool).clone();
+        d.id = format!("wide-device-{}", content.devices.len());
+        content.devices.push(d);
+    }
+    while content.monsters.len() < 900 {
+        let mut m = content.monsters[bruiser].clone();
+        m.id = format!("wide-enemy-{}", content.monsters.len());
+        m.phases.truncate(1);
+        m.phases[0].attacks.truncate(1);
+        m.phases[0].attacks[0].shot = 699;
+        m.phases[0].hazard = Some(Hazard { device: 399, count: 1, radius_x10: 0, period: 0, on_target: true, dmg_pct: 100 });
+        content.monsters.push(m);
+    }
+    content.link().expect("a pack this size is allowed");
+    assert!(enemies < 256 && shots < 256 && devices < 128, "the shipped pack still fits the old limits");
+    let mut w = World::new(WorldConfig::for_seats(5, 16), Arc::new(content));
+    w.sites.clear();
+    let id = w.add_character(Kind::Visitor, 1, 1);
+    w.set_online(id, true);
+    w.chars[id as usize].pos = w.terrain.realm();
+    let at = V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(4));
+    let m = w.spawn_monster(899, 3, at) as usize;
+    assert_eq!((w.monsters[m].kind, w.content.monster(899).id.as_str()), (899, "wide-enemy-899"));
+    let (mut fired, mut laid) = (false, false);
+    for _ in 0..300 {
+        w.chars[id as usize].hp = w.chars[id as usize].max_hp();
+        w.step();
+        fired |= w.volleys.iter().any(|v| v.hostile && v.shot == 699);
+        laid |= w.devices.iter().any(|d| d.live && d.kind == 399 && d.foe == m as u32);
+    }
+    assert!(fired, "it fired shot 699");
+    assert!(laid, "it laid device 399");
 }

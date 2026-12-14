@@ -118,7 +118,7 @@ pub fn mission_text(m: &Mission, content: &Content) -> String {
         jn::M_ELITE => format!("Slay {} realm elite{}", m.need, if m.need == 1 { "" } else { "s" }),
         jn::M_BRING => format!("Bring {} {}", m.need, lw_shared::item::MATERIAL_NAMES[m.target as usize % 3].to_lowercase()),
         jn::M_GEAR => format!("Bring a tier {}+ weapon, ability, armour or ring", m.target),
-        jn::M_CLEAR => format!("Clear {} x{}", content.dungeon(m.target).name, m.need),
+        jn::M_CLEAR => format!("Clear {} x{}", content.dungeon(m.target as u8).name, m.need),
         _ => "No mission".to_string(),
     }
 }

@@ -75,7 +75,7 @@ The ninth byte (`ext`, protocol 72) is a monster's kind, all 256 values; it is 0
   (sixteen ids, protocol 50), shot counter 2 bits, aim 6 bits.
   **Eight classes, all used. The Ninja (a ninth class) needs this widened: a protocol change.**
   Plan it together with the next class rather than one class at a time (4-6 more are planned).
-- **Monster** `monster_bits`: health 5 bits, 7 bits free since protocol 72 (they held the kind; kept for telegraphs; the kind is the ninth byte, **250 enemy kinds**, 109 used),
+- **Monster** `monster_bits`: health 5 bits, 7 bits free since protocol 72 (they held the kind; kept for telegraphs; since protocol 89 they are the kind's high bits and the ninth byte its low eight: **32,768 enemy kinds**, 109 used),
   has-target 1 bit, facing 3 bits (all set + no target = stunned).
 
 ### `Gear` (u64, `shared/src/item.rs`)
@@ -174,3 +174,4 @@ decision.
 | 86 | No wire change. Content rule: Untiered items carry individual strength in their rows (`tools/ut_budgets.py`: tier 8, 9 or 10 by the danger of their source; abilities two under); four class sets adjusted one by one. |
 | 87 | No wire change. Rule: gear drops in a dungeon with `danger` over 10 go by that danger (`item::gear_tier_for`: 11-13 T7, 14-16 T8, 17-19 T9, 20 T10; bosses there roll the tier above more often and get no flat +1). |
 | 88 | Admin requests `AD_QUARANTINE` 22, `AD_RELEASE` 23, `AD_DISCARD` 24 (target: a player; `arg`: which quarantined copy). Save field `quar=`. Duplicated item copies are quarantined, not re-issued. |
+| 89 | Wider content ids, same record sizes. Enemy kind 15 bits: `EntityRec::ext` is the low byte, the seven free bits of `monster_bits` the high (32,768; `MAX_ENEMIES` 32,000). Device kind 9 bits: bits 5-11 and 13-14 of `device_bits` (511 kinds; bit 15 stays `GONE_AWAY`). Shot kind 10 bits: the volley's shot byte and the top two bits of its `who` byte (1,024; `who` keeps six bits). `EventView` is 16 bytes (boss kind u16). A mission's target is u16 (`S_JOURNEY` grows a byte a mission). `S_LEGACY` boss and dungeon keys are u16. `AD_SPAWN` arg is kind (16 bits) then tier; `DV_SPAWN` carries the tier in its text. |

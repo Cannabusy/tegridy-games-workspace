@@ -36,7 +36,7 @@ pub const DV_ADMIN: u8 = 6;
 pub const DV_REALM: u8 = 7;
 /// Open dungeon kind `a` beside character `b`.
 pub const DV_DUNGEON: u8 = 8;
-/// Spawn enemy kind `a & 0xFF` at tier `a >> 8` beside character `b`.
+/// Spawn enemy kind `a` beside character `b`, at the tier written in `text` (protocol 89).
 pub const DV_SPAWN: u8 = 9;
 
 pub const RA_OPEN: i32 = 1;

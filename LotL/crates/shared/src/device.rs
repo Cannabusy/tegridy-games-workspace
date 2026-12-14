@@ -34,7 +34,7 @@ pub const SEEK: u8 = 3;
 /// A volley a device fires. `dmg_pct` is of the power it was placed with.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Fire {
-    pub shot: u8,
+    pub shot: u16,
     pub shots: u8,
     /// Degrees between neighbouring shots; 0 with several shots is a full ring.
     pub spread_deg: u16,
@@ -95,7 +95,7 @@ pub struct DeviceDef {
     /// What it leaves when it goes off: a device kind (an earlier row), how many, how far
     /// round it they land (tenths of a tile) and their power in percent of its own. A cluster
     /// bomb's bomblets, the fire a fire bomb leaves burning.
-    pub leaves: Option<(u8, u8, u8, u16)>,
+    pub leaves: Option<(u16, u8, u8, u16)>,
     /// A dungeon objective (`DungeonDef.objective`): seconds a player must stand by it
     /// holding the interact key to set it right. 0: not an objective.
     pub objective: u8,

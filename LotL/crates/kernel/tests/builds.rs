@@ -26,7 +26,7 @@ fn fight(class: u8, equip: [item::Gear; 4], ability: bool, group: bool) -> (i32,
     c.elixirs = std::array::from_fn(|k| elixir_cap(class, k));
     c.recompute();
     (c.pos, c.input.reach) = (me, 10);
-    let plain = content.monsters.iter().position(|m| !m.boss).unwrap() as u8;
+    let plain = content.monsters.iter().position(|m| !m.boss).unwrap() as u16;
     let spots: &[(i32, i32)] = if group { &[(20, -10), (20, 0), (20, 10), (30, -10), (30, 0), (30, 10)] } else { &[(25, 0)] };
     let mons: Vec<usize> = spots.iter().map(|&(x, y)| w.spawn_monster(plain, 1, V2::new(me.x + tenths(x), me.y + tenths(y))) as usize).collect();
     for &m in &mons {

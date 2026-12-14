@@ -115,7 +115,7 @@ impl Move {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Attack {
     /// Which of the content's shots it fires.
-    pub shot: u8,
+    pub shot: u16,
     pub count: u8,
     /// Tenths of a degree between neighbouring bullets. 0 with a count over 1 is an even ring.
     pub spread_x10: i32,
@@ -133,11 +133,11 @@ pub struct Attack {
     /// life before the attack fires, where the attack will go; the aim is fixed when the
     /// mark appears, and the enemy stands still until it has fired. An attack whose mark
     /// could not be shown does not fire.
-    pub warn: u8,
+    pub warn: u16,
 }
 
 impl Attack {
-    pub fn new(shot: u8) -> Attack {
+    pub fn new(shot: u16) -> Attack {
         Attack { shot, count: 1, spread_x10: 0, period: 40, offset: 0, aim: Aim::Target(0), dmg_pct: 100, inflict: crate::class::NO_STATUS, inflict_x10: 0, warn: 0 }
     }
 
@@ -164,7 +164,7 @@ pub struct Shield {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Adds {
     /// Which enemy, how many, and how far round it they appear (tenths of a tile).
-    pub kind: u8,
+    pub kind: u16,
     pub count: u8,
     pub radius_x10: u8,
     /// While any of them lives, nothing hurts the one that called them.
@@ -175,7 +175,7 @@ pub struct Adds {
 /// that works against players. Arena hazards.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Hazard {
-    pub device: u8,
+    pub device: u16,
     /// How many each time, how far from the enemy at most (tenths of a tile), and how often
     /// (ticks; 0: once, when the phase starts).
     pub count: u8,
@@ -226,7 +226,7 @@ pub struct Phase {
     /// An enemy form: when this phase starts the enemy becomes this other enemy row (its
     /// look, phases, attacks and size), keeping the share of health it had. It turns back
     /// when the fight starts over.
-    pub becomes: Option<u8>,
+    pub becomes: Option<u16>,
 }
 
 impl Phase {
@@ -292,7 +292,7 @@ impl MonsterDef {
     /// The most of its own bullets that can be in the air at once: for each phase, every
     /// attack's bullets times the volleys that overlap (`life` is a shot's life in ticks).
     /// Bullets are pure functions of the schedule, so this is exact, not a guess.
-    pub fn peak_bullets(&self, life: impl Fn(u8) -> u16) -> u32 {
+    pub fn peak_bullets(&self, life: impl Fn(u16) -> u16) -> u32 {
         self.phases.iter().map(|p| p.attacks.iter().map(|a| a.count as u32 * (life(a.shot) as u32 / a.period.max(1) as u32 + 1)).sum::<u32>()).max().unwrap_or(0)
     }
 

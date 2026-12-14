@@ -42,7 +42,7 @@ pub const AD_HEAL: u8 = 8;
 pub const AD_ANNOUNCE: u8 = 9;
 /// Put the item with base id `arg` in the target's first free pack slot.
 pub const AD_ITEM: u8 = 10;
-/// Spawn enemy kind `arg & 0xFF` at tier `arg >> 8` beside you.
+/// Spawn enemy kind `arg & 0xFFFF` at tier `arg >> 16` beside you (protocol 89; a byte each before).
 pub const AD_SPAWN: u8 = 11;
 /// Mute the target's account: no world chat, whispers or clan chat for `arg` minutes (0:
 /// until lifted). `text`: a reason, for the log and the player. Staff only; players have

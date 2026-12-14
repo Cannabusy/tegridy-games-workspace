@@ -69,6 +69,35 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Dev client pages | `crates/dev` (pages), `server/src/dev.rs` (server side) | dev-client.md | dev message ops | Items page: Merge item viewer into the dev client. Everything else: Rebuild classes and gear |
 | Economy (Market, Shop, prices, ledger) | `shared/src/town.rs`, `kernel/src/market.rs`, `exchange.rs` | economy.md | Market stackable list | Rebuild classes and gear |
 
+## 2b. Content ids (protocol 89; Austin, integration review 2)
+
+A content row's number is its place in its file and is **permanent**: rows are appended, never
+inserted, reordered or reused. Text in the pack names rows by their string ids; numbers are
+what memory, the wire, saves and records hold.
+
+| Registry | In memory | On the wire | Limit | Used | Saved where |
+|---|---|---|---|---|---|
+| Enemies (`enemies.json`) | u16 | 15 bits: `EntityRec::ext` + the 7 free bits of `monster_bits` | 32,000 | 109 | record's boss counts, kill missions, blueprints by key |
+| Shots (`shots.json`) | u16 | 10 bits: volley shot byte + top 2 bits of `who` | 1,024 | 86 | nowhere |
+| Devices (`world.json`) | u16 | 9 bits of `device_bits` | 511 | 53 | nowhere |
+| Dungeons (`world.json`) | u8 | key item ids | 64 | 13 | keys in packs and banks, record's clear counts (u16 already) |
+| Status effects | bit in a u64 | 64-bit mask | 64 | 36 | nowhere (timers are not saved) |
+| Sets, forms, blueprints | by key | by key or not sent | none that matters | 71 / 4 / 7 | by item key |
+| Items | see section 3 | | 2,048 base ids, tier byte | ~450 | saves |
+
+- **Bandwidth.** The widening used bits the records already carried, so an entity record is
+  still 9 bytes and a volley 13 (pinned by `message_sizes_are_pinned`). Measured on a local
+  server before and after: the same bytes a second. Three rare messages grew by one byte
+  each: the world event (15 to 16), a mission (3 a player), a boss or dungeon line of the
+  Record window.
+- **Saves.** Nothing was renumbered; every number an old save holds reads as the same row.
+- **Dungeons** were weighed and left at 64: a dungeon's number is part of its key's item id
+  (0-15 on ids 121-136, 16-63 on 0x240-0x26F). To go past 64, give keys one id with the
+  dungeon in the tier byte (as Untiered items do): 256 a key id, no old key touched. Do that
+  when the count passes 40.
+- **Adding a registry**: number rows u16 from the start, name them by string id in files,
+  never save a number where a key will do.
+
 ## 3. Item identity (decided 2026-12-14; definition ids, the registry file and instance ids built)
 
 Austin's requirement: separate **what an item is** from **which copy someone owns** and from

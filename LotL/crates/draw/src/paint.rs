@@ -261,7 +261,7 @@ impl Shots {
     /// Draw a shot, `age` seconds into its flight and turned to `angle` (0..65536, clockwise
     /// on screen), centred at (x, y).
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(&self, c: &mut Canvas, content: &Content, id: u8, hostile: bool, angle: u16, age: f32, x: i32, y: i32, look: &Look) {
+    pub fn draw(&self, c: &mut Canvas, content: &Content, id: u16, hostile: bool, angle: u16, age: f32, x: i32, y: i32, look: &Look) {
         let Some(slot) = self.slot(content, id, hostile, angle, age) else { return };
         let now = &self.sizes[0];
         if let Some(s) = slot.cell(now).get() {
@@ -280,7 +280,7 @@ impl Shots {
     }
 
     /// Which sprite a shot needs, whatever the size.
-    fn slot(&self, content: &Content, id: u8, hostile: bool, angle: u16, age: f32) -> Option<Slot> {
+    fn slot(&self, content: &Content, id: u16, hostile: bool, angle: u16, age: f32) -> Option<Slot> {
         let id = id as usize % content.shots.len().max(1);
         let d = content.shots.get(id)?;
         if let (Some(Some(strip)), Some(sp)) = (self.strips.get(id), d.sprite.as_ref()) {
@@ -347,7 +347,7 @@ mod tests {
         let mut c = Canvas::new(320, 240);
         let frame = |shots: &Shots, c: &mut Canvas| {
             shots.new_frame();
-            for id in 0..content.shots.len() as u8 {
+            for id in 0..content.shots.len() as u16 {
                 for turn in 0..8u16 {
                     shots.draw(c, &content, id, id % 2 == 0, turn * 8192, 0.0, 160, 120, &Look::PLAIN);
                 }

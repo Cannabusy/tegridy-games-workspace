@@ -152,10 +152,16 @@ pub const FILE_NAMES: [&str; 4] = ["shots.json", "enemies.json", "skins.json", "
 /// The fifth file, read if it is there (`Files::items`).
 pub const ITEMS_FILE: &str = "items.json";
 
-/// The most enemy kinds a pack may hold: an entity record on the wire has seven bits for it.
-/// Enemy kinds are a byte everywhere (the wire since protocol 72, saves, keys of records);
-/// the top few values are kept back.
-pub const MAX_ENEMIES: usize = 250;
+/// The most enemy kinds a pack may hold. Enemy kinds are sixteen bits everywhere (protocol
+/// 89): fifteen on the wire (`lw_protocol::monster_bits`), numbers in saves and records. The
+/// top few hundred values are kept back. A kind's number is its row's place in enemies.json
+/// and is permanent: rows are appended, never inserted or reordered.
+pub const MAX_ENEMIES: usize = 32_000;
+/// The most shot kinds: ten bits on the wire (`lw_protocol::VolleyMsg`), sixteen in memory.
+pub const MAX_SHOTS: usize = 1024;
+/// The most device kinds: nine bits on the wire (`lw_protocol::device_bits`); a telegraph
+/// names its device plus one, so 511.
+pub const MAX_DEVICE_KINDS: usize = 511;
 /// One entry in world.json's realm tiers per danger ring.
 pub const REALM_TIERS: usize = crate::terrain::RINGS as usize;
 
@@ -168,9 +174,9 @@ pub struct Content {
     pub dungeons: Vec<DungeonDef>,
     /// What lives in the realm's rings, innermost first: the ordinary kind, and the kind on
     /// harsh ground (sand, snow, swamp).
-    pub tiers: Vec<[u8; 2]>,
+    pub tiers: Vec<[u16; 2]>,
     /// The bosses that may hold a lair in the realm.
-    pub lairs: Vec<u8>,
+    pub lairs: Vec<u16>,
     /// Prefab points of interest the realm generator places and joins with roads.
     pub pois: Vec<PoiDef>,
     /// Who lives in each kind of region (indexed by `zones::THEME_IDS`): the enemies that
@@ -188,7 +194,7 @@ pub struct Content {
     pub sets: Vec<crate::set::SetDef>,
     pub blueprints: Vec<crate::workshop::Blueprint>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
-    pub player_shots: [u8; PLAYER_SHOTS.len()],
+    pub player_shots: [u16; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
     /// Identifies the rules of this pack (shots, enemies, world): a client and a server must
     /// agree on it, since both simulate from it. Art is not part of it.
@@ -370,7 +376,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
             let at = |e: String| format!("phase {} attack {}: {e}", i + 1, j + 1);
             let angle = int(a, "angle", 10.0, Some(0), (-3600, 3600)).map_err(at)? as i32;
             attacks.push(Attack {
-                shot: find(shots, a, "shot", "shot").map_err(at)? as u8,
+                shot: find(shots, a, "shot", "shot").map_err(at)? as u16,
                 count: int(a, "count", 1.0, Some(1), (1, 64)).map_err(at)? as u8,
                 spread_x10: int(a, "spread", 10.0, Some(0), (0, 3600)).map_err(at)? as i32,
                 period: int(a, "every_ticks", 1.0, None, (1, 6000)).map_err(at)? as u16,
@@ -379,7 +385,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
                 dmg_pct: int(a, "damage", 1.0, Some(100), (0, 5000)).map_err(at)? as u16,
                 inflict: if a.get("inflict").is_some() { one_of(a, "inflict", &crate::status::IDS, None).map_err(at)? as u8 } else { crate::class::NO_STATUS },
                 inflict_x10: int(a, "inflict_secs", 10.0, Some(30), (0, 200)).map_err(at)? as u8,
-                warn: if a.get("warn").is_some() { find(devices, a, "warn", "device").map_err(at)? as u8 + 1 } else { 0 },
+                warn: if a.get("warn").is_some() { find(devices, a, "warn", "device").map_err(at)? as u16 + 1 } else { 0 },
             });
         }
         phases.push(Phase {
@@ -405,7 +411,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
                 Some(a) => {
                     let at = |e: String| format!("phase {} adds: {e}", i + 1);
                     Some(Adds {
-                        kind: find(enemies, a, "enemy", "enemy").map_err(at)? as u8,
+                        kind: find(enemies, a, "enemy", "enemy").map_err(at)? as u16,
                         count: int(a, "count", 1.0, Some(1), (1, 12)).map_err(at)? as u8,
                         radius_x10: int(a, "radius", 10.0, Some(30), (5, 120)).map_err(at)? as u8,
                         guarded: flag(a, "guarded"),
@@ -417,7 +423,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
                 Some(h) => {
                     let at = |e: String| format!("phase {} hazard: {e}", i + 1);
                     Some(Hazard {
-                        device: find(devices, h, "device", "device").map_err(at)? as u8,
+                        device: find(devices, h, "device", "device").map_err(at)? as u16,
                         count: int(h, "count", 1.0, Some(1), (1, 8)).map_err(at)? as u8,
                         radius_x10: int(h, "radius", 10.0, Some(40), (0, 150)).map_err(at)? as u8,
                         period: int(h, "every_ticks", 1.0, Some(0), (0, 6000)).map_err(at)? as u16,
@@ -428,7 +434,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
                 None => None,
             },
             becomes: match p.get("becomes") {
-                Some(_) => Some(find(enemies, p, "becomes", "enemy").map_err(|e| format!("phase {}: {e}", i + 1))? as u8),
+                Some(_) => Some(find(enemies, p, "becomes", "enemy").map_err(|e| format!("phase {}: {e}", i + 1))? as u16),
                 None => None,
             },
         });
@@ -558,7 +564,7 @@ pub struct WeaponFx {
     pub enchant: Option<u8>,
     /// A variant the weapon must be (`item::WEAPON_VARIANTS`, its number within the family).
     pub variant: Option<u8>,
-    pub shot: u8,
+    pub shot: u16,
 }
 
 fn read_weapon_fx(o: &Json, shots: &[&str]) -> Result<WeaponFx, String> {
@@ -581,14 +587,14 @@ fn read_weapon_fx(o: &Json, shots: &[&str]) -> Result<WeaponFx, String> {
                 .ok_or_else(|| format!("{fam} has no variant \"{name}\""))?,
         ),
     };
-    let shot = find(shots, o, "shot", "shot")? as u8;
+    let shot = find(shots, o, "shot", "shot")? as u16;
     Ok(WeaponFx { family, tiers, enchant, variant, shot })
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct RegionDef {
-    pub enemies: Vec<u8>,
-    pub boss: Option<u8>,
+    pub enemies: Vec<u16>,
+    pub boss: Option<u16>,
 }
 
 /// One status effect and how long: `{"status": "slowed", "secs": 3}`.
@@ -601,7 +607,7 @@ fn status_for(o: &Json, key: &str) -> Result<(u8, u8), String> {
 
 fn read_fire(o: &Json, shots: &[&str], timed: bool) -> Result<crate::device::Fire, String> {
     Ok(crate::device::Fire {
-        shot: find(shots, o, "shot", "shot")? as u8,
+        shot: find(shots, o, "shot", "shot")? as u16,
         shots: int(o, "shots", 1.0, Some(1), (1, 60))? as u8,
         spread_deg: int(o, "spread_deg", 1.0, Some(0), (0, 180))? as u16,
         dmg_pct: int(o, "damage_pct", 1.0, Some(100), (0, 2000))? as u16,
@@ -630,7 +636,7 @@ fn read_form(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::form::Fo
         weapon: match o.get("weapon").filter(|v| !matches!(v, Json::Null)) {
             Some(w) => {
                 let at = |e: String| format!("weapon: {e}");
-                Some((find(shots, w, "shot", "shot").map_err(at)? as u8, int(w, "shots", 1.0, Some(1), (1, 20)).map_err(at)? as u8, int(w, "spread_deg", 1.0, Some(0), (0, 180)).map_err(at)? as u16))
+                Some((find(shots, w, "shot", "shot").map_err(at)? as u16, int(w, "shots", 1.0, Some(1), (1, 20)).map_err(at)? as u8, int(w, "spread_deg", 1.0, Some(0), (0, 180)).map_err(at)? as u16))
             }
             None => None,
         },
@@ -764,7 +770,7 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Re
         leaves: match part("leaves") {
             Some(l) => {
                 let at = |e: String| format!("leaves: {e} (a device leaves only a row above its own)");
-                Some((find(earlier, l, "device", "device").map_err(at)? as u8, int(l, "count", 1.0, Some(1), (1, 8)).map_err(at)? as u8, int(l, "scatter", 10.0, Some(0), (0, 80)).map_err(at)? as u8, int(l, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16))
+                Some((find(earlier, l, "device", "device").map_err(at)? as u16, int(l, "count", 1.0, Some(1), (1, 8)).map_err(at)? as u8, int(l, "scatter", 10.0, Some(0), (0, 80)).map_err(at)? as u8, int(l, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16))
             }
             None => None,
         },
@@ -791,10 +797,10 @@ fn read_regions(v: Option<&Json>, enemies: &[&str]) -> Result<Vec<RegionDef>, St
         let at = |e: String| format!("world.json: region \"{id}\": {e}");
         let t = crate::zones::THEME_IDS.iter().position(|&t| t == id).ok_or_else(|| at(format!("no such region (there are {})", crate::zones::THEME_IDS.join(", "))))?;
         for e in o.get("enemies").map(Json::items).unwrap_or(&[]) {
-            out[t].enemies.push(find_id(enemies, e, "enemy").map_err(at)? as u8);
+            out[t].enemies.push(find_id(enemies, e, "enemy").map_err(at)? as u16);
         }
         if let Some(b) = o.get("boss") {
-            out[t].boss = Some(find_id(enemies, b, "enemy").map_err(at)? as u8);
+            out[t].boss = Some(find_id(enemies, b, "enemy").map_err(at)? as u16);
         }
     }
     Ok(out)
@@ -810,7 +816,7 @@ fn read_poi(o: &Json, enemies: &[&str]) -> Result<PoiDef, String> {
     let ring = |i: usize, d: f64| rings.get(i).and_then(Json::num).unwrap_or(d).clamp(1.0, crate::terrain::RINGS as f64) as u8;
     p.rings = (ring(0, 1.0), ring(1, 5.0));
     for v in o.get("enemies").map(Json::items).unwrap_or(&[]) {
-        p.kinds.push(find_id(enemies, v, "enemy")? as u8);
+        p.kinds.push(find_id(enemies, v, "enemy")? as u16);
     }
     if p.rings.1 < p.rings.0 {
         return Err("rings: the second must not be below the first".into());
@@ -822,15 +828,15 @@ fn read_poi(o: &Json, enemies: &[&str]) -> Result<PoiDef, String> {
 fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonDef, String> {
     let mut dropped_by = Vec::new();
     for v in o.get("dropped_by").map(Json::items).unwrap_or(&[]) {
-        dropped_by.push(find_id(enemies, v, "enemy")? as u8);
+        dropped_by.push(find_id(enemies, v, "enemy")? as u16);
     }
     let mut minions = Vec::new();
     for v in o.get("minions").map(Json::items).unwrap_or(&[]) {
-        minions.push(find_id(enemies, v, "enemy")? as u8);
+        minions.push(find_id(enemies, v, "enemy")? as u16);
     }
     let mut elites = Vec::new();
     for v in o.get("elites").map(Json::items).unwrap_or(&[]) {
-        elites.push(find_id(enemies, v, "enemy")? as u8);
+        elites.push(find_id(enemies, v, "enemy")? as u16);
     }
     Ok(DungeonDef {
         id: text(o, "id")?,
@@ -840,8 +846,8 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
             let tier = int(o, "tier", 1.0, None, (1, crate::terrain::RINGS as i64))?;
             int(o, "danger", 1.0, Some(tier), (tier, crate::dungeon::MAX_DANGER as i64))? as u8
         },
-        minion: find(enemies, o, "minion", "enemy")? as u8,
-        boss: find(enemies, o, "boss", "enemy")? as u8,
+        minion: find(enemies, o, "minion", "enemy")? as u16,
+        boss: find(enemies, o, "boss", "enemy")? as u16,
         dropped_by,
         drop_per_1000: int(o, "drop_per_1000", 1.0, Some(0), (0, 1000))? as u32,
         in_world: flag(o, "in_world"),
@@ -858,7 +864,7 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
             Some(id) => crate::dungeon::PORTAL_THEMES.iter().position(|&s| s == id).ok_or_else(|| format!("portal: unknown \"{id}\" (one of {:?})", crate::dungeon::PORTAL_THEMES))? as u8,
         },
         objective: match part(o, "objective") {
-            Some(ob) => Some((find(devices, ob, "device", "device").map_err(|e| format!("objective: {e}"))? as u8, int(ob, "count", 1.0, Some(2), (1, 6)).map_err(|e| format!("objective: {e}"))? as u8)),
+            Some(ob) => Some((find(devices, ob, "device", "device").map_err(|e| format!("objective: {e}"))? as u16, int(ob, "count", 1.0, Some(2), (1, 6)).map_err(|e| format!("objective: {e}"))? as u8)),
             None => None,
         },
         // Joined up by id once every dungeon is read (see `read_dungeons`' caller).
@@ -928,11 +934,11 @@ impl Content {
         let mut tiers = Vec::new();
         for (i, t) in realm.get("tiers").map(Json::items).unwrap_or(&[]).iter().enumerate() {
             let at = |e: String| format!("world.json: realm tier {}: {e}", i + 1);
-            tiers.push([find(&enemy_ids, t, "plain", "enemy").map_err(at)? as u8, find(&enemy_ids, t, "harsh", "enemy").map_err(at)? as u8]);
+            tiers.push([find(&enemy_ids, t, "plain", "enemy").map_err(at)? as u16, find(&enemy_ids, t, "harsh", "enemy").map_err(at)? as u16]);
         }
         let mut lairs = Vec::new();
         for v in realm.get("lairs").map(Json::items).unwrap_or(&[]) {
-            lairs.push(find_id(&enemy_ids, v, "enemy").map_err(|e| format!("world.json: realm lairs: {e}"))? as u8);
+            lairs.push(find_id(&enemy_ids, v, "enemy").map_err(|e| format!("world.json: realm lairs: {e}"))? as u16);
         }
 
         let pois = each("world.json", world.get("pois").unwrap_or(&Json::Null), |o| read_poi(o, &enemy_ids))?;
@@ -969,7 +975,7 @@ impl Content {
                 let at = |e: String| format!("world.json: dungeon \"{}\": loot {}: {e}", d.id, n + 1);
                 let key = text(l, "item").map_err(at)?;
                 let def = items.by_key(&key).filter(|i| !i.retired).ok_or_else(|| at(format!("items.json has no item \"{key}\"")))?.def;
-                let from = if l.get("from").is_some() { find(&enemy_ids, l, "from", "enemy").map_err(at)? as u8 } else { d.boss };
+                let from = if l.get("from").is_some() { find(&enemy_ids, l, "from", "enemy").map_err(at)? as u16 } else { d.boss };
                 d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (1, 1000)).map_err(at)? as u16 });
             }
             if d.loot.len() > 24 {
@@ -996,7 +1002,7 @@ impl Content {
                 ingots: int(o, "ingots", 1.0, None, (1, 999))? as u16,
                 essence: int(o, "essence", 1.0, Some(0), (0, 999))? as u16,
                 component: if o.get("component").is_some() { Some(item_of("component")?) } else { None },
-                boss: find(&enemy_ids, o, "boss", "enemy")? as u8,
+                boss: find(&enemy_ids, o, "boss", "enemy")? as u16,
                 kills: int(o, "kills", 1.0, None, (1, 1000))? as u16,
                 tier: int(o, "forge_tier", 1.0, Some(1), (1, crate::workshop::MAX_TIER as i64))? as u8,
                 src: o.write(),
@@ -1023,14 +1029,14 @@ impl Content {
         if self.forms.len() > 254 || self.forms.iter().filter(|f| f.hexed).count() > 1 {
             return Err("world.json: at most 254 forms, and one of them \"hexed\"".into());
         }
-        if self.devices.len() > 127 {
-            return Err("world.json: at most 127 devices".into());
+        if self.devices.len() > MAX_DEVICE_KINDS {
+            return Err(format!("world.json: at most {MAX_DEVICE_KINDS} devices"));
         }
         if self.pois.len() > 255 {
             return Err("a pack may hold 255 points of interest at most".into());
         }
-        if self.shots.is_empty() || self.shots.len() > 256 {
-            return Err("a pack needs between 1 and 256 shots".into());
+        if self.shots.is_empty() || self.shots.len() > MAX_SHOTS {
+            return Err(format!("a pack needs between 1 and {MAX_SHOTS} shots"));
         }
         if self.monsters.is_empty() || self.monsters.len() > MAX_ENEMIES {
             return Err(format!("a pack needs between 1 and {MAX_ENEMIES} enemies"));
@@ -1053,18 +1059,18 @@ impl Content {
             }
         }
         let enemies = self.monsters.len();
-        let known = |k: u8| (k as usize) < enemies;
+        let known = |k: u16| (k as usize) < enemies;
         if !self.tiers.iter().flatten().chain(&self.lairs).chain(self.pois.iter().flat_map(|p| &p.kinds)).chain(self.regions.iter().flat_map(|r| r.enemies.iter().chain(&r.boss))).all(|&k| known(k)) || !self.dungeons.iter().all(|d| known(d.minion) && known(d.boss) && d.dropped_by.iter().chain(&d.minions).chain(&d.elites).all(|&k| known(k))) {
             return Err("world.json names an enemy that does not exist".into());
         }
         for (i, id) in PLAYER_SHOTS.iter().enumerate() {
-            self.player_shots[i] = self.shots.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a shot called \"{id}\""))? as u8;
+            self.player_shots[i] = self.shots.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a shot called \"{id}\""))? as u16;
         }
         // A weapon's look may not change how its shots fly: a rule's shot flies like the shot
         // of a class that wields that family. (Families can be shared, e.g. Paladins and Death
         // Knights both wield greatswords: each class only takes the rules that fly like its own.)
         for (i, fx) in self.weapon_fx.iter().enumerate() {
-            let mut owns: Vec<u8> = (0..crate::class::CLASS_COUNT as u8).filter(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family).map(|c| self.player_shots[crate::class::class(c).weapon.shot as usize % PLAYER_SHOTS.len()]).collect();
+            let mut owns: Vec<u16> = (0..crate::class::CLASS_COUNT as u8).filter(|&c| crate::item::WEAPON_FAMILY[c as usize] == fx.family).map(|c| self.player_shots[crate::class::class(c).weapon.shot as usize % PLAYER_SHOTS.len()]).collect();
             // And the family's own way of firing, where another class may wield it.
             if crate::item::WEAPON_ALSO.iter().any(|also| also.contains(&fx.family)) {
                 owns.push(self.player_shots[crate::class::FAMILY_WEAPONS[fx.family as usize % crate::class::FAMILY_WEAPONS.len()].shot as usize % PLAYER_SHOTS.len()]);
@@ -1113,19 +1119,19 @@ impl Content {
     }
 
     #[inline]
-    pub fn shot(&self, id: u8) -> &ShotDef {
+    pub fn shot(&self, id: u16) -> &ShotDef {
         &self.shots[id as usize % self.shots.len()]
     }
 
     /// Two shots that fly the same way (only their look differs).
-    pub fn flies_like(&self, a: u8, b: u8) -> bool {
+    pub fn flies_like(&self, a: u16, b: u16) -> bool {
         let (a, b) = (self.shot(a), self.shot(b));
         (a.speed_x10, a.life, a.radius_x10, a.path, a.pierce, a.armor_pierce, a.passes_cover, a.chain) == (b.speed_x10, b.life, b.radius_x10, b.path, b.pierce, b.armor_pierce, b.passes_cover, b.chain)
     }
 
     /// The shot a worn weapon fires: the first `weapon_fx` rule it matches that flies like
     /// `own` (the class's shot), else `own`.
-    pub fn weapon_shot(&self, weapon: crate::item::Gear, own: u8) -> u8 {
+    pub fn weapon_shot(&self, weapon: crate::item::Gear, own: u16) -> u16 {
         let Some(it) = crate::item::item(weapon).filter(|it| it.slot == crate::item::WEAPON) else { return own };
         self.weapon_fx
             .iter()
@@ -1154,15 +1160,15 @@ impl Content {
         self.forms.iter().position(|f| f.hexed).map_or(0, |i| i as u8 + 1)
     }
 
-    pub fn device(&self, kind: u8) -> &crate::device::DeviceDef {
+    pub fn device(&self, kind: u16) -> &crate::device::DeviceDef {
         &self.devices[kind as usize % self.devices.len().max(1)]
     }
 
-    pub fn device_id(&self, id: &str) -> Option<u8> {
-        self.devices.iter().position(|d| d.id == id).map(|i| i as u8)
+    pub fn device_id(&self, id: &str) -> Option<u16> {
+        self.devices.iter().position(|d| d.id == id).map(|i| i as u16)
     }
 
-    pub fn monster(&self, kind: u8) -> &MonsterDef {
+    pub fn monster(&self, kind: u16) -> &MonsterDef {
         &self.monsters[kind as usize % self.monsters.len()]
     }
 
@@ -1173,7 +1179,7 @@ impl Content {
 
     /// What roams a spot of danger ring `tier` in region `theme`: one of the region's own
     /// enemies (picked by `r`), or the ring's ordinary kind for that ground.
-    pub fn kind_in(&self, tier: u8, theme: u8, harsh: bool, r: u64) -> u8 {
+    pub fn kind_in(&self, tier: u8, theme: u8, harsh: bool, r: u64) -> u16 {
         match self.regions.get(theme as usize) {
             Some(reg) if !reg.enemies.is_empty() => reg.enemies[(r % reg.enemies.len() as u64) as usize],
             _ => self.kind_for(tier, harsh),
@@ -1181,7 +1187,7 @@ impl Content {
     }
 
     /// The ordinary kind for a tier, by whether the ground is harsh (sand, snow or swamp).
-    pub fn kind_for(&self, tier: u8, harsh: bool) -> u8 {
+    pub fn kind_for(&self, tier: u8, harsh: bool) -> u16 {
         self.tiers[(tier.clamp(1, REALM_TIERS as u8) - 1) as usize][harsh as usize]
     }
 
@@ -1209,22 +1215,22 @@ impl Content {
         }
         self.shots.remove(i);
         for f in self.devices.iter_mut().flat_map(|d| d.fire.iter_mut().chain(&mut d.burst)) {
-            f.shot -= (f.shot as usize > i) as u8;
+            f.shot -= (f.shot as usize > i) as u16;
         }
         for w in self.forms.iter_mut().filter_map(|f| f.weapon.as_mut()) {
-            w.0 -= (w.0 as usize > i) as u8;
+            w.0 -= (w.0 as usize > i) as u16;
         }
         for fx in &mut self.weapon_fx {
-            fx.shot -= (fx.shot as usize > i) as u8;
+            fx.shot -= (fx.shot as usize > i) as u16;
         }
         for a in self.monsters.iter_mut().flat_map(|m| &mut m.phases).flat_map(|p| &mut p.attacks) {
-            a.shot -= (a.shot as usize > i) as u8;
+            a.shot -= (a.shot as usize > i) as u16;
         }
         Ok(())
     }
 
     pub fn remove_enemy(&mut self, i: usize) -> Result<(), String> {
-        let k = i as u8;
+        let k = i as u16;
         if self.tiers.iter().flatten().chain(&self.lairs).any(|&e| e == k) {
             return Err("it lives in the realm (world.json)".into());
         }
@@ -1241,7 +1247,7 @@ impl Content {
             return Err(format!("the enemy \"{}\" calls it in", m.id));
         }
         self.monsters.remove(i);
-        let down = |e: &mut u8| *e -= (*e > k) as u8;
+        let down = |e: &mut u16| *e -= (*e > k) as u16;
         self.monsters.iter_mut().flat_map(|m| &mut m.phases).filter_map(|p| p.adds.as_mut()).for_each(|a| down(&mut a.kind));
         self.tiers.iter_mut().flatten().chain(&mut self.lairs).for_each(down);
         self.pois.iter_mut().flat_map(|p| &mut p.kinds).for_each(down);
@@ -1372,8 +1378,8 @@ impl Content {
                 .collect(),
         );
 
-        let shot_id = |i: u8| s(&self.shots[i as usize % self.shots.len().max(1)].id);
-        let enemy_id = |i: u8| s(self.monsters.get(i as usize).map_or("", |m| m.id.as_str()));
+        let shot_id = |i: u16| s(&self.shots[i as usize % self.shots.len().max(1)].id);
+        let enemy_id = |i: u16| s(self.monsters.get(i as usize).map_or("", |m| m.id.as_str()));
         let enemies = Json::Arr(
             self.monsters
                 .iter()
@@ -1634,16 +1640,16 @@ mod tests {
         let spare = c.shots.len();
         c.shots.insert(1, ShotDef::new("spare", "Spare"));
         for a in c.monsters.iter_mut().flat_map(|m| &mut m.phases).flat_map(|p| &mut p.attacks) {
-            a.shot += (a.shot >= 1) as u8;
+            a.shot += (a.shot >= 1) as u16;
         }
         for fx in &mut c.weapon_fx {
-            fx.shot += (fx.shot >= 1) as u8;
+            fx.shot += (fx.shot >= 1) as u16;
         }
         for f in c.devices.iter_mut().flat_map(|d| d.fire.iter_mut().chain(&mut d.burst)) {
-            f.shot += (f.shot >= 1) as u8;
+            f.shot += (f.shot >= 1) as u16;
         }
         for w in c.forms.iter_mut().filter_map(|f| f.weapon.as_mut()) {
-            w.0 += (w.0 >= 1) as u8;
+            w.0 += (w.0 >= 1) as u16;
         }
         c.remove_shot(1).unwrap();
         assert_eq!((c.shots.len(), names(&c)), (spare, before.clone()));
@@ -1684,7 +1690,7 @@ mod weapon_fx_tests {
         let c = Content::shipped();
         assert!(!c.weapon_fx.is_empty());
         let rifle = c.player_shots[RIFLE_ROUND as usize];
-        let id = |s: u8| c.shot(s).id.as_str();
+        let id = |s: u16| c.shot(s).id.as_str();
         // Soldier rifles: brass for the old guns, the plain tracer mid-way, a Gauss slug at the top.
         assert_eq!(id(c.weapon_shot(item::weapon(2, 0), rifle)), "brass-round");
         assert_eq!(id(c.weapon_shot(item::weapon(2, 3), rifle)), "rifle-round");

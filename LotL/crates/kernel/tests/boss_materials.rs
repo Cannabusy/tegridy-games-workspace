@@ -48,7 +48,7 @@ fn boss_materials_grow_with_tier_and_sometimes_hit_a_big_stack() {
 #[test]
 fn a_boss_kill_fills_the_bag_with_materials() {
     let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
-    let boss = content.monsters.iter().position(|m| m.boss).expect("a boss kind") as u8;
+    let boss = content.monsters.iter().position(|m| m.boss).expect("a boss kind") as u16;
     let mut w = World::new(WorldConfig { seed: 11, seats: 0, side_tiles: 160, camps: 0 }, content);
     w.sites.clear();
     let id = w.add_character(Kind::Visitor, 1, lw_kernel::class::KNIGHT);

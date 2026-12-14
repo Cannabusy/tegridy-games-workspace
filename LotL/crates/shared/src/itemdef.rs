@@ -78,7 +78,7 @@ pub struct PatternRow {
 /// A pattern ready for use: the shot as its place in the loaded pack.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Pattern {
-    pub shot: Option<u8>,
+    pub shot: Option<u16>,
     pub shots: Option<u8>,
     pub spread: Option<crate::fx::Angle>,
     pub rate_pct: u16,
@@ -361,7 +361,7 @@ pub fn use_patterns(r: &Registry, shots: &[&str]) -> Result<(), String> {
     for d in r.defs.iter().filter(|d| !d.retired) {
         let Some(p) = &d.pattern else { continue };
         let shot = match &p.shot {
-            Some(id) => Some(shots.iter().position(|s| s == id).ok_or_else(|| format!("items.json: \"{}\": pattern: no shot \"{id}\" in shots.json", d.key))? as u8),
+            Some(id) => Some(shots.iter().position(|s| s == id).ok_or_else(|| format!("items.json: \"{}\": pattern: no shot \"{id}\" in shots.json", d.key))? as u16),
             None => None,
         };
         held.insert(d.def, Pattern { shot, shots: p.shots, spread: p.spread_deg.map(|d| (d as u32 * 65536 / 360) as crate::fx::Angle), rate_pct: p.rate_pct, damage_pct: p.damage_pct, range_pct: p.range_pct, pierce: p.pierce });

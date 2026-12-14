@@ -47,8 +47,8 @@ pub struct Legacy {
     /// Item designs found (dropped for this account), and how many times.
     pub items: BTreeMap<DefId, u32>,
     /// Bosses slain, by enemy kind; dungeons cleared, by dungeon index.
-    pub bosses: BTreeMap<u8, u32>,
-    pub dungeons: BTreeMap<u8, u32>,
+    pub bosses: BTreeMap<u16, u32>,
+    pub dungeons: BTreeMap<u16, u32>,
     /// Mastery points, by class.
     pub mastery: [u32; CLASS_COUNT],
     /// Production: what this account forged from blueprints, by design, and how often.
@@ -89,7 +89,7 @@ impl Legacy {
         self.rev += 1;
     }
 
-    pub fn slew(&mut self, kind: u8, class: u8, points: u32) {
+    pub fn slew(&mut self, kind: u16, class: u8, points: u32) {
         let n = self.bosses.entry(kind).or_insert(0);
         *n = n.saturating_add(1);
         let m = &mut self.mastery[class as usize % CLASS_COUNT];
@@ -97,7 +97,7 @@ impl Legacy {
         self.rev += 1;
     }
 
-    pub fn cleared(&mut self, dungeon: u8, class: u8, points: u32) {
+    pub fn cleared(&mut self, dungeon: u16, class: u8, points: u32) {
         let n = self.dungeons.entry(dungeon).or_insert(0);
         *n = n.saturating_add(1);
         let m = &mut self.mastery[class as usize % CLASS_COUNT];
@@ -130,7 +130,7 @@ impl Legacy {
     }
 
     /// The wire form (`S_LEGACY`): `op, items (u16) x (design u32, count u16), bosses (u16) x
-    /// (kind u8, count u32), dungeons (u16) x (index u8, count u32), mastery (u32 per class)`.
+    /// (kind u16, count u32), dungeons (u16) x (index u16, count u32), mastery (u32 per class)`.
     pub fn encode(&self, op: u8, out: &mut Vec<u8>) {
         out.push(op);
         let n = self.items.len().min(u16::MAX as usize);
@@ -142,7 +142,7 @@ impl Legacy {
         for m in [&self.bosses, &self.dungeons] {
             out.extend((m.len() as u16).to_le_bytes());
             for (k, c) in m {
-                out.push(*k);
+                out.extend(k.to_le_bytes());
                 out.extend(c.to_le_bytes());
             }
         }
@@ -175,9 +175,9 @@ impl Legacy {
         for which in 0..2 {
             let n = u16::from_le_bytes(take(2)?.try_into().ok()?);
             for _ in 0..n {
-                let e = take(5)?;
-                let c = u32::from_le_bytes(e[1..].try_into().ok()?);
-                if which == 0 { l.bosses.insert(e[0], c) } else { l.dungeons.insert(e[0], c) };
+                let e = take(6)?;
+                let (k, c) = (u16::from_le_bytes([e[0], e[1]]), u32::from_le_bytes(e[2..].try_into().ok()?));
+                if which == 0 { l.bosses.insert(k, c) } else { l.dungeons.insert(k, c) };
             }
         }
         for m in l.mastery.iter_mut() {
@@ -205,8 +205,8 @@ impl Legacy {
             parts.get(i).map(|p| p.split(',').filter_map(|e| e.split_once(':')).filter_map(|(k, n)| Some((u32::from_str_radix(k.trim(), 16).ok()?, n.trim().parse().ok()?))).collect()).unwrap_or_default()
         };
         l.items = pairs(0).into_iter().collect();
-        l.bosses = pairs(1).into_iter().filter(|e| e.0 < 256).map(|(k, n)| (k as u8, n)).collect();
-        l.dungeons = pairs(2).into_iter().filter(|e| e.0 < 256).map(|(k, n)| (k as u8, n)).collect();
+        l.bosses = pairs(1).into_iter().filter(|e| e.0 < 65536).map(|(k, n)| (k as u16, n)).collect();
+        l.dungeons = pairs(2).into_iter().filter(|e| e.0 < 65536).map(|(k, n)| (k as u16, n)).collect();
         for (m, v) in l.mastery.iter_mut().zip(parts.get(3).map(|p| p.split(',').collect::<Vec<_>>()).unwrap_or_default()) {
             *m = v.trim().parse().unwrap_or(0);
         }

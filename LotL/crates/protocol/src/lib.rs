@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 88;
+pub const PROTOCOL: u8 = 89;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -154,9 +154,16 @@ pub const fn is_device(id: u16) -> bool {
 
 /// A device's record: health in 31sts (31 for one nothing can hit), which row of the pack's
 /// devices it is (7 bits), and whether it is armed (a trap that is ready; anything at work).
-pub fn device_bits(hp31: u8, kind: u8, armed: bool) -> u16 {
-    (hp31 as u16 & 31) | (kind as u16 & 127) << 5 | (armed as u16) << 12
+pub fn device_bits(hp31: u8, kind: u16, armed: bool) -> u16 {
+    (hp31 as u16 & 31) | (kind & 127) << 5 | (armed as u16) << 12 | (kind >> 7 & 3) << 13
 }
+
+/// The most device kinds a record can name: nine bits (protocol 89; seven before).
+pub const DEVICE_KINDS: usize = 512;
+/// The most enemy kinds a record can name: fifteen bits (protocol 89; a byte before).
+pub const ENEMY_KINDS: usize = 32_768;
+/// The most shot kinds a volley can name: ten bits (protocol 89; a byte before).
+pub const SHOT_KINDS: usize = 1024;
 
 pub const VF_HOSTILE: u8 = 1;
 pub const VF_PIERCE: u8 = 2;
@@ -368,9 +375,11 @@ pub fn char_bits(hp31: u8, class: u8, shots: u8, aim: u16) -> u16 {
 /// it is stunned (all set). A stunned monster with a target is sent as stunned.
 /// Protocol 60: the other values of those three bits without a target are an encounter
 /// state (`MS_*`), sent in place of the facing while it lasts.
-pub fn monster_bits(hp31: u8, target: bool, stunned: bool, facing: u16, state: u8) -> u16 {
+/// Protocol 89: the seven free bits carry the kind's high bits (`kind >> 8`), the ninth
+/// byte its low eight: 32,768 kinds in the same nine bytes.
+pub fn monster_bits(hp31: u8, target: bool, stunned: bool, facing: u16, state: u8, kind: u16) -> u16 {
     let (target, face) = if (1..=4).contains(&state) { (false, state as u16) } else if stunned { (false, 7) } else if target { (true, facing >> 13) } else { (false, 0) };
-    (hp31 as u16 & 31) | (target as u16) << 12 | face << 13
+    (hp31 as u16 & 31) | (kind >> 8 & 127) << 5 | (target as u16) << 12 | face << 13
 }
 
 impl EntityRec {
@@ -402,8 +411,8 @@ impl EntityRec {
         (self.bits >> 11) << 11
     }
     /// Which monster definition it is.
-    pub fn kind(&self) -> u8 {
-        if self.is_monster() { self.ext } else { (self.bits >> 5 & 127) as u8 }
+    pub fn kind(&self) -> u16 {
+        if self.is_monster() { self.ext as u16 | (self.bits >> 5 & 127) << 8 } else { (self.bits >> 5 & 127) | (self.bits >> 13 & 3) << 7 }
     }
     pub fn has_target(&self) -> bool {
         self.bits & 1 << 12 != 0
@@ -453,9 +462,10 @@ pub struct VolleyMsg {
     pub base: u16,
     pub spread: u16,
     /// Which shot type: speed, life, size, path and look all come from the shared table.
-    pub shot: u8,
+    /// Ten bits on the wire (protocol 89): the shot byte and the top two bits of `who`'s.
+    pub shot: u16,
     pub flags: u8,
-    /// Who fired it, for colour: 0 a monster, otherwise class + 1.
+    /// Who fired it, for colour: 0 a monster, otherwise class + 1 (six bits on the wire).
     pub who: u8,
 }
 
@@ -467,12 +477,12 @@ impl VolleyMsg {
         out.push(self.count);
         out.extend_from_slice(&self.base.to_le_bytes());
         out.extend_from_slice(&self.spread.to_le_bytes());
-        out.extend_from_slice(&[self.shot, self.flags, self.who]);
+        out.extend_from_slice(&[self.shot as u8, self.flags, self.who & 63 | ((self.shot >> 8 & 3) as u8) << 6]);
     }
 
     pub fn decode(b: &[u8]) -> Self {
         let u = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
-        Self { x: u(0), y: u(2), age: b[4], count: b[5], base: u(6), spread: u(8), shot: b[10], flags: b[11], who: b[12] }
+        Self { x: u(0), y: u(2), age: b[4], count: b[5], base: u(6), spread: u(8), shot: b[10] as u16 | (b[12] as u16 >> 6) << 8, flags: b[11], who: b[12] & 63 }
     }
 }
 
@@ -502,11 +512,11 @@ mod tests {
         assert_eq!(b.len(), ENTITY_BYTES);
         let e = read_entity(&b);
         assert_eq!((e.hp31(), e.class(), e.shots(), e.aim()), (31, 21, 2, 0xF800));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, true, false, 0xE000, 0), ext: 249 };
-        assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 249, true, false, 0xE000));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, true, true, 0x2000, 0), ext: 3 };
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(7, true, false, 0xE000, 0, 249 + 256 * 77), ext: 249 };
+        assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned(), m.facing()), (7, 249 + 256 * 77, true, false, 0xE000));
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, true, true, 0x2000, 0, 3), ext: 3 };
         assert_eq!((m.hp31(), m.kind(), m.has_target(), m.stunned()), (31, 3, false, true));
-        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, false, false, 0xE000, 0), ext: 3 };
+        let m = EntityRec { id: MONSTER_BIT, x: 0, y: 0, bits: monster_bits(31, false, false, 0xE000, 0, 3), ext: 3 };
         assert!(!m.stunned() && !m.has_target());
 
         b.clear();
@@ -514,6 +524,16 @@ mod tests {
         v.encode(&mut b);
         assert_eq!(b.len(), VOLLEY_BYTES);
         assert_eq!(VolleyMsg::decode(&b), v);
+        // Protocol 89: a shot past 255 and the highest class still fit the same thirteen bytes.
+        b.clear();
+        let v = VolleyMsg { x: 1, y: 2, age: 0, count: 5, base: 3, spread: 4, shot: 1023, flags: VF_PIERCE, who: 33 };
+        v.encode(&mut b);
+        assert_eq!((b.len(), VolleyMsg::decode(&b)), (VOLLEY_BYTES, v));
+        // And a device kind past 127 its two bytes of state.
+        let d = EntityRec { id: DEVICE_BASE, x: 0, y: 0, bits: device_bits(31, 300, true), ext: 200 };
+        assert_eq!((d.kind(), d.hp31(), d.armed(), d.gone_away()), (300, 31, true, false));
+        let d = EntityRec { id: DEVICE_BASE, x: 0, y: 0, bits: device_bits(0, 511, false), ext: 0 };
+        assert_eq!((d.kind(), d.gone_away()), (511, false));
 
         b.clear();
         let me = SelfState { form: 3, status: 0x21_0008_0401, x: -5, y: 9, hp: 80, max_hp: 100, level: 3, weapon: 1, potions: 4, flags: SELF_SAFE, gold: 6_000_001_234, xp_pct: 50, ack: 77, mp: 40, max_mp: 120, class: 2, stats: [1, 2, 3, 4, 5, 6], queue: 1 };

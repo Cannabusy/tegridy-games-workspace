@@ -128,7 +128,7 @@ pub struct PoiDef {
     pub count: u8,
     /// The enemies that live in its camps (content enemy indices). Empty: whatever lives in
     /// the ring it stands in.
-    pub kinds: Vec<u8>,
+    pub kinds: Vec<u16>,
 }
 
 pub const POI_KEEP: u8 = 255;

@@ -35,10 +35,10 @@ fn run(class: u8, family: u8, form: Option<&str>, case: Case) -> (i64, u32) {
     c.elixirs = std::array::from_fn(|k| elixir_cap(class, k));
     c.recompute();
     c.pos = me;
-    let plain = content.monsters.iter().position(|m| !m.boss).unwrap() as u8;
-    let boss = content.monsters.iter().position(|m| m.id == "the-bruiser").unwrap() as u8;
+    let plain = content.monsters.iter().position(|m| !m.boss).unwrap() as u16;
+    let boss = content.monsters.iter().position(|m| m.id == "the-bruiser").unwrap() as u16;
     let at = |x10: i32, y10: i32| V2::new(me.x + tenths(x10), me.y + tenths(y10));
-    let spots: Vec<(u8, V2)> = match case {
+    let spots: Vec<(u16, V2)> = match case {
         Case::Near | Case::Armoured => vec![(plain, at(15, 0))],
         Case::Far => vec![(plain, at(55, 0))],
         Case::Group => [(20, -10), (20, 0), (20, 10), (30, -10), (30, 0), (30, 10)].iter().map(|&(x, y)| (plain, at(x, y))).collect(),

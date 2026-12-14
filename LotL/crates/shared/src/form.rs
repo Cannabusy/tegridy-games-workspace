@@ -31,7 +31,7 @@ pub struct FormDef {
     pub hexed: bool,
     /// What its attack fires instead of the weapon's shot: the shot, how many, and the angle
     /// between neighbours in degrees. Damage is still the worn weapon's, times `dmg_pct`.
-    pub weapon: Option<(u8, u8, u16)>,
+    pub weapon: Option<(u16, u8, u16)>,
     /// The row as written, so a pack saved by a tool keeps it word for word.
     pub src: String,
 }

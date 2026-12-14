@@ -1399,8 +1399,8 @@ fn admin_request(
             }
         }
         AD_SPAWN => {
-            let kind = (req.arg & 0xFF) as usize;
-            let tier = ((req.arg >> 8) & 0xFF) as u8;
+            let kind = (req.arg & 0xFFFF) as usize;
+            let tier = ((req.arg >> 16) & 0xFF) as u8;
             if kind >= h.world.content.monsters.len() {
                 return "No such enemy.".into();
             }
@@ -1409,7 +1409,7 @@ fn admin_request(
                 return "Not in a safe place.".into();
             }
             let pos = lw_kernel::fx::V2::new(at.x + lw_kernel::fx::ONE * 2, at.y);
-            h.world.spawn_monster(kind as u8, tier.max(1), pos);
+            h.world.spawn_monster(kind as u16, tier.max(1), pos);
             format!("Spawned {}.", h.world.content.monsters[kind].name)
         }
         AD_SET_ADMIN => {
@@ -1525,7 +1525,7 @@ fn dev_request(
             if h.world.open_instance(kind as u8, at, secs, 0) { format!("Opened {} beside {who}", h.world.content.dungeons[kind].name) } else { "No free dungeon slot (or it has no portal).".into() }
         }
         DV_SPAWN => {
-            let (kind, tier) = ((req.a & 0xFF) as usize, ((req.a >> 8) as u8).clamp(1, lw_kernel::config::MAX_TIER));
+            let (kind, tier) = (req.a as usize, req.text.trim().parse::<u8>().unwrap_or(1).clamp(1, lw_kernel::config::MAX_TIER));
             let Some((who, at)) = near(req.b) else { return "That player is no longer online.".into() };
             if kind >= h.world.content.monsters.len() {
                 return "No such enemy.".into();
@@ -1533,7 +1533,7 @@ fn dev_request(
             if h.world.in_town(at) {
                 return format!("{who} is somewhere safe.");
             }
-            h.world.spawn_monster(kind as u8, tier, lw_kernel::fx::V2::new(at.x + lw_kernel::fx::ONE * 3, at.y));
+            h.world.spawn_monster(kind as u16, tier, lw_kernel::fx::V2::new(at.x + lw_kernel::fx::ONE * 3, at.y));
             format!("Spawned {} beside {who}", h.world.content.monsters[kind].name)
         }
         _ => String::new(),

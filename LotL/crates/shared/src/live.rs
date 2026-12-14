@@ -447,7 +447,7 @@ fn set(c: &mut Content, base: &Content, sprites: &[ShotSprite], key: &str, v: &s
                     let Some(at) = m.phases.get_mut(p).and_then(|ph| ph.attacks.get_mut(a)) else { return false };
                     match f {
                         "shot" => match shot_i {
-                            Some(k) => at.shot = k as u8,
+                            Some(k) => at.shot = k as u16,
                             None => return false,
                         },
                         "aim" => {

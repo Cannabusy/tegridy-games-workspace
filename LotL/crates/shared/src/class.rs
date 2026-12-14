@@ -187,7 +187,7 @@ pub struct Weapon {
 
 impl Weapon {
     /// `shot` is one of `shot::PLAYER_SHOTS`; this is where it is in the content pack.
-    pub fn shot_in(&self, content: &Content) -> u8 {
+    pub fn shot_in(&self, content: &Content) -> u16 {
         content.player_shots[self.shot as usize % content.player_shots.len()]
     }
 
@@ -197,7 +197,7 @@ impl Weapon {
 }
 
 impl Ability {
-    pub fn shot_in(&self, content: &Content) -> u8 {
+    pub fn shot_in(&self, content: &Content) -> u16 {
         content.player_shots[self.shot as usize % content.player_shots.len()]
     }
 }

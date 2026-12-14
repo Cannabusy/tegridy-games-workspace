@@ -542,7 +542,7 @@ impl Admin {
                         self.spawn_tier += 1;
                     }
                     if button(c, small, ev, sx + sw - 80, sy, 80, 26, "Spawn", true) {
-                        out.push(req(AD_SPAWN, panel.me, self.spawn_kind as u32 | (self.spawn_tier as u32) << 8, ""));
+                        out.push(req(AD_SPAWN, panel.me, self.spawn_kind as u32 | (self.spawn_tier as u32) << 16, ""));
                     }
                 }
                 sy += 42;

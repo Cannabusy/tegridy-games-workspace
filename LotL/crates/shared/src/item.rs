@@ -2471,7 +2471,7 @@ pub struct FireSpec {
     pub life_pct: u32,
     pub pierce: bool,
     /// The weapon's own projectile (its row's `pattern.shot`), if it has one.
-    pub shot: Option<u8>,
+    pub shot: Option<u16>,
     /// Damage of each shot, in percent of the usual (a row's `pattern.damage_pct`).
     pub dmg_pct: u32,
 }

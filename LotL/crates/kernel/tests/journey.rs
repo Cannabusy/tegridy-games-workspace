@@ -58,7 +58,7 @@ fn a_bring_mission_is_turned_in_and_claimed() {
     let (mut w, id) = world();
     // Force a known mission in the first slot.
     let mut j = w.journey(id);
-    j.missions[0] = jn::Mission { kind: jn::M_BRING, target: ORE as u8, need: 30, have: 0, claimed: false };
+    j.missions[0] = jn::Mission { kind: jn::M_BRING, target: ORE as u16, need: 30, have: 0, claimed: false };
     w.restore_journey(id, j);
     let given = w.chars[id as usize].give_stock(ORE, 20);
     w.ledger.minted[ORE] += given as u64;

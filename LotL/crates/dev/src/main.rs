@@ -1064,7 +1064,7 @@ fn shots(ui: &mut Ui, fonts: &Fonts, d: &Data, v: &mut View, out: &mut Vec<DevRe
         let p = lw_shared::shot::shot_pos(s, V2::new(0, 0), aim, n, age as u32);
         let q = lw_shared::shot::shot_pos(s, V2::new(0, 0), aim, n, age as u32 + 1);
         let turn = if p == q { aim } else { p.angle_to(q) };
-        art.draw(ui.c, c, v.shot as u8, false, turn, (age / 30.0) as f32, (ox + to(p.x)) as i32, (oy + to(p.y)) as i32, &Look::PLAIN);
+        art.draw(ui.c, c, v.shot as u16, false, turn, (age / 30.0) as f32, (ox + to(p.x)) as i32, (oy + to(p.y)) as i32, &Look::PLAIN);
     }
 }
 
@@ -1170,7 +1170,7 @@ fn enemies(ui: &mut Ui, fonts: &Fonts, d: &Data, st: &DevState, v: &mut View, ou
     ui.number("Tier", &mut v.tier, (1, 10), 1, 1, "");
     if let Some(p) = st.online.get(v.player) {
         if ui.button_at(sx + 330, sy + sh + 12, 110, "Spawn", false) {
-            out.push(DevReq::new(DV_SPAWN, v.enemy as u16 | (v.tier as u16) << 8, p.ch as i32, ""));
+            out.push(DevReq::new(DV_SPAWN, v.enemy as u16, p.ch as i32, &v.tier.to_string()));
         }
     }
     ui.label = 150;
@@ -1235,7 +1235,7 @@ fn players(ui: &mut Ui, fonts: &Fonts, d: &Data, st: &DevState, v: &mut View, ou
         ui.choice("Enemy", &mut v.spawn_kind, &enames);
         ui.number("Tier", &mut v.tier, (1, 10), 1, 1, "");
         if ui.buttons(&["Spawn beside"]).is_some() {
-            out.push(DevReq::new(DV_SPAWN, v.spawn_kind as u16 | (v.tier as u16) << 8, p.ch as i32, ""));
+            out.push(DevReq::new(DV_SPAWN, v.spawn_kind as u16, p.ch as i32, &v.tier.to_string()));
         }
         let dnames: Vec<&str> = base.dungeons.iter().map(|dd| dd.name.as_str()).collect();
         ui.choice("Dungeon", &mut v.dungeon, &dnames);

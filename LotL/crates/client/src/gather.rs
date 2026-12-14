@@ -74,7 +74,7 @@ pub fn objective_near(g: &Game) -> Option<u16> {
     let reach = ga::REACH as f32 / lw_shared::fx::ONE as f32;
     g.devices
         .iter()
-        .filter(|(_, e)| g.content.device(((e.bits >> 5) & 127) as u8).objective > 0)
+        .filter(|(_, e)| g.content.device(e.device_kind()).objective > 0)
         .map(|(id, e)| {
             let (x, y) = e.at(f64::MAX);
             (*id, (x - me.0).powi(2) + (y - me.1).powi(2))

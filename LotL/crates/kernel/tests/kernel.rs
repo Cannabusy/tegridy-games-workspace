@@ -83,7 +83,7 @@ fn bullets_are_pure_functions() {
         base: 8192,
         spread: 1820,
         count: 5,
-        shot: pack().shots.iter().position(|s| s.id == "fireball").unwrap() as u8,
+        shot: pack().shots.iter().position(|s| s.id == "fireball").unwrap() as u16,
         dmg: 1,
         owner: NONE,
         hostile: true,
@@ -463,7 +463,7 @@ fn spawned_enemies_follow_the_content_they_are_given() {
     let id = w.add_character(Kind::Visitor, 1, 1);
     w.set_online(id, true);
     w.chars[id as usize].pos = w.terrain.realm();
-    let kind = content.monsters.iter().position(|m| m.id == "the-bruiser").unwrap() as u8;
+    let kind = content.monsters.iter().position(|m| m.id == "the-bruiser").unwrap() as u16;
     let before = w.monsters.len();
     let m = w.spawn_monster(kind, 3, V2::new(w.terrain.realm().x, w.terrain.realm().y - tiles(3))) as usize;
     assert_eq!((w.monsters.len(), w.monsters[m].kind), (before + 1, kind));
@@ -771,7 +771,7 @@ fn monsters_path_around_walls() {
         }
     }
     let at = |x: i32, y: i32| V2::new(tiles(x) + ONE / 2, tiles(y) + ONE / 2);
-    let kind = w.content.monsters.iter().position(|m| m.id == "grey-wolf").unwrap() as u8;
+    let kind = w.content.monsters.iter().position(|m| m.id == "grey-wolf").unwrap() as u16;
     let mon = w.spawn_monster(kind, 1, at(x0 + 15, y0 + 10)) as usize;
     let id = w.add_character(Kind::Visitor, 3, KNIGHT);
     w.set_online(id, true);
@@ -1057,7 +1057,7 @@ fn nobody_stays_jammed_in_arena_corners() {
         placed.push((i, l, at));
     }
     // A monster in every corner too, chasing nobody: it should walk back home through a door.
-    let kind = h.world.content.monsters.iter().position(|m| m.id == "grey-wolf").unwrap() as u8;
+    let kind = h.world.content.monsters.iter().position(|m| m.id == "grey-wolf").unwrap() as u16;
     let mut mons = Vec::new();
     for (k, l) in lairs.iter().enumerate().take(8) {
         let (sx, sy) = corners[k % 4];
@@ -1379,7 +1379,7 @@ fn hits_bring_status_effects() {
     }
     let normal = w.chars[id as usize].speed();
     // An enemy bullet that slows: it lands, and for two seconds Speed counts for nothing.
-    let shot = w.content.shots.iter().position(|s| s.id == "fireball").unwrap() as u8;
+    let shot = w.content.shots.iter().position(|s| s.id == "fireball").unwrap() as u16;
     w.volleys.push(Volley { origin: V2::new(at.x - tiles(1), at.y), start: w.tick, base: 0, spread: 0, count: 1, shot, dmg: 10, owner: NONE, hostile: true, live: 1, flags: 0, stun: 0, pierced: [NONE; 6], inflict: status::SLOWED, inflict_x10: 20, chain: 0, leech: (0, 0), life: w.content.shot(shot).life, far: 0 });
     for _ in 0..10 {
         w.step();
@@ -2085,7 +2085,7 @@ fn kills_share_loot_by_damage_and_xp_by_presence() {
     let (killer, helper, scratcher, bystander) = (ids[0], ids[1], ids[2], ids[3]);
     w.step();
     // A boss always drops something, so the helper's own roll must leave a bag.
-    let boss = (0..w.content.monsters.len()).find(|&k| w.content.monsters[k].boss).expect("a boss") as u8;
+    let boss = (0..w.content.monsters.len()).find(|&k| w.content.monsters[k].boss).expect("a boss") as u16;
     let at = V2::new(realm.x + tiles(2), realm.y + tiles(2));
     let m = w.spawn_monster(boss, 3, at);
     let hp = w.monsters[m as usize].hp;
