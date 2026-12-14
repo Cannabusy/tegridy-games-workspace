@@ -2690,3 +2690,13 @@ docs/asset-mapping.md "Food icons".
 - `shared/src/report.rs`, `server --content-report`, docs/content-status.md (generated; a test
   in encounters.rs compares). Dungeon row `status` = ladder id, set by hand with evidence.
   After any content change: `server --content-report --content content > docs/content-status.md`.
+
+### 2026-12-14: real effects for shots and devices (art thread)
+- Austin: swap placeholder projectile sprites and effects for real VFX from his packs.
+  `tools/import_vfx.py` (PVFX Foundry, CC0) gives 13 shots a picture (10 had none; axe-cleave,
+  scythe-sweep, ut-void-bolt had borrowed ones) and 24 devices effect art.
+- Client: `props.rs` `Props::devices` reads every `dv-<device id>` entry; `render.rs` draws it
+  for a device with no skin instead of the bead marker, stretched to its pulse/trigger/body
+  reach when `fit`. Devices without an entry still draw the marker. No protocol change.
+- New device or shot rows: add a pick to `DEVICES`/`SHOTS` in the tool and re-run it.
+

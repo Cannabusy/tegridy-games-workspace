@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Real effect art for shots and devices that were drawn as coloured shapes, from PVFX Foundry
+(CC0, in Austin's LotL_Review_Effects.zip). Claude's picks; Austin swaps any he dislikes.
+
+Sources: art-src/vfx/pvfx/<family>/<effect>/{sprite-sheet.png,manifest.json} (the "lit" tier,
+grid layout). Copy them there with --from <pvfx-foundry-thirteen-spritesheets/effects>.
+
+Shots: writes content/sprites/fx/Pv<Name>.png (frames side by side, scaled up by whole pixels)
+and sets the row's "sprite" in content/shots.json (only that key; rows are matched by id).
+Devices: writes content/sprites/props/dv-<device id>.png and a "dv-<device id>" entry in the
+props index; the client draws it in place of the plain marker. "fit": the picture is stretched
+to the device's reach (pulse, else trigger, else body radius); otherwise "tiles" tall.
+
+    python3 tools/import_vfx.py [--from DIR]
+"""
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+SRC = ROOT / "art-src" / "vfx" / "pvfx"
+FX = ROOT / "content" / "sprites" / "fx"
+PROPS = ROOT / "content" / "sprites" / "props"
+FX_PX = 120  # a shot frame's longest side after whole-pixel scaling, about the old strips' size
+
+# (shot id, effect, first frame, last frame or None, anchor "pivot"|"center", length in tiles, fps or None = 1000/ms)
+SHOTS = [
+    ("staff-wave", "projectiles/water-bolt-flight", 0, None, "pivot", 1.2, None),
+    ("katana-slash", "melee/quickdraw-slash", 3, 8, "center", 1.6, 24),
+    ("dagger-stab", "melee/dagger-slash", 1, 5, "center", 1.0, 20),
+    ("shuriken", "projectiles/shuriken-flight", 0, None, "center", 0.8, None),
+    ("lute-note", "emotes/music-notes", 0, None, "center", 0.9, None),
+    ("chain-bolt", "projectiles/lightning-bolt-flight", 0, None, "pivot", 1.4, None),
+    ("ut-veil-wave", "projectiles/arcane-bolt-flight", 0, None, "pivot", 1.4, None),
+    ("ut-cut", "melee/rapier-flurry", 0, 10, "center", 1.4, 30),
+    ("ut-fang", "melee/spear-thrust", 1, 6, "center", 1.5, 20),
+    ("ut-event-horizon", "arcane/gravity-well", 0, None, "center", 1.6, None),
+    ("ut-void-bolt", "projectiles/shadow-bolt-flight", 0, None, "pivot", 1.5, None),
+    ("axe-cleave", "melee/axe-smear", 1, 4, "center", 1.6, 14),
+    ("scythe-sweep", "melee/scythe-reap", 1, 5, "center", 1.3, 16),
+]
+
+# (device id, effect, fit to reach, tiles tall when not fitted)
+DEVICES = [
+    ("mending-totem", "holy/regen-aura", False, 1.4),
+    ("mending-shrine", "holy/regen-aura", False, 1.6),
+    ("war-banner", "status/power-up-aura", False, 1.4),
+    ("cleansing-beacon", "ui/waypoint-beacon", False, 1.8),
+    ("scorch", "fire/ground-flames", True, 1.0),
+    ("fire-pool", "fire/ground-flames", True, 1.0),
+    ("wisp-minion", "shadow/ghost-wisp", False, 0.9),
+    ("valor-aura", "holy/sanctuary", True, 1.0),
+    ("set-sanctuary", "holy/sanctuary", True, 1.0),
+    ("warding-aura", "arcane/mana-shield", True, 1.0),
+    ("void-mine", "shadow/doom-mark", False, 1.0),
+    ("rift-tear", "shadow/void-rift", False, 1.6),
+    ("infection-pool", "nature/poison-cloud", True, 1.0),
+    ("set-contamination", "nature/poison-cloud", True, 1.0),
+    ("set-discharge", "lightning/storm-field", True, 1.0),
+    ("set-refrain", "emotes/music-notes", False, 1.0),
+    ("set-ashen-ground", "smoke/ash-drift", True, 1.0),
+    ("set-pale-flock", "holy/angel-feathers", False, 1.2),
+    ("set-hex-circle", "shadow/hex-sigil", True, 1.0),
+    ("set-gatekeeper", "arcane/portal-summon", False, 1.8),
+    ("set-wild-heart", "nature/bloom-heal", False, 1.2),
+    ("set-spectral-king", "shadow/necro-summon-circle", True, 1.0),
+    ("set-marshal", "status/target-mark", True, 1.0),
+    ("ring-slipstream", "wind/whirlwind", False, 1.3),
+]
+
+
+def frames_of(effect):
+    d = SRC / effect
+    m = json.load(open(d / "manifest.json"))
+    sheet = Image.open(d / "sprite-sheet.png").convert("RGBA")
+    out = []
+    for f in m["frames"]:
+        s = f["sheet"]
+        out.append(sheet.crop((s["x"], s["y"], s["x"] + s["width"], s["y"] + s["height"])))
+    ms = m["frames"][0]["duration"]["numerator_ms"] / m["frames"][0]["duration"]["denominator"]
+    return out, tuple(m["pivot"]), ms
+
+
+def trim(frames, pivot):
+    """Crop every frame to the box all of them fill; the pivot moves with it."""
+    boxes = [f.getbbox() for f in frames if f.getbbox()]
+    x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    return [f.crop((x0, y0, x1, y1)) for f in frames], (pivot[0] - x0, pivot[1] - y0)
+
+
+def strip(frames):
+    w, h = frames[0].size
+    out = Image.new("RGBA", (w * len(frames), h))
+    for i, f in enumerate(frames):
+        out.paste(f, (i * w, 0))
+    return out
+
+
+def shot_sprite_line(indent, sp):
+    a = sp["anchor"]
+    return (f'{indent}"sprite": {{ "file": "{sp["file"]}", "frames": {sp["frames"]}, "anchor": [{a[0]}, {a[1]}], '
+            f'"length": {sp["length"]}, "fps": {sp["fps"]} }}')
+
+
+def set_shot_sprite(text, sid, sp):
+    start = text.index(f'"id": "{sid}"')
+    line_start = text.rindex("\n", 0, start) + 1
+    if text[line_start:start].strip() == "{":
+        # A row on one line: swap its "sprite" or add one before its closing brace.
+        end = text.index("\n", start)
+        row = text[line_start:end]
+        one = shot_sprite_line("", sp).replace("{ ", "{").replace(" }", "}")
+        if '"sprite": {' in row:
+            row = re.sub(r'"sprite": \{[^{}]*\}', one, row)
+        else:
+            close = row.rstrip(",").rstrip()
+            assert close.endswith("}")
+            row = close[:-1] + ", " + one + "}" + row[len(close):]
+        return text[:line_start] + row + text[end:]
+    end = text.index("\n  }", start)
+    row = text[start:end]
+    m = re.search(r'\n(\s*)"sprite": \{[^\n]*\}', row)
+    if m:
+        row = row[:m.start()] + "\n" + shot_sprite_line(m.group(1), sp) + row[m.end():]
+    else:
+        last = row.rstrip()
+        indent = re.search(r'\n(\s*)"', row).group(1)
+        row = last + ",\n" + shot_sprite_line(indent, sp) + row[len(last):]
+    return text[:start] + row + text[end:]
+
+
+def main():
+    if "--from" in sys.argv:
+        src = Path(sys.argv[sys.argv.index("--from") + 1])
+        for effect in sorted({e for _, e, *_ in SHOTS} | {e for _, e, *_ in DEVICES}):
+            to = SRC / effect
+            to.mkdir(parents=True, exist_ok=True)
+            for f in ("sprite-sheet.png", "manifest.json"):
+                shutil.copy(src / effect / "lit" / "grid" / f, to / f)
+    shots_text = open(ROOT / "content" / "shots.json").read()
+    for sid, effect, first, last, anchor, length, fps in SHOTS:
+        frames, pivot, ms = frames_of(effect)
+        frames = frames[first:None if last is None else last + 1]
+        frames, pivot = trim(frames, pivot)
+        w, h = frames[0].size
+        k = max(1, FX_PX // max(w, h))
+        frames = [f.resize((w * k, h * k), Image.NEAREST) for f in frames]
+        name = "Pv" + "".join(p.capitalize() for p in re.split(r"[-/]", effect.split("/")[1]))
+        strip(frames).save(FX / f"{name}.png", optimize=True)
+        ax, ay = (pivot[0] * k, pivot[1] * k) if anchor == "pivot" else (w * k // 2, h * k // 2)
+        sp = {"file": f"fx/{name}.png", "frames": len(frames), "anchor": [round(ax), round(ay)], "length": length,
+              "fps": fps or round(1000 / ms)}
+        shots_text = set_shot_sprite(shots_text, sid, sp)
+        print(f"  shot {sid}: {effect} -> {sp['file']} ({len(frames)} frames)")
+    open(ROOT / "content" / "shots.json", "w").write(shots_text)
+    json.loads(shots_text)
+
+    index = json.load(open(PROPS / "index.json"))
+    for did, effect, fit, tiles in DEVICES:
+        frames, pivot, ms = frames_of(effect)
+        frames, pivot = trim(frames, pivot)
+        w, h = frames[0].size
+        strip(frames).save(PROPS / f"dv-{did}.png", optimize=True)
+        # A fitted picture sits centred on the device; an upright one stands on its pivot.
+        anchor = [w // 2, h // 2] if fit else [round(pivot[0]), round(pivot[1])]
+        index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": w, "h": h, "anchor": anchor,
+                              "fps": round(1000 / ms), "tiles": tiles, "fit": fit}
+        print(f"  device {did}: {effect} ({len(frames)} frames)")
+    json.dump(index, open(PROPS / "index.json", "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

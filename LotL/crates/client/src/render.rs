@@ -583,6 +583,20 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         let mid = art.atlas.body_mid(skin);
                         sy + mid - up - art.atlas.draw_pose(c, skin, &p, sx, sy + mid - up, &Look { white: flash, ..Look::PLAIN })
                     }
+                    None if art.props.device(&def.id).is_some() => {
+                        // Effect art (`tools/import_vfx.py`): a ground effect stretched to what
+                        // it reaches, or an upright one standing on the device.
+                        let (p, fit) = art.props.device(&def.id).unwrap();
+                        let grow = if fit {
+                            let reach = def.pulse.map(|p| p.radius_x10).or(def.trigger.map(|t| t.1)).unwrap_or(def.radius_x10 as u16) as f32 / 10.0;
+                            (2.0 * reach / p.wide().max(0.1)).max(0.2)
+                        } else {
+                            1.0
+                        };
+                        let look = Look { white: flash, ..Look::PLAIN };
+                        p.draw(c, p.frame_at(now + *id as f64 * 0.37), sx, sy - up, v.tile, grow, &look);
+                        sy - up - (p.rise() * grow * v.tile) as i32
+                    }
                     None => {
                         // No art yet: a plain marker in the row's colour, a bead on a short post.
                         let h = if def.hp > 0 || def.fire.is_some() { 0.9 * v.tile } else { 0.25 * v.tile };

@@ -206,7 +206,8 @@ Character art for the new families: Herosmith has TwoHanded clips (axe, hammer, 
 on any two-handed character) and Rifle clips (shotguns); no Herosmith character holds an axe,
 hammer or scythe in its own art except the orc/knight two-handers, so the class sprites show
 their own weapon until Austin builds layered characters. Shot pictures for the new families
-come from `LotL_Review_Effects.zip`, not yet surveyed.
+come from `LotL_Review_Effects.zip`: axe and scythe have their own since 2026-12-14 (see
+"Effects" below); hammer and shotgun still borrow.
 
 ## Still open (Austin's call)
 
@@ -251,3 +252,61 @@ The unlicensed "Staffs" set in the archive (no licence file) was skipped for Eve
 
 Forge plans (protocol 91) share one drawn stand-in icon, key `plan` (`tools/make_plan.py`).
 Status: missing, stand-in in use.
+
+## Effects: shots and devices (2026-12-14, art thread)
+
+Austin asked for real VFX in place of the placeholder shapes. Source: PVFX Foundry
+(`LotL_Review_Effects.zip`, `pvfx-foundry-thirteen-spritesheets`, CC0 1.0, "lit" tier, grid
+layout), copied to `art-src/vfx/pvfx/<family>/<effect>/`. `tools/import_vfx.py` holds the picks
+(SHOTS, DEVICES) and writes `content/sprites/fx/Pv*.png` + the shot rows' `"sprite"`, and
+`content/sprites/props/dv-<device id>.png` + `dv-` entries in the props index (`tiles`, `fit`).
+The client draws a `dv-` picture instead of a device's plain marker; `fit` stretches it to the
+device's reach. Claude's picks, Austin swaps any he dislikes.
+
+| Shot | Effect | Before |
+|---|---|---|
+| staff-wave | projectiles/water-bolt-flight | shape |
+| katana-slash | melee/quickdraw-slash (frames 3-8) | shape |
+| dagger-stab | melee/dagger-slash (1-5) | shape |
+| shuriken | projectiles/shuriken-flight | shape |
+| lute-note | emotes/music-notes | shape |
+| chain-bolt | projectiles/lightning-bolt-flight | shape |
+| ut-veil-wave | projectiles/arcane-bolt-flight | shape |
+| ut-cut | melee/rapier-flurry (0-10) | shape |
+| ut-fang | melee/spear-thrust (1-6) | shape |
+| ut-event-horizon | arcane/gravity-well | shape |
+| ut-void-bolt | projectiles/shadow-bolt-flight | fx/MagicArrow.png (borrowed from bows) |
+| axe-cleave | melee/axe-smear (1-4) | fx/ClawArc.png (borrowed from Greatsword) |
+| scythe-sweep | melee/scythe-reap (1-5) | fx/MeleeAoe.png (borrowed from whirling blade) |
+
+| Device | Effect |
+|---|---|
+| mending-totem, mending-shrine | holy/regen-aura |
+| war-banner | status/power-up-aura |
+| cleansing-beacon | ui/waypoint-beacon |
+| scorch, fire-pool | fire/ground-flames (fit) |
+| wisp-minion | shadow/ghost-wisp |
+| valor-aura, set-sanctuary | holy/sanctuary (fit) |
+| warding-aura | arcane/mana-shield (fit) |
+| void-mine | shadow/doom-mark |
+| rift-tear | shadow/void-rift |
+| infection-pool, set-contamination | nature/poison-cloud (fit) |
+| set-discharge | lightning/storm-field (fit) |
+| set-refrain | emotes/music-notes |
+| set-ashen-ground | smoke/ash-drift (fit) |
+| set-pale-flock | holy/angel-feathers |
+| set-hex-circle | shadow/hex-sigil (fit) |
+| set-gatekeeper | arcane/portal-summon |
+| set-wild-heart | nature/bloom-heal |
+| set-spectral-king | shadow/necro-summon-circle (fit) |
+| set-marshal | status/target-mark (fit) |
+| ring-slipstream | wind/whirlwind |
+
+Still drawn as markers (no fitting art picked yet): decoy, frag-grenade, snare-trap, mine,
+turret, seeker, bomblet, cluster-bomb, fire-bomb, swarmling, guardian, leech-wisp,
+sentinel-eye, containment-control, observatory-instrument, set-phantom-blades, set-echo,
+set-war-cry, set-retaliation, set-moon-slash, set-exile-cut, set-overkill, secondary-*.
+Telegraphs (warn-*) stay drawn shapes on purpose: they must match the attack's exact area.
+Other effect packs in the archive without a licence file (DarkSpells, Dark_VFX, Fires,
+Thunder/Ice/Smoke/Fire/Hit_Effect, Holy_VFX, Acid_VFX, GameFX) were not used.
+

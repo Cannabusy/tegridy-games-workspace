@@ -59,6 +59,11 @@ impl Prop {
         (self.anchor.1 - self.top as f32).max(0.0) * self.tiles / self.h as f32
     }
 
+    /// How wide it is drawn, in tiles.
+    pub fn wide(&self) -> f32 {
+        self.w as f32 * self.tiles / self.h as f32
+    }
+
     pub fn frames(&self) -> usize {
         self.frames.len()
     }
@@ -184,6 +189,9 @@ pub struct Props {
     pub dummies: Vec<(String, Prop)>,
     /// Spell bursts from the effect packs, in the order of `BURSTS`.
     pub bursts: Vec<Option<Prop>>,
+    /// Effect art for devices (`tools/import_vfx.py`): every "dv-" entry of the index, by
+    /// device id, and whether it is stretched to the device's reach ("fit").
+    pub devices: Vec<(String, Prop, bool)>,
 }
 
 /// Spell bursts: prop name, height in tiles, seconds it plays.
@@ -209,6 +217,11 @@ impl Props {
     /// A training dummy's strip by name ("mannequin1-idle", "target", ...).
     pub fn dummy(&self, name: &str) -> Option<&Prop> {
         self.dummies.iter().find(|(n, _)| n == name).map(|(_, p)| p)
+    }
+
+    /// A device's effect art by device id, and whether it fits the device's reach.
+    pub fn device(&self, id: &str) -> Option<(&Prop, bool)> {
+        self.devices.iter().find(|(n, _, _)| n == id).map(|(_, p, fit)| (p, *fit))
     }
 
     /// `dir` is the content pack's `sprites` folder.
@@ -256,6 +269,18 @@ impl Props {
             coins: read("coins", 0.9),
             veins: read("veins", 1.8),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
+            devices: match index.as_ref() {
+                Some(Json::Obj(entries)) => entries
+                    .iter()
+                    .filter_map(|(k, d)| {
+                        let name = k.strip_prefix("dv-")?;
+                        let tiles = d.get("tiles").and_then(|t| t.num()).unwrap_or(1.0) as f32;
+                        let fit = matches!(d.get("fit"), Some(Json::Bool(true)));
+                        Some((name.to_string(), Prop::read(dir, index.as_ref()?, k, tiles)?, fit))
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
         }
     }
 
@@ -269,6 +294,9 @@ impl Props {
             p.rescale(tile_px);
         }
         for (_, p) in self.stations.iter_mut().chain(self.dummies.iter_mut()) {
+            p.rescale(tile_px);
+        }
+        for (_, p, _) in self.devices.iter_mut() {
             p.rescale(tile_px);
         }
         for p in self.bursts.iter_mut().chain(self.portals.iter_mut()).flatten() {

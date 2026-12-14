@@ -1109,5 +1109,317 @@
    "riftstone",
    "coal"
   ]
+ },
+ "dv-mending-totem": {
+  "file": "props/dv-mending-totem.png",
+  "frames": 16,
+  "w": 34,
+  "h": 51,
+  "anchor": [
+   16,
+   45
+  ],
+  "fps": 12,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-mending-shrine": {
+  "file": "props/dv-mending-shrine.png",
+  "frames": 16,
+  "w": 34,
+  "h": 51,
+  "anchor": [
+   16,
+   45
+  ],
+  "fps": 12,
+  "tiles": 1.6,
+  "fit": false
+ },
+ "dv-war-banner": {
+  "file": "props/dv-war-banner.png",
+  "frames": 14,
+  "w": 51,
+  "h": 56,
+  "anchor": [
+   25,
+   50
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-cleansing-beacon": {
+  "file": "props/dv-cleansing-beacon.png",
+  "frames": 16,
+  "w": 38,
+  "h": 67,
+  "anchor": [
+   19,
+   61
+  ],
+  "fps": 13,
+  "tiles": 1.8,
+  "fit": false
+ },
+ "dv-scorch": {
+  "file": "props/dv-scorch.png",
+  "frames": 16,
+  "w": 59,
+  "h": 39,
+  "anchor": [
+   29,
+   19
+  ],
+  "fps": 13,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-fire-pool": {
+  "file": "props/dv-fire-pool.png",
+  "frames": 16,
+  "w": 59,
+  "h": 39,
+  "anchor": [
+   29,
+   19
+  ],
+  "fps": 13,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-wisp-minion": {
+  "file": "props/dv-wisp-minion.png",
+  "frames": 16,
+  "w": 29,
+  "h": 36,
+  "anchor": [
+   14,
+   22
+  ],
+  "fps": 13,
+  "tiles": 0.9,
+  "fit": false
+ },
+ "dv-valor-aura": {
+  "file": "props/dv-valor-aura.png",
+  "frames": 40,
+  "w": 110,
+  "h": 91,
+  "anchor": [
+   55,
+   45
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-sanctuary": {
+  "file": "props/dv-set-sanctuary.png",
+  "frames": 40,
+  "w": 110,
+  "h": 91,
+  "anchor": [
+   55,
+   45
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-warding-aura": {
+  "file": "props/dv-warding-aura.png",
+  "frames": 20,
+  "w": 71,
+  "h": 51,
+  "anchor": [
+   35,
+   25
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-void-mine": {
+  "file": "props/dv-void-mine.png",
+  "frames": 20,
+  "w": 43,
+  "h": 65,
+  "anchor": [
+   22,
+   24
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": false
+ },
+ "dv-rift-tear": {
+  "file": "props/dv-rift-tear.png",
+  "frames": 24,
+  "w": 60,
+  "h": 93,
+  "anchor": [
+   29,
+   47
+  ],
+  "fps": 12,
+  "tiles": 1.6,
+  "fit": false
+ },
+ "dv-infection-pool": {
+  "file": "props/dv-infection-pool.png",
+  "frames": 24,
+  "w": 64,
+  "h": 47,
+  "anchor": [
+   32,
+   23
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-contamination": {
+  "file": "props/dv-set-contamination.png",
+  "frames": 24,
+  "w": 64,
+  "h": 47,
+  "anchor": [
+   32,
+   23
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-discharge": {
+  "file": "props/dv-set-discharge.png",
+  "frames": 24,
+  "w": 115,
+  "h": 123,
+  "anchor": [
+   57,
+   61
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-refrain": {
+  "file": "props/dv-set-refrain.png",
+  "frames": 24,
+  "w": 31,
+  "h": 35,
+  "anchor": [
+   16,
+   36
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": false
+ },
+ "dv-set-ashen-ground": {
+  "file": "props/dv-set-ashen-ground.png",
+  "frames": 64,
+  "w": 128,
+  "h": 128,
+  "anchor": [
+   64,
+   64
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-pale-flock": {
+  "file": "props/dv-set-pale-flock.png",
+  "frames": 21,
+  "w": 51,
+  "h": 68,
+  "anchor": [
+   25,
+   13
+  ],
+  "fps": 14,
+  "tiles": 1.2,
+  "fit": false
+ },
+ "dv-set-hex-circle": {
+  "file": "props/dv-set-hex-circle.png",
+  "frames": 22,
+  "w": 57,
+  "h": 56,
+  "anchor": [
+   28,
+   28
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-gatekeeper": {
+  "file": "props/dv-set-gatekeeper.png",
+  "frames": 22,
+  "w": 102,
+  "h": 114,
+  "anchor": [
+   50,
+   95
+  ],
+  "fps": 12,
+  "tiles": 1.8,
+  "fit": false
+ },
+ "dv-set-wild-heart": {
+  "file": "props/dv-set-wild-heart.png",
+  "frames": 22,
+  "w": 36,
+  "h": 61,
+  "anchor": [
+   16,
+   54
+  ],
+  "fps": 14,
+  "tiles": 1.2,
+  "fit": false
+ },
+ "dv-set-spectral-king": {
+  "file": "props/dv-set-spectral-king.png",
+  "frames": 19,
+  "w": 91,
+  "h": 78,
+  "anchor": [
+   45,
+   39
+  ],
+  "fps": 13,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-marshal": {
+  "file": "props/dv-set-marshal.png",
+  "frames": 16,
+  "w": 60,
+  "h": 60,
+  "anchor": [
+   30,
+   30
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-ring-slipstream": {
+  "file": "props/dv-ring-slipstream.png",
+  "frames": 14,
+  "w": 45,
+  "h": 68,
+  "anchor": [
+   21,
+   64
+  ],
+  "fps": 15,
+  "tiles": 1.3,
+  "fit": false
  }
 }

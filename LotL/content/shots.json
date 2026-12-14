@@ -750,7 +750,8 @@
     "radius": 0.2,
     "shape": "orb",
     "color": "#8FA8FF",
-    "path": { "kind": "wave", "width": 0.5, "period_ticks": 12 }
+    "path": { "kind": "wave", "width": 0.5, "period_ticks": 12 },
+    "sprite": { "file": "fx/PvWaterBoltFlight.png", "frames": 6, "anchor": [70, 20], "length": 1.2, "fps": 14 }
   },
   {
     "id": "katana-slash",
@@ -761,7 +762,8 @@
     "shape": "slash",
     "color": "#FF7A9A",
     "path": { "kind": "straight" },
-    "pierce": true
+    "pierce": true,
+    "sprite": { "file": "fx/PvQuickdrawSlash.png", "frames": 6, "anchor": [49, 27], "length": 1.6, "fps": 24 }
   },
   {
     "id": "dagger-stab",
@@ -771,7 +773,8 @@
     "radius": 0.25,
     "shape": "blade",
     "color": "#C9CED6",
-    "path": { "kind": "straight" }
+    "path": { "kind": "straight" },
+    "sprite": { "file": "fx/PvDaggerSlash.png", "frames": 5, "anchor": [60, 39], "length": 1.0, "fps": 20 }
   },
   {
     "id": "shuriken",
@@ -783,7 +786,8 @@
     "color": "#E6E0D0",
     "path": { "kind": "straight" },
     "pierce": true,
-    "spin": true
+    "spin": true,
+    "sprite": { "file": "fx/PvShurikenFlight.png", "frames": 8, "anchor": [54, 34], "length": 0.8, "fps": 17 }
   },
   {
     "id": "lute-note",
@@ -793,7 +797,8 @@
     "radius": 0.25,
     "shape": "star",
     "color": "#FFD36A",
-    "path": { "kind": "wave", "width": 0.4, "period_ticks": 10 }
+    "path": { "kind": "wave", "width": 0.4, "period_ticks": 10 },
+    "sprite": { "file": "fx/PvMusicNotes.png", "frames": 24, "anchor": [46, 52], "length": 0.9, "fps": 12 }
   },
   {
     "id": "chain-bolt",
@@ -804,21 +809,22 @@
     "shape": "bolt",
     "color": "#9AD8FF",
     "path": { "kind": "straight" },
-    "chain": { "jumps": 3, "range": 4, "keeps_pct": 75 }
+    "chain": { "jumps": 3, "range": 4, "keeps_pct": 75 },
+    "sprite": { "file": "fx/PvLightningBoltFlight.png", "frames": 10, "anchor": [49, 15], "length": 1.4, "fps": 17 }
   },
   {"id": "star-orbit", "name": "Orbiting star", "speed": 7, "life_ticks": 150, "radius": 0.3, "shape": "star", "color": "#9AD8FF", "path": {"kind": "orbit", "deg_per_s": 100, "radius": 3.5}, "spin": true, "sprite": {"file": "fx/SphereAoe.png", "frames": 4, "anchor": [56, 80], "length": 0.9, "fps": 20}},
-  {"id": "axe-cleave", "name": "Axe cleave", "speed": 10, "life_ticks": 9, "radius": 0.6, "shape": "slash", "color": "#E0A15A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 1.6, "fps": 20, "faces": -140}},
+  {"id": "axe-cleave", "name": "Axe cleave", "speed": 10, "life_ticks": 9, "radius": 0.6, "shape": "slash", "color": "#E0A15A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/PvAxeSmear.png", "frames": 4, "anchor": [40, 45], "length": 1.6, "fps": 14}},
   {"id": "hammer-smash", "name": "Hammer blow", "speed": 9, "life_ticks": 9, "radius": 0.7, "shape": "slash", "color": "#F2E3A0", "path": {"kind": "straight"}, "pierce": true, "armor_pierce": true, "sprite": {"file": "fx/LightArcSpell.png", "frames": 8, "anchor": [116, 44], "length": 1.7, "fps": 20}},
-  {"id": "scythe-sweep", "name": "Scythe sweep", "speed": 12, "life_ticks": 30, "radius": 0.5, "shape": "slash", "color": "#8CF0C0", "path": {"kind": "boomerang"}, "pierce": true, "spin": true, "sprite": {"file": "fx/MeleeAoe.png", "frames": 5, "anchor": [76, 80], "length": 1.1, "fps": 20}},
+  {"id": "scythe-sweep", "name": "Scythe sweep", "speed": 12, "life_ticks": 30, "radius": 0.5, "shape": "slash", "color": "#8CF0C0", "path": {"kind": "boomerang"}, "pierce": true, "spin": true, "sprite": {"file": "fx/PvScytheReap.png", "frames": 5, "anchor": [31, 29], "length": 1.3, "fps": 16}},
   {"id": "shotgun-pellet", "name": "Shotgun pellet", "speed": 20, "life_ticks": 5, "radius": 0.1, "shape": "bolt", "color": "#FFB36A", "path": {"kind": "straight"}, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 0.6, "fps": 20}},
   {"id": "ut-crown-wave", "name": "Crownbreaker wave", "speed": 8, "life_ticks": 14, "radius": 0.7, "shape": "slash", "color": "#FFD27A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/LightArcSpell.png", "frames": 8, "anchor": [116, 44], "length": 1.9, "fps": 20}},
   {"id": "ut-split-round", "name": "Worldsplitter round", "speed": 30, "life_ticks": 13, "radius": 0.1, "shape": "bolt", "color": "#C0A0FF", "path": {"kind": "straight"}, "pierce": true, "armor_pierce": true, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 1.6, "fps": 20}},
   {"id": "ut-paradox-round", "name": "Paradox round", "speed": 16, "life_ticks": 22, "radius": 0.15, "shape": "bolt", "color": "#7AE0FF", "path": {"kind": "boomerang"}, "pierce": true, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 0.9, "fps": 20}},
   {"id": "ut-rift-cleave", "name": "Riftreaver cleave", "speed": 9, "life_ticks": 10, "radius": 0.95, "shape": "slash", "color": "#D080FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 2.4, "fps": 20, "faces": -140}},
-  {"id": "ut-void-bolt", "name": "Voidstring bolt", "speed": 20, "life_ticks": 15, "radius": 0.15, "shape": "arrow", "color": "#9060E0", "path": {"kind": "straight"}, "chain": {"jumps": 2, "range": 4, "keeps_pct": 60}, "sprite": {"file": "fx/MagicArrow.png", "frames": 12, "anchor": [152, 8], "length": 1.5, "fps": 20}},
-  {"id": "ut-veil-wave", "name": "Shattered Veil bolt", "speed": 15, "life_ticks": 18, "radius": 0.22, "shape": "orb", "color": "#C8A0FF", "path": {"kind": "wave", "width": 1.2, "period_ticks": 16}},
-  {"id": "ut-cut", "name": "Thousand Cuts", "speed": 14, "life_ticks": 8, "radius": 0.4, "shape": "slash", "color": "#FFB0C0", "path": {"kind": "straight"}, "pierce": true},
-  {"id": "ut-fang", "name": "Riftfang", "speed": 15, "life_ticks": 9, "radius": 0.22, "shape": "blade", "color": "#B0F0E0", "path": {"kind": "straight"}, "armor_pierce": true},
+  {"id": "ut-void-bolt", "name": "Voidstring bolt", "speed": 20, "life_ticks": 15, "radius": 0.15, "shape": "arrow", "color": "#9060E0", "path": {"kind": "straight"}, "chain": {"jumps": 2, "range": 4, "keeps_pct": 60}, "sprite": {"file": "fx/PvShadowBoltFlight.png", "frames": 6, "anchor": [86, 24], "length": 1.5, "fps": 14}},
+  {"id": "ut-veil-wave", "name": "Shattered Veil bolt", "speed": 15, "life_ticks": 18, "radius": 0.22, "shape": "orb", "color": "#C8A0FF", "path": {"kind": "wave", "width": 1.2, "period_ticks": 16}, "sprite": {"file": "fx/PvArcaneBoltFlight.png", "frames": 8, "anchor": [84, 24], "length": 1.4, "fps": 17}},
+  {"id": "ut-cut", "name": "Thousand Cuts", "speed": 14, "life_ticks": 8, "radius": 0.4, "shape": "slash", "color": "#FFB0C0", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/PvRapierFlurry.png", "frames": 11, "anchor": [49, 28], "length": 1.4, "fps": 30}},
+  {"id": "ut-fang", "name": "Riftfang", "speed": 15, "life_ticks": 9, "radius": 0.22, "shape": "blade", "color": "#B0F0E0", "path": {"kind": "straight"}, "armor_pierce": true, "sprite": {"file": "fx/PvSpearThrust.png", "frames": 6, "anchor": [36, 12], "length": 1.5, "fps": 20}},
   {"id": "ut-last-word", "name": "The Last Word", "speed": 5, "life_ticks": 30, "radius": 0.5, "shape": "orb", "color": "#FFF0B0", "path": {"kind": "accel", "tiles_per_s2": 14}, "pierce": true, "sprite": {"file": "fx/HolySpell.png", "frames": 7, "anchor": [90, 10], "length": 2.0, "fps": 20}},
-  {"id": "ut-event-horizon", "name": "Event Horizon bolt", "speed": 13, "life_ticks": 22, "radius": 0.24, "shape": "orb", "color": "#8FA8FF", "path": {"kind": "curve", "deg_per_s": 55}, "pierce": true}
+  {"id": "ut-event-horizon", "name": "Event Horizon bolt", "speed": 13, "life_ticks": 22, "radius": 0.24, "shape": "orb", "color": "#8FA8FF", "path": {"kind": "curve", "deg_per_s": 55}, "pierce": true, "sprite": {"file": "fx/PvGravityWell.png", "frames": 24, "anchor": [49, 40], "length": 1.6, "fps": 14}}
 ]
