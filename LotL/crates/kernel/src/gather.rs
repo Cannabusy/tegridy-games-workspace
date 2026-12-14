@@ -49,6 +49,13 @@ impl World {
         if self.gathering.get(id as usize).is_some_and(|g| g.state == ga::WORKING) {
             return;
         }
+        // A dungeon objective in reach comes first: no tool, nothing to carry.
+        if let Some((_, at, secs_)) = self.objective_near(c.pos) {
+            let node = Node { kind: ga::OBJECTIVE, x: at.x.div_euclid(ONE), y: at.y.div_euclid(ONE) };
+            self.gather_say(id, ga::WORKING, Some(node), secs_ as u32);
+            self.gathering[id as usize].until = self.tick + secs(secs_ as u32);
+            return;
+        }
         let Some(node) = ga::nearest(&self.terrain, c.pos) else { return self.gather_say(id, ga::NOTHING_HERE, None, 0) };
         let (tool, tier) = node.tool();
         if item::best_tool(&c.pack, tool).is_none_or(|t| t < tier) {
@@ -81,6 +88,17 @@ impl World {
                 continue;
             }
             if tick < g.until {
+                continue;
+            }
+            if node.kind == ga::OBJECTIVE {
+                // Set right: it goes, and with the last of them its boss's seal.
+                match self.objective_near(node.pos()) {
+                    Some((slot, _, _)) => {
+                        self.devices[slot].live = false;
+                        self.gather_say(id, ga::DONE, Some(node), 0);
+                    }
+                    None => self.gather_say(id, ga::MOVED_AWAY, Some(node), 0),
+                }
                 continue;
             }
             let (tool, _) = node.tool();

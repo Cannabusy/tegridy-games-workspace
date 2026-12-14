@@ -226,6 +226,8 @@ Completed on `main` (not released):
   a boss mechanic is a part of an enemy row, never code for one boss.
 - Phase 5 (protocol 62): the three slice dungeons as content rows only (gameplay.md
   "Vertical slice"); dungeon `danger` 1-20 drives combat numbers, `tier` 1-10 drives loot. Enemies and dungeons are appended, never inserted: indices are saved.
+- Dungeon objectives (protocol 63): a device row with `objective_secs` named by a dungeon
+  row; the interact key and `S_GATHER` are the one way a player works anything in the world.
 - Item identity, first step: definition ids (section 3.3).
 - Art thread: Herosmith stand-ins for the new classes, vein art, top-tier icons
   (asset-mapping.md).

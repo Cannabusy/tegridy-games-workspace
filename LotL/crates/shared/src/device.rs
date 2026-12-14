@@ -96,6 +96,9 @@ pub struct DeviceDef {
     /// round it they land (tenths of a tile) and their power in percent of its own. A cluster
     /// bomb's bomblets, the fire a fire bomb leaves burning.
     pub leaves: Option<(u8, u8, u8, u16)>,
+    /// A dungeon objective (`DungeonDef.objective`): seconds a player must stand by it
+    /// holding the interact key to set it right. 0: not an objective.
+    pub objective: u8,
     /// The row as written, so a pack saved by a tool keeps it word for word.
     pub src: String,
 }

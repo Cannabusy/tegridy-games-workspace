@@ -1019,6 +1019,8 @@ pub struct World {
     /// Monsters whose adds were alive last tick (`Adds::guarded`), and this tick's phase
     /// openings waiting for the monster pass to end: adds to call, hazards to place.
     warded: Vec<u32>,
+    /// Bosses whose dungeon objectives still stand (as of the last device pass).
+    sealed: Vec<u32>,
     calls: Vec<(u32, crate::monster::Adds)>,
     hazards: Vec<(u32, crate::monster::Hazard)>,
     deploys: Vec<(u32, u8, V2, i32, item::DefId)>,
@@ -1378,6 +1380,7 @@ impl World {
             devices: Vec::new(),
             taunts: Vec::new(),
             warded: Vec::new(),
+            sealed: Vec::new(),
             calls: Vec::new(),
             hazards: Vec::new(),
             deploys: Vec::new(),
@@ -2261,6 +2264,10 @@ impl World {
             let mut m = self.monsters[i];
             let def = content.monster(m.kind);
             let max_hp = m.max_hp(&content);
+            // Sealed: its dungeon's objectives still stand.
+            if self.sealed.contains(&(i as u32)) {
+                m.status[status::INVULNERABLE as usize] = m.status[status::INVULNERABLE as usize].max(3);
+            }
             // An add lasts while the one that called it lives and fights.
             if m.master != NONE && m.respawn_at == 0 {
                 let boss = self.monsters[m.master as usize];
@@ -3584,6 +3591,22 @@ impl World {
             (m.fight, m.staged, m.shield, m.master) = (0, 0, 0, NONE);
             m.hp = m.max_hp(&content);
             self.dealt.remove(&((first + j) as u32));
+        }
+        // Its objectives: spread along the way in, each beside a home; the boss is sealed
+        // until every one is set right.
+        let boss = (first + boss_at) as u32;
+        for d in self.devices.iter_mut().filter(|d| d.foe == boss) {
+            d.live = false;
+        }
+        if let Some((dev, n)) = content.dungeon(kind).objective {
+            let pocket = &self.terrain.pockets[i];
+            let mut homes: Vec<V2> = pocket.homes[..boss_at.min(pocket.homes.len())].to_vec();
+            homes.sort_by_key(|h| (h.dist2(pocket.entrance), h.x, h.y));
+            let spots: Vec<V2> = (1..=n as usize).filter_map(|k| homes.get(k * homes.len() / (n as usize + 1))).map(|h| V2::new(h.x + ONE, h.y)).collect();
+            for at in spots {
+                self.place_objective(boss, dev, at);
+            }
+            self.monsters[boss as usize].status[status::INVULNERABLE as usize] = 5;
         }
         Some(i)
     }

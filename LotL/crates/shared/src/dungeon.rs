@@ -41,6 +41,9 @@ pub struct DungeonDef {
     /// difficulty (Austin: verdant for low animal dens, tide for the middle, ember for demons
     /// and the high ones, arcane for the highest). Overgrown ones are static: see `overgrown`.
     pub portal: u8,
+    /// What must be set right before its boss can be hurt: a device row with `objective`
+    /// seconds, and how many stand about the dungeon.
+    pub objective: Option<(u8, u8)>,
 }
 
 /// Portal art, by name in world.json's dungeon `portal`. Rift is the realm's gate and the way

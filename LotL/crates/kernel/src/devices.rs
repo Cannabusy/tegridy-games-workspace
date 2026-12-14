@@ -16,6 +16,8 @@ pub const V_DEVICE: u8 = 0x10;
 /// that fell this far behind steps to its owner's side).
 const TETHER: Fx = tiles(24);
 const FOLLOW_SNAP: Fx = tiles(10);
+/// How near a resident sets a dungeon objective right, just by being there.
+const RESIDENT_REACH: Fx = tiles(8);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Device {
@@ -85,6 +87,20 @@ impl World {
             self.devices[oldest].live = false;
         }
         Some(slot)
+    }
+
+    /// Stand a dungeon's objective (`DeviceDef.objective`) at `at`, the boss `foe`'s: while
+    /// it stands the boss cannot be hurt; a player sets it right with the interact key.
+    pub fn place_objective(&mut self, foe: u32, kind: u8, at: V2) -> Option<u32> {
+        let slot = self.deploy_from(NONE, kind, at, at, 0, 0)?;
+        self.devices[slot as usize].foe = foe;
+        Some(slot)
+    }
+
+    /// The objective within a player's reach at `pos`: its slot, where it stands, its seconds.
+    pub(super) fn objective_near(&self, pos: V2) -> Option<(usize, V2, u8)> {
+        let content = &self.content;
+        self.devices.iter().enumerate().filter(|(_, d)| d.live && d.foe != NONE && content.device(d.kind).objective > 0 && d.pos.dist2(pos) <= sq(crate::gather::REACH)).min_by_key(|(_, d)| d.pos.dist2(pos)).map(|(i, d)| (i, d.pos, content.device(d.kind).objective))
     }
 
     fn deploy_from(&mut self, owner: u32, kind: u8, from: V2, at: V2, power: i32, gear: DefId) -> Option<u32> {
@@ -308,6 +324,7 @@ impl World {
     /// Once a tick, after the monsters have moved.
     pub(super) fn devices_step(&mut self) {
         self.taunts.clear();
+        self.sealed.clear();
         self.targets = 0;
         if self.devices.iter().all(|d| !d.live) {
             self.devices.clear();
@@ -325,6 +342,26 @@ impl World {
             let owner = self.chars.get(d.owner as usize).copied();
             // Whose it is decides whether it stays (the rule for swapping equipment, too).
             let master = self.monsters.get(d.foe as usize).copied();
+            // An objective stands, fight or no fight, until a player sets it right or its
+            // boss is gone; while it stands its boss is sealed.
+            if d.foe != NONE && def.objective > 0 {
+                // Residents do not press keys: one of them within `RESIDENT_REACH` for the
+                // objective's seconds sets it right (`fire_cd` counts their ticks).
+                let chars = &self.chars;
+                let mut resident = false;
+                self.char_grid.around(d.pos, RESIDENT_REACH, |id| {
+                    let c = &chars[id as usize];
+                    resident |= c.kind == Kind::Resident && c.online && c.alive() && c.pos.dist2(d.pos) <= sq(RESIDENT_REACH);
+                });
+                let worked = if resident { d.fire_cd + 1 } else { 0 };
+                self.devices[i].fire_cd = worked;
+                if master.is_some_and(|m| m.respawn_at == 0) && age < def.life as u32 && (worked as u32) < secs(def.objective as u32) {
+                    self.sealed.push(d.foe);
+                } else {
+                    self.devices[i].live = false;
+                }
+                continue;
+            }
             let kept = if d.foe != NONE {
                 // A hazard lasts while its monster lives and the fight goes on.
                 master.is_some_and(|m| m.respawn_at == 0 && m.target != NONE)

@@ -660,6 +660,7 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Re
             None => None,
         },
         fuse: flag(o, "fuse"),
+        objective: int(o, "objective_secs", 1.0, Some(0), (0, 60))? as u8,
         leaves: match part("leaves") {
             Some(l) => {
                 let at = |e: String| format!("leaves: {e} (a device leaves only a row above its own)");
@@ -715,7 +716,7 @@ fn read_poi(o: &Json, enemies: &[&str]) -> Result<PoiDef, String> {
     Ok(p)
 }
 
-fn read_dungeon(o: &Json, enemies: &[&str]) -> Result<DungeonDef, String> {
+fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonDef, String> {
     let mut dropped_by = Vec::new();
     for v in o.get("dropped_by").map(Json::items).unwrap_or(&[]) {
         dropped_by.push(find_id(enemies, v, "enemy")? as u8);
@@ -752,6 +753,10 @@ fn read_dungeon(o: &Json, enemies: &[&str]) -> Result<DungeonDef, String> {
         portal: match o.get("portal").and_then(Json::str) {
             None => crate::dungeon::portal_for_tier(int(o, "tier", 1.0, None, (1, crate::terrain::RINGS as i64))? as u8),
             Some(id) => crate::dungeon::PORTAL_THEMES.iter().position(|&s| s == id).ok_or_else(|| format!("portal: unknown \"{id}\" (one of {:?})", crate::dungeon::PORTAL_THEMES))? as u8,
+        },
+        objective: match part(o, "objective") {
+            Some(ob) => Some((find(devices, ob, "device", "device").map_err(|e| format!("objective: {e}"))? as u8, int(ob, "count", 1.0, Some(2), (1, 6)).map_err(|e| format!("objective: {e}"))? as u8)),
+            None => None,
         },
         // Joined up by id once every dungeon is read (see `read_dungeons`' caller).
         next: None,
@@ -805,7 +810,7 @@ impl Content {
             }
         }
         let enemy_ids: Vec<&str> = monsters.iter().map(|m| m.id.as_str()).collect();
-        let mut dungeons = each("world.json", world.get("dungeons").unwrap_or(&Json::Null), |o| read_dungeon(o, &enemy_ids))?;
+        let mut dungeons = each("world.json", world.get("dungeons").unwrap_or(&Json::Null), |o| read_dungeon(o, &enemy_ids, &device_names))?;
         let dungeon_ids: Vec<String> = dungeons.iter().map(|d| d.id.clone()).collect();
         for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {
             if let Some(next) = o.get("next").and_then(Json::str) {
@@ -1333,6 +1338,9 @@ impl Content {
                     f.push(("legendary", Json::Bool(true)));
                 }
                 f.push(("portal", s(crate::dungeon::PORTAL_THEMES[d.portal as usize])));
+                if let Some((dev, count)) = d.objective {
+                    f.push(("objective", obj(vec![("device", s(&self.devices[dev as usize].id)), ("count", n(count as f64))])));
+                }
                 if let Some(next) = d.next {
                     f.push(("next", s(&self.dungeons[next as usize].id)));
                 }

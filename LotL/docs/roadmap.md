@@ -120,8 +120,9 @@ file mapping: [asset-mapping.md](asset-mapping.md).
 5. **Vertical slice** (built, unplayed): Quarantine Sector (danger 4), Dead Observatory
    (danger 12) and Convergence (danger 20) are on main (protocol 62; gameplay.md "Vertical
    slice"). Dungeon rows carry `danger` 1-20 for combat numbers; `tier` stays 1-10 for loot.
-   Open: dungeon objectives (interactable objects), the dungeons' own drops (phase 6),
-   real art, a played run and tuning.
+   Objectives are in (protocol 63: the boss is sealed until the dungeon's controls are set
+   right with the interact key). Open: the dungeons' own drops (phase 6), an objective
+   counter on screen, real art, a played run and tuning.
 6. **Equipment**: the 35 untiered redesigned as sidegrades, 20 class sets on a general set
    system, untiered rings, enchantment triggers, T7-T10 identities, Summon Power.
 7. **Economy, gathering, permanent progression**: Market for ores/ingots/fish, cooking,

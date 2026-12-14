@@ -583,6 +583,20 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 if def.hp > 0 && r.hp31() < 31 {
                     health_bar(c, sx, top - 4, (size * 2.4) as i32, r.hp31(), 0x60C0FF);
                 }
+                // A dungeon objective: its name and the key when you are in reach, a bar
+                // while you set it right.
+                if def.objective > 0 && crate::gather::objective_near(g) == Some(*id) {
+                    match crate::gather::objective_progress(g, now) {
+                        Some(p) => {
+                            let (w, h) = ((0.9 * v.tile) as i32, (0.12 * v.tile).max(4.0) as i32);
+                            c.fill(sx - w / 2 - 1, top - h - 5, w + 2, h + 2, 0x101010);
+                            c.fill(sx - w / 2, top - h - 4, (w as f32 * p) as i32, h, 0xFFD36A);
+                        }
+                        None => art.tag(c, sx, top - art.tag.line - 4, &format!("{}  [F]", def.name), 0xFFFFFF),
+                    }
+                } else if def.objective > 0 {
+                    art.tag(c, sx, top - art.tag.line - 4, &def.name, 0xFFD36A);
+                }
             }
             Draw::Corpse(i) => {
                 // Whatever fell plays its death clip once and fades. Art with no death clip

@@ -15,6 +15,9 @@ use crate::terrain::*;
 pub const COAL_SEAM: u8 = item::METALS as u8;
 pub const FISHING_SPOT: u8 = COAL_SEAM + 1;
 pub const KINDS: usize = FISHING_SPOT as usize + 1;
+/// Not a node of the map: a dungeon's objective (a device, `DeviceDef.objective`) being
+/// worked. The same key, the same message; no tool, nothing given.
+pub const OBJECTIVE: u8 = KINDS as u8;
 
 /// One open tile in this many has a vein; one shore tile in this many a fishing spot.
 pub const VEIN_EVERY: u64 = 600;
@@ -64,6 +67,7 @@ impl Node {
     pub fn name(&self) -> String {
         match self.kind {
             FISHING_SPOT => "Fishing Spot".to_string(),
+            OBJECTIVE => "Objective".to_string(),
             COAL_SEAM => "Coal Seam".to_string(),
             metal => format!("{} Vein", item::METAL_NAMES[metal as usize % item::METALS]),
         }

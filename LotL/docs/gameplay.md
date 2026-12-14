@@ -759,3 +759,22 @@ treasure chamber need interactable objects in dungeons, which do not exist yet);
 dungeons' own drops (phase 6); a rotating safe wedge and gap walls are built from fans and
 rings, not true walls; real art (all stand-ins: Astronomer wears `seraph-knight`, Architect
 `void-herald`, anchors `arcane-elemental`); tuning by play.
+
+## Dungeon objectives (phase 5, protocol 63)
+
+A dungeon row may name an `objective`: a device row with `objective_secs`, and how many.
+When the dungeon opens they stand beside minion homes spread along the way in (by distance
+from the entrance), and the boss is sealed (untouchable, white ring) until every one is set
+right. A player sets one right by standing within 2 tiles and pressing the interact key
+(F): the same three-second work as an ore vein, with the same bar; walking off undoes it.
+Nothing is given and no tool is needed. A resident (bot) does not press keys: one within
+8 tiles for the objective's seconds sets it right. Objectives go when their boss dies.
+
+Shipped: Quarantine Sector has two Containment Controls; Dead Observatory three
+Instruments; Convergence none. Recorded 2026-12-14
+(`quarantine_sector_boss_is_sealed_until_both_controls_are_restored`): a 5,000 hit did
+nothing to Patient Zero while a control stood; leaving at 1.5 s restored nothing; after
+both were restored the same hit took 4,991.
+
+Not built: the Stargazer's optional treasure chamber, a counter on screen ("1 of 2"), and
+objectives of other kinds (escort, survive, collect). Not seen in a running game yet.

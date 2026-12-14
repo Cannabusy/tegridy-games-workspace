@@ -222,7 +222,8 @@
       "dropped_by": ["zombie-shambler", "zombie-cop", "zombie-soldier", "zombie-sprinter", "zombie-nurse"],
       "drop_per_1000": 15,
       "in_world": false,
-      "color": "#8FCB4A"
+      "color": "#8FCB4A",
+      "objective": {"device": "containment-control", "count": 2}
     },
     {
       "id": "dead-observatory",
@@ -238,7 +239,8 @@
       "dropped_by": ["necromancer", "bone-sorcerer", "dread-knight"],
       "drop_per_1000": 10,
       "in_world": false,
-      "color": "#6FA8FF"
+      "color": "#6FA8FF",
+      "objective": {"device": "observatory-instrument", "count": 3}
     },
     {
       "id": "convergence",
@@ -523,6 +525,8 @@
     {"id": "sentinel-eye", "name": "Sentinel Eye", "color": "#E0E060", "life_ticks": 450, "limit": 3, "fire": {"shot": "spell-spark", "shots": 1, "damage_pct": 60, "every_ticks": 20, "range": 9}},
     {"id": "infection-pool", "name": "Infection Pool", "color": "#70C030", "life_ticks": 240, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 30, "enemy": {"status": "poisoned", "secs": 3}}},
     {"id": "rift-tear", "name": "Rift Tear", "color": "#C040FF", "life_ticks": 900, "limit": 12, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 35}},
+    {"id": "containment-control", "name": "Containment Control", "color": "#FFD36A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "observatory-instrument", "name": "Instrument", "color": "#9AD8FF", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "mending-shrine", "name": "Mending Shrine", "color": "#40C080", "life_ticks": 300, "limit": 1, "pulse": {"every_ticks": 30, "radius": 5, "heal_pct": 200}}
   ],
   "forms": [

@@ -1008,7 +1008,7 @@ fn main() {
                 use lw_shared::item::{AT_BAG, AT_PACK};
                 if let Some(req) = stations.take_hovered(g) {
                     g.trade_req(link, &req);
-                } else if hud.hover.is_none() && gather::near(g).is_some() {
+                } else if hud.hover.is_none() && (gather::near(g).is_some() || gather::objective_near(g).is_some()) {
                     // By an ore vein or a fishing spot, with no item under the mouse: work it.
                     g.action(link, ACT_GATHER, 0, 0);
                 } else if let Some(at) = hud.hover {

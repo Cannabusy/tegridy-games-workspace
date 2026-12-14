@@ -366,3 +366,60 @@ fn the_slice_dungeons_open_with_their_casts() {
         }
     }
 }
+
+/// A dungeon's objective: the boss is sealed until every control is set right, each by
+/// standing at it with the interact key for its three seconds.
+#[test]
+fn quarantine_sector_boss_is_sealed_until_both_controls_are_restored() {
+    use lw_kernel::world::Command;
+    let content = Arc::new(Content::shipped());
+    let kind = content.dungeons.iter().position(|d| d.id == "quarantine-sector").unwrap() as u8;
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+    let at = w.terrain.realm();
+    assert!(w.open_instance(kind, at, 600, 0));
+    let inst = w.instances.iter().find(|i| i.open && i.dungeon == kind).copied().unwrap();
+    let boss = inst.first + inst.count - 1;
+    let id = w.add_character(Kind::Visitor, 1, 1);
+    w.set_online(id, true);
+    let controls = |w: &World| w.devices.iter().filter(|d| d.live && d.foe == boss).map(|d| d.pos).collect::<Vec<_>>();
+    assert_eq!(controls(&w).len(), 2);
+    let full = w.monsters[boss as usize].hp;
+    let mut restored = 0;
+    while let Some(&spot) = controls(&w).first() {
+        // Sealed: a hit does nothing.
+        w.step();
+        w.strike(boss, id, 5000);
+        assert_eq!((w.monsters[boss as usize].hp, w.monsters[boss as usize].state(&content, w.tick)), (full, 2));
+        // Walking off halfway through undoes the work; staying the three seconds does it.
+        let c = &mut w.chars[id as usize];
+        (c.pos, c.status) = (V2::new(spot.x + ONE, spot.y), [0; status::COUNT]);
+        c.status[status::INVINCIBLE as usize] = 600;
+        w.command(id, Command::Gather);
+        for _ in 0..45 {
+            w.step();
+        }
+        if restored == 0 {
+            w.chars[id as usize].pos = V2::new(spot.x + tiles(6), spot.y);
+            for _ in 0..60 {
+                w.step();
+            }
+            assert_eq!(controls(&w).len(), 2, "left early: nothing restored");
+            w.chars[id as usize].pos = V2::new(spot.x + ONE, spot.y);
+            w.command(id, Command::Gather);
+            for _ in 0..45 {
+                w.step();
+            }
+        }
+        for _ in 0..50 {
+            w.step();
+        }
+        restored += 1;
+        assert_eq!(controls(&w).len(), 2 - restored);
+    }
+    for _ in 0..5 {
+        w.step();
+    }
+    w.strike(boss, id, 5000);
+    println!("objective: 2 Containment Controls, 3 s each; Patient Zero sealed until both were restored, then a 5000 hit took {}", full - w.monsters[boss as usize].hp);
+    assert!(w.monsters[boss as usize].hp < full);
+}

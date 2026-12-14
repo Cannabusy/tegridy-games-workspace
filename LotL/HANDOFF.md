@@ -2255,3 +2255,13 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
   reports stages, adds, hazards, bullets; use it for every new boss.
 - `content::tests::removing_keeps_every_reference_true` removes `arcane-elemental`: no
   dungeon may list that enemy in `dropped_by`.
+
+### 2026-12-14: dungeon objectives (protocol 63)
+
+- `DeviceDef.objective` (secs), `DungeonDef.objective: Option<(device, count)>`,
+  `gather::OBJECTIVE` node kind. `World::place_objective`, `objective_near`, `World.sealed`
+  (filled in `devices_step`, read at the top of the monster pass). Placed in `open_instance`.
+- Player: `Command::Gather` by an objective (`kernel/src/gather.rs`). Residents: presence
+  within `RESIDENT_REACH` (8 tiles), counted in the device's `fire_cd`.
+- Client: `gather::objective_near/objective_progress`, tag and bar in `Draw::Device`; F now
+  also sends `ACT_GATHER` inside dungeons when an objective is in reach.

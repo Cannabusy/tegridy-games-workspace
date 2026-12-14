@@ -25,6 +25,7 @@ impl Gathering {
         (self.view, self.got) = (v, now);
         let node = Node { kind: v.kind, x: v.x, y: v.y };
         match v.state {
+            ga::DONE if v.kind == ga::OBJECTIVE => Some(("Done".to_string(), 0x9DFF7A)),
             ga::DONE => {
                 self.spent.insert((v.x, v.y), now + v.secs as f64);
                 let name = item::item(item::gear_of(v.item)).map_or(String::new(), |it| it.name());
@@ -61,6 +62,32 @@ pub fn near(g: &Game) -> Option<Node> {
         return None;
     }
     ga::nearest(&g.map, g.pos)
+}
+
+/// The dungeon objective (a device with `objective` seconds) you could set right from
+/// where you stand: its entity id.
+pub fn objective_near(g: &Game) -> Option<u16> {
+    if !g.alive() {
+        return None;
+    }
+    let me = (g.pos.x as f32 / lw_shared::fx::ONE as f32, g.pos.y as f32 / lw_shared::fx::ONE as f32);
+    let reach = ga::REACH as f32 / lw_shared::fx::ONE as f32;
+    g.devices
+        .iter()
+        .filter(|(_, e)| g.content.device(((e.bits >> 5) & 127) as u8).objective > 0)
+        .map(|(id, e)| {
+            let (x, y) = e.at(f64::MAX);
+            (*id, (x - me.0).powi(2) + (y - me.1).powi(2))
+        })
+        .filter(|&(_, d)| d <= reach * reach)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(id, _)| id)
+}
+
+/// How far through setting an objective right you are (0..1), if you are at it.
+pub fn objective_progress(g: &Game, now: f64) -> Option<f32> {
+    let v = &g.gathering.view;
+    (v.state == ga::WORKING && v.kind == ga::OBJECTIVE).then(|| ((now - g.gathering.got) / v.secs.max(1) as f64).clamp(0.0, 1.0) as f32)
 }
 
 pub fn icon_key(kind: u8) -> String {
