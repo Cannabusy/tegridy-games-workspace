@@ -2775,3 +2775,10 @@ Full list in `docs/main-chat-work-log.md` section 1; audit it before building on
 - `remove_enemy` follows `becomes`.
 - Real-damage runs: cleared by 5 of 6 parties. Region outside the dungeon not built (no danger 11
   ring yet); portal drops in Frostfang Reach.
+
+## 2026-12-14: lore and progression plan for danger 11-20 (docs only, from Austin's main chat)
+
+`docs/lore-and-progression-plan.md`: the story thread (the Architect's collection of broken
+worlds), recurring hidden touches (fragments, rare wanderers, paired boss drops, feat titles),
+and per-level enemies, skins, biomes and story beats for danger 11-20. A proposal for Austin;
+no UI text. Logged in `docs/main-chat-work-log.md` section 2.

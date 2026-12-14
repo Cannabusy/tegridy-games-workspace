@@ -1,0 +1,85 @@
+# Lore and progression plan, danger 11-20 (proposal, 2026-12-14)
+
+Austin, 2026-12-14 16:15 UTC: pick specific enemies, sprites and biomes for the harder levels
+from the art we have, add some lore dungeons and lore-tied drops, and let the game tell a real
+story through small hidden touches players find for themselves. His standing rule (2026-12-12)
+still holds: **no lore text in the UI**. The story is told by names, places, which enemies
+stand together, what they drop, rare spawns, feat titles and how a fight plays, never by
+paragraphs. Every pick here is a proposal for Austin to change; the dungeon names, bosses and
+mechanics are his (content-design-2026-12-14.md).
+
+## The thread that ties it together
+
+The game is already a multiverse: realms are fragments of other worlds (Terminus, Gehenna,
+Earth-404...), and Convergence at danger 20 is where they meet, built by **The Architect**.
+The plan reads the danger ladder as the Architect's collection, oldest world first:
+
+- Each dungeon is a world the Architect took, frozen at the moment it broke. What broke it is
+  its mechanic: the Grove before any city (the First Beast, the first thing copied), a kingdom
+  the night its king was killed (Crownless Keep), a duel that never ends (Deadman's Crossing),
+  a war machine left running (Blacksite), a clock stopped mid-tick (Broken Hour), a prison for
+  what could not be copied (Hollow Prison), the copies that came out wrong (Reflection), and
+  the world being erased to make room (Uncreation).
+- Climbing the danger levels walks the Architect's work forward in time. Players never read
+  this; they notice it: the same few names, objects and colours turn up in places that should
+  have nothing to do with each other.
+
+## Recurring touches (no text, found by players)
+
+- **The Architect's mark**: one recurring rare item family, "fragments" (a ring or charm per
+  lore dungeon, 1-3 in 1,000 from its boss) whose names chain together (Fragment of the Hunt,
+  of the Crown, of the Hour...). Wearing several says nothing; collecting them all earns a feat
+  with a title (proposed: **Cartographer**). Uses the feat and loot-table systems as they are.
+- **Rare wanderers**: one rare spawn per lore dungeon (a 1-in-40 chance a minion is replaced),
+  a single enemy that does not belong: a Dire Wolf pup in Crownless Keep's kennels, a Clockwork
+  Guard standing in Deadman's Crossing, a Reflection copy of the player's own class in Hollow
+  Prison. Needs a small engine addition (a rare-minion row on the dungeon), to be built and
+  tested like the rest.
+- **Boss drops that answer each other**: the Fallen King drops the Usurper's dagger, the
+  Usurper drops the King's signet; Marshal Graves drops the Hangman's rope and the Hangman the
+  Marshal's badge. Two players comparing bags find the story.
+- **Feat titles as the story's chapter names** (short, worn over the name): Wildborn, Kingmaker,
+  Last Draw, Decommissioned, Out of Time, Unbound, Original, Unwritten.
+- **Realm and region names** where the open world grows past danger 10 (owned by the main
+  thread's world work): each new ring named for the world its dungeon came from.
+
+## Danger 11-20 by dungeon
+
+Skins are ones in `content/skins.json` today (stand-ins where art is missing, listed in
+asset-mapping.md). Biomes are the region themes the open world already has
+(`zones::THEME_IDS`) until danger 11+ regions exist. **Lore dungeons** (marked L) carry a
+fragment, a rare wanderer and paired drops; the others carry one touch each.
+
+| Danger | Dungeon | Biome (outside) | Enemies (skin) | Miniboss / boss (skin) | Story beat | Touch |
+|---|---|---|---|---|---|---|
+| 11 | Primordial Grove (built) | wilds, frostlands portal | Dire Wolf (dire-wolf), Thornbeast (beast-boar), Wild Guardian (golem), Sky Predator (imp) | Ancient Stag (war-rhino) / The First Beast (dire-wolf, beast-brown-bear, imp) | The first thing the Architect copied | Fragment of the Hunt (to add); title Wildborn (built) |
+| 12 | Dead Observatory (built) | cursed-land | as built | as built | The one who saw the Architect coming | Fragment of the Stars (to add) |
+| 13 L | Crownless Keep | cursed-land | Fallen Knight (black-knight), Royal Archer (shade-archer), Grave Mage (skeleton-mage), Executioner (skeleton-berserker) | The Usurper (dread-knight) / The Fallen King (death-lord), spectral army of grave-knight adds | A kingdom on the night its king died | Paired drops King's signet / Usurper's dagger; rare wanderer Dire Wolf pup; title Kingmaker |
+| 14 L | Deadman's Crossing | dune-sea | Outlaw (bandit-shooter), Dead Gunslinger (class-gunslinger), Bounty Hunter (renegade-sniper), Spectral Deputy (zombie-officer) | The Hangman (renegade-hammer) / Marshal Graves (class-arbalest) | A duel at noon that repeats forever | Paired drops Marshal's badge / Hangman's rope; rare wanderer Clockwork Guard (hint of 16); title Last Draw |
+| 15 | Blacksite | dead-city | Operative (class-soldier), Suppressor (class-riot), Demolition Unit (zombie-hazmat), Assault Drone (arcane-elemental until drone art) | Project Cerberus (hellbeast) / Director Zero (renegade-commander) | A war machine nobody turned off | Title Decommissioned |
+| 16 L | Broken Hour | ruined-town | Temporal Echo (hero-* skins, faded), Clockwork Guard (iron-warden), Paradox Wraith (abyssal-shade), Time Fragment (arcane-elemental) | The Second Hand (seraph-knight) / The Timekeeper (void-herald) | The clock of a world stopped mid-tick | Fragment of the Hour; the Echoes wear the classes of players who died there that day (if cheap: last deaths' classes); title Out of Time |
+| 17 | Hollow Prison | hellscape | Bound Horror (pit-fiend), Chain Warden (abyssal-knight), Prison Construct (brimstone-colossus), Escaped Entity (void-herald) | The Jailer (ogre) / The Gatekeeper (brimstone-colossus) | What could not be copied | Rare wanderer: a Reflection copy; title Unbound |
+| 18 L | Reflection | frostlands (ice) | False Knight (class-knight), Mirror Mage (hero-mage), Hollow Copy (hero-* of the party's own classes), Fractured Beast (frost-bear) | The Doppelganger (hero skin of the strongest player in the room) / The False One (hero-samurai) | The copies that came out wrong | Fragment of the Mirror; title Original |
+| 19 | Uncreation | the Abyss's colours | Nullborn (abyssal-shade), Erased Soul (zombie-shambler, faded), Void Stalker (hellbeast), Reality Fragment (arcane-elemental) | The Oblivion Herald (void-herald) / The Unmaker (malgrath) | A world being erased to make room | Title Unwritten |
+| 20 | Convergence (built) | Abyss | as built | as built | Where the worlds meet; the Architect | Fragments complete: title Cartographer |
+
+Escalation across the ladder: more shots in the air (bullet budgets rise with danger), more
+phases and mechanics stacked per boss, objectives that ask more of a party (Grove: 3 roots;
+Keep: hold the throne room; Crossing: win a duel; Hour: stop the clocks in order; Prison: keep
+seals shut while fighting; Reflection: tell the copy from the real one; Uncreation: survive a
+shrinking arena), and loot tables that lean further into Untiered pieces and plans.
+
+## Order of work
+
+From the main chat, one dungeon a commit, each with tests, real-damage runs, docs and an entry
+in `main-chat-work-log.md`: 13 Crownless Keep, 14 Deadman's Crossing, 15 Blacksite, 16 Broken
+Hour, 17 Hollow Prison, 18 Reflection, 19 Uncreation; then the fragments and rare wanderers
+across 11-20; then the missing lower levels (1 Forgotten Hamlet, 6 Witchmire, 7 Bunker 17,
+8 Crimson Monastery). The danger 11+ open world (regions, populations) stays with the main
+thread's world work. Nothing is released without Austin's go.
+
+## Open for Austin
+
+- Fragments, rare wanderers and paired drops are proposals; say which to keep.
+- Real art for the stand-ins (asset-mapping.md "Primordial Grove stand-ins" and the table above).
+- Whether Reflection's copies may wear the players' own class looks (it is the strongest touch).

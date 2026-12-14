@@ -60,3 +60,12 @@ and a headless client joined and played 300 frames.
   blueprint `boss` or journey `boss` references either (editor only; the shipped pack is fine).
 - Numbers (health, damage, odds, forge costs) are Claude's provisional picks for Austin's tuning.
 - Not released: Austin decides when.
+
+## 2. Lore and progression plan for danger 11-20, 2026-12-14
+
+Austin (16:15 UTC) asked for specific enemies, sprites and biomes per level from the art we
+have, some lore dungeons with lore-tied drops, and hidden story touches. Written as
+`docs/lore-and-progression-plan.md` (a proposal; docs only, no code or content changed).
+Linked from docs/README.md and Register 3 item 14. Order of work from here: 13 Crownless Keep,
+14 Deadman's Crossing, 15 Blacksite, 16 Broken Hour, 17 Hollow Prison, 18 Reflection,
+19 Uncreation, then fragments and rare wanderers, then danger 1, 6, 7, 8.
