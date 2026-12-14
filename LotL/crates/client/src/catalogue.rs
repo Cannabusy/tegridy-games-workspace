@@ -281,7 +281,9 @@ pub fn write(art: &Art, content: &Content, dir: &Path) -> std::io::Result<usize>
         };
         let ring_stat = (it.slot == item::RING).then(|| STAT_NAMES[it.kind as usize]);
         rows.push(format!(
-            "{{\"n\":{n},\"code\":{},\"id\":{},\"ext\":{},\"variant\":{},\"name\":{},\"slot\":{},\"family\":{},\"tier\":{},\"tierNum\":{},\"untiered\":{},\"wearers\":{},\"describe\":{},\"stats\":{},\"lines\":{},\"extra\":{},\"sources\":{},\"price\":{price},\"shop\":{},\"maxGrade\":{grade},\"rarities\":{},\"variantOf\":{},\"ringStat\":{},\"iconKey\":{},\"iconSource\":{}}}",
+            "{{\"n\":{n},\"def\":{},\"key\":{},\"code\":{},\"id\":{},\"ext\":{},\"variant\":{},\"name\":{},\"slot\":{},\"family\":{},\"tier\":{},\"tierNum\":{},\"untiered\":{},\"wearers\":{},\"describe\":{},\"stats\":{},\"lines\":{},\"extra\":{},\"sources\":{},\"price\":{price},\"shop\":{},\"maxGrade\":{grade},\"rarities\":{},\"variantOf\":{},\"ringStat\":{},\"iconKey\":{},\"iconSource\":{}}}",
+            item::def_id(g),
+            q(&item::def_key(item::def_id(g)).unwrap_or_default()),
             q(&g.to_string()),
             it.id,
             it.mods.ext,

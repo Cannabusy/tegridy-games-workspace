@@ -2105,3 +2105,16 @@ stays in browser storage across rebuilds. `dev.bat` now builds `lotl` too. Headl
 - Known limits: Drunk sways the picture only, so the cursor's aim is up to 6 degrees off what is
   drawn while it lasts; the client still tests its own drawn bullets against walls by point.
   Homing, beams, Hexed and the temporal effects are not built (see roadmap).
+
+### 2026-12-14: item identity, first step: definition ids (no protocol change)
+
+- `shared/src/item.rs` "Item definitions": `DefId` (u32, 20 bits used), `def_id`, `def_gear`,
+  `def_key`, `all_defs` (466 designs). Layout and rules: ARCHITECTURE-SPEC.md section 3.3.
+  No id, save or packet changed.
+- Fixed on the way: `other_items()` listed each early stackable (potions, materials,
+  tinctures) once per id page, eight times in all, because their low byte is their whole id.
+  The admin "give an item" list and the catalogue no longer repeat them.
+- `lotl --item-catalogue` rows carry `def` and `key`.
+- Test recorded: `every_item_design_has_one_number_and_one_text_id` (466 designs, each one
+  number and one text id, plain copy leads back, rolls/style/stack size leave it unchanged).
+- Next for identity (phase 6 start): definitions as content, versions, instance ids, ledger.

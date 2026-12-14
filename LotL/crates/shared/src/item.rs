@@ -1224,7 +1224,8 @@ pub fn ut_for(class: u8) -> Vec<Gear> {
 /// Every item that is not gear (not worn), plain, in id order: keys, potions, tokens,
 /// materials, elixirs, coins.
 pub fn other_items() -> Vec<Gear> {
-    (1..=MAX_ID).map(gear_of).filter(|&g| item(g).is_some_and(|it| it.slot > RING && base(g) == it.id)).collect()
+    // A stackable's low byte is its whole id, so the same byte on a later page is the same item.
+    (1..=MAX_ID).filter(|&id| base(gear_of(id)) == id).map(gear_of).filter(|&g| item(g).is_some_and(|it| it.slot > RING && base(g) == it.id)).collect()
 }
 
 /// How lists of things sort: by id, then tier byte.
@@ -1239,6 +1240,74 @@ pub fn short_code(g: Gear) -> u32 {
 
 pub fn from_short_code(c: u32) -> Gear {
     gear_of(c as Id & MAX_ID) | ((c >> 11) as Gear & 0x1F) << EXT_AT
+}
+
+// ---- Item definitions --------------------------------------------------------------------
+//
+// docs/ARCHITECTURE-SPEC.md, "Item identity". A *definition* is one item design ("Steel
+// Sword", "FAMAS", an Untiered item); an *instance* is one owned copy, which adds its rolled
+// rarity, enchantments, ability style and stack count. A `Gear` holds both today; these
+// functions name the definition part, so saves, tools, the ledger and (later) content files
+// can refer to a design without knowing the bit layout.
+
+/// A definition's number: the 11-bit id, the 5-bit tier byte and, for weapons, the 4-bit
+/// variant. Twenty bits today. Stable for ever: never renumbered, never reused.
+pub type DefId = u32;
+
+/// Which design a slot's item is: everything about it that is not rolled or chosen.
+pub fn def_id(g: Gear) -> DefId {
+    // Coins and the first stackables keep an amount in the high bits: the id is all they are.
+    if page0_only(g as u8) {
+        return g as u8 as DefId;
+    }
+    let variant = match item(g) {
+        Some(it) if it.slot == WEAPON => (g >> VARIANT_AT & 15) as u32,
+        _ => 0,
+    };
+    short_code(g) | variant << 16
+}
+
+/// A plain copy of a design: Common, unenchanted, one of it.
+pub fn def_gear(d: DefId) -> Gear {
+    from_short_code(d & 0xFFFF) | ((d >> 16) as Gear & 15) << VARIANT_AT
+}
+
+/// A definition's text id, for content files, tools and logs: its family and its name, in
+/// lower case with dashes ("sword-steel-sword", "rifle-famas"). Unique (tested); a renamed
+/// item keeps its number, so the number is what is stored and this is what people read.
+pub fn def_key(d: DefId) -> Option<String> {
+    let it = item(def_gear(d))?;
+    let slug = |s: &str| {
+        let mut out = String::new();
+        for ch in s.chars() {
+            if ch.is_ascii_alphanumeric() {
+                out.push(ch.to_ascii_lowercase());
+            } else if !out.ends_with('-') && !out.is_empty() {
+                out.push('-');
+            }
+        }
+        out.trim_end_matches('-').to_string()
+    };
+    let family = it.kind_name();
+    let name = Item { mods: Mods { variant: if it.slot == WEAPON { it.mods.variant } else { 0 }, ..it.mods }, ..it }.name();
+    Some(match it.slot {
+        // A key's name is its dungeon's, which is content: here it is its number.
+        KEY => format!("key-{}", it.kind),
+        _ => format!("{}-{}", slug(family), slug(&name)),
+    })
+}
+
+/// Every definition there is: all gear (with weapon variants) and everything else.
+pub fn all_defs() -> Vec<DefId> {
+    let mut out: Vec<DefId> = Vec::new();
+    for g in all_gear() {
+        out.push(def_id(g));
+        if let Some(it) = item(g).filter(|it| it.slot == WEAPON && it.tier <= ID_TOP && it.mods.ext == 0) {
+            out.extend(variants_at(it.kind, it.tier).map(|v| def_id(g | (v as Gear) << VARIANT_AT)));
+        }
+    }
+    out.extend(other_items().into_iter().map(def_id));
+    out
 }
 
 /// Every plain piece of gear there is: each id, the T7-T10 (rings T4-T5) on the top ids, and
@@ -2439,5 +2508,49 @@ mod tests {
         let thrift = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 21, grade: 4 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 };
         let (cost, _) = ability_cost(1, ability(1, 0) | thrift.pack());
         assert_eq!(cost, crate::class::class(1).ability.cost * 80 / 100);
+    }
+
+    /// Item identity (docs/ARCHITECTURE-SPEC.md): a definition number names one design, a
+    /// plain copy of it leads back to the same number, rolls and style do not change it, and
+    /// every design has its own text id.
+    #[test]
+    fn every_item_design_has_one_number_and_one_text_id() {
+        let defs = all_defs();
+        assert!(defs.len() > 400, "{} designs", defs.len());
+        let mut numbers = std::collections::BTreeSet::new();
+        let mut keys = std::collections::BTreeMap::new();
+        for &d in &defs {
+            assert!(numbers.insert(d), "definition {d:#x} listed twice");
+            assert!(d < 1 << 20);
+            let g = def_gear(d);
+            let it = item(g).unwrap_or_else(|| panic!("definition {d:#x} is no item"));
+            assert_eq!(def_id(g), d, "{}", it.name());
+            let key = def_key(d).unwrap();
+            assert!(!key.is_empty() && key.is_ascii() && !key.contains(' '));
+            if let Some(other) = keys.insert(key.clone(), d) {
+                panic!("{key} names both {other:#x} and {d:#x}");
+            }
+        }
+        // What an owner rolls or chooses is the instance, not the design.
+        let gear = all_gear();
+        let find = |slot: u8, kind: &str, tier: u8| gear.iter().copied().find(|&g| item(g).is_some_and(|it| it.slot == slot && it.kind_name() == kind && it.tier == tier && it.mods.ext == 0)).unwrap();
+        let sword = find(WEAPON, "Sword", 3);
+        let rolled = sword | 3 << 8 | Mods { ench: { let mut e = [Ench::default(); MAX_ENCHANTS]; e[0] = Ench { kind: 1, grade: 2 }; e }, ..Mods::unpack(0) }.pack();
+        assert_ne!(rolled, sword);
+        assert_eq!(def_id(rolled), def_id(sword));
+        let orb = gear.iter().copied().find(|&g| item(g).is_some_and(|it| it.slot == ABILITY)).unwrap();
+        assert_eq!(def_id(orb | 2 << VARIANT_AT), def_id(orb), "an ability's style is the owner's choice");
+        // A weapon variant is another design; so is each tier.
+        let rifle = find(WEAPON, "Rifle", WEAPON_VARIANTS.iter().find(|e| WEAPON_KINDS[e.0 as usize] == "Rifle").unwrap().1);
+        let reskin = rifle | (variants_at(item(rifle).unwrap().kind, item(rifle).unwrap().tier).next().unwrap() as Gear) << VARIANT_AT;
+        assert_ne!(def_id(reskin), def_id(rifle));
+        assert_ne!(def_key(def_id(reskin)), def_key(def_id(rifle)));
+        let high = find(WEAPON, "Sword", 6) | 2 << EXT_AT;
+        assert_ne!(def_id(high), def_id(find(WEAPON, "Sword", 6)));
+        assert!(def_key(def_id(sword)).unwrap().starts_with("sword-"));
+        // A pile of coins is one design whatever it holds.
+        let coins = gear_of(COINS as Id);
+        assert_eq!(def_id(coins | 0xFFFF_FFFF << 8), def_id(coins));
+        println!("{} designs, e.g. {:?}", defs.len(), [sword, reskin, orb, high].map(|g| def_key(def_id(g)).unwrap()));
     }
 }

@@ -64,7 +64,7 @@ implementation lives, who owns it, what is decided, and how changes are merged.
 | Dev client pages | `crates/dev` (pages), `server/src/dev.rs` (server side) | dev-client.md | dev message ops | Items page: Merge item viewer into the dev client. Everything else: Rebuild classes and gear |
 | Economy (Market, Shop, prices, ledger) | `shared/src/town.rs`, `kernel/src/market.rs`, `exchange.rs` | economy.md | Market stackable list | Rebuild classes and gear |
 
-## 3. Item identity (decided 2026-12-14, not built yet)
+## 3. Item identity (decided 2026-12-14; definition ids built, instances not yet)
 
 Austin's requirement: separate **what an item is** from **which copy someone owns** and from
 **how it travels on the wire**.
@@ -82,7 +82,7 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
 
 | Property | Meaning | Where it lives |
 |---|---|---|
-| Definition id | The specific item design ("Event Horizon", "Steel Sword") | A stable text id (`sword-t3`, `ut-event-horizon`) plus a number, **16 bits**, allocated once and never reused |
+| Definition id | The specific item design ("Event Horizon", "Steel Sword") | A number (`item::DefId`, **20 bits** today, held in a u32), allocated once and never reused, plus a readable text id (`sword-steel-sword`, `rifle-famas`, `key-3`) for content files, tools and logs. See 3.3 |
 | Definition version | Bumped when a definition changes shape (not for number tuning) | On the definition; an instance stores the version it was made under |
 | Family id | Equipment classification (Sword, Skull, Plate, Ring) | A field of the definition, never derived from the name |
 | Item kind | The sub-kind shown to players (Drum, Hourglass, Beacon) | A field of the definition; does not affect who can wear it |
@@ -116,6 +116,32 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
   claimed in its header comment. Nobody builds a parallel item list, schema or id scheme. The
   item viewer and the dev client's Items page read the catalogue the game exports
   (`lotl --item-catalogue`) and write proposals (the review JSON), not game data.
+
+### 3.3 What is built (2026-12-14, `shared/src/item.rs` "Item definitions")
+
+- `item::DefId` (u32) is the definition number. Its layout is the existing ids, so no item
+  changed: bits 0-10 item id, bits 11-15 tier byte (T7-T10 on a family's T6 id, the untiered
+  item's number on its 8th id), bits 16-19 weapon variant (weapons only: a variant such as the
+  FAMAS has its own name, icon and shot, so it is its own design). Coins and the first
+  stackables are their low byte alone, whatever amount their `Gear` carries.
+- `item::def_id(gear)` gives the design of any `Gear`; rarity, enchantments, ability style
+  (the owner's choice at the altar) and stack size do not change it. `item::def_gear(def)`
+  gives a plain copy. `item::def_key(def)` gives the text id: family, then name, lower case
+  with dashes; keys are `key-<number>` because a key's name is its dungeon's. The number is
+  what gets stored; the text id may change when an item is renamed.
+- `item::all_defs()` lists every design: 466 today. The test
+  `every_item_design_has_one_number_and_one_text_id` checks each has one number, one text id,
+  and that a plain copy leads back to it. New items must keep it passing.
+- `lotl --item-catalogue` exports `def` and `key` for every row, so the dev client's Items
+  page and review files can refer to designs by them.
+- Capacity: a family has 5 bits of tier byte, so up to 31 untiered items on its 8th id and 25
+  spare steps above T10 on its T6 id. Austin's lifetime targets (42 untiered weapons over 14
+  families, 60 untiered abilities, 30 untiered armours) fit without spending ids. About 450
+  of 2,048 ids are used; the planned families (Axe, Hammer, Scythe, Shotgun) take 8 each.
+- Not built: definitions as content (`content/items.json`), definition versions, instance
+  ids and the ledger entries that use them. Those land at the start of phase 6 with the
+  migration above. Until then anything that needs to name a design uses `DefId`, never a raw
+  `Gear`, an icon key or a display name.
 
 ## 4. Other contracts
 
