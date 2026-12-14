@@ -926,6 +926,9 @@ whole power are used), and sources for the seventeen sets whose dungeons do not 
   (Divine, Untiered, pouch, bank token);
   best item decides. Brown bags last 2 min, every other colour 5 min (Austin 2026-12-13; knob `bag_secs` 120 is the brown time, others 2.5x). Only the owner is sent a bag.
 - **No gold drops from anything** (see [economy.md](economy.md)).
+- **Checking rates**: `tools/drop-calc` simulates any enemy's kills with this code. Its
+  `Sim::one_kill` mirrors `World::roll_loot`: change both together and run
+  `python tools/drop-calc/build.py --test` ([README](../tools/drop-calc/README.md)).
 
 ### Support earns loot (protocol 77)
 

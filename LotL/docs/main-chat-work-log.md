@@ -69,3 +69,13 @@ have, some lore dungeons with lore-tied drops, and hidden story touches. Written
 Linked from docs/README.md and Register 3 item 14. Order of work from here: 13 Crownless Keep,
 14 Deadman's Crossing, 15 Blacksite, 16 Broken Hour, 17 Hollow Prison, 18 Reflection,
 19 Uncreation, then fragments and rare wanderers, then danger 1, 6, 7, 8.
+
+## 3. Drop rate calculator, 2026-12-14
+
+Austin asked for a local tool to check loot without grinding. `tools/drop-calc/` (tools only,
+no game code or content changed): `python tools/drop-calc/build.py --test` compiles the
+game's loot code and content pack to WebAssembly and writes `tools/drop-calc/drop-calc.html`
+(not committed). `sim/src/lib.rs` `Sim::one_kill` mirrors `World::roll_loot`; its test
+`matches_the_real_world` compares it with kills in a real `World`. **To audit:** after any
+change to `roll_loot`, update `one_kill` and rerun `build.py --test`; after each new dungeon,
+rerun `build.py` so the page lists it. Limits: tools/drop-calc/README.md.
