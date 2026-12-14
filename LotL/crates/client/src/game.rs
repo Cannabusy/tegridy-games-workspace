@@ -358,6 +358,9 @@ pub struct Game {
     pub dummies: crate::dummies::Dummies,
     /// Ore veins and fishing spots: your work and the nodes spent for you.
     pub gathering: crate::gather::Gathering,
+    /// The account's permanent record, once asked for (`ACT_RECORD`), and how many came.
+    pub record: lw_shared::legacy::Legacy,
+    pub records: u32,
     /// Daily missions, the battle pass, the login calendar and the world event.
     pub journal: crate::missions::Journal,
 }
@@ -473,6 +476,8 @@ impl Game {
             workshop: Default::default(),
             dummies: Default::default(),
             gathering: Default::default(),
+            record: Default::default(),
+            records: 0,
             journal: Default::default(),
         })
     }
@@ -857,6 +862,12 @@ impl Game {
                 }
             }
             Some(&S_DPS) => self.dummies.on_message(b, arrival),
+            Some(&S_LEGACY) => {
+                if let Some(l) = lw_shared::legacy::Legacy::decode(b) {
+                    self.record = l;
+                    self.records += 1;
+                }
+            }
             Some(&S_GATHER) => {
                 if let Some((text, color)) = self.gathering.on_message(b, arrival) {
                     let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));

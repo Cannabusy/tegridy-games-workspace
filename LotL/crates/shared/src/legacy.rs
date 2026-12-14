@@ -91,6 +91,56 @@ impl Legacy {
         self.rev += 1;
     }
 
+    /// The wire form (`S_LEGACY`): `op, items (u16) x (design u32, count u16), bosses (u16) x
+    /// (kind u8, count u32), dungeons (u16) x (index u8, count u32), mastery (u32 per class)`.
+    pub fn encode(&self, op: u8, out: &mut Vec<u8>) {
+        out.push(op);
+        let n = self.items.len().min(u16::MAX as usize);
+        out.extend((n as u16).to_le_bytes());
+        for (d, c) in self.items.iter().take(n) {
+            out.extend(d.to_le_bytes());
+            out.extend(((*c).min(u16::MAX as u32) as u16).to_le_bytes());
+        }
+        for m in [&self.bosses, &self.dungeons] {
+            out.extend((m.len() as u16).to_le_bytes());
+            for (k, c) in m {
+                out.push(*k);
+                out.extend(c.to_le_bytes());
+            }
+        }
+        for m in self.mastery {
+            out.extend(m.to_le_bytes());
+        }
+    }
+
+    /// Reads `encode`'s bytes (with the op); `None` if they are cut short.
+    pub fn decode(b: &[u8]) -> Option<Legacy> {
+        let mut at = 1;
+        let mut take = |n: usize| -> Option<&[u8]> {
+            let s = b.get(at..at + n)?;
+            at += n;
+            Some(s)
+        };
+        let mut l = Legacy::default();
+        let n = u16::from_le_bytes(take(2)?.try_into().ok()?);
+        for _ in 0..n {
+            let e = take(6)?;
+            l.items.insert(u32::from_le_bytes(e[..4].try_into().ok()?), u16::from_le_bytes([e[4], e[5]]) as u32);
+        }
+        for which in 0..2 {
+            let n = u16::from_le_bytes(take(2)?.try_into().ok()?);
+            for _ in 0..n {
+                let e = take(5)?;
+                let c = u32::from_le_bytes(e[1..].try_into().ok()?);
+                if which == 0 { l.bosses.insert(e[0], c) } else { l.dungeons.insert(e[0], c) };
+            }
+        }
+        for m in l.mastery.iter_mut() {
+            *m = u32::from_le_bytes(take(4)?.try_into().ok()?);
+        }
+        Some(l)
+    }
+
     /// The `legacy=` save field (without the name): hex keys, decimal counts.
     pub fn save(&self) -> String {
         let mastery: Vec<String> = self.mastery.iter().map(|m| m.to_string()).collect();
@@ -133,6 +183,11 @@ mod tests {
         b.merge(&a);
         assert_eq!((b.items[&7], b.items[&0x1A3], b.bosses[&94], b.mastery[14], b.mastery[2]), (2, 2, 2, 12, 90));
         assert_eq!((mastery_rank(99), mastery_rank(100), mastery_rank(7_500)), (0, 1, 5));
+        let mut wire = Vec::new();
+        b.encode(0x27, &mut wire);
+        let got = Legacy::decode(&wire).unwrap();
+        assert_eq!((&got.items, &got.bosses, &got.dungeons, got.mastery), (&b.items, &b.bosses, &b.dungeons, b.mastery));
+        assert!(Legacy::decode(&wire[..wire.len() - 1]).is_none());
         // Junk is skipped, not fatal.
         assert!(Legacy::load("zz:1,:;;x").is_plain());
     }

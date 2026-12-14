@@ -28,10 +28,12 @@ pub struct PetFrame {
     meters: Vec<(u32, u32, u32)>,
     /// Each online visitor's gathering, once they have tried it.
     gathers: Vec<(u32, u32, u32)>,
+    /// Each online visitor's permanent record, for a few ticks after they ask for it.
+    legacies: Vec<(u32, u32, u32)>,
 }
 
 pub fn build(world: &World) -> PetFrame {
-    let mut f = PetFrame { gathers: vec![(0, 0, 0); world.chars.len()], at: vec![(0, 0, 0); world.pets.len()], shops: vec![(0, 0, 0); world.chars.len()], barters: vec![(0, 0, 0); world.chars.len()], journeys: vec![(0, 0, 0); world.chars.len()], meters: vec![(0, 0, 0); world.chars.len()], ..PetFrame::default() };
+    let mut f = PetFrame { legacies: vec![(0, 0, 0); world.chars.len()], gathers: vec![(0, 0, 0); world.chars.len()], at: vec![(0, 0, 0); world.pets.len()], shops: vec![(0, 0, 0); world.chars.len()], barters: vec![(0, 0, 0); world.chars.len()], journeys: vec![(0, 0, 0); world.chars.len()], meters: vec![(0, 0, 0); world.chars.len()], ..PetFrame::default() };
     let event = world.event_view();
     for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
         let rev = world.barter_rev_of(c.id);
@@ -57,6 +59,11 @@ pub fn build(world: &World) -> PetFrame {
             let from = f.bytes.len();
             view.encode(S_GATHER, &mut f.bytes);
             f.gathers[c.id as usize] = (rev, from as u32, (f.bytes.len() - from) as u32);
+        }
+        if let Some((rev, l)) = world.legacy_asked(c.id) {
+            let from = f.bytes.len();
+            l.encode(S_LEGACY, &mut f.bytes);
+            f.legacies[c.id as usize] = (rev, from as u32, (f.bytes.len() - from) as u32);
         }
         let w = world.workshop(c.id);
         let from = f.bytes.len();
@@ -122,6 +129,12 @@ impl PetFrame {
     /// A character's `/dps` meter message and its revision.
     pub fn meter(&self, ch: u32) -> Option<(u32, &[u8])> {
         let &(rev, at, len) = self.meters.get(ch as usize)?;
+        (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
+    }
+
+    /// A character's permanent record message and the number of the asking.
+    pub fn legacy(&self, ch: u32) -> Option<(u32, &[u8])> {
+        let &(rev, at, len) = self.legacies.get(ch as usize)?;
         (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
     }
 

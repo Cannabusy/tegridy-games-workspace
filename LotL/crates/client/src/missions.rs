@@ -138,14 +138,14 @@ fn wrap(font: &lw_draw::gfx::Font, s: &str, w: i32) -> Vec<String> {
     lines
 }
 
-fn bar(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, have: u32, need: u32, color: u32) {
+pub fn bar(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, have: u32, need: u32, color: u32) {
     c.fill(x, y, w, h, 0x07111A);
     let k = if need == 0 { 0 } else { (have.min(need) as i64 * (w - 2) as i64 / need as i64) as i32 };
     c.fill(x + 1, y + 1, k, h - 2, color);
     c.outline(x, y, w, h, LINE);
 }
 
-fn frame(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
+pub fn frame(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
     c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
     c.fill(x, y, w, h, PANEL);
     c.outline(x, y, w, h, LINE);
@@ -162,21 +162,30 @@ pub struct Windows {
     /// The pass window's tab: false the pass, true the calendar; and its page of ten tiers.
     calendar: bool,
     page: usize,
+    /// The account's record (Esc menu).
+    pub record: crate::record::Window,
 }
 
 impl Windows {
     pub fn any(&self) -> bool {
-        self.missions || self.pass
+        self.missions || self.pass || self.record.open
     }
 
     pub fn space(&mut self) {
         self.missions = !self.missions;
+        self.record.open = false;
     }
 
     pub fn open_pass(&mut self, calendar: bool) {
         self.pass = true;
         self.calendar = calendar;
         self.missions = false;
+        self.record.open = false;
+    }
+
+    pub fn open_record(&mut self) {
+        (self.missions, self.pass) = (false, false);
+        self.record.open = true;
     }
 
     /// Esc closes a window. True if it did.
@@ -184,6 +193,7 @@ impl Windows {
         let was = self.any();
         self.missions = false;
         self.pass = false;
+        self.record.open = false;
         was
     }
 
@@ -195,7 +205,7 @@ impl Windows {
         let vh = c.h as i32;
         if !near(g) {
             self.missions = false;
-        } else if !self.missions && !self.pass {
+        } else if !self.any() {
             let p = "Space   Speak to the Wayfinder";
             let tw = art.body.width(p) + 28;
             let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
@@ -207,6 +217,9 @@ impl Windows {
         }
         if self.pass {
             over |= self.pass_window(c, art, g, ev, view_w, now, &mut out);
+        }
+        if self.record.open {
+            over |= self.record.frame(c, art, g, ev, view_w, now);
         }
         (out, over)
     }

@@ -1008,6 +1008,9 @@ pub struct World {
     pub journeys: Vec<crate::journey::Journey>,
     /// Each account's permanent record (`legacy.rs`), held by its playing character.
     pub legacies: Vec<crate::legacy::Legacy>,
+    /// Who asked to see their record, how many times and at which tick (`ask_legacy`): the
+    /// server sends it for a few ticks after. Not saved.
+    pub legacy_asks: Vec<(u32, u32)>,
     /// Today, as the server's clock says (UTC days since 1970; 0 until it says), and the
     /// holiday season it falls in.
     pub today: u32,
@@ -1385,6 +1388,7 @@ impl World {
             spent_nodes: Default::default(),
             journeys: Vec::new(),
             legacies: Vec::new(),
+            legacy_asks: Vec::new(),
             today: 0,
             season: 0,
             event: Default::default(),
@@ -4079,6 +4083,23 @@ impl World {
     /// An account's permanent record (`legacy.rs`); empty if it has none yet.
     pub fn legacy(&self, id: u32) -> crate::legacy::Legacy {
         self.legacies.get(id as usize).cloned().unwrap_or_default()
+    }
+
+    /// A player opened their record: the server sends it (`legacy_asked`).
+    pub fn ask_legacy(&mut self, id: u32) {
+        if self.legacy_asks.len() <= id as usize {
+            self.legacy_asks.resize(id as usize + 1, (0, 0));
+        }
+        let a = &mut self.legacy_asks[id as usize];
+        *a = (a.0.wrapping_add(1).max(1), self.tick);
+    }
+
+    /// The record to send to `id` now, with the number of the asking: only for a few ticks
+    /// after they asked, so a large collection is not written out every tick.
+    pub fn legacy_asked(&self, id: u32) -> Option<(u32, &crate::legacy::Legacy)> {
+        static EMPTY: std::sync::OnceLock<crate::legacy::Legacy> = std::sync::OnceLock::new();
+        let &(n, at) = self.legacy_asks.get(id as usize)?;
+        (n != 0 && self.tick.wrapping_sub(at) <= 8).then(|| (n, self.legacies.get(id as usize).unwrap_or_else(|| EMPTY.get_or_init(Default::default))))
     }
 
     pub(crate) fn legacy_mut(&mut self, id: u32) -> &mut crate::legacy::Legacy {

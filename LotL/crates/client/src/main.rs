@@ -29,6 +29,7 @@ mod gather;
 mod prestige;
 mod insurance;
 mod missions;
+mod record;
 mod audio;
 mod barter;
 mod assets;
@@ -830,6 +831,16 @@ fn main() {
                             journeys.space();
                         }
                         (mv, None)
+                    } else if let Some(tab) = want.strip_prefix("record") {
+                        // "record", "record:bosses", "record:mastery"; "+demo" shows a full one.
+                        if !journeys.record.open {
+                            journeys.open_record();
+                            journeys.record.show(tab);
+                        }
+                        if tab.ends_with("+demo") {
+                            (g.record, g.records) = (record::demo(&g.content), 1);
+                        }
+                        (None, None)
                     } else if want.starts_with("insurance") {
                         let mv = insurance::visit(g);
                         if mv.is_none() && !insure.open && want == "insurance" {
@@ -1018,6 +1029,9 @@ fn main() {
             for (op, a, b) in asks {
                 g.action(link, ACT_JOURNEY + op, a, b);
             }
+            if journeys.record.wants(now) {
+                g.action(link, ACT_RECORD, 0, 0);
+            }
             hud.busy |= over_journey;
             stations.worn_hover = hud.hover.filter(|&at| at < lw_shared::item::AT_PACK);
             stations.pack_hover = hud.hover.filter(|&at| (lw_shared::item::AT_PACK..lw_shared::item::AT_BAG).contains(&at)).map(|at| at - lw_shared::item::AT_PACK);
@@ -1077,6 +1091,10 @@ fn main() {
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
                 stations.open_gold();
+            }
+            if page == ui::Page::Record {
+                journeys.open_record();
+                page = ui::Page::Closed;
             }
             if matches!(page, ui::Page::Pass | ui::Page::Calendar) {
                 journeys.open_pass(page == ui::Page::Calendar);

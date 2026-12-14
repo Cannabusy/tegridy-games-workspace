@@ -757,7 +757,8 @@ adds everything up and loses nothing). Saved in the character line as `legacy=`.
   kills on the record, 34 Knight mastery points and none for any other class, and 11 gear
   designs found from 11 drops; the record read back from its save text unchanged, and moved
   whole to the account's next character.
-- Open: nothing shows it to the player yet (no window, nothing on the wire); known drop
+- The **Record** window (Esc menu, protocol 68) shows it: Collection (found gear designs with counts), Bosses (bosses slain, dungeons cleared), Mastery (rank per class). The client asks (`ACT_RECORD`), the server answers (`S_LEGACY`). Mastery ranks give nothing yet.
+- Open: known drop
   sources, set and dimension collections, milestones, titles and achievements; mastery from
   class challenges; first-acquisition as distinct from found.
 

@@ -52,6 +52,17 @@ fn bosses_drops_and_mastery_go_on_the_record_and_follow_the_account() {
     let moved = w.legacy(next);
     assert!(w.legacy(id).is_plain());
     assert_eq!((&moved.items, &moved.bosses, moved.mastery), (&l.items, &l.bosses, l.mastery));
+    // The record is only written out for a few ticks after it is asked for.
+    assert!(w.legacy_asked(next).is_none());
+    w.ask_legacy(next);
+    let (n, sent) = w.legacy_asked(next).unwrap();
+    assert_eq!((n, &sent.bosses), (1, &l.bosses));
+    for _ in 0..12 {
+        w.step();
+    }
+    assert!(w.legacy_asked(next).is_none());
+    w.ask_legacy(next);
+    assert_eq!(w.legacy_asked(next).unwrap().0, 2);
     // Moving again from the emptied one changes nothing.
     w.move_purse(id, next);
     assert_eq!(w.legacy(next).bosses, l.bosses);

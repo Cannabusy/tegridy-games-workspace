@@ -1842,6 +1842,8 @@ pub enum Page {
     /// Not pages: they open the battle pass window (or its calendar) and close the menu.
     Pass,
     Calendar,
+    /// As those: opens the Record window.
+    Record,
 }
 
 thread_local! {
@@ -1920,7 +1922,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
     let mut act = None;
     match *page {
         Page::Main => {
-            let items = ["Resume", "Settings", "Shop", "Battle pass", "Login calendar", "Switch character", "Log out", "Quit game"];
+            let items = ["Resume", "Settings", "Shop", "Battle pass", "Login calendar", "Record", "Switch character", "Log out", "Quit game"];
             let ph = 50 + items.len() as i32 * 38;
             let y = (h - ph) / 2;
             skin::panel(c, x, y, w, ph);
@@ -1933,8 +1935,9 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                         2 => *page = Page::Shop,
                         3 => *page = Page::Pass,
                         4 => *page = Page::Calendar,
-                        5 => act = Some(MenuAct::SwitchCharacter),
-                        6 => act = Some(MenuAct::Logout),
+                        5 => *page = Page::Record,
+                        6 => act = Some(MenuAct::SwitchCharacter),
+                        7 => act = Some(MenuAct::Logout),
                         _ => act = Some(MenuAct::Quit),
                     }
                 }
@@ -2169,7 +2172,7 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 *page = Page::Main;
             }
         }
-        Page::Closed | Page::Pass | Page::Calendar => {}
+        Page::Closed | Page::Pass | Page::Calendar | Page::Record => {}
     }
     act
 }

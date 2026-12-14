@@ -81,6 +81,7 @@ struct Conn {
     journey_rev: Option<u32>,
     dps_rev: u32,
     gather_rev: u32,
+    legacy_rev: u32,
     /// The player-to-player trade state last sent.
     barter_rev: u32,
     /// The realms' map revision last sent (`S_REALMS`; none yet: `None`).
@@ -167,6 +168,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 journey_rev: None,
                 dps_rev: 0,
                 gather_rev: 0,
+                legacy_rev: 0,
                 barter_rev: 0,
                 map_rev: None,
                 live_rev: None,
@@ -220,6 +222,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     c.journey_rev = None;
                     c.dps_rev = 0;
                     c.gather_rev = 0;
+                    c.legacy_rev = 0;
                     c.barter_rev = 0;
                     c.map_rev = None;
                     c.live_rev = None;
@@ -301,6 +304,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.gather(ch)) {
                     if rev != c.gather_rev {
                         c.gather_rev = rev;
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+                // The account's record: once for each time it is asked for.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.legacy(ch)) {
+                    if rev != c.legacy_rev {
+                        c.legacy_rev = rev;
                         ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
                     }
                 }

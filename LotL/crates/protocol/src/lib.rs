@@ -17,7 +17,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 67;
+pub const PROTOCOL: u8 = 68;
 
 // Client to server.
 /// Retired: joining by name alone, before accounts. Servers refuse it as another version.
@@ -73,6 +73,9 @@ pub const S_DPS: u8 = 0x25;
 /// The player's gathering at an ore vein or fishing spot, sent when it changes: `S_GATHER`,
 /// then `lw_shared::gather::View::encode`.
 pub const S_GATHER: u8 = 0x26;
+/// The account's permanent record (collection log, bosses, dungeons, class mastery), sent
+/// when the player asks (`ACT_RECORD`): `lw_shared::legacy::Legacy::encode`.
+pub const S_LEGACY: u8 = 0x27;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
@@ -106,6 +109,8 @@ pub const ACT_SPLIT: u8 = 7;
 pub const ACT_INSURE: u8 = 8;
 /// Work the ore vein or fishing spot you stand by (F).
 pub const ACT_GATHER: u8 = 9;
+/// Ask for the account's permanent record (`S_LEGACY`): the Record window does, when open.
+pub const ACT_RECORD: u8 = 10;
 pub const SPLIT_AMOUNTS: [i64; 6] = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;

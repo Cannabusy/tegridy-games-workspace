@@ -2352,3 +2352,19 @@ Whole workspace `cargo test --release --no-fail-fast`: all passed.
   seen in a headless screenshot and fixed). The Brew tab was seen in a screenshot; the Cook
   tab was not (headless cannot click it). No new food items: cooking makes the existing
   consumables, so fish have a use without new ids.
+
+### 2026-12-14: phase 7: the Record window (protocol 68)
+
+- Wire: `S_LEGACY` 0x27 (`Legacy::encode/decode`), asked for with `ACT_RECORD` 10. The
+  server writes a record out only for 8 ticks after an asking (`World::ask_legacy`,
+  `legacy_asked`; `petframe.rs` `legacies`; `net.rs` `legacy_rev` = the number of the asking),
+  so a big collection is not encoded every tick. The client asks on opening and every 4 s.
+- Client: `crates/client/src/record.rs`, opened from the Esc menu ("Record"), part of
+  `missions::Windows` so only one window is open at a time. Tabs: Collection (found gear
+  designs with counts, 84 a page, name of the hovered one at the foot), Bosses (bosses slain,
+  dungeons cleared), Mastery (rank and progress per playable class).
+- Headless: `--station record`, `record:bosses`, `record:mastery`; add `+demo` for a filled
+  record drawn by the client alone (`record::demo`). All three tabs were seen in
+  screenshots with the demo; the plain one showed the server's answer for a new account
+  (0 found). Nobody has earned a real record in a running game and looked at it.
+- Mastery still gives nothing: ranks are shown only.

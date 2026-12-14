@@ -1,0 +1,187 @@
+//! The Record window (Esc menu): the account's permanent record, which outlives every
+//! character: the collection log, bosses slain and dungeons cleared, and class mastery.
+//!
+//! The record is the server's (`lw_shared::legacy`); the window asks for it when it opens
+//! and again every few seconds while it stays open (`ACT_RECORD`, answered by `S_LEGACY`).
+
+use crate::assets::Art;
+use crate::game::Game;
+use crate::missions::{bar, frame};
+use crate::ui::{button, clip_text, inside, FROST, HAZE, LINE, MUTE, PANEL_2, SOFT};
+use lw_draw::gfx::{Canvas, Look};
+use lw_draw::platform::Events;
+use lw_shared::class;
+use lw_shared::item;
+use lw_shared::legacy::{mastery_rank, MASTERY_RANKS};
+
+const GOLD: u32 = 0xFFD36A;
+const TABS: [&str; 3] = ["Collection", "Bosses", "Mastery"];
+/// Seconds between askings while the window is open.
+const ASK_EVERY: f64 = 4.0;
+const COLS: usize = 12;
+const ROWS: usize = 7;
+const LINES: usize = 14;
+
+#[derive(Default)]
+pub struct Window {
+    pub open: bool,
+    tab: usize,
+    page: usize,
+    asked: Option<f64>,
+    /// How many designs there are, counted once.
+    designs: usize,
+}
+
+impl Window {
+    /// Whether to ask the server for the record now.
+    pub fn wants(&mut self, now: f64) -> bool {
+        if !self.open {
+            self.asked = None;
+            return false;
+        }
+        if self.asked.is_some_and(|at| now - at < ASK_EVERY) {
+            return false;
+        }
+        self.asked = Some(now);
+        true
+    }
+
+    /// Headless: pick the tab by name (":bosses", ":mastery").
+    pub fn show(&mut self, tab: &str) {
+        self.tab = if tab.starts_with(":bosses") { 1 } else if tab.starts_with(":mastery") { 2 } else { 0 };
+    }
+
+    /// Draws the window. True while the mouse is over it.
+    pub fn frame(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, _now: f64) -> bool {
+        let (small, body) = (&art.small, &art.body);
+        let (w, h) = (640, 476);
+        let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 10);
+        if frame(c, art, ev, x, y, w, h, "Record", GOLD) {
+            self.open = false;
+        }
+        let tw = 110;
+        for (k, name) in TABS.iter().enumerate() {
+            let tx = x + w - 60 - (TABS.len() - k) as i32 * (tw + 6);
+            let on = self.tab == k;
+            c.fill(tx, y + 10, tw, 24, if on { 0x1A2A38 } else { PANEL_2 });
+            c.outline(tx, y + 10, tw, 24, if on { GOLD } else { LINE });
+            c.text(small, tx + (tw - small.width(name)) / 2, y + 14, name, if on { FROST } else { MUTE });
+            if ev.click && inside(ev, tx, y + 10, tw, 24) {
+                (self.tab, self.page) = (k, 0);
+            }
+        }
+        let top = y + 48;
+        let foot = y + h - 38;
+        if g.records == 0 {
+            c.text(small, x + 14, top, "Loading", MUTE);
+            return inside(ev, x, y, w, h);
+        }
+        let l = &g.record;
+        let pages = match self.tab {
+            0 => {
+                if self.designs == 0 {
+                    // Only gear goes on the log (`World::drop_item`).
+                    self.designs = item::all_defs().into_iter().filter(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.slot <= item::RING)).count();
+                }
+                c.text(body, x + 14, top, &format!("{} / {}", l.items.len(), self.designs), FROST);
+                bar(c, x + 130, top + 6, 220, 12, l.items.len() as u32, self.designs as u32, GOLD);
+                let per = COLS * ROWS;
+                let pages = l.items.len().div_ceil(per).max(1);
+                self.page = self.page.min(pages - 1);
+                let (cell, gx, gy) = (50, x + 20, top + 30);
+                let mut hover = None;
+                for (k, (&d, &n)) in l.items.iter().skip(self.page * per).take(per).enumerate() {
+                    let (cx, cy) = (gx + (k % COLS) as i32 * cell, gy + (k / COLS) as i32 * cell);
+                    let hot = inside(ev, cx, cy, 44, 44);
+                    crate::skin::slot(c, cx, cy, 44, 44, hot);
+                    let gear = item::def_gear(d);
+                    if let Some(sprite) = art.icon(gear) {
+                        c.blit_scaled(sprite, cx + 22, cy + 22, 34.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
+                    }
+                    if n > 1 {
+                        let t = if n > 999 { "999+".to_string() } else { n.to_string() };
+                        c.text(small, cx + 42 - small.width(&t), cy + 28, &t, SOFT);
+                    }
+                    if hot {
+                        hover = item::item(gear).map(|it| it.name());
+                    }
+                }
+                if let Some(name) = hover {
+                    c.text(small, x + 14, foot + 6, &clip_text(small, &name, w - 260), FROST);
+                }
+                pages
+            }
+            1 => {
+                let half = (w - 40) / 2;
+                let bosses: Vec<(String, u32)> = l.bosses.iter().map(|(&k, &n)| (g.content.monster(k).name.clone(), n)).collect();
+                let dungeons: Vec<(String, u32)> = l.dungeons.iter().filter_map(|(&k, &n)| Some((g.content.dungeons.get(k as usize)?.name.clone(), n))).collect();
+                let pages = bosses.len().max(dungeons.len()).div_ceil(LINES).max(1);
+                self.page = self.page.min(pages - 1);
+                for (col, (title, rows)) in [("Bosses slain", &bosses), ("Dungeons cleared", &dungeons)].into_iter().enumerate() {
+                    let cx = x + 14 + col as i32 * (half + 12);
+                    let total: u64 = rows.iter().map(|r| r.1 as u64).sum();
+                    c.text(small, cx, top, title, SOFT);
+                    let t = total.to_string();
+                    c.text(small, cx + half - small.width(&t) - 8, top, &t, GOLD);
+                    for (k, (name, n)) in rows.iter().skip(self.page * LINES).take(LINES).enumerate() {
+                        let ry = top + 24 + k as i32 * 24;
+                        c.fill(cx, ry, half, 22, PANEL_2);
+                        c.outline(cx, ry, half, 22, LINE);
+                        let t = n.to_string();
+                        c.text(small, cx + 8, ry + 3, &clip_text(small, name, half - 70), FROST);
+                        c.text(small, cx + half - small.width(&t) - 8, ry + 3, &t, HAZE);
+                    }
+                }
+                pages
+            }
+            _ => {
+                let half = (w - 40) / 2;
+                for (k, &id) in class::PLAYABLE.iter().enumerate() {
+                    let (cx, ry) = (x + 14 + (k / 10) as i32 * (half + 12), top + (k % 10) as i32 * 36);
+                    let points = l.mastery[id as usize % class::CLASS_COUNT];
+                    let rank = mastery_rank(points) as usize;
+                    c.fill(cx, ry, half, 32, PANEL_2);
+                    c.outline(cx, ry, half, 32, if rank == MASTERY_RANKS.len() { GOLD } else { LINE });
+                    c.text(small, cx + 8, ry + 2, &clip_text(small, class::class(id).name, 120), if points > 0 { FROST } else { MUTE });
+                    let t = format!("Rank {rank}");
+                    c.text(small, cx + half - small.width(&t) - 8, ry + 2, &t, if rank > 0 { GOLD } else { MUTE });
+                    let (from, to) = (if rank == 0 { 0 } else { MASTERY_RANKS[rank - 1] }, MASTERY_RANKS.get(rank).copied());
+                    match to {
+                        Some(to) => bar(c, cx + 8, ry + 20, half - 16, 8, points - from, to - from, HAZE),
+                        None => bar(c, cx + 8, ry + 20, half - 16, 8, 1, 1, GOLD),
+                    }
+                }
+                1
+            }
+        };
+        if pages > 1 {
+            let t = format!("{} / {pages}", self.page + 1);
+            c.text(small, x + w - 150 - small.width(&t) / 2, foot + 6, &t, SOFT);
+            if button(c, small, ev, x + w - 230, foot, 44, 26, "<", self.page > 0) {
+                self.page -= 1;
+            }
+            if button(c, small, ev, x + w - 114, foot, 44, 26, ">", self.page + 1 < pages) {
+                self.page += 1;
+            }
+        }
+        inside(ev, x, y, w, h)
+    }
+}
+
+/// A well-filled record, for looking at the window without playing for it (headless only).
+pub fn demo(content: &lw_shared::content::Content) -> lw_shared::legacy::Legacy {
+    let mut l = lw_shared::legacy::Legacy::default();
+    for (k, d) in item::all_defs().into_iter().enumerate().filter(|(k, _)| k % 3 != 1).take(200) {
+        l.items.insert(d, 1 + (k as u32 * 7) % 23 * (k as u32 % 4 / 3 * 60 + 1));
+    }
+    for (k, m) in content.monsters.iter().enumerate().filter(|(_, m)| m.boss).take(40) {
+        l.bosses.insert(k as u8, 3 + k as u32 * 11 % 400 + m.name.len() as u32);
+    }
+    for k in 0..content.dungeons.len() {
+        l.dungeons.insert(k as u8, 1 + k as u32 * 37 % 90);
+    }
+    for (k, &id) in class::PLAYABLE.iter().enumerate() {
+        l.mastery[id as usize] = [0, 40, 250, 900, 2_000, 5_000, 9_000][k % 7];
+    }
+    l
+}
