@@ -2588,4 +2588,7 @@ docs/asset-mapping.md "Food icons".
   the change happens at the phase's opening and the new row's phases run from the next
   tick; undone on a rested fight, a respawn, a reopened pocket, or a cold monster.
 - The real-damage table in gameplay.md was run again (Quarantine 4 of 6, Observatory 6 of 6).
+- Convergence pass 3: attack damage of rift-guardian, convergent-entity, world-fragment,
+  architects-hand and the-arbiter times 0.8 (enemies.json); bots clear it for the first time
+  (mixed eight). `dungeon_runs.rs` asserts one clear.
 

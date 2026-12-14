@@ -164,5 +164,6 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
     // Four since the minibosses and Patient Zero got stagger meters (protocol 84); it was
     // two for a moment, after a dash stopped making a Samurai untouchable (protocol 83).
     assert!(of("quarantine-sector").iter().filter(|o| o.cleared).count() >= 3, "Quarantine Sector falls to parties of four and more");
+    assert!(of("convergence").iter().any(|o| o.cleared), "the pinnacle falls to the largest party at least");
     assert!(of("dead-observatory").iter().filter(|o| o.cleared).count() >= 4, "the Dead Observatory is cleared about as often as its peer");
 }

@@ -1175,8 +1175,8 @@ means the boss died by a blow.
 | **Quarantine Sector** (tier 4) | dead 52 s, 98% | dead 42 s, 79% | cleared 66 s, 1 | cleared 41 s, 1 | cleared 50 s, 0 | cleared 61 s, 3 |
 | Riftbloom Hollow (tier 10, older) | cleared 70 s, 0 | dead 18 s | dead 23 s | cleared 35 s, 0 | cleared 20 s, 1 | cleared 27 s, 0 |
 | **Dead Observatory** (danger 12) | cleared 160 s, 0 | cleared 81 s, 0 | cleared 98 s, 3 | cleared 49 s, 0 | cleared 61 s, 0 | cleared 62 s, 1 |
-| **Convergence** (danger 20) | dead 33 s | dead 77 s, 79% | 4 dead 1 fled 111 s, 81% | dead 51 s, 80% | dead 44 s, 88% | 7 dead 1 fled 151 s, 44% |
-| Convergence, everyone in their class set | | | 3 dead 1 fled 161 s, 56% | dead 32 s, 100% | dead 51 s, 88% | |
+| **Convergence** (danger 20) | fled 106 s, 82% | dead 67 s, 80% | 2 dead 2 fled 171 s, 4% | dead 38 s, 91% | dead 110 s, 53% | **cleared 126 s, 6 deaths** |
+| Convergence, everyone in their class set | | | dead 97 s, 82% | dead 49 s, 80% | dead 164 s, 53% | |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: the other
 three played on and cleared it at 87 s with one left standing. Every party set the
@@ -1184,13 +1184,19 @@ objectives right.
 
 Read as measured (protocol 84): Quarantine Sector is cleared by every party of four or more
 (4 of 6; its older peer 5 of 6) and the Dead Observatory by all six (its peer 4 of 6).
-**Convergence is not cleared by any of these parties**; the best got its boss to 44%. It is
-the pinnacle, but that is a measurement, not a verdict.
+**Convergence is cleared once in nine runs**: by the mixed eight, with six deaths; the
+mixed four got the Architect to 4%. That is about where a pinnacle should sit for parties
+that cannot dodge, but it is a measurement, not a verdict. The same parties in class sets do
+worse (the sets' armour counts as tier 8).
 
 How the table moved: protocol 83 took away the two seconds of Invincible a dash gave by
 mistake, and Quarantine fell to 2 of 6 (the melee four, with its Samurai, died at 17%).
 Protocol 84 gave the Carrier, the Stargazer, the Arbiter and Patient Zero stagger meters
 (below): burst damage now buys the party two seconds, and both dungeons went up.
+Convergence had never been cleared: the trace showed the whole cast fighting inside fifteen
+seconds and characters dying with thirty potions unused, so the attacks of its four
+ordinary enemies and the Arbiter do a fifth less now (enemies.json). The Architect is as
+the outline has it.
 
 What the first runs found, and what was changed (the first table, before any fix, had the
 slice dungeons cleared once in eighteen runs):
