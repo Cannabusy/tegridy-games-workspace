@@ -750,7 +750,7 @@ fn main() {
     };
     let mut dangers = Vec::new();
     for d in 1..=cfg::MAX_TIER {
-        let ring = (d as usize).clamp(1, 10) - 1;
+        let ring = d as usize - 1;
         let (h, o, e) = DROPS[d as usize - 1];
         let mut bm = [0u64; 3];
         for i in 0..20_000u64 {
@@ -783,7 +783,7 @@ fn main() {
             "gear_tier_for" => item::gear_tier_for(d), "ability_tier_for_that" => item::ability_tier_for(item::gear_tier_for(d)), "ring_tier_for_that" => item::ring_tier_for(item::gear_tier_for(d)),
             "max_enchant_grade_at_that_tier" => item::max_grade(item::gear_tier_for(d)),
             "ordinary_gear_drop_pct" => item::GEAR_DROP_PCT[ring], "ordinary_potion_drop_pct" => item::POTION_DROP_PCT[ring],
-            "drop_pct_note" => if d > 10 { "GEAR_DROP_PCT / POTION_DROP_PCT have 10 entries; rings 11-20 use ring 10's (World::roll_loot clamps)" } else { "" },
+            "drop_pct_note" => if d > 10 { "loot::RINGS row (explicit since 2026-12-15); rings 11-20 carry ring 10's chances, as the old clamp gave them, until Austin sets them" } else { "loot::RINGS row" },
             "material_drop_pct" => obj!{"herb" => h, "ore" => o, "essence" => e},
             "boss_material_mean_sampled" => obj!{"herb" => bm[0] as f64 / 20_000.0, "ore" => bm[1] as f64 / 20_000.0, "essence" => bm[2] as f64 / 20_000.0, "samples" => 20_000u32},
             "egg_chance_per_10000" => obj!{"normal" => pet::egg_chance(d, false), "boss" => pet::egg_chance(d, true)},
@@ -954,7 +954,7 @@ fn main() {
                 obj!{"id" => "event_boss_extra", "kind" => "guaranteed_plus_independent", "applies" => "world event boss (event 1) or holiday season boss (event 2)", "rule" => "always two pieces; season boss: both pieces one rarity better (forge_rarity); untiered 1 in UT_EVENT_ODDS/event; egg 35% (season 60%): Legendary 5%, Rare 25%, Uncommon 70%", "ut_odds_one_in" => item::UT_EVENT_ODDS},
                 obj!{"id" => "ordinary_gear", "kind" => "independent", "applies" => "non-boss", "rule" => "chance per 1000 = GEAR_DROP_PCT[ring]*10 x dungeon boost/100 x luck/100 x Gear knob/100 x Loot boost/100 (integer arithmetic, in that order)"},
                 obj!{"id" => "ordinary_potion", "kind" => "independent", "applies" => "non-boss", "rule" => "chance per 1000 = POTION_DROP_PCT[ring]*10 x same factors x Potions knob; item::potion_drop: 11/20 health, 6/20 mana, 1/20 Fury, 1/20 Warding (from tier 4, else health)"},
-                obj!{"id" => "dungeon_table", "kind" => "independent_per_row", "applies" => "inside a dungeon, rows whose 'from' is the enemy", "rule" => "each row: chance per 1000 = per_1000 x luck/100 x Loot boost/100; the item is plain (Common, unenchanted: item::def_gear)", "mode_scaled" => "by loot_category of the item"},
+                obj!{"id" => "dungeon_table", "kind" => "independent_per_row", "applies" => "inside a dungeon, rows whose 'from' is the enemy", "rule" => "each row: chance per 1000 = per_1000 x luck/100 x Loot boost/100 (loot::table_per_1000); the item, or one drawn from the row's pool, is finished as the row says (loot::Finish): plain (Common, unenchanted) unless the row gives a quality or a rarity; every row in the pack is plain today", "mode_scaled" => "by loot_category of the item"},
                 obj!{"id" => "pet_egg", "kind" => "independent", "applies" => "killer only", "rule" => "chance per 10,000 = pet::egg_chance(tier, boss) x (100+Forager)/100; rarity pet::found_rarity", "mode_scaled" => false},
                 obj!{"id" => "realm_portal", "kind" => "independent_per_dungeon", "applies" => "realm kills of an enemy in a dungeon's dropped_by; realm elites (lair bosses) far enough out for dungeons with realm_elites", "rule" => "per 1000 = drop_per_1000 x Portals knob (realm_elites: its own per-1000 from its ring)", "mode_scaled" => false},
             ]),
@@ -979,7 +979,7 @@ fn main() {
                 "dropped_by" => J::A(d.dropped_by.iter().map(|&k| J::from(mid(k))).collect()), "drop_per_1000" => d.drop_per_1000,
                 "realm_elites" => d.realm_elites.map(|(r, p)| obj!{"from_ring" => r, "per_1000" => p}), "event" => d.event, "in_world" => d.in_world,
                 "legendary" => d.legendary, "next" => d.next.map(|n| content.dungeons[n as usize].id.clone()), "status_code" => d.status, "proof_status" => lw_shared::report::STATUS[(d.status as usize).min(7)],
-                "loot" => J::A(d.loot.iter().map(|l| obj!{"from" => mid(l.from), "def_id" => l.def, "key" => item::def_key(l.def), "name" => item::item(item::def_gear(l.def)).map(|x| x.name()), "per_1000" => l.per_1000}).collect()),
+                "loot" => J::A(d.loot.iter().map(|l| obj!{"from" => mid(l.from), "def_id" => l.def, "key" => item::def_key(l.def), "name" => item::item(item::def_gear(l.def)).map(|x| x.name()), "per_1000" => l.per_1000, "finish" => format!("{:?}", l.finish), "pool" => l.pool.map(|p| content.pools[p as usize].id.clone())}).collect()),
             }
         })
         .collect();
@@ -1066,6 +1066,87 @@ fn main() {
             "premium_price_gold" => journey::PASS_PRICE, "points_per_tier" => journey::PASS_STEP,
             "mission_gold" => journey::MISSION_GOLD, "missions_gold_month_cap" => journey::MISSIONS_GOLD_MONTH, "login_gold" => journey::LOGIN_GOLD, "calendar_gold_month" => journey::CALENDAR_GOLD_MONTH, "pass_gold_month" => journey::PASS_GOLD_MONTH,
             "bonus_reward" => reward(&journey::BONUS),
+        },
+    );
+
+    // ---- loot configuration (Protocol 107 directive §2) ---------------------------------
+    // The explicit table, the profiles, the pools, and the one probability change this work
+    // made (the Untiered pool listing each item once), with its impact per item.
+    let rings_j: Vec<J> = (1..=lw_shared::loot::RING_COUNT as u8)
+        .map(|t| {
+            let r = lw_shared::loot::ring(t);
+            obj! {"ring" => t, "ordinary_gear_pct" => r.gear_pct, "ordinary_potion_pct" => r.potion_pct, "herb_pct" => r.herb_pct, "ore_pct" => r.ore_pct, "essence_pct" => r.essence_pct, "gear_and_potion_chance_set_by" => if t > 10 { "ring 10's value, carried over from the old clamp (decision for Austin)" } else { "unchanged" }}
+        })
+        .collect();
+    let quality_j: Vec<J> = lw_shared::loot::QUALITIES.iter().map(|(n, q)| obj! {"name" => *n, "step_up_odds_pct" => arr(&q.odds), "least_rarity" => q.least, "rarity_distribution_exact" => J::A(rarity_dist(q.odds).iter().map(|&p| J::from(p)).collect())}).collect();
+    // The pool as listed before the correction: the same steps without the de-duplication
+    // (item.rs `ut_for` before 2026-12-15).
+    let before = |class: u8| -> Vec<item::Gear> {
+        let c = class as usize % CLASS_COUNT;
+        let mut out = Vec::new();
+        let weapons = item::weapon_families(class).into_iter().map(|f| (item::WEAPON, f));
+        for (slot, fam) in weapons.chain([(item::ABILITY, item::ABILITY_FAMILY[c]), (item::ARMOR, item::ARMOR_FAMILY[c])]) {
+            let mut n = 0;
+            while let Some(g) = item::ut(slot, fam, n) {
+                out.push(g);
+                n += 1;
+            }
+        }
+        let sets = set::all();
+        let is_ring = |g: item::Gear| item::item(g).is_some_and(|it| it.slot == item::RING);
+        let rings: Vec<item::Gear> = sets.iter().filter(|s| s.pieces.iter().all(|&d| is_ring(item::def_gear(d)) || out.contains(&item::def_gear(d)))).flat_map(|s| s.pieces.iter().map(|&d| item::def_gear(d))).filter(|&g| is_ring(g)).collect();
+        out.extend(rings);
+        out.extend((item::UT_RINGS_PER_ID..).map_while(|n| item::ut(item::RING, item::UT_RING_KIND, n)));
+        out
+    };
+    // Share of all Untiered drops, over a player of every class equally likely: the killer's
+    // class 3 times in 5, else a random playable class (item::drop_untiered).
+    let share = |pool_of: &dyn Fn(u8) -> Vec<item::Gear>| -> BTreeMap<u32, f64> {
+        let classes = lw_shared::class::PLAYABLE;
+        let mut m: BTreeMap<u32, f64> = BTreeMap::new();
+        for &killer in classes.iter() {
+            for (&k, w) in classes.iter().map(|k| (k, 0.4 / classes.len() as f64)).chain([(&killer, 0.6)]) {
+                let pool = pool_of(k);
+                for g in &pool {
+                    *m.entry(item::def_id(*g)).or_default() += w / pool.len() as f64 / classes.len() as f64;
+                }
+            }
+        }
+        m
+    };
+    let old = share(&before);
+    let new = share(&|k| item::ut_for(k));
+    let mut changed: Vec<(u32, f64, f64)> = old.iter().map(|(&d, &a)| (d, a, new.get(&d).copied().unwrap_or(0.0))).collect();
+    changed.sort_by(|a, b| (b.1 - b.2).abs().partial_cmp(&(a.1 - a.2).abs()).unwrap());
+    let doubled: Vec<J> = lw_shared::class::PLAYABLE.iter().take(1).flat_map(|&k| {
+        let b = before(k);
+        let mut seen = std::collections::BTreeMap::<u32, u32>::new();
+        for g in &b {
+            *seen.entry(item::def_id(*g)).or_default() += 1;
+        }
+        seen.into_iter().filter(|(_, n)| *n > 1).map(|(d, n)| obj! {"def_id" => d, "key" => item::def_key(d), "name" => item::item(item::def_gear(d)).map(|x| x.name()), "times_listed_before" => n}).collect::<Vec<_>>()
+    }).collect();
+    let pools_j: Vec<J> = content.pools.iter().map(|p| obj! {"id" => p.id.clone(), "kind" => lw_shared::loot::pool_kind_name(p.kind), "finish" => format!("{:?}", p.finish), "entries" => J::A(p.entries.iter().map(|&(d, w)| obj!{"key" => item::def_key(d), "weight" => w, "p" => w as f64 / p.total_weight().max(1) as f64}).collect())}).collect();
+    out.put(
+        "loot_config.json",
+        obj! {
+            "source" => "crates/shared/src/loot.rs (explicit since 2026-12-15, Protocol 107 directive §2)",
+            "steps" => "probability (rings, fixed odds, table rows) -> selection (drop_for, potion_drop, pools) -> quantity -> quality (profiles, Finish) -> enchantment eligibility (Enchants) -> character mode (loot_category, mode_copies) -> bonuses (luck, Loot boost, Dungeon loot knob)",
+            "tier_and_danger" => "A monster's tier (realm ring, or its dungeon's tier) picks its row of the ring table; its danger (ring, or its dungeon's danger when higher) picks the gear tier it drops (item::gear_tier_for). Independent.",
+            "rings" => J::A(rings_j),
+            "quality_profiles" => J::A(quality_j),
+            "enchant_eligibility" => J::A(lw_shared::loot::ENCHANTS.iter().map(|(n, _)| J::from(*n)).collect()),
+            "dungeon_row_finish_default" => "plain (Common, no enchantments): every row in the pack today",
+            "pool_kinds" => J::A(lw_shared::loot::POOL_KINDS.iter().map(|(n, _)| J::from(*n)).collect()),
+            "general_untiered_pool" => obj!{"source" => "item::ut_pool (code)", "weights" => "every item weight 1", "sizes_by_class" => J::A(lw_shared::class::PLAYABLE.iter().map(|&k| obj!{"class" => lw_shared::class::class(k).name, "items" => item::ut_pool(k).len(), "items_before_correction" => before(k).len()}).collect())},
+            "content_pools" => J::A(pools_j),
+            "content_pool_rolls" => content.pool_rolls.len(),
+            "applied_correction" => obj!{
+                "what" => "The general Untiered pool listed 15 shared effect rings twice (once as a shared ring, once as a one-piece set), so each was drawn twice as often as any other Untiered item. The directive asked for duplicated entries to be corrected; each item is now listed once, weight 1.",
+                "items_listed_twice_before" => J::A(doubled),
+                "share_of_untiered_drops_before_and_after" => J::A(changed.iter().filter(|c| (c.1 - c.2).abs() > 1e-12).map(|&(d, a, b)| obj!{"key" => item::def_key(d), "name" => item::item(item::def_gear(d)).map(|x| x.name()), "before" => a, "after" => b}).collect()),
+                "method" => "exact: each class equally likely as the killer; the killer's class 3 times in 5, else any playable class; uniform within the class's pool",
+            },
         },
     );
 }

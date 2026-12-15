@@ -4,7 +4,8 @@
 //! (`LotL/content/*.json`) is compiled in, so a rebuild picks up new enemies, dungeons and
 //! loot rows.
 //!
-//! What is the game's code here, called as is: `item::drop_for`, `potion_drop`,
+//! What is the game's code here, called as is: `item::drop_for`, `potion_drop`, the `loot`
+//! module (ring table, chances, mode copies, pools), `world::dungeon_row_item`,
 //! `drop_untiered`, `drop_final_boss`, `forge_rarity`, `def_gear`, `bag_color`,
 //! `config::boss_materials` and `DROPS`, `pet::egg_chance` and `found_rarity`,
 //! `world::loot_category`, `Tune` (knobs, boosts, `mode_pct`) and `Content::parse`.
@@ -19,7 +20,8 @@
 
 use lw_kernel::config::{boss_materials, DROPS, ESSENCE, HERB, MAX_TIER, ORE, P_GEAR, P_LOOT};
 use lw_kernel::world::journeys::{EVENT_BOSSES, SEASON_BOSSES};
-use lw_kernel::world::loot_category;
+use lw_kernel::world::{dungeon_row_item, loot_category};
+use lw_shared::loot;
 use lw_shared::class;
 use lw_shared::content::{Content, Files};
 use lw_shared::item::{self, Gear};
@@ -135,7 +137,7 @@ impl Sim {
         }
         extra.mats = mats;
 
-        let ring_i = (tier as usize).clamp(1, 10) - 1;
+        let row = lw_shared::loot::ring(tier);
         let boost = if in_dungeon { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [Gear; 6] = [0; 6];
@@ -186,10 +188,10 @@ impl Sim {
                 }
             }
         } else {
-            if below(g, 1000) < (item::GEAR_DROP_PCT[ring_i] * 10 * boost / 100 * lucky / 100) * tune.get(tn::GEAR) as u32 / 100 * luck / 100 {
+            if below(g, 1000) < loot::chance_per_1000(row.gear_pct, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
                 drops[0] = item::drop_for(danger, false, Some(who.class), self.loot_theme(p), mix(g));
             }
-            if below(mix(g ^ 5), 1000) < (item::POTION_DROP_PCT[ring_i] * 10 * boost / 100 * lucky / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100 {
+            if below(mix(g ^ 5), 1000) < loot::chance_per_1000(row.potion_pct, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
@@ -197,10 +199,16 @@ impl Sim {
         if let Some(d) = p.dungeon {
             let table = &self.content.dungeon(d).loot;
             for (n, l) in table.iter().enumerate().filter(|(_, l)| l.from == p.kind) {
-                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < l.per_1000 as u32 * lucky / 100 * luck / 100 {
-                    own.push(item::def_gear(l.def));
+                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < loot::table_per_1000(l.per_1000, lucky, luck) {
+                    own.push(dungeon_row_item(&self.content, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
+        }
+        // The content's pools (none in the pack yet). The calculator does not place a realm
+        // kill in a region, so region pools are left out here.
+        if !self.content.pool_rolls.is_empty() {
+            let place = loot::KillPlace { kind: p.kind, boss: p.boss || p.final_boss, region: None, dungeon: p.dungeon, event: p.event };
+            loot::pool_drops(&self.content.pools, &self.content.pool_rolls, &place, lucky, luck, g, &mut own);
         }
         let event = p.event > 0;
         for (n, id) in drops.into_iter().chain(own).enumerate().filter(|&(_, id)| id != 0) {
@@ -208,8 +216,8 @@ impl Sim {
                 Some(cat) => tune.mode_pct(who.soft, cat),
                 None => 100,
             };
-            let copies = pct / 100 + (below(mix(g ^ 0x50F7C0DE ^ (n as u64) << 8), 100) < pct % 100) as u32;
-            out.extend(std::iter::repeat(id).take(copies.min(4) as usize));
+            let copies = loot::mode_copies(pct, mix(g ^ 0x50F7C0DE ^ (n as u64) << 8));
+            out.extend(std::iter::repeat(id).take(copies as usize));
         }
 
         // The killer's pet finds an egg now and then (`World::pets_on_kill`; its own roll).
@@ -471,7 +479,7 @@ impl Sim {
         let lucky = who.lucky;
         let boost = if p.dungeon.is_some() { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
-        let ring_i = (tier as usize).clamp(1, 10) - 1;
+        let row = lw_shared::loot::ring(tier);
         let mut rows: Vec<String> = Vec::new();
         let mut add = |what: &str, p: f64, per: &str, note: &str| {
             rows.push(format!("{{\"roll\":{},\"p\":{},\"one_in\":{},\"unit\":{},\"note\":{}}}", esc(what), p, if p > 0.0 { format!("{}", 1.0 / p) } else { "null".into() }, esc(per), esc(note)));
@@ -505,16 +513,19 @@ impl Sim {
                 add("event egg", if p.event == 2 { 0.60 } else { 0.35 }, "per kill", "Legendary 5%, Rare 25%, Uncommon 70%");
             }
         } else {
-            let gear = (item::GEAR_DROP_PCT[ring_i] * 10 * boost / 100 * lucky / 100) * tune.get(tn::GEAR) as u32 / 100 * luck / 100;
-            let pot = (item::POTION_DROP_PCT[ring_i] * 10 * boost / 100 * lucky / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100;
+            let gear = loot::chance_per_1000(row.gear_pct, boost, lucky, tune.get(tn::GEAR) as u32, luck);
+            let pot = loot::chance_per_1000(row.potion_pct, boost, lucky, tune.get(tn::POTIONS) as u32, luck);
             add("gear piece", (gear.min(1000)) as f64 / 1000.0, "per kill", &format!("item::drop_for(danger {danger}); {gear} in 1000"));
             add("potion", (pot.min(1000)) as f64 / 1000.0, "per kill", &format!("{pot} in 1000"));
         }
         if let Some(d) = p.dungeon {
             for l in self.content.dungeon(d).loot.iter().filter(|l| l.from == p.kind) {
-                let c = (l.per_1000 as u32 * lucky / 100 * luck / 100).min(1000);
-                let name = item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name());
-                add(&format!("table: {name}"), c as f64 / 1000.0, "per kill", "own row, plain item (Common, unenchanted)");
+                let c = loot::table_per_1000(l.per_1000, lucky, luck).min(1000);
+                let name = match l.pool {
+                    Some(pool) => format!("pool {}", self.content.pools[pool as usize].id),
+                    None => item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name()),
+                };
+                add(&format!("table: {name}"), c as f64 / 1000.0, "per kill", &format!("own row; {}", finish_note(l.finish)));
             }
         }
         let egg = (pet::egg_chance(tier, p.boss) * (100 + who.forager) / 100).min(10_000);
@@ -780,6 +791,15 @@ mod wasm {
     }
 }
 
+/// A dungeon row's finish in words, for the exact-odds table.
+fn finish_note(f: loot::Finish) -> String {
+    match f {
+        loot::Finish::Plain => "plain item (Common, unenchanted)".into(),
+        loot::Finish::Rolled(q, e) => format!("rarity rolled from {} by {:?}, enchantments {:?}", ["Common", "Uncommon", "Rare", "Legendary", "Divine"][q.least.min(4) as usize], q.odds, e),
+        loot::Finish::Fixed(r, e) => format!("fixed rarity {}, enchantments {:?}", ["Common", "Uncommon", "Rare", "Legendary", "Divine"][r.min(4) as usize], e),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -787,7 +807,7 @@ mod tests {
     /// The constants `one_kill` relies on still mean what they did when it was written.
     #[test]
     fn mirror_matches_constants() {
-        assert_eq!(item::GEAR_DROP_PCT.len(), 10);
+        assert_eq!(item::GEAR_DROP_PCT.len(), 20);
         assert_eq!(tn::KNOBS[tn::DUNGEON_LOOT].key, "dungeon_loot");
         assert_eq!(tn::KNOBS[tn::GEAR].key, "gear");
         assert_eq!(tn::KNOBS[tn::PORTALS].key, "portals");

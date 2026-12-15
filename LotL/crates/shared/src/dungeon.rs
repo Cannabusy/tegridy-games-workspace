@@ -69,6 +69,14 @@ pub struct Loot {
     pub from: u16,
     pub def: crate::item::DefId,
     pub per_1000: u16,
+    /// How the item comes out: plain as designed (what every row gave until rows could say
+    /// otherwise, and still the default), a rolled rarity, or a fixed one (`loot::Finish`;
+    /// world.json `"quality"`, `"least"`, `"rarity"`, `"enchants"` on the row, or on the
+    /// dungeon's `"loot_finish"` for all its rows).
+    pub finish: crate::loot::Finish,
+    /// The row gives one item drawn from this pool (`Content::pools`) instead of `def`
+    /// (world.json `"pool"` in place of `"item"`).
+    pub pool: Option<u16>,
 }
 
 /// Portal art, by name in world.json's dungeon `portal`. Rift is the realm's gate and the way

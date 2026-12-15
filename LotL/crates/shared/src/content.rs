@@ -195,6 +195,11 @@ pub struct Content {
     pub blueprints: Vec<crate::workshop::Blueprint>,
     /// Challenges, achievements and the titles they give (world.json "feats"; `feat.rs`).
     pub feats: Vec<crate::feat::Feat>,
+    /// Loot pools (world.json `"loot_pools"`; `loot::Pool`), and where each is rolled
+    /// (`"pool_rolls"`). The general Untiered pool is the code's own (`item::ut_pool`); these
+    /// are the content's: none yet.
+    pub pools: Vec<crate::loot::Pool>,
+    pub pool_rolls: Vec<crate::loot::PoolRoll>,
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u16; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
@@ -276,6 +281,90 @@ fn find(ids: &[&str], o: &Json, key: &str, what: &str) -> Result<usize, String> 
 fn find_id(ids: &[&str], v: &Json, what: &str) -> Result<usize, String> {
     let id = v.str().ok_or_else(|| format!("expected the id of a {what}"))?;
     ids.iter().position(|i| *i == id).ok_or_else(|| format!("there is no {what} called \"{id}\""))
+}
+
+/// A loot finish (`loot::Finish`) from a row's `"quality"` (a profile's name, or four
+/// numbers), `"least"`, `"rarity"` (fixed) and `"enchants"`; `None` when it names none.
+fn read_finish(o: &Json) -> Result<Option<crate::loot::Finish>, String> {
+    use crate::loot::{Enchants, Finish, Quality, ENCHANTS, QUALITIES};
+    let names: Vec<&str> = ENCHANTS.iter().map(|e| e.0).collect();
+    let ench = match o.get("enchants") {
+        Some(_) => ENCHANTS[one_of(o, "enchants", &names, None)?].1,
+        None => Enchants::Full,
+    };
+    let least = |q: Quality| -> Result<Quality, String> { Ok(Quality { least: int(o, "least", 1.0, Some(q.least as i64), (0, crate::item::MAX_RARITY as i64))? as u8, ..q }) };
+    match (o.get("quality"), o.get("rarity")) {
+        (Some(_), Some(_)) => Err("give \"quality\" or \"rarity\", not both".into()),
+        (Some(q), None) => {
+            let base = if let Some(name) = q.str() {
+                QUALITIES.iter().find(|(n, _)| *n == name).map(|(_, q)| *q).ok_or_else(|| format!("\"quality\" is \"{name}\"; it must be four numbers or one of: {}", QUALITIES.iter().map(|q| q.0).collect::<Vec<_>>().join(", ")))?
+            } else {
+                let v: Vec<f64> = q.items().iter().filter_map(Json::num).collect();
+                if v.len() != 4 || v.iter().any(|&x| !(0.0..=100.0).contains(&x)) {
+                    return Err("\"quality\" must be four percentages (Uncommon, Rare, Legendary, Divine) or a profile's name".into());
+                }
+                Quality { odds: [v[0] as u32, v[1] as u32, v[2] as u32, v[3] as u32], least: 0 }
+            };
+            Ok(Some(Finish::Rolled(least(base)?, ench)))
+        }
+        (None, Some(_)) => Ok(Some(Finish::Fixed(int(o, "rarity", 1.0, None, (0, crate::item::MAX_RARITY as i64))? as u8, ench))),
+        (None, None) if o.get("enchants").is_some() || o.get("least").is_some() => Err("\"enchants\" and \"least\" go with a \"quality\" or a \"rarity\"".into()),
+        (None, None) => Ok(None),
+    }
+}
+
+/// A finish as world.json fields (the inverse of `read_finish`): nothing for `Plain`.
+fn finish_fields(f: crate::loot::Finish) -> Vec<(&'static str, Json)> {
+    use crate::loot::{Enchants, Finish, ENCHANTS, QUALITIES};
+    let ench = |e: Enchants| (e != Enchants::Full).then(|| ("enchants", Json::Str(ENCHANTS.iter().find(|x| x.1 == e).map_or("full", |x| x.0).to_string())));
+    match f {
+        Finish::Plain => vec![],
+        Finish::Rolled(q, e) => {
+            let mut out = match QUALITIES.iter().find(|(_, p)| p.odds == q.odds) {
+                Some((name, p)) => {
+                    let mut v = vec![("quality", Json::Str(name.to_string()))];
+                    if p.least != q.least {
+                        v.push(("least", Json::Num(q.least as f64)));
+                    }
+                    v
+                }
+                None => {
+                    let mut v = vec![("quality", Json::Arr(q.odds.iter().map(|&x| Json::Num(x as f64)).collect()))];
+                    if q.least != 0 {
+                        v.push(("least", Json::Num(q.least as f64)));
+                    }
+                    v
+                }
+            };
+            out.extend(ench(e));
+            out
+        }
+        Finish::Fixed(r, e) => {
+            let mut out = vec![("rarity", Json::Num(r as f64))];
+            out.extend(ench(e));
+            out
+        }
+    }
+}
+
+/// world.json's `"loot_pools"`: `{"id", "kind", "items": [{"item", "weight"}], ...finish}`.
+fn read_pool(o: &Json, items: &crate::itemdef::Registry) -> Result<crate::loot::Pool, String> {
+    use crate::loot::{Finish, Pool, POOL_KINDS};
+    let id = text(o, "id")?;
+    let at = |e: String| format!("pool \"{id}\": {e}");
+    let kinds: Vec<&str> = POOL_KINDS.iter().map(|k| k.0).collect();
+    let kind = POOL_KINDS[one_of(o, "kind", &kinds, None).map_err(at)?].1;
+    let mut entries = Vec::new();
+    for (n, e) in o.get("items").map(Json::items).unwrap_or(&[]).iter().enumerate() {
+        let at = |x: String| at(format!("item {}: {x}", n + 1));
+        let key = text(e, "item").map_err(at)?;
+        let def = items.by_key(&key).filter(|i| !i.retired).ok_or_else(|| at(format!("items.json has no item \"{key}\"")))?.def;
+        entries.push((def, int(e, "weight", 1.0, Some(1), (1, 1_000_000)).map_err(at)? as u32));
+    }
+    if entries.is_empty() {
+        return Err(at("needs \"items\"".into()));
+    }
+    Ok(Pool { id: id.clone(), kind, entries, finish: read_finish(o).map_err(at)?.unwrap_or(Finish::Plain) })
 }
 
 fn unique(ids: &[&str], what: &str) -> Result<(), String> {
@@ -981,14 +1070,47 @@ impl Content {
         crate::itemdef::use_stats(&items);
         crate::itemdef::use_values(&items);
         crate::itemdef::use_patterns(&items, &shot_ids)?;
+        // Loot pools, and where each is rolled (`loot::Pool`, `loot::PoolRoll`).
+        let pools = each("world.json", world.get("loot_pools").unwrap_or(&Json::Null), |o| read_pool(o, &items))?;
+        unique(&pools.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), "loot pools")?;
+        let pool_ids: Vec<&str> = pools.iter().map(|p| p.id.as_str()).collect();
+        let dungeon_names: Vec<String> = dungeons.iter().map(|d| d.id.clone()).collect();
+        let dungeon_refs: Vec<&str> = dungeon_names.iter().map(String::as_str).collect();
+        let mut pool_rolls = Vec::new();
+        for (n, o) in world.get("pool_rolls").map(Json::items).unwrap_or(&[]).iter().enumerate() {
+            use crate::loot::RollAt;
+            let at = |e: String| format!("world.json: pool_rolls {}: {e}", n + 1);
+            let pool = find(&pool_ids, o, "pool", "loot pool").map_err(at)? as u16;
+            let wheres = ["enemy", "region", "dungeon", "event", "anywhere"];
+            let given: Vec<&str> = wheres.iter().copied().filter(|w| o.get(w).is_some()).collect();
+            if given.len() != 1 {
+                return Err(at("give exactly one of \"enemy\", \"region\", \"dungeon\", \"event\" or \"anywhere\"".into()));
+            }
+            let place = match given[0] {
+                "enemy" => RollAt::Enemy(find(&enemy_ids, o, "enemy", "enemy").map_err(at)? as u16),
+                "region" => RollAt::Region(find(&crate::zones::THEME_IDS, o, "region", "region").map_err(at)? as u8),
+                "dungeon" => RollAt::Dungeon(find(&dungeon_refs, o, "dungeon", "dungeon").map_err(at)? as u8),
+                "event" => RollAt::Event(one_of(o, "event", &["any", "world", "holiday"], None).map_err(at)? as u8),
+                _ => RollAt::Anywhere,
+            };
+            pool_rolls.push(crate::loot::PoolRoll { pool, at: place, per_1000: int(o, "per_1000", 1.0, None, (1, 1000)).map_err(at)? as u16, bosses_only: flag(o, "bosses_only") });
+        }
         // Dungeon loot tables name items by their text ids and enemies by theirs.
         for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {
+            let all = read_finish(o.get("loot_finish").unwrap_or(&Json::Null)).map_err(|e| format!("world.json: dungeon \"{}\": loot_finish: {e}", d.id))?;
             for (n, l) in o.get("loot").map(Json::items).unwrap_or(&[]).iter().enumerate() {
                 let at = |e: String| format!("world.json: dungeon \"{}\": loot {}: {e}", d.id, n + 1);
-                let key = text(l, "item").map_err(at)?;
-                let def = items.by_key(&key).filter(|i| !i.retired).ok_or_else(|| at(format!("items.json has no item \"{key}\"")))?.def;
+                let (def, pool) = match (l.get("item"), l.get("pool")) {
+                    (Some(_), None) => {
+                        let key = text(l, "item").map_err(at)?;
+                        (items.by_key(&key).filter(|i| !i.retired).ok_or_else(|| at(format!("items.json has no item \"{key}\"")))?.def, None)
+                    }
+                    (None, Some(_)) => (0, Some(find(&pool_ids, l, "pool", "loot pool").map_err(at)? as u16)),
+                    _ => return Err(at("give \"item\" or \"pool\"".into())),
+                };
                 let from = if l.get("from").is_some() { find(&enemy_ids, l, "from", "enemy").map_err(at)? as u16 } else { d.boss };
-                d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (1, 1000)).map_err(at)? as u16 });
+                let finish = read_finish(l).map_err(at)?.or(all).unwrap_or_default();
+                d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (1, 1000)).map_err(at)? as u16, finish, pool });
             }
             if d.loot.len() > 24 {
                 return Err(format!("world.json: dungeon \"{}\": a loot table holds 24 rows at most", d.id));
@@ -1048,7 +1170,7 @@ impl Content {
                 return Err(format!("world.json: feat \"{}\": a name is at most 40 letters, a title 24", f.id));
             }
         }
-        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, blueprints, feats, ..Content::default() };
+        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, blueprints, feats, pools, pool_rolls, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -1579,11 +1701,15 @@ impl Content {
                 }
                 if !d.loot.is_empty() {
                     f.push(("loot", Json::Arr(d.loot.iter().map(|l| {
-                        let mut g = vec![("item", s(&crate::item::def_key(l.def).unwrap_or_default()))];
+                        let mut g = match l.pool {
+                            Some(p) => vec![("pool", s(&self.pools[p as usize].id))],
+                            None => vec![("item", s(&crate::item::def_key(l.def).unwrap_or_default()))],
+                        };
                         if l.from != d.boss {
                             g.push(("from", enemy_id(l.from)));
                         }
                         g.push(("per_1000", n(l.per_1000 as f64)));
+                        g.extend(finish_fields(l.finish));
                         obj(g)
                     }).collect())));
                 }
@@ -1635,7 +1761,44 @@ impl Content {
                 obj(f)
             })
             .collect();
-        let world = obj(vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("sets", Json::Arr(self.sets.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("blueprints", Json::Arr(self.blueprints.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("feats", Json::Arr(self.feats.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))]);
+        let mut world_fields = vec![("realm", realm), ("regions", Json::Arr(regions)), ("weapon_fx", Json::Arr(weapon_fx)), ("dungeons", Json::Arr(dungeons)), ("pois", Json::Arr(pois)), ("devices", Json::Arr(self.devices.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("forms", Json::Arr(self.forms.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("sets", Json::Arr(self.sets.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("blueprints", Json::Arr(self.blueprints.iter().filter_map(|d| Json::parse(&d.src).ok()).collect())), ("feats", Json::Arr(self.feats.iter().filter_map(|d| Json::parse(&d.src).ok()).collect()))];
+        // Loot pools only when the pack has some, so a pack without them writes (and hashes)
+        // as it always did.
+        if !self.pools.is_empty() {
+            let pools = self.pools.iter().map(|p| {
+                let mut f = vec![("id", s(&p.id)), ("kind", s(crate::loot::pool_kind_name(p.kind)))];
+                f.push(("items", Json::Arr(p.entries.iter().map(|&(d, w)| {
+                    let mut e = vec![("item", s(&crate::item::def_key(d).unwrap_or_default()))];
+                    if w != 1 {
+                        e.push(("weight", n(w as f64)));
+                    }
+                    obj(e)
+                }).collect())));
+                f.extend(finish_fields(p.finish));
+                obj(f)
+            }).collect();
+            world_fields.push(("loot_pools", Json::Arr(pools)));
+        }
+        if !self.pool_rolls.is_empty() {
+            use crate::loot::RollAt;
+            let rolls = self.pool_rolls.iter().map(|r| {
+                let mut f = vec![("pool", s(&self.pools[r.pool as usize].id))];
+                f.push(match r.at {
+                    RollAt::Enemy(k) => ("enemy", enemy_id(k)),
+                    RollAt::Region(t) => ("region", s(crate::zones::THEME_IDS[t as usize])),
+                    RollAt::Dungeon(d) => ("dungeon", s(&self.dungeons[d as usize].id)),
+                    RollAt::Event(e) => ("event", s(["any", "world", "holiday"][e as usize % 3])),
+                    RollAt::Anywhere => ("anywhere", Json::Bool(true)),
+                });
+                f.push(("per_1000", n(r.per_1000 as f64)));
+                if r.bosses_only {
+                    f.push(("bosses_only", Json::Bool(true)));
+                }
+                obj(f)
+            }).collect();
+            world_fields.push(("pool_rolls", Json::Arr(rolls)));
+        }
+        let world = obj(world_fields);
 
         Files { items: self.items.write(), shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
     }

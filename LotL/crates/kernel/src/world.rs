@@ -4244,7 +4244,8 @@ impl World {
         // always drop one piece and half the time a second, plus a potion; inside a dungeon
         // everything drops half again as often.
         let g = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_GEAR);
-        let ring = (tier as usize).clamp(1, 10) - 1;
+        // This ring's chances (rings 1-20, `loot::RINGS`; the monster's tier picks the row).
+        let row = crate::loot::ring(tier);
         let boost = if pocket != 255 { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [item::Gear; 6] = [0; 6];
@@ -4304,23 +4305,29 @@ impl World {
                 }
             }
         } else {
-            if below(g, 1000) < (item::GEAR_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100) * tune.get(tn::GEAR) as u32 / 100 * luck / 100 {
+            if below(g, 1000) < crate::loot::chance_per_1000(row.gear_pct, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
                 drops[0] = item::drop_for(k.danger, false, Some(c.class), k.loot, mix(g));
             }
-            if below(mix(g ^ 5), 1000) < (item::POTION_DROP_PCT[ring] * 10 * boost / 100 * lucky / 100) * tune.get(tn::POTIONS) as u32 / 100 * luck / 100 {
+            if below(mix(g ^ 5), 1000) < crate::loot::chance_per_1000(row.potion_pct, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
-        // The dungeon's own table: every row its own roll, on top of all the above.
+        // The dungeon's own table: every row its own roll, on top of all the above. A row gives
+        // its item, or one drawn from its pool, finished as the row says (plain by default).
         let mut own: Vec<item::Gear> = Vec::new();
-        if pocket != 255 {
-            let content = self.content.clone();
-            let table = &content.dungeon(self.instances[pocket as usize].dungeon).loot;
-            for (n, l) in table.iter().enumerate().filter(|(_, l)| l.from == k.kind) {
-                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < l.per_1000 as u32 * lucky / 100 * luck / 100 {
-                    own.push(item::def_gear(l.def));
+        let content = self.content.clone();
+        let dungeon = (pocket != 255).then(|| self.instances[pocket as usize].dungeon);
+        if let Some(d) = dungeon {
+            for (n, l) in content.dungeon(d).loot.iter().enumerate().filter(|(_, l)| l.from == k.kind) {
+                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < crate::loot::table_per_1000(l.per_1000, lucky, luck) {
+                    own.push(dungeon_row_item(&content, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
+        }
+        // The content's pools: region, dungeon, boss, event and exceptional rolls.
+        if !content.pool_rolls.is_empty() {
+            let place = crate::loot::KillPlace { kind: k.kind, boss: k.boss || k.final_boss, region: dungeon.is_none().then(|| self.terrain.zone(at)), dungeon, event: k.event };
+            crate::loot::pool_drops(&content.pools, &content.pool_rolls, &place, lucky, luck, g, &mut own);
         }
         for m in (0..3).filter(|&m| mats[m] > 0) {
             self.drop_material(who, at, m as u8, mats[m]);
@@ -4335,8 +4342,8 @@ impl World {
                 Some(cat) => tune.mode_pct(soft, cat),
                 None => 100,
             };
-            let copies = pct / 100 + (below(mix(g ^ 0x50F7C0DE ^ (n as u64) << 8), 100) < pct % 100) as u32;
-            scaled.extend(std::iter::repeat(id).take(copies.min(4) as usize));
+            let copies = crate::loot::mode_copies(pct, mix(g ^ 0x50F7C0DE ^ (n as u64) << 8));
+            scaled.extend(std::iter::repeat(id).take(copies as usize));
         }
         for id in scaled {
             let c = &mut self.chars[who as usize];
@@ -6428,31 +6435,17 @@ fn give_potions(c: &mut Character, n: u32) -> u32 {
 }
 
 /// The coins lying in a bag (only a permadeath leaves any on the ground).
-/// The reward category (`tune::M_*`) a dropped thing is scaled by for its looter's character
-/// mode, or none for what is never scaled (potions, keys, eggs, tokens). One category each: a
-/// world event boss's gear is an event reward; else a forge plan, a stat elixir, a set piece,
-/// an untiered piece, tiered gear of T7 and above ("rare"), ordinary gear; a gold pouch is
-/// currency.
-pub fn loot_category(g: item::Gear, event: bool) -> Option<usize> {
-    let it = item::item(g)?;
-    if g == item::GOLD_POUCH as item::Gear {
-        return Some(tn::M_GOLD);
-    }
-    match it.slot {
-        item::PLAN => Some(tn::M_PLAN),
-        item::ELIXIR if g != item::FORTUNE_ELIXIR as item::Gear => Some(tn::M_ELIXIR),
-        item::WEAPON | item::ABILITY | item::ARMOR | item::RING => Some(if event {
-            tn::M_EVENT
-        } else if crate::set::of(item::def_id(g)).is_some() {
-            tn::M_SET
-        } else if it.tier >= item::UT_TIER {
-            tn::M_UT
-        } else if it.tier >= 7 {
-            tn::M_RARE
-        } else {
-            tn::M_GEAR
-        }),
-        _ => None,
+/// The reward category a dropped thing is scaled by for its looter's character mode: see
+/// `loot::loot_category` (moved there, 2026-12-15, so tools share it).
+pub use crate::loot::loot_category;
+
+/// A dungeon table row's item for one looter: its own item given the row's finish
+/// (`loot::Finish`; plain unless the row says otherwise), or one drawn from its pool, finished
+/// as the row says when it says, else as the pool says.
+pub fn dungeon_row_item(content: &Content, l: &dungeon::Loot, r: u64) -> item::Gear {
+    match l.pool {
+        Some(p) => content.pools.get(p as usize).and_then(|pool| pool.draw_as(if l.finish == crate::loot::Finish::Plain { pool.finish } else { l.finish }, r)).unwrap_or(0),
+        None => l.finish.apply(item::def_gear(l.def), r),
     }
 }
 

@@ -1550,7 +1550,21 @@ pub fn ut_for(class: u8) -> Vec<Gear> {
     out.extend(rings);
     // The shared rings are everybody's.
     out.extend((UT_RINGS_PER_ID..).map_while(|n| ut(RING, UT_RING_KIND, n)));
+    // Each item once. An item's own effect is a set of one, so the 15 shared rings with an
+    // effect were listed a second time above as "a set the class can wear whole", and drew
+    // twice as often as every other Untiered item (Register 3 S19; corrected for Austin's
+    // Protocol 107 directive §2). A weight other than 1 is written in `ut_pool`, never by
+    // listing an item twice.
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|&g| seen.insert(g));
     out
+}
+
+/// The general Untiered pool of `class` with each item's weight (`loot::pick`). Every weight
+/// is 1 today: each Untiered item a class can draw is as likely as any other. A deliberate
+/// difference goes here, as a number, with the reason beside it.
+pub fn ut_pool(class: u8) -> Vec<(Gear, u32)> {
+    ut_for(class).into_iter().map(|g| (g, 1)).collect()
 }
 
 /// Every item that is not gear (not worn), plain, in id order: keys, potions, tokens,
@@ -2073,32 +2087,55 @@ fn roll_mods_from(slot: u8, tier: u8, odds: [u32; 4], least: u8, r: u64) -> Mods
 }
 
 fn roll_mods_for(family: Option<u8>, slot: u8, tier: u8, odds: [u32; 4], least: u8, r: u64) -> Mods {
+    roll_mods_q(family, slot, tier, crate::loot::Quality { odds, least }, crate::loot::Enchants::Full, r)
+}
+
+/// Rarity by `q`, then enchantments for the rarity's slots as `e` allows (`loot::Enchants`).
+/// With `Enchants::Full` this is the game's one roll for every dropped piece.
+fn roll_mods_q(family: Option<u8>, slot: u8, tier: u8, q: crate::loot::Quality, e: crate::loot::Enchants, r: u64) -> Mods {
+    use crate::loot::Enchants;
     let mut m = Mods::default();
     if slot > RING {
         return m;
     }
-    m.rarity = least.min(MAX_RARITY);
+    m.rarity = q.least.min(MAX_RARITY);
     let mut rr = r;
-    for &o in &odds[m.rarity as usize..] {
+    for &o in &q.odds[m.rarity as usize..] {
         rr = mix(rr);
         if below(rr, 100) >= o {
             break;
         }
         m.rarity += 1;
     }
+    if e == Enchants::None {
+        return m;
+    }
     // An awakened weapon's signature is its one unique: the other three are plain.
     let awaken = m.rarity == MAX_RARITY && slot == WEAPON && family.is_some_and(|f| f < 8);
     let plain = if awaken { 3 } else { m.rarity as usize };
     for i in 0..plain {
         rr = mix(rr ^ i as u64);
-        if let Some(e) = new_enchant(slot, tier, &m, m.rarity >= 3 && !awaken, rr) {
-            m.ench[i] = e;
+        if let Some(en) = new_enchant(slot, tier, &m, m.rarity >= 3 && !awaken && e == Enchants::Full, rr) {
+            m.ench[i] = en;
         }
     }
     if awaken {
         m.ench[3] = Ench { kind: AWAKENED_BASE + family.unwrap_or(0) % 8, grade: 4 };
     }
     m
+}
+
+/// A plain item (`def_gear`) given a rarity by `q` and enchantments by `e`, from roll `r`:
+/// how a dungeon table row or a pool finishes what it gives (`loot::Finish`). Not gear: as is.
+pub fn finish(base: Gear, q: crate::loot::Quality, e: crate::loot::Enchants, r: u64) -> Gear {
+    let Some(it) = item(base) else { return base };
+    if it.slot > RING {
+        return base;
+    }
+    let mut m = roll_mods_q((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, q, e, r);
+    m.variant = it.mods.variant;
+    m.ext = it.mods.ext;
+    plain_gear(base) | m.pack()
 }
 
 /// May an item with these enchantments take one more of kind `k`? Not twice the same, and
@@ -2251,9 +2288,9 @@ pub const fn ring_tier_for(t: u8) -> u8 {
 
 /// In percent: how often a monster drops gear at all, by ring (1-10). Low enough that a new
 /// tier is an event; rises in the dangerous rings. Bosses always drop.
-pub const GEAR_DROP_PCT: [u32; 10] = [5, 5, 6, 6, 7, 7, 8, 9, 10, 11];
+pub const GEAR_DROP_PCT: [u32; crate::loot::RING_COUNT] = crate::loot::GEAR_PCT;
 /// In percent: how often a monster drops a potion (into the loot bag), by ring.
-pub const POTION_DROP_PCT: [u32; 10] = [9, 9, 8, 8, 8, 7, 7, 7, 6, 6];
+pub const POTION_DROP_PCT: [u32; crate::loot::RING_COUNT] = crate::loot::POTION_PCT;
 
 /// What a kind of monster carries. Each enemy in `enemies.json` has one (its `"loot"`, or
 /// one guessed from its id by `loot_theme_for`): beasts leave hides and charms, renegades
@@ -2331,7 +2368,8 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
     let base = piece(class, t, bias.slots, r);
     let it = item(base).expect("dropped items exist");
     let family = (it.slot == WEAPON).then_some(it.kind);
-    let mut m = roll_mods_for(family, it.slot, it.tier, if boss { [70, 50, 35, 6] } else { [40, 35, 25, 2] }, 0, mix(r ^ 0x00D5));
+    let q = if boss { crate::loot::Q_BOSS } else { crate::loot::Q_ORDINARY };
+    let mut m = roll_mods_for(family, it.slot, it.tier, q.odds, q.least, mix(r ^ 0x00D5));
     // Now and then a weapon drops as another gun of its kind and tier.
     if let Some(f) = family {
         let vs: Vec<u8> = variants_at(f, it.tier).collect();
@@ -2385,12 +2423,13 @@ fn piece(class: u8, t: u8, slots: [u32; 4], r: u64) -> Gear {
 pub fn drop_final_boss(for_class: Option<u8>, r: u64) -> [Gear; 3] {
     let bias = &LOOT_BIAS[LOOT_ANY as usize];
     let mut out = [0; 3];
-    for (i, (own_pct, least, odds)) in [(100, 2, [100, 100, 50, 25]), (0, 1, [100, 50, 35, 10]), (100, 1, [100, 50, 35, 10])].into_iter().enumerate() {
+    use crate::loot::{Q_FINAL_OTHER, Q_FINAL_OWN_BEST};
+    for (i, (own_pct, q)) in [(100, Q_FINAL_OWN_BEST), (0, Q_FINAL_OTHER), (100, Q_FINAL_OTHER)].into_iter().enumerate() {
         let rr = mix(r ^ (0xF1A1 + i as u64 * 0x9E37));
         let class = themed_class(for_class, bias, own_pct, rr);
         let base = piece(class, FINAL_TIER, bias.slots, rr);
         let it = item(base).expect("dropped items exist");
-        out[i] = base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, odds, least, mix(rr ^ 0x00D5)).pack();
+        out[i] = base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, q.odds, q.least, mix(rr ^ 0x00D5)).pack();
     }
     out
 }
@@ -2407,10 +2446,12 @@ pub fn drop_untiered(for_class: Option<u8>, r: u64) -> Gear {
         Some(c) if below(mix(r ^ 0x07A1), 5) < 3 => c,
         _ => crate::class::PLAYABLE[(r >> 9) as usize % crate::class::PLAYABLE.len()],
     };
-    let all = ut_for(class);
-    let base = all[(mix(r ^ 0x07A2) % all.len().max(1) as u64) as usize];
+    let pool = ut_pool(class);
+    let weights: Vec<u32> = pool.iter().map(|e| e.1).collect();
+    let base = pool[crate::loot::pick(&weights, mix(r ^ 0x07A2)).unwrap_or(0)].0;
     let it = item(base).expect("untiered items exist");
-    base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, [100, 100, 40, 10], 2, mix(r ^ 0x07A3)).pack()
+    let q = crate::loot::Q_UNTIERED;
+    base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, q.odds, q.least, mix(r ^ 0x07A3)).pack()
 }
 
 /// A consumable for the loot bag: of twenty, eleven healing draughts, six mana draughts, and

@@ -18,6 +18,7 @@ pub mod dungeon;
 pub mod form;
 pub mod feat;
 pub mod legacy;
+pub mod loot;
 pub mod set;
 pub mod fx;
 pub mod gather;

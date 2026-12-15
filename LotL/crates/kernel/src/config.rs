@@ -76,11 +76,9 @@ pub const PATHS_PER_TICK: u32 = 48;
 /// Drop chance per kill in percent for (herb, ore, essence), by tier. About a quarter of what
 /// it once was (Austin, 2026-12-10: materials dropped too often): roughly one kill in five
 /// leaves something.
-/// Rings 11-20 (2026-12-14) carry on the slope: less ore, more essence.
-pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] = [
-    (12, 8, 0), (8, 12, 2), (5, 14, 5), (3, 15, 8), (2, 15, 11), (2, 15, 13), (1, 15, 15), (1, 14, 16), (1, 14, 18), (1, 13, 19),
-    (1, 13, 20), (1, 12, 21), (1, 12, 22), (1, 11, 23), (1, 11, 24), (1, 10, 25), (1, 10, 26), (1, 9, 27), (1, 9, 28), (1, 8, 30),
-];
+/// Rings 11-20 (2026-12-14) carry on the slope: less ore, more essence. The table itself is
+/// `loot::RINGS` (2026-12-15), with every other per-ring loot chance.
+pub const DROPS: [(u32, u32, u32); MAX_TIER as usize] = crate::loot::MATERIALS;
 pub const HERBS_PER_POTION: u32 = 3;
 
 /// Boss materials (Austin, 2026-12-13), on top of the ordinary roll above, until ore veins and
