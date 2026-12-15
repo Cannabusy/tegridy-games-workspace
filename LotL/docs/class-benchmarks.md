@@ -114,6 +114,14 @@ and this page in the audit package as `class_benchmarks/`.
   policy does not make (a step to safety, a well-placed device, Stasis on the right enemy) reads
   weaker here than in good hands, and one that does well standing and shooting reads stronger.
 - **No network.** Kernel only: no latency, no client prediction, no packet loss.
+- **The survival pack is leashed out of the fight much of the time** (found 2026-12-15,
+  [unique-utility.md](unique-utility.md) section 4.2 and finding 10). The pack keeps the spot it
+  was spawned at as its home, and the controller backs away without limit, drifting about 25
+  tiles: the leash (`LEASH` 16 plus sight 9). The pack then walks home, so it fights only about
+  a third of the 120 s. The survival rows (`damage_taken_per_s`, `time_to_death_s`,
+  `survived_120s`) therefore measure partly how fast a class walks out of the leash; anything
+  that holds enemies back looks worse than it is. In `unique_utility.rs`'s copy of the run (danger
+  14), a Wizard with the T10 kit held in the fight loses 30.1 health a second against 9.9 leashed. `class_bench.rs` is unchanged.
 - **One seed for the dummy, survival and kill-time rows** (seed 107); bosses, groups and dungeons
   use several. Another seed gives other damage and level rolls, so those rows would move a little;
   a rerun with the same seed gives the same rows exactly (`a_measurement_repeats_exactly`).

@@ -23,8 +23,9 @@
 //! - `measure_vial_fields`, `measure_pull`, `measure_group`, `measure_survival`,
 //!   `measure_bosses`, `measure_horizon_survival`: under 2 minutes each.
 //! - `probe`: the facts the tables are read with.
-//! - `expect_event_horizon_not_to_raise_damage_taken`: a failing expectation kept as a note
-//!   (it fails today; see the doc).
+//! - `expect_event_horizon_not_to_raise_damage_taken`: an expectation that fails because of
+//!   the survival harness's leash, not the staff (docs/unique-utility.md section 4.2); the
+//!   fast `event_horizon_lowers_damage_taken_in_a_held_fight` pins the explanation.
 //!
 //! Comparisons are fair: the same character (class, level 20, half of every elixir), the
 //! same world seed and the same dummies, with only the item in the unique's slot changed.
@@ -1384,14 +1385,42 @@ const PACK: [&str; 3] = ["grey-wolf", "renegade-caster", "orc-skullcrusher"];
 
 /// The class benchmark's survival test (`class_bench.rs` `survival`): the pack at danger 14
 /// (the end stage), 6 tiles off, never dying, against the controller with no potions, until
-/// death or 120 s. Returns (seconds alive, health lost a second).
+/// death or 120 s. Returns (seconds alive, health lost a second, nearest enemy in tiles).
 fn survival(content: &Arc<Content>, class: u8, equip: [Gear; 4], seed: u64) -> (f64, f64, f64) {
+    let r = survival_run(content, class, equip, seed, false);
+    (r.secs, r.lost, r.near)
+}
+
+/// One survival run, measured.
+#[derive(Clone, Copy, Default)]
+struct Survival {
+    secs: f64,
+    /// Health lost a second.
+    lost: f64,
+    /// The nearest enemy, tiles (mean over the run).
+    near: f64,
+    /// Share of the run each pack enemy spends fighting the character (has it as its target),
+    /// mean over the pack, in percent.
+    engaged: f64,
+    /// The character's distance from where it started, tiles (mean over the run).
+    drift: f64,
+    /// Volleys the pack fired a second.
+    volleys: f64,
+}
+
+/// `survival` with what the Event Horizon lead needed (section 4.2 of docs/unique-utility.md).
+/// With `held`, each pack enemy's home is moved to where it stands every tick, so the leash
+/// (`config::LEASH` plus its sight, from its home: `World::step`, "lost its quarry") never
+/// ends its chase: the pack fights for the whole run however far the controller backs away.
+/// Without, the pack keeps the home it was spawned at, as `class_bench.rs` has it.
+fn survival_run(content: &Arc<Content>, class: u8, equip: [Gear; 4], seed: u64, held: bool) -> Survival {
     let mut w = arena(content, seed);
     let me = w.terrain.realm();
     let id = hero(&mut w, class, equip, seed, me);
     let ms: Vec<usize> = PACK.iter().enumerate().map(|(k, e)| spawn(&mut w, enemy(content, e), 14, me.step((k as u16).wrapping_mul(21845), tiles(6) as i64))).collect();
-    let (mut lost, mut t, mut near) = (0i64, 0u32, 0f64);
+    let (mut lost, mut t, mut near, mut engaged, mut drift) = (0i64, 0u32, 0f64, 0u64, 0f64);
     let deaths0 = w.chars[id as usize].deaths;
+    let volleys0: u64 = ms.iter().map(|&m| w.monsters[m].volleys as u64).sum();
     let pol = Policy { potions: false, ..FIGHT };
     while t < 120 * TICK_HZ && w.chars[id as usize].deaths == deaths0 {
         control(&mut w, id, &[], pol, t);
@@ -1400,18 +1429,32 @@ fn survival(content: &Arc<Content>, class: u8, equip: [Gear; 4], seed: u64) -> (
         lost += (hp0 - w.chars[id as usize].hp).max(0) as i64;
         let at = w.chars[id as usize].pos;
         near += ms.iter().map(|&m| (w.monsters[m].pos.dist2(at) as f64).sqrt() / ONE as f64).fold(f64::MAX, f64::min);
+        engaged += ms.iter().filter(|&&m| w.monsters[m].target == id).count() as u64;
+        drift += (at.dist2(me) as f64).sqrt() / ONE as f64;
         t += 1;
         let content = w.content.clone();
         for &m in &ms {
             let mm = &mut w.monsters[m];
             (mm.hp, mm.respawn_at) = (mm.max_hp(&content), 0);
+            if held {
+                mm.home = mm.pos;
+            }
         }
         if t % TICK_HZ == 0 {
             quiet(&mut w, me, &ms);
         }
     }
+    let volleys = ms.iter().map(|&m| w.monsters[m].volleys as u64).sum::<u64>() - volleys0;
     let secs = t as f64 / TICK_HZ as f64;
-    (secs, lost as f64 / secs.max(1.0 / TICK_HZ as f64), near / t.max(1) as f64)
+    let n = t.max(1) as f64;
+    Survival {
+        secs,
+        lost: lost as f64 / secs.max(1.0 / TICK_HZ as f64),
+        near: near / n,
+        engaged: engaged as f64 * 100.0 / (n * ms.len() as f64),
+        drift: drift / n,
+        volleys: volleys as f64 / secs.max(1.0 / TICK_HZ as f64),
+    }
 }
 
 /// Survivability where control or protection is part of the identity (Event Horizon's pull and
@@ -1456,7 +1499,11 @@ fn measure_survival() {
 
 /// Why Event Horizon wearers lose health faster in `measure_survival`: the same survival runs
 /// for three staff wearers, 10 seeds, with the Singularity's parts taken away one at a time
-/// (its pull, its Slowed, its damage), and how close the nearest enemy stays.
+/// (its pull, its Slowed, its damage); how close the nearest enemy stays, how much of the run
+/// the pack spends fighting (the rest it has given up the chase at its leash and walks home),
+/// how far the character drifts from where it started, and the pack's volleys a second. Then
+/// the same runs with the pack held in the fight (`survival_run` with `held`: its home moves
+/// with it, so the leash never ends the chase). docs/unique-utility.md section 4.2.
 /// `LOTL_BENCH_THREADS=2 cargo test --release -p lw-kernel -j 2 --test unique_utility measure_horizon_survival -- --ignored --nocapture`
 #[test]
 #[ignore]
@@ -1476,48 +1523,63 @@ fn measure_horizon_survival() {
     let no_slow = edit(&|p| p.enemy = (u8::MAX, 0));
     let no_hurt = edit(&|p| p.dmg_pct = 0);
     let only_pull = edit(&|p| (p.enemy, p.dmg_pct) = ((u8::MAX, 0), 0));
-    println!("\nEvent Horizon survival, the parts of its Singularity: the survival pack, controller without potions, 120 s, {SEEDS} seeds");
-    println!("| Class | Loadout | Alive at 120 s | Mean seconds | Health lost /s | vs effect off | Nearest enemy (tiles) |");
-    println!("|---|---|---|---|---|---|---|");
-    for c in [WIZARD, MAGE, PRIEST_CLASS] {
-        let rows: [(&str, [Gear; 4], &Arc<Content>); 7] = [
-            ("T10 kit", kit(c), &content),
-            ("effect off", with(c, staff), &off),
-            ("Event Horizon", with(c, staff), &content),
-            ("no pull", with(c, staff), &no_pull),
-            ("no Slowed", with(c, staff), &no_slow),
-            ("no damage", with(c, staff), &no_hurt),
-            ("pull only", with(c, staff), &only_pull),
-        ];
-        let mut base = 0.0;
-        for (k, (what, equip, pack)) in rows.iter().enumerate() {
-            install(pack);
-            let r = par(SEEDS, |s| survival(pack, c, *equip, 700 + s as u64));
-            let lost = mean(&r.iter().map(|x| x.1).collect::<Vec<_>>());
-            if k == 1 {
-                base = lost;
+    for held in [false, true] {
+        println!(
+            "\nEvent Horizon survival, the parts of its Singularity: the survival pack, controller without potions, 120 s, {SEEDS} seeds; {}",
+            if held { "the pack HELD in the fight (no leash)" } else { "the pack leashed to where it was spawned, as the class benchmark has it" }
+        );
+        println!("| Class | Loadout | Alive at 120 s | Mean seconds | Health lost /s | vs effect off | Nearest enemy (tiles) | Pack engaged | Drift from start (tiles) | Pack volleys /s |");
+        println!("|---|---|---|---|---|---|---|---|---|---|");
+        for c in [WIZARD, MAGE, PRIEST_CLASS] {
+            let rows: [(&str, [Gear; 4], &Arc<Content>); 7] = [
+                ("T10 kit", kit(c), &content),
+                ("effect off", with(c, staff), &off),
+                ("Event Horizon", with(c, staff), &content),
+                ("no pull", with(c, staff), &no_pull),
+                ("no Slowed", with(c, staff), &no_slow),
+                ("no damage", with(c, staff), &no_hurt),
+                ("pull only", with(c, staff), &only_pull),
+            ];
+            let mut base = 0.0;
+            for (k, (what, equip, pack)) in rows.iter().enumerate() {
+                install(pack);
+                let r = par(SEEDS, |s| survival_run(pack, c, *equip, 700 + s as u64, held));
+                let m = |f: fn(&Survival) -> f64| mean(&r.iter().map(f).collect::<Vec<_>>());
+                let lost = m(|x| x.lost);
+                if k == 1 {
+                    base = lost;
+                }
+                println!(
+                    "| {} | {what} | {}/{SEEDS} | {:.0} | {:.1} | {} | {:.2} | {:.0}% | {:.1} | {:.2} |",
+                    class_name(c),
+                    r.iter().filter(|x| x.secs >= 120.0).count(),
+                    m(|x| x.secs),
+                    lost,
+                    if k == 0 { "-".into() } else { format!("{:+.1}%", pct(lost, base)) },
+                    m(|x| x.near),
+                    m(|x| x.engaged),
+                    m(|x| x.drift),
+                    m(|x| x.volleys)
+                );
             }
-            println!(
-                "| {} | {what} | {}/{SEEDS} | {:.0} | {:.1} | {} | {:.2} |",
-                class_name(c),
-                r.iter().filter(|x| x.0 >= 120.0).count(),
-                mean(&r.iter().map(|x| x.0).collect::<Vec<_>>()),
-                lost,
-                if k == 0 { "-".into() } else { format!("{:+.1}%", pct(lost, base)) },
-                mean(&r.iter().map(|x| x.2).collect::<Vec<_>>())
-            );
         }
     }
     install(&content);
 }
 
-/// FAILING EXPECTATION, kept as a note (gameplay code is frozen for this work; see
-/// docs/unique-utility.md, "Event Horizon wearers take more damage"). A Singularity pulls and
-/// Slows the enemies it holds, so its wearer should take no more damage than with the staff's
-/// effect off. With the class benchmark's controller a Wizard takes about 70% more (10.0 to
-/// 17.1 health a second over 10 seeds): it needs both the pull and the Slowed (either alone
-/// changes nothing), and the nearest enemy stays as far away. Ignored so the default run stays
-/// green; it fails today.
+/// EXPECTATION THAT FAILS, BY DESIGN OF THE HARNESS, NOT OF THE GAME (docs/unique-utility.md
+/// section 4.2). With the class benchmark's survival harness a Wizard with Event Horizon loses
+/// about 70% more health a second than with the staff's effect off (17.1 against 10.0 over
+/// 10 seeds). The cause is the harness: the pack keeps the home it was spawned at, and the
+/// controller, which backs away and circles without limit, drifts about 25 tiles from there,
+/// which is the leash (`config::LEASH`, 16 tiles, plus the enemies' sight, 9). There the pack
+/// gives up the chase and walks home, so with the effect off it fights for only about a
+/// third of the run. The Singularity's pull, holding the pack
+/// back while its Slowed keeps it from walking out of the pull, keeps the controller nearer
+/// its start (19 tiles against 25), so the pack stays inside its leash and fires about twice
+/// as many volleys. Hits per volley are unchanged. With the pack held in the fight the
+/// Singularity lowers damage taken (`event_horizon_lowers_damage_taken_in_a_held_fight`).
+/// So this stays ignored: it measures the harness's leash, not the staff.
 /// `cargo test --release -p lw-kernel -j 2 --test unique_utility expect_event_horizon_not_to_raise_damage_taken -- --ignored`
 #[test]
 #[ignore]
@@ -1534,6 +1596,35 @@ fn expect_event_horizon_not_to_raise_damage_taken() {
     install(&content);
     println!("health lost a second: {with_effect:.1} with the Singularity, {without:.1} without");
     assert!(with_effect <= without * 1.15, "the Singularity should not raise its wearer's damage taken ({with_effect:.1} against {without:.1})");
+}
+
+/// The Event Horizon lead explained (docs/unique-utility.md section 4.2), pinned on a Wizard
+/// in the survival pack, 4 seeds. In the class benchmark's harness the pack is leashed to
+/// where it was spawned and, with the staff's effect off, spends much of the run walking home;
+/// the Singularity keeps it fighting longer, which is all of the extra damage. Held in the
+/// fight (no leash), the Singularity's pull and Slowed lower its wearer's damage taken.
+#[test]
+fn event_horizon_lowers_damage_taken_in_a_held_fight() {
+    let _l = lock();
+    let (content, _) = bench_content();
+    let staff = ugear(&content, HORIZON);
+    let off = Arc::new(proc_off(&content, UNIQUES[HORIZON].2));
+    let run = |pack: &Arc<Content>, held: bool| -> (f64, f64) {
+        install(pack);
+        let r = par(4, |s| survival_run(pack, WIZARD, with(WIZARD, staff), 700 + s as u64, held));
+        (mean(&r.iter().map(|x| x.lost).collect::<Vec<_>>()), mean(&r.iter().map(|x| x.engaged).collect::<Vec<_>>()))
+    };
+    let ((on_leashed, on_engaged), (off_leashed, off_engaged)) = (run(&content, false), run(&off, false));
+    let ((on_held, on_held_engaged), (off_held, off_held_engaged)) = (run(&content, true), run(&off, true));
+    install(&content);
+    println!("leashed: lost {on_leashed:.1} on / {off_leashed:.1} off, pack engaged {on_engaged:.0}% / {off_engaged:.0}%");
+    println!("held:    lost {on_held:.1} on / {off_held:.1} off, pack engaged {on_held_engaged:.0}% / {off_held_engaged:.0}%");
+    // Leashed, the effect-off pack is out of the fight much of the time, and the Singularity
+    // keeps it in: that is where the extra damage comes from.
+    assert!(off_engaged < 70.0 && on_engaged > off_engaged + 15.0, "leash: pack engaged {on_engaged:.0}% with the Singularity, {off_engaged:.0}% without");
+    // Held, both fight the whole run, and the Singularity lowers the damage taken.
+    assert!(on_held_engaged > 90.0 && off_held_engaged > 90.0, "held: pack engaged {on_held_engaged:.0}% / {off_held_engaged:.0}%");
+    assert!(on_held <= off_held, "held in the fight, the Singularity should not raise damage taken ({on_held:.1} against {off_held:.1})");
 }
 
 #[derive(Clone, Copy, Default)]

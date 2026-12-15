@@ -3632,3 +3632,36 @@ gameplay number, item, enemy or kernel behaviour changed.
   Seal's power against Echo Chamber.
 - **Protocol**: not bumped (tests and docs only).
 - **Docs**: unique-utility.md (new), unique-rewards.md, README.md, roadmap.md, S43 row.
+
+## Event Horizon survival lead explained: the harness's leash, not the staff (2026-12-15)
+
+Branch `bal/eh-lead` (from a8f3a72). The open lead of S43 (docs/unique-utility.md section
+4.2): a staff wearer took 42-71% more damage with Event Horizon's effect on in the class
+benchmark's survival runs, only with the Singularity's pull and Slowed together. **Cause:** the
+survival harness, not the kernel. The pack is spawned with no camp, so it keeps its spawn point
+as home; the scripted controller backs away without limit and drifts about 25 tiles, which is
+the leash (`config::LEASH` 16 + sight 9, `World::step`). There the pack gives up the chase and
+walks home, so with the effect off it fights only 36% of the run (0.62 volleys a second). The
+Singularity (opening at the 9.3-tile reach, past the 6 tiles the controller keeps) pulls
+strays farther out while Slowed halves their walk back; the controller ends up 19 tiles from
+its start instead of 25, the pack stays inside its leash, fights 59% of the run and fires 1.33
+volleys a second. Health lost per volley is the same or lower. With the pack held in the fight
+(its home moved with it), Event Horizon lowers damage taken: Wizard 23.1 against 26.1 (-11.5%),
+Mage -15.9%, Priest -16.5%. Classification: intended behaviour seen through a harness artefact;
+**no gameplay code, number, item or content changed**.
+- **`kernel/tests/unique_utility.rs`**: `survival` now wraps `survival_run` (same numbers;
+  `measure_horizon_survival` reproduces 17.1 / 10.0 exactly), which also reports how much of the
+  run the pack is engaged, the character's drift from its start and the pack's volleys, and with
+  `held` moves each enemy's home with it. `measure_horizon_survival` prints both harnesses. New
+  fast test `event_horizon_lowers_damage_taken_in_a_held_fight` (Wizard, 4 seeds, about 3 s)
+  pins the explanation. `expect_event_horizon_not_to_raise_damage_taken` stays `#[ignore]`, its
+  comment now saying it measures the leash.
+- **Harness flaw for everyone quoting survival**: every survival figure built on this harness
+  (`measure_survival`, `class_bench.rs` `survival`, class-benchmarks.md survival rows) is shaped
+  by the leash (the pack fights about a third of the run; a Wizard with the T10 kit held in the
+  fight loses 30.1 health a second, not 9.9). `class_bench.rs` is unchanged; noted in
+  class-benchmarks.md "Limits".
+- **Docs**: unique-utility.md (findings 2 and 10, section 2, section 4.2 rewritten with both
+  tables, proposal 1, section 7), class-benchmarks.md (Limits), world.md (the ordinary leash),
+  roadmap.md, README.md.
+- **Protocol**: not bumped (tests and docs only).

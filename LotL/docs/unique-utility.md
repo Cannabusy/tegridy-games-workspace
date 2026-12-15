@@ -18,15 +18,17 @@ no gameplay number changed.** Every proposal below is for the consolidated balan
    Echo Chamber's echoes, devices take no weapon enchantments, the ability procs stack on one
    Mage without feeding each other, the Vial keeps the shared contagion limits beside The Black
    Plague and with two wearers, and a charged ability (the Ninja's Star Throw) answers the Seal
-   when it is let go. 12 fast tests pin this (section 2).
-2. **Event Horizon: a strong field weapon with a weak single-target effect, and one open
-   lead.** Its pull clears a loose field 40-42% faster than the same staff with the effect off
-   (49-67% faster than the T10 staff). On one target its Singularity adds 0-1%: it opens at
-   the end of the weapon's reach (9.3 tiles), behind anything closer, and a pulse of 15% of a
-   hit loses much of itself to Defence. **The lead:** with the class benchmark's controller a
-   staff wearer takes 42-71% more damage with the effect on. It needs both the pull and the
-   Slowed (either alone changes nothing), and the nearest enemy stays as far away. The cause
-   is not identified; it is kept as a failing expectation (section 4.2).
+   when it is let go. 13 fast tests pin this (section 2).
+2. **Event Horizon: a strong field weapon with a weak single-target effect; the survival
+   lead is the harness, not the staff** (explained 2026-12-15, branch `bal/eh-lead`). Its
+   pull clears a loose field 40-42% faster than the same staff with the effect off (49-67%
+   faster than the T10 staff). On one target its Singularity adds 0-1%: it opens at the end of
+   the weapon's reach (9.3 tiles), behind anything closer, and a pulse of 15% of a hit loses
+   much of itself to Defence. **The lead** (a staff wearer took 42-71% more damage with the
+   effect on in the survival runs) comes from the survival harness's leash: with the effect
+   off the pack spends two thirds of the run walking back to where it was spawned, and the
+   Singularity keeps it in the fight. Held in the fight, the Singularity *lowers* damage taken
+   by 12-17%. No kernel bug; nothing changed in gameplay (section 4.2).
 3. **Vial of Black Rot: a clearing item, as intended, and the strongest clearer measured.** In
    a dense 144-enemy field it clears 70% faster than the T10 poison and 3.5 times faster than
    itself with the effect off, ahead of Widow's Tear and The Black Plague's 4 pieces. On one
@@ -59,6 +61,16 @@ no gameplay number changed.** Every proposal below is for the consolidated balan
    kill effects on a target meant never to die. The measurements here use a dummy with a
    thousand times the health and assert it never dies; `class_bench.rs` and
    `equipment_measure.rs` still use the old one.
+10. **A second harness flaw, in every survival run** (`measure_survival` here and
+    `class_bench.rs` `survival`): the pack is spawned with no camp (`World::spawn_monster`),
+    so it keeps the spot it was spawned at as its home, and the controller backs away and
+    circles without limit. It drifts about 25 tiles from its start, which is the leash
+    (`config::LEASH`, 16 tiles, plus the enemies' sight, 9, from their home): there each enemy
+    gives up the chase and walks home. With ordinary gear the pack fights only 33-36% of a
+    run (Wizard, Mage, Priest, T10 kit and Event Horizon with its effect off). Every
+    survival figure built on it, here (sections 4.2-4.5) and in class-benchmarks.md, measures
+    partly how fast the controller walks out of the pack's leash. Held in the fight (each
+    enemy's home moved with it), a Wizard with the T10 kit loses 30.1 health a second, not 9.9.
 
 ## 1. Reproducing
 
@@ -82,10 +94,10 @@ LOTL_BENCH_THREADS=2 cargo test --release -p lw-kernel -j 2 --test unique_utilit
 | `measure_pull` | Wizard, Mage, Priest clearing a loose field, 8 worlds | 1 min |
 | `measure_group` | An ally's damage beside Realitybreaker and The Origin; Mantle in a party of four | 15 s |
 | `measure_survival` | The class benchmark's survival pack, 5 seeds | 1.5 min |
-| `measure_horizon_survival` | Event Horizon's survival with the Singularity's parts taken away one at a time, 10 seeds | 1 min |
+| `measure_horizon_survival` | Event Horizon's survival with the Singularity's parts taken away one at a time, 10 seeds, with the pack leashed (as the benchmark) and held in the fight; how much of the run the pack fights, how far the character drifts, the pack's volleys | 1.5 min |
 | `measure_bosses` | The Last Astronomer and the Fallen King alone, 5 seeds | 1.5 min |
 | `probe` | Each wearer's ability, attack rate, mana, weapon reach, and the options compared | seconds |
-| `expect_event_horizon_not_to_raise_damage_taken` | The failing expectation of section 4.2 | 5 s |
+| `expect_event_horizon_not_to_raise_damage_taken` | The expectation of section 4.2 in the leashed harness: it fails because of the leash, so it stays ignored | 5 s |
 
 How the comparisons are kept fair:
 
@@ -123,6 +135,7 @@ All pass. Numbers are what the tests print.
 | `two_wearers_split_kills_once` | A Mage (Event Horizon, Origin, Seal) and a Death Knight (Realitybreaker) | 9 deaths = 5 + 4 kills; device owners 0 and 1 |
 | `group_effects_reach_allies_in_range` | Pulse of Creation, pull, another player's Anomaly | Wearer and near ally healed and Armored, ally 6 tiles off not; a boss in a Singularity moves 0, an ordinary enemy 1.8 tiles; an Archer deals 37% more inside another player's Anomaly |
 | `a_second_anomaly_replaces_the_first` | Anomaly limit 1 | One live |
+| `event_horizon_lowers_damage_taken_in_a_held_fight` | The survival lead's cause (section 4.2), Wizard, 4 seeds, 3 s | Leashed: pack fights 57% of the run with the effect, 37% without (15.9 against 12.0 health a second). Held: 98% both, 23.0 against 26.8 |
 
 Two behaviours worth a decision (not bugs by the rules as written):
 
@@ -228,30 +241,70 @@ Bosses: the pull skips them and they are immune to Slowed, so the Singularity gi
 damage. The Fallen King took the same time with the T10 staff and with Event Horizon (Wizard
 12 s, Mage 36 s), 7% longer with the effect off.
 
-**The open lead: Event Horizon wearers take more damage.** `measure_horizon_survival`, the
-class benchmark's survival pack (grey wolf, renegade caster, orc skullcrusher at danger 14,
-never dying), its controller without potions, 120 s, 10 seeds, health lost a second against
-the same staff with the effect off:
+**The survival lead, explained: the harness's leash, not the staff.** `measure_horizon_survival`,
+the class benchmark's survival pack (grey wolf, renegade caster, orc skullcrusher at danger 14,
+never dying), its controller without potions, 120 s, 10 seeds. Health lost a second against the
+same staff with the effect off; "engaged" is the share of the run each pack enemy has the
+character as its target (mean over the pack), "drift" the character's mean distance from where
+it started, "volleys" what the pack fires a second.
 
-| Loadout | Wizard | Mage | Priest |
-|---|---|---|---|
-| T10 kit | 9.9 | 7.4 | 12.8 |
-| Effect off | 10.0 | 6.4 | 12.5 |
-| Event Horizon | **17.1 (+71%)**, 0 of 10 alive | **10.9 (+69%)** | **17.8 (+42%)** |
-| No pull | 9.9 (-1%) | 7.0 (+9%) | 12.4 (-1%) |
-| No Slowed | 9.9 (-2%) | 7.8 (+22%) | 13.6 (+9%) |
-| No damage (pull and Slowed) | 15.7 (+57%) | 11.3 (+76%) | 14.2 (+14%) |
-| Pull only | 9.9 (-1%) | 7.5 (+16%) | 13.0 (+4%) |
+Leashed, as the class benchmark has it (the pack keeps the spot it was spawned at as its home):
 
-The nearest enemy stayed 5.7-5.8 tiles away in every row, and the wearer is never hurt by its
-own Singularity (checked with no enemy). The effect needs the pull and Slowed together, alone
-against each single enemy of the pack as well (a lone grey wolf: 2.9 a second with the effect
-off, 8.1 with it). The cause is not identified. Where to look first: the pull
-(`devices.rs:348-350`, `pull_monster` at `devices.rs:431`) moves a monster in the same tick
-its walk is halved by Slowed (`world.rs:3271`) and while a telegraphed attack may be winding
-up at its old place (`world.rs:3265-3266`). Until it is explained it is kept as
-`expect_event_horizon_not_to_raise_damage_taken` (`#[ignore]`, fails today: 17.1 against 10.0).
-It may be an artefact of the scripted controller, which does not dodge; real play may differ.
+| Loadout | Wizard lost/s | engaged | drift | volleys | Mage lost/s | engaged | Priest lost/s | engaged |
+|---|---|---|---|---|---|---|---|---|
+| T10 kit | 9.9 | 36% | 25.4 | 0.65 | 7.4 | 33% | 12.8 | 36% |
+| Effect off | 10.0 | 36% | 25.2 | 0.62 | 6.4 | 33% | 12.5 | 36% |
+| Event Horizon | **17.1 (+71%)** | **59%** | **19.2** | **1.33** | **10.9 (+69%)** | **49%** | **17.8 (+42%)** | **52%** |
+| No pull | 9.9 (-1%) | 37% | 24.6 | 0.66 | 7.0 (+9%) | 37% | 12.4 (-1%) | 37% |
+| No Slowed | 9.9 (-2%) | 38% | 25.7 | 0.58 | 7.8 (+22%) | 39% | 13.6 (+9%) | 39% |
+| No damage (pull and Slowed) | 15.7 (+57%) | 55% | 19.8 | 1.27 | 11.3 (+76%) | 53% | 14.2 (+14%) | 47% |
+| Pull only | 9.9 (-1%) | 38% | 24.9 | 0.60 | 7.5 (+16%) | 38% | 13.0 (+4%) | 38% |
+
+Held in the fight (each pack enemy's home moved to where it stands every tick, so the leash
+never ends its chase):
+
+| Loadout | Wizard lost/s | Mage lost/s | Priest lost/s | Pack engaged |
+|---|---|---|---|---|
+| T10 kit | 30.1 | 27.1 | 39.9 | 96-100% |
+| Effect off | 26.1 | 25.8 | 40.0 | 98-100% |
+| Event Horizon | **23.1 (-11.5%)** | **21.7 (-15.9%)** | **33.4 (-16.5%)** | 98-100% |
+| No pull | 21.9 (-16.0%) | 24.8 (-4.1%) | 30.3 (-24.3%) | 99-100% |
+| No Slowed | 25.2 (-3.6%) | 23.7 (-8.4%) | 32.7 (-18.2%) | 98-100% |
+
+What happens, step by step:
+
+1. The pack is spawned with no camp (`eq_common::spawn`, `World::spawn_monster`), so each enemy
+   keeps the spot it was spawned at as its home; in the realm most enemies are roamers, which
+   make their home where they lose their quarry.
+2. The controller keeps 6 tiles from the nearest enemy, backing away and circling, and has no
+   limit on where it goes. It drifts about 25 tiles from its start, which is the leash: an
+   ordinary enemy drops its target when the target is farther than `config::LEASH` (16 tiles)
+   plus its sight (9) from its home (`World::step`, the target check before `status::step`).
+   It then walks home and takes the character up again when it comes within sight (or is
+   hit); in a diagnostic run the grey wolf gave up the chase about every 2 seconds. So with the effect off the pack
+   fights about a third of the run (36%) and fires 0.62 volleys a second.
+3. The Singularity opens at the staff's full reach (9.3 tiles), 2.6 tiles across, beyond the
+   6 tiles the controller keeps, so it catches an enemy that strays past about 6 tiles and
+   pulls it farther from the character, and its Slowed halves the walk back out of the pull.
+   Together they hold the pack back, and the controller ends up 19 tiles from its start
+   instead of 25. The pack stays inside its leash,
+   fights 59% of the run and fires twice the volleys (1.33 a second). Either part alone moves
+   the drift by under a tile, which is why the effect needs both.
+4. Nothing else changes. The nearest enemy stays 5.7-5.8 tiles away in every row; the
+   wearer's own Singularity never hurts it; health lost per pack volley is the same or lower
+   with the effect (Wizard 12.9 against 16.1, Mage 10.8 against 10.8, Priest 12.4 against
+   13.7); and with the pack held in the fight, where every row fights the whole run and fires
+   the same 2.2-2.7 volleys a second, the Singularity lowers damage taken by 12-17%.
+
+So it is the harness, not a kernel bug: the leash is intended (world.md "Monsters"; a room
+boss has its own, "Boss leash"), the Slowed does not change attack timing (`World::step`
+counts attacks on the enemy's clock, which Slowed does not touch), the pull resets no cooldown
+(`devices.rs` `pull_monster` only moves the enemy and wakes it from dormancy) and none of the
+pack winds up a telegraphed attack. A player who stays near the pack, or a dodging controller,
+meets no such effect. `expect_event_horizon_not_to_raise_damage_taken` stays `#[ignore]` with a
+comment saying why (it measures the leash), and the fast
+`event_horizon_lowers_damage_taken_in_a_held_fight` pins the explanation (section 2). The same
+leash flaw shapes every survival figure in this file and in class-benchmarks.md (finding 10).
 
 ### 4.3 Realitybreaker (greatsword: Warrior, Samurai, Paladin, Death Knight)
 
@@ -341,8 +394,11 @@ Knight 31 against 33 and 31.
 
 Nothing here was changed. Projected numbers are labelled.
 
-1. **Event Horizon's survival lead first.** Explain section 4.2 before judging the item; if it
-   is real, it costs a staff wearer far more than the pull gives.
+1. **Event Horizon's survival lead: explained, no change** (2026-12-15). It was the survival
+   harness's leash (section 4.2); held in the fight the Singularity lowers damage taken by
+   12-17%. For the harness, not the item: give the survival pack a home that follows the
+   fight (as `survival_run` with `held` does), or stop the controller drifting, before quoting
+   any survival figure (finding 10).
 2. **Event Horizon's Singularity on single targets.** Two options, both behaviour changes:
    open it at the first enemy the bolts strike or at the aim point (`input.reach`) instead of
    the full reach, or raise the limit from 2 to 3 so fast casters keep their pulses. The pull's
@@ -385,8 +441,8 @@ tooltip names the device and is right):
 ## 7. Not measured
 
 - **Real players' dodging.** The scripted controller does not dodge; `combat_investigation.rs`
-  has a dodging one at fixed reaction times that was not used here. Survival numbers, and the
-  Event Horizon lead, may differ for real players.
+  has a dodging one at fixed reaction times that was not used here. Survival numbers may differ
+  for real players; the Event Horizon lead was the harness's leash, not dodging (section 4.2).
 - **Echo Chamber with Architect's Seal on one character**: both are rings, so no one can wear
   them together.
 - **The pull against walls** (it stops at a wall by its own rule); only open arenas were used.

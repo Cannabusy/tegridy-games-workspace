@@ -74,7 +74,12 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Monsters** (89 kinds in `content/enemies.json` incl. 8 world-event bosses, max 250): mostly **roamers** spread over
   their ring, respawning at a random open spot never within 18 tiles of a real player; kind
   picked from the region's list at the ring's tier. ~4,100 monsters at 150 seats
-  (`CAMP_AREA` 1200). HP past ring 5 grows 150 a ring.
+  (`CAMP_AREA` 1200). HP past ring 5 grows 150 a ring. An ordinary enemy gives up its target
+  when the target is more than `LEASH` (16 tiles) plus its sight (`aggro`, 9 by default) from
+  its home, and walks home; a roamer makes its home where it stands when it gives up
+  (`World::step`). Measurements that spawn enemies with `World::spawn_monster` (no camp) keep
+  the spawn point as home, so a controller that backs away far enough leaves the fight
+  (unique-utility.md finding 10).
 - **Points of interest** (14 prefabs in world.json `pois`: gas station, survivor camp, strip
   mall, military outpost, irradiated bunker, wolf den, goblin camp, orc warcamp, renegade
   checkpoint, demon altar, quarantine zone, overrun hospital, renegade fortress, hulk crater),

@@ -291,9 +291,11 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
 
 **Protocol 107 completion review, section 5 (the six signature uniques):** measured, nothing
 rebalanced (S43, 2026-12-15, branch `bal/uniques`): [unique-utility.md](unique-utility.md)
-(`unique_utility.rs`, 12 fast interaction tests and ignored seeded runs). Open lead: Event
-Horizon wearers take more damage in the controller's survival runs. Proposals wait for the
-consolidated balancing audit.
+(`unique_utility.rs`, 13 fast tests and ignored seeded runs). The Event Horizon survival lead
+is explained (2026-12-15, branch `bal/eh-lead`): the survival harness's leash, not the staff;
+held in the fight the Singularity lowers damage taken by 12-17%. No gameplay change. Open for
+the harness: every survival figure (here and in class-benchmarks.md) is shaped by that leash.
+Proposals wait for the consolidated balancing audit.
 
 **Protocol 107 completion review, section 11 (pets):** investigated, measured and proposed,
 nothing changed (S41, 2026-12-15, branch `inv/pets`):
