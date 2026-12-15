@@ -1,7 +1,16 @@
 //! Load test: a swarm of bot players that are real clients speaking the real protocol.
 //!
 //!   bots [--count 200] [--host 127.0.0.1:7777] [--seconds 60] [--ramp 50] [--threads 2] [--pack]
-//!        [--json FILE]
+//!        [--json FILE] [--rtt MS] [--jitter MS] [--loss PCT] [--drops PER_HOUR]
+//!
+//! A bad network, made inside the tool (S51, 2026-12-15): `--rtt` adds a round trip (half
+//! each way), `--jitter` up to that much more per message each way, `--loss` the share of
+//! 1,460-byte segments lost (over TCP a loss is a retransmission: that segment and everything
+//! behind it waits max(200 ms, rtt + 4 x jitter) more), `--drops` how often a bot's connection
+//! is cut without a goodbye (it reconnects 2 s later). With any of them, the tool also
+//! measures what a player would feel: input to the server's acknowledgement (what the client
+//! replays to reconcile), ability to mana spent, pack move to the new inventory, portal to
+//! being inside, and a cut connection to playing again.
 //!
 //! Each bot logs in, walks to a low-tier camp, fights what it finds (abilities too) and drinks
 //! potions when hurt, sending input every tick. Besides fighting (performance pass,
@@ -46,6 +55,49 @@ const A_TRADE: usize = 4;
 const A_NAMES: [&str; 5] = ["abilities", "pack moves", "recalls", "dungeon entries", "trade requests"];
 
 const UNITS: f64 = 4096.0; // kernel units per tile
+
+/// The bad network a bot sees (`--rtt`, `--jitter`, `--loss`, `--drops`).
+#[derive(Clone, Copy, Default)]
+struct Link {
+    rtt_ms: u64,
+    jitter_ms: u64,
+    /// Lost segments per million.
+    loss_ppm: u64,
+    /// Connection cuts per bot per hour.
+    drops_per_hour: u64,
+}
+
+impl Link {
+    fn on(&self) -> bool {
+        self.rtt_ms + self.jitter_ms + self.loss_ppm + self.drops_per_hour > 0
+    }
+
+    /// When `len` bytes sent now arrive at the other end, behind `after` (TCP keeps order).
+    fn arrive(&self, rng: &mut u64, now: Instant, len: usize, after: Option<Instant>) -> Instant {
+        let mut ms = self.rtt_ms as f64 / 2.0;
+        if self.jitter_ms > 0 {
+            ms += (rand(rng) % (self.jitter_ms * 1000)) as f64 / 1000.0;
+        }
+        let segments = len.div_ceil(1460).max(1);
+        for _ in 0..segments {
+            if self.loss_ppm > 0 && rand(rng) % 1_000_000 < self.loss_ppm {
+                ms += (self.rtt_ms + 4 * self.jitter_ms).max(200) as f64;
+                break;
+            }
+        }
+        let at = now + Duration::from_micros((ms * 1000.0) as u64);
+        after.map_or(at, |a| at.max(a))
+    }
+}
+
+/// What a player feels on a bad network, in ms, by kind.
+const F_ACK: usize = 0;
+const F_ABILITY: usize = 1;
+const F_INV: usize = 2;
+const F_PORTAL: usize = 3;
+const F_RECONNECT: usize = 4;
+const F_REPLAY: usize = 5;
+const F_NAMES: [&str; 6] = ["input to acknowledgement", "ability to mana spent", "pack move to new inventory", "portal to inside", "cut to playing again", "inputs replayed at each acknowledgement"];
 
 #[derive(PartialEq)]
 enum Phase {
@@ -92,6 +144,22 @@ struct Bot {
     entering: Option<(f64, f64)>,
     /// What the shop sells (codes), for traders.
     shop: std::sync::Arc<Vec<u64>>,
+    link: Link,
+    /// Bytes on their way: to the server, from it (arrival time, bytes).
+    wire_out: std::collections::VecDeque<(Instant, Vec<u8>)>,
+    wire_in: std::collections::VecDeque<(Instant, Vec<u8>)>,
+    /// Inputs sent and not yet acknowledged: (seq, when).
+    unacked: std::collections::VecDeque<(u16, Instant)>,
+    /// An ability sent (when, mana then), a pack move sent, a portal entered, a cut.
+    ability_at: Option<(Instant, u16)>,
+    inv_at: Option<Instant>,
+    portal_at: Option<Instant>,
+    cut_at: Option<Instant>,
+    next_cut: Option<Instant>,
+    felt: [Vec<f32>; 6],
+    cuts: u64,
+    /// Reconnects the server turned away (the old connection not yet gone).
+    rejoin_refused: u64,
 }
 
 fn rand(state: &mut u64) -> u64 {
@@ -137,10 +205,28 @@ impl Bot {
                 }
                 Err(_) => self.phase = Phase::Dropped,
             },
-            Phase::Waiting | Phase::Refused | Phase::Dropped => return,
+            Phase::Waiting | Phase::Dropped => return,
+            // Turned away on a reconnect (the server has not let go of the cut one yet): try
+            // again shortly, as a player would.
+            Phase::Refused if self.cut_at.is_some() && self.refused_why == 2 => {
+                self.rejoin_refused += 1;
+                self.sock = None;
+                (self.phase, self.start_at) = (Phase::Waiting, now + Duration::from_secs(2));
+                return;
+            }
+            Phase::Refused => return,
             _ => {}
         }
+        if self.phase == Phase::Playing && self.link.drops_per_hour > 0 {
+            let next = *self.next_cut.get_or_insert_with(|| now + Duration::from_millis(rand(&mut self.rng) % (2 * 3_600_000 / self.link.drops_per_hour).max(1)));
+            if now >= next {
+                self.next_cut = Some(now + Duration::from_millis(rand(&mut self.rng) % (2 * 3_600_000 / self.link.drops_per_hour).max(1)));
+                self.cut(now);
+                return;
+            }
+        }
         self.read();
+        self.wire(now);
         if self.phase == Phase::Handshake {
             if let Some(end) = self.inb.windows(4).position(|w| w == b"\r\n\r\n") {
                 self.inb.drain(..end + 4);
@@ -164,6 +250,7 @@ impl Bot {
             }
             self.play();
         }
+        self.wire(now);
         self.write();
     }
 
@@ -175,7 +262,48 @@ impl Bot {
 
     fn send(&mut self, payload: &[u8]) {
         let mask = (rand(&mut self.rng) as u32).to_le_bytes();
-        ws::write_frame(&mut self.out, ws::OP_BINARY, payload, Some(mask));
+        if !self.link.on() {
+            ws::write_frame(&mut self.out, ws::OP_BINARY, payload, Some(mask));
+            return;
+        }
+        let mut frame = Vec::new();
+        ws::write_frame(&mut frame, ws::OP_BINARY, payload, Some(mask));
+        let now = Instant::now();
+        let at = self.link.arrive(&mut self.rng, now, frame.len(), self.wire_out.back().map(|w| w.0));
+        self.wire_out.push_back((at, frame));
+    }
+
+    /// Bad network: hand over what has arrived, both ways.
+    fn wire(&mut self, now: Instant) {
+        while self.wire_out.front().is_some_and(|w| w.0 <= now) {
+            let (_, b) = self.wire_out.pop_front().unwrap();
+            self.out.extend_from_slice(&b);
+        }
+        while self.wire_in.front().is_some_and(|w| w.0 <= now) {
+            let (_, b) = self.wire_in.pop_front().unwrap();
+            self.inb.extend_from_slice(&b);
+        }
+    }
+
+    fn feel(&mut self, kind: usize, since: Instant, now: Instant) {
+        self.felt[kind].push((now - since).as_secs_f32() * 1000.0);
+    }
+
+    /// Cut the connection without a goodbye; reconnect in 2 s.
+    fn cut(&mut self, now: Instant) {
+        self.sock = None;
+        self.inb.clear();
+        self.out.clear();
+        self.wire_in.clear();
+        self.wire_out.clear();
+        self.unacked.clear();
+        (self.ability_at, self.inv_at, self.portal_at, self.entering) = (None, None, None, None);
+        self.phase = Phase::Waiting;
+        self.start_at = now + Duration::from_secs(2);
+        self.cut_at = Some(now);
+        self.cuts += 1;
+        // The time away is counted as reconnecting, not as a gap between snapshots.
+        self.last_snap = None;
     }
 
     fn read(&mut self) {
@@ -189,7 +317,13 @@ impl Bot {
                 }
                 Ok(n) => {
                     self.bytes += n as u64;
-                    self.inb.extend_from_slice(&buf[..n]);
+                    if self.link.on() {
+                        let now = Instant::now();
+                        let at = self.link.arrive(&mut self.rng, now, n, self.wire_in.back().map(|w| w.0));
+                        self.wire_in.push_back((at, buf[..n].to_vec()));
+                    } else {
+                        self.inb.extend_from_slice(&buf[..n]);
+                    }
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => return,
                 Err(e) if e.kind() == ErrorKind::Interrupted => {}
@@ -244,6 +378,9 @@ impl Bot {
                     self.camps = camps.into_iter().map(|c| (c.0, c.1)).collect();
                     self.camp = self.pick_camp();
                     self.phase = Phase::Playing;
+                    if let Some(at) = self.cut_at.take() {
+                        self.feel(F_RECONNECT, at, now);
+                    }
                 }
                 S_PORTALS if b.len() >= 2 => {
                     let n = b[1] as usize;
@@ -257,8 +394,41 @@ impl Bot {
                     self.send(&play);
                 }
                 auth::S_ACCOUNT => (self.phase, self.refused_why) = (Phase::Refused, 100u8.saturating_add(b.get(1).copied().unwrap_or(0))),
+                S_INV => {
+                    // A move between two empty slots changes nothing and sends nothing: one
+                    // not answered within 3 s is not counted.
+                    if let Some(at) = self.inv_at.take().filter(|&at| now - at < Duration::from_secs(3)) {
+                        self.feel(F_INV, at, now);
+                    }
+                }
                 S_SNAP => {
                     let Some((_, me, _, _)) = read_snap_head(b) else { continue };
+                    {
+                        // The inputs up to `ack` are applied; the rest the client replays.
+                        let ack = me.ack;
+                        let mut hit = None;
+                        while let Some(&(seq, at)) = self.unacked.front() {
+                            if (ack.wrapping_sub(seq) as i16) < 0 {
+                                break;
+                            }
+                            if seq == ack {
+                                hit = Some(at);
+                            }
+                            self.unacked.pop_front();
+                        }
+                        if let Some(at) = hit {
+                            self.felt[F_ACK].push((now - at).as_secs_f32() * 1000.0);
+                            self.felt[F_REPLAY].push(self.unacked.len() as f32);
+                        }
+                        if let Some((at, mp)) = self.ability_at {
+                            if me.mp < mp {
+                                self.ability_at = None;
+                                self.felt[F_ABILITY].push((now - at).as_secs_f32() * 1000.0);
+                            } else if now - at > Duration::from_secs(3) {
+                                self.ability_at = None;
+                            }
+                        }
+                    }
                     self.me = me;
                     self.snaps += 1;
                     if let Some(last) = self.last_snap {
@@ -304,6 +474,7 @@ impl Bot {
             // Rearrange the pack: first two pack slots (worn slots come first).
             self.act(ACT_MOVE, 4, 5);
             self.acts[A_SWAP] += 1;
+            self.inv_at = Some(now);
         }
         if self.role == Role::Trader {
             // Stays in the lobby: a market or shop request every couple of seconds.
@@ -342,12 +513,21 @@ impl Bot {
         if let Some((px, py)) = self.entering {
             if (px - x).hypot(py - y) > 30.0 {
                 self.entering = None;
+                if let Some(at) = self.portal_at.take() {
+                    self.feel(F_PORTAL, at, now);
+                }
                 self.acts[A_DUNGEON] += 1;
                 self.delve_until = Some(now + Duration::from_secs(120));
             }
         }
         let lobby = self.chores(now);
         let mut msg = InputMsg { seq: self.seq, ..Default::default() };
+        {
+            self.unacked.push_back((self.seq, now));
+            if self.unacked.len() > 600 {
+                self.unacked.pop_front();
+            }
+        }
         self.seq = self.seq.wrapping_add(1);
         if lobby {
             let mut b = Vec::with_capacity(INPUT_BYTES);
@@ -364,6 +544,7 @@ impl Bot {
                         camp = p;
                         if (p.0 - x).hypot(p.1 - y) < 0.8 && self.seq % 15 == 0 {
                             self.entering = Some((x, y));
+                            self.portal_at.get_or_insert(now);
                             self.send(&[C_ACTION, ACT_ENTER, 0, 0, 0]);
                         }
                     }
@@ -381,6 +562,9 @@ impl Bot {
                     if rand(&mut self.rng) % 90 == 0 {
                         self.acts[A_ABILITY] += 1;
                         msg.flags |= IN_ABILITY;
+                        if self.ability_at.is_none() {
+                            self.ability_at = Some((now, self.me.mp));
+                        }
                         msg.reach = (d * 4.0).min(255.0) as u8;
                     }
                     msg.mv = if d > far {
@@ -447,6 +631,15 @@ fn main() {
     let threads = number("--threads", 2).max(1) as usize;
     let host = value("--host").unwrap_or_else(|| "127.0.0.1:7777".into());
     let pack = args.iter().any(|a| a == "--pack");
+    let link = Link {
+        rtt_ms: number("--rtt", 0),
+        jitter_ms: number("--jitter", 0),
+        loss_ppm: value("--loss").and_then(|v| v.parse::<f64>().ok()).map_or(0, |p| (p * 10_000.0) as u64),
+        drops_per_hour: number("--drops", 0),
+    };
+    if link.on() {
+        println!("Network: {} ms round trip, up to {} ms jitter each way, {:.2}% segment loss, {} cuts a bot an hour.", link.rtt_ms, link.jitter_ms, link.loss_ppm as f64 / 10_000.0, link.drops_per_hour);
+    }
 
     if status(&host).is_none() {
         eprintln!("no server at {host}: start one with `cargo run --release --bin server`");
@@ -502,6 +695,18 @@ fn main() {
                         delve_until: None,
                         entering: None,
                         shop: shop.clone(),
+                        link,
+                        wire_out: Default::default(),
+                        wire_in: Default::default(),
+                        unacked: Default::default(),
+                        ability_at: None,
+                        inv_at: None,
+                        portal_at: None,
+                        cut_at: None,
+                        next_cut: None,
+                        felt: Default::default(),
+                        cuts: 0,
+                        rejoin_refused: 0,
                     })
                     .collect();
                 let mut measuring = false;
@@ -516,6 +721,8 @@ fn main() {
                         for b in bots.iter_mut() {
                             (b.snaps, b.bytes, b.entities, b.deaths, b.acts) = (0, 0, 0, 0, [0; 5]);
                             b.gaps_ms.clear();
+                            b.felt = Default::default();
+                            (b.cuts, b.rejoin_refused) = (0, 0);
                         }
                     }
                     for b in bots.iter_mut() {
@@ -636,9 +843,26 @@ fn main() {
         "        in the window: {deaths} deaths, {}",
         A_NAMES.iter().zip(&acts).map(|(n, a)| format!("{a} {n}")).collect::<Vec<_>>().join(", ")
     );
+    // What players felt, with the bad network on.
+    let felt_json;
+    {
+        let cuts: u64 = bots.iter().map(|b| b.cuts).sum();
+        let rejoin_refused: u64 = bots.iter().map(|b| b.rejoin_refused).sum();
+        println!("Felt:   ({cuts} connections cut, {rejoin_refused} reconnects turned away while the old one was still held)");
+        let mut parts = Vec::new();
+        for (k, name) in F_NAMES.iter().enumerate() {
+            let mut v: Vec<f32> = bots.iter().flat_map(|b| b.felt[k].iter().copied()).collect();
+            v.sort_by(|a, b| a.total_cmp(b));
+            let q = |p: f64| v.get(((v.len().max(1) - 1) as f64 * p) as usize).copied().unwrap_or(f32::NAN);
+            let mean = v.iter().sum::<f32>() / v.len().max(1) as f32;
+            println!("        {name}: n {}, mean {mean:.0}, p50 {:.0}, p95 {:.0}, p99 {:.0}, max {:.0}", v.len(), q(0.5), q(0.95), q(0.99), q(1.0));
+            parts.push(format!("\"{k}\":{{\"n\":{},\"mean\":{mean:.1},\"p50\":{:.1},\"p95\":{:.1},\"p99\":{:.1},\"max\":{:.1}}}", v.len(), q(0.5), q(0.95), q(0.99), q(1.0)));
+        }
+        felt_json = format!(",\"rtt\":{},\"jitter\":{},\"lossPct\":{:.2},\"drops\":{},\"cuts\":{cuts},\"rejoinRefused\":{rejoin_refused},\"felt\":{{{}}}", link.rtt_ms, link.jitter_ms, link.loss_ppm as f64 / 10_000.0, link.drops_per_hour, parts.join(","));
+    }
     if let Some(path) = value("--json") {
         let line = format!(
-            "{{\"bots\":{count},\"playing\":{playing},\"refused\":{refused},\"dropped\":{dropped},\"seconds\":{span_s:.0},\"ticks\":{ticks},\"meanMs\":{tick_mean:.3},\"p50Ms\":{p50:.2},\"p95Ms\":{p95:.2},\"p99Ms\":{p99:.2},\"maxMs\":{tick_max:.2},\"late\":{late:.0},\"worldMs\":{:.3},\"brainsMs\":{:.3},\"frameMs\":{:.3},\"cpuPct\":{cpu_pct:.1},\"rssMB\":{rss_mb:.1},\"rssStartMB\":{rss_first_mb:.1},\"outKBps\":{out_kbps:.1},\"inKBps\":{in_kbps:.1},\"snapsPerBot\":{:.2},\"kbpsPerBot\":{:.2},\"gapP50\":{},\"gapP99\":{},\"gapMax\":{},\"deaths\":{deaths},\"acts\":{:?},\"residents\":{:.0},\"monsters\":{:.0}}}\n",
+            "{{\"bots\":{count},\"playing\":{playing},\"refused\":{refused},\"dropped\":{dropped},\"seconds\":{span_s:.0},\"ticks\":{ticks},\"meanMs\":{tick_mean:.3},\"p50Ms\":{p50:.2},\"p95Ms\":{p95:.2},\"p99Ms\":{p99:.2},\"maxMs\":{tick_max:.2},\"late\":{late:.0},\"worldMs\":{:.3},\"brainsMs\":{:.3},\"frameMs\":{:.3},\"cpuPct\":{cpu_pct:.1},\"rssMB\":{rss_mb:.1},\"rssStartMB\":{rss_first_mb:.1},\"outKBps\":{out_kbps:.1},\"inKBps\":{in_kbps:.1},\"snapsPerBot\":{:.2},\"kbpsPerBot\":{:.2},\"gapP50\":{},\"gapP99\":{},\"gapMax\":{},\"deaths\":{deaths},\"acts\":{:?},\"residents\":{:.0},\"monsters\":{:.0}{felt_json}}}\n",
             avg("sim"),
             avg("brains"),
             avg("frame"),
@@ -661,6 +885,7 @@ fn main() {
         ("tick p99", p99 <= TICK_P99_MS, format!("{p99:.2} ms of {TICK_P99_MS} ms")),
         ("snapshot gap p99", gap(0.99) <= GAP_P99_MS, format!("{:.0} ms of {GAP_P99_MS} ms", gap(0.99))),
         ("nobody dropped", dropped == 0, format!("{dropped} dropped")),
+        ("snapshot gap p99 beyond the added network", gap(0.99) <= GAP_P99_MS + if link.on() { (link.rtt_ms + 4 * link.jitter_ms).max(200) as f64 } else { 0.0 }, format!("{:.0} ms", gap(0.99))),
         ("everyone got in", refused == 0, format!("{refused} refused")),
     ];
     println!();
