@@ -32,20 +32,23 @@ audit package and drop calculator.
 | S49 | Encounters and benchmark method: Convergence trash, Demon Pit, leash/dummy/ability/dodge fixes in the harness, Abyss collapse benchmark | not started | | next |
 | S50 | Equipment: two-piece Prospector and Alchemist (off by default), resource and consumable measurement apart from DPS, Echo Chamber and Seal across classes, Event Horizon in dense groups, pet-triggered poison chains, Equilibrium | not started | | after S49 (uses the fixed harness) |
 | S51 | Networking: 30/90/150/200/300 ms latency with jitter and loss; prediction, reconciliation, interpolation, projectiles, inventory, dungeon transitions | not started | | next |
-| S52 | Integrate S45-S51 into `main`, full regression, private VPS deploy, rebuild package and calculator | not started | | last |
+| S52 | Integrate into `main`, full regression, private VPS deploy, rebuild package and calculator | S45-S48 done on `main` fdbfb36; deploy dispatched | | redo after S49-S51 |
 
 Each stream's own report is its HANDOFF.md section and its register row in
 `docs/consolidated-requirements.md` on its branch.
 
 ## Integration status (2026-12-15 ~15:30 UTC)
 
-S45-S48 are merged on `p119/integration` (pushed). Conflicts resolved: shared docs kept both
-sides; `exchange.rs` keeps the S48 saturating totals and trade history plus the S46 egg fills;
-`world.rs` keeps `pet_econ` and `watch`; the server keeps both sets of flags and writes
-`economy.tsv` (with the S46 egg columns), `economy-residents.tsv` and `abuse.tsv`. The release
-workflow now keeps a rollback build and a pre-release save backup (docs/operations.md). Next:
-the full regression on `p119/integration`; if it passes, fast-forward `main`, dispatch the
-"LotL release" workflow for the private VPS, rebuild the package and calculator.
+S45-S48 are merged and `main` is fast-forwarded to **fdbfb36** (protocol 120, pushed).
+Conflicts resolved: shared docs kept both sides; `exchange.rs` keeps the S48 saturating totals
+and trade history plus the S46 egg fills; `world.rs` keeps `pet_econ` and `watch`; the server
+keeps both sets of flags and writes `economy.tsv` (with the S46 egg columns),
+`economy-residents.tsv` and `abuse.tsv`. Full regression at fdbfb36: **488 passed, 0 failed,
+51 ignored**. The release workflow now keeps a rollback build and a pre-release save backup
+(docs/operations.md). The "LotL release" workflow was dispatched on `main` (fdbfb36) at
+15:28 UTC, run 49576232081, for the private VPS. Next: confirm that run, set `TEST_SERVER`
+in `tools/audit-export/build_package.py` to the deployed build, rebuild the package and
+calculator, then S49 and S51.
 
 ## How to resume
 
