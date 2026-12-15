@@ -1,0 +1,73 @@
+# Resume guide: Austin's directives of 2026-12-15 13:39 UTC (after protocol 119)
+
+Written so any Claude session (this project's or Austin's "Land of the Lost" project) can pick
+the work up from GitHub alone. Keep this file current; it is the single place that says what
+is done, what is on which branch, and what is next.
+
+## The directives (summary; full text: `docs/directives-2026-12-15-1339.md`)
+
+Two directives, followed together; where they conflict, "Economy Architecture and Private
+Deployment Clarification" wins. Austin's clarification: private VPS deploys are authorized after
+a successful full regression; public Steam release is not; every price, drop rate, rarity
+multiplier, gold rate and monetization value stays provisional; content freeze holds; no new
+items or unrelated features. Every proposed balancing change is built OFF by default (a config
+or server flag) and its impact reported separately; live changes only for approved corrections.
+Austin's reporting rule: message him only with a decision or the final report plus a rebuilt
+audit package and drop calculator.
+
+## Baseline
+
+- `main` at **0dafe93** (protocol 119): the integrated, frozen build. Audit package and
+  calculator built from it are in Austin's project files (`audit/`, `tools/lotl-drop-calc.html`).
+- Baseline branches on the remote: `baseline/pre-balancing-7c72e19`, `baseline/p107-9fbfd3e`.
+
+## Streams
+
+| Id | Stream | Branch (remote) | Head | State |
+|---|---|---|---|---|
+| S45 | Loot: candidate potions on the tier row (event dungeons keep 10.5%), boss Divine audit (sampling noise, no RNG defect), 119 classifications reviewed (`docs/acquisition-review.md`) | `p119/loot2` | fff9967 | done, tested, not merged |
+| S46 | Pets: Formula C by danger, incubator and hatch-up options (all off; flags `--egg-formula-c`, `--egg-incubator-top=`, `--egg-hatch-up=`), Forager measured, egg and pet lifecycle telemetry (live) | `p119/pets2` | e030482 | done, tested, not merged |
+| S47 | Correctness: fishing count 1-3 (live), fish species fix (live, separate commit c60ef39, revertable), server-side mode conversion check at the Fatekeeper plus dated history (save field `modes=`), cross-mode trading tests, seasonal review doc | `p119/correct` | bc9a48d | done, tested, not merged |
+| S48 | Economy: price layers (`shared/src/pricing.rs`), per-item guide overrides (none set), MAX_PRICE lifted to the 64-bit technical limit (PROTOCOL 120), `--guide-unbounded` (off), resident economy split (`economy-residents.tsv`), abuse telemetry (`abuse.tsv`, logging only), reports: market normalization, gold model, monetization | `p119/econ` | 37b6afc | done, tested, not merged |
+| S49 | Encounters and benchmark method: Convergence trash, Demon Pit, leash/dummy/ability/dodge fixes in the harness, Abyss collapse benchmark | not started | | next |
+| S50 | Equipment: two-piece Prospector and Alchemist (off by default), resource and consumable measurement apart from DPS, Echo Chamber and Seal across classes, Event Horizon in dense groups, pet-triggered poison chains, Equilibrium | not started | | after S49 (uses the fixed harness) |
+| S51 | Networking: 30/90/150/200/300 ms latency with jitter and loss; prediction, reconciliation, interpolation, projectiles, inventory, dungeon transitions | not started | | next |
+| S52 | Integrate S45-S51 into `main`, full regression, private VPS deploy, rebuild package and calculator | not started | | last |
+
+Each stream's own report is its HANDOFF.md section and its register row in
+`docs/consolidated-requirements.md` on its branch.
+
+## How to resume
+
+1. `git fetch` and read this file on `main`, then each stream branch's last HANDOFF.md section.
+2. Integrate in this order (fewest conflicts first): `p119/correct`, `p119/loot2`,
+   `p119/pets2`, `p119/econ` into a branch `p119/integration` cut from `main`. Expected
+   conflicts: HANDOFF.md, docs/consolidated-requirements.md (keep every S row, ordered S45-S48),
+   docs/README.md, docs/roadmap.md, tools/audit-export/manual/FINDINGS.md (two streams each add
+   an item 31: renumber the second to 32), tools/audit-export/manual/unresolved_decisions.md,
+   crates/server/src/game.rs and main.rs (pets and econ both add economy.tsv columns and flags:
+   keep both, pets' egg columns then econ's), crates/kernel/src/econ.rs (small).
+   PROTOCOL: econ bumps to 120; keep 120 unless another stream changed wire or save types.
+3. After merging: regenerate the source register
+   (`LOTL_WRITE_REGISTER=1 cargo test --release -p lw-kernel --test source_register`), then
+   `cargo test --release --workspace -j 3` from `LotL/` (the client audio mixer tests are
+   timing-flaky under load; rerun them alone if they alone fail).
+4. Then S49 and S51 (can run side by side), then S50, then S52.
+5. Package: from a clean tree at the final commit,
+   `python3 tools/audit-export/build_package.py --tests <full test log> --bench <bench folder>`
+   (class benchmarks: `LOTL_BENCH_OUT=<dir> cargo test --release -p lw-kernel --test class_bench -- --ignored --nocapture`;
+   encounter benchmarks: `dungeon_runs.rs` `encounter_benchmarks_every_dungeon`, same folder).
+6. Private VPS deploy only after the full regression passes: GitHub Actions "LotL release"
+   (`docs/operations.md`), keeping rollback builds, save backups and protocol compatibility.
+
+## Open decisions for Austin collected so far (details in each branch's docs)
+
+- S45: Witchmire potions 12% (restored) or 10.5%; which acquisition batches A-G to apply and
+  whether to redistribute or keep odds; the fish species bug (also fixed in S47).
+- S46: Formula C numbers; danger or tier for dungeons; incubator options; hatch-up under C;
+  Forager; duplicate sinks; residents selling eggs.
+- S47: fish values now that yields are real (T6 rod about 3.75M value an hour, projected);
+  keep or revert the species fix; seasonal option A-G; the other always-zero `below` draws
+  (world layout).
+- S48: lift `VALUE_CAP`; guide band; listings keep rarity or not; resident listing prices;
+  residents buying; gold by stage; level-to-stage mapping; abuse thresholds; chargeback policy.
