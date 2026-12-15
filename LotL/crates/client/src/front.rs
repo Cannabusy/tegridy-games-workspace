@@ -1239,8 +1239,36 @@ fn title(c: &mut Canvas, art: &Art, cx: i32, y: i32, now: f64) {
     c.label(&art.small, cx - art.small.width(sub) / 2, y + 104, sub, SOFT);
 }
 
+/// The loading screen, in the launcher splash's style: the turning portal and the game's name
+/// over the night backdrop, with a bar for what is ready. `done` of `total` steps; `line` says
+/// what is being prepared.
+pub fn loading_screen(c: &mut Canvas, art: &Art, now: f64, done: usize, total: usize, line: &str) {
+    backdrop(c, art, now);
+    let (w, h) = (c.w as i32, c.h as i32);
+    title(c, art, w / 2, h / 2 - 150, now);
+    let (bw, bh) = ((w / 3).clamp(240, 480), 6);
+    let (bx, by) = ((w - bw) / 2, h / 2 + 40);
+    c.shade(bx - 1, by - 1, bw + 2, bh + 2, 0x000000, 140);
+    c.fill(bx, by, bw, bh, PANEL);
+    let filled = if total == 0 { bw } else { (bw as usize * done.min(total) / total) as i32 };
+    c.fill(bx, by, filled, bh, ACCENT);
+    c.label(&art.small, (w - art.small.width(line)) / 2, by + 18, line, SOFT);
+}
+
+/// The first card, before any art is read: the loading screen's night with its line.
+pub fn first_card(c: &mut Canvas, font: &lw_draw::gfx::Font, now: f64) {
+    night(c, now);
+    let (w, h) = (c.w as i32, c.h as i32);
+    let line = "Loading...";
+    c.label(font, (w - font.width(line)) / 2, h / 2 - 10, line, SOFT);
+}
+
 /// Behind every screen: night, drifting motes, and a faint grid of the sanctuary floor.
 fn backdrop(c: &mut Canvas, _art: &Art, now: f64) {
+    night(c, now);
+}
+
+fn night(c: &mut Canvas, now: f64) {
     let (w, h) = (c.w as i32, c.h as i32);
     for band in 0..16 {
         let y = band * h / 16;

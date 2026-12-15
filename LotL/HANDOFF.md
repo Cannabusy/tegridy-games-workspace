@@ -3973,3 +3973,13 @@ had never been measured. Method, numbers and causes:
 - **Protocol**: unchanged (121). Players need the new client for the fixes; the server is
   untouched.
 - **Regression**: 495 passed, 0 failed, 54 ignored (workspace, release).
+
+## 2026-12-15 (evening): S55b game loading screen
+
+- Austin wanted a real loading screen like the launcher's splash. The window opens at once,
+  then a loading screen (turning portal, game name, progress bar) stays up until the classes
+  and town keepers are built; three builder threads instead of one. Menu with everything ready
+  at 2.4 s here (was 0.5 s with skins still building, 16-19 s before S55).
+- Code: `crates/client/src/front.rs` (`loading_screen`, `first_card`), `assets.rs`
+  (`loading`, builder threads), `main.rs` (loading loop). Docs: client-smoothness-2026-12-15.md.
+- Protocol unchanged (121); client only.

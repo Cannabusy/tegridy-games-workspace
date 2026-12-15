@@ -1237,8 +1237,8 @@
    25
   ],
   "fps": 14,
-  "tiles": 1.0,
-  "fit": true
+  "tiles": 1.8,
+  "fit": false
  },
  "dv-void-mine": {
   "file": "props/dv-void-mine.png",

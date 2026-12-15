@@ -52,10 +52,9 @@ built and off by default.
 
 ## Classes and encounters
 
-12. **Which survival figures to quote (D1)**: the corrected S53 rows, where the controller stays
-    inside the monster leash, or the old ones. Old method: 115 of 220 loadouts survive 120 s
-    while the pack fights them 72% of the time; corrected: 63 of 220 at 93% (72 with a
-    human-like dodge) (`reports/benchmark-method-and-encounters.md`).
+12. **Survival figures (D1): decided** by Austin's consolidated directive (§4): the corrected
+    S53 rows are primary, with the human-like dodge rows beside them; the old rows are kept
+    for history only (the leash defect made them unreadable).
 13. **Class weaknesses still standing after the corrected method**: Druid (Wolf and Bear forms
     turn a 9.6-tile wand into a 2-tile claw; 72 health lost per engaged second, the most of any
     class, and dodging barely helps), Bard (Ballad adds range, not damage; 63 per engaged

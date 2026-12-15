@@ -5,31 +5,42 @@ the work up from GitHub alone. Keep this file current; it is the single place th
 is done, what is on which branch, and what is next.
 
 
-## Start here (2026-12-15 evening; read this first)
+## Start here (2026-12-15 late; read this first)
 
-- **Live build on the private VPS:** `main` bc14a3f, **protocol 121** (release run dispatched
-  ~22:42 UTC; earlier today 387c659 at 21:28 and 4ab2493 at 22:41, each with a rollback build in
-  `~/rollback/` and a save backup in `~/backups/pre-release-*.tgz`). Full regression on bc14a3f:
-  495 passed, 0 failed, 54 ignored.
-- **Done today after the 19:33 UTC directive:** S49 server pauses (disk work off the game thread),
-  S51 networking at 30-300 ms, S53 benchmark method plus Convergence and Demon Pit, S54 Austin's
-  playtest bugs (enemies invisible in dungeons: snapshot cells filed by a 16-bit position that
-  wraps at 4,096 tiles; Potion of Recall usable and quick-slottable; double-click no longer
-  drags), S55 client smoothness (window opens in 0.02 s with a loading card instead of 16-19 s;
-  memory 7.7 GB to about 0.7 GB; login, world pick and switch character no longer freeze the
-  screen; quit 0.03 s). Docs: `docs/server-pause-investigation.md`,
-  `docs/network-latency-report.md`, `docs/benchmark-method-and-encounters.md`,
-  `docs/live-bugfixes-2026-12-15.md`, `docs/client-smoothness-2026-12-15.md`.
-- **Next, in order:**
-  1. Ask Austin for his `startup.log` (written beside the game) for real Windows numbers, and
-     check the VPS `data/slow.log` at world entry and world changes (account claim and hand-over
-     still flush to disk on the tick thread; see S55 "What is left").
-  2. Placeholder effects to the repo's art (grenades, sentries, special uniques), then the
-     admin live dungeon and world editor: plan in `docs/design-live-editor-and-fx.md`.
-  3. S50 equipment measurements (not started; held back for the live fixes).
-  4. Abyss stages benchmark (needs a realm-collapse harness).
-  5. Monster sprite memory cap (evict skins not drawn for a while).
-- Content freeze, provisional economy values, candidate loot and Formula C off: unchanged.
+**Source of truth now: `docs/DIRECTIVE-CONSOLIDATED-P121.md`** (Austin, 2026-12-15 23:42 UTC,
+verbatim). It wins over earlier economic proposals; earlier approved requirements that do not
+conflict still hold (content freeze, provisional economy values, experimental configs off, no
+payment processing, no Steam, private VPS deploys after regression with backups and rollback).
+Work its phases A to H in order (§44); report per §46.
+
+- **Live on the private VPS:** see the newest "LotL release" run; protocol 121. Every release
+  keeps a rollback build (`~/rollback/`) and a save backup (`~/backups/pre-release-*.tgz`).
+- **Done before the directive (all live):** S49 server pauses, S51 latency tests, S53 benchmark
+  method, S54 playtest bugs (invisible dungeon enemies, Potion of Recall, double-click), S55
+  client start (16-19 s to 0.5 s, 7.7 GB to 0.7 GB), S55b loading screen in the launcher's style
+  (portal, progress bar; held until the classes and keepers are built, 2.4 s; three builder
+  threads) and the Aura of Warding readability fix (its dome was stretched opaque over its
+  5-tile reach; now a small see-through dome over the bearer, reach shown by the ground ring;
+  any effect stretched over its reach is drawn see-through).
+
+### Directive status, phase by phase (checked against the code on 2026-12-15)
+
+| Phase | Item | Status | Where to start |
+|---|---|---|---|
+| A | Remaining synchronous persistence (§2) | **Not done.** Account claim, take-over and hand-over call `sync_all` on the tick thread (`store.rs` `write_whole`; `game.rs` `acquire`/`handover`, hand-over waits up to 30 s for the saver); `store.wants()` lists a folder every 0.5 s; restart/update files and tuning.cfg date every 1 s | Move to the `SideDisk` pattern (`crates/server/src/sidedisk.rs`) with a claim state machine: claim pending until the disk thread confirms, so ownership stays atomic; tests for reconnect, interrupted transfer, concurrent login |
+| A | World transition responsiveness | Partly: connect and world map off the UI thread, map cached per world (S55). Hand-over polling still waits up to ~0.5 s each side | `game.rs` hand-over polling |
+| A | Sprite loading stutters | Partly: 3 background builders, monsters queued from snapshots, built on the spot if needed (never invisible). Dungeon monster preloading not done | `assets.rs` `want`; queue a dungeon's roster on entry (`shared/src/dungeon.rs` minions + boss) |
+| A | Bounded sprite caching | **Not done** | `crates/draw/src/atlas.rs` (`OnceLock` per frame): add last-drawn stamps and a byte budget (config), evict monster skins not drawn for N s on the builder thread; never evict a skin drawn this frame |
+| A | Measurements (§2 list) | Startup, login, relog, quit measured (docs/client-smoothness-2026-12-15.md); `startup.log` from Austin's Windows client still wanted; dungeon first entry and long-session memory not measured | `--relog`, `LOTL_TIMING=1` |
+| B | Real effects (§9) | One readability fix; placeholder audit not done | `docs/design-live-editor-and-fx.md` Part B |
+| B | Admin dungeon/world editor (§10) | Design only | same doc, Part A |
+| C | Equipment (§11), Druid (§7), Bard (§8), Convergence d20/18/16 candidate off by default (§5), Demon Pit two candidates off by default (§6), Abyss (§12) | Not done. Benchmark method per §4 is in place (S53 rows primary, dodge beside, old rows historical) | `crates/kernel/tests/class_bench.rs`, `combat_investigation.rs` `encounters_s53` |
+| D | Resident economy corrections (§14) | Not done | S48 split residents into `economy-residents.tsv`; start there |
+| E | Coin drops, rewards, membership, pass, overrides, telemetry (§15-21) | Not done; price layers and guide overrides exist (S48, `shared/src/pricing.rs`) | reuse S48 |
+| F, G, H | Audit, market analytics, integration | Not done; trade history and abuse telemetry exist (S48) | reuse |
+
+Credit: Austin's usage resets Wednesday Dec 16, 10 PM CT. Start the next session at Phase A,
+first row.
 
 ## The directives (summary; full text: `docs/directives-2026-12-15-1339.md`)
 

@@ -610,7 +610,11 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         } else {
                             1.0
                         };
-                        let look = Look { white: flash, ..Look::PLAIN };
+                        // Readable from above (Austin, 2026-12-15: an aura covered the whole
+                        // fight): art stretched over what it reaches is see-through, and so is
+                        // art riding on a player, so the fight under it always shows.
+                        let alpha = if fit { 110 } else if def.motion == lw_shared::device::FOLLOW { 150 } else { 256 };
+                        let look = Look { white: flash, alpha, ..Look::PLAIN };
                         p.draw(c, p.frame_at(now + *id as f64 * 0.37), sx, sy - up, v.tile, grow, &look);
                         sy - up - (p.rise() * grow * v.tile) as i32
                     }

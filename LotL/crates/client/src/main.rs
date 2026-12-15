@@ -482,15 +482,44 @@ fn main() {
     let mut canvas = gfx::Canvas::new(args.size.0, args.size.1);
     {
         let font = lw_draw::Fonts::load().body;
-        let (w, h) = (canvas.w as i32, canvas.h as i32);
-        canvas.fill(0, 0, w, h, ui::BG);
-        let line = "Loading...";
-        canvas.text(&font, (w - font.width(line)) / 2, h / 2 - 10, line, ui::SOFT);
+        front::first_card(&mut canvas, &font, 0.0);
         window.present(&canvas);
         boot::mark("loading card shown");
     }
     let mut art = assets::Art::load(&dir, content.clone());
     boot::mark("art loaded");
+    // The loading screen (Austin, 2026-12-15: a proper one, like the launcher's splash) stays
+    // up until the classes and the town's keepers are built, so the menu opens with everything
+    // it shows ready. Monsters are built on the side as they come near. At most 30 s, in case
+    // the builder thread could not start.
+    {
+        let shown = Instant::now();
+        art.rescale(50);
+        loop {
+            window.poll(&mut ev);
+            if ev.quit {
+                boot::mark("window closed while loading");
+                return;
+            }
+            let (done, total) = art.loading();
+            let now = shown.elapsed().as_secs_f64();
+            if done >= total || now > 30.0 {
+                break;
+            }
+            let shrink = if ev.size.0 > 2048 { 2 } else { 1 };
+            canvas.resize((ev.size.0 / shrink).max(640), (ev.size.1 / shrink).max(360));
+            front::loading_screen(&mut canvas, &art, now, done, total, &format!("Preparing heroes and keepers  {done} / {total}"));
+            window.present(&canvas);
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        boot::mark("loading screen done");
+        // For checking the look: LOTL_LOADING_SHOT=out.png draws it half way and saves it.
+        if let Ok(path) = std::env::var("LOTL_LOADING_SHOT") {
+            let (_, total) = art.loading();
+            front::loading_screen(&mut canvas, &art, 1.0, total / 2, total.max(1), &format!("Preparing heroes and keepers  {} / {total}", total / 2));
+            let _ = std::fs::write(&path, png::encode_rgb(canvas.w, canvas.h, &canvas.px));
+        }
+    }
 
     // The username and world from last time (never the password). The server's address is built
     // in (set LOTL_SERVER=host:port when building to change it); --server overrides it for

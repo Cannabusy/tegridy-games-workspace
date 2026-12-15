@@ -96,3 +96,16 @@ keepers drawn).
 - Log in still waits about 1-2 s for the world map on a first entry; making it on the side
   while the character screen is up would need the realm seeds in the roster (a wire change).
 - Numbers are from Linux; Windows numbers come from a player's `startup.log`.
+
+## Loading screen (S55b, 2026-12-15 evening)
+
+Austin asked for a proper loading screen like the launcher's splash, held until everything the
+menu shows is ready. The window opens with a plain "Loading..." line on the night backdrop
+(0.02 s); once the fonts and art are read (0.45 s) the loading screen shows the turning portal,
+the game's name, a progress bar and "Preparing heroes and keepers n / 25". It closes when the 25
+skins of the first batch (the playable classes and the town's keepers) are built, then the main
+menu opens with them ready. The builders now run three side by side (one core is left for the
+game): measured here, menu at **2.4 s** with everything ready (5.6 s with one builder). Monsters
+are still built as they come near. `LOTL_LOADING_SHOT=out.png` saves a picture of the screen.
+Code: `front::loading_screen`, `front::first_card`, `Art::loading`, the loop after `Art::load`
+in `main.rs`.

@@ -61,6 +61,10 @@ pub struct Art {
     ahead: Option<std::sync::mpsc::Sender<usize>>,
     asked: std::cell::RefCell<Vec<bool>>,
     asked_level: usize,
+    /// Skins the thread has finished, and how many the first batch (the classes and the
+    /// town's keepers) holds: the loading screen stays up until the first batch is built.
+    built_ahead: Arc<std::sync::atomic::AtomicUsize>,
+    first_batch: usize,
 }
 
 
@@ -471,6 +475,8 @@ impl Art {
             ahead: None,
             asked: Default::default(),
             asked_level: 0,
+            built_ahead: Default::default(),
+            first_batch: 0,
             shots_read: false,
             small: fonts.small,
             body: fonts.body,
@@ -518,26 +524,36 @@ impl Art {
             self.shots = Shots::with_art(&self.content, tile_px, Some(&self.sprites));
             self.shots_read = true;
             let (tx, rx) = std::sync::mpsc::channel::<usize>();
-            let atlas = self.atlas.clone();
-            let spawned = std::thread::Builder::new().name("art ahead".into()).spawn(move || {
-                let mut first = true;
-                while let Ok(skin) = rx.recv() {
+            // A few builders side by side (one core is left for the game): the first batch
+            // of 25 skins takes about 5 s on one, under 2 s on three.
+            let rx = Arc::new(std::sync::Mutex::new(rx));
+            let workers = std::thread::available_parallelism().map(|n| n.get().saturating_sub(1)).unwrap_or(1).clamp(1, 3);
+            let mut spawned: Result<(), ()> = Err(());
+            for k in 0..workers {
+                let (atlas, built, rx) = (self.atlas.clone(), self.built_ahead.clone(), rx.clone());
+                let ok = std::thread::Builder::new().name(format!("art ahead {k}")).spawn(move || loop {
+                    let next = rx.lock().ok().and_then(|r| r.recv().ok());
+                    let Some(skin) = next else { break };
                     atlas.build_skin(skin);
-                    if first {
-                        first = false;
+                    if built.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
                         crate::boot::mark("first skin built ahead");
                     }
+                });
+                if ok.is_ok() {
+                    spawned = Ok(());
                 }
-            });
+            }
             if spawned.is_ok() {
                 self.ahead = Some(tx);
             }
             self.asked_level = self.atlas.level();
             let classes = lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize);
             let town: Vec<usize> = classes.chain(crate::pets::sitter_skin(&self.content)).chain(crate::prestige::skin(&self.content)).chain(crate::missions::skin(&self.content)).chain(crate::insurance::skin(&self.content)).chain(crate::trade::keeper_skins(&self.content)).collect();
+            let before = self.asked.borrow().iter().filter(|&&a| a).count();
             for skin in town {
                 self.want(skin);
             }
+            self.first_batch = if self.ahead.is_some() { self.asked.borrow().iter().filter(|&&a| a).count() - before } else { 0 };
         }
         // A new size level: what was asked for is asked for again, at this level.
         let level = self.atlas.level();
@@ -556,6 +572,12 @@ impl Art {
         bag.fill(0xE8C27A, |x, y| (x - 0.42).hypot(y - 0.54) < 0.09);
         bag.fill(0x7A4E22, |x, y| (y - 0.34).abs() < 0.035 && (x - 0.5).abs() < 0.14);
         self.bag = bag.sprite();
+    }
+
+    /// The loading screen's progress: skins of the first batch built, and how many it holds.
+    /// (0, 0) before the first `rescale`, and once there is no thread to build on the side.
+    pub fn loading(&self) -> (usize, usize) {
+        (self.built_ahead.load(std::sync::atomic::Ordering::Relaxed).min(self.first_batch), self.first_batch)
     }
 
     /// This skin will be drawn soon (a monster in the snapshot): build it on the side, once.

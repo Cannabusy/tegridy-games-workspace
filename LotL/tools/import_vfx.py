@@ -64,7 +64,7 @@ DEVICES = [
     ("wisp-minion", "shadow/ghost-wisp", False, 0.9),
     ("valor-aura", "holy/sanctuary", True, 1.0),
     ("set-sanctuary", "holy/sanctuary", True, 1.0),
-    ("warding-aura", "arcane/mana-shield", True, 1.0),
+    ("warding-aura", "arcane/mana-shield", False, 1.8),  # an upright dome: small over its bearer, not stretched to the reach (Austin, 2026-12-15)
     ("void-mine", "shadow/doom-mark", False, 1.0),
     ("rift-tear", "shadow/void-rift", False, 1.6),
     ("infection-pool", "nature/poison-cloud", True, 1.0),
