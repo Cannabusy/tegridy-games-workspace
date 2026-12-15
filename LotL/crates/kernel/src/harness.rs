@@ -94,7 +94,9 @@ impl Harness {
         self.run_script();
         self.world.step();
         self.director.run(&mut self.world);
+        crate::prof::mark(14);
         self.seats.update(&mut self.world, &mut self.director);
+        crate::prof::mark(15);
         if self.audit {
             self.seats.assert_invariant(&self.world);
             if self.world.tick % secs(10) == 0 {

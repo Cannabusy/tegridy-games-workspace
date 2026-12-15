@@ -405,6 +405,15 @@ seed and name (4b.8).
   **camps' monsters are woken when their chunk warms** and put to sleep when it cools, so the
   number of monsters doing anything follows the players, not the area. The tiles themselves
   always exist (4b.8): only monsters wake and sleep.
+- **Dormancy (2026-12-15, performance pass):** a monster that is fully settled (full health,
+  no target, no status, not walking) in a chunk with no character near is asleep: the monster
+  loop and the poison scan skip it, and it sits in a fixed layer of the grid that is not rebuilt
+  each step. It wakes the moment anything could matter (its chunk warms, it is hurt, its
+  instance opens or closes, an event moves it), and its idle stroll is replayed exactly, so the
+  world is the same with or without it (`dormancy_changes_nothing`). The snapshot builder
+  writes records only in cells some player can see. Measured in
+  [performance-1000-report.md](performance-1000-report.md): 1,000 networked players average
+  4.6 ms a step on one world.
 
 ### 4b.6 Transfers between instances
 

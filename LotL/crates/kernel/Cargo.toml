@@ -6,3 +6,7 @@ edition.workspace = true
 
 [dependencies]
 lw-shared = { path = "../shared" }
+
+[features]
+# Step phase timings for load work (src/prof.rs). Off by default: the kernel uses no clocks.
+profile = []

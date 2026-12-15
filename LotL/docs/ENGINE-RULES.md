@@ -25,7 +25,7 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 | What | Value | Where |
 |---|---|---|
 | Tick | 30 Hz, 33.3 ms | `kernel/config.rs` `TICK_HZ` |
-| Tick budget | p99 under 8 ms | `bots/main.rs` `TICK_P99_MS` |
+| Tick budget | 1,000 players a world: average at most 20 ms, P95 at most 25 ms, P99 at most 30 ms (Austin, 2026-12-14; measured in docs/performance-1000-report.md) | `bots/main.rs` `TICK_MEAN_MS`, `TICK_P95_MS`, `TICK_P99_MS` |
 | Snapshots | 15 Hz per client, half the clients each tick | `server/net.rs` |
 | Snapshot gap budget | p99 under 150 ms | `bots/main.rs` `GAP_P99_MS` |
 | Interest cell | 8 tiles | `server/frame.rs` `AOI_SHIFT` |

@@ -191,3 +191,4 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S22 | Phase 5 stress and load | Extremes pass (largest balances and prices, save and reload). Load: 500 players fit the tick, 1,000 take 53 ms a step (budget 33). docs/stability-pass-load-report.md |
 | S23 | Phase 3 cross-world Market architecture requirements | Written, design only: docs/cross-world-market-requirements.md |
 | S24 | Phase 6 audit package and calculator rebuilt from one commit | Package tooling updated for the rulings and new files (tools/audit-export); rebuilt from the commit after this one |
+| S25 | Protocol 107 review, priority 1: 1,000 players a world | Profiled, then two changes: sleeping monsters cost nothing a step; snapshot frames built in parts. Networked 100 to 1,000 players all within 20/25/30 ms; 60 minute soak. docs/performance-1000-report.md |

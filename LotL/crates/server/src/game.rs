@@ -317,6 +317,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut next = Instant::now() + tick_len;
     // Rolling ten seconds of tick timings, in milliseconds.
     let mut window: Vec<[f64; 4]> = Vec::with_capacity(TICK_HZ as usize * 10);
+    // Every tick since the start, for load tests: a histogram in quarter milliseconds (the
+    // last bucket is 100 ms and over), the count, the sum and the longest (`RunStats`).
+    let mut run = RunStats::default();
     let (mut late, mut worst_p99, mut load_pct) = (0u64, 0.0f64, 0.0f64);
     let (mut last_out, mut last_in, mut last_snaps) = (0u64, 0u64, 0u64);
     // Slow ticks go to the console and data/slow.log, so a freeze on someone's machine says
@@ -738,6 +741,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             window.remove(0);
         }
         window.push([ms(t0, t4), ms(t1, t2), ms(t2, t3), ms(t3, t4)]);
+        run.add(ms(t0, t4), budget_ms);
 
         // 4. Once a second: the status document.
         if h.world.tick % TICK_HZ == 0 {
@@ -792,6 +796,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 shared.net.trimmed.load(Relaxed),
             );
             (last_out, last_in, last_snaps) = (out, inn, snaps);
+            let status = format!("{},\"run\":{}}}", &status[..status.len() - 1], run.json(out, inn));
             *shared.status.lock().unwrap() = status;
             // Live tuning another world wrote, and boosts that ran out.
             let (news, _) = live.tick(&mut h.world);
@@ -2087,5 +2092,58 @@ mod handover_tests {
         assert_eq!((bank("dana"), bank("erin")), (1_600, 400), "both sides of the trade are on disk");
         assert_eq!(store.read("dana").unwrap().holder, "w2");
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Tick times since the server started, and what the process has used, for load tests
+/// (`bots`): two readings taken apart give exact figures for the time between them.
+#[derive(Default)]
+struct RunStats {
+    hist: Vec<u64>,
+    ticks: u64,
+    sum_ms: f64,
+    max_ms: f64,
+    late: u64,
+}
+
+impl RunStats {
+    const BUCKETS: usize = 401;
+
+    fn add(&mut self, ms: f64, budget: f64) {
+        if self.hist.is_empty() {
+            self.hist = vec![0; Self::BUCKETS];
+        }
+        self.hist[((ms * 4.0) as usize).min(Self::BUCKETS - 1)] += 1;
+        self.ticks += 1;
+        self.sum_ms += ms;
+        self.max_ms = self.max_ms.max(ms);
+        self.late += (ms > budget) as u64;
+    }
+
+    fn json(&self, out_bytes: u64, in_bytes: u64) -> String {
+        // Resident memory and processor time, where the system tells (Linux): 0 elsewhere.
+        let page_kb = 4;
+        let rss_kb = std::fs::read_to_string("/proc/self/statm").ok().and_then(|s| s.split_whitespace().nth(1)?.parse::<u64>().ok()).map_or(0, |p| p * page_kb);
+        let cpu_ms = std::fs::read_to_string("/proc/self/stat")
+            .ok()
+            .and_then(|s| {
+                let rest = s.rsplit_once(')')?.1;
+                let f: Vec<&str> = rest.split_whitespace().collect();
+                Some((f.get(11)?.parse::<u64>().ok()? + f.get(12)?.parse::<u64>().ok()?) * 10)
+            })
+            .unwrap_or(0);
+        let hist: Vec<String> = self.hist.iter().map(|n| n.to_string()).collect();
+        format!(
+            "{{\"ticks\":{},\"sumMs\":{:.3},\"maxMs\":{:.3},\"late\":{},\"outBytes\":{},\"inBytes\":{},\"rssKB\":{},\"cpuMs\":{},\"hist\":[{}]}}",
+            self.ticks,
+            self.sum_ms,
+            self.max_ms,
+            self.late,
+            out_bytes,
+            in_bytes,
+            rss_kb,
+            cpu_ms,
+            hist.join(",")
+        )
     }
 }

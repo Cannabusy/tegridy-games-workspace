@@ -256,6 +256,14 @@ abuse protection verified), S17-S20 (P2: tooltip and key fixes, loot investigati
 S23 (cross-world Market requirements, design only), S24 (audit package tooling updated). Next:
 the package and calculator rebuilt from one commit, then the final report to Austin. Dungeon work resumes after the pass.
 
+**Protocol 107 review (Austin, 2026-12-14 evening): next development.** 7c72e19 is the
+pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public deploy. In order:
+1. Performance to 1,000 players a world: **done (S25)**, [performance-1000-report.md](performance-1000-report.md).
+2. Explicit loot configuration for danger 1-20 and the six unique identities (S26 on).
+3. Measurement tools and audit data for the 20 classes.
+4. Global Market design doc (design only).
+5. Dungeon work, resumed on its own branch once 1 and 2 are on main.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the

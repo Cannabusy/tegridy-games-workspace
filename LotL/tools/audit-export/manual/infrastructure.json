@@ -339,23 +339,150 @@
       "kind": "measured",
       "source": "docs/stability-pass-load-report.md (kernel/tests/stress.rs::load_report)",
       "measured_at": "2026-12-14, 4-core build machine, one world, built-in AI players, World::step only (no networking)"
+    },
+    {
+      "value": {
+        "steps_120s": [
+          {
+            "bots": 100,
+            "playing": 100,
+            "refused": 0,
+            "dropped": 0,
+            "meanMs": 4.67,
+            "p50Ms": 4.5,
+            "p95Ms": 7.0,
+            "p99Ms": 8.5,
+            "maxMs": 14.75,
+            "late": 0,
+            "cpuPct": 16.7,
+            "rssMB": 100.5,
+            "outKBps": 772.4,
+            "inKBps": 44.0,
+            "gapP99": 71,
+            "gapMax": 75
+          },
+          {
+            "bots": 250,
+            "playing": 250,
+            "refused": 0,
+            "dropped": 0,
+            "meanMs": 5.008,
+            "p50Ms": 5.0,
+            "p95Ms": 7.0,
+            "p99Ms": 8.25,
+            "maxMs": 11.75,
+            "late": 0,
+            "cpuPct": 20.9,
+            "rssMB": 132.1,
+            "outKBps": 2078.8,
+            "inKBps": 109.1,
+            "gapP99": 71,
+            "gapMax": 76
+          },
+          {
+            "bots": 500,
+            "playing": 500,
+            "refused": 0,
+            "dropped": 0,
+            "meanMs": 5.973,
+            "p50Ms": 5.75,
+            "p95Ms": 9.0,
+            "p99Ms": 11.5,
+            "maxMs": 17.5,
+            "late": 0,
+            "cpuPct": 29.5,
+            "rssMB": 185.8,
+            "outKBps": 4277.8,
+            "inKBps": 220.9,
+            "gapP99": 71,
+            "gapMax": 77
+          },
+          {
+            "bots": 750,
+            "playing": 750,
+            "refused": 0,
+            "dropped": 0,
+            "meanMs": 5.838,
+            "p50Ms": 5.75,
+            "p95Ms": 8.5,
+            "p99Ms": 10.0,
+            "maxMs": 15.5,
+            "late": 0,
+            "cpuPct": 33.1,
+            "rssMB": 240.3,
+            "outKBps": 7253.9,
+            "inKBps": 328.8,
+            "gapP99": 72,
+            "gapMax": 77
+          },
+          {
+            "bots": 1000,
+            "playing": 1000,
+            "refused": 0,
+            "dropped": 0,
+            "meanMs": 4.569,
+            "p50Ms": 4.5,
+            "p95Ms": 6.75,
+            "p99Ms": 9.75,
+            "maxMs": 16.5,
+            "late": 0,
+            "cpuPct": 38.0,
+            "rssMB": 283.7,
+            "outKBps": 10075.6,
+            "inKBps": 443.9,
+            "gapP99": 76,
+            "gapMax": 93
+          }
+        ],
+        "sustained_60min": {
+          "bots": 1000,
+          "playing": 1000,
+          "refused": 0,
+          "dropped": 0,
+          "meanMs": 5.049,
+          "p50Ms": 4.5,
+          "p95Ms": 9.75,
+          "p99Ms": 12.25,
+          "maxMs": 33.5,
+          "late": 1,
+          "cpuPct": 34.8,
+          "rssMB": 291.3,
+          "outKBps": 9875.3,
+          "inKBps": 447.4,
+          "gapP99": 79,
+          "gapMax": 156,
+          "seconds": 3572,
+          "ticks": 107160,
+          "rssStartMB": 288.1
+        },
+        "budgets_ms": {
+          "mean": 20,
+          "p95": 25,
+          "p99": 30,
+          "deadline": 33.3
+        }
+      },
+      "kind": "measured",
+      "source": "docs/performance-1000-report.md (crates/bots networked load tool against target/release/server)",
+      "measured_at": "2026-12-15, 4 vCPU Intel Xeon 2.1-2.3 GHz, 15.7 GB, server and bots on the same machine, one world, real WebSocket clients, after the Protocol 107 speed work (S25)"
     }
   ],
   "latest_status": {
-    "value": "tick p99 22.6 ms with 20 bots after D2 vs 8 ms check budget (33.3 ms hard tick); full-world (1,000 player) load not re-measured since D2",
-    "kind": "theoretical",
-    "source": "docs/main-chat-work-log.md#16. Instance plan stage D2: twenty danger rings, realms twice as wide (M3, M8, M4), 2026-12-14 (protocol 101)"
+    "value": "1,000 players a world measured within the Protocol 107 budgets: networked 120 s steps at 100-1,000 players and a 60-minute run at 1,000 (mean 5.05 ms, P95 9.75, P99 12.25, max 33.5, 1 missed deadline in 107,160 ticks, memory flat at 298 MB). 24-hour soak not run.",
+    "kind": "measured",
+    "source": "docs/performance-1000-report.md"
   },
   "p95": {
     "value": {
-      "100": 2.5,
-      "250": 8.08,
-      "500": 21.95,
-      "1000": 61.11
+      "100": 7.0,
+      "250": 7.0,
+      "500": 9.0,
+      "750": 8.5,
+      "1000": 6.75
     },
     "kind": "measured",
-    "source": "docs/stability-pass-load-report.md",
-    "note": "World::step only; 1,000 players a world is over the 33.3 ms budget today"
+    "source": "docs/performance-1000-report.md",
+    "note": "networked, whole server tick, after the speed work; the earlier World::step-only numbers (61 ms at 1,000) are superseded"
   },
   "ram_at_full_world_post_D2": {
     "value": null,

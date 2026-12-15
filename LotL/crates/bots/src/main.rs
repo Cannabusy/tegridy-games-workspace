@@ -1,9 +1,14 @@
 //! Load test: a swarm of bot players that are real clients speaking the real protocol.
 //!
 //!   bots [--count 200] [--host 127.0.0.1:7777] [--seconds 60] [--ramp 50] [--threads 2] [--pack]
+//!        [--json FILE]
 //!
-//! Each bot logs in, walks to a low-tier camp, fights what it finds and drinks potions when
-//! hurt, sending input ten times a second. The tool reports what the bots saw (snapshot rate,
+//! Each bot logs in, walks to a low-tier camp, fights what it finds (abilities too) and drinks
+//! potions when hurt, sending input every tick. Besides fighting (performance pass,
+//! 2026-12-15): every bot rearranges its pack now and then and goes back to the lobby every
+//! few minutes (out and in again); one in ten stays in the lobby trading (market quotes, buy
+//! offers placed and aborted, shop purchases); two in ten go through dungeon portals they come
+//! across and fight inside before recalling. Deaths happen as they happen. The tool reports what the bots saw (snapshot rate,
 //! gaps, bytes) next to what the server measured (tick time, load), then gives a verdict
 //! against the budgets below. Exit code 1 means a budget was missed.
 //!
@@ -18,9 +23,27 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
-/// Budgets for the verdict.
-const TICK_P99_MS: f64 = 8.0;
+/// Budgets for the verdict (Austin, 2026-12-14: 1,000 players a world at 30 Hz with the tick
+/// averaging at most 20 ms, P95 at most 25 ms and P99 at most 30 ms).
+const TICK_MEAN_MS: f64 = 20.0;
+const TICK_P95_MS: f64 = 25.0;
+const TICK_P99_MS: f64 = 30.0;
 const GAP_P99_MS: f64 = 150.0;
+
+#[derive(PartialEq, Clone, Copy)]
+enum Role {
+    Fighter,
+    Trader,
+    Delver,
+}
+
+/// Counted actions, by kind.
+const A_ABILITY: usize = 0;
+const A_SWAP: usize = 1;
+const A_RECALL: usize = 2;
+const A_DUNGEON: usize = 3;
+const A_TRADE: usize = 4;
+const A_NAMES: [&str; 5] = ["abilities", "pack moves", "recalls", "dungeon entries", "trade requests"];
 
 const UNITS: f64 = 4096.0; // kernel units per tile
 
@@ -36,6 +59,8 @@ enum Phase {
 
 struct Bot {
     n: usize,
+    /// Why the server turned this bot away: `REFUSED_*`, or 100 + an `ACC_*` account code.
+    refused_why: u8,
     sock: Option<TcpStream>,
     inb: Vec<u8>,
     out: Vec<u8>,
@@ -56,6 +81,17 @@ struct Bot {
     bytes: u64,
     entities: u64,
     gaps_ms: Vec<u16>,
+    role: Role,
+    dead: bool,
+    deaths: u64,
+    acts: [u64; 5],
+    portals: Vec<(f64, f64)>,
+    next_chore: Instant,
+    next_recall: Instant,
+    delve_until: Option<Instant>,
+    entering: Option<(f64, f64)>,
+    /// What the shop sells (codes), for traders.
+    shop: std::sync::Arc<Vec<u64>>,
 }
 
 fn rand(state: &mut u64) -> u64 {
@@ -209,13 +245,18 @@ impl Bot {
                     self.camp = self.pick_camp();
                     self.phase = Phase::Playing;
                 }
-                S_REFUSED => self.phase = Phase::Refused,
+                S_PORTALS if b.len() >= 2 => {
+                    let n = b[1] as usize;
+                    let u32at = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as f64 / 16.0;
+                    self.portals = (0..n).filter(|k| 2 + k * PORTAL_BYTES + 8 <= b.len()).map(|k| (u32at(2 + k * PORTAL_BYTES), u32at(6 + k * PORTAL_BYTES))).collect();
+                }
+                S_REFUSED => (self.phase, self.refused_why) = (Phase::Refused, b.get(1).copied().unwrap_or(0)),
                 auth::S_ACCOUNT if b.get(1) == Some(&auth::ACC_OK) => {
                     let mut play = Vec::new();
                     auth::encode_play(&mut play, auth::PLAY_ANY, [1u8, 3][self.n as usize % 2] /* Knight, Archer: the playable classes */, &format!("bot{}", self.n));
                     self.send(&play);
                 }
-                auth::S_ACCOUNT => self.phase = Phase::Refused,
+                auth::S_ACCOUNT => (self.phase, self.refused_why) = (Phase::Refused, 100u8.saturating_add(b.get(1).copied().unwrap_or(0))),
                 S_SNAP => {
                     let Some((_, me, _, _)) = read_snap_head(b) else { continue };
                     self.me = me;
@@ -238,12 +279,96 @@ impl Bot {
         self.inb.drain(..pos);
     }
 
+    fn act(&mut self, kind: u8, a: u8, b: u8) {
+        self.send(&[C_ACTION, kind, a, b, 0]);
+    }
+
+    fn trade(&mut self, op: u8, a: u8, b: u8, code: u64, qty: u32, price: u64) {
+        let mut out = Vec::with_capacity(TRADE_BYTES);
+        TradeReq { op, a, b, code, qty, price }.encode(&mut out);
+        self.send(&out);
+        self.acts[A_TRADE] += 1;
+    }
+
+    /// The other things players do besides fighting, on their own clocks.
+    fn chores(&mut self, now: Instant) -> bool {
+        let dead = self.me.flags & SELF_DEAD != 0;
+        if dead && !self.dead {
+            self.deaths += 1;
+        }
+        self.dead = dead;
+        let safe = self.me.flags & SELF_SAFE != 0;
+        let jitter = |rng: &mut u64, lo: u64, hi: u64| Duration::from_millis(lo + rand(rng) % (hi - lo));
+        if now >= self.next_chore && !dead {
+            self.next_chore = now + jitter(&mut self.rng, 20_000, 40_000);
+            // Rearrange the pack: first two pack slots (worn slots come first).
+            self.act(ACT_MOVE, 4, 5);
+            self.acts[A_SWAP] += 1;
+        }
+        if self.role == Role::Trader {
+            // Stays in the lobby: a market or shop request every couple of seconds.
+            if safe && now >= self.next_recall && !self.shop.is_empty() {
+                self.next_recall = now + jitter(&mut self.rng, 1_500, 3_000);
+                let code = self.shop[rand(&mut self.rng) as usize % self.shop.len()];
+                match self.acts[A_TRADE] % 4 {
+                    0 => self.trade(TR_QUOTE, 0, 0, code, 0, 0),
+                    1 => self.trade(TR_OFFER, 0, 1, code, 1, 1),
+                    2 => self.trade(TR_ABORT, 0, 0, 0, 0, 0),
+                    _ => self.trade(TR_SHOP_BUY, 0, 0, code, 1, 0),
+                }
+            }
+            return true;
+        }
+        if now >= self.next_recall && !dead && !safe {
+            self.next_recall = now + jitter(&mut self.rng, 240_000, 360_000);
+            self.act(ACT_RECALL, 0, 0);
+            self.acts[A_RECALL] += 1;
+            self.delve_until = None;
+        }
+        if let Some(until) = self.delve_until {
+            if now >= until && !dead && !safe {
+                self.act(ACT_RECALL, 0, 0);
+                self.acts[A_RECALL] += 1;
+                self.delve_until = None;
+            }
+        }
+        false
+    }
+
     fn play(&mut self) {
+        let now = Instant::now();
         let (x, y) = (self.me.x as f64 / UNITS, self.me.y as f64 / UNITS);
+        // Through a portal: the character is somewhere else entirely.
+        if let Some((px, py)) = self.entering {
+            if (px - x).hypot(py - y) > 30.0 {
+                self.entering = None;
+                self.acts[A_DUNGEON] += 1;
+                self.delve_until = Some(now + Duration::from_secs(120));
+            }
+        }
+        let lobby = self.chores(now);
         let mut msg = InputMsg { seq: self.seq, ..Default::default() };
         self.seq = self.seq.wrapping_add(1);
+        if lobby {
+            let mut b = Vec::with_capacity(INPUT_BYTES);
+            msg.encode(&mut b);
+            self.send(&b);
+            return;
+        }
         if self.me.flags & SELF_DEAD == 0 && !self.camps.is_empty() {
-            let camp = self.camps[self.camp];
+            let mut camp = self.camps[self.camp];
+            // A delver heads for a dungeon portal in sight when it is not already inside one.
+            if self.role == Role::Delver && self.delve_until.is_none() && self.me.flags & SELF_SAFE == 0 {
+                if let Some(&p) = self.portals.iter().min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y))) {
+                    if (p.0 - x).hypot(p.1 - y) < 40.0 {
+                        camp = p;
+                        if (p.0 - x).hypot(p.1 - y) < 0.8 && self.seq % 15 == 0 {
+                            self.entering = Some((x, y));
+                            self.send(&[C_ACTION, ACT_ENTER, 0, 0, 0]);
+                        }
+                    }
+                }
+            }
             let target = self.nearest.filter(|m| (m.0 - x).hypot(m.1 - y) < 10.0);
             match target {
                 Some((tx, ty)) => {
@@ -254,6 +379,7 @@ impl Bot {
                     // Knights fight up close; everyone else keeps their distance.
                     let (far, near) = if self.me.class == 1 { (2.8, 1.5) } else { (6.5, 4.0) };
                     if rand(&mut self.rng) % 90 == 0 {
+                        self.acts[A_ABILITY] += 1;
                         msg.flags |= IN_ABILITY;
                         msg.reach = (d * 4.0).min(255.0) as u8;
                     }
@@ -270,7 +396,7 @@ impl Bot {
                     msg.flags |= IN_MOVE | IN_FIRE;
                 }
                 None => {
-                    if (camp.0 - x).hypot(camp.1 - y) < 3.0 {
+                    if (camp.0 - x).hypot(camp.1 - y) < 3.0 && self.camps.get(self.camp) == Some(&camp) {
                         self.camp = self.pick_camp();
                     } else {
                         msg.mv = angle(camp.1 - y, camp.0 - x);
@@ -336,6 +462,7 @@ fn main() {
         .map(|t| {
             let host = host.clone();
             std::thread::spawn(move || {
+                let shop = std::sync::Arc::new(lw_shared::town::shop_catalogue(&[]));
                 let mut bots: Vec<Bot> = (0..count)
                     .filter(|n| n % threads == t)
                     .map(|n| Bot {
@@ -344,6 +471,7 @@ fn main() {
                         inb: Vec::new(),
                         out: Vec::new(),
                         phase: Phase::Waiting,
+                        refused_why: 0,
                         start_at: begin + Duration::from_millis(n as u64 * 1000 / ramp),
                         me: SelfState::default(),
                         camps: Vec::new(),
@@ -360,6 +488,20 @@ fn main() {
                         bytes: 0,
                         entities: 0,
                         gaps_ms: Vec::new(),
+                        role: match n % 10 {
+                            3 => Role::Trader,
+                            5 | 8 => Role::Delver,
+                            _ => Role::Fighter,
+                        },
+                        dead: false,
+                        deaths: 0,
+                        acts: [0; 5],
+                        portals: Vec::new(),
+                        next_chore: begin + Duration::from_millis(5_000 + n as u64 * 7_919 % 30_000),
+                        next_recall: begin + Duration::from_millis(60_000 + n as u64 * 104_729 % 300_000),
+                        delve_until: None,
+                        entering: None,
+                        shop: shop.clone(),
                     })
                     .collect();
                 let mut measuring = false;
@@ -372,7 +514,7 @@ fn main() {
                     if !measuring && now >= measure_from {
                         measuring = true;
                         for b in bots.iter_mut() {
-                            (b.snaps, b.bytes, b.entities) = (0, 0, 0);
+                            (b.snaps, b.bytes, b.entities, b.deaths, b.acts) = (0, 0, 0, 0, [0; 5]);
                             b.gaps_ms.clear();
                         }
                     }
@@ -409,10 +551,24 @@ fn main() {
     let secs = seconds as f64;
 
     let avg = |key: &str| samples.iter().map(|s| field(s, key)).sum::<f64>() / samples.len().max(1) as f64;
-    let max = |key: &str| samples.iter().map(|s| field(s, key)).fold(0.0, f64::max);
     let last = samples.last().cloned().unwrap_or_default();
 
     println!("\nBots:   {playing} playing, {refused} refused, {dropped} dropped");
+    if refused > 0 {
+        let mut why: std::collections::BTreeMap<u8, usize> = Default::default();
+        for b in bots.iter().filter(|b| b.phase == Phase::Refused) {
+            *why.entry(b.refused_why).or_default() += 1;
+        }
+        let name = |w: u8| match w {
+            1 => "full".to_string(),
+            2 => "already online".to_string(),
+            3 => "busy (server load)".to_string(),
+            4 => "version".to_string(),
+            w if w >= 100 => format!("account answer {}", w - 100),
+            w => format!("code {w}"),
+        };
+        println!("        refused because: {}", why.iter().map(|(w, n)| format!("{} x{n}", name(*w))).collect::<Vec<_>>().join(", "));
+    }
     println!(
         "        {:.1} snapshots/s each, {:.2} KB/s each, {:.1} entity records per snapshot",
         snaps as f64 / live / secs,
@@ -420,32 +576,89 @@ fn main() {
         entities as f64 / snaps.max(1) as f64
     );
     println!("        snapshot gap p50 {:.0} ms, p99 {:.0} ms, worst {:.0} ms", gap(0.5), gap(0.99), gap(1.0));
+    // Exact tick figures for the measured window: the server's histogram since it started,
+    // read at the window's two ends.
+    let first = samples.first().cloned().unwrap_or_default();
+    let hist = |json: &str| -> Vec<u64> {
+        json.split_once("\"hist\":[").and_then(|(_, r)| r.split_once(']')).map_or(Vec::new(), |(a, _)| a.split(',').filter_map(|v| v.trim().parse().ok()).collect())
+    };
+    let (h0, h1) = (hist(&first), hist(&last));
+    let window: Vec<u64> = h1.iter().enumerate().map(|(i, &n)| n - h0.get(i).copied().unwrap_or(0)).collect();
+    let ticks: u64 = window.iter().sum();
+    let tick_pct = |p: f64| {
+        let want = (ticks as f64 * p).ceil().max(1.0) as u64;
+        let mut seen = 0;
+        for (i, &n) in window.iter().enumerate() {
+            seen += n;
+            if seen >= want {
+                return (i + 1) as f64 / 4.0;
+            }
+        }
+        f64::NAN
+    };
+    let d = |key: &str| field(&last, key) - field(&first, key);
+    let span_s = d("ticks") / 30.0;
+    let tick_mean = d("sumMs") / d("ticks").max(1.0);
+    let tick_max = window.iter().rposition(|&n| n > 0).map_or(0.0, |i| (i + 1) as f64 / 4.0);
+    let (p50, p95, p99) = (tick_pct(0.5), tick_pct(0.95), tick_pct(0.99));
+    let cpu_pct = d("cpuMs") / (span_s * 1000.0).max(1.0) * 100.0;
+    let rss_mb = field(&last, "rssKB") / 1024.0;
+    let rss_first_mb = field(&first, "rssKB") / 1024.0;
+    let out_kbps = d("outBytes") / 1024.0 / span_s.max(1.0);
+    let in_kbps = d("inBytes") / 1024.0 / span_s.max(1.0);
+    let late = d("late");
+    let deaths: u64 = bots.iter().map(|b| b.deaths).sum();
+    let acts: Vec<u64> = (0..A_NAMES.len()).map(|k| bots.iter().map(|b| b.acts[k]).sum()).collect();
+    let roles = |r: Role| bots.iter().filter(|b| b.role == r && b.phase == Phase::Playing).count();
+
     println!(
-        "Server: tick mean {:.2} ms, p99 {:.2} ms (worst 10 s window {:.2} ms) of a {:.1} ms budget",
-        avg("mean"),
-        avg("p99"),
-        max("p99"),
+        "Server: tick mean {tick_mean:.2} ms, p50 {p50:.2}, p95 {p95:.2}, p99 {p99:.2}, max {tick_max:.2} ms (bucket upper bounds, 0.25 ms) over {ticks} ticks; {late:.0} missed the {:.1} ms deadline",
         field(&last, "budgetMs")
     );
     println!("        per tick: world {:.2} ms, brains {:.2} ms, frame {:.2} ms", avg("sim"), avg("brains"), avg("frame"));
     println!(
-        "        {:.0} visitors, {:.0} residents awake, {:.0} resting, {:.0} live bullets",
+        "        {:.0} visitors ({} fighters, {} traders, {} delvers), {:.0} residents awake, {:.0} live bullets",
         field(&last, "visitors"),
+        roles(Role::Fighter),
+        roles(Role::Trader),
+        roles(Role::Delver),
         field(&last, "residentsAwake"),
-        field(&last, "resting"),
         avg("bullets")
     );
+    println!("        server process: {cpu_pct:.0}% of one core, resident memory {rss_first_mb:.0} MB at the window's start, {rss_mb:.0} MB at its end");
     println!(
-        "        out {:.0} KB/s total, late ticks {:.0}, skipped {:.0}, kicked {:.0}, crowd-trimmed snapshots {:.0}",
-        avg("outKBps"),
-        field(&last, "lateTicks"),
+        "        out {out_kbps:.0} KB/s, in {in_kbps:.0} KB/s; skipped {:.0}, kicked {:.0}, crowd-trimmed snapshots {:.0}",
         field(&last, "skipped"),
         field(&last, "kicked"),
         field(&last, "trimmed")
     );
+    println!(
+        "        in the window: {deaths} deaths, {}",
+        A_NAMES.iter().zip(&acts).map(|(n, a)| format!("{a} {n}")).collect::<Vec<_>>().join(", ")
+    );
+    if let Some(path) = value("--json") {
+        let line = format!(
+            "{{\"bots\":{count},\"playing\":{playing},\"refused\":{refused},\"dropped\":{dropped},\"seconds\":{span_s:.0},\"ticks\":{ticks},\"meanMs\":{tick_mean:.3},\"p50Ms\":{p50:.2},\"p95Ms\":{p95:.2},\"p99Ms\":{p99:.2},\"maxMs\":{tick_max:.2},\"late\":{late:.0},\"worldMs\":{:.3},\"brainsMs\":{:.3},\"frameMs\":{:.3},\"cpuPct\":{cpu_pct:.1},\"rssMB\":{rss_mb:.1},\"rssStartMB\":{rss_first_mb:.1},\"outKBps\":{out_kbps:.1},\"inKBps\":{in_kbps:.1},\"snapsPerBot\":{:.2},\"kbpsPerBot\":{:.2},\"gapP50\":{},\"gapP99\":{},\"gapMax\":{},\"deaths\":{deaths},\"acts\":{:?},\"residents\":{:.0},\"monsters\":{:.0}}}\n",
+            avg("sim"),
+            avg("brains"),
+            avg("frame"),
+            snaps as f64 / live / secs,
+            bytes as f64 / 1024.0 / live / secs,
+            gap(0.5),
+            gap(0.99),
+            gap(1.0),
+            acts,
+            field(&last, "residentsAwake"),
+            field(&last, "monsters"),
+        );
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open --json file");
+        let _ = f.write_all(line.as_bytes());
+    }
 
     let checks = [
-        ("tick p99 within budget", max("p99") <= TICK_P99_MS, format!("{:.2} ms of {TICK_P99_MS} ms", max("p99"))),
+        ("tick mean", tick_mean <= TICK_MEAN_MS, format!("{tick_mean:.2} ms of {TICK_MEAN_MS} ms")),
+        ("tick p95", p95 <= TICK_P95_MS, format!("{p95:.2} ms of {TICK_P95_MS} ms")),
+        ("tick p99", p99 <= TICK_P99_MS, format!("{p99:.2} ms of {TICK_P99_MS} ms")),
         ("snapshot gap p99", gap(0.99) <= GAP_P99_MS, format!("{:.0} ms of {GAP_P99_MS} ms", gap(0.99))),
         ("nobody dropped", dropped == 0, format!("{dropped} dropped")),
         ("everyone got in", refused == 0, format!("{refused} refused")),

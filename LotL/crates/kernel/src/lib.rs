@@ -21,6 +21,7 @@ pub mod grid;
 pub mod harness;
 pub mod market;
 pub mod nav;
+pub mod prof;
 pub mod seats;
 pub mod world;
 

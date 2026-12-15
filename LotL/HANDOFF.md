@@ -3115,3 +3115,24 @@ Register 3 S23-S24.
   files: item_utility_benchmarks.csv, named_item_acquisition_paths.csv, integrity_test_results.md
   (`--tests FILE`), stability-pass reports, proposed_changes_and_migrations.md,
   balancing_audit_data_needs.md. Equipment shows no buy limit; insurance fields dropped.
+
+## Protocol 107: 1,000 players a world (2026-12-15, main chat)
+
+Austin's "Protocol 107 Stability Review and Next Development Authorization", priority 1.
+Register 3 S25. Report: [docs/performance-1000-report.md](docs/performance-1000-report.md).
+- Profiled first (`kernel/src/prof.rs`, feature `profile`, off in normal builds;
+  `stress.rs::profile_phases`): monsters, the monster grid and the poison scan walked all
+  539,033 monsters every step although most stood idle with nobody near.
+- **Sleeping monsters** (`kernel/src/dormancy.rs`): a settled monster in a chunk with no
+  character near is skipped by the monster loop, sits in a fixed grid layer and is skipped by the
+  poison scan; it wakes when anything could matter, and its idle stroll is replayed exactly.
+  `dormancy_changes_nothing` (and `_at_scale`, ignored) compare whole worlds with and without it.
+- **Frames** (`server/src/frame.rs`): records are written only where a player can see, and a
+  sleeping monster's record is reused; `partial_frames_send_the_same` compares every byte sent.
+- **Load tool** (`crates/bots`): fighters, delvers and traders; measures the directive's
+  budgets (`TICK_MEAN_MS` 20, `TICK_P95_MS` 25, `TICK_P99_MS` 30), snapshot gaps, CPU, memory,
+  bandwidth, and why any login was turned away.
+- Measured networked, 100 to 1,000 players, and a 60-minute run at 1,000: within budget
+  (numbers in the report). ENGINE-RULES' tick budget row, ARCHITECTURE-SPEC 4b.5 and the
+  roadmap are updated; the stability-pass load report is marked superseded.
+

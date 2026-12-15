@@ -1,5 +1,7 @@
 # Stability pass: stress and load report (2026-12-14)
 
+> **Superseded for 1,000 players (2026-12-15):** after the performance pass, 1,000 networked players average 4.6 ms a step. See [performance-1000-report.md](performance-1000-report.md). The numbers below are the 7c72e19 baseline.
+
 Phase 5 of the Stability and Economic Integrity Pass. Everything here was measured on the
 build machine (4 cores, release build); nothing is estimated. Rerun with the commands below.
 

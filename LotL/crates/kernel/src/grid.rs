@@ -20,14 +20,21 @@ pub struct Grid {
     cursor: Vec<u32>,
     /// (id, cell) in bucket order.
     items: Vec<(u32, u32)>,
+    /// Entities that stay put between rebuilds and are kept out of `entries` (dormant
+    /// monsters): added and removed one at a time, each bucket in id order. A query sees them
+    /// merged into each cell by id, exactly as if they had been rebuilt with the rest.
+    fixed: Vec<Vec<(u32, u32)>>,
+    fixed_count: usize,
 }
+
+const FIXED_BUCKETS: usize = 1 << 18;
 
 impl Grid {
     /// `cell_tiles_log2` = 2 gives 4-tile cells, 3 gives 8-tile cells.
     pub fn new(world_side: Fx, cell_tiles_log2: u32) -> Self {
         let shift = FX_SHIFT + cell_tiles_log2;
         let side = ((world_side >> shift) + 1).max(1);
-        let mut g = Self { shift, side, mask: 0, start: Vec::new(), cursor: Vec::new(), items: Vec::new() };
+        let mut g = Self { shift, side, mask: 0, start: Vec::new(), cursor: Vec::new(), items: Vec::new(), fixed: Vec::new(), fixed_count: 0 };
         g.size(256);
         g
     }
@@ -50,10 +57,56 @@ impl Grid {
         (cell.wrapping_mul(0x9E37_79B1) >> 7 & self.mask) as usize
     }
 
+    /// The cell a position falls in (for `fix` and `unfix`).
+    #[inline]
+    pub fn cell_of(&self, p: V2) -> u32 {
+        self.cell(p)
+    }
+
+    #[inline]
+    fn fixed_bucket(cell: u32) -> usize {
+        (cell.wrapping_mul(0x9E37_79B1) >> 7) as usize & (FIXED_BUCKETS - 1)
+    }
+
+    /// Adds a fixed entity in `cell` (it must not be in the rebuilt entries as well).
+    pub fn fix(&mut self, id: u32, cell: u32) {
+        if self.fixed.is_empty() {
+            self.fixed = vec![Vec::new(); FIXED_BUCKETS];
+        }
+        let b = &mut self.fixed[Self::fixed_bucket(cell)];
+        if let Err(at) = b.binary_search_by_key(&id, |e| e.0) {
+            b.insert(at, (id, cell));
+            self.fixed_count += 1;
+        }
+    }
+
+    /// Removes a fixed entity added in `cell`.
+    pub fn unfix(&mut self, id: u32, cell: u32) {
+        if let Some(b) = self.fixed.get_mut(Self::fixed_bucket(cell)) {
+            if let Ok(at) = b.binary_search_by_key(&id, |e| e.0) {
+                b.remove(at);
+                self.fixed_count -= 1;
+            }
+        }
+    }
+
+    pub fn unfix_all(&mut self) {
+        if self.fixed_count > 0 {
+            self.fixed.iter_mut().for_each(|b| b.clear());
+            self.fixed_count = 0;
+        }
+    }
+
+    pub fn fixed_count(&self) -> usize {
+        self.fixed_count
+    }
+
     pub fn rebuild(&mut self, entries: &[(u32, V2)]) {
         // About four buckets an entity, so most buckets hold one cell or none.
         let want = (entries.len() * 4).next_power_of_two().clamp(256, 1 << 20);
-        if want > self.cursor.len() {
+        // Grown at once; shrunk only when far too big (clearing and summing every bucket each
+        // tick is most of the cost once most entities have left).
+        if want > self.cursor.len() || want * 16 <= self.cursor.len() {
             self.size(want);
         }
         self.start.iter_mut().for_each(|c| *c = 0);
@@ -86,9 +139,28 @@ impl Grid {
             for cx in x0..=x1 {
                 let cell = (cy * self.side + cx) as u32;
                 let b = self.bucket(cell);
-                for &(id, c) in &self.items[self.start[b] as usize..self.start[b + 1] as usize] {
-                    if c == cell {
-                        f(id);
+                let live = &self.items[self.start[b] as usize..self.start[b + 1] as usize];
+                let fixed = match self.fixed_count {
+                    0 => &[][..],
+                    _ => &self.fixed[Self::fixed_bucket(cell)][..],
+                };
+                if fixed.is_empty() {
+                    for &(id, c) in live {
+                        if c == cell {
+                            f(id);
+                        }
+                    }
+                } else {
+                    // Both in id order: merge them, so the cell reads as one rebuilt list.
+                    let mut a = live.iter().filter(|e| e.1 == cell).map(|e| e.0).peekable();
+                    let mut z = fixed.iter().filter(|e| e.1 == cell).map(|e| e.0).peekable();
+                    loop {
+                        match (a.peek(), z.peek()) {
+                            (Some(&x), Some(&y)) if x < y => f(a.next().unwrap_or(x)),
+                            (_, Some(&y)) => f(z.next().unwrap_or(y)),
+                            (Some(&x), None) => f(a.next().unwrap_or(x)),
+                            (None, None) => break,
+                        }
                     }
                 }
             }

@@ -1902,6 +1902,7 @@ fn elixirs_and_max_level_permadeath() {
     let _ = (fell_at, other);
 }
 
+/// How fast residents level: their level spread every five minutes of a 40-minute world.
 #[test]
 #[ignore]
 fn level_pace_report() {
