@@ -29,9 +29,10 @@ audit package and drop calculator.
 | S46 | Pets: Formula C by danger, incubator and hatch-up options (all off; flags `--egg-formula-c`, `--egg-incubator-top=`, `--egg-hatch-up=`), Forager measured, egg and pet lifecycle telemetry (live) | `p119/pets2` | e030482 | done, merged into `p119/integration` |
 | S47 | Correctness: fishing count 1-3 (live), fish species fix (live, separate commit c60ef39, revertable), server-side mode conversion check at the Fatekeeper plus dated history (save field `modes=`), cross-mode trading tests, seasonal review doc | `p119/correct` | bc9a48d | done, merged into `p119/integration` |
 | S48 | Economy: price layers (`shared/src/pricing.rs`), per-item guide overrides (none set), MAX_PRICE lifted to the 64-bit technical limit (PROTOCOL 120), `--guide-unbounded` (off), resident economy split (`economy-residents.tsv`), abuse telemetry (`abuse.tsv`, logging only), reports: market normalization, gold model, monetization | `p119/econ` | 37b6afc | done, merged into `p119/integration` (protocol 120) |
-| S49 | Encounters and benchmark method: Convergence trash, Demon Pit, leash/dummy/ability/dodge fixes in the harness, Abyss collapse benchmark | not started | | next |
+| S49 | Server pauses (Austin's P0, 19:33 UTC): cause found and fixed, friends/whispers/clans disk work moved off the game thread (`docs/server-pause-investigation.md`) | `p119/stability` | 44f1e41 | done, not yet on `main` |
+| S49b | Encounters and benchmark method: Convergence trash, Demon Pit, leash/dummy/ability/dodge fixes in the harness, Abyss collapse benchmark | not started | | next |
 | S50 | Equipment: two-piece Prospector and Alchemist (off by default), resource and consumable measurement apart from DPS, Echo Chamber and Seal across classes, Event Horizon in dense groups, pet-triggered poison chains, Equilibrium | not started | | after S49 (uses the fixed harness) |
-| S51 | Networking: 30/90/150/200/300 ms latency with jitter and loss; prediction, reconciliation, interpolation, projectiles, inventory, dungeon transitions | not started | | next |
+| S51 | Networking: 30-300 ms with jitter, loss and cuts in `bots` (`--rtt --jitter --loss --drops`), report `docs/network-latency-report.md` | `p119/stability` | cb61ea2 | done, not yet on `main` |
 | S52 | Integrate into `main`, full regression, private VPS deploy, rebuild package and calculator | done for S45-S48 (fdbfb36 live) | | redo after S49-S51 |
 
 Each stream's own report is its HANDOFF.md section and its register row in
@@ -58,8 +59,16 @@ Austin's project files (`audit/LotL_Economy_Audit_Package.zip`, `tools/lotl-drop
 `tools/audit-export/manual/unresolved_decisions.md` lists every open decision (1-19, E1-E6,
 L1-L2, P1, C1-C2, T1).
 
-**Not started**: S49 encounters and benchmark method, S51 networking, S50 equipment. Start
-there; then redo S52 (integrate, regress, release, rebuild package).
+**Directive of 19:33 UTC** (Austin): P0 the pauses and networking, P1 benchmark method,
+Convergence, Demon Pit, P2 equipment after the method fix and Abyss if budget allows, then
+S52. Change no economy values; fishing's 3.75M an hour is item value, not gold; candidate
+loot and Formula C stay off. Save credit: reuse valid results, no package rebuild between
+streams. In the next export, clean stale entries (protocol 96, addressed findings, old
+deployment notes) from unresolved_decisions.md and the build metadata.
+
+Done on `p119/stability` (pushed): S49 pauses fix (44f1e41), S51 networking (cb61ea2).
+Next: benchmark method (S49b), then equipment (S50), then S52 (merge `p119/stability` into
+`main`, full regression, release, package with the cleanup above).
 
 ## How to resume
 
