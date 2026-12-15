@@ -25,6 +25,9 @@ use crate::tune::{self as tn, Tune};
 /// Pets: eggs, the incubator, and the companions that follow and help their owners.
 #[path = "pets.rs"]
 pub mod pets;
+
+#[path = "dormancy.rs"]
+pub mod dormancy;
 /// The hideout's crafting stations: forge, workbench, enchanting and alchemy tables.
 #[path = "stations.rs"]
 pub mod stations;
@@ -1262,6 +1265,8 @@ pub struct World {
     /// Every living online character, town included: what residents steer around.
     crowd_grid: Grid,
     mon_grid: Grid,
+    /// Idle monsters out of everyone's reach, skipped by the step (dormancy.rs).
+    pub dorm: dormancy::Dormancy,
     bullet_grid: Grid,
     bullets: Vec<BulletView>,
     entries: Vec<(u32, V2)>,
@@ -1652,6 +1657,7 @@ impl World {
             char_grid: Grid::new(side, 2),
             crowd_grid: Grid::new(side, 2),
             mon_grid: Grid::new(side, 2),
+            dorm: dormancy::Dormancy::new(),
             bullet_grid: Grid::new(side, 3),
             bullets: Vec::new(),
             entries: Vec::new(),
@@ -2374,6 +2380,7 @@ impl World {
     // ---- The tick --------------------------------------------------------------------------
 
     pub fn step(&mut self) {
+        crate::prof::start();
         self.tick += 1;
         let tick = self.tick;
         let content = self.content.clone();
@@ -2404,11 +2411,13 @@ impl World {
                 e.used_in_crafting += used;
             }
         }
+        crate::prof::mark(0);
         self.econ_step();
         self.commands = cmds;
         self.barter_step();
         self.dps_step();
         self.gather_step();
+        crate::prof::mark(1);
 
         // 2. Characters: respawn, cooldowns, movement, regeneration, attacks, abilities.
         let side = self.side;
@@ -2714,9 +2723,11 @@ impl World {
             self.deploy(owner, kind, at, power, gear);
         }
         self.deploys.clear();
+        crate::prof::mark(2);
         self.pets_step();
         self.workshops_step();
         self.journeys_step();
+        crate::prof::mark(3);
 
         // 3. Character grid: only those who can be shot.
         self.entries.clear();
@@ -2772,7 +2783,9 @@ impl World {
             self.support(by, points);
         }
 
+        crate::prof::mark(4);
         self.monsters_dot();
+        crate::prof::mark(5);
 
         // 4. Monsters: dungeon health follows the party inside (keeping each one's share of it).
         if tick % PARTY_HP_EVERY == 0 {
@@ -2784,9 +2797,10 @@ impl World {
             }
             // Live tuning (`tune::MON_HP`, `DUNGEON_HP`) scales every monster the same way.
             let (realm_hp, den_hp, party) = (tune.get(tn::MON_HP), tune.get(tn::DUNGEON_HP), tune.get(tn::PARTY_HP));
-            for m in self.monsters.iter_mut() {
+            for (i, m) in self.monsters.iter_mut().enumerate() {
                 let pct = if m.pocket == 255 { realm_hp as u32 } else { party_hp_pct_at(inside[m.pocket as usize], party as u32) as u32 * den_hp as u32 / 100 }.clamp(1, u16::MAX as u32) as u16;
                 if pct != m.hp_pct {
+                    self.dorm.clear(i);
                     if m.hp > 0 {
                         m.hp = (m.hp as i64 * pct as i64 / m.hp_pct as i64).max(1) as i32;
                     }
@@ -2794,6 +2808,7 @@ impl World {
                 }
             }
         }
+        crate::prof::mark(16);
         // Then respawn, target, then whatever their current phase says: move and attack.
         // Nothing appears where a visitor could see it: these are the places to keep clear of.
         self.hide.clear();
@@ -2802,27 +2817,50 @@ impl World {
         }
         self.nav.used = 0;
         let chunks = (self.terrain.side + WARM_CHUNK - 1) / WARM_CHUNK;
-        self.warm.clear();
-        self.warm.resize((chunks * chunks) as usize, false);
+        // Only the chunks marked last tick are unmarked (a big map has most of a million).
+        if self.warm.len() != (chunks * chunks) as usize {
+            self.warm.clear();
+            self.warm.resize((chunks * chunks) as usize, false);
+            self.dorm.warm_list.clear();
+        }
+        for &k in &self.dorm.warm_list {
+            self.warm[k as usize] = false;
+        }
+        self.dorm.warm_list.clear();
         for c in self.chars.iter().filter(|c| c.online && c.dead_until == 0) {
             let (cx, cy) = (c.pos.x / tiles(WARM_CHUNK), c.pos.y / tiles(WARM_CHUNK));
             for y in (cy - WARM_REACH).max(0)..=(cy + WARM_REACH).min(chunks - 1) {
                 for x in (cx - WARM_REACH).max(0)..=(cx + WARM_REACH).min(chunks - 1) {
-                    self.warm[(y * chunks + x) as usize] = true;
+                    let k = (y * chunks + x) as usize;
+                    if !self.warm[k] {
+                        self.warm[k] = true;
+                        self.dorm.warm_list.push(k as u32);
+                    }
                 }
             }
         }
+        self.dormancy_prologue(chunks);
+        crate::prof::mark(17);
         let warm = |p: V2, warm: &[bool]| {
             let (x, y) = (p.x / tiles(WARM_CHUNK), p.y / tiles(WARM_CHUNK));
             x < 0 || y < 0 || x >= chunks || y >= chunks || warm[(y * chunks + x) as usize]
         };
         let mut warding: Vec<u32> = Vec::new();
-        for i in 0..self.monsters.len() {
+        let (len, mut next) = (self.monsters.len(), 0);
+        while next < len {
+            // Dormant: idle out of reach, nothing below would change it (dormancy.rs). Whole
+            // runs of them are passed over without reading them.
+            let i = self.dorm.next_awake(next, len);
+            next = i + 1;
+            if i >= len {
+                break;
+            }
             // Asleep until something wakes it (a realm not open, an add gone, a spent slot):
             // nothing below changes it (stage D2, 2026-12-14: three monsters in four are such
             // slots in a twenty-ring world, and copying each one out and back every tick cost
             // more than the live ones).
             if self.monsters[i].respawn_at == u32::MAX {
+                self.dorm.park(i);
                 continue;
             }
             let mut m = self.monsters[i];
@@ -2894,6 +2932,7 @@ impl World {
                 (m.hp, m.clock, m.way_on, m.stuck) = (max_hp, 0, false, false);
                 status::step(&mut m.status);
                 self.monsters[i] = m;
+                self.maybe_sleep(i, ((m.pos.y / tiles(WARM_CHUNK)) * chunks + m.pos.x / tiles(WARM_CHUNK)) as usize);
                 continue;
             }
             // A boss guarding a room (a lair, or a dungeon's boss chamber) only fights whoever
@@ -3140,17 +3179,25 @@ impl World {
         }
 
         self.warded = warding;
+        crate::prof::mark(6);
         self.encounter_openings();
+        crate::prof::mark(7);
 
-        // 5. Monster grid.
+        // 5. Monster grid (dormant ones sit in its fixed part: dormancy.rs).
+        self.dormancy_grid_sync();
         self.entries.clear();
-        for (i, m) in self.monsters.iter().enumerate() {
-            if m.respawn_at == 0 {
-                self.entries.push((i as u32, m.pos));
+        let (len, mut next) = (self.monsters.len(), 0);
+        while next < len {
+            let i = self.dorm.next_awake(next, len);
+            next = i + 1;
+            if i < len && self.monsters[i].respawn_at == 0 {
+                self.entries.push((i as u32, self.monsters[i].pos));
             }
         }
         self.mon_grid.rebuild(&self.entries);
+        crate::prof::mark(8);
         self.devices_step();
+        crate::prof::mark(9);
 
         // 6. Volleys: every bullet is recomputed from its volley, swept, and tested.
         self.bullets.clear();
@@ -3269,6 +3316,7 @@ impl World {
                         }
                         // Drain: this enemy gives health back, if the cast still has some to give.
                         if self.volleys[i].leech.1 > 0 && self.monsters[hit as usize].leeched != v.bullet_key(0) {
+                            self.wake(hit);
                             self.monsters[hit as usize].leeched = v.bullet_key(0);
                             self.volleys[i].leech.1 -= 1;
                             self.leech_heal(v.owner, v.leech.0 as i32);
@@ -3318,6 +3366,7 @@ impl World {
             i += 1;
         }
         self.stats.volleys = self.volleys.len() as u32;
+        crate::prof::mark(10);
 
         // 7. Index hostile bullets so residents can sense what a client would be drawing.
         self.entries.clear();
@@ -3325,6 +3374,7 @@ impl World {
             self.entries.push((i as u32, b.pos));
         }
         self.bullet_grid.rebuild(&self.entries);
+        crate::prof::mark(11);
 
         // 8. Housekeeping, once per second: dungeons, loot bags, market orders.
         if tick % TICK_HZ == 0 {
@@ -3374,8 +3424,10 @@ impl World {
             }
             self.refunds = refunds;
         }
+        crate::prof::mark(12);
         // Last: every copy of gear keeps or gets its instance id, wherever this tick put it.
         self.settle_instances();
+        crate::prof::mark(13);
     }
 
     /// Push a monster out of any neighbour it overlaps, so a pack spreads around its target
@@ -3450,7 +3502,10 @@ impl World {
                 m.hp = m.max_hp(&self.content);
                 // A fallen add's place is free for the next one.
                 match self.monsters.iter().position(|o| o.master != NONE && o.respawn_at == u32::MAX && tick >= o.shield_until.saturating_add(TICK_HZ)) {
-                    Some(free) => self.monsters[free] = m,
+                    Some(free) => {
+                        self.wake(free as u32);
+                        self.monsters[free] = m;
+                    }
                     None => self.monsters.push(m),
                 }
             }
@@ -3635,15 +3690,25 @@ impl World {
     /// Bleeding and Poisoned on monsters: once a second each loses its share of the hit that
     /// did it (`status::MONSTER_DOT`). Poison goes past Defence; the kill is the poisoner's.
     fn monsters_dot(&mut self) {
-        for i in 0..self.monsters.len() {
+        // Only monsters marked when their damage over time began (dormancy.rs), in index order.
+        // The walk looks for the next mark only after each monster, so one marked further on
+        // while it runs is still reached this tick (as the old walk over every monster did).
+        let (len, mut from) = (self.monsters.len(), 0);
+        while let Some(i) = self.dorm.next_dot(from) {
+            from = i + 1;
+            if i >= len {
+                break;
+            }
             let m = &self.monsters[i];
             if m.dot == 0 {
+                self.dorm.unmark_dot(i);
                 continue;
             }
             let mask = status::mask(&m.status);
             let (bleeding, poisoned) = (status::has(mask, status::BLEEDING), status::has(mask, status::POISONED));
             if m.respawn_at != 0 || !(bleeding || poisoned) {
                 self.monsters[i].dot = 0;
+                self.dorm.unmark_dot(i);
             } else if (self.tick + i as u32) % TICK_HZ == 0 {
                 let (dmg, by) = (m.dot, m.dot_by);
                 self.armor_pierce = poisoned;
@@ -3762,6 +3827,7 @@ impl World {
     }
 
     fn inflict_monster(&mut self, idx: u32, which: u8, secs_x10: u32) {
+        self.wake(idx);
         let content = self.content.clone();
         let (tick, dot) = (self.tick, std::mem::replace(&mut self.dot_from, (0, NONE)));
         let m = &mut self.monsters[idx as usize];
@@ -3772,6 +3838,7 @@ impl World {
             let pct = if which == status::POISONED { status::MONSTER_DOT.1 } else { status::MONSTER_DOT.0 };
             if dot.0 > 0 {
                 (m.dot, m.dot_by) = (m.dot.max((dot.0 * pct / 100).max(1)), dot.1);
+                self.dorm.mark_dot(idx as usize);
             }
         }
         // Whatever holds it outside time shares one resistance window: Stasis, Time Lock and
@@ -3789,6 +3856,7 @@ impl World {
     }
 
     fn hurt_monster(&mut self, idx: u32, owner: u32, dmg: i32, stun: u16, weapon: bool) {
+        self.wake(idx);
         // What is already dead takes no second blow: a kill pays its loot and its record once,
         // however many hits were on their way in the same tick.
         if self.monsters.get(idx as usize).is_none_or(|m| m.respawn_at != 0) {
@@ -4375,6 +4443,7 @@ impl World {
         self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout, opened: tick };
         // Stage by stage: the Abyss's stages are the legendary chain's dungeons in turn.
         let chain = self.legendary_chain(kind);
+        self.wake_range(first, first + count);
         let pocket = &self.terrain.pockets[i];
         let boss_at = count - 1;
         // An ordinary dungeon with minibosses (`elites`): each stands at a home about halfway
@@ -4424,6 +4493,7 @@ impl World {
             for at in spots {
                 self.place_objective(boss, dev, at);
             }
+            self.wake(boss);
             self.monsters[boss as usize].status[status::INVULNERABLE as usize] = 5;
         }
         Some(i)
@@ -4699,6 +4769,7 @@ impl World {
     pub fn retire_realm(&mut self, k: usize) {
         self.event_realm_gone(k);
         let b = self.realm_blocks[k];
+        self.wake_range(b.mons as usize, (b.mons + b.mon_cap) as usize);
         for i in b.mons..b.mons + b.mon_cap {
             let m = &mut self.monsters[i as usize];
             (m.respawn_at, m.target) = (u32::MAX, NONE);
@@ -4747,6 +4818,8 @@ impl World {
         self.terrain.install(k, isl);
         let (c, m, s) = realm_stock(&self.terrain, k, &self.cfg, &self.content, self.tune.get(tn::ROAMERS));
         let content = self.content.clone();
+        let old = self.realm_blocks[k];
+        self.wake_range(old.mons as usize, (old.mons + old.mon_cap) as usize);
         lay_block(&mut self.camps, &mut self.monsters, &mut self.realm_blocks[k], c, m, &content);
         let b = self.realm_blocks[k];
         for m in &mut self.monsters[b.mons as usize..(b.mons + b.mon_cap) as usize] {
@@ -4761,6 +4834,7 @@ impl World {
     fn wake_realm(&mut self, k: usize) {
         let b = self.realm_blocks[k];
         let tick = self.tick;
+        self.wake_range(b.mons as usize, (b.mons + b.live) as usize);
         for m in &mut self.monsters[b.mons as usize..(b.mons + b.live) as usize] {
             m.respawn_at = tick + 1;
         }
@@ -4814,6 +4888,7 @@ impl World {
     fn close_instance(&mut self, i: usize) {
         let first = self.instances[i].first as usize;
         let count = self.instances[i].count as usize;
+        self.wake_range(first, first + count);
         for m in &mut self.monsters[first..first + count] {
             (m.respawn_at, m.target) = (u32::MAX, NONE);
         }

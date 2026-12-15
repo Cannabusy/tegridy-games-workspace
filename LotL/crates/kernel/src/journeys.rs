@@ -521,6 +521,7 @@ impl World {
         m.hp = m.max_hp(&self.content);
         let idx = match self.event.idx {
             Some(idx) => {
+                self.wake(idx);
                 self.monsters[idx as usize] = m;
                 idx
             }
@@ -568,6 +569,7 @@ impl World {
         if tick >= self.event.ends_at && m.respawn_at == 0 {
             // It leaves: gone from the realm until the next one.
             let name = self.content.monster(m.kind).name.clone();
+            self.wake(idx);
             let mm = &mut self.monsters[idx as usize];
             mm.respawn_at = u32::MAX;
             mm.target = NONE;
@@ -580,6 +582,7 @@ impl World {
     /// Realm `k` is gone: an event boss out in it goes with it.
     pub(super) fn event_realm_gone(&mut self, k: usize) {
         let Some(idx) = self.event.idx.filter(|_| self.event.active && self.event.realm as usize == k) else { return };
+        self.wake(idx);
         let m = &mut self.monsters[idx as usize];
         (m.respawn_at, m.target) = (u32::MAX, NONE);
         self.dealt.remove(&idx);

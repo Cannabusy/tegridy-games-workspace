@@ -204,3 +204,111 @@ fn extremes_hold() {
         );
     }
 }
+
+/// Where a step's time goes, by phase (needs the `profile` feature):
+/// `cargo test --release -p lw-kernel --features profile --test stress profile_phases -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn profile_phases() {
+    let players: u32 = std::env::var("LOTL_PLAYERS").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
+    let mut h = Harness::new(WorldConfig::for_seats(11, players), Arc::new(Content::shipped()), 0);
+    h.mature();
+    for _ in 0..secs(20) {
+        h.step();
+    }
+    lw_kernel::prof::take();
+    let steps = secs(60);
+    let t = Instant::now();
+    for _ in 0..steps {
+        h.step();
+    }
+    let total = t.elapsed().as_secs_f64() * 1000.0 / steps as f64;
+    let ns = lw_kernel::prof::take();
+    println!("players {players}: {total:.2} ms a step; monsters {}, volleys {}", h.world.monsters.len(), h.world.volleys.len());
+    let mut v: Vec<(usize, u64)> = ns.iter().copied().enumerate().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1));
+    for (i, n) in v {
+        println!("  {:28} {:7.2} ms  {:5.1}%", lw_kernel::prof::PHASES[i], n as f64 / 1e6 / steps as f64, n as f64 / 1e6 / steps as f64 * 100.0 / total);
+    }
+}
+
+#[test]
+#[ignore]
+fn monster_states() {
+    let players: u32 = std::env::var("LOTL_PLAYERS").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
+    let mut h = Harness::new(WorldConfig::for_seats(11, players), Arc::new(Content::shipped()), 0);
+    h.mature();
+    for _ in 0..secs(20) {
+        h.step();
+    }
+    let w = &h.world;
+    let asleep = w.monsters.iter().filter(|m| m.respawn_at == u32::MAX).count();
+    let dead = w.monsters.iter().filter(|m| m.respawn_at != 0 && m.respawn_at != u32::MAX).count();
+    let alive = w.monsters.iter().filter(|m| m.respawn_at == 0).count();
+    let fighting = w.monsters.iter().filter(|m| m.respawn_at == 0 && m.target != lw_kernel::world::NONE).count();
+    let dot = w.monsters.iter().filter(|m| m.dot != 0).count();
+    println!("players {players}: monsters {} asleep {asleep} waiting {dead} alive {alive} with a target {fighting} dot {dot}; Monster is {} bytes; side {} tiles", w.monsters.len(), std::mem::size_of::<lw_kernel::world::Monster>(), w.terrain.side);
+    let c = Content::shipped();
+    let idle: Vec<(usize, &lw_kernel::world::Monster)> = w.monsters.iter().enumerate().filter(|(i, m)| m.respawn_at == 0 && m.target == lw_kernel::world::NONE && !w.dorm.is(*i)).collect();
+    let n = |f: &dyn Fn(&lw_kernel::world::Monster) -> bool| idle.iter().filter(|(_, m)| f(m)).count();
+    println!("dormant {}; awake idle {}: hurt {} clock {} way_on {} stuck {} status {} forms {} master {}", w.dorm.count, idle.len(),
+        n(&|m| m.hp != m.max_hp(&c)), n(&|m| m.clock != 0), n(&|m| m.way_on), n(&|m| m.stuck), n(&|m| m.status.iter().any(|&t| t != 0)), n(&|m| m.forms != 0), n(&|m| m.master != lw_kernel::world::NONE));
+}
+
+/// Dormant monsters (kernel dormancy.rs) must change nothing: the same world stepped with and
+/// without dormancy ends identical, monster for monster, and so do the residents.
+fn same_with_and_without_dormancy(players: u32, steps: u32) {
+    let run = |on: bool| {
+        let mut h = Harness::new(WorldConfig::for_seats(17, players), Arc::new(Content::shipped()), 0);
+        h.world.dorm.on = on;
+        h.mature();
+        for _ in 0..steps {
+            h.step();
+        }
+        let ms: Vec<String> = h.world.monsters.iter().map(|m| format!("{m:?}")).collect();
+        (h.state_hash(), ms, h.world.dorm.count)
+    };
+    let (a, am, _) = run(false);
+    let (b, bm, dormant) = run(true);
+    assert!(dormant > 0, "some monsters went dormant");
+    assert_eq!(am.len(), bm.len(), "monster counts differ");
+    let diffs: Vec<usize> = (0..am.len()).filter(|&i| am[i] != bm[i]).collect();
+    for &i in diffs.iter().take(3) {
+        eprintln!("monster {i}\n off: {}\n on:  {}", am[i], bm[i]);
+    }
+    assert!(diffs.is_empty(), "{} of {} monsters differ with dormancy on", diffs.len(), am.len());
+    assert_eq!(a, b, "world differs with dormancy on");
+}
+
+#[test]
+fn dormancy_changes_nothing() {
+    same_with_and_without_dormancy(60, secs(90));
+}
+
+#[test]
+#[ignore]
+fn dormancy_changes_nothing_at_scale() {
+    same_with_and_without_dormancy(400, secs(300));
+}
+
+#[test]
+#[ignore]
+fn dormancy_first_divergence() {
+    let mk = |on: bool| {
+        let mut h = Harness::new(WorldConfig::for_seats(17, 60), Arc::new(Content::shipped()), 0);
+        h.world.dorm.on = on;
+        h.mature();
+        h
+    };
+    let (mut a, mut b) = (mk(false), mk(true));
+    for t in 0..secs(90) {
+        a.step();
+        b.step();
+        let n = a.world.monsters.len().min(b.world.monsters.len());
+        if let Some(i) = (0..n).find(|&i| format!("{:?}", a.world.monsters[i]) != format!("{:?}", b.world.monsters[i])) {
+            eprintln!("step {t} tick {} monster {i} dormant_now={}\n off: {:?}\n on:  {:?}", a.world.tick, b.world.dorm.is(i), a.world.monsters[i], b.world.monsters[i]);
+            panic!("diverged");
+        }
+        if a.world.monsters.len() != b.world.monsters.len() { panic!("len at {t}"); }
+    }
+}
