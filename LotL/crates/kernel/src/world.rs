@@ -1174,6 +1174,10 @@ pub struct World {
     /// Live tuning (`lw_shared::tune`): set by the server from the dev client. At its
     /// defaults it changes nothing.
     pub tune: Tune,
+    /// The loot configuration kills roll by (`loot::LootConfig`): `loot::LIVE`, unless the
+    /// server was started with `--loot-candidate` (`loot::CANDIDATE`, experimental, for
+    /// balancing tests only). Server-side only: the client never rolls loot.
+    pub loot: &'static crate::loot::LootConfig,
     pub tick: u32,
     pub side: Fx,
     pub terrain: Terrain,
@@ -1623,6 +1627,7 @@ impl World {
             realm_next: std::array::from_fn(|_| None),
             regen_async: false,
             tune: Tune::default(),
+            loot: &crate::loot::LIVE,
             map_rev: 0,
             cfg,
             content,
@@ -4329,8 +4334,15 @@ impl World {
         // always drop one piece and half the time a second, plus a potion; inside a dungeon
         // everything drops half again as often.
         let g = roll(seed ^ ((idx as u64) << 8) ^ salt, tick, P_GEAR);
-        // This ring's chances (rings 1-20, `loot::RINGS`; the monster's tier picks the row).
-        let row = crate::loot::ring(tier);
+        // What this kill's rewards go by (`loot::LootConfig::kill_rules`): the ring row of its
+        // chances (live: its tier), the danger its gear tier goes by (its effective danger) and
+        // how its gear comes out, with its dungeon's and boss's own rules if they set any.
+        let cfg = self.loot;
+        let content = self.content.clone();
+        let dungeon = (pocket != 255).then(|| self.instances[pocket as usize].dungeon);
+        let rules = cfg.kill_rules(dungeon.map(|d| content.dungeon(d)), k.kind, k.boss, tier, k.danger);
+        // This ring's chances (rings 1-20), in basis points.
+        let (gear_bp, potion_bp) = cfg.ring_bp(rules.ring);
         let boost = if pocket != 255 { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [item::Gear; 6] = [0; 6];
@@ -4356,9 +4368,9 @@ impl World {
                 drops[4] = item::drop_untiered(Some(class), mix(g ^ 0x07A4));
             }
         } else if k.boss {
-            drops[0] = item::drop_for(k.danger, true, Some(c.class), k.loot, mix(g));
+            drops[0] = item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, mix(g));
             if below(mix(g ^ 2), 100) < (50 * lucky / 100).min(100) {
-                drops[1] = item::drop_for(k.danger, true, Some(c.class), k.loot, mix(g ^ 3));
+                drops[1] = item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, mix(g ^ 3));
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
             // Now and then an Elixir of Fortune in the potion's place; world event bosses often.
@@ -4369,7 +4381,7 @@ impl World {
                 // A world event's boss: always two pieces, often an egg, and a holiday
                 // season's boss leaves its gear a rarity better.
                 if drops[1] == 0 {
-                    drops[1] = item::drop_for(k.danger, true, Some(c.class), k.loot, mix(g ^ 3));
+                    drops[1] = item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, mix(g ^ 3));
                 }
                 if k.event == 2 {
                     drops[0] = item::forge_rarity(drops[0], mix(g ^ 7));
@@ -4390,29 +4402,27 @@ impl World {
                 }
             }
         } else {
-            if below(g, 1000) < crate::loot::chance_per_1000(row.gear_pct, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
-                drops[0] = item::drop_for(k.danger, false, Some(c.class), k.loot, mix(g));
+            if below(g, 10_000) < crate::loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
+                drops[0] = item::drop_for_q(rules.gear_danger, false, Some(c.class), k.loot, rules.gear, mix(g));
             }
-            if below(mix(g ^ 5), 1000) < crate::loot::chance_per_1000(row.potion_pct, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
+            if below(mix(g ^ 5), 10_000) < crate::loot::chance_per_10000(potion_bp, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
         // The dungeon's own table: every row its own roll, on top of all the above. A row gives
         // its item, or one drawn from its pool, finished as the row says (plain by default).
         let mut own: Vec<item::Gear> = Vec::new();
-        let content = self.content.clone();
-        let dungeon = (pocket != 255).then(|| self.instances[pocket as usize].dungeon);
         if let Some(d) = dungeon {
             for (n, l) in content.dungeon(d).loot.iter().enumerate().filter(|(_, l)| l.from == k.kind) {
                 if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < crate::loot::table_per_1000(l.per_1000, lucky, luck) {
-                    own.push(dungeon_row_item(&content, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
+                    own.push(dungeon_row_item(&content, cfg, d, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
         }
         // The content's pools: region, dungeon, boss, event and exceptional rolls.
         if !content.pool_rolls.is_empty() {
             let place = crate::loot::KillPlace { kind: k.kind, boss: k.boss || k.final_boss, region: dungeon.is_none().then(|| self.terrain.zone(at)), dungeon, event: k.event };
-            crate::loot::pool_drops(&content.pools, &content.pool_rolls, &place, lucky, luck, g, &mut own);
+            crate::loot::pool_drops(cfg, &content.pools, &content.pool_rolls, &place, lucky, luck, g, &mut own);
         }
         for m in (0..3).filter(|&m| mats[m] > 0) {
             self.drop_material(who, at, m as u8, mats[m]);
@@ -6527,10 +6537,22 @@ pub use crate::loot::loot_category;
 /// A dungeon table row's item for one looter: its own item given the row's finish
 /// (`loot::Finish`; plain unless the row says otherwise), or one drawn from its pool, finished
 /// as the row says when it says, else as the pool says.
-pub fn dungeon_row_item(content: &Content, l: &dungeon::Loot, r: u64) -> item::Gear {
+/// The item a dungeon table row `l` of dungeon `d` gives, from roll `r`, under loot
+/// configuration `cfg`: its own item, or one drawn from its pool, finished by
+/// `LootConfig::row_finish` (under the live configuration, plain unless the row, its boss or
+/// its dungeon says otherwise: what every row always gave).
+pub fn dungeon_row_item(content: &Content, cfg: &crate::loot::LootConfig, d: u8, l: &dungeon::Loot, r: u64) -> item::Gear {
+    let dd = content.dungeon(d);
     match l.pool {
-        Some(p) => content.pools.get(p as usize).and_then(|pool| pool.draw_as(if l.finish == crate::loot::Finish::Plain { pool.finish } else { l.finish }, r)).unwrap_or(0),
-        None => l.finish.apply(item::def_gear(l.def), r),
+        Some(p) => content
+            .pools
+            .get(p as usize)
+            .and_then(|pool| {
+                let def = pool.pick_def(r)?;
+                Some(cfg.row_finish(dd, l, Some(pool.finish), def).apply(item::def_gear(def), crate::loot::Pool::finish_roll(r)))
+            })
+            .unwrap_or(0),
+        None => cfg.row_finish(dd, l, None, l.def).apply(item::def_gear(l.def), r),
     }
 }
 

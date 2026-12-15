@@ -295,6 +295,12 @@ fn read_finish(o: &Json) -> Result<Option<crate::loot::Finish>, String> {
     let least = |q: Quality| -> Result<Quality, String> { Ok(Quality { least: int(o, "least", 1.0, Some(q.least as i64), (0, crate::item::MAX_RARITY as i64))? as u8, ..q }) };
     match (o.get("quality"), o.get("rarity")) {
         (Some(_), Some(_)) => Err("give \"quality\" or \"rarity\", not both".into()),
+        (Some(q), None) if q.str() == Some("plain") => {
+            if o.get("enchants").is_some() || o.get("least").is_some() {
+                return Err("\"plain\" takes no \"enchants\" or \"least\"".into());
+            }
+            Ok(Some(Finish::Plain))
+        }
         (Some(q), None) => {
             let base = if let Some(name) = q.str() {
                 QUALITIES.iter().find(|(n, _)| *n == name).map(|(_, q)| *q).ok_or_else(|| format!("\"quality\" is \"{name}\"; it must be four numbers or one of: {}", QUALITIES.iter().map(|q| q.0).collect::<Vec<_>>().join(", ")))?
@@ -313,12 +319,58 @@ fn read_finish(o: &Json) -> Result<Option<crate::loot::Finish>, String> {
     }
 }
 
-/// A finish as world.json fields (the inverse of `read_finish`): nothing for `Plain`.
+/// A dungeon's or a boss's reward rule (`loot::LootRule`): `"chances_by"` and
+/// `"gear_tier_by"` (`"tier"` or `"danger"`), `"gear_finish"` and `"loot_finish"` (each an
+/// object with a finish's fields). `boss`: a `"boss_loot"` entry, which may hold nothing else
+/// but its `"enemy"`.
+fn read_rule(o: &Json, boss: bool) -> Result<crate::loot::LootRule, String> {
+    use crate::loot::{GearFinish, LootRule, SELECTS};
+    let names: Vec<&str> = SELECTS.iter().map(|x| x.0).collect();
+    let sel = |key: &str| -> Result<Option<crate::loot::Select>, String> { Ok(match o.get(key) { Some(_) => Some(SELECTS[one_of(o, key, &names, None)?].1), None => None }) };
+    let gear = match o.get("gear_finish") {
+        Some(g) => Some(read_finish(g).map_err(|e| format!("gear_finish: {e}"))?.and_then(GearFinish::from_finish).ok_or("gear_finish: give a \"quality\" or a \"rarity\"")?),
+        None => None,
+    };
+    let rows = match o.get("loot_finish") {
+        Some(f) => Some(read_finish(f).map_err(|e| format!("loot_finish: {e}"))?.ok_or("loot_finish: give a \"quality\" or a \"rarity\"")?),
+        None => None,
+    };
+    if boss {
+        if let Json::Obj(fields) = o {
+            if let Some((k, _)) = fields.iter().find(|(k, _)| !["enemy", "chances_by", "gear_tier_by", "gear_finish", "loot_finish"].contains(&k.as_str())) {
+                return Err(format!("\"{k}\" is not a boss rule's field"));
+            }
+        }
+    }
+    Ok(LootRule { chances_by: sel("chances_by")?, gear_tier_by: sel("gear_tier_by")?, gear, rows })
+}
+
+/// A reward rule as world.json fields (the inverse of `read_rule`): nothing for an empty one.
+fn rule_fields(r: &crate::loot::LootRule) -> Vec<(&'static str, Json)> {
+    use crate::loot::Finish;
+    let mut f = Vec::new();
+    if let Some(x) = r.chances_by {
+        f.push(("chances_by", Json::Str(x.name().into())));
+    }
+    if let Some(x) = r.gear_tier_by {
+        f.push(("gear_tier_by", Json::Str(x.name().into())));
+    }
+    if let Some(g) = r.gear {
+        f.push(("gear_finish", Json::Obj(finish_fields(Finish::Rolled(g.q, g.e)).into_iter().map(|(k, v)| (k.to_string(), v)).collect())));
+    }
+    if let Some(x) = r.rows {
+        f.push(("loot_finish", Json::Obj(finish_fields(x).into_iter().map(|(k, v)| (k.to_string(), v)).collect())));
+    }
+    f
+}
+
+/// A finish as world.json fields (the inverse of `read_finish`): nothing for `Auto`.
 fn finish_fields(f: crate::loot::Finish) -> Vec<(&'static str, Json)> {
     use crate::loot::{Enchants, Finish, ENCHANTS, QUALITIES};
     let ench = |e: Enchants| (e != Enchants::Full).then(|| ("enchants", Json::Str(ENCHANTS.iter().find(|x| x.1 == e).map_or("full", |x| x.0).to_string())));
     match f {
-        Finish::Plain => vec![],
+        Finish::Auto => vec![],
+        Finish::Plain => vec![("quality", Json::Str("plain".into()))],
         Finish::Rolled(q, e) => {
             let mut out = match QUALITIES.iter().find(|(_, p)| p.odds == q.odds) {
                 Some((name, p)) => {
@@ -364,7 +416,7 @@ fn read_pool(o: &Json, items: &crate::itemdef::Registry) -> Result<crate::loot::
     if entries.is_empty() {
         return Err(at("needs \"items\"".into()));
     }
-    Ok(Pool { id: id.clone(), kind, entries, finish: read_finish(o).map_err(at)?.unwrap_or(Finish::Plain) })
+    Ok(Pool { id: id.clone(), kind, entries, finish: read_finish(o).map_err(at)?.unwrap_or(Finish::Auto) })
 }
 
 fn unique(ids: &[&str], what: &str) -> Result<(), String> {
@@ -987,6 +1039,19 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
         next: None,
         // Read once the item registry is (`Content::parse`).
         loot: Vec::new(),
+        rule: read_rule(o, false)?,
+        boss_rules: {
+            let mut v = Vec::new();
+            for (n, b) in o.get("boss_loot").map(Json::items).unwrap_or(&[]).iter().enumerate() {
+                let at = |e: String| format!("boss_loot {}: {e}", n + 1);
+                let k = find(enemies, b, "enemy", "enemy").map_err(at)? as u16;
+                if v.iter().any(|(x, _)| *x == k) {
+                    return Err(at("this enemy has a rule already".into()));
+                }
+                v.push((k, read_rule(b, true).map_err(at)?));
+            }
+            v
+        },
         status: one_of(o, "status", &crate::report::STATUS_IDS, Some(crate::report::CONFIGURED as usize))? as u8,
     })
 }
@@ -1114,7 +1179,6 @@ impl Content {
         }
         // Dungeon loot tables name items by their text ids and enemies by theirs.
         for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {
-            let all = read_finish(o.get("loot_finish").unwrap_or(&Json::Null)).map_err(|e| format!("world.json: dungeon \"{}\": loot_finish: {e}", d.id))?;
             for (n, l) in o.get("loot").map(Json::items).unwrap_or(&[]).iter().enumerate() {
                 let at = |e: String| format!("world.json: dungeon \"{}\": loot {}: {e}", d.id, n + 1);
                 let (def, pool) = match (l.get("item"), l.get("pool")) {
@@ -1126,7 +1190,9 @@ impl Content {
                     _ => return Err(at("give \"item\" or \"pool\"".into())),
                 };
                 let from = if l.get("from").is_some() { find(&enemy_ids, l, "from", "enemy").map_err(at)? as u16 } else { d.boss };
-                let finish = read_finish(l).map_err(at)?.or(all).unwrap_or_default();
+                // Nothing said: `Auto` (the dungeon's or boss's `loot_finish`, else the loot
+                // configuration's profile; `LootConfig::row_finish`).
+                let finish = read_finish(l).map_err(at)?.unwrap_or_default();
                 d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (1, 1000)).map_err(at)? as u16, finish, pool });
             }
             if d.loot.len() > 24 {
@@ -1715,6 +1781,14 @@ impl Content {
                 }
                 if d.status != crate::report::CONFIGURED {
                     f.push(("status", s(crate::report::STATUS_IDS[d.status as usize])));
+                }
+                f.extend(rule_fields(&d.rule));
+                if !d.boss_rules.is_empty() {
+                    f.push(("boss_loot", Json::Arr(d.boss_rules.iter().map(|(k, r)| {
+                        let mut g = vec![("enemy", enemy_id(*k))];
+                        g.extend(rule_fields(r));
+                        obj(g)
+                    }).collect())));
                 }
                 if !d.loot.is_empty() {
                     f.push(("loot", Json::Arr(d.loot.iter().map(|l| {
