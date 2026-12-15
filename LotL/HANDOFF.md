@@ -3275,3 +3275,12 @@ and Glass Storm hazard, decoy and mirrored-ring phases, loot rows only, blueprin
 Plan 23 (`item::PLANS` 23), two feats, Wayfarer at 20 dungeons. Cleared by 5 of 6 test parties
 after one minion damage pass. On the `dungeons/resume` branch, not main. Protocol 113 here:
 renumber on merge.
+
+## Dungeon branch item source list (2026-12-15, main chat, branch `dungeons/resume`)
+
+Austin's Protocol 107 completion directive, section 12, asks the dungeon branch to register every
+new item's acquisition source for the section 4 register (owned by the audit thread).
+`docs/dungeon-branch-item-sources.md` lists every loot row the six branch dungeons add, the six
+new forge plan defs (659-664), and every other drop or forge source for the same item, with a
+proposed class. No signature unique appears in any branch loot row. Branch claims for merge:
+item defs 659-664, `item::PLANS` 18-23, protocol 108-113 (renumber on merge).
