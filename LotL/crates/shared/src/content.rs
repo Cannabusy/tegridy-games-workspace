@@ -319,8 +319,8 @@ fn read_finish(o: &Json) -> Result<Option<crate::loot::Finish>, String> {
     }
 }
 
-/// A dungeon's or a boss's reward rule (`loot::LootRule`): `"chances_by"` and
-/// `"gear_tier_by"` (`"tier"` or `"danger"`), `"gear_finish"` and `"loot_finish"` (each an
+/// A dungeon's or a boss's reward rule (`loot::LootRule`): `"chances_by"`, `"potions_by"`
+/// (S45) and `"gear_tier_by"` (`"tier"` or `"danger"`), `"gear_finish"` and `"loot_finish"` (each an
 /// object with a finish's fields). `boss`: a `"boss_loot"` entry, which may hold nothing else
 /// but its `"enemy"`.
 fn read_rule(o: &Json, boss: bool) -> Result<crate::loot::LootRule, String> {
@@ -337,12 +337,12 @@ fn read_rule(o: &Json, boss: bool) -> Result<crate::loot::LootRule, String> {
     };
     if boss {
         if let Json::Obj(fields) = o {
-            if let Some((k, _)) = fields.iter().find(|(k, _)| !["enemy", "chances_by", "gear_tier_by", "gear_finish", "loot_finish"].contains(&k.as_str())) {
+            if let Some((k, _)) = fields.iter().find(|(k, _)| !["enemy", "chances_by", "potions_by", "gear_tier_by", "gear_finish", "loot_finish"].contains(&k.as_str())) {
                 return Err(format!("\"{k}\" is not a boss rule's field"));
             }
         }
     }
-    Ok(LootRule { chances_by: sel("chances_by")?, gear_tier_by: sel("gear_tier_by")?, gear, rows })
+    Ok(LootRule { chances_by: sel("chances_by")?, gear_tier_by: sel("gear_tier_by")?, potions_by: sel("potions_by")?, gear, rows })
 }
 
 /// A reward rule as world.json fields (the inverse of `read_rule`): nothing for an empty one.
@@ -354,6 +354,9 @@ fn rule_fields(r: &crate::loot::LootRule) -> Vec<(&'static str, Json)> {
     }
     if let Some(x) = r.gear_tier_by {
         f.push(("gear_tier_by", Json::Str(x.name().into())));
+    }
+    if let Some(x) = r.potions_by {
+        f.push(("potions_by", Json::Str(x.name().into())));
     }
     if let Some(g) = r.gear {
         f.push(("gear_finish", Json::Obj(finish_fields(Finish::Rolled(g.q, g.e)).into_iter().map(|(k, v)| (k.to_string(), v)).collect())));

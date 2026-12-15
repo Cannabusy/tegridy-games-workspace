@@ -281,6 +281,7 @@ fn rule_j(r: &lw_shared::loot::LootRule) -> J {
     obj! {
         "chances_by" => r.chances_by.map(|s| s.name()),
         "gear_tier_by" => r.gear_tier_by.map(|s| s.name()),
+        "potions_by" => r.potions_by.map(|s| s.name()),
         "gear_finish" => r.gear.map(|g| lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(g.q, g.e))),
         "loot_finish" => r.rows.map(lw_shared::loot::finish_words),
     }
@@ -1005,8 +1006,8 @@ fn main() {
                 "rewards_by_config" => J::A(lw_shared::loot::CONFIGS.iter().map(|c| {
                     let one = |kind: u16, boss: bool| {
                         let r = c.kill_rules(Some(d), kind, boss, d.tier, d.danger.max(d.tier));
-                        let (g, p) = c.ring_bp(r.ring);
-                        obj!{"ring_row" => r.ring, "gear_tier_by_danger" => r.gear_danger, "ordinary_gear_bp" => if boss { J::Null } else { J::from(g) }, "ordinary_potion_bp" => if boss { J::Null } else { J::from(p) }, "gear_finish" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e))}
+                        let (g, p) = c.kill_bp(&r);
+                        obj!{"ring_row" => r.ring, "potion_ring_row" => r.potion_ring, "gear_tier_by_danger" => r.gear_danger, "ordinary_gear_bp" => if boss { J::Null } else { J::from(g) }, "ordinary_potion_bp" => if boss { J::Null } else { J::from(p) }, "gear_finish" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e))}
                     };
                     obj!{"config" => c.id, "monsters" => one(d.minion, false), "boss" => one(d.boss, true)}
                 }).collect()),
@@ -1170,7 +1171,7 @@ fn main() {
             "id" => c.id, "name" => c.name,
             "in_the_game" => if c.id == "live" { "yes: every world runs it" } else { "no: only a server started with --loot-candidate (off by default); for tests, the drop calculator and comparison" },
             "rings" => J::A((1..=lw_shared::loot::RING_COUNT as u8).map(|t| { let (g, p) = c.ring_bp(t); obj!{"ring" => t, "ordinary_gear_bp" => g, "ordinary_potion_bp" => p} }).collect()),
-            "chances_by" => c.chances_by.name(), "gear_tier_by" => c.gear_tier_by.name(),
+            "chances_by" => c.chances_by.name(), "potions_by" => c.potions_by.map_or("same row as the gear chance (chances_by)", |s| s.name()), "gear_tier_by" => c.gear_tier_by.name(),
             "realm_gear" => gf(c.realm_gear), "dungeon_gear" => gf(c.dungeon_gear), "boss_gear" => gf(c.boss_gear),
             "table_rows_by_kind" => obj!{"tiered" => lw_shared::loot::finish_words(r.tiered), "untiered" => lw_shared::loot::finish_words(r.untiered), "set" => lw_shared::loot::finish_words(r.set), "signature" => lw_shared::loot::finish_words(r.signature), "megarare" => lw_shared::loot::finish_words(r.megarare), "seasonal" => lw_shared::loot::finish_words(r.seasonal), "consumable" => lw_shared::loot::finish_words(r.consumable)},
             "items_set_one_by_one" => J::A(c.items.iter().map(|(k, f)| obj!{"key" => *k, "finish" => lw_shared::loot::finish_words(*f)}).collect()),
@@ -1229,14 +1230,14 @@ fn main() {
     let cmp_j: Vec<J> = lw_shared::loot::CONFIGS.iter().map(|c| {
         let realm: Vec<J> = (1..=cfg::MAX_TIER).map(|d| {
             let r = c.kill_rules(None, 0, false, d, d);
-            let (g, p) = c.ring_bp(r.ring);
-            obj!{"danger" => d, "ring_row" => r.ring, "gear_per_10000" => lw_shared::loot::chance_per_10000(g, 100, 100, 100, 100).min(10_000), "gear_per_10000_max_loot_build" => lw_shared::loot::chance_per_10000(g, 100, 100 + 4 * item::LOOT_ENCHANT_MAX as u32 + item::LOOT_BOOST_PCT, 100, 100).min(10_000), "potion_per_10000" => lw_shared::loot::chance_per_10000(p, 100, 100, 100, 100).min(10_000), "gear_tier_by_danger" => r.gear_danger, "gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e)), "rarity_distribution" => rarity(r.gear.q)}
+            let (g, p) = c.kill_bp(&r);
+            obj!{"danger" => d, "ring_row" => r.ring, "potion_ring_row" => r.potion_ring, "gear_per_10000" => lw_shared::loot::chance_per_10000(g, 100, 100, 100, 100).min(10_000), "gear_per_10000_max_loot_build" => lw_shared::loot::chance_per_10000(g, 100, 100 + 4 * item::LOOT_ENCHANT_MAX as u32 + item::LOOT_BOOST_PCT, 100, 100).min(10_000), "potion_per_10000" => lw_shared::loot::chance_per_10000(p, 100, 100, 100, 100).min(10_000), "gear_tier_by_danger" => r.gear_danger, "gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e)), "rarity_distribution" => rarity(r.gear.q)}
         }).collect();
         let dungeons: Vec<J> = content.dungeons.iter().filter(|d| !d.legendary).map(|d| {
             let r = c.kill_rules(Some(d), d.minion, false, d.tier, d.danger.max(d.tier));
             let b = c.kill_rules(Some(d), d.boss, true, d.tier, d.danger.max(d.tier));
-            let (g, p) = c.ring_bp(r.ring);
-            obj!{"dungeon" => d.id.clone(), "tier" => d.tier, "danger" => d.danger.max(d.tier), "ring_row" => r.ring, "monster_gear_per_10000" => lw_shared::loot::chance_per_10000(g, dungeon_knob, 100, 100, 100).min(10_000), "monster_potion_per_10000" => lw_shared::loot::chance_per_10000(p, dungeon_knob, 100, 100, 100).min(10_000), "monster_gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e)), "monster_rarity_distribution" => rarity(r.gear.q), "boss_gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(b.gear.q, b.gear.e)), "boss_rarity_distribution" => rarity(b.gear.q),
+            let (g, p) = c.kill_bp(&r);
+            obj!{"dungeon" => d.id.clone(), "tier" => d.tier, "danger" => d.danger.max(d.tier), "ring_row" => r.ring, "potion_ring_row" => r.potion_ring, "monster_gear_per_10000" => lw_shared::loot::chance_per_10000(g, dungeon_knob, 100, 100, 100).min(10_000), "monster_potion_per_10000" => lw_shared::loot::chance_per_10000(p, dungeon_knob, 100, 100, 100).min(10_000), "monster_gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e)), "monster_rarity_distribution" => rarity(r.gear.q), "boss_gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(b.gear.q, b.gear.e)), "boss_rarity_distribution" => rarity(b.gear.q),
                 "table_rows" => J::A(d.loot.iter().map(|l| obj!{"from" => content.monsters.get(l.from as usize).map(|m| m.id.clone()), "key" => item::def_key(l.def), "per_1000" => l.per_1000, "finish" => row_finish(c, &content.pools, d, l)}).collect())}
         }).collect();
         obj!{"config" => c.id, "realm" => J::A(realm), "dungeons" => J::A(dungeons)}

@@ -101,7 +101,8 @@ gear 16.5% to 22.5%), Crownless Keep (13), Dead Observatory (12), and the seven 
 of danger 8-9 (10.5% to 13.5%, 12% to 15%). **Side effect worth a decision:** the ring table's
 potion chance falls with the ring (7% at ring 7, 6% at ring 9), so picking the row by danger
 *lowers* the potion chance in the four danger 9 event dungeons (10.5% to 9%). Primordial Grove
-(danger 11) gains nothing: ring 11 holds 11%, as ring 10.
+(danger 11) gains nothing: ring 11 holds 11%, as ring 10. *(Superseded by S45: the candidate now keeps potions on the tier
+row, so no dungeon's potion chance moves; see "S45 update" below.)*
 
 Quality: the candidate gives dungeon monsters the boss profile instead of the ordinary one.
 
@@ -172,7 +173,8 @@ Divine share measures 0.758% against 0.735% exact (1.35 million pieces, permadea
 4.7 over every mode and build) and Common 29.91% against 30% (z -2.3). The same profile on
 ordinary dungeon monsters measures true, so this looks like a small correlation between a boss
 piece's rolls (a 3% relative excess of Divine) rather than a wrong profile. It is in the game today;
-nothing in this work changes it; not explained.
+nothing in this work changes it; not explained. *(Superseded by S45: sampling noise, no RNG defect; see "S45
+update" below. The "4.7 over every mode and build" pooled rolls that are shared between modes.)*
 
 ## Measured: per dungeon run
 
@@ -350,3 +352,132 @@ to 191 pieces) and 18% more T8+ (79 to 93); at danger 20, 36% more of both (140 
   change between the configurations except the ring row's gear tier input, which is danger in
   both.
 - Market effects of more or better gear: not modelled.
+
+## S45 update (2026-12-15, protocol 119 directive §1)
+
+Austin's directive keeps the existing 10.5% potion chance in the event dungeons the candidate
+moved, separate from the danger scaling of equipment, and asks for the boss Divine discrepancy to
+be looked into. Live is unchanged by both: every live figure of the re-run below is identical,
+digit for digit, to the S44 run (`/home/claude/bench-int`).
+
+### Candidate potions: on the tier row again
+
+The candidate now sets `potions_by: tier` (loot-config.md §3, §9): its gear chance still
+follows encounter danger, its potion chance stays on the row live uses. Exact, per kill of a
+dungeon monster that is not a boss, Dungeon loot knob 150%; "old candidate" is the S42/S44
+candidate:
+
+| Dungeon | Tier / danger | Potion: live | Old candidate | Candidate now | Gear: live / candidate (unchanged by S45) |
+|---|---|---:|---:|---:|---|
+| forgotten-hamlet | 1 / 1 | 13.5% | 13.5% | 13.5% | 7.5% |
+| wolf-den | 2 / 2 | 13.5% | 13.5% | 13.5% | 7.5% |
+| goblin-warren | 3 / 3 | 12% | 12% | 12% | 9% |
+| orc-stronghold | 3 / 3 | 12% | 12% | 12% | 9% |
+| renegade-keep | 4 / 4 | 12% | 12% | 12% | 9% |
+| quarantine-sector | 4 / 4 | 12% | 12% | 12% | 9% |
+| demon-pit | 5 / 5 | 12% | 12% | 12% | 10.5% |
+| **witchmire** | 5 / 6 | 12% | **10.5%** | **12%** | 10.5% / 10.5% |
+| bunker-17 | 6 / 7 | 10.5% | 10.5% | 10.5% | 10.5% / 12% |
+| crimson-monastery | 6 / 8 | 10.5% | 10.5% | 10.5% | 10.5% / 13.5% |
+| titans-breach (event) | 6 / 8 | 10.5% | 10.5% | 10.5% | 10.5% / 13.5% |
+| dread-court (event) | 6 / 8 | 10.5% | 10.5% | 10.5% | 10.5% / 13.5% |
+| prime-foundry (event) | 6 / 8 | 10.5% | 10.5% | 10.5% | 10.5% / 13.5% |
+| **rimefathers-hall** (event) | 7 / 9 | 10.5% | **9%** | **10.5%** | 12% / 15% |
+| **the-broken-vow** (event) | 7 / 9 | 10.5% | **9%** | **10.5%** | 12% / 15% |
+| **the-everspring** (event) | 7 / 9 | 10.5% | **9%** | **10.5%** | 12% / 15% |
+| **the-last-noon** (event) | 7 / 9 | 10.5% | **9%** | **10.5%** | 12% / 15% |
+| **the-hollow-fields** (event) | 7 / 9 | 10.5% | **9%** | **10.5%** | 12% / 15% |
+| overgrown-crypt | 9 / 9 | 9% | 9% | 9% | 15% |
+| riftbloom-hollow | 10 / 10 | 9% | 9% | 9% | 16.5% |
+| primordial-grove | 10 / 11 | 9% | 9% | 9% | 16.5% / 16.5% |
+| dead-observatory | 10 / 12 | 9% | 9% | 9% | 16.5% / 17.2% |
+| crownless-keep | 10 / 13 | 9% | 9% | 9% | 16.5% / 18% |
+| deadmans-crossing | 10 / 14 | 9% | 9% | 9% | 16.5% / 18.7% |
+| blacksite | 10 / 15 | 9% | 9% | 9% | 16.5% / 19.5% |
+| broken-hour | 10 / 16 | 9% | 9% | 9% | 16.5% / 20.2% |
+| hollow-prison | 10 / 17 | 9% | 9% | 9% | 16.5% / 21% |
+| reflection | 10 / 18 | 9% | 9% | 9% | 16.5% / 21.7% |
+| uncreation | 10 / 19 | 9% | 9% | 9% | 16.5% / 22.5% |
+| convergence | 10 / 20 | 9% | 9% | 9% | 16.5% / 22.5% |
+| abyss-gate, abyss-halls, abyss-throne (legendary) | | 9% | 9% | 9% | not in the comparison |
+
+Six dungeons are restored and no other moves: the five danger 9 event dungeons (the S42 text
+counted four; the Hollow Fields came with the dungeon branch) and **Witchmire** (tier 5, danger
+6, not an event dungeon), whose row also changed under the old candidate. Realm monsters have
+danger equal to tier, so the realm is unchanged at every danger. Witchmire follows from the
+rule "potions independent of equipment danger scaling"; if Austin wants potions held only in
+event dungeons, Witchmire can take `"potions_by": "danger"` in world.json (a content change,
+not made). Checked by `loot::tests::candidate_potions_follow_tier_not_gear_danger` (every
+dungeon and monster kind) and by the audit exporter's `loot_live_vs_candidate_exact.json`
+(re-generated to `/home/claude/bench-p119/loot/audit-exact`: 0 dungeons and 0 realm dangers
+where the candidate's potion chance differs from live; gear chances as above).
+
+**Measured** (`class_bench::loot_live_vs_candidate`, the same seeds as S44, 1 thread, 581 s,
+`/home/claude/bench-p119/loot`): of 22,200 figures, 22,008 are identical to S44. The 192 that
+differ are the candidate's potions and items per 1,000 kills in exactly those six dungeons
+(4 enemies x 2 modes x 2 builds x 6 dungeons x 2 metrics). Pooled over their four enemies
+(200,000 kills each, permadeath, plain build), potions per 1,000 kills:
+
+| Dungeon | Live | Old candidate | Candidate now | Exact: live and now / old |
+|---|---:|---:|---:|---|
+| rimefathers-hall | 105.98 | 90.32 | 105.98 | 105 / 90 |
+| the-broken-vow | 104.75 | 89.60 | 104.75 | 105 / 90 |
+| the-everspring | 105.69 | 90.68 | 105.69 | 105 / 90 |
+| the-hollow-fields | 104.89 | 89.81 | 104.89 | 105 / 90 |
+| the-last-noon | 106.08 | 91.05 | 106.08 | 105 / 90 |
+| witchmire | 119.41 | 104.47 | 119.41 | 120 / 105 |
+
+The candidate now measures the same potions as live kill for kill (the potion roll is its own
+draw, so with the same seeds the counts are equal, not only close). Each figure's standard error
+is about 0.7 per 1,000. Gear, quality and every other figure of the candidate are unchanged from
+S44.
+
+### Boss Divine 0.758% against 0.735%: sampling noise
+
+S42 measured 0.758% Divine on boss pieces against an exact 0.735% and could not explain it.
+Re-derived from the S44 CSV and checked against the kernel's own rolls:
+
+- **The S42 figure** pooled the 36 boss cells of its first run (5 realm bosses and 31 dungeon
+  boss cells, permadeath, plain): 10,227 Divine of 1,349,903 pieces, 0.7576% (95% CI
+  0.7430-0.7722%), z 3.08. The 36 cells agree with each other (chi-square 41.6 on 36 df), so no
+  one boss carries it.
+- **The other 22 boss cells** of the same run (dungeons integrated later, their own seeds):
+  5,966 of 824,575, 0.7235%, z -1.22.
+- **All 58 boss cells**: 16,193 of 2,174,478, 0.7447% (95% CI 0.7333-0.7561%), z 1.67
+  (p 0.095); chi-square 59.9 on 58 df.
+- The "4.7 over every mode and build" pooled softcore, permadeath and the max loot build, which
+  replay the same kills' rolls; those pieces are not independent and cannot be added up.
+  Softcore alone gives z 2.10 and the max loot build 1.63, the same rolls seen again. The
+  candidate is the same rolls as live on bosses.
+- 0.758% was the largest of the boss profile's five shares, picked out of 9,520 checked
+  figures; 34 of them are beyond 3 standard errors, about what chance and the shared seeds give.
+  A z of 3.08 found that way is not significant.
+
+**The RNG audit** (`kernel/tests/loot_rng.rs`, written for this). First it proves an emulation
+of the boss roll equal to the kernel item for item (`emulation_is_the_kernel`, 2,400 kills at
+four dangers through `World::hurt_monster`); then it runs 1,000,000 boss kills at each of 8
+dangers (1 to 20) and 4 seeds, in two streams: the bench's (looter index counting up, tick
+fixed) and the game's (4,096 slots reused, tick moving), with a helper on every kill. Measured,
+`/home/claude/bench-p119/loot/loot_rng_audit.csv` (134 s):
+
+| Stream | Boss pieces | Divine | 95% CI | z against 0.7350% |
+|---|---:|---:|---|---:|
+| bench | 47,997,742 | 0.7358% | 0.7334-0.7382% | 0.67 |
+| game | 47,997,716 | 0.7340% | 0.7316-0.7364% | -0.84 |
+
+Every other check passes (28 in all, p from 0.024 to 0.98; with 28 tests the 1% line is
+0.0004): the boss profile's five shares on all, first and second pieces; first piece against
+second piece; first piece against the potion kind of the same kill; one kill against the next;
+the killer's piece against a helper's; rarity against slot, wearability and tier step; slot
+against the theme's weights; and the gated ordinary-monster piece under both profiles.
+
+**Code read.** Every loot roll takes its own salt of `rng::mix` (the gear gate, the second
+piece's gate and its piece, the potion, the rarity chain, the enchantments); the per-looter seed
+mixes the looter index and, for helpers, a salt of the character id. The raw bit slices of one
+`mix` output (class theme, ring kind, variant) feed different items or branches, and none is a
+shifted `below`; `no_shifted_below_on_loot_paths` keeps it that way. **Conclusion: noise; no RNG
+defect biases live loot probabilities, and nothing was changed.**
+
+Found while reading, not loot and not changed (FINDINGS 31): shifted `below` draws elsewhere are
+always 0, among them the fish species (`gather.rs:138`: every working lands the first fish),
+beyond FINDINGS 26.

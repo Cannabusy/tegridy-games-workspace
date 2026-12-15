@@ -140,7 +140,7 @@ impl Sim {
         extra.mats = mats;
 
         let rules = self.cfg.kill_rules(p.dungeon.map(|d| self.content.dungeon(d)), p.kind, p.boss, tier, danger);
-        let (gear_bp, potion_bp) = self.cfg.ring_bp(rules.ring);
+        let (gear_bp, potion_bp) = self.cfg.kill_bp(&rules);
         let boost = if in_dungeon { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [Gear; 6] = [0; 6];
@@ -483,7 +483,7 @@ impl Sim {
         let boost = if p.dungeon.is_some() { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let rules = self.cfg.kill_rules(p.dungeon.map(|d| self.content.dungeon(d)), p.kind, p.boss, tier, danger);
-        let (gear_bp, potion_bp) = self.cfg.ring_bp(rules.ring);
+        let (gear_bp, potion_bp) = self.cfg.kill_bp(&rules);
         let mut rows: Vec<String> = Vec::new();
         let mut add = |what: &str, p: f64, per: &str, note: &str| {
             rows.push(format!("{{\"roll\":{},\"p\":{},\"one_in\":{},\"unit\":{},\"note\":{}}}", esc(what), p, if p > 0.0 { format!("{}", 1.0 / p) } else { "null".into() }, esc(per), esc(note)));
@@ -520,7 +520,7 @@ impl Sim {
             let gear = loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck);
             let pot = loot::chance_per_10000(potion_bp, boost, lucky, tune.get(tn::POTIONS) as u32, luck);
             add("gear piece", (gear.min(10_000)) as f64 / 10_000.0, "per kill", &format!("item::drop_for_q(danger {}, {}); ring {} row; {gear} in 10,000", rules.gear_danger, quality_note(rules.gear), rules.ring));
-            add("potion", (pot.min(10_000)) as f64 / 10_000.0, "per kill", &format!("ring {} row; {pot} in 10,000", rules.ring));
+            add("potion", (pot.min(10_000)) as f64 / 10_000.0, "per kill", &format!("ring {} row; {pot} in 10,000", rules.potion_ring));
         }
         if let Some(d) = p.dungeon {
             let dd = self.content.dungeon(d);

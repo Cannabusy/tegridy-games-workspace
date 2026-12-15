@@ -70,6 +70,44 @@ fn no_duplicate_entries() {
     }
 }
 
+fn review_path() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/acquisition-review.md")
+}
+
+/// S45: every flagged item is reviewed once, in a batch, with a reason; nothing is applied (each
+/// is still general and in the pool); the six signature uniques are not among them.
+#[test]
+fn every_flagged_item_is_reviewed_once() {
+    let c = Content::shipped();
+    let rows = sources::untiered_register(&c);
+    let rev = sources::acquisition_review(&c, &rows);
+    assert_eq!(rev.len(), rows.iter().filter(|r| r.flag.is_some()).count());
+    for r in &rev {
+        assert!(!r.reason.is_empty() && sources::BATCHES.iter().any(|b| b.id == r.batch), "{}", r.row.name);
+        assert_eq!(r.row.class, Acq::General, "{}: nothing applied", r.row.name);
+        assert!(r.row.share_now > 0.0 && !r.row.signature, "{}", r.row.name);
+    }
+    // Taking nothing out changes nothing; taking items out only raises the others.
+    let none = std::collections::BTreeSet::new();
+    let (held, lo, hi, _, _) = sources::move_effect(&none);
+    assert_eq!((held, lo, hi), (0.0, 1.0, 1.0));
+}
+
+#[test]
+fn review_doc_is_current() {
+    let c = Content::shipped();
+    let rows = sources::untiered_register(&c);
+    let text = sources::review_markdown(&c, &rows);
+    let path = review_path();
+    if std::env::var("LOTL_WRITE_REGISTER").is_ok() {
+        std::fs::write(&path, &text).expect("write the review");
+        println!("wrote {}", path.display());
+        return;
+    }
+    let have = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(have == text, "docs/acquisition-review.md is out of date. Write it again:\n    LOTL_WRITE_REGISTER=1 cargo test --release -p lw-kernel --test source_register");
+}
+
 #[test]
 fn register_doc_is_current() {
     let c = Content::shipped();

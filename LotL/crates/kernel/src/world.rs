@@ -4489,8 +4489,9 @@ impl World {
         let content = self.content.clone();
         let dungeon = (pocket != 255).then(|| self.instances[pocket as usize].dungeon);
         let rules = cfg.kill_rules(dungeon.map(|d| content.dungeon(d)), k.kind, k.boss, tier, k.danger);
-        // This ring's chances (rings 1-20), in basis points.
-        let (gear_bp, potion_bp) = cfg.ring_bp(rules.ring);
+        // This ring's chances (rings 1-20), in basis points: gear from the gear row, the potion
+        // from the potion row (the same row unless a `potions_by` says otherwise, S45).
+        let (gear_bp, potion_bp) = cfg.kill_bp(&rules);
         let boost = if pocket != 255 { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [item::Gear; 6] = [0; 6];
