@@ -267,8 +267,9 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
 4. Global Market design doc: **written (S31)**, [cross-world-market-requirements.md](cross-world-market-requirements.md); not built.
 5. Dungeon work: resumes on branch `dungeons/resume`, cut from main after 1-4. On the branch
    so far: The Hollow Fields (the last world event boss dungeon, protocol 108), Deadman's
-   Crossing (danger 14, protocol 109) and Blacksite (danger 15, protocol 110); next Broken Hour,
-   Hollow Prison, Reflection, Uncreation (main-chat-work-log.md sections 25-27).
+   Crossing (danger 14, protocol 109), Blacksite (danger 15, protocol 110) and Broken Hour
+   (danger 16, protocol 111); next Hollow Prison, Reflection, Uncreation (main-chat-work-log.md
+   sections 25-28).
 
 ## Planned (suggested order, not all approved by Austin)
 

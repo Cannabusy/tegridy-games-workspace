@@ -1746,5 +1746,31 @@
   "fps": 15,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-hour-seal": {
+  "file": "props/dv-hour-seal.png",
+  "frames": 20,
+  "w": 91,
+  "h": 64,
+  "anchor": [
+   45,
+   47
+  ],
+  "fps": 12,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-stilled-moment": {
+  "file": "props/dv-stilled-moment.png",
+  "frames": 28,
+  "w": 119,
+  "h": 104,
+  "anchor": [
+   59,
+   52
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
  }
 }

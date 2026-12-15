@@ -359,6 +359,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("the-hollow-fields", ["reaped-villager", "hollow-priest", "sown-dead", "harvest-yeoman", "thresh-reeve", "hollow-harvester-fields"]),
         ("deadmans-crossing", ["deadman-outlaw", "dead-gunslinger", "bounty-hunter", "spectral-deputy", "the-hangman", "marshal-graves"]),
         ("blacksite", ["blacksite-operative", "blacksite-suppressor", "demolition-unit", "assault-drone", "project-cerberus", "director-zero"]),
+        ("broken-hour", ["temporal-echo", "clockwork-guard", "paradox-wraith", "time-fragment", "the-second-hand", "the-timekeeper"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -510,7 +511,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -693,6 +694,19 @@ fn the_blacksite_bosses_play_their_phases() {
     assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 170, "{:?}", r.began);
     let r = run_boss("director-zero", 15, 150);
     println!("director-zero: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 360);
+}
+
+/// Broken Hour (danger 16): the Second Hand charges, then blinks among echoes and stilled
+/// moments; the Timekeeper's hands sweep out and come back, he stands still behind guarded time
+/// fragments, shields and blinks, then calls the paradox wraiths.
+#[test]
+fn the_broken_hour_bosses_play_their_phases() {
+    let r = run_boss("the-second-hand", 16, 60);
+    println!("the-second-hand: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 180, "{:?}", r.began);
+    let r = run_boss("the-timekeeper", 16, 150);
+    println!("the-timekeeper: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 360);
 }
 

@@ -126,6 +126,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | crownless-keep | Crownless Keep (danger 13; portal from Grave Knights, Ossuary Brutes and Sir Mordrake) | 10 | keep | arcane | The Fallen King |
 | deadmans-crossing | Deadman's Crossing (danger 14; portal from Sand Nomads, Dune Stalkers and the Tomb King) | 10 | keep | ember | Marshal Graves |
 | blacksite | Blacksite (danger 15; portal from Renegade Breakers, Renegade Zealots and the Iron Warden) | 10 | fort | rift | Director Zero |
+| broken-hour | Broken Hour (danger 16; portal from Ravenous Sprinters, Ward Nurses and General Rotgut) | 10 | keep | arcane | The Timekeeper |
 | abyss-gate / -halls / -throne | Abyss stages | 10 | Abyss | arcane | Vorthak / Drakhar / Malgrath |
 | titans-breach | Titan's Breach (danger 8; the Rift Titan's own) | 6 | fort | rift | Korrgath, Titan of the Breach |
 | dread-court | The Dread Court (danger 8; the Dread Sovereign's own) | 6 | keep | ember | The Dread Sovereign, Enthroned |
@@ -142,7 +143,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   `{from_ring, per_1000}`: a lair boss in that danger ring or further out may leave a portal
   to it, a roll of its own after the dungeon's own `dropped_by`. Primordial Grove from ring 11
   (6 in 1,000), Dead Observatory from ring 12, Crownless Keep from ring 13, Deadman's Crossing
-  from ring 14 and Blacksite from ring 15 (5 in 1,000);
+  from ring 14, Blacksite from ring 15 and Broken Hour from ring 16 (5 in 1,000);
   each its own danger since the world reached 20 (stage D2, 2026-12-14; 9 and 10 before).
 - **Event boss dungeons** (Register 3 M5, 2026-12-14, protocol 97): a row with `"event": true`
   belongs to the world event boss it names in `dropped_by`. When that boss falls as the world

@@ -107,6 +107,9 @@ DEVICES = [
     # Blacksite (danger 15): the terminals that keep the machine running, and its shelling.
     ("override-terminal", "scifi/hologram-glitch", False, 1.4),
     ("artillery-mark", "telegraphs/meteor-shadow", True, 1.0),
+    # Broken Hour (danger 16): the seals that hold the hour still, and the moments that stop.
+    ("hour-seal", "arcane/magic-circle", False, 1.4),
+    ("stilled-moment", "arcane/time-stop", True, 1.0),
 ]
 
 

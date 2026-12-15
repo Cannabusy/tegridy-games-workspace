@@ -1131,7 +1131,7 @@ is saved as its row plus one, `Legacy.title`).
 
 A feat with a `title` lets the account wear it once done: the Record window's **Feats** tab
 lists feats (done first, nine to a page) with a Wear button; the title shows in gold over the
-player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings; 2026-12-15: Last Draw for 25 Deadman's Crossing clears, High Noon for 50 Marshal Graves, Decommissioned for 25 Blacksite clears, Off the Books for 50 Director Zeros; 71 rows and 62 titles counted that day), all Claude's provisional names
+player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings; 2026-12-15: Last Draw for 25 Deadman's Crossing clears, High Noon for 50 Marshal Graves, Decommissioned for 25 Blacksite clears, Off the Books for 50 Director Zeros, Out of Time for 25 Broken Hour clears, Hour Breaker for 50 Timekeepers; 73 rows and 64 titles counted that day), all Claude's provisional names
 and numbers: totals (Slayer at 1,000 bosses, Godslayer at 10,000, Delver at 100 clears,
 Deepwalker at 1,000, Wayfarer for every dungeon once), collection milestones (Collector 150,
 Curator 300, Archivist 500), production (Artisan 2,000 made, Planwright 5 plans read),
@@ -1446,6 +1446,7 @@ to certain: the boss leaves exactly its rows, the miniboss its own, a minion non
 | Crownless Keep | The Fallen King: Kingsbane, Heart of the Fallen, Usurper's Plate (6 each); The Last Ballad: Final Verse, Instrument of Echoes, Wandering Maestro's Coat, Ring of Harmony (3 each); Plan: Kingsbane (4) | The Usurper: Crownless Signet (8) | 4.2% |
 | Deadman's Crossing | The Last Lawman: Frontier Justice, Dustwalker Coat (6 each); Outlaw's End (8); Hand of Fate (4); Plan: Frontier Justice (4) | The Hangman: Badge of the Marshal (8) | 3.6% |
 | Blacksite | The Black Division: Final Directive, Project Overkill, Black Division Carrier (6 each); Command Insignia (8); Plan: Final Directive (4) | Project Cerberus: Heart of the Incursion (8) | 3.8% |
+| Broken Hour | The Timekeeper: Chronomancer's Mantle, Yesterday (6 each); Tomorrow (8); Paradox (4); Plan: The Final Second (4) | The Second Hand: The Final Second (8) | 3.6% |
 | Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each); Architect's Seal, Realitybreaker, The Origin, Mantle of Creation (6 each) | The Arbiter: Echo Chamber (8) | 8.0% |
 
 Sources follow the content design's "Source:" lines; every number is Claude's pick. Not
@@ -1493,6 +1494,7 @@ means the boss died by a blow.
 | **Crownless Keep** (danger 13) | cleared 122 s, 0 deaths | cleared 81 s, 1 deaths | cleared 79 s, 0 deaths | cleared 57 s, 0 deaths | cleared 47 s, 0 deaths | cleared 55 s, 3 deaths |
 | **Deadman's Crossing** (danger 14, 2026-12-15) | cleared 129 s, 0 deaths | cleared 75 s, 0 deaths | cleared 76 s, 1 deaths | cleared 52 s, 0 deaths | cleared 53 s, 0 deaths | cleared 55 s, 0 deaths |
 | **Blacksite** (danger 15, 2026-12-15) | timed out 91 s, boss at 75% | cleared 82 s, 0 deaths | cleared 77 s, 3 deaths | cleared 99 s, 2 deaths | cleared 59 s, 2 deaths | cleared 56 s, 0 deaths |
+| **Broken Hour** (danger 16, 2026-12-15) | lost 38 s, boss at 100% | cleared 110 s, 0 deaths | cleared 231 s, 0 deaths | cleared 102 s, 4 deaths | cleared 68 s, 1 deaths | cleared 67 s, 0 deaths |
 | Convergence, everyone in their class set |  |  | lost 23 s, boss at 99% | lost 36 s, boss at 99% |  | lost 106 s, boss at 57% |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: lost 42 s, boss at 97%

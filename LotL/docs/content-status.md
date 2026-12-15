@@ -32,6 +32,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Crownless Keep | 13 | 10 | 4 | 1 | 4 | 6 of 10 | 9 | Automated tests passed | nothing |
 | Deadman's Crossing | 14 | 10 | 4 | 1 | 4 | 6 of 9 | 6 | Automated tests passed | nothing |
 | Blacksite | 15 | 10 | 4 | 1 | 4 | 6 of 9 | 6 | Automated tests passed | nothing |
+| Broken Hour | 16 | 10 | 4 | 1 | 4 | 3 of 9 | 6 | Automated tests passed | nothing |
 | Convergence | 20 | 10 | 4 | 1 | 5 | 3 of 12 | 12 | Automated tests passed | an objective |
 
 ## Dungeons by danger
@@ -53,10 +54,10 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 13 | Crownless Keep |
 | 14 | Deadman's Crossing |
 | 15 | Blacksite |
-| 16 | none |
+| 16 | Broken Hour |
 | 17 | none |
 | 18 | none |
 | 19 | none |
 | 20 | Convergence |
 
-25 dungeons; 14 meet the phase 8 standard; 7 of 20 danger levels have no dungeon.
+26 dungeons; 15 meet the phase 8 standard; 6 of 20 danger levels have no dungeon.

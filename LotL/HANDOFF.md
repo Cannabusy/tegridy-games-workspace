@@ -3246,3 +3246,13 @@ Last Barricade left out: it is retired), blueprint and Forge Plan 20 (`item::PLA
 feats, Wayfarer at 17 dungeons. `tools/import_small.py` now replaces its skin rows in place.
 Cleared by 5 of 6 test parties. On the `dungeons/resume` branch, not main. Protocol 110 here:
 renumber on merge if main moves first.
+
+## Broken Hour (danger 16) (2026-12-15, main chat, protocol 111, branch `dungeons/resume`)
+
+main-chat-work-log.md section 28. Austin's danger 16 dungeon: the Timekeeper's fractured time,
+source of the Mage's Timekeeper set. Six new enemies on six unused skins (three Herosmith
+knights; Golem3, Beholder1 and Beholder3 from his small packs), new `hour-hand` (returning) and
+`second-surge` (accelerating) shots, Hour Seal objective and Stilled Moment hazard, loot rows
+only (Yesterday and Tomorrow now also drop here besides Rimefather's Hall), blueprint and Forge
+Plan 21 (`item::PLANS` 21), two feats, Wayfarer at 18 dungeons. Cleared by 5 of 6 test
+parties. On the `dungeons/resume` branch, not main. Protocol 111 here: renumber on merge.

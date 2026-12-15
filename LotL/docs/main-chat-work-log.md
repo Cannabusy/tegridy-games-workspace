@@ -744,3 +744,52 @@ lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
 consolidated-requirements.md, roadmap.md, protocol.md (110), content-status.md. Drop calculator
 rebuilt. Not merged to main; no release. Not done: the region outside (waits for the danger
 11+ world), the rare wanderer.
+
+## 28. Broken Hour (phase 8, danger 16), 2026-12-15 (protocol 111, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 16 | Boss: The Timekeeper. Fractured time. Mechanics:
+Returning shots, echoes, Stasis. Enemies: Temporal Echo, Clockwork Guard, Paradox Wraith, Time
+Fragment. Miniboss: The Second Hand", the source of the Mage's set The Timekeeper. Story beat
+from the lore plan: the clock of a world stopped mid-tick.
+
+- **Dungeon** `broken-hour` (tier 10, danger 16, keep style, arcane portal, colour #C8C0A8):
+  portal from Ravenous Sprinters, Ward Nurses and General Rotgut (ruined-town, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 16 at 5 in 1,000. Objective: three
+  Hour Seals (new device `hour-seal`). Appended after the last dungeon row.
+- **Enemies** (6 new rows, six new skins, all unused art until now): Temporal Echo (sword
+  slashes, a returning hour hand), Clockwork Guard (slow; a telegraphed cleave and a two-sided
+  ring that turns like a clock hand), Paradox Wraith (blinks; wisps that inflict Temporal Slow,
+  a ring of returning hands), Time Fragment (circles; a slow bolt that suddenly speeds up);
+  miniboss The Second Hand (charges with returning hands and accelerating rings; at 50% blinks,
+  calls two Echoes over stilled moments); boss The Timekeeper (four phases: a full clock face of
+  returning hands; at 75% stands still behind three guarded Time Fragments, stilled moments and
+  a telegraphed shot that Time Locks for one second; a shield and blinks at 45%; at 20% chases
+  with two Paradox Wraiths; enrage 240 s; stagger). Stasis on players is the existing Time
+  Locked effect (short, with its resistance window).
+- **New shots** `hour-hand` (boomerang path: flies out and comes back) and `second-surge`
+  (accelerating path: the Second Hand's delayed acceleration). New hazard device
+  `stilled-moment` (delayed pulse, Temporal Slow).
+- **Loot** (rows only; no existing odds touched): Chronomancer's Mantle and Yesterday (6 each),
+  Tomorrow (8, from the Timekeeper), Paradox (4), Forge Plan 21 (4); The Second Hand keeps The
+  Final Second (8). Yesterday and Tomorrow already drop in Rimefather's Hall; Broken Hour is now
+  a second source, as the design names it their source. (Blacksite's Command Insignia is also
+  The Overseer's in The Prime Foundry.)
+- **Blueprint 21**: The Final Second from the Timekeeper (10 kills, riftstone, 35 ingots, 35
+  essence, Orb of Conflict, forge tier 3), since Yesterday already has one. `item::PLANS` 21,
+  protocol 111.
+- **Feats**: Clear Broken Hour 25 times (Out of Time, the lore plan's title), Slay the
+  Timekeeper 50 times (Hour Breaker). `every-dungeon` (Wayfarer) 18.
+- **Tests**: `the_broken_hour_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 5 of 6 parties at level 20, tier 10 gear; the solo knight fell in 38 s).
+  Not added to `class_bench.rs` (the audit thread's tool).
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{temporal-echo,
+clockwork-guard,paradox-wraith,time-fragment,the-second-hand,the-timekeeper}`,
+`content/sprites/props/{dv-hour-seal.png,dv-stilled-moment.png,index.json}`,
+`art-src/vfx/pvfx/arcane/{magic-circle,time-stop}`, `art-src/small/{golems/Golem3_*,beholders/}`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (111), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx,import_small}.py`; docs world.md, gameplay.md,
+lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
+consolidated-requirements.md, roadmap.md, protocol.md (111), content-status.md. Drop calculator
+rebuilt. Not merged to main; no release. Not done: the region outside, the Fragment of the Hour
+lore drop, Echoes wearing the classes of that day's dead.

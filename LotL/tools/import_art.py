@@ -187,6 +187,10 @@ CHARS = [
     dict(id="demolition-unit", zip="hs_survivors", kind="hero", src=HS_S + "scavenger/scavenger_iso_", clips=HS_THROW, tall=1.6),
     dict(id="project-cerberus", zip="demons2", kind="sheet", src="Demons/Demon Beast 3", clips=TOPDOWN, tall=2.4),
     dict(id="director-zero", zip="hs_survivors", kind="hero", src=HS_S + "office-worker/office-worker_iso_", clips=HS_TWOHAND, tall=2.4),
+    # Broken Hour (danger 16, 2026-12-15): a town stopped mid-tick, and those who keep it so.
+    dict(id="temporal-echo", zip="hs_knights", kind="hero", src=HS_K + "knight-errant/knight-errant_iso_", clips=HS_SWORD, tall=1.7),
+    dict(id="the-second-hand", zip="hs_knights", kind="hero", src=HS_K + "seraph-guard/seraph-guard_iso_", clips=HS_SWORD, tall=2.3),
+    dict(id="the-timekeeper", zip="hs_knights", kind="hero", src=HS_K + "white-knight/white-knight_iso_", clips=HS_SWORD, tall=2.5),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),

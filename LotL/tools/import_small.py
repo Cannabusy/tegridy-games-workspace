@@ -10,7 +10,8 @@ Sources, copied in from the packs Austin sent (only what the game uses):
   art-src/small/drones/        Austin's drone sheets (16 x 32 px cells, one row)
   art-src/small/plants/        2d-art Plant1 pack: three biting plants (64 px cells, rows front,
                                back, left, right, as the hunt animals)
-  art-src/small/golems/        2d-art Golem2 pack: two of its three rock golems (128 px cells,
+  art-src/small/golems/        2d-art Golem2 pack: its three rock golems (128 px cells, same rows)
+  art-src/small/beholders/     2d-art Beholder1 pack: two of its three floating eyes (64 px cells,
                                same rows)
 
 Writes content/sprites/chars/<skin>/<Clip>.png (rows in the rig's order: facing right first,
@@ -75,6 +76,14 @@ SKINS += [
       ("Attack", ("elec_drone_attack.png", 32, 32), 32, ONE, 14, False),
       ("Die", ("elec_drone_death.png", 32, 32), 32, ONE, 6, False)],
      {"idle": "Idle", "walk": "Idle", "run": "Idle", "attack": "Attack", "cast": "Attack", "hurt": "Idle", "die": "Die"}),
+]
+# Broken Hour (danger 16, 2026-12-15): Austin's third Golem2 golem as the Clockwork Guard, and
+# two Beholder1 eyes: the pale one (a clock face ringed by its hours) as the Time Fragment, the
+# dark violet one as the Paradox Wraith.
+SKINS += [
+    small_set("clockwork-guard", 2.1, "golems", "Golem3", 128, SMALL_CLIPS),
+    small_set("time-fragment", 1.0, "beholders", "Beholder1", 64, SMALL_CLIPS),
+    small_set("paradox-wraith", 1.4, "beholders", "Beholder3", 64, SMALL_CLIPS),
 ]
 # (device, source file, cell (w, h), frames to use, fps, scale, tiles tall)
 DEVICES = [

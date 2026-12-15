@@ -431,5 +431,17 @@ renegade-commander). Devices: `override-terminal` (the objective) is PVFX scifi/
 `artillery-mark` (the shelling) PVFX telegraphs/meteor-shadow. The new `railgun` shot reuses the
 rifle round's sprite, drawn longer.
 
+Broken Hour (danger 16, 2026-12-15, `dungeons/resume` branch): six skins of its own, all unused
+art until now: `temporal-echo` (knight `knight-errant`), `the-second-hand` (knight
+`seraph-guard`, the long-spear miniboss), `the-timekeeper` (knight `white-knight`, the boss),
+and from Austin's 2d-art small packs through `tools/import_small.py` (sources now in
+`art-src/small/`): `clockwork-guard` (Golem2's third golem, `Golem3`), `time-fragment`
+(Beholder1's pale eye ringed by its hours, `Beholder1`) and `paradox-wraith` (its dark violet
+eye, `Beholder3`); 4 facings, as Austin allows for enemies. This replaces the plan's stand-ins
+(hero skins, iron-warden, abyssal-shade, arcane-elemental, seraph-knight, void-herald).
+Devices: `hour-seal` (the objective) is PVFX arcane/magic-circle, `stilled-moment` (the boss's
+hazard) PVFX arcane/time-stop. New shots reuse sprites: `hour-hand` the spear thrust,
+`second-surge` the arcane bolt.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.
