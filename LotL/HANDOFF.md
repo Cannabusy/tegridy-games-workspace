@@ -3972,3 +3972,4 @@ had never been measured. Method, numbers and causes:
   roadmap.md, consolidated-requirements.md (S55).
 - **Protocol**: unchanged (121). Players need the new client for the fixes; the server is
   untouched.
+- **Regression**: 495 passed, 0 failed, 54 ignored (workspace, release).

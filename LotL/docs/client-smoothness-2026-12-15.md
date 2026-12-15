@@ -70,6 +70,12 @@ tiles); on a player's 8-16 thread machine it is about 1 s. It now runs on its ow
    socket closes and the server logs the character out and saves it, exactly as before), the
    `startup.log` is written, and the process exits.
 
+## Regression
+
+`cargo test --release --workspace`: 495 passed, 0 failed, 54 ignored (as before this change).
+UI checked with headless shots of the character screen and the realm (monsters, class and
+keepers drawn).
+
 ## Checked and not a cause
 
 - Content pack read: 20 ms. Sounds (decoded on Windows at start): 30 ms. Music map: under 1 ms.
