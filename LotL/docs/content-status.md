@@ -16,6 +16,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Quarantine Sector | 4 | 4 | 4 | 1 | 3 | 3 of 8 | 10 | Automated tests passed | nothing |
 | Demon Pit | 5 | 5 | 1 | 0 | 3 | 0 of 8 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | Witchmire | 6 | 5 | 4 | 1 | 4 | 2 of 8 | 7 | Automated tests passed | nothing |
+| Bunker 17 | 7 | 6 | 4 | 1 | 4 | 2 of 9 | 6 | Automated tests passed | nothing |
 | Titan's Breach | 8 | 6 | 4 | 1 | 4 | 6 of 8 | 7 | Automated tests passed | nothing |
 | The Dread Court | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 8 | Automated tests passed | nothing |
 | The Prime Foundry | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 7 | Automated tests passed | nothing |
@@ -50,7 +51,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 4 | Renegade Keep, Quarantine Sector |
 | 5 | Demon Pit |
 | 6 | Witchmire |
-| 7 | none |
+| 7 | Bunker 17 |
 | 8 | Titan's Breach, The Dread Court, The Prime Foundry |
 | 9 | The Overgrown Crypt, Rimefather's Hall, The Broken Vow, The Everspring, The Last Noon, The Hollow Fields |
 | 10 | The Abyssal Gate, Halls of Cinder, The Hollow Throne, Riftbloom Hollow |
@@ -65,4 +66,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | Uncreation |
 | 20 | Convergence |
 
-31 dungeons; 20 meet the phase 8 standard; 1 of 20 danger levels have no dungeon.
+32 dungeons; 21 meet the phase 8 standard; 0 of 20 danger levels have no dungeon.

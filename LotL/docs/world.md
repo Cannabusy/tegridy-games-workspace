@@ -132,6 +132,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | uncreation | Uncreation (danger 19; portal from Hellspawn, Cinder Imps and Hellbeasts) | 10 | keep | rift | The Unmaker |
 | forgotten-hamlet | Forgotten Hamlet (danger 1; portal from Grey Wolves, Tuskback Boars and Bramble Bears) | 1 | den | overgrown | The Hollow Bailiff |
 | witchmire | Witchmire (danger 6; portal from Goblin Hexers, Gloomroot Witchdoctors and Toxic Zombies) | 5 | den | tide | Mother Malice |
+| bunker-17 | Bunker 17 (danger 7; portal from Zombie Soldiers, Renegade Soldiers and Bandit Shooters) | 6 | fort | ember | Commander Voss |
 | abyss-gate / -halls / -throne | Abyss stages | 10 | Abyss | arcane | Vorthak / Drakhar / Malgrath |
 | titans-breach | Titan's Breach (danger 8; the Rift Titan's own) | 6 | fort | rift | Korrgath, Titan of the Breach |
 | dread-court | The Dread Court (danger 8; the Dread Sovereign's own) | 6 | keep | ember | The Dread Sovereign, Enthroned |
@@ -150,7 +151,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   (6 in 1,000), Dead Observatory from ring 12, Crownless Keep from ring 13, Deadman's Crossing
   from ring 14, Blacksite from ring 15, Broken Hour from ring 16,
   Hollow Prison from ring 17, Reflection from ring 18 and Uncreation from ring 19 (5 in 1,000);
-  of the lower ladder, Forgotten Hamlet from ring 1 and Witchmire from ring 6 (5 in 1,000);
+  of the lower ladder, Forgotten Hamlet from ring 1, Witchmire from ring 6 and Bunker 17 from ring 7 (5 in 1,000);
   each its own danger since the world reached 20 (stage D2, 2026-12-14; 9 and 10 before).
 - **Event boss dungeons** (Register 3 M5, 2026-12-14, protocol 97): a row with `"event": true`
   belongs to the world event boss it names in `dropped_by`. When that boss falls as the world

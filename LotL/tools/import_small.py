@@ -85,6 +85,14 @@ SKINS += [
     small_set("time-fragment", 1.0, "beholders", "Beholder1", 64, SMALL_CLIPS),
     small_set("paradox-wraith", 1.4, "beholders", "Beholder3", 64, SMALL_CLIPS),
 ]
+# Bunker 17 (danger 7, 2026-12-15): the Combat Drone, Austin's mine drone (one facing, its idle
+# hover for every clip; the sheet has no attack or death), in an olive tint.
+SKINS += [
+    ("combat-drone", 0.8, "#D0C8A0",
+     [("Idle", ("mine_drone_idle.png", 16, 32), 32, ONE, 8, True),
+      ("Die", ("mine_drone_idle.png", 16, 32), 32, ONE, 14, False)],
+     {"idle": "Idle", "walk": "Idle", "run": "Idle", "attack": "Idle", "cast": "Idle", "hurt": "Idle", "die": "Die"}),
+]
 # (device, source file, cell (w, h), frames to use, fps, scale, tiles tall)
 DEVICES = [
     ("snare-trap", "traps/large-trap.png", (48, 48), [0], 1, 2, 0.8),

@@ -124,6 +124,9 @@ DEVICES = [
     # Witchmire (danger 6): the hags' totems, and the hex circles Mother Malice draws.
     ("hag-totem", "shadow/ghost-wisp", False, 1.3),
     ("hex-circle", "shadow/curse", True, 1.0),
+    # Bunker 17 (danger 7): the relays that call the reinforcements, and the grenades.
+    ("signal-relay", "scifi/scanner-sweep", False, 1.4),
+    ("frag-mark", "explosions/cluster-bomb", True, 1.0),
 ]
 
 

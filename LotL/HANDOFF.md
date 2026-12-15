@@ -3317,3 +3317,15 @@ Loot rows only (The Hollow Coven at 4 in 1,000 beside the Hollow Fields' 5; The 
 The Living Tome, in no dungeon before), blueprint and Forge Plan 26, two feats, Wayfarer 23. 5 of
 6 test parties clear at level 13 in tier 5 gear. Branch claims: item defs 659-667, `item::PLANS`
 18-26, protocol 108-116.
+
+## Bunker 17 (danger 7) (2026-12-15, main chat, protocol 117, branch `dungeons/resume`)
+
+main-chat-work-log.md section 34. Commander Voss's military installation: crossfire (rotating
+four-way rifle lanes, two turning against each other), grenades (lobbed rocks and Grenade pools
+that land on the target after a fuse and Daze), reinforcements (Riflemen, then Heavy Infantry).
+Six enemies on 2D Zombie pack 2 soldiers and the mine drone, a slower `bunker-round` for enemies,
+three Signal Relays. Loot rows only (The Black Division at 4 in 1,000 beside Blacksite's 6;
+Command Insignia from Captain Mercer at 6; Legionbreaker of The Iron Legion, in no dungeon
+before), blueprint and
+Forge Plan 27, two feats, Wayfarer 24. Branch claims: item defs 659-668, `item::PLANS` 18-27,
+protocol 108-117.

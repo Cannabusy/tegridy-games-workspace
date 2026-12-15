@@ -6228,5 +6228,193 @@
         ]
       }
     ]
+  },
+  {
+    "id": "bunker-rifleman",
+    "name": "Rifleman",
+    "skin": "bunker-rifleman",
+    "hp": 100,
+    "reward": 120,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          {"shot": "bunker-round", "count": 1, "spread": 0, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 85},
+          {"shot": "bunker-round", "count": 3, "spread": 12, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 75}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bunker-grenadier",
+    "name": "Grenadier",
+    "skin": "bunker-grenadier",
+    "hp": 110,
+    "reward": 130,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 90,
+        "hazard": {"device": "frag-mark", "count": 1, "radius": 0, "every_ticks": 150, "damage": 50, "on_target": true},
+        "attacks": [
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "heavy-infantry",
+    "name": "Heavy Infantry",
+    "skin": "heavy-infantry",
+    "hp": 230,
+    "reward": 170,
+    "radius": 0.6,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 75,
+        "immune": ["slowed"],
+        "attacks": [
+          {"shot": "bunker-round", "count": 5, "spread": 40, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 75}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "combat-drone",
+    "name": "Combat Drone",
+    "skin": "combat-drone",
+    "hp": 70,
+    "reward": 100,
+    "radius": 0.45,
+    "aggro": 14,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 4,
+        "speed": 130,
+        "attacks": [
+          {"shot": "green-tracer-round", "count": 1, "spread": 0, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 70}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "captain-mercer",
+    "name": "Captain Mercer",
+    "skin": "captain-mercer",
+    "boss": true,
+    "hp": 650,
+    "reward": 750,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "renegade",
+    "bullet_budget": 170,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 22, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 90},
+          {"shot": "magnum-round", "count": 3, "spread": 24, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bunker-rifleman", "count": 2, "radius": 4},
+        "hazard": {"device": "frag-mark", "count": 2, "radius": 3, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 18, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 90},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 18, "delay_ticks": 9, "aim": "spin", "angle": -11, "damage": 90},
+          {"shot": "boulder", "count": 3, "spread": 40, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 115, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "commander-voss",
+    "name": "Commander Voss",
+    "skin": "commander-voss",
+    "boss": true,
+    "hp": 1800,
+    "reward": 2200,
+    "radius": 1.1,
+    "aggro": 13,
+    "loot": "renegade",
+    "bullet_budget": 320,
+    "enrage": {"secs": 240, "damage": 140, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 90,
+        "attacks": [
+          {"shot": "magnum-round", "count": 3, "spread": 20, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 20, "delay_ticks": 10, "aim": "spin", "angle": 8, "damage": 90}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bunker-rifleman", "count": 3, "radius": 4, "guarded": true},
+        "hazard": {"device": "frag-mark", "count": 3, "radius": 3, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 16, "delay_ticks": 0, "aim": "spin", "angle": 10, "damage": 90},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 16, "delay_ticks": 8, "aim": "spin", "angle": -10, "damage": 90}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "charge",
+        "distance": 5,
+        "speed": 110,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "hazard": {"device": "frag-mark", "count": 2, "radius": 4, "every_ticks": 120, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "full-auto-round", "count": 7, "spread": 70, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "boulder", "count": 3, "spread": 50, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 120, "warn": "warn-cone-wide"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "adds": {"enemy": "heavy-infantry", "count": 2, "radius": 5},
+        "hazard": {"device": "frag-mark", "count": 3, "radius": 4, "every_ticks": 100, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 14, "delay_ticks": 0, "aim": "spin", "angle": 12, "damage": 95},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 14, "delay_ticks": 7, "aim": "spin", "angle": -12, "damage": 95},
+          {"shot": "magnum-round", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line", "inflict": "dazed", "inflict_secs": 1.5}
+        ]
+      }
+    ]
   }
 ]

@@ -365,6 +365,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("uncreation", ["nullborn", "erased-soul", "void-stalker", "reality-fragment", "the-oblivion-herald", "the-unmaker"]),
         ("forgotten-hamlet", ["hollow-peasant", "lost-militia", "grave-hound", "hollow-archer", "the-constable", "the-hollow-bailiff"]),
         ("witchmire", ["mire-witch", "hexling", "rot-spider", "bog-familiar", "sister-rot", "mother-malice"]),
+        ("bunker-17", ["bunker-rifleman", "bunker-grenadier", "heavy-infantry", "combat-drone", "captain-mercer", "commander-voss"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -516,7 +517,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation", "forgotten-hamlet", "witchmire"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation", "forgotten-hamlet", "witchmire", "bunker-17"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -780,6 +781,20 @@ fn the_witchmire_bosses_play_their_phases() {
     let r = run_boss("mother-malice", 6, 40);
     println!("mother-malice: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.pools >= 3 && r.bullets <= 300);
+}
+
+/// Bunker 17 (danger 7): Captain Mercer turns a four-way crossfire, then stands with two
+/// Rifleman reinforcements, counter-turning crossfires and grenades; Commander Voss fires magnum
+/// fans over a crossfire, holds still behind guarded Riflemen, charges behind a shield, then
+/// brings Heavy Infantry.
+#[test]
+fn the_bunker_17_bosses_play_their_phases() {
+    let r = run_boss("captain-mercer", 7, 20);
+    println!("captain-mercer: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 170, "{:?}", r.began);
+    let r = run_boss("commander-voss", 7, 40);
+    println!("commander-voss: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 320);
 }
 
 /// The world event bosses' own dungeons (Register 3 M5): every miniboss plays both phases and

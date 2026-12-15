@@ -74,8 +74,8 @@ shrinking arena), and loot tables that lean further into Untiered pieces and pla
 From the main chat, one dungeon a commit, each with tests, real-damage runs, docs and an entry
 in `main-chat-work-log.md`: 13 Crownless Keep, 14 Deadman's Crossing, 15 Blacksite, 16 Broken
 Hour, 17 Hollow Prison, 18 Reflection, 19 Uncreation; then the fragments and rare wanderers
-across 11-20; then the missing lower levels (1 Forgotten Hamlet and 6 Witchmire, built 2026-12-15;
-7 Bunker 17, 8 Crimson Monastery). The danger 11+ open world (regions, populations) stays with the main
+across 11-20; then the missing lower levels (1 Forgotten Hamlet, 6 Witchmire and 7 Bunker 17, built
+2026-12-15; 8 Crimson Monastery). The danger 11+ open world (regions, populations) stays with the main
 thread's world work. Nothing is released without Austin's go.
 
 ## Open for Austin

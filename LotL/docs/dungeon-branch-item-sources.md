@@ -18,6 +18,7 @@ Classification is a proposal for the audit thread's register, using its categori
 | 665 | `plan-forge-plan-24` | Forge Plan 24 | dungeon | Uncreation |
 | 666 | `plan-forge-plan-25` | Forge Plan 25 | dungeon | Forgotten Hamlet |
 | 667 | `plan-forge-plan-26` | Forge Plan 26 | dungeon | Witchmire |
+| 668 | `plan-forge-plan-27` | Forge Plan 27 | dungeon | Bunker 17 |
 
 ## Loot rows by dungeon
 
@@ -48,10 +49,10 @@ Classification is a proposal for the audit thread's register, using its categori
 | Item | Rate | From | Proposed class | Also from |
 |---|---|---|---|---|
 | Forge Plan 20 (`plan-forge-plan-20`) | 4 in 1,000 | any boss kill | dungeon (forge plan) | none |
-| Final Directive (`rifle-final-directive`) | 6 in 1,000 | any boss kill | dungeon (shared) | forge blueprint (unlocked by 10 Director Zero kills, forge tier 3) |
-| Project Overkill (`grenade-project-overkill`) | 6 in 1,000 | any boss kill | dungeon | none |
-| Black Division Carrier (`leather-black-division-carrier`) | 6 in 1,000 | any boss kill | dungeon | none |
-| Command Insignia (`ring-command-insignia`) | 8 in 1,000 | Director Zero | dungeon (shared) | The Prime Foundry (8 in 1,000, from The Overseer) |
+| Final Directive (`rifle-final-directive`) | 6 in 1,000 | any boss kill | dungeon (shared) | Bunker 17 (4 in 1,000); forge blueprint (unlocked by 10 Director Zero kills, forge tier 3) |
+| Project Overkill (`grenade-project-overkill`) | 6 in 1,000 | any boss kill | dungeon (shared) | Bunker 17 (4 in 1,000) |
+| Black Division Carrier (`leather-black-division-carrier`) | 6 in 1,000 | any boss kill | dungeon (shared) | Bunker 17 (4 in 1,000) |
+| Command Insignia (`ring-command-insignia`) | 8 in 1,000 | Director Zero | dungeon (shared) | The Prime Foundry (8 in 1,000, from The Overseer); Bunker 17 (6 in 1,000, from Captain Mercer) |
 | Heart of the Incursion (`relic-heart-of-the-incursion`) | 8 in 1,000 | Project Cerberus | boss-exclusive | none |
 
 ### Broken Hour (danger 16, tier 10)
@@ -121,6 +122,17 @@ Classification is a proposal for the audit thread's register, using its categori
 | Binding Circle (`ring-binding-circle`) | 3 in 1,000 | any boss kill | dungeon (shared) | The Hollow Fields (6 in 1,000, from The Hollow Harvester, Lord of the Last Sheaf) |
 | The Liar's Facet (`prism-the-liar-s-facet`) | 8 in 1,000 | Mother Malice | dungeon (shared) | forge blueprint (unlocked by 10 Mother Malice kills, forge tier 2) |
 | The Living Tome (`spellbook-the-living-tome`) | 8 in 1,000 | Sister Rot | boss-exclusive | none |
+
+### Bunker 17 (danger 7, tier 6)
+
+| Item | Rate | From | Proposed class | Also from |
+|---|---|---|---|---|
+| Forge Plan 27 (`plan-forge-plan-27`) | 4 in 1,000 | any boss kill | dungeon (forge plan) | none |
+| Final Directive (`rifle-final-directive`) | 4 in 1,000 | any boss kill | dungeon (shared) | Blacksite (6 in 1,000); forge blueprint (unlocked by 10 Director Zero kills, forge tier 3) |
+| Project Overkill (`grenade-project-overkill`) | 4 in 1,000 | any boss kill | dungeon (shared) | Blacksite (6 in 1,000) |
+| Black Division Carrier (`leather-black-division-carrier`) | 4 in 1,000 | any boss kill | dungeon (shared) | Blacksite (6 in 1,000) |
+| Command Insignia (`ring-command-insignia`) | 6 in 1,000 | Captain Mercer | dungeon (shared) | The Prime Foundry (8 in 1,000, from The Overseer); Blacksite (8 in 1,000, from Director Zero) |
+| Legionbreaker (`sword-legionbreaker`) | 8 in 1,000 | Commander Voss | dungeon (shared) | forge blueprint (unlocked by 10 Commander Voss kills, forge tier 2) |
 
 ## Notes
 

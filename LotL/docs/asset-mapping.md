@@ -475,7 +475,12 @@ shadow/doom-mark. Witchmire: `mire-witch` (Fantasy Enemy 2, its Attack4 as the c
 spider exists in the packs, so a crawling swamp body stands in), `bog-familiar` (Swamp 04),
 `sister-rot` (Swamp 06, miniboss), `mother-malice` (Swamp 07, the boss; her decoys
 `malice-shade` wear the same skin). Devices: `hag-totem` PVFX shadow/ghost-wisp, `hex-circle`
-PVFX shadow/curse. Bunker 17 and Crimson Monastery skins are listed with their dungeons.
+PVFX shadow/curse. Bunker 17: `bunker-rifleman`, `bunker-grenadier`, `heavy-infantry`,
+`captain-mercer` and `commander-voss` (2D Zombie pack 2 Soldier 01, 04, 03, 05 and 02; Voss
+tinted #E0C890), `combat-drone` (Austin's mine drone, one facing, `tools/import_small.py`,
+olive #D0C8A0; the electric drone is Blacksite's). Devices: `signal-relay` PVFX
+scifi/scanner-sweep, `frag-mark` (a grenade) PVFX explosions/cluster-bomb. Crimson Monastery
+skins are listed with their dungeon.
 
 Uncreation (danger 19, 2026-12-15, `dungeons/resume` branch): six skins of unused Demons art in
 the Abyss's violets, each through a layer tint: `nullborn` (Demon Spawn 7, #9C88D0; its idle is

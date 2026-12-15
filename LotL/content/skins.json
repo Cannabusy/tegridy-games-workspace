@@ -14638,6 +14638,47 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "combat-drone",
+      "cell": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        19
+      ],
+      "dirs": 4,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 25,
+      "smooth": false,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Idle",
+        "run": "Idle",
+        "attack": "Idle",
+        "cast": "Idle",
+        "hurt": "Idle",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 3,
+          "fps": 8,
+          "loop": true
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 3,
+          "fps": 14,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -17037,6 +17078,18 @@
         {
           "folder": "chars/lord-akatsume",
           "tint": "#F0B8B8",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "combat-drone",
+      "rig": "combat-drone",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/combat-drone",
+          "tint": "#D0C8A0",
           "gain": 1
         }
       ]

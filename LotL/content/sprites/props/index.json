@@ -1902,5 +1902,31 @@
   "fps": 12,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-signal-relay": {
+  "file": "props/dv-signal-relay.png",
+  "frames": 24,
+  "w": 97,
+  "h": 44,
+  "anchor": [
+   49,
+   21
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-frag-mark": {
+  "file": "props/dv-frag-mark.png",
+  "frames": 31,
+  "w": 160,
+  "h": 128,
+  "anchor": [
+   80,
+   64
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
  }
 }

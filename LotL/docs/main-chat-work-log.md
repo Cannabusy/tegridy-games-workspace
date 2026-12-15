@@ -1005,3 +1005,41 @@ Miniboss: Sister Rot."
 Changed: `content/{enemies,world,items,shots}.json`, `content/sprites/props`, `art-src/vfx`,
 `shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (116), `kernel/tests/{encounters,
 dungeon_runs}.rs`, `tools/import_vfx.py`; docs as for section 32. Not merged; no release.
+
+## 34. Bunker 17 (phase 8, danger 7), 2026-12-15 (protocol 117, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 7 | Boss: Commander Voss. Military installation.
+Mechanics: Crossfire, grenades, reinforcements. Enemies: Rifleman, Grenadier, Heavy Infantry,
+Combat Drone. Miniboss: Captain Mercer."
+
+- **Dungeon** `bunker-17` (tier 6, danger 7, fort style, ember portal, colour #8A8A5A): portal
+  from Zombie Soldiers, Renegade Soldiers and Bandit Shooters at 12 in 1,000, and from realm
+  elites from ring 7 at 5 in 1,000. Objective: three Signal Relays (new device `signal-relay`).
+- **Enemies** (6 rows): Rifleman (circles; single rounds and bursts), Grenadier (keeps away;
+  lobs a rock and drops a Grenade on its target), Heavy Infantry (slow, cannot be Slowed; spread
+  fire), Combat Drone (fast, circles; tracer rounds); miniboss Captain Mercer (a rotating
+  four-way crossfire and magnum fans; at 50% two counter-turning crossfires, telegraphed grenade
+  lobs, two Rifleman reinforcements, grenades on the target); boss Commander Voss (four phases:
+  magnum fans over a crossfire; at 75% still behind three guarded Riflemen with two crossfires
+  and grenades; at 45% charges with full-auto sprays behind a shield; at 20% both crossfires,
+  two Heavy Infantry and a telegraphed magnum that Dazes; enrage 240 s; stagger). Hazard
+  `frag-mark`: a grenade that bursts after a 1.5 s fuse and Dazes.
+- **New shot** `bunker-round` (12 tiles a second; the player rifle round is 24, too fast to
+  dodge in a crossfire).
+- **Loot** (rows only): The Black Division's Final Directive, Project Overkill and Black
+  Division Carrier (4 each; the design names Blacksite and Bunker 17), Command Insignia (6, from
+  Mercer), Legionbreaker (8, from Voss; The Iron Legion's sword, in no dungeon before; the
+  first pick, Order's End, is a retired item), Forge Plan 27 (4).
+- **Blueprint 27**: Legionbreaker from Voss (10 kills, gold, 25 ingots, 25 essence, Crusader
+  Sword, forge tier 2). `item::PLANS` 27, protocol 117.
+- **Feats**: Clear Bunker 17 25 times (Discharged), Slay Commander Voss 50 times (Mutineer).
+  Wayfarer 24.
+- **Tuning**: the first party runs lost the ranged four at the entrance in 20 s, so the four
+  regular enemies' damage came down 15% once (Rifleman 85/75, Grenadier 95 and 50, Heavy
+  Infantry 75, Drone 70); all six parties then cleared.
+- **Tests**: `the_bunker_17_bosses_play_their_phases`; cast, loot-table and real-damage tests.
+
+Changed: `content/{enemies,world,items,shots,skins}.json`, `content/sprites/chars/combat-drone`,
+`content/sprites/props`, `art-src/vfx`, `shared/src/item.rs` (PLANS), `protocol/src/lib.rs`
+(117), `kernel/tests/{encounters,dungeon_runs}.rs`, `tools/{import_small,import_vfx}.py`; docs as
+for section 32. Not merged; no release.
