@@ -15,7 +15,8 @@ device in `devices`) run by the server: the client only draws the device. Tests:
 the T10 items, themselves with the effect off, the other Untiered items and the sets, with
 their interaction tests (`crates/kernel/tests/unique_utility.rs`). It finds the budgets below
 far from the measured values, the Architect's Echo described differently from what it does
-(12 sparks, each 40% of one of the cast's shots), and an open lead on Event Horizon.
+(12 sparks, each 40% of one of the cast's shots; the table below now says so), and a lead on
+Event Horizon's damage taken that turned out to be the survival test's monster leash, not the staff.
 
 ## The six
 
@@ -26,7 +27,7 @@ far from the measured values, the Architect's Echo described differently from wh
 | **Realitybreaker** | Greatsword: Warrior, Samurai, Paladin, Death Knight (weapon) | Every 5th swing: 4 chain bolts | Heavy piercing sweeps (kept). **Every 3rd swing** a **Dimensional Fracture** opens where the swing ends: nothing for 0.5 s (drawn as an outline filling, so players see it coming), then one blast in 1.8 tiles, 120%, Armor Broken 2 s. Power 80% of the weapon hit. |
 | **The Origin** | Mage (ability) | Every 2nd cast: an Echo burst | **Every 2nd cast** a **Temporal Anomaly** for 3 s where the cast lands: every 0.5 s in 3 tiles, 20% damage, **Temporal Slow** 1 s (control) and **Exposed** 1 s (vulnerability). Bosses are never given the control, only Exposed. Power 60% of the cast. |
 | **Mantle of Creation** | Robe: Wizard, Priest, Necromancer, Mage, Sorcerer, Bard, Summoner (armour) | MP 50, DEF 11, WIS 10, debuffs 25% shorter | Same stats and resistance. **Every 300 mana spent** on abilities releases a **Pulse of Creation**: allies within 4 tiles (the wearer too) heal 8% of the wearer's maximum health and are Armored 3 s. Spending carries over; taking the robe off empties it. |
-| **Architect's Seal** | All 20 classes (ring) | HP 120, ATT 7, debuffs 15% shorter; every 3rd **kill** a Discharge burst | Same stats and resistance. Each cast leaves an **Architect's Echo**: the cast's burst again at **40%**, with a **strict 4 s internal cooldown** (casting 300 times in 20 s still gives 5 echoes). |
+| **Architect's Seal** | All 20 classes (ring) | HP 120, ATT 7, debuffs 15% shorter; every 3rd **kill** a Discharge burst | Same stats and resistance. Each cast leaves an **Architect's Echo** where the cast landed: a ring of 12 sparks, each at **40%** of one of the cast's shots, with a **strict 4 s internal cooldown** (casting 300 times in 20 s still gives 5 echoes). |
 
 "Power" is what a device's percentages are of: the share of the weapon's average hit or the
 cast's damage given in the row.

@@ -1,5 +1,11 @@
 # Performance pass: 1,000 players a world (2026-12-15)
 
+> **Status (Austin, Protocol 107 completion review section 1, 2026-12-15).** The 1,000 players
+> a world milestone is **accepted**. The 24-hour soak is **deferred, not waived**: it must pass
+> before production. Future load tests must also cover **two 1,000-player worlds on one
+> machine**, **dungeons** and **world transfers** under load, and the **intended production
+> hardware** (section 5 lists what these runs did not cover). Commands are in section 6.
+
 Austin's directive "Protocol 107 Stability Review and Next Development Authorization", priority 1:
 1,000 concurrent active players per world at 30 Hz, the tick averaging at most 20 ms, P95 at
 most 25 ms, P99 at most 30 ms, without lowering gameplay quality, server authority, simulation
