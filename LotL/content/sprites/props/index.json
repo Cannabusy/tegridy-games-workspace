@@ -1850,5 +1850,31 @@
   "fps": 12,
   "tiles": 1.2,
   "fit": true
+ },
+ "dv-cold-hearth": {
+  "file": "props/dv-cold-hearth.png",
+  "frames": 12,
+  "w": 36,
+  "h": 56,
+  "anchor": [
+   18,
+   50
+  ],
+  "fps": 13,
+  "tiles": 1.3,
+  "fit": false
+ },
+ "dv-bailiff-writ": {
+  "file": "props/dv-bailiff-writ.png",
+  "frames": 20,
+  "w": 43,
+  "h": 65,
+  "anchor": [
+   21,
+   32
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
  }
 }

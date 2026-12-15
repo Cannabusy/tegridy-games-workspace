@@ -16,6 +16,7 @@ Classification is a proposal for the audit thread's register, using its categori
 | 663 | `plan-forge-plan-22` | Forge Plan 22 | dungeon | Hollow Prison |
 | 664 | `plan-forge-plan-23` | Forge Plan 23 | dungeon | Reflection |
 | 665 | `plan-forge-plan-24` | Forge Plan 24 | dungeon | Uncreation |
+| 666 | `plan-forge-plan-25` | Forge Plan 25 | dungeon | Forgotten Hamlet |
 
 ## Loot rows by dungeon
 
@@ -95,6 +96,18 @@ Classification is a proposal for the audit thread's register, using its categori
 | Singularity (`grenade-singularity`) | 4 in 1,000 | any boss kill | dungeon | none |
 | Book of Unwritten Names (`tome-book-of-unwritten-names`) | 8 in 1,000 | The Unmaker | dungeon (shared) | forge blueprint (unlocked by 10 The Unmaker kills, forge tier 3) |
 | Mantle of Nobody (`cloak-mantle-of-nobody`) | 8 in 1,000 | The Oblivion Herald | boss-exclusive | none |
+
+### Forgotten Hamlet (danger 1, tier 1)
+
+| Item | Rate | From | Proposed class | Also from |
+|---|---|---|---|---|
+| Forge Plan 25 (`plan-forge-plan-25`) | 4 in 1,000 | any boss kill | dungeon (forge plan) | none |
+| Final Verse (`bow-final-verse`) | 2 in 1,000 | any boss kill | dungeon (shared) | Crownless Keep (3 in 1,000) |
+| Instrument of Echoes (`lute-instrument-of-echoes`) | 2 in 1,000 | any boss kill | dungeon (shared) | Crownless Keep (3 in 1,000) |
+| Wandering Maestro's Coat (`robe-wandering-maestro-s-coat`) | 2 in 1,000 | any boss kill | dungeon (shared) | Crownless Keep (3 in 1,000) |
+| Ring of Harmony (`ring-ring-of-harmony`) | 2 in 1,000 | any boss kill | dungeon (shared) | Crownless Keep (3 in 1,000) |
+| Broken Compass (`ring-broken-compass`) | 6 in 1,000 | The Hollow Bailiff | dungeon (shared) | forge blueprint (unlocked by 10 The Hollow Bailiff kills, forge tier 2) |
+| Wanderer's Shroud (`leather-wanderer-s-shroud`) | 6 in 1,000 | The Constable | boss-exclusive | none |
 
 ## Notes
 

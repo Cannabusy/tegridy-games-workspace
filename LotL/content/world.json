@@ -740,6 +740,34 @@
       "realm_elites": {"from_ring": 19, "per_1000": 5},
       "color": "#7A68C0",
       "objective": {"device": "reality-anchor", "count": 3}
+    },
+    {
+      "id": "forgotten-hamlet",
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-25", "per_1000": 4},
+        {"item": "bow-final-verse", "per_1000": 2},
+        {"item": "lute-instrument-of-echoes", "per_1000": 2},
+        {"item": "robe-wandering-maestro-s-coat", "per_1000": 2},
+        {"item": "ring-ring-of-harmony", "per_1000": 2},
+        {"item": "ring-broken-compass", "from": "the-hollow-bailiff", "per_1000": 6},
+        {"item": "leather-wanderer-s-shroud", "from": "the-constable", "per_1000": 6}
+      ],
+      "portal": "overgrown",
+      "style": "den",
+      "name": "Forgotten Hamlet",
+      "tier": 1,
+      "danger": 1,
+      "minion": "hollow-peasant",
+      "minions": ["lost-militia", "grave-hound", "hollow-archer"],
+      "elites": ["the-constable"],
+      "boss": "the-hollow-bailiff",
+      "dropped_by": ["grey-wolf", "tuskback-boar", "bramble-bear"],
+      "drop_per_1000": 15,
+      "in_world": false,
+      "realm_elites": {"from_ring": 1, "per_1000": 5},
+      "color": "#A89A80",
+      "objective": {"device": "cold-hearth", "count": 2}
     }
   ],
   "pois": [
@@ -1068,7 +1096,9 @@
     {"id": "true-mirror", "name": "True Mirror", "color": "#D8ECFF", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "glass-storm", "name": "Glass Storm", "color": "#B8D8F0", "life_ticks": 270, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "bleeding", "secs": 2}}},
     {"id": "reality-anchor", "name": "Reality Anchor", "color": "#B8A8F0", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "unmade-ground", "name": "Unmade Ground", "color": "#7A68C0", "life_ticks": 600, "delay_ticks": 40, "limit": 8, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 30, "enemy": {"status": "silenced", "secs": 2}}}
+    {"id": "unmade-ground", "name": "Unmade Ground", "color": "#7A68C0", "life_ticks": 600, "delay_ticks": 40, "limit": 8, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 30, "enemy": {"status": "silenced", "secs": 2}}},
+    {"id": "cold-hearth", "name": "Cold Hearth", "color": "#FFB060", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "bailiff-writ", "name": "Writ of Seizure", "color": "#8A7A60", "life_ticks": 270, "delay_ticks": 45, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 25, "enemy": {"status": "slowed", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -1179,7 +1209,8 @@
     {"item": "orb-the-final-second", "boss": "the-timekeeper", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "orb-orb-of-conflict", "forge_tier": 3},
     {"item": "wand-covenant", "boss": "the-gatekeeper", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "wand-starcaller-wand", "forge_tier": 3},
     {"item": "dagger-silence", "boss": "the-false-one", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "dagger-shadow-fang", "forge_tier": 3},
-    {"item": "tome-book-of-unwritten-names", "boss": "the-unmaker", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "tome-tome-of-the-dawn", "forge_tier": 3}
+    {"item": "tome-book-of-unwritten-names", "boss": "the-unmaker", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "tome-tome-of-the-dawn", "forge_tier": 3},
+    {"item": "ring-broken-compass", "boss": "the-hollow-bailiff", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "ring-silver-ring-of-spd", "forge_tier": 2}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -1189,7 +1220,7 @@
     {"id": "dungeons-10", "name": "Clear 10 dungeons", "kind": "dungeons", "count": 10},
     {"id": "dungeons-100", "name": "Clear 100 dungeons", "kind": "dungeons", "count": 100, "title": "Delver"},
     {"id": "dungeons-1000", "name": "Clear 1,000 dungeons", "kind": "dungeons", "count": 1000, "title": "Deepwalker"},
-    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 21, "title": "Wayfarer"},
+    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 22, "title": "Wayfarer"},
     {"id": "collect-50", "name": "Find 50 different items", "kind": "collect", "count": 50},
     {"id": "collect-150", "name": "Find 150 different items", "kind": "collect", "count": 150, "title": "Collector"},
     {"id": "collect-300", "name": "Find 300 different items", "kind": "collect", "count": 300, "title": "Curator"},
@@ -1260,6 +1291,8 @@
     {"id": "reflection-25", "name": "Clear Reflection 25 times", "kind": "dungeon", "of": "reflection", "count": 25, "title": "Original"},
     {"id": "false-one-50", "name": "Slay the False One 50 times", "kind": "boss", "of": "the-false-one", "count": 50, "title": "Unmirrored"},
     {"id": "uncreation-25", "name": "Clear Uncreation 25 times", "kind": "dungeon", "of": "uncreation", "count": 25, "title": "Unwritten"},
-    {"id": "unmaker-50", "name": "Slay the Unmaker 50 times", "kind": "boss", "of": "the-unmaker", "count": 50, "title": "Remembered"}
+    {"id": "unmaker-50", "name": "Slay the Unmaker 50 times", "kind": "boss", "of": "the-unmaker", "count": 50, "title": "Remembered"},
+    {"id": "hamlet-25", "name": "Clear Forgotten Hamlet 25 times", "kind": "dungeon", "of": "forgotten-hamlet", "count": 25, "title": "Homecomer"},
+    {"id": "bailiff-50", "name": "Slay the Hollow Bailiff 50 times", "kind": "boss", "of": "the-hollow-bailiff", "count": 50, "title": "Debt Forgiven"}
   ]
 }

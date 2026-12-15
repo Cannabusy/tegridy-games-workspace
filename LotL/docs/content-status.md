@@ -8,6 +8,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 
 | Dungeon | Danger | Loot tier | Cast | Minibosses | Boss phases | Telegraphed | Own loot rows | Status | Lacks |
 |---|---|---|---|---|---|---|---|---|---|
+| Forgotten Hamlet | 1 | 1 | 4 | 1 | 4 | 3 of 9 | 7 | Automated tests passed | nothing |
 | Wolf Den | 2 | 2 | 1 | 0 | 3 | 0 of 7 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | Goblin Warren | 3 | 3 | 1 | 0 | 3 | 0 of 7 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | Orc Stronghold | 3 | 3 | 1 | 0 | 3 | 0 of 7 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
@@ -42,7 +43,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 
 | Danger | Dungeons |
 |---|---|
-| 1 | none |
+| 1 | Forgotten Hamlet |
 | 2 | Wolf Den |
 | 3 | Goblin Warren, Orc Stronghold |
 | 4 | Renegade Keep, Quarantine Sector |
@@ -63,4 +64,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | Uncreation |
 | 20 | Convergence |
 
-29 dungeons; 18 meet the phase 8 standard; 3 of 20 danger levels have no dungeon.
+30 dungeons; 19 meet the phase 8 standard; 2 of 20 danger levels have no dungeon.

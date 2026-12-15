@@ -118,6 +118,9 @@ DEVICES = [
     ("glass-storm", "ice/ice-shatter", True, 1.0),
     ("reality-anchor", "arcane/gravity-well", False, 1.4),
     ("unmade-ground", "shadow/void-rift", True, 1.2),
+    # Forgotten Hamlet (danger 1): the hearths gone cold, and the Bailiff's writs.
+    ("cold-hearth", "fire/campfire", False, 1.3),
+    ("bailiff-writ", "shadow/doom-mark", True, 1.0),
 ]
 
 

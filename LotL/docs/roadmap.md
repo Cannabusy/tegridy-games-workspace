@@ -270,7 +270,8 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    Crossing (danger 14, protocol 109), Blacksite (danger 15, protocol 110) and Broken Hour
    (danger 16, protocol 111) Hollow Prison (danger 17, protocol 112), Reflection (danger
    18, protocol 113) and Uncreation (danger 19, protocol 114); the danger 14-19 ladder is built
-   (main-chat-work-log.md sections 25-31).
+   (main-chat-work-log.md sections 25-31). Then the missing lower levels: Forgotten Hamlet
+   (danger 1, protocol 115, section 32).
 
 ## Planned (suggested order, not all approved by Austin)
 

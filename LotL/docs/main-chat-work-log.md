@@ -925,3 +925,49 @@ lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
 consolidated-requirements.md, roadmap.md, protocol.md (114), content-status.md,
 dungeon-branch-item-sources.md. Drop calculator rebuilt. Not merged to main; no release.
 Not done: the region outside, the Fragment of the Unwritten.
+
+## 32. Forgotten Hamlet (phase 8, danger 1), 2026-12-15 (protocol 115, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 1 | Boss: The Hollow Bailiff. Abandoned medieval
+settlement. Mechanics: Aimed fans, rings. Enemies: Hollow Peasant, Lost Militia, Grave Hound,
+Hollow Archer. Miniboss: The Constable." The coordinator relayed the go for the missing lower
+levels (1, 6, 7, 8) on the same branch, under Austin's standing call of a dungeon for every
+danger level.
+
+- **Art** (`tools/import_art.py`): four packs from Austin's 2d-art repo that nothing used yet
+  (2D Fantasy Dungeon, 2D Zombie pack 2, 2D HD Enemy pack 1, CharacterPack2) and new clip maps
+  `FD`, `Z2`, `Z2_CRAWL`, `CP2`. All 23 skins of the four lower dungeons are imported here; the
+  next three commits use them. Skins may now carry a layer `gain` (the pack already read it) so
+  the near-black CharacterPack2 figures read on a dark floor.
+- **Dungeon** `forgotten-hamlet` (tier 1, danger 1, den style, overgrown portal, colour
+  #A89A80): portal from Grey Wolves, Tuskback Boars and Bramble Bears (the wilds) at 15 in
+  1,000, and from realm elites from ring 1 at 5 in 1,000. Objective: relight two Cold Hearths
+  (new device `cold-hearth`).
+- **Enemies** (6 rows): Hollow Peasant (chases; a three-shot claw fan), Lost Militia (charges;
+  sword fans), Grave Hound (fast; single bites), Hollow Archer (keeps away; arrows and arrow
+  fans); miniboss The Constable (circles with sword fans and bone rings; at 50% stands with two
+  Lost Militia over the Bailiff's writs, telegraphed); boss The Hollow Bailiff (four phases:
+  cleaving fans and ember rings; at 75% still behind three guarded Hollow Peasants; at 45% a
+  shield inside counter-turning rings; at 20% charges with two Grave Hounds; enrage 240 s).
+  Hazard `bailiff-writ` (Writ of Seizure): a short pool that slows. No stagger meter and the
+  shield break gives no Exposed window: at danger 1 a flat Exposed bonus melted both bosses in
+  the boss test. The guarded adds stand at radius 3 (at 5 the solo knight could not reach them
+  in the den's rooms and timed out).
+- **Loot** (rows only; no existing odds touched): The Last Ballad's four pieces at 2 in 1,000
+  each (the design names Hamlet and Crownless Keep; the Keep keeps its 3), Broken Compass (6,
+  from the Bailiff) and Wanderer's Shroud (6, from the Constable), both in no dungeon before;
+  Forge Plan 25 (4).
+- **Blueprint 25**: Broken Compass from the Bailiff (10 kills, gold, 20 ingots, 20 essence,
+  Silver Ring of Speed, forge tier 2). `item::PLANS` 25, protocol 115.
+- **Feats**: Clear Forgotten Hamlet 25 times (Homecomer), Slay the Hollow Bailiff 50 times
+  (Debt Forgiven). Wayfarer 22.
+- **Tests**: `the_forgotten_hamlet_bosses_play_their_phases`; cast, loot-table and real-damage
+  tests (6 of 6 parties clear at level 3 in tier 1 gear, no deaths). Not in `class_bench.rs`.
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/` (23 new skins),
+`content/sprites/props/{dv-cold-hearth.png,dv-bailiff-writ.png,index.json}`, `art-src/vfx`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (115), `kernel/tests/{encounters,
+dungeon_runs}.rs`, `tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md,
+lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
+consolidated-requirements.md, roadmap.md, protocol.md (115), content-status.md,
+dungeon-branch-item-sources.md. Drop calculator rebuilt on the branch. Not merged; no release.

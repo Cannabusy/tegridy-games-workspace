@@ -5839,5 +5839,188 @@
         ]
       }
     ]
+  },
+  {
+    "id": "hollow-peasant",
+    "name": "Hollow Peasant",
+    "skin": "hollow-peasant",
+    "hp": 90,
+    "reward": 60,
+    "radius": 0.5,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 85,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 20, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lost-militia",
+    "name": "Lost Militia",
+    "skin": "lost-militia",
+    "hp": 130,
+    "reward": 80,
+    "radius": 0.55,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 95,
+        "attacks": [
+          {"shot": "sword-slash", "count": 3, "spread": 24, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grave-hound",
+    "name": "Grave Hound",
+    "skin": "grave-hound",
+    "hp": 70,
+    "reward": 60,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 125,
+        "attacks": [
+          {"shot": "claw", "count": 1, "spread": 0, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 75}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-archer",
+    "name": "Hollow Archer",
+    "skin": "hollow-archer",
+    "hp": 70,
+    "reward": 70,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 90,
+        "attacks": [
+          {"shot": "arrow", "count": 1, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90},
+          {"shot": "heavy-arrow", "count": 3, "spread": 30, "every_ticks": 100, "delay_ticks": 50, "aim": "target", "angle": 0, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-constable",
+    "name": "The Constable",
+    "skin": "the-constable",
+    "boss": true,
+    "hp": 520,
+    "reward": 600,
+    "radius": 0.9,
+    "aggro": 11,
+    "loot": "undead",
+    "bullet_budget": 120,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 95,
+        "attacks": [
+          {"shot": "sword-slash", "count": 5, "spread": 50, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "bone-shard", "count": 10, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 18, "damage": 80}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "lost-militia", "count": 2, "radius": 4},
+        "hazard": {"device": "bailiff-writ", "count": 2, "radius": 4, "every_ticks": 130, "damage": 60, "on_target": true},
+        "attacks": [
+          {"shot": "bone-shard", "count": 14, "spread": 0, "every_ticks": 75, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 85, "warn": "warn-burst"},
+          {"shot": "sword-slash", "count": 3, "spread": 30, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 100, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-hollow-bailiff",
+    "name": "The Hollow Bailiff",
+    "skin": "the-hollow-bailiff",
+    "boss": true,
+    "hp": 1300,
+    "reward": 1400,
+    "radius": 1.1,
+    "aggro": 13,
+    "loot": "undead",
+    "bullet_budget": 240,
+    "enrage": {"secs": 240, "damage": 140, "speed": 125},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 80,
+        "attacks": [
+          {"shot": "great-cleave", "count": 5, "spread": 60, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "ember-star", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 18, "damage": 85}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "hollow-peasant", "count": 3, "radius": 3, "guarded": true},
+        "hazard": {"device": "bailiff-writ", "count": 3, "radius": 6, "every_ticks": 120, "damage": 65, "on_target": false},
+        "attacks": [
+          {"shot": "ember-star", "count": 14, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 90, "warn": "warn-burst"},
+          {"shot": "great-cleave", "count": 3, "spread": 30, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 110, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "circle",
+        "distance": 6,
+        "speed": 90,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 0, "heal": 10},
+        "hazard": {"device": "bailiff-writ", "count": 2, "radius": 6, "every_ticks": 130, "damage": 65, "on_target": false},
+        "attacks": [
+          {"shot": "ember-star", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 85},
+          {"shot": "ember-star", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -15, "damage": 85},
+          {"shot": "heavy-arrow", "count": 5, "spread": 50, "every_ticks": 60, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 95, "warn": "warn-cone-wide"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "charge",
+        "distance": 5,
+        "speed": 110,
+        "adds": {"enemy": "grave-hound", "count": 2, "radius": 5},
+        "hazard": {"device": "bailiff-writ", "count": 3, "radius": 5, "every_ticks": 110, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "great-cleave", "count": 7, "spread": 70, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105},
+          {"shot": "ember-star", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 25, "aim": "spin", "angle": 11, "damage": 90}
+        ]
+      }
+    ]
   }
 ]

@@ -13,7 +13,7 @@ uses. Listed from each zip's own directory, not unpacked here.
 |---|---|---|---|
 | 2D Animals mega Pack 1 | 55 animals: wolves (Grey, ELITE), bears (Brown, Grizzly, Polar), big cats (Lion, Lioness, Tiger, White Tiger, Jaguar), Mammoth, Elephant, Rhino, Hippo, Bison, Bull, Boar, Stag, Deer, Ram, Crocodile, Hyena, horses, camel, farm and pet animals, Chicken, Ostrich, Penguin | single frames per clip and facing (8 facings; clips Idle/Idle2/Idle3, Walk, Run, Attack1/2, TakeDamage, Die, Taunt) | many (beasts, frost, desert enemies; pets) |
 | 2D Dinosaurs Pack 1 | raptors (Blue, Green, Red, Velociraptor), T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Brachiosaurus, Gallimimus, Dilophosaurus, Crocodile; ELITE and ELITE Armored T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Crocodile | sheets and frames, 8 facings | pets; Thornbeast (Stegosaurus) |
-| 2D HD Enemy pack 1 | 13 humans: Hammer, Shooter, Footsoldier, Assassin, Bruiser, Crusader, Sniper, Brawler, Commander, Caster, Arcane elemental, Guard, Shepard | frames, 8 facings | 11 of 13 (not Brawler, Shepard) |
+| 2D HD Enemy pack 1 | 13 humans: Hammer, Shooter, Footsoldier, Assassin, Bruiser, Crusader, Sniper, Brawler, Commander, Caster, Arcane elemental, Guard, Shepard | frames, 8 facings | 11 of 13; the Shepard dog as Grave Hound (Forgotten Hamlet, 2026-12-15); Brawler unused |
 | 2D HD Barbarian pack 1 | Ogre, Golem, Nomad, Berserker, BarbArcher, Barbarian, BowMan, Witchdoctor, Shaman | frames, 8 facings | all, as the tribes |
 | Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; Demon Beast 3 (Blacksite), Demon Beast 4-5 and Elite 1, 3, 4, 6 (Hollow Prison, 2026-12-15); Spawn 8 and 13 (Reflection, tinted); Spawn 4, 6, 7, 9, 11 and Imp 6 (Uncreation, tinted); Spawn 10, 12 and Imps 2, 4, 7-10 unused |
 | 2D Orcs and Goblins | Goblin 01-17, Orc 01-12, two mounts | combined sheets, 8 facings | a handful of goblins and orcs |
@@ -24,7 +24,7 @@ uses. Listed from each zip's own directory, not unpacked here.
 | Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 16 (elder-1, priest, sleeper: The Hollow Fields; bouncer: Deadman's Crossing, 2026-12-15) |
 | 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
 | Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care. Used (2026-12-14): Plant1-3 and Golem1-2 in The Everspring; (2026-12-15) Golem3, Beholder1 and Beholder3 in Broken Hour |
-| 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set |
+| 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set; Fantasy Dungeon NPC1-3 and Enemy 1 and 3 (Forgotten Hamlet, 2026-12-15) |
 
 ## Effects, projectiles, items, places
 
@@ -55,6 +55,8 @@ own when each is built (import only those picked):
   bouncer, knight free-lance).
 - **Uncreation (19):** built 2026-12-15 (Demon Spawn 7, 9, 6, 11 and 4, Imp 6; all in violet
   tints). Still unused: Demon Spawn 10 and 12, Imps 2, 4, 7-10.
+- **Forgotten Hamlet (1):** built 2026-12-15 (2D Fantasy Dungeon NPC1-3, Enemy 1 and 3; the HD Enemy
+  pack's Shepard dog), greyed with tints.
 - **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,
   Jaguar, Tiger.
 

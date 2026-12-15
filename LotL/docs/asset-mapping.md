@@ -463,6 +463,15 @@ skins, frost-bear, hero-samurai). Devices: `true-mirror` (the objective) is PVFX
 holy/shield-bubble, `glass-storm` (the hazard) PVFX ice/ice-shatter. The new `mirror-shard`
 shot reuses the ice ball sprite.
 
+Lower dungeons (danger 1, 6, 7 and 8, 2026-12-15, `dungeons/resume` branch): 23 skins from four
+packs nothing used before, all in `tools/import_art.py` (new clip maps `Z2`, `Z2_CRAWL`, `FD`,
+`CP2`; skins may now carry a layer `gain` to lift dark art). Forgotten Hamlet: `hollow-peasant`
+(2D Fantasy Dungeon NPC2, greyed #C8C0B0), `lost-militia` (Fantasy Enemy 3), `grave-hound` (2D HD
+Enemy pack 1 Shepard dog, #9890A0), `hollow-archer` (Fantasy NPC3, #C0B8B0), `the-constable`
+(Fantasy NPC1, #C8C0B0, miniboss), `the-hollow-bailiff` (Fantasy Enemy 1, the boss). Devices:
+`cold-hearth` (the objective) is PVFX fire/campfire, `bailiff-writ` (the hazard) PVFX
+shadow/doom-mark. Witchmire, Bunker 17 and Crimson Monastery skins are listed with their dungeons.
+
 Uncreation (danger 19, 2026-12-15, `dungeons/resume` branch): six skins of unused Demons art in
 the Abyss's violets, each through a layer tint: `nullborn` (Demon Spawn 7, #9C88D0; its idle is
 `Idle 16`), `erased-soul` (Imp 6, near-white #E4E0F0, as if half rubbed out), `void-stalker`

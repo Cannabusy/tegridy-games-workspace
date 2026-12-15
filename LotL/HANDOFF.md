@@ -3294,3 +3294,15 @@ on; loot rows only, blueprint and Forge Plan 24 (`item::PLANS` 24), two feats, W
 dungeons. Cleared by 5 of 6 test parties after one minion damage pass. With it the danger 14-19
 dungeons of the 2026-12-15 directive are built. Branch claims for merge: item defs 659-665,
 `item::PLANS` 18-24, protocol 108-114 (renumber on merge).
+
+## Forgotten Hamlet (danger 1) (2026-12-15, main chat, protocol 115, branch `dungeons/resume`)
+
+main-chat-work-log.md section 32. The first of the four missing lower danger levels (1, 6, 7, 8)
+the coordinator relayed a go for: the Hollow Bailiff's abandoned settlement, the starter dungeon.
+Six enemies on unused 2D Fantasy Dungeon and HD Enemy art (all 23 lower-dungeon skins imported in
+this commit), aimed fans and rings, two Cold Hearths to relight, the Bailiff's Writs of Seizure
+(slowing pools); no stagger meter and no shield-break punish window at danger 1. Loot rows only
+(The Last Ballad at 2 in 1,000 each beside Crownless Keep's 3; Broken Compass and Wanderer's Shroud,
+in no dungeon before), blueprint and Forge Plan 25 (`item::PLANS` 25), two feats, Wayfarer 22.
+6 of 6 test parties clear at level 3 in tier 1 gear. Branch claims for merge: item defs 659-666,
+`item::PLANS` 18-25, protocol 108-115 (renumber on merge).
