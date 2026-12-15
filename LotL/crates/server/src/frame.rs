@@ -146,11 +146,24 @@ fn wire(v: Fx) -> u16 {
     wire16(v)
 }
 
-/// An entity's record as one number: x, y in 1/16 tile, then its 16 state bits.
+/// An entity's record as one number: x, y in 1/16 tile, then its 16 state bits; byte 6 is
+/// the ninth wire byte. Bits 56-61 keep what the 16-bit wire position drops (three high bits
+/// each of x and y), so the record is filed in the cell it is really in: on a full-sized world
+/// the eastern realms and the dungeon strip lie past tile 4,096, where the wire position wraps
+/// (live bug 2026-12-15: enemies in dungeons were filed far from the player and never sent).
+/// The wire carries only the low 16 bits; clients read them nearest their own position.
 #[inline]
 fn pack(pos: V2, bits: u16) -> u64 {
-    wire(pos.x) as u64 | (wire(pos.y) as u64) << 16 | (bits as u64) << 32
+    debug_assert!(pos.x >> (24 + HIGH_BITS) == 0 && pos.y >> (24 + HIGH_BITS) == 0, "a position past what a record files");
+    let high = |v: Fx| ((v >> 24) as u64) & HIGH_MASK;
+    wire(pos.x) as u64 | (wire(pos.y) as u64) << 16 | (bits as u64) << 32 | high(pos.x) << 56 | high(pos.y) << (56 + HIGH_BITS)
 }
+
+/// How many bits above the wire position a record keeps, per axis: maps up to 32,768 tiles.
+const HIGH_BITS: u32 = 3;
+const HIGH_MASK: u64 = (1 << HIGH_BITS) - 1;
+/// A record's position bits: the wire's x and y, and the high bits kept beside them.
+const POS_BITS: u64 = 0xFFFF_FFFF | ((1 << (2 * HIGH_BITS)) - 1) << 56;
 
 /// Health in 31sts, rounded up, so only the dead read as zero.
 #[inline]
@@ -160,7 +173,9 @@ fn hp31(hp: i32, max: i32) -> u8 {
 
 #[inline]
 fn cell_of_packed(side: i32, rec: u64) -> u32 {
-    cell_of(side, ((rec & 0xFFFF) as Fx) << 8, ((rec >> 16 & 0xFFFF) as Fx) << 8) as u32
+    let x = (rec & 0xFFFF) as Fx | ((rec >> 56 & HIGH_MASK) as Fx) << 16;
+    let y = (rec >> 16 & 0xFFFF) as Fx | ((rec >> (56 + HIGH_BITS) & HIGH_MASK) as Fx) << 16;
+    cell_of(side, x << 8, y << 8) as u32
 }
 
 /// Track one entity for this tick. Emits a row if it is present, or if it just went away:
@@ -184,7 +199,7 @@ fn note(slot: &mut (u64, u32), rows: &mut Vec<Row>, side: i32, tick: u32, id: u1
             if slot.0 != 0 && slot.0 & GONE == 0 {
                 // Keep the last position, zero the health, and remember when it left.
                 let bits = if away { (GONE_AWAY as u64) << 32 } else { 0 };
-                *slot = ((slot.0 & 0xFFFF_FFFF) | bits | GONE, tick);
+                *slot = ((slot.0 & POS_BITS) | bits | GONE, tick);
             }
             if slot.0 & GONE != 0 && tick.wrapping_sub(slot.1) <= 3 {
                 let rec = slot.0 & !GONE;
@@ -717,6 +732,62 @@ mod tests {
         let rec = |id: u32| *got.iter().find(|e| e.id == id as u16).expect("a leaving record");
         assert!(rec(a).hp31() == 0 && rec(a).gone_away(), "into the hideout: gone away, alive");
         assert!(rec(c).hp31() == 0 && !rec(c).gone_away(), "dead: a plain zero-health record");
+    }
+
+    /// Live bug, 2026-12-15: enemies inside a dungeon were never sent to the player in it (only
+    /// their bullets). On a full-sized world the dungeon strip lies past tile 4,096, where the
+    /// 16-bit wire position wraps, and rows were filed in the cell of the wrapped position, far
+    /// from the player. Entered from a realm portal and from a key opened in Pocket Dim, every
+    /// live enemy near the player is in the snapshot; and so is one in the far east realm.
+    #[test]
+    fn enemies_in_a_dungeon_are_sent() {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let den = content.dungeons.iter().position(|d| d.name == "Wolf Den").expect("Wolf Den") as u8;
+        let mut w = World::new(WorldConfig::for_seats(3, 150), content);
+        assert!(w.terrain.side * 16 > 65536, "a world big enough to wrap the wire position");
+        let me = w.add_character(Kind::Visitor, 1, 1);
+        w.set_online(me, true);
+        let mut t = Tracker::default();
+        let recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
+        // Every live monster within a cell of `me` is in `me`'s snapshot.
+        let check = |w: &World, t: &mut Tracker, what: &str| {
+            let f = t.build(w, &[], &recent);
+            let (mut out, mut vols) = (Vec::new(), Vec::new());
+            f.assemble(me, 0, &mut None, 0, &mut out, &mut vols);
+            let mut got = Vec::new();
+            for_each_entity(&out, |e| got.push(e.id));
+            let at = w.chars[me as usize].pos;
+            let tags = w.monster_tags();
+            let near: Vec<u16> = w.monsters.iter().enumerate().filter(|(_, m)| m.respawn_at == 0 && (m.pos.x - at.x).abs().max((m.pos.y - at.y).abs()) < tiles(8)).map(|(i, _)| MONSTER_BIT | tags.tag(i)).collect();
+            assert!(!near.is_empty(), "{what}: enemies stand near the player");
+            for id in &near {
+                assert!(got.contains(id), "{what}: enemy {id:#x} is in the snapshot ({} of {} sent)", near.iter().filter(|i| got.contains(i)).count(), near.len());
+            }
+        };
+        for (from, start) in [("from a realm portal", w.terrain.realm()), ("from Pocket Dim", w.terrain.lobby())] {
+            w.chars[me as usize].pos = start;
+            w.step();
+            assert!(w.open_instance(den, start, 120, 0), "{from}: the portal opens");
+            let portal = w.portals.last().unwrap().pos;
+            w.chars[me as usize].pos = portal;
+            w.command(me, Command::EnterRealm);
+            w.step();
+            let inside = w.terrain.pocket_at(w.chars[me as usize].pos).expect("inside the dungeon");
+            assert_ne!(inside, w.terrain.hideout_slot());
+            assert!(w.chars[me as usize].pos.x >> FX_SHIFT >= 4096, "{from}: the dungeon lies past the wrap");
+            // Stand among its first pack.
+            let m = w.monsters.iter().filter(|m| m.respawn_at == 0 && w.terrain.pocket_at(m.pos) == Some(inside)).map(|m| m.pos).next().expect("a monster inside");
+            w.chars[me as usize].pos = V2::new(m.x + tiles(1), m.y);
+            check(&w, &mut t, from);
+        }
+        // The east realms lie past the wrap too (they open as the world fills): a monster
+        // standing there, seen afresh.
+        let east = V2::new(tiles(5000) + ONE / 2, tiles(500) + ONE / 2);
+        assert_eq!(w.terrain.realm_of(east), Some(3));
+        let i = w.monsters.iter().position(|m| m.respawn_at == 0 && w.terrain.realm_of(m.pos) == Some(0)).expect("a monster in realm 0");
+        w.monsters[i].pos = east;
+        w.chars[me as usize].pos = V2::new(east.x + tiles(1), east.y);
+        check(&w, &mut Tracker::default(), "in the east realm");
     }
 
     /// Leaving out what no visitor can be sent, and reusing a sleeping monster's record, sends

@@ -100,7 +100,10 @@ Five realms (Austin 2026-12-12: 5 x `REALM_CAP` 200 = `WORLD_CAP` 1,000), `SQUAR
 The map side at 200 seats is about 3,700 tiles. Snapshot and volley positions no longer limit
 it (protocol 98: a wrapping u16 in 1/16 tile, read nearest the viewer); ground bags and the
 portal list still carry absolute u16 tiles, so the map stays under 4,096 tiles until stage C or
-D of ARCHITECTURE-SPEC.md 4b (pinned by `a_full_realm_opens_the_next`). Islands are built side by side
+D of ARCHITECTURE-SPEC.md 4b (pinned by `a_full_realm_opens_the_next`). (Superseded: at 150-200 seats the map is now about 6,000-7,000 tiles across and the
+dungeon strip lies past tile 4,096; the server files each snapshot row by the entity's real
+position, keeping the high bits the wire drops: live fix 2026-12-15,
+[live-bugfixes-2026-12-15.md](live-bugfixes-2026-12-15.md).) Islands are built side by side
 on threads (`Terrain::generate_with`).
 
 - **Seeing**: `Terrain::bounds(space)` / `Terrain::seen(x, y, space)` give the square (or pocket)

@@ -3912,3 +3912,14 @@ item change; candidate loot and Formula C untouched).
 - **Docs**: new benchmark-method-and-encounters.md; class-benchmarks.md (S53 section, old leash
   text marked superseded), combat-investigation.md, README.md, roadmap.md,
   consolidated-requirements.md (S53), HANDOFF-P119.md.
+
+## Live bug fixes from Austin's playtest (S54, 2026-12-15)
+
+Branch `p119/livefix` (from main d2eb167, protocol 120). Details, causes and tests:
+[`docs/live-bugfixes-2026-12-15.md`](docs/live-bugfixes-2026-12-15.md).
+
+- **Enemies invisible in dungeons** (server, `frame.rs`): snapshot rows were filed in the
+  interest cell of the 16-bit wrapped wire position; dungeons (and the east of realms 3 and 4)
+  lie past tile 4,096 on a 150-200 seat world, so their rows went to a cell 4,096 tiles away
+  and were never sent. `pack` now keeps the high position bits off the wire. Test
+  `frame::tests::enemies_in_a_dungeon_are_sent`. No wire change; the deaths were real.
