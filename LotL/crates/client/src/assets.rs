@@ -20,7 +20,8 @@ pub struct Art {
     content_rev: u32,
     pub tile_px: i32,
     /// Characters and enemies: the content pack's skins.
-    pub atlas: Atlas,
+    /// Shared with the thread that builds every skin's sprites after the window opens.
+    pub atlas: Arc<Atlas>,
     pub shots: Shots,
     /// Item icons by item id, made the first time each is drawn.
     icons: Vec<OnceCell<Sprite>>,
@@ -55,6 +56,11 @@ pub struct Art {
     pub tag: Font,
     /// Cats, birds, eggs and the incubator.
     pub pets: crate::pets::PetArt,
+    /// The thread that builds skins before they are drawn, and which skins it has been asked
+    /// for (at the size level drawn now).
+    ahead: Option<std::sync::mpsc::Sender<usize>>,
+    asked: std::cell::RefCell<Vec<bool>>,
+    asked_level: usize,
 }
 
 
@@ -443,7 +449,7 @@ impl Art {
     pub fn load(dir: &Path, content: Arc<Content>) -> Art {
         let fonts = lw_draw::Fonts::load();
         let mut art = Art {
-            atlas: Atlas::new(dir.join("sprites"), content.clone(), 0),
+            atlas: Arc::new(Atlas::new(dir.join("sprites"), content.clone(), 0)),
             shots: Shots::new(&content, 0),
             content_rev: 0,
             content,
@@ -462,6 +468,9 @@ impl Art {
             wall_side: Vec::new(),
             sprites: dir.join("sprites"),
             pets: crate::pets::PetArt::load(&dir.join("sprites")),
+            ahead: None,
+            asked: Default::default(),
+            asked_level: 0,
             shots_read: false,
             small: fonts.small,
             body: fonts.body,
@@ -501,21 +510,43 @@ impl Art {
         if self.shots_read {
             self.shots.rescale(&self.content, tile_px);
         } else {
-            // The first time only: read the shots' pictures and build every skin the game can
-            // show at every size the atlas keeps. Zooming after this rebuilds nothing.
+            // The first time only: read the shots' pictures, and start the thread that builds
+            // skins ahead of their being drawn. Everything was once built here, every skin at
+            // every size: 15 seconds before the window opened and 7 GB held (S55). Now the
+            // classes and the town's keepers are built at once, behind the open window, and a
+            // monster as it comes into the snapshot, before it is on screen.
             self.shots = Shots::with_art(&self.content, tile_px, Some(&self.sprites));
             self.shots_read = true;
-            let mut skins: Vec<usize> = self.content.monsters.iter().map(|m| m.skin as usize).chain(lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize)).chain(crate::pets::sitter_skin(&self.content)).chain(crate::prestige::skin(&self.content)).chain(crate::missions::skin(&self.content)).chain(crate::insurance::skin(&self.content)).chain(crate::trade::keeper_skins(&self.content)).collect();
-            skins.sort_unstable();
-            skins.dedup();
-            self.atlas.warm(&skins);
-            if std::env::var_os("LW_ATLAS_REPORT").is_some() {
-                let r = self.atlas.report();
-                let total: usize = r.iter().map(|x| x.1).sum();
-                for (k, b) in r.iter().filter(|x| x.1 > 4 << 20) {
-                    eprintln!("atlas {k}: {} MB", b >> 20);
+            let (tx, rx) = std::sync::mpsc::channel::<usize>();
+            let atlas = self.atlas.clone();
+            let spawned = std::thread::Builder::new().name("art ahead".into()).spawn(move || {
+                let mut first = true;
+                while let Ok(skin) = rx.recv() {
+                    atlas.build_skin(skin);
+                    if first {
+                        first = false;
+                        crate::boot::mark("first skin built ahead");
+                    }
                 }
-                eprintln!("atlas total: {} MB", total >> 20);
+            });
+            if spawned.is_ok() {
+                self.ahead = Some(tx);
+            }
+            self.asked_level = self.atlas.level();
+            let classes = lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize);
+            let town: Vec<usize> = classes.chain(crate::pets::sitter_skin(&self.content)).chain(crate::prestige::skin(&self.content)).chain(crate::missions::skin(&self.content)).chain(crate::insurance::skin(&self.content)).chain(crate::trade::keeper_skins(&self.content)).collect();
+            for skin in town {
+                self.want(skin);
+            }
+        }
+        // A new size level: what was asked for is asked for again, at this level.
+        let level = self.atlas.level();
+        if level != self.asked_level {
+            self.asked_level = level;
+            let asked: Vec<usize> = self.asked.borrow().iter().enumerate().filter(|(_, &a)| a).map(|(i, _)| i).collect();
+            self.asked.borrow_mut().clear();
+            for skin in asked {
+                self.want(skin);
             }
         }
         // A loot bag: a tied sack.
@@ -525,6 +556,21 @@ impl Art {
         bag.fill(0xE8C27A, |x, y| (x - 0.42).hypot(y - 0.54) < 0.09);
         bag.fill(0x7A4E22, |x, y| (y - 0.34).abs() < 0.035 && (x - 0.5).abs() < 0.14);
         self.bag = bag.sprite();
+    }
+
+    /// This skin will be drawn soon (a monster in the snapshot): build it on the side, once.
+    /// Drawing it before then builds what is drawn on the spot, as before.
+    pub fn want(&self, skin: usize) {
+        let mut asked = self.asked.borrow_mut();
+        if asked.len() <= skin {
+            asked.resize(skin + 1, false);
+        }
+        if !asked[skin] {
+            asked[skin] = true;
+            if let Some(tx) = &self.ahead {
+                let _ = tx.send(skin);
+            }
+        }
     }
 
     /// The skin a class is drawn with.

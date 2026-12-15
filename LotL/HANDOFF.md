@@ -3939,3 +3939,36 @@ Branch `p119/livefix` (from main d2eb167, protocol 120). Details, causes and tes
 - **Docs**: live-bugfixes-2026-12-15.md (new), protocol.md (121), architecture.md (map past
   4,096 tiles), gameplay.md (recall, drag), roadmap.md, consolidated-requirements.md (S54).
 - **Regression**: 495 passed, 0 failed, 54 ignored (workspace, release).
+
+## Client smoothness: start, sign in, switch character, quit (S55, 2026-12-15)
+
+Branch `p119/client` (from main 4ab2493, protocol 121, unchanged). Austin: 10-25 s before the
+window opens, no loading screen, lag on log in/out and quit, chunkier than before. The client
+had never been measured. Method, numbers and causes:
+[`docs/client-smoothness-2026-12-15.md`](docs/client-smoothness-2026-12-15.md).
+
+- **Measuring** (client `boot.rs`, new): each step marked from process start, written to
+  `startup.log` beside the game, printed with `LOTL_TIMING=1`. Headless `--relog` switches
+  character, comes back in and quits, timing each; the headless summary adds the slowest
+  in-world frame.
+- **Start** (client `assets.rs`, draw `atlas.rs`, `main.rs`): `Art::rescale` built every skin
+  at every size before the window opened (`Atlas::warm`, from `f22b704`): 16.4-19 s and 7.7 GB.
+  The window now opens first with a "Loading..." card (0.02 s), the menu draws at 0.47 s, and a
+  thread builds skins ahead at the size drawn now (`Atlas::build_skin`, `Art::want`): classes
+  and keepers first, monsters as they appear in snapshots. 0.6-0.75 GB in play; slowest frame
+  in 40 s of realm play 18-33 ms. `Atlas::rescale` takes `&self` (atomic tile size) so the atlas
+  is shared (`Arc<Atlas>`); `Atlas::warm` stays for the editor and tests.
+- **Sign in / switch character** (client `front.rs`, `game.rs`): `net::connect` (DNS, TCP,
+  WebSocket handshake) ran on the screen's thread, and so did `Game::new` (the whole world map,
+  1.8-2.9 s). Both now run on their own threads (`Front::connecting`, `Front::building`; the link
+  waits with the game so no message is lost). The map as made is kept (`world_map`) and copied
+  on the next entry to the same world: switch character 0.1-0.2 s. `Terrain` derives `Clone`.
+- **Quit** (`main.rs`): drops the session (socket closed, server saves as on any log out), writes
+  `startup.log` and exits without freeing every sprite: 0.03 s.
+- **Not changed**: server account claim/hand-over flush to disk on the tick thread (fine locally,
+  worth checking in the VPS `slow.log`); built monster skins are kept for the session (no
+  eviction); first entry still waits about 1-2 s for the world map (behind a drawn screen).
+- **Docs**: client-smoothness-2026-12-15.md (new), client.md, testing-and-tools.md (`--relog`),
+  roadmap.md, consolidated-requirements.md (S55).
+- **Protocol**: unchanged (121). Players need the new client for the fixes; the server is
+  untouched.

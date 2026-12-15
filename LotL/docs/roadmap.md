@@ -77,6 +77,12 @@ position past tile 4,096); the Potion of Recall is used by double-click and sits
 slot; a press on an item lifts it only after a 5-pixel move or a 0.25 s hold, so double-click
 works. See [live-bugfixes-2026-12-15.md](live-bugfixes-2026-12-15.md). Not deployed.
 
+**Client smoothness (S55, 2026-12-15, branch `p119/client`, protocol 121 unchanged):** the
+window opens at once (was 16-19 s: every skin was built first, 7.7 GB); skins are built on the
+side as monsters appear; connecting and the world map no longer freeze the screen; switch
+character 0.1-0.2 s; quit at once. See
+[client-smoothness-2026-12-15.md](client-smoothness-2026-12-15.md). Not deployed.
+
 **Directives of 2026-12-15, section 5 (remaining correctness issues), S47:** approved live
 corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26), and a rod
 lands the fish its tier allows (it always landed Perch; the same defect)

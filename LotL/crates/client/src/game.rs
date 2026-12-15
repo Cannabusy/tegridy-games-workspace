@@ -399,6 +399,23 @@ fn camps_of(b: &[u8]) -> Vec<(f32, f32, u8)> {
     b.chunks_exact(CAMP_BYTES).map(|c| (u16::from_le_bytes([c[0], c[1]]) as f32, u16::from_le_bytes([c[2], c[3]]) as f32, c[4])).collect()
 }
 
+
+/// The last world map made, as made (before any gate opened). Making one takes a second or
+/// more; entering the same world again (switching character, a reconnect) copies this instead.
+static MAP_KEPT: std::sync::Mutex<Option<((u64, [u64; terrain::REALMS], i32, u64), Terrain)>> = std::sync::Mutex::new(None);
+
+fn world_map(seed: u64, seeds: [u64; terrain::REALMS], island: i32, content: &Content) -> Terrain {
+    let key = (seed, seeds, island, content.hash);
+    if let Some((k, map)) = MAP_KEPT.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if *k == key {
+            return map.clone();
+        }
+    }
+    let map = Terrain::generate_with(seed, seeds, island, &content.pois);
+    *MAP_KEPT.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, map.clone()));
+    map
+}
+
 impl Game {
     /// Build the world from the welcome: the realm is generated here from the seed it carries.
     pub fn new(welcome: &[u8], name: &str, content: Arc<Content>) -> Result<Game, String> {
@@ -413,7 +430,8 @@ impl Game {
         let seed = u64::from_le_bytes(welcome[10..18].try_into().unwrap_or_default());
         // Each realm's island has its own seed: a realm is made new every time it opens.
         let seeds: [u64; terrain::REALMS] = std::array::from_fn(|k| welcome.get(WELCOME_HEAD + 8 * k..WELCOME_HEAD + 8 * k + 8).map_or(terrain::realm_seed(seed, k), |b| u64::from_le_bytes(b.try_into().unwrap_or_default())));
-        let map = Terrain::generate_with(seed, seeds, u(5) as i32, &content.pois);
+        let map = world_map(seed, seeds, u(5) as i32, &content);
+        crate::boot::mark(&format!("  world map ready ({} tiles a side, {} realms)", u(5), terrain::REALMS));
         let camps = camps_of(welcome.get(WELCOME_HEAD + WELCOME_SEEDS..).unwrap_or_default());
         let home = map.lobby();
         Ok(Game {

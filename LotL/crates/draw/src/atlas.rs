@@ -17,6 +17,7 @@ use crate::png;
 use lw_shared::content::{Content, Rig, ATTACK, ATTACK_RUN, BACK, CAST, IDLE, LEFT, LEGS, RIGHT, RUN, TORSO};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// One frame, cut down to the pixels that are not empty.
@@ -59,7 +60,9 @@ pub const MONSTER_EDGE: u32 = 0x2A0505;
 pub struct Atlas {
     root: PathBuf,
     content: Arc<Content>,
-    tile_px: i32,
+    /// The tile size drawn at; set from the drawing thread while the atlas may be warming on
+    /// others.
+    tile_px: AtomicI32,
     /// A sheet, cut: or why it could not be (`None` if the file is simply not there).
     sheets: Mutex<HashMap<String, Result<Arc<Vec<Source>>, Option<String>>>>,
     built: Mutex<HashMap<(String, u32, u16, u32, bool), Option<Frames>>>,
@@ -110,13 +113,13 @@ fn cut(img: &png::Image, rig: &Rig, frames: usize) -> Result<Vec<Source>, String
 impl Atlas {
     /// `root` is the folder the skins' layer folders are in: `content/sprites`.
     pub fn new(root: PathBuf, content: Arc<Content>, tile_px: i32) -> Atlas {
-        let mut atlas = Atlas { root, content: content.clone(), tile_px, sheets: Mutex::default(), built: Mutex::default(), table: Vec::new() };
+        let mut atlas = Atlas { root, content: content.clone(), tile_px: AtomicI32::new(tile_px), sheets: Mutex::default(), built: Mutex::default(), table: Vec::new() };
         atlas.set_content(content);
         atlas
     }
 
     pub fn tile_px(&self) -> i32 {
-        self.tile_px
+        self.tile_px.load(Ordering::Relaxed)
     }
 
     /// Sheets that are there but could not be used, and why: unreadable, or not the size the
@@ -145,8 +148,8 @@ impl Atlas {
 
     /// Draw at a new tile size. Nothing is rebuilt: sprites built for the nearest level are
     /// resized as they are drawn, and a level not drawn before is built on first use.
-    pub fn rescale(&mut self, tile_px: i32) {
-        self.tile_px = tile_px;
+    pub fn rescale(&self, tile_px: i32) {
+        self.tile_px.store(tile_px, Ordering::Relaxed);
     }
 
     /// Read every sheet again: art changed on disk.
@@ -221,15 +224,21 @@ impl Atlas {
     /// so that nothing is read or resized in the middle of play, zooming included. Each sheet
     /// is read, built at every size and let go, one at a time.
     pub fn warm(&self, skins: &[usize]) {
+        self.warm_with(skins, std::thread::available_parallelism().map_or(2, |n| n.get()).min(8));
+    }
+
+    /// `warm` on `threads` threads, in the order the skins are given. Safe to run beside the
+    /// drawing thread: a sprite drawn before its turn is built then, once, and the warm skips it.
+    pub fn warm_with(&self, skins: &[usize], threads: usize) {
         let jobs: Vec<(usize, usize, usize)> = skins
             .iter()
             .flat_map(|&s| self.table.get(s).into_iter().flat_map(move |layers| layers.iter().enumerate().flat_map(move |(l, clips)| (0..clips.len()).map(move |c| (s, l, c)))))
             .collect();
-        let next = std::sync::atomic::AtomicUsize::new(0);
+        let next = AtomicUsize::new(0);
         std::thread::scope(|scope| {
-            for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get()).min(8) {
+            for _ in 0..threads.max(1) {
                 scope.spawn(|| loop {
-                    let Some(&(s, l, c)) = jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) else { break };
+                    let Some(&(s, l, c)) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
                     for v in 0..LEVELS.len() {
                         self.frames(s, l, c, v);
                     }
@@ -239,6 +248,25 @@ impl Atlas {
                 });
             }
         });
+    }
+
+    /// Build one skin, every layer and clip, at the size now drawn (not every size: a zoom
+    /// past a level builds that level when it is drawn, or when asked again). For a thread
+    /// that builds skins ahead of their being drawn.
+    pub fn build_skin(&self, skin: usize) {
+        let level = self.level();
+        let Some(layers) = self.table.get(skin) else { return };
+        for (l, clips) in layers.iter().enumerate() {
+            for c in 0..clips.len() {
+                self.frames(skin, l, c, level);
+                self.drop_sheet(skin, l, c);
+            }
+        }
+    }
+
+    /// Which of the built sizes the current tile size draws from.
+    pub fn level(&self) -> usize {
+        level_for(self.tile_px())
     }
 
     fn drop_sheet(&self, skin: usize, layer: usize, clip: usize) {
@@ -319,7 +347,7 @@ impl Atlas {
     /// Draw one clip of a skin by its place in the rig's list. The editor previews with this.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_clip(&self, c: &mut Canvas, skin: usize, clip: usize, turn: u16, at: At, x: i32, y: i32, look: &Look) -> i32 {
-        self.draw_clip_sized(c, skin, clip, turn, at, x, y, look, self.tile_px)
+        self.draw_clip_sized(c, skin, clip, turn, at, x, y, look, self.tile_px())
     }
 
     /// Draw a role as if a tile were `tile_px` pixels: a larger portrait in a window.
@@ -366,7 +394,7 @@ impl Atlas {
             None => (0, 0),
         };
         // Bob is in cell pixels: scale it to the screen.
-        let px = self.tile_px as f32 / rig.tile_px.max(1) as f32 * k.scale_pct as f32 / 100.0;
+        let px = self.tile_px() as f32 / rig.tile_px.max(1) as f32 * k.scale_pct as f32 / 100.0;
         let t = self.draw(c, skin, TORSO, turn, at, x + (dx as f32 * px).round() as i32, y + (dy as f32 * px).round() as i32, look);
         top.max(t)
     }
@@ -375,8 +403,9 @@ impl Atlas {
     /// half its standing height. Bodies are drawn this much lower than their position, so the
     /// position (and the hit circle around it) is the middle of the body, not the feet.
     pub fn body_mid(&self, skin: usize) -> i32 {
-        let level = level_for(self.tile_px);
-        let zoom = self.tile_px as f32 / LEVELS[level] as f32;
+        let tile_px = self.tile_px();
+        let level = level_for(tile_px);
+        let zoom = tile_px as f32 / LEVELS[level] as f32;
         let Some(k) = self.content.skins.get(skin) else { return 0 };
         let Some(rig) = self.content.rigs.get(k.rig as usize) else { return 0 };
         let Some(clip) = k.clip(rig, IDLE) else { return 0 };
@@ -391,8 +420,9 @@ impl Atlas {
     /// anchor. The hit circle is round and centred on the position, so this keeps the body
     /// inside it the same way at every facing and every camera angle.
     pub fn body_offset(&self, skin: usize, turn: u16) -> (i32, i32) {
-        let level = level_for(self.tile_px);
-        let zoom = self.tile_px as f32 / LEVELS[level] as f32;
+        let tile_px = self.tile_px();
+        let level = level_for(tile_px);
+        let zoom = tile_px as f32 / LEVELS[level] as f32;
         let mid = self.body_mid(skin);
         let Some(k) = self.content.skins.get(skin) else { return (0, mid) };
         let Some(rig) = self.content.rigs.get(k.rig as usize) else { return (0, mid) };

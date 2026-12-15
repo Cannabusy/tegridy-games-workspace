@@ -14,6 +14,7 @@
 //!     ... --dungeon                    the automatic player uses its key and goes in
 //!     ... --angle 40                   turn the camera this many degrees
 //!     ... --idle                       stand still;  --busiest  keep the busiest frame
+//!     ... --relog                      once in: switch character, come back in, quit (timed in startup.log)
 //!     ... --say TEXT                   say it in chat;  --tab inventory|equipment|stats|social
 //!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
 //!     lotl --headless --frames 0 --shot login.png
@@ -23,6 +24,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod admin;
+mod boot;
 mod catalogue;
 mod dummies;
 mod gather;
@@ -78,6 +80,8 @@ struct Args {
     /// Headless: the minimap's zoom step (-2..=2).
     map_zoom: i8,
     busiest: bool,
+    /// Headless: once in, switch character, come back in, then quit (times each step).
+    relog: bool,
     dungeon: bool,
     angle: f32,
     /// Headless: zoom in and out every frame, and report the slowest frame.
@@ -118,7 +122,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -129,6 +133,7 @@ fn args() -> Args {
             "--offset-cam" => a.offset_cam = true,
             "--map-zoom" => a.map_zoom = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
             "--busiest" => a.busiest = true,
+            "--relog" => a.relog = true,
             "--zoom-sweep" => a.zoom_sweep = true,
             "--dungeon" => a.dungeon = true,
             "--content" => a.content = it.next(),
@@ -413,6 +418,7 @@ fn controls(ev: &Events, centre: (f32, f32), tile: f32, camera: u16, fire: bool,
 const SILENCE_SECS: f64 = 6.0;
 
 fn main() {
+    boot::begin();
     let mut args = args();
     // Before the pack is loaded: a pack whose registry is behind the game is refused.
     if let Some(dir) = args.item_registry.take() {
@@ -453,14 +459,17 @@ fn main() {
             return;
         }
     };
-    let mut art = assets::Art::load(&dir, content.clone());
+    boot::mark("content pack read");
     if let Some(out) = args.item_catalogue.take() {
+        let art = assets::Art::load(&dir, content.clone());
         match catalogue::write(&art, &content, std::path::Path::new(&out)) {
             Ok(n) => println!("item catalogue: {n} items written to {out}"),
             Err(e) => eprintln!("item catalogue: {e}"),
         }
         return;
     }
+    // The window first, with a loading card in it, then the art: the game is seen to start at
+    // once rather than after a wait with nothing on screen.
     let mut window = match Window::open("Land of the Lost", args.size.0, args.size.1, args.headless) {
         Ok(w) => w,
         Err(e) => {
@@ -468,8 +477,20 @@ fn main() {
             return;
         }
     };
+    boot::mark("window open");
     let mut ev = Events::new(args.size.0, args.size.1);
     let mut canvas = gfx::Canvas::new(args.size.0, args.size.1);
+    {
+        let font = lw_draw::Fonts::load().body;
+        let (w, h) = (canvas.w as i32, canvas.h as i32);
+        canvas.fill(0, 0, w, h, ui::BG);
+        let line = "Loading...";
+        canvas.text(&font, (w - font.width(line)) / 2, h / 2 - 10, line, ui::SOFT);
+        window.present(&canvas);
+        boot::mark("loading card shown");
+    }
+    let mut art = assets::Art::load(&dir, content.clone());
+    boot::mark("art loaded");
 
     // The username and world from last time (never the password). The server's address is built
     // in (set LOTL_SERVER=host:port when building to change it); --server overrides it for
@@ -552,8 +573,11 @@ fn main() {
         None => ui::Page::Closed,
     };
     // Sound: only with a window (a headless run is silent). Music follows where you are.
+    boot::mark("settings read");
     audio::start(&dir, settings.sound, !args.headless, beside("sound.log"));
+    boot::mark("sound started");
     let mut director = audio::Director::new(audio::MusicMap::load(&dir.join("music")));
+    boot::mark("music map read");
     let mut volumes = settings.sound;
     let mut boss_heard: Option<(String, bool, f64)> = None;
     let mut announcer = Announcer::default();
@@ -567,6 +591,10 @@ fn main() {
     let (mut busiest, mut busiest_px) = (0usize, Vec::new());
     let (mut keyed, mut last_act, mut seen) = (false, 0.0f64, [false; 3]);
     let mut dps_said = false;
+    // --relog: frames since entering the world, and switches done.
+    let (mut world_frames, mut relogs) = (0u32, 0u32);
+    // Headless: the slowest frame drawn in the world, and how many took over 50 ms.
+    let (mut worst_world_ms, mut slow_world) = (0f64, 0u32);
 
     loop {
         window.poll(&mut ev);
@@ -574,6 +602,7 @@ fn main() {
         let dt = (now - last).min(0.25);
         last = now;
         if ev.quit {
+            boot::mark("window closed");
             break;
         }
 
@@ -617,6 +646,13 @@ fn main() {
         // The server's live projectile edits: shots drawn from the edited pack.
         if let Some((g, _)) = &session {
             art.follow_content(&g.content, g.content_rev);
+            // Monsters in the snapshot, most of them still off screen: their skins are built
+            // on the side before they are drawn.
+            for (id, e) in &g.ents {
+                if *id & MONSTER_BIT != 0 {
+                    art.want(g.content.monster(EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext }.kind()).skin as usize);
+                }
+            }
         }
         // The first rescale reads and builds every sprite: that is loading, not zooming.
         if sweep_frame > 1 {
@@ -1074,13 +1110,18 @@ fn main() {
                 front.error.clear();
                 left = front.hop_to(&world, &friend, class, now);
             }
-            match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w) {
+            world_frames += 1;
+            let scripted = (args.headless && args.relog && world_frames == 90).then(|| if relogs == 0 { ui::MenuAct::SwitchCharacter } else { ui::MenuAct::Quit });
+            relogs += scripted.is_some() as u32;
+            match ui::menu(&mut canvas, &art, &ev, &mut page, &mut settings, view_w).or(scripted) {
                 Some(ui::MenuAct::SwitchCharacter) => {
+                    boot::mark("switch character clicked");
                     left = true;
                     front.error.clear();
                     front.back_to_characters(now);
                 }
                 Some(ui::MenuAct::Logout) => {
+                    boot::mark("log out clicked");
                     left = true;
                     front.error.clear();
                     front.logout();
@@ -1172,6 +1213,8 @@ fn main() {
                 // A brand-new account's first time in: the intro, in Pocket Dim.
                 announcer = Announcer { intro: if std::mem::take(&mut front.new_account) { Intro::Waiting } else { Intro::No }, ..Announcer::default() };
                 session = Some((g, link));
+                boot::mark("in world");
+                world_frames = 0;
                 news_at = now;
                 acc = 0.0;
             }
@@ -1200,6 +1243,7 @@ fn main() {
         }
         ev.mouse = mouse;
         if quit {
+            boot::mark("quit clicked");
             break;
         }
 
@@ -1219,12 +1263,20 @@ fn main() {
             }
         }
         busy += spent;
+        if session.is_some() && world_frames > 2 {
+            worst_world_ms = worst_world_ms.max(spent * 1000.0);
+            slow_world += (spent > 0.05) as u32;
+        }
         meter.worst_ms = meter.worst_ms.max(spent as f32 * 1000.0);
         if sweep_frame > 1 {
             worst_frame_ms = worst_frame_ms.max(spent * 1000.0 + zoom_ms);
         }
         window.present(&canvas);
         frames += 1;
+        if frames == 1 {
+            boot::mark("first frame shown");
+            let _ = std::fs::write(beside("startup.log"), boot::report());
+        }
         window_frames += 1;
         if now - window_start >= 0.5 {
             let before = std::mem::replace(&mut bytes_before, window_bytes);
@@ -1248,7 +1300,7 @@ fn main() {
                 if args.zoom_sweep {
                     println!("zoom sweep: {sweep_frame} zoom changes, slowest rescale {worst_zoom_ms:.2} ms, slowest frame drawn {worst_frame_ms:.2} ms");
                 }
-                println!("drawing: {:.2} ms a frame at {} x {}, {} sprites and {} bullets in the last one", meter.frame_ms, canvas.w, canvas.h, meter.sprites, meter.bullets);
+                println!("drawing: {:.2} ms a frame at {} x {}, {} sprites and {} bullets in the last one; slowest {worst_world_ms:.1} ms, {slow_world} over 50 ms", meter.frame_ms, canvas.w, canvas.h, meter.sprites, meter.bullets);
             }
             if let Some(path) = &args.shot {
                 let px = if args.busiest && busiest_px.len() == canvas.px.len() { &busiest_px } else { &canvas.px };
@@ -1265,4 +1317,11 @@ fn main() {
             std::thread::sleep(Duration::from_secs_f64(target - used));
         }
     }
+    boot::mark("loop left");
+    // Quitting is at once: the connection is closed now (the server saves the character as
+    // it sees it go, as on any log out), and the process ends without freeing, one by one,
+    // the hundreds of megabytes of sprites the system takes back whole anyway.
+    drop(session);
+    let _ = std::fs::write(beside("startup.log"), boot::report());
+    std::process::exit(0);
 }

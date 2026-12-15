@@ -18,8 +18,9 @@ use lw_draw::platform::*;
 use lw_protocol::auth::*;
 use lw_protocol::*;
 use lw_shared::class::{class, playable, PLAYABLE};
-use lw_shared::content::{Content, IDLE, RUN};
+use lw_shared::content::{IDLE, RUN};
 use std::collections::HashMap;
+use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -111,6 +112,12 @@ pub struct Front {
     pub new_soft: bool,
     link: Option<net::Link>,
     waiting: Option<(Wait, f64)>,
+    /// Signing in: the connection being made on its own thread (DNS, TCP, the WebSocket
+    /// handshake and the login sent), so a slow network never freezes the screen.
+    connecting: Option<Receiver<Result<net::Link, String>>>,
+    /// Entering: the game (its world map) being built on its own thread from the welcome; the
+    /// link waits here, its messages queued, until the game takes it.
+    building: Option<(Receiver<Result<Game, String>>, net::Link)>,
     last_click: (i32, f64),
     pub auto: Option<Auto>,
     /// The character to pick when the roster arrives (the one just played).
@@ -161,6 +168,8 @@ impl Front {
             new_soft: false,
             link: None,
             waiting: None,
+            connecting: None,
+            building: None,
             last_click: (-1, 0.0),
             auto: None,
             last_char: String::new(),
@@ -190,21 +199,42 @@ impl Front {
     /// Sign in to `addr` with the key, and wait for the roster.
     fn sign_in(&mut self, addr: &str, mode: u8, now: f64) {
         let Some(key) = self.key else { return };
-        self.link = None;
+        self.drop_link();
         self.linked_world = None;
-        match net::connect(addr) {
-            Ok(mut link) => {
+        crate::boot::mark("connect: start");
+        let (tx, rx) = channel();
+        let (addr, user) = (addr.to_string(), self.user.clone());
+        let job = move || {
+            let link = net::connect(&addr).map(|mut link| {
                 let mut b = Vec::new();
-                encode_login(&mut b, mode, &self.user, &key);
+                encode_login(&mut b, mode, &user, &key);
                 link.send(&b);
-                self.link = Some(link);
-                self.waiting = Some((Wait::Account, now));
-            }
-            Err(e) => self.error = e,
+                link
+            });
+            let _ = tx.send(link);
+        };
+        if let Err(e) = std::thread::Builder::new().name("connect".into()).spawn(job) {
+            self.error = e.to_string();
+            return;
         }
+        self.connecting = Some(rx);
+        self.waiting = Some((Wait::Account, now));
+    }
+
+    /// Close the connection, and any being made or waiting for its game.
+    fn drop_link(&mut self) {
+        self.link = None;
+        self.connecting = None;
+        self.building = None;
+    }
+
+    /// Whether there is a connection, or one is being made.
+    fn linking(&self) -> bool {
+        self.link.is_some() || self.connecting.is_some()
     }
 
     fn submit_login(&mut self, now: f64) {
+        crate::boot::mark("login clicked");
         self.error.clear();
         self.notice.clear();
         if !valid_name(&self.user) {
@@ -228,10 +258,10 @@ impl Front {
         let mode = if self.auto.is_some() { LOGIN_ANY } else if self.creating { LOGIN_CREATE } else { LOGIN_SIGN_IN };
         let server = self.server.clone();
         self.sign_in(&server, mode, now);
-        if self.link.is_none() {
+        if !self.linking() {
             self.key = None;
         }
-        self.new_account = mode == LOGIN_CREATE && self.link.is_some() && self.error.is_empty();
+        self.new_account = mode == LOGIN_CREATE && self.linking() && self.error.is_empty();
     }
 
     /// Open the chosen world's character screen, signing in there if this connection is not.
@@ -249,7 +279,7 @@ impl Front {
 
     /// Back from the game to the character screen of the same world.
     pub fn back_to_characters(&mut self, now: f64) {
-        self.link = None;
+        self.drop_link();
         self.linked_world = None;
         if self.key.is_some() {
             let w = self.world;
@@ -316,7 +346,7 @@ impl Front {
     /// The connection dropped in play: keep trying to sign in again and enter as the same
     /// character, for `REJOIN_SECS`, before going back to the login screen.
     pub fn reconnect(&mut self, name: &str, class: u8, now: f64) {
-        self.link = None;
+        self.drop_link();
         self.linked_world = None;
         self.waiting = None;
         self.hop = None;
@@ -345,6 +375,8 @@ impl Front {
                 // That try failed (no answer, refused for now, closed): again in a moment.
                 self.error.clear();
                 self.link = None;
+                self.connecting = None;
+                self.building = None;
                 self.linked_world = None;
                 r.asked = false;
                 r.next = now + REJOIN_GAP;
@@ -356,7 +388,7 @@ impl Front {
                 r.tries += 1;
                 r.next = now + REJOIN_GAP;
                 let w = self.world;
-                self.link = None;
+                self.drop_link();
                 self.enter_world(w, now);
             }
         }
@@ -385,7 +417,7 @@ impl Front {
 
     pub fn logout(&mut self) {
         self.hop = None;
-        self.link = None;
+        self.drop_link();
         self.linked_world = None;
         self.key = None;
         self.roster = None;
@@ -412,6 +444,7 @@ impl Front {
         if let Some(link) = &mut self.link {
             link.send(&b);
         }
+        crate::boot::mark("play sent");
         // A new character takes the account's name (the server sees to that).
         self.last_char = if mode == PLAY_EXISTING { name.to_string() } else { self.chars.iter().find(|c| c.class == class).map_or_else(|| self.account(), |c| c.name.clone()) };
         self.waiting = Some((Wait::Welcome, now));
@@ -446,7 +479,52 @@ impl Front {
     }
 
     /// Read what the server said. Returns the game once the welcome has arrived.
-    fn receive(&mut self, content: &Arc<Content>, now: f64) -> Option<(Game, net::Link)> {
+    fn receive(&mut self, art: &Art, now: f64) -> Option<(Game, net::Link)> {
+        let content = &art.content;
+        if let Some(rx) = &self.connecting {
+            match rx.try_recv() {
+                Ok(Ok(link)) => {
+                    crate::boot::mark("connect: handshake done");
+                    self.connecting = None;
+                    self.link = Some(link);
+                    // The wait for an answer starts now that the request is out.
+                    self.waiting = self.waiting.map(|(w, _)| (w, now));
+                }
+                // Still connecting (it gives up by itself within a few seconds).
+                Err(std::sync::mpsc::TryRecvError::Empty) => return None,
+                done => {
+                    self.connecting = None;
+                    self.waiting = None;
+                    self.error = match done {
+                        Ok(Err(e)) => e,
+                        _ => "The game server is not answering. Try again in a moment.".into(),
+                    };
+                    // A sign-in that never reached the server keeps nothing.
+                    if self.roster.is_none() {
+                        self.key = None;
+                        self.new_account = false;
+                    }
+                    return None;
+                }
+            }
+        }
+        if let Some((rx, _)) = &self.building {
+            let built = match rx.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => return None,
+                Ok(r) => r,
+                Err(_) => Err("The world could not be built. Try again.".to_string()),
+            };
+            let (_, link) = self.building.take()?;
+            self.waiting = None;
+            crate::boot::mark("game built");
+            return match built {
+                Ok(g) => Some((g, link)),
+                Err(e) => {
+                    self.error = e;
+                    None
+                }
+            };
+        }
         let (wait, since) = self.waiting?;
         loop {
             let msg = match self.link.as_ref().map(|l| l.rx.try_recv()) {
@@ -455,7 +533,7 @@ impl Front {
                     if now - since > 8.0 {
                         self.error = "The server did not answer.".into();
                         self.waiting = None;
-                        self.link = None;
+                        self.drop_link();
                     }
                     return None;
                 }
@@ -467,6 +545,7 @@ impl Front {
                     let code = b.get(1).copied().unwrap_or(ACC_VERSION);
                     match Roster::decode(&b[2..]) {
                         Some(r) => {
+                            crate::boot::mark("roster received");
                             self.take_roster(r);
                             if code == ACC_DELETED {
                                 self.notice = account_message(code).into();
@@ -485,7 +564,7 @@ impl Front {
                                     self.forget_remembered();
                                 }
                                 self.key = None;
-                                self.link = None;
+                                self.drop_link();
                                 self.screen = Screen::Login;
                                 self.focus = 1;
                             }
@@ -494,16 +573,27 @@ impl Front {
                     return None;
                 }
                 net::Msg::Data(b, _) if b.first() == Some(&S_WELCOME) && wait == Wait::Welcome => {
-                    self.waiting = None;
                     let link = self.link.take()?;
                     self.linked_world = None;
-                    return match Game::new(&b, &self.last_char, content.clone()) {
-                        Ok(g) => Some((g, link)),
-                        Err(e) => {
-                            self.error = e;
-                            None
+                    crate::boot::mark("welcome received");
+                    // The world map takes a second or more to make: on its own thread, while
+                    // "Entering the world..." stays up and the screen keeps drawing. What the
+                    // server sends meanwhile waits in the link for the game.
+                    let (tx, rx) = channel();
+                    let (name, content) = (self.last_char.clone(), content.clone());
+                    match std::thread::Builder::new().name("world map".into()).spawn(move || {
+                        let _ = tx.send(Game::new(&b, &name, content));
+                    }) {
+                        Ok(_) => {
+                            self.building = Some((rx, link));
+                            return None;
                         }
-                    };
+                        Err(e) => {
+                            self.waiting = None;
+                            self.error = e.to_string();
+                            return None;
+                        }
+                    }
                 }
                 net::Msg::Data(b, _) if b.first() == Some(&S_REFUSED) => {
                     self.waiting = None;
@@ -520,7 +610,7 @@ impl Front {
                 net::Msg::Data(..) => {}
                 net::Msg::Closed => {
                     self.waiting = None;
-                    self.link = None;
+                    self.drop_link();
                     self.linked_world = None;
                     if self.error.is_empty() {
                         self.error = "The server closed the connection.".into();
@@ -554,7 +644,7 @@ impl Front {
             Some(space) => space.draw(c, now),
             None => backdrop(c, art, now),
         }
-        let entered = self.receive(&art.content, now);
+        let entered = self.receive(art, now);
         if entered.is_some() {
             self.rejoin = None;
             return entered;

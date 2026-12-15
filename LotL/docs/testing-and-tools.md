@@ -82,6 +82,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--user`, `--pass` | Account (created if missing) |
 | `--class N`, `--world NAME`, `--server host:port` | Character, world, server |
 | `--frames N`, `--shot file.png`, `--size WxH`, `--idle` | Run length, screenshot, window size, stand still |
+| `--relog` | Once in: switch character, come back in, then quit; each step is timed (`LOTL_TIMING=1` prints, `startup.log` keeps them) |
 | `--stop worlds\|characters\|create` | Stop on a front screen |
 | `--menu main\|settings\|controls\|shop` | Open the Esc menu page |
 | `--tab inventory\|gear\|stats\|social\|clan\|ignored` | Open a side tab |

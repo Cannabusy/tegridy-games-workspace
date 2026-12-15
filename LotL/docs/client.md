@@ -111,6 +111,17 @@ zoom (36), camera turn speed (150%), camera Centred / Offset ahead, hit ring (of
 - Combat flashes: muzzle flash for guns, rings for other attacks, impact sparks where a bullet
   stops; only muzzle flashes for other players.
 
+- **Skins are built ahead, not all at start (S55, 2026-12-15).** The window opens first with a
+  "Loading..." card; the art loads in about half a second. A thread builds skins at the size
+  drawn now: classes and keepers at once, each monster when it first appears in a snapshot
+  (`Art::want`). Anything drawn before it is built is built then. `startup.log` beside the game
+  times start, sign in, switch character and quit
+  ([client-smoothness-2026-12-15.md](client-smoothness-2026-12-15.md)).
+- Connecting (sign in, world pick, switch character) and making the world map run on their
+  own threads; the screen keeps drawing "Connecting..." / "Entering the world...". The world
+  map is kept and copied for the next entry to the same world. Quit closes the connection and
+  exits at once.
+
 ## Character animation
 
 - Rigs and skins in `content/skins.json`; sheets `content/sprites/chars/<skin>/<Clip>.png` (a row

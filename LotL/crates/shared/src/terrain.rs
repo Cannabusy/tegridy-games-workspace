@@ -354,6 +354,7 @@ impl Grid {
     }
 }
 
+#[derive(Clone)]
 pub struct Terrain {
     pub seed: u64,
     /// The whole map's side in tiles: the island's square plus the strip of dungeon pockets.
