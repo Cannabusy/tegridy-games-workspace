@@ -43,11 +43,11 @@ NAME = "LotL_Economy_Audit_Package"
 # The test server's build, read from the last "LotL release" workflow run on GitHub (it cannot
 # be read from the cloud: play.tegridy.games is not reachable from there). Update when it moves.
 TEST_SERVER = {
-    "commit": "2208a9e",
-    "protocol": 96,
-    "deployed_at": "2026-12-14T15:01:21Z",
-    "source": "GitHub Actions run of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
-    "title": "Economy telemetry by character mode; item values as content",
+    "commit": "fdbfb36",
+    "protocol": 120,
+    "deployed_at": "2026-12-15T16:14:29Z",
+    "source": "GitHub Actions run 49576232081 of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
+    "title": "Resume guide: S45-S48 merged on p119/integration",
 }
 
 
