@@ -141,3 +141,25 @@ fn the_vial_spreads_three_times_at_full_strength() {
         assert_eq!(d.power, ch.base, "no fall-off");
     }
 }
+
+/// An enemy the chain infected stays poisoned while it stands in the pool that infected it
+/// (a refresh, not a new infection: it is counted once and keeps its generation). Without
+/// this the Vial lost most of its reach in dense fields (S39, `equipment_measure.rs`).
+#[test]
+fn a_pool_keeps_its_own_infected_poisoned() {
+    let (content, dk) = bench_content();
+    let plague = set_kit(&content, ASSASSIN, "the-black-plague");
+    // Strong enemies, so nothing dies; 4 s on, the first pool (5 s of life) still stands and
+    // its 3 s poison would have run out without a refresh.
+    let (w, run) = run_field(&content, dk, &[(ASSASSIN, plague)], 8, 10, 200_000, 4, 16);
+    assert_eq!(run.chains.len(), 1);
+    let ch = w.chains.values().next().unwrap();
+    let id = *run.chains.iter().next().unwrap();
+    let held: Vec<usize> = (0..w.monsters.len()).filter(|&m| w.monsters[m].respawn_at == 0 && w.monsters[m].chain == id).collect();
+    assert!(!held.is_empty() && held.len() as u32 == ch.infected as u32, "every member counted once");
+    assert!(ch.infected <= 4, "one pool: 4 at most");
+    for &m in &held {
+        assert!(w.monsters[m].status[lw_kernel::status::POISONED as usize] > 0, "still poisoned");
+        assert_eq!(w.monsters[m].infect, 1, "its generation kept");
+    }
+}

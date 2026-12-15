@@ -107,4 +107,8 @@ enemy a pool poisoned that later dies from the poison itself does, since poison 
 count as a device's. Each pool is limited to 3 at once, so it never runs away in one tick, but
 the spread has no end. Giving them `"spreads": 2` (or any number) bounds it with the part
 built here. Austin's call, as it changes how those items play. **Done (S35)**: chains with
-depth 5, 4 new targets a death, 64 a chain, 85% a generation (provisional).
+depth 5, 4 new targets a death, 64 a chain, 85% a generation (provisional). Measured (S39,
+[equipment-measurements.md](equipment-measurements.md)): the Black Plague's and Widow's Tear's
+chains reach 64 in every large-field world (before: 17 to 197 poisoned, erratic); the Vial,
+held to the same 4 a death, falls from 141-159 to 4-24 in dense fields, so its
+`chain_targets` is the number to benchmark if it should keep its large reactions.

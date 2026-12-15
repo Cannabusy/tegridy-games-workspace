@@ -227,3 +227,35 @@ fn echo_chamber_and_architects_seal_stay_apart() {
     let line = content.sets.iter().find(|s| s.id == "effect-echo-chamber").unwrap().thresholds[0].lines(&|_| String::new()).join("");
     assert_eq!(line, "Every 4th attack: the attack again 167 ms later at 60% damage");
 }
+
+/// An echo that comes due in the tick of a new attack leaves from the same spot at the same
+/// aim with the same shot: both must strike. A Samurai (an attack every 4.5 ticks, piercing
+/// slashes) lost one of the two before echoes got a bullet key of their own (S39, found by
+/// `equipment_measure.rs`: its echo added 1% instead of 13%).
+#[test]
+fn an_echo_in_the_tick_of_an_attack_does_not_cancel_it() {
+    let (content, dk) = bench_content();
+    let mut w = arena(&content, 7);
+    let me = w.terrain.realm();
+    let id = hero(&mut w, SAMURAI, echo_kit(&content, SAMURAI), 7, me);
+    let at = V2::new(me.x + tenths(25), me.y);
+    let m = dummy(&mut w, dk, 13, at);
+    let (mut fired, mut together) = (std::collections::BTreeSet::new(), 0);
+    let mut struck = std::collections::BTreeSet::new();
+    for t in 0..TICK_HZ * 10 {
+        let c = &mut w.chars[id as usize];
+        (c.input.aim, c.input.fire, c.pos, c.last_pos) = (me.angle_to(at), t < TICK_HZ * 9, me, me);
+        w.step();
+        let mine: Vec<&Volley> = w.new_volleys.iter().filter(|v| v.owner == id && !v.hostile).collect();
+        together += (mine.iter().any(|v| is_echo(v)) && mine.iter().any(|v| v.flags & V_WEAPON != 0)) as u32;
+        for v in mine {
+            assert!(v.flags & V_PIERCE != 0 && v.count == 1);
+            assert!(fired.insert(v.bullet_key(0)), "two bullets with one key");
+        }
+        struck.extend(w.monsters[m].struck_by.iter().copied().filter(|&k| k != 0));
+        refill(&mut w, &[m], &[at]);
+    }
+    println!("Samurai: {} bullets fired, {} struck, {together} ticks with an echo and an attack", fired.len(), struck.len());
+    assert!(together >= 5, "the case is exercised");
+    assert_eq!(struck, fired, "every attack and every echo strikes");
+}

@@ -376,11 +376,17 @@ impl World {
 
     /// Whether chain device `slot` may poison monster `id` now, and if so, count it: never one
     /// its chain has infected before, at most `targets` new ones a device (one device is one
-    /// poisoned death) and `total` in the whole chain (0: no limit).
+    /// poisoned death) and `total` in the whole chain (0: no limit). An enemy the chain holds
+    /// at this device's generation is kept poisoned while it stands in the pools, uncounted:
+    /// a refresh, not a new infection, so it neither deepens nor renews the chain.
     pub(super) fn chain_admit(&mut self, slot: usize, id: u32) -> bool {
         let tick = self.tick;
         let d = self.devices[slot];
+        let held = self.monsters.get(id as usize).is_some_and(|m| m.chain == d.chain && m.infect == d.gen);
         let Some(ch) = self.chains.get_mut(&d.chain) else { return false };
+        if held && ch.members.contains(&id) {
+            return true;
+        }
         if ch.members.contains(&id) || ch.targets > 0 && d.infected >= ch.targets || ch.total > 0 && ch.infected >= ch.total {
             ch.refused += 1;
             return false;

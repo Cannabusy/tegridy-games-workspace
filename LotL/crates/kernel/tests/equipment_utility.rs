@@ -10,119 +10,19 @@
 //! The installed sets are global (`set::install`), so every test here holds `LOCK` and installs
 //! the pack it needs.
 
+mod eq_common;
+
+use eq_common::{character, gathering, shipped, test_gear, test_pack, wearing, CLASS};
 use lw_kernel::class::*;
 use lw_kernel::config::*;
 use lw_kernel::content::Content;
-use lw_kernel::fx::*;
-use lw_kernel::gather::{self as ga, Node};
 use lw_kernel::item::{self, Gear};
-use lw_kernel::set::{self, SetDef, Threshold};
+use lw_kernel::set;
 use lw_kernel::status;
-use lw_kernel::terrain::realm_origin;
 use lw_kernel::world::{Command, Kind, World};
 use std::sync::{Arc, Mutex};
 
 static LOCK: Mutex<()> = Mutex::new(());
-
-const CLASS: u8 = KNIGHT;
-
-/// Four tier-5 pieces of the test Prospector, four tier-4 of the test Alchemist, and plain
-/// tier-2 gear (tiers 7-10 share the tier-6 designs, so tiers up to 6 are told apart).
-fn test_gear(tier: u8) -> [Gear; 4] {
-    [item::weapon(CLASS, tier), item::ability(CLASS, tier), item::armor(CLASS, tier), item::ring(HP as u8, tier)]
-}
-
-fn threshold(pieces: u8, fx: &[(usize, i16)]) -> Threshold {
-    let mut t = Threshold { pieces, ..Threshold::default() };
-    for &(i, v) in fx {
-        t.fx[i] = v;
-    }
-    t
-}
-
-/// The shipped pack, with the approved 2/3/4-piece Prospector and Alchemist as test sets.
-fn test_pack() -> Arc<Content> {
-    let mut content = Content::shipped();
-    let def = |g: Gear| item::def_id(g);
-    let set = |id: &str, gear: [Gear; 4], t: Vec<Threshold>| SetDef { id: id.into(), name: id.into(), pieces: gear.iter().map(|&g| def(g)).collect(), thresholds: t, src: Default::default() };
-    content.sets.push(set("test-prospector", test_gear(5), vec![threshold(2, &[(set::FX_GATHER_YIELD, 15)]), threshold(3, &[(set::FX_GATHER_SPEED, 15)]), threshold(4, &[(set::FX_GATHER_YIELD, 25)])]));
-    content.sets.push(set("test-alchemist", test_gear(4), vec![threshold(2, &[(set::FX_POTION_POWER, 15)]), threshold(3, &[(set::FX_DURATION, 20)]), threshold(4, &[(set::FX_POTION_SAVE, 15)])]));
-    set::install(&content.sets);
-    Arc::new(content)
-}
-
-fn shipped() -> Arc<Content> {
-    let content = Content::shipped();
-    set::install(&content.sets);
-    Arc::new(content)
-}
-
-/// `n` pieces of a test set's gear, the rest plain tier-7 gear.
-fn wearing(gear: [Gear; 4], n: usize) -> [Gear; 4] {
-    let plain = test_gear(2);
-    std::array::from_fn(|k| if k < n { gear[k] } else { plain[k] })
-}
-
-fn character(content: &Arc<Content>, equip: [Gear; 4]) -> (World, u32) {
-    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
-    // No monsters: a gatherer far out would be eaten.
-    w.sites.clear();
-    for m in w.monsters.iter_mut() {
-        (m.hp, m.respawn_at) = (0, u32::MAX);
-    }
-    let id = w.add_character(Kind::Visitor, 22, CLASS);
-    w.set_online(id, true);
-    let c = &mut w.chars[id as usize];
-    c.equip = equip;
-    c.recompute();
-    (w, id)
-}
-
-fn nodes(w: &World) -> Vec<Node> {
-    let (ox, oy) = realm_origin(w.terrain.island, 0);
-    let n = w.terrain.island;
-    (oy..oy + n).flat_map(|y| (ox..ox + n).map(move |x| (x, y))).filter_map(|(x, y)| ga::node_at(&w.terrain, x, y)).collect()
-}
-
-/// Work `node` `times` times: (total given, total ticks of work).
-fn gather(w: &mut World, id: u32, node: Node, times: u32) -> (u64, u64) {
-    let (mut got, mut ticks) = (0u64, 0u64);
-    let tool = if node.kind == ga::FISHING_SPOT { item::tool(item::ROD, 3) } else { item::tool(item::PICKAXE, 3) };
-    for _ in 0..times {
-        w.spent_nodes.clear();
-        let c = &mut w.chars[id as usize];
-        c.pack = [0; item::PACK_SLOTS];
-        c.pack[0] = tool;
-        let p = node.pos();
-        c.pos = V2::new(p.x + ONE, p.y);
-        w.command(id, Command::Gather);
-        w.step();
-        assert_eq!(w.gather_view(id).1.state, ga::WORKING, "node {:?} at {:?}, alive {}", node, w.chars[id as usize].pos, w.chars[id as usize].alive());
-        let t0 = w.tick;
-        while w.gather_view(id).1.state == ga::WORKING {
-            let c = &mut w.chars[id as usize];
-            (c.pos, c.hp) = (V2::new(p.x + ONE, p.y), c.max_hp());
-            w.step();
-        }
-        let v = w.gather_view(id).1;
-        assert_eq!(v.state, ga::DONE);
-        got += v.count as u64;
-        ticks += (w.tick - t0) as u64;
-    }
-    (got, ticks)
-}
-
-/// Yield and work time a character wearing `equip` averages over `times` workings of each
-/// of a copper vein and a fishing spot: (ore a working, fish a working, ticks a working).
-fn gathering(content: &Arc<Content>, equip: [Gear; 4], times: u32) -> (f64, f64, f64) {
-    let (mut w, id) = character(content, equip);
-    let all = nodes(&w);
-    let vein = *all.iter().find(|n| n.kind == 0).unwrap();
-    let spot = *all.iter().find(|n| n.kind == ga::FISHING_SPOT).unwrap();
-    let (ore, t1) = gather(&mut w, id, vein, times);
-    let (fish, t2) = gather(&mut w, id, spot, times);
-    (ore as f64 / times as f64, fish as f64 / times as f64, (t1 + t2) as f64 / (2 * times) as f64)
-}
 
 #[test]
 fn prospector_two_pieces_as_shipped() {

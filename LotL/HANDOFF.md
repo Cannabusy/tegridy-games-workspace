@@ -3359,3 +3359,35 @@ replaced bonus removed, not stacked. Item ids, prices, drop rates untouched; no 
   needs a PROTOCOL bump when merged. Not bumped here.
 - **Docs**: gameplay.md ("Approved equipment changes"), unique-rewards.md (register done),
   FINDINGS.md 22 and 26, roadmap.md, S35 and S36 rows.
+
+## Protocol 107 equipment work: measurements (2026-12-15)
+
+Register S39. Branch `bal/equipment`. Measurements of the approved changes (S35, S36), every
+number for provisional parameters.
+- **`kernel/tests/equipment_measure.rs`**: five `#[ignore]` runs (`measure_echo_chamber`,
+  `measure_rings`, `measure_prospector`, `measure_alchemist`, `measure_poison_chains`), all
+  with `cargo test --release -p lw-kernel --test equipment_measure -- --ignored --nocapture
+  --test-threads 1` (about 3 minutes, identical output every run). An effect is measured
+  against the same character with a pack whose row lacks it (`set::install` under a lock);
+  "today" for the poison items is the pack with the S35 limits taken out. Helpers moved into
+  `tests/eq_common` (class benchmark arena and dummy, `dummy_dps_with`, chain fields,
+  gathering), shared with the fast tests.
+- **[docs/equipment-measurements.md](docs/equipment-measurements.md)**: the tables, measured
+  and projected kept apart. Headlines: Echo Chamber's echo +13.4%; Echo Chamber +26.1% and
+  Architect's Seal +13.0% over a T5 ring on ability builds; Hunt +8.7%; Black Sun +11.0% on a
+  Cursed target; Equilibrium a damage loss for 13 classes; Prospector 2 pieces +15%; Alchemist 2
+  pieces no measurable farming change; 4-piece Alchemist projected at about 21,500 gold an hour
+  at T10; chains at 64 consistently; the Vial much smaller in dense fields.
+- **Fixed, found by the measurements** (`kernel/src/world.rs`, `kernel/src/devices.rs`):
+  `Volley::bullet_key` now counts whether a volley is a device's, so an Echo Chamber echo that
+  leaves in the tick of a new attack does not share its key and cancel a piercing attack (the
+  Samurai's echo was worth +1.2%, now +14.1%); `chain_admit` keeps poisoned, uncounted, an enemy
+  the chain holds at the device's own generation (before, its poison lapsed while it stood in
+  the pool). Tests: `equipment_echo.rs` `an_echo_in_the_tick_of_an_attack_does_not_cancel_it`,
+  `equipment_chains.rs` `a_pool_keeps_its_own_infected_poisoned`; both fail without the fix.
+- **For Austin**: the Vial of Black Rot under the shared 4-a-death limit (its `chain_targets`
+  is the number to benchmark); Echo Chamber's lead over Architect's Seal; the 4-piece
+  Alchemist's value if it ever becomes wearable. Nothing rebalanced here.
+- **Protocol**: the bullet key is kernel-only (not on the wire); the S35/S36 note stands (a
+  PROTOCOL bump at merge for the shared rule changes). Not bumped here.
+- **Docs**: gameplay.md, unique-rewards.md, roadmap.md, S39 row.

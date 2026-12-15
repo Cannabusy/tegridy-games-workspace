@@ -275,6 +275,11 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    refuted by test. **Poison chain safeguards (S35)** and **five item corrections, Echo
    Chamber, Prospector and Alchemist (S36)** done with provisional numbers; the 3- and
    4-piece Prospector and Alchemist bonuses cannot be worn and wait for Austin.
+   **Measurements (S39)** done: [equipment-measurements.md](equipment-measurements.md)
+   (`equipment_measure.rs`, ignored long runs); they found and fixed an echo that cancelled
+   an attack in the same tick and chain pools that let their own infections' poison lapse.
+   For Austin: the Vial under the shared chain limits, Echo Chamber ahead of Architect's Seal
+   on 18 of 20 ability builds, a 4-piece Alchemist worth about 21,500 gold an hour at T10.
 
 **Protocol 107 completion review, section 11 (pets):** investigated, measured and proposed,
 nothing changed (S41, 2026-12-15, branch `inv/pets`):

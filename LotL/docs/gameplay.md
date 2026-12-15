@@ -822,7 +822,10 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
     or attack proc (an event volley marked as a device's). Its own count
     (`Character::echo_count`) restarts whenever no echo is worn, and a waiting echo is dropped
     if its wearer died, left or took the ring off, so swapping neither banks nor duplicates
-    echoes. Architect's Seal stays the ability echo. Every playable class echoes.
+    echoes. Architect's Seal stays the ability echo. Every playable class echoes. A device's
+    volley (an echo too) has bullet keys of its own (`Volley::bullet_key`), so an echo that
+    leaves in the tick of a new attack, from the same spot at the same aim, never cancels that
+    attack's piercing bullet (S39: it cost the Samurai most of its echo).
   - **Prospector** 2 pieces: +15% gathering yield (in place of HP +80, SPD +5). Yield is
     multiplied with the character mode's gathering multiplier, and the fraction is rolled for
     (unbiased), so a fish (1 a working) gives a second 15% of the time. Speed shortens the
@@ -841,13 +844,21 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   - **Poison chains** (S35): The Black Plague 4 pieces and Widow's Tear spread (`spreads` 5,
     `chain_targets` 4, `chain_total` 64, `chain_keep_pct` 85), and the Vial of Black Rot
     keeps its 3 spreads at full strength with the same 4 and 64. A chain (`devices::Chain`,
-    `World::chains`) is what one kill set off. A chain device poisons only enemies the chain
-    has not infected (each once), at most `chain_targets` new ones a device and
-    `chain_total` in all; only an enemy the chain infected spreads it, one generation deeper,
+    `World::chains`) is what one kill set off. A chain device infects only enemies the chain
+    has not infected (each counted once), at most `chain_targets` new ones a device and
+    `chain_total` in all, and keeps poisoned, uncounted, the enemies the chain holds at its
+    own generation while they stand in reach (S39; before, their poison ran out in the pool); only an enemy the chain infected spreads it, one generation deeper,
     at `chain_keep_pct` of the power a generation, `spreads` generations at most, whoever's
     blow or poison finished it. A chain member never starts a new chain, so nothing a chain
     does renews its limits; a new chain needs a kill that is not a device's. Two players'
     chains are separate (an enemy may be in both; its kill is credited once, as always).
+  - **Measured** (S39, [equipment-measurements.md](equipment-measurements.md), seeded runs in
+    `kernel/tests/equipment_measure.rs`): Echo Chamber's echo +13.4% weapon damage on average
+    (every class +11.6% to +14.3%); Ring of the Hunt +8.7% on elites; Black Sun +11.0% on a
+    Cursed target; Equilibrium costs 13 classes 4-11% of weapon damage; Prospector 2 pieces
+    +15% yield; Alchemist 2 pieces no measurable change in farming potion use; poison chains
+    reach 64 consistently, the Vial much smaller in dense fields under the shared limits (a
+    question for Austin), and no more server events a tick than before.
     Chains are forgotten 30 s after their last infection. Other poison on an enemy a chain
     poisoned keeps the chain's mark. Before, poison ticks were not a device's kills, so the
     pools spread without end (FINDINGS 22).

@@ -1060,8 +1060,10 @@ impl Volley {
     /// A number for bullet `b` of this volley, the same every tick it lives.
     pub fn bullet_key(&self, b: u8) -> u32 {
         // The shot type too, so a weapon volley and a cast fired from the same spot in the
-        // same tick are different bullets.
-        let k = (self.start as u64) << 32 ^ (self.origin.x as u32 as u64) << 16 ^ self.origin.y as u32 as u64 ^ (self.base as u64) << 48 ^ (self.owner as u64) << 8 ^ b as u64 ^ (self.shot as u64) << 22;
+        // same tick are different bullets; and whether it is a device's, so an Echo Chamber
+        // echo fired in the tick of a new attack, from the same spot at the same aim, is not
+        // taken for that attack's bullet and lost (S39, 2026-12-15).
+        let k = (self.start as u64) << 32 ^ (self.origin.x as u32 as u64) << 16 ^ self.origin.y as u32 as u64 ^ (self.base as u64) << 48 ^ (self.owner as u64) << 8 ^ b as u64 ^ (self.shot as u64) << 22 ^ ((self.flags & devices::V_DEVICE) as u64) << 56;
         (crate::rng::mix(k) >> 16) as u32 | 1
     }
 
