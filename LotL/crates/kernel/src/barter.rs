@@ -275,6 +275,10 @@ impl World {
             }).collect()
         };
         let (to_y, to_x) = (take(self, &x), take(self, &y));
+        // Egg items changing hands (S46 telemetry).
+        let (ey, ex) = (crate::world::pet_econ::eggs_in(to_y.iter()), crate::world::pet_econ::eggs_in(to_x.iter()));
+        self.eggs_traded(x.who, y.who, &ey);
+        self.eggs_traded(y.who, x.who, &ex);
         for (who, goods) in [(y.who, to_y), (x.who, to_x)] {
             let c = &mut self.chars[who as usize];
             for g in goods {

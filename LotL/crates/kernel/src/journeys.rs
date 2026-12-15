@@ -342,6 +342,10 @@ impl World {
             left -= 1;
         }
         self.vaults[i] = real_vault;
+        // A reward egg (battle pass, calendar): S46 telemetry.
+        if let Some(rarity) = crate::world::pet_econ::egg_item_rarity(thing) {
+            self.egg_made(id, rarity, crate::world::pet_econ::Src::Journey, r.count.max(1) as u64);
+        }
         let c = &mut self.chars[i];
         c.pack = real_pack;
         c.inv_rev += 1;

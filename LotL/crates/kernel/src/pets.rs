@@ -65,6 +65,11 @@ impl World {
 
     /// Put a saved character's pets back. The egg in the incubator keeps the time it had left.
     pub fn restore_pets(&mut self, id: u32, mut book: Book, secs_left: u32) {
+        // What it held before leaves the books, what the save brings comes in (S46).
+        let (old_eggs, old_pets) = book_counts(self.pet_book(id));
+        self.pets_evicted(id, &old_eggs, &old_pets);
+        let (eggs, pets) = book_counts(Some(&book));
+        self.pets_restored(id, &eggs, &pets);
         book.hatch_at = self.tick + secs(secs_left.min(pet::HATCH_SECS));
         book.rev += 1;
         book.cd = Default::default();
@@ -123,11 +128,13 @@ impl World {
         let book = self.book_mut(id).clone();
         let i = arg as usize;
         let changed = match op {
-            PET_BUY if near && i < RARITIES && book.eggs.len() < MAX_EGGS => {
+            // The egg configuration may keep the rarest eggs out of the incubator (S46).
+            PET_BUY if near && i < RARITIES && self.egg_cfg.sells(i as u8) && book.eggs.len() < MAX_EGGS => {
                 let bought = self.pay(id, pet::EGG_PRICE[i]);
                 if bought {
                     let look = pet::egg_look(i as u8, roll(seed, tick, P_PET_EGG));
                     self.book_mut(id).eggs.push(Egg { rarity: i as u8, look });
+                    self.egg_bought_npc(id, i as u8, pet::EGG_PRICE[i]);
                 }
                 bought
             }
@@ -148,12 +155,14 @@ impl World {
                 let paid = self.pay(id, pet::upgrade_price(p.rarity, p.level));
                 if paid {
                     self.book_mut(id).pets[i].level += 1;
+                    self.pet_levelled(id, p.rarity, pet::upgrade_price(p.rarity, p.level));
                 }
                 paid
             }
             PET_REROLL if near && i < book.pets.len() => {
                 let paid = self.pay(id, pet::reroll_price(book.pets[i].rarity));
                 if paid {
+                    self.pet_rerolled(id, book.pets[i].rarity, pet::reroll_price(book.pets[i].rarity));
                     let b = self.book_mut(id);
                     pet::roll_skills(&mut b.pets[i], roll(seed, tick, P_PET_REROLL));
                     if b.active == Some(arg) {
@@ -163,6 +172,7 @@ impl World {
                 paid
             }
             PET_RELEASE if near && i < book.pets.len() => {
+                self.pet_released(id, book.pets[i].rarity);
                 let b = self.book_mut(id);
                 b.pets.remove(i);
                 b.active = match b.active {
@@ -183,6 +193,7 @@ impl World {
     pub(super) fn pets_step(&mut self) {
         let tick = self.tick;
         let town = self.town;
+        let up = self.egg_cfg.hatch_up;
         for id in 0..self.pets.len() {
             if self.pets[id].incubating.is_none() && self.pets[id].active.is_none() {
                 continue;
@@ -192,13 +203,16 @@ impl World {
             // Hatching: as soon as there is room for one more pet.
             let b = &mut self.pets[id];
             if let (Some(egg), true) = (b.incubating, tick >= b.hatch_at && b.pets.len() < MAX_PETS) {
-                b.pets.push(pet::hatch(egg, roll(c.seed, tick, P_PET_HATCH)));
+                let born = pet::hatch_with(egg, roll(c.seed, tick, P_PET_HATCH), up);
+                b.pets.push(born);
                 b.incubating = None;
                 if b.active.is_none() {
                     b.active = Some(b.pets.len() as u8 - 1);
                 }
                 b.rev += 1;
+                self.egg_hatched(id as u32, egg.rarity, born.rarity);
             }
+            let b = &mut self.pets[id];
 
             let Some(p) = b.active_pet().copied() else { continue };
             if !c.online || c.dead_until != 0 || in_safe(town, c.pos) {
@@ -345,7 +359,9 @@ impl World {
     /// A kill by `owner`: its pet's Insight pays out, and an egg may turn up. A player's egg
     /// drops in the loot bag, like all loot; a resident's goes straight into its basket (it
     /// sells eggs at the Market, `Brain::trade_goods`).
-    pub(super) fn pets_on_kill(&mut self, owner: u32, monster: u32, tier: u8, boss: bool) {
+    /// `tier` and `danger` are the monster's (its danger, or its tier when higher): the live
+    /// formula goes by tier, Formula C by danger (`pet::EggConfig::kill_egg`, S46).
+    pub(super) fn pets_on_kill(&mut self, owner: u32, monster: u32, tier: u8, danger: u8, boss: bool) {
         let Some(c) = self.chars.get(owner as usize).copied() else { return };
         let p = self.pet_book(owner).and_then(|b| b.active_pet()).copied();
         let pct = |kind: u8| p.map_or(0, |p| pet::percent(p.power(kind)));
@@ -356,15 +372,20 @@ impl World {
         // Residents find eggs too: they sell them at the Market (`Brain::trade_goods`).
         let _ = c;
         let r = roll(self.cfg.seed ^ ((monster as u64) << 8), self.tick, P_PET_FIND);
-        if below(r, 10_000) < pet::egg_chance(tier, boss) * (100 + forager as u32) / 100 {
-            let rarity = pet::found_rarity(tier, boss, mix(r));
+        if let Some(rarity) = self.egg_cfg.kill_egg(tier, danger, boss, forager as u32, r) {
+            let src = if boss { crate::world::pet_econ::Src::Boss } else { crate::world::pet_econ::Src::Kill };
             if c.kind == Kind::Visitor {
                 let at = self.monsters[monster as usize].pos;
+                // Counted before the drop: a full set of bags may push out an older one.
+                self.egg_made(owner, rarity, src, 1);
                 self.drop_item(owner, at, crate::item::egg_item(rarity));
             } else if self.pet_book(owner).map_or(0, |b| b.eggs.len()) < MAX_EGGS {
                 let b = self.book_mut(owner);
                 b.eggs.push(Egg { rarity, look: pet::egg_look(rarity, mix(r ^ 0xE66)) });
                 b.rev += 1;
+                self.egg_made(owner, rarity, src, 1);
+            } else {
+                self.egg_no_room(owner, rarity);
             }
         }
     }
@@ -374,4 +395,18 @@ impl World {
         let guard = self.pet_book(id).and_then(|b| b.active_pet()).map_or(0, |p| pet::percent(p.power(GUARD)).min(pet::GUARD_CAP));
         if guard > 0 { (dmg - dmg * guard / 100).max(1) } else { dmg }
     }
+}
+
+/// The eggs (basket and incubator) and pets in a book, by rarity.
+pub(super) fn book_counts(b: Option<&Book>) -> ([u64; RARITIES], [u64; RARITIES]) {
+    let (mut eggs, mut pets) = ([0; RARITIES], [0; RARITIES]);
+    if let Some(b) = b {
+        for e in b.eggs.iter().chain(b.incubating.iter()) {
+            eggs[(e.rarity as usize).min(RARITIES - 1)] += 1;
+        }
+        for p in &b.pets {
+            pets[(p.rarity as usize).min(RARITIES - 1)] += 1;
+        }
+    }
+    (eggs, pets)
 }

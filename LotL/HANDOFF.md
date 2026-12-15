@@ -3799,3 +3799,36 @@ unchanged** (every live figure of the re-measured comparison is identical to S44
   FINDINGS.md 31, testing-and-tools.md.
 - **Protocol**: not bumped. `potions_by` is optional, unset in the pack, and not written back
   when unset, so world.json, its content hash and the wire are unchanged.
+## Pets second pass: egg configurations and egg telemetry (2026-12-15, Register 3 S46)
+
+Austin's directive of 2026-12-15 13:39 UTC, §3 Pets (branch `p119/pets2`). Nothing in play
+changes except the telemetry; every option is off by default and measured on its own.
+
+- **Live (approved telemetry)**: `crates/kernel/src/pet_econ.rs`. `PetEcon` counts every egg
+  and pet flow by row (permadeath, softcore, resident, tester, admin): eggs made by source
+  (kill, boss, loot, journey, incubator with gold, admin), a resident's full basket, Market
+  listings, sales and buys with gold (from `Exchange::egg_fills`, so fills outside commands
+  count), barter, hatches and hatch-ups, pets released, rerolled and levelled with gold, egg
+  items lost to death or destroyed with bags, restored and evicted eggs and pets.
+  `Ledger::eggs` (minted and burned by rarity) and `World::pet_audit` (stock = minted - burned;
+  not part of `World::audit`). `economy.tsv` gets 31 columns appended after econ.rs's own and
+  `resident` and `tester` lines (column order: docs/economy-config.md "Egg and pet columns").
+  `econ.rs` itself is not edited. Counters are not saved: old saves load, no protocol bump.
+- **Experimental (off)**: `pet::EggConfig` on `World::egg_cfg`; server flags
+  `--egg-formula-c` (Formula C by encounter danger `Monster::danger.max(tier)`, bosses +4),
+  `--egg-incubator-top=<rarity>` (Pet Sitter stops above it) and
+  `--egg-hatch-up=live|no-divine|off`; passed on to child worlds. Separate from
+  `--loot-candidate`, which by its own contract changes no egg chance.
+- **Measured** (`crates/kernel/tests/pet_config.rs`, 7 fast tests, 4 ignored measurements):
+  exact danger 1-20 tables live vs C; 3.68M real kills in two seed sets matching them; Forager
+  max x3.39; hatching up 33-56% of Divine pets under C (about 0-3% live); incubator evaluated
+  (Divine ceiling 6M; sink projected); residents and stand-in players apart (100 residents an
+  hour: Divine eggs live 106-121, C 0-2). Duplicate sinks documented only. Results:
+  docs/pet-economy-investigation.md §11; outputs /home/claude/bench-p119/pets (not committed).
+- **Docs**: pet-economy-investigation.md (§11 added; finding 10, §8, §9-10 superseded lines
+  marked), economy.md, economy-config.md, testing-and-tools.md, README.md, roadmap.md, the S46
+  register row; tools/audit-export (telemetry text, data needs, decision 16).
+- **Merge notes**: `server/src/game.rs` (economy.tsv header and lines, AD_ITEM) and
+  `server/src/main.rs` (flags) may meet the abuse-telemetry and loot branches; `world.rs`
+  hooks are one-line calls. `build_package.py --no-calc` needs an existing (gitignored)
+  `tools/drop-calc/drop-calc.html`.

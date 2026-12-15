@@ -151,3 +151,9 @@ Every mint and burn goes through `World::ledger`; tests audit gold and goods on 
 The audit counts coins in packs, the bank, offers and bags on the ground. Any new gold source,
 sink or item flow (missions, battle pass) must
 use it and be covered by the audit tests.
+
+Eggs and pets have their own section of the ledger since 2026-12-15 (S46, `Ledger::eggs`,
+`kernel/src/pet_econ.rs`): made, restored, hatched, lost, destroyed and evicted by rarity,
+checked by `World::pet_audit`. Their flows are in `economy.tsv` (31 columns after the
+others, with `resident` and `tester` rows of their own): see
+[economy-config.md](economy-config.md#egg-and-pet-columns-kernelsrcpet_econrs-since-2026-12-15-s46).

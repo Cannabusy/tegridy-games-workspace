@@ -370,14 +370,32 @@ pub fn reroll_price(rarity: u8) -> i64 {
 /// Hatch an egg: which species, at which rarity, with which abilities. A pure function of
 /// the egg and a roll, so the kernel can hatch deterministically.
 pub fn hatch(egg: Egg, r: u64) -> Pet {
-    // One in twelve hatch a rarity better than their egg.
-    let rarity = (egg.rarity + (below(r, 12) == 0) as u8).min(RARITIES as u8 - 1);
+    hatch_with(egg, r, HatchUp::Live)
+}
+
+/// `hatch` under a hatching-up rule (`EggConfig::hatch_up`). The same roll in every case, so
+/// `HatchUp::Live` hatches exactly what `hatch` always did.
+pub fn hatch_with(egg: Egg, r: u64, up: HatchUp) -> Pet {
+    // One in twelve hatch a rarity better than their egg (live).
+    let rarity = hatched_rarity(egg.rarity, r, up);
     let pool: Vec<u8> = (0..SPECIES.len() as u8).filter(|&i| species(i).look != Look::Retired && (species(i).rarity == rarity || species(i).rarity + 1 == rarity)).collect();
     let pool = if pool.is_empty() { vec![0] } else { pool };
     let species = pool[below(mix(r ^ 0x5EED), pool.len() as u32) as usize];
     let mut pet = Pet { species, rarity, level: 1, skills: [Skill::default(); MAX_ABILITIES] };
     roll_skills(&mut pet, mix(r ^ 0xAB1));
     pet
+}
+
+/// The rarity an egg of `egg` hatches at under rule `up`, for roll `r` (`hatch_with`).
+pub fn hatched_rarity(egg: u8, r: u64, up: HatchUp) -> u8 {
+    let lucky = below(r, 12) == 0;
+    let top = match up {
+        HatchUp::Live => RARITIES as u8 - 1,
+        HatchUp::NoDivine => RARITIES as u8 - 2,
+        HatchUp::Off => 0,
+    };
+    let rarity = egg.min(RARITIES as u8 - 1);
+    if lucky && rarity < top { rarity + 1 } else { rarity }
 }
 
 /// Roll a pet's abilities afresh: as many as its rarity gives, all different kinds.
@@ -411,6 +429,149 @@ pub fn found_rarity(tier: u8, boss: bool, r: u64) -> u8 {
 /// Chance of an egg on a kill, per 10,000, before Forager.
 pub fn egg_chance(tier: u8, boss: bool) -> u32 {
     if boss { 2500 } else { 40 + 30 * tier as u32 }
+}
+
+// ---- Egg configurations (Register 3 S46, experimental, off by default) -------------------------
+//
+// Austin's directive of 2026-12-15 §3: Formula C as an experimental egg configuration, scaled
+// by encounter danger; Legendary and Divine eggs out of the incubator as an option; hatching up
+// capped or off as an option. A world runs `EGG_LIVE` (today's rules, every roll as before)
+// unless the server is started with `--egg-formula-c`, `--egg-incubator-top=<rarity>` or
+// `--egg-hatch-up=<live|no-divine|off>` (`World::egg_cfg`). Each is its own switch so its impact
+// can be measured on its own. None is approved for production.
+
+/// Which egg formula a kill rolls.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum EggFormula {
+    /// Today's: `egg_chance(tier)` and `found_rarity(tier)`, by the monster's tier.
+    Live,
+    /// Formula C (docs/pet-economy-investigation.md §8): a weighted tilt by encounter danger,
+    /// Divine possible everywhere and never above 1.74% of ordinary eggs (2.86% of a boss's);
+    /// the egg chance grows to danger 10 and then stays (`c_egg_chance`, `c_quality`).
+    C,
+}
+
+/// How hatching up (one egg in twelve hatches a rarity higher) works.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HatchUp {
+    /// Today's: any egg below Divine may hatch one rarity higher.
+    Live,
+    /// Capped: never up into Divine (a Legendary egg always hatches Legendary).
+    NoDivine,
+    /// Off: every egg hatches at its own rarity.
+    Off,
+}
+
+pub const HATCH_UPS: [(&str, HatchUp); 3] = [("live", HatchUp::Live), ("no-divine", HatchUp::NoDivine), ("off", HatchUp::Off)];
+
+/// An egg configuration. Three switches, each measured on its own.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct EggConfig {
+    pub formula: EggFormula,
+    /// The rarest egg the Pet Sitter sells (4: Divine, today). 2 takes Legendary and Divine
+    /// out of the incubator.
+    pub incubator_top: u8,
+    pub hatch_up: HatchUp,
+}
+
+/// Today's rules.
+pub const EGG_LIVE: EggConfig = EggConfig { formula: EggFormula::Live, incubator_top: RARITIES as u8 - 1, hatch_up: HatchUp::Live };
+
+impl Default for EggConfig {
+    fn default() -> Self {
+        EGG_LIVE
+    }
+}
+
+impl EggConfig {
+    /// Whether the Pet Sitter sells an egg of `rarity`.
+    pub fn sells(&self, rarity: u8) -> bool {
+        (rarity as usize) < RARITIES && rarity <= self.incubator_top
+    }
+
+    pub fn is_live(&self) -> bool {
+        *self == EGG_LIVE
+    }
+
+    /// For logs and the audit package.
+    pub fn describe(&self) -> String {
+        let f = match self.formula {
+            EggFormula::Live => "live formula (by tier)",
+            EggFormula::C => "Formula C (by danger, experimental)",
+        };
+        let up = HATCH_UPS.iter().find(|(_, h)| *h == self.hatch_up).map_or("?", |(n, _)| n);
+        format!("{f}; incubator sells up to {}; hatch up {up}", RARITY_NAMES[(self.incubator_top as usize).min(RARITIES - 1)])
+    }
+
+    /// A kill's egg, if any: `tier` and `danger` are the monster's (`Monster::tier`, and
+    /// `Monster::danger` or its tier when higher), `forager` the killer's active pet's Forager
+    /// bonus in percent. One roll `r` decides whether (`below(r, 10_000)`), and `mix(r)` which
+    /// rarity, under either formula.
+    pub fn kill_egg(&self, tier: u8, danger: u8, boss: bool, forager: u32, r: u64) -> Option<u8> {
+        match self.formula {
+            EggFormula::Live => (below(r, 10_000) < egg_chance(tier, boss) * (100 + forager) / 100).then(|| found_rarity(tier, boss, mix(r))),
+            EggFormula::C => (below(r, 10_000) < c_egg_chance(danger, boss) * (100 + forager) / 100).then(|| c_found_rarity(danger, boss, mix(r))),
+        }
+    }
+
+    /// Chance of an egg on a kill, per 10,000, before Forager.
+    pub fn chance(&self, tier: u8, danger: u8, boss: bool) -> u32 {
+        match self.formula {
+            EggFormula::Live => egg_chance(tier, boss),
+            EggFormula::C => c_egg_chance(danger, boss),
+        }
+    }
+}
+
+/// Formula C's weights: Common 10,000 flat; Uncommon 3,000 x1.08, Rare 800 x1.15, Legendary 150
+/// x1.20, Divine 10 x1.25 a danger (integer thousandths, compounded from danger 1).
+const C_BASE: [u64; RARITIES] = [10_000_000, 3_000_000, 800_000, 150_000, 10_000];
+const C_GROWTH: [u64; RARITIES] = [1000, 1080, 1150, 1200, 1250];
+/// A boss rolls Formula C's quality this many dangers up.
+pub const C_BOSS_LEAD: u8 = 4;
+/// Formula C's top danger (and a boss's row is at most this plus `C_BOSS_LEAD`).
+pub const C_TOP: u8 = 20;
+
+fn c_weights(d: u8) -> [u64; RARITIES] {
+    let mut w = C_BASE;
+    for _ in 1..d {
+        for r in 0..RARITIES {
+            w[r] = w[r] * C_GROWTH[r] / 1000;
+        }
+    }
+    w
+}
+
+/// Formula C's egg rarities at `danger` (1-20; bosses four dangers up), per 10,000 eggs:
+/// Uncommon and up rounded down, Common the remainder.
+pub fn c_quality(danger: u8, boss: bool) -> [u32; RARITIES] {
+    let d = danger.clamp(1, C_TOP) + if boss { C_BOSS_LEAD } else { 0 };
+    let w = c_weights(d);
+    let total: u64 = w.iter().sum();
+    let mut row = [0u32; RARITIES];
+    for r in 1..RARITIES {
+        row[r] = (w[r] * 10_000 / total) as u32;
+    }
+    row[0] = 10_000 - row[1..].iter().sum::<u32>();
+    row
+}
+
+/// Formula C's egg chance per 10,000 kills, before Forager: today's curve up to danger 10, then
+/// flat (danger 11-20 pay in quality alone); bosses 25% everywhere.
+pub fn c_egg_chance(danger: u8, boss: bool) -> u32 {
+    egg_chance(danger.clamp(1, 10), boss)
+}
+
+/// Formula C's rarity for roll `r`: `below(r, 10_000)` against `c_quality`.
+pub fn c_found_rarity(danger: u8, boss: bool, r: u64) -> u8 {
+    let mut x = below(r, 10_000);
+    for (rarity, p) in c_quality(danger, boss).into_iter().enumerate() {
+        if x < p {
+            return rarity as u8;
+        }
+        x -= p;
+    }
+    RARITIES as u8 - 1
 }
 
 pub fn egg_look(rarity: u8, r: u64) -> u8 {

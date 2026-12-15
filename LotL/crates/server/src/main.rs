@@ -2,7 +2,7 @@
 //!
 //!   server [--port 7777] [--seats 210] [--seed N] [--web web] [--data data] [--content content] [--workers N] [--mature]
 //!          [--worlds worlds.cfg] [--world NAME] [--users data/users.tsv] [--child] [--free-gold]
-//!          [--loot-candidate]
+//!          [--loot-candidate] [--egg-formula-c] [--egg-incubator-top=RARITY] [--egg-hatch-up=live|no-divine|off]
 //!
 //! Players sign in with a username and password (`users.tsv`, shared by every world on the
 //! machine), pick a world from `worlds.cfg`, then pick or make a character (an account's
@@ -141,6 +141,9 @@ fn main() {
             if args.iter().any(|a| a == "--loot-candidate") {
                 c.arg("--loot-candidate");
             }
+            for a in args.iter().filter(|a| a.starts_with("--egg-")) {
+                c.arg(a);
+            }
             match c.spawn() {
                 Ok(_) => println!("  started world {} ({}) on port {p} with {} seats", i + 1, w.entry.name, w.seats_spec),
                 Err(e) => println!("  could not start world {}: {e}", w.entry.name),
@@ -181,8 +184,36 @@ fn main() {
         }
     };
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
-    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), loot_candidate: args.iter().any(|a| a == "--loot-candidate"), accounts_dir, primary: !child, data, worlds: world_list, here };
+    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), loot_candidate: args.iter().any(|a| a == "--loot-candidate"), eggs: egg_config(&args), accounts_dir, primary: !child, data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
+}
+
+/// The egg configuration from `--egg-formula-c`, `--egg-incubator-top=<rarity name or 0-4>`
+/// and `--egg-hatch-up=<live|no-divine|off>` (Register 3 S46: experimental, each off by
+/// default; `pet::EGG_LIVE` without them). An unknown value stops the server.
+fn egg_config(args: &[String]) -> lw_kernel::pet::EggConfig {
+    use lw_kernel::pet::{EggFormula, EGG_LIVE, HATCH_UPS, RARITY_NAMES};
+    let mut cfg = EGG_LIVE;
+    for a in args {
+        if a == "--egg-formula-c" {
+            cfg.formula = EggFormula::C;
+        } else if let Some(v) = a.strip_prefix("--egg-incubator-top=") {
+            let top = v.parse::<u8>().ok().filter(|&n| (n as usize) < RARITY_NAMES.len()).or_else(|| RARITY_NAMES.iter().position(|n| n.eq_ignore_ascii_case(v)).map(|n| n as u8));
+            cfg.incubator_top = top.unwrap_or_else(|| {
+                eprintln!("--egg-incubator-top: {v:?} is not a rarity (Common .. Divine, or 0-4)");
+                std::process::exit(2)
+            });
+        } else if let Some(v) = a.strip_prefix("--egg-hatch-up=") {
+            cfg.hatch_up = HATCH_UPS.iter().find(|(n, _)| *n == v).map(|(_, h)| *h).unwrap_or_else(|| {
+                eprintln!("--egg-hatch-up: {v:?} is not live, no-divine or off");
+                std::process::exit(2)
+            });
+        } else if a.starts_with("--egg-") {
+            eprintln!("unknown flag {a}");
+            std::process::exit(2);
+        }
+    }
+    cfg
 }
 
 /// `--seats`: "N" means N up to `MAX_SEATS`, "N-M" means N to M; none means `MIN_SEATS` up to

@@ -47,6 +47,13 @@ before and after every change; run `bots` against a server for anything touching
   shifted `below`, and the ignored audit `loot_rng_audit` (`LOTL_RNG_KILLS` kills per cell,
   writes `loot_rng_audit.csv` to `LOTL_BENCH_OUT`). Results:
   [loot-candidate-comparison.md](loot-candidate-comparison.md) "S45 update".
+- `crates/kernel/tests/pet_config.rs` (Register 3 S46, 2026-12-15): the experimental egg
+  configurations (`--egg-formula-c`, `--egg-incubator-top`, `--egg-hatch-up`) and the egg and pet
+  telemetry. Seven fast tests (the live roll unchanged, Formula C by danger, each option, every
+  lifecycle flow on its telemetry row with `World::pet_audit`); ignored measurements
+  `egg_tables_exact`, `kill_path_measured`, `hatching_up_measured` and
+  `residents_and_players_measured` write CSVs to `LOTL_BENCH_OUT` (default `target/pet-config`).
+  Commands and results: [pet-economy-investigation.md](pet-economy-investigation.md) §11.
 
 Performance: `cargo run --release --bin worldd -- bench` (kernel tick cost),
 `cargo run --release --bin bots -- --count 500` against a running server (exit 1 on a missed

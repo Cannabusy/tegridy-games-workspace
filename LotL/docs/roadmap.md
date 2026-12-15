@@ -322,6 +322,10 @@ Proposals wait for the consolidated balancing audit.
 nothing changed (S41, 2026-12-15, branch `inv/pets`):
 [pet-economy-investigation.md](pet-economy-investigation.md). Three provisional egg formulas
 wait for the balancing audit.
+Second pass (S46, 2026-12-15, branch `p119/pets2`): Formula C by encounter danger, Legendary
+and Divine off the incubator, and a cap on hatching up built as options, all off by default and
+measured one at a time (§11 of that doc); egg and pet lifecycle telemetry live in the ledger and
+`economy.tsv`. The choices wait for Austin and the balancing audit.
 
 **Protocol 107 completion review, sections 8-9 (2026-12-15):** firearm display names applied
 (S33, [firearm-names-register.md](firearm-names-register.md)); every remaining Market purchase
