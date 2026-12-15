@@ -60,6 +60,7 @@ implemented, planned, retired, disabled, admin-only, unimplemented (see build_in
 | proposed_changes_and_migrations.md | Stability pass changes, save migrations, proposals not made |
 | balancing_audit_data_needs.md | Inputs for the consolidated balancing audit, present and missing |
 | encounter_benchmarks.csv | Measured dungeon runs, kept apart from theoretical rows |
+| class_benchmarks/ | Only when built with `--bench DIR`. Measured in the kernel with a scripted controller (and the resident brain for dungeon clears), every row labelled with how and with which seed: class_combat.csv (damage, burst, mana, crowd control, healing, buffs, mobility), class_survival.csv, class_kill_times.csv, class_boss_attempts.csv and class_boss_summary.csv, group_scaling.csv, dungeon_clears.csv and dungeon_clear_summary.csv, loot_measured_vs_exact.csv (seeded kills through the real loot roll beside the exact chances), economy_residents.csv (gold and goods per simulated hour, residents only), notes.md (what is not measured), class-benchmarks.md (the method) |
 | economic_telemetry.json | Live telemetry (unavailable in this export) |
 | infrastructure.json | Hosting, tick, capacity, load tests |
 | tuning_knobs.json, price_tables.json | Every knob default and range; price tables |

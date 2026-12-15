@@ -24,6 +24,7 @@ This build includes the Stability and Economic Integrity Pass. New files:
 - **stability_pass_loot_investigation.md**: ring 11-20 loot, the Untiered pools and the unique rewards (findings for decision, nothing changed).
 - **cross_world_market_requirements.md**: requirements for one Market across worlds (design only).
 - **item_utility_benchmarks.csv** and **named_item_acquisition_paths.csv**: every obtainable weapon, ability, armor and ring, and where each named item comes from.
+- **class_benchmarks/** (when the package is built with `--bench DIR`): measured class benchmarks from the kernel with a scripted controller: damage, burst, mana, crowd control, healing, mobility, survivability, kill times, boss success and death rates, group scaling, dungeon clears, loot measured beside exact chances, and gold and goods per simulated hour in a residents-only world. Every row says how it was measured and with which seed; `notes.md` lists what is not measured. `combat_benchmarks.csv` stays the formula-based reference.
 - **balancing_audit_data_needs.md**: what the consolidated balancing audit has here and what it still lacks.
 
 ## The drop calculator

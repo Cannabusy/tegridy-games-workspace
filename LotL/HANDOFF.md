@@ -3163,3 +3163,34 @@ Register 3 S28-S31.
 - **Found, for Austin**: the Market still has buy limits on non-equipment things (eggs, stacks,
   tokens; `town::buy_limit`). Not changed.
 
+
+## Protocol 107: class and economy measurement (2026-12-15)
+
+Austin's Protocol 107 directive, section 7 "Measurement". Register S32. **No kernel or shared
+code changed**: everything is in a new test file, run through the public `World` and `Harness`
+API, with a training-dummy row added only to the test's own in-memory copy of the content pack.
+- **`crates/kernel/tests/class_bench.rs`**: a fixed scripted controller (documented in the file
+  and in [docs/class-benchmarks.md](docs/class-benchmarks.md)) plays all 20 classes through 220
+  loadouts (early T2 / mid T5 / end T10 gear, min / mid / max builds, plus each class's set and
+  untiered kits at end gear). Measured: sustained and burst DPS, weapon-only DPS, five-target
+  DPS, mana per 1,000 damage, crowd control and debuffs on the target, healing and buffs on an
+  ally, movement and dash distance, survival against a pack, kill times at dangers 1/5/10/15/20,
+  seven bosses alone (5 seeds), group scaling 1/3/5, nine dungeons played by the resident brain
+  (parties of four, 3 worlds), loot measured against the exact chances at rings 1/10/20
+  (900,000 kills), and a residents-only economy hour (ledger per hour, 2 seeds). Every row says
+  `measured (kernel simulation, ...)` with its controller and seed. Two fast tests run by
+  default; the six measurement runs are `#[ignore]` with their commands on them. CSVs go to
+  `LOTL_BENCH_OUT` (default `target/class-bench`) and are not committed.
+- **`build_package.py --bench DIR`** copies the CSVs, notes and the page into the audit package
+  as `class_benchmarks/` and drops the "combat is formula-based" gap when they are there.
+- **Results** (first run, in docs/class-benchmarks.md): T10 mid-build DPS on one dummy runs from
+  790 (Bard) to 4,830 (Wizard). The Architect was never beaten (0 of 200 solo attempts, 0 of 15
+  in parties of 1-5, 0 of 60 Convergence runs). The Last Astronomer alone: 11 classes never
+  clear it; three players always do. Druid is the weakest against bosses alone; Bard and Druid
+  parties clear none of the four end dungeons.
+  Loot matches the exact chances (largest |z| 2.14 of 72). Residents mint no gold in an hour and
+  burn 5.75 million (weapon-upgrade fees).
+- **Found, for Austin** (not changed: measurement only): the Staff family's untiered weapon
+  (Staff of the Shattered Veil) does no damage to a lone target at 2.5 tiles while standing
+  still, its wave bolts passing around it; the Mage's Banish is never cast in dummy runs
+  (Stasis shuts the target away).

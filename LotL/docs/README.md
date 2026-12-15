@@ -27,6 +27,7 @@ own docs; the final pass checked them for consistency.
 | [client.md](client.md) | The client's screens, HUD, settings, rendering, art pipeline, audio | UI, art or sound work |
 | [operations.md](operations.md) | Building, packaging, the release workflow, the VPS, the launcher, `content.pak`, logs and backups | releasing or server work |
 | [testing-and-tools.md](testing-and-tools.md) | Tests, headless client flags, env vars, examples, `tools/*.py` | verifying a change |
+| [class-benchmarks.md](class-benchmarks.md) | Measured class benchmarks (Protocol 107 section 7): the scripted controller, the matrix, how to run it, its limits and the first run's results | reading or quoting any class, boss, dungeon, loot or economy figure as measured |
 | [dev-client.md](dev-client.md) | The dev client (`lotl-dev`): live knobs, boosts, projectile/enemy edits, realm/dungeon/player controls, `tuning.cfg` | changing balance live, or adding a knob |
 | [directive-2026-12-13.md](directive-2026-12-13.md) | Austin's full development directive: answers to the master audit, engineering rules, the 9-phase roadmap with acceptance criteria, the testing checklist | any class, combat, item, boss, economy or progression work |
 | [integration-review-2026-12-14.md](integration-review-2026-12-14.md) | Austin's phase 6-7 integration review: what must be finished and validated before phase 8, the status ladder for the audit | before any phase 6-8 work; before calling anything done |

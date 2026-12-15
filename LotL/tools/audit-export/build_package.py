@@ -1,6 +1,6 @@
 """Build the economy audit package: LotL_Economy_Audit_Package.zip.
 
-    python tools/audit-export/build_package.py [--out DIR] [--no-calc]     (from LotL/)
+    python tools/audit-export/build_package.py [--out DIR] [--no-calc] [--bench DIR]     (from LotL/)
 
 What it does, in order:
   1. Runs the exporter (exporter/, Rust, reads the game's own code and content pack) into a
@@ -15,6 +15,8 @@ What it does, in order:
   4. Builds the drop calculator (tools/drop-calc/build.py) unless --no-calc, copies it in.
   5. Writes build_info.json, economic_telemetry.json, schemas/, data_dictionary.md, icons/,
      source/, then validates everything (validation_report.md and .json) and zips it.
+  With --bench DIR, the measured class benchmarks (CSVs and notes written by
+  crates/kernel/tests/class_bench.rs) go in as class_benchmarks/ with docs/class-benchmarks.md.
 
 Nothing in the game is changed. Telemetry is never invented: with no economy.tsv given
 (--telemetry FILE), economic_telemetry.json says it is unavailable.
@@ -106,6 +108,7 @@ def main():
     ap.add_argument("--no-calc", action="store_true", help="use an existing tools/drop-calc/drop-calc.html")
     ap.add_argument("--telemetry", help="an economy.tsv from the live server (economy telemetry)")
     ap.add_argument("--tests", help="output of `cargo test --release --workspace` at this commit (integrity regression results)")
+    ap.add_argument("--bench", help="a folder of measured class benchmarks (the CSVs and notes.md written by crates/kernel/tests/class_bench.rs); copied in as class_benchmarks/ with docs/class-benchmarks.md")
     a = ap.parse_args()
     out_root = pathlib.Path(a.out)
     pkg = out_root / NAME
@@ -485,6 +488,21 @@ def main():
         md = [f"# Integrity regression test results", "", f"`cargo test --release --workspace` at this package's commit: **{tot[0]} passed, {tot[1]} failed, {tot[2]} ignored** (ignored: long-running reports run by hand; each is listed in ignored_tests.md with its command).", "", "Integrity tests: `crates/kernel/tests/economic_integrity.rs`, `asset_paths.rs` (random abuse of every gold and item path), `stress.rs` (extremes, save and reload), `persist.rs`, `server/src/market_log.rs`.", "", "```"] + res + ["```"]
         (pkg / "integrity_test_results.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     write_ignored_tests(pkg)
+    bench_files = []
+    if a.bench:
+        # Measured class benchmarks (Protocol 107 section 7): copied as written, never edited.
+        src = pathlib.Path(a.bench)
+        if not src.is_dir():
+            sys.exit(f"--bench {src}: not a folder")
+        dst = pkg / "class_benchmarks"
+        dst.mkdir()
+        for f in sorted(src.iterdir()):
+            if f.suffix in (".csv", ".md") and f.is_file():
+                shutil.copy(f, dst / f.name)
+                bench_files.append(f.name)
+        shutil.copy(LOTL / "docs" / "class-benchmarks.md", dst / "class-benchmarks.md")
+        if not any(n.endswith(".csv") for n in bench_files):
+            sys.exit(f"--bench {src}: no CSV files")
 
     telemetry = {"status": "unavailable", "reason": "No economy.tsv was supplied and the live server (play.tegridy.games) cannot be reached from the build machine. Nothing here is estimated or invented.",
                  "what_exists": {"collector": "kernel/src/econ.rs (written every 10 minutes to economy.tsv on the server)", "excludes": "tester accounts (Character.tester). Admin AD_GOLD grants are counted apart, on economy.tsv's 'admin' line (World::admin_gold, Econ::admin_gold), and the receiver becomes a tester; fixed in the stability pass, test economic_integrity.rs admin_grants_stay_out_of_player_statistics", "calendar_gold": "counted in gold_made and shown on its own in the calendar_gold column (World::login_day, Econ::calendar_gold); fixed in the stability pass, test economic_integrity.rs calendar_gold_counts_as_gold_made", "known_gaps": "none known"},
@@ -627,9 +645,10 @@ def main():
         sch = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": f.name, "description": "Inferred from this export; fields may be null where the game has no value."}
         sch.update(infer(load(f)))
         dump(schemas / (f.stem + ".schema.json"), sch)
-    for f in sorted(pkg.glob("*.csv")):
+    for f in sorted(pkg.glob("*.csv")) + sorted((pkg / "class_benchmarks").glob("*.csv")):
         hdr = next(csv.reader(io.StringIO(f.read_text(encoding="utf-8"))))
-        dump(schemas / (f.stem + ".columns.json"), {"file": f.name, "columns": hdr})
+        name = f.name if f.parent == pkg else f"class_benchmarks/{f.name}"
+        dump(schemas / (f.stem + ".columns.json"), {"file": name, "columns": hdr})
 
     # ---- validation -----------------------------------------------------------------------
     checks, missing = [], []
@@ -704,9 +723,18 @@ def main():
         {"section": "12 monetization", "what": "Membership, premium calendar, cash premium pass, cosmetic store", "why": "proposals only", "fix": "listed as unimplemented in store_config.json"},
         {"section": "9 gold", "what": "Daily-gold knob pays residents only", "why": "code finding 2 (calendar and admin telemetry were fixed in the stability pass)", "fix": "for Austin's decision; not changed here"},
         {"section": "10 market", "what": "No real trading history yet", "why": "history files exist since the stability pass but no server has run this build", "fix": "collect market-trades.tsv and market-prices.tsv after a play test"},
-        {"section": "6 encounters", "what": "Measured clear times exist for some dungeons only", "why": "measured runs cover the dungeons named in encounter_benchmarks.csv; the rest are theoretical", "fix": "more bot runs"},
-        {"section": "5 combat", "what": "Combat benchmarks are formula-based", "why": "reference character at level-20 stat caps, no gear stats; group, crowd control and support values are described, not measured", "fix": "measured runs with real loadouts"},
     ]
+    if bench_files:
+        rows = sum(max(0, len((pkg / "class_benchmarks" / n).read_text(encoding="utf-8").splitlines()) - 1) for n in bench_files if n.endswith(".csv"))
+        check("Measured class benchmarks included", True, f"class_benchmarks/: {len(bench_files)} files, {rows} CSV rows, every row labelled with how it was measured (kernel simulation, controller, seed); combat_benchmarks.csv stays the formula-based reference beside it")
+        missing += [
+            {"section": "5/6 combat and encounters", "what": "Measured benchmarks use a scripted controller, not human play", "why": "class_benchmarks/ is measured in the kernel with a fixed policy (and the resident brain for dungeon clears); no network; see class_benchmarks/notes.md for what is not measured", "fix": "player telemetry once a play test runs"},
+        ]
+    else:
+        missing += [
+            {"section": "6 encounters", "what": "Measured clear times exist for some dungeons only", "why": "measured runs cover the dungeons named in encounter_benchmarks.csv; the rest are theoretical", "fix": "more bot runs, or build with --bench (crates/kernel/tests/class_bench.rs)"},
+            {"section": "5 combat", "what": "Combat benchmarks are formula-based", "why": "reference character at level-20 stat caps, no gear stats; group, crowd control and support values are described, not measured", "fix": "build with --bench DIR (measured runs: crates/kernel/tests/class_bench.rs)"},
+        ]
     if icon_missing:
         missing.append({"section": "2 items", "what": "Some items have no art", "why": f"{len(icon_missing)} non-retired items fall back to a painted icon (pet eggs are not counted: the client draws them from the pet art)", "fix": "art"})
     if nosrc:
