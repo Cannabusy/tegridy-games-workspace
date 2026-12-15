@@ -45,7 +45,7 @@ NAME = "LotL_Economy_Audit_Package"
 TEST_SERVER = {
     "commit": "bc14a3f",
     "protocol": 121,
-    "deployed_at": "PENDING",
+    "deployed_at": "2026-12-15T23:29:45Z",
     "source": "GitHub Actions run 49665939781 of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
     "title": "S55: regression totals in the client smoothness doc and HANDOFF",
 }
