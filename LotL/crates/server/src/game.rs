@@ -861,6 +861,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             }
         }
 
+        let t4b = Instant::now();
+
         // Friends: every few seconds, who is on where; whispers from other worlds twice a second.
         let full = h.world.tick % (TICK_HZ * 3) == 0 || std::mem::take(&mut social_due);
         let half = h.world.tick % (TICK_HZ / 2) == 0;
@@ -1040,8 +1042,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if (total > SLOW_TICK_MS || gap_ms > SLOW_GAP_MS) && slow_logged < SLOW_LOG_MAX {
             slow_logged += 1;
             let line = format!(
-                "slow tick {}: {:.0} ms of work (input {:.0}, sim {:.0}, brains {:.0}, frame {:.0}, status+friends {:.0}, save {:.0}), {:.0} ms since the last tick began, {} players, {} monsters",
-                h.world.tick, total, ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t5, t6), gap_ms, accounts.len(), h.world.monsters.len()
+                "slow tick {}: {:.0} ms of work (input {:.0}, sim {:.0}, brains {:.0}, frame {:.0}, status+friends {:.0} (of which friends {:.0}), save {:.0}), {:.0} ms since the last tick began, {} players, {} monsters",
+                h.world.tick, total, ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t4b, t5), ms(t5, t6), gap_ms, accounts.len(), h.world.monsters.len()
             );
             println!("  {line}");
             use std::io::Write;

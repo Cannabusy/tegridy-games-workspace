@@ -26,6 +26,7 @@ mod net;
 mod persist;
 mod petframe;
 mod reports;
+mod sidedisk;
 mod social;
 mod store;
 mod users;

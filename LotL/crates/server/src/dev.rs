@@ -250,3 +250,62 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+mod pause_probe {
+    use super::*;
+    use std::time::Instant;
+
+    /// Times each piece of the status+friends phase on its own (run by hand:
+    /// `cargo test --release -p lw-server pause_probe -- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn status_friends_pieces() {
+        let dir = std::env::temp_dir().join("lotl-pause-probe");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let base = Arc::new(Content::shipped());
+        let mut w = World::new(lw_kernel::config::WorldConfig::for_seats(5, 8), base.clone());
+        let mut a = LiveStore::open(&dir, base.clone());
+        let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.0;
+        // 1. live.tick with nothing changed.
+        let t = Instant::now();
+        for _ in 0..100 {
+            a.tick(&mut w);
+        }
+        println!("live.tick, no change: {:.3} ms each", ms(t) / 100.0);
+        // 2. install alone (a changed tuning file or an ended boost).
+        let t = Instant::now();
+        a.install(&mut w);
+        println!("install (content rebuilt): {:.1} ms", ms(t));
+        // 3. A boost that ends: expire, save, bump, install.
+        a.live.tune.boost[0] = (200, 1);
+        let t = Instant::now();
+        let (news, changed) = a.tick(&mut w);
+        println!("live.tick, boost ended: {:.1} ms (changed {changed}, {:?})", ms(t), news);
+        // 4. Another world wrote the file: read + install.
+        a.live.tune.boost[1] = (200, unix_now() + 3600);
+        a.save();
+        let mut b = LiveStore::open(&dir, base.clone());
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        a.live.tune.boost[1] = (0, 0);
+        a.save();
+        let t = Instant::now();
+        let (_, changed) = b.tick(&mut w);
+        println!("live.tick, file changed by another world: {:.1} ms (changed {changed})", ms(t));
+        // 5. Social and clans with 2 worlds' presence files and 50 friends lists.
+        let mut s = crate::social::Social::new(dir.clone(), "probe");
+        let mut c = crate::clans::Clans::new(dir.clone(), "probe");
+        std::fs::write(dir.join("presence").join("other.tsv"), "#world\tother\nbob\tBob\n").unwrap();
+        let online: Vec<crate::social::Online> = (0..50).map(|i| crate::social::Online { account: format!("acc{i}"), name: format!("Acc{i}"), ch: i, class: 0 }).collect();
+        let t = Instant::now();
+        for _ in 0..100 {
+            s.mail(&online);
+            s.refresh(&online);
+            c.mail(&online);
+            c.refresh(&online, &s);
+        }
+        println!("social+clans mail+refresh, 50 online: {:.3} ms each", ms(t) / 100.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

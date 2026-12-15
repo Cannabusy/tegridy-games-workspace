@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use crate::sidedisk::{Job, News, SideDisk};
 use crate::social::{Online, Out, Social};
 use lw_protocol::chat::{clan_name_ok, encode_line, ClanView, Friend, CLAN_MAX, CLAN_NAME_MAX, CLAN_NAME_MIN, FRIEND_AWAY, FRIEND_HERE, FRIEND_OFF, KIND_CLAN, KIND_NOTICE, NOBODY, RANK_LEADER, RANK_MEMBER, RANK_NAMES, RANK_OFFICER};
 
@@ -90,6 +91,16 @@ pub struct Clans {
     /// The view last sent to each character, so only changes go out.
     sent: HashMap<u32, Vec<u8>>,
     mail_n: u64,
+    /// The disk work (`sidedisk.rs`): the game thread reads the clans folder and the clan
+    /// mail through it, a scan or a mail read at a time, and writes through it.
+    disk: SideDisk,
+    scans_sent: u64,
+    waiting_scan: bool,
+    waiting_mail: bool,
+    mail_in: Vec<String>,
+    /// Clans changed here, by the last scan asked for before the change: a scan that old
+    /// may not have seen it, so its view of that clan is not taken.
+    dirty: HashMap<String, u64>,
 }
 
 impl Clans {
@@ -98,13 +109,76 @@ impl Clans {
         let (dir, mail) = (accounts.join("clans"), accounts.join("clanmail"));
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::create_dir_all(mail.join(&slug));
-        let mut c = Clans { dir, mail, world: world.to_string(), slug, cache: HashMap::new(), sent: HashMap::new(), mail_n: 0 };
-        c.scan();
+        let mut c = Clans {
+            dir,
+            mail,
+            world: world.to_string(),
+            slug,
+            cache: HashMap::new(),
+            sent: HashMap::new(),
+            mail_n: 0,
+            disk: SideDisk::start("clans"),
+            scans_sent: 0,
+            waiting_scan: false,
+            waiting_mail: false,
+            mail_in: Vec::new(),
+            dirty: HashMap::new(),
+        };
+        // At start, on the spot: nobody plays yet.
+        c.read_all();
         c
     }
 
-    /// Read the clans folder again: new clans, changed ones, gone ones.
+    /// Take in what the disk thread has read of the clans folder and clan mail, and ask for
+    /// the next scan. Never waits: the clans are as of the last scan that came back.
     fn scan(&mut self) {
+        for n in self.disk.news() {
+            match n {
+                News::Scan { seq, changed, seen } => {
+                    self.waiting_scan = false;
+                    let fresh = |dirty: &HashMap<String, u64>, slug: &str| dirty.get(slug).is_none_or(|&d| seq > d);
+                    for (slug, body) in changed {
+                        if !fresh(&self.dirty, &slug) {
+                            continue;
+                        }
+                        match body.as_deref().and_then(Clan::parse) {
+                            Some(clan) => {
+                                self.cache.insert(slug, (None, clan));
+                            }
+                            None => {
+                                self.cache.remove(&slug);
+                            }
+                        }
+                    }
+                    let dirty = &self.dirty;
+                    self.cache.retain(|k, _| seen.contains(k) || !fresh(dirty, k));
+                    self.dirty.retain(|_, d| seq <= *d);
+                }
+                News::Mail(bodies) => {
+                    self.waiting_mail = false;
+                    self.mail_in.extend(bodies);
+                }
+                _ => {}
+            }
+        }
+        if !self.waiting_scan {
+            self.waiting_scan = true;
+            self.scans_sent += 1;
+            self.disk.send(Job::Scan { dir: self.dir.clone(), seq: self.scans_sent });
+        }
+    }
+
+    /// Tests: wait for the disk thread, then take in what it read.
+    #[cfg(test)]
+    pub fn settle(&mut self) {
+        self.disk.settle();
+        self.scan();
+        self.disk.settle();
+        self.scan();
+    }
+
+    /// Read the whole clans folder on the spot (at start only).
+    fn read_all(&mut self) {
         let Ok(dir) = std::fs::read_dir(&self.dir) else { return };
         let mut seen = Vec::new();
         for e in dir.flatten() {
@@ -132,11 +206,9 @@ impl Clans {
 
     fn save(&mut self, slug: &str, clan: Clan) {
         let path = self.dir.join(format!("{slug}.tsv"));
-        let tmp = path.with_extension("tmp");
-        if std::fs::write(&tmp, clan.body()).and_then(|_| std::fs::rename(&tmp, &path)).is_ok() {
-            let stamp = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-            self.cache.insert(slug.to_string(), (stamp, clan));
-        }
+        self.disk.send(Job::Write { path, body: clan.body() });
+        self.dirty.insert(slug.to_string(), self.scans_sent);
+        self.cache.insert(slug.to_string(), (None, clan));
     }
 
     /// A character was renamed by an admin: its clan membership and invites follow it.
@@ -155,7 +227,8 @@ impl Clans {
     }
 
     fn disband(&mut self, slug: &str) {
-        let _ = std::fs::remove_file(self.dir.join(format!("{slug}.tsv")));
+        self.disk.send(Job::Remove(self.dir.join(format!("{slug}.tsv"))));
+        self.dirty.insert(slug.to_string(), self.scans_sent);
         self.cache.remove(slug);
     }
 
@@ -193,9 +266,8 @@ impl Clans {
             let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
             let tmp = folder.join(format!("{}-{}-{}.tmp", self.slug, stamp, self.mail_n));
             let body = format!("{slug}\t{kind}\t{class}\t{from}\t{}", text.replace(['\t', '\n'], " "));
-            if std::fs::create_dir_all(&folder).and_then(|_| std::fs::write(&tmp, body)).is_ok() {
-                let _ = std::fs::rename(&tmp, tmp.with_extension("msg"));
-            }
+            let to = tmp.with_extension("msg");
+            self.disk.send(Job::WriteAs { tmp, to, body });
         }
         out
     }
@@ -203,15 +275,12 @@ impl Clans {
     /// Clan lines from other worlds for members here.
     pub fn mail(&mut self, online: &[Online]) -> Out {
         let mut out = Vec::new();
-        let Ok(dir) = std::fs::read_dir(self.mail.join(&self.slug)) else { return out };
-        let files: Vec<PathBuf> = dir.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "msg")).collect();
-        if files.is_empty() {
-            return out;
-        }
         self.scan();
-        for path in files {
-            let body = std::fs::read_to_string(&path).unwrap_or_default();
-            let _ = std::fs::remove_file(&path);
+        if !self.waiting_mail {
+            self.waiting_mail = true;
+            self.disk.send(Job::Mail { dir: self.mail.join(&self.slug) });
+        }
+        for body in std::mem::take(&mut self.mail_in) {
             let f: Vec<&str> = body.splitn(5, '\t').collect();
             let [slug, kind, class, from, text] = f[..] else { continue };
             let Some((_, clan)) = self.cache.get(slug) else { continue };
@@ -489,10 +558,12 @@ mod tests {
         let c2 = &clans.cache["iron-wolves"].1;
         assert_eq!((c2.members.len(), c2.rank("Bob")), (1, Some(RANK_LEADER)));
         // Another world reading the same folder sees the same clan.
+        clans.settle();
         let other = Clans::new(dir.clone(), "World 2");
         assert!(other.of("bob").is_some());
         // The last member leaving ends the clan.
         clans.command(&b, "leave", "", &online, &social);
+        clans.settle();
         assert!(clans.cache.is_empty() && !dir.join("clans/iron-wolves.tsv").exists());
         let _ = c;
         let _ = std::fs::remove_dir_all(&dir);

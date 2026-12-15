@@ -9,9 +9,16 @@
 //!   file not touched for a while is a world that has stopped.
 //! * `mail/<world>/<n>.msg`: whispers for players on that world, one file each, written
 //!   whole and then renamed into place so the reader never sees half of one.
+//!
+//! The game thread never touches these files itself in the regular refreshes: the reading and
+//! writing is done by a thread of its own (`sidedisk.rs`), and what it read is picked up on a
+//! later refresh. Admin renames and the account-name check of `/add` and `/ignore` still read
+//! on the spot (rare, and only on a request).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+
+use crate::sidedisk::{Job, News, SideDisk};
 use std::time::{Duration, SystemTime};
 
 use lw_protocol::chat::{encode_friends, encode_ignores, encode_line, Friend, IGNORE_MAX, FRIEND_AWAY, FRIEND_HERE, FRIEND_OFF, FRIENDS_MAX, KIND_FROM, KIND_NOTICE, KIND_TO, NOBODY};
@@ -42,7 +49,19 @@ pub struct Social {
     ignores: HashMap<String, Vec<String>>,
     sent_ignores: HashMap<u32, Vec<u8>>,
     mail_n: u64,
+    disk: SideDisk,
+    /// Whispers from other worlds read by the disk thread, not yet handed out.
+    mail_in: Vec<String>,
+    /// A presence round or a mail read is out with the disk thread.
+    waiting_presence: bool,
+    waiting_mail: bool,
+    /// Lists asked of the disk thread: (LIST_FRIENDS or LIST_IGNORE, account).
+    loading: HashSet<(u8, String)>,
 }
+
+const LIST_FRIENDS: u8 = 0;
+const LIST_IGNORE: u8 = 1;
+
 
 /// What the game thread should send: (to this character or everyone, message).
 pub type Out = Vec<(u32, Vec<u8>)>;
@@ -54,7 +73,22 @@ impl Social {
             let _ = std::fs::create_dir_all(dir.join(sub));
         }
         let _ = std::fs::create_dir_all(dir.join("mail").join(&slug));
-        Social { dir, world: world.to_string(), slug, lists: HashMap::new(), sent: HashMap::new(), away: HashMap::new(), ignores: HashMap::new(), sent_ignores: HashMap::new(), mail_n: 0 }
+        Social {
+            dir,
+            world: world.to_string(),
+            slug,
+            lists: HashMap::new(),
+            sent: HashMap::new(),
+            away: HashMap::new(),
+            ignores: HashMap::new(),
+            sent_ignores: HashMap::new(),
+            mail_n: 0,
+            disk: SideDisk::start("friends"),
+            mail_in: Vec::new(),
+            waiting_presence: false,
+            waiting_mail: false,
+            loading: HashSet::new(),
+        }
     }
 
     fn list_path(&self, account: &str) -> PathBuf {
@@ -71,7 +105,72 @@ impl Social {
 
     fn save(&mut self, account: &str) {
         let body: String = self.list(account).iter().map(|n| format!("{n}\n")).collect();
-        let _ = std::fs::write(self.list_path(account), body);
+        self.disk.send(Job::Write { path: self.list_path(account), body });
+    }
+
+    fn ignore_path(&self, account: &str) -> PathBuf {
+        self.dir.join("ignore").join(format!("{}.txt", crate::worlds::slug(account)))
+    }
+
+    /// Take in what the disk thread has read: other worlds' presence, mail, lists.
+    fn pump(&mut self) {
+        for n in self.disk.news() {
+            match n {
+                News::Presence(files) => {
+                    self.waiting_presence = false;
+                    self.away.clear();
+                    for (slug, body) in files {
+                        // The world's own name is on its first line.
+                        let mut lines = body.lines();
+                        let world = lines.next().and_then(|l| l.strip_prefix("#world\t")).unwrap_or(&slug).to_string();
+                        for l in lines {
+                            if let Some((account, name)) = l.split_once('\t') {
+                                self.away.insert(account.to_string(), (name.to_string(), world.clone()));
+                            }
+                        }
+                    }
+                }
+                News::Mail(bodies) => {
+                    self.waiting_mail = false;
+                    self.mail_in.extend(bodies);
+                }
+                News::Loaded(kind, account, body) => {
+                    self.loading.remove(&(kind, account.clone()));
+                    let max = if kind == LIST_FRIENDS { FRIENDS_MAX } else { IGNORE_MAX };
+                    let names: Vec<String> = body.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).take(max).collect();
+                    // A list already read on the spot (a request came first) is newer.
+                    let map = if kind == LIST_FRIENDS { &mut self.lists } else { &mut self.ignores };
+                    map.entry(account).or_insert(names);
+                }
+                News::Scan { .. } => {}
+            }
+        }
+    }
+
+    /// Ask the disk thread for the lists of anyone online not read yet. True if all are in.
+    fn preload(&mut self, online: &[Online]) -> bool {
+        let mut all = true;
+        for o in online {
+            for kind in [LIST_FRIENDS, LIST_IGNORE] {
+                let have = if kind == LIST_FRIENDS { self.lists.contains_key(&o.account) } else { self.ignores.contains_key(&o.account) };
+                if have {
+                    continue;
+                }
+                all = false;
+                if self.loading.insert((kind, o.account.clone())) {
+                    let path = if kind == LIST_FRIENDS { self.list_path(&o.account) } else { self.ignore_path(&o.account) };
+                    self.disk.send(Job::Load { path, kind, key: o.account.clone() });
+                }
+            }
+        }
+        all
+    }
+
+    /// Tests: wait for the disk thread, then take in what it read.
+    #[cfg(test)]
+    pub fn settle(&mut self) {
+        self.disk.settle();
+        self.pump();
     }
 
     /// A character was renamed by an admin: put the new name in every friends and ignore list
@@ -124,7 +223,7 @@ impl Social {
 
     fn ignore_list(&mut self, account: &str) -> &mut Vec<String> {
         if !self.ignores.contains_key(account) {
-            let path = self.dir.join("ignore").join(format!("{}.txt", crate::worlds::slug(account)));
+            let path = self.ignore_path(account);
             let names = std::fs::read_to_string(path).unwrap_or_default().lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).take(IGNORE_MAX).collect();
             self.ignores.insert(account.to_string(), names);
         }
@@ -153,7 +252,7 @@ impl Social {
             }
         };
         let body: String = self.ignore_list(&who.account).iter().map(|n| format!("{n}\n")).collect();
-        let _ = std::fs::write(self.dir.join("ignore").join(format!("{}.txt", crate::worlds::slug(&who.account))), body);
+        self.disk.send(Job::Write { path: self.ignore_path(&who.account), body });
         let list = self.ignore_list(&who.account).clone();
         let bytes = encode_ignores(&list);
         self.sent_ignores.insert(who.ch, bytes.clone());
@@ -210,33 +309,39 @@ impl Social {
             let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
             let tmp = folder.join(format!("{}-{}-{}.tmp", self.slug, stamp, self.mail_n));
             let body = format!("{}\t{}\t{}\t{}\t{}", to_name.to_ascii_lowercase(), who.name, who.class, self.world, text.replace(['\t', '\n'], " "));
-            if std::fs::write(&tmp, body).is_ok() && std::fs::rename(&tmp, tmp.with_extension("msg")).is_ok() {
-                return vec![(who.ch, encode_line(KIND_TO, 0, NOBODY, &to_name, text))];
-            }
+            let to = tmp.with_extension("msg");
+            self.disk.send(Job::WriteAs { tmp, to, body });
+            return vec![(who.ch, encode_line(KIND_TO, 0, NOBODY, &to_name, text))];
         }
         vec![(who.ch, encode_line(KIND_NOTICE, 0, NOBODY, "", &format!("{name} is not online.")))]
     }
 
     /// Whispers from other worlds for players here.
     pub fn mail(&mut self, online: &[Online]) -> Out {
+        self.pump();
+        if !self.waiting_mail {
+            self.waiting_mail = true;
+            self.disk.send(Job::Mail { dir: self.dir.join("mail").join(&self.slug) });
+        }
+        self.preload(online);
         let mut out = Vec::new();
-        let Ok(dir) = std::fs::read_dir(self.dir.join("mail").join(&self.slug)) else { return out };
-        for e in dir.flatten() {
-            let path = e.path();
-            if path.extension().is_none_or(|x| x != "msg") {
-                continue;
-            }
-            let body = std::fs::read_to_string(&path).unwrap_or_default();
-            let _ = std::fs::remove_file(&path);
+        let mut later = Vec::new();
+        for body in std::mem::take(&mut self.mail_in) {
             let f: Vec<&str> = body.splitn(5, '\t').collect();
             let [to, from, class, _world, text] = f[..] else { continue };
             if let Some(o) = online.iter().find(|o| o.account == to) {
+                // Their ignore list is still being read: hand this one out next time.
+                if !self.ignores.contains_key(&o.account) {
+                    later.push(body.clone());
+                    continue;
+                }
                 if self.ignores(&o.account.clone(), from) {
                     continue;
                 }
                 out.push((o.ch, encode_line(KIND_FROM, class.parse().unwrap_or(0), NOBODY, from, text)));
             }
         }
+        self.mail_in = later;
         out
     }
 
@@ -244,33 +349,20 @@ impl Social {
     /// list that has changed.
     pub fn refresh(&mut self, online: &[Online]) -> Out {
         // Ours: the world's name first, then account and name a line.
-        let me = format!("#world\t{}\n{}", self.world, online.iter().map(|o| format!("{}\t{}\n", o.account, o.name)).collect::<String>());
-        let _ = std::fs::write(self.dir.join("presence").join(format!("{}.tsv", self.slug)), me);
-        self.away.clear();
-        if let Ok(dir) = std::fs::read_dir(self.dir.join("presence")) {
-            for e in dir.flatten() {
-                let path = e.path();
-                let Some(slug) = path.file_stem().and_then(|s| s.to_str()).map(String::from) else { continue };
-                let fresh = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age < STALE);
-                if slug == self.slug || !fresh {
-                    continue;
-                }
-                let body = std::fs::read_to_string(&path).unwrap_or_default();
-                // The world's own name is on its first line.
-                let mut lines = body.lines();
-                let world = lines.next().and_then(|l| l.strip_prefix("#world\t")).unwrap_or(&slug).to_string();
-                for l in lines {
-                    if let Some((account, name)) = l.split_once('\t') {
-                        self.away.insert(account.to_string(), (name.to_string(), world.clone()));
-                    }
-                }
-            }
+        // Who is on elsewhere comes from the last round; this one is handed over for later.
+        self.pump();
+        if !self.waiting_presence {
+            self.waiting_presence = true;
+            let body = format!("#world\t{}\n{}", self.world, online.iter().map(|o| format!("{}\t{}\n", o.account, o.name)).collect::<String>());
+            self.disk.send(Job::Presence { dir: self.dir.join("presence"), me: self.slug.clone(), body, stale: STALE });
         }
+        self.preload(online);
 
         let mut out = Vec::new();
         let here: HashMap<&str, &Online> = online.iter().map(|o| (o.account.as_str(), o)).collect();
         for o in online {
-            let names = self.list(&o.account).clone();
+            // Lists still being read go out on a later refresh.
+            let Some(names) = self.lists.get(&o.account).cloned() else { continue };
             let list: Vec<Friend> = names
                 .into_iter()
                 .map(|name| {
@@ -293,7 +385,7 @@ impl Social {
         self.sent.retain(|ch, _| online.iter().any(|o| o.ch == *ch));
         for o in online {
             if !self.sent_ignores.contains_key(&o.ch) {
-                let list = self.ignore_list(&o.account).clone();
+                let Some(list) = self.ignores.get(&o.account).cloned() else { continue };
                 let bytes = encode_ignores(&list);
                 self.sent_ignores.insert(o.ch, bytes.clone());
                 out.push((o.ch, bytes));
@@ -321,4 +413,71 @@ pub fn resident_name(seed: u64) -> String {
         name.push_str(B[next(B.len())]);
     }
     name
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lw_protocol::chat::decode_line;
+    use std::time::Instant;
+
+    fn on(name: &str, ch: u32) -> Online {
+        Online { account: name.to_ascii_lowercase(), name: name.into(), ch, class: 0 }
+    }
+
+    /// Two worlds on one folder: presence, friends and whispers go through the disk thread,
+    /// and arrive a refresh later.
+    #[test]
+    fn friends_and_whispers_between_worlds() {
+        let dir = std::env::temp_dir().join(format!("lotl-social-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("users.tsv"), "user=Austin\tpass=x\nuser=Bob\tpass=x\n").unwrap();
+        let (mut w1, mut w2) = (Social::new(dir.clone(), "World 1"), Social::new(dir.clone(), "World 2"));
+        let (a, b) = (vec![on("Austin", 1)], vec![on("Bob", 7)]);
+        // First refresh hands the presence over; the lists are read meanwhile.
+        w1.refresh(&a);
+        w2.refresh(&b);
+        w1.settle();
+        w2.settle();
+        w1.refresh(&a);
+        w2.refresh(&b);
+        w1.settle();
+        assert_eq!(w1.world_of("bob").as_deref(), Some("World 2"));
+        let out = w1.change(&a[0], "bob", true, &a);
+        assert!(out.iter().filter_map(|(_, m)| decode_line(m)).any(|l| l.text.contains("Bob added")));
+        w1.settle();
+        assert_eq!(std::fs::read_to_string(dir.join("friends/austin.txt")).unwrap(), "Bob\n");
+        // A whisper to Bob on World 2 is mail, read there on its next mail round.
+        w1.whisper(&a[0], "Bob", "hi", &a);
+        w1.settle();
+        w2.mail(&b);
+        w2.settle();
+        let got = w2.mail(&b);
+        assert_eq!(got.iter().filter_map(|(to, m)| (*to == 7).then(|| decode_line(m)).flatten()).map(|l| l.text).collect::<Vec<_>>(), vec!["hi".to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The disk stopping for two seconds (as the test server's did for 0.65 and 1.1 s) does
+    /// not stop the refreshes: they hand work over and return.
+    #[test]
+    fn a_stuck_disk_does_not_hold_the_game() {
+        let dir = std::env::temp_dir().join(format!("lotl-social-stall-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = Social::new(dir.clone(), "World 1");
+        let online: Vec<Online> = (0..50).map(|i| on(&format!("P{i}"), i)).collect();
+        s.refresh(&online);
+        s.settle();
+        s.disk.send(Job::Stall(Duration::from_secs(2)));
+        let t = Instant::now();
+        for _ in 0..20 {
+            s.mail(&online);
+            s.refresh(&online);
+        }
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        assert!(ms < 200.0, "20 refreshes took {ms:.0} ms with the disk stuck");
+        s.settle();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
