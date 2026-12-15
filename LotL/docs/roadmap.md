@@ -348,6 +348,11 @@ layers and per-item guide overrides (none set), the Market price limit raised to
 limit, residents' economy and abuse telemetry logged apart from players; reports only for plain
 listings, the gold generation model and monetization (economy.md, economy-config.md). Prices,
 the guide band, normalization, resident buying and gold issuance wait for Austin.
+**Benchmark method and encounters (S53, 2026-12-15, branch `p119/bench`):** harness only. Survival
+and kill rows remeasured inside the leash with engaged time, threat target, a Stasis rule and a
+dodging variant; Convergence trash and Demon Pit investigated by enemy
+([benchmark-method-and-encounters.md](benchmark-method-and-encounters.md)). No nerf or rebalance;
+the Abyss stages are still unmeasured.
 
 ## Planned (suggested order, not all approved by Austin)
 

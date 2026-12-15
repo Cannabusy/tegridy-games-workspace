@@ -3882,3 +3882,33 @@ only where the directive approved it; everything else is a report or an OFF cand
   build_package.py copies the three reports, exporter writes `value_cap_default_worths`.
 - **Protocol**: 120 (`MAX_PRICE` is shared and checked on the wire's offer path; items.json
   gains a field).
+
+## Benchmark method, Convergence and Demon Pit (S53, 2026-12-15)
+
+Austin's directive 2026-12-15 19:33 UTC §2. Branch `p119/bench` (from `p119/stability`).
+**Test code and docs only; live game behaviour unchanged** (no content, kernel, price, drop or
+item change; candidate loot and Formula C untouched).
+
+- **Harness** (`kernel/tests/class_bench.rs`): `Method` (Old / Bound / Rules / Dodge),
+  `survival_s53`, `kills_s53`, ignored test `class_survival_kills_s53`, fast test
+  `s53_survival_stays_in_the_leash`. `Policy` gained `bound` and `rules` (both off in the old
+  constants, so every earlier measurement is unchanged; the old survival rows rerun identically,
+  220/220). Leash bound 15 tiles from the start; engaged-time rows; threat target; Stasis/Banish
+  never on the enemy being killed; human-like dodge variant.
+- **Shared dodge**: `kernel/tests/bench_dodge/mod.rs`, moved unchanged from
+  `combat_investigation.rs` (which now uses it).
+- **Encounters** (`combat_investigation.rs` `encounters_s53`): six standard parties, encounter
+  benchmark seeds, brain / human-like / perfect dodge / lower-danger counterfactual; hits
+  attributed by enemy. Brain rows repeat the encounter benchmark exactly.
+- **Findings**: the old survival ranking was mostly the leash (engaged 72% to 93%; survived
+  120 s 115 to 63 of 220); dodging cuts damage per engaged second 15% on average; Druid and Bard
+  stay weakest when held in the fight. Convergence: perfect dodge 19/30, danger-13
+  counterfactual 18/30, human-like overlay 2/30, trash and Arbiter ~75% of killing blows.
+  Demon Pit: demon-spawn fires the Demon Lord's own attacks (7.9 bullets/s, 756 dmg/s on the
+  row), 178 of 212 killing blows; perfect dodge 29/30, danger 4 28/30.
+- **Outputs**: `/home/claude/bench-s53/` (machine-local; fdbfb36 folder plus S53 files).
+- **Not done**: Abyss stages benchmark (needs a realm-collapse harness); a route-planning
+  human-like controller for Convergence.
+- **Docs**: new benchmark-method-and-encounters.md; class-benchmarks.md (S53 section, old leash
+  text marked superseded), combat-investigation.md, README.md, roadmap.md,
+  consolidated-requirements.md (S53), HANDOFF-P119.md.

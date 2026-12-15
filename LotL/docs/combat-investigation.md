@@ -297,6 +297,10 @@ cargo test --release -p lw-kernel --test combat_investigation <name> -- --ignore
 | `bard_party` | Party damage added by a fourth member |
 | `class_bosses` | Druid, Bard, Summoner, Assassin, Death Knight and others against the four end bosses, with dodging |
 | `summoner_dungeons`, `druid_bard_dungeons` | Dungeon consistency by style, 8 shared seeds |
+| `encounters_s53` | S53: Convergence and Demon Pit, standard parties, brain with and without dodges, by enemy ([benchmark-method-and-encounters.md](benchmark-method-and-encounters.md)) |
+
+Since S53 the skilled controller's `Skill`, bullet tracks, `move_danger` and `dodge` live in
+`tests/bench_dodge/` (moved unchanged), shared with `class_bench.rs`.
 
 - **Output:** each test prints its tables and writes a CSV to `LOTL_INV_OUT` (default
   `target/combat-investigation`).

@@ -114,7 +114,8 @@ and this page in the audit package as `class_benchmarks/`.
   policy does not make (a step to safety, a well-placed device, Stasis on the right enemy) reads
   weaker here than in good hands, and one that does well standing and shooting reads stronger.
 - **No network.** Kernel only: no latency, no client prediction, no packet loss.
-- **The survival pack is leashed out of the fight much of the time** (found 2026-12-15,
+- *(Superseded 2026-12-15 by S53, see "Corrected method (S53)" below; kept as written.)*
+  **The survival pack is leashed out of the fight much of the time** (found 2026-12-15,
   [unique-utility.md](unique-utility.md) section 4.2 and finding 10). The pack keeps the spot it
   was spawned at as its home, and the controller backs away without limit, drifting about 25
   tiles: the leash (`LEASH` 16 plus sight 9). The pack then walks home, so it fights only about
@@ -140,6 +141,29 @@ and this page in the audit package as `class_benchmarks/`.
   the exact mean wait). Hours would need a kill rate for a real player: a projection, not given.
 
 `notes.md`, written beside the CSVs, lists the same limits.
+
+## Corrected method (S53, 2026-12-15)
+
+The survival and kill-time rows were measured again with a corrected method
+(`class_survival_kills_s53`; full write-up, old against new per class, and what was a
+controller limit: [benchmark-method-and-encounters.md](benchmark-method-and-encounters.md)).
+Harness only; the game is unchanged. The old method is kept word for word and its survival
+rows rerun identically (220 of 220).
+
+- **Leash bound**: the controller stays within 15 tiles of where it started, so it is never
+  more than 24 tiles from a pack home (inside `LEASH` 16 + sight 9). Pack engagement rose from
+  72% to 93% on average; casters from 33-38% to 93-100%.
+- **Engaged time** reported: `engaged_s`, `pack_engaged_pct`, `target_losses`,
+  `damage_taken_per_engaged_s`.
+- **Target**: hurtable, then attacking this character, then nearest (was: nearest).
+- **Stasis and Banish** never on the enemy being killed: at another enemy in reach, or alone
+  below half health (was: whenever ready).
+- **Dodging variant**: the same with combat-investigation's human-like dodge
+  (`bench_dodge/`, 266 ms).
+
+New metric names end in `_s53_bound`, `_s53` or `_s53_dodge`; the earlier names keep their
+earlier meaning. The "Limits" bullet on the leash above is superseded: the old survival
+ranking (casters surviving 120 s) was mostly the leash. Kill times hardly moved.
 
 ## Results (first full run)
 
