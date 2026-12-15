@@ -271,6 +271,18 @@ impl Finish {
     }
 }
 
+/// A finish in words, for tools and exports: `auto`, `plain`, `rolled <profile>, <enchants>`
+/// or `fixed <rarity>, <enchants>`.
+pub fn finish_words(f: Finish) -> String {
+    let en = |e: Enchants| ENCHANTS.iter().find(|(_, x)| *x == e).map_or("?", |(n, _)| n);
+    match f {
+        Finish::Auto => "auto".into(),
+        Finish::Plain => "plain".into(),
+        Finish::Rolled(q, e) => format!("rolled {}, enchants {}", QUALITIES.iter().find(|(_, x)| *x == q).map_or_else(|| format!("{:?} from {}", q.odds, q.least), |(n, _)| n.to_string()), en(e)),
+        Finish::Fixed(r, e) => format!("fixed {}, enchants {}", item::RARITY_NAMES[(r as usize).min(4)], en(e)),
+    }
+}
+
 // ---- Configurations ----------------------------------------------------------------------
 //
 // Austin's "Protocol 107 Completion Review" §2-3 (2026-12-15). A loot configuration is data: a

@@ -20,7 +20,7 @@
 | seasonal | 0 | a holiday season; fixed identity |
 | megarare | 0 | exceptional drops, each set on its own |
 | crafted-exclusive | 0 | only made at the Forge |
-| legacy | 3 | no source today |
+| legacy | 3 | no source today (a retired family's piece, still loading from old saves) |
 
 A class is **assigned** (by intent: `acquisition::ASSIGNED`) or **derived** from the sources an item has today (`acquisition::class_of`): in the general pool, general; else a region pool, regional; an event pool, event; an exceptional pool, megarare; a dungeon pool or a row left by a monster that is not a boss, dungeon; rows or pools of bosses only, boss-exclusive; a recipe only, crafted-exclusive; nothing, legacy. An item assigned any class but general is kept out of the general pool.
 
@@ -32,18 +32,15 @@ A class is **assigned** (by intent: `acquisition::ASSIGNED`) or **derived** from
 - **Recipe**: no chance; learnt from kills of a boss or from a plan, then made at the Forge for its cost. Every Untiered item can also be bought from another player on the Market (it moves a copy, it makes none); that is not listed per item.
 - **General pool share**: the item's share of all general-pool Untiered drops, before 2026-12-15 (the six signature uniques in the pool) and now.
 
-## Flagged: proposed classes (78 items; proposals only, nothing changed)
+## Flagged: proposed classes (75 items; proposals only, nothing changed)
 
 | Id | Item | Today | Proposed | Why |
 |---:|---|---|---|---|
 | 16 | Crownbreaker | general | boss-exclusive | has its own row in Titan's Breach but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, boss-exclusive |
 | 24 | Worldsplitter | general | boss-exclusive | has its own row in Titan's Breach but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, boss-exclusive |
 | 32 | Shattered Sky | general | boss-exclusive | has its own row in The Last Noon but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, boss-exclusive |
-| 197 | Order's End | legacy | general | no source at all today: no class's general pool takes it (no playable class wears its family) and no table, pool or recipe gives it; decide its source, or keep it as legacy |
 | 48 | Disc of Ra | general | boss-exclusive | has its own row in The Last Noon but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, boss-exclusive |
 | 64 | Quiver of Falling Stars | general | dungeon | has its own row in The Last Noon but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, dungeon |
-| 189 | Riftbolt Case | legacy | general | no source at all today: no class's general pool takes it (no playable class wears its family) and no table, pool or recipe gives it; decide its source, or keep it as legacy |
-| 205 | The Last Barricade | legacy | general | no source at all today: no class's general pool takes it (no playable class wears its family) and no table, pool or recipe gives it; decide its source, or keep it as legacy |
 | 80 | Riftforged Plate | general | boss-exclusive | has its own row in Titan's Breach but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, boss-exclusive |
 | 351 | Crown of the Unbowed | general | boss-exclusive | has its own row in The Dread Court but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, boss-exclusive |
 | 383 | Skybreaker | general | boss-exclusive | has its own row in The Last Noon but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if that dungeon is meant to be where it comes from, boss-exclusive |
@@ -125,15 +122,15 @@ A class is **assigned** (by intent: `acquisition::ASSIGNED`) or **derived** from
 | 149 | `pistol-paradox` | Paradox | weapon |  | general | 0.1020% / 0.1042% | general pool: world event boss 1 in 384000 a kill, holiday 1 in 192000, Abyss's last boss 1 in 960000 |
 | 165 | `greatsword-riftreaver` | Riftreaver | weapon |  | general | 0.4082% / 0.4256% | general pool: world event boss 1 in 93979 a kill, holiday 1 in 46989, Abyss's last boss 1 in 234947 |
 | 181 | `crossbow-voidstring` | Voidstring | weapon |  | general | 0.3041% / 0.3126% | general pool: world event boss 1 in 127963 a kill, holiday 1 in 63981, Abyss's last boss 1 in 319907 |
-| 197 | `baton-order-s-end` | Order's End | weapon |  | legacy | 0 / 0 | none |
+| 197 | `baton-order-s-end` | Order's End | weapon |  | legacy | 0 / 0 | retired: a retired class's family (item::retired_defs): old pieces still load, nothing makes it (kept as legacy by design) |
 | 40 | `relic-heart-of-the-incursion` | Heart of the Incursion | ability |  | general | 0.1020% / 0.1064% | general pool: world event boss 1 in 376000 a kill, holiday 1 in 188000, Abyss's last boss 1 in 940000 |
 | 48 | `shield-disc-of-ra` | Disc of Ra | ability |  | general | 0.1087% / 0.1111% | general pool: world event boss 1 in 360000 a kill, holiday 1 in 180000, Abyss's last boss 1 in 900000<br>dungeon table: Solgarath, the Sun That Would Not Set (boss) in The Last Noon 1 in 167 per kill (one a run) |
 | 56 | `grenade-singularity` | Singularity | ability |  | general | 0.1064% / 0.1087% | general pool: world event boss 1 in 368000 a kill, holiday 1 in 184000, Abyss's last boss 1 in 920000 |
 | 64 | `quiver-quiver-of-falling-stars` | Quiver of Falling Stars | ability |  | general | 0.1020% / 0.1042% | general pool: world event boss 1 in 384000 a kill, holiday 1 in 192000, Abyss's last boss 1 in 960000<br>dungeon table: Ashjaw, the Noon Tyrant (miniboss) in The Last Noon 1 in 167 per kill (one a run) |
 | 157 | `speedloader-hand-of-fate` | Hand of Fate | ability |  | general | 0.1020% / 0.1042% | general pool: world event boss 1 in 384000 a kill, holiday 1 in 192000, Abyss's last boss 1 in 960000 |
 | 173 | `skull-budas-blessing` | Buda's Blessing | ability |  | general | 0.1980% / 0.2083% | general pool: world event boss 1 in 192000 a kill, holiday 1 in 96000, Abyss's last boss 1 in 480000 |
-| 189 | `bolt-case-riftbolt-case` | Riftbolt Case | ability |  | legacy | 0 / 0 | none |
-| 205 | `riot-shield-the-last-barricade` | The Last Barricade | ability |  | legacy | 0 / 0 | none |
+| 189 | `bolt-case-riftbolt-case` | Riftbolt Case | ability |  | legacy | 0 / 0 | retired: a retired class's family (item::retired_defs): old pieces still load, nothing makes it (kept as legacy by design) |
+| 205 | `riot-shield-the-last-barricade` | The Last Barricade | ability |  | legacy | 0 / 0 | retired: a retired class's family (item::retired_defs): old pieces still load, nothing makes it (kept as legacy by design) |
 | 80 | `plate-riftforged-plate` | Riftforged Plate | armor |  | general | 0.5169% / 0.5367% | general pool: world event boss 1 in 74524 a kill, holiday 1 in 37262, Abyss's last boss 1 in 186310<br>dungeon table: Korrgath, Titan of the Breach (boss) in Titan's Breach 1 in 200 per kill (one a run) |
 | 88 | `leather-wanderer-s-shroud` | Wanderer's Shroud | armor |  | general | 0.7845% / 0.8038% | general pool: world event boss 1 in 49762 a kill, holiday 1 in 24881, Abyss's last boss 1 in 124405 |
 | 279 | `staff-staff-of-the-shattered-veil` | Staff of the Shattered Veil | weapon |  | general | 0.6419% / 0.6793% | general pool: world event boss 1 in 58886 a kill, holiday 1 in 29443, Abyss's last boss 1 in 147216 |

@@ -121,6 +121,7 @@ fn enemy(c: &Content, k: u16) -> String {
 /// The register: every Untiered design, in `UT_ITEMS` order.
 pub fn untiered_register(c: &Content) -> Vec<Row> {
     let general: BTreeSet<DefId> = acquisition::general_pool();
+    let retired: Vec<DefId> = item::retired_defs();
     let before = general_shares(&pool_before);
     let now = general_shares(&pool_now);
     let best: std::collections::BTreeMap<DefId, f64> = {
@@ -164,7 +165,7 @@ pub fn untiered_register(c: &Content) -> Vec<Row> {
                 if l.pool.is_some() {
                     let _ = write!(note, "; through pool {}, weight share {:.4}", c.pools[l.pool.unwrap() as usize].id, weight);
                 }
-                let _ = write!(note, "; live finish {finish:?}, candidate {:?}", crate::loot::CANDIDATE.row_finish(d, l, l.pool.map(|p| c.pools[p as usize].finish), def));
+                let _ = write!(note, "; live finish {}, candidate {}", crate::loot::finish_words(finish), crate::loot::finish_words(crate::loot::CANDIDATE.row_finish(d, l, l.pool.map(|p| c.pools[p as usize].finish), def)));
                 if dups > 0 {
                     let _ = write!(note, "; DUPLICATE: listed {} times for this enemy", dups + 1);
                 }
@@ -225,6 +226,11 @@ pub fn untiered_register(c: &Content) -> Vec<Row> {
                 sources.push(Source { kind: "calendar", place: format!("login day {day}"), chance: None, unit: "", note: String::new() });
             }
         }
+        // A retired family's piece (a retired class's weapon or ability): it still loads from
+        // old saves, banks and Market offers, but nothing makes it (`item::retired_defs`).
+        if sources.is_empty() && retired.contains(&def) {
+            sources.push(Source { kind: "retired", place: "a retired class's family (item::retired_defs): old pieces still load, nothing makes it".into(), chance: None, unit: "", note: "kept as legacy by design".into() });
+        }
         let class = acquisition::class_of(def, c, &general);
         let a = acquisition::assigned(def);
         let flag = flag_for(class, &sources);
@@ -261,6 +267,7 @@ fn flag_for(class: Acq, sources: &[Source]) -> Option<(Acq, String)> {
             let to = if bosses { Acq::BossExclusive } else { Acq::Dungeon };
             Some((to, format!("has its own row in {} but also drops from the general pool (world event bosses, the Abyss), because the pool takes every Untiered item a class can wear: if {} is meant to be where it comes from, {}", places.into_iter().collect::<Vec<_>>().join(" and "), if tables.len() > 1 { "that" } else { "that dungeon" }, if bosses { "boss-exclusive" } else { "dungeon" })))
         }
+        Acq::Legacy if sources.iter().any(|s| s.kind == "retired") => None,
         Acq::Legacy => Some((Acq::General, "no source at all today: no class's general pool takes it (no playable class wears its family) and no table, pool or recipe gives it; decide its source, or keep it as legacy".into())),
         _ => None,
     }
@@ -307,7 +314,7 @@ pub fn register_markdown(rows: &[Row]) -> String {
         Acq::Seasonal => "a holiday season; fixed identity",
         Acq::Megarare => "exceptional drops, each set on its own",
         Acq::CraftedExclusive => "only made at the Forge",
-        Acq::Legacy => "no source today",
+        Acq::Legacy => "no source today (a retired family's piece, still loading from old saves)",
     };
     for (a, n) in counts(rows) {
         let _ = writeln!(s, "| {} | {n} | {} |", acquisition::acq_name(a), meaning(a));
