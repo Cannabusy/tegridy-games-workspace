@@ -1833,3 +1833,301 @@ fn druid_bard_dungeons() {
     kit_dungeons(&content, &kits, "druid_bard_dungeons.csv", 8, 0xE000);
     println!("{:.0} s", t0.elapsed().as_secs_f64());
 }
+
+// ---- S53: Convergence and Demon Pit, the ordinary encounters ------------------------------------
+
+/// One run of a standard party through a dungeon, instrumented by enemy (S53, 2026-12-15).
+#[derive(Default, Clone, Debug)]
+struct EncRun {
+    cleared: bool,
+    secs: u32,
+    deaths: u32,
+    deaths_in_hall: u32,
+    boss_left_pct: i32,
+    boss_engaged: bool,
+    trash: u32,
+    trash_killed: u32,
+    first_death_s: Option<u32>,
+    /// Damage taken (estimated after Defence) and hits, by enemy id.
+    by_enemy: BTreeMap<String, (i64, u32)>,
+    /// Killing blows, by enemy id and by "enemy: attack".
+    kill_enemy: BTreeMap<String, u32>,
+    kill_attack: BTreeMap<String, u32>,
+    /// Damage from bullets under 0.2 s old (no time to react), and all bullet damage.
+    quick: i64,
+    total: i64,
+    potions: u32,
+}
+
+/// A volley's identity for `shooters`: start tick, origin, shot.
+type VolleyKey = (u32, i64, i64, u16);
+
+fn volley_key(v: &lw_kernel::world::Volley) -> VolleyKey {
+    (v.start, v.origin.x as i64, v.origin.y as i64, v.shot)
+}
+
+/// Enemy volleys carry no owner (`owner` is NONE), so each new one is given to the monster of
+/// `range` nearest its origin when it appears (within 3 tiles; else "unattributed").
+fn note_shooters(w: &World, range: std::ops::RangeInclusive<usize>, into: &mut BTreeMap<VolleyKey, String>) {
+    for v in w.volleys.iter().filter(|v| v.hostile && v.start + 1 >= w.tick) {
+        let k = volley_key(v);
+        if into.contains_key(&k) {
+            continue;
+        }
+        let near = range.clone().filter(|&m| w.monsters[m].pos.dist2(v.origin) <= sq(tiles(3))).min_by_key(|&m| w.monsters[m].pos.dist2(v.origin));
+        into.insert(k, near.map_or("unattributed".to_string(), |m| w.content.monster(w.monsters[m].kind).id.clone()));
+    }
+}
+
+/// What hit a character this tick: `(enemy id, attack label, damage after Defence, bullet age)`.
+/// As `hits_this_tick`, with the enemy that fired the volley (from `note_shooters`).
+fn hits_by_enemy(w: &World, id: u32, before: &[u32; PIERCE_MEMORY], mask: status::Mask, shooters: &BTreeMap<VolleyKey, String>) -> Vec<(String, String, i64, u32)> {
+    let c = &w.chars[id as usize];
+    let content = &w.content;
+    let new: Vec<u32> = c.pierced_by.iter().copied().filter(|k| *k != 0 && !before.contains(k)).collect();
+    let mut out = Vec::new();
+    for key in new {
+        for v in w.volleys.iter().filter(|v| v.hostile) {
+            if (0..v.count).any(|b| v.bullet_key(b) == key) {
+                let sd = content.shot(v.shot);
+                let def = if sd.armor_pierce { 0 } else { c.stats[DEF] as i32 + content.form(c.form).map_or(0, |f| f.def_add as i32) };
+                let taken = status::damage_taken(v.dmg, def, mask) as i64;
+                let who = shooters.get(&volley_key(v)).cloned().unwrap_or_else(|| "unattributed".to_string());
+                out.push((who, format!("{} x{}", sd.id, v.count), taken, w.tick.saturating_sub(v.start)));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// A party of `classes` plays `dungeon` with the resident brain exactly as
+/// `dungeon_runs.rs`'s `run_seeded` sets it up (same world seed, level, gear and endgame kit, so
+/// the plain runs repeat the encounter benchmark's), instrumented by enemy. `dodge_sk` lays the
+/// dodge over the brain's moves as `brain_run` does; `danger` (a counterfactual for measurement
+/// only) sets every monster of the dungeon to that danger after it opens.
+#[allow(clippy::too_many_arguments)]
+fn enc_run(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, gear: u8, salt: u64, dodge_sk: Option<Skill>, danger: Option<u8>, limit_s: u32) -> EncRun {
+    let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
+    let mut h = Harness::new(WorldConfig::for_seats(0xD06 + classes.len() as u64 + (salt << 20), classes.len() as u32), content.clone(), 0);
+    h.world.sites.clear();
+    let at = h.world.terrain.realm();
+    assert!(h.world.open_instance(kind, at, 3600, 0));
+    let slot = h.world.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
+    let inst = h.world.instances[slot];
+    let entrance = h.world.terrain.pockets[slot].entrance;
+    let boss = (inst.first + inst.count - 1) as usize;
+    if let Some(d) = danger {
+        for m in inst.first as usize..=boss {
+            h.world.monsters[m].danger = d;
+            let hp = h.world.monsters[m].max_hp(content);
+            h.world.monsters[m].hp = hp;
+        }
+    }
+    let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| h.world.chars[i].kind == Kind::Resident).collect();
+    assert_eq!(ids.len(), classes.len());
+    for (&id, &class) in ids.iter().zip(classes) {
+        h.world.chars[id].class = class;
+        h.world.grant_maturity(id as u32, level, gear);
+        let c = &mut h.world.chars[id];
+        if gear > MAX_WEAPON {
+            c.equip = [item::weapon(class, gear), item::ability(class, gear), item::armor(class, gear), item::ring(0, 5)];
+            c.elixirs = std::array::from_fn(|k| elixir_cap(class, k));
+            c.recompute();
+        }
+        c.hp = c.max_hp();
+        c.pos = entrance;
+        let me = h.world.chars[id];
+        h.director.brains[id].summoned(&me, &h.world.senses(), h.world.tick);
+    }
+    let potions0: u32 = ids.iter().map(|&i| h.world.chars[i].inv[POTION]).sum();
+    let boss_max = h.world.monsters[boss].max_hp(content);
+    let inside = |h: &Harness| ids.iter().filter(|&&i| h.world.chars[i].online && h.world.chars[i].alive() && h.world.terrain.pocket_at(h.world.chars[i].pos) == Some(slot)).count();
+    let mut r = EncRun { trash: (boss - inst.first as usize) as u32, ..Default::default() };
+    let mut low = boss_max;
+    let mut t = 0u32;
+    let mut spent = 0u32;
+    let mut shooters: BTreeMap<VolleyKey, String> = BTreeMap::new();
+    while t < limit_s * TICK_HZ && h.world.monsters[boss].respawn_at == 0 && h.world.instances[slot].open && (t < 60 || inside(&h) > 0) {
+        if let Some(sk) = dodge_sk {
+            let tr = tracks(&h.world, entrance, tiles(400), &sk);
+            for &i in &ids {
+                dodge(&mut h.world, i as u32, &sk, &tr);
+            }
+        }
+        let before: Vec<([u32; PIERCE_MEMORY], status::Mask, u32, V2, u32)> = ids.iter().map(|&i| {
+            let c = &h.world.chars[i];
+            (c.pierced_by, c.smask(), c.deaths, c.pos, c.inv[POTION])
+        }).collect();
+        h.step();
+        t += 1;
+        note_shooters(&h.world, inst.first as usize..=boss, &mut shooters);
+        if t % 300 == 0 {
+            let now = h.world.tick;
+            shooters.retain(|k, _| k.0 + 600 > now);
+        }
+        let w = &h.world;
+        r.boss_engaged |= w.monsters[boss].target != u32::MAX;
+        if w.monsters[boss].respawn_at == 0 {
+            low = low.min(w.monsters[boss].hp);
+        }
+        for (k, &i) in ids.iter().enumerate() {
+            let (pb, mask, d0, pos0, p0) = before[k];
+            spent += p0.saturating_sub(w.chars[i].inv[POTION]);
+            let hits = hits_by_enemy(w, i as u32, &pb, mask, &shooters);
+            for (e, _, taken, age) in &hits {
+                let x = r.by_enemy.entry(e.clone()).or_default();
+                x.0 += taken;
+                x.1 += 1;
+                r.total += taken;
+                if *age < 6 {
+                    r.quick += taken;
+                }
+            }
+            if w.chars[i].deaths > d0 {
+                r.deaths += 1;
+                r.first_death_s.get_or_insert(t / TICK_HZ);
+                r.deaths_in_hall += in_hall(w, slot, pos0) as u32;
+                if hits.is_empty() {
+                    *r.kill_enemy.entry("ground/other".into()).or_default() += 1;
+                    *r.kill_attack.entry("ground/other".into()).or_default() += 1;
+                }
+                for (e, a, _, _) in &hits {
+                    *r.kill_enemy.entry(e.clone()).or_default() += 1;
+                    *r.kill_attack.entry(format!("{e}: {a}")).or_default() += 1;
+                }
+            }
+        }
+    }
+    let w = &h.world;
+    r.cleared = w.monsters[boss].respawn_at != 0 && w.monsters[boss].hp <= 0;
+    r.boss_left_pct = if r.cleared { 0 } else { (low.max(0) as i64 * 100 / boss_max.max(1) as i64) as i32 };
+    r.trash_killed = (inst.first as usize..boss).filter(|&m| w.monsters[m].respawn_at != 0).count() as u32;
+    r.secs = t / TICK_HZ;
+    r.potions = spent.min(potions0);
+    r
+}
+
+/// The six standard parties of `dungeon_runs.rs` (`standard_parties`).
+fn standard_parties() -> [(&'static str, &'static [u8]); 6] {
+    [
+        ("solo knight", &[KNIGHT]),
+        ("knight + paladin", &[KNIGHT, PALADIN]),
+        ("mixed four", &[KNIGHT, PALADIN, ARCHER, MAGE]),
+        ("ranged four", &[ARCHER, MAGE, WIZARD, HUNTER]),
+        ("melee four", &[KNIGHT, WARRIOR, SAMURAI, NINJA]),
+        ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
+    ]
+}
+
+/// The roster of a dungeon as it opens: each enemy id with its count, health at the dungeon's
+/// danger and at `other` danger, and its attacks (shot x bullets) in its first phase.
+fn roster(content: &Arc<Content>, dungeon: &str, other: u8) -> Vec<String> {
+    let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
+    let mut h = Harness::new(WorldConfig::for_seats(0xD06 + 4, 4), content.clone(), 0);
+    h.world.sites.clear();
+    let at = h.world.terrain.realm();
+    assert!(h.world.open_instance(kind, at, 3600, 0));
+    let slot = h.world.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
+    let inst = h.world.instances[slot];
+    let mut by: BTreeMap<String, (u32, i32, i32, u8, String)> = BTreeMap::new();
+    for m in inst.first as usize..(inst.first + inst.count) as usize {
+        let mut mm = h.world.monsters[m];
+        let def = content.monster(mm.kind);
+        let hp = mm.max_hp(content);
+        mm.danger = other;
+        let hp2 = mm.max_hp(content);
+        let atk = def.phases.first().map_or(String::new(), |p| p.attacks.iter().map(|a| format!("{} x{} every {:.2} s", content.shot(a.shot).id, a.count, a.period as f64 / TICK_HZ as f64)).collect::<Vec<_>>().join("; "));
+        let e = by.entry(def.id.clone()).or_insert((0, hp, hp2, h.world.monsters[m].danger, atk));
+        e.0 += 1;
+    }
+    by.into_iter().map(|(id, (n, hp, hp2, d, atk))| format!("| {id} | {n} | {d} | {hp} | {hp2} | {atk} |")).collect()
+}
+
+fn top(m: &BTreeMap<String, u32>, n: usize) -> String {
+    let mut v: Vec<_> = m.iter().collect();
+    v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    v.into_iter().take(n).map(|(k, x)| format!("{k} {x}")).collect::<Vec<_>>().join("; ")
+}
+
+/// S53 (2026-12-15): why parties fail Convergence's ordinary encounters and Demon Pit. The six
+/// standard parties of the encounter benchmark, its world seeds, levels and gear, 5 worlds each,
+/// 900 s, played five ways: the resident brain as the benchmark has it (repeats its runs); the
+/// brain with the human-like dodge; with the perfect dodge (0 ms: an upper bound for dodging);
+/// and, as a counterfactual for measurement only (the game is not changed), the roster set to a
+/// lower danger with and without the human-like dodge (Convergence 13, its neighbour Crownless
+/// Keep's; Demon Pit 4). Writes `encounters_s53.csv` and prints the tables in
+/// docs/benchmark-method-and-encounters.md.
+/// `cargo test --release -p lw-kernel --test combat_investigation encounters_s53 -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn encounters_s53() {
+    let t0 = std::time::Instant::now();
+    let content = Arc::new(Content::shipped());
+    let parties = standard_parties();
+    let only: Option<String> = std::env::var("LOTL_ENC_DUNGEON").ok();
+    let dungeons: Vec<(&str, u16, u8, u8)> = [("convergence", 20u16, 10u8, 13u8), ("demon-pit", 12, 5, 4)].into_iter().filter(|d| only.as_deref().map_or(true, |o| o == d.0)).collect();
+    let variants: [(&str, Option<Skill>, bool); 5] = [("brain", None, false), ("brain + human-like dodge", Some(HUMANLIKE), false), ("brain + perfect dodge", Some(PERFECT), false), ("brain, roster at lower danger", None, true), ("brain + human-like dodge, roster at lower danger", Some(HUMANLIKE), true)];
+    let mut jobs = Vec::new();
+    for (di, _) in dungeons.iter().enumerate() {
+        for vi in 0..variants.len() {
+            for pi in 0..parties.len() {
+                for salt in 0..5u64 {
+                    jobs.push((di, vi, pi, salt));
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (di, vi, pi, salt) = jobs[j];
+        let (d, level, gear, low) = dungeons[di];
+        let (_, sk, lower) = variants[vi];
+        enc_run(&content, d, parties[pi].1, level, gear, salt, sk, lower.then_some(low), 900)
+    });
+    let mut rows = Vec::new();
+    for (&(di, vi, pi, salt), r) in jobs.iter().zip(&res) {
+        let dmg = r.by_enemy.iter().map(|(k, v)| format!("{k}: {} in {} hits", v.0, v.1)).collect::<Vec<_>>().join("; ");
+        rows.push(format!("{},{},{},{salt},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", dungeons[di].0, q(variants[vi].0), q(parties[pi].0), r.cleared as u8, r.secs, r.deaths, r.deaths_in_hall, r.boss_engaged as u8, r.boss_left_pct, r.trash_killed, r.trash, r.first_death_s.map_or("never".into(), |x| x.to_string()), r.potions, r.quick, r.total, q(&top(&r.kill_attack, 99)), q(&dmg)));
+    }
+    write_csv("encounters_s53.csv", "dungeon,controller,party,salt,cleared,secs,deaths,deaths_in_boss_hall,boss_engaged,boss_left_pct,trash_killed,trash,first_death_s,potions_used,damage_from_bullets_under_0.2s,bullet_damage,killing_blows_by_attack,damage_taken_by_enemy", &rows);
+    for (di, &(d, level, gear, low)) in dungeons.iter().enumerate() {
+        println!("\n## {d}: level {level}, T{gear}; lower-danger counterfactual: {low}\n");
+        println!("| Enemy | Count | Danger | Health | Health at danger {low} | First-phase attacks |\n|---|---|---|---|---|---|");
+        for l in roster(&content, d, low) {
+            println!("{l}");
+        }
+        println!("\n| Controller | Cleared /30 | Deaths per run | Deaths before boss hall | Boss engaged (runs) | Boss health left (mean %) | Trash killed (mean %) | Bullet damage under 0.2 s old | Clears by party (solo / K+P / mixed 4 / ranged 4 / melee 4 / mixed 8) |\n|---|---|---|---|---|---|---|---|---|");
+        for (vi, v) in variants.iter().enumerate() {
+            let rs: Vec<(&(usize, usize, usize, u64), &EncRun)> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == di && j.1 == vi).collect();
+            let n = rs.len() as f64;
+            let deaths: u32 = rs.iter().map(|x| x.1.deaths).sum();
+            let hall: u32 = rs.iter().map(|x| x.1.deaths_in_hall).sum();
+            let (q_, tot) = rs.iter().fold((0i64, 0i64), |a, x| (a.0 + x.1.quick, a.1 + x.1.total));
+            let by_party = (0..parties.len()).map(|p| format!("{}/5", rs.iter().filter(|x| x.0 .2 == p && x.1.cleared).count())).collect::<Vec<_>>().join(" ");
+            println!("| {} | {} | {:.2} | {} of {} | {} | {:.0} | {:.0} | {:.0}% | {} |", v.0, rs.iter().filter(|x| x.1.cleared).count(), deaths as f64 / n, deaths - hall, deaths, rs.iter().filter(|x| x.1.boss_engaged).count(), mean(&rs.iter().map(|x| x.1.boss_left_pct as f64).collect::<Vec<_>>()), mean(&rs.iter().map(|x| 100.0 * x.1.trash_killed as f64 / x.1.trash.max(1) as f64).collect::<Vec<_>>()), 100.0 * q_ as f64 / tot.max(1) as f64, by_party);
+        }
+        for (vi, v) in variants.iter().enumerate() {
+            let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == di && j.1 == vi).map(|(_, r)| r).collect();
+            let mut dmg: BTreeMap<String, i64> = BTreeMap::new();
+            let (mut ke, mut ka) = (BTreeMap::new(), BTreeMap::new());
+            for r in &rs {
+                for (k, x) in &r.by_enemy {
+                    *dmg.entry(k.clone()).or_default() += x.0;
+                }
+                for (k, x) in &r.kill_enemy {
+                    *ke.entry(k.clone()).or_default() += *x;
+                }
+                for (k, x) in &r.kill_attack {
+                    *ka.entry(k.clone()).or_default() += *x;
+                }
+            }
+            let tot: i64 = dmg.values().sum();
+            let mut dv: Vec<_> = dmg.into_iter().collect();
+            dv.sort_by(|a, b| b.1.cmp(&a.1));
+            println!("\n{}: damage taken by enemy: {}", v.0, dv.iter().take(8).map(|(k, x)| format!("{k} {:.0}%", 100.0 * *x as f64 / tot.max(1) as f64)).collect::<Vec<_>>().join("; "));
+            println!("{}: killing blows by enemy: {}", v.0, top(&ke, 8));
+            println!("{}: killing blows by attack: {}", v.0, top(&ka, 8));
+        }
+    }
+    println!("\n{} runs in {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
