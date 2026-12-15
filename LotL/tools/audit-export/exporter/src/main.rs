@@ -1060,8 +1060,9 @@ fn main() {
     out.put(
         "battlepass_code.json",
         obj! {
-            "tiers" => J::A((0..journey::PASS_TIERS).map(|t| obj!{"tier" => t + 1, "free" => reward(&journey::pass_reward(t, false)), "premium" => reward(&journey::pass_reward(t, true))}).collect()),
-            "calendar" => J::A((0..journey::CALENDAR_DAYS).map(|d| obj!{"day" => d + 1, "reward" => reward(&journey::calendar_reward(d))}).collect()),
+            // Tiers and days are counted from 1 in the game (`pass_reward(1..=PASS_TIERS)`, `calendar_reward(1..=CALENDAR_DAYS)`).
+            "tiers" => J::A((1..=journey::PASS_TIERS).map(|t| obj!{"tier" => t, "free" => reward(&journey::pass_reward(t, false)), "premium" => reward(&journey::pass_reward(t, true))}).collect()),
+            "calendar" => J::A((1..=journey::CALENDAR_DAYS).map(|d| obj!{"day" => d, "reward" => reward(&journey::calendar_reward(d))}).collect()),
             "points" => obj!{"mission" => journey::PASS_MISSION, "all_missions_bonus" => journey::PASS_BONUS, "login" => journey::PASS_LOGIN, "dungeon_clear" => journey::PASS_CLEAR, "elite" => journey::PASS_ELITE, "world_event" => journey::PASS_EVENT, "kill" => journey::PASS_KILL, "kill_cap_per_day" => journey::PASS_KILL_CAP},
             "premium_price_gold" => journey::PASS_PRICE, "points_per_tier" => journey::PASS_STEP,
             "mission_gold" => journey::MISSION_GOLD, "missions_gold_month_cap" => journey::MISSIONS_GOLD_MONTH, "login_gold" => journey::LOGIN_GOLD, "calendar_gold_month" => journey::CALENDAR_GOLD_MONTH, "pass_gold_month" => journey::PASS_GOLD_MONTH,

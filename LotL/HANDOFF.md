@@ -3136,3 +3136,30 @@ Register 3 S25. Report: [docs/performance-1000-report.md](docs/performance-1000-
   (numbers in the report). ENGINE-RULES' tick budget row, ARCHITECTURE-SPEC 4b.5 and the
   roadmap are updated; the stability-pass load report is marked superseded.
 
+## Protocol 107: names, egg icons, package corrections, global Market design (2026-12-15, main chat)
+
+Austin's "Protocol 107 Stability Review and Next Development Authorization", sections 4-6.
+Register 3 S28-S31.
+- **Fatekeeper**: the Insurance Agent's name in the client (`insurance.rs` `NAME`, its prompt)
+  and in comments and docs. History docs keep the old name. **Buda's Blessing**: the item name
+  (`item.rs`, `items.json`) and its effect row; its key `skull-budas-blessing` is unchanged
+  (`item::KEPT_KEY_NAMES`: `def_key` derives keys from names, so a renamed item keeps its old
+  key name there; the save audit test in `server/src/persist.rs` pins it).
+- **Firearm names**: [docs/firearm-names-register.md](docs/firearm-names-register.md), a
+  proposal for Austin (Longshot and Hand Cannon are his); nothing renamed.
+- **Egg icons**: not missing. `client/src/assets.rs` `egg_icon` draws each egg from
+  `sprites/pets/eggs.png` (its rarity's first design, `pet::EGG_LOOKS`). `build_package.py` now
+  exports that art for ids 210-214, writes `icons/icon_sources.json` (atlas / pet art / painted)
+  and its check counts only items with no art at all.
+- **Package corrections** (`tools/audit-export`): telemetry text no longer calls the admin and
+  calendar gold bugs open; residents' daily gold has its purpose written down
+  (`gold_sources.json`, `economy-config.md`, `gameplay.md`); the exporter called
+  `pass_reward`/`calendar_reward` from 0, so every battle pass tier and calendar day in the
+  package showed the one before it (fixed); boss forms (`becomes`) and called-in adds count as
+  placed, leaving The Mangler and Kharza as the only unplaced enemies; new
+  `item_availability.json` and `ignored_tests.md`.
+- **Global Market**: [docs/cross-world-market-requirements.md](docs/cross-world-market-requirements.md)
+  expanded into the full design (Austin: one Market for every machine, fail closed). Not built.
+- **Found, for Austin**: the Market still has buy limits on non-equipment things (eggs, stacks,
+  tokens; `town::buy_limit`). Not changed.
+

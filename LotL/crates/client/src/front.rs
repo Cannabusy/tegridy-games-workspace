@@ -1055,7 +1055,7 @@ impl Front {
         let owned = self.chars.iter().any(|ch| ch.class == self.new_class);
         let ready = !owned && self.waiting.is_none() && playable(self.new_class);
         let by = (top + 412).min(h - 80);
-        // Permadeath or softcore: chosen here, changed once per account at the Insurance Agent.
+        // Permadeath or softcore: chosen here, changed once per account at the Fatekeeper.
         let my = by + 56;
         for (k, (label, soft)) in [("Permadeath", false), ("Softcore", true)].into_iter().enumerate() {
             let bx = w / 2 - 130 + k as i32 * 134;

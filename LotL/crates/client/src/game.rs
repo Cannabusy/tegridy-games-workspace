@@ -323,7 +323,7 @@ pub struct Game {
     pub luck: (u16, f64),
     /// The food eaten (`item::FOODS` index plus one; 0 none), its seconds left and when that was heard.
     pub food: (u8, u16, f64),
-    /// Insured items (the Insurance Agent), matched by value against what you hold.
+    /// Insured items (the Fatekeeper), matched by value against what you hold.
     pub insured: Vec<u64>,
     /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
     pub elixirs: lw_shared::class::Elixirs,

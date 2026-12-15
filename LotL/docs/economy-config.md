@@ -26,7 +26,7 @@ an engine change today, and so on Register 3 item 6 to move out.
 | Resource production | `gather::roll` (amount by tool tier and node), scaled per mode by the Gathering knob; node respawn in code | Knob over code |
 | Crafting costs | Blueprints: `world.json` `"blueprints"` rows (ingots, essence, component, forge tier). Smelting, cooking, brewing, enchanting and anvil costs: `workshop.rs` constants | Content for blueprints; code for the rest |
 | Blueprint acquisition | Plan drops are dungeon `"loot"` rows; kills needed are the blueprint row's `"kills"` | Content |
-| Currency sources | Knobs "Daily gold", "Starting gold", "Gold Pouch"; pouch size, mission, pass and calendar gold in code (`item::GOLD_POUCH_*`, `journey.rs`); gold packs `town::GOLD_PACKS` | Knobs and code |
+| Currency sources | Knobs "Starting gold", "Gold Pouch" ("Daily gold" pays residents only: players get the login calendar instead); pouch size, mission, pass and calendar gold in code (`item::GOLD_POUCH_*`, `journey.rs`); gold packs `town::GOLD_PACKS` | Knobs and code |
 | Currency sinks | Market tax (knob); shop prices (above); bank upgrade, pet and station fees (insurance removed 2026-12-14) in code (`town.rs`, `pet.rs`, `workshop.rs`) | Knob and code |
 
 ## Telemetry (`kernel/src/econ.rs`)
@@ -44,7 +44,7 @@ minutes, one line per mode: `unix_time, world_secs, mode`, then
 |---|---|
 | played_secs | Seconds its players were online. With `levels`: progression time |
 | levels, kills, deaths | Levels gained, enemies killed (as the killer), deaths |
-| gold_made | Daily gold, pouches, mission, pass and calendar gold, gold packs |
+| gold_made | Pouches, mission, pass and calendar gold, gold packs (residents' daily gold is not counted: residents are not) |
 | gold_removed | Shop purchases, fees, Market tax, upgrades, coins destroyed by a softcore death |
 | gear_dropped, rare_dropped | Gear dropped for them; of it, T7 and above, untiered and set pieces |
 | lost_to_death | Things destroyed by a death (softcore: the pack; permadeath: worn, carried, quick slots) |

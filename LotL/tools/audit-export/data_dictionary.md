@@ -66,5 +66,7 @@ implemented, planned, retired, disabled, admin-only, unimplemented (see build_in
 | drop-calc.html | The drop calculator (opens from disk) |
 | validation_report.md/.json | Checks and what is missing |
 | schemas/ | A JSON schema per file, inferred from this export |
-| icons/ | The item atlas, its index, one PNG per item with art |
+| item_availability.json | Every item and unplaced enemy in one availability class: multi-source items, every Bank Expansion path, seasonal or event only, retired, unused ids, unobtainable by design (with why), no source found, unplaced enemies |
+| ignored_tests.md | Each `#[ignore]` test (long reports and file dumps), what it does and the command to run it by hand |
+| icons/ | The item atlas, its index, one PNG per item with art (atlas cell, or the pet art for eggs); icon_sources.json says which, and "painted" marks an item with no art that the client paints a fallback for |
 | source/ | The game code and content the numbers come from |

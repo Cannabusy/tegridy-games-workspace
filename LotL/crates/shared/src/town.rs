@@ -23,7 +23,7 @@ pub const PRESTIGE: (i32, i32) = (6, 8);
 /// The Wayfinder: Space there for the day's missions (`journey`). South, between the Shop and
 /// the Ascendant: the north is the five realm portals' arc.
 pub const WAYFINDER: (i32, i32) = (0, 11);
-/// The Insurance Agent (Austin 2026-12-13): off to the west side of the realm portals' arc,
+/// The Fatekeeper (Austin 2026-12-13): off to the west side of the realm portals' arc,
 /// Space there to insure items against the next death (`insurance_cost`).
 pub const INSURANCE: (i32, i32) = (-6, -4);
 /// What insuring costs: this per cent of each item's stock value (`price_in`).
@@ -310,7 +310,7 @@ pub fn resource_price(kind: u8) -> i64 {
 
 // ---- Insurance ------------------------------------------------------------------------
 
-/// Whether the Insurance Agent will cover this: single items worth something (gear, keys,
+/// Whether the Fatekeeper will cover this: single items worth something (gear, keys,
 /// eggs, elixirs, tokens), not coins, stacks or consumables.
 pub fn insurable(g: item::Gear) -> bool {
     item::item(g).is_some_and(|it| !matches!(it.slot, item::COIN | item::MATERIAL | item::POTION)) && default_price(g) > 0

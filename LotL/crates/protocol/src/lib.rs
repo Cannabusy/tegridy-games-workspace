@@ -129,14 +129,14 @@ pub const ACT_PRESTIGE: u8 = 6;
 /// Split coins off the coin stack in pack slot `a` into a free pack slot: `b` picks how many
 /// (`SPLIT_AMOUNTS`; 0 is half the stack).
 pub const ACT_SPLIT: u8 = 7;
-/// The Insurance Agent, in the lobby: insure the item at worn/pack address `a` against the
+/// The Fatekeeper, in the lobby: insure the item at worn/pack address `a` against the
 /// next death (`lw_shared::town::insurance_cost`).
 pub const ACT_INSURE: u8 = 8;
 /// Work the ore vein or fishing spot you stand by (F).
 pub const ACT_GATHER: u8 = 9;
 /// Ask for the account's permanent record (`S_LEGACY`): the Record window does, when open.
 pub const ACT_RECORD: u8 = 10;
-/// The Insurance Agent: switch this character between permadeath and softcore. Once per
+/// The Fatekeeper: switch this character between permadeath and softcore. Once per
 /// account, ever (`World::switch_mode`).
 pub const ACT_MODE: u8 = 11;
 /// Teleport to waystone `a` of the realm you are out in (`lw_kernel::world::Command::Waystone`;

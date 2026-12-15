@@ -985,7 +985,7 @@ death above is now only the residents':
 - **Insurance was removed** (Austin 2026-12-14, stability pass: Softcore already protects worn
   gear). `Command::Insure` does nothing; cover saved by an older build is paid back into the
   bank at its old price on load (`restore_insurance`, `World::insurance_refunded`, minted in the
-  ledger). The Insurance Agent stays in Pocket Dim as the place to convert to Softcore. Test:
+  ledger). The Fatekeeper (formerly the Insurance Agent) stays in Pocket Dim as the place to convert to Softcore. Test:
   `insurance_is_removed_and_old_cover_is_paid_back`.
 
 Leaving alive (hideout, portal, recall, logout) is not a death: others see a beam, no corpse.
@@ -1037,7 +1037,7 @@ items, with no limit or tax between them.
 | Rewards | 100% of everything | Experience 50%, rare loot 25% (see the multipliers) |
 | Graveyard | An entry | None |
 
-**Conversion.** The Insurance Agent in Pocket Dim turns a permadeath character into a softcore
+**Conversion.** The Fatekeeper in Pocket Dim turns a permadeath character into a softcore
 one: once, asked twice, for good (`ACT_MODE`, `World::switch_mode`). Nothing turns a softcore
 character back. The character is marked converted (`Character.converted`, saved as `soft=2`;
 a softcore character from the start is `soft=1`) so permadeath-only records can leave it out;
@@ -1064,7 +1064,7 @@ knob overrides it, or follows it while set to "All" (-5%, one step under 0).
 | Gathering | what a vein or fishing spot gives (never less than one) | 100 | 100 |
 | Boss materials | the extra materials a boss leaves | 100 | 100 |
 | Event rewards | every piece of gear a world event boss drops (instead of its own category) | 100 | 100 |
-| Currency | the Gold Pouch drop, the daily gold | 100 | 100 |
+| Currency | the Gold Pouch drop (and residents' daily gold; players get the login calendar) | 100 | 100 |
 | Quest rewards | gold, materials and experience of daily missions and their bonus | 100 | 100 |
 | Seasonal rewards | gold, materials and experience of the battle pass and the login calendar | 100 | 100 |
 

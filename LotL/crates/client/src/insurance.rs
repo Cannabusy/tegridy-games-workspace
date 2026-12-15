@@ -1,4 +1,4 @@
-//! The Insurance Agent in Pocket Dim. Insurance itself was removed in the stability pass
+//! The Fatekeeper in Pocket Dim. Insurance itself was removed in the stability pass
 //! (Austin 2026-12-14: Softcore already keeps worn gear; saved cover is paid back). The agent
 //! stays as the place where a Permadeath character converts to Softcore (`Command::SwitchMode`).
 
@@ -14,7 +14,7 @@ use lw_shared::fx::{sq, ONE};
 use lw_shared::town;
 
 const SKIN: &str = "iron-warden";
-pub const NAME: &str = "Insurance Agent";
+pub const NAME: &str = "Fatekeeper";
 
 #[derive(Default)]
 pub struct Insurance {
@@ -72,7 +72,7 @@ impl Insurance {
         let (small, body) = (&art.small, &art.body);
         let vh = c.h as i32;
         if !self.open {
-            let p = "Space   Speak to the Insurance Agent";
+            let p = "Space   Speak to the Fatekeeper";
             let tw = body.width(p) + 28;
             let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
             c.panel(x, y, tw, 36, PANEL, ACCENT);

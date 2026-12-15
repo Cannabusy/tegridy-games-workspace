@@ -924,7 +924,7 @@
     {"id": "effect-singularity", "name": "Singularity", "pieces": ["grenade-singularity"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "cluster-bomb", "power_pct": 50}}]},
     {"id": "effect-quiver-of-falling-stars", "name": "Quiver of Falling Stars", "pieces": ["quiver-quiver-of-falling-stars"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "bomblet", "power_pct": 60}}]},
     {"id": "effect-hand-of-fate", "name": "Hand of Fate", "pieces": ["speedloader-hand-of-fate"], "bonuses": [{"pieces": 1, "crit_pct": 8}]},
-    {"id": "effect-budas-blessing", "name": "Budas Blessing", "pieces": ["skull-budas-blessing"], "bonuses": [{"pieces": 1, "lifesteal_pct": 3, "regen_hp": 2}]},
+    {"id": "effect-budas-blessing", "name": "Buda's Blessing", "pieces": ["skull-budas-blessing"], "bonuses": [{"pieces": 1, "lifesteal_pct": 3, "regen_hp": 2}]},
     {"id": "effect-the-living-tome", "name": "The Living Tome", "pieces": ["spellbook-the-living-tome"], "bonuses": [{"pieces": 1, "mana_refund_pct": 25}]},
     {"id": "effect-star-of-the-rift", "name": "Star of the Rift", "pieces": ["shuriken-star-of-the-rift"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 1, "device": "ring-slipstream", "power_pct": 100}}]},
     {"id": "effect-lyre-of-legends", "name": "Lyre of Legends", "pieces": ["lute-lyre-of-legends"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "set-refrain", "power_pct": 80}}]},

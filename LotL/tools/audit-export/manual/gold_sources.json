@@ -497,7 +497,8 @@
         "crates/kernel/src/world.rs::World::step (residents' daily reward)",
         "crates/kernel/src/config.rs::DAILY_GOLD"
       ],
-      "note": "economy-config.md and gameplay.md present 'Daily gold' and the Currency multiplier as live player sources; for players they do nothing. Status 'test_only' refers to player relevance; it is implemented for residents."
+      "purpose": "Income for residents (the world's simulated townsfolk). The login calendar replaced the daily gold for players in protocol 102 (World::login_day is called where grant_daily was), but residents never log in, so they never reach the calendar; this daily payment keeps their banks funded so they go on buying, selling and upgrading (Command::Upgrade) as a living population. Their gold is in the ledger (gold_minted) but not in the economy statistics (residents are not counted). Read from the code and its comments; no design note states the intent, so it is for Austin to confirm.",
+      "note": "economy-config.md and gameplay.md presented 'Daily gold' and the Currency multiplier as live player sources; for players they do nothing (corrected in docs/economy-config.md in the Protocol 107 pass). Status 'test_only' refers to player relevance; it is implemented for residents."
     },
     {
       "id": "resident_purse",

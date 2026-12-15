@@ -128,7 +128,7 @@ pub enum Command {
     Prestige { stat: u8 },
     /// F by an ore vein or a fishing spot: work it (`gathering`).
     Gather,
-    /// The Insurance Agent, in town: insure the item at worn/pack address `at` (`item::AT_*`)
+    /// The Fatekeeper, in town: insure the item at worn/pack address `at` (`item::AT_*`)
     /// against the next death, for `town::insurance_cost` gold.
     Insure { at: u8 },
     Deposit,
@@ -226,7 +226,7 @@ pub struct Character {
     pub god: bool,
     /// Softcore: death is not for good (`World::fall_soft`), drops are rarer, experience halved.
     pub soft: bool,
-    /// It began as a permadeath character and was converted at the Insurance Agent: never
+    /// It began as a permadeath character and was converted at the Fatekeeper: never
     /// eligible for permadeath-only records.
     pub converted: bool,
     /// It has had god mode or the admin free shop: left out of the economy's statistics and
@@ -1211,7 +1211,7 @@ pub struct World {
     pub vaults: Vec<Vec<Gear>>,
     /// Item instance ids, beside every slot that can hold gear (`copies.rs`).
     pub inst: copies::Instances,
-    /// Each character's insured items (the Insurance Agent): kept through the next death, then
+    /// Each character's insured items (the Fatekeeper): kept through the next death, then
     /// the cover is used up. Matched by value, so an item that leaves (sold, traded) or changes
     /// (forged, re-enchanted: it is worth more now) is no longer covered; `prune_insured`
     /// drops such entries.
@@ -2045,7 +2045,7 @@ impl World {
     /// experience, elixirs and prestige. Everything else carried is gone for good: the whole
     /// pack, its coins and the quick slots are destroyed here, in the same step as the death,
     /// and never touch the ground, so nobody can pick them up and no reconnect brings them
-    /// back. Only what the Insurance Agent covers stays (and the cover is used up). The bank
+    /// back. Only what the Fatekeeper covers stays (and the cover is used up). The bank
     /// is not touched.
     fn fall_soft(&mut self, id: u32) {
         self.insured[id as usize].clear();
@@ -2072,7 +2072,7 @@ impl World {
         self.save_soon = true;
     }
 
-    /// The Insurance Agent's conversion: a permadeath character becomes softcore, in Pocket
+    /// The Fatekeeper's conversion: a permadeath character becomes softcore, in Pocket
     /// Dim, once and for good. There is no way back. The character is marked as converted
     /// (saved with it) so it never counts for permadeath-only records; its items are untouched.
     pub fn switch_mode(&mut self, id: u32) -> bool {
@@ -5682,7 +5682,7 @@ impl World {
                 c.inv_rev += 1;
                 c.refresh();
             }
-            // Only at the Insurance Agent, alive, one cover per item held.
+            // Only at the Fatekeeper, alive, one cover per item held.
             // Insurance is no longer sold (Austin, 2026-12-14 22:03 UTC). The command stays
             // on the wire for old clients and does nothing.
             Command::Insure { .. } => {}

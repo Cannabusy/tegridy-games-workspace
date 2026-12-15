@@ -1380,7 +1380,7 @@ pub const UT_ITEMS: [(u8, u8, &str); 177] = [
     (ABILITY, 2, "Singularity"),
     (ABILITY, 3, "Quiver of Falling Stars"),
     (ABILITY, 4, "Hand of Fate"),
-    (ABILITY, 5, "Budas Blessing"),
+    (ABILITY, 5, "Buda's Blessing"),
     (ABILITY, 6, "Riftbolt Case"),
     (ABILITY, 7, "The Last Barricade"),
     (ARMOR, 1, "Riftforged Plate"),
@@ -1621,6 +1621,10 @@ pub fn def_gear(d: DefId) -> Gear {
 /// A definition's text id, for content files, tools and logs: its family and its name, in
 /// lower case with dashes ("sword-steel-sword", "rifle-famas"). Unique (tested); a renamed
 /// item keeps its number, so the number is what is stored and this is what people read.
+/// Names changed after their text keys were fixed: the key keeps the old name, so saves and
+/// content rows that name the key still find the item (`def_key`).
+pub const KEPT_KEY_NAMES: [(&str, &str); 1] = [("Buda's Blessing", "Budas Blessing")];
+
 pub fn def_key(d: DefId) -> Option<String> {
     let it = item(def_gear(d))?;
     let slug = |s: &str| {
@@ -1636,6 +1640,7 @@ pub fn def_key(d: DefId) -> Option<String> {
     };
     let family = it.kind_name();
     let name = Item { mods: Mods { variant: if it.slot == WEAPON { it.mods.variant } else { 0 }, ..it.mods }, ..it }.code_name();
+    let name = KEPT_KEY_NAMES.iter().find(|k| k.0 == name).map_or(name, |k| k.1.to_string());
     Some(match it.slot {
         // A key's name is its dungeon's, which is content: here it is its number.
         KEY => format!("key-{}", it.kind),

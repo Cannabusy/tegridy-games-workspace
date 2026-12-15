@@ -111,7 +111,7 @@ enum Draw<'a> {
     Ascendant,
     /// The Wayfinder in Pocket Dim (daily missions).
     Wayfinder,
-    /// The Insurance Agent in Pocket Dim.
+    /// The Fatekeeper in Pocket Dim.
     Insurance,
     /// A Pocket Dim building: the hideout entrance, the Market, the Shop (`trade::lobby_places`).
     Lobby(u8),

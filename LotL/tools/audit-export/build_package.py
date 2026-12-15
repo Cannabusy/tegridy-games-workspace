@@ -56,6 +56,42 @@ def sh(cmd, cwd=LOTL, check=True):
     return r.stdout.strip()
 
 
+def write_ignored_tests(pkg):
+    """ignored_tests.md: every #[ignore] test in the workspace, what it is for and how to run it by
+    hand (they are skipped by `cargo test` because they are long reports or dump files)."""
+    pkgname = {}
+    for toml in (LOTL / "crates").glob("*/Cargo.toml"):
+        m = re.search(r'^name\s*=\s*"([^"]+)"', toml.read_text(), re.M)
+        if m:
+            pkgname[toml.parent.name] = m.group(1)
+    rows = []
+    for f in sorted((LOTL / "crates").rglob("*.rs")):
+        lines = f.read_text(encoding="utf-8").splitlines()
+        for i, l in enumerate(lines):
+            if l.strip() != "#[ignore]":
+                continue
+            j = i + 1
+            while j < len(lines) and not re.search(r"\bfn (\w+)", lines[j]):
+                j += 1
+            name = re.search(r"\bfn (\w+)", lines[j]).group(1) if j < len(lines) else "?"
+            k = i - 1
+            doc = []
+            while k >= 0 and (lines[k].strip().startswith("#[") or lines[k].strip().startswith("///")):
+                if lines[k].strip().startswith("///"):
+                    doc.insert(0, lines[k].strip()[3:].strip())
+                k -= 1
+            rel = f.relative_to(LOTL / "crates")
+            crate = pkgname.get(rel.parts[0], rel.parts[0])
+            target = f"--test {f.stem}" if rel.parts[1] == "tests" else "--lib" if rel.parts[0] not in ("bots", "server", "worldd") else "--bins"
+            given = re.search(r"`((?:\w+=\S+ )*cargo test [^`]*--ignored[^`]*)`", " ".join(doc))
+            cmd = given.group(1) if given else f"cargo test --release -p {crate} {target} {name} -- --ignored --nocapture"
+            rows.append((str(rel), name, " ".join(doc) or "(no description in the source)", cmd))
+    md = ["# Ignored tests", "", f"{len(rows)} tests are marked `#[ignore]`: `cargo test --release` skips them because they are long-running reports or write files. They are not pass/fail gates of this package; run them by hand from `LotL/` with the command shown.", "", "| Test | File | What it does | Run by hand |", "|---|---|---|---|"]
+    for rel, name, doc, cmd in rows:
+        md.append(f"| `{name}` | `crates/{rel}` | {doc.replace('|', '/')} | `{cmd}` |")
+    (pkg / "ignored_tests.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+
+
 def load(p):
     return json.loads(pathlib.Path(p).read_text(encoding="utf-8"))
 
@@ -143,6 +179,21 @@ def main():
     event_ids = {"rift-titan": "world event", "dread-sovereign": "world event", "golem-prime": "world event", "frost-tyrant": "holiday season (Frostfall)", "heartrender": "holiday season", "bloom-warden": "holiday season", "sun-wyrm": "holiday season", "hollow-harvester": "holiday season"}
     for mid, what in event_ids.items():
         seen(mid, {"where": "realm (event)", "role": what + " boss", "tier": 6})
+
+    # A boss's later form (a phase's "becomes") and the adds a phase calls in appear wherever
+    # the enemy that brings them appears; repeat until nothing new is found.
+    names = {m["id"]: m["name"] for m in enemies_raw}
+    found = True
+    while found:
+        found = False
+        for m in enemies_raw:
+            if not appear.get(m["id"]):
+                continue
+            for ph in m.get("phases", []):
+                for mid, role in ([(ph["becomes"], f"later form of {names.get(m['id'])} ({m['id']})")] if ph.get("becomes") else []) + ([(ph["adds"]["enemy"], f"called in by {names.get(m['id'])} ({m['id']})")] if isinstance(ph.get("adds"), dict) and ph["adds"].get("enemy") else []):
+                    if mid in names and not any(w.get("via") == m["id"] for w in appear.get(mid, [])):
+                        seen(mid, {"where": "with another enemy", "via": m["id"], "role": role})
+                        found = True
 
     def derived(m, danger):
         d = dangers[danger]
@@ -339,6 +390,36 @@ def main():
     # ---- write the package ------------------------------------------------------------
     print("3. package files", flush=True)
     dump(pkg / "items.json", items_out)
+    # Availability classes (Protocol 107 section 6): every item and enemy in exactly one class.
+    def only_event(x):
+        a = x["acquisition"]
+        return bool(a) and all(("event" in s["detail"].lower() or "season" in s["detail"].lower()) for s in a)
+    by_status = {}
+    for x in items_out:
+        by_status.setdefault(x["acquisition_status"], []).append(x)
+    def brief(x, **more):
+        return dict({"def_id": x["def_id"], "name": x.get("display_name") or x["name"], "slot": x["slot"]}, **more)
+    bank = next(x for x in items_out if x["key"] == "token-bank-expansion")
+    avail = {
+        "what": "Every item and unplaced enemy sorted into one availability class (from items.json and enemies.json/bosses.json; nothing here is estimated)",
+        "bank_expansion": {
+            "token_sources": [f"{s['type']}: {s['detail']}" for s in bank["acquisition"]],
+            "other_ways_to_more_bank_slots": [f"pay {C['price_tables_code']['bank']['upgrade_price']:,} gold at the bank chest for {C['price_tables_code']['bank']['step']} more slots, no token (town::VAULT_UPGRADE_PRICE)", "buy a token from another player on the Market (it is tradeable; this moves a token, it makes none)"],
+            "limit": f"{C['price_tables_code']['bank']['max']} slots in all (town::VAULT_MAX), starting at {C['price_tables_code']['bank']['start_slots']}; a token or the gold upgrade adds {C['price_tables_code']['bank']['step']} (VAULT_STEP)",
+        },
+        "multi_source_items": [brief(x, paths=sorted({s["type"] for s in x["acquisition"]})) for x in items_out if len({s["type"] for s in x["acquisition"]}) >= 2],
+        "seasonal_or_event_only": [brief(x, paths=[s["detail"] for s in x["acquisition"]]) for x in items_out if x["acquisition_status"] == "obtainable" and only_event(x)],
+        "retired": [brief(x) for x in by_status.get("retired", [])],
+        "unused_ids": [brief(x, why="a key id with no dungeon behind it") for x in by_status.get("unused_id", [])],
+        "unobtainable_by_design": [brief(x, why=x.get("unobtainable_reason")) for x in by_status.get("unobtainable_by_design", [])],
+        "no_source_found": [brief(x) for x in by_status.get("no_source_found", [])],
+        "unplaced_enemies": [{"enemy_id": m["enemy_id"], "name": m["name"], "boss": m["boss"], "why": "defined in content/enemies.json, but no realm ring, region, point of interest, dungeon, event or other enemy brings it in; it never spawns, so it is left out of loot projections"} for m in enemies_out + bosses_out if not m["appears"]],
+        "counts": {k: len(v) for k, v in by_status.items()},
+    }
+    avail["counts"]["multi_source"] = len(avail["multi_source_items"])
+    avail["counts"]["seasonal_or_event_only"] = len(avail["seasonal_or_event_only"])
+    avail["counts"]["unplaced_enemies"] = len(avail["unplaced_enemies"])
+    dump(pkg / "item_availability.json", avail)
     # Item utility benchmarks: every obtainable weapon, ability, armor and ring (theoretical, from code).
     stats = ["HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"]
     rows = ["def_id,name,slot,tier,classes,set," + ",".join(stats) + ",reference_price,acquisition_types,measurement"]
@@ -401,11 +482,12 @@ def main():
             m = re.match(r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", l)
             if m:
                 tot = [tot[i] + int(m.group(i + 1)) for i in range(3)]
-        md = [f"# Integrity regression test results", "", f"`cargo test --release --workspace` at this package's commit: **{tot[0]} passed, {tot[1]} failed, {tot[2]} ignored** (ignored: long-running reports run by hand, such as the load report).", "", "Integrity tests: `crates/kernel/tests/economic_integrity.rs`, `asset_paths.rs` (random abuse of every gold and item path), `stress.rs` (extremes, save and reload), `persist.rs`, `server/src/market_log.rs`.", "", "```"] + res + ["```"]
+        md = [f"# Integrity regression test results", "", f"`cargo test --release --workspace` at this package's commit: **{tot[0]} passed, {tot[1]} failed, {tot[2]} ignored** (ignored: long-running reports run by hand; each is listed in ignored_tests.md with its command).", "", "Integrity tests: `crates/kernel/tests/economic_integrity.rs`, `asset_paths.rs` (random abuse of every gold and item path), `stress.rs` (extremes, save and reload), `persist.rs`, `server/src/market_log.rs`.", "", "```"] + res + ["```"]
         (pkg / "integrity_test_results.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    write_ignored_tests(pkg)
 
     telemetry = {"status": "unavailable", "reason": "No economy.tsv was supplied and the live server (play.tegridy.games) cannot be reached from the build machine. Nothing here is estimated or invented.",
-                 "what_exists": {"collector": "kernel/src/econ.rs (written every 10 minutes to economy.tsv on the server)", "excludes": "tester accounts (Character.tester); NOT admin AD_GOLD grants to non-testers (see validation_report)", "known_gap": "calendar gold (World::login_day runs outside World::step) is not counted"},
+                 "what_exists": {"collector": "kernel/src/econ.rs (written every 10 minutes to economy.tsv on the server)", "excludes": "tester accounts (Character.tester). Admin AD_GOLD grants are counted apart, on economy.tsv's 'admin' line (World::admin_gold, Econ::admin_gold), and the receiver becomes a tester; fixed in the stability pass, test economic_integrity.rs admin_grants_stay_out_of_player_statistics", "calendar_gold": "counted in gold_made and shown on its own in the calendar_gold column (World::login_day, Econ::calendar_gold); fixed in the stability pass, test economic_integrity.rs calendar_gold_counts_as_gold_made", "known_gaps": "none known"},
                  "how_to_add": "copy economy.tsv from the server and run build_package.py --telemetry economy.tsv"}
     if a.telemetry:
         rows = list(csv.DictReader(open(a.telemetry, encoding="utf-8"), delimiter="\t"))
@@ -428,7 +510,7 @@ def main():
             sys.exit("drop calculator build or its checks failed")
     shutil.copy(LOTL / "tools" / "drop-calc" / "drop-calc.html", pkg / "drop-calc.html")
 
-    # Icons: the atlas, its index, and one PNG per item that has a cell.
+    # Icons: the atlas, its index, and one PNG per item that has art (an atlas cell or, for a pet egg, the pet art).
     icons = pkg / "icons"
     icons.mkdir()
     sp = CONTENT / "sprites" / "items"
@@ -436,9 +518,21 @@ def main():
         shutil.copy(sp / f, icons / f)
     idx = load(sp / "index.json")
     missing_icons = []
+    # Where each item's picture comes from in the client (`client/src/assets.rs` `icon`):
+    # "atlas" (a cell of icons.png), "pet art" (a pet egg: its rarity's first egg design in
+    # pets/eggs.png, `egg_icon`), or "painted" (no art: the client paints a fallback).
+    icon_source = {}
+    eggs_png = CONTENT / "sprites" / "pets" / "eggs.png"
+    import re as _re
+    looks = _re.search(r"EGG_LOOKS: \[\[u8; 4\]; RARITIES\] = \[(.*?)\];", (LOTL / "crates/shared/src/pet.rs").read_text())
+    egg_rows = [int(r.split(",")[0]) for r in _re.findall(r"\[([0-9, ]+)\]", looks.group(1))] if looks else []
+    def egg_row(x):
+        r = x["kind"] - 2 if x["slot"] == "token" and x["kind"] >= 2 else None
+        return egg_rows[min(r, len(egg_rows) - 1)] if r is not None and egg_rows and eggs_png.exists() else None
     try:
         from PIL import Image
         atlas = Image.open(sp / "icons.png").convert("RGBA")
+        eggs = Image.open(eggs_png).convert("RGBA") if eggs_png.exists() else None
         cell, cols = idx["cell"], idx["cols"]
         (icons / "items").mkdir()
         for x in items:
@@ -446,10 +540,19 @@ def main():
             if k in idx["icons"]:
                 n = idx["icons"][k]
                 atlas.crop(((n % cols) * cell, (n // cols) * cell, (n % cols + 1) * cell, (n // cols + 1) * cell)).save(icons / "items" / f"{x['def_id']}.png")
+                icon_source[x["def_id"]] = "atlas"
+            elif egg_row(x) is not None and eggs is not None:
+                row = egg_row(x)
+                eggs.crop((0, row * 16, 16, row * 16 + 16)).resize((cell, cell), Image.NEAREST).save(icons / "items" / f"{x['def_id']}.png")
+                icon_source[x["def_id"]] = "pet art"
             else:
                 missing_icons.append(x)
+                icon_source[x["def_id"]] = "painted"
     except ImportError:
-        missing_icons = [x for x in items if x["icon_key"] not in idx["icons"]]
+        for x in items:
+            icon_source[x["def_id"]] = "atlas" if x["icon_key"] in idx["icons"] else "pet art" if egg_row(x) is not None else "painted"
+        missing_icons = [x for x in items if icon_source[x["def_id"]] == "painted"]
+    dump(icons / "icon_sources.json", {"what": "Where the client takes each item's picture from: atlas (icons.png), pet art (pets/eggs.png, a pet egg's rarity), painted (no art; a fallback is drawn)", "items": {str(k): v for k, v in sorted(icon_source.items())}})
 
     # Source: the code the numbers come from.
     srcdir = pkg / "source"
@@ -589,7 +692,8 @@ def main():
     proto_ok = C["code_versions"]["protocol"] == int(sh(["grep", "-oP", r"PROTOCOL: u8 = \K\d+", "crates/protocol/src/lib.rs"]))
     check("Export matches the stated build", proto_ok and dirty == "", f"commit {commit_short}, protocol {C['code_versions']['protocol']}, crates/ and content/ unmodified: {dirty == ''}")
     icon_missing = [f"{x['def_id']} {x['name']} ({x['icon_key']})" for x in missing_icons if not x["retired"]]
-    check("Every non-retired item has an icon in the atlas", not icon_missing, f"{len(icon_missing)} non-retired items have no atlas cell (the client paints a fallback icon)", icon_missing)
+    n_egg = sum(1 for v in icon_source.values() if v == "pet art")
+    check("Every non-retired item has art (atlas or pet art)", not icon_missing, f"{len(icon_missing)} non-retired items have no art (the client paints a fallback icon); {n_egg} pet eggs are drawn from the pet art on purpose and exported from it (icons/icon_sources.json)", icon_missing)
 
     missing += [
         {"section": "13 telemetry", "what": "No live economic telemetry", "why": "economy.tsv is on the VPS, which the build machine cannot reach; nothing was estimated", "fix": "copy economy.tsv and rerun with --telemetry"},
@@ -602,8 +706,9 @@ def main():
         {"section": "10 market", "what": "No real trading history yet", "why": "history files exist since the stability pass but no server has run this build", "fix": "collect market-trades.tsv and market-prices.tsv after a play test"},
         {"section": "6 encounters", "what": "Measured clear times exist for some dungeons only", "why": "measured runs cover the dungeons named in encounter_benchmarks.csv; the rest are theoretical", "fix": "more bot runs"},
         {"section": "5 combat", "what": "Combat benchmarks are formula-based", "why": "reference character at level-20 stat caps, no gear stats; group, crowd control and support values are described, not measured", "fix": "measured runs with real loadouts"},
-        {"section": "2 items", "what": "Some items lack atlas art", "why": f"{len(icon_missing)} non-retired items fall back to a painted icon", "fix": "art"},
     ]
+    if icon_missing:
+        missing.append({"section": "2 items", "what": "Some items have no art", "why": f"{len(icon_missing)} non-retired items fall back to a painted icon (pet eggs are not counted: the client draws them from the pet art)", "fix": "art"})
     if nosrc:
         missing.append({"section": "2/16 items", "what": f"{len(nosrc)} non-retired items with no acquisition source found", "why": "not in any roll, table, recipe, reward track, feat or shop; may be admin-only or orphaned", "fix": "review the list in validation_report.json"})
     vjson = {"build": commit_short, "protocol": C["code_versions"]["protocol"], "checks": checks, "missing": missing}
