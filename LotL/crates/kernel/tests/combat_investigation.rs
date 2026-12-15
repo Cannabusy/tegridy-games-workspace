@@ -1,0 +1,2013 @@
+//! Combat investigation (Protocol 107 completion review, section 10): The Architect,
+//! Convergence and eight class benchmark flags, measured before any numbers change.
+//!
+//! Nothing in the game is changed by this file. It builds worlds and characters through the
+//! public `World` API, as `class_bench.rs` does, and adds two things of its own:
+//!
+//! - **Instrumentation**: which enemy attack every hit on a character came from (a hit is
+//!   matched to its bullet through `Character::pierced_by` and `Volley::bullet_key`), its
+//!   damage after Defence (estimated with `status::damage_taken` from the bullet's damage),
+//!   how old the bullet was when it hit, the boss's phase, and what killed each character.
+//! - **A skilled scripted controller** (`skilled`): it reads the bullets in flight from the
+//!   world's volleys (every bullet is a pure function of its volley, so its path is known the
+//!   moment it is drawn), sees telegraphs and ground hazards as the client draws them, ignores
+//!   both for a set reaction time, and each tick picks the move (stand, or one of 16
+//!   directions) that the predicted bullets hit least over the next half second, preferring
+//!   the move that keeps its fighting range. It retreats from an untouchable boss, drinks
+//!   potions at half health, casts heals, wards and blinks to escape, and casts Stasis where
+//!   the target is not immune. Still a fixed policy, not a human.
+//!
+//! The baseline controller (`baseline`) is `class_bench.rs`'s `control`, copied word for word
+//! so both are measured in the same file. The fast tests pin the harness; the `#[ignore]`
+//! ones are the measurement runs and write CSV files to `LOTL_INV_OUT` (default
+//! `target/combat-investigation`). `LOTL_INV_THREADS` (default 2) sets the worker threads.
+//! docs/combat-investigation.md has the method, the results and what they mean.
+//!
+//! Run any one of them (each prints its tables and stays under ~15 minutes on two cores):
+//! `cargo test --release -p lw-kernel --test combat_investigation <name> -- --ignored --nocapture`
+
+use lw_kernel::class::*;
+use lw_kernel::config::*;
+use lw_kernel::content::Content;
+use lw_kernel::fx::*;
+use lw_kernel::harness::Harness;
+use lw_kernel::item::{self, Gear};
+use lw_kernel::monster::Move;
+use lw_kernel::status;
+use lw_kernel::world::{Command, Kind, World};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+// ---- Output and threads ----------------------------------------------------------------------
+
+fn out_dir() -> std::path::PathBuf {
+    let dir = std::env::var("LOTL_INV_OUT").map(std::path::PathBuf::from).unwrap_or_else(|_| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/combat-investigation"));
+    std::fs::create_dir_all(&dir).expect("create the output folder");
+    dir
+}
+
+fn write_csv(name: &str, header: &str, rows: &[String]) {
+    let path = out_dir().join(name);
+    let mut s = String::from(header);
+    s.push('\n');
+    for r in rows {
+        s.push_str(r);
+        s.push('\n');
+    }
+    std::fs::write(&path, s).expect("write a CSV");
+    println!("wrote {} ({} rows)", path.display(), rows.len());
+}
+
+fn q(s: &str) -> String {
+    if s.contains(',') || s.contains('"') {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
+}
+
+/// `f(0..n)` on `LOTL_INV_THREADS` threads (default 2), results in order.
+fn par<T: Send, F: Fn(usize) -> T + Sync>(n: usize, f: F) -> Vec<T> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out: Vec<std::sync::Mutex<Option<T>>> = (0..n).map(|_| std::sync::Mutex::new(None)).collect();
+    let threads = std::env::var("LOTL_INV_THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(2usize).clamp(1, 16).min(n.max(1));
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= n {
+                    break;
+                }
+                let r = f(i);
+                *out[i].lock().unwrap() = Some(r);
+            });
+        }
+    });
+    out.into_iter().map(|m| m.into_inner().unwrap().unwrap()).collect()
+}
+
+/// `LOTL_INV_CLASSES=8,21`: only these class ids (default: every playable class).
+fn only_classes() -> Vec<u8> {
+    let only: Option<Vec<u8>> = std::env::var("LOTL_INV_CLASSES").ok().map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect());
+    PLAYABLE.iter().copied().filter(|c| only.as_ref().map_or(true, |o| o.contains(c))).collect()
+}
+
+fn mean(xs: &[f64]) -> f64 {
+    if xs.is_empty() { f64::NAN } else { xs.iter().sum::<f64>() / xs.len() as f64 }
+}
+
+// ---- Content and arena (as class_bench.rs) ----------------------------------------------------
+
+/// The shipped pack plus two rows of our own: a training dummy (a grey wolf's row without
+/// attacks, standing still, radius 0.6 tiles, as in `class_bench.rs`) and a boss-sized dummy
+/// (the same with The Architect's radius, 1.1 tiles). Nothing else in the pack is touched.
+fn inv_content() -> (Arc<Content>, u16, u16) {
+    let mut content = Content::shipped();
+    let base = content.monsters.iter().position(|m| m.id == "grey-wolf").expect("grey-wolf row");
+    let big_r = content.monsters.iter().find(|m| m.id == "the-architect").expect("the-architect").radius_x10;
+    let mut d = content.monsters[base].clone();
+    d.id = "bench-dummy".into();
+    d.name = "Training Dummy".into();
+    d.immune = 0;
+    d.phases.truncate(1);
+    d.phases[0].attacks.clear();
+    d.phases[0].movement = Move::Still;
+    d.phases[0].immune = 0;
+    (d.enrage, d.stagger) = (None, None);
+    let mut big = d.clone();
+    big.id = "bench-dummy-boss-size".into();
+    big.radius_x10 = big_r;
+    content.monsters.push(d);
+    content.monsters.push(big);
+    content.link().expect("link the pack");
+    let n = content.monsters.len() as u16;
+    (Arc::new(content), n - 2, n - 1)
+}
+
+fn arena(content: &Arc<Content>, seed: u64) -> World {
+    let mut w = World::new(WorldConfig::for_seats(seed, 16), content.clone());
+    w.sites.clear();
+    for m in w.monsters.iter_mut() {
+        (m.hp, m.respawn_at) = (0, u32::MAX);
+    }
+    w
+}
+
+fn quiet(w: &mut World, at: V2, keep: &[usize]) {
+    let r = sq(tiles(40));
+    for i in 0..w.monsters.len() {
+        let m = &w.monsters[i];
+        if m.respawn_at == 0 && !keep.contains(&i) && !keep.contains(&(m.master as usize)) && m.pos.dist2(at) < r {
+            (w.monsters[i].hp, w.monsters[i].respawn_at) = (0, u32::MAX);
+        }
+    }
+}
+
+fn enemy(content: &Content, id: &str) -> u16 {
+    content.monsters.iter().position(|m| m.id == id).unwrap_or_else(|| panic!("enemy {id}")) as u16
+}
+
+fn spawn(w: &mut World, kind: u16, tier: u8, danger: u8, at: V2) -> usize {
+    let m = w.spawn_monster(kind, tier.clamp(1, MAX_TIER), at) as usize;
+    w.monsters[m].danger = danger.clamp(1, MAX_TIER);
+    let content = w.content.clone();
+    w.monsters[m].hp = w.monsters[m].max_hp(&content);
+    m
+}
+
+fn dummy(w: &mut World, kind: u16, danger: u8, at: V2) -> usize {
+    let m = spawn(w, kind, danger, danger, at);
+    w.monsters[m].hp_pct = 65_000;
+    let content = w.content.clone();
+    w.monsters[m].hp = w.monsters[m].max_hp(&content);
+    m
+}
+
+fn refill(w: &mut World, ms: &[usize], at: &[V2]) -> i64 {
+    let content = w.content.clone();
+    let mut done = 0;
+    for (k, &m) in ms.iter().enumerate() {
+        let max = w.monsters[m].max_hp(&content);
+        done += (max - w.monsters[m].hp) as i64;
+        let mm = &mut w.monsters[m];
+        (mm.hp, mm.respawn_at, mm.pos) = (max, 0, at[k]);
+    }
+    done
+}
+
+fn dungeon_of(content: &Content, id: &str) -> (u8, u8) {
+    let d = content.dungeons.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("dungeon {id}"));
+    (d.tier, d.danger.max(d.tier))
+}
+
+// ---- Kits ---------------------------------------------------------------------------------------
+
+#[derive(Clone)]
+struct Kit {
+    class: u8,
+    equip: [Gear; 4],
+    level: u16,
+    elixirs: Elixirs,
+    label: String,
+}
+
+impl Kit {
+    /// Tiered gear of tier `t` (ring T/2, ability capped at its own top tier by `item::ability`),
+    /// at level 20 with every elixir (`max`) or half of each (the bench's mid build at end gear).
+    fn tiered(class: u8, t: u8, max: bool) -> Kit {
+        let equip = [item::weapon(class, t), item::ability(class, t), item::armor(class, t), item::ring(HP as u8, (t / 2).min(item::RING_MAX_TIER))];
+        Kit::of(class, equip, max, &format!("T{t} tiered, {} build", if max { "max" } else { "mid" }))
+    }
+
+    fn of(class: u8, equip: [Gear; 4], max: bool, label: &str) -> Kit {
+        let elixirs = std::array::from_fn(|k| if max { elixir_cap(class, k) } else { elixir_cap(class, k) / 2 });
+        Kit { class, equip, level: MAX_LEVEL, elixirs, label: label.into() }
+    }
+
+    /// The class's own four-piece set, if it has one (as `class_bench.rs`).
+    fn set(content: &Content, class: u8, max: bool) -> Option<Kit> {
+        let mut k = Kit::tiered(class, item::MAX_TIER, max);
+        let own = content.sets.iter().find(|s| s.pieces.len() == 4 && s.pieces.iter().all(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.untiered() && it.fits(class, it.slot))))?;
+        for &d in &own.pieces {
+            let it = item::item(item::def_gear(d))?;
+            k.equip[it.slot as usize] = it.gear();
+        }
+        k.label = format!("class set, {} build", if max { "max" } else { "mid" });
+        Some(k)
+    }
+
+    /// The first Untiered weapon, ability and armour of the class's families, tiered ring (as
+    /// `class_bench.rs`'s untiered kit), mid build.
+    fn ut(class: u8) -> Kit {
+        let mut k = Kit::tiered(class, item::MAX_TIER, false);
+        let fam = [item::WEAPON_FAMILY[class as usize], item::ABILITY_FAMILY[class as usize], item::ARMOR_FAMILY[class as usize]];
+        for (slot, f) in [(item::WEAPON, fam[0]), (item::ABILITY, fam[1]), (item::ARMOR, fam[2])] {
+            if let Some(g) = item::ut(slot, f, 0).filter(|&g| item::item(g).is_some_and(|it| it.fits(class, slot) || (slot == item::WEAPON && item::wields(class, it.kind)))) {
+                k.equip[slot as usize] = g;
+            }
+        }
+        k.label = "untiered kit, mid build".into();
+        k
+    }
+
+    /// The same with the ability item in style `s` (0 the standard one).
+    fn style(mut self, s: u8) -> Kit {
+        self.equip[1] |= item::Mods { variant: s, ..Default::default() }.pack();
+        if s > 0 {
+            self.label = format!("{}, {}", self.label, worn_name(self.class, self.equip[1]));
+        }
+        self
+    }
+
+    fn names(&self) -> String {
+        self.equip.iter().map(|&g| item::item(g).map_or("-".to_string(), |i| i.name())).collect::<Vec<_>>().join(" / ")
+    }
+}
+
+fn worn_name(class: u8, g: Gear) -> &'static str {
+    item::worn_ability(class, g).name
+}
+
+/// A character wearing `k` at `at`, full health and mana, nothing on it, the starting potions.
+fn hero(w: &mut World, k: &Kit, seed: u64, at: V2) -> u32 {
+    let id = w.add_character(Kind::Visitor, seed, k.class);
+    w.set_online(id, true);
+    w.grant_maturity(id, k.level, item::MAX_TIER.min(MAX_WEAPON));
+    let c = &mut w.chars[id as usize];
+    c.equip = k.equip;
+    c.elixirs = k.elixirs;
+    c.recompute();
+    (c.hp, c.mp, c.pos, c.last_pos) = (c.max_hp(), c.max_mp(), at, at);
+    c.status = [0; status::COUNT];
+    id
+}
+
+// ---- The baseline controller: class_bench.rs's `control`, word for word ------------------------
+
+#[derive(Clone, Copy)]
+struct Policy {
+    moves: bool,
+    circle: bool,
+    potions: bool,
+    dummy: bool,
+    dash: bool,
+}
+
+const STILL: Policy = Policy { moves: false, circle: false, potions: false, dummy: true, dash: false };
+const FIGHT: Policy = Policy { moves: true, circle: true, potions: true, dummy: false, dash: false };
+
+fn target(w: &World, at: V2) -> Option<usize> {
+    let content = &w.content;
+    let mut best: Option<(bool, i64, usize)> = None;
+    for (i, m) in w.monsters.iter().enumerate() {
+        if m.respawn_at != 0 || m.hp <= 0 {
+            continue;
+        }
+        let d = m.pos.dist2(at);
+        if d > sq(tiles(20)) {
+            continue;
+        }
+        let key = (m.state(content, w.tick) == 2, d, i);
+        if best.map_or(true, |b| key < b) {
+            best = Some(key);
+        }
+    }
+    best.map(|b| b.2)
+}
+
+fn baseline(w: &mut World, id: u32, allies: &[u32], pol: Policy, t: u32) {
+    let content = w.content.clone();
+    let tick = w.tick;
+    let c = w.chars[id as usize];
+    if !c.alive() {
+        return;
+    }
+    let mut input = c.input;
+    input.fire = false;
+    input.ability = false;
+    input.mv = None;
+    let form_reach = content.form(c.form).and_then(|f| f.weapon).map(|(s, _, _)| content.shot(s).range());
+    let reach = form_reach.unwrap_or_else(|| item::weapon_reach(&content, c.class, c.equip[0]));
+    let mut hold = (reach * 7 / 10).clamp(tiles(3) / 2, tiles(6));
+    if form_reach.is_some() {
+        hold = hold.min(reach);
+    }
+    let tgt = target(w, c.pos);
+    let a = c.ability();
+    let (cost, _) = w.tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
+    let mut dist = Fx::MAX;
+    if let Some(m) = tgt {
+        let at = w.monsters[m].pos;
+        dist = (c.pos.dist2(at) as f64).sqrt() as Fx;
+        input.aim = c.pos.angle_to(at);
+        input.fire = true;
+        input.reach = (dist / (ONE / 4)).clamp(0, 255) as u8;
+        if !pol.moves && form_reach.is_some_and(|r| dist > r) {
+            input.mv = Some(input.aim);
+        } else if pol.moves {
+            input.mv = if dist > hold + ONE / 2 {
+                Some(input.aim)
+            } else if dist < hold - ONE / 2 {
+                Some(input.aim.wrapping_add(HALF))
+            } else if pol.circle {
+                Some(input.aim.wrapping_add(if (t / 90) % 2 == 0 { QUARTER } else { HALF + QUARTER }))
+            } else {
+                None
+            };
+        }
+    }
+    let engaged = tgt.is_some() && dist <= reach.max(a.reach) + ONE;
+    let me = c.smask();
+    let hurt = |h: i32, max: i32| h * 100 < max * 80;
+    let someone_hurt = hurt(c.hp, c.max_hp()) || allies.iter().any(|&o| {
+        let x = &w.chars[o as usize];
+        x.alive() && hurt(x.hp, x.max_hp()) && x.pos.dist2(c.pos) <= sq(a.heal_radius.max(ONE))
+    });
+    let damaging = (a.dmg > 0 || a.dmg_per_level > 0) && (a.shots > 0 || !a.device.is_empty() || a.leech > 0);
+    let control_cast = a.shots > 0 && a.on_hit.0 != NO_STATUS && !(pol.dummy && a.on_hit.0 == status::STASIS);
+    let heals = a.heal > 0 && a.leech == 0 && a.ward == 0;
+    let ward = a.ward > 0 && !status::has(me, status::WARDED);
+    let buff = (a.on_self.0 != NO_STATUS && !status::has(me, a.on_self.0)) || (a.on_allies.0 != NO_STATUS && !status::has(me, a.on_allies.0)) || (!a.form.0.is_empty() && c.form == 0) || (!a.device.is_empty() && !damaging);
+    let dash_only = a.blink > 0 && !damaging && !control_cast && !heals && a.ward == 0 && a.on_self.0 == NO_STATUS && a.on_allies.0 == NO_STATUS && a.form.0.is_empty() && a.device.is_empty();
+    let stasis_skip = pol.dummy && a.on_hit.0 == status::STASIS;
+    let mut want = !stasis_skip && ((engaged && (damaging || control_cast || buff || ward)) || (heals && someone_hurt));
+    if dash_only {
+        want = false;
+        if pol.dash {
+            want = true;
+            if let Some(mv) = input.mv {
+                input.aim = mv;
+                input.reach = 255;
+            }
+        } else if pol.moves && tgt.is_some() && dist < hold / 2 {
+            want = true;
+            input.aim = input.aim.wrapping_add(HALF);
+            input.reach = 255;
+        }
+    }
+    if a.recall > 0 && c.mark.1 > tick {
+        want = false;
+    }
+    input.ability = if a.charge.0 > 0 {
+        want && c.ability_cd == 0 && c.mp >= cost as i32 && c.held < a.charge.0
+    } else if a.channel > 0 {
+        want && c.mp >= cost as i32
+    } else {
+        want && c.ability_cd == 0 && c.mp >= cost as i32
+    };
+    w.chars[id as usize].input = input;
+    if pol.potions && c.hp * 100 < c.max_hp() * 35 && c.potion_cd == 0 && c.inv[POTION] > 0 {
+        w.command(id, Command::UsePotion);
+    }
+}
+
+// ---- The skilled controller -------------------------------------------------------------------
+
+/// How the skilled controller sees and plays.
+#[derive(Clone, Copy, Debug)]
+struct Skill {
+    /// Ticks a bullet, telegraph or hazard must have been on screen before it is reacted to.
+    /// 0: everything drawn is used at once (an upper bound for any player); 6 (0.2 s): a
+    /// quick human's reaction.
+    react: u32,
+    /// Ticks of each bullet's path looked ahead.
+    horizon: u32,
+    /// Do not move toward the fight, only dodge where it stands (for the stand-still runs).
+    moves: bool,
+    /// Never take a form (a Druid who stays in caster form).
+    no_form: bool,
+    /// Ticks between choices of move (a person does not change direction 30 times a
+    /// second); in between the last move is kept.
+    every: u32,
+    /// Percent of choices that are lapses: the last move is kept whatever is coming.
+    lapse_pct: u32,
+    /// How many of the nearest bullets it keeps track of (0: all of them).
+    attention: usize,
+    /// Tiles it keeps from a boss that cannot be hurt (and has no add that can be hurt within
+    /// 40 tiles). 12 in the open; in a boss hall less, so it stays in the boss's room and the
+    /// boss keeps its target (a boss with none for `BOSS_CALM_SECS` heals and starts over).
+    back_off: i32,
+}
+
+const SKILLED: Skill = Skill { react: 6, horizon: 15, moves: true, no_form: false, every: 1, lapse_pct: 0, attention: 0, back_off: 12 };
+const PERFECT: Skill = Skill { react: 0, horizon: 15, moves: true, no_form: false, every: 1, lapse_pct: 0, attention: 0, back_off: 12 };
+/// Closer to a good human player: sees things 0.27 s late, chooses a move every 0.1 s, and
+/// one choice in ten is a lapse.
+const HUMANLIKE: Skill = Skill { react: 8, horizon: 15, moves: true, no_form: false, every: 3, lapse_pct: 10, attention: 0, back_off: 12 };
+/// An average player, roughly: sees things a third of a second late, chooses a move every
+/// 0.17 s, one choice in five is a lapse, and only the 8 nearest bullets are tracked.
+const AVERAGE: Skill = Skill { react: 10, horizon: 12, moves: true, no_form: false, every: 5, lapse_pct: 20, attention: 8, back_off: 12 };
+
+/// One enemy bullet's path for the next ticks: `pts[j]` is where it is `j` ticks from now
+/// (j = 0 is now), `alive` how many of those it still lives.
+#[derive(Clone)]
+struct Track {
+    key: u32,
+    pts: Vec<V2>,
+    alive: usize,
+    reach: Fx,
+    dmg: i32,
+}
+
+/// Every enemy bullet within `near` of `centre` that has been drawn for at least `react`
+/// ticks, with its path `horizon` ticks ahead. Beams (none in the encounters measured here)
+/// are left out.
+fn tracks(w: &World, centre: V2, near: Fx, sk: &Skill) -> Vec<Track> {
+    let content = &w.content;
+    let mut out = Vec::new();
+    for v in w.volleys.iter().filter(|v| v.hostile && v.live != 0) {
+        let sd = content.shot(v.shot);
+        if matches!(sd.path, lw_kernel::shot::Path::Beam { .. }) {
+            continue;
+        }
+        let a0 = w.tick.saturating_sub(v.start);
+        if a0 < sk.react || a0 > v.life as u32 {
+            continue;
+        }
+        for b in 0..v.count {
+            if v.live & (1u64 << b) == 0 {
+                continue;
+            }
+            let now = v.bullet_at(content, b, a0);
+            if now.dist2(centre) > sq(near) {
+                continue;
+            }
+            let alive = (v.life as u32 - a0).min(sk.horizon) as usize;
+            let pts: Vec<V2> = (0..=alive as u32).map(|j| v.bullet_at(content, b, a0 + j)).collect();
+            out.push(Track { key: v.bullet_key(b), pts, alive, reach: sd.radius() + CHAR_RADIUS + tenths(1), dmg: v.dmg });
+        }
+    }
+    out
+}
+
+/// Distance from `p` to the segment `a`-`b` (squared, fixed point).
+fn seg_d2(a: V2, b: V2, p: V2) -> i64 {
+    let (abx, aby) = ((b.x - a.x) as i64, (b.y - a.y) as i64);
+    let (apx, apy) = ((p.x - a.x) as i64, (p.y - a.y) as i64);
+    let len = abx * abx + aby * aby;
+    let t = if len == 0 { 0.0 } else { ((apx * abx + apy * aby) as f64 / len as f64).clamp(0.0, 1.0) };
+    let (cx, cy) = (a.x as f64 + t * abx as f64, a.y as f64 + t * aby as f64);
+    let (dx, dy) = (p.x as f64 - cx, p.y as f64 - cy);
+    (dx * dx + dy * dy) as i64
+}
+
+/// How bad a move is over the horizon: each bullet that would hit counts its damage, more the
+/// sooner it hits; standing in a hazard or a telegraph counts too.
+fn move_danger(w: &World, c: &lw_kernel::world::Character, mv: Option<Angle>, tr: &[Track], hz: &[lw_kernel::world::HazardView], near: &[(V2, Fx)]) -> i64 {
+    let speed = c.speed();
+    let h = tr.iter().map(|t| t.alive).max().unwrap_or(0).max(8);
+    let mut pos = Vec::with_capacity(h + 1);
+    let mut p = c.pos;
+    pos.push(p);
+    for _ in 0..h {
+        p = lw_kernel::terrain::move_step(p, mv, speed, &w.terrain);
+        pos.push(p);
+    }
+    let mut score = 0i64;
+    for t in tr {
+        if c.pierced_by.contains(&t.key) {
+            continue;
+        }
+        let r2 = sq(t.reach);
+        for k in 1..=t.alive {
+            if seg_d2(t.pts[k - 1], t.pts[k], pos[k]) <= r2 {
+                score += t.dmg.max(1) as i64 * (h as i64 + 2 - k as i64);
+                break;
+            }
+        }
+    }
+    // Standing close to an enemy that is not the one being fought gives its bullets no time
+    // to be seen: keep 3 tiles beyond its edge.
+    for &(at, r) in near {
+        let d = pos[8.min(h)].dist2(at);
+        let keep = r + tiles(3);
+        if d < sq(keep) {
+            score += 4 * (keep - (d as f64).sqrt() as Fx) as i64 / tenths(1) as i64 + 4;
+        }
+    }
+    for hv in hz {
+        for k in [3usize, 8] {
+            let d = hv.depth(pos[k.min(h)], CHAR_RADIUS);
+            if d > 0 {
+                score += 40 * (16 + (d / tenths(1)) as i64);
+            }
+        }
+    }
+    score
+}
+
+fn angle_gap(a: Angle, b: Angle) -> u32 {
+    let d = a.wrapping_sub(b) as u32;
+    d.min(65536 - d)
+}
+
+/// The skilled policy for one character this tick. `tr` are the bullets in view (shared by a
+/// party, computed once a tick).
+fn skilled(w: &mut World, id: u32, allies: &[u32], sk: &Skill, tr: &[Track], t: u32) {
+    let content = w.content.clone();
+    let tick = w.tick;
+    let c = w.chars[id as usize];
+    if !c.alive() {
+        return;
+    }
+    let mut input = c.input;
+    (input.fire, input.ability, input.mv) = (false, false, None);
+    let form_reach = content.form(c.form).and_then(|f| f.weapon).map(|(s, _, _)| content.shot(s).range());
+    let reach = form_reach.unwrap_or_else(|| item::weapon_reach(&content, c.class, c.equip[0]));
+    let mut hold = (reach * 85 / 100).clamp(tiles(3) / 2, tiles(9));
+    if form_reach.is_some() {
+        hold = hold.min(reach * 8 / 10);
+    }
+    // The nearest enemy that can be hurt within 20 tiles (`target`); if that is an untouchable
+    // boss, the nearest one that can be hurt within 40 tiles (a boss's anchors may stand far
+    // apart in a hall).
+    let mut tgt = target(w, c.pos);
+    if tgt.is_some_and(|m| w.monsters[m].state(&content, tick) == 2) {
+        if let Some(o) = w.monsters.iter().enumerate().filter(|(_, m)| m.respawn_at == 0 && m.hp > 0 && m.state(&content, tick) != 2 && m.pos.dist2(c.pos) < sq(tiles(40))).min_by_key(|(_, m)| m.pos.dist2(c.pos)).map(|(i, _)| i) {
+            tgt = Some(o);
+        }
+    }
+    let a = c.ability();
+    let (cost, _) = w.tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
+    let mut dist = Fx::MAX;
+    let mut desired = None;
+    let mut untouchable = false;
+    if let Some(m) = tgt {
+        let mm = &w.monsters[m];
+        untouchable = mm.state(&content, tick) == 2;
+        let at = mm.pos;
+        dist = (c.pos.dist2(at) as f64).sqrt() as Fx;
+        input.aim = c.pos.angle_to(at);
+        input.fire = !untouchable;
+        input.reach = (dist / (ONE / 4)).clamp(0, 255) as u8;
+        // Nothing to hurt: keep out of the reach of most of its attacks until it can be hurt.
+        let want = if untouchable { tiles(sk.back_off) } else { hold };
+        if sk.moves {
+            desired = if dist > want + ONE / 2 {
+                Some(input.aim)
+            } else if dist < want - ONE / 2 {
+                Some(input.aim.wrapping_add(HALF))
+            } else {
+                None
+            };
+        }
+    }
+    // Dodge: the desired move if nothing predicted hits it, else the least-hit move, nearest to
+    // the desired one.
+    let mut hz = Vec::new();
+    w.senses().hazards_near(c.pos, &mut hz);
+    hz.retain(|h| h.len > 0 && h.age as u32 >= sk.react);
+    let mine: Vec<&Track> = tr.iter().filter(|t| t.pts[0].dist2(c.pos) <= sq(tiles(9))).collect();
+    let mut mine: Vec<Track> = mine.into_iter().map(|t| Track { key: t.key, pts: t.pts.clone(), alive: t.alive, reach: t.reach, dmg: t.dmg }).collect();
+    if sk.attention > 0 && mine.len() > sk.attention {
+        mine.sort_by_key(|t| t.pts[0].dist2(c.pos));
+        mine.truncate(sk.attention);
+    }
+    let near: Vec<(V2, Fx)> = w.monsters.iter().enumerate().filter(|(i, m)| m.respawn_at == 0 && m.hp > 0 && Some(*i) != tgt && m.pos.dist2(c.pos) < sq(tiles(8))).map(|(_, m)| (m.pos, content.monster(m.kind).radius())).collect();
+    let want_d = move_danger(w, &c, desired, &mine, &hz, &near);
+    let mut best = (want_d, 0u32, desired);
+    if want_d > 0 {
+        let mut consider = |mv: Option<Angle>| {
+            let gap = match (mv, desired) {
+                (Some(x), Some(d)) => angle_gap(x, d),
+                (None, None) => 0,
+                _ => 20000,
+            };
+            let d = move_danger(w, &c, mv, &mine, &hz, &near);
+            if (d, gap) < (best.0, best.1) {
+                best = (d, gap, mv);
+            }
+        };
+        consider(None);
+        for k in 0..16u32 {
+            consider(Some((k * 4096) as Angle));
+        }
+    }
+    input.mv = best.2;
+    let in_danger = best.0 > 0;
+    // Between choices, and on a lapse, the last move is kept.
+    let roll = lw_kernel::rng::mix(w.cfg.seed ^ (id as u64) << 40 ^ tick as u64) % 100;
+    if (sk.every > 1 && (tick + id) % sk.every != 0) || (roll as u32) < sk.lapse_pct {
+        input.mv = c.input.mv;
+    }
+    // The ability.
+    let engaged = tgt.is_some() && !untouchable && dist <= reach.max(a.reach) + ONE;
+    let me = c.smask();
+    let hurt = |h: i32, max: i32| h * 100 < max * 75;
+    let someone_hurt = hurt(c.hp, c.max_hp()) || allies.iter().any(|&o| {
+        let x = &w.chars[o as usize];
+        x.alive() && hurt(x.hp, x.max_hp()) && x.pos.dist2(c.pos) <= sq(a.heal_radius.max(ONE))
+    });
+    let damaging = (a.dmg > 0 || a.dmg_per_level > 0) && (a.shots > 0 || !a.device.is_empty() || a.leech > 0);
+    // Stasis shuts its target away from damage: cast it only where it will not land (pure damage)
+    // or on an add while hurt (to stop its fire).
+    let stasis = a.on_hit.0 == status::STASIS;
+    let tgt_immune = tgt.is_some_and(|m| {
+        let mm = &w.monsters[m];
+        content.monster(mm.kind).immune_to(mm.phase as usize, a.on_hit.0)
+    });
+    let control_cast = a.shots > 0 && a.on_hit.0 != NO_STATUS && (!stasis || tgt_immune || hurt(c.hp, c.max_hp()));
+    let heals = a.heal > 0 && a.leech == 0 && a.ward == 0;
+    let ward = a.ward > 0 && !status::has(me, status::WARDED) && (in_danger || someone_hurt);
+    let form_ok = !sk.no_form && !a.form.0.is_empty() && c.form == 0;
+    let buff = (a.on_self.0 != NO_STATUS && !status::has(me, a.on_self.0)) || (a.on_allies.0 != NO_STATUS && !status::has(me, a.on_allies.0)) || form_ok || (!a.device.is_empty() && !damaging);
+    let blink_escape = a.blink > 0 && in_danger && best.0 >= 2 * c.max_hp() as i64;
+    let dash_only = a.blink > 0 && !damaging && !(a.shots > 0 && a.on_hit.0 != NO_STATUS) && !heals && a.ward == 0 && a.on_self.0 == NO_STATUS && a.on_allies.0 == NO_STATUS && a.form.0.is_empty() && a.device.is_empty();
+    let mut want = (engaged && (damaging || control_cast || buff || ward)) || (heals && someone_hurt) || ward;
+    if !a.form.0.is_empty() && sk.no_form {
+        want = false;
+    }
+    if stasis && !control_cast {
+        want = false;
+    }
+    if a.blink > 0 {
+        // A step or dash goes the safest way when shots are coming, else (a damaging dash)
+        // at the target as usual; a movement-only step is kept for escapes.
+        if blink_escape {
+            want = true;
+            input.aim = best.2.unwrap_or(input.aim.wrapping_add(HALF));
+            input.reach = 255;
+        } else if dash_only || in_danger {
+            want = false;
+        } else {
+            // A dash at the target stops at the held distance, not on top of it (a step aimed
+            // at the target's centre lands inside a boss's bullet spawn).
+            input.reach = ((dist - hold).max(0) / (ONE / 4)).clamp(0, 255) as u8;
+        }
+    }
+    if a.recall > 0 && c.mark.1 > tick {
+        want = false;
+    }
+    input.ability = if a.charge.0 > 0 {
+        want && c.ability_cd == 0 && c.mp >= cost as i32 && c.held < a.charge.0
+    } else if a.channel > 0 {
+        want && c.mp >= cost as i32
+    } else {
+        want && c.ability_cd == 0 && c.mp >= cost as i32
+    };
+    let _ = t;
+    w.chars[id as usize].input = input;
+    if c.hp * 100 < c.max_hp() * 50 && c.potion_cd == 0 && c.inv[POTION] > 0 {
+        w.command(id, Command::UsePotion);
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Ctl {
+    Baseline,
+    Skilled(Skill),
+}
+
+impl Ctl {
+    fn name(&self) -> String {
+        match self {
+            Ctl::Baseline => "baseline (class_bench control)".into(),
+            Ctl::Skilled(s) if s.lapse_pct > 0 || s.every > 1 => format!("human-like (reaction {} ms, a choice every {} ms, {}% lapses{}{})", s.react * 1000 / TICK_HZ, s.every * 1000 / TICK_HZ, s.lapse_pct, if s.attention > 0 { format!(", {} nearest bullets", s.attention) } else { String::new() }, if s.no_form { ", no forms" } else { "" }),
+            Ctl::Skilled(s) => format!("skilled (reaction {} ms{})", s.react * 1000 / TICK_HZ, if s.no_form { ", no forms" } else { "" }),
+        }
+    }
+}
+
+/// One tick of `ctl` for every living character of `ids`.
+fn drive(w: &mut World, ids: &[u32], ctl: Ctl, t: u32) {
+    match ctl {
+        Ctl::Baseline => {
+            for &i in ids {
+                let others: Vec<u32> = ids.iter().copied().filter(|&o| o != i).collect();
+                baseline(w, i, &others, FIGHT, t);
+            }
+        }
+        Ctl::Skilled(sk) => {
+            let alive: Vec<u32> = ids.iter().copied().filter(|&i| w.chars[i as usize].alive()).collect();
+            if alive.is_empty() {
+                return;
+            }
+            let (sx, sy) = alive.iter().fold((0i64, 0i64), |a, &i| (a.0 + w.chars[i as usize].pos.x as i64, a.1 + w.chars[i as usize].pos.y as i64));
+            let centre = V2::new((sx / alive.len() as i64) as Fx, (sy / alive.len() as i64) as Fx);
+            let spread = alive.iter().map(|&i| w.chars[i as usize].pos.dist2(centre)).max().unwrap_or(0);
+            let tr = tracks(w, centre, (spread as f64).sqrt() as Fx + tiles(10), &sk);
+            for &i in &alive {
+                let others: Vec<u32> = ids.iter().copied().filter(|&o| o != i).collect();
+                skilled(w, i, &others, &sk, &tr, t);
+            }
+        }
+    }
+}
+
+// ---- Hit attribution ----------------------------------------------------------------------------
+
+/// What hit a character this tick, by enemy attack: `(label, estimated damage after Defence,
+/// bullet age in ticks, telegraphed)`.
+fn hits_this_tick(w: &World, id: u32, before: &[u32; PIERCE_MEMORY], mask: status::Mask, boss: Option<usize>) -> Vec<(String, i64, u32, bool)> {
+    let c = &w.chars[id as usize];
+    let content = &w.content;
+    let new: Vec<u32> = c.pierced_by.iter().copied().filter(|k| *k != 0 && !before.contains(k)).collect();
+    let mut out = Vec::new();
+    for key in new {
+        for v in w.volleys.iter().filter(|v| v.hostile) {
+            if let Some(b) = (0..v.count).find(|&b| v.bullet_key(b) == key) {
+                let _ = b;
+                let sd = content.shot(v.shot);
+                let def = if sd.armor_pierce { 0 } else { c.stats[DEF] as i32 + content.form(c.form).map_or(0, |f| f.def_add as i32) };
+                let taken = status::damage_taken(v.dmg, def, mask) as i64;
+                let (label, warned) = attack_label(content, w, v.shot, v.count, boss);
+                out.push((label, taken, w.tick.saturating_sub(v.start), warned));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// "<shot> x<count>", with the boss's phase when its current phase has that attack (same shot
+/// and bullet count; an add's attack with the same shot and another count is not the boss's),
+/// and whether that phase telegraphs it.
+fn attack_label(content: &Content, w: &World, shot: u16, count: u8, boss: Option<usize>) -> (String, bool) {
+    let name = &content.shot(shot).id;
+    let mut warned = false;
+    let mut phase = String::new();
+    if let Some(b) = boss {
+        let m = &w.monsters[b];
+        let def = content.monster(m.kind);
+        if let Some(p) = def.phases.get(m.phase as usize) {
+            warned = p.attacks.iter().any(|a| a.shot == shot && a.count == count && a.warn > 0);
+            if p.attacks.iter().any(|a| a.shot == shot && a.count == count) {
+                phase = format!(" (boss phase {})", m.phase + 1);
+            }
+        }
+    }
+    (format!("{name} x{count}{phase}"), warned)
+}
+
+// ---- Boss fights, instrumented ------------------------------------------------------------------
+
+#[derive(Clone, Default, Debug)]
+struct Fight {
+    cleared: bool,
+    secs: f64,
+    deaths: u32,
+    boss_left_pct: f64,
+    /// Deepest boss phase reached (1-based).
+    phase: u8,
+    enraged: bool,
+    /// Damage taken (estimated after Defence) and hits, by attack label.
+    taken: BTreeMap<String, (i64, u32, u32)>,
+    /// Hits whose bullet was under 6 ticks (0.2 s) old.
+    quick_hits: u32,
+    hits: u32,
+    /// Health lost that no bullet explains: ground hazards (rift tears) and the rest.
+    ground: i64,
+    /// What each death's last tick held (labels of the hits that tick, or "ground/other").
+    killers: Vec<String>,
+    /// Damage dealt to the boss and to its adds.
+    dealt_boss: i64,
+    dealt_adds: i64,
+    /// Ticks in each boss phase, and ticks the boss could not be hurt.
+    phase_ticks: [u32; 8],
+    untouchable_ticks: u32,
+    /// Health lost in each boss phase.
+    phase_taken: [i64; 8],
+    /// Character-ticks with the boss hurtable and within the character's weapon reach.
+    in_reach_ticks: u32,
+    alive_ticks: u32,
+    potions: u32,
+}
+
+/// `party` against `boss` in the open, 7 tiles north, at its dungeon's danger, with the boss's
+/// health grown for the party as in its dungeon when `party_hp`. Everyone runs `ctl`; potions
+/// allowed; until the boss or the whole party is dead or `limit_s` pass.
+fn fight(content: &Arc<Content>, party: &[Kit], boss: &str, dungeon: &str, seed: u64, ctl: Ctl, party_hp: bool, limit_s: u32) -> Fight {
+    let (tier, danger) = dungeon_of(content, dungeon);
+    let mut w = arena(content, seed);
+    let me = w.terrain.realm();
+    let ids: Vec<u32> = party.iter().enumerate().map(|(k, l)| hero(&mut w, l, seed * 31 + k as u64, V2::new(me.x + tiles(k as i32 % 3 - 1), me.y + tiles(k as i32 / 3)))).collect();
+    let m = spawn(&mut w, enemy(content, boss), tier.min(MAX_TIER), danger, V2::new(me.x, me.y - tiles(7)));
+    // In the open the world sets every monster's health percent to the realm's once a second,
+    // so a party's share is held here each tick (keeping the boss's share of its health).
+    let hold = party_hp.then(|| lw_kernel::world::party_hp_pct(party.len()));
+    if let Some(pct) = hold {
+        w.monsters[m].hp_pct = pct;
+        w.monsters[m].hp = w.monsters[m].max_hp(content);
+    }
+    run_fight(&mut w, &ids, m, ctl, limit_s, Some(me), hold)
+}
+
+/// The fight loop, instrumented: `ids` against monster `m` (and its adds) until `m` or the
+/// whole party is dead or `limit_s` pass. `quiet_at`: in the open, put away anything else
+/// that comes up near there once a second.
+fn run_fight(w: &mut World, ids: &[u32], m: usize, ctl: Ctl, limit_s: u32, quiet_at: Option<V2>, hold_pct: Option<u16>) -> Fight {
+    let content = &w.content.clone();
+
+    let deaths0: Vec<u32> = ids.iter().map(|&i| w.chars[i as usize].deaths).collect();
+    let pots0: u32 = ids.iter().map(|&i| w.chars[i as usize].inv[POTION]).sum();
+    let mut f = Fight { phase: 1, ..Default::default() };
+    let (mut t, mut low) = (0u32, 100.0f64);
+    let alive = |w: &World| ids.iter().zip(&deaths0).any(|(&i, &d)| w.chars[i as usize].deaths == d);
+    let def = content.monster(w.monsters[m].kind).clone();
+    while t < limit_s * TICK_HZ && w.monsters[m].respawn_at == 0 && alive(w) {
+        if let Some(pct) = hold_pct {
+            let b = &mut w.monsters[m];
+            if b.hp_pct != pct && b.hp > 0 {
+                b.hp = (b.hp as i64 * pct as i64 / b.hp_pct.max(1) as i64).max(1) as i32;
+                b.hp_pct = pct;
+            }
+        }
+        drive(w, ids, ctl, t);
+        let before: Vec<([u32; PIERCE_MEMORY], status::Mask, i32, u32)> = ids.iter().map(|&i| {
+            let c = &w.chars[i as usize];
+            (c.pierced_by, c.smask(), c.hp, c.deaths)
+        }).collect();
+        let (boss_hp0, pct0) = (w.monsters[m].hp, w.monsters[m].hp_pct);
+        let adds0: i64 = w.monsters.iter().filter(|x| x.master == m as u32 && x.respawn_at == 0).map(|x| x.hp as i64).sum();
+        let phase = w.monsters[m].phase as usize;
+        let untouch = w.monsters[m].state(content, w.tick) == 2;
+        for &i in ids {
+            let c = &w.chars[i as usize];
+            if c.alive() {
+                f.alive_ticks += 1;
+                if !untouch && c.pos.dist2(w.monsters[m].pos) <= sq(item::weapon_reach(content, c.class, c.equip[0]) + def.radius()) {
+                    f.in_reach_ticks += 1;
+                }
+            }
+        }
+        w.step();
+        t += 1;
+        f.phase_ticks[phase.min(7)] += 1;
+        f.untouchable_ticks += untouch as u32;
+        if w.monsters[m].respawn_at == 0 {
+            // A health-percent change this tick rescales the health it had (not damage).
+            let hp0 = if w.monsters[m].hp_pct != pct0 { (boss_hp0 as i64 * w.monsters[m].hp_pct as i64 / pct0.max(1) as i64) as i32 } else { boss_hp0 };
+            f.dealt_boss += (hp0 - w.monsters[m].hp).max(0) as i64;
+            low = low.min(w.monsters[m].hp.max(0) as f64 * 100.0 / w.monsters[m].max_hp(content).max(1) as f64);
+            f.phase = f.phase.max(w.monsters[m].phase + 1);
+            if def.enrage.is_some_and(|e| w.monsters[m].fight >= secs(e.secs as u32)) {
+                f.enraged = true;
+            }
+        } else {
+            f.dealt_boss += boss_hp0.max(0) as i64;
+        }
+        let adds1: i64 = w.monsters.iter().filter(|x| x.master == m as u32 && x.respawn_at == 0).map(|x| x.hp as i64).sum();
+        // Adds that died this tick took their remaining health with them.
+        f.dealt_adds += (adds0 - adds1).max(0);
+        for (k, &i) in ids.iter().enumerate() {
+            let (pb, mask, hp0, d0) = before[k];
+            let hits = hits_this_tick(w, i, &pb, mask, Some(m));
+            let c = &w.chars[i as usize];
+            let died = c.deaths > d0;
+            let net = if died { hp0.max(0) as i64 } else { (hp0 - c.hp).max(0) as i64 };
+            let mut est = 0;
+            for (label, taken, age, warned) in &hits {
+                let e = f.taken.entry(format!("{label}{}", if *warned { " [telegraphed]" } else { "" })).or_default();
+                e.0 += taken;
+                e.1 += 1;
+                if *age < 6 {
+                    e.2 += 1;
+                    f.quick_hits += 1;
+                }
+                f.hits += 1;
+                est += taken;
+            }
+            f.phase_taken[phase.min(7)] += net;
+            if net > est {
+                f.ground += net - est;
+            }
+            if died {
+                let what = if hits.is_empty() { "ground/other".to_string() } else { hits.iter().map(|h| h.0.clone()).collect::<Vec<_>>().join(" + ") };
+                f.killers.push(what);
+            }
+        }
+        if let (true, Some(at)) = (t % TICK_HZ == 0, quiet_at) {
+            quiet(w, at, &[m]);
+        }
+    }
+    // Killed, not put away (a dungeon that closes puts its monsters away with their health).
+    f.cleared = w.monsters[m].respawn_at != 0 && w.monsters[m].hp <= 0;
+    f.secs = t as f64 / TICK_HZ as f64;
+    f.deaths = ids.iter().zip(&deaths0).map(|(&i, &d)| w.chars[i as usize].deaths - d).sum();
+    f.boss_left_pct = if f.cleared { 0.0 } else { low.round() };
+    f.potions = pots0 - ids.iter().map(|&i| w.chars[i as usize].inv[POTION]).sum::<u32>();
+    f
+}
+
+const FIGHT_HEADER: &str = "boss,controller,party,kit,seed,party_hp,cleared,secs,deaths,boss_left_pct,deepest_phase,enraged,hits,hits_under_0.2s,ground_damage,dealt_boss,dealt_adds,untouchable_s,boss_in_reach_share,potions,killers,taken_by_attack,taken_by_phase";
+
+fn fight_row(boss: &str, ctl: Ctl, party: &[Kit], seed: u64, party_hp: bool, f: &Fight) -> String {
+    let names = party.iter().map(|k| class(k.class).name).collect::<Vec<_>>().join("+");
+    let taken = f.taken.iter().map(|(k, v)| format!("{k}: {} in {} hits", v.0, v.1)).collect::<Vec<_>>().join("; ");
+    let phases = (0..8).filter(|&p| f.phase_ticks[p] > 0).map(|p| format!("p{}: {:.0} s, {} lost", p + 1, f.phase_ticks[p] as f64 / TICK_HZ as f64, f.phase_taken[p])).collect::<Vec<_>>().join("; ");
+    format!(
+        "{},{},{},{},{seed},{party_hp},{},{:.1},{},{},{},{},{},{},{},{},{},{:.1},{:.3},{},{},{},{}",
+        q(boss),
+        q(&ctl.name()),
+        q(&names),
+        q(&party[0].label),
+        f.cleared as u8,
+        f.secs,
+        f.deaths,
+        f.boss_left_pct,
+        f.phase,
+        f.enraged as u8,
+        f.hits,
+        f.quick_hits,
+        f.ground,
+        f.dealt_boss,
+        f.dealt_adds,
+        f.untouchable_ticks as f64 / TICK_HZ as f64,
+        f.in_reach_ticks as f64 / f.alive_ticks.max(1) as f64,
+        f.potions,
+        q(&f.killers.join(" | ")),
+        q(&taken),
+        q(&phases)
+    )
+}
+
+/// The endgame kit a class takes to the Architect: level 20, every elixir, and the better
+/// (higher measured single-target DPS on the boss-sized dummy, `best_kit`) of T10 tiered and
+/// its class set.
+fn endgame(content: &Arc<Content>, class_id: u8, big: u16) -> Kit {
+    let a = Kit::tiered(class_id, item::MAX_TIER, true);
+    let Some(b) = Kit::set(content, class_id, true) else { return a };
+    let da = single_dps(content, big, &a, 3, true, false, 20);
+    let db = single_dps(content, big, &b, 3, true, false, 20);
+    if db > da { b } else { a }
+}
+
+// ---- Single-target and area damage ------------------------------------------------------------
+
+/// Damage a second against one dummy (`kind`) `dist_x10` tenths of a tile away for `secs`
+/// seconds, standing still, with the baseline policy. `ability`: the key may be pressed;
+/// `stasis`: Stasis casts are allowed.
+fn single_dps(content: &Arc<Content>, kind: u16, k: &Kit, dist_x10: i32, ability: bool, stasis: bool, secs_n: u32) -> f64 {
+    let dist_x10 = if dist_x10 < 5 { 25 } else { dist_x10 };
+    let mut w = arena(content, 107);
+    let me = w.terrain.realm();
+    let id = hero(&mut w, k, 107, me);
+    let at = [V2::new(me.x + tenths(dist_x10), me.y)];
+    let m = dummy(&mut w, kind, 14, at[0]);
+    for _ in 0..70 {
+        w.step();
+        refill(&mut w, &[m], &at);
+    }
+    let mut total = 0i64;
+    let pol = Policy { dummy: !stasis, ..STILL };
+    for t in 0..secs_n * TICK_HZ {
+        baseline(&mut w, id, &[], pol, t);
+        if !ability {
+            w.chars[id as usize].input.ability = false;
+        }
+        w.step();
+        total += refill(&mut w, &[m], &at);
+        let c = &mut w.chars[id as usize];
+        (c.pos, c.last_pos) = (me, me);
+    }
+    total as f64 / secs_n as f64
+}
+
+// ---- Fast tests: the harness ---------------------------------------------------------------------
+
+/// Every hit on a character in an Architect fight is matched to an attack of the boss or its
+/// adds, and the fight repeats exactly.
+#[test]
+fn hits_are_attributed_and_fights_repeat() {
+    let (content, _, _) = inv_content();
+    let k = Kit::tiered(KNIGHT, item::MAX_TIER, true);
+    let a = fight(&content, &[k.clone()], "the-architect", "convergence", 1000, Ctl::Baseline, false, 20);
+    let b = fight(&content, &[k], "the-architect", "convergence", 1000, Ctl::Baseline, false, 20);
+    assert!(a.hits > 0, "the boss hit the character");
+    assert!(a.taken.keys().all(|l| ["arc-orb", "frost-shard", "ember-star", "great-orb", "fireball", "spell-spark"].iter().any(|s| l.starts_with(s))), "{:?}", a.taken.keys());
+    assert_eq!(format!("{:?}", a.taken), format!("{:?}", b.taken));
+    assert_eq!(a.deaths, b.deaths);
+}
+
+/// The skilled controller takes fewer hits than the baseline in the Architect's first phase
+/// (the fixed rings and aimed shards), with the same kit and seed.
+#[test]
+fn the_skilled_controller_dodges() {
+    let (content, _, _) = inv_content();
+    let k = Kit::tiered(WIZARD, item::MAX_TIER, true);
+    let a = fight(&content, &[k.clone()], "the-architect", "convergence", 1001, Ctl::Baseline, false, 12);
+    let b = fight(&content, &[k], "the-architect", "convergence", 1001, Ctl::Skilled(PERFECT), false, 12);
+    assert!(b.hits < a.hits, "skilled {} hits, baseline {}", b.hits, a.hits);
+}
+
+// ---- Measurement runs -------------------------------------------------------------------------------
+
+/// Numbers every other run relies on: each class's health, Defence and speed at the endgame
+/// build, the Architect's health and its adds', and each of its attacks' damage per bullet
+/// after a plate, a leather and a robe wearer's Defence.
+/// `cargo test --release -p lw-kernel --test combat_investigation probe -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn probe() {
+    let (content, _, _) = inv_content();
+    let mut w = arena(&content, 1);
+    let me = w.terrain.realm();
+    println!("| Class | Kit | Health | Defence | Speed (tiles/s) | Weapon reach (tiles) | Potions | Mana potions |");
+    println!("|---|---|---|---|---|---|---|---|");
+    let mut defs = Vec::new();
+    for &c in PLAYABLE.iter() {
+        for k in [Kit::tiered(c, item::MAX_TIER, false), Kit::tiered(c, item::MAX_TIER, true)] {
+            let id = hero(&mut w, &k, 1, me);
+            let ch = &w.chars[id as usize];
+            println!("| {} | {} | {} | {} | {:.2} | {:.1} | {} | {} |", class(c).name, k.label, ch.max_hp(), ch.stats[DEF], ch.speed() as f64 * TICK_HZ as f64 / ONE as f64, item::weapon_reach(&content, c, k.equip[0]) as f64 / ONE as f64, ch.inv[POTION], ch.mana_pots);
+            defs.push((class(c).name, ch.stats[DEF] as i32, ch.max_hp()));
+        }
+    }
+    let (tier, danger) = dungeon_of(&content, "convergence");
+    for (boss, dg) in [("the-architect", "convergence"), ("the-fallen-king", "crownless-keep"), ("the-last-astronomer", "dead-observatory"), ("the-first-beast", "primordial-grove")] {
+        let (t, d) = dungeon_of(&content, dg);
+        let m = spawn(&mut w, enemy(&content, boss), t, d, me);
+        println!("{boss}: tier {t} danger {d}, health {}, Defence {}, bullet base damage {}", w.monsters[m].max_hp(&content), monster_def(d), monster_dmg(d));
+    }
+    let m = spawn(&mut w, enemy(&content, "dimensional-anchor"), tier, danger, me);
+    println!("dimensional-anchor at danger {danger}: health {} each (4 of them)", w.monsters[m].max_hp(&content));
+    // The end dungeons' layout: how far the boss stands from the way in, and how many enemies.
+    println!("\n| Dungeon | Danger | Enemies | Boss from the entrance (tiles) | Enemies within 16.5 tiles of the boss (its hall) |");
+    println!("|---|---|---|---|---|");
+    for dg in ["convergence", "crownless-keep", "dead-observatory", "primordial-grove"] {
+        let kind = content.dungeons.iter().position(|d| d.id == dg).unwrap() as u8;
+        let mut w2 = World::new(WorldConfig::for_seats(0xD000, 4), content.clone());
+        w2.sites.clear();
+        let at = w2.terrain.realm();
+        assert!(w2.open_instance(kind, at, 3600, 0));
+        let slot = w2.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
+        let inst = w2.instances[slot];
+        let (b, e) = (w2.terrain.pockets[slot].boss, w2.terrain.pockets[slot].entrance);
+        let ms = &w2.monsters[inst.first as usize..(inst.first + inst.count) as usize];
+        let near = ms.iter().filter(|m| (m.pos.x - b.x).abs() <= DUNGEON_ROOM_HALF && (m.pos.y - b.y).abs() <= DUNGEON_ROOM_HALF).count();
+        println!("| {dg} | {} | {} | {:.1} | {} |", dungeon_of(&content, dg).1, inst.count, (b.dist2(e) as f64).sqrt() / ONE as f64, near);
+    }
+    let def = content.monster(enemy(&content, "the-architect"));
+    println!("\n| Phase | Attack | Bullets | Every (s) | Telegraph | Damage per bullet | after Defence 20 | 30 | 41 | Shot reach (tiles) |");
+    println!("|---|---|---|---|---|---|---|---|---|---|");
+    for (p, ph) in def.phases.iter().enumerate() {
+        for a in &ph.attacks {
+            let dmg = monster_dmg(danger) * a.dmg_pct as i32 / 100;
+            let sd = content.shot(a.shot);
+            println!("| {} (below {}%) | {} | {} | {:.2} | {} | {} | {} | {} | {} | {:.1} |", p + 1, ph.below_pct, sd.id, a.count, a.period as f64 / TICK_HZ as f64, if a.warn > 0 { content.devices[a.warn as usize - 1].id.as_str() } else { "-" }, dmg, after_defense(dmg, 20), after_defense(dmg, 30), after_defense(dmg, 41), sd.range() as f64 / ONE as f64);
+        }
+    }
+}
+
+/// The Architect alone: every class, the bench's T10 mid build and the endgame build, the
+/// baseline and skilled controllers (0.2 s reaction, and instant reaction), 5 seeds
+/// (1000-1004), 600 s (the enrage is at 480 s). ~10 minutes on two threads.
+/// `cargo test --release -p lw-kernel --test combat_investigation architect_solo -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn architect_solo() {
+    let t0 = std::time::Instant::now();
+    let (content, _, big) = inv_content();
+    let classes = only_classes();
+    let kits: Vec<Kit> = par(classes.len(), |i| endgame(&content, classes[i], big));
+    let mut jobs = Vec::new();
+    for (ci, &c) in classes.iter().enumerate() {
+        for (kit, ctl) in [(Kit::tiered(c, item::MAX_TIER, false), Ctl::Baseline), (kits[ci].clone(), Ctl::Baseline), (kits[ci].clone(), Ctl::Skilled(AVERAGE)), (kits[ci].clone(), Ctl::Skilled(HUMANLIKE)), (kits[ci].clone(), Ctl::Skilled(SKILLED)), (kits[ci].clone(), Ctl::Skilled(PERFECT))] {
+            for s in 0..5u64 {
+                jobs.push((kit.clone(), ctl, 1000 + s));
+            }
+        }
+    }
+    let res = par(jobs.len(), |i| {
+        let (k, ctl, seed) = &jobs[i];
+        fight(&content, &[k.clone()], "the-architect", "convergence", *seed, *ctl, false, 600)
+    });
+    let rows: Vec<String> = jobs.iter().zip(&res).map(|((k, ctl, s), f)| fight_row("the-architect", *ctl, &[k.clone()], *s, false, f)).collect();
+    write_csv("architect_solo.csv", FIGHT_HEADER, &rows);
+    summarize_fights(&jobs.iter().map(|(k, c, _)| format!("{} | {} | {}", class(k.class).name, k.label, c.name())).collect::<Vec<_>>(), &res);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Print a table of fights grouped by `keys` (one key per fight, in order), and the killers and
+/// damage by attack over all of them.
+fn summarize_fights(keys: &[String], res: &[Fight]) {
+    let mut groups: Vec<(String, Vec<&Fight>)> = Vec::new();
+    for (k, f) in keys.iter().zip(res) {
+        match groups.iter_mut().find(|g| &g.0 == k) {
+            Some(g) => g.1.push(f),
+            None => groups.push((k.clone(), vec![f])),
+        }
+    }
+    println!("| Group | Cleared | Mean time (s) | Deaths | Deepest phase reached (mean) | Boss health left (mean %) | Hits (mean) | Share of hits under 0.2 s | Boss in reach (share of alive time) |");
+    println!("|---|---|---|---|---|---|---|---|---|");
+    for (k, fs) in &groups {
+        let n = fs.len();
+        let cl = fs.iter().filter(|f| f.cleared).count();
+        let hits: u32 = fs.iter().map(|f| f.hits).sum();
+        let quick: u32 = fs.iter().map(|f| f.quick_hits).sum();
+        println!(
+            "| {k} | {cl}/{n} | {:.0} | {} | {:.1} | {:.0} | {:.0} | {:.2} | {:.2} |",
+            mean(&fs.iter().map(|f| f.secs).collect::<Vec<_>>()),
+            fs.iter().map(|f| f.deaths).sum::<u32>(),
+            mean(&fs.iter().map(|f| f.phase as f64).collect::<Vec<_>>()),
+            mean(&fs.iter().map(|f| f.boss_left_pct).collect::<Vec<_>>()),
+            hits as f64 / n as f64,
+            quick as f64 / hits.max(1) as f64,
+            fs.iter().map(|f| f.in_reach_ticks).sum::<u32>() as f64 / fs.iter().map(|f| f.alive_ticks).sum::<u32>().max(1) as f64,
+        );
+    }
+    // Killers and damage by attack, per controller.
+    let mut by_ctl: BTreeMap<String, (BTreeMap<String, u32>, BTreeMap<String, (i64, u32, u32)>, i64, u32)> = BTreeMap::new();
+    for (k, f) in keys.iter().zip(res) {
+        let ctl = k.rsplit(" | ").next().unwrap_or("").to_string();
+        let e = by_ctl.entry(ctl).or_default();
+        for x in &f.killers {
+            *e.0.entry(x.clone()).or_default() += 1;
+        }
+        for (l, v) in &f.taken {
+            let t = e.1.entry(l.clone()).or_default();
+            t.0 += v.0;
+            t.1 += v.1;
+            t.2 += v.2;
+        }
+        e.2 += f.ground;
+        e.3 += 1;
+    }
+    for (ctl, (killers, taken, ground, n)) in by_ctl {
+        println!("\n{ctl}: {n} fights. Killing blows:");
+        let mut kv: Vec<_> = killers.into_iter().collect();
+        kv.sort_by(|a, b| b.1.cmp(&a.1));
+        for (k, v) in kv {
+            println!("  {v:4}  {k}");
+        }
+        println!("Damage taken by attack (estimated after Defence; hits; hits under 0.2 s):");
+        let mut tv: Vec<_> = taken.into_iter().collect();
+        tv.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+        for (k, v) in tv {
+            println!("  {:9} {:6} {:6}  {k}", v.0, v.1, v.2);
+        }
+        println!("  {ground:9} (health lost no bullet explains: ground hazards and the rest)");
+    }
+}
+
+/// The Architect against parties of 1, 3 and 5 (the bench's: Knight; + Priest, Archer; + Mage,
+/// Warrior; T10 mid build), in the open, with and without the dungeon's health growth for the
+/// party (`PARTY_HP_PCT`), the baseline and two human-like controllers, 5 seeds, 600 s.
+/// `cargo test --release -p lw-kernel --test combat_investigation architect_party -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn architect_party() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let all = [KNIGHT, PRIEST_CLASS, ARCHER, MAGE, WARRIOR];
+    let mut jobs = Vec::new();
+    for n in [1usize, 3, 5] {
+        let party: Vec<Kit> = all[..n].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+        for party_hp in [false, true] {
+            for ctl in [Ctl::Baseline, Ctl::Skilled(AVERAGE), Ctl::Skilled(HUMANLIKE)] {
+                for s in 0..5u64 {
+                    jobs.push((party.clone(), party_hp, ctl, 1000 + s));
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |i| {
+        let (p, hp, ctl, seed) = &jobs[i];
+        fight(&content, p, "the-architect", "convergence", *seed, *ctl, *hp, 600)
+    });
+    let rows: Vec<String> = jobs.iter().zip(&res).map(|((p, hp, ctl, s), f)| fight_row("the-architect", *ctl, p, *s, *hp, f)).collect();
+    write_csv("architect_party.csv", FIGHT_HEADER, &rows);
+    let keys: Vec<String> = jobs.iter().map(|(p, hp, c, _)| format!("party of {} | {} | {}", p.len(), if *hp { "boss health grown for the party" } else { "boss health as alone (bench)" }, c.name())).collect();
+    summarize_fights(&keys, &res);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Where a character stands in a dungeon instance: inside the boss hall or not.
+fn in_hall(w: &World, slot: usize, p: V2) -> bool {
+    let b = w.terrain.pockets[slot].boss;
+    (p.x - b.x).abs() <= DUNGEON_ROOM_HALF && (p.y - b.y).abs() <= DUNGEON_ROOM_HALF
+}
+
+#[derive(Default, Clone, Debug)]
+struct Run {
+    cleared: bool,
+    secs: u32,
+    deaths: u32,
+    deaths_in_hall: u32,
+    boss_left_pct: i32,
+    /// Seconds until the first character entered the boss hall, and until the boss first had a
+    /// target (None: never).
+    hall_at: Option<u32>,
+    boss_engaged_at: Option<u32>,
+    killers: Vec<String>,
+    taken: BTreeMap<String, i64>,
+    /// The party's own devices that fight or follow (minions: wisps, swarmlings, guardians,
+    /// decoys): mean number alive while the party is in the dungeon, how many were placed, and
+    /// how many were destroyed (health to 0) rather than timing out.
+    minions_mean: f64,
+    minions_made: u32,
+    minions_killed: u32,
+}
+
+/// A party of four residents of `k`'s class and kit plays `dungeon` with the resident brain
+/// (as `class_bench.rs`'s `dungeon_clear`), instrumented.
+/// `dodge`: after the brain has chosen each character's input, the skilled controller's dodge
+/// (`dodge`) replaces its move when predicted bullets would hit it (navigation, targeting and
+/// abilities stay the brain's).
+/// `ability`: false keeps the ability key up (the brain still plays everything else).
+fn brain_run(content: &Arc<Content>, k: &Kit, dungeon: &str, seed: u64, limit_s: u32, dodge_sk: Option<Skill>, ability: bool) -> Run {
+    let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
+    let mut h = Harness::new(WorldConfig::for_seats(seed, 4), content.clone(), 0);
+    h.world.sites.clear();
+    let at = h.world.terrain.realm();
+    assert!(h.world.open_instance(kind, at, 3600, 0));
+    let slot = h.world.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
+    let inst = h.world.instances[slot];
+    let entrance = h.world.terrain.pockets[slot].entrance;
+    let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| h.world.chars[i].kind == Kind::Resident).collect();
+    for &id in &ids {
+        h.world.chars[id].class = k.class;
+        h.world.grant_maturity(id as u32, k.level, item::MAX_TIER.min(MAX_WEAPON));
+        let c = &mut h.world.chars[id];
+        c.equip = k.equip;
+        c.elixirs = k.elixirs;
+        c.recompute();
+        (c.hp, c.mp, c.pos) = (c.max_hp(), c.max_mp(), entrance);
+        let me = h.world.chars[id];
+        h.director.brains[id].summoned(&me, &h.world.senses(), h.world.tick);
+    }
+    let boss = (inst.first + inst.count - 1) as usize;
+    let inside = |h: &Harness| ids.iter().filter(|&&i| h.world.chars[i].online && h.world.chars[i].alive() && h.world.terrain.pocket_at(h.world.chars[i].pos) == Some(slot)).count();
+    let mut r = Run { boss_left_pct: 100, ..Default::default() };
+    let mut t = 0u32;
+    let owners: Vec<u32> = ids.iter().map(|&i| i as u32).collect();
+    let mut minions: BTreeMap<usize, u32> = BTreeMap::new();
+    let mut minion_ticks = 0u64;
+    while t < limit_s * TICK_HZ && h.world.monsters[boss].respawn_at == 0 && h.world.instances[slot].open && (t < 60 || inside(&h) > 0) {
+        if let Some(sk) = dodge_sk {
+            let tr = tracks(&h.world, entrance, tiles(400), &sk);
+            for &i in &ids {
+                dodge(&mut h.world, i as u32, &sk, &tr);
+            }
+        }
+        if !ability {
+            for &i in &ids {
+                h.world.chars[i].input.ability = false;
+            }
+        }
+        let before: Vec<([u32; PIERCE_MEMORY], status::Mask, u32, V2)> = ids.iter().map(|&i| {
+            let c = &h.world.chars[i];
+            (c.pierced_by, c.smask(), c.deaths, c.pos)
+        }).collect();
+        h.step();
+        t += 1;
+        let w = &h.world;
+        if r.hall_at.is_none() && ids.iter().any(|&i| w.chars[i].alive() && in_hall(w, slot, w.chars[i].pos)) {
+            r.hall_at = Some(t / TICK_HZ);
+        }
+        if r.boss_engaged_at.is_none() && w.monsters[boss].target != u32::MAX {
+            r.boss_engaged_at = Some(t / TICK_HZ);
+        }
+        if w.monsters[boss].respawn_at == 0 {
+            let pct = (w.monsters[boss].hp.max(0) as i64 * 100 / w.monsters[boss].max_hp(content).max(1) as i64) as i32;
+            r.boss_left_pct = r.boss_left_pct.min(pct);
+        }
+        // Minions: live devices of the party's that follow or seek (not traps, auras or
+        // hazards); one that goes with its health at 0 was destroyed.
+        for (slot_d, born) in minions.clone() {
+            let d = &w.devices[slot_d];
+            if !d.live || d.born != born {
+                if d.born == born && d.hp <= 0 {
+                    r.minions_killed += 1;
+                }
+                minions.remove(&slot_d);
+            }
+        }
+        for (k2, d) in w.devices.iter().enumerate() {
+            if d.live && owners.contains(&d.owner) && d.foe == u32::MAX && { let dd = content.device(d.kind); dd.motion != lw_kernel::device::THROWN && (dd.motion == lw_kernel::device::FOLLOW || dd.hp > 0) } && !minions.contains_key(&k2) {
+                minions.insert(k2, d.born);
+                r.minions_made += 1;
+            }
+        }
+        minion_ticks += minions.len() as u64;
+        for (k2, &i) in ids.iter().enumerate() {
+            let (pb, mask, d0, pos0) = before[k2];
+            let hits = hits_this_tick(w, i as u32, &pb, mask, Some(boss));
+            for (l, taken, _, _) in &hits {
+                *r.taken.entry(l.clone()).or_default() += taken;
+            }
+            if w.chars[i].deaths > d0 {
+                r.deaths += 1;
+                let hall = in_hall(w, slot, pos0);
+                r.deaths_in_hall += hall as u32;
+                let what = if hits.is_empty() { "ground/other".to_string() } else { hits.iter().map(|x| x.0.clone()).collect::<Vec<_>>().join(" + ") };
+                r.killers.push(format!("{}{what}", if hall { "[hall] " } else { "[outside] " }));
+            }
+        }
+    }
+    r.cleared = h.world.monsters[boss].respawn_at != 0 && h.world.monsters[boss].hp <= 0;
+    if r.cleared {
+        r.boss_left_pct = 0;
+    }
+    r.secs = t / TICK_HZ;
+    r.minions_mean = minion_ticks as f64 / t.max(1) as f64;
+    r
+}
+
+/// Convergence as `class_bench.rs` plays it (four of a class, T10 mid build, the resident
+/// brain, the bench's seeds, 900 s), instrumented: where the party dies (in the boss hall or
+/// before it), what killed them, whether the boss was ever reached, and its health at the end.
+/// Then the same for the other three end dungeons for comparison.
+/// `cargo test --release -p lw-kernel --test combat_investigation convergence_brain -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn convergence_brain() {
+    end_dungeons("convergence_brain.csv", None);
+}
+
+/// The same with the skilled controller's dodge (human-like: 0.27 s reaction, a choice every
+/// 0.1 s, 10% lapses) laid over the resident brain: the brain still walks the dungeon, picks
+/// targets and casts; only a move that predicted bullets would hit is replaced.
+/// `cargo test --release -p lw-kernel --test combat_investigation convergence_brain_dodge -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn convergence_brain_dodge() {
+    end_dungeons("convergence_brain_dodge.csv", Some(HUMANLIKE));
+}
+
+fn end_dungeons(csv: &str, dodge_sk: Option<Skill>) {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let classes = only_classes();
+    let dungeons = [("convergence", 8u64), ("crownless-keep", 7), ("dead-observatory", 6), ("primordial-grove", 5)];
+    let mut jobs = Vec::new();
+    for &c in &classes {
+        for &(d, di) in &dungeons {
+            for k in 0..3u64 {
+                jobs.push((c, d, 0xD000 + c as u64 * 64 + di * 4 + k));
+            }
+        }
+    }
+    let res = par(jobs.len(), |i| {
+        let (c, d, seed) = jobs[i];
+        brain_run(&content, &Kit::tiered(c, item::MAX_TIER, false), d, seed, 900, dodge_sk, true)
+    });
+    let mut rows = Vec::new();
+    for ((c, d, seed), r) in jobs.iter().zip(&res) {
+        let taken = r.taken.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("; ");
+        rows.push(format!("{d},{},{seed},{},{},{},{},{},{},{},{},{}", q(class(*c).name), r.cleared as u8, r.secs, r.deaths, r.deaths_in_hall, r.boss_left_pct, r.hall_at.map_or("never".into(), |x| x.to_string()), r.boss_engaged_at.map_or("never".into(), |x| x.to_string()), q(&r.killers.join(" | ")), q(&taken)));
+    }
+    write_csv(csv, "dungeon,class,seed,cleared,secs,deaths,deaths_in_boss_hall,boss_left_pct,first_in_hall_s,boss_engaged_s,killers,taken_by_attack", &rows);
+    for &(d, _) in &dungeons {
+        println!("\n{d}: resident brain{}, four of a class, T10 mid build, 3 seeds each", if dodge_sk.is_some() { " with the skilled dodge" } else { "" });
+        println!("| Class | Cleared | Deaths (in boss hall) | Boss reached (runs) | Boss health left (mean %) | Mean time (s) |");
+        println!("|---|---|---|---|---|---|");
+        let mut all_k: BTreeMap<String, u32> = BTreeMap::new();
+        for &c in &classes {
+            let rs: Vec<&Run> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == c && j.1 == d).map(|(_, r)| r).collect();
+            for r in &rs {
+                for k in &r.killers {
+                    *all_k.entry(k.clone()).or_default() += 1;
+                }
+            }
+            println!(
+                "| {} | {}/{} | {} ({}) | {} | {:.0} | {:.0} |",
+                class(c).name,
+                rs.iter().filter(|r| r.cleared).count(),
+                rs.len(),
+                rs.iter().map(|r| r.deaths).sum::<u32>(),
+                rs.iter().map(|r| r.deaths_in_hall).sum::<u32>(),
+                rs.iter().filter(|r| r.boss_engaged_at.is_some()).count(),
+                mean(&rs.iter().map(|r| r.boss_left_pct as f64).collect::<Vec<_>>()),
+                mean(&rs.iter().map(|r| r.secs as f64).collect::<Vec<_>>())
+            );
+        }
+        let mut kv: Vec<_> = all_k.into_iter().collect();
+        kv.sort_by(|a, b| b.1.cmp(&a.1));
+        println!("Killing blows (top 12):");
+        for (k, v) in kv.into_iter().take(12) {
+            println!("  {v:4}  {k}");
+        }
+    }
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// The Architect in its own boss hall in Convergence (walls, and the dungeon's health growth
+/// for the party, as in play), the rest of the dungeon put away: four of a class in their
+/// endgame kit, placed 7 tiles from it, with the baseline and two human-like controllers,
+/// 3 seeds, 600 s.
+/// `cargo test --release -p lw-kernel --test combat_investigation architect_arena -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn architect_arena() {
+    let t0 = std::time::Instant::now();
+    let (content, _, big) = inv_content();
+    let classes = only_classes();
+    let kits: Vec<Kit> = par(classes.len(), |i| endgame(&content, classes[i], big));
+    let mut jobs = Vec::new();
+    for k in &kits {
+        for ctl in [Ctl::Baseline, Ctl::Skilled(Skill { back_off: 7, ..AVERAGE }), Ctl::Skilled(Skill { back_off: 7, ..HUMANLIKE })] {
+            for s in 0..3u64 {
+                jobs.push((k.clone(), ctl, 2000 + s));
+            }
+        }
+    }
+    let res = par(jobs.len(), |i| {
+        let (k, ctl, seed) = &jobs[i];
+        arena_fight(&content, &vec![k.clone(); 4], "convergence", *seed, *ctl, 600)
+    });
+    let rows: Vec<String> = jobs.iter().zip(&res).map(|((k, ctl, s), f)| fight_row("the-architect (in Convergence's hall, party of 4)", *ctl, &vec![k.clone(); 4], *s, true, f)).collect();
+    write_csv("architect_arena.csv", FIGHT_HEADER, &rows);
+    summarize_fights(&jobs.iter().map(|(k, c, _)| format!("4 x {} | {} | {}", class(k.class).name, k.label, c.name())).collect::<Vec<_>>(), &res);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// `party` in `dungeon`'s boss hall against its boss alone.
+fn arena_fight(content: &Arc<Content>, party: &[Kit], dungeon: &str, seed: u64, ctl: Ctl, limit_s: u32) -> Fight {
+    let (mut w, ids, boss) = arena_world(content, party, dungeon, seed);
+    run_fight(&mut w, &ids, boss, ctl, limit_s, None, None)
+}
+
+/// The world of `arena_fight` before the fight: the party placed, the boss's own enemies put
+/// away, the instance kept open.
+fn arena_world(content: &Arc<Content>, party: &[Kit], dungeon: &str, seed: u64) -> (World, Vec<u32>, usize) {
+    let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
+    let mut w = World::new(WorldConfig::for_seats(seed, 16), content.clone());
+    w.sites.clear();
+    let at = w.terrain.realm();
+    assert!(w.open_instance(kind, at, 3600, 0));
+    let slot = w.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
+    w.instances[slot].close_at = u32::MAX;
+    let inst = w.instances[slot];
+    let boss = (inst.first + inst.count - 1) as usize;
+    for i in inst.first as usize..boss {
+        (w.monsters[i].hp, w.monsters[i].respawn_at) = (0, u32::MAX);
+    }
+    let bp = w.monsters[boss].pos;
+    // A spot 7 tiles from the boss on open ground with a clear line to it.
+    let start = (0..16u32).map(|k| bp.step((k * 4096) as Angle, tiles(7) as i64)).find(|&p| !lw_kernel::terrain::blocked(w.terrain.at(p)) && w.terrain.line_open(p, bp, tenths(4), true)).unwrap_or(bp.step(0, tiles(5) as i64));
+    let ids: Vec<u32> = party.iter().enumerate().map(|(k, l)| hero(&mut w, l, seed * 31 + k as u64, start.step((k as u32 * 16384) as Angle, tenths(6) as i64))).collect();
+    (w, ids, boss)
+}
+
+/// The arena fights that ran out of time with the boss behind its anchors: where each anchor
+/// stood, whether it is in a wall, whether a character could see it, and its health, for four
+/// Rogues (human-like, 7-tile back-off) on the arena's seeds.
+/// `cargo test --release -p lw-kernel --test combat_investigation architect_anchors -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn architect_anchors() {
+    let (content, _, big) = inv_content();
+    let classes = only_classes();
+    let classes: Vec<u8> = if classes.len() == PLAYABLE.len() { vec![ROGUE, WITCH, SORCERER] } else { classes };
+    for &c in &classes {
+        let k = endgame(&content, c, big);
+        for seed in 2000..2003u64 {
+            let (mut w, ids, boss) = arena_world(&content, &vec![k.clone(); 4], "convergence", seed);
+            let f = run_fight(&mut w, &ids, boss, Ctl::Skilled(Skill { back_off: 7, ..HUMANLIKE }), 600, None, None);
+            let bp = w.monsters[boss].pos;
+            println!("\n{} seed {seed}: cleared {} at {:.0} s, phase {}, boss {}% ({} untouchable s)", class(c).name, f.cleared, f.secs, f.phase, f.boss_left_pct, f.untouchable_ticks / TICK_HZ);
+            for (i, m) in w.monsters.iter().enumerate().filter(|(_, m)| m.master == boss as u32 && m.respawn_at == 0 && m.hp > 0) {
+                let near = ids.iter().map(|&j| w.chars[j as usize].pos).min_by_key(|p| p.dist2(m.pos)).unwrap();
+                println!(
+                    "  add {i} ({}): {:.1} tiles from the boss, health {}/{}, in a wall: {}, nearest character {:.1} tiles off, line open: {}",
+                    content.monster(m.kind).id,
+                    (m.pos.dist2(bp) as f64).sqrt() / ONE as f64,
+                    m.hp,
+                    m.max_hp(&content),
+                    lw_kernel::terrain::blocked(w.terrain.at(m.pos)),
+                    (m.pos.dist2(near) as f64).sqrt() / ONE as f64,
+                    w.terrain.line_open(near, m.pos, tenths(4), true)
+                );
+                // Can a character walk to a spot 5 tiles or nearer with a clear shot at it?
+                // A breadth-first walk over open tiles from the nearest character.
+                let mut seen = std::collections::HashSet::new();
+                let mut q = std::collections::VecDeque::new();
+                q.push_back((0i32, 0i32));
+                seen.insert((0, 0));
+                let mut found: Option<(V2, u32)> = None;
+                while let Some((x, y)) = q.pop_front() {
+                    let p = V2::new(near.x + tiles(x), near.y + tiles(y));
+                    if p.dist2(m.pos) <= sq(tiles(5)) && w.terrain.line_open(p, m.pos, tenths(4), true) {
+                        found = Some((p, seen.len() as u32));
+                        break;
+                    }
+                    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                        let n = (x + dx, y + dy);
+                        let np = V2::new(near.x + tiles(n.0), near.y + tiles(n.1));
+                        if n.0.abs() <= 40 && n.1.abs() <= 40 && !seen.contains(&n) && !lw_kernel::terrain::blocked(w.terrain.at(np)) {
+                            seen.insert(n);
+                            q.push_back(n);
+                        }
+                    }
+                }
+                match found {
+                    Some((p, _)) => println!("    reachable: a spot {:.1} tiles from it with a clear shot, walking over open tiles", (p.dist2(m.pos) as f64).sqrt() / ONE as f64),
+                    None => println!("    no open spot within 5 tiles with a clear shot can be walked to ({} tiles searched)", seen.len()),
+                }
+            }
+        }
+    }
+}
+
+// ---- The dodge on its own ------------------------------------------------------------------------
+
+/// The skilled controller's dodge laid over another controller's input: if the move already
+/// chosen would be hit by the predicted bullets (or ends in a hazard), the least-hit move
+/// nearest to it is taken instead. Reaction time, choice rate, lapses and attention as `sk`.
+fn dodge(w: &mut World, id: u32, sk: &Skill, tr: &[Track]) {
+    let c = w.chars[id as usize];
+    if !c.alive() || !c.online {
+        return;
+    }
+    let tick = w.tick;
+    let roll = lw_kernel::rng::mix(w.cfg.seed ^ (id as u64) << 40 ^ tick as u64) % 100;
+    if (sk.every > 1 && (tick + id) % sk.every != 0) || (roll as u32) < sk.lapse_pct {
+        return;
+    }
+    let desired = c.input.mv;
+    let mut hz = Vec::new();
+    w.senses().hazards_near(c.pos, &mut hz);
+    hz.retain(|h| h.len > 0 && h.age as u32 >= sk.react);
+    let mut mine: Vec<Track> = tr.iter().filter(|t| t.pts[0].dist2(c.pos) <= sq(tiles(9))).cloned().collect();
+    if sk.attention > 0 && mine.len() > sk.attention {
+        mine.sort_by_key(|t| t.pts[0].dist2(c.pos));
+        mine.truncate(sk.attention);
+    }
+    let want_d = move_danger(w, &c, desired, &mine, &hz, &[]);
+    if want_d == 0 {
+        return;
+    }
+    let mut best = (want_d, 0u32, desired);
+    let mut consider = |mv: Option<Angle>| {
+        let gap = match (mv, desired) {
+            (Some(x), Some(d)) => angle_gap(x, d),
+            (None, None) => 0,
+            _ => 20000,
+        };
+        let d = move_danger(w, &c, mv, &mine, &hz, &[]);
+        if (d, gap) < (best.0, best.1) {
+            best = (d, gap, mv);
+        }
+    };
+    consider(None);
+    for k in 0..16u32 {
+        consider(Some((k * 4096) as Angle));
+    }
+    w.chars[id as usize].input.mv = best.2;
+}
+
+// ---- Dummy runs for the class flags --------------------------------------------------------------
+
+#[derive(Clone, Debug, Default)]
+struct DummyRun {
+    /// Damage a second on each dummy over the whole run.
+    per: Vec<f64>,
+    total: f64,
+    /// Damage a second over the last 30 s of the run.
+    last30: f64,
+    casts: u32,
+    mp_end: i32,
+    max_mp: i32,
+    /// Seconds the first dummy could not be hurt (Stasis and the like).
+    untouchable_s: f64,
+}
+
+/// `k` standing still (pinned) against dummies of `kind` at `at10` (tenths of a tile from it),
+/// the baseline policy, `secs_n` seconds after the 70-tick settle. `ability`: the key may be
+/// pressed; `stasis`: Stasis casts are allowed.
+fn dummy_run(content: &Arc<Content>, kind: u16, k: &Kit, at10: &[(i32, i32)], secs_n: u32, ability: bool, stasis: bool) -> DummyRun {
+    let mut w = arena(content, 107);
+    let me = w.terrain.realm();
+    let id = hero(&mut w, k, 107, me);
+    let at: Vec<V2> = at10.iter().map(|&(x, y)| V2::new(me.x + tenths(x), me.y + tenths(y))).collect();
+    let ms: Vec<usize> = at.iter().map(|&p| dummy(&mut w, kind, 14, p)).collect();
+    for _ in 0..70 {
+        w.step();
+        refill(&mut w, &ms, &at);
+    }
+    let pol = Policy { dummy: !stasis, ..STILL };
+    let mut r = DummyRun { per: vec![0.0; ms.len()], ..Default::default() };
+    let tail = secs_n.saturating_sub(30) * TICK_HZ;
+    for t in 0..secs_n * TICK_HZ {
+        baseline(&mut w, id, &[], pol, t);
+        if !ability {
+            w.chars[id as usize].input.ability = false;
+        }
+        let cd0 = w.chars[id as usize].ability_cd;
+        w.step();
+        if w.chars[id as usize].ability_cd > cd0 {
+            r.casts += 1;
+        }
+        if status::untouchable(status::mask(&w.monsters[ms[0]].status)) {
+            r.untouchable_s += 1.0 / TICK_HZ as f64;
+        }
+        for (j, &m) in ms.iter().enumerate() {
+            let d = (w.monsters[m].max_hp(content) - w.monsters[m].hp) as f64;
+            r.per[j] += d;
+            if t >= tail {
+                r.last30 += d;
+            }
+        }
+        refill(&mut w, &ms, &at);
+        let c = &mut w.chars[id as usize];
+        (c.pos, c.last_pos) = (me, me);
+    }
+    for x in r.per.iter_mut() {
+        *x /= secs_n as f64;
+    }
+    r.total = r.per.iter().sum();
+    r.last30 /= secs_n.min(30) as f64;
+    let c = &w.chars[id as usize];
+    (r.mp_end, r.max_mp) = (c.mp, c.max_mp());
+    r
+}
+
+/// A party standing in a column one tile apart, 4 tiles from one dummy of `kind`, the baseline
+/// policy with allies (so buffs go out), `secs_n` seconds. Returns the party's damage a second.
+fn party_dummy(content: &Arc<Content>, kind: u16, kits: &[Kit], secs_n: u32) -> f64 {
+    let mut w = arena(content, 107);
+    let me = w.terrain.realm();
+    let n = kits.len() as i32;
+    let spots: Vec<V2> = (0..n).map(|k| V2::new(me.x, me.y + tiles(k) - tiles(n - 1) / 2)).collect();
+    let ids: Vec<u32> = kits.iter().zip(&spots).enumerate().map(|(k, (kit, &p))| hero(&mut w, kit, 107 + k as u64, p)).collect();
+    let at = [V2::new(me.x + tiles(4), me.y)];
+    let m = dummy(&mut w, kind, 14, at[0]);
+    for _ in 0..70 {
+        w.step();
+        refill(&mut w, &[m], &at);
+    }
+    let mut total = 0i64;
+    for t in 0..secs_n * TICK_HZ {
+        for &i in &ids {
+            let others: Vec<u32> = ids.iter().copied().filter(|&o| o != i).collect();
+            baseline(&mut w, i, &others, STILL, t);
+        }
+        w.step();
+        total += refill(&mut w, &[m], &at);
+        for (k, &i) in ids.iter().enumerate() {
+            let c = &mut w.chars[i as usize];
+            (c.pos, c.last_pos) = (spots[k], spots[k]);
+        }
+    }
+    total as f64 / secs_n as f64
+}
+
+/// The five-dummy cluster of `cluster_dps` at a gap of `gap_x10` tenths of a tile.
+fn cluster_at(gap_x10: i32) -> Vec<(i32, i32)> {
+    let s = gap_x10 as f64 / 6.0;
+    [(25.0, 0.0), (25.0 + 5.0 * s, -6.0 * s), (25.0 + 5.0 * s, 6.0 * s), (25.0 + 10.0 * s, -3.0 * s), (25.0 + 10.0 * s, 3.0 * s)].iter().map(|&(x, y): &(f64, f64)| (x.round() as i32, y.round() as i32)).collect()
+}
+
+/// Damage and status measurements behind the class flags: sustained damage over 5 minutes
+/// (Wizard and the other ring casters), the Mage with and without its Untiered pieces and
+/// Banish, the Death Knight's and Paladin's weapons with Riftreaver, the Bard's bow by
+/// distance and target size, and area damage by cluster gap with dummies stacked on one spot
+/// (a bullet that pierces should strike each enemy once). About 2 minutes on two threads.
+/// `cargo test --release -p lw-kernel --test combat_investigation class_flags_damage -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn class_flags_damage() {
+    let t0 = std::time::Instant::now();
+    let (content, small, big) = inv_content();
+    let mut rows = Vec::new();
+    let one = [(25, 0)];
+
+    // Sustained single-target damage: 30 s and 300 s, ability on and off.
+    println!("\n### Sustained single-target damage (T10 mid build, one dummy 2.5 tiles off)\n");
+    println!("| Class | 30 s DPS | 300 s DPS | Last 30 s of 300 | Weapon only | Ability share | Casts in 300 s | Mana left / max | Ability damage per cast |");
+    println!("|---|---|---|---|---|---|---|---|---|");
+    let sus = [WIZARD, NECROMANCER, ASSASSIN, SOLDIER, SORCERER, MAGE, ROGUE, KNIGHT, DEATH_KNIGHT];
+    let res = par(sus.len(), |i| {
+        let k = Kit::tiered(sus[i], item::MAX_TIER, false);
+        (dummy_run(&content, small, &k, &one, 30, true, false), dummy_run(&content, small, &k, &one, 300, true, false), dummy_run(&content, small, &k, &one, 300, false, false))
+    });
+    for (c, (a, b, wo)) in sus.iter().zip(&res) {
+        let per_cast = if b.casts > 0 { (b.total - wo.total) * 300.0 / b.casts as f64 } else { 0.0 };
+        println!("| {} | {:.0} | {:.0} | {:.0} | {:.0} | {:.0}% | {} | {} / {} | {:.0} |", class(*c).name, a.total, b.total, b.last30, wo.total, 100.0 * (b.total - wo.total) / b.total.max(1.0), b.casts, b.mp_end, b.max_mp, per_cast);
+        rows.push(format!("sustained,{},T10 mid,{:.1},{:.1},{:.1},{:.1},{},{}", q(class(*c).name), a.total, b.total, b.last30, wo.total, b.casts, b.mp_end));
+    }
+
+    // Ring-at-cursor abilities: how many of the ring's bullets strike a lone target and a cluster.
+    println!("\n### Rings cast where you aim: ability damage per cast, one dummy and five (gap 0.6)\n");
+    println!("| Class | Ability | Bullets | One dummy: damage per cast | Five dummies: damage per cast | Five over one |");
+    println!("|---|---|---|---|---|---|");
+    let rings = [WIZARD, NECROMANCER, ASSASSIN, MAGE];
+    let res = par(rings.len(), |i| {
+        let k = Kit::tiered(rings[i], item::MAX_TIER, false);
+        let on1 = dummy_run(&content, small, &k, &one, 60, true, true);
+        let off1 = dummy_run(&content, small, &k, &one, 60, false, true);
+        let on5 = dummy_run(&content, small, &k, &cluster_at(6), 60, true, true);
+        let off5 = dummy_run(&content, small, &k, &cluster_at(6), 60, false, true);
+        (on1, off1, on5, off5)
+    });
+    for (c, (on1, off1, on5, off5)) in rings.iter().zip(&res) {
+        let a = &class(*c).ability;
+        let p1 = (on1.total - off1.total) * 60.0 / on1.casts.max(1) as f64;
+        let p5 = (on5.total - off5.total) * 60.0 / on5.casts.max(1) as f64;
+        println!("| {} | {} | {} | {:.0} | {:.0} | {:.2} |", class(*c).name, a.name, a.shots, p1, p5, p5 / p1.max(1.0));
+        rows.push(format!("ring,{},{},{:.1},{:.1},{},{}", q(class(*c).name), q(a.name), p1, p5, on1.casts, on5.casts));
+    }
+
+    // The Mage.
+    println!("\n### Mage (T10, mid build, one dummy 2.5 tiles off, 60 s)\n");
+    println!("| Kit | Dummy | Banish cast | DPS | Casts | Dummy untouchable (s of 60) |");
+    println!("|---|---|---|---|---|---|");
+    let mut mage_kits = vec![Kit::tiered(MAGE, item::MAX_TIER, false), Kit::ut(MAGE)];
+    let mut mixed = Kit::ut(MAGE);
+    mixed.equip[0] = item::weapon(MAGE, item::MAX_TIER);
+    mixed.label = "untiered kit with the T10 tiered staff".into();
+    mage_kits.push(mixed.clone());
+    for s in 1..4 {
+        mage_kits.push(Kit::tiered(MAGE, item::MAX_TIER, false).style(s));
+        mage_kits.push(mixed.clone().style(s));
+    }
+    let mut mjobs = Vec::new();
+    for k in &mage_kits {
+        for (dk, dn) in [(small, "small"), (big, "boss-sized")] {
+            for st in [false, true] {
+                mjobs.push((k.clone(), dk, dn, st));
+            }
+        }
+    }
+    let res = par(mjobs.len(), |i| {
+        let (k, dk, _, st) = &mjobs[i];
+        dummy_run(&content, *dk, k, &one, 60, true, *st)
+    });
+    for ((k, _, dn, st), r) in mjobs.iter().zip(&res) {
+        println!("| {} ({}) | {dn} | {} | {:.0} | {} | {:.1} |", k.label, k.names(), if *st { "yes" } else { "no (as the bench)" }, r.total, r.casts, r.untouchable_s);
+        rows.push(format!("mage,{},{},{dn},{st},{:.1},{}", q(&k.label), q(&k.names()), r.total, r.casts));
+    }
+
+    // Death Knight and Paladin weapons, with and without Riftreaver.
+    println!("\n### Greatswords, weapon only (T10 mid build, one dummy 2.5 tiles off and five at gap 0.6, 30 s)\n");
+    println!("| Class | Weapon | One dummy DPS | Five dummies DPS |");
+    println!("|---|---|---|---|");
+    let mut gk = Vec::new();
+    for c in [DEATH_KNIGHT, PALADIN, WARRIOR, KNIGHT] {
+        let t = Kit::tiered(c, item::MAX_TIER, false);
+        let mut u = t.clone();
+        u.equip[0] = Kit::ut(c).equip[0];
+        gk.push(t);
+        gk.push(u);
+    }
+    let res = par(gk.len(), |i| (dummy_run(&content, small, &gk[i], &one, 30, false, false), dummy_run(&content, small, &gk[i], &cluster_at(6), 30, false, false)));
+    for (k, (a, b)) in gk.iter().zip(&res) {
+        let wn = item::item(k.equip[0]).map_or("-".into(), |i| i.name());
+        println!("| {} | {} | {:.0} | {:.0} |", class(k.class).name, wn, a.total, b.total);
+        rows.push(format!("greatsword,{},{},{:.1},{:.1}", q(class(k.class).name), q(&wn), a.total, b.total));
+    }
+
+    // Bard: the bow by distance and dummy size.
+    println!("\n### Bard and Archer bows by distance (T10 mid build, weapon only, 30 s)\n");
+    println!("| Class | Dummy | 2.5 tiles | 4 tiles | 5.5 tiles | 7 tiles |");
+    println!("|---|---|---|---|---|---|");
+    let mut bj = Vec::new();
+    for c in [BARD, ARCHER] {
+        for (dk, dn) in [(small, "small"), (big, "boss-sized")] {
+            bj.push((c, dk, dn));
+        }
+    }
+    let res = par(bj.len(), |i| {
+        let (c, dk, _) = bj[i];
+        let k = Kit::tiered(c, item::MAX_TIER, false);
+        [25, 40, 55, 70].map(|d| dummy_run(&content, dk, &k, &[(d, 0)], 30, false, false).total)
+    });
+    for ((c, _, dn), r) in bj.iter().zip(&res) {
+        println!("| {} | {dn} | {:.0} | {:.0} | {:.0} | {:.0} |", class(*c).name, r[0], r[1], r[2], r[3]);
+        rows.push(format!("bow,{},{dn},{:.1},{:.1},{:.1},{:.1}", q(class(*c).name), r[0], r[1], r[2], r[3]));
+    }
+
+    // Area damage by gap, and stacked dummies.
+    println!("\n### Area damage, weapon only (T10 mid build, 30 s): five dummies by gap, and n dummies stacked on one spot\n");
+    println!("| Class | One | Five, gap 0.6 | gap 1.2 | gap 2.0 | Most-hit dummy at gap 0.6 over one | Stacked 2 / one | Stacked 3 / one | Stacked 5 / one |");
+    println!("|---|---|---|---|---|---|---|---|---|");
+    let area = [NINJA, SAMURAI, ARCHER, BARD, DEATH_KNIGHT, SORCERER, ROGUE, KNIGHT];
+    let res = par(area.len(), |i| {
+        let k = Kit::tiered(area[i], item::MAX_TIER, false);
+        let one_r = dummy_run(&content, small, &k, &one, 30, false, false);
+        let g = [6, 12, 20].map(|gap| dummy_run(&content, small, &k, &cluster_at(gap), 30, false, false));
+        let st = [2usize, 3, 5].map(|n| dummy_run(&content, small, &k, &vec![(25, 0); n], 30, false, false).total);
+        (one_r, g, st)
+    });
+    for (c, (o, g, st)) in area.iter().zip(&res) {
+        let top = g[0].per.iter().cloned().fold(0.0, f64::max);
+        println!("| {} | {:.0} | {:.0} | {:.0} | {:.0} | {:.2} | {:.2} | {:.2} | {:.2} |", class(*c).name, o.total, g[0].total, g[1].total, g[2].total, top / o.total.max(1.0), st[0] / o.total.max(1.0), st[1] / o.total.max(1.0), st[2] / o.total.max(1.0));
+        rows.push(format!("area,{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1}", q(class(*c).name), o.total, g[0].total, g[1].total, g[2].total, top, st[0], st[1], st[2]));
+    }
+    write_csv("class_flags_damage.csv", "section,a,b,c,d,e,f,g,h,i", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// What a Bard adds to a party: three players (Knight, Archer, Wizard, T10 mid build) and a
+/// fourth (none, a Bard in each Ballad style, or another damage dealer) against one boss-sized
+/// dummy 4 tiles off, standing, 60 s. The Bard's own damage is measured alone.
+/// `cargo test --release -p lw-kernel --test combat_investigation bard_party -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn bard_party() {
+    let (content, _, big) = inv_content();
+    let base: Vec<Kit> = [KNIGHT, ARCHER, WIZARD].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    let mut fourth: Vec<Option<Kit>> = vec![None];
+    for s in 0..4 {
+        fourth.push(Some(Kit::tiered(BARD, item::MAX_TIER, false).style(s)));
+    }
+    for c in [ARCHER, ROGUE, PRIEST_CLASS, PALADIN] {
+        fourth.push(Some(Kit::tiered(c, item::MAX_TIER, false)));
+    }
+    let res = par(fourth.len(), |i| {
+        let mut p = base.clone();
+        if let Some(k) = &fourth[i] {
+            p.push(k.clone());
+        }
+        let party = party_dummy(&content, big, &p, 60);
+        let alone = fourth[i].as_ref().map_or(0.0, |k| party_dummy(&content, big, &[k.clone()], 60));
+        (party, alone)
+    });
+    let none = res[0].0;
+    println!("\n| Fourth member | Party DPS | Added by the fourth | Its own DPS alone | Added beyond its own |");
+    println!("|---|---|---|---|---|");
+    let mut rows = Vec::new();
+    for (k, (p, a)) in fourth.iter().zip(&res) {
+        let name = k.as_ref().map_or("none".to_string(), |k| format!("{} ({})", class(k.class).name, worn_name(k.class, k.equip[1])));
+        println!("| {name} | {p:.0} | {:.0} | {a:.0} | {:.0} |", p - none, p - none - a);
+        rows.push(format!("{},{p:.1},{a:.1}", q(&name)));
+    }
+    write_csv("bard_party.csv", "fourth,party_dps,alone_dps", &rows);
+}
+
+/// The class flags against the four end bosses alone, with the skilled controller (average and
+/// human-like): Druid in each form style and with no forms, Bard in each Ballad style,
+/// Summoner in each style, Assassin, Death Knight, Witch and Samurai, and Rogue, Wizard and
+/// Knight for comparison. T10 max build (the class set where it does more single-target
+/// damage, as `architect_solo`), 3 seeds, 600 s. About 10 minutes on two threads.
+/// `cargo test --release -p lw-kernel --test combat_investigation class_bosses -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn class_bosses() {
+    let t0 = std::time::Instant::now();
+    let (content, _, big) = inv_content();
+    let mut kits: Vec<(Kit, bool)> = Vec::new();
+    let eg = |c: u8| endgame(&content, c, big);
+    for s in 0..4 {
+        kits.push((eg(DRUID).style(s), false));
+    }
+    kits.push((eg(DRUID), true));
+    for s in 0..4 {
+        kits.push((eg(BARD).style(s), false));
+    }
+    for s in 0..4 {
+        kits.push((eg(SUMMONER).style(s), false));
+    }
+    for c in [ASSASSIN, DEATH_KNIGHT, WITCH, SAMURAI, ROGUE, WIZARD, KNIGHT] {
+        kits.push((eg(c), false));
+    }
+    let bosses = [("the-architect", "convergence"), ("the-fallen-king", "crownless-keep"), ("the-last-astronomer", "dead-observatory"), ("the-first-beast", "primordial-grove")];
+    let mut jobs = Vec::new();
+    for (k, nf) in &kits {
+        for &(b, d) in &bosses {
+            for sk in [AVERAGE, HUMANLIKE] {
+                for s in 0..3u64 {
+                    jobs.push((k.clone(), Ctl::Skilled(Skill { no_form: *nf, ..sk }), b, d, 1000 + s));
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |i| {
+        let (k, ctl, b, d, seed) = &jobs[i];
+        fight(&content, &[k.clone()], b, d, *seed, *ctl, false, 600)
+    });
+    let rows: Vec<String> = jobs.iter().zip(&res).map(|((k, ctl, b, _, s), f)| fight_row(b, *ctl, &[k.clone()], *s, false, f)).collect();
+    write_csv("class_bosses.csv", FIGHT_HEADER, &rows);
+    println!("\n| Class | Kit | Boss | Average player: cleared | deaths | boss left % | Human-like: cleared | deaths | boss left % | time (s) |");
+    println!("|---|---|---|---|---|---|---|---|---|---|");
+    for (k, nf) in &kits {
+        for &(b, _) in &bosses {
+            let pick = |hl: bool| -> Vec<&Fight> {
+                jobs.iter().zip(&res).filter(|(j, _)| j.0.label == k.label && j.0.class == k.class && j.0.equip == k.equip && j.2 == b && matches!(j.1, Ctl::Skilled(s) if s.no_form == *nf && (s.every == 3) == hl)).map(|(_, f)| f).collect()
+            };
+            let (a, h) = (pick(false), pick(true));
+            let cl = |v: &[&Fight]| v.iter().filter(|f| f.cleared).count();
+            println!(
+                "| {} | {}{} | {} | {}/{} | {} | {:.0} | {}/{} | {} | {:.0} | {:.0} |",
+                class(k.class).name,
+                k.label,
+                if *nf { ", no forms" } else { "" },
+                b,
+                cl(&a),
+                a.len(),
+                a.iter().map(|f| f.deaths).sum::<u32>(),
+                mean(&a.iter().map(|f| f.boss_left_pct).collect::<Vec<_>>()),
+                cl(&h),
+                h.len(),
+                h.iter().map(|f| f.deaths).sum::<u32>(),
+                mean(&h.iter().map(|f| f.boss_left_pct).collect::<Vec<_>>()),
+                mean(&h.iter().map(|f| f.secs).collect::<Vec<_>>())
+            );
+        }
+    }
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Summoner dungeon clears against two robe-wearing casters on the same worlds: the end
+/// dungeons where its bench parties were inconsistent and demon-pit, eight shared seeds,
+/// resident brain, T10 mid build, in each Summon style; with the wisps it keeps up and how
+/// many of them are destroyed. Then the standard Summoner with the skilled dodge laid over
+/// the brain.
+/// `cargo test --release -p lw-kernel --test combat_investigation summoner_dungeons -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn summoner_dungeons() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let mut kits: Vec<(Kit, Option<Skill>, bool)> = Vec::new();
+    for s in 0..4 {
+        kits.push((Kit::tiered(SUMMONER, item::MAX_TIER, false).style(s), None, true));
+    }
+    kits.push((Kit::tiered(SUMMONER, item::MAX_TIER, false), Some(HUMANLIKE), true));
+    kits.push((Kit::tiered(SORCERER, item::MAX_TIER, false), None, true));
+    kits.push((Kit::tiered(NECROMANCER, item::MAX_TIER, false), None, true));
+    // The same wand with the ability key held up: what the wisps (and the Lightning) add.
+    kits.push((Kit::tiered(SUMMONER, item::MAX_TIER, false), None, false));
+    kits.push((Kit::tiered(SORCERER, item::MAX_TIER, false), None, false));
+    kit_dungeons(&content, &kits, "summoner_dungeons.csv", 8, 0xE000);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Parties of four of each kit through demon-pit and three end dungeons with the resident
+/// brain (900 s each), `seeds` shared worlds a dungeon; the bool in each kit says whether the
+/// ability key may be used. Prints one row a kit and dungeon, with minion counts.
+fn kit_dungeons(content: &Arc<Content>, kits: &[(Kit, Option<Skill>, bool)], csv: &str, seeds: u64, seed0: u64) {
+    let dungeons = ["demon-pit", "primordial-grove", "dead-observatory", "crownless-keep"];
+    let mut jobs = Vec::new();
+    for (ki, _) in kits.iter().enumerate() {
+        for (di, &d) in dungeons.iter().enumerate() {
+            for s in 0..seeds {
+                jobs.push((ki, d, seed0 + di as u64 * 16 + s));
+            }
+        }
+    }
+    let res = par(jobs.len(), |i| {
+        let (ki, d, seed) = jobs[i];
+        brain_run(content, &kits[ki].0, d, seed, 900, kits[ki].1, kits[ki].2)
+    });
+    let mut rows = Vec::new();
+    for ((ki, d, seed), r) in jobs.iter().zip(&res) {
+        let (k, dg, ab) = &kits[*ki];
+        rows.push(format!("{d},{},{},{},{seed},{},{},{},{},{},{:.2},{},{},{}", q(class(k.class).name), q(if *ab { worn_name(k.class, k.equip[1]) } else { "(not cast)" }), dg.is_some() as u8, r.cleared as u8, r.secs, r.deaths, r.deaths_in_hall, r.boss_left_pct, r.minions_mean, r.minions_made, r.minions_killed, q(&r.killers.join(" | "))));
+    }
+    write_csv(csv, "dungeon,class,ability,dodge,seed,cleared,secs,deaths,deaths_in_boss_hall,boss_left_pct,minions_mean,minions_made,minions_killed,killers", &rows);
+    println!("\n| Class | Ability | Dodge | Dungeon | Cleared | Deaths (in hall) | Boss left (mean %) | Minions alive (mean) | Made | Destroyed |");
+    println!("|---|---|---|---|---|---|---|---|---|---|");
+    for (ki, (k, dg, ab)) in kits.iter().enumerate() {
+        for &d in &dungeons {
+            let rs: Vec<&Run> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == d).map(|(_, r)| r).collect();
+            println!(
+                "| {} | {} | {} | {d} | {}/{} | {} ({}) | {:.0} | {:.2} | {} | {} |",
+                class(k.class).name,
+                if *ab { worn_name(k.class, k.equip[1]) } else { "(not cast)" },
+                if dg.is_some() { "yes" } else { "no" },
+                rs.iter().filter(|r| r.cleared).count(),
+                rs.len(),
+                rs.iter().map(|r| r.deaths).sum::<u32>(),
+                rs.iter().map(|r| r.deaths_in_hall).sum::<u32>(),
+                mean(&rs.iter().map(|r| r.boss_left_pct as f64).collect::<Vec<_>>()),
+                mean(&rs.iter().map(|r| r.minions_mean).collect::<Vec<_>>()),
+                rs.iter().map(|r| r.minions_made).sum::<u32>(),
+                rs.iter().map(|r| r.minions_killed).sum::<u32>()
+            );
+        }
+    }
+}
+
+/// Druid and Bard dungeon clears by style, with the ability never cast, against the Archer
+/// (the Bard's bow family) on the same worlds: resident brain, T10 mid build, eight shared
+/// seeds. Shows whether the Druid's forms are what sinks its parties, and how a Bard party
+/// fares in each song.
+/// `cargo test --release -p lw-kernel --test combat_investigation druid_bard_dungeons -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn druid_bard_dungeons() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let mut kits: Vec<(Kit, Option<Skill>, bool)> = Vec::new();
+    for c in [DRUID, BARD] {
+        for s in 0..4 {
+            kits.push((Kit::tiered(c, item::MAX_TIER, false).style(s), None, true));
+        }
+        kits.push((Kit::tiered(c, item::MAX_TIER, false), None, false));
+    }
+    kits.push((Kit::tiered(ARCHER, item::MAX_TIER, false), None, true));
+    kit_dungeons(&content, &kits, "druid_bard_dungeons.csv", 8, 0xE000);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}

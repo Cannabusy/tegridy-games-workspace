@@ -3216,3 +3216,46 @@ API, with a training-dummy row added only to the test's own in-memory copy of th
   (Staff of the Shattered Veil) does no damage to a lone target at 2.5 tiles while standing
   still, its wave bolts passing around it; the Mage's Banish is never cast in dummy runs
   (Stasis shuts the target away).
+
+## Protocol 107: combat investigation (2026-12-15)
+
+Austin's Protocol 107 completion review, section 10: investigate The Architect, Convergence
+and the eight class benchmark flags before any nerf. Register S40. **Measurement only: no
+gameplay number, item, enemy or kernel behaviour changed.** Full write-up:
+[docs/combat-investigation.md](docs/combat-investigation.md).
+- **`crates/kernel/tests/combat_investigation.rs`** (new): hit attribution (each hit on a
+  character matched to the enemy attack and boss phase, damage after Defence, bullet age,
+  killing blows), a dodging scripted controller (`skilled`, at 0 / 200 / 266 / 333 ms
+  reaction, with lapses), endgame builds, a dodge overlay on the resident brain, and twelve
+  `#[ignore]` measurement runs. Two fast tests run by default. CSVs go to `LOTL_INV_OUT`
+  (default `target/combat-investigation`), not committed.
+- **The Architect**:
+  - The benchmark's 0 of 200 is its controller, which never dodges. Dodging controllers
+    clear it alone 86 (333 ms, 20% lapses), 94 (266 ms), 95 and 99 of 100, in about two
+    minutes. Kept as the pinnacle, nothing proposed for the fight itself.
+  - Druid melee forms (0 of 5 at any human reaction) and the Death Knight's 2.7-tile reach
+    are the class-side failures.
+  - Four-player parties in Convergence's hall can stall at 81%: the guarded anchors are
+    placed without a reach or sight check (`World::encounter_openings`). Suspected, not
+    confirmed by hand.
+- **Convergence**:
+  - The resident brain's parties clear 0 of 60, against 133 of 180 for the other three T10
+    dungeons with the same layout. Half the deaths are before the boss hall: danger 20 trash.
+  - A skilled party through the whole dungeon was not measured.
+- **Flags**:
+  - Real: Druid (melee forms; Hawk Form clears 23 of 24 end dungeons, Wolf and Bear 0),
+    Bard (Ballad adds no party damage; War Song adds about one damage dealer), Summoner
+    (79-92% of wisps destroyed; 6-11 of 24 end dungeons against 24 for Sorcerer and
+    Necromancer).
+  - Real but overstated: Wizard. 300 s sustained 2,921, against Assassin 2,645 and
+    Necromancer 2,603; the 4,830 figure is a full mana bar in 30 s.
+  - Artifact: Assassin (clears every end boss when dodging).
+  - Mage untiered zero: the Staff of the Shattered Veil (out of scope) plus Banish never cast.
+- **Bugs found, not fixed** (proposals in the doc):
+  - (B1) Piercing bullets remember only two monsters each (`world.rs` `Volley::pierced`), so
+    three or more overlapping enemies are hit every tick. Three stacked dummies take seven
+    times one dummy's damage, which inflates the Ninja and Samurai area figures.
+  - (B2) Riftreaver's pattern sets one shot for every wielder (`item::fire_spec`,
+    `items.json` greatsword-riftreaver), so the Death Knight's three-blade cleave keeps one
+    blade: 34% of Endbringer.
+  - (B3, suspected) guarded adds placed out of reach.

@@ -266,6 +266,10 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    [class-benchmarks.md](class-benchmarks.md).
 4. Global Market design doc: **written (S31)**, [cross-world-market-requirements.md](cross-world-market-requirements.md); not built.
 5. Dungeon work: resumes on branch `dungeons/resume`, cut from main after 1-4.
+6. Completion review section 10, combat investigation (no rebalance): **measured (S40)**,
+   [combat-investigation.md](combat-investigation.md). Found: piercing re-hit bug, Riftreaver
+   shot count for the Death Knight, guarded adds possibly placed out of reach; Druid melee forms,
+   Bard's Ballad and Summoner wisps are real problems. Fixes await Austin's decision.
 
 ## Planned (suggested order, not all approved by Austin)
 

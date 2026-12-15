@@ -327,6 +327,11 @@ day of uptime, so none falls inside one hour. The gold burned is the smith's wea
 
 ### Things the run showed that need a look
 
+Investigated in [combat-investigation.md](combat-investigation.md) (S40): the Architect
+failures below are this controller not dodging (a dodging controller clears it 86-99 of 100
+alone); the Ninja and Samurai area figures are inflated by a piercing re-hit bug; the Wizard's
+30 s figure is a full mana bar (300 s sustained: 2,921).
+
 - **The Architect was never beaten** by any class alone (0 of 200 attempts), by any party of 1,
   3 or 5 (0 of 15), or in Convergence by any party of four (0 of 60, resident brain). Alone at
   max build, characters die after 26 s on average (5-71 s) with the boss at 59-88% health.
