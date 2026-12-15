@@ -1820,7 +1820,7 @@ fn exact_kill(w: &World, who: u32, dungeon: Option<u8>, kind: u16, tier: u8, dan
     let (cfg, tune) = (w.loot, w.tune);
     let soft = w.chars[who as usize].soft;
     let rules = cfg.kill_rules(dungeon.map(|d| content.dungeon(d)), kind, def.boss, tier, danger);
-    let (gear_bp, potion_bp) = cfg.ring_bp(rules.ring);
+    let (gear_bp, potion_bp) = cfg.kill_bp(&rules);
     let boost = if dungeon.is_some() { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
     let lucky = w.chars[who as usize].loot_pct();
     let luck = tune.boost(tn::B_LOOT) as u32;

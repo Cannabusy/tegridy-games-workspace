@@ -36,6 +36,11 @@ before and after every change; run `bots` against a server for anything touching
   `cargo test --release -p lw-kernel --test class_bench <name> -- --ignored --nocapture`.
   `LOTL_BENCH_CLASSES=1,12` limits a run to some class ids. Method and results:
   [class-benchmarks.md](class-benchmarks.md).
+- `crates/kernel/tests/loot_rng.rs` (S45, 2026-12-15): the boss loot roll emulated and proven
+  equal to the kernel, fast fit and independence checks, a scan that no loot path draws a
+  shifted `below`, and the ignored audit `loot_rng_audit` (`LOTL_RNG_KILLS` kills per cell,
+  writes `loot_rng_audit.csv` to `LOTL_BENCH_OUT`). Results:
+  [loot-candidate-comparison.md](loot-candidate-comparison.md) "S45 update".
 
 Performance: `cargo run --release --bin worldd -- bench` (kernel tick cost),
 `cargo run --release --bin bots -- --count 500` against a running server (exit 1 on a missed

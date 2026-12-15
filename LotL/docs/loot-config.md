@@ -72,6 +72,7 @@ A dungeon can set its own rule, every field optional (S38):
 |---|---|---|
 | `"chances_by": "tier"` or `"danger"` | What picks the ring row of its monsters' gear and potion chances | the configuration's (live: tier) |
 | `"gear_tier_by": "tier"` or `"danger"` | What picks the tier of the gear they drop | the configuration's (live: danger) |
+| `"potions_by": "tier"` or `"danger"` | What picks the ring row of their potion chance alone (S45) | the configuration's; where no level sets it, the same row as the gear chance (`chances_by`) |
 | `"gear_finish": {...}` | How its monsters' (not bosses') tiered gear comes out: a `quality` or `rarity` with `enchants`, as on a row | the configuration's (live: ordinary profile, full enchantments) |
 | `"loot_finish": {...}` | How its table rows come out when a row says nothing | the configuration's profile by item |
 | `"boss_loot": [{"enemy": ..., ...}]` | The same four fields for one boss of the dungeon: its own gear, and the rows it leaves | the dungeon's, then the configuration's |
@@ -136,6 +137,32 @@ The five open questions of the stability review, and what the completion review 
    seasonal items get their finish one by one (the candidate leaves both plain until each is
    set).
 
+### S45 update (2026-12-15, protocol 119 loot directive)
+
+- **Candidate potions held on the tier row.** The directive keeps the 10.5% potion chance in
+  the event dungeons the candidate moved. The candidate now sets `potions_by: tier`
+  (`LootConfig::potions_by`, also a dungeon and boss rule field, §3), so its gear chance follows
+  danger and its potion chance stays where live has it. Exact, with the Dungeon loot knob at
+  150%: five danger 9 event dungeons (Rimefather's Hall, The Broken Vow, The Everspring, The
+  Last Noon, The Hollow Fields) go from 9% in the old candidate back to 10.5%, and Witchmire
+  (tier 5, danger 6; not an event dungeon) from 10.5% back to 12%. Every dungeon's potion chance
+  under the candidate now equals live (table in
+  [loot-candidate-comparison.md](loot-candidate-comparison.md), "S45 update"); the gear chances
+  of the old candidate are untouched. Live is unchanged (`potions_by` not set, `kill_bp` equals
+  `ring_bp`). **For Austin:** Witchmire's restore follows from the rule; if potions should be
+  held only in event dungeons, Witchmire can take `"potions_by": "danger"` in world.json (a
+  content change, so not made here).
+- **Boss Divine 0.758% against 0.735%: sampling noise, no RNG defect.** The S42 figure is one
+  pick out of thousands of measured cells, and its "4.7 sigma over every mode" counted the same
+  pieces several times. All 58 boss cells pooled give 0.7447% (z 1.67). A dedicated audit of 96
+  million boss pieces through the kernel's own rolls gives 0.7358% and 0.7340% (z 0.67 and
+  -0.84) and finds no correlation between rolls (details in the comparison doc,
+  `kernel/tests/loot_rng.rs`).
+- **The 119 flagged items reviewed one by one**: [acquisition-review.md](acquisition-review.md),
+  seven batches, recommendations only, nothing applied. Decisions for Austin there: which
+  batches to apply, and whether a batch's share is redistributed over the rest of the pool or
+  left blank (the pool's odds fall instead).
+
 ### The live change: six uniques out of the general pool (exact)
 
 Vial of Black Rot, Event Horizon, Realitybreaker, The Origin, Mantle of Creation and
@@ -185,6 +212,11 @@ residents world (the same state hashes on two seeds before and after) say so.
   is current); `class_bench::candidate_changes_only_what_it_says` (the same kills give the same
   loot where the candidate changes nothing, and never less where it raises a chance) and the
   `#[ignore]` measurement `loot_live_vs_candidate`.
+- Since S45: `loot::tests::candidate_potions_follow_tier_not_gear_danger` (every dungeon and
+  monster kind: the candidate's potion chance equals live, its gear row is the danger);
+  `kernel/tests/loot_rng.rs` (`emulation_is_the_kernel`, `boss_rolls_are_unbiased_and_independent`,
+  `no_shifted_below_on_loot_paths`, and the `#[ignore]` audit `loot_rng_audit`);
+  `source_register::every_flagged_item_is_reviewed_once`, `review_doc_is_current`.
 
 ## 8. Acquisition classes (S38)
 
@@ -227,7 +259,7 @@ proposed class (after the danger 1-20 dungeons were integrated; 75 before): 94 g
 that also have rows of their own on bosses only (proposed boss-exclusive) and 25 with rows of
 monsters that are not bosses (proposed dungeon). Proposals
 only; nothing moved. The audit package carries it as `untiered_source_register.csv`, `.json`
-and `.md`.
+and `.md`. Each flagged item's review (S45) is in [acquisition-review.md](acquisition-review.md).
 
 ## 9. Configurations: live and candidate (S42)
 
@@ -239,6 +271,7 @@ and `.md`.
 | Ordinary gear, rings 11-20 (bp) | 1100 each | 1100 1150 1200 1250 1300 1350 1400 1450 1500 1500 |
 | Potions, rings 11-20 (bp) | 600 each | 600 each |
 | Ring row picked by (`chances_by`) | tier | encounter danger |
+| Potion row picked by (`potions_by`, S45) | not set: the gear chance's row (tier) | tier: potions stay on today's row while the gear chance follows danger |
 | Gear tier by (`gear_tier_by`) | danger | danger |
 | Realm monsters' gear | ordinary profile, full enchantments | the same |
 | Dungeon monsters' gear (not bosses) | ordinary profile | boss profile ("tiered dungeon equipment: Boss") |

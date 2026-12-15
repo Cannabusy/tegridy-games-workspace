@@ -349,6 +349,10 @@ pub struct LootRule {
     pub chances_by: Option<Select>,
     /// Which input picks the tier of the gear it drops (`"gear_tier_by"`).
     pub gear_tier_by: Option<Select>,
+    /// Which input picks the ring row its ordinary **potion** chance comes from
+    /// (`"potions_by"`, S45). Unset at every level: the potion chance follows `chances_by`, as
+    /// it always did.
+    pub potions_by: Option<Select>,
     /// How its tiered gear comes out (`"gear_finish": {"quality": ..., "enchants": ...}`). A
     /// dungeon's applies to its monsters that are not bosses; a boss's to that boss.
     pub gear: Option<GearFinish>,
@@ -446,6 +450,11 @@ pub struct LootConfig {
     /// unless a dungeon or boss says otherwise.
     pub chances_by: Select,
     pub gear_tier_by: Select,
+    /// Which input picks the ring row of the ordinary potion chance, unless a dungeon or boss
+    /// says otherwise; `None`: the same row as the gear chance (`chances_by`), as live. S45
+    /// (Austin, 2026-12-15 13:39 §1: "Preserve the existing 10.5% potion chance in affected
+    /// event dungeons independently of equipment danger scaling").
+    pub potions_by: Option<Select>,
     /// How tiered gear comes out: a realm monster that is not a boss, a dungeon monster that is
     /// not a boss, any boss (dungeon or realm).
     pub realm_gear: GearFinish,
@@ -480,6 +489,7 @@ pub const LIVE: LootConfig = LootConfig {
     potion_bp: bp_of(POTION_PCT),
     chances_by: Select::Tier,
     gear_tier_by: Select::Danger,
+    potions_by: None,
     realm_gear: GearFinish { q: Q_ORDINARY, e: Enchants::Full },
     dungeon_gear: GearFinish { q: Q_ORDINARY, e: Enchants::Full },
     boss_gear: GearFinish { q: Q_BOSS, e: Enchants::Full },
@@ -490,8 +500,9 @@ pub const LIVE: LootConfig = LootConfig {
 /// Austin's experimental configuration (§2-3, 2026-12-15), **not approved for production**:
 ///
 /// - Danger 11-20 ordinary gear 11%, 11.5%, 12% ... 15%, 15%; potions 6% (rings 1-10 as live).
-/// - Dungeon rewards picked by encounter danger: a danger 11-20 dungeon uses rings 11-20's
-///   chances (its tier still picks materials, potion kind, eggs and elixirs, unchanged).
+/// - Dungeon gear chances picked by encounter danger: a danger 11-20 dungeon uses rings
+///   11-20's gear chance (its tier still picks materials, potion kind, eggs and elixirs,
+///   unchanged). The potion chance stays on the tier's row (`potions_by`, S45), as live.
 /// - Ordinary tiered dungeon equipment by the boss profile; dungeon table rows by what they
 ///   are: tiered gear the boss profile, Untiered the Untiered profile, set pieces the set
 ///   profile (`Q_SET`), signature uniques a fixed Rare without unique enchantments (each may
@@ -524,6 +535,9 @@ pub const CANDIDATE: LootConfig = LootConfig {
     },
     chances_by: Select::Danger,
     gear_tier_by: Select::Danger,
+    // S45: potions keep the tier's row while gear follows encounter danger, so no dungeon's
+    // potion chance falls because its gear row moved up.
+    potions_by: Some(Select::Tier),
     realm_gear: GearFinish { q: Q_ORDINARY, e: Enchants::Full },
     dungeon_gear: GearFinish { q: Q_BOSS, e: Enchants::Full },
     boss_gear: GearFinish { q: Q_BOSS, e: Enchants::Full },
@@ -549,8 +563,11 @@ pub fn config(id: &str) -> Option<&'static LootConfig> {
 /// What a kill's rewards go by, once every rule has had its say.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct KillRules {
-    /// The ring row (1-20) its ordinary gear and potion chances come from.
+    /// The ring row (1-20) its ordinary gear chance comes from.
     pub ring: u8,
+    /// The ring row (1-20) its ordinary potion chance comes from (`ring` unless a
+    /// `potions_by` says otherwise).
+    pub potion_ring: u8,
     /// What its gear tier goes by (`item::gear_tier_for`).
     pub gear_danger: u8,
     /// How its tiered gear comes out.
@@ -573,6 +590,9 @@ impl LootConfig {
             None => (&none, &none),
         };
         let chances_by = b.chances_by.or(d.chances_by).unwrap_or(self.chances_by);
+        // An explicit `potions_by` (boss, dungeon, configuration) wins; else the potion row is
+        // the gear row.
+        let potions_by = b.potions_by.or(d.potions_by).or(self.potions_by).unwrap_or(chances_by);
         let tier_by = b.gear_tier_by.or(d.gear_tier_by).unwrap_or(self.gear_tier_by);
         let gear = if boss {
             b.gear.unwrap_or(self.boss_gear)
@@ -581,7 +601,13 @@ impl LootConfig {
         } else {
             self.realm_gear
         };
-        KillRules { ring: chances_by.pick(tier, danger), gear_danger: tier_by.pick(tier, danger), gear }
+        KillRules { ring: chances_by.pick(tier, danger), potion_ring: potions_by.pick(tier, danger), gear_danger: tier_by.pick(tier, danger), gear }
+    }
+
+    /// A kill's ordinary gear chance (from its `ring`) and potion chance (from its
+    /// `potion_ring`), in basis points before bonuses.
+    pub const fn kill_bp(&self, r: &KillRules) -> (u32, u32) {
+        (self.ring_bp(r.ring).0, self.ring_bp(r.potion_ring).1)
     }
 
     /// How an item comes out of a dungeon table row or a pool when nothing nearer says: its
@@ -916,6 +942,7 @@ mod tests {
         assert_eq!(LIVE.ring_bp(30), LIVE.ring_bp(20));
         assert_eq!(LIVE.rows, PLAIN_ROWS);
         assert!(LIVE.items.is_empty());
+        assert_eq!(LIVE.potions_by, None, "live potions follow the gear row");
         let c = crate::content::Content::shipped();
         let ord = GearFinish { q: Q_ORDINARY, e: Enchants::Full };
         let boss = GearFinish { q: Q_BOSS, e: Enchants::Full };
@@ -926,12 +953,12 @@ mod tests {
                 let tier = d.tier;
                 let danger = d.danger.max(d.tier);
                 let r = LIVE.kill_rules(Some(c.dungeon(i as u8)), k, b, tier, danger);
-                assert_eq!(r, KillRules { ring: tier, gear_danger: danger, gear: if b { boss } else { ord } }, "{} {k}", d.id);
+                assert_eq!(r, KillRules { ring: tier, potion_ring: tier, gear_danger: danger, gear: if b { boss } else { ord } }, "{} {k}", d.id);
             }
         }
         for t in 1..=20u8 {
-            assert_eq!(LIVE.kill_rules(None, 0, false, t, t), KillRules { ring: t, gear_danger: t, gear: ord });
-            assert_eq!(LIVE.kill_rules(None, 0, true, t, t), KillRules { ring: t, gear_danger: t, gear: boss });
+            assert_eq!(LIVE.kill_rules(None, 0, false, t, t), KillRules { ring: t, potion_ring: t, gear_danger: t, gear: ord });
+            assert_eq!(LIVE.kill_rules(None, 0, true, t, t), KillRules { ring: t, potion_ring: t, gear_danger: t, gear: boss });
         }
         // Every design a dungeon or pool could give comes out plain.
         for &d in crate::acquisition::untiered_defs().iter() {
@@ -970,11 +997,20 @@ mod tests {
         assert_eq!(CANDIDATE.realm_gear, LIVE.realm_gear);
         assert_eq!(CANDIDATE.boss_gear, LIVE.boss_gear);
         assert_eq!(CANDIDATE.dungeon_gear.q, Q_BOSS);
+        assert_eq!(CANDIDATE.potions_by, Some(Select::Tier));
         let c = crate::content::Content::shipped();
         let obs = c.dungeons.iter().position(|d| d.id == "dead-observatory").unwrap() as u8;
         let d = c.dungeon(obs);
         let r = CANDIDATE.kill_rules(Some(d), d.minion, false, d.tier, d.danger);
-        assert_eq!((r.ring, r.gear_danger, r.gear.q), (12, 12, Q_BOSS));
+        assert_eq!((r.ring, r.potion_ring, r.gear_danger, r.gear.q), (12, 10, 12, Q_BOSS));
+        // A danger 9 event dungeon: gear from ring 9 (10%: 15% with the Dungeon loot knob),
+        // potions still ring 7's 7% (10.5% with the knob), as live.
+        let vow = c.dungeons.iter().position(|d| d.id == "the-broken-vow").unwrap() as u8;
+        let d = c.dungeon(vow);
+        let r = CANDIDATE.kill_rules(Some(d), d.minion, false, d.tier, d.danger.max(d.tier));
+        assert_eq!((r.ring, r.potion_ring), (9, 7));
+        assert_eq!(CANDIDATE.kill_bp(&r), (1000, 700));
+        assert_eq!(chance_per_10000(CANDIDATE.kill_bp(&r).1, 150, 100, 100, 100), 1050);
         // Rows by what they are.
         let key = |k: &str| c.items.by_key(k).unwrap().def;
         assert_eq!(CANDIDATE.item_finish(key("staff-event-horizon")), Finish::Fixed(2, Enchants::NoUnique));
@@ -985,6 +1021,37 @@ mod tests {
         assert_eq!(CANDIDATE.item_finish(key("helm-crown-of-the-unbowed")), Finish::Rolled(Q_UNTIERED, Enchants::Full));
     }
 
+    /// S45: under the candidate no dungeon's or realm monster's ordinary potion chance differs
+    /// from live, for any enemy of any dungeon (the potion row is the tier's in both), while the
+    /// gear row still follows encounter danger.
+    #[test]
+    fn candidate_potions_follow_tier_not_gear_danger() {
+        let c = crate::content::Content::shipped();
+        let mut moved = 0;
+        for (i, d) in c.dungeons.iter().enumerate() {
+            let danger = d.danger.max(d.tier);
+            let kinds: Vec<u16> = std::iter::once(d.minion).chain(d.minions.iter().copied()).chain(d.elites.iter().copied()).chain([d.boss]).collect();
+            for k in kinds {
+                let b = c.monster(k).boss;
+                let (l, n) = (LIVE.kill_rules(Some(c.dungeon(i as u8)), k, b, d.tier, danger), CANDIDATE.kill_rules(Some(c.dungeon(i as u8)), k, b, d.tier, danger));
+                assert_eq!(LIVE.kill_bp(&l).1, CANDIDATE.kill_bp(&n).1, "{} {k}: potion chance as live", d.id);
+                assert_eq!(n.ring, danger, "{}: gear row by danger", d.id);
+                moved += (n.ring != l.ring) as u32;
+            }
+        }
+        assert!(moved > 0, "the gear row still moves somewhere");
+        for t in 1..=RING_COUNT as u8 {
+            assert_eq!(LIVE.kill_bp(&LIVE.kill_rules(None, 0, false, t, t)).1, CANDIDATE.kill_bp(&CANDIDATE.kill_rules(None, 0, false, t, t)).1);
+        }
+        // Live: `kill_bp` is `ring_bp` of the one row, for every kill.
+        for t in 1..=RING_COUNT as u8 {
+            for dg in t..=RING_COUNT as u8 {
+                let r = LIVE.kill_rules(None, 0, false, t, dg);
+                assert_eq!(LIVE.kill_bp(&r), LIVE.ring_bp(r.ring));
+            }
+        }
+    }
+
     /// A boss's rule beats its dungeon's, the dungeon's beats the configuration, and a row's
     /// own finish beats them all; and they survive writing and reading world.json.
     #[test]
@@ -992,8 +1059,8 @@ mod tests {
         let mut c = crate::content::Content::shipped();
         let i = c.dungeons.iter().position(|d| d.id == "dead-observatory").unwrap();
         let (minion, boss) = (c.dungeons[i].minion, c.dungeons[i].boss);
-        c.dungeons[i].rule = LootRule { chances_by: Some(Select::Danger), gear_tier_by: Some(Select::Tier), gear: Some(GearFinish { q: Q_BOSS, e: Enchants::NoUnique }), rows: Some(Finish::Rolled(Q_UNTIERED, Enchants::Full)) };
-        c.dungeons[i].boss_rules.push((boss, LootRule { chances_by: Some(Select::Tier), gear_tier_by: None, gear: Some(GearFinish { q: Q_UNTIERED, e: Enchants::None }), rows: Some(Finish::Fixed(3, Enchants::NoUnique)) }));
+        c.dungeons[i].rule = LootRule { chances_by: Some(Select::Danger), gear_tier_by: Some(Select::Tier), potions_by: None, gear: Some(GearFinish { q: Q_BOSS, e: Enchants::NoUnique }), rows: Some(Finish::Rolled(Q_UNTIERED, Enchants::Full)) };
+        c.dungeons[i].boss_rules.push((boss, LootRule { chances_by: Some(Select::Tier), gear_tier_by: None, potions_by: Some(Select::Danger), gear: Some(GearFinish { q: Q_UNTIERED, e: Enchants::None }), rows: Some(Finish::Fixed(3, Enchants::NoUnique)) }));
         let row = c.dungeons[i].loot.iter().position(|l| l.from == boss).unwrap();
         c.dungeons[i].loot[row].finish = Finish::Plain;
         let files = c.to_files();
@@ -1007,6 +1074,10 @@ mod tests {
         assert_eq!((m.ring, m.gear_danger, m.gear), (d.danger, d.tier, GearFinish { q: Q_BOSS, e: Enchants::NoUnique }));
         let b = LIVE.kill_rules(Some(d), boss, true, d.tier, d.danger);
         assert_eq!((b.ring, b.gear_danger, b.gear), (d.tier, d.tier, GearFinish { q: Q_UNTIERED, e: Enchants::None }));
+        // Potions: the minion's follow the dungeon's `chances_by` (no `potions_by` anywhere);
+        // the boss's own `potions_by` beats its own `chances_by`.
+        assert_eq!((m.potion_ring, b.potion_ring), (d.danger, d.danger));
+        assert_eq!(CANDIDATE.kill_rules(Some(d), boss, true, d.tier, d.danger).potion_ring, d.danger, "a boss's potions_by beats the configuration's");
         // Rows: the row's own Plain; another of the boss's rows, the boss's; a minion's, the
         // dungeon's.
         assert_eq!(LIVE.row_finish(d, &d.loot[row], None, d.loot[row].def), Finish::Plain);

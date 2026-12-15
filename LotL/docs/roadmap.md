@@ -324,6 +324,12 @@ source is in [untiered-source-register.md](untiered-source-register.md) (75 prop
 changes wait for Austin); the candidate danger 11-20 configuration is measured against live in
 [loot-candidate-comparison.md](loot-candidate-comparison.md), not approved for production.
 
+**Protocol 119 loot directive (S45, 2026-12-15, branch `p119/loot2`):** live unchanged. The
+candidate keeps potions on the tier row (`potions_by`), so the event dungeons it moved keep their
+10.5% potion chance; the boss Divine discrepancy is sampling noise (no RNG defect, audited in
+`kernel/tests/loot_rng.rs`); the 119 flagged items are reviewed one by one in
+[acquisition-review.md](acquisition-review.md), nothing applied.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the
