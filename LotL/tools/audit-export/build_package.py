@@ -43,11 +43,11 @@ NAME = "LotL_Economy_Audit_Package"
 # The test server's build, read from the last "LotL release" workflow run on GitHub (it cannot
 # be read from the cloud: play.tegridy.games is not reachable from there). Update when it moves.
 TEST_SERVER = {
-    "commit": "fdbfb36",
+    "commit": "387c659",
     "protocol": 120,
-    "deployed_at": "2026-12-15T16:14:29Z",
-    "source": "GitHub Actions run 49576232081 of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
-    "title": "Resume guide: S45-S48 merged on p119/integration",
+    "deployed_at": "2026-12-15T21:28:07Z",
+    "source": "GitHub Actions run 49642680642 of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
+    "title": "S53: benchmark method, Convergence and Demon Pit (docs, register, handoff)",
 }
 
 
@@ -129,6 +129,7 @@ def main():
     commit_date = sh(["git", "log", "-1", "--format=%cI"])
     commit_title = sh(["git", "log", "-1", "--format=%s"])
     dirty = sh(["git", "status", "--porcelain", "--", "crates", "content"])
+    same_game = subprocess.run(["git", "diff", "--quiet", TEST_SERVER["commit"], "HEAD", "--", "crates", "content"], cwd=LOTL).returncode == 0
 
     enemies_raw = load(CONTENT / "enemies.json")
     world = load(CONTENT / "world.json")
@@ -492,6 +493,9 @@ def main():
     # Economy Architecture reports (S48, 2026-12-15).
     for f in ("market-normalization-review.md", "gold-generation-model.md", "monetization-architecture.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)
+    # Stability, networking and benchmark method (S49, S51, S53; 2026-12-15).
+    for f in ("server-pause-investigation.md", "network-latency-report.md", "benchmark-method-and-encounters.md"):
+        shutil.copy(LOTL / "docs" / f, rep / f)
     shutil.copy(manual / "unresolved_decisions.md", pkg / "unresolved_decisions.md")
     if a.tests:
         lines = pathlib.Path(a.tests).read_text(encoding="utf-8", errors="replace").splitlines()
@@ -614,15 +618,14 @@ def main():
         "game": "Land of the Lost (LotL)", "repository": "Cannabusy/tegridy-games-workspace (folder LotL)",
         "export": {"commit": commit, "commit_short": commit_short, "commit_date": commit_date, "commit_title": commit_title, "working_tree_clean_for_crates_and_content": dirty == "", "exported_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "exporter": "tools/audit-export (build_package.py + exporter/)"},
         "protocol_version": C["code_versions"]["protocol"], "content_hash_in_code": C["code_versions"]["content_hash"], "content_json_sha256_16": tree_hash(content_files),
-        "development_status": "main branch, content frozen for the consolidated balancing and economic audit (Protocol 107 corrections and the danger 1-20 dungeons integrated; no new content until the audit ends)",
-        "deployment_status": {"test_server": TEST_SERVER, "main_vs_test_server": f"main ({commit_short}, protocol {C['code_versions']['protocol']}) is ahead of the test server ({TEST_SERVER['commit']}, protocol {TEST_SERVER['protocol']}). Players on the test server see protocol {TEST_SERVER['protocol']} rules.", "production": "no production deployment beyond the test server"},
+        "development_status": "main branch, content frozen for the consolidated balancing and economic audit (no new items, classes or dungeons until the audit ends); candidate loot and egg Formula C are built but off by default",
+        "deployment_status": {"test_server": TEST_SERVER, "main_vs_test_server": (f"The private test server runs {TEST_SERVER['commit']} (protocol {TEST_SERVER['protocol']}); its crates/ and content/ are identical to this export ({commit_short}), which adds only docs and audit tooling." if same_game else f"main ({commit_short}, protocol {C['code_versions']['protocol']}) differs from the test server ({TEST_SERVER['commit']}, protocol {TEST_SERVER['protocol']}) in crates/ or content/."), "production": "no public release; the private test server is the only deployment"},
         "configuration_versions": {"item_registry": "content/items.json (row version per item)", "tuning_defaults": "crates/shared/src/tune.rs KNOBS (a server's tuning.cfg may override; the live file was not readable)", "content_pack": "content/*.json", "drop_calculator": "tools/drop-calc (rebuilt for this export; exact-match tests pass)"},
         "counts": C["code_versions"],
         "discrepancies": [
-            {"between": "test server vs main", "what": "The test server runs protocol 96. Main adds: Primordial Grove, the story plan, 4 world-event dungeons, realm elites opening higher portals, per-realm instances and waystones, danger rings 11-20 (protocol 101), no Wilderness and one 10 s teleport cooldown (102). Everything in this package describes main."},
             {"between": "drop calculator shipped earlier (45fd3fe) vs main", "what": "The earlier calculator stopped at ring 10, let event dungeons drop as realm portals, lacked realm-elite portals and used its own egg hash. Rebuilt here: rings 1-20, the game's own rolls; kill-for-kill tests against the real World pass."},
             {"between": "docs vs code", "what": "STACK_PRICES in docs differ from town.rs; feat counts and dungeon instance capacity in docs are stale (see notes_*.md and validation_report.md)."},
-            {"between": "earlier package (f22b704, protocol 102) vs this one", "what": "The stability pass changed: death rules (permadeath destroys worn and carried, softcore destroys carried, no bags), insurance removed, no equipment buy limit, shop gear T0-T3, admin and calendar telemetry, Market trade and price history, 64-bit prices (protocol 107), tooltip and key fixes. No price, drop rate or store change. See proposed_changes_and_migrations.md."},
+            {"between": "earlier package (337e748, protocol 120) vs this one", "what": "Same protocol and content. Added since: friends, whispers and clans disk work moved off the game thread (server pauses), bad-network bot profiles and a latency report, corrected benchmark method (leash-bound controller, threat targeting, dodge variant) with new survival rows beside the old ones. No price, drop rate, gold, item value or store change."},
         ],
         "status_vocabulary": {"implemented": "in main's code and reachable in play", "planned": "named in docs/roadmap, not in code", "retired": "kept for old saves, no longer dropped or sold", "disabled": "in code but off (knob 0, flag off)", "admin-only": "only through admin tools; excluded from economy figures", "unimplemented": "proposal with no code"},
     }

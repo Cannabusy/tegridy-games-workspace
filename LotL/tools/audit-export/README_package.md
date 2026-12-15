@@ -6,7 +6,7 @@ Exported from commit **{COMMIT}** (protocol {PROTOCOL}) on {DATE}. Validation: {
 Machine-readable exports of the game's items, loot, enemies, classes, crafting, gold flows, Market and monetization configuration, built from the game's own code and content pack by `tools/audit-export` in the repository. Nothing in the game was changed, rebalanced or priced while preparing it.
 
 ## Read first
-1. **build_info.json**: what build this is, and how it differs from the test server (which runs an older build, protocol 96).
+1. **build_info.json**: what build this is and which build the private test server runs.
 2. **validation_report.md**: what passed, what is missing, and findings for review.
 3. **data_dictionary.md**: units, roll types and every file.
 

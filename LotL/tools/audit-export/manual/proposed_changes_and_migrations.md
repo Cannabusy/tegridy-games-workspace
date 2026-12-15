@@ -1,7 +1,8 @@
 # Technical changes made in the stability pass, and migrations
 
 Register 3 S1-S22 in docs/consolidated-requirements.md. No price, drop rate, store price or
-Market guide price was changed. No monetization was added. Nothing was deployed.
+Market guide price was changed. No monetization was added. These changes are now on the
+private test server (deployed 2026-12-15 with the later builds); there is no public release.
 
 ## Made (on main)
 
@@ -28,7 +29,7 @@ Market guide price was changed. No monetization was added. Nothing was deployed.
 
 Register 3 S25-S32. No production price, no drop probability (except the duplicated Untiered
 pool entries the directive asked to correct), no death or mode rule and no Market behaviour was
-changed. Nothing was deployed.
+changed. Now on the private test server with the later builds.
 
 | Area | Change | Migration for existing saves |
 |---|---|---|
@@ -39,6 +40,16 @@ changed. Nothing was deployed.
 | Package (S29-S30) | Egg art exported, telemetry text, pass tiers, availability classes, ignored tests | n/a |
 | Market design (S31) | One global Market, design only | n/a |
 | Measurement (S32) | `kernel/tests/class_bench.rs` and `--bench` in the package | n/a |
+
+## Made in the stability and measurement pass (S49, S51, S53; 2026-12-15)
+
+No price, drop rate, gold amount, item value or store change; protocol stays 120.
+
+| Area | Change | Migration for existing saves |
+|---|---|---|
+| Server (S49) | Friends, whispers and clans file reads and writes moved to a separate disk thread, so a slow disk no longer pauses the game (`reports/server-pause-investigation.md`) | None: same files and formats |
+| Bots (S51) | Bad-network profiles (latency, jitter, loss, cuts) and timing of what a player feels (`reports/network-latency-report.md`) | None: test tool only |
+| Benchmarks (S53) | Harness corrections: leash bound, threat targeting, Stasis and Banish rules, dodge variant; new rows beside the old ones (`reports/benchmark-method-and-encounters.md`) | None: test code only |
 
 ## Proposed, not made (need Austin's approval)
 
