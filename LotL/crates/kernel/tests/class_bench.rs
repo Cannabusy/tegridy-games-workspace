@@ -1210,7 +1210,9 @@ fn economy_rows(seed: u64, residents: u32, warm_s: u32, run_s: u32, rows: &mut V
 fn par<T: Send, F: Fn(usize) -> T + Sync>(n: usize, f: F) -> Vec<T> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let out: Vec<std::sync::Mutex<Option<T>>> = (0..n).map(|_| std::sync::Mutex::new(None)).collect();
-    let cores = std::thread::available_parallelism().map_or(4, |c| c.get()).min(n.max(1));
+    // `LOTL_BENCH_THREADS` caps the threads (a shared machine); default every core.
+    let most = std::env::var("LOTL_BENCH_THREADS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(usize::MAX).max(1);
+    let cores = std::thread::available_parallelism().map_or(4, |c| c.get()).min(most).min(n.max(1));
     std::thread::scope(|s| {
         for _ in 0..cores {
             s.spawn(|| loop {
@@ -1635,4 +1637,510 @@ fn economy_residents() {
     });
     write_csv("economy_residents.csv", ECON_HEADER, &rows.concat());
     println!("economy: {:.0} s", t0.elapsed().as_secs_f64());
+}
+
+// ---- Loot: the live configuration against the candidate (S42) ---------------------------------
+//
+// Austin's directive sections 2 and 5: the same kills, seed for seed, under `loot::LIVE` (the game
+// today) and `loot::CANDIDATE` (the proposal, off in the game), for each character mode and two
+// legitimate loot builds, in the realm at dangers 1-20 and in every non-legendary dungeon, enemy
+// by enemy. The kills go through the game's own `World::hurt_monster` and `World::roll_loot`; the
+// two configurations see the same rolls (common random numbers), so a difference between them
+// is the configuration's and not chance's. Beside each measured figure, the exact one where the
+// chance is closed-form. Per hour is a projection: per-kill (or per-run) measurements times
+// measured kill and clear rates of a few classes, labelled as such.
+
+/// What a kill left the looter, sorted the way the comparison counts it. Materials are not
+/// counted (no configuration changes them).
+#[derive(Default, Clone, Copy)]
+struct Take {
+    kills: u64,
+    /// Tiered equipment (not Untiered, not set pieces), from any source.
+    tiered: u64,
+    tiered_sq: u64,
+    /// Of those, pieces whose own tier is 8 or more.
+    high: u64,
+    high_sq: u64,
+    /// Tiered pieces by rarity (Common to Divine).
+    rarity: [u64; 5],
+    /// Tiered pieces with at least one enchantment.
+    enchanted: u64,
+    /// Untiered pieces (set pieces apart), and set pieces.
+    ut: u64,
+    set: u64,
+    /// Untiered and set pieces by rarity.
+    ut_rarity: [u64; 5],
+    /// Health potions and Elixirs of Fortune.
+    potions: u64,
+    potions_sq: u64,
+    /// Any other item (stat elixirs, gold pouches, eggs, plans, keys).
+    other: u64,
+    /// Every item that is not a material.
+    items: u64,
+    items_sq: u64,
+}
+
+impl Take {
+    fn add(&mut self, o: &Take) {
+        self.kills += o.kills;
+        (self.tiered, self.tiered_sq, self.high, self.high_sq) = (self.tiered + o.tiered, self.tiered_sq + o.tiered_sq, self.high + o.high, self.high_sq + o.high_sq);
+        for r in 0..5 {
+            self.rarity[r] += o.rarity[r];
+            self.ut_rarity[r] += o.ut_rarity[r];
+        }
+        (self.enchanted, self.ut, self.set, self.other) = (self.enchanted + o.enchanted, self.ut + o.ut, self.set + o.set, self.other + o.other);
+        (self.potions, self.potions_sq, self.items, self.items_sq) = (self.potions + o.potions, self.potions_sq + o.potions_sq, self.items + o.items, self.items_sq + o.items_sq);
+    }
+    /// Mean per kill and its standard error, from a sum and a sum of squares.
+    fn per_kill(&self, sum: u64, sq: u64) -> (f64, f64) {
+        let n = self.kills.max(1) as f64;
+        let m = sum as f64 / n;
+        let var = ((sq as f64 - n * m * m) / (n - 1.0).max(1.0)).max(0.0);
+        (m, (var / n).sqrt())
+    }
+}
+
+fn take_of(w: &World, who: u32) -> Take {
+    let mut t = Take { kills: 1, ..Default::default() };
+    for b in w.bags.iter().filter(|b| b.owner == who) {
+        for &g in b.items.iter().filter(|&&g| g != 0) {
+            if item::material_of(g).is_some() {
+                continue;
+            }
+            let Some(it) = item::item(g) else { continue };
+            t.items += 1;
+            if it.slot <= item::RING {
+                let r = (it.mods.rarity as usize).min(4);
+                if lw_kernel::set::of(item::def_id(g)).is_some() {
+                    t.set += 1;
+                    t.ut_rarity[r] += 1;
+                } else if it.untiered() {
+                    t.ut += 1;
+                    t.ut_rarity[r] += 1;
+                } else {
+                    t.tiered += 1;
+                    t.high += (it.tier >= 8) as u64;
+                    t.rarity[r] += 1;
+                    t.enchanted += it.mods.ench.iter().any(|e| e.kind != 0) as u64;
+                }
+            } else if it.slot == item::POTION || g == item::FORTUNE_ELIXIR as Gear {
+                t.potions += 1;
+            } else {
+                t.other += 1;
+            }
+        }
+    }
+    (t.tiered_sq, t.high_sq, t.potions_sq, t.items_sq) = (t.tiered * t.tiered, t.high * t.high, t.potions * t.potions, t.items * t.items);
+    t
+}
+
+/// Kill `kind` once, one blow from `who` standing beside it, as a monster of tier `tier` and
+/// danger `danger` in pocket `pocket` (255 the realm; otherwise an open instance's slot, so its
+/// dungeon's table, rules and pools apply).
+fn kill_at(w: &mut World, who: u32, kind: u16, tier: u8, danger: u8, pocket: u8) -> Take {
+    let at = w.chars[who as usize].pos;
+    let m = w.spawn_monster(kind, tier, V2::new(at.x + ONE, at.y)) as usize;
+    let mm = &mut w.monsters[m];
+    (mm.danger, mm.pocket, mm.hp, mm.shield, mm.stun_until) = (danger, pocket, 1, 0, u32::MAX);
+    mm.status = [0; status::COUNT];
+    w.bags.clear();
+    w.strike(m as u32, who, i32::MAX / 4);
+    assert!(w.monsters[m].hp <= 0, "the blow kills");
+    let t = take_of(w, who);
+    w.bags.clear();
+    t
+}
+
+/// The two loot builds: none, and the most a player can legitimately carry (Fortunate IV on all
+/// four worn items, capped at 40%, and an Elixir of Fortune running, 15%).
+const LOOT_BUILDS: [&str; 2] = ["plain", "fortunate+fortune"];
+
+/// A world under configuration `cfg` with one Knight looter in `soft` mode wearing loot build
+/// `build`.
+fn cmp_world(content: &Arc<Content>, cfg: &'static lw_kernel::loot::LootConfig, soft: bool, build: usize, seed: u64) -> (World, u32) {
+    let mut w = World::new(WorldConfig::for_seats(seed, 16), content.clone());
+    w.sites.clear();
+    w.loot = cfg;
+    let id = w.add_character(Kind::Visitor, seed, KNIGHT);
+    w.set_online(id, true);
+    let pos = V2::new(w.terrain.realm().x - tiles(8), w.terrain.realm().y);
+    let c = &mut w.chars[id as usize];
+    (c.soft, c.pos) = (soft, pos);
+    // A full kit (the starter has no ring), so all four items can carry Fortunate.
+    c.equip = [item::weapon(KNIGHT, 5), item::ability(KNIGHT, 5), item::armor(KNIGHT, 5), item::ring(HP as u8, 2)];
+    c.recompute();
+    if build == 1 {
+        let k = item::ENCHANTS.iter().position(|e| e.name == "Fortunate").expect("Fortunate") as u8;
+        for s in 0..4 {
+            let mut it = item::item(c.equip[s]).expect("worn item");
+            it.mods.ench[0] = item::Ench { kind: k, grade: 4 };
+            c.equip[s] = it.gear();
+        }
+        c.recompute();
+        c.luck = u32::MAX / 2;
+    }
+    let want = if build == 1 { 100 + 4 * item::LOOT_ENCHANT_MAX as u32 + item::LOOT_BOOST_PCT } else { 100 };
+    assert_eq!(w.chars[id as usize].loot_pct(), want, "loot build {}", LOOT_BUILDS[build]);
+    (w, id)
+}
+
+/// The exact expectation of a kill where it is closed-form: the ring roll's equipment (pieces
+/// before the character mode, tiered pieces and T8+ after it), its rarity spread and the potion.
+/// Dungeon tables and pools are measured only.
+struct Exact {
+    pieces: f64,
+    tiered: f64,
+    high: f64,
+    rarity: [f64; 5],
+    enchanted: f64,
+    potions: f64,
+    ring: u8,
+    gear_danger: u8,
+    gear_bp: u32,
+    profile: &'static str,
+}
+
+fn rarity_exact(q: lw_kernel::loot::Quality) -> [f64; 5] {
+    let mut p = [0.0; 5];
+    let mut reach = 1.0;
+    for r in q.least as usize..4 {
+        let o = q.odds[r] as f64 / 100.0;
+        p[r] = reach * (1.0 - o);
+        reach *= o;
+    }
+    p[4] = reach;
+    p
+}
+
+fn exact_kill(w: &World, who: u32, dungeon: Option<u8>, kind: u16, tier: u8, danger: u8) -> Exact {
+    use lw_kernel::loot as lt;
+    use lw_kernel::tune as tn;
+    let content = &w.content;
+    let def = content.monster(kind);
+    let (cfg, tune) = (w.loot, w.tune);
+    let soft = w.chars[who as usize].soft;
+    let rules = cfg.kill_rules(dungeon.map(|d| content.dungeon(d)), kind, def.boss, tier, danger);
+    let (gear_bp, potion_bp) = cfg.ring_bp(rules.ring);
+    let boost = if dungeon.is_some() { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
+    let lucky = w.chars[who as usize].loot_pct();
+    let luck = tune.boost(tn::B_LOOT) as u32;
+    let pieces = if def.boss { 1.0 + (50 * lucky / 100).min(100) as f64 / 100.0 } else { lt::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck).min(10_000) as f64 / 10_000.0 };
+    // The tier and slot spread of `item::drop_for_q`, and each piece's mode category by its tier.
+    let bias = &item::LOOT_BIAS[(def.loot as usize).min(item::LOOT_BIAS.len() - 1)];
+    let total: u32 = bias.slots.iter().sum();
+    let d = rules.gear_danger;
+    let base = item::gear_tier_for(d);
+    let (mut tiered, mut high) = (0.0, 0.0);
+    for roll in 0..100u32 {
+        let t = match roll {
+            0..=59 if d > 10 && def.boss => base,
+            _ if d > 10 && def.boss => base + 1,
+            0..=24 => base.saturating_sub(1),
+            25..=89 => base,
+            _ => base + 1,
+        };
+        let cap = if d <= 10 { item::WILD_TOP_TIER + 2 * def.boss as u8 } else { item::MAX_TIER };
+        let t = (t + (def.boss && d <= 10) as u8).min(cap);
+        for (slot, &wt) in bias.slots.iter().enumerate() {
+            let it_tier = match slot {
+                0 | 1 => t,
+                2 => item::ability_tier_for(t),
+                _ => item::ring_tier_for(t),
+            };
+            let cat = if it_tier >= 7 { tn::M_RARE } else { tn::M_GEAR };
+            let p = 0.01 * wt as f64 / total as f64 * copies(tune.mode_pct(soft, cat));
+            tiered += p;
+            if it_tier >= 8 {
+                high += p;
+            }
+        }
+    }
+    let rarity = rarity_exact(rules.gear.q);
+    let enchanted = if rules.gear.e == lt::Enchants::None { 0.0 } else { 1.0 - rarity[0] };
+    let potions = if def.boss { 1.0 } else { lt::chance_per_10000(potion_bp, boost, lucky, tune.get(tn::POTIONS) as u32, luck).min(10_000) as f64 / 10_000.0 };
+    let profile = lt::QUALITIES.iter().find(|(_, q)| *q == rules.gear.q).map_or("custom", |(n, _)| *n);
+    Exact { pieces, tiered: pieces * tiered, high: pieces * high, rarity, enchanted, potions, ring: rules.ring, gear_danger: d, gear_bp, profile }
+}
+
+const CMP_HEADER: &str = "config,mode,build,place,dungeon,enemy,boss,tier,danger,ring_row,gear_danger,gear_bp,gear_profile,kills,seed,metric,measured,std_error,exact,z,units,measurement,exact_source";
+
+/// Per-1000-kill rows of one cell.
+#[allow(clippy::too_many_arguments)]
+fn cmp_rows(cfg: &str, soft: bool, build: usize, place: &str, dungeon: &str, enemy_id: &str, boss: bool, tier: u8, danger: u8, seed: u64, t: &Take, ex: &Exact, rows: &mut Vec<String>) {
+    let how = format!("measured (kernel simulation, {} real kills through World::hurt_monster and World::roll_loot, seed {seed})", t.kills);
+    let head = format!("{cfg},{},{},{place},{dungeon},{enemy_id},{boss},{tier},{danger},{},{},{},{},{},{seed}", if soft { "softcore" } else { "permadeath" }, LOOT_BUILDS[build], ex.ring, ex.gear_danger, ex.gear_bp, ex.profile, t.kills);
+    let mut push = |metric: &str, m: f64, se: Option<f64>, exact: Option<f64>, units: &str, src: &str| {
+        let z = match (exact, se) {
+            (Some(e), Some(s)) if s > 0.0 => fmt((m - e) / s),
+            (Some(e), Some(_)) if (m - e).abs() < 1e-9 => "0".into(),
+            _ => String::new(),
+        };
+        // Shares to five places: the rarest rarities are a few in ten thousand.
+        let f = |v: f64| if units.starts_with("share") { format!("{v:.5}") } else { fmt(v) };
+        rows.push(format!("{head},{metric},{},{},{},{z},{},{},{}", f(m), se.map_or(String::new(), f), exact.map_or(String::new(), f), q(units), q(&how), q(src)));
+    };
+    let k = 1000.0;
+    let dun = if dungeon.is_empty() { "" } else { "; plus its dungeon table and pools, measured only (the exact figure is the ring roll alone)" };
+    let (m, se) = t.per_kill(t.tiered, t.tiered_sq);
+    push("tiered_equipment_per_1000", m * k, Some(se * k), Some(ex.tiered * k), "pieces per 1,000 kills", &format!("ring roll x tier spread x mode copies (loot::chance_per_10000, item::drop_for_q, loot::mode_copies){dun}"));
+    let (m, se) = t.per_kill(t.high, t.high_sq);
+    push("t8_plus_equipment_per_1000", m * k, Some(se * k), Some(ex.high * k), "tiered pieces of tier 8 or more per 1,000 kills", "the same, pieces whose own tier is 8+");
+    push("equipment_drops_before_mode_per_1000", ex.pieces * k, None, Some(ex.pieces * k), "pieces per 1,000 kills", "exact only: ring roll (bosses: one piece and a second at 50% x loot rate)");
+    let n = t.tiered.max(1) as f64;
+    // A share's error from the exact chance (binomial over the pieces counted).
+    for (r, name) in ["common", "uncommon", "rare", "legendary", "divine"].iter().enumerate() {
+        let (p, e) = (t.rarity[r] as f64 / n, ex.rarity[r]);
+        push(&format!("tiered_share_{name}"), p, Some((e * (1.0 - e) / n).sqrt()), Some(e), "share of tiered pieces", "the quality profile's closed form");
+    }
+    let (p, e) = (t.enchanted as f64 / n, ex.enchanted);
+    push("tiered_enchanted_share", p, Some((e * (1.0 - e) / n).sqrt()), Some(e), "share of tiered pieces", "P(rarity above Common) under the profile's enchant eligibility");
+    push("untiered_per_1000", t.ut as f64 / t.kills as f64 * k, None, None, "pieces per 1,000 kills", "measured only");
+    push("set_per_1000", t.set as f64 / t.kills as f64 * k, None, None, "pieces per 1,000 kills", "measured only");
+    let un = (t.ut + t.set).max(1) as f64;
+    push("untiered_and_set_share_rare_or_better", (t.ut_rarity[2] + t.ut_rarity[3] + t.ut_rarity[4]) as f64 / un, None, None, "share of Untiered and set pieces", "measured only");
+    let (m, se) = t.per_kill(t.potions, t.potions_sq);
+    push("potions_per_1000", m * k, Some(se * k), Some(ex.potions * k), "potions (and Elixirs of Fortune) per 1,000 kills", &format!("ring potion roll (bosses: always one){dun}"));
+    push("other_items_per_1000", t.other as f64 / t.kills as f64 * k, None, None, "items per 1,000 kills", "measured only: stat elixirs, pouches, eggs, plans, keys");
+    let (m, se) = t.per_kill(t.items, t.items_sq);
+    push("items_per_1000", m * k, Some(se * k), None, "items per 1,000 kills (materials apart)", "measured only");
+}
+
+/// One cell of the comparison: `kills` kills of each enemy in `kinds` at the place.
+struct Cell {
+    cfg: usize,
+    soft: bool,
+    build: usize,
+    /// None the realm; Some the dungeon.
+    dungeon: Option<u8>,
+    /// Enemies and how many of each one opening of the dungeon holds (1 in the realm).
+    kinds: Vec<(u16, u32)>,
+    tier: u8,
+    danger: u8,
+}
+
+fn cmp_cells(content: &Content, realm_dangers: &[u8], boss_dangers: &[u8], dungeons: bool) -> Vec<Cell> {
+    let wolf = enemy(content, "grey-wolf");
+    let grizzly = enemy(content, "old-grizzly");
+    let mut places: Vec<(Option<u8>, Vec<(u16, u32)>, u8, u8)> = Vec::new();
+    for &d in realm_dangers {
+        places.push((None, vec![(wolf, 1)], d, d));
+    }
+    for &d in boss_dangers {
+        places.push((None, vec![(grizzly, 1)], d, d));
+    }
+    if dungeons {
+        for (k, d) in content.dungeons.iter().enumerate().filter(|(_, d)| !d.legendary) {
+            places.push((Some(k as u8), Vec::new(), d.tier, d.danger.max(d.tier)));
+        }
+    }
+    let mut out = Vec::new();
+    for cfg in 0..lw_kernel::loot::CONFIGS.len() {
+        for soft in [false, true] {
+            for build in 0..LOOT_BUILDS.len() {
+                for (dungeon, kinds, tier, danger) in &places {
+                    out.push(Cell { cfg, soft, build, dungeon: *dungeon, kinds: kinds.clone(), tier: *tier, danger: *danger });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Run one cell: returns its rows and, per enemy, the take (for the projections).
+fn cmp_run(content: &Arc<Content>, cell: &Cell, kills: u32, seed: u64) -> (Vec<String>, Vec<(u16, u32, Take)>) {
+    let cfg = lw_kernel::loot::CONFIGS[cell.cfg];
+    let (mut w, id) = cmp_world(content, cfg, cell.soft, cell.build, seed);
+    let (pocket, kinds) = match cell.dungeon {
+        None => (255u8, cell.kinds.clone()),
+        Some(d) => {
+            let at = w.terrain.realm();
+            assert!(w.open_instance(d, at, 3600, 0), "open {}", content.dungeon(d).id);
+            let slot = w.instances.iter().position(|i| i.open && i.dungeon == d).unwrap();
+            let inst = w.instances[slot];
+            let mut kinds: Vec<(u16, u32)> = Vec::new();
+            for i in inst.first..inst.first + inst.count {
+                let k = w.monsters[i as usize].kind;
+                match kinds.iter_mut().find(|e| e.0 == k) {
+                    Some(e) => e.1 += 1,
+                    None => kinds.push((k, 1)),
+                }
+            }
+            (slot as u8, kinds)
+        }
+    };
+    let (mut rows, mut takes) = (Vec::new(), Vec::new());
+    let dname = cell.dungeon.map_or(String::new(), |d| content.dungeon(d).id.clone());
+    for &(kind, count) in &kinds {
+        let def = content.monster(kind);
+        let n = if def.boss { kills / 2 } else { kills };
+        let mut t = Take::default();
+        for _ in 0..n {
+            t.add(&kill_at(&mut w, id, kind, cell.tier, cell.danger, pocket));
+        }
+        let ex = exact_kill(&w, id, cell.dungeon, kind, cell.tier, cell.danger);
+        let place = if cell.dungeon.is_some() { "dungeon" } else if def.boss { "realm boss" } else { "realm" };
+        cmp_rows(cfg.id, cell.soft, cell.build, place, &dname, &def.id, def.boss, cell.tier, cell.danger, seed, &t, &ex, &mut rows);
+        takes.push((kind, count, t));
+    }
+    (rows, takes)
+}
+
+/// The same kills give the same loot under both configurations wherever the candidate changes
+/// nothing (the realm up to danger 10), and never less ordinary equipment where it raises the
+/// chance (realm danger 11-20: every live drop is a candidate drop too, the same roll).
+#[test]
+fn candidate_changes_only_what_it_says() {
+    let content = Arc::new(Content::shipped());
+    let wolf = enemy(&content, "grey-wolf");
+    let run = |cfg: &'static lw_kernel::loot::LootConfig, danger: u8| -> Vec<Vec<Gear>> {
+        let (mut w, id) = cmp_world(&content, cfg, false, 0, 77);
+        (0..400)
+            .map(|_| {
+                let at = w.chars[id as usize].pos;
+                let m = w.spawn_monster(wolf, danger, V2::new(at.x + ONE, at.y)) as usize;
+                (w.monsters[m].danger, w.monsters[m].hp) = (danger, 1);
+                w.bags.clear();
+                w.strike(m as u32, id, i32::MAX / 4);
+                let mut got: Vec<Gear> = w.bags.iter().filter(|b| b.owner == id).flat_map(|b| b.items.iter().copied().filter(|&g| g != 0)).collect();
+                got.sort_unstable();
+                got
+            })
+            .collect()
+    };
+    use lw_kernel::loot::{CANDIDATE, LIVE};
+    for danger in [1u8, 5, 10] {
+        assert!(run(&LIVE, danger) == run(&CANDIDATE, danger), "realm danger {danger}: the candidate changes nothing here");
+    }
+    let gear = |v: &[Vec<Gear>]| v.iter().flatten().filter(|&&g| item::item(g).is_some_and(|it| it.slot <= item::RING)).count();
+    let (live, cand) = (run(&LIVE, 20), run(&CANDIDATE, 20));
+    assert!(gear(&cand) > gear(&live), "danger 20: 15% against 11%");
+    for (a, b) in live.iter().zip(&cand) {
+        for g in a.iter().filter(|&&g| item::item(g).is_some_and(|it| it.slot <= item::RING)) {
+            assert!(b.contains(g), "a live drop is a candidate drop too");
+        }
+    }
+}
+
+/// The classes whose measured kill and clear rates the projections use.
+const RATE_CLASSES: [&str; 4] = ["Wizard", "Knight", "Archer", "Priest"];
+/// Realm dangers the kill rates are measured at, and the gear stage worn there.
+const RATE_DANGERS: [(u8, Stage); 5] = [(1, Stage::Early), (5, Stage::Mid), (10, Stage::End), (15, Stage::End), (20, Stage::End)];
+
+/// Seconds to kill `e` alone at `danger` from 7 tiles off (as `kills`), or None.
+fn kill_secs(content: &Arc<Content>, l: &Loadout, e: &str, danger: u8) -> Option<f64> {
+    let mut w = arena(content, SEED);
+    let me = w.terrain.realm();
+    let id = hero(&mut w, l, SEED, me);
+    let m = spawn(&mut w, enemy(content, e), danger, danger, V2::new(me.x, me.y - tiles(7)));
+    let deaths0 = w.chars[id as usize].deaths;
+    let mut t = 0;
+    while t < 60 * TICK_HZ && w.monsters[m].respawn_at == 0 && w.chars[id as usize].deaths == deaths0 {
+        control(&mut w, id, &[], FIGHT, t);
+        w.step();
+        t += 1;
+        if t % TICK_HZ == 0 {
+            quiet(&mut w, me, &[m]);
+        }
+    }
+    (w.monsters[m].respawn_at != 0).then(|| t as f64 / TICK_HZ as f64)
+}
+
+/// The full comparison. Writes `loot_live_vs_candidate.csv` (per 1,000 kills, measured beside
+/// exact), `loot_live_vs_candidate_rates.csv` (measured kill and clear times) and
+/// `loot_live_vs_candidate_hourly.csv` (projections) and `loot_live_vs_candidate_per_run.csv` (every
+/// non-legendary dungeon, per run) to `LOTL_BENCH_OUT`. `LOTL_CMP_KILLS` sets
+/// the kills per enemy and cell (default 50000; bosses half). Run:
+/// `cargo test --release -p lw-kernel --test class_bench loot_live_vs_candidate -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn loot_live_vs_candidate() {
+    let t0 = std::time::Instant::now();
+    let content = Arc::new(Content::shipped());
+    let kills: u32 = std::env::var("LOTL_CMP_KILLS").ok().and_then(|v| v.parse().ok()).unwrap_or(50_000);
+    let realm: Vec<u8> = (1..=MAX_TIER).collect();
+    let cells = cmp_cells(&content, &realm, &[1, 5, 10, 15, 20], true);
+    // Seeds by place, not by configuration: both configurations see the same rolls.
+    let places = cells.len() / (lw_kernel::loot::CONFIGS.len() * 2 * LOOT_BUILDS.len());
+    let res = par(cells.len(), |j| cmp_run(&content, &cells[j], kills, 0x5420 + (j % places) as u64));
+    let rows: Vec<String> = res.iter().flat_map(|r| r.0.clone()).collect();
+    write_csv("loot_live_vs_candidate.csv", CMP_HEADER, &rows);
+    println!("comparison: {} cells, {} rows in {:.0} s", cells.len(), rows.len(), t0.elapsed().as_secs_f64());
+
+    // Measured rates: realm kill times (the class benchmark's enemy pack, one at a time) and
+    // dungeon clear times (parties of four, the resident brain), for a few classes.
+    let classes: Vec<u8> = RATE_CLASSES.iter().map(|n| *PLAYABLE.iter().find(|&&c| class(c).name == *n).expect("class")).collect();
+    let jobs: Vec<(u8, usize)> = classes.iter().flat_map(|&c| (0..RATE_DANGERS.len() + DUNGEONS.len()).map(move |k| (c, k))).collect();
+    let rates = par(jobs.len(), |j| {
+        let (c, k) = jobs[j];
+        if k < RATE_DANGERS.len() {
+            let (danger, stage) = RATE_DANGERS[k];
+            let l = Loadout::new(&content, c, stage, Build::Mid, Kit::Tiered).unwrap();
+            let secs: Vec<f64> = PACK.iter().filter_map(|e| kill_secs(&content, &l, e, danger)).collect();
+            (c, k, secs.len() as u32, if secs.is_empty() { f64::NAN } else { secs.iter().sum::<f64>() / secs.len() as f64 })
+        } else {
+            let (stage, dungeon) = DUNGEONS[k - RATE_DANGERS.len()];
+            let l = Loadout::new(&content, c, stage, Build::Mid, Kit::Tiered).unwrap();
+            let runs: Vec<f64> = (0..2u64).filter_map(|s| {
+                let (cleared, secs, _, _) = dungeon_clear(&content, &l, dungeon, 0xC0DE + s * 97 + c as u64, 900);
+                cleared.then_some(secs as f64)
+            }).collect();
+            (c, k, runs.len() as u32, if runs.is_empty() { f64::NAN } else { runs.iter().sum::<f64>() / runs.len() as f64 })
+        }
+    });
+    let mut rate_rows = Vec::new();
+    for &(c, k, n, s) in &rates {
+        let (what, place) = if k < RATE_DANGERS.len() {
+            ("mean_kill_s", format!("realm danger {} ({} gear)", RATE_DANGERS[k].0, RATE_DANGERS[k].1.name()))
+        } else {
+            ("mean_clear_s", DUNGEONS[k - RATE_DANGERS.len()].1.to_string())
+        };
+        let how = if k < RATE_DANGERS.len() { "measured (kernel simulation, scripted controller with potions, seed 107; grey-wolf, renegade-caster and orc-skullcrusher alone from 7 tiles off, approach included, 60 s limit; mean of the ones killed)" } else { "measured (kernel simulation, resident brain, party of four of the class, mid build, 2 worlds, 900 s limit; mean of the runs cleared)" };
+        rate_rows.push(format!("{},{},{},{},{},{}", q(class(c).name), q(&place), what, if s.is_nan() { String::new() } else { fmt(s) }, n, q(how)));
+    }
+    write_csv("loot_live_vs_candidate_rates.csv", "class,place,metric,seconds,count,measurement", &rate_rows);
+
+    // Projections: per kill (realm) or per run (dungeon, every enemy of the opening killed, the
+    // character a looter of each) times the measured rate.
+    let mut hourly = Vec::new();
+    for (j, cell) in cells.iter().enumerate() {
+        let cfg = lw_kernel::loot::CONFIGS[cell.cfg].id;
+        let mode = if cell.soft { "softcore" } else { "permadeath" };
+        let takes = &res[j].1;
+        let sum = |f: &dyn Fn(&Take) -> u64| -> f64 { takes.iter().map(|(_, n, t)| *n as f64 * f(t) as f64 / t.kills.max(1) as f64).sum() };
+        let per = [sum(&|t| t.tiered), sum(&|t| t.high), sum(&|t| t.ut + t.set), sum(&|t| t.items), sum(&|t| t.enchanted)];
+        let (place, unit_s): (String, Vec<(u8, f64)>) = match cell.dungeon {
+            None if content.monster(cell.kinds[0].0).boss => continue,
+            None => {
+                let Some(k) = RATE_DANGERS.iter().position(|r| r.0 == cell.danger) else { continue };
+                (format!("realm danger {}", cell.danger), rates.iter().filter(|r| r.1 == k).map(|r| (r.0, r.3)).collect())
+            }
+            Some(d) => {
+                let id = &content.dungeon(d).id;
+                let Some(k) = DUNGEONS.iter().position(|x| x.1 == id.as_str()) else { continue };
+                (id.clone(), rates.iter().filter(|r| r.1 == RATE_DANGERS.len() + k).map(|r| (r.0, r.3)).collect())
+            }
+        };
+        for (c, s) in unit_s.into_iter().filter(|r| !r.1.is_nan()) {
+            let per_hour = 3600.0 / s;
+            for (metric, v) in ["tiered_equipment_per_hour", "t8_plus_equipment_per_hour", "untiered_and_set_per_hour", "items_per_hour", "enchanted_tiered_per_hour"].iter().zip(per) {
+                hourly.push(format!("{cfg},{mode},{},{},{},{metric},{},{},{}", LOOT_BUILDS[cell.build], q(&place), q(class(c).name), fmt(v * per_hour), fmt(per_hour), q(if cell.dungeon.is_some() { "projected: measured loot per run (every enemy of one opening killed, the character a looter of each) x 3600 / measured clear time; no travel, queue or downtime" } else { "projected: measured loot per kill x 3600 / measured kill time (back to back, no search or travel: an upper bound)" })));
+            }
+        }
+    }
+    write_csv("loot_live_vs_candidate_hourly.csv", "config,mode,build,place,class,metric,value,kills_or_runs_per_hour,measurement", &hourly);
+    // Per dungeon run: every enemy of one opening killed once, the character a looter of each.
+    let mut runs = Vec::new();
+    for (j, cell) in cells.iter().enumerate().filter(|(_, c)| c.dungeon.is_some()) {
+        let d = content.dungeon(cell.dungeon.unwrap());
+        let takes = &res[j].1;
+        let cast = takes.iter().map(|(k, n, _)| format!("{} x{n}", content.monster(*k).id)).collect::<Vec<_>>().join("; ");
+        let sum = |f: &dyn Fn(&Take) -> u64| -> f64 { takes.iter().map(|(_, n, t)| *n as f64 * f(t) as f64 / t.kills.max(1) as f64).sum() };
+        let tiered = sum(&|t| t.tiered);
+        let rare_up = sum(&|t| t.rarity[2] + t.rarity[3] + t.rarity[4]);
+        for (metric, v) in [("tiered_equipment", tiered), ("t8_plus_equipment", sum(&|t| t.high)), ("tiered_rare_or_better", rare_up), ("tiered_enchanted", sum(&|t| t.enchanted)), ("untiered", sum(&|t| t.ut)), ("set", sum(&|t| t.set)), ("potions", sum(&|t| t.potions)), ("other_items", sum(&|t| t.other)), ("items", sum(&|t| t.items))] {
+            runs.push(format!("{},{},{},{},{},{},{metric},{},{},{}", lw_kernel::loot::CONFIGS[cell.cfg].id, if cell.soft { "softcore" } else { "permadeath" }, LOOT_BUILDS[cell.build], d.id, d.tier, d.danger.max(d.tier), fmt(v), q(&cast), q("measured per kill (loot_live_vs_candidate.csv) x how many of each enemy one opening holds; every enemy killed, the character a looter of each")));
+        }
+    }
+    write_csv("loot_live_vs_candidate_per_run.csv", "config,mode,build,dungeon,tier,danger,metric,per_run,cast,measurement", &runs);
+    println!("loot_live_vs_candidate: {:.0} s", t0.elapsed().as_secs_f64());
 }

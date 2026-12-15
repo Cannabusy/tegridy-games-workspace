@@ -18,6 +18,14 @@ drop category, chance of at least one, expected copies by mode), **Batch: every 
 chances and a run for every place, as JSON), **Download JSON**, and CSV columns for the seed
 and the chance of at least one.
 
+Added for the loot architecture work (S38, S42, 2026-12-15): a **Loot configuration** switch.
+**Live** is the game (`loot::LIVE`); **Candidate** is Austin's experimental configuration
+(`loot::CANDIDATE`, not in the game; docs/loot-config.md section 9); **Side by side** runs the same
+kills with the same seed under both and shows the candidate's totals and each item's candidate
+rate beside live's, both exact panels, a candidate column in the CSV and both runs in the JSON
+and the batch. The exact panel names the ring row a kill's chances come from and the danger its
+gear tier goes by, which the candidate can pick differently (by encounter danger).
+
 ## Build or refresh it
 
 From `LotL/`:
@@ -36,10 +44,12 @@ Needs the WebAssembly target once: `rustup target add wasm32-unknown-unknown`.
 compiles `lw-shared`, `lw-kernel` and the content pack to WebAssembly, and `build.py` embeds the
 result in `template.html`.
 
-- **Called as is:** `item::drop_for`, `potion_drop`, `drop_untiered`, `drop_final_boss`,
+- **Called as is:** `item::drop_for_q`, `potion_drop`, `drop_untiered`, `drop_final_boss`,
   `forge_rarity`, `def_gear`, `bag_color_of`, `config::boss_materials` and `DROPS`,
   `pet::egg_chance` and `found_rarity`, `world::loot_category`, `Tune` (knobs, boosts,
-  `mode_pct`) and `Content::parse`.
+  `mode_pct`), `Content::parse`, and the configuration's own rules (`LootConfig::kill_rules`,
+  `ring_bp`, `row_finish`, `loot::chance_per_10000`, `loot::pool_drops`,
+  `world::dungeon_row_item`).
 - **Mirrored:** `World::roll_loot` is a private method of `World`, so `Sim::one_kill` copies
   its steps with the same hashes. **Whoever changes `roll_loot` changes `one_kill` the same
   way** and runs `build.py --test`. `one_kill` uses the game's own hashes (`roll` with
@@ -47,7 +57,9 @@ result in `template.html`.
   `exact_match_realm` (rings 1 to 20), `exact_match_lair_elites` and `exact_match_dungeons`
   kill the same monsters with the same seed and tick in a real `World` and fail if a single
   item, material total or portal differs. `exact_agrees_with_runs` checks the exact panel
-  against long runs.
+  against long runs. The three kill-for-kill tests run once for every configuration in
+  `loot::CONFIGS` (live and candidate), with the real `World` switched to the same one
+  (`World::loot`).
 - Where a monster dies sets its tier and danger as in `World::open_pocket` and `World::kill`:
   a dungeon's tier and danger, the realm ring you pick, or tier 6 for world event bosses.
 

@@ -62,6 +62,8 @@ pub struct Sim {
     pub content: Content,
     pub places: Vec<Place>,
     pub tune: Tune,
+    /// The loot configuration kills roll by (`World::loot`): live, or the candidate.
+    pub cfg: &'static loot::LootConfig,
     /// Count realm bosses as lair elites (portal rolls of `realm_elites`).
     pub elites: bool,
 }
@@ -98,7 +100,7 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), elites: true }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true }
     }
 
     /// One kill of `p` (at realm ring `ring` where it stands in the realm), rolled by one
@@ -137,7 +139,8 @@ impl Sim {
         }
         extra.mats = mats;
 
-        let row = lw_shared::loot::ring(tier);
+        let rules = self.cfg.kill_rules(p.dungeon.map(|d| self.content.dungeon(d)), p.kind, p.boss, tier, danger);
+        let (gear_bp, potion_bp) = self.cfg.ring_bp(rules.ring);
         let boost = if in_dungeon { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [Gear; 6] = [0; 6];
@@ -158,9 +161,9 @@ impl Sim {
                 drops[4] = item::drop_untiered(Some(who.class), mix(g ^ 0x07A4));
             }
         } else if p.boss {
-            drops[0] = item::drop_for(danger, true, Some(who.class), self.loot_theme(p), mix(g));
+            drops[0] = item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, mix(g));
             if below(mix(g ^ 2), 100) < (50 * lucky / 100).min(100) {
-                drops[1] = item::drop_for(danger, true, Some(who.class), self.loot_theme(p), mix(g ^ 3));
+                drops[1] = item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, mix(g ^ 3));
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
             if below(mix(g ^ 0xF07E), if p.event > 0 { item::FORTUNE_EVENT_ODDS } else { item::FORTUNE_BOSS_ODDS }) == 0 {
@@ -168,7 +171,7 @@ impl Sim {
             }
             if p.event > 0 {
                 if drops[1] == 0 {
-                    drops[1] = item::drop_for(danger, true, Some(who.class), self.loot_theme(p), mix(g ^ 3));
+                    drops[1] = item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, mix(g ^ 3));
                 }
                 if p.event == 2 {
                     drops[0] = item::forge_rarity(drops[0], mix(g ^ 7));
@@ -188,10 +191,10 @@ impl Sim {
                 }
             }
         } else {
-            if below(g, 1000) < loot::chance_per_1000(row.gear_pct, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
-                drops[0] = item::drop_for(danger, false, Some(who.class), self.loot_theme(p), mix(g));
+            if below(g, 10_000) < loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
+                drops[0] = item::drop_for_q(rules.gear_danger, false, Some(who.class), self.loot_theme(p), rules.gear, mix(g));
             }
-            if below(mix(g ^ 5), 1000) < loot::chance_per_1000(row.potion_pct, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
+            if below(mix(g ^ 5), 10_000) < loot::chance_per_10000(potion_bp, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
             }
         }
@@ -200,7 +203,7 @@ impl Sim {
             let table = &self.content.dungeon(d).loot;
             for (n, l) in table.iter().enumerate().filter(|(_, l)| l.from == p.kind) {
                 if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < loot::table_per_1000(l.per_1000, lucky, luck) {
-                    own.push(dungeon_row_item(&self.content, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
+                    own.push(dungeon_row_item(&self.content, self.cfg, d, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
         }
@@ -208,7 +211,7 @@ impl Sim {
         // kill in a region, so region pools are left out here.
         if !self.content.pool_rolls.is_empty() {
             let place = loot::KillPlace { kind: p.kind, boss: p.boss || p.final_boss, region: None, dungeon: p.dungeon, event: p.event };
-            loot::pool_drops(&self.content.pools, &self.content.pool_rolls, &place, lucky, luck, g, &mut own);
+            loot::pool_drops(self.cfg, &self.content.pools, &self.content.pool_rolls, &place, lucky, luck, g, &mut own);
         }
         let event = p.event > 0;
         for (n, id) in drops.into_iter().chain(own).enumerate().filter(|&(_, id)| id != 0) {
@@ -479,7 +482,8 @@ impl Sim {
         let lucky = who.lucky;
         let boost = if p.dungeon.is_some() { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
-        let row = lw_shared::loot::ring(tier);
+        let rules = self.cfg.kill_rules(p.dungeon.map(|d| self.content.dungeon(d)), p.kind, p.boss, tier, danger);
+        let (gear_bp, potion_bp) = self.cfg.ring_bp(rules.ring);
         let mut rows: Vec<String> = Vec::new();
         let mut add = |what: &str, p: f64, per: &str, note: &str| {
             rows.push(format!("{{\"roll\":{},\"p\":{},\"one_in\":{},\"unit\":{},\"note\":{}}}", esc(what), p, if p > 0.0 { format!("{}", 1.0 / p) } else { "null".into() }, esc(per), esc(note)));
@@ -502,7 +506,7 @@ impl Sim {
             add("gear pieces (3, T8)", 1.0, "per kill", "item::drop_final_boss");
             add("untiered piece", 1.0 / item::UT_FINAL_ODDS as f64, "per kill", "");
         } else if p.boss {
-            add("gear piece 1", 1.0, "per kill", &format!("item::drop_for(danger {danger}, boss)"));
+            add("gear piece 1", 1.0, "per kill", &format!("item::drop_for_q(danger {}, boss, {})", rules.gear_danger, quality_note(rules.gear)));
             let second = if p.event > 0 { 1.0 } else { (50 * lucky / 100).min(100) as f64 / 100.0 };
             add("gear piece 2", second, "per kill", "50% x loot rate, max 100%; world event bosses always");
             let fortune = 1.0 / if p.event > 0 { item::FORTUNE_EVENT_ODDS } else { item::FORTUNE_BOSS_ODDS } as f64;
@@ -513,19 +517,20 @@ impl Sim {
                 add("event egg", if p.event == 2 { 0.60 } else { 0.35 }, "per kill", "Legendary 5%, Rare 25%, Uncommon 70%");
             }
         } else {
-            let gear = loot::chance_per_1000(row.gear_pct, boost, lucky, tune.get(tn::GEAR) as u32, luck);
-            let pot = loot::chance_per_1000(row.potion_pct, boost, lucky, tune.get(tn::POTIONS) as u32, luck);
-            add("gear piece", (gear.min(1000)) as f64 / 1000.0, "per kill", &format!("item::drop_for(danger {danger}); {gear} in 1000"));
-            add("potion", (pot.min(1000)) as f64 / 1000.0, "per kill", &format!("{pot} in 1000"));
+            let gear = loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck);
+            let pot = loot::chance_per_10000(potion_bp, boost, lucky, tune.get(tn::POTIONS) as u32, luck);
+            add("gear piece", (gear.min(10_000)) as f64 / 10_000.0, "per kill", &format!("item::drop_for_q(danger {}, {}); ring {} row; {gear} in 10,000", rules.gear_danger, quality_note(rules.gear), rules.ring));
+            add("potion", (pot.min(10_000)) as f64 / 10_000.0, "per kill", &format!("ring {} row; {pot} in 10,000", rules.ring));
         }
         if let Some(d) = p.dungeon {
-            for l in self.content.dungeon(d).loot.iter().filter(|l| l.from == p.kind) {
+            let dd = self.content.dungeon(d);
+            for l in dd.loot.iter().filter(|l| l.from == p.kind) {
                 let c = loot::table_per_1000(l.per_1000, lucky, luck).min(1000);
-                let name = match l.pool {
-                    Some(pool) => format!("pool {}", self.content.pools[pool as usize].id),
-                    None => item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name()),
+                let (name, finish) = match l.pool {
+                    Some(pool) => (format!("pool {}", self.content.pools[pool as usize].id), finish_note(if l.finish == loot::Finish::Auto { self.content.pools[pool as usize].finish } else { l.finish })),
+                    None => (item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name()), finish_note(self.cfg.row_finish(dd, l, None, l.def))),
                 };
-                add(&format!("table: {name}"), c as f64 / 1000.0, "per kill", &format!("own row; {}", finish_note(l.finish)));
+                add(&format!("table: {name}"), c as f64 / 1000.0, "per kill", &format!("own row; {finish}"));
             }
         }
         let egg = (pet::egg_chance(tier, p.boss) * (100 + who.forager) / 100).min(10_000);
@@ -557,8 +562,11 @@ impl Sim {
             })
             .collect();
         format!(
-            "{{\"place\":{},\"tier\":{tier},\"effective_danger\":{danger},\"loot_rate_pct\":{lucky},\"soft\":{},\"rolls\":[{}],\"mode_copies\":[{}]}}",
+            "{{\"place\":{},\"config\":{},\"tier\":{tier},\"effective_danger\":{danger},\"ring_row\":{},\"gear_danger\":{},\"loot_rate_pct\":{lucky},\"soft\":{},\"rolls\":[{}],\"mode_copies\":[{}]}}",
             esc(&p.label),
+            esc(self.cfg.id),
+            rules.ring,
+            rules.gear_danger,
             who.soft,
             rows.join(","),
             cats.join(",")
@@ -632,6 +640,14 @@ impl Sim {
                 s.push(',');
             }
             let _ = write!(s, "{{\"id\":{c},\"name\":{}}}", esc(class::class(c).name));
+        }
+        // The loot configurations (`loot::CONFIGS`): live first; `set_config` picks one.
+        s.push_str("],\"configs\":[");
+        for (i, c) in loot::CONFIGS.iter().enumerate() {
+            if i > 0 {
+                s.push(',');
+            }
+            let _ = write!(s, "{{\"id\":{},\"name\":{}}}", esc(c.id), esc(c.name));
         }
         s.push_str("],\"dungeons\":[");
         for (i, d) in self.content.dungeons.iter().enumerate() {
@@ -764,6 +780,12 @@ mod wasm {
         with(|s| s.tune.boost[tn::B_MATS] = (pct.clamp(0, tn::BOOST_MAX), if pct == 100 { 0 } else { u64::MAX }));
     }
 
+    /// The loot configuration (`loot::CONFIGS`): 0 live (the game), 1 the candidate.
+    #[no_mangle]
+    pub extern "C" fn set_config(i: u32) {
+        with(|s| s.cfg = loot::CONFIGS[(i as usize).min(loot::CONFIGS.len() - 1)]);
+    }
+
     /// Count realm bosses as lair elites (their `realm_elites` portal rolls). On by default.
     #[no_mangle]
     pub extern "C" fn set_elites(on: u32) {
@@ -791,10 +813,16 @@ mod wasm {
     }
 }
 
+/// A gear finish in words.
+fn quality_note(g: loot::GearFinish) -> String {
+    let name = loot::QUALITIES.iter().find(|(_, q)| *q == g.q).map_or_else(|| format!("{:?} from {}", g.q.odds, g.q.least), |(n, _)| format!("{n} profile"));
+    format!("{name}, enchantments {:?}", g.e)
+}
+
 /// A dungeon row's finish in words, for the exact-odds table.
 fn finish_note(f: loot::Finish) -> String {
     match f {
-        loot::Finish::Plain => "plain item (Common, unenchanted)".into(),
+        loot::Finish::Auto | loot::Finish::Plain => "plain item (Common, unenchanted)".into(),
         loot::Finish::Rolled(q, e) => format!("rarity rolled from {} by {:?}, enchantments {:?}", ["Common", "Uncommon", "Rare", "Legendary", "Divine"][q.least.min(4) as usize], q.odds, e),
         loot::Finish::Fixed(r, e) => format!("fixed rarity {}, enchantments {:?}", ["Common", "Uncommon", "Rare", "Legendary", "Divine"][r.min(4) as usize], e),
     }
@@ -886,15 +914,24 @@ mod tests {
         (w, id)
     }
 
-    /// Exact, kill for kill: every realm enemy and boss, rings 1 to 20.
+    /// Exact, kill for kill: every realm enemy and boss, rings 1 to 20, under every loot
+    /// configuration (live and candidate).
     #[test]
     fn exact_match_realm() {
+        for cfg in loot::CONFIGS {
+            exact_match_realm_in(cfg);
+        }
+    }
+
+    fn exact_match_realm_in(cfg: &'static loot::LootConfig) {
         let sim = {
             let mut s = Sim::new();
             s.elites = false; // spawned here, not guarding a lair
+            s.cfg = cfg;
             s
         };
         let (mut w, id) = world();
+        w.loot = cfg;
         let at = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
         let (mut kills, mut items, mut portals) = (0, 0, 0);
         for (pi, p) in sim.places.iter().enumerate().filter(|(_, p)| p.realm) {
@@ -916,7 +953,7 @@ mod tests {
                 }
             }
         }
-        println!("{kills} realm kills matched exactly, {items} items, {portals} portals");
+        println!("{}: {kills} realm kills matched exactly, {items} items, {portals} portals", cfg.id);
         assert!(kills > 1000 && items > 0);
     }
 
@@ -924,8 +961,15 @@ mod tests {
     /// higher-dungeon portal rolls (`realm_elites`), as a Softcore character.
     #[test]
     fn exact_match_lair_elites() {
-        let sim = Sim::new();
+        for cfg in loot::CONFIGS {
+            exact_match_lair_elites_in(cfg);
+        }
+    }
+
+    fn exact_match_lair_elites_in(cfg: &'static loot::LootConfig) {
+        let sim = Sim { cfg, ..Sim::new() };
         let (mut w, id) = world();
+        w.loot = cfg;
         w.chars[id as usize].soft = true; // and the Softcore multipliers, kill for kill
         let elites: Vec<u32> = (0..w.monsters.len() as u32).filter(|&m| {
             let mm = &w.monsters[m as usize];
@@ -945,7 +989,7 @@ mod tests {
             }
             n += 1;
         }
-        println!("{n} lair elites matched exactly");
+        println!("{}: {n} lair elites matched exactly", cfg.id);
         assert!(n > 0, "no lair elites stood in the test world");
     }
 
@@ -953,13 +997,20 @@ mod tests {
     /// the Dungeon loot knob), with the Elixir of Fortune on.
     #[test]
     fn exact_match_dungeons() {
-        let sim = Sim::new();
+        for cfg in loot::CONFIGS {
+            exact_match_dungeons_in(cfg);
+        }
+    }
+
+    fn exact_match_dungeons_in(cfg: &'static loot::LootConfig) {
+        let sim = Sim { cfg, ..Sim::new() };
         let mut n = 0;
         for (d, dd) in sim.content.dungeons.iter().enumerate() {
             if dd.legendary {
                 continue; // the Abyss opens only when a realm closes
             }
             let (mut w, id) = world();
+            w.loot = cfg;
             w.chars[id as usize].luck = u32::MAX / 2;
             let at = lw_kernel::fx::V2::new(w.terrain.realm().x, w.terrain.realm().y);
             if !w.open_instance(d as u8, at, 600, 0) {
@@ -981,7 +1032,7 @@ mod tests {
                 n += 1;
             }
         }
-        println!("{n} dungeon kills matched exactly");
+        println!("{}: {n} dungeon kills matched exactly", cfg.id);
         assert!(n > 50);
     }
 

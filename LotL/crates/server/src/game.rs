@@ -117,6 +117,10 @@ pub struct Config {
     /// backend yet). Off by default, so a public server's economy cannot be flooded by a
     /// client that just asks for gold.
     pub free_gold: bool,
+    /// `--loot-candidate`: kills roll by the experimental candidate loot configuration
+    /// (`loot::CANDIDATE`, Austin's Protocol 107 completion review §2-3) instead of the live
+    /// one. Off by default: for balancing tests on a test server only, never a public world.
+    pub loot_candidate: bool,
     pub data: std::path::PathBuf,
     /// The world list players are shown, and which entry this server is.
     pub worlds: Vec<WorldEntry>,
@@ -184,6 +188,10 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 
 pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
     let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
+    if cfg.loot_candidate {
+        h.world.loot = &lw_kernel::loot::CANDIDATE;
+        println!("  loot: {} (--loot-candidate: experimental, not for a public world)", h.world.loot.name);
+    }
     // Live tuning and projectile/enemy edits from the dev client (`dev.rs`), kept on disk.
     let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone());
     live.install(&mut h.world);

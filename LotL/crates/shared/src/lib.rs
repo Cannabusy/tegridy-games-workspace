@@ -9,6 +9,7 @@
 //! make one game out of the engine. Those are files, not code.
 
 pub mod abyss;
+pub mod acquisition;
 pub mod dens;
 pub mod device;
 pub mod class;

@@ -57,6 +57,12 @@ pub struct DungeonDef {
     /// Its own loot table: what its enemies may leave besides the ordinary drops. Each row
     /// is rolled on its own, for every looter of the kill.
     pub loot: Vec<Loot>,
+    /// Its own reward rule (`loot::LootRule`: which input picks its rewards, how its gear and
+    /// rows come out), and its bosses' (by enemy). World.json `"chances_by"`, `"gear_tier_by"`,
+    /// `"gear_finish"`, `"loot_finish"` on the dungeon, and `"boss_loot": [{"enemy", ...the
+    /// same fields}]`. All optional: empty, the loot configuration decides (`World::loot`).
+    pub rule: crate::loot::LootRule,
+    pub boss_rules: Vec<(u16, crate::loot::LootRule)>,
     /// How far it has been proven, on Austin's ladder (`report::STATUS`): set by a person in
     /// the row, never worked out. Without one: content configured.
     pub status: u8,
@@ -69,10 +75,11 @@ pub struct Loot {
     pub from: u16,
     pub def: crate::item::DefId,
     pub per_1000: u16,
-    /// How the item comes out: plain as designed (what every row gave until rows could say
-    /// otherwise, and still the default), a rolled rarity, or a fixed one (`loot::Finish`;
-    /// world.json `"quality"`, `"least"`, `"rarity"`, `"enchants"` on the row, or on the
-    /// dungeon's `"loot_finish"` for all its rows).
+    /// How the item comes out: a rolled rarity, a fixed one or plain (`loot::Finish`;
+    /// world.json `"quality"` (a profile's name, `"plain"`, or four numbers), `"least"`,
+    /// `"rarity"`, `"enchants"` on the row). A row that says nothing is `Finish::Auto`: its
+    /// boss's or dungeon's `"loot_finish"`, else the loot configuration's profile for what the
+    /// item is (`LootConfig::row_finish`): plain under the live configuration, as always.
     pub finish: crate::loot::Finish,
     /// The row gives one item drawn from this pool (`Content::pools`) instead of `def`
     /// (world.json `"pool"` in place of `"item"`).
@@ -106,6 +113,11 @@ pub const fn portal_for_tier(tier: u8) -> u8 {
 pub const OVERGROWN_PER_REALM: usize = 2;
 
 impl DungeonDef {
+    /// The reward rule this dungeon sets for enemy `kind`, if it sets one.
+    pub fn boss_rule(&self, kind: u16) -> Option<&crate::loot::LootRule> {
+        self.boss_rules.iter().find(|(k, _)| *k == kind).map(|(_, r)| r)
+    }
+
     /// One of the static dungeons past the Wilderness Ditch.
     pub fn overgrown(&self) -> bool {
         self.portal == PORTAL_OVERGROWN

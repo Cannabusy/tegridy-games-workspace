@@ -79,6 +79,13 @@
   </div>
   <div class="info" id="placeInfo"></div>
 
+  <label>Loot configuration</label>
+  <div class="seg" id="cfg" title="Live is the game. Candidate is the experimental configuration (S42), not in the game. Side by side runs the same kills, seed for seed, under both.">
+    <button data-v="0" class="on">Live</button>
+    <button data-v="1">Candidate</button>
+    <button data-v="2">Side by side</button>
+  </div>
+
   <label>Character mode</label>
   <div class="seg" id="mode">
     <button data-v="0" class="on">Permadeath</button>
@@ -161,7 +168,7 @@ const BAG_CSS = { brown: "#9a6a3a", pink: "#e58cc2", purple: "#a56bdc", egg: "#e
 const RARITY = [["Common", "#C9D3DC"], ["Uncommon", "#5FD46A"], ["Rare", "#4FA3FF"], ["Legendary", "#FFA43A"], ["Divine", "#FFF2B0"]];
 const RARE_WHAT = new Set(["Rare gear (T7+)", "Untiered", "Set piece", "Stat elixir", "Forge plan", "Event gear", "Currency", "Token", "Elixir of Fortune"]);
 const $ = (id) => document.getElementById(id);
-let W, CAT, last = null, longRun = null, pinned = null, mode = 0;
+let W, CAT, last = null, longRun = null, pinned = null, mode = 0, cfgMode = 0;
 
 function str(ptr) { return new TextDecoder().decode(new Uint8Array(W.memory.buffer, ptr, W.out_len())); }
 function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1000 ? n.toLocaleString() : String(n); }
@@ -198,6 +205,7 @@ async function boot() {
   $("resetKnobs").onclick = () => { for (const k of CAT.knobs) $("k" + k.i).value = k.def; markKnobs(); };
   $("legend").innerHTML = "Bag colour: " + CAT.bags.map(b => `<span><i style="background:${BAG_CSS[b]}"></i>${b}</span>`).join("") + " &nbsp; Rarity: " + RARITY.map(r => `<span><i style="background:${r[1]}"></i>${r[0]}</span>`).join("");
   $("place").onchange = placeChanged;
+  $("cfg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; cfgMode = +b.dataset.v; for (const x of $("cfg").children) x.classList.toggle("on", x === b); };
   $("mode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; mode = +b.dataset.v; for (const x of $("mode").children) x.classList.toggle("on", x === b); };
   for (const b of document.querySelectorAll(".quick button")) b.onclick = () => { $("kills").value = b.dataset.k; };
   for (let s = 0; s < 4; s++) $("f" + s).onchange = luckInfo;
@@ -247,8 +255,9 @@ function applyKnobs() {
 }
 function looterArgs() { return [+$("cls").value, fortunate(), $("fortune").checked ? 1 : 0, mode, Math.max(0, +$("forager").value || 0)]; }
 function exactFor(place, ring) { return JSON.parse(str(W.exact(place, ring, ...looterArgs()))); }
+function cfgName(i) { return CAT.configs[i].id; }
 function settings() {
-  return { place: CAT.places[+$("place").value].label, ring: +$("ring").value, class: $("cls").selectedOptions[0].textContent, fortunate_total: fortunate(), fortune_elixir: $("fortune").checked, mode: mode ? "softcore" : "permadeath", pet_forager_pct: +$("forager").value || 0, server_loot_boost_pct: +$("lootBoost").value, materials_boost_pct: +$("matsBoost").value, realm_bosses_are_lair_elites: $("elites").checked, knobs: Object.fromEntries(CAT.knobs.map(k => [k.key + " (" + k.tab + ")", +$("k" + k.i).value])) };
+  return { loot_config: cfgMode === 2 ? "live and candidate, side by side" : cfgName(cfgMode), place: CAT.places[+$("place").value].label, ring: +$("ring").value, class: $("cls").selectedOptions[0].textContent, fortunate_total: fortunate(), fortune_elixir: $("fortune").checked, mode: mode ? "softcore" : "permadeath", pet_forager_pct: +$("forager").value || 0, server_loot_boost_pct: +$("lootBoost").value, materials_boost_pct: +$("matsBoost").value, realm_bosses_are_lair_elites: $("elites").checked, knobs: Object.fromEntries(CAT.knobs.map(k => [k.key + " (" + k.tab + ")", +$("k" + k.i).value])) };
 }
 
 function runOnce(kills, seed, place) {
@@ -259,7 +268,7 @@ function runOnce(kills, seed, place) {
 function pickSeed() { const v = $("seed").value.trim(); return v === "" ? (Math.random() * 4294967296) >>> 0 : (parseInt(v, 10) >>> 0); }
 
 function settingsKey() {
-  return [$("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, $("matsBoost").value, $("elites").checked, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
+  return [cfgMode === 1 ? 1 : 0, $("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, $("matsBoost").value, $("elites").checked, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
 }
 
 function simulate() {
@@ -269,6 +278,14 @@ function simulate() {
     const t0 = performance.now();
     applyKnobs();
     const seed = pickSeed();
+    // Side by side: the candidate first, then live (the main run), the same seed for both.
+    let cmp = null;
+    if (cfgMode === 2) {
+      W.set_config(1);
+      const rc = runOnce(kills, seed);
+      cmp = { r: rc, map: new Map(rc.items.map(e => [key(e), e])), exact: exactFor(+$("place").value, +$("ring").value) };
+    }
+    W.set_config(cfgMode === 1 ? 1 : 0);
     const r = runOnce(kills, seed);
     r.seed_given = seed;
     const sk = settingsKey();
@@ -277,8 +294,8 @@ function simulate() {
       longRun = { key: sk, r: lr, map: new Map(lr.items.map(e => [key(e), e])) };
     }
     const p = CAT.places[+$("place").value];
-    const label = `${p.label}${p.realm ? " ring " + $("ring").value : ""}, ${mode ? "softcore" : "permadeath"}, loot ${100 + Math.min(fortunate(), CAT.loot_cap) + ($("fortune").checked ? CAT.fortune_pct : 0)}%`;
-    last = { r, label, ms: performance.now() - t0, exact: exactFor(+$("place").value, +$("ring").value), settings: settings() };
+    const label = `[${cfgMode === 2 ? "live (candidate beside it)" : cfgName(cfgMode)}] ${p.label}${p.realm ? " ring " + $("ring").value : ""}, ${mode ? "softcore" : "permadeath"}, loot ${100 + Math.min(fortunate(), CAT.loot_cap) + ($("fortune").checked ? CAT.fortune_pct : 0)}%`;
+    last = { r, label, cmp, ms: performance.now() - t0, exact: exactFor(+$("place").value, +$("ring").value), settings: settings() };
     $("busy").textContent = "";
     draw();
   }, 20);
@@ -311,15 +328,30 @@ function draw() {
   for (const e of r.items) cats.set(e.what, (cats.get(e.what) || 0) + e.count);
   const order = ["Ordinary gear", "Rare gear (T7+)", "Untiered", "Set piece", "Event gear", "Forge plan", "Stat elixir", "Elixir of Fortune", "Potion", "Egg", "Currency", "Token", "Key"];
   const catChips = [...cats].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([w, n]) => `<div class="stat"><div class="v">${fmt(n)}</div><div class="k">${esc(w)}, ${oneIn(n, K)}</div></div>`).join("");
-  $("stats").innerHTML = `<div class="info" style="width:100%">${esc(last.label)}</div>` + s + catChips;
-  const ex = last.exact;
-  $("exact").innerHTML = `Effective danger <b>${ex.effective_danger}</b>, loot rate <b>${ex.loot_rate_pct}%</b>.<table style="margin-top:6px;border-collapse:collapse">` +
+  let side = "";
+  if (last.cmp) {
+    // The same kills under the candidate: totals beside live's, by category.
+    const rc = last.cmp.r, gearC = rc.items.filter(e => e.tier).reduce((a, e) => a + e.count, 0);
+    const pct = (a, b) => b ? ` <span style="color:${a >= b ? "var(--accent)" : "#ff7a7a"}">${a >= b ? "+" : ""}${Math.round(100 * (a / b - 1))}%</span>` : "";
+    const catsC = new Map();
+    for (const e of rc.items) catsC.set(e.what, (catsC.get(e.what) || 0) + e.count);
+    const hi = items => items.filter(e => e.tier && e.tier !== "UT" && +e.tier.slice(1) >= 8).reduce((a, e) => a + e.count, 0);
+    const all = items => items.reduce((a, e) => a + e.count, 0);
+    side = `<div class="info" style="width:100%;margin-top:4px">Candidate, the same ${fmt(K)} kills and seed (change against live):</div>` +
+      stat(fmt(gearC) + pct(gearC, gearN), "gear pieces, " + oneIn(gearC, K)) +
+      stat(fmt(hi(rc.items)) + pct(hi(rc.items), hi(r.items)), "tiered T8+ (live " + fmt(hi(r.items)) + ")") +
+      stat(fmt(all(rc.items)) + pct(all(rc.items), all(r.items)), "items in all (live " + fmt(all(r.items)) + ")") +
+      [...catsC].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([w, n]) => stat(fmt(n) + pct(n, cats.get(w) || 0), esc(w) + ", " + oneIn(n, K))).join("");
+  }
+  $("stats").innerHTML = `<div class="info" style="width:100%">${esc(last.label)}</div>` + s + catChips + side;
+  const exHtml = (ex, title) => `${title}Effective danger <b>${ex.effective_danger}</b>, chances from ring row <b>${ex.ring_row}</b>, gear tier by danger <b>${ex.gear_danger}</b>, loot rate <b>${ex.loot_rate_pct}%</b>.<table style="margin-top:6px;border-collapse:collapse">` +
     ex.rolls.filter(x => x.p > 0).map(x => `<tr><td style="padding:1px 10px 1px 0">${esc(x.roll)}</td><td style="padding:1px 10px 1px 0"><b>${x.p >= 0.9995 ? "always" : (100 * x.p).toPrecision(3) + "%"}</b></td><td style="padding:1px 10px 1px 0">${x.p > 0 && x.p < 1 ? "1 in " + fmt(Math.round(x.one_in)) : ""}</td><td>${esc(x.note)}</td></tr>`).join("") +
     `</table><div style="margin-top:6px">Character mode (${mode ? "Softcore" : "Permadeath"}), copies of each dropped thing: ` + ex.mode_copies.map(c => `${esc(c.category)} ${c.pct}%`).join(", ") + `</div>`;
+  $("exact").innerHTML = exHtml(last.exact, `<b>${esc(last.exact.config)}</b>: `) + (last.cmp ? `<div style="margin-top:10px"></div>` + exHtml(last.cmp.exact, `<b>${esc(last.cmp.exact.config)}</b>: `) : "");
   const list = filtered(r.items);
   // What the long run or the pinned run found that this run did not.
   const missing = [];
-  for (const ref of [longRun && $("longRun").checked ? longRun.map : null, pinned ? pinned.map : null]) {
+  for (const ref of [longRun && $("longRun").checked ? longRun.map : null, pinned ? pinned.map : null, last.cmp ? last.cmp.map : null]) {
     if (!ref) continue;
     for (const [k, e] of ref) if (!r.items.some(x => key(x) === k) && !missing.some(m => key(m) === k)) missing.push({ ...e, count: 0, rarity: [0, 0, 0, 0, 0], first: 0 });
   }
@@ -343,6 +375,7 @@ function card(e, K) {
   };
   if (longRun && $("longRun").checked) lines += cmp("Long run", longRun.map, longRun.r.kills);
   if (pinned) lines += cmp("Pinned", pinned.map, pinned.kills);
+  if (last && last.cmp) lines += cmp("Candidate", last.cmp.map, last.cmp.r.kills);
   return `<div class="card" style="--bag:${bag}"><div class="name">${esc(e.name)}</div><div class="tier">${esc(e.tier)}</div>
     <div class="what">${esc(e.what)}${e.fits ? ' · <span class="mine">your class</span>' : ""}</div>
     <div class="n">${fmt(e.count)} <small>dropped</small></div><div class="lines">${lines}</div>${rar}</div>`;
@@ -351,10 +384,10 @@ function card(e, K) {
 function csv() {
   if (!last) return;
   const K = last.r.kills;
-  const rows = [["setup", "seed", "item", "tier", "category", "your class", "count", "per kill", "chance of at least one a kill", "kills per drop", "first at kill", ...RARITY.map(r => r[0]), "long run per kill"]];
+  const rows = [["setup", "seed", "item", "tier", "category", "your class", "count", "per kill", "chance of at least one a kill", "kills per drop", "first at kill", ...RARITY.map(r => r[0]), "long run per kill", "candidate per kill (side by side)"]];
   for (const e of filtered(last.r.items)) {
     const lr = longRun && longRun.map.get(key(e));
-    rows.push([last.label, last.r.seed_given, e.name, e.tier, e.what, e.fits ? "yes" : "", e.count, (e.count / K).toFixed(6), (e.kills_with / K).toFixed(6), e.count ? (K / e.count).toFixed(1) : "", e.first, ...e.rarity, lr ? (lr.count / longRun.r.kills).toFixed(6) : ""]);
+    rows.push([last.label, last.r.seed_given, e.name, e.tier, e.what, e.fits ? "yes" : "", e.count, (e.count / K).toFixed(6), (e.kills_with / K).toFixed(6), e.count ? (K / e.count).toFixed(1) : "", e.first, ...e.rarity, lr ? (lr.count / longRun.r.kills).toFixed(6) : "", last.cmp ? ((last.cmp.map.get(key(e)) || { count: 0 }).count / K).toFixed(6) : ""]);
   }
   const text = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(",")).join("\n");
   const a = document.createElement("a");
@@ -369,7 +402,7 @@ function save(name, text, type) {
 }
 function downloadJson() {
   if (!last) return;
-  save("lotl-drops.json", JSON.stringify({ build: document.querySelector(".stamp").textContent, settings: last.settings, exact: last.exact, run: last.r }, null, 1), "application/json");
+  save("lotl-drops.json", JSON.stringify({ build: document.querySelector(".stamp").textContent, settings: last.settings, exact: last.exact, run: last.r, candidate: last.cmp ? { exact: last.cmp.exact, run: last.cmp.r } : null }, null, 1), "application/json");
 }
 function batch() {
   const kills = Math.max(1, Math.min(200000, Math.floor(+$("kills").value || 1)));
@@ -379,7 +412,9 @@ function batch() {
     const seed = pickSeed(), out = [];
     CAT.places.forEach((p, i) => {
       const ring = p.realm ? +$("ring").value : p.tier;
-      out.push({ place: p.label, group: p.group, id: p.id, ring, exact: exactFor(i, ring), run: runOnce(kills, seed, i) });
+      const one = c => { W.set_config(c); return { config: cfgName(c), exact: exactFor(i, ring), run: runOnce(kills, seed, i) }; };
+      const runs = cfgMode === 2 ? [one(0), one(1)] : [one(cfgMode)];
+      out.push({ place: p.label, group: p.group, id: p.id, ring, ...runs[0], side_by_side: runs[1] || null });
     });
     $("busy").textContent = "";
     save("lotl-drops-batch.json", JSON.stringify({ build: document.querySelector(".stamp").textContent, seed, kills_each: kills, settings: settings(), results: out }), "application/json");

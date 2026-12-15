@@ -79,6 +79,7 @@ Every tick, for each character it runs:
 | Group scaling | Parties of 1 (Knight), 3 (+ Priest, Archer) and 5 (+ Mage, Warrior) against the mid and end bosses, mid build, 5 seeded attempts. Out in the open a boss's health does not grow with the party (`PARTY_HP_PCT` is a dungeon rule) | `group_scaling.csv` |
 | Dungeon clears | Parties of four of one class, mid build, played by the **resident brain** (the bots' own policy) through nine whole dungeons (two early, three mid, four end), boss health grown for the party as in play, 900 s limit, 3 worlds each | `dungeon_clears.csv`, `dungeon_clear_summary.csv` |
 | Loot | 100,000 kills of two ordinary enemies and 50,000 of two bosses at realm rings 1, 10 and 20, each through the real `World::hurt_monster` and `World::roll_loot` by a plain permadeath looter; beside the exact per-1000 chance from the loot code's own functions (`loot::chance_per_1000`, `loot::ring`, `loot::MATERIALS`, the odds constants, the mode multipliers), with the standard error and a z score | `loot_measured_vs_exact.csv`, and kills until the first drop beside 1 / chance |
+| Loot, live against candidate (S42, 2026-12-15) | Both loot configurations (`loot::LIVE`, `loot::CANDIDATE`) x both character modes x two loot builds (plain; Fortunate IV x4 and an Elixir of Fortune), the same seed for each place under all eight: `grey-wolf` at realm dangers 1-20, `old-grizzly` at 1, 5, 10, 15, 20, every enemy of every non-legendary dungeon; 50,000 kills a cell (bosses 25,000); exact per-kill figures beside; kill and clear times for per-hour projections. See [loot-candidate-comparison.md](loot-candidate-comparison.md) | `loot_live_vs_candidate.csv`, `_per_run.csv`, `_rates.csv`, `_hourly.csv` |
 | Economy | 100 residents (bots), no players, no admin activity, matured, 5 minutes to settle then one simulated hour, 2 seeds; the World ledger before and after | `economy_residents.csv` |
 
 Every CSV row carries the class, gear stage, tier, build, level, elixirs, kit, the four items, the
@@ -99,9 +100,10 @@ cargo test --release -p lw-kernel --test class_bench group_scaling -- --ignored 
 cargo test --release -p lw-kernel --test class_bench dungeon_clears -- --ignored --nocapture
 cargo test --release -p lw-kernel --test class_bench loot_measured_vs_exact -- --ignored --nocapture
 cargo test --release -p lw-kernel --test class_bench economy_residents -- --ignored --nocapture
+cargo test --release -p lw-kernel --test class_bench loot_live_vs_candidate -- --ignored --nocapture
 ```
 
-`LOTL_BENCH_CLASSES=1,12` limits a run to those class ids. Then
+`LOTL_BENCH_CLASSES=1,12` limits a run to those class ids. `LOTL_BENCH_THREADS=2` runs on two threads (the default is every core). Then
 `python tools/audit-export/build_package.py --bench target/class-bench` puts the CSVs, the notes
 and this page in the audit package as `class_benchmarks/`.
 

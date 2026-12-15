@@ -130,6 +130,25 @@ pub const fn table_per_1000(per_1000: u16, lucky: u32, luck: u32) -> u32 {
     per_1000 as u32 * lucky / 100 * luck / 100
 }
 
+/// `chance_per_1000`'s bonus steps on a chance `x` in any unit: the same integer steps, in the
+/// same order.
+const fn bonused(x: u32, boost: u32, lucky: u32, knob: u32, luck: u32) -> u32 {
+    (x * boost / 100 * lucky / 100) * knob / 100 * luck / 100
+}
+
+/// An ordinary gear or potion chance given in basis points (`bp`, per 10,000), with every
+/// bonus on it, per 10,000: rolled as `below(r, 10_000) < chance`. The whole per-mille part
+/// (`bp / 10`) goes through `chance_per_1000`'s steps exactly as the game always did them and
+/// is scaled by ten; the basis points left over (`bp % 10`) are added at per-10,000 resolution.
+///
+/// For a chance in whole per mille (every live value: whole percent) this is exactly ten times
+/// `chance_per_1000`, and `below(r, 10_000) < 10 * c` holds for the very same rolls as
+/// `below(r, 1000) < c` (`below` scales the high 32 bits: both are `h < ceil(c * 2^32 / 1000)`),
+/// so the game drops exactly what it dropped before (`loot::tests::basis_points_roll_as_before`).
+pub const fn chance_per_10000(bp: u32, boost: u32, lucky: u32, knob: u32, luck: u32) -> u32 {
+    bonused(bp / 10, boost, lucky, knob, luck) * 10 + bonused(bp % 10, boost, lucky, knob, luck)
+}
+
 // ---- Character mode ----------------------------------------------------------------------
 
 /// The reward category (`tune::M_*`) a dropped thing is scaled by for its looter's character
@@ -190,14 +209,21 @@ pub const Q_FINAL_OTHER: Quality = Quality { odds: [100, 50, 35, 10], least: 1 }
 /// Always Common.
 pub const Q_COMMON: Quality = Quality { odds: [0; 4], least: 0 };
 
-/// The named profiles, for content files (`"quality": "boss"`) and exports.
-pub const QUALITIES: [(&str, Quality); 6] = [
+/// A set piece from a dungeon table under the candidate configuration (Austin's §3 "set
+/// equipment: configurable set profile"): at least Rare, Legendary and Divine a little less
+/// often than an Untiered piece. Claude's provisional value, for the comparison only.
+pub const Q_SET: Quality = Quality { odds: [100, 100, 30, 5], least: 2 };
+
+/// The named profiles, for content files (`"quality": "boss"`) and exports. `"plain"` (no
+/// rarity roll at all, `Finish::Plain`) is a name too, read by the content parser.
+pub const QUALITIES: [(&str, Quality); 7] = [
     ("ordinary", Q_ORDINARY),
     ("boss", Q_BOSS),
     ("untiered", Q_UNTIERED),
     ("final-own", Q_FINAL_OWN_BEST),
     ("final-other", Q_FINAL_OTHER),
     ("common", Q_COMMON),
+    ("set", Q_SET),
 ];
 
 /// Which enchantments the slots a rarity opens may take.
@@ -219,9 +245,14 @@ pub const ENCHANTS: [(&str, Enchants); 3] = [("full", Enchants::Full), ("no-uniq
 /// How a dungeon table row's item comes out of the bag.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Finish {
-    /// As designed, Common with no enchantments: what every table row gave until rows could
-    /// say otherwise (and still give when they say nothing).
+    /// Not said here: the next rule that says decides (a boss's or the dungeon's rule, the
+    /// pool's finish, then the loot configuration's profile for what the item is,
+    /// `LootConfig::item_finish`). The live configuration's profiles are all `Plain`, so a row
+    /// that says nothing drops exactly as every row always did. Applied unresolved, as `Plain`.
     #[default]
+    Auto,
+    /// As designed, Common with no enchantments: what every table row gave until rows could
+    /// say otherwise. World.json `"quality": "plain"`.
     Plain,
     /// Rarity rolled by a distribution, enchantments by eligibility.
     Rolled(Quality, Enchants),
@@ -233,10 +264,354 @@ impl Finish {
     /// `base` (a plain item) given this finish, from roll `r`. `Plain` returns it unchanged.
     pub fn apply(self, base: Gear, r: u64) -> Gear {
         match self {
-            Finish::Plain => base,
+            Finish::Auto | Finish::Plain => base,
             Finish::Rolled(q, e) => item::finish(base, q, e, r),
             Finish::Fixed(rarity, e) => item::finish(base, Quality { odds: [0; 4], least: rarity }, e, r),
         }
+    }
+}
+
+/// A finish in words, for tools and exports: `auto`, `plain`, `rolled <profile>, <enchants>`
+/// or `fixed <rarity>, <enchants>`.
+pub fn finish_words(f: Finish) -> String {
+    let en = |e: Enchants| ENCHANTS.iter().find(|(_, x)| *x == e).map_or("?", |(n, _)| n);
+    match f {
+        Finish::Auto => "auto".into(),
+        Finish::Plain => "plain".into(),
+        Finish::Rolled(q, e) => format!("rolled {}, enchants {}", QUALITIES.iter().find(|(_, x)| *x == q).map_or_else(|| format!("{:?} from {}", q.odds, q.least), |(n, _)| n.to_string()), en(e)),
+        Finish::Fixed(r, e) => format!("fixed {}, enchants {}", item::RARITY_NAMES[(r as usize).min(4)], en(e)),
+    }
+}
+
+// ---- Configurations ----------------------------------------------------------------------
+//
+// Austin's "Protocol 107 Completion Review" §2-3 (2026-12-15). A loot configuration is data: a
+// name, the ordinary gear and potion chances of every ring in basis points, which input picks a
+// kill's rewards, and the quality profile of everything a dungeon can drop. `LIVE` is what the
+// game does today (every probability as before); `CANDIDATE` is the experimental one Austin
+// asked to be compared against it. A world runs `LIVE` unless the server is started with
+// `--loot-candidate` (`World::loot`). Encounter danger, equipment tier and reward profile stay
+// three separate inputs; each dungeon and each of its bosses may override the configuration's
+// choice (`LootRule`, world.json), and every override is optional with a default that leaves
+// the dungeon dropping as it does today.
+
+/// What picks part of a kill's rewards: its **tier** (its realm ring, or its dungeon's tier,
+/// 1-10 for every dungeon today) or its **encounter danger** (its ring, or its dungeon's
+/// danger when that is higher, 1-20).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Select {
+    Tier,
+    Danger,
+}
+
+pub const SELECTS: [(&str, Select); 2] = [("tier", Select::Tier), ("danger", Select::Danger)];
+
+impl Select {
+    pub const fn pick(self, tier: u8, danger: u8) -> u8 {
+        match self {
+            Select::Tier => tier,
+            Select::Danger => danger,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        SELECTS.iter().find(|(_, x)| *x == self).map_or("?", |(n, _)| n)
+    }
+}
+
+/// How the ordinary roll's tiered gear (`item::drop_for_q`) comes out: a rarity distribution
+/// and which enchantments it may take.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct GearFinish {
+    pub q: Quality,
+    pub e: Enchants,
+}
+
+impl GearFinish {
+    /// A gear finish from a content `Finish`: a rolled one as it is, a fixed rarity as a
+    /// distribution that starts there and never climbs; `Auto` and `Plain` say nothing.
+    pub fn from_finish(f: Finish) -> Option<GearFinish> {
+        match f {
+            Finish::Rolled(q, e) => Some(GearFinish { q, e }),
+            Finish::Fixed(r, e) => Some(GearFinish { q: Quality { odds: [0; 4], least: r }, e }),
+            Finish::Auto | Finish::Plain => None,
+        }
+    }
+}
+
+/// A dungeon's, or one of its bosses', own reward rule (world.json, all optional). Each field
+/// left empty falls through to the next rule: a boss's rule, then its dungeon's, then the loot
+/// configuration. Every shipped dungeon leaves them all empty.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct LootRule {
+    /// Which input picks the row of the ring table its ordinary gear and potion chances come
+    /// from (`"chances_by"`).
+    pub chances_by: Option<Select>,
+    /// Which input picks the tier of the gear it drops (`"gear_tier_by"`).
+    pub gear_tier_by: Option<Select>,
+    /// How its tiered gear comes out (`"gear_finish": {"quality": ..., "enchants": ...}`). A
+    /// dungeon's applies to its monsters that are not bosses; a boss's to that boss.
+    pub gear: Option<GearFinish>,
+    /// How its table rows come out when a row says nothing (`"loot_finish"`). A boss's applies
+    /// to the rows it leaves.
+    pub rows: Option<Finish>,
+}
+
+impl LootRule {
+    pub fn is_empty(&self) -> bool {
+        *self == LootRule::default()
+    }
+}
+
+/// The default finish of a dungeon table row by what its item is (Austin's §3 profiles).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RowProfiles {
+    /// Ordinary tiered equipment.
+    pub tiered: Finish,
+    /// Ordinary Untiered equipment.
+    pub untiered: Finish,
+    /// A piece of a set (`set::of`).
+    pub set: Finish,
+    /// A signature unique (`acquisition::Assigned::signature`), unless `LootConfig::items`
+    /// names it.
+    pub signature: Finish,
+    /// A megarare (acquisition class `Megarare`), unless `items` names it: each is meant to be
+    /// set on its own.
+    pub megarare: Finish,
+    /// A seasonal collectible (acquisition class `Seasonal`): its identity is fixed.
+    pub seasonal: Finish,
+    /// Consumables, materials, plans, keys, eggs and tokens: never rolled (their category's
+    /// rule is quantity one, as designed).
+    pub consumable: Finish,
+}
+
+/// What a dungeon table row's item is, for its default profile (`RowProfiles`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RowKind {
+    Tiered,
+    Untiered,
+    Set,
+    Signature,
+    Megarare,
+    Seasonal,
+    Consumable,
+}
+
+pub const ROW_KINDS: [(&str, RowKind); 7] = [
+    ("tiered", RowKind::Tiered),
+    ("untiered", RowKind::Untiered),
+    ("set", RowKind::Set),
+    ("signature", RowKind::Signature),
+    ("megarare", RowKind::Megarare),
+    ("seasonal", RowKind::Seasonal),
+    ("consumable", RowKind::Consumable),
+];
+
+/// What `def` is, as a table row's item.
+pub fn row_kind(def: DefId) -> RowKind {
+    let Some(it) = item::item(item::def_gear(def)) else { return RowKind::Consumable };
+    if it.slot > item::RING {
+        return RowKind::Consumable;
+    }
+    if let Some(a) = crate::acquisition::assigned(def) {
+        if a.signature {
+            return RowKind::Signature;
+        }
+        match a.class {
+            crate::acquisition::Acq::Megarare => return RowKind::Megarare,
+            crate::acquisition::Acq::Seasonal => return RowKind::Seasonal,
+            _ => {}
+        }
+    }
+    if crate::set::of(def).is_some() {
+        RowKind::Set
+    } else if it.untiered() {
+        RowKind::Untiered
+    } else {
+        RowKind::Tiered
+    }
+}
+
+/// A named loot configuration.
+#[derive(Clone, Copy, Debug)]
+pub struct LootConfig {
+    /// Its id (`--loot-candidate` selects `"candidate"`), and a name for people.
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Ordinary gear and potion chances of a monster that is not a boss, rings 1-20, in basis
+    /// points (per 10,000), before bonuses (`chance_per_10000`).
+    pub gear_bp: [u32; RING_COUNT],
+    pub potion_bp: [u32; RING_COUNT],
+    /// Which input picks the ring row (`chances_by`) and the gear tier (`gear_tier_by`),
+    /// unless a dungeon or boss says otherwise.
+    pub chances_by: Select,
+    pub gear_tier_by: Select,
+    /// How tiered gear comes out: a realm monster that is not a boss, a dungeon monster that is
+    /// not a boss, any boss (dungeon or realm).
+    pub realm_gear: GearFinish,
+    pub dungeon_gear: GearFinish,
+    pub boss_gear: GearFinish,
+    /// Dungeon table rows' default finish by what the item is.
+    pub rows: RowProfiles,
+    /// Items set one by one (`items.json` key, finish): signature uniques and megarares.
+    /// Comes before `rows`.
+    pub items: &'static [(&'static str, Finish)],
+}
+
+const fn bp_of(pct: [u32; RING_COUNT]) -> [u32; RING_COUNT] {
+    let mut a = [0; RING_COUNT];
+    let mut i = 0;
+    while i < RING_COUNT {
+        a[i] = pct[i] * 100;
+        i += 1;
+    }
+    a
+}
+
+const PLAIN_ROWS: RowProfiles = RowProfiles { tiered: Finish::Plain, untiered: Finish::Plain, set: Finish::Plain, signature: Finish::Plain, megarare: Finish::Plain, seasonal: Finish::Plain, consumable: Finish::Plain };
+
+/// What the game does today: the ring table (`RINGS`) in basis points, rewards picked by tier,
+/// gear tier by danger, realm and dungeon monsters' gear by the ordinary profile, bosses' by the
+/// boss profile, every table row plain. `loot::tests::live_is_todays_loot` pins it.
+pub const LIVE: LootConfig = LootConfig {
+    id: "live",
+    name: "Live (today's loot)",
+    gear_bp: bp_of(GEAR_PCT),
+    potion_bp: bp_of(POTION_PCT),
+    chances_by: Select::Tier,
+    gear_tier_by: Select::Danger,
+    realm_gear: GearFinish { q: Q_ORDINARY, e: Enchants::Full },
+    dungeon_gear: GearFinish { q: Q_ORDINARY, e: Enchants::Full },
+    boss_gear: GearFinish { q: Q_BOSS, e: Enchants::Full },
+    rows: PLAIN_ROWS,
+    items: &[],
+};
+
+/// Austin's experimental configuration (§2-3, 2026-12-15), **not approved for production**:
+///
+/// - Danger 11-20 ordinary gear 11%, 11.5%, 12% ... 15%, 15%; potions 6% (rings 1-10 as live).
+/// - Dungeon rewards picked by encounter danger: a danger 11-20 dungeon uses rings 11-20's
+///   chances (its tier still picks materials, potion kind, eggs and elixirs, unchanged).
+/// - Ordinary tiered dungeon equipment by the boss profile; dungeon table rows by what they
+///   are: tiered gear the boss profile, Untiered the Untiered profile, set pieces the set
+///   profile (`Q_SET`), signature uniques a fixed Rare without unique enchantments (each may
+///   be set on its own in `items`), megarares as designed until each is set, seasonal
+///   collectibles as designed (fixed identity), consumables and materials as designed.
+///
+/// Named Untiered, set, elixir, egg and blueprint chances are not raised: no table row, pool,
+/// elixir, egg or plan chance differs from `LIVE`.
+pub const CANDIDATE: LootConfig = LootConfig {
+    id: "candidate",
+    name: "Candidate (Protocol 107 completion review §2-3, experimental)",
+    gear_bp: {
+        let mut a = bp_of(GEAR_PCT);
+        let c = [1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500, 1500];
+        let mut i = 0;
+        while i < 10 {
+            a[10 + i] = c[i];
+            i += 1;
+        }
+        a
+    },
+    potion_bp: {
+        let mut a = bp_of(POTION_PCT);
+        let mut i = 10;
+        while i < RING_COUNT {
+            a[i] = 600;
+            i += 1;
+        }
+        a
+    },
+    chances_by: Select::Danger,
+    gear_tier_by: Select::Danger,
+    realm_gear: GearFinish { q: Q_ORDINARY, e: Enchants::Full },
+    dungeon_gear: GearFinish { q: Q_BOSS, e: Enchants::Full },
+    boss_gear: GearFinish { q: Q_BOSS, e: Enchants::Full },
+    rows: RowProfiles {
+        tiered: Finish::Rolled(Q_BOSS, Enchants::Full),
+        untiered: Finish::Rolled(Q_UNTIERED, Enchants::Full),
+        set: Finish::Rolled(Q_SET, Enchants::Full),
+        signature: Finish::Fixed(2, Enchants::NoUnique),
+        megarare: Finish::Plain,
+        seasonal: Finish::Plain,
+        consumable: Finish::Plain,
+    },
+    items: &[],
+};
+
+/// Every configuration, `LIVE` first.
+pub const CONFIGS: [&LootConfig; 2] = [&LIVE, &CANDIDATE];
+
+pub fn config(id: &str) -> Option<&'static LootConfig> {
+    CONFIGS.iter().copied().find(|c| c.id == id)
+}
+
+/// What a kill's rewards go by, once every rule has had its say.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct KillRules {
+    /// The ring row (1-20) its ordinary gear and potion chances come from.
+    pub ring: u8,
+    /// What its gear tier goes by (`item::gear_tier_for`).
+    pub gear_danger: u8,
+    /// How its tiered gear comes out.
+    pub gear: GearFinish,
+}
+
+impl LootConfig {
+    /// The ordinary gear and potion chances of ring `ring` (clamped to 1-20), in basis points.
+    pub const fn ring_bp(&self, ring: u8) -> (u32, u32) {
+        let t = if ring == 0 { 1 } else if ring as usize > RING_COUNT { RING_COUNT as u8 } else { ring };
+        (self.gear_bp[t as usize - 1], self.potion_bp[t as usize - 1])
+    }
+
+    /// The rules of a kill of enemy `kind` (a boss or not), of `tier` and effective `danger`,
+    /// in `dungeon` (none: out in the realm or a world event).
+    pub fn kill_rules(&self, dungeon: Option<&crate::dungeon::DungeonDef>, kind: u16, boss: bool, tier: u8, danger: u8) -> KillRules {
+        let none = LootRule::default();
+        let (d, b) = match dungeon {
+            Some(d) => (&d.rule, d.boss_rule(kind).unwrap_or(&none)),
+            None => (&none, &none),
+        };
+        let chances_by = b.chances_by.or(d.chances_by).unwrap_or(self.chances_by);
+        let tier_by = b.gear_tier_by.or(d.gear_tier_by).unwrap_or(self.gear_tier_by);
+        let gear = if boss {
+            b.gear.unwrap_or(self.boss_gear)
+        } else if dungeon.is_some() {
+            b.gear.or(d.gear).unwrap_or(self.dungeon_gear)
+        } else {
+            self.realm_gear
+        };
+        KillRules { ring: chances_by.pick(tier, danger), gear_danger: tier_by.pick(tier, danger), gear }
+    }
+
+    /// How an item comes out of a dungeon table row or a pool when nothing nearer says: its
+    /// own line in `items`, else the profile for what it is.
+    pub fn item_finish(&self, def: DefId) -> Finish {
+        if !self.items.is_empty() {
+            if let Some(key) = item::def_key(def) {
+                if let Some(&(_, f)) = self.items.iter().find(|(k, _)| *k == key) {
+                    return f;
+                }
+            }
+        }
+        let r = &self.rows;
+        match row_kind(def) {
+            RowKind::Tiered => r.tiered,
+            RowKind::Untiered => r.untiered,
+            RowKind::Set => r.set,
+            RowKind::Signature => r.signature,
+            RowKind::Megarare => r.megarare,
+            RowKind::Seasonal => r.seasonal,
+            RowKind::Consumable => r.consumable,
+        }
+    }
+
+    /// The finish of a dungeon table row `l` of dungeon `d` that gives `def`: the row's own,
+    /// else the rule of the boss that leaves it, else the dungeon's, else its pool's (`pool`,
+    /// for a row that names one), else `item_finish`.
+    pub fn row_finish(&self, d: &crate::dungeon::DungeonDef, l: &crate::dungeon::Loot, pool: Option<Finish>, def: DefId) -> Finish {
+        let said = |f: Option<Finish>| f.filter(|f| *f != Finish::Auto);
+        said(Some(l.finish)).or_else(|| said(d.boss_rule(l.from).and_then(|b| b.rows))).or_else(|| said(d.rule.rows)).or_else(|| said(pool)).unwrap_or_else(|| self.item_finish(def))
     }
 }
 
@@ -333,11 +708,11 @@ impl PoolRoll {
 
 /// The items `rolls` give one looter of a kill at `place`, from the kill's gear roll `g`, with
 /// the looter's luck (`lucky`) and the Loot boost (`luck`). Each matching row rolls on its own.
-pub fn pool_drops(pools: &[Pool], rolls: &[PoolRoll], place: &KillPlace, lucky: u32, luck: u32, g: u64, out: &mut Vec<Gear>) {
+pub fn pool_drops(cfg: &LootConfig, pools: &[Pool], rolls: &[PoolRoll], place: &KillPlace, lucky: u32, luck: u32, g: u64, out: &mut Vec<Gear>) {
     for (n, roll) in rolls.iter().enumerate().filter(|(_, r)| r.applies(place)) {
         let salt = (n as u64 + 1) << 24;
         if below(mix(g ^ 0x9001_0000 ^ salt), 1000) < table_per_1000(roll.per_1000, lucky, luck) {
-            if let Some(x) = pools.get(roll.pool as usize).and_then(|p| p.draw(mix(g ^ 0x9002_0000 ^ salt))) {
+            if let Some(x) = pools.get(roll.pool as usize).and_then(|p| p.draw_in(cfg, mix(g ^ 0x9002_0000 ^ salt))) {
                 out.push(x);
             }
         }
@@ -370,9 +745,27 @@ impl Pool {
     /// One item from the pool, finished by `finish` (a dungeon row's own finish, which wins
     /// over the pool's), from roll `r`.
     pub fn draw_as(&self, finish: Finish, r: u64) -> Option<Gear> {
+        let def = self.pick_def(r)?;
+        Some(finish.apply(item::def_gear(def), Pool::finish_roll(r)))
+    }
+
+    /// The design `draw` and `draw_as` pick from roll `r`, before it is finished.
+    pub fn pick_def(&self, r: u64) -> Option<DefId> {
         let w: Vec<u32> = self.entries.iter().map(|e| e.1).collect();
-        let i = pick(&w, mix(r ^ 0x9001))?;
-        Some(finish.apply(item::def_gear(self.entries[i].0), mix(r ^ 0x9002)))
+        Some(self.entries[pick(&w, mix(r ^ 0x9001))?].0)
+    }
+
+    /// The roll the drawn item is finished with.
+    pub fn finish_roll(r: u64) -> u64 {
+        mix(r ^ 0x9002)
+    }
+
+    /// One item from the pool under configuration `cfg`: the pool's finish, or (`Auto`) the
+    /// configuration's for the item drawn.
+    pub fn draw_in(&self, cfg: &LootConfig, r: u64) -> Option<Gear> {
+        let def = self.pick_def(r)?;
+        let f = if self.finish == Finish::Auto { cfg.item_finish(def) } else { self.finish };
+        Some(f.apply(item::def_gear(def), Pool::finish_roll(r)))
     }
 
     pub fn total_weight(&self) -> u64 {
@@ -458,10 +851,205 @@ mod tests {
 
     #[test]
     fn shipped_dungeon_rows_are_plain_and_have_no_pools() {
-        // Nothing in the pack changed how it drops: every row still gives its own item plain.
+        // Nothing in the pack changed how it drops: no row, dungeon or boss says how, so the
+        // live configuration's profiles decide, and they give every row its own item plain.
         let c = crate::content::Content::shipped();
-        assert!(c.dungeons.iter().flat_map(|d| &d.loot).all(|l| l.finish == Finish::Plain && l.pool.is_none()));
+        assert!(c.dungeons.iter().flat_map(|d| &d.loot).all(|l| l.finish == Finish::Auto && l.pool.is_none()));
+        assert!(c.dungeons.iter().all(|d| d.rule.is_empty() && d.boss_rules.is_empty()));
         assert!(c.pools.is_empty() && c.pool_rolls.is_empty());
+        for d in &c.dungeons {
+            for l in &d.loot {
+                assert_eq!(LIVE.row_finish(d, l, None, l.def), Finish::Plain, "{}", d.id);
+            }
+        }
+    }
+
+    /// `chance_per_10000` with `below(r, 10_000)` drops on exactly the rolls `chance_per_1000`
+    /// with `below(r, 1000)` did, for every whole-percent chance and every bonus: the live
+    /// configuration's basis points change no roll.
+    #[test]
+    fn basis_points_roll_as_before() {
+        for pct in 0..=40u32 {
+            for boost in [1u32, 100, 150, 300] {
+                for lucky in [100u32, 103, 115, 160, 175, 200] {
+                    for knob in [0u32, 50, 100, 250, 1000] {
+                        for luck in [100u32, 150, 200, 500] {
+                            let old = chance_per_1000(pct, boost, lucky, knob, luck);
+                            let new = chance_per_10000(pct * 100, boost, lucky, knob, luck);
+                            assert_eq!(new, old * 10, "{pct}% {boost} {lucky} {knob} {luck}");
+                        }
+                    }
+                }
+            }
+        }
+        // `below(r, 1000) < c` and `below(r, 10_000) < 10c` hold for the same rolls: at the
+        // boundary of every chance up to 3,000 per mille, and on random rolls.
+        for c in 0..3000u32 {
+            let edge = ((c as u64) << 32).div_ceil(1000);
+            for h in [edge.saturating_sub(1), edge, edge + 1].into_iter().filter(|&h| h < 1 << 32) {
+                let r = h << 32 | 0xDEAD;
+                assert_eq!(below(r, 1000) < c, below(r, 10_000) < 10 * c, "c {c} h {h}");
+            }
+        }
+        for i in 0..200_000u64 {
+            let r = mix(i);
+            let c = (i % 1200) as u32;
+            assert_eq!(below(r, 1000) < c, below(r, 10_000) < 10 * c);
+        }
+        // A basis point past a whole per mille adds its own share.
+        assert_eq!(chance_per_10000(1150, 100, 100, 100, 100), 1150);
+        assert_eq!(chance_per_10000(1155, 100, 100, 100, 100), 1155);
+        // With a bonus the per-mille part floors as `chance_per_1000` always did (115 x 1.5 =
+        // 172 per mille), and the leftover basis points are scaled on their own.
+        assert_eq!(chance_per_10000(1150, 150, 100, 100, 100), 1720);
+        assert_eq!(chance_per_10000(1155, 150, 100, 100, 100), 1727);
+    }
+
+    /// The live configuration is today's loot: the ring table, tier for the chances, danger
+    /// for the gear tier, the ordinary and boss profiles, every row plain, no item of its own.
+    #[test]
+    fn live_is_todays_loot() {
+        for ring in 1..=RING_COUNT as u8 {
+            assert_eq!(LIVE.ring_bp(ring), (ring_of(ring).gear_pct * 100, ring_of(ring).potion_pct * 100));
+        }
+        assert_eq!(LIVE.ring_bp(0), LIVE.ring_bp(1));
+        assert_eq!(LIVE.ring_bp(30), LIVE.ring_bp(20));
+        assert_eq!(LIVE.rows, PLAIN_ROWS);
+        assert!(LIVE.items.is_empty());
+        let c = crate::content::Content::shipped();
+        let ord = GearFinish { q: Q_ORDINARY, e: Enchants::Full };
+        let boss = GearFinish { q: Q_BOSS, e: Enchants::Full };
+        for (i, d) in c.dungeons.iter().enumerate() {
+            let kinds: Vec<u16> = std::iter::once(d.minion).chain(d.minions.iter().copied()).chain(d.elites.iter().copied()).chain([d.boss]).collect();
+            for k in kinds {
+                let b = c.monster(k).boss;
+                let tier = d.tier;
+                let danger = d.danger.max(d.tier);
+                let r = LIVE.kill_rules(Some(c.dungeon(i as u8)), k, b, tier, danger);
+                assert_eq!(r, KillRules { ring: tier, gear_danger: danger, gear: if b { boss } else { ord } }, "{} {k}", d.id);
+            }
+        }
+        for t in 1..=20u8 {
+            assert_eq!(LIVE.kill_rules(None, 0, false, t, t), KillRules { ring: t, gear_danger: t, gear: ord });
+            assert_eq!(LIVE.kill_rules(None, 0, true, t, t), KillRules { ring: t, gear_danger: t, gear: boss });
+        }
+        // Every design a dungeon or pool could give comes out plain.
+        for &d in crate::acquisition::untiered_defs().iter() {
+            assert_eq!(LIVE.item_finish(d), Finish::Plain);
+        }
+    }
+
+    fn ring_of(t: u8) -> &'static Ring {
+        ring(t)
+    }
+
+    #[test]
+    fn drop_for_q_is_drop_for_with_the_old_profiles() {
+        for i in 0..20_000u64 {
+            let r = mix(i ^ 0xD20F);
+            let (danger, boss, theme) = ((i % 20) as u8 + 1, i % 3 == 0, (i % 7) as u8);
+            let q = if boss { Q_BOSS } else { Q_ORDINARY };
+            assert_eq!(item::drop_for(danger, boss, Some((i % 22) as u8), theme, r), item::drop_for_q(danger, boss, Some((i % 22) as u8), theme, GearFinish { q, e: Enchants::Full }, r));
+        }
+    }
+
+    /// The candidate holds Austin's numbers, raises nothing else, and picks dungeon rewards by
+    /// encounter danger.
+    #[test]
+    fn candidate_is_the_directive() {
+        let gear = [1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500, 1500];
+        for ring in 1..=20u8 {
+            let (g, p) = CANDIDATE.ring_bp(ring);
+            if ring <= 10 {
+                assert_eq!((g, p), LIVE.ring_bp(ring), "ring {ring} as live");
+            } else {
+                assert_eq!((g, p), (gear[ring as usize - 11], 600), "ring {ring}");
+            }
+        }
+        assert_eq!((CANDIDATE.chances_by, CANDIDATE.gear_tier_by), (Select::Danger, Select::Danger));
+        assert_eq!(CANDIDATE.realm_gear, LIVE.realm_gear);
+        assert_eq!(CANDIDATE.boss_gear, LIVE.boss_gear);
+        assert_eq!(CANDIDATE.dungeon_gear.q, Q_BOSS);
+        let c = crate::content::Content::shipped();
+        let obs = c.dungeons.iter().position(|d| d.id == "dead-observatory").unwrap() as u8;
+        let d = c.dungeon(obs);
+        let r = CANDIDATE.kill_rules(Some(d), d.minion, false, d.tier, d.danger);
+        assert_eq!((r.ring, r.gear_danger, r.gear.q), (12, 12, Q_BOSS));
+        // Rows by what they are.
+        let key = |k: &str| c.items.by_key(k).unwrap().def;
+        assert_eq!(CANDIDATE.item_finish(key("staff-event-horizon")), Finish::Fixed(2, Enchants::NoUnique));
+        assert_eq!(CANDIDATE.item_finish(key("staff-dead-star")), Finish::Rolled(Q_SET, Enchants::Full));
+        assert_eq!(CANDIDATE.item_finish(key("plan-forge-plan-8")), Finish::Plain);
+        assert_eq!(row_kind(key("ring-heart-of-the-mountain")), RowKind::Set, "a shared set's ring");
+        assert_eq!(row_kind(key("helm-crown-of-the-unbowed")), RowKind::Untiered);
+        assert_eq!(CANDIDATE.item_finish(key("helm-crown-of-the-unbowed")), Finish::Rolled(Q_UNTIERED, Enchants::Full));
+    }
+
+    /// A boss's rule beats its dungeon's, the dungeon's beats the configuration, and a row's
+    /// own finish beats them all; and they survive writing and reading world.json.
+    #[test]
+    fn rules_override_in_order_and_round_trip() {
+        let mut c = crate::content::Content::shipped();
+        let i = c.dungeons.iter().position(|d| d.id == "dead-observatory").unwrap();
+        let (minion, boss) = (c.dungeons[i].minion, c.dungeons[i].boss);
+        c.dungeons[i].rule = LootRule { chances_by: Some(Select::Danger), gear_tier_by: Some(Select::Tier), gear: Some(GearFinish { q: Q_BOSS, e: Enchants::NoUnique }), rows: Some(Finish::Rolled(Q_UNTIERED, Enchants::Full)) };
+        c.dungeons[i].boss_rules.push((boss, LootRule { chances_by: Some(Select::Tier), gear_tier_by: None, gear: Some(GearFinish { q: Q_UNTIERED, e: Enchants::None }), rows: Some(Finish::Fixed(3, Enchants::NoUnique)) }));
+        let row = c.dungeons[i].loot.iter().position(|l| l.from == boss).unwrap();
+        c.dungeons[i].loot[row].finish = Finish::Plain;
+        let files = c.to_files();
+        let back = crate::content::Content::parse(&files).expect("parses");
+        assert_eq!(back.dungeons[i].rule, c.dungeons[i].rule);
+        assert_eq!(back.dungeons[i].boss_rules, c.dungeons[i].boss_rules);
+        assert_eq!(back.dungeons[i].loot, c.dungeons[i].loot);
+        assert_eq!(back.to_files(), files);
+        let d = &back.dungeons[i];
+        let m = LIVE.kill_rules(Some(d), minion, false, d.tier, d.danger);
+        assert_eq!((m.ring, m.gear_danger, m.gear), (d.danger, d.tier, GearFinish { q: Q_BOSS, e: Enchants::NoUnique }));
+        let b = LIVE.kill_rules(Some(d), boss, true, d.tier, d.danger);
+        assert_eq!((b.ring, b.gear_danger, b.gear), (d.tier, d.tier, GearFinish { q: Q_UNTIERED, e: Enchants::None }));
+        // Rows: the row's own Plain; another of the boss's rows, the boss's; a minion's, the
+        // dungeon's.
+        assert_eq!(LIVE.row_finish(d, &d.loot[row], None, d.loot[row].def), Finish::Plain);
+        let other = d.loot.iter().enumerate().find(|(n, l)| *n != row && l.from == boss).unwrap().1;
+        assert_eq!(LIVE.row_finish(d, other, None, other.def), Finish::Fixed(3, Enchants::NoUnique));
+        let mrow = d.loot.iter().find(|l| l.from != boss).unwrap();
+        assert_eq!(LIVE.row_finish(d, mrow, None, mrow.def), Finish::Rolled(Q_UNTIERED, Enchants::Full));
+    }
+
+    #[test]
+    fn rule_fields_are_checked() {
+        let mut c = crate::content::Content::shipped();
+        let base = c.to_files();
+        let bad = |world: String| crate::content::Content::parse(&crate::content::Files { world, ..base.clone() }).is_err();
+        let w = base.world.replacen("\"id\": \"dead-observatory\",", "\"id\": \"dead-observatory\", \"chances_by\": \"level\",", 1);
+        assert_ne!(w, base.world);
+        assert!(bad(w));
+        let w = base.world.replacen("\"id\": \"dead-observatory\",", "\"id\": \"dead-observatory\", \"boss_loot\": [{\"enemy\": \"the-last-astronomer\", \"quality\": \"boss\"}],", 1);
+        assert!(bad(w), "a boss rule's unknown field");
+        let w = base.world.replacen("\"id\": \"dead-observatory\",", "\"id\": \"dead-observatory\", \"boss_loot\": [{\"enemy\": \"the-last-astronomer\", \"chances_by\": \"danger\"}],", 1);
+        let ok = crate::content::Content::parse(&crate::content::Files { world: w, ..base.clone() }).expect("a boss rule parses");
+        let i = ok.dungeons.iter().position(|d| d.id == "dead-observatory").unwrap();
+        assert_eq!(ok.dungeons[i].boss_rules[0].1.chances_by, Some(Select::Danger));
+        c.dungeons.clear();
+    }
+
+    /// The six signature unique rewards are in no class's general Untiered pool, and nothing
+    /// else left it: every other item a class could draw before still draws, weight 1.
+    #[test]
+    fn signature_uniques_are_out_of_the_general_pool() {
+        let _c = crate::content::Content::shipped();
+        let six: Vec<DefId> = crate::acquisition::ASSIGNED.iter().filter(|a| a.signature).map(|a| _c.items.by_key(a.key).unwrap().def).collect();
+        assert_eq!(six.len(), 6);
+        for &k in crate::class::PLAYABLE.iter() {
+            let pool: Vec<DefId> = item::ut_pool(k).iter().map(|e| item::def_id(e.0)).collect();
+            let all: Vec<DefId> = item::ut_for(k).iter().map(|&g| item::def_id(g)).collect();
+            assert!(six.iter().all(|d| !pool.contains(d)), "class {k}");
+            assert_eq!(pool, all.into_iter().filter(|d| !six.contains(d)).collect::<Vec<_>>(), "class {k}: only the six left");
+        }
+        for &d in &six {
+            assert_eq!(row_kind(d), RowKind::Signature);
+            assert!(crate::acquisition::is_signature(d));
+        }
     }
 
     #[test]

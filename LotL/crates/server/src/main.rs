@@ -2,6 +2,7 @@
 //!
 //!   server [--port 7777] [--seats 210] [--seed N] [--web web] [--data data] [--content content] [--workers N] [--mature]
 //!          [--worlds worlds.cfg] [--world NAME] [--users data/users.tsv] [--child] [--free-gold]
+//!          [--loot-candidate]
 //!
 //! Players sign in with a username and password (`users.tsv`, shared by every world on the
 //! machine), pick a world from `worlds.cfg`, then pick or make a character (an account's
@@ -137,6 +138,9 @@ fn main() {
             if args.iter().any(|a| a == "--free-gold") {
                 c.arg("--free-gold");
             }
+            if args.iter().any(|a| a == "--loot-candidate") {
+                c.arg("--loot-candidate");
+            }
             match c.spawn() {
                 Ok(_) => println!("  started world {} ({}) on port {p} with {} seats", i + 1, w.entry.name, w.seats_spec),
                 Err(e) => println!("  could not start world {}: {e}", w.entry.name),
@@ -177,7 +181,7 @@ fn main() {
         }
     };
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
-    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), accounts_dir, primary: !child, data, worlds: world_list, here };
+    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), loot_candidate: args.iter().any(|a| a == "--loot-candidate"), accounts_dir, primary: !child, data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
 }
 

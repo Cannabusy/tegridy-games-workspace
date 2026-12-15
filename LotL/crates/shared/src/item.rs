@@ -1563,8 +1563,13 @@ pub fn ut_for(class: u8) -> Vec<Gear> {
 /// The general Untiered pool of `class` with each item's weight (`loot::pick`). Every weight
 /// is 1 today: each Untiered item a class can draw is as likely as any other. A deliberate
 /// difference goes here, as a number, with the reason beside it.
+///
+/// An item assigned an acquisition class other than general (`acquisition::ASSIGNED`: the six
+/// signature unique rewards, boss-exclusive) is not in it (Austin, completion review §4,
+/// 2026-12-15). The pool draws uniformly, so every other item's share rose a little; the old
+/// and new shares are in docs/loot-config.md and the source register.
 pub fn ut_pool(class: u8) -> Vec<(Gear, u32)> {
-    ut_for(class).into_iter().map(|g| (g, 1)).collect()
+    ut_for(class).into_iter().filter(|&g| crate::acquisition::in_general_pool(def_id(g))).map(|g| (g, 1)).collect()
 }
 
 /// Every item that is not gear (not worn), plain, in id order: keys, potions, tokens,
@@ -2377,6 +2382,15 @@ pub fn loot_theme_for(id: &str) -> u8 {
 ///   theme's classes, else any, so trading on the Market still matters.
 /// - Rarity and enchantments: `roll_mods` (bosses roll better).
 pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) -> Gear {
+    let q = if boss { crate::loot::Q_BOSS } else { crate::loot::Q_ORDINARY };
+    drop_for_q(tier, boss, for_class, theme, crate::loot::GearFinish { q, e: crate::loot::Enchants::Full }, r)
+}
+
+/// `drop_for` with the rarity distribution and enchantment eligibility given (`gear`), as a
+/// loot configuration or a dungeon's rule says (`loot::LootConfig::kill_rules`). With the
+/// ordinary profile (the boss profile for a boss) and full enchantments it is `drop_for`, bit
+/// for bit.
+pub fn drop_for_q(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, gear: crate::loot::GearFinish, r: u64) -> Gear {
     let base_t = gear_tier_for(tier);
     let roll = below(mix(r ^ 0x71E2), 100);
     let t = match roll {
@@ -2396,8 +2410,7 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
     let base = piece(class, t, bias.slots, r);
     let it = item(base).expect("dropped items exist");
     let family = (it.slot == WEAPON).then_some(it.kind);
-    let q = if boss { crate::loot::Q_BOSS } else { crate::loot::Q_ORDINARY };
-    let mut m = roll_mods_for(family, it.slot, it.tier, q.odds, q.least, mix(r ^ 0x00D5));
+    let mut m = roll_mods_q(family, it.slot, it.tier, gear.q, gear.e, mix(r ^ 0x00D5));
     // Now and then a weapon drops as another gun of its kind and tier.
     if let Some(f) = family {
         let vs: Vec<u8> = variants_at(f, it.tier).collect();
