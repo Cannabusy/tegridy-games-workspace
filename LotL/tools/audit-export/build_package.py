@@ -609,7 +609,7 @@ def main():
         "game": "Land of the Lost (LotL)", "repository": "Cannabusy/tegridy-games-workspace (folder LotL)",
         "export": {"commit": commit, "commit_short": commit_short, "commit_date": commit_date, "commit_title": commit_title, "working_tree_clean_for_crates_and_content": dirty == "", "exported_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "exporter": "tools/audit-export (build_package.py + exporter/)"},
         "protocol_version": C["code_versions"]["protocol"], "content_hash_in_code": C["code_versions"]["content_hash"], "content_json_sha256_16": tree_hash(content_files),
-        "development_status": "main branch, under active development (another session is committing dungeon and world work to main while this was built)",
+        "development_status": "main branch, content frozen for the consolidated balancing and economic audit (Protocol 107 corrections and the danger 1-20 dungeons integrated; no new content until the audit ends)",
         "deployment_status": {"test_server": TEST_SERVER, "main_vs_test_server": f"main ({commit_short}, protocol {C['code_versions']['protocol']}) is ahead of the test server ({TEST_SERVER['commit']}, protocol {TEST_SERVER['protocol']}). Players on the test server see protocol {TEST_SERVER['protocol']} rules.", "production": "no production deployment beyond the test server"},
         "configuration_versions": {"item_registry": "content/items.json (row version per item)", "tuning_defaults": "crates/shared/src/tune.rs KNOBS (a server's tuning.cfg may override; the live file was not readable)", "content_pack": "content/*.json", "drop_calculator": "tools/drop-calc (rebuilt for this export; exact-match tests pass)"},
         "counts": C["code_versions"],
