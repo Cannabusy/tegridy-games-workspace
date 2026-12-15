@@ -75,10 +75,14 @@ impl Econ {
 }
 
 impl World {
-    /// The counters `id` counts toward, or none for a resident or a tester.
+    /// The counters `id` counts toward: its mode's for a player, the residents' own
+    /// (`watch.rs`, S48: never a mode's) for a resident, none for a tester.
     pub(super) fn econ_of(&mut self, id: u32) -> Option<&mut Counts> {
         let c = self.chars.get(id as usize)?;
-        if c.kind != Kind::Visitor || c.tester {
+        if c.kind == Kind::Resident {
+            return Some(&mut self.watch.residents);
+        }
+        if c.tester {
             return None;
         }
         Some(&mut self.econ.by[c.soft as usize])

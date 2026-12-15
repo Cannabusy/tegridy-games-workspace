@@ -343,6 +343,11 @@ candidate keeps potions on the tier row (`potions_by`), so the event dungeons it
 10.5% potion chance; the boss Divine discrepancy is sampling noise (no RNG defect, audited in
 `kernel/tests/loot_rng.rs`); the 119 flagged items are reviewed one by one in
 [acquisition-review.md](acquisition-review.md), nothing applied.
+**Economy Architecture directive (S48, 2026-12-15, branch `p119/econ`, protocol 120):** pricing
+layers and per-item guide overrides (none set), the Market price limit raised to its technical
+limit, residents' economy and abuse telemetry logged apart from players; reports only for plain
+listings, the gold generation model and monetization (economy.md, economy-config.md). Prices,
+the guide band, normalization, resident buying and gold issuance wait for Austin.
 
 ## Planned (suggested order, not all approved by Austin)
 

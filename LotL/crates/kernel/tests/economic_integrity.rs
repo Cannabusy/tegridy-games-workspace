@@ -436,3 +436,81 @@ fn the_key_for_your_level_opens_a_dungeon() {
         assert!(w.content.dungeon(k).keyed(), "{} is not opened by a key", w.content.dungeon(k).name);
     }
 }
+
+/// S48 (Economy Architecture directive, "Pricing architecture"): guide prices never enforce a
+/// minimum or maximum player price. A sale far under the guide and a buy far over it both
+/// trade, and so does a price past the old 2B ceiling; the books balance throughout.
+#[test]
+fn guide_prices_never_limit_player_prices() {
+    use lw_kernel::world::Command;
+    let mut w = world();
+    let (a, b) = (player(&mut w, 61, false), player(&mut w, 62, false));
+    for id in [a, b] {
+        w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+        w.chars[id as usize].bank += 20_000_000_000;
+        w.ledger.gold_minted += 20_000_000_000;
+    }
+    for _ in 0..3 {
+        w.admin_give(a, item::def_id(item::weapon(KNIGHT, 3)), 1).unwrap();
+    }
+    w.step();
+    let sword = town::plain(item::weapon(KNIGHT, 3));
+    let guide = w.guide(sword);
+    // One gold: a thousandth of a cent, far under any guide.
+    w.command(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price: 1 });
+    w.step();
+    w.command(b, Command::Offer { slot: 0, code: sword, buy: true, qty: 1, price: 1 });
+    w.step();
+    assert_eq!(w.exchange.offers[b as usize][0].done, 1, "a 1-gold sale trades");
+    // A hundred times the guide, and 5B: past the old 2B ceiling (the limit is now technical).
+    for (slot, price) in [(1u8, guide * 100), (2, 5_000_000_000)] {
+        w.command(a, Command::Offer { slot, code: sword, buy: false, qty: 1, price });
+        w.step();
+        w.command(b, Command::Offer { slot, code: sword, buy: true, qty: 1, price });
+        w.step();
+        assert_eq!(w.exchange.offers[b as usize][slot as usize].done, 1, "a sale at {price} trades (guide {guide})");
+    }
+    assert!(5_000_000_000 > town::VALUE_CAP && town::MAX_PRICE > 5_000_000_000);
+    assert_eq!(w.exchange.history[&sword].trades, 3, "every trade is in the price history");
+    assert_eq!((w.exchange.history[&sword].low, w.exchange.history[&sword].high), (1, 5_000_000_000));
+    w.audit().expect("conservation");
+    w.exchange.check().unwrap();
+}
+
+/// S48: the technical limit holds with checked arithmetic. An offer at the limit for the
+/// most units cannot be afforded and takes nothing; one past it is refused; a saved offer at
+/// the limit reads back, and the held-gold sum cannot overflow.
+#[test]
+fn the_price_limit_is_technical_and_checked() {
+    use lw_kernel::world::Command;
+    assert_eq!(town::MAX_PRICE, i64::MAX / town::MAX_QTY as i64);
+    assert!(town::MAX_PRICE.checked_mul(town::MAX_QTY as i64).is_some(), "price x quantity never wraps");
+    let mut w = world();
+    let id = player(&mut w, 63, false);
+    w.chars[id as usize].bank += 1_000_000;
+    w.ledger.gold_minted += 1_000_000;
+    let sword = town::plain(item::weapon(KNIGHT, 2));
+    let gold = |w: &World| w.chars[id as usize].purse();
+    let before = gold(&w);
+    for bad in [
+        Command::Offer { slot: 0, code: sword, buy: true, qty: town::MAX_QTY, price: town::MAX_PRICE },
+        Command::Offer { slot: 0, code: sword, buy: true, qty: 1, price: town::MAX_PRICE + 1 },
+        Command::Offer { slot: 0, code: sword, buy: true, qty: 2, price: i64::MAX },
+    ] {
+        w.command(id, bad);
+        w.step();
+        assert_eq!(gold(&w), before);
+        assert!(w.exchange.offers[id as usize].iter().all(|o| o.code == 0));
+    }
+    let o = Offer { code: sword, buy: true, qty: town::MAX_QTY, done: 0, price: town::MAX_PRICE, value: 0, gold: 0, items: 0, aborted: false };
+    assert_eq!(lw_kernel::exchange::offer_parse(&lw_kernel::exchange::offer_text(&o)), Some(o));
+    let mut e = lw_kernel::exchange::Exchange::new();
+    for _ in 0..3 {
+        e.add_trader();
+    }
+    for who in 0..3 {
+        e.restore(who, 0, o);
+    }
+    assert_eq!(e.held_gold(), i64::MAX, "saturates, never wraps");
+    w.audit().expect("conservation");
+}

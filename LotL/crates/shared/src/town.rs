@@ -198,7 +198,7 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
         item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| d.keyed())?) * 3 / 2, 50),
         item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
         item::RECALL => SHOP_RECALL_PRICE,
-        item::WEAPON | item::ABILITY | item::ARMOR | item::RING if !it.untiered() => round(default_price(item::plain_gear(code)) * 2, 100).min(MAX_PRICE),
+        item::WEAPON | item::ABILITY | item::ARMOR | item::RING if !it.untiered() => round(default_price(item::plain_gear(code)) * 2, 100).min(VALUE_CAP),
         _ => return None,
     })
 }
@@ -214,6 +214,8 @@ pub const RING_PRICES: [i64; 6] = [8_000, 50_000, 300_000, 1_500_000, 5_000_000,
 /// Per cent of the plain price, by rarity (Common, Uncommon, Rare, Legendary, Divine): the
 /// rarest pieces are where the big money is. A unique enchantment triples it again.
 pub const RARITY_PRICE_PCT: [i64; 5] = [100, 200, 500, 2_000, 10_000];
+/// What a unique enchantment multiplies a piece's worth by.
+pub const UNIQUE_PRICE_MULT: i64 = 3;
 /// An Elixir of Fortune's worth (30 minutes of +15% loot). Claude's first pass.
 pub const FORTUNE_PRICE: i64 = 150_000;
 /// A dungeon key's worth per tier squared.
@@ -245,10 +247,9 @@ pub fn default_price(code: u64) -> i64 {
     if code & STACKABLE == 0 && egg_of(code).is_none() {
         if let Some((it, v)) = item::item(code).and_then(|it| crate::itemdef::value_of(it.design()).map(|v| (it, v))) {
             if it.slot > item::RING {
-                return v.min(MAX_PRICE);
+                return v.min(VALUE_CAP);
             }
-            let unique = it.mods.iter().any(|e| e.def().unique());
-            return (v * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }).min(MAX_PRICE);
+            return rarity_worth(v, &it).min(VALUE_CAP);
         }
     }
     code_price(code)
@@ -285,8 +286,23 @@ pub fn code_price(code: u64) -> i64 {
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(WEAPON_PRICES.len() - 1)],
         _ => WEAPON_PRICES[(it.tier as usize).min(WEAPON_PRICES.len() - 1)] * 4 / 5,
     };
-    let unique = it.mods.iter().any(|e| e.def().unique());
-    (plain * RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)] / 100 * if unique { 3 } else { 1 }).min(MAX_PRICE)
+    rarity_worth(plain, &it).min(VALUE_CAP)
+}
+
+/// Per cent of the plain worth a piece's rarity adds (`RARITY_PRICE_PCT`: 100 for Common; a
+/// thing that is not gear has no rarity, so 100).
+pub fn rarity_pct(it: &item::Item) -> i64 {
+    RARITY_PRICE_PCT[(it.mods.rarity as usize).min(RARITY_PRICE_PCT.len() - 1)]
+}
+
+/// What a unique enchantment multiplies a piece's worth by (`UNIQUE_PRICE_MULT`, else 1).
+pub fn enchant_mult(it: &item::Item) -> i64 {
+    if it.mods.iter().any(|e| e.def().unique()) { UNIQUE_PRICE_MULT } else { 1 }
+}
+
+/// A plain worth with a piece's rarity and enchantments on it (saturating, before `VALUE_CAP`).
+pub fn rarity_worth(plain: i64, it: &item::Item) -> i64 {
+    plain.saturating_mul(rarity_pct(it)) / 100 * enchant_mult(it)
 }
 
 /// What one of a gathered resource is worth (Claude's first pass, beside iron ore's 196): ore by
@@ -330,9 +346,22 @@ pub const OFFER_SLOTS: usize = 12;
 pub const EXCHANGE_TAX_PCT: i64 = 2;
 /// No single item pays more tax than this.
 pub const EXCHANGE_TAX_CAP: i64 = 5_000_000;
-/// The highest price per item, and the most of one thing in one offer.
-pub const MAX_PRICE: i64 = 2_000_000_000;
+/// The most of one thing in one offer.
 pub const MAX_QTY: u32 = 10_000;
+/// The highest price per item a Market offer may name: a **technical** limit only, the most
+/// that `price x MAX_QTY` can be without overflowing 64-bit gold (922,337,203,685,477 each,
+/// about $922 million at the baseline valuation). Until protocol 120 this was 2,000,000,000,
+/// a ceiling left from the 32-bit wire, which held no economic purpose (Economy Architecture
+/// directive, 2026-12-15: "remove artificial economic price ceilings while retaining safe
+/// checked arithmetic and technical transaction limits"; docs/economy.md "Price limits").
+/// Guide prices never limit what players ask or pay (`pricing`).
+pub const MAX_PRICE: i64 = i64::MAX / MAX_QTY as i64;
+/// The old per-item ceiling (protocol 119 and before), kept for what it still does: it caps
+/// the **default worths** the code's tables give (`default_price`, `code_price`, the shop's
+/// prices and an `items.json` `value`), so a Divine unique T10 weapon is still reckoned at
+/// 2B, as it was. It no longer limits any player's price. Lifting it changes stock values
+/// (insurance refunds, the shop) and is Austin's decision (docs/economy.md "Price limits").
+pub const VALUE_CAP: i64 = 2_000_000_000;
 
 /// Things traded on the exchange are named by a code. Gear is its gear number (the low
 /// byte is the item id). Stackable goods (herbs, ore, essence, potions) set the top bit.
@@ -364,7 +393,7 @@ pub fn tax(price: i64, qty: u32) -> i64 {
 
 /// The tax at `pct` percent (the live "Market tax" knob).
 pub fn tax_at(price: i64, qty: u32, pct: i64) -> i64 {
-    (price * pct / 100).min(EXCHANGE_TAX_CAP) * qty as i64
+    (price.saturating_mul(pct) / 100).min(EXCHANGE_TAX_CAP) * qty as i64
 }
 
 /// Can this code be traded at all?

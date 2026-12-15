@@ -489,6 +489,9 @@ def main():
     rep.mkdir()
     for f in ("unique-utility.md", "unique-rewards.md", "equipment-measurements.md", "combat-investigation.md", "pet-economy-investigation.md", "encounter-benchmarks.md", "loot-config.md", "firearm-names-register.md", "performance-1000-report.md", "class-benchmarks.md", "content-status.md", "economy-config.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)
+    # Economy Architecture reports (S48, 2026-12-15).
+    for f in ("market-normalization-review.md", "gold-generation-model.md", "monetization-architecture.md"):
+        shutil.copy(LOTL / "docs" / f, rep / f)
     shutil.copy(manual / "unresolved_decisions.md", pkg / "unresolved_decisions.md")
     if a.tests:
         lines = pathlib.Path(a.tests).read_text(encoding="utf-8", errors="replace").splitlines()

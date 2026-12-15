@@ -320,9 +320,17 @@
       "source": "crates/shared/src/tune.rs::KNOBS buy_hours"
     },
     "max_price": {
+      "value": 922337203685477,
+      "kind": "technical",
+      "source": "crates/shared/src/town.rs::MAX_PRICE",
+      "previous_value": 2000000000,
+      "changed": "S48, 2026-12-15 (Economy Architecture directive): i64::MAX / MAX_QTY (protocol 120)"
+    },
+    "value_cap": {
       "value": 2000000000,
       "kind": "configured",
-      "source": "crates/shared/src/town.rs::MAX_PRICE"
+      "source": "crates/shared/src/town.rs::VALUE_CAP",
+      "note": "Cap on default worths (shop, reference price, insurance); the old MAX_PRICE value, kept as a content decision."
     }
   },
   "insurance_pct": {
@@ -379,6 +387,18 @@
       "kind": "configured",
       "source": "docs/gameplay.md",
       "note": "proposal from the audit brief"
+    },
+    {
+      "proposal": "entitlement-based monetization architecture (direct gold, membership, real-money season pass, paid calendar track, guaranteed cosmetics, conveniences)",
+      "status": "proposal only; nothing built, no prices",
+      "kind": "proposal",
+      "source": "docs/monetization-architecture.md",
+      "note": "S48, 2026-12-15 (Economy Architecture directive)"
     }
-  ]
+  ],
+  "gold_packs_telemetry": {
+    "value": "Every BuyGold grant logs a payment flag in abuse.tsv; more than 3 a day per character logs payment_velocity.",
+    "source": "crates/kernel/src/watch.rs",
+    "note": "S48, 2026-12-15 (Economy Architecture directive); logging only"
+  }
 }

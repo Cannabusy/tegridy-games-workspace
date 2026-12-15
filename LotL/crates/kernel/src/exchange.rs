@@ -142,6 +142,14 @@ pub struct Exchange {
     /// Egg trades not yet counted by the world's egg telemetry (`pet_econ.rs`, S46): buyer,
     /// seller, code, quantity, gold before tax. The world empties it every tick.
     pub egg_fills: Vec<(u32, u32, u64, u32, i64)>,
+    /// Completed trades of each thing since the world started (`pricing::TradeStats`): the
+    /// historical layer of its price, apart from the guide and the book (S48).
+    pub history: BTreeMap<u64, crate::pricing::TradeStats>,
+    /// Candidate, **off** by default (`--guide-unbounded`, S48): the guide follows trades and
+    /// demand without the band of a quarter to four times its initial guide price, so it can
+    /// show what a thing really sells for (a megarare far above its stock worth). Live: the
+    /// band holds, as before. Neither way limits any player's price.
+    pub guide_unbounded: bool,
 }
 
 /// The guide moves a tenth of the way to each trade's price, at most 5% (and at least 1).
@@ -186,9 +194,10 @@ impl Exchange {
         let g = self.guide(code, default);
         let mut n = g + (default - g) / 50;
         if bids + asks > 0 {
-            n += g * 2 * (bids - asks) / (100 * (bids + asks));
+            // 128-bit: a guide near the technical limit times a deep book would overflow.
+            n = n.saturating_add((g as i128 * 2 * (bids - asks) as i128 / (100 * (bids + asks)) as i128) as i64);
         }
-        let n = n.clamp((default / 4).max(1), default.saturating_mul(4));
+        let n = if self.guide_unbounded { n.clamp(1, MAX_PRICE) } else { n.clamp((default / 4).max(1), default.saturating_mul(4)) };
         if n != g || !self.guides.contains_key(&code) {
             self.guides.insert(code, n);
             self.board_rev += 1;
@@ -344,8 +353,9 @@ impl Exchange {
             so.done += q;
             so.value += p * q as i64;
             so.gold += p * q as i64 - tax;
-            self.taxed += tax;
-            self.traded = (self.traded.0 + q as u64, self.traded.1 + p * q as i64);
+            self.taxed = self.taxed.saturating_add(tax);
+            self.traded = (self.traded.0 + q as u64, self.traded.1.saturating_add(p * q as i64));
+            self.history.entry(code).or_default().add(p, q);
             if egg_of(code).is_some() || code & STACKABLE == 0 && crate::item::item(code).is_some_and(|it| it.egg_rarity().is_some()) {
                 self.egg_fills.push((b.0, s.0, code, q, p * q as i64));
             }
@@ -486,7 +496,7 @@ impl Exchange {
 
     /// All the gold the exchange holds: unspent buys and coins waiting to be collected.
     pub fn held_gold(&self) -> i64 {
-        self.offers.iter().flatten().map(|o| o.held_gold()).sum()
+        self.offers.iter().flatten().fold(0i64, |a, o| a.saturating_add(o.held_gold()))
     }
 
     /// How much of a stackable good the exchange holds.
@@ -640,6 +650,34 @@ mod tests {
         }
         assert!((1000..1060).contains(&e.guide(sword, 1000)), "{}", e.guide(sword, 1000));
         e.check().unwrap();
+    }
+
+    /// S48 candidate (`--guide-unbounded`, off by default): trades far above the initial
+    /// guide pull the guide past four times it only when the band is off. Live keeps the band.
+    #[test]
+    fn the_guide_band_is_live_and_the_unbounded_guide_a_candidate() {
+        for unbounded in [false, true] {
+            let mut e = ex(2);
+            e.guide_unbounded = unbounded;
+            let sword = 10;
+            e.guides.insert(sword, 1000);
+            for _ in 0..200 {
+                e.place(0, 0, sword, false, 1, 50_000).unwrap();
+                e.place(1, 0, sword, true, 1, 50_000).unwrap();
+                e.collect(0, 0, 1);
+                e.collect(1, 0, 1);
+                e.drift(sword, 1000);
+            }
+            let g = e.guide(sword, 1000);
+            if unbounded {
+                assert!(g > 10_000, "follows what it sells for: {g}");
+            } else {
+                assert_eq!(g, 4000, "held at four times the initial guide");
+            }
+            assert_eq!(e.history[&sword].trades, 200);
+            assert_eq!(e.history[&sword].mean(), 50_000);
+            e.check().unwrap();
+        }
     }
 
     #[test]

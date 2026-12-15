@@ -47,6 +47,9 @@ own docs; the final pass checked them for consistency.
 | [equipment-measurements.md](equipment-measurements.md) | Equipment corrections measured (S35-S39): poison chain safeguards, Echo Chamber, Prospector, Alchemist, the five corrections, faults found | judging any equipment change |
 | [firearm-names-register.md](firearm-names-register.md) | The applied firearm name register (S33): every gun's name, its old name and its kept item key | naming or renaming any weapon |
 | [performance-1000-report.md](performance-1000-report.md) | 1,000 players a world (S25): what was profiled and changed, the measured hour, limits, and Austin's acceptance (24 h soak deferred, future tests) | server or kernel performance work |
+| [gold-generation-model.md](gold-generation-model.md) | Gold faucets exactly, per active hour projected and by stage measured (residents as proxy) against Austin's targets; residents' economy and purchase budgets (S48) | any gold faucet, sink or target |
+| [market-normalization-review.md](market-normalization-review.md) | Plain Market listings: current behaviour with code paths, a proposal to keep rarity, save and UI implications; nothing changed (S48) | any Market listing or guide change |
+| [monetization-architecture.md](monetization-architecture.md) | Proposal only (S48): entitlements, server authority, fraud and chargebacks, audit trail; what exists today | any paid offer |
 | [economy-config.md](economy-config.md) | Where every price, value and drop rate lives, so one can change without another | changing any economic number |
 | [cross-world-market-requirements.md](cross-world-market-requirements.md) | The global Market design (design only, not built) | any Market work |
 | [encounter-benchmarks.md](encounter-benchmarks.md) | Measured clears of every dungeon (30 of 33) by six standard parties, five seeds each, resident brain controller | judging dungeon difficulty |
