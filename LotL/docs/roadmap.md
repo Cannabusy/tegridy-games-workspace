@@ -276,6 +276,10 @@ nothing changed (S41, 2026-12-15, branch `inv/pets`):
 [pet-economy-investigation.md](pet-economy-investigation.md). Three provisional egg formulas
 wait for the balancing audit.
 
+**Protocol 107 completion review, sections 8-9 (2026-12-15):** firearm display names applied
+(S33, [firearm-names-register.md](firearm-names-register.md)); every remaining Market purchase
+limit removed (S34).
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the

@@ -1935,7 +1935,7 @@ mod weapon_fx_tests {
         let mods = item::Mods { variant: 0, rarity: 1, ench: [item::Ench { kind: hex, grade: 1 }, item::Ench::default(), item::Ench::default(), item::Ench::default()], ext: 0 };
         assert_eq!(id(c.weapon_shot(mods.pack() | item::weapon(2, 6), rifle)), "rifle-hex-round");
         // A reskinned drop fires its own look, whatever the tier rule says.
-        let awp = (1..=8).find(|&v| item::variant_def(2, v).is_some_and(|d| d.2 == "AWP")).unwrap();
+        let awp = (1..=8).find(|&v| item::variant_def(2, v).is_some_and(|d| d.2 == "Longshot")).unwrap();
         let m = item::Mods { variant: awp, ..item::Mods::default() };
         assert_eq!(id(c.weapon_shot(m.pack() | item::weapon(2, 6), rifle)), "awp-round");
         // Paladins and Death Knights share greatswords; each takes only the looks that fly

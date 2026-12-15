@@ -666,10 +666,10 @@ const WEAPON_NAMES: [[&str; 11]; 16] = [
     ["Arming Sword", "Broadsword", "Longsword", "Bastard Sword", "Schiavona", "Crusader Sword", "Knightly Longsword", "Vowkeeper", "Runic Longsword", "Starsteel Sword", "Sword of Ages"],
     // Soldier: rifles, each named for exactly the gun its icon shows (tools/make_props.py).
     // T7-T10 names past the real guns are placeholders until Austin names them.
-    ["Martini-Henry", "Winchester 1873", "AK-47", "IMI Galil", "M4A1 Carbine", "FN F2000", "Barrett M82", "Gauss Rifle", "Coilgun", "Pulse Rifle", "Rift Lance"],
+    ["Martini-Henry", "Frontier Repeater", "Steppe Rifle", "Desert Rifle", "Service Carbine", "Bullpup Rifle", "Anti-Materiel Rifle", "Gauss Rifle", "Coilgun", "Pulse Rifle", "Rift Lance"],
     ["Shortbow", "Hunting Bow", "Flatbow", "Recurve Bow", "Composite Bow", "Longbow", "Warbow", "Horizon Bow", "Stormbow", "Moonbow", "Bow of the First Hunt"],
     // Gunslinger: handguns, oldest to newest, each named for the gun its icon shows.
-    ["Flintlock Pistol", "Smith & Wesson Model 3", "Mauser C96", "Luger P08", "Colt M1911", ".357 Magnum", "Desert Eagle", "Glock 17", "FN Five-seveN", "Plasma Pistol", "Rift Revolver"],
+    ["Flintlock Pistol", "Top-Break Revolver", "Broomhandle Pistol", "Toggle Pistol", "Service Pistol", "Magnum Revolver", "Hand Cannon", "Polymer Pistol", "Needle Pistol", "Plasma Pistol", "Rift Revolver"],
     ["Greatsword", "Claymore", "Montante", "Flamberge", "Zweihander", "Executioner's Sword", "Doomblade", "Gravecleaver", "Soulreaver", "Abyssal Greatsword", "Endbringer"],
     ["Hand Crossbow", "Stirrup Crossbow", "Goat's-Foot Crossbow", "Repeating Crossbow", "Cranequin Crossbow", "Windlass Crossbow", "Siege Arbalest", "Starbolt Arbalest", "Stormbolt Arbalest", "Voidbolt Arbalest", "Arbalest of Ruin"],
     ["Truncheon", "Billy Club", "Nightstick", "Side-Handle Baton", "Telescopic Baton", "Stun Baton", "Shock Baton", "Peacebreaker", "Arc Baton", "Ion Baton", "Warden's Rod"],
@@ -1107,14 +1107,14 @@ pub const fn plain_gear(g: Gear) -> Gear {
 /// Other guns of the same kind and tier, RotMG-style reskins: (family, tier, name, icon key).
 /// A variant is its index here within its family, plus one. Never reorder a family's entries.
 pub const WEAPON_VARIANTS: [(u8, u8, &str, &str); 8] = [
-    (2, 1, "Karabiner 98k", "Rifle/v1"),
-    (2, 3, "FAMAS", "Rifle/v2"),
-    (2, 4, "SCAR-L", "Rifle/v3"),
-    (2, 5, "HK417", "Rifle/v4"),
-    (2, 6, "AWP", "Rifle/v5"),
+    (2, 1, "Infantry Rifle", "Rifle/v1"),
+    (2, 3, "Clarion Rifle", "Rifle/v2"),
+    (2, 4, "Strike Rifle", "Rifle/v3"),
+    (2, 5, "Marksman Rifle", "Rifle/v4"),
+    (2, 6, "Longshot", "Rifle/v5"),
     (4, 0, "Flare Gun", "Pistol/v1"),
-    (4, 4, "AP-9", "Pistol/v2"),
-    (4, 6, "Desert Eagle Mark XIX", "Pistol/v3"),
+    (4, 4, "Machine Pistol", "Pistol/v2"),
+    (4, 6, "Hand Cannon Mk II", "Pistol/v3"),
 ];
 /// One weapon drop in this many is a variant, where its family has one at that tier.
 pub const VARIANT_ODDS: u32 = 8;
@@ -1591,7 +1591,7 @@ pub fn from_short_code(c: u32) -> Gear {
 // ---- Item definitions --------------------------------------------------------------------
 //
 // docs/ARCHITECTURE-SPEC.md, "Item identity". A *definition* is one item design ("Steel
-// Sword", "FAMAS", an Untiered item); an *instance* is one owned copy, which adds its rolled
+// Sword", "Clarion Rifle", an Untiered item); an *instance* is one owned copy, which adds its rolled
 // rarity, enchantments, ability style and stack count. A `Gear` holds both today; these
 // functions name the definition part, so saves, tools, the ledger and (later) content files
 // can refer to a design without knowing the bit layout.
@@ -1623,7 +1623,30 @@ pub fn def_gear(d: DefId) -> Gear {
 /// item keeps its number, so the number is what is stored and this is what people read.
 /// Names changed after their text keys were fixed: the key keeps the old name, so saves and
 /// content rows that name the key still find the item (`def_key`).
-pub const KEPT_KEY_NAMES: [(&str, &str); 1] = [("Buda's Blessing", "Budas Blessing")];
+pub const KEPT_KEY_NAMES: [(&str, &str); 22] = [
+    ("Buda's Blessing", "Budas Blessing"),
+    ("Longshot", "AWP"),
+    ("Anti-Materiel Rifle", "Barrett M82"),
+    ("Frontier Repeater", "Winchester 1873"),
+    ("Infantry Rifle", "Karabiner 98k"),
+    ("Steppe Rifle", "AK-47"),
+    ("Desert Rifle", "IMI Galil"),
+    ("Clarion Rifle", "FAMAS"),
+    ("Service Carbine", "M4A1 Carbine"),
+    ("Strike Rifle", "SCAR-L"),
+    ("Bullpup Rifle", "FN F2000"),
+    ("Marksman Rifle", "HK417"),
+    ("Hand Cannon", "Desert Eagle"),
+    ("Hand Cannon Mk II", "Desert Eagle Mark XIX"),
+    ("Top-Break Revolver", "Smith & Wesson Model 3"),
+    ("Broomhandle Pistol", "Mauser C96"),
+    ("Toggle Pistol", "Luger P08"),
+    ("Service Pistol", "Colt M1911"),
+    ("Machine Pistol", "AP-9"),
+    ("Polymer Pistol", "Glock 17"),
+    ("Needle Pistol", "FN Five-seveN"),
+    ("Magnum Revolver", ".357 Magnum"),
+];
 
 pub fn def_key(d: DefId) -> Option<String> {
     let it = item(def_gear(d))?;

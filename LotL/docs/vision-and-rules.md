@@ -72,7 +72,9 @@ disagrees, see [roadmap.md](roadmap.md#known-inconsistencies).
 - The Market (not "Grand Exchange"). The memorial for dead characters is the **Graveyard**
   (not "Hall of Fame").
 - Items use real historical names per family and tier (Gladius, Longsword, Brigandine,
-  Martini-Henry, AK-47...); lore names only where history has none. No made-up compound names.
+  Martini-Henry...); lore names only where history has none. Firearms never carry a current
+  product or maker's name: they use original descriptive names (Steppe Rifle, Hand Cannon),
+  per Austin's firearm naming decision of 2026-12-15 (docs/firearm-names-register.md).
 - Enemies and regions have lore names (Ashpelt Wolf, Warlord Gorrak, Gloomroot Forest).
 - Characters have no names of their own: each uses the account's username, so an account has
   at most one character of each class.

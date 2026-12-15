@@ -506,7 +506,7 @@
   },
   {
     "id": "famas-round",
-    "name": "FAMAS round",
+    "name": "Clarion round",
     "speed": 24,
     "life_ticks": 11,
     "radius": 0.08,
@@ -517,7 +517,7 @@
   },
   {
     "id": "scar-round",
-    "name": "SCAR round",
+    "name": "Strike round",
     "speed": 24,
     "life_ticks": 11,
     "radius": 0.08,
@@ -528,7 +528,7 @@
   },
   {
     "id": "hk-round",
-    "name": "HK417 round",
+    "name": "Marksman round",
     "speed": 24,
     "life_ticks": 11,
     "radius": 0.08,
@@ -539,7 +539,7 @@
   },
   {
     "id": "awp-round",
-    "name": "AWP round",
+    "name": "Longshot round",
     "speed": 24,
     "life_ticks": 11,
     "radius": 0.08,
@@ -561,7 +561,7 @@
   },
   {
     "id": "ap9-round",
-    "name": "AP-9 round",
+    "name": "Machine pistol round",
     "speed": 22,
     "life_ticks": 10,
     "radius": 0.1,

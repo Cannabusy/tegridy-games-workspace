@@ -385,27 +385,14 @@ pub fn plain(code: u64) -> u64 {
     item::plain_gear(code)
 }
 
-/// How many of a thing one character may buy in four hours (as in Old School RuneScape's
-/// Grand Exchange, so nobody corners a market).
-pub fn buy_limit(code: u64) -> u32 {
-    if egg_of(code).is_some() {
-        return 10;
-    }
-    if code & STACKABLE != 0 {
-        return if code & !STACKABLE == 3 { 500 } else { 2_000 };
-    }
-    match item::item(code).map(|it| it.slot) {
-        // Equipment: no limit (Austin, 2026-12-14 22:03 UTC: unrestricted player trading).
-        Some(item::WEAPON | item::ABILITY | item::ARMOR | item::RING) => u32::MAX,
-        Some(item::RESOURCE) => 2_000,
-        Some(item::FOOD) => 200,
-        Some(item::KEY) => 25,
-        Some(item::RECALL) => 25,
-        Some(item::POTION) => 100,
-        Some(item::TOKEN) => 2,
-        Some(item::ELIXIR) => 40,
-        _ => 8,
-    }
+/// How many of a thing one character may buy in four hours: no limit on anything. Austin,
+/// 2026-12-14: unrestricted player trading for equipment; 2026-12-15 ("Protocol 107 Completion
+/// Review", section 9): the remaining category limits (eggs, stacks, tokens and the rest) are
+/// removed too. Abuse is held off by the request rate limits, escrow checks and checked
+/// arithmetic, not by purchase caps. The window machinery (`Exchange::buy_room`) stays, so a
+/// limit could be brought back as data, but none is set.
+pub fn buy_limit(_code: u64) -> u32 {
+    u32::MAX
 }
 
 pub fn tradeable(code: u64) -> bool {

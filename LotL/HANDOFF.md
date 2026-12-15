@@ -3289,3 +3289,20 @@ code touched, no protocol bump. Branch `inv/pets`, cut from main 9fbfd3e.
   in basis points, eight decisions for the balancing audit, what could not be measured);
   gameplay.md's stale egg chance corrected; economy-config.md, README.md, roadmap.md and the
   S41 row in consolidated-requirements.md.
+
+## Protocol 107 completion review: firearm names and Market limits (2026-12-15, main chat)
+
+Austin's "Protocol 107 Completion Review and Balancing Authorization" §8-9 and his "Firearm
+Naming and Equipment Identity Decisions" (2026-12-15).
+- **S33 firearm names.** 21 guns carry original names (docs/firearm-names-register.md), with
+  Austin's four adjustments (Infantry Rifle, Hand Cannon Mk II, Martini-Henry kept, Magnum
+  Revolver). Changed: `items.json` `name`, the Rifle and Pistol rows of the tier name table and
+  `WEAPON_VARIANTS` in item.rs, the weapon variants in world.json (matched by name), five shot
+  names in shots.json. Unchanged: ids, keys (each renamed item has a `KEPT_KEY_NAMES` entry, so
+  `def_key` still gives the old key), art, stats, shots, saves. No wire change.
+- **S34 Market purchase limits.** `town::buy_limit` returns no limit for everything; the offer
+  path skips the "Buy limits" knob for a no-limit, the client says "No buy limit.". The window
+  machinery stays unused. Rate limits, escrow, checked arithmetic and atomic matching are as
+  before; no price ceiling. Docs: economy.md, gameplay.md, cross-world-market-requirements.md;
+  audit package market_config.json.
+- Tests: `persist` (old keys found), `economic_integrity` (no category limit remains).

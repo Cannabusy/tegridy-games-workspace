@@ -5998,7 +5998,7 @@ impl World {
                 let picked = code;
                 let code = town::plain(code);
                 // At most `town::buy_limit` bought in four hours.
-                let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, self.buy_window(), (town::buy_limit(code) as u64 * self.tune.get(tn::BUY_LIMITS) as u64 / 100).clamp(1, u32::MAX as u64) as u32)) } else { qty };
+                let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, self.buy_window(), { let l = town::buy_limit(code); if l == u32::MAX { l } else { (l as u64 * self.tune.get(tn::BUY_LIMITS) as u64 / 100).clamp(1, u32::MAX as u64) as u32 } })) } else { qty };
                 // 255: the first free slot.
                 let slot = if slot == 255 { self.exchange.offers[i].iter().position(|o| o.code == 0).unwrap_or(OFFER_SLOTS) } else { slot as usize };
                 if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 || !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {

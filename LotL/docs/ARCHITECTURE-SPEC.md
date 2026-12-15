@@ -156,7 +156,7 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
 - `item::DefId` (u32) is the definition number. Its layout is the existing ids, so no item
   changed: bits 0-10 item id, bits 11-15 tier byte (T7-T10 on a family's T6 id, the untiered
   item's number on its 8th id), bits 16-19 weapon variant (weapons only: a variant such as the
-  FAMAS has its own name, icon and shot, so it is its own design). Coins and the first
+  Clarion Rifle has its own name, icon and shot, so it is its own design). Coins and the first
   stackables are their low byte alone, whatever amount their `Gear` carries.
 - `item::def_id(gear)` gives the design of any `Gear`; rarity, enchantments, ability style
   (the owner's choice at the altar) and stack size do not change it. `item::def_gear(def)`

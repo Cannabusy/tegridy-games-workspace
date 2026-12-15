@@ -34,7 +34,7 @@
     "steps": [
       "Residents' buy offers are refused (only Visitors may buy)",
       "code = town::plain(code)",
-      "Buy qty is cut to the remaining buy room (town::buy_limit x buy_limits knob %, at least 1)",
+      "Buy qty is not cut: no buy limit applies to anything (town::buy_limit is u32::MAX; S34)",
       "slot 255 = first free slot; refused if the slot is used, the code is not tradeable, qty is 0 or above MAX_QTY, or price <= 0 or above MAX_PRICE",
       "Escrow is taken (see currency_escrow / item_escrow); if the seller lacks the goods or the buyer the gold, nothing happens",
       "Buy limit counted (count_bought), guide seeded (seed_guide), Exchange::place matches at once and rests the rest; tax burned"
@@ -252,18 +252,7 @@
   },
   "buy_limits": {
     "table": {
-      "pet egg (by rarity)": 10,
-      "health potion (stackable 3)": 500,
-      "herb / ore / essence (stackable 0-2)": 2000,
-      "RESOURCE (ores, ingots, coal, fish)": 2000,
-      "FOOD": 200,
-      "KEY": 25,
-      "RECALL": 25,
-      "POTION items": 100,
-      "TOKEN (Gold Pouch, Bank Expansion)": 2,
-      "ELIXIR": 40,
-      "equipment (WEAPON, ABILITY, ARMOR, RING)": "no limit (Austin: unrestricted player trading); QuoteRec.limit = NO_LIMIT",
-      "other non-stackables (plans, tokens covered above, ...)": 8
+      "every category (equipment, eggs, stackables, resources, food, keys, Recall, potions, tokens incl. Gold Pouch and Bank Expansion, elixirs, plans, other)": "no limit: town::buy_limit returns u32::MAX for everything (Austin: equipment 2026-12-14; all remaining categories 2026-12-15, Protocol 107 completion review section 9, S34)"
     },
     "scaling_knob": {
       "key": "buy_limits",
@@ -292,7 +281,8 @@
       "crates/kernel/src/exchange.rs::Exchange::count_bought",
       "crates/kernel/src/exchange.rs::Exchange::move_limits",
       "crates/kernel/src/world.rs::World::buy_window"
-    ]
+    ],
+    "note": "The scaling knob and the per-account window (Exchange::buy_room, move_limits) remain in the code but have nothing to scale: a no-limit stays no limit (World offer handling skips the knob when the limit is u32::MAX)."
   },
   "paused_offers": {
     "rule": "A character offline for OFFERS_PAUSE_AFTER (3 days) has its offers paused (checked every 60 s): they stay in the book but are skipped when matching. Coming back online (World::set_online) resumes them and they match at once; the tax is burned there.",

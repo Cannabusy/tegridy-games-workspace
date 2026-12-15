@@ -137,7 +137,7 @@ Character screen order: `PLAYABLE`.
   teal (gold when full); the tooltip shows the cap for your class. Lost on a permadeath or a
   prestige. Drops: monsters tier >= `ELIXIR_TIER` 6, one kill in `ELIXIR_ODDS` 400 (bosses 10x,
   dungeons x1.5), a random stat, blue bag. Tradeable on the Market (Goods tab, default price
-  600, buy limit 40); the Shop does not sell them. Icons: `content/sprites/items/elixirs.png`
+  600, no buy limit); the Shop does not sell them. Icons: `content/sprites/items/elixirs.png`
   from `tools/make_elixirs.py`. Caps and odds are Claude's first pass, open to Austin's tuning.
 
 ## Caps (balance pass 2026-12-13)
@@ -1179,7 +1179,7 @@ append-only), named "Plan: <what it makes>" from the loaded pack. Double-clicked
 pack, the account learns the blueprint without the kills (`Legacy.plans`, by the design it
 makes; saved in `legacy=`, sent in `S_LEGACY`) and the paper is used up; a plan for a
 blueprint already known stays in the pack. One to a slot, cyan bag, trades hand to hand and
-on the Market like any item (base price 60M, buy limit 8). A row with `kills: 0` is a **rare
+on the Market like any item (base price 60M, no buy limit). A row with `kills: 0` is a **rare
 recipe**: no number of kills teaches it, only its plan; the Plans tab says "Needs its plan".
 
 Sources are ordinary dungeon `loot` rows (`plan-forge-plan-<row + 1>`): each plan drops from
@@ -1219,7 +1219,7 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
 - **Items** (id page 2, `item::RESOURCE`, stack to 999 in pack and bank): six ores (iron ore is
   the old "Iron Ore" material), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
   Pufferfish, Swordfish, Rift Koi). **Cooking and food** (protocol 71; Austin, 2026-12-14: fish become food, never potions). Food is its own category (`item::FOOD`, six kinds in `item::FOODS`, ids after the fish so it stacks, trades and banks like a resource; Market buy limit 200). It is cooked on the alchemy table's Cook tab (`workshop::COOKS`, `OP_COOK`) and eaten by double-click from the pack: a long, mild bonus, **one food at a time** (another replaces it; a tincture or potion is separate and holds alongside). Grilled Perch +20 HP 15 min (2 Perch); Smoked Trout +3 VIT 20 min (2 Trout, 1 Coal); Fisherman's Stew +3 DEF 15 min (1 Catfish, 1 Eel, 2 Ditch Weed; tier 2 table); Spiced Salmon +3 ATT 15 min (2 Salmon, 3 Ditch Weed; tier 2); Abyssal Fish Fillet +5 WIS 20 min (2 Rift Koi, 1 Essence; tier 3); Hunter's Feast +40 HP +2 DEF 30 min (1 Swordfish, 1 Pufferfish, 4 Ditch Weed, 1 Essence; tier 3). Effects are Austin's illustrative numbers; recipes, tiers and prices (`town::FOOD_PRICES`) are Claude's first picks. The bonus is added flat after gear, counts down while the character is in the world, is saved (`food=kind:secs`) and shown as a chip with its minutes. Icons are stand-ins (`tools/make_food.py`: the fish, browned, on a plate). Not built: a cooking skill or levels, burnt food, food from anything but fish, bots cooking or selling food. Ores, ingots, coal and fish trade on the Market by the stack since
-  protocol 66 (as the thing itself; buy limit 2,000; taken from and collected into the pack's
+  protocol 66 (as the thing itself; no buy limit; taken from and collected into the pack's
   stacks); they trade between players.
 - **Smelting** (forge, Smelt tab, `OP_SMELT`): 2 ore an ingot, plus 1 coal for cobalt,
   crimsonite and riftsteel. Copper and iron at a tier 1 forge, silver and gold tier 2, the rest

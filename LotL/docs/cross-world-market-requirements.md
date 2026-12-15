@@ -22,10 +22,9 @@ the Market.
   live in its save and travel with it on a hand-over.
 - Escrow is taken when an offer is placed and is checked by `World::audit`: every coin and item
   in a world's offers belongs to an account that world holds.
-- The current code still has per-character buy limits on non-equipment things
-  (`town::buy_limit`: eggs 10, stacks 500 or 2,000, tokens 2 per four hours). Equipment has
-  none since the stability pass. The global Market keeps whatever Austin decides for these; this
-  design adds none.
+- No purchase limits remain: equipment since the stability pass, and eggs, stacks, tokens and
+  every other category since 2026-12-15 (Austin, Protocol 107 completion review, section 9;
+  S34). The global Market adds none.
 
 ## 2. The parts
 
@@ -170,7 +169,6 @@ never fixed automatically.
 
 ## 12. Open for Austin
 
-- The non-equipment buy limits that remain today (section 1): keep them, or remove them under
-  "no limits or ceilings".
+- (Decided 2026-12-15: the non-equipment buy limits are removed; none remain.)
 
 Effort is not estimated; this is the design for review. Implementation waits for authorization.

@@ -385,7 +385,7 @@ def main():
         # Stability pass rulings: no equipment buy limit, insurance removed.
         if x2.get("market_buy_limit_4h") == 4294967295:
             x2["market_buy_limit_4h"] = None
-            x2["market_buy_limit_note"] = "no limit on equipment (Austin, 2026-12-14)"
+            x2["market_buy_limit_note"] = "no buy limit on anything (Austin: equipment 2026-12-14, every other category 2026-12-15)"
         for k in ("insurable", "insurance_cost"):
             x2.pop(k, None)
         items_out.append(x2)

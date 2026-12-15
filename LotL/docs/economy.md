@@ -90,9 +90,10 @@ After the OSRS Grand Exchange:
 - **Guide price** per item (`Exchange::guides`): seeded at its default worth, each trade pulls
   it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more
   waiting and 1/50 back toward the default, clamped 1/4..4x. Saved in `data/<world>/guides.tsv`.
-- **Buy limits** per account per item per 4 h (`town::buy_limit`: gear unlimited since
-  2026-12-14, Austin's ruling in the stability pass; keys 25, eggs 10,
-  materials 2,000...). The counts move with the account's purse (`Exchange::move_limits` from
+- **Buy limits**: none. Gear has been unlimited since 2026-12-14 (Austin's ruling in the
+  stability pass) and every other category since 2026-12-15 (Protocol 107 completion review,
+  section 9, S34): `town::buy_limit` returns no limit for anything. The per-account window
+  machinery below stays in the code, unused. The counts move with the account's purse (`Exchange::move_limits` from
   `World::move_purse`), so a new or other character never gets fresh room (Austin 2026-12-13:
   limits were bypassed by making a character, buying, banking, deleting).
 - **Paused offers**: offers of someone offline 3 days are skipped until they return.

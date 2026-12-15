@@ -227,8 +227,8 @@ At ring 19-20 the 30-egg basket fills in under an hour at the middle rate.
 For scale: the login calendar pays 500K a month and the battle pass 1M a month
 (`journey.rs`); the residents burned 5.75M an hour in weapon fees (class-benchmarks.md). The
 incubator's Divine price (6M) is the most a Divine egg can fetch while it is for sale there,
-and the Market buy limit (10 a rarity per account per 4 h) limits how many any one buyer can
-take. So the projected value above will not all be realised as gold: what it shows is that eggs
+and the Market buy limit (10 a rarity per account per 4 h, measured here) limits how many any one buyer can
+take. (That limit was removed later the same day, S34: buyers are no longer capped.) So the projected value above will not all be realised as gold: what it shows is that eggs
 are made far faster than anything takes them out, and that Divine eggs are not scarce.
 
 ## 8. Alternatives (provisional, for the balancing audit)

@@ -1177,7 +1177,7 @@ impl Trade {
         let ty = fy + 100;
         if buy {
             c.text(&art.body, x + 16, ty, &format!("Total: {} gold, held until it trades", gold_text(total as u64)), RESIN);
-            let note = if held == u32::MAX { "No buy limit on equipment.".to_string() } else { format!("Buy limit: {held} more in the next {} hours.", g.tune.get(lw_shared::tune::BUY_HOURS)) };
+            let note = if held == u32::MAX { "No buy limit.".to_string() } else { format!("Buy limit: {held} more in the next {} hours.", g.tune.get(lw_shared::tune::BUY_HOURS)) };
             c.text(&art.small, x + 16, ty + 46, &note, MUTE);
         } else {
             let tax = town::tax_at(self.ex.price as i64, self.ex.qty, g.tune.get(lw_shared::tune::TAX) as i64);

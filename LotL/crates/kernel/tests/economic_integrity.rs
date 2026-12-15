@@ -252,7 +252,7 @@ fn equipment_buys_on_the_market_are_not_limited() {
     w.step();
     let o = &w.exchange.offers[id as usize];
     assert_eq!((o[0].qty, o[1].qty), (20, 30), "fifty swords asked for in one go");
-    assert_eq!(town::buy_limit(town::stackable(lw_kernel::config::POTION)), 500, "other limits stay");
+    assert_eq!(town::buy_limit(town::stackable(lw_kernel::config::POTION)), u32::MAX, "no category limits remain (Protocol 107 completion review, section 9)");
     w.audit().unwrap();
 }
 
