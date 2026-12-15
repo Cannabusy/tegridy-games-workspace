@@ -276,6 +276,13 @@ nothing changed (S41, 2026-12-15, branch `inv/pets`):
 [pet-economy-investigation.md](pet-economy-investigation.md). Three provisional egg formulas
 wait for the balancing audit.
 
+**Protocol 107 completion review, sections 2-4 (loot architecture):** built (S38, S42,
+2026-12-15, branch `bal/loot`). Live loot is unchanged except that the six signature uniques left
+the general Untiered pool ([loot-config.md](loot-config.md) §6, §8, §9); every Untiered item's
+source is in [untiered-source-register.md](untiered-source-register.md) (75 proposed class
+changes wait for Austin); the candidate danger 11-20 configuration is measured against live in
+[loot-candidate-comparison.md](loot-candidate-comparison.md), not approved for production.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the

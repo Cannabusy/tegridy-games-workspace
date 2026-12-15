@@ -3289,3 +3289,58 @@ code touched, no protocol bump. Branch `inv/pets`, cut from main 9fbfd3e.
   in basis points, eight decisions for the balancing audit, what could not be measured);
   gameplay.md's stale egg chance corrected; economy-config.md, README.md, roadmap.md and the
   S41 row in consolidated-requirements.md.
+
+## Protocol 107 completion review §2-5: loot architecture and the candidate configuration (2026-12-15)
+
+Austin's "Protocol 107 Completion Review and Balancing Authorization", sections 2-4, with the
+lead's reading. Registers **S38** (architecture, quality profiles, acquisition classes, the six
+uniques out of the general pool) and **S42** (candidate configuration and comparison). Branch
+`bal/loot`, cut from 064a911.
+- **Live loot is unchanged except one thing**: the six signature uniques (Vial of Black Rot,
+  Event Horizon, Realitybreaker, The Origin, Mantle of Creation, Architect's Seal) left the
+  general Untiered pool (`item::drop_untiered`); their boss rows (and Event Horizon's plan) stay.
+  Old against new for every item in [docs/loot-config.md](docs/loot-config.md) §6: together they
+  were 3.84% of general-pool drops (Architect's Seal 1.95%, 1 in 20,467 world event boss kills);
+  the other 168 rise by x1.019-1.077; class pools shrink by 0-4. `loot::tests::live_is_todays_loot`,
+  the drop calculator's kill-for-kill tests and residents worlds (same state hashes) show
+  nothing else moved. Chances are now basis points; `below(r,10000) < 10c` is bit-identical to
+  the old `below(r,1000) < c`.
+- **Architecture** (`crates/shared/src/loot.rs`): `LootConfig` (gear and potion basis points per
+  ring, `chances_by` and `gear_tier_by` = tier or danger, gear finish for realm, dungeon and boss
+  kills, table row profiles by what the item is, per-item exceptions); `LootRule` on a dungeon
+  (world.json keys `chances_by`, `gear_tier_by`, `gear_finish`,
+  `loot_finish`) and per boss (`boss_loot`); a row's own `quality`/`enchants`. Every field is
+  optional, defaults reproduce today, and an unset field is not written, so world.json from the
+  dungeon branch loads unchanged and the content hash does not move. `World.loot` selects the
+  configuration (default LIVE).
+- **Acquisition classes** (`crates/shared/src/acquisition.rs`): the nine classes as data,
+  assigned (the six uniques: boss-exclusive) or inferred from sources. Generated register
+  (`crates/kernel/src/sources.rs`, `tests/source_register.rs` keeps it current):
+  [docs/untiered-source-register.md](docs/untiered-source-register.md), 177 items, 168
+  general, 6 boss-exclusive, 3 legacy (retired families), no duplicates (S26 holds), 75 flagged
+  with a proposed class (61 boss-exclusive, 14 dungeon): proposals only, nothing moved.
+- **Candidate** (`loot::CANDIDATE`): danger 11-20 gear 1100-1500 bp, potions 600; dungeon rows
+  by encounter danger; dungeon monsters on the boss profile; table rows by profile (tiered:
+  boss, Untiered: Untiered, set: `Q_SET` provisional, signature uniques fixed Rare without
+  unique enchantments, megarare and seasonal plain). Named Untiered, set, elixir, egg and
+  blueprint chances not raised. Server flag `--loot-candidate`, off by default; **not a tune
+  knob, so no PROTOCOL bump** (knobs go on the wire). Drop calculator: Live / Candidate /
+  Side by side, kill-for-kill tests for both.
+- **Comparison** ([docs/loot-candidate-comparison.md](docs/loot-candidate-comparison.md)):
+  `class_bench.rs` `loot_live_vs_candidate` (`#[ignore]`, about 3 minutes on two cores),
+  40.4 million kills, common random numbers, exact beside measured, projections labelled; fast
+  test `candidate_changes_only_what_it_says`. Realm danger 20: 110 to 150 tiered per 1,000
+  kills (exact); Convergence run +14% tiered, event dungeons +8%, Rare-or-better +18-52%.
+  Found: the candidate lowers the potion chance in the danger 9 event dungeons (10.5% to 9%);
+  boss pieces measure Divine 0.758% against 0.735% exact in both configurations (today's game,
+  not explained). `LOTL_BENCH_THREADS` caps the bench's threads.
+- **Audit package**: untiered_source_register.csv/.json/.md, loot_live_vs_candidate_exact.json,
+  loot_candidate_comparison.md, `configurations` in loot_tables.json and loot_config.json,
+  each dungeon's rules and per-config rewards, the six uniques' before/after; two new checks.
+- **Docs**: loot-config.md §1-9, class-benchmarks.md, drop-calc README, data dictionary,
+  package README, docs/README.md, roadmap.md, the S38 and S42 rows.
+- **Not decided here** (for Austin): whether to adopt the candidate; the 75 proposed classes;
+  `Q_SET`'s numbers; the signature uniques' finish; the potion side effect above.
+- **Tests**: `cargo test --release --workspace -j 2 --no-fail-fast`: 396 passed, 0 failed, 29
+  ignored (long reports); `python tools/drop-calc/build.py --test`: 7 passed (both
+  configurations, kill for kill). Audit package validation 22/22 once committed.
