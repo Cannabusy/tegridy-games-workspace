@@ -158,7 +158,11 @@ Phase 3 opens with a 20 s guard, and it enrages at 480 s.
 - **Ninja and Samurai** (a cut that passes through): the pass-through is intended; the
   re-hits are not.
 
-## Bugs found (not fixed: gameplay code)
+## Bugs found
+
+B1 and B2 were fixed and B3 was tested and refuted on branch `bal/equipment` (S37,
+2026-12-15); the status line under each bug says what changed. The rest of this section is
+the investigation as written.
 
 ### B1. Piercing bullets re-hit monsters when three or more overlap
 
@@ -192,6 +196,15 @@ Phase 3 opens with a 20 s guard, and it enrages at 480 s.
   rotating. The player-side `Character::pierced_by` already keeps 16
   (`config::PIERCE_MEMORY`), so the same idea works here. After the fix, rerun the area rows
   of `class_bench` and `class_flags_damage`.
+- **Status: fixed (S37, 2026-12-15).** Each monster now remembers the last 8 piercing
+  bullets that struck it (`Monster::struck_by`, `config::MON_PIERCE_MEMORY`), keyed by
+  volley, shot and bullet (`Volley::bullet_key`), so a bullet strikes each monster once
+  however many overlap. Every bullet of a piercing volley now pierces (the `b < 3` limit is
+  gone). Chaining shots keep `Volley::pierced`. Measured (`equipment_fixes.rs`
+  `piercing_strikes_each_stacked_enemy_once`): Ninja, Samurai and Death Knight against 2, 3
+  and 5 stacked dummies do 0.94-1.00 times one dummy's damage per dummy (was 7.00 for three).
+  An Archer's five-arrow Shattered Sky with the Piercing enchantment: one dummy 1,415, three
+  stacked 4,219 (`every_bullet_of_a_piercing_volley_pierces`).
 
 ### B2. A shared-family untiered weapon pattern ignores the wielder's shot count
 
@@ -210,6 +223,15 @@ Phase 3 opens with a 20 s guard, and it enrages at 480 s.
 
   Check the other shared families' untiered patterns (Dagger, Staff, Wand, Bow, Katana,
   Sword) for the same mismatch.
+- **Status: fixed (S37, 2026-12-15),** the first proposal. When a pattern lowers the shot
+  count, `item::fire_spec` scales the pattern's damage by the wielder's shots over the larger
+  of the pattern's shots and the fewest shots any playable class that can wear the item fires
+  (`item::fewest_shots`), so the item's damage stays its own in the class it was measured on.
+  Riftreaver: 330% a blade for the Death Knight (and Warrior, Samurai), 110% for the Paladin
+  as before. Pistol Paradox (Sheriff 2 to 1) keeps its 170%: every class that wears it fires
+  at least two. No other shared untiered pattern lowers the count. Measured
+  (`riftreaver_damage_in_each_hand`, one dummy, T10 kit): Death Knight T10 greatsword 1,701,
+  Riftreaver 1,857 (109%, was 34%); Paladin 1,168 and 1,216 (104%).
 
 ### B3 (suspected). Guarded boss adds can be placed out of reach
 
@@ -222,6 +244,14 @@ Phase 3 opens with a 20 s guard, and it enrages at 480 s.
 - **Proposal (not applied):** for guarded adds, accept a spot only if
   `Terrain::line_open(boss, spot, r, true)` holds, or a short walk check from the boss
   succeeds; otherwise use the last spot that passed, or the boss's own tile.
+- **Status: refuted, not changed (S37, 2026-12-15).** `equipment_fixes.rs`
+  `architect_anchors_can_be_reached_and_hit` spawns the Architect on 12 seeds, finds for
+  each of the 48 anchors the nearest walkable tile within 5 tiles with a clear shot (no
+  boss or anchor body in the line), puts a Wizard there and fires: every anchor took damage.
+  The fewest shootable tiles within 6 tiles of an anchor was 30 (median 84). One anchor a seed
+  usually stands against the hall wall 4.5 tiles out, still on open floor. The investigation's
+  "no spot" came from requiring a 0.4-tile walking line to the anchor's centre; the stalls in
+  A4 are the scripted controller (it backs off 7 tiles), not placement.
 
 ## What could not be measured
 
@@ -231,7 +261,8 @@ Phase 3 opens with a 20 s guard, and it enrages at 480 s.
 - **No skilled controller in full dungeons.** The resident brain does no pathfinding around
   bullets, and the dodge overlay is crude. So Convergence's clear rate for a skilled party is
   unknown (C1, C2).
-- **Anchor reach is unconfirmed for a human** (B3). The test checks open tiles within 5
+- **Anchor reach is unconfirmed for a human** (B3; the S37 test above shows every anchor
+  can be shot from open floor, still not by a human). The test checks open tiles within 5
   tiles with a breadth-first walk and line of sight. It does not check whether the
   character's radius fits through gaps.
 - **Not instrumented:**

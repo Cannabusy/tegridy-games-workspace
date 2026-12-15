@@ -270,9 +270,12 @@ fn a_full_set_leaves_its_device_on_the_cast_it_names() {
 }
 
 #[test]
-fn a_kill_proc_never_feeds_itself() {
-    // The Black Plague: a poisoned monster that dies leaves contamination; what the
-    // contamination kills leaves none.
+fn a_kill_proc_feeds_itself_only_down_its_chain() {
+    // The Black Plague: a poisoned monster that dies leaves contamination. Since S35
+    // (2026-12-15) the contamination is a chain (`devices::Chain`): an enemy it infects and
+    // kills leaves the chain's next generation (85% as strong), within the chain's limits
+    // (`equipment_chains.rs` tests them). Before, what the contamination killed left none and
+    // poison kills fed it without end.
     let (mut w, id, mon) = scene(ASSASSIN, item::DAGGER);
     w.chars[id as usize].equip = set_gear(&w, "the-black-plague");
     w.chars[id as usize].recompute();
@@ -309,7 +312,12 @@ fn a_kill_proc_never_feeds_itself() {
         w.step();
     }
     assert!(w.monsters[other as usize].hp <= 0, "the pool killed it");
-    assert_eq!(pools(&w), 1, "and left no pool of its own");
+    let mut live: Vec<_> = w.devices.iter().filter(|d| d.live && d.kind == pool).copied().collect();
+    live.sort_by_key(|d| d.gen);
+    assert_eq!(live.len(), 2, "it was infected first, so it spreads the chain once more");
+    assert_eq!((live[0].gen, live[1].gen), (1, 2));
+    assert_eq!(live[0].chain, live[1].chain, "down the same chain, never a new one");
+    assert_eq!(live[1].power, (live[0].power as i64 * 85 / 100).max(1) as i32, "85% as strong");
 }
 
 #[test]
@@ -346,7 +354,8 @@ fn shared_rings_and_sets_fit_every_class() {
             ch.recompute();
             let both = lw_kernel::set::bonus(&ch.equip);
             assert_eq!(both.worn.iter().map(|w| w.1).max(), Some(2));
-            assert!(both.stats.iter().any(|&v| v > 0), "{} gives something", set.name);
+            // Prospector, Nullguard and Alchemist give utility effects, not stats (S36).
+            assert!(both.stats.iter().any(|&v| v > 0) || both.fx.iter().any(|&v| v > 0), "{} gives something", set.name);
             // Untiered armour counts as tier 8: alone it changes nothing against tier 8 armour.
             assert_eq!(armour_only, before, "{} armour alone on a {}", set.name, class(c).name);
             assert!(ch.stats.iter().all(|&v| v < 5_000));
@@ -398,7 +407,7 @@ fn wear(w: &mut World, id: u32, set: &lw_kernel::set::SetDef) -> usize {
 /// on the trigger it names, and not before its count.
 #[test]
 fn every_proc_fires_on_its_trigger_and_not_before() {
-    use lw_kernel::set::{ON_ABILITY, ON_HIT, ON_KILL};
+    use lw_kernel::set::{ON_ABILITY, ON_HIT, ON_KILL, ON_MOVE};
     let content = Arc::new(lw_kernel::content::Content::shipped());
     let mut tested = 0;
     for set in content.sets.iter() {
@@ -412,17 +421,18 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
         // A class that can wear enough of it, and whose own ability does not leave the same device.
         let class = PLAYABLE.iter().copied().find(|&c| {
             let fits = (0..4u8).filter(|&slot| set.pieces.iter().any(|&d| item::item(item::def_gear(d)).is_some_and(|it| it.slot == slot && it.fits(c, slot)))).count();
-            fits >= need as usize && ability_style(c, 0).device != p.device
+            // A movement proc (Riftwalker) needs a class whose ability moves it.
+            fits >= need as usize && ability_style(c, 0).device != p.device && (p.on != ON_MOVE || ability_style(c, 0).blink > 0)
         });
         let class = class.unwrap_or_else(|| panic!("{}: no class can show its proc", set.name));
-        let (mut w, id, mon) = scene_at(class, item::WEAPON_FAMILY[class as usize], if p.on == ON_ABILITY { 40 } else { 15 });
+        let (mut w, id, mon) = scene_at(class, item::WEAPON_FAMILY[class as usize], if p.on == ON_ABILITY || p.on == ON_MOVE { 40 } else { 15 });
         assert!(wear(&mut w, id, set) >= need as usize, "{} worn by a {}", set.name, lw_kernel::class::class(class).name);
         let live = |w: &World| w.devices.iter().filter(|d| d.live && d.kind == kind).count();
         let mut made = 0;
         let mut first_at = 0;
         let mut events = 0u32;
         match p.on {
-            ON_ABILITY => {
+            ON_ABILITY | ON_MOVE => {
                 let mut held = 0;
                 for _ in 0..30 * 90 {
                     let c = &mut w.chars[id as usize];
@@ -520,7 +530,9 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
         tested += 1;
     }
     println!("{tested} procs tested");
-    assert_eq!(tested, 20 + 5 + 8 + 18, "class sets, shared sets, rings, Untiered abilities");
+    // Rings: 6 since S36 (Echo Chamber's echo is an attack proc, tested in `equipment_echo.rs`;
+    // Black Sun has no proc, a damage bonus on Cursed enemies). Riftwalker counts movement.
+    assert_eq!(tested, 20 + 5 + 6 + 18, "class sets, shared sets, rings, Untiered abilities");
 }
 
 #[test]
@@ -556,12 +568,14 @@ fn ring_effects_do_what_they_say() {
     let ((plain, _), (blood, dealt)) = (healed(false), healed(true));
     println!("Warrior, 3 s of hits ({dealt} damage): healed {plain} without, {blood} with Bloodstone");
     assert!(blood > plain && ((blood - plain) as i64) <= dealt * 4 / 100 + 20);
-    // Ring of the Hunt and Last Breath are read as the enchantments they share code with.
+    // Ring of the Hunt: its own effect on elites and bosses since S36 (`equipment_rings.rs`),
+    // no longer the Slayer enchantment's bosses only. Last Breath is read as the enchantment
+    // it shares code with.
     let (mut w, id, _) = scene(ARCHER, item::BOW);
     let c = &mut w.chars[id as usize];
     c.equip[3] = ring("ring-ring-of-the-hunt");
     c.recompute();
-    assert_eq!(c.set_effect(item::Effect::Slayer), 8);
+    assert_eq!((c.set_effect(item::Effect::Slayer), c.set_fx[lw_kernel::set::FX_ELITE]), (0, 8));
     c.equip[3] = ring("ring-last-breath");
     c.recompute();
     assert_eq!(c.set_effect(item::Effect::SecondWind), 25);
@@ -646,21 +660,23 @@ fn resistance_equilibrium_and_summon_power_do_what_they_say() {
     let (w, id) = wearing(KNIGHT, None);
     assert_eq!(w.chars[id as usize].resisted(100), 100);
 
-    // Equilibrium: the lowest combat stat climbs half the way to the highest, 12 at most,
-    // on top of the ring's own stats.
+    // Equilibrium (a conversion since S36, 2026-12-15): a quarter of the gap moves from the
+    // highest combat stat to the lowest, 12 at most, on top of the ring's own stats; the
+    // total stays the same. Before, the lowest climbed half the way and nothing paid for it.
     let (w0, id0) = wearing(KNIGHT, None);
     let (w1, id1) = wearing(KNIGHT, Some("ring-ring-of-equilibrium"));
     let (plain, worn) = (w0.chars[id0 as usize].stats, w1.chars[id1 as usize].stats);
     let own = item::item(ring("ring-ring-of-equilibrium")).unwrap().bonus();
     let with_ring: Vec<i32> = (0..STAT_COUNT).map(|k| plain[k] as i32 + own[k] as i32).collect();
     let lo = (ATT..STAT_COUNT).min_by_key(|&k| (with_ring[k], k)).unwrap();
-    let hi = (ATT..STAT_COUNT).map(|k| with_ring[k]).max().unwrap();
-    let lift = ((hi - with_ring[lo]) / 2).min(12);
+    let hi = (ATT..STAT_COUNT).min_by_key(|&k| (-with_ring[k], k)).unwrap();
+    let lift = ((with_ring[hi] - with_ring[lo]) * 25 / 100).min(12);
     assert!(lift > 0, "a Knight's stats are not all equal");
     for k in ATT..STAT_COUNT {
-        assert_eq!(worn[k] as i32, with_ring[k] + if k == lo { lift } else { 0 }, "{}", STAT_NAMES[k]);
+        assert_eq!(worn[k] as i32, with_ring[k] + if k == lo { lift } else if k == hi { -lift } else { 0 }, "{}", STAT_NAMES[k]);
     }
-    println!("Equilibrium on a Knight: {} +{lift}", STAT_NAMES[lo]);
+    assert_eq!((ATT..STAT_COUNT).map(|k| worn[k] as i32).sum::<i32>(), (ATT..STAT_COUNT).map(|k| with_ring[k]).sum::<i32>());
+    println!("Equilibrium on a Knight: {} +{lift}, {} -{lift}", STAT_NAMES[lo], STAT_NAMES[hi]);
 
     // Summon Power: the Ring of the Familiar's 20% is on what a minion or a turret does,
     // and on nothing that neither follows nor fires.
@@ -732,22 +748,41 @@ fn swapping_equipment_resets_nothing_in_the_players_favour() {
     assert_eq!(w.chars[id as usize].shots, shots0 + 1, "the swap fired nothing");
     w.chars[id as usize].input.fire = false;
 
-    // 3. A proc's count starts again when its item comes off: Echo Chamber fires on every
-    //    second cast, and one cast before a swap is not kept for after it.
-    let echo = content.device_id("set-echo").unwrap();
-    let echoes = |w: &World| w.devices.iter().filter(|d| d.live && d.kind == echo).count();
+    // 3. A proc's count starts again when its item comes off: Echo Chamber echoes every
+    //    fourth weapon attack (since S36; it was every second cast), and three attacks before
+    //    a swap are not kept for after it.
+    let echoes = |w: &World| w.volleys.iter().filter(|v| v.owner == id && v.flags & lw_kernel::world::devices::V_DEVICE != 0).count();
+    let attack = |w: &mut World| {
+        let shots = w.chars[id as usize].shots;
+        for _ in 0..TICK_HZ * 2 {
+            w.chars[id as usize].input.fire = true;
+            w.step();
+            if w.chars[id as usize].shots > shots {
+                break;
+            }
+        }
+        w.chars[id as usize].input.fire = false;
+        // Long enough for an echo (5 ticks) to fly, not for it to land and go.
+        for _ in 0..6 {
+            w.step();
+        }
+    };
     w.chars[id as usize].equip[3] = by_key("ring-echo-chamber");
     w.chars[id as usize].pack[2] = item::ring(0, 0);
     w.chars[id as usize].recompute();
-    cast_once(&mut w, id);
-    assert_eq!(echoes(&w), 0, "the first cast of two");
+    for _ in 0..3 {
+        attack(&mut w);
+    }
+    assert_eq!(echoes(&w), 0, "three attacks of four");
     swap(&mut w, 2, 3);
     swap(&mut w, 2, 3);
     assert_eq!(w.chars[id as usize].equip[3], by_key("ring-echo-chamber"));
-    cast_once(&mut w, id);
+    for _ in 0..3 {
+        attack(&mut w);
+    }
     assert_eq!(echoes(&w), 0, "the count began again with the ring back on");
-    cast_once(&mut w, id);
-    assert_eq!(echoes(&w), 1, "and the second cast after that fires it");
+    attack(&mut w);
+    assert_eq!(echoes(&w), 1, "and the fourth attack after that echoes");
 
     // 4. What an item summoned goes when the item does: the Ring of the Familiar's wisp.
     let wisp = content.device_id("wisp-minion").unwrap();
@@ -853,7 +888,8 @@ fn enchantments_trigger_on_a_kill_and_on_a_hit_taken() {
 #[test]
 fn secondary_attacks_fire_on_the_volley_they_name() {
     let content = Arc::new(lw_kernel::content::Content::shipped());
-    let rows: Vec<_> = content.sets.iter().filter(|s| s.thresholds.iter().any(|b| b.proc.as_ref().map_or(false, |p| p.on == lw_kernel::set::ON_ATTACK))).collect();
+    // Attack procs that leave a device (Echo Chamber's echo is `equipment_echo.rs`'s).
+    let rows: Vec<_> = content.sets.iter().filter(|s| s.thresholds.iter().any(|b| b.proc.as_ref().map_or(false, |p| p.on == lw_kernel::set::ON_ATTACK && p.echo_ticks == 0))).collect();
     assert_eq!(rows.len(), 5);
     for set in rows {
         let p = set.thresholds[0].proc.clone().unwrap();

@@ -349,7 +349,9 @@ alone); the Ninja and Samurai area figures are inflated by a piercing re-hit bug
 - **Staff of the Shattered Veil** (the Staff family's untiered weapon: Wizard, Necromancer and
   Mage) does no damage to one dummy at 2.5 tiles while the character stands still: its three
   wave-path bolts pass around a lone target at that distance. It hits five dummies (1,243 DPS
-  for the Mage) and kills every enemy in the moving kill-time fights. Not changed (gameplay).
+  for the Mage) and kills every enemy in the moving kill-time fights. Fixed in S37
+  (2026-12-15): the bolts weave a third of a period apart and are wider, so one always crosses
+  the aim line (see gameplay.md). Not rerun in this benchmark; `equipment_fixes.rs` measures it.
 - **Mage and Stasis**: the Mage's Banish puts the target in Stasis, which shuts it away from
   damage, so the dummy runs never cast it (mana per 1,000 damage 0).
 - **Area damage above five times single-target** (Ninja 6.8, Bard 6.0, Samurai 5.7, Archer

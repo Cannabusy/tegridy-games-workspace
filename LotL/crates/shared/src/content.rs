@@ -379,7 +379,11 @@ fn unique(ids: &[&str], what: &str) -> Result<(), String> {
 fn read_shot(o: &Json) -> Result<ShotDef, String> {
     let path = o.get("path").cloned().unwrap_or(Json::Obj(vec![("kind".into(), Json::Str("straight".into()))]));
     let path = match one_of(&path, "kind", &PATH_NAMES, Some(0))? {
-        1 => Path::Wave { amp_x100: int(&path, "width", 100.0, None, (0, 1000))? as i32, period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16 },
+        1 => Path::Wave {
+            amp_x100: int(&path, "width", 100.0, None, (0, 1000))? as i32,
+            period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16,
+            stagger: (int(&path, "stagger_deg", 1.0, Some(0), (0, 359))? * 65536 / 360) as u16,
+        },
         2 => Path::Boomerang,
         3 => Path::Accel {
             x10: int(&path, "tiles_per_s2", 10.0, None, (-2000, 2000))? as i32,
@@ -772,17 +776,29 @@ fn read_set(o: &Json, items: &crate::itemdef::Registry, devices: &[&str]) -> Res
                     Some(name) => crate::status::IDS.iter().position(|n| *n == name).ok_or_else(|| format!("proc: there is no status called \"{name}\""))? as u8,
                     None => crate::class::NO_STATUS,
                 };
+                let echo_ticks = int(p, "echo_ticks", 1.0, Some(0), (0, 90)).map_err(at)? as u16;
                 let pr = Proc {
                     on: one_of(p, "on", &ON_NAMES, None).map_err(at)? as u8,
                     every: int(p, "every", 1.0, Some(1), (1, 50)).map_err(at)? as u8,
                     status,
-                    device: devices[find(devices, p, "device", "device").map_err(at)?].to_string(),
+                    // An attack echo fires the weapon's own volley again: it leaves no device.
+                    device: if echo_ticks > 0 && p.get("device").is_none() { String::new() } else { devices[find(devices, p, "device", "device").map_err(at)?].to_string() },
                     power_pct: int(p, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16,
                     cooldown_ticks: int(p, "cooldown_ticks", 1.0, Some(0), (0, 18_000)).map_err(at)? as u16,
                     spreads: int(p, "spreads", 1.0, Some(0), (0, 8)).map_err(at)? as u8,
                     at_reach: flag(p, "at_reach"),
                     mana: int(p, "mana", 1.0, Some(0), (0, 60_000)).map_err(at)? as u16,
+                    echo_ticks,
+                    chain_targets: int(p, "chain_targets", 1.0, Some(0), (0, 48)).map_err(at)? as u8,
+                    chain_total: int(p, "chain_total", 1.0, Some(0), (0, 1000)).map_err(at)? as u16,
+                    chain_keep_pct: int(p, "chain_keep_pct", 1.0, Some(100), (1, 100)).map_err(at)? as u8,
                 };
+                if pr.echo_ticks > 0 && (pr.on != ON_ATTACK || !pr.device.is_empty()) {
+                    return Err("proc: \"echo_ticks\" is for an attack proc with no device".into());
+                }
+                if pr.spreads == 0 && (pr.chain_targets > 0 || pr.chain_total > 0 || pr.chain_keep_pct < 100) {
+                    return Err("proc: the chain limits are for a proc that \"spreads\"".into());
+                }
                 if pr.spreads > 0 && (pr.on != ON_KILL || pr.status == crate::class::NO_STATUS) {
                     return Err("proc: \"spreads\" is for a kill proc that names a status".into());
                 }
@@ -1495,7 +1511,13 @@ impl Content {
                 .map(|d| {
                     let path = match d.path {
                         Path::Straight => obj(vec![("kind", s("straight"))]),
-                        Path::Wave { amp_x100, period } => obj(vec![("kind", s("wave")), ("width", n(amp_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))]),
+                        Path::Wave { amp_x100, period, stagger } => {
+                            let mut f = vec![("kind", s("wave")), ("width", n(amp_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))];
+                            if stagger > 0 {
+                                f.push(("stagger_deg", n(((stagger as u32 * 360 + 32768) / 65536) as f64)));
+                            }
+                            obj(f)
+                        }
                         Path::Boomerang => obj(vec![("kind", s("boomerang"))]),
                         Path::Accel { x10, delay, cap_x10 } => {
                             let mut f = vec![("kind", s("accel")), ("tiles_per_s2", n(x10 as f64 / 10.0))];

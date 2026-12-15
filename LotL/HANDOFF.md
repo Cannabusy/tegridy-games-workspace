@@ -3306,3 +3306,105 @@ Naming and Equipment Identity Decisions" (2026-12-15).
   before; no price ceiling. Docs: economy.md, gameplay.md, cross-world-market-requirements.md;
   audit package market_config.json.
 - Tests: `persist` (old keys found), `economic_integrity` (no category limit remains).
+
+## Protocol 107 equipment work: Shattered Veil and bugs B1-B3 (2026-12-15)
+
+Austin's approved equipment changes, part 1. Register S37. Branch `bal/equipment`.
+- **B1 piercing re-hits, fixed.** `world.rs`: each `Monster` keeps `struck_by`, the keys of
+  the last 8 piercing player bullets that struck it (`config::MON_PIERCE_MEMORY`);
+  `Volley::bullet_key` now mixes in the shot id. A piercing bullet skips a monster that holds
+  its key, so it strikes each monster once however many overlap. The `b < 3` limit is gone:
+  every bullet of a piercing volley pierces. `Volley::pierced` is used by chaining shots only.
+- **B2 Riftreaver shot count, fixed.** `item::fire_spec`: a pattern that lowers the shot count
+  scales its damage by the wielder's shots over `max(pattern shots, item::fewest_shots)`, the
+  fewest shots of any playable class that can wear the item. Riftreaver: 330% for three-blade
+  wielders, 110% for the Paladin (unchanged). Paradox and every other pattern unchanged.
+- **B3 guarded adds out of reach, refuted** by a test (12 Architect seeds, all 48 anchors shot
+  from open floor). `encounter_openings` unchanged.
+- **Shattered Veil.** `shot::Path::Wave` has `stagger` (`stagger_deg` in shots.json, editor
+  field): each bullet of a volley starts that much later in its weave, its swing growing in
+  over the first quarter period so it still leaves the muzzle (stagger 0 flies as before).
+  `ut-veil-wave`: `stagger_deg` 120, radius 0.22 to 0.5. Item stats unchanged.
+- **Tests**: new `crates/kernel/tests/equipment_fixes.rs` (6) and `tests/eq_common/mod.rs`
+  (shared arena helpers copied from `class_bench.rs`).
+- **Protocol**: `shot_pos` and `fire_spec` are shared rules the client predicts with, so this
+  needs a PROTOCOL bump when merged. Not bumped here (another branch owns protocol numbers).
+- **Docs**: combat-investigation.md (status under B1-B3), gameplay.md, class-benchmarks.md,
+  FINDINGS.md #25, roadmap.md, S37 row.
+
+## Protocol 107 equipment work: item corrections, Echo Chamber, Prospector, Alchemist, poison chains (2026-12-15)
+
+Austin's approved equipment changes, part 2. Registers S35 and S36. Branch `bal/equipment`.
+Every number provisional (Austin benchmarks them). Base stats of every piece unchanged; each
+replaced bonus removed, not stacked. Item ids, prices, drop rates untouched; no new items.
+- **`shared/src/set.rs`**: `ON_MOVE` ("move"; `ON_COUNT` 6). Seven new effects (`FX_COUNT`
+  20): `elite_damage_pct`, `cursed_damage_pct` (`TARGET_DAMAGE_MAX` 50, `set::is_elite`),
+  `gather_yield_pct`, `gather_speed_pct`, `potion_power_pct`, `buff_duration_pct`,
+  `potion_save_pct` (`UTILITY_MAX` 100, `POTION_SAVE_MAX` 50). `Proc` gains `echo_ticks`,
+  `chain_targets`, `chain_total`, `chain_keep_pct` (read and checked in `content.rs`);
+  tooltips for each; `secs_text` writes "167 ms" under a second. `fx_text` for Equilibrium
+  now says what it does.
+- **`kernel/src/world.rs`**: elite and Cursed bonuses in `hurt_monster` (weapon hits);
+  Equilibrium a capped conversion in `recompute`; the movement trigger in the cast path; the
+  attack echo (`Character::echo_count`, `World::echoes`, `fire_echoes`); potion power,
+  `Character::lasting` (tinctures, food; `restore_food` clamps to the worn duration) and
+  `Character::keeps_potion` (`config::P_POTION`) in both potion paths; the kill-proc rule
+  for contagion now goes through chains; `inflict_monster` marks a chain's poison
+  (`Monster::chain`) and keeps the mark under other poison. `deploys` carries a chain id.
+- **`kernel/src/devices.rs`**: `Chain`, `CHAIN_IDLE` (30 s), `chain_admit`, `chain_start`,
+  `chains_step`; `Device::chain`, `Device::infected`; `kill_gen` removed (unused now).
+- **`kernel/src/gather.rs`**: yield multiplied with the mode multiplier in one unbiased roll
+  (the old roll is kept exactly when no yield is worn); speed with the tick fraction rolled.
+- **`content/world.json`** rows: nullguard, prospector, alchemist (2 pieces), effect-riftwalker,
+  effect-ring-of-the-hunt, effect-black-sun, effect-ring-of-equilibrium (25),
+  effect-echo-chamber, the-black-plague (4 pieces), effect-widow-s-tear, effect-vial-of-black-rot.
+- **Could not be done as approved**: the Prospector's and Alchemist's 3- and 4-piece bonuses.
+  A shared set is one armour and one ring, so only 2 pieces can be worn; the mechanisms are
+  built and tested on test sets, the shipped rows have the 2-piece bonus only. For Austin.
+- **Found, not changed**: fishing always gives 1 fish (`gather::roll` reads zero bits;
+  FINDINGS 26). Every dungeon-listed elite is also a boss today, so Ring of the Hunt strikes
+  the same enemies as before; what changed is that it is its own effect.
+- **Tests updated for replaced behaviour** (`equipment.rs`): the Black Plague test now expects
+  the chain's next generation (was: no second pool); the shared-set test accepts utility
+  effects; the proc test counts 6 rings (Echo Chamber and Black Sun left it) and handles
+  movement procs; the Ring of the Hunt check reads its own effect; Equilibrium expects the
+  conversion; the swap test's Echo Chamber part counts weapon attacks;
+  `secondary_attacks_fire_on_the_volley_they_name` skips the echo. `uniques.rs`: the Vial's
+  tooltip names its limits. **New**: `equipment_rings.rs` (5), `equipment_echo.rs` (5),
+  `equipment_utility.rs` (5), `equipment_chains.rs` (6).
+- **Protocol**: no wire field changed, but shared rules (set rows, effects, tooltips) changed:
+  needs a PROTOCOL bump when merged. Not bumped here.
+- **Docs**: gameplay.md ("Approved equipment changes"), unique-rewards.md (register done),
+  FINDINGS.md 22 and 26, roadmap.md, S35 and S36 rows.
+
+## Protocol 107 equipment work: measurements (2026-12-15)
+
+Register S39. Branch `bal/equipment`. Measurements of the approved changes (S35, S36), every
+number for provisional parameters.
+- **`kernel/tests/equipment_measure.rs`**: five `#[ignore]` runs (`measure_echo_chamber`,
+  `measure_rings`, `measure_prospector`, `measure_alchemist`, `measure_poison_chains`), all
+  with `cargo test --release -p lw-kernel --test equipment_measure -- --ignored --nocapture
+  --test-threads 1` (about 3 minutes, identical output every run). An effect is measured
+  against the same character with a pack whose row lacks it (`set::install` under a lock);
+  "today" for the poison items is the pack with the S35 limits taken out. Helpers moved into
+  `tests/eq_common` (class benchmark arena and dummy, `dummy_dps_with`, chain fields,
+  gathering), shared with the fast tests.
+- **[docs/equipment-measurements.md](docs/equipment-measurements.md)**: the tables, measured
+  and projected kept apart. Headlines: Echo Chamber's echo +13.4%; Echo Chamber +26.1% and
+  Architect's Seal +13.0% over a T5 ring on ability builds; Hunt +8.7%; Black Sun +11.0% on a
+  Cursed target; Equilibrium a damage loss for 13 classes; Prospector 2 pieces +15%; Alchemist 2
+  pieces no measurable farming change; 4-piece Alchemist projected at about 21,500 gold an hour
+  at T10; chains at 64 consistently; the Vial much smaller in dense fields.
+- **Fixed, found by the measurements** (`kernel/src/world.rs`, `kernel/src/devices.rs`):
+  `Volley::bullet_key` now counts whether a volley is a device's, so an Echo Chamber echo that
+  leaves in the tick of a new attack does not share its key and cancel a piercing attack (the
+  Samurai's echo was worth +1.2%, now +14.1%); `chain_admit` keeps poisoned, uncounted, an enemy
+  the chain holds at the device's own generation (before, its poison lapsed while it stood in
+  the pool). Tests: `equipment_echo.rs` `an_echo_in_the_tick_of_an_attack_does_not_cancel_it`,
+  `equipment_chains.rs` `a_pool_keeps_its_own_infected_poisoned`; both fail without the fix.
+- **For Austin**: the Vial of Black Rot under the shared 4-a-death limit (its `chain_targets`
+  is the number to benchmark); Echo Chamber's lead over Architect's Seal; the 4-piece
+  Alchemist's value if it ever becomes wearable. Nothing rebalanced here.
+- **Protocol**: the bullet key is kernel-only (not on the wire); the S35/S36 note stands (a
+  PROTOCOL bump at merge for the shared rule changes). Not bumped here.
+- **Docs**: gameplay.md, unique-rewards.md, roadmap.md, S39 row.

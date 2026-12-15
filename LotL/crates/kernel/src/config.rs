@@ -229,6 +229,8 @@ pub const P_CAST: u32 = 1100;
 pub const P_LAND: u32 = 1200;
 pub const P_GEAR: u32 = 1300;
 pub const P_DETOUR: u32 = 1400;
+/// Whether a drunk potion is kept (`set::FX_POTION_SAVE`, Alchemist).
+pub const P_POTION: u32 = 1500;
 
 /// How long a loot bag lies on the ground: a minute, two for the best colours (orange, red,
 /// white; `item::bag_lasts_long`). Taking from or adding to a bag does not reset it.
@@ -355,3 +357,8 @@ pub const PARTY_HP_EVERY: u32 = 30;
 
 /// How many enemy bullets a character remembers passing through it (`Character::pierced_by`).
 pub const PIERCE_MEMORY: usize = 16;
+/// How many piercing player bullets a monster remembers passing through it
+/// (`Monster::struck_by`): a piercing bullet strikes each monster under it once, however many
+/// overlap (bug B1, 2026-12-15). Eight covers several players' piercing volleys landing on one
+/// monster in the few ticks a bullet takes to cross it.
+pub const MON_PIERCE_MEMORY: usize = 8;

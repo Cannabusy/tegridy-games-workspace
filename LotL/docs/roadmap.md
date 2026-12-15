@@ -270,6 +270,16 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    [combat-investigation.md](combat-investigation.md). Found: piercing re-hit bug, Riftreaver
    shot count for the Death Knight, guarded adds possibly placed out of reach; Druid melee forms,
    Bard's Ballad and Summoner wisps are real problems. Fixes await Austin's decision.
+7. Approved equipment work (branch `bal/equipment`, 2026-12-15): **Staff of the Shattered
+   Veil and bugs B1-B3 done (S37)**: piercing re-hits and Riftreaver's shot count fixed, B3
+   refuted by test. **Poison chain safeguards (S35)** and **five item corrections, Echo
+   Chamber, Prospector and Alchemist (S36)** done with provisional numbers; the 3- and
+   4-piece Prospector and Alchemist bonuses cannot be worn and wait for Austin.
+   **Measurements (S39)** done: [equipment-measurements.md](equipment-measurements.md)
+   (`equipment_measure.rs`, ignored long runs); they found and fixed an echo that cancelled
+   an attack in the same tick and chain pools that let their own infections' poison lapse.
+   For Austin: the Vial under the shared chain limits, Echo Chamber ahead of Architect's Seal
+   on 18 of 20 ability builds, a 4-piece Alchemist worth about 21,500 gold an hour at T10.
 
 **Protocol 107 completion review, section 11 (pets):** investigated, measured and proposed,
 nothing changed (S41, 2026-12-15, branch `inv/pets`):

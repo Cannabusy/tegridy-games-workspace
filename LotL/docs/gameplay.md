@@ -178,7 +178,7 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - **No PvP** (`PVP_ENABLED = false`): shots pass through players. The old 1v1 lock and PvP code
   sits behind the switch.
 - **Shot paths** (`shot::Path`, one pure function of the tick for server and client):
-  straight, wave, boomerang, accel (`tiles_per_s2`, optional `delay_ticks` and `speed_limit`:
+  straight, wave (`width`, `period_ticks`, optional `stagger_deg` per bullet), boomerang, accel (`tiles_per_s2`, optional `delay_ticks` and `speed_limit`:
   a top speed when speeding up, a floor when slowing), curve (`deg_per_s`, optional
   `delay_ticks` and `turn_ticks`, then straight on), loop (a figure of eight through the
   muzzle: `size`, `period_ticks`) and orbit (`radius`, `deg_per_s`). Old content flies exactly
@@ -193,6 +193,11 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   the master audit).
 - Every enemy bullet **pierces characters** (groups can't body-block boss fire); each bullet
   hurts each character once (`Character::pierced_by`).
+- A player's **piercing bullet strikes each enemy once**: each monster remembers the last 8
+  piercing bullets that struck it (`Monster::struck_by`, `config::MON_PIERCE_MEMORY`). Every
+  bullet of a piercing volley pierces. Before S37 (2026-12-15) a bullet remembered only two
+  monsters, so three overlapping enemies were struck every tick, and only a volley's first three
+  bullets pierced (bug B1, combat-investigation.md).
 - Firing from `item::fire_spec` (shots, spread, rate, range, pierce), ability cost/cooldown from
   `item::ability_cost` (the worn style's): shared by server and client prediction.
 - Weapon looks: `content/world.json` `weapon_fx` rules pick a shot by family, tier, enchantment
@@ -724,7 +729,7 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   worn gives ATT 14 / 14 / 18 / 21 / 28 and weapon damage +0/0/0/0/5% (the fourth piece is
   the ring, ATT +7 of its own); Last Astronomer left an echo on casts 3, 6 and 9 of 9; a
   poisoned kill left one contamination pool, and a second poisoned monster that died in
-  the pool left none. Set pieces drop wherever untiered items do (a class's own pieces and
+  the pool left none (since S35 it is infected first and spreads the chain once more). Set pieces drop wherever untiered items do (a class's own pieces and
   its set's ring are in `item::ut_for`). Open: per-dungeon sources (Austin names one per
   set; most of those dungeons do not exist yet), individual mechanics for the weapons, the
   2- and 3-piece bonuses beyond stats, percentage stats, status resistance, appearance
@@ -774,7 +779,8 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   way to the highest, 12 at most, `equalize_pct`), and Summon Power (`summon_power_pct`:
   what a wearer's minions and turrets do; Ring of the Familiar +20%, The Shepherd's Bell
   +25%).
-  Measured (`equipment.rs`): all 33 procs (20 class sets, 5 shared sets, 8 rings) fired,
+  Measured (`equipment.rs`; since S36 the rings are 6 there, Echo Chamber's echo and Black
+  Sun having left that count): all 33 procs (20 class sets, 5 shared sets, 8 rings) fired,
   each on a class that can wear it; the 31 on an ability or a kill fired first on exactly
   the count they name and not before (the two on a hit taken fired, but the test does not
   pin their count: hits that do no damage are not counted by the proc),
@@ -784,6 +790,78 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   Last Breath plus regeneration that tick (the ring gives 25%; the rest was the test's
   monster missing). All numbers are Claude's first picks. Tooltips show each
   item's effect lines (`set::effect_lines`), and a kill proc that needs a status names it.
+  Several of these rows changed on 2026-12-15 (S35, S36): see the next item.
+- **Approved equipment changes** (S35, S36, 2026-12-15, branch `bal/equipment`; every number
+  provisional until Austin's benchmarks, measured in
+  [equipment-measurements.md](equipment-measurements.md)). Base stats of every piece are
+  unchanged; each replaced bonus is gone, not kept beside the new one.
+  - New set effects (`set::FX_NAMES`): `elite_damage_pct` (weapon hits on elites: every boss,
+    and any kind a dungeon lists in `elites`; `set::is_elite`), `cursed_damage_pct` (weapon
+    hits on a Cursed enemy), both 50% at most; `gather_yield_pct`, `gather_speed_pct`,
+    `potion_power_pct`, `buff_duration_pct`, `potion_save_pct` (100% at most, potion saving
+    50%). A proc may be `"on": "move"` (a movement ability: an ability with `blink`, a step,
+    dash or blink; its own count).
+  - **Nullguard** 2 pieces: debuffs 15% shorter (`status_resist_pct` 15) in place of DEF +6,
+    HP +120. With Nullstone (40%) that is 55%.
+  - **Ring of the Hunt**: +8% weapon damage to elites and bosses (`elite_damage_pct`), its own
+    effect, no longer the Slayer enchantment's (so not capped with it). Every elite a dungeon
+    lists today is also a boss, so it strikes the same enemies as before.
+  - **Riftwalker**: its Slipstream (Speedy) only after a movement ability (`"on": "move"`).
+  - **Black Sun**: +10% weapon damage to Cursed enemies (`cursed_damage_pct`) in place of the
+    Hex Circle on a Cursed kill. Ten: the Hex Circle's burst was worth about one to two weapon
+    hits a Cursed kill, near a tenth of the weapon's damage on Cursed enemies.
+  - **Ring of Equilibrium**: a conversion. A quarter of the gap between the highest and the
+    lowest of ATT, DEF, SPD, DEX, VIT and WIS moves from the highest to the lowest, 12 at most
+    (`equalize_pct` 25; the first of equal stats is taken). Before, the lowest climbed half
+    the way and nothing paid for it.
+  - **Echo Chamber**: a weapon attack echo (`"on": "attack", "every": 4, "power_pct": 60,
+    "echo_ticks": 5`). Every fourth weapon attack (volleys, not bullets) flies again 5 ticks
+    (167 ms) later at 60% of its damage, from where the wearer stands, along the first
+    volley's aim, with its pattern, reach, spread and piercing (`World::echoes`). An echo is
+    not an attack: it is not counted, never echoes, costs no mana and fires no on-hit, on-kill
+    or attack proc (an event volley marked as a device's). Its own count
+    (`Character::echo_count`) restarts whenever no echo is worn, and a waiting echo is dropped
+    if its wearer died, left or took the ring off, so swapping neither banks nor duplicates
+    echoes. Architect's Seal stays the ability echo. Every playable class echoes. A device's
+    volley (an echo too) has bullet keys of its own (`Volley::bullet_key`), so an echo that
+    leaves in the tick of a new attack, from the same spot at the same aim, never cancels that
+    attack's piercing bullet (S39: it cost the Samurai most of its echo).
+  - **Prospector** 2 pieces: +15% gathering yield (in place of HP +80, SPD +5). Yield is
+    multiplied with the character mode's gathering multiplier, and the fraction is rolled for
+    (unbiased), so a fish (1 a working) gives a second 15% of the time. Speed shortens the
+    3 s working to 3 / (1 + speed), the tick fraction rolled for. Only what the node gives: no
+    gold, experience, rewards, eggs or drops. Nothing else changes gathering (no enchantment
+    or pet does; the tool's tier picks the fish).
+  - **Alchemist** 2 pieces: health and mana potions restore 15% more (in place of VIT +6,
+    WIS +6). Duration lengthens tinctures and food; potion saving leaves a health or mana
+    potion or a tincture where it was (quick slot or pack) with its effect and cooldown all
+    the same. Elixirs, Fortune, gold pouches, containers and rewards never go through it.
+  - **Only two pieces of a shared set can be worn** (one armour and one ring), so the approved
+    3- and 4-piece bonuses (Prospector +15% speed and another +25% yield; Alchemist +20%
+    duration and a 15% chance to keep a potion) are built and tested on test sets
+    (`kernel/tests/equipment_utility.rs`) but not in the shipped rows: a decision for Austin
+    (put them on the 2-piece row, or give the sets more wearable pieces).
+  - **Poison chains** (S35): The Black Plague 4 pieces and Widow's Tear spread (`spreads` 5,
+    `chain_targets` 4, `chain_total` 64, `chain_keep_pct` 85), and the Vial of Black Rot
+    keeps its 3 spreads at full strength with the same 4 and 64. A chain (`devices::Chain`,
+    `World::chains`) is what one kill set off. A chain device infects only enemies the chain
+    has not infected (each counted once), at most `chain_targets` new ones a device and
+    `chain_total` in all, and keeps poisoned, uncounted, the enemies the chain holds at its
+    own generation while they stand in reach (S39; before, their poison ran out in the pool); only an enemy the chain infected spreads it, one generation deeper,
+    at `chain_keep_pct` of the power a generation, `spreads` generations at most, whoever's
+    blow or poison finished it. A chain member never starts a new chain, so nothing a chain
+    does renews its limits; a new chain needs a kill that is not a device's. Two players'
+    chains are separate (an enemy may be in both; its kill is credited once, as always).
+  - **Measured** (S39, [equipment-measurements.md](equipment-measurements.md), seeded runs in
+    `kernel/tests/equipment_measure.rs`): Echo Chamber's echo +13.4% weapon damage on average
+    (every class +11.6% to +14.3%); Ring of the Hunt +8.7% on elites; Black Sun +11.0% on a
+    Cursed target; Equilibrium costs 13 classes 4-11% of weapon damage; Prospector 2 pieces
+    +15% yield; Alchemist 2 pieces no measurable change in farming potion use; poison chains
+    reach 64 consistently, the Vial much smaller in dense fields under the shared limits (a
+    question for Austin), and no more server events a tick than before.
+    Chains are forgotten 30 s after their last infection. Other poison on an enemy a chain
+    poisoned keeps the chain's mark. Before, poison ticks were not a device's kills, so the
+    pools spread without end (FINDINGS 22).
 - **Fixed 2026-12-14**: a weapon with several shots and no spread was fired as a ring, so
   every staff (Wizard, Mage, Necromancer) sent one bolt to each side and hit nothing it was
   aimed at. A weapon's shots now fly together; only abilities, devices and a form's own
@@ -814,12 +892,20 @@ chaining and fans show less than they are worth in a crowd:
 | rifle-worldsplitter (Soldier) | One fast round that pierces enemies and armour; 45% rate, 170% damage | 103% | 105% |
 | bow-shattered-sky (Archer) | Five arrows in a wide fan at 80% each: best point blank, weak at range | 104% | 62% |
 | pistol-paradox (Sheriff) | One piercing round that flies out and comes back; 170% damage | 103% | 103% |
-| greatsword-riftreaver (Paladin) | One huge piercing cleave instead of three; 110% damage | 110% | 110% |
+| greatsword-riftreaver (Paladin) | One huge piercing cleave instead of three; 110% damage (330% for a three-blade wielder, S37) | 110% | 110% |
 | crossbow-voidstring (Archer) | The bolt jumps to two more enemies (60% each jump); 90% damage | 88% | 88% |
-| staff-staff-of-the-shattered-veil (Wizard) | Three bolts on wide waves at 75% each | 99% | 96% |
+| staff-staff-of-the-shattered-veil (Wizard) | Three bolts on wide waves at 75% each, a third of a period apart (S37) | 99% | 96% |
 | katana-thousand-cuts (Ninja) | Short cuts at 220% rate and 50% damage: more hits for on-hit effects | 95% | 97% |
 | dagger-riftfang (Rogue) | Two short blades that ignore armour, 50% each | 112% | 112% |
 | wand-wand-of-the-last-word (Priest) | One big piercing orb that starts slow and speeds up; 65% rate, 150% damage | 106% | 106% |
+
+Since S37 (2026-12-15): when a pattern lowers the shot count, its damage is scaled by the
+wielder's shots over the fewest any class that wears it fires (`item::fewest_shots`), so
+Riftreaver in a Death Knight's hands fires one blade at 330% (bug B2). A wave path may carry
+`stagger_deg`: each bullet of the volley starts that much later in its weave (its swing grows
+in over the first quarter period, so it still leaves the muzzle). The Shattered Veil uses 120
+with 0.5-tile bolts, so a lone target in front of it is always struck (S32 measured nothing
+at 2.5 tiles). The table above is the protocol 81 measurement.
 
 **Abilities and armour have their own effect** (a set of one in `world.json` `sets`, ids
 `effect-*`): Heart of the Incursion (warding aura every 2nd ability), Disc of Ra

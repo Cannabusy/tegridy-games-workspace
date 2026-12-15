@@ -14,7 +14,9 @@ use crate::fx::*;
 pub enum Path {
     Straight,
     /// Weaves from side to side. Alternate bullets of a volley weave in opposite directions.
-    Wave { amp_x100: i32, period: u16 },
+    /// `stagger` (binary degrees, 65536 a turn) puts each bullet that much later in its weave
+    /// than the one before, so a volley's bullets braid instead of crossing all at once.
+    Wave { amp_x100: i32, period: u16, stagger: u16 },
     /// Flies out for half its life, then comes back.
     Boomerang,
     /// Speeds up (positive) or slows down (negative), in tenths of a tile a second, a second,
@@ -57,7 +59,7 @@ impl Path {
     /// A path of this kind with ordinary values, for the editor's kind switch.
     pub fn of(index: usize) -> Path {
         match index {
-            1 => Path::Wave { amp_x100: 50, period: 12 },
+            1 => Path::Wave { amp_x100: 50, period: 12, stagger: 0 },
             2 => Path::Boomerang,
             3 => Path::Accel { x10: -30, delay: 0, cap_x10: 0 },
             4 => Path::Curve { deg_x10: 600, delay: 0, stop: 0 },
@@ -219,10 +221,16 @@ pub fn shot_pos(d: &ShotDef, origin: V2, angle: Angle, index: u8, age: u32) -> V
     let flip = if index & 1 == 1 { -1 } else { 1 };
     match d.path {
         Path::Straight => origin.step(angle, speed * t),
-        Path::Wave { amp_x100, period } => {
+        Path::Wave { amp_x100, period, stagger } => {
             let along = origin.step(angle, speed * t);
-            let phase = (t * 65536 / period.max(1) as i64) as u16;
-            let side = V2::new(0, 0).step(phase, (ONE * amp_x100 / 100) as i64).y as i64 * flip;
+            let phase = ((t * 65536 / period.max(1) as i64) as u16).wrapping_add(stagger.wrapping_mul(index as u16));
+            let mut side = V2::new(0, 0).step(phase, (ONE * amp_x100 / 100) as i64).y as i64 * flip;
+            // A staggered bolt starts off its centre line, so its swing grows in over the
+            // first quarter period: every bolt still leaves the muzzle (2026-12-15).
+            if stagger != 0 {
+                let ramp = (period / 4).max(1) as i64;
+                side = side * t.min(ramp) / ramp;
+            }
             along.step(angle.wrapping_add(QUARTER), side)
         }
         Path::Boomerang => {
@@ -313,7 +321,7 @@ mod tests {
         let o = V2::new(tiles(50), tiles(50));
         let blade = ShotDef { path: Path::Boomerang, life: 64, ..ShotDef::new("blade", "Blade") };
         assert_eq!(shot_pos(&blade, o, 0, 0, blade.life as u32), o);
-        let staff = ShotDef { path: Path::Wave { amp_x100: 45, period: 10 }, ..ShotDef::new("staff", "Staff") };
+        let staff = ShotDef { path: Path::Wave { amp_x100: 45, period: 10, stagger: 0 }, ..ShotDef::new("staff", "Staff") };
         let (a, b) = (shot_pos(&staff, o, 0, 0, 3), shot_pos(&staff, o, 0, 1, 3));
         assert_eq!(a.x, b.x);
         assert_eq!(a.y - o.y, o.y - b.y);
