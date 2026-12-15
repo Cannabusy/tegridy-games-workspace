@@ -69,6 +69,16 @@ backups; used once on 2026-12-11).
    with `/home/lotl/.lotl-signing.key` (ed25519; the key never leaves the VPS).
 5. **call_off**: on failure or cancel, removes the heads-up.
 
+Before the publish step replaces anything, it keeps a **rollback point** (Austin, 2026-12-15:
+preserve rollback builds and save backups): the running build (server, content, web,
+worlds.cfg, VERSION) in `~/rollback/<old commit>-<time>/` and every save in
+`~/backups/pre-release-<time>-<old commit>.tgz`; the five newest of each are kept. To roll
+back by hand on the VPS: `sudo systemctl stop lotl`, copy the rollback folder's files over
+`~/live/` (never `data/`), restore the matching `pre-release` saves if the newer build wrote
+saves the old one cannot read (a lower protocol reads newer fields as absent; see
+docs/protocol.md), then `sudo systemctl start lotl`. Launchers keep the newer client until a
+release with the older commit is published.
+
 Secrets: `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`. Every release restarts the server, and
 because of the build check every player must update through the launcher.
 
