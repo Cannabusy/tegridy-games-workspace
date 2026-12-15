@@ -3289,3 +3289,28 @@ code touched, no protocol bump. Branch `inv/pets`, cut from main 9fbfd3e.
   in basis points, eight decisions for the balancing audit, what could not be measured);
   gameplay.md's stale egg chance corrected; economy-config.md, README.md, roadmap.md and the
   S41 row in consolidated-requirements.md.
+
+## Protocol 107 equipment work: Shattered Veil and bugs B1-B3 (2026-12-15)
+
+Austin's approved equipment changes, part 1. Register S37. Branch `bal/equipment`.
+- **B1 piercing re-hits, fixed.** `world.rs`: each `Monster` keeps `struck_by`, the keys of
+  the last 8 piercing player bullets that struck it (`config::MON_PIERCE_MEMORY`);
+  `Volley::bullet_key` now mixes in the shot id. A piercing bullet skips a monster that holds
+  its key, so it strikes each monster once however many overlap. The `b < 3` limit is gone:
+  every bullet of a piercing volley pierces. `Volley::pierced` is used by chaining shots only.
+- **B2 Riftreaver shot count, fixed.** `item::fire_spec`: a pattern that lowers the shot count
+  scales its damage by the wielder's shots over `max(pattern shots, item::fewest_shots)`, the
+  fewest shots of any playable class that can wear the item. Riftreaver: 330% for three-blade
+  wielders, 110% for the Paladin (unchanged). Paradox and every other pattern unchanged.
+- **B3 guarded adds out of reach, refuted** by a test (12 Architect seeds, all 48 anchors shot
+  from open floor). `encounter_openings` unchanged.
+- **Shattered Veil.** `shot::Path::Wave` has `stagger` (`stagger_deg` in shots.json, editor
+  field): each bullet of a volley starts that much later in its weave, its swing growing in
+  over the first quarter period so it still leaves the muzzle (stagger 0 flies as before).
+  `ut-veil-wave`: `stagger_deg` 120, radius 0.22 to 0.5. Item stats unchanged.
+- **Tests**: new `crates/kernel/tests/equipment_fixes.rs` (6) and `tests/eq_common/mod.rs`
+  (shared arena helpers copied from `class_bench.rs`).
+- **Protocol**: `shot_pos` and `fire_spec` are shared rules the client predicts with, so this
+  needs a PROTOCOL bump when merged. Not bumped here (another branch owns protocol numbers).
+- **Docs**: combat-investigation.md (status under B1-B3), gameplay.md, class-benchmarks.md,
+  FINDINGS.md #25, roadmap.md, S37 row.

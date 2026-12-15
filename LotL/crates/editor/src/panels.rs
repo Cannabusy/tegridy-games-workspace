@@ -370,9 +370,12 @@ impl Edit {
             d.path = Path::of(kind);
         }
         match &mut d.path {
-            Path::Wave { amp_x100, period } => {
+            Path::Wave { amp_x100, period, stagger } => {
                 num!(ui, "Width", *amp_x100, (0, 1000), 5, 100, "tiles to each side");
                 num!(ui, "Period", *period, (2, 600), 1, 1, "ticks a weave");
+                let mut deg = (*stagger as u32 * 360 / 65536) as u16;
+                num!(ui, "Stagger", deg, (0, 359), 15, 1, "degrees later in the weave, each bullet");
+                *stagger = (deg as u32 * 65536 / 360) as u16;
                 ui.note("Every other bullet weaves the opposite way.", MUTE);
             }
             Path::Accel { x10, delay, cap_x10 } => {

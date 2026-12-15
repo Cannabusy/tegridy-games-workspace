@@ -379,7 +379,11 @@ fn unique(ids: &[&str], what: &str) -> Result<(), String> {
 fn read_shot(o: &Json) -> Result<ShotDef, String> {
     let path = o.get("path").cloned().unwrap_or(Json::Obj(vec![("kind".into(), Json::Str("straight".into()))]));
     let path = match one_of(&path, "kind", &PATH_NAMES, Some(0))? {
-        1 => Path::Wave { amp_x100: int(&path, "width", 100.0, None, (0, 1000))? as i32, period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16 },
+        1 => Path::Wave {
+            amp_x100: int(&path, "width", 100.0, None, (0, 1000))? as i32,
+            period: int(&path, "period_ticks", 1.0, None, (2, 600))? as u16,
+            stagger: (int(&path, "stagger_deg", 1.0, Some(0), (0, 359))? * 65536 / 360) as u16,
+        },
         2 => Path::Boomerang,
         3 => Path::Accel {
             x10: int(&path, "tiles_per_s2", 10.0, None, (-2000, 2000))? as i32,
@@ -776,6 +780,7 @@ fn read_set(o: &Json, items: &crate::itemdef::Registry, devices: &[&str]) -> Res
                     on: one_of(p, "on", &ON_NAMES, None).map_err(at)? as u8,
                     every: int(p, "every", 1.0, Some(1), (1, 50)).map_err(at)? as u8,
                     status,
+                    // An attack echo fires the weapon's own volley again: it leaves no device.
                     device: devices[find(devices, p, "device", "device").map_err(at)?].to_string(),
                     power_pct: int(p, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16,
                     cooldown_ticks: int(p, "cooldown_ticks", 1.0, Some(0), (0, 18_000)).map_err(at)? as u16,
@@ -1495,7 +1500,13 @@ impl Content {
                 .map(|d| {
                     let path = match d.path {
                         Path::Straight => obj(vec![("kind", s("straight"))]),
-                        Path::Wave { amp_x100, period } => obj(vec![("kind", s("wave")), ("width", n(amp_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))]),
+                        Path::Wave { amp_x100, period, stagger } => {
+                            let mut f = vec![("kind", s("wave")), ("width", n(amp_x100 as f64 / 100.0)), ("period_ticks", n(period as f64))];
+                            if stagger > 0 {
+                                f.push(("stagger_deg", n(((stagger as u32 * 360 + 32768) / 65536) as f64)));
+                            }
+                            obj(f)
+                        }
                         Path::Boomerang => obj(vec![("kind", s("boomerang"))]),
                         Path::Accel { x10, delay, cap_x10 } => {
                             let mut f = vec![("kind", s("accel")), ("tiles_per_s2", n(x10 as f64 / 10.0))];

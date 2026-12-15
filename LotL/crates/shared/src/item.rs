@@ -2626,7 +2626,14 @@ pub fn fire_spec(class_id: u8, worn_weapon: Gear) -> FireSpec {
     // wielder's shot count and spread and scales rate, damage and reach.
     let p = crate::itemdef::pattern_of(worn_weapon);
     let (shots, spread) = (p.and_then(|p| p.shots).unwrap_or(w.shots), p.and_then(|p| p.spread).unwrap_or(w.spread));
-    let (rate, dmg, range) = p.map_or((100, 100, 100), |p| (p.rate_pct as u32, p.damage_pct as u32, p.range_pct as u32));
+    let (rate, mut dmg, range) = p.map_or((100, 100, 100), |p| (p.rate_pct as u32, p.damage_pct as u32, p.range_pct as u32));
+    // A pattern that fires fewer shots than the wielder's own weapon (bug B2): its damage was
+    // set against the family's lightest wielder, so a wielder whose own volley has more shots
+    // keeps its volley's worth (Riftreaver: the Paladin's one slash is the measure, the Death
+    // Knight's, Warrior's and Samurai's three blades become one blade three times as heavy).
+    if let Some(ps) = p.and_then(|p| p.shots).filter(|&ps| ps < w.shots) {
+        dmg = dmg * w.shots as u32 / fewest_shots(worn_weapon).max(ps).max(1) as u32;
+    }
     FireSpec {
         shots: shots + twin as u8,
         spread: if twin && spread == 0 { (8 * 65536 / 360) as crate::fx::Angle } else { spread },
@@ -2636,6 +2643,12 @@ pub fn fire_spec(class_id: u8, worn_weapon: Gear) -> FireSpec {
         shot: p.and_then(|p| p.shot),
         dmg_pct: dmg,
     }
+}
+
+/// The fewest shots any playable class fires with this weapon's family in its own hands (its
+/// lightest wielder): what an item pattern's damage is measured against.
+pub fn fewest_shots(worn_weapon: Gear) -> u8 {
+    item(worn_weapon).map_or(1, |it| crate::class::PLAYABLE.iter().filter(|&&c| it.fits(c, WEAPON)).map(|&c| crate::class::wielded(c, worn_weapon).shots).min().unwrap_or(1))
 }
 
 /// An ability's mana cost and cooldown after the worn ability item's enchantments.

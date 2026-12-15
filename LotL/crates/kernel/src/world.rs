@@ -910,6 +910,9 @@ pub struct Monster {
     /// enemy row it was before the first.
     pub forms: u8,
     pub first_kind: u16,
+    /// The last piercing player bullets that struck it (`Volley::bullet_key`): a piercing
+    /// bullet strikes each monster once, however many it passes through at the same time.
+    pub struck_by: [u32; MON_PIERCE_MEMORY],
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -935,8 +938,8 @@ pub struct Volley {
     /// range enchantment. `far` is that stretch in tenths, for clients (see `VF_FAR_SHIFT`).
     pub life: u16,
     pub far: u8,
-    /// For piercing volleys: the last two monsters each of the first three bullets passed
-    /// through, so a bullet does not hit the same monster on every tick it overlaps it.
+    /// Chaining shots only (`V_CHAIN`): the monsters the chain has already struck. A
+    /// piercing bullet's memory is on the monsters it struck (`Monster::struck_by`).
     pub pierced: [u32; 6],
     /// A status effect its bullets give what they hit (`status::*`; `u8::MAX`: none), for
     /// this many tenths of a second.
@@ -963,7 +966,7 @@ pub const V_CHAIN: u8 = 0x20;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u16, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind, struck_by: [0; MON_PIERCE_MEMORY] };
         m.hp = m.max_hp(content);
         m
     }
@@ -1014,7 +1017,9 @@ pub fn party_hp_pct_at(n: usize, per: u32) -> u16 {
 impl Volley {
     /// A number for bullet `b` of this volley, the same every tick it lives.
     pub fn bullet_key(&self, b: u8) -> u32 {
-        let k = (self.start as u64) << 32 ^ (self.origin.x as u32 as u64) << 16 ^ self.origin.y as u32 as u64 ^ (self.base as u64) << 48 ^ (self.owner as u64) << 8 ^ b as u64;
+        // The shot type too, so a weapon volley and a cast fired from the same spot in the
+        // same tick are different bullets.
+        let k = (self.start as u64) << 32 ^ (self.origin.x as u32 as u64) << 16 ^ self.origin.y as u32 as u64 ^ (self.base as u64) << 48 ^ (self.owner as u64) << 8 ^ b as u64 ^ (self.shot as u64) << 22;
         (crate::rng::mix(k) >> 16) as u32 | 1
     }
 
@@ -3295,7 +3300,6 @@ impl World {
                 continue;
             }
             let mut live = v.live;
-            let mut pierced = v.pierced;
             for b in 0..v.count {
                 let bit = 1u64 << b;
                 if live & bit == 0 {
@@ -3352,15 +3356,17 @@ impl World {
                     });
                 } else {
                     let chained = v.flags & V_CHAIN != 0;
-                    let pierce = v.flags & V_PIERCE != 0 && b < 3 && !chained;
-                    let slot = 2 * b as usize % 6;
-                    let skip = if pierce { (pierced[slot], pierced[slot + 1]) } else { (NONE, NONE) };
+                    // Every bullet of a piercing volley pierces, and strikes each monster it
+                    // passes through once (bug B1: it used to remember only two, and only the
+                    // first three bullets pierced).
+                    let pierce = v.flags & V_PIERCE != 0 && !chained;
+                    let key = if pierce { v.bullet_key(b) } else { 0 };
                     let mons = &self.monsters;
                     self.mon_grid.query(min, max, |id| {
                         let m = &mons[id as usize];
                         // The query reaches far enough for a boss; each monster is tested at its own size.
                         let reach = sd.radius() + content.monster(m.kind).radius();
-                        if hit == NONE && id != skip.0 && id != skip.1 && !(chained && v.pierced.contains(&id)) && m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, reach) {
+                        if hit == NONE && !(pierce && m.struck_by.contains(&key)) && !(chained && v.pierced.contains(&id)) && m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, reach) {
                             hit = id;
                         }
                     });
@@ -3370,7 +3376,9 @@ impl World {
                     }
                     if hit != NONE {
                         if pierce {
-                            (pierced[slot], pierced[slot + 1]) = (hit, pierced[slot]);
+                            let m = &mut self.monsters[hit as usize];
+                            m.struck_by.rotate_right(1);
+                            m.struck_by[0] = key;
                         } else {
                             live &= !bit;
                         }
@@ -3431,7 +3439,6 @@ impl World {
             }
             self.stats.bullets += live.count_ones();
             self.volleys[i].live = live;
-            self.volleys[i].pierced = pierced;
             i += 1;
         }
         self.stats.volleys = self.volleys.len() as u32;

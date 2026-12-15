@@ -178,7 +178,7 @@ the last boss standing still), but lucky rolls should still make strong builds. 
 - **No PvP** (`PVP_ENABLED = false`): shots pass through players. The old 1v1 lock and PvP code
   sits behind the switch.
 - **Shot paths** (`shot::Path`, one pure function of the tick for server and client):
-  straight, wave, boomerang, accel (`tiles_per_s2`, optional `delay_ticks` and `speed_limit`:
+  straight, wave (`width`, `period_ticks`, optional `stagger_deg` per bullet), boomerang, accel (`tiles_per_s2`, optional `delay_ticks` and `speed_limit`:
   a top speed when speeding up, a floor when slowing), curve (`deg_per_s`, optional
   `delay_ticks` and `turn_ticks`, then straight on), loop (a figure of eight through the
   muzzle: `size`, `period_ticks`) and orbit (`radius`, `deg_per_s`). Old content flies exactly
@@ -193,6 +193,11 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   the master audit).
 - Every enemy bullet **pierces characters** (groups can't body-block boss fire); each bullet
   hurts each character once (`Character::pierced_by`).
+- A player's **piercing bullet strikes each enemy once**: each monster remembers the last 8
+  piercing bullets that struck it (`Monster::struck_by`, `config::MON_PIERCE_MEMORY`). Every
+  bullet of a piercing volley pierces. Before S37 (2026-12-15) a bullet remembered only two
+  monsters, so three overlapping enemies were struck every tick, and only a volley's first three
+  bullets pierced (bug B1, combat-investigation.md).
 - Firing from `item::fire_spec` (shots, spread, rate, range, pierce), ability cost/cooldown from
   `item::ability_cost` (the worn style's): shared by server and client prediction.
 - Weapon looks: `content/world.json` `weapon_fx` rules pick a shot by family, tier, enchantment
@@ -814,12 +819,20 @@ chaining and fans show less than they are worth in a crowd:
 | rifle-worldsplitter (Soldier) | One fast round that pierces enemies and armour; 45% rate, 170% damage | 103% | 105% |
 | bow-shattered-sky (Archer) | Five arrows in a wide fan at 80% each: best point blank, weak at range | 104% | 62% |
 | pistol-paradox (Sheriff) | One piercing round that flies out and comes back; 170% damage | 103% | 103% |
-| greatsword-riftreaver (Paladin) | One huge piercing cleave instead of three; 110% damage | 110% | 110% |
+| greatsword-riftreaver (Paladin) | One huge piercing cleave instead of three; 110% damage (330% for a three-blade wielder, S37) | 110% | 110% |
 | crossbow-voidstring (Archer) | The bolt jumps to two more enemies (60% each jump); 90% damage | 88% | 88% |
-| staff-staff-of-the-shattered-veil (Wizard) | Three bolts on wide waves at 75% each | 99% | 96% |
+| staff-staff-of-the-shattered-veil (Wizard) | Three bolts on wide waves at 75% each, a third of a period apart (S37) | 99% | 96% |
 | katana-thousand-cuts (Ninja) | Short cuts at 220% rate and 50% damage: more hits for on-hit effects | 95% | 97% |
 | dagger-riftfang (Rogue) | Two short blades that ignore armour, 50% each | 112% | 112% |
 | wand-wand-of-the-last-word (Priest) | One big piercing orb that starts slow and speeds up; 65% rate, 150% damage | 106% | 106% |
+
+Since S37 (2026-12-15): when a pattern lowers the shot count, its damage is scaled by the
+wielder's shots over the fewest any class that wears it fires (`item::fewest_shots`), so
+Riftreaver in a Death Knight's hands fires one blade at 330% (bug B2). A wave path may carry
+`stagger_deg`: each bullet of the volley starts that much later in its weave (its swing grows
+in over the first quarter period, so it still leaves the muzzle). The Shattered Veil uses 120
+with 0.5-tile bolts, so a lone target in front of it is always struck (S32 measured nothing
+at 2.5 tiles). The table above is the protocol 81 measurement.
 
 **Abilities and armour have their own effect** (a set of one in `world.json` `sets`, ids
 `effect-*`): Heart of the Incursion (warding aura every 2nd ability), Disc of Ra
