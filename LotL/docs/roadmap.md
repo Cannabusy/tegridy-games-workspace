@@ -259,10 +259,13 @@ the package and calculator rebuilt from one commit, then the final report to Aus
 **Protocol 107 review (Austin, 2026-12-14 evening): next development.** 7c72e19 is the
 pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public deploy. In order:
 1. Performance to 1,000 players a world: **done (S25)**, [performance-1000-report.md](performance-1000-report.md).
-2. Explicit loot configuration for danger 1-20 and the six unique identities (S26 on).
-3. Measurement tools and audit data for the 20 classes.
-4. Global Market design doc (design only).
-5. Dungeon work, resumed on its own branch once 1 and 2 are on main.
+2. Explicit loot configuration for danger 1-20 and the six unique identities: **done (S26,
+   S27)**, [loot-config.md](loot-config.md), [unique-rewards.md](unique-rewards.md). Names,
+   egg icons and package corrections: **done (S28-S30)**.
+3. Measurement tools and audit data for the 20 classes: **done (S32)**,
+   [class-benchmarks.md](class-benchmarks.md).
+4. Global Market design doc: **written (S31)**, [cross-world-market-requirements.md](cross-world-market-requirements.md); not built.
+5. Dungeon work: resumes on branch `dungeons/resume`, cut from main after 1-4.
 
 ## Planned (suggested order, not all approved by Austin)
 
