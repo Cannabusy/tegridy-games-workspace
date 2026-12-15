@@ -21,6 +21,12 @@ before and after every change; run `bots` against a server for anything touching
   (png, paint), `kernel` (exchange, nav), `client` (chat, audio).
 - Ignored helpers: `level_pace_report` (resident levels over 40 min, `--ignored --nocapture`),
   `dump_sounds`, `dump_mp3`.
+- `crates/kernel/tests/dungeon_runs.rs` `encounter_benchmarks_every_dungeon` (2026-12-15):
+  measured clears of every dungeon that opens directly, six standard parties, five seeds each,
+  CSVs to `LOTL_BENCH_OUT` (docs/encounter-benchmarks.md):
+  `LOTL_BENCH_OUT=/path cargo test --release -p lw-kernel --test dungeon_runs encounter_benchmarks_every_dungeon -- --ignored --nocapture`.
+- **Known flaky test**: `client` `audio::mixer::tests::music_fades_in_crossfades_and_falls_silent`
+  is timing-sensitive and can fail (rms 0) when the machine is loaded; it passes run alone.
 - `crates/kernel/tests/class_bench.rs` (Protocol 107 section 7, 2026-12-15): measured class
   benchmarks with a scripted controller. Two fast tests pin the harness (every playable class
   hurts a dummy and kills a wolf; a measurement repeats exactly). The measurement runs are

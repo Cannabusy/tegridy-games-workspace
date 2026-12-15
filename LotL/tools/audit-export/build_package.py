@@ -483,6 +483,13 @@ def main():
     # Stability pass outputs.
     for src, dst in [(LOTL / "docs" / "stability-pass-load-report.md", "stability_pass_load_report.md"), (LOTL / "docs" / "stability-pass-p2-investigation.md", "stability_pass_loot_investigation.md"), (LOTL / "docs" / "cross-world-market-requirements.md", "cross_world_market_requirements.md"), (manual / "proposed_changes_and_migrations.md", "proposed_changes_and_migrations.md"), (manual / "balancing_audit_data_needs.md", "balancing_audit_data_needs.md")]:
         shutil.copy(src, pkg / dst)
+    # Protocol 107 completion review reports (2026-12-15): the measurements and investigations
+    # the balancing audit reads, copied as written from docs/ at this commit.
+    rep = pkg / "reports"
+    rep.mkdir()
+    for f in ("unique-utility.md", "unique-rewards.md", "equipment-measurements.md", "combat-investigation.md", "pet-economy-investigation.md", "encounter-benchmarks.md", "loot-config.md", "firearm-names-register.md", "performance-1000-report.md", "class-benchmarks.md", "content-status.md", "economy-config.md"):
+        shutil.copy(LOTL / "docs" / f, rep / f)
+    shutil.copy(manual / "unresolved_decisions.md", pkg / "unresolved_decisions.md")
     if a.tests:
         lines = pathlib.Path(a.tests).read_text(encoding="utf-8", errors="replace").splitlines()
         res = [l for l in lines if l.startswith("test result:") or l.startswith("     Running ") or "FAILED" in l or "panicked" in l]
@@ -730,8 +737,7 @@ def main():
     missing += [
         {"section": "13 telemetry", "what": "No live economic telemetry", "why": "economy.tsv is on the VPS, which the build machine cannot reach; nothing was estimated", "fix": "copy economy.tsv and rerun with --telemetry"},
         {"section": "14 infrastructure", "what": "VPS specs and monthly cost", "why": "only 'Hostinger KVM 2, Boston' is recorded in the repo", "fix": "add the plan's CPU, RAM, bandwidth and price"},
-        {"section": "14 infrastructure", "what": "Networked load test", "why": "step times are measured (stability_pass_load_report.md, with p95); bytes out, snapshot gaps and memory under networked load are not", "fix": "the bots load test planned in ARCHITECTURE-SPEC 4b"},
-        {"section": "11 events", "what": "1 of 8 event bosses has no dungeon", "why": "Hollow Harvester's dungeon is not built (dungeon work frozen during the stability pass)", "fix": "dungeon work after the pass"},
+        {"section": "14 infrastructure", "what": "24-hour soak, two worlds on one machine, dungeons and transfers under load, production hardware", "why": "1,000 networked players a world were measured for 60 minutes on the build machine (reports/performance-1000-report.md); Austin accepted that milestone and deferred the rest", "fix": "run them on the intended hardware before production"},
         {"section": "12 monetization", "what": "No payment backend", "why": "gold packs exist as a table only; the server sells them only with --free-gold", "fix": "not authorized; listed as unimplemented"},
         {"section": "12 monetization", "what": "Membership, premium calendar, cash premium pass, cosmetic store", "why": "proposals only", "fix": "listed as unimplemented in store_config.json"},
         {"section": "9 gold", "what": "Daily-gold knob pays residents only", "why": "code finding 2 (calendar and admin telemetry were fixed in the stability pass)", "fix": "for Austin's decision; not changed here"},
@@ -740,6 +746,12 @@ def main():
     if bench_files:
         rows = sum(max(0, len((pkg / "class_benchmarks" / n).read_text(encoding="utf-8").splitlines()) - 1) for n in bench_files if n.endswith(".csv"))
         check("Measured class benchmarks included", True, f"class_benchmarks/: {len(bench_files)} files, {rows} CSV rows, every row labelled with how it was measured (kernel simulation, controller, seed); combat_benchmarks.csv stays the formula-based reference beside it")
+        enc = pkg / "class_benchmarks" / "encounter_clears_summary.csv"
+        if enc.exists():
+            got = {r["dungeon"] for r in csv.DictReader(open(enc, encoding="utf-8")) if r.get("dungeon")}
+            want = {d["dungeon_id"] for d in dungeons_out}
+            absent = sorted(x for x in want if x not in got)
+            check("Measured encounter benchmarks cover every dungeon that can be opened directly", all(x.startswith("abyss-") for x in absent), f"class_benchmarks/encounter_clears_summary.csv: {len(got)} dungeons measured; not measured: {', '.join(absent) or 'none'} (the Abyss stages open only when a realm collapses; reports/encounter-benchmarks.md)", absent)
         missing += [
             {"section": "5/6 combat and encounters", "what": "Measured benchmarks use a scripted controller, not human play", "why": "class_benchmarks/ is measured in the kernel with a fixed policy (and the resident brain for dungeon clears); no network; see class_benchmarks/notes.md for what is not measured", "fix": "player telemetry once a play test runs"},
         ]

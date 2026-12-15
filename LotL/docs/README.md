@@ -46,7 +46,7 @@ own docs; the final pass checked them for consistency.
 | [performance-1000-report.md](performance-1000-report.md) | 1,000 players a world (S25): what was profiled and changed, the measured hour, limits, and Austin's acceptance (24 h soak deferred, future tests) | server or kernel performance work |
 | [economy-config.md](economy-config.md) | Where every price, value and drop rate lives, so one can change without another | changing any economic number |
 | [cross-world-market-requirements.md](cross-world-market-requirements.md) | The global Market design (design only, not built) | any Market work |
-| [dungeon-branch-item-sources.md](dungeon-branch-item-sources.md) | Every loot row the dungeon branch added, with every other place the item drops | the source register or dungeon loot |
+| [encounter-benchmarks.md](encounter-benchmarks.md) | Measured clears of every dungeon (30 of 33) by six standard parties, five seeds each, resident brain controller | judging dungeon difficulty |
 | [dev-client.md](dev-client.md) | The dev client (`lotl-dev`): live knobs, boosts, projectile/enemy edits, realm/dungeon/player controls, `tuning.cfg` | changing balance live, or adding a knob |
 | [directive-2026-12-13.md](directive-2026-12-13.md) | Austin's full development directive: answers to the master audit, engineering rules, the 9-phase roadmap with acceptance criteria, the testing checklist | any class, combat, item, boss, economy or progression work |
 | [integration-review-2026-12-14.md](integration-review-2026-12-14.md) | Austin's phase 6-7 integration review: what must be finished and validated before phase 8, the status ladder for the audit | before any phase 6-8 work; before calling anything done |
@@ -63,7 +63,8 @@ files above say what is true now): [directive-2026-12-13.md](directive-2026-12-1
 the three integration reviews, [content-design-2026-12-14.md](content-design-2026-12-14.md),
 [equipment-review-2026-12-14.md](equipment-review-2026-12-14.md),
 [softcore-economy-directive-2026-12-14.md](softcore-economy-directive-2026-12-14.md),
-[stability-pass-load-report.md](stability-pass-load-report.md) (superseded for 1,000 players)
+[stability-pass-load-report.md](stability-pass-load-report.md) (superseded for 1,000 players),
+[dungeon-branch-item-sources.md](dungeon-branch-item-sources.md) (written on the branch before integration; the generated source register now covers its rows)
 and [stability-pass-p2-investigation.md](stability-pass-p2-investigation.md). The generated
 files ([content-status.md](content-status.md), [untiered-source-register.md](untiered-source-register.md))
 are current as of the commit they were generated from.

@@ -130,7 +130,7 @@ The five open questions of the stability review, and what the completion review 
    (`LootConfig::items`). Live: every row plain, as before. Candidate: the §3 profiles.
 4. **Exclusive items.** Every Untiered item has an acquisition class (§8). The six signature
    uniques are assigned boss-exclusive and **left the general pool: the only live probability
-   change** (below). Every other item stays where it is; 75 items whose class looks accidental
+   change** (below). Every other item stays where it is; 119 items whose class looks accidental (75 before the dungeon integration)
    are flagged with a proposed class in the register, proposals only.
 5. **Region, seasonal and megarare pools.** Supported, still none defined. Megarares and
    seasonal items get their finish one by one (the candidate leaves both plain until each is
@@ -222,9 +222,10 @@ other Forge recipe of an Untiered item stay as they are.
 --test source_register`, and the test fails when it is stale, so items added later appear). It
 lists all 177 definitions with id, key, name, class, and every source with its exact per-kill or
 per-run chance (general pool, dungeon table rows with their live and candidate finish, pools,
-recipes with how they are learnt, shop, battle pass, calendar), and flags 75 items with a
-proposed class: 61 general items that also have rows of their own on bosses only (proposed
-boss-exclusive) and 14 with rows of monsters that are not bosses (proposed dungeon). Proposals
+recipes with how they are learnt, shop, battle pass, calendar), and flags 119 items with a
+proposed class (after the danger 1-20 dungeons were integrated; 75 before): 94 general items
+that also have rows of their own on bosses only (proposed boss-exclusive) and 25 with rows of
+monsters that are not bosses (proposed dungeon). Proposals
 only; nothing moved. The audit package carries it as `untiered_source_register.csv`, `.json`
 and `.md`.
 

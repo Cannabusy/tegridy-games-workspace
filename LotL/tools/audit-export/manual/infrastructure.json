@@ -468,7 +468,7 @@
     }
   ],
   "latest_status": {
-    "value": "1,000 players a world measured within the Protocol 107 budgets: networked 120 s steps at 100-1,000 players and a 60-minute run at 1,000 (mean 5.05 ms, P95 9.75, P99 12.25, max 33.5, 1 missed deadline in 107,160 ticks, memory flat at 298 MB). 24-hour soak not run.",
+    "value": "1,000 players a world measured within the Protocol 107 budgets: networked 120 s steps at 100-1,000 players and a 60-minute run at 1,000 (mean 5.05 ms, P95 9.75, P99 12.25, max 33.5, 1 missed deadline in 107,160 ticks, memory flat at 298 MB). Accepted by Austin (Protocol 107 completion review section 1, 2026-12-15). 24-hour soak deferred, not waived: required before production, with two 1,000-player worlds on one machine, dungeons and transfers under load, and the intended hardware.",
     "kind": "measured",
     "source": "docs/performance-1000-report.md"
   },

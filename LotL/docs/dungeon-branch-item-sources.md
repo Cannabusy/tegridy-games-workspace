@@ -1,5 +1,9 @@
 # Dungeon branch item sources (for the section 4 source register)
 
+> **Historical (2026-12-15).** Written on the branch before it was integrated into `main`. The
+> generated [untiered-source-register.md](untiered-source-register.md) and the audit package's
+> `untiered_source_register.*` and `loot_tables.json` now cover every row listed here.
+
 Generated from `dungeons/resume` against main 9fbfd3e by the dungeon thread. Every loot row the
 branch dungeons add, with every other place on the branch where the same item drops or is
 crafted. Drop odds are the rows as written (per 1,000 boss kills); no existing row was changed.

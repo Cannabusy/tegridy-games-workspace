@@ -62,6 +62,17 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
+**Content freeze (Austin, 2026-12-15, from the integrated commit).** The Protocol 107
+corrections and the danger 1-20 dungeons are integrated into `main` (protocol 119) and the
+audit package and drop calculator are rebuilt from that one commit. **No new content** (items,
+enemies, dungeons, sets, mechanics) until the consolidated balancing and economic audit
+finishes; fixes found by the audit and Austin's decisions on it are the only changes. No price,
+drop rate or monetization is final and nothing is deployed publicly until he approves. The open
+decisions are in `tools/audit-export/manual/unresolved_decisions.md` (the package's
+`unresolved_decisions.md`).
+
+The text below is the earlier plan, kept for its history.
+
 **Austin's directive (2026-12-13)**: [directive-2026-12-13.md](directive-2026-12-13.md) answers
 the master audit (Claude Doc https://claude.ai/artifact/4LL2jBvshPttCiWQXvE8Qu) and sets this
 order. Shared systems first, one implementation per mechanic, a vertical slice before any mass

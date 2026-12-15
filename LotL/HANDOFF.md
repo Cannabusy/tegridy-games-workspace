@@ -3665,3 +3665,34 @@ Mage -15.9%, Priest -16.5%. Classification: intended behaviour seen through a ha
   tables, proposal 1, section 7), class-benchmarks.md (Limits), world.md (the ordinary leash),
   roadmap.md, README.md.
 - **Protocol**: not bumped (tests and docs only).
+
+## Protocol 107 completion: integration, regression, audit package and content freeze (2026-12-15)
+
+Austin's directive of 2026-12-15 07:39 UTC: finish the main corrections, integrate both
+branches, run the full regression, regenerate the package and calculator from one integrated
+commit with no stale branch data, then freeze new content for the consolidated audit.
+
+- **Integrated `main`**: the main corrections (S33 firearm names, S34 no Market category
+  limits, S35-S39 equipment, S38/S42 loot configuration and candidate, S40 combat
+  investigation, S41 pet economy, S43 the six uniques) merged with `dungeons/resume` at
+  601299b (danger 1-20 dungeons, the Hollow Fields, Forge Plans 18-28); protocol 119; the
+  Untiered source register regenerated (119 proposed classes, was 75).
+- **Re-measured on the integrated commit**: `class_bench.rs` (all seven measurements), the six
+  uniques (`unique_utility.rs`), the Event Horizon lead (a harness leash, not the staff; section
+  above), and a new measurement of every dungeon's clears
+  (`dungeon_runs.rs` `encounter_benchmarks_every_dungeon`, docs/encounter-benchmarks.md: 30 of
+  33; Convergence 1 of 30, Demon Pit 50%, the rest 67-100%).
+- **Docs**: docs/README.md now says what is current and lists the historical records;
+  performance-1000-report.md carries Austin's section 1 acceptance (24 h soak deferred, future
+  test scope); unique-rewards.md describes the Architect's Echo as built; loot-config.md and
+  the register counts updated; dungeon-branch-item-sources.md marked historical;
+  testing-and-tools.md lists the encounter benchmark and the known flaky audio test.
+- **Audit package** (`tools/audit-export`): adds `reports/` (the completion review reports, as
+  written at the commit) and `unresolved_decisions.md`; FINDINGS 23 and 24 updated, 27-30 added;
+  stale "missing" entries replaced (networked load is measured; the Hollow Fields exist); a
+  validation check that the encounter benchmarks cover every directly opened dungeon;
+  balancing_audit_data_needs.md and infrastructure.json brought up to date.
+- **Content freeze** from this commit (roadmap.md "In progress"): no new items, enemies,
+  dungeons, sets or mechanics until the consolidated audit; no final prices, drop rates or
+  monetization; no public deploy.
+- **Protocol**: not bumped by this round (docs, tests and tools).
