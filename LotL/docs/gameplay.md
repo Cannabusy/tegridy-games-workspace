@@ -1134,6 +1134,20 @@ character back. The character is marked converted (`Character.converted`, saved 
 a softcore character from the start is `soft=1`) so permadeath-only records can leave it out;
 its items are untouched.
 
+**Checked on the server, and dated (S47, 2026-12-15; FINDINGS 9).** The client offers the
+conversion only while standing by the Fatekeeper (`client/src/insurance.rs` `near`: alive, in
+Pocket Dim, within `town::STATION_REACH`, 2 tiles, of `town::INSURANCE`). The server now
+holds the request to that same rule on its own position (`World::at_fatekeeper`;
+`kernel/src/modes.rs`); before, anywhere in Pocket Dim or the hideout passed. A refusal
+changes nothing and is told to the player as a notice line with its reason
+(`ModeRefusal`: not standing by the Fatekeeper; already Softcore, no way back; dead; not a
+player). Each conversion goes into the character's **mode history** (`World::mode_history`,
+saved as `modes=day:tick:from:to:place:x:y` entries joined by `;`, modes `P`/`S`, place 1 the
+Fatekeeper, x/y in whole tiles; the day is UTC days since 1970) and into the server's admin
+log (`data/admin.log`, a `mode` line with the account, class, level and the entry). Characters
+converted before S47 keep `soft=2` and have no entry. The save is asked for at once. Nothing
+on the wire changed (the refusal is an ordinary chat notice), so no protocol bump.
+
 **Indicators.** Character cards say "Level N - Permadeath/Softcore" (seen on screen). Pointing
 at another player shows their mode over their name and title (`S_TITLES` now lists everyone
 online with a mode byte; not seen on screen with two clients). The agent's window shows the

@@ -54,6 +54,10 @@ pub mod devices;
 #[path = "econ.rs"]
 pub mod econ;
 
+/// Character modes: the Fatekeeper's conversion, checked on the server, and its history.
+#[path = "modes.rs"]
+pub mod modes;
+
 pub const NONE: u32 = u32::MAX;
 /// The owner of a bag anyone may open: what a permadeath leaves where the character fell.
 pub const PUBLIC: u32 = u32::MAX - 1;
@@ -1269,6 +1273,9 @@ pub struct World {
     /// (forged, re-enchanted: it is worth more now) is no longer covered; `prune_insured`
     /// drops such entries.
     pub insured: Vec<Vec<Gear>>,
+    /// Each character's mode changes, oldest first (`modes`; saved as `modes=`). By id;
+    /// missing: none.
+    pub mode_history: Vec<Vec<modes::ModeChange>>,
     /// The tick each character last went offline (their Market offers pause after days away).
     pub away_since: Vec<i64>,
     /// What each character last looked up on the exchange.
@@ -1714,6 +1721,7 @@ impl World {
             vaults: Vec::new(),
             inst: copies::Instances::default(),
             insured: Vec::new(),
+            mode_history: Vec::new(),
             away_since: Vec::new(),
             watching: Vec::new(),
             ledger: Ledger::default(),
@@ -2140,26 +2148,6 @@ impl World {
         // On disk now: a crash before the next timed save must not bring the pack back.
         self.save_soon = true;
     }
-
-    /// The Fatekeeper's conversion: a permadeath character becomes softcore, in Pocket
-    /// Dim, once and for good. There is no way back. The character is marked as converted
-    /// (saved with it) so it never counts for permadeath-only records; its items are untouched.
-    pub fn switch_mode(&mut self, id: u32) -> bool {
-        let c = &self.chars[id as usize];
-        if c.kind != Kind::Visitor || !c.alive() || !self.in_town(c.pos) || c.soft {
-            return false;
-        }
-        let c = &mut self.chars[id as usize];
-        (c.soft, c.converted) = (true, true);
-        c.inv_rev += 1;
-        true
-    }
-
-    /// Whether `id` was converted from permadeath (it can never go back).
-    pub fn mode_swapped(&self, id: u32) -> bool {
-        self.chars.get(id as usize).is_some_and(|c| c.converted)
-    }
-
 
     /// A permadeath (Austin, 2026-12-14 22:03 UTC): everything worn and carried (pack, coins,
     /// quick slots) is destroyed for good in the same step; nothing is left on the ground. The

@@ -3729,3 +3729,18 @@ are the approved corrections only (fishing rolls, mode-conversion location check
   the glade's centre), 3093 and 3310 and `kernel/src/dormancy.rs` 213 (a roamer's stroll:
   always exactly 2 tiles), 5133 (the Abyss entrance spread: always 2 tiles). Fixing them moves
   spawns, sites and monsters (determinism pins may change); listed for the integrator.
+- **Mode conversion, server-authoritative** (FINDINGS 9, approved): `World::switch_mode`
+  (moved to `kernel/src/modes.rs`) now returns `Result<ModeChange, ModeRefusal>` and holds the
+  request to the client's own rule, standing by the Fatekeeper in Pocket Dim within
+  `STATION_REACH` (`World::at_fatekeeper`); before, anywhere in Pocket Dim or the hideout
+  passed. Refusals (not at the Fatekeeper, already Softcore, dead, not a player) change nothing
+  and reach the player as a chat notice (server `Cmd::Action` for `ACT_MODE`). Each conversion
+  is pushed to `World::mode_history` (UTC day from `World::today`, tick, from, to, place, tile
+  x/y), saved as `modes=` (`modes::save_history`/`load_history`; a damaged entry is skipped),
+  written to `data/admin.log` as a `mode` line, and asks for a save at once. Old saves load with
+  no history (`soft=2` still marks a converted one). Tests: `kernel/tests/modes.rs` (three),
+  server `a_conversion_history_is_saved_and_old_saves_load_without_one`; `workshop.rs` and
+  `integration.rs` now convert at the Fatekeeper. **Protocol not bumped**: no wire field
+  changed (the refusal is an ordinary notice; the save field is additive and an older server
+  keeps it as an unknown field). Docs: gameplay.md "Conversion", social-and-admin.md,
+  architecture.md "Saving", FINDINGS 9.
