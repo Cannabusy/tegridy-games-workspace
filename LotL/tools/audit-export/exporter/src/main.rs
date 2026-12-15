@@ -940,7 +940,7 @@ fn main() {
             "shop" => obj!{"potion" => town::SHOP_POTION_PRICE, "tincture" => town::SHOP_TINCTURE_PRICE, "recall" => town::SHOP_RECALL_PRICE, "gear" => "2x reference price rounded up to 100, never untiered", "keys" => "1.5x key price rounded up to 50", "bank_expansion" => town::VAULT_UPGRADE_PRICE * 3 / 2, "never_buys" => true},
             "gold_packs" => J::A(town::GOLD_PACKS.iter().map(|p| obj!{"name" => p.name, "price_usd_cents" => p.cents, "gold" => p.gold, "gold_per_usd" => p.gold as f64 * 100.0 / p.cents as f64, "badge" => p.badge}).collect()),
             "bank" => obj!{"start_slots" => town::VAULT_START, "step" => town::VAULT_STEP, "max" => town::VAULT_MAX, "upgrade_price" => town::VAULT_UPGRADE_PRICE},
-            "market" => obj!{"offer_slots" => town::OFFER_SLOTS, "tax_pct" => town::EXCHANGE_TAX_PCT, "tax_cap_per_item" => town::EXCHANGE_TAX_CAP, "max_price" => town::MAX_PRICE, "max_qty" => town::MAX_QTY},
+            "market" => obj!{"offer_slots" => town::OFFER_SLOTS, "tax_pct" => town::EXCHANGE_TAX_PCT, "tax_cap_per_item" => town::EXCHANGE_TAX_CAP, "max_price" => town::MAX_PRICE, "value_cap_default_worths" => town::VALUE_CAP, "max_qty" => town::MAX_QTY},
             "insurance_pct" => town::INSURANCE_PCT, "gold_scale_old_saves" => town::GOLD_SCALE,
             "battle_pass" => obj!{"tiers" => journey::PASS_TIERS, "points_per_tier" => journey::PASS_STEP, "premium_price_gold" => journey::PASS_PRICE},
             "gold_pouch" => obj!{"odds_one_in" => item::GOLD_POUCH_ODDS, "min" => item::GOLD_POUCH_MIN, "max" => item::GOLD_POUCH_MAX},

@@ -1,0 +1,117 @@
+# Market normalization review (S48, 2026-12-15)
+
+Austin's Economy Architecture directive (2026-12-15), "Market normalization": review the
+behaviour that removes both rarity and enchantments when equipment is listed; evaluate the
+alternative that keeps identity, tier and rarity and removes only enchantments, with a
+separate order book per rarity and no enchantment-specific listings; keep direct trading of
+enchanted equipment; and report migration, UI, save compatibility and escrow **before** any
+change. **Nothing was changed.** This is the report. No prototype was built: the change
+touches the Offer handler, restore, collect, the guide file and the client's sell screen
+together, so a switch would not be isolated or cheap (see "Size of the change").
+
+References are `file:line` at commit S48 (protocol 120); symbols are given too, since lines move.
+
+## 1. What happens today
+
+| Step | Where | What it does |
+|---|---|---|
+| The listing code | `crates/shared/src/town.rs:403` `town::plain` | Gear becomes `item::plain_gear`; a material stack its stackable code; ores, ingots and fish the item itself; anything else as is |
+| Stripping | `crates/shared/src/item.rs:1103` `item::plain_gear` | Keeps the base id (design), the weapon variant and the tier byte (`EXT_MASK`); drops the rarity bits (bits 8-9 and 32) and every enchantment |
+| A sell offer | `crates/kernel/src/world.rs:6191` `Command::Offer`, `:6199` | The code is made plain first; `:6257` any pack item whose plain code matches will do; `:6261` the one offered first, then the lowest rarity; the item is taken out of the pack (escrow) and **its rarity, enchantments and instance id are gone** |
+| The book | `crates/kernel/src/exchange.rs` `Exchange::place`, `books: BTreeMap<u64, Book>` | One book per plain code: every rarity of a design trades in one book at one price |
+| A buy offer | same handler | Buys the plain code; what is collected is a plain (Common, unenchanted) piece |
+| Collecting | `crates/kernel/src/world.rs:6277` `Command::Collect`, `:6315` | The plain code goes into the pack; `copies.rs:267` `settle_instances` gives it a new instance id |
+| Guide prices | `world.rs:6386` `restore_guides`, `exchange.rs:364` | One guide per plain code; `guides.tsv` keys are plain codes |
+| A restart | `exchange.rs:391` `Exchange::restore` (`plain(o.code)`), `world.rs:2301`, `:2339` `pay_out_offer` | A saved offer is read back under its plain code; an offer paid out returns plain pieces |
+| Saves | `exchange.rs:534` `offer_text` | `code:buy:qty:done:price:value:gold:items:aborted`, the code as decimal u64 |
+| Client | `crates/client/src/trade.rs:415` `sell_from_pack`, `:1040` sell list, `:73` held count, `:1187` the warning "Enchantments are wiped when listed." | The client lists the plain code and warns when the pack holds an enchanted copy |
+| Direct trades | `crates/kernel/src/barter.rs` `barter_finish` | The full `Gear` changes hands: rarity and enchantments kept (not affected by any of this) |
+
+**Found while reviewing (not changed, reported):** residents price their listings by the item
+they list, not by what the listing is. `brain.rs:721` asks `Senses::price` (`world.rs:6694`,
+`World::guide`) for the pack item's own code; the Market keeps guides only for plain codes,
+so an enchanted copy falls back to its own stock worth, rarity included (Legendary 20x,
+Divine 100x, unique x3). The listing itself is plain. So a resident's Legendary-rolled sword
+is listed as a plain sword at twenty times the plain guide, where no player will buy it, and
+holds one of the resident's offer slots. It changes no player's price and creates no value;
+it does make resident supply of rare-rolled drops effectively absent. Under the alternative
+below this mismatch disappears (the listing would carry the rarity the price assumes). Today
+it could be fixed on its own by pricing `town::plain(code)`; that is a live change to resident
+behaviour and is left for Austin.
+
+## 2. The proposed alternative
+
+Keep the design (identity), tier (and weapon variant) and **rarity**; strip **only**
+enchantments. One order book per (design, variant, tier byte, rarity): five books per design
+(Common, Uncommon, Rare, Legendary, Divine). No listing ever names an enchantment. Direct
+trading of enchanted equipment stays exactly as it is.
+
+Mechanically it is one new function, `town::listing(code)`, which is `plain_gear(g)` with the
+rarity bits put back (`(g & (3 << 8 | 1 << 32))`), used everywhere `town::plain` is used for
+gear today. Because `Exchange` keys books and guides by the code, separate books per rarity
+follow with no change to the matching engine.
+
+### What changes for each part
+
+| Part | Today | Proposed | Work |
+|---|---|---|---|
+| Listing code | design + variant + tier byte | + rarity bits | `town::listing`; every gear `town::plain` call site above (kernel 6, client 4, server tests 1) |
+| Books | one per design | one per design and rarity (x5) | none in `exchange.rs`; the board shows up to five rows per design |
+| Matching | any rarity of a design fills | only the same rarity fills; a buyer wanting "Rare or better" places separate offers | none |
+| "Any of this item will do" (`world.rs:6257`) | lowest rarity first | the same rarity, unenchanted copies first (so a player who has two keeps the enchanted one) | sort key |
+| Escrow | the item is taken and its enchantments destroyed | the same: the offer holds a count of one code, so enchantments are still destroyed at listing; rarity is kept in the code | none |
+| What a buyer collects | a Common piece | a piece of the listed rarity, unenchanted, with a new instance id | none |
+| Guide prices | one per design | one per design and rarity; a rarity's initial guide is the design's guide times `RARITY_PRICE_PCT` (`pricing::initial_guide` already does this for a rarity code) | none in pricing; `guides.tsv` gains rows |
+| Tax | 2% per item, capped at 5M per item | the same; dearer rarities reach the cap sooner | none (a decision whether the cap should stay) |
+| Residents | list rare drops plain at their rarity's price (finding above) | list them in their rarity's book at that price, which is consistent | none |
+| Instance ids | end at listing, new at collect | the same | none |
+| Direct trades | full item | full item | none |
+
+### Save compatibility and migration
+
+- **No data migration is needed.** Every saved offer today holds a plain code, which is
+  rarity 0: under the new rule it is the Common book's offer, and that is what its escrow
+  holds (the rarity was destroyed when it was listed). Buy offers for a plain code buy
+  Common pieces, as they did.
+- `guides.tsv` rows are plain codes: they become the Common book's guide, unchanged.
+- **Offer restoration** must use `town::listing` in `Exchange::restore` (`exchange.rs:391`),
+  `World::restore_trade` (`world.rs:2301`), `pay_out_offer` (`world.rs:2339`) and
+  `restore_guides` (`world.rs:6386`); with `town::plain` left in any of them, a Rare offer
+  would be read back as Common after a restart (a silent loss). The persist audit test
+  (`server/src/persist.rs:391`) must list one code per rarity.
+- **Rollback** (Austin keeps rollback builds): a build from before the change reads a Rare
+  offer's code through `town::plain` and puts it in the Common book. Nothing is lost from the
+  ledger, but the rarity of every listed piece is. So either the change ships with a note that
+  rolling back past it strips listed rarities, or the rollback build first gets the same
+  `restore` change (a point release that only reads rarity listings).
+- No wire change: codes are already full 64-bit `Gear` values on the wire (`TradeReq.code`,
+  `QuoteRec.code`, `OfferRec.code`). A shared-rule change, so a protocol bump.
+
+### UI implications
+
+- The Market search and the sell list (`trade.rs:1040`) show one row per rarity a player
+  holds; the buy screen needs a rarity picker (five chips, coloured like the item frames) and
+  shows that rarity's guide, last price and book.
+- The warning `trade.rs:1187` becomes "Enchantments are wiped when listed; rarity is kept."
+- Offer slots and the board show the rarity frame colour.
+- Selling: `sell_from_pack` lists the clicked piece's rarity; "All" counts only that rarity.
+
+### Size of the change and why no prototype
+
+About 12 call sites across kernel, client and server, one new shared function, the client's
+rarity picker, the board's rows, and tests (one per rarity book, restore round trip, rollback
+behaviour, resident listings). A switch that is off by default would have to thread through
+restore and collect and the guide file, so an "off" world could still meet rarity-keyed
+offers written by an "on" world. That is not isolated, so no prototype is built until Austin
+decides.
+
+## 3. Decisions for Austin
+
+1. **Adopt rarity-keyed books?** The figure that decides it: how much rarity is worth. At
+   today's stock values a Legendary piece is reckoned at 20x and a Divine at 100x its plain
+   worth (`town::RARITY_PRICE_PCT`), and all of that is destroyed by listing today; players
+   who want to sell a rolled piece must barter.
+2. **If adopted: the rollback note or a reader-only point release** (above).
+3. **The resident pricing mismatch** (section 1): fix on its own now (price the plain code),
+   or let the new books fix it.
+4. **The 5M tax cap per item**: with rarity books, Divine pieces trade far above it.

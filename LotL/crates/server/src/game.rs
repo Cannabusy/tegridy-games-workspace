@@ -121,6 +121,9 @@ pub struct Config {
     /// (`loot::CANDIDATE`, Austin's Protocol 107 completion review §2-3) instead of the live
     /// one. Off by default: for balancing tests on a test server only, never a public world.
     pub loot_candidate: bool,
+    /// `--guide-unbounded`: the Market's guide prices drift without their band of a quarter to
+    /// four times the initial guide (`Exchange::guide_unbounded`, S48 candidate). Off by default.
+    pub guide_unbounded: bool,
     pub data: std::path::PathBuf,
     /// The world list players are shown, and which entry this server is.
     pub worlds: Vec<WorldEntry>,
@@ -191,6 +194,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if cfg.loot_candidate {
         h.world.loot = &lw_kernel::loot::CANDIDATE;
         println!("  loot: {} (--loot-candidate: experimental, not for a public world)", h.world.loot.name);
+    }
+    if cfg.guide_unbounded {
+        h.world.exchange.guide_unbounded = true;
+        println!("  market: guide prices unbounded (--guide-unbounded: experimental)");
     }
     // Live tuning and projectile/enemy edits from the dev client (`dev.rs`), kept on disk.
     let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone());
@@ -299,6 +306,20 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let econ_log = persist::appender(econ_path);
     if econ_new {
         let _ = econ_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::econ::COLUMNS.join("\t")));
+    }
+    // The residents' economy (`lw_kernel::world::watch`, S48): one line every ten minutes, apart
+    // from the players' modes; and the abuse signals, each as it is raised. Logging only.
+    let res_path = cfg.data.join("economy-residents.tsv");
+    let res_new = !res_path.exists();
+    let res_log = persist::appender(res_path);
+    if res_new {
+        let _ = res_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::watch::RESIDENT_COLUMNS.join("\t")));
+    }
+    let abuse_path = cfg.data.join("abuse.tsv");
+    let abuse_new = !abuse_path.exists();
+    let abuse_log = persist::appender(abuse_path);
+    if abuse_new {
+        let _ = abuse_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::watch::FLAG_COLUMNS.join("\t")));
     }
     // The Market's history (`market_log`): every trade, and each hour's prices.
     let trades_path = cfg.data.join("market-trades.tsv");
@@ -930,6 +951,15 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
         if h.world.tick % (TICK_HZ * 600) == 0 && h.world.tick > 0 {
             let _ = econ_log.send(h.world.econ.lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ), h.world.gear_held()));
+            let _ = res_log.send(h.world.watch_report(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ)));
+        }
+        if h.world.tick % TICK_HZ == 0 && !h.world.watch.flags.is_empty() {
+            let unix = unix_now();
+            let world = &h.world;
+            let name = |c: u32| owners.of.get(&c).cloned().unwrap_or_else(|| if world.chars.get(c as usize).is_some_and(|ch| ch.kind == Kind::Resident) { format!("resident:{c}") } else { format!("char:{c}") });
+            let text: String = world.watch.flags.iter().map(|f| lw_kernel::world::watch::flag_line(f, unix, name)).collect();
+            h.world.watch.flags.clear();
+            let _ = abuse_log.send(text);
         }
         if h.world.tick % TICK_HZ == 0 && !h.world.inst.events.is_empty() {
             let events = std::mem::take(&mut h.world.inst.events);

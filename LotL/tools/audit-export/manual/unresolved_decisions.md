@@ -93,3 +93,21 @@ line hold the method and the full tables (in `reports/` unless another file is n
   a human time.
 - The three Abyss stages open only when a realm collapses and are not in the encounter
   benchmark.
+
+## Economy architecture (S48, 2026-12-15)
+
+- **E1. Default-worth cap**: `town::VALUE_CAP` (2B) still clips default worths (a Divine
+  unique T10 weapon is 27B uncapped). Lifting it changes Shop prices, insurance and residents'
+  listing prices; the Market's price limit is already technical (`MAX_PRICE` raised).
+- **E2. Guide band**: keep the 1/4..4x band or run `--guide-unbounded` (candidate, off). Unit
+  test: after trades at 50,000 the unbounded guide follows, the live one stays at 4x the default.
+- **E3. Plain listings**: adopt the `town::listing` proposal (keep rarity in the code) or not,
+  and how to handle a rollback (`reports/market-normalization-review.md`).
+- **E4. Residents' listing prices** for enchanted gear (rarity-inflated guide on a plain
+  listing) and whether residents buy at all, with what gold
+  (`reports/gold-generation-model.md`, options 1-3).
+- **E5. Gold issuance by stage**: free time-gated gold is 46,000 a day, flat; it is above the
+  beginner target and below late, endgame and exceptional targets for anyone playing more than
+  about an hour a day. Kill gold and NPC selling do not exist.
+- **E6. Abuse thresholds** (`watch::THRESHOLDS`, provisional) and chargeback policy
+  (`reports/monetization-architecture.md`).

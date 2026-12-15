@@ -132,7 +132,11 @@ fn extremes_hold() {
                 1,
             );
         }
-        // Every free offer slot: buys at the highest price and quantity the Market takes.
+        // Every free offer slot: buys at the highest price the Market takes. Since S48
+        // (2026-12-15) `MAX_PRICE` x `MAX_QTY` is the whole 64-bit range, so the quantity is
+        // what lets every account escrow all twelve slots at that price.
+        let qty = (i64::MAX / 32 / town::OFFER_SLOTS as i64 / town::MAX_PRICE) as u32;
+        assert!(qty > 0 && qty <= town::MAX_QTY);
         for slot in 0..town::OFFER_SLOTS as u8 {
             w.command(
                 id,
@@ -140,7 +144,7 @@ fn extremes_hold() {
                     slot,
                     code: town::stackable(slot as usize % 3),
                     buy: true,
-                    qty: town::MAX_QTY,
+                    qty,
                     price: town::MAX_PRICE,
                 },
             );

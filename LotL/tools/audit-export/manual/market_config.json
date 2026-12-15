@@ -55,7 +55,8 @@
       "crates/shared/src/town.rs::plain",
       "crates/kernel/src/world.rs::World::trade (Command::Offer)",
       "crates/kernel/src/copies.rs"
-    ]
+    ],
+    "review": "docs/market-normalization-review.md (S48): report and proposal only; normalization unchanged."
   },
   "item_standardization": "Every listing of a thing has the same code (town::plain), so all offers for it are fungible and share one book; Exchange::restore also re-plains codes from saves.",
   "item_standardization_refs": [
@@ -65,11 +66,13 @@
   "price_precision": {
     "unit": "whole gold per item, i64 in the kernel; u64 on the wire since protocol 107 (TradeReq.price, OfferRec.price, quote bid/ask/last/guide)",
     "min": 1,
-    "max": 2000000000,
+    "max": 922337203685477,
     "refs": [
       "crates/shared/src/town.rs::MAX_PRICE",
-      "crates/protocol/src/trade.rs::TradeReq"
-    ]
+      "crates/protocol/src/trade.rs::TradeReq",
+      "crates/kernel/tests/economic_integrity.rs::the_price_limit_is_technical_and_checked"
+    ],
+    "max_note": "S48, 2026-12-15 (Economy Architecture directive): MAX_PRICE raised from 2,000,000,000 to i64::MAX / MAX_QTY, the largest price whose total for a full offer fits in 64-bit gold (protocol 120). The 2B value was a leftover of the old 32-bit wire. Offer totals use checked_mul; tax and trade totals saturate. Default worths keep the old 2B cap as town::VALUE_CAP. A world rolled back to protocol 119 reads offers above 2B as closed and refunds them."
   },
   "max_qty": {
     "value": 10000,
@@ -238,7 +241,15 @@
       "crates/kernel/src/world.rs::World::restore_guides",
       "crates/shared/src/tune.rs::KNOBS (drift_secs)"
     ],
-    "docs_check": "economy.md: 'each trade pulls it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more waiting and 1/50 back toward the default, clamped 1/4..4x' - matches, except the clamp applies only in drift."
+    "docs_check": "economy.md: 'each trade pulls it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more waiting and 1/50 back toward the default, clamped 1/4..4x' - matches, except the clamp applies only in drift.",
+    "s48_update": {
+      "guide_never_limits_player_prices": "No guide-based clamp exists on asks or bids (kernel, server, client, barter); test guide_prices_never_limit_player_prices sells at 1 gold and at 100x the guide.",
+      "guide_band": "The guide's 1/4..4x band around the default stays live; --guide-unbounded (server flag, off by default) removes it (Exchange::guide_unbounded, candidate).",
+      "guide_overrides": "items.json rows may set \"guide\" (1..MAX_PRICE): the Market's initial guide only. No row sets one.",
+      "trade_history": "Exchange::history per code: trades, units, gold (i128), low, high, last (pricing::TradeStats); in memory, market-prices.tsv is the lasting copy.",
+      "pricing_layers": "crates/shared/src/pricing.rs (base value, equipment value, initial guide, NPC purchase price, NPC sell value = none, valuation inputs)",
+      "source": "S48, 2026-12-15 (Economy Architecture directive)"
+    }
   },
   "circulating_supply_tracking": {
     "gold": "World::money_supply() = gold_minted - gold_burned; World::audit proves it equals holdings. Not written to disk.",

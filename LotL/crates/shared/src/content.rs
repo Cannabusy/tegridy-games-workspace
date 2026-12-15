@@ -1167,6 +1167,7 @@ impl Content {
         crate::itemdef::use_names(&items);
         crate::itemdef::use_stats(&items);
         crate::itemdef::use_values(&items);
+        crate::itemdef::use_guides(&items);
         crate::itemdef::use_patterns(&items, &shot_ids)?;
         // Loot pools, and where each is rolled (`loot::Pool`, `loot::PoolRoll`).
         let pools = each("world.json", world.get("loot_pools").unwrap_or(&Json::Null), |o| read_pool(o, &items))?;

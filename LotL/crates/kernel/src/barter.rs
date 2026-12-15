@@ -275,6 +275,7 @@ impl World {
             }).collect()
         };
         let (to_y, to_x) = (take(self, &x), take(self, &y));
+        self.watch_barter(x.who, &to_y, y.who, &to_x);
         for (who, goods) in [(y.who, to_y), (x.who, to_x)] {
             let c = &mut self.chars[who as usize];
             for g in goods {

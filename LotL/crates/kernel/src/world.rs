@@ -53,6 +53,9 @@ pub mod devices;
 /// Economy telemetry by character mode.
 #[path = "econ.rs"]
 pub mod econ;
+/// The resident economy apart from the players', and abuse telemetry (S48).
+#[path = "watch.rs"]
+pub mod watch;
 
 pub const NONE: u32 = u32::MAX;
 /// The owner of a bag anyone may open: what a permadeath leaves where the character fell.
@@ -1313,6 +1316,8 @@ pub struct World {
     pub lost_to_death: u64,
     /// What players made, spent and lost, by character mode (`econ.rs`).
     pub econ: econ::Econ,
+    /// The residents' economy and the abuse signals (`watch.rs`).
+    pub watch: watch::Watch,
     /// Origins of the volleys created this tick: what replication would send as events.
     pub spawned: Vec<V2>,
     /// The volleys created this tick, in full: replication sends each one once as an event.
@@ -1737,6 +1742,7 @@ impl World {
             stats: TickStats::default(),
             lost_to_death: 0,
             econ: econ::Econ::default(),
+            watch: watch::Watch::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
             devices: Vec::new(),
@@ -2517,6 +2523,7 @@ impl World {
                 e.market_gold += traded.1;
                 e.used_in_crafting += used;
             }
+            self.watch_command(id, made);
         }
         crate::prof::mark(0);
         self.econ_step();
@@ -3561,7 +3568,7 @@ impl World {
             if tick as u64 % (secs(tune.get(tn::DRIFT_SECS).max(1) as u32) as u64) == 0 {
                 let codes: Vec<u64> = self.exchange.guides.keys().copied().collect();
                 for code in codes {
-                    let d = town::price_in(code, &self.content.dungeons);
+                    let d = crate::pricing::initial_guide(code, &self.content.dungeons);
                     self.exchange.drift(code, d);
                 }
             }
@@ -3597,6 +3604,8 @@ impl World {
         crate::prof::mark(12);
         // Last: every copy of gear keeps or gets its instance id, wherever this tick put it.
         self.settle_instances();
+        // This tick's trades and time online, for the resident and abuse telemetry (S48).
+        self.watch_step();
         crate::prof::mark(13);
     }
 
@@ -4601,6 +4610,7 @@ impl World {
             scaled.extend(std::iter::repeat(id).take(copies as usize));
         }
         for id in scaled {
+            self.watch_loot(who, id);
             let c = &mut self.chars[who as usize];
             if c.kind == Kind::Visitor {
                 self.drop_item(who, at, id);
@@ -5792,6 +5802,7 @@ impl World {
                 self.chars[id as usize].bank += p.gold;
                 self.ledger.gold_minted += p.gold;
                 self.exchange.rev[id as usize] += 1;
+                self.watch_payment(id, pack as u8, p.gold);
                 return;
             }
             Command::Vault { .. } | Command::BankCoins { .. } | Command::VaultSwap { .. } | Command::VaultWear { .. } | Command::VaultUpgrade | Command::VaultSort | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
@@ -6217,7 +6228,8 @@ impl World {
                 let c = &mut self.chars[i];
                 let stack = (code & town::STACKABLE != 0).then(|| (code & !town::STACKABLE) as usize);
                 if buy {
-                    let cost = price * qty as i64;
+                    // Checked: a price near the technical limit times a quantity must never wrap.
+                    let Some(cost) = price.checked_mul(qty as i64) else { return };
                     if !c.pay(cost) {
                         return;
                     }
@@ -6315,11 +6327,11 @@ impl World {
         }
     }
 
-    /// Give a thing its guide price (its default worth) the first time it is offered.
+    /// Give a thing its initial guide price (`pricing::initial_guide`) the first time it is offered.
     fn seed_guide(&mut self, code: u64) {
         if !self.exchange.guides.contains_key(&code) {
-            let d = town::price_in(code, &self.content.dungeons);
-            self.exchange.guides.insert(code, d.max(1));
+            let d = crate::pricing::initial_guide(code, &self.content.dungeons);
+            self.exchange.guides.insert(code, d);
         }
     }
 
@@ -6380,7 +6392,20 @@ impl World {
 
     /// A thing's guide price on the Market: where it has drifted to, else its default worth.
     pub fn guide(&self, code: u64) -> i64 {
-        self.exchange.guide(code, town::price_in(code, &self.content.dungeons))
+        self.exchange.guide(code, crate::pricing::initial_guide(code, &self.content.dungeons))
+    }
+
+    /// Every price layer of a thing side by side (`pricing::Valuation`): its stock worths, the
+    /// shop's price, its initial guide, where the Market's guide is now, the book, and the
+    /// completed trades since the world started. For reports; nothing in play reads it.
+    pub fn valuation(&self, code: u64) -> crate::pricing::Valuation {
+        let mut v = crate::pricing::static_valuation(code, &self.content.dungeons);
+        let listed = town::plain(code);
+        let q = self.exchange.quote(listed);
+        v.market_guide = self.guide(listed);
+        (v.bid, v.ask, v.last) = (q.bid, q.ask, q.last);
+        v.history = self.exchange.history.get(&listed).copied().unwrap_or_default();
+        v
     }
 
     fn refund(&mut self, r: Refund) {

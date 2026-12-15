@@ -32,7 +32,8 @@ an engine change today, and so on Register 3 item 6 to move out.
 
 ## Telemetry (`kernel/src/econ.rs`)
 
-The world counts, per character mode, what its players did. Residents are not counted. A
+The world counts, per character mode, what its players did. Residents are not counted here
+(since S48 they have their own counters: see "Residents' economy" below). A
 character that has had god mode on or was given anything from the admin free shop is a
 **tester** from then on (`Character.tester`, saved as `test=1`): nothing it does is counted,
 and its kills, clears and finds stay off the account record. Admin gold (`World::admin_gold`)
@@ -73,5 +74,67 @@ credited to whoever's offer completed the trade; gold given by an admin is not i
 - `market-prices.tsv`: each hour, one line per thing that traded: `unix_time, code, item,
   trades, qty, low, high, avg, guide` (the guide price at the end of the hour).
 - Both only grow and are never read by the game. Prices are 64-bit everywhere (kernel i64,
-  wire u64 since protocol 107, decimal text in saves); the game's cap is still
-  `town::MAX_PRICE` (2B) and can be raised by that one constant.
+  wire u64 since protocol 107, decimal text in saves); the game's cap was
+  `town::MAX_PRICE` (2B) until S48 (2026-12-15), which raised it to the technical limit
+  `i64::MAX / MAX_QTY` (protocol 120; see economy.md, Market).
+
+## Pricing configuration (S48, 2026-12-15)
+
+| What | Where | Kind |
+|---|---|---|
+| Per-item guide-price override | `items.json` row `"guide"` (1..`MAX_PRICE`); empty by default | Content |
+| Guide band 1/4..4x of the default | `Exchange::drift`; `--guide-unbounded` (off) removes it | Code, server flag (candidate) |
+| Price limit | `town::MAX_PRICE` = `i64::MAX / MAX_QTY` (technical) | Code |
+| Default-worth cap | `town::VALUE_CAP` = 2,000,000,000 | Code (content decision) |
+| Gold baseline, stage targets | `pricing::GOLD_PER_DOLLAR`, `pricing::GOLD_TARGETS` (reporting only) | Code |
+| Abuse thresholds | `watch::THRESHOLDS` (below; provisional) | Code |
+
+## Residents' economy (`kernel/src/watch.rs`, since S48)
+
+Residents' counters are kept apart from players' (`World::watch.residents`). Every ten
+minutes the server appends one line to `economy-residents.tsv`: `unix_time, world_secs`, then
+`who` (`residents`), the `econ.rs` columns `played_secs, levels, kills, gold_made,
+gold_removed, gear_dropped, rare_dropped, lost_to_death, used_in_crafting, deaths, clears,
+clear_secs, market_units, market_gold, gathered`, then stock and Market columns:
+
+| Column | Meaning |
+|---|---|
+| online | Residents online now |
+| gold_held | Gold in residents' packs and banks now |
+| gear_held | Gear residents wear, carry and bank now |
+| offers_live | Residents' open Market offers now |
+| sold_units, sold_gold, sold_tax | Residents' units sold on the Market, gold received, tax paid |
+| bought_units | Units residents bought (the kernel refuses resident buys: always 0) |
+
+Running totals since the server started, like `economy.tsv`. Kill loot dropped for residents
+is now counted in `gear_dropped` (it bypassed the drop path before). Residents' gold comes
+from the `RESIDENT_GOLD` purse at each spawn and `DAILY_GOLD`; the purse is not in
+`gold_made`. Measurements: [gold-generation-model.md](gold-generation-model.md).
+
+## Abuse telemetry (`kernel/src/watch.rs`, `abuse.tsv`, since S48)
+
+Logging only: nothing is blocked, refused or changed. Rate signals watch players only
+(residents and testers are never flagged by them). The server appends each flag within a
+second to `abuse.tsv` in the world's data folder: `unix_time, world_secs, signal, who, other,
+code, qty, value, reference` (`who`/`other` are account names, or `resident:<id>` /
+`char:<id>`; `code` in hex, 0 when none). Every ten minutes it checks the hourly rates over
+the time online since the last check (at least 600 s). At most 10,000 flags are kept between
+writes (`watch.flags_dropped` counts the rest). Thresholds are provisional (Claude's first
+pass), in `watch::THRESHOLDS`:
+
+| Signal | Raised when | value / reference |
+|---|---|---|
+| gold_rate | Gold created for a player per hour online above 100,000 (missions, pass, calendar, pouches; purchases excluded) | gold/hour, threshold |
+| kill_rate | Kills per hour online above 3,000 | kills/hour, threshold |
+| long_session | Online 12 hours without a break (once per session) | seconds, threshold |
+| received | Gold from Market sales (after tax) and barters per hour online above 50M | gold/hour, threshold |
+| one_sided_barter | A barter where one side gave 100,000+ in value for at most a tenth of it back, the 3rd time or more between the same pair since the last check | value given, value got |
+| new_transfer | 1M+ in value moved by a trade or barter between two new characters (below level 10, never prestiged) | value, value back (barter) or guide value (Market) |
+| price_outlier | A Market trade at 10x its guide or more, or a tenth or less, where the total or the guide total is 1M+ (not resident to resident) | price, guide |
+| payment | Every gold pack granted | gold, pack index in `qty` |
+| payment_velocity | More than 3 packs in a day for one character | gold, threshold (count in `qty`) |
+
+Value: coins at their amount, anything else at `pricing::equipment_value` (barters) or the
+trade's price (Market). Limits: Market trades made between ticks (a purse handed over at
+sign-in) are not scanned; "new account" is approximated by character level; flags are not
+read back by the game.

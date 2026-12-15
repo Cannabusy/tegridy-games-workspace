@@ -46,8 +46,8 @@ implemented, planned, retired, disabled, admin-only, unimplemented (see build_in
 | reward_sources.json | Every source of rewards, with status and code reference |
 | reachable_by_rolls.json | Which items each roll function can give (sampled) |
 | crafting.json, resources.json | Recipes, stations, costs, gathering yields |
-| gold_sources.json, gold_sinks.json | Every code path that creates or destroys gold (hand-checked) |
-| market_config.json | Market and barter rules |
+| gold_sources.json, gold_sinks.json | Every code path that creates or destroys gold (hand-checked); `baseline_and_targets` (S48): $1 = 1M gold and the organic gold targets per active hour by stage (reporting data) |
+| market_config.json | Market and barter rules (S48: price limit is technical, `i64::MAX / MAX_QTY`; guide band, overrides and trade history under `price_history_and_guides.s48_update`) |
 | store_config.json | Shop, gold packs (unimplemented payment), proposals marked unimplemented |
 | battlepass.json, missions.json, achievements.json, events.json, progression.json, death_rules.json | Hand-checked sections with code references, plus computed tables |
 | combat_benchmarks.csv | Theoretical DPS and ability values per class, family and tier |
@@ -59,6 +59,7 @@ implemented, planned, retired, disabled, admin-only, unimplemented (see build_in
 | integrity_test_results.md | Test run at this commit (passed, failed, ignored per test binary) |
 | unresolved_decisions.md | Every open decision for the balancing audit, with its figure and where to read more |
 | reports/ | Measurement and investigation reports copied from the repository's docs at this commit (uniques, equipment, combat and classes, pets, encounters, loot configuration, firearm names, performance, method notes) |
+| reports/ (S48) | market-normalization-review.md (plain listings: current behaviour, proposal, nothing changed), gold-generation-model.md (gold faucets exact, per hour projected, by stage measured with residents as proxy; residents' economy), monetization-architecture.md (entitlements proposal; nothing built) |
 | stability_pass_load_report.md | Measured World::step times at 100-1,000 players (average, P95, P99, max) |
 | stability_pass_loot_investigation.md | P2 loot findings (ring 11-20, Untiered pools, unique rewards); nothing changed |
 | cross_world_market_requirements.md | Requirements for a Market shared by all worlds (design only) |

@@ -324,6 +324,12 @@ source is in [untiered-source-register.md](untiered-source-register.md) (75 prop
 changes wait for Austin); the candidate danger 11-20 configuration is measured against live in
 [loot-candidate-comparison.md](loot-candidate-comparison.md), not approved for production.
 
+**Economy Architecture directive (S48, 2026-12-15, branch `p119/econ`, protocol 120):** pricing
+layers and per-item guide overrides (none set), the Market price limit raised to its technical
+limit, residents' economy and abuse telemetry logged apart from players; reports only for plain
+listings, the gold generation model and monetization (economy.md, economy-config.md). Prices,
+the guide band, normalization, resident buying and gold issuance wait for Austin.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the

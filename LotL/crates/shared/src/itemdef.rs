@@ -60,6 +60,13 @@ pub struct ItemDef {
     /// price starts from, what insurance is reckoned on, and half of what the shop asks.
     /// None: the code's price table (`town::default_price`).
     pub value: Option<i64>,
+    /// Its own initial Market guide price, where the row sets one (`"guide"`, gold for a
+    /// plain, Common piece): only what the Market's guide starts from and drifts back toward
+    /// (`pricing::initial_guide`). Unlike `value` it changes no shop price, insurance or stock
+    /// value, and it never limits what players ask or pay. None (every shipped row today):
+    /// the guide starts from the base value, as before. Economy Architecture directive,
+    /// 2026-12-15, "Item valuation": an individual guide price for every item definition.
+    pub guide: Option<i64>,
 }
 
 /// A weapon's own fire pattern, as its row writes it (`"pattern": {...}`). Every key is
@@ -150,6 +157,7 @@ fn from_code(d: DefId) -> Option<ItemDef> {
     let gear = it.slot <= item::RING;
     Some(ItemDef {
         value: None,
+        guide: None,
         def: d,
         key: item::def_key(d)?,
         name: it.code_name(),
@@ -231,9 +239,16 @@ impl Registry {
             } else if o.get("stats").is_some() {
                 return Err(at("stats: an object such as {\"DEF\": 5}"));
             }
-            let value = match o.get("value").map(|p| p.num().filter(|n| n.fract() == 0.0 && (0.0..=crate::town::MAX_PRICE as f64).contains(n))) {
+            let value = match o.get("value").map(|p| p.num().filter(|n| n.fract() == 0.0 && (0.0..=crate::town::VALUE_CAP as f64).contains(n))) {
                 Some(Some(n)) => Some(n as i64),
-                Some(None) => return Err(at(&format!("value: a whole number of gold from 0 to {}", crate::town::MAX_PRICE))),
+                Some(None) => return Err(at(&format!("value: a whole number of gold from 0 to {}", crate::town::VALUE_CAP))),
+                None => None,
+            };
+            // A guide price: 1 to the Market's technical limit (exact in a JSON number: the
+            // limit is under 2^53).
+            let guide = match o.get("guide").map(|p| p.num().filter(|n| n.fract() == 0.0 && (1.0..=crate::town::MAX_PRICE as f64).contains(n))) {
+                Some(Some(n)) => Some(n as i64),
+                Some(None) => return Err(at(&format!("guide: a whole number of gold from 1 to {}", crate::town::MAX_PRICE))),
                 None => None,
             };
             let pattern = match o.get("pattern") {
@@ -243,6 +258,7 @@ impl Registry {
             };
             defs.push(ItemDef {
                 value,
+                guide,
                 pattern,
                 power,
                 stats,
@@ -321,6 +337,9 @@ impl Registry {
             if let Some(v) = d.value {
                 out.push_str(&format!(", \"value\": {v}"));
             }
+            if let Some(v) = d.guide {
+                out.push_str(&format!(", \"guide\": {v}"));
+            }
             if d.retired {
                 out.push_str(", \"retired\": true");
             }
@@ -377,6 +396,26 @@ pub fn use_values(r: &Registry) {
 /// The base value a design's row sets, if it sets one.
 pub fn value_of(d: DefId) -> Option<i64> {
     VALUES.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(&d).copied()
+}
+
+/// The guide-price overrides the loaded pack's rows set (`use_guides`); empty until then, and
+/// while no row sets one (as shipped).
+static GUIDES: RwLock<Option<HashMap<DefId, i64>>> = RwLock::new(None);
+
+/// Make this registry's guide-price overrides the ones in force.
+pub fn use_guides(r: &Registry) {
+    let held: HashMap<DefId, i64> = r.defs.iter().filter(|d| !d.retired).filter_map(|d| d.guide.map(|v| (d.def, v))).collect();
+    *GUIDES.write().unwrap_or_else(|e| e.into_inner()) = (!held.is_empty()).then_some(held);
+}
+
+/// The initial guide price a design's row sets, if it sets one.
+pub fn guide_of(d: DefId) -> Option<i64> {
+    GUIDES.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(&d).copied()
+}
+
+/// How many rows set a guide price (0 as shipped), for reports.
+pub fn guides_set() -> usize {
+    GUIDES.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |m| m.len())
 }
 
 /// The weapons of the loaded pack that fire their own way (`use_patterns`).

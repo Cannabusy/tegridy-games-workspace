@@ -3696,3 +3696,54 @@ commit with no stale branch data, then freeze new content for the consolidated a
   dungeons, sets or mechanics until the consolidated audit; no final prices, drop rates or
   monetization; no public deploy.
 - **Protocol**: not bumped by this round (docs, tests and tools).
+
+## Economy Architecture directive: pricing layers, price limit, telemetry, reports (S48, 2026-12-15)
+
+Austin's Economy Architecture and Private Deployment Clarification directive (economy parts)
+and section 6 of the first directive. Branch `p119/econ`, protocol 120. Live behaviour changes
+only where the directive approved it; everything else is a report or an OFF candidate.
+
+- **Pricing layers** (`shared/src/pricing.rs`, new): base value, equipment value (rarity,
+  unique enchantments), the Market's initial guide, NPC purchase price (the Shop's), NPC sell
+  value (none: the Shop never buys), trade history (`Exchange::history`, `TradeStats`) and
+  acquisition and utility inputs (`valuation_inputs`); `World::valuation(code)`. With no
+  overrides every layer equals the old price (unit tests in pricing.rs, test
+  `pricing_layers.rs`).
+- **Guide overrides**: optional `"guide"` on an `items.json` row (1..`MAX_PRICE`), the Market's
+  initial guide only; none set. `"value"` is now validated 0..`VALUE_CAP`.
+- **No guide clamp on player prices** existed (kernel, server, client, barter); now tested
+  (`economic_integrity.rs` `guide_prices_never_limit_player_prices`).
+- **Price limit** (live): `town::MAX_PRICE` 2,000,000,000 -> `i64::MAX / MAX_QTY`
+  (922,337,203,685,477), the old value being a leftover of the 32-bit wire. Offer totals use
+  `checked_mul`; tax, trade totals and held gold saturate; drift's demand term is i128. The old
+  2B stays as `town::VALUE_CAP` on default worths (Shop, insurance, reference price) because
+  lifting that changes prices. Coin stacks stay at `COIN_MAX` (technical). Rollback to 119:
+  offers above 2B load as closed and are refunded (persist `offer_parse`).
+- **Guide band**: 1/4..4x stays live; `--guide-unbounded` (server flag, off) removes it
+  (`Exchange::guide_unbounded`; unit test: after 200 trades at 50,000 on a 1,000 default the
+  live guide holds at 4,000, the unbounded one passes 10,000).
+- **Residents' economy apart** (live, logging only): `econ_of` now gives residents their own
+  bucket (`World::watch.residents`, `kernel/src/watch.rs`); their kill loot, which bypassed the
+  drop path, is counted. `economy-residents.tsv` every 10 minutes. No player figure changes.
+- **Abuse telemetry** (live, logging only): `watch.rs`, 9 signals (gold_rate, kill_rate,
+  long_session, received, one_sided_barter, new_transfer, price_outlier, payment,
+  payment_velocity), provisional thresholds in `watch::THRESHOLDS`, `abuse.tsv` written each
+  second. Nothing is blocked. Format in economy-config.md. Kept out of `econ.rs` except the
+  three-line `econ_of` change (the pet telemetry work edits econ.rs in parallel).
+- **Reports**: docs/market-normalization-review.md (plain listings, a `town::listing`
+  proposal; nothing changed; residents list enchanted gear at a rarity-inflated guide),
+  docs/gold-generation-model.md (faucets exact: 46,000 a day free, flat by stage; Gold Pouch
+  about 40-82 gold an hour measured; loot reference worth kept apart as market-income
+  potential; residents' economy; resident purchase budgets evaluated, not built),
+  docs/monetization-architecture.md (entitlements proposal; nothing built, no prices).
+  Measurement outputs: `/home/claude/bench-p119/econ` (machine-local).
+- **Tests**: new `pricing_layers.rs`, `econ_watch.rs` (5), `gold_generation.rs` (one fast,
+  one `#[ignore]` measurement), two in `economic_integrity.rs`, one in `exchange.rs`, three in
+  `pricing.rs`. `stress.rs` `extremes_hold` buys at `MAX_PRICE` with a quantity every account
+  can escrow in all twelve slots (`MAX_PRICE` x `MAX_QTY` is now the whole 64-bit range).
+- **Docs**: economy.md, economy-config.md, protocol.md (120), README.md, roadmap.md,
+  consolidated-requirements.md (S48), ARCHITECTURE-SPEC.md decision log; audit export: manual
+  market_config, store_config, gold_sources, unresolved_decisions (E1-E6), data_dictionary,
+  build_package.py copies the three reports, exporter writes `value_cap_default_worths`.
+- **Protocol**: 120 (`MAX_PRICE` is shared and checked on the wire's offer path; items.json
+  gains a field).

@@ -148,7 +148,7 @@
       "repeatability": "Unlimited",
       "account_restrictions": "None",
       "delivery": "The pouch is a TOKEN item (id GOLD_POUCH) dropped in the looter's own bag (white bag); tradeable on the Market and by barter. Opening (UseItem, anywhere) puts the coins in the pack, the remainder in the bank.",
-      "ledger_path": "ledger.gold_minted += amount at OPENING (Command::UseItem), not at drop. econ gold_made is credited to the opener's mode via the command delta in World::step (testers/residents excluded).",
+      "ledger_path": "ledger.gold_minted += amount at OPENING (Command::UseItem), not at drop. econ gold_made is credited to the opener's mode via the command delta in World::step (testers excluded; residents' counters go to World::watch.residents since S48).",
       "code_refs": [
         "crates/shared/src/item.rs::GOLD_POUCH",
         "crates/shared/src/item.rs::GOLD_POUCH_ODDS",
@@ -406,7 +406,8 @@
         "crates/server/src/game.rs::run (Cmd::Trade TR_BUY_GOLD refusal)",
         "crates/server/src/main.rs::main (--free-gold)",
         "crates/protocol/src/trade.rs::TR_BUY_GOLD"
-      ]
+      ],
+      "telemetry": "S48: every grant logged as payment in abuse.tsv (crates/kernel/src/watch.rs)"
     },
     {
       "id": "starting_gold",
@@ -721,5 +722,52 @@
       "detail": "No gold rewards found.",
       "ref": "crates/shared/src/legacy.rs"
     }
-  ]
+  ],
+  "baseline_and_targets": {
+    "gold_per_dollar": {
+      "value": 1000000,
+      "source": "crates/shared/src/pricing.rs::GOLD_PER_DOLLAR"
+    },
+    "organic_targets_per_active_hour": [
+      {
+        "stage": "beginner",
+        "levels": "1-4",
+        "low": 1000,
+        "high": 5000
+      },
+      {
+        "stage": "early",
+        "levels": "5-8",
+        "low": 5000,
+        "high": 15000
+      },
+      {
+        "stage": "midgame",
+        "levels": "9-12",
+        "low": 10000,
+        "high": 25000
+      },
+      {
+        "stage": "late",
+        "levels": "13-16",
+        "low": 20000,
+        "high": 40000
+      },
+      {
+        "stage": "endgame",
+        "levels": "17-20",
+        "low": 30000,
+        "high": 60000
+      },
+      {
+        "stage": "exceptional",
+        "levels": "17-20, top tenth",
+        "low": 60000,
+        "high": 100000
+      }
+    ],
+    "targets_source": "crates/shared/src/pricing.rs::GOLD_TARGETS (reporting data only; level bands are S48's proxy)",
+    "model": "docs/gold-generation-model.md: free time-gated gold is 46,000 a day (exact), flat across stages; Gold Pouch about 40-82 gold an hour (measured, residents as proxy).",
+    "source": "S48, 2026-12-15 (Economy Architecture directive)"
+  }
 }

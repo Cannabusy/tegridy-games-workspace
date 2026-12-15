@@ -72,7 +72,7 @@ numbers times `town::GOLD_SCALE`; item worths have their own table below.
 - Sells **everything** plain (`town::shop_catalogue`): potions, tinctures, every weapon /
   ability / armour / ring of every tier for every class (My class / All classes toggle), every
   non-legendary key, the Bank Expansion. Not: Gold Pouch, eggs, materials.
-- The Shop sells tiered equipment from T0 to T3 only (`town::SHOP_GEAR_MAX_TIER`, Austin 2026-12-14) and never Untiered items; consumables and utility goods are unchanged, and so are prices. Every price is capped at `MAX_PRICE` (2B).
+- The Shop sells tiered equipment from T0 to T3 only (`town::SHOP_GEAR_MAX_TIER`, Austin 2026-12-14) and never Untiered items; consumables and utility goods are unchanged, and so are prices. Every price is capped at `VALUE_CAP` (2B; the legacy cap on default worths, `MAX_PRICE` until S48).
 - Prices (`town::shop_cost`): gear and rings 2x their worth, keys 1.5x, potions 1,000,
   tinctures 5,000, bank expansion 750,000. Always above the Market default. Up to 100 consumables at a time.
 - **Never buys** anything.
@@ -89,7 +89,18 @@ After the OSRS Grand Exchange:
   base id and weapon variant), so listings stack.
 - **Guide price** per item (`Exchange::guides`): seeded at its default worth, each trade pulls
   it 1/10 toward the price (max 5%), every 5 min drifts up to 2% toward the side with more
-  waiting and 1/50 back toward the default, clamped 1/4..4x. Saved in `data/<world>/guides.tsv`.
+  waiting and 1/50 back toward the default, clamped 1/4..4x. Saved in `data/<world>/guides.tsv`. The guide is advice only: it never
+  limits the price a player asks or bids (test `guide_prices_never_limit_player_prices`). The
+  1/4..4x band is live; `--guide-unbounded` (server flag, off by default, S48 candidate) lets
+  the guide follow trades without it (`Exchange::guide_unbounded`).
+- **Price limit** (S48, 2026-12-15): `town::MAX_PRICE` = `i64::MAX / MAX_QTY` =
+  922,337,203,685,477 gold each, the largest price whose total for a full offer fits in 64-bit
+  gold; it was 2,000,000,000, a leftover of the old 32-bit wire. Arithmetic on totals and tax
+  is checked or saturating. Coin stacks stay capped at `item::COIN_MAX` (2^31-1, technical);
+  default worths stay capped at `town::VALUE_CAP` (2B, a content decision). A world rolled
+  back to protocol 119 reads offers above 2B as closed and refunds them.
+- **Trade history** (S48): `Exchange::history`, per code: trades, units, gold, low, high,
+  last (`pricing::TradeStats`), in memory; the server's `market-prices.tsv` is the lasting copy.
 - **Buy limits**: none. Gear has been unlimited since 2026-12-14 (Austin's ruling in the
   stability pass) and every other category since 2026-12-15 (Protocol 107 completion review,
   section 9, S34): `town::buy_limit` returns no limit for anything. The per-account window
@@ -103,6 +114,32 @@ After the OSRS Grand Exchange:
   guide price: materials, potions, spare realm loot, keys, eggs. They never buy gear; they wear
   the best of their own realm loot.
 
+## Pricing layers (`shared/src/pricing.rs`, S48 2026-12-15)
+
+Prices are kept as separate layers so one can change without the others (Economy
+Architecture directive): base value (`base_value`), individual equipment value with rarity and
+unique enchantments (`equipment_value`), the Market's initial guide (`initial_guide`, from an
+optional per-item override), the NPC purchase price (`npc_purchase_price` = Shop price), the
+NPC sell value (`npc_sell_value`: none, the Shop never buys), the current market guide
+(`Exchange::guides`), historical trade stats (`Exchange::history`) and acquisition and utility
+inputs (`valuation_inputs`: tier, class eligibility, acquisition class, set, renewable).
+`World::valuation(code)` returns them together. With no overrides every layer equals the price
+before S48 (unit tests).
+
+**Guide overrides**: an `items.json` row may carry `"guide": <gold>` (1..`MAX_PRICE`). It sets
+only the Market's starting guide for that item (scaled by rarity for gear); the Shop price,
+insurance and reference worth keep coming from `"value"`. No row sets one (the table is empty).
+`"value"` must be 0..`VALUE_CAP`.
+
+## Gold baseline and targets (S48)
+
+$1 = 1,000,000 gold (`pricing::GOLD_PER_DOLLAR`). Organic gold targets per active hour by
+stage are reporting data in `pricing::GOLD_TARGETS`; the model and measurements are in
+[gold-generation-model.md](gold-generation-model.md). Monetization proposals:
+[monetization-architecture.md](monetization-architecture.md). Plain-listing review:
+[market-normalization-review.md](market-normalization-review.md). Abuse telemetry and the
+residents' own counters: [economy-config.md](economy-config.md).
+
 ## Default prices (`shared/src/town.rs` `default_price`, 2026-12-12 scale)
 
 | Thing | Worth (gold) | About |
@@ -114,7 +151,7 @@ After the OSRS Grand Exchange:
 | Rings T4, T5 (Platinum, Mythril) | 5M, 15M | |
 | Abilities and armour | 4/5 of the weapon of their tier | |
 | Rings T0..T3 | 8K, 50K, 300K, 1.5M | |
-| Rarity multiplier | Common 1x, Uncommon 2x, Rare 5x, Legendary 20x, Divine 100x; x3 for a unique | a Divine unique T6 weapon ~1B ($1,000) |
+| Rarity multiplier | Common 1x, Uncommon 2x, Rare 5x, Legendary 20x, Divine 100x; x3 for a unique | a Divine unique T6 weapon ~1B ($1,000); every default worth is capped at `VALUE_CAP` 2B |
 | Keys | 5,000 x tier², x1.5 if monsters never drop that dungeon's portal | |
 | Elixirs | 250,000 | |
 | Gold Pouch / Bank Expansion | 50,500 / 500,000 | |
