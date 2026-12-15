@@ -302,7 +302,8 @@ fn the_six_say_what_they_do() {
     let content = Arc::new(lw_kernel::content::Content::shipped());
     let name = |id: &str| content.device_id(id).map_or(id.to_string(), |k| content.device(k).name.clone());
     for (effect, words) in [
-        ("effect-vial-of-black-rot", "Every kill of a Poisoned enemy: Black Rot, which spreads from each poisoned enemy it kills, 3 times at most"),
+        // The chain limits since S35 (2026-12-15).
+        ("effect-vial-of-black-rot", "Every kill of a Poisoned enemy: Black Rot, which spreads from each poisoned enemy it kills, 3 times at most, 4 new enemies each, 64 in all"),
         ("effect-event-horizon", "Every 4th attack: Singularity at the end of its reach"),
         ("effect-realitybreaker", "Every 3rd attack: Dimensional Fracture at the end of its reach"),
         ("effect-the-origin", "Every 2nd ability: Temporal Anomaly"),

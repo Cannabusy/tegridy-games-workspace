@@ -3314,3 +3314,48 @@ Austin's approved equipment changes, part 1. Register S37. Branch `bal/equipment
   needs a PROTOCOL bump when merged. Not bumped here (another branch owns protocol numbers).
 - **Docs**: combat-investigation.md (status under B1-B3), gameplay.md, class-benchmarks.md,
   FINDINGS.md #25, roadmap.md, S37 row.
+
+## Protocol 107 equipment work: item corrections, Echo Chamber, Prospector, Alchemist, poison chains (2026-12-15)
+
+Austin's approved equipment changes, part 2. Registers S35 and S36. Branch `bal/equipment`.
+Every number provisional (Austin benchmarks them). Base stats of every piece unchanged; each
+replaced bonus removed, not stacked. Item ids, prices, drop rates untouched; no new items.
+- **`shared/src/set.rs`**: `ON_MOVE` ("move"; `ON_COUNT` 6). Seven new effects (`FX_COUNT`
+  20): `elite_damage_pct`, `cursed_damage_pct` (`TARGET_DAMAGE_MAX` 50, `set::is_elite`),
+  `gather_yield_pct`, `gather_speed_pct`, `potion_power_pct`, `buff_duration_pct`,
+  `potion_save_pct` (`UTILITY_MAX` 100, `POTION_SAVE_MAX` 50). `Proc` gains `echo_ticks`,
+  `chain_targets`, `chain_total`, `chain_keep_pct` (read and checked in `content.rs`);
+  tooltips for each; `secs_text` writes "167 ms" under a second. `fx_text` for Equilibrium
+  now says what it does.
+- **`kernel/src/world.rs`**: elite and Cursed bonuses in `hurt_monster` (weapon hits);
+  Equilibrium a capped conversion in `recompute`; the movement trigger in the cast path; the
+  attack echo (`Character::echo_count`, `World::echoes`, `fire_echoes`); potion power,
+  `Character::lasting` (tinctures, food; `restore_food` clamps to the worn duration) and
+  `Character::keeps_potion` (`config::P_POTION`) in both potion paths; the kill-proc rule
+  for contagion now goes through chains; `inflict_monster` marks a chain's poison
+  (`Monster::chain`) and keeps the mark under other poison. `deploys` carries a chain id.
+- **`kernel/src/devices.rs`**: `Chain`, `CHAIN_IDLE` (30 s), `chain_admit`, `chain_start`,
+  `chains_step`; `Device::chain`, `Device::infected`; `kill_gen` removed (unused now).
+- **`kernel/src/gather.rs`**: yield multiplied with the mode multiplier in one unbiased roll
+  (the old roll is kept exactly when no yield is worn); speed with the tick fraction rolled.
+- **`content/world.json`** rows: nullguard, prospector, alchemist (2 pieces), effect-riftwalker,
+  effect-ring-of-the-hunt, effect-black-sun, effect-ring-of-equilibrium (25),
+  effect-echo-chamber, the-black-plague (4 pieces), effect-widow-s-tear, effect-vial-of-black-rot.
+- **Could not be done as approved**: the Prospector's and Alchemist's 3- and 4-piece bonuses.
+  A shared set is one armour and one ring, so only 2 pieces can be worn; the mechanisms are
+  built and tested on test sets, the shipped rows have the 2-piece bonus only. For Austin.
+- **Found, not changed**: fishing always gives 1 fish (`gather::roll` reads zero bits;
+  FINDINGS 26). Every dungeon-listed elite is also a boss today, so Ring of the Hunt strikes
+  the same enemies as before; what changed is that it is its own effect.
+- **Tests updated for replaced behaviour** (`equipment.rs`): the Black Plague test now expects
+  the chain's next generation (was: no second pool); the shared-set test accepts utility
+  effects; the proc test counts 6 rings (Echo Chamber and Black Sun left it) and handles
+  movement procs; the Ring of the Hunt check reads its own effect; Equilibrium expects the
+  conversion; the swap test's Echo Chamber part counts weapon attacks;
+  `secondary_attacks_fire_on_the_volley_they_name` skips the echo. `uniques.rs`: the Vial's
+  tooltip names its limits. **New**: `equipment_rings.rs` (5), `equipment_echo.rs` (5),
+  `equipment_utility.rs` (5), `equipment_chains.rs` (6).
+- **Protocol**: no wire field changed, but shared rules (set rows, effects, tooltips) changed:
+  needs a PROTOCOL bump when merged. Not bumped here.
+- **Docs**: gameplay.md ("Approved equipment changes"), unique-rewards.md (register done),
+  FINDINGS.md 22 and 26, roadmap.md, S35 and S36 rows.

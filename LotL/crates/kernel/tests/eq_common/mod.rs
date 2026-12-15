@@ -11,6 +11,7 @@ use lw_kernel::item::{self, Gear};
 use lw_kernel::monster::Move;
 use lw_kernel::status;
 use lw_kernel::world::{Kind, World};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// The shipped pack plus a training dummy (a grey wolf that stands, never fires and is immune
@@ -143,4 +144,114 @@ pub fn dummy_dps(content: &Arc<Content>, dk: u16, class: u8, equip: [Gear; 4], a
     }
     let total: i64 = per.iter().sum();
     (total as f64 / secs as f64, per.iter().map(|&p| p as f64 / secs as f64).collect())
+}
+
+// ---- Poison chains (`equipment_chains.rs`, `equipment_measure.rs`) -------------------------
+
+/// The pieces of set `id`, one a slot, over the class's T10 kit.
+pub fn set_kit(content: &Content, class: u8, id: &str) -> [Gear; 4] {
+    let set = content.sets.iter().find(|s| s.id == id).expect("the set");
+    let mut out = kit(class);
+    for &d in &set.pieces {
+        let g = item::def_gear(d);
+        let it = item::item(g).unwrap();
+        if it.fits(class, it.slot) {
+            out[it.slot as usize] = g;
+        }
+    }
+    out
+}
+
+/// A field of `side` x `side` held enemies (bench dummies that stand and never fire)
+/// `gap_x10` tenths apart, south-east of `at`, each with `hp` health. Returns their indices.
+pub fn field(w: &mut World, dk: u16, at: V2, side: i32, gap_x10: i32, hp: i32) -> Vec<usize> {
+    let mut out = Vec::new();
+    for y in 0..side {
+        for x in 0..side {
+            let p = V2::new(at.x + tenths(x * gap_x10), at.y + tenths(y * gap_x10));
+            if lw_kernel::terrain::blocked(w.terrain.at(p)) {
+                continue;
+            }
+            let m = spawn(w, dk, 1, p);
+            (w.monsters[m].hp, w.monsters[m].stun_until) = (hp, u32::MAX);
+            out.push(m);
+        }
+    }
+    out
+}
+
+/// What one chain did, read as it ran.
+#[derive(Default, Debug)]
+pub struct Run {
+    pub chains: BTreeSet<u32>,
+    pub infected: u32,
+    pub deepest: u8,
+    pub devices: u32,
+    pub deaths: u32,
+    pub kills: u32,
+    pub most_events_a_tick: usize,
+    pub refused: u32,
+    /// Every device placed while it ran (chained or not).
+    pub devices_placed: u32,
+}
+
+/// Each of `who` (class, equip) poisons and kills the enemy nearest it in the field with its
+/// weapon, then stands still for `secs` while what it set off runs.
+pub fn run_field(content: &Arc<Content>, dk: u16, who: &[(u8, [Gear; 4])], side: i32, gap_x10: i32, hp: i32, secs: u32, seed: u64) -> (World, Run) {
+    let mut w = arena(content, seed);
+    let me = w.terrain.realm();
+    let corner = V2::new(me.x + tiles(3), me.y - tiles(side * gap_x10 / 20));
+    let ms = field(&mut w, dk, corner, side, gap_x10, hp);
+    let mut ids = Vec::new();
+    for (k, &(class, equip)) in who.iter().enumerate() {
+        let at = V2::new(me.x, me.y + tiles(3 * k as i32) - tiles(side * gap_x10 / 40));
+        ids.push(hero(&mut w, class, equip, seed + k as u64, at));
+    }
+    // The first kill of each: the nearest enemy, poisoned and nearly dead.
+    for &id in &ids {
+        let at = w.chars[id as usize].pos;
+        let first = *ms.iter().filter(|&&m| w.monsters[m].respawn_at == 0 && w.monsters[m].hp > 1).min_by_key(|&&m| w.monsters[m].pos.dist2(at)).unwrap();
+        w.monsters[first].hp = 1;
+        status::give(&mut w.monsters[first].status, status::POISONED, 300);
+        let target = w.monsters[first].pos;
+        for _ in 0..TICK_HZ * 3 {
+            let c = &mut w.chars[id as usize];
+            (c.input.aim, c.input.fire, c.hp) = (at.angle_to(target), true, c.max_hp());
+            w.step();
+            if w.monsters[first].hp <= 0 {
+                break;
+            }
+        }
+        w.chars[id as usize].input.fire = false;
+        assert!(w.monsters[first].hp <= 0, "the first kill");
+    }
+    let mut run = Run::default();
+    let kills0: u32 = ids.iter().map(|&id| w.chars[id as usize].kills).sum();
+    let alive0 = ms.iter().filter(|&&m| w.monsters[m].respawn_at == 0).count() as u32;
+    for _ in 0..secs * TICK_HZ {
+        for &id in &ids {
+            let c = &mut w.chars[id as usize];
+            (c.input.fire, c.input.ability, c.hp) = (false, false, c.max_hp());
+        }
+        w.step();
+        // Server events this tick: new volleys and devices placed (each is sent to clients).
+        let placed = w.devices.iter().filter(|d| d.live && d.born == w.tick).count();
+        run.most_events_a_tick = run.most_events_a_tick.max(w.new_volleys.len() + placed);
+        run.devices_placed += placed as u32;
+        for (&id, ch) in &w.chains {
+            run.chains.insert(id);
+            run.deepest = run.deepest.max(ch.deepest);
+        }
+    }
+    let (infected, devices, refused) = totals(&w);
+    (run.infected, run.devices, run.refused) = (infected, devices, refused);
+    let alive1 = ms.iter().filter(|&&m| w.monsters[m].respawn_at == 0).count() as u32;
+    run.deaths = alive0 - alive1;
+    run.kills = ids.iter().map(|&id| w.chars[id as usize].kills).sum::<u32>() - kills0;
+    (w, run)
+}
+
+/// The chains in a world, totalled (call before they are forgotten, 30 s after the last).
+pub fn totals(w: &World) -> (u32, u32, u32) {
+    w.chains.values().fold((0, 0, 0), |(i, d, r), ch| (i + ch.infected as u32, d + ch.devices as u32, r + ch.refused))
 }

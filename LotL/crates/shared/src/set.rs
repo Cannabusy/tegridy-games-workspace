@@ -25,14 +25,37 @@ pub const ON_ATTACK: u8 = 3;
 /// Mana spent: every `Proc::mana` mana the wearer spends on abilities, the device is left
 /// where they stand (the spending carries over; nothing else fills it).
 pub const ON_MANA: u8 = 4;
-pub const ON_NAMES: [&str; 5] = ["ability", "kill", "hit", "attack", "mana"];
+/// A movement ability (a step, dash or blink: `Ability::blink`): every so many of them.
+pub const ON_MOVE: u8 = 5;
+pub const ON_NAMES: [&str; 6] = ["ability", "kill", "hit", "attack", "mana", "move"];
 /// How many triggers a character counts (`Character::set_count`).
-pub const ON_COUNT: usize = 5;
+pub const ON_COUNT: usize = 6;
 
 /// Item effects a threshold can give: the same effects enchantments give (`item::Effect`,
 /// with the same caps), plus mana back for each ability used. By row key in `world.json`.
-pub const FX_COUNT: usize = 13;
-pub const FX_NAMES: [&str; FX_COUNT] = ["lifesteal_pct", "mana_per_hit", "boss_damage_pct", "execute_pct", "crit_pct", "second_wind_pct", "potency_pct", "regen_hp", "regen_mp", "mana_refund_pct", "status_resist_pct", "summon_power_pct", "equalize_pct"];
+pub const FX_COUNT: usize = 20;
+pub const FX_NAMES: [&str; FX_COUNT] = [
+    "lifesteal_pct",
+    "mana_per_hit",
+    "boss_damage_pct",
+    "execute_pct",
+    "crit_pct",
+    "second_wind_pct",
+    "potency_pct",
+    "regen_hp",
+    "regen_mp",
+    "mana_refund_pct",
+    "status_resist_pct",
+    "summon_power_pct",
+    "equalize_pct",
+    "elite_damage_pct",
+    "cursed_damage_pct",
+    "gather_yield_pct",
+    "gather_speed_pct",
+    "potion_power_pct",
+    "buff_duration_pct",
+    "potion_save_pct",
+];
 pub const FX_REFUND: usize = 9;
 /// Enemy status effects on the wearer last this much shorter (at most `RESIST_MAX`).
 pub const FX_RESIST: usize = 10;
@@ -40,10 +63,38 @@ pub const RESIST_MAX: i32 = 60;
 /// Summon Power: what the wearer's minions and turrets (devices that follow or fire) do, in
 /// percent added.
 pub const FX_SUMMON: usize = 11;
-/// Equilibrium: the wearer's lowest of Attack, Defence, Speed, Dexterity, Vitality and Wisdom
-/// is raised by this percent of the gap to the highest, by `EQUALIZE_MAX` at most.
+/// Equilibrium: this percent of the gap between the wearer's highest and lowest of Attack,
+/// Defence, Speed, Dexterity, Vitality and Wisdom moves from the highest to the lowest,
+/// `EQUALIZE_MAX` points at most (a conversion: the highest gives what the lowest gets).
 pub const FX_EQUAL: usize = 12;
 pub const EQUALIZE_MAX: i32 = 12;
+/// Weapon hits on elites (a dungeon's listed elites, and bosses) do this percent more.
+pub const FX_ELITE: usize = 13;
+/// Weapon hits on a Cursed enemy do this percent more.
+pub const FX_CURSED: usize = 14;
+/// The most the elite and Cursed bonuses can reach from everything worn, each.
+pub const TARGET_DAMAGE_MAX: i32 = 50;
+
+/// Whether a monster kind counts as an elite for `FX_ELITE`: every boss, and every kind a
+/// dungeon lists among its elites.
+pub fn is_elite(content: &crate::content::Content, kind: u16) -> bool {
+    content.monster(kind).boss || content.dungeons.iter().any(|d| d.elites.contains(&kind))
+}
+/// Gathering (ore, coal and fish from the map's nodes): this percent more of what a node
+/// gives, and this percent faster work. Nothing else: no gold, experience, drops or rewards.
+pub const FX_GATHER_YIELD: usize = 15;
+pub const FX_GATHER_SPEED: usize = 16;
+/// Health and mana potions restore this percent more.
+pub const FX_POTION_POWER: usize = 17;
+/// Temporary consumables (tinctures and food) last this percent longer.
+pub const FX_DURATION: usize = 18;
+/// The chance in percent that drinking an eligible potion (health, mana, a tincture) leaves
+/// it in the pack. Never elixirs, Fortune, pouches, containers or anything that pays.
+pub const FX_POTION_SAVE: usize = 19;
+/// The most any of the consumable and gathering effects can reach from everything worn.
+pub const UTILITY_MAX: i32 = 100;
+/// The most `FX_POTION_SAVE` can reach: a potion is always used up at least half the time.
+pub const POTION_SAVE_MAX: i32 = 50;
 
 /// An effect in a player's words ("Life steal 3%"), for a tooltip line.
 pub fn fx_text(i: usize, v: i32) -> String {
@@ -60,7 +111,15 @@ pub fn fx_text(i: usize, v: i32) -> String {
         9 => format!("{v}% mana back on an ability"),
         FX_RESIST => format!("Debuffs {v}% shorter"),
         FX_SUMMON => format!("+{v}% Summon Power"),
-        _ => "Raises your lowest stat".to_string(),
+        FX_EQUAL => format!("Moves {v}% of the gap from your highest combat stat to your lowest ({EQUALIZE_MAX} at most)"),
+        FX_ELITE => format!("+{v}% damage to elites and bosses"),
+        FX_CURSED => format!("+{v}% damage to Cursed enemies"),
+        FX_GATHER_YIELD => format!("+{v}% gathering yield"),
+        FX_GATHER_SPEED => format!("+{v}% gathering speed"),
+        FX_POTION_POWER => format!("Health and mana potions +{v}%"),
+        FX_DURATION => format!("Tinctures and food last {v}% longer"),
+        FX_POTION_SAVE => format!("{v}% chance a potion is not used up"),
+        _ => String::new(),
     }
 }
 
@@ -89,14 +148,25 @@ impl Threshold {
                 ON_KILL if p.status != crate::class::NO_STATUS => format!("Every {}kill of a {} enemy", nth(p.every), crate::status::NAMES.get(p.status as usize).copied().unwrap_or("marked")),
                 ON_KILL => format!("Every {}kill", nth(p.every)),
                 ON_ATTACK => format!("Every {}attack", nth(p.every)),
+                ON_MOVE => format!("Every {}movement ability", nth(p.every)),
                 _ => format!("Every {}hit taken", nth(p.every)),
             };
-            let mut line = format!("{when}: {}", device(&p.device));
+            let what = if p.echo_ticks > 0 { format!("the attack again {} later at {}% damage", secs_text(p.echo_ticks), p.power_pct) } else { device(&p.device) };
+            let mut line = format!("{when}: {what}");
             if p.at_reach {
                 line.push_str(" at the end of its reach");
             }
             if p.spreads > 0 {
                 line.push_str(&format!(", which spreads from each poisoned enemy it kills, {} time{} at most", p.spreads, if p.spreads == 1 { "" } else { "s" }));
+                if p.chain_targets > 0 {
+                    line.push_str(&format!(", {} new enemies each", p.chain_targets));
+                }
+                if p.chain_total > 0 {
+                    line.push_str(&format!(", {} in all", p.chain_total));
+                }
+                if p.chain_keep_pct < 100 {
+                    line.push_str(&format!(", {}% as strong each time", p.chain_keep_pct));
+                }
             }
             if p.cooldown_ticks > 0 {
                 line.push_str(&format!(" (at most once every {})", secs_text(p.cooldown_ticks)));
@@ -107,8 +177,11 @@ impl Threshold {
     }
 }
 
-/// Ticks as a player reads them: "4 s", "1.5 s".
+/// Ticks as a player reads them: "4 s", "1.5 s"; under a second in milliseconds ("167 ms").
 fn secs_text(ticks: u16) -> String {
+    if ticks < 30 {
+        return format!("{} ms", (ticks as u32 * 1000 + 15) / 30);
+    }
     let tenths = (ticks as u32 * 10 + 15) / 30;
     if tenths % 10 == 0 { format!("{} s", tenths / 10) } else { format!("{}.{} s", tenths / 10, tenths % 10) }
 }
@@ -165,12 +238,21 @@ pub struct Proc {
     pub at_reach: bool,
     /// `ON_MANA`: how much mana spent fires it.
     pub mana: u16,
+    /// `ON_ATTACK`: an attack echo instead of a device. The weapon volley that fired it is
+    /// fired again this many ticks later, at `power_pct` of its damage (0: not an echo).
+    pub echo_ticks: u16,
+    /// Contagion safeguards (`spreads` is the deepest generation): new targets one spreading
+    /// device may infect, infections one chain may make in all, and the share of its power each
+    /// generation keeps, in percent.
+    pub chain_targets: u8,
+    pub chain_total: u16,
+    pub chain_keep_pct: u8,
 }
 
 impl Proc {
     /// A proc with only the common parts set.
     pub fn new(on: u8, every: u8, device: &str, power_pct: u16) -> Proc {
-        Proc { on, every, status: crate::class::NO_STATUS, device: device.into(), power_pct, cooldown_ticks: 0, spreads: 0, at_reach: false, mana: 0 }
+        Proc { on, every, status: crate::class::NO_STATUS, device: device.into(), power_pct, cooldown_ticks: 0, spreads: 0, at_reach: false, mana: 0, echo_ticks: 0, chain_targets: 0, chain_total: 0, chain_keep_pct: 100 }
     }
 }
 

@@ -776,18 +776,29 @@ fn read_set(o: &Json, items: &crate::itemdef::Registry, devices: &[&str]) -> Res
                     Some(name) => crate::status::IDS.iter().position(|n| *n == name).ok_or_else(|| format!("proc: there is no status called \"{name}\""))? as u8,
                     None => crate::class::NO_STATUS,
                 };
+                let echo_ticks = int(p, "echo_ticks", 1.0, Some(0), (0, 90)).map_err(at)? as u16;
                 let pr = Proc {
                     on: one_of(p, "on", &ON_NAMES, None).map_err(at)? as u8,
                     every: int(p, "every", 1.0, Some(1), (1, 50)).map_err(at)? as u8,
                     status,
                     // An attack echo fires the weapon's own volley again: it leaves no device.
-                    device: devices[find(devices, p, "device", "device").map_err(at)?].to_string(),
+                    device: if echo_ticks > 0 && p.get("device").is_none() { String::new() } else { devices[find(devices, p, "device", "device").map_err(at)?].to_string() },
                     power_pct: int(p, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16,
                     cooldown_ticks: int(p, "cooldown_ticks", 1.0, Some(0), (0, 18_000)).map_err(at)? as u16,
                     spreads: int(p, "spreads", 1.0, Some(0), (0, 8)).map_err(at)? as u8,
                     at_reach: flag(p, "at_reach"),
                     mana: int(p, "mana", 1.0, Some(0), (0, 60_000)).map_err(at)? as u16,
+                    echo_ticks,
+                    chain_targets: int(p, "chain_targets", 1.0, Some(0), (0, 48)).map_err(at)? as u8,
+                    chain_total: int(p, "chain_total", 1.0, Some(0), (0, 1000)).map_err(at)? as u16,
+                    chain_keep_pct: int(p, "chain_keep_pct", 1.0, Some(100), (1, 100)).map_err(at)? as u8,
                 };
+                if pr.echo_ticks > 0 && (pr.on != ON_ATTACK || !pr.device.is_empty()) {
+                    return Err("proc: \"echo_ticks\" is for an attack proc with no device".into());
+                }
+                if pr.spreads == 0 && (pr.chain_targets > 0 || pr.chain_total > 0 || pr.chain_keep_pct < 100) {
+                    return Err("proc: the chain limits are for a proc that \"spreads\"".into());
+                }
                 if pr.spreads > 0 && (pr.on != ON_KILL || pr.status == crate::class::NO_STATUS) {
                     return Err("proc: \"spreads\" is for a kill proc that names a status".into());
                 }

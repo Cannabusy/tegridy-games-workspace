@@ -272,7 +272,9 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    Bard's Ballad and Summoner wisps are real problems. Fixes await Austin's decision.
 7. Approved equipment work (branch `bal/equipment`, 2026-12-15): **Staff of the Shattered
    Veil and bugs B1-B3 done (S37)**: piercing re-hits and Riftreaver's shot count fixed, B3
-   refuted by test.
+   refuted by test. **Poison chain safeguards (S35)** and **five item corrections, Echo
+   Chamber, Prospector and Alchemist (S36)** done with provisional numbers; the 3- and
+   4-piece Prospector and Alchemist bonuses cannot be worn and wait for Austin.
 
 **Protocol 107 completion review, section 11 (pets):** investigated, measured and proposed,
 nothing changed (S41, 2026-12-15, branch `inv/pets`):

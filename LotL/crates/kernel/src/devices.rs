@@ -19,6 +19,32 @@ const FOLLOW_SNAP: Fx = tiles(10);
 /// How near a resident sets a dungeon objective right, just by being there.
 const RESIDENT_REACH: Fx = tiles(8);
 
+/// How long a contagion chain is remembered after its last infection or spread.
+pub const CHAIN_IDLE: u32 = secs(30);
+
+/// One contagion chain (`set::Proc::spreads`, Black Plague, Widow's Tear, Vial of Black Rot):
+/// what one kill set off. Its limits come from the proc that started it and never renew.
+#[derive(Clone, Debug, Default)]
+pub struct Chain {
+    pub owner: u32,
+    pub piece: DefId,
+    /// The first device's power; generation g has `keep_pct`^(g-1) of it.
+    pub base: i32,
+    pub depth: u8,
+    pub targets: u8,
+    pub total: u16,
+    pub keep_pct: u8,
+    /// Enemies infected (each once), devices placed, infections its limits turned away, and
+    /// the deepest generation that infected.
+    pub infected: u16,
+    pub devices: u16,
+    pub refused: u32,
+    pub deepest: u8,
+    pub members: Vec<u32>,
+    pub started: u32,
+    pub last: u32,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Device {
     /// Which row of the pack's devices it is.
@@ -46,6 +72,9 @@ pub struct Device {
     /// Contagion (`set::Proc::spreads`): how many times what placed it had spread before
     /// it (0: not a spreading device).
     pub gen: u8,
+    /// Its contagion chain (`World::chains`; 0: none), and how many enemies it has infected.
+    pub chain: u32,
+    pub infected: u8,
     /// False: a free slot.
     pub live: bool,
 }
@@ -143,7 +172,7 @@ impl World {
         let slot = match self.devices.iter().position(|d| !d.live) {
             Some(i) => i,
             None if self.devices.len() < MAX_DEVICES => {
-                self.devices.push(Device { kind: 0, owner: NONE, foe: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, heading: 0, struck: [0; 2], gen: 0, live: false });
+                self.devices.push(Device { kind: 0, owner: NONE, foe: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, heading: 0, struck: [0; 2], gen: 0, chain: 0, infected: 0, live: false });
                 self.devices.len() - 1
             }
             None => return None,
@@ -152,7 +181,7 @@ impl World {
         let summon = self.chars.get(owner as usize).filter(|_| def.motion == FOLLOW || def.fire.is_some()).map_or(0, |c| c.set_fx[crate::set::FX_SUMMON] as i64);
         let power = (power as i64 * (100 + summon) / 100) as i32;
         let thrown = def.motion == THROWN || def.motion == SEEK;
-        self.devices[slot] = Device { kind, owner, foe: NONE, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], gen: 0, live: true };
+        self.devices[slot] = Device { kind, owner, foe: NONE, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], gen: 0, chain: 0, infected: 0, live: true };
         Some(slot as u32)
     }
 
@@ -266,7 +295,7 @@ impl World {
         }
     }
 
-    fn device_pulse(&mut self, d: &Device, p: &Pulse) {
+    fn device_pulse(&mut self, slot: usize, d: &Device, p: &Pulse) {
         if d.foe != NONE {
             return self.hazard_pulse(d, p);
         }
@@ -329,7 +358,11 @@ impl World {
                 let boss = self.content.monster(self.monsters[id as usize].kind).boss;
                 for (k, (which, x10)) in [p.enemy, p.enemy2].into_iter().enumerate() {
                     if which != u8::MAX && self.monsters[id as usize].respawn_at == 0 && !(k == 0 && boss && p.spare_bosses) {
-                        (self.dot_from, self.dot_gen) = ((dmg.max(1), d.owner), d.gen);
+                        // A chain's poison goes only where the chain's limits let it.
+                        if which == status::POISONED && d.chain != 0 && !self.chain_admit(slot, id) {
+                            continue;
+                        }
+                        (self.dot_from, self.dot_gen, self.dot_chain) = ((dmg.max(1), d.owner), d.gen, if which == status::POISONED { d.chain } else { 0 });
                         self.inflict_monster(id, which, x10 as u32);
                         self.support(d.owner, SUPPORT_DEBUFF);
                     }
@@ -341,11 +374,50 @@ impl World {
         }
     }
 
+    /// Whether chain device `slot` may poison monster `id` now, and if so, count it: never one
+    /// its chain has infected before, at most `targets` new ones a device (one device is one
+    /// poisoned death) and `total` in the whole chain (0: no limit).
+    pub(super) fn chain_admit(&mut self, slot: usize, id: u32) -> bool {
+        let tick = self.tick;
+        let d = self.devices[slot];
+        let Some(ch) = self.chains.get_mut(&d.chain) else { return false };
+        if ch.members.contains(&id) || ch.targets > 0 && d.infected >= ch.targets || ch.total > 0 && ch.infected >= ch.total {
+            ch.refused += 1;
+            return false;
+        }
+        ch.members.push(id);
+        ch.infected += 1;
+        ch.deepest = ch.deepest.max(d.gen);
+        ch.last = tick;
+        self.devices[slot].infected = d.infected.saturating_add(1);
+        true
+    }
+
+    /// A new contagion chain for a kill by `owner` with `piece`'s proc: its id.
+    pub(super) fn chain_start(&mut self, owner: u32, piece: DefId, p: &crate::set::Proc, power: i32) -> u32 {
+        self.chain_next = self.chain_next.wrapping_add(1).max(1);
+        while self.chains.contains_key(&self.chain_next) {
+            self.chain_next = self.chain_next.wrapping_add(1).max(1);
+        }
+        let id = self.chain_next;
+        let ch = Chain { owner, piece, base: power, depth: p.spreads, targets: p.chain_targets, total: p.chain_total, keep_pct: p.chain_keep_pct, started: self.tick, last: self.tick, ..Chain::default() };
+        self.chains.insert(id, ch);
+        id
+    }
+
+    /// Forget chains that have done nothing for `CHAIN_IDLE` (their poison long gone).
+    pub(super) fn chains_step(&mut self) {
+        let tick = self.tick;
+        if tick % TICK_HZ == 0 && !self.chains.is_empty() {
+            self.chains.retain(|_, ch| tick.saturating_sub(ch.last) < CHAIN_IDLE);
+        }
+    }
+
     /// A device's pulse hurting monster `id`: its owner's damage, marked as a device's.
     fn device_hurt(&mut self, id: u32, d: &Device, dmg: i32) {
-        (self.by_device, self.kill_gen) = (true, d.gen);
+        self.by_device = true;
         self.hurt_monster(id, d.owner, dmg.max(1), 0, false);
-        (self.by_device, self.kill_gen) = (false, 0);
+        self.by_device = false;
     }
 
     /// Draw monster `id` up to `by` toward `to` (never past it), a quarter tile at a time,
@@ -470,7 +542,7 @@ impl World {
                 }
                 // A trap with no burst springs its pulse, once.
                 if let (Some(p), true) = (def.pulse, def.trigger.is_some() || def.burst.is_none()) {
-                    self.device_pulse(&d, &p);
+                    self.device_pulse(i, &d, &p);
                 }
                 left.extend(def.leaves.map(|l| (d, l)));
             }
@@ -506,7 +578,7 @@ impl World {
             if let (Some(p), None) = (def.pulse, def.trigger) {
                 let wait = def.flight as u32 + def.delay as u32;
                 if age > wait && (age - wait - 1) % p.period as u32 == 0 {
-                    self.device_pulse(&d, &p);
+                    self.device_pulse(i, &d, &p);
                 }
             }
             if let Some(f) = def.fire {
@@ -520,6 +592,7 @@ impl World {
             // `hp` may have changed under it (nothing here hurts a device, but keep what did).
             d.hp = self.devices[i].hp;
             d.struck = self.devices[i].struck;
+            d.infected = self.devices[i].infected;
             self.devices[i] = d;
             if def.taunt && d.foe == NONE {
                 self.taunts.push(d.pos);

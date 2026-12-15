@@ -229,6 +229,8 @@ pub const P_CAST: u32 = 1100;
 pub const P_LAND: u32 = 1200;
 pub const P_GEAR: u32 = 1300;
 pub const P_DETOUR: u32 = 1400;
+/// Whether a drunk potion is kept (`set::FX_POTION_SAVE`, Alchemist).
+pub const P_POTION: u32 = 1500;
 
 /// How long a loot bag lies on the ground: a minute, two for the best colours (orange, red,
 /// white; `item::bag_lasts_long`). Taking from or adding to a bag does not reset it.

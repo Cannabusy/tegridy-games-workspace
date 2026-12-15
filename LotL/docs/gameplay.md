@@ -729,7 +729,7 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   worn gives ATT 14 / 14 / 18 / 21 / 28 and weapon damage +0/0/0/0/5% (the fourth piece is
   the ring, ATT +7 of its own); Last Astronomer left an echo on casts 3, 6 and 9 of 9; a
   poisoned kill left one contamination pool, and a second poisoned monster that died in
-  the pool left none. Set pieces drop wherever untiered items do (a class's own pieces and
+  the pool left none (since S35 it is infected first and spreads the chain once more). Set pieces drop wherever untiered items do (a class's own pieces and
   its set's ring are in `item::ut_for`). Open: per-dungeon sources (Austin names one per
   set; most of those dungeons do not exist yet), individual mechanics for the weapons, the
   2- and 3-piece bonuses beyond stats, percentage stats, status resistance, appearance
@@ -779,7 +779,8 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   way to the highest, 12 at most, `equalize_pct`), and Summon Power (`summon_power_pct`:
   what a wearer's minions and turrets do; Ring of the Familiar +20%, The Shepherd's Bell
   +25%).
-  Measured (`equipment.rs`): all 33 procs (20 class sets, 5 shared sets, 8 rings) fired,
+  Measured (`equipment.rs`; since S36 the rings are 6 there, Echo Chamber's echo and Black
+  Sun having left that count): all 33 procs (20 class sets, 5 shared sets, 8 rings) fired,
   each on a class that can wear it; the 31 on an ability or a kill fired first on exactly
   the count they name and not before (the two on a hit taken fired, but the test does not
   pin their count: hits that do no damage are not counted by the proc),
@@ -789,6 +790,67 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
   Last Breath plus regeneration that tick (the ring gives 25%; the rest was the test's
   monster missing). All numbers are Claude's first picks. Tooltips show each
   item's effect lines (`set::effect_lines`), and a kill proc that needs a status names it.
+  Several of these rows changed on 2026-12-15 (S35, S36): see the next item.
+- **Approved equipment changes** (S35, S36, 2026-12-15, branch `bal/equipment`; every number
+  provisional until Austin's benchmarks, measured in
+  [equipment-measurements.md](equipment-measurements.md)). Base stats of every piece are
+  unchanged; each replaced bonus is gone, not kept beside the new one.
+  - New set effects (`set::FX_NAMES`): `elite_damage_pct` (weapon hits on elites: every boss,
+    and any kind a dungeon lists in `elites`; `set::is_elite`), `cursed_damage_pct` (weapon
+    hits on a Cursed enemy), both 50% at most; `gather_yield_pct`, `gather_speed_pct`,
+    `potion_power_pct`, `buff_duration_pct`, `potion_save_pct` (100% at most, potion saving
+    50%). A proc may be `"on": "move"` (a movement ability: an ability with `blink`, a step,
+    dash or blink; its own count).
+  - **Nullguard** 2 pieces: debuffs 15% shorter (`status_resist_pct` 15) in place of DEF +6,
+    HP +120. With Nullstone (40%) that is 55%.
+  - **Ring of the Hunt**: +8% weapon damage to elites and bosses (`elite_damage_pct`), its own
+    effect, no longer the Slayer enchantment's (so not capped with it). Every elite a dungeon
+    lists today is also a boss, so it strikes the same enemies as before.
+  - **Riftwalker**: its Slipstream (Speedy) only after a movement ability (`"on": "move"`).
+  - **Black Sun**: +10% weapon damage to Cursed enemies (`cursed_damage_pct`) in place of the
+    Hex Circle on a Cursed kill. Ten: the Hex Circle's burst was worth about one to two weapon
+    hits a Cursed kill, near a tenth of the weapon's damage on Cursed enemies.
+  - **Ring of Equilibrium**: a conversion. A quarter of the gap between the highest and the
+    lowest of ATT, DEF, SPD, DEX, VIT and WIS moves from the highest to the lowest, 12 at most
+    (`equalize_pct` 25; the first of equal stats is taken). Before, the lowest climbed half
+    the way and nothing paid for it.
+  - **Echo Chamber**: a weapon attack echo (`"on": "attack", "every": 4, "power_pct": 60,
+    "echo_ticks": 5`). Every fourth weapon attack (volleys, not bullets) flies again 5 ticks
+    (167 ms) later at 60% of its damage, from where the wearer stands, along the first
+    volley's aim, with its pattern, reach, spread and piercing (`World::echoes`). An echo is
+    not an attack: it is not counted, never echoes, costs no mana and fires no on-hit, on-kill
+    or attack proc (an event volley marked as a device's). Its own count
+    (`Character::echo_count`) restarts whenever no echo is worn, and a waiting echo is dropped
+    if its wearer died, left or took the ring off, so swapping neither banks nor duplicates
+    echoes. Architect's Seal stays the ability echo. Every playable class echoes.
+  - **Prospector** 2 pieces: +15% gathering yield (in place of HP +80, SPD +5). Yield is
+    multiplied with the character mode's gathering multiplier, and the fraction is rolled for
+    (unbiased), so a fish (1 a working) gives a second 15% of the time. Speed shortens the
+    3 s working to 3 / (1 + speed), the tick fraction rolled for. Only what the node gives: no
+    gold, experience, rewards, eggs or drops. Nothing else changes gathering (no enchantment
+    or pet does; the tool's tier picks the fish).
+  - **Alchemist** 2 pieces: health and mana potions restore 15% more (in place of VIT +6,
+    WIS +6). Duration lengthens tinctures and food; potion saving leaves a health or mana
+    potion or a tincture where it was (quick slot or pack) with its effect and cooldown all
+    the same. Elixirs, Fortune, gold pouches, containers and rewards never go through it.
+  - **Only two pieces of a shared set can be worn** (one armour and one ring), so the approved
+    3- and 4-piece bonuses (Prospector +15% speed and another +25% yield; Alchemist +20%
+    duration and a 15% chance to keep a potion) are built and tested on test sets
+    (`kernel/tests/equipment_utility.rs`) but not in the shipped rows: a decision for Austin
+    (put them on the 2-piece row, or give the sets more wearable pieces).
+  - **Poison chains** (S35): The Black Plague 4 pieces and Widow's Tear spread (`spreads` 5,
+    `chain_targets` 4, `chain_total` 64, `chain_keep_pct` 85), and the Vial of Black Rot
+    keeps its 3 spreads at full strength with the same 4 and 64. A chain (`devices::Chain`,
+    `World::chains`) is what one kill set off. A chain device poisons only enemies the chain
+    has not infected (each once), at most `chain_targets` new ones a device and
+    `chain_total` in all; only an enemy the chain infected spreads it, one generation deeper,
+    at `chain_keep_pct` of the power a generation, `spreads` generations at most, whoever's
+    blow or poison finished it. A chain member never starts a new chain, so nothing a chain
+    does renews its limits; a new chain needs a kill that is not a device's. Two players'
+    chains are separate (an enemy may be in both; its kill is credited once, as always).
+    Chains are forgotten 30 s after their last infection. Other poison on an enemy a chain
+    poisoned keeps the chain's mark. Before, poison ticks were not a device's kills, so the
+    pools spread without end (FINDINGS 22).
 - **Fixed 2026-12-14**: a weapon with several shots and no spread was fired as a ring, so
   every staff (Wizard, Mage, Necromancer) sent one bolt to each side and hit nothing it was
   aimed at. A weapon's shots now fly together; only abilities, devices and a form's own

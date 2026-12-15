@@ -79,6 +79,13 @@ health every 300 mana. Measured numbers come with the class benchmarks (priority
 
 ## Correction register: other items whose code differs from their design
 
+**Done (S35, S36, 2026-12-15, branch `bal/equipment`)**: Austin approved the corrections below
+with his own numbers for Echo Chamber, Prospector and Alchemist, and chain safeguards for the
+Black Plague and Widow's Tear. What was built is in gameplay.md ("Approved equipment
+changes") and measured in [equipment-measurements.md](equipment-measurements.md). The
+Prospector's and Alchemist's 3- and 4-piece bonuses cannot be worn (a shared set has two
+wearable pieces) and wait for Austin. The register as written before:
+
 Not changed. The directive says not to redesign unrelated equipment without approval, so each
 line is a proposal for Austin. Design words are from
 [content-design-2026-12-14.md](content-design-2026-12-14.md) lines 557-559.
@@ -99,4 +106,5 @@ without limit through poison damage.** Their pools' direct kills never fire them
 enemy a pool poisoned that later dies from the poison itself does, since poison ticks do not
 count as a device's. Each pool is limited to 3 at once, so it never runs away in one tick, but
 the spread has no end. Giving them `"spreads": 2` (or any number) bounds it with the part
-built here. Austin's call, as it changes how those items play.
+built here. Austin's call, as it changes how those items play. **Done (S35)**: chains with
+depth 5, 4 new targets a death, 64 a chain, 85% a generation (provisional).
