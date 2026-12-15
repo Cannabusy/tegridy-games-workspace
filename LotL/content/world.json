@@ -768,6 +768,34 @@
       "realm_elites": {"from_ring": 1, "per_1000": 5},
       "color": "#A89A80",
       "objective": {"device": "cold-hearth", "count": 2}
+    },
+    {
+      "id": "witchmire",
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-26", "per_1000": 4},
+        {"item": "dagger-witching-hour", "per_1000": 4},
+        {"item": "prism-false-idol", "per_1000": 4},
+        {"item": "leather-coven-mother-s-robe", "per_1000": 4},
+        {"item": "ring-binding-circle", "per_1000": 3},
+        {"item": "prism-the-liar-s-facet", "from": "mother-malice", "per_1000": 8},
+        {"item": "spellbook-the-living-tome", "from": "sister-rot", "per_1000": 8}
+      ],
+      "portal": "tide",
+      "style": "den",
+      "name": "Witchmire",
+      "tier": 5,
+      "danger": 6,
+      "minion": "mire-witch",
+      "minions": ["hexling", "rot-spider", "bog-familiar"],
+      "elites": ["sister-rot"],
+      "boss": "mother-malice",
+      "dropped_by": ["goblin-hexer", "gloomroot-witchdoctor", "toxic-zombie"],
+      "drop_per_1000": 12,
+      "in_world": false,
+      "realm_elites": {"from_ring": 6, "per_1000": 5},
+      "color": "#6A8A4A",
+      "objective": {"device": "hag-totem", "count": 3}
     }
   ],
   "pois": [
@@ -1098,7 +1126,9 @@
     {"id": "reality-anchor", "name": "Reality Anchor", "color": "#B8A8F0", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "unmade-ground", "name": "Unmade Ground", "color": "#7A68C0", "life_ticks": 600, "delay_ticks": 40, "limit": 8, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 30, "enemy": {"status": "silenced", "secs": 2}}},
     {"id": "cold-hearth", "name": "Cold Hearth", "color": "#FFB060", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "bailiff-writ", "name": "Writ of Seizure", "color": "#8A7A60", "life_ticks": 270, "delay_ticks": 45, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 25, "enemy": {"status": "slowed", "secs": 2}}}
+    {"id": "bailiff-writ", "name": "Writ of Seizure", "color": "#8A7A60", "life_ticks": 270, "delay_ticks": 45, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 25, "enemy": {"status": "slowed", "secs": 2}}},
+    {"id": "hag-totem", "name": "Hag's Totem", "color": "#9AD86A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "hex-circle", "name": "Hex Circle", "color": "#6A9A3A", "life_ticks": 300, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 28, "enemy": {"status": "cursed", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -1210,7 +1240,8 @@
     {"item": "wand-covenant", "boss": "the-gatekeeper", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "wand-starcaller-wand", "forge_tier": 3},
     {"item": "dagger-silence", "boss": "the-false-one", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "dagger-shadow-fang", "forge_tier": 3},
     {"item": "tome-book-of-unwritten-names", "boss": "the-unmaker", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "tome-tome-of-the-dawn", "forge_tier": 3},
-    {"item": "ring-broken-compass", "boss": "the-hollow-bailiff", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "ring-silver-ring-of-spd", "forge_tier": 2}
+    {"item": "ring-broken-compass", "boss": "the-hollow-bailiff", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "ring-silver-ring-of-spd", "forge_tier": 2},
+    {"item": "prism-the-liar-s-facet", "boss": "mother-malice", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "prism-prism-of-lies", "forge_tier": 2}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -1220,7 +1251,7 @@
     {"id": "dungeons-10", "name": "Clear 10 dungeons", "kind": "dungeons", "count": 10},
     {"id": "dungeons-100", "name": "Clear 100 dungeons", "kind": "dungeons", "count": 100, "title": "Delver"},
     {"id": "dungeons-1000", "name": "Clear 1,000 dungeons", "kind": "dungeons", "count": 1000, "title": "Deepwalker"},
-    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 22, "title": "Wayfarer"},
+    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 23, "title": "Wayfarer"},
     {"id": "collect-50", "name": "Find 50 different items", "kind": "collect", "count": 50},
     {"id": "collect-150", "name": "Find 150 different items", "kind": "collect", "count": 150, "title": "Collector"},
     {"id": "collect-300", "name": "Find 300 different items", "kind": "collect", "count": 300, "title": "Curator"},
@@ -1293,6 +1324,8 @@
     {"id": "uncreation-25", "name": "Clear Uncreation 25 times", "kind": "dungeon", "of": "uncreation", "count": 25, "title": "Unwritten"},
     {"id": "unmaker-50", "name": "Slay the Unmaker 50 times", "kind": "boss", "of": "the-unmaker", "count": 50, "title": "Remembered"},
     {"id": "hamlet-25", "name": "Clear Forgotten Hamlet 25 times", "kind": "dungeon", "of": "forgotten-hamlet", "count": 25, "title": "Homecomer"},
-    {"id": "bailiff-50", "name": "Slay the Hollow Bailiff 50 times", "kind": "boss", "of": "the-hollow-bailiff", "count": 50, "title": "Debt Forgiven"}
+    {"id": "bailiff-50", "name": "Slay the Hollow Bailiff 50 times", "kind": "boss", "of": "the-hollow-bailiff", "count": 50, "title": "Debt Forgiven"},
+    {"id": "witchmire-25", "name": "Clear Witchmire 25 times", "kind": "dungeon", "of": "witchmire", "count": 25, "title": "Hexbreaker"},
+    {"id": "malice-50", "name": "Slay Mother Malice 50 times", "kind": "boss", "of": "mother-malice", "count": 50, "title": "Unhexed"}
   ]
 }

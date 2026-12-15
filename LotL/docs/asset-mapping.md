@@ -470,7 +470,12 @@ packs nothing used before, all in `tools/import_art.py` (new clip maps `Z2`, `Z2
 Enemy pack 1 Shepard dog, #9890A0), `hollow-archer` (Fantasy NPC3, #C0B8B0), `the-constable`
 (Fantasy NPC1, #C8C0B0, miniboss), `the-hollow-bailiff` (Fantasy Enemy 1, the boss). Devices:
 `cold-hearth` (the objective) is PVFX fire/campfire, `bailiff-writ` (the hazard) PVFX
-shadow/doom-mark. Witchmire, Bunker 17 and Crimson Monastery skins are listed with their dungeons.
+shadow/doom-mark. Witchmire: `mire-witch` (Fantasy Enemy 2, its Attack4 as the cast, #B8D8A0),
+`hexling` (2D Zombie pack 2 Swamp 08), `rot-spider` (Swamp 09 on its crawl clips, #C8C898; no
+spider exists in the packs, so a crawling swamp body stands in), `bog-familiar` (Swamp 04),
+`sister-rot` (Swamp 06, miniboss), `mother-malice` (Swamp 07, the boss; her decoys
+`malice-shade` wear the same skin). Devices: `hag-totem` PVFX shadow/ghost-wisp, `hex-circle`
+PVFX shadow/curse. Bunker 17 and Crimson Monastery skins are listed with their dungeons.
 
 Uncreation (danger 19, 2026-12-15, `dungeons/resume` branch): six skins of unused Demons art in
 the Abyss's violets, each through a layer tint: `nullborn` (Demon Spawn 7, #9C88D0; its idle is

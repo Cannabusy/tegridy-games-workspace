@@ -364,6 +364,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("reflection", ["false-knight", "mirror-mage", "hollow-copy", "fractured-beast", "the-doppelganger", "the-false-one"]),
         ("uncreation", ["nullborn", "erased-soul", "void-stalker", "reality-fragment", "the-oblivion-herald", "the-unmaker"]),
         ("forgotten-hamlet", ["hollow-peasant", "lost-militia", "grave-hound", "hollow-archer", "the-constable", "the-hollow-bailiff"]),
+        ("witchmire", ["mire-witch", "hexling", "rot-spider", "bog-familiar", "sister-rot", "mother-malice"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -515,7 +516,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation", "forgotten-hamlet"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation", "forgotten-hamlet", "witchmire"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -765,6 +766,20 @@ fn the_forgotten_hamlet_bosses_play_their_phases() {
     let r = run_boss("the-hollow-bailiff", 1, 1);
     println!("the-hollow-bailiff: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 240);
+}
+
+/// Witchmire (danger 6): Sister Rot circles with bile fans and spore rings, then stands with two
+/// Bog Familiars over hex circles; Mother Malice curses with hex bolts, blinks among three decoy
+/// shades of herself, shields behind a telegraphed hex that turns the target into a creature,
+/// then chases with Rot Spiders.
+#[test]
+fn the_witchmire_bosses_play_their_phases() {
+    let r = run_boss("sister-rot", 6, 20);
+    println!("sister-rot: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 160, "{:?}", r.began);
+    let r = run_boss("mother-malice", 6, 40);
+    println!("mother-malice: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.pools >= 3 && r.bullets <= 300);
 }
 
 /// The world event bosses' own dungeons (Register 3 M5): every miniboss plays both phases and

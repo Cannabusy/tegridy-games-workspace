@@ -971,3 +971,37 @@ dungeon_runs}.rs`, `tools/{import_art,import_vfx}.py`; docs world.md, gameplay.m
 lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
 consolidated-requirements.md, roadmap.md, protocol.md (115), content-status.md,
 dungeon-branch-item-sources.md. Drop calculator rebuilt on the branch. Not merged; no release.
+
+## 33. Witchmire (phase 8, danger 6), 2026-12-15 (protocol 116, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 6 | Boss: Mother Malice. Poisonous coven wetland.
+Mechanics: Decoys, Curse, Hexed. Enemies: Mire Witch, Hexling, Rot Spider, Bog Familiar.
+Miniboss: Sister Rot."
+
+- **Dungeon** `witchmire` (tier 5, danger 6, den style, tide portal, colour #6A8A4A): portal
+  from Goblin Hexers, Gloomroot Witchdoctors and Toxic Zombies at 12 in 1,000, and from realm
+  elites from ring 6 at 5 in 1,000. Objective: three Hag's Totems (new device `hag-totem`).
+- **Enemies** (7 rows): Mire Witch (circles; hex bolts that Curse, spore rings), Hexling
+  (charges; claws), Rot Spider (chases; bile that Slows), Bog Familiar (keeps away; orbs and hex
+  rings); the decoy `malice-shade` (named Mother Malice, her skin, 40% of a minion's health);
+  miniboss Sister Rot (bile fans and spore rings; at 50% still with two Bog Familiars, cursing
+  rings and hex circles); boss Mother Malice (four phases: cursing hex fans; at 75% blinks among
+  three decoy shades over hex circles; at 45% a shield and a telegraphed orb that Hexes; at 20%
+  chases with two Rot Spiders; enrage 240 s; stagger). Hazard `hex-circle`: a pool that Curses.
+- **New shot** `bog-hex` (weaving path, the poison ball sprite).
+- **Loot** (rows only): The Hollow Coven's Witching Hour, False Idol, Coven Mother's Robe (4
+  each) and Binding Circle (3) (the design names Witchmire; the Hollow Fields keep their rows),
+  The Liar's Facet (8, from Malice) and The Living Tome (8, from Sister Rot), both in no dungeon
+  before; Forge Plan 26 (4).
+- **Blueprint 26**: The Liar's Facet from Malice (10 kills, gold, 25 ingots, 25 essence, Prism of
+  Lies, forge tier 2). `item::PLANS` 26, protocol 116.
+- **Feats**: Clear Witchmire 25 times (Hexbreaker), Slay Mother Malice 50 times (Unhexed).
+  Wayfarer 23.
+- **Tests**: `the_witchmire_bosses_play_their_phases`; cast, loot-table and real-damage tests
+  (5 of 6 parties clear at level 13 in tier 5 gear; the knight and paladin pair died early).
+- **Art note for Austin**: no spider exists in the packs; the Rot Spider is a crawling swamp
+  zombie until spider art turns up.
+
+Changed: `content/{enemies,world,items,shots}.json`, `content/sprites/props`, `art-src/vfx`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (116), `kernel/tests/{encounters,
+dungeon_runs}.rs`, `tools/import_vfx.py`; docs as for section 32. Not merged; no release.

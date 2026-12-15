@@ -17,6 +17,7 @@ Classification is a proposal for the audit thread's register, using its categori
 | 664 | `plan-forge-plan-23` | Forge Plan 23 | dungeon | Reflection |
 | 665 | `plan-forge-plan-24` | Forge Plan 24 | dungeon | Uncreation |
 | 666 | `plan-forge-plan-25` | Forge Plan 25 | dungeon | Forgotten Hamlet |
+| 667 | `plan-forge-plan-26` | Forge Plan 26 | dungeon | Witchmire |
 
 ## Loot rows by dungeon
 
@@ -25,10 +26,10 @@ Classification is a proposal for the audit thread's register, using its categori
 | Item | Rate | From | Proposed class | Also from |
 |---|---|---|---|---|
 | Forge Plan 18 (`plan-forge-plan-18`) | 4 in 1,000 | any boss kill | dungeon (forge plan) | none |
-| Witching Hour (`dagger-witching-hour`) | 5 in 1,000 | any boss kill | dungeon (shared) | forge blueprint (unlocked by 10 The Hollow Harvester, Lord of the Last Sheaf kills, forge tier 2) |
-| False Idol (`prism-false-idol`) | 5 in 1,000 | any boss kill | dungeon | none |
-| Coven Mother's Robe (`leather-coven-mother-s-robe`) | 5 in 1,000 | any boss kill | dungeon | none |
-| Binding Circle (`ring-binding-circle`) | 6 in 1,000 | The Hollow Harvester, Lord of the Last Sheaf | boss-exclusive | none |
+| Witching Hour (`dagger-witching-hour`) | 5 in 1,000 | any boss kill | dungeon (shared) | Witchmire (4 in 1,000); forge blueprint (unlocked by 10 The Hollow Harvester, Lord of the Last Sheaf kills, forge tier 2) |
+| False Idol (`prism-false-idol`) | 5 in 1,000 | any boss kill | dungeon (shared) | Witchmire (4 in 1,000) |
+| Coven Mother's Robe (`leather-coven-mother-s-robe`) | 5 in 1,000 | any boss kill | dungeon (shared) | Witchmire (4 in 1,000) |
+| Binding Circle (`ring-binding-circle`) | 6 in 1,000 | The Hollow Harvester, Lord of the Last Sheaf | dungeon (shared) | Witchmire (3 in 1,000) |
 | Soulstone (`ring-soulstone`) | 6 in 1,000 | Thresh, the Last Reeve | boss-exclusive | none |
 
 ### Deadman's Crossing (danger 14, tier 10)
@@ -108,6 +109,18 @@ Classification is a proposal for the audit thread's register, using its categori
 | Ring of Harmony (`ring-ring-of-harmony`) | 2 in 1,000 | any boss kill | dungeon (shared) | Crownless Keep (3 in 1,000) |
 | Broken Compass (`ring-broken-compass`) | 6 in 1,000 | The Hollow Bailiff | dungeon (shared) | forge blueprint (unlocked by 10 The Hollow Bailiff kills, forge tier 2) |
 | Wanderer's Shroud (`leather-wanderer-s-shroud`) | 6 in 1,000 | The Constable | boss-exclusive | none |
+
+### Witchmire (danger 6, tier 5)
+
+| Item | Rate | From | Proposed class | Also from |
+|---|---|---|---|---|
+| Forge Plan 26 (`plan-forge-plan-26`) | 4 in 1,000 | any boss kill | dungeon (forge plan) | none |
+| Witching Hour (`dagger-witching-hour`) | 4 in 1,000 | any boss kill | dungeon (shared) | The Hollow Fields (5 in 1,000); forge blueprint (unlocked by 10 The Hollow Harvester, Lord of the Last Sheaf kills, forge tier 2) |
+| False Idol (`prism-false-idol`) | 4 in 1,000 | any boss kill | dungeon (shared) | The Hollow Fields (5 in 1,000) |
+| Coven Mother's Robe (`leather-coven-mother-s-robe`) | 4 in 1,000 | any boss kill | dungeon (shared) | The Hollow Fields (5 in 1,000) |
+| Binding Circle (`ring-binding-circle`) | 3 in 1,000 | any boss kill | dungeon (shared) | The Hollow Fields (6 in 1,000, from The Hollow Harvester, Lord of the Last Sheaf) |
+| The Liar's Facet (`prism-the-liar-s-facet`) | 8 in 1,000 | Mother Malice | dungeon (shared) | forge blueprint (unlocked by 10 Mother Malice kills, forge tier 2) |
+| The Living Tome (`spellbook-the-living-tome`) | 8 in 1,000 | Sister Rot | boss-exclusive | none |
 
 ## Notes
 

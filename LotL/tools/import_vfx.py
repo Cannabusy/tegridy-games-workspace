@@ -121,6 +121,9 @@ DEVICES = [
     # Forgotten Hamlet (danger 1): the hearths gone cold, and the Bailiff's writs.
     ("cold-hearth", "fire/campfire", False, 1.3),
     ("bailiff-writ", "shadow/doom-mark", True, 1.0),
+    # Witchmire (danger 6): the hags' totems, and the hex circles Mother Malice draws.
+    ("hag-totem", "shadow/ghost-wisp", False, 1.3),
+    ("hex-circle", "shadow/curse", True, 1.0),
 ]
 
 

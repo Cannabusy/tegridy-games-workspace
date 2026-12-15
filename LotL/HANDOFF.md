@@ -3306,3 +3306,14 @@ this commit), aimed fans and rings, two Cold Hearths to relight, the Bailiff's W
 in no dungeon before), blueprint and Forge Plan 25 (`item::PLANS` 25), two feats, Wayfarer 22.
 6 of 6 test parties clear at level 3 in tier 1 gear. Branch claims for merge: item defs 659-666,
 `item::PLANS` 18-25, protocol 108-115 (renumber on merge).
+
+## Witchmire (danger 6) (2026-12-15, main chat, protocol 116, branch `dungeons/resume`)
+
+main-chat-work-log.md section 33. Mother Malice's coven wetland: decoys (three shades of Malice
+that wear her skin and fall in a few hits), Cursed from hex bolts and hex circles, and a
+telegraphed orb that Hexes (turns the target into a creature for 1.5 s). Six enemies on 2D Zombie
+pack 2 swamp bodies and Fantasy Dungeon Enemy 2, a weaving `bog-hex` shot, three Hag's Totems.
+Loot rows only (The Hollow Coven at 4 in 1,000 beside the Hollow Fields' 5; The Liar's Facet and
+The Living Tome, in no dungeon before), blueprint and Forge Plan 26, two feats, Wayfarer 23. 5 of
+6 test parties clear at level 13 in tier 5 gear. Branch claims: item defs 659-667, `item::PLANS`
+18-26, protocol 108-116.

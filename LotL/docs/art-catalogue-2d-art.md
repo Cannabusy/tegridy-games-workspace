@@ -22,9 +22,9 @@ uses. Listed from each zip's own directory, not unpacked here.
 | Herosmith Orcs & Goblins | 25 (goblin archer, bomber, king, shaman, slinger, sneak; hobgoblin; orc brute, berserker, shaman, warlord ...) | Herosmith iso sheets | 6 |
 | Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 16 (drifter, hunter, farmer, marksman: Deadman's Crossing; soldier, prepper, scavenger, office-worker: Blacksite; archer: Reflection, 2026-12-15) |
 | Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 16 (elder-1, priest, sleeper: The Hollow Fields; bouncer: Deadman's Crossing, 2026-12-15) |
-| 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
+| 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; Zombie pack 2 Swamp 04 and 06-09 (Witchmire, 2026-12-15); most unused |
 | Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care. Used (2026-12-14): Plant1-3 and Golem1-2 in The Everspring; (2026-12-15) Golem3, Beholder1 and Beholder3 in Broken Hour |
-| 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set; Fantasy Dungeon NPC1-3 and Enemy 1 and 3 (Forgotten Hamlet, 2026-12-15) |
+| 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set; Fantasy Dungeon NPC1-3 and Enemy 1 and 3 (Forgotten Hamlet), Enemy 2 (Witchmire; both 2026-12-15) |
 
 ## Effects, projectiles, items, places
 
@@ -57,6 +57,8 @@ own when each is built (import only those picked):
   tints). Still unused: Demon Spawn 10 and 12, Imps 2, 4, 7-10.
 - **Forgotten Hamlet (1):** built 2026-12-15 (2D Fantasy Dungeon NPC1-3, Enemy 1 and 3; the HD Enemy
   pack's Shepard dog), greyed with tints.
+- **Witchmire (6):** built 2026-12-15 (Zombie pack 2 Swamp 04, 06, 07, 08, 09 and Fantasy Dungeon Enemy 2).
+  No spider art exists in the packs: the Rot Spider is Swamp 09 crawling.
 - **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,
   Jaguar, Tiger.
 

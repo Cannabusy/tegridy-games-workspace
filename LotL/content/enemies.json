@@ -6022,5 +6022,211 @@
         ]
       }
     ]
+  },
+  {
+    "id": "mire-witch",
+    "name": "Mire Witch",
+    "skin": "mire-witch",
+    "hp": 110,
+    "reward": 110,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          {"shot": "bog-hex", "count": 3, "spread": 24, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "spore-cloud", "count": 6, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 30, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hexling",
+    "name": "Hexling",
+    "skin": "hexling",
+    "hp": 80,
+    "reward": 90,
+    "radius": 0.45,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 120,
+        "attacks": [
+          {"shot": "claw", "count": 2, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rot-spider",
+    "name": "Rot Spider",
+    "skin": "rot-spider",
+    "hp": 90,
+    "reward": 95,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 120,
+        "attacks": [
+          {"shot": "bile", "count": 3, "spread": 30, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95, "inflict": "slowed", "inflict_secs": 1.5}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bog-familiar",
+    "name": "Bog Familiar",
+    "skin": "bog-familiar",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          {"shot": "arc-orb", "count": 1, "spread": 0, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "bog-hex", "count": 5, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 25, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "malice-shade",
+    "name": "Mother Malice",
+    "skin": "mother-malice",
+    "hp": 40,
+    "reward": 20,
+    "radius": 0.9,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          {"shot": "bog-hex", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 0, "aim": "spin", "angle": 20, "damage": 70}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sister-rot",
+    "name": "Sister Rot",
+    "skin": "sister-rot",
+    "boss": true,
+    "hp": 600,
+    "reward": 700,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 160,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          {"shot": "bile", "count": 5, "spread": 50, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 90}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bog-familiar", "count": 2, "radius": 4},
+        "hazard": {"device": "hex-circle", "count": 2, "radius": 4, "every_ticks": 130, "damage": 65, "on_target": true},
+        "attacks": [
+          {"shot": "bog-hex", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 95, "warn": "warn-burst", "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "bile", "count": 3, "spread": 30, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 115, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mother-malice",
+    "name": "Mother Malice",
+    "skin": "mother-malice",
+    "boss": true,
+    "hp": 1700,
+    "reward": 2000,
+    "radius": 1.1,
+    "aggro": 13,
+    "loot": "arcane",
+    "bullet_budget": 300,
+    "enrage": {"secs": 240, "damage": 140, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 90,
+        "attacks": [
+          {"shot": "bog-hex", "count": 5, "spread": 50, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 18, "damage": 90}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "blink",
+        "distance": 6,
+        "speed": 110,
+        "adds": {"enemy": "malice-shade", "count": 3, "radius": 5},
+        "hazard": {"device": "hex-circle", "count": 3, "radius": 6, "every_ticks": 120, "damage": 70, "on_target": false},
+        "attacks": [
+          {"shot": "bog-hex", "count": 3, "spread": 25, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "wisp", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 18, "damage": 95}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "hazard": {"device": "hex-circle", "count": 2, "radius": 6, "every_ticks": 130, "damage": 70, "on_target": false},
+        "attacks": [
+          {"shot": "bog-hex", "count": 14, "spread": 0, "every_ticks": 65, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 95, "warn": "warn-burst"},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line", "inflict": "hexed", "inflict_secs": 1.5}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 100,
+        "adds": {"enemy": "rot-spider", "count": 2, "radius": 5},
+        "hazard": {"device": "hex-circle", "count": 3, "radius": 5, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "bog-hex", "count": 7, "spread": 70, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 25, "aim": "spin", "angle": 15, "damage": 90}
+        ]
+      }
+    ]
   }
 ]
