@@ -463,5 +463,15 @@ skins, frost-bear, hero-samurai). Devices: `true-mirror` (the objective) is PVFX
 holy/shield-bubble, `glass-storm` (the hazard) PVFX ice/ice-shatter. The new `mirror-shard`
 shot reuses the ice ball sprite.
 
+Uncreation (danger 19, 2026-12-15, `dungeons/resume` branch): six skins of unused Demons art in
+the Abyss's violets, each through a layer tint: `nullborn` (Demon Spawn 7, #9C88D0; its idle is
+`Idle 16`), `erased-soul` (Imp 6, near-white #E4E0F0, as if half rubbed out), `void-stalker`
+(Demon Spawn 9, #8070B8), `reality-fragment` (Demon Spawn 6, #B8A8F0; idle `Idle 12`),
+`the-oblivion-herald` (Demon Spawn 11, #C8B8F0, the miniboss; clips `Idle 1`, `Attack Run`),
+`the-unmaker` (Demon Spawn 4, #B0A0E8, the boss, 3 tiles tall). This replaces the plan's
+stand-ins (abyssal-shade, zombie-shambler, hellbeast, arcane-elemental, void-herald, malgrath).
+Devices: `reality-anchor` (the objective) is PVFX arcane/gravity-well, `unmade-ground` (the
+hazard) PVFX shadow/void-rift. The new `unmaking` shot reuses the shadow ball sprite.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

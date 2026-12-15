@@ -1131,7 +1131,7 @@ is saved as its row plus one, `Legacy.title`).
 
 A feat with a `title` lets the account wear it once done: the Record window's **Feats** tab
 lists feats (done first, nine to a page) with a Wear button; the title shows in gold over the
-player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings; 2026-12-15: Last Draw for 25 Deadman's Crossing clears, High Noon for 50 Marshal Graves, Decommissioned for 25 Blacksite clears, Off the Books for 50 Director Zeros, Out of Time for 25 Broken Hour clears, Hour Breaker for 50 Timekeepers, Unbound for 25 Hollow Prison clears, Warden of the Gate for 50 Gatekeepers, Original for 25 Reflection clears, Unmirrored for 50 False Ones; 77 rows and 68 titles counted that day), all Claude's provisional names
+player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings; 2026-12-15: Last Draw for 25 Deadman's Crossing clears, High Noon for 50 Marshal Graves, Decommissioned for 25 Blacksite clears, Off the Books for 50 Director Zeros, Out of Time for 25 Broken Hour clears, Hour Breaker for 50 Timekeepers, Unbound for 25 Hollow Prison clears, Warden of the Gate for 50 Gatekeepers, Original for 25 Reflection clears, Unmirrored for 50 False Ones, Unwritten for 25 Uncreation clears, Remembered for 50 Unmakers; 79 rows and 70 titles counted that day), all Claude's provisional names
 and numbers: totals (Slayer at 1,000 bosses, Godslayer at 10,000, Delver at 100 clears,
 Deepwalker at 1,000, Wayfarer for every dungeon once), collection milestones (Collector 150,
 Curator 300, Archivist 500), production (Artisan 2,000 made, Planwright 5 plans read),
@@ -1449,6 +1449,7 @@ to certain: the boss leaves exactly its rows, the miniboss its own, a minion non
 | Broken Hour | The Timekeeper: Chronomancer's Mantle, Yesterday (6 each); Tomorrow (8); Paradox (4); Plan: The Final Second (4) | The Second Hand: The Final Second (8) | 3.6% |
 | Hollow Prison | The Otherworldly Pact: Covenant, Pactbound Robes (6 each); Mace of the Gatekeeper (8); Ring of the Familiar (4); Plan: Covenant (4) | The Jailer: Otherworld Seal (8) | 3.6% |
 | Reflection | The Unseen: Silence, Shadowstitched Vest (6 each); Veil of Nothing (8); Widow's Tear (4); Plan: Silence (4) | The Doppelganger: The Missing Finger (8) | 3.6% |
+| Uncreation | The Unmaker: Eye of Nowhere, Wand of the Last Word (6 each); Book of Unwritten Names (8); Singularity (4); Plan: Book of Unwritten Names (4) | The Oblivion Herald: Mantle of Nobody (8) | 3.6% |
 | Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each); Architect's Seal, Realitybreaker, The Origin, Mantle of Creation (6 each) | The Arbiter: Echo Chamber (8) | 8.0% |
 
 Sources follow the content design's "Source:" lines; every number is Claude's pick. Not
@@ -1499,6 +1500,7 @@ means the boss died by a blow.
 | **Broken Hour** (danger 16, 2026-12-15) | lost 38 s, boss at 100% | cleared 110 s, 0 deaths | cleared 231 s, 0 deaths | cleared 102 s, 4 deaths | cleared 68 s, 1 deaths | cleared 67 s, 0 deaths |
 | **Hollow Prison** (danger 17, 2026-12-15) | cleared 163 s, 0 deaths | cleared 135 s, 2 deaths | cleared 155 s, 4 deaths | cleared 79 s, 3 deaths | cleared 77 s, 0 deaths | cleared 78 s, 0 deaths |
 | **Reflection** (danger 18, 2026-12-15) | lost 163 s, boss at 3% | cleared 244 s, 1 deaths | cleared 143 s, 0 deaths | cleared 82 s, 0 deaths | cleared 69 s, 0 deaths | cleared 63 s, 4 deaths |
+| **Uncreation** (danger 19, 2026-12-15) | timed out 576 s, boss at 45% | cleared 327 s, 1 deaths | cleared 129 s, 0 deaths | cleared 92 s, 1 deaths | cleared 96 s, 0 deaths | cleared 81 s, 1 deaths |
 | Convergence, everyone in their class set |  |  | lost 23 s, boss at 99% | lost 36 s, boss at 99% |  | lost 106 s, boss at 57% |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: lost 42 s, boss at 97%

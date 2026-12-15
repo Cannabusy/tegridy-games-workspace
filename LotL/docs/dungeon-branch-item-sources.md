@@ -1,7 +1,7 @@
 # Dungeon branch item sources (for the section 4 source register)
 
-Generated 2026-12-15 from `dungeons/resume` (09cc15e) against main 9fbfd3e. Every loot row the
-six branch dungeons add, with every other place on the branch where the same item drops or is
+Generated from `dungeons/resume` against main 9fbfd3e by the dungeon thread. Every loot row the
+branch dungeons add, with every other place on the branch where the same item drops or is
 crafted. Drop odds are the rows as written (per 1,000 boss kills); no existing row was changed.
 Classification is a proposal for the audit thread's register, using its categories.
 
@@ -15,6 +15,7 @@ Classification is a proposal for the audit thread's register, using its categori
 | 662 | `plan-forge-plan-21` | Forge Plan 21 | dungeon | Broken Hour |
 | 663 | `plan-forge-plan-22` | Forge Plan 22 | dungeon | Hollow Prison |
 | 664 | `plan-forge-plan-23` | Forge Plan 23 | dungeon | Reflection |
+| 665 | `plan-forge-plan-24` | Forge Plan 24 | dungeon | Uncreation |
 
 ## Loot rows by dungeon
 
@@ -83,6 +84,17 @@ Classification is a proposal for the audit thread's register, using its categori
 | Widow's Tear (`poison-widow-s-tear`) | 4 in 1,000 | any boss kill | dungeon | none |
 | Veil of Nothing (`cloak-veil-of-nothing`) | 8 in 1,000 | The False One | boss-exclusive | none |
 | The Missing Finger (`ring-the-missing-finger`) | 8 in 1,000 | The Doppelganger | boss-exclusive | none |
+
+### Uncreation (danger 19, tier 10)
+
+| Item | Rate | From | Proposed class | Also from |
+|---|---|---|---|---|
+| Forge Plan 24 (`plan-forge-plan-24`) | 4 in 1,000 | any boss kill | dungeon (forge plan) | none |
+| Eye of Nowhere (`orb-eye-of-nowhere`) | 6 in 1,000 | any boss kill | dungeon | none |
+| Wand of the Last Word (`wand-wand-of-the-last-word`) | 6 in 1,000 | any boss kill | dungeon | none |
+| Singularity (`grenade-singularity`) | 4 in 1,000 | any boss kill | dungeon | none |
+| Book of Unwritten Names (`tome-book-of-unwritten-names`) | 8 in 1,000 | The Unmaker | dungeon (shared) | forge blueprint (unlocked by 10 The Unmaker kills, forge tier 3) |
+| Mantle of Nobody (`cloak-mantle-of-nobody`) | 8 in 1,000 | The Oblivion Herald | boss-exclusive | none |
 
 ## Notes
 

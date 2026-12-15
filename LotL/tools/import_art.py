@@ -206,6 +206,14 @@ CHARS = [
     dict(id="fractured-beast", zip="animals", kind="frames", src="2D Animals mega Pack 1/Individual sprites/Jak", clips=SIMPLE, tall=1.7, tint="#B8D0F0"),
     dict(id="the-doppelganger", zip="hs_knights", kind="hero", src=HS_K + "banneret/banneret_iso_", clips=HS_SWORD, tall=2.4, tint="#9890D0"),
     dict(id="the-false-one", zip="demons2", kind="sheet", src="Demons/Demon Spawn 13", clips=TOPDOWN, tall=3.0, tint="#E8F0FF"),
+    # Uncreation (danger 19, 2026-12-15): a world being erased to make room, in the Abyss's
+    # violets; the Erased Soul is drawn almost white, as if half rubbed out.
+    dict(id="nullborn", zip="demons2", kind="sheet", src="Demons/Demon Spawn 7", clips={**TOPDOWN, "Idle": ["Idle 16", "Idle"]}, tall=1.8, tint="#9C88D0"),
+    dict(id="erased-soul", zip="demons2", kind="sheet", src="Demons/Imp 6", clips=TOPDOWN, tall=1.5, tint="#E4E0F0"),
+    dict(id="void-stalker", zip="demons2", kind="sheet", src="Demons/Demon Spawn 9", clips=TOPDOWN, tall=1.8, tint="#8070B8"),
+    dict(id="reality-fragment", zip="demons2", kind="sheet", src="Demons/Demon Spawn 6", clips={**TOPDOWN, "Idle": ["Idle 12", "Idle"]}, tall=1.6, tint="#B8A8F0"),
+    dict(id="the-oblivion-herald", zip="demons2", kind="sheet", src="Demons/Demon Spawn 11", clips={**TOPDOWN, "Idle": ["Idle 1", "Idle"], "AttackRun": ["Attack Run", "Run Attack"]}, tall=2.4, tint="#C8B8F0"),
+    dict(id="the-unmaker", zip="demons2", kind="sheet", src="Demons/Demon Spawn 4", clips=TOPDOWN, tall=3.0, tint="#B0A0E8"),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),

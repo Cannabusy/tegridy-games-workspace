@@ -129,6 +129,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | broken-hour | Broken Hour (danger 16; portal from Ravenous Sprinters, Ward Nurses and General Rotgut) | 10 | keep | arcane | The Timekeeper |
 | hollow-prison | Hollow Prison (danger 17; portal from Brimstone Hellbeasts, Infernal Knights and Azgoroth the Demon Lord) | 10 | keep | ember | The Gatekeeper |
 | reflection | Reflection (danger 18; portal from Frost Trolls, Frostborn Shamans and Old Tuskfrost) | 10 | keep | tide | The False One |
+| uncreation | Uncreation (danger 19; portal from Hellspawn, Cinder Imps and Hellbeasts) | 10 | keep | rift | The Unmaker |
 | abyss-gate / -halls / -throne | Abyss stages | 10 | Abyss | arcane | Vorthak / Drakhar / Malgrath |
 | titans-breach | Titan's Breach (danger 8; the Rift Titan's own) | 6 | fort | rift | Korrgath, Titan of the Breach |
 | dread-court | The Dread Court (danger 8; the Dread Sovereign's own) | 6 | keep | ember | The Dread Sovereign, Enthroned |
@@ -146,7 +147,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   to it, a roll of its own after the dungeon's own `dropped_by`. Primordial Grove from ring 11
   (6 in 1,000), Dead Observatory from ring 12, Crownless Keep from ring 13, Deadman's Crossing
   from ring 14, Blacksite from ring 15, Broken Hour from ring 16,
-  Hollow Prison from ring 17 and Reflection from ring 18 (5 in 1,000);
+  Hollow Prison from ring 17, Reflection from ring 18 and Uncreation from ring 19 (5 in 1,000);
   each its own danger since the world reached 20 (stage D2, 2026-12-14; 9 and 10 before).
 - **Event boss dungeons** (Register 3 M5, 2026-12-14, protocol 97): a row with `"event": true`
   belongs to the world event boss it names in `dropped_by`. When that boss falls as the world

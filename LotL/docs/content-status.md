@@ -35,6 +35,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Broken Hour | 16 | 10 | 4 | 1 | 4 | 3 of 9 | 6 | Automated tests passed | nothing |
 | Hollow Prison | 17 | 10 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | Reflection | 18 | 10 | 4 | 1 | 4 | 3 of 9 | 6 | Automated tests passed | nothing |
+| Uncreation | 19 | 10 | 4 | 1 | 4 | 3 of 9 | 6 | Automated tests passed | nothing |
 | Convergence | 20 | 10 | 4 | 1 | 5 | 3 of 12 | 12 | Automated tests passed | an objective |
 
 ## Dungeons by danger
@@ -59,7 +60,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 16 | Broken Hour |
 | 17 | Hollow Prison |
 | 18 | Reflection |
-| 19 | none |
+| 19 | Uncreation |
 | 20 | Convergence |
 
-28 dungeons; 17 meet the phase 8 standard; 4 of 20 danger levels have no dungeon.
+29 dungeons; 18 meet the phase 8 standard; 3 of 20 danger levels have no dungeon.

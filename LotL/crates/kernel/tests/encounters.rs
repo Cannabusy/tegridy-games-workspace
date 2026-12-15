@@ -362,6 +362,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("broken-hour", ["temporal-echo", "clockwork-guard", "paradox-wraith", "time-fragment", "the-second-hand", "the-timekeeper"]),
         ("hollow-prison", ["bound-horror", "chain-warden", "prison-construct", "escaped-entity", "the-jailer", "the-gatekeeper"]),
         ("reflection", ["false-knight", "mirror-mage", "hollow-copy", "fractured-beast", "the-doppelganger", "the-false-one"]),
+        ("uncreation", ["nullborn", "erased-soul", "void-stalker", "reality-fragment", "the-oblivion-herald", "the-unmaker"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -513,7 +514,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -736,6 +737,19 @@ fn the_reflection_bosses_play_their_phases() {
     let r = run_boss("the-false-one", 18, 150);
     println!("the-false-one: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 380);
+}
+
+/// Uncreation (danger 19): the Oblivion Herald circles, then stands over unmade ground with
+/// two Erased Souls; the Unmaker spins its unmaking, holds still behind guarded Nullborn while
+/// the floor around it is erased, shields and blinks, then chases with Void Stalkers.
+#[test]
+fn the_uncreation_bosses_play_their_phases() {
+    let r = run_boss("the-oblivion-herald", 19, 60);
+    println!("the-oblivion-herald: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 200, "{:?}", r.began);
+    let r = run_boss("the-unmaker", 19, 150);
+    println!("the-unmaker: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 420);
 }
 
 /// The world event bosses' own dungeons (Register 3 M5): every miniboss plays both phases and

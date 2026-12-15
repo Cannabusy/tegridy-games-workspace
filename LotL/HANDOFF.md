@@ -3284,3 +3284,13 @@ new item's acquisition source for the section 4 register (owned by the audit thr
 new forge plan defs (659-664), and every other drop or forge source for the same item, with a
 proposed class. No signature unique appears in any branch loot row. Branch claims for merge:
 item defs 659-664, `item::PLANS` 18-23, protocol 108-113 (renumber on merge).
+
+## Uncreation (danger 19) (2026-12-15, main chat, protocol 114, branch `dungeons/resume`)
+
+main-chat-work-log.md section 31. Austin's danger 19 dungeon: the Unmaker erasing a world.
+Six new enemies on six unused Demons skins in violet tints, a curving `unmaking` shot, Reality
+Anchor objective, and a lasting Unmade Ground hazard that shrinks the arena as the fight goes
+on; loot rows only, blueprint and Forge Plan 24 (`item::PLANS` 24), two feats, Wayfarer at 21
+dungeons. Cleared by 5 of 6 test parties after one minion damage pass. With it the danger 14-19
+dungeons of the 2026-12-15 directive are built. Branch claims for merge: item defs 659-665,
+`item::PLANS` 18-24, protocol 108-114 (renumber on merge).

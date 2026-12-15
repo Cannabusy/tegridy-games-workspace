@@ -1824,5 +1824,31 @@
   "fps": 14,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-reality-anchor": {
+  "file": "props/dv-reality-anchor.png",
+  "frames": 24,
+  "w": 98,
+  "h": 80,
+  "anchor": [
+   49,
+   40
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-unmade-ground": {
+  "file": "props/dv-unmade-ground.png",
+  "frames": 24,
+  "w": 60,
+  "h": 93,
+  "anchor": [
+   30,
+   46
+  ],
+  "fps": 12,
+  "tiles": 1.2,
+  "fit": true
  }
 }

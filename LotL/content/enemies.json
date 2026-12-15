@@ -5652,5 +5652,192 @@
         ]
       }
     ]
+  },
+  {
+    "id": "nullborn",
+    "name": "Nullborn",
+    "skin": "nullborn",
+    "hp": 230,
+    "reward": 210,
+    "radius": 0.6,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 95,
+        "attacks": [
+          {"shot": "wisp", "count": 2, "spread": 24, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "unmaking", "count": 4, "spread": 0, "every_ticks": 110, "delay_ticks": 50, "aim": "spin", "angle": 25, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "erased-soul",
+    "name": "Erased Soul",
+    "skin": "erased-soul",
+    "hp": 130,
+    "reward": 180,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 6,
+        "speed": 130,
+        "attacks": [
+          {"shot": "claw", "count": 1, "spread": 25, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "silenced", "inflict_secs": 1.5}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "void-stalker",
+    "name": "Void Stalker",
+    "skin": "void-stalker",
+    "hp": 180,
+    "reward": 200,
+    "radius": 0.55,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 110,
+        "attacks": [
+          {"shot": "spell-spark", "count": 2, "spread": 18, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "unmaking", "count": 3, "spread": 0, "every_ticks": 100, "delay_ticks": 45, "aim": "spin", "angle": 35, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reality-fragment",
+    "name": "Reality Fragment",
+    "skin": "reality-fragment",
+    "hp": 150,
+    "reward": 190,
+    "radius": 0.55,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 95,
+        "attacks": [
+          {"shot": "arc-orb", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105},
+          {"shot": "spell-spark", "count": 6, "spread": 0, "every_ticks": 110, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-oblivion-herald",
+    "name": "The Oblivion Herald",
+    "skin": "the-oblivion-herald",
+    "boss": true,
+    "hp": 900,
+    "reward": 1150,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 200,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 105,
+        "attacks": [
+          {"shot": "wisp", "count": 5, "spread": 40, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
+          {"shot": "unmaking", "count": 8, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 22, "damage": 110}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "erased-soul", "count": 2, "radius": 4},
+        "hazard": {"device": "unmade-ground", "count": 2, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "unmaking", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 115, "warn": "warn-burst"},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line", "inflict": "silenced", "inflict_secs": 1.5}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-unmaker",
+    "name": "The Unmaker",
+    "skin": "the-unmaker",
+    "boss": true,
+    "hp": 2600,
+    "reward": 3500,
+    "radius": 1.2,
+    "aggro": 14,
+    "loot": "arcane",
+    "bullet_budget": 420,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "unmaking", "count": 10, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 110},
+          {"shot": "wisp", "count": 3, "spread": 25, "every_ticks": 55, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 125}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "nullborn", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "unmade-ground", "count": 3, "radius": 7, "every_ticks": 100, "damage": 75, "on_target": false},
+        "attacks": [
+          {"shot": "spell-spark", "count": 8, "spread": 0, "every_ticks": 55, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 100},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line", "inflict": "silenced", "inflict_secs": 1.5}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "hazard": {"device": "unmade-ground", "count": 2, "radius": 7, "every_ticks": 110, "damage": 75, "on_target": false},
+        "attacks": [
+          {"shot": "unmaking", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 11, "damage": 105, "warn": "warn-burst"},
+          {"shot": "wisp", "count": 5, "spread": 30, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 95,
+        "adds": {"enemy": "void-stalker", "count": 2, "radius": 5},
+        "hazard": {"device": "unmade-ground", "count": 3, "radius": 6, "every_ticks": 90, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "unmaking", "count": 6, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 115},
+          {"shot": "spell-spark", "count": 6, "spread": 0, "every_ticks": 45, "delay_ticks": 22, "aim": "spin", "angle": -30, "damage": 115},
+          {"shot": "arc-orb", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 130}
+        ]
+      }
+    ]
   }
 ]

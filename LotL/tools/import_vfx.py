@@ -116,6 +116,8 @@ DEVICES = [
     # Reflection (danger 18): the mirrors that show what is true, and the glass that breaks.
     ("true-mirror", "holy/shield-bubble", False, 1.4),
     ("glass-storm", "ice/ice-shatter", True, 1.0),
+    ("reality-anchor", "arcane/gravity-well", False, 1.4),
+    ("unmade-ground", "shadow/void-rift", True, 1.2),
 ]
 
 
