@@ -3712,3 +3712,20 @@ are the approved corrections only (fishing rolls, mode-conversion location check
   made is unchanged; fish supply doubles. docs/fishing-rng-correction.md, gameplay.md
   (Gathering, Prospector), FINDINGS 26.
 - **Protocol**: not bumped for this (server-side roll; the client never rolls gathering).
+- **Fish draws** (same defect, same function, fixed in its own commit so it can be reverted
+  alone): the fish was `below(r >> 8, n).min(below(r >> 24, n))`, mostly zero bits where `below`
+  reads, so every catch was a Perch whatever the rod. Now both draws come from the halves of
+  `mix(r ^ FISH_SALT)`; a rod of tier t lands the first t + 2 fish, fish k `(2(n-k)-1)/n^2` of
+  the time (tested per tier; the count is independent of the fish). Reference value a working:
+  T0 100 to 240, T3 100 to 649, T6 100 to 2,953 (exact; measured 243 / 631 / 3,121); still no
+  gold minted. Fish prices (`town::resource_price`) are Austin's decision.
+- **Other `below(x >> N, ..)` calls** (reported, not changed: the same mechanism but not
+  fishing and not economic; world generation and movement belong to their owner). No other
+  call shifts by 32 or more. With `FX_SHIFT` 12 each of these always or nearly always gives 0:
+  `kernel/src/world.rs` 1603 (`below(r >> 16, band)`: standing dungeon sites sit exactly at
+  their band's inner edge, no spread), 2472 (`below(r >> 20, 24576)`: a new character's spawn
+  angle is 4,096-4,119 of 65,536, so spawns fall on one line, not over the southern two thirds
+  of the lobby; the distance roll beside it is fine), 2484 (realm landing: always 3 tiles from
+  the glade's centre), 3093 and 3310 and `kernel/src/dormancy.rs` 213 (a roamer's stroll:
+  always exactly 2 tiles), 5133 (the Abyss entrance spread: always 2 tiles). Fixing them moves
+  spawns, sites and monsters (determinism pins may change); listed for the integrator.

@@ -1305,7 +1305,10 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   spent for that player for 10 minutes (`RESPAWN_SECS`), shown faded.
 - **Tools** (`item::TOOL`, kept in the pack, not worn): a pickaxe works veins up to one metal past
   its own (Copper Pickaxe: copper and iron), any pickaxe works coal. A rod of tier `t` lands the
-  first `t + 2` of the eight fish, rarer ones less often.
+  first `t + 2` of the eight fish, rarer ones less often: the lower of two even draws, so fish
+  `k` comes `(2(t + 2 - k) - 1) / (t + 2)^2` of the time (a T6 rod: 23% Perch ... 2% Rift Koi).
+  Until S47 (2026-12-15) every catch was a Perch whatever the rod (the same shifted-roll defect
+  as the count).
 - **Items** (id page 2, `item::RESOURCE`, stack to 999 in pack and bank): six ores (iron ore is
   the old "Iron Ore" material), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
   Pufferfish, Swordfish, Rift Koi). **Cooking and food** (protocol 71; Austin, 2026-12-14: fish become food, never potions). Food is its own category (`item::FOOD`, six kinds in `item::FOODS`, ids after the fish so it stacks, trades and banks like a resource; Market buy limit 200). It is cooked on the alchemy table's Cook tab (`workshop::COOKS`, `OP_COOK`) and eaten by double-click from the pack: a long, mild bonus, **one food at a time** (another replaces it; a tincture or potion is separate and holds alongside). Grilled Perch +20 HP 15 min (2 Perch); Smoked Trout +3 VIT 20 min (2 Trout, 1 Coal); Fisherman's Stew +3 DEF 15 min (1 Catfish, 1 Eel, 2 Ditch Weed; tier 2 table); Spiced Salmon +3 ATT 15 min (2 Salmon, 3 Ditch Weed; tier 2); Abyssal Fish Fillet +5 WIS 20 min (2 Rift Koi, 1 Essence; tier 3); Hunter's Feast +40 HP +2 DEF 30 min (1 Swordfish, 1 Pufferfish, 4 Ditch Weed, 1 Essence; tier 3). Effects are Austin's illustrative numbers; recipes, tiers and prices (`town::FOOD_PRICES`) are Claude's first picks. The bonus is added flat after gear, counts down while the character is in the world, is saved (`food=kind:secs`) and shown as a chip with its minutes. Icons are stand-ins (`tools/make_food.py`: the fish, browned, on a plate). Not built: a cooking skill or levels, burnt food, food from anything but fish, bots cooking or selling food. Ores, ingots, coal and fish trade on the Market by the stack since

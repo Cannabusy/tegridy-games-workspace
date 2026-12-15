@@ -72,8 +72,9 @@ decisions are in `tools/audit-export/manual/unresolved_decisions.md` (the packag
 `unresolved_decisions.md`).
 
 **Directives of 2026-12-15, section 5 (remaining correctness issues), S47:** approved live
-corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26;
-[fishing-rng-correction.md](fishing-rng-correction.md)).
+corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26), and a rod
+lands the fish its tier allows (it always landed Perch; the same defect)
+([fishing-rng-correction.md](fishing-rng-correction.md)).
 
 The text below is the earlier plan, kept for its history.
 

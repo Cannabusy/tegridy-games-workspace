@@ -65,9 +65,35 @@ workings), before and after:
 | 3 pieces of the test set | 1.15 | 2.31 | +15.0% | +15.6% |
 | 4 pieces of the test set | 1.40 | 2.82 | +40.3% | +41.0% |
 
-## 3. The fish draws
+## 3. The fish draws (live correction, commit 2 of S47)
 
-Still the old draws at this step (always Perch); corrected separately (below).
+The same defect in the same function (the brief: "fix any other instance that has the same
+defect, but only ... clearly the same bug"): both draws of "the lower of two even draws" read
+mostly zero bits, so a rod of any tier landed only Perch, and Catfish to Rift Koi (and the five
+foods that need them) could not be fished at all. Kept as its own commit so it can be reverted
+alone if Austin wants fishing held to Perch while fish prices are set.
+
+The fish is now `below(s, n).min(below(s << 32, n))` with `s = mix(r ^ FISH_SALT)`: the high and
+low halves of a re-mixed roll, apart from the count's bits 0-31 of `r`. A rod of tier `t` lands
+the first `n = t + 2` fish (eight at most), fish `k` a share `(2(n - k) - 1) / n^2` of the time,
+as the code's comment always said. The count does not depend on the fish (tested: 1, 2 and 3 a
+third each for every fish common enough to say).
+
+### Measured after both corrections (6,000 workings a row) and exact expectation
+
+| Rod | Fish landed, first to last (measured share) | Value a working: before (measured) | count fixed (measured) | both (measured) | both (exact) | Value an hour continuous, both (measured) | Value an hour, one realm's spots, both (projected) |
+|---|---|---|---|---|---|---|---|
+| T0 | 74% / 26% | 100 | 201 | 243 | 240.0 | 291,356 | 117,999 |
+| T1 | 55% / 34% / 11% | 100 | 201 | 311 | 308.9 | 373,274 | 151,176 |
+| T2 | 44% / 31% / 19% / 6% | 100 | 200 | 431 | 431.2 | 517,022 | 209,394 |
+| T3 | 37% / 28% / 20% / 12% / 4% | 100 | 199 | 631 | 648.8 | 757,226 | 306,677 |
+| T4 | 31% / 25% / 19% / 13% / 9% / 3% | 100 | 202 | 1,058 | 1,031.7 | 1,269,154 | 514,007 |
+| T5 | 27% / 22% / 18% / 14% / 11% / 6% / 2% | 100 | 199 | 1,688 | 1,715.5 | 2,025,860 | 820,473 |
+| T6 | 23% / 21% / 17% / 14% / 10% / 7% / 5% / 2% | 100 | 200 | 3,121 | 2,952.8 | 3,745,786 | 1,517,043 |
+
+With the two Prospector pieces each row's value is 13-19% higher (T6: 3,265 a working measured,
+3,395.7 exact). "Exact" is `2 x sum of share x reference price`; the measured T6 row sits above
+it because a Rift Koi (20,000, 2% of catches) moves a 6,000-working sample.
 
 ## 4. Prospector interplay
 
@@ -89,7 +115,25 @@ Prospector numbers was changed.
   modes (the mode gathering multiplier is 100% for Permadeath and Softcore). Residents do not
   fish, so all of it is player supply. More Perch on the Market pulls its guide price down
   (each trade pulls it 1/10 toward the trade price; clamped to 1/4-4x the default of 100).
-- **Reference value an hour** of fishing, Perch only at this step: 120,000 to about 240,000
-  (continuous upper bound), 48,600 to about 97,400 (one realm's spots, projected). For scale:
-  a copper vein worked continuously is 14.98 ore x 120 x 1,200 workings = about 2.2M an hour on the same bound.
-- **Food**: Grilled Perch (2 Perch) can be cooked twice as often per hour of fishing.
+- **Reference value an hour**, reported separately per correction (continuous upper bound;
+  one realm's spots projected in brackets):
+
+  | Adjustment | T0 rod | T3 rod | T6 rod |
+  |---|---|---|---|
+  | Before (measured) | 120,000 (48,600) | 120,000 (48,600) | 120,000 (48,600) |
+  | Count fixed alone (measured) | 241,260 (97,710) | 239,160 (96,860) | 240,580 (97,435) |
+  | Fish draws fixed alone (exact: 1 fish a working, the rod's mix) | 144,000 (58,320) | 389,280 (157,658) | 1,771,688 (717,533) |
+  | Both, as shipped by S47 (measured) | 291,356 (117,999) | 757,226 (306,677) | 3,745,786 (1,517,043) |
+
+  For scale: a copper vein worked continuously is 14.98 ore x 120 x 1,200 workings, about
+  2.2M an hour on the same bound; a riftstone vein is worth 100 times copper ore.
+- **Who it reaches**: the count change is the same for every rod; the fish change grows with
+  the rod's tier, and a T6 rod (Riftsteel: 3 riftsteel ingots and 10 Ditch Weed at a tier 3
+  bench) is a late-game tool. Reference prices for fish (Claude's first pass, `town::resource_price`)
+  were set as if rarer fish could be caught; until now they had no source but an admin grant,
+  so their Market guides have had no player trades to move them and start near the defaults.
+- **Food**: Grilled Perch (2 Perch) can be cooked twice as often per hour of fishing; the other
+  five foods (Smoked Trout, Fisherman's Stew, Spiced Salmon, Abyssal Fish Fillet, Hunter's
+  Feast) can be cooked from fished catches for the first time (they needed fish no rod landed).
+- **Decision for Austin** (not taken here): the fish prices (`town::resource_price` FISH) and
+  whether the two corrections both stay live. Each commit reverts on its own.

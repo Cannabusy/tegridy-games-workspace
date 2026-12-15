@@ -1,9 +1,11 @@
 //! Fishing rolls (S47, 2026-12-15; FINDINGS 26, approved correction).
 //!
-//! `gather::roll` drew a fishing spot's count with `below(r >> 40, 3)`. `below` reads bits
-//! 32-63 of what it is given, all zero after that shift, so every working gave one fish
-//! (`FISH_YIELD` is 1 to 3). The count now comes from bits 0-31 of the roll (`r << 32`),
-//! which no other roll of a working reads.
+//! `gather::roll` drew a fishing spot's count with `below(r >> 40, 3)` and the fish with
+//! `below(r >> 8, n).min(below(r >> 24, n))`. `below` reads bits 32-63 of what it is given,
+//! and after those shifts they are all or mostly zero, so every working gave one fish
+//! (`FISH_YIELD` is 1 to 3) and every fish was a Perch whatever the rod. The count now comes
+//! from bits 0-31 of the roll (`r << 32`), and the two fish draws from the high and low
+//! halves of a re-mixed roll, so no two rolls share bits.
 
 use lw_kernel::config::*;
 use lw_kernel::fx::*;
@@ -55,9 +57,42 @@ fn a_fishing_spot_gives_one_to_three_fish_a_third_each() {
     }
 }
 
-/// Through the world itself: a fishing spot worked 60 times gives 1, 2 and 3 fish.
+/// A rod of tier `t` lands the first `n = t + 2` fish (at most eight), the rarer the less
+/// often: the lower of two even draws, so fish `k` comes `(2(n - k) - 1) / n^2` of the time.
+/// The count does not depend on the fish.
 #[test]
-fn working_a_fishing_spot_gives_one_to_three_fish() {
+fn the_rod_picks_the_fish_and_the_count_is_its_own_roll() {
+    const N: u64 = 200_000;
+    for tool in 0..=6u8 {
+        let n = (tool as usize + 2).min(item::FISH);
+        let mut by = vec![[0u64; 4]; item::FISH];
+        for i in 0..N {
+            let (g, c) = ga::roll(FISHING_SPOT, tool, roll(0x0F15 + tool as u64, i as u32, 1950));
+            let k = (item::resource_of(g).unwrap() - item::RES_FISH) as usize;
+            by[k][c as usize] += 1;
+        }
+        let total = |k: usize| by[k].iter().sum::<u64>();
+        assert!((n..item::FISH).all(|k| total(k) == 0), "rod {tool} lands only the first {n}");
+        for k in 0..n {
+            let want = (2 * (n - k) - 1) as f64 / (n * n) as f64;
+            let got = total(k) as f64 / N as f64;
+            assert!((got - want).abs() < 0.006 + want * 0.05, "rod {tool} fish {k}: {got:.4} against {want:.4}");
+            // A third each of 1, 2 and 3 whichever fish it is (the common ones, where a sample
+            // is big enough to say).
+            if total(k) >= 20_000 {
+                for c in 1..=3 {
+                    let p = by[k][c] as f64 / total(k) as f64;
+                    assert!((p - 1.0 / 3.0).abs() < 0.015, "rod {tool} fish {k}: {c} fish {p:.4}");
+                }
+            }
+        }
+    }
+}
+
+/// Through the world itself: a fishing spot worked 60 times gives 1, 2 and 3 fish, and more
+/// than one kind of fish on a tier 3 rod.
+#[test]
+fn working_a_fishing_spot_gives_one_to_three_of_several_fish() {
     let (mut w, id) = angler();
     let spot = spots(&w)[0];
     let mut seen_counts = [false; 4];
@@ -68,7 +103,7 @@ fn working_a_fishing_spot_gives_one_to_three_fish() {
         kinds.insert(g);
     }
     assert_eq!(seen_counts, [false, true, true, true], "1, 2 and 3 fish all come");
-    let _ = kinds;
+    assert!(kinds.len() >= 3, "several kinds of fish on a tier 3 rod: {kinds:?}");
     w.audit().expect("the books balance");
 }
 
