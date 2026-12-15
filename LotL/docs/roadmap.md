@@ -289,6 +289,12 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    For Austin: the Vial under the shared chain limits, Echo Chamber ahead of Architect's Seal
    on 18 of 20 ability builds, a 4-piece Alchemist worth about 21,500 gold an hour at T10.
 
+**Protocol 107 completion review, section 5 (the six signature uniques):** measured, nothing
+rebalanced (S43, 2026-12-15, branch `bal/uniques`): [unique-utility.md](unique-utility.md)
+(`unique_utility.rs`, 12 fast interaction tests and ignored seeded runs). Open lead: Event
+Horizon wearers take more damage in the controller's survival runs. Proposals wait for the
+consolidated balancing audit.
+
 **Protocol 107 completion review, section 11 (pets):** investigated, measured and proposed,
 nothing changed (S41, 2026-12-15, branch `inv/pets`):
 [pet-economy-investigation.md](pet-economy-investigation.md). Three provisional egg formulas

@@ -11,6 +11,12 @@ Every effect is a content row (`content/world.json`: the item's effect row in `s
 device in `devices`) run by the server: the client only draws the device. Tests:
 `crates/kernel/tests/uniques.rs`.
 
+**Measured (S43, 2026-12-15)**: [unique-utility.md](unique-utility.md) measures all six against
+the T10 items, themselves with the effect off, the other Untiered items and the sets, with
+their interaction tests (`crates/kernel/tests/unique_utility.rs`). It finds the budgets below
+far from the measured values, the Architect's Echo described differently from what it does
+(12 sparks, each 40% of one of the cast's shots), and an open lead on Event Horizon.
+
 ## The six
 
 | Item | Class (slot) | Before | Now |

@@ -3594,3 +3594,41 @@ danger). Branch claims for the merge: item defs 659-669, `item::PLANS` 18-28, pr
 the balancing branch (`balancing/p107-review`) merges this branch first. Art gap to revisit: no
 spider art exists, so the Rot Spider (Witchmire) stays Swamp 09 on its crawl clips; Austin
 (2026-12-15) probably has none either. Not merged; no release.
+
+## Protocol 107 completion review §5: the six signature uniques measured (2026-12-15)
+
+Register S43. Branch `bal/uniques` (from b6abc24). Austin's section 5: keep the restored
+identities and provisional numbers of Vial of Black Rot, Event Horizon, Realitybreaker, The
+Origin, Mantle of Creation and Architect's Seal, and measure them. Nothing rebalanced; no
+gameplay number, item, enemy or kernel behaviour changed.
+- **`kernel/tests/unique_utility.rs`**: 12 fast interaction tests (cooldowns through swaps, no
+  recursion, kills and devices credited once with two wearers, attack procs counting attacks
+  not Echo Chamber's echoes, four uniques on one Mage, the Vial's chains beside Black Plague
+  pieces and a second wearer, no weapon enchantments on devices, pets, group effects, a
+  charged Star Throw answering the Seal) and `#[ignore]` measurements (`measure_damage`,
+  `measure_vial_fields`, `measure_pull`, `measure_group`, `measure_survival`,
+  `measure_horizon_survival`, `measure_bosses`, `probe`), run commands in its header. Every
+  unique against the T10 item, itself with the effect off, every other fitting Untiered item
+  and the sets, same character, seed and dummies.
+- **[docs/unique-utility.md](docs/unique-utility.md)**: findings, tables, proposals for the
+  audit, measured and projected kept apart. Headlines: the Vial clears a dense field 70%
+  faster than T10 (3.5 times its effect off); Event Horizon's pull clears a loose field 40%
+  faster, but its Singularity adds 0-1% on one target (it opens at the full 9.3-tile reach);
+  Realitybreaker +17.5% one target and +22-29% to an ally; The Origin +12.6% (mostly
+  Exposed); Mantle of Creation 9-11% of an ally's health a minute without a healer, 0 beside
+  one (heal cap); Architect's Seal +5.2% from its Echo, 12% behind Echo Chamber.
+- **Open lead, not fixed**: Event Horizon wearers take 42-71% more damage in the class
+  benchmark's survival runs, only with pull and Slowed together; cause not found. Kept as
+  `expect_event_horizon_not_to_raise_damage_taken` (`#[ignore]`, fails today).
+- **Doc mismatches** (behaviour as the rows say): the Seal's Echo is 12 sparks each at 40% of
+  one cast shot, not "the cast's burst again"; the budget lines in unique-rewards.md are far
+  from the measured values. A pet's kill starts a Black Rot chain (pets are the owner's blows):
+  a design question.
+- **Harness note**: the class benchmark's dummy (2,250 health at danger 13) dies to big bursts
+  and fires kill effects; these measurements use one with a thousand times the health.
+  `class_bench.rs` and `equipment_measure.rs` still use the old one.
+- **For Austin**: the Event Horizon lead; where its Singularity opens and its limit of 2; the
+  Vial's dense-field speed (`chain_targets`); Mantle's mana per Pulse and the heal cap; the
+  Seal's power against Echo Chamber.
+- **Protocol**: not bumped (tests and docs only).
+- **Docs**: unique-utility.md (new), unique-rewards.md, README.md, roadmap.md, S43 row.
