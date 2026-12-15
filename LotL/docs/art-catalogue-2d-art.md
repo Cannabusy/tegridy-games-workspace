@@ -15,7 +15,7 @@ uses. Listed from each zip's own directory, not unpacked here.
 | 2D Dinosaurs Pack 1 | raptors (Blue, Green, Red, Velociraptor), T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Brachiosaurus, Gallimimus, Dilophosaurus, Crocodile; ELITE and ELITE Armored T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Crocodile | sheets and frames, 8 facings | pets; Thornbeast (Stegosaurus) |
 | 2D HD Enemy pack 1 | 13 humans: Hammer, Shooter, Footsoldier, Assassin, Bruiser, Crusader, Sniper, Brawler, Commander, Caster, Arcane elemental, Guard, Shepard | frames, 8 facings | 11 of 13 (not Brawler, Shepard) |
 | 2D HD Barbarian pack 1 | Ogre, Golem, Nomad, Berserker, BarbArcher, Barbarian, BowMan, Witchdoctor, Shaman | frames, 8 facings | all, as the tribes |
-| Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; Demon Beast 3 (Blacksite, 2026-12-15); **most unused** |
+| Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; Demon Beast 3 (Blacksite), Demon Beast 4-5 and Elite 1, 3, 4, 6 (Hollow Prison, 2026-12-15); Spawn 4-13 and Imps 2, 4, 6-10 unused |
 | 2D Orcs and Goblins | Goblin 01-17, Orc 01-12, two mounts | combined sheets, 8 facings | a handful of goblins and orcs |
 | CharacterPack1, CharacterPack2 | 18 heroes: Knight, Archer, Wizard, Paladin, CamoArcher, Mage, DeathKnight, DarkLord, Samurai; Spearman, DayWalker, Shaman, Krotos, Ninja, Druid, Sentinel, Spirit, Broadsword | sheets, 8 facings | the old class skins; most unused |
 | Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 20 (yeoman, gate-warden: The Hollow Fields; free-lance: Deadman's Crossing; knight-errant, seraph-guard, white-knight: Broken Hour, 2026-12-15) |
@@ -43,8 +43,8 @@ beasts were swapped earlier the same day, see asset-mapping.md), except the two 
 dungeons not built yet the plan's skins exist; unused art that would give them faces of their
 own when each is built (import only those picked):
 
-- **Hollow Prison (17):** Demon Elite 1, 3-6 and Demon Beast 2-5 (bound horrors, the Jailer);
-  Herosmith Zombies `prison-brute`, `asylum-patient` as escaped inmates.
+- **Hollow Prison (17):** built 2026-12-15 (Demon Beast 4-5, Demon Elite 1, 3, 4, 6). Herosmith
+  Zombies `asylum-patient` and `prisoner` stay free for escaped inmates.
 - **Broken Hour (16):** built 2026-12-15 (knights knight-errant, seraph-guard, white-knight;
   Golem3; Beholder1 and Beholder3).
 - **Blacksite (15):** built 2026-12-15 (survivors soldier, prepper, scavenger, office-worker;

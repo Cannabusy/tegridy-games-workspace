@@ -11234,6 +11234,510 @@
           "loop": false
         }
       ]
+    },
+    {
+      "id": "bound-horror",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        80
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 29,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "chain-warden",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        89
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 33,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "prison-construct",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        80
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 22,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "escaped-entity",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        82
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 31,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "the-jailer",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        80
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 23,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
+    },
+    {
+      "id": "the-gatekeeper",
+      "cell": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        81
+      ],
+      "dirs": 8,
+      "first_faces_deg": 0,
+      "clockwise": true,
+      "tile_px": 16,
+      "smooth": true,
+      "roles": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "attack": "Attack",
+        "attack_run": "AttackRun",
+        "cast": "Cast",
+        "hurt": "Hurt",
+        "die": "Die"
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "file": "Idle.png",
+          "frames": 15,
+          "fps": 12,
+          "loop": true
+        },
+        {
+          "name": "Walk",
+          "file": "Walk.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": true
+        },
+        {
+          "name": "Run",
+          "file": "Run.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": true
+        },
+        {
+          "name": "Attack",
+          "file": "Attack.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "AttackRun",
+          "file": "AttackRun.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Cast",
+          "file": "Cast.png",
+          "frames": 15,
+          "fps": 20,
+          "loop": false
+        },
+        {
+          "name": "Hurt",
+          "file": "Hurt.png",
+          "frames": 15,
+          "fps": 22,
+          "loop": false
+        },
+        {
+          "name": "Die",
+          "file": "Die.png",
+          "frames": 15,
+          "fps": 15,
+          "loop": false
+        }
+      ]
     }
   ],
   "skins": [
@@ -13140,6 +13644,78 @@
       "layers": [
         {
           "folder": "chars/paradox-wraith",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "bound-horror",
+      "rig": "bound-horror",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/bound-horror",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "chain-warden",
+      "rig": "chain-warden",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/chain-warden",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "prison-construct",
+      "rig": "prison-construct",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/prison-construct",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "escaped-entity",
+      "rig": "escaped-entity",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/escaped-entity",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "the-jailer",
+      "rig": "the-jailer",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/the-jailer",
+          "tint": "#FFFFFF",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "the-gatekeeper",
+      "rig": "the-gatekeeper",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/the-gatekeeper",
           "tint": "#FFFFFF",
           "gain": 1
         }

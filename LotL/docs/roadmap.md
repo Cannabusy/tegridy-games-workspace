@@ -268,8 +268,8 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
 5. Dungeon work: resumes on branch `dungeons/resume`, cut from main after 1-4. On the branch
    so far: The Hollow Fields (the last world event boss dungeon, protocol 108), Deadman's
    Crossing (danger 14, protocol 109), Blacksite (danger 15, protocol 110) and Broken Hour
-   (danger 16, protocol 111); next Hollow Prison, Reflection, Uncreation (main-chat-work-log.md
-   sections 25-28).
+   (danger 16, protocol 111) and Hollow Prison (danger 17, protocol 112); next Reflection,
+   Uncreation (main-chat-work-log.md sections 25-29).
 
 ## Planned (suggested order, not all approved by Austin)
 

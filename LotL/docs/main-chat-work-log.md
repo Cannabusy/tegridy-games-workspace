@@ -793,3 +793,43 @@ lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
 consolidated-requirements.md, roadmap.md, protocol.md (111), content-status.md. Drop calculator
 rebuilt. Not merged to main; no release. Not done: the region outside, the Fragment of the Hour
 lore drop, Echoes wearing the classes of that day's dead.
+
+## 29. Hollow Prison (phase 8, danger 17), 2026-12-15 (protocol 112, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 17 | Boss: The Gatekeeper. Impossible entity
+containment. Mechanics: Guardians, seals, barriers. Enemies: Bound Horror, Chain Warden, Prison
+Construct, Escaped Entity. Miniboss: The Jailer", the source of the Summoner's set The
+Otherworldly Pact. Story beat from the lore plan: what could not be copied.
+
+- **Dungeon** `hollow-prison` (tier 10, danger 17, keep style, ember portal, colour #B04030):
+  portal from Brimstone Hellbeasts, Infernal Knights and Azgoroth the Demon Lord (hellscape, the
+  lore plan's biome) at 10 in 1,000, and from realm elites from ring 17 at 5 in 1,000.
+  Objective: three Prison Seals (new device `prison-seal`). Appended after the last dungeon row.
+- **Enemies** (6 new rows, six skins from the unused Demons): Bound Horror (claws that bleed,
+  a fireball star), Chain Warden (a telegraphed hook that slows, spinning blades), Prison
+  Construct (slow; a thrown boulder, a turning ring), Escaped Entity (blinks; wisps that curse,
+  bone shards); miniboss The Jailer (hook and cleave; at 50% stands still with two Chain
+  Wardens over binding sigils); boss The Gatekeeper (four phases: a ring of fire and a great
+  orb; at 75% the guardians: still behind three guarded Bound Horrors, binding sigils, a hook
+  fan that silences; at 45% the barrier: a shield while it charges; at 20% two Escaped Entities
+  break loose; enrage 240 s; stagger).
+- **New hazard device** `binding-sigil` (delayed pulse that slows). No new shot.
+- **Loot** (rows only; no existing odds touched): Covenant and Pactbound Robes (6 each), Mace
+  of the Gatekeeper (8, from the Gatekeeper), Ring of the Familiar (4), Forge Plan 22 (4); the
+  Jailer keeps Otherworld Seal (8).
+- **Blueprint 22**: Covenant from the Gatekeeper (10 kills, riftstone, 35 ingots, 35 essence,
+  Starcaller Wand, forge tier 3). `item::PLANS` 22, protocol 112.
+- **Feats**: Clear Hollow Prison 25 times (Unbound, the lore plan's title), Slay the Gatekeeper
+  50 times (Warden of the Gate). `every-dungeon` (Wayfarer) 19.
+- **Tests**: `the_hollow_prison_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 6 of 6 parties at level 20, tier 10 gear). Not added to `class_bench.rs`.
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/{bound-horror,
+chain-warden,prison-construct,escaped-entity,the-jailer,the-gatekeeper}`,
+`content/sprites/props/{dv-prison-seal.png,dv-binding-sigil.png,index.json}`,
+`art-src/vfx/pvfx/{ui/lock-unlock,arcane/rune-trap}`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (112), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
+protocol.md (112), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+Not done: the region outside, the rare wanderer (a Reflection copy, after Reflection exists).

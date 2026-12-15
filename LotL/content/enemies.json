@@ -5278,5 +5278,192 @@
         ]
       }
     ]
+  },
+  {
+    "id": "bound-horror",
+    "name": "Bound Horror",
+    "skin": "bound-horror",
+    "hp": 200,
+    "reward": 190,
+    "radius": 0.7,
+    "aggro": 12,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 105,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 30, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "fireball", "count": 5, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 72, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chain-warden",
+    "name": "Chain Warden",
+    "skin": "chain-warden",
+    "hp": 230,
+    "reward": 190,
+    "radius": 0.65,
+    "aggro": 12,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 85,
+        "attacks": [
+          {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "warn": "warn-line", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "whirl-blade", "count": 3, "spread": 20, "every_ticks": 45, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prison-construct",
+    "name": "Prison Construct",
+    "skin": "prison-construct",
+    "hp": 330,
+    "reward": 200,
+    "radius": 0.8,
+    "aggro": 11,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 55,
+        "attacks": [
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line"},
+          {"shot": "arc-orb", "count": 8, "spread": 0, "every_ticks": 75, "delay_ticks": 37, "aim": "spin", "angle": 22, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "escaped-entity",
+    "name": "Escaped Entity",
+    "skin": "escaped-entity",
+    "hp": 120,
+    "reward": 170,
+    "radius": 0.55,
+    "aggro": 14,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 6,
+        "speed": 120,
+        "attacks": [
+          {"shot": "wisp", "count": 3, "spread": 24, "every_ticks": 35, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105, "inflict": "cursed", "inflict_secs": 3},
+          {"shot": "bone-shard", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 30, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-jailer",
+    "name": "The Jailer",
+    "skin": "the-jailer",
+    "boss": true,
+    "hp": 820,
+    "reward": 1050,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "demon",
+    "bullet_budget": 180,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 105,
+        "attacks": [
+          {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-line", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 30, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "chain-warden", "count": 2, "radius": 4},
+        "hazard": {"device": "binding-sigil", "count": 2, "radius": 3, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "meat-hook", "count": 3, "spread": 40, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "whirl-blade", "count": 10, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 12, "damage": 115}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-gatekeeper",
+    "name": "The Gatekeeper",
+    "skin": "the-gatekeeper",
+    "boss": true,
+    "hp": 2200,
+    "reward": 3100,
+    "radius": 1.2,
+    "aggro": 14,
+    "loot": "demon",
+    "bullet_budget": 370,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "fireball", "count": 10, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 19, "damage": 110},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bound-horror", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "binding-sigil", "count": 3, "radius": 5, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "fireball", "count": 6, "spread": 0, "every_ticks": 55, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 100},
+          {"shot": "meat-hook", "count": 3, "spread": 30, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone", "inflict": "silenced", "inflict_secs": 2}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "charge",
+        "distance": 6,
+        "speed": 125,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 28, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 165, "warn": "warn-cone-wide"},
+          {"shot": "bone-shard", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 11, "damage": 100, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 95,
+        "adds": {"enemy": "escaped-entity", "count": 2, "radius": 5},
+        "hazard": {"device": "binding-sigil", "count": 2, "radius": 4, "every_ticks": 140, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "fireball", "count": 8, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 22, "damage": 115},
+          {"shot": "great-orb", "count": 2, "spread": 30, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line"},
+          {"shot": "wisp", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 3}
+        ]
+      }
+    ]
   }
 ]

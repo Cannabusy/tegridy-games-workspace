@@ -1772,5 +1772,31 @@
   "fps": 17,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-prison-seal": {
+  "file": "props/dv-prison-seal.png",
+  "frames": 14,
+  "w": 38,
+  "h": 38,
+  "anchor": [
+   18,
+   17
+  ],
+  "fps": 17,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-binding-sigil": {
+  "file": "props/dv-binding-sigil.png",
+  "frames": 19,
+  "w": 45,
+  "h": 47,
+  "anchor": [
+   22,
+   23
+  ],
+  "fps": 15,
+  "tiles": 1.0,
+  "fit": true
  }
 }

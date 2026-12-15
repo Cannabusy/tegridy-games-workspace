@@ -110,6 +110,9 @@ DEVICES = [
     # Broken Hour (danger 16): the seals that hold the hour still, and the moments that stop.
     ("hour-seal", "arcane/magic-circle", False, 1.4),
     ("stilled-moment", "arcane/time-stop", True, 1.0),
+    # Hollow Prison (danger 17): the seals that keep it shut, and the sigils that bind.
+    ("prison-seal", "ui/lock-unlock", False, 1.4),
+    ("binding-sigil", "arcane/rune-trap", True, 1.0),
 ]
 
 

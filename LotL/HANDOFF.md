@@ -3256,3 +3256,12 @@ knights; Golem3, Beholder1 and Beholder3 from his small packs), new `hour-hand` 
 only (Yesterday and Tomorrow now also drop here besides Rimefather's Hall), blueprint and Forge
 Plan 21 (`item::PLANS` 21), two feats, Wayfarer at 18 dungeons. Cleared by 5 of 6 test
 parties. On the `dungeons/resume` branch, not main. Protocol 111 here: renumber on merge.
+
+## Hollow Prison (danger 17) (2026-12-15, main chat, protocol 112, branch `dungeons/resume`)
+
+main-chat-work-log.md section 29. Austin's danger 17 dungeon: the Gatekeeper's containment of
+impossible things, source of the Summoner's Otherworldly Pact set. Six new enemies on six
+unused Demons skins (The Jailer miniboss, The Gatekeeper boss), Prison Seal objective and
+Binding Sigil hazard, guardians and a barrier phase, loot rows only, blueprint and Forge Plan 22
+(`item::PLANS` 22), two feats, Wayfarer at 19 dungeons. Cleared by 6 of 6 test parties. On the
+`dungeons/resume` branch, not main. Protocol 112 here: renumber on merge.

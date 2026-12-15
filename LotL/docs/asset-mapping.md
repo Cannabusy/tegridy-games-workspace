@@ -443,5 +443,13 @@ Devices: `hour-seal` (the objective) is PVFX arcane/magic-circle, `stilled-momen
 hazard) PVFX arcane/time-stop. New shots reuse sprites: `hour-hand` the spear thrust,
 `second-surge` the arcane bolt.
 
+Hollow Prison (danger 17, 2026-12-15, `dungeons/resume` branch): six skins of its own from the
+unused Demons (`demons2`): `bound-horror` (Demon Beast 4), `chain-warden` (Demon Elite 6),
+`prison-construct` (Demon Elite 1), `escaped-entity` (Demon Elite 3), `the-jailer` (Demon Elite
+4, the miniboss), `the-gatekeeper` (Demon Beast 5, the boss, drawn 3 tiles tall). This replaces
+the plan's stand-ins (pit-fiend, abyssal-knight, brimstone-colossus, void-herald, ogre).
+Devices: `prison-seal` (the objective) is PVFX ui/lock-unlock, `binding-sigil` (the hazard)
+PVFX arcane/rune-trap.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.
