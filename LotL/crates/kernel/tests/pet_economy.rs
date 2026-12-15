@@ -581,3 +581,15 @@ fn alternative_rolls_match_their_tables() {
         }
     }
 }
+
+/// Formula C was built into the kernel as an experimental egg configuration (S46,
+/// `pet::EggConfig`, `--egg-formula-c`): the kernel's tables are this model's, every row.
+#[test]
+fn alt_c_is_what_the_kernel_runs() {
+    let a = alt_c();
+    for d in 1..=DANGERS {
+        let i = d as usize - 1;
+        assert_eq!((a.freq[i], a.boss_freq[i]), (pet::c_egg_chance(d, false), pet::c_egg_chance(d, true)), "danger {d}");
+        assert_eq!((a.quality[i], a.boss_quality[i]), (pet::c_quality(d, false), pet::c_quality(d, true)), "danger {d}");
+    }
+}

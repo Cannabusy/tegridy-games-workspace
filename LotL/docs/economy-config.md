@@ -26,7 +26,7 @@ an engine change today, and so on Register 3 item 6 to move out.
 | Resource production | `gather::roll` (amount by tool tier and node), scaled per mode by the Gathering knob; node respawn in code | Knob over code |
 | Crafting costs | Blueprints: `world.json` `"blueprints"` rows (ingots, essence, component, forge tier). Smelting, cooking, brewing, enchanting and anvil costs: `workshop.rs` constants | Content for blueprints; code for the rest |
 | Blueprint acquisition | Plan drops are dungeon `"loot"` rows; kills needed are the blueprint row's `"kills"` | Content |
-| Pet eggs | Egg chance and rarity by tier in code (`pet::egg_chance`, `pet::found_rarity`); incubator prices, level and reroll fees `pet::EGG_PRICE`, `upgrade_price`, `reroll_price`; event, pass and calendar eggs in `World::roll_loot` and `journey.rs`. Not in the ledger or telemetry. Investigation and provisional alternatives: [pet-economy-investigation.md](pet-economy-investigation.md) | Code |
+| Pet eggs | Egg chance and rarity by tier in code (`pet::egg_chance`, `pet::found_rarity`); incubator prices, level and reroll fees `pet::EGG_PRICE`, `upgrade_price`, `reroll_price`; event, pass and calendar eggs in `World::roll_loot` and `journey.rs`. ~~Not in the ledger or telemetry.~~ (Superseded 2026-12-15, S46: eggs and pets are in the ledger, `Ledger::eggs`, and in `economy.tsv`, below.) Experimental egg configuration, off by default (`pet::EggConfig`: Formula C by danger `--egg-formula-c`, incubator cap `--egg-incubator-top`, hatching up `--egg-hatch-up`). Investigation, alternatives and measurements: [pet-economy-investigation.md](pet-economy-investigation.md) | Code; server flags for the experimental options |
 | Currency sources | Knobs "Starting gold", "Gold Pouch" ("Daily gold" pays residents only: players get the login calendar instead); pouch size, mission, pass and calendar gold in code (`item::GOLD_POUCH_*`, `journey.rs`); gold packs `town::GOLD_PACKS` | Knobs and code |
 | Currency sinks | Market tax (knob); shop prices (above); bank upgrade, pet and station fees (insurance removed 2026-12-14) in code (`town.rs`, `pet.rs`, `workshop.rs`) | Knob and code |
 
@@ -64,6 +64,48 @@ Rates per hour are the difference between two lines divided by the hours between
 history. Limits: a made item traded from a tester to a player is not traced; Market volume is
 credited to whoever's offer completed the trade; gold given by an admin is not in `gold_made`
 (it is on the `admin` line).
+
+### Egg and pet columns (`kernel/src/pet_econ.rs`, since 2026-12-15, S46)
+
+Austin's directive of 2026-12-15 §3: complete egg and pet lifecycle telemetry. Kept apart
+from `econ.rs` (its own struct, `PetEcon`; its own ledger section, `Ledger::eggs`) and written
+as **31 columns appended at the end of every `economy.tsv` line, after every column `econ.rs`
+writes** (whatever their number; `World::economy_lines`). Each `ByRarity` value is written
+`C/U/R/L/D`: five integers, Common to Divine.
+
+Rows: the existing `permadeath`, `softcore` and `admin` lines get the columns; two new lines
+follow, **`resident`** (residents, bots: they find eggs and only sell them) and **`tester`**
+(characters marked tester), whose `econ.rs` columns are all 0. Residents, testers and admin
+grants are never in a player row. Admin-made eggs are on the `admin` row (and the receiver is
+a tester from then on, as before).
+
+Column order (after `econ.rs`'s columns):
+
+| # | Column | Meaning |
+|---|---|---|
+| 1-6 | egg_kill, egg_boss, egg_loot, egg_journey, egg_incubator, egg_admin | Eggs made, by source: the killing blow's roll on an ordinary kill / on a boss (`pets_on_kill`); a loot roll naming an egg (a world event boss's looter egg, a dungeon table row); battle pass, calendar or mission; bought from the Pet Sitter; admin tools |
+| 7 | egg_incubator_gold | Gold paid for incubator eggs (burned) |
+| 8 | egg_no_room | A resident's find with a full egg basket (rolled, never made) |
+| 9 | egg_listed | Eggs offered on the Market (basket eggs, or egg items from the pack); a relisted egg counts again |
+| 10-11 | egg_sold, egg_sold_gold | Eggs sold on the Market (on the seller's row), gold before tax |
+| 12-13 | egg_bought, egg_bought_gold | Eggs bought on the Market (on the buyer's row), gold paid |
+| 14-15 | egg_traded_out, egg_traded_in | Egg items handed over / received in a player-to-player trade |
+| 16-18 | egg_hatched, egg_hatched_up, pet_hatched | Eggs hatched (by the egg's rarity); of those, hatched a rarity higher; the pets that came out (by the pet's rarity) |
+| 19 | pet_released | Pets released (destroyed, nothing back) |
+| 20-23 | pet_rerolls, pet_reroll_gold, pet_levels, pet_level_gold | Rerolls and level-ups (by the pet's rarity) and the gold each burned |
+| 24-25 | egg_lost_to_death, egg_destroyed | Egg items destroyed by a death; in a loot bag that expired, was pushed out or went with its realm |
+| 26-29 | egg_restored, egg_evicted, pet_restored, pet_evicted | Eggs and pets that came in with a character restored from a save, or left with one going to another world: transfers, not production or loss |
+| 30-31 | eggs_held, pets_held | Stock now: every egg (basket, incubator, egg items worn, carried, banked or in bags, Market escrow) and pet of the row's characters in this world |
+
+There is no "sold to an NPC" column: the shop never buys anything back (`town::default_price`),
+eggs included. An existing `economy.tsv` keeps the header it was created with: lines written
+after this change carry the 31 extra columns after the old ones (header names above).
+
+The ledger: every egg and pet made or restored is minted in `Ledger::eggs`, every one hatched,
+lost, destroyed or evicted is burned, by rarity; `World::pet_audit` checks the eggs and pets
+held against it (tests `pet_config.rs`; it is not part of `World::audit`). Limits: an egg item
+put in a pack by hand (a test, a damaged save) is outside the books until a restore; a bag with
+no owner (`PUBLIC`) counts on the permadeath row; `egg_listed` counts listings, not distinct eggs.
 
 ## Market history (`server/src/market_log.rs`, since 2026-12-14)
 

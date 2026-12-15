@@ -54,6 +54,10 @@ pub mod devices;
 #[path = "econ.rs"]
 pub mod econ;
 
+/// Egg and pet lifecycle telemetry, apart from `econ` (Register 3 S46).
+#[path = "pet_econ.rs"]
+pub mod pet_econ;
+
 pub const NONE: u32 = u32::MAX;
 /// The owner of a bag anyone may open: what a permadeath leaves where the character fell.
 pub const PUBLIC: u32 = u32::MAX - 1;
@@ -1164,6 +1168,8 @@ pub struct Ledger {
     pub gold_burned: i64,
     pub minted: [u64; ITEM_COUNT],
     pub burned: [u64; ITEM_COUNT],
+    /// Eggs and pets, by rarity (S46): checked by `World::pet_audit`, not by `audit`.
+    pub eggs: pet_econ::EggLedger,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1227,6 +1233,9 @@ pub struct World {
     /// server was started with `--loot-candidate` (`loot::CANDIDATE`, experimental, for
     /// balancing tests only). Server-side only: the client never rolls loot.
     pub loot: &'static crate::loot::LootConfig,
+    /// The egg configuration (`pet::EggConfig`): `pet::EGG_LIVE` unless the server was started
+    /// with `--egg-formula-c`, `--egg-incubator-top` or `--egg-hatch-up` (experimental, S46).
+    pub egg_cfg: crate::pet::EggConfig,
     pub tick: u32,
     pub side: Fx,
     pub terrain: Terrain,
@@ -1313,6 +1322,8 @@ pub struct World {
     pub lost_to_death: u64,
     /// What players made, spent and lost, by character mode (`econ.rs`).
     pub econ: econ::Econ,
+    /// Eggs and pets made, moved and lost, by who (`pet_econ.rs`, S46).
+    pub pet_econ: pet_econ::PetEcon,
     /// Origins of the volleys created this tick: what replication would send as events.
     pub spawned: Vec<V2>,
     /// The volleys created this tick, in full: replication sends each one once as an event.
@@ -1688,6 +1699,7 @@ impl World {
             regen_async: false,
             tune: Tune::default(),
             loot: &crate::loot::LIVE,
+            egg_cfg: crate::pet::EGG_LIVE,
             map_rev: 0,
             cfg,
             content,
@@ -1737,6 +1749,7 @@ impl World {
             stats: TickStats::default(),
             lost_to_death: 0,
             econ: econ::Econ::default(),
+            pet_econ: pet_econ::PetEcon::default(),
             spawned: Vec::new(),
             new_volleys: Vec::new(),
             devices: Vec::new(),
@@ -1902,6 +1915,9 @@ impl World {
     #[allow(clippy::too_many_arguments)]
     pub fn restore_character(&mut self, id: u32, level: u16, xp: u32, gold: i64, bank: i64, inv: [u32; ITEM_COUNT], equip: [Gear; EQUIP_SLOTS], pack: [Gear; PACK_SLOTS], quick: [Quick; QUICK_SLOTS]) {
         let (mut inv, mut pack) = (inv, pack);
+        // Egg items carried before leave the egg books; those the save brings come in (S46).
+        let had = pet_econ::eggs_in(self.chars[id as usize].equip.iter().chain(self.chars[id as usize].pack.iter()));
+        self.pets_evicted(id, &had, &[0; crate::pet::RARITIES]);
         let c = &mut self.chars[id as usize];
         if c.kind == Kind::Visitor {
             // A player's materials are its pack stacks. A save from before held only counts:
@@ -1949,6 +1965,8 @@ impl World {
             c.equip[slot] = if item::item(id).is_some_and(|i| i.fits(c.class, slot as u8)) { id } else { 0 };
         }
         c.pack = pack.map(|id| if item::item(id).is_some() { id } else { 0 });
+        let brought = pet_econ::eggs_in(c.equip.iter().chain(c.pack.iter()));
+        let c = &mut self.chars[id as usize];
         if c.kind == Kind::Visitor {
             c.quick = quick;
         } else {
@@ -1956,6 +1974,7 @@ impl World {
         }
         c.inv_rev += 1;
         c.refresh();
+        self.pets_restored(id, &brought, &[0; crate::pet::RARITIES]);
     }
 
     /// Put a saved character's prestige back (after `restore_character`). Picks past the
@@ -2090,6 +2109,9 @@ impl World {
             return Err("Their pack is full.");
         }
         self.econ.admin_items += given as u64;
+        if let Some(r) = pet_econ::egg_item_rarity(gear) {
+            self.egg_made(id, r, pet_econ::Src::Admin, given as u64);
+        }
         let c = &mut self.chars[id as usize];
         c.inv_rev += 1;
         self.sync_stock(id);
@@ -2118,6 +2140,8 @@ impl World {
     /// is not touched.
     fn fall_soft(&mut self, id: u32) {
         self.insured[id as usize].clear();
+        let eggs = pet_econ::eggs_in(self.chars[id as usize].pack.iter());
+        self.eggs_gone(id, &eggs, pet_econ::Gone::Death);
         let c = &mut self.chars[id as usize];
         let (mut lost, mut coins) = (0u32, 0i64);
         for g in c.pack.iter_mut().filter(|g| **g != 0) {
@@ -2169,6 +2193,7 @@ impl World {
     fn fall_for_good(&mut self, id: u32, by: u32) {
         self.insured[id as usize].clear();
         let c = self.chars[id as usize];
+        self.eggs_gone(id, &pet_econ::eggs_in(c.equip.iter().chain(c.pack.iter())), pet_econ::Gone::Death);
         let held = c.equip.iter().chain(c.pack.iter()).filter(|&&g| g != 0);
         let coins: i64 = held.clone().filter_map(|&g| item::coins_of(g)).sum();
         let lost = held.count() as u64 + c.quick.iter().map(|q| q.1 as u64).sum::<u64>();
@@ -2275,7 +2300,11 @@ impl World {
         // A saved bank keeps its size (old saves had six chests of eight: 48 slots).
         let size = vault.len().div_ceil(VAULT_STEP).clamp(1, VAULT_MAX / VAULT_STEP) * VAULT_STEP;
         let size = size.max(self.vaults[id as usize].len());
+        let had = pet_econ::eggs_in(self.vaults[id as usize].iter());
+        self.pets_evicted(id, &had, &[0; crate::pet::RARITIES]);
         self.vaults[id as usize] = (0..size).map(|k| vault.get(k).copied().filter(|&v| item::item(v).is_some()).unwrap_or(0)).collect();
+        let brought = pet_econ::eggs_in(self.vaults[id as usize].iter());
+        self.pets_restored(id, &brought, &[0; crate::pet::RARITIES]);
         // Every saved offer comes back with what it holds (economy audit finding 10). One that
         // cannot have its old slot (taken, or out of range) takes a free one; one whose thing
         // can no longer be listed comes back closed, its unsold goods or unspent gold waiting
@@ -2287,6 +2316,11 @@ impl World {
             let free = |w: &World, s: usize| s < OFFER_SLOTS && w.exchange.offers[id as usize][s].code == 0;
             let at = if free(self, slot) { Some(slot) } else { (0..OFFER_SLOTS).find(|&s| free(self, s)) };
             self.ledger.gold_minted += o.held_gold();
+            if let Some(r) = pet_econ::egg_item_rarity(o.code) {
+                let mut n = [0; crate::pet::RARITIES];
+                n[r as usize] = o.held_items() as u64;
+                self.pets_restored(id, &n, &[0; crate::pet::RARITIES]);
+            }
             let stack = o.code & town::STACKABLE != 0 && town::egg_of(o.code).is_none();
             if stack {
                 self.ledger.minted[(o.code & !town::STACKABLE) as usize] += o.held_items() as u64;
@@ -2339,6 +2373,7 @@ impl World {
                 self.chars[id as usize].pack[k] = code;
             } else {
                 self.unplaced += 1;
+                self.eggs_gone(id, &pet_econ::eggs_in([code].iter()), pet_econ::Gone::Destroyed);
             }
         }
         self.chars[id as usize].inv_rev += 1;
@@ -2356,12 +2391,19 @@ impl World {
         for slot in 0..OFFER_SLOTS {
             let o = self.exchange.withdraw(id, slot);
             self.ledger.gold_burned += o.held_gold();
+            if let Some(r) = pet_econ::egg_item_rarity(o.code) {
+                let mut n = [0; crate::pet::RARITIES];
+                n[r as usize] = o.held_items() as u64;
+                self.pets_evicted(id, &n, &[0; crate::pet::RARITIES]);
+            }
             if o.code & town::STACKABLE != 0 && town::egg_of(o.code).is_none() {
                 self.ledger.burned[(o.code & !town::STACKABLE) as usize] += o.held_items() as u64;
             }
         }
         self.exchange.bought.retain(|&(who, _), _| who != id);
         self.restore_character(id, 1, 0, 0, 0, [0; ITEM_COUNT], [0; EQUIP_SLOTS], [0; PACK_SLOTS], Default::default());
+        let had = pet_econ::eggs_in(self.vaults[id as usize].iter());
+        self.pets_evicted(id, &had, &[0; crate::pet::RARITIES]);
         self.vaults[id as usize] = vec![0; VAULT_START];
         self.restore_pets(id, Default::default(), 0);
         self.restore_workshop(id, Default::default(), 0);
@@ -2520,6 +2562,7 @@ impl World {
         }
         crate::prof::mark(0);
         self.econ_step();
+        self.pet_econ_step();
         self.commands = cmds;
         self.barter_step();
         self.dps_step();
@@ -3582,6 +3625,8 @@ impl World {
                     }
                     // Coins left on the ground (a permadeath's) go with the bag.
                     self.ledger.gold_burned += bag_coins(&self.bags[i]);
+                    let (owner, eggs) = (self.bags[i].owner, pet_econ::eggs_in(self.bags[i].items.iter()));
+                    self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
                     self.bags.swap_remove(i);
                 } else {
                     i += 1;
@@ -4208,7 +4253,8 @@ impl World {
         if def.boss && pocket == 255 && camp != NONE {
             self.elite_slain(at, tier);
         }
-        self.pets_on_kill(owner, idx, tier, def.boss);
+        let danger = self.monsters[idx as usize].danger.max(tier);
+        self.pets_on_kill(owner, idx, tier, danger, def.boss);
         // Enchantments that answer a kill (Bloodlust, Fleetfoot, Reaping), whatever worn
         // item they are on. The heal is capped across items like any percentage.
         if let Some(c) = self.chars.get_mut(owner as usize).filter(|c| c.alive()) {
@@ -4601,8 +4647,13 @@ impl World {
             scaled.extend(std::iter::repeat(id).take(copies as usize));
         }
         for id in scaled {
+            // An egg from a loot roll (a world event boss's, or a table row): S46 telemetry.
+            let egg = pet_econ::egg_item_rarity(id);
             let c = &mut self.chars[who as usize];
             if c.kind == Kind::Visitor {
+                if let Some(r) = egg {
+                    self.egg_made(who, r, pet_econ::Src::Loot, 1);
+                }
                 self.drop_item(who, at, id);
             } else if let Some(found) = item::item(id) {
                 let slot = found.slot as usize;
@@ -4626,6 +4677,11 @@ impl World {
                     // Realm loot it cannot use is kept to sell at the Market. (Dungeon loot
                     // is left for players to bring to market.)
                     c.pack[free] = id;
+                    if let Some(r) = egg {
+                        self.egg_made(who, r, pet_econ::Src::Loot, 1);
+                    }
+                } else if let Some(r) = egg {
+                    self.egg_no_room(who, r);
                 }
             }
         }
@@ -5039,7 +5095,11 @@ impl World {
         }
         let terrain = &self.terrain;
         self.portals.retain(|p| terrain.realm_of(p.pos) != Some(k));
+        let gone: Vec<(u32, pet_econ::ByRarity)> = self.bags.iter().filter(|bag| terrain.realm_of(bag.pos) == Some(k)).map(|bag| (bag.owner, pet_econ::eggs_in(bag.items.iter()))).collect();
         self.bags.retain(|bag| terrain.realm_of(bag.pos) != Some(k));
+        for (owner, eggs) in gone {
+            self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
+        }
         for id in 0..self.chars.len() {
             if self.terrain.realm_of(self.chars[id].return_to) == Some(k) {
                 self.chars[id].return_to = self.spawn_point(id as u32);
@@ -5316,6 +5376,8 @@ impl World {
         if self.bags.iter().filter(|b| b.owner == owner).count() >= BAGS_PER_OWNER {
             if let Some(oldest) = (0..self.bags.len()).filter(|&i| self.bags[i].owner == owner).min_by_key(|&i| self.bags[i].expires) {
                 self.ledger.gold_burned += bag_coins(&self.bags[oldest]);
+                let eggs = pet_econ::eggs_in(self.bags[oldest].items.iter());
+                self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
                 self.bags.swap_remove(oldest);
             }
         }
@@ -6207,6 +6269,7 @@ impl World {
                         }
                     }
                     b.rev += 1;
+                    self.eggs_listed(id, code, qty);
                     self.seed_guide(code);
                     let taxed = self.exchange.taxed;
                     let _ = self.exchange.place(id, slot, code, buy, qty, price);
@@ -6254,6 +6317,9 @@ impl World {
                 }
                 if buy {
                     self.exchange.count_bought(id, code, self.tick as i64, self.buy_window(), qty);
+                } else {
+                    // An egg item offered from the pack (S46 telemetry).
+                    self.eggs_listed(id, code, qty);
                 }
                 self.seed_guide(code);
                 let taxed = self.exchange.taxed;

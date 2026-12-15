@@ -139,6 +139,9 @@ pub struct Exchange {
     /// Completed trades not yet taken by the server, and how many did not fit.
     pub trades: Vec<Trade>,
     pub trades_dropped: u64,
+    /// Egg trades not yet counted by the world's egg telemetry (`pet_econ.rs`, S46): buyer,
+    /// seller, code, quantity, gold before tax. The world empties it every tick.
+    pub egg_fills: Vec<(u32, u32, u64, u32, i64)>,
 }
 
 /// The guide moves a tenth of the way to each trade's price, at most 5% (and at least 1).
@@ -343,6 +346,9 @@ impl Exchange {
             so.gold += p * q as i64 - tax;
             self.taxed += tax;
             self.traded = (self.traded.0 + q as u64, self.traded.1 + p * q as i64);
+            if egg_of(code).is_some() || code & STACKABLE == 0 && crate::item::item(code).is_some_and(|it| it.egg_rarity().is_some()) {
+                self.egg_fills.push((b.0, s.0, code, q, p * q as i64));
+            }
             if self.trades.len() < TRADES_KEPT {
                 self.trades.push(Trade { tick: self.clock, code, qty: q, price: p, tax, buyer: b.0, seller: s.0 });
             } else {

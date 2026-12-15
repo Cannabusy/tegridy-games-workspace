@@ -121,6 +121,10 @@ pub struct Config {
     /// (`loot::CANDIDATE`, Austin's Protocol 107 completion review §2-3) instead of the live
     /// one. Off by default: for balancing tests on a test server only, never a public world.
     pub loot_candidate: bool,
+    /// `--egg-formula-c`, `--egg-incubator-top`, `--egg-hatch-up`: the experimental egg
+    /// configuration (`pet::EggConfig`, Register 3 S46). `pet::EGG_LIVE` by default; for
+    /// balancing tests on a test server only, never a public world.
+    pub eggs: lw_kernel::pet::EggConfig,
     pub data: std::path::PathBuf,
     /// The world list players are shown, and which entry this server is.
     pub worlds: Vec<WorldEntry>,
@@ -191,6 +195,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if cfg.loot_candidate {
         h.world.loot = &lw_kernel::loot::CANDIDATE;
         println!("  loot: {} (--loot-candidate: experimental, not for a public world)", h.world.loot.name);
+    }
+    h.world.egg_cfg = cfg.eggs;
+    if !cfg.eggs.is_live() {
+        println!("  eggs: {} (--egg-*: experimental, not for a public world)", cfg.eggs.describe());
     }
     // Live tuning and projectile/enemy edits from the dev client (`dev.rs`), kept on disk.
     let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone());
@@ -298,7 +306,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let econ_new = !econ_path.exists();
     let econ_log = persist::appender(econ_path);
     if econ_new {
-        let _ = econ_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::econ::COLUMNS.join("\t")));
+        // The egg and pet columns (`pet_econ.rs`, S46) come after `econ.rs`'s.
+        let _ = econ_log.send(format!("unix_time\tworld_secs\t{}\t{}\n", lw_kernel::world::econ::COLUMNS.join("\t"), lw_kernel::world::pet_econ::PetEcon::header()));
     }
     // The Market's history (`market_log`): every trade, and each hour's prices.
     let trades_path = cfg.data.join("market-trades.tsv");
@@ -929,7 +938,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             }
         }
         if h.world.tick % (TICK_HZ * 600) == 0 && h.world.tick > 0 {
-            let _ = econ_log.send(h.world.econ.lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ), h.world.gear_held()));
+            let _ = econ_log.send(h.world.economy_lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ)));
         }
         if h.world.tick % TICK_HZ == 0 && !h.world.inst.events.is_empty() {
             let events = std::mem::take(&mut h.world.inst.events);
@@ -1496,6 +1505,7 @@ fn admin_request(
             c.tester = true;
             c.inv_rev += 1;
             h.world.econ.admin_items += 1;
+            h.world.admin_item_made(t_ch as u32, it.gear());
             format!("Gave {} {}.", t.name, it.name())
         }
         AD_GOD => {

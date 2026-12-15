@@ -67,7 +67,9 @@ line hold the method and the full tables (in `reports/` unless another file is n
 16. **The egg formula** (A, B, C or another) and its **eight sub-decisions**: tier or danger,
     the incubator's Divine and Legendary prices, Forager, hatching up, duplicates, residents'
     eggs, telemetry (`reports/pet-economy-investigation.md` §9). Today tier 19 and up gives only
-    Divine eggs.
+    Divine eggs. *(2026-12-15, S46: telemetry done (live); Formula C by danger, Legendary and
+    Divine off the incubator, and a cap on hatching up built as options, off by default and
+    measured; the choices are listed in §11.11 of that report.)*
 
 ## Economy and Market
 

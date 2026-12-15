@@ -10,7 +10,7 @@ Austin asked for one definitive balancing audit once the Protocol 107 correction
 | All enemies, bosses and dungeons | enemies.json, bosses.json, dungeons.json, loot_tables.json, class_benchmarks/encounter_clears*.csv (30 of 33 dungeons measured), reports/combat-investigation.md | the three Abyss stages (open only on realm collapse); human clear times |
 | The 20 classes | classes.json, abilities.json, weapons.json, combat_benchmarks.csv (formula), class_benchmarks/ (measured) | dodging, human play; survival rows are leash-shaped (FINDINGS.md 30) |
 | Loot, live and candidate | loot_config.json, loot_live_vs_candidate_exact.json, loot_candidate_comparison.md, class_benchmarks/loot_*.csv, drop-calc.html | a player's real kill rate at danger 12-20 |
-| Pets | reports/pet-economy-investigation.md (exact formula, three alternatives) | live egg and pet flows (not in the ledger) |
+| Pets | reports/pet-economy-investigation.md (exact formula, three alternatives; §11: Formula C by danger, incubator and hatching-up options, Forager, residents vs players, all measured) | live egg and pet flows from a server running this build (now collected: egg and pet columns in economy.tsv and `Ledger::eggs` since S46; ~~not in the ledger~~ superseded 2026-12-15) |
 | Permadeath and Softcore | death_rules.json, reward multipliers in tuning_knobs.json | play data by mode |
 | Item and gold flows | gold_sources.json, gold_sinks.json, reward_sources.json, class_benchmarks/economy_residents.csv, the calculator | live economy.tsv, market-trades.tsv and market-prices.tsv from a server running this build |
 | Valuations | price_tables.json, Market guides in market_config.json | Market prices from real trading |
