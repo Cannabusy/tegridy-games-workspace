@@ -19,7 +19,7 @@ audit package and drop calculator.
 
 - `main` at **0dafe93** (protocol 119): the integrated, frozen build. Audit package and
   calculator built from it are in Austin's project files (`audit/`, `tools/lotl-drop-calc.html`).
-- Baseline branches on the remote: `baseline/pre-balancing-7c72e19`, `baseline/p107-9fbfd3e`.
+- Baseline branches on the remote: `baseline/pre-balancing-7c72e19`, `baseline/p107-9fbfd3e`, `baseline/p119-0dafe93` (main itself carries only this guide on top of 0dafe93 until S52 merges).
 
 ## Streams
 
