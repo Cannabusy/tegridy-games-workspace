@@ -641,6 +641,14 @@ impl Sim {
             }
             let _ = write!(s, "{{\"id\":{c},\"name\":{}}}", esc(class::class(c).name));
         }
+        // The loot configurations (`loot::CONFIGS`): live first; `set_config` picks one.
+        s.push_str("],\"configs\":[");
+        for (i, c) in loot::CONFIGS.iter().enumerate() {
+            if i > 0 {
+                s.push(',');
+            }
+            let _ = write!(s, "{{\"id\":{},\"name\":{}}}", esc(c.id), esc(c.name));
+        }
         s.push_str("],\"dungeons\":[");
         for (i, d) in self.content.dungeons.iter().enumerate() {
             if i > 0 {
@@ -770,6 +778,12 @@ mod wasm {
     #[no_mangle]
     pub extern "C" fn set_mats_boost(pct: i32) {
         with(|s| s.tune.boost[tn::B_MATS] = (pct.clamp(0, tn::BOOST_MAX), if pct == 100 { 0 } else { u64::MAX }));
+    }
+
+    /// The loot configuration (`loot::CONFIGS`): 0 live (the game), 1 the candidate.
+    #[no_mangle]
+    pub extern "C" fn set_config(i: u32) {
+        with(|s| s.cfg = loot::CONFIGS[(i as usize).min(loot::CONFIGS.len() - 1)]);
     }
 
     /// Count realm bosses as lair elites (their `realm_elites` portal rolls). On by default.
