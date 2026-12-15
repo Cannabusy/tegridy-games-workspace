@@ -45,8 +45,10 @@ line hold the method and the full tables (in `reports/` unless another file is n
     measured.
 11. **A pet's kill starts a Vial of Black Rot chain** (pets count as their owner's blows).
     Intended or not.
-12. **Fishing gives one fish every time** (FINDINGS.md 26): a one-line fix doubles average fish.
-    Changes the fish supply, so it waits for a decision.
+12. **Fishing gave one fish every time** (FINDINGS.md 26): fixed live in S47 at Austin's
+    request (1-3 fish now; species fix in its own revertable commit c60ef39). Open: fish values
+    now that yields are real (T6 rod about 3.75M value an hour, projected), keep or revert the
+    species fix (`docs/fishing-rng-correction.md`).
 
 ## Classes and encounters
 
@@ -113,3 +115,17 @@ line hold the method and the full tables (in `reports/` unless another file is n
   about an hour a day. Kill gold and NPC selling do not exist.
 - **E6. Abuse thresholds** (`watch::THRESHOLDS`, provisional) and chargeback policy
   (`reports/monetization-architecture.md`).
+
+## Loot, pets and correctness (S45-S47, 2026-12-15)
+
+- **L1. Witchmire potions**: 12% (restored to the tier row) or 10.5% like the other event
+  dungeons, under the candidate.
+- **L2. Acquisition review** (`docs/acquisition-review.md`, batches A-G): which batches to
+  apply, and whether moved items redistribute their odds or keep them.
+- **P1. Egg formula C** numbers; danger or tier for dungeons; the incubator option; hatch-up
+  under C (live, no-divine, off); Forager; duplicate-pet sinks; residents selling eggs.
+- **C1. Seasonal availability** options A-G (`docs/seasonal-availability-review.md`).
+- **C2. Other always-zero `below` draws** in world layout (world.rs and dormancy.rs): reported,
+  not fixed, because fixing them changes generated worlds.
+- **T1. Telemetry overlap**: `economy.tsv` gained resident and tester egg columns (S46) while
+  S48 moved residents to `economy-residents.tsv`; pick one home for resident egg counts.
