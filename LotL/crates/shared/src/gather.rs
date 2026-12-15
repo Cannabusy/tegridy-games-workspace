@@ -130,13 +130,18 @@ pub fn nearest(map: &Terrain, p: V2) -> Option<Node> {
 
 /// What working a node gives with a tool of tier `tool`: the item (a stack of one) and how many.
 /// A rod of tier `t` can land the first `t + 2` fish, the rarer the less often.
+///
+/// `below` reads bits 32-63 of what it is given, so each roll here takes a 32-bit slice of `r`
+/// by shifting it *up* into those bits (`r << 32` is bits 0-31), never down. A fishing spot's
+/// count is bits 0-31, which nothing else here reads (S47, 2026-12-15: it was `r >> 40`, all
+/// zeros after the shift, so `FISH_YIELD` always gave 1; FINDINGS 26). Ore is bits 32-63.
 pub fn roll(kind: u8, tool: u8, r: u64) -> (Gear, u32) {
     let between = |(lo, hi): (u32, u32), r: u64| lo + below(r, hi - lo + 1);
     match kind {
         FISHING_SPOT => {
             let n = (tool as u32 + 2).min(item::FISH as u32);
             let fish = below(r >> 8, n).min(below(r >> 24, n)) as u8;
-            (item::resource(item::RES_FISH + fish, 1), between(FISH_YIELD, r >> 40))
+            (item::resource(item::RES_FISH + fish, 1), between(FISH_YIELD, r << 32))
         }
         COAL_SEAM => (item::resource(item::RES_COAL, 1), between(ORE_YIELD, r)),
         metal => (item::ore(metal, 1), between(ORE_YIELD, r)),

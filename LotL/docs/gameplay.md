@@ -828,7 +828,8 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
     attack's piercing bullet (S39: it cost the Samurai most of its echo).
   - **Prospector** 2 pieces: +15% gathering yield (in place of HP +80, SPD +5). Yield is
     multiplied with the character mode's gathering multiplier, and the fraction is rolled for
-    (unbiased), so a fish (1 a working) gives a second 15% of the time. Speed shortens the
+    (unbiased), so a working's 1-3 fish (2 on average) come to 2.30 on average (measured
+    2.29; before S47 fixed the count, 1 fish gave a second 15% of the time). Speed shortens the
     3 s working to 3 / (1 + speed), the tick fraction rolled for. Only what the node gives: no
     gold, experience, rewards, eggs or drops. Nothing else changes gathering (no enchantment
     or pet does; the tool's tier picks the fish).
@@ -1296,7 +1297,10 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   Riftstone.
 - **Working one**: stand within 2 tiles with the tool in the pack and press F (the interact key,
   when no item is under the mouse). 3 seconds, cancelled by walking off or dying. A vein gives
-  5-25 ore (Austin), a spot 1-3 fish (C). What the pack cannot take lies in a bag at your feet.
+  5-25 ore (Austin), a spot 1-3 fish (C), each count a third of the time. (Until S47,
+  2026-12-15, every working gave 1 fish: `gather::roll` read the count from bits a shift had
+  emptied; [fishing-rng-correction.md](fishing-rng-correction.md).) What the pack cannot take
+  lies in a bag at your feet.
 - **Each node is each player's own** (C, like loot): nobody races for a vein. A worked node is
   spent for that player for 10 minutes (`RESPAWN_SECS`), shown faded.
 - **Tools** (`item::TOOL`, kept in the pack, not worn): a pickaxe works veins up to one metal past

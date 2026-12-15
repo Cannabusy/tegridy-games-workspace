@@ -71,6 +71,10 @@ drop rate or monetization is final and nothing is deployed publicly until he app
 decisions are in `tools/audit-export/manual/unresolved_decisions.md` (the package's
 `unresolved_decisions.md`).
 
+**Directives of 2026-12-15, section 5 (remaining correctness issues), S47:** approved live
+corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26;
+[fishing-rng-correction.md](fishing-rng-correction.md)).
+
 The text below is the earlier plan, kept for its history.
 
 **Austin's directive (2026-12-13)**: [directive-2026-12-13.md](directive-2026-12-13.md) answers

@@ -3696,3 +3696,19 @@ commit with no stale branch data, then freeze new content for the consolidated a
   dungeons, sets or mechanics until the consolidated audit; no final prices, drop rates or
   monetization; no public deploy.
 - **Protocol**: not bumped by this round (docs, tests and tools).
+
+## S47: remaining correctness issues (2026-12-15)
+
+Austin's directives of 2026-12-15, section 5 and "Economic principles". Live behaviour changes
+are the approved corrections only (fishing rolls, mode-conversion location check).
+
+- **Fishing count** (FINDINGS 26, approved): `gather::roll` (shared) read a fishing spot's
+  count with `below(r >> 40, 3)`; `below` reads bits 32-63, all zero after the shift, so every
+  working gave 1 fish. Now `between(FISH_YIELD, r << 32)`: bits 0-31, which no other roll of a
+  working reads. 1, 2, 3 a third each (exact runs and a pinned seeded sample in
+  `crates/kernel/tests/fishing.rs`). Measured: fish a working 1.00 to 2.00 at every rod tier,
+  Prospector 2 pieces 1.14 to 2.29 (+14.6%, the same share, twice the fish); ore unchanged
+  (14.98 a working). No gold is minted by fishing (the Shop and residents never buy), so gold
+  made is unchanged; fish supply doubles. docs/fishing-rng-correction.md, gameplay.md
+  (Gathering, Prospector), FINDINGS 26.
+- **Protocol**: not bumped for this (server-side roll; the client never rolls gathering).
