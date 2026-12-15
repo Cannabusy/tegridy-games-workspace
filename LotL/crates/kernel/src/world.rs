@@ -1942,7 +1942,7 @@ impl World {
                 inv[k] = item::stack_total(&pack, k as u8);
             }
         }
-        let quick = quick.map(|(k, n)| if (k as usize) < item::POTION_NAMES.len() { (k, n.min(QUICK_MAX as u8)) } else { (0, 0) });
+        let quick = quick.map(|(k, n)| if k < item::QUICK_KINDS { (k, n.min(QUICK_MAX as u8)) } else { (0, 0) });
         if c.kind == Kind::Visitor {
             inv[POTION] = quick.iter().filter(|q| q.0 == 0).map(|q| q.1 as u32).sum();
         }
@@ -2082,6 +2082,19 @@ impl World {
             Some(pk) => self.players_in(pk) < self.dungeon_cap(self.instances[pk].dungeon),
             None => self.terrain.realm_of(c.recall_to).is_some_and(|k| self.realm_population(k) < self.tune.get(tn::REALM_CAP) as usize),
         }
+    }
+
+    /// Drink a Potion of Recall (the caller takes it from where it was, on true): back to
+    /// `recall_to`, if `can_recall`.
+    fn recall_potion(&mut self, id: u32) -> bool {
+        if !self.can_recall(id) {
+            return false;
+        }
+        let c = &mut self.chars[id as usize];
+        c.inv_rev += 1;
+        c.pos = c.recall_to;
+        c.recall_tag = 0;
+        true
     }
 
     /// An admin's free shop: put `count` of design `def` in `id`'s pack. Stacking things come
@@ -5537,7 +5550,8 @@ impl World {
         match (quick(from), quick(to)) {
             (None, Some(q)) => {
                 let Some(what) = item_at(self, from) else { return };
-                let Some(item::Item { slot: item::POTION, kind, .. }) = item::item(what) else { return };
+                // A potion, a tincture or a Potion of Recall.
+                let Some(kind) = item::quick_kind_of(what) else { return };
                 let c = &mut self.chars[id as usize];
                 let (k, n) = c.quick[q];
                 if n > 0 && k != kind || n as u32 >= QUICK_MAX {
@@ -5719,12 +5733,8 @@ impl World {
                 // A Potion of Recall: back to where it last died or went home from, if that
                 // place still stands. Otherwise the potion is kept.
                 if let Some(item::Item { slot: item::RECALL, .. }) = held {
-                    if self.can_recall(id) {
-                        let c = &mut self.chars[id as usize];
-                        c.pack[slot as usize] = 0;
-                        c.inv_rev += 1;
-                        c.pos = c.recall_to;
-                        c.recall_tag = 0;
+                    if self.recall_potion(id) {
+                        self.chars[id as usize].pack[slot as usize] = 0;
                     }
                     return;
                 }
@@ -5858,6 +5868,13 @@ impl World {
             Command::Vault { .. } | Command::BankCoins { .. } | Command::VaultSwap { .. } | Command::VaultWear { .. } | Command::VaultUpgrade | Command::VaultSort | Command::ShopBuy { .. } | Command::Offer { .. } | Command::AbortOffer { .. } | Command::Collect { .. } | Command::Quote { .. } => {
                 if in_town {
                     self.trade(id, cmd);
+                }
+                return;
+            }
+            // A Potion of Recall in a quick slot: the same as from the pack.
+            Command::UseQuick(q) if self.chars[id as usize].quick.get(q as usize).is_some_and(|&(k, n)| k == item::RECALL_KIND && n > 0) => {
+                if self.recall_potion(id) {
+                    self.chars[id as usize].quick[q as usize].1 -= 1;
                 }
                 return;
             }

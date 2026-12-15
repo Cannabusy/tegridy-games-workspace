@@ -16,6 +16,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | 1-9, 0, -, = | Use pack slots 1-12 (equip, drink, open a key); slots 13-20 unbound by default |
 | F | Interact with the item under the mouse (bank in/out, double-click action) |
 | Right-click an item | What a double-click does (equip, swap, take off, take loot) |
+| Drag an item | It lifts once the mouse moves 5 pixels or the button is held 0.25 s (`ui::Grab`); a quick second click on the same slot is a double-click |
 | Right-click a player | Trade (in Pocket Dim) |
 | Enter | Chat |
 | Q / E, Z, wheel | Turn camera, straighten, zoom (wheel over the minimap zooms it) |
@@ -1196,7 +1197,8 @@ journalled batch, but no test kills a server at that moment), and Market trades 
 ### Potion of Recall (protocol 94)
 
 Item slot `RECALL`, one id (`item::RECALL_POTION`), one to a pack slot; the Shop sells it for
-25K (provisional) and it trades on the Market. Double-clicked in Pocket Dim it takes the
+25K (provisional) and it trades on the Market. Double-clicked (or right-clicked, or used from a
+quick slot: quick-slot kind 4, `item::RECALL_KIND`, since protocol 121) in Pocket Dim it takes the
 character back to **where it last left the world from**: the spot it died at, or the spot it
 pressed the recall key at (`Character.recall_to`, set by `World::mark_recall`). It works only
 while that place still stands and has room (`World::can_recall`: the same realm island, or

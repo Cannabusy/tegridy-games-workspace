@@ -624,9 +624,30 @@ impl Item {
     }
 }
 
-/// The item id of a consumable kind (`POTION_NAMES`): 0 health, 1 mana, 2 Fury, 3 Warding.
+/// The item id of a consumable kind (`POTION_NAMES`): 0 health, 1 mana, 2 Fury, 3 Warding;
+/// and `RECALL_KIND`, the Potion of Recall.
 pub const fn consumable(kind: u8) -> Gear {
+    if kind == RECALL_KIND {
+        return gear_of(RECALL_POTION);
+    }
     (if kind < 2 { HEALTH_POTION + kind } else { FURY_TINCTURE + ((kind - 2) & 1) }) as Gear
+}
+
+/// The quick-slot kind of the Potion of Recall, after the four of `POTION_NAMES` (live fix
+/// 2026-12-15: it could not be put in a quick slot). It is not a potion by `consumable_of`
+/// (the bank and the market do not stack it), only something a quick slot holds.
+pub const RECALL_KIND: u8 = 4;
+/// How many kinds of consumable a quick slot can hold (`consumable` of each).
+pub const QUICK_KINDS: u8 = 5;
+
+/// The kind a quick slot counts this item as, if a quick slot can hold it: a potion or a
+/// tincture (`POTION_NAMES`), or the Potion of Recall.
+pub fn quick_kind_of(g: Gear) -> Option<u8> {
+    match item(g)? {
+        Item { slot: POTION, kind, .. } => Some(kind),
+        Item { slot: RECALL, .. } => Some(RECALL_KIND),
+        _ => None,
+    }
 }
 
 /// The item id of quick slot `q`'s default consumable.
@@ -2056,7 +2077,7 @@ impl Item {
             RESOURCE => "A catch".to_string(),
             FOOD => format!("Double-click: {}", FOODS[self.kind as usize % FOOD_KINDS].label()),
             PLAN => "Double-click to learn. Forge it at the Forge".to_string(),
-            RECALL => "Double-click in Pocket Dim: return to where you last were".to_string(),
+            RECALL => "Double-click in Pocket Dim, or use it from a quick slot: return to where you last were".to_string(),
             TOOL if self.kind == ROD => "Keep in your pack. Press F by a fishing spot".to_string(),
             TOOL => format!("Keep in your pack. Press F by a vein, up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {

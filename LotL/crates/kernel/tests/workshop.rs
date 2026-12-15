@@ -699,3 +699,56 @@ fn softcore_keeps_what_is_worn_destroys_the_pack_and_is_paid_by_category() {
     assert!(cut.0 * 2 < hard.0 && cut.0 > 0, "the knob cuts it: {cut:?}");
     assert!(soft.1 < hard.1, "half the experience");
 }
+
+/// Live bug, 2026-12-15: a Potion of Recall could not be put in a quick slot. It sits in one
+/// like any consumable (its own kind, `item::RECALL_KIND`), is used from it with the same
+/// effect as from the pack (only in Pocket Dim, and kept when there is nowhere to go back
+/// to), comes back out as the same potion, and survives a save.
+#[test]
+fn a_potion_of_recall_sits_in_a_quick_slot() {
+    let (mut w, id) = world();
+    let potion = item::def_gear(w.content.items.by_key("potion-potion-of-recall").expect("the registry row").def);
+    assert_eq!(item::consumable(item::RECALL_KIND), potion, "the quick slot's kind is that potion");
+    assert_eq!(item::quick_kind_of(potion), Some(item::RECALL_KIND));
+    assert_eq!(w.chars[id as usize].quick[2], (0, 0), "the third quick slot starts empty");
+    for k in 0..2 {
+        w.chars[id as usize].pack[k] = potion;
+        w.command(id, Command::MoveItem { from: item::AT_PACK + k as u8, to: item::AT_QUICK + 2 });
+        w.step();
+    }
+    assert_eq!(w.chars[id as usize].quick[2], (item::RECALL_KIND, 2), "two potions on the slot");
+    assert_eq!(&w.chars[id as usize].pack[..2], &[0, 0]);
+    // A health potion does not join it.
+    w.chars[id as usize].pack[0] = item::consumable(0);
+    w.command(id, Command::MoveItem { from: item::AT_PACK, to: item::AT_QUICK + 2 });
+    w.step();
+    assert_eq!((w.chars[id as usize].quick[2], w.chars[id as usize].pack[0]), ((item::RECALL_KIND, 2), item::consumable(0)));
+    w.chars[id as usize].pack[0] = 0;
+    // Nowhere to go back to: kept.
+    w.command(id, Command::UseQuick(2));
+    w.step();
+    assert_eq!(w.chars[id as usize].quick[2], (item::RECALL_KIND, 2));
+    // Out in the realm, home by the recall key, then the quick slot: back there, one used.
+    let out = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
+    w.chars[id as usize].pos = out;
+    w.step();
+    w.command(id, Command::Recall);
+    w.step();
+    assert!(w.in_town(w.chars[id as usize].pos) && w.can_recall(id));
+    w.command(id, Command::UseQuick(2));
+    w.step();
+    assert_eq!((w.chars[id as usize].pos, w.chars[id as usize].quick[2]), (out, (item::RECALL_KIND, 1)), "back, one potion used");
+    // Out in the realm it does nothing (it works only in Pocket Dim).
+    (w.chars[id as usize].recall_to, w.chars[id as usize].recall_tag) = (out, w.place_tag(out));
+    w.command(id, Command::UseQuick(2));
+    w.step();
+    assert_eq!(w.chars[id as usize].quick[2], (item::RECALL_KIND, 1));
+    // A save keeps it.
+    let c = w.chars[id as usize];
+    w.restore_character(id, c.level, c.xp, c.purse(), c.bank, c.inv, c.equip, c.pack, c.quick);
+    assert_eq!(w.chars[id as usize].quick[2], (item::RECALL_KIND, 1), "kept across a save");
+    // Off the slot: the same potion, in the pack.
+    w.command(id, Command::MoveItem { from: item::AT_QUICK + 2, to: item::AT_PACK + 3 });
+    w.step();
+    assert_eq!((w.chars[id as usize].quick[2].1, w.chars[id as usize].pack[3]), (0, potion));
+}

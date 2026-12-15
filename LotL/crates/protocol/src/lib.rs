@@ -19,7 +19,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 120;
+pub const PROTOCOL: u8 = 121;
 
 /// A kernel position (4,096 units a tile) as it goes on the wire in snapshots and volleys:
 /// 1/16 tile in a u16 that wraps every 4,096 tiles (protocol 98). Nothing is sent farther
@@ -56,7 +56,8 @@ pub const S_WELCOME: u8 = 1;
 pub const S_SNAP: u8 = 2;
 pub const S_REFUSED: u8 = 3;
 /// What the player wears and carries, and their loot bags on the ground. Sent when it changes.
-/// `op, worn[4], pack[20], quick slots[3] (consumable kind u8, count u8), bags, then per bag:
+/// `op, worn[4], pack[20], quick slots[3] (consumable kind u8: `item::consumable`, 0-3 the
+/// potions and tinctures, 4 the Potion of Recall since protocol 121; count u8), bags, then per bag:
 /// x, y (u32, 1/16 tile, `wire32`), items[8]`, then the prestige picks per stat (u8 x 8; an older server
 /// sends none), the elixirs drunk (u8 x 8), the Elixir of Fortune's seconds left (u16) and the
 /// insured items (count u8, then Gear each). Every item is a u64 `Gear`: base id and enchantments.

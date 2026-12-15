@@ -181,6 +181,65 @@ pub struct Meter {
     pub bullets: usize,
 }
 
+/// How far the pointer moves, in pixels either way, or how long the button is held, in
+/// seconds, before a press on an item becomes a drag; and how soon a second press on the same
+/// slot is a double-click.
+pub const DRAG_PIXELS: i32 = 5;
+pub const DRAG_HOLD: f64 = 0.25;
+pub const DOUBLE_CLICK: f64 = 0.35;
+
+/// A press on an item slot, before it is a drag. Live fix 2026-12-15 (Austin): the press
+/// itself picked the item up, so the first click of a double-click already dragged it and a
+/// slight move put it somewhere else. Now the item lifts only once the pointer moves
+/// `DRAG_PIXELS` or the button is held `DRAG_HOLD`; a second press on the same slot within
+/// `DOUBLE_CLICK` uses or equips it instead.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Grab {
+    /// The slot pressed, where, and when; until it becomes a drag or the button comes up.
+    pending: Option<(u8, (i32, i32), f64)>,
+    /// The slot last pressed and when, for a double-click.
+    last: Option<(u8, f64)>,
+}
+
+impl Grab {
+    /// A press on slot `at`, which holds an item: true if it is the second of a double-click
+    /// (then nothing is pending).
+    pub fn press(&mut self, at: u8, mouse: (i32, i32), now: f64) -> bool {
+        if self.last.is_some_and(|(s, t)| s == at && now - t < DOUBLE_CLICK) {
+            *self = Grab::default();
+            return true;
+        }
+        (self.pending, self.last) = (Some((at, mouse, now)), Some((at, now)));
+        false
+    }
+
+    /// A press that may become a drag but is never half of a double-click (a quick slot,
+    /// which acts on the press itself).
+    pub fn press_once(&mut self, at: u8, mouse: (i32, i32), now: f64) {
+        (self.pending, self.last) = (Some((at, mouse, now)), None);
+    }
+
+    /// Each frame after the presses: the slot whose drag starts now, if any. A button that
+    /// came up first was a click, not a drag.
+    pub fn hold(&mut self, down: bool, mouse: (i32, i32), now: f64) -> Option<u8> {
+        let (at, (x, y), t) = self.pending?;
+        if !down {
+            self.pending = None;
+            return None;
+        }
+        if (mouse.0 - x).abs().max((mouse.1 - y).abs()) >= DRAG_PIXELS || now - t >= DRAG_HOLD {
+            self.pending = None;
+            return Some(at);
+        }
+        None
+    }
+
+    /// A press is waiting to become a drag.
+    pub fn pending(&self) -> bool {
+        self.pending.is_some()
+    }
+}
+
 /// What the sidebar remembers between frames.
 #[derive(Default)]
 pub struct Hud {
@@ -201,7 +260,9 @@ pub struct Hud {
     /// Pack slots on the open trade (a bit each): drawn dimmed.
     pub offered: u32,
     was_down: bool,
-    last_click: (u8, f64),
+    /// A press on an item slot that has not yet become a drag, and the last press (for a
+    /// double-click): see `Grab`.
+    grab: Grab,
     /// The performance panel is showing.
     pub detail: bool,
     /// The mouse is over the sidebar or carrying an item: a click is not an attack.
@@ -1344,8 +1405,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // A click on a quick slot drinks; dragging still takes one out.
             if held(g, at) != 0 {
                 acts.push(Act::Drink(at - AT_QUICK));
-                st.drag = Some(at);
-                st.last_click = (255, 0.0);
+                st.grab.press_once(at, ev.mouse, now);
             }
         } else if let Some(at) = hover.filter(|&at| st.barter_open && (AT_PACK..AT_BAG).contains(&at) && held(g, at) != 0) {
             // A player trade is open: click what to put on it (again to take it back).
@@ -1354,21 +1414,22 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // At the Market, as in RuneScape: click what you want to sell.
             acts.push(Act::Sell(at - AT_PACK));
         } else if let Some(at) = hover.filter(|&at| held(g, at) != 0) {
-            if st.last_click.0 == at && now - st.last_click.1 < 0.35 {
+            // The second press of a double-click uses or equips; a first press only waits to
+            // see whether it becomes a drag (`Grab`).
+            if st.grab.press(at, ev.mouse, now) {
                 acts.extend(quick_move(g, at));
-                st.last_click = (255, 0.0);
-            } else {
-                st.drag = Some(at);
-                st.last_click = (at, now);
             }
         }
+    }
+    if let Some(at) = st.grab.hold(ev.lmb, ev.mouse, now) {
+        st.drag = Some(at);
     }
     if released {
         if let Some(from) = st.drag.take() {
             match hover {
                 // A consumable dropped on a quick slot joins it (if empty or of its kind).
                 Some(to) if to >= AT_QUICK && from < AT_QUICK => {
-                    if item::item(held(g, from)).is_some_and(|i| i.slot == item::POTION) {
+                    if item::quick_kind_of(held(g, from)).is_some() {
                         acts.push(Act::Move(from, to));
                     }
                 }
@@ -1398,7 +1459,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             }
         }
     }
-    st.busy = ev.mouse.0 >= x0 || over_view_ui || st.drag.is_some();
+    st.busy = ev.mouse.0 >= x0 || over_view_ui || st.drag.is_some() || st.grab.pending();
 
     // The ability has no bar here (it hid the loot bag's slots; Austin): its key is listed in
     // Esc > Settings > Controls. Auto-attack shows over the world, bottom left.
@@ -1551,10 +1612,13 @@ pub fn quick_move(g: &Game, at: u8) -> Option<Act> {
     let it = item::item(held(g, at));
     let free = g.pack.iter().position(|&i| i == 0).map(|i| AT_PACK + i as u8);
     match (at, it) {
-        (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN | item::ELIXIR) => Some(Act::Use(at - AT_PACK)),
-        (AT_BAG..AT_QUICK, Some(it)) if it.slot == item::POTION => {
+        // Used where it is (the server says what each does): a Potion of Recall, food and a
+        // forge plan too (live fix 2026-12-15: a double-click on them did nothing).
+        (AT_PACK..AT_BAG, Some(it)) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN | item::ELIXIR | item::RECALL | item::FOOD | item::PLAN) => Some(Act::Use(at - AT_PACK)),
+        (AT_BAG..AT_QUICK, Some(_)) if item::quick_kind_of(held(g, at)).is_some() => {
             // Onto a stack of its kind with room, else an empty quick slot, else the pack.
-            let fits = |q: &(u8, u8)| q.1 > 0 && q.0 == it.kind && (q.1 as u32) < item::QUICK_MAX;
+            let kind = item::quick_kind_of(held(g, at));
+            let fits = |q: &(u8, u8)| q.1 > 0 && Some(q.0) == kind && (q.1 as u32) < item::QUICK_MAX;
             let to = g.quick.iter().position(fits).or_else(|| g.quick.iter().position(|q| q.1 == 0));
             to.map(|q| AT_QUICK + q as u8).or(free).map(|to| Act::Move(at, to))
         }
@@ -2288,4 +2352,77 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
         }
     }
     d
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Live fix 2026-12-15: the first press of a double-click no longer lifts the item; the
+    /// second uses it. A drag starts only once the pointer moves or the button is held.
+    #[test]
+    fn a_double_click_uses_and_only_a_move_or_a_hold_drags() {
+        let at = AT_PACK + 2;
+        // Press, a pixel or two of jitter, release, press again: a double-click, no drag.
+        let mut g = Grab::default();
+        assert!(!g.press(at, (100, 100), 0.0));
+        assert_eq!(g.hold(true, (102, 101), 0.05), None, "jitter is not a drag");
+        assert_eq!(g.hold(false, (102, 101), 0.09), None, "let go: a click");
+        assert!(g.press(at, (101, 100), 0.2), "the second press is a double-click");
+        assert_eq!(g.hold(true, (101, 100), 0.25), None, "and lifts nothing");
+        // Press and release in the same frame (a fast click): nothing lifts.
+        let mut g = Grab::default();
+        assert!(!g.press(at, (100, 100), 0.0));
+        assert_eq!(g.hold(false, (100, 100), 0.0), None);
+        assert!(!g.pending());
+        // Too slow, or on another slot: not a double-click.
+        let mut g = Grab::default();
+        g.press(at, (100, 100), 0.0);
+        g.hold(false, (100, 100), 0.05);
+        assert!(!g.press(at, (100, 100), 0.5), "too slow");
+        g.hold(false, (100, 100), 0.55);
+        assert!(!g.press(at + 1, (140, 100), 0.6), "another slot");
+        // Moving the pointer `DRAG_PIXELS` lifts it.
+        let mut g = Grab::default();
+        g.press(at, (100, 100), 0.0);
+        assert_eq!(g.hold(true, (100 + DRAG_PIXELS - 1, 100), 0.02), None);
+        assert_eq!(g.hold(true, (100 + DRAG_PIXELS, 100), 0.03), Some(at), "moved: a drag");
+        assert_eq!(g.hold(true, (130, 100), 0.04), None, "once");
+        // Holding still `DRAG_HOLD` lifts it too.
+        let mut g = Grab::default();
+        g.press(at, (100, 100), 0.0);
+        assert_eq!(g.hold(true, (100, 100), DRAG_HOLD - 0.01), None);
+        assert_eq!(g.hold(true, (100, 100), DRAG_HOLD), Some(at), "held: a drag");
+        // A quick slot's press drinks on its own; a second one soon after is no double-click.
+        let mut g = Grab::default();
+        g.press_once(AT_QUICK, (10, 10), 0.0);
+        g.hold(false, (10, 10), 0.02);
+        assert!(!g.press(AT_QUICK, (10, 10), 0.1));
+    }
+
+    /// Live fix 2026-12-15: a double-click (or right-click) on a Potion of Recall, food or a
+    /// forge plan in the pack did nothing; it uses them now. A Potion of Recall can be dropped
+    /// on a quick slot, and one double-clicked in a loot bag goes to a quick slot.
+    #[test]
+    fn a_potion_of_recall_is_used_and_slotted_like_a_consumable() {
+        let mut g = Game::for_test(lw_shared::class::KNIGHT);
+        let recall = item::consumable(item::RECALL_KIND);
+        let food = item::food(0, 3);
+        assert_eq!(item::item(food).map(|i| i.slot), Some(item::FOOD));
+        for (k, what) in [recall, food, item::consumable(0)].into_iter().enumerate() {
+            g.pack[k] = what;
+            assert!(matches!(quick_move(&g, AT_PACK + k as u8), Some(Act::Use(s)) if s == k as u8), "slot {k} is used");
+        }
+        assert_eq!(item::quick_kind_of(recall), Some(item::RECALL_KIND));
+        assert_eq!(item::quick_kind_of(food), None, "food is no quick-slot item");
+        // In a loot bag: into an empty quick slot.
+        g.quick = [(0, 3), (1, 3), (0, 0)];
+        let (x, y) = (g.pos.x as f32 / lw_shared::fx::ONE as f32, g.pos.y as f32 / lw_shared::fx::ONE as f32);
+        g.bags.push(crate::game::Bag { x, y, items: [recall, 0, 0, 0, 0, 0, 0, 0] });
+        assert!(g.bag_here().is_some());
+        assert!(matches!(quick_move(&g, AT_BAG), Some(Act::Move(AT_BAG, to)) if to == AT_QUICK + 2));
+        // Shown in its quick slot as itself.
+        g.quick[2] = (item::RECALL_KIND, 1);
+        assert_eq!(held(&g, AT_QUICK + 2), recall);
+    }
 }

@@ -3923,3 +3923,18 @@ Branch `p119/livefix` (from main d2eb167, protocol 120). Details, causes and tes
   lie past tile 4,096 on a 150-200 seat world, so their rows went to a cell 4,096 tiles away
   and were never sent. `pack` now keeps the high position bits off the wire. Test
   `frame::tests::enemies_in_a_dungeon_are_sent`. No wire change; the deaths were real.
+  Server only: commit 7b6f5c1 alone deploys at protocol 120.
+- **Potion of Recall** (client `ui.rs` `quick_move`, kernel `move_quick`/`UseQuick`, shared
+  `item.rs`): a double-click or right-click on it (and on food and forge plans) sent nothing;
+  quick slots took only potions. It is now quick-slot kind 4 (`item::RECALL_KIND`,
+  `quick_kind_of`, `QUICK_KINDS`), used from a quick slot exactly as from the pack
+  (`World::recall_potion`; only in Pocket Dim, as designed). Bank and Market unchanged. Tests
+  `a_potion_of_recall_sits_in_a_quick_slot` (kernel) and
+  `ui::tests::a_potion_of_recall_is_used_and_slotted_like_a_consumable` (client).
+- **Double-click vs drag** (client `ui.rs`): a press lifted the item at once. `ui::Grab` lifts it
+  only after a 5-pixel move or a 0.25 s hold; a second press within 0.35 s uses/equips.
+  Right-click unchanged. Test `ui::tests::a_double_click_uses_and_only_a_move_or_a_hold_drags`.
+- **PROTOCOL 121** (the quick-slot kind byte carries a new value; shared item rules changed):
+  players need the new client for fixes 2 and 3.
+- **Docs**: live-bugfixes-2026-12-15.md (new), protocol.md (121), architecture.md (map past
+  4,096 tiles), gameplay.md (recall, drag), roadmap.md, consolidated-requirements.md (S54).

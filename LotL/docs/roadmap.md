@@ -71,6 +71,12 @@ drop rate or monetization is final and nothing is deployed publicly until he app
 decisions are in `tools/audit-export/manual/unresolved_decisions.md` (the package's
 `unresolved_decisions.md`).
 
+**Live fixes from Austin's playtest (S54, 2026-12-15, branch `p119/livefix`, protocol 121):**
+enemies in dungeons are sent to the player again (server: snapshot rows filed by real
+position past tile 4,096); the Potion of Recall is used by double-click and sits in a quick
+slot; a press on an item lifts it only after a 5-pixel move or a 0.25 s hold, so double-click
+works. See [live-bugfixes-2026-12-15.md](live-bugfixes-2026-12-15.md). Not deployed.
+
 **Directives of 2026-12-15, section 5 (remaining correctness issues), S47:** approved live
 corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26), and a rod
 lands the fish its tier allows (it always landed Perch; the same defect)

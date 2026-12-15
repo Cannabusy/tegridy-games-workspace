@@ -713,10 +713,12 @@ impl Game {
                 self.equip = std::array::from_fn(|i| gear(1 + 8 * i));
                 self.pack = std::array::from_fn(|i| gear(1 + 8 * (EQUIP_SLOTS + i)));
                 let q = 1 + 8 * (EQUIP_SLOTS + PACK_SLOTS);
-                let quick: [(u8, u8); QUICK_SLOTS] = std::array::from_fn(|k| (b[q + 2 * k] & 3, b[q + 2 * k + 1]));
-                // One fewer in a stack soon after asking to drink: it was drunk.
+                // A kind this client does not know shows as an empty slot.
+                let quick: [(u8, u8); QUICK_SLOTS] = std::array::from_fn(|k| if b[q + 2 * k] < item::QUICK_KINDS { (b[q + 2 * k], b[q + 2 * k + 1]) } else { (0, 0) });
+                // One fewer in a stack soon after asking to drink: it was drunk. (A Potion of
+                // Recall shows as the warp it makes, not as a drink.)
                 for k in 0..QUICK_SLOTS {
-                    if quick[k].1 + 1 == self.quick[k].1 && self.ticks.saturating_sub(self.asked_drink[k]) < 45 {
+                    if quick[k].1 + 1 == self.quick[k].1 && self.ticks.saturating_sub(self.asked_drink[k]) < 45 && self.quick[k].0 != item::RECALL_KIND {
                         let kind = self.quick[k].0 as usize & 3;
                         self.drank = (arrival, kind as u8);
                         let color = crate::vfx::DRINK_COLORS[kind];
@@ -1555,4 +1557,23 @@ impl Game {
 /// A little-endian u32 at `at` in a record already cut to size.
 fn u32_at(r: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([r[at], r[at + 1], r[at + 2], r[at + 3]])
+}
+
+#[cfg(test)]
+impl Game {
+    /// A game as a small test server's welcome starts it, with nothing heard since.
+    pub fn for_test(class: u8) -> Game {
+        let content = Arc::new(Content::shipped());
+        let mut w = vec![S_WELCOME, PROTOCOL];
+        w.extend_from_slice(&1u16.to_le_bytes());
+        w.push(30);
+        w.extend_from_slice(&160u16.to_le_bytes());
+        w.extend_from_slice(&16u16.to_le_bytes());
+        w.push(class);
+        w.extend_from_slice(&7u64.to_le_bytes());
+        w.extend_from_slice(&0u16.to_le_bytes());
+        w.extend_from_slice(&content.hash.to_le_bytes());
+        assert_eq!(w.len(), WELCOME_HEAD);
+        Game::new(&w, "test", content).expect("a test game")
+    }
 }
