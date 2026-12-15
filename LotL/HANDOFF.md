@@ -3339,3 +3339,11 @@ on CharacterPack2 heroes lifted with a layer gain, three Incense Altars. Loot ro
 Silent Moon and The Exiled Shogun, in no dungeon before), blueprint and Forge Plan 28, two feats,
 Wayfarer 25. With it every danger level 1-20 has a dungeon on the branch. Branch claims: item
 defs 659-669, `item::PLANS` 18-28, protocol 108-118 (renumber on merge).
+
+## Dungeon roadmap complete; art gap logged (2026-12-15, main chat, branch `dungeons/resume`)
+
+Every danger level 1-20 has a dungeon on the branch (tierless dungeons read their tier as
+danger). Branch claims for the merge: item defs 659-669, `item::PLANS` 18-28, protocol 108-118;
+the balancing branch (`balancing/p107-review`) merges this branch first. Art gap to revisit: no
+spider art exists, so the Rot Spider (Witchmire) stays Swamp 09 on its crawl clips; Austin
+(2026-12-15) probably has none either. Not merged; no release.

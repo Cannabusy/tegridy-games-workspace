@@ -58,7 +58,8 @@ own when each is built (import only those picked):
 - **Forgotten Hamlet (1):** built 2026-12-15 (2D Fantasy Dungeon NPC1-3, Enemy 1 and 3; the HD Enemy
   pack's Shepard dog), greyed with tints.
 - **Witchmire (6):** built 2026-12-15 (Zombie pack 2 Swamp 04, 06, 07, 08, 09 and Fantasy Dungeon Enemy 2).
-  No spider art exists in the packs: the Rot Spider is Swamp 09 crawling.
+  No spider art exists in the packs: the Rot Spider is Swamp 09 crawling. Art gap to revisit
+  (Austin, 2026-12-15: he probably has no spider art either; keep the crawler for now).
 - **Bunker 17 (7):** built 2026-12-15 (Zombie pack 2 Soldier 01-05; the mine drone as the Combat Drone).
 - **Crimson Monastery (8):** built 2026-12-15 (CharacterPack2 Sentinel, Broadsword, Ninja, Spearman,
   DayWalker, Krotos). Still unused there: Shaman, Druid, Spirit.

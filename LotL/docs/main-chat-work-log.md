@@ -1079,3 +1079,11 @@ level 1-20 now has a dungeon on the branch.
 Changed: `content/{enemies,world,items,shots}.json`, `content/sprites/props`, `art-src/vfx`,
 `shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (118), `kernel/tests/{encounters,
 dungeon_runs}.rs`, `tools/import_vfx.py`; docs as for section 32. Not merged; no release.
+
+## 36. Dungeon roadmap complete, 2026-12-15 (`dungeons/resume` branch)
+
+- Every danger level 1-20 has a dungeon: Forgotten Hamlet (1), Witchmire (6), Bunker 17 (7) and
+  Crimson Monastery (8) filled the last gaps (sections 32-35).
+- Art gap logged in `art-catalogue-2d-art.md`: no spider art, so the Rot Spider keeps the crawling
+  Swamp 09 zombie. Austin: "i dont know probably not if you didnt see one".
+- Next: integration with the balancing branch, which merges this branch first.
