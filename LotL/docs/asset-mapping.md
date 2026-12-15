@@ -399,5 +399,103 @@ The Last Noon (Solgarath's own, 2026-12-14): dinosaur pet sheets through `tools/
 Solgarath keeps the event boss's `dragon-knight` skin. Device `stilled-sundial` is PVFX
 holy/divine-beam; the hazard reuses `scorch`.
 
+The Hollow Fields (the Hollow Harvester's own, 2026-12-15, `dungeons/resume` branch): Herosmith
+art from Austin's 2d-art repo through `tools/import_art.py` (`--zip hs_zombies="Herosmith Zombies
+sprites.zip" --zip hs_knights="Herosmith Knights sprites.zip"`), all five unused until now:
+`reaped-villager` (zombie `elder-1`), `hollow-priest` (zombie `priest`), `sown-dead` (zombie
+`sleeper`, its crawl clips; new clip map `HS_CRAWLER`), `harvest-yeoman` (knight `yeoman`, bow),
+`thresh-reeve` (knight `gate-warden`, two-handed glaive; the miniboss). The Harvester keeps the
+event boss's `death-lord` skin. Device `harvest-lantern` is PVFX ambient/lantern-glow; the
+hazard reuses `grave-mist`.
+
+Deadman's Crossing (danger 14, 2026-12-15, `dungeons/resume` branch): six skins of its own, all
+unused Herosmith art until now (`--zip hs_survivors="Herosmith Survivors sprites.zip"` as well):
+`deadman-outlaw` (survivor `drifter`, rifle), `bounty-hunter` (survivor `hunter`, rifle),
+`spectral-deputy` (survivor `farmer`, rifle), `marshal-graves` (survivor `marksman`, rifle, the
+boss), `dead-gunslinger` (zombie `bouncer`), `the-hangman` (knight `free-lance`, the hooded
+miniboss). This replaces the plan's stand-ins (bandit-shooter, class-gunslinger, renegade-sniper,
+zombie-officer, renegade-hammer, class-arbalest). Devices: `noon-bell` (the objective) is PVFX
+ui/checkpoint-lit, `dust-devil` (the boss's hazard) PVFX ambient/sandstorm. The new
+`ricochet-round` shot reuses the Magnum round's sprite.
+
+Blacksite (danger 15, 2026-12-15, `dungeons/resume` branch): six skins of its own, all unused
+art until now: `blacksite-operative` (survivor `soldier`, rifle), `blacksite-suppressor`
+(survivor `prepper`, rifle), `demolition-unit` (survivor `scavenger`, throw clips),
+`director-zero` (survivor `office-worker`, two-handed; the boss), `project-cerberus` (Demons
+`Demon Beast 3`, the miniboss; `--zip demons2=demons.zip`), and `assault-drone` from the small
+drone art (`tools/import_small.py`: the electric drone's idle, attack and death sheets, Austin's
+uploads now kept in `art-src/small/drones/`; the importer now reflows a 16-wide strip into 32 px
+cells and replaces its rows in place instead of appending them again). This replaces the plan's
+stand-ins (class-soldier, class-riot, zombie-hazmat, arcane-elemental, hellbeast,
+renegade-commander). Devices: `override-terminal` (the objective) is PVFX scifi/hologram-glitch,
+`artillery-mark` (the shelling) PVFX telegraphs/meteor-shadow. The new `railgun` shot reuses the
+rifle round's sprite, drawn longer.
+
+Broken Hour (danger 16, 2026-12-15, `dungeons/resume` branch): six skins of its own, all unused
+art until now: `temporal-echo` (knight `knight-errant`), `the-second-hand` (knight
+`seraph-guard`, the long-spear miniboss), `the-timekeeper` (knight `white-knight`, the boss),
+and from Austin's 2d-art small packs through `tools/import_small.py` (sources now in
+`art-src/small/`): `clockwork-guard` (Golem2's third golem, `Golem3`), `time-fragment`
+(Beholder1's pale eye ringed by its hours, `Beholder1`) and `paradox-wraith` (its dark violet
+eye, `Beholder3`); 4 facings, as Austin allows for enemies. This replaces the plan's stand-ins
+(hero skins, iron-warden, abyssal-shade, arcane-elemental, seraph-knight, void-herald).
+Devices: `hour-seal` (the objective) is PVFX arcane/magic-circle, `stilled-moment` (the boss's
+hazard) PVFX arcane/time-stop. New shots reuse sprites: `hour-hand` the spear thrust,
+`second-surge` the arcane bolt.
+
+Hollow Prison (danger 17, 2026-12-15, `dungeons/resume` branch): six skins of its own from the
+unused Demons (`demons2`): `bound-horror` (Demon Beast 4), `chain-warden` (Demon Elite 6),
+`prison-construct` (Demon Elite 1), `escaped-entity` (Demon Elite 3), `the-jailer` (Demon Elite
+4, the miniboss), `the-gatekeeper` (Demon Beast 5, the boss, drawn 3 tiles tall). This replaces
+the plan's stand-ins (pit-fiend, abyssal-knight, brimstone-colossus, void-herald, ogre).
+Devices: `prison-seal` (the objective) is PVFX ui/lock-unlock, `binding-sigil` (the hazard)
+PVFX arcane/rune-trap.
+
+Reflection (danger 18, 2026-12-15, `dungeons/resume` branch): six skins of unused art, each
+drawn through a glassy layer tint (the copies that came out wrong; `tools/import_art.py` rows
+now take an optional `tint`): `false-knight` (knight `knight-commander`, #C8DCFF),
+`mirror-mage` (Demons `Demon Spawn 8`, #D0E4FF; its clips are `Idle 1` and `Attack Run`),
+`hollow-copy` (survivor `archer`, #A8B8D8), `fractured-beast` (Animals `Jak`, from Austin's
+2d-art copy of the pack, `Individual sprites`, #B8D0F0), `the-doppelganger` (knight `banneret`,
+violet #9890D0, the miniboss), `the-false-one` (Demons `Demon Spawn 13`, near-white #E8F0FF,
+the boss, 3 tiles tall). This replaces the plan's stand-ins (class-knight, hero-mage, hero
+skins, frost-bear, hero-samurai). Devices: `true-mirror` (the objective) is PVFX
+holy/shield-bubble, `glass-storm` (the hazard) PVFX ice/ice-shatter. The new `mirror-shard`
+shot reuses the ice ball sprite.
+
+Lower dungeons (danger 1, 6, 7 and 8, 2026-12-15, `dungeons/resume` branch): 23 skins from four
+packs nothing used before, all in `tools/import_art.py` (new clip maps `Z2`, `Z2_CRAWL`, `FD`,
+`CP2`; skins may now carry a layer `gain` to lift dark art). Forgotten Hamlet: `hollow-peasant`
+(2D Fantasy Dungeon NPC2, greyed #C8C0B0), `lost-militia` (Fantasy Enemy 3), `grave-hound` (2D HD
+Enemy pack 1 Shepard dog, #9890A0), `hollow-archer` (Fantasy NPC3, #C0B8B0), `the-constable`
+(Fantasy NPC1, #C8C0B0, miniboss), `the-hollow-bailiff` (Fantasy Enemy 1, the boss). Devices:
+`cold-hearth` (the objective) is PVFX fire/campfire, `bailiff-writ` (the hazard) PVFX
+shadow/doom-mark. Witchmire: `mire-witch` (Fantasy Enemy 2, its Attack4 as the cast, #B8D8A0),
+`hexling` (2D Zombie pack 2 Swamp 08), `rot-spider` (Swamp 09 on its crawl clips, #C8C898; no
+spider exists in the packs, so a crawling swamp body stands in), `bog-familiar` (Swamp 04),
+`sister-rot` (Swamp 06, miniboss), `mother-malice` (Swamp 07, the boss; her decoys
+`malice-shade` wear the same skin). Devices: `hag-totem` PVFX shadow/ghost-wisp, `hex-circle`
+PVFX shadow/curse. Bunker 17: `bunker-rifleman`, `bunker-grenadier`, `heavy-infantry`,
+`captain-mercer` and `commander-voss` (2D Zombie pack 2 Soldier 01, 04, 03, 05 and 02; Voss
+tinted #E0C890), `combat-drone` (Austin's mine drone, one facing, `tools/import_small.py`,
+olive #D0C8A0; the electric drone is Blacksite's). Devices: `signal-relay` PVFX
+scifi/scanner-sweep, `frag-mark` (a grenade) PVFX explosions/cluster-bomb. Crimson Monastery:
+CharacterPack2 heroes as the disciples, `fallen-disciple` (Sentinel, gain 2.2), `ronin`
+(Broadsword, gain 2.0), `shadow-archer` (Ninja, its QuickShot as the attack, gain 1.8),
+`temple-guardian` (Spearman), `the-head-disciple` (DayWalker, gain 2.2, miniboss),
+`lord-akatsume` (Krotos, #F0B8B8, the boss). The pack's figures are near-black, so the layer gain
+lifts them off a dark floor. Devices: `incense-altar` PVFX smoke/chimney-smoke, `crimson-petals`
+PVFX shadow/crimson-mist.
+
+Uncreation (danger 19, 2026-12-15, `dungeons/resume` branch): six skins of unused Demons art in
+the Abyss's violets, each through a layer tint: `nullborn` (Demon Spawn 7, #9C88D0; its idle is
+`Idle 16`), `erased-soul` (Imp 6, near-white #E4E0F0, as if half rubbed out), `void-stalker`
+(Demon Spawn 9, #8070B8), `reality-fragment` (Demon Spawn 6, #B8A8F0; idle `Idle 12`),
+`the-oblivion-herald` (Demon Spawn 11, #C8B8F0, the miniboss; clips `Idle 1`, `Attack Run`),
+`the-unmaker` (Demon Spawn 4, #B0A0E8, the boss, 3 tiles tall). This replaces the plan's
+stand-ins (abyssal-shade, zombie-shambler, hellbeast, arcane-elemental, void-herald, malgrath).
+Devices: `reality-anchor` (the objective) is PVFX arcane/gravity-well, `unmade-ground` (the
+hazard) PVFX shadow/void-rift. The new `unmaking` shot reuses the shadow ball sprite.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

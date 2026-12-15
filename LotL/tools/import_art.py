@@ -60,6 +60,11 @@ ZIPS = {
     # necromancer) and the tribes (ogre, golem, barbarians, witchdoctor).
     "undead": "Spritesheets.zip",
     "tribes": "Spritesheets 2.zip",
+    # Austin's 2d-art repo (2026-12-15, the lower dungeons): zombie pack 2 (swamp dead, hazmat
+    # soldiers), the fantasy dungeon pack (skeletons, villagers) and CharacterPack2 (64 px heroes).
+    "zombies2": "2D Zombie pack 2.zip",
+    "fantasy": "2D Fantasy Dungeon.zip",
+    "cp2": "CharacterPack2.zip",
 }
 
 # The game's clip names, and the role each plays (see ROLES in crates/shared/src/content.rs).
@@ -95,6 +100,9 @@ HS_SHAMBLER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Walk_Fwd_Loop"], "
                "Cast": ["Zombie_Slam", "Zombie_Bite"], "Hurt": ["Hit_Chest"], "Die": ["Death02", "Death01"]}
 HS_RUNNER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Run_Fwd_Loop"], "Run": ["Zombie_Run_Fwd_Loop"], "Attack": ["Zombie_Scratch"],
              "Cast": ["Zombie_Lunge"], "Hurt": ["Hit_Chest"], "Die": ["Death01", "Death02"]}
+# The dead that crawl up out of the ground (the sleeper): no strike of its own, it rises and sinks.
+HS_CRAWLER = {"Idle": ["Crawl_Idle_Loop"], "Walk": ["Crawl_Fwd_Loop"], "Run": ["Crawl_Fwd_Loop"], "Attack": ["Crawl_Exit", "Crawl_Enter"],
+              "Cast": ["Crawl_Enter"], "Hurt": ["Hit_Chest"], "Die": ["Death02", "Death01"]}
 # Casters with no weapon clips (shamans, kings): they gesture to cast.
 HS_CASTER = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Interact", "Yes"],
              "Cast": ["Celebration", "Idle_Talking_Loop"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
@@ -111,6 +119,16 @@ HS_O = "Herosmith Orcs & Goblins sprites/"
 HS_K = "Herosmith Knights sprites/"
 HS_S = "Herosmith Survivors sprites/"
 HS_Z = "Herosmith Zombies sprites/"
+# Zombie pack 2 sheets; its crawlers move on hands and knees.
+Z2 = {"Idle": ["Idle 1"], "Walk": ["Walk"], "Run": ["Run"], "Attack": ["Attack 1"], "AttackRun": ["Attack Run 1"],
+      "Cast": ["Attack 2"], "Hurt": ["TakeDamage"], "Die": ["Die"]}
+Z2_CRAWL = {**Z2, "Idle": ["Crawl"], "Walk": ["Crawl"], "Run": ["Crawl"], "Attack": ["Crouch bite"], "AttackRun": ["Crawl"]}
+# The fantasy dungeon pack's sheets.
+FD = {"Idle": ["Idle"], "Walk": ["Walk"], "Run": ["Run"], "Attack": ["Attack1"], "AttackRun": ["AttackRun"],
+      "Cast": ["Attack2"], "Hurt": ["TakeDamage"], "Die": ["Die"]}
+# CharacterPack2 heroes: swordsmen strike with Attack1 or Melee, the ninja throws (QuickShot).
+CP2 = {"Idle": ["Idle"], "Walk": ["Walk"], "Run": ["Run"], "Attack": ["Attack1", "Melee"], "AttackRun": ["AttackRun", "MeleeRun"],
+       "Cast": ["CastSpell", "Special1"], "Hurt": ["TakeDamage"], "Die": ["Die"]}
 HERO = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Fwd_Loop"], "Run": ["Jog_Fwd_Loop"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
 
 # Every skin: where its art is, and how tall it stands, in tiles, facing the viewer at rest.
@@ -164,6 +182,84 @@ CHARS = [
     dict(id="banner-imp", zip="demons2", kind="sheet", src="Demons/Imp 3", clips=TOPDOWN, tall=1.25),
     dict(id="crimson-votary", zip="demons2", kind="sheet", src="Demons/Demon Spawn 5", clips=TOPDOWN, tall=1.7),
     dict(id="kindled-imp", zip="demons2", kind="sheet", src="Demons/Imp 5", clips=TOPDOWN, tall=1.2),
+    # The Hollow Fields, the Hollow Harvester's own dungeon (2026-12-15, Austin's 2d-art repo:
+    # "Herosmith Zombies sprites.zip" and "Herosmith Knights sprites.zip" as hs_zombies/hs_knights).
+    dict(id="reaped-villager", zip="hs_zombies", kind="hero", src=HS_Z + "elder-1/elder-1_iso_", clips=HS_SHAMBLER, tall=1.55),
+    dict(id="hollow-priest", zip="hs_zombies", kind="hero", src=HS_Z + "priest/priest_iso_", clips=HS_SHAMBLER, tall=1.6),
+    dict(id="sown-dead", zip="hs_zombies", kind="hero", src=HS_Z + "sleeper/sleeper_iso_", clips=HS_CRAWLER, tall=1.5),
+    dict(id="harvest-yeoman", zip="hs_knights", kind="hero", src=HS_K + "yeoman/yeoman_iso_", clips=HS_BOW, tall=1.6),
+    dict(id="thresh-reeve", zip="hs_knights", kind="hero", src=HS_K + "gate-warden/gate-warden_iso_", clips=HS_TWOHAND, tall=2.4),
+    # Deadman's Crossing (danger 14, 2026-12-15): the duel at noon, from unused Herosmith art.
+    dict(id="deadman-outlaw", zip="hs_survivors", kind="hero", src=HS_S + "drifter/drifter_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="dead-gunslinger", zip="hs_zombies", kind="hero", src=HS_Z + "bouncer/bouncer_iso_", clips=HS_SHAMBLER, tall=1.65),
+    dict(id="bounty-hunter", zip="hs_survivors", kind="hero", src=HS_S + "hunter/hunter_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="spectral-deputy", zip="hs_survivors", kind="hero", src=HS_S + "farmer/farmer_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="the-hangman", zip="hs_knights", kind="hero", src=HS_K + "free-lance/free-lance_iso_", clips=HS_SWORD, tall=2.3),
+    dict(id="marshal-graves", zip="hs_survivors", kind="hero", src=HS_S + "marksman/marksman_iso_", clips=HS_RIFLE, tall=2.5),
+    # Blacksite (danger 15, 2026-12-15): the war machine nobody turned off.
+    dict(id="blacksite-operative", zip="hs_survivors", kind="hero", src=HS_S + "soldier/soldier_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="blacksite-suppressor", zip="hs_survivors", kind="hero", src=HS_S + "prepper/prepper_iso_", clips=HS_RIFLE, tall=1.7),
+    dict(id="demolition-unit", zip="hs_survivors", kind="hero", src=HS_S + "scavenger/scavenger_iso_", clips=HS_THROW, tall=1.6),
+    dict(id="project-cerberus", zip="demons2", kind="sheet", src="Demons/Demon Beast 3", clips=TOPDOWN, tall=2.4),
+    dict(id="director-zero", zip="hs_survivors", kind="hero", src=HS_S + "office-worker/office-worker_iso_", clips=HS_TWOHAND, tall=2.4),
+    # Broken Hour (danger 16, 2026-12-15): a town stopped mid-tick, and those who keep it so.
+    dict(id="temporal-echo", zip="hs_knights", kind="hero", src=HS_K + "knight-errant/knight-errant_iso_", clips=HS_SWORD, tall=1.7),
+    dict(id="the-second-hand", zip="hs_knights", kind="hero", src=HS_K + "seraph-guard/seraph-guard_iso_", clips=HS_SWORD, tall=2.3),
+    dict(id="the-timekeeper", zip="hs_knights", kind="hero", src=HS_K + "white-knight/white-knight_iso_", clips=HS_SWORD, tall=2.5),
+    # Hollow Prison (danger 17, 2026-12-15): what was locked away, and its keepers.
+    dict(id="bound-horror", zip="demons2", kind="sheet", src="Demons/Demon Beast 4", clips=TOPDOWN, tall=2.1),
+    dict(id="chain-warden", zip="demons2", kind="sheet", src="Demons/Demon Elite 6", clips=TOPDOWN, tall=2.1),
+    dict(id="prison-construct", zip="demons2", kind="sheet", src="Demons/Demon Elite 1", clips=TOPDOWN, tall=2.3),
+    dict(id="escaped-entity", zip="demons2", kind="sheet", src="Demons/Demon Elite 3", clips=TOPDOWN, tall=1.9),
+    dict(id="the-jailer", zip="demons2", kind="sheet", src="Demons/Demon Elite 4", clips=TOPDOWN, tall=2.6),
+    dict(id="the-gatekeeper", zip="demons2", kind="sheet", src="Demons/Demon Beast 5", clips=TOPDOWN, tall=3.0),
+    # Reflection (danger 18, 2026-12-15): the copies that came out wrong, drawn in a glassy tint
+    # ("tint" is the skin layer's colour; pale blues for the copies, violet for the Doppelganger).
+    dict(id="false-knight", zip="hs_knights", kind="hero", src=HS_K + "knight-commander/knight-commander_iso_", clips=HS_SWORD, tall=1.8, tint="#C8DCFF"),
+    dict(id="mirror-mage", zip="demons2", kind="sheet", src="Demons/Demon Spawn 8", clips={**TOPDOWN, "Idle": ["Idle 1", "Idle"], "AttackRun": ["Attack Run", "Run Attack"]}, tall=1.8, tint="#D0E4FF"),
+    dict(id="hollow-copy", zip="hs_survivors", kind="hero", src=HS_S + "archer/archer_iso_", clips=HS_BOW, tall=1.6, tint="#A8B8D8"),
+    dict(id="fractured-beast", zip="animals", kind="frames", src="2D Animals mega Pack 1/Individual sprites/Jak", clips=SIMPLE, tall=1.7, tint="#B8D0F0"),
+    dict(id="the-doppelganger", zip="hs_knights", kind="hero", src=HS_K + "banneret/banneret_iso_", clips=HS_SWORD, tall=2.4, tint="#9890D0"),
+    dict(id="the-false-one", zip="demons2", kind="sheet", src="Demons/Demon Spawn 13", clips=TOPDOWN, tall=3.0, tint="#E8F0FF"),
+    # Uncreation (danger 19, 2026-12-15): a world being erased to make room, in the Abyss's
+    # violets; the Erased Soul is drawn almost white, as if half rubbed out.
+    dict(id="nullborn", zip="demons2", kind="sheet", src="Demons/Demon Spawn 7", clips={**TOPDOWN, "Idle": ["Idle 16", "Idle"]}, tall=1.8, tint="#9C88D0"),
+    dict(id="erased-soul", zip="demons2", kind="sheet", src="Demons/Imp 6", clips=TOPDOWN, tall=1.5, tint="#E4E0F0"),
+    dict(id="void-stalker", zip="demons2", kind="sheet", src="Demons/Demon Spawn 9", clips=TOPDOWN, tall=1.8, tint="#8070B8"),
+    dict(id="reality-fragment", zip="demons2", kind="sheet", src="Demons/Demon Spawn 6", clips={**TOPDOWN, "Idle": ["Idle 12", "Idle"]}, tall=1.6, tint="#B8A8F0"),
+    dict(id="the-oblivion-herald", zip="demons2", kind="sheet", src="Demons/Demon Spawn 11", clips={**TOPDOWN, "Idle": ["Idle 1", "Idle"], "AttackRun": ["Attack Run", "Run Attack"]}, tall=2.4, tint="#C8B8F0"),
+    dict(id="the-unmaker", zip="demons2", kind="sheet", src="Demons/Demon Spawn 4", clips=TOPDOWN, tall=3.0, tint="#B0A0E8"),
+    # Forgotten Hamlet (danger 1, 2026-12-15): an abandoned village whose people stayed on, hollow.
+    dict(id="hollow-peasant", zip="fantasy", kind="sheet", src="2D Fantasy Dungeon/Characters/NPCs/NPC2", clips=FD, tall=1.6, tint="#C8C0B0"),
+    dict(id="lost-militia", zip="fantasy", kind="sheet", src="2D Fantasy Dungeon/Characters/Enemies/Enemy 3", clips=FD, tall=1.65),
+    dict(id="grave-hound", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/13Shepard", clips=SIMPLE, tall=1.2, tint="#9890A0"),
+    dict(id="hollow-archer", zip="fantasy", kind="sheet", src="2D Fantasy Dungeon/Characters/NPCs/NPC3", clips=FD, tall=1.6, tint="#C0B8B0"),
+    dict(id="the-constable", zip="fantasy", kind="sheet", src="2D Fantasy Dungeon/Characters/NPCs/NPC1", clips=FD, tall=2.1, tint="#C8C0B0"),
+    dict(id="the-hollow-bailiff", zip="fantasy", kind="sheet", src="2D Fantasy Dungeon/Characters/Enemies/Enemy 1", clips=FD, tall=2.6),
+    # Witchmire (danger 6): the coven's drowned, from zombie pack 2's swamp dead; the Mire Witch
+    # is the fantasy pack's caster in a bog-green tint. No spider art exists in the packs: the Rot
+    # Spider is a swamp body that crawls.
+    dict(id="mire-witch", zip="fantasy", kind="sheet", src="2D Fantasy Dungeon/Characters/Enemies/Enemy 2", clips={**FD, "Attack": ["Attack2"], "Cast": ["Attack4"]}, tall=1.6, tint="#B8D8A0"),
+    dict(id="hexling", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 08", clips=Z2, tall=1.3),
+    dict(id="rot-spider", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 09", clips=Z2_CRAWL, tall=1.0, tint="#C8C898"),
+    dict(id="bog-familiar", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 04", clips=Z2, tall=1.3),
+    dict(id="sister-rot", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 06", clips=Z2, tall=2.2),
+    dict(id="mother-malice", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 07", clips=Z2, tall=2.8),
+    # Bunker 17 (danger 7): the garrison in its hazard suits, still at its post (zombie pack 2's
+    # soldiers); the mine drone of the small drones.
+    dict(id="bunker-rifleman", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Soldier 01", clips=Z2, tall=1.65),
+    dict(id="bunker-grenadier", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Soldier 04", clips=Z2, tall=1.65),
+    dict(id="heavy-infantry", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Soldier 03", clips=Z2, tall=1.9),
+    dict(id="captain-mercer", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Soldier 05", clips=Z2, tall=2.2),
+    dict(id="commander-voss", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Soldier 02", clips=Z2, tall=2.6, tint="#E0C890"),
+    # Crimson Monastery (danger 8): CharacterPack2's swordsmen and spearman; Lord Akatsume is
+    # Krotos in a crimson tint.
+    dict(id="fallen-disciple", zip="cp2", kind="frames", src="CharacterPack2/7Sentinel", clips=CP2, tall=1.6, gain=2.2),
+    dict(id="ronin", zip="cp2", kind="frames", src="CharacterPack2/9Broadsword", clips=CP2, tall=1.6, gain=2.0),
+    dict(id="shadow-archer", zip="cp2", kind="frames", src="CharacterPack2/5Ninja", clips={**CP2, "Attack": ["QuickShot"]}, tall=1.6, gain=1.8),
+    dict(id="temple-guardian", zip="cp2", kind="frames", src="CharacterPack2/1Spearman", clips=CP2, tall=1.7),
+    dict(id="the-head-disciple", zip="cp2", kind="frames", src="CharacterPack2/2DayWalker", clips=CP2, tall=2.2, gain=2.2),
+    dict(id="lord-akatsume", zip="cp2", kind="frames", src="CharacterPack2/4Krotos", clips=CP2, tall=2.7, tint="#F0B8B8"),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),
@@ -473,7 +569,7 @@ def build_chars(packs, out_dir, only=None):
             "clips": clips,
         })
         skins.append({"id": ch["id"], "rig": ch["id"], "scale": 1,
-                      "layers": [{"folder": folder, "tint": "#FFFFFF", "gain": 1}]})
+                      "layers": [{"folder": folder, "tint": ch.get("tint", "#FFFFFF"), "gain": ch.get("gain", 1)}]})
         print(f"  {ch['id']}: {len(clips)} clips, {cell}px cells, feet at {anchor}, {height}px tall, {tile_px}px a tile")
     if only:
         # Rebuild only these: keep every other rig and skin as it is, in its place.

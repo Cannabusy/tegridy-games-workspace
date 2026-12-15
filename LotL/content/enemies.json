@@ -4536,5 +4536,2071 @@
         ]
       }
     ]
+  },
+  {
+    "id": "reaped-villager",
+    "name": "Reaped Villager",
+    "skin": "reaped-villager",
+    "hp": 85,
+    "reward": 85,
+    "radius": 0.5,
+    "aggro": 11,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 90,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 26, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95, "inflict": "bleeding", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-priest",
+    "name": "Hollow Priest",
+    "skin": "hollow-priest",
+    "hp": 100,
+    "reward": 110,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          {"shot": "wisp", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "bone-shard", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 30, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sown-dead",
+    "name": "Sown Dead",
+    "skin": "sown-dead",
+    "hp": 120,
+    "reward": 115,
+    "radius": 0.55,
+    "aggro": 9,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 70,
+        "attacks": [
+          {"shot": "claw", "count": 2, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "bone-shard", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 22, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "harvest-yeoman",
+    "name": "Harvest Yeoman",
+    "skin": "harvest-yeoman",
+    "hp": 95,
+    "reward": 110,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 7,
+        "speed": 110,
+        "attacks": [
+          {"shot": "arrow", "count": 1, "spread": 0, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "hail-arrow", "count": 3, "spread": 12, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 90, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "thresh-reeve",
+    "name": "Thresh, the Last Reeve",
+    "skin": "thresh-reeve",
+    "boss": true,
+    "hp": 720,
+    "reward": 950,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "undead",
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 95,
+        "attacks": [
+          {"shot": "scythe-sweep", "count": 5, "spread": 26, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 135, "warn": "warn-cone"},
+          {"shot": "bone-shard", "count": 12, "spread": 0, "every_ticks": 84, "delay_ticks": 42, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "charge",
+        "distance": 5,
+        "speed": 130,
+        "adds": {"enemy": "reaped-villager", "count": 3, "radius": 4},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 28, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 145, "warn": "warn-cone-wide", "inflict": "bleeding", "inflict_secs": 3},
+          {"shot": "wisp", "count": 10, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -13, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-harvester-fields",
+    "name": "The Hollow Harvester, Lord of the Last Sheaf",
+    "skin": "death-lord",
+    "boss": true,
+    "hp": 1800,
+    "reward": 2700,
+    "radius": 1.3,
+    "aggro": 14,
+    "loot": "undead",
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 90,
+        "attacks": [
+          {"shot": "scythe-sweep", "count": 3, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"},
+          {"shot": "wisp", "count": 14, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 13, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "sown-dead", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "grave-mist", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "wisp", "count": 3, "spread": 0, "every_ticks": 7, "delay_ticks": 0, "aim": "spin", "angle": 16, "damage": 85},
+          {"shot": "bone-shard", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "circle",
+        "distance": 5,
+        "speed": 140,
+        "shield": {"hp": 8, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "attacks": [
+          {"shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 190},
+          {"shot": "scythe-sweep", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 190, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "harvest-yeoman", "count": 2, "radius": 5},
+        "attacks": [
+          {"shot": "bone-shard", "count": 6, "spread": 0, "every_ticks": 9, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 85},
+          {"shot": "ember-star", "count": 8, "spread": 0, "every_ticks": 44, "delay_ticks": 22, "aim": "spin", "angle": 22, "damage": 150, "warn": "warn-burst"},
+          {"shot": "scythe-sweep", "count": 3, "spread": 6, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "inflict": "cursed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "deadman-outlaw",
+    "name": "Outlaw",
+    "skin": "deadman-outlaw",
+    "hp": 115,
+    "reward": 145,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 105,
+        "attacks": [
+          {"shot": "magnum-round", "count": 3, "spread": 10, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "ricochet-round", "count": 4, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 45, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dead-gunslinger",
+    "name": "Dead Gunslinger",
+    "skin": "dead-gunslinger",
+    "hp": 160,
+    "reward": 150,
+    "radius": 0.6,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 85,
+        "attacks": [
+          {"shot": "magnum-round", "count": 2, "spread": 14, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 125},
+          {"shot": "magnum-round", "count": 6, "spread": 50, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 100, "warn": "warn-cone-wide"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bounty-hunter",
+    "name": "Bounty Hunter",
+    "skin": "bounty-hunter",
+    "hp": 105,
+    "reward": 150,
+    "radius": 0.5,
+    "aggro": 14,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 8,
+        "speed": 100,
+        "attacks": [
+          {"shot": "dead-eye-round", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 170, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3},
+          {"shot": "rifle-round", "count": 2, "spread": 6, "every_ticks": 30, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spectral-deputy",
+    "name": "Spectral Deputy",
+    "skin": "spectral-deputy",
+    "hp": 125,
+    "reward": 140,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 95,
+        "attacks": [
+          {"shot": "rifle-round", "count": 3, "spread": 8, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "wisp", "count": 6, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 30, "damage": 85, "inflict": "slowed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-hangman",
+    "name": "The Hangman",
+    "skin": "the-hangman",
+    "boss": true,
+    "hp": 700,
+    "reward": 900,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "renegade",
+    "bullet_budget": 160,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 100,
+        "attacks": [
+          {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 24, "every_ticks": 34, "delay_ticks": 17, "aim": "target", "angle": 0, "damage": 135, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "blink",
+        "distance": 4,
+        "speed": 120,
+        "adds": {"enemy": "deadman-outlaw", "count": 2, "radius": 4},
+        "attacks": [
+          {"shot": "meat-hook", "count": 3, "spread": 30, "every_ticks": 48, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "ricochet-round", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "marshal-graves",
+    "name": "Marshal Graves",
+    "skin": "marshal-graves",
+    "boss": true,
+    "hp": 1900,
+    "reward": 2750,
+    "radius": 1.1,
+    "aggro": 14,
+    "loot": "undead",
+    "bullet_budget": 340,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "magnum-round", "count": 3, "spread": 8, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"},
+          {"shot": "ricochet-round", "count": 10, "spread": 0, "every_ticks": 96, "delay_ticks": 48, "aim": "spin", "angle": 18, "damage": 95, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "spectral-deputy", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "dust-devil", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "dead-eye-round", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 230, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3},
+          {"shot": "ricochet-round", "count": 14, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 13, "damage": 90}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "attacks": [
+          {"shot": "magnum-round", "count": 5, "spread": 30, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone-wide"},
+          {"shot": "ricochet-round", "count": 3, "spread": 0, "every_ticks": 20, "delay_ticks": 10, "aim": "random", "angle": 0, "damage": 95}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 90,
+        "adds": {"enemy": "bounty-hunter", "count": 2, "radius": 5},
+        "attacks": [
+          {"shot": "magnum-round", "count": 6, "spread": 6, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 135},
+          {"shot": "ricochet-round", "count": 16, "spread": 0, "every_ticks": 64, "delay_ticks": 32, "aim": "spin", "angle": 11, "damage": 90, "warn": "warn-burst"},
+          {"shot": "dead-eye-round", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 210, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blacksite-operative",
+    "name": "Operative",
+    "skin": "blacksite-operative",
+    "hp": 120,
+    "reward": 150,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 105,
+        "attacks": [
+          {"shot": "full-auto-round", "count": 3, "spread": 6, "every_ticks": 18, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "frag-shard", "count": 8, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 22, "damage": 85, "warn": "warn-burst"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blacksite-suppressor",
+    "name": "Suppressor",
+    "skin": "blacksite-suppressor",
+    "hp": 175,
+    "reward": 160,
+    "radius": 0.6,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 5,
+        "speed": 75,
+        "attacks": [
+          {"shot": "full-auto-round", "count": 1, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 23, "damage": 80},
+          {"shot": "heavy-round", "count": 3, "spread": 12, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 130, "inflict": "slowed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "demolition-unit",
+    "name": "Demolition Unit",
+    "skin": "demolition-unit",
+    "hp": 130,
+    "reward": 160,
+    "radius": 0.55,
+    "aggro": 11,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 7,
+        "speed": 95,
+        "hazard": {"device": "artillery-mark", "count": 1, "radius": 2, "every_ticks": 150, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line"},
+          {"shot": "frag-shard", "count": 10, "spread": 0, "every_ticks": 140, "delay_ticks": 70, "aim": "spin", "angle": 18, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "assault-drone",
+    "name": "Assault Drone",
+    "skin": "assault-drone",
+    "hp": 80,
+    "reward": 140,
+    "radius": 0.4,
+    "aggro": 14,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 150,
+        "attacks": [
+          {"shot": "chain-bolt", "count": 1, "spread": 0, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "paralyzed", "inflict_secs": 1},
+          {"shot": "arc-orb", "count": 4, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 45, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "project-cerberus",
+    "name": "Project Cerberus",
+    "skin": "project-cerberus",
+    "boss": true,
+    "hp": 760,
+    "reward": 950,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "demon",
+    "bullet_budget": 170,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 120,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 30, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "fireball", "count": 3, "spread": 20, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "chase",
+        "distance": 3,
+        "speed": 110,
+        "adds": {"enemy": "assault-drone", "count": 2, "radius": 4},
+        "hazard": {"device": "fire-pool", "count": 2, "radius": 3, "every_ticks": 120, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "fireball", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 110, "warn": "warn-burst"},
+          {"shot": "claw", "count": 5, "spread": 40, "every_ticks": 34, "delay_ticks": 17, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "director-zero",
+    "name": "Director Zero",
+    "skin": "director-zero",
+    "boss": true,
+    "hp": 2000,
+    "reward": 2900,
+    "radius": 1.1,
+    "aggro": 14,
+    "loot": "renegade",
+    "bullet_budget": 360,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "full-auto-round", "count": 2, "spread": 0, "every_ticks": 6, "delay_ticks": 0, "aim": "spin", "angle": 17, "damage": 85},
+          {"shot": "heavy-round", "count": 3, "spread": 10, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "assault-drone", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "artillery-mark", "count": 3, "radius": 5, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "full-auto-round", "count": 4, "spread": 0, "every_ticks": 10, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 80},
+          {"shot": "railgun", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 220, "warn": "warn-line", "inflict": "armor-broken", "inflict_secs": 3}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 28, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-cone-wide"},
+          {"shot": "frag-shard", "count": 14, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 13, "damage": 95, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 90,
+        "adds": {"enemy": "blacksite-operative", "count": 2, "radius": 5},
+        "hazard": {"device": "artillery-mark", "count": 2, "radius": 4, "every_ticks": 140, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "full-auto-round", "count": 6, "spread": 8, "every_ticks": 20, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120},
+          {"shot": "frag-shard", "count": 16, "spread": 0, "every_ticks": 64, "delay_ticks": 32, "aim": "spin", "angle": 11, "damage": 95, "warn": "warn-burst"},
+          {"shot": "railgun", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 210, "warn": "warn-line", "inflict": "armor-broken", "inflict_secs": 3}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "temporal-echo",
+    "name": "Temporal Echo",
+    "skin": "temporal-echo",
+    "hp": 150,
+    "reward": 170,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 100,
+        "attacks": [
+          {"shot": "sword-slash-azure", "count": 3, "spread": 30, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120},
+          {"shot": "hour-hand", "count": 1, "spread": 0, "every_ticks": 75, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clockwork-guard",
+    "name": "Clockwork Guard",
+    "skin": "clockwork-guard",
+    "hp": 280,
+    "reward": 190,
+    "radius": 0.8,
+    "aggro": 11,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 60,
+        "attacks": [
+          {"shot": "great-cleave-frost", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"},
+          {"shot": "arc-orb", "count": 2, "spread": 180, "every_ticks": 30, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "paradox-wraith",
+    "name": "Paradox Wraith",
+    "skin": "paradox-wraith",
+    "hp": 110,
+    "reward": 170,
+    "radius": 0.55,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 6,
+        "speed": 110,
+        "attacks": [
+          {"shot": "wisp", "count": 3, "spread": 24, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "temporal-slow", "inflict_secs": 2},
+          {"shot": "hour-hand", "count": 4, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 45, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "time-fragment",
+    "name": "Time Fragment",
+    "skin": "time-fragment",
+    "hp": 70,
+    "reward": 140,
+    "radius": 0.4,
+    "aggro": 14,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 4,
+        "speed": 140,
+        "attacks": [
+          {"shot": "second-surge", "count": 1, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105},
+          {"shot": "hour-hand", "count": 3, "spread": 40, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-second-hand",
+    "name": "The Second Hand",
+    "skin": "the-second-hand",
+    "boss": true,
+    "hp": 800,
+    "reward": 1000,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 180,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 130,
+        "attacks": [
+          {"shot": "hour-hand", "count": 3, "spread": 30, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone"},
+          {"shot": "second-surge", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 15, "damage": 120}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "adds": {"enemy": "temporal-echo", "count": 2, "radius": 4},
+        "hazard": {"device": "stilled-moment", "count": 2, "radius": 3, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "second-surge", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 7, "damage": 115, "warn": "warn-burst"},
+          {"shot": "hour-hand", "count": 5, "spread": 50, "every_ticks": 45, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-timekeeper",
+    "name": "The Timekeeper",
+    "skin": "the-timekeeper",
+    "boss": true,
+    "hp": 2100,
+    "reward": 3000,
+    "radius": 1.1,
+    "aggro": 14,
+    "loot": "arcane",
+    "bullet_budget": 360,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "hour-hand", "count": 12, "spread": 0, "every_ticks": 75, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 110},
+          {"shot": "second-surge", "count": 3, "spread": 20, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 130}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "time-fragment", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "stilled-moment", "count": 3, "radius": 5, "every_ticks": 110, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "hour-hand", "count": 6, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 100},
+          {"shot": "railgun", "count": 1, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line", "inflict": "time-locked", "inflict_secs": 1}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "attacks": [
+          {"shot": "second-surge", "count": 16, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 120, "warn": "warn-burst"},
+          {"shot": "great-cleave-frost", "count": 3, "spread": 28, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-cone-wide"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 90,
+        "adds": {"enemy": "paradox-wraith", "count": 2, "radius": 5},
+        "hazard": {"device": "stilled-moment", "count": 2, "radius": 4, "every_ticks": 140, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "hour-hand", "count": 8, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "spin", "angle": 22, "damage": 115},
+          {"shot": "second-surge", "count": 5, "spread": 40, "every_ticks": 30, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 125},
+          {"shot": "wisp", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110, "inflict": "temporal-slow", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bound-horror",
+    "name": "Bound Horror",
+    "skin": "bound-horror",
+    "hp": 200,
+    "reward": 190,
+    "radius": 0.7,
+    "aggro": 12,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 105,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 30, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "fireball", "count": 5, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 72, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chain-warden",
+    "name": "Chain Warden",
+    "skin": "chain-warden",
+    "hp": 230,
+    "reward": 190,
+    "radius": 0.65,
+    "aggro": 12,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 85,
+        "attacks": [
+          {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "warn": "warn-line", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "whirl-blade", "count": 3, "spread": 20, "every_ticks": 45, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "prison-construct",
+    "name": "Prison Construct",
+    "skin": "prison-construct",
+    "hp": 330,
+    "reward": 200,
+    "radius": 0.8,
+    "aggro": 11,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 55,
+        "attacks": [
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line"},
+          {"shot": "arc-orb", "count": 8, "spread": 0, "every_ticks": 75, "delay_ticks": 37, "aim": "spin", "angle": 22, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "escaped-entity",
+    "name": "Escaped Entity",
+    "skin": "escaped-entity",
+    "hp": 120,
+    "reward": 170,
+    "radius": 0.55,
+    "aggro": 14,
+    "loot": "demon",
+    "phases": [
+      {
+        "below": 100,
+        "move": "blink",
+        "distance": 6,
+        "speed": 120,
+        "attacks": [
+          {"shot": "wisp", "count": 3, "spread": 24, "every_ticks": 35, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105, "inflict": "cursed", "inflict_secs": 3},
+          {"shot": "bone-shard", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 30, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-jailer",
+    "name": "The Jailer",
+    "skin": "the-jailer",
+    "boss": true,
+    "hp": 820,
+    "reward": 1050,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "demon",
+    "bullet_budget": 180,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 105,
+        "attacks": [
+          {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-line", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 30, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "chain-warden", "count": 2, "radius": 4},
+        "hazard": {"device": "binding-sigil", "count": 2, "radius": 3, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "meat-hook", "count": 3, "spread": 40, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "whirl-blade", "count": 10, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 12, "damage": 115}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-gatekeeper",
+    "name": "The Gatekeeper",
+    "skin": "the-gatekeeper",
+    "boss": true,
+    "hp": 2200,
+    "reward": 3100,
+    "radius": 1.2,
+    "aggro": 14,
+    "loot": "demon",
+    "bullet_budget": 370,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "fireball", "count": 10, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 19, "damage": 110},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bound-horror", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "binding-sigil", "count": 3, "radius": 5, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "fireball", "count": 6, "spread": 0, "every_ticks": 55, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 100},
+          {"shot": "meat-hook", "count": 3, "spread": 30, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone", "inflict": "silenced", "inflict_secs": 2}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "charge",
+        "distance": 6,
+        "speed": 125,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 28, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 165, "warn": "warn-cone-wide"},
+          {"shot": "bone-shard", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 11, "damage": 100, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 95,
+        "adds": {"enemy": "escaped-entity", "count": 2, "radius": 5},
+        "hazard": {"device": "binding-sigil", "count": 2, "radius": 4, "every_ticks": 140, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "fireball", "count": 8, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 22, "damage": 115},
+          {"shot": "great-orb", "count": 2, "spread": 30, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line"},
+          {"shot": "wisp", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 3}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "false-knight",
+    "name": "False Knight",
+    "skin": "false-knight",
+    "hp": 220,
+    "reward": 200,
+    "radius": 0.55,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 100,
+        "attacks": [
+          {"shot": "sword-slash-azure", "count": 3, "spread": 30, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120},
+          {"shot": "mirror-shard", "count": 2, "spread": 180, "every_ticks": 70, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mirror-mage",
+    "name": "Mirror Mage",
+    "skin": "mirror-mage",
+    "hp": 140,
+    "reward": 190,
+    "radius": 0.55,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          {"shot": "frost-shard", "count": 3, "spread": 20, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "mirror-shard", "count": 6, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 30, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-copy",
+    "name": "Hollow Copy",
+    "skin": "hollow-copy",
+    "hp": 150,
+    "reward": 180,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 100,
+        "attacks": [
+          {"shot": "arrow-azure", "count": 1, "spread": 0, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "mirror-shard", "count": 2, "spread": 180, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fractured-beast",
+    "name": "Fractured Beast",
+    "skin": "fractured-beast",
+    "hp": 240,
+    "reward": 190,
+    "radius": 0.7,
+    "aggro": 11,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 120,
+        "attacks": [
+          {"shot": "claw", "count": 2, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 125, "inflict": "bleeding", "inflict_secs": 2},
+          {"shot": "frost-shard", "count": 6, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 22, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-doppelganger",
+    "name": "The Doppelganger",
+    "skin": "the-doppelganger",
+    "boss": true,
+    "hp": 840,
+    "reward": 1100,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 190,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 110,
+        "attacks": [
+          {"shot": "sword-slash-azure", "count": 3, "spread": 30, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 145},
+          {"shot": "mirror-shard", "count": 2, "spread": 180, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 120}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "adds": {"enemy": "hollow-copy", "count": 2, "radius": 4},
+        "hazard": {"device": "glass-storm", "count": 2, "radius": 3, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "mirror-shard", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 115, "warn": "warn-burst"},
+          {"shot": "sword-slash-azure", "count": 5, "spread": 50, "every_ticks": 45, "delay_ticks": 22, "aim": "target", "angle": 0, "damage": 145, "warn": "warn-cone-wide"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-false-one",
+    "name": "The False One",
+    "skin": "the-false-one",
+    "boss": true,
+    "hp": 2300,
+    "reward": 3200,
+    "radius": 1.2,
+    "aggro": 14,
+    "loot": "arcane",
+    "bullet_budget": 380,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "mirror-shard", "count": 8, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 22, "damage": 110},
+          {"shot": "mirror-shard", "count": 8, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": -22, "damage": 110}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "false-knight", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "glass-storm", "count": 3, "radius": 5, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "frost-shard", "count": 6, "spread": 0, "every_ticks": 55, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 100},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line", "inflict": "confused", "inflict_secs": 1.5}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "attacks": [
+          {"shot": "great-cleave-frost", "count": 3, "spread": 28, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 165, "warn": "warn-cone-wide"},
+          {"shot": "mirror-shard", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 11, "damage": 105, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 95,
+        "adds": {"enemy": "mirror-mage", "count": 2, "radius": 5},
+        "hazard": {"device": "glass-storm", "count": 2, "radius": 4, "every_ticks": 140, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "mirror-shard", "count": 6, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 115},
+          {"shot": "mirror-shard", "count": 6, "spread": 0, "every_ticks": 45, "delay_ticks": 22, "aim": "spin", "angle": -30, "damage": 115},
+          {"shot": "frost-shard", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 125}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nullborn",
+    "name": "Nullborn",
+    "skin": "nullborn",
+    "hp": 230,
+    "reward": 210,
+    "radius": 0.6,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 95,
+        "attacks": [
+          {"shot": "wisp", "count": 2, "spread": 24, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "unmaking", "count": 4, "spread": 0, "every_ticks": 110, "delay_ticks": 50, "aim": "spin", "angle": 25, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "erased-soul",
+    "name": "Erased Soul",
+    "skin": "erased-soul",
+    "hp": 130,
+    "reward": 180,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 6,
+        "speed": 130,
+        "attacks": [
+          {"shot": "claw", "count": 1, "spread": 25, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "silenced", "inflict_secs": 1.5}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "void-stalker",
+    "name": "Void Stalker",
+    "skin": "void-stalker",
+    "hp": 180,
+    "reward": 200,
+    "radius": 0.55,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 110,
+        "attacks": [
+          {"shot": "spell-spark", "count": 2, "spread": 18, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "unmaking", "count": 3, "spread": 0, "every_ticks": 100, "delay_ticks": 45, "aim": "spin", "angle": 35, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reality-fragment",
+    "name": "Reality Fragment",
+    "skin": "reality-fragment",
+    "hp": 150,
+    "reward": 190,
+    "radius": 0.55,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 95,
+        "attacks": [
+          {"shot": "arc-orb", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105},
+          {"shot": "spell-spark", "count": 6, "spread": 0, "every_ticks": 110, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-oblivion-herald",
+    "name": "The Oblivion Herald",
+    "skin": "the-oblivion-herald",
+    "boss": true,
+    "hp": 900,
+    "reward": 1150,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 200,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 105,
+        "attacks": [
+          {"shot": "wisp", "count": 5, "spread": 40, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140},
+          {"shot": "unmaking", "count": 8, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 22, "damage": 110}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "erased-soul", "count": 2, "radius": 4},
+        "hazard": {"device": "unmade-ground", "count": 2, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "unmaking", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 115, "warn": "warn-burst"},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line", "inflict": "silenced", "inflict_secs": 1.5}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-unmaker",
+    "name": "The Unmaker",
+    "skin": "the-unmaker",
+    "boss": true,
+    "hp": 2600,
+    "reward": 3500,
+    "radius": 1.2,
+    "aggro": 14,
+    "loot": "arcane",
+    "bullet_budget": 420,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "unmaking", "count": 10, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 18, "damage": 110},
+          {"shot": "wisp", "count": 3, "spread": 25, "every_ticks": 55, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 125}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "nullborn", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "unmade-ground", "count": 3, "radius": 7, "every_ticks": 100, "damage": 75, "on_target": false},
+        "attacks": [
+          {"shot": "spell-spark", "count": 8, "spread": 0, "every_ticks": 55, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 100},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line", "inflict": "silenced", "inflict_secs": 1.5}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "hazard": {"device": "unmade-ground", "count": 2, "radius": 7, "every_ticks": 110, "damage": 75, "on_target": false},
+        "attacks": [
+          {"shot": "unmaking", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 11, "damage": 105, "warn": "warn-burst"},
+          {"shot": "wisp", "count": 5, "spread": 30, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 95,
+        "adds": {"enemy": "void-stalker", "count": 2, "radius": 5},
+        "hazard": {"device": "unmade-ground", "count": 3, "radius": 6, "every_ticks": 90, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "unmaking", "count": 6, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 30, "damage": 115},
+          {"shot": "spell-spark", "count": 6, "spread": 0, "every_ticks": 45, "delay_ticks": 22, "aim": "spin", "angle": -30, "damage": 115},
+          {"shot": "arc-orb", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 130}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-peasant",
+    "name": "Hollow Peasant",
+    "skin": "hollow-peasant",
+    "hp": 90,
+    "reward": 60,
+    "radius": 0.5,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 85,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 20, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lost-militia",
+    "name": "Lost Militia",
+    "skin": "lost-militia",
+    "hp": 130,
+    "reward": 80,
+    "radius": 0.55,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 95,
+        "attacks": [
+          {"shot": "sword-slash", "count": 3, "spread": 24, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grave-hound",
+    "name": "Grave Hound",
+    "skin": "grave-hound",
+    "hp": 70,
+    "reward": 60,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 125,
+        "attacks": [
+          {"shot": "claw", "count": 1, "spread": 0, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 75}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-archer",
+    "name": "Hollow Archer",
+    "skin": "hollow-archer",
+    "hp": 70,
+    "reward": 70,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 90,
+        "attacks": [
+          {"shot": "arrow", "count": 1, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90},
+          {"shot": "heavy-arrow", "count": 3, "spread": 30, "every_ticks": 100, "delay_ticks": 50, "aim": "target", "angle": 0, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-constable",
+    "name": "The Constable",
+    "skin": "the-constable",
+    "boss": true,
+    "hp": 520,
+    "reward": 600,
+    "radius": 0.9,
+    "aggro": 11,
+    "loot": "undead",
+    "bullet_budget": 120,
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 95,
+        "attacks": [
+          {"shot": "sword-slash", "count": 5, "spread": 50, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "bone-shard", "count": 10, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 18, "damage": 80}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "lost-militia", "count": 2, "radius": 4},
+        "hazard": {"device": "bailiff-writ", "count": 2, "radius": 4, "every_ticks": 130, "damage": 60, "on_target": true},
+        "attacks": [
+          {"shot": "bone-shard", "count": 14, "spread": 0, "every_ticks": 75, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 85, "warn": "warn-burst"},
+          {"shot": "sword-slash", "count": 3, "spread": 30, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 100, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-hollow-bailiff",
+    "name": "The Hollow Bailiff",
+    "skin": "the-hollow-bailiff",
+    "boss": true,
+    "hp": 1300,
+    "reward": 1400,
+    "radius": 1.1,
+    "aggro": 13,
+    "loot": "undead",
+    "bullet_budget": 240,
+    "enrage": {"secs": 240, "damage": 140, "speed": 125},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 80,
+        "attacks": [
+          {"shot": "great-cleave", "count": 5, "spread": 60, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100},
+          {"shot": "ember-star", "count": 10, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 18, "damage": 85}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "hollow-peasant", "count": 3, "radius": 3, "guarded": true},
+        "hazard": {"device": "bailiff-writ", "count": 3, "radius": 6, "every_ticks": 120, "damage": 65, "on_target": false},
+        "attacks": [
+          {"shot": "ember-star", "count": 14, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 90, "warn": "warn-burst"},
+          {"shot": "great-cleave", "count": 3, "spread": 30, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 110, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "circle",
+        "distance": 6,
+        "speed": 90,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 0, "heal": 10},
+        "hazard": {"device": "bailiff-writ", "count": 2, "radius": 6, "every_ticks": 130, "damage": 65, "on_target": false},
+        "attacks": [
+          {"shot": "ember-star", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 85},
+          {"shot": "ember-star", "count": 12, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -15, "damage": 85},
+          {"shot": "heavy-arrow", "count": 5, "spread": 50, "every_ticks": 60, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 95, "warn": "warn-cone-wide"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "charge",
+        "distance": 5,
+        "speed": 110,
+        "adds": {"enemy": "grave-hound", "count": 2, "radius": 5},
+        "hazard": {"device": "bailiff-writ", "count": 3, "radius": 5, "every_ticks": 110, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "great-cleave", "count": 7, "spread": 70, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105},
+          {"shot": "ember-star", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 25, "aim": "spin", "angle": 11, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mire-witch",
+    "name": "Mire Witch",
+    "skin": "mire-witch",
+    "hp": 110,
+    "reward": 110,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          {"shot": "bog-hex", "count": 3, "spread": 24, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "spore-cloud", "count": 6, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 30, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hexling",
+    "name": "Hexling",
+    "skin": "hexling",
+    "hp": 80,
+    "reward": 90,
+    "radius": 0.45,
+    "aggro": 12,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 5,
+        "speed": 120,
+        "attacks": [
+          {"shot": "claw", "count": 2, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rot-spider",
+    "name": "Rot Spider",
+    "skin": "rot-spider",
+    "hp": 90,
+    "reward": 95,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "beast",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 120,
+        "attacks": [
+          {"shot": "bile", "count": 3, "spread": 30, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95, "inflict": "slowed", "inflict_secs": 1.5}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bog-familiar",
+    "name": "Bog Familiar",
+    "skin": "bog-familiar",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          {"shot": "arc-orb", "count": 1, "spread": 0, "every_ticks": 55, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "bog-hex", "count": 5, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 25, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "malice-shade",
+    "name": "Mother Malice",
+    "skin": "mother-malice",
+    "hp": 40,
+    "reward": 20,
+    "radius": 0.9,
+    "aggro": 13,
+    "loot": "arcane",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          {"shot": "bog-hex", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 0, "aim": "spin", "angle": 20, "damage": 70}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sister-rot",
+    "name": "Sister Rot",
+    "skin": "sister-rot",
+    "boss": true,
+    "hp": 600,
+    "reward": 700,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "arcane",
+    "bullet_budget": 160,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          {"shot": "bile", "count": 5, "spread": 50, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "spore-cloud", "count": 8, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 22, "damage": 90}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bog-familiar", "count": 2, "radius": 4},
+        "hazard": {"device": "hex-circle", "count": 2, "radius": 4, "every_ticks": 130, "damage": 65, "on_target": true},
+        "attacks": [
+          {"shot": "bog-hex", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 95, "warn": "warn-burst", "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "bile", "count": 3, "spread": 30, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 115, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mother-malice",
+    "name": "Mother Malice",
+    "skin": "mother-malice",
+    "boss": true,
+    "hp": 1700,
+    "reward": 2000,
+    "radius": 1.1,
+    "aggro": 13,
+    "loot": "arcane",
+    "bullet_budget": 300,
+    "enrage": {"secs": 240, "damage": 140, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 90,
+        "attacks": [
+          {"shot": "bog-hex", "count": 5, "spread": 50, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "spore-cloud", "count": 10, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 18, "damage": 90}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "blink",
+        "distance": 6,
+        "speed": 110,
+        "adds": {"enemy": "malice-shade", "count": 3, "radius": 5},
+        "hazard": {"device": "hex-circle", "count": 3, "radius": 6, "every_ticks": 120, "damage": 70, "on_target": false},
+        "attacks": [
+          {"shot": "bog-hex", "count": 3, "spread": 25, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "wisp", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 18, "damage": 95}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "hazard": {"device": "hex-circle", "count": 2, "radius": 6, "every_ticks": 130, "damage": 70, "on_target": false},
+        "attacks": [
+          {"shot": "bog-hex", "count": 14, "spread": 0, "every_ticks": 65, "delay_ticks": 0, "aim": "spin", "angle": 13, "damage": 95, "warn": "warn-burst"},
+          {"shot": "great-orb", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line", "inflict": "hexed", "inflict_secs": 1.5}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 100,
+        "adds": {"enemy": "rot-spider", "count": 2, "radius": 5},
+        "hazard": {"device": "hex-circle", "count": 3, "radius": 5, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "bog-hex", "count": 7, "spread": 70, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "spore-cloud", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 25, "aim": "spin", "angle": 15, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bunker-rifleman",
+    "name": "Rifleman",
+    "skin": "bunker-rifleman",
+    "hp": 100,
+    "reward": 120,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 95,
+        "attacks": [
+          {"shot": "bunker-round", "count": 1, "spread": 0, "every_ticks": 32, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 85},
+          {"shot": "bunker-round", "count": 3, "spread": 12, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 75}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bunker-grenadier",
+    "name": "Grenadier",
+    "skin": "bunker-grenadier",
+    "hp": 110,
+    "reward": 130,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 90,
+        "hazard": {"device": "frag-mark", "count": 1, "radius": 0, "every_ticks": 150, "damage": 50, "on_target": true},
+        "attacks": [
+          {"shot": "boulder", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "heavy-infantry",
+    "name": "Heavy Infantry",
+    "skin": "heavy-infantry",
+    "hp": 230,
+    "reward": 170,
+    "radius": 0.6,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 75,
+        "immune": ["slowed"],
+        "attacks": [
+          {"shot": "bunker-round", "count": 5, "spread": 40, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 75}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "combat-drone",
+    "name": "Combat Drone",
+    "skin": "combat-drone",
+    "hp": 70,
+    "reward": 100,
+    "radius": 0.45,
+    "aggro": 14,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 4,
+        "speed": 130,
+        "attacks": [
+          {"shot": "green-tracer-round", "count": 1, "spread": 0, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 70}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "captain-mercer",
+    "name": "Captain Mercer",
+    "skin": "captain-mercer",
+    "boss": true,
+    "hp": 650,
+    "reward": 750,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "renegade",
+    "bullet_budget": 170,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 22, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 90},
+          {"shot": "magnum-round", "count": 3, "spread": 24, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bunker-rifleman", "count": 2, "radius": 4},
+        "hazard": {"device": "frag-mark", "count": 2, "radius": 3, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 18, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 90},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 18, "delay_ticks": 9, "aim": "spin", "angle": -11, "damage": 90},
+          {"shot": "boulder", "count": 3, "spread": 40, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 115, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "commander-voss",
+    "name": "Commander Voss",
+    "skin": "commander-voss",
+    "boss": true,
+    "hp": 1800,
+    "reward": 2200,
+    "radius": 1.1,
+    "aggro": 13,
+    "loot": "renegade",
+    "bullet_budget": 320,
+    "enrage": {"secs": 240, "damage": 140, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 90,
+        "attacks": [
+          {"shot": "magnum-round", "count": 3, "spread": 20, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 20, "delay_ticks": 10, "aim": "spin", "angle": 8, "damage": 90}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "bunker-rifleman", "count": 3, "radius": 4, "guarded": true},
+        "hazard": {"device": "frag-mark", "count": 3, "radius": 3, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 16, "delay_ticks": 0, "aim": "spin", "angle": 10, "damage": 90},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 16, "delay_ticks": 8, "aim": "spin", "angle": -10, "damage": 90}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "charge",
+        "distance": 5,
+        "speed": 110,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "hazard": {"device": "frag-mark", "count": 2, "radius": 4, "every_ticks": 120, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "full-auto-round", "count": 7, "spread": 70, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "boulder", "count": 3, "spread": 50, "every_ticks": 80, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 120, "warn": "warn-cone-wide"}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "circle",
+        "distance": 5,
+        "speed": 100,
+        "adds": {"enemy": "heavy-infantry", "count": 2, "radius": 5},
+        "hazard": {"device": "frag-mark", "count": 3, "radius": 4, "every_ticks": 100, "damage": 80, "on_target": true},
+        "attacks": [
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 14, "delay_ticks": 0, "aim": "spin", "angle": 12, "damage": 95},
+          {"shot": "bunker-round", "count": 4, "spread": 0, "every_ticks": 14, "delay_ticks": 7, "aim": "spin", "angle": -12, "damage": 95},
+          {"shot": "magnum-round", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 160, "warn": "warn-line", "inflict": "dazed", "inflict_secs": 1.5}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fallen-disciple",
+    "name": "Fallen Disciple",
+    "skin": "fallen-disciple",
+    "hp": 110,
+    "reward": 130,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 6,
+        "speed": 140,
+        "attacks": [
+          {"shot": "katana-slash", "count": 3, "spread": 30, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ronin",
+    "name": "Ronin",
+    "skin": "ronin",
+    "hp": 150,
+    "reward": 150,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 100,
+        "attacks": [
+          {"shot": "katana-slash", "count": 1, "spread": 0, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "crimson-cut", "count": 3, "spread": 30, "every_ticks": 90, "delay_ticks": 40, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "shadow-archer",
+    "name": "Shadow Archer",
+    "skin": "shadow-archer",
+    "hp": 90,
+    "reward": 130,
+    "radius": 0.5,
+    "aggro": 14,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 7,
+        "speed": 100,
+        "attacks": [
+          {"shot": "arrow", "count": 3, "spread": 18, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95},
+          {"shot": "shuriken", "count": 6, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 20, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "temple-guardian",
+    "name": "Temple Guardian",
+    "skin": "temple-guardian",
+    "hp": 230,
+    "reward": 180,
+    "radius": 0.6,
+    "aggro": 11,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 70,
+        "attacks": [
+          {"shot": "great-cleave", "count": 5, "spread": 70, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105, "inflict": "exposed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-head-disciple",
+    "name": "The Head Disciple",
+    "skin": "the-head-disciple",
+    "boss": true,
+    "hp": 650,
+    "reward": 750,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "renegade",
+    "bullet_budget": 170,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 6,
+        "speed": 150,
+        "attacks": [
+          {"shot": "katana-slash", "count": 5, "spread": 50, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 105},
+          {"shot": "crimson-cut", "count": 1, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-line"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "adds": {"enemy": "fallen-disciple", "count": 2, "radius": 4},
+        "hazard": {"device": "crimson-petals", "count": 2, "radius": 4, "every_ticks": 130, "damage": 65, "on_target": true},
+        "attacks": [
+          {"shot": "shuriken", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"},
+          {"shot": "crimson-cut", "count": 3, "spread": 30, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 115, "warn": "warn-cone", "inflict": "exposed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lord-akatsume",
+    "name": "Lord Akatsume",
+    "skin": "lord-akatsume",
+    "boss": true,
+    "hp": 1900,
+    "reward": 2300,
+    "radius": 1.1,
+    "aggro": 13,
+    "loot": "renegade",
+    "bullet_budget": 320,
+    "enrage": {"secs": 240, "damage": 140, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "charge",
+        "distance": 7,
+        "speed": 150,
+        "attacks": [
+          {"shot": "katana-slash", "count": 3, "spread": 30, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "crimson-cut", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 2}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "ronin", "count": 3, "radius": 4, "guarded": true},
+        "hazard": {"device": "crimson-petals", "count": 3, "radius": 6, "every_ticks": 120, "damage": 70, "on_target": false},
+        "attacks": [
+          {"shot": "crimson-cut", "count": 16, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 11, "damage": 95, "warn": "warn-burst"},
+          {"shot": "shuriken", "count": 5, "spread": 40, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 100}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 6,
+        "speed": 130,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "hazard": {"device": "crimson-petals", "count": 2, "radius": 6, "every_ticks": 130, "damage": 70, "on_target": false},
+        "attacks": [
+          {"shot": "crimson-cut", "count": 3, "spread": 20, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "warn": "warn-cone"},
+          {"shot": "crimson-cut", "count": 3, "spread": 20, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 120},
+          {"shot": "shuriken", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 18, "damage": 90}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "charge",
+        "distance": 7,
+        "speed": 170,
+        "adds": {"enemy": "shadow-archer", "count": 2, "radius": 5},
+        "hazard": {"device": "crimson-petals", "count": 3, "radius": 5, "every_ticks": 110, "damage": 75, "on_target": true},
+        "attacks": [
+          {"shot": "katana-slash", "count": 7, "spread": 70, "every_ticks": 45, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "exposed", "inflict_secs": 2},
+          {"shot": "crimson-cut", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 15, "damage": 95, "warn": "warn-burst"}
+        ]
+      }
+    ]
   }
 ]

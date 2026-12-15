@@ -99,6 +99,37 @@ DEVICES = [
     ("pollen-haze", "nature/pollen-drift", True, 1.0),
     # The Last Noon (Solgarath): sundials stilled under a sun that would not set.
     ("stilled-sundial", "holy/divine-beam", False, 1.6),
+    # The Hollow Fields (the Hollow Harvester): the lanterns that keep the harvest going.
+    ("harvest-lantern", "ambient/lantern-glow", False, 1.3),
+    # Deadman's Crossing (danger 14): the bells that ring noon again and again, and the dust.
+    ("noon-bell", "ui/checkpoint-lit", False, 1.4),
+    ("dust-devil", "ambient/sandstorm", True, 1.0),
+    # Blacksite (danger 15): the terminals that keep the machine running, and its shelling.
+    ("override-terminal", "scifi/hologram-glitch", False, 1.4),
+    ("artillery-mark", "telegraphs/meteor-shadow", True, 1.0),
+    # Broken Hour (danger 16): the seals that hold the hour still, and the moments that stop.
+    ("hour-seal", "arcane/magic-circle", False, 1.4),
+    ("stilled-moment", "arcane/time-stop", True, 1.0),
+    # Hollow Prison (danger 17): the seals that keep it shut, and the sigils that bind.
+    ("prison-seal", "ui/lock-unlock", False, 1.4),
+    ("binding-sigil", "arcane/rune-trap", True, 1.0),
+    # Reflection (danger 18): the mirrors that show what is true, and the glass that breaks.
+    ("true-mirror", "holy/shield-bubble", False, 1.4),
+    ("glass-storm", "ice/ice-shatter", True, 1.0),
+    ("reality-anchor", "arcane/gravity-well", False, 1.4),
+    ("unmade-ground", "shadow/void-rift", True, 1.2),
+    # Forgotten Hamlet (danger 1): the hearths gone cold, and the Bailiff's writs.
+    ("cold-hearth", "fire/campfire", False, 1.3),
+    ("bailiff-writ", "shadow/doom-mark", True, 1.0),
+    # Witchmire (danger 6): the hags' totems, and the hex circles Mother Malice draws.
+    ("hag-totem", "shadow/ghost-wisp", False, 1.3),
+    ("hex-circle", "shadow/curse", True, 1.0),
+    # Bunker 17 (danger 7): the relays that call the reinforcements, and the grenades.
+    ("signal-relay", "scifi/scanner-sweep", False, 1.4),
+    ("frag-mark", "explosions/cluster-bomb", True, 1.0),
+    # Crimson Monastery (danger 8): incense altars, and the blood petals Akatsume scatters.
+    ("incense-altar", "smoke/chimney-smoke", False, 1.3),
+    ("crimson-petals", "shadow/crimson-mist", True, 1.0),
 ]
 
 

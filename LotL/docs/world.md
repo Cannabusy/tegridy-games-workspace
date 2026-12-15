@@ -124,6 +124,16 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | riftbloom-hollow | Riftbloom Hollow | 10 | warren | overgrown | Tomb King |
 | primordial-grove | Primordial Grove (danger 11; portal from Frostfang Reach beasts) | 10 | den | verdant | The First Beast (wolf, bear, great bird) |
 | crownless-keep | Crownless Keep (danger 13; portal from Grave Knights, Ossuary Brutes and Sir Mordrake) | 10 | keep | arcane | The Fallen King |
+| deadmans-crossing | Deadman's Crossing (danger 14; portal from Sand Nomads, Dune Stalkers and the Tomb King) | 10 | keep | ember | Marshal Graves |
+| blacksite | Blacksite (danger 15; portal from Renegade Breakers, Renegade Zealots and the Iron Warden) | 10 | fort | rift | Director Zero |
+| broken-hour | Broken Hour (danger 16; portal from Ravenous Sprinters, Ward Nurses and General Rotgut) | 10 | keep | arcane | The Timekeeper |
+| hollow-prison | Hollow Prison (danger 17; portal from Brimstone Hellbeasts, Infernal Knights and Azgoroth the Demon Lord) | 10 | keep | ember | The Gatekeeper |
+| reflection | Reflection (danger 18; portal from Frost Trolls, Frostborn Shamans and Old Tuskfrost) | 10 | keep | tide | The False One |
+| uncreation | Uncreation (danger 19; portal from Hellspawn, Cinder Imps and Hellbeasts) | 10 | keep | rift | The Unmaker |
+| forgotten-hamlet | Forgotten Hamlet (danger 1; portal from Grey Wolves, Tuskback Boars and Bramble Bears) | 1 | den | overgrown | The Hollow Bailiff |
+| witchmire | Witchmire (danger 6; portal from Goblin Hexers, Gloomroot Witchdoctors and Toxic Zombies) | 5 | den | tide | Mother Malice |
+| bunker-17 | Bunker 17 (danger 7; portal from Zombie Soldiers, Renegade Soldiers and Bandit Shooters) | 6 | fort | ember | Commander Voss |
+| crimson-monastery | Crimson Monastery (danger 8; portal from Renegade Assassins, Renegade Casters and Skeleton Warriors) | 6 | keep | ember | Lord Akatsume |
 | abyss-gate / -halls / -throne | Abyss stages | 10 | Abyss | arcane | Vorthak / Drakhar / Malgrath |
 | titans-breach | Titan's Breach (danger 8; the Rift Titan's own) | 6 | fort | rift | Korrgath, Titan of the Breach |
 | dread-court | The Dread Court (danger 8; the Dread Sovereign's own) | 6 | keep | ember | The Dread Sovereign, Enthroned |
@@ -132,21 +142,26 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | the-broken-vow | The Broken Vow (danger 9; Vaela the Heartrender's own, Heartsong) | 7 | keep | ember | Vaela, Keeper of the Broken Vow |
 | the-everspring | The Everspring (danger 9; the Thornmother's own, Bloomtide) | 7 | den | verdant | The Thornmother, Keeper of the Everspring |
 | the-last-noon | The Last Noon (danger 9; Solgarath's own, Sunfire) | 7 | den | ember | Solgarath, the Sun That Would Not Set |
+| the-hollow-fields | The Hollow Fields (danger 9; the Hollow Harvester's own, Hollow Moon) | 7 | den | ember | The Hollow Harvester, Lord of the Last Sheaf |
 
 - Each opening carves a fresh layout in a free pocket (16 at once, `MAX_DUNGEONS`; 50 players
   each). Entry: portals dropped by monsters (40 s), keys (60 s), standing sites (120 s).
 - **Realm elites** (Register 3 M4, 2026-12-14): a dungeon row may name `realm_elites`
   `{from_ring, per_1000}`: a lair boss in that danger ring or further out may leave a portal
   to it, a roll of its own after the dungeon's own `dropped_by`. Primordial Grove from ring 11
-  (6 in 1,000), Dead Observatory from ring 12 and Crownless Keep from ring 13 (5 in 1,000);
+  (6 in 1,000), Dead Observatory from ring 12, Crownless Keep from ring 13, Deadman's Crossing
+  from ring 14, Blacksite from ring 15, Broken Hour from ring 16,
+  Hollow Prison from ring 17, Reflection from ring 18 and Uncreation from ring 19 (5 in 1,000);
+  of the lower ladder, Forgotten Hamlet from ring 1, Witchmire from ring 6, Bunker 17 from ring 7 and Crimson Monastery from ring 8
+  (5 in 1,000);
   each its own danger since the world reached 20 (stage D2, 2026-12-14; 9 and 10 before).
 - **Event boss dungeons** (Register 3 M5, 2026-12-14, protocol 97): a row with `"event": true`
   belongs to the world event boss it names in `dropped_by`. When that boss falls as the world
   event, its portal opens where it fell for `EVENT_PORTAL_SECS` (120 s; no pocket held back)
   and an `[Event]` news line names the dungeon. Nothing else opens it: no roll on an ordinary
   kill, no key in the shop, no reward key or mission (`DungeonDef::keyed`). Each event boss
-  has one. Seven so far (the three ordinary bosses, Frostfall's Rimefather, Heartsong's Vaela,
-  Bloomtide's Thornmother and Sunfire's Solgarath); the Hollow Harvester's is left. Any of them counts toward the tour feat, which does not wait for
+  has one. All eight (the three ordinary bosses, Frostfall's Rimefather, Heartsong's Vaela,
+  Bloomtide's Thornmother, Sunfire's Solgarath and Hollow Moon's Harvester). Any of them counts toward the tour feat, which does not wait for
   them (its count is the dungeons without `event`).
 - **Keys** work in the realm and in Pocket Dim (not the hideout or a dungeon); the portal
   stands where used. Key icons by tier: rusty iron (1-2), silver (3-4), jewelled gold (5+).

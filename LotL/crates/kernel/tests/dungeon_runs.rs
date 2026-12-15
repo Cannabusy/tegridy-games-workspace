@@ -144,7 +144,7 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
         ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
     ];
     let mut all = Vec::new();
-    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10), ("crownless-keep", 20, 10), ("titans-breach", 15, 7), ("dread-court", 15, 7), ("prime-foundry", 15, 7), ("rimefathers-hall", 16, 7), ("the-broken-vow", 16, 7), ("the-everspring", 16, 7), ("the-last-noon", 16, 7)] {
+    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10), ("crownless-keep", 20, 10), ("titans-breach", 15, 7), ("dread-court", 15, 7), ("prime-foundry", 15, 7), ("rimefathers-hall", 16, 7), ("the-broken-vow", 16, 7), ("the-everspring", 16, 7), ("the-last-noon", 16, 7), ("the-hollow-fields", 16, 7), ("deadmans-crossing", 20, 10), ("blacksite", 20, 10), ("broken-hour", 20, 10), ("hollow-prison", 20, 10), ("reflection", 20, 10), ("uncreation", 20, 10), ("forgotten-hamlet", 3, 1), ("witchmire", 13, 5), ("bunker-17", 14, 6), ("crimson-monastery", 15, 7)] {
         for (name, party) in parties {
             let o = run(d, party, level, gear, 900, None);
             show(&format!("{d} | level {level} tier {gear} | {name}"), &o);
@@ -188,9 +188,28 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
     assert!(of("primordial-grove").iter().filter(|o| o.cleared).count() >= 4, "Primordial Grove is cleared about as often as its peers");
     // Crownless Keep (danger 13, 2026-12-14): six of six at first run.
     assert!(of("crownless-keep").iter().filter(|o| o.cleared).count() >= 4, "Crownless Keep is cleared about as often as its peers");
+    // Deadman's Crossing (danger 14, 2026-12-15).
+    assert!(of("deadmans-crossing").iter().filter(|o| o.cleared).count() >= 4, "Deadman's Crossing is cleared about as often as its peers");
+    // Blacksite (danger 15, 2026-12-15).
+    assert!(of("blacksite").iter().filter(|o| o.cleared).count() >= 4, "Blacksite is cleared about as often as its peers");
+    // Broken Hour (danger 16, 2026-12-15).
+    assert!(of("broken-hour").iter().filter(|o| o.cleared).count() >= 4, "Broken Hour is cleared about as often as its peers");
+    // Hollow Prison (danger 17, 2026-12-15).
+    assert!(of("hollow-prison").iter().filter(|o| o.cleared).count() >= 4, "Hollow Prison is cleared about as often as its peers");
+    // Reflection (danger 18, 2026-12-15).
+    assert!(of("reflection").iter().filter(|o| o.cleared).count() >= 4, "Reflection is cleared about as often as its peers");
+    // Uncreation (danger 19, 2026-12-15).
+    assert!(of("uncreation").iter().filter(|o| o.cleared).count() >= 4, "Uncreation is cleared about as often as its peers");
+    // Forgotten Hamlet (danger 1, 2026-12-15): the first dungeon, at level 3 in starting gear.
+    assert!(of("forgotten-hamlet").iter().filter(|o| o.cleared).count() >= 4, "Forgotten Hamlet is cleared about as often as its peers");
+    // Witchmire (danger 6, 2026-12-15).
+    assert!(of("witchmire").iter().filter(|o| o.cleared).count() >= 4, "Witchmire is cleared about as often as its peers");
+    // Bunker 17 (danger 7, 2026-12-15).
+    assert!(of("bunker-17").iter().filter(|o| o.cleared).count() >= 4, "Bunker 17 is cleared about as often as its peers");
+    assert!(of("crimson-monastery").iter().filter(|o| o.cleared).count() >= 4, "the Crimson Monastery is cleared about as often as its peers");
     // The world event bosses' own dungeons (Register 3 M5): parties of the level the event
     // boss's ring brings, in gear a little ahead of it.
-    for d in ["titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon"] {
+    for d in ["titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields"] {
         assert!(of(d).iter().filter(|o| o.cleared).count() >= 3, "{d} is cleared by most parties");
     }
 }

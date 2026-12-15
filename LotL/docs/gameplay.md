@@ -1221,7 +1221,7 @@ is saved as its row plus one, `Legacy.title`).
 
 A feat with a `title` lets the account wear it once done: the Record window's **Feats** tab
 lists feats (done first, nine to a page) with a Wear button; the title shows in gold over the
-player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings), all Claude's provisional names
+player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings; 2026-12-15: Last Draw for 25 Deadman's Crossing clears, High Noon for 50 Marshal Graves, Decommissioned for 25 Blacksite clears, Off the Books for 50 Director Zeros, Out of Time for 25 Broken Hour clears, Hour Breaker for 50 Timekeepers, Unbound for 25 Hollow Prison clears, Warden of the Gate for 50 Gatekeepers, Original for 25 Reflection clears, Unmirrored for 50 False Ones, Unwritten for 25 Uncreation clears, Remembered for 50 Unmakers, Homecomer for 25 Forgotten Hamlet clears, Debt Forgiven for 50 Hollow Bailiffs, Hexbreaker for 25 Witchmire clears, Unhexed for 50 Mother Malices, Discharged for 25 Bunker 17 clears, Mutineer for 50 Commander Vosses, Unbowed Disciple for 25 Crimson Monastery clears, Masterless for 50 Lord Akatsumes; 87 rows and 78 titles counted that day), all Claude's provisional names
 and numbers: totals (Slayer at 1,000 bosses, Godslayer at 10,000, Delver at 100 clears,
 Deepwalker at 1,000, Wayfarer for every dungeon once), collection milestones (Collector 150,
 Curator 300, Archivist 500), production (Artisan 2,000 made, Planwright 5 plans read),
@@ -1366,7 +1366,8 @@ Loot: every looter (damage threshold as usual) gets two boss pieces and a 35% eg
 egg chance is 60%. Everyone who shared the kill gets 300 pass points. The boss's own dungeon
 opens where it fell, for two minutes (Register 3 M5, protocol 97; [world.md](world.md#dungeons-shareddungeonrs-densrs-contentworldjson-dungeons)):
 Titan's Breach, The Dread Court, The Prime Foundry, Rimefather's Hall, The Broken Vow (Vaela's),
-The Everspring (the Thornmother's), The Last Noon (Solgarath's); the Hollow Harvester's is left. Start, kill and leaving
+The Everspring (the Thornmother's), The Last Noon (Solgarath's), The Hollow Fields (the Hollow
+Harvester's; built on the `dungeons/resume` branch, 2026-12-15). Start, kill and leaving
 are one `[Event]` chat line each (`World::news`, drained by the server), naming the realm by
 its name. The client shows a short banner (boss name, health %, time left; season colour) at the
 top of the view only in the boss's own realm, and hides it once the boss is in sight: then the
@@ -1533,6 +1534,16 @@ to certain: the boss leaves exactly its rows, the miniboss its own, a minion non
 | Dead Observatory | The Last Astronomer: Dead Star, Celestial Collapse, Robes of the Observatory; The Living Storm: Thunderstrike, Eye of the Tempest, Stormcaller's Mantle (5 each); Astral Conductor: Endless Circuit, Vestment (3 each) | The Stargazer: Orbit of Eternity, Charged Halo (8 each) | 5.2% |
 | Primordial Grove | The First Beast (any form): Ancient Root, Heart of the Wild, Primordial Hide, Circle of Life (6 each); Plan: Heart of the Wild (4) | The Ancient Stag: Huntsman's Oath (5), Hunter's Mark (8) | 4.1% |
 | Crownless Keep | The Fallen King: Kingsbane, Heart of the Fallen, Usurper's Plate (6 each); The Last Ballad: Final Verse, Instrument of Echoes, Wandering Maestro's Coat, Ring of Harmony (3 each); Plan: Kingsbane (4) | The Usurper: Crownless Signet (8) | 4.2% |
+| Deadman's Crossing | The Last Lawman: Frontier Justice, Dustwalker Coat (6 each); Outlaw's End (8); Hand of Fate (4); Plan: Frontier Justice (4) | The Hangman: Badge of the Marshal (8) | 3.6% |
+| Blacksite | The Black Division: Final Directive, Project Overkill, Black Division Carrier (6 each); Command Insignia (8); Plan: Final Directive (4) | Project Cerberus: Heart of the Incursion (8) | 3.8% |
+| Broken Hour | The Timekeeper: Chronomancer's Mantle, Yesterday (6 each); Tomorrow (8); Paradox (4); Plan: The Final Second (4) | The Second Hand: The Final Second (8) | 3.6% |
+| Hollow Prison | The Otherworldly Pact: Covenant, Pactbound Robes (6 each); Mace of the Gatekeeper (8); Ring of the Familiar (4); Plan: Covenant (4) | The Jailer: Otherworld Seal (8) | 3.6% |
+| Reflection | The Unseen: Silence, Shadowstitched Vest (6 each); Veil of Nothing (8); Widow's Tear (4); Plan: Silence (4) | The Doppelganger: The Missing Finger (8) | 3.6% |
+| Uncreation | The Unmaker: Eye of Nowhere, Wand of the Last Word (6 each); Book of Unwritten Names (8); Singularity (4); Plan: Book of Unwritten Names (4) | The Oblivion Herald: Mantle of Nobody (8) | 3.6% |
+| Forgotten Hamlet | The Hollow Bailiff: Broken Compass (6); The Last Ballad: Final Verse, Instrument of Echoes, Wandering Maestro's Coat, Ring of Harmony (2 each); Plan: Broken Compass (4) | The Constable: Wanderer's Shroud (6) | 2.4% |
+| Witchmire | The Hollow Coven: Witching Hour, False Idol, Coven Mother's Robe (4 each), Binding Circle (3); Mother Malice: The Liar's Facet (8); Plan: The Liar's Facet (4) | Sister Rot: The Living Tome (8) | 3.5% |
+| Bunker 17 | The Black Division: Final Directive, Project Overkill, Black Division Carrier (4 each); The Iron Legion: Commander Voss's Legionbreaker (8); Plan: Legionbreaker (4) | Captain Mercer: Command Insignia (6) | 3.0% |
+| Crimson Monastery | The Silent Moon: Moonless Blade, Falling Star, Nightwalker Garb; The Exiled Shogun: Empty Sheath, Exile's Armor (4 each); Lord Akatsume: Dishonor (8); Plan: Dishonor (4) | The Head Disciple: Broken Crest, Eclipse Band (6 each) | 4.4% |
 | Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each); Architect's Seal, Realitybreaker, The Origin, Mantle of Creation (6 each) | The Arbiter: Echo Chamber (8) | 8.0% |
 
 Sources follow the content design's "Source:" lines; every number is Claude's pick. Not
@@ -1578,6 +1589,16 @@ means the boss died by a blow.
 | **Convergence** (danger 20) | lost 40 s, boss at 98% | lost 42 s, boss at 84% | lost 45 s, boss at 100% | lost 31 s, boss at 80% | lost 32 s, boss at 100% | cleared 109 s, 5 deaths |
 | **Primordial Grove** (danger 11) | cleared 75 s, 0 deaths | lost 24 s, boss at 100% | cleared 49 s, 1 deaths | cleared 28 s, 1 deaths | cleared 34 s, 1 deaths | cleared 37 s, 2 deaths |
 | **Crownless Keep** (danger 13) | cleared 122 s, 0 deaths | cleared 81 s, 1 deaths | cleared 79 s, 0 deaths | cleared 57 s, 0 deaths | cleared 47 s, 0 deaths | cleared 55 s, 3 deaths |
+| **Deadman's Crossing** (danger 14, 2026-12-15) | cleared 129 s, 0 deaths | cleared 75 s, 0 deaths | cleared 76 s, 1 deaths | cleared 52 s, 0 deaths | cleared 53 s, 0 deaths | cleared 55 s, 0 deaths |
+| **Blacksite** (danger 15, 2026-12-15) | timed out 91 s, boss at 75% | cleared 82 s, 0 deaths | cleared 77 s, 3 deaths | cleared 99 s, 2 deaths | cleared 59 s, 2 deaths | cleared 56 s, 0 deaths |
+| **Broken Hour** (danger 16, 2026-12-15) | lost 38 s, boss at 100% | cleared 110 s, 0 deaths | cleared 231 s, 0 deaths | cleared 102 s, 4 deaths | cleared 68 s, 1 deaths | cleared 67 s, 0 deaths |
+| **Hollow Prison** (danger 17, 2026-12-15) | cleared 163 s, 0 deaths | cleared 135 s, 2 deaths | cleared 155 s, 4 deaths | cleared 79 s, 3 deaths | cleared 77 s, 0 deaths | cleared 78 s, 0 deaths |
+| **Reflection** (danger 18, 2026-12-15) | lost 163 s, boss at 3% | cleared 244 s, 1 deaths | cleared 143 s, 0 deaths | cleared 82 s, 0 deaths | cleared 69 s, 0 deaths | cleared 63 s, 4 deaths |
+| **Uncreation** (danger 19, 2026-12-15) | timed out 576 s, boss at 45% | cleared 327 s, 1 deaths | cleared 129 s, 0 deaths | cleared 92 s, 1 deaths | cleared 96 s, 0 deaths | cleared 81 s, 1 deaths |
+| **Forgotten Hamlet** (danger 1, level 3 in tier 1 gear, 2026-12-15) | cleared 33 s, 0 deaths | cleared 35 s, 0 deaths | cleared 30 s, 0 deaths | cleared 23 s, 0 deaths | cleared 19 s, 0 deaths | cleared 30 s, 0 deaths |
+| **Witchmire** (danger 6, level 13 in tier 5 gear, 2026-12-15) | cleared 161 s, 0 deaths | lost 52 s, boss at 100% | cleared 106 s, 0 deaths | cleared 76 s, 0 deaths | cleared 87 s, 2 deaths | cleared 78 s, 3 deaths |
+| **Bunker 17** (danger 7, level 14 in tier 6 gear, 2026-12-15) | cleared 154 s, 0 deaths | cleared 138 s, 0 deaths | cleared 125 s, 0 deaths | cleared 88 s, 2 deaths | cleared 80 s, 1 death | cleared 72 s, 0 deaths |
+| **Crimson Monastery** (danger 8, level 15 in tier 7 gear, 2026-12-15) | cleared 96 s, 0 deaths | cleared 87 s, 0 deaths | cleared 69 s, 0 deaths | cleared 47 s, 0 deaths | cleared 60 s, 0 deaths | cleared 55 s, 0 deaths |
 | Convergence, everyone in their class set |  |  | lost 23 s, boss at 99% | lost 36 s, boss at 99% |  | lost 106 s, boss at 57% |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: lost 42 s, boss at 97%

@@ -356,6 +356,17 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("the-broken-vow", ["kindled-imp", "crimson-votary", "vowbanner-imp", "heartthorn-fiend", "caddric-oathsworn", "vaela-unwed"]),
         ("the-everspring", ["snapjaw-bloom", "bulbspitter", "thornmaw", "rootbound-golem", "bramblewarden", "thornmother-everspring"]),
         ("the-last-noon", ["noon-raptor", "sunstalker", "spitfang", "sunhorn", "ashjaw", "solgarath-last-noon"]),
+        ("the-hollow-fields", ["reaped-villager", "hollow-priest", "sown-dead", "harvest-yeoman", "thresh-reeve", "hollow-harvester-fields"]),
+        ("deadmans-crossing", ["deadman-outlaw", "dead-gunslinger", "bounty-hunter", "spectral-deputy", "the-hangman", "marshal-graves"]),
+        ("blacksite", ["blacksite-operative", "blacksite-suppressor", "demolition-unit", "assault-drone", "project-cerberus", "director-zero"]),
+        ("broken-hour", ["temporal-echo", "clockwork-guard", "paradox-wraith", "time-fragment", "the-second-hand", "the-timekeeper"]),
+        ("hollow-prison", ["bound-horror", "chain-warden", "prison-construct", "escaped-entity", "the-jailer", "the-gatekeeper"]),
+        ("reflection", ["false-knight", "mirror-mage", "hollow-copy", "fractured-beast", "the-doppelganger", "the-false-one"]),
+        ("uncreation", ["nullborn", "erased-soul", "void-stalker", "reality-fragment", "the-oblivion-herald", "the-unmaker"]),
+        ("forgotten-hamlet", ["hollow-peasant", "lost-militia", "grave-hound", "hollow-archer", "the-constable", "the-hollow-bailiff"]),
+        ("witchmire", ["mire-witch", "hexling", "rot-spider", "bog-familiar", "sister-rot", "mother-malice"]),
+        ("bunker-17", ["bunker-rifleman", "bunker-grenadier", "heavy-infantry", "combat-drone", "captain-mercer", "commander-voss"]),
+        ("crimson-monastery", ["fallen-disciple", "ronin", "shadow-archer", "temple-guardian", "the-head-disciple", "lord-akatsume"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -507,7 +518,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation", "forgotten-hamlet", "witchmire", "bunker-17", "crimson-monastery"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -669,11 +680,142 @@ fn the_crownless_keep_bosses_play_their_phases() {
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 4 && r.untouchable > 30 && r.pools >= 1 && r.bullets <= 340);
 }
 
+/// Deadman's Crossing (danger 14): the Hangman reels in and calls the outlaws; Marshal Graves
+/// stands for the duel with his deputies, shields, then fans the hammer with bounty hunters.
+#[test]
+fn the_deadmans_crossing_bosses_play_their_phases() {
+    let r = run_boss("the-hangman", 14, 60);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.untouchable == 0 && r.bullets <= 160, "{:?}", r.began);
+    let r = run_boss("marshal-graves", 14, 150);
+    println!("marshal-graves: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 1 && r.bullets <= 340);
+}
+
+/// Blacksite (danger 15): Project Cerberus charges, then calls drones over burning ground;
+/// Director Zero runs crossfire, holds still under shelling behind guarded drones, shields and
+/// blinks, then calls the last operatives in.
+#[test]
+fn the_blacksite_bosses_play_their_phases() {
+    let r = run_boss("project-cerberus", 15, 60);
+    println!("project-cerberus: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 170, "{:?}", r.began);
+    let r = run_boss("director-zero", 15, 150);
+    println!("director-zero: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 360);
+}
+
+/// Broken Hour (danger 16): the Second Hand charges, then blinks among echoes and stilled
+/// moments; the Timekeeper's hands sweep out and come back, he stands still behind guarded time
+/// fragments, shields and blinks, then calls the paradox wraiths.
+#[test]
+fn the_broken_hour_bosses_play_their_phases() {
+    let r = run_boss("the-second-hand", 16, 60);
+    println!("the-second-hand: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 180, "{:?}", r.began);
+    let r = run_boss("the-timekeeper", 16, 150);
+    println!("the-timekeeper: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 360);
+}
+
+/// Hollow Prison (danger 17): the Jailer hooks and cleaves, then stands among his Chain
+/// Wardens on binding sigils; the Gatekeeper burns, holds still behind guarded Bound Horrors,
+/// charges under a barrier, then lets the Escaped Entities out.
+#[test]
+fn the_hollow_prison_bosses_play_their_phases() {
+    let r = run_boss("the-jailer", 17, 60);
+    println!("the-jailer: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 180, "{:?}", r.began);
+    let r = run_boss("the-gatekeeper", 17, 150);
+    println!("the-gatekeeper: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 370);
+}
+
+/// Reflection (danger 18): the Doppelganger mirrors its own slashes, then blinks among Hollow
+/// Copies in the glass; the False One fires mirrored rings, holds still behind guarded False
+/// Knights, shields and blinks, then calls the Mirror Mages.
+#[test]
+fn the_reflection_bosses_play_their_phases() {
+    let r = run_boss("the-doppelganger", 18, 60);
+    println!("the-doppelganger: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 190, "{:?}", r.began);
+    let r = run_boss("the-false-one", 18, 150);
+    println!("the-false-one: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 380);
+}
+
+/// Uncreation (danger 19): the Oblivion Herald circles, then stands over unmade ground with
+/// two Erased Souls; the Unmaker spins its unmaking, holds still behind guarded Nullborn while
+/// the floor around it is erased, shields and blinks, then chases with Void Stalkers.
+#[test]
+fn the_uncreation_bosses_play_their_phases() {
+    let r = run_boss("the-oblivion-herald", 19, 60);
+    println!("the-oblivion-herald: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 200, "{:?}", r.began);
+    let r = run_boss("the-unmaker", 19, 150);
+    println!("the-unmaker: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 420);
+}
+
+/// Forgotten Hamlet (danger 1): the Constable circles with sword fans and bone rings, then stands
+/// with two Lost Militia over the Bailiff's writs; the Hollow Bailiff chases with cleaving fans,
+/// holds still behind guarded Hollow Peasants, shields inside counter-turning rings, then
+/// charges with Grave Hounds.
+#[test]
+fn the_forgotten_hamlet_bosses_play_their_phases() {
+    let r = run_boss("the-constable", 1, 1);
+    println!("the-constable: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 120, "{:?}", r.began);
+    let r = run_boss("the-hollow-bailiff", 1, 1);
+    println!("the-hollow-bailiff: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 240);
+}
+
+/// Witchmire (danger 6): Sister Rot circles with bile fans and spore rings, then stands with two
+/// Bog Familiars over hex circles; Mother Malice curses with hex bolts, blinks among three decoy
+/// shades of herself, shields behind a telegraphed hex that turns the target into a creature,
+/// then chases with Rot Spiders.
+#[test]
+fn the_witchmire_bosses_play_their_phases() {
+    let r = run_boss("sister-rot", 6, 20);
+    println!("sister-rot: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 160, "{:?}", r.began);
+    let r = run_boss("mother-malice", 6, 40);
+    println!("mother-malice: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.pools >= 3 && r.bullets <= 300);
+}
+
+/// Bunker 17 (danger 7): Captain Mercer turns a four-way crossfire, then stands with two
+/// Rifleman reinforcements, counter-turning crossfires and grenades; Commander Voss fires magnum
+/// fans over a crossfire, holds still behind guarded Riflemen, charges behind a shield, then
+/// brings Heavy Infantry.
+#[test]
+fn the_bunker_17_bosses_play_their_phases() {
+    let r = run_boss("captain-mercer", 7, 20);
+    println!("captain-mercer: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 170, "{:?}", r.began);
+    let r = run_boss("commander-voss", 7, 40);
+    println!("commander-voss: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 320);
+}
+
+/// The Crimson Monastery (danger 8): the Head Disciple charges, then blinks between two Fallen
+/// Disciples and blood petals; Lord Akatsume charges, stands still behind three guarded Ronin,
+/// blinks behind a shield, then charges with Shadow Archers.
+#[test]
+fn the_crimson_monastery_bosses_play_their_phases() {
+    let r = run_boss("the-head-disciple", 8, 20);
+    println!("the-head-disciple: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 170, "{:?}", r.began);
+    let r = run_boss("lord-akatsume", 8, 40);
+    println!("lord-akatsume: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 320);
+}
+
 /// The world event bosses' own dungeons (Register 3 M5): every miniboss plays both phases and
 /// calls its adds; every boss plays its four, calls adds and shields itself.
 #[test]
 fn the_event_dungeon_bosses_play_their_phases() {
-    for (mini, boss, danger) in [("gharak-the-riftborn", "korrgath", 8), ("herald-of-ash", "dread-sovereign-enthroned", 8), ("the-overseer", "golem-prime-forge", 8), ("hoarfang", "rimefather-enthroned", 9), ("caddric-oathsworn", "vaela-unwed", 9), ("bramblewarden", "thornmother-everspring", 9), ("ashjaw", "solgarath-last-noon", 9)] {
+    for (mini, boss, danger) in [("gharak-the-riftborn", "korrgath", 8), ("herald-of-ash", "dread-sovereign-enthroned", 8), ("the-overseer", "golem-prime-forge", 8), ("hoarfang", "rimefather-enthroned", 9), ("caddric-oathsworn", "vaela-unwed", 9), ("bramblewarden", "thornmother-everspring", 9), ("ashjaw", "solgarath-last-noon", 9), ("thresh-reeve", "hollow-harvester-fields", 9)] {
         let r = run_boss(mini, danger, 40);
         assert!(in_order(&r) && r.began.len() == 2, "{mini}: {:?}", r.began);
         let r = run_boss(boss, danger, 30);

@@ -622,3 +622,468 @@ only the item atlas, a new tool and docs (no code, no content rows, no protocol 
 Changed: `content/sprites/items/{icons.png,index.json}`, new `tools/import_derived_icons.py`,
 `art-src/icons/unique/rpg-arsenal-rings/`; docs asset-mapping.md, gameplay.md, roadmap.md.
 Client tests pass. No release.
+
+## 25. The Hollow Fields: the Hollow Harvester's own dungeon (2026-12-15, Register 3 M5, protocol 108, `dungeons/resume` branch)
+
+Dungeon work resumed after Austin's Protocol 107 stability review, on its own branch
+(`dungeons/resume`, cut from main at 9fbfd3e), as his directive's priority 5. Audited first:
+sections 17-24 above are all in main unchanged; the stability pass renamed one device that
+shared a ring's name (`set-hex-circle` is "Hex Circle"), nothing of this log's content else.
+Loot now comes from `shared/src/loot.rs` (`RINGS`); dungeon table rows still drop plain, and
+this round adds rows only, changes no price, odds or death or mode rule.
+
+Eighth and last world event boss dungeon: Hollow Moon's Hollow Harvester (`hollow-harvester`).
+- **Dungeon** `the-hollow-fields` (tier 7, danger 9, den, ember portal, colour #E08A30):
+  `"event": true`, `dropped_by: ["hollow-harvester"]`, opens only where the Harvester falls as
+  the world event (Hollow Moon, Oct 15-Nov 5). Objective: snuff three Harvest Lanterns (new
+  device `harvest-lantern`). Hazard: the existing `grave-mist`.
+- **Enemies** (6 new rows; five new skins from Austin's 2d-art Herosmith packs, unused until
+  now): Reaped Villager, Hollow Priest (curses), Sown Dead (crawls up out of the furrows,
+  slows), Harvest Yeoman (archer); miniboss Thresh, the Last Reeve (two-handed glaive; two
+  phases, calls Reaped Villagers, stagger); boss The Hollow Harvester, Lord of the Last Sheaf
+  (the event boss's `death-lord` skin; four phases like its peers: guarded Sown Dead and grave
+  mist at 75%, a shield at 45%, Harvest Yeomen at 20%; enrage 240 s; stagger).
+- **Loot** (Untiered pieces that no dungeon dropped): the Hollow Coven set (Witching Hour,
+  False Idol, Coven Mother's Robe; the Harvester gives Binding Circle), Thresh the Soulstone,
+  Forge Plan 18.
+- **Blueprint 18**: Witching Hour from the Harvester (10 kills, gold, 25 ingots, 25 essence,
+  Nightfang, forge tier 2). `item::PLANS` 18, protocol 108.
+- **Feats**: Clear The Hollow Fields 25 times (Last Reaper), Slay the Hollow Harvester 50 times
+  (Sheafbreaker).
+- **Tests**: encounters, dungeon_runs, journey (eight event dungeons).
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/{reaped-villager,
+hollow-priest,sown-dead,harvest-yeoman,thresh-reeve}`, `content/sprites/props/{dv-harvest-lantern.png,
+index.json}`, `art-src/vfx/pvfx/ambient/lantern-glow`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (108), `kernel/tests/{encounters,dungeon_runs,journey}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5 done), protocol.md
+(108), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+
+## 26. Deadman's Crossing (phase 8, danger 14), 2026-12-15 (protocol 109, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 14 | Boss: Marshal Graves. Repeating frontier gunfight.
+Mechanics: Precision, ricochet, duels", the source of the Sheriff's set The Last Lawman. Story
+beat from the lore plan: a duel at noon that repeats forever.
+
+- **Dungeon** `deadmans-crossing` (tier 10, danger 14, keep style, ember portal, colour
+  #D8A050): portal from Sand Nomads, Dune Stalkers and the Tomb King (dune-sea, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 14 at 5 in 1,000, as Crownless Keep.
+  Objective: still three Noon Bells (new device `noon-bell`). Appended after the last dungeon
+  row (rows are append-only).
+- **Enemies** (6 new rows, six new skins, all unused Herosmith art until now): Outlaw (rifle,
+  ricochets), Dead Gunslinger (close fan of magnum rounds), Bounty Hunter (keeps away, a
+  telegraphed dead-eye shot that exposes), Spectral Deputy (rifle, slowing wisps); miniboss
+  The Hangman (hook that slows, cleaves; at 50% blinks, ricochet ring, calls two Outlaws);
+  boss Marshal Graves (four phases: ricochet rings; the duel at 75%, standing still behind
+  three guarded Spectral Deputies with dust devils and a telegraphed dead-eye shot; a shield
+  at 45%; fanning the hammer with two Bounty Hunters at 20%; enrage 240 s; stagger).
+- **New shot** `ricochet-round`: a boomerang path (flies out and comes back), Magnum sprite.
+  New hazard device `dust-devil` (pulses, exposes).
+- **Loot** (rows only; no existing odds touched): The Last Lawman's Frontier Justice and
+  Dustwalker Coat (6 each), Outlaw's End (8, from the Marshal), Hand of Fate (4), Forge Plan
+  19 (4); the Hangman keeps Badge of the Marshal (8). Paired drops as the lore plan asked.
+- **Blueprint 19**: Frontier Justice from Marshal Graves (10 kills, riftstone, 35 ingots, 35
+  essence, FN Five-seveN, forge tier 3), as Kingsbane. `item::PLANS` 19, protocol 109.
+- **Feats**: Clear Deadman's Crossing 25 times (Last Draw, the lore plan's title), Slay Marshal
+  Graves 50 times (High Noon). `every-dungeon` (Wayfarer) 16: one more non-event dungeon.
+- **Tests**: `the_deadmans_crossing_bosses_play_their_phases`; the cast, loot-table and
+  real-damage tests (cleared by 6 of 6 parties at level 20, tier 10 gear). Not added to the
+  stability pass's `class_bench.rs` lists (that tool is the audit thread's).
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{deadman-outlaw,
+dead-gunslinger,bounty-hunter,spectral-deputy,the-hangman,marshal-graves}`,
+`content/sprites/props/{dv-noon-bell.png,dv-dust-devil.png,index.json}`,
+`art-src/vfx/pvfx/{ui/checkpoint-lit,ambient/sandstorm}`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (109), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
+protocol.md (109), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+Not done: the region outside (waits for the danger 11+ world), the rare wanderer.
+
+## 27. Blacksite (phase 8, danger 15), 2026-12-15 (protocol 110, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 15 | Boss: Director Zero. Weaponized incursion.
+Mechanics: Drones, bombardment, crossfire. Enemies: Operative, Suppressor, Demolition Unit,
+Assault Drone. Miniboss: Project Cerberus", the source of the Soldier's set The Black Division.
+Story beat from the lore plan: a war machine nobody turned off.
+
+- **Dungeon** `blacksite` (tier 10, danger 15, fort style, rift portal, colour #7A9098): portal
+  from Renegade Breakers, Renegade Zealots and the Iron Warden (dead-city, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 15 at 5 in 1,000. Objective: three
+  Override Terminals (new device `override-terminal`). Appended after the last dungeon row.
+- **Enemies** (6 new rows, six new skins, all unused art until now): Operative (bursts of
+  full-auto fire, a frag grenade), Suppressor (spinning suppressive fire, a heavy round that
+  slows), Demolition Unit (thrown boulder, frag ring, calls shelling on the player), Assault
+  Drone (fast circling, a chain bolt that paralyzes, arc orbs); miniboss Project Cerberus
+  (charges, claws that bleed, fireballs; at 50% two Assault Drones and burning ground); boss
+  Director Zero (four phases: crossfire; at 75% stands still under artillery with three guarded
+  drones and a telegraphed railgun shot that breaks armor; a shield and blinks at 45%; at 20%
+  chases with two Operatives and more shelling; enrage 240 s; stagger).
+- **New shot** `railgun` (fast, piercing, rifle-round sprite). New hazard device
+  `artillery-mark` (delayed pulse that breaks armor).
+- **Loot** (rows only; no existing odds touched): The Black Division's Final Directive, Project
+  Overkill, Black Division Carrier (6 each), Command Insignia (8, from the Director), Forge Plan
+  20 (4); Project Cerberus keeps Heart of the Incursion (8). The design's fifth piece, The Last
+  Barricade, is a retired item, so it is left out.
+- **Blueprint 20**: Final Directive from Director Zero (10 kills, riftstone, 35 ingots, 35
+  essence, Coilgun, forge tier 3). `item::PLANS` 20, protocol 110.
+- **Feats**: Clear Blacksite 25 times (Decommissioned, the lore plan's title), Slay Director
+  Zero 50 times (Off the Books). `every-dungeon` (Wayfarer) 17.
+- **Tests**: `the_blacksite_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 5 of 6 parties at level 20, tier 10 gear; the solo knight timed out with the
+  boss at 75%). Not added to `class_bench.rs` (the audit thread's tool).
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{blacksite-operative,
+blacksite-suppressor,demolition-unit,assault-drone,project-cerberus,director-zero}`,
+`content/sprites/props/{dv-override-terminal.png,dv-artillery-mark.png,index.json}`,
+`art-src/vfx/pvfx/{scifi,telegraphs}`, `art-src/small/drones/elec_drone_{idle,attack,death}.png`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (110), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx,import_small}.py`; docs world.md, gameplay.md,
+lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
+consolidated-requirements.md, roadmap.md, protocol.md (110), content-status.md. Drop calculator
+rebuilt. Not merged to main; no release. Not done: the region outside (waits for the danger
+11+ world), the rare wanderer.
+
+## 28. Broken Hour (phase 8, danger 16), 2026-12-15 (protocol 111, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 16 | Boss: The Timekeeper. Fractured time. Mechanics:
+Returning shots, echoes, Stasis. Enemies: Temporal Echo, Clockwork Guard, Paradox Wraith, Time
+Fragment. Miniboss: The Second Hand", the source of the Mage's set The Timekeeper. Story beat
+from the lore plan: the clock of a world stopped mid-tick.
+
+- **Dungeon** `broken-hour` (tier 10, danger 16, keep style, arcane portal, colour #C8C0A8):
+  portal from Ravenous Sprinters, Ward Nurses and General Rotgut (ruined-town, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 16 at 5 in 1,000. Objective: three
+  Hour Seals (new device `hour-seal`). Appended after the last dungeon row.
+- **Enemies** (6 new rows, six new skins, all unused art until now): Temporal Echo (sword
+  slashes, a returning hour hand), Clockwork Guard (slow; a telegraphed cleave and a two-sided
+  ring that turns like a clock hand), Paradox Wraith (blinks; wisps that inflict Temporal Slow,
+  a ring of returning hands), Time Fragment (circles; a slow bolt that suddenly speeds up);
+  miniboss The Second Hand (charges with returning hands and accelerating rings; at 50% blinks,
+  calls two Echoes over stilled moments); boss The Timekeeper (four phases: a full clock face of
+  returning hands; at 75% stands still behind three guarded Time Fragments, stilled moments and
+  a telegraphed shot that Time Locks for one second; a shield and blinks at 45%; at 20% chases
+  with two Paradox Wraiths; enrage 240 s; stagger). Stasis on players is the existing Time
+  Locked effect (short, with its resistance window).
+- **New shots** `hour-hand` (boomerang path: flies out and comes back) and `second-surge`
+  (accelerating path: the Second Hand's delayed acceleration). New hazard device
+  `stilled-moment` (delayed pulse, Temporal Slow).
+- **Loot** (rows only; no existing odds touched): Chronomancer's Mantle and Yesterday (6 each),
+  Tomorrow (8, from the Timekeeper), Paradox (4), Forge Plan 21 (4); The Second Hand keeps The
+  Final Second (8). Yesterday and Tomorrow already drop in Rimefather's Hall; Broken Hour is now
+  a second source, as the design names it their source. (Blacksite's Command Insignia is also
+  The Overseer's in The Prime Foundry.)
+- **Blueprint 21**: The Final Second from the Timekeeper (10 kills, riftstone, 35 ingots, 35
+  essence, Orb of Conflict, forge tier 3), since Yesterday already has one. `item::PLANS` 21,
+  protocol 111.
+- **Feats**: Clear Broken Hour 25 times (Out of Time, the lore plan's title), Slay the
+  Timekeeper 50 times (Hour Breaker). `every-dungeon` (Wayfarer) 18.
+- **Tests**: `the_broken_hour_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 5 of 6 parties at level 20, tier 10 gear; the solo knight fell in 38 s).
+  Not added to `class_bench.rs` (the audit thread's tool).
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{temporal-echo,
+clockwork-guard,paradox-wraith,time-fragment,the-second-hand,the-timekeeper}`,
+`content/sprites/props/{dv-hour-seal.png,dv-stilled-moment.png,index.json}`,
+`art-src/vfx/pvfx/arcane/{magic-circle,time-stop}`, `art-src/small/{golems/Golem3_*,beholders/}`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (111), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx,import_small}.py`; docs world.md, gameplay.md,
+lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
+consolidated-requirements.md, roadmap.md, protocol.md (111), content-status.md. Drop calculator
+rebuilt. Not merged to main; no release. Not done: the region outside, the Fragment of the Hour
+lore drop, Echoes wearing the classes of that day's dead.
+
+## 29. Hollow Prison (phase 8, danger 17), 2026-12-15 (protocol 112, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 17 | Boss: The Gatekeeper. Impossible entity
+containment. Mechanics: Guardians, seals, barriers. Enemies: Bound Horror, Chain Warden, Prison
+Construct, Escaped Entity. Miniboss: The Jailer", the source of the Summoner's set The
+Otherworldly Pact. Story beat from the lore plan: what could not be copied.
+
+- **Dungeon** `hollow-prison` (tier 10, danger 17, keep style, ember portal, colour #B04030):
+  portal from Brimstone Hellbeasts, Infernal Knights and Azgoroth the Demon Lord (hellscape, the
+  lore plan's biome) at 10 in 1,000, and from realm elites from ring 17 at 5 in 1,000.
+  Objective: three Prison Seals (new device `prison-seal`). Appended after the last dungeon row.
+- **Enemies** (6 new rows, six skins from the unused Demons): Bound Horror (claws that bleed,
+  a fireball star), Chain Warden (a telegraphed hook that slows, spinning blades), Prison
+  Construct (slow; a thrown boulder, a turning ring), Escaped Entity (blinks; wisps that curse,
+  bone shards); miniboss The Jailer (hook and cleave; at 50% stands still with two Chain
+  Wardens over binding sigils); boss The Gatekeeper (four phases: a ring of fire and a great
+  orb; at 75% the guardians: still behind three guarded Bound Horrors, binding sigils, a hook
+  fan that silences; at 45% the barrier: a shield while it charges; at 20% two Escaped Entities
+  break loose; enrage 240 s; stagger).
+- **New hazard device** `binding-sigil` (delayed pulse that slows). No new shot.
+- **Loot** (rows only; no existing odds touched): Covenant and Pactbound Robes (6 each), Mace
+  of the Gatekeeper (8, from the Gatekeeper), Ring of the Familiar (4), Forge Plan 22 (4); the
+  Jailer keeps Otherworld Seal (8).
+- **Blueprint 22**: Covenant from the Gatekeeper (10 kills, riftstone, 35 ingots, 35 essence,
+  Starcaller Wand, forge tier 3). `item::PLANS` 22, protocol 112.
+- **Feats**: Clear Hollow Prison 25 times (Unbound, the lore plan's title), Slay the Gatekeeper
+  50 times (Warden of the Gate). `every-dungeon` (Wayfarer) 19.
+- **Tests**: `the_hollow_prison_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 6 of 6 parties at level 20, tier 10 gear). Not added to `class_bench.rs`.
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/{bound-horror,
+chain-warden,prison-construct,escaped-entity,the-jailer,the-gatekeeper}`,
+`content/sprites/props/{dv-prison-seal.png,dv-binding-sigil.png,index.json}`,
+`art-src/vfx/pvfx/{ui/lock-unlock,arcane/rune-trap}`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (112), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
+protocol.md (112), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+Not done: the region outside, the rare wanderer (a Reflection copy, after Reflection exists).
+
+## 30. Reflection (phase 8, danger 18), 2026-12-15 (protocol 113, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 18 | Boss: The False One. Imperfect reality copies.
+Mechanics: Mirrored attacks, decoys, reflection. Enemies: False Knight, Mirror Mage, Hollow
+Copy, Fractured Beast. Miniboss: The Doppelganger", the source of the Rogue's set The Unseen.
+Story beat from the lore plan: the copies that came out wrong.
+
+- **Dungeon** `reflection` (tier 10, danger 18, keep style, tide portal, colour #B8D8F0):
+  portal from Frost Trolls, Frostborn Shamans and Old Tuskfrost (frostlands, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 18 at 5 in 1,000. Objective: three
+  True Mirrors (new device `true-mirror`). Appended after the last dungeon row. (Tried the cave
+  style first: its packed rooms killed four of six parties in seconds.)
+- **Enemies** (6 new rows, six skins of unused art in glassy tints): False Knight (slashes and
+  a mirrored pair of shards that come back), Mirror Mage (circles; frost shards, a ring of
+  returning shards), Hollow Copy (keeps away; arrows and mirrored shards), Fractured Beast
+  (charges; claws that bleed, a frost ring); miniboss The Doppelganger (mirrored slashes; at 50%
+  blinks with two Hollow Copies, the decoys, over glass storms); boss The False One (four
+  phases: two rings turning opposite ways; at 75% still behind three guarded False Knights,
+  glass storms and a telegraphed orb that Confuses for 1.5 s; a shield and blinks at 45%; at
+  20% chases with two Mirror Mages and mirrored rings; enrage 240 s; stagger). Minion damage was
+  tuned down once after the first party runs.
+- **New shot** `mirror-shard` (boomerang path). New hazard device `glass-storm` (delayed pulse
+  that bleeds).
+- **Loot** (rows only; no existing odds touched): Silence and Shadowstitched Vest (6 each),
+  Veil of Nothing (8, from the False One), Widow's Tear (4), Forge Plan 23 (4); the
+  Doppelganger keeps The Missing Finger (8).
+- **Blueprint 23**: Silence from the False One (10 kills, riftstone, 35 ingots, 35 essence,
+  Shadow Fang, forge tier 3). `item::PLANS` 23, protocol 113.
+- **Feats**: Clear Reflection 25 times (Original, the lore plan's title), Slay the False One 50
+  times (Unmirrored). `every-dungeon` (Wayfarer) 20.
+- **Tool**: `tools/import_art.py` rows take an optional `tint` for the skin layer.
+- **Tests**: `the_reflection_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 5 of 6 parties at level 20, tier 10 gear; the solo knight fell with the
+  boss at 3%). Not added to `class_bench.rs`.
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{false-knight,
+mirror-mage,hollow-copy,fractured-beast,the-doppelganger,the-false-one}`,
+`content/sprites/props/{dv-true-mirror.png,dv-glass-storm.png,index.json}`,
+`art-src/vfx/pvfx/{holy/shield-bubble,ice/ice-shatter}`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (113), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
+protocol.md (113), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+Not done: the region outside, the Fragment of the Mirror, copies wearing the party's classes.
+
+## 31. Uncreation (phase 8, danger 19), 2026-12-15 (protocol 114, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 19 | Boss: The Unmaker. Reality being erased.
+Mechanics: Collapsing arena, survival. Enemies: Nullborn, Erased Soul, Void Stalker, Reality
+Fragment. Miniboss: The Oblivion Herald." Story beat from the lore plan: a world being erased
+to make room. This completes the danger 14-19 ladder of his 2026-12-15 directive (section 12).
+
+- **Dungeon** `uncreation` (tier 10, danger 19, keep style, rift portal, colour #7A68C0):
+  portal from Hellspawn, Cinder Imps and Hellbeasts (hellscape, nearest to the Abyss) at 10 in
+  1,000, and from realm elites from ring 19 at 5 in 1,000. Objective: three Reality Anchors (new
+  device `reality-anchor`). Appended after the last dungeon row. (Tried the pit style first: its
+  packed rooms killed four of six parties.)
+- **Enemies** (6 new rows, six skins of unused Demons art in violet tints): Nullborn (chases;
+  hex bolts and a curving ring), Erased Soul (charges; a claw that Silences for 1.5 s), Void
+  Stalker (circles; sparks and curving shots), Reality Fragment (keeps away; aimed orbs and a
+  spark ring); miniboss The Oblivion Herald (circles; at 50% stands still over unmade ground
+  with two Erased Souls and a telegraphed orb that Silences); boss The Unmaker (four phases:
+  curving unmaking rings; at 75% still behind three guarded Nullborn while the floor around it
+  is erased; a shield and blinks at 45% while more floor goes; at 20% chases with two Void
+  Stalkers over unmade ground; enrage 240 s; stagger). The collapsing arena is the hazard
+  `unmade-ground`: it lasts 20 s (other hazards about 9), up to 8 at once, pulses damage and
+  Silence, so the room shrinks as the fight goes on. Minion damage was tuned down once after
+  the first party runs.
+- **New shot** `unmaking` (curving path, 40 degrees a second).
+- **Loot** (rows only; no existing odds touched): Eye of Nowhere and Wand of the Last Word (6
+  each), Book of Unwritten Names (8, from the Unmaker), Singularity (4), Forge Plan 24 (4); the
+  Herald keeps Mantle of Nobody (8). All were in no dungeon before.
+- **Blueprint 24**: Book of Unwritten Names from the Unmaker (10 kills, riftstone, 35 ingots,
+  35 essence, Tome of the Dawn, forge tier 3). `item::PLANS` 24, protocol 114.
+- **Feats**: Clear Uncreation 25 times (Unwritten, the lore plan's title), Slay the Unmaker 50
+  times (Remembered). `every-dungeon` (Wayfarer) 21.
+- **Source list**: `docs/dungeon-branch-item-sources.md` (for the section 4 register) now covers
+  Uncreation; regenerated by the dungeon thread's script.
+- **Tests**: `the_uncreation_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 5 of 6 parties at level 20, tier 10 gear; the solo knight timed out with the
+  boss at 45%, no deaths). Not added to `class_bench.rs`.
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{nullborn,
+erased-soul,void-stalker,reality-fragment,the-oblivion-herald,the-unmaker}`,
+`content/sprites/props/{dv-reality-anchor.png,dv-unmade-ground.png,index.json}`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (114), `kernel/tests/{encounters,
+dungeon_runs}.rs`, `tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md,
+lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
+consolidated-requirements.md, roadmap.md, protocol.md (114), content-status.md,
+dungeon-branch-item-sources.md. Drop calculator rebuilt. Not merged to main; no release.
+Not done: the region outside, the Fragment of the Unwritten.
+
+## 32. Forgotten Hamlet (phase 8, danger 1), 2026-12-15 (protocol 115, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 1 | Boss: The Hollow Bailiff. Abandoned medieval
+settlement. Mechanics: Aimed fans, rings. Enemies: Hollow Peasant, Lost Militia, Grave Hound,
+Hollow Archer. Miniboss: The Constable." The coordinator relayed the go for the missing lower
+levels (1, 6, 7, 8) on the same branch, under Austin's standing call of a dungeon for every
+danger level.
+
+- **Art** (`tools/import_art.py`): four packs from Austin's 2d-art repo that nothing used yet
+  (2D Fantasy Dungeon, 2D Zombie pack 2, 2D HD Enemy pack 1, CharacterPack2) and new clip maps
+  `FD`, `Z2`, `Z2_CRAWL`, `CP2`. All 23 skins of the four lower dungeons are imported here; the
+  next three commits use them. Skins may now carry a layer `gain` (the pack already read it) so
+  the near-black CharacterPack2 figures read on a dark floor.
+- **Dungeon** `forgotten-hamlet` (tier 1, danger 1, den style, overgrown portal, colour
+  #A89A80): portal from Grey Wolves, Tuskback Boars and Bramble Bears (the wilds) at 15 in
+  1,000, and from realm elites from ring 1 at 5 in 1,000. Objective: relight two Cold Hearths
+  (new device `cold-hearth`).
+- **Enemies** (6 rows): Hollow Peasant (chases; a three-shot claw fan), Lost Militia (charges;
+  sword fans), Grave Hound (fast; single bites), Hollow Archer (keeps away; arrows and arrow
+  fans); miniboss The Constable (circles with sword fans and bone rings; at 50% stands with two
+  Lost Militia over the Bailiff's writs, telegraphed); boss The Hollow Bailiff (four phases:
+  cleaving fans and ember rings; at 75% still behind three guarded Hollow Peasants; at 45% a
+  shield inside counter-turning rings; at 20% charges with two Grave Hounds; enrage 240 s).
+  Hazard `bailiff-writ` (Writ of Seizure): a short pool that slows. No stagger meter and the
+  shield break gives no Exposed window: at danger 1 a flat Exposed bonus melted both bosses in
+  the boss test. The guarded adds stand at radius 3 (at 5 the solo knight could not reach them
+  in the den's rooms and timed out).
+- **Loot** (rows only; no existing odds touched): The Last Ballad's four pieces at 2 in 1,000
+  each (the design names Hamlet and Crownless Keep; the Keep keeps its 3), Broken Compass (6,
+  from the Bailiff) and Wanderer's Shroud (6, from the Constable), both in no dungeon before;
+  Forge Plan 25 (4).
+- **Blueprint 25**: Broken Compass from the Bailiff (10 kills, gold, 20 ingots, 20 essence,
+  Silver Ring of Speed, forge tier 2). `item::PLANS` 25, protocol 115.
+- **Feats**: Clear Forgotten Hamlet 25 times (Homecomer), Slay the Hollow Bailiff 50 times
+  (Debt Forgiven). Wayfarer 22.
+- **Tests**: `the_forgotten_hamlet_bosses_play_their_phases`; cast, loot-table and real-damage
+  tests (6 of 6 parties clear at level 3 in tier 1 gear, no deaths). Not in `class_bench.rs`.
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/` (23 new skins),
+`content/sprites/props/{dv-cold-hearth.png,dv-bailiff-writ.png,index.json}`, `art-src/vfx`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (115), `kernel/tests/{encounters,
+dungeon_runs}.rs`, `tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md,
+lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
+consolidated-requirements.md, roadmap.md, protocol.md (115), content-status.md,
+dungeon-branch-item-sources.md. Drop calculator rebuilt on the branch. Not merged; no release.
+
+## 33. Witchmire (phase 8, danger 6), 2026-12-15 (protocol 116, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 6 | Boss: Mother Malice. Poisonous coven wetland.
+Mechanics: Decoys, Curse, Hexed. Enemies: Mire Witch, Hexling, Rot Spider, Bog Familiar.
+Miniboss: Sister Rot."
+
+- **Dungeon** `witchmire` (tier 5, danger 6, den style, tide portal, colour #6A8A4A): portal
+  from Goblin Hexers, Gloomroot Witchdoctors and Toxic Zombies at 12 in 1,000, and from realm
+  elites from ring 6 at 5 in 1,000. Objective: three Hag's Totems (new device `hag-totem`).
+- **Enemies** (7 rows): Mire Witch (circles; hex bolts that Curse, spore rings), Hexling
+  (charges; claws), Rot Spider (chases; bile that Slows), Bog Familiar (keeps away; orbs and hex
+  rings); the decoy `malice-shade` (named Mother Malice, her skin, 40% of a minion's health);
+  miniboss Sister Rot (bile fans and spore rings; at 50% still with two Bog Familiars, cursing
+  rings and hex circles); boss Mother Malice (four phases: cursing hex fans; at 75% blinks among
+  three decoy shades over hex circles; at 45% a shield and a telegraphed orb that Hexes; at 20%
+  chases with two Rot Spiders; enrage 240 s; stagger). Hazard `hex-circle`: a pool that Curses.
+- **New shot** `bog-hex` (weaving path, the poison ball sprite).
+- **Loot** (rows only): The Hollow Coven's Witching Hour, False Idol, Coven Mother's Robe (4
+  each) and Binding Circle (3) (the design names Witchmire; the Hollow Fields keep their rows),
+  The Liar's Facet (8, from Malice) and The Living Tome (8, from Sister Rot), both in no dungeon
+  before; Forge Plan 26 (4).
+- **Blueprint 26**: The Liar's Facet from Malice (10 kills, gold, 25 ingots, 25 essence, Prism of
+  Lies, forge tier 2). `item::PLANS` 26, protocol 116.
+- **Feats**: Clear Witchmire 25 times (Hexbreaker), Slay Mother Malice 50 times (Unhexed).
+  Wayfarer 23.
+- **Tests**: `the_witchmire_bosses_play_their_phases`; cast, loot-table and real-damage tests
+  (5 of 6 parties clear at level 13 in tier 5 gear; the knight and paladin pair died early).
+- **Art note for Austin**: no spider exists in the packs; the Rot Spider is a crawling swamp
+  zombie until spider art turns up.
+
+Changed: `content/{enemies,world,items,shots}.json`, `content/sprites/props`, `art-src/vfx`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (116), `kernel/tests/{encounters,
+dungeon_runs}.rs`, `tools/import_vfx.py`; docs as for section 32. Not merged; no release.
+
+## 34. Bunker 17 (phase 8, danger 7), 2026-12-15 (protocol 117, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 7 | Boss: Commander Voss. Military installation.
+Mechanics: Crossfire, grenades, reinforcements. Enemies: Rifleman, Grenadier, Heavy Infantry,
+Combat Drone. Miniboss: Captain Mercer."
+
+- **Dungeon** `bunker-17` (tier 6, danger 7, fort style, ember portal, colour #8A8A5A): portal
+  from Zombie Soldiers, Renegade Soldiers and Bandit Shooters at 12 in 1,000, and from realm
+  elites from ring 7 at 5 in 1,000. Objective: three Signal Relays (new device `signal-relay`).
+- **Enemies** (6 rows): Rifleman (circles; single rounds and bursts), Grenadier (keeps away;
+  lobs a rock and drops a Grenade on its target), Heavy Infantry (slow, cannot be Slowed; spread
+  fire), Combat Drone (fast, circles; tracer rounds); miniboss Captain Mercer (a rotating
+  four-way crossfire and magnum fans; at 50% two counter-turning crossfires, telegraphed grenade
+  lobs, two Rifleman reinforcements, grenades on the target); boss Commander Voss (four phases:
+  magnum fans over a crossfire; at 75% still behind three guarded Riflemen with two crossfires
+  and grenades; at 45% charges with full-auto sprays behind a shield; at 20% both crossfires,
+  two Heavy Infantry and a telegraphed magnum that Dazes; enrage 240 s; stagger). Hazard
+  `frag-mark`: a grenade that bursts after a 1.5 s fuse and Dazes.
+- **New shot** `bunker-round` (12 tiles a second; the player rifle round is 24, too fast to
+  dodge in a crossfire).
+- **Loot** (rows only): The Black Division's Final Directive, Project Overkill and Black
+  Division Carrier (4 each; the design names Blacksite and Bunker 17), Command Insignia (6, from
+  Mercer), Legionbreaker (8, from Voss; The Iron Legion's sword, in no dungeon before; the
+  first pick, Order's End, is a retired item), Forge Plan 27 (4).
+- **Blueprint 27**: Legionbreaker from Voss (10 kills, gold, 25 ingots, 25 essence, Crusader
+  Sword, forge tier 2). `item::PLANS` 27, protocol 117.
+- **Feats**: Clear Bunker 17 25 times (Discharged), Slay Commander Voss 50 times (Mutineer).
+  Wayfarer 24.
+- **Tuning**: the first party runs lost the ranged four at the entrance in 20 s, so the four
+  regular enemies' damage came down 15% once (Rifleman 85/75, Grenadier 95 and 50, Heavy
+  Infantry 75, Drone 70); all six parties then cleared.
+- **Tests**: `the_bunker_17_bosses_play_their_phases`; cast, loot-table and real-damage tests.
+
+Changed: `content/{enemies,world,items,shots,skins}.json`, `content/sprites/chars/combat-drone`,
+`content/sprites/props`, `art-src/vfx`, `shared/src/item.rs` (PLANS), `protocol/src/lib.rs`
+(117), `kernel/tests/{encounters,dungeon_runs}.rs`, `tools/{import_small,import_vfx}.py`; docs as
+for section 32. Not merged; no release.
+
+## 35. Crimson Monastery (phase 8, danger 8), 2026-12-15 (protocol 118, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 8 | Boss: Lord Akatsume. Endless disciple war.
+Mechanics: Dashes, delayed slashes, Exposed. Enemies: Fallen Disciple, Ronin, Shadow Archer,
+Temple Guardian. Miniboss: The Head Disciple." The last of the missing danger levels: every
+level 1-20 now has a dungeon on the branch.
+
+- **Dungeon** `crimson-monastery` (tier 6, danger 8, keep style, ember portal, colour #B83A4A):
+  portal from Renegade Assassins, Renegade Casters and Skeleton Warriors at 12 in 1,000, and
+  from realm elites from ring 8 at 5 in 1,000. Objective: three Incense Altars (new device
+  `incense-altar`).
+- **Enemies** (6 rows): Fallen Disciple (dashes in; katana fans), Ronin (cuts and delayed
+  slashes), Shadow Archer (keeps away; arrow fans and shuriken rings), Temple Guardian (slow;
+  wide cleaves that Expose); miniboss The Head Disciple (dashes with katana fans and a
+  telegraphed delayed slash; at 50% blinks with two Fallen Disciples, shuriken rings and
+  Exposing slashes over Crimson Petals); boss Lord Akatsume (four phases: dashing cuts and a
+  telegraphed delayed slash that Exposes; at 75% still behind three guarded Ronin inside a ring
+  of delayed slashes; at 45% blinks behind a shield with doubled delayed slashes and shuriken;
+  at 20% dashes with Exposing fans and two Shadow Archers; enrage 240 s; stagger). Hazard
+  `crimson-petals`: a pool that Exposes.
+- **New shot** `crimson-cut` (starts at 1.5 tiles a second and speeds up by 24 a second: it
+  hangs, then whips forward).
+- **Loot** (rows only, all in no dungeon before): The Silent Moon's Moonless Blade, Falling Star
+  and Nightwalker Garb, The Exiled Shogun's Empty Sheath and Exile's Armor (4 each), Dishonor (8,
+  from Akatsume), Broken Crest and Eclipse Band (6 each, from the Head Disciple), Forge Plan 28 (4).
+- **Blueprint 28**: Dishonor from Akatsume (10 kills, gold, 25 ingots, 25 essence, Shadow Katana,
+  forge tier 2). `item::PLANS` 28, protocol 118.
+- **Feats**: Clear Crimson Monastery 25 times (Unbowed Disciple), Slay Lord Akatsume 50 times
+  (Masterless). Wayfarer 25.
+- **Tests**: `the_crimson_monastery_bosses_play_their_phases`; cast, loot-table and real-damage
+  tests.
+
+Changed: `content/{enemies,world,items,shots}.json`, `content/sprites/props`, `art-src/vfx`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (118), `kernel/tests/{encounters,
+dungeon_runs}.rs`, `tools/import_vfx.py`; docs as for section 32. Not merged; no release.
+
+## 36. Dungeon roadmap complete, 2026-12-15 (`dungeons/resume` branch)
+
+- Every danger level 1-20 has a dungeon: Forgotten Hamlet (1), Witchmire (6), Bunker 17 (7) and
+  Crimson Monastery (8) filled the last gaps (sections 32-35).
+- Art gap logged in `art-catalogue-2d-art.md`: no spider art, so the Rot Spider keeps the crawling
+  Swamp 09 zombie. Austin: "i dont know probably not if you didnt see one".
+- Next: integration with the balancing branch, which merges this branch first.

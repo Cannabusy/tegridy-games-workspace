@@ -3463,3 +3463,134 @@ uniques out of the general pool) and **S42** (candidate configuration and compar
 - **Tests**: `cargo test --release --workspace -j 2 --no-fail-fast`: 396 passed, 0 failed, 29
   ignored (long reports); `python tools/drop-calc/build.py --test`: 7 passed (both
   configurations, kill for kill). Audit package validation 22/22 once committed.
+
+## The Hollow Fields: the Hollow Harvester's own dungeon (2026-12-15, main chat, protocol 108, branch `dungeons/resume`)
+
+main-chat-work-log.md section 25. Eighth and last world event boss dungeon (Register 3 M5, now
+done): danger 9, opens only where the Hollow Harvester falls in Hollow Moon. Six new enemies,
+five on Austin's unused Herosmith zombies and knights (Thresh, the Last Reeve miniboss; the
+Hollow Harvester, Lord of the Last Sheaf boss), Harvest Lantern objective, grave-mist hazard,
+the Hollow Coven set and the Soulstone as loot, blueprint and Forge Plan 18 (`item::PLANS` 18),
+two feats. On the `dungeons/resume` branch (Austin's Protocol 107 directive, priority 5), not
+main. Protocol 108 here: if main moves past 107 first, renumber on merge.
+
+## Deadman's Crossing (danger 14) (2026-12-15, main chat, protocol 109, branch `dungeons/resume`)
+
+main-chat-work-log.md section 26. Austin's danger 14 dungeon: Marshal Graves's repeating
+frontier gunfight, source of the Sheriff's Last Lawman set. Six new enemies on six unused
+Herosmith skins (The Hangman miniboss, Marshal Graves boss), a new `ricochet-round` shot,
+Noon Bell objective and Dust Devil hazard, loot rows only, blueprint and Forge Plan 19
+(`item::PLANS` 19), two feats, Wayfarer at 16 dungeons. Cleared by 6 of 6 test parties. On the
+`dungeons/resume` branch, not main. Protocol 109 here: renumber on merge if main moves first.
+
+## Blacksite (danger 15) (2026-12-15, main chat, protocol 110, branch `dungeons/resume`)
+
+main-chat-work-log.md section 27. Austin's danger 15 dungeon: Director Zero's weaponized
+incursion, source of the Soldier's Black Division set. Six new enemies on six unused skins
+(Project Cerberus miniboss, Director Zero boss, an Assault Drone from the electric drone art), a
+new `railgun` shot, Override Terminal objective and Artillery Mark hazard, loot rows only (The
+Last Barricade left out: it is retired), blueprint and Forge Plan 20 (`item::PLANS` 20), two
+feats, Wayfarer at 17 dungeons. `tools/import_small.py` now replaces its skin rows in place.
+Cleared by 5 of 6 test parties. On the `dungeons/resume` branch, not main. Protocol 110 here:
+renumber on merge if main moves first.
+
+## Broken Hour (danger 16) (2026-12-15, main chat, protocol 111, branch `dungeons/resume`)
+
+main-chat-work-log.md section 28. Austin's danger 16 dungeon: the Timekeeper's fractured time,
+source of the Mage's Timekeeper set. Six new enemies on six unused skins (three Herosmith
+knights; Golem3, Beholder1 and Beholder3 from his small packs), new `hour-hand` (returning) and
+`second-surge` (accelerating) shots, Hour Seal objective and Stilled Moment hazard, loot rows
+only (Yesterday and Tomorrow now also drop here besides Rimefather's Hall), blueprint and Forge
+Plan 21 (`item::PLANS` 21), two feats, Wayfarer at 18 dungeons. Cleared by 5 of 6 test
+parties. On the `dungeons/resume` branch, not main. Protocol 111 here: renumber on merge.
+
+## Hollow Prison (danger 17) (2026-12-15, main chat, protocol 112, branch `dungeons/resume`)
+
+main-chat-work-log.md section 29. Austin's danger 17 dungeon: the Gatekeeper's containment of
+impossible things, source of the Summoner's Otherworldly Pact set. Six new enemies on six
+unused Demons skins (The Jailer miniboss, The Gatekeeper boss), Prison Seal objective and
+Binding Sigil hazard, guardians and a barrier phase, loot rows only, blueprint and Forge Plan 22
+(`item::PLANS` 22), two feats, Wayfarer at 19 dungeons. Cleared by 6 of 6 test parties. On the
+`dungeons/resume` branch, not main. Protocol 112 here: renumber on merge.
+
+## Reflection (danger 18) (2026-12-15, main chat, protocol 113, branch `dungeons/resume`)
+
+main-chat-work-log.md section 30. Austin's danger 18 dungeon: the False One's imperfect copies,
+source of the Rogue's Unseen set. Six new enemies on six unused skins in glassy tints
+(`import_art.py` rows now take `tint`), a returning `mirror-shard` shot, True Mirror objective
+and Glass Storm hazard, decoy and mirrored-ring phases, loot rows only, blueprint and Forge
+Plan 23 (`item::PLANS` 23), two feats, Wayfarer at 20 dungeons. Cleared by 5 of 6 test parties
+after one minion damage pass. On the `dungeons/resume` branch, not main. Protocol 113 here:
+renumber on merge.
+
+## Dungeon branch item source list (2026-12-15, main chat, branch `dungeons/resume`)
+
+Austin's Protocol 107 completion directive, section 12, asks the dungeon branch to register every
+new item's acquisition source for the section 4 register (owned by the audit thread).
+`docs/dungeon-branch-item-sources.md` lists every loot row the six branch dungeons add, the six
+new forge plan defs (659-664), and every other drop or forge source for the same item, with a
+proposed class. No signature unique appears in any branch loot row. Branch claims for merge:
+item defs 659-664, `item::PLANS` 18-23, protocol 108-113 (renumber on merge).
+
+## Uncreation (danger 19) (2026-12-15, main chat, protocol 114, branch `dungeons/resume`)
+
+main-chat-work-log.md section 31. Austin's danger 19 dungeon: the Unmaker erasing a world.
+Six new enemies on six unused Demons skins in violet tints, a curving `unmaking` shot, Reality
+Anchor objective, and a lasting Unmade Ground hazard that shrinks the arena as the fight goes
+on; loot rows only, blueprint and Forge Plan 24 (`item::PLANS` 24), two feats, Wayfarer at 21
+dungeons. Cleared by 5 of 6 test parties after one minion damage pass. With it the danger 14-19
+dungeons of the 2026-12-15 directive are built. Branch claims for merge: item defs 659-665,
+`item::PLANS` 18-24, protocol 108-114 (renumber on merge).
+
+## Forgotten Hamlet (danger 1) (2026-12-15, main chat, protocol 115, branch `dungeons/resume`)
+
+main-chat-work-log.md section 32. The first of the four missing lower danger levels (1, 6, 7, 8)
+the coordinator relayed a go for: the Hollow Bailiff's abandoned settlement, the starter dungeon.
+Six enemies on unused 2D Fantasy Dungeon and HD Enemy art (all 23 lower-dungeon skins imported in
+this commit), aimed fans and rings, two Cold Hearths to relight, the Bailiff's Writs of Seizure
+(slowing pools); no stagger meter and no shield-break punish window at danger 1. Loot rows only
+(The Last Ballad at 2 in 1,000 each beside Crownless Keep's 3; Broken Compass and Wanderer's Shroud,
+in no dungeon before), blueprint and Forge Plan 25 (`item::PLANS` 25), two feats, Wayfarer 22.
+6 of 6 test parties clear at level 3 in tier 1 gear. Branch claims for merge: item defs 659-666,
+`item::PLANS` 18-25, protocol 108-115 (renumber on merge).
+
+## Witchmire (danger 6) (2026-12-15, main chat, protocol 116, branch `dungeons/resume`)
+
+main-chat-work-log.md section 33. Mother Malice's coven wetland: decoys (three shades of Malice
+that wear her skin and fall in a few hits), Cursed from hex bolts and hex circles, and a
+telegraphed orb that Hexes (turns the target into a creature for 1.5 s). Six enemies on 2D Zombie
+pack 2 swamp bodies and Fantasy Dungeon Enemy 2, a weaving `bog-hex` shot, three Hag's Totems.
+Loot rows only (The Hollow Coven at 4 in 1,000 beside the Hollow Fields' 5; The Liar's Facet and
+The Living Tome, in no dungeon before), blueprint and Forge Plan 26, two feats, Wayfarer 23. 5 of
+6 test parties clear at level 13 in tier 5 gear. Branch claims: item defs 659-667, `item::PLANS`
+18-26, protocol 108-116.
+
+## Bunker 17 (danger 7) (2026-12-15, main chat, protocol 117, branch `dungeons/resume`)
+
+main-chat-work-log.md section 34. Commander Voss's military installation: crossfire (rotating
+four-way rifle lanes, two turning against each other), grenades (lobbed rocks and Grenade pools
+that land on the target after a fuse and Daze), reinforcements (Riflemen, then Heavy Infantry).
+Six enemies on 2D Zombie pack 2 soldiers and the mine drone, a slower `bunker-round` for enemies,
+three Signal Relays. Loot rows only (The Black Division at 4 in 1,000 beside Blacksite's 6;
+Command Insignia from Captain Mercer at 6; Legionbreaker of The Iron Legion, in no dungeon
+before), blueprint and
+Forge Plan 27, two feats, Wayfarer 24. Branch claims: item defs 659-668, `item::PLANS` 18-27,
+protocol 108-117.
+
+## Crimson Monastery (danger 8) (2026-12-15, main chat, protocol 118, branch `dungeons/resume`)
+
+main-chat-work-log.md section 35. Lord Akatsume's endless disciple war: dashes (charging
+disciples and boss), delayed slashes (a new `crimson-cut` that hangs in the air, then whips
+forward, most of them telegraphed), Exposed (cuts, cleaves and Crimson Petals pools). Six enemies
+on CharacterPack2 heroes lifted with a layer gain, three Incense Altars. Loot rows only (The
+Silent Moon and The Exiled Shogun, in no dungeon before), blueprint and Forge Plan 28, two feats,
+Wayfarer 25. With it every danger level 1-20 has a dungeon on the branch. Branch claims: item
+defs 659-669, `item::PLANS` 18-28, protocol 108-118 (renumber on merge).
+
+## Dungeon roadmap complete; art gap logged (2026-12-15, main chat, branch `dungeons/resume`)
+
+Every danger level 1-20 has a dungeon on the branch (tierless dungeons read their tier as
+danger). Branch claims for the merge: item defs 659-669, `item::PLANS` 18-28, protocol 108-118;
+the balancing branch (`balancing/p107-review`) merges this branch first. Art gap to revisit: no
+spider art exists, so the Rot Spider (Witchmire) stays Swamp 09 on its crawl clips; Austin
+(2026-12-15) probably has none either. Not merged; no release.

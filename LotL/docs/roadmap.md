@@ -265,7 +265,15 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
 3. Measurement tools and audit data for the 20 classes: **done (S32)**,
    [class-benchmarks.md](class-benchmarks.md).
 4. Global Market design doc: **written (S31)**, [cross-world-market-requirements.md](cross-world-market-requirements.md); not built.
-5. Dungeon work: resumes on branch `dungeons/resume`, cut from main after 1-4.
+5. Dungeon work: resumes on branch `dungeons/resume`, cut from main after 1-4. On the branch
+   so far: The Hollow Fields (the last world event boss dungeon, protocol 108), Deadman's
+   Crossing (danger 14, protocol 109), Blacksite (danger 15, protocol 110) and Broken Hour
+   (danger 16, protocol 111) Hollow Prison (danger 17, protocol 112), Reflection (danger
+   18, protocol 113) and Uncreation (danger 19, protocol 114); the danger 14-19 ladder is built
+   (main-chat-work-log.md sections 25-31). Then the missing lower levels: Forgotten Hamlet
+   (danger 1, protocol 115, section 32) Witchmire (danger 6, protocol 116, section 33) and Bunker 17 (danger 7, protocol 117,
+   section 34) and Crimson Monastery (danger 8, protocol 118, section 35): every danger level
+   1-20 has a dungeon on the branch.
 6. Completion review section 10, combat investigation (no rebalance): **measured (S40)**,
    [combat-investigation.md](combat-investigation.md). Found: piercing re-hit bug, Riftreaver
    shot count for the Death Knight, guarded adds possibly placed out of reach; Druid melee forms,
