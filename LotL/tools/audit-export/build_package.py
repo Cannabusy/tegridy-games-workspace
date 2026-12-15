@@ -232,7 +232,7 @@ def main():
                 "def_id": row["def_id"], "item_key": row["key"], "item_name": row["name"],
                 "roll_type": "independent per row", "per_1000": per, "probability": per / 1000,
                 "probability_formula": "min(per_1000 x loot_rate/100 x server_loot_boost/100, 1000) / 1000",
-                "quantity": 1, "rarity": "Common (plain, unenchanted: item::def_gear)", "affected_by_loot_rate": True, "affected_by_server_loot_boost": True,
+                "quantity": 1, "rarity": row.get("finish_live", "plain"), "rarity_candidate": row.get("finish_candidate"), "affected_by_loot_rate": True, "affected_by_server_loot_boost": True,
                 "character_mode_category": it and it.get("loot_category"), "requirements": "inside an opened instance of this dungeon; the killer and every looter roll it separately",
                 "item_retired": bool(it and it["retired"]),
                 "status": "implemented" if it else "BROKEN: item does not resolve",
@@ -249,7 +249,7 @@ def main():
                 "realm_elites": d["realm_elites"], "key_item": key and {"def_id": key["def_id"], "name": key["name"], "shop_price": key.get("shop_price"), "reference_price": key.get("reference_price")},
                 "in_world": d["in_world"], "event": d["event"], "legendary": d["legendary"], "next_stage": d["next"],
             },
-            "own_loot_table": rows, "proof_status": d["proof_status"], "raw_content": {k: v for k, v in raw_by_id.get(d["id"], {}).items() if k != "loot"},
+            "own_loot_table": rows, "loot_rule": d.get("loot_rule"), "boss_loot_rules": d.get("boss_loot_rules", []), "rewards_by_config": d.get("rewards_by_config", []), "proof_status": d["proof_status"], "raw_content": {k: v for k, v in raw_by_id.get(d["id"], {}).items() if k != "loot"},
             "status": "implemented",
         })
 
@@ -272,6 +272,8 @@ def main():
     loot_tables = {
         "units": "per_1000 = chance in a thousand kills; per_10000 likewise; *_pct = percent; probability = 0..1. All rolls are per looter per kill.",
         "rules": C["loot_rules_code"],
+        "configurations": C["loot_config"]["configurations"],
+        "configurations_note": "live is what every world runs; candidate is experimental (S42), off unless the server is started with --loot-candidate; loot_live_vs_candidate_exact.json and docs/loot-candidate-comparison.md compare them",
         "realm_rings": realm_tables,
         "dungeon_tables": loot_rows,
         "event_and_final_bosses": {
@@ -465,6 +467,10 @@ def main():
     dump(pkg / "price_tables.json", C["price_tables_code"])
     dump(pkg / "reachable_by_rolls.json", C["reachable_by_rolls"])
     (pkg / "combat_benchmarks.csv").write_text(C["combat_benchmarks"], encoding="utf-8")
+    # The Untiered source register (S38) and the live/candidate comparison (S42), as generated.
+    for f in ("untiered_source_register.csv", "untiered_source_register.json", "untiered_source_register.md", "loot_live_vs_candidate_exact.json"):
+        shutil.copy(code / f, pkg / f)
+    shutil.copy(LOTL / "docs" / "loot-candidate-comparison.md", pkg / "loot_candidate_comparison.md")
 
     manual = HERE / "manual"
     for f in ["gold_sources.json", "gold_sinks.json", "market_config.json", "death_rules.json", "events.json", "missions.json", "achievements.json", "progression.json", "store_config.json", "infrastructure.json", "encounter_benchmarks.csv"]:
@@ -697,6 +703,13 @@ def main():
     check("Every set piece can be obtained", not setsrc, f"{len(setsrc)} set pieces with no source", setsrc)
     nowear = [f"{x['def_id']} {x['name']}" for x in items if x["slot"] in ("weapon", "ability", "armor", "ring") and not x["retired"] and not x["compatible_classes"]]
     check("Every non-retired gear item fits at least one playable class", not nowear, f"{len(nowear)}", nowear)
+    reg = load(code / "untiered_source_register.json")
+    reg_rows = reg["items"] if isinstance(reg, dict) else reg
+    ut_defs = {x["def_id"] for x in items if x.get("untiered") and not x.get("retired")}
+    missing_reg = sorted(ut_defs - {r["def_id"] for r in reg_rows})
+    check("The Untiered source register lists every Untiered item", not missing_reg, f"{len(reg_rows)} rows", missing_reg)
+    sig_in_pool = [r["key"] for r in reg_rows if r.get("signature") and r.get("general_share_now", 0)]
+    check("No signature unique is in the general Untiered pool", not sig_in_pool, f"{sum(1 for r in reg_rows if r.get('signature'))} signature uniques", sig_in_pool)
     playable = C["classes"]["playable_ids"]
     check("Class count", len(playable) == 20, f"{C['code_versions']['class_count_defined']} classes defined, {len(playable)} playable (2 retired families kept for old saves). The brief's '20 player classes' matches the playable count.")
     badrw = []

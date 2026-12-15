@@ -267,6 +267,25 @@ fn tiles(fx: i64) -> f64 {
     fx as f64 / ONE as f64
 }
 
+/// A dungeon table row's finish as configuration `c` resolves it (`LootConfig::row_finish`); a
+/// row with a pool resolves per item drawn, so its words say so.
+fn row_finish(c: &lw_shared::loot::LootConfig, pools: &[lw_shared::loot::Pool], d: &lw_shared::dungeon::DungeonDef, l: &lw_shared::dungeon::Loot) -> String {
+    match l.pool {
+        Some(p) => format!("per item drawn from the pool (pool finish {})", lw_shared::loot::finish_words(pools[p as usize].finish)),
+        None => lw_shared::loot::finish_words(c.row_finish(d, l, None, l.def)),
+    }
+}
+
+/// A dungeon's or boss's own loot rule (`loot::LootRule`): each field null when not set.
+fn rule_j(r: &lw_shared::loot::LootRule) -> J {
+    obj! {
+        "chances_by" => r.chances_by.map(|s| s.name()),
+        "gear_tier_by" => r.gear_tier_by.map(|s| s.name()),
+        "gear_finish" => r.gear.map(|g| lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(g.q, g.e))),
+        "loot_finish" => r.rows.map(lw_shared::loot::finish_words),
+    }
+}
+
 /// The level-20 stats a class reaches on an average roll (its caps), as the benchmark's
 /// reference character: no gear stats, no prestige, no elixirs.
 fn ref_stats(c: u8) -> [u16; STAT_COUNT] {
@@ -562,6 +581,7 @@ fn main() {
             "ability" => ability_j(&d.ability),
             "ability_styles" => J::A(styles),
             "untiered_items_for_class" => item::ut_for(c).len(),
+            "general_untiered_pool_size" => item::ut_pool(c).len(),
         });
     }
     out.put(
@@ -979,7 +999,17 @@ fn main() {
                 "dropped_by" => J::A(d.dropped_by.iter().map(|&k| J::from(mid(k))).collect()), "drop_per_1000" => d.drop_per_1000,
                 "realm_elites" => d.realm_elites.map(|(r, p)| obj!{"from_ring" => r, "per_1000" => p}), "event" => d.event, "in_world" => d.in_world,
                 "legendary" => d.legendary, "next" => d.next.map(|n| content.dungeons[n as usize].id.clone()), "status_code" => d.status, "proof_status" => lw_shared::report::STATUS[(d.status as usize).min(7)],
-                "loot" => J::A(d.loot.iter().map(|l| obj!{"from" => mid(l.from), "def_id" => l.def, "key" => item::def_key(l.def), "name" => item::item(item::def_gear(l.def)).map(|x| x.name()), "per_1000" => l.per_1000, "finish" => format!("{:?}", l.finish), "pool" => l.pool.map(|p| content.pools[p as usize].id.clone())}).collect()),
+                "loot" => J::A(d.loot.iter().map(|l| obj!{"from" => mid(l.from), "def_id" => l.def, "key" => item::def_key(l.def), "name" => item::item(item::def_gear(l.def)).map(|x| x.name()), "per_1000" => l.per_1000, "finish" => lw_shared::loot::finish_words(l.finish), "finish_live" => row_finish(&lw_shared::loot::LIVE, &content.pools, d, l), "finish_candidate" => row_finish(&lw_shared::loot::CANDIDATE, &content.pools, d, l), "pool" => l.pool.map(|p| content.pools[p as usize].id.clone())}).collect()),
+                "loot_rule" => rule_j(&d.rule),
+                "boss_loot_rules" => J::A(d.boss_rules.iter().map(|(k, r)| obj!{"enemy" => mid(*k), "rule" => rule_j(r)}).collect()),
+                "rewards_by_config" => J::A(lw_shared::loot::CONFIGS.iter().map(|c| {
+                    let one = |kind: u16, boss: bool| {
+                        let r = c.kill_rules(Some(d), kind, boss, d.tier, d.danger.max(d.tier));
+                        let (g, p) = c.ring_bp(r.ring);
+                        obj!{"ring_row" => r.ring, "gear_tier_by_danger" => r.gear_danger, "ordinary_gear_bp" => if boss { J::Null } else { J::from(g) }, "ordinary_potion_bp" => if boss { J::Null } else { J::from(p) }, "gear_finish" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e))}
+                    };
+                    obj!{"config" => c.id, "monsters" => one(d.minion, false), "boss" => one(d.boss, true)}
+                }).collect()),
             }
         })
         .collect();
@@ -1127,7 +1157,31 @@ fn main() {
         }
         seen.into_iter().filter(|(_, n)| *n > 1).map(|(d, n)| obj! {"def_id" => d, "key" => item::def_key(d), "name" => item::item(item::def_gear(d)).map(|x| x.name()), "times_listed_before" => n}).collect::<Vec<_>>()
     }).collect();
-    let pools_j: Vec<J> = content.pools.iter().map(|p| obj! {"id" => p.id.clone(), "kind" => lw_shared::loot::pool_kind_name(p.kind), "finish" => format!("{:?}", p.finish), "entries" => J::A(p.entries.iter().map(|&(d, w)| obj!{"key" => item::def_key(d), "weight" => w, "p" => w as f64 / p.total_weight().max(1) as f64}).collect())}).collect();
+    // The six signature uniques out of the general pool (S38): the de-duplicated pool before
+    // (`item::ut_for`) against the pool now (`item::ut_pool`).
+    let now = share(&|k| item::ut_pool(k).into_iter().map(|(g, _)| g).collect());
+    let mut moved: Vec<(u32, f64, f64)> = new.iter().map(|(&d, &a)| (d, a, now.get(&d).copied().unwrap_or(0.0))).filter(|c| (c.1 - c.2).abs() > 1e-12).collect();
+    moved.sort_by(|a, b| (b.1 - b.2).abs().partial_cmp(&(a.1 - a.2).abs()).unwrap().then(a.0.cmp(&b.0)));
+    let odds = lw_kernel::sources::general_pool_odds();
+    let configs_j: Vec<J> = lw_shared::loot::CONFIGS.iter().map(|c| {
+        let gf = |g: lw_shared::loot::GearFinish| lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(g.q, g.e));
+        let r = &c.rows;
+        obj! {
+            "id" => c.id, "name" => c.name,
+            "in_the_game" => if c.id == "live" { "yes: every world runs it" } else { "no: only a server started with --loot-candidate (off by default); for tests, the drop calculator and comparison" },
+            "rings" => J::A((1..=lw_shared::loot::RING_COUNT as u8).map(|t| { let (g, p) = c.ring_bp(t); obj!{"ring" => t, "ordinary_gear_bp" => g, "ordinary_potion_bp" => p} }).collect()),
+            "chances_by" => c.chances_by.name(), "gear_tier_by" => c.gear_tier_by.name(),
+            "realm_gear" => gf(c.realm_gear), "dungeon_gear" => gf(c.dungeon_gear), "boss_gear" => gf(c.boss_gear),
+            "table_rows_by_kind" => obj!{"tiered" => lw_shared::loot::finish_words(r.tiered), "untiered" => lw_shared::loot::finish_words(r.untiered), "set" => lw_shared::loot::finish_words(r.set), "signature" => lw_shared::loot::finish_words(r.signature), "megarare" => lw_shared::loot::finish_words(r.megarare), "seasonal" => lw_shared::loot::finish_words(r.seasonal), "consumable" => lw_shared::loot::finish_words(r.consumable)},
+            "items_set_one_by_one" => J::A(c.items.iter().map(|(k, f)| obj!{"key" => *k, "finish" => lw_shared::loot::finish_words(*f)}).collect()),
+        }
+    }).collect();
+    let pools_j: Vec<J> = content.pools.iter().map(|p| obj! {"id" => p.id.clone(), "kind" => lw_shared::loot::pool_kind_name(p.kind), "finish" => lw_shared::loot::finish_words(p.finish), "entries" => J::A(p.entries.iter().map(|&(d, w)| obj!{"key" => item::def_key(d), "weight" => w, "p" => w as f64 / p.total_weight().max(1) as f64}).collect())}).collect();
+    // The Untiered source register (S38), generated from code and content.
+    let reg = lw_kernel::sources::untiered_register(&content);
+    out.put_text("untiered_source_register.csv", lw_kernel::sources::register_csv(&reg));
+    out.put_text("untiered_source_register.json", lw_kernel::sources::register_json(&reg));
+    out.put_text("untiered_source_register.md", lw_kernel::sources::register_markdown(&reg));
     out.put(
         "loot_config.json",
         obj! {
@@ -1137,7 +1191,15 @@ fn main() {
             "rings" => J::A(rings_j),
             "quality_profiles" => J::A(quality_j),
             "enchant_eligibility" => J::A(lw_shared::loot::ENCHANTS.iter().map(|(n, _)| J::from(*n)).collect()),
-            "dungeon_row_finish_default" => "plain (Common, no enchantments): every row in the pack today",
+            "dungeon_row_finish_default" => "auto: a row that says nothing is finished by the boss's rule, the dungeon's rule, its pool, then the running configuration's profile for what the item is (loot::LootConfig::row_finish); live: plain (Common, no enchantments), as every row always was",
+            "configurations" => J::A(configs_j),
+            "signature_uniques_out_of_general_pool" => obj!{
+                "what" => "S38 (2026-12-15): the six signature uniques are assigned boss-exclusive (acquisition::ASSIGNED) and no longer drawn from the general Untiered pool; their own boss table rows (and Event Horizon's plan recipe) are unchanged. Every other item's share of a general-pool draw rises by the same factor within its class pool.",
+                "uniques" => J::A(lw_shared::acquisition::ASSIGNED.iter().map(|a| obj!{"key" => a.key, "class" => lw_shared::acquisition::acq_name(a.class), "why" => a.why}).collect()),
+                "general_pool_draw_chances" => J::A(odds.iter().map(|(n, p)| obj!{"where" => *n, "per_kill" => *p}).collect()),
+                "share_of_general_pool_draws_before_and_after" => J::A(moved.iter().map(|&(d, a, b)| obj!{"def_id" => d, "key" => item::def_key(d), "name" => item::item(item::def_gear(d)).map(|x| x.name()), "before" => a, "after" => b, "per_kill_before_and_after" => J::A(odds.iter().map(|(n, p)| obj!{"where" => *n, "before" => a * p, "after" => b * p}).collect())}).collect()),
+                "method" => "exact: each class equally likely as the killer; the killer's class 3 times in 5, else any playable class; uniform within the class's pool (item::drop_untiered)",
+            },
             "pool_kinds" => J::A(lw_shared::loot::POOL_KINDS.iter().map(|(n, _)| J::from(*n)).collect()),
             "general_untiered_pool" => obj!{"source" => "item::ut_pool (code)", "weights" => "every item weight 1", "sizes_by_class" => J::A(lw_shared::class::PLAYABLE.iter().map(|&k| obj!{"class" => lw_shared::class::class(k).name, "items" => item::ut_pool(k).len(), "items_before_correction" => before(k).len()}).collect())},
             "content_pools" => J::A(pools_j),
@@ -1148,6 +1210,44 @@ fn main() {
                 "share_of_untiered_drops_before_and_after" => J::A(changed.iter().filter(|c| (c.1 - c.2).abs() > 1e-12).map(|&(d, a, b)| obj!{"key" => item::def_key(d), "name" => item::item(item::def_gear(d)).map(|x| x.name()), "before" => a, "after" => b}).collect()),
                 "method" => "exact: each class equally likely as the killer; the killer's class 3 times in 5, else any playable class; uniform within the class's pool",
             },
+        },
+    );
+    // Live against candidate, exact (S42): what each configuration gives a kill where the
+    // chance is closed-form. The measured comparison is class_benchmarks/loot_live_vs_candidate*.csv
+    // (crates/kernel/tests/class_bench.rs loot_live_vs_candidate) and docs/loot-candidate-comparison.md.
+    let dungeon_knob = tn::KNOBS[tn::DUNGEON_LOOT].def as u32;
+    let rarity = |q: lw_shared::loot::Quality| -> J {
+        let mut p = [0.0f64; 5];
+        let mut reach = 1.0;
+        for r in q.least as usize..4 {
+            p[r] = reach * (1.0 - q.odds[r] as f64 / 100.0);
+            reach *= q.odds[r] as f64 / 100.0;
+        }
+        p[4] = reach;
+        J::A(p.iter().map(|&x| J::from(x)).collect())
+    };
+    let cmp_j: Vec<J> = lw_shared::loot::CONFIGS.iter().map(|c| {
+        let realm: Vec<J> = (1..=cfg::MAX_TIER).map(|d| {
+            let r = c.kill_rules(None, 0, false, d, d);
+            let (g, p) = c.ring_bp(r.ring);
+            obj!{"danger" => d, "ring_row" => r.ring, "gear_per_10000" => lw_shared::loot::chance_per_10000(g, 100, 100, 100, 100).min(10_000), "gear_per_10000_max_loot_build" => lw_shared::loot::chance_per_10000(g, 100, 100 + 4 * item::LOOT_ENCHANT_MAX as u32 + item::LOOT_BOOST_PCT, 100, 100).min(10_000), "potion_per_10000" => lw_shared::loot::chance_per_10000(p, 100, 100, 100, 100).min(10_000), "gear_tier_by_danger" => r.gear_danger, "gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e)), "rarity_distribution" => rarity(r.gear.q)}
+        }).collect();
+        let dungeons: Vec<J> = content.dungeons.iter().filter(|d| !d.legendary).map(|d| {
+            let r = c.kill_rules(Some(d), d.minion, false, d.tier, d.danger.max(d.tier));
+            let b = c.kill_rules(Some(d), d.boss, true, d.tier, d.danger.max(d.tier));
+            let (g, p) = c.ring_bp(r.ring);
+            obj!{"dungeon" => d.id.clone(), "tier" => d.tier, "danger" => d.danger.max(d.tier), "ring_row" => r.ring, "monster_gear_per_10000" => lw_shared::loot::chance_per_10000(g, dungeon_knob, 100, 100, 100).min(10_000), "monster_potion_per_10000" => lw_shared::loot::chance_per_10000(p, dungeon_knob, 100, 100, 100).min(10_000), "monster_gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(r.gear.q, r.gear.e)), "monster_rarity_distribution" => rarity(r.gear.q), "boss_gear_profile" => lw_shared::loot::finish_words(lw_shared::loot::Finish::Rolled(b.gear.q, b.gear.e)), "boss_rarity_distribution" => rarity(b.gear.q),
+                "table_rows" => J::A(d.loot.iter().map(|l| obj!{"from" => content.monsters.get(l.from as usize).map(|m| m.id.clone()), "key" => item::def_key(l.def), "per_1000" => l.per_1000, "finish" => row_finish(c, &content.pools, d, l)}).collect())}
+        }).collect();
+        obj!{"config" => c.id, "realm" => J::A(realm), "dungeons" => J::A(dungeons)}
+    }).collect();
+    out.put(
+        "loot_live_vs_candidate_exact.json",
+        obj! {
+            "what" => "Exact per-kill chances under each loot configuration (loot::CONFIGS): realm danger 1-20 (an ordinary monster) and every non-legendary dungeon (its ordinary monsters, with the Dungeon loot knob at its default, and its boss's gear profile). Per 10,000 kills, before the character mode; no Fortunate and no Elixir of Fortune unless the field says max_loot_build (Fortunate IV on four items, 40%, and an Elixir of Fortune, 15%). Table rows' chances are the same under every configuration; only their finish differs.",
+            "dungeon_loot_knob_pct" => dungeon_knob,
+            "configs" => J::A(cmp_j),
+            "measured" => "class_benchmarks/loot_live_vs_candidate.csv and _hourly.csv when the package is built with --bench; docs/loot-candidate-comparison.md",
         },
     );
 }
