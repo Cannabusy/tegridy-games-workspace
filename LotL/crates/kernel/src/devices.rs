@@ -43,6 +43,9 @@ pub struct Device {
     pub heading: Angle,
     /// The last enemy bullets that struck it, so one bullet hurts it once.
     pub struck: [u32; 2],
+    /// Contagion (`set::Proc::spreads`): how many times what placed it had spread before
+    /// it (0: not a spreading device).
+    pub gen: u8,
     /// False: a free slot.
     pub live: bool,
 }
@@ -140,7 +143,7 @@ impl World {
         let slot = match self.devices.iter().position(|d| !d.live) {
             Some(i) => i,
             None if self.devices.len() < MAX_DEVICES => {
-                self.devices.push(Device { kind: 0, owner: NONE, foe: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, heading: 0, struck: [0; 2], live: false });
+                self.devices.push(Device { kind: 0, owner: NONE, foe: NONE, pos: to, from, to, born: 0, hp: 0, power: 0, gear: 0, fire_cd: 0, heading: 0, struck: [0; 2], gen: 0, live: false });
                 self.devices.len() - 1
             }
             None => return None,
@@ -149,7 +152,7 @@ impl World {
         let summon = self.chars.get(owner as usize).filter(|_| def.motion == FOLLOW || def.fire.is_some()).map_or(0, |c| c.set_fx[crate::set::FX_SUMMON] as i64);
         let power = (power as i64 * (100 + summon) / 100) as i32;
         let thrown = def.motion == THROWN || def.motion == SEEK;
-        self.devices[slot] = Device { kind, owner, foe: NONE, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], live: true };
+        self.devices[slot] = Device { kind, owner, foe: NONE, pos: if thrown { from } else { to }, from, to, born: self.tick, hp: def.hp as i32, power, gear, fire_cd: def.fire.map_or(0, |f| f.period / 2), heading: aim, struck: [0; 2], gen: 0, live: true };
         Some(slot as u32)
     }
 
@@ -300,7 +303,7 @@ impl World {
             // The ring clients draw for a heal.
             self.new_volleys.push(Volley { origin: pos, start: tick, base: 0, spread: 0, count: 0, shot: 0, dmg: 0, owner: d.owner, hostile: false, live: 0, flags: V_EVENT | V_HEAL | V_DEVICE, stun: 0, life: 10, far: 0, pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0) });
         }
-        if p.dmg_pct > 0 || p.enemy.0 != u8::MAX {
+        if p.dmg_pct > 0 || p.enemy.0 != u8::MAX || p.enemy2.0 != u8::MAX || p.pull_x10 > 0 {
             let dmg = (d.power as i64 * p.dmg_pct as i64 / 100) as i32;
             let (content, mons) = (self.content.clone(), &self.monsters);
             let mut near = [NONE; 48];
@@ -313,18 +316,57 @@ impl World {
                 }
             });
             for &id in near.iter().filter(|&&n| n != NONE) {
-                if p.dmg_pct > 0 {
-                    self.by_device = true;
-                    self.hurt_monster(id, d.owner, dmg.max(1), 0, false);
-                    self.by_device = false;
+                // Drawn in first (a singularity), so its damage lands where it pulled them.
+                if p.pull_x10 > 0 && self.monsters[id as usize].respawn_at == 0 && !self.content.monster(self.monsters[id as usize].kind).boss {
+                    self.pull_monster(id, pos, p.pull_x10 as Fx * ONE / 10);
                 }
-                if p.enemy.0 != u8::MAX && self.monsters[id as usize].respawn_at == 0 {
-                    self.dot_from = (dmg.max(1), d.owner);
-                    self.inflict_monster(id, p.enemy.0, p.enemy.1 as u32);
-                    self.support(d.owner, SUPPORT_DEBUFF);
+                // A spreading device (contagion) infects before it hurts, so what it kills
+                // falls infected and passes it on; any other device hurts first, as always.
+                let infect_first = d.gen > 0;
+                if p.dmg_pct > 0 && !infect_first {
+                    self.device_hurt(id, d, dmg);
+                }
+                let boss = self.content.monster(self.monsters[id as usize].kind).boss;
+                for (k, (which, x10)) in [p.enemy, p.enemy2].into_iter().enumerate() {
+                    if which != u8::MAX && self.monsters[id as usize].respawn_at == 0 && !(k == 0 && boss && p.spare_bosses) {
+                        (self.dot_from, self.dot_gen) = ((dmg.max(1), d.owner), d.gen);
+                        self.inflict_monster(id, which, x10 as u32);
+                        self.support(d.owner, SUPPORT_DEBUFF);
+                    }
+                }
+                if p.dmg_pct > 0 && infect_first && self.monsters[id as usize].respawn_at == 0 {
+                    self.device_hurt(id, d, dmg);
                 }
             }
         }
+    }
+
+    /// A device's pulse hurting monster `id`: its owner's damage, marked as a device's.
+    fn device_hurt(&mut self, id: u32, d: &Device, dmg: i32) {
+        (self.by_device, self.kill_gen) = (true, d.gen);
+        self.hurt_monster(id, d.owner, dmg.max(1), 0, false);
+        (self.by_device, self.kill_gen) = (false, 0);
+    }
+
+    /// Draw monster `id` up to `by` toward `to` (never past it), a quarter tile at a time,
+    /// stopping at a wall.
+    pub(super) fn pull_monster(&mut self, id: u32, to: V2, by: Fx) {
+        self.wake(id);
+        let m = self.monsters[id as usize];
+        let (aim, mut left) = (m.pos.angle_to(to), by);
+        let mut at = m.pos;
+        while left > 0 {
+            let stride = left.min(ONE / 4);
+            if at.dist2(to) <= sq(stride) {
+                break;
+            }
+            let next = at.step(aim, stride as i64);
+            if terrain::blocked(self.terrain.at(next)) {
+                break;
+            }
+            (at, left) = (next, left - stride);
+        }
+        self.monsters[id as usize].pos = at;
     }
 
     /// The nearest living monster a device at `pos` can see within `range`; for a hazard

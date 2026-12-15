@@ -290,7 +290,12 @@ pub struct Character {
     /// Weapon damage its worn sets add, in percent (`set.rs`), and how many times its set's
     /// proc has been counted toward its next firing. Both follow from what is worn.
     pub set_dmg: i16,
-    pub set_count: [u8; 4],
+    pub set_count: [u8; crate::set::ON_COUNT],
+    /// Procs with an internal cooldown (`set::Proc::cooldown_ticks`): the worn piece whose
+    /// proc it is, and the tick it may fire again. A few at most are ever worn.
+    pub proc_ready: [(item::DefId, u32); 4],
+    /// Mana spent on abilities toward the next mana proc (`set::ON_MANA`).
+    pub mana_spent: u32,
     /// A worn set answers the wearer's attacks (`set::ON_ATTACK`), kept by `recompute`.
     pub set_attack: bool,
     /// Item effects its worn sets give (`set::FX_NAMES`).
@@ -334,6 +339,25 @@ pub struct Character {
 }
 
 impl Character {
+    /// Whether a worn piece's proc may fire now, by its internal cooldown; if it may, the
+    /// cooldown starts. A proc without one always may.
+    pub fn proc_gate(&mut self, p: &crate::set::Proc, piece: item::DefId, tick: u32) -> bool {
+        if p.cooldown_ticks == 0 {
+            return true;
+        }
+        let slot = match self.proc_ready.iter().position(|e| e.0 == piece) {
+            Some(i) => i,
+            // A piece not seen yet takes the slot that is free, or the one that is ready soonest.
+            None => self.proc_ready.iter().enumerate().min_by_key(|(_, e)| (e.0 != 0, e.1)).map_or(0, |(i, _)| i),
+        };
+        let e = &mut self.proc_ready[slot];
+        if e.0 == piece && tick < e.1 {
+            return false;
+        }
+        *e = (piece, tick + p.cooldown_ticks as u32);
+        true
+    }
+
     /// Loot drop rate in per cent (100 = normal): Fortunate enchantments (`item::LOOT_ENCHANT_MAX`
     /// a piece) plus an Elixir of Fortune while it lasts.
     pub fn loot_pct(&self) -> u32 {
@@ -665,9 +689,12 @@ impl Character {
         for (o, v) in self.set_fx.iter_mut().zip(sets.fx) {
             *o = v.clamp(0, 1000) as i16;
         }
-        for on in 0..4 {
+        for on in 0..crate::set::ON_COUNT {
             if !sets.procs.iter().any(|p| p.0.on as usize == on) {
                 self.set_count[on] = 0;
+                if on == crate::set::ON_MANA as usize {
+                    self.mana_spent = 0;
+                }
             }
         }
         self.set_attack = sets.procs.iter().any(|p| p.0.on == crate::set::ON_ATTACK);
@@ -849,6 +876,9 @@ pub struct Monster {
     /// The last draining cast that took health from it (a volley's key): one cast counts an
     /// enemy once, however many of its bullets strike it.
     pub leeched: u32,
+    /// Contagion (`set::Proc::spreads`): how many times the poison it carries has spread
+    /// before it (0: it did not come from a spreading device).
+    pub infect: u8,
     /// Where it is walking to get around a wall, when `way_on`; see `kernel::nav`.
     pub way: V2,
     pub way_on: bool,
@@ -933,7 +963,7 @@ pub const V_CHAIN: u8 = 0x20;
 impl Monster {
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u16, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind };
         m.hp = m.max_hp(content);
         m
     }
@@ -1248,7 +1278,7 @@ pub struct World {
     /// Telegraphed attacks whose mark is showing: (monster, phase, attack, aim, tick made).
     /// The attack fires at this aim when its time comes; one not listed does not fire.
     winds: Vec<(u32, u8, u8, Angle, u32)>,
-    deploys: Vec<(u32, u16, V2, i32, item::DefId)>,
+    deploys: Vec<(u32, u16, V2, i32, item::DefId, u8)>,
     /// Set while a device's own damage is being dealt: a kill it makes fires no set proc, so
     /// what a proc leaves can never feed itself.
     pub(crate) by_device: bool,
@@ -1260,6 +1290,10 @@ pub struct World {
     /// The hit behind the status effect being given, and whose it was: what a monster's
     /// Bleeding or Poisoned is a share of (`inflict_monster`).
     dot_from: (i32, u32),
+    /// The spread count of the device whose pulse is giving a status right now (contagion),
+    /// and of the device whose pulse is hurting a monster right now; 0 otherwise.
+    pub(crate) dot_gen: u8,
+    pub(crate) kill_gen: u8,
     commands: Vec<(u32, Command)>,
     char_grid: Grid,
     /// Every living online character, town included: what residents steer around.
@@ -1653,6 +1687,8 @@ impl World {
             foe_targets: 0,
             armor_pierce: false,
             dot_from: (0, NONE),
+            dot_gen: 0,
+            kill_gen: 0,
             commands: Vec::new(),
             char_grid: Grid::new(side, 2),
             crowd_grid: Grid::new(side, 2),
@@ -1727,7 +1763,9 @@ impl World {
             mp_milli: 0,
             shot_count: 0,
             set_dmg: 0,
-            set_count: [0; 4],
+            set_count: [0; crate::set::ON_COUNT],
+            proc_ready: [(0, 0); 4],
+            mana_spent: 0,
             set_attack: false,
             set_fx: [0; crate::set::FX_COUNT],
             form: 0,
@@ -2577,8 +2615,20 @@ impl World {
                     c.set_count[3] = (c.set_count[3] + 1) % SET_COUNT_WRAP;
                     for (p, piece) in crate::set::bonus(&c.equip).procs.iter().filter(|p| p.0.on == crate::set::ON_ATTACK) {
                         if let (true, Some(kind)) = (c.set_count[3] % p.every == 0, content.device_id(&p.device)) {
+                            if !c.proc_gate(p, *piece, tick) {
+                                continue;
+                            }
                             let base = weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]);
-                            self.deploys.push((c.id, kind, c.pos, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, *piece));
+                            // At its reach: where the volley's bullets end, the middle of them.
+                            let at = if p.at_reach {
+                                let age = shot.life.saturating_sub(1) as u32;
+                                let n = shot.count.max(1) as i64;
+                                let (sx, sy) = (0..shot.count.max(1)).map(|b| shot.bullet_at(&content, b, age)).fold((0i64, 0i64), |(x, y), q| (x + q.x as i64, y + q.y as i64));
+                                V2 { x: (sx / n) as Fx, y: (sy / n) as Fx }
+                            } else {
+                                c.pos
+                            };
+                            self.deploys.push((c.id, kind, at, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, *piece, 0));
                         }
                     }
                 }
@@ -2609,7 +2659,8 @@ impl World {
             }
             let potency = (100 + c.worn_sum(Effect::Potency)) * power.unwrap_or(100) as i32 / 100;
             if let (true, Some(tier)) = (power.is_some(), c.ability_tier()) {
-                c.mp -= cost as i32 - cost as i32 * (c.set_fx[crate::set::FX_REFUND] as i32).min(60) / 100;
+                let spent = cost as i32 - cost as i32 * (c.set_fx[crate::set::FX_REFUND] as i32).min(60) / 100;
+                c.mp -= spent;
                 c.ability_cd = crate::class::cast_wait(a, &mut c.channeling, cooldown);
                 let stood = c.pos;
                 if a.recall > 0 && a.blink > 0 {
@@ -2699,7 +2750,7 @@ impl World {
                     let power = if a.dmg > 0 { tune.ability_dmg(c.class, ability_damage(a, c.level, wis, tier) * potency / 100) } else { tune.pct(tn::HEAL, (ability_heal(a, wis, tier) * potency / 100) as i64) as i32 };
                     // After a step or a dash, it is left where the caster stood.
                     let at = if a.blink > 0 { stood } else { ability_origin(a, c.pos, c.input.aim, c.input.reach) };
-                    self.deploys.push((c.id, kind, at, power, item::def_id(c.equip[1])));
+                    self.deploys.push((c.id, kind, at, power, item::def_id(c.equip[1]), 0));
                 }
                 // A worn set's proc (`set.rs`): every so many casts it leaves its device too.
                 let procs = crate::set::bonus(&c.equip).procs;
@@ -2709,9 +2760,25 @@ impl World {
                 for (p, piece) in procs.iter().filter(|p| p.0.on == crate::set::ON_ABILITY) {
                     if c.set_count[0] % p.every == 0 {
                         if let Some(kind) = content.device_id(&p.device) {
+                            if !c.proc_gate(p, *piece, tick) {
+                                continue;
+                            }
                             let base = if a.dmg > 0 { tune.ability_dmg(c.class, ability_damage(a, c.level, wis, tier) * potency / 100) } else { weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]) };
                             let at = if a.blink > 0 { stood } else { ability_origin(a, c.pos, c.input.aim, c.input.reach) };
-                            self.deploys.push((c.id, kind, at, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, *piece));
+                            self.deploys.push((c.id, kind, at, (base as i64 * p.power_pct as i64 / 100).max(1) as i32, *piece, 0));
+                        }
+                    }
+                }
+                // Mana spent (`set::ON_MANA`): what the cast cost counts toward the next one.
+                if procs.iter().any(|p| p.0.on == crate::set::ON_MANA) {
+                    c.mana_spent = c.mana_spent.saturating_add(spent.max(0) as u32);
+                    for (p, piece) in procs.iter().filter(|p| p.0.on == crate::set::ON_MANA) {
+                        if c.mana_spent >= p.mana as u32 {
+                            c.mana_spent -= p.mana as u32;
+                            c.mana_spent = c.mana_spent.min(p.mana as u32 - 1);
+                            if let (true, Some(kind)) = (c.proc_gate(p, *piece, tick), content.device_id(&p.device)) {
+                                self.deploys.push((c.id, kind, c.pos, (c.max_hp() as i64 * p.power_pct as i64 / 100).max(1) as i32, *piece, 0));
+                            }
                         }
                     }
                 }
@@ -2719,8 +2786,10 @@ impl World {
             self.chars[i] = c;
         }
         for k in 0..self.deploys.len() {
-            let (owner, kind, at, power, gear) = self.deploys[k];
-            self.deploy(owner, kind, at, power, gear);
+            let (owner, kind, at, power, gear, gen) = self.deploys[k];
+            if let Some(slot) = self.deploy(owner, kind, at, power, gear) {
+                self.devices[slot as usize].gen = gen;
+            }
         }
         self.deploys.clear();
         crate::prof::mark(2);
@@ -3627,7 +3696,9 @@ impl World {
                 let (n, at, id, power) = (c.set_count[2], c.pos, c.id, weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]));
                 for (p, src) in procs {
                     if let (true, Some(kind)) = (n % p.every == 0, self.content.device_id(&p.device)) {
-                        self.deploys.push((id, kind, at, (power as i64 * p.power_pct as i64 / 100).max(1) as i32, src));
+                        if self.chars[id as usize].proc_gate(&p, src, tick) {
+                            self.deploys.push((id, kind, at, (power as i64 * p.power_pct as i64 / 100).max(1) as i32, src, 0));
+                        }
                     }
                 }
             }
@@ -3830,9 +3901,13 @@ impl World {
         self.wake(idx);
         let content = self.content.clone();
         let (tick, dot) = (self.tick, std::mem::replace(&mut self.dot_from, (0, NONE)));
+        let gen = std::mem::replace(&mut self.dot_gen, 0);
         let m = &mut self.monsters[idx as usize];
         if m.respawn_at != 0 || content.monster(m.kind).immune_to(m.phase as usize, which) {
             return;
+        }
+        if which == status::POISONED {
+            m.infect = gen;
         }
         if matches!(which, status::BLEEDING | status::POISONED) {
             let pct = if which == status::POISONED { status::MONSTER_DOT.1 } else { status::MONSTER_DOT.0 };
@@ -3971,6 +4046,8 @@ impl World {
             return;
         }
         let had = status::mask(&m.status);
+        let infected = m.infect;
+        m.infect = 0;
         // In the realm monsters come back. In a dungeon they stay dead until it is opened anew.
         m.respawn_at = if m.pocket != 255 || m.camp == NONE { u32::MAX } else { tick + secs(self.tune.get(tn::MON_RESPAWN) as u32) * if def.boss { 6 } else { 1 } };
         m.target = NONE;
@@ -4009,15 +4086,23 @@ impl World {
         }
         // A worn set's proc on a kill (`set.rs`): its device, where the monster fell.
         if let Some(c) = self.chars.get(owner as usize).copied() {
-            let procs: Vec<_> = crate::set::bonus(&c.equip).procs.into_iter().filter(|(p, _)| !self.by_device && p.on == crate::set::ON_KILL && (p.status == NO_STATUS || had & (1 << p.status) != 0)).collect();
+            // A device's kill never fires a proc (so devices cannot chain), except contagion
+            // (`Proc::spreads`): a spreading device's own kills, and kills of enemies its poison
+            // reached, spread it once more, until it has spread `spreads` times.
+            let gen = infected.max(if self.by_device { self.kill_gen } else { 0 });
+            let spread_ok = |p: &crate::set::Proc| p.spreads > 0 && (!self.by_device || self.kill_gen > 0) && gen < p.spreads;
+            let procs: Vec<_> = crate::set::bonus(&c.equip).procs.into_iter().filter(|(p, _)| (!self.by_device && p.spreads == 0 || spread_ok(p)) && p.on == crate::set::ON_KILL && (p.status == NO_STATUS || had & (1 << p.status) != 0)).collect();
             let n = (c.set_count[1] + 1) % SET_COUNT_WRAP;
             if !procs.is_empty() {
                 self.chars[owner as usize].set_count[1] = n;
             }
             for (p, piece) in procs {
                 if let (true, Some(kind)) = (n % p.every == 0, content.device_id(&p.device)) {
+                    if !self.chars[owner as usize].proc_gate(&p, piece, tick) {
+                        continue;
+                    }
                     let power = (weapon_avg(c.weapon_def(), c.weapon, c.stats[ATT]) as i64 * p.power_pct as i64 / 100).max(1) as i32;
-                    self.deploys.push((owner, kind, at, power, piece));
+                    self.deploys.push((owner, kind, at, power, piece, if p.spreads > 0 { gen + 1 } else { 0 }));
                 }
             }
         }

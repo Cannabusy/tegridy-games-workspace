@@ -860,7 +860,13 @@
     {"id": "vow-candle", "name": "Vow Candle", "color": "#FFD27A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "unwilting-bloom", "name": "Unwilting Bloom", "color": "#FF9AD0", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "pollen-haze", "name": "Pollen Haze", "color": "#E8E070", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "weak", "secs": 2}}},
-    {"id": "stilled-sundial", "name": "Stilled Sundial", "color": "#FFE080", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
+    {"id": "stilled-sundial", "name": "Stilled Sundial", "color": "#FFE080", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "ut-black-rot", "name": "Black Rot", "color": "#4E6B1F", "life_ticks": 45, "limit": 6, "keeps": true, "pulse": {"every_ticks": 15, "radius": 2.2, "damage_pct": 25, "enemy": {"status": "poisoned", "secs": 4}}},
+    {"id": "ut-singularity", "name": "Singularity", "color": "#6A5CFF", "life_ticks": 40, "delay_ticks": 6, "limit": 2, "keeps": true, "pulse": {"every_ticks": 6, "radius": 2.6, "damage_pct": 15, "pull": 0.6, "enemy": {"status": "slowed", "secs": 1}}},
+    {"id": "ut-dimensional-fracture", "name": "Dimensional Fracture", "color": "#C060FF", "life_ticks": 17, "delay_ticks": 15, "limit": 3, "keeps": true, "pulse": {"every_ticks": 30, "radius": 1.8, "damage_pct": 120, "enemy": {"status": "armor-broken", "secs": 2}}},
+    {"id": "ut-temporal-anomaly", "name": "Temporal Anomaly", "color": "#7FE0D0", "life_ticks": 90, "limit": 1, "keeps": true, "pulse": {"every_ticks": 15, "radius": 3.0, "damage_pct": 20, "enemy": {"status": "temporal-slow", "secs": 1}, "enemy2": {"status": "exposed", "secs": 1}, "spare_bosses": true}},
+    {"id": "ut-creation-pulse", "name": "Pulse of Creation", "color": "#FFE7A0", "life_ticks": 3, "limit": 1, "keeps": true, "pulse": {"every_ticks": 30, "radius": 4.0, "heal_pct": 8, "ally": {"status": "armored", "secs": 3}}},
+    {"id": "ut-architect-echo", "name": "Architect's Echo", "color": "#B8D8FF", "life_ticks": 30, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "spell-spark", "shots": 12, "damage_pct": 100}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -940,11 +946,12 @@
     {"id": "effect-moonless-blade", "name": "Moonless Blade", "pieces": ["katana-moonless-blade"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 5, "device": "secondary-crescent", "power_pct": 60}}]},
     {"id": "effect-thunderstrike", "name": "Thunderstrike", "pieces": ["wand-thunderstrike"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 6, "device": "secondary-arc", "power_pct": 60}}]},
     {"id": "effect-frontier-justice", "name": "Frontier Justice", "pieces": ["pistol-frontier-justice"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 6, "device": "secondary-ricochet", "power_pct": 50}}]},
-    {"id": "effect-vial-of-black-rot", "name": "Vial of Black Rot", "pieces": ["poison-vial-of-black-rot"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 1, "device": "set-contamination", "power_pct": 50}}]},
-    {"id": "effect-realitybreaker", "name": "Realitybreaker", "pieces": ["greatsword-realitybreaker"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 5, "device": "secondary-arc", "power_pct": 80}}]},
-    {"id": "effect-the-origin", "name": "The Origin", "pieces": ["orb-the-origin"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "set-echo", "power_pct": 60}}]},
-    {"id": "effect-mantle-of-creation", "name": "Mantle of Creation", "pieces": ["robe-mantle-of-creation"], "bonuses": [{"pieces": 1, "status_resist_pct": 25}]},
-    {"id": "effect-architect-s-seal", "name": "Architect's Seal", "pieces": ["ring-architect-s-seal"], "bonuses": [{"pieces": 1, "status_resist_pct": 15, "proc": {"on": "kill", "every": 3, "device": "set-discharge", "power_pct": 60}}]}
+    {"id": "effect-vial-of-black-rot", "name": "Vial of Black Rot", "pieces": ["poison-vial-of-black-rot"], "bonuses": [{"pieces": 1, "proc": {"on": "kill", "every": 1, "status": "poisoned", "device": "ut-black-rot", "power_pct": 60, "spreads": 3}}]},
+    {"id": "effect-realitybreaker", "name": "Realitybreaker", "pieces": ["greatsword-realitybreaker"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 3, "device": "ut-dimensional-fracture", "power_pct": 80, "at_reach": true}}]},
+    {"id": "effect-the-origin", "name": "The Origin", "pieces": ["orb-the-origin"], "bonuses": [{"pieces": 1, "proc": {"on": "ability", "every": 2, "device": "ut-temporal-anomaly", "power_pct": 60}}]},
+    {"id": "effect-mantle-of-creation", "name": "Mantle of Creation", "pieces": ["robe-mantle-of-creation"], "bonuses": [{"pieces": 1, "status_resist_pct": 25, "proc": {"on": "mana", "every": 1, "mana": 300, "device": "ut-creation-pulse", "power_pct": 100}}]},
+    {"id": "effect-architect-s-seal", "name": "Architect's Seal", "pieces": ["ring-architect-s-seal"], "bonuses": [{"pieces": 1, "status_resist_pct": 15, "proc": {"on": "ability", "every": 1, "device": "ut-architect-echo", "power_pct": 40, "cooldown_ticks": 120}}]},
+    {"id": "effect-event-horizon", "name": "Event Horizon", "pieces": ["staff-event-horizon"], "bonuses": [{"pieces": 1, "proc": {"on": "attack", "every": 4, "device": "ut-singularity", "power_pct": 100, "at_reach": true}}]}
   ],
   "blueprints": [
     {"item": "dagger-patient-zero", "boss": "patient-zero", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "dagger-kris", "forge_tier": 2},

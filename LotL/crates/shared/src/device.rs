@@ -59,6 +59,15 @@ pub struct Pulse {
     pub enemy: (u8, u8),
     /// Allies in reach also lose every harmful effect (a cleanse).
     pub cleanse: bool,
+    /// A second status for enemies in reach (255: none): one an enemy is immune to is
+    /// skipped, so a control effect and a weakness can go together and a boss takes the one
+    /// it can.
+    pub enemy2: (u8, u8),
+    /// Bosses are not given `enemy` (a control effect for the others), only `enemy2`.
+    pub spare_bosses: bool,
+    /// Enemies in reach (not bosses) are drawn this far toward its middle each pulse, in
+    /// tenths of a tile, never through a wall (0: none).
+    pub pull_x10: u16,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]

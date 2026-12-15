@@ -185,7 +185,7 @@ fn set_gear(w: &World, id: &str) -> [item::Gear; 4] {
 #[test]
 fn every_class_has_one_set_it_can_wear_whole() {
     let content = lw_kernel::content::Content::shipped();
-    assert_eq!(content.sets.len(), 76);
+    assert_eq!(content.sets.len(), 77); // Event Horizon got its own effect row (Protocol 107 review)
     for &c in PLAYABLE.iter() {
         let whole: Vec<&str> = content
             .sets
@@ -266,7 +266,7 @@ fn a_full_set_leaves_its_device_on_the_cast_it_names() {
     // One piece off: no more echoes.
     w.chars[id as usize].equip[3] = 0;
     w.chars[id as usize].recompute();
-    assert_eq!(w.chars[id as usize].set_count, [0; 4]);
+    assert_eq!(w.chars[id as usize].set_count, [0; lw_kernel::set::ON_COUNT]);
 }
 
 #[test]
@@ -404,7 +404,8 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
     for set in content.sets.iter() {
         let Some((need, p)) = set.thresholds.iter().rev().find_map(|t| t.proc.clone().map(|p| (t.pieces, p))) else { continue };
         // Secondary attacks have their own test (`secondary_attacks_fire_on_the_volley_they_name`).
-        if p.on == lw_kernel::set::ON_ATTACK {
+        // Mana procs too (`uniques.rs`).
+        if p.on == lw_kernel::set::ON_ATTACK || p.on == lw_kernel::set::ON_MANA {
             continue;
         }
         let kind = content.device_id(&p.device).expect("the proc's device exists");
@@ -515,7 +516,7 @@ fn every_proc_fires_on_its_trigger_and_not_before() {
         let c = &mut w.chars[id as usize];
         c.equip = [item::weapon_in(item::WEAPON_FAMILY[class as usize], 6), item::ability(class, 6), item::armor(class, 6), item::ring(0, 0)];
         c.recompute();
-        assert_eq!((c.set_count, c.set_fx, c.set_dmg), ([0; 4], [0; lw_kernel::set::FX_COUNT], 0));
+        assert_eq!((c.set_count, c.set_fx, c.set_dmg), ([0; lw_kernel::set::ON_COUNT], [0; lw_kernel::set::FX_COUNT], 0));
         tested += 1;
     }
     println!("{tested} procs tested");
@@ -853,7 +854,7 @@ fn enchantments_trigger_on_a_kill_and_on_a_hit_taken() {
 fn secondary_attacks_fire_on_the_volley_they_name() {
     let content = Arc::new(lw_kernel::content::Content::shipped());
     let rows: Vec<_> = content.sets.iter().filter(|s| s.thresholds.iter().any(|b| b.proc.as_ref().map_or(false, |p| p.on == lw_kernel::set::ON_ATTACK))).collect();
-    assert_eq!(rows.len(), 4);
+    assert_eq!(rows.len(), 5);
     for set in rows {
         let p = set.thresholds[0].proc.clone().unwrap();
         let gear = item::def_gear(set.pieces[0]);

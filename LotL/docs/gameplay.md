@@ -1456,12 +1456,12 @@ to `item::UT_ITEMS`; each has an `effect-*` one-piece set row and, for the weapo
 
 | Item | Slot, who wears it | Source (per 1,000) | Budget | Mechanic |
 |---|---|---|---|---|
-| Vial of Black Rot | Poison ability, Assassin | Quarantine Sector boss, 6 | danger 4, ability power 6 | Every throw also leaves a contamination pool (50%) |
-| Event Horizon | Staff, staff classes | Dead Observatory boss, 5 | danger 12, power 8 | Two piercing bolts leave 36 degrees apart and curve back across each other, 110% damage each, 120% range; measured 108-111% of a T8 staff on one target |
-| Realitybreaker | Greatsword, greatsword classes | Convergence boss, 6 | danger 20, power 10 | Piercing swing at 130% range and 85% rate; every fifth swing throws a second arc (80%); measured 114% close, 90% at 3.5 tiles of a T10 greatsword |
-| The Origin | Orb ability, orb classes | Convergence boss, 6 | danger 20, ability power 8 | Every second cast leaves an Echo that bursts 12 sparks at 60% a second later |
-| Mantle of Creation | Robe armour | Convergence boss, 6 | danger 20 | MP 50, DEF 11, WIS 10; enemy status effects last 25% less |
-| Architect's Seal | Ring, everyone (shared ring 41) | Convergence boss, 6 | danger 20 | HP 120, ATT 7; status effects last 15% less; every third kill discharges (60%) |
+| Vial of Black Rot | Poison ability, Assassin | Quarantine Sector boss, 6 | danger 4, ability power 6 | Contagion: an enemy killed while Poisoned leaves Black Rot (Poisoned 4 s, 25% pulses); what it poisons or kills spreads it again, 3 times at most (2026-12-15, docs/unique-rewards.md) |
+| Event Horizon | Staff, staff classes | Dead Observatory boss, 5 | danger 12, power 8 | Two piercing bolts curve back across each other (110% each, 120% range); every 4th attack a Singularity opens where they end and draws ordinary enemies in (2026-12-15) |
+| Realitybreaker | Greatsword, greatsword classes | Convergence boss, 6 | danger 20, power 10 | Piercing swing at 130% range and 85% rate; every 3rd swing a Dimensional Fracture opens where it ends, half a second later: 120%, Armor Broken (2026-12-15) |
+| The Origin | Orb ability, orb classes | Convergence boss, 6 | danger 20, ability power 8 | Every 2nd cast a Temporal Anomaly for 3 s: Temporal Slow on ordinary enemies, Exposed on all, bosses included (2026-12-15) |
+| Mantle of Creation | Robe armour | Convergence boss, 6 | danger 20 | MP 50, DEF 11, WIS 10; enemy status effects last 25% less; every 300 mana spent a Pulse of Creation heals allies near and armours them (2026-12-15) |
+| Architect's Seal | Ring, everyone (shared ring 41) | Convergence boss, 6 | danger 20 | HP 120, ATT 7; status effects last 15% less; each cast echoes at 40%, at most once every 4 s (2026-12-15) |
 
 Dungeon share of one clear's Untiered odds rises with the added rows (Quarantine 3.8%,
 Observatory 5.7%, Convergence 8.0%). Icons are stand-ins from their families; see the

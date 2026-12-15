@@ -22,7 +22,12 @@ pub const ON_KILL: u8 = 1;
 pub const ON_HIT: u8 = 2;
 /// A secondary attack: every so many weapon volleys, the device is left where the wearer stands.
 pub const ON_ATTACK: u8 = 3;
-pub const ON_NAMES: [&str; 4] = ["ability", "kill", "hit", "attack"];
+/// Mana spent: every `Proc::mana` mana the wearer spends on abilities, the device is left
+/// where they stand (the spending carries over; nothing else fills it).
+pub const ON_MANA: u8 = 4;
+pub const ON_NAMES: [&str; 5] = ["ability", "kill", "hit", "attack", "mana"];
+/// How many triggers a character counts (`Character::set_count`).
+pub const ON_COUNT: usize = 5;
 
 /// Item effects a threshold can give: the same effects enchantments give (`item::Effect`,
 /// with the same caps), plus mana back for each ability used. By row key in `world.json`.
@@ -79,16 +84,33 @@ impl Threshold {
                 n => format!("{n}th "),
             };
             let when = match p.on {
+                ON_MANA => format!("Every {} mana spent", p.mana),
                 ON_ABILITY => format!("Every {}ability", nth(p.every)),
                 ON_KILL if p.status != crate::class::NO_STATUS => format!("Every {}kill of a {} enemy", nth(p.every), crate::status::NAMES.get(p.status as usize).copied().unwrap_or("marked")),
                 ON_KILL => format!("Every {}kill", nth(p.every)),
                 ON_ATTACK => format!("Every {}attack", nth(p.every)),
                 _ => format!("Every {}hit taken", nth(p.every)),
             };
-            out.push(format!("{when}: {}", device(&p.device)));
+            let mut line = format!("{when}: {}", device(&p.device));
+            if p.at_reach {
+                line.push_str(" at the end of its reach");
+            }
+            if p.spreads > 0 {
+                line.push_str(&format!(", which spreads from each poisoned enemy it kills, {} time{} at most", p.spreads, if p.spreads == 1 { "" } else { "s" }));
+            }
+            if p.cooldown_ticks > 0 {
+                line.push_str(&format!(" (at most once every {})", secs_text(p.cooldown_ticks)));
+            }
+            out.push(line);
         }
         out
     }
+}
+
+/// Ticks as a player reads them: "4 s", "1.5 s".
+fn secs_text(ticks: u16) -> String {
+    let tenths = (ticks as u32 * 10 + 15) / 30;
+    if tenths % 10 == 0 { format!("{} s", tenths / 10) } else { format!("{}.{} s", tenths / 10, tenths % 10) }
 }
 
 /// An item's own effect (its set of one), as tooltip lines.
@@ -127,8 +149,29 @@ pub struct Proc {
     pub status: u8,
     /// The device row it leaves (its id): at the ability's origin, or where the monster died.
     pub device: String,
-    /// The device's power, in percent of the ability's (or, on a kill, the weapon's) damage.
+    /// The device's power, in percent of the ability's (or, on a kill or an attack, the
+    /// weapon's) damage; on mana spent, of the wearer's maximum health.
     pub power_pct: u16,
+    /// Internal cooldown in ticks: after it fires it cannot fire again for this long, however
+    /// often its trigger comes (0: none).
+    pub cooldown_ticks: u16,
+    /// `ON_KILL` with a status only: contagion. Each enemy killed while it carries the
+    /// status from this device spreads it on (a new device where it fell), at most this many
+    /// times from the first; kills by the device's own damage count. 0: the device's kills
+    /// never fire it (the general rule that stops devices chaining).
+    pub spreads: u8,
+    /// `ON_ATTACK`: the device is left where the weapon's shot ends (its full reach along the
+    /// aim) instead of where the wearer stands.
+    pub at_reach: bool,
+    /// `ON_MANA`: how much mana spent fires it.
+    pub mana: u16,
+}
+
+impl Proc {
+    /// A proc with only the common parts set.
+    pub fn new(on: u8, every: u8, device: &str, power_pct: u16) -> Proc {
+        Proc { on, every, status: crate::class::NO_STATUS, device: device.into(), power_pct, cooldown_ticks: 0, spreads: 0, at_reach: false, mana: 0 }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -227,8 +270,19 @@ mod tests {
     /// A kill proc that needs a status says so in its tooltip (stability pass).
     #[test]
     fn a_kill_proc_with_a_status_names_it() {
-        let t = Threshold { pieces: 1, proc: Some(Proc { on: ON_KILL, every: 1, status: crate::status::CURSED, device: "x".into(), power_pct: 50 }), ..Threshold::default() };
+        let t = Threshold { pieces: 1, proc: Some(Proc { status: crate::status::CURSED, ..Proc::new(ON_KILL, 1, "x", 50) }), ..Threshold::default() };
         assert_eq!(t.lines(&|_| "Burst".to_string()), vec!["Every kill of a Cursed enemy: Burst".to_string()]);
+    }
+
+    /// The parts the six unique rewards use say what they do (Protocol 107 review).
+    #[test]
+    fn cooldowns_contagion_reach_and_mana_read_right() {
+        let line = |p: Proc| Threshold { pieces: 1, proc: Some(p), ..Threshold::default() }.lines(&|_| "Burst".to_string()).join("");
+        assert_eq!(line(Proc { cooldown_ticks: 120, ..Proc::new(ON_ABILITY, 1, "x", 35) }), "Every ability: Burst (at most once every 4 s)");
+        assert_eq!(line(Proc { cooldown_ticks: 45, ..Proc::new(ON_ABILITY, 1, "x", 35) }), "Every ability: Burst (at most once every 1.5 s)");
+        assert_eq!(line(Proc { status: crate::status::POISONED, spreads: 3, ..Proc::new(ON_KILL, 1, "x", 50) }), "Every kill of a Poisoned enemy: Burst, which spreads from each poisoned enemy it kills, 3 times at most");
+        assert_eq!(line(Proc { at_reach: true, ..Proc::new(ON_ATTACK, 3, "x", 50) }), "Every 3rd attack: Burst at the end of its reach");
+        assert_eq!(line(Proc { mana: 300, ..Proc::new(ON_MANA, 1, "x", 50) }), "Every 300 mana spent: Burst");
     }
     use crate::class::{ATT, DEX, NO_STATUS};
     use crate::item;
@@ -241,7 +295,7 @@ mod tests {
             s[st] = v;
             s
         };
-        let proc = Proc { on: ON_ABILITY, every: 3, status: NO_STATUS, device: "x".into(), power_pct: 50 };
+        let proc = Proc { status: NO_STATUS, ..Proc::new(ON_ABILITY, 3, "x", 50) };
         let set = |id: &str, pieces: [Gear; 4], st: usize| SetDef {
             id: id.into(),
             name: id.into(),

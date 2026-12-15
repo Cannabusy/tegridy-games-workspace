@@ -772,13 +772,27 @@ fn read_set(o: &Json, items: &crate::itemdef::Registry, devices: &[&str]) -> Res
                     Some(name) => crate::status::IDS.iter().position(|n| *n == name).ok_or_else(|| format!("proc: there is no status called \"{name}\""))? as u8,
                     None => crate::class::NO_STATUS,
                 };
-                Some(Proc {
+                let pr = Proc {
                     on: one_of(p, "on", &ON_NAMES, None).map_err(at)? as u8,
                     every: int(p, "every", 1.0, Some(1), (1, 50)).map_err(at)? as u8,
                     status,
                     device: devices[find(devices, p, "device", "device").map_err(at)?].to_string(),
                     power_pct: int(p, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16,
-                })
+                    cooldown_ticks: int(p, "cooldown_ticks", 1.0, Some(0), (0, 18_000)).map_err(at)? as u16,
+                    spreads: int(p, "spreads", 1.0, Some(0), (0, 8)).map_err(at)? as u8,
+                    at_reach: flag(p, "at_reach"),
+                    mana: int(p, "mana", 1.0, Some(0), (0, 60_000)).map_err(at)? as u16,
+                };
+                if pr.spreads > 0 && (pr.on != ON_KILL || pr.status == crate::class::NO_STATUS) {
+                    return Err("proc: \"spreads\" is for a kill proc that names a status".into());
+                }
+                if pr.at_reach && pr.on != ON_ATTACK {
+                    return Err("proc: \"at_reach\" is for an attack proc".into());
+                }
+                if (pr.on == ON_MANA) != (pr.mana > 0) {
+                    return Err("proc: a mana proc needs \"mana\", and only a mana proc has one".into());
+                }
+                Some(pr)
             }
             None => None,
         };
@@ -831,6 +845,9 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Re
                     ally: status_for(p, "ally").map_err(at)?,
                     enemy: status_for(p, "enemy").map_err(at)?,
                     cleanse: flag(p, "cleanse"),
+                    enemy2: status_for(p, "enemy2").map_err(at)?,
+                    pull_x10: int(p, "pull", 10.0, Some(0), (0, 50)).map_err(at)? as u16,
+                    spare_bosses: flag(p, "spare_bosses"),
                 })
             }
             None => None,
