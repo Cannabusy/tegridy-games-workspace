@@ -25,6 +25,12 @@ before and after every change; run `bots` against a server for anything touching
   measured clears of every dungeon that opens directly, six standard parties, five seeds each,
   CSVs to `LOTL_BENCH_OUT` (docs/encounter-benchmarks.md):
   `LOTL_BENCH_OUT=/path cargo test --release -p lw-kernel --test dungeon_runs encounter_benchmarks_every_dungeon -- --ignored --nocapture`.
+- `crates/kernel/tests/fishing.rs` (S47, 2026-12-15): the fishing roll's distribution (exact
+  runs, a pinned seeded sample, fish by rod tier) and, ignored, fish and reference value a
+  working and an hour by rod tier with and without Prospector:
+  `cargo test --release -p lw-kernel --test fishing -- --ignored --nocapture measure_fishing`
+  ([fishing-rng-correction.md](fishing-rng-correction.md)). `cross_mode.rs` and `modes.rs`:
+  cross-mode trading and the server's mode-conversion check (fast).
 - **Known flaky test**: `client` `audio::mixer::tests::music_fades_in_crossfades_and_falls_silent`
   is timing-sensitive and can fail (rms 0) when the machine is loaded; it passes run alone.
 - `crates/kernel/tests/class_bench.rs` (Protocol 107 section 7, 2026-12-15): measured class

@@ -124,6 +124,17 @@ The Shop asks 2x for gear (a plain T6 weapon is 7M, about $7). Wide on purpose: 
 cheap in real money, rare rolls are where the wealth is. No price-history page (Austin,
 2026-12-12: not needed).
 
+## Both modes, one economy (Austin, 2026-12-15)
+
+Permadeath and Softcore characters share every economic path: the Market (one book, the same
+2% tax), direct trades, an account's bank, vault, purse and Market offers across its characters
+of either mode, and the Shop at the same prices. This is intentional (directives of 2026-12-15:
+"Preserve unrestricted cross-mode trading and shared economic access"; "Treat the absence of
+economic segregation as intentional, not a defect"); third-party trading is not a defect
+either. Protection is aimed at duplication, exploits, account theft, fraudulent payment and
+unauthorised currency creation. Regression tests: `crates/kernel/tests/cross_mode.rs` (S47).
+Telemetry still counts each mode apart (`econ.rs`), residents and testers left out.
+
 ## Player-to-player trading (`kernel/src/barter.rs`, `client/src/barter.rs`)
 
 - Pocket Dim only, players only. Right-click a player (or a name in chat) > Trade; the other

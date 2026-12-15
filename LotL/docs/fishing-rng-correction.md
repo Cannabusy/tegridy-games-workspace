@@ -33,6 +33,9 @@ counted exactly, a seeded sample of 300,000 rolls made as the world makes them (
 
 ### Measured: fish a working and an hour (Knight, one spot, 6,000 workings a row)
 
+"Before" is the baseline commit 0dafe93 (protocol 119); "count fixed" is S47's first commit;
+"both" (section 3) its second. The same seeded world and spot each time.
+
 `cargo test --release -p lw-kernel --test fishing -- --ignored --nocapture measure_fishing`.
 "Continuous" is working one spot after another with no walking and no respawn wait (the upper
 bound the existing Prospector bench uses). "One realm's spots" is **projected**: a spot is

@@ -3744,3 +3744,17 @@ are the approved corrections only (fishing rolls, mode-conversion location check
   changed (the refusal is an ordinary notice; the save field is additive and an older server
   keeps it as an unknown field). Docs: gameplay.md "Conversion", social-and-admin.md,
   architecture.md "Saving", FINDINGS 9.
+- **Cross-mode trading** (directives: intentional, FINDINGS 11 updated to say so): tests only,
+  `crates/kernel/tests/cross_mode.rs` (six): the Market both ways (resting price, change back,
+  tax burned and equal for either seller), a partly filled bid aborted (escrow back to the
+  coin), a direct trade of gear and a coin stack, an account's bank, vault and Market offers
+  moving between its Permadeath and Softcore characters and back (an offer filled on the way),
+  the Shop's price and burn for both modes, and the same sale leaving the same books in either
+  mode. Each checks the ledger audit, the order books and that every item exists once. No code
+  changed. economy.md "Both modes, one economy".
+- **Seasonal availability** (review only): docs/seasonal-availability-review.md. Exact days a
+  year (ordinary rotation 238, Frostfall 28, Heartsong 15, Bloomtide 32, Sunfire 30, Hollow
+  Moon 22), event upper bounds (22-32 a day), every event dungeon's rewards and other sources,
+  holiday-only loot bonuses and feats, and options A-G that keep every reward. FINDINGS 13
+  annotated.
+- **Register**: S47 row in consolidated-requirements.md; README pointers for the two new docs.
