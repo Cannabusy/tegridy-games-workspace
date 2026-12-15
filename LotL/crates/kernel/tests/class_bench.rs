@@ -26,6 +26,9 @@ use lw_kernel::status;
 use lw_kernel::world::{Command, Kind, World};
 use std::sync::Arc;
 
+mod bench_dodge;
+use bench_dodge::{angle_gap, dodge, tracks, Skill, HUMANLIKE};
+
 // ---- Output ----------------------------------------------------------------------------------
 
 fn out_dir() -> std::path::PathBuf {
@@ -358,10 +361,17 @@ struct Policy {
     dummy: bool,
     /// Use a movement-only ability (a dash or step) along the direction of travel.
     dash: bool,
+    /// S53: keep inside `(anchor, radius)` so the fight stays inside the enemies' leash (a
+    /// move that would carry it farther out is turned along the edge). None: no limit, as
+    /// before S53.
+    bound: Option<(V2, Fx)>,
+    /// S53 target and ability rules (`target_threat`, the Stasis rule). False: the rules
+    /// as before S53, word for word.
+    rules: bool,
 }
 
-const STILL: Policy = Policy { moves: false, circle: false, potions: false, dummy: true, dash: false };
-const FIGHT: Policy = Policy { moves: true, circle: true, potions: true, dummy: false, dash: false };
+const STILL: Policy = Policy { moves: false, circle: false, potions: false, dummy: true, dash: false, bound: None, rules: false };
+const FIGHT: Policy = Policy { moves: true, circle: true, potions: true, dummy: false, dash: false, bound: None, rules: false };
 
 fn dist_tiles(a: V2, b: V2) -> f64 {
     (a.dist2(b) as f64).sqrt() / ONE as f64
@@ -387,6 +397,53 @@ fn target(w: &World, at: V2) -> Option<usize> {
     best.map(|b| b.2)
 }
 
+/// S53 target choice: among the live monsters within 20 tiles, one that can be hurt now before
+/// one that cannot; then one that is attacking this character (its target) before one that is
+/// not; then the nearest. Before S53 the nearest was taken whatever it was doing.
+fn target_threat(w: &World, id: u32, at: V2) -> Option<usize> {
+    let content = &w.content;
+    let mut best: Option<(bool, bool, i64, usize)> = None;
+    for (i, m) in w.monsters.iter().enumerate() {
+        if m.respawn_at != 0 || m.hp <= 0 {
+            continue;
+        }
+        let d = m.pos.dist2(at);
+        if d > sq(tiles(20)) {
+            continue;
+        }
+        let key = (m.state(content, w.tick) == 2, m.target != id, d, i);
+        if best.map_or(true, |b| key < b) {
+            best = Some(key);
+        }
+    }
+    best.map(|b| b.3)
+}
+
+/// Stasis and Banish shut their target away: it cannot be hurt while they last.
+fn shuts_away(s: u8) -> bool {
+    s == status::STASIS || s == status::BANISHED
+}
+
+/// S53 leash bound: `mv` from `pos`, kept inside `radius` of `anchor`. Past the radius a move
+/// with any outward part is turned along the edge (the side nearer the move); more than 2
+/// tiles past it, straight back in.
+fn bound_move(pos: V2, mv: Option<Angle>, (anchor, radius): (V2, Fx)) -> Option<Angle> {
+    let d2 = pos.dist2(anchor);
+    let Some(m) = mv else { return mv };
+    if d2 <= sq(radius) {
+        return mv;
+    }
+    let out = anchor.angle_to(pos);
+    if d2 > sq(radius + tiles(2)) {
+        return Some(out.wrapping_add(HALF));
+    }
+    if angle_gap(m, out) >= QUARTER as u32 {
+        return mv;
+    }
+    let (l, r) = (out.wrapping_add(QUARTER), out.wrapping_sub(QUARTER));
+    Some(if angle_gap(m, l) <= angle_gap(m, r) { l } else { r })
+}
+
 /// One tick of the fixed policy for character `id`. `allies` are the others it may heal.
 fn control(w: &mut World, id: u32, allies: &[u32], pol: Policy, t: u32) {
     let content = w.content.clone();
@@ -408,7 +465,7 @@ fn control(w: &mut World, id: u32, allies: &[u32], pol: Policy, t: u32) {
     if form_reach.is_some() {
         hold = hold.min(reach);
     }
-    let tgt = target(w, c.pos);
+    let tgt = if pol.rules { target_threat(w, id, c.pos) } else { target(w, c.pos) };
     let a = c.ability();
     let (cost, _) = w.tune.ability_cost(item::ability_cost(c.class, c.equip[1]));
     let mut dist = Fx::MAX;
@@ -448,6 +505,22 @@ fn control(w: &mut World, id: u32, allies: &[u32], pol: Policy, t: u32) {
     let dash_only = a.blink > 0 && !damaging && !control_cast && !heals && a.ward == 0 && a.on_self.0 == NO_STATUS && a.on_allies.0 == NO_STATUS && a.form.0.is_empty() && a.device.is_empty();
     let stasis_skip = pol.dummy && a.on_hit.0 == status::STASIS;
     let mut want = !stasis_skip && ((engaged && (damaging || control_cast || buff || ward)) || (heals && someone_hurt));
+    // S53 Stasis rule: an ability that shuts its target away (Stasis, Banish) is not cast on
+    // the enemy being killed. With another enemy in the ability's reach it is cast at that
+    // one (it stops its fire while the rest are fought); alone, only below half health (it
+    // buys time). Before S53 it was cast at the target whenever ready, so the target spent
+    // part of every fight untouchable.
+    if pol.rules && a.shots > 0 && shuts_away(a.on_hit.0) && want {
+        let reach_a = a.reach.max(reach) + ONE;
+        let other = w.monsters.iter().enumerate().filter(|(i, m)| Some(*i) != tgt && m.respawn_at == 0 && m.hp > 0 && m.state(&content, tick) != 2 && m.pos.dist2(c.pos) <= sq(reach_a)).min_by_key(|(_, m)| m.pos.dist2(c.pos)).map(|(i, _)| i);
+        if let Some(o) = other {
+            let at = w.monsters[o].pos;
+            input.aim = c.pos.angle_to(at);
+            input.reach = ((c.pos.dist2(at) as f64).sqrt() as Fx / (ONE / 4)).clamp(0, 255) as u8;
+        } else {
+            want = c.hp * 100 < c.max_hp() * 50;
+        }
+    }
     if dash_only {
         want = false;
         if pol.dash {
@@ -472,6 +545,14 @@ fn control(w: &mut World, id: u32, allies: &[u32], pol: Policy, t: u32) {
     } else {
         want && c.ability_cd == 0 && c.mp >= cost as i32
     };
+    // S53: inside the leash. The move, and a step or dash used to back off, are turned along
+    // the edge rather than carrying the fight out of the enemies' leash.
+    if let Some(b) = pol.bound {
+        input.mv = bound_move(c.pos, input.mv, b);
+        if dash_only && input.ability {
+            input.aim = bound_move(c.pos, Some(input.aim), b).unwrap_or(input.aim);
+        }
+    }
     w.chars[id as usize].input = input;
     if pol.potions && c.hp * 100 < c.max_hp() * 35 && c.potion_cd == 0 && c.inv[POTION] > 0 {
         w.command(id, Command::UsePotion);
@@ -735,7 +816,7 @@ fn mobility(content: &Arc<Content>, dk: u16, l: &Loadout, rows: &mut Vec<String>
         w.step();
         refill(&mut w, &[m], &at);
     }
-    let pol = Policy { moves: true, circle: true, potions: false, dummy: true, dash: true };
+    let pol = Policy { moves: true, circle: true, potions: false, dummy: true, dash: true, bound: None, rules: false };
     let (mut moved, mut dashes, mut dash_len) = (0.0, 0u32, 0.0);
     let blink = w.chars[id as usize].ability().blink > 0;
     for t in 0..10 * TICK_HZ {
@@ -820,6 +901,176 @@ fn kills(content: &Arc<Content>, l: &Loadout, rows: &mut Vec<String>) {
             rows.push(l.row(SEED, &format!("kill_{e}_d{danger}_outcome"), if killed { 1.0 } else { 0.0 }, "1 killed, 0 not", &note));
             if killed {
                 rows.push(l.row(SEED, &format!("kill_{e}_d{danger}_s"), t as f64 / TICK_HZ as f64, "seconds", &note));
+            }
+        }
+    }
+}
+
+// ---- S53: corrected survival and kill-time method ------------------------------------------------
+
+/// How a survival or kill-time fight is played (S53, 2026-12-15). `Old` is the method before
+/// S53, word for word (no leash bound, nearest target, Stasis cast whenever ready, no dodge);
+/// the others add one correction at a time, so each correction's effect can be read alone.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Method {
+    Old,
+    /// The leash bound alone.
+    Bound,
+    /// The leash bound with the S53 target and ability rules.
+    Rules,
+    /// The same with the human-like dodge (`bench_dodge::HUMANLIKE`: 266 ms reaction, a choice
+    /// every 100 ms, 10% lapses) laid over the move.
+    Dodge,
+}
+
+impl Method {
+    const ALL: [Method; 4] = [Method::Old, Method::Bound, Method::Rules, Method::Dodge];
+    fn suffix(self) -> &'static str {
+        match self {
+            Method::Old => "",
+            Method::Bound => "_s53_bound",
+            Method::Rules => "_s53",
+            Method::Dodge => "_s53_dodge",
+        }
+    }
+    /// The metric name suffix: none for the old method (its rows keep their earlier names and
+    /// meaning), `_s53...` for the corrected ones.
+    fn label(self) -> &'static str {
+        match self {
+            Method::Old => "method before S53 (no leash bound, nearest target, Stasis whenever ready, no dodge)",
+            Method::Bound => "S53 leash bound only",
+            Method::Rules => "S53 corrected: leash bound, threat target, Stasis rule, no dodge",
+            Method::Dodge => "S53 corrected with the human-like dodge (266 ms reaction, 100 ms choices, 10% lapses)",
+        }
+    }
+    fn policy(self, base: Policy, anchor: V2) -> Policy {
+        match self {
+            Method::Old => base,
+            Method::Bound => Policy { bound: Some((anchor, BOUND)), ..base },
+            Method::Rules | Method::Dodge => Policy { bound: Some((anchor, BOUND)), rules: true, ..base },
+        }
+    }
+    fn skill(self) -> Option<Skill> {
+        (self == Method::Dodge).then_some(HUMANLIKE)
+    }
+}
+
+/// The leash bound: the controller keeps within 15 tiles of where it started (2 more at most
+/// when a dodge pushes it out). The enemies' homes are 6-7 tiles from there, so it is never more
+/// than 24 tiles from a home, inside the leash (`LEASH` 16 plus the pack's sight, 9 tiles).
+const BOUND: Fx = tiles(15);
+
+fn measured_s53(m: Method) -> String {
+    if m == Method::Old {
+        return measured(SEED);
+    }
+    format!("measured (kernel simulation, scripted controller, {}, seed {SEED})", m.label())
+}
+
+/// One tick: the controller, then the dodge over its move (if any), then the bound again.
+fn play(w: &mut World, id: u32, pol: Policy, sk: Option<Skill>, t: u32) {
+    control(w, id, &[], pol, t);
+    if let Some(sk) = sk {
+        let at = w.chars[id as usize].pos;
+        let tr = tracks(w, at, tiles(10), &sk);
+        dodge(w, id, &sk, &tr);
+        if let Some(b) = pol.bound {
+            let c = &mut w.chars[id as usize];
+            c.input.mv = bound_move(c.pos, c.input.mv, b);
+        }
+    }
+}
+
+/// Survivability, S53: the same pack and limit as `survival`, played by `m`. Also counts how
+/// long the pack was in the fight: a tick is engaged when at least one pack enemy has the
+/// character as its target; `pack_engaged_pct` is the mean share of ticks each enemy has it;
+/// `target_losses` counts an enemy dropping the character as its target while it lives (the
+/// leash, or anything else that ends a chase). Damage is given per second alive and per
+/// engaged second.
+fn survival_s53(content: &Arc<Content>, l: &Loadout, m: Method, rows: &mut Vec<String>) {
+    let mut w = arena(content, SEED);
+    let me = w.terrain.realm();
+    let id = hero(&mut w, l, SEED, me);
+    let ms: Vec<usize> = PACK.iter().enumerate().map(|(k, e)| spawn(&mut w, enemy(content, e), l.stage.danger(), l.stage.danger(), me.step((k as u16).wrapping_mul(21845), tiles(6) as i64))).collect();
+    let limit = 120 * TICK_HZ;
+    let (mut lost, mut t, mut engaged, mut pack_ticks, mut losses) = (0i64, 0u32, 0u32, 0u64, 0u32);
+    let deaths0 = w.chars[id as usize].deaths;
+    let pol = m.policy(Policy { potions: false, ..FIGHT }, me);
+    let mut had: Vec<bool> = vec![false; ms.len()];
+    while t < limit && w.chars[id as usize].deaths == deaths0 {
+        play(&mut w, id, pol, m.skill(), t);
+        let b = before(&w, id);
+        w.step();
+        lost += after(&w, id, b).lost;
+        t += 1;
+        let alive = w.chars[id as usize].deaths == deaths0;
+        let mut any = false;
+        for (k, &mi) in ms.iter().enumerate() {
+            let on = w.monsters[mi].target == id;
+            if had[k] && !on && alive {
+                losses += 1;
+            }
+            had[k] = on;
+            any |= on;
+            pack_ticks += on as u64;
+        }
+        engaged += any as u32;
+        let content = w.content.clone();
+        for &mi in &ms {
+            let mm = &mut w.monsters[mi];
+            (mm.hp, mm.respawn_at) = (mm.max_hp(&content), 0);
+        }
+        if t % TICK_HZ == 0 {
+            quiet(&mut w, me, &ms);
+        }
+    }
+    let died = w.chars[id as usize].deaths > deaths0;
+    let secs_f = t as f64 / TICK_HZ as f64;
+    let eng_s = engaged as f64 / TICK_HZ as f64;
+    let sfx = m.suffix();
+    let note = format!("{} at danger {}, 6 tiles off, health kept full; {}, no potions; {}; engaged {:.1} of {:.1} s", PACK.join(", "), l.stage.danger(), m.label(), if died { "died" } else { "alive at the 120 s limit" }, eng_s, secs_f);
+    let ms_ = measured_s53(m);
+    rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("time_to_death_s{sfx}"), secs_f, "seconds", &note));
+    rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("survived_120s{sfx}"), if died { 0.0 } else { 1.0 }, "1 alive at 120 s, 0 died", &note));
+    rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("damage_taken_per_s{sfx}"), lost as f64 / secs_f.max(1.0 / TICK_HZ as f64), "health lost per second alive", "net health fall per tick (after Defence, shields and same-tick regeneration), over the time alive"));
+    rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("damage_taken_per_engaged_s{sfx}"), lost as f64 / eng_s.max(1.0 / TICK_HZ as f64), "health lost per engaged second", "net health fall over the seconds at least one pack enemy had the character as its target"));
+    rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("engaged_s{sfx}"), eng_s, "seconds", "seconds with at least one pack enemy targeting the character"));
+    rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("pack_engaged_pct{sfx}"), 100.0 * pack_ticks as f64 / (t.max(1) as f64 * ms.len() as f64), "percent", "mean share of the run each pack enemy had the character as its target"));
+    rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("target_losses{sfx}"), losses as f64, "count", "times a pack enemy dropped the character as its target while it lived (leash or other)"));
+}
+
+/// Kill times, S53: as `kills`, played by `m` (the corrected methods only; the old rows are
+/// the earlier run's `class_kill_times.csv`).
+fn kills_s53(content: &Arc<Content>, l: &Loadout, m: Method, rows: &mut Vec<String>) {
+    let sfx = m.suffix();
+    let ms_ = measured_s53(m);
+    for e in PACK {
+        for danger in [1u8, 5, 10, 15, 20] {
+            let mut w = arena(content, SEED);
+            let me = w.terrain.realm();
+            let id = hero(&mut w, l, SEED, me);
+            let mi = spawn(&mut w, enemy(content, e), danger, danger, V2::new(me.x, me.y - tiles(7)));
+            let deaths0 = w.chars[id as usize].deaths;
+            let pol = m.policy(FIGHT, me);
+            let (mut t, mut engaged, mut lost) = (0, 0u32, 0i64);
+            while t < 60 * TICK_HZ && w.monsters[mi].respawn_at == 0 && w.chars[id as usize].deaths == deaths0 {
+                play(&mut w, id, pol, m.skill(), t);
+                let b = before(&w, id);
+                w.step();
+                lost += after(&w, id, b).lost;
+                t += 1;
+                engaged += (w.monsters[mi].target == id) as u32;
+                if t % TICK_HZ == 0 {
+                    quiet(&mut w, me, &[mi]);
+                }
+            }
+            let killed = w.monsters[mi].respawn_at != 0;
+            let died = w.chars[id as usize].deaths > deaths0;
+            let outcome = if killed { "killed" } else if died { "character died" } else { "neither dead at 60 s" };
+            let note = format!("{e} at danger {danger}, 7 tiles off; {} with potions; {outcome}; engaged {:.1} s; health lost {lost}", m.label(), engaged as f64 / TICK_HZ as f64);
+            rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("kill_{e}_d{danger}_outcome{sfx}"), if killed { 1.0 } else if died { -1.0 } else { 0.0 }, "1 killed, 0 neither dead at 60 s, -1 character died", &note));
+            if killed {
+                rows.push(l.row_as(&SEED.to_string(), &ms_, &format!("kill_{e}_d{danger}_s{sfx}"), t as f64 / TICK_HZ as f64, "seconds", &note));
             }
         }
     }
@@ -2143,4 +2394,136 @@ fn loot_live_vs_candidate() {
     }
     write_csv("loot_live_vs_candidate_per_run.csv", "config,mode,build,dungeon,tier,danger,metric,per_run,cast,measurement", &runs);
     println!("loot_live_vs_candidate: {:.0} s", t0.elapsed().as_secs_f64());
+}
+
+// ---- S53: the corrected survival and kill-time run ------------------------------------------------
+
+/// The S53 leash bound keeps the survival pack in the fight: no enemy drops the character, and
+/// the pack is engaged far more of the run than with the old method (Wizard, end gear, mid build).
+#[test]
+fn s53_survival_stays_in_the_leash() {
+    let (content, _) = bench_content();
+    let l = matrix(&content, false).into_iter().find(|l| l.class == WIZARD && l.stage == Stage::End && l.build == Build::Mid && l.kit == Kit::Tiered).unwrap();
+    let mut rows = Vec::new();
+    for m in Method::ALL {
+        survival_s53(&content, &l, m, &mut rows);
+    }
+    let v = |m: &str| value_of(&rows, m).unwrap();
+    for m in Method::ALL {
+        let x = m.suffix();
+        println!("{m:?}: alive {} s, engaged {}%, lost/s {}, lost/engaged s {}, losses {}", v(&format!("time_to_death_s{x}")), v(&format!("pack_engaged_pct{x}")), v(&format!("damage_taken_per_s{x}")), v(&format!("damage_taken_per_engaged_s{x}")), v(&format!("target_losses{x}")));
+    }
+    // The leash no longer ends the chase: a pack enemy may still drop its target now and then
+    // for other reasons, but not every few seconds as before.
+    assert!(v("target_losses_s53") * 10.0 < v("target_losses"), "{rows:?}");
+    assert!(v("pack_engaged_pct_s53") > 90.0 && v("pack_engaged_pct") < 60.0, "{rows:?}");
+}
+
+/// Old rows (`metric` -> value) for one loadout key from an earlier run's CSV, if
+/// `LOTL_BENCH_PREV` names its folder.
+fn prev_rows(file: &str) -> Vec<Vec<String>> {
+    let Ok(dir) = std::env::var("LOTL_BENCH_PREV") else { return Vec::new() };
+    let Ok(text) = std::fs::read_to_string(std::path::Path::new(&dir).join(file)) else { return Vec::new() };
+    text.lines().skip(1).map(|r| split_csv(r).into_iter().map(|x| x.trim_matches('"').to_string()).collect()).collect()
+}
+
+fn prev_find<'a>(rows: &'a [Vec<String>], l: &Loadout, metric: &str) -> Option<&'a Vec<String>> {
+    rows.iter().find(|r| r.len() > 14 && r[0] == l.class.to_string() && r[2] == l.stage.name() && r[4] == l.build.name() && r[7] == l.kit.name() && r[10] == metric)
+}
+
+fn prev_get(rows: &[Vec<String>], l: &Loadout, metric: &str) -> Option<f64> {
+    prev_find(rows, l, metric).and_then(|r| r[11].parse().ok())
+}
+
+/// S53 (2026-12-15): the survival and kill-time rows again with the corrected method, beside the
+/// old method. Survival: the old method (rerun; it must give the earlier rows exactly), the
+/// leash bound alone, the bound with the target and ability rules, and that with the dodge.
+/// Kill times: the corrected method with and without the dodge (the old rows are the earlier
+/// `class_kill_times.csv`; `LOTL_BENCH_PREV` names its folder for the summary). Writes
+/// `class_survival_s53.csv`, `class_kill_times_s53.csv` and `summary_s53.md`. Run:
+/// `LOTL_BENCH_PREV=/path/to/earlier/run cargo test --release -p lw-kernel --test class_bench class_survival_kills_s53 -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn class_survival_kills_s53() {
+    let t0 = std::time::Instant::now();
+    let (content, _) = bench_content();
+    let ls = matrix(&content, full_matrix());
+    let res = par(ls.len(), |i| {
+        let l = &ls[i];
+        let (mut s, mut k) = (Vec::new(), Vec::new());
+        for m in Method::ALL {
+            survival_s53(&content, l, m, &mut s);
+        }
+        kills_s53(&content, l, Method::Rules, &mut k);
+        kills_s53(&content, l, Method::Dodge, &mut k);
+        (s, k)
+    });
+    let mut all = (Vec::new(), Vec::new());
+    for (s, k) in res {
+        all.0.extend(s);
+        all.1.extend(k);
+    }
+    write_csv("class_survival_s53.csv", ROW_HEADER, &all.0);
+    write_csv("class_kill_times_s53.csv", ROW_HEADER, &all.1);
+    let prev_k = prev_rows("class_kill_times.csv");
+    let prev_s = prev_rows("class_survival.csv");
+    let mut md = vec![
+        format!("Measured: kernel simulation, scripted controller, seed {SEED}. {} loadouts. S53 method correction (2026-12-15).", ls.len()),
+        String::new(),
+        "Survival: grey wolf, renegade caster and orc skullcrusher at the stage's danger, never dying, no potions, 120 s. Old = the method before S53 (rerun); S53 = leash bound + threat target + Stasis rule; +dodge = the same with the human-like dodge. Engaged = mean share of the run each pack enemy targets the character.".to_string(),
+        String::new(),
+        "| Class | Stage | Old: alive (s) | Old: engaged % | Old: lost / s alive | Bound only: alive (s) | S53: alive (s) | S53: engaged % | S53: lost / engaged s | S53+dodge: alive (s) | S53+dodge: lost / engaged s |".to_string(),
+        "|---|---|---|---|---|---|---|---|---|---|---|".to_string(),
+    ];
+    let mut mismatch = 0;
+    for &c in PLAYABLE.iter() {
+        for st in [Stage::Early, Stage::Mid, Stage::End] {
+            let g = |m: &str| get(&all.0, c, st, Build::Mid, Kit::Tiered, m);
+            md.push(format!("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |", class(c).name, st.name(), cell(g("time_to_death_s"), 1), cell(g("pack_engaged_pct"), 0), cell(g("damage_taken_per_s"), 1), cell(g("time_to_death_s_s53_bound"), 1), cell(g("time_to_death_s_s53"), 1), cell(g("pack_engaged_pct_s53"), 0), cell(g("damage_taken_per_engaged_s_s53"), 1), cell(g("time_to_death_s_s53_dodge"), 1), cell(g("damage_taken_per_engaged_s_s53_dodge"), 1)));
+        }
+    }
+    // The old method must give the earlier rows exactly.
+    for l in &ls {
+        if let (Some(a), Some(b)) = (prev_get(&prev_s, l, "time_to_death_s"), get(&all.0, l.class, l.stage, l.build, l.kit, "time_to_death_s")) {
+            if (a - b).abs() > 0.002 {
+                mismatch += 1;
+            }
+        }
+    }
+    md.push(String::new());
+    md.push(format!("Old-method rerun against the earlier class_survival.csv: {} loadouts compared, {mismatch} differ.", if prev_s.is_empty() { 0 } else { ls.len() }));
+    md.push(String::new());
+    md.push("Kill times: each pack enemy alone at dangers 1, 5, 10, 15, 20 (15 fights), potions, 60 s limit. Won = fights the enemy died in; mean = mean kill time over the fights won by all three methods (same fights).".to_string());
+    md.push(String::new());
+    md.push("| Class | Stage | Old: won /15 | S53: won /15 | S53+dodge: won /15 | Old: died | S53: died | S53+dodge: died | Common fights | Old mean (s) | S53 mean (s) | S53+dodge mean (s) |".to_string());
+    md.push("|---|---|---|---|---|---|---|---|---|---|---|---|".to_string());
+    for &c in PLAYABLE.iter() {
+        for st in [Stage::Early, Stage::Mid, Stage::End] {
+            let Some(l) = ls.iter().find(|l| l.class == c && l.stage == st && l.build == Build::Mid && l.kit == Kit::Tiered) else { continue };
+            let (mut won, mut died, mut common, mut sum) = ([0u32; 3], [0u32; 3], 0u32, [0f64; 3]);
+            for e in PACK {
+                for d in [1u8, 5, 10, 15, 20] {
+                    let o = [prev_get(&prev_k, l, &format!("kill_{e}_d{d}_outcome")), get(&all.1, c, st, Build::Mid, Kit::Tiered, &format!("kill_{e}_d{d}_outcome_s53")), get(&all.1, c, st, Build::Mid, Kit::Tiered, &format!("kill_{e}_d{d}_outcome_s53_dodge"))];
+                    let s = [prev_get(&prev_k, l, &format!("kill_{e}_d{d}_s")), get(&all.1, c, st, Build::Mid, Kit::Tiered, &format!("kill_{e}_d{d}_s_s53")), get(&all.1, c, st, Build::Mid, Kit::Tiered, &format!("kill_{e}_d{d}_s_s53_dodge"))];
+                    for k in 0..3 {
+                        won[k] += (o[k] == Some(1.0)) as u32;
+                        died[k] += (o[k] == Some(-1.0)) as u32;
+                    }
+                    // Old rows give 0 for "not killed" whatever the reason; the note says which.
+                    died[0] += prev_find(&prev_k, l, &format!("kill_{e}_d{d}_outcome")).is_some_and(|r| r[14].contains("character died")) as u32;
+                    if s.iter().all(|x| x.is_some()) {
+                        common += 1;
+                        for k in 0..3 {
+                            sum[k] += s[k].unwrap();
+                        }
+                    }
+                }
+            }
+            let n = common.max(1) as f64;
+            md.push(format!("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {:.1} | {:.1} | {:.1} |", class(c).name, st.name(), if prev_k.is_empty() { "-".into() } else { won[0].to_string() }, won[1], won[2], if prev_k.is_empty() { "-".into() } else { died[0].to_string() }, died[1], died[2], common, sum[0] / n, sum[1] / n, sum[2] / n));
+        }
+    }
+    std::fs::write(out_dir().join("summary_s53.md"), md.join("\n") + "\n").unwrap();
+    println!("{}", md.join("\n"));
+    println!("class_survival_kills_s53: {} loadouts in {:.0} s", ls.len(), t0.elapsed().as_secs_f64());
 }
