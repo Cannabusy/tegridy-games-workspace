@@ -418,5 +418,18 @@ zombie-officer, renegade-hammer, class-arbalest). Devices: `noon-bell` (the obje
 ui/checkpoint-lit, `dust-devil` (the boss's hazard) PVFX ambient/sandstorm. The new
 `ricochet-round` shot reuses the Magnum round's sprite.
 
+Blacksite (danger 15, 2026-12-15, `dungeons/resume` branch): six skins of its own, all unused
+art until now: `blacksite-operative` (survivor `soldier`, rifle), `blacksite-suppressor`
+(survivor `prepper`, rifle), `demolition-unit` (survivor `scavenger`, throw clips),
+`director-zero` (survivor `office-worker`, two-handed; the boss), `project-cerberus` (Demons
+`Demon Beast 3`, the miniboss; `--zip demons2=demons.zip`), and `assault-drone` from the small
+drone art (`tools/import_small.py`: the electric drone's idle, attack and death sheets, Austin's
+uploads now kept in `art-src/small/drones/`; the importer now reflows a 16-wide strip into 32 px
+cells and replaces its rows in place instead of appending them again). This replaces the plan's
+stand-ins (class-soldier, class-riot, zombie-hazmat, arcane-elemental, hellbeast,
+renegade-commander). Devices: `override-terminal` (the objective) is PVFX scifi/hologram-glitch,
+`artillery-mark` (the shelling) PVFX telegraphs/meteor-shadow. The new `railgun` shot reuses the
+rifle round's sprite, drawn longer.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

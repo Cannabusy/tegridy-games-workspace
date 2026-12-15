@@ -181,6 +181,12 @@ CHARS = [
     dict(id="spectral-deputy", zip="hs_survivors", kind="hero", src=HS_S + "farmer/farmer_iso_", clips=HS_RIFLE, tall=1.6),
     dict(id="the-hangman", zip="hs_knights", kind="hero", src=HS_K + "free-lance/free-lance_iso_", clips=HS_SWORD, tall=2.3),
     dict(id="marshal-graves", zip="hs_survivors", kind="hero", src=HS_S + "marksman/marksman_iso_", clips=HS_RIFLE, tall=2.5),
+    # Blacksite (danger 15, 2026-12-15): the war machine nobody turned off.
+    dict(id="blacksite-operative", zip="hs_survivors", kind="hero", src=HS_S + "soldier/soldier_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="blacksite-suppressor", zip="hs_survivors", kind="hero", src=HS_S + "prepper/prepper_iso_", clips=HS_RIFLE, tall=1.7),
+    dict(id="demolition-unit", zip="hs_survivors", kind="hero", src=HS_S + "scavenger/scavenger_iso_", clips=HS_THROW, tall=1.6),
+    dict(id="project-cerberus", zip="demons2", kind="sheet", src="Demons/Demon Beast 3", clips=TOPDOWN, tall=2.4),
+    dict(id="director-zero", zip="hs_survivors", kind="hero", src=HS_S + "office-worker/office-worker_iso_", clips=HS_TWOHAND, tall=2.4),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),

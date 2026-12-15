@@ -605,6 +605,33 @@
       "realm_elites": {"from_ring": 14, "per_1000": 5},
       "color": "#D8A050",
       "objective": {"device": "noon-bell", "count": 3}
+    },
+    {
+      "id": "blacksite",
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-20", "per_1000": 4},
+        {"item": "rifle-final-directive", "per_1000": 6},
+        {"item": "grenade-project-overkill", "per_1000": 6},
+        {"item": "leather-black-division-carrier", "per_1000": 6},
+        {"item": "ring-command-insignia", "from": "director-zero", "per_1000": 8},
+        {"item": "relic-heart-of-the-incursion", "from": "project-cerberus", "per_1000": 8}
+      ],
+      "portal": "rift",
+      "style": "fort",
+      "name": "Blacksite",
+      "tier": 10,
+      "danger": 15,
+      "minion": "blacksite-operative",
+      "minions": ["blacksite-suppressor", "demolition-unit", "assault-drone"],
+      "elites": ["project-cerberus"],
+      "boss": "director-zero",
+      "dropped_by": ["renegade-hammer", "renegade-crusader", "iron-warden"],
+      "drop_per_1000": 10,
+      "in_world": false,
+      "realm_elites": {"from_ring": 15, "per_1000": 5},
+      "color": "#7A9098",
+      "objective": {"device": "override-terminal", "count": 3}
     }
   ],
   "pois": [
@@ -923,7 +950,9 @@
     {"id": "ut-architect-echo", "name": "Architect's Echo", "color": "#B8D8FF", "life_ticks": 30, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "spell-spark", "shots": 12, "damage_pct": 100}},
     {"id": "harvest-lantern", "name": "Harvest Lantern", "color": "#FFB050", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "noon-bell", "name": "Noon Bell", "color": "#FFD27A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "dust-devil", "name": "Dust Devil", "color": "#D8B070", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "exposed", "secs": 2}}}
+    {"id": "dust-devil", "name": "Dust Devil", "color": "#D8B070", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "exposed", "secs": 2}}},
+    {"id": "override-terminal", "name": "Override Terminal", "color": "#7AE0FF", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "artillery-mark", "name": "Artillery Mark", "color": "#FF7030", "life_ticks": 240, "delay_ticks": 45, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 35, "enemy": {"status": "armor-broken", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -1029,7 +1058,8 @@
     {"item": "charm-heart-of-the-elder-oak", "boss": "thornmother-everspring", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "charm-charm-of-the-grove", "forge_tier": 2},
     {"item": "bow-shattered-sky", "boss": "solgarath-last-noon", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "bow-warbow", "forge_tier": 2},
     {"item": "dagger-witching-hour", "boss": "hollow-harvester-fields", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "dagger-nightfang", "forge_tier": 2},
-    {"item": "pistol-frontier-justice", "boss": "marshal-graves", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "pistol-fn-five-seven", "forge_tier": 3}
+    {"item": "pistol-frontier-justice", "boss": "marshal-graves", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "pistol-fn-five-seven", "forge_tier": 3},
+    {"item": "rifle-final-directive", "boss": "director-zero", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "rifle-coilgun", "forge_tier": 3}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -1039,7 +1069,7 @@
     {"id": "dungeons-10", "name": "Clear 10 dungeons", "kind": "dungeons", "count": 10},
     {"id": "dungeons-100", "name": "Clear 100 dungeons", "kind": "dungeons", "count": 100, "title": "Delver"},
     {"id": "dungeons-1000", "name": "Clear 1,000 dungeons", "kind": "dungeons", "count": 1000, "title": "Deepwalker"},
-    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 16, "title": "Wayfarer"},
+    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 17, "title": "Wayfarer"},
     {"id": "collect-50", "name": "Find 50 different items", "kind": "collect", "count": 50},
     {"id": "collect-150", "name": "Find 150 different items", "kind": "collect", "count": 150, "title": "Collector"},
     {"id": "collect-300", "name": "Find 300 different items", "kind": "collect", "count": 300, "title": "Curator"},
@@ -1100,6 +1130,8 @@
     {"id": "fields-25", "name": "Clear The Hollow Fields 25 times", "kind": "dungeon", "of": "the-hollow-fields", "count": 25, "title": "Last Reaper"},
     {"id": "harvester-50", "name": "Slay the Hollow Harvester 50 times", "kind": "boss", "of": "hollow-harvester-fields", "count": 50, "title": "Sheafbreaker"},
     {"id": "crossing-25", "name": "Clear Deadman's Crossing 25 times", "kind": "dungeon", "of": "deadmans-crossing", "count": 25, "title": "Last Draw"},
-    {"id": "marshal-50", "name": "Slay Marshal Graves 50 times", "kind": "boss", "of": "marshal-graves", "count": 50, "title": "High Noon"}
+    {"id": "marshal-50", "name": "Slay Marshal Graves 50 times", "kind": "boss", "of": "marshal-graves", "count": 50, "title": "High Noon"},
+    {"id": "blacksite-25", "name": "Clear Blacksite 25 times", "kind": "dungeon", "of": "blacksite", "count": 25, "title": "Decommissioned"},
+    {"id": "director-50", "name": "Slay Director Zero 50 times", "kind": "boss", "of": "director-zero", "count": 50, "title": "Off the Books"}
   ]
 }

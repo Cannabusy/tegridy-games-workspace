@@ -15,12 +15,12 @@ uses. Listed from each zip's own directory, not unpacked here.
 | 2D Dinosaurs Pack 1 | raptors (Blue, Green, Red, Velociraptor), T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Brachiosaurus, Gallimimus, Dilophosaurus, Crocodile; ELITE and ELITE Armored T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Crocodile | sheets and frames, 8 facings | pets; Thornbeast (Stegosaurus) |
 | 2D HD Enemy pack 1 | 13 humans: Hammer, Shooter, Footsoldier, Assassin, Bruiser, Crusader, Sniper, Brawler, Commander, Caster, Arcane elemental, Guard, Shepard | frames, 8 facings | 11 of 13 (not Brawler, Shepard) |
 | 2D HD Barbarian pack 1 | Ogre, Golem, Nomad, Berserker, BarbArcher, Barbarian, BowMan, Witchdoctor, Shaman | frames, 8 facings | all, as the tribes |
-| Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; **most unused** |
+| Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; Demon Beast 3 (Blacksite, 2026-12-15); **most unused** |
 | 2D Orcs and Goblins | Goblin 01-17, Orc 01-12, two mounts | combined sheets, 8 facings | a handful of goblins and orcs |
 | CharacterPack1, CharacterPack2 | 18 heroes: Knight, Archer, Wizard, Paladin, CamoArcher, Mage, DeathKnight, DarkLord, Samurai; Spearman, DayWalker, Shaman, Krotos, Ninja, Druid, Sentinel, Spirit, Broadsword | sheets, 8 facings | the old class skins; most unused |
 | Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 20 (yeoman, gate-warden: The Hollow Fields; free-lance: Deadman's Crossing, 2026-12-15) |
 | Herosmith Orcs & Goblins | 25 (goblin archer, bomber, king, shaman, slinger, sneak; hobgoblin; orc brute, berserker, shaman, warlord ...) | Herosmith iso sheets | 6 |
-| Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 12 (drifter, hunter, farmer, marksman: Deadman's Crossing, 2026-12-15) |
+| Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 16 (drifter, hunter, farmer, marksman: Deadman's Crossing; soldier, prepper, scavenger, office-worker: Blacksite, 2026-12-15) |
 | Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 16 (elder-1, priest, sleeper: The Hollow Fields; bouncer: Deadman's Crossing, 2026-12-15) |
 | 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
 | Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care. Used (2026-12-14): Plant1-3 and Golem1-2 in The Everspring |
@@ -45,8 +45,8 @@ own when each is built (import only those picked):
 
 - **Hollow Prison (17):** Demon Elite 1, 3-6 and Demon Beast 2-5 (bound horrors, the Jailer);
   Herosmith Zombies `prison-brute`, `asylum-patient` as escaped inmates.
-- **Blacksite (15):** Herosmith Survivors `soldier`, `prepper`, `mechanic`; HD Enemy `Brawler`
-  (`marksman` went to Marshal Graves).
+- **Blacksite (15):** built 2026-12-15 (survivors soldier, prepper, scavenger, office-worker;
+  Demon Beast 3; the electric drone).
 - **Deadman's Crossing (14):** built 2026-12-15 (drifter, hunter, farmer, marksman, zombie
   bouncer, knight free-lance).
 - **Uncreation (19):** Demon Spawn 4-13 (Nullborn), Imp 2-10 tinted (less Demon Spawn 5, Imp 3
@@ -60,7 +60,7 @@ Sources of the pieces used are in `art-src/small/`; the rest stays out of the re
 
 | Pack | What is in it | Used |
 |---|---|---|
-| Drones (mine drone, electric drone) | 16x32 cells: idle 3, charging 4, activated 2; 32x32: attack 10, death 2, exploding 7; shadow, electric area | Mine device (mine drone idle), Seeker device (electric drone charging). The electric drone attack, death and explosion sheets are kept back for Blacksite's Assault Drone and a Drone item kind when those are built |
+| Drones (mine drone, electric drone) | 16x32 cells: idle 3, charging 4, activated 2; 32x32: attack 10, death 2, exploding 7; shadow, electric area | Mine device (mine drone idle), Seeker device (electric drone charging). The electric drone idle, attack and death sheets are Blacksite's Assault Drone (2026-12-15); the explosion sheet is kept back for a Drone item kind |
 | Bat (SimpleEnemies) | 32 px, one facing: idle 4, attack 8, windup, hit, death | not yet; fits a cave swarm or a summon |
 | Top-down hunt animals (Black grouse, Boar, Deer, Fox, Hare) | 32 px Tiled sheets, 4 facings; the grouse has a flight cycle | Sky Predator = black grouse (flight, hurt, death) |
 | Animated traps (20 traps, 48 px cells) | bird and animal traps, spikes, axe pendulum, poison dart, fire trap, explosions, circular saw, rusty gun, falling block, electric field, lava, stalactites, laser, drop trap, ballista | Snare Trap device (large trap, still), Turret device (rusty gun). The rest suit dungeon hazards later |

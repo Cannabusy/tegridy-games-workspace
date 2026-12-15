@@ -1720,5 +1720,31 @@
   "fps": 17,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-override-terminal": {
+  "file": "props/dv-override-terminal.png",
+  "frames": 16,
+  "w": 38,
+  "h": 54,
+  "anchor": [
+   19,
+   50
+  ],
+  "fps": 13,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-artillery-mark": {
+  "file": "props/dv-artillery-mark.png",
+  "frames": 19,
+  "w": 59,
+  "h": 38,
+  "anchor": [
+   29,
+   19
+  ],
+  "fps": 15,
+  "tiles": 1.0,
+  "fit": true
  }
 }

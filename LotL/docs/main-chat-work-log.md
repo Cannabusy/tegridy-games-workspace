@@ -700,3 +700,47 @@ dead-gunslinger,bounty-hunter,spectral-deputy,the-hangman,marshal-graves}`,
 asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
 protocol.md (109), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
 Not done: the region outside (waits for the danger 11+ world), the rare wanderer.
+
+## 27. Blacksite (phase 8, danger 15), 2026-12-15 (protocol 110, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 15 | Boss: Director Zero. Weaponized incursion.
+Mechanics: Drones, bombardment, crossfire. Enemies: Operative, Suppressor, Demolition Unit,
+Assault Drone. Miniboss: Project Cerberus", the source of the Soldier's set The Black Division.
+Story beat from the lore plan: a war machine nobody turned off.
+
+- **Dungeon** `blacksite` (tier 10, danger 15, fort style, rift portal, colour #7A9098): portal
+  from Renegade Breakers, Renegade Zealots and the Iron Warden (dead-city, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 15 at 5 in 1,000. Objective: three
+  Override Terminals (new device `override-terminal`). Appended after the last dungeon row.
+- **Enemies** (6 new rows, six new skins, all unused art until now): Operative (bursts of
+  full-auto fire, a frag grenade), Suppressor (spinning suppressive fire, a heavy round that
+  slows), Demolition Unit (thrown boulder, frag ring, calls shelling on the player), Assault
+  Drone (fast circling, a chain bolt that paralyzes, arc orbs); miniboss Project Cerberus
+  (charges, claws that bleed, fireballs; at 50% two Assault Drones and burning ground); boss
+  Director Zero (four phases: crossfire; at 75% stands still under artillery with three guarded
+  drones and a telegraphed railgun shot that breaks armor; a shield and blinks at 45%; at 20%
+  chases with two Operatives and more shelling; enrage 240 s; stagger).
+- **New shot** `railgun` (fast, piercing, rifle-round sprite). New hazard device
+  `artillery-mark` (delayed pulse that breaks armor).
+- **Loot** (rows only; no existing odds touched): The Black Division's Final Directive, Project
+  Overkill, Black Division Carrier (6 each), Command Insignia (8, from the Director), Forge Plan
+  20 (4); Project Cerberus keeps Heart of the Incursion (8). The design's fifth piece, The Last
+  Barricade, is a retired item, so it is left out.
+- **Blueprint 20**: Final Directive from Director Zero (10 kills, riftstone, 35 ingots, 35
+  essence, Coilgun, forge tier 3). `item::PLANS` 20, protocol 110.
+- **Feats**: Clear Blacksite 25 times (Decommissioned, the lore plan's title), Slay Director
+  Zero 50 times (Off the Books). `every-dungeon` (Wayfarer) 17.
+- **Tests**: `the_blacksite_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 5 of 6 parties at level 20, tier 10 gear; the solo knight timed out with the
+  boss at 75%). Not added to `class_bench.rs` (the audit thread's tool).
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{blacksite-operative,
+blacksite-suppressor,demolition-unit,assault-drone,project-cerberus,director-zero}`,
+`content/sprites/props/{dv-override-terminal.png,dv-artillery-mark.png,index.json}`,
+`art-src/vfx/pvfx/{scifi,telegraphs}`, `art-src/small/drones/elec_drone_{idle,attack,death}.png`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (110), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx,import_small}.py`; docs world.md, gameplay.md,
+lore-and-progression-plan.md, asset-mapping.md, art-catalogue-2d-art.md,
+consolidated-requirements.md, roadmap.md, protocol.md (110), content-status.md. Drop calculator
+rebuilt. Not merged to main; no release. Not done: the region outside (waits for the danger
+11+ world), the rare wanderer.

@@ -104,6 +104,9 @@ DEVICES = [
     # Deadman's Crossing (danger 14): the bells that ring noon again and again, and the dust.
     ("noon-bell", "ui/checkpoint-lit", False, 1.4),
     ("dust-devil", "ambient/sandstorm", True, 1.0),
+    # Blacksite (danger 15): the terminals that keep the machine running, and its shelling.
+    ("override-terminal", "scifi/hologram-glitch", False, 1.4),
+    ("artillery-mark", "telegraphs/meteor-shadow", True, 1.0),
 ]
 
 

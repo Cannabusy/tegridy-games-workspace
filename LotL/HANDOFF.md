@@ -3235,3 +3235,14 @@ Herosmith skins (The Hangman miniboss, Marshal Graves boss), a new `ricochet-rou
 Noon Bell objective and Dust Devil hazard, loot rows only, blueprint and Forge Plan 19
 (`item::PLANS` 19), two feats, Wayfarer at 16 dungeons. Cleared by 6 of 6 test parties. On the
 `dungeons/resume` branch, not main. Protocol 109 here: renumber on merge if main moves first.
+
+## Blacksite (danger 15) (2026-12-15, main chat, protocol 110, branch `dungeons/resume`)
+
+main-chat-work-log.md section 27. Austin's danger 15 dungeon: Director Zero's weaponized
+incursion, source of the Soldier's Black Division set. Six new enemies on six unused skins
+(Project Cerberus miniboss, Director Zero boss, an Assault Drone from the electric drone art), a
+new `railgun` shot, Override Terminal objective and Artillery Mark hazard, loot rows only (The
+Last Barricade left out: it is retired), blueprint and Forge Plan 20 (`item::PLANS` 20), two
+feats, Wayfarer at 17 dungeons. `tools/import_small.py` now replaces its skin rows in place.
+Cleared by 5 of 6 test parties. On the `dungeons/resume` branch, not main. Protocol 110 here:
+renumber on merge if main moves first.
