@@ -3938,3 +3938,4 @@ Branch `p119/livefix` (from main d2eb167, protocol 120). Details, causes and tes
   players need the new client for fixes 2 and 3.
 - **Docs**: live-bugfixes-2026-12-15.md (new), protocol.md (121), architecture.md (map past
   4,096 tiles), gameplay.md (recall, drag), roadmap.md, consolidated-requirements.md (S54).
+- **Regression**: 495 passed, 0 failed, 54 ignored (workspace, release).

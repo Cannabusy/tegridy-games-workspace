@@ -97,3 +97,9 @@ another slot is not, a 5-pixel move or a 0.25 s hold starts the drag once.
 
 - Bug 1 is server only (commit 7b6f5c1 alone is deployable at protocol 120, no client update).
 - Bugs 2 and 3 are in the client (and bug 2 in shared rules): protocol 121, new client needed.
+
+## Regression
+
+`cargo test --release --workspace -j 3 --no-fail-fast` on 0a645c8: 495 passed, 0 failed,
+54 ignored (log `/home/claude/regress-livefix.log`, machine-local). UI layout is unchanged
+(no headless-client screenshot taken).
