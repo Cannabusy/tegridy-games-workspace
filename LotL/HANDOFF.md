@@ -3136,6 +3136,28 @@ Register 3 S25. Report: [docs/performance-1000-report.md](docs/performance-1000-
   (numbers in the report). ENGINE-RULES' tick budget row, ARCHITECTURE-SPEC 4b.5 and the
   roadmap are updated; the stability-pass load report is marked superseded.
 
+## Protocol 107: loot configuration and the six unique rewards (2026-12-15, main chat)
+
+Austin's "Protocol 107 Stability Review", sections 2-3. Register 3 S26-S27.
+- **Loot** ([docs/loot-config.md](docs/loot-config.md)): `shared/src/loot.rs` holds one explicit
+  table for danger rings 1-20 (`RINGS`), named quality profiles, enchantment eligibility
+  (`Enchants`), how an item comes out (`Finish`: plain, rolled, fixed), pool types and pool rolls.
+  The kernel's `roll_loot` reads `loot::ring(tier)` instead of clamping to ring 10. Dungeon rows
+  in `world.json` may give `loot_finish`; pools (`loot_pools`, `pool_rolls`) are supported, none
+  defined. `item::ut_for` lists each Untiered item once (15 effect rings were in twice). A world
+  run on two seeds gives the same state hash before and after; drop-calc matches kill for kill.
+- **Uniques** ([docs/unique-rewards.md](docs/unique-rewards.md), `kernel/tests/uniques.rs`):
+  procs gained an internal cooldown per piece (`cooldown_ticks`), limited contagion (`spreads`,
+  device generations, `kill_gen`), placement at the end of a shot's reach (`at_reach`) and a
+  mana-spent trigger (`ON_MANA`); pulse devices can pull, add a second status and spare bosses.
+  Six new devices (`ut-black-rot`, `ut-singularity`, `ut-dimensional-fracture`,
+  `ut-temporal-anomaly`, `ut-creation-pulse`, `ut-architect-echo`) and the effect rows that use
+  them. Device kills never fire kill procs, except a contagion's own limited spread. Tooltips come
+  from the same rows (`set::effect_lines`). Numbers are provisional.
+- The correction register for the other items (Prospector, Alchemist, Nullguard, Ring of the
+  Hunt, Echo Chamber, Riftwalker, Ring of Equilibrium, Black Sun) is in unique-rewards.md; nothing
+  in it was changed.
+
 ## Protocol 107: names, egg icons, package corrections, global Market design (2026-12-15, main chat)
 
 Austin's "Protocol 107 Stability Review and Next Development Authorization", sections 4-6.

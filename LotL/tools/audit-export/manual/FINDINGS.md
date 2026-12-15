@@ -11,14 +11,23 @@ Found while preparing this package, read in the code at the exported commit. Sta
 9. **Mode conversion has no server-side location check** (`World::switch_mode`; the confirmation is client-only) and no dated history entry.
 10. **The Market keeps no transaction or price history**; `World::restore_trade` silently drops offers it cannot restore. **[Restore fixed 2026-12-14, S2: test `restoring_market_offers_never_loses_what_they_hold`. History done, S14: `market-trades.tsv`, `market-prices.tsv`. History: see the P1 items.]**
 11. **No economic segregation by character mode exists** anywhere in Market, barter, bank, purse, shop or tax, as the directive asks. No test covers a cross-mode trade.
-12. **Bank Expansion is obtainable three ways**: the 1-in-a-million boss drop, the shop (750,000 gold) and premium pass tiers 15 and 25.
+12. **Bank Expansion is obtainable three ways**: the 1-in-a-million boss drop, the shop (750,000 gold) and premium pass tiers 15 and 25. **[2026-12-15: all paths, including the 500,000 gold chest upgrade with no token and Market trades, are listed in item_availability.json.]**
 13. **Seasons replace the normal world event rotation**: Titan's Breach, Dread Court, Prime Foundry and plans 11-13 come only on non-season days; Rimefather's Hall and plan 14 only in Frostfall.
 14. **Likely bug:** `kernel/src/journeys.rs::World::key_for` gives Overgrown dungeon keys for levels 15-20. **[Confirmed and fixed 2026-12-14, S20: test `the_key_for_your_level_opens_a_dungeon`.]**
-15. **Realm drop tables stop growing at ring 10**: `GEAR_DROP_PCT` and `POTION_DROP_PCT` have 10 entries and `World::roll_loot` clamps, so rings 11-20 use ring 10's gear and potion chances (materials, elixirs, eggs and gear tiers do keep scaling). **[Confirmed 2026-12-14, S18; elixirs are flat at 1 in 400 from tier 6, they do not scale. No change: report in docs/stability-pass-p2-investigation.md.]**
+15. **Realm drop tables stop growing at ring 10**: `GEAR_DROP_PCT` and `POTION_DROP_PCT` have 10 entries and `World::roll_loot` clamps, so rings 11-20 use ring 10's gear and potion chances (materials, elixirs, eggs and gear tiers do keep scaling). **[Confirmed 2026-12-14, S18; elixirs are flat at 1 in 400 from tier 6, they do not scale. 2026-12-15, S26: the clamp is gone; `loot::RINGS` has an explicit row for every ring 1-20, rings 11-20 holding ring 10's chances until Austin sets them (docs/loot-config.md).]**
 16. **Docs vs code:** economy.md stack prices (200/400/2500/800) differ from `town::STACK_PRICES` [169, 196, 420, 800]; feat counts and dungeon instance capacity in the docs are stale; several code comments are out of date (listed in notes_gold_market_death.md).
-17. **Dungeon tables drop plain items** (Common, unenchanted, `item::def_gear`), while realm and boss gear rolls carry rarity and enchantments. **[Confirmed 2026-12-14 (`def_gear`); no change, a loot decision for Austin.]**
+17. **Dungeon tables drop plain items** (Common, unenchanted, `item::def_gear`), while realm and boss gear rolls carry rarity and enchantments. **[Confirmed 2026-12-14 (`def_gear`). 2026-12-15, S26: quality, enchantment eligibility and fixed quality are now configurable per dungeon row; every row still drops plain until Austin chooses.]**
 
 ## Found during the stability pass
 
 18. **[Fixed, S3] Hand-over duplication.** An account leaving for another world was written alone while the accounts it had just traded with stayed in memory until the next timed save; a crash in between left traded gold or items in both files. Reproduced by `a_handover_saves_the_other_side_of_a_trade_with_it` (600 gold in two files).
 19. **[Fixed, S4] Take-over of a crashed world's half-written batch.** Its journal was only finished at that world's own restart; another world taking over an account first read the half-written files.
+
+## Found during the Protocol 107 pass (2026-12-15)
+
+20. **[Fixed, S30] Battle pass and calendar tables were one step off in the package.** The exporter called `pass_reward` and `calendar_reward` from 0, so every tier and day showed the one before it (tier 30 and day 28 never appeared). The game itself was right.
+21. **[Fixed, S30] Unplaced enemies were overcounted.** Boss later forms (`becomes`) and called-in adds were listed as never spawning; only The Mangler and Kharza are truly unplaced.
+22. **[Fixed, S27] Unlimited poison chains.** Black Plague 4-piece and Widow's Tear spread on kills made by their own poison, with no limit (docs/unique-rewards.md). The restored Vial of Black Rot spreads three times at most; the other two still chain and are in the correction register for Austin.
+23. **Market buy limits remain on non-equipment** (`town::buy_limit`: eggs 10, stacks 500 or 2,000, tokens 2 per four hours). Austin's global Market rule says no purchase limits. Not changed; a decision for Austin.
+24. **Measured (S32): The Architect was never beaten** by the scripted controller: 0 of 200 solo fights, 0 of 15 parties of 1-5, 0 of 60 Convergence clears. Measured with a fixed controller, not human play (docs/class-benchmarks.md).
+25. **Measured (S32): Staff of the Shattered Veil** (Staff untiered weapon) does no damage to a lone target at 2.5 tiles: its three wave bolts pass around it. It hits groups and moving targets. Not changed.

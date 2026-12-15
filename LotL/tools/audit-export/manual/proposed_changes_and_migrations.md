@@ -24,14 +24,34 @@ Market guide price was changed. No monetization was added. Nothing was deployed.
 | Keys | "Key for your level" only gives keys that open something | none |
 | Tests | `economic_integrity.rs`, `asset_paths.rs` (random abuse), `stress.rs` (extremes, load report) | n/a |
 
+## Made in the Protocol 107 pass (2026-12-15)
+
+Register 3 S25-S32. No production price, no drop probability (except the duplicated Untiered
+pool entries the directive asked to correct), no death or mode rule and no Market behaviour was
+changed. Nothing was deployed.
+
+| Area | Change | Migration for existing saves |
+|---|---|---|
+| Speed (S25) | Sleeping monsters far from every player (exact: they would have done nothing), frames write only what a visitor can be sent. 1,000 players a world measured within the 20/25/30 ms budgets (docs/performance-1000-report.md) | none |
+| Loot (S26) | One explicit table for danger rings 1-20 (no clamp; rings 11-20 keep ring 10's chances); quality, enchantment eligibility and fixed-quality rows configurable per dungeon (default Plain, as before); pool types (general, region, dungeon, boss, seasonal, megarare); Untiered pool lists each item once (docs/loot-config.md) | none |
+| Uniques (S27) | The six unique rewards do what their approved identities say, with cooldowns and no chaining (docs/unique-rewards.md) | none: same item ids; their effects change |
+| Names (S28) | Fatekeeper; Buda's Blessing | none: ids and keys kept |
+| Package (S29-S30) | Egg art exported, telemetry text, pass tiers, availability classes, ignored tests | n/a |
+| Market design (S31) | One global Market, design only | n/a |
+| Measurement (S32) | `kernel/tests/class_bench.rs` and `--bench` in the package | n/a |
+
 ## Proposed, not made (need Austin's approval)
 
-1. **Speed work before 1,000 players a world**: measured 53 ms a step at 1,000 against a 33 ms
-   budget (docs/stability-pass-load-report.md). ARCHITECTURE-SPEC 4b steps 1-2.
-2. **Cross-world Market**: requirements in docs/cross-world-market-requirements.md.
+1. **Speed work before 1,000 players a world**: done in the Protocol 107 pass (S25).
+2. **Global Market**: designed (docs/cross-world-market-requirements.md); implementation not
+   authorized.
 3. **Server-side location check for mode conversion** (finding 9) and a dated history entry.
 4. **A cross-mode trade test** (finding 11) to pin the unified economy.
-5. **Loot decisions** (P2 report): ring 11-20 gear and potion chances, plain dungeon-table
-   drops, the generic Untiered pool, double-weighted effect rings, the six unique rewards.
-6. **Names**: the "Insurance Agent" NPC now only converts to Softcore; "Budas Blessing" vs
-   "Buda's Blessing".
+5. **Loot decisions** (docs/loot-config.md section 6): ring 11-20 gear and potion chances, which
+   dungeon rows get quality or enchantments, exclusive Untiered pools, region/seasonal/megarare
+   pools. The double-weighted effect rings and the six unique rewards were done (S26, S27).
+6. **Names**: done (S28). Firearm names: register only (docs/firearm-names-register.md).
+7. **Unique numbers** (docs/unique-rewards.md) are provisional; the correction register there
+   lists Prospector, Alchemist, Nullguard and others for Austin.
+8. **Market buy limits on non-equipment** (eggs, stacks, tokens) remain in the code; Austin's
+   global Market rule says no purchase limits. Not changed.
