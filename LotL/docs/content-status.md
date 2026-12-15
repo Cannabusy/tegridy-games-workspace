@@ -30,6 +30,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Primordial Grove | 11 | 10 | 4 | 1 | 2 | 2 of 3 | 7 | Automated tests passed | nothing |
 | Dead Observatory | 12 | 10 | 4 | 1 | 3 | 3 of 8 | 15 | Automated tests passed | nothing |
 | Crownless Keep | 13 | 10 | 4 | 1 | 4 | 6 of 10 | 9 | Automated tests passed | nothing |
+| Deadman's Crossing | 14 | 10 | 4 | 1 | 4 | 6 of 9 | 6 | Automated tests passed | nothing |
 | Convergence | 20 | 10 | 4 | 1 | 5 | 3 of 12 | 12 | Automated tests passed | an objective |
 
 ## Dungeons by danger
@@ -49,7 +50,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 11 | Primordial Grove |
 | 12 | Dead Observatory |
 | 13 | Crownless Keep |
-| 14 | none |
+| 14 | Deadman's Crossing |
 | 15 | none |
 | 16 | none |
 | 17 | none |
@@ -57,4 +58,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | none |
 | 20 | Convergence |
 
-23 dungeons; 12 meet the phase 8 standard; 9 of 20 danger levels have no dungeon.
+24 dungeons; 13 meet the phase 8 standard; 8 of 20 danger levels have no dungeon.

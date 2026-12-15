@@ -18,10 +18,10 @@ uses. Listed from each zip's own directory, not unpacked here.
 | Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; **most unused** |
 | 2D Orcs and Goblins | Goblin 01-17, Orc 01-12, two mounts | combined sheets, 8 facings | a handful of goblins and orcs |
 | CharacterPack1, CharacterPack2 | 18 heroes: Knight, Archer, Wizard, Paladin, CamoArcher, Mage, DeathKnight, DarkLord, Samurai; Spearman, DayWalker, Shaman, Krotos, Ninja, Druid, Sentinel, Spirit, Broadsword | sheets, 8 facings | the old class skins; most unused |
-| Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 19 (yeoman, gate-warden: The Hollow Fields, 2026-12-15) |
+| Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 20 (yeoman, gate-warden: The Hollow Fields; free-lance: Deadman's Crossing, 2026-12-15) |
 | Herosmith Orcs & Goblins | 25 (goblin archer, bomber, king, shaman, slinger, sneak; hobgoblin; orc brute, berserker, shaman, warlord ...) | Herosmith iso sheets | 6 |
-| Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 8 |
-| Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 15 (elder-1, priest, sleeper: The Hollow Fields, 2026-12-15) |
+| Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 12 (drifter, hunter, farmer, marksman: Deadman's Crossing, 2026-12-15) |
+| Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 16 (elder-1, priest, sleeper: The Hollow Fields; bouncer: Deadman's Crossing, 2026-12-15) |
 | 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
 | Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care. Used (2026-12-14): Plant1-3 and Golem1-2 in The Everspring |
 | 2D Fantasy Dungeon, Fantasy tileset (isometric) | dungeon characters, animations, effects, environment | sheets | ground tiles from the isometric set |
@@ -45,8 +45,10 @@ own when each is built (import only those picked):
 
 - **Hollow Prison (17):** Demon Elite 1, 3-6 and Demon Beast 2-5 (bound horrors, the Jailer);
   Herosmith Zombies `prison-brute`, `asylum-patient` as escaped inmates.
-- **Blacksite (15):** Herosmith Survivors `soldier`, `marksman`; HD Enemy `Brawler`.
-- **Deadman's Crossing (14):** Herosmith Survivors `hunter`, `drifter`, `biker`.
+- **Blacksite (15):** Herosmith Survivors `soldier`, `prepper`, `mechanic`; HD Enemy `Brawler`
+  (`marksman` went to Marshal Graves).
+- **Deadman's Crossing (14):** built 2026-12-15 (drifter, hunter, farmer, marksman, zombie
+  bouncer, knight free-lance).
 - **Uncreation (19):** Demon Spawn 4-13 (Nullborn), Imp 2-10 tinted (less Demon Spawn 5, Imp 3
   and Imp 5, now The Broken Vow's, with Demon Elite 5 and Demon Beast 2).
 - **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,

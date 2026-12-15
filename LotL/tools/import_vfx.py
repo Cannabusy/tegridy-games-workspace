@@ -101,6 +101,9 @@ DEVICES = [
     ("stilled-sundial", "holy/divine-beam", False, 1.6),
     # The Hollow Fields (the Hollow Harvester): the lanterns that keep the harvest going.
     ("harvest-lantern", "ambient/lantern-glow", False, 1.3),
+    # Deadman's Crossing (danger 14): the bells that ring noon again and again, and the dust.
+    ("noon-bell", "ui/checkpoint-lit", False, 1.4),
+    ("dust-devil", "ambient/sandstorm", True, 1.0),
 ]
 
 

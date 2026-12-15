@@ -3226,3 +3226,12 @@ Hollow Harvester, Lord of the Last Sheaf boss), Harvest Lantern objective, grave
 the Hollow Coven set and the Soulstone as loot, blueprint and Forge Plan 18 (`item::PLANS` 18),
 two feats. On the `dungeons/resume` branch (Austin's Protocol 107 directive, priority 5), not
 main. Protocol 108 here: if main moves past 107 first, renumber on merge.
+
+## Deadman's Crossing (danger 14) (2026-12-15, main chat, protocol 109, branch `dungeons/resume`)
+
+main-chat-work-log.md section 26. Austin's danger 14 dungeon: Marshal Graves's repeating
+frontier gunfight, source of the Sheriff's Last Lawman set. Six new enemies on six unused
+Herosmith skins (The Hangman miniboss, Marshal Graves boss), a new `ricochet-round` shot,
+Noon Bell objective and Dust Devil hazard, loot rows only, blueprint and Forge Plan 19
+(`item::PLANS` 19), two feats, Wayfarer at 16 dungeons. Cleared by 6 of 6 test parties. On the
+`dungeons/resume` branch, not main. Protocol 109 here: renumber on merge if main moves first.

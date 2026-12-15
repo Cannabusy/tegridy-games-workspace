@@ -1131,7 +1131,7 @@ is saved as its row plus one, `Legacy.title`).
 
 A feat with a `title` lets the account wear it once done: the Record window's **Feats** tab
 lists feats (done first, nine to a page) with a Wear button; the title shows in gold over the
-player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings), all Claude's provisional names
+player's name when the mouse is on them. 51 rows, 42 titles (2026-12-14: Wildborn for 25 Primordial Grove clears, Beastbane for 50 First Beasts, Kingmaker for 25 Crownless Keep clears, Regicide for 50 Fallen Kings; 2026-12-15: Last Draw for 25 Deadman's Crossing clears, High Noon for 50 Marshal Graves; 69 rows and 60 titles counted that day), all Claude's provisional names
 and numbers: totals (Slayer at 1,000 bosses, Godslayer at 10,000, Delver at 100 clears,
 Deepwalker at 1,000, Wayfarer for every dungeon once), collection milestones (Collector 150,
 Curator 300, Archivist 500), production (Artisan 2,000 made, Planwright 5 plans read),
@@ -1444,6 +1444,7 @@ to certain: the boss leaves exactly its rows, the miniboss its own, a minion non
 | Dead Observatory | The Last Astronomer: Dead Star, Celestial Collapse, Robes of the Observatory; The Living Storm: Thunderstrike, Eye of the Tempest, Stormcaller's Mantle (5 each); Astral Conductor: Endless Circuit, Vestment (3 each) | The Stargazer: Orbit of Eternity, Charged Halo (8 each) | 5.2% |
 | Primordial Grove | The First Beast (any form): Ancient Root, Heart of the Wild, Primordial Hide, Circle of Life (6 each); Plan: Heart of the Wild (4) | The Ancient Stag: Huntsman's Oath (5), Hunter's Mark (8) | 4.1% |
 | Crownless Keep | The Fallen King: Kingsbane, Heart of the Fallen, Usurper's Plate (6 each); The Last Ballad: Final Verse, Instrument of Echoes, Wandering Maestro's Coat, Ring of Harmony (3 each); Plan: Kingsbane (4) | The Usurper: Crownless Signet (8) | 4.2% |
+| Deadman's Crossing | The Last Lawman: Frontier Justice, Dustwalker Coat (6 each); Outlaw's End (8); Hand of Fate (4); Plan: Frontier Justice (4) | The Hangman: Badge of the Marshal (8) | 3.6% |
 | Convergence | Riftwalker: ring, Vestment, Plate, Garb; Nullstone; Black Sun (8 each); Architect's Seal, Realitybreaker, The Origin, Mantle of Creation (6 each) | The Arbiter: Echo Chamber (8) | 8.0% |
 
 Sources follow the content design's "Source:" lines; every number is Claude's pick. Not
@@ -1489,6 +1490,7 @@ means the boss died by a blow.
 | **Convergence** (danger 20) | lost 40 s, boss at 98% | lost 42 s, boss at 84% | lost 45 s, boss at 100% | lost 31 s, boss at 80% | lost 32 s, boss at 100% | cleared 109 s, 5 deaths |
 | **Primordial Grove** (danger 11) | cleared 75 s, 0 deaths | lost 24 s, boss at 100% | cleared 49 s, 1 deaths | cleared 28 s, 1 deaths | cleared 34 s, 1 deaths | cleared 37 s, 2 deaths |
 | **Crownless Keep** (danger 13) | cleared 122 s, 0 deaths | cleared 81 s, 1 deaths | cleared 79 s, 0 deaths | cleared 57 s, 0 deaths | cleared 47 s, 0 deaths | cleared 55 s, 3 deaths |
+| **Deadman's Crossing** (danger 14, 2026-12-15) | cleared 129 s, 0 deaths | cleared 75 s, 0 deaths | cleared 76 s, 1 deaths | cleared 52 s, 0 deaths | cleared 53 s, 0 deaths | cleared 55 s, 0 deaths |
 | Convergence, everyone in their class set |  |  | lost 23 s, boss at 99% | lost 36 s, boss at 99% |  | lost 106 s, boss at 57% |
 
 One of a mixed four losing its connection ten seconds into Quarantine Sector: lost 42 s, boss at 97%

@@ -578,6 +578,33 @@
         {"item": "ring-binding-circle", "per_1000": 6, "from": "hollow-harvester-fields"},
         {"item": "ring-soulstone", "per_1000": 6, "from": "thresh-reeve"}
       ]
+    },
+    {
+      "id": "deadmans-crossing",
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-19", "per_1000": 4},
+        {"item": "pistol-frontier-justice", "per_1000": 6},
+        {"item": "leather-dustwalker-coat", "per_1000": 6},
+        {"item": "speedloader-hand-of-fate", "per_1000": 4},
+        {"item": "speedloader-badge-of-the-marshal", "from": "the-hangman", "per_1000": 8},
+        {"item": "ring-outlaw-s-end", "from": "marshal-graves", "per_1000": 8}
+      ],
+      "portal": "ember",
+      "style": "keep",
+      "name": "Deadman's Crossing",
+      "tier": 10,
+      "danger": 14,
+      "minion": "deadman-outlaw",
+      "minions": ["dead-gunslinger", "bounty-hunter", "spectral-deputy"],
+      "elites": ["the-hangman"],
+      "boss": "marshal-graves",
+      "dropped_by": ["sand-nomad", "dune-stalker", "tomb-king"],
+      "drop_per_1000": 10,
+      "in_world": false,
+      "realm_elites": {"from_ring": 14, "per_1000": 5},
+      "color": "#D8A050",
+      "objective": {"device": "noon-bell", "count": 3}
     }
   ],
   "pois": [
@@ -894,7 +921,9 @@
     {"id": "ut-temporal-anomaly", "name": "Temporal Anomaly", "color": "#7FE0D0", "life_ticks": 90, "limit": 1, "keeps": true, "pulse": {"every_ticks": 15, "radius": 3.0, "damage_pct": 20, "enemy": {"status": "temporal-slow", "secs": 1}, "enemy2": {"status": "exposed", "secs": 1}, "spare_bosses": true}},
     {"id": "ut-creation-pulse", "name": "Pulse of Creation", "color": "#FFE7A0", "life_ticks": 3, "limit": 1, "keeps": true, "pulse": {"every_ticks": 30, "radius": 4.0, "heal_pct": 8, "ally": {"status": "armored", "secs": 3}}},
     {"id": "ut-architect-echo", "name": "Architect's Echo", "color": "#B8D8FF", "life_ticks": 30, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "spell-spark", "shots": 12, "damage_pct": 100}},
-    {"id": "harvest-lantern", "name": "Harvest Lantern", "color": "#FFB050", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
+    {"id": "harvest-lantern", "name": "Harvest Lantern", "color": "#FFB050", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "noon-bell", "name": "Noon Bell", "color": "#FFD27A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "dust-devil", "name": "Dust Devil", "color": "#D8B070", "life_ticks": 300, "delay_ticks": 30, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "exposed", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -999,7 +1028,8 @@
     {"item": "sword-oathkeeper", "boss": "vaela-unwed", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "sword-knightly-longsword", "forge_tier": 2},
     {"item": "charm-heart-of-the-elder-oak", "boss": "thornmother-everspring", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "charm-charm-of-the-grove", "forge_tier": 2},
     {"item": "bow-shattered-sky", "boss": "solgarath-last-noon", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "bow-warbow", "forge_tier": 2},
-    {"item": "dagger-witching-hour", "boss": "hollow-harvester-fields", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "dagger-nightfang", "forge_tier": 2}
+    {"item": "dagger-witching-hour", "boss": "hollow-harvester-fields", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "dagger-nightfang", "forge_tier": 2},
+    {"item": "pistol-frontier-justice", "boss": "marshal-graves", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "pistol-fn-five-seven", "forge_tier": 3}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -1009,7 +1039,7 @@
     {"id": "dungeons-10", "name": "Clear 10 dungeons", "kind": "dungeons", "count": 10},
     {"id": "dungeons-100", "name": "Clear 100 dungeons", "kind": "dungeons", "count": 100, "title": "Delver"},
     {"id": "dungeons-1000", "name": "Clear 1,000 dungeons", "kind": "dungeons", "count": 1000, "title": "Deepwalker"},
-    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 15, "title": "Wayfarer"},
+    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 16, "title": "Wayfarer"},
     {"id": "collect-50", "name": "Find 50 different items", "kind": "collect", "count": 50},
     {"id": "collect-150", "name": "Find 150 different items", "kind": "collect", "count": 150, "title": "Collector"},
     {"id": "collect-300", "name": "Find 300 different items", "kind": "collect", "count": 300, "title": "Curator"},
@@ -1068,6 +1098,8 @@
     {"id": "noon-25", "name": "Clear The Last Noon 25 times", "kind": "dungeon", "of": "the-last-noon", "count": 25, "title": "Sundowner"},
     {"id": "solgarath-50", "name": "Slay Solgarath 50 times", "kind": "boss", "of": "solgarath-last-noon", "count": 50, "title": "Dusk-Bringer"},
     {"id": "fields-25", "name": "Clear The Hollow Fields 25 times", "kind": "dungeon", "of": "the-hollow-fields", "count": 25, "title": "Last Reaper"},
-    {"id": "harvester-50", "name": "Slay the Hollow Harvester 50 times", "kind": "boss", "of": "hollow-harvester-fields", "count": 50, "title": "Sheafbreaker"}
+    {"id": "harvester-50", "name": "Slay the Hollow Harvester 50 times", "kind": "boss", "of": "hollow-harvester-fields", "count": 50, "title": "Sheafbreaker"},
+    {"id": "crossing-25", "name": "Clear Deadman's Crossing 25 times", "kind": "dungeon", "of": "deadmans-crossing", "count": 25, "title": "Last Draw"},
+    {"id": "marshal-50", "name": "Slay Marshal Graves 50 times", "kind": "boss", "of": "marshal-graves", "count": 50, "title": "High Noon"}
   ]
 }

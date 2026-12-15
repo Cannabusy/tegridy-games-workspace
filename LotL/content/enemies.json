@@ -4718,5 +4718,190 @@
         ]
       }
     ]
+  },
+  {
+    "id": "deadman-outlaw",
+    "name": "Outlaw",
+    "skin": "deadman-outlaw",
+    "hp": 115,
+    "reward": 145,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 105,
+        "attacks": [
+          {"shot": "magnum-round", "count": 3, "spread": 10, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "ricochet-round", "count": 4, "spread": 0, "every_ticks": 110, "delay_ticks": 55, "aim": "spin", "angle": 45, "damage": 85}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dead-gunslinger",
+    "name": "Dead Gunslinger",
+    "skin": "dead-gunslinger",
+    "hp": 160,
+    "reward": 150,
+    "radius": 0.6,
+    "aggro": 10,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 85,
+        "attacks": [
+          {"shot": "magnum-round", "count": 2, "spread": 14, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 125},
+          {"shot": "magnum-round", "count": 6, "spread": 50, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 100, "warn": "warn-cone-wide"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bounty-hunter",
+    "name": "Bounty Hunter",
+    "skin": "bounty-hunter",
+    "hp": 105,
+    "reward": 150,
+    "radius": 0.5,
+    "aggro": 14,
+    "loot": "renegade",
+    "phases": [
+      {
+        "below": 100,
+        "move": "flee",
+        "distance": 8,
+        "speed": 100,
+        "attacks": [
+          {"shot": "dead-eye-round", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 170, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3},
+          {"shot": "rifle-round", "count": 2, "spread": 6, "every_ticks": 30, "delay_ticks": 15, "aim": "target", "angle": 0, "damage": 95}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spectral-deputy",
+    "name": "Spectral Deputy",
+    "skin": "spectral-deputy",
+    "hp": 125,
+    "reward": 140,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 4,
+        "speed": 95,
+        "attacks": [
+          {"shot": "rifle-round", "count": 3, "spread": 8, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110},
+          {"shot": "wisp", "count": 6, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 30, "damage": 85, "inflict": "slowed", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "the-hangman",
+    "name": "The Hangman",
+    "skin": "the-hangman",
+    "boss": true,
+    "hp": 700,
+    "reward": 900,
+    "radius": 0.9,
+    "aggro": 12,
+    "loot": "renegade",
+    "bullet_budget": 160,
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 100,
+        "attacks": [
+          {"shot": "meat-hook", "count": 1, "spread": 0, "every_ticks": 60, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 24, "every_ticks": 34, "delay_ticks": 17, "aim": "target", "angle": 0, "damage": 135, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "blink",
+        "distance": 4,
+        "speed": 120,
+        "adds": {"enemy": "deadman-outlaw", "count": 2, "radius": 4},
+        "attacks": [
+          {"shot": "meat-hook", "count": 3, "spread": 30, "every_ticks": 48, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone-wide", "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "ricochet-round", "count": 12, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "marshal-graves",
+    "name": "Marshal Graves",
+    "skin": "marshal-graves",
+    "boss": true,
+    "hp": 1900,
+    "reward": 2750,
+    "radius": 1.1,
+    "aggro": 14,
+    "loot": "undead",
+    "bullet_budget": 340,
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 70,
+        "attacks": [
+          {"shot": "magnum-round", "count": 3, "spread": 8, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"},
+          {"shot": "ricochet-round", "count": 10, "spread": 0, "every_ticks": 96, "delay_ticks": 48, "aim": "spin", "angle": 18, "damage": 95, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "spectral-deputy", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "dust-devil", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "dead-eye-round", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 230, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3},
+          {"shot": "ricochet-round", "count": 14, "spread": 0, "every_ticks": 70, "delay_ticks": 35, "aim": "spin", "angle": 13, "damage": 90}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "blink",
+        "distance": 5,
+        "speed": 120,
+        "shield": {"hp": 10, "secs": 8, "stagger_secs": 4, "heal": 12},
+        "attacks": [
+          {"shot": "magnum-round", "count": 5, "spread": 30, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone-wide"},
+          {"shot": "ricochet-round", "count": 3, "spread": 0, "every_ticks": 20, "delay_ticks": 10, "aim": "random", "angle": 0, "damage": 95}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "chase",
+        "distance": 4,
+        "speed": 90,
+        "adds": {"enemy": "bounty-hunter", "count": 2, "radius": 5},
+        "attacks": [
+          {"shot": "magnum-round", "count": 6, "spread": 6, "every_ticks": 26, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 135},
+          {"shot": "ricochet-round", "count": 16, "spread": 0, "every_ticks": 64, "delay_ticks": 32, "aim": "spin", "angle": 11, "damage": 90, "warn": "warn-burst"},
+          {"shot": "dead-eye-round", "count": 1, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "target", "angle": 0, "damage": 210, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3}
+        ]
+      }
+    ]
   }
 ]

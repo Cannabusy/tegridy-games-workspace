@@ -174,6 +174,13 @@ CHARS = [
     dict(id="sown-dead", zip="hs_zombies", kind="hero", src=HS_Z + "sleeper/sleeper_iso_", clips=HS_CRAWLER, tall=1.5),
     dict(id="harvest-yeoman", zip="hs_knights", kind="hero", src=HS_K + "yeoman/yeoman_iso_", clips=HS_BOW, tall=1.6),
     dict(id="thresh-reeve", zip="hs_knights", kind="hero", src=HS_K + "gate-warden/gate-warden_iso_", clips=HS_TWOHAND, tall=2.4),
+    # Deadman's Crossing (danger 14, 2026-12-15): the duel at noon, from unused Herosmith art.
+    dict(id="deadman-outlaw", zip="hs_survivors", kind="hero", src=HS_S + "drifter/drifter_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="dead-gunslinger", zip="hs_zombies", kind="hero", src=HS_Z + "bouncer/bouncer_iso_", clips=HS_SHAMBLER, tall=1.65),
+    dict(id="bounty-hunter", zip="hs_survivors", kind="hero", src=HS_S + "hunter/hunter_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="spectral-deputy", zip="hs_survivors", kind="hero", src=HS_S + "farmer/farmer_iso_", clips=HS_RIFLE, tall=1.6),
+    dict(id="the-hangman", zip="hs_knights", kind="hero", src=HS_K + "free-lance/free-lance_iso_", clips=HS_SWORD, tall=2.3),
+    dict(id="marshal-graves", zip="hs_survivors", kind="hero", src=HS_S + "marksman/marksman_iso_", clips=HS_RIFLE, tall=2.5),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),

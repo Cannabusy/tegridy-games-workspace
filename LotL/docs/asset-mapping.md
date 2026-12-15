@@ -408,5 +408,15 @@ sprites.zip" --zip hs_knights="Herosmith Knights sprites.zip"`), all five unused
 event boss's `death-lord` skin. Device `harvest-lantern` is PVFX ambient/lantern-glow; the
 hazard reuses `grave-mist`.
 
+Deadman's Crossing (danger 14, 2026-12-15, `dungeons/resume` branch): six skins of its own, all
+unused Herosmith art until now (`--zip hs_survivors="Herosmith Survivors sprites.zip"` as well):
+`deadman-outlaw` (survivor `drifter`, rifle), `bounty-hunter` (survivor `hunter`, rifle),
+`spectral-deputy` (survivor `farmer`, rifle), `marshal-graves` (survivor `marksman`, rifle, the
+boss), `dead-gunslinger` (zombie `bouncer`), `the-hangman` (knight `free-lance`, the hooded
+miniboss). This replaces the plan's stand-ins (bandit-shooter, class-gunslinger, renegade-sniper,
+zombie-officer, renegade-hammer, class-arbalest). Devices: `noon-bell` (the objective) is PVFX
+ui/checkpoint-lit, `dust-devil` (the boss's hazard) PVFX ambient/sandstorm. The new
+`ricochet-round` shot reuses the Magnum round's sprite.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

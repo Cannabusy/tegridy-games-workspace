@@ -659,3 +659,44 @@ index.json}`, `art-src/vfx/pvfx/ambient/lantern-glow`, `shared/src/item.rs` (PLA
 `tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
 asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5 done), protocol.md
 (108), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+
+## 26. Deadman's Crossing (phase 8, danger 14), 2026-12-15 (protocol 109, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 14 | Boss: Marshal Graves. Repeating frontier gunfight.
+Mechanics: Precision, ricochet, duels", the source of the Sheriff's set The Last Lawman. Story
+beat from the lore plan: a duel at noon that repeats forever.
+
+- **Dungeon** `deadmans-crossing` (tier 10, danger 14, keep style, ember portal, colour
+  #D8A050): portal from Sand Nomads, Dune Stalkers and the Tomb King (dune-sea, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 14 at 5 in 1,000, as Crownless Keep.
+  Objective: still three Noon Bells (new device `noon-bell`). Appended after the last dungeon
+  row (rows are append-only).
+- **Enemies** (6 new rows, six new skins, all unused Herosmith art until now): Outlaw (rifle,
+  ricochets), Dead Gunslinger (close fan of magnum rounds), Bounty Hunter (keeps away, a
+  telegraphed dead-eye shot that exposes), Spectral Deputy (rifle, slowing wisps); miniboss
+  The Hangman (hook that slows, cleaves; at 50% blinks, ricochet ring, calls two Outlaws);
+  boss Marshal Graves (four phases: ricochet rings; the duel at 75%, standing still behind
+  three guarded Spectral Deputies with dust devils and a telegraphed dead-eye shot; a shield
+  at 45%; fanning the hammer with two Bounty Hunters at 20%; enrage 240 s; stagger).
+- **New shot** `ricochet-round`: a boomerang path (flies out and comes back), Magnum sprite.
+  New hazard device `dust-devil` (pulses, exposes).
+- **Loot** (rows only; no existing odds touched): The Last Lawman's Frontier Justice and
+  Dustwalker Coat (6 each), Outlaw's End (8, from the Marshal), Hand of Fate (4), Forge Plan
+  19 (4); the Hangman keeps Badge of the Marshal (8). Paired drops as the lore plan asked.
+- **Blueprint 19**: Frontier Justice from Marshal Graves (10 kills, riftstone, 35 ingots, 35
+  essence, FN Five-seveN, forge tier 3), as Kingsbane. `item::PLANS` 19, protocol 109.
+- **Feats**: Clear Deadman's Crossing 25 times (Last Draw, the lore plan's title), Slay Marshal
+  Graves 50 times (High Noon). `every-dungeon` (Wayfarer) 16: one more non-event dungeon.
+- **Tests**: `the_deadmans_crossing_bosses_play_their_phases`; the cast, loot-table and
+  real-damage tests (cleared by 6 of 6 parties at level 20, tier 10 gear). Not added to the
+  stability pass's `class_bench.rs` lists (that tool is the audit thread's).
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{deadman-outlaw,
+dead-gunslinger,bounty-hunter,spectral-deputy,the-hangman,marshal-graves}`,
+`content/sprites/props/{dv-noon-bell.png,dv-dust-devil.png,index.json}`,
+`art-src/vfx/pvfx/{ui/checkpoint-lit,ambient/sandstorm}`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (109), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
+protocol.md (109), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+Not done: the region outside (waits for the danger 11+ world), the rare wanderer.
