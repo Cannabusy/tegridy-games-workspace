@@ -102,6 +102,15 @@ pub struct Tracker {
     slot: Vec<u32>,
     /// The last `S_REALMS` built, and the world's map revision it was built at.
     map: Option<Arc<(u32, Vec<u8>)>>,
+    /// Per map cell: within reach of a visitor this tick (`assemble` reads nothing else), and
+    /// the cells marked, to unmark next tick. Rows elsewhere are tracked but not written.
+    seen: Vec<bool>,
+    seen_list: Vec<u32>,
+    /// Write every row and work out every record (the reference the tests compare against).
+    pub everything: bool,
+    /// Per monster: the kernel's nap count (`Dormancy::nap`) when its record was last worked
+    /// out while dormant. Same nap, same record: a dormant monster cannot change.
+    naps: Vec<u32>,
 }
 
 #[inline]
@@ -193,6 +202,28 @@ impl Tracker {
         self.chars.resize(world.chars.len(), (0, 0));
         self.monsters.resize(world.monsters.len(), (0, 0));
         self.rows.clear();
+        // The cells some visitor can be sent (the 5 x 5 round each, as `assemble` reads them).
+        if self.seen.len() != cells {
+            self.seen = vec![false; cells];
+            self.seen_list.clear();
+        }
+        for &k in &self.seen_list {
+            self.seen[k as usize] = false;
+        }
+        self.seen_list.clear();
+        for c in world.chars.iter().filter(|c| c.kind == Kind::Visitor) {
+            let cx = (c.pos.x >> AOI_SHIFT).clamp(0, side - 1);
+            let cy = (c.pos.y >> AOI_SHIFT).clamp(0, side - 1);
+            for y in (cy - 2).max(0)..=(cy + 2).min(side - 1) {
+                for x in (cx - 2).max(0)..=(cx + 2).min(side - 1) {
+                    let k = (y * side + x) as usize;
+                    if !self.seen[k] {
+                        self.seen[k] = true;
+                        self.seen_list.push(k as u32);
+                    }
+                }
+            }
+        }
 
         for (c, slot) in world.chars.iter().zip(self.chars.iter_mut()) {
             // Nobody in the hideout is sent to anybody: every player has it to themselves.
@@ -202,7 +233,25 @@ impl Tracker {
             note(slot, &mut self.rows, side, tick, c.id as u16, now, c.alive());
         }
         let tags = world.monster_tags();
+        self.naps.resize(world.monsters.len(), u32::MAX);
         for (i, (m, slot)) in world.monsters.iter().zip(self.monsters.iter_mut()).enumerate() {
+            // A dormant monster whose record was worked out since it last fell dormant: the
+            // same record (nothing about it can change while it sleeps). Out of everyone's
+            // reach that is nearly every monster in a big world.
+            let nap = world.dorm.nap(i);
+            if !self.everything && nap.is_some_and(|n| n == self.naps[i]) && slot.0 != 0 && slot.0 & GONE == 0 {
+                let class = match tick.wrapping_sub(slot.1) {
+                    0..=1 => 0,
+                    2..=3 => 1,
+                    _ => 2,
+                };
+                let cell = cell_of_packed(side, slot.0);
+                if self.seen[cell as usize] {
+                    self.rows.push((cell, class, MONSTER_BIT | tags.tag(i), slot.0));
+                }
+                continue;
+            }
+            self.naps[i] = nap.unwrap_or(u32::MAX);
             let now = (m.respawn_at == 0).then(|| {
                 let target = world.chars.get(m.target as usize);
                 let facing = target.map_or(0, |t| m.pos.angle_to(t.pos));
@@ -230,6 +279,13 @@ impl Tracker {
                 pack(d.pos, device_bits(hp, d.kind, d.armed(def, tick))) | ((d.heading >> 8) as u64) << 48
             });
             note(slot, &mut self.rows, side, tick, DEVICE_BASE + i as u16, now, true);
+        }
+
+        // Rows nobody can be sent are dropped: every entity was still tracked above, so a row
+        // reads the same whichever tick a visitor first comes near it.
+        if !self.everything {
+            let seen = &self.seen;
+            self.rows.retain(|r| seen[r.0 as usize]);
         }
 
         // Counting sort by occupied cell, most recently changed first within each cell.
@@ -661,5 +717,44 @@ mod tests {
         let rec = |id: u32| *got.iter().find(|e| e.id == id as u16).expect("a leaving record");
         assert!(rec(a).hp31() == 0 && rec(a).gone_away(), "into the hideout: gone away, alive");
         assert!(rec(c).hp31() == 0 && !rec(c).gone_away(), "dead: a plain zero-health record");
+    }
+
+    /// Leaving out what no visitor can be sent, and reusing a sleeping monster's record, sends
+    /// every client exactly the bytes a full frame would (performance pass, 2026-12-15).
+    #[test]
+    fn partial_frames_send_the_same() {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let mut h = lw_kernel::harness::Harness::new(WorldConfig::for_seats(9, 60), content, 0);
+        h.mature();
+        let visitors: Vec<u32> = (0..6).map(|k| h.world.add_character(Kind::Visitor, 100 + k, (k % 4) as u8)).collect();
+        for &v in &visitors {
+            h.director.add(100 + v as u64);
+            h.director.manual[v as usize] = true;
+            h.world.set_online(v, true);
+        }
+        let (mut part, mut full) = (Tracker::default(), Tracker { everything: true, ..Tracker::default() });
+        let recent: [Vec<Volley>; VOLLEY_TICKS] = Default::default();
+        let mut homes = vec![(None, None); visitors.len()];
+        let mut compared = 0;
+        for t in 0..900u32 {
+            // Each visitor rides along with a resident, changing who every so often: jumps
+            // across the map as well as walking.
+            for (k, &v) in visitors.iter().enumerate() {
+                let r = ((k as u32 * 7 + t / 150) % 60) as usize;
+                h.world.chars[v as usize].pos = h.world.chars[r].pos;
+            }
+            h.step();
+            let (a, b) = (part.build(&h.world, &[], &recent), full.build(&h.world, &[], &recent));
+            for (k, &v) in visitors.iter().enumerate() {
+                let (mut oa, mut ob, mut va, mut vb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                let since = h.world.tick.saturating_sub(1 + t % 5);
+                a.assemble(v, since, &mut homes[k].0, k as u64, &mut oa, &mut va);
+                b.assemble(v, since, &mut homes[k].1, k as u64, &mut ob, &mut vb);
+                assert_eq!(oa, ob, "visitor {k} at step {t}");
+                compared += oa.len();
+            }
+        }
+        assert!(compared > 100_000, "the visitors saw something ({compared} bytes)");
+        assert!(h.world.dorm.count > 0);
     }
 }

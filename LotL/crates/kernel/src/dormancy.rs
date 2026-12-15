@@ -39,6 +39,8 @@ pub struct Dormancy {
     parked: Vec<u64>,
     /// The chunks warm this tick (to unmark them next tick, and to wake their monsters).
     pub warm_list: Vec<u32>,
+    /// Per monster: how many times it has fallen dormant (`nap`).
+    naps: Vec<u32>,
 }
 
 impl Dormancy {
@@ -49,6 +51,13 @@ impl Dormancy {
     #[inline]
     pub fn is(&self, i: usize) -> bool {
         self.bits.get(i >> 6).is_some_and(|w| w >> (i & 63) & 1 != 0)
+    }
+
+    /// If monster `i` is dormant, which of its naps this is: while the number stays the same
+    /// nothing about the monster has changed (a server can keep what it worked out from it).
+    #[inline]
+    pub fn nap(&self, i: usize) -> Option<u32> {
+        self.is(i).then(|| self.naps.get(i).copied().unwrap_or(0))
     }
 
     fn fit(&mut self, monsters: usize, chunks: usize) {
@@ -219,6 +228,7 @@ impl World {
         }
         let m = &self.monsters[i];
         let settled = m.respawn_at == 0
+            && m.stun_until <= self.tick
             && m.target == NONE
             && m.master == NONE
             && m.forms == 0
@@ -231,6 +241,10 @@ impl World {
         if settled && chunk < self.dorm.by_chunk.len() && !self.dorm.is(i) {
             self.dorm.bits[i >> 6] |= 1u64 << (i & 63);
             self.dorm.count += 1;
+            if self.dorm.naps.len() < self.monsters.len() {
+                self.dorm.naps.resize(self.monsters.len(), 0);
+            }
+            self.dorm.naps[i] = self.dorm.naps[i].wrapping_add(1);
             self.dorm.by_chunk[chunk].push(i as u32);
             self.dorm.touched.push(i as u32);
         }

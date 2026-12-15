@@ -7,6 +7,7 @@ name = "lw-bots"
 version = "0.1.0"
 dependencies = [
  "lw-protocol",
+ "lw-shared",
 ]
 
 [[package]]
