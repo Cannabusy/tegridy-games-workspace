@@ -25,10 +25,10 @@ audit package and drop calculator.
 
 | Id | Stream | Branch (remote) | Head | State |
 |---|---|---|---|---|
-| S45 | Loot: candidate potions on the tier row (event dungeons keep 10.5%), boss Divine audit (sampling noise, no RNG defect), 119 classifications reviewed (`docs/acquisition-review.md`) | `p119/loot2` | fff9967 | done, tested, not merged |
-| S46 | Pets: Formula C by danger, incubator and hatch-up options (all off; flags `--egg-formula-c`, `--egg-incubator-top=`, `--egg-hatch-up=`), Forager measured, egg and pet lifecycle telemetry (live) | `p119/pets2` | e030482 | done, tested, not merged |
-| S47 | Correctness: fishing count 1-3 (live), fish species fix (live, separate commit c60ef39, revertable), server-side mode conversion check at the Fatekeeper plus dated history (save field `modes=`), cross-mode trading tests, seasonal review doc | `p119/correct` | bc9a48d | done, tested, not merged |
-| S48 | Economy: price layers (`shared/src/pricing.rs`), per-item guide overrides (none set), MAX_PRICE lifted to the 64-bit technical limit (PROTOCOL 120), `--guide-unbounded` (off), resident economy split (`economy-residents.tsv`), abuse telemetry (`abuse.tsv`, logging only), reports: market normalization, gold model, monetization | `p119/econ` | 37b6afc | done, tested, not merged |
+| S45 | Loot: candidate potions on the tier row (event dungeons keep 10.5%), boss Divine audit (sampling noise, no RNG defect), 119 classifications reviewed (`docs/acquisition-review.md`) | `p119/loot2` | fff9967 | done, merged into `p119/integration` |
+| S46 | Pets: Formula C by danger, incubator and hatch-up options (all off; flags `--egg-formula-c`, `--egg-incubator-top=`, `--egg-hatch-up=`), Forager measured, egg and pet lifecycle telemetry (live) | `p119/pets2` | e030482 | done, merged into `p119/integration` |
+| S47 | Correctness: fishing count 1-3 (live), fish species fix (live, separate commit c60ef39, revertable), server-side mode conversion check at the Fatekeeper plus dated history (save field `modes=`), cross-mode trading tests, seasonal review doc | `p119/correct` | bc9a48d | done, merged into `p119/integration` |
+| S48 | Economy: price layers (`shared/src/pricing.rs`), per-item guide overrides (none set), MAX_PRICE lifted to the 64-bit technical limit (PROTOCOL 120), `--guide-unbounded` (off), resident economy split (`economy-residents.tsv`), abuse telemetry (`abuse.tsv`, logging only), reports: market normalization, gold model, monetization | `p119/econ` | 37b6afc | done, merged into `p119/integration` (protocol 120) |
 | S49 | Encounters and benchmark method: Convergence trash, Demon Pit, leash/dummy/ability/dodge fixes in the harness, Abyss collapse benchmark | not started | | next |
 | S50 | Equipment: two-piece Prospector and Alchemist (off by default), resource and consumable measurement apart from DPS, Echo Chamber and Seal across classes, Event Horizon in dense groups, pet-triggered poison chains, Equilibrium | not started | | after S49 (uses the fixed harness) |
 | S51 | Networking: 30/90/150/200/300 ms latency with jitter and loss; prediction, reconciliation, interpolation, projectiles, inventory, dungeon transitions | not started | | next |
@@ -36,6 +36,16 @@ audit package and drop calculator.
 
 Each stream's own report is its HANDOFF.md section and its register row in
 `docs/consolidated-requirements.md` on its branch.
+
+## Integration status (2026-12-15 ~15:30 UTC)
+
+S45-S48 are merged on `p119/integration` (pushed). Conflicts resolved: shared docs kept both
+sides; `exchange.rs` keeps the S48 saturating totals and trade history plus the S46 egg fills;
+`world.rs` keeps `pet_econ` and `watch`; the server keeps both sets of flags and writes
+`economy.tsv` (with the S46 egg columns), `economy-residents.tsv` and `abuse.tsv`. The release
+workflow now keeps a rollback build and a pre-release save backup (docs/operations.md). Next:
+the full regression on `p119/integration`; if it passes, fast-forward `main`, dispatch the
+"LotL release" workflow for the private VPS, rebuild the package and calculator.
 
 ## How to resume
 
