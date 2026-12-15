@@ -27,6 +27,7 @@ own docs; the final pass checked them for consistency.
 | [client.md](client.md) | The client's screens, HUD, settings, rendering, art pipeline, audio | UI, art or sound work |
 | [operations.md](operations.md) | Building, packaging, the release workflow, the VPS, the launcher, `content.pak`, logs and backups | releasing or server work |
 | [testing-and-tools.md](testing-and-tools.md) | Tests, headless client flags, env vars, examples, `tools/*.py` | verifying a change |
+| [pet-economy-investigation.md](pet-economy-investigation.md) | Pet economy (Protocol 107 completion review §11, S41): the exact egg formula, why danger 19-20 give only Divine, measured drops and residents' eggs, costs, duplicates, three provisional alternatives | any egg, pet or pet-price change |
 | [class-benchmarks.md](class-benchmarks.md) | Measured class benchmarks (Protocol 107 section 7): the scripted controller, the matrix, how to run it, its limits and the first run's results | reading or quoting any class, boss, dungeon, loot or economy figure as measured |
 | [combat-investigation.md](combat-investigation.md) | Protocol 107 section 10: The Architect, Convergence and the eight class flags investigated before any rebalance; failures classified, bugs found, skilled controller | any Architect, Convergence or class-balance change; before quoting a class flag |
 | [dev-client.md](dev-client.md) | The dev client (`lotl-dev`): live knobs, boosts, projectile/enemy edits, realm/dungeon/player controls, `tuning.cfg` | changing balance live, or adding a knob |

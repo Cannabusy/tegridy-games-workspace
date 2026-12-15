@@ -3259,3 +3259,33 @@ gameplay number, item, enemy or kernel behaviour changed.** Full write-up:
     `items.json` greatsword-riftreaver), so the Death Knight's three-blade cleave keeps one
     blade: 34% of Endbringer.
   - (B3, suspected) guarded adds placed out of reach.
+
+## Protocol 107 completion review §11: pet economy investigation (2026-12-15)
+
+Austin's "Protocol 107 Completion Review and Balancing Authorization", section 11. Register S41.
+**Investigation only: no gameplay number or behaviour changed**, no kernel, shared or client
+code touched, no protocol bump. Branch `inv/pets`, cut from main 9fbfd3e.
+- **Finding**: one number, the monster's `tier`, decides both the egg chance
+  (`pet::egg_chance`: 40 + 30 x tier per 10,000; bosses 2,500) and the rarity
+  (`pet::found_rarity`: `0-999 + 60 x tier (+300 boss)` against thresholds made for tiers 1-10).
+  At tier 19 the lowest roll is 1,140, past the Divine threshold of 1,100, so every egg from
+  rings 19-20 is Divine; for bosses from tier 14. Divine is already half of all eggs at tier 10.
+  Dungeons roll by tier (danger 11-20 dungeons are tier 10), so this is the open realm.
+- **`crates/kernel/tests/pet_economy.rs`** (new): the exact per-tier tables from the game's own
+  functions (all 1,000 roll values), progression costs, reroll odds, and three alternative
+  formulas as **test-side models only** (A: quality ladder, frequency unchanged; B: five bands,
+  flatter frequency; C: weighted tilt with Divine never zero, frequency stops at 10), each with
+  a reference roll checked against its tables. Five fast tests; two `#[ignore]` measurement runs
+  (`egg_drops_measured`: 940,000 real kills through `World::strike`, all within |z| 1.62 of
+  exact; `residents_kills_and_eggs`: 100 residents for an hour on two seeds, 611-624 kills per
+  resident-hour at rings 1-11, 848 eggs an hour of which 115 Divine, matching the exact
+  expectation). CSVs to `target/pet-economy`, not committed.
+- **Also found, not changed**: the incubator sells Divine eggs for 6M, a ceiling on their
+  worth; duplicates can only be hatched (a free reroll) or sold; pets cannot be traded, fused
+  or fed and release refunds nothing; Forager multiplies the egg chance up to 3.39; eggs and
+  pets are not in the ledger or `economy.tsv`; residents only sell eggs.
+- **Docs**: new [docs/pet-economy-investigation.md](docs/pet-economy-investigation.md)
+  (findings, exact and measured tables, projections labelled, the alternatives' full tables
+  in basis points, eight decisions for the balancing audit, what could not be measured);
+  gameplay.md's stale egg chance corrected; economy-config.md, README.md, roadmap.md and the
+  S41 row in consolidated-requirements.md.

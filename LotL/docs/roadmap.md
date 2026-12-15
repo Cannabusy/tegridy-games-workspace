@@ -271,6 +271,11 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    shot count for the Death Knight, guarded adds possibly placed out of reach; Druid melee forms,
    Bard's Ballad and Summoner wisps are real problems. Fixes await Austin's decision.
 
+**Protocol 107 completion review, section 11 (pets):** investigated, measured and proposed,
+nothing changed (S41, 2026-12-15, branch `inv/pets`):
+[pet-economy-investigation.md](pet-economy-investigation.md). Three provisional egg formulas
+wait for the balancing audit.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the
