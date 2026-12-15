@@ -1043,3 +1043,39 @@ Changed: `content/{enemies,world,items,shots,skins}.json`, `content/sprites/char
 `content/sprites/props`, `art-src/vfx`, `shared/src/item.rs` (PLANS), `protocol/src/lib.rs`
 (117), `kernel/tests/{encounters,dungeon_runs}.rs`, `tools/{import_small,import_vfx}.py`; docs as
 for section 32. Not merged; no release.
+
+## 35. Crimson Monastery (phase 8, danger 8), 2026-12-15 (protocol 118, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 8 | Boss: Lord Akatsume. Endless disciple war.
+Mechanics: Dashes, delayed slashes, Exposed. Enemies: Fallen Disciple, Ronin, Shadow Archer,
+Temple Guardian. Miniboss: The Head Disciple." The last of the missing danger levels: every
+level 1-20 now has a dungeon on the branch.
+
+- **Dungeon** `crimson-monastery` (tier 6, danger 8, keep style, ember portal, colour #B83A4A):
+  portal from Renegade Assassins, Renegade Casters and Skeleton Warriors at 12 in 1,000, and
+  from realm elites from ring 8 at 5 in 1,000. Objective: three Incense Altars (new device
+  `incense-altar`).
+- **Enemies** (6 rows): Fallen Disciple (dashes in; katana fans), Ronin (cuts and delayed
+  slashes), Shadow Archer (keeps away; arrow fans and shuriken rings), Temple Guardian (slow;
+  wide cleaves that Expose); miniboss The Head Disciple (dashes with katana fans and a
+  telegraphed delayed slash; at 50% blinks with two Fallen Disciples, shuriken rings and
+  Exposing slashes over Crimson Petals); boss Lord Akatsume (four phases: dashing cuts and a
+  telegraphed delayed slash that Exposes; at 75% still behind three guarded Ronin inside a ring
+  of delayed slashes; at 45% blinks behind a shield with doubled delayed slashes and shuriken;
+  at 20% dashes with Exposing fans and two Shadow Archers; enrage 240 s; stagger). Hazard
+  `crimson-petals`: a pool that Exposes.
+- **New shot** `crimson-cut` (starts at 1.5 tiles a second and speeds up by 24 a second: it
+  hangs, then whips forward).
+- **Loot** (rows only, all in no dungeon before): The Silent Moon's Moonless Blade, Falling Star
+  and Nightwalker Garb, The Exiled Shogun's Empty Sheath and Exile's Armor (4 each), Dishonor (8,
+  from Akatsume), Broken Crest and Eclipse Band (6 each, from the Head Disciple), Forge Plan 28 (4).
+- **Blueprint 28**: Dishonor from Akatsume (10 kills, gold, 25 ingots, 25 essence, Shadow Katana,
+  forge tier 2). `item::PLANS` 28, protocol 118.
+- **Feats**: Clear Crimson Monastery 25 times (Unbowed Disciple), Slay Lord Akatsume 50 times
+  (Masterless). Wayfarer 25.
+- **Tests**: `the_crimson_monastery_bosses_play_their_phases`; cast, loot-table and real-damage
+  tests.
+
+Changed: `content/{enemies,world,items,shots}.json`, `content/sprites/props`, `art-src/vfx`,
+`shared/src/item.rs` (PLANS), `protocol/src/lib.rs` (118), `kernel/tests/{encounters,
+dungeon_runs}.rs`, `tools/import_vfx.py`; docs as for section 32. Not merged; no release.

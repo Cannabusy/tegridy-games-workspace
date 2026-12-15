@@ -127,6 +127,9 @@ DEVICES = [
     # Bunker 17 (danger 7): the relays that call the reinforcements, and the grenades.
     ("signal-relay", "scifi/scanner-sweep", False, 1.4),
     ("frag-mark", "explosions/cluster-bomb", True, 1.0),
+    # Crimson Monastery (danger 8): incense altars, and the blood petals Akatsume scatters.
+    ("incense-altar", "smoke/chimney-smoke", False, 1.3),
+    ("crimson-petals", "shadow/crimson-mist", True, 1.0),
 ]
 
 

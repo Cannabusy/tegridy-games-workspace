@@ -479,8 +479,13 @@ PVFX shadow/curse. Bunker 17: `bunker-rifleman`, `bunker-grenadier`, `heavy-infa
 `captain-mercer` and `commander-voss` (2D Zombie pack 2 Soldier 01, 04, 03, 05 and 02; Voss
 tinted #E0C890), `combat-drone` (Austin's mine drone, one facing, `tools/import_small.py`,
 olive #D0C8A0; the electric drone is Blacksite's). Devices: `signal-relay` PVFX
-scifi/scanner-sweep, `frag-mark` (a grenade) PVFX explosions/cluster-bomb. Crimson Monastery
-skins are listed with their dungeon.
+scifi/scanner-sweep, `frag-mark` (a grenade) PVFX explosions/cluster-bomb. Crimson Monastery:
+CharacterPack2 heroes as the disciples, `fallen-disciple` (Sentinel, gain 2.2), `ronin`
+(Broadsword, gain 2.0), `shadow-archer` (Ninja, its QuickShot as the attack, gain 1.8),
+`temple-guardian` (Spearman), `the-head-disciple` (DayWalker, gain 2.2, miniboss),
+`lord-akatsume` (Krotos, #F0B8B8, the boss). The pack's figures are near-black, so the layer gain
+lifts them off a dark floor. Devices: `incense-altar` PVFX smoke/chimney-smoke, `crimson-petals`
+PVFX shadow/crimson-mist.
 
 Uncreation (danger 19, 2026-12-15, `dungeons/resume` branch): six skins of unused Demons art in
 the Abyss's violets, each through a layer tint: `nullborn` (Demon Spawn 7, #9C88D0; its idle is

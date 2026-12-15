@@ -272,7 +272,8 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
    18, protocol 113) and Uncreation (danger 19, protocol 114); the danger 14-19 ladder is built
    (main-chat-work-log.md sections 25-31). Then the missing lower levels: Forgotten Hamlet
    (danger 1, protocol 115, section 32) Witchmire (danger 6, protocol 116, section 33) and Bunker 17 (danger 7, protocol 117,
-   section 34).
+   section 34) and Crimson Monastery (danger 8, protocol 118, section 35): every danger level
+   1-20 has a dungeon on the branch.
 
 ## Planned (suggested order, not all approved by Austin)
 

@@ -19,6 +19,7 @@ Classification is a proposal for the audit thread's register, using its categori
 | 666 | `plan-forge-plan-25` | Forge Plan 25 | dungeon | Forgotten Hamlet |
 | 667 | `plan-forge-plan-26` | Forge Plan 26 | dungeon | Witchmire |
 | 668 | `plan-forge-plan-27` | Forge Plan 27 | dungeon | Bunker 17 |
+| 669 | `plan-forge-plan-28` | Forge Plan 28 | dungeon | Crimson Monastery |
 
 ## Loot rows by dungeon
 
@@ -133,6 +134,20 @@ Classification is a proposal for the audit thread's register, using its categori
 | Black Division Carrier (`leather-black-division-carrier`) | 4 in 1,000 | any boss kill | dungeon (shared) | Blacksite (6 in 1,000) |
 | Command Insignia (`ring-command-insignia`) | 6 in 1,000 | Captain Mercer | dungeon (shared) | The Prime Foundry (8 in 1,000, from The Overseer); Blacksite (8 in 1,000, from Director Zero) |
 | Legionbreaker (`sword-legionbreaker`) | 8 in 1,000 | Commander Voss | dungeon (shared) | forge blueprint (unlocked by 10 Commander Voss kills, forge tier 2) |
+
+### Crimson Monastery (danger 8, tier 6)
+
+| Item | Rate | From | Proposed class | Also from |
+|---|---|---|---|---|
+| Forge Plan 28 (`plan-forge-plan-28`) | 4 in 1,000 | any boss kill | dungeon (forge plan) | none |
+| Moonless Blade (`katana-moonless-blade`) | 4 in 1,000 | any boss kill | dungeon | none |
+| Falling Star (`shuriken-falling-star`) | 4 in 1,000 | any boss kill | dungeon | none |
+| Nightwalker Garb (`leather-nightwalker-garb`) | 4 in 1,000 | any boss kill | dungeon | none |
+| Empty Sheath (`sheath-empty-sheath`) | 4 in 1,000 | any boss kill | dungeon | none |
+| Exile's Armor (`plate-exile-s-armor`) | 4 in 1,000 | any boss kill | dungeon | none |
+| Dishonor (`katana-dishonor`) | 8 in 1,000 | Lord Akatsume | dungeon (shared) | forge blueprint (unlocked by 10 Lord Akatsume kills, forge tier 2) |
+| Broken Crest (`ring-broken-crest`) | 6 in 1,000 | The Head Disciple | boss-exclusive | none |
+| Eclipse Band (`ring-eclipse-band`) | 6 in 1,000 | The Head Disciple | boss-exclusive | none |
 
 ## Notes
 

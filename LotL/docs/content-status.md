@@ -20,6 +20,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Titan's Breach | 8 | 6 | 4 | 1 | 4 | 6 of 8 | 7 | Automated tests passed | nothing |
 | The Dread Court | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 8 | Automated tests passed | nothing |
 | The Prime Foundry | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 7 | Automated tests passed | nothing |
+| Crimson Monastery | 8 | 6 | 4 | 1 | 4 | 4 of 9 | 9 | Automated tests passed | nothing |
 | The Overgrown Crypt | 9 | 9 | 5 | 0 | 3 | 0 of 7 | 0 | Content configured | a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | Rimefather's Hall | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Broken Vow | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
@@ -52,7 +53,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 5 | Demon Pit |
 | 6 | Witchmire |
 | 7 | Bunker 17 |
-| 8 | Titan's Breach, The Dread Court, The Prime Foundry |
+| 8 | Titan's Breach, The Dread Court, The Prime Foundry, Crimson Monastery |
 | 9 | The Overgrown Crypt, Rimefather's Hall, The Broken Vow, The Everspring, The Last Noon, The Hollow Fields |
 | 10 | The Abyssal Gate, Halls of Cinder, The Hollow Throne, Riftbloom Hollow |
 | 11 | Primordial Grove |
@@ -66,4 +67,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | Uncreation |
 | 20 | Convergence |
 
-32 dungeons; 21 meet the phase 8 standard; 0 of 20 danger levels have no dungeon.
+33 dungeons; 22 meet the phase 8 standard; 0 of 20 danger levels have no dungeon.

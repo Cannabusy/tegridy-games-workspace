@@ -19,7 +19,7 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 117;
+pub const PROTOCOL: u8 = 118;
 
 /// A kernel position (4,096 units a tile) as it goes on the wire in snapshots and volleys:
 /// 1/16 tile in a u16 that wraps every 4,096 tiles (protocol 98). Nothing is sent farther

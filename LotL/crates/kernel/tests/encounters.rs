@@ -366,6 +366,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("forgotten-hamlet", ["hollow-peasant", "lost-militia", "grave-hound", "hollow-archer", "the-constable", "the-hollow-bailiff"]),
         ("witchmire", ["mire-witch", "hexling", "rot-spider", "bog-familiar", "sister-rot", "mother-malice"]),
         ("bunker-17", ["bunker-rifleman", "bunker-grenadier", "heavy-infantry", "combat-drone", "captain-mercer", "commander-voss"]),
+        ("crimson-monastery", ["fallen-disciple", "ronin", "shadow-archer", "temple-guardian", "the-head-disciple", "lord-akatsume"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -517,7 +518,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation", "forgotten-hamlet", "witchmire", "bunker-17"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection", "uncreation", "forgotten-hamlet", "witchmire", "bunker-17", "crimson-monastery"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -794,6 +795,19 @@ fn the_bunker_17_bosses_play_their_phases() {
     assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 170, "{:?}", r.began);
     let r = run_boss("commander-voss", 7, 40);
     println!("commander-voss: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 320);
+}
+
+/// The Crimson Monastery (danger 8): the Head Disciple charges, then blinks between two Fallen
+/// Disciples and blood petals; Lord Akatsume charges, stands still behind three guarded Ronin,
+/// blinks behind a shield, then charges with Shadow Archers.
+#[test]
+fn the_crimson_monastery_bosses_play_their_phases() {
+    let r = run_boss("the-head-disciple", 8, 20);
+    println!("the-head-disciple: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 170, "{:?}", r.began);
+    let r = run_boss("lord-akatsume", 8, 40);
+    println!("lord-akatsume: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 320);
 }
 

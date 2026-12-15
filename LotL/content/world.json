@@ -823,6 +823,36 @@
       "realm_elites": {"from_ring": 7, "per_1000": 5},
       "color": "#8A8A5A",
       "objective": {"device": "signal-relay", "count": 3}
+    },
+    {
+      "id": "crimson-monastery",
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-28", "per_1000": 4},
+        {"item": "katana-moonless-blade", "per_1000": 4},
+        {"item": "shuriken-falling-star", "per_1000": 4},
+        {"item": "leather-nightwalker-garb", "per_1000": 4},
+        {"item": "sheath-empty-sheath", "per_1000": 4},
+        {"item": "plate-exile-s-armor", "per_1000": 4},
+        {"item": "katana-dishonor", "from": "lord-akatsume", "per_1000": 8},
+        {"item": "ring-broken-crest", "from": "the-head-disciple", "per_1000": 6},
+        {"item": "ring-eclipse-band", "from": "the-head-disciple", "per_1000": 6}
+      ],
+      "portal": "ember",
+      "style": "keep",
+      "name": "Crimson Monastery",
+      "tier": 6,
+      "danger": 8,
+      "minion": "fallen-disciple",
+      "minions": ["ronin", "shadow-archer", "temple-guardian"],
+      "elites": ["the-head-disciple"],
+      "boss": "lord-akatsume",
+      "dropped_by": ["renegade-assassin", "renegade-caster", "skeleton-warrior"],
+      "drop_per_1000": 12,
+      "in_world": false,
+      "realm_elites": {"from_ring": 8, "per_1000": 5},
+      "color": "#B83A4A",
+      "objective": {"device": "incense-altar", "count": 3}
     }
   ],
   "pois": [
@@ -1157,7 +1187,9 @@
     {"id": "hag-totem", "name": "Hag's Totem", "color": "#9AD86A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "hex-circle", "name": "Hex Circle", "color": "#6A9A3A", "life_ticks": 300, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 28, "enemy": {"status": "cursed", "secs": 2}}},
     {"id": "signal-relay", "name": "Signal Relay", "color": "#C8E070", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "frag-mark", "name": "Grenade", "color": "#E0A040", "life_ticks": 150, "delay_ticks": 45, "limit": 8, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 35, "enemy": {"status": "dazed", "secs": 1}}}
+    {"id": "frag-mark", "name": "Grenade", "color": "#E0A040", "life_ticks": 150, "delay_ticks": 45, "limit": 8, "pulse": {"every_ticks": 15, "radius": 1.5, "damage_pct": 35, "enemy": {"status": "dazed", "secs": 1}}},
+    {"id": "incense-altar", "name": "Incense Altar", "color": "#F0C0A0", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "crimson-petals", "name": "Crimson Petals", "color": "#C83A4A", "life_ticks": 270, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "exposed", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -1271,7 +1303,8 @@
     {"item": "tome-book-of-unwritten-names", "boss": "the-unmaker", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "tome-tome-of-the-dawn", "forge_tier": 3},
     {"item": "ring-broken-compass", "boss": "the-hollow-bailiff", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "ring-silver-ring-of-spd", "forge_tier": 2},
     {"item": "prism-the-liar-s-facet", "boss": "mother-malice", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "prism-prism-of-lies", "forge_tier": 2},
-    {"item": "sword-legionbreaker", "boss": "commander-voss", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "sword-crusader-sword", "forge_tier": 2}
+    {"item": "sword-legionbreaker", "boss": "commander-voss", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "sword-crusader-sword", "forge_tier": 2},
+    {"item": "katana-dishonor", "boss": "lord-akatsume", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "katana-shadow-katana", "forge_tier": 2}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -1281,7 +1314,7 @@
     {"id": "dungeons-10", "name": "Clear 10 dungeons", "kind": "dungeons", "count": 10},
     {"id": "dungeons-100", "name": "Clear 100 dungeons", "kind": "dungeons", "count": 100, "title": "Delver"},
     {"id": "dungeons-1000", "name": "Clear 1,000 dungeons", "kind": "dungeons", "count": 1000, "title": "Deepwalker"},
-    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 24, "title": "Wayfarer"},
+    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 25, "title": "Wayfarer"},
     {"id": "collect-50", "name": "Find 50 different items", "kind": "collect", "count": 50},
     {"id": "collect-150", "name": "Find 150 different items", "kind": "collect", "count": 150, "title": "Collector"},
     {"id": "collect-300", "name": "Find 300 different items", "kind": "collect", "count": 300, "title": "Curator"},
@@ -1358,6 +1391,8 @@
     {"id": "witchmire-25", "name": "Clear Witchmire 25 times", "kind": "dungeon", "of": "witchmire", "count": 25, "title": "Hexbreaker"},
     {"id": "malice-50", "name": "Slay Mother Malice 50 times", "kind": "boss", "of": "mother-malice", "count": 50, "title": "Unhexed"},
     {"id": "bunker-25", "name": "Clear Bunker 17 25 times", "kind": "dungeon", "of": "bunker-17", "count": 25, "title": "Discharged"},
-    {"id": "voss-50", "name": "Slay Commander Voss 50 times", "kind": "boss", "of": "commander-voss", "count": 50, "title": "Mutineer"}
+    {"id": "voss-50", "name": "Slay Commander Voss 50 times", "kind": "boss", "of": "commander-voss", "count": 50, "title": "Mutineer"},
+    {"id": "monastery-25", "name": "Clear Crimson Monastery 25 times", "kind": "dungeon", "of": "crimson-monastery", "count": 25, "title": "Unbowed Disciple"},
+    {"id": "akatsume-50", "name": "Slay Lord Akatsume 50 times", "kind": "boss", "of": "lord-akatsume", "count": 50, "title": "Masterless"}
   ]
 }

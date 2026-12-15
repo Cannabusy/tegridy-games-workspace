@@ -17,7 +17,7 @@ uses. Listed from each zip's own directory, not unpacked here.
 | 2D HD Barbarian pack 1 | Ogre, Golem, Nomad, Berserker, BarbArcher, Barbarian, BowMan, Witchdoctor, Shaman | frames, 8 facings | all, as the tribes |
 | Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; Demon Beast 3 (Blacksite), Demon Beast 4-5 and Elite 1, 3, 4, 6 (Hollow Prison, 2026-12-15); Spawn 8 and 13 (Reflection, tinted); Spawn 4, 6, 7, 9, 11 and Imp 6 (Uncreation, tinted); Spawn 10, 12 and Imps 2, 4, 7-10 unused |
 | 2D Orcs and Goblins | Goblin 01-17, Orc 01-12, two mounts | combined sheets, 8 facings | a handful of goblins and orcs |
-| CharacterPack1, CharacterPack2 | 18 heroes: Knight, Archer, Wizard, Paladin, CamoArcher, Mage, DeathKnight, DarkLord, Samurai; Spearman, DayWalker, Shaman, Krotos, Ninja, Druid, Sentinel, Spirit, Broadsword | sheets, 8 facings | the old class skins; most unused |
+| CharacterPack1, CharacterPack2 | 18 heroes: Knight, Archer, Wizard, Paladin, CamoArcher, Mage, DeathKnight, DarkLord, Samurai; Spearman, DayWalker, Shaman, Krotos, Ninja, Druid, Sentinel, Spirit, Broadsword | sheets, 8 facings | the old class skins; CharacterPack2 Spearman, DayWalker, Krotos, Ninja, Sentinel, Broadsword (Crimson Monastery, 2026-12-15) |
 | Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 20 (yeoman, gate-warden: The Hollow Fields; free-lance: Deadman's Crossing; knight-errant, seraph-guard, white-knight: Broken Hour; knight-commander, banneret: Reflection, 2026-12-15) |
 | Herosmith Orcs & Goblins | 25 (goblin archer, bomber, king, shaman, slinger, sneak; hobgoblin; orc brute, berserker, shaman, warlord ...) | Herosmith iso sheets | 6 |
 | Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 16 (drifter, hunter, farmer, marksman: Deadman's Crossing; soldier, prepper, scavenger, office-worker: Blacksite; archer: Reflection, 2026-12-15) |
@@ -60,6 +60,8 @@ own when each is built (import only those picked):
 - **Witchmire (6):** built 2026-12-15 (Zombie pack 2 Swamp 04, 06, 07, 08, 09 and Fantasy Dungeon Enemy 2).
   No spider art exists in the packs: the Rot Spider is Swamp 09 crawling.
 - **Bunker 17 (7):** built 2026-12-15 (Zombie pack 2 Soldier 01-05; the mine drone as the Combat Drone).
+- **Crimson Monastery (8):** built 2026-12-15 (CharacterPack2 Sentinel, Broadsword, Ninja, Spearman,
+  DayWalker, Krotos). Still unused there: Shaman, Druid, Spirit.
 - **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,
   Jaguar, Tiger.
 

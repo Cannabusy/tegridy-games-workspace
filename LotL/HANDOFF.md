@@ -3329,3 +3329,13 @@ Command Insignia from Captain Mercer at 6; Legionbreaker of The Iron Legion, in 
 before), blueprint and
 Forge Plan 27, two feats, Wayfarer 24. Branch claims: item defs 659-668, `item::PLANS` 18-27,
 protocol 108-117.
+
+## Crimson Monastery (danger 8) (2026-12-15, main chat, protocol 118, branch `dungeons/resume`)
+
+main-chat-work-log.md section 35. Lord Akatsume's endless disciple war: dashes (charging
+disciples and boss), delayed slashes (a new `crimson-cut` that hangs in the air, then whips
+forward, most of them telegraphed), Exposed (cuts, cleaves and Crimson Petals pools). Six enemies
+on CharacterPack2 heroes lifted with a layer gain, three Incense Altars. Loot rows only (The
+Silent Moon and The Exiled Shogun, in no dungeon before), blueprint and Forge Plan 28, two feats,
+Wayfarer 25. With it every danger level 1-20 has a dungeon on the branch. Branch claims: item
+defs 659-669, `item::PLANS` 18-28, protocol 108-118 (renumber on merge).
