@@ -828,7 +828,8 @@ Vitality's healing (knobs `combat_regen` 50%, `combat_secs` 7 in the dev client'
     attack's piercing bullet (S39: it cost the Samurai most of its echo).
   - **Prospector** 2 pieces: +15% gathering yield (in place of HP +80, SPD +5). Yield is
     multiplied with the character mode's gathering multiplier, and the fraction is rolled for
-    (unbiased), so a fish (1 a working) gives a second 15% of the time. Speed shortens the
+    (unbiased), so a working's 1-3 fish (2 on average) come to 2.30 on average (measured
+    2.29; before S47 fixed the count, 1 fish gave a second 15% of the time). Speed shortens the
     3 s working to 3 / (1 + speed), the tick fraction rolled for. Only what the node gives: no
     gold, experience, rewards, eggs or drops. Nothing else changes gathering (no enchantment
     or pet does; the tool's tier picks the fish).
@@ -1133,6 +1134,20 @@ character back. The character is marked converted (`Character.converted`, saved 
 a softcore character from the start is `soft=1`) so permadeath-only records can leave it out;
 its items are untouched.
 
+**Checked on the server, and dated (S47, 2026-12-15; FINDINGS 9).** The client offers the
+conversion only while standing by the Fatekeeper (`client/src/insurance.rs` `near`: alive, in
+Pocket Dim, within `town::STATION_REACH`, 2 tiles, of `town::INSURANCE`). The server now
+holds the request to that same rule on its own position (`World::at_fatekeeper`;
+`kernel/src/modes.rs`); before, anywhere in Pocket Dim or the hideout passed. A refusal
+changes nothing and is told to the player as a notice line with its reason
+(`ModeRefusal`: not standing by the Fatekeeper; already Softcore, no way back; dead; not a
+player). Each conversion goes into the character's **mode history** (`World::mode_history`,
+saved as `modes=day:tick:from:to:place:x:y` entries joined by `;`, modes `P`/`S`, place 1 the
+Fatekeeper, x/y in whole tiles; the day is UTC days since 1970) and into the server's admin
+log (`data/admin.log`, a `mode` line with the account, class, level and the entry). Characters
+converted before S47 keep `soft=2` and have no entry. The save is asked for at once. Nothing
+on the wire changed (the refusal is an ordinary chat notice), so no protocol bump.
+
 **Indicators.** Character cards say "Level N - Permadeath/Softcore" (seen on screen). Pointing
 at another player shows their mode over their name and title (`S_TITLES` now lists everyone
 online with a mode byte; not seen on screen with two clients). The agent's window shows the
@@ -1296,12 +1311,18 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   Riftstone.
 - **Working one**: stand within 2 tiles with the tool in the pack and press F (the interact key,
   when no item is under the mouse). 3 seconds, cancelled by walking off or dying. A vein gives
-  5-25 ore (Austin), a spot 1-3 fish (C). What the pack cannot take lies in a bag at your feet.
+  5-25 ore (Austin), a spot 1-3 fish (C), each count a third of the time. (Until S47,
+  2026-12-15, every working gave 1 fish: `gather::roll` read the count from bits a shift had
+  emptied; [fishing-rng-correction.md](fishing-rng-correction.md).) What the pack cannot take
+  lies in a bag at your feet.
 - **Each node is each player's own** (C, like loot): nobody races for a vein. A worked node is
   spent for that player for 10 minutes (`RESPAWN_SECS`), shown faded.
 - **Tools** (`item::TOOL`, kept in the pack, not worn): a pickaxe works veins up to one metal past
   its own (Copper Pickaxe: copper and iron), any pickaxe works coal. A rod of tier `t` lands the
-  first `t + 2` of the eight fish, rarer ones less often.
+  first `t + 2` of the eight fish, rarer ones less often: the lower of two even draws, so fish
+  `k` comes `(2(t + 2 - k) - 1) / (t + 2)^2` of the time (a T6 rod: 23% Perch ... 2% Rift Koi).
+  Until S47 (2026-12-15) every catch was a Perch whatever the rod (the same shifted-roll defect
+  as the count).
 - **Items** (id page 2, `item::RESOURCE`, stack to 999 in pack and bank): six ores (iron ore is
   the old "Iron Ore" material), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
   Pufferfish, Swordfish, Rift Koi). **Cooking and food** (protocol 71; Austin, 2026-12-14: fish become food, never potions). Food is its own category (`item::FOOD`, six kinds in `item::FOODS`, ids after the fish so it stacks, trades and banks like a resource; Market buy limit 200). It is cooked on the alchemy table's Cook tab (`workshop::COOKS`, `OP_COOK`) and eaten by double-click from the pack: a long, mild bonus, **one food at a time** (another replaces it; a tincture or potion is separate and holds alongside). Grilled Perch +20 HP 15 min (2 Perch); Smoked Trout +3 VIT 20 min (2 Trout, 1 Coal); Fisherman's Stew +3 DEF 15 min (1 Catfish, 1 Eel, 2 Ditch Weed; tier 2 table); Spiced Salmon +3 ATT 15 min (2 Salmon, 3 Ditch Weed; tier 2); Abyssal Fish Fillet +5 WIS 20 min (2 Rift Koi, 1 Essence; tier 3); Hunter's Feast +40 HP +2 DEF 30 min (1 Swordfish, 1 Pufferfish, 4 Ditch Weed, 1 Essence; tier 3). Effects are Austin's illustrative numbers; recipes, tiers and prices (`town::FOOD_PRICES`) are Claude's first picks. The bonus is added flat after gear, counts down while the character is in the world, is saved (`food=kind:secs`) and shown as a chip with its minutes. Icons are stand-ins (`tools/make_food.py`: the fish, browned, on a plate). Not built: a cooking skill or levels, burnt food, food from anything but fish, bots cooking or selling food. Ores, ingots, coal and fish trade on the Market by the stack since

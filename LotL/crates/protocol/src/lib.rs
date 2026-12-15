@@ -136,8 +136,9 @@ pub const ACT_INSURE: u8 = 8;
 pub const ACT_GATHER: u8 = 9;
 /// Ask for the account's permanent record (`S_LEGACY`): the Record window does, when open.
 pub const ACT_RECORD: u8 = 10;
-/// The Fatekeeper: switch this character between permadeath and softcore. Once per
-/// account, ever (`World::switch_mode`).
+/// The Fatekeeper: convert this permadeath character to softcore, for good
+/// (`World::switch_mode`). The server checks that the character stands by the Fatekeeper and
+/// answers a refusal with a chat notice giving the reason (S47).
 pub const ACT_MODE: u8 = 11;
 /// Teleport to waystone `a` of the realm you are out in (`lw_kernel::world::Command::Waystone`;
 /// it must have been reached there, and the teleport cooldown must be over).

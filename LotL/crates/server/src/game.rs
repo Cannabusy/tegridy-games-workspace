@@ -431,6 +431,21 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         }
                     }
                 }
+                // The Fatekeeper's conversion is checked here, on the server's own position
+                // (S47): a refusal is told to the player with its reason, a conversion goes to
+                // the admin log as well as into the character's saved history.
+                Cmd::Action { ch, kind: ACT_MODE, .. } if h.world.chars[ch as usize].online && h.world.chars[ch as usize].kind == Kind::Visitor => {
+                    let note = match h.world.switch_mode(ch) {
+                        Ok(m) => {
+                            let account = owners.of.get(&ch).cloned().unwrap_or_default();
+                            let c = &h.world.chars[ch as usize];
+                            logs.write(crate::reports::Log::Admin, format!("{}	{}	{}	mode	{} L{}	{}", crate::reports::stamp(), world_name, account, lw_kernel::class::class(c.class).name, c.level, m.save()));
+                            "You are Softcore now, for good.".to_string()
+                        }
+                        Err(why) => why.text().to_string(),
+                    };
+                    shared.chat.lock().unwrap().push_to(Some(ch), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &note));
+                }
                 Cmd::Action { ch, kind, item, qty } => act(&mut h, ch, kind, item, qty as u8),
                 Cmd::Trade { ch, req } if req.op == TR_BUY_GOLD && !cfg.free_gold => {
                     let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "Gold purchases are not open yet.");
@@ -1064,6 +1079,9 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
         let mode = persist::take_field(&mut s.extra, "soft");
         let c = &mut h.world.chars[ch as usize];
         (c.soft, c.converted) = (mode.is_some(), mode.as_deref().is_some_and(|m| m.trim() == "2"));
+        // The dated conversion history (S47); saves from before have none.
+        let history = persist::take_field(&mut s.extra, "modes").map_or(Vec::new(), |v| lw_kernel::world::modes::load_history(&v));
+        h.world.restore_mode_history(ch, history);
         // Where its Potion of Recall leads: kept across a login, useless once that place is gone.
         let spot = persist::take_field(&mut s.extra, "recall").and_then(|v| {
             let mut p = v.split(',');
@@ -1307,6 +1325,10 @@ fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
     }
     if c.soft {
         out += if c.converted { "\tsoft=2" } else { "\tsoft=1" };
+    }
+    let history = world.mode_history(ch);
+    if !history.is_empty() {
+        out += &format!("\tmodes={}", lw_kernel::world::modes::save_history(history));
     }
     if c.god {
         out += "\tgod=1";
@@ -1841,9 +1863,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         }
         ACT_RECORD => h.world.ask_legacy(ch),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
-        ACT_MODE => {
-            h.world.switch_mode(ch);
-        }
+        // ACT_MODE is handled where the player can be told a refusal (the command loop).
         ACT_SPLIT => {
             if let Some(&amount) = SPLIT_AMOUNTS.get(b as usize) {
                 h.world.command(ch, Command::SplitCoins { slot: a, amount });
@@ -2099,6 +2119,47 @@ mod handover_tests {
         let bank = |a: &str| store.read(a).unwrap().chars.iter().map(|c| c.bank).sum::<i64>();
         assert_eq!((bank("dana"), bank("erin")), (1_600, 400), "both sides of the trade are on disk");
         assert_eq!(store.read("dana").unwrap().holder, "w2");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// S47: the mode conversion's dated history is saved with the character (`modes=`) and
+    /// comes back on the next load; saves from before it (a converted character, `soft=2`, and
+    /// a Permadeath one) load as they were, with no history.
+    #[test]
+    fn a_conversion_history_is_saved_and_old_saves_load_without_one() {
+        let root = std::env::temp_dir().join(format!("lotl-modes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let store = crate::store::Store::new(&root, "w1");
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let fresh = || Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+        let load = |h: &mut Harness| {
+            let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+            import(h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "gale", store.read("gale").unwrap());
+            let of = |class: u8| *accounts.get(&account_key("Gale", class)).unwrap();
+            (of(lw_kernel::class::KNIGHT), of(lw_kernel::class::ARCHER), extras)
+        };
+        // As saved before S47.
+        let old = Saved { name: "Gale".into(), account: "gale".into(), class: lw_kernel::class::KNIGHT, level: 9, extra: "\tsoft=2".into(), ..Saved::default() };
+        let perma = Saved { name: "Gale".into(), account: "gale".into(), class: lw_kernel::class::ARCHER, level: 4, ..Saved::default() };
+        assert!(store.write("gale", &(crate::store::header("w1", 0) + &persist::line(&old) + &persist::line(&perma))));
+        let mut h = fresh();
+        let (knight, archer, extras) = load(&mut h);
+        let c = |h: &Harness, ch: u32| (h.world.chars[ch as usize].soft, h.world.chars[ch as usize].converted, h.world.mode_history(ch).to_vec());
+        assert_eq!(c(&h, knight), (true, true, vec![]), "converted before histories: still converted, no entry");
+        assert_eq!(c(&h, archer), (false, false, vec![]));
+        // The Archer converts at the Fatekeeper, and both are saved and loaded again.
+        h.world.today = 20_437;
+        h.world.chars[archer as usize].pos = lw_kernel::town::station_at(h.world.terrain.lobby(), lw_kernel::town::INSURANCE);
+        let m = h.world.switch_mode(archer).expect("by the Fatekeeper");
+        let text = crate::store::header("w1", 0) + &save_line(&h, knight, "Gale", "gale", &extras) + &save_line(&h, archer, "Gale", "gale", &extras);
+        assert!(text.contains(&format!("\tmodes={}", m.save())) && text.matches("modes=").count() == 1);
+        assert!(store.write("gale", &text));
+        let mut h = fresh();
+        let (knight, archer, _) = load(&mut h);
+        assert_eq!(c(&h, knight), (true, true, vec![]));
+        assert_eq!(c(&h, archer), (true, true, vec![m]), "the dated entry came back");
+        assert_eq!((m.day, m.from, m.to), (20_437, lw_kernel::world::modes::PERMADEATH, lw_kernel::world::modes::SOFTCORE));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

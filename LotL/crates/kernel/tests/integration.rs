@@ -549,7 +549,8 @@ fn the_two_modes_trade_and_share_a_purse_without_limits() {
     sound(&w, "after cross-mode trade and purse");
     // Conversion mid-trade changes nothing about what is held.
     let (mut w, a, _b, sword, _) = trade();
-    assert!(w.switch_mode(a) && w.chars[a as usize].converted);
+    w.chars[a as usize].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::INSURANCE);
+    assert!(w.switch_mode(a).is_ok() && w.chars[a as usize].converted);
     assert!(holds(&w, a, sword), "a converted character keeps its things");
     sound(&w, "after a conversion");
 }

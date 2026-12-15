@@ -608,9 +608,12 @@ fn softcore_keeps_what_is_worn_destroys_the_pack_and_is_paid_by_category() {
     let (mut w, id) = world();
     let out = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
     assert!(w.permadeath(id), "a character is permadeath unless it chose otherwise");
-    // The conversion: in Pocket Dim, one way.
-    assert!(w.switch_mode(id) && w.chars[id as usize].soft && w.chars[id as usize].converted && !w.permadeath(id) && w.mode_swapped(id));
-    assert!(!w.switch_mode(id) && w.chars[id as usize].soft, "no way back");
+    // The conversion: by the Fatekeeper in Pocket Dim, one way.
+    let at = w.chars[id as usize].pos;
+    w.chars[id as usize].pos = lw_kernel::town::station_at(w.terrain.lobby(), lw_kernel::town::INSURANCE);
+    assert!(w.switch_mode(id).is_ok() && w.chars[id as usize].soft && w.chars[id as usize].converted && !w.permadeath(id) && w.mode_swapped(id));
+    assert!(w.switch_mode(id).is_err() && w.chars[id as usize].soft, "no way back");
+    w.chars[id as usize].pos = at;
     // A softcore death with a full mix in the pack: gear, a plan, ore, coins, and potions in
     // the quick slots.
     w.grant_maturity(id, 12, 3);

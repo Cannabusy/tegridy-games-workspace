@@ -3696,3 +3696,65 @@ commit with no stale branch data, then freeze new content for the consolidated a
   dungeons, sets or mechanics until the consolidated audit; no final prices, drop rates or
   monetization; no public deploy.
 - **Protocol**: not bumped by this round (docs, tests and tools).
+
+## S47: remaining correctness issues (2026-12-15)
+
+Austin's directives of 2026-12-15, section 5 and "Economic principles". Live behaviour changes
+are the approved corrections only (fishing rolls, mode-conversion location check).
+
+- **Fishing count** (FINDINGS 26, approved): `gather::roll` (shared) read a fishing spot's
+  count with `below(r >> 40, 3)`; `below` reads bits 32-63, all zero after the shift, so every
+  working gave 1 fish. Now `between(FISH_YIELD, r << 32)`: bits 0-31, which no other roll of a
+  working reads. 1, 2, 3 a third each (exact runs and a pinned seeded sample in
+  `crates/kernel/tests/fishing.rs`). Measured: fish a working 1.00 to 2.00 at every rod tier,
+  Prospector 2 pieces 1.14 to 2.29 (+14.6%, the same share, twice the fish); ore unchanged
+  (14.98 a working). No gold is minted by fishing (the Shop and residents never buy), so gold
+  made is unchanged; fish supply doubles. docs/fishing-rng-correction.md, gameplay.md
+  (Gathering, Prospector), FINDINGS 26.
+- **Protocol**: not bumped for this (server-side roll; the client never rolls gathering).
+- **Fish draws** (same defect, same function, fixed in its own commit so it can be reverted
+  alone): the fish was `below(r >> 8, n).min(below(r >> 24, n))`, mostly zero bits where `below`
+  reads, so every catch was a Perch whatever the rod. Now both draws come from the halves of
+  `mix(r ^ FISH_SALT)`; a rod of tier t lands the first t + 2 fish, fish k `(2(n-k)-1)/n^2` of
+  the time (tested per tier; the count is independent of the fish). Reference value a working:
+  T0 100 to 240, T3 100 to 649, T6 100 to 2,953 (exact; measured 243 / 631 / 3,121); still no
+  gold minted. Fish prices (`town::resource_price`) are Austin's decision.
+- **Other `below(x >> N, ..)` calls** (reported, not changed: the same mechanism but not
+  fishing and not economic; world generation and movement belong to their owner). No other
+  call shifts by 32 or more. With `FX_SHIFT` 12 each of these always or nearly always gives 0:
+  `kernel/src/world.rs` 1603 (`below(r >> 16, band)`: standing dungeon sites sit exactly at
+  their band's inner edge, no spread), 2472 (`below(r >> 20, 24576)`: a new character's spawn
+  angle is 4,096-4,119 of 65,536, so spawns fall on one line, not over the southern two thirds
+  of the lobby; the distance roll beside it is fine), 2484 (realm landing: always 3 tiles from
+  the glade's centre), 3093 and 3310 and `kernel/src/dormancy.rs` 213 (a roamer's stroll:
+  always exactly 2 tiles), 5133 (the Abyss entrance spread: always 2 tiles). Fixing them moves
+  spawns, sites and monsters (determinism pins may change); listed for the integrator.
+- **Mode conversion, server-authoritative** (FINDINGS 9, approved): `World::switch_mode`
+  (moved to `kernel/src/modes.rs`) now returns `Result<ModeChange, ModeRefusal>` and holds the
+  request to the client's own rule, standing by the Fatekeeper in Pocket Dim within
+  `STATION_REACH` (`World::at_fatekeeper`); before, anywhere in Pocket Dim or the hideout
+  passed. Refusals (not at the Fatekeeper, already Softcore, dead, not a player) change nothing
+  and reach the player as a chat notice (server `Cmd::Action` for `ACT_MODE`). Each conversion
+  is pushed to `World::mode_history` (UTC day from `World::today`, tick, from, to, place, tile
+  x/y), saved as `modes=` (`modes::save_history`/`load_history`; a damaged entry is skipped),
+  written to `data/admin.log` as a `mode` line, and asks for a save at once. Old saves load with
+  no history (`soft=2` still marks a converted one). Tests: `kernel/tests/modes.rs` (three),
+  server `a_conversion_history_is_saved_and_old_saves_load_without_one`; `workshop.rs` and
+  `integration.rs` now convert at the Fatekeeper. **Protocol not bumped**: no wire field
+  changed (the refusal is an ordinary notice; the save field is additive and an older server
+  keeps it as an unknown field). Docs: gameplay.md "Conversion", social-and-admin.md,
+  architecture.md "Saving", FINDINGS 9.
+- **Cross-mode trading** (directives: intentional, FINDINGS 11 updated to say so): tests only,
+  `crates/kernel/tests/cross_mode.rs` (six): the Market both ways (resting price, change back,
+  tax burned and equal for either seller), a partly filled bid aborted (escrow back to the
+  coin), a direct trade of gear and a coin stack, an account's bank, vault and Market offers
+  moving between its Permadeath and Softcore characters and back (an offer filled on the way),
+  the Shop's price and burn for both modes, and the same sale leaving the same books in either
+  mode. Each checks the ledger audit, the order books and that every item exists once. No code
+  changed. economy.md "Both modes, one economy".
+- **Seasonal availability** (review only): docs/seasonal-availability-review.md. Exact days a
+  year (ordinary rotation 238, Frostfall 28, Heartsong 15, Bloomtide 32, Sunfire 30, Hollow
+  Moon 22), event upper bounds (22-32 a day), every event dungeon's rewards and other sources,
+  holiday-only loot bonuses and feats, and options A-G that keep every reward. FINDINGS 13
+  annotated.
+- **Register**: S47 row in consolidated-requirements.md; README pointers for the two new docs.

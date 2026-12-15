@@ -166,8 +166,8 @@ on threads (`Terrain::generate_with`).
   prices), `deleted.tsv` (deleted characters' last state).
 - Beside `users.tsv`: `admins.txt`, `bans.txt`, `friends/<account>.txt`,
   `ignore/<account>.txt`, `presence/<world>.tsv`, `mail/<world>/*.msg`, `restart`, `update-soon`.
-- Logs: `data/slow.log` (ticks > 100 ms), `data/reports.log`, `data/admin.log` (each rotates at
-  512 KB to one `.old.log`).
+- Logs: `data/slow.log` (ticks > 100 ms), `data/reports.log`, `data/admin.log` (admin actions
+  and, since S47, character mode conversions; each rotates at 512 KB to one `.old.log`).
 - **Not saved**: the realms, monsters and residents are new on every start. Only characters
   and account data persist. There is no save on shutdown besides the planned-restart save.
 
