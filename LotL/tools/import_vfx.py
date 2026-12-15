@@ -99,6 +99,8 @@ DEVICES = [
     ("pollen-haze", "nature/pollen-drift", True, 1.0),
     # The Last Noon (Solgarath): sundials stilled under a sun that would not set.
     ("stilled-sundial", "holy/divine-beam", False, 1.6),
+    # The Hollow Fields (the Hollow Harvester): the lanterns that keep the harvest going.
+    ("harvest-lantern", "ambient/lantern-glow", False, 1.3),
 ]
 
 

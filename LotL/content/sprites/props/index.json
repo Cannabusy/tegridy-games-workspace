@@ -1681,5 +1681,18 @@
   "fps": 14,
   "tiles": 1.6,
   "fit": false
+ },
+ "dv-harvest-lantern": {
+  "file": "props/dv-harvest-lantern.png",
+  "frames": 24,
+  "w": 40,
+  "h": 48,
+  "anchor": [
+   20,
+   29
+  ],
+  "fps": 12,
+  "tiles": 1.3,
+  "fit": false
  }
 }

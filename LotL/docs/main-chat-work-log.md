@@ -622,3 +622,40 @@ only the item atlas, a new tool and docs (no code, no content rows, no protocol 
 Changed: `content/sprites/items/{icons.png,index.json}`, new `tools/import_derived_icons.py`,
 `art-src/icons/unique/rpg-arsenal-rings/`; docs asset-mapping.md, gameplay.md, roadmap.md.
 Client tests pass. No release.
+
+## 25. The Hollow Fields: the Hollow Harvester's own dungeon (2026-12-15, Register 3 M5, protocol 108, `dungeons/resume` branch)
+
+Dungeon work resumed after Austin's Protocol 107 stability review, on its own branch
+(`dungeons/resume`, cut from main at 9fbfd3e), as his directive's priority 5. Audited first:
+sections 17-24 above are all in main unchanged; the stability pass renamed one device that
+shared a ring's name (`set-hex-circle` is "Hex Circle"), nothing of this log's content else.
+Loot now comes from `shared/src/loot.rs` (`RINGS`); dungeon table rows still drop plain, and
+this round adds rows only, changes no price, odds or death or mode rule.
+
+Eighth and last world event boss dungeon: Hollow Moon's Hollow Harvester (`hollow-harvester`).
+- **Dungeon** `the-hollow-fields` (tier 7, danger 9, den, ember portal, colour #E08A30):
+  `"event": true`, `dropped_by: ["hollow-harvester"]`, opens only where the Harvester falls as
+  the world event (Hollow Moon, Oct 15-Nov 5). Objective: snuff three Harvest Lanterns (new
+  device `harvest-lantern`). Hazard: the existing `grave-mist`.
+- **Enemies** (6 new rows; five new skins from Austin's 2d-art Herosmith packs, unused until
+  now): Reaped Villager, Hollow Priest (curses), Sown Dead (crawls up out of the furrows,
+  slows), Harvest Yeoman (archer); miniboss Thresh, the Last Reeve (two-handed glaive; two
+  phases, calls Reaped Villagers, stagger); boss The Hollow Harvester, Lord of the Last Sheaf
+  (the event boss's `death-lord` skin; four phases like its peers: guarded Sown Dead and grave
+  mist at 75%, a shield at 45%, Harvest Yeomen at 20%; enrage 240 s; stagger).
+- **Loot** (Untiered pieces that no dungeon dropped): the Hollow Coven set (Witching Hour,
+  False Idol, Coven Mother's Robe; the Harvester gives Binding Circle), Thresh the Soulstone,
+  Forge Plan 18.
+- **Blueprint 18**: Witching Hour from the Harvester (10 kills, gold, 25 ingots, 25 essence,
+  Nightfang, forge tier 2). `item::PLANS` 18, protocol 108.
+- **Feats**: Clear The Hollow Fields 25 times (Last Reaper), Slay the Hollow Harvester 50 times
+  (Sheafbreaker).
+- **Tests**: encounters, dungeon_runs, journey (eight event dungeons).
+
+Changed: `content/{enemies,world,items,skins}.json`, `content/sprites/chars/{reaped-villager,
+hollow-priest,sown-dead,harvest-yeoman,thresh-reeve}`, `content/sprites/props/{dv-harvest-lantern.png,
+index.json}`, `art-src/vfx/pvfx/ambient/lantern-glow`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (108), `kernel/tests/{encounters,dungeon_runs,journey}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md (M5 done), protocol.md
+(108), content-status.md. Drop calculator rebuilt. Not merged to main; no release.

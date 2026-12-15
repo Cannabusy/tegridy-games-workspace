@@ -95,6 +95,9 @@ HS_SHAMBLER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Walk_Fwd_Loop"], "
                "Cast": ["Zombie_Slam", "Zombie_Bite"], "Hurt": ["Hit_Chest"], "Die": ["Death02", "Death01"]}
 HS_RUNNER = {"Idle": ["Zombie_Idle_Loop"], "Walk": ["Zombie_Run_Fwd_Loop"], "Run": ["Zombie_Run_Fwd_Loop"], "Attack": ["Zombie_Scratch"],
              "Cast": ["Zombie_Lunge"], "Hurt": ["Hit_Chest"], "Die": ["Death01", "Death02"]}
+# The dead that crawl up out of the ground (the sleeper): no strike of its own, it rises and sinks.
+HS_CRAWLER = {"Idle": ["Crawl_Idle_Loop"], "Walk": ["Crawl_Fwd_Loop"], "Run": ["Crawl_Fwd_Loop"], "Attack": ["Crawl_Exit", "Crawl_Enter"],
+              "Cast": ["Crawl_Enter"], "Hurt": ["Hit_Chest"], "Die": ["Death02", "Death01"]}
 # Casters with no weapon clips (shamans, kings): they gesture to cast.
 HS_CASTER = {"Idle": ["Idle_Loop"], "Walk": ["Walk_Loop"], "Run": ["Jog_Fwd_Loop"], "Attack": ["Interact", "Yes"],
              "Cast": ["Celebration", "Idle_Talking_Loop"], "Hurt": ["Hit_Chest"], "Die": ["Death01"]}
@@ -164,6 +167,13 @@ CHARS = [
     dict(id="banner-imp", zip="demons2", kind="sheet", src="Demons/Imp 3", clips=TOPDOWN, tall=1.25),
     dict(id="crimson-votary", zip="demons2", kind="sheet", src="Demons/Demon Spawn 5", clips=TOPDOWN, tall=1.7),
     dict(id="kindled-imp", zip="demons2", kind="sheet", src="Demons/Imp 5", clips=TOPDOWN, tall=1.2),
+    # The Hollow Fields, the Hollow Harvester's own dungeon (2026-12-15, Austin's 2d-art repo:
+    # "Herosmith Zombies sprites.zip" and "Herosmith Knights sprites.zip" as hs_zombies/hs_knights).
+    dict(id="reaped-villager", zip="hs_zombies", kind="hero", src=HS_Z + "elder-1/elder-1_iso_", clips=HS_SHAMBLER, tall=1.55),
+    dict(id="hollow-priest", zip="hs_zombies", kind="hero", src=HS_Z + "priest/priest_iso_", clips=HS_SHAMBLER, tall=1.6),
+    dict(id="sown-dead", zip="hs_zombies", kind="hero", src=HS_Z + "sleeper/sleeper_iso_", clips=HS_CRAWLER, tall=1.5),
+    dict(id="harvest-yeoman", zip="hs_knights", kind="hero", src=HS_K + "yeoman/yeoman_iso_", clips=HS_BOW, tall=1.6),
+    dict(id="thresh-reeve", zip="hs_knights", kind="hero", src=HS_K + "gate-warden/gate-warden_iso_", clips=HS_TWOHAND, tall=2.4),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),

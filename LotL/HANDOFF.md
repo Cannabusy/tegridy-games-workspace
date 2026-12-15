@@ -3216,3 +3216,13 @@ API, with a training-dummy row added only to the test's own in-memory copy of th
   (Staff of the Shattered Veil) does no damage to a lone target at 2.5 tiles while standing
   still, its wave bolts passing around it; the Mage's Banish is never cast in dummy runs
   (Stasis shuts the target away).
+
+## The Hollow Fields: the Hollow Harvester's own dungeon (2026-12-15, main chat, protocol 108, branch `dungeons/resume`)
+
+main-chat-work-log.md section 25. Eighth and last world event boss dungeon (Register 3 M5, now
+done): danger 9, opens only where the Hollow Harvester falls in Hollow Moon. Six new enemies,
+five on Austin's unused Herosmith zombies and knights (Thresh, the Last Reeve miniboss; the
+Hollow Harvester, Lord of the Last Sheaf boss), Harvest Lantern objective, grave-mist hazard,
+the Hollow Coven set and the Soulstone as loot, blueprint and Forge Plan 18 (`item::PLANS` 18),
+two feats. On the `dungeons/resume` branch (Austin's Protocol 107 directive, priority 5), not
+main. Protocol 108 here: if main moves past 107 first, renumber on merge.

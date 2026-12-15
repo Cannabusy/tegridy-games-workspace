@@ -22,6 +22,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | The Broken Vow | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Everspring | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Last Noon | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
+| The Hollow Fields | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Abyssal Gate | 10 | 10 | 4 | 2 | 3 | 0 of 7 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | Halls of Cinder | 10 | 10 | 3 | 2 | 4 | 0 of 9 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
 | The Hollow Throne | 10 | 10 | 5 | 2 | 4 | 0 of 11 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan |
@@ -43,7 +44,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 6 | none |
 | 7 | none |
 | 8 | Titan's Breach, The Dread Court, The Prime Foundry |
-| 9 | The Overgrown Crypt, Rimefather's Hall, The Broken Vow, The Everspring, The Last Noon |
+| 9 | The Overgrown Crypt, Rimefather's Hall, The Broken Vow, The Everspring, The Last Noon, The Hollow Fields |
 | 10 | The Abyssal Gate, Halls of Cinder, The Hollow Throne, Riftbloom Hollow |
 | 11 | Primordial Grove |
 | 12 | Dead Observatory |
@@ -56,4 +57,4 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | 19 | none |
 | 20 | Convergence |
 
-22 dungeons; 11 meet the phase 8 standard; 9 of 20 danger levels have no dungeon.
+23 dungeons; 12 meet the phase 8 standard; 9 of 20 danger levels have no dungeon.

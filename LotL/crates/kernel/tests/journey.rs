@@ -191,7 +191,7 @@ fn every_event_boss_opens_its_own_dungeon() {
     let (mut w, id) = world();
     let content = w.content.clone();
     let events: Vec<u8> = (0..content.dungeons.len() as u8).filter(|&d| content.dungeon(d).event).collect();
-    assert!(events.len() >= 7);
+    assert!(events.len() >= 8);
     for &d in &events {
         let def = content.dungeon(d);
         assert_eq!(def.dropped_by.len(), 1, "{}: one boss", def.name);

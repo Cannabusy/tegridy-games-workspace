@@ -399,5 +399,14 @@ The Last Noon (Solgarath's own, 2026-12-14): dinosaur pet sheets through `tools/
 Solgarath keeps the event boss's `dragon-knight` skin. Device `stilled-sundial` is PVFX
 holy/divine-beam; the hazard reuses `scorch`.
 
+The Hollow Fields (the Hollow Harvester's own, 2026-12-15, `dungeons/resume` branch): Herosmith
+art from Austin's 2d-art repo through `tools/import_art.py` (`--zip hs_zombies="Herosmith Zombies
+sprites.zip" --zip hs_knights="Herosmith Knights sprites.zip"`), all five unused until now:
+`reaped-villager` (zombie `elder-1`), `hollow-priest` (zombie `priest`), `sown-dead` (zombie
+`sleeper`, its crawl clips; new clip map `HS_CRAWLER`), `harvest-yeoman` (knight `yeoman`, bow),
+`thresh-reeve` (knight `gate-warden`, two-handed glaive; the miniboss). The Harvester keeps the
+event boss's `death-lord` skin. Device `harvest-lantern` is PVFX ambient/lantern-glow; the
+hazard reuses `grave-mist`.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

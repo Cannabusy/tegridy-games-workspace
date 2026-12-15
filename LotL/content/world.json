@@ -551,6 +551,33 @@
         {"item": "shield-disc-of-ra", "per_1000": 6, "from": "solgarath-last-noon"},
         {"item": "quiver-quiver-of-falling-stars", "per_1000": 6, "from": "ashjaw"}
       ]
+    },
+    {
+      "id": "the-hollow-fields",
+      "name": "The Hollow Fields",
+      "tier": 7,
+      "danger": 9,
+      "minion": "reaped-villager",
+      "boss": "hollow-harvester-fields",
+      "dropped_by": ["hollow-harvester"],
+      "drop_per_1000": 0,
+      "in_world": false,
+      "event": true,
+      "color": "#E08A30",
+      "minions": ["hollow-priest", "sown-dead", "harvest-yeoman"],
+      "elites": ["thresh-reeve"],
+      "style": "den",
+      "portal": "ember",
+      "objective": {"device": "harvest-lantern", "count": 3},
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-18", "per_1000": 4},
+        {"item": "dagger-witching-hour", "per_1000": 5},
+        {"item": "prism-false-idol", "per_1000": 5},
+        {"item": "leather-coven-mother-s-robe", "per_1000": 5},
+        {"item": "ring-binding-circle", "per_1000": 6, "from": "hollow-harvester-fields"},
+        {"item": "ring-soulstone", "per_1000": 6, "from": "thresh-reeve"}
+      ]
     }
   ],
   "pois": [
@@ -866,7 +893,8 @@
     {"id": "ut-dimensional-fracture", "name": "Dimensional Fracture", "color": "#C060FF", "life_ticks": 17, "delay_ticks": 15, "limit": 3, "keeps": true, "pulse": {"every_ticks": 30, "radius": 1.8, "damage_pct": 120, "enemy": {"status": "armor-broken", "secs": 2}}},
     {"id": "ut-temporal-anomaly", "name": "Temporal Anomaly", "color": "#7FE0D0", "life_ticks": 90, "limit": 1, "keeps": true, "pulse": {"every_ticks": 15, "radius": 3.0, "damage_pct": 20, "enemy": {"status": "temporal-slow", "secs": 1}, "enemy2": {"status": "exposed", "secs": 1}, "spare_bosses": true}},
     {"id": "ut-creation-pulse", "name": "Pulse of Creation", "color": "#FFE7A0", "life_ticks": 3, "limit": 1, "keeps": true, "pulse": {"every_ticks": 30, "radius": 4.0, "heal_pct": 8, "ally": {"status": "armored", "secs": 3}}},
-    {"id": "ut-architect-echo", "name": "Architect's Echo", "color": "#B8D8FF", "life_ticks": 30, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "spell-spark", "shots": 12, "damage_pct": 100}}
+    {"id": "ut-architect-echo", "name": "Architect's Echo", "color": "#B8D8FF", "life_ticks": 30, "limit": 1, "keeps": true, "fuse": true, "burst": {"shot": "spell-spark", "shots": 12, "damage_pct": 100}},
+    {"id": "harvest-lantern", "name": "Harvest Lantern", "color": "#FFB050", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -970,7 +998,8 @@
     {"item": "staff-yesterday", "boss": "rimefather-enthroned", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "staff-archmage-staff", "forge_tier": 2},
     {"item": "sword-oathkeeper", "boss": "vaela-unwed", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "sword-knightly-longsword", "forge_tier": 2},
     {"item": "charm-heart-of-the-elder-oak", "boss": "thornmother-everspring", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "charm-charm-of-the-grove", "forge_tier": 2},
-    {"item": "bow-shattered-sky", "boss": "solgarath-last-noon", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "bow-warbow", "forge_tier": 2}
+    {"item": "bow-shattered-sky", "boss": "solgarath-last-noon", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "bow-warbow", "forge_tier": 2},
+    {"item": "dagger-witching-hour", "boss": "hollow-harvester-fields", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "dagger-nightfang", "forge_tier": 2}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -1037,6 +1066,8 @@
     {"id": "everspring-25", "name": "Clear The Everspring 25 times", "kind": "dungeon", "of": "the-everspring", "count": 25, "title": "Seasonturner"},
     {"id": "thornmother-50", "name": "Slay the Thornmother 50 times", "kind": "boss", "of": "thornmother-everspring", "count": 50, "title": "Thornbreaker"},
     {"id": "noon-25", "name": "Clear The Last Noon 25 times", "kind": "dungeon", "of": "the-last-noon", "count": 25, "title": "Sundowner"},
-    {"id": "solgarath-50", "name": "Slay Solgarath 50 times", "kind": "boss", "of": "solgarath-last-noon", "count": 50, "title": "Dusk-Bringer"}
+    {"id": "solgarath-50", "name": "Slay Solgarath 50 times", "kind": "boss", "of": "solgarath-last-noon", "count": 50, "title": "Dusk-Bringer"},
+    {"id": "fields-25", "name": "Clear The Hollow Fields 25 times", "kind": "dungeon", "of": "the-hollow-fields", "count": 25, "title": "Last Reaper"},
+    {"id": "harvester-50", "name": "Slay the Hollow Harvester 50 times", "kind": "boss", "of": "hollow-harvester-fields", "count": 50, "title": "Sheafbreaker"}
   ]
 }

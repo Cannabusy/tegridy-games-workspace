@@ -4536,5 +4536,187 @@
         ]
       }
     ]
+  },
+  {
+    "id": "reaped-villager",
+    "name": "Reaped Villager",
+    "skin": "reaped-villager",
+    "hp": 85,
+    "reward": 85,
+    "radius": 0.5,
+    "aggro": 11,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 90,
+        "attacks": [
+          {"shot": "claw", "count": 3, "spread": 26, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 95, "inflict": "bleeding", "inflict_secs": 2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-priest",
+    "name": "Hollow Priest",
+    "skin": "hollow-priest",
+    "hp": 100,
+    "reward": 110,
+    "radius": 0.5,
+    "aggro": 12,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          {"shot": "wisp", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100, "inflict": "cursed", "inflict_secs": 2},
+          {"shot": "bone-shard", "count": 6, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 30, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sown-dead",
+    "name": "Sown Dead",
+    "skin": "sown-dead",
+    "hp": 120,
+    "reward": 115,
+    "radius": 0.55,
+    "aggro": 9,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 1,
+        "speed": 70,
+        "attacks": [
+          {"shot": "claw", "count": 2, "spread": 20, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 110, "inflict": "slowed", "inflict_secs": 2},
+          {"shot": "bone-shard", "count": 8, "spread": 0, "every_ticks": 90, "delay_ticks": 45, "aim": "spin", "angle": 22, "damage": 80}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "harvest-yeoman",
+    "name": "Harvest Yeoman",
+    "skin": "harvest-yeoman",
+    "hp": 95,
+    "reward": 110,
+    "radius": 0.5,
+    "aggro": 13,
+    "loot": "undead",
+    "phases": [
+      {
+        "below": 100,
+        "move": "circle",
+        "distance": 7,
+        "speed": 110,
+        "attacks": [
+          {"shot": "arrow", "count": 1, "spread": 0, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 115},
+          {"shot": "hail-arrow", "count": 3, "spread": 12, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 90, "warn": "warn-cone"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "thresh-reeve",
+    "name": "Thresh, the Last Reeve",
+    "skin": "thresh-reeve",
+    "boss": true,
+    "hp": 720,
+    "reward": 950,
+    "radius": 1.0,
+    "aggro": 12,
+    "loot": "undead",
+    "stagger": {"hp": 12, "window_secs": 4, "secs": 2, "rest_secs": 12},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 2,
+        "speed": 95,
+        "attacks": [
+          {"shot": "scythe-sweep", "count": 5, "spread": 26, "every_ticks": 30, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 135, "warn": "warn-cone"},
+          {"shot": "bone-shard", "count": 12, "spread": 0, "every_ticks": 84, "delay_ticks": 42, "aim": "spin", "angle": 15, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 50,
+        "move": "charge",
+        "distance": 5,
+        "speed": 130,
+        "adds": {"enemy": "reaped-villager", "count": 3, "radius": 4},
+        "attacks": [
+          {"shot": "great-cleave-crimson", "count": 3, "spread": 28, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 145, "warn": "warn-cone-wide", "inflict": "bleeding", "inflict_secs": 3},
+          {"shot": "wisp", "count": 10, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -13, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hollow-harvester-fields",
+    "name": "The Hollow Harvester, Lord of the Last Sheaf",
+    "skin": "death-lord",
+    "boss": true,
+    "hp": 1800,
+    "reward": 2700,
+    "radius": 1.3,
+    "aggro": 14,
+    "loot": "undead",
+    "enrage": {"secs": 240, "damage": 150, "speed": 125},
+    "stagger": {"hp": 10, "window_secs": 4, "secs": 2, "rest_secs": 14},
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 3,
+        "speed": 90,
+        "attacks": [
+          {"shot": "scythe-sweep", "count": 3, "spread": 20, "every_ticks": 36, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"},
+          {"shot": "wisp", "count": 14, "spread": 0, "every_ticks": 100, "delay_ticks": 50, "aim": "spin", "angle": 13, "damage": 90, "warn": "warn-burst"}
+        ]
+      },
+      {
+        "below": 75,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "sown-dead", "count": 3, "radius": 6, "guarded": true},
+        "hazard": {"device": "grave-mist", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "attacks": [
+          {"shot": "wisp", "count": 3, "spread": 0, "every_ticks": 7, "delay_ticks": 0, "aim": "spin", "angle": 16, "damage": 85},
+          {"shot": "bone-shard", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone"}
+        ]
+      },
+      {
+        "below": 45,
+        "move": "circle",
+        "distance": 5,
+        "speed": 140,
+        "shield": {"hp": 8, "secs": 8, "stagger_secs": 4, "heal": 10},
+        "attacks": [
+          {"shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 70, "delay_ticks": 35, "aim": "target", "angle": 0, "damage": 190},
+          {"shot": "scythe-sweep", "count": 1, "spread": 0, "every_ticks": 50, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 190, "warn": "warn-line", "inflict": "exposed", "inflict_secs": 3}
+        ]
+      },
+      {
+        "below": 20,
+        "move": "still",
+        "distance": 0,
+        "speed": 0,
+        "adds": {"enemy": "harvest-yeoman", "count": 2, "radius": 5},
+        "attacks": [
+          {"shot": "bone-shard", "count": 6, "spread": 0, "every_ticks": 9, "delay_ticks": 0, "aim": "spin", "angle": 9, "damage": 85},
+          {"shot": "ember-star", "count": 8, "spread": 0, "every_ticks": 44, "delay_ticks": 22, "aim": "spin", "angle": 22, "damage": 150, "warn": "warn-burst"},
+          {"shot": "scythe-sweep", "count": 3, "spread": 6, "every_ticks": 28, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 120, "inflict": "cursed", "inflict_secs": 2}
+        ]
+      }
+    ]
   }
 ]
