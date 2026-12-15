@@ -993,8 +993,12 @@ Leaving alive (hideout, portal, recall, logout) is not a death: others see a bea
 ## Pets (`shared/src/pet.rs`, `kernel/src/pets.rs`, `client/src/pets.rs`)
 
 - Account-wide (move with the purse), live in the **Hideout**. Up to 30 pets and 30 eggs.
-- Eggs drop from kills (0.7% at danger 1 up to 1.9% at danger 5, 25% from bosses) as loot-bag
-  items; double-click puts one in the basket. Market sells eggs by rarity.
+- Eggs drop from kills, rolled for the killing blow by the monster's tier (realm ring 1-20;
+  a dungeon's tier, 10 at most): 0.7% at tier 1, +0.3% a tier, 6.4% at 20; bosses 25%
+  (`pet::egg_chance`, times 1 + Forager%). Rarity `pet::found_rarity`: from tier 19 (bosses
+  14) every egg is Divine. Exact tables, measurements and provisional alternatives:
+  [pet-economy-investigation.md](pet-economy-investigation.md) (S41, nothing changed). Eggs
+  come as loot-bag items; double-click puts one in the basket. Market sells eggs by rarity.
 - **Incubator** in the hideout (walk up + Space): one egg at a time, `HATCH_SECS` 60 (testing
   value), counts while offline. The Pet Sitter NPC is retired; the incubator window has buying,
   hatching, level up (to 10), reroll abilities, release, follow / send home.

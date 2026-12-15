@@ -267,6 +267,11 @@ pre-balancing baseline (branch `baseline/pre-balancing-7c72e19`); no public depl
 4. Global Market design doc: **written (S31)**, [cross-world-market-requirements.md](cross-world-market-requirements.md); not built.
 5. Dungeon work: resumes on branch `dungeons/resume`, cut from main after 1-4.
 
+**Protocol 107 completion review, section 11 (pets):** investigated, measured and proposed,
+nothing changed (S41, 2026-12-15, branch `inv/pets`):
+[pet-economy-investigation.md](pet-economy-investigation.md). Three provisional egg formulas
+wait for the balancing audit.
+
 ## Planned (suggested order, not all approved by Austin)
 
 1. **Play-test the whole loop** now that it is complete, and fix what it shows (balance of the
