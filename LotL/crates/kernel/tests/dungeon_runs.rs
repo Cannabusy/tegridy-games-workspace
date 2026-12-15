@@ -123,6 +123,19 @@ fn run_seeded(dungeon: &str, classes: &[u8], level: u16, gear: u8, limit_secs: u
     }
 }
 
+/// The six standard mixed parties every real-damage run here uses.
+fn standard_parties() -> [(&'static str, &'static [u8]); 6] {
+    use lw_kernel::class::*;
+    [
+        ("solo knight", &[KNIGHT]),
+        ("knight + paladin", &[KNIGHT, PALADIN]),
+        ("mixed four", &[KNIGHT, PALADIN, ARCHER, MAGE]),
+        ("ranged four", &[ARCHER, MAGE, WIZARD, HUNTER]),
+        ("melee four", &[KNIGHT, WARRIOR, SAMURAI, NINJA]),
+        ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
+    ]
+}
+
 fn show(what: &str, o: &Outcome) {
     println!("{what}: {} in {} s; deaths {}, left alive {}, hits taken {}, alive inside at the end {}, boss health left {}%, minions left {}, objective done {}", if o.cleared { "CLEARED" } else { "not cleared" }, o.secs, o.deaths, o.fled, o.hits, o.alive_inside, o.boss_left_pct, o.minions_left, o.objective_done);
 }
@@ -134,15 +147,7 @@ fn show(what: &str, o: &Outcome) {
 /// peers. Convergence (the pinnacle) is not cleared by any of these parties yet.
 #[test]
 fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
-    use lw_kernel::class::*;
-    let parties: [(&str, &[u8]); 6] = [
-        ("solo knight", &[KNIGHT]),
-        ("knight + paladin", &[KNIGHT, PALADIN]),
-        ("mixed four", &[KNIGHT, PALADIN, ARCHER, MAGE]),
-        ("ranged four", &[ARCHER, MAGE, WIZARD, HUNTER]),
-        ("melee four", &[KNIGHT, WARRIOR, SAMURAI, NINJA]),
-        ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
-    ];
+    let parties = standard_parties();
     let mut all = Vec::new();
     for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10), ("crownless-keep", 20, 10), ("titans-breach", 15, 7), ("dread-court", 15, 7), ("prime-foundry", 15, 7), ("rimefathers-hall", 16, 7), ("the-broken-vow", 16, 7), ("the-everspring", 16, 7), ("the-last-noon", 16, 7), ("the-hollow-fields", 16, 7), ("deadmans-crossing", 20, 10), ("blacksite", 20, 10), ("broken-hour", 20, 10), ("hollow-prison", 20, 10), ("reflection", 20, 10), ("uncreation", 20, 10), ("forgotten-hamlet", 3, 1), ("witchmire", 13, 5), ("bunker-17", 14, 6), ("crimson-monastery", 15, 7)] {
         for (name, party) in parties {
@@ -212,4 +217,172 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
     for d in ["titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields"] {
         assert!(of(d).iter().filter(|o| o.cleared).count() >= 3, "{d} is cleared by most parties");
     }
+}
+
+// ---- Encounter benchmarks: every dungeon (economy and balancing audit, 2026-12-15) -----------
+
+/// What every row and table of the encounter benchmark says it is.
+const ENCOUNTER_LABEL: &str = "measured, resident brain controller (bots dodge poorly; not human times)";
+
+/// The level and gear tier a party brings to a dungeon of `danger`, taken from the choices of
+/// `real_damage_runs_of_the_slice_dungeons_and_their_peers` (danger 1: level 3 T1; 4: 12 T4;
+/// 6: 13 T5; 7: 14 T6; 8: 15 T7; 9: 16 T7; 10 and more: level 20 T10) and class_bench's gear
+/// stages (early level 5 T2, mid level 12 T5). Danger 3 sits between them. Gear past T6 is the
+/// endgame kit of `run_seeded` (that tier in weapon and armour, a T5 ring, every elixir).
+fn level_and_gear_for(danger: u8) -> (u16, u8) {
+    match danger {
+        0..=1 => (3, 1),
+        2 => (5, 2),
+        3 => (8, 3),
+        4 => (12, 4),
+        5 => (12, 5),
+        6 => (13, 5),
+        7 => (14, 6),
+        8 => (15, 7),
+        9 => (16, 7),
+        _ => (20, 10),
+    }
+}
+
+/// Whether a dungeon of this kind can be opened the way `run_seeded` opens one.
+fn opens_by_portal(content: &Arc<Content>, kind: u8) -> bool {
+    let mut h = Harness::new(WorldConfig::for_seats(0xD06, 1), content.clone(), 0);
+    h.world.sites.clear();
+    let at = h.world.terrain.realm();
+    h.world.open_instance(kind, at, 3600, 0)
+}
+
+/// `f(0..n)` on `threads` threads, results in order (the output does not depend on them).
+fn par_runs<T: Send, F: Fn(usize) -> T + Sync>(n: usize, threads: usize, f: F) -> Vec<T> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out: Vec<std::sync::Mutex<Option<T>>> = (0..n).map(|_| std::sync::Mutex::new(None)).collect();
+    std::thread::scope(|s| {
+        for _ in 0..threads.clamp(1, n.max(1)) {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= n {
+                    break;
+                }
+                let r = f(i);
+                *out[i].lock().unwrap() = Some(r);
+            });
+        }
+    });
+    out.into_iter().map(|m| m.into_inner().unwrap().unwrap()).collect()
+}
+
+fn csv_field(s: &str) -> String {
+    if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
+}
+
+fn median(mut v: Vec<u32>) -> Option<f64> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_unstable();
+    let n = v.len();
+    Some(if n % 2 == 1 { v[n / 2] as f64 } else { (v[n / 2 - 1] + v[n / 2]) as f64 / 2.0 })
+}
+
+/// Encounter benchmarks for every dungeon in the shipped content: the six standard parties,
+/// played by the resident brain with real damage and death, at the level and gear tier of the
+/// dungeon's danger (`level_and_gear_for`), 900 s limit, `LOTL_ENC_SEEDS` worlds (salts) per
+/// party (default 5, at least 2). A dungeon that cannot be opened by portal (the Abyss stages)
+/// is listed with the reason. Writes `encounter_clears.csv`, `encounter_clears_summary.csv`
+/// and `summary_encounters.md` to `LOTL_BENCH_OUT` (default `target/bench`), on
+/// `LOTL_BENCH_THREADS` threads (default 2). Run:
+/// `LOTL_BENCH_OUT=/path cargo test --release -p lw-kernel -j 2 --test dungeon_runs encounter_benchmarks_every_dungeon -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn encounter_benchmarks_every_dungeon() {
+    let t0 = std::time::Instant::now();
+    let content = Arc::new(Content::shipped());
+    let parties = standard_parties();
+    let seeds: u64 = std::env::var("LOTL_ENC_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(5).max(2);
+    let threads: usize = std::env::var("LOTL_BENCH_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(2).max(1);
+    let limit = 900;
+    let out = std::env::var("LOTL_BENCH_OUT").map(std::path::PathBuf::from).unwrap_or_else(|_| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/bench"));
+    std::fs::create_dir_all(&out).expect("create the output folder");
+
+    let (mut open, mut shut) = (Vec::new(), Vec::new());
+    for (k, d) in content.dungeons.iter().enumerate() {
+        if opens_by_portal(&content, k as u8) {
+            open.push(k);
+        } else if d.legendary {
+            shut.push((k, "Abyss stage (legendary): World::open_instance refuses it; the only way in is a realm collapsing (World::close_realm), so run_seeded cannot open it".to_string()));
+        } else {
+            shut.push((k, "World::open_instance refused it (no free pocket or another reason)".to_string()));
+        }
+    }
+    let jobs: Vec<(usize, usize, u64)> = open.iter().flat_map(|&k| (0..parties.len()).flat_map(move |p| (0..seeds).map(move |s| (k, p, s)))).collect();
+    let results = par_runs(jobs.len(), threads, |j| {
+        let (k, p, salt) = jobs[j];
+        let d = &content.dungeons[k];
+        let (level, gear) = level_and_gear_for(d.danger.max(d.tier));
+        run_seeded(&d.id, parties[p].1, level, gear, limit, None, false, salt)
+    });
+    let secs = t0.elapsed().as_secs_f64();
+
+    let class_names = |party: &[u8]| party.iter().map(|&c| lw_kernel::class::class(c).name).collect::<Vec<_>>().join("+");
+    let mut rows = vec!["source,dungeon,name,danger,tier,party,classes,level,gear_tier,salt,world_seed,cleared,seconds,deaths,fled,hits_taken,boss_health_left_pct,objective_done,minions_left".to_string()];
+    for (&(k, p, salt), o) in jobs.iter().zip(&results) {
+        let d = &content.dungeons[k];
+        let danger = d.danger.max(d.tier);
+        let (level, gear) = level_and_gear_for(danger);
+        let (label, party) = parties[p];
+        let world_seed = 0xD06 + party.len() as u64 + (salt << 20);
+        rows.push(format!("{},{},{},{danger},{},{label},{},{level},{gear},{salt},{world_seed},{},{},{},{},{},{},{},{}", csv_field(ENCOUNTER_LABEL), d.id, csv_field(&d.name), d.tier, class_names(party), o.cleared as u8, o.secs, o.deaths, o.fled, o.hits, o.boss_left_pct, o.objective_done as u8, o.minions_left));
+    }
+    std::fs::write(out.join("encounter_clears.csv"), rows.join("\n") + "\n").expect("write encounter_clears.csv");
+
+    // Per dungeon, in danger order (content order within a danger).
+    let mut order = open.clone();
+    order.sort_by_key(|&k| (content.dungeons[k].danger.max(content.dungeons[k].tier), k));
+    let mut sum = vec!["source,dungeon,name,danger,tier,level,gear_tier,runs,cleared,clear_share,median_clear_s,deaths_per_run,fled_per_run,hits_per_run,mean_boss_left_pct_when_not_cleared,parties_that_cleared,clears_by_party".to_string()];
+    let party_heads = parties.iter().map(|p| p.0).collect::<Vec<_>>().join(" / ");
+    let mut md = vec![
+        "# Encounter benchmarks, every dungeon".to_string(),
+        String::new(),
+        format!("Source: {ENCOUNTER_LABEL}. Kernel simulation (`crates/kernel/tests/dungeon_runs.rs` `encounter_benchmarks_every_dungeon`); the six standard parties, {seeds} worlds (salts 0-{}) each, {limit} s limit, level and gear tier by danger; nobody invulnerable, nothing scripted. Cleared means the boss died by a blow.", seeds - 1),
+        String::new(),
+        format!("| Dungeon | Danger | Tier | Level, gear | Runs | Cleared | Median clear (s) | Deaths per run | Clears by party ({party_heads}) |"),
+        "|---|---|---|---|---|---|---|---|---|".to_string(),
+    ];
+    for &k in &order {
+        let d = &content.dungeons[k];
+        let danger = d.danger.max(d.tier);
+        let (level, gear) = level_and_gear_for(danger);
+        let mine: Vec<(usize, &Outcome)> = jobs.iter().zip(&results).filter(|(j, _)| j.0 == k).map(|(j, o)| (j.1, o)).collect();
+        let n = mine.len();
+        let cleared = mine.iter().filter(|(_, o)| o.cleared).count();
+        let med = median(mine.iter().filter(|(_, o)| o.cleared).map(|(_, o)| o.secs).collect());
+        let per = |f: &dyn Fn(&Outcome) -> u32| mine.iter().map(|(_, o)| f(o) as f64).sum::<f64>() / n.max(1) as f64;
+        let deaths = per(&|o| o.deaths);
+        let fled = per(&|o| o.fled);
+        let hits = per(&|o| o.hits);
+        let failed: Vec<f64> = mine.iter().filter(|(_, o)| !o.cleared).map(|(_, o)| o.boss_left_pct as f64).collect();
+        let left = if failed.is_empty() { String::new() } else { format!("{:.1}", failed.iter().sum::<f64>() / failed.len() as f64) };
+        let by_party: Vec<usize> = (0..parties.len()).map(|p| mine.iter().filter(|(q, o)| *q == p && o.cleared).count()).collect();
+        let parties_cleared = by_party.iter().filter(|&&c| c > 0).count();
+        let by_party_s = by_party.iter().map(|c| format!("{c}/{seeds}")).collect::<Vec<_>>().join(" ");
+        let med_s = med.map_or(String::new(), |m| format!("{m:.1}"));
+        sum.push(format!("{},{},{},{danger},{},{level},{gear},{n},{cleared},{:.3},{med_s},{deaths:.2},{fled:.2},{hits:.1},{left},{parties_cleared},{by_party_s}", csv_field(ENCOUNTER_LABEL), d.id, csv_field(&d.name), d.tier, cleared as f64 / n.max(1) as f64));
+        md.push(format!("| {} ({}) | {danger} | {} | {level}, T{gear} | {n} | {:.0}% | {} | {deaths:.2} | {} |", d.name, d.id, d.tier, cleared as f64 * 100.0 / n.max(1) as f64, if med_s.is_empty() { "-".to_string() } else { med_s.clone() }, by_party_s));
+    }
+    std::fs::write(out.join("encounter_clears_summary.csv"), sum.join("\n") + "\n").expect("write encounter_clears_summary.csv");
+    md.push(String::new());
+    md.push("Not measured (cannot be opened by portal):".to_string());
+    md.push(String::new());
+    if shut.is_empty() {
+        md.push("- none".to_string());
+    }
+    for (k, why) in &shut {
+        let d = &content.dungeons[*k];
+        md.push(format!("- {} ({}, danger {}, tier {}): {why}", d.name, d.id, d.danger.max(d.tier), d.tier));
+    }
+    md.push(String::new());
+    md.push(format!("{} runs on {threads} threads in {secs:.0} s.", jobs.len()));
+    std::fs::write(out.join("summary_encounters.md"), md.join("\n") + "\n").expect("write summary_encounters.md");
+    println!("{}", md.join("\n"));
+    assert_eq!(open.len() + shut.len(), content.dungeons.len(), "every dungeon is measured or listed");
 }
