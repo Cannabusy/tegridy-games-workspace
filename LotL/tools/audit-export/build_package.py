@@ -43,11 +43,11 @@ NAME = "LotL_Economy_Audit_Package"
 # The test server's build, read from the last "LotL release" workflow run on GitHub (it cannot
 # be read from the cloud: play.tegridy.games is not reachable from there). Update when it moves.
 TEST_SERVER = {
-    "commit": "387c659",
-    "protocol": 120,
-    "deployed_at": "2026-12-15T21:28:07Z",
-    "source": "GitHub Actions run 49642680642 of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
-    "title": "S53: benchmark method, Convergence and Demon Pit (docs, register, handoff)",
+    "commit": "bc14a3f",
+    "protocol": 121,
+    "deployed_at": "PENDING",
+    "source": "GitHub Actions run 49665939781 of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
+    "title": "S55: regression totals in the client smoothness doc and HANDOFF",
 }
 
 
@@ -494,7 +494,7 @@ def main():
     for f in ("market-normalization-review.md", "gold-generation-model.md", "monetization-architecture.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)
     # Stability, networking and benchmark method (S49, S51, S53; 2026-12-15).
-    for f in ("server-pause-investigation.md", "network-latency-report.md", "benchmark-method-and-encounters.md"):
+    for f in ("server-pause-investigation.md", "network-latency-report.md", "benchmark-method-and-encounters.md", "live-bugfixes-2026-12-15.md", "client-smoothness-2026-12-15.md", "design-live-editor-and-fx.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)
     shutil.copy(manual / "unresolved_decisions.md", pkg / "unresolved_decisions.md")
     if a.tests:
@@ -625,7 +625,7 @@ def main():
         "discrepancies": [
             {"between": "drop calculator shipped earlier (45fd3fe) vs main", "what": "The earlier calculator stopped at ring 10, let event dungeons drop as realm portals, lacked realm-elite portals and used its own egg hash. Rebuilt here: rings 1-20, the game's own rolls; kill-for-kill tests against the real World pass."},
             {"between": "docs vs code", "what": "STACK_PRICES in docs differ from town.rs; feat counts and dungeon instance capacity in docs are stale (see notes_*.md and validation_report.md)."},
-            {"between": "earlier package (337e748, protocol 120) vs this one", "what": "Same protocol and content. Added since: friends, whispers and clans disk work moved off the game thread (server pauses), bad-network bot profiles and a latency report, corrected benchmark method (leash-bound controller, threat targeting, dodge variant) with new survival rows beside the old ones. No price, drop rate, gold, item value or store change."},
+            {"between": "earlier package (337e748, protocol 120) vs this one", "what": "Protocol 121 (the Potion of Recall can sit in a quick slot); content values unchanged. Added since: enemies in dungeons sent again (snapshot rows were filed by a position that wraps at 4,096 tiles), double-click no longer drags, client window opens at once with background sprite loading, friends, whispers and clans disk work moved off the game thread (server pauses), bad-network bot profiles and a latency report, corrected benchmark method (leash-bound controller, threat targeting, dodge variant) with new survival rows beside the old ones. No price, drop rate, gold, item value or store change."},
         ],
         "status_vocabulary": {"implemented": "in main's code and reachable in play", "planned": "named in docs/roadmap, not in code", "retired": "kept for old saves, no longer dropped or sold", "disabled": "in code but off (knob 0, flag off)", "admin-only": "only through admin tools; excluded from economy figures", "unimplemented": "proposal with no code"},
     }

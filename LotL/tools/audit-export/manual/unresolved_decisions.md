@@ -1,6 +1,6 @@
 # Unresolved decisions for the consolidated balancing and economic audit
 
-Updated 2026-12-15 for the build on the private test server (387c659, protocol 120). The first
+Updated 2026-12-15 for the build on the private test server (bc14a3f, protocol 121). The first
 part lists what is genuinely open: nothing in it was decided, priced or made live while building
 this package. The last part lists what was settled since the previous package, so it is not
 read as still open. Measured, exact and projected figures are labelled; the reports named in
@@ -155,3 +155,12 @@ built and off by default.
   the Veil staff (fixed) plus Banish misuse. Assassin's earlier combat-investigation result was
   a controller artefact, though its survival held in the fight is still low (item 13).
 - **Fishing gave one fish every time**: fixed live (1-3 fish), at Austin's request.
+- **Enemies invisible in dungeons** (Austin's playtest): the server filed each entity's
+  snapshot row by a 16-bit position that wraps every 4,096 tiles, and every dungeon lies past
+  that, so enemies there were never sent (their bullets were). Fixed; the deaths were real
+  server-side hits (`reports/live-bugfixes-2026-12-15.md`).
+- **Potion of Recall** could not be used by double-click or put in a quick slot; fixed
+  (protocol 121). **Double-click** no longer starts a drag.
+- **Client start and login lag**: every sprite skin was built before the window opened (16-19 s,
+  7.7 GB). The window now opens at once with a loading card; connecting and building the world
+  map no longer freeze the screen (`reports/client-smoothness-2026-12-15.md`).

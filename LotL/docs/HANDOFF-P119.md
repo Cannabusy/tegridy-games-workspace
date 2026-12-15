@@ -4,6 +4,33 @@ Written so any Claude session (this project's or Austin's "Land of the Lost" pro
 the work up from GitHub alone. Keep this file current; it is the single place that says what
 is done, what is on which branch, and what is next.
 
+
+## Start here (2026-12-15 evening; read this first)
+
+- **Live build on the private VPS:** `main` bc14a3f, **protocol 121** (release run dispatched
+  ~22:42 UTC; earlier today 387c659 at 21:28 and 4ab2493 at 22:41, each with a rollback build in
+  `~/rollback/` and a save backup in `~/backups/pre-release-*.tgz`). Full regression on bc14a3f:
+  495 passed, 0 failed, 54 ignored.
+- **Done today after the 19:33 UTC directive:** S49 server pauses (disk work off the game thread),
+  S51 networking at 30-300 ms, S53 benchmark method plus Convergence and Demon Pit, S54 Austin's
+  playtest bugs (enemies invisible in dungeons: snapshot cells filed by a 16-bit position that
+  wraps at 4,096 tiles; Potion of Recall usable and quick-slottable; double-click no longer
+  drags), S55 client smoothness (window opens in 0.02 s with a loading card instead of 16-19 s;
+  memory 7.7 GB to about 0.7 GB; login, world pick and switch character no longer freeze the
+  screen; quit 0.03 s). Docs: `docs/server-pause-investigation.md`,
+  `docs/network-latency-report.md`, `docs/benchmark-method-and-encounters.md`,
+  `docs/live-bugfixes-2026-12-15.md`, `docs/client-smoothness-2026-12-15.md`.
+- **Next, in order:**
+  1. Ask Austin for his `startup.log` (written beside the game) for real Windows numbers, and
+     check the VPS `data/slow.log` at world entry and world changes (account claim and hand-over
+     still flush to disk on the tick thread; see S55 "What is left").
+  2. Placeholder effects to the repo's art (grenades, sentries, special uniques), then the
+     admin live dungeon and world editor: plan in `docs/design-live-editor-and-fx.md`.
+  3. S50 equipment measurements (not started; held back for the live fixes).
+  4. Abyss stages benchmark (needs a realm-collapse harness).
+  5. Monster sprite memory cap (evict skins not drawn for a while).
+- Content freeze, provisional economy values, candidate loot and Formula C off: unchanged.
+
 ## The directives (summary; full text: `docs/directives-2026-12-15-1339.md`)
 
 Two directives, followed together; where they conflict, "Economy Architecture and Private
@@ -29,11 +56,13 @@ audit package and drop calculator.
 | S46 | Pets: Formula C by danger, incubator and hatch-up options (all off; flags `--egg-formula-c`, `--egg-incubator-top=`, `--egg-hatch-up=`), Forager measured, egg and pet lifecycle telemetry (live) | `p119/pets2` | e030482 | done, merged into `p119/integration` |
 | S47 | Correctness: fishing count 1-3 (live), fish species fix (live, separate commit c60ef39, revertable), server-side mode conversion check at the Fatekeeper plus dated history (save field `modes=`), cross-mode trading tests, seasonal review doc | `p119/correct` | bc9a48d | done, merged into `p119/integration` |
 | S48 | Economy: price layers (`shared/src/pricing.rs`), per-item guide overrides (none set), MAX_PRICE lifted to the 64-bit technical limit (PROTOCOL 120), `--guide-unbounded` (off), resident economy split (`economy-residents.tsv`), abuse telemetry (`abuse.tsv`, logging only), reports: market normalization, gold model, monetization | `p119/econ` | 37b6afc | done, merged into `p119/integration` (protocol 120) |
-| S49 | Server pauses (Austin's P0, 19:33 UTC): cause found and fixed, friends/whispers/clans disk work moved off the game thread (`docs/server-pause-investigation.md`) | `p119/stability` | 44f1e41 | done, not yet on `main` |
-| S49b/S53 | Benchmark method (leash bound, engaged time, threat target, Stasis rule, dodge variant; harness only), Convergence trash and Demon Pit by enemy (`docs/benchmark-method-and-encounters.md`); Abyss collapse benchmark not done | `p119/bench` | see HANDOFF.md S53 | done except Abyss, not yet on `main` |
-| S50 | Equipment: two-piece Prospector and Alchemist (off by default), resource and consumable measurement apart from DPS, Echo Chamber and Seal across classes, Event Horizon in dense groups, pet-triggered poison chains, Equilibrium | not started | | after S49 (uses the fixed harness) |
-| S51 | Networking: 30-300 ms with jitter, loss and cuts in `bots` (`--rtt --jitter --loss --drops`), report `docs/network-latency-report.md` | `p119/stability` | cb61ea2 | done, not yet on `main` |
-| S52 | Integrate into `main`, full regression, private VPS deploy, rebuild package and calculator | done for S45-S48 (fdbfb36 live) | | redo after S49-S51 |
+| S49 | Server pauses (Austin's P0, 19:33 UTC): cause found and fixed, friends/whispers/clans disk work moved off the game thread (`docs/server-pause-investigation.md`) | `p119/stability` | 44f1e41 | done, on `main`, live |
+| S49b/S53 | Benchmark method (leash bound, engaged time, threat target, Stasis rule, dodge variant; harness only), Convergence trash and Demon Pit by enemy (`docs/benchmark-method-and-encounters.md`); Abyss collapse benchmark not done | `p119/bench` | see HANDOFF.md S53 | done except Abyss, on `main` |
+| S50 | Equipment: two-piece Prospector and Alchemist (off by default), resource and consumable measurement apart from DPS, Echo Chamber and Seal across classes, Event Horizon in dense groups, pet-triggered poison chains, Equilibrium | not started | | held back for the live fixes; next after effects |
+| S51 | Networking: 30-300 ms with jitter, loss and cuts in `bots` (`--rtt --jitter --loss --drops`), report `docs/network-latency-report.md` | `p119/stability` | cb61ea2 | done, on `main` |
+| S52 | Integrate into `main`, full regression, private VPS deploy, rebuild package and calculator | `main` | bc14a3f | done (protocol 121 live, package rebuilt) |
+| S54 | Playtest bugs: invisible dungeon enemies, Potion of Recall, double-click drag (`docs/live-bugfixes-2026-12-15.md`) | `p119/livefix` | 4ab2493 | done, on `main`, live |
+| S55 | Client smoothness: loading card, background skin builds, async connect and world map, fast quit (`docs/client-smoothness-2026-12-15.md`) | `p119/client` | bc14a3f | done, on `main`, live |
 
 Each stream's own report is its HANDOFF.md section and its register row in
 `docs/consolidated-requirements.md` on its branch.

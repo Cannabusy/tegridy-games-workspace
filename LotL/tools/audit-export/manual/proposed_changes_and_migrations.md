@@ -43,12 +43,15 @@ changed. Now on the private test server with the later builds.
 
 ## Made in the stability and measurement pass (S49, S51, S53; 2026-12-15)
 
-No price, drop rate, gold amount, item value or store change; protocol stays 120.
+No price, drop rate, gold amount, item value or store change. Protocol 121 since S54 (a quick
+slot can hold the Potion of Recall; a server rolled back to 120 empties such a slot).
 
 | Area | Change | Migration for existing saves |
 |---|---|---|
 | Server (S49) | Friends, whispers and clans file reads and writes moved to a separate disk thread, so a slow disk no longer pauses the game (`reports/server-pause-investigation.md`) | None: same files and formats |
 | Bots (S51) | Bad-network profiles (latency, jitter, loss, cuts) and timing of what a player feels (`reports/network-latency-report.md`) | None: test tool only |
+| Live fixes (S54) | Enemies in dungeons sent again; Potion of Recall usable and quick-slottable; double-click uses instead of dragging (`reports/live-bugfixes-2026-12-15.md`) | Quick-slot kind 4 added; older saves load unchanged |
+| Client (S55) | Loading card, background sprite builds, connect and world map off the UI thread, fast quit (`reports/client-smoothness-2026-12-15.md`) | None |
 | Benchmarks (S53) | Harness corrections: leash bound, threat targeting, Stasis and Banish rules, dodge variant; new rows beside the old ones (`reports/benchmark-method-and-encounters.md`) | None: test code only |
 
 ## Proposed, not made (need Austin's approval)
