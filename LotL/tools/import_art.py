@@ -198,6 +198,14 @@ CHARS = [
     dict(id="escaped-entity", zip="demons2", kind="sheet", src="Demons/Demon Elite 3", clips=TOPDOWN, tall=1.9),
     dict(id="the-jailer", zip="demons2", kind="sheet", src="Demons/Demon Elite 4", clips=TOPDOWN, tall=2.6),
     dict(id="the-gatekeeper", zip="demons2", kind="sheet", src="Demons/Demon Beast 5", clips=TOPDOWN, tall=3.0),
+    # Reflection (danger 18, 2026-12-15): the copies that came out wrong, drawn in a glassy tint
+    # ("tint" is the skin layer's colour; pale blues for the copies, violet for the Doppelganger).
+    dict(id="false-knight", zip="hs_knights", kind="hero", src=HS_K + "knight-commander/knight-commander_iso_", clips=HS_SWORD, tall=1.8, tint="#C8DCFF"),
+    dict(id="mirror-mage", zip="demons2", kind="sheet", src="Demons/Demon Spawn 8", clips={**TOPDOWN, "Idle": ["Idle 1", "Idle"], "AttackRun": ["Attack Run", "Run Attack"]}, tall=1.8, tint="#D0E4FF"),
+    dict(id="hollow-copy", zip="hs_survivors", kind="hero", src=HS_S + "archer/archer_iso_", clips=HS_BOW, tall=1.6, tint="#A8B8D8"),
+    dict(id="fractured-beast", zip="animals", kind="frames", src="2D Animals mega Pack 1/Individual sprites/Jak", clips=SIMPLE, tall=1.7, tint="#B8D0F0"),
+    dict(id="the-doppelganger", zip="hs_knights", kind="hero", src=HS_K + "banneret/banneret_iso_", clips=HS_SWORD, tall=2.4, tint="#9890D0"),
+    dict(id="the-false-one", zip="demons2", kind="sheet", src="Demons/Demon Spawn 13", clips=TOPDOWN, tall=3.0, tint="#E8F0FF"),
     dict(id="arcane-elemental", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/11Arcane elemental", clips=SIMPLE, tall=1.7),
     dict(id="bandit-shooter", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/2Shooter", clips=SIMPLE, tall=1.6),
     dict(id="the-bruiser", zip="hdenemy", kind="frames", src="2D HD Enemy pack 1/5Bruiser", clips=SIMPLE, tall=2.6),
@@ -507,7 +515,7 @@ def build_chars(packs, out_dir, only=None):
             "clips": clips,
         })
         skins.append({"id": ch["id"], "rig": ch["id"], "scale": 1,
-                      "layers": [{"folder": folder, "tint": "#FFFFFF", "gain": 1}]})
+                      "layers": [{"folder": folder, "tint": ch.get("tint", "#FFFFFF"), "gain": 1}]})
         print(f"  {ch['id']}: {len(clips)} clips, {cell}px cells, feet at {anchor}, {height}px tall, {tile_px}px a tile")
     if only:
         # Rebuild only these: keep every other rig and skin as it is, in its place.

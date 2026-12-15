@@ -833,3 +833,48 @@ chain-warden,prison-construct,escaped-entity,the-jailer,the-gatekeeper}`,
 asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
 protocol.md (112), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
 Not done: the region outside, the rare wanderer (a Reflection copy, after Reflection exists).
+
+## 30. Reflection (phase 8, danger 18), 2026-12-15 (protocol 113, `dungeons/resume` branch)
+
+Austin's master content design: "Danger 18 | Boss: The False One. Imperfect reality copies.
+Mechanics: Mirrored attacks, decoys, reflection. Enemies: False Knight, Mirror Mage, Hollow
+Copy, Fractured Beast. Miniboss: The Doppelganger", the source of the Rogue's set The Unseen.
+Story beat from the lore plan: the copies that came out wrong.
+
+- **Dungeon** `reflection` (tier 10, danger 18, keep style, tide portal, colour #B8D8F0):
+  portal from Frost Trolls, Frostborn Shamans and Old Tuskfrost (frostlands, the lore plan's
+  biome) at 10 in 1,000, and from realm elites from ring 18 at 5 in 1,000. Objective: three
+  True Mirrors (new device `true-mirror`). Appended after the last dungeon row. (Tried the cave
+  style first: its packed rooms killed four of six parties in seconds.)
+- **Enemies** (6 new rows, six skins of unused art in glassy tints): False Knight (slashes and
+  a mirrored pair of shards that come back), Mirror Mage (circles; frost shards, a ring of
+  returning shards), Hollow Copy (keeps away; arrows and mirrored shards), Fractured Beast
+  (charges; claws that bleed, a frost ring); miniboss The Doppelganger (mirrored slashes; at 50%
+  blinks with two Hollow Copies, the decoys, over glass storms); boss The False One (four
+  phases: two rings turning opposite ways; at 75% still behind three guarded False Knights,
+  glass storms and a telegraphed orb that Confuses for 1.5 s; a shield and blinks at 45%; at
+  20% chases with two Mirror Mages and mirrored rings; enrage 240 s; stagger). Minion damage was
+  tuned down once after the first party runs.
+- **New shot** `mirror-shard` (boomerang path). New hazard device `glass-storm` (delayed pulse
+  that bleeds).
+- **Loot** (rows only; no existing odds touched): Silence and Shadowstitched Vest (6 each),
+  Veil of Nothing (8, from the False One), Widow's Tear (4), Forge Plan 23 (4); the
+  Doppelganger keeps The Missing Finger (8).
+- **Blueprint 23**: Silence from the False One (10 kills, riftstone, 35 ingots, 35 essence,
+  Shadow Fang, forge tier 3). `item::PLANS` 23, protocol 113.
+- **Feats**: Clear Reflection 25 times (Original, the lore plan's title), Slay the False One 50
+  times (Unmirrored). `every-dungeon` (Wayfarer) 20.
+- **Tool**: `tools/import_art.py` rows take an optional `tint` for the skin layer.
+- **Tests**: `the_reflection_bosses_play_their_phases`; the cast, loot-table and real-damage
+  tests (cleared by 5 of 6 parties at level 20, tier 10 gear; the solo knight fell with the
+  boss at 3%). Not added to `class_bench.rs`.
+
+Changed: `content/{enemies,world,items,skins,shots}.json`, `content/sprites/chars/{false-knight,
+mirror-mage,hollow-copy,fractured-beast,the-doppelganger,the-false-one}`,
+`content/sprites/props/{dv-true-mirror.png,dv-glass-storm.png,index.json}`,
+`art-src/vfx/pvfx/{holy/shield-bubble,ice/ice-shatter}`, `shared/src/item.rs` (PLANS),
+`protocol/src/lib.rs` (113), `kernel/tests/{encounters,dungeon_runs}.rs`,
+`tools/{import_art,import_vfx}.py`; docs world.md, gameplay.md, lore-and-progression-plan.md,
+asset-mapping.md, art-catalogue-2d-art.md, consolidated-requirements.md, roadmap.md,
+protocol.md (113), content-status.md. Drop calculator rebuilt. Not merged to main; no release.
+Not done: the region outside, the Fragment of the Mirror, copies wearing the party's classes.

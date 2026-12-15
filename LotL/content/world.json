@@ -686,6 +686,33 @@
       "realm_elites": {"from_ring": 17, "per_1000": 5},
       "color": "#B04030",
       "objective": {"device": "prison-seal", "count": 3}
+    },
+    {
+      "id": "reflection",
+      "status": "automated-tests-passed",
+      "loot": [
+        {"item": "plan-forge-plan-23", "per_1000": 4},
+        {"item": "dagger-silence", "per_1000": 6},
+        {"item": "leather-shadowstitched-vest", "per_1000": 6},
+        {"item": "poison-widow-s-tear", "per_1000": 4},
+        {"item": "cloak-veil-of-nothing", "from": "the-false-one", "per_1000": 8},
+        {"item": "ring-the-missing-finger", "from": "the-doppelganger", "per_1000": 8}
+      ],
+      "portal": "tide",
+      "style": "keep",
+      "name": "Reflection",
+      "tier": 10,
+      "danger": 18,
+      "minion": "false-knight",
+      "minions": ["mirror-mage", "hollow-copy", "fractured-beast"],
+      "elites": ["the-doppelganger"],
+      "boss": "the-false-one",
+      "dropped_by": ["frost-troll", "frostborn-shaman", "old-tuskfrost"],
+      "drop_per_1000": 10,
+      "in_world": false,
+      "realm_elites": {"from_ring": 18, "per_1000": 5},
+      "color": "#B8D8F0",
+      "objective": {"device": "true-mirror", "count": 3}
     }
   ],
   "pois": [
@@ -1010,7 +1037,9 @@
     {"id": "hour-seal", "name": "Hour Seal", "color": "#E8DCB0", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "stilled-moment", "name": "Stilled Moment", "color": "#B8C8FF", "life_ticks": 270, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 25, "enemy": {"status": "temporal-slow", "secs": 2}}},
     {"id": "prison-seal", "name": "Prison Seal", "color": "#E05040", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "binding-sigil", "name": "Binding Sigil", "color": "#C03040", "life_ticks": 270, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "slowed", "secs": 2}}}
+    {"id": "binding-sigil", "name": "Binding Sigil", "color": "#C03040", "life_ticks": 270, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "slowed", "secs": 2}}},
+    {"id": "true-mirror", "name": "True Mirror", "color": "#D8ECFF", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "glass-storm", "name": "Glass Storm", "color": "#B8D8F0", "life_ticks": 270, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "bleeding", "secs": 2}}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -1119,7 +1148,8 @@
     {"item": "pistol-frontier-justice", "boss": "marshal-graves", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "pistol-fn-five-seven", "forge_tier": 3},
     {"item": "rifle-final-directive", "boss": "director-zero", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "rifle-coilgun", "forge_tier": 3},
     {"item": "orb-the-final-second", "boss": "the-timekeeper", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "orb-orb-of-conflict", "forge_tier": 3},
-    {"item": "wand-covenant", "boss": "the-gatekeeper", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "wand-starcaller-wand", "forge_tier": 3}
+    {"item": "wand-covenant", "boss": "the-gatekeeper", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "wand-starcaller-wand", "forge_tier": 3},
+    {"item": "dagger-silence", "boss": "the-false-one", "kills": 10, "metal": "riftstone", "ingots": 35, "essence": 35, "component": "dagger-shadow-fang", "forge_tier": 3}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},
@@ -1129,7 +1159,7 @@
     {"id": "dungeons-10", "name": "Clear 10 dungeons", "kind": "dungeons", "count": 10},
     {"id": "dungeons-100", "name": "Clear 100 dungeons", "kind": "dungeons", "count": 100, "title": "Delver"},
     {"id": "dungeons-1000", "name": "Clear 1,000 dungeons", "kind": "dungeons", "count": 1000, "title": "Deepwalker"},
-    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 19, "title": "Wayfarer"},
+    {"id": "every-dungeon", "name": "Clear every dungeon once", "kind": "different_dungeons", "count": 20, "title": "Wayfarer"},
     {"id": "collect-50", "name": "Find 50 different items", "kind": "collect", "count": 50},
     {"id": "collect-150", "name": "Find 150 different items", "kind": "collect", "count": 150, "title": "Collector"},
     {"id": "collect-300", "name": "Find 300 different items", "kind": "collect", "count": 300, "title": "Curator"},
@@ -1196,6 +1226,8 @@
     {"id": "broken-hour-25", "name": "Clear Broken Hour 25 times", "kind": "dungeon", "of": "broken-hour", "count": 25, "title": "Out of Time"},
     {"id": "timekeeper-50", "name": "Slay the Timekeeper 50 times", "kind": "boss", "of": "the-timekeeper", "count": 50, "title": "Hour Breaker"},
     {"id": "hollow-prison-25", "name": "Clear Hollow Prison 25 times", "kind": "dungeon", "of": "hollow-prison", "count": 25, "title": "Unbound"},
-    {"id": "gatekeeper-50", "name": "Slay the Gatekeeper 50 times", "kind": "boss", "of": "the-gatekeeper", "count": 50, "title": "Warden of the Gate"}
+    {"id": "gatekeeper-50", "name": "Slay the Gatekeeper 50 times", "kind": "boss", "of": "the-gatekeeper", "count": 50, "title": "Warden of the Gate"},
+    {"id": "reflection-25", "name": "Clear Reflection 25 times", "kind": "dungeon", "of": "reflection", "count": 25, "title": "Original"},
+    {"id": "false-one-50", "name": "Slay the False One 50 times", "kind": "boss", "of": "the-false-one", "count": 50, "title": "Unmirrored"}
   ]
 }

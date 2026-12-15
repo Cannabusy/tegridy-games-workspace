@@ -144,7 +144,7 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
         ("mixed eight", &[KNIGHT, PALADIN, ARCHER, MAGE, WARRIOR, NECROMANCER, HUNTER, WIZARD]),
     ];
     let mut all = Vec::new();
-    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10), ("crownless-keep", 20, 10), ("titans-breach", 15, 7), ("dread-court", 15, 7), ("prime-foundry", 15, 7), ("rimefathers-hall", 16, 7), ("the-broken-vow", 16, 7), ("the-everspring", 16, 7), ("the-last-noon", 16, 7), ("the-hollow-fields", 16, 7), ("deadmans-crossing", 20, 10), ("blacksite", 20, 10), ("broken-hour", 20, 10), ("hollow-prison", 20, 10)] {
+    for (d, level, gear) in [("renegade-keep", 12u16, 4u8), ("quarantine-sector", 12, 4), ("riftbloom-hollow", 20, 10), ("dead-observatory", 20, 10), ("convergence", 20, 10), ("primordial-grove", 20, 10), ("crownless-keep", 20, 10), ("titans-breach", 15, 7), ("dread-court", 15, 7), ("prime-foundry", 15, 7), ("rimefathers-hall", 16, 7), ("the-broken-vow", 16, 7), ("the-everspring", 16, 7), ("the-last-noon", 16, 7), ("the-hollow-fields", 16, 7), ("deadmans-crossing", 20, 10), ("blacksite", 20, 10), ("broken-hour", 20, 10), ("hollow-prison", 20, 10), ("reflection", 20, 10)] {
         for (name, party) in parties {
             let o = run(d, party, level, gear, 900, None);
             show(&format!("{d} | level {level} tier {gear} | {name}"), &o);
@@ -196,6 +196,8 @@ fn real_damage_runs_of_the_slice_dungeons_and_their_peers() {
     assert!(of("broken-hour").iter().filter(|o| o.cleared).count() >= 4, "Broken Hour is cleared about as often as its peers");
     // Hollow Prison (danger 17, 2026-12-15).
     assert!(of("hollow-prison").iter().filter(|o| o.cleared).count() >= 4, "Hollow Prison is cleared about as often as its peers");
+    // Reflection (danger 18, 2026-12-15).
+    assert!(of("reflection").iter().filter(|o| o.cleared).count() >= 4, "Reflection is cleared about as often as its peers");
     // The world event bosses' own dungeons (Register 3 M5): parties of the level the event
     // boss's ring brings, in gear a little ahead of it.
     for d in ["titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields"] {

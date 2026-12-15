@@ -451,5 +451,17 @@ the plan's stand-ins (pit-fiend, abyssal-knight, brimstone-colossus, void-herald
 Devices: `prison-seal` (the objective) is PVFX ui/lock-unlock, `binding-sigil` (the hazard)
 PVFX arcane/rune-trap.
 
+Reflection (danger 18, 2026-12-15, `dungeons/resume` branch): six skins of unused art, each
+drawn through a glassy layer tint (the copies that came out wrong; `tools/import_art.py` rows
+now take an optional `tint`): `false-knight` (knight `knight-commander`, #C8DCFF),
+`mirror-mage` (Demons `Demon Spawn 8`, #D0E4FF; its clips are `Idle 1` and `Attack Run`),
+`hollow-copy` (survivor `archer`, #A8B8D8), `fractured-beast` (Animals `Jak`, from Austin's
+2d-art copy of the pack, `Individual sprites`, #B8D0F0), `the-doppelganger` (knight `banneret`,
+violet #9890D0, the miniboss), `the-false-one` (Demons `Demon Spawn 13`, near-white #E8F0FF,
+the boss, 3 tiles tall). This replaces the plan's stand-ins (class-knight, hero-mage, hero
+skins, frost-bear, hero-samurai). Devices: `true-mirror` (the objective) is PVFX
+holy/shield-bubble, `glass-storm` (the hazard) PVFX ice/ice-shatter. The new `mirror-shard`
+shot reuses the ice ball sprite.
+
 Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-art.md`, with
 what is used, what is unused and fits the planned dungeons, and what is still missing.

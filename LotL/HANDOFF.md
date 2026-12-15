@@ -3265,3 +3265,13 @@ unused Demons skins (The Jailer miniboss, The Gatekeeper boss), Prison Seal obje
 Binding Sigil hazard, guardians and a barrier phase, loot rows only, blueprint and Forge Plan 22
 (`item::PLANS` 22), two feats, Wayfarer at 19 dungeons. Cleared by 6 of 6 test parties. On the
 `dungeons/resume` branch, not main. Protocol 112 here: renumber on merge.
+
+## Reflection (danger 18) (2026-12-15, main chat, protocol 113, branch `dungeons/resume`)
+
+main-chat-work-log.md section 30. Austin's danger 18 dungeon: the False One's imperfect copies,
+source of the Rogue's Unseen set. Six new enemies on six unused skins in glassy tints
+(`import_art.py` rows now take `tint`), a returning `mirror-shard` shot, True Mirror objective
+and Glass Storm hazard, decoy and mirrored-ring phases, loot rows only, blueprint and Forge
+Plan 23 (`item::PLANS` 23), two feats, Wayfarer at 20 dungeons. Cleared by 5 of 6 test parties
+after one minion damage pass. On the `dungeons/resume` branch, not main. Protocol 113 here:
+renumber on merge.

@@ -113,6 +113,9 @@ DEVICES = [
     # Hollow Prison (danger 17): the seals that keep it shut, and the sigils that bind.
     ("prison-seal", "ui/lock-unlock", False, 1.4),
     ("binding-sigil", "arcane/rune-trap", True, 1.0),
+    # Reflection (danger 18): the mirrors that show what is true, and the glass that breaks.
+    ("true-mirror", "holy/shield-bubble", False, 1.4),
+    ("glass-storm", "ice/ice-shatter", True, 1.0),
 ]
 
 

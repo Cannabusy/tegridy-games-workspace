@@ -361,6 +361,7 @@ fn the_slice_dungeons_open_with_their_casts() {
         ("blacksite", ["blacksite-operative", "blacksite-suppressor", "demolition-unit", "assault-drone", "project-cerberus", "director-zero"]),
         ("broken-hour", ["temporal-echo", "clockwork-guard", "paradox-wraith", "time-fragment", "the-second-hand", "the-timekeeper"]),
         ("hollow-prison", ["bound-horror", "chain-warden", "prison-construct", "escaped-entity", "the-jailer", "the-gatekeeper"]),
+        ("reflection", ["false-knight", "mirror-mage", "hollow-copy", "fractured-beast", "the-doppelganger", "the-false-one"]),
     ] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap() as u8;
         let d = content.dungeon(kind);
@@ -512,7 +513,7 @@ fn a_delayed_hazard_warns_before_it_hurts() {
 fn slice_dungeons_drop_their_own_tables() {
     use lw_kernel::item;
     let shipped = Content::shipped();
-    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison"] {
+    for id in ["quarantine-sector", "dead-observatory", "convergence", "primordial-grove", "crownless-keep", "titans-breach", "dread-court", "prime-foundry", "rimefathers-hall", "the-broken-vow", "the-everspring", "the-last-noon", "the-hollow-fields", "deadmans-crossing", "blacksite", "broken-hour", "hollow-prison", "reflection"] {
         let kind = shipped.dungeons.iter().position(|d| d.id == id).unwrap();
         let d = &shipped.dungeons[kind];
         assert!(d.loot.len() >= 6, "{id} has a table");
@@ -722,6 +723,19 @@ fn the_hollow_prison_bosses_play_their_phases() {
     let r = run_boss("the-gatekeeper", 17, 150);
     println!("the-gatekeeper: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
     assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 370);
+}
+
+/// Reflection (danger 18): the Doppelganger mirrors its own slashes, then blinks among Hollow
+/// Copies in the glass; the False One fires mirrored rings, holds still behind guarded False
+/// Knights, shields and blinks, then calls the Mirror Mages.
+#[test]
+fn the_reflection_bosses_play_their_phases() {
+    let r = run_boss("the-doppelganger", 18, 60);
+    println!("the-doppelganger: phases {:?}, adds {}, pools {}, bullets {}", r.began, r.adds, r.pools, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 2 && r.adds == 2 && r.pools >= 1 && r.untouchable == 0 && r.bullets <= 190, "{:?}", r.began);
+    let r = run_boss("the-false-one", 18, 150);
+    println!("the-false-one: phases {:?}, adds {}, pools {}, shielded {}, bullets {}", r.began, r.adds, r.pools, r.untouchable, r.bullets);
+    assert!(in_order(&r) && r.began.len() == 4 && r.adds >= 3 && r.untouchable > 30 && r.pools >= 3 && r.bullets <= 380);
 }
 
 /// The world event bosses' own dungeons (Register 3 M5): every miniboss plays both phases and

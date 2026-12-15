@@ -1798,5 +1798,31 @@
   "fps": 15,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-true-mirror": {
+  "file": "props/dv-true-mirror.png",
+  "frames": 16,
+  "w": 70,
+  "h": 83,
+  "anchor": [
+   35,
+   82
+  ],
+  "fps": 13,
+  "tiles": 1.4,
+  "fit": false
+ },
+ "dv-glass-storm": {
+  "file": "props/dv-glass-storm.png",
+  "frames": 23,
+  "w": 73,
+  "h": 49,
+  "anchor": [
+   36,
+   24
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
  }
 }

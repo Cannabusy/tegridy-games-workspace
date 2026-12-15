@@ -15,12 +15,12 @@ uses. Listed from each zip's own directory, not unpacked here.
 | 2D Dinosaurs Pack 1 | raptors (Blue, Green, Red, Velociraptor), T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Brachiosaurus, Gallimimus, Dilophosaurus, Crocodile; ELITE and ELITE Armored T-Rex, Triceratops, Stegosaurus, Parasaurolophus, Crocodile | sheets and frames, 8 facings | pets; Thornbeast (Stegosaurus) |
 | 2D HD Enemy pack 1 | 13 humans: Hammer, Shooter, Footsoldier, Assassin, Bruiser, Crusader, Sniper, Brawler, Commander, Caster, Arcane elemental, Guard, Shepard | frames, 8 facings | 11 of 13 (not Brawler, Shepard) |
 | 2D HD Barbarian pack 1 | Ogre, Golem, Nomad, Berserker, BarbArcher, Barbarian, BowMan, Witchdoctor, Shaman | frames, 8 facings | all, as the tribes |
-| Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; Demon Beast 3 (Blacksite), Demon Beast 4-5 and Elite 1, 3, 4, 6 (Hollow Prison, 2026-12-15); Spawn 4-13 and Imps 2, 4, 6-10 unused |
+| Demons | Demon Beast 1-5, Demon Elite 1-6, Demon Spawn 1-13, Imp 1-10 | combined sheets, 8 facings | Demon Beast 1, Elite 2, Spawn 3, Imp 1, and the Abyss skins; Demon Beast 3 (Blacksite), Demon Beast 4-5 and Elite 1, 3, 4, 6 (Hollow Prison, 2026-12-15); Spawn 8 and 13 (Reflection, tinted); Spawn 4, 6, 7, 9-12 and Imps 2, 4, 6-10 unused |
 | 2D Orcs and Goblins | Goblin 01-17, Orc 01-12, two mounts | combined sheets, 8 facings | a handful of goblins and orcs |
 | CharacterPack1, CharacterPack2 | 18 heroes: Knight, Archer, Wizard, Paladin, CamoArcher, Mage, DeathKnight, DarkLord, Samurai; Spearman, DayWalker, Shaman, Krotos, Ninja, Druid, Sentinel, Spirit, Broadsword | sheets, 8 facings | the old class skins; most unused |
-| Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 20 (yeoman, gate-warden: The Hollow Fields; free-lance: Deadman's Crossing; knight-errant, seraph-guard, white-knight: Broken Hour, 2026-12-15) |
+| Herosmith Knights | 32 knights (arbalester ... white-knight, death-knight, grave-knight, seraph-knight, sun-knight, flame-knight, dragon-knight) | Herosmith iso sheets | about 20 (yeoman, gate-warden: The Hollow Fields; free-lance: Deadman's Crossing; knight-errant, seraph-guard, white-knight: Broken Hour; knight-commander, banneret: Reflection, 2026-12-15) |
 | Herosmith Orcs & Goblins | 25 (goblin archer, bomber, king, shaman, slinger, sneak; hobgoblin; orc brute, berserker, shaman, warlord ...) | Herosmith iso sheets | 6 |
-| Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 16 (drifter, hunter, farmer, marksman: Deadman's Crossing; soldier, prepper, scavenger, office-worker: Blacksite, 2026-12-15) |
+| Herosmith Survivors | 20 (riot-cop, soldier, sheriff, medic, biker, hunter, marksman, firefighter ...) | Herosmith iso sheets | 16 (drifter, hunter, farmer, marksman: Deadman's Crossing; soldier, prepper, scavenger, office-worker: Blacksite; archer: Reflection, 2026-12-15) |
 | Herosmith Zombies | 52 (hazmat-worker, prison-brute, construction-hulk, surgeon, winter-walker, asylum-patient ...) | Herosmith iso sheets | about 16 (elder-1, priest, sleeper: The Hollow Fields; bouncer: Deadman's Crossing, 2026-12-15) |
 | 2D HD Zombie individual sprites, 2D Zombie pack 2 | zombies by kind: cops, soldiers, generals, hulks, monsters, radioactive, swamp, decay, firemen, workers | frames and sheets | zombie skins; most unused |
 | Beholder1, Golem2, Plant1 | three floating eyes, three rock golems, three biting plants | small pixel art, 64-128 px cells, **4 facings** | usable: Austin (2026-12-14) allows 4-facing enemies (only player classes need 8); the eyes suit the Dead Observatory, the golems a stone dungeon, the plants the Grove line; still a smaller pixel style, so pick with care. Used (2026-12-14): Plant1-3 and Golem1-2 in The Everspring; (2026-12-15) Golem3, Beholder1 and Beholder3 in Broken Hour |
@@ -45,13 +45,15 @@ own when each is built (import only those picked):
 
 - **Hollow Prison (17):** built 2026-12-15 (Demon Beast 4-5, Demon Elite 1, 3, 4, 6). Herosmith
   Zombies `asylum-patient` and `prisoner` stay free for escaped inmates.
+- **Reflection (18):** built 2026-12-15 (knights knight-commander, banneret; survivor archer;
+  Demon Spawn 8 and 13; the Jak from the animals pack; all in glassy tints).
 - **Broken Hour (16):** built 2026-12-15 (knights knight-errant, seraph-guard, white-knight;
   Golem3; Beholder1 and Beholder3).
 - **Blacksite (15):** built 2026-12-15 (survivors soldier, prepper, scavenger, office-worker;
   Demon Beast 3; the electric drone).
 - **Deadman's Crossing (14):** built 2026-12-15 (drifter, hunter, farmer, marksman, zombie
   bouncer, knight free-lance).
-- **Uncreation (19):** Demon Spawn 4-13 (Nullborn), Imp 2-10 tinted (less Demon Spawn 5, Imp 3
+- **Uncreation (19):** Demon Spawn 4, 6, 7, 9-12 (Nullborn; 8 and 13 went to Reflection), Imp 2-10 tinted (less Demon Spawn 5, Imp 3
   and Imp 5, now The Broken Vow's, with Demon Elite 5 and Demon Beast 2).
 - **Primal danger 11-20 open world:** ELITE and ELITE Armored dinosaurs; Animals Bison, Hippo,
   Jaguar, Tiger.
