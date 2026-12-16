@@ -4203,7 +4203,7 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
   (`World::scrap_recipe`, `SCRAP_PCT_CANDIDATE` 5). `EconConfig::B_ALL` = all economy candidates.
 - Tests in `econ_progression.rs` (S61 section) plus `progression.rs` and `pet.rs` unit tests; the
   live pins are unchanged. Measurements: `measure_rarity_b`, `measure_recipes_and_scrap` (ignored).
-- Not done: client cost display under the recipe/upgrade candidates; guide prices.
+- Client cost display: done after REV-002 (see the next section). Guide prices still open.
 
 ## 2026-12-16: REV-002, economy candidates switched on for the private server
 
@@ -4244,3 +4244,18 @@ to the private VPS without asking (tests on, no wipe). REV-002 released by run 4
 - Tests: `cargo test --release -p lw-client` 33 passed (new `layout_tests`:
   `class_screen_fits_every_supported_width`, `requirement_rows`). Renders in
   `/mnt/project-files/previews/ui-overhaul/`. No protocol, save or gameplay change; not deployed.
+
+## 2026-12-16: REV-002 follow-up, the client shows the world's crafting costs
+
+- `progression::EconConfig` now holds every crafting cost the server charges in one place:
+  `forge_cost`, `bench`, `station`, `blueprint`, `recipe_of`, `scrap_back`. The kernel
+  (`stations.rs`) and the client (`client/src/workshop.rs`, forge, bench, station upgrades,
+  blueprints, scrap preview) both call them, so they cannot drift.
+- The server appends one byte to `S_WORKSHOP` after the stations: `EconConfig::craft_bits`
+  (bit 0 `--upgrade-candidate`, bit 1 `--recipe-candidate`, bit 2 `--scrap-candidate`). The
+  client reads it with `from_craft_bits`; a message without it reads as live, and older clients
+  stop reading before it, so protocol 121 is unchanged.
+- Tests: `econ_progression.rs` `client_costs_match_the_world_for_every_switch` (all 8
+  combinations: what the world burns or gives equals what the client shows), client
+  `workshop_message_carries_the_worlds_costs`, shared `craft_bits_round_trip_and_live_is_zero`.
+- Flags stay the reviewer's to switch (`deploy/server.args`); none changed here.
