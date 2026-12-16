@@ -469,6 +469,7 @@ Notes:
 | UI-002 | Never overlapping UI; one window at a time | LMEM 2026-12-13 | P2 | Done | client | - | - | Review | Rule | Not rechecked | - | active |
 | UI-003 | Gold shown as short labels (50K/10M) | LMEM 2026-12-13 | P2 | Done | client | - | - | - | - | Not rechecked | - | active |
 | UI-004 | Right-click use; drag only after movement | T-1215-1527CT | P0 | Done | ui.rs | 4ab2493 | See BUG-003 | Test | S54 | - | BUG-003 | active |
+| UI-005 | Client-wide UI/UX overhaul (Austin 2026-12-16, UI-DIRECTIVE.md): inventory, issue ledger, shared components, every screen rendered | Austin 2026-12-16 06:12 UTC | P1 | In progress | docs/ui/, crates/client/src/ui.rs, workshop.rs, front.rs, admin.rs | batch 1 | Ledger rows UX-nnn closed only with render/test evidence; no UI deploy without Austin | Headless renders + `layout_tests` | docs/ui/UI_TEST_MATRIX.md; previews/ui-overhaul/ | Phase 1-4 open (docs/ui/UI_BACKLOG.md) | - | active |
 
 ## DEPLOY: deployment and release
 

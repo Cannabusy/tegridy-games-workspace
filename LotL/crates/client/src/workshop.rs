@@ -9,7 +9,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, inside, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, SOFT};
+use crate::ui::{all_met, button, inside, missing_reason, needs_inline, requirements, Need, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, SOFT};
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
 use lw_shared::fx::ONE;
@@ -36,8 +36,10 @@ pub struct Shop {
     slot: u8,
     bench_slot: u8,
     bench_tier: u8,
-    /// The pack slot picked to scrap at the forge.
+    /// The pack slot picked to scrap at the forge, and whether Scrap was pressed once (the
+    /// second press confirms: scrapping destroys the item).
     scrap: Option<u8>,
+    scrap_armed: bool,
     /// The tier picked on the workbench's Tools tab.
     tool_tier: u8,
     /// The alchemy table's tab: brewing (false) or cooking.
@@ -51,7 +53,7 @@ pub struct Shop {
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false }
     }
 }
 
@@ -76,6 +78,7 @@ impl Shop {
 
     /// Esc closes the window. True if it did.
     pub fn esc(&mut self) -> bool {
+        self.scrap_armed = false;
         self.open.take().is_some()
     }
 }
@@ -186,6 +189,17 @@ fn cost_text(cost: ws::Cost) -> String {
     if parts.is_empty() { "free".into() } else { parts.join(", ") }
 }
 
+/// A recipe's herb/ore/essence (the non-zero ones) and ingots as requirement rows, counted in
+/// the pack as the server counts them (`carried`, `has_ingots`).
+fn mat_needs(g: &Game, have: [u32; 3], cost: ws::Cost, ingots: Option<(u8, u32)>) -> Vec<Need> {
+    let mut out: Vec<Need> = (0..3).filter(|&k| cost[k] > 0).map(|k| Need::new(Some((item::MATERIAL_ITEM as Gear) + k as Gear), ws::MATERIALS[k], have[k] as u64, cost[k] as u64)).collect();
+    if let Some((m, n)) = ingots {
+        let code = item::ingot(m, 1);
+        out.push(Need::new(Some(code), item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize], item::id_total(&g.pack, item::base(code)) as u64, n as u64));
+    }
+    out
+}
+
 fn affords(have: [u32; 3], cost: ws::Cost) -> bool {
     (0..3).all(|k| have[k] >= cost[k])
 }
@@ -217,7 +231,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         return (None, false);
     }
     let (small, body) = (&art.small, &art.body);
-    let (w, h) = (480, 398);
+    let (w, h) = (480, 440);
     let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 40);
     let over = inside(ev, x, y, w, h);
     let tier = g.workshop.state.tier(st);
@@ -245,7 +259,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         };
     }
     // The station's own upgrade, at the foot of the window.
-    let fy = y + h - 64;
+    let fy = y + h - 62;
     c.fill(x + 10, fy - 8, w - 20, 1, LINE);
     if upgrading {
         let left = g.workshop.upgrade_left(now);
@@ -257,17 +271,20 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     } else if tier >= ws::MAX_TIER {
         c.text(small, x + 14, fy + 8, "Highest tier", MUTE);
     } else {
+        // Upgrade button on the left with what it gives and how long it takes under it; what
+        // it needs on the right, a row a material (UX-002).
         let cost = ws::upgrade_cost(st, tier + 1);
         let other = g.workshop.state.upgrading.filter(|&u| u != st);
-        let note = match other {
-            Some(u) => format!("One upgrade at a time: the {} is being upgraded", ws::NAMES[u as usize]),
-            None => format!("{}  -  takes {}", cost_text(cost), clock(ws::upgrade_secs(tier + 1) as f32)),
-        };
-        if button(c, small, ev, x + 14, fy, 190, 28, &format!("Upgrade to tier {}", tier + 1), other.is_none() && affords(have, cost)) {
+        let needs = mat_needs(g, have, cost, None);
+        if button(c, small, ev, x + 14, fy - 2, 190, 28, &format!("Upgrade to tier {}", tier + 1), other.is_none() && all_met(&needs)) {
             req = Some((ws::OP_UPGRADE, st, 0));
         }
-        c.text(small, x + 214, fy + 6, &note, if affords(have, cost) { SOFT } else { MUTE });
-        c.text(small, x + 14, fy + 34, upgrade_gain(st, tier + 1), MUTE);
+        let note = match other {
+            Some(u) => format!("Busy: {} upgrading", ws::NAMES[u as usize]),
+            None => format!("{}  -  {}", upgrade_gain(st, tier + 1), clock(ws::upgrade_secs(tier + 1) as f32)),
+        };
+        c.text(small, x + 14, fy + 36, &crate::ui::clip_text(small, &note, w - 28), MUTE);
+        requirements(c, art, x + 220, fy - 4, w - 234, 18, None, &needs);
     }
     if let Some((op, _, _)) = req.filter(|r| r.0 != ws::OP_UPGRADE) {
         g.workshop.working[st as usize] = now;
@@ -319,11 +336,8 @@ fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, pic
             PLANS_TAB => "Plans",
             _ => item::SLOT_NAMES[s as usize],
         };
-        if button(c, &art.small, ev, bx, y, tw, 24, label, s != picked) {
+        if crate::ui::toggle(c, &art.small, ev, bx, y, tw, 24, label, s == picked, true) {
             out = s;
-        }
-        if s == picked {
-            c.outline(bx, y, tw, 24, ACCENT);
         }
     }
     out
@@ -336,6 +350,9 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let gap = (w - 28 - cols * s) / (cols - 1);
     if g.workshop.scrap.is_some_and(|k| ws::scrap_yield(g.pack[k as usize]).is_none()) {
         g.workshop.scrap = None;
+    }
+    if g.workshop.scrap.is_none() {
+        g.workshop.scrap_armed = false;
     }
     for k in 0..item::PACK_SLOTS {
         let (bx, by) = (x + 14 + (k as i32 % cols) * (s + gap), y + (k as i32 / cols) * (s + 6));
@@ -361,6 +378,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         }
         if hot && ev.click {
             g.workshop.scrap = Some(k as u8);
+            g.workshop.scrap_armed = false;
         }
     }
     let ty = y + 2 * (s + 6) + 8;
@@ -372,10 +390,23 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let back = ws::scrap_yield(code)?;
     let it = item::item(code)?;
     c.text(&art.body, x + 14, ty, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
-    let hit = button(c, small, ev, x + 14, ty + 30, w - 28, 28, &format!("Scrap  -  get {}", cost_text(back)), true);
-    hint(c, small, x + 14, ty + 64, w - 28, "The item is destroyed.", MUTE);
+    // Scrapping destroys the item: the first press arms, the second confirms.
+    let armed = g.workshop.scrap_armed;
+    let half = (w - 38) / 2;
+    let hit = button(c, small, ev, x + 14, ty + 30, half, 28, if armed { "Confirm scrap" } else { "Scrap" }, true);
+    if armed {
+        c.outline(x + 14, ty + 30, half, 28, crate::ui::MISSING);
+    }
+    c.text(small, x + 24 + half, ty + 30, "You get", MUTE);
+    c.text(small, x + 24 + half, ty + 46, &crate::ui::clip_text(small, &cost_text(back), half), SOFT);
+    hint(c, small, x + 14, ty + 64, w - 28, if armed { "Press again to destroy it." } else { "The item is destroyed." }, if armed { crate::ui::MISSING } else { MUTE });
+    if hit && !armed {
+        g.workshop.scrap_armed = true;
+        return None;
+    }
     if hit {
         g.workshop.scrap = None;
+        g.workshop.scrap_armed = false;
     }
     hit.then_some((ws::OP_SCRAP, k, 0))
 }
@@ -435,9 +466,10 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
     if st == FORGE {
         match ws::forge_plan(worn, tier) {
             Ok((to, ore)) => {
-                let ok = have[1] >= ore;
-                let label = format!("Raise to {}  -  {ore} Ore", item::RARITY_NAMES[to as usize]);
-                let hit = button(c, small, ev, x + 14, by, w - 28, 28, &label, ok);
+                let needs = mat_needs(g, have, [0, ore, 0], None);
+                let half = (w - 40) / 2;
+                let hit = button(c, small, ev, x + 14, by, half, 28, &format!("Raise to {}", item::RARITY_NAMES[to as usize]), all_met(&needs));
+                requirements(c, art, x + 26 + half, by + 5, half, 18, None, &needs);
                 hint(c, small, x + 14, by + 34, w - 28, "One more enchantment slot and a new enchantment; one it has grows a grade.", MUTE);
                 hit.then_some((ws::OP_FORGE, slot, 0))
             }
@@ -453,15 +485,20 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         }
         let fee = ws::enchant_gold(it.tier);
         let ess = ws::enchant_essence(it.tier, it.mods.rarity);
-        let half = (w - 38) / 2;
+        // Two ways to pay: each button with its own requirement beside it.
+        let half = (w - 40) / 2;
         let mut out = None;
-        if button(c, small, ev, x + 14, by, half, 28, &format!("Reroll  -  {} gold", item::short_gold(fee)), gold >= fee) {
+        let pay_gold = [Need::gold(gold, fee)];
+        let pay_ess = mat_needs(g, have, [0, 0, ess], None);
+        if button(c, small, ev, x + 14, by, half, 28, "Reroll with gold", all_met(&pay_gold)) {
             out = Some((ws::OP_ENCHANT, slot, 0));
         }
-        if button(c, small, ev, x + 24 + half, by, half, 28, &format!("Reroll  -  {ess} Essence"), have[2] >= ess) {
+        requirements(c, art, x + 26 + half, by + 5, half, 18, None, &pay_gold);
+        if button(c, small, ev, x + 14, by + 34, half, 28, "Reroll with Essence", all_met(&pay_ess)) {
             out = Some((ws::OP_ENCHANT, slot, 1));
         }
-        hint(c, small, x + 14, by + 34, w - 28, "Same rarity, new enchantments.", MUTE);
+        requirements(c, art, x + 26 + half, by + 39, half, 18, None, &pay_ess);
+        hint(c, small, x + 14, by + 70, w - 28, "Same rarity, new enchantments.", MUTE);
         out
     }
 }
@@ -490,16 +527,14 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let cost = ws::bench_cost(g.workshop.bench_tier);
     let ingots = ws::bench_ingots(g.workshop.bench_tier);
     let room = g.pack.contains(&0);
-    let hit = button(c, small, ev, x + 14, by, w - 28, 28, &format!("Craft  -  {}", full_cost_text(cost, ingots)), room && affords(have, cost) && has_ingots(g, ingots));
-    hint(c, small, x + 14, by + 34, w - 28, if room { "Plain (Common) gear for your class. Raise its rarity at the forge." } else { "Your pack is full." }, MUTE);
+    let mut needs = mat_needs(g, have, cost, ingots);
+    needs.push(Need::flag("Pack space", room));
+    let half = (w - 40) / 2;
+    let hit = button(c, small, ev, x + 14, by, half, 28, "Craft", all_met(&needs));
+    requirements(c, art, x + 26 + half, by + 5, half, 18, None, &needs);
+    let why = missing_reason(&needs).unwrap_or_else(|| "Plain (Common) gear for your class. Raise its rarity at the forge.".to_string());
+    hint(c, small, x + 14, by + 34, half, &why, MUTE);
     hit.then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
-}
-
-/// A recipe's materials and ingots in words.
-fn full_cost_text(cost: ws::Cost, ingots: Option<(u8, u32)>) -> String {
-    let mats = (cost != [0, 0, 0] || ingots.is_none()).then(|| cost_text(cost));
-    let metal = ingots.map(|(m, n)| format!("{n} {}", item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize]));
-    mats.into_iter().chain(metal).collect::<Vec<_>>().join(", ")
 }
 
 fn has_ingots(g: &Game, ingots: Option<(u8, u32)>) -> bool {
@@ -570,21 +605,28 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         let name = item::item(made).map_or(String::new(), |it| it.name());
         c.text(small, x + 58, ry + 4, &crate::ui::clip_text(small, &name, w - 170), if known { FROST } else { MUTE });
         let part = bp.component.map(|d| item::item(item::def_gear(d)).map_or(String::new(), |it| it.name()));
-        let note = if bp.tier > tier {
-            format!("Tier {} forge", bp.tier)
-        } else if !known && bp.plan_only() {
-            "Needs its plan".to_string()
-        } else if !known {
-            format!("{}: {}/{} slain", content.monster(bp.boss).name, slain.min(bp.kills as u32), bp.kills)
-        } else {
-            let mut t = format!("{} {} ingots, {} essence", bp.ingots, item::METAL_NAMES[bp.metal as usize], bp.essence);
-            if let Some(p) = &part {
-                t.push_str(&format!(", {p}"));
-            }
-            t
-        };
-        c.text(small, x + 58, ry + 21, &crate::ui::clip_text(small, &note, w - 170), MUTE);
         let holds = bp.component.is_none_or(|d| g.pack.iter().any(|&p| p != 0 && item::stack_count(p) <= 1 && item::def_id(p) == d));
+        let note = if bp.tier > tier {
+            Some(format!("Tier {} forge", bp.tier))
+        } else if !known && bp.plan_only() {
+            Some("Needs its plan".to_string())
+        } else if !known {
+            Some(format!("{}: {}/{} slain", content.monster(bp.boss).name, slain.min(bp.kills as u32), bp.kills))
+        } else {
+            None
+        };
+        match note {
+            Some(n) => {
+                c.text(small, x + 58, ry + 21, &crate::ui::clip_text(small, &n, w - 170), MUTE);
+            }
+            None => {
+                let mut needs = mat_needs(g, have, [0, 0, bp.essence as u32], Some((bp.metal, bp.ingots as u32)));
+                if let Some(p) = &part {
+                    needs.push(Need::flag(p.clone(), holds));
+                }
+                needs_inline(c, small, x + 58, ry + 21, w - 170, &needs);
+            }
+        }
         let ok = known && bp.tier <= tier && room && holds && affords(have, [0, 0, bp.essence as u32]) && has_ingots(g, Some((bp.metal, bp.ingots as u32)));
         if button(c, small, ev, x + w - 98, ry + 8, 74, 24, "Forge", ok) {
             out = Some((ws::OP_BLUEPRINT, k as u8, 0));
@@ -633,8 +675,9 @@ fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         let it = item::item(made)?;
         c.text(&art.body, x + 74, ry + 4, &it.name(), if known { FROST } else { MUTE });
         let (cost, ingots) = ws::tool_cost(kind, t);
-        c.text(small, x + 74, ry + 30, &full_cost_text(cost, ingots), MUTE);
-        if button(c, small, ev, x + w - 104, ry + 14, 80, 28, "Craft", known && room && affords(have, cost) && has_ingots(g, ingots)) {
+        let needs = mat_needs(g, have, cost, ingots);
+        needs_inline(c, small, x + 74, ry + 32, w - 74 - 112, &needs);
+        if button(c, small, ev, x + w - 104, ry + 14, 80, 28, "Craft", known && room && all_met(&needs)) {
             out = Some((ws::OP_TOOL, kind, t));
         }
     }
@@ -684,8 +727,11 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         let known = b.tier <= tier;
         c.text(&art.body, x + 58, ry + 2, item::POTION_NAMES[b.kind as usize], if known { FROST } else { MUTE });
         let cost = [b.herbs, 0, b.essence];
-        let note = if known { format!("each: {}", cost_text(cost)) } else { format!("Needs a tier {} table", b.tier) };
-        c.text(small, x + 58, ry + 22, &note, MUTE);
+        if known {
+            needs_inline(c, small, x + 58, ry + 22, w - 58 - 160, &mat_needs(g, have, cost, None));
+        } else {
+            c.text(small, x + 58, ry + 22, &format!("Needs a tier {} table", b.tier), MUTE);
+        }
         for (j, n) in [1u32, 5].into_iter().enumerate() {
             let bx = x + w - 150 + j as i32 * 68;
             if button(c, small, ev, bx, ry + 8, 62, 24, &format!("Brew {n}"), known && affords(have, [b.herbs * n, 0, b.essence * n])) {

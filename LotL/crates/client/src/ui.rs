@@ -56,6 +56,152 @@ pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
     hot && ev.click
 }
 
+/// One of a set of choices (a segmented button): the chosen one is lit with an accent bar
+/// along its foot, so the state reads without brackets or colour alone. Returns true on click.
+#[allow(clippy::too_many_arguments)]
+pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, on: bool, enabled: bool) -> bool {
+    let hot = enabled && inside(ev, x, y, w, h);
+    let f = if !enabled { Frame::ButtonOff } else if on || hot { Frame::ButtonHot } else { Frame::Button };
+    skin::get().frame(c, f, x, y, w, h);
+    if on {
+        c.fill(x + 4, y + h - 4, w - 8, 2, ACCENT);
+    }
+    let col = if !enabled { 0x3D4E5E } else if on || hot { FROST } else { MUTE };
+    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 - 1, label, col);
+    if hot && ev.click {
+        crate::audio::ui("click");
+    }
+    hot && ev.click
+}
+
+// ---- Requirements (UX-002) -------------------------------------------------------------------
+
+/// Met and missing colours for requirement rows. Never the only cue: each row also carries a
+/// drawn tick or cross and its owned/required count.
+pub const MET: u32 = 0x7EE08A;
+pub const MISSING: u32 = 0xFF6A5A;
+
+/// One thing an action needs: a material, ingots, gold, pack room, a station tier. `have` and
+/// `need` come from the same data the server checks (recipes in `lw_shared::workshop`, the
+/// pack); the interface never invents a cost.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Need {
+    /// The item whose icon stands for it (a material, an ingot, coins); none for room or tiers.
+    pub icon: Option<item::Gear>,
+    pub name: String,
+    pub have: u64,
+    pub need: u64,
+    /// Gold shows short labels (50K) instead of plain counts.
+    pub gold: bool,
+}
+
+impl Need {
+    pub fn new(icon: Option<item::Gear>, name: impl Into<String>, have: u64, need: u64) -> Need {
+        Need { icon, name: name.into(), have, need, gold: false }
+    }
+    pub fn gold(have: i64, need: i64) -> Need {
+        Need { icon: Some(item::coins(1)), name: "Gold".into(), have: have.max(0) as u64, need: need.max(0) as u64, gold: true }
+    }
+    /// A yes/no prerequisite (pack room, a station tier): shown as 1/1 or 0/1 without numbers.
+    pub fn flag(name: impl Into<String>, ok: bool) -> Need {
+        Need { icon: None, name: name.into(), have: ok as u64, need: 1, gold: false }
+    }
+    pub fn ok(&self) -> bool {
+        self.have >= self.need
+    }
+    /// "12/40", "1.2M/500K"; a yes/no prerequisite has no count.
+    pub fn count(&self) -> String {
+        if self.icon.is_none() && self.need == 1 && self.have <= 1 {
+            String::new()
+        } else if self.gold {
+            format!("{}/{}", item::short_gold(self.have.min(i64::MAX as u64) as i64), item::short_gold(self.need.min(i64::MAX as u64) as i64))
+        } else {
+            format!("{}/{}", short_count(self.have), short_count(self.need))
+        }
+    }
+}
+
+/// Every requirement met (an empty list is).
+pub fn all_met(needs: &[Need]) -> bool {
+    needs.iter().all(Need::ok)
+}
+
+/// The first unmet requirement, for a disabled action's reason ("Missing: Ore").
+pub fn missing_reason(needs: &[Need]) -> Option<String> {
+    let miss: Vec<&str> = needs.iter().filter(|n| !n.ok()).map(|n| n.name.as_str()).collect();
+    match miss.len() {
+        0 => None,
+        1 => Some(format!("Missing: {}", miss[0])),
+        n => Some(format!("Missing {n} requirements")),
+    }
+}
+
+fn short_count(n: u64) -> String {
+    match n {
+        0..=99_999 => n.to_string(),
+        100_000..=9_999_999 => format!("{}K", n / 1000),
+        _ => format!("{}M", n / 1_000_000),
+    }
+}
+
+/// A small tick (met) or cross (missing), 9 px, drawn so it reads without colour.
+pub fn need_mark(c: &mut Canvas, x: i32, y: i32, ok: bool) {
+    if ok {
+        for (dx, dy) in [(0, 4), (1, 5), (2, 6), (3, 5), (4, 4), (5, 3), (6, 2), (7, 1), (8, 0)] {
+            c.fill(x + dx, y + dy, 1, 2, MET);
+        }
+    } else {
+        for k in 0..8 {
+            c.fill(x + k, y + k, 2, 1, MISSING);
+            c.fill(x + 7 - k, y + k, 2, 1, MISSING);
+        }
+    }
+}
+
+/// The requirements block: one row each, icon, full name, owned/required right-aligned, and a
+/// tick or cross. `row` pixels a row (18 or more). Returns the height used. Text is cut to the
+/// width; nothing is drawn past `w`.
+#[allow(clippy::too_many_arguments)]
+pub fn requirements(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, row: i32, title: Option<&str>, needs: &[Need]) -> i32 {
+    let font = &art.small;
+    let mut ry = y;
+    if let Some(t) = title {
+        c.text(font, x, ry, t, MUTE);
+        ry += font.line + 2;
+    }
+    for n in needs {
+        let col = if n.ok() { MET } else { MISSING };
+        let icon = row - 4;
+        if let Some(sp) = n.icon.and_then(|g| art.icon(g)) {
+            c.blit_scaled(sp, x + icon / 2, ry + row / 2, icon as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN);
+        }
+        need_mark(c, x + w - 10, ry + (row - 9) / 2, n.ok());
+        let count = n.count();
+        let cw = font.width(&count);
+        c.text(font, x + w - 16 - cw, ry + (row - font.line) / 2, &count, col);
+        let name_x = x + icon + 6;
+        c.text(font, name_x, ry + (row - font.line) / 2, &clip_text(font, &n.name, (x + w - 22 - cw) - name_x), if n.ok() { SOFT } else { col });
+        ry += row;
+    }
+    ry - y
+}
+
+/// The same needs on one line for list rows ("Herb 12/40 x  Essence 3/2 v"), cut to `w`.
+pub fn needs_inline(c: &mut Canvas, font: &Font, x: i32, y: i32, w: i32, needs: &[Need]) {
+    let mut cx = x;
+    for n in needs {
+        let t = if n.count().is_empty() { n.name.clone() } else { format!("{} {}", n.name, n.count()) };
+        let tw = font.width(&t);
+        if cx + tw + 14 > x + w {
+            c.text(font, cx, y, "...", MUTE);
+            return;
+        }
+        c.text(font, cx, y, &t, if n.ok() { SOFT } else { MISSING });
+        need_mark(c, cx + tw + 3, y + (font.line - 9) / 2, n.ok());
+        cx += tw + 22;
+    }
+}
+
 /// A 0..=100 slider: click or drag along it. Returns the value after this frame.
 pub fn slider(c: &mut Canvas, ev: &Events, x: i32, y: i32, w: i32, value: u32) -> u32 {
     const H: i32 = 14;
@@ -96,6 +242,16 @@ pub fn shadow(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     }
 }
 
+/// Where the class grid starts, a card's width and the detail panel's width, for a window
+/// `w` pixels wide (7 columns, 8 px gaps, 16 px between grid and panel).
+pub fn class_layout(w: i32) -> (i32, i32, i32) {
+    let (cols, gap) = (7, 8);
+    let dw = (w / 3).clamp(300, 400).min(w - 80 - 16 - cols * 76 - (cols - 1) * gap).max(260);
+    let cw = ((w - 80 - dw - 16 - (cols - 1) * gap) / cols).clamp(76, 140);
+    let gw = cols * cw + (cols - 1) * gap;
+    ((w / 2 - (gw + 16 + dw) / 2).max(8), cw, dw)
+}
+
 /// The classes to choose from (the new-character screen): a grid of portraits, each class
 /// standing (the chosen one walks), and beside it the chosen class in full: what it is,
 /// what it wields, what its ability does, and its stats as bars against the best class.
@@ -104,11 +260,13 @@ pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8
     let (w, cx) = (c.w as i32, c.w as i32 / 2);
     let cols = 7;
     let rows = (PLAYABLE.len() as i32 + cols - 1) / cols;
-    let (gap, dw) = (8, 400.min(w / 3));
-    let cw = ((w - 80 - dw - 16 - (cols - 1) * gap) / cols).clamp(90, 140);
+    // The detail panel gives up width first (down to 300), then the cards (down to 76), so the
+    // whole row fits the window from 1024 pixels up (UX-001).
+    let gap = 8;
+    let (x0, cw, dw) = class_layout(w);
     let ch = (400 - (rows - 1) * gap) / rows;
     let gw = cols * cw + (cols - 1) * gap;
-    let x0 = cx - (gw + 16 + dw) / 2;
+    let _ = cx;
     let best: [u16; STAT_COUNT] = std::array::from_fn(|k| CLASSES.iter().map(|d| d.base[k]).max().unwrap_or(1));
     for (card, &id) in PLAYABLE.iter().enumerate() {
         let (i, def) = (id as usize, &CLASSES[id as usize]);
@@ -121,30 +279,22 @@ pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8
         }
         shadow(c, art, x + cw / 2, y + ch - 50);
         art.atlas.draw(c, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, 16384, At::Time(now + card as f64 * 0.3), x + cw / 2, y + ch - 52, &Look::PLAIN);
-        c.label(&art.small, x + (cw - art.small.width(def.name)) / 2, y + ch - 26, def.name, if chosen { CLASS_COLOR[i] } else { SOFT });
+        let name = clip_text(&art.small, def.name, cw - 6);
+        c.label(&art.small, x + (cw - art.small.width(&name)) / 2, y + ch - 26, &name, if chosen { CLASS_COLOR[i] } else { SOFT });
         if hot && ev.click {
             *chosen_class = i as u8;
         }
     }
 
-    // The chosen class in full.
+    // The chosen class in full: name, then the description in its own scrolling box (three
+    // lines; longer text scrolls there and never runs into the rows below), then weapon and
+    // ability, armour and stats at fixed places.
     let i = (*chosen_class as usize).min(CLASSES.len() - 1);
     let def = &CLASSES[i];
     let (x, y, dh) = (x0 + gw + 16, top, rows * ch + (rows - 1) * gap);
     skin::panel(c, x, y, dw, dh);
-    c.text(&art.title, x + 18, y + 12, def.name, CLASS_COLOR[i]);
-    let mut line = String::new();
-    let mut ty = y + 58;
-    for word in def.blurb.split(' ') {
-        if art.body.width(&line) + art.body.width(word) > dw - 40 {
-            c.text(&art.body, x + 18, ty, line.trim_end(), SOFT);
-            ty += 22;
-            line.clear();
-        }
-        line += word;
-        line.push(' ');
-    }
-    c.text(&art.body, x + 18, ty, line.trim_end(), SOFT);
+    c.text(&art.title, x + 18, y + 12, &clip_text(&art.title, def.name, dw - 36), CLASS_COLOR[i]);
+    crate::textbox::draw(c, &art.body, 0xC1A5_0000 + i as u64, x + 18, y + 54, dw - 28, 66, 22, &[(def.blurb.to_string(), SOFT)]);
     for (row, (icon, head, sub)) in [
         (item::weapon(i as u8, 0), def.weapon.name.to_string(), format!("{} shot{}, reach {:.1} tiles", def.weapon.shots, if def.weapon.shots > 1 { "s" } else { "" }, def.weapon.range(&art.content) as f32 / ONE as f32)),
         (item::ability(i as u8, 0), format!("{}: {}", def.ability.item, def.ability.name), format!("{}. {} MP", def.ability.what, def.ability.cost)),
@@ -152,18 +302,19 @@ pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8
     .into_iter()
     .enumerate()
     {
-        let ry = y + 116 + row as i32 * 50;
+        let ry = y + 126 + row as i32 * 58;
         skin::slot(c, x + 18, ry, 42, 42, false);
         if let Some(sprite) = art.icon(icon) {
             c.blit_scaled(sprite, x + 39, ry + 21, 34.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
         }
-        c.text(&art.small, x + 70, ry + 4, &head, FROST);
-        c.text(&art.small, x + 70, ry + 22, &sub, MUTE);
+        // The name on one line; what it does wraps to two lines and scrolls past that.
+        c.text(&art.small, x + 70, ry + 2, &clip_text(&art.small, &head, dw - 84), FROST);
+        crate::textbox::draw(c, &art.small, 0xC1A5_1000 + i as u64 * 2 + row as u64, x + 70, ry + 20, dw - 80, 34, 17, &[(sub, MUTE)]);
     }
     let armor = item::item(item::armor(i as u8, 0)).map_or("", |a| a.kind_name());
-    c.text(&art.small, x + 18, y + 220, &format!("Wears {armor}"), MUTE);
+    c.text(&art.small, x + 18, y + 252, &format!("Wears {armor}"), MUTE);
     for (k, name) in STAT_NAMES.iter().enumerate() {
-        let (sx, sy) = (x + 18 + (k as i32 % 2) * (dw / 2 - 10), y + 250 + (k as i32 / 2) * 24);
+        let (sx, sy) = (x + 18 + (k as i32 % 2) * (dw / 2 - 10), y + 280 + (k as i32 / 2) * 24);
         c.text(&art.small, sx, sy, name, MUTE);
         let bw = dw / 2 - 74;
         skin::get().bar(c, &art.small, sx + 36, sy + 4, bw, 10, def.base[k] as u32, best[k].max(1) as u32, CLASS_COLOR[i], "");
@@ -2424,5 +2575,35 @@ mod tests {
         // Shown in its quick slot as itself.
         g.quick[2] = (item::RECALL_KIND, 1);
         assert_eq!(held(&g, AT_QUICK + 2), recall);
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    /// UX-001: the class grid and its detail panel stay inside the window at every supported width.
+    #[test]
+    fn class_screen_fits_every_supported_width() {
+        for w in [1024, 1280, 1366, 1600, 1920, 2048] {
+            let (x0, cw, dw) = super::class_layout(w);
+            let right = x0 + 7 * cw + 6 * 8 + 16 + dw;
+            assert!(x0 >= 8 && right <= w - 8, "width {w}: grid from {x0} to {right}");
+            assert!(dw >= 260 && cw >= 76, "width {w}: card {cw}, panel {dw}");
+        }
+    }
+
+    /// UX-002: requirement rows count owned/required exactly, short-label gold, and name what is missing.
+    #[test]
+    fn requirement_rows() {
+        use super::{all_met, missing_reason, Need};
+        let ore = Need::new(None, "Iron Ore", 59, 60);
+        assert!(!ore.ok());
+        assert_eq!(ore.count(), "59/60");
+        assert!(Need::new(None, "Iron Ore", 60, 60).ok());
+        assert_eq!(Need::gold(1_500_000, 500_000).count(), "1.5M/500K".replace("1.5M", &lw_shared::item::short_gold(1_500_000)).replace("500K", &lw_shared::item::short_gold(500_000)));
+        assert!(Need::gold(-5, 0).ok());
+        assert_eq!(Need::flag("Pack space", false).count(), "");
+        assert!(all_met(&[]));
+        assert_eq!(missing_reason(&[ore.clone(), Need::flag("Pack space", true)]).as_deref(), Some("Missing: Iron Ore"));
+        assert_eq!(missing_reason(&[ore.clone(), Need::flag("Pack space", false)]).as_deref(), Some("Missing 2 requirements"));
     }
 }

@@ -4220,3 +4220,27 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
 
 Austin chose "Release now, and future ones too": the reviewer may release reviewer-approved builds
 to the private VPS without asking (tests on, no wipe). REV-002 released by run 49736316012 (0a60184).
+
+## 2026-12-16: UI/UX overhaul batch 1 (Austin's UI directive, phase 0 and first phase 1 fixes)
+
+- New role and docs: skill `.claude/skills/lotl-senior-ui-ux/SKILL.md` and
+  [`docs/UI-DIRECTIVE.md`](docs/UI-DIRECTIVE.md) saved verbatim from Austin's pack; agent
+  `.claude/agents/lotl-ui.md`; TEAM.md row; register UI-005. Ledger and docs in
+  [`docs/ui/`](docs/ui/UI_HANDOFF.md) (inventory, backlog `UX-nnn`, design system, test
+  matrix, references). **No UI deploy without Austin's OK** (overrides the reviewer for UI).
+- UX-001: the new-character class panel. The description is a 3-line scrolling box
+  (`textbox::draw`), the ability text wraps to two lines then scrolls, and `ui::class_layout`
+  shrinks panel then cards so the grid fits from 1024 px (it ran off both edges and the text
+  ran into the weapon row at 1024x768). Headless `--stop create --class N` now shows that class.
+- UX-002: shared requirements component `ui::Need`, `ui::requirements`, `ui::needs_inline`,
+  `ui::missing_reason`, `ui::need_mark` (green tick / red cross, owned/required, short gold).
+  Hideout stations migrated: forge raise, enchant reroll (gold and Essence each beside its
+  button), workbench craft (+ pack space), tools, brews, blueprint rows, station upgrades.
+  Buttons now say only the verb. Costs still come from `lw_shared::workshop`; nothing changed
+  there. Workshop window 398 -> 440 px tall. Cook and Smelt rows still to do.
+- UX-003: `ui::toggle` (selected state as lit frame + accent bar) for the Permadeath/Softcore
+  choice, admin tabs and station tabs, replacing "[Label]" brackets.
+- UX-004: Forge > Scrap asks for a second press ("Confirm scrap") before destroying an item.
+- Tests: `cargo test --release -p lw-client` 33 passed (new `layout_tests`:
+  `class_screen_fits_every_supported_width`, `requirement_rows`). Renders in
+  `/mnt/project-files/previews/ui-overhaul/`. No protocol, save or gameplay change; not deployed.

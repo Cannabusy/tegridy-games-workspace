@@ -1,0 +1,35 @@
+# UI test matrix
+
+## How to check
+
+Start a server (`target/release/server --seats 20`), then
+`target/release/lotl --headless --user Uiqa --pass secret1 --size WxH --shot out.png` with the
+flags in [../testing-and-tools.md](../testing-and-tools.md). The canvas is the window size up
+to 2048 px wide and half of it above (2560x1369 draws 1280x684). Unit tests:
+`cargo test --release -p lw-client layout_tests`.
+
+## Sizes
+
+| Window | Canvas | Status |
+|---|---|---|
+| 1024x768 | 1024x768 | minimum checked (new character) |
+| 1280x720 | 1280x720 | new character |
+| 1366x768 | 1366x768 | layout test only |
+| 1920x1080 | 1920x1080 | not yet |
+| 2560x1369 (Austin) | 1280x684 | baseline for every screen |
+| 2560x1440, 3440x1440, 3840x2160 | halved | not yet |
+
+The client has no UI scale setting; the halving above 2048 px is its only scale step.
+Windowed only on Windows; headless elsewhere. Controllers: not supported by the client.
+
+## States to cover per screen
+
+Empty, one item, full (20-slot pack, 999 stacks), long names, every rarity, large balances
+(short labels), exact funds, one short, zero, pending request, server refusal, disconnect.
+
+## Runs
+
+| Date | Commit | What | Result |
+|---|---|---|---|
+| 2026-12-16 | this batch | `cargo test --release -p lw-client` | 33 passed, 2 ignored (adds `class_screen_fits_every_supported_width`, `requirement_rows`) |
+| 2026-12-16 | this batch | Renders: create at 1024x768, 1280x720, 2560x1369 (classes 5, 15); forge, bench, enchant, alchemy, scrap at 2560x1369 | as described in UI_BACKLOG |

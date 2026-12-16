@@ -98,7 +98,10 @@ on for the private server and logs it. Austin tunes final prices and drop rates 
 economy numbers stay data-driven.
 
 ### 3.5 Never without Austin
-No wipes, no payments, no Steam or public release, no real-money price change.
+No wipes, no payments, no Steam or public release, no real-money price change. **No UI change
+deployed without Austin's OK** (docs/UI-DIRECTIVE.md, 2026-12-16): before a release, check
+`git diff <live commit>..main -- LotL/crates/client` for UI work and hold the release (or ask him)
+if any is unapproved.
 
 ## 4. How a review runs
 

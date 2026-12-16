@@ -15,6 +15,7 @@ log work in [requirements-register.md](requirements-register.md).
 | Gameplay programmer | `lotl-gameplay` | Kernel and shared rules: classes, abilities, statuses, bosses, dungeons, items | server (wire), techart (visuals), QA |
 | Server / netcode | `lotl-server` | Protocol, instances, persistence, ledger, stability, capacity | client, QA |
 | Client / performance | `lotl-client` | Rendering, UI, input, frame time, headless client | techart, QA |
+| UI/UX and visual QA (Austin 2026-12-16) | `lotl-ui` | Client-wide UI audit, shared components, layout and overflow, rendered verification; ledger in `docs/ui/`; skill `.claude/skills/lotl-senior-ui-ux`; no UI deploy without Austin's OK | client (perf), techart, economy (data), QA |
 | Technical artist / VFX | `lotl-techart` | Real sprites for every ability stage, item, enemy, status; coverage matrix; 2d-art repo | server (missing wire data), reviewer |
 | QA / test | `lotl-qa` | Regression, headless checks, save compatibility, measurement checks | reviewer, owning role |
 | Release engineer | `lotl-release` | Private VPS releases with rollback copy and save backup; rollback | register (DEPLOY, REV) |
@@ -39,3 +40,6 @@ target given.
 - Austin's repos `Claude-Code-Game-Studios` and `awesome-gamedev-agent-skills` were suggested as
   sources of role prompts; they are outside this project's GitHub access, so these agents were
   written from the project's own rules. Add the repos to the project to borrow from them.
+- UI/UX role added 2026-12-16 from Austin's directive ([UI-DIRECTIVE.md](UI-DIRECTIVE.md)). For UI
+  changes his words override the reviewer's release permission: nothing UI-only is deployed
+  until he says so. Its thread is "Overhaul the game client UI".

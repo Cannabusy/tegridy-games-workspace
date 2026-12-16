@@ -36,6 +36,7 @@ own docs; the final pass checked them for consistency.
 | [economy.md](economy.md) | Gold, bank, Shop, Market, player trading, prices, the ledger | anything that moves gold or items |
 | [social-and-admin.md](social-and-admin.md) | Chat, friends, whispers, ignore, names, admin panel, bans, bug reports | chat, social or moderation work |
 | [client.md](client.md) | The client's screens, HUD, settings, rendering, art pipeline, audio | UI, art or sound work |
+| [ui/UI_HANDOFF.md](ui/UI_HANDOFF.md) | The UI/UX overhaul: inventory of every screen, issue ledger (UX-nnn), design system, test matrix, Austin's structural references; [UI-DIRECTIVE.md](UI-DIRECTIVE.md) is his directive | any UI change |
 | [operations.md](operations.md) | Building, packaging, the release workflow, the VPS, the launcher, `content.pak`, logs and backups | releasing or server work |
 | [testing-and-tools.md](testing-and-tools.md) | Tests, headless client flags, env vars, examples, `tools/*.py` | verifying a change |
 | [pet-economy-investigation.md](pet-economy-investigation.md) | Pet economy (Protocol 107 completion review §11, S41): the exact egg formula, why danger 19-20 give only Divine, measured drops and residents' eggs, costs, duplicates, three provisional alternatives; second pass (S46): Formula C, incubator and hatching-up options built off by default, Forager, residents vs players, duplicate sinks, egg telemetry | any egg, pet or pet-price change |
