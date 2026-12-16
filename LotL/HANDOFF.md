@@ -4192,6 +4192,29 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
 - Next for the reviewer: the economy candidates from "Reconcile progression, loot and crafting
   economy" once that thread pushes (rarity b, Formula D eggs, recipe and scrap candidates).
 
+## 2026-12-16: S61 Austin's economy answer as candidates (rarity B, rare eggs, recipes, scrap; all off)
+
+- Austin's words (LOOT-005 answer) and every number: [docs/economy-s61-2026-12-16.md](docs/economy-s61-2026-12-16.md).
+- New server flags, each off by default and forwarded to child worlds: `--rarity-b`
+  (`progression::RARITY_B` ordinary, `RARITY_B_BOSS` = ordinary row `B_BOSS_LEAD` 4 dangers up;
+  a dungeon/boss rule with its own profile keeps it), `--egg-formula-d` (`pet::D_QUALITY`, also
+  used for event-boss eggs), `--recipe-candidate` (`progression::bench_cost`,
+  `station_upgrade_cost`, `BLUEPRINT_INGOTS_X`/`ESSENCE_X`), `--scrap-candidate`
+  (`World::scrap_recipe`, `SCRAP_PCT_CANDIDATE` 5). `EconConfig::B_ALL` = all economy candidates.
+- Tests in `econ_progression.rs` (S61 section) plus `progression.rs` and `pet.rs` unit tests; the
+  live pins are unchanged. Measurements: `measure_rarity_b`, `measure_recipes_and_scrap` (ignored).
+- Not done: client cost display under the recipe/upgrade candidates; guide prices.
+
+## 2026-12-16: REV-002, economy candidates switched on for the private server
+
+- Reviewer checked S61 (77efed2) and the S59 gather candidate against REVIEW-CHARTER §3.4 and
+  reproduced the rarity B measurements. Approved and switched on: `--rarity-b`,
+  `--egg-formula-d` (with `--egg-incubator-top=Rare --egg-hatch-up=no-divine`),
+  `--gather-candidate`. Returned: upgrade, recipe and scrap candidates stay off until the client
+  shows the server's costs.
+- New `deploy/server.args` (versioned list of live candidate switches), read by the server at
+  start (`args_file_flags` in `crates/server/src/main.rs`, test `only_candidate_flags_are_taken`),
+  copied by the release workflow and kept in each rollback point. See docs/operations.md.
 ## 2026-12-16: UI/UX overhaul batch 1 (Austin's UI directive, phase 0 and first phase 1 fixes)
 
 - New role and docs: skill `.claude/skills/lotl-senior-ui-ux/SKILL.md` and

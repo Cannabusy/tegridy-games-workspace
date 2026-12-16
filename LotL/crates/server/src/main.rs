@@ -41,7 +41,14 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Condvar, Mutex};
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // `server.args` in the working directory (the VPS's ~/live): economy candidate switches
+    // the reviewer turned on for the private server (docs/REVIEW-CHARTER.md), written by the
+    // release workflow. Only candidate flags are taken; the main world forwards them to its
+    // child worlds as it does command-line flags. A missing file changes nothing.
+    if !args.iter().any(|a| a == "--child") {
+        args.extend(args_file_flags(&std::fs::read_to_string("server.args").unwrap_or_default()));
+    }
     // `--content-report [--content <dir>]`: every dungeon against the phase 8 standard, as
     // docs/content-status.md is written. Nothing else is printed, nothing is started.
     if args.iter().any(|a| a == "--content-report") {
@@ -206,6 +213,8 @@ fn egg_config(args: &[String]) -> lw_kernel::pet::EggConfig {
     for a in args {
         if a == "--egg-formula-c" {
             cfg.formula = EggFormula::C;
+        } else if a == "--egg-formula-d" {
+            cfg.formula = EggFormula::D;
         } else if let Some(v) = a.strip_prefix("--egg-incubator-top=") {
             let top = v.parse::<u8>().ok().filter(|&n| (n as usize) < RARITY_NAMES.len()).or_else(|| RARITY_NAMES.iter().position(|n| n.eq_ignore_ascii_case(v)).map(|n| n as u8));
             cfg.incubator_top = top.unwrap_or_else(|| {
@@ -250,5 +259,30 @@ mod seat_tests {
         assert_eq!(super::seat_range(Some("150")), (150, 200));
         assert_eq!(super::seat_range(Some("100-100")), (100, 100));
         assert_eq!(super::seat_range(Some("150-900")), (150, 200));
+    }
+}
+
+/// The candidate flags in a `server.args` file: whitespace-separated, `#` starts a comment.
+/// Anything that is not an economy, loot or egg candidate switch is ignored with a warning.
+fn args_file_flags(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for tok in text.lines().map(|l| l.split('#').next().unwrap_or("")).flat_map(|l| l.split_whitespace()) {
+        let ok = lw_kernel::progression::EconConfig::FLAGS.contains(&tok) || tok == "--loot-candidate" || tok.starts_with("--egg-");
+        if ok {
+            out.push(tok.to_string());
+        } else {
+            eprintln!("server.args: ignoring {tok:?} (only candidate switches are read from the file)");
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod args_file_tests {
+    #[test]
+    fn only_candidate_flags_are_taken() {
+        let got = super::args_file_flags("--rarity-b --egg-formula-d # loot and eggs\n--wipe --seats 9\n--gather-candidate\n");
+        assert_eq!(got, ["--rarity-b", "--egg-formula-d", "--gather-candidate"]);
+        assert!(super::args_file_flags("").is_empty());
     }
 }
