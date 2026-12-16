@@ -285,12 +285,17 @@ pub struct Font {
 
 impl Font {
     pub fn new(data: &'static [u8]) -> Font {
-        let glyphs = (0..95)
+        let mut glyphs: Vec<(u8, u8, u8, i8, i8, u32)> = (0..95)
             .map(|i| {
                 let g = &data[2 + i * 9..2 + i * 9 + 9];
                 (g[0], g[1], g[2], g[3] as i8, g[4] as i8, u32::from_le_bytes([g[5], g[6], g[7], g[8]]))
             })
             .collect();
+        // UX-007: the baked word space (3 px in the small font) let a digit run into the next
+        // word ("4.4tiles"). Text sizes get one more pixel of space.
+        if data[0] > 14 && data[0] <= 24 {
+            glyphs[0].0 += 1;
+        }
         Font { line: data[0] as i32, glyphs, cover: &data[2 + 95 * 9..] }
     }
 

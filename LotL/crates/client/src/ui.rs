@@ -2326,11 +2326,6 @@ impl Scroll {
     }
 }
 
-/// An Esc menu page's title: small, centred, with a line under it.
-fn heading(c: &mut Canvas, font: &Font, cx: i32, y: i32, t: &str) {
-    c.text(font, cx - font.width(t) / 2, y + 10, t, ACCENT);
-}
-
 /// What the Esc menu asks the game to do.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MenuAct {
@@ -2347,22 +2342,26 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
     if *page == Page::Closed {
         return None;
     }
-    let (small, body) = (&art.small, &art.body);
+    let small = &art.small;
     let h = c.h as i32;
     c.shade(0, 0, c.w as i32, h, 0x000000, 120);
-    let (w, cx) = (280, view_w / 2);
-    let x = cx - w / 2;
     let mut act = None;
     match *page {
         Page::Main => {
             // Shop, Battle Pass and Calendar live in the Rewards hub (star button, UX-017).
             let items = ["Resume", "Settings", "Record", "Switch character", "Log out", "Quit game"];
-            let ph = 50 + items.len() as i32 * 38;
-            let y = (h - ph) / 2;
-            skin::panel(c, x, y, w, ph);
-            heading(c, body, cx, y, "MENU");
+            // Two groups: play (Resume, Settings, Record), then leaving, set apart by a rule.
+            let ph = TITLE_H + 12 + items.len() as i32 * 36 + 12 + 8;
+            let (x, y, w, _) = window_at(view_w, h, 300, ph);
+            if window(c, art, ev, x, y, w, ph, "Menu", ACCENT) {
+                *page = Page::Closed;
+            }
             for (i, label) in items.iter().enumerate() {
-                if button(c, small, ev, x + 24, y + 44 + i as i32 * 38, w - 48, 30, label, true) {
+                let by = y + TITLE_H + 12 + i as i32 * 36 + if i >= 3 { 12 } else { 0 };
+                if i == 3 {
+                    c.fill(x + 16, by - 10, w - 32, 1, LINE);
+                }
+                if button(c, small, ev, x + 16, by, w - 32, ACTION_H, label, true) {
                     match i {
                         0 => *page = Page::Closed,
                         1 => *page = Page::Settings,
@@ -2374,238 +2373,408 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 }
             }
         }
-        Page::Settings => {
-            // Compact rows of 30 px in the small font; in a short window the list scrolls
-            // between the title and the buttons.
-            const R: i32 = 30;
-            let (w, ph) = (400, (44 + 14 * R + 8 + 76).min(h - 16));
-            let (x, y) = (cx - w / 2, (h - ph) / 2);
-            skin::panel(c, x, y, w, ph);
-            heading(c, body, cx, y, "SETTINGS");
-            let sc = Scroll::new(c, ev, Page::Settings, (x, y, w, ph), y + 40, y + ph - 76, 14 * R + 8);
-            let mut row = sc.y(y + 44);
-            // A row: name on the left, value in the middle, - and + (or a toggle) on the right.
-            let stepper = |c: &mut Canvas, name: &str, value: String, row: i32| -> i32 {
-                if !sc.shows(row, 24) {
-                    return 0;
-                }
-                c.text(small, x + 20, row + (24 - small.line) / 2, name, FROST);
-                // A long value ("Mine and friends") starts further left, to end clear of the -.
-                let vx = (x + w - 180).min(x + w - 86 - small.width(&value));
-                c.text(small, vx, row + (24 - small.line) / 2, &value, RESIN);
-                let minus = button(c, small, ev, x + w - 78, row, 26, 24, "-", true);
-                let plus = button(c, small, ev, x + w - 46, row, 26, 24, "+", true);
-                plus as i32 - minus as i32
-            };
-            let d = stepper(c, "Other players opacity", format!("{}%", s.player_opacity), row);
-            s.player_opacity = (s.player_opacity as i32 + d * 5).clamp(20, 100) as u32;
-            row += R;
-            let d = stepper(c, "Pets opacity", if s.pet_opacity == 0 { "Hidden".into() } else { format!("{}%", s.pet_opacity) }, row);
-            s.pet_opacity = (s.pet_opacity as i32 + d * 10).clamp(0, 100) as u32;
-            row += R;
-            let d = stepper(c, "Other players' shots", if s.shot_opacity == 0 { "Hidden".into() } else { format!("{}%", s.shot_opacity) }, row);
-            s.shot_opacity = (s.shot_opacity as i32 + d * 10).clamp(0, 100) as u32;
-            row += R;
-            let d = stepper(c, "Zoom", format!("{} tiles", s.zoom), row);
-            s.zoom = (s.zoom as i32 - d * 2).clamp(16, 36) as u32;
-            row += R;
-            let d = stepper(c, "Camera turn speed", format!("{}%", s.turn_speed), row);
-            s.turn_speed = (s.turn_speed as i32 + d * 25).clamp(25, 300) as u32;
-            row += R;
-            let d = stepper(c, "Camera", if s.offset_cam { "Offset ahead" } else { "Centred" }.into(), row);
-            if d != 0 {
-                s.offset_cam = !s.offset_cam;
-            }
-            row += R;
-            let d = stepper(c, "Health bars", ["Mine", "Mine and friends", "Everyone"][s.health_bars as usize % 3].into(), row);
-            s.health_bars = ((s.health_bars as i32 + d).rem_euclid(3)) as u8;
-            row += R;
-            let d = stepper(c, "Show my hit circle", if s.hit_ring { "On" } else { "Off" }.into(), row);
-            if d != 0 {
-                s.hit_ring = d > 0;
-            }
-            row += R;
-            let d = stepper(c, "Performance panel (F3)", if s.perf { "On" } else { "Off" }.into(), row);
-            if d != 0 {
-                s.perf = d > 0;
-            }
-            row += R;
-            // The cursor: its name, and the cursor itself beside the name as a preview.
-            let n = art.cursors.count();
-            let d = stepper(c, "Cursor", art.cursors.name(s.cursor).into(), row);
-            s.cursor = ((s.cursor + n) as i32 + d) as u32 % n;
-            if sc.shows(row, 24) {
-                art.cursors.draw(c, s.cursor, x + 20 + small.width("Cursor") + 24, row + 12, s.cursor_size);
-            }
-            row += R;
-            let d = stepper(c, "Cursor size", format!("{}%", s.cursor_size), row);
-            s.cursor_size = (s.cursor_size as i32 + d * 25).clamp(50, 250) as u32;
-            row += R;
-            let d = stepper(c, "Chat profanity filter", if s.chat_filter { "On" } else { "Off" }.into(), row);
-            if d != 0 {
-                s.chat_filter = d > 0;
-            }
-            row += R;
-            let d = stepper(c, "Chat bubbles", if s.chat_bubbles { "On" } else { "Off" }.into(), row);
-            if d != 0 {
-                s.chat_bubbles = d > 0;
-            }
-            row += R;
-            let d = stepper(c, "Reduce screen effects", if s.reduce_fx { "On" } else { "Off" }.into(), row);
-            if d != 0 {
-                s.reduce_fx = d > 0;
-            }
-            c.text(small, x + 20, y + ph - 66, "Saved as you change them (settings.cfg).", MUTE);
-            if button(c, small, ev, cx - 170, y + ph - 40, 106, 28, "Controls", true) {
-                *page = Page::Controls;
-            }
-            if button(c, small, ev, cx - 53, y + ph - 40, 106, 28, "Sound", true) {
-                *page = Page::Sound;
-            }
-            if button(c, small, ev, cx + 64, y + ph - 40, 106, 28, "Back", true) {
-                *page = Page::Main;
-            }
-        }
-        Page::Sound => {
-            let (w, ph) = (400, 330);
-            let (x, y) = (cx - w / 2, (h - ph) / 2);
-            skin::panel(c, x, y, w, ph);
-            heading(c, body, cx, y, "SOUND");
-            let v = &mut s.sound;
-            let rows: [(&str, &mut u32); 5] = [("Master", &mut v.master), ("Music", &mut v.music), ("Effects", &mut v.effects), ("Interface", &mut v.ui), ("Voice", &mut v.voice)];
-            for (i, (name, value)) in rows.into_iter().enumerate() {
-                let row = y + 48 + i as i32 * 36;
-                c.text(small, x + 20, row + 4, name, FROST);
-                *value = slider(c, ev, x + 120, row + 6, 200, *value);
-                let label = if *value == 0 { "Off".to_string() } else { format!("{}%", *value) };
-                c.text(small, x + w - 20 - small.width(&label), row + 4, &label, RESIN);
-            }
-            c.text(small, x + 20, y + ph - 86, "Music follows where you are and what you fight.", MUTE);
-            c.text(small, x + 20, y + ph - 68, "Only your own attacks make sound.", MUTE);
-            if button(c, small, ev, cx - 120, y + ph - 40, 110, 28, "Defaults", true) {
-                s.sound = Default::default();
-            }
-            if button(c, small, ev, cx + 10, y + ph - 40, 110, 28, "Back", true) {
+        Page::Settings | Page::Controls | Page::Sound => {
+            // The old Controls and Sound pages are categories of the one Settings window now.
+            if *page != Page::Settings {
+                SET_CAT.with(|k| k.set(if *page == Page::Controls { CAT_CONTROLS } else { CAT_SOUND }));
                 *page = Page::Settings;
             }
+            settings_window(c, art, ev, page, s, view_w, h);
         }
-        Page::Controls => {
-            let keys = [
-                ("W A S D", "Move"),
-                ("Mouse", "Aim"),
-                ("Left button", "Attack"),
-                ("T", "Auto-fire on or off"),
-                ("Space / right button", "Ability"),
-                ("Space at a portal", "Step through (or use a station)"),
-                ("R", "Teleport to Safety"),
-                ("Q / E", "Turn the camera"),
-                ("Z", "Camera back to north"),
-                ("Mouse wheel", "Zoom"),
-                ("Drag an item", "Move it (loot, pack, bank, gear)"),
-                ("Double-click an item", "Take loot, equip, use, move to bank"),
-                ("Right-click an item", "Equip, take off, drink or use"),
-                ("Enter", "Chat (/w name to whisper, /c clan)"),
-                ("F3", "Performance panel"),
-                ("Esc", "Menu"),
-            ];
-            const ROW: i32 = 19;
-            // Everything between the title and the buttons, laid out unscrolled.
-            let content = 8 + keys.len() as i32 * ROW + 22 + 38 + 22 + PACK_SLOTS.div_ceil(6) as i32 * 34 + 6 + 36 + 32;
-            let (w, ph) = (520, (40 + content + 52).min(h - 16));
-            let (x, y) = (cx - w / 2, ((h - ph) / 2).max(0));
-            skin::panel(c, x, y, w, ph);
-            heading(c, body, cx, y, "CONTROLS");
-            let sc = Scroll::new(c, ev, Page::Controls, (x, y, w, ph), y + 38, y + ph - 48, content);
-            let line = |c: &mut Canvas, tx: i32, ty: i32, t: &str, col: u32| {
-                if sc.shows(ty, 18) {
-                    c.text(small, tx, ty, t, col);
-                }
-            };
-            for (i, (key, what)) in keys.iter().enumerate() {
-                let ry = sc.y(y + 42 + i as i32 * ROW);
-                line(c, x + 20, ry, key, RESIN);
-                line(c, x + 220, ry, what, FROST);
-            }
-            // The rebindable keys: click one, then press the key it should be.
-            let mut ry = sc.y(y + 50 + keys.len() as i32 * ROW);
-            let waiting = s.binding;
-            let note = if waiting.is_some() { "Press a key for it (Esc: leave it as it was)" } else { "Click a key to change it" };
-            line(c, x + 24, ry, "Quick slots (drink)", ACCENT);
-            line(c, x + w - 24 - small.width(note), ry, note, if waiting.is_some() { RESIN } else { MUTE });
-            ry += 22;
-            let mut slot_button = |c: &mut Canvas, i: usize, label: String, bx: i32, by: i32, bw: i32| {
-                if !sc.shows(by, 28) {
-                    return;
-                }
-                let key = if waiting == Some(i as u8) { "...".to_string() } else { key_name(s.keys.all().nth(i).unwrap_or(0)) };
-                c.text(small, bx, by + 6, &label, SOFT);
-                let lw = small.width(&label) + 6;
-                if button(c, small, ev, bx + lw, by, bw - lw, 28, &key, true) {
-                    s.binding = Some(i as u8);
-                }
-            };
-            for q in 0..item::QUICK_SLOTS {
-                slot_button(c, q, format!("{}", q + 1), x + 20 + q as i32 * 128, ry, 116);
-            }
-            ry += 38;
-            line(c, x + 24, ry, "Inventory slots (use or equip)", ACCENT);
-            ry += 22;
-            for p in 0..PACK_SLOTS {
-                let (col, row) = (p as i32 % 6, p as i32 / 6);
-                slot_button(c, item::QUICK_SLOTS + p, format!("{}", p + 1), x + 20 + col * 80, ry + row * 34, 72);
-            }
-            ry += PACK_SLOTS.div_ceil(6) as i32 * 34 + 6;
-            line(c, x + 24, ry + 6, "Item under the mouse: pick up, bank, equip", ACCENT);
-            slot_button(c, Keys::COUNT - 1, String::new(), x + w - 24 - 116, ry, 116);
-            ry += 36;
-            line(c, x + 24, ry + 6, "Aim assist: aim at the enemy nearest the cursor (3 tiles)", ACCENT);
-            if sc.shows(ry, 28) && button(c, small, ev, x + w - 24 - 116, ry, 116, 28, if s.aim_assist { "On" } else { "Off" }, true) {
-                s.aim_assist = !s.aim_assist;
-            }
-            if let Some(i) = waiting {
-                // The first key pressed takes the binding; Esc keeps the old one.
-                if let Some(&key) = ev.pressed.first() {
-                    if key != KEY_ESC && !Keys::reserved(key) {
-                        s.keys.bind(i as usize, key);
-                    }
-                    if key == KEY_ESC || !Keys::reserved(key) {
-                        s.binding = None;
-                    }
-                }
-            }
-            let by = y + ph - 40;
-            if button(c, small, ev, cx - 120, by, 110, 28, "Defaults", true) {
-                s.keys = Keys::default();
-                s.binding = None;
-            }
-            if button(c, small, ev, cx + 10, by, 110, 28, "Back", true) {
-                *page = Page::Settings;
-                s.binding = None;
-            }
-        }
-        Page::Shop => {
-            let (w, ph) = (560, 380);
-            let (x, y) = (cx - w / 2, (h - ph) / 2);
-            skin::panel(c, x, y, w, ph);
-            heading(c, body, cx, y, "SHOP");
-            let note = "Coming soon: skins, pets and other cosmetics.";
-            c.text(small, cx - small.width(note) / 2, y + 44, note, SOFT);
-            let names = ["Class skin", "Weapon skin", "Pet", "Name colour", "Emote", "Pack slot"];
-            for (i, name) in names.iter().enumerate() {
-                let (bx, by) = (x + 24 + (i as i32 % 3) * 176, y + 72 + (i as i32 / 3) * 124);
-                skin::slot(c, bx, by, 160, 110, false);
-                c.disc((bx + 80) as f32, (by + 42) as f32, 24.0, 0x1C2D3D, 256);
-                c.text(body, bx + 80 - body.width("?") / 2, by + 30, "?", MUTE);
-                c.text(small, bx + 80 - small.width(name) / 2, by + 74, name, SOFT);
-                c.text(small, bx + 80 - small.width("---") / 2, by + 90, "---", MUTE);
-            }
-            if button(c, small, ev, cx - 55, y + ph - 40, 110, 28, "Back", true) {
-                *page = Page::Main;
-            }
-        }
+        // Page::Shop opens the Rewards hub's Shop tab in main.rs before the menu draws.
+        Page::Shop => *page = Page::Closed,
         Page::Closed | Page::Pass | Page::Calendar | Page::Record => {}
     }
     act
+}
+
+/// Settings categories, in rail order (UX-018).
+const CATS: [&str; 6] = ["General", "Interface", "Camera", "Controls", "Sound", "Accessibility"];
+const CAT_CONTROLS: u8 = 3;
+const CAT_SOUND: u8 = 4;
+/// Settings window: rail width, row pitch, the control column's width.
+const RAIL_W: i32 = 148;
+const SET_ROW: i32 = 32;
+const CTRL_W: i32 = 200;
+/// A key cell on the Controls page.
+const KEY_W: i32 = 84;
+
+thread_local! {
+    /// The open Settings category.
+    static SET_CAT: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+/// Opens Settings at the category named (lower case), for `--menu general|interface|...`.
+pub fn settings_category(name: &str) -> bool {
+    let Some(i) = CATS.iter().position(|c| c.to_lowercase() == name) else { return false };
+    SET_CAT.with(|k| k.set(i as u8));
+    true
+}
+
+/// Where a Settings page lays out its rows: one label column, one control column, every
+/// row the same pitch; `y` runs unscrolled and `Scroll` maps it to the screen.
+struct Lay {
+    sc: Scroll,
+    x: i32,
+    w: i32,
+    col: i32,
+    y: i32,
+    hint: &'static str,
+}
+
+impl Lay {
+    /// A section header: small muted caps with a rule after it.
+    fn section(&mut self, c: &mut Canvas, small: &Font, t: &str) {
+        let y = self.sc.y(self.y) + 6;
+        if self.sc.shows(y, small.line) {
+            c.text(small, self.x + 12, y, t, MUTE);
+            let after = self.x + 12 + small.width(t) + 8;
+            c.fill(after, y + small.line / 2, self.x + self.w - 22 - after, 1, LINE);
+        }
+        self.y += 26;
+    }
+
+    /// A setting row: hover band, label, the hint on hover. Gives the row's screen y when it
+    /// is in view (so its control draws and takes clicks), and moves on a row.
+    fn row(&mut self, c: &mut Canvas, small: &Font, ev: &Events, label: &str, hint: &'static str) -> Option<i32> {
+        let y = self.sc.y(self.y);
+        self.y += SET_ROW;
+        if !self.sc.shows(y, SET_ROW - 4) {
+            return None;
+        }
+        if inside(ev, self.x + 4, y, self.w - 18, SET_ROW - 4) {
+            c.fill(self.x + 4, y, self.w - 18, SET_ROW - 4, PANEL_2);
+            self.hint = hint;
+        }
+        c.text(small, self.x + 12, y + (SET_ROW - 4 - small.line) / 2, label, FROST);
+        Some(y + 2)
+    }
+}
+
+/// A choice: arrows either side of the value, the same width on every row. -1, 0 or +1.
+fn stepper(c: &mut Canvas, small: &Font, ev: &Events, x: i32, y: i32, value: &str) -> i32 {
+    let minus = button(c, small, ev, x, y, 24, 24, "<", true);
+    let plus = button(c, small, ev, x + CTRL_W - 24, y, 24, 24, ">", true);
+    let v = clip_text(small, value, CTRL_W - 56);
+    c.text(small, x + (CTRL_W - small.width(&v)) / 2, y + (24 - small.line) / 2, &v, FROST);
+    plus as i32 - minus as i32
+}
+
+/// An on/off switch: a pill with the knob at the side it stands for, and the word beside it
+/// (the state never rests on colour alone). Clicking the switch or the word flips it.
+fn switch(c: &mut Canvas, small: &Font, ev: &Events, x: i32, y: i32, on: bool) -> bool {
+    let hot = inside(ev, x, y, CTRL_W, 24);
+    let (tw, th, ty) = (40, 18, y + 3);
+    let (track, edge) = if on { (0x1E5A72, ACCENT) } else { (0x1A2029, if hot { SOFT } else { LINE }) };
+    c.disc((x + th / 2) as f32, (ty + th / 2) as f32, th as f32 / 2.0, edge, 256);
+    c.disc((x + tw - th / 2) as f32, (ty + th / 2) as f32, th as f32 / 2.0, edge, 256);
+    c.fill(x + th / 2, ty, tw - th, th, edge);
+    c.disc((x + th / 2) as f32, (ty + th / 2) as f32, th as f32 / 2.0 - 1.0, track, 256);
+    c.disc((x + tw - th / 2) as f32, (ty + th / 2) as f32, th as f32 / 2.0 - 1.0, track, 256);
+    c.fill(x + th / 2, ty + 1, tw - th, th - 2, track);
+    let kx = if on { x + tw - th / 2 } else { x + th / 2 };
+    c.disc(kx as f32, (ty + th / 2) as f32, th as f32 / 2.0 - 3.0, if on { FROST } else { MUTE }, 256);
+    c.text(small, x + tw + 10, y + (24 - small.line) / 2, if on { "On" } else { "Off" }, if on { FROST } else { SOFT });
+    if hot && ev.click {
+        crate::audio::ui("click");
+    }
+    hot && ev.click
+}
+
+/// A rebindable key: the slot's name muted on the left, its key on the right.
+fn key_cell(c: &mut Canvas, small: &Font, ev: &Events, x: i32, y: i32, w: i32, name: &str, key: &str, waiting: bool) -> bool {
+    let hot = inside(ev, x, y, w, 24);
+    skin::get().frame(c, if hot || waiting { Frame::ButtonHot } else { Frame::Button }, x, y, w, 24);
+    if waiting {
+        c.fill(x + 4, y + 20, w - 8, 2, ACCENT);
+    }
+    let ty = y + (24 - small.line) / 2;
+    c.text(small, x + 8, ty, name, MUTE);
+    c.text(small, x + w - 8 - small.width(key), ty, key, if waiting { RESIN } else { FROST });
+    if hot && ev.click {
+        crate::audio::ui("click");
+    }
+    hot && ev.click
+}
+
+/// A fixed key: the same cap, not clickable.
+fn key_cap(c: &mut Canvas, small: &Font, x: i32, y: i32, key: &str) {
+    let w = (small.width(key) + 16).max(28);
+    skin::slot(c, x, y + 1, w, 22, false);
+    c.text(small, x + (w - small.width(key)) / 2, y + (24 - small.line) / 2, key, SOFT);
+}
+
+/// Settings (UX-018): one window, a category rail on the left, rows of label and control on
+/// the right, Defaults for the open category and Back in the footer. Changes apply and save
+/// as they are made.
+fn settings_window(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Settings, view_w: i32, h: i32) {
+    let small = &art.small;
+    let (x, y, w, wh) = window_at(view_w, h, 680, 470);
+    if window(c, art, ev, x, y, w, wh, "Settings", ACCENT) {
+        *page = Page::Closed;
+        s.binding = None;
+        return;
+    }
+    let mut cat = SET_CAT.with(|k| k.get()).min(CATS.len() as u8 - 1);
+    // The rail: the open category lit with a bar at its left edge.
+    let (rx, ry) = (x + 12, y + TITLE_H + 8);
+    c.fill(x + 12 + RAIL_W + 8, y + TITLE_H + 4, 1, wh - TITLE_H - 56, LINE);
+    for (i, name) in CATS.iter().enumerate() {
+        let by = ry + i as i32 * 34;
+        let hot = inside(ev, rx, by, RAIL_W, 30);
+        let open = i as u8 == cat;
+        if open || hot {
+            c.fill(rx, by, RAIL_W, 30, PANEL_2);
+        }
+        if open {
+            c.fill(rx, by, 3, 30, ACCENT);
+        }
+        c.text(small, rx + 14, by + (30 - small.line) / 2, name, if open { FROST } else if hot { FROST } else { SOFT });
+        if hot && ev.click && !open {
+            crate::audio::ui("click");
+            cat = i as u8;
+            s.binding = None;
+            MENU_SCROLL.with(|m| m.set((Page::Closed, 0)));
+        }
+    }
+    SET_CAT.with(|k| k.set(cat));
+    // The page: heading, then the rows between it and the footer.
+    let (px, pw) = (x + 12 + RAIL_W + 16, w - RAIL_W - 40);
+    c.text(&art.body, px + 12, y + TITLE_H + 10, CATS[cat as usize], FROST);
+    let (top, bottom) = (y + TITLE_H + 40, y + wh - 56);
+    let total = settings_height(cat);
+    let sc = Scroll::new(c, ev, Page::Settings, (px, top, pw, bottom - top), top, bottom, total);
+    let mut l = Lay { y: top + 4, sc, x: px, w: pw, col: px + pw - 22 - CTRL_W, hint: "" };
+    let d = Settings::default();
+    match cat {
+        0 => {
+            l.section(c, small, "Combat");
+            if let Some(ry) = l.row(c, small, ev, "Aim assist", "Aims at the enemy nearest the cursor (3 tiles).") {
+                if switch(c, small, ev, l.col, ry, s.aim_assist) {
+                    s.aim_assist = !s.aim_assist;
+                }
+            }
+            if let Some(ry) = l.row(c, small, ev, "Show my hit circle", "The ring around you that enemy shots must touch.") {
+                if switch(c, small, ev, l.col, ry, s.hit_ring) {
+                    s.hit_ring = !s.hit_ring;
+                }
+            }
+            if let Some(ry) = l.row(c, small, ev, "Health bars", "Whose health bars show over their heads.") {
+                let v = stepper(c, small, ev, l.col, ry, ["Mine", "Mine and friends", "Everyone"][s.health_bars as usize % 3]);
+                s.health_bars = ((s.health_bars as i32 + v).rem_euclid(3)) as u8;
+            }
+            l.section(c, small, "Chat");
+            if let Some(ry) = l.row(c, small, ev, "Profanity filter", "Masks rude words in chat.") {
+                if switch(c, small, ev, l.col, ry, s.chat_filter) {
+                    s.chat_filter = !s.chat_filter;
+                }
+            }
+            if let Some(ry) = l.row(c, small, ev, "Chat bubbles", "What players say shows over their heads.") {
+                if switch(c, small, ev, l.col, ry, s.chat_bubbles) {
+                    s.chat_bubbles = !s.chat_bubbles;
+                }
+            }
+        }
+        1 => {
+            l.section(c, small, "Visibility");
+            if let Some(ry) = l.row(c, small, ev, "Other players", "How solid other players are drawn. You stay solid.") {
+                let v = stepper(c, small, ev, l.col, ry, &format!("{}%", s.player_opacity));
+                s.player_opacity = (s.player_opacity as i32 + v * 5).clamp(20, 100) as u32;
+            }
+            if let Some(ry) = l.row(c, small, ev, "Pets", "How solid everyone's pets are drawn.") {
+                let v = stepper(c, small, ev, l.col, ry, &if s.pet_opacity == 0 { "Hidden".into() } else { format!("{}%", s.pet_opacity) });
+                s.pet_opacity = (s.pet_opacity as i32 + v * 10).clamp(0, 100) as u32;
+            }
+            if let Some(ry) = l.row(c, small, ev, "Other players' shots", "Enemy shots and yours always stay solid.") {
+                let v = stepper(c, small, ev, l.col, ry, &if s.shot_opacity == 0 { "Hidden".into() } else { format!("{}%", s.shot_opacity) });
+                s.shot_opacity = (s.shot_opacity as i32 + v * 10).clamp(0, 100) as u32;
+            }
+            l.section(c, small, "Cursor");
+            if let Some(ry) = l.row(c, small, ev, "Cursor", "The pointer's look. Size is under Accessibility.") {
+                let n = art.cursors.count();
+                let v = stepper(c, small, ev, l.col, ry, art.cursors.name(s.cursor));
+                s.cursor = ((s.cursor + n) as i32 + v) as u32 % n;
+                art.cursors.draw(c, s.cursor, l.col - 24, ry + 12, s.cursor_size.min(100));
+            }
+            l.section(c, small, "Overlay");
+            if let Some(ry) = l.row(c, small, ev, "Performance panel", "Frame time and network. F3 also toggles it.") {
+                if switch(c, small, ev, l.col, ry, s.perf) {
+                    s.perf = !s.perf;
+                }
+            }
+        }
+        2 => {
+            l.section(c, small, "View");
+            if let Some(ry) = l.row(c, small, ev, "Zoom", "Tiles across the view. The mouse wheel zooms too.") {
+                let v = stepper(c, small, ev, l.col, ry, &format!("{} tiles", s.zoom));
+                s.zoom = (s.zoom as i32 - v * 2).clamp(16, 36) as u32;
+            }
+            if let Some(ry) = l.row(c, small, ev, "Camera position", "Offset ahead shows more of the screen above you.") {
+                if stepper(c, small, ev, l.col, ry, if s.offset_cam { "Offset ahead" } else { "Centred" }) != 0 {
+                    s.offset_cam = !s.offset_cam;
+                }
+            }
+            l.section(c, small, "Rotation");
+            if let Some(ry) = l.row(c, small, ev, "Turn speed", "How fast Q and E turn the camera. Z faces north.") {
+                let v = stepper(c, small, ev, l.col, ry, &format!("{}%", s.turn_speed));
+                s.turn_speed = (s.turn_speed as i32 + v * 25).clamp(25, 300) as u32;
+            }
+        }
+        3 => controls_page(c, small, ev, &mut l, s),
+        4 => {
+            l.section(c, small, "Volume");
+            let v = &mut s.sound;
+            let rows: [(&str, &'static str, &mut u32); 5] = [
+                ("Master", "Everything at once.", &mut v.master),
+                ("Music", "Follows where you are and what you fight.", &mut v.music),
+                ("Effects", "Combat and the world. Only your own attacks sound.", &mut v.effects),
+                ("Interface", "Clicks and windows.", &mut v.ui),
+                ("Voice", "Characters' voices.", &mut v.voice),
+            ];
+            for (name, hint, value) in rows {
+                if let Some(ry) = l.row(c, small, ev, name, hint) {
+                    *value = slider(c, ev, l.col, ry + 5, CTRL_W - 52, *value);
+                    let t = if *value == 0 { "Off".to_string() } else { format!("{}%", *value) };
+                    c.text(small, l.col + CTRL_W - small.width(&t), ry + (24 - small.line) / 2, &t, FROST);
+                }
+            }
+        }
+        _ => {
+            l.section(c, small, "Visual");
+            if let Some(ry) = l.row(c, small, ev, "Reduce screen effects", "No view sway or swapped looks. Effects still apply.") {
+                if switch(c, small, ev, l.col, ry, s.reduce_fx) {
+                    s.reduce_fx = !s.reduce_fx;
+                }
+            }
+            if let Some(ry) = l.row(c, small, ev, "Cursor size", "Makes the pointer easier to follow.") {
+                let v = stepper(c, small, ev, l.col, ry, &format!("{}%", s.cursor_size));
+                s.cursor_size = (s.cursor_size as i32 + v * 25).clamp(50, 250) as u32;
+            }
+        }
+    }
+    let hint = l.hint;
+    // Footer: Defaults for this category under the rail, the hovered row's hint, Back.
+    let fy = y + wh - 44;
+    c.fill(x + 10, fy - 8, w - 20, 1, LINE);
+    if button(c, small, ev, x + 12, fy, RAIL_W, ACTION_H, "Defaults", true) {
+        match cat {
+            0 => (s.aim_assist, s.hit_ring, s.health_bars, s.chat_filter, s.chat_bubbles) = (d.aim_assist, d.hit_ring, d.health_bars, d.chat_filter, d.chat_bubbles),
+            1 => (s.player_opacity, s.pet_opacity, s.shot_opacity, s.cursor, s.perf) = (d.player_opacity, d.pet_opacity, d.shot_opacity, d.cursor, d.perf),
+            2 => (s.zoom, s.offset_cam, s.turn_speed) = (d.zoom, d.offset_cam, d.turn_speed),
+            3 => (s.keys, s.binding) = (d.keys, None),
+            4 => s.sound = d.sound,
+            _ => (s.reduce_fx, s.cursor_size) = (d.reduce_fx, d.cursor_size),
+        }
+    }
+    let note = if hint.is_empty() { "Changes apply and save at once." } else { hint };
+    c.text(small, px + 12, fy + (ACTION_H - small.line) / 2, &clip_text(small, note, x + w - 12 - ACTION_W - 12 - px - 12), if hint.is_empty() { MUTE } else { SOFT });
+    if button(c, small, ev, x + w - 12 - ACTION_W, fy, ACTION_W, ACTION_H, "Back", true) {
+        *page = Page::Main;
+        s.binding = None;
+    }
+}
+
+/// How tall a Settings category's rows are, unscrolled.
+fn settings_height(cat: u8) -> i32 {
+    let (sections, rows) = match cat {
+        0 => (2, 5),
+        1 => (3, 5),
+        2 => (2, 3),
+        4 => (1, 5),
+        5 => (1, 2),
+        _ => return controls_height(),
+    };
+    8 + sections * 26 + rows * SET_ROW
+}
+
+/// The fixed keys the Controls page lists after the rebindable ones.
+const FIXED_KEYS: [(&str, &str); 13] = [
+    ("Move", "W A S D"),
+    ("Attack", "Left mouse"),
+    ("Ability", "Space / Right mouse"),
+    ("Auto-fire", "T"),
+    ("Teleport to safety", "R"),
+    ("Turn the camera", "Q / E"),
+    ("Camera to north", "Z"),
+    ("Zoom", "Mouse wheel"),
+    ("Use a portal or station", "Space"),
+    ("Chat", "Enter"),
+    ("Whisper / clan chat", "/w name  /c"),
+    ("Performance panel", "F3"),
+    ("Menu", "Esc"),
+];
+
+fn controls_height() -> i32 {
+    let cols = 5;
+    8 + 26 + SET_ROW + 26 + PACK_SLOTS.div_ceil(cols) as i32 * 30 + 26 + SET_ROW + 26 + FIXED_KEYS.len() as i32 * 26
+}
+
+/// Settings > Controls: the quick slots, the pack slots and interact are rebindable (click a
+/// key, press the new one; Esc keeps the old); the rest are listed as fixed keys.
+fn controls_page(c: &mut Canvas, small: &Font, ev: &Events, l: &mut Lay, s: &mut Settings) {
+    let waiting = s.binding;
+    let key_of = |s: &Settings, i: usize| if waiting == Some(i as u8) { "...".to_string() } else { key_name(s.keys.all().nth(i).unwrap_or(0)) };
+    let hint: &'static str = if waiting.is_some() { "Press the new key. Esc keeps the old one." } else { "Click a key, then press the new one." };
+    l.section(c, small, "Quick slots");
+    let ry = l.sc.y(l.y);
+    l.y += SET_ROW;
+    if l.sc.shows(ry, 24) {
+        for q in 0..item::QUICK_SLOTS {
+            let bx = l.x + 12 + q as i32 * (KEY_W + 6);
+            if inside(ev, bx, ry, KEY_W, 24) {
+                l.hint = hint;
+            }
+            let k = key_of(s, q);
+            if key_cell(c, small, ev, bx, ry, KEY_W, &format!("{}", q + 1), &k, waiting == Some(q as u8)) {
+                s.binding = Some(q as u8);
+            }
+        }
+    }
+    l.section(c, small, "Inventory slots");
+    for p in 0..PACK_SLOTS {
+        let (col, row) = (p as i32 % 5, p as i32 / 5);
+        let (bx, by) = (l.x + 12 + col * (KEY_W + 6), l.sc.y(l.y + row * 30));
+        if !l.sc.shows(by, 24) {
+            continue;
+        }
+        if inside(ev, bx, by, KEY_W, 24) {
+            l.hint = hint;
+        }
+        let i = item::QUICK_SLOTS + p;
+        let k = key_of(s, i);
+        if key_cell(c, small, ev, bx, by, KEY_W, &format!("{}", p + 1), &k, waiting == Some(i as u8)) {
+            s.binding = Some(i as u8);
+        }
+    }
+    l.y += PACK_SLOTS.div_ceil(5) as i32 * 30;
+    l.section(c, small, "Actions");
+    if let Some(ry) = l.row(c, small, ev, "Use item under the mouse", "Picks up, banks or equips the item under the mouse.") {
+        let i = Keys::COUNT - 1;
+        let k = key_of(s, i);
+        if key_cell(c, small, ev, l.col, ry, KEY_W, "", &k, waiting == Some(i as u8)) {
+            s.binding = Some(i as u8);
+        }
+    }
+    l.section(c, small, "Fixed keys");
+    for (what, key) in FIXED_KEYS {
+        let ry = l.sc.y(l.y);
+        l.y += 26;
+        if l.sc.shows(ry, 24) {
+            c.text(small, l.x + 12, ry + (24 - small.line) / 2, what, SOFT);
+            key_cap(c, small, l.col, ry, key);
+        }
+    }
+    if let Some(i) = waiting {
+        // The first key pressed takes the binding; Esc keeps the old one.
+        if let Some(&key) = ev.pressed.first() {
+            if key != KEY_ESC && !Keys::reserved(key) {
+                s.keys.bind(i as usize, key);
+            }
+            if key == KEY_ESC || !Keys::reserved(key) {
+                s.binding = None;
+            }
+        }
+    }
 }
 
 /// In the Abyss, which of its stages (the legendary chain from `first`) you stand in: the

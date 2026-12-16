@@ -44,6 +44,10 @@ slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas i
 | Button | `ui::button` | normal, hover, disabled, click sound | label centred |
 | Toggle / tab | `ui::toggle` (2026-12-16) | normal, hover, selected (lit + accent foot bar), disabled | replaces "[Label]" brackets |
 | Slider | `ui::slider` | drag, hover | 0-100 |
+| Switch | `ui::switch` (Settings) | off, on (knob side + On/Off word), hover | on/off settings |
+| Stepper | `ui::stepper` (Settings) | < value > in a fixed `CTRL_W` 200 | choices and steps |
+| Key cell / cap | `ui::key_cell`, `ui::key_cap` | normal, hover, waiting (accent bar, "...") / fixed | Controls |
+| Settings page | `ui::settings_window`, `Lay` (section, row with hover band + footer hint) | | category rail + aligned rows |
 | Text field | `ui::field` | focused caret | |
 | Scrolling text | `textbox::draw` (id per area; `textbox::frame` routes the wheel) | wheel, clamp, thumb | use for any text that can outgrow its box |
 | Clip to width | `ui::clip_text` | "..." | for one-line names |

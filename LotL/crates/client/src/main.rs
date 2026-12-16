@@ -608,6 +608,7 @@ fn main() {
         Some("settings") => ui::Page::Settings,
         Some("controls") => ui::Page::Controls,
         Some("sound") => ui::Page::Sound,
+        Some(m) if ui::settings_category(m) => ui::Page::Settings,
         Some("shop") => ui::Page::Shop,
         Some("pass") => ui::Page::Pass,
         Some("calendar") => ui::Page::Calendar,
