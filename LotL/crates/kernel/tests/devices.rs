@@ -85,6 +85,29 @@ fn a_turret_fights_for_its_owner_and_goes_when_the_item_that_placed_it_is_swappe
     println!("turret: {hurt} damage in 3 s at power 100; removed on item swap");
 }
 
+/// Austin's turret sheet: the Grenade the Sentry is placed with picks its turret (a look row of
+/// "turret", same in every rule); the low tiers and anything unlisted keep the ballista.
+#[test]
+fn the_grenade_held_picks_the_sentrys_turret_look_and_nothing_else() {
+    let s = scene(8, true);
+    let def = |key: &str| item::all_defs().into_iter().find(|&d| item::def_key(d).as_deref() == Some(key)).unwrap();
+    let c = s.w.content.clone();
+    let base = s.kind("turret");
+    let id = |k: u16| c.device(k).id.clone();
+    assert_eq!(id(c.device_look(base, def("grenade-plasma-charge"))), "turret-plasma");
+    assert_eq!(id(c.device_look(base, def("grenade-project-overkill"))), "turret-missile");
+    assert_eq!(id(c.device_look(base, def("grenade-clay-grenade"))), "turret");
+    assert_eq!(c.device_look(base, 0), base);
+    // Another device never changes, whatever is held.
+    assert_eq!(c.device_look(s.kind("mine"), def("grenade-plasma-charge")), s.kind("mine"));
+    let mut s = s;
+    let slot = s.w.deploy(s.id, base, s.west(4), 100, def("grenade-rift-charge")).expect("it stands");
+    let kind = s.w.device(slot).unwrap().kind;
+    assert_eq!(id(kind), "turret-laser");
+    let (a, b) = (c.device(kind), c.device(base));
+    assert_eq!((a.life, a.hp, a.radius_x10, a.limit, a.fire), (b.life, b.hp, b.radius_x10, b.limit, b.fire));
+}
+
 #[test]
 fn a_mine_waits_until_armed_and_goes_off_under_an_enemy() {
     let mut s = scene(8, true);

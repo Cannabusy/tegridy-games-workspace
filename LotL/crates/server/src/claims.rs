@@ -64,6 +64,11 @@ pub enum Got {
     Failed,
 }
 
+/// How often, in ticks, the tick thread lists hand-over requests and asks again for the
+/// accounts it waits for (STAB-003). Every tick: each costs a directory listing or a small file
+/// read on the claims thread, never on the tick, and only one of each is in flight.
+pub const HANDOVER_EVERY: u32 = 1;
+
 pub enum News {
     Acquired { account: String, got: Got },
     /// (account, the world asking, whether this world holds it).
@@ -303,6 +308,59 @@ mod tests {
             let listed = wait_news(&mut c);
             assert!(listed.iter().any(|n| matches!(n, News::Wants(w) if w.iter().any(|(a, _, mine)| *a == account && *mine))));
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// STAB-003: a hand-over between two running worlds, driven as the game loop drives it
+    /// (`HANDOVER_EVERY`), at 30 ticks a second: the asker gets the account within a few ticks
+    /// of the holder letting go, with no half-second list or re-ask wait on either side. The
+    /// holder's write here stands in for the saver's hand-over batch (tested in game.rs).
+    #[test]
+    fn a_handover_between_running_worlds_takes_a_few_ticks() {
+        let dir = root("latency");
+        std::fs::create_dir_all(dir.join("presence")).unwrap();
+        for w in ["w1", "w2"] {
+            std::fs::write(dir.join("presence").join(format!("{w}.tsv")), "").unwrap();
+        }
+        let known = vec!["w1".to_string(), "w2".to_string()];
+        let s1 = Store::new(&dir, "w1");
+        let s = crate::persist::Saved { name: "Zed".into(), account: "zed".into(), class: lw_kernel::class::KNIGHT, level: 4, ..Default::default() };
+        assert!(s1.write("zed", &(crate::store::header("w1", 0) + &crate::persist::line(&s))));
+        let (mut holder, mut asker) = (Claims::start(Store::new(&dir, "w1")), Claims::start(Store::new(&dir, "w2")));
+        let tick = Duration::from_millis(1000 / lw_kernel::config::TICK_HZ as u64);
+        let mut worst = 0;
+        for round in 0..5 {
+            // Back to w1 for the next round.
+            assert!(s1.write("zed", &(crate::store::header("w1", 0) + &crate::persist::line(&s))));
+            let (start, mut handed_at, mut got_at) = (Instant::now(), None, None);
+            for t in 0..(lw_kernel::config::TICK_HZ * 5) {
+                if t % HANDOVER_EVERY == 0 {
+                    holder.list_wants();
+                    if !asker.pending("zed") {
+                        asker.ask("zed", 0, &known);
+                    }
+                }
+                for n in holder.news() {
+                    if let News::Wants(w) = n {
+                        if handed_at.is_none() && w.iter().any(|(a, to, mine)| a == "zed" && to == "w2" && *mine) {
+                            assert!(Store::new(&dir, "w1").write("zed", &(crate::store::header("w2", 0) + &crate::persist::line(&s))));
+                            handed_at = Some(t);
+                        }
+                    }
+                }
+                if asker.news().iter().any(|n| matches!(n, News::Acquired { account, got: Got::Have(_) } if account == "zed")) {
+                    got_at = Some(t);
+                    break;
+                }
+                std::thread::sleep(tick);
+            }
+            let (handed, got) = (handed_at.expect("the holder saw the request"), got_at.expect("the asker got it"));
+            Store::new(&dir, "w2").unwant("zed");
+            worst = worst.max(got);
+            println!("round {round}: request seen at tick {handed}, account here at tick {got} ({} ms)", start.elapsed().as_millis());
+        }
+        // Twice a second on each side, as before, was up to 15 + 15 ticks.
+        assert!(worst <= 8, "took {worst} ticks");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

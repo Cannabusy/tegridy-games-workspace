@@ -87,7 +87,7 @@
     "shape": "bolt",
     "color": "#FFC86A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 0.8, "fps": 20 }
+    "sprite": { "file": "fx/RifleRound.png", "frames": 8, "anchor": [84, 16], "length": 1.12, "fps": 17 }
   },
   {
     "id": "great-cleave",
@@ -122,7 +122,7 @@
     "shape": "bolt",
     "color": "#FFD27A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/RifleRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "frag-shard",
@@ -133,7 +133,7 @@
     "shape": "shard",
     "color": "#FF9A3A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/FragShard.png", "frames": 4, "anchor": [4, 4], "length": 0.55, "fps": 16 }
+    "sprite": { "file": "fx/FragShard.png", "frames": 8, "anchor": [84, 16], "length": 0.77, "fps": 17 }
   },
   {
     "id": "slime-blob",
@@ -323,7 +323,7 @@
     "shape": "bolt",
     "color": "#FFE6A0",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/BrassRound.png", "frames": 2, "anchor": [13, 4], "length": 0.77, "fps": 20 }
+    "sprite": { "file": "fx/BrassRound.png", "frames": 8, "anchor": [84, 16], "length": 1.08, "fps": 17 }
   },
   {
     "id": "green-tracer-round",
@@ -334,7 +334,7 @@
     "shape": "bolt",
     "color": "#7AF08A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/GreenTracer.png", "frames": 2, "anchor": [21, 4], "length": 1.21, "fps": 20 }
+    "sprite": { "file": "fx/GreenTracer.png", "frames": 8, "anchor": [84, 16], "length": 1.69, "fps": 17 }
   },
   {
     "id": "heavy-round",
@@ -345,7 +345,7 @@
     "shape": "bolt",
     "color": "#FF8A5A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/HeavyRound.png", "frames": 2, "anchor": [27, 4], "length": 1.54, "fps": 20 }
+    "sprite": { "file": "fx/HeavyRound.png", "frames": 8, "anchor": [84, 16], "length": 2.16, "fps": 17 }
   },
   {
     "id": "full-auto-round",
@@ -356,7 +356,7 @@
     "shape": "bolt",
     "color": "#FFD040",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/FullAutoRound.png", "frames": 3, "anchor": [23, 4], "length": 1.32, "fps": 20 }
+    "sprite": { "file": "fx/FullAutoRound.png", "frames": 8, "anchor": [84, 16], "length": 1.85, "fps": 17 }
   },
   {
     "id": "rifle-frost-round",
@@ -367,7 +367,7 @@
     "shape": "bolt",
     "color": "#9AE8FF",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/FrostRound.png", "frames": 3, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/FrostRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "pistol-frost-round",
@@ -378,7 +378,7 @@
     "shape": "bolt",
     "color": "#9AE8FF",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/FrostRound.png", "frames": 3, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/FrostRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "rifle-hex-round",
@@ -389,7 +389,7 @@
     "shape": "bolt",
     "color": "#C090FF",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/HexRound.png", "frames": 3, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/HexRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "pistol-hex-round",
@@ -400,7 +400,7 @@
     "shape": "bolt",
     "color": "#C090FF",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/HexRound.png", "frames": 3, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/HexRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "rifle-rend-round",
@@ -411,7 +411,7 @@
     "shape": "bolt",
     "color": "#FF6060",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/RendRound.png", "frames": 2, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/RendRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "pistol-rend-round",
@@ -422,7 +422,7 @@
     "shape": "bolt",
     "color": "#FF6060",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/RendRound.png", "frames": 2, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/RendRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "ball-round",
@@ -433,7 +433,7 @@
     "shape": "bolt",
     "color": "#C8C8D0",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/BallRound.png", "frames": 2, "anchor": [15, 4], "length": 0.88, "fps": 20 }
+    "sprite": { "file": "fx/BallRound.png", "frames": 8, "anchor": [84, 16], "length": 1.23, "fps": 17 }
   },
   {
     "id": "magnum-round",
@@ -444,7 +444,7 @@
     "shape": "bolt",
     "color": "#FFB060",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/MagnumRound.png", "frames": 2, "anchor": [17, 4], "length": 0.99, "fps": 20 }
+    "sprite": { "file": "fx/MagnumRound.png", "frames": 8, "anchor": [84, 16], "length": 1.39, "fps": 17 }
   },
   {
     "id": "dead-eye-round",
@@ -455,7 +455,7 @@
     "shape": "bolt",
     "color": "#FF5A7A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/DeadEyeRound.png", "frames": 3, "anchor": [21, 4], "length": 1.21, "fps": 20 }
+    "sprite": { "file": "fx/DeadEyeRound.png", "frames": 8, "anchor": [84, 16], "length": 1.69, "fps": 17 }
   },
   {
     "id": "ember-arrow",
@@ -502,7 +502,7 @@
     "shape": "bolt",
     "color": "#D8D0C0",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/KarRound.png", "frames": 2, "anchor": [15, 4], "length": 0.88, "fps": 20 }
+    "sprite": { "file": "fx/KarRound.png", "frames": 8, "anchor": [84, 16], "length": 1.23, "fps": 17 }
   },
   {
     "id": "famas-round",
@@ -513,7 +513,7 @@
     "shape": "bolt",
     "color": "#5A9AFF",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/FamasRound.png", "frames": 2, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/FamasRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "scar-round",
@@ -524,7 +524,7 @@
     "shape": "bolt",
     "color": "#E8C870",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/ScarRound.png", "frames": 2, "anchor": [21, 4], "length": 1.21, "fps": 20 }
+    "sprite": { "file": "fx/ScarRound.png", "frames": 8, "anchor": [84, 16], "length": 1.69, "fps": 17 }
   },
   {
     "id": "hk-round",
@@ -535,7 +535,7 @@
     "shape": "bolt",
     "color": "#F0F0F0",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/HkRound.png", "frames": 3, "anchor": [23, 4], "length": 1.32, "fps": 20 }
+    "sprite": { "file": "fx/HkRound.png", "frames": 8, "anchor": [84, 16], "length": 1.85, "fps": 17 }
   },
   {
     "id": "awp-round",
@@ -546,7 +546,7 @@
     "shape": "bolt",
     "color": "#6AF0F0",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/AwpRound.png", "frames": 3, "anchor": [31, 4], "length": 1.76, "fps": 20 }
+    "sprite": { "file": "fx/AwpRound.png", "frames": 8, "anchor": [84, 16], "length": 2.46, "fps": 17 }
   },
   {
     "id": "flare-round",
@@ -557,7 +557,7 @@
     "shape": "bolt",
     "color": "#FF6A2A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/FlareRound.png", "frames": 3, "anchor": [16, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/FlareRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "ap9-round",
@@ -568,7 +568,7 @@
     "shape": "bolt",
     "color": "#4AF0D0",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/Ap9Round.png", "frames": 3, "anchor": [11, 4], "length": 0.66, "fps": 20 }
+    "sprite": { "file": "fx/Ap9Round.png", "frames": 8, "anchor": [84, 16], "length": 0.92, "fps": 17 }
   },
   {
     "id": "gold-round",
@@ -579,7 +579,7 @@
     "shape": "bolt",
     "color": "#FFD84A",
     "path": { "kind": "straight" },
-    "sprite": { "file": "fx/GoldRound.png", "frames": 3, "anchor": [19, 4], "length": 1.1, "fps": 20 }
+    "sprite": { "file": "fx/GoldRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17 }
   },
   {
     "id": "sword-slash-gold",
@@ -816,26 +816,48 @@
   {"id": "axe-cleave", "name": "Axe cleave", "speed": 10, "life_ticks": 9, "radius": 0.6, "shape": "slash", "color": "#E0A15A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/PvAxeSmear.png", "frames": 4, "anchor": [40, 45], "length": 1.6, "fps": 14}},
   {"id": "hammer-smash", "name": "Hammer blow", "speed": 9, "life_ticks": 9, "radius": 0.7, "shape": "slash", "color": "#F2E3A0", "path": {"kind": "straight"}, "pierce": true, "armor_pierce": true, "sprite": {"file": "fx/LightArcSpell.png", "frames": 8, "anchor": [116, 44], "length": 1.7, "fps": 20}},
   {"id": "scythe-sweep", "name": "Scythe sweep", "speed": 12, "life_ticks": 30, "radius": 0.5, "shape": "slash", "color": "#8CF0C0", "path": {"kind": "boomerang"}, "pierce": true, "spin": true, "sprite": {"file": "fx/PvScytheReap.png", "frames": 5, "anchor": [31, 29], "length": 1.3, "fps": 16}},
-  {"id": "shotgun-pellet", "name": "Shotgun pellet", "speed": 20, "life_ticks": 5, "radius": 0.1, "shape": "bolt", "color": "#FFB36A", "path": {"kind": "straight"}, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 0.6, "fps": 20}},
-  {"id": "ut-crown-wave", "name": "Crownbreaker wave", "speed": 8, "life_ticks": 14, "radius": 0.7, "shape": "slash", "color": "#FFD27A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/LightArcSpell.png", "frames": 8, "anchor": [116, 44], "length": 1.9, "fps": 20}},
-  {"id": "ut-split-round", "name": "Worldsplitter round", "speed": 30, "life_ticks": 13, "radius": 0.1, "shape": "bolt", "color": "#C0A0FF", "path": {"kind": "straight"}, "pierce": true, "armor_pierce": true, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 1.6, "fps": 20}},
-  {"id": "ut-paradox-round", "name": "Paradox round", "speed": 16, "life_ticks": 22, "radius": 0.15, "shape": "bolt", "color": "#7AE0FF", "path": {"kind": "boomerang"}, "pierce": true, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 0.9, "fps": 20}},
-  {"id": "ut-rift-cleave", "name": "Riftreaver cleave", "speed": 9, "life_ticks": 10, "radius": 0.95, "shape": "slash", "color": "#D080FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/ClawArc.png", "frames": 8, "anchor": [80, 64], "length": 2.4, "fps": 20, "faces": -140}},
+  {"id": "shotgun-pellet", "name": "Shotgun pellet", "speed": 20, "life_ticks": 5, "radius": 0.1, "shape": "bolt", "color": "#FFB36A", "path": {"kind": "straight"}, "sprite": {"file": "fx/RifleRound.png", "frames": 8, "anchor": [84, 16], "length": 0.84, "fps": 17}},
+  {"id": "ut-crown-wave", "name": "Crownbreaker wave", "speed": 8, "life_ticks": 14, "radius": 0.7, "shape": "slash", "color": "#FFD27A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtCrownWave.png", "frames": 2, "anchor": [38, 19], "length": 1.6, "fps": 17}},
+  {"id": "ut-split-round", "name": "Worldsplitter round", "speed": 30, "life_ticks": 13, "radius": 0.1, "shape": "bolt", "color": "#C0A0FF", "path": {"kind": "straight"}, "pierce": true, "armor_pierce": true, "sprite": {"file": "fx/UtSplitRound.png", "frames": 6, "anchor": [53, 13], "length": 1.8, "fps": 14}},
+  {"id": "ut-paradox-round", "name": "Paradox round", "speed": 16, "life_ticks": 22, "radius": 0.15, "shape": "bolt", "color": "#7AE0FF", "path": {"kind": "boomerang"}, "pierce": true, "sprite": {"file": "fx/UtParadoxRound.png", "frames": 8, "anchor": [98, 26], "length": 1.1, "fps": 17}},
+  {"id": "ut-rift-cleave", "name": "Riftreaver cleave", "speed": 9, "life_ticks": 10, "radius": 0.95, "shape": "slash", "color": "#D080FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtRiftCleave.png", "frames": 3, "anchor": [47, 21], "length": 1.8, "fps": 14}},
   {"id": "ut-void-bolt", "name": "Voidstring bolt", "speed": 20, "life_ticks": 15, "radius": 0.15, "shape": "arrow", "color": "#9060E0", "path": {"kind": "straight"}, "chain": {"jumps": 2, "range": 4, "keeps_pct": 60}, "sprite": {"file": "fx/PvShadowBoltFlight.png", "frames": 6, "anchor": [86, 24], "length": 1.5, "fps": 14}},
-  {"id": "ut-veil-wave", "name": "Shattered Veil bolt", "speed": 15, "life_ticks": 18, "radius": 0.5, "shape": "orb", "color": "#C8A0FF", "path": {"kind": "wave", "width": 1.2, "period_ticks": 16, "stagger_deg": 120}, "sprite": {"file": "fx/PvArcaneBoltFlight.png", "frames": 8, "anchor": [84, 24], "length": 1.4, "fps": 17}},
+  {"id": "ut-veil-wave", "name": "Shattered Veil bolt", "speed": 15, "life_ticks": 18, "radius": 0.5, "shape": "orb", "color": "#C8A0FF", "path": {"kind": "wave", "width": 1.2, "period_ticks": 16, "stagger_deg": 120}, "sprite": {"file": "fx/UtVeilWave.png", "frames": 8, "anchor": [84, 24], "length": 1.3, "fps": 17}},
   {"id": "ut-cut", "name": "Thousand Cuts", "speed": 14, "life_ticks": 8, "radius": 0.4, "shape": "slash", "color": "#FFB0C0", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/PvRapierFlurry.png", "frames": 11, "anchor": [49, 28], "length": 1.4, "fps": 30}},
-  {"id": "ut-fang", "name": "Riftfang", "speed": 15, "life_ticks": 9, "radius": 0.22, "shape": "blade", "color": "#B0F0E0", "path": {"kind": "straight"}, "armor_pierce": true, "sprite": {"file": "fx/PvSpearThrust.png", "frames": 6, "anchor": [36, 12], "length": 1.5, "fps": 20}},
-  {"id": "ut-last-word", "name": "The Last Word", "speed": 5, "life_ticks": 30, "radius": 0.5, "shape": "orb", "color": "#FFF0B0", "path": {"kind": "accel", "tiles_per_s2": 14}, "pierce": true, "sprite": {"file": "fx/HolySpell.png", "frames": 7, "anchor": [90, 10], "length": 2.0, "fps": 20}},
+  {"id": "ut-fang", "name": "Riftfang", "speed": 15, "life_ticks": 9, "radius": 0.22, "shape": "blade", "color": "#B0F0E0", "path": {"kind": "straight"}, "armor_pierce": true, "sprite": {"file": "fx/UtFang.png", "frames": 6, "anchor": [35, 45], "length": 1.3, "fps": 20}},
+  {"id": "ut-last-word", "name": "The Last Word", "speed": 5, "life_ticks": 30, "radius": 0.5, "shape": "orb", "color": "#FFF0B0", "path": {"kind": "accel", "tiles_per_s2": 14}, "pierce": true, "sprite": {"file": "fx/UtLastWord.png", "frames": 8, "anchor": [62, 12], "length": 1.4, "fps": 14}},
   {"id": "ut-event-horizon", "name": "Event Horizon bolt", "speed": 13, "life_ticks": 22, "radius": 0.24, "shape": "orb", "color": "#8FA8FF", "path": {"kind": "curve", "deg_per_s": 55}, "pierce": true, "sprite": {"file": "fx/PvGravityWell.png", "frames": 24, "anchor": [49, 40], "length": 1.6, "fps": 14}},
   {"id": "thorn", "name": "Thorn", "speed": 10, "life_ticks": 30, "radius": 0.2, "shape": "shard", "color": "#5FBF4A", "path": {"kind": "straight"}, "sprite": {"file": "fx/PvThornShotFlight.png", "frames": 8, "anchor": [88, 20], "length": 1.0, "fps": 14}},
   {"id": "feather", "name": "Feather", "speed": 13, "life_ticks": 26, "radius": 0.2, "shape": "blade", "color": "#C8B48A", "path": {"kind": "straight"}, "sprite": {"file": "fx/PvWindBlade.png", "frames": 16, "anchor": [0, 22], "length": 1.1, "fps": 17}},
-  {"id": "ricochet-round", "name": "Ricochet round", "speed": 14, "life_ticks": 24, "radius": 0.12, "shape": "bolt", "color": "#FFB060", "path": {"kind": "boomerang"}, "sprite": {"file": "fx/MagnumRound.png", "frames": 2, "anchor": [17, 4], "length": 0.99, "fps": 20}},
-  {"id": "railgun", "name": "Railgun slug", "speed": 30, "life_ticks": 12, "radius": 0.18, "shape": "bolt", "color": "#7AE0FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 1.4, "fps": 20}},
+  {"id": "ricochet-round", "name": "Ricochet round", "speed": 14, "life_ticks": 24, "radius": 0.12, "shape": "bolt", "color": "#FFB060", "path": {"kind": "boomerang"}, "sprite": {"file": "fx/MagnumRound.png", "frames": 8, "anchor": [84, 16], "length": 1.39, "fps": 17}},
+  {"id": "railgun", "name": "Railgun slug", "speed": 30, "life_ticks": 12, "radius": 0.18, "shape": "bolt", "color": "#7AE0FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/RifleRound.png", "frames": 8, "anchor": [84, 16], "length": 1.96, "fps": 17}},
   {"id": "hour-hand", "name": "Hour hand", "speed": 11, "life_ticks": 30, "radius": 0.3, "shape": "bolt", "color": "#E8DCB0", "path": {"kind": "boomerang"}, "pierce": true, "sprite": {"file": "fx/PvSpearThrust.png", "frames": 6, "anchor": [36, 12], "length": 1.3, "fps": 20}},
   {"id": "second-surge", "name": "Second surge", "speed": 2, "life_ticks": 32, "radius": 0.2, "shape": "orb", "color": "#B8C8FF", "path": {"kind": "accel", "tiles_per_s2": 14}, "sprite": {"file": "fx/PvArcaneBoltFlight.png", "frames": 8, "anchor": [84, 24], "length": 1.2, "fps": 17}},
   {"id": "mirror-shard", "name": "Mirror shard", "speed": 11, "life_ticks": 30, "radius": 0.2, "shape": "shard", "color": "#D8ECFF", "path": {"kind": "boomerang"}, "sprite": {"file": "fx/IceBall.png", "frames": 10, "anchor": [79, 4], "length": 1.3, "fps": 20}},
   {"id": "unmaking", "name": "Unmaking", "speed": 7, "life_ticks": 50, "radius": 0.25, "shape": "orb", "color": "#9C88D0", "path": {"kind": "curve", "deg_per_s": 40}, "sprite": {"file": "fx/ShadowBall.png", "frames": 10, "anchor": [63, 4], "length": 1.3, "fps": 20}},
   {"id": "bog-hex", "name": "Bog hex", "speed": 6, "life_ticks": 60, "radius": 0.3, "shape": "blob", "color": "#7CB84A", "path": {"kind": "wave", "width": 0.8, "period_ticks": 20}, "sprite": {"file": "fx/PoisonBall.png", "frames": 10, "anchor": [60, 4], "length": 1.3, "fps": 20}},
-  {"id": "bunker-round", "name": "Bunker round", "speed": 12, "life_ticks": 24, "radius": 0.12, "shape": "bolt", "color": "#FFD27A", "path": {"kind": "straight"}, "sprite": {"file": "fx/RifleRound.png", "frames": 2, "anchor": [19, 2], "length": 1.1, "fps": 20}},
-  {"id": "crimson-cut", "name": "Crimson cut", "speed": 1.5, "life_ticks": 30, "radius": 0.4, "shape": "slash", "color": "#E04050", "path": {"kind": "accel", "tiles_per_s2": 24}, "sprite": {"file": "fx/PvQuickdrawSlash.png", "frames": 6, "anchor": [49, 27], "length": 1.6, "fps": 24}}
+  {"id": "bunker-round", "name": "Bunker round", "speed": 12, "life_ticks": 24, "radius": 0.12, "shape": "bolt", "color": "#FFD27A", "path": {"kind": "straight"}, "sprite": {"file": "fx/RifleRound.png", "frames": 8, "anchor": [84, 16], "length": 1.54, "fps": 17}},
+  {"id": "crimson-cut", "name": "Crimson cut", "speed": 1.5, "life_ticks": 30, "radius": 0.4, "shape": "slash", "color": "#E04050", "path": {"kind": "accel", "tiles_per_s2": 24}, "sprite": {"file": "fx/PvQuickdrawSlash.png", "frames": 6, "anchor": [49, 27], "length": 1.6, "fps": 24}},
+  {"id": "ut-shattered-sky", "name": "Shattered Sky", "speed": 15, "life_ticks": 15, "radius": 0.2, "shape": "arrow", "color": "#9AE0FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtShatteredSky.png", "frames": 6, "anchor": [86, 24], "length": 1.1, "fps": 14}},
+  {"id": "ut-legionbreaker", "name": "Legionbreaker", "speed": 11, "life_ticks": 12, "radius": 0.4, "shape": "slash", "color": "#E05040", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtLegionbreaker.png", "frames": 2, "anchor": [38, 19], "length": 1.6, "fps": 17}},
+  {"id": "ut-final-directive-round", "name": "Final Directive", "speed": 24, "life_ticks": 11, "radius": 0.08, "shape": "bolt", "color": "#5AE0FF", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtFinalDirectiveRound.png", "frames": 8, "anchor": [98, 26], "length": 1.1, "fps": 17}},
+  {"id": "ut-final-verse", "name": "Final Verse", "speed": 15, "life_ticks": 15, "radius": 0.2, "shape": "arrow", "color": "#B090FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtFinalVerse.png", "frames": 8, "anchor": [80, 8], "length": 2.2, "fps": 17}},
+  {"id": "ut-frontier-justice-round", "name": "Frontier Justice", "speed": 22, "life_ticks": 10, "radius": 0.1, "shape": "bolt", "color": "#FFF4D0", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtFrontierJusticeRound.png", "frames": 8, "anchor": [84, 16], "length": 1.3, "fps": 17}},
+  {"id": "ut-kingsbane", "name": "Kingsbane", "speed": 10, "life_ticks": 8, "radius": 0.55, "shape": "slash", "color": "#E03A3A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtKingsbane.png", "frames": 3, "anchor": [47, 21], "length": 1.8, "fps": 14}},
+  {"id": "ut-dead-star", "name": "Dead Star", "speed": 16, "life_ticks": 16, "radius": 0.2, "shape": "orb", "color": "#6A3AA0", "path": {"kind": "wave", "width": 0.5, "period_ticks": 12}, "sprite": {"file": "fx/UtDeadStar.png", "frames": 8, "anchor": [78, 36], "length": 1.9, "fps": 14}},
+  {"id": "ut-moonless", "name": "Moonless Blade", "speed": 13, "life_ticks": 11, "radius": 0.45, "shape": "slash", "color": "#4A5AA0", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtMoonless.png", "frames": 3, "anchor": [49, 21], "length": 1.6, "fps": 14}},
+  {"id": "ut-silence", "name": "Silence", "speed": 14, "life_ticks": 12, "radius": 0.25, "shape": "blade", "color": "#E8ECF4", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtSilence.png", "frames": 3, "anchor": [57, 39], "length": 1.0, "fps": 17}},
+  {"id": "ut-benediction", "name": "Benediction", "speed": 16, "life_ticks": 18, "radius": 0.2, "shape": "bolt", "color": "#FFE070", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtBenediction.png", "frames": 8, "anchor": [84, 24], "length": 1.3, "fps": 17}},
+  {"id": "ut-oathkeeper", "name": "Oathkeeper", "speed": 11, "life_ticks": 12, "radius": 0.4, "shape": "slash", "color": "#5AA8FF", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtOathkeeper.png", "frames": 3, "anchor": [47, 21], "length": 1.6, "fps": 14}},
+  {"id": "ut-huntsmans-oath", "name": "Huntsman's Oath", "speed": 15, "life_ticks": 15, "radius": 0.2, "shape": "arrow", "color": "#C8A070", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtHuntsmansOath.png", "frames": 8, "anchor": [80, 8], "length": 1.1, "fps": 17}},
+  {"id": "ut-realitybreaker", "name": "Realitybreaker", "speed": 10, "life_ticks": 8, "radius": 0.55, "shape": "slash", "color": "#C060FF", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtRealitybreaker.png", "frames": 6, "anchor": [33, 23], "length": 1.8, "fps": 17}},
+  {"id": "ut-shepherds-crook", "name": "Shepherd's Crook", "speed": 16, "life_ticks": 16, "radius": 0.2, "shape": "orb", "color": "#C8E080", "path": {"kind": "wave", "width": 0.5, "period_ticks": 12}, "sprite": {"file": "fx/UtShepherdsCrook.png", "frames": 8, "anchor": [78, 36], "length": 1.2, "fps": 14}},
+  {"id": "ut-dishonor", "name": "Dishonor", "speed": 13, "life_ticks": 11, "radius": 0.45, "shape": "slash", "color": "#E02A3A", "path": {"kind": "straight"}, "pierce": true, "sprite": {"file": "fx/UtDishonor.png", "frames": 3, "anchor": [49, 21], "length": 1.6, "fps": 14}},
+  {"id": "ut-patient-zero", "name": "Patient Zero", "speed": 14, "life_ticks": 12, "radius": 0.25, "shape": "blade", "color": "#7AE03A", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtPatientZero.png", "frames": 3, "anchor": [57, 39], "length": 1.0, "fps": 17}},
+  {"id": "ut-thunderstrike", "name": "Thunderstrike", "speed": 16, "life_ticks": 18, "radius": 0.2, "shape": "bolt", "color": "#FFF080", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtThunderstrike.png", "frames": 10, "anchor": [49, 15], "length": 1.4, "fps": 17}},
+  {"id": "ut-sacred-flame", "name": "Sacred Flame", "speed": 11, "life_ticks": 12, "radius": 0.4, "shape": "slash", "color": "#FF7A2A", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtSacredFlame.png", "frames": 3, "anchor": [40, 45], "length": 1.6, "fps": 12}},
+  {"id": "ut-yesterday", "name": "Yesterday", "speed": 16, "life_ticks": 16, "radius": 0.2, "shape": "orb", "color": "#A8C8FF", "path": {"kind": "wave", "width": 0.5, "period_ticks": 12}, "sprite": {"file": "fx/UtYesterday.png", "frames": 8, "anchor": [92, 24], "length": 1.3, "fps": 14}},
+  {"id": "ut-witching-hour", "name": "Witching Hour", "speed": 14, "life_ticks": 12, "radius": 0.25, "shape": "blade", "color": "#A040E0", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtWitchingHour.png", "frames": 3, "anchor": [26, 44], "length": 1.1, "fps": 17}},
+  {"id": "ut-covenant", "name": "Covenant", "speed": 16, "life_ticks": 18, "radius": 0.2, "shape": "bolt", "color": "#FFD060", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtCovenant.png", "frames": 6, "anchor": [53, 13], "length": 1.9, "fps": 14}},
+  {"id": "ut-ancient-root", "name": "Ancient Root", "speed": 16, "life_ticks": 18, "radius": 0.2, "shape": "bolt", "color": "#8AA040", "path": {"kind": "straight"}, "sprite": {"file": "fx/UtAncientRoot.png", "frames": 8, "anchor": [88, 20], "length": 1.2, "fps": 14}}
 ]

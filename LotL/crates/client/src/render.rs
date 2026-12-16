@@ -1287,4 +1287,84 @@ mod device_art_tests {
         }
         assert!(worst >= 0.6, "big bursts hide bullets: only {:.0}% of bullet pixels under them still show", worst * 100.0);
     }
+
+    /// LOTL_FX_SHOTS=dir saves turrets.png and turrets.txt.
+    #[test]
+    fn turret_looks_draw() {
+        // Austin's turret sheet: every Sentry look, eight of each in a ring round an enemy, so
+        // each faces it from another side, drawn by the real renderer.
+        use crate::game::{Ent, Game};
+        use lw_protocol::{device_bits, monster_bits, DEVICE_BASE, MONSTER_BIT};
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        let mut g = Game::for_test(2);
+        let mut art = crate::assets::Art::load(&dir, g.content.clone());
+        const TILE: f32 = 48.0;
+        art.rescale(TILE as i32);
+        let (w, h) = (2560usize, 1369usize);
+        let me = g.me_at(1.0);
+        let present = g.present_tick(1.0);
+        let view = View::new(me.0, me.1 + 60.0, TILE, w as f32, h as f32, 0);
+        let kinds: Vec<u16> = (0..g.content.devices.len() as u16).filter(|&k| g.content.devices[k as usize].id.starts_with("turret")).collect();
+        assert_eq!(kinds.len(), 8, "the ballista and seven looks");
+        g.ents.clear();
+        g.devices.clear();
+        for (n, &k) in kinds.iter().enumerate() {
+            let (cx, cy) = (me.0 - 21.0 + (n % 4) as f32 * 12.0, me.1 + 60.0 - 6.0 + (n / 4) as f32 * 12.0);
+            g.ents.insert(MONSTER_BIT | n as u16, Ent::still(monster_bits(31, false, false, 0, 0, 0), 0, cx, cy, present));
+            for f in 0..8 {
+                let a = f as f32 * std::f32::consts::FRAC_PI_4;
+                let id = DEVICE_BASE + (n * 8 + f) as u16;
+                g.devices.insert(id, Ent::still(device_bits(31, k, true), 0, cx + 3.5 * a.cos(), cy + 3.5 * a.sin(), present));
+            }
+        }
+        let mut c = Canvas::new(w, h);
+        world(&mut c, &art, &g, &view, 100.0, 1.0, 256, false, 256, 256, BARS_FRIENDS);
+        if let Ok(d) = std::env::var("LOTL_FX_SHOTS") {
+            std::fs::write(Path::new(&d).join("turrets.png"), lw_draw::png::encode_rgb(w, h, &c.px)).unwrap();
+            let names: Vec<&str> = kinds.iter().map(|&k| g.content.devices[k as usize].id.as_str()).collect();
+            std::fs::write(Path::new(&d).join("turrets.txt"), names.join("\n")).unwrap();
+        }
+    }
+
+    /// FX-008/009: every gun round and every special unique's own shot, drawn by the game's
+    /// renderer in flight (a 2560 x 1369 view at 48 px a tile, three columns of shots flying
+    /// right). LOTL_FX_SHOTS=dir saves shots.png and shots.txt (the ids, column by column).
+    #[test]
+    fn shot_sheet_draws() {
+        use crate::game::{Game, Vol};
+        use lw_shared::fx::{V2, ONE};
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        let mut g = Game::for_test(2);
+        let mut art = crate::assets::Art::load(&dir, g.content.clone());
+        const TILE: f32 = 48.0;
+        art.rescale(TILE as i32);
+        let (w, h) = (2560usize, 1369usize);
+        let me = g.me_at(1.0);
+        let present = g.present_tick(1.0);
+        let view = View::new(me.0, me.1 + 60.0, TILE, w as f32, h as f32, 0);
+        let ids: Vec<u16> = (0..g.content.shots.len() as u16).filter(|&k| {
+            let id = &g.content.shots[k as usize].id;
+            id.starts_with("ut-") || id.ends_with("-round") || id == "frag-shard"
+        }).collect();
+        let rows = (h as f32 / TILE / 1.0) as usize - 2;
+        g.vols = ids
+            .iter()
+            .enumerate()
+            .map(|(n, &shot)| {
+                let (col, row) = (n / rows, n % rows);
+                let (x, y) = (me.0 - 25.0 + col as f32 * 17.0, me.1 + 60.0 - 13.0 + row as f32);
+                let d = g.content.shot(shot);
+                // Far enough along to be clear of the gun, and not yet at its end.
+                let age = (d.life as f32 * 0.4).max(2.0);
+                Vol { origin: V2 { x: (x * ONE as f32) as i32, y: (y * ONE as f32) as i32 }, start: present - age as f64, base: 0, spread: 0, count: 1, shot, flags: 0, live: 1, delayed: false, mine: true, other: false, flashed: true, struck: 0 }
+            })
+            .collect();
+        let mut c = Canvas::new(w, h);
+        world(&mut c, &art, &g, &view, 100.0, 1.0, 256, false, 256, 256, BARS_FRIENDS);
+        if let Ok(d) = std::env::var("LOTL_FX_SHOTS") {
+            std::fs::write(Path::new(&d).join("shots.png"), lw_draw::png::encode_rgb(w, h, &c.px)).unwrap();
+            let names: Vec<&str> = ids.iter().map(|&k| g.content.shots[k as usize].id.as_str()).collect();
+            std::fs::write(Path::new(&d).join("shots.txt"), format!("{rows} per column\n{}", names.join("\n"))).unwrap();
+        }
+    }
 }

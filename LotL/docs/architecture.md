@@ -173,6 +173,13 @@ on threads (`Terrain::generate_with`).
   and, since S47, character mode conversions; each rotates at 512 KB to one `.old.log`).
 - **Not saved**: the realms, monsters and residents are new on every start. Only characters
   and account data persist. There is no save on shutdown besides the planned-restart save.
+- **Loot bags** (D4, 2026-12-16): a character's own bags are saved in its line (`bags=`, kernel
+  `bag_store.rs`) in the same snapshot as its pack, so a crash never leaves an item in both or in
+  neither. After a restart or a hand-over they wait for the owner and are put down at their
+  feet with the time they had (at least 60 s). A hand-over takes them out of the old world.
+- **Timers** (STAB-010): station upgrades and the incubator save a wall-clock completion beside
+  their seconds (`wsdone=`, `hatchdone=` `<unix>/<secs>`), so they run on while the server is
+  down; never longer than the saved seconds.
 
 ## Networking
 

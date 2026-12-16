@@ -61,6 +61,12 @@ pub struct Ent {
 }
 
 impl Ent {
+    /// A still entity at a spot, as the server would send it (render tests).
+    #[cfg(test)]
+    pub fn still(bits: u16, ext: u8, x: f32, y: f32, tick: f64) -> Ent {
+        Ent { bits, ext, samples: [(tick, x, y); 3], count: 3, cell: (0, 0), seen: 0, last_shot: -1000.0, hit_at: -1000.0, heading: 16384, moving: false }
+    }
+
     /// Which enemy it is, if it is one (see `lw_protocol::monster_bits`).
     pub fn kind(&self) -> u16 {
         self.ext as u16 | (self.bits >> 5 & 127) << 8

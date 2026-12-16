@@ -4136,6 +4136,87 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
 
+## 2026-12-16: FX-010/014 pass (after REV-041)
+
+- FX-010: I looked at all 64 effects in the renderer's sheet (`render.rs` test, with
+  `LOTL_FX_SHOTS`, writes `fx.png`).
+  - Fixed: `fx-hit-holy` and `fx-hit-arcane` began after their strongest frames, so each
+    showed one faint flash. They now start at 0.06 and are 1.1 tiles.
+  - Fixed: `sf-bleeding` is now 1.3 tiles and tinted blood red.
+  - Before/after: `previews/fx-006/fx010-before-after.png`.
+  - Every other effect reads clearly and has its own look.
+- FX-014: no licensed art exists in 2d-art or the project archives for what is left:
+  - a spider, for the Rot Spider;
+  - a scroll or potion to replace the plan and recall icons. The only candidate is a 16 px
+    fire potion with no licence.
+  Megarare art, class sprites and the Sheath still wait on Austin. The Druid's wolf and bear
+  forms were mislabelled as stand-ins: they are real animal-pack art (gold-tinted). The
+  register now says so.
+
+## 2026-12-16: Sentry turrets from Austin's AI sheet; FX-009 review fixes (REV-038)
+
+- Austin's sheet of 36 AI turrets (8 views each) is in `art-src/turrets/austin-ai-turrets.png`.
+  `tools/slice_turrets.py` cuts it up. The sheet's N/NE/... labels do not match the views,
+  so PICKS maps views to facings by eye, mirroring where needed.
+- Austin: keep the ballista, and don't let the Sentry have only one look. It now gets a turret
+  per Grenade:
+  - T0-T2: ballista
+  - Mills and Pineapple: MG
+  - Frag: autocannon
+  - Thermite: flame
+  - Rift Charge: laser
+  - Plasma Charge: plasma
+  - UT Singularity: beam
+  - UT Project Overkill: missile
+- How it works: new device rows `turret-*` with `look_of: "turret"` and `look_items`
+  (`DeviceDef::look`). `Content::link` refuses a look that differs from its device in
+  anything but id, name and colour. `Content::device_look` picks the look, and the kernel
+  applies it in `deploy_from` for a player's device only.
+- The rows are appended at the end of `devices`, so no index moves. This changes the content
+  hash only: no wire change, no PROTOCOL bump.
+- Tests: kernel `the_grenade_held_picks_the_sentrys_turret_look_and_nothing_else`, shared
+  `a_device_look_must_match_its_device`, client `turret_looks_draw`.
+- Evidence: `previews/fx-006/sentry-turrets-in-game.png` (renderer, each look facing an
+  enemy from 8 sides) and `sentry-turrets-by-grenade.png`. The 29 spare turrets are listed
+  in missing-art-register.md.
+- REV-038 FX-009 fixes:
+  - Final Verse, Dead Star and Covenant are now 1.9-2.2 tiles long and brighter
+    (`previews/fx-006/fx009-specks-fixed.png`).
+  - The "30th" unique, Baton Order's End, is a retired family. No class wields it, and
+    `weapon_fx` rejects a family no class uses, so it cannot be fired and needs no look.
+
+## 2026-12-16: Tech art stream (Austin's directive §11: BUG-005, FX-008/009/010/013/014)
+
+- BUG-005: the grenade already used its sprite for its whole life since S58 part 1. Proof from
+  the real game: `lotl --headless --dungeon --device-shots DIR` (new flag, testing-and-tools.md)
+  as the Soldier. The frames show it in flight, lying on its fuse ring, then the blast. Audit:
+  every device has art (test) and every shot in `shots.json` has a sprite.
+- FX-008: the gun rounds and frag shard were drawn in code (`make_props.py make_tracer`
+  etc.). They are now PVFX `scifi/bullet-tracer`, tinted per weapon, 1.4x the old drawn length
+  (`import_vfx.py --only rounds`, ROUNDS). The warp beam and heal sparkle are PVFX
+  (`teleport-beam`, `holy-heal`, whitened, since the client tints them). `make_props.py` no
+  longer writes any of these. Note: `make_props.py` rewrites `props/index.json` whole, so run
+  `import_vfx.py --only effects` after it.
+- FX-009: 29 of the 30 untiered weapons have a look of their own; the Baton one is retired.
+  Seven `ut-*` pattern shots were restyled. 22 got a copy of their family's shot: same flight
+  and stats (`Content::link` enforces `flies_like`), new sprite and colour. They are picked by
+  a new `weapon_fx` field, `"item": "<items.json key>"` (`WeaponFx::item`,
+  `Content::weapon_shot`, written back by `to_files`, checked in `link`). New shots are
+  appended to `shots.json`, so no index moves. Gun copies end in `-round` so `fxpick` still
+  treats them as bullets. Tool: `import_vfx.py --only uniques` (UNIQUES). Swings keep only
+  their strong frames.
+- Evidence (project files `previews/fx-006/`):
+  - `fx008-009-shots-in-game.png`: all rounds and unique shots in flight, drawn by the
+    renderer. New test `render.rs shot_sheet_draws`; set `LOTL_FX_SHOTS` to save it.
+  - `fx008-rounds-before-after.png`, `fx009-uniques.png`, `fx014-before-after.png`.
+  - `bug005-grenade-lifecycle-headless.png`.
+- FX-010/FX-014: the wooden chest from 2D Fantasy Dungeon and the pack grenade for the
+  cluster bomb were tried and rejected: isometric and harder to read than the current art.
+- FX-013: new `docs/missing-art-register.md` lists every art kind with real, stand-in, code or
+  missing, and its evidence.
+- Content hash changes (new shots, rules). There is no PROTOCOL bump: the change is cosmetic,
+  and client and server ship together.
+
 ## 2026-12-16: Requirements register (amendment A §1)
 
 - New `docs/requirements-register.md`: the permanent traceability register Austin asked for in
@@ -4980,3 +5061,122 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   blueprint. The new kernel/tests/retired_never_drop.rs checks this. DR-08 finding 3 was a
   misreading and is corrected in its doc. The valuation tool keeps those designs at their
   reference price ("retired"), and the acquisition tool leaves them out.
+## 2026-12-16: Stream A batch 1 (D4 loot-bag persistence, STAB-010 timers, PERSIST-008 crash test, STAB-005 recall tests)
+
+Austin's decision response (docs/decision-response-2026-12-16.md, DR-05 and DR-10). No wire
+change and no protocol bump. One additive save field (`bags=`) and two optional companion fields
+(`wsdone=`, `hatchdone=`). Nothing is switched on: dungeon coins stay off.
+
+- **D4 loot bags are saved with their owner.** kernel `bag_store.rs`. A character's own bags go
+  in its save line (`bags=secs:item/id,...;...`) in the same timed snapshot as its pack. The
+  snapshot is one tick for every account and goes through the store journal, so after a crash
+  each item is either in the bag or in the pack, never both or neither.
+  - The world is carved again on every start, so a restored bag waits (`Bag::waiting`, never
+    expires) until its owner is next online. It is then put down at their feet with the time it
+    had left, and at least 60 s (`RESTORED_MIN_SECS`).
+  - Coins in a restored bag are minted through the ledger as a restored purse's are
+    (`mint_restored`). Gear keeps its instance ids. An id already in play, or one the disk holds
+    twice, goes to the owner's quarantine, as `restore_instances` does.
+  - A hand-over (`World::evict`) takes the owner's bags out of the old world (`take_bags`;
+    coins burn as `burn_restored`). The save carries them to the new world. Before this a bag
+    left behind could be picked up again if the account came back.
+  - The offline duplicate scan (`Store::instance_ids`) now reads ids in saved bags too.
+  - Permadeath `PUBLIC` bags are not saved. They belong to no account, and Austin's 2026-12-14
+    ruling means a permadeath no longer leaves any.
+  - **Bug fixed:** `retire_realm` dropped the bags in a closing realm without burning their
+    coins or counting their gear as destroyed, so the ledger audit came up short. It now does
+    exactly what bag expiry does.
+- **STAB-010 timers run on wall-clock time.** Station upgrades and the incubator still keep
+  `secs_left` in their own fields, which older builds read. Next to them the save now writes
+  `wsdone=`/`hatchdone=<unix completion>/<secs_left>`. On load, `secs_now` gives the wall-clock
+  remainder, clamped to `[0, secs_left]`: time while the server is down or the account is
+  moving between worlds now counts, and setting the clock back gives no extra time. A
+  completion whose paired seconds don't match the timer's own field is ignored (a stale copy an
+  older build carried through untouched). Timers in the kernel are still ticks (determinism).
+- **PERSIST-008 crash at any tick.** server `a_crash_at_any_tick_restores_a_whole_economy` runs
+  two accounts through a Market sell, buy, fill, collect (and a doubled collect), list, cancel,
+  a direct trade, a bank deposit, a loot pickup, a station upgrade and a softcore death. After
+  every tick it restores that tick's snapshot into a fresh world and checks:
+  - the restored money supply equals the live one;
+  - the gear count equals the live one, with no id twice and nothing quarantined;
+  - the ledger audit passes.
+  Graveyard and whisper mail hold no items (memorial lines and text only), so there is nothing
+  in them to scan.
+- **STAB-005 recall rules.** kernel `tests/recall_rules.rs` covers four cases. A recall into a
+  full dungeon or a full realm is refused until there is room. A recall into a closed instance,
+  or into a new instance in the same pocket, is refused. A potion used inside an instance does
+  nothing. Every refused try leaves position, pack and mark unchanged, so retrying costs nothing.
+- Tests: kernel `bag_persistence` (9), `recall_rules` (4); server
+  `unopened_loot_bags_survive_a_restart_and_a_failed_handover`,
+  `timers_count_wall_clock_time_while_the_server_is_down`,
+  `a_crash_at_any_tick_restores_a_whole_economy`. The full workspace passed with the D4 change
+  (585 passed, 0 failed, 74 ignored) before the timer and crash tests were added. Those were run
+  on their own (server handover_tests 7/7, recall_rules 4/4).
+- Rollback: an older build keeps `bags=`, `wsdone=` and `hatchdone=` as unknown fields and
+  writes them back unchanged. It doesn't restore the bags, which is exactly the old behaviour.
+  Going forward again restores those bags once, with any id clash quarantined. The paired
+  seconds stop a stale completion time from being used.
+
+## 2026-12-16: Stream A batch 2 (rollback guard, STAB-012 audit, STAB-006)
+
+- **DR-02 rollback guard.** `server --rollback-check` reads every account file and lists each
+  saved Market offer whose code is not `town::plain(code)`. A protocol-126-or-older build would
+  misread such an offer as Common. Exit 1 if there are any. It runs before anything listens (so
+  does `--scan-items` now), so it is safe beside the live server. docs/operations.md and the
+  release workflow's rollback note say to run it before swapping in a rollback copy. Test:
+  `rarity_keyed_offers_block_a_binary_rollback`.
+- **STAB-012 written audit**:
+  [docs/server-authority-audit-stab012.md](docs/server-authority-audit-stab012.md). Every
+  client message was traced to its server check, and no client-authority gap was found. Its
+  finding 2 is fixed: a permadeath's Graveyard line is now written on the side-disk thread
+  (`sidedisk::Job::Bury`), not in the tick.
+- **STAB-006**: the crash test now also stops the server in the tick of a softcore death and
+  checks what loads: the lost pack stays lost and the worn gear stays.
+- Register: STAB-006 and STAB-012 are Done; PERSIST-009 evidence updated.
+
+## 2026-12-16: Stream A batch 3 (STAB-003 hand-over latency)
+
+- Hand-overs between running worlds no longer wait on half-second polls. The holder lists
+  `characters/wants` and the asker asks again every tick (`claims::HANDOVER_EVERY` = 1)
+  instead of twice a second. All of it is still on the claims thread, with one listing and one
+  claim per account in flight, so the tick never waits.
+- `Store::want` no longer rewrites and flushes a request that already names this world, so
+  asking every tick costs a small read, not a flush.
+- Measured by `a_handover_between_running_worlds_takes_a_few_ticks` at 30 Hz: the request is
+  seen at tick 3 and the account arrives at tick 5, about 166 ms, in 5 of 5 rounds. Before,
+  each side could wait up to 15 ticks.
+- Real-socket check (PERSIST-009), with this build on one 4-core container:
+  - Ran the server plus 60 bot clients for 45 s with `--drops 120`. 79 connections were cut and
+    78 came back (p50 2.09 s). Tick p99 was 1.50 ms and nobody was dropped.
+  - Killed the server with `kill -9`, then ran `--scan-items`: 191 ids, none claimed twice. 35
+    of 62 accounts had saved loot bags.
+  - Restarted the server: 60 bots got back in, 0 refused.
+- CLIENT-007 is still blocked: it needs a Windows launch and its startup.log, which the cloud
+  container cannot produce.
+- PERSIST-008: the crash-at-any-tick test now also covers a station upgrade paid with
+  materials, a login-calendar reward and a mode conversion at the Fatekeeper. Each tick's
+  snapshot restores to the live money supply and gear count.
+
+## 2026-12-16: Stream A batch 4 (after REV-039)
+
+- **STAB-005 (Done)**: two new tests in `crates/kernel/tests/recall_rules.rs`.
+  - `a_cleared_dungeon_can_be_recalled_into_but_pays_nothing_twice` clears a Wolf Den, goes home
+    and recalls back while it is still open. The boss stays dead, further killing blows add no
+    loot bag and no second clear on the record, coming back does not extend `close_at`, the
+    10 s teleport wait still applies, and once it closes (instances are tended once a second)
+    the way back is refused and the potion kept.
+  - `leaving_and_recalling_back_does_not_reset_or_skip_an_objective` (Quarantine Sector): the
+    objective controls still stand after the round trip and the sealed boss takes no killing
+    blow.
+  - No code change was needed: the rules already held.
+- **PERSIST-009**: the crash-at-any-tick test now swaps equipment (picked-up weapon on, the
+  same swap twice in one tick, back off, traded armour on) and restores the snapshot after
+  each tick. The suite is still not one file, and the real-socket run is still manual.
+- **CLIENT-007**: new workflow `.github/workflows/lotl-windows-timing.yml` (dispatch only; no
+  VPS, no secrets, publishes nothing). On a GitHub Windows runner it builds the server and
+  client at the commit, starts a local 20-resident world, and runs the headless client four
+  times: first launch with relog, second launch with relog, first dungeon entry and a long
+  session. Each run's startup.log, wall time and peak working set go to the run summary and
+  artifact. A runner is a reference, not a player's PC, so the row stays Partial.
+- Register: STAB-005 Done; P1 and All summary rows recounted (they had drifted by other
+  threads' rows).

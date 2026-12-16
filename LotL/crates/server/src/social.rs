@@ -67,6 +67,11 @@ const LIST_IGNORE: u8 = 1;
 pub type Out = Vec<(u32, Vec<u8>)>;
 
 impl Social {
+    /// Put a fallen character in its account's Graveyard, on the disk thread.
+    pub fn bury(&self, accounts_dir: &std::path::Path, account: &str, entry: lw_protocol::auth::FallenEntry) {
+        self.disk.send(Job::Bury { dir: accounts_dir.to_path_buf(), account: account.to_string(), entry });
+    }
+
     pub fn new(dir: PathBuf, world: &str) -> Social {
         let slug = crate::worlds::slug(world);
         for sub in ["friends", "presence", "ignore"] {

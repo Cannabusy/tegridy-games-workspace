@@ -73,7 +73,7 @@ still did this itself (see [server-pause-investigation.md](server-pause-investig
 - handing an account to another world: it read the file, sent the batch to the saver and then
   **waited up to 30 s** for the saver's answer (`handover`, `recv_timeout`);
 - reading the account file for every roster request and on every claim attempt;
-- `store.wants()`: listing `characters/wants` and reading each request, twice a second;
+- `store.wants()`: listing `characters/wants` and reading each request, twice a second (every tick since STAB-003, 2026-12-16: `claims::HANDOVER_EVERY`; a hand-over between running worlds now takes about 5 ticks, 170 ms, instead of up to a second);
 - the restart and update files (read once a second) and the live tuning file's date
   (`LiveStore::tick`, once a second).
 

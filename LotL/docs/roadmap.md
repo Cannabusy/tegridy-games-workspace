@@ -64,6 +64,8 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
+**Stream A, persistence and server authority (2026-12-16, DR-10).** Batch 1 is on main and not released. Loot bags are saved with their owner (D4, PERSIST-014). Station and incubator timers use wall-clock completion (STAB-010). There is a crash-at-any-tick economy test (PERSIST-008) and recall rule tests (STAB-005). Next: the STAB-012 client-input audit, the Market rarity rollback guard, the PERSIST-009 gaps, STAB-003/006, and CLIENT-007 (needs a Windows run).
+
 **UI/UX overhaul (Austin, 2026-12-16).** A dedicated thread works through [UI-DIRECTIVE.md](UI-DIRECTIVE.md) phases 0-4; ledger and state in [ui/UI_HANDOFF.md](ui/UI_HANDOFF.md). Batch 1: class panel overflow, shared requirements lists on the Hideout stations, toggle control, scrap confirm. No UI deploy without Austin.
 
 **Content freeze (Austin, 2026-12-15, from the integrated commit).** The Protocol 107
@@ -175,6 +177,10 @@ forge and workbench routes. Pricing anchor waits on ECON-006 (Austin). See
 rows /25, plan rows /20, a blueprint uses up its plan; a named piece 36-127 h fresh by drop,
 blueprint 1.02-1.67x of that. Waits on the reviewer. See
 [ut-rare-rev019-2026-12-16.md](ut-rare-rev019-2026-12-16.md). Not deployed.
+
+**Tech art stream (2026-12-16):** BUG-005 proven in game; FX-008 code-drawn rounds, warp and
+sparkle replaced; FX-009 own looks for 29 special uniques; FX-013 missing-art register. Sentry turret per
+Grenade from Austin's AI turret sheet (device `look_of` rows; ballista kept for T0-T2).
 
 **S58 review round 1 (2026-12-16, protocol 122):** element hit/cast art, muzzle flashes, self
 status loops, status marks on enemies and players (new snapshot tail), Bolt Case icons, FX-006

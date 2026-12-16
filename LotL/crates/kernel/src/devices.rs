@@ -145,6 +145,8 @@ impl World {
 
     fn deploy_from(&mut self, owner: u32, kind: u16, from: V2, at: V2, power: i32, gear: DefId) -> Option<u32> {
         let content = self.content.clone();
+        // Austin's turret sheet: the Grenade held picks which turret the Sentry stands as.
+        let kind = if owner != NONE { content.device_look(kind, gear) } else { kind };
         let def = content.devices.get(kind as usize)?;
         // As far toward the spot as the ground is open: nothing lands inside a wall.
         let (aim, want) = (from.angle_to(at), from.dist2(at));

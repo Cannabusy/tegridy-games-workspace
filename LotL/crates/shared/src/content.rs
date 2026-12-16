@@ -714,6 +714,8 @@ pub struct WeaponFx {
     pub enchant: Option<u8>,
     /// A variant the weapon must be (`item::WEAPON_VARIANTS`, its number within the family).
     pub variant: Option<u8>,
+    /// One item (its `items.json` key): a special unique's own look (FX-009).
+    pub item: Option<String>,
     pub shot: u16,
 }
 
@@ -738,7 +740,8 @@ fn read_weapon_fx(o: &Json, shots: &[&str]) -> Result<WeaponFx, String> {
         ),
     };
     let shot = find(shots, o, "shot", "shot")? as u16;
-    Ok(WeaponFx { family, tiers, enchant, variant, shot })
+    let item = o.get("item").and_then(Json::str).map(str::to_string);
+    Ok(WeaponFx { family, tiers, enchant, variant, item, shot })
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -950,6 +953,17 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Re
             Some(l) => {
                 let at = |e: String| format!("leaves: {e} (a device leaves only a row above its own)");
                 Some((find(earlier, l, "device", "device").map_err(at)? as u16, int(l, "count", 1.0, Some(1), (1, 8)).map_err(at)? as u8, int(l, "scatter", 10.0, Some(0), (0, 80)).map_err(at)? as u8, int(l, "power_pct", 1.0, Some(100), (1, 1000)).map_err(at)? as u16))
+            }
+            None => None,
+        },
+        look: match part("look_of") {
+            Some(_) => {
+                let of = find(earlier, o, "look_of", "device").map_err(|e| format!("look_of: {e} (a look is of a row above its own)"))? as u16;
+                let items: Vec<String> = o.get("look_items").map(Json::items).unwrap_or(&[]).iter().filter_map(|k| k.str().map(str::to_string)).collect();
+                if items.is_empty() {
+                    return Err("a \"look_of\" row needs \"look_items\": the items whose holders get it".into());
+                }
+                Some((of, items))
             }
             None => None,
         },
@@ -1343,9 +1357,34 @@ impl Content {
             if fx.shot as usize >= self.shots.len() {
                 return Err("world.json: weapon_fx names a shot that does not exist".into());
             }
+            if let Some(k) = &fx.item {
+                if !crate::item::all_defs().into_iter().any(|d| crate::item::def_key(d).as_deref() == Some(k.as_str())) {
+                    return Err(format!("world.json: weapon_fx {}: no item \"{k}\"", i + 1));
+                }
+            }
             if !owns.iter().any(|&own| self.flies_like(fx.shot, own)) {
                 let names: Vec<&str> = owns.iter().map(|&o| self.shot(o).id.as_str()).collect();
                 return Err(format!("world.json: weapon_fx {}: shot \"{}\" must fly like {:?} (speed, life_ticks, radius, path, pierce)", i + 1, self.shot(fx.shot).id, names));
+            }
+        }
+        // A look of a device is that device in everything but its name, colour and art.
+        for d in &self.devices {
+            if let Some((of, items)) = &d.look {
+                let base = self.device(*of);
+                let strip = |src: &str| -> String {
+                    match Json::parse(src) {
+                        Ok(Json::Obj(kv)) => Json::Obj(kv.into_iter().filter(|(k, _)| !["id", "name", "color", "look_of", "look_items"].contains(&k.as_str())).collect()).write(),
+                        _ => String::new(),
+                    }
+                };
+                if base.look.is_some() || strip(&d.src) != strip(&base.src) {
+                    return Err(format!("world.json: device \"{}\" is a look of \"{}\": it must match it in everything but id, name and color", d.id, base.id));
+                }
+                for k in items {
+                    if !crate::item::all_defs().into_iter().any(|g| crate::item::def_key(g).as_deref() == Some(k.as_str())) {
+                        return Err(format!("world.json: device \"{}\": no item \"{k}\"", d.id));
+                    }
+                }
             }
         }
         for (i, id) in CLASS_SKINS.iter().enumerate() {
@@ -1395,12 +1434,15 @@ impl Content {
     /// `own` (the class's shot), else `own`.
     pub fn weapon_shot(&self, weapon: crate::item::Gear, own: u16) -> u16 {
         let Some(it) = crate::item::item(weapon).filter(|it| it.slot == crate::item::WEAPON) else { return own };
+        // Only worked out when a rule names an item (the special uniques' own looks).
+        let key = std::cell::OnceCell::new();
         self.weapon_fx
             .iter()
             .find(|fx| {
                 fx.family == it.kind
                     && (fx.tiers.0..=fx.tiers.1).contains(&it.tier) && fx.enchant.is_none_or(|e| it.mods.ench.iter().any(|x| x.kind == e))
                     && fx.variant.is_none_or(|v| v == it.mods.variant)
+                    && fx.item.as_deref().is_none_or(|k| key.get_or_init(|| crate::item::def_key(crate::item::def_id(weapon))).as_deref() == Some(k))
                     && self.flies_like(fx.shot, own)
             })
             .map_or(own, |fx| fx.shot)
@@ -1424,6 +1466,16 @@ impl Content {
 
     pub fn device(&self, kind: u16) -> &crate::device::DeviceDef {
         &self.devices[kind as usize % self.devices.len().max(1)]
+    }
+
+    /// The kind a device is placed as by whoever holds `gear` (an item definition): a look of
+    /// it (`DeviceDef::look`) when one names that item, else itself. Cosmetic only.
+    pub fn device_look(&self, kind: u16, gear: crate::item::DefId) -> u16 {
+        if gear == 0 || !self.devices.iter().any(|d| d.look.as_ref().is_some_and(|l| l.0 == kind)) {
+            return kind;
+        }
+        let Some(key) = crate::item::def_key(gear) else { return kind };
+        self.devices.iter().position(|d| d.look.as_ref().is_some_and(|(of, items)| *of == kind && items.iter().any(|k| *k == key))).map_or(kind, |i| i as u16)
     }
 
     pub fn device_id(&self, id: &str) -> Option<u16> {
@@ -1874,6 +1926,9 @@ impl Content {
                 if let Some(e) = fx.enchant {
                     f.push(("enchant", s(crate::item::ENCHANTS[e as usize % crate::item::ENCHANTS.len()].name)));
                 }
+                if let Some(k) = &fx.item {
+                    f.push(("item", s(k)));
+                }
                 f.push(("shot", s(&self.shots[fx.shot as usize % self.shots.len()].id)));
                 obj(f)
             })
@@ -2045,8 +2100,28 @@ mod weapon_fx_tests {
         assert_eq!(id(c.weapon_shot(gs, c.player_shots[crate::shot::GREAT_CLEAVE as usize])), "great-cleave-emerald");
         // Not a weapon: its own shot.
         assert_eq!(c.weapon_shot(item::armor(2, 3), rifle), rifle);
+        // FX-009: a special unique wears its own look; its family's other weapons do not.
+        let ut = item::def_gear(item::all_defs().into_iter().find(|&d| item::def_key(d).as_deref() == Some("rifle-final-directive")).unwrap());
+        assert_eq!(id(c.weapon_shot(ut, rifle)), "ut-final-directive-round");
+        assert_eq!(id(c.weapon_shot(item::weapon(2, 3), rifle)), "rifle-round");
         // Round trip.
         let again = Content::parse(&c.to_files()).unwrap();
         assert_eq!(again.weapon_fx, c.weapon_fx);
+    }
+
+    /// A device's look (Austin's turret sheet) may change only its name, colour and art.
+    #[test]
+    fn a_device_look_must_match_its_device() {
+        let c = Content::shipped();
+        let mut f = c.to_files();
+        assert!(f.world.contains("\"turret-plasma\""));
+        assert!(Content::parse(&f).is_ok());
+        let row = f.world.lines().find(|l| l.contains("\"id\":\"turret-plasma\"") || l.contains("\"id\": \"turret-plasma\"")).map(str::to_string);
+        // Wherever the row is written, a stronger look is refused.
+        let i = f.world.find("turret-plasma").unwrap();
+        let j = i + f.world[i..].find("\"damage_pct\"").unwrap();
+        f.world.replace_range(j..j + "\"damage_pct\"".len(), "\"damage_pct\":90,\"x\"");
+        let e = Content::parse(&f).err().unwrap_or_default();
+        assert!(e.contains("look of"), "{e} {row:?}");
     }
 }

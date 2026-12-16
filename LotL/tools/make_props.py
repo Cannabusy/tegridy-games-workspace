@@ -1091,6 +1091,7 @@ def main():
     bags = [make_bag(c, gem=g) for _, c, g in BAGS]
     prop("bags", bags, [9, 16], names=[n for n, _, _ in BAGS])
     prop("chest", [make_chest(False), make_chest(True)], [11, 18])
+    # "warp" and "sparkle" now come from import_vfx.py (import_vfx.py --only effects, FX-008).
     prop("stall-market", list(make_stall((0xC8464A, 0xF2E2C0), 0x2F6E6A, [(18, 0xD84A3A), (24, 0xE0A84A), (40, 0x7AC85A), (46, 0xD84A3A)])), [32, 60])
     prop("stall-shop", list(make_stall((0x3E7A4E, 0xF2E2C0), 0x6A3A6A, [(17, 0xE04A5A), (22, 0x4A8AE0), (42, 0x8AD86A), (47, 0xE0C04A)])), [32, 60])
     # Portals: the idle loop of Austin's green (realm) and purple (hideout) sheets, and a
@@ -1106,8 +1107,6 @@ def main():
                 lum = Image.merge("RGB", (r, g, b)).convert("L").point(lambda v: min(255, int(v * 1.9 + 40)))
                 white.append(Image.merge("RGBA", (lum, lum, lum, a)))
             prop("portal-white", white, [32, 54], fps=10)
-    prop("warp", make_warp(), [12, 52], fps=20)
-    prop("sparkle", make_sparkle(), [16, 30], fps=18)
     coins = [coin_pile(src, n) for n in (24, 38, 52, 66, 80)]
     cw, ch = max(c.width for c in coins), max(c.height for c in coins)
     padded = []
@@ -1158,10 +1157,8 @@ def main():
     # Side-panel tab icons are Austin's own now: tools/import_tab_icons.py writes ui/tabs.png.
 
     # Projectiles for the Soldier.
-    save(strip(make_rifle_round()), "fx", "RifleRound.png")
-    save(strip(make_frag_shard()), "fx", "FragShard.png")
-    for name, frames in weapon_fx_art().items():
-        save(strip(frames), "fx", f"{name}.png")
+    # FX-008: the rounds and the frag shard now come from PVFX (import_vfx.py --only rounds);
+    # these code-drawn strips are kept only for reference and are not written.
     print(f"{len(keys)} icons, {len(props)} props")
 
 
