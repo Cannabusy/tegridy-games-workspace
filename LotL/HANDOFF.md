@@ -4519,3 +4519,15 @@ window lists only the eggs the Pet Sitter sells and the pass shows the capped eg
 
 UI batch 3/3e approved for the private server under Austin's delegation (PROC-015); release
 dispatched with the approved economy (server.args) and effects work. UI-005 stays Partial.
+
+## 2026-12-16: UI batch 4a, front screens (REV-013)
+
+- Login, world list, character select, new character: sentence-case labels (Username,
+  Password, World/Players/Ping), shorter notes, one top-bar button size (`front::NAV_W/H`
+  150x34), one primary size (`CTA_W/H` 260x46) with secondary actions (Refresh, Delete) at
+  NAV size beside it. Delete confirms on a second click with "Click again to delete" under it.
+  The bottom "New character" button is gone (the "+ New character" card does it). New
+  character: Permadeath/Softcore and its one-line note sit above "Create and play".
+- Battle Pass rewards are 32 px icons, rows 36 px, eight tiers a page.
+- Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
+- Not deployed.

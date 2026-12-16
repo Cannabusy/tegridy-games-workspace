@@ -294,7 +294,7 @@ impl Font {
         // UX-007: the baked word space (3 px in the small font) let a digit run into the next
         // word ("4.4tiles"). Text sizes get one more pixel of space.
         if data[0] > 14 && data[0] <= 24 {
-            glyphs[0].0 += 1;
+            glyphs[0].0 = (glyphs[0].0 + 1).max(data[0] * 5 / 18);
         }
         Font { line: data[0] as i32, glyphs, cover: &data[2 + 95 * 9..] }
     }

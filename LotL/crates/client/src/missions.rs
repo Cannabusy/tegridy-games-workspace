@@ -434,7 +434,8 @@ impl Windows {
         let colw = (w - 64) / 2 - 8;
         c.text(small, col_free, ly0, "Free", SOFT);
         c.text(small, col_prem, ly0, "Premium", PREMIUM);
-        let per = 10;
+        // Eight tiers a page, rows tall enough for 32 px reward icons (REV-013).
+        let (per, rh) = (8, 36);
         let mut tip = None;
         let pages = jn::PASS_TIERS.div_ceil(per);
         self.page = self.page.min(pages - 1);
@@ -443,9 +444,9 @@ impl Windows {
             if t > jn::PASS_TIERS {
                 break;
             }
-            let ry = ly0 + 20 + row as i32 * 30;
+            let ry = ly0 + 20 + row as i32 * (rh + 4);
             let reached = tier >= t;
-            c.text(small, x + 16, ry + 6, &format!("{t:>2}"), if reached { GOLD } else { MUTE });
+            c.text(small, x + 16, ry + (rh - small.line) / 2, &format!("{t:>2}"), if reached { GOLD } else { MUTE });
             for (premium, cx, bits) in [(false, col_free, j.free), (true, col_prem, j.prem)] {
                 let taken = bits & (1 << (t - 1)) != 0;
                 let r = jn::cap_egg(jn::pass_reward(t, premium), g.workshop.eggs.guaranteed_top);
@@ -453,24 +454,24 @@ impl Windows {
                 // claimed (tick + "Claimed"), claimable (gold edge + Claim), locked (faded + why).
                 let claimable = !taken && reached && (!premium || j.premium);
                 let locked = !taken && !claimable;
-                c.fill(cx, ry, colw, 28, if taken { 0x14261A } else if claimable { 0x2A2410 } else { PANEL_2 });
-                c.outline(cx, ry, colw, 28, if claimable { GOLD } else { LINE });
+                c.fill(cx, ry, colw, rh, if taken { 0x14261A } else if claimable { 0x2A2410 } else { PANEL_2 });
+                c.outline(cx, ry, colw, rh, if claimable { GOLD } else { LINE });
                 let cells = reward_cells(&jn::Reward { points: 0, ..r });
-                let per = ((colw - ROW_W - 16) / 27).max(1) as usize;
-                if let Some(t) = reward_icons(c, art, ev, cx + 3, ry + 2, 24, per, per, &cells, locked) {
+                let per = ((colw - ROW_W - 16) / 35).max(1) as usize;
+                if let Some(t) = reward_icons(c, art, ev, cx + 2, ry + 2, 32, per, per, &cells, locked) {
                     tip = Some(t);
                 }
                 let bx = cx + colw - ROW_W - 2;
                 if taken {
-                    crate::ui::need_mark(c, bx + 4, ry + 8, true);
-                    c.text(small, bx + 18, ry + (28 - small.line) / 2, "Claimed", HAZE);
+                    crate::ui::need_mark(c, bx + 4, ry + rh / 2 - 6, true);
+                    c.text(small, bx + 18, ry + (rh - small.line) / 2, "Claimed", HAZE);
                 } else if claimable {
-                    if button(c, small, ev, bx, ry + 2, ROW_W, ROW_H, "Claim", true) {
+                    if button(c, small, ev, bx, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", true) {
                         out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                     }
                 } else {
                     let why = if premium && !j.premium && reached { "Premium" } else { "Locked" };
-                    c.text(small, bx + (ROW_W - small.width(why)) / 2, ry + (28 - small.line) / 2, why, MUTE);
+                    c.text(small, bx + (ROW_W - small.width(why)) / 2, ry + (rh - small.line) / 2, why, MUTE);
                 }
             }
         }
