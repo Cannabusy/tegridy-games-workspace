@@ -56,7 +56,7 @@ jobs:
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
           # DEPLOY-008: one shared connection per job (many fresh connections trip rate limits) and patient retries.
           printf '%s\n' 'Host *' '  ConnectTimeout 20' '  ConnectionAttempts 3' '  ServerAliveInterval 15' '  ControlMaster auto' '  ControlPath ~/.ssh/cm-%r@%h:%p' '  ControlPersist 30m' > ~/.ssh/config
-          if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; waiting 30 s"; sleep 30; done; fi
+          if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; game port $(timeout 6 bash -c "echo > /dev/tcp/$HOST/7777" 2>/dev/null && echo open || echo closed), web $(curl -s -m 6 -o /dev/null -w %{http_code} https://updates.tegridy.games/ || echo down); waiting 30 s"; sleep 30; done; fi
           ssh lotl@"$HOST" 'mkdir -p ~/live/data && date +%s > ~/live/data/update-soon'
 
   # A release that fails or is cancelled calls the heads-up off.
@@ -76,7 +76,7 @@ jobs:
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
           # DEPLOY-008: one shared connection per job (many fresh connections trip rate limits) and patient retries.
           printf '%s\n' 'Host *' '  ConnectTimeout 20' '  ConnectionAttempts 3' '  ServerAliveInterval 15' '  ControlMaster auto' '  ControlPath ~/.ssh/cm-%r@%h:%p' '  ControlPersist 30m' > ~/.ssh/config
-          if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; waiting 30 s"; sleep 30; done; fi
+          if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; game port $(timeout 6 bash -c "echo > /dev/tcp/$HOST/7777" 2>/dev/null && echo open || echo closed), web $(curl -s -m 6 -o /dev/null -w %{http_code} https://updates.tegridy.games/ || echo down); waiting 30 s"; sleep 30; done; fi
           ssh lotl@"$HOST" 'rm -f ~/live/data/update-soon'
 
   linux:
@@ -192,7 +192,7 @@ jobs:
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
           # DEPLOY-008: one shared connection per job (many fresh connections trip rate limits) and patient retries.
           printf '%s\n' 'Host *' '  ConnectTimeout 20' '  ConnectionAttempts 3' '  ServerAliveInterval 15' '  ControlMaster auto' '  ControlPath ~/.ssh/cm-%r@%h:%p' '  ControlPersist 30m' > ~/.ssh/config
-          if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; waiting 30 s"; sleep 30; done; fi
+          if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; game port $(timeout 6 bash -c "echo > /dev/tcp/$HOST/7777" 2>/dev/null && echo open || echo closed), web $(curl -s -m 6 -o /dev/null -w %{http_code} https://updates.tegridy.games/ || echo down); waiting 30 s"; sleep 30; done; fi
 
       - name: Install the release tool on the VPS and check the signing key
         env:
