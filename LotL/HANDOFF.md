@@ -4053,5 +4053,12 @@ had never been measured. Method, numbers and causes:
   working; 5-25 ore; no skill; tool tier only gates). Candidate `--gather-candidate`: working
   20-36 s by metal (`GATHER_SECS_P121A`) and 16-21% yield (`GATHER_P121A`): the advanced miner
   (Prospector 2) measures inside every §4 band, 999 in 2.1-3.9 h. Fishing unchanged.
-- Docs: docs/economy-progression-2026-12-16.md, consolidated-requirements.md (S59),
-  roadmap.md. Protocol unchanged (121). Not deployed.
+- Part 4, upgrades: new docs/crafting-graph-2026-12-16.md (every producer and recipe; copper
+  ingots unused, cobalt and silver barely; the forge's rarity upgrade obsolete: iron ore only).
+  Live Common to Divine is 300 x (tier + 2) iron ore, 5-32 minutes of mining, guide x100.
+  Candidate `--upgrade-candidate`: bars of the tier's metal (copper T0-T2 ... riftsteel T9+)
+  plus essence, shape 10/30/120/350, sized to §6 (T1-T3 2.5-3.5 h ... T10 37.5 h); scrapping
+  returns 15% of those bars under it. No loop (`no_profitable_forge_and_scrap_loop`); no
+  implementation defect found in forge, scrap, smelt, bench or blueprint.
+- Docs: docs/economy-progression-2026-12-16.md, docs/crafting-graph-2026-12-16.md,
+  consolidated-requirements.md (S59), roadmap.md. Protocol unchanged (121). Not deployed.

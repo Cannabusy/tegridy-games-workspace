@@ -129,10 +129,35 @@ pub const fn upgrade_metal(item_tier: u8) -> u8 {
 /// Austin's §6 shape (10 / 30 / 120 / 350 bars from Common to Divine), as shares of 510.
 pub const UPGRADE_SHAPE: [u32; 4] = [10, 30, 120, 350];
 
-/// The candidate's total bars, Common to Divine, by item tier T0-T10 (Untiered as T10):
-/// sized so that self-farming them at the candidate gathering rate of the tier's metal, two
-/// ore a bar (live smelting), lands inside Austin's §6 hours. Filled from the measurements.
-pub const UPGRADE_TOTAL_BARS: [u32; 11] = [510; 11];
+/// The candidate's total bars, Common to Divine, by item tier T0-T10 (Untiered and anything
+/// above T10 as T10, to be set one by one): sized so that self-farming them at the candidate's
+/// measured advanced gathering rate of the tier's metal (`CANDIDATE_ORE_H`), two ore a bar
+/// (live smelting) and a coal a bar from cobalt up, takes Austin's §6 hours: T0 2 h, T1 2.5,
+/// T2 3, T3 3.5 (T1-T3 2-4 h), T4 5, T5 6, T6 7 (4-8 h), T7 10, T8 13 (8-15 h), T9 20 (15-25 h),
+/// T10 37.5 (25-50 h). `upgrade_hours` gives the hours; a test holds them in the bands.
+pub const UPGRADE_TOTAL_BARS: [u32; 11] = [480, 600, 720, 780, 1_070, 1_200, 800, 1_040, 1_360, 1_800, 3_380];
+
+/// Ore an active hour for the advanced miner (Prospector 2 pieces) with `--gather-candidate`,
+/// measured by `econ_progression.rs` `measure_gathering` (2026-12-16): copper .. riftstone, coal.
+pub const CANDIDATE_ORE_H: [u32; item::METALS + 1] = [486, 448, 430, 400, 368, 318, 255, 307];
+
+/// The same miner, live (no candidate): iron ore an hour is what the live forge burns.
+pub const LIVE_ORE_H: [u32; item::METALS + 1] = [8_387, 6_741, 6_621, 6_107, 6_326, 6_177, 5_444, 5_043];
+
+/// Self-farmed hours for the candidate's whole Common-to-Divine upgrade of an `item_tier`
+/// piece: its bars' ore and coal at `CANDIDATE_ORE_H` (essence, a kill material, apart).
+pub fn upgrade_hours(item_tier: u8) -> f64 {
+    let m = upgrade_metal(item_tier) as usize;
+    let bars: u32 = (1..=4).map(|to| upgrade_bars(item_tier, to)).sum();
+    let per_bar = crate::workshop::SMELT_ORE as f64 / CANDIDATE_ORE_H[m] as f64 + crate::workshop::smelt_coal(m as u8) as f64 / CANDIDATE_ORE_H[item::METALS] as f64;
+    bars as f64 * per_bar
+}
+
+/// The live forge's Common-to-Divine hours for the same piece: `workshop::forge_ore` iron ore
+/// at the live advanced iron rate.
+pub fn live_upgrade_hours(item_tier: u8) -> f64 {
+    (1..=4).map(|to| crate::workshop::forge_ore(item_tier, to)).sum::<u32>() as f64 / LIVE_ORE_H[1] as f64
+}
 
 /// Bars of `upgrade_metal(item_tier)` to raise an item to rarity `to` (1-4) under the
 /// candidate: the tier's total split by `UPGRADE_SHAPE`, rounded.
@@ -217,6 +242,17 @@ mod tests {
         assert_eq!(chain_ppm(crate::loot::Q_ORDINARY), [600_000, 260_000, 105_000, 34_300, 700]);
         assert_eq!(chain_ppm(crate::loot::Q_BOSS), [300_000, 350_000, 227_500, 115_150, 7_350]);
         assert_eq!(chain_ppm(crate::loot::Q_ORDINARY).iter().sum::<u32>(), 1_000_000);
+    }
+
+    #[test]
+    fn upgrade_hours_are_in_austins_bands() {
+        let bands = [(1.5, 4.0), (2.0, 4.0), (2.0, 4.0), (2.0, 4.0), (4.0, 8.0), (4.0, 8.0), (4.0, 8.0), (8.0, 15.0), (8.0, 15.0), (15.0, 25.0), (25.0, 50.0)];
+        for t in 0..=10u8 {
+            let h = upgrade_hours(t);
+            let (lo, hi) = bands[t as usize];
+            assert!(h >= lo && h <= hi, "T{t}: {h:.1} h outside {lo}-{hi}");
+            assert!(live_upgrade_hours(t) < 1.0, "live T{t} is under an hour of mining");
+        }
     }
 
     #[test]

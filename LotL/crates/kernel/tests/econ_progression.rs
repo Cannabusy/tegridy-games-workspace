@@ -394,3 +394,100 @@ fn gather_candidate_through_the_world() {
         }
     }
 }
+
+/// With the upgrade candidate on, the forge takes the tier's bars and essence and no iron ore;
+/// short of bars it does nothing; the ledger audit still balances.
+#[test]
+fn forge_candidate_through_the_world() {
+    use lw_kernel::item::{self, Ench, Mods};
+    use lw_kernel::progression::{upgrade_bars, upgrade_essence, upgrade_metal, EconConfig};
+    use lw_kernel::workshop::{self as ws, FORGE};
+    use lw_kernel::world::{Command, Kind, World};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    w.econ_cfg = EconConfig { upgrade_bars: true, ..EconConfig::LIVE };
+    let id = w.add_character(Kind::Visitor, 21, lw_kernel::class::KNIGHT);
+    w.set_online(id, true);
+    let i = id as usize;
+    let m = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 };
+    let start = item::weapon(lw_kernel::class::KNIGHT, 3) | m.pack();
+    w.chars[i].equip[0] = start;
+    w.chars[i].pos = ws::spot(&w.terrain, FORGE);
+    let give = |w: &mut World, k: usize, n: u32| {
+        let g = w.chars[i].give_stock(k, n);
+        w.ledger.minted[k] += g as u64;
+    };
+    give(&mut w, ORE, 5_000);
+    give(&mut w, ESSENCE, 500);
+    let job = |w: &mut World| {
+        w.command(id, Command::Workshop { op: ws::OP_FORGE, a: 0, b: 0 });
+        w.step();
+    };
+    let (metal, bars, ess) = (upgrade_metal(3), upgrade_bars(3, 2), upgrade_essence(3, 2));
+    // Iron ore alone no longer forges.
+    job(&mut w);
+    assert_eq!(w.chars[i].equip[0], start, "no bars, no upgrade");
+    let ingot = item::base(item::ingot(metal, 1));
+    let free = w.chars[i].pack.iter().position(|&g| g == 0).expect("a free slot");
+    w.chars[i].pack[free] = item::ingot(metal, bars + 3);
+    job(&mut w);
+    let it = item::item(w.chars[i].equip[0]).unwrap();
+    assert_eq!((it.tier, it.mods.rarity), (3, 2));
+    assert_eq!(item::id_total(&w.chars[i].pack, ingot), 3, "{bars} bars burned");
+    assert_eq!(w.chars[i].inv[ESSENCE], 500 - ess);
+    assert_eq!(w.chars[i].inv[ORE], 5_000, "no iron ore burned");
+    w.audit().expect("essence burned through the ledger");
+}
+
+/// Part 4: every forge path, Common to Divine, live and candidate, with self-farmed hours and
+/// what the guide price gains.
+#[test]
+#[ignore]
+fn measure_upgrades() {
+    use lw_kernel::progression::{live_upgrade_hours, upgrade_bars, upgrade_essence, upgrade_hours, upgrade_metal, CANDIDATE_ORE_H};
+    use lw_kernel::{item, town, workshop as ws};
+    println!("| Item tier | Live iron ore C>U / U>R / R>L / L>D (total) | Live hours (advanced miner) | Guide of a weapon, Common > Divine | Candidate metal | Candidate bars C>U / U>R / R>L / L>D (total) | Essence (total) | Candidate hours | Ore for it |");
+    println!("|---|---|---:|---|---|---|---:|---:|---:|");
+    for t in 0..=10u8 {
+        let live: Vec<u32> = (1..=4).map(|to| ws::forge_ore(t, to)).collect();
+        let bars: Vec<u32> = (1..=4).map(|to| upgrade_bars(t, to)).collect();
+        let ess: u32 = (1..=4).map(|to| upgrade_essence(t, to)).sum();
+        let m = upgrade_metal(t) as usize;
+        let price = town::WEAPON_PRICES[t as usize];
+        let _ = CANDIDATE_ORE_H;
+        println!(
+            "| T{t} | {} ({}) | {:.2} | {}M > {}M | {} | {} ({}) | {ess} | {:.1} | {} |",
+            live.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" / "),
+            live.iter().sum::<u32>(),
+            live_upgrade_hours(t),
+            price as f64 / 1e6,
+            price as f64 * 100.0 / 1e6,
+            item::METAL_NAMES[m],
+            bars.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" / "),
+            bars.iter().sum::<u32>(),
+            upgrade_hours(t),
+            bars.iter().sum::<u32>() * ws::SMELT_ORE
+        );
+    }
+}
+
+/// §6: no upgrade loop. For every tier and rarity, scrapping gives back less of every input
+/// than making and forging the piece took, live (iron ore) and under the candidate (bars);
+/// and each forge step costs more than the one before.
+#[test]
+fn no_profitable_forge_and_scrap_loop() {
+    use lw_kernel::progression::upgrade_bars;
+    use lw_kernel::workshop as ws;
+    for t in 0..=11u8 {
+        for r in 1..=4u8 {
+            let made = ws::bench_cost(t);
+            let forged: u32 = (1..=r).map(|to| ws::forge_ore(t, to)).sum();
+            let back = ws::scrap_yield(lw_kernel::item::weapon(0, t.min(10)) | lw_kernel::item::Mods { rarity: r, ..Default::default() }.pack()).unwrap();
+            assert!(back[1] < made[1] + forged, "live T{t} r{r}");
+            let bars: u32 = (1..=r).map(|to| upgrade_bars(t, to)).sum();
+            assert!((bars * ws::SCRAP_PCT + 50) / 100 < bars, "candidate T{t} r{r}");
+            if r > 1 {
+                assert!(ws::forge_ore(t, r) > ws::forge_ore(t, r - 1) && upgrade_bars(t, r) > upgrade_bars(t, r - 1));
+            }
+        }
+    }
+}

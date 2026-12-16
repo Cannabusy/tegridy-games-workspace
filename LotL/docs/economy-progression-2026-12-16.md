@@ -274,3 +274,38 @@ advanced: within reason, not trivialising.
 chances, `loot::MATERIALS`), like Essence; it is not gathered, so §4's herbalism analysis
 applies to kill rates (part 1). **Fishing:** 1-3 fish a working (S47), the rod tier sets which
 fish; fish go into cooking (foods) and the Market. Report only; no candidate.
+
+## 4. Upgrades: live forge and the bar candidate (§5-6)
+
+The whole graph, unused resources and obsolete recipes: [crafting-graph-2026-12-16.md](crafting-graph-2026-12-16.md).
+`measure_upgrades` (`#[ignore]`, instant) prints every tier's forge path, live and candidate;
+hours are self-farmed mining at the advanced miner's measured rate (live iron 6,741 an hour;
+candidate rates from part 3), two ore a bar, a coal a bar from cobalt; essence (a kill
+material) apart. Weapon guide prices are `town::WEAPON_PRICES` x 100 for Divine (capped at 2B).
+
+| Item tier | Live iron ore C>U / U>R / R>L / L>D (total) | Live hours (advanced miner) | Guide of a weapon, Common > Divine | Candidate metal | Candidate bars C>U / U>R / R>L / L>D (total) | Essence (total) | Candidate hours | Ore for it |
+|---|---|---:|---|---|---|---:|---:|---:|
+| T0 | 20 / 80 / 180 / 320 (600) | 0.09 | 0.001M > 0.1M | Copper | 9 / 28 / 113 / 329 (479) | 93 | 2.0 | 958 |
+| T1 | 30 / 120 / 270 / 480 (900) | 0.13 | 0.006M > 0.6M | Copper | 12 / 35 / 141 / 412 (600) | 119 | 2.5 | 1200 |
+| T2 | 40 / 160 / 360 / 640 (1200) | 0.18 | 0.03M > 3M | Copper | 14 / 42 / 169 / 494 (719) | 141 | 3.0 | 1438 |
+| T3 | 50 / 200 / 450 / 800 (1500) | 0.22 | 0.12M > 12M | Iron | 15 / 46 / 184 / 535 (780) | 155 | 3.5 | 1560 |
+| T4 | 60 / 240 / 540 / 960 (1800) | 0.27 | 0.4M > 40M | Silver | 21 / 63 / 252 / 734 (1070) | 212 | 5.0 | 2140 |
+| T5 | 70 / 280 / 630 / 1120 (2100) | 0.31 | 1.2M > 120M | Gold | 24 / 71 / 282 / 824 (1201) | 238 | 6.0 | 2402 |
+| T6 | 80 / 320 / 720 / 1280 (2400) | 0.36 | 3.5M > 350M | Cobalt | 16 / 47 / 188 / 549 (800) | 158 | 7.0 | 1600 |
+| T7 | 90 / 360 / 810 / 1440 (2700) | 0.40 | 8M > 800M | Crimsonite | 20 / 61 / 245 / 714 (1040) | 207 | 9.9 | 2080 |
+| T8 | 100 / 400 / 900 / 1600 (3000) | 0.45 | 18M > 1800M | Crimsonite | 27 / 80 / 320 / 933 (1360) | 271 | 13.0 | 2720 |
+| T9 | 110 / 440 / 990 / 1760 (3300) | 0.49 | 40M > 4000M | Riftstone | 35 / 106 / 424 / 1235 (1800) | 359 | 20.0 | 3600 |
+| T10 | 120 / 480 / 1080 / 1920 (3600) | 0.53 | 90M > 9000M | Riftstone | 66 / 199 / 795 / 2320 (3380) | 675 | 37.5 | 6760 |
+
+- **Live: any piece goes Common to Divine for 600-3,600 iron ore, 5 to 32 minutes of mining,
+  and its guide price x100.** A T6 weapon: 2,400 iron ore (22 minutes), 3.5M to 350M. That is
+  the "Divine far too easily" finding, and a third source of the 200M-in-minutes wealth.
+- **Candidate:** 2.0 h (T0) to 37.5 h (T10) of self-farmed mining, inside every §6 band
+  (`upgrade_hours_are_in_austins_bands`): T1-T3 2.5-3.5 h, T4-T6 5-7 h, T7-T8 9.9-13 h, T9 20 h,
+  T10 37.5 h. Legendary to Divine alone is 69% of it.
+- **Combat against upgrading** (danger 10, endgame 2,600 kills/h): live, a Legendary drops every
+  6 minutes and the forge makes one from a Common in 10 minutes of mining; with both candidates,
+  a Legendary drop takes 42 minutes on average (1.43 an hour) and upgrading a T6 Common to
+  Legendary 2.2 h of mining (31% of 7 h), Divine 7 h against a 21 h mean (15 h median) wait to drop one.
+  Neither invalidates the other: dropping is faster on average for Legendary, upgrading is
+  sure and predictable, and bars can be bought from gatherers.

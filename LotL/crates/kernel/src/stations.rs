@@ -149,16 +149,34 @@ impl World {
             ws::OP_SCRAP => {
                 let slot = a as usize;
                 let Some(&g) = c.pack.get(slot) else { return };
-                let Some(back) = ws::scrap_yield(g) else { return };
+                let Some(mut back) = ws::scrap_yield(g) else { return };
+                // S59 candidate (`--upgrade-candidate`, off by default): the forge's share comes
+                // back as the bars its rarity takes under the candidate, not as iron ore.
+                let mut bars: Option<(u8, u32)> = None;
+                if self.econ_cfg.upgrade_bars {
+                    let Some(it) = item::item(g) else { return };
+                    let pct = |n: u32| (n * ws::SCRAP_PCT + 50) / 100;
+                    back[1] = pct(ws::bench_cost(it.tier)[1]).max(1);
+                    let n = pct((1..=it.mods.rarity).map(|to| crate::progression::upgrade_bars(it.tier, to)).sum());
+                    bars = (n > 0).then_some((crate::progression::upgrade_metal(it.tier), n));
+                }
                 // Only if all of it fits, once the item's slot is free.
                 let mut after = c;
                 after.pack[slot] = 0;
                 if (0..3).any(|k| back[k] > 0 && after.stock_room(k) < back[k]) {
                     return;
                 }
+                if let Some((metal, n)) = bars {
+                    if item::id_room(&after.pack, item::base(item::ingot(metal, 1))) < n {
+                        return;
+                    }
+                }
                 let ch = &mut self.chars[i];
                 ch.pack[slot] = 0;
                 ch.inv_rev += 1;
+                if let Some((metal, n)) = bars {
+                    item::stack_id_into(&mut ch.pack, item::base(item::ingot(metal, 1)), n);
+                }
                 for (k, &n) in back.iter().enumerate() {
                     let given = ch.give_stock(k, n);
                     self.ledger.minted[k] += given as u64;
