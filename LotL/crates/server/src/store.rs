@@ -331,6 +331,12 @@ impl Store {
                         out.push((id, format!("{account}/{}/{key}", c.name)));
                     }
                 }
+                // Gear waiting in its saved loot bags (D4).
+                for bag in lw_kernel::world::bag_store::parse_bags(&persist::take_field(&mut extra, "bags").unwrap_or_default()) {
+                    for id in bag.ids.into_iter().filter(|&i| i != 0) {
+                        out.push((id, format!("{account}/{}/bags", c.name)));
+                    }
+                }
             }
         }
         out.sort();
