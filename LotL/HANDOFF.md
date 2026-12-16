@@ -4136,6 +4136,23 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
 
+## 2026-12-16: FX-010/014 pass (after REV-041)
+
+- FX-010: I looked at all 64 effects in the renderer's sheet (`render.rs` test, with
+  `LOTL_FX_SHOTS`, writes `fx.png`).
+  - Fixed: `fx-hit-holy` and `fx-hit-arcane` began after their strongest frames, so each
+    showed one faint flash. They now start at 0.06 and are 1.1 tiles.
+  - Fixed: `sf-bleeding` is now 1.3 tiles and tinted blood red.
+  - Before/after: `previews/fx-006/fx010-before-after.png`.
+  - Every other effect reads clearly and has its own look.
+- FX-014: no licensed art exists in 2d-art or the project archives for what is left:
+  - a spider, for the Rot Spider;
+  - a scroll or potion to replace the plan and recall icons. The only candidate is a 16 px
+    fire potion with no licence.
+  Megarare art, class sprites and the Sheath still wait on Austin. The Druid's wolf and bear
+  forms were mislabelled as stand-ins: they are real animal-pack art (gold-tinted). The
+  register now says so.
+
 ## 2026-12-16: Sentry turrets from Austin's AI sheet; FX-009 review fixes (REV-038)
 
 - Austin's sheet of 36 AI turrets (8 views each) is in `art-src/turrets/austin-ai-turrets.png`.

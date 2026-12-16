@@ -183,6 +183,8 @@ BURST_FX = [
     # make_warp, make_sparkle); now PVFX. Same keys, so make_props.py must run before this.
     ("warp", "scifi/teleport-beam", 2.9),
     ("sparkle", "holy/holy-heal", 2.0),
+    # FX-010 (2026-12-16): holy and arcane hits started after their strongest frames and showed
+    # as one faint flash; they now start just after the bolt lands, a little bigger.
     # S58 review (2026-12-16): no drawn sparks or rings. Where a shot strikes, by what it is
     # (`fxpick.rs`): a blade's spark, a bullet's, or a spell's own impact by its colour. The
     # projectile impacts start with the bolt flying in; only the burst after it is kept
@@ -194,8 +196,8 @@ BURST_FX = [
     ("fx-hit-water", "projectiles/water-bolt-impact", 0.9, 0.3),
     ("fx-hit-nature", "projectiles/acid-glob-impact", 0.7, 0.2),
     ("fx-hit-lightning", "projectiles/lightning-bolt-impact", 0.9, 0.25),
-    ("fx-hit-holy", "projectiles/holy-lance-impact", 0.9, 0.25),
-    ("fx-hit-arcane", "projectiles/arcane-bolt-impact", 0.9, 0.25),
+    ("fx-hit-holy", "projectiles/holy-lance-impact", 1.1, 0.06),
+    ("fx-hit-arcane", "projectiles/arcane-bolt-impact", 1.1, 0.06),
     ("fx-hit-shadow", "projectiles/shadow-bolt-impact", 0.9, 0.25),
     # A spell leaving its caster, by the spell's colour (at the feet).
     ("fx-cast-fire", "fire/fire-cast", 1.3),
@@ -229,7 +231,7 @@ STATUS_FX = [
     ("sf-weak", "ui/debuff-arrow", 0.6),
     ("sf-exposed", "status/target-mark", 1.0),
     ("sf-broken", "ui/guard-break", 0.8),
-    ("sf-bleeding", "status/bleeding", 1.0),
+    ("sf-bleeding", "status/bleeding", 1.3),
     ("sf-paralyzed", "status/electrified", 1.1),
     ("sf-poisoned", "status/poisoned", 1.2),
     ("sf-stasis", "status/frozen-chill", 0.9),
@@ -479,6 +481,8 @@ def main():
 
 # Loops recoloured on import: key -> (tint, strength).
 TINT = {"sf-weak": ("#F0A030", 0.85),
+        # FX-010 (2026-12-16): the drops read as dark specks on enemies; bright blood red.
+        "sf-bleeding": ("#FF2030", 0.6),
         # Drawn tinted by the client (a potion's colour, the warp colour): made white first.
         "warp": ("#FFFFFF", 1.0), "sparkle": ("#FFFFFF", 1.0)}
 

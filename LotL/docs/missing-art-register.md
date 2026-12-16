@@ -23,7 +23,7 @@ art standing in for something it is not), **code** (pixels drawn by a script), *
 | What | Status | Evidence / where |
 |---|---|---|
 | The 14 newer classes | stand-in | Herosmith characters (asset-mapping "Class stand-ins"); real class sprites wait on Austin |
-| Druid forms Wolf, Bear | stand-in | tinted `form-wolf`, `form-bear` |
+| Druid forms Wolf, Bear | real, shared | the animal pack's Grey Wolf and Brown Bear (same art as those enemies), gold-tinted so they read as a player |
 | Druid Hawk form | stand-in | `sky-predator` (black grouse) |
 | Sky Predator (Grove enemy) | stand-in | black grouse; Austin has not answered grouse or imp |
 | Rot Spider | stand-in | a zombie skin; no spider art in the packs |
