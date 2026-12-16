@@ -4765,3 +4765,17 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   world. slow.log now goes through the same writer (still 500 lines a run).
 - Test: server persist `capped_logs_rotate_and_keep_their_header`. Register PERSIST-013 Done.
 
+## 2026-12-16: S69 MKT-009 Market API design, ECON-013 economy simulation
+
+- docs/market-api-mkt009-2026-12-16.md: read-only public Market API design (P121 §35). Not built,
+  nothing exposed. Snapshots are JSON written off the game loop behind a future `--market-api`
+  flag (off) and served by nginx. Activation is Austin's (§45).
+- tools/econ-sim/econ_sim.py (stdlib): weekly cohort model for ECON-013 (P121 §38); `--test`
+  passes. Results are in docs/economy-simulation-econ013-2026-12-16.md, with full tables in
+  docs/economy-simulation-econ013-report.md. Everything is MODELED. Readings of the §19 budget,
+  compared with live gold:
+  - Monthly issues about 7x live gold.
+  - Seasonal issues about 3x live gold.
+  - About 80% of issued gold ends dormant or with residents.
+- Register: MKT-009 and ECON-013 are Done.
+

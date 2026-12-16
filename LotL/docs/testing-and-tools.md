@@ -127,6 +127,14 @@ file that opens from disk. It simulates kills of any enemy or boss by mode, clas
 boosts and shows what dropped. Rebuild after any content or loot change; `--test` checks it
 against a real `World`, kill for kill. Details and limits: [tools/drop-calc/README.md](../tools/drop-calc/README.md).
 
+## Market reports and economy simulation
+
+- `python3 tools/market-report/market_report.py market-stats.tsv [--events market-events.tsv]`
+  prints the spread/flipping and shock/dip tables (MKT-007/008); `--test` checks it.
+- `python3 tools/econ-sim/econ_sim.py --out report.md [--csv all.csv] [--config c.json]` runs the
+  modeled economy simulation (ECON-013); `--test` checks conservation and the scenario logic.
+  Results: [economy-simulation-econ013-2026-12-16.md](economy-simulation-econ013-2026-12-16.md).
+
 ## Economy audit package
 
 `python tools/audit-export/build_package.py` builds `target/audit/LotL_Economy_Audit_Package.zip`:

@@ -92,6 +92,12 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Market API design and economy simulation (S69, 2026-12-16, MKT-009 / ECON-013):** the
+read-only Market API is designed but not built ([market-api-mkt009-2026-12-16.md](market-api-mkt009-2026-12-16.md)).
+tools/econ-sim models populations from 10 to 10,000 players over 30 days to 10 years
+([economy-simulation-econ013-2026-12-16.md](economy-simulation-econ013-2026-12-16.md)).
+The §19 monthly-vs-seasonal budget decision stays Austin's.
+
 **Capped server logs (S69, 2026-12-16, PERSIST-013 / REV-028):** economy, market, items, abuse
 and slow logs rotate at a size cap and keep one or two old files (at most ~227 MB per world).
 See [operations.md](operations.md) "Log files".
