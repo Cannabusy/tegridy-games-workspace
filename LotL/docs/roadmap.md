@@ -92,6 +92,11 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Untiered rarity (S69, 2026-12-16, protocol 126, candidate `--ut-rare`, off):** Untiered home
+rows /25, plan rows /20, a blueprint uses up its plan; a named piece 36-127 h fresh by drop,
+blueprint 1.02-1.67x of that. Waits on the reviewer. See
+[ut-rare-rev019-2026-12-16.md](ut-rare-rev019-2026-12-16.md). Not deployed.
+
 **S58 review round 1 (2026-12-16, protocol 122):** element hit/cast art, muzzle flashes, self
 status loops, status marks on enemies and players (new snapshot tail), Bolt Case icons, FX-006
 sheets; matrix 0 placeholder, 0 procedural. Waiting on the reviewer.

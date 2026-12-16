@@ -384,7 +384,17 @@ pub struct EconConfig {
     /// recipe) roll a blank when the general pool picks them, instead of dropping. Nothing is
     /// redistributed: every other item keeps its chance; the pool just drops less often.
     pub ut_exclusive: bool,
+    /// REV-019 candidate (`--ut-rare`): an Untiered item's own dungeon table rows roll
+    /// `UT_ROW_DIV` times less often (a named piece from 1.4-5 h of clears to tens of hours), and
+    /// its blueprint uses up a copy of its own plan (a drop-only input from the same dungeon,
+    /// whose rows roll `UT_PLAN_DIV` times less often), so crafting lands near dropping.
+    pub ut_rare: bool,
 }
+
+/// `--ut-rare`: Untiered table rows roll this many times less often.
+pub const UT_ROW_DIV: u32 = 25;
+/// `--ut-rare`: forge plan table rows roll this many times less often.
+pub const UT_PLAN_DIV: u32 = 20;
 
 /// REV-012 finale row, the player's own piece: at least Rare, Legendary 5%, Divine 0.75%.
 pub const FINALE_OWN: Ppm = [0, 0, 942_500, 50_000, 7_500];
@@ -419,10 +429,10 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -445,6 +455,7 @@ impl EconConfig {
             catalyst_x: if on("--divine-catalyst") { CATALYST_X } else { 0 },
             finale: on("--abyss-finale"),
             ut_exclusive: on("--ut-exclusive"),
+            ut_rare: on("--ut-rare"),
         }
     }
 
@@ -480,6 +491,9 @@ impl EconConfig {
         if self.ut_exclusive {
             v.push("untiered exclusives off the general pool".to_string());
         }
+        if self.ut_rare {
+            v.push(format!("untiered rows /{UT_ROW_DIV}, plan rows /{UT_PLAN_DIV}, blueprints use up their plan"));
+        }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
 
@@ -489,13 +503,13 @@ impl EconConfig {
     /// stations; an old server sends none and the client reads it as live): bit 0 forge in
     /// bars, bit 1 recipes by tier, bit 2 scrap from the recipe, bit 3 the Divine catalyst.
     pub fn craft_bits(&self) -> u8 {
-        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3
+        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4
     }
 
     /// The other side of `craft_bits`: a configuration with only those switches (the client
     /// shows costs; it never rolls loot or gathers).
     pub fn from_craft_bits(b: u8) -> EconConfig {
-        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ..EconConfig::LIVE }
+        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ut_rare: b & 16 != 0, ..EconConfig::LIVE }
     }
 
     /// The forge's next rarity for `g` with a forge of `tier`: the rarity it goes to, kill
@@ -507,6 +521,25 @@ impl EconConfig {
             Ok((to, [0, 0, upgrade_essence(t, to)], Some((upgrade_metal(t), upgrade_bars(t, to)))))
         } else {
             Ok((to, [0, ore, 0], None))
+        }
+    }
+
+    /// Does a blueprint use up a copy of its plan (`--ut-rare`)?
+    pub fn blueprint_takes_plan(&self) -> bool {
+        self.ut_rare
+    }
+
+    /// The thousandths a table row rolls on: 1,000 live; with `--ut-rare`, `UT_ROW_DIV` x 1,000
+    /// for an Untiered item and `UT_PLAN_DIV` x 1,000 for a forge plan (`World::roll_loot`, the
+    /// drop calculator).
+    pub fn table_scale(&self, row_item: crate::item::DefId) -> u64 {
+        if !self.ut_rare {
+            return 1000;
+        }
+        match item::item(item::def_gear(row_item)) {
+            Some(it) if it.untiered() => 1000 * UT_ROW_DIV as u64,
+            Some(it) if it.slot == item::PLAN => 1000 * UT_PLAN_DIV as u64,
+            _ => 1000,
         }
     }
 
@@ -604,7 +637,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 10] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive"];
+    pub const FLAGS: [&'static str; 11] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare"];
 }
 
 #[cfg(test)]
